@@ -10,6 +10,8 @@
     "lint": "biome check .",
     "lint:fix": "biome check . --write",
     "format": "biome format . --write",
+    "test": "vitest",
+    "test:run": "vitest run",
     "org2mdx": "npx tsx astro-org/src/cli.ts",
     "mdx2org": "npx tsx astro-org/src/cli.ts"
   },
@@ -47,6 +49,7 @@
     "@tailwindcss/postcss": "^4.2.1",
     "@tailwindcss/vite": "^4.2.1",
     "pagefind": "^1.4.0",
-    "postcss": "^8.5.6"
+    "postcss": "^8.5.6",
+    "vitest": "^4.0.18"
   }
 }
