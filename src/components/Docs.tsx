@@ -4,7 +4,7 @@ import { DocsLayout } from 'fumadocs-ui/layouts/docs';
 import { DocsPage, type DocsPageProps } from 'fumadocs-ui/layouts/docs/page';
 import { RootProvider } from 'fumadocs-ui/provider/base';
 import type { ReactNode } from 'react';
-import { sidebarTabs } from '../content.config';
+import { sidebarTabs } from '../lib/sidebar';
 import { PagefindSearchDialog } from './PagefindSearch';
 
 interface DocsProps {
