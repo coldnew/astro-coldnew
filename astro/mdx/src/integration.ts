@@ -14,6 +14,40 @@ export {
   vitePluginAstroMdx,
 } from './vite-plugin.js';
 
+type Heading = {
+  depth: number;
+  slug: string;
+  text: string;
+};
+
+function extractHeadingsFromMarkdown(markdown: string): Heading[] {
+  const headings: Heading[] = [];
+  const lines = markdown.split('\n');
+  let inCodeBlock = false;
+
+  for (const line of lines) {
+    if (line.startsWith('```')) {
+      inCodeBlock = !inCodeBlock;
+      continue;
+    }
+
+    if (inCodeBlock) continue;
+
+    const match = line.match(/^(#{1,6})\s+(.+)$/);
+    if (match) {
+      const depth = match[1].length;
+      const text = match[2].trim();
+      const slug = text
+        .toLowerCase()
+        .replace(/[^a-z0-9\u4e00-\u9fa5\s-]/g, '')
+        .replace(/\s+/g, '-');
+      headings.push({ depth, slug, text });
+    }
+  }
+
+  return headings;
+}
+
 export function astroMdx(options: AstroMdxOptions = {}): AstroIntegration {
   const mdxOptions = options;
 
@@ -190,10 +224,20 @@ declare module 'astro:content' {
               rawData: contents,
             };
           },
-          async getRenderModule({ contents, fileUrl, viteId }) {
+          async getRenderModule({
+            contents,
+            fileUrl,
+            viteId,
+          }: {
+            contents: string;
+            fileUrl: string | URL;
+            viteId: string;
+          }) {
             const { frontmatter, content } = parseFrontmatter(contents, {
               frontmatter: 'empty-with-spaces',
             });
+
+            const headings = extractHeadingsFromMarkdown(content);
 
             const vfile = new VFile({
               value: content,
@@ -214,6 +258,8 @@ declare module 'astro:content' {
               true,
               frontmatter
             );
+
+            outputCode += `\nexport function getHeadings() { return ${JSON.stringify(headings)}; }`;
 
             return { code: outputCode };
           },
