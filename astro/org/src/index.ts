@@ -35,8 +35,16 @@ const orgDebugDataStore = new Map<string, OrgDebugData>();
 function extractHeadingsFromMarkdown(markdown: string): Heading[] {
   const headings: Heading[] = [];
   const lines = markdown.split('\n');
+  let inCodeBlock = false;
 
   for (const line of lines) {
+    if (line.startsWith('```')) {
+      inCodeBlock = !inCodeBlock;
+      continue;
+    }
+
+    if (inCodeBlock) continue;
+
     const match = line.match(/^(#{1,6})\s+(.+)$/);
     if (match) {
       const depth = match[1].length;
