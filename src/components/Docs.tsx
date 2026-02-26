@@ -69,6 +69,22 @@ export function Docs({
         >
           <DocsPage
             {...page}
+            tableOfContent={
+              page?.toc
+                ? {
+                    enabled: true,
+                    component: page.toc.map((item) => (
+                      <a
+                        key={item.url}
+                        href={item.url}
+                        className="flex py-1 text-sm text-fd-muted-foreground hover:text-fd-foreground"
+                      >
+                        {item.title}
+                      </a>
+                    )),
+                  }
+                : undefined
+            }
             breadcrumb={
               disableBreadcrumb ? { enabled: false } : page?.breadcrumb
             }

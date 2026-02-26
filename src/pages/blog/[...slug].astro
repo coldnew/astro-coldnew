@@ -13,9 +13,16 @@ export async function getStaticPaths() {
 type Props = CollectionEntry<'blog'>;
 
 const post = Astro.props;
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
+
+const toc = headings.map((h) => ({
+  id: h.slug,
+  title: h.text,
+  depth: h.depth,
+  url: `#${h.slug}`,
+}));
 ---
 
-<BlogPost {...post.data}>
+<BlogPost {...post.data} toc={toc}>
 	<Content components={mdxComponents} />
 </BlogPost>

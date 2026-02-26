@@ -7,7 +7,9 @@ import FormattedDate from '../components/FormattedDate.astro';
 import { source } from '../lib/source';
 import '../styles/global.css';
 
-type Props = CollectionEntry<'blog'>['data'];
+type Props = CollectionEntry<'blog'>['data'] & {
+  toc?: { id: string; title: string; depth: number; url: string }[];
+};
 
 const {
   title = '',
@@ -15,13 +17,12 @@ const {
   pubDate,
   updatedDate,
   heroImage,
+  toc = [],
 } = Astro.props;
 
 const tree = source.getPageTree();
 const pathname = Astro.url.pathname;
 const isBlogPost = pathname.startsWith('/blog/');
-
-const toc: any[] = [];
 ---
 
 <html lang="en" class="light">
