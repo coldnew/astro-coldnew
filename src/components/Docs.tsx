@@ -4,6 +4,7 @@ import { DocsLayout } from 'fumadocs-ui/layouts/docs';
 import { DocsPage, type DocsPageProps } from 'fumadocs-ui/layouts/docs/page';
 import { RootProvider } from 'fumadocs-ui/provider/base';
 import type { ReactNode } from 'react';
+import { sidebarTabs } from '../lib/source';
 import { PagefindSearchDialog } from './PagefindSearch';
 
 interface DocsProps {
@@ -51,6 +52,9 @@ export function Docs({
           tree={tree}
           nav={{
             title: "coldnew's blog",
+          }}
+          sidebar={{
+            tabs: sidebarTabs,
           }}
           links={[
             {

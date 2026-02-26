@@ -28,6 +28,9 @@ async function createBlogSource(): Promise<Source> {
   return out;
 }
 
-export function getBlogPosts(): CollectionEntry<'blog'>[] {
-  return [];
-}
+export const sidebarTabs = [
+  {
+    title: 'Blog',
+    url: '/blog',
+  },
+];
