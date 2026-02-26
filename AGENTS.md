@@ -9,12 +9,15 @@ This is an **Astro blog** project - a static site generator using Astro framewor
 | Command | Action |
 |---------|--------|
 | `npm run dev` | Start local dev server at `localhost:4321` |
+| `npm run dev:search` | Build pagefind index, then start dev server (search requires pre-built index) |
 | `npm run build` | Build production site to `./dist/` |
 | `npm run preview` | Preview build locally before deploying |
 | `npm run astro <cmd` | Run Astro CLI commands (e.g., `astro add`, `astro check`) |
 | `npm run lint` | Run Biome linting |
 | `npm run lint:fix` | Auto-fix lint issues |
 | `npm run format` | Format code with Biome |
+
+> **Note:** Pagefind search requires a pre-built index. Run `npm run build` first, or use `npm run dev:search` to build and start dev server in one command.
 
 ### Running a Single Test
 
