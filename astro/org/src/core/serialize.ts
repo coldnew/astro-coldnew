@@ -107,16 +107,24 @@ function stringifyFrontmatter(data: Record<string, any>): string {
     } else if (typeof value === 'number') {
       lines.push(`${key}: ${value}`);
     } else if (Array.isArray(value)) {
-      lines.push(`${key}:`);
-      for (const item of value) {
-        if (typeof item === 'string') {
-          if (item.includes(':') || item.includes('#') || item.includes('"')) {
-            lines.push(`  - "${item.replace(/"/g, '\\"')}"`);
+      if (value.length === 0) {
+        lines.push(`${key}: []`);
+      } else {
+        lines.push(`${key}:`);
+        for (const item of value) {
+          if (typeof item === 'string') {
+            if (
+              item.includes(':') ||
+              item.includes('#') ||
+              item.includes('"')
+            ) {
+              lines.push(`  - "${item.replace(/"/g, '\\"')}"`);
+            } else {
+              lines.push(`  - ${item}`);
+            }
           } else {
-            lines.push(`  - ${item}`);
+            lines.push(`  - ${JSON.stringify(item)}`);
           }
-        } else {
-          lines.push(`  - ${JSON.stringify(item)}`);
         }
       }
     } else {
@@ -124,8 +132,8 @@ function stringifyFrontmatter(data: Record<string, any>): string {
     }
   }
 
-  lines.push('---\n');
-  return lines.join('\n');
+  lines.push('---');
+  return lines.join('\n') + '\n\n';
 }
 
 /**

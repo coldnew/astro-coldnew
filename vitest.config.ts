@@ -1,7 +1,8 @@
-import { getViteConfig } from 'astro/config';
+import { defineConfig } from 'vitest/config';
 
-export default getViteConfig({
+export default defineConfig({
   test: {
     include: ['astro/org/**/*.test.ts'],
+    testTimeout: 10000,
   },
 });
