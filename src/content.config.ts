@@ -15,3 +15,10 @@ const blog = defineCollection({
 });
 
 export const collections = { blog };
+
+export const sidebarTabs = [
+  {
+    title: 'Blog',
+    url: '/blog',
+  },
+];

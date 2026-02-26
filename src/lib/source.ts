@@ -27,10 +27,3 @@ async function createBlogSource(): Promise<Source> {
 
   return out;
 }
-
-export const sidebarTabs = [
-  {
-    title: 'Blog',
-    url: '/blog',
-  },
-];
