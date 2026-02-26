@@ -27,3 +27,5 @@ pnpm-debug.log*
 /ref/
 content/
 .gitnexus
+/agent-screenshots/
+/.agent-screenshots/
