@@ -2,13 +2,11 @@ import { fileURLToPath } from 'node:url';
 import { createProcessor, nodeTypes } from '@mdx-js/mdx';
 import type { AstroIntegration, HookParameters } from 'astro';
 import { init, parse } from 'es-module-lexer';
-import type { MdxjsEsm } from 'mdast-util-mdxjs-esm';
 import rehypeRaw from 'rehype-raw';
 import remarkGfm from 'remark-gfm';
-import { visit } from 'unist-util-visit';
 import { VFile } from 'vfile';
 import type { Plugin } from 'vite';
-import { extractHeadingsFromMarkdown } from './core/heading-extract.js';
+import { extractHeadingsFromMarkdown } from '../../mdx/src/integration.js';
 import { convertOrgToMdx } from './core/index.js';
 
 type SetupHookParams = HookParameters<'astro:config:setup'> & {

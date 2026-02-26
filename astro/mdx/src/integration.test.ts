@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractHeadingsFromMarkdown, type Heading } from './heading-extract';
+import { extractHeadingsFromMarkdown, type Heading } from './integration';
 
 describe('extractHeadingsFromMarkdown', () => {
   it('should extract headings from markdown', () => {

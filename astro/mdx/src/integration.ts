@@ -14,13 +14,13 @@ export {
   vitePluginAstroMdx,
 } from './vite-plugin.js';
 
-type Heading = {
+export type Heading = {
   depth: number;
   slug: string;
   text: string;
 };
 
-function extractHeadingsFromMarkdown(markdown: string): Heading[] {
+export function extractHeadingsFromMarkdown(markdown: string): Heading[] {
   const headings: Heading[] = [];
   const lines = markdown.split('\n');
   let inCodeBlock = false;
