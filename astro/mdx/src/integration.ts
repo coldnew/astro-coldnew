@@ -75,7 +75,7 @@ export function astroMdx(options: AstroMdxOptions = {}): AstroIntegration {
       remarkPlugins: getRemarkPlugins(opts),
       rehypePlugins: getRehypePlugins(opts),
       recmaPlugins: opts.recmaPlugins,
-      jsxImportSource: 'astro',
+      jsxImportSource: 'react',
       format: 'mdx',
       mdExtensions: [],
       elementAttributeNameCase: 'html',
@@ -93,13 +93,13 @@ export function astroMdx(options: AstroMdxOptions = {}): AstroIntegration {
     const [imports] = parse(code) as any;
 
     const hasFragment = imports.some((imp: any) => {
-      if (imp.n !== 'astro/jsx-runtime') return false;
+      if (imp.n !== 'react/jsx-runtime') return false;
       const stmt = code.slice(imp.ss, imp.se);
       return /[\s,{]Fragment[\s,}]/.test(stmt);
     });
 
     if (!hasFragment) {
-      code += `\nimport { Fragment as _Fragment } from 'astro/jsx-runtime';`;
+      code += `\nimport { Fragment as _Fragment } from 'react/jsx-runtime';`;
     }
 
     const frontmatterStr = JSON.stringify(frontmatter, null, 2);
@@ -120,21 +120,7 @@ export default Content;`;
     }
 
     code += `\nContent[Symbol.for('mdx-component')] = true;`;
-    code += `\nContent[Symbol.for('astro.needsHeadRendering')] = !Boolean(frontmatter?.layout);`;
     code += `\nContent.moduleId = ${JSON.stringify(id)};`;
-
-    if (ssr) {
-      const hasTagComponent = imports.some((imp: any) => {
-        if (imp.n !== 'astro/runtime/server/index.js') return false;
-        const stmt = code.slice(imp.ss, imp.se);
-        return /[\s,{]__astro_tag_component__[\s,}]/.test(stmt);
-      });
-
-      if (!hasTagComponent) {
-        code += `\nimport { __astro_tag_component__ } from 'astro/runtime/server/index.js';`;
-      }
-      code += `\n__astro_tag_component__(Content, 'astro:jsx');`;
-    }
 
     return code;
   }

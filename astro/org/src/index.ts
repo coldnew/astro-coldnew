@@ -105,7 +105,7 @@ function createOrgMdxProcessor(options: any) {
     remarkPlugins,
     rehypePlugins,
     recmaPlugins: options?.recmaPlugins,
-    jsxImportSource: 'astro',
+    jsxImportSource: 'react',
     format: 'mdx',
     mdExtensions: [],
     elementAttributeNameCase: 'html',
@@ -117,13 +117,13 @@ async function transformMdxOutput(code: string): Promise<string> {
   const [imports] = parse(code) as any;
 
   const hasFragment = imports.some((imp: any) => {
-    if (imp.n !== 'astro/jsx-runtime') return false;
+    if (imp.n !== 'react/jsx-runtime') return false;
     const stmt = code.slice(imp.ss, imp.se);
     return /[\s,{]Fragment[\s,}]/.test(stmt);
   });
 
   if (!hasFragment) {
-    code += `\nimport { Fragment as _Fragment } from 'astro/jsx-runtime';`;
+    code += `\nimport { Fragment as _Fragment } from 'react/jsx-runtime';`;
   }
 
   code += `\nexport const frontmatter = {};`;
@@ -143,10 +143,7 @@ export const Content = (props = {}) => MDXContent({
 export default Content;`;
 
   code += `\nContent[Symbol.for('mdx-component')] = true;`;
-  code += `\nContent[Symbol.for('astro.needsHeadRendering')] = true;`;
   code += `\nContent.moduleId = 'virtual.org';`;
-  code += `\nimport { __astro_tag_component__ } from 'astro/runtime/server/index.js';`;
-  code += `\n__astro_tag_component__(Content, 'astro:jsx');`;
 
   return code;
 }
