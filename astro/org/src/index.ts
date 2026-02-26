@@ -2,8 +2,10 @@ import { fileURLToPath } from 'node:url';
 import { createProcessor, nodeTypes } from '@mdx-js/mdx';
 import type { AstroIntegration, HookParameters } from 'astro';
 import { init, parse } from 'es-module-lexer';
+import type { MdxjsEsm } from 'mdast-util-mdxjs-esm';
 import rehypeRaw from 'rehype-raw';
 import remarkGfm from 'remark-gfm';
+import { visit } from 'unist-util-visit';
 import { VFile } from 'vfile';
 import type { Plugin } from 'vite';
 import { convertOrgToMdx } from './core/index.js';
@@ -22,7 +24,33 @@ type OrgDebugData = {
   slug: string;
 };
 
+type Heading = {
+  depth: number;
+  slug: string;
+  text: string;
+};
+
 const orgDebugDataStore = new Map<string, OrgDebugData>();
+
+function extractHeadingsFromMarkdown(markdown: string): Heading[] {
+  const headings: Heading[] = [];
+  const lines = markdown.split('\n');
+
+  for (const line of lines) {
+    const match = line.match(/^(#{1,6})\s+(.+)$/);
+    if (match) {
+      const depth = match[1].length;
+      const text = match[2].trim();
+      const slug = text
+        .toLowerCase()
+        .replace(/[^a-z0-9\u4e00-\u9fa5\s-]/g, '')
+        .replace(/\s+/g, '-');
+      headings.push({ depth, slug, text });
+    }
+  }
+
+  return headings;
+}
 
 function getSlug(frontmatter: Record<string, unknown>): string {
   const explicitSlug = frontmatter.SLUG as string | undefined;
@@ -310,7 +338,15 @@ declare module 'astro:content' {
               rawData: contents,
             };
           },
-          async getRenderModule({ contents, fileUrl, viteId }) {
+          async getRenderModule({
+            contents,
+            fileUrl,
+            viteId,
+          }: {
+            contents: string;
+            fileUrl: string | URL;
+            viteId: string;
+          }) {
             console.log('[astro-org] getRenderModule called for:', viteId);
             const result = await convertOrgToMdx(contents, 'untitled.org');
             const mdxSource = result.markdown;
@@ -318,6 +354,9 @@ declare module 'astro:content' {
               '[astro-org] converted to mdx, length:',
               mdxSource.length
             );
+
+            const headings = extractHeadingsFromMarkdown(mdxSource);
+            console.log('[astro-org] extracted headings:', headings.length);
 
             const processor = createOrgMdxProcessor(options.mdxOptions);
             const vfile = new VFile({
@@ -328,6 +367,9 @@ declare module 'astro:content' {
             const compiled = await processor.process(vfile);
             let outputCode = String(compiled.value);
             outputCode = await transformMdxOutput(outputCode);
+
+            outputCode += `\nexport function getHeadings() { return ${JSON.stringify(headings)}; }`;
+
             console.log('[astro-org] compiled code length:', outputCode.length);
 
             return { code: outputCode };
