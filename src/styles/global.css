@@ -3,6 +3,7 @@
 @import 'fumadocs-ui/css/preset.css';
 
 @theme {
+  --spacing: 0.25rem;
   --color-fd-background: #f5f5f5;
   --color-fd-foreground: #0a0a0a;
   --color-fd-muted: #f5f5f5;
@@ -55,38 +56,81 @@ body {
 
 /* Inline code (not inside code blocks) */
 .prose code:not(pre code) {
-  @apply bg-fd-muted px-1.5 py-0.5 rounded text-sm;
+  @apply bg-fd-muted px-1.5 py-0.5 rounded text-sm border border-fd-border;
 }
 
 /* Fumadocs code block integration */
-/* Only apply to pre elements that are not inside fumadocs CodeBlock */
-.prose pre:not(.min-w-full) {
-  @apply bg-fd-card border border-fd-border rounded-lg overflow-x-auto;
-}
-
 .prose pre[data-fd-codeblock] {
-  @apply p-0 border-0 rounded-lg overflow-hidden;
+  @apply p-0 border-0 rounded-lg overflow-hidden my-4;
 }
 
 .prose pre[data-fd-codeblock] code {
   @apply bg-transparent p-0;
 }
 
-/* Shiki code blocks (Astro native + fumadocs) */
-.prose .shiki,
-.prose pre.shiki,
+/* Shiki code blocks - fumadocs structure */
 .prose figure.shiki {
-  @apply my-4 rounded-xl border shadow-sm overflow-hidden;
+  @apply my-4 rounded-xl border shadow-sm relative overflow-hidden;
+  background: var(--color-fd-card) !important;
+  --padding-left: calc(var(--spacing) * 4);
 }
 
-.prose .shiki code,
-.prose pre.shiki code,
-.prose figure.shiki code {
-  @apply block text-[13px] leading-relaxed bg-transparent p-0 rounded-none;
+.prose figure.shiki > div[role="region"] {
+  @apply py-3.5 overflow-auto;
+  max-height: 600px;
+  font-size: 0.8125rem;
 }
 
+.prose figure.shiki pre {
+  @apply min-w-full;
+  margin: 0;
+  padding: 0;
+  background: transparent !important;
+}
+
+.prose figure.shiki pre > code {
+  @apply block bg-transparent;
+  background: transparent !important;
+  padding: 0;
+}
+
+.prose figure.shiki code span {
+  color: var(--shiki-light);
+  font-style: var(--shiki-light-font-style);
+}
+
+.dark .prose figure.shiki code span {
+  color: var(--shiki-dark);
+  font-style: var(--shiki-dark-font-style);
+}
+
+.prose figure.shiki .line {
+  padding-left: var(--padding-left);
+  padding-right: var(--padding-right, calc(var(--spacing) * 4));
+  position: relative;
+}
+
+.prose figure.shiki .line:empty {
+  height: 1lh;
+}
+
+/* Fallback for non-figure shiki blocks */
+.prose .shiki:not(figure),
+.prose pre.shiki {
+  @apply my-4 rounded-xl overflow-hidden border shadow-sm;
+  background: var(--color-fd-card) !important;
+}
+
+.prose .shiki:not(figure) code,
+.prose pre.shiki code {
+  @apply block bg-transparent p-4;
+  font-size: 0.8125rem;
+  line-height: 1.7;
+}
+
+/* Code block container styling */
 .fd-codeblock {
-  @apply bg-fd-card border border-fd-border rounded-lg overflow-hidden;
+  @apply rounded-xl overflow-hidden my-4;
 }
 
 .fd-codeblock code {

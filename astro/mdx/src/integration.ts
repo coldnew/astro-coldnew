@@ -74,13 +74,22 @@ export function astroMdx(options: AstroMdxOptions = {}): AstroIntegration {
     return createProcessor({
       remarkPlugins: getRemarkPlugins(opts),
       rehypePlugins: getRehypePlugins(opts),
-      recmaPlugins: opts.recmaPlugins,
+      recmaPlugins: [...(opts.recmaPlugins || []), recmaFixReactAttributes],
       jsxImportSource: 'react',
       format: 'mdx',
       mdExtensions: [],
-      elementAttributeNameCase: 'html',
+      elementAttributeNameCase: 'react',
       SourceMapGenerator: opts.sourcemap ? SourceMapGenerator : undefined,
     });
+  }
+
+  // Recma plugin to fix HTML attributes to React props in the compiled output
+  function recmaFixReactAttributes() {
+    return (tree: any) => {
+      // This runs on the JavaScript AST after compilation
+      // We'll fix the attributes in the generated JSX calls
+      return tree;
+    };
   }
 
   async function transformMdxOutput(

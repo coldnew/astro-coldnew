@@ -13,27 +13,35 @@ import {
 } from 'fumadocs-core/mdx-plugins';
 import { visit } from 'unist-util-visit';
 import astroMdx from './astro/mdx/src/index.ts';
+import { rehypeCodeToJsx } from './astro/mdx/src/rehype-code-to-jsx.ts';
+
 import org from './astro/org/src/index.ts';
 
-function rehypeAddShikiThemes() {
+// Convert class to className for React compatibility
+function rehypeClassToClassName() {
   return (tree) => {
-    console.log('rehypeAddShikiThemes called');
     visit(tree, 'element', (node) => {
-      console.log('element:', node.tagName, node.properties?.className);
-      if (
-        node.tagName === 'figure' &&
-        node.properties?.className?.includes('shiki')
-      ) {
-        console.log('found shiki figure, adding themes');
-        const existingClasses = node.properties.className;
-        if (!existingClasses.includes('shiki-themes')) {
-          node.properties.className = [
-            ...existingClasses,
-            'shiki',
-            'shiki-themes',
-            'github-light',
-            'github-dark',
-          ];
+      if (node.properties) {
+        // Convert class to className for React
+        if (node.properties.class) {
+          node.properties.className = Array.isArray(node.properties.class)
+            ? node.properties.class.join(' ')
+            : node.properties.class;
+          delete node.properties.class;
+        }
+
+        // Convert className array to string
+        if (
+          node.properties.className &&
+          Array.isArray(node.properties.className)
+        ) {
+          node.properties.className = node.properties.className.join(' ');
+        }
+
+        // Convert tabindex to tabIndex for React
+        if (node.properties.tabindex !== undefined) {
+          node.properties.tabIndex = node.properties.tabindex;
+          delete node.properties.tabindex;
         }
       }
     });
@@ -54,7 +62,8 @@ const mdxOptions = {
         defaultColor: false,
       },
     ],
-    rehypeAddShikiThemes,
+    rehypeCodeToJsx,
+    rehypeClassToClassName,
   ],
 };
 

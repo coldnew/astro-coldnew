@@ -108,7 +108,7 @@ function createOrgMdxProcessor(options: any) {
     jsxImportSource: 'react',
     format: 'mdx',
     mdExtensions: [],
-    elementAttributeNameCase: 'html',
+    elementAttributeNameCase: 'react',
   });
 }
 

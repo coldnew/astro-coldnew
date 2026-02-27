@@ -9,43 +9,32 @@ export interface RehypeCodeFigureOptions {
 export const rehypeCodeFigure: Plugin<[RehypeCodeFigureOptions?], Root> =
   () => (tree) => {
     visit(tree, 'element', (node, index, parent) => {
-      if (node.tagName !== 'code') return;
+      if (node.tagName !== 'pre') return;
 
       const el = node as unknown as Element;
       const props = el.properties || {};
       const className = (props.className as string[]) || [];
 
-      console.log('[code-figure] Found code, className:', className);
+      const isShiki = className.some((c: string) => c.includes('shiki'));
+      if (!isShiki) return;
 
-      // Check if this code has shiki styling (indicating it's a code block, not inline)
-      const isCodeBlock = className.some(
-        (c: string) => c.startsWith('language-') || c.startsWith('shiki')
-      );
-      if (!isCodeBlock) return;
-
-      // Find the parent pre element
-      const preParent = parent as unknown as Element;
-      if (!preParent || preParent.tagName !== 'pre') return;
-
-      // Check if pre is already wrapped
-      const grandParent =
-        preParent && index !== undefined
-          ? (parent as unknown as { parent?: Element }).parent
-          : undefined;
-      if (grandParent && grandParent.tagName === 'figure') return;
-
-      console.log('[code-figure] Wrapping code block in figure');
+      if (parent && (parent as Element).tagName === 'figure') return;
+      if (parent && (parent as Element).tagName === 'div') {
+        const grandParent = (parent as any).parent;
+        if (grandParent && grandParent.tagName === 'figure') return;
+      }
 
       const figClasses: (string | number)[] = [
         'my-4',
         'rounded-xl',
         'shiki',
+        'bg-fd-card',
         'relative',
         'border',
         'shadow-sm',
         'not-prose',
         'overflow-hidden',
-        'text-sm',
+        'text-[0.8125rem]',
       ];
 
       const figure: Element = {
@@ -76,7 +65,7 @@ export const rehypeCodeFigure: Plugin<[RehypeCodeFigureOptions?], Root> =
             'hover:bg-fd-accent',
             'hover:text-fd-accent-foreground',
           ],
-          'aria-label': 'Copy code',
+          'aria-label': 'Copy Text',
         },
         children: [
           {
@@ -92,7 +81,7 @@ export const rehypeCodeFigure: Plugin<[RehypeCodeFigureOptions?], Root> =
               strokeWidth: 2,
               strokeLinecap: 'round',
               strokeLinejoin: 'round',
-              className: 'lucide lucide-copy',
+              className: 'lucide lucide-clipboard',
             },
             children: [],
           },
@@ -103,29 +92,16 @@ export const rehypeCodeFigure: Plugin<[RehypeCodeFigureOptions?], Root> =
         type: 'element',
         tagName: 'div',
         properties: {
-          className: ['overflow-x-auto', 'py-3', 'px-4'],
+          className: ['overflow-x-auto', 'py-3.5', 'px-4'],
         },
-        children: [preParent],
+        children: [el],
       };
 
       figure.children.push(copyButton);
       figure.children.push(wrapper);
 
-      if (
-        index !== undefined &&
-        parent &&
-        (parent as unknown as Element).children
-      ) {
-        const p = parent as unknown as {
-          parent?: Element;
-          children: Element[];
-        };
-        if (p.parent) {
-          const gpIndex = p.parent.children.indexOf(preParent);
-          if (gpIndex >= 0) {
-            p.parent.children[gpIndex] = figure;
-          }
-        }
+      if (parent && index !== undefined) {
+        (parent as Element).children[index] = figure;
       }
     });
   };
