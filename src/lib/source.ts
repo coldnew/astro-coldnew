@@ -8,8 +8,14 @@ interface MetaConfig {
   title: string;
   description?: string;
   layout?: 'blog' | 'docs';
+  layoutType?: 'docs' | 'home' | 'notebook' | 'flux';
   icon?: string;
-  defaultLayout?: 'BlogPost' | 'DocsLayout';
+  defaultLayout?:
+    | 'BlogPost'
+    | 'DocsLayout'
+    | 'HomeLayout'
+    | 'NotebookLayout'
+    | 'FluxLayout';
   pages?: string[];
 }
 
@@ -143,4 +149,23 @@ export function getSidebarTabs() {
       url: `/${dir}`,
     };
   });
+}
+
+/**
+ * Get the Fumadocs layout type for a content directory
+ * Maps meta.json layoutType to actual Fumadocs layout
+ */
+export function getLayoutType(
+  contentDir: string
+): 'docs' | 'home' | 'notebook' | 'flux' {
+  const meta = loadMeta(contentDir);
+  return meta?.layoutType || 'docs';
+}
+
+/**
+ * Get the Astro layout component name for a content directory
+ */
+export function getAstroLayout(contentDir: string): string {
+  const meta = loadMeta(contentDir);
+  return meta?.defaultLayout || 'DocsLayout';
 }

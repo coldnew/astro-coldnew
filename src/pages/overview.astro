@@ -32,4 +32,18 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   <p>
     Sidebar tabs are automatically generated from <code>meta.json</code> files in each content directory. Content collections are defined in <code>src/content.config.ts</code>.
   </p>
+
+  <h3>Layout Types</h3>
+  <p>
+    This site supports all Fumadocs layout types. Configure the layout type in your content directory's <code>meta.json</code>:
+  </p>
+  <ul>
+    <li><strong>docs</strong> - Standard documentation layout with sidebar (DocsLayout, BlogPost)</li>
+    <li><strong>home</strong> - Landing page layout without sidebar (HomeLayout)</li>
+    <li><strong>notebook</strong> - Notebook-style layout with tabs in navbar (NotebookLayout)</li>
+    <li><strong>flux</strong> - Modern layout with animated navigation panel (FluxLayout)</li>
+  </ul>
+
+  <h3>Example meta.json</h3>
+  <pre><code>{'{'}"title": "Documentation","description": "API documentation","layout": "docs","layoutType": "docs","icon": "book","defaultLayout": "DocsLayout","pages": ["**/*"]{'}'}</code></pre>
 </DocsLayout>

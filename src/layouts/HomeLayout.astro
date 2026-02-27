@@ -1,0 +1,25 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import { HomeLayoutWrapper } from '../components/HomeLayoutWrapper';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title = '', description = '' } = Astro.props;
+const pathname = Astro.url.pathname;
+---
+
+<html lang="en" class="light">
+  <head>
+    <BaseHead title={title} description={description} />
+  </head>
+
+  <body>
+    <HomeLayoutWrapper pathname={pathname} client:load>
+      <slot />
+    </HomeLayoutWrapper>
+  </body>
+</html>
