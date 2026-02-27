@@ -1,29 +1,146 @@
-import { type CollectionEntry, getCollection } from 'astro:content';
+import { getCollection } from 'astro:content';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Source } from 'fumadocs-core/source';
 import { loader } from 'fumadocs-core/source';
 
-export const source = loader({
-  source: await createBlogSource(),
-  baseUrl: '/blog/',
-});
+interface MetaConfig {
+  title: string;
+  description?: string;
+  layout?: 'blog' | 'docs';
+  icon?: string;
+  defaultLayout?: 'BlogPost' | 'DocsLayout';
+  pages?: string[];
+}
 
-async function createBlogSource(): Promise<Source> {
+/**
+ * Load meta.json from a content directory
+ */
+function loadMeta(contentDir: string): MetaConfig | null {
+  const metaPath = path.join(
+    process.cwd(),
+    'src/content',
+    contentDir,
+    'meta.json'
+  );
+  try {
+    if (fs.existsSync(metaPath)) {
+      const content = fs.readFileSync(metaPath, 'utf-8');
+      return JSON.parse(content);
+    }
+  } catch (error) {
+    console.warn(`Failed to load meta.json from ${contentDir}:`, error);
+  }
+  return null;
+}
+
+/**
+ * Get all content directories that have meta.json
+ */
+function getContentDirectories(): string[] {
+  const contentPath = path.join(process.cwd(), 'src/content');
+  try {
+    return fs
+      .readdirSync(contentPath, { withFileTypes: true })
+      .filter((dirent) => dirent.isDirectory())
+      .map((dirent) => dirent.name)
+      .filter((dir) => {
+        const metaPath = path.join(contentPath, dir, 'meta.json');
+        return fs.existsSync(metaPath);
+      });
+  } catch (error) {
+    console.warn('Failed to read content directories:', error);
+    return [];
+  }
+}
+
+/**
+ * Create a unified source from all content directories with meta.json
+ */
+async function createUnifiedSource(): Promise<Source> {
   const out: Source = {
     files: [],
   };
 
-  const pages = await getCollection('blog');
+  const directories = getContentDirectories();
 
-  for (const page of pages) {
-    out.files.push({
-      type: 'page',
-      path: page.id,
-      data: {
-        title: page.data.title || page.id,
-        description: page.data.description,
-      },
-    });
+  for (const dir of directories) {
+    const meta = loadMeta(dir);
+    if (!meta) continue;
+
+    try {
+      // Use getCollection with proper typing
+      const pages = await getCollection(dir as 'blog' | 'overview');
+
+      // Add a meta entry for this section
+      out.files.push({
+        type: 'meta',
+        path: `${dir}/meta.json`,
+        data: {
+          title: meta.title,
+          description: meta.description,
+          icon: meta.icon,
+        },
+      });
+
+      for (const page of pages) {
+        out.files.push({
+          type: 'page',
+          path: `${dir}/${page.id}`,
+          data: {
+            title: (page.data as any).title || page.id,
+            description: (page.data as any).description,
+            icon: meta.icon,
+          },
+        });
+      }
+    } catch (error) {
+      console.warn(`Failed to load collection ${dir}:`, error);
+    }
   }
 
   return out;
+}
+
+export const source = loader({
+  source: await createUnifiedSource(),
+  baseUrl: '/',
+});
+
+/**
+ * Get meta config for a specific content directory
+ */
+export function getMetaConfig(contentDir: string): MetaConfig | null {
+  return loadMeta(contentDir);
+}
+
+/**
+ * Get all meta configs
+ */
+export function getAllMetaConfigs(): Record<string, MetaConfig> {
+  const directories = getContentDirectories();
+  const configs: Record<string, MetaConfig> = {};
+
+  for (const dir of directories) {
+    const meta = loadMeta(dir);
+    if (meta) {
+      configs[dir] = meta;
+    }
+  }
+
+  return configs;
+}
+
+/**
+ * Generate sidebar tabs from meta.json files
+ */
+export function getSidebarTabs() {
+  const directories = getContentDirectories();
+  return directories.map((dir) => {
+    const meta = loadMeta(dir);
+    return {
+      title: meta?.title || dir,
+      url: `/${dir}`,
+    };
+  });
 }

@@ -1,7 +1,7 @@
 ---
 import BaseHead from '../components/BaseHead.astro';
 import { Docs } from '../components/Docs';
-import { source } from '../lib/source';
+import { getSidebarTabs, source } from '../lib/source';
 import '../styles/global.css';
 
 interface Props {
@@ -18,6 +18,7 @@ const {
 
 const tree = source.getPageTree();
 const pathname = Astro.url.pathname;
+const sidebarTabs = getSidebarTabs();
 ---
 
 <html lang="en" class="light">
@@ -26,7 +27,7 @@ const pathname = Astro.url.pathname;
   </head>
 
   <body>
-    <Docs tree={tree} pathname={pathname} page={{ toc }} disableBreadcrumb={false} disableFooter={false} client:load>
+    <Docs tree={tree} pathname={pathname} page={{ toc }} disableBreadcrumb={false} disableFooter={false} sidebarTabs={sidebarTabs} client:load>
       <div class="prose max-w-none" data-pagefind-body>
         <h1 class="text-3xl font-semibold mb-4" data-pagefind-meta="title">{title}</h1>
         <slot />

@@ -1,6 +1,7 @@
 import type { MDXComponents } from 'mdx/types';
 import type { AnchorHTMLAttributes, HTMLAttributes } from 'react';
 import { Card, Cards } from './components/Card';
+import { CodeBlock } from './components/CodeBlock';
 import {
   CodeBlockTab,
   CodeBlockTabs,
@@ -43,6 +44,7 @@ const defaultMdxComponents: MDXComponents = {
   // HTML element overrides
   a: Link,
   table: Table,
+  pre: CodeBlock,
 };
 
 export function getMDXComponents(components?: MDXComponents): MDXComponents {
