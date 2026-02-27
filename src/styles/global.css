@@ -84,7 +84,16 @@ body {
 .prose [role="tabpanel"] figure.shiki {
   @apply -mx-px -mb-px;
   margin-top: 0 !important;
-  background: var(--color-fd-secondary) !important;
+  background: var(--color-fd-card) !important;
+  border-radius: 0 0 0.75rem 0.75rem !important;
+}
+
+/* Code blocks in tabs - handle pre.shiki directly (no figure wrapper) */
+.prose [role="tabpanel"] pre.shiki {
+  @apply -mx-px -mb-px border-0 shadow-none;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  background: var(--color-fd-card) !important;
   border-radius: 0 0 0.75rem 0.75rem !important;
 }
 

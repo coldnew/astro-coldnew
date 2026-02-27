@@ -25,7 +25,7 @@ export function CodeBlockTabs({ defaultValue, children }: CodeBlockTabsProps) {
       dir="ltr"
       data-orientation="horizontal"
       data-default-value={defaultValue}
-      className="bg-fd-card rounded-xl border my-4"
+      className="bg-fd-card rounded-xl border shadow-sm my-4"
     >
       {children}
     </div>
@@ -70,7 +70,6 @@ export function CodeBlockTab({ value, children }: CodeBlockTabProps) {
       role="tabpanel"
       data-value={value}
       data-orientation="horizontal"
-      tabIndex={0}
       className="focus-visible:outline-none"
     >
       {children}
