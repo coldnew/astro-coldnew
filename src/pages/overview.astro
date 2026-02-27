@@ -1,25 +1,25 @@
 ---
-import Layout from '../layouts/BlogPost.astro';
+import DocsLayout from '../layouts/DocsLayout.astro';
 ---
 
-<Layout title="Overview" description="Site overview" pubDate={new Date()}>
-	<h2>Getting Started</h2>
-	<p>
-		Welcome to the framework documentation. This site is built with Astro and uses Fumadocs for the documentation layout.
-	</p>
+<DocsLayout title="Overview" description="Site overview and documentation">
+  <h2>Getting Started</h2>
+  <p>
+    Welcome to the framework documentation. This site is built with Astro and uses Fumadocs for the documentation layout.
+  </p>
 
-	<h2>Features</h2>
-	<ul>
-		<li><strong>Org Mode Support</strong> - Write blog posts in Org mode format</li>
-		<li><strong>MDX Support</strong> - Use MDX for interactive content</li>
-		<li><strong>Sidebar Tabs</strong> - Organize content with tabbed navigation</li>
-		<li><strong>Table of Contents</strong> - Automatic TOC generation</li>
-		<li><strong>Search</strong> - Full-text search with Pagefind</li>
-		<li><strong>Syntax Highlighting</strong> - Code highlighting with Shiki</li>
-	</ul>
+  <h2>Features</h2>
+  <ul>
+    <li><strong>Org Mode Support</strong> - Write blog posts in Org mode format</li>
+    <li><strong>MDX Support</strong> - Use MDX for interactive content</li>
+    <li><strong>Sidebar Tabs</strong> - Organize content with tabbed navigation</li>
+    <li><strong>Table of Contents</strong> - Automatic TOC generation</li>
+    <li><strong>Search</strong> - Full-text search with Pagefind</li>
+    <li><strong>Syntax Highlighting</strong> - Code highlighting with Shiki</li>
+  </ul>
 
-	<h2>Project Structure</h2>
-	<pre><code>src/
+  <h2>Project Structure</h2>
+  <pre><code>src/
 ├── content/       # Blog posts (md, mdx, org)
 ├── components/    # React/Astro components
 ├── layouts/       # Page layouts
@@ -28,8 +28,8 @@ import Layout from '../layouts/BlogPost.astro';
 └── styles/        # Global CSS
 </code></pre>
 
-	<h2>Configuration</h2>
-	<p>
-		Sidebar tabs are configured in <code>src/lib/sidebar.ts</code>. Content collections are defined in <code>src/content.config.ts</code>.
-	</p>
-</Layout>
+  <h2>Configuration</h2>
+  <p>
+    Sidebar tabs are configured in <code>src/lib/sidebar.ts</code>. Content collections are defined in <code>src/content.config.ts</code>.
+  </p>
+</DocsLayout>

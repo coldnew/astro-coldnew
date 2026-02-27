@@ -1,0 +1,39 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import { Docs } from '../components/Docs';
+import { source } from '../lib/source';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  toc?: { id: string; title: string; depth: number; url: string }[];
+}
+
+const {
+  title = '',
+  description = '',
+  toc = [],
+} = Astro.props;
+
+const tree = source.getPageTree();
+const pathname = Astro.url.pathname;
+---
+
+<html lang="en" class="light">
+  <head>
+    <BaseHead title={title} description={description} />
+  </head>
+
+  <body>
+    <Docs tree={tree} pathname={pathname} page={{ toc }} disableBreadcrumb={false} disableFooter={false} client:load>
+      <div class="prose max-w-none" data-pagefind-body>
+        <h1 class="text-3xl font-semibold mb-4" data-pagefind-meta="title">{title}</h1>
+        <slot />
+      </div>
+    </Docs>
+  </body>
+  <script>
+    import '../scripts/init-code-blocks';
+  </script>
+</html>
