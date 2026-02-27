@@ -133,7 +133,7 @@ function stringifyFrontmatter(data: Record<string, any>): string {
   }
 
   lines.push('---');
-  return lines.join('\n') + '\n\n';
+  return `${lines.join('\n')}\n\n`;
 }
 
 /**

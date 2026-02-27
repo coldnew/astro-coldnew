@@ -4,7 +4,8 @@ export interface OrgKeywords {
   email?: string;
   date?: string;
   description?: string;
-  [key: string]: string | undefined;
+  alias?: string | string[];
+  [key: string]: string | string[] | undefined;
 }
 
 import type { FrontmatterConfig } from './frontmatter-config';

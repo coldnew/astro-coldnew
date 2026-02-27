@@ -138,6 +138,26 @@ describe('keyword-processors', () => {
       );
       expect(result).toEqual(['item1', 'item2', 'item3']);
     });
+
+    it('should process alias keyword', () => {
+      expect(
+        ARRAY_PROCESSOR.shouldProcess?.('alias', 'blog/2024/old-post')
+      ).toBe(true);
+    });
+
+    it('should handle alias as array', () => {
+      const context = {
+        filename: 'test.org',
+        options: {},
+        originalContent: '',
+      };
+      const result = ARRAY_PROCESSOR.process(
+        'blog/2024/old-post,blog/old-post',
+        'alias',
+        context
+      );
+      expect(result).toEqual(['blog/2024/old-post', 'blog/old-post']);
+    });
   });
 
   describe('BOOLEAN_PROCESSOR', () => {

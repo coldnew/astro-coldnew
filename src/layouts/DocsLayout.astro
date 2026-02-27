@@ -10,11 +10,7 @@ interface Props {
   toc?: { id: string; title: string; depth: number; url: string }[];
 }
 
-const {
-  title = '',
-  description = '',
-  toc = [],
-} = Astro.props;
+const { title = '', description = '', toc = [] } = Astro.props;
 
 const tree = source.getPageTree();
 const pathname = Astro.url.pathname;

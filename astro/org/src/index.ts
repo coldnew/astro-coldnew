@@ -44,6 +44,7 @@ function parseFrontmatterToData(
 ): Record<string, unknown> {
   const data: Record<string, unknown> = {};
   const lines = frontmatterStr.split('\n');
+  let lastArrayKey: string | null = null;
 
   for (const line of lines) {
     const match = line.match(/^(\w+):\s*(.*)$/);
@@ -58,6 +59,16 @@ function parseFrontmatterToData(
         value = value.slice(1, -1);
       }
 
+      // Handle arrays (values that start with -)
+      if (value === '' || value === '-') {
+        // This might be the start of an array, look ahead
+        // Track this key as potentially being an array
+        lastArrayKey = key;
+        data[key] = [];
+        continue;
+      }
+
+      lastArrayKey = null;
       data[key] = value;
 
       if (key === 'title' || key === 'TITLE') {
@@ -78,6 +89,15 @@ function parseFrontmatterToData(
             data.pubDate = value;
           }
         }
+      }
+    } else if (line.match(/^\s*-\s+/)) {
+      // Array item - use the lastArrayKey if set
+      const arrayMatch = line.match(/^\s*-\s+(.+)$/);
+      if (arrayMatch && lastArrayKey) {
+        if (!Array.isArray(data[lastArrayKey])) {
+          data[lastArrayKey] = [];
+        }
+        (data[lastArrayKey] as string[]).push(arrayMatch[1].trim());
       }
     }
   }

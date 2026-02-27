@@ -314,4 +314,47 @@ End B.`;
       '<!-- Circular include skipped: fileB.org -->'
     );
   });
+
+  it('should extract single ALIAS keyword in frontmatter', async () => {
+    const orgContent = `#+TITLE: Test Document
+#+ALIAS: blog/2024/old-post
+
+Some content.`;
+
+    const result = await convertOrgToMdx(orgContent, 'test');
+
+    expect(result.frontmatter).toContain('alias:');
+    expect(result.frontmatter).toContain('blog/2024/old-post');
+  });
+
+  it('should extract multiple ALIAS keywords as array in frontmatter', async () => {
+    const orgContent = `#+TITLE: Test Document
+#+ALIAS: blog/2024/old-post
+#+ALIAS: blog/old-post
+
+Some content.`;
+
+    const result = await convertOrgToMdx(orgContent, 'test');
+
+    expect(result.frontmatter).toContain('alias:');
+    expect(result.frontmatter).toContain('blog/2024/old-post');
+    expect(result.frontmatter).toContain('blog/old-post');
+  });
+
+  it('should include alias in frontmatter with tags', async () => {
+    const orgContent = `#+TITLE: Test Document
+#+ALIAS: blog/2023/old-post
+#+ALIAS: blog/2024/new-post
+#+TAGS: emacs linux
+
+Some content.`;
+
+    const result = await convertOrgToMdx(orgContent, 'test');
+
+    expect(result.frontmatter).toContain('alias:');
+    expect(result.frontmatter).toContain('blog/2023/old-post');
+    expect(result.frontmatter).toContain('blog/2024/new-post');
+    expect(result.frontmatter).toContain('tags:');
+    expect(result.frontmatter).toContain('emacs');
+  });
 });

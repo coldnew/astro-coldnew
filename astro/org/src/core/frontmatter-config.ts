@@ -47,6 +47,7 @@ export const DEFAULT_FRONTMATTER_CONFIG: FrontmatterConfig = {
     'exclude_tags',
     'export_select_tags',
     'export_exclude_tags',
+    'alias',
   ]),
   skipKeywords: new Set([
     'options',

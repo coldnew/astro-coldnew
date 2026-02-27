@@ -171,12 +171,41 @@ with no keywords.`;
   it('should handle malformed keywords', () => {
     const content = `#+TITLE Document without colon
 #+TITLE: Valid Title
-#COMMENT: Not a keyword`;
+#+COMMENT: Not a keyword`;
 
     const result = extractOrgKeywords(content);
 
     expect(result).toEqual({
       title: 'Valid Title',
+    });
+  });
+
+  it('should extract ALIAS keyword as array', () => {
+    const content = `#+TITLE: My Document
+#+ALIAS: blog/2024/old-post
+
+Some content here.`;
+
+    const result = extractOrgKeywords(content);
+
+    expect(result).toEqual({
+      title: 'My Document',
+      alias: ['blog/2024/old-post'],
+    });
+  });
+
+  it('should extract multiple ALIAS keywords', () => {
+    const content = `#+TITLE: My Document
+#+ALIAS: blog/2024/old-post
+#+ALIAS: blog/old-post
+
+Some content here.`;
+
+    const result = extractOrgKeywords(content);
+
+    expect(result).toEqual({
+      title: 'My Document',
+      alias: ['blog/2024/old-post', 'blog/old-post'],
     });
   });
 });

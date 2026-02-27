@@ -5,14 +5,65 @@ import mdxComponents from '../../mdx-components';
 
 export async function getStaticPaths() {
   const posts = await getCollection('blog');
-  return posts.map((post) => ({
-    params: { slug: post.id },
-    props: post,
-  }));
+
+  const paths: Array<{
+    params: { slug: string };
+    props: CollectionEntry<'blog'> & {
+      isRedirect?: boolean;
+      redirectTo?: string;
+    };
+  }> = [];
+
+  for (const post of posts) {
+    // Add the main post path
+    paths.push({
+      params: { slug: post.id },
+      props: post,
+    });
+
+    // Add alias paths as redirects
+    const aliases = (post.data as any).alias;
+    if (aliases && aliases.length > 0) {
+      for (const alias of aliases) {
+        // Remove leading/trailing slashes and "blog/" prefix if present
+        let cleanAlias = alias.replace(/^\/+|\/+$/g, '').replace(/^blog\//, '');
+        // Remove trailing /index if present
+        cleanAlias = cleanAlias.replace(/\/index$/, '');
+        // Encode the post.id for the redirect URL to handle non-ASCII characters
+        const encodedId = encodeURIComponent(post.id);
+        paths.push({
+          params: { slug: cleanAlias },
+          props: {
+            ...post,
+            data: { ...post.data },
+            isRedirect: true,
+            redirectTo: `/blog/${encodedId}`,
+          },
+        });
+      }
+    }
+  }
+
+  return paths;
 }
-type Props = CollectionEntry<'blog'>;
+type Props = CollectionEntry<'blog'> & {
+  isRedirect?: boolean;
+  redirectTo?: string;
+};
 
 const post = Astro.props;
+
+// Handle redirect - for static builds, return a redirect page
+if (post.isRedirect && post.redirectTo) {
+  const { redirectTo } = post;
+  return new Response(null, {
+    status: 301,
+    headers: {
+      Location: redirectTo,
+    },
+  });
+}
+
 const { Content, headings } = await render(post);
 
 const toc = headings.map((h) => ({

@@ -8,6 +8,23 @@ import type { OrgKeywords } from './types';
 const keywordCache = new Map<string, OrgKeywords>();
 const MAX_CACHE_SIZE = 50;
 
+// Keywords that can have multiple values (stored as arrays)
+const MULTI_VALUE_KEYWORDS = new Set([
+  'alias',
+  'tags',
+  'categories',
+  'keywords',
+  'authors',
+  'filetags',
+  'archives',
+  'properties',
+  'links',
+  'select_tags',
+  'exclude_tags',
+  'export_select_tags',
+  'export_exclude_tags',
+]);
+
 /**
  * Extract all Org-mode keywords from content
  */
@@ -36,7 +53,21 @@ export function extractOrgKeywords(content: string): OrgKeywords {
 
       // Skip keywords that may cause issues
       if (!SKIP_KEYWORDS.has(key)) {
-        keywords[key] = value;
+        // Handle multi-value keywords by storing as arrays
+        if (MULTI_VALUE_KEYWORDS.has(key)) {
+          if (keywords[key]) {
+            // Already exists, add to array
+            if (Array.isArray(keywords[key])) {
+              (keywords[key] as string[]).push(value);
+            } else {
+              keywords[key] = [keywords[key] as string, value];
+            }
+          } else {
+            keywords[key] = [value];
+          }
+        } else {
+          keywords[key] = value;
+        }
       }
     }
   }
@@ -77,7 +108,7 @@ function getCacheKey(content: string): string {
  * Process keywords using registered processors
  */
 export function processKeywords(
-  keywords: Record<string, string | undefined>,
+  keywords: Record<string, string | string[] | undefined>,
   context: ProcessingContext
 ): Record<string, any> {
   const config = getFrontmatterConfig(context.options);
@@ -111,7 +142,7 @@ export function processKeywords(
     for (const processor of processors) {
       if (
         !processor.shouldProcess ||
-        processor.shouldProcess(key, processedValue)
+        processor.shouldProcess(key, String(value))
       ) {
         try {
           processedValue = processor.process(processedValue, key, context);

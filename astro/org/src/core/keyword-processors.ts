@@ -32,40 +32,15 @@ export const DATE_PROCESSOR: KeywordProcessor = {
 };
 
 /**
- * Plural keyword processor - converts keywords ending with 's' to arrays
- */
-export const PLURAL_PROCESSOR: KeywordProcessor = {
-  name: 'plural',
-  priority: 50,
-  shouldProcess: (key) => {
-    // Only process if key ends with 's' and is not a common singular word ending with 's'
-    return (
-      key.endsWith('s') &&
-      key.length > 1 &&
-      !['as', 'is', 'was', 'has', 'does', 'goes', 'class', 'pass'].includes(
-        key.toLowerCase()
-      )
-    );
-  },
-  process: (value) => {
-    // Split by common delimiters and clean up
-    const items = value
-      .split(/[,;\s]+/)
-      .map((item) => item.trim())
-      .filter((item) => item.length > 0);
-
-    // Return as array if multiple items, otherwise return as single value
-    return items.length > 1 ? items : items[0];
-  },
-};
-
-/**
  * Array processor - handles known array-like keywords
  */
 export const ARRAY_PROCESSOR: KeywordProcessor = {
   name: 'array',
   priority: 60,
   shouldProcess: (key, value) => {
+    // Skip if already an array (extracted from multiple keywords)
+    if (Array.isArray(value)) return false;
+
     // Known array keywords from org-mode
     const arrayKeywords = [
       'tags',
@@ -80,6 +55,7 @@ export const ARRAY_PROCESSOR: KeywordProcessor = {
       'exclude_tags',
       'export_select_tags',
       'export_exclude_tags',
+      'alias',
     ];
     return (
       arrayKeywords.includes(key.toLowerCase()) ||
@@ -88,10 +64,47 @@ export const ARRAY_PROCESSOR: KeywordProcessor = {
     );
   },
   process: (value) => {
+    // Skip if already an array
+    if (Array.isArray(value)) return value;
+
     return value
       .split(/[,;\s]+/)
       .map((item) => item.trim())
       .filter((item) => item.length > 0);
+  },
+};
+
+/**
+ * Plural keyword processor - converts keywords ending with 's' to arrays
+ */
+export const PLURAL_PROCESSOR: KeywordProcessor = {
+  name: 'plural',
+  priority: 50,
+  shouldProcess: (key, value) => {
+    // Skip if already an array
+    if (Array.isArray(value)) return false;
+
+    // Only process if key ends with 's' and is not a common singular word ending with 's'
+    return (
+      key.endsWith('s') &&
+      key.length > 1 &&
+      !['as', 'is', 'was', 'has', 'does', 'goes', 'class', 'pass'].includes(
+        key.toLowerCase()
+      )
+    );
+  },
+  process: (value) => {
+    // Skip if already an array
+    if (Array.isArray(value)) return value;
+
+    // Split by common delimiters and clean up
+    const items = value
+      .split(/[,;\s]+/)
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0);
+
+    // Return as array if multiple items, otherwise return as single value
+    return items.length > 1 ? items : items[0];
   },
 };
 
