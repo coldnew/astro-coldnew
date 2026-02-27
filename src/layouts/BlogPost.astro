@@ -57,6 +57,8 @@ const isBlogPost = pathname.startsWith('/blog/');
       </div>
     </Docs>
     <script>
+      import { initTabs } from '../scripts/tabs';
+      
       function initCodeBlocks() {
         document.querySelectorAll('.shiki').forEach((el) => {
           const classes = el.className.split(' ');
@@ -68,6 +70,9 @@ const isBlogPost = pathname.startsWith('/blog/');
           }
           el.className = classes.join(' ');
         });
+
+        // Initialize custom tabs
+        initTabs();
 
         document.querySelectorAll('[aria-label="Copy Text"]').forEach((btn) => {
           btn.addEventListener('click', async (e) => {

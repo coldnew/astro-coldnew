@@ -70,9 +70,27 @@ body {
 
 /* Shiki code blocks - fumadocs structure */
 .prose figure.shiki {
-  @apply my-4 rounded-xl border shadow-sm relative overflow-hidden;
-  background: var(--color-fd-card) !important;
+  @apply border shadow-sm relative overflow-hidden;
   --padding-left: calc(var(--spacing) * 4);
+}
+
+/* Standalone code blocks (not in tabs) */
+.prose figure.shiki.bg-fd-card {
+  @apply my-4 rounded-xl;
+  background: var(--color-fd-card) !important;
+}
+
+/* Code blocks in tabs - override standalone styles */
+.prose [role="tabpanel"] figure.shiki {
+  @apply -mx-px -mb-px;
+  margin-top: 0 !important;
+  background: var(--color-fd-secondary) !important;
+  border-radius: 0 0 0.75rem 0.75rem !important;
+}
+
+/* Code blocks in tabs - let fumadocs classes apply */
+.prose figure.shiki.bg-fd-secondary {
+  margin-top: 0 !important;
 }
 
 .prose figure.shiki > div[role="region"] {
@@ -135,6 +153,38 @@ body {
 
 .fd-codeblock code {
   @apply bg-transparent p-0 leading-relaxed;
+}
+
+/* Ensure code block interactive elements are clickable */
+/* Target pre.shiki from fumadocs Pre component */
+.prose pre.shiki {
+  @apply my-4 rounded-xl border shadow-sm relative overflow-hidden;
+  background: var(--color-fd-card) !important;
+}
+
+.prose pre.shiki[role="tablist"],
+.prose pre.shiki [role="tab"],
+.prose pre.shiki button {
+  pointer-events: auto !important;
+}
+
+.prose pre.shiki [role="tablist"] {
+  @apply relative z-10;
+}
+
+.prose pre.shiki button {
+  @apply cursor-pointer;
+}
+
+/* Legacy figure.shiki support */
+.prose figure.shiki [role="tablist"],
+.prose figure.shiki [role="tab"],
+.prose figure.shiki button {
+  pointer-events: auto !important;
+}
+
+.prose figure.shiki button {
+  @apply cursor-pointer;
 }
 
 .prose ul {
