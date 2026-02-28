@@ -50,3 +50,23 @@ console.log(greet('World'));
 * Conclusion
 
 This blog supports .org files alongside .md and .mdx!
+
+* org-mode syntax
+
+#+begin_src org
+  ,* 這個項目要被加密                                                   :secret:
+#+end_src
+
+* Custom Language (u)
+
+This demonstrates custom shiki syntax highlighting with the =u= language:
+
+#+begin_src u
+// This is a comment
+Name: John Doe
+Tel: +1-555-1234
+Password: secret123
+
+/* Block comment
+   Name and Tel are keywords */
+#+end_src

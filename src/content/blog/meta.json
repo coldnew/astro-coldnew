@@ -1,0 +1,11 @@
+{
+  "title": "Blog",
+  "description": "Blog posts and articles",
+  "root": true,
+  "icon": "book",
+  "published": true,
+  "pages": [
+    "..."
+  ],
+  "layoutType": "docs"
+}

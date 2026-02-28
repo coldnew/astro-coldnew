@@ -1,0 +1,18 @@
+#+TITLE: Connecting C++ Tools to AI Agents Using the Model Context Protocol (MCP) 筆記
+#+DESCRIPTION: My note on Connecting C++ Tools to AI Agents Using the Model Context Protocol
+#+AUTHOR: coldnew
+#+EMAIL: coldnew.tw@gmail.com
+#+OPTIONS: num:nil ^:nil
+#+LANGUAGE: zh-tw
+#+TAGS: cpp
+
+看完 [[https:https://www.youtube.com/watch?v=NWnbgwFU1Xg][Connecting C++ Tools to AI Agents Using the Model Context Protocol (MCP) - Ben McMorran]] 後，來記錄個筆記。
+
+#+HTML: <!-- more -->
+
+
+#+begin_export html
+<iframe width="560" height="315" src="https://www.youtube.com/embed/NWnbgwFU1Xg?si=Xrrw09yywUNXA6Fg" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+#+end_export
+
+這場演講介紹了何謂 [[https://modelcontextprotocol.io/docs/getting-started/intro][MCP]], MCP 是 AI 工具發展後
