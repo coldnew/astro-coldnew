@@ -16,7 +16,14 @@ interface MetaConfig {
     | 'HomeLayout'
     | 'NotebookLayout'
     | 'FluxLayout';
-  pages?: string[];
+  pages?: (
+    | string
+    | { label: string; icon?: string }
+    | { link: string; label: string; icon?: string; external?: boolean }
+  )[];
+  defaultOpen?: boolean;
+  collapsible?: boolean;
+  root?: boolean;
 }
 
 /**
@@ -89,8 +96,35 @@ async function createUnifiedSource(): Promise<Source> {
         },
       });
 
+      // Filter pages based on meta.pages (supports Fumadocs-style patterns)
+      const metaPages = meta.pages;
+      let filteredPages: typeof pages;
+
+      if (!metaPages || metaPages.length === 0) {
+        // No pages specified, include all
+        filteredPages = pages;
+      } else if (metaPages.includes('*') || metaPages.includes('...')) {
+        // Wildcard: include all pages
+        filteredPages = pages;
+      } else {
+        // Filter by explicit page IDs (only process string patterns)
+        filteredPages = pages.filter((page) => {
+          const filePath = (page as any).filePath || '';
+          return metaPages.some((pattern) => {
+            if (typeof pattern !== 'string') return false;
+            // Extension pattern: *.org, *.mdx, *.md
+            if (pattern.startsWith('*.')) {
+              const ext = pattern.slice(1);
+              return filePath.endsWith(ext);
+            }
+            // Exact match
+            return page.id === pattern;
+          });
+        });
+      }
+
       // Sort pages by date (updatedDate if available, otherwise pubDate), newest first
-      const sortedPages = [...pages].sort((a, b) => {
+      const sortedPages = [...filteredPages].sort((a, b) => {
         const aDate =
           (a.data as any).updatedDate ?? (a.data as any).pubDate ?? new Date(0);
         const bDate =
