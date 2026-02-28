@@ -134,7 +134,15 @@ async function createUnifiedSource(): Promise<Source> {
         return new Date(bDate).getTime() - new Date(aDate).getTime();
       });
 
+      // When root: true, skip index page (it becomes the root page)
+      const isRoot = meta.root === true;
+
       for (const page of sortedPages) {
+        // Skip index page if root: true
+        if (isRoot && (page.id === 'index' || page.id.endsWith('/index'))) {
+          continue;
+        }
+
         out.files.push({
           type: 'page',
           path: `${dir}/${page.id}`,
