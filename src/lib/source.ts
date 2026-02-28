@@ -16,6 +16,7 @@ interface MetaConfig {
     | 'HomeLayout'
     | 'NotebookLayout'
     | 'FluxLayout';
+  published?: boolean;
   pages?: (
     | string
     | { label: string; icon?: string }
@@ -80,6 +81,14 @@ async function createUnifiedSource(): Promise<Source> {
   for (const dir of directories) {
     const meta = loadMeta(dir);
     if (!meta) continue;
+
+    // Check if published is false (only affects production build)
+    const isDev = process.env.NODE_ENV === 'development';
+    // Default is false - must explicitly set published: true to build
+    if (meta.published !== true && !isDev) {
+      console.log(`[source] Skipping unpublished directory: ${dir}`);
+      continue;
+    }
 
     try {
       // Use getCollection with proper typing
