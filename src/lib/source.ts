@@ -195,13 +195,24 @@ export function getAllMetaConfigs(): Record<string, MetaConfig> {
  */
 export function getSidebarTabs() {
   const directories = getContentDirectories();
-  return directories.map((dir) => {
-    const meta = loadMeta(dir);
-    return {
-      title: meta?.title || dir,
-      url: `/${dir}`,
-    };
-  });
+  const isDev = process.env.NODE_ENV === 'development';
+
+  return directories
+    .filter((dir) => {
+      const meta = loadMeta(dir);
+      // Filter out unpublished directories in production
+      if (meta?.published !== true && !isDev) {
+        return false;
+      }
+      return true;
+    })
+    .map((dir) => {
+      const meta = loadMeta(dir);
+      return {
+        title: meta?.title || dir,
+        url: `/${dir}`,
+      };
+    });
 }
 
 /**

@@ -120,10 +120,7 @@ function DocsInner({
     ? { enabled: true, tabs: [] }
     : {
         enabled: true,
-        tabs:
-          sidebarTabs.length > 0
-            ? sidebarTabs
-            : [{ title: 'Blog', url: '/blog' }],
+        tabs: sidebarTabs.length > 1 ? sidebarTabs : [],
       };
 
   return (
@@ -185,12 +182,13 @@ export function Docs({
     >
       <DocsInner
         tree={tree}
-        children={children}
         sidebarTabs={sidebarTabs}
         page={page}
         disableBreadcrumb={disableBreadcrumb}
         disableFooter={disableFooter}
-      />
+      >
+        {children}
+      </DocsInner>
     </FrameworkProvider>
   );
 }

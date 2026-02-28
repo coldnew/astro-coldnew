@@ -51,7 +51,7 @@ export function FluxLayoutWrapper({
             title: "coldnew's blog",
           }}
           sidebar={{
-            tabs: sidebarTabs,
+            tabs: sidebarTabs.length > 1 ? sidebarTabs : [],
           }}
           links={[
             {
