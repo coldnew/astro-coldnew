@@ -4,6 +4,7 @@ import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
+import compress from 'astro-compress';
 import pagefind from 'astro-pagefind';
 import {
   rehypeCode,
@@ -14,6 +15,8 @@ import {
 import { visit } from 'unist-util-visit';
 import astroMdx from './astro/mdx/src/index.ts';
 import { rehypeCodeToJsx } from './astro/mdx/src/rehype-code-to-jsx.ts';
+import { remarkAbsoluteImagePaths } from './astro/mdx/src/remark-absolute-image-paths.ts';
+import { vitePluginContentImages } from './astro/mdx/src/vite-plugin-content-images.ts';
 
 import org from './astro/org/src/index.ts';
 
@@ -50,6 +53,7 @@ function rehypeClassToClassName() {
 
 const mdxOptions = {
   remarkPlugins: [
+    remarkAbsoluteImagePaths,
     remarkHeading,
     remarkCodeTab,
     [remarkStructure, { exportAs: 'structuredData' }],
@@ -75,9 +79,10 @@ export default defineConfig({
     astroMdx(mdxOptions),
     sitemap(),
     pagefind(),
+    compress(),
   ],
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), vitePluginContentImages()],
     ssr: {
       noExternal: ['tslib', 'fumadocs-ui'],
     },
