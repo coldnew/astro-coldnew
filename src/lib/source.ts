@@ -209,7 +209,7 @@ async function createUnifiedSource(): Promise<Source> {
           data: {
             title: (page.data as any).title || page.id,
             description: (page.data as any).description,
-            icon: meta.icon,
+            // Don't inherit icon from parent meta - pages should define their own icons
           },
         });
       }
