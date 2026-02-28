@@ -1,3 +1,10 @@
+import {
+  Tab,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from 'fumadocs-ui/components/tabs';
 import type { MDXComponents } from 'mdx/types';
 import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
 import { AutoTypeTable } from './components/AutoTypeTable';
@@ -66,6 +73,11 @@ const defaultMdxComponents: MDXComponents = {
   Installation,
   Callout,
   Wrapper,
+  Tab,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   'auto-type-table': AutoTypeTable,
 
   // HTML element overrides
