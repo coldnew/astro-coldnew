@@ -134,6 +134,7 @@ export const SKIP_KEYWORDS = new Set([
   'filevars',
   'property',
   'link', // Link abbreviations are handled separately
+  'comment', // Comments should not be extracted as keywords
 ]);
 
 // Callout type mappings from org-mode to Fumadocs

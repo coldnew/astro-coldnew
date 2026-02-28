@@ -308,6 +308,22 @@ describe('processKeywords integration', () => {
     });
   });
 
+  it('should split tags by comma with spaces correctly', () => {
+    const keywords = {
+      tags: 'opencode, kiro',
+    };
+
+    const context = {
+      filename: 'test.org',
+      options: {},
+      originalContent: '',
+    };
+
+    const result = processKeywords(keywords, context);
+
+    expect(result.tags).toEqual(['opencode', 'kiro']);
+  });
+
   it('should apply field mappings', () => {
     const keywords = {
       title: 'Test',

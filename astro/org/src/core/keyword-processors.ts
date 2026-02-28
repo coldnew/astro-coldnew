@@ -64,8 +64,16 @@ export const ARRAY_PROCESSOR: KeywordProcessor = {
     );
   },
   process: (value) => {
-    // Skip if already an array
-    if (Array.isArray(value)) return value;
+    // If already an array, process each element and flatten
+    if (Array.isArray(value)) {
+      return value.flatMap((item) => {
+        if (typeof item !== 'string') return item;
+        return item
+          .split(/[,;\s]+/)
+          .map((part) => part.trim())
+          .filter((part) => part.length > 0);
+      });
+    }
 
     return value
       .split(/[,;\s]+/)
