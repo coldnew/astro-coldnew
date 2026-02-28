@@ -148,6 +148,19 @@ export function processCodeBlocks(
   return result;
 }
 
+function formatCodeBlock(
+  codeBlock: string,
+  precedingChar: string | undefined
+): string {
+  if (precedingChar && precedingChar !== '\n') {
+    return `\n\n${codeBlock}`;
+  }
+  if (precedingChar === '\n') {
+    return `\n${codeBlock}`;
+  }
+  return codeBlock;
+}
+
 /**
  * Restore code blocks in markdown
  */
@@ -156,8 +169,8 @@ export function restoreCodeBlocks(
   context: BlockContext
 ): string {
   return markdown.replace(
-    new RegExp(`${MARKERS.CODE_BLOCK}(\\d+)`, 'g'),
-    (_: string, index: string) => {
+    new RegExp(`(.)?${MARKERS.CODE_BLOCK}(\\d+)`, 'g'),
+    (_: string, precedingChar: string | undefined, index: string) => {
       const blockIndex = parseInt(index, 10);
       const block = context.codeBlocks[blockIndex];
       if (!block) return '';
@@ -176,7 +189,10 @@ export function restoreCodeBlocks(
           const trimmedContent = dedent(
             content.replace(/^\n+/, '').replace(/\n+$/, '')
           );
-          return `\`\`\`text\n${trimmedContent}\n\`\`\``;
+          return formatCodeBlock(
+            `\`\`\`text\n${trimmedContent}\n\`\`\``,
+            precedingChar
+          );
         }
         return original;
       } else if (lang === 'org') {
@@ -191,13 +207,16 @@ export function restoreCodeBlocks(
           const trimmedContent = dedent(
             content.replace(/^\n+/, '').replace(/\n+$/, '')
           );
-          return `\`\`\`text\n${trimmedContent}\n\`\`\``;
+          return formatCodeBlock(
+            `\`\`\`text\n${trimmedContent}\n\`\`\``,
+            precedingChar
+          );
         }
         return original;
       } else {
         // Skip rendering if exports is none
         if (block.exports === 'none') {
-          return '';
+          return precedingChar || '';
         }
         // Convert org code block to markdown, recursively restoring inner blocks
         const result = original.replace(
@@ -229,7 +248,7 @@ export function restoreCodeBlocks(
             return codeBlock;
           }
         );
-        return result;
+        return formatCodeBlock(result, precedingChar);
       }
     }
   );
