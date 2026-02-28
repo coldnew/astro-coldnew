@@ -32,7 +32,7 @@ jobs:
         run: npx astro check
 
       - name: Test
-        run: npm test
+        run: npm run test:run
 
       - name: Build
         run: npm run build
