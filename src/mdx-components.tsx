@@ -1,5 +1,6 @@
 import type { MDXComponents } from 'mdx/types';
 import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
+import { AutoTypeTable } from './components/AutoTypeTable';
 import { Card, Cards } from './components/Card';
 import { CodeBlock } from './components/CodeBlock';
 import {
@@ -8,8 +9,11 @@ import {
   CodeBlockTabsList,
   CodeBlockTabsTrigger,
 } from './components/CodeBlockTabs';
+import { Installation } from './components/Installation';
 
-// Stub for DocsCategory - used in fumadocs sample docs
+// DocsCategory - displays sibling pages as cards
+// This is a simplified stub for fumadocs sample docs
+// In a real fumadocs setup, this would query the page tree to find siblings
 function DocsCategory({
   title,
   children,
@@ -17,11 +21,12 @@ function DocsCategory({
   title?: string;
   children?: ReactNode;
 }) {
-  return (
-    <div className="not-prose my-8 grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-      {children}
-    </div>
-  );
+  // If no children provided, render nothing (stub behavior)
+  if (!children) {
+    return null;
+  }
+
+  return <Cards>{children}</Cards>;
 }
 
 // Simple wrapper components for MDX
@@ -56,6 +61,8 @@ const defaultMdxComponents: MDXComponents = {
   CodeBlockTabsTrigger,
   CodeBlockTab,
   DocsCategory,
+  Installation,
+  'auto-type-table': AutoTypeTable,
 
   // HTML element overrides
   a: Link,
