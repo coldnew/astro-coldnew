@@ -201,7 +201,7 @@ export function restoreCodeBlocks(
         }
         // Convert org code block to markdown, recursively restoring inner blocks
         const result = original.replace(
-          /#\+begin_src(?:[ \t]+(\w+)(.*)?)?[ \t]*\n([\s\S]*?)#\+end_src/gi,
+          /#\+begin_src(?:[ \t]+([\w-]+)(.*)?)?[ \t]*\n([\s\S]*?)#\+end_src/gi,
           (
             _match: string,
             blockLang: string,

@@ -21,6 +21,23 @@ console.log("hello");
     });
   });
 
+  it('should process code blocks with hyphenated language names', () => {
+    const content = `#+begin_src emacs-lisp
+(setq foo 'bar)
+#+end_src`;
+
+    const context = createBlockContext();
+
+    const result = processCodeBlocks(content, context);
+
+    expect(result).toBe('CODEBLOCKMARKER0');
+    expect(context.codeBlocks).toHaveLength(1);
+    expect(context.codeBlocks[0]).toEqual({
+      original: content,
+      lang: 'emacs-lisp',
+    });
+  });
+
   it('should process code blocks without language', () => {
     const content = `#+begin_src
 
@@ -237,6 +254,33 @@ Some content
     expect(result).toBe(`\`\`\`text
 * Heading
 Some content
+\`\`\``);
+  });
+
+  it('should restore code blocks with hyphenated language names', () => {
+    const context: BlockContext = {
+      codeBlocks: [
+        {
+          original: `#+begin_src emacs-lisp
+(setq foo 'bar)
+#+end_src`,
+          lang: 'emacs-lisp',
+        },
+      ],
+      latexBlocks: [],
+      htmlBlocks: [],
+      jsxBlocks: [],
+      exportHtmlBlocks: [],
+      exportBlocks: [],
+      calloutBlocks: [],
+      exampleBlocks: [],
+    };
+
+    const markdown = 'CODEBLOCKMARKER0';
+    const result = restoreCodeBlocks(markdown, context);
+
+    expect(result).toBe(`\`\`\`emacs-lisp
+(setq foo 'bar)
 \`\`\``);
   });
 
