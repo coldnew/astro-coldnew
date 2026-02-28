@@ -62,6 +62,38 @@ function getContentDirectories(): string[] {
 }
 
 /**
+ * Recursively find all meta.json files in a directory
+ */
+function findAllMetaFiles(baseDir: string, relativePath = ''): string[] {
+  const results: string[] = [];
+  const fullPath = path.join(baseDir, relativePath);
+
+  try {
+    const entries = fs.readdirSync(fullPath, { withFileTypes: true });
+
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        const subPath = relativePath
+          ? `${relativePath}/${entry.name}`
+          : entry.name;
+        const metaPath = path.join(fullPath, entry.name, 'meta.json');
+
+        if (fs.existsSync(metaPath)) {
+          results.push(subPath);
+        }
+
+        // Recursively search subdirectories
+        results.push(...findAllMetaFiles(baseDir, subPath));
+      }
+    }
+  } catch (error) {
+    // Ignore errors
+  }
+
+  return results;
+}
+
+/**
  * Create a unified source from all content directories with meta.json
  */
 async function createUnifiedSource(): Promise<Source> {
@@ -85,7 +117,9 @@ async function createUnifiedSource(): Promise<Source> {
 
     try {
       // Use getCollection with proper typing
-      const pages = await getCollection(dir as 'blog' | 'overview');
+      const pages = await getCollection(
+        dir as 'blog' | 'overview' | 'fumadocs'
+      );
 
       // Add a meta entry for this section
       out.files.push({
@@ -95,8 +129,31 @@ async function createUnifiedSource(): Promise<Source> {
           title: meta.title,
           description: meta.description,
           icon: meta.icon,
+          pages: meta.pages as string[] | undefined, // Include pages array for separator processing
         },
       });
+
+      // Find and add meta entries for subdirectories
+      const contentPath = path.join(process.cwd(), 'src/content', dir);
+      const subfolders = findAllMetaFiles(contentPath);
+
+      for (const subfolder of subfolders) {
+        const subMeta = loadMeta(`${dir}/${subfolder}`);
+        if (subMeta) {
+          out.files.push({
+            type: 'meta',
+            path: `${dir}/${subfolder}/meta.json`,
+            data: {
+              title: subMeta.title,
+              description: subMeta.description,
+              icon: subMeta.icon,
+              pages: subMeta.pages as string[] | undefined,
+              defaultOpen: subMeta.defaultOpen,
+              collapsible: subMeta.collapsible,
+            },
+          });
+        }
+      }
 
       // Filter pages based on meta.pages (supports Fumadocs-style patterns)
       const metaPages = meta.pages;
@@ -120,7 +177,10 @@ async function createUnifiedSource(): Promise<Source> {
               return filePath.endsWith(ext);
             }
             // Exact match
-            return page.id === pattern;
+            if (page.id === pattern) return true;
+            // Folder match: if pattern is "components", include "components/accordion", etc.
+            if (page.id.startsWith(`${pattern}/`)) return true;
+            return false;
           });
         });
       }
@@ -144,7 +204,7 @@ async function createUnifiedSource(): Promise<Source> {
         }
 
         out.files.push({
-          type: 'page',
+          type: 'page' as const,
           path: `${dir}/${page.id}`,
           data: {
             title: (page.data as any).title || page.id,
