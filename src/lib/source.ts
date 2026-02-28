@@ -7,15 +7,8 @@ import { loader } from 'fumadocs-core/source';
 interface MetaConfig {
   title: string;
   description?: string;
-  layout?: 'blog' | 'docs';
   layoutType?: 'docs' | 'home' | 'notebook' | 'flux';
   icon?: string;
-  defaultLayout?:
-    | 'BlogPost'
-    | 'DocsLayout'
-    | 'HomeLayout'
-    | 'NotebookLayout'
-    | 'FluxLayout';
   published?: boolean;
   pages?: (
     | string
@@ -216,8 +209,18 @@ export function getLayoutType(
 
 /**
  * Get the Astro layout component name for a content directory
+ * Derived from layoutType
  */
 export function getAstroLayout(contentDir: string): string {
   const meta = loadMeta(contentDir);
-  return meta?.defaultLayout || 'DocsLayout';
+  const layoutType = meta?.layoutType || 'docs';
+
+  const layoutMap: Record<string, string> = {
+    docs: 'DocsLayout',
+    home: 'HomeLayout',
+    notebook: 'NotebookLayout',
+    flux: 'FluxLayout',
+  };
+
+  return layoutMap[layoutType] || 'DocsLayout';
 }
