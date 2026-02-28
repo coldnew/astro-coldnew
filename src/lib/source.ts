@@ -89,7 +89,16 @@ async function createUnifiedSource(): Promise<Source> {
         },
       });
 
-      for (const page of pages) {
+      // Sort pages by date (updatedDate if available, otherwise pubDate), newest first
+      const sortedPages = [...pages].sort((a, b) => {
+        const aDate =
+          (a.data as any).updatedDate ?? (a.data as any).pubDate ?? new Date(0);
+        const bDate =
+          (b.data as any).updatedDate ?? (b.data as any).pubDate ?? new Date(0);
+        return new Date(bDate).getTime() - new Date(aDate).getTime();
+      });
+
+      for (const page of sortedPages) {
         out.files.push({
           type: 'page',
           path: `${dir}/${page.id}`,
