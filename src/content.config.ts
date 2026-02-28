@@ -28,4 +28,15 @@ const overview = defineCollection({
   }),
 });
 
-export const collections = { blog, overview };
+const fumadocs = defineCollection({
+  loader: glob({
+    base: './src/content/fumadocs',
+    pattern: '**/*.{md,mdx,org}',
+  }),
+  schema: z.object({
+    title: z.string().optional(),
+    description: z.string().optional(),
+  }),
+});
+
+export const collections = { blog, overview, fumadocs };
