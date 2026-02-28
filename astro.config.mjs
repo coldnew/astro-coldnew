@@ -15,7 +15,7 @@ import {
 import { visit } from 'unist-util-visit';
 import astroMdx from './astro/mdx/src/index.ts';
 import { rehypeCodeToJsx } from './astro/mdx/src/rehype-code-to-jsx.ts';
-import { remarkAbsoluteImagePaths } from './astro/mdx/src/remark-absolute-image-paths.ts';
+import { remarkAbsoluteAssetPaths } from './astro/mdx/src/remark-absolute-asset-paths.ts';
 import { vitePluginContentImages } from './astro/mdx/src/vite-plugin-content-images.ts';
 
 import org from './astro/org/src/index.ts';
@@ -53,7 +53,7 @@ function rehypeClassToClassName() {
 
 const mdxOptions = {
   remarkPlugins: [
-    remarkAbsoluteImagePaths,
+    remarkAbsoluteAssetPaths,
     remarkHeading,
     remarkCodeTab,
     [remarkStructure, { exportAs: 'structuredData' }],
