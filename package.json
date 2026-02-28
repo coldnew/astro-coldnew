@@ -13,8 +13,8 @@
     "format": "biome format . --write",
     "test": "vitest",
     "test:run": "vitest run",
-    "org2mdx": "npx tsx astro-org/src/cli.ts",
-    "mdx2org": "npx tsx astro-org/src/cli.ts"
+    "org2mdx": "npx tsx astro/org/src/cli.ts",
+    "mdx2org": "npx tsx astro/org/src/cli.ts"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.6",

@@ -8,6 +8,10 @@ export interface OrgKeywords {
   [key: string]: string | string[] | undefined;
 }
 
+export interface LinkAbbreviations {
+  [key: string]: string;
+}
+
 import type { FrontmatterConfig } from './frontmatter-config';
 
 export interface ConversionOptions {
@@ -78,6 +82,7 @@ export interface PluginContext {
   tableAlignments: Array<{ index: number; alignments: (string | null)[] }>;
   captions: Array<{ index: number; caption: string }>;
   checkboxes: Array<{ index: number; checked: boolean }>;
+  linkAbbreviations?: LinkAbbreviations;
 }
 
 /**

@@ -357,4 +357,26 @@ Some content.`;
     expect(result.frontmatter).toContain('tags:');
     expect(result.frontmatter).toContain('emacs');
   });
+
+  it('should expand link abbreviations', async () => {
+    const orgContent = `#+LINK: kiro https://kiro.dev/
+#+LINK: kiro-cli https://kiro.dev/cli/
+#+TITLE: Test Link Abbreviations
+
+I use [[kiro][kiro]] and [[kiro-cli][kiro-cli]] for development.
+
+You can also check [[kiro:docs][the docs]].
+
+Links without descriptions: [[kiro]] and [[kiro-cli]].`;
+
+    const result = await convertOrgToMdx(orgContent, 'test');
+
+    expect(result.markdown).toContain('[kiro](https://kiro.dev/)');
+    expect(result.markdown).toContain('[kiro-cli](https://kiro.dev/cli/)');
+    expect(result.markdown).toContain('[the docs](https://kiro.dev/docs)');
+    // Links without descriptions should use the abbreviation key as text
+    expect(result.markdown).toMatch(
+      /Links without descriptions: \[kiro\]\(https:\/\/kiro\.dev\/\) and \[kiro-cli\]\(https:\/\/kiro\.dev\/cli\/\)/
+    );
+  });
 });

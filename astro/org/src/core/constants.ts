@@ -133,6 +133,7 @@ export const SKIP_KEYWORDS = new Set([
   'bind',
   'filevars',
   'property',
+  'link', // Link abbreviations are handled separately
 ]);
 
 // Callout type mappings from org-mode to Fumadocs

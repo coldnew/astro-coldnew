@@ -14,6 +14,7 @@ import {
   getCalloutTypeFromOrgType,
   processKeywords,
 } from './keywords';
+import { extractLinkAbbreviations } from './link-abbreviations';
 import {
   orgCaptions,
   orgCheckboxes,
@@ -21,6 +22,7 @@ import {
   rehypeCaptionsAndTableAlignment,
   restoreCheckboxes,
 } from './plugins';
+import { orgExpandLinkAbbreviations } from './plugins/link-abbreviations';
 import { remarkCodeFigure } from './plugins/remark-code-figure.js';
 import type { ConversionOptions, ConversionResult } from './types';
 import { createPluginContext } from './types';
@@ -286,6 +288,9 @@ export function convertOrgToMdxSync(
   // Extract keywords first
   const rawKeywords = extractOrgKeywords(orgContent);
 
+  // Extract link abbreviations
+  const linkAbbreviations = extractLinkAbbreviations(orgContent);
+
   // Create processing context
   const processingContext = {
     filename,
@@ -356,6 +361,7 @@ export function convertOrgToMdxSync(
   // Convert using unified pipeline
   const processor = unified()
     .use(parse)
+    .use(orgExpandLinkAbbreviations, { abbreviations: linkAbbreviations })
     .use(uniorg2rehype)
     .use(rehype2remark)
     .use(remarkGfm)
@@ -429,6 +435,9 @@ export async function convertOrgToMdx(
 
   // Extract keywords first before modifying content
   const rawKeywords = extractOrgKeywords(orgContent);
+
+  // Extract link abbreviations
+  const linkAbbreviations = extractLinkAbbreviations(orgContent);
 
   // Process includes
   orgContent = await processIncludes(orgContent, basePath, processedFiles);
@@ -506,6 +515,7 @@ export async function convertOrgToMdx(
   // Convert using direct AST pipeline (inspired by org2mdx)
   const processor = unified()
     .use(parse)
+    .use(orgExpandLinkAbbreviations, { abbreviations: linkAbbreviations })
     .use(orgCaptions, pluginContext)
     .use(orgCheckboxes, pluginContext)
     .use(orgTableAlignment, pluginContext)
