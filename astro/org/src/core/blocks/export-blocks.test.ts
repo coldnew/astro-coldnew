@@ -135,6 +135,43 @@ Some content
     });
   });
 
+  it('should handle JSX export blocks with nested code blocks containing #+end_export', () => {
+    const content = `#+begin_export jsx
+<CodeBlockTabs defaultValue="npm">
+  <CodeBlockTab value="org">
+    \`\`\`org
+    #+begin_export jsx
+    <Cards>
+      <Card title="Test" />
+    </Cards>
+    #+end_export
+    \`\`\`
+  </CodeBlockTab>
+</CodeBlockTabs>
+#+end_export`;
+
+    const context = createBlockContext();
+
+    const result = processExportBlocks(content, context);
+
+    expect(result).toBe('EXPORTBLOCKMARKER0');
+    expect(context.exportBlocks[0]).toEqual({
+      content: `<CodeBlockTabs defaultValue="npm">
+  <CodeBlockTab value="org">
+    \`\`\`org
+    #+begin_export jsx
+    <Cards>
+      <Card title="Test" />
+    </Cards>
+    #+end_export
+    \`\`\`
+  </CodeBlockTab>
+</CodeBlockTabs>`,
+      type: 'jsx',
+      index: 0,
+    });
+  });
+
   it('should trim content', () => {
     const content = `#+begin_export markdown
 
