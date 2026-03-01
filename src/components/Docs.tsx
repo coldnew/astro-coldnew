@@ -146,7 +146,7 @@ function DocsInner({
     : [];
 
   const sidebarOptions = isHomePage
-    ? { enabled: true, tabs: [] }
+    ? { enabled: false }
     : {
         enabled: true,
         tabs:
