@@ -18,7 +18,7 @@ interface DocsProps {
   sidebarTabs?: Array<{
     title: string;
     url: string;
-    icon?: string;
+    icon?: ReactNode | string;
     description?: string;
   }>;
   contentSections?: string[];
@@ -163,7 +163,12 @@ function DocsInner({
                       } as any
                     }
                   >
-                    {tab.icon === 'PanelsTopLeft' ? <PanelsTopLeft /> : null}
+                    {typeof tab.icon === 'string' &&
+                    tab.icon === 'PanelsTopLeft' ? (
+                      <PanelsTopLeft />
+                    ) : (
+                      tab.icon
+                    )}
                   </div>
                 ) : undefined,
               }))
