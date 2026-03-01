@@ -365,7 +365,9 @@ export function convertOrgToMdxSync(
     .use(uniorg2rehype)
     .use(rehype2remark)
     .use(remarkGfm)
-    .use(remarkStringify);
+    .use(remarkStringify, {
+      resourceLink: true, // Force regular link syntax [url](url) instead of <url>
+    });
 
   const file = processor.processSync(orgContent);
 
@@ -525,7 +527,9 @@ export async function convertOrgToMdx(
     .use(remarkCodeFigure)
     .use(rehype2remark)
     .use(remarkGfm)
-    .use(remarkStringify);
+    .use(remarkStringify, {
+      resourceLink: true, // Force regular link syntax [url](url) instead of <url>
+    });
 
   const file = processor.processSync(orgContent);
   let markdown = String(file).trim();
