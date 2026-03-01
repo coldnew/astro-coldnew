@@ -18,6 +18,14 @@ function dedent(content: string): string {
 }
 
 /**
+ * Unescape org-mode content by removing leading comma escape characters
+ * In org-mode, comma is used to escape special characters like *, #+, etc.
+ */
+function unescapeOrgContent(content: string): string {
+  return content.replace(/^(,)/gm, '');
+}
+
+/**
  * Parse header arguments from org-mode src block
  */
 function parseHeaderArgs(headerArgs: string): {
@@ -196,7 +204,7 @@ export function restoreCodeBlocks(
         }
         return original;
       } else if (lang === 'org') {
-        // For org blocks, extract content and put in text code block without processing inner blocks
+        // For org blocks, extract content and use org language for syntax highlighting
         const beginMatch = original.match(/#\+begin_src\s+org\n/i);
         const endMatch = original.match(/\n?#\+end_src\s*$/i);
 
@@ -204,11 +212,12 @@ export function restoreCodeBlocks(
           const contentStart = beginMatch.index + beginMatch[0].length;
           const contentEnd = endMatch.index || original.length;
           const content = original.substring(contentStart, contentEnd);
+          const unescapedContent = unescapeOrgContent(content);
           const trimmedContent = dedent(
-            content.replace(/^\n+/, '').replace(/\n+$/, '')
+            unescapedContent.replace(/^\n+/, '').replace(/\n+$/, '')
           );
           return formatCodeBlock(
-            `\`\`\`text\n${trimmedContent}\n\`\`\``,
+            `\`\`\`org\n${trimmedContent}\n\`\`\``,
             precedingChar
           );
         }
