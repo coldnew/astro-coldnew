@@ -1,15 +1,18 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
+import { useEffect, useState } from 'react';
 
 // Simple cn utility
-const cn = (...classes: (string | undefined | false)[]) => classes.filter(Boolean).join(' ');
+const cn = (...classes: (string | undefined | false)[]) =>
+  classes.filter(Boolean).join(' ');
 
 // Simple button variants
 const buttonVariants = ({ variant }: { variant?: string }) => {
-  const base = 'inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors';
-  if (variant === 'secondary') return `${base} bg-secondary text-secondary-foreground hover:bg-secondary/80`;
+  const base =
+    'inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors';
+  if (variant === 'secondary')
+    return `${base} bg-secondary text-secondary-foreground hover:bg-secondary/80`;
   return base;
 };
 
@@ -39,10 +42,11 @@ export function WithoutValueTest() {
         ))}
       </Tabs>
       <button
+        type="button"
         className={cn(
           buttonVariants({
             variant: 'secondary',
-          }),
+          })
         )}
         onClick={() => setItems(['Item 1', 'Item 3', 'Item 2'])}
       >

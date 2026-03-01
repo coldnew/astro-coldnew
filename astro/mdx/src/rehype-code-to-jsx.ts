@@ -92,7 +92,7 @@ export function rehypeCodeToJsx() {
   };
 }
 
-function convertPropertiesToAttributes(properties: any): any[] {
+function _convertPropertiesToAttributes(properties: any): any[] {
   const attributes: any[] = [];
 
   for (const [key, value] of Object.entries(properties)) {

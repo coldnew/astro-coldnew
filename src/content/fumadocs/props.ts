@@ -1,14 +1,14 @@
+import type { AutoTypeTable } from 'fumadocs-typescript/ui';
 import type { Accordion, Accordions } from 'fumadocs-ui/components/accordion';
 import type { Callout } from 'fumadocs-ui/components/callout';
+import type { Card } from 'fumadocs-ui/components/card';
 import type { File, Folder } from 'fumadocs-ui/components/files';
 import type { InlineTOC } from 'fumadocs-ui/components/inline-toc';
 import type { TypeTable } from 'fumadocs-ui/components/type-table';
-import type { Card } from 'fumadocs-ui/components/card';
 import type { DocsLayoutProps } from 'fumadocs-ui/layouts/docs';
-import type { ComponentProps, ComponentPropsWithoutRef } from 'react';
 import type { DocsPageProps } from 'fumadocs-ui/layouts/docs/page';
-import type { AutoTypeTable } from 'fumadocs-typescript/ui';
 import type { RootProviderProps } from 'fumadocs-ui/provider/base';
+import type { ComponentProps, ComponentPropsWithoutRef } from 'react';
 
 export type AccordionsProps = Omit<
   ComponentPropsWithoutRef<typeof Accordions>,
@@ -47,7 +47,9 @@ export type CardProps = Omit<
 
 export type TypeTableProps = ComponentPropsWithoutRef<typeof TypeTable>;
 
-export type ObjectTypeProps = ComponentPropsWithoutRef<typeof TypeTable>['type'][string];
+export type ObjectTypeProps = ComponentPropsWithoutRef<
+  typeof TypeTable
+>['type'][string];
 
 export type { DocsLayoutProps };
 
@@ -61,14 +63,19 @@ export type SidebarProps = Omit<
 export type PageProps = DocsPageProps;
 
 export type TOCProps = NonNullable<DocsPageProps['tableOfContent']>;
-export type TOCPopoverProps = NonNullable<DocsPageProps['tableOfContentPopover']>;
+export type TOCPopoverProps = NonNullable<
+  DocsPageProps['tableOfContentPopover']
+>;
 
 export type BreadcrumbProps = Omit<
   NonNullable<DocsPageProps['breadcrumb']>,
   keyof ComponentProps<'div'>
 >;
 
-export type FooterProps = Omit<NonNullable<DocsPageProps['footer']>, keyof ComponentProps<'div'>>;
+export type FooterProps = Omit<
+  NonNullable<DocsPageProps['footer']>,
+  keyof ComponentProps<'div'>
+>;
 
 export type AutoTypeTableProps = ComponentPropsWithoutRef<typeof AutoTypeTable>;
 

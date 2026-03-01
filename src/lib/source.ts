@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Source } from 'fumadocs-core/source';
 import { loader } from 'fumadocs-core/source';
-import { lucideIconsPlugin } from 'fumadocs-core/source/lucide-icons';
 
 interface MetaConfig {
   title: string;
@@ -87,7 +86,7 @@ function findAllMetaFiles(baseDir: string, relativePath = ''): string[] {
         results.push(...findAllMetaFiles(baseDir, subPath));
       }
     }
-  } catch (error) {
+  } catch (_error) {
     // Ignore errors
   }
 

@@ -1,8 +1,8 @@
 ---
 import { type CollectionEntry, getCollection, render } from 'astro:content';
 import BlogPost from '../../layouts/BlogPost.astro';
-import * as mdxComponents from '../../mdx-components';
 import { getMetaConfig } from '../../lib/source';
+import * as mdxComponents from '../../mdx-components';
 
 export async function getStaticPaths() {
   const posts = await getCollection('blog');

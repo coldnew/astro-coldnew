@@ -1,7 +1,7 @@
 ---
 import { type CollectionEntry, getCollection, render } from 'astro:content';
-import mdxComponents from '../../mdx-components';
 import { getMetaConfig } from '../../lib/source';
+import mdxComponents from '../../mdx-components';
 
 export async function getStaticPaths() {
   const posts = await getCollection('fumadocs');
@@ -41,8 +41,10 @@ const { Content, headings } = await render(post);
 
 const meta = getMetaConfig('fumadocs');
 const layoutType = meta?.layoutType || 'docs';
-const layoutName = layoutType.charAt(0).toUpperCase() + layoutType.slice(1) + 'Layout';
-const Layout = await import(`../../layouts/${layoutName}.astro`).then((m) => m.default);
+const layoutName = `${layoutType.charAt(0).toUpperCase() + layoutType.slice(1)}Layout`;
+const Layout = await import(`../../layouts/${layoutName}.astro`).then(
+  (m) => m.default
+);
 
 const toc = headings.map((h) => ({
   id: h.slug,

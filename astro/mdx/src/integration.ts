@@ -95,7 +95,7 @@ export function astroMdx(options: AstroMdxOptions = {}): AstroIntegration {
   async function transformMdxOutput(
     code: string,
     id: string,
-    ssr: boolean,
+    _ssr: boolean,
     frontmatter: Record<string, any>
   ): Promise<string> {
     await init;

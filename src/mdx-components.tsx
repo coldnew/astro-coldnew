@@ -24,7 +24,7 @@ import { Wrapper } from './components/Wrapper';
 // This is a simplified stub for fumadocs sample docs
 // In a real fumadocs setup, this would query the page tree to find siblings
 function DocsCategory({
-  title,
+  title: _title,
   children,
 }: {
   title?: string;
