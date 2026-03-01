@@ -8,9 +8,10 @@ const blog = defineCollection({
       .object({
         title: z.string().optional(),
         description: z.string().optional(),
-        date: z.coerce.date().optional().default(new Date()),
+        pubDate: z.coerce.date().optional().default(new Date()),
         updatedDate: z.coerce.date().optional(),
         heroImage: image().optional(),
+        date: z.string().optional(),
         alias: z.array(z.string()).optional(),
       })
       .passthrough(),
