@@ -183,10 +183,10 @@ async function createUnifiedSource(): Promise<Source> {
         });
       }
 
-      // Sort pages by date (updatedDate if available, otherwise pubDate), newest first
+      // Sort pages by date (updatedDate if available, otherwise date), newest first
       const sortedPages = [...filteredPages].sort((a: any, b: any) => {
-        const aDate = a.data?.updatedDate ?? a.data?.pubDate ?? new Date(0);
-        const bDate = b.data?.updatedDate ?? b.data?.pubDate ?? new Date(0);
+        const aDate = a.data?.updatedDate ?? a.data?.date ?? new Date(0);
+        const bDate = b.data?.updatedDate ?? b.data?.date ?? new Date(0);
         return new Date(bDate).getTime() - new Date(aDate).getTime();
       });
 

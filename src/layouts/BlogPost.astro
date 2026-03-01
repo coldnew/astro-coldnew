@@ -14,7 +14,7 @@ type Props = CollectionEntry<'blog'>['data'] & {
 const {
   title = '',
   description = '',
-  pubDate,
+  date,
   updatedDate,
   heroImage,
   toc = [],
@@ -46,7 +46,7 @@ const sidebarTabs = getSidebarTabs();
       )}
       <h1 class="text-3xl font-semibold mb-2" data-pagefind-meta="title">{title}</h1>
       <div class="text-fd-muted-foreground text-sm mb-8">
-        <FormattedDate date={pubDate} />
+        <FormattedDate date={date} />
         {updatedDate && (
           <span class="ml-2">
             (Updated: <FormattedDate date={updatedDate} />)

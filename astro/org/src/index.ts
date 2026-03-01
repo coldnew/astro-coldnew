@@ -80,13 +80,13 @@ function parseFrontmatterToData(
       if (key === 'date' || key === 'DATE') {
         const parsedDate = new Date(value);
         if (!Number.isNaN(parsedDate.getTime())) {
-          data.pubDate = parsedDate.toISOString();
+          data.date = parsedDate.toISOString();
         } else {
           const dateMatch = value.match(/<(\d{4}-\d{2}-\d{2})/);
           if (dateMatch) {
-            data.pubDate = dateMatch[1];
+            data.date = dateMatch[1];
           } else {
-            data.pubDate = value;
+            data.date = value;
           }
         }
       }
