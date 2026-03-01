@@ -120,7 +120,7 @@ const blog = defineCollection({
     z.object({
       title: z.string().optional(),
       description: z.string().optional(),
-      pubDate: z.coerce.date().optional(),
+      date: z.coerce.date().optional(),
       heroImage: image().optional(),
     }),
 });
@@ -163,7 +163,7 @@ Core dependencies: `astro`, `@astrojs/sitemap`, `@astrojs/rss`, `sharp`, `uniorg
 ---
 title: 'Post Title'
 description: 'Post description'
-pubDate: '2024-01-01'
+date: '2024-01-01'
 ---
 ```
 

@@ -6,7 +6,7 @@ When viewing a specific section (like Blog), the sidebar should only display con
 
 ## What we did
 
-1. Modified `src/lib/source.ts` to sort content by date (newest first) using updatedDate/pubDate
+1. Modified `src/lib/source.ts` to sort content by date (newest first) using updatedDate/date
 2. Modified `src/components/Docs.tsx` to:
    - Hide sidebar completely on homepage (`/`) and content pages (`/blog/*`, `/overview/*`)
    - Show sidebar with tabs on other pages (like `/about`)
@@ -19,7 +19,7 @@ When viewing a specific section (like Blog), the sidebar should only display con
 - **Overview section** (`/overview*`): Sidebar with tabs showing only overview content
 - **Other pages** (`/about`): Sidebar with tabs and links
 
-Note: The blog posts are sorted by date (updatedDate if available, otherwise pubDate) in descending order.
+Note: The blog posts are sorted by date (updatedDate if available, otherwise date) in descending order.
 
 ## Bug Fix
 

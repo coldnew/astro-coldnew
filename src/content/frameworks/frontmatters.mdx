@@ -1,0 +1,34 @@
+---
+title: Frontmatters
+description: frontmatter usage
+---
+
+## Frontmatters
+
+Front-matter is a block of YAML at the beginning of the file that is used to configure settings for your writings. Front-matter is terminated by three dashes when written in YAML or three semicolons when written in JSON.
+
+If you are using org-mode, the frontmatter is the same as what you use
+
+<CodeBlockTabs defaultValue="mdx">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="mdx">mdx</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="org">org</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="mdx">
+    ```yml
+    ---
+    title: Hello World
+    date: 2013/7/13 20:46:25
+    ---
+    ```
+  </CodeBlockTab>
+  
+  <CodeBlockTab value="org">
+    ```org
+    #+TITLE: Hello World
+    #+DATE: 2013/7/13 20:46:25
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
