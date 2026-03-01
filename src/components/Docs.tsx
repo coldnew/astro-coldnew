@@ -3,6 +3,7 @@ import type { Folder, Item, Root } from 'fumadocs-core/page-tree';
 import { DocsLayout } from 'fumadocs-ui/layouts/docs';
 import { DocsPage, type DocsPageProps } from 'fumadocs-ui/layouts/docs/page';
 import { RootProvider } from 'fumadocs-ui/provider/base';
+import { PanelsTopLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PagefindSearchDialog } from './PagefindSearch';
 
@@ -14,7 +15,12 @@ interface DocsProps {
   page?: DocsPageProps;
   disableBreadcrumb?: boolean;
   disableFooter?: boolean;
-  sidebarTabs?: Array<{ title: string; url: string }>;
+  sidebarTabs?: Array<{
+    title: string;
+    url: string;
+    icon?: string;
+    description?: string;
+  }>;
   contentSections?: string[];
 }
 
@@ -143,7 +149,25 @@ function DocsInner({
     ? { enabled: true, tabs: [] }
     : {
         enabled: true,
-        tabs: sidebarTabs.length > 1 ? sidebarTabs : [],
+        tabs:
+          sidebarTabs.length > 1
+            ? sidebarTabs.map((tab) => ({
+                ...tab,
+                icon: tab.icon ? (
+                  <div
+                    className="[&_svg]:size-full rounded-lg size-full text-(--tab-color) max-md:bg-(--tab-color)/10 max-md:border max-md:p-1.5"
+                    style={
+                      {
+                        '--tab-color':
+                          'var(--ui-color, var(--color-fd-foreground))',
+                      } as any
+                    }
+                  >
+                    {tab.icon === 'PanelsTopLeft' ? <PanelsTopLeft /> : null}
+                  </div>
+                ) : undefined,
+              }))
+            : [],
       };
 
   return (
@@ -163,6 +187,7 @@ function DocsInner({
         }}
         sidebar={sidebarOptions}
         links={links}
+        githubUrl="https://github.com/coldnew/blog"
       >
         <DocsPage
           {...page}

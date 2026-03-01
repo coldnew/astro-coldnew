@@ -266,6 +266,8 @@ export function getSidebarTabs() {
       const meta = loadMeta(dir);
       return {
         title: meta?.title || dir,
+        description: meta?.description,
+        icon: meta?.icon,
         url: `/${dir}`,
       };
     });
