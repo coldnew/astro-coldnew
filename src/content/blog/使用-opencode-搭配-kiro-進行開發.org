@@ -29,7 +29,7 @@
   "plugin": ["@zhafron/opencode-kiro-auth"],
 #+end_src
 
-接下來則參考 [[https://github.com/tickernelz/opencode-kiro-auth][tickernelz/opencode-kiro-auth]] 的描述，加入這些 (由於清單很常，這邊用簡略版本代表)
+接下來則參考 [[https://github.com/tickernelz/opencode-kiro-auth][tickernelz/opencode-kiro-auth]] 的描述，加入這些 (由於清單很長，這邊用簡略版本代表)
 
 #+begin_src json
   "provider": {
@@ -45,7 +45,7 @@
 
 * 登入 kiro
 
-接下來使用 [[kiro-cli]] 進行登入，登入完成後會切換到網頁選擇你要登入用的 =OAuth=, 完成後我們就可以使用 =opencode= 進行開發了
+接下來使用 [[kiro-cli]] 進行登入，登入完成後會切換到網頁選擇你要登入用的 =OAuth=, 完成後我們就可以使用 [[opencode]] 進行開發了
 
 #+begin_src sh
 kiro-cli login
@@ -53,12 +53,12 @@ kiro-cli login
 
 * 進行開發
 
-登入完成後，啟用 opencode, 我們就可以在 =/models= 裡面選擇 [[kiro]] 裡面可以選擇的模型了，如果該模型不能使用的話，換個模型試試看。
+登入完成後，啟用 [[opencode]] , 我們就可以在 =/models= 裡面選擇 [[kiro]] 裡面可以選擇的模型了，如果該模型不能使用的話，換個模型試試看。
 
 [[file:使用-opencode-搭配-kiro-進行開發/opencode-kiro.png]]
 
 * 使用心得
 
-我自己實際使用是用 =Claude Sonnet 4.5= 居多，但是有時候不確定是斷線還是怎樣，會遇到當前 session 忘記自己做了什麼，需要重啟 opencode 或是建立新的 session 重新開發。
+我自己實際使用是用 =Claude Sonnet 4.5= 居多，但是有時候不確定是斷線還是怎樣，會遇到當前 session 忘記自己做了什麼，需要重啟 [[opencode]] 或是建立新的 =session= 重新開發。
 
 也因為這樣，我會把不重要的小 task 切給他處理。
