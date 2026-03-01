@@ -3,5 +3,8 @@
   "description": "The framework of astro-coldnew",
   "layoutType": "docs",
   "published": false,
-  "pages": ["..."]
+  "pages": [
+    "---Introduction---",
+    "index"
+  ]
 }

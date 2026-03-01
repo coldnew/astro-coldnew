@@ -39,4 +39,15 @@ const fumadocs = defineCollection({
   }),
 });
 
-export const collections = { blog, overview, fumadocs };
+const frameworks = defineCollection({
+  loader: glob({
+    base: './src/content/frameworks',
+    pattern: '**/*.{md,mdx,org}',
+  }),
+  schema: z.object({
+    title: z.string().optional(),
+    description: z.string().optional(),
+  }),
+});
+
+export const collections = { blog, overview, fumadocs, frameworks };

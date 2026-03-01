@@ -4,7 +4,7 @@
 #+EMAIL: coldnew.tw@gmail.com
 #+OPTIONS: num:nil ^:nil
 #+LANGUAGE: zh-tw
-#+TAGS: cpp
+#+TAGS: cpp, mcp
 
 看完 [[https:https://www.youtube.com/watch?v=NWnbgwFU1Xg][Connecting C++ Tools to AI Agents Using the Model Context Protocol (MCP) - Ben McMorran]] 後，來記錄個筆記。
 

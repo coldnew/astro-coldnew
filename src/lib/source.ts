@@ -44,7 +44,7 @@ function loadMeta(contentDir: string): MetaConfig | null {
 /**
  * Get all content directories that have meta.json
  */
-function getContentDirectories(): string[] {
+export function getContentDirectories(): string[] {
   const contentPath = path.join(process.cwd(), 'src/content');
   try {
     return fs
@@ -116,10 +116,8 @@ async function createUnifiedSource(): Promise<Source> {
     }
 
     try {
-      // Use getCollection with proper typing
-      const pages = await getCollection(
-        dir as 'blog' | 'overview' | 'fumadocs'
-      );
+      // Use getCollection dynamically for any collection
+      const pages = await getCollection(dir as any);
 
       // Add a meta entry for this section
       out.files.push({
@@ -157,7 +155,7 @@ async function createUnifiedSource(): Promise<Source> {
 
       // Filter pages based on meta.pages (supports Fumadocs-style patterns)
       const metaPages = meta.pages;
-      let filteredPages: typeof pages;
+      let filteredPages: any[];
 
       if (!metaPages || metaPages.length === 0) {
         // No pages specified, include all
@@ -167,8 +165,8 @@ async function createUnifiedSource(): Promise<Source> {
         filteredPages = pages;
       } else {
         // Filter by explicit page IDs (only process string patterns)
-        filteredPages = pages.filter((page) => {
-          const filePath = (page as any).filePath || '';
+        filteredPages = pages.filter((page: any) => {
+          const filePath = page.filePath || '';
           return metaPages.some((pattern) => {
             if (typeof pattern !== 'string') return false;
             // Extension pattern: *.org, *.mdx, *.md
@@ -186,11 +184,9 @@ async function createUnifiedSource(): Promise<Source> {
       }
 
       // Sort pages by date (updatedDate if available, otherwise pubDate), newest first
-      const sortedPages = [...filteredPages].sort((a, b) => {
-        const aDate =
-          (a.data as any).updatedDate ?? (a.data as any).pubDate ?? new Date(0);
-        const bDate =
-          (b.data as any).updatedDate ?? (b.data as any).pubDate ?? new Date(0);
+      const sortedPages = [...filteredPages].sort((a: any, b: any) => {
+        const aDate = a.data?.updatedDate ?? a.data?.pubDate ?? new Date(0);
+        const bDate = b.data?.updatedDate ?? b.data?.pubDate ?? new Date(0);
         return new Date(bDate).getTime() - new Date(aDate).getTime();
       });
 
@@ -207,8 +203,8 @@ async function createUnifiedSource(): Promise<Source> {
           type: 'page' as const,
           path: `${dir}/${page.id}`,
           data: {
-            title: (page.data as any).title || page.id,
-            description: (page.data as any).description,
+            title: page.data?.title || page.id,
+            description: page.data?.description,
             // Don't inherit icon from parent meta - pages should define their own icons
           },
         });

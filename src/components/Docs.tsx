@@ -15,6 +15,7 @@ interface DocsProps {
   disableBreadcrumb?: boolean;
   disableFooter?: boolean;
   sidebarTabs?: Array<{ title: string; url: string }>;
+  contentSections?: string[];
 }
 
 function filterTreeBySection(tree: Root, section: string): Root {
@@ -79,6 +80,7 @@ function DocsInner({
   tree,
   children,
   sidebarTabs = [],
+  contentSections = [],
   page,
   disableBreadcrumb = false,
   disableFooter = false,
@@ -90,9 +92,9 @@ function DocsInner({
   // Extract section from pathname (e.g., '/blog/post' -> 'blog')
   const pathSection = pathname.split('/').filter(Boolean)[0] || '';
 
-  // Only filter for specific sections that need filtering
-  // Sections in this list will show only their own content in the sidebar
-  const sectionsToFilter = ['blog', 'overview', 'fumadocs'];
+  // Dynamically get all content directories that have meta.json
+  // All directories with meta.json will show only their own content in the sidebar
+  const sectionsToFilter = contentSections;
   const currentSection = isHomePage
     ? ''
     : sectionsToFilter.includes(pathSection)
@@ -187,6 +189,7 @@ export function Docs({
   disableBreadcrumb = false,
   disableFooter = false,
   sidebarTabs = [],
+  contentSections = [],
 }: DocsProps) {
   return (
     <FrameworkProvider
@@ -204,6 +207,7 @@ export function Docs({
       <DocsInner
         tree={tree}
         sidebarTabs={sidebarTabs}
+        contentSections={contentSections}
         page={page}
         disableBreadcrumb={disableBreadcrumb}
         disableFooter={disableFooter}

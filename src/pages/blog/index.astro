@@ -3,7 +3,7 @@ import { getCollection } from 'astro:content';
 import BaseHead from '../../components/BaseHead.astro';
 import { Docs } from '../../components/Docs';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
-import { getSidebarTabs, source } from '../../lib/source';
+import { getSidebarTabs, source, getContentDirectories } from '../../lib/source';
 import '../../styles/global.css';
 
 const posts = (await getCollection('blog')).sort(
@@ -13,6 +13,7 @@ const posts = (await getCollection('blog')).sort(
 const tree = source.getPageTree();
 const pathname = Astro.url.pathname;
 const sidebarTabs = getSidebarTabs();
+const contentSections = getContentDirectories();
 ---
 
 <!doctype html>
@@ -21,7 +22,7 @@ const sidebarTabs = getSidebarTabs();
     <BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
   </head>
   <body>
-    <Docs tree={tree} pathname={pathname} sidebarTabs={sidebarTabs} client:load>
+    <Docs tree={tree} pathname={pathname} sidebarTabs={sidebarTabs} contentSections={contentSections} client:load>
       <div class="prose max-w-none">
         <h1>Blog Posts</h1>
         <div class="grid gap-4 not-prose">
