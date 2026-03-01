@@ -19,8 +19,7 @@ import { remarkAbsoluteAssetPaths } from './astro/mdx/src/remark-absolute-asset-
 import { vitePluginContentImages } from './astro/mdx/src/vite-plugin-content-images.ts';
 
 import org from './astro/org/src/index.ts';
-import { orgLanguage } from './src/shiki/org.ts';
-import { uLanguage } from './src/shiki/u.ts';
+import { languages } from './src/shiki/index.ts';
 
 // Convert class to className for React compatibility
 function rehypeClassToClassName() {
@@ -66,7 +65,7 @@ const mdxOptions = {
       {
         themes: { light: 'github-light', dark: 'github-dark' },
         defaultColor: false,
-        langs: [uLanguage, orgLanguage],
+        langs: languages,
       },
     ],
     rehypeCodeToJsx,
