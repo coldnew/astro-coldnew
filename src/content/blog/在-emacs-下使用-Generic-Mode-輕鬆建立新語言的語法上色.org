@@ -13,14 +13,14 @@
 emacs 裡面的 generic-mode 是一個可以輕鬆建立新的語言 Mode 的輔助工具，
 舉例來說，如果我們有一個新的語言叫作 u 語言，其定義如下:
 
-#+BEGIN_EXAMPLE
+#+begin_src text
 /* this is comments */
 // this still is comment
 
 Name = Jimmy
 Tel  = 012333333
 Password = xxxxx
-#+END_EXAMPLE
+#+end_src
 
 那我們要怎樣替這個模式上色呢？ 首先我們先定義這個模式的名稱
 叫作 u-mode，並且知道他的註解有兩種，分別是 ~//~ 與  ~/* */~ 。
@@ -43,7 +43,7 @@ Password = xxxxx
     "a emacs major-mode for u-language")
 #+END_SRC
 
-定義好了，使用 M-x eval-buffer，然後再打開你的 u 語言檔案看看:
+定義好了，使用 =M-x eval-buffer= ，然後再打開你的 u 語言檔案看看:
 
 #+BEGIN_SRC u
   /* this is comments */
@@ -140,7 +140,7 @@ Name、Tel、Password，所以寫成以下 list
 第六個參數為其他雜七雜八的設定，在這邊也先不定義，傳送 nil 給他。
 
 最後一個參數為這個 mode 的文檔，注意到在 emacs 裡面，任何 mode 其實都是
-function，所以都可以用 C-h f 或是 M-x describe-function 來找尋他的文件，
+function，所以都可以用 =C-h f= 或是 =M-x describe-function= 來找尋他的文件，
 找到的資訊就是這最後一個參數。
 
 由於最後一個參數是可選的，所以你可以傳給他，也可以不填寫也沒關係。

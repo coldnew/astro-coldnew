@@ -53,20 +53,50 @@ This blog supports .org files alongside .md and .mdx!
 
 * org-mode syntax
 
+Here is org-mode syntax highlighted by our custom shiki language:
+
 #+begin_src org
-  ,* 這個項目要被加密                                                   :secret:
+,#+TITLE: Example Org File
+,#+AUTHOR: John Doe
+,#+DATE: 2024-01-15
+
+,* First Level Heading                                    :tag1:tag2:
+
+,Some text with *bold*, /italic/, _underline_, +strikethrough+.
+,Inline =code= and ~verbatim~ text.
+,Links: [[https://example.com][Example Site]] or [[https://google.com]].
+
+,** Second Level Heading
+
+,*** Third Level Heading
+
+,Properties drawer:
+,:PROPERTIES:
+,:CUSTOM_ID: my-id
+,:END:
+
+,Lists:
+,- Item 1
+  ,- Nested item
+,- [ ] Checkbox unchecked
+,- [X] Checkbox checked
+,1. Numbered item
+,2. Another item
+
+,Timestamps:
+,- <2024-01-15 Mon>
+,- <2024-01-15 Mon 10:00-12:00>
+,- [2024-01-15 Mon]
+
+,# This is a comment
+
+,#+begin_src python
+,def hello():
+,    print("Hello, World!")
+,#+end_src
+
+,#+begin_quote
+,This is a quoted block.
+,#+end_quote
 #+end_src
 
-* Custom Language (u)
-
-This demonstrates custom shiki syntax highlighting with the =u= language:
-
-#+begin_src u
-// This is a comment
-Name: John Doe
-Tel: +1-555-1234
-Password: secret123
-
-/* Block comment
-   Name and Tel are keywords */
-#+end_src

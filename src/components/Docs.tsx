@@ -39,30 +39,33 @@ function filterTreeBySection(tree: Root, section: string): Root {
       const folderName = folder.name?.toLowerCase() ?? '';
 
       // Only include the folder that matches the current section
+      // Match by folder name, $id, or URL
       if (
         folderName === sectionLower ||
+        folder.$id?.toLowerCase() === sectionLower ||
         folder.url?.toLowerCase() === `/${section}`
       ) {
-        // Extract children pages without the folder wrapper
+        // Include all children, preserving folder structure
         const children = folder.children ?? [];
         for (const child of children) {
-          if (child.type === 'page') {
-            // Strip folder icon to avoid prefix in sidebar
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const cleanChild = child as any;
-            filteredFiles.push({
-              ...cleanChild,
-              icon: undefined,
-            } as Item);
+          // Keep folders intact (for hierarchical navigation)
+          // Keep pages and separators
+          if (
+            child.type === 'folder' ||
+            child.type === 'page' ||
+            child.type === 'separator'
+          ) {
+            filteredFiles.push(child);
           }
         }
       }
       // Skip other folders (don't show tabs from other sections)
-    } else if (file.type === 'page') {
+    } else if (file.type === 'page' || file.type === 'separator') {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const page = file as any;
-      // Include pages that belong to this section
-      if (page.url?.toLowerCase().startsWith(`/${sectionLower}/`)) {
+      const item = file as any;
+      // Include pages/separators that belong to this section (root: true case)
+      // Pages at root level have URLs like /blog/post-name
+      if (item.url?.toLowerCase().startsWith(`/${sectionLower}/`)) {
         filteredFiles.push(file);
       }
     }
@@ -82,14 +85,18 @@ function DocsInner({
 }: Omit<DocsProps, 'pathname' | 'params'>) {
   const pathname = usePathname();
 
-  const isBlogSection = pathname.startsWith('/blog');
-  const isOverviewSection = pathname.startsWith('/overview');
   const isHomePage = pathname === '/';
 
-  const currentSection = isBlogSection
-    ? 'blog'
-    : isOverviewSection
-      ? 'overview'
+  // Extract section from pathname (e.g., '/blog/post' -> 'blog')
+  const pathSection = pathname.split('/').filter(Boolean)[0] || '';
+
+  // Only filter for specific sections that need filtering
+  // Sections in this list will show only their own content in the sidebar
+  const sectionsToFilter = ['blog', 'overview', 'fumadocs'];
+  const currentSection = isHomePage
+    ? ''
+    : sectionsToFilter.includes(pathSection)
+      ? pathSection
       : '';
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -98,6 +105,20 @@ function DocsInner({
     : currentSection
       ? filterTreeBySection(tree, currentSection)
       : tree;
+
+  // Debug logging
+  if (typeof window !== 'undefined' && currentSection) {
+    console.log('[Docs] Current section:', currentSection);
+    console.log(
+      '[Docs] Original tree files:',
+      (tree as any).children?.length || 0
+    );
+    console.log(
+      '[Docs] Filtered tree files:',
+      (displayTree as any).children?.length || 0
+    );
+    console.log('[Docs] Filtered tree:', displayTree);
+  }
 
   const links = isHomePage
     ? [

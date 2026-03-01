@@ -19,6 +19,7 @@ import { remarkAbsoluteAssetPaths } from './astro/mdx/src/remark-absolute-asset-
 import { vitePluginContentImages } from './astro/mdx/src/vite-plugin-content-images.ts';
 
 import org from './astro/org/src/index.ts';
+import { orgLanguage } from './src/shiki/org.ts';
 import { uLanguage } from './src/shiki/u.ts';
 
 // Convert class to className for React compatibility
@@ -65,7 +66,7 @@ const mdxOptions = {
       {
         themes: { light: 'github-light', dark: 'github-dark' },
         defaultColor: false,
-        langs: [uLanguage],
+        langs: [uLanguage, orgLanguage],
       },
     ],
     rehypeCodeToJsx,
@@ -86,7 +87,7 @@ export default defineConfig({
   vite: {
     plugins: [tailwindcss(), vitePluginContentImages()],
     ssr: {
-      noExternal: ['tslib', 'fumadocs-ui'],
+      noExternal: ['tslib', 'fumadocs-ui', 'fumadocs-core'],
     },
   },
 });
