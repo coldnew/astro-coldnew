@@ -28,5 +28,5 @@ pnpm-debug.log*
 .gitnexus
 /agent-screenshots/
 /.agent-screenshots/
-/.emdash/
+/.emdash*/
 /.claude/
