@@ -7,7 +7,7 @@ Front-matter is a block of YAML at the beginning of the file that is used to con
 
 If you are using org-mode, the frontmatter is the same as what you use
 
-#+begin_src jsx
+#+begin_export jsx
 <CodeBlockTabs defaultValue="mdx">
   <CodeBlockTabsList>
     <CodeBlockTabsTrigger value="mdx">mdx</CodeBlockTabsTrigger>
@@ -30,7 +30,7 @@ If you are using org-mode, the frontmatter is the same as what you use
     ```
   </CodeBlockTab>
 </CodeBlockTabs>
-#+end_src
+#+end_export
 
 ** Settings & Their Default Values
 
