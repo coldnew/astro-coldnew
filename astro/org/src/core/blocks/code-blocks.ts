@@ -250,9 +250,14 @@ export function restoreCodeBlocks(
             const normalizedLang = (blockLang || '').toLowerCase();
             const language =
               normalizedLang === 'math' ? 'latex' : normalizedLang;
-            let codeBlock = `\`\`\`${language}\n${trimmedContent}\n\`\`\``;
+
+            // Detect if content contains triple backticks and use 4 backticks if so
+            const containsTripleBackticks = /```/.test(trimmedContent);
+            const fence = containsTripleBackticks ? '````' : '```';
+
+            let codeBlock = `${fence}${language}\n${trimmedContent}\n${fence}`;
             if (block.tangle) {
-              codeBlock = `\`\`\`${language} title="${block.tangle}"\n${trimmedContent}\n\`\`\``;
+              codeBlock = `${fence}${language} title="${block.tangle}"\n${trimmedContent}\n${fence}`;
             }
             return codeBlock;
           }
