@@ -221,7 +221,9 @@ async function createUnifiedSource(): Promise<Source> {
 export const source = loader({
   source: await createUnifiedSource(),
   baseUrl: '/',
-  plugins: [lucideIconsPlugin()],
+  // Don't use lucideIconsPlugin() - icons are resolved client-side in Docs.tsx via resolveIcon()
+  // This prevents React component serialization issues when passing through Astro's client:load boundary
+  plugins: [],
 });
 
 /**
