@@ -393,7 +393,8 @@ export function convertOrgToMdxSync(
   markdown = markdown.replace(/EXAMPLEBLOCKMARKER(\d+)/g, (_, index) => {
     const block = exampleBlocks[parseInt(index, 10)];
     const trimmed = block.content.replace(/^\n+/, '').replace(/\n+$/, '');
-    return `\`\`\`\n${trimmed}\n\`\`\``;
+    const escaped = trimmed.replace(/@/g, '\\@').replace(/~/g, '\\~');
+    return `\`\`\`text\n${escaped}\n\`\`\``;
   });
 
   // Generate frontmatter using sync stringifier
@@ -559,7 +560,8 @@ export async function convertOrgToMdx(
   markdown = markdown.replace(/EXAMPLEBLOCKMARKER(\d+)/g, (_, index) => {
     const block = exampleBlocks[parseInt(index, 10)];
     const trimmed = block.content.replace(/^\n+/, '').replace(/\n+$/, '');
-    return `\`\`\`\n${trimmed}\n\`\`\``;
+    const escaped = trimmed.replace(/@/g, '\\@').replace(/~/g, '\\~');
+    return `\`\`\`text\n${escaped}\n\`\`\``;
   });
 
   // Perform schema validation if provided
