@@ -1,10 +1,12 @@
 {
   "title": "Frameworks",
-  "description": "The framework of astro-coldnew",
+  "description": "framework overview",
+  "icon": "PanelsTopLeft",    
   "layoutType": "docs",
   "published": false,
   "pages": [
     "---Introduction---",
-    "index"
+    "index",
+    "components"
   ]
 }
