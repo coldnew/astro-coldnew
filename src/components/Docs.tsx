@@ -3,8 +3,8 @@ import type { Folder, Item, Root } from 'fumadocs-core/page-tree';
 import { DocsLayout } from 'fumadocs-ui/layouts/docs';
 import { DocsPage, type DocsPageProps } from 'fumadocs-ui/layouts/docs/page';
 import { RootProvider } from 'fumadocs-ui/provider/base';
-import { PanelsTopLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { resolveIcon } from '../lib/icons';
 import { PagefindSearchDialog } from './PagefindSearch';
 
 interface DocsProps {
@@ -163,12 +163,7 @@ function DocsInner({
                       } as any
                     }
                   >
-                    {typeof tab.icon === 'string' &&
-                    tab.icon === 'PanelsTopLeft' ? (
-                      <PanelsTopLeft />
-                    ) : (
-                      tab.icon
-                    )}
+                    {resolveIcon(tab.icon)}
                   </div>
                 ) : undefined,
               }))
