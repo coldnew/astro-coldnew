@@ -17,17 +17,6 @@ const blog = defineCollection({
       .passthrough(),
 });
 
-const overview = defineCollection({
-  loader: glob({
-    base: './src/content/overview',
-    pattern: '**/*.{md,mdx,org}',
-  }),
-  schema: z.object({
-    title: z.string().optional(),
-    description: z.string().optional(),
-  }),
-});
-
 const fumadocs = defineCollection({
   loader: glob({
     base: './src/content/fumadocs',
@@ -50,4 +39,4 @@ const frameworks = defineCollection({
   }),
 });
 
-export const collections = { blog, overview, fumadocs, frameworks };
+export const collections = { blog, fumadocs, frameworks };
