@@ -399,4 +399,18 @@ More text after.`;
     expect(result.markdown).toContain('Some text before.');
     expect(result.markdown).toContain('More text after.');
   });
+
+  it('should not generate frontmatter when no keywords specified', async () => {
+    const orgContent = `Just some content without any keywords.
+
+Another paragraph.`;
+
+    const result = await convertOrgToMdx(orgContent, 'test');
+
+    expect(result.markdown).not.toContain('---');
+    expect(result.markdown).toContain(
+      'Just some content without any keywords.'
+    );
+    expect(result.markdown).toContain('Another paragraph.');
+  });
 });

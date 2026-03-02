@@ -83,11 +83,17 @@ function parseFrontmatter(content: string): {
  * Simple YAML stringifier (no external dependencies)
  */
 function stringifyFrontmatter(data: Record<string, any>): string {
+  const entries = Object.entries(data).filter(
+    ([, value]) => value !== undefined && value !== null
+  );
+
+  if (entries.length === 0) {
+    return '';
+  }
+
   const lines = ['---'];
 
-  for (const [key, value] of Object.entries(data)) {
-    if (value === undefined || value === null) continue;
-
+  for (const [key, value] of entries) {
     if (value instanceof Date) {
       lines.push(`${key}: ${value.toISOString()}`);
     } else if (typeof value === 'string') {
