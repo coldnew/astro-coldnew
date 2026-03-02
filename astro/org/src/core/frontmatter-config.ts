@@ -56,6 +56,7 @@ export const DEFAULT_FRONTMATTER_CONFIG: FrontmatterConfig = {
     'startup',
     'language',
     'html',
+    'jsx',
     'html_head',
     'html_head_extra',
     'latex_class',

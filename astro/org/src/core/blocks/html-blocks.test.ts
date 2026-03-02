@@ -3,13 +3,16 @@ import { processHtmlBlocks, restoreHtmlBlocks } from './html-blocks';
 import { createBlockContext } from './types';
 
 describe('processHtmlBlocks', () => {
-  it('should convert class to className', () => {
+  it('should convert class to className and store in context', () => {
     const content = '#+HTML: <div class="test">content</div>';
     const context = createBlockContext();
 
     const result = processHtmlBlocks(content, context);
 
-    expect(result).toBe('<div className="test">content</div>');
+    expect(result).toBe('HTMLMARKER0');
+    expect(context.htmlBlocks[0].html).toBe(
+      '<div className="test">content</div>'
+    );
   });
 
   it('should convert class in multi-line HTML', () => {
@@ -18,7 +21,9 @@ describe('processHtmlBlocks', () => {
 
     const result = processHtmlBlocks(content, context);
 
-    expect(result).toBe('<div className="not-prose grid">content</div>');
+    expect(context.htmlBlocks[0].html).toBe(
+      '<div className="not-prose grid">content</div>'
+    );
   });
 
   it('should handle multiple class attributes', () => {
@@ -27,16 +32,19 @@ describe('processHtmlBlocks', () => {
 
     const result = processHtmlBlocks(content, context);
 
-    expect(result).toBe('<div className="a" className="b">content</div>');
+    expect(context.htmlBlocks[0].html).toBe(
+      '<div className="a" className="b">content</div>'
+    );
   });
 
   it('should handle HTML with indented content after', () => {
     const content = `#+HTML: <div>
     *A*`;
 
-    const result = processHtmlBlocks(content, createBlockContext());
+    const context = createBlockContext();
+    const result = processHtmlBlocks(content, context);
 
-    expect(result).toBe('<div>\n    *A*');
+    expect(result).toBe('HTMLMARKER0\n    *A*');
   });
 
   it('should handle multiple #+HTML: lines', () => {
@@ -46,13 +54,16 @@ describe('processHtmlBlocks', () => {
 #+HTML: </div>
     *B*`;
 
-    const result = processHtmlBlocks(content, createBlockContext());
+    const context = createBlockContext();
+    const result = processHtmlBlocks(content, context);
 
-    expect(result).toBe(`<div className="a">
+    expect(result).toBe(`HTMLMARKER0
     *A*
 
-</div>
+HTMLMARKER1
     *B*`);
+    expect(context.htmlBlocks[0].html).toBe('<div className="a">');
+    expect(context.htmlBlocks[1].html).toBe('</div>');
   });
 
   it('should handle empty #+HTML: lines', () => {
@@ -79,53 +90,96 @@ describe('processHtmlBlocks', () => {
 
     const result = processHtmlBlocks(content, context);
 
-    expect(result).toBe('<br />');
+    expect(context.htmlBlocks[0].html).toBe('<br />');
+  });
+
+  it('should handle #+JSX: and store in context', () => {
+    const content = '#+JSX: {/* more */}';
+    const context = createBlockContext();
+
+    const result = processHtmlBlocks(content, context);
+
+    expect(result).toBe('JSXMARKER0');
+    expect(context.jsxBlocks[0].jsx).toBe('{/* more */}');
+  });
+
+  it('should handle #+JSX: with complex JSX', () => {
+    const content = '#+JSX: <Component prop="value" />';
+    const context = createBlockContext();
+
+    const result = processHtmlBlocks(content, context);
+
+    expect(context.jsxBlocks[0].jsx).toBe('<Component prop="value" />');
+  });
+
+  it('should handle empty #+JSX: lines', () => {
+    const content = '#+JSX:';
+    const context = createBlockContext();
+
+    const result = processHtmlBlocks(content, context);
+
+    expect(result).toBe('');
+  });
+
+  it('should handle mixed #+HTML: and #+JSX:', () => {
+    const content = `#+HTML: <div class="test">
+#+JSX: {/* comment */}
+#+HTML: </div>`;
+    const context = createBlockContext();
+
+    const result = processHtmlBlocks(content, context);
+
+    expect(result).toBe(`HTMLMARKER0
+JSXMARKER0
+HTMLMARKER1`);
+    expect(context.htmlBlocks[0].html).toBe('<div className="test">');
+    expect(context.jsxBlocks[0].jsx).toBe('{/* comment */}');
+    expect(context.htmlBlocks[1].html).toBe('</div>');
   });
 });
 
 describe('restoreHtmlBlocks', () => {
-  it('should add newline after closing tag followed by bold text', () => {
-    const markdown = '<div>\n**A**</div>';
+  it('should restore HTML blocks from context', () => {
+    const markdown = 'HTMLMARKER0';
     const context = createBlockContext();
+    context.htmlBlocks.push({
+      html: '<div className="test">content</div>',
+      index: 0,
+    });
 
     const result = restoreHtmlBlocks(markdown, context);
 
-    expect(result).toBe('<div>\n**A**</div>');
+    expect(result).toBe('<div className="test">content</div>');
   });
 
-  it('should add newline after closing tag followed by heading', () => {
-    const markdown = '<div>\n### Heading</div>';
+  it('should restore JSX blocks from context', () => {
+    const markdown = 'JSXMARKER0';
     const context = createBlockContext();
+    context.jsxBlocks.push({ jsx: '{/* more */}', index: 0 });
 
     const result = restoreHtmlBlocks(markdown, context);
 
-    expect(result).toBe('<div>\n### Heading</div>');
+    expect(result).toBe('{/* more */}');
   });
 
-  it('should add newline after closing tag followed by code', () => {
-    const markdown = '<div>\n`code`</div>';
+  it('should restore mixed HTML and JSX blocks', () => {
+    const markdown = 'HTMLMARKER0\nJSXMARKER0\nHTMLMARKER1';
     const context = createBlockContext();
+    context.htmlBlocks.push({ html: '<div className="test">', index: 0 });
+    context.jsxBlocks.push({ jsx: '{/* comment */}', index: 0 });
+    context.htmlBlocks.push({ html: '</div>', index: 1 });
 
     const result = restoreHtmlBlocks(markdown, context);
 
-    expect(result).toBe('<div>\n`code`</div>');
+    expect(result).toBe('<div className="test">\n{/* comment */}\n</div>');
   });
 
-  it('should not add newline when not followed by special content', () => {
-    const markdown = '<div>text</div>';
+  it('should handle missing block gracefully', () => {
+    const markdown = 'HTMLMARKER99';
     const context = createBlockContext();
 
     const result = restoreHtmlBlocks(markdown, context);
 
-    expect(result).toBe('<div>text</div>');
-  });
-
-  it('should handle nested closing tags', () => {
-    const markdown = '<div>\n <div>\n**A**\n</div>\n</div>';
-    const context = createBlockContext();
-
-    const result = restoreHtmlBlocks(markdown, context);
-
-    expect(result).toBe('<div>\n <div>\n**A**\n</div>\n</div>');
+    expect(result).toBe('');
   });
 });
