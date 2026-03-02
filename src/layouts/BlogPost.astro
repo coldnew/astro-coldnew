@@ -4,7 +4,7 @@ import type { CollectionEntry } from 'astro:content';
 import BaseHead from '../components/BaseHead.astro';
 import { Docs } from '../components/Docs';
 import FormattedDate from '../components/FormattedDate.astro';
-import { getSidebarTabs, source } from '../lib/source';
+import { getContentDirectories, getSidebarTabs, source } from '../lib/source';
 import '../styles/global.css';
 
 type Props = CollectionEntry<'blog'>['data'] & {
@@ -24,6 +24,7 @@ const tree = source.getPageTree();
 const pathname = Astro.url.pathname;
 const isBlogPost = pathname.startsWith('/blog/');
 const sidebarTabs = getSidebarTabs();
+const contentSections = getContentDirectories();
 ---
 
 <html lang="en" class="light">
@@ -32,7 +33,7 @@ const sidebarTabs = getSidebarTabs();
   </head>
 
   <body>
-    <Docs tree={tree} pathname={pathname} page={{ toc }} disableBreadcrumb={!isBlogPost} disableFooter={!isBlogPost} sidebarTabs={sidebarTabs} client:load>
+    <Docs tree={tree} pathname={pathname} page={{ toc }} disableBreadcrumb={!isBlogPost} disableFooter={!isBlogPost} sidebarTabs={sidebarTabs} contentSections={contentSections} client:only="react">
       {heroImage && (
         <div class="mb-8">
           <Image

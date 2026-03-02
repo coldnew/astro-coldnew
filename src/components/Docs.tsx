@@ -52,16 +52,22 @@ function filterTreeBySection(tree: Root, section: string): Root {
         folder.$id?.toLowerCase() === sectionLower ||
         folder.url?.toLowerCase() === `/${section}`
       ) {
-        // Include all children, preserving folder structure
+        // Include all children, flattening nested folders
         const children = folder.children ?? [];
         for (const child of children) {
-          // Keep folders intact (for hierarchical navigation)
-          // Keep pages and separators
-          if (
-            child.type === 'folder' ||
-            child.type === 'page' ||
-            child.type === 'separator'
-          ) {
+          if (child.type === 'folder') {
+            // Recursively flatten nested folders - extract their children
+            const nestedChildren = (child as any).children ?? [];
+            for (const nestedChild of nestedChildren) {
+              if (
+                nestedChild.type === 'page' ||
+                nestedChild.type === 'separator'
+              ) {
+                filteredFiles.push(nestedChild);
+              }
+            }
+          } else if (child.type === 'page' || child.type === 'separator') {
+            // Keep pages and separators at the root level
             filteredFiles.push(child);
           }
         }
@@ -126,6 +132,13 @@ function DocsInner({
       (displayTree as any).children?.length || 0
     );
     console.log('[Docs] Filtered tree:', displayTree);
+    console.log(
+      '[Docs] Filtered tree children types:',
+      displayTree.children?.map((c: any) => ({
+        type: c.type,
+        name: c.name || c.title,
+      }))
+    );
   }
 
   const links = isHomePage
@@ -146,9 +159,10 @@ function DocsInner({
     : [];
 
   const sidebarOptions = isHomePage
-    ? { enabled: true, tabs: [], component: <></> }
+    ? { enabled: false }
     : {
         enabled: true,
+        // Show tabs when there are multiple sections
         tabs:
           sidebarTabs.length > 1
             ? sidebarTabs.map((tab) => ({

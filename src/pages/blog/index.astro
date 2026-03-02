@@ -30,7 +30,7 @@ const contentSections = getContentDirectories();
     <BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
   </head>
   <body>
-    <Docs tree={tree} pathname={pathname} sidebarTabs={sidebarTabs} contentSections={contentSections} client:load>
+    <Docs tree={tree} pathname={pathname} sidebarTabs={sidebarTabs} contentSections={contentSections} client:only="react">
       <div class="prose max-w-none">
         <h1>Blog Posts</h1>
         <div class="grid gap-4 not-prose">

@@ -24,7 +24,7 @@ const contentSections = getContentDirectories();
   </head>
 
   <body>
-    <Docs tree={tree} pathname={pathname} page={{ toc }} disableBreadcrumb={false} disableFooter={false} sidebarTabs={sidebarTabs} contentSections={contentSections} client:load>
+    <Docs tree={tree} pathname={pathname} page={{ toc }} disableBreadcrumb={false} disableFooter={false} sidebarTabs={sidebarTabs} contentSections={contentSections} client:only="react">
       <div class="prose max-w-none" data-pagefind-body>
         <h1 class="text-3xl font-semibold mb-4" data-pagefind-meta="title">{title}</h1>
         <slot />
