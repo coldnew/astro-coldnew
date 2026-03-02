@@ -14,7 +14,7 @@
 
 這邊文章讓我們來小試身手，透過 GPIO 的輸出來控制外接於 Raspberry Pi 3 上的 LED 燈。
 
-#+HTML: <!--more-->
+#+JSX: {/* more */}
 
 * 使用設備
 

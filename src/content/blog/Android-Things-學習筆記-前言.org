@@ -8,7 +8,7 @@
 
 最近打算稍微了解一下 Google 在推的 [[https://developer.android.com/things][Android Things]] ，這是一套以 Android 為基礎改製而成的作業系統，目的在於用於現在很夯的物聯網(Internet of Things, IoT) 上。
 
-#+HTML: <!--more-->
+#+JSX: {/* more */}
 
 * 關於 Android Things
 

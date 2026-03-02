@@ -18,7 +18,7 @@
 開源並使用 [[http://www.opensource.org/licenses/BSD-3-Clause][Modified BSD License]] 授權的純 Java 實現的函式庫，他提供了許多與 GNU
 Readline 類似的功能，是用來實現互動式命令很方便的工具。
 
-#+HTML: <!--more-->
+#+JSX: {/* more */}
 
 * 建立我們的專案
 

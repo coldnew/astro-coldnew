@@ -11,7 +11,7 @@
 
 在 [[https://coldnew.github.io/399f19c/][Android Things 學習筆記: 介紹]] 一文我們介紹了 [[ats][Android Things]] ，在我們正式開始開發我們的程式之前，我們先將手邊的 [[https://www.raspberrypi.org/products/raspberry-pi-3-model-b/][Raspberry Pi 3 Model B]] 裝上可以用 [[ats][Android Things]] 的映像檔案吧。
 
-#+HTML: <!--more-->
+#+JSX: {/* more */}
 
 [[ats][Android Things]] 的網頁有針對  [[https://www.raspberrypi.org/products/raspberry-pi-3-model-b/][Raspberry Pi 3 Model B]] 的 [[https://developer.android.com/things/hardware/raspberrypi.html][Getting Started]] 頁面，就讓我們從這一頁開始我們的 [[ats][Android Things]] 旅程吧。
 
