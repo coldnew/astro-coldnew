@@ -38,4 +38,15 @@ const frameworks = defineCollection({
   }),
 });
 
-export const collections = { blog, fumadocs, frameworks };
+const drafts = defineCollection({
+  loader: glob({ base: './src/content/drafts', pattern: '**/*.{md,mdx,org}' }),
+  schema: ({ image }) =>
+    z.object({
+      title: z.string().optional(),
+      description: z.string().optional(),
+      date: z.coerce.date().optional(),
+      heroImage: image().optional(),
+    }),
+});
+
+export const collections = { blog, fumadocs, frameworks, drafts };

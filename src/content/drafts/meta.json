@@ -1,0 +1,11 @@
+{
+  "title": "Drafts",
+  "description": "draft posts",
+  "root": true,
+  "icon": "LayoutPanelTop",
+  "published": false,
+  "pages": [
+    "..."
+  ],
+  "layoutType": "docs"
+}
