@@ -70,7 +70,7 @@ describe('restoreExampleBlocks', () => {
     const result = restoreExampleBlocks(markdown, context);
 
     expect(result).toBe(
-      '```text\ngit clone https://github.com/bootlin/training-materials/\n```'
+      '```\ngit clone https://github.com/bootlin/training-materials/\n```'
     );
   });
 
@@ -83,20 +83,31 @@ describe('restoreExampleBlocks', () => {
 
     const result = restoreExampleBlocks(markdown, context);
 
-    expect(result).toBe('```text\nline 1\nline 2\n```');
+    expect(result).toBe('```\nline 1\nline 2\n```');
   });
 
-  it('should escape special markdown characters', () => {
+  it('should strip common indentation from command examples', () => {
     const markdown = 'EXAMPLEBLOCKMARKER0';
     const context = createBlockContext();
     context.exampleBlocks.push({
-      content: 'text@example.com\n~home~',
+      content: '  coldnew@gentoo ~/training-materials $ make\n',
     });
 
     const result = restoreExampleBlocks(markdown, context);
 
-    expect(result).toContain('\\@');
-    expect(result).toContain('\\~');
+    expect(result).toBe('```\ncoldnew@gentoo ~/training-materials $ make\n```');
+  });
+
+  it('should preserve special characters as-is', () => {
+    const markdown = 'EXAMPLEBLOCKMARKER0';
+    const context = createBlockContext();
+    context.exampleBlocks.push({
+      content: 'echo @user: ~/project\n',
+    });
+
+    const result = restoreExampleBlocks(markdown, context);
+
+    expect(result).toBe('```\necho @user: ~/project\n```');
   });
 
   it('should handle missing block gracefully', () => {

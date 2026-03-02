@@ -20,6 +20,7 @@ import {
   orgCheckboxes,
   orgTableAlignment,
   rehypeCaptionsAndTableAlignment,
+  rehypeFixedWidth,
   restoreCheckboxes,
 } from './plugins';
 import { orgExpandLinkAbbreviations } from './plugins/link-abbreviations';
@@ -363,6 +364,7 @@ export function convertOrgToMdxSync(
     .use(parse)
     .use(orgExpandLinkAbbreviations, { abbreviations: linkAbbreviations })
     .use(uniorg2rehype)
+    .use(rehypeFixedWidth)
     .use(rehype2remark)
     .use(remarkGfm)
     .use(remarkStringify, {
@@ -513,6 +515,7 @@ export async function convertOrgToMdx(
     .use(orgCheckboxes, pluginContext)
     .use(orgTableAlignment, pluginContext)
     .use(uniorg2rehype)
+    .use(rehypeFixedWidth)
     .use(rehypeCaptionsAndTableAlignment, pluginContext)
     .use(convertFiguresToHtml)
     .use(remarkCodeFigure)

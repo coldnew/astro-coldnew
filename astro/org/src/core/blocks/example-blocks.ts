@@ -49,10 +49,7 @@ export function restoreExampleBlocks(
         .map((line: string) => line.slice(minIndent))
         .join('\n');
 
-      // Escape special markdown characters
-      const escaped = dedented.replace(/@/g, '\\@').replace(/~/g, '\\~');
-
-      return `\`\`\`text\n${escaped}\n\`\`\``;
+      return `\`\`\`\n${dedented}\n\`\`\``;
     }
   );
 }

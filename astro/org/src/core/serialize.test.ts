@@ -379,4 +379,24 @@ Links without descriptions: [[kiro]] and [[kiro-cli]].`;
       /Links without descriptions: \[kiro\]\(https:\/\/kiro\.dev\/\) and \[kiro-cli\]\(https:\/\/kiro\.dev\/cli\/\)/
     );
   });
+
+  it('should convert fixed-width lines (:) to code blocks', async () => {
+    const orgContent = `#+TITLE: Fixed-width Test
+
+Some text before.
+
+: coldnew@gentoo ~ $ unzip androidthings_rpi3_devpreview_3.zip
+
+More text after.`;
+
+    const result = await convertOrgToMdx(orgContent, 'test');
+
+    expect(result.markdown).toContain('```');
+    expect(result.markdown).not.toContain('```text');
+    expect(result.markdown).toContain(
+      'coldnew@gentoo ~ $ unzip androidthings_rpi3_devpreview_3.zip'
+    );
+    expect(result.markdown).toContain('Some text before.');
+    expect(result.markdown).toContain('More text after.');
+  });
 });
