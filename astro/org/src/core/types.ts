@@ -112,6 +112,7 @@ export interface LatexBlock {
 export interface HtmlBlock {
   html: string;
   index: number;
+  hasIndentedContentAfter?: boolean;
 }
 
 export interface JsxBlock {
