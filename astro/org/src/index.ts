@@ -10,12 +10,11 @@ function extractExcerptFromContent(content: string): {
   const moreRegex = /<!--\s*more\s*-->/i;
   const match = content.match(moreRegex);
 
-  if (match) {
-    const index = match.index!;
+  if (match && match.index !== undefined) {
+    const index = match.index;
     const before = content.slice(0, index).trim();
     const after = content.slice(index + match[0].length).trim();
-    const bodyWithoutComments = after.replace(/<!--[\s\S]*?-->/g, '').trim();
-    return { body: bodyWithoutComments, excerpt: before };
+    return { body: after, excerpt: before };
   }
 
   return { body: content, excerpt: '' };
@@ -124,7 +123,25 @@ function parseFrontmatterToData(
 }
 
 function createOrgMdxProcessor(options: any) {
-  const remarkPlugins: any[] = [];
+  const remarkMoreComment = () => {
+    return (tree: any) => {
+      function visit(node: any) {
+        if (node.type === 'html') {
+          const match = node.value.match(/<!--\s*more\s*-->/i);
+          if (match) {
+            node.type = 'jsx';
+            node.value = `{/* more */}`;
+          }
+        }
+        if (node.children) {
+          node.children.forEach(visit);
+        }
+      }
+      visit(tree);
+    };
+  };
+
+  const remarkPlugins: any[] = [remarkMoreComment];
   const rehypePlugins: any[] = [];
 
   if (options?.gfm !== false) {
@@ -132,7 +149,6 @@ function createOrgMdxProcessor(options: any) {
   }
   rehypePlugins.push([rehypeRaw, { passThrough: nodeTypes }]);
 
-  // Add custom plugins from options
   if (options?.remarkPlugins) {
     remarkPlugins.push(...options.remarkPlugins);
   }

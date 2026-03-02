@@ -55,12 +55,11 @@ export function extractExcerpt(content: string): {
   const moreRegex = /<!--\s*more\s*-->/i;
   const match = content.match(moreRegex);
 
-  if (match) {
-    const index = match.index!;
+  if (match && match.index !== undefined) {
+    const index = match.index;
     const before = content.slice(0, index).trim();
     const after = content.slice(index + match[0].length).trim();
-    const bodyWithoutComments = after.replace(/<!--[\s\S]*?-->/g, '').trim();
-    return { body: bodyWithoutComments, excerpt: before };
+    return { body: after, excerpt: before };
   }
 
   return { body: content, excerpt: '' };
@@ -69,8 +68,28 @@ export function extractExcerpt(content: string): {
 export function astroMdx(options: AstroMdxOptions = {}): AstroIntegration {
   const mdxOptions = options;
 
+  // Remark plugin to convert <!--more--> to JSX comment
+  function remarkMoreComment() {
+    return (tree: any) => {
+      function visit(node: any) {
+        if (node.type === 'html') {
+          const match = node.value.match(/<!--\s*more\s*-->/i);
+          if (match) {
+            node.type = 'jsx';
+            node.value = `{/* more */}`;
+          }
+        }
+        if (node.children) {
+          node.children.forEach(visit);
+        }
+      }
+      visit(tree);
+    };
+  }
+
   function getRemarkPlugins(opts: AstroMdxOptions): any[] {
     const plugins: any[] = [];
+    plugins.push(remarkMoreComment);
     if (opts.gfm !== false) {
       plugins.push(remarkGfm);
     }
