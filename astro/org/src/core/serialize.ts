@@ -604,6 +604,9 @@ export async function convertOrgToMdx(
   // Unescape HTML tags in html nodes
   markdown = markdown.replace(/\\</g, '<').replace(/\\>/g, '>');
 
+  // Convert <!--more--> to JSX comment for MDX compatibility
+  markdown = markdown.replace(/<!--\s*more\s*-->/gi, '{/* more */}');
+
   return {
     frontmatter,
     markdown,
