@@ -479,7 +479,7 @@ export async function convertOrgToMdx(
   // Handle example blocks (keeping separate for now)
   const exampleBlocks: Array<{ content: string }> = [];
   orgContent = orgContent.replace(
-    /#\+begin_example\s*\n([\s\S]*?)#\+end_example/g,
+    /#\+begin_example\s*\n([\s\S]*?)#\+end_example/gi,
     (_, content) => {
       exampleBlocks.push({ content });
       return `EXAMPLEBLOCKMARKER${exampleBlocks.length - 1}`;
@@ -560,7 +560,16 @@ export async function convertOrgToMdx(
   markdown = markdown.replace(/EXAMPLEBLOCKMARKER(\d+)/g, (_, index) => {
     const block = exampleBlocks[parseInt(index, 10)];
     const trimmed = block.content.replace(/^\n+/, '').replace(/\n+$/, '');
-    const escaped = trimmed.replace(/@/g, '\\@').replace(/~/g, '\\~');
+    const lines = trimmed.split('\n');
+    const minIndent = Math.min(
+      ...lines
+        .filter((line: string) => line.trim())
+        .map((line: string) => line.match(/^(\s*)/)?.[1]?.length || 0)
+    );
+    const dedented = lines
+      .map((line: string) => line.slice(minIndent))
+      .join('\n');
+    const escaped = dedented.replace(/@/g, '\\@').replace(/~/g, '\\~');
     return `\`\`\`text\n${escaped}\n\`\`\``;
   });
 
