@@ -476,16 +476,6 @@ export async function convertOrgToMdx(
   // Process all blocks using the modular system
   orgContent = processBlocks(orgContent, blockContext);
 
-  // Handle example blocks (keeping separate for now)
-  const exampleBlocks: Array<{ content: string }> = [];
-  orgContent = orgContent.replace(
-    /#\+begin_example\s*\n([\s\S]*?)#\+end_example/gi,
-    (_, content) => {
-      exampleBlocks.push({ content });
-      return `EXAMPLEBLOCKMARKER${exampleBlocks.length - 1}`;
-    }
-  );
-
   // Handle comment blocks
   orgContent = orgContent.replace(
     /#\+begin_comment\s*\n([\s\S]*?)#\+end_comment/g,
@@ -555,23 +545,6 @@ export async function convertOrgToMdx(
 
   // Restore all blocks using the modular system
   markdown = restoreBlocks(markdown, blockContext);
-
-  // Restore example blocks
-  markdown = markdown.replace(/EXAMPLEBLOCKMARKER(\d+)/g, (_, index) => {
-    const block = exampleBlocks[parseInt(index, 10)];
-    const trimmed = block.content.replace(/^\n+/, '').replace(/\n+$/, '');
-    const lines = trimmed.split('\n');
-    const minIndent = Math.min(
-      ...lines
-        .filter((line: string) => line.trim())
-        .map((line: string) => line.match(/^(\s*)/)?.[1]?.length || 0)
-    );
-    const dedented = lines
-      .map((line: string) => line.slice(minIndent))
-      .join('\n');
-    const escaped = dedented.replace(/@/g, '\\@').replace(/~/g, '\\~');
-    return `\`\`\`text\n${escaped}\n\`\`\``;
-  });
 
   // Perform schema validation if provided
   if (options.schema) {

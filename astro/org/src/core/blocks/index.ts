@@ -1,5 +1,6 @@
 import { processCodeBlocks, restoreCodeBlocks } from './code-blocks';
 import { processDrawerBlocks, restoreDrawerBlocks } from './drawer-blocks';
+import { processExampleBlocks, restoreExampleBlocks } from './example-blocks';
 import {
   processExportBlocks,
   processExportHtmlBlocks,
@@ -43,6 +44,10 @@ export const blockProcessors: BlockRegistry = {
     process: processDrawerBlocks,
     restore: restoreDrawerBlocks,
   },
+  example: {
+    process: processExampleBlocks,
+    restore: restoreExampleBlocks,
+  },
 };
 
 /**
@@ -52,6 +57,7 @@ export function processBlocks(content: string, context: BlockContext): string {
   let result = content;
 
   // Process blocks in order
+  result = blockProcessors.example.process(result, context);
   result = blockProcessors.code.process(result, context);
   result = blockProcessors.latex.process(result, context);
   result = blockProcessors.html.process(result, context);
@@ -77,6 +83,7 @@ export function restoreBlocks(markdown: string, context: BlockContext): string {
   result = blockProcessors.html.restore(result, context);
   result = blockProcessors.latex.restore(result, context);
   result = blockProcessors.code.restore(result, context);
+  result = blockProcessors.example.restore(result, context);
 
   return result;
 }
