@@ -38,22 +38,21 @@
 #+BEGIN_QUOTE
 *注意到電阻值可能會依據你的 LED 不同而改變*
 #+END_QUOTE
+
 #+HTML: <br>
 
-#+HTML: <div class="row "><div class="col-md-6 ">
+#+HTML: <div class="not-prose grid grid-cols-1 md:grid-cols-2 gap-6 my-6"> <div>
+    *麵包板連線*
 
-*麵包板連線*
+    [[file:Android-Things-學習筆記-GPIO-輸出控制/rpi3_schematics_bb.png]]
 
-[[file:Android-Things-學習筆記-GPIO-輸出控制/rpi3_schematics_bb.png]]
+#+HTML:  </div> <div>
 
+    *電路連接*
 
-#+HTML: </div><div class="col-md-5">
+    [[file:Android-Things-學習筆記-GPIO-輸出控制/rpi3_schematics.png]]
 
-*電路連接*
-
-[[file:Android-Things-學習筆記-GPIO-輸出控制/rpi3_schematics.png]]
-
-#+HTML: </div> </div>
+#+HTML:  </div> </div>
 
 Raspberry Pi 3 與 GPIO 編號的對應關係，可以參考 [[https://www.element14.com/community/docs/DOC-73950/l/raspberry-pi-3-model-b-gpio-40-pin-block-pinout][Element14]] 所提供的圖表，這邊我將我用到的用紅線框出
 

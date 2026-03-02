@@ -59,7 +59,8 @@ export function extractExcerpt(content: string): {
     const index = match.index!;
     const before = content.slice(0, index).trim();
     const after = content.slice(index + match[0].length).trim();
-    return { body: after, excerpt: before };
+    const bodyWithoutComments = after.replace(/<!--[\s\S]*?-->/g, '').trim();
+    return { body: bodyWithoutComments, excerpt: before };
   }
 
   return { body: content, excerpt: '' };
