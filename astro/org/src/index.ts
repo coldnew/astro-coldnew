@@ -2,6 +2,24 @@ import { fileURLToPath } from 'node:url';
 import { createProcessor, nodeTypes } from '@mdx-js/mdx';
 import type { AstroIntegration, HookParameters } from 'astro';
 import { init, parse } from 'es-module-lexer';
+
+function extractExcerptFromContent(content: string): {
+  body: string;
+  excerpt: string;
+} {
+  const moreRegex = /<!--\s*more\s*-->/i;
+  const match = content.match(moreRegex);
+
+  if (match) {
+    const index = match.index!;
+    const before = content.slice(0, index).trim();
+    const after = content.slice(index + match[0].length).trim();
+    return { body: after, excerpt: before };
+  }
+
+  return { body: content, excerpt: '' };
+}
+
 import rehypeRaw from 'rehype-raw';
 import remarkGfm from 'remark-gfm';
 import { VFile } from 'vfile';
@@ -300,6 +318,13 @@ declare module 'astro:content' {
             const result = await convertOrgToMdx(contents, 'untitled.org');
             const frontmatterData = parseFrontmatterToData(result.frontmatter);
 
+            const { body: excerptBody, excerpt } = extractExcerptFromContent(
+              result.markdown
+            );
+            if (excerpt) {
+              frontmatterData.excerpt = excerpt;
+            }
+
             const fileUrlStr =
               typeof fileUrl === 'string' ? fileUrl : fileUrl?.toString() || '';
             const fileSlug = fileUrlStr
@@ -313,17 +338,17 @@ declare module 'astro:content' {
 
             if (fileSlug) {
               orgDebugDataStore.set(fileSlug, {
-                markdown: result.markdown,
+                markdown: excerptBody,
                 frontmatter: result.frontmatter,
                 sourceFile: fileUrlStr,
                 slug: fileSlug,
               });
             }
 
-            console.log('[astro-org] body length:', result.markdown.length);
+            console.log('[astro-org] body length:', excerptBody.length);
             return {
               data: frontmatterData,
-              body: result.markdown,
+              body: excerptBody,
               slug: fileSlug,
               rawData: contents,
             };

@@ -48,6 +48,23 @@ export function extractHeadingsFromMarkdown(markdown: string): Heading[] {
   return headings;
 }
 
+export function extractExcerpt(content: string): {
+  body: string;
+  excerpt: string;
+} {
+  const moreRegex = /<!--\s*more\s*-->/i;
+  const match = content.match(moreRegex);
+
+  if (match) {
+    const index = match.index!;
+    const before = content.slice(0, index).trim();
+    const after = content.slice(index + match[0].length).trim();
+    return { body: after, excerpt: before };
+  }
+
+  return { body: content, excerpt: '' };
+}
+
 export function astroMdx(options: AstroMdxOptions = {}): AstroIntegration {
   const mdxOptions = options;
 
@@ -203,6 +220,12 @@ declare module 'astro:content' {
                 }
               }
             }
+
+            const { body: excerptBody, excerpt } = extractExcerpt(body);
+            if (excerpt) {
+              frontmatter.excerpt = excerpt;
+            }
+            body = excerptBody;
 
             const fileUrlStr =
               typeof fileUrl === 'string' ? fileUrl : fileUrl.toString();
