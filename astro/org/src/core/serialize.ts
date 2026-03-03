@@ -311,13 +311,18 @@ export function convertOrgToMdxSync(
   // Merge YAML frontmatter with extracted keywords (YAML takes precedence)
   keywords = { ...keywords, ...yamlFrontmatter };
 
-  // Set defaults (only if not already set)
-  if (!keywords.title) {
-    keywords.title = options.defaultTitle || generateDefaultTitle(filename);
-  }
-  if (!keywords.description) {
-    keywords.description =
-      options.defaultDescription || 'Generated from Org-mode';
+  // Set defaults only if org file has frontmatter (keywords or YAML)
+  const hasFrontmatter =
+    Object.keys(rawKeywords).length > 0 ||
+    Object.keys(yamlFrontmatter).length > 0;
+  if (hasFrontmatter) {
+    if (!keywords.title) {
+      keywords.title = options.defaultTitle || generateDefaultTitle(filename);
+    }
+    if (!keywords.description) {
+      keywords.description =
+        options.defaultDescription || 'Generated from Org-mode';
+    }
   }
 
   // Create block context for modular processing
@@ -466,13 +471,18 @@ export async function convertOrgToMdx(
   // Merge YAML frontmatter with extracted keywords (YAML takes precedence)
   keywords = { ...keywords, ...yamlFrontmatter };
 
-  // Set defaults (only if not already set)
-  if (!keywords.title) {
-    keywords.title = options.defaultTitle || generateDefaultTitle(filename);
-  }
-  if (!keywords.description) {
-    keywords.description =
-      options.defaultDescription || 'Generated from Org-mode';
+  // Set defaults only if org file has frontmatter (keywords or YAML)
+  const hasFrontmatter =
+    Object.keys(rawKeywords).length > 0 ||
+    Object.keys(yamlFrontmatter).length > 0;
+  if (hasFrontmatter) {
+    if (!keywords.title) {
+      keywords.title = options.defaultTitle || generateDefaultTitle(filename);
+    }
+    if (!keywords.description) {
+      keywords.description =
+        options.defaultDescription || 'Generated from Org-mode';
+    }
   }
 
   // Create block context for modular processing
