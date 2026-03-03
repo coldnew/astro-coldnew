@@ -28,6 +28,34 @@ describe('keyword-processors', () => {
       expect(result).toBe('2024-01-15T00:00:00.000Z');
     });
 
+    it('should process org-mode timestamps', () => {
+      const context = {
+        filename: 'test.org',
+        options: {},
+        originalContent: '',
+      };
+      const result = DATE_PROCESSOR.process(
+        '<2024-01-15 Mon 10:30>',
+        'date',
+        context
+      );
+      expect(result).toMatch(/^2024-01-15T\d{2}:\d{2}:00\.000Z$/);
+    });
+
+    it('should process updated keyword', () => {
+      const context = {
+        filename: 'test.org',
+        options: {},
+        originalContent: '',
+      };
+      const result = DATE_PROCESSOR.process(
+        '<2024-01-15 Mon 10:30>',
+        'updated',
+        context
+      );
+      expect(result).toMatch(/^2024-01-15T\d{2}:\d{2}:00\.000Z$/);
+    });
+
     it('should return original value if date parsing fails', () => {
       const context = {
         filename: 'test.org',
@@ -38,8 +66,14 @@ describe('keyword-processors', () => {
       expect(result).toBe('invalid-date');
     });
 
-    it('should only process date keywords', () => {
+    it('should process date-like keywords', () => {
       expect(DATE_PROCESSOR.shouldProcess?.('date', '2024-01-15')).toBe(true);
+      expect(DATE_PROCESSOR.shouldProcess?.('updated', '2024-01-15')).toBe(
+        true
+      );
+      expect(DATE_PROCESSOR.shouldProcess?.('modified', '2024-01-15')).toBe(
+        true
+      );
       expect(DATE_PROCESSOR.shouldProcess?.('title', 'Test')).toBe(false);
     });
   });

@@ -24,7 +24,17 @@ export interface ProcessingContext {
 export const DATE_PROCESSOR: KeywordProcessor = {
   name: 'date',
   priority: 100,
-  shouldProcess: (key) => key === 'date',
+  shouldProcess: (key) => {
+    const dateKeywords = [
+      'date',
+      'updated',
+      'modified',
+      'lastmod',
+      'publishdate',
+      'expirydate',
+    ];
+    return dateKeywords.includes(key.toLowerCase());
+  },
   process: (value) => {
     const parsedDate = parseTime(value);
     return parsedDate ? formatToISOString(parsedDate) : value;
