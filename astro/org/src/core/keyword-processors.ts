@@ -68,15 +68,17 @@ export const ARRAY_PROCESSOR: KeywordProcessor = {
     if (Array.isArray(value)) {
       return value.flatMap((item) => {
         if (typeof item !== 'string') return item;
+        // Split by comma or semicolon only (preserve spaces in tag names)
         return item
-          .split(/[,;\s]+/)
+          .split(/[,;]/)
           .map((part) => part.trim())
           .filter((part) => part.length > 0);
       });
     }
 
+    // Split by comma or semicolon only (preserve spaces in tag names like "android things")
     return value
-      .split(/[,;\s]+/)
+      .split(/[,;]/)
       .map((item) => item.trim())
       .filter((item) => item.length > 0);
   },
@@ -105,9 +107,9 @@ export const PLURAL_PROCESSOR: KeywordProcessor = {
     // Skip if already an array
     if (Array.isArray(value)) return value;
 
-    // Split by common delimiters and clean up
+    // Split by comma or semicolon only (preserve spaces in values)
     const items = value
-      .split(/[,;\s]+/)
+      .split(/[,;]/)
       .map((item) => item.trim())
       .filter((item) => item.length > 0);
 

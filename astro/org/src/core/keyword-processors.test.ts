@@ -83,6 +83,25 @@ describe('keyword-processors', () => {
       expect(result).toEqual(['item1', 'item2', 'item3']);
     });
 
+    it('should preserve spaces in tag names', () => {
+      const context = {
+        filename: 'test.org',
+        options: {},
+        originalContent: '',
+      };
+      const result = PLURAL_PROCESSOR.process(
+        'android, android things, iot, raspberry pi 3',
+        'tags',
+        context
+      );
+      expect(result).toEqual([
+        'android',
+        'android things',
+        'iot',
+        'raspberry pi 3',
+      ]);
+    });
+
     it('should filter out empty items', () => {
       const context = {
         filename: 'test.org',
@@ -137,6 +156,25 @@ describe('keyword-processors', () => {
         context
       );
       expect(result).toEqual(['item1', 'item2', 'item3']);
+    });
+
+    it('should preserve spaces in tag names', () => {
+      const context = {
+        filename: 'test.org',
+        options: {},
+        originalContent: '',
+      };
+      const result = ARRAY_PROCESSOR.process(
+        'android, android things, iot, raspberry pi 3',
+        'tags',
+        context
+      );
+      expect(result).toEqual([
+        'android',
+        'android things',
+        'iot',
+        'raspberry pi 3',
+      ]);
     });
 
     it('should process alias keyword', () => {
