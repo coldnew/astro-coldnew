@@ -10,13 +10,11 @@ import {
 } from '../../lib/source';
 import '../../styles/global.css';
 
-const posts = (await getCollection('blog')).sort(
-  (a, b) => {
-    const aTime = a.data.date ? new Date(a.data.date).getTime() : 0;
-    const bTime = b.data.date ? new Date(b.data.date).getTime() : 0;
-    return bTime - aTime;
-  }
-);
+const posts = (await getCollection('blog')).sort((a, b) => {
+  const aTime = a.data.date ? new Date(a.data.date).getTime() : 0;
+  const bTime = b.data.date ? new Date(b.data.date).getTime() : 0;
+  return bTime - aTime;
+});
 
 const tree = source.getPageTree();
 const pathname = Astro.url.pathname;
