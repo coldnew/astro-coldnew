@@ -17,7 +17,7 @@
 
 * 加入 ollama 支援
 
-假設你電腦已經架設好 [[ollama]] 並有指定一些模型，比如 [[https://ollama.com/library/gpt-oss:20b][gpt-oss:20b]] 或是 [[https://ollama.com/library/qwen3.5:9b][qwen3.5:9b]] 後，在 =~/.config/opencode/opencode.json= 加入這些
+假設你電腦已經架設好 [[ollama]] 並有指定一些模型，比如 [[https://ollama.com/library/gpt-oss:20b][gpt-oss:20b]] 後，在 =~/.config/opencode/opencode.json= 加入這些
 
 如果你使用的位址不是 =http://localhost:11434/v1= 的話，會需要修改一下
 
@@ -33,15 +33,12 @@
                 "gpt-oss:20b": {
                     "tools": true
                 },
-                "qwen3.5:9b": {
-                    "tools": true
-                },
                 "glm-4.7-flash:q4_K_M": {
                     "tools": true
                 }
             }
         }
-  }      
+   }      
 #+end_src
 
 修改完成後，重起 [[opencode]] 就可以在裡面選擇到像是 [[https://ollama.com/library/gpt-oss:20b][gpt-oss:20b]] 這樣的模型了。
@@ -78,12 +75,9 @@
               "timeout": 600000
           },
           "models": {
-  	    "openai/gpt-oss-20b": {
-  		"name": "gpt-oss-20b"
-  	    },
-  	    "lmstudio-community/Qwen3.5-9B-GGUF": {
-  		"name": "qwen3.5-9b"
-  	    }  	    
+	    "openai/gpt-oss-20b": {
+		"name": "gpt-oss-20b"
+	    }	    
           }
       }
   }      
