@@ -18,6 +18,7 @@ const {
   updatedDate,
   heroImage,
   toc = [],
+  published = true,
 } = Astro.props;
 
 const tree = source.getPageTree();
@@ -32,7 +33,7 @@ const contentSections = getContentDirectories();
     <BaseHead title={title} description={description} />
   </head>
 
-  <body>
+  <body data-pagefind-filter={published ? 'published:true' : 'published:false'}>
     <Docs tree={tree} pathname={pathname} page={{ toc }} disableBreadcrumb={!isBlogPost} disableFooter={!isBlogPost} sidebarTabs={sidebarTabs} contentSections={contentSections} client:only="react">
       {heroImage && (
         <div class="mb-8">

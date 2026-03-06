@@ -12,6 +12,7 @@ const blog = defineCollection({
         updatedDate: z.coerce.date().optional(),
         heroImage: image().optional(),
         alias: z.array(z.string()).optional(),
+        published: z.boolean().default(true),
       })
       .passthrough(),
 });
@@ -46,6 +47,7 @@ const drafts = defineCollection({
       description: z.string().optional(),
       date: z.coerce.date().optional(),
       heroImage: image().optional(),
+      published: z.boolean().default(false),
     }),
 });
 

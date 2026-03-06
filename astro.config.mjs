@@ -12,12 +12,12 @@ import {
   remarkHeading,
   remarkStructure,
 } from 'fumadocs-core/mdx-plugins';
+import { bundledLanguages } from 'shiki';
 import { visit } from 'unist-util-visit';
 import astroMdx from './astro/mdx/src/index.ts';
 import { rehypeCodeToJsx } from './astro/mdx/src/rehype-code-to-jsx.ts';
 import { remarkAbsoluteAssetPaths } from './astro/mdx/src/remark-absolute-asset-paths.ts';
 import { vitePluginContentImages } from './astro/mdx/src/vite-plugin-content-images.ts';
-
 import org from './astro/org/src/index.ts';
 import { languages } from './src/shiki/index.ts';
 
@@ -75,12 +75,23 @@ const mdxOptions = {
 
 export default defineConfig({
   site: 'https://example.com',
+  markdown: {
+    shikiConfig: {
+      langs: [...Object.keys(bundledLanguages), ...languages],
+    },
+  },
   integrations: [
     react(),
     org({ mdxOptions }),
     astroMdx(mdxOptions),
     sitemap(),
-    pagefind(),
+    pagefind({
+      indexConfig: {
+        filter: {
+          published: true,
+        },
+      },
+    }),
     compress(),
   ],
   vite: {
