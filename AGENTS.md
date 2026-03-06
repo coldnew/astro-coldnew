@@ -19,6 +19,40 @@ This is an **Astro blog** project - a static site generator using Astro framewor
 
 > **Note:** Pagefind search requires a pre-built index. Run `npm run build` first, or use `npm run dev:search` to build and start dev server in one command.
 
+---
+
+## RTK (Rust Token Killer)
+
+This project uses **RTK** for token-optimized CLI operations (60-90% savings on dev operations).
+
+### Usage
+
+RTK is installed globally via Homebrew. Commands are automatically rewritten through the `openrtk` plugin - no manual prefixing needed.
+
+**Just run commands normally:**
+```bash
+git status        # Automatically becomes: rtk git status
+npm run build     # Automatically becomes: rtk npm run build
+```
+
+### Meta Commands (use rtk directly)
+
+| Command | Action |
+|---------|--------|
+| `rtk gain` | Show token savings analytics |
+| `rtk gain --history` | Show command usage history with savings |
+| `rtk discover` | Analyze history for missed optimization opportunities |
+| `rtk proxy <cmd>` | Execute raw command without filtering (for debugging) |
+
+### When to Disable
+
+Use `rtk proxy <cmd>` when you need raw output without compression, such as:
+- Debugging command output issues
+- Running commands that don't work well with RTK filtering
+- Testing or development of RTK itself
+
+---
+
 ### Running a Single Test
 
 **No test framework is currently configured.** To add testing: `npx astro add vitest` or `npx astro add playwright`
