@@ -194,4 +194,34 @@ describe('restoreHtmlBlocks', () => {
 
     expect(result).toBe('\n');
   });
+
+  it('should convert <!--more--> to {/* more */}', () => {
+    const markdown = 'HTMLMARKER0';
+    const context = createBlockContext();
+    context.htmlBlocks.push({ html: '<!--more-->', index: 0 });
+
+    const result = restoreHtmlBlocks(markdown, context);
+
+    expect(result).toBe('{/* more */}\n');
+  });
+
+  it('should convert <!-- more --> with spaces to {/* more */}', () => {
+    const markdown = 'HTMLMARKER0';
+    const context = createBlockContext();
+    context.htmlBlocks.push({ html: '<!-- more -->', index: 0 });
+
+    const result = restoreHtmlBlocks(markdown, context);
+
+    expect(result).toBe('{/* more */}\n');
+  });
+
+  it('should convert <!--MORE--> case insensitive to {/* more */}', () => {
+    const markdown = 'HTMLMARKER0';
+    const context = createBlockContext();
+    context.htmlBlocks.push({ html: '<!--MORE-->', index: 0 });
+
+    const result = restoreHtmlBlocks(markdown, context);
+
+    expect(result).toBe('{/* more */}\n');
+  });
 });

@@ -79,6 +79,12 @@ export function restoreHtmlBlocks(
     (_, index: string) => {
       const blockIndex = parseInt(index, 10);
       const html = context.htmlBlocks[blockIndex]?.html || '';
+
+      // Convert <!--more--> to {/* more */}
+      if (/<!--\s*more\s*-->/i.test(html)) {
+        return '{/* more */}\n';
+      }
+
       const jsx = htmlToJsx(html);
       // Return JSX directly with newline
       return jsx + '\n';
