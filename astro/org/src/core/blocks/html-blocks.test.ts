@@ -202,7 +202,7 @@ describe('restoreHtmlBlocks', () => {
 
     const result = restoreHtmlBlocks(markdown, context);
 
-    expect(result).toBe('{/* more */}\n');
+    expect(result).toBe('{/*more*/}\n');
   });
 
   it('should convert <!-- more --> with spaces to {/* more */}', () => {
@@ -215,13 +215,36 @@ describe('restoreHtmlBlocks', () => {
     expect(result).toBe('{/* more */}\n');
   });
 
-  it('should convert <!--MORE--> case insensitive to {/* more */}', () => {
+  it('should convert <!--MORE--> case insensitive to {/*MORE*/}', () => {
     const markdown = 'HTMLMARKER0';
     const context = createBlockContext();
     context.htmlBlocks.push({ html: '<!--MORE-->', index: 0 });
 
     const result = restoreHtmlBlocks(markdown, context);
 
-    expect(result).toBe('{/* more */}\n');
+    expect(result).toBe('{/*MORE*/}\n');
+  });
+
+  it('should convert any HTML comment to JSX comment', () => {
+    const markdown = 'HTMLMARKER0';
+    const context = createBlockContext();
+    context.htmlBlocks.push({ html: '<!-- This is a comment -->', index: 0 });
+
+    const result = restoreHtmlBlocks(markdown, context);
+
+    expect(result).toBe('{/* This is a comment */}\n');
+  });
+
+  it('should convert multiple HTML comments in a block', () => {
+    const markdown = 'HTMLMARKER0';
+    const context = createBlockContext();
+    context.htmlBlocks.push({
+      html: '<!-- comment 1 -->text<!-- comment 2 -->',
+      index: 0,
+    });
+
+    const result = restoreHtmlBlocks(markdown, context);
+
+    expect(result).toBe('{/* comment 1 */}text{/* comment 2 */}\n');
   });
 });

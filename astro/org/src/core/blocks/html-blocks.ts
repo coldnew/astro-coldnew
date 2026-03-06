@@ -80,13 +80,19 @@ export function restoreHtmlBlocks(
       const blockIndex = parseInt(index, 10);
       const html = context.htmlBlocks[blockIndex]?.html || '';
 
-      // Convert <!--more--> to {/* more */}
-      if (/<!--\s*more\s*-->/i.test(html)) {
-        return '{/* more */}\n';
+      // Convert HTML comments to JSX comments
+      const jsxComment = html.replace(
+        /<!--([\s\S]*?)-->/g,
+        (_, content) => `{/*${content}*/}`
+      );
+
+      // If it was a pure HTML comment, return just the JSX comment
+      if (/^\s*<!--[\s\S]*?-->\s*$/.test(html)) {
+        return jsxComment + '\n';
       }
 
+      // Otherwise convert the whole HTML block to JSX
       const jsx = htmlToJsx(html);
-      // Return JSX directly with newline
       return jsx + '\n';
     }
   );
