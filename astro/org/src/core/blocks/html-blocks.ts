@@ -11,16 +11,17 @@ export function processHtmlBlocks(
   let result = content;
 
   result = result.replace(/^#\+html:\s*(.*)$/gim, (_, htmlContent: string) => {
-    if (htmlContent) {
-      let converted = htmlContent.replace(/\bclass="/g, 'className="');
-      converted = converted.replace(/<br>/g, '<br />');
-      if (converted.trim()) {
-        context.htmlBlocks.push({
-          html: converted,
-          index: context.htmlBlocks.length,
-        });
-        return `${MARKERS.HTML_BLOCK}${context.htmlBlocks.length - 1}`;
-      }
+    // Strip #+HTML: prefix and remove whitespace between HTML tags
+    let converted = htmlContent.trim();
+    converted = converted.replace(/>\s+</g, '><');
+    converted = converted.replace(/\bclass="/g, 'className="');
+    converted = converted.replace(/<br>/g, '<br />');
+    if (converted.trim()) {
+      context.htmlBlocks.push({
+        html: converted,
+        index: context.htmlBlocks.length,
+      });
+      return `${MARKERS.HTML_BLOCK}${context.htmlBlocks.length - 1}`;
     }
     return '';
   });
@@ -40,7 +41,31 @@ export function processHtmlBlocks(
 }
 
 /**
- * Restore HTML and JSX blocks in markdown
+ * Convert HTML string to JSX-compatible syntax
+ */
+function htmlToJsx(html: string): string {
+  let result = html;
+  // Convert class to className
+  result = result.replace(/class="/g, 'className="');
+  // Convert self-closing tags to JSX style
+  result = result.replace(/<br>/g, '<br />');
+  result = result.replace(/<hr>/g, '<hr />');
+  // Convert img tags
+  result = result.replace(
+    /<img([^>]*)>/g,
+    (match, attrs) => '<img' + attrs + ' />'
+  );
+  // Convert input tags
+  result = result.replace(
+    /<input([^>]*)>/g,
+    (match, attrs) => '<input' + attrs + ' />'
+  );
+  return result;
+}
+
+/**
+ * Restore HTML blocks in markdown
+ * Convert HTML to JSX syntax
  */
 export function restoreHtmlBlocks(
   markdown: string,
@@ -48,21 +73,24 @@ export function restoreHtmlBlocks(
 ): string {
   let result = markdown;
 
+  // Replace markers with JSX-compatible HTML
   result = result.replace(
     new RegExp(`${MARKERS.HTML_BLOCK}(\\d+)`, 'g'),
     (_, index: string) => {
       const blockIndex = parseInt(index, 10);
-      const block = context.htmlBlocks[blockIndex];
-      return block ? block.html : '';
+      const html = context.htmlBlocks[blockIndex]?.html || '';
+      const jsx = htmlToJsx(html);
+      // Return JSX directly with newline
+      return jsx + '\n';
     }
   );
 
+  // Replace JSX markers
   result = result.replace(
     new RegExp(`${MARKERS.JSX_BLOCK}(\\d+)`, 'g'),
     (_, index: string) => {
       const blockIndex = parseInt(index, 10);
-      const block = context.jsxBlocks[blockIndex];
-      return block ? block.jsx : '';
+      return context.jsxBlocks[blockIndex]?.jsx || '';
     }
   );
 

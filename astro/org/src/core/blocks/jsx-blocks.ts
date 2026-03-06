@@ -36,7 +36,10 @@ export function restoreJsxBlocks(
       const block = context.jsxBlocks[blockIndex];
       if (!block) return '';
 
-      return block.jsx;
+      // Convert HTML comments to JSX comments
+      const jsx = block.jsx.replace(/<!--([\s\S]*?)-->/g, '{/* $1 */}');
+
+      return jsx;
     }
   );
 }

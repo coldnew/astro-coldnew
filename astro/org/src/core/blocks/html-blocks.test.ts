@@ -37,6 +37,18 @@ describe('processHtmlBlocks', () => {
     );
   });
 
+  it('should convert complex Tailwind classes to className', () => {
+    const content =
+      '#+HTML: <div class="not-prose grid grid-cols-1 md:grid-cols-2 gap-6 my-6"> <div>';
+    const context = createBlockContext();
+
+    const result = processHtmlBlocks(content, context);
+
+    expect(context.htmlBlocks[0].html).toBe(
+      '<div className="not-prose grid grid-cols-1 md:grid-cols-2 gap-6 my-6"><div>'
+    );
+  });
+
   it('should handle HTML with indented content after', () => {
     const content = `#+HTML: <div>
     *A*`;
@@ -149,7 +161,7 @@ describe('restoreHtmlBlocks', () => {
 
     const result = restoreHtmlBlocks(markdown, context);
 
-    expect(result).toBe('<div className="test">content</div>');
+    expect(result).toBe('<div className="test">content</div>\n');
   });
 
   it('should restore JSX blocks from context', () => {
@@ -171,7 +183,7 @@ describe('restoreHtmlBlocks', () => {
 
     const result = restoreHtmlBlocks(markdown, context);
 
-    expect(result).toBe('<div className="test">\n{/* comment */}\n</div>');
+    expect(result).toBe('<div className="test">\n\n{/* comment */}\n</div>\n');
   });
 
   it('should handle missing block gracefully', () => {
@@ -180,6 +192,6 @@ describe('restoreHtmlBlocks', () => {
 
     const result = restoreHtmlBlocks(markdown, context);
 
-    expect(result).toBe('');
+    expect(result).toBe('\n');
   });
 });

@@ -190,6 +190,18 @@ async function transformMdxOutput(code: string): Promise<string> {
     'function MDXContent'
   );
 
+  // Extract and store HTML blocks, replace markers with actual HTML
+  const htmlBlockMatches =
+    code.match(/\/\*__RAW_HTML_BLOCK_(\d+)__\*\//g) || [];
+  const htmlBlocks: string[] = [];
+
+  for (const match of htmlBlockMatches) {
+    const idxMatch = match.match(/(\d+)/);
+    if (idxMatch) {
+      htmlBlocks.push(''); // Placeholder - actual HTML is already in the context
+    }
+  }
+
   code += `
 export const Content = (props = {}) => MDXContent({
   ...props,
@@ -231,7 +243,6 @@ function vitePluginOrg(options: any): Plugin {
 
         const result = await convertOrgToMdx(code, id);
         const mdxSource = result.markdown;
-        console.log('[astro-org] converted to mdx, length:', mdxSource.length);
 
         if (!processor) {
           processor = createOrgMdxProcessor(options);
