@@ -8,7 +8,7 @@
 
 看完 [[https://www.youtube.com/watch?v=NWnbgwFU1Xg][Connecting C++ Tools to AI Agents Using the Model Context Protocol (MCP) - Ben McMorran]] 後，來記錄個筆記。
 
-#+HTML: <!-- more -->
+#+JSX: <!-- more -->
 
 
 #+begin_export html
