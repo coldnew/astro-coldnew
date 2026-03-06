@@ -80,10 +80,10 @@
           "models": {
   	    "openai/gpt-oss-20b": {
   		"name": "gpt-oss-20b"
-  	    },  	      
-              "qwen/qwen3.5:9b": {
-                  "name": "qwen3.5-9b"
-              }
+  	    },
+  	    "lmstudio-community/Qwen3.5-9B-GGUF": {
+  		"name": "qwen3.5-9b"
+  	    }  	    
           }
       }
   }      
