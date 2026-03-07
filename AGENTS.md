@@ -35,6 +35,19 @@ git status        # Automatically becomes: rtk git status
 npm run build     # Automatically becomes: rtk npm run build
 ```
 
+### Important
+
+**MUST use `rtk` command for all CLI operations.** Always prefix commands with `rtk` explicitly:
+
+```bash
+rtk git status
+rtk npm run build
+rtk git commit -m "message"
+rtk git add .
+```
+
+This ensures token optimization is applied consistently.
+
 ### Meta Commands (use rtk directly)
 
 | Command | Action |
