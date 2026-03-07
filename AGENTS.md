@@ -212,6 +212,94 @@ date: '2024-01-01'
 
 ---
 
+## Writing Style Guidelines
+
+### Org-mode Blog Post Structure
+
+When writing blog posts in org-mode, follow this structure:
+
+**Frontmatter** (required fields):
+```org
+#+TITLE: Post Title
+#+DATE: <YYYY-MM-DD Day HH:MM>
+#+UPDATED: <YYYY-MM-DD Day HH:MM>  ; optional
+#+OPTIONS: num:nil ^:nil            ; disable auto numbering
+#+TAGS: tag1, tag2, tag3            ; comma-separated
+#+LINK: keyword https://example.com ; custom link definitions
+```
+
+**Excerpt Marker**:
+```org
+#+JSX: <!--more-->
+```
+Place after the introduction paragraph to mark the excerpt boundary.
+
+**Section Headers**:
+```org
+* Main Section
+** Subsection
+*** Sub-subsection
+```
+
+**Code Blocks** with language specification:
+```org
+#+begin_src sh
+  git status
+#+end_src
+```
+
+Supported languages: `sh`, `bash`, `javascript`, `typescript`, `json`, `org`, `astro`, `tsx`
+
+**Inline Code**: Use `=code=` for inline code references
+
+**Links**: Use `[[url][text]]` or `[[link-keyword]]` for defined links
+
+**Tables**:
+```org
+| Command | Action |
+|---------|--------|
+| `cmd1`  | Desc 1 |
+| `cmd2`  | Desc 2 |
+```
+
+**Example Output**:
+```org
+#+begin_example
+Sample output text
+Multiple lines preserved
+#+end_example
+```
+
+### Writing Style
+
+- **Language**: Traditional Chinese (zh-TW) for blog posts
+- **Tone**: Technical but approachable
+- **Structure**: 
+  1. Introduction with context and motivation
+  2. Main content with clear sections
+  3. Practical examples and code snippets
+  4. Summary or conclusion (optional)
+- **Lists**: Use numbered lists for procedures, bullet lists for items
+- **Emphasis**: Use `*bold*` for key terms, `_italic_` for emphasis
+
+### Common Patterns
+
+**Linking to External Resources**:
+```org
+Use [[package-name]] for functionality.
+
+#+LINK: package-name https://example.com/package
+```
+
+**Referencing Commands**:
+- Use `=command=` for inline commands
+- Use `#+begin_src sh` blocks for command examples
+
+**Including Statistics or Data**:
+Use tables for comparisons or structured data
+
+---
+
 ## VSCode Extensions
 
 See `.vscode/extensions.json` for recommended extensions.
