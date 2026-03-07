@@ -1,0 +1,118 @@
+/* Simple Blog Theme - Inspired by coldnew.github.io */
+
+/* Base typography */
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 
+    'Helvetica Neue', Arial, 'Noto Sans TC', 'Noto Sans', sans-serif;
+  line-height: 1.8;
+  color: #333;
+  font-size: 16px;
+  background-color: #fff;
+}
+
+/* Links */
+a {
+  color: #333;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+a:hover {
+  color: #666;
+}
+
+/* Headings */
+h1, h2, h3, h4, h5, h6 {
+  color: #1a1a1a;
+  line-height: 1.3;
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+}
+
+h1 { font-size: 2rem; font-weight: 700; }
+h2 { font-size: 1.5rem; font-weight: 600; }
+h3 { font-size: 1.25rem; font-weight: 600; }
+h4 { font-size: 1.125rem; font-weight: 600; }
+
+/* Prose content */
+.prose {
+  max-width: 42rem;
+  margin: 0 auto;
+}
+
+.prose p {
+  margin-bottom: 1.25rem;
+}
+
+/* Inline code - let global.css handle this */
+
+/* Blockquotes - let global.css handle this */
+
+/* Lists - let global.css handle this */
+
+/* Tables - let global.css handle this */
+
+/* Images - let global.css handle this */
+
+/* Article specific */
+article h2:first-child {
+  margin-top: 0;
+}
+
+/* Article list */
+article.group {
+  margin-bottom: 2.5rem;
+}
+
+/* Date and meta */
+.text-gray-500 {
+  color: #6b7280;
+  font-size: 0.875rem;
+}
+
+/* Footer links */
+footer a {
+  color: #666;
+}
+
+footer a:hover {
+  color: #333;
+}
+
+/* Navigation */
+nav a {
+  color: #333;
+}
+
+nav a:hover {
+  color: #666;
+}
+
+/* Category and tag badges */
+.bg-gray-100 {
+  background-color: #f3f4f6;
+}
+
+/* Mobile responsive */
+@media (max-width: 768px) {
+  body {
+    padding: 0 1rem;
+  }
+  
+  h1 { font-size: 1.75rem; }
+  h2 { font-size: 1.25rem; }
+  
+  nav {
+    flex-wrap: wrap;
+  }
+}
+
+/* Archive year headings */
+h3.border-b {
+  border-bottom: 1px solid #e5e7eb !important;
+}
+
+/* Stats section */
+footer .text-center {
+  min-width: 80px;
+}

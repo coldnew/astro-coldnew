@@ -1,0 +1,68 @@
+---
+import { getCollection } from 'astro:content';
+import SimpleBlogLayout from '../layouts/SimpleBlogLayout.astro';
+import { SITE_TITLE } from '../consts';
+import FormattedDate from '../components/FormattedDate.astro';
+
+const posts = (await getCollection('blog'))
+  .filter((post) => post.data.published !== false)
+  .sort((a, b) => {
+    const aTime = a.data.date ? new Date(a.data.date).getTime() : 0;
+    const bTime = b.data.date ? new Date(b.data.date).getTime() : 0;
+    return bTime - aTime;
+  });
+
+// 按年份分組
+const postsByYear = new Map<number, typeof posts>();
+posts.forEach((post) => {
+  if (post.data.date) {
+    const year = new Date(post.data.date).getFullYear();
+    if (!postsByYear.has(year)) {
+      postsByYear.set(year, []);
+    }
+    postsByYear.get(year)!.push(post);
+  }
+});
+
+// 按年份降序排序
+const years = Array.from(postsByYear.keys()).sort((a, b) => b - a);
+---
+
+<SimpleBlogLayout 
+  title={`歸檔 - ${SITE_TITLE}`} 
+  description={`文章歸檔，共 ${posts.length} 篇文章`}
+>
+  <div class="mb-8">
+    <h2 class="text-2xl font-bold mb-4">歸檔</h2>
+    <p class="text-gray-600 mb-8">
+      非常好！目前共計 <strong>{posts.length}</strong> 篇文章。繼續努力。
+    </p>
+    
+    <div class="space-y-8">
+      {years.map((year) => (
+        <div>
+          <h3 class="text-lg font-bold text-gray-900 mb-4 pb-2 border-b border-gray-200">
+            {year}
+          </h3>
+          <div class="space-y-6">
+            {postsByYear.get(year)?.map((post) => (
+              <article class="group">
+                <h4 class="text-base font-medium mb-1">
+                  <a 
+                    href={`/blog/${post.id}/`} 
+                    class="text-gray-900 hover:text-gray-600 transition-colors"
+                  >
+                    {post.data.title}
+                  </a>
+                </h4>
+                <div class="text-sm text-gray-500 font-mono">
+                  <FormattedDate date={post.data.date} />
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+</SimpleBlogLayout>

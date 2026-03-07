@@ -1,0 +1,193 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import FormattedDate from '../components/FormattedDate.astro';
+import Pagination from '../components/Pagination.astro';
+import type { CollectionEntry } from 'astro:content';
+import '../styles/global.css';
+import '../styles/simple-blog.css';
+
+type Props = {
+  title: string;
+  description: string;
+  posts?: CollectionEntry<'blog'>[];
+  showStats?: boolean;
+  totalPages?: number;
+};
+
+const { title, description, posts = [], showStats = false, totalPages: propTotalPages = 0 } = Astro.props as Props;
+
+const POSTS_PER_PAGE = 10;
+const totalPages = propTotalPages || Math.ceil(posts.length / POSTS_PER_PAGE);
+
+// 計算統計數據
+const allPosts = posts.length > 0 ? posts : [];
+const categorySet = new Set<string>();
+const tagSet = new Set<string>();
+
+allPosts.forEach((post) => {
+  const categories = post.data.categories;
+  const tags = post.data.tags;
+  
+  if (categories && Array.isArray(categories)) {
+    for (const cat of categories) {
+      categorySet.add(cat);
+    }
+  }
+  if (tags && Array.isArray(tags)) {
+    for (const tag of tags) {
+      tagSet.add(tag);
+    }
+  }
+});
+
+const stats = {
+  posts: allPosts.length,
+  categories: categorySet.size,
+  tags: tagSet.size,
+};
+---
+
+<html lang="zh-TW" class="light">
+  <head>
+    <BaseHead title={title} description={description} />
+  </head>
+  <body class="bg-white text-gray-900">
+    <div class="max-w-4xl mx-auto px-6 py-12">
+      <!-- Header -->
+      <header class="mb-12 border-b border-gray-200 pb-8">
+        <nav class="flex gap-6 text-sm mb-6">
+          <a href="/" class="hover:text-gray-600 transition-colors">首頁</a>
+          <a href="/categories" class="hover:text-gray-600 transition-colors">分類</a>
+          <a href="/archives" class="hover:text-gray-600 transition-colors">歸檔</a>
+          <a href="/tags" class="hover:text-gray-600 transition-colors">標籤</a>
+          <a href="/search" class="hover:text-gray-600 transition-colors">搜尋</a>
+        </nav>
+        <h1 class="text-3xl font-bold mb-2">
+          <a href="/" class="hover:text-gray-600 transition-colors">coldnew's blog</a>
+        </h1>
+        <p class="text-gray-600">{description}</p>
+      </header>
+
+      <!-- Main Content -->
+      <main>
+        <slot />
+        
+        <!-- Blog Posts List -->
+        {posts.length > 0 && (
+          <div class="space-y-10">
+            {posts.map((post) => (
+              <article class="group">
+                <h2 class="text-2xl font-bold mb-2">
+                  <a 
+                    href={`/blog/${post.id}/`} 
+                    class="text-gray-900 hover:text-gray-600 transition-colors"
+                  >
+                    {post.data.title}
+                  </a>
+                </h2>
+                <div class="text-sm text-gray-500 mb-3 font-mono">
+                  <FormattedDate date={post.data.date} />
+                  {(() => {
+                    const cats = post.data.categories as string[] | undefined;
+                    if (cats && cats.length > 0) {
+                      return (
+                        <span class="ml-3">
+                          · 分類於 <a href={`/categories/${encodeURIComponent(cats[0])}/`} class="hover:text-gray-900">{cats[0]}</a>
+                        </span>
+                      );
+                    }
+                    return null;
+                  })()}
+                </div>
+                {post.data.description && (
+                  <p class="text-gray-700 leading-relaxed mb-4">
+                    {post.data.description}
+                  </p>
+                )}
+                <a 
+                  href={`/blog/${post.id}/`}
+                  class="inline-flex items-center text-sm font-medium text-gray-900 hover:text-gray-600 transition-colors"
+                >
+                  閱讀全文 »
+                  <svg class="ml-1 w-4 h-4 transition-transform group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                  </svg>
+                </a>
+              </article>
+            ))}
+          </div>
+        )}
+        
+        <!-- Pagination -->
+        {showStats && totalPages > 1 && (
+          <Pagination currentPage={1} totalPages={totalPages} baseUrl="/" />
+        )}
+      </main>
+
+      <!-- Footer -->
+      <footer class="mt-16 pt-8 border-t border-gray-200 text-sm text-gray-600">
+        <!-- Stats -->
+        {showStats && (
+          <div class="mb-8 pb-8 border-b border-gray-200">
+            <div class="flex flex-wrap gap-8">
+              <div class="text-center">
+                <div class="text-2xl font-bold text-gray-900">{stats.posts}</div>
+                <div class="text-gray-500">文章</div>
+              </div>
+              <div class="text-center">
+                <div class="text-2xl font-bold text-gray-900">{stats.categories}</div>
+                <div class="text-gray-500">分類</div>
+              </div>
+              <div class="text-center">
+                <div class="text-2xl font-bold text-gray-900">{stats.tags}</div>
+                <div class="text-gray-500">標籤</div>
+              </div>
+            </div>
+          </div>
+        )}
+        
+        <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+          <div>
+            <p>&copy; 2012 - {new Date().getFullYear()} Yen-Chin, Lee</p>
+            <p class="mt-1">
+              文章採用 
+              <a 
+                href="https://creativecommons.org/licenses/by-nc-sa/4.0/" 
+                class="underline hover:text-gray-900"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                CC BY-NC-SA 4.0
+              </a>
+              授權
+            </p>
+          </div>
+          <div class="flex gap-4">
+            <a 
+              href="/rss.xml" 
+              class="hover:text-gray-900 transition-colors"
+            >
+              RSS
+            </a>
+            <a 
+              href="https://github.com/coldnew" 
+              class="hover:text-gray-900 transition-colors"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub
+            </a>
+            <a 
+              href="https://www.linkedin.com/in/coldnew/" 
+              class="hover:text-gray-900 transition-colors"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              LinkedIn
+            </a>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

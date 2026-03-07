@@ -1,48 +1,32 @@
 ---
-import BaseHead from '../components/BaseHead.astro';
-import { Docs } from '../components/Docs';
+import { getCollection } from 'astro:content';
+import SimpleBlogLayout from '../layouts/SimpleBlogLayout.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
-import { source } from '../lib/source';
-import '../styles/global.css';
 
-const _tree = source.getPageTree();
-const _pathname = Astro.url.pathname;
+const POSTS_PER_PAGE = 10;
+
+const allPosts = (await getCollection('blog'))
+  .filter((post) => post.data.published !== false)
+  .sort((a, b) => {
+    const aTime = a.data.date ? new Date(a.data.date).getTime() : 0;
+    const bTime = b.data.date ? new Date(b.data.date).getTime() : 0;
+    return bTime - aTime;
+  });
+
+const totalPages = Math.ceil(allPosts.length / POSTS_PER_PAGE);
+const posts = allPosts.slice(0, POSTS_PER_PAGE);
 ---
 
-<!doctype html>
-<html lang="en" class="light">
-  <head>
-    <BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
-  </head>
-  <body>
-    <Docs tree={_tree} pathname={_pathname} disableBreadcrumb={true} disableFooter={true} client:load>
-      <div class="prose max-w-none" data-pagefind-body>
-        <h1 data-pagefind-meta="title">Welcome to My Blog</h1>
-        <p class="text-lg text-fd-muted-foreground mb-8">
-          A personal blog built with Astro and fumadocs theme.
-        </p>
-        <p>
-          This template serves as a lightweight, styled starting point for
-          anyone looking to build a personal website, blog, or portfolio with
-          Astro.
-        </p>
-        <p>Here are a few ideas on how to get started:</p>
-        <ul>
-          <li>Edit this page in <code>src/pages/index.astro</code></li>
-          <li>Edit the site header items in <code>src/components/Header.astro</code></li>
-          <li>Add your name to the footer in <code>src/components/Footer.astro</code></li>
-          <li>Check out the included blog posts in <code>src/content/blog/</code></li>
-          <li>Customize the blog post page layout in <code>src/layouts/BlogPost.astro</code></li>
-        </ul>
-        <p>
-          Have fun! If you get stuck, remember to
-          <a href="https://docs.astro.build/">read the docs</a>
-          or <a href="https://astro.build/chat">join us on Discord</a> to ask questions.
-        </p>
-      </div>
-    </Docs>
-    <script>
-      import '../scripts/init-code-blocks';
-    </script>
-  </body>
-</html>
+<SimpleBlogLayout 
+  title={SITE_TITLE} 
+  description={SITE_DESCRIPTION} 
+  posts={posts} 
+  showStats={true}
+  totalPages={totalPages}
+>
+  <div class="text-center py-8 mb-8">
+    <p class="text-gray-600">
+      記錄技術學習與生活點滴
+    </p>
+  </div>
+</SimpleBlogLayout>

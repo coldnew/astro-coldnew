@@ -1,32 +1,67 @@
 ---
-import BaseHead from '../components/BaseHead.astro';
-import { Docs } from '../components/Docs';
+import SimpleBlogLayout from '../layouts/SimpleBlogLayout.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
-import { source } from '../lib/source';
-import '../styles/global.css';
 // @ts-expect-error - astro-pagefind Search component import conflict
 import Search from 'astro-pagefind/components/Search';
-
-const _tree = source.getPageTree();
-const _pathname = Astro.url.pathname;
-const _q = Astro.url.searchParams.get('q') ?? undefined;
 ---
 
-<!doctype html>
-<html lang="en" class="light">
-  <head>
-    <BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
-  </head>
-  <body>
-    <Docs tree={_tree} pathname={_pathname} disableBreadcrumb={true} disableFooter={true} client:load>
-      <div class="prose max-w-none">
-        <h1>Search</h1>
-        <Search id="search" className="pagefind-ui" uiOptions={{ showImages: false }} query={_q} />
-        <div id="search-results"></div>
-      </div>
-    </Docs>
-    <script>
-      import '../scripts/init-code-blocks';
-    </script>
-  </body>
-</html>
+<SimpleBlogLayout title={`搜尋 - ${SITE_TITLE}`} description={SITE_DESCRIPTION}>
+  <div class="mb-8">
+    <h2 class="text-2xl font-bold mb-6">搜尋</h2>
+    <div class="max-w-2xl">
+      <Search 
+        id="search" 
+        className="pagefind-ui" 
+        uiOptions={{ showImages: false, translations: { placeholder: "輸入關鍵字搜尋..." } }} 
+      />
+      <div id="search-results"></div>
+    </div>
+  </div>
+</SimpleBlogLayout>
+
+<style>
+  /* Pagefind 樣式調整 */
+  .pagefind-ui {
+    --pagefind-ui-scale: 1;
+    --pagefind-ui-primary: #333333;
+    --pagefind-ui-text: #333333;
+    --pagefind-ui-background: #ffffff;
+    --pagefind-ui-border: #e5e7eb;
+    --pagefind-ui-tag: #f3f4f6;
+    --pagefind-ui-border-width: 1px;
+    --pagefind-ui-border-radius: 8px;
+    --pagefind-ui-image-border-radius: 8px;
+    --pagefind-ui-image-box-ratio: 3 / 2;
+    --pagefind-ui-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans TC', sans-serif;
+  }
+  
+  .pagefind-ui__search-input {
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-size: 1rem;
+    width: 100%;
+  }
+  
+  .pagefind-ui__search-input:focus {
+    outline: none;
+    border-color: #333;
+  }
+  
+  .pagefind-ui__result {
+    padding: 1rem 0;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  
+  .pagefind-ui__result-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: #333;
+  }
+  
+  .pagefind-ui__result-excerpt {
+    font-size: 0.875rem;
+    color: #666;
+    margin-top: 0.5rem;
+  }
+</style>

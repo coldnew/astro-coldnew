@@ -1,0 +1,49 @@
+---
+import { getCollection } from 'astro:content';
+import SimpleBlogLayout from '../layouts/SimpleBlogLayout.astro';
+import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+
+const posts = await getCollection('blog');
+
+// 收集所有分類並計算文章數
+const categoryMap = new Map<string, number>();
+posts.forEach((post) => {
+  if (post.data.published !== false && post.data.categories) {
+    const categories = post.data.categories;
+    if (Array.isArray(categories)) {
+      for (const category of categories) {
+        categoryMap.set(category, (categoryMap.get(category) || 0) + 1);
+      }
+    }
+  }
+});
+
+// 轉換為陣列並排序
+const categories = Array.from(categoryMap.entries())
+  .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+---
+
+<SimpleBlogLayout title={`分類 - ${SITE_TITLE}`} description={`瀏覽所有分類，目前共計 ${categories.length} 個分類`}>
+  <div class="mb-8">
+    <h2 class="text-2xl font-bold mb-4">分類</h2>
+    <p class="text-gray-600 mb-6">
+      非常好！目前共計 <strong>{categories.length}</strong> 個分類。
+    </p>
+    
+    <div class="grid gap-3">
+      {categories.map(([name, count]) => (
+        <a
+          href={`/categories/${encodeURIComponent(name)}/`}
+          class="flex justify-between items-center p-4 border border-gray-200 rounded-lg hover:border-gray-400 hover:bg-gray-50 transition-colors group"
+        >
+          <span class="text-gray-900 font-medium group-hover:text-gray-600">
+            {name}
+          </span>
+          <span class="text-sm text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
+            {count} 篇文章
+          </span>
+        </a>
+      ))}
+    </div>
+  </div>
+</SimpleBlogLayout>

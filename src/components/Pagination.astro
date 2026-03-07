@@ -1,0 +1,82 @@
+---
+interface Props {
+  currentPage: number;
+  totalPages: number;
+  baseUrl: string;
+}
+
+const { currentPage, totalPages, baseUrl } = Astro.props;
+
+const pages = [];
+const maxVisible = 5;
+
+let startPage = Math.max(1, currentPage - Math.floor(maxVisible / 2));
+let endPage = Math.min(totalPages, startPage + maxVisible - 1);
+
+if (endPage - startPage + 1 < maxVisible) {
+  startPage = Math.max(1, endPage - maxVisible + 1);
+}
+
+for (let i = startPage; i <= endPage; i++) {
+  pages.push(i);
+}
+---
+
+{totalPages > 1 && (
+  <nav class="flex justify-center items-center gap-2 mt-12" aria-label="分頁導航">
+    {currentPage > 1 && (
+      <a
+        href={baseUrl === '/' ? `/page/${currentPage - 1}/` : `${baseUrl}/page/${currentPage - 1}/`}
+        class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+      >
+        &laquo;
+      </a>
+    )}
+    
+    {startPage > 1 && (
+      <>
+        <a
+          href={baseUrl === '/' ? '/' : baseUrl}
+          class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+        >
+          1
+        </a>
+        {startPage > 2 && <span class="px-2 text-gray-400">...</span>}
+      </>
+    )}
+    
+    {pages.map((page) => (
+      <a
+        href={page === 1 ? (baseUrl === '/' ? '/' : baseUrl) : (baseUrl === '/' ? `/page/${page}/` : `${baseUrl}/page/${page}/`)}
+        class={`px-4 py-2 border rounded-lg transition-colors ${
+          page === currentPage
+            ? 'border-gray-400 bg-gray-100 text-gray-900'
+            : 'border-gray-200 hover:bg-gray-50'
+        }`}
+      >
+        {page}
+      </a>
+    ))}
+    
+    {endPage < totalPages && (
+      <>
+        {endPage < totalPages - 1 && <span class="px-2 text-gray-400">...</span>}
+        <a
+          href={`${baseUrl === '/' ? '' : baseUrl}/page/${totalPages}/`}
+          class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+        >
+          {totalPages}
+        </a>
+      </>
+    )}
+    
+    {currentPage < totalPages && (
+      <a
+        href={`${baseUrl === '/' ? '' : baseUrl}/page/${currentPage + 1}/`}
+        class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+      >
+        &raquo;
+      </a>
+    )}
+  </nav>
+)}

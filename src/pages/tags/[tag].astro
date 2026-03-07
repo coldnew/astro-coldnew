@@ -1,0 +1,104 @@
+---
+import { getCollection } from 'astro:content';
+import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
+import { SITE_TITLE } from '../../consts';
+import FormattedDate from '../../components/FormattedDate.astro';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('blog');
+  
+  // 收集所有標籤
+  const tagSet = new Set<string>();
+  posts.forEach((post) => {
+    if (post.data.published !== false && post.data.tags) {
+      const tags = post.data.tags;
+      if (Array.isArray(tags)) {
+        for (const tag of tags) {
+          tagSet.add(tag);
+        }
+      }
+    }
+  });
+  
+  return Array.from(tagSet).map((tag) => ({
+    params: { tag },
+    props: { tag },
+  }));
+}
+
+const { tag } = Astro.props;
+
+const posts = (await getCollection('blog'))
+  .filter((post) => {
+    if (post.data.published === false) return false;
+    const tags = post.data.tags;
+    return tags && Array.isArray(tags) && tags.includes(tag);
+  })
+  .sort((a, b) => {
+    const aTime = a.data.date ? new Date(a.data.date).getTime() : 0;
+    const bTime = b.data.date ? new Date(b.data.date).getTime() : 0;
+    return bTime - aTime;
+  });
+---
+
+<SimpleBlogLayout 
+  title={`${tag} - ${SITE_TITLE}`} 
+  description={`標籤：${tag}，共 ${posts.length} 篇文章`}
+>
+  <div class="mb-8">
+    <div class="mb-6">
+      <a href="/tags/" class="text-sm text-gray-500 hover:text-gray-900 transition-colors">
+        ← 返回標籤列表
+      </a>
+      <h2 class="text-2xl font-bold mt-4 mb-2">#{tag}</h2>
+      <p class="text-gray-600">共 {posts.length} 篇文章</p>
+    </div>
+    
+    {posts.length > 0 ? (
+      <div class="space-y-8">
+        {posts.map((post) => (
+          <article class="group">
+            <h3 class="text-xl font-bold mb-2">
+              <a 
+                href={`/blog/${post.id}/`} 
+                class="text-gray-900 hover:text-gray-600 transition-colors"
+              >
+                {post.data.title}
+              </a>
+            </h3>
+            <div class="text-sm text-gray-500 mb-3 font-mono">
+              <FormattedDate date={post.data.date} />
+              {(() => {
+                const tags = post.data.tags as string[] | undefined;
+                if (tags && tags.length > 0) {
+                  return (
+                    <span class="ml-3">
+                      · {tags.join(', ')}
+                    </span>
+                  );
+                }
+                return null;
+              })()}
+            </div>
+            {post.data.description && (
+              <p class="text-gray-700 leading-relaxed mb-4">
+                {post.data.description}
+              </p>
+            )}
+            <a 
+              href={`/blog/${post.id}/`}
+              class="inline-flex items-center text-sm font-medium text-gray-900 hover:text-gray-600 transition-colors"
+            >
+              閱讀全文
+              <svg class="ml-1 w-4 h-4 transition-transform group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+              </svg>
+            </a>
+          </article>
+        ))}
+      </div>
+    ) : (
+      <p class="text-gray-600">此標籤下尚無文章。</p>
+    )}
+  </div>
+</SimpleBlogLayout>
