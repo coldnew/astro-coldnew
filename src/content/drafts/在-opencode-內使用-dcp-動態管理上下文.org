@@ -66,9 +66,9 @@
 
 ** 查看上下文狀態
 
-```
+#+begin_example
 /dcp context
-```
+#+end_example
 
 顯示當前 session 的 token 使用分析，包括：
 - 總 token 使用量
@@ -77,36 +77,36 @@
 
 ** 查看修剪統計
 
-```
+#+begin_example
 /dcp stats
-```
+#+end_example
 
 顯示累積修剪統計，幫助了解 [[dcp]] 的節省效果。
 
 ** 手動修剪
 
-```
+#+begin_example
 /dcp sweep [n]
-```
+#+end_example
 
 修剪最後 n 個工具調用。例如 `/dcp sweep 10` 會移除最近 10 個工具輸出。
 
 ** 切換手動模式
 
-```
+#+begin_example
 /dcp manual on
 /dcp manual off
-```
+#+end_example
 
 切換自動修剪的開關。手動模式下需要明確呼叫修剪命令。
 
 ** 觸發特定工具
 
-```
+#+begin_example
 /dcp prune [focus]
 /dcp distill [focus]
 /dcp compress [focus]
-```
+#+end_example
 
 手動觸發特定的修剪工具，`focus` 參數可以指定修剪焦點。
 
