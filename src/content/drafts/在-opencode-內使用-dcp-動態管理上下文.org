@@ -1,0 +1,188 @@
+#+TITLE: 在 opencode 內使用 DCP 動態管理上下文
+#+DATE: <2026-03-07 Sat 16:00>
+#+UPDATED: <2026-03-07 Sat 16:00>
+#+OPTIONS: num:nil ^:nil
+#+TAGS: opencode, dcp, context-management, token-optimization
+#+LINK: opencode https://opencode.ai/
+#+LINK: dcp https://github.com/Opencode-DCP/opencode-dynamic-context-pruning
+#+LINK: rtk https://github.com/anomalyco/rtk
+
+
+使用 [[opencode]] 進行開發時，隨著對話長度增加，上下文會累積大量工具調用和歷史紀錄。這些內容不僅消耗 token，還會影響 AI 代理的判斷效率。[[dcp]] (Dynamic Context Pruning) 是一個專門為 [[opencode]] 設計的動態上下文管理插件，可以自動修剪過時內容，保持對話上下文的精簡和高效。
+
+這篇文章紀錄 [[dcp]] 的核心功能、安裝步驟和實際使用技巧。
+
+#+JSX: <!--more-->
+
+* DCP 是什麼？
+
+[[dcp]] 是一個 [[opencode]] 插件，提供三種核心工具來動態管理對話上下文：
+
+1. **Distill**：將關鍵發現提煉為簡潔摘要後移除原始內容
+2. **Compress**：將大段對話內容合併為單一摘要
+3. **Prune**：移除已完成或嘈雜的工具內容
+
+與 [[rtk]] 優化命令輸出不同，[[dcp]] 專注於管理對話歷史中的工具調用和上下文內容，兩者可以同時使用以達到最佳 token 節省效果。
+
+* 安裝 DCP
+
+在專案的 `opencode.jsonc` 或全域設定中添加插件：
+
+#+begin_src jsonc
+{
+  "plugin": ["@tarquinen/opencode-dcp@latest"]
+}
+#+end_src
+
+安裝後重新啟動 [[opencode]]，[[dcp]] 會自動啟用。
+
+* 配置 DCP
+
+[[dcp]] 的配置文件位於：
+- 全域配置：`~/.config/opencode/dcp.jsonc`
+- 專案配置：`.opencode/dcp.jsonc`
+
+預設配置通常無需修改，[[dcp]] 會自動根據上下文長度觸發修剪。
+
+* 自動修剪策略
+
+[[dcp]] 內建多種自動修剪策略，無需 LLM 成本：
+
+** 去重 (Deduplication)
+
+移除重複的工具調用。例如連續多次執行 `git status` 時，只保留最新結果。
+
+** 覆蓋寫入 (Supersede Writes)
+
+當檔案被寫入後又讀取時，移除原始寫入內容。因為讀取內容已經包含最新狀態。
+
+** 清除錯誤 (Purge Errors)
+
+錯誤的工具調用經過設定回合數後自動移除輸入內容，避免干擾後續判斷。
+
+* 手動管理上下文
+
+[[dcp]] 提供多個 slash commands 來手動管理上下文：
+
+** 查看上下文狀態
+
+#+begin_example
+/dcp context
+#+end_example
+
+顯示當前 session 的 token 使用分析，包括：
+- 總 token 使用量
+- 已修剪的內容統計
+- 當前上下文長度
+
+** 查看修剪統計
+
+#+begin_example
+/dcp stats
+#+end_example
+
+顯示累積修剪統計，幫助了解 [[dcp]] 的節省效果。
+
+** 手動修剪
+
+#+begin_example
+/dcp sweep [n]
+#+end_example
+
+修剪最後 n 個工具調用。例如 `/dcp sweep 10` 會移除最近 10 個工具輸出。
+
+** 切換手動模式
+
+#+begin_example
+/dcp manual on
+/dcp manual off
+#+end_example
+
+切換自動修剪的開關。手動模式下需要明確呼叫修剪命令。
+
+** 觸發特定工具
+
+#+begin_example
+/dcp prune [focus]
+/dcp distill [focus]
+/dcp compress [focus]
+#+end_example
+
+手動觸發特定的修剪工具，`focus` 參數可以指定修剪焦點。
+
+* DCP 與 RTK 的差異
+
+| 特性 | [[DCP]] | [[RTK]] |
+|------+---------+---------|
+| 優化目標 | 對話上下文 | 命令輸出 |
+| 作用時機 | 工具調用後 | 命令執行時 |
+| 節省比例 | 30-50% | 60-90% |
+| 配置需求 | 無需配置 | 需安裝 Homebrew |
+| 適用場景 | 長對話 session | 頻繁 CLI 操作 |
+
+兩者可以同時使用：[[rtk]] 優化單次命令輸出，[[dcp]] 管理長期對話歷史。
+
+* Prompt Cache 影響
+
+使用 [[dcp]] 會影響 Prompt Cache 的命中率：
+
+| 場景 | 快取命中率 |
+|------+------------|
+| 無 [[dcp]] | 85% |
+| 有 [[dcp]] | 80% |
+
+雖然快取命中率略降，但 token 節省通常超過快取損失。建議在長對話中使用 [[dcp]]，短對話可以關閉。
+
+* 限制與注意事項
+
+1. **Subagents 不支援**：[[dcp]] 目前不支援 subagents，因為 subagents 需要完整上下文來產生摘要
+2. **首次修剪延遲**：首次觸發修剪時可能有輕微延遲
+3. **配置衝突**：避免與其他上下文管理插件同時使用
+
+* 實際使用建議
+
+** 推薦配置**
+
+#+begin_src jsonc
+{
+  "plugins": [
+    "@tarquinen/opencode-dcp@latest"
+  ],
+  "dcp": {
+    "auto_prune": true,
+    "preserve_errors": 3,  // 保留最近 3 個錯誤
+    "max_context_tokens": 50000
+  }
+}
+#+end_src
+
+** 工作流程**
+
+1. 安裝 [[dcp]] 插件
+2. 正常使用 [[opencode]] 進行開發
+3. 定期使用 `/dcp context` 查看狀態
+4. 長對話時使用 `/dcp sweep` 手動清理
+5. 需要完整歷史時用 `/dcp manual on` 暫停自動修剪
+
+* 結論
+
+[[dcp]] 是 [[opencode]] 長對話場景下的實用工具，特別適合：
+
+- 複雜的重構任務
+- 多輪對話的 bug 修復
+- 需要大量工具調用的開發流程
+
+搭配 [[rtk]] 使用，可以達到最佳的 token 優化效果：[[rtk]] 處理命令輸出，[[dcp]] 管理對話歷史。
+
+建議的使用方式：
+1. 安裝 [[dcp]] 插件
+2. 使用 `/dcp context` 了解上下文狀態
+3. 根據任務長度決定是否啟用自動修剪
+4. 定期使用 `/dcp stats` 檢視節省效果
+
+透過這種方式，可以在保持開發效率的同時，有效管理上下文長度和 token 消耗。
+
+* 參考資料
+
+- https://github.com/Opencode-DCP/opencode-dynamic-context-pruning
+- [[rtk]] - CLI 命令輸出的 token 優化工具
