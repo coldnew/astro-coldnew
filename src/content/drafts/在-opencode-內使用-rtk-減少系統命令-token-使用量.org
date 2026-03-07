@@ -130,3 +130,8 @@ Efficiency meter: ████████████░░░░░░░░�
 4. 必要時使用 =rtk proxy= 獲取原始輸出
 
 透過這種方式，可以在不影響開發效率的前提下，有效降低 LLM 的 token 消耗。
+
+* 參考資料
+
+- https://github.com/martinstannard/openrtk/
+  
