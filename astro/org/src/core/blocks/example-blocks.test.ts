@@ -70,7 +70,7 @@ describe('restoreExampleBlocks', () => {
     const result = restoreExampleBlocks(markdown, context);
 
     expect(result).toBe(
-      '```\ngit clone https://github.com/bootlin/training-materials/\n```'
+      '\n```\ngit clone https://github.com/bootlin/training-materials/\n```\n'
     );
   });
 
@@ -83,7 +83,7 @@ describe('restoreExampleBlocks', () => {
 
     const result = restoreExampleBlocks(markdown, context);
 
-    expect(result).toBe('```\nline 1\nline 2\n```');
+    expect(result).toBe('\n```\nline 1\nline 2\n```\n');
   });
 
   it('should strip common indentation from command examples', () => {
@@ -95,7 +95,9 @@ describe('restoreExampleBlocks', () => {
 
     const result = restoreExampleBlocks(markdown, context);
 
-    expect(result).toBe('```\ncoldnew@gentoo ~/training-materials $ make\n```');
+    expect(result).toBe(
+      '\n```\ncoldnew@gentoo ~/training-materials $ make\n```\n'
+    );
   });
 
   it('should preserve special characters as-is', () => {
@@ -107,7 +109,7 @@ describe('restoreExampleBlocks', () => {
 
     const result = restoreExampleBlocks(markdown, context);
 
-    expect(result).toBe('```\necho @user: ~/project\n```');
+    expect(result).toBe('\n```\necho @user: ~/project\n```\n');
   });
 
   it('should handle missing block gracefully', () => {

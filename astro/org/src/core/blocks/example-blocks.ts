@@ -49,7 +49,7 @@ export function restoreExampleBlocks(
         .map((line: string) => line.slice(minIndent))
         .join('\n');
 
-      return `\`\`\`\n${dedented}\n\`\`\``;
+      return `\n\`\`\`\n${dedented}\n\`\`\`\n`;
     }
   );
 }
