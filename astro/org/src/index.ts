@@ -7,7 +7,8 @@ function extractExcerptFromContent(content: string): {
   body: string;
   excerpt: string;
 } {
-  const moreRegex = /<!--\s*more\s*-->/i;
+  // Match both HTML comment <!--more--> and JSX comment {/* more */}
+  const moreRegex = /<!--\s*more\s*-->|\{\/\*\s*more\s*\*\/\}/i;
   const match = content.match(moreRegex);
 
   if (match && match.index !== undefined) {

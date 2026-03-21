@@ -18,6 +18,8 @@ const {
   heroImage,
   toc = [],
   published = true,
+  tags,
+  categories,
 } = Astro.props;
 
 const tree = source.getPageTree();
@@ -53,15 +55,36 @@ const contentSections = getContentDirectories();
           />
         </div>
       )}
-      <h1 data-pagefind-meta="title">{title}</h1>
-      <div class="text-fd-muted-foreground text-sm mb-8">
+      <h1 data-pagefind-meta="title" class="text-4xl font-light mb-2">{title}</h1>
+      <div class="text-fd-muted-foreground text-sm mb-4">
         <FormattedDate date={date} />
         {updatedDate && (
           <span class="ml-2">
             (更新於 <FormattedDate date={updatedDate} />)
           </span>
         )}
+        {categories && categories.length > 0 && (
+          <span class="ml-3">
+            分類：{categories.map((cat: string, i: number) => (
+              <a href={`/categories/${encodeURIComponent(cat)}/`} class="text-fd-primary hover:underline">
+                {cat}
+              </a>
+            ))}
+          </span>
+        )}
       </div>
+      {tags && tags.length > 0 && (
+        <div class="flex flex-wrap gap-2 mb-8">
+          {tags.map((tag: string) => (
+            <a
+              href={`/tags/${encodeURIComponent(tag)}/`}
+              class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-fd-secondary text-fd-secondary-foreground hover:bg-fd-accent transition-colors"
+            >
+              #{tag}
+            </a>
+          ))}
+        </div>
+      )}
       <div class="prose max-w-none" data-pagefind-body>
         <slot />
       </div>

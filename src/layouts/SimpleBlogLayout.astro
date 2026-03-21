@@ -49,6 +49,28 @@ const stats = {
 
 const formatDate = (date?: Date) =>
   date ? date.toISOString().split('T')[0] : '';
+
+// Strip markdown syntax to plain text for excerpt display
+function stripMarkdown(md: string): string {
+  return md
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')  // [text](url) → text
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1') // ![alt](url) → alt
+    .replace(/`{1,3}[^`]*`{1,3}/g, '')         // inline code → remove
+    .replace(/\*{1,3}([^*]+)\*{1,3}/g, '$1')  // bold/italic → text
+    .replace(/_{1,3}([^_]+)_{1,3}/g, '$1')     // underline/italic → text
+    .replace(/~~([^~]+)~~/g, '$1')              // strikethrough → text
+    .replace(/^#+\s+/gm, '')                    // headings → text
+    .replace(/^>\s+/gm, '')                     // blockquotes → text
+    .replace(/\n{2,}/g, ' ')                    // multiple newlines → space
+    .replace(/\n/g, ' ')                        // newlines → space
+    .trim();
+}
+
+function getExcerpt(post: CollectionEntry<'blog'>): string {
+  const raw = (post.data as any).excerpt as string | undefined;
+  if (raw) return stripMarkdown(raw);
+  return post.data.description || '';
+}
 ---
 
 <html lang="zh-TW" class="light">
@@ -161,7 +183,7 @@ const formatDate = (date?: Date) =>
                     </header>
 
                     <div class="post-body">
-                      {post.data.description && <p>{post.data.description}</p>}
+                      {getExcerpt(post) && <p>{getExcerpt(post)}</p>}
                       <div class="post-more-link">
                         <a href={`/blog/${post.id}/`}>閱讀全文 »</a>
                       </div>
