@@ -17,16 +17,11 @@ const totalPages = Math.ceil(allPosts.length / POSTS_PER_PAGE);
 const posts = allPosts.slice(0, POSTS_PER_PAGE);
 ---
 
-<SimpleBlogLayout 
-  title={SITE_TITLE} 
-  description={SITE_DESCRIPTION} 
-  posts={posts} 
+<SimpleBlogLayout
+  title={SITE_TITLE}
+  description={SITE_DESCRIPTION}
+  posts={posts}
   showStats={true}
   totalPages={totalPages}
->
-  <div class="text-center py-8 mb-8">
-    <p class="text-gray-600">
-      記錄技術學習與生活點滴
-    </p>
-  </div>
-</SimpleBlogLayout>
+  currentPage={1}
+/>
