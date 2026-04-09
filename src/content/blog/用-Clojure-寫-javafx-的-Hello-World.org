@@ -16,6 +16,8 @@ JavaFX 是目前 Java 發展的重點項目，自 Java 8 後已經整合進 JRE 
 這篇文章主要是根據 Oracle 官方所提供的 JavaFX 教學 [[http://docs.oracle.com/javafx/2/get_started/hello_world.htm][Hello World, JavaFX Style]] 轉
 變成 Clojure 的版本。
 
+#+JSX: {/* more */}
+
 * 先來看看 JAVA 要怎樣寫
 
 我們的程式碼是從 Oracle 的 JavaFX 教學 [[http://docs.oracle.com/javafx/2/get_started/hello_world.htm][Hello World, JavaFX Style]] 取得，其內容如下:
