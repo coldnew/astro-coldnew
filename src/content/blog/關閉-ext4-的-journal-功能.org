@@ -10,7 +10,11 @@
 
 ext4 是 Linux 下非常好的硬碟格式，但是若想要將 ext4 用於 sdcard
 或是 SSD 上時，關閉 journal(日誌) 功能則可以更好的保護硬碟，
-那要怎樣關閉 journal 呢，只需要以下的指令即可：
+那要怎樣關閉 journal 呢?
+
+#+JSX: {/* more */}
+
+只需要以下的指令即可：
 (假設預關閉 journal 的目標是 /dev/sdb1)
 
 #+BEGIN_SRC sh
