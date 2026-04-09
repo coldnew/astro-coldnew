@@ -11,6 +11,8 @@
 
 我在使用 AI 開發的情況下，習慣使用 [[https://opencode.ai/][opencode]] 作為輔助，偶然看到 [[https://github.com/tickernelz/opencode-kiro-auth][tickernelz/opencode-kiro-auth]] 這個 repo 可以讓 [[opencode]] 使用 kiro credit 進行開發的方法，就來試用一下。
 
+#+JSX: {/* more */}
+
 (註: [[https://kiro.dev/][kiro]] 新戶有 500 credit, 舊戶可以每個月有 50 credit 使用)
 
 * 安裝 kiro-cli
