@@ -259,7 +259,7 @@ export function restoreCodeBlocks(
             if (block.tangle) {
               codeBlock = `${fence}${language} title="${block.tangle}"\n${trimmedContent}\n${fence}`;
             }
-            return codeBlock;
+            return codeBlock + "\n";
           }
         );
         return formatCodeBlock(result, precedingChar);
