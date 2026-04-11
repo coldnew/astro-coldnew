@@ -34,6 +34,7 @@
     "fumadocs-ui": "^16.6.5",
     "gray-matter": "^4.0.3",
     "html-to-jsx-transform": "^1.2.1",
+    "mermaid": "^11.14.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "rehype-autolink-headings": "^7.1.0",

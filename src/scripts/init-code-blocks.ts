@@ -3,6 +3,46 @@
 import { initCopyButtons } from './copy-button';
 import { initTabs } from './tabs';
 
+async function renderMermaidElements(elements: NodeListOf<Element> | Element[]) {
+  const els = Array.from(elements).filter((el) => !el.hasAttribute('data-mermaid-rendered'));
+  if (els.length === 0) return;
+
+  const mermaid = (await import('mermaid')).default;
+  mermaid.initialize({ startOnLoad: false, theme: 'default' });
+
+  for (const el of els) {
+    el.setAttribute('data-mermaid-rendered', 'true');
+    const chart = el.textContent?.trim() ?? '';
+    if (!chart) continue;
+    try {
+      const id = `mermaid-${Math.random().toString(36).slice(2)}`;
+      const { svg } = await mermaid.render(id, chart);
+      el.innerHTML = svg;
+    } catch (err) {
+      console.error('[mermaid] render error', err);
+    }
+  }
+}
+
+function initMermaid() {
+  // Render any already-present mermaid divs
+  renderMermaidElements(document.querySelectorAll('div.mermaid'));
+
+  // Watch for mermaid divs added by React hydration
+  const observer = new MutationObserver((mutations) => {
+    const newEls: Element[] = [];
+    for (const mutation of mutations) {
+      for (const node of mutation.addedNodes) {
+        if (!(node instanceof Element)) continue;
+        if (node.matches('div.mermaid')) newEls.push(node);
+        node.querySelectorAll('div.mermaid').forEach((el) => newEls.push(el));
+      }
+    }
+    if (newEls.length > 0) renderMermaidElements(newEls);
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+}
+
 function initCodeBlocks() {
   // Fix shiki class names
   document.querySelectorAll('.shiki').forEach((el) => {
@@ -21,6 +61,9 @@ function initCodeBlocks() {
 
   // Initialize copy buttons
   initCopyButtons();
+
+  // Initialize mermaid diagrams
+  initMermaid();
 }
 
 // Run on initial page load

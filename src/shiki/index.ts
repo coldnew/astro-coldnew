@@ -1,5 +1,6 @@
+import { clojurescriptLanguage } from './clojurescript.ts';
 import { orgLanguage } from './org.ts';
 import { uLanguage } from './u.ts';
 import { nxmlLanguage } from './nxml.ts';
 
-export const languages = [orgLanguage, uLanguage, nxmlLanguage];
+export const languages = [orgLanguage, uLanguage, nxmlLanguage, clojurescriptLanguage];
