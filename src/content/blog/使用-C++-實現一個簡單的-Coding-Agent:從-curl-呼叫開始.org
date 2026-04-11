@@ -65,7 +65,7 @@ export OPENROUTER_API_KEY="sk-or-v1-123456789"
 接下來我們就可以用 [[curl]] 命令來進行簡單的測試，免費的模型名稱為 =openrouter/free= , 而 API 端點為 https://openrouter.ai/api/v1/chat/completions , 所以這樣下命令
  (記得在環境變數 =OPENROUTER_API_KEY= 裡面設定好你的 API Key)
 
-這邊送一個很簡單的訊息: =Hello, who are you?=
+這邊送一個很簡單的訊息: =Hi, I am jimmy=
 
 #+begin_src sh
 curl https://openrouter.ai/api/v1/chat/completions \
