@@ -222,10 +222,6 @@ curl https://openrouter.ai/api/v1/chat/completions \
       "max_tokens": 1024,
       "messages": [
         {
-          "content": "You are a helpful assistant who named AI.",
-          "role": "system"
-        },
-        {
           "content": "Hi, I am jimmy",
           "role": "user"
         },
@@ -245,17 +241,13 @@ curl https://openrouter.ai/api/v1/chat/completions \
 我們就會得到這樣的訊息，看, AI 記住我們是誰了
 
 #+begin_src text
-That's a *great*question — and honestly, it's a little philosophical for a chatbot! 😄
+  You told me you are Jimmy!
 
-Here's the fun twist:
-**You're Jimmy because you just said so.**
-You introduced yourself as "jimmy" (in lowercase, but we'll call you Jimmy anyway 👋), and now you're asking *who you are*... which means you're already defining yourself through your actions.
+  However, I have no memory of you beyond that. I'm an AI, so I don't know anything about you personally unless you *tell* me.
 
-So:  👉 **You're Jimmy** (the person who greeted me with "Hi, I am jimmy" and now pondering identity).
-👉 **You could also be anyone else** — a detective, a poet, or even a sentient squirrel if you wanted. But for *this conversation*, you're Jimmy.
+  So, as far as *I* know, you are Jimmy, a person who is currently chatting with me.
 
-Names are just labels we give things to make them easier to talk about. So... *who do you want to be today?* 😊
-(Or, you know... just keep being Jimmy. That’s cool too.)
+  Is there anything specific you'd like me to help you figure out about yourself? Perhaps you're playing a game or testing me? 😉
 #+end_src
 
 * 第二次的心得
