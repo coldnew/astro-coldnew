@@ -69,7 +69,7 @@ export const ORG_FRONTMATTER_KEYWORDS = new Set([
   // File-specific
   'filetags',
   'keywords',
-  'categories',
+  'category',
   'archive',
   'properties',
 
@@ -107,7 +107,7 @@ export const ORG_FRONTMATTER_KEYWORDS = new Set([
 // Keywords that should be processed as arrays
 export const ARRAY_KEYWORDS = new Set([
   'tags',
-  'categories',
+  'category',
   'keywords',
   'authors',
   'filetags',

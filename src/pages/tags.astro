@@ -33,7 +33,7 @@ const tags = Array.from(tagMap.entries())
     <div class="flex flex-wrap gap-2">
       {tags.map(([name, count]) => (
         <a
-          href={`/tags/${encodeURIComponent(name)}/`}
+          href={`/tags/${encodeURIComponent(name).replace(/%2B/gi, '+')}/`}
           class="inline-flex items-center px-4 py-2 border border-gray-200 rounded-lg hover:border-gray-400 hover:bg-gray-50 transition-colors group"
         >
           <span class="text-gray-900 font-medium group-hover:text-gray-600">

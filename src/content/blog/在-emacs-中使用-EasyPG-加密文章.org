@@ -2,7 +2,7 @@
 #+DATE: <2013-07-13 Sat 19:33>
 #+UPDATED: <2013-07-13 Sat 19:33>
 #+ABBRLINK: d3f33ddb
-#+CATEGORIES: emacs 套件介紹
+#+CATEGORY: emacs 套件介紹
 #+OPTIONS: num:nil
 #+TAGS: emacs
 #+LANGUAGE: zh-tw

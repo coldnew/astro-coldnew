@@ -3,7 +3,7 @@
 #+UPDATED: <2013-05-20 Mon 19:38>
 #+ABBRLINK: d2d60fe2
 #+OPTIONS: num:nil ^:nil
-#+CATEGORIES: emacs 套件介紹
+#+CATEGORY: emacs 套件介紹
 #+TAGS: emacs
 #+LANGUAGE: zh-tw
 #+ALIAS: blog/2013/05-20_5cbb7/index.html

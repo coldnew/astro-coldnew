@@ -26,15 +26,23 @@ const {
 const POSTS_PER_PAGE = 10;
 const totalPages = propTotalPages || Math.ceil(posts.length / POSTS_PER_PAGE);
 
+const getCategories = (value: string | string[] | undefined): string[] => {
+  if (Array.isArray(value)) {
+    return value.filter(
+      (item): item is string => typeof item === 'string' && item.length > 0,
+    );
+  }
+  return typeof value === 'string' && value.length > 0 ? [value] : [];
+};
+
 // Compute stats from passed posts
 const categorySet = new Set<string>();
 const tagSet = new Set<string>();
 
 posts.forEach((post) => {
-  const categories = post.data.categories;
   const tags = post.data.tags;
-  if (categories && Array.isArray(categories)) {
-    for (const cat of categories) categorySet.add(cat);
+  for (const category of getCategories(post.data.category)) {
+    categorySet.add(category);
   }
   if (tags && Array.isArray(tags)) {
     for (const tag of tags) tagSet.add(tag);
@@ -174,7 +182,8 @@ function getExcerpt(post: CollectionEntry<'blog'>): string {
             <section class="posts-expand">
               {posts.map((post) => {
                 const isDraft = post.data.published === false;
-                const cats = post.data.categories as string[] | undefined;
+                const categories = getCategories(post.data.category);
+                const cat = categories[0];
                 return (
                   <article class={`post post-type-normal${isDraft ? ' post-draft' : ''}`}>
                     <header class="post-header">
@@ -187,11 +196,11 @@ function getExcerpt(post: CollectionEntry<'blog'>): string {
                         <span class="post-time">
                           最後更新 {formatDate(post.data.date)}
                         </span>
-                        {cats && cats.length > 0 && (
+                        {cat && (
                           <span class="post-category">
                             &nbsp;|&nbsp; 分類於{' '}
-                            <a href={`/categories/${encodeURIComponent(cats[0])}/`}>
-                              {cats[0]}
+                            <a href={`/categories/${encodeURIComponent(cat).replace(/%2B/gi, '+')}/`}>
+                              {cat}
                             </a>
                           </span>
                         )}

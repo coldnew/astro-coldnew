@@ -13,7 +13,7 @@ const blog = defineCollection({
         heroImage: image().optional(),
         alias: z.array(z.string()).optional(),
         tags: z.array(z.string()).optional(),
-        categories: z.array(z.string()).optional(),
+        category: z.union([z.string(), z.array(z.string())]).optional(),
         published: z.boolean().default(true),
         excerpt: z.string().optional(),
       })

@@ -5,7 +5,7 @@
 #+OPTIONS: num:nil
 #+TAGS: c++, agent, bash
 #+LANGUAGE: zh-tw
-#+CATEGORIE: 使用 C++ 實現一個簡單的 Coding Agent
+#+CATEGORY: 使用 C++ 實現一個簡單的 Coding Agent
 
 #+LINK: claude https://claude.com/
 #+LINK: codex https://chatgpt.com/codex
@@ -34,23 +34,23 @@
 
 我們登入到 [[openrouter]] 去，如果沒有帳號的需要自行註冊，或是透過 Google/Github 等帳號登入
 
-[[file:使用-C++-實現一個簡單的-Coding-Agent/1.png]]
+[[file:使用-C++-實現一個簡單的-Coding-Agent-從-curl-呼叫開始/1.png]]
 
 登入完成後，點選 =Settings=
 
-[[file:使用-C++-實現一個簡單的-Coding-Agent/2.png]]
+[[file:使用-C++-實現一個簡單的-Coding-Agent-從-curl-呼叫開始/2.png]]
 
 接下來點選 =API Keys= 欄位，並建立自己的 =API Key=
 
-[[file:使用-C++-實現一個簡單的-Coding-Agent/3.png]]
+[[file:使用-C++-實現一個簡單的-Coding-Agent-從-curl-呼叫開始/3.png]]
 
 這邊的 API Key 名稱是為了讓自己可以辨識這是哪個用途的，可以任意自訂，這邊設定 =my agent= 並允許全部權限以及不會過期 (No expiration)
 
-[[file:使用-C++-實現一個簡單的-Coding-Agent/4.png]]
+[[file:使用-C++-實現一個簡單的-Coding-Agent-從-curl-呼叫開始/4.png]]
 
 點選箭頭的位置複製你的 =API Key= ，這邊注意到一但你離開這個頁面後，就再也無法找到這份號碼，因此一定要好好保存
 
-[[file:使用-C++-實現一個簡單的-Coding-Agent/5.png]]
+[[file:使用-C++-實現一個簡單的-Coding-Agent-從-curl-呼叫開始/5.png]]
 
 假設我獲得的是 =sk-or-v1-123456789=, 則我會在我的 =~/.bashrc= 這樣加入
 
@@ -298,4 +298,3 @@ curl https://openrouter.ai/api/v1/chat/completions \
 * 結語
 
 在本篇文章的實驗中，我們知道了如何從腳本命令做出一個簡單的溝通用 Agent, 下一篇文章後我們就會開始寫 C++ 進行我們的專案實作了。
-

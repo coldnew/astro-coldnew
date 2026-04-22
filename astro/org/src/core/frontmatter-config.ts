@@ -36,7 +36,7 @@ export interface FrontmatterConfig {
 export const DEFAULT_FRONTMATTER_CONFIG: FrontmatterConfig = {
   arrayKeywords: new Set([
     'tags',
-    'categories',
+    'category',
     'keywords',
     'authors',
     'filetags',

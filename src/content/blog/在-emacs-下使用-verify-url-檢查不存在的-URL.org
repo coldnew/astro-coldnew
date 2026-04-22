@@ -3,7 +3,7 @@
 #+UPDATED: <2015-12-27 Sun 17:19>
 #+ABBRLINK: d761102
 #+OPTIONS: num:nil
-#+CATEGORIES: emacs 套件介紹
+#+CATEGORY: emacs 套件介紹
 #+TAGS: emacs
 #+LANGUAGE: zh-tw
 #+ALIAS: blog/2015/12-27_emacsurl/index.html

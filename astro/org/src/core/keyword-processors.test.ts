@@ -154,8 +154,8 @@ describe('keyword-processors', () => {
       expect(PLURAL_PROCESSOR.shouldProcess?.('tags', 'item1,item2')).toBe(
         true
       );
-      expect(PLURAL_PROCESSOR.shouldProcess?.('categories', 'cat1,cat2')).toBe(
-        true
+      expect(PLURAL_PROCESSOR.shouldProcess?.('category', 'cat1,cat2')).toBe(
+        false
       );
       expect(PLURAL_PROCESSOR.shouldProcess?.('title', 'Test')).toBe(false);
       expect(PLURAL_PROCESSOR.shouldProcess?.('class', 'test')).toBe(false); // Exception
@@ -165,7 +165,7 @@ describe('keyword-processors', () => {
   describe('ARRAY_PROCESSOR', () => {
     it('should process known array keywords', () => {
       expect(ARRAY_PROCESSOR.shouldProcess?.('tags', 'item1,item2')).toBe(true);
-      expect(ARRAY_PROCESSOR.shouldProcess?.('categories', 'cat1;cat2')).toBe(
+      expect(ARRAY_PROCESSOR.shouldProcess?.('category', 'cat1;cat2')).toBe(
         true
       );
       expect(ARRAY_PROCESSOR.shouldProcess?.('filetags', 'tag1')).toBe(true);
@@ -354,7 +354,7 @@ describe('processKeywords integration', () => {
       title: 'Test Document',
       date: '2024-01-15',
       tags: 'emacs, org-mode, documentation',
-      categories: 'tech; tutorial',
+      category: 'tech; tutorial',
       draft: 'yes',
       priority: '1',
       custom_field: 'single value',
@@ -373,7 +373,7 @@ describe('processKeywords integration', () => {
       title: 'Test Document',
       date: '2024-01-15T00:00:00.000Z',
       tags: ['important', 'work'], // filetags mapped to tags, overwriting original tags
-      categories: ['tech', 'tutorial'],
+      category: ['tech', 'tutorial'],
       draft: true,
       priority: 1,
       custom_field: 'single value',
@@ -474,7 +474,7 @@ describe('processKeywords integration', () => {
     const keywords = {
       tags: 'single-tag',
       empty_tags: '',
-      categories: '; ; ',
+      category: '; ; ',
       weird_tags: 'item1;;item2; ; item3',
       class: 'should-not-process', // Exception word
     };
@@ -490,7 +490,7 @@ describe('processKeywords integration', () => {
     expect(result).toEqual({
       tags: ['single-tag'], // plural processor converts to array
       empty_tags: undefined, // empty string filtered out
-      categories: [],
+      category: [],
       weird_tags: ['item1', 'item2', 'item3'],
       class: 'should-not-process',
     });

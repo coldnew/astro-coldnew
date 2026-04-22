@@ -3,8 +3,12 @@
 import { initCopyButtons } from './copy-button';
 import { initTabs } from './tabs';
 
-async function renderMermaidElements(elements: NodeListOf<Element> | Element[]) {
-  const els = Array.from(elements).filter((el) => !el.hasAttribute('data-mermaid-rendered'));
+async function renderMermaidElements(
+  elements: NodeListOf<Element> | Element[]
+) {
+  const els = Array.from(elements).filter(
+    (el) => !el.hasAttribute('data-mermaid-rendered')
+  );
   if (els.length === 0) return;
 
   const mermaid = (await import('mermaid')).default;
@@ -25,17 +29,19 @@ async function renderMermaidElements(elements: NodeListOf<Element> | Element[]) 
 }
 
 function initMermaid() {
-  // Render any already-present mermaid divs
-  renderMermaidElements(document.querySelectorAll('div.mermaid'));
+  // Render any already-present mermaid blocks
+  renderMermaidElements(document.querySelectorAll('.mermaid'));
 
-  // Watch for mermaid divs added by React hydration
+  // Watch for mermaid blocks added by React hydration
   const observer = new MutationObserver((mutations) => {
     const newEls: Element[] = [];
     for (const mutation of mutations) {
       for (const node of mutation.addedNodes) {
         if (!(node instanceof Element)) continue;
-        if (node.matches('div.mermaid')) newEls.push(node);
-        node.querySelectorAll('div.mermaid').forEach((el) => newEls.push(el));
+        if (node.matches('.mermaid')) newEls.push(node);
+        node.querySelectorAll('.mermaid').forEach((el) => {
+          newEls.push(el);
+        });
       }
     }
     if (newEls.length > 0) renderMermaidElements(newEls);

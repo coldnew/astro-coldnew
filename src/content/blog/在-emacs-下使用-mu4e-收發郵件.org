@@ -3,7 +3,7 @@
 #+UPDATED: <2016-01-03 Sun 00:22>
 #+ABBRLINK: 6a7aa5c1
 #+OPTIONS: num:nil ^:nil
-#+CATEGORIES: emacs 套件介紹
+#+CATEGORY: emacs 套件介紹
 #+TAGS: emacs
 #+LANGUAGE: zh-tw
 #+ALIAS: blog/2016/01-02_mu4e/index.html

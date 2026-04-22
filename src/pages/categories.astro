@@ -5,15 +5,21 @@ import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 
 const posts = await getCollection('blog');
 
+const getCategories = (value: string | string[] | undefined): string[] => {
+  if (Array.isArray(value)) {
+    return value.filter(
+      (item): item is string => typeof item === 'string' && item.length > 0,
+    );
+  }
+  return typeof value === 'string' && value.length > 0 ? [value] : [];
+};
+
 // 收集所有分類並計算文章數
 const categoryMap = new Map<string, number>();
 posts.forEach((post) => {
-  if (post.data.published !== false && post.data.categories) {
-    const categories = post.data.categories;
-    if (Array.isArray(categories)) {
-      for (const category of categories) {
-        categoryMap.set(category, (categoryMap.get(category) || 0) + 1);
-      }
+  if (post.data.published !== false) {
+    for (const category of getCategories(post.data.category)) {
+      categoryMap.set(category, (categoryMap.get(category) || 0) + 1);
     }
   }
 });
@@ -29,11 +35,11 @@ const categories = Array.from(categoryMap.entries())
     <p class="text-gray-600 mb-6">
       非常好！目前共計 <strong>{categories.length}</strong> 個分類。
     </p>
-    
+
     <div class="grid gap-3">
       {categories.map(([name, count]) => (
         <a
-          href={`/categories/${encodeURIComponent(name)}/`}
+          href={`/categories/${encodeURIComponent(name).replace(/%2B/gi, '+')}/`}
           class="flex justify-between items-center p-4 border border-gray-200 rounded-lg hover:border-gray-400 hover:bg-gray-50 transition-colors group"
         >
           <span class="text-gray-900 font-medium group-hover:text-gray-600">

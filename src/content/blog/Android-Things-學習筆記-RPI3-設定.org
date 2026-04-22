@@ -2,7 +2,7 @@
 #+TAGS: android, android things, iot, raspberry pi 3
 #+DATE: <2017-05-10 Wed 11:42>
 #+ABBRLINK: 8e801cc4
-#+CATEGORIES: Android Things 學習筆記 (Raspberry Pi 3)
+#+CATEGORY: Android Things 學習筆記 (Raspberry Pi 3)
 #+AUTHOR: coldnew
 #+EMAIL: coldnew.tw@gmail.com
 

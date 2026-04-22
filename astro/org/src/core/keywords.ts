@@ -12,7 +12,7 @@ const MAX_CACHE_SIZE = 50;
 const MULTI_VALUE_KEYWORDS = new Set([
   'alias',
   'tags',
-  'categories',
+  'category',
   'keywords',
   'authors',
   'filetags',

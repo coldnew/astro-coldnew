@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { convertOrgToMdx } from './serialize';
 
 describe('serialize - enhanced frontmatter processing', () => {
-  it('should convert TAGS and CATEGORIES to arrays', async () => {
+  it('should convert TAGS and CATEGORY to arrays', async () => {
     const orgContent = `#+TITLE: Test Document
 #+TAGS: emacs, org-mode, documentation
-#+CATEGORIES: tech; tutorial; guide
+#+CATEGORY: tech; tutorial; guide
 #+AUTHOR: John Doe
 #+DATE: 2024-01-15
 
@@ -15,7 +15,7 @@ Some content here.`;
 
     // Check that frontmatter contains arrays for plural keywords
     expect(result.frontmatter).toContain('tags:');
-    expect(result.frontmatter).toContain('categories:');
+    expect(result.frontmatter).toContain('category:');
     expect(result.frontmatter).toContain('- emacs');
     expect(result.frontmatter).toContain('- org-mode');
     expect(result.frontmatter).toContain('- documentation');
@@ -27,7 +27,7 @@ Some content here.`;
   it('should handle single values in plural keywords', async () => {
     const orgContent = `#+TITLE: Test Document
 #+TAGS: single-tag
-#+CATEGORIES: tech
+#+CATEGORY: tech
 
 Some content here.`;
 
@@ -36,14 +36,14 @@ Some content here.`;
     // Single values are converted to arrays by plural processor
     expect(result.frontmatter).toContain('tags:');
     expect(result.frontmatter).toContain('- single-tag');
-    expect(result.frontmatter).toContain('categories:');
+    expect(result.frontmatter).toContain('category:');
     expect(result.frontmatter).toContain('- tech');
   });
 
   it('should handle mixed delimiters in plural keywords', async () => {
     const orgContent = `#+TITLE: Test Document
 #+TAGS: item1, item2;item3 item4
-#+CATEGORIES: cat1;cat2, cat3
+#+CATEGORY: cat1;cat2, cat3
 
 Some content here.`;
 
@@ -62,7 +62,7 @@ Some content here.`;
   it('should filter out empty values in plural keywords', async () => {
     const orgContent = `#+TITLE: Test Document
 #+TAGS: item1; ; item2; 
-#+CATEGORIES: ; ; 
+#+CATEGORY: ; ;
 
 Some content here.`;
 
@@ -71,8 +71,8 @@ Some content here.`;
     // Should filter out empty items
     expect(result.frontmatter).toContain('- item1');
     expect(result.frontmatter).toContain('- item2');
-    // Empty categories should result in empty array
-    expect(result.frontmatter).toContain('categories: []');
+    // Empty category should result in empty array
+    expect(result.frontmatter).toContain('category: []');
   });
 
   it('should process boolean and numeric keywords', async () => {

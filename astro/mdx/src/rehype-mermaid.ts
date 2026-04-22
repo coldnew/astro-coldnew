@@ -46,11 +46,11 @@ export function rehypeMermaid() {
 
       const chart = extractText(codeEl);
 
-      // Replace with a plain <div class="mermaid"> — no JSX component needed.
+      // Replace with <pre class="mermaid"> so line breaks survive HTML minification.
       // The client-side mermaid initializer picks these up via MutationObserver.
       parent.children[index] = {
         type: 'element',
-        tagName: 'div',
+        tagName: 'pre',
         properties: { className: ['mermaid'] },
         children: [{ type: 'text', value: chart }],
       } as Element;

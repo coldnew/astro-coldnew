@@ -54,7 +54,7 @@ export const ARRAY_PROCESSOR: KeywordProcessor = {
     // Known array keywords from org-mode
     const arrayKeywords = [
       'tags',
-      'categories',
+      'category',
       'keywords',
       'authors',
       'filetags',

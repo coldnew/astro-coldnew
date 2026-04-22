@@ -3,7 +3,7 @@
 #+DATE: <2017-05-11 Thu 23:43>
 #+UPDATED: <2017-05-12 Fri 00:29>
 #+ABBRLINK: 468144f4
-#+CATEGORIES: Android Things 學習筆記 (Raspberry Pi 3)
+#+CATEGORY: Android Things 學習筆記 (Raspberry Pi 3)
 #+AUTHOR: coldnew
 #+EMAIL: coldnew.tw@gmail.com
 
