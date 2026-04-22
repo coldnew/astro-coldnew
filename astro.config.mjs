@@ -79,18 +79,7 @@ export default defineConfig({
   site: 'https://coldnew.github.io',
   base: '/',
   security: {
-    csp: {
-      policy: {
-        'script-src': ["'self'", "'unsafe-inline'"],
-        'style-src': ["'self'", "'unsafe-inline'"],
-      },
-      styleDirective: {
-        resources: ["'self'", "'unsafe-inline'"],
-      },
-      scriptDirective: {
-        resources: ["'self'", "'unsafe-inline'"],
-      },
-    },
+    checkOrigin: false,
   },
   markdown: {
     shikiConfig: {
