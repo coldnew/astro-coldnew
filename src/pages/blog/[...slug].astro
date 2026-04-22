@@ -36,8 +36,10 @@ export async function getStaticPaths() {
       for (const alias of aliases) {
         // Remove leading/trailing slashes and "blog/" prefix if present
         let cleanAlias = alias.replace(/^\/+|\/+$/g, '').replace(/^blog\//, '');
-        // Remove trailing /index if present
-        cleanAlias = cleanAlias.replace(/\/index$/, '');
+        // Normalize old permalink endings like /index, /index.html, and *.html
+        cleanAlias = cleanAlias
+          .replace(/\/index(?:\.html)?$/, '')
+          .replace(/\.html$/, '');
         // Encode the post.id for the redirect URL to handle non-ASCII characters
         const encodedId = encodeURIComponent(post.id);
         paths.push({

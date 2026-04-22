@@ -76,7 +76,8 @@ const mdxOptions = {
 };
 
 export default defineConfig({
-  site: 'https://example.com',
+  site: 'https://coldnew.github.io',
+  base: '/',
   markdown: {
     shikiConfig: {
       langs: [...Object.keys(bundledLanguages), ...languages],
