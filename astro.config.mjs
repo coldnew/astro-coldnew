@@ -78,6 +78,9 @@ const mdxOptions = {
 export default defineConfig({
   site: 'https://coldnew.github.io',
   base: '/',
+  experimental: {
+    rustCompiler: true,
+  },
   security: {
     checkOrigin: false,
   },
@@ -87,7 +90,11 @@ export default defineConfig({
     },
   },
   integrations: [
-    react(),
+    react({
+      // Fix for React 19 hydration issues
+      react: '19',
+      include: ['**/Docs.tsx', '**/PagefindSearch*', '**/icons*'],
+    }),
     org({ mdxOptions }),
     astroMdx(mdxOptions),
     sitemap(),
