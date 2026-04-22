@@ -17,6 +17,9 @@ if [[ ! -d "$DIST_DIR" ]]; then
   exit 1
 fi
 
+# Ensure GitHub Pages serves underscore-prefixed paths like /_astro.
+touch "$DIST_DIR/.nojekyll"
+
 if [[ ! -d "$TARGET_DIR/.git" ]]; then
   echo "Error: target git worktree not found: $TARGET_DIR" >&2
   exit 1
@@ -33,6 +36,19 @@ fi
 echo "Syncing dist to deploy repo (non-destructive)..."
 rsync -avr --exclude '.git/' "$DIST_DIR/" "$TARGET_DIR/"
 
+echo "Verifying referenced _astro assets exist after sync..."
+mapfile -t referenced_assets < <(
+  rg --no-filename --only-matching "/_astro/[^\"' ]+\\.js" "$DIST_DIR" --glob '*.html' | sort -u || true
+)
+
+for asset in "${referenced_assets[@]}"; do
+  rel_asset="${asset#/}"
+  if [[ ! -f "$TARGET_DIR/$rel_asset" ]]; then
+    echo "Error: missing deployed asset: $TARGET_DIR/$rel_asset" >&2
+    exit 1
+  fi
+done
+
 if git -C "$TARGET_DIR" diff --quiet --cached && git -C "$TARGET_DIR" diff --quiet; then
   echo "No deploy changes detected."
   exit 0
@@ -45,7 +61,16 @@ if git -C "$TARGET_DIR" diff --cached --quiet; then
   exit 0
 fi
 
-git -C "$TARGET_DIR" commit -m "chore: deploy site"
+source_commit_full="$(git -C "$ROOT_DIR" rev-parse HEAD)"
+source_commit_short="$(git -C "$ROOT_DIR" rev-parse --short HEAD)"
+source_subject="$(git -C "$ROOT_DIR" log -1 --pretty=%s)"
+deployed_at="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+
+git -C "$TARGET_DIR" commit \
+  -m "chore: deploy site (${source_commit_short})" \
+  -m "Deployed-At: ${deployed_at}" \
+  -m "Source-Commit: ${source_commit_full}" \
+  -m "Source-Subject: ${source_subject}"
 
 echo "Pushing to origin master..."
 git -C "$TARGET_DIR" push origin master

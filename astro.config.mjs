@@ -78,6 +78,20 @@ const mdxOptions = {
 export default defineConfig({
   site: 'https://coldnew.github.io',
   base: '/',
+  security: {
+    csp: {
+      policy: {
+        'script-src': ["'self'", "'unsafe-inline'"],
+        'style-src': ["'self'", "'unsafe-inline'"],
+      },
+      styleDirective: {
+        resources: ["'self'", "'unsafe-inline'"],
+      },
+      scriptDirective: {
+        resources: ["'self'", "'unsafe-inline'"],
+      },
+    },
+  },
   markdown: {
     shikiConfig: {
       langs: [...Object.keys(bundledLanguages), ...languages],
