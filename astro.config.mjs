@@ -67,7 +67,8 @@ const mdxOptions = {
       {
         themes: { light: 'github-light', dark: 'github-dark' },
         defaultColor: false,
-        langs: ['xml', ...languages],
+        langs: [...Object.keys(bundledLanguages), ...languages],
+        lazy: false,
       },
     ],
     rehypeCodeToJsx,
@@ -105,7 +106,15 @@ export default defineConfig({
         },
       },
     }),
-    compress(),
+    compress({
+      HTML: {
+        'html-minifier-terser': {
+          minifyCSS: false,
+          removeAttributeQuotes: false,
+        },
+      },
+      CSS: true,
+    }),
   ],
   vite: {
     plugins: [tailwindcss(), vitePluginContentImages()],

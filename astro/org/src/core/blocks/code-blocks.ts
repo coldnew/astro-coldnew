@@ -169,6 +169,25 @@ function formatCodeBlock(
   return codeBlock;
 }
 
+function normalizeLanguageForShiki(lang: string): string {
+  const normalized = lang.toLowerCase();
+
+  switch (normalized) {
+    case 'math':
+      return 'latex';
+    case 'nxml':
+      return 'nxml';
+    case 'clojurescript':
+      return 'clojurescript';
+    case 'org':
+      return 'org';
+    case 'u':
+      return 'u';
+    default:
+      return normalized;
+  }
+}
+
 /**
  * Restore code blocks in markdown
  */
@@ -216,8 +235,9 @@ export function restoreCodeBlocks(
           const trimmedContent = dedent(
             unescapedContent.replace(/^\n+/, '').replace(/\n+$/, '')
           );
+          const language = normalizeLanguageForShiki('org');
           return formatCodeBlock(
-            `\`\`\`org\n${trimmedContent}\n\`\`\``,
+            `\`\`\`${language}\n${trimmedContent}\n\`\`\``,
             precedingChar
           );
         }
@@ -246,10 +266,7 @@ export function restoreCodeBlocks(
             const trimmedContent = dedent(
               restoredContent.replace(/^\n+/, '').replace(/\n+$/, '')
             );
-            // Map 'math' language to 'latex' for syntax highlighting
-            const normalizedLang = (blockLang || '').toLowerCase();
-            const language =
-              normalizedLang === 'math' ? 'latex' : normalizedLang;
+            const language = normalizeLanguageForShiki(blockLang || '');
 
             // Detect if content contains triple backticks and use 4 backticks if so
             const containsTripleBackticks = /```/.test(trimmedContent);
@@ -259,7 +276,7 @@ export function restoreCodeBlocks(
             if (block.tangle) {
               codeBlock = `${fence}${language} title="${block.tangle}"\n${trimmedContent}\n${fence}`;
             }
-            return codeBlock + "\n";
+            return codeBlock + '\n';
           }
         );
         return formatCodeBlock(result, precedingChar);
