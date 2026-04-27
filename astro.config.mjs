@@ -84,6 +84,7 @@ export default defineConfig({
   },
   security: {
     checkOrigin: false,
+    csp: true,
   },
   markdown: {
     shikiConfig: {
