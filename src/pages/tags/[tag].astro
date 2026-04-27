@@ -1,12 +1,12 @@
 ---
 import { getCollection } from 'astro:content';
-import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
-import { SITE_TITLE } from '../../consts';
 import FormattedDate from '../../components/FormattedDate.astro';
+import { SITE_TITLE } from '../../consts';
+import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
 
 export async function getStaticPaths() {
   const posts = await getCollection('blog');
-  
+
   // 收集所有標籤
   const tagSet = new Set<string>();
   posts.forEach((post) => {
@@ -19,7 +19,7 @@ export async function getStaticPaths() {
       }
     }
   });
-  
+
   return Array.from(tagSet).map((tag) => ({
     params: { tag },
     props: { tag },

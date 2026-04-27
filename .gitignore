@@ -30,6 +30,7 @@ pnpm-debug.log*
 /.agent-screenshots/
 /.emdash*/
 /.claude/
+/.opencode/
 
 # some test
 /test*

@@ -1,8 +1,8 @@
 ---
 import { getCollection } from 'astro:content';
-import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
-import { SITE_TITLE } from '../../consts';
 import FormattedDate from '../../components/FormattedDate.astro';
+import { SITE_TITLE } from '../../consts';
+import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
 
 export async function getStaticPaths() {
   const posts = await getCollection('blog');
@@ -10,7 +10,7 @@ export async function getStaticPaths() {
   const getCategories = (value: string | string[] | undefined): string[] => {
     if (Array.isArray(value)) {
       return value.filter(
-        (item): item is string => typeof item === 'string' && item.length > 0,
+        (item): item is string => typeof item === 'string' && item.length > 0
       );
     }
     return typeof value === 'string' && value.length > 0 ? [value] : [];
@@ -37,7 +37,7 @@ const { category } = Astro.props;
 const getCategories = (value: string | string[] | undefined): string[] => {
   if (Array.isArray(value)) {
     return value.filter(
-      (item): item is string => typeof item === 'string' && item.length > 0,
+      (item): item is string => typeof item === 'string' && item.length > 0
     );
   }
   return typeof value === 'string' && value.length > 0 ? [value] : [];

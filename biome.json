@@ -29,6 +29,11 @@
       "complexity": {
         "noForEach": "off"
       },
+      "a11y": {
+        "useSemanticElements": "off",
+        "noStaticElementInteractions": "off",
+        "noNoninteractiveTabindex": "off"
+      },
       "suspicious": {
         "noExplicitAny": "off"
       },

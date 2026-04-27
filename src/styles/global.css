@@ -103,13 +103,13 @@ body {
 }
 
 .prose figure.shiki > div[role="region"] {
-  @apply py-3.5 overflow-auto;
+  @apply py-3.5 overflow-auto fd-scroll-container;
   max-height: 600px;
   font-size: 0.8125rem;
 }
 
 .prose figure.shiki pre {
-  @apply min-w-full;
+  @apply min-w-full w-max *:flex *:flex-col;
   margin: 0;
   padding: 0;
   background: transparent !important;
@@ -144,15 +144,17 @@ body {
 /* Fallback for non-figure shiki blocks */
 .prose .shiki:not(figure),
 .prose pre.shiki {
-  @apply my-4 rounded-xl overflow-hidden border shadow-sm;
+  @apply my-4 rounded-xl border shadow-sm relative;
   background: var(--color-fd-card) !important;
+  overflow: hidden;
 }
 
 .prose .shiki:not(figure) code,
 .prose pre.shiki code {
-  @apply block bg-transparent p-4;
+  @apply block bg-transparent;
   font-size: 0.8125rem;
   line-height: 1.7;
+  overflow-x: auto;
 }
 
 /* Code block container styling */
@@ -167,7 +169,7 @@ body {
 /* Ensure code block interactive elements are clickable */
 /* Target pre.shiki from fumadocs Pre component */
 .prose pre.shiki {
-  @apply my-4 rounded-xl border shadow-sm relative overflow-hidden;
+  @apply my-4 rounded-xl border shadow-sm relative;
   background: var(--color-fd-card) !important;
 }
 

@@ -1,8 +1,8 @@
 ---
 import { getCollection } from 'astro:content';
-import SimpleBlogLayout from '../layouts/SimpleBlogLayout.astro';
-import { SITE_TITLE } from '../consts';
 import FormattedDate from '../components/FormattedDate.astro';
+import { SITE_TITLE } from '../consts';
+import SimpleBlogLayout from '../layouts/SimpleBlogLayout.astro';
 
 const posts = (await getCollection('blog'))
   .filter((post) => post.data.published !== false)

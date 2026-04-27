@@ -1,11 +1,11 @@
 ---
 import { getCollection } from 'astro:content';
-import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
+import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
 
 export async function getStaticPaths() {
   const POSTS_PER_PAGE = 10;
-  
+
   const allPosts = (await getCollection('blog'))
     .filter((post) => post.data.published !== false)
     .sort((a, b) => {
@@ -16,12 +16,12 @@ export async function getStaticPaths() {
 
   const totalPages = Math.ceil(allPosts.length / POSTS_PER_PAGE);
   const paths = [];
-  
+
   for (let page = 2; page <= totalPages; page++) {
     const start = (page - 1) * POSTS_PER_PAGE;
     const end = start + POSTS_PER_PAGE;
     const posts = allPosts.slice(start, end);
-    
+
     paths.push({
       params: { page: page.toString() },
       props: {
@@ -31,7 +31,7 @@ export async function getStaticPaths() {
       },
     });
   }
-  
+
   return paths;
 }
 
