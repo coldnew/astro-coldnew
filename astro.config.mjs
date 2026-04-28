@@ -16,6 +16,7 @@ import { bundledLanguages } from 'shiki';
 import { visit } from 'unist-util-visit';
 import astroMdx from './astro/mdx/src/index.ts';
 import { rehypeCodeToJsx } from './astro/mdx/src/rehype-code-to-jsx.ts';
+import { rehypeCodeFigure } from './astro/org/src/core/plugins/code-figure.ts';
 import { rehypeMermaid } from './astro/mdx/src/rehype-mermaid.ts';
 import { remarkAbsoluteAssetPaths } from './astro/mdx/src/remark-absolute-asset-paths.ts';
 import { vitePluginContentImages } from './astro/mdx/src/vite-plugin-content-images.ts';
@@ -72,6 +73,7 @@ const mdxOptions = {
       },
     ],
     rehypeCodeToJsx,
+    rehypeCodeFigure,
     rehypeClassToClassName,
   ],
 };
@@ -84,7 +86,9 @@ export default defineConfig({
   },
   security: {
     checkOrigin: false,
-    csp: true,
+    // CSP is disabled because Shiki inline styles are incompatible with Astro's CSP implementation.
+    // See: https://docs.astro.build/en/reference/configuration-reference/#securitycsp
+    csp: false,
   },
   markdown: {
     shikiConfig: {
@@ -119,6 +123,9 @@ export default defineConfig({
   ],
   vite: {
     plugins: [tailwindcss(), vitePluginContentImages()],
+    optimizeDeps: {
+      include: ['mermaid'],
+    },
     ssr: {
       noExternal: ['tslib', 'fumadocs-ui', 'fumadocs-core'],
     },
