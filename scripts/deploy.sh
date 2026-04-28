@@ -66,16 +66,16 @@ source_commit_short="$(git -C "$ROOT_DIR" rev-parse --short HEAD)"
 source_subject="$(git -C "$ROOT_DIR" log -1 --pretty=%s)"
 deployed_at="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 
+# remove some
+git -C "$TARGET_DIR" rm -rf "drafts"
+git -C "$TARGET_DIR" rm -rf "frameworks"
+git -C "$TARGET_DIR" rm -rf "fumadocs"
+
 git -C "$TARGET_DIR" commit \
   -m "chore: deploy site (${source_commit_short})" \
   -m "Deployed-At: ${deployed_at}" \
   -m "Source-Commit: ${source_commit_full}" \
   -m "Source-Subject: ${source_subject}"
-
-# remove some
-git -C "$TARGET_DIR" rm -rf "drafts"
-git -C "$TARGET_DIR" rm -rf "frameworks"
-git -C "$TARGET_DIR" rm -rf "fumadocs"
 
 echo "Pushing to origin master..."
 git -C "$TARGET_DIR" push origin master
