@@ -5,12 +5,19 @@ import { Docs } from '../../components/Docs';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
 import {
   getContentDirectories,
+  getMetaConfig,
   getSidebarTabs,
   source,
 } from '../../lib/source';
 import '../../styles/global.css';
 
-const drafts = (await getCollection('drafts')).sort((a, b) => {
+const isDev = process.env.NODE_ENV === 'development';
+const meta = getMetaConfig('drafts');
+if (meta?.published !== true && !isDev) {
+  return Astro.redirect('/404');
+}
+
+const drafts = (await getCollection('drafts', ({ data }) => data.published === true)).sort((a, b) => {
   const aTime = a.data.date ? new Date(a.data.date).getTime() : 0;
   const bTime = b.data.date ? new Date(b.data.date).getTime() : 0;
   return bTime - aTime;

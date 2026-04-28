@@ -2,9 +2,16 @@
 import { type CollectionEntry, getCollection, render } from 'astro:content';
 import BlogPost from '../../layouts/BlogPost.astro';
 import * as mdxComponents from '../../mdx-components';
+import { getMetaConfig } from '../../lib/source';
 
 export async function getStaticPaths() {
-  const drafts = await getCollection('drafts');
+  const isDev = process.env.NODE_ENV === 'development';
+  const meta = getMetaConfig('drafts');
+  if (meta?.published !== true && !isDev) {
+    return [];
+  }
+
+  const drafts = await getCollection('drafts', ({ data }) => data.published === true);
 
   const paths: Array<{
     params: { slug: string };
