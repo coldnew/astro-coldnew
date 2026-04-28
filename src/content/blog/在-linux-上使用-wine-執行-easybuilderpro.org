@@ -32,7 +32,7 @@
 
 結果如下圖
 
-[[file:在-Linux-上使用-wine-執行-EasyBuilderPro/x1.png]]
+[[file:在-linux-上使用-wine-執行-easybuilderpro/x1.png]]
 
 
 * 下載 EasyBuilder Pro
@@ -64,23 +64,23 @@ coldnew@gentoo ~/Weintek/EBPro/release $ ls -a
 
 選擇 =Accept the agreement=
 
-[[file:在-Linux-上使用-wine-執行-EasyBuilderPro/b.png]]
+[[file:在-linux-上使用-wine-執行-easybuilderpro/b.png]]
 
 安裝路徑我會修改到 =~/Weintek/EBPro/release= 去
 
-[[file:在-Linux-上使用-wine-執行-EasyBuilderPro/c.png]]
+[[file:在-linux-上使用-wine-執行-easybuilderpro/c.png]]
 
-[[file:在-Linux-上使用-wine-執行-EasyBuilderPro/h.png]]
+[[file:在-linux-上使用-wine-執行-easybuilderpro/h.png]]
 
 剩下基本上就是下一步下一步
 
-[[file:在-Linux-上使用-wine-執行-EasyBuilderPro/d.png]]
+[[file:在-linux-上使用-wine-執行-easybuilderpro/d.png]]
 
-[[file:在-Linux-上使用-wine-執行-EasyBuilderPro/e.png]]
+[[file:在-linux-上使用-wine-執行-easybuilderpro/e.png]]
 
-[[file:在-Linux-上使用-wine-執行-EasyBuilderPro/f.png]]
+[[file:在-linux-上使用-wine-執行-easybuilderpro/f.png]]
 
-[[file:在-Linux-上使用-wine-執行-EasyBuilderPro/g.png]]
+[[file:在-linux-上使用-wine-執行-easybuilderpro/g.png]]
 
 安裝完成後，指定的目錄下就會有一個 =EBPro= 目錄，我們可以這樣執行 EasyBuilder Pro
 
@@ -88,7 +88,7 @@ coldnew@gentoo ~/Weintek/EBPro/release $ ls -a
 
 就會看到程式順利被執行起來
 
-[[file:在-Linux-上使用-wine-執行-EasyBuilderPro/eb.png]]
+[[file:在-linux-上使用-wine-執行-easybuilderpro/eb.png]]
 
 * 注意
 
