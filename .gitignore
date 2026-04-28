@@ -36,4 +36,4 @@ pnpm-debug.log*
 /test*
 
 # generated MDX from org files
-/src/content/blog-mdx/
+/cache/

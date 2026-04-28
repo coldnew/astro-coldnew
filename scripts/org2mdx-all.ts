@@ -1,6 +1,7 @@
 #!/usr/bin/env npx tsx
 /**
- * Convert all .org files in src/content/blog to .mdx files in src/content/blog-mdx.
+ * Convert all .org files in src/content/blog to .mdx files in cache/mdx.
+ * Also copies original .org files to cache/org.
  * Resource folders (same name as the .org file, without extension) are copied alongside.
  *
  * Usage:
@@ -21,7 +22,8 @@ import { basename, extname, join } from 'node:path';
 import { convertOrgToMdx } from '../astro/org/src/core/index.js';
 
 const SRC_DIR = 'src/content/blog';
-const OUT_DIR = 'src/content/blog-mdx';
+const OUT_MDX_DIR = 'cache/mdx';
+const OUT_ORG_DIR = 'cache/org';
 
 async function exists(p: string): Promise<boolean> {
   try {
@@ -47,7 +49,8 @@ async function copyDirRecursive(src: string, dest: string): Promise<void> {
 }
 
 async function main() {
-  await mkdir(OUT_DIR, { recursive: true });
+  await mkdir(OUT_MDX_DIR, { recursive: true });
+  await mkdir(OUT_ORG_DIR, { recursive: true });
 
   const entries = await readdir(SRC_DIR, { withFileTypes: true });
   const orgFiles = entries
@@ -62,7 +65,8 @@ async function main() {
   for (const orgFile of orgFiles) {
     const stem = basename(orgFile, '.org');
     const srcOrgPath = join(SRC_DIR, orgFile);
-    const outMdxPath = join(OUT_DIR, `${stem}.mdx`);
+    const outMdxPath = join(OUT_MDX_DIR, `${stem}.mdx`);
+    const outOrgPath = join(OUT_ORG_DIR, orgFile);
 
     try {
       const orgContent = await readFile(srcOrgPath, 'utf-8');
@@ -71,11 +75,11 @@ async function main() {
         orgFile
       );
       await writeFile(outMdxPath, frontmatter + markdown, 'utf-8');
+      await copyFile(srcOrgPath, outOrgPath);
 
-      // Copy resource folder if it exists (same name as the .org file, without extension)
       const resourceDir = join(SRC_DIR, stem);
       if (await exists(resourceDir)) {
-        const outResourceDir = join(OUT_DIR, stem);
+        const outResourceDir = join(OUT_MDX_DIR, stem);
         await copyDirRecursive(resourceDir, outResourceDir);
         console.log(`  ✓ ${orgFile}  (+ resources)`);
       } else {
@@ -91,7 +95,7 @@ async function main() {
     }
   }
 
-  console.log(`\nDone: ${ok} converted, ${fail} failed → ${OUT_DIR}`);
+  console.log(`\nDone: ${ok} converted, ${fail} failed → ${OUT_MDX_DIR}`);
 }
 
 main().catch((err) => {
