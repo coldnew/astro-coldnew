@@ -72,6 +72,11 @@ git -C "$TARGET_DIR" commit \
   -m "Source-Commit: ${source_commit_full}" \
   -m "Source-Subject: ${source_subject}"
 
+# remove some
+git -C "$TARGET_DIR" rm -rf "drafts"
+git -C "$TARGET_DIR" rm -rf "frameworks"
+git -C "$TARGET_DIR" rm -rf "fumadocs"
+
 echo "Pushing to origin master..."
 git -C "$TARGET_DIR" push origin master
 
