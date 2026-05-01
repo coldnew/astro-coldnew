@@ -1,0 +1,67 @@
+#+TITLE: 使用 C++ 實現一個簡單的 Coding Agent: CMake 專案的建立
+#+DATE: <2026-04-23 Thu 13:58>
+#+UPDATED: <2026-04-29 Wed 14:50>
+#+AUTHOR: coldnew
+#+EMAIL: coldnew.tw@gmail.com
+#+OPTIONS: num:nil
+#+TAGS: c++, agent, cmake
+#+LANGUAGE: zh-tw
+#+CATEGORY: 使用 C++ 實現一個簡單的 Coding Agent
+
+#+LINK: claude https://claude.com/
+#+LINK: codex https://chatgpt.com/codex
+#+LINK: opencode https://opencode.ai/
+#+LINK: openrouter https://openrouter.ai/
+
+#+LINK: jq https://jqlang.org
+
+#+LINK: curl https://curl.se
+#+LINK: fmt https://github.com/fmtlib/fmt
+#+LINK: yaml-cpp https://github.com/jbeder/yaml-cpp
+
+#+LINK: CMake https://cmake.org/
+#+LINK: GNOME https://www.gnome.org/
+#+LINK: meson https://mesonbuild.com/
+
+#+LINK: GN https://bazel.build/
+#+LINK: Bazel https://bazel.build/
+
+在 [[https://coldnew.github.io/blog/%E4%BD%BF%E7%94%A8-c-%E5%AF%A6%E7%8F%BE%E4%B8%80%E5%80%8B%E7%B0%A1%E5%96%AE%E7%9A%84-coding-agent-%E5%BE%9E-curl-%E5%91%BC%E5%8F%AB%E9%96%8B%E5%A7%8B/][使用 C++ 實現一個簡單的 Coding Agent: 從 curl 呼叫開始]] 一文中，我們說明了如何透過 [[curl]] 去做出簡單的 chat 功能，現在我們想要將這個功能改成用 C++ 實做，因此就來建立我們的專案。
+
+#+JSX: {/* more */}
+
+* 從 CMake 開始
+
+[[CMake]] 是一個跨平台的建置系統工具，現在大部分的 C++ 專案（除了 [[GNOME]] 體系偏好使用 [[meson]]、Google 體系使用 [[GN]] 或 [[Bazel]] 之外），幾乎都會採用 [[CMake]] 作為主要的專案管理與編譯工具。
+因此我們需要知道一些 [[CMake]] 的基本知識，好方便後續文章的進行。
+
+* 專案結構
+
+在後續的文章中，我們基本上會使用這樣的結構
+
+#+begin_src bash
+project-root/
+├── CMakeLists.txt                 # 專案的 CMake 設定
+├── options.cmake                  # 專案依賴以及編譯器設置
+├── src/
+│   ├── main.cpp                   # 程式進入點
+│   └── CMakeLists.txt             # src 子目錄的 CMake
+├── tests/                         # 單元測試 (optional)
+├── cmake/                         # 自訂 CMake 模組（可選）
+├── .gitignore
+├── README.md
+└── LICENSE
+#+end_src
+
+* 根目錄的 CMakeLists.txt
+
+在根目錄的 CMakeListst.txt 可以當作整個專案的設置進入點，因此會看到有這樣的結構
+
+#+begin_src cmake
+
+#+end_src
+
+* 參考資料
+
+- [[https://cmake.org/getting-started/][Getting Start with CMake]]
+- https://hackmd.io/@kogiokka/ntou-cse-cpp-tutorial-02 
