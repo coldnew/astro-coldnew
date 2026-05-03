@@ -55,8 +55,19 @@ body {
 }
 
 /* Inline code (not inside code blocks) */
-.prose code:not(pre code) {
+.prose :not(pre) > code {
   @apply bg-fd-muted px-1.5 py-0.5 rounded text-sm border border-fd-border;
+}
+
+/* Reset any code inside pre/figure code blocks */
+.prose pre code,
+.prose figure.shiki code,
+.prose figure code {
+  background: transparent !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  font-size: inherit !important;
 }
 
 /* Fumadocs code block integration */
@@ -141,16 +152,14 @@ body {
   height: 1lh;
 }
 
-/* Fallback for non-figure shiki blocks */
-.prose .shiki:not(figure),
-.prose pre.shiki {
+/* Fallback for non-figure shiki blocks (only when pre.shiki is NOT inside figure at all) */
+.prose pre.shiki:not(figure pre) {
   @apply my-4 rounded-xl border shadow-sm relative;
   background: var(--color-fd-card) !important;
   overflow: hidden;
 }
 
-.prose .shiki:not(figure) code,
-.prose pre.shiki code {
+.prose pre.shiki:not(figure pre) code {
   @apply block bg-transparent;
   font-size: 0.8125rem;
   line-height: 1.7;
@@ -167,11 +176,6 @@ body {
 }
 
 /* Ensure code block interactive elements are clickable */
-/* Target pre.shiki from fumadocs Pre component */
-.prose pre.shiki {
-  @apply my-4 rounded-xl border shadow-sm relative;
-  background: var(--color-fd-card) !important;
-}
 
 .prose pre.shiki[role="tablist"],
 .prose pre.shiki [role="tab"],

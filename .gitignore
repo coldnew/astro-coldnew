@@ -35,3 +35,6 @@ pnpm-debug.log*
 # some test
 /test*
 /.ai*
+
+# generated MDX from org files
+/cache/
