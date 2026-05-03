@@ -310,6 +310,44 @@ OMNIROUTE_ALLOW_PRIVATE_PROVIDER_URLS=true
 啟動好 [[OmniRoute]] 後，我們可以透過網頁瀏覽器連線到 http://localhost:21028 去，會看到這樣的畫面
 
 
+* 設定自己的 agent
+
+當我們環境都架設好後，就可以設定我們自己的 AI Agent 改成使用 [[OmniRoute]] 作為 llm proxy 來使用，這邊列出一些常用的 AI Agent 設定方式
+
+** claude
+** opencode
+
+修改 =~/.config/opencode/opencode.json= 或是 =~/.config/opencode/opencode.jsonc= ，加入以下欄位，注意到這邊 Model 名稱以文章前面設定的為準，根據你自己的設定可能需要做出對應修改
+
+#+begin_src json
+{
+    "$schema": "https://opencode.ai/config.json",
+    "provider": {
+	"OmniRoute": {
+            "npm": "@ai-sdk/openai-compatible",
+	    "name": "OmniRoute",
+	    "options": {
+		"baseURL": "http://127.0.0.1:21028/v1",
+		"apiKey": "YOUR-API-KEY",
+                "timeout": 600000		
+	    },
+	    "models": {
+		"claude-sonnet-4.6": {
+		    "name": "Claude Sonnet 4.6"
+		},
+		"free": {
+		    "name": "Free"
+		}
+	    }
+	}
+    }
+}
+#+end_src
+
+
+
+** codex
+
 
 * 使用 docker                                                       :noexport:
 
