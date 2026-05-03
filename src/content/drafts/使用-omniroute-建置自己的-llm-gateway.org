@@ -1,0 +1,47 @@
+#+TITLE: 使用 OmniRoute 建置自己的 LLM Gateway
+#+DATE: <2026-05-03 Sun 07:50>
+#+OPTIONS: num:nil ^:nil
+#+TAGS: gateway, llm
+
+#+LINK: opencode https://opencode.ai/
+#+LINK: llmlite https://pypi.org/project/llmlite/
+#+LINK: OmniRoute https://github.com/diegosouzapw/OmniRoute
+#+LINK: 9router https://github.com/decolua/9router
+#+LINK: docker https://www.docker.com/
+
+在非工作情況下，因為主要都是處理 OpenSource 相關的開發，所以我會使用一些免費的 LLM 作為輔助，但是不同家廠商提供的 LLM 節點都不一樣，這個用完換下一個要切來切去很麻煩，為了解決這種問題我們就需要架設自己的 LLM Gateway 來作為統一的節點使用。
+
+注意: 免費 LLM 的代價就是資料可能需要給他作為學習使用，請注意自己提供的資訊
+
+#+JSX: {/* more */}
+
+* 有哪些選項
+
+最常見的選項就是使用 [[llmlite]] 來建立自己的 gateway
+
+* 我的考量
+
+雖然上面這些選項都蠻方便的，但是身為一個懶人，我會希望我的 llm gatway 同時能告訴我哪些地方有 free tier 可以使用，我可以用很懶惰的方式設定好並建置我的節點，因此在做選擇時候我列了以下這些清單來做決定:
+
+1. 需要有 WebUI 可以設定
+2. 能告訴我一些 free tier provider 這樣我不用自己找
+3. 可以接上本地端的 custom llm provider, 比如 ollama, lmstudio
+4. 可以做出類似 feerouter/free 這樣的 model 節點 (自動選擇 model)       
+
+最終挑了一些選項後，我選擇了 [[OmniRoute]] 作為我自己 llm gateway 的選擇
+
+* 為何不選擇 9router
+
+其實 [[OmniRoute]] 是 [[9router]] 的 fork, 我選擇他是因為他內建可以接上的 llm provider 更多，不然他們介面和功能都非常相似的，因此選擇 [[9router]] 也是一樣的。
+我後來挑選 [[OmniRoute]] 就只是因為設定好，測試可以，就懶得換了:)
+
+
+* 加入 https
+
+如果你像我一樣，是使用 [[docker]]
+
+
+* 參考資料
+
+- https://github.com/cheahjs/free-llm-api-resources
+  
