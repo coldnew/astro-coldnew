@@ -9,16 +9,22 @@
 #+LINK: 9router https://github.com/decolua/9router
 #+LINK: docker https://www.docker.com/
 #+LINK: nginx https://nginx.org/
+#+LINK: rtk https://github.com/martinstannard/openrtk
 
 在非工作情況下，因為主要都是處理 OpenSource 相關的開發，所以我會使用一些免費的 LLM 作為輔助，但是不同家廠商提供的 LLM 節點都不一樣，這個用完換下一個要切來切去很麻煩，為了解決這種問題我們就需要架設自己的 LLM Gateway 來作為統一的節點使用。
 
-注意: 免費 LLM 的代價就是資料可能需要給他作為學習使用，請注意自己提供的資訊
+注意: =免費 LLM 的代價就是資料可能需要給他作為學習使用，請注意自己提供的資訊=
 
 #+JSX: {/* more */}
 
 * 免費 LLM 哪裡來？
 
 一般來說，我們可以使用 [[openrouter]] 的 [[https://openrouter.ai/openrouter/free][免費的模型]] , 但除了他們以外， [[opencode]] 也有一些免費的模型，在 [[https://github.com/cheahjs/free-llm-api-resources][free-llm-api-resources]] 這專案上面列了非常多驗證過並且確認可以讓個人有免費模型可以使用的服務。
+
+我自己常用的還有:
+
+- [[https://chat.cerebras.ai/][CereBras]]: 今年可能會 IPO 的新創，使用 email 註冊不需要綁信用卡即有免費額度可以使用
+- [[https://kiro.dev/][Kiro AI]]: Amazon 提供的 [[https://kiro.dev/][kiro]] 開發環境的節點，可以使用一些知名的付費模型 (ex: claude/sonnet 4.5)
 
 * 架設 llm gateway 有哪些選項
 
@@ -33,7 +39,7 @@
 1. 需要有 WebUI 可以設定
 2. 能告訴我一些 free tier provider 這樣我不用自己找
 3. 可以接上本地端的 custom llm provider, 比如 ollama, lmstudio
-4. 可以做出類似 feerouter/free 這樣的 model 節點 (自動選擇 model)       
+4. 可以做出類似 feerouter/free 這樣的 model 節點 (自動選擇 model)
 
 最終挑了一些選項後，我選擇了 [[OmniRoute]] 作為我自己 llm gateway 的選擇
 
@@ -41,6 +47,11 @@
 
 其實 [[OmniRoute]] 是 [[9router]] 的 fork, 我選擇他是因為他內建可以接上的 llm provider 更多，不然他們介面和功能都非常相似的，因此選擇 [[9router]] 也是一樣的。
 我後來挑選 [[OmniRoute]] 就只是因為設定好，測試可以，就懶得換了:)
+
+但後來分一一下 [[OmniRoute]] 和 [[9router]] 其實他們是不一樣的，舉例來說：
+
+- [[9router]] 使用 [[rtk][RTK Token Saver]] 來作為減少 token 使用的機制，[[OmniRoute]] 則是有自己的上下文壓縮策略
+
 
 * 如何架設 OmniRoute
 
@@ -50,6 +61,8 @@
   npm install -g omniroute
   omniroute
 #+end_src
+
+* 使用 docker                                                       :nexport:
 
 但是因為我自己習慣將要一直跑的服務 [[docker]] 化，因此我會先將程式碼拉下來並建立自己的 =docker-compose.yml= 檔案後執行
 
@@ -64,10 +77,145 @@
 
 #+end_src
 
-* 加入 https
+* 加入 https                                                       :noexport:
 
 如果你像我一樣，是使用 [[docker]] 的話，又希望使用在私有網域，那為了使用 https 協定，我們需要透過 [[nginx]] 再包裝一層才行，這邊紀錄要怎樣進行。
 
+這邊加入 [[nginx]] 我是丟給 AI 幫我處理的，他是這樣修改 =docker-compose.yml= 檔案
+
+#+begin_src diff
+  diff --git a/docker-compose.yml b/docker-compose.yml
+  index 7e24dbce..456ebc49 100644
+  --- a/docker-compose.yml
+  +++ b/docker-compose.yml
+  @@ -41,21 +41,22 @@ services:
+     # ── Profile: base (minimal, no CLI tools) ──────────────────────────
+     omniroute-base:
+       <<: *common
+  -    container_name: omniroute
+       build:
+         context: .
+         target: runner-base
+       image: omniroute:base
+  -    ports:
+  -      - "${DASHBOARD_PORT:-${PORT:-20128}}:${DASHBOARD_PORT:-${PORT:-20128}}"
+  -      - "${API_PORT:-20129}:${API_PORT:-20129}"
+  +    expose:
+  +      - "20128"
+  +      - "20129"
+  +    networks:
+  +      - omniroute-network
+       profiles:
+         - base
+  +      - https
+
+     # ── Profile: cli (CLIs installed inside container) ─────────────────
+     omniroute-cli:
+       <<: *common
+  -    container_name: omniroute
+       build:
+         context: .
+         target: runner-cli
+  @@ -74,7 +75,6 @@ services:
+     # ── Profile: host (host-mounted CLI binaries, Linux-first) ────────
+     omniroute-host:
+       <<: *common
+  -    container_name: omniroute
+       build:
+         context: .
+         target: runner-base
+  @@ -135,6 +135,31 @@ services:
+       profiles:
+         - cliproxyapi
+
+  +  # ── Profile: https (Nginx reverse proxy with HTTPS) ───────────
+  +  nginx-https:
+  +    container_name: omniroute-https
+  +    image: nginx:alpine
+  +    restart: unless-stopped
+  +    ports:
+  +      - "21028:20128" # HTTPS (external access on 21028)
+  +    volumes:
+  +      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+  +      - ./certs:/etc/nginx/certs:ro
+  +    depends_on:
+  +      omniroute-base:
+  +        condition: service_healthy
+  +    networks:
+  +      - omniroute-network
+#+end_src
+
+那麼 AI 幹了什麼事情呢？首先我的目標是 =只允許 https 連入= ，但是原先的 =omniroute-base= 將 port 20128 、20129 直接映射到 host，也就是我可以在外部直接連接這兩個 port 就可以接觸到 [[OmniRoute]] 的設定頁面。
+
+這邊將它改成透過內部網路 omniroute-network 暴露，也就是說對外的角色只有 [[nginx]] 一位，其他都走內部網路互通。
+
+接下來，就是 [[nginx]] 的設定了，我們新增一個 =nginx-https= 服務，並設定了:
+- 對外 port: 外部使用 21028 存取 https
+- 掛載 nginx.conf 和 certs 目錄
+- 所有服務共享 omniroute-network 內部網路
+
+私有憑證 =certs= 這邊可以透過 AI 幫你產生，因此就先不講那是怎樣生出來的，裡面內容會是這樣
+
+#+begin_src text
+coldnew@osx ~/OmniRoute $ ls certs/
+cert.pem   ext.cnf    key.pem    server.csr
+#+end_src
+
+而 =nginx.conf= 設定則是這樣，目標就是讓我可以使用內網 IP =10.147.20.143:20128= 去接觸這個網站
+
+#+begin_src conf
+  events {
+      worker_connections 1024;
+  }
+
+  http {
+      include /etc/nginx/mime.types;
+      default_type application/octet-stream;
+
+      # Upstream uses Docker network - container name reachable
+      # All services now on omniroute-network, so use container name
+      upstream omniroute_backend {
+          server omniroute-base:20128 max_fails=3 fail_timeout=30s;
+      }
+
+      # localhost HTTP only - NO SSL
+      server {
+          listen 127.0.0.1:20128;
+          location / {
+              proxy_pass http://omniroute_backend;
+              proxy_set_header Host $host;
+              proxy_set_header X-Real-IP $remote_addr;
+              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Proto $scheme;
+              proxy_connect_timeout 60s;
+              proxy_send_timeout 60s;
+              proxy_read_timeout 60s;
+          }
+      }
+
+      # HTTPS - external access. Port 21028 externally maps to 20128 internally
+      server {
+          listen 20128 ssl;
+          server_name 10.147.20.143;
+          ssl_certificate /etc/nginx/certs/cert.pem;
+          ssl_certificate_key /etc/nginx/certs/key.pem;
+          ssl_protocols TLSv1.2 TLSv1.3;
+          ssl_ciphers HIGH:!aNULL:!MD5;
+
+          location / {
+              proxy_pass http://omniroute_backend;
+              proxy_set_header X-Forwarded-Proto https;
+              proxy_set_header X-Forwarded-For $remote_addr;
+              proxy_http_version 1.1;
+              proxy_buffering off;
+              proxy_intercept_errors off;
+              proxy_connect_timeout 60s;
+              proxy_send_timeout 60s;
+              proxy_read_timeout 60s;
+          }
+      }
+  }
+#+end_src
 
 
 * 參考資料
