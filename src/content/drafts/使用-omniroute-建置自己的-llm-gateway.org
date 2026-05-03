@@ -47,12 +47,12 @@
 * 為何不選擇 9router
 
 其實 [[OmniRoute]] 是 [[9router]] 的 fork, 我選擇他是因為他內建可以接上的 llm provider 更多，不然他們介面和功能都非常相似的，因此選擇 [[9router]] 也是一樣的。
-我後來挑選 [[OmniRoute]] 就只是因為設定好，測試可以，就懶得換了:)
 
-但後來分一一下 [[OmniRoute]] 和 [[9router]] 其實他們是不一樣的，舉例來說：
+分析一下 [[OmniRoute]] (=b75b52=)和 [[9router]] (=1686ad=)他們有這些不同：
 
 - [[9router]] 使用 [[rtk][RTK Token Saver]] 來作為減少 token 使用的機制，[[OmniRoute]] 則是有自己的上下文壓縮策略
 
+我後來挑選 [[OmniRoute]] 就只是因為設定好，測試可以，就懶得換了:)
 
 * 如何架設 OmniRoute
 
