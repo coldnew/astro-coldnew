@@ -8,6 +8,7 @@
 #+LINK: OmniRoute https://github.com/diegosouzapw/OmniRoute
 #+LINK: 9router https://github.com/decolua/9router
 #+LINK: docker https://www.docker.com/
+#+LINK: nginx https://nginx.org/
 
 在非工作情況下，因為主要都是處理 OpenSource 相關的開發，所以我會使用一些免費的 LLM 作為輔助，但是不同家廠商提供的 LLM 節點都不一樣，這個用完換下一個要切來切去很麻煩，為了解決這種問題我們就需要架設自己的 LLM Gateway 來作為統一的節點使用。
 
@@ -15,9 +16,15 @@
 
 #+JSX: {/* more */}
 
-* 有哪些選項
+* 免費 LLM 哪裡來？
 
-最常見的選項就是使用 [[llmlite]] 來建立自己的 gateway
+一般來說，我們可以使用 [[openrouter]] 的 [[https://openrouter.ai/openrouter/free][免費的模型]] , 但除了他們以外， [[opencode]] 也有一些免費的模型，在 [[https://github.com/cheahjs/free-llm-api-resources][free-llm-api-resources]] 這專案上面列了非常多驗證過並且確認可以讓個人有免費模型可以使用的服務。
+
+* 架設 llm gateway 有哪些選項
+
+要自行架設 llm gateway，最常見的選項就是使用 [[llmlite]] 來建立自己的 gateway，你可以在 [[https://docs.litellm.ai/docs/simple_proxy][simple_proxy]] 一文知道如何透過 [[llmlite]] 來建立自己簡單的 llm gateway，由於這不是本篇文章的重點，所以就不贅述。
+
+除了 [[llmlite]] 外，我自行測試過蠻喜歡的有 [[https://manifest.build/][manifest]]、[[https://github.com/maximhq/bifrost][bifrost]] 等不同用途的程式，但是不選用的原因是因為他們沒有達到我期望的需求。
 
 * 我的考量
 
@@ -35,13 +42,35 @@
 其實 [[OmniRoute]] 是 [[9router]] 的 fork, 我選擇他是因為他內建可以接上的 llm provider 更多，不然他們介面和功能都非常相似的，因此選擇 [[9router]] 也是一樣的。
 我後來挑選 [[OmniRoute]] 就只是因為設定好，測試可以，就懶得換了:)
 
+* 如何架設 OmniRoute
+
+要架設 [[OmniRoute]] ，最簡單的方式就是直接使用 npm 安裝現成的程式
+
+#+begin_src bash
+  npm install -g omniroute
+  omniroute
+#+end_src
+
+但是因為我自己習慣將要一直跑的服務 [[docker]] 化，因此我會先將程式碼拉下來並建立自己的 =docker-compose.yml= 檔案後執行
+
+#+begin_src bash
+  git clone https://github.com/diegosouzapw/OmniRoute.git
+  cd OmniRoute
+#+end_src
+
+接下來，由於他是 [[https://docs.docker.com/compose/how-tos/profiles/][profile]] based 的 docker compose 檔案，因此我們需要這樣來執行它
+
+#+begin_src bash
+
+#+end_src
 
 * 加入 https
 
-如果你像我一樣，是使用 [[docker]]
+如果你像我一樣，是使用 [[docker]] 的話，又希望使用在私有網域，那為了使用 https 協定，我們需要透過 [[nginx]] 再包裝一層才行，這邊紀錄要怎樣進行。
+
 
 
 * 參考資料
 
 - https://github.com/cheahjs/free-llm-api-resources
-  
+- [[https://docs.docker.com/compose/how-tos/profiles/][Using profiles with Compose | Docker Docs]]
