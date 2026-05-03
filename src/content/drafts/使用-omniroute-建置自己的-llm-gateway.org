@@ -309,6 +309,9 @@ OMNIROUTE_ALLOW_PRIVATE_PROVIDER_URLS=true
 
 啟動好 [[OmniRoute]] 後，我們可以透過網頁瀏覽器連線到 http://localhost:21028 去，會看到這樣的畫面
 
+* 設定 Combo
+
+* 設定 API Key
 
 * 設定自己的 agent
 
