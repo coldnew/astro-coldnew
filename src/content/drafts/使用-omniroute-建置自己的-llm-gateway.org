@@ -48,11 +48,35 @@
 
 其實 [[OmniRoute]] 是 [[9router]] 的 fork, 我選擇他是因為他內建可以接上的 llm provider 更多，不然他們介面和功能都非常相似的，因此選擇 [[9router]] 也是一樣的。
 
-分析一下 [[OmniRoute]] (=b75b52=)和 [[9router]] (=1686ad=)他們有這些不同：
+分析一下 [[OmniRoute]] (=b75b52=) 和 [[9router]] (=1686ad=)他們有這些不同：
 
-- [[9router]] 使用 [[rtk][RTK Token Saver]] 來作為減少 token 使用的機制，[[OmniRoute]] 則是有自己的上下文壓縮策略
+- Provider 數量：[[OmniRoute]] 支援 165+ 個 Provider（含 Bedrock、watsonx、Oracle OCI、SAP、Databricks 等企業級），[[9router]] 約 78 個。
+- Token 節省：[[9router]] 使用 [[RTK]] 輸入壓縮（節省 60-90%）和 [[Caveman]] 輸出壓縮
+  OmniRoute 使用 5 級提示壓縮管線、語義快取（相同請求直接命中）、推理重播快取、簽名快取、以及請求冪等去重。
+  
+除此之外，[[OmniRoute]] 還有一些自己才有的功能:
 
+  
 我後來挑選 [[OmniRoute]] 就只是因為設定好，測試可以，就懶得換了:)
+
+* 為何不選擇 9router
+
+其實 [[OmniRoute]] 是 [[9router]] 的 fork，我選擇他是因為他內建可以接上的 LLM Provider 更多（165+ vs 78），不然他們介面和功能都非常相似的，因此選擇 9router 也是一樣的。
+
+分析一下 OmniRoute 和 9router 他們有這些不同：
+
+- 多模態支援：[[OmniRoute]] 原生支援圖片生成、Embedding、音訊（TTS/STT）、影片、Rerank 等 API；9router 主要聚焦在 Chat Completions。
+- 容錯與韌性：[[OmniRoute]] 內建斷路器（Circuit Breaker）、4 級自動回退、Cooldown 感知重試、模型鎖定與緊急降級；9router 的錯誤處理相對基礎。
+- 快取體系：OmniRoute 提供語義快取 + 推理快取 + 簽名快取 + LRU 基礎設施的多層快取；9router 僅有 Claude cache_control 標記。
+- 安全防護：OmniRoute 內建 PII 紅線處理、提示注入防護、SSRF 外連 URL 過濾、TLS 指紋偽裝；9router 無這些機制。
+- 預算與配額：OmniRoute 支援日/週/月預算上限、成本預估算、配額預檢與自動帳戶切換；9router 僅有基本的用量統計。
+- 獨有功能模組：OmniRoute 內建 MCP Server（29 個工具）、A2A 代理通訊協定、持久化對話記憶系統、可擴充技能框架、Electron 桌面應用、Webhook、批次 API 等，這些在 9router 中完全不存在。
+- 國際化：OmniRoute 完整 UI 支援 41 種語言；9router 僅有 3 份 README 翻譯。
+- 測試覆蓋：OmniRoute 有 450+ 單元測試 + 整合測試 + E2E 測試 + 安全測試，並有覆蓋率閾值檢查；9router 僅 17 個單元測試。
+- 部署彈性：OmniRoute 提供多 Profile Docker Compose（base/cli/host/cliproxyapi）、內建 Healthcheck、Nginx/Caddy 反向代理、Cloudflare Tunnel/ngrok/Tailscale 支援；9router 僅有基礎 Dockerfile。
+- 配置系統：OmniRoute 使用 SQLite + 22 版 Schema 遷移 + 加密存儲；9router 使用單純的 JSON 檔案（lowdb），無遷移機制。
+- API 端點：OmniRoute 有 262 個路由處理器（含 Batches、Files、Moderations、Rerank、WebSocket 等）；9router 約 106 個。
+
 
 * 如何架設 OmniRoute
 
