@@ -25,6 +25,7 @@
 
 - [[https://chat.cerebras.ai/][CereBras]]: 今年可能會 IPO 的新創，使用 email 註冊不需要綁信用卡即有免費額度可以使用
 - [[https://kiro.dev/][Kiro AI]]: Amazon 提供的 [[https://kiro.dev/][kiro]] 開發環境的節點，可以使用一些知名的付費模型 (ex: claude/sonnet 4.5)
+- [[https://build.nvidia.com/][Nvidia NIM]]: Nvidia 提供的免費大模型節點，需要綁定手機，不需要綁信用卡  
 
 * 架設 llm gateway 有哪些選項
 
