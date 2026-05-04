@@ -1,0 +1,515 @@
+#+TITLE: 使用 OmniRoute 建置自己的 LLM Gateway
+#+DATE: <2026-05-03 Sun 07:50>
+#+OPTIONS: num:nil ^:nil
+#+TAGS: gateway, llm
+
+#+LINK: opencode https://opencode.ai/
+#+LINK: llmlite https://pypi.org/project/llmlite/
+#+LINK: OmniRoute https://github.com/diegosouzapw/OmniRoute
+#+LINK: 9router https://github.com/decolua/9router
+#+LINK: docker https://www.docker.com/
+#+LINK: nginx https://nginx.org/
+#+LINK: rtk https://github.com/martinstannard/openrtk
+#+LINK: caveman https://github.com/JuliusBrussee/caveman
+#+LINK: ollama https://ollama.com
+#+LINK: lmstudio https://lmstudio.ai/
+
+在非工作情況下，因為主要都是處理 OpenSource 相關的開發，所以我會使用一些免費的 LLM 作為輔助，但是不同家廠商提供的 LLM 節點都不一樣，這個用完換下一個要切來切去很麻煩，為了解決這種問題我們就需要架設自己的 LLM Gateway 來作為統一的節點使用。
+
+注意: =免費 LLM 的代價就是資料可能會被提供作為學習使用，請注意自己提供的資訊=
+
+#+JSX: {/* more */}
+
+* 免費 LLM 哪裡來？
+
+一般來說，我們可以使用 [[openrouter]] 的 [[https://openrouter.ai/openrouter/free][免費的模型]] , 但除了他們以外， [[opencode]] 也有一些免費的模型，在 [[https://github.com/cheahjs/free-llm-api-resources][free-llm-api-resources]] 這專案上面列了非常多驗證過並且確認可以讓個人有免費模型可以使用的服務。
+
+我自己常用的還有:
+
+- [[https://chat.cerebras.ai/][CereBras]]: 今年可能會 IPO 的新創，使用 email 註冊不需要綁信用卡即有免費額度可以使用
+- [[https://kiro.dev/][Kiro AI]]: Amazon 提供的 [[https://kiro.dev/][kiro]] 開發環境的節點，可以使用一些知名的付費模型 (ex: claude/sonnet 4.5)
+- [[https://build.nvidia.com/][Nvidia NIM]]: Nvidia 提供的免費大模型節點，需要綁定手機，不需要綁信用卡  
+
+* 架設 llm gateway 有哪些選項
+
+要自行架設 llm gateway，最常見的選項就是使用 [[llmlite]] 來建立自己的 gateway，你可以在 [[https://docs.litellm.ai/docs/simple_proxy][simple_proxy]] 一文知道如何透過 [[llmlite]] 來建立自己簡單的 llm gateway，由於這不是本篇文章的重點，所以就不贅述。
+
+除了 [[llmlite]] 外，我自行測試過蠻喜歡的有 [[https://manifest.build/][manifest]]、[[https://github.com/maximhq/bifrost][bifrost]] 等不同用途的程式，但是不選用的原因是因為他們沒有達到我期望的需求。
+
+* 我的考量
+
+雖然上面這些選項都蠻方便的，但是身為一個懶人，我會希望我的 llm gatway 同時能告訴我哪些地方有 free tier 可以使用，我可以用很懶惰的方式設定好並建置我的節點，因此在做選擇時候我列了以下這些清單來做決定:
+
+1. 需要有 WebUI 可以設定
+2. 能告訴我一些 free tier provider 這樣我不用自己找
+3. 可以接上本地端的 custom llm provider, 比如 [[ollama]], [[lm-studio]]
+4. 可以做出類似 =feerouter/free= 這樣的 model 節點 (自動選擇 model)
+
+最終挑了一些選項後，我選擇了 [[OmniRoute]] 作為我自己 llm gateway 的選擇
+
+* 為何不選擇 9router
+
+其實 [[OmniRoute]] 是 [[9router]] 的 fork, 我選擇他是因為他內建可以接上的 llm provider 更多，不然他們介面和功能都非常相似的，因此選擇 [[9router]] 也是一樣的。
+
+研究一下 [[OmniRoute]] (=b75b52=) 和 [[9router]] (=1686ad=) 的程式碼，這些是我比較注重的不同點:
+
+** privider 數量
+
+[[OmniRoute]] 支援 165+ 個 Provider（含 Bedrock、watsonx、Oracle OCI、SAP、Databricks 等企業級，而 [[9router]] 則支援約 78 個
+
+雖然我們窮窮的人不會用到那麼多 provider, 可是選項比較多比較開心啊 :)
+
+** token 節省機制
+
+[[9router]] 會先攔截使用者對於工具的輸入 (git, ls ...etc) 然後透過 [[rtk][RTK Token Saver]] 去將訊息減少後，再提供給 llm provider ，藉由這樣減少 token 的使用量，除此之外他還可以搭配 [[Caveman]] 這種語意壓縮技術來將內容進行上下文壓縮後再提供給 llm provider, 因此你傳送給 [[9router]] 的資料會先經過一些程式處理後才傳送給對應的 provider:
+
+#+begin_src mermaid
+  sequenceDiagram
+      participant User as 使用者
+      participant 9router as 9router 閘道
+      participant RTK as RTK Token Saver
+      participant Caveman as Caveman
+      participant LLM as LLM 提供者
+      User->>9router: 發送請求（含工具輸出）<br/>(git diff, ls, grep, ...)
+      9router->>RTK: 轉送請求主體
+      RTK->>RTK: 自動偵測內容類型<br/>(git-diff, grep, ls, tree, find, ...)
+      RTK->>RTK: 套用壓縮<br/>(hunk 截斷、去重、截短、每檔案行數上限)
+      RTK-->>9router: 返回壓縮後的請求主體<br/>[RTK] saved 12345B / 56789B (21.7%)
+      alt Caveman 已啟用 (lite / full / ultra)
+          9router->>Caveman: 注入精簡指令
+          Caveman->>Caveman: 選擇強度等級<br/>(lite: ~50%, full: ~65%, ultra: ~87%)
+          Caveman-->>9router: 已插入 caveman 指令的 system prompt
+      end
+      9router->>LLM: 發送壓縮後的請求<br/>(輸入 token 減少 60-90%)
+      LLM-->>9router: 返回回應<br/>(若 Caveman 啟用則輸出 token 減少 65-87%)
+      9router-->>User: 返回回應
+#+end_src
+
+#+begin_src mermaid :exports none
+sequenceDiagram
+    participant User
+    participant 9router as 9router Gateway
+    participant RTK as RTK Token Saver
+    participant Caveman as Caveman
+    participant LLM as LLM Provider
+    User->>9router: Send request with tool outputs<br/>(git diff, ls, grep, ...)
+    9router->>RTK: Forward request body
+    RTK->>RTK: Auto-detect content type<br/>(git-diff, grep, ls, tree, find, ...)
+    RTK->>RTK: Apply compression<br/>(hunk capping, dedup, truncate, per-file limits)
+    RTK-->>9router: Return compressed request body<br/>[RTK] saved 12345B / 56789B (21.7%)
+    alt Caveman enabled (lite / full / ultra)
+        9router->>Caveman: Inject terse instruction
+        Caveman->>Caveman: Select intensity level<br/>(lite: ~50%, full: ~65%, ultra: ~87%)
+        Caveman-->>9router: System prompt with caveman instruction inserted
+    end
+    9router->>LLM: Send compressed request<br/>(input tokens reduced 60-90%)
+    LLM-->>9router: Return response<br/>(output tokens reduced 65-87% if Caveman active)
+    9router-->>User: Return response
+#+end_src
+
+OmniRoute 雖然不提供使用 [[rtk][RTK Token Saver]]，但他會在傳送請求前預先檢查使用者是否爆掉預算，並設計了另外設計一套 5 級壓縮管線（off → lite → standard → aggressive → ultra）機制並搭配 [[Caveman]] 進行壓縮，整個流程相對複雜許多
+
+#+begin_src mermaid
+  sequenceDiagram
+      participant User as 使用者
+      participant OmniRoute as OmniRoute 閘道
+      participant Policy as 政策引擎
+      participant Idem as 冪等層
+      participant Cache as 快取層<br/>(語義 + 簽名 + 推理)
+      participant Compress as 壓縮管線
+      participant Think as 思考預算
+      participant Router as 成本最佳化路由器
+      participant LLM as LLM 提供者
+      User->>OmniRoute: 發送請求（含工具輸出）
+      Note over OmniRoute,Policy: 階段 1：請求前檢查
+      OmniRoute->>Policy: 評估請求
+      Policy->>Policy: 檢查預算上限<br/>(日 / 週 / 月)
+      Policy->>Policy: 檢查配額預檢<br/>(跳過已耗盡的帳戶)
+      Policy->>Policy: 檢查鎖定政策
+      alt 預算超支或配額耗盡
+          Policy-->>OmniRoute: 阻擋請求 (402 / 429)
+          OmniRoute-->>User: 預算超支 / 配額耗盡
+      end
+      Note over OmniRoute,Idem: 階段 2：冪等去重
+      OmniRoute->>Idem: 檢查 Idempotency-Key / X-Request-Id
+      alt 5 秒內的重複請求
+          Idem-->>OmniRoute: 返回已快取的回應
+          OmniRoute-->>User: 快取回應（0 token 消耗）
+      end
+      Note over OmniRoute,Cache: 階段 3：多層快取查詢
+      OmniRoute->>Cache: 檢查語義快取<br/>(temperature=0, SHA-256 簽名)
+      alt 語義快取命中
+          Cache-->>OmniRoute: 返回已快取的回應<br/>[X-OmniRoute-Cache: HIT]
+          OmniRoute-->>User: 快取回應（0 token 消耗）
+      end
+      OmniRoute->>Cache: 檢查簽名快取<br/>(已學習的 XML 思考標籤)
+      Cache-->>OmniRoute: 套用已快取的簽名
+      OmniRoute->>Cache: 檢查推理重播快取<br/>(DeepSeek / OpenCode / QwQ)
+      Cache-->>OmniRoute: 套用已快取的推理內容
+      Note over OmniRoute,Compress: 階段 4：提示壓縮
+      OmniRoute->>Compress: 選擇壓縮策略<br/>(off / lite / standard / aggressive / ultra)
+      Compress->>Compress: 檢查快取感知降級<br/>(若存在 cache_control 則保留)
+      Compress->>Compress: 套用所選技術
+      alt Lite 模式
+          Compress->>Compress: 空白折疊 + 系統提示去重<br/>+ 工具結果截短 + 冗餘移除
+      else Standard (Caveman) 模式
+          Compress->>Compress: 30+ 規則型模式<br/>保留程式碼區塊與 URL
+      else Aggressive 模式
+          Compress->>Compress: 摘要化 + 工具結果壓縮<br/>+ 漸進式老化分層
+      else Ultra 模式
+          Compress->>Compress: 啟發式 token 修剪<br/>+ 可選的本地 SLM 回退
+      end
+      Compress-->>OmniRoute: 返回壓縮後的請求主體
+      Note over OmniRoute,Think: 階段 5：思考預算控制
+      OmniRoute->>Think: 套用思考預算
+      alt AUTO 模式
+          Think->>Think: 移除思考設定，由提供者決定
+      else ADAPTIVE 模式
+          Think->>Think: 依請求複雜度縮放預算<br/>(訊息數、工具數、最後訊息長度)
+      else CUSTOM 模式
+          Think->>Think: 設定固定 token 預算
+      else PASSTHROUGH 模式
+          Think->>Think: 原樣傳遞
+      end
+      Think-->>OmniRoute: 調整後的思考 token
+      Note over OmniRoute,Router: 階段 6：成本最佳化路由
+      OmniRoute->>Router: 選擇提供者與模型
+      Router->>Router: 按價格排序提供者（最便宜優先）
+      Router->>Router: 套用任務感知路由<br/>(推理 → 專業模型, 程式碼 → Cursor)
+      alt 選定的提供者失敗
+          Router->>Router: 模型家族回退<br/>(GPT-4 → GPT-4o, Claude Opus → Sonnet)
+          Router->>Router: 緊急回退至免費提供者
+      end
+      Router-->>OmniRoute: 選定：最便宜的可用提供者
+      Note over OmniRoute,LLM: 階段 7：附帶 cache_control 發送
+      OmniRoute->>OmniRoute: cache_control 政策決策<br/>(依提供者相容性決定保留或移除)
+      OmniRoute->>LLM: 發送壓縮、預算控管、路由後的請求
+      LLM-->>OmniRoute: 返回回應
+      Note over OmniRoute: 階段 8：後處理
+      OmniRoute->>Cache: 將回應存入語義快取<br/>(僅 temperature=0)
+      OmniRoute->>Cache: 學習新的簽名模式
+      OmniRoute->>Cache: 儲存推理內容以供重播
+      OmniRoute->>Policy: 記錄支出至預算
+      OmniRoute->>Policy: 更新配額快取
+      OmniRoute-->>User: 返回回應<br/>[X-OmniRoute-Tokens-In/Out, X-OmniRoute-Cache, X-OmniRoute-Response-Cost]
+#+end_src
+
+#+begin_src mermaid :exports none
+sequenceDiagram
+    participant User
+    participant OmniRoute as OmniRoute Gateway
+    participant Policy as Policy Engine
+    participant Idem as Idempotency Layer
+    participant Cache as Cache Layers<br/>(Semantic + Signature + Reasoning)
+    participant Compress as Compression Pipeline
+    participant Think as Thinking Budget
+    participant Router as Cost-Optimized Router
+    participant LLM as LLM Provider
+    User->>OmniRoute: Send request with tool outputs
+    Note over OmniRoute,Policy: Phase 1: Pre-flight Checks
+    OmniRoute->>Policy: Evaluate request
+    Policy->>Policy: Check budget limits<br/>(daily / weekly / monthly)
+    Policy->>Policy: Check quota preflight<br/>(skip exhausted accounts)
+    Policy->>Policy: Check lockout policy
+    alt Budget exceeded or quota exhausted
+        Policy-->>OmniRoute: Block request (402 / 429)
+        OmniRoute-->>User: Budget exceeded / Quota exhausted
+    end
+    Note over OmniRoute,Idem: Phase 2: Idempotency Dedup
+    OmniRoute->>Idem: Check Idempotency-Key / X-Request-Id
+    alt Duplicate request within 5s window
+        Idem-->>OmniRoute: Return cached response
+        OmniRoute-->>User: Cached response (0 tokens spent)
+    end
+    Note over OmniRoute,Cache: Phase 3: Multi-Layer Cache Lookup
+    OmniRoute->>Cache: Check Semantic Cache<br/>(temperature=0, SHA-256 signature)
+    alt Semantic cache HIT
+        Cache-->>OmniRoute: Return cached response<br/>[X-OmniRoute-Cache: HIT]
+        OmniRoute-->>User: Cached response (0 tokens spent)
+    end
+    OmniRoute->>Cache: Check Signature Cache<br/>(learned XML thinking tags)
+    Cache-->>OmniRoute: Apply cached signatures
+    OmniRoute->>Cache: Check Reasoning Replay Cache<br/>(DeepSeek / OpenCode / QwQ)
+    Cache-->>OmniRoute: Apply cached reasoning content
+    Note over OmniRoute,Compress: Phase 4: Prompt Compression
+    OmniRoute->>Compress: Select compression strategy<br/>(off / lite / standard / aggressive / ultra)
+    Compress->>Compress: Check caching-aware downgrade<br/>(preserve cache_control if present)
+    Compress->>Compress: Apply selected techniques
+    alt Lite mode
+        Compress->>Compress: Whitespace collapse + system prompt dedup<br/>+ tool result truncation + redundant removal
+    else Standard (Caveman) mode
+        Compress->>Compress: 30+ rule-based patterns<br/>preserve code blocks and URLs
+    else Aggressive mode
+        Compress->>Compress: Summarization + tool result compression<br/>+ progressive aging tiers
+    else Ultra mode
+        Compress->>Compress: Heuristic token pruning<br/>+ optional local SLM fallback
+    end
+    Compress-->>OmniRoute: Return compressed request body<br/>[X-OmniRoute-Compression-Savings: N%]
+    Note over OmniRoute,Think: Phase 5: Thinking Budget Control
+    OmniRoute->>Think: Apply thinking budget
+    alt AUTO mode
+        Think->>Think: Strip thinking config, let provider decide
+    else ADAPTIVE mode
+        Think->>Think: Scale budget by request complexity<br/>(message count, tool count, last message length)
+    else CUSTOM mode
+        Think->>Think: Set fixed token budget
+    else PASSTHROUGH mode
+        Think->>Think: Pass through unchanged
+    end
+    Think-->>OmniRoute: Adjusted thinking tokens
+    Note over OmniRoute,Router: Phase 6: Cost-Optimized Routing
+    OmniRoute->>Router: Select provider and model
+    Router->>Router: Sort providers by pricing (cheapest first)
+    Router->>Router: Apply task-aware routing<br/>(reasoning -> specialized, code -> Cursor)
+    alt Selected provider fails
+        Router->>Router: Model family fallback<br/>(GPT-4 -> GPT-4o, Claude Opus -> Sonnet)
+        Router->>Router: Emergency fallback to free providers
+    end
+    Router-->>OmniRoute: Selected provider: cheapest available
+    Note over OmniRoute,LLM: Phase 7: Dispatch with cache_control
+    OmniRoute->>OmniRoute: cache_control policy decision<br/>(preserve / strip based on provider compatibility)
+    OmniRoute->>LLM: Send compressed, budgeted, routed request
+    LLM-->>OmniRoute: Return response
+    Note over OmniRoute: Phase 8: Post-Processing
+    OmniRoute->>Cache: Store response in semantic cache<br/>(temperature=0 only)
+    OmniRoute->>Cache: Learn new signature patterns
+    OmniRoute->>Cache: Store reasoning for replay
+    OmniRoute->>Policy: Record spend against budget
+    OmniRoute->>Policy: Update quota cache
+    OmniRoute-->>User: Return response<br/>[X-OmniRoute-Tokens-In/Out, X-OmniRoute-Cache, X-OmniRoute-Response-Cost]
+#+end_src
+
+
+* 如何架設 OmniRoute
+
+要架設 [[OmniRoute]] ，最簡單的方式就是直接使用 npm 安裝現成的程式
+
+#+begin_src bash
+  npm install -g omniroute
+  omniroute
+#+end_src
+
+他會將設定檔案建立到 =~/.omniroute= 資料夾內，裡面有這些東西
+
+#+begin_src bash
+  db_backups  storage.sqlite  storage.sqlite-shm  storage.sqlite-wal
+#+end_src
+
+你可以建立 =~/.omniroute/.env= 檔案，加入以下這一行後再重新啟動 =omniroute= , 這樣他就可以順利連線本地端的 llm provider
+
+#+begin_src bash
+# Allow provider URLs pointing to private/local networks (localhost, 192.168.x.x, etc.).
+# REQUIRED for self-hosted providers: LM Studio, Ollama, vLLM, Llamafile, Triton, etc.
+# Used by: src/shared/network/outboundUrlGuard.ts — disables SSRF guard for provider calls.
+# Default: false (blocked)  |  Set true to enable local providers.
+OMNIROUTE_ALLOW_PRIVATE_PROVIDER_URLS=true
+#+end_src
+
+* 加入第一個 provider
+
+啟動好 [[OmniRoute]] 後，我們可以透過網頁瀏覽器連線到 http://localhost:21028 去，會看到這樣的畫面
+
+* 設定 Combo
+
+* 設定 API Key
+
+* 設定自己的 agent
+
+當我們環境都架設好後，就可以設定我們自己的 AI Agent 改成使用 [[OmniRoute]] 作為 llm proxy 來使用，這邊列出一些常用的 AI Agent 設定方式
+
+** claude
+** opencode
+
+修改 =~/.config/opencode/opencode.json= 或是 =~/.config/opencode/opencode.jsonc= ，加入以下欄位，注意到這邊 Model 名稱以文章前面設定的為準，根據你自己的設定可能需要做出對應修改
+
+#+begin_src json
+{
+    "$schema": "https://opencode.ai/config.json",
+    "provider": {
+	"OmniRoute": {
+            "npm": "@ai-sdk/openai-compatible",
+	    "name": "OmniRoute",
+	    "options": {
+		"baseURL": "http://127.0.0.1:21028/v1",
+		"apiKey": "YOUR-API-KEY",
+                "timeout": 600000		
+	    },
+	    "models": {
+		"claude-sonnet-4.6": {
+		    "name": "Claude Sonnet 4.6"
+		},
+		"free": {
+		    "name": "Free"
+		}
+	    }
+	}
+    }
+}
+#+end_src
+
+
+
+** codex
+
+
+* 使用 docker                                                       :noexport:
+
+但是因為我自己習慣將要一直跑的服務 [[docker]] 化，因此我會先將程式碼拉下來並建立自己的 =docker-compose.yml= 檔案後執行
+
+#+begin_src bash
+  git clone https://github.com/diegosouzapw/OmniRoute.git
+  cd OmniRoute
+#+end_src
+
+接下來，由於他是 [[https://docs.docker.com/compose/how-tos/profiles/][profile]] based 的 docker compose 檔案，因此我們需要這樣來執行它
+
+#+begin_src bash
+
+#+end_src
+
+* 加入 https                                                       :noexport:
+
+如果你像我一樣，是使用 [[docker]] 的話，又希望使用在私有網域，那為了使用 https 協定，我們需要透過 [[nginx]] 再包裝一層才行，這邊紀錄要怎樣進行。
+
+這邊加入 [[nginx]] 我是丟給 AI 幫我處理的，他是這樣修改 =docker-compose.yml= 檔案
+
+#+begin_src diff
+  diff --git a/docker-compose.yml b/docker-compose.yml
+  index 7e24dbce..456ebc49 100644
+  --- a/docker-compose.yml
+  +++ b/docker-compose.yml
+  @@ -41,21 +41,22 @@ services:
+     # ── Profile: base (minimal, no CLI tools) ──────────────────────────
+     omniroute-base:
+       <<: *common
+  -    container_name: omniroute
+       build:
+         context: .
+         target: runner-base
+       image: omniroute:base
+  -    ports:
+  -      - "${DASHBOARD_PORT:-${PORT:-20128}}:${DASHBOARD_PORT:-${PORT:-20128}}"
+  -      - "${API_PORT:-20129}:${API_PORT:-20129}"
+  +    expose:
+  +      - "20128"
+  +      - "20129"
+  +    networks:
+  +      - omniroute-network
+       profiles:
+         - base
+  +      - https
+
+     # ── Profile: cli (CLIs installed inside container) ─────────────────
+     omniroute-cli:
+       <<: *common
+  -    container_name: omniroute
+       build:
+         context: .
+         target: runner-cli
+  @@ -74,7 +75,6 @@ services:
+     # ── Profile: host (host-mounted CLI binaries, Linux-first) ────────
+     omniroute-host:
+       <<: *common
+  -    container_name: omniroute
+       build:
+         context: .
+         target: runner-base
+  @@ -135,6 +135,31 @@ services:
+       profiles:
+         - cliproxyapi
+
+  +  # ── Profile: https (Nginx reverse proxy with HTTPS) ───────────
+  +  nginx-https:
+  +    container_name: omniroute-https
+  +    image: nginx:alpine
+  +    restart: unless-stopped
+  +    ports:
+  +      - "21028:20128" # HTTPS (external access on 21028)
+  +    volumes:
+  +      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+  +      - ./certs:/etc/nginx/certs:ro
+  +    depends_on:
+  +      omniroute-base:
+  +        condition: service_healthy
+  +    networks:
+  +      - omniroute-network
+#+end_src
+
+那麼 AI 幹了什麼事情呢？首先我的目標是 =只允許 https 連入= ，但是原先的 =omniroute-base= 將 port 20128 、20129 直接映射到 host，也就是我可以在外部直接連接這兩個 port 就可以接觸到 [[OmniRoute]] 的設定頁面。
+
+這邊將它改成透過內部網路 omniroute-network 暴露，也就是說對外的角色只有 [[nginx]] 一位，其他都走內部網路互通。
+
+接下來，就是 [[nginx]] 的設定了，我們新增一個 =nginx-https= 服務，並設定了:
+- 對外 port: 外部使用 21028 存取 https
+- 掛載 nginx.conf 和 certs 目錄
+- 所有服務共享 omniroute-network 內部網路
+
+私有憑證 =certs= 這邊可以透過 AI 幫你產生，因此就先不講那是怎樣生出來的，裡面內容會是這樣
+
+#+begin_src text
+coldnew@osx ~/OmniRoute $ ls certs/
+cert.pem   ext.cnf    key.pem    server.csr
+#+end_src
+
+而 =nginx.conf= 設定則是這樣，目標就是讓我可以使用內網 IP =10.147.20.143:20128= 去接觸這個網站
+
+#+begin_src conf
+  events {
+      worker_connections 1024;
+  }
+
+  http {
+      include /etc/nginx/mime.types;
+      default_type application/octet-stream;
+
+      # Upstream uses Docker network - container name reachable
+      # All services now on omniroute-network, so use container name
+      upstream omniroute_backend {
+          server omniroute-base:20128 max_fails=3 fail_timeout=30s;
+      }
+
+      # localhost HTTP only - NO SSL
+      server {
+          listen 127.0.0.1:20128;
+          location / {
+              proxy_pass http://omniroute_backend;
+              proxy_set_header Host $host;
+              proxy_set_header X-Real-IP $remote_addr;
+              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Proto $scheme;
+              proxy_connect_timeout 60s;
+              proxy_send_timeout 60s;
+              proxy_read_timeout 60s;
+          }
+      }
+
+      # HTTPS - external access. Port 21028 externally maps to 20128 internally
+      server {
+          listen 20128 ssl;
+          server_name 10.147.20.143;
+          ssl_certificate /etc/nginx/certs/cert.pem;
+          ssl_certificate_key /etc/nginx/certs/key.pem;
+          ssl_protocols TLSv1.2 TLSv1.3;
+          ssl_ciphers HIGH:!aNULL:!MD5;
+
+          location / {
+              proxy_pass http://omniroute_backend;
+              proxy_set_header X-Forwarded-Proto https;
+              proxy_set_header X-Forwarded-For $remote_addr;
+              proxy_http_version 1.1;
+              proxy_buffering off;
+              proxy_intercept_errors off;
+              proxy_connect_timeout 60s;
+              proxy_send_timeout 60s;
+              proxy_read_timeout 60s;
+          }
+      }
+  }
+#+end_src
+
+
+* 參考資料
+
+- https://github.com/cheahjs/free-llm-api-resources
+- [[https://docs.docker.com/compose/how-tos/profiles/][Using profiles with Compose | Docker Docs]]
+- https://www.reddit.com/r/codex/comments/1shzlp9/omniroute_opensource_ai_gateway_that_pools_all
