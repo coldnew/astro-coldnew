@@ -415,7 +415,7 @@ coldnew@gentoo $ curl http://127.0.0.1:20128/v1/models
 或是用環境變數去啟動 [[claude]]
 
 #+begin_src bash
-ANTHROPIC_BASE_URL="http://127.0.0.1:20128" ANTHROPIC_AUTH_TOKEN="YOUR-OMNIROUTE-API-KEY" claude 
+ANTHROPIC_BASE_URL="http://127.0.0.1:20128" ANTHROPIC_AUTH_TOKEN="$OMNIROUTE_API_KEY" claude 
 #+end_src
 
 這邊因為前面將 =claude-sonnet-*= 綁定給 =free= model, 所以就用 =sonnet= 來試試看，你可以從 [[omniroute]] 的紀錄發現到 model 被綁定到我們設定好的 free model 了
@@ -462,9 +462,9 @@ OMNIROUTE_API_KEY="YOUR-OMNIROUTE-API-KEY" codex
                   "free": {
                       "name": "Free"
                   },
-  		"nvidia/openai/gpt-oss-120b": {
-  		    "name": "GPT OSS 120B"
-  		}
+                  "nvidia/openai/gpt-oss-120b": {
+                      "name": "GPT OSS 120B"
+                  }
               }
           }
       }
