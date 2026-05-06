@@ -2,7 +2,7 @@
 #+DATE: <2026-05-03 Sun 07:50>
 #+UPDATED: <2026-05-06 Wed 22:13>
 #+OPTIONS: num:nil ^:nil
-#+TAGS: gateway, llm
+#+TAGS: gateway, llm, opencode, claude
 
 #+LINK: opencode https://opencode.ai/
 #+LINK: llmlite https://pypi.org/project/llmlite/
@@ -397,7 +397,7 @@ coldnew@gentoo $ curl http://127.0.0.1:20128/v1/models
 
 * 設定自己的 agent
 
-當我們環境都架設好後，就可以設定我們自己的 AI Agent 改成使用 [[OmniRoute]] 作為 llm proxy 來使用，這邊列出一些常用的 AI Agent ，比如 [[claude]]、[[opencode]] 、[[codex]] 等。
+當我們環境都架設好後，就可以設定我們自己的 AI Agent 改成使用 [[OmniRoute]] 作為 llm proxy 來使用，這邊列出一些常用的 AI Agent ，比如 [[claude]]、[[opencode]] 等。
 
 ** claude
 
@@ -422,7 +422,7 @@ ANTHROPIC_BASE_URL="http://127.0.0.1:20128" ANTHROPIC_AUTH_TOKEN="YOUR-OMNIROUTE
 
 [[file:使用-omniroute-建置自己的-llm-gateway/o10.png]]
 
-** codex
+** codex                                                           :noexport:
 
 [[codex]] 設定方式則是修改 =~/.codex/config.toml= ，加入以下設定，並將 =OMNIROUTE_API_KEY= 設定好成環境變數好讓他讀取
 
