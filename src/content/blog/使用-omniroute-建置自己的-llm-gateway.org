@@ -1,5 +1,6 @@
 #+TITLE: 使用 OmniRoute 建置自己的 LLM Gateway
 #+DATE: <2026-05-03 Sun 07:50>
+#+UPDATED: <2026-05-06 Wed 22:13>
 #+OPTIONS: num:nil ^:nil
 #+TAGS: gateway, llm
 
@@ -13,10 +14,12 @@
 #+LINK: caveman https://github.com/JuliusBrussee/caveman
 #+LINK: ollama https://ollama.com
 #+LINK: lmstudio https://lmstudio.ai/
+#+LINK: claude https://claude.ai/
+#+LINK: codex https://openai.com/index/openai-codex/
 
 在非工作情況下，因為主要都是處理 OpenSource 相關的開發，所以我會使用一些免費的 LLM 作為輔助，但是不同家廠商提供的 LLM 節點都不一樣，這個用完換下一個要切來切去很麻煩，為了解決這種問題我們就需要架設自己的 LLM Gateway 來作為統一的節點使用。
 
-注意: =免費 LLM 的代價就是資料可能會被提供作為學習使用，請注意自己提供的資訊=
+注意: =使用免費 LLM 的代價就是資料可能會被提供作為學習使用，請注意自己提供的資訊=
 
 #+JSX: {/* more */}
 
@@ -26,7 +29,7 @@
 
 我自己常用的還有:
 
-- [[https://chat.cerebras.ai/][CereBras]]: 今年可能會 IPO 的新創，使用 email 註冊不需要綁信用卡即有免費額度可以使用
+- [[https://chat.cerebras.ai/][CereBras]]: 今年將要 IPO 的新創，使用 email 註冊不需要綁信用卡即有免費額度可以使用
 - [[https://kiro.dev/][Kiro AI]]: Amazon 提供的 [[https://kiro.dev/][kiro]] 開發環境的節點，可以使用一些知名的付費模型 (ex: claude/sonnet 4.5)
 - [[https://build.nvidia.com/][Nvidia NIM]]: Nvidia 提供的免費大模型節點，需要綁定手機，不需要綁信用卡  
 
@@ -43,7 +46,7 @@
 1. 需要有 WebUI 可以設定
 2. 能告訴我一些 free tier provider 這樣我不用自己找
 3. 可以接上本地端的 custom llm provider, 比如 [[ollama]], [[lm-studio]]
-4. 可以做出類似 =feerouter/free= 這樣的 model 節點 (自動選擇 model)
+4. 可以做出類似 [[https://openrouter.ai/openrouter/free][openrouter/free]] 這樣的 model 節點 (自動並切換不同 model)
 
 最終挑了一些選項後，我選擇了 [[OmniRoute]] 作為我自己 llm gateway 的選擇
 
@@ -107,7 +110,7 @@ sequenceDiagram
     9router-->>User: Return response
 #+end_src
 
-OmniRoute 雖然不提供使用 [[rtk][RTK Token Saver]]，但他會在傳送請求前預先檢查使用者是否爆掉預算，並設計了另外設計一套 5 級壓縮管線（off → lite → standard → aggressive → ultra）機制並搭配 [[Caveman]] 進行壓縮，整個流程相對複雜許多
+OmniRoute 除了提供 [[rtk][RTK Token Saver]] 外，他還會在傳送請求前預先檢查使用者是否爆掉預算，並設計了另外設計一套 5 級壓縮管線（off → lite → standard → aggressive → ultra）機制並搭配 [[Caveman]] 進行壓縮，整個流程相對複雜許多
 
 #+begin_src mermaid
   sequenceDiagram
@@ -295,7 +298,7 @@ sequenceDiagram
   db_backups  storage.sqlite  storage.sqlite-shm  storage.sqlite-wal
 #+end_src
 
-你可以建立 =~/.omniroute/.env= 檔案，加入以下這一行後再重新啟動 =omniroute= , 這樣他就可以順利連線本地端的 llm provider
+由於預設他連線 custom endpoint 是不允許使用 private ip 的連線方式，因此我們可以建立 =~/.omniroute/.env= 檔案，加入以下這一行後再重新啟動 =omniroute= , 這樣他就可以順利連線本地端的 OpenAI compatible llm provider
 
 #+begin_src bash
 # Allow provider URLs pointing to private/local networks (localhost, 192.168.x.x, etc.).
@@ -307,49 +310,163 @@ OMNIROUTE_ALLOW_PRIVATE_PROVIDER_URLS=true
 
 * 加入第一個 provider
 
-啟動好 [[OmniRoute]] 後，我們可以透過網頁瀏覽器連線到 http://localhost:21028 去，會看到這樣的畫面
+啟動好 [[OmniRoute]] 後，我們可以透過網頁瀏覽器連線到 http://localhost:21028 去，會看到這樣的畫面，輸入預設密碼 =CHANGEME= 即可登入
+(密碼會存在 =~/.omniroute/.env= 內)
 
-* 設定 Combo
+[[file:使用-omniroute-建置自己的-llm-gateway/o1.png]]
+
+接著我們就可以到 =Provider= 頁面去增加我們自己的 provider
+
+[[file:使用-omniroute-建置自己的-llm-gateway/o2.png]]
+
+設定 Nvidia NIM 作為 provider
+
+[[file:使用-omniroute-建置自己的-llm-gateway/o3.png]]
+
+完成後，可以透過 [[curl]] 這樣呼叫看看，就會得到你設定好的 model 資訊:
+
+#+begin_src bash
+coldnew@gentoo $ curl http://127.0.0.1:20128/v1/models
+{"object":"list","data":[{"id":"nvidia/z-ai/glm-5.1","object":"model","created":1778071759,"owned_by":"nvidia","permission":[],"root":"z-ai/glm-5.1","parent":null,"capabilities":{"tool_calling":true,"reasoning":true},"max_output_tokens":8192},{"id":"nvidia/openai/gpt-oss-120b","object":"model","created":1778071759,"owned_by":"nvidia","permission":[],"root":"openai/gpt-oss-120b","parent":null,"capabilities":{"tool_calling":false,"reasoning":true},"max_output_tokens":8192},{"id":"nvidia/nvidia/nv-embedqa-e5-v5","object":"model","created":1778071759,"owned_by":"nvidia","type":"embedding","dimensions":1024,"capabilities":{"tool_calling":true,"reasoning":true},"max_output_tokens":8192},{"id":"nvidia/nvidia/nv-rerankqa-mistral-4b-v3","object":"model","created":1778071759,"owned_by":"nvidia","type":"rerank","capabilities":{"tool_calling":true,"reasoning":true},"max_output_tokens":8192},{"id":"nvidia/parakeet-ctc-1.1b-asr","object":"model","created":1778071759,"owned_by":"nvidia","type":"audio","subtype":"transcription","capabilities":{"tool_calling":true,"reasoning":true},"max_output_tokens":8192},{"id":"nvidia/fastpitch","object":"model","created":1778071759,"owned_by":"nvidia","type":"audio","subtype":"speech","capabilities":{"tool_calling":true,"reasoning":true},"max_output_tokens":8192},{"id":"nvidia/tacotron2","object":"model","created":1778071759,"owned_by":"nvidia","type":"audio","subtype":"speech","capabilities":{"tool_calling":true,"reasoning":true},"max_output_tokens":8192}]}  
+#+end_src
+
+* 設定 Combos
+
+還記得前面我說過我希望我使用的 LLM Gateway 需要可以做出類似 [[https://openrouter.ai/openrouter/free][openrouter/free]] 這樣的 model 節點嗎？ Combo 就是用來將多個不同的 Model 根據策略組合成同一個 model 使用，比如說我們可以設定成先將免費 Model 用完，然後才切換成使用付費 Model 的模式
+
+** 第一步: 命名
+
+我在這邊建立一個名為 =free= 的 combos, 其中 =free= 也代表了這個 model 的名字，用來模擬做出類似 [[https://openrouter.ai/openrouter/free][openrouter/free]] 這樣的 model。
+
+[[file:使用-omniroute-建置自己的-llm-gateway/o4.png]]
+
+** 第二步: 選擇模型
+
+在這邊，盡可能添加自己針對這個 Combo 想要添加的模型們，這些模型怎樣被選擇會根據第三步選擇的策略來決定。
+
+[[file:使用-omniroute-建置自己的-llm-gateway/o5.png]]
+
+** 第三步: 選擇策略
+
+接下來選擇使用這些模型的策略，這邊我先設定成 Fill First, 這樣他會先將免費模型用光後才選下一個
+
+[[file:使用-omniroute-建置自己的-llm-gateway/o6.png]]
+
+這邊整理一下目前有哪些策略以及對應的使用方式
+
+| 策略              | 它的功能                                                  | 最適合                                    |
+|-------------------+-----------------------------------------------------------+-------------------------------------------|
+| Priority          | 按順序使用節點，僅在失敗時才使用下一個節點。              | 最大限度地利用主要提供者                  |
+| Round Robin       | 循環遍歷節點，可設定黏滯限制（預設值為 3）                | 均勻分佈                                  |
+| Fill First        | 先用完一個帳戶，然後再切換到下一個帳戶。                  | 確保你耗盡免費等級                        |
+| Least Used        | 路由到 lastUsedAt 最早的帳戶                              | 隨時間推移的均衡分佈                      |
+| Cost Optimized    | 前往最便宜供應商的路線                                    | 盡量減少支出                              |
+| P2C               | 隨機選取 2 個節點，路由到較健康的節點。                   | 具備健康意識的智慧負載平衡                |
+| Random            | Fisher-Yates 洗牌，每次要求隨機選擇                       | 不可預測性/反指紋識別                     |
+| Weighted          | 為每個節點分配百分比權重                                  | 精細化流量塑造（70% Claude / 30% Gemini） |
+| Auto              | 6因素評分（配額、健康狀況、成本、延遲、任務配對、穩定性） | 無需人工幹預的智慧路由                    |
+| LKGP              | 最後已知良好供應商－堅持使用上次行之有效的供應商。        | 會話粘性/一致性                           |
+| Context Optimized | 最大化上下文視窗大小的路徑                                | 長上下文工作流程                          |
+| Context Relay     | 帳戶輪換時的優先權路由 + 會話交接摘要                     | 在供應商切換過程中保持上下文一致性        |
+| Strict Random     | 真正的隨機性，無黏性親和力                                | 無狀態負載分佈                            |
+
+** 第四步: 確認
+
+最後再確認一下自己的設定沒問題，我們就做出一個可以自行切換不同 model 的 =free= 模型
+
+[[file:使用-omniroute-建置自己的-llm-gateway/o7.png]]
+
+* 設定 Routing
+
+除了建立好 Combo 外，我們可以到 =Settings -> Routing -> Model Routing Rules= 這邊去建立 Routing, 這樣我們就可以透過正規表達式將 =claude-sonnet*= 或是 =gpt-*= 等常見模型轉向給我們剛剛建立的 =free= model 使用
+
+[[file:使用-omniroute-建置自己的-llm-gateway/o9.png]]
 
 * 設定 API Key
 
+設定好模型後，要使用前我們應該要設定 =API Key= ，這是為了確保我們這個 LLM Gateway 只有允許的人可以使用，其他人因為不知道 =API Key= 是無法呼叫這邊的模型的 
+
+[[file:使用-omniroute-建置自己的-llm-gateway/o8.png]]
+
 * 設定自己的 agent
 
-當我們環境都架設好後，就可以設定我們自己的 AI Agent 改成使用 [[OmniRoute]] 作為 llm proxy 來使用，這邊列出一些常用的 AI Agent 設定方式
+當我們環境都架設好後，就可以設定我們自己的 AI Agent 改成使用 [[OmniRoute]] 作為 llm proxy 來使用，這邊列出一些常用的 AI Agent ，比如 [[claude]]、[[opencode]] 、[[codex]] 等。
 
 ** claude
-** opencode
 
-修改 =~/.config/opencode/opencode.json= 或是 =~/.config/opencode/opencode.jsonc= ，加入以下欄位，注意到這邊 Model 名稱以文章前面設定的為準，根據你自己的設定可能需要做出對應修改
+要在 [[claude]] 使用，可以修改 =~/.claude/settings.json= ，其中 =YOUR-OMNIROUTE-API-KEY= 是你剛剛設定好的 API Key 
 
 #+begin_src json
-{
-    "$schema": "https://opencode.ai/config.json",
-    "provider": {
-	"OmniRoute": {
-            "npm": "@ai-sdk/openai-compatible",
-	    "name": "OmniRoute",
-	    "options": {
-		"baseURL": "http://127.0.0.1:21028/v1",
-		"apiKey": "YOUR-API-KEY",
-                "timeout": 600000		
-	    },
-	    "models": {
-		"claude-sonnet-4.6": {
-		    "name": "Claude Sonnet 4.6"
-		},
-		"free": {
-		    "name": "Free"
-		}
-	    }
-	}
+  {
+    "env": {
+      "ANTHROPIC_BASE_URL": "http://127.0.0.1:20128",
+      "ANTHROPIC_AUTH_TOKEN": "YOUR-OMNIROUTE-API-KEY"
     }
-}
+  }
 #+end_src
 
+或是用環境變數去啟動 [[claude]]
 
+#+begin_src bash
+ANTHROPIC_BASE_URL="http://127.0.0.1:20128" ANTHROPIC_AUTH_TOKEN="YOUR-OMNIROUTE-API-KEY" claude 
+#+end_src
+
+這邊因為前面將 =claude-sonnet-*= 綁定給 =free= model, 所以就用 =sonnet= 來試試看，你可以從 [[omniroute]] 的紀錄發現到 model 被綁定到我們設定好的 free model 了
+
+[[file:使用-omniroute-建置自己的-llm-gateway/o10.png]]
 
 ** codex
+
+[[codex]] 設定方式則是修改 =~/.codex/config.toml= ，加入以下設定，並將 =OMNIROUTE_API_KEY= 設定好成環境變數好讓他讀取
+
+#+begin_src json
+model = "gpt-5.5"
+model_provider = "omniroute"
+model_reasoning_effort = "medium"
+
+[model_providers.omniroute]
+name = "omniroute"
+base_url = "https://10.147.20.143:21028/v1"
+env_key = "OMNIROUTE_API_KEY"
+#+end_src
+
+然後我們就可以去啟動 [[codex]]
+
+#+begin_src bash
+OMNIROUTE_API_KEY="YOUR-OMNIROUTE-API-KEY" codex 
+#+end_src
+
+** opencode
+
+對於 [[opencode]] 的使用者，則是修改 =~/.config/opencode/opencode.json= 或是 =~/.config/opencode/opencode.jsonc= ，加入以下欄位，注意到這邊 Model 名稱以文章前面設定的為準，根據你自己的設定可能需要做出對應修改
+
+#+begin_src json
+  {
+      "$schema": "https://opencode.ai/config.json",
+      "provider": {
+          "OmniRoute": {
+              "npm": "@ai-sdk/openai-compatible",
+              "name": "OmniRoute",
+              "options": {
+                  "baseURL": "http://127.0.0.1:21028/v1",
+                  "apiKey": "YOUR-OMNIROUTE-API-KEY"
+              },
+              "models": {
+                  "free": {
+                      "name": "Free"
+                  },
+  		"nvidia/openai/gpt-oss-120b": {
+  		    "name": "GPT OSS 120B"
+  		}
+              }
+          }
+      }
+  }
+#+end_src
+
+在 [[opencode]] 下，用 =/models= 就可以切換成自己設定的 =free= model
+
+[[file:使用-omniroute-建置自己的-llm-gateway/o11.png]]
 
 
 * 使用 docker                                                       :noexport:
