@@ -1,5 +1,5 @@
 #+TITLE: ghostty-config: 方便配置 ghostty 的網站
-
+#+DATE: <2026-05-08 Fri 17:21>
 #+TAGS: ghostty
 
 #+LINK: ghostty-config
