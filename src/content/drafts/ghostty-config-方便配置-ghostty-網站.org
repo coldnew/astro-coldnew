@@ -1,5 +1,7 @@
 #+TITLE: ghostty-config: 方便配置 ghostty 的網站
 
+#+TAGS: ghostty
+
 #+LINK: ghostty-config
 #+LINK: ghostty
 
