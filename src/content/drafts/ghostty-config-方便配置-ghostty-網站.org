@@ -1,0 +1,35 @@
+#+TITLE: ghostty-config: 方便配置 ghostty 的網站
+#+DATE: <2026-05-08 Fri 17:21>
+#+TAGS: ghostty
+
+#+LINK: ghostty-config
+#+LINK: ghostty
+
+
+* 參考資料                                                         :noexport:
+
+#+begin_example
+Ghostty 终端越来越火，但要把它调到真正顺手，并不轻松。
+
+一堆纯文本参数摆在面前，改一行、切回去看效果、再改……来回折腾，既费时间又容易踩坑。
+
+我在 GitHub 上翻到一个很实用的小工具：Ghostty Config，专门治这个痛点。
+
+它是一个可视化配置生成器，让你基本告别手写配置文件的繁琐：在网页里就能直观调整字体、配色、光标样式、窗口透明度等常用选项。
+
+GitHub：http://github.com/zerebos/ghostt
+y-config
+
+
+更舒服的是右侧实时预览：你改什么，效果立刻看到，不用反复试错。调到满意后，一键导出配置文件就能直接用。
+
+想更安心也没问题：它支持本地部署，克隆源码跑起来，配置数据都留在自己电脑里。
+
+如果你正在折腾 Ghostty，或者只是想换套配色换个心情，这个工具能帮你省下不少翻文档、试参数的时间。
+
+https://x.com/wsl8297/status/2052327416392208718?s=20
+#+end_example
+
+* 參考資料
+
+- https://github.com/zerebos/ghostty-config
