@@ -1,0 +1,189 @@
+#+TITLE: 使用 C++ 實現一個簡單的 Coding Agent: 簡單的 chat 程式
+#+DATE: <2026-05-10 Sun 12:37>
+#+AUTHOR: coldnew
+#+EMAIL: coldnew.tw@gmail.com
+#+OPTIONS: num:nil
+#+TAGS: c++, agent, curl, json
+#+LANGUAGE: zh-tw
+#+CATEGORY: 使用 C++ 實現一個簡單的 Coding Agent
+
+#+LINK: claude https://claude.com/
+#+LINK: codex https://chatgpt.com/codex
+#+LINK: opencode https://opencode.ai/
+#+LINK: openrouter https://openrouter.ai/
+
+#+LINK: jq https://jqlang.org
+
+#+LINK: curl https://curl.se
+#+LINK: fmt https://github.com/fmtlib/fmt
+#+LINK: yaml-cpp https://github.com/jbeder/yaml-cpp
+
+#+LINK: CMake https://cmake.org/
+#+LINK: GNOME https://www.gnome.org/
+#+LINK: meson https://mesonbuild.com/
+
+#+LINK: GN https://bazel.build/
+#+LINK: Bazel https://bazel.build/
+
+#+LINK: qmake https://doc.qt.io/qt-6/qmake-manual.html
+#+LINK: nlohmann_json https://github.com/nlohmann/json.git
+
+在 [[https://coldnew.github.io/blog/%E4%BD%BF%E7%94%A8-c-%E5%AF%A6%E7%8F%BE%E4%B8%80%E5%80%8B%E7%B0%A1%E5%96%AE%E7%9A%84-coding-agent-%E5%BE%9E-curl-%E5%91%BC%E5%8F%AB%E9%96%8B%E5%A7%8B/][使用 C++ 實現一個簡單的 Coding Agent: 從 curl 呼叫開始]] 一文中，我們說明了如何透過 [[curl]] 去做出簡單的 chat 功能，而在 [[https://coldnew.github.io/blog/%E4%BD%BF%E7%94%A8-c-%E5%AF%A6%E7%8F%BE%E4%B8%80%E5%80%8B%E7%B0%A1%E5%96%AE%E7%9A%84-coding-agent-cmake-%E5%B0%88%E6%A1%88%E7%9A%84%E5%BB%BA%E7%AB%8B/][使用 C++ 實現一個簡單的 Coding Agent: CMake 專案的建立]] 一文中我們知道如何使用 [[CMake]] 建立 C++ 的專案，現在是時候用 C++ 寫一個簡單的聊天系統了。
+
+#+JSX: {/* more */}
+
+* main.cpp : 程式的進入點
+
+在寫 C/C++ 程式時，我們都會寫一個 =main.cpp= 作為程式的進入點。
+
+那們我們要怎樣開始呢？從 [[https://coldnew.github.io/blog/%E4%BD%BF%E7%94%A8-c-%E5%AF%A6%E7%8F%BE%E4%B8%80%E5%80%8B%E7%B0%A1%E5%96%AE%E7%9A%84-coding-agent-%E5%BE%9E-curl-%E5%91%BC%E5%8F%AB%E9%96%8B%E5%A7%8B/][使用 C++ 實現一個簡單的 Coding Agent: 從 curl 呼叫開始]] 一文中我們知道了我們會需要將我們的問題提供給 LLM, 接著收到後接收使用者輸入，再送過去給 LLM ，這樣一直來往直到使用者想要離開為止，所以我們可以規劃程式的運作大概像這樣的結構:
+ 
+#+begin_src mermaid
+  sequenceDiagram
+      participant 使用者
+      participant CLI 主程式
+      participant 代理
+      Note over CLI 主程式,代理: 程式初始化
+      CLI 主程式->>代理: 建立代理 agent(url, key, model_name)
+      CLI 主程式-->>使用者: 顯示 "Simple Agent - Enter your query (or 'quit' to exit):"
+      loop 主迴圈
+          CLI 主程式-->>使用者: 顯示「User > 」
+          使用者->>CLI 主程式: 輸入查詢
+          break 當查詢為 "quit"、"/quit"、"exit" 或 "/exit" 時
+              CLI 主程式-->>使用者: 離開程式
+          end
+          alt 空白輸入
+              CLI 主程式->>CLI 主程式: 如果 (query.empty())
+              CLI 主程式-->>CLI 主程式: 繼續（新提示）
+          else 有效查詢
+              CLI 主程式->>代理: 結果 = agent.Run(query)
+              代理-->>CLI 主程式: 回傳回應
+              CLI 主程式-->>使用者: 輸出「AI > 」+ 結果
+          end
+      end
+#+end_src
+
+#+begin_src mermaid :exports none
+  sequenceDiagram
+      participant User
+      participant CLI as Main Program
+      participant Agent
+      Note over CLI,Agent: Program Initialization
+      CLI->>Agent: Create Agent agent(url, key, model_name)
+      CLI-->>User: Display "Simple Agent - Enter your query (or 'quit' to exit):"
+      loop Main Loop
+          CLI-->>User: Print "User > "
+          User->>CLI: Enter query
+          break when query is "quit", "/quit", "exit", or "/exit"
+              CLI-->>User: Exit program
+          end
+          alt Empty Input
+              CLI->>CLI: if (query.empty())
+              CLI-->>CLI: continue (new prompt)
+          else Valid Query
+              CLI->>Agent: result = agent.Run(query)
+              Agent-->>CLI: Return response
+              CLI-->>User: Print "AI > " + result
+          end
+      end
+#+end_src
+
+其中 =Agent= 是我們和 LLM 溝通的實作，我們會將他抽到 =agent.cpp= 裡面，因此在主程式是不需要介意他的存在，只要知道每一次收到資料，都會透過 =agent.Run= 去讓 agent 將資料送到遠端就好。
+
+#+begin_quote
+注意:
+我們是 chat (聊天), 聊天就是要有來有往，不可以來來來或是往往往，因此我們會等 agent.Run 完成後才收 user 的輸入，就是這樣的概念
+#+end_quote
+
+** 端點與模組指定
+
+在開始聊天程式撰寫之前，我們需要獲得 LLM 端點的 =URL= 以及 =KEY= 和 =MODEL= ，因此我們會先這樣用環境變數來指定這些資訊，而不是寫死，這是為了方便切換模組或是端點進行驗證
+
+其中 =API_URL= 通常會是 =http://URL/v1= 的格式，但是實際上使用 chat 時候，目標端點會是 =http://URL/v1/chat/completions= ，所以我們會做一點轉換
+
+#+begin_src cpp
+  const char* api_url = std::getenv("API_URL");
+  const char* api_key = std::getenv("API_KEY");
+  const char* model = std::getenv("MODEL");
+
+  if (!api_url || !api_key || !model) {
+    std::cerr << "Please set API_URL, API_KEY, and MODEL environment variables"
+              << std::endl;
+    return -1;
+  }
+
+  std::string url, key, model_name;
+
+  url = std::string(api_url) + "/chat/completions";
+  key = api_key;
+  model_name = model;
+#+end_src
+
+這樣我們最後執行程式時，就可以這樣提供端點的資訊，這邊以 [[openrouter]] 並使用 [[https://openrouter.ai/openrouter/free][openrouter/free]] 這個免費的模型作為範例:
+
+#+begin_src bash
+  API_KEY="$OPENROUTER_API_KEY" API_URL="https://openrouter.ai/api/v1" MODEL="openrouter/free" ./simple_agent
+#+end_src
+
+** Agent Loop
+
+知道了 =API_URL=, =API_KEY=, =MODEL= 後，我們會將它傳給 =Agent= 這個物件，接著著使用一個無窮的 while-loop 來跑我們的程式，終止條件就是有人輸入了 =quit= 等字眼
+
+#+begin_src cpp
+    Agent agent(url, key, model_name);
+
+    std::cout << "Simple Agent - Enter your query (or 'quit' to exit):"
+              << std::endl;
+
+    while (true) {
+      std::cout << "\nUser > ";
+      std::string query;
+      std::getline(std::cin, query);
+
+      if (query == "quit" || query == "/quit" || query == "exit" ||
+          query == "/exit") {
+        break;
+      }
+
+      if (query.empty()) {
+        continue;
+      }
+
+      const std::string result = agent.Run(query);
+      std::cout << "\nAI > " << result << std::endl;
+    }
+#+end_src
+
+記得嗎？ =對話就是有來有往= ，所以我們每送出去一句話，就會等待 =agent.Run= 也就是等對方將訊息送回來。
+
+* agent.cpp : Agent 的處理
+
+那我們要怎樣實作這個 Agent 呢，首先因為我們在 main.cpp 裡面是這樣呼叫 Agent 的
+
+#+begin_src cpp
+    Agent agent(url, key, model_name);
+#+end_src
+
+所以很理所當然 Agent 在建構子需要將這些東西存成變數自己使用
+
+#+begin_src cpp
+Agent::Agent(const std::string& api_url,
+             const std::string& api_key,
+             const std::string& model)
+    : api_url_(api_url), api_key_(api_key), model_(model) {}
+
+Agent::~Agent() = default;
+#+end_src
+
+** 資料的送與收
+
+
+* 範例程式碼
+
+本文的程式碼已經上線，你可以用以下命令取得，對應的 tag 為 =v0.1.0=, happy coding :)
+
+#+begin_src bash
+  git clone https://github.com/coldnew/simple-agent.git
+  cd simple-agent
+  git checkout v0.1.0
+#+end_src
