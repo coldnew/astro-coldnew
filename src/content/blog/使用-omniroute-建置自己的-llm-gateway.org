@@ -638,3 +638,4 @@ cert.pem   ext.cnf    key.pem    server.csr
 - [[https://docs.docker.com/compose/how-tos/profiles/][Using profiles with Compose | Docker Docs]]
 - https://www.reddit.com/r/codex/comments/1shzlp9/omniroute_opensource_ai_gateway_that_pools_all
 - [[https://ithelp.ithome.com.tw/articles/10393734][透過 AI Gateway 實現 LLM 治理：從 LiteLLM 統一管理入口、成本與安全]]
+- https://github.com/mnfst/awesome-free-llm-apis
