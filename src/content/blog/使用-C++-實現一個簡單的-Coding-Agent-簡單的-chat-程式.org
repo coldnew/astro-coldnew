@@ -1,5 +1,5 @@
 #+TITLE: 使用 C++ 實現一個簡單的 Coding Agent: 簡單的 chat 程式
-#+DATE: <2026-05-10 Sun 12:37>
+#+DATE: <2026-05-10 Sun 13:54>
 #+AUTHOR: coldnew
 #+EMAIL: coldnew.tw@gmail.com
 #+OPTIONS: num:nil
