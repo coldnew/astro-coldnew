@@ -364,7 +364,7 @@ coldnew@gentoo $ curl http://127.0.0.1:20128/v1/models
 | P2C               | 隨機選取 2 個節點，路由到較健康的節點。                   | 具備健康意識的智慧負載平衡                |
 | Random            | Fisher-Yates 洗牌，每次要求隨機選擇                       | 不可預測性/反指紋識別                     |
 | Weighted          | 為每個節點分配百分比權重                                  | 精細化流量塑造（70% Claude / 30% Gemini） |
-| Auto              | 6因素評分（配額、健康狀況、成本、延遲、任務配對、穩定性） | 無需人工幹預的智慧路由                    |
+| Auto              | 6因素評分（配額、健康狀況、成本、延遲、任務配對、穩定性） | 無需人工干預的智慧路由                    |
 | LKGP              | 最後已知良好供應商－堅持使用上次行之有效的供應商。        | 會話粘性/一致性                           |
 | Context Optimized | 最大化上下文視窗大小的路徑                                | 長上下文工作流程                          |
 | Context Relay     | 帳戶輪換時的優先權路由 + 會話交接摘要                     | 在供應商切換過程中保持上下文一致性        |
@@ -638,3 +638,4 @@ cert.pem   ext.cnf    key.pem    server.csr
 - [[https://docs.docker.com/compose/how-tos/profiles/][Using profiles with Compose | Docker Docs]]
 - https://www.reddit.com/r/codex/comments/1shzlp9/omniroute_opensource_ai_gateway_that_pools_all
 - [[https://ithelp.ithome.com.tw/articles/10393734][透過 AI Gateway 實現 LLM 治理：從 LiteLLM 統一管理入口、成本與安全]]
+- https://github.com/mnfst/awesome-free-llm-apis
