@@ -13,7 +13,15 @@ import Paragraph from '@yoopta/paragraph';
 import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
 import '@yoopta/themes-shadcn/variables.css';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 type PostSummary = {
   path: string;
@@ -48,6 +56,10 @@ type FormState = {
   slug: string;
 };
 
+type Mode = 'visual' | 'markdown' | 'preview';
+type FilterMode = 'all' | 'published' | 'drafts';
+type SortMode = 'updated' | 'date' | 'title';
+
 const EMPTY_FORM: FormState = {
   title: '',
   description: '',
@@ -75,6 +87,35 @@ const PLUGINS = applyTheme([
 
 const MARKS = [Bold, Italic, Strike, CodeMark, Highlight];
 
+const OK_SNIPPETS = [
+  {
+    label: 'Note',
+    value: '> [!NOTE]\n> Write the note here.\n',
+  },
+  {
+    label: 'Warning',
+    value: '> [!WARNING]\n> Describe the risk here.\n',
+  },
+  {
+    label: 'Details',
+    value:
+      '<details>\n<summary>Title</summary>\n\nHidden content.\n\n</details>\n',
+  },
+  {
+    label: 'Mermaid',
+    value: '```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```\n',
+  },
+  {
+    label: 'HTML',
+    value: '```html preview\n<div>Interactive preview</div>\n```\n',
+  },
+  {
+    label: 'Tabs',
+    value:
+      '<Tabs>\n<Tab label="One">\n\nFirst tab.\n\n</Tab>\n<Tab label="Two">\n\nSecond tab.\n\n</Tab>\n</Tabs>\n',
+  },
+];
+
 function joinList(value: unknown) {
   if (Array.isArray(value)) {
     return value.join(', ');
@@ -94,6 +135,11 @@ function splitList(value: string) {
     .split(/[,;]/)
     .map((item) => item.trim())
     .filter(Boolean);
+}
+
+function listValues(value: string[] | string) {
+  if (Array.isArray(value)) return value;
+  return value ? splitList(value) : [];
 }
 
 function slugify(value: string) {
@@ -140,6 +186,148 @@ function buildFrontmatter(form: FormState) {
   return data;
 }
 
+function formatDisplayDate(value: string | null) {
+  return value ? value.slice(0, 10) : 'No date';
+}
+
+function getPostTime(post: PostSummary, field: 'date' | 'updated') {
+  const value = field === 'updated' ? post.updatedDate || post.date : post.date;
+  return value ? new Date(value).getTime() : 0;
+}
+
+function getMarkdownStats(markdown: string) {
+  const words = markdown
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const headings = [...markdown.matchAll(/^#{1,6}\s+/gm)].length;
+  const codeBlocks = [...markdown.matchAll(/^```/gm)].length / 2;
+  const images = [...markdown.matchAll(/!\[[^\]]*]\(/g)].length;
+
+  return {
+    words: words.length,
+    chars: markdown.length,
+    headings,
+    codeBlocks: Math.floor(codeBlocks),
+    images,
+    minutes: Math.max(1, Math.ceil(words.length / 260)),
+  };
+}
+
+function renderInline(text: string) {
+  const parts = text.split(/(`[^`]+`|==[^=]+==|\*\*[^*]+\*\*)/g);
+  return parts.map((part, index) => {
+    const key = `${index}-${part}`;
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return <code key={key}>{part.slice(1, -1)}</code>;
+    }
+    if (part.startsWith('==') && part.endsWith('==')) {
+      return <mark key={key}>{part.slice(2, -2)}</mark>;
+    }
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={key}>{part.slice(2, -2)}</strong>;
+    }
+    return <Fragment key={key}>{part}</Fragment>;
+  });
+}
+
+function renderMarkdownPreview(markdown: string) {
+  const blocks: ReactNode[] = [];
+  const lines = markdown.split('\n');
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    if (!line.trim()) {
+      i += 1;
+      continue;
+    }
+
+    const fence = line.match(/^```(\S+)?\s*(.*)$/);
+    if (fence) {
+      const lang = [fence[1], fence[2]].filter(Boolean).join(' ');
+      const code: string[] = [];
+      i += 1;
+      while (i < lines.length && !lines[i].startsWith('```')) {
+        code.push(lines[i]);
+        i += 1;
+      }
+      i += 1;
+      blocks.push(
+        <figure className="cms-preview-code" key={blocks.length}>
+          {lang && <figcaption>{lang}</figcaption>}
+          <pre>
+            <code>{code.join('\n')}</code>
+          </pre>
+        </figure>
+      );
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,6})\s+(.+)$/);
+    if (heading) {
+      const level = Math.min(heading[1].length, 3);
+      const Tag = `h${level}` as 'h1' | 'h2' | 'h3';
+      blocks.push(<Tag key={blocks.length}>{renderInline(heading[2])}</Tag>);
+      i += 1;
+      continue;
+    }
+
+    const callout = line.match(/^>\s*\[!(\w+)]\s*(.*)$/);
+    if (callout) {
+      const content: string[] = [callout[2]].filter(Boolean);
+      i += 1;
+      while (i < lines.length && lines[i].startsWith('>')) {
+        content.push(lines[i].replace(/^>\s?/, ''));
+        i += 1;
+      }
+      blocks.push(
+        <aside className="cms-preview-callout" key={blocks.length}>
+          <strong>{callout[1]}</strong>
+          <p>{renderInline(content.join(' '))}</p>
+        </aside>
+      );
+      continue;
+    }
+
+    if (/^[-*]\s+/.test(line)) {
+      const items: string[] = [];
+      while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^[-*]\s+/, ''));
+        i += 1;
+      }
+      blocks.push(
+        <ul key={blocks.length}>
+          {items.map((item) => (
+            <li key={item}>{renderInline(item)}</li>
+          ))}
+        </ul>
+      );
+      continue;
+    }
+
+    const paragraph: string[] = [line];
+    i += 1;
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !lines[i].startsWith('#') &&
+      !lines[i].startsWith('```') &&
+      !lines[i].startsWith('>') &&
+      !/^[-*]\s+/.test(lines[i])
+    ) {
+      paragraph.push(lines[i]);
+      i += 1;
+    }
+    blocks.push(<p key={blocks.length}>{renderInline(paragraph.join(' '))}</p>);
+  }
+
+  return blocks;
+}
+
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
   const payload = await response.json();
@@ -156,16 +344,62 @@ export function CmsApp() {
     () => createYooptaEditor({ plugins: PLUGINS, marks: MARKS }),
     []
   );
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const syncingEditor = useRef(false);
   const [posts, setPosts] = useState<PostSummary[]>([]);
   const [selectedPath, setSelectedPath] = useState<string>('');
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [markdown, setMarkdown] = useState('');
-  const [mode, setMode] = useState<'visual' | 'markdown'>('visual');
+  const [mode, setMode] = useState<Mode>('visual');
   const [status, setStatus] = useState('Loading posts...');
   const [error, setError] = useState('');
   const [dirty, setDirty] = useState(false);
   const [previewUrl, setPreviewUrl] = useState('');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<FilterMode>('all');
+  const [sort, setSort] = useState<SortMode>('updated');
+
+  const selectedPost = posts.find((post) => post.path === selectedPath);
+  const stats = useMemo(() => getMarkdownStats(markdown), [markdown]);
+  const allTags = useMemo(
+    () =>
+      [...new Set(posts.flatMap((post) => listValues(post.tags)))].sort(
+        (a, b) => a.localeCompare(b)
+      ),
+    [posts]
+  );
+  const allCategories = useMemo(
+    () =>
+      [...new Set(posts.flatMap((post) => listValues(post.category)))].sort(
+        (a, b) => a.localeCompare(b)
+      ),
+    [posts]
+  );
+  const filteredPosts = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    return posts
+      .filter((post) => {
+        if (filter === 'published' && !post.published) return false;
+        if (filter === 'drafts' && post.published) return false;
+        if (!search) return true;
+        return [
+          post.title,
+          post.path,
+          post.description,
+          ...listValues(post.tags),
+          ...listValues(post.category),
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(search);
+      })
+      .sort((a, b) => {
+        if (sort === 'title') return a.title.localeCompare(b.title);
+        if (sort === 'date')
+          return getPostTime(b, 'date') - getPostTime(a, 'date');
+        return getPostTime(b, 'updated') - getPostTime(a, 'updated');
+      });
+  }, [filter, posts, query, sort]);
 
   const loadPosts = useCallback(async () => {
     const payload = await fetchJson<{ posts: PostSummary[] }>('/api/cms/posts');
@@ -221,10 +455,10 @@ export function CmsApp() {
     };
     setSelectedPath('');
     setForm(nextForm);
-    setMarkdown('Start writing here.\n');
+    setMarkdown('# New Post\n\nStart writing here.\n');
     setPreviewUrl('');
     setDirty(true);
-    loadIntoEditor('Start writing here.\n');
+    loadIntoEditor('# New Post\n\nStart writing here.\n');
     setStatus('New draft');
   };
 
@@ -261,6 +495,35 @@ export function CmsApp() {
     setDirty(true);
   };
 
+  const updateMarkdown = (value: string) => {
+    setMarkdown(value);
+    setDirty(true);
+  };
+
+  const insertSnippet = (value: string) => {
+    const textarea = textareaRef.current;
+    const prefix =
+      markdown.endsWith('\n') || markdown.length === 0 ? '' : '\n\n';
+    if (!textarea) {
+      updateMarkdown(`${markdown}${prefix}${value}`);
+      setMode('markdown');
+      return;
+    }
+
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const next = `${markdown.slice(0, start)}${prefix}${value}${markdown.slice(end)}`;
+    updateMarkdown(next);
+    setMode('markdown');
+    requestAnimationFrame(() => {
+      textarea.focus();
+      textarea.setSelectionRange(
+        start + prefix.length,
+        start + prefix.length + value.length
+      );
+    });
+  };
+
   const onEditorChange = (value: YooptaContentValue) => {
     if (syncingEditor.current) return;
 
@@ -278,14 +541,45 @@ export function CmsApp() {
         <div className="cms-sidebar-header">
           <div>
             <h1>CMS</h1>
-            <p>src/content/blog</p>
+            <p>{posts.length} posts in src/content/blog</p>
           </div>
           <button type="button" onClick={newPost}>
             New
           </button>
         </div>
+
+        <div className="cms-sidebar-controls">
+          <input
+            aria-label="Search posts"
+            placeholder="Search title, tag, path..."
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <div className="cms-segmented">
+            {(['all', 'published', 'drafts'] as FilterMode[]).map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={filter === item ? 'active' : ''}
+                onClick={() => setFilter(item)}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+          <select
+            aria-label="Sort posts"
+            value={sort}
+            onChange={(event) => setSort(event.target.value as SortMode)}
+          >
+            <option value="updated">Recently updated</option>
+            <option value="date">Newest date</option>
+            <option value="title">Title A-Z</option>
+          </select>
+        </div>
+
         <div className="cms-post-list">
-          {posts.map((post) => (
+          {filteredPosts.map((post) => (
             <button
               key={post.path}
               type="button"
@@ -294,6 +588,10 @@ export function CmsApp() {
             >
               <span>{post.title}</span>
               <small>{post.path}</small>
+              <em>
+                {formatDisplayDate(post.date)} ·{' '}
+                {post.published ? 'published' : 'draft'}
+              </em>
             </button>
           ))}
         </div>
@@ -326,8 +624,33 @@ export function CmsApp() {
 
         {error && <div className="cms-error">{error}</div>}
 
+        <section className="cms-dashboard">
+          <div>
+            <span>Status</span>
+            <strong>{form.published ? 'Published' : 'Draft'}</strong>
+          </div>
+          <div>
+            <span>Reading</span>
+            <strong>{stats.minutes} min</strong>
+          </div>
+          <div>
+            <span>Words</span>
+            <strong>{stats.words}</strong>
+          </div>
+          <div>
+            <span>Blocks</span>
+            <strong>
+              {stats.headings} headings · {stats.codeBlocks} code
+            </strong>
+          </div>
+          <div>
+            <span>File</span>
+            <strong>{selectedPost?.path ?? 'New draft'}</strong>
+          </div>
+        </section>
+
         <section className="cms-form">
-          <label>
+          <label className="wide">
             <span>Title</span>
             <input
               value={form.title}
@@ -347,6 +670,14 @@ export function CmsApp() {
               disabled={Boolean(selectedPath)}
             />
           </label>
+          <label>
+            <span>Date</span>
+            <input
+              type="date"
+              value={form.date}
+              onChange={(event) => updateForm('date', event.target.value)}
+            />
+          </label>
           <label className="wide">
             <span>Description</span>
             <input
@@ -354,14 +685,6 @@ export function CmsApp() {
               onChange={(event) =>
                 updateForm('description', event.target.value)
               }
-            />
-          </label>
-          <label>
-            <span>Date</span>
-            <input
-              type="date"
-              value={form.date}
-              onChange={(event) => updateForm('date', event.target.value)}
             />
           </label>
           <label>
@@ -377,6 +700,7 @@ export function CmsApp() {
           <label>
             <span>Category</span>
             <input
+              list="cms-categories"
               value={form.category}
               onChange={(event) => updateForm('category', event.target.value)}
             />
@@ -384,6 +708,7 @@ export function CmsApp() {
           <label>
             <span>Tags</span>
             <input
+              list="cms-tags"
               value={form.tags}
               onChange={(event) => updateForm('tags', event.target.value)}
             />
@@ -398,24 +723,47 @@ export function CmsApp() {
             />
             <span>Published</span>
           </label>
+          <datalist id="cms-tags">
+            {allTags.map((tag) => (
+              <option key={tag} value={tag} />
+            ))}
+          </datalist>
+          <datalist id="cms-categories">
+            {allCategories.map((category) => (
+              <option key={category} value={category} />
+            ))}
+          </datalist>
         </section>
 
         <section className="cms-editor-panel">
-          <div className="cms-tabs">
-            <button
-              type="button"
-              className={mode === 'visual' ? 'active' : ''}
-              onClick={() => setMode('visual')}
-            >
-              Yoopta
-            </button>
-            <button
-              type="button"
-              className={mode === 'markdown' ? 'active' : ''}
-              onClick={() => setMode('markdown')}
-            >
-              OpenKnowledge Markdown
-            </button>
+          <div className="cms-editor-header">
+            <div className="cms-tabs">
+              {(['visual', 'markdown', 'preview'] as Mode[]).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  className={mode === item ? 'active' : ''}
+                  onClick={() => setMode(item)}
+                >
+                  {item === 'visual'
+                    ? 'Yoopta'
+                    : item === 'markdown'
+                      ? 'OpenKnowledge Markdown'
+                      : 'Preview'}
+                </button>
+              ))}
+            </div>
+            <div className="cms-snippets">
+              {OK_SNIPPETS.map((snippet) => (
+                <button
+                  key={snippet.label}
+                  type="button"
+                  onClick={() => insertSnippet(snippet.value)}
+                >
+                  {snippet.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div
@@ -426,7 +774,7 @@ export function CmsApp() {
               autoFocus
               placeholder="Type / for blocks"
               onChange={onEditorChange}
-              style={{ width: '100%', minHeight: 520 }}
+              style={{ width: '100%', minHeight: 560 }}
             />
           </div>
 
@@ -435,14 +783,17 @@ export function CmsApp() {
               mode === 'markdown' ? 'cms-markdown visible' : 'cms-markdown'
             }
           >
-            <textarea
-              value={markdown}
-              spellCheck={false}
-              onChange={(event) => {
-                setMarkdown(event.target.value);
-                setDirty(true);
-              }}
-            />
+            <div className="cms-markdown-grid">
+              <textarea
+                ref={textareaRef}
+                value={markdown}
+                spellCheck={false}
+                onChange={(event) => updateMarkdown(event.target.value)}
+              />
+              <div className="cms-preview">
+                {renderMarkdownPreview(markdown)}
+              </div>
+            </div>
             <div className="cms-ok-help">
               <strong>OpenKnowledge syntax</strong>
               <span>Callout: {`> [!NOTE]`}</span>
@@ -457,6 +808,14 @@ export function CmsApp() {
               </span>
               <span>Tabs: {`<Tabs><Tab label="...">...</Tab></Tabs>`}</span>
             </div>
+          </div>
+
+          <div
+            className={
+              mode === 'preview' ? 'cms-preview visible' : 'cms-preview'
+            }
+          >
+            {renderMarkdownPreview(markdown)}
           </div>
         </section>
       </main>

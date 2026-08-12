@@ -32,17 +32,6 @@ const blog = defineCollection({
       .passthrough(),
 });
 
-const frameworks = defineCollection({
-  loader: glob({
-    base: './src/content/frameworks',
-    pattern: '**/*.{md,mdx}',
-  }),
-  schema: z.object({
-    title: z.string().optional(),
-    description: z.string().optional(),
-  }),
-});
-
 const drafts = defineCollection({
   loader: glob({ base: './src/content/drafts', pattern: '**/*.{md,mdx}' }),
   schema: ({ image }) =>
@@ -55,4 +44,4 @@ const drafts = defineCollection({
     }),
 });
 
-export const collections = { blog, frameworks, drafts };
+export const collections = { blog, drafts };
