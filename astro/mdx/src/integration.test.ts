@@ -118,6 +118,46 @@ const x = 1;
     expect(result[2].slug).toBe('test-demo');
   });
 
+  it('should use link text for linked headings', () => {
+    const markdown = `# Resources
+
+## [Transformer Explainer](https://poloclub.github.io/transformer-explainer/)
+
+## [Rate Limiting 演算法視覺化](https://smudge.ai/blog/ratelimit-algorithms)`;
+
+    const result = extractHeadingsFromMarkdown(markdown);
+
+    expect(result).toEqual([
+      { depth: 1, slug: 'resources', text: 'Resources' },
+      {
+        depth: 2,
+        slug: 'transformer-explainer',
+        text: 'Transformer Explainer',
+      },
+      {
+        depth: 2,
+        slug: 'rate-limiting-演算法視覺化',
+        text: 'Rate Limiting 演算法視覺化',
+      },
+    ]);
+  });
+
+  it('should make duplicate heading slugs unique', () => {
+    const markdown = `# Section
+
+## Example
+
+## Example`;
+
+    const result = extractHeadingsFromMarkdown(markdown);
+
+    expect(result.map((heading) => heading.slug)).toEqual([
+      'section',
+      'example',
+      'example-1',
+    ]);
+  });
+
   it('should handle heading depth up to 6', () => {
     const markdown = `# H1
 ## H2

@@ -249,7 +249,7 @@ function Toc({ items }: { items: TocItem[] }) {
           >
             <a
               href={item.url}
-              className="text-fd-muted-foreground transition-colors hover:text-fd-foreground"
+              className="block leading-5 text-fd-muted-foreground transition-colors [overflow-wrap:anywhere] hover:text-fd-foreground"
             >
               {item.title}
             </a>

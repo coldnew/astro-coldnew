@@ -43,13 +43,13 @@ export function CodeBlock({
           ? 'bg-fd-secondary -mx-px -mb-px last:rounded-b-xl'
           : 'my-4 bg-fd-card rounded-xl',
         keepBackground && 'bg-(--shiki-light-bg) dark:bg-(--shiki-dark-bg)',
-        'shiki relative border shadow-sm not-prose overflow-hidden text-sm',
+        'shiki relative overflow-hidden border border-fd-border text-sm shadow-sm not-prose',
       ]
         .filter(Boolean)
         .join(' ')}
     >
       {title ? (
-        <div className="flex text-fd-muted-foreground items-center gap-2 h-9.5 border-b px-4">
+        <div className="flex h-9.5 items-center gap-2 border-b border-fd-border px-4 text-fd-muted-foreground">
           {typeof icon === 'string' ? (
             <div
               className="[&_svg]:size-3.5"
@@ -68,7 +68,7 @@ export function CodeBlock({
         </div>
       ) : (
         allowCopy && (
-          <div className="absolute top-3 right-2 z-2 backdrop-blur-lg rounded-lg text-fd-muted-foreground">
+          <div className="absolute right-2 top-3 z-2 rounded-lg text-fd-muted-foreground backdrop-blur-lg">
             <CopyButton />
           </div>
         )

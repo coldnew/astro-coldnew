@@ -1,18 +1,8 @@
 import { createElement } from 'react';
 import ReactDOM from 'react-dom/server';
 
-async function check(
-  Component: any,
-  props: any,
-  { default: children = null }: any = {}
-) {
-  if (typeof Component !== 'function') return false;
-  try {
-    const result = await Component({ ...props, children });
-    return result !== null && result !== undefined;
-  } catch {
-    return false;
-  }
+async function check(Component: any, _props: any, _slots: any = {}) {
+  return typeof Component === 'function' || typeof Component === 'object';
 }
 
 async function renderToStaticMarkup(

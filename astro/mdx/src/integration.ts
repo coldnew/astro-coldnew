@@ -20,10 +20,26 @@ export type Heading = {
   text: string;
 };
 
+function slugifyHeading(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\u4e00-\u9fa5\s-]/g, '')
+    .replace(/\s+/g, '-');
+}
+
+function stripMarkdownHeadingText(text: string): string {
+  return text
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[`*_~]/g, '')
+    .trim();
+}
+
 export function extractHeadingsFromMarkdown(markdown: string): Heading[] {
   const headings: Heading[] = [];
   const lines = markdown.split('\n');
   let inCodeBlock = false;
+  const slugCounts = new Map<string, number>();
 
   for (const line of lines) {
     if (line.startsWith('```')) {
@@ -36,16 +52,58 @@ export function extractHeadingsFromMarkdown(markdown: string): Heading[] {
     const match = line.match(/^(#{1,6})\s+(.+)$/);
     if (match) {
       const depth = match[1].length;
-      const text = match[2].trim();
-      const slug = text
-        .toLowerCase()
-        .replace(/[^a-z0-9\u4e00-\u9fa5\s-]/g, '')
-        .replace(/\s+/g, '-');
+      const text = stripMarkdownHeadingText(match[2]);
+      const baseSlug = slugifyHeading(text);
+      const count = slugCounts.get(baseSlug) ?? 0;
+      slugCounts.set(baseSlug, count + 1);
+      const slug = count === 0 ? baseSlug : `${baseSlug}-${count}`;
       headings.push({ depth, slug, text });
     }
   }
 
   return headings;
+}
+
+function getElementText(node: any): string {
+  if (node.type === 'text') {
+    return node.value ?? '';
+  }
+
+  if (!Array.isArray(node.children)) {
+    return '';
+  }
+
+  return node.children.map(getElementText).join('');
+}
+
+function rehypeHeadingIds() {
+  return (tree: any) => {
+    const slugCounts = new Map<string, number>();
+
+    function visit(node: any) {
+      if (
+        node.type === 'element' &&
+        /^h[1-6]$/.test(node.tagName) &&
+        !node.properties?.id
+      ) {
+        const baseSlug = slugifyHeading(getElementText(node).trim());
+        if (baseSlug) {
+          const count = slugCounts.get(baseSlug) ?? 0;
+          slugCounts.set(baseSlug, count + 1);
+          node.properties = {
+            ...node.properties,
+            id: count === 0 ? baseSlug : `${baseSlug}-${count}`,
+          };
+        }
+      }
+
+      if (Array.isArray(node.children)) {
+        node.children.forEach(visit);
+      }
+    }
+
+    visit(tree);
+  };
 }
 
 export function extractExcerpt(content: string): {
@@ -100,7 +158,10 @@ export function astroMdx(options: AstroMdxOptions = {}): AstroIntegration {
   }
 
   function getRehypePlugins(opts: AstroMdxOptions): any[] {
-    const plugins: any[] = [[rehypeRaw, { passThrough: nodeTypes }]];
+    const plugins: any[] = [
+      [rehypeRaw, { passThrough: nodeTypes }],
+      rehypeHeadingIds,
+    ];
     if (opts.rehypePlugins) {
       plugins.push(...opts.rehypePlugins);
     }
