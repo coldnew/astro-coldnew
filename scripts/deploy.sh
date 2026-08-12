@@ -37,17 +37,19 @@ echo "Syncing dist to deploy repo (non-destructive)..."
 rsync -avr --exclude '.git/' "$DIST_DIR/" "$TARGET_DIR/"
 
 echo "Verifying referenced _astro assets exist after sync..."
-mapfile -t referenced_assets < <(
-  rg --no-filename --only-matching "/_astro/[^\"' ]+\\.js" "$DIST_DIR" --glob '*.html' | sort -u || true
-)
+referenced_assets_file="$(mktemp)"
+rg --no-filename --only-matching "/_astro/[^\"' ]+\\.js" "$DIST_DIR" --glob '*.html' \
+  | sort -u > "$referenced_assets_file" || true
 
-for asset in "${referenced_assets[@]}"; do
+while IFS= read -r asset; do
   rel_asset="${asset#/}"
   if [[ ! -f "$TARGET_DIR/$rel_asset" ]]; then
     echo "Error: missing deployed asset: $TARGET_DIR/$rel_asset" >&2
+    rm -f "$referenced_assets_file"
     exit 1
   fi
-done
+done < "$referenced_assets_file"
+rm -f "$referenced_assets_file"
 
 if git -C "$TARGET_DIR" diff --quiet --cached && git -C "$TARGET_DIR" diff --quiet; then
   echo "No deploy changes detected."
@@ -66,10 +68,8 @@ source_commit_short="$(git -C "$ROOT_DIR" rev-parse --short HEAD)"
 source_subject="$(git -C "$ROOT_DIR" log -1 --pretty=%s)"
 deployed_at="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 
-# remove some
-git -C "$TARGET_DIR" rm -rf "drafts"
-git -C "$TARGET_DIR" rm -rf "frameworks"
-git -C "$TARGET_DIR" rm -rf "fumadocs"
+# Remove unpublished sections if they exist in the deploy repo.
+git -C "$TARGET_DIR" rm -rf --ignore-unmatch "drafts" "frameworks" "fumadocs"
 
 git -C "$TARGET_DIR" commit \
   -m "chore: deploy site (${source_commit_short})" \
