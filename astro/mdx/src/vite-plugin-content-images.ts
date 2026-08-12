@@ -51,6 +51,24 @@ export function vitePluginContentImages(): Plugin {
     return ASSET_EXTENSIONS.includes(ext);
   };
 
+  const isUnpublishedContentRoot = (dir: string): boolean => {
+    const metaPath = path.join(dir, 'meta.json');
+
+    if (!fs.existsSync(metaPath)) {
+      return false;
+    }
+
+    try {
+      const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as {
+        published?: boolean;
+      };
+
+      return meta.published === false;
+    } catch {
+      return false;
+    }
+  };
+
   const copyAssetToDist = (sourcePath: string) => {
     const relativePath = path.relative(contentDir, sourcePath);
     const destPath = path.join(outDir, relativePath);
@@ -79,6 +97,10 @@ export function vitePluginContentImages(): Plugin {
         const stat = fs.statSync(filePath);
 
         if (stat.isDirectory()) {
+          if (isUnpublishedContentRoot(filePath)) {
+            continue;
+          }
+
           walkDir(filePath);
         } else if (isAssetFile(filePath)) {
           copyAssetToDist(filePath);

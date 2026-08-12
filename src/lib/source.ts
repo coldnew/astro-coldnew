@@ -1,13 +1,13 @@
 import { getCollection } from 'astro:content';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Source } from 'fumadocs-core/source';
-import { loader } from 'fumadocs-core/source';
+
+type LayoutType = 'docs' | 'home' | 'notebook' | 'flux';
 
 interface MetaConfig {
   title: string;
   description?: string;
-  layoutType?: 'docs' | 'home' | 'notebook' | 'flux';
+  layoutType?: LayoutType;
   icon?: string;
   published?: boolean;
   pages?: (
@@ -20,8 +20,85 @@ interface MetaConfig {
   root?: boolean;
 }
 
+export type PageTreeNode = {
+  type: 'folder' | 'page' | 'separator';
+  name?: string;
+  title?: string;
+  url?: string;
+  description?: string;
+  icon?: string;
+  external?: boolean;
+  children?: PageTreeNode[];
+};
+
+export type PageTree = {
+  name: string;
+  children: PageTreeNode[];
+  files: PageTreeNode[];
+};
+
+type ContentEntry = {
+  id: string;
+  filePath?: string;
+  data?: {
+    title?: string;
+    description?: string;
+    date?: Date | string;
+    updatedDate?: Date | string;
+  };
+};
+
+type SectionContext = {
+  dir: string;
+  meta: MetaConfig;
+  pagesById: Map<string, ContentEntry>;
+  consumed: Set<string>;
+  root: boolean;
+};
+
+function isPublished(meta: MetaConfig | null) {
+  const isDev = process.env.NODE_ENV === 'development';
+  return meta?.published === true || isDev;
+}
+
+function isSeparator(value: string) {
+  return value.startsWith('---') && value.endsWith('---') && value.length > 6;
+}
+
+function separatorTitle(value: string) {
+  return value.replace(/^-+|-+$/g, '').trim();
+}
+
+function pageUrl(dir: string, id: string) {
+  if (id === 'index') {
+    return `/${dir}`;
+  }
+  if (id.endsWith('/index')) {
+    return `/${dir}/${id.replace(/\/index$/, '')}`;
+  }
+  return `/${dir}/${id}`;
+}
+
+function pageSortKey(entry: ContentEntry) {
+  const date = entry.data?.updatedDate ?? entry.data?.date;
+  return date ? new Date(date).getTime() : 0;
+}
+
+function sortPages(entries: ContentEntry[], root: boolean) {
+  return [...entries].sort((a, b) => {
+    const dateDiff = pageSortKey(b) - pageSortKey(a);
+    if (dateDiff !== 0) {
+      return dateDiff;
+    }
+    if (root) {
+      return a.id.localeCompare(b.id);
+    }
+    return a.id.localeCompare(b.id);
+  });
+}
+
 /**
- * Load meta.json from a content directory
+ * Load meta.json from a content directory.
  */
 function loadMeta(contentDir: string): MetaConfig | null {
   const metaPath = path.join(
@@ -42,7 +119,7 @@ function loadMeta(contentDir: string): MetaConfig | null {
 }
 
 /**
- * Get all content directories that have meta.json
+ * Get all content directories that have meta.json.
  */
 export function getContentDirectories(): string[] {
   const contentPath = path.join(process.cwd(), 'src/content');
@@ -61,179 +138,210 @@ export function getContentDirectories(): string[] {
   }
 }
 
-/**
- * Recursively find all meta.json files in a directory
- */
-function findAllMetaFiles(baseDir: string, relativePath = ''): string[] {
-  const results: string[] = [];
-  const fullPath = path.join(baseDir, relativePath);
-
-  try {
-    const entries = fs.readdirSync(fullPath, { withFileTypes: true });
-
-    for (const entry of entries) {
-      if (entry.isDirectory()) {
-        const subPath = relativePath
-          ? `${relativePath}/${entry.name}`
-          : entry.name;
-        const metaPath = path.join(fullPath, entry.name, 'meta.json');
-
-        if (fs.existsSync(metaPath)) {
-          results.push(subPath);
-        }
-
-        // Recursively search subdirectories
-        results.push(...findAllMetaFiles(baseDir, subPath));
-      }
-    }
-  } catch (_error) {
-    // Ignore errors
-  }
-
-  return results;
+function createPageNode(dir: string, page: ContentEntry): PageTreeNode {
+  return {
+    type: 'page',
+    name: page.id,
+    title: page.data?.title || page.id,
+    description: page.data?.description,
+    url: pageUrl(dir, page.id),
+  };
 }
 
-/**
- * Create a unified source from all content directories with meta.json
- */
-async function createUnifiedSource(): Promise<Source> {
-  const out: Source = {
-    files: [],
-  };
+function takePage(ctx: SectionContext, id: string): PageTreeNode | null {
+  const page = ctx.pagesById.get(id);
+  if (!page) {
+    return null;
+  }
+  ctx.consumed.add(id);
+  return createPageNode(ctx.dir, page);
+}
 
+function takeFolder(
+  ctx: SectionContext,
+  folderId: string
+): PageTreeNode | null {
+  const subMeta = loadMeta(`${ctx.dir}/${folderId}`);
+  const childEntries = [...ctx.pagesById.values()].filter((page) =>
+    page.id.startsWith(`${folderId}/`)
+  );
+
+  if (!subMeta && childEntries.length === 0) {
+    return null;
+  }
+
+  const childCtx: SectionContext = {
+    ...ctx,
+    meta: subMeta ?? { title: folderId, pages: ['...'] },
+    consumed: new Set<string>(),
+    root: false,
+  };
+  const children = buildNodes(childCtx, `${folderId}/`);
+
+  for (const childId of childCtx.consumed) {
+    ctx.consumed.add(childId);
+  }
+
+  return {
+    type: 'folder',
+    name: folderId,
+    title: subMeta?.title ?? folderId,
+    description: subMeta?.description,
+    icon: subMeta?.icon,
+    url: pageUrl(ctx.dir, `${folderId}/index`),
+    children,
+  };
+}
+
+function takeWildcard(ctx: SectionContext, prefix = ''): PageTreeNode[] {
+  const entries = sortPages(
+    [...ctx.pagesById.values()].filter((page) => {
+      if (ctx.consumed.has(page.id)) {
+        return false;
+      }
+      if (ctx.root && (page.id === 'index' || page.id.endsWith('/index'))) {
+        return false;
+      }
+      return prefix ? page.id.startsWith(prefix) : true;
+    }),
+    ctx.root
+  );
+
+  return entries.map((page) => {
+    ctx.consumed.add(page.id);
+    return createPageNode(ctx.dir, page);
+  });
+}
+
+function buildNodes(ctx: SectionContext, prefix = ''): PageTreeNode[] {
+  const nodes: PageTreeNode[] = [];
+  const patterns = ctx.meta.pages?.length ? ctx.meta.pages : ['...'];
+
+  for (const pattern of patterns) {
+    if (typeof pattern !== 'string') {
+      if ('link' in pattern) {
+        nodes.push({
+          type: 'page',
+          name: pattern.label,
+          title: pattern.label,
+          icon: pattern.icon,
+          url: pattern.link,
+          external: pattern.external,
+        });
+      }
+      continue;
+    }
+
+    if (isSeparator(pattern)) {
+      nodes.push({
+        type: 'separator',
+        name: separatorTitle(pattern),
+        title: separatorTitle(pattern),
+      });
+      continue;
+    }
+
+    if (pattern === '...' || pattern === '*') {
+      nodes.push(...takeWildcard(ctx, prefix));
+      continue;
+    }
+
+    if (pattern.startsWith('*.')) {
+      const ext = pattern.slice(1);
+      const matches = sortPages(
+        [...ctx.pagesById.values()].filter(
+          (page) =>
+            !ctx.consumed.has(page.id) &&
+            page.id.startsWith(prefix) &&
+            page.filePath?.endsWith(ext)
+        ),
+        ctx.root
+      );
+      for (const page of matches) {
+        ctx.consumed.add(page.id);
+        nodes.push(createPageNode(ctx.dir, page));
+      }
+      continue;
+    }
+
+    const id = prefix ? `${prefix}${pattern}` : pattern;
+    const pageNode = takePage(ctx, id);
+    if (pageNode) {
+      nodes.push(pageNode);
+      continue;
+    }
+
+    const folderNode = takeFolder(ctx, id);
+    if (folderNode) {
+      nodes.push(folderNode);
+    }
+  }
+
+  return nodes;
+}
+
+async function createPageTree(): Promise<PageTree> {
+  const children: PageTreeNode[] = [];
   const directories = getContentDirectories();
 
   for (const dir of directories) {
     const meta = loadMeta(dir);
-    if (!meta) continue;
-
-    // Check if published is false (only affects production build)
-    const isDev = process.env.NODE_ENV === 'development';
-    // Default is false - must explicitly set published: true to build
-    if (meta.published !== true && !isDev) {
-      console.log(`[source] Skipping unpublished directory: ${dir}`);
+    if (!meta || !isPublished(meta)) {
+      if (meta) {
+        console.log(`[source] Skipping unpublished directory: ${dir}`);
+      }
       continue;
     }
 
     try {
-      // Use getCollection dynamically for any collection
-      const pages = await getCollection(dir as any);
+      const pages = (await getCollection(dir as never)) as ContentEntry[];
+      const pagesById = new Map(pages.map((page) => [page.id, page]));
+      const ctx: SectionContext = {
+        dir,
+        meta,
+        pagesById,
+        consumed: new Set<string>(),
+        root: meta.root === true,
+      };
 
-      // Add a meta entry for this section
-      out.files.push({
-        type: 'meta',
-        path: `${dir}/meta.json`,
-        data: {
-          title: meta.title,
-          description: meta.description,
-          icon: meta.icon,
-          pages: meta.pages as string[] | undefined, // Include pages array for separator processing
-        },
+      children.push({
+        type: 'folder',
+        name: dir,
+        title: meta.title,
+        description: meta.description,
+        icon: meta.icon,
+        url: `/${dir}`,
+        children: buildNodes(ctx),
       });
-
-      // Find and add meta entries for subdirectories
-      const contentPath = path.join(process.cwd(), 'src/content', dir);
-      const subfolders = findAllMetaFiles(contentPath);
-
-      for (const subfolder of subfolders) {
-        const subMeta = loadMeta(`${dir}/${subfolder}`);
-        if (subMeta) {
-          out.files.push({
-            type: 'meta',
-            path: `${dir}/${subfolder}/meta.json`,
-            data: {
-              title: subMeta.title,
-              description: subMeta.description,
-              icon: subMeta.icon,
-              pages: subMeta.pages as string[] | undefined,
-              defaultOpen: subMeta.defaultOpen,
-              collapsible: subMeta.collapsible,
-            },
-          });
-        }
-      }
-
-      // Filter pages based on meta.pages (supports Fumadocs-style patterns)
-      const metaPages = meta.pages;
-      let filteredPages: any[];
-
-      if (!metaPages || metaPages.length === 0) {
-        // No pages specified, include all
-        filteredPages = pages;
-      } else if (metaPages.includes('*') || metaPages.includes('...')) {
-        // Wildcard: include all pages
-        filteredPages = pages;
-      } else {
-        // Filter by explicit page IDs (only process string patterns)
-        filteredPages = pages.filter((page: any) => {
-          const filePath = page.filePath || '';
-          return metaPages.some((pattern) => {
-            if (typeof pattern !== 'string') return false;
-            // Extension pattern: *.org, *.mdx, *.md
-            if (pattern.startsWith('*.')) {
-              const ext = pattern.slice(1);
-              return filePath.endsWith(ext);
-            }
-            // Exact match
-            if (page.id === pattern) return true;
-            // Folder match: if pattern is "components", include "components/accordion", etc.
-            if (page.id.startsWith(`${pattern}/`)) return true;
-            return false;
-          });
-        });
-      }
-
-      // Sort pages by date (updatedDate if available, otherwise date), newest first
-      const sortedPages = [...filteredPages].sort((a: any, b: any) => {
-        const aDate = a.data?.updatedDate ?? a.data?.date ?? new Date(0);
-        const bDate = b.data?.updatedDate ?? b.data?.date ?? new Date(0);
-        return new Date(bDate).getTime() - new Date(aDate).getTime();
-      });
-
-      // When root: true, skip index page (it becomes the root page)
-      const isRoot = meta.root === true;
-
-      for (const page of sortedPages) {
-        // Skip index page if root: true
-        if (isRoot && (page.id === 'index' || page.id.endsWith('/index'))) {
-          continue;
-        }
-
-        out.files.push({
-          type: 'page' as const,
-          path: `${dir}/${page.id}`,
-          data: {
-            title: page.data?.title || page.id,
-            description: page.data?.description,
-            // Don't inherit icon from parent meta - pages should define their own icons
-          },
-        });
-      }
     } catch (error) {
       console.warn(`Failed to load collection ${dir}:`, error);
     }
   }
 
-  return out;
+  return {
+    name: 'root',
+    children,
+    files: children,
+  };
 }
 
-export const source = loader({
-  source: await createUnifiedSource(),
-  baseUrl: '/',
-  // Don't use lucideIconsPlugin() - icons are resolved client-side in Docs.tsx via resolveIcon()
-  // This prevents React component serialization issues when passing through Astro's client:load boundary
-  plugins: [],
-});
+const pageTree = await createPageTree();
+
+export const source = {
+  getPageTree(): PageTree {
+    return pageTree;
+  },
+};
 
 /**
- * Get meta config for a specific content directory
+ * Get meta config for a specific content directory.
  */
 export function getMetaConfig(contentDir: string): MetaConfig | null {
   return loadMeta(contentDir);
 }
 
 /**
- * Get all meta configs
+ * Get all meta configs.
  */
 export function getAllMetaConfigs(): Record<string, MetaConfig> {
   const directories = getContentDirectories();
@@ -250,21 +358,13 @@ export function getAllMetaConfigs(): Record<string, MetaConfig> {
 }
 
 /**
- * Generate sidebar tabs from meta.json files
+ * Generate sidebar tabs from meta.json files.
  */
 export function getSidebarTabs() {
   const directories = getContentDirectories();
-  const isDev = process.env.NODE_ENV === 'development';
 
   return directories
-    .filter((dir) => {
-      const meta = loadMeta(dir);
-      // Filter out unpublished directories in production
-      if (meta?.published !== true && !isDev) {
-        return false;
-      }
-      return true;
-    })
+    .filter((dir) => isPublished(loadMeta(dir)))
     .map((dir) => {
       const meta = loadMeta(dir);
       return {
@@ -276,26 +376,16 @@ export function getSidebarTabs() {
     });
 }
 
-/**
- * Get the Fumadocs layout type for a content directory
- * Maps meta.json layoutType to actual Fumadocs layout
- */
-export function getLayoutType(
-  contentDir: string
-): 'docs' | 'home' | 'notebook' | 'flux' {
+export function getLayoutType(contentDir: string): LayoutType {
   const meta = loadMeta(contentDir);
   return meta?.layoutType || 'docs';
 }
 
-/**
- * Get the Astro layout component name for a content directory
- * Derived from layoutType
- */
 export function getAstroLayout(contentDir: string): string {
   const meta = loadMeta(contentDir);
   const layoutType = meta?.layoutType || 'docs';
 
-  const layoutMap: Record<string, string> = {
+  const layoutMap: Record<LayoutType, string> = {
     docs: 'DocsLayout',
     home: 'HomeLayout',
     notebook: 'NotebookLayout',

@@ -34,8 +34,6 @@
     "astro-compress": "^2.4.1",
     "astro-pagefind": "^1.8.6",
     "es-module-lexer": "^2.0.0",
-    "fumadocs-core": "^16.8.2",
-    "fumadocs-ui": "^16.8.2",
     "gray-matter": "^4.0.3",
     "html-to-jsx-transform": "^1.2.1",
     "lucide-react": "^1.8.0",
@@ -61,6 +59,7 @@
     "pagefind": "^1.5.2",
     "playwright": "^1.59.1",
     "postcss": "^8.5.10",
+    "tsx": "^4.23.12",
     "vitest": "^4.1.5"
   }
 }

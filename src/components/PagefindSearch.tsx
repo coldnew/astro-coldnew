@@ -1,16 +1,6 @@
 'use client';
 
-import { useRouter } from 'fumadocs-core/framework';
-import {
-  SearchDialog,
-  SearchDialogClose,
-  SearchDialogContent,
-  SearchDialogHeader,
-  SearchDialogIcon,
-  SearchDialogInput,
-  SearchDialogList,
-  SearchDialogOverlay,
-} from 'fumadocs-ui/components/dialog/search';
+import { Search, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 interface PagefindResult {
@@ -48,7 +38,6 @@ export function PagefindSearchDialog({
   onOpenChange = () => {},
   links = [],
 }: PagefindSearchDialogProps) {
-  const router = useRouter();
   const [search, setSearch] = useState('');
   const [results, setResults] = useState<
     Array<{ type: 'page' | 'text'; id: string; content: string; url: string }>
@@ -56,6 +45,8 @@ export function PagefindSearchDialog({
   const [isLoading, setIsLoading] = useState(false);
   const pagefindRef = useRef<PagefindModule | null>(null);
   const pagefindLoadedRef = useRef(false);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
   const defaultItems = useMemo(
     () =>
       links.map(([name, link]) => ({
@@ -66,9 +57,6 @@ export function PagefindSearchDialog({
       })),
     [links]
   );
-
-  const searchRef = useRef(search);
-  searchRef.current = search;
 
   const runSearch = useCallback(
     async (query: string) => {
@@ -87,8 +75,8 @@ export function PagefindSearchDialog({
       try {
         const searchResult = await pf.search(query);
         const items = await Promise.all(
-          searchResult.results.slice(0, 10).flatMap(async (r) => {
-            const data = await r.data();
+          searchResult.results.slice(0, 10).flatMap(async (result) => {
+            const data = await result.data();
             const pageItem = {
               type: 'page' as const,
               id: data.url,
@@ -118,26 +106,47 @@ export function PagefindSearchDialog({
   );
 
   useEffect(() => {
-    if (open && !pagefindLoadedRef.current) {
-      const loadPagefind = async () => {
-        try {
-          const pagefindModule = (await import(
-            /* @vite-ignore */
-            '/pagefind/pagefind.js?url'.replace('?url', '').replace('?', '')
-          )) as unknown as PagefindModule;
-          await pagefindModule.init();
-          pagefindRef.current = pagefindModule;
-          pagefindLoadedRef.current = true;
-          if (searchRef.current.trim()) {
-            runSearch(searchRef.current);
-          }
-        } catch (err) {
-          console.error('Failed to load pagefind:', err);
-        }
-      };
-      loadPagefind();
+    if (!open) {
+      return;
     }
-  }, [open, runSearch]);
+
+    inputRef.current?.focus();
+
+    if (pagefindLoadedRef.current) {
+      return;
+    }
+
+    const loadPagefind = async () => {
+      try {
+        const pagefindModule = (await import(
+          /* @vite-ignore */
+          '/pagefind/pagefind.js?url'.replace('?url', '').replace('?', '')
+        )) as unknown as PagefindModule;
+        await pagefindModule.init();
+        pagefindRef.current = pagefindModule;
+        pagefindLoadedRef.current = true;
+      } catch (err) {
+        console.error('Failed to load pagefind:', err);
+      }
+    };
+
+    loadPagefind();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onOpenChange(false);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onOpenChange]);
 
   const handleSearchChange = useCallback(
     (value: string) => {
@@ -147,35 +156,67 @@ export function PagefindSearchDialog({
     [runSearch]
   );
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const onSelect = useCallback(
-    (item: any) => {
-      if (item.url) {
-        router.push(item.url);
-      }
-      onOpenChange(false);
-    },
-    [router, onOpenChange]
-  );
+  const visibleItems = results.length > 0 ? results : defaultItems;
+
+  if (!open) {
+    return null;
+  }
 
   return (
-    <SearchDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      search={search}
-      onSearchChange={handleSearchChange}
-      isLoading={isLoading}
-      onSelect={onSelect}
-    >
-      <SearchDialogOverlay />
-      <SearchDialogContent>
-        <SearchDialogHeader>
-          <SearchDialogIcon />
-          <SearchDialogInput />
-          <SearchDialogClose />
-        </SearchDialogHeader>
-        <SearchDialogList items={results.length > 0 ? results : defaultItems} />
-      </SearchDialogContent>
-    </SearchDialog>
+    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true">
+      <button
+        type="button"
+        className="absolute inset-0 bg-fd-overlay"
+        aria-label="Close search"
+        onClick={() => onOpenChange(false)}
+      />
+      <div className="absolute left-1/2 top-16 w-[min(calc(100vw-2rem),42rem)] -translate-x-1/2 overflow-hidden rounded-lg border border-fd-border bg-fd-popover text-fd-popover-foreground shadow-xl">
+        <div className="flex items-center gap-3 border-b border-fd-border px-4 py-3">
+          <Search className="size-4 text-fd-muted-foreground" aria-hidden />
+          <input
+            ref={inputRef}
+            value={search}
+            onChange={(event) => handleSearchChange(event.currentTarget.value)}
+            placeholder="Search documentation..."
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-fd-muted-foreground"
+          />
+          <button
+            type="button"
+            className="rounded-md p-1.5 text-fd-muted-foreground transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground"
+            aria-label="Close search"
+            onClick={() => onOpenChange(false)}
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+        <div className="max-h-[28rem] overflow-y-auto p-2">
+          {isLoading ? (
+            <p className="px-3 py-8 text-center text-sm text-fd-muted-foreground">
+              Searching...
+            </p>
+          ) : visibleItems.length > 0 ? (
+            visibleItems.map((item) => (
+              <a
+                key={item.id}
+                href={item.url}
+                className="block rounded-md px-3 py-2 text-sm transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground"
+                onClick={() => onOpenChange(false)}
+              >
+                <span className="block truncate font-medium">
+                  {item.content}
+                </span>
+                <span className="block truncate text-xs text-fd-muted-foreground">
+                  {item.url}
+                </span>
+              </a>
+            ))
+          ) : (
+            <p className="px-3 py-8 text-center text-sm text-fd-muted-foreground">
+              No results found.
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

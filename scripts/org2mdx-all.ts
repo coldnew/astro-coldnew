@@ -1,11 +1,14 @@
 #!/usr/bin/env npx tsx
 /**
- * Convert all .org files in src/content/blog to .mdx files in cache/mdx.
- * Also copies original .org files to cache/org.
- * Resource folders (same name as the .org file, without extension) are copied alongside.
+ * Convert .org files to .mdx files in batch.
+ * Also copies original .org files to an archive directory.
+ * Resource folders (same name as the .org file, without extension) are copied
+ * alongside when writing to an output directory.
  *
  * Usage:
  *   npx tsx scripts/org2mdx-all.ts
+ *   npx tsx scripts/org2mdx-all.ts --source src/content/drafts --in-place
+ *   npx tsx scripts/org2mdx-all.ts --source src/content/blog --out cache/mdx
  *   # or via npm script:
  *   npm run org2mdx:all
  */
@@ -13,17 +16,62 @@
 import {
   copyFile,
   mkdir,
-  readFile,
   readdir,
+  readFile,
   stat,
   writeFile,
 } from 'node:fs/promises';
-import { basename, extname, join } from 'node:path';
+import { basename, dirname, extname, join, relative } from 'node:path';
 import { convertOrgToMdx } from '../astro/org/src/core/index.js';
 
-const SRC_DIR = 'src/content/blog';
-const OUT_MDX_DIR = 'cache/mdx';
-const OUT_ORG_DIR = 'cache/org';
+type Options = {
+  sourceDir: string;
+  outMdxDir: string;
+  outOrgDir: string;
+  inPlace: boolean;
+};
+
+function parseArgs(args: string[]): Options {
+  const options: Options = {
+    sourceDir: 'src/content/blog',
+    outMdxDir: 'cache/mdx',
+    outOrgDir: 'cache/org',
+    inPlace: false,
+  };
+
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    const next = args[index + 1];
+
+    if (arg === '--source' && next) {
+      options.sourceDir = next;
+      index++;
+    } else if (arg === '--out' && next) {
+      options.outMdxDir = next;
+      index++;
+    } else if (arg === '--archive' && next) {
+      options.outOrgDir = next;
+      index++;
+    } else if (arg === '--in-place') {
+      options.inPlace = true;
+    } else if (arg === '--help' || arg === '-h') {
+      console.log(`Usage:
+  npx tsx scripts/org2mdx-all.ts [--source DIR] [--out DIR] [--archive DIR] [--in-place]
+
+Defaults:
+  --source src/content/blog
+  --out cache/mdx
+  --archive cache/org
+
+Use --in-place to write .mdx next to each .org file.`);
+      process.exit(0);
+    } else {
+      throw new Error(`Unknown argument: ${arg}`);
+    }
+  }
+
+  return options;
+}
 
 async function exists(p: string): Promise<boolean> {
   try {
@@ -48,25 +96,54 @@ async function copyDirRecursive(src: string, dest: string): Promise<void> {
   }
 }
 
+function cleanupGeneratedMdx(content: string): string {
+  return content
+    .replace(/\\`/g, '`')
+    .replace(/\\\*/g, '*')
+    .replace(/\n{3,}/g, '\n\n');
+}
+
+async function collectOrgFiles(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const files: string[] = [];
+
+  for (const entry of entries) {
+    const entryPath = join(dir, entry.name);
+
+    if (entry.isDirectory()) {
+      files.push(...(await collectOrgFiles(entryPath)));
+    } else if (entry.isFile() && extname(entry.name) === '.org') {
+      files.push(entryPath);
+    }
+  }
+
+  return files;
+}
+
 async function main() {
-  await mkdir(OUT_MDX_DIR, { recursive: true });
-  await mkdir(OUT_ORG_DIR, { recursive: true });
+  const options = parseArgs(process.argv.slice(2));
 
-  const entries = await readdir(SRC_DIR, { withFileTypes: true });
-  const orgFiles = entries
-    .filter((e) => e.isFile() && extname(e.name) === '.org')
-    .map((e) => e.name);
+  if (!options.inPlace) {
+    await mkdir(options.outMdxDir, { recursive: true });
+  }
+  await mkdir(options.outOrgDir, { recursive: true });
 
-  console.log(`Found ${orgFiles.length} .org files in ${SRC_DIR}`);
+  const orgFiles = await collectOrgFiles(options.sourceDir);
+
+  console.log(`Found ${orgFiles.length} .org files in ${options.sourceDir}`);
 
   let ok = 0;
   let fail = 0;
 
-  for (const orgFile of orgFiles) {
-    const stem = basename(orgFile, '.org');
-    const srcOrgPath = join(SRC_DIR, orgFile);
-    const outMdxPath = join(OUT_MDX_DIR, `${stem}.mdx`);
-    const outOrgPath = join(OUT_ORG_DIR, orgFile);
+  for (const srcOrgPath of orgFiles) {
+    const relativeOrgPath = relative(options.sourceDir, srcOrgPath);
+    const relativeDir = dirname(relativeOrgPath);
+    const orgFile = basename(srcOrgPath);
+    const stem = basename(srcOrgPath, '.org');
+    const outMdxPath = options.inPlace
+      ? join(dirname(srcOrgPath), `${stem}.mdx`)
+      : join(options.outMdxDir, relativeDir, `${stem}.mdx`);
+    const outOrgPath = join(options.outOrgDir, relativeOrgPath);
 
     try {
       const orgContent = await readFile(srcOrgPath, 'utf-8');
@@ -74,16 +151,22 @@ async function main() {
         orgContent,
         orgFile
       );
-      await writeFile(outMdxPath, frontmatter + markdown, 'utf-8');
+      await mkdir(dirname(outMdxPath), { recursive: true });
+      await mkdir(dirname(outOrgPath), { recursive: true });
+      await writeFile(
+        outMdxPath,
+        cleanupGeneratedMdx(frontmatter + markdown),
+        'utf-8'
+      );
       await copyFile(srcOrgPath, outOrgPath);
 
-      const resourceDir = join(SRC_DIR, stem);
-      if (await exists(resourceDir)) {
-        const outResourceDir = join(OUT_MDX_DIR, stem);
+      const resourceDir = join(dirname(srcOrgPath), stem);
+      if (!options.inPlace && (await exists(resourceDir))) {
+        const outResourceDir = join(options.outMdxDir, relativeDir, stem);
         await copyDirRecursive(resourceDir, outResourceDir);
-        console.log(`  ✓ ${orgFile}  (+ resources)`);
+        console.log(`  ✓ ${relativeOrgPath}  (+ resources)`);
       } else {
-        console.log(`  ✓ ${orgFile}`);
+        console.log(`  ✓ ${relativeOrgPath}`);
       }
 
       ok++;
@@ -95,7 +178,8 @@ async function main() {
     }
   }
 
-  console.log(`\nDone: ${ok} converted, ${fail} failed → ${OUT_MDX_DIR}`);
+  const target = options.inPlace ? options.sourceDir : options.outMdxDir;
+  console.log(`\nDone: ${ok} converted, ${fail} failed → ${target}`);
 }
 
 main().catch((err) => {

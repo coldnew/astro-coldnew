@@ -6,21 +6,15 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 import compress from 'astro-compress';
 import pagefind from 'astro-pagefind';
-import {
-  rehypeCode,
-  remarkCodeTab,
-  remarkHeading,
-  remarkStructure,
-} from 'fumadocs-core/mdx-plugins';
 import { bundledLanguages } from 'shiki';
 import { visit } from 'unist-util-visit';
 import astroMdx from './astro/mdx/src/index.ts';
 import { rehypeCodeToJsx } from './astro/mdx/src/rehype-code-to-jsx.ts';
-import { rehypeCodeFigure } from './astro/org/src/core/plugins/code-figure.ts';
 import { rehypeMermaid } from './astro/mdx/src/rehype-mermaid.ts';
+import { rehypeShiki } from './astro/mdx/src/rehype-shiki.ts';
 import { remarkAbsoluteAssetPaths } from './astro/mdx/src/remark-absolute-asset-paths.ts';
 import { vitePluginContentImages } from './astro/mdx/src/vite-plugin-content-images.ts';
-import org from './astro/org/src/index.ts';
+import { rehypeCodeFigure } from './astro/org/src/core/plugins/code-figure.ts';
 import { languages } from './src/shiki/index.ts';
 
 // Convert class to className for React compatibility
@@ -55,21 +49,15 @@ function rehypeClassToClassName() {
 }
 
 const mdxOptions = {
-  remarkPlugins: [
-    remarkAbsoluteAssetPaths,
-    remarkHeading,
-    remarkCodeTab,
-    [remarkStructure, { exportAs: 'structuredData' }],
-  ],
+  remarkPlugins: [remarkAbsoluteAssetPaths],
   rehypePlugins: [
     rehypeMermaid,
     [
-      rehypeCode,
+      rehypeShiki,
       {
         themes: { light: 'github-light', dark: 'github-dark' },
         defaultColor: false,
-        langs: [...Object.keys(bundledLanguages), ...languages],
-        lazy: false,
+        langs: languages,
       },
     ],
     rehypeCodeToJsx,
@@ -101,7 +89,6 @@ export default defineConfig({
       react: '19',
       include: ['**/Docs.tsx', '**/PagefindSearch*', '**/icons*'],
     }),
-    org({ mdxOptions }),
     astroMdx(mdxOptions),
     sitemap(),
     pagefind({
@@ -127,7 +114,7 @@ export default defineConfig({
       include: ['mermaid'],
     },
     ssr: {
-      noExternal: ['tslib', 'fumadocs-ui', 'fumadocs-core'],
+      noExternal: ['tslib'],
     },
   },
 });

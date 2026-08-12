@@ -7,11 +7,6 @@ interface AutoTypeTableProps {
   children?: ReactNode;
 }
 
-/**
- * Auto Type Table component stub
- * In a real implementation, this would use fumadocs-typescript to generate
- * type tables from TypeScript files
- */
 export function AutoTypeTable({ path, name }: AutoTypeTableProps) {
   return (
     <div className="my-6 rounded-lg border bg-fd-secondary/50 p-4">
@@ -20,7 +15,7 @@ export function AutoTypeTable({ path, name }: AutoTypeTableProps) {
         <code>{path}</code>
       </p>
       <p className="mt-2 text-xs text-fd-muted-foreground">
-        (Type table generation requires fumadocs-typescript package)
+        Type table generation is not configured yet.
       </p>
     </div>
   );

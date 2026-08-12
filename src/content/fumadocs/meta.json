@@ -1,7 +1,0 @@
-{
-  "title": "Fumadocs UI",
-  "description": "The default theme",
-  "icon": "PanelsTopLeft",
-  "published": false,
-  "pages": ["---Introduction---", "index", "component-library", "theme", "---References---", "search", "components", "layouts"]
-}

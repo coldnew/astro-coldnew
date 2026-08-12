@@ -1,4 +1,12 @@
-// Initialize custom CodeBlockTabs components
+function readTabValue(element: Element) {
+  return (
+    element.getAttribute('data-value') ??
+    element.getAttribute('data-tab-trigger') ??
+    element.getAttribute('data-tab-content')
+  );
+}
+
+// Initialize custom CodeBlockTabs and MDX Tabs components
 export function initTabs() {
   document.querySelectorAll('[role="tablist"]').forEach((tablist) => {
     const container = tablist.closest('[data-default-value]') as HTMLElement;
@@ -10,7 +18,7 @@ export function initTabs() {
 
     // Initialize default tab
     tabs.forEach((tab) => {
-      const value = (tab as HTMLElement).getAttribute('data-value');
+      const value = readTabValue(tab);
       const isDefault = value === defaultValue;
       tab.setAttribute('aria-selected', isDefault.toString());
       tab.setAttribute('data-state', isDefault ? 'active' : 'inactive');
@@ -19,7 +27,7 @@ export function initTabs() {
 
     // Initialize panels
     panels.forEach((panel) => {
-      const value = (panel as HTMLElement).getAttribute('data-value');
+      const value = readTabValue(panel);
       const isDefault = value === defaultValue;
       panel.setAttribute('data-state', isDefault ? 'active' : 'inactive');
       (panel as HTMLElement).hidden = !isDefault;
@@ -30,7 +38,7 @@ export function initTabs() {
       tab.addEventListener('click', (e) => {
         e.preventDefault();
         const clickedTab = e.currentTarget as HTMLElement;
-        const value = clickedTab.getAttribute('data-value');
+        const value = readTabValue(clickedTab);
 
         if (!value) return;
 
@@ -44,7 +52,7 @@ export function initTabs() {
 
         // Update panels
         panels.forEach((panel) => {
-          const panelValue = (panel as HTMLElement).getAttribute('data-value');
+          const panelValue = readTabValue(panel);
           const isActive = panelValue === value;
           panel.setAttribute('data-state', isActive ? 'active' : 'inactive');
           (panel as HTMLElement).hidden = !isActive;

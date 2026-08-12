@@ -149,7 +149,7 @@ Some text after`);
 
   it('should parse tangle and exports attributes', () => {
     const content = `#+begin_src tsx :tangle mdx-components.tsx :exports none
-import defaultComponents from 'fumadocs-ui/mdx';
+import mdxComponents from '../../../mdx-components';
 #+end_src`;
 
     const context = createBlockContext();
@@ -401,7 +401,7 @@ End outer
       codeBlocks: [
         {
           original: `#+begin_src tsx :tangle mdx-components.tsx :exports none
-import defaultComponents from 'fumadocs-ui/mdx';
+import mdxComponents from '../../../mdx-components';
 #+end_src`,
           lang: 'tsx',
           tangle: 'mdx-components.tsx',

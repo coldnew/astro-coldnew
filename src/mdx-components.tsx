@@ -1,10 +1,3 @@
-import {
-  Tab,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from 'fumadocs-ui/components/tabs';
 import type { MDXComponents } from 'mdx/types';
 import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
 import { AutoTypeTable } from './components/AutoTypeTable';
@@ -18,11 +11,15 @@ import {
   CodeBlockTabsTrigger,
 } from './components/CodeBlockTabs';
 import { Installation } from './components/Installation';
+import {
+  Tab,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from './components/Tabs';
 import { Wrapper } from './components/Wrapper';
 
-// DocsCategory - displays sibling pages as cards
-// This is a simplified stub for fumadocs sample docs
-// In a real fumadocs setup, this would query the page tree to find siblings
 function DocsCategory({
   title: _title,
   children,
@@ -30,7 +27,6 @@ function DocsCategory({
   title?: string;
   children?: ReactNode;
 }) {
-  // If no children provided, render nothing (stub behavior)
   if (!children) {
     return null;
   }

@@ -1,18 +1,49 @@
-import { FrameworkProvider, usePathname } from 'fumadocs-core/framework';
-import type { Folder, Item, Root } from 'fumadocs-core/page-tree';
-import { DocsLayout } from 'fumadocs-ui/layouts/docs';
-import { DocsPage, type DocsPageProps } from 'fumadocs-ui/layouts/docs/page';
-import { RootProvider } from 'fumadocs-ui/provider/base';
-import type { ReactNode } from 'react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Code2,
+  Menu,
+  PanelLeft,
+  Search,
+  X,
+} from 'lucide-react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { resolveIcon } from '../lib/icons';
+import { cn } from '../lib/utils';
 import { PagefindSearchDialog } from './PagefindSearch';
 
+type TreeNode = {
+  type?: string;
+  name?: ReactNode;
+  title?: ReactNode;
+  url?: string;
+  children?: TreeNode[];
+  files?: TreeNode[];
+  $id?: string;
+};
+
+type PageTree = TreeNode & {
+  children?: TreeNode[];
+  files?: TreeNode[];
+};
+
+type TocItem = {
+  id: string;
+  title: string;
+  depth: number;
+  url: string;
+};
+
 interface DocsProps {
-  tree: Root;
+  tree: unknown;
   children: ReactNode;
   pathname: string;
   params?: Record<string, string | string[]>;
-  page?: DocsPageProps;
+  page?: {
+    toc?: TocItem[];
+    breadcrumb?: { enabled?: boolean };
+    footer?: { enabled?: boolean };
+  };
   disableBreadcrumb?: boolean;
   disableFooter?: boolean;
   sidebarTabs?: Array<{
@@ -24,198 +55,208 @@ interface DocsProps {
   contentSections?: string[];
 }
 
-function filterTreeBySection(tree: Root, section: string): Root {
+function getChildren(node: TreeNode): TreeNode[] {
+  const children = node.children ?? node.files ?? [];
+  return Array.isArray(children) ? children : [];
+}
+
+function getTitle(node: TreeNode) {
+  return node.title ?? node.name ?? 'Untitled';
+}
+
+function getText(value: ReactNode) {
+  return typeof value === 'string' ? value : '';
+}
+
+function filterTreeBySection(tree: PageTree, section: string): PageTree {
   if (!section) return tree;
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const treeAny = tree as any;
-  const files = treeAny.files ?? treeAny.children ?? [];
-  if (!Array.isArray(files) || files.length === 0) {
+  const files = getChildren(tree);
+  if (files.length === 0) {
     return tree;
   }
 
-  const filteredFiles: (Folder | Item)[] = [];
+  const filteredFiles: TreeNode[] = [];
   const sectionLower = section.toLowerCase();
 
   for (const file of files) {
     if (!file) continue;
 
     if (file.type === 'folder' || file.type === 'meta') {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const folder = file as any;
-      const folderName = folder.name?.toLowerCase() ?? '';
+      const folderName = getText(file.name).toLowerCase();
 
-      // Only include the folder that matches the current section
-      // Match by folder name, $id, or URL
       if (
         folderName === sectionLower ||
-        folder.$id?.toLowerCase() === sectionLower ||
-        folder.url?.toLowerCase() === `/${section}`
+        file.$id?.toLowerCase() === sectionLower ||
+        file.url?.toLowerCase() === `/${section}`
       ) {
-        // Include all children, flattening nested folders
-        const children = folder.children ?? [];
-        for (const child of children) {
+        for (const child of getChildren(file)) {
           if (child.type === 'folder') {
-            // Recursively flatten nested folders - extract their children
-            const nestedChildren = (child as any).children ?? [];
-            for (const nestedChild of nestedChildren) {
-              if (
-                nestedChild.type === 'page' ||
-                nestedChild.type === 'separator'
-              ) {
-                filteredFiles.push(nestedChild);
-              }
-            }
+            filteredFiles.push(...getChildren(child));
           } else if (child.type === 'page' || child.type === 'separator') {
-            // Keep pages and separators at the root level
             filteredFiles.push(child);
           }
         }
       }
-      // Skip other folders (don't show tabs from other sections)
     } else if (file.type === 'page' || file.type === 'separator') {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const item = file as any;
-      // Include pages/separators that belong to this section (root: true case)
-      // Pages at root level have URLs like /blog/post-name
-      if (item.url?.toLowerCase().startsWith(`/${sectionLower}/`)) {
+      if (file.url?.toLowerCase().startsWith(`/${sectionLower}/`)) {
         filteredFiles.push(file);
       }
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return { ...tree, files: filteredFiles, children: filteredFiles } as Root;
+  return { ...tree, files: filteredFiles, children: filteredFiles };
 }
 
-function DocsInner({
-  tree,
-  children,
-  sidebarTabs = [],
-  contentSections = [],
-  page,
-  disableBreadcrumb = false,
-  disableFooter = false,
-}: Omit<DocsProps, 'pathname' | 'params'>) {
-  const pathname = usePathname();
+function SidebarItems({
+  nodes,
+  pathname,
+  depth = 0,
+}: {
+  nodes: TreeNode[];
+  pathname: string;
+  depth?: number;
+}) {
+  return (
+    <ul className={cn('space-y-0.5', depth > 0 && 'ml-3 pl-2')}>
+      {nodes.map((node, index) => {
+        const key = `${node.url ?? node.name ?? node.title ?? node.type}-${index}`;
 
-  const isHomePage = pathname === '/';
+        if (node.type === 'separator') {
+          return (
+            <li
+              key={key}
+              className="px-2 pb-1 pt-5 text-sm font-medium text-fd-foreground"
+            >
+              {getTitle(node)}
+            </li>
+          );
+        }
 
-  // Extract section from pathname (e.g., '/blog/post' -> 'blog')
-  const pathSection = pathname.split('/').filter(Boolean)[0] || '';
+        const children = getChildren(node);
+        const isFolder = node.type === 'folder' || children.length > 0;
 
-  // Dynamically get all content directories that have meta.json
-  // All directories with meta.json will show only their own content in the sidebar
-  const sectionsToFilter = contentSections;
-  const currentSection = isHomePage
-    ? ''
-    : sectionsToFilter.includes(pathSection)
-      ? pathSection
-      : '';
+        if (isFolder) {
+          return (
+            <li key={key} className="py-0.5">
+              <details open className="group">
+                <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground">
+                  <ChevronRight className="ml-auto size-3.5 group-open:hidden" />
+                  <ChevronDown className="ml-auto hidden size-3.5 group-open:block" />
+                  <span className="truncate">{getTitle(node)}</span>
+                </summary>
+                <SidebarItems
+                  nodes={children}
+                  pathname={pathname}
+                  depth={depth + 1}
+                />
+              </details>
+            </li>
+          );
+        }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const displayTree = isHomePage
-    ? ({ ...tree, files: [], children: [] } as any)
-    : currentSection
-      ? filterTreeBySection(tree, currentSection)
-      : tree;
+        const href = node.url ?? '#';
+        const isActive =
+          href !== '#' &&
+          (pathname === href ||
+            pathname === `${href}/` ||
+            pathname.startsWith(`${href}/`));
 
-  // Debug logging
-  if (typeof window !== 'undefined' && currentSection) {
-    console.log('[Docs] Current section:', currentSection);
-    console.log(
-      '[Docs] Original tree files:',
-      (tree as any).children?.length || 0
-    );
-    console.log(
-      '[Docs] Filtered tree files:',
-      (displayTree as any).children?.length || 0
-    );
-    console.log('[Docs] Filtered tree:', displayTree);
-    console.log(
-      '[Docs] Filtered tree children types:',
-      displayTree.children?.map((c: any) => ({
-        type: c.type,
-        name: c.name || c.title,
-      }))
-    );
+        return (
+          <li key={key} className="py-0.5">
+            <a
+              href={href}
+              className={cn(
+                'block truncate rounded-lg px-2 py-1.5 text-sm transition-colors',
+                isActive
+                  ? 'bg-blue-100 text-blue-600'
+                  : 'text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground'
+              )}
+            >
+              {getTitle(node)}
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function SidebarTabs({
+  tabs,
+  pathname,
+}: {
+  tabs: DocsProps['sidebarTabs'];
+  pathname: string;
+}) {
+  if (!tabs || tabs.length <= 1) {
+    return null;
   }
 
-  const links = isHomePage
-    ? [
-        {
-          text: 'Home',
-          url: '/',
-        },
-        {
-          text: 'Blog',
-          url: '/blog',
-        },
-        {
-          text: 'About',
-          url: '/about',
-        },
-      ]
-    : [];
+  return (
+    <div className="border-b border-fd-border px-4 py-3">
+      <div className="grid gap-1">
+        {tabs.map((tab) => {
+          const active =
+            pathname === tab.url || pathname.startsWith(`${tab.url}/`);
+          return (
+            <a
+              key={tab.url}
+              href={tab.url}
+              className={cn(
+                'flex items-center gap-2 rounded-lg border border-fd-border px-2 py-2 text-sm transition-colors',
+                active
+                  ? 'bg-fd-card text-fd-foreground'
+                  : 'text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground'
+              )}
+            >
+              {tab.icon && (
+                <span className="grid size-7 shrink-0 place-items-center rounded-md border border-fd-border bg-fd-background text-fd-foreground [&_svg]:size-4">
+                  {resolveIcon(tab.icon)}
+                </span>
+              )}
+              <span className="min-w-0">
+                <span className="block truncate font-medium">{tab.title}</span>
+                {tab.description && (
+                  <span className="block truncate text-xs text-fd-muted-foreground">
+                    {tab.description}
+                  </span>
+                )}
+              </span>
+            </a>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
-  const sidebarOptions = isHomePage
-    ? { enabled: false }
-    : {
-        enabled: true,
-        // Show tabs when there are multiple sections
-        tabs:
-          sidebarTabs.length > 1
-            ? sidebarTabs.map((tab) => ({
-                ...tab,
-                icon: tab.icon ? (
-                  <div
-                    className="[&_svg]:size-full rounded-lg size-full text-(--tab-color) max-md:bg-(--tab-color)/10 max-md:border max-md:p-1.5"
-                    style={
-                      {
-                        '--tab-color':
-                          'var(--ui-color, var(--color-fd-foreground))',
-                      } as any
-                    }
-                  >
-                    {resolveIcon(tab.icon)}
-                  </div>
-                ) : undefined,
-              }))
-            : [],
-      };
+function Toc({ items }: { items: TocItem[] }) {
+  if (items.length === 0) {
+    return null;
+  }
 
   return (
-    <RootProvider
-      theme={{
-        defaultTheme: 'light',
-        enabled: true,
-      }}
-      search={{
-        SearchDialog: PagefindSearchDialog,
-      }}
-    >
-      <DocsLayout
-        tree={displayTree}
-        nav={{
-          title: "coldnew's blog",
-        }}
-        sidebar={sidebarOptions}
-        links={links}
-        githubUrl="https://github.com/coldnew/blog"
-      >
-        <DocsPage
-          {...page}
-          tableOfContent={
-            page?.toc && page.toc.length > 0 ? { enabled: true } : undefined
-          }
-          toc={page?.toc}
-          breadcrumb={disableBreadcrumb ? { enabled: false } : page?.breadcrumb}
-          footer={disableFooter ? { enabled: false } : page?.footer}
-        >
-          {children}
-        </DocsPage>
-      </DocsLayout>
-    </RootProvider>
+    <nav className="docs-toc sticky top-14 hidden max-h-[calc(100vh-3.5rem)] w-56 shrink-0 overflow-y-auto px-6 py-14 text-sm">
+      <p className="mb-3 border-l border-fd-border pl-3 font-medium text-fd-muted-foreground">
+        On this page
+      </p>
+      <ul className="grid gap-2 border-l border-fd-border pl-3">
+        {items.map((item) => (
+          <li
+            key={item.id}
+            style={{ paddingLeft: Math.max(0, item.depth - 2) * 12 }}
+          >
+            <a
+              href={item.url}
+              className="text-fd-muted-foreground transition-colors hover:text-fd-foreground"
+            >
+              {item.title}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
@@ -223,36 +264,256 @@ export function Docs({
   tree,
   children,
   pathname,
-  params = {},
   page,
-  disableBreadcrumb = false,
   disableFooter = false,
   sidebarTabs = [],
   contentSections = [],
 }: DocsProps) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const isHomePage = pathname === '/';
+  const pathSection = pathname.split('/').filter(Boolean)[0] || '';
+  const currentSection =
+    !isHomePage && contentSections.includes(pathSection) ? pathSection : '';
+
+  const displayTree = useMemo(
+    () =>
+      isHomePage
+        ? ({ ...(tree as PageTree), files: [], children: [] } as PageTree)
+        : currentSection
+          ? filterTreeBySection(tree as PageTree, currentSection)
+          : (tree as PageTree),
+    [currentSection, isHomePage, tree]
+  );
+
+  const sidebarNodes = getChildren(displayTree);
+  const toc = page?.toc ?? [];
+
+  useEffect(() => {
+    const stored = window.localStorage.getItem('docs-sidebar-collapsed');
+    if (stored != null) {
+      setSidebarCollapsed(stored === 'true');
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const setCollapsed = (value: boolean) => {
+    setSidebarCollapsed(value);
+    window.localStorage.setItem('docs-sidebar-collapsed', String(value));
+  };
+
   return (
-    <FrameworkProvider
-      usePathname={() => pathname}
-      useParams={() => params}
-      useRouter={() => ({
-        push(path) {
-          window.location.href = path;
-        },
-        refresh() {
-          window.location.reload();
-        },
-      })}
+    <div
+      className={cn(
+        'min-h-screen bg-fd-background text-fd-foreground',
+        !isHomePage &&
+          !sidebarCollapsed &&
+          'lg:grid lg:grid-cols-[268px_minmax(0,1fr)]',
+        isHomePage && 'lg:block'
+      )}
     >
-      <DocsInner
-        tree={tree}
-        sidebarTabs={sidebarTabs}
-        contentSections={contentSections}
-        page={page}
-        disableBreadcrumb={disableBreadcrumb}
-        disableFooter={disableFooter}
-      >
-        {children}
-      </DocsInner>
-    </FrameworkProvider>
+      {!isHomePage && sidebarCollapsed && (
+        <div className="fixed left-4 top-4 z-40 hidden rounded-xl border border-fd-border bg-fd-card p-1 shadow-lg lg:flex">
+          <button
+            type="button"
+            className="grid size-8 place-items-center rounded-lg text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground"
+            aria-label="Open sidebar"
+            title="Open sidebar"
+            onClick={() => setCollapsed(false)}
+          >
+            <PanelLeft className="size-4" aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="grid size-8 place-items-center rounded-lg text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground"
+            aria-label="Open search"
+            title="Search"
+            onClick={() => setSearchOpen(true)}
+          >
+            <Search className="size-4" aria-hidden />
+          </button>
+        </div>
+      )}
+
+      {!isHomePage && (
+        <aside
+          className={cn(
+            'fixed inset-y-0 left-0 z-50 flex w-[268px] flex-col border-r border-fd-border bg-fd-card transition-transform',
+            sidebarOpen ? 'translate-x-0' : '-translate-x-full',
+            sidebarCollapsed
+              ? 'lg:pointer-events-none lg:fixed lg:-translate-x-full'
+              : 'lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:translate-x-0'
+          )}
+        >
+          <div className="flex h-14 shrink-0 items-center gap-3 border-b border-fd-border px-4">
+            <a href="/" className="font-semibold tracking-tight">
+              coldnew&apos;s blog
+            </a>
+            <button
+              type="button"
+              className="ml-auto hidden rounded-md p-2 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground lg:grid"
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar"
+              onClick={() => setCollapsed(true)}
+            >
+              <PanelLeft className="size-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="rounded-md p-2 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground lg:hidden"
+              aria-label="Close sidebar"
+              onClick={() => setSidebarOpen(false)}
+            >
+              <X className="size-5" aria-hidden />
+            </button>
+          </div>
+          <div className="border-b border-fd-border p-4">
+            <button
+              type="button"
+              className="inline-flex h-9 w-full min-w-0 items-center gap-2 rounded-lg border border-fd-border bg-fd-background px-3 text-sm text-fd-muted-foreground shadow-sm hover:bg-fd-accent hover:text-fd-accent-foreground"
+              onClick={() => setSearchOpen(true)}
+            >
+              <Search className="size-4" aria-hidden />
+              <span>Search</span>
+              <kbd className="ml-auto rounded border border-fd-border px-1.5 py-0.5 text-[10px] text-fd-muted-foreground">
+                Ctrl K
+              </kbd>
+            </button>
+          </div>
+          <SidebarTabs tabs={sidebarTabs} pathname={pathname} />
+          <nav className="min-h-0 flex-1 overflow-y-auto p-4">
+            <SidebarItems nodes={sidebarNodes} pathname={pathname} />
+          </nav>
+          <div className="flex h-12 shrink-0 items-center border-t border-fd-border px-4">
+            <a
+              href="https://github.com/coldnew/blog"
+              className="rounded-md p-2 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground"
+              aria-label="GitHub"
+            >
+              <Code2 className="size-5" aria-hidden />
+            </a>
+          </div>
+        </aside>
+      )}
+
+      {sidebarOpen && (
+        <button
+          type="button"
+          aria-label="Close sidebar overlay"
+          className="fixed inset-0 z-40 bg-fd-overlay lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      <div className={cn('min-w-0', isHomePage && 'lg:col-span-2')}>
+        <header
+          className={cn(
+            'sticky top-0 z-40 border-b border-fd-border bg-fd-background/90 backdrop-blur',
+            !isHomePage && 'lg:hidden'
+          )}
+        >
+          <div className="flex h-14 items-center gap-3 px-4 md:px-6 xl:px-8">
+            {!isHomePage && (
+              <button
+                type="button"
+                className="rounded-md p-2 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground lg:hidden"
+                aria-label="Open sidebar"
+                onClick={() => setSidebarOpen(true)}
+              >
+                <Menu className="size-5" aria-hidden />
+              </button>
+            )}
+            {isHomePage && (
+              <a href="/" className="font-semibold tracking-tight">
+                coldnew&apos;s blog
+              </a>
+            )}
+            <nav
+              className={cn(
+                'hidden items-center gap-4 text-sm text-fd-muted-foreground md:flex',
+                isHomePage && 'ml-4'
+              )}
+            >
+              <a href="/blog" className="hover:text-fd-foreground">
+                Blog
+              </a>
+              <a href="/archives" className="hover:text-fd-foreground">
+                Archives
+              </a>
+              <a href="/tags" className="hover:text-fd-foreground">
+                Tags
+              </a>
+              <a href="/about" className="hover:text-fd-foreground">
+                About
+              </a>
+            </nav>
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                className="inline-flex h-9 min-w-0 items-center gap-2 rounded-lg border border-fd-border bg-fd-card px-3 text-sm text-fd-muted-foreground shadow-sm hover:bg-fd-accent hover:text-fd-accent-foreground"
+                onClick={() => setSearchOpen(true)}
+              >
+                <Search className="size-4" aria-hidden />
+                <span className="hidden sm:inline">Search</span>
+                <kbd className="hidden rounded border border-fd-border px-1.5 py-0.5 text-[10px] text-fd-muted-foreground lg:inline">
+                  Ctrl K
+                </kbd>
+              </button>
+              {isHomePage && (
+                <a
+                  href="https://github.com/coldnew/blog"
+                  className="rounded-md p-2 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground"
+                  aria-label="GitHub"
+                >
+                  <Code2 className="size-5" aria-hidden />
+                </a>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <main className="min-w-0">
+          <div
+            className={cn(
+              'mx-auto flex max-w-[1180px]',
+              !isHomePage && sidebarCollapsed && 'docs-content-collapsed'
+            )}
+          >
+            <div className="min-w-0 flex-1 px-4 py-6 md:px-6 md:pt-8 xl:px-8 xl:pt-14">
+              <article className="min-w-0 flex-1">{children}</article>
+              {!disableFooter && (
+                <footer className="mt-16 border-t border-fd-border py-6 text-sm text-fd-muted-foreground">
+                  <a href="/" className="hover:text-fd-foreground">
+                    coldnew&apos;s blog
+                  </a>
+                </footer>
+              )}
+            </div>
+            <Toc items={toc} />
+          </div>
+        </main>
+      </div>
+
+      <PagefindSearchDialog
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        links={[
+          ['Blog', '/blog'],
+          ['Archives', '/archives'],
+          ['Tags', '/tags'],
+          ['About', '/about'],
+        ]}
+      />
+    </div>
   );
 }

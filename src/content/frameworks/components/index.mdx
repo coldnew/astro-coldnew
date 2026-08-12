@@ -14,7 +14,7 @@ Additional components that you can use:
 The default MDX components include Cards, Callouts, Code Blocks and Headings.
 
 ```ts
-import defaultMdxComponents from 'fumadocs-ui/mdx';
+import mdxComponents from '../../../mdx-components';
 ```
 
 ### Relative Link
@@ -24,15 +24,15 @@ import defaultMdxComponents from 'fumadocs-ui/mdx';
 To support links with relative file path in `href`, override the default `a` component with:
 
 ```tsx title="app/docs/[[...slug]]/page.tsx"
-import { createRelativeLink } from 'fumadocs-ui/mdx';
+import mdxComponents from '../../../mdx-components';
 
 const page = source.getPage(['...']);
 
 return (
   <MdxContent
     components={getMDXComponents({
-      // override the `a` tag
-      a: createRelativeLink(source, page),
+      ...mdxComponents,
+      a: RelativeLink,
     })}
   />
 );
