@@ -15,6 +15,7 @@ import { rehypeShiki } from './astro/mdx/src/rehype-shiki.ts';
 import { remarkAbsoluteAssetPaths } from './astro/mdx/src/remark-absolute-asset-paths.ts';
 import { vitePluginContentImages } from './astro/mdx/src/vite-plugin-content-images.ts';
 import { rehypeCodeFigure } from './astro/org/src/core/plugins/code-figure.ts';
+import { cmsDevServer } from './scripts/cms-dev-server.mjs';
 import { languages } from './src/shiki/index.ts';
 
 // Convert class to className for React compatibility
@@ -87,7 +88,12 @@ export default defineConfig({
     react({
       // Fix for React 19 hydration issues
       react: '19',
-      include: ['**/Docs.tsx', '**/PagefindSearch*', '**/icons*'],
+      include: [
+        '**/Docs.tsx',
+        '**/PagefindSearch*',
+        '**/icons*',
+        '**/cms/*.tsx',
+      ],
     }),
     astroMdx(mdxOptions),
     sitemap(),
@@ -109,7 +115,7 @@ export default defineConfig({
     }),
   ],
   vite: {
-    plugins: [tailwindcss(), vitePluginContentImages()],
+    plugins: [tailwindcss(), vitePluginContentImages(), cmsDevServer()],
     optimizeDeps: {
       include: ['mermaid'],
     },

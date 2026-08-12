@@ -38,6 +38,7 @@ export function vitePluginContentImages(): Plugin {
     '.zip',
     '.tar',
     '.gz',
+    '.fzz',
     // Fonts
     '.woff',
     '.woff2',

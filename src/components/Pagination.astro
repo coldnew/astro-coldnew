@@ -9,6 +9,14 @@ const { currentPage, totalPages, baseUrl } = Astro.props;
 
 const pages = [];
 const maxVisible = 5;
+const normalizedBaseUrl = baseUrl === '/' ? '' : baseUrl.replace(/\/+$/, '');
+
+function getPageUrl(page: number) {
+  if (page === 1) {
+    return normalizedBaseUrl || '/';
+  }
+  return `${normalizedBaseUrl}/page/${page}/`;
+}
 
 let startPage = Math.max(1, currentPage - Math.floor(maxVisible / 2));
 let endPage = Math.min(totalPages, startPage + maxVisible - 1);
@@ -26,7 +34,7 @@ for (let i = startPage; i <= endPage; i++) {
   <nav class="flex justify-center items-center gap-2 mt-12" aria-label="分頁導航">
     {currentPage > 1 && (
       <a
-        href={baseUrl === '/' ? `/page/${currentPage - 1}/` : `${baseUrl}/page/${currentPage - 1}/`}
+        href={getPageUrl(currentPage - 1)}
         class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
       >
         &laquo;
@@ -36,7 +44,7 @@ for (let i = startPage; i <= endPage; i++) {
     {startPage > 1 && (
       <>
         <a
-          href={baseUrl === '/' ? '/' : baseUrl}
+          href={getPageUrl(1)}
           class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
         >
           1
@@ -47,7 +55,7 @@ for (let i = startPage; i <= endPage; i++) {
     
     {pages.map((page) => (
       <a
-        href={page === 1 ? (baseUrl === '/' ? '/' : baseUrl) : (baseUrl === '/' ? `/page/${page}/` : `${baseUrl}/page/${page}/`)}
+        href={getPageUrl(page)}
         class={`px-4 py-2 border rounded-lg transition-colors ${
           page === currentPage
             ? 'border-gray-400 bg-gray-100 text-gray-900'
@@ -62,7 +70,7 @@ for (let i = startPage; i <= endPage; i++) {
       <>
         {endPage < totalPages - 1 && <span class="px-2 text-gray-400">...</span>}
         <a
-          href={`${baseUrl === '/' ? '' : baseUrl}/page/${totalPages}/`}
+          href={getPageUrl(totalPages)}
           class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
         >
           {totalPages}
@@ -72,7 +80,7 @@ for (let i = startPage; i <= endPage; i++) {
     
     {currentPage < totalPages && (
       <a
-        href={`${baseUrl === '/' ? '' : baseUrl}/page/${currentPage + 1}/`}
+        href={getPageUrl(currentPage + 1)}
         class="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
       >
         &raquo;
