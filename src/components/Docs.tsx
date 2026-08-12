@@ -260,6 +260,74 @@ function Toc({ items }: { items: TocItem[] }) {
   );
 }
 
+function ClassicSiteHeader({
+  pathname,
+  onSearch,
+}: {
+  pathname: string;
+  onSearch: () => void;
+}) {
+  const navItems = [
+    ['首頁', '/'],
+    ['分類', '/categories'],
+    ['歸檔', '/archives'],
+    ['標籤', '/tags'],
+  ];
+
+  return (
+    <header className="hidden bg-fd-background lg:block">
+      <div className="mx-auto max-w-[800px] px-5 pb-8 pt-10">
+        <div className="flex items-start justify-between gap-8">
+          <h1 className="m-0 shrink-0 text-[20px] font-bold leading-[1.7]">
+            <span className="mx-auto block w-4/5 overflow-hidden">
+              <span className="relative block h-px bg-fd-foreground" />
+            </span>
+            <a
+              href="/"
+              className="inline-block px-2 py-1 text-fd-foreground hover:text-fd-muted-foreground"
+            >
+              coldnew&apos;s blog
+            </a>
+            <span className="mx-auto block w-4/5 overflow-hidden">
+              <span className="relative block h-px bg-fd-foreground" />
+            </span>
+          </h1>
+          <nav
+            className="mt-2 flex flex-wrap justify-end gap-x-5 gap-y-2 text-[13px]"
+            aria-label="Main navigation"
+          >
+            {navItems.map(([label, href]) => {
+              const active =
+                href === '/'
+                  ? pathname === '/'
+                  : pathname === href || pathname.startsWith(`${href}/`);
+              return (
+                <a
+                  key={href}
+                  href={href}
+                  className={cn(
+                    'border-b border-transparent py-1 text-[#333] hover:border-fd-foreground hover:text-fd-foreground',
+                    active && 'border-fd-foreground'
+                  )}
+                >
+                  {label}
+                </a>
+              );
+            })}
+            <button
+              type="button"
+              className="border-b border-transparent py-1 text-[#333] hover:border-fd-foreground hover:text-fd-foreground"
+              onClick={onSearch}
+            >
+              搜尋
+            </button>
+          </nav>
+        </div>
+      </div>
+    </header>
+  );
+}
+
 export function Docs({
   tree,
   children,
@@ -433,25 +501,23 @@ export function Docs({
                 <Menu className="size-5" aria-hidden />
               </button>
             )}
-            {isHomePage && (
-              <a href="/" className="font-semibold tracking-tight">
-                coldnew&apos;s blog
-              </a>
-            )}
+            <a href="/" className="font-semibold tracking-tight">
+              coldnew&apos;s blog
+            </a>
             <nav
               className={cn(
                 'hidden items-center gap-4 text-sm text-fd-muted-foreground md:flex',
                 isHomePage && 'ml-4'
               )}
             >
-              <a href="/blog" className="hover:text-fd-foreground">
-                Blog
-              </a>
               <a href="/archives" className="hover:text-fd-foreground">
-                Archives
+                歸檔
+              </a>
+              <a href="/categories" className="hover:text-fd-foreground">
+                分類
               </a>
               <a href="/tags" className="hover:text-fd-foreground">
-                Tags
+                標籤
               </a>
               <a href="/about" className="hover:text-fd-foreground">
                 About
@@ -481,6 +547,13 @@ export function Docs({
             </div>
           </div>
         </header>
+
+        {!isHomePage && (
+          <ClassicSiteHeader
+            pathname={pathname}
+            onSearch={() => setSearchOpen(true)}
+          />
+        )}
 
         <main className="min-w-0">
           <div
