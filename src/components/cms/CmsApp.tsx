@@ -116,6 +116,23 @@ const OK_SNIPPETS = [
   },
 ];
 
+const UNSUPPORTED_SYNTAX_PATTERNS = [
+  { label: 'MDX JSX', pattern: /^<\/?[A-Z][\w.:-]*(\s|>|$)/m },
+  {
+    label: 'HTML blocks',
+    pattern:
+      /^<\/?(details|summary|div|section|aside|figure|iframe|script|style)\b/im,
+  },
+  { label: 'HTML comments', pattern: /<!--[\s\S]*?-->/ },
+  { label: 'MDX comments', pattern: /\{\/\*[\s\S]*?\*\/\}/ },
+  { label: 'OpenKnowledge callouts', pattern: /^>\s*\[![A-Z]+\]/m },
+  { label: 'Mermaid blocks', pattern: /^```mermaid\b/m },
+  { label: 'HTML preview blocks', pattern: /^```html\s+preview\b/m },
+  { label: 'Wiki embeds', pattern: /!\[\[[^\]]+]]/ },
+  { label: 'Math blocks', pattern: /^\$\$[\s\S]*?\$\$/m },
+  { label: 'Highlights', pattern: /==[^=\n]+==/ },
+];
+
 function joinList(value: unknown) {
   if (Array.isArray(value)) {
     return value.join(', ');
@@ -214,6 +231,12 @@ function getMarkdownStats(markdown: string) {
     images,
     minutes: Math.max(1, Math.ceil(words.length / 260)),
   };
+}
+
+function getUnsupportedSyntax(markdown: string) {
+  return UNSUPPORTED_SYNTAX_PATTERNS.filter((item) =>
+    item.pattern.test(markdown)
+  ).map((item) => item.label);
 }
 
 function renderInline(text: string) {
@@ -350,7 +373,8 @@ export function CmsApp() {
   const [selectedPath, setSelectedPath] = useState<string>('');
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [markdown, setMarkdown] = useState('');
-  const [mode, setMode] = useState<Mode>('visual');
+  const [yooptaDraft, setYooptaDraft] = useState('');
+  const [mode, setMode] = useState<Mode>('markdown');
   const [status, setStatus] = useState('Loading posts...');
   const [error, setError] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -361,6 +385,11 @@ export function CmsApp() {
 
   const selectedPost = posts.find((post) => post.path === selectedPath);
   const stats = useMemo(() => getMarkdownStats(markdown), [markdown]);
+  const unsupportedSyntax = useMemo(
+    () => getUnsupportedSyntax(markdown),
+    [markdown]
+  );
+  const hasFullSyntax = unsupportedSyntax.length > 0;
   const allTags = useMemo(
     () =>
       [...new Set(posts.flatMap((post) => listValues(post.tags)))].sort(
@@ -420,6 +449,7 @@ export function CmsApp() {
       syncingEditor.current = true;
       const value = yooptaMarkdown.deserialize(editor, body);
       editor.setEditorValue(value);
+      setYooptaDraft(body);
       setStatus('Loaded into Yoopta');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -440,9 +470,11 @@ export function CmsApp() {
     setSelectedPath(post.path);
     setForm(getFormState(post));
     setMarkdown(post.markdown);
+    setYooptaDraft(post.markdown);
     setPreviewUrl(post.previewUrl);
     setDirty(false);
     loadIntoEditor(post.markdown);
+    setMode('markdown');
     setStatus(`Loaded ${post.path}`);
   };
 
@@ -456,9 +488,11 @@ export function CmsApp() {
     setSelectedPath('');
     setForm(nextForm);
     setMarkdown('# New Post\n\nStart writing here.\n');
+    setYooptaDraft('# New Post\n\nStart writing here.\n');
     setPreviewUrl('');
     setDirty(true);
     loadIntoEditor('# New Post\n\nStart writing here.\n');
+    setMode('markdown');
     setStatus('New draft');
   };
 
@@ -481,6 +515,7 @@ export function CmsApp() {
     setSelectedPath(payload.post.path);
     setForm(getFormState(payload.post));
     setMarkdown(payload.post.markdown);
+    setYooptaDraft(payload.post.markdown);
     setPreviewUrl(payload.post.previewUrl);
     setDirty(false);
     await loadPosts();
@@ -498,6 +533,18 @@ export function CmsApp() {
   const updateMarkdown = (value: string) => {
     setMarkdown(value);
     setDirty(true);
+  };
+
+  const syncYooptaFromMarkdown = () => {
+    loadIntoEditor(markdown);
+    setMode('visual');
+  };
+
+  const applyYooptaDraft = () => {
+    setMarkdown(yooptaDraft);
+    setDirty(true);
+    setMode('markdown');
+    setStatus('Applied Yoopta draft to Markdown');
   };
 
   const insertSnippet = (value: string) => {
@@ -528,8 +575,8 @@ export function CmsApp() {
     if (syncingEditor.current) return;
 
     try {
-      setMarkdown(yooptaMarkdown.serialize(editor, value));
-      setDirty(true);
+      setYooptaDraft(yooptaMarkdown.serialize(editor, value));
+      setStatus('Yoopta draft changed');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -611,10 +658,10 @@ export function CmsApp() {
             )}
             <button
               type="button"
-              onClick={() => loadIntoEditor(markdown)}
+              onClick={syncYooptaFromMarkdown}
               disabled={mode !== 'markdown'}
             >
-              Load Markdown
+              Open in Yoopta
             </button>
             <button type="button" onClick={savePost}>
               Save
@@ -624,116 +671,115 @@ export function CmsApp() {
 
         {error && <div className="cms-error">{error}</div>}
 
-        <section className="cms-dashboard">
-          <div>
-            <span>Status</span>
-            <strong>{form.published ? 'Published' : 'Draft'}</strong>
+        {hasFullSyntax && (
+          <div className="cms-warning">
+            <strong>Full syntax protected</strong>
+            <span>
+              {unsupportedSyntax.join(', ')} detected. Yoopta is a basic draft
+              editor and only changes Markdown when you apply it.
+            </span>
           </div>
-          <div>
-            <span>Reading</span>
-            <strong>{stats.minutes} min</strong>
-          </div>
-          <div>
-            <span>Words</span>
-            <strong>{stats.words}</strong>
-          </div>
-          <div>
-            <span>Blocks</span>
-            <strong>
-              {stats.headings} headings · {stats.codeBlocks} code
-            </strong>
-          </div>
-          <div>
-            <span>File</span>
-            <strong>{selectedPost?.path ?? 'New draft'}</strong>
-          </div>
+        )}
+
+        <section className="cms-stats-bar" aria-label="Post stats">
+          <strong>{form.published ? 'Published' : 'Draft'}</strong>
+          <span>{stats.minutes} min</span>
+          <span>{stats.words} words</span>
+          <span>{stats.headings} headings</span>
+          <span>{stats.codeBlocks} code blocks</span>
+          <span className="cms-stats-file">
+            {selectedPost?.path ?? 'New draft'}
+          </span>
         </section>
 
-        <section className="cms-form">
-          <label className="wide">
-            <span>Title</span>
-            <input
-              value={form.title}
-              onChange={(event) => {
-                updateForm('title', event.target.value);
-                if (!selectedPath) {
-                  updateForm('slug', slugify(event.target.value));
+        <details className="cms-metadata" open>
+          <summary>Post metadata</summary>
+          <section className="cms-form">
+            <label className="wide">
+              <span>Title</span>
+              <input
+                value={form.title}
+                onChange={(event) => {
+                  updateForm('title', event.target.value);
+                  if (!selectedPath) {
+                    updateForm('slug', slugify(event.target.value));
+                  }
+                }}
+              />
+            </label>
+            <label>
+              <span>Slug</span>
+              <input
+                value={form.slug}
+                onChange={(event) => updateForm('slug', event.target.value)}
+                disabled={Boolean(selectedPath)}
+              />
+            </label>
+            <label>
+              <span>Date</span>
+              <input
+                type="date"
+                value={form.date}
+                onChange={(event) => updateForm('date', event.target.value)}
+              />
+            </label>
+            <label className="wide">
+              <span>Description</span>
+              <input
+                value={form.description}
+                onChange={(event) =>
+                  updateForm('description', event.target.value)
                 }
-              }}
-            />
-          </label>
-          <label>
-            <span>Slug</span>
-            <input
-              value={form.slug}
-              onChange={(event) => updateForm('slug', event.target.value)}
-              disabled={Boolean(selectedPath)}
-            />
-          </label>
-          <label>
-            <span>Date</span>
-            <input
-              type="date"
-              value={form.date}
-              onChange={(event) => updateForm('date', event.target.value)}
-            />
-          </label>
-          <label className="wide">
-            <span>Description</span>
-            <input
-              value={form.description}
-              onChange={(event) =>
-                updateForm('description', event.target.value)
-              }
-            />
-          </label>
-          <label>
-            <span>Updated</span>
-            <input
-              type="date"
-              value={form.updatedDate}
-              onChange={(event) =>
-                updateForm('updatedDate', event.target.value)
-              }
-            />
-          </label>
-          <label>
-            <span>Category</span>
-            <input
-              list="cms-categories"
-              value={form.category}
-              onChange={(event) => updateForm('category', event.target.value)}
-            />
-          </label>
-          <label>
-            <span>Tags</span>
-            <input
-              list="cms-tags"
-              value={form.tags}
-              onChange={(event) => updateForm('tags', event.target.value)}
-            />
-          </label>
-          <label className="cms-checkbox">
-            <input
-              type="checkbox"
-              checked={form.published}
-              onChange={(event) =>
-                updateForm('published', event.target.checked)
-              }
-            />
-            <span>Published</span>
-          </label>
-          <datalist id="cms-tags">
-            {allTags.map((tag) => (
-              <option key={tag} value={tag} />
-            ))}
-          </datalist>
-          <datalist id="cms-categories">
-            {allCategories.map((category) => (
-              <option key={category} value={category} />
-            ))}
-          </datalist>
-        </section>
+              />
+            </label>
+            <label>
+              <span>Updated</span>
+              <input
+                type="date"
+                value={form.updatedDate}
+                onChange={(event) =>
+                  updateForm('updatedDate', event.target.value)
+                }
+              />
+            </label>
+            <label>
+              <span>Category</span>
+              <input
+                list="cms-categories"
+                value={form.category}
+                onChange={(event) => updateForm('category', event.target.value)}
+              />
+            </label>
+            <label>
+              <span>Tags</span>
+              <input
+                list="cms-tags"
+                value={form.tags}
+                onChange={(event) => updateForm('tags', event.target.value)}
+              />
+            </label>
+            <label className="cms-checkbox">
+              <input
+                type="checkbox"
+                checked={form.published}
+                onChange={(event) =>
+                  updateForm('published', event.target.checked)
+                }
+              />
+              <span>Published</span>
+            </label>
+            <datalist id="cms-tags">
+              {allTags.map((tag) => (
+                <option key={tag} value={tag} />
+              ))}
+            </datalist>
+            <datalist id="cms-categories">
+              {allCategories.map((category) => (
+                <option key={category} value={category} />
+              ))}
+            </datalist>
+          </section>
+        </details>
 
         <section className="cms-editor-panel">
           <div className="cms-editor-header">
@@ -746,9 +792,9 @@ export function CmsApp() {
                   onClick={() => setMode(item)}
                 >
                   {item === 'visual'
-                    ? 'Yoopta'
+                    ? 'Yoopta draft'
                     : item === 'markdown'
-                      ? 'OpenKnowledge Markdown'
+                      ? 'Markdown'
                       : 'Preview'}
                 </button>
               ))}
@@ -769,6 +815,18 @@ export function CmsApp() {
           <div
             className={mode === 'visual' ? 'cms-editor visible' : 'cms-editor'}
           >
+            <div className="cms-yoopta-toolbar">
+              <div>
+                <strong>Yoopta draft</strong>
+                <span>
+                  Basic Markdown only. Unsupported OpenKnowledge/MDX syntax is
+                  preserved in the Markdown source tab.
+                </span>
+              </div>
+              <button type="button" onClick={applyYooptaDraft}>
+                Apply to Markdown
+              </button>
+            </div>
             <YooptaEditor
               editor={editor}
               autoFocus
