@@ -15,6 +15,7 @@ import { applyTheme } from '@yoopta/themes-shadcn';
 import '@yoopta/themes-shadcn/variables.css';
 import {
   Fragment,
+  type KeyboardEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -56,7 +57,8 @@ type FormState = {
   slug: string;
 };
 
-type Mode = 'visual' | 'markdown' | 'preview';
+type Mode = 'visual' | 'markdown';
+type MarkdownView = 'write' | 'split' | 'preview';
 type FilterMode = 'all' | 'published' | 'drafts';
 type SortMode = 'updated' | 'date' | 'title';
 
@@ -375,6 +377,7 @@ export function CmsApp() {
   const [markdown, setMarkdown] = useState('');
   const [yooptaDraft, setYooptaDraft] = useState('');
   const [mode, setMode] = useState<Mode>('markdown');
+  const [markdownView, setMarkdownView] = useState<MarkdownView>('split');
   const [status, setStatus] = useState('Loading posts...');
   const [error, setError] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -390,6 +393,8 @@ export function CmsApp() {
     [markdown]
   );
   const hasFullSyntax = unsupportedSyntax.length > 0;
+  const canSave =
+    dirty && Boolean(selectedPath || slugify(form.slug || form.title));
   const allTags = useMemo(
     () =>
       [...new Set(posts.flatMap((post) => listValues(post.tags)))].sort(
@@ -497,6 +502,11 @@ export function CmsApp() {
   };
 
   const savePost = async () => {
+    if (!canSave) {
+      setStatus(dirty ? 'Add a title or slug before saving' : 'No changes');
+      return;
+    }
+
     setError('');
     setStatus('Saving...');
 
@@ -547,7 +557,11 @@ export function CmsApp() {
     setStatus('Applied Yoopta draft to Markdown');
   };
 
-  const insertSnippet = (value: string) => {
+  const insertAtCursor = (
+    value: string,
+    selectionStart = 0,
+    selectionEnd = value.length
+  ) => {
     const textarea = textareaRef.current;
     const prefix =
       markdown.endsWith('\n') || markdown.length === 0 ? '' : '\n\n';
@@ -562,13 +576,55 @@ export function CmsApp() {
     const next = `${markdown.slice(0, start)}${prefix}${value}${markdown.slice(end)}`;
     updateMarkdown(next);
     setMode('markdown');
+    setMarkdownView((current) => (current === 'preview' ? 'split' : current));
     requestAnimationFrame(() => {
       textarea.focus();
       textarea.setSelectionRange(
-        start + prefix.length,
-        start + prefix.length + value.length
+        start + prefix.length + selectionStart,
+        start + prefix.length + selectionEnd
       );
     });
+  };
+
+  const insertSnippet = (value: string) => {
+    insertAtCursor(value);
+  };
+
+  const wrapSelection = (
+    before: string,
+    after: string,
+    placeholder: string
+  ) => {
+    const textarea = textareaRef.current;
+    if (!textarea) {
+      const value = `${before}${placeholder}${after}`;
+      insertAtCursor(value, before.length, before.length + placeholder.length);
+      return;
+    }
+
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selected = markdown.slice(start, end) || placeholder;
+    const value = `${before}${selected}${after}`;
+    const next = `${markdown.slice(0, start)}${value}${markdown.slice(end)}`;
+    updateMarkdown(next);
+    setMode('markdown');
+    setMarkdownView((current) => (current === 'preview' ? 'split' : current));
+    requestAnimationFrame(() => {
+      textarea.focus();
+      textarea.setSelectionRange(
+        start + before.length,
+        start + before.length + selected.length
+      );
+    });
+  };
+
+  const insertHeading = () => {
+    insertAtCursor('## Heading\n\n', 3, 10);
+  };
+
+  const insertLink = () => {
+    wrapSelection('[', '](https://example.com)', 'link text');
   };
 
   const onEditorChange = (value: YooptaContentValue) => {
@@ -582,8 +638,15 @@ export function CmsApp() {
     }
   };
 
+  const handleShellKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      savePost();
+    }
+  };
+
   return (
-    <div className="cms-shell">
+    <div className="cms-shell" onKeyDown={handleShellKeyDown}>
       <aside className="cms-sidebar">
         <div className="cms-sidebar-header">
           <div>
@@ -663,7 +726,7 @@ export function CmsApp() {
             >
               Open in Yoopta
             </button>
-            <button type="button" onClick={savePost}>
+            <button type="button" onClick={savePost} disabled={!canSave}>
               Save
             </button>
           </div>
@@ -692,7 +755,7 @@ export function CmsApp() {
           </span>
         </section>
 
-        <details className="cms-metadata" open>
+        <details className="cms-metadata">
           <summary>Post metadata</summary>
           <section className="cms-form">
             <label className="wide">
@@ -784,7 +847,7 @@ export function CmsApp() {
         <section className="cms-editor-panel">
           <div className="cms-editor-header">
             <div className="cms-tabs">
-              {(['visual', 'markdown', 'preview'] as Mode[]).map((item) => (
+              {(['markdown', 'visual'] as Mode[]).map((item) => (
                 <button
                   key={item}
                   type="button"
@@ -793,24 +856,73 @@ export function CmsApp() {
                 >
                   {item === 'visual'
                     ? 'Yoopta draft'
-                    : item === 'markdown'
-                      ? 'Markdown'
-                      : 'Preview'}
+                    : 'OpenKnowledge Markdown'}
                 </button>
               ))}
             </div>
-            <div className="cms-snippets">
-              {OK_SNIPPETS.map((snippet) => (
-                <button
-                  key={snippet.label}
-                  type="button"
-                  onClick={() => insertSnippet(snippet.value)}
+            <div className="cms-editor-tools">
+              {mode === 'markdown' && (
+                <div
+                  className="cms-view-toggle"
+                  role="group"
+                  aria-label="Markdown view"
                 >
-                  {snippet.label}
+                  {(['write', 'split', 'preview'] as MarkdownView[]).map(
+                    (item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        className={markdownView === item ? 'active' : ''}
+                        onClick={() => setMarkdownView(item)}
+                      >
+                        {item}
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
+              <div className="cms-format-bar">
+                <button
+                  type="button"
+                  onClick={() => wrapSelection('**', '**', 'bold text')}
+                >
+                  B
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => wrapSelection('`', '`', 'code')}
+                >
+                  Code
+                </button>
+                <button type="button" onClick={insertHeading}>
+                  H2
+                </button>
+                <button type="button" onClick={insertLink}>
+                  Link
+                </button>
+              </div>
+              <div className="cms-snippets">
+                {OK_SNIPPETS.map((snippet) => (
+                  <button
+                    key={snippet.label}
+                    type="button"
+                    onClick={() => insertSnippet(snippet.value)}
+                  >
+                    {snippet.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
+
+          {mode === 'markdown' && (
+            <div className="cms-editor-status">
+              <span>{markdownView}</span>
+              <span>{stats.chars} chars</span>
+              <span>Cmd/Ctrl+S saves</span>
+              {hasFullSyntax && <strong>source protected</strong>}
+            </div>
+          )}
 
           <div
             className={mode === 'visual' ? 'cms-editor visible' : 'cms-editor'}
@@ -841,7 +953,7 @@ export function CmsApp() {
               mode === 'markdown' ? 'cms-markdown visible' : 'cms-markdown'
             }
           >
-            <div className="cms-markdown-grid">
+            <div className={`cms-markdown-grid ${markdownView}`}>
               <textarea
                 ref={textareaRef}
                 value={markdown}
@@ -866,14 +978,6 @@ export function CmsApp() {
               </span>
               <span>Tabs: {`<Tabs><Tab label="...">...</Tab></Tabs>`}</span>
             </div>
-          </div>
-
-          <div
-            className={
-              mode === 'preview' ? 'cms-preview visible' : 'cms-preview'
-            }
-          >
-            {renderMarkdownPreview(markdown)}
           </div>
         </section>
       </main>
