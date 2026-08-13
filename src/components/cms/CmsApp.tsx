@@ -7,13 +7,30 @@ import YooptaEditor, {
 } from '@yoopta/editor';
 import { markdown as yooptaMarkdown } from '@yoopta/exports';
 import Headings from '@yoopta/headings';
+import Image from '@yoopta/image';
 import { BulletedList, NumberedList, TodoList } from '@yoopta/lists';
 import { Bold, CodeMark, Highlight, Italic, Strike } from '@yoopta/marks';
 import Paragraph from '@yoopta/paragraph';
 import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
 import '@yoopta/themes-shadcn/variables.css';
+import { FloatingBlockActions, FloatingToolbar } from '@yoopta/ui';
 import {
+  CheckSquare,
+  Code2,
+  Heading1,
+  Heading2,
+  Heading3,
+  ImageIcon,
+  List,
+  ListOrdered,
+  Minus,
+  Quote,
+  Table2,
+  Type,
+} from 'lucide-react';
+import {
+  type ChangeEvent,
   type ClipboardEvent,
   type DragEvent,
   Fragment,
@@ -54,6 +71,23 @@ type UploadedImage = {
   path: string;
 };
 
+type SlashCommandItem = {
+  id: string;
+  title: string;
+  description?: string;
+  icon?: ReactNode;
+  disabled?: boolean;
+  keywords: string[];
+};
+
+type YooptaSlashState = {
+  open: boolean;
+  search: string;
+  selected: number;
+  x: number;
+  y: number;
+};
+
 type FormState = {
   title: string;
   description: string;
@@ -81,6 +115,18 @@ const EMPTY_FORM: FormState = {
   slug: '',
 };
 
+const CmsImage = Image.extend({
+  options: {
+    upload: async () => {
+      throw new Error('Use the CMS image button to upload images.');
+    },
+    maxSizes: {
+      maxWidth: 820,
+      maxHeight: 900,
+    },
+  },
+});
+
 const PLUGINS = applyTheme([
   Paragraph,
   Headings.HeadingOne,
@@ -91,11 +137,99 @@ const PLUGINS = applyTheme([
   TodoList,
   Blockquote,
   CodePlugins.Code,
+  CmsImage,
   Divider,
   Table,
 ]);
 
 const MARKS = [Bold, Italic, Strike, CodeMark, Highlight];
+
+const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
+  {
+    id: 'Paragraph',
+    title: 'Text',
+    description: 'Start writing plain text.',
+    keywords: ['paragraph', 'plain'],
+    icon: <Type aria-hidden="true" size={18} />,
+  },
+  {
+    id: 'HeadingOne',
+    title: 'Heading 1',
+    description: 'Big section heading',
+    keywords: ['h1', 'title'],
+    icon: <Heading1 aria-hidden="true" size={18} />,
+  },
+  {
+    id: 'HeadingTwo',
+    title: 'Heading 2',
+    description: 'Medium section heading',
+    keywords: ['h2', 'section'],
+    icon: <Heading2 aria-hidden="true" size={18} />,
+  },
+  {
+    id: 'HeadingThree',
+    title: 'Heading 3',
+    description: 'Small section heading',
+    keywords: ['h3', 'subsection'],
+    icon: <Heading3 aria-hidden="true" size={18} />,
+  },
+  {
+    id: 'BulletedList',
+    title: 'Bulleted List',
+    description: 'Create bullet list',
+    keywords: ['ul', 'bullet'],
+    icon: <List aria-hidden="true" size={18} />,
+  },
+  {
+    id: 'NumberedList',
+    title: 'Numbered List',
+    description: 'Create list with numbering',
+    keywords: ['ol', 'number'],
+    icon: <ListOrdered aria-hidden="true" size={18} />,
+  },
+  {
+    id: 'TodoList',
+    title: 'Todo List',
+    description: 'Track tasks',
+    keywords: ['task', 'checkbox'],
+    icon: <CheckSquare aria-hidden="true" size={18} />,
+  },
+  {
+    id: 'Blockquote',
+    title: 'Blockquote',
+    description: 'Capture quote',
+    keywords: ['quote'],
+    icon: <Quote aria-hidden="true" size={18} />,
+  },
+  {
+    id: 'Code',
+    title: 'Code',
+    description: 'Write a code block',
+    keywords: ['pre', 'snippet'],
+    icon: <Code2 aria-hidden="true" size={18} />,
+  },
+  {
+    id: 'Image',
+    title: 'Image',
+    description: 'Upload or show an image',
+    keywords: ['photo', 'picture', 'media'],
+    icon: <ImageIcon aria-hidden="true" size={18} />,
+  },
+  {
+    id: 'Divider',
+    title: 'Divider',
+    description: 'Divide your blocks',
+    keywords: ['hr', 'line'],
+    icon: <Minus aria-hidden="true" size={18} />,
+  },
+  {
+    id: 'Table',
+    title: 'Table',
+    description: 'Add a simple table',
+    keywords: ['grid'],
+    icon: <Table2 aria-hidden="true" size={18} />,
+  },
+];
 
 const OK_SNIPPETS = [
   {
@@ -282,6 +416,27 @@ function getPreviewImageUrl(url: string, assetBase: string) {
   return joinUrl(assetBase, url);
 }
 
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function withYooptaPreviewImages(markdown: string, assetBase: string) {
+  return markdown.replace(/!\[([^\]]*)]\(([^)]+)\)/g, (match, alt, url) => {
+    if (isExternalUrl(url)) return match;
+    return `![${alt}](${getPreviewImageUrl(url, assetBase)})`;
+  });
+}
+
+function withMarkdownImagePaths(markdown: string, assetBase: string) {
+  const normalizedBase = assetBase.endsWith('/') ? assetBase : `${assetBase}/`;
+  const basePattern = new RegExp(`^${escapeRegExp(normalizedBase)}`);
+
+  return markdown.replace(/!\[([^\]]*)]\(([^)]+)\)/g, (match, alt, url) => {
+    if (!url.startsWith(normalizedBase)) return match;
+    return `![${alt}](${url.replace(basePattern, '')})`;
+  });
+}
+
 function renderInline(text: string) {
   const parts = text.split(/(`[^`]+`|==[^=]+==|\*\*[^*]+\*\*)/g);
   return parts.map((part, index) => {
@@ -446,6 +601,7 @@ export function CmsApp() {
     []
   );
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const syncingEditor = useRef(false);
   const [posts, setPosts] = useState<PostSummary[]>([]);
   const [selectedPath, setSelectedPath] = useState<string>('');
@@ -459,10 +615,18 @@ export function CmsApp() {
   const [dirty, setDirty] = useState(false);
   const [draggingImage, setDraggingImage] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(0);
+  const [recentUploads, setRecentUploads] = useState<UploadedImage[]>([]);
   const [previewUrl, setPreviewUrl] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
   const [sort, setSort] = useState<SortMode>('updated');
+  const [yooptaSlash, setYooptaSlash] = useState<YooptaSlashState>({
+    open: false,
+    search: '',
+    selected: 0,
+    x: 0,
+    y: 0,
+  });
 
   const selectedPost = posts.find((post) => post.path === selectedPath);
   const stats = useMemo(() => getMarkdownStats(markdown), [markdown]);
@@ -516,6 +680,18 @@ export function CmsApp() {
         return getPostTime(b, 'updated') - getPostTime(a, 'updated');
       });
   }, [filter, posts, query, sort]);
+  const filteredYooptaSlashItems = useMemo(() => {
+    const search = yooptaSlash.search.trim().toLowerCase();
+    if (!search) return YOOPTA_SLASH_ITEMS;
+
+    return YOOPTA_SLASH_ITEMS.filter((item) =>
+      [item.title, item.description, item.id, ...item.keywords]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(search)
+    );
+  }, [yooptaSlash.search]);
 
   const loadPosts = useCallback(async () => {
     const payload = await fetchJson<{ posts: PostSummary[] }>('/api/cms/posts');
@@ -534,7 +710,10 @@ export function CmsApp() {
   const loadIntoEditor = (body: string) => {
     try {
       syncingEditor.current = true;
-      const value = yooptaMarkdown.deserialize(editor, body);
+      const value = yooptaMarkdown.deserialize(
+        editor,
+        withYooptaPreviewImages(body, assetPreviewBase)
+      );
       editor.setEditorValue(value);
       setYooptaDraft(body);
       setStatus('Loaded into Yoopta');
@@ -559,6 +738,7 @@ export function CmsApp() {
     setMarkdown(post.markdown);
     setYooptaDraft(post.markdown);
     setPreviewUrl(post.previewUrl);
+    setRecentUploads([]);
     setDirty(false);
     loadIntoEditor(post.markdown);
     setMode('markdown');
@@ -577,6 +757,7 @@ export function CmsApp() {
     setMarkdown('# New Post\n\nStart writing here.\n');
     setYooptaDraft('# New Post\n\nStart writing here.\n');
     setPreviewUrl('');
+    setRecentUploads([]);
     setDirty(true);
     loadIntoEditor('# New Post\n\nStart writing here.\n');
     setMode('markdown');
@@ -717,11 +898,158 @@ export function CmsApp() {
     wrapSelection('[', '](https://example.com)', 'link text');
   };
 
+  const openImagePicker = useCallback(() => {
+    setMode('markdown');
+    imageInputRef.current?.click();
+  }, []);
+
+  const closeYooptaSlash = useCallback(() => {
+    setYooptaSlash((current) => ({ ...current, open: false, search: '' }));
+  }, []);
+
+  const syncYooptaSlashSearch = useCallback(() => {
+    const selection = window.getSelection();
+    const anchorNode = selection?.anchorNode;
+    const anchorElement =
+      anchorNode instanceof HTMLElement
+        ? anchorNode
+        : anchorNode?.parentElement;
+    const block = anchorElement?.closest('[data-yoopta-block-id]');
+    const text = block?.textContent ?? '';
+    const slashIndex = text.lastIndexOf('/');
+
+    if (slashIndex < 0) {
+      closeYooptaSlash();
+      return;
+    }
+
+    setYooptaSlash((current) => ({
+      ...current,
+      search: text.slice(slashIndex + 1).trimStart(),
+      selected: 0,
+    }));
+  }, [closeYooptaSlash]);
+
+  const openYooptaSlash = useCallback(
+    (target: HTMLElement) => {
+      requestAnimationFrame(() => {
+        const selection = window.getSelection();
+        const range =
+          selection && selection.rangeCount > 0
+            ? selection.getRangeAt(0)
+            : null;
+        const rangeRect = range?.getBoundingClientRect();
+        const fallbackRect =
+          target.closest('[contenteditable="true"]')?.getBoundingClientRect() ??
+          target.getBoundingClientRect();
+        const rect =
+          rangeRect && (rangeRect.width > 0 || rangeRect.height > 0)
+            ? rangeRect
+            : fallbackRect;
+        const menuWidth = 320;
+
+        setYooptaSlash({
+          open: true,
+          search: '',
+          selected: 0,
+          x: Math.max(12, Math.min(rect.left, window.innerWidth - menuWidth)),
+          y: Math.min(rect.bottom + 8, window.innerHeight - 420),
+        });
+        syncYooptaSlashSearch();
+      });
+    },
+    [syncYooptaSlashSearch]
+  );
+
+  const applyYooptaSlashItem = useCallback(
+    (item: SlashCommandItem) => {
+      if (item.id === 'Image') {
+        closeYooptaSlash();
+        openImagePicker();
+        return;
+      }
+
+      editor.toggleBlock(item.id, {
+        scope: 'block',
+        preserveContent: false,
+        focus: true,
+      });
+      closeYooptaSlash();
+      setStatus(`Inserted ${item.title}`);
+    },
+    [closeYooptaSlash, editor, openImagePicker]
+  );
+
+  const handleYooptaKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const target =
+      event.target instanceof HTMLElement ? event.target : undefined;
+    if (!target?.closest('.yoopta-editor')) return;
+
+    if (yooptaSlash.open) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setYooptaSlash((current) => ({
+          ...current,
+          selected:
+            filteredYooptaSlashItems.length > 0
+              ? (current.selected + 1) % filteredYooptaSlashItems.length
+              : 0,
+        }));
+        return;
+      }
+
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setYooptaSlash((current) => ({
+          ...current,
+          selected:
+            filteredYooptaSlashItems.length > 0
+              ? (current.selected - 1 + filteredYooptaSlashItems.length) %
+                filteredYooptaSlashItems.length
+              : 0,
+        }));
+        return;
+      }
+
+      if (event.key === 'Enter') {
+        const item = filteredYooptaSlashItems[yooptaSlash.selected];
+        if (item) {
+          event.preventDefault();
+          applyYooptaSlashItem(item);
+        }
+        return;
+      }
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeYooptaSlash();
+        return;
+      }
+
+      requestAnimationFrame(syncYooptaSlashSearch);
+      return;
+    }
+
+    if (
+      event.key === '/' &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey
+    ) {
+      openYooptaSlash(target);
+    }
+  };
+
   const onEditorChange = (value: YooptaContentValue) => {
     if (syncingEditor.current) return;
 
     try {
-      setYooptaDraft(yooptaMarkdown.serialize(editor, value));
+      setYooptaDraft(
+        withMarkdownImagePaths(
+          yooptaMarkdown.serialize(editor, value),
+          assetPreviewBase
+        )
+      );
       setStatus('Yoopta draft changed');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -774,6 +1102,7 @@ export function CmsApp() {
         uploaded.push(image);
       }
       insertImagesMarkdown(uploaded);
+      setRecentUploads((current) => [...uploaded, ...current].slice(0, 4));
       setStatus(
         `Inserted ${images.length} image${images.length > 1 ? 's' : ''}`
       );
@@ -813,6 +1142,12 @@ export function CmsApp() {
     const images = getImageFiles(event.clipboardData.files);
     if (images.length === 0) return;
     event.preventDefault();
+    handleImageFiles(images);
+  };
+
+  const handleImageInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const images = getImageFiles(event.currentTarget.files);
+    event.currentTarget.value = '';
     handleImageFiles(images);
   };
 
@@ -1071,6 +1406,10 @@ export function CmsApp() {
                 <button type="button" onClick={insertLink}>
                   Link
                 </button>
+                <button type="button" onClick={openImagePicker}>
+                  <ImageIcon aria-hidden="true" size={14} />
+                  Image
+                </button>
               </div>
               <div className="cms-snippets">
                 {OK_SNIPPETS.map((snippet) => (
@@ -1096,8 +1435,18 @@ export function CmsApp() {
             </div>
           )}
 
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="cms-file-input"
+            onChange={handleImageInputChange}
+          />
+
           <div
             className={mode === 'visual' ? 'cms-editor visible' : 'cms-editor'}
+            onKeyDownCapture={handleYooptaKeyDown}
           >
             <div className="cms-yoopta-toolbar">
               <div>
@@ -1114,10 +1463,55 @@ export function CmsApp() {
             <YooptaEditor
               editor={editor}
               autoFocus
-              placeholder="Type / for blocks"
+              placeholder="Type / to insert blocks"
               onChange={onEditorChange}
               style={{ width: '100%', minHeight: 560 }}
-            />
+            >
+              <FloatingToolbar />
+              <FloatingBlockActions />
+            </YooptaEditor>
+            {yooptaSlash.open && (
+              <div
+                className="cms-slash-menu"
+                style={{ left: yooptaSlash.x, top: yooptaSlash.y }}
+                onMouseDown={(event) => event.preventDefault()}
+              >
+                <div className="cms-slash-search">/{yooptaSlash.search}</div>
+                <div className="cms-slash-group">Blocks</div>
+                <div className="cms-slash-list">
+                  {filteredYooptaSlashItems.map((item, index) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={
+                        index === yooptaSlash.selected ? 'selected' : ''
+                      }
+                      onMouseEnter={() =>
+                        setYooptaSlash((current) => ({
+                          ...current,
+                          selected: index,
+                        }))
+                      }
+                      onClick={() => applyYooptaSlashItem(item)}
+                    >
+                      <span className="cms-slash-icon">{item.icon}</span>
+                      <span>
+                        <strong>{item.title}</strong>
+                        <small>{item.description}</small>
+                      </span>
+                    </button>
+                  ))}
+                  {filteredYooptaSlashItems.length === 0 && (
+                    <div className="cms-slash-empty">No matching blocks</div>
+                  )}
+                </div>
+                <div className="cms-slash-footer">
+                  <span>↑↓ Navigate</span>
+                  <span>↵ Select</span>
+                  <span>Esc Close</span>
+                </div>
+              </div>
+            )}
           </div>
 
           <div
@@ -1133,6 +1527,29 @@ export function CmsApp() {
                 Drop images to upload into this post
               </div>
             )}
+            <div
+              className="cms-media-shelf"
+              onDragOver={handleEditorDragOver}
+              onDragLeave={handleEditorDragLeave}
+              onDrop={handleEditorDrop}
+            >
+              <button
+                type="button"
+                className="cms-media-drop"
+                onClick={openImagePicker}
+                disabled={uploadingImages > 0}
+              >
+                <ImageIcon aria-hidden="true" size={16} />
+                <span>Image</span>
+              </button>
+              {recentUploads.length > 0 && (
+                <div className="cms-recent-uploads">
+                  {recentUploads.map((image) => (
+                    <span key={image.path}>{image.url}</span>
+                  ))}
+                </div>
+              )}
+            </div>
             <div className={`cms-markdown-grid ${markdownView}`}>
               <textarea
                 ref={textareaRef}

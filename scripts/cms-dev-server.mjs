@@ -357,7 +357,6 @@ export function cmsDevServer() {
             const body = await getRequestBody(req);
             const payload = body ? JSON.parse(body) : {};
             sendJson(res, 200, { image: await uploadImage(payload) });
-            server.ws.send({ type: 'full-reload' });
             return;
           }
 
