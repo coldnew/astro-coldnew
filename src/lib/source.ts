@@ -45,6 +45,7 @@ type ContentEntry = {
     description?: string;
     date?: Date | string;
     updatedDate?: Date | string;
+    published?: boolean;
   };
 };
 
@@ -59,6 +60,11 @@ type SectionContext = {
 function isPublished(meta: MetaConfig | null) {
   const isDev = process.env.NODE_ENV === 'development';
   return meta?.published === true || isDev;
+}
+
+function isPublishedEntry(entry: ContentEntry) {
+  const isDev = process.env.NODE_ENV === 'development';
+  return entry.data?.published !== false || isDev;
 }
 
 function isSeparator(value: string) {
@@ -294,7 +300,9 @@ async function createPageTree(): Promise<PageTree> {
     }
 
     try {
-      const pages = (await getCollection(dir as never)) as ContentEntry[];
+      const pages = (
+        (await getCollection(dir as never)) as ContentEntry[]
+      ).filter(isPublishedEntry);
       const pagesById = new Map(pages.map((page) => [page.id, page]));
       const ctx: SectionContext = {
         dir,

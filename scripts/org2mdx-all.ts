@@ -7,7 +7,7 @@
  *
  * Usage:
  *   npx tsx scripts/org2mdx-all.ts
- *   npx tsx scripts/org2mdx-all.ts --source src/content/drafts --in-place
+ *   npx tsx scripts/org2mdx-all.ts --source src/content/blog --in-place
  *   npx tsx scripts/org2mdx-all.ts --source src/content/blog --out cache/mdx
  *   # or via npm script:
  *   npm run org2mdx:all

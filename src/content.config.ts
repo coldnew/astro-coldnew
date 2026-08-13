@@ -12,6 +12,14 @@ const stringArray = z.preprocess((value) => {
   return value;
 }, z.array(z.string()));
 
+const frontmatterBoolean = z.preprocess((value) => {
+  if (typeof value === 'string') {
+    if (value.toLowerCase() === 'true') return true;
+    if (value.toLowerCase() === 'false') return false;
+  }
+  return value;
+}, z.boolean());
+
 const blog = defineCollection({
   loader: glob({ base: './src/content/blog', pattern: '**/*.{md,mdx}' }),
   schema: ({ image }) =>
@@ -26,22 +34,10 @@ const blog = defineCollection({
         alias: stringArray.optional(),
         tags: stringArray.optional(),
         category: z.union([z.string(), z.array(z.string())]).optional(),
-        published: z.boolean().default(true),
+        published: frontmatterBoolean.default(true),
         excerpt: z.string().optional(),
       })
       .passthrough(),
 });
 
-const drafts = defineCollection({
-  loader: glob({ base: './src/content/drafts', pattern: '**/*.{md,mdx}' }),
-  schema: ({ image }) =>
-    z.object({
-      title: z.string().optional(),
-      description: z.string().optional(),
-      date: z.coerce.date().optional(),
-      heroImage: image().optional(),
-      published: z.boolean().default(false),
-    }),
-});
-
-export const collections = { blog, drafts };
+export const collections = { blog };

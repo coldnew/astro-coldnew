@@ -7,10 +7,8 @@ import * as mdxComponents from '../../mdx-components';
 export async function getStaticPaths() {
   const posts = await getCollection('blog');
 
-  // Check if blog is published (only affects production build)
   const isDev = process.env.NODE_ENV === 'development';
   const meta = getMetaConfig('blog');
-  // Default is false - must explicitly set published: true to build
   if (meta?.published !== true && !isDev) {
     return [];
   }
@@ -24,6 +22,8 @@ export async function getStaticPaths() {
   }> = [];
 
   for (const post of posts) {
+    if (post.data.published === false && !isDev) continue;
+
     // Add the main post path
     paths.push({
       params: { slug: post.id },
