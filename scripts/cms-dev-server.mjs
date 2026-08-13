@@ -4,6 +4,16 @@ import matter from 'gray-matter';
 
 const BLOG_DIR = path.resolve(process.cwd(), 'src/content/blog');
 const SUPPORTED_EXTENSIONS = new Set(['.md', '.mdx']);
+const SUPPORTED_IMAGE_TYPES = new Map([
+  ['image/png', '.png'],
+  ['image/jpeg', '.jpg'],
+  ['image/gif', '.gif'],
+  ['image/webp', '.webp'],
+  ['image/avif', '.avif'],
+  ['image/svg+xml', '.svg'],
+]);
+const SUPPORTED_IMAGE_EXTENSIONS = new Set(SUPPORTED_IMAGE_TYPES.values());
+const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
 
 function sendJson(res, status, payload) {
   res.statusCode = status;
@@ -106,6 +116,20 @@ function slugifyFileName(value) {
     .replace(/^-|-$/g, '');
 }
 
+function sanitizeAssetFileName(value, fallbackExt) {
+  const parsed = path.parse(value || '');
+  const base =
+    slugifyFileName(parsed.name || 'image')
+      .replace(/\.+/g, '-')
+      .slice(0, 80) || 'image';
+  const ext = parsed.ext.toLowerCase() || fallbackExt;
+  return `${base}${ext}`;
+}
+
+function normalizeAssetUrlPart(value) {
+  return value.split(path.sep).join('/');
+}
+
 function getPreviewUrl(id) {
   return `/blog/${id.toLowerCase()}/`;
 }
@@ -198,6 +222,91 @@ async function savePost(payload) {
   return readPost(resolved.relativePath);
 }
 
+async function fileExists(filePath) {
+  try {
+    await stat(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function getUniqueAssetPath(directory, fileName) {
+  const parsed = path.parse(fileName);
+  let candidate = fileName;
+  let index = 2;
+
+  while (await fileExists(path.join(directory, candidate))) {
+    candidate = `${parsed.name}-${index}${parsed.ext}`;
+    index += 1;
+  }
+
+  return candidate;
+}
+
+function getAssetLocation(payload) {
+  const rawPostPath =
+    typeof payload.postPath === 'string' && payload.postPath.length > 0
+      ? payload.postPath
+      : `${slugifyFileName(payload.slug || payload.title || 'untitled')}.mdx`;
+  const { relativePath } = resolvePostPath(rawPostPath);
+  const ext = path.extname(relativePath);
+  const postDir = path.dirname(relativePath);
+  const postBase = path.basename(relativePath, ext);
+
+  if (postBase === 'index') {
+    return {
+      assetDir: path.resolve(BLOG_DIR, postDir),
+      markdownPrefix: postDir === '.' ? '' : '',
+    };
+  }
+
+  return {
+    assetDir: path.resolve(BLOG_DIR, postDir, postBase),
+    markdownPrefix:
+      postDir === '.'
+        ? `${normalizeAssetUrlPart(postBase)}/`
+        : `${normalizeAssetUrlPart(postBase)}/`,
+  };
+}
+
+async function uploadImage(payload) {
+  const mimeType = typeof payload.mimeType === 'string' ? payload.mimeType : '';
+  const fileExt = path.extname(String(payload.fileName ?? '')).toLowerCase();
+  const fallbackExt =
+    SUPPORTED_IMAGE_TYPES.get(mimeType) ||
+    (SUPPORTED_IMAGE_EXTENSIONS.has(fileExt) ? fileExt : '');
+  if (!fallbackExt) {
+    throw new Error('Only image uploads are supported');
+  }
+
+  const base64 = typeof payload.data === 'string' ? payload.data : '';
+  const buffer = Buffer.from(base64, 'base64');
+  if (buffer.byteLength === 0) {
+    throw new Error('Missing upload data');
+  }
+  if (buffer.byteLength > MAX_UPLOAD_BYTES) {
+    throw new Error('Image is larger than 12MB');
+  }
+
+  const { assetDir, markdownPrefix } = getAssetLocation(payload);
+  if (!assetDir.startsWith(`${BLOG_DIR}${path.sep}`)) {
+    throw new Error('Upload path escapes blog content directory');
+  }
+
+  await mkdir(assetDir, { recursive: true });
+  const cleanName = sanitizeAssetFileName(payload.fileName, fallbackExt);
+  const fileName = await getUniqueAssetPath(assetDir, cleanName);
+  const fullPath = path.join(assetDir, fileName);
+  await writeFile(fullPath, buffer);
+
+  return {
+    fileName,
+    url: `${markdownPrefix}${fileName}`,
+    path: path.relative(BLOG_DIR, fullPath).split(path.sep).join('/'),
+  };
+}
+
 export function cmsDevServer() {
   return {
     name: 'cms-dev-server',
@@ -240,6 +349,14 @@ export function cmsDevServer() {
             const body = await getRequestBody(req);
             const payload = body ? JSON.parse(body) : {};
             sendJson(res, 200, { post: await savePost(payload) });
+            server.ws.send({ type: 'full-reload' });
+            return;
+          }
+
+          if (url.pathname === '/api/cms/upload' && req.method === 'POST') {
+            const body = await getRequestBody(req);
+            const payload = body ? JSON.parse(body) : {};
+            sendJson(res, 200, { image: await uploadImage(payload) });
             server.ws.send({ type: 'full-reload' });
             return;
           }

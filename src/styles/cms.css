@@ -579,6 +579,21 @@
   position: relative;
 }
 
+.cms-drop-overlay {
+  position: absolute;
+  inset: 12px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  border: 2px dashed #316dca;
+  border-radius: 8px;
+  background: #eef5ffe6;
+  color: #174ea6;
+  font-size: 16px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
 .cms-markdown-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(320px, 0.92fr);
@@ -705,6 +720,25 @@
   overflow: auto;
   margin: 0;
   padding: 14px;
+}
+
+.cms-preview-image {
+  margin: 18px 0;
+}
+
+.cms-preview-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 520px;
+  border: 1px solid #d8dee4;
+  border-radius: 6px;
+  object-fit: contain;
+}
+
+.cms-preview-image figcaption {
+  margin-top: 6px;
+  color: #667085;
+  font-size: 12px;
 }
 
 .cms-preview-callout {

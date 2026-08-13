@@ -14,6 +14,8 @@ import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
 import '@yoopta/themes-shadcn/variables.css';
 import {
+  type ClipboardEvent,
+  type DragEvent,
   Fragment,
   type KeyboardEvent,
   type ReactNode,
@@ -44,6 +46,12 @@ type PostDetail = {
   frontmatter: Record<string, unknown>;
   markdown: string;
   previewUrl: string;
+};
+
+type UploadedImage = {
+  fileName: string;
+  url: string;
+  path: string;
 };
 
 type FormState = {
@@ -241,6 +249,39 @@ function getUnsupportedSyntax(markdown: string) {
   ).map((item) => item.label);
 }
 
+function isExternalUrl(value: string) {
+  return /^(https?:|data:|mailto:|tel:|#|\/)/.test(value);
+}
+
+function joinUrl(...parts: string[]) {
+  return parts
+    .filter(Boolean)
+    .join('/')
+    .replace(/\/{2,}/g, '/');
+}
+
+function getAssetPreviewBase(postPath: string, form: FormState) {
+  const fallbackSlug = slugify(form.slug || form.title);
+  const sourcePath = postPath || (fallbackSlug ? `${fallbackSlug}.mdx` : '');
+  if (!sourcePath) return '/blog/';
+
+  const parts = sourcePath.split('/');
+  const fileName = parts.pop() ?? '';
+  const postDir = parts.join('/');
+  const postBase = fileName.replace(/\.(md|mdx)$/i, '');
+
+  if (postBase === 'index') {
+    return joinUrl('/blog', postDir, '/');
+  }
+
+  return joinUrl('/blog', postDir, '/');
+}
+
+function getPreviewImageUrl(url: string, assetBase: string) {
+  if (isExternalUrl(url)) return url;
+  return joinUrl(assetBase, url);
+}
+
 function renderInline(text: string) {
   const parts = text.split(/(`[^`]+`|==[^=]+==|\*\*[^*]+\*\*)/g);
   return parts.map((part, index) => {
@@ -258,7 +299,7 @@ function renderInline(text: string) {
   });
 }
 
-function renderMarkdownPreview(markdown: string) {
+function renderMarkdownPreview(markdown: string, assetBase: string) {
   const blocks: ReactNode[] = [];
   const lines = markdown.split('\n');
   let i = 0;
@@ -289,6 +330,22 @@ function renderMarkdownPreview(markdown: string) {
           </pre>
         </figure>
       );
+      continue;
+    }
+
+    const image = line.match(/^!\[([^\]]*)]\(([^)]+)\)$/);
+    if (image) {
+      blocks.push(
+        <figure className="cms-preview-image" key={blocks.length}>
+          <img
+            src={getPreviewImageUrl(image[2], assetBase)}
+            alt={image[1]}
+            loading="lazy"
+          />
+          {image[1] && <figcaption>{image[1]}</figcaption>}
+        </figure>
+      );
+      i += 1;
       continue;
     }
 
@@ -364,6 +421,25 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   return payload as T;
 }
 
+function fileToBase64(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => {
+      const result = String(reader.result ?? '');
+      resolve(result.includes(',') ? result.split(',')[1] : result);
+    });
+    reader.addEventListener('error', () => reject(reader.error));
+    reader.readAsDataURL(file);
+  });
+}
+
+function getImageAlt(fileName: string) {
+  return fileName
+    .replace(/\.[^.]+$/, '')
+    .replace(/[-_]+/g, ' ')
+    .trim();
+}
+
 export function CmsApp() {
   const editor = useMemo(
     () => createYooptaEditor({ plugins: PLUGINS, marks: MARKS }),
@@ -381,6 +457,8 @@ export function CmsApp() {
   const [status, setStatus] = useState('Loading posts...');
   const [error, setError] = useState('');
   const [dirty, setDirty] = useState(false);
+  const [draggingImage, setDraggingImage] = useState(false);
+  const [uploadingImages, setUploadingImages] = useState(0);
   const [previewUrl, setPreviewUrl] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
@@ -393,6 +471,10 @@ export function CmsApp() {
     [markdown]
   );
   const hasFullSyntax = unsupportedSyntax.length > 0;
+  const assetPreviewBase = useMemo(
+    () => getAssetPreviewBase(selectedPath, form),
+    [form, selectedPath]
+  );
   const canSave =
     dirty && Boolean(selectedPath || slugify(form.slug || form.title));
   const allTags = useMemo(
@@ -590,6 +672,14 @@ export function CmsApp() {
     insertAtCursor(value);
   };
 
+  const insertImagesMarkdown = (images: UploadedImage[]) => {
+    const markdownImages = images
+      .map((image) => `![${getImageAlt(image.fileName)}](${image.url})`)
+      .join('\n\n');
+    const firstAlt = getImageAlt(images[0]?.fileName ?? '');
+    insertAtCursor(`${markdownImages}\n`, 2, 2 + firstAlt.length);
+  };
+
   const wrapSelection = (
     before: string,
     after: string,
@@ -643,6 +733,87 @@ export function CmsApp() {
       event.preventDefault();
       savePost();
     }
+  };
+
+  const uploadImage = async (file: File) => {
+    const data = await fileToBase64(file);
+    const payload = await fetchJson<{ image: UploadedImage }>(
+      '/api/cms/upload',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          postPath: selectedPath,
+          slug: form.slug,
+          title: form.title,
+          fileName: file.name,
+          mimeType: file.type,
+          data,
+        }),
+      }
+    );
+    return payload.image;
+  };
+
+  const handleImageFiles = async (files: File[]) => {
+    const images = files.filter((file) => file.type.startsWith('image/'));
+    if (images.length === 0) return;
+
+    setError('');
+    setMode('markdown');
+    setMarkdownView((current) => (current === 'preview' ? 'split' : current));
+    setUploadingImages(images.length);
+    setStatus(
+      `Uploading ${images.length} image${images.length > 1 ? 's' : ''}...`
+    );
+
+    try {
+      const uploaded: UploadedImage[] = [];
+      for (const file of images) {
+        const image = await uploadImage(file);
+        uploaded.push(image);
+      }
+      insertImagesMarkdown(uploaded);
+      setStatus(
+        `Inserted ${images.length} image${images.length > 1 ? 's' : ''}`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setStatus('Upload failed');
+    } finally {
+      setUploadingImages(0);
+      setDraggingImage(false);
+    }
+  };
+
+  const getImageFiles = (files: FileList | null) =>
+    Array.from(files ?? []).filter((file) => file.type.startsWith('image/'));
+
+  const handleEditorDragOver = (event: DragEvent<HTMLElement>) => {
+    if (getImageFiles(event.dataTransfer.files).length === 0) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    setDraggingImage(true);
+  };
+
+  const handleEditorDragLeave = (event: DragEvent<HTMLElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setDraggingImage(false);
+    }
+  };
+
+  const handleEditorDrop = (event: DragEvent<HTMLElement>) => {
+    const images = getImageFiles(event.dataTransfer.files);
+    if (images.length === 0) return;
+    event.preventDefault();
+    handleImageFiles(images);
+  };
+
+  const handleEditorPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const images = getImageFiles(event.clipboardData.files);
+    if (images.length === 0) return;
+    event.preventDefault();
+    handleImageFiles(images);
   };
 
   return (
@@ -920,6 +1091,7 @@ export function CmsApp() {
               <span>{markdownView}</span>
               <span>{stats.chars} chars</span>
               <span>Cmd/Ctrl+S saves</span>
+              {uploadingImages > 0 && <span>Uploading images...</span>}
               {hasFullSyntax && <strong>source protected</strong>}
             </div>
           )}
@@ -952,16 +1124,25 @@ export function CmsApp() {
             className={
               mode === 'markdown' ? 'cms-markdown visible' : 'cms-markdown'
             }
+            onDragOver={handleEditorDragOver}
+            onDragLeave={handleEditorDragLeave}
+            onDrop={handleEditorDrop}
           >
+            {draggingImage && (
+              <div className="cms-drop-overlay">
+                Drop images to upload into this post
+              </div>
+            )}
             <div className={`cms-markdown-grid ${markdownView}`}>
               <textarea
                 ref={textareaRef}
                 value={markdown}
                 spellCheck={false}
                 onChange={(event) => updateMarkdown(event.target.value)}
+                onPaste={handleEditorPaste}
               />
               <div className="cms-preview">
-                {renderMarkdownPreview(markdown)}
+                {renderMarkdownPreview(markdown, assetPreviewBase)}
               </div>
             </div>
             <div className="cms-ok-help">
