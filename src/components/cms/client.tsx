@@ -7,3 +7,4 @@ const root = document.getElementById('cms-root');
 if (root) {
   createRoot(root).render(<CmsApp />);
 }
+

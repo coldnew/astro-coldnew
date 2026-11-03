@@ -60,6 +60,7 @@ type PostSummary = {
 type PostDetail = {
   path: string;
   id: string;
+  revision: string;
   frontmatter: Record<string, unknown>;
   markdown: string;
   previewUrl: string;
@@ -111,7 +112,7 @@ const EMPTY_FORM: FormState = {
   updatedDate: '',
   tags: '',
   category: '',
-  published: true,
+  published: false,
   slug: '',
 };
 
@@ -329,6 +330,7 @@ function getFormState(post: PostDetail): FormState {
 
 function buildFrontmatter(form: FormState) {
   const data: Record<string, unknown> = {
+    tags: null, category: null, updatedDate: null,
     title: form.title.trim(),
     description: form.description.trim(),
     date: form.date,
@@ -570,7 +572,7 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const payload = await response.json();
 
   if (!response.ok) {
-    throw new Error(payload.error ?? 'CMS request failed');
+    throw new Error(`${response.status}: ${payload.error ?? 'CMS request failed'}`);
   }
 
   return payload as T;
@@ -613,6 +615,13 @@ export function CmsApp() {
   const [status, setStatus] = useState('Loading posts...');
   const [error, setError] = useState('');
   const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const revisionRef = useRef<string | undefined>(undefined);
+  const savingRef = useRef(false);
+  const currentRef = useRef({ markdown, form, selectedPath });
+  currentRef.current = { markdown, form, selectedPath };
+  const activeRef = useRef(false);
   const [draggingImage, setDraggingImage] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(0);
   const [recentUploads, setRecentUploads] = useState<UploadedImage[]>([]);
@@ -726,6 +735,9 @@ export function CmsApp() {
   };
 
   const selectPost = async (path: string) => {
+    if (savingRef.current) return;
+    if (dirty && !window.confirm('尚有未儲存內容，確定放棄並開啟另一頁？')) return;
+    activeRef.current = true;
     setError('');
     setStatus('Loading post...');
     const payload = await fetchJson<{ post: PostDetail }>(
@@ -733,6 +745,8 @@ export function CmsApp() {
     );
 
     const post = payload.post;
+    revisionRef.current = post.revision;
+    setConflict(false);
     setSelectedPath(post.path);
     setForm(getFormState(post));
     setMarkdown(post.markdown);
@@ -746,11 +760,16 @@ export function CmsApp() {
   };
 
   const newPost = () => {
-    const title = 'New Post';
+    if (savingRef.current) return;
+    if (dirty && !window.confirm('尚有未儲存內容，確定放棄並建立新頁面？')) return;
+    activeRef.current = true;
+    revisionRef.current = undefined;
+    setConflict(false);
+    const title = 'Untitled';
     const nextForm = {
       ...EMPTY_FORM,
       title,
-      slug: slugify(title),
+      slug: `note-${crypto.randomUUID()}`,
     };
     setSelectedPath('');
     setForm(nextForm);
@@ -765,35 +784,74 @@ export function CmsApp() {
   };
 
   const savePost = async () => {
-    if (!canSave) {
-      setStatus(dirty ? 'Add a title or slug before saving' : 'No changes');
-      return;
-    }
-
+    if (!canSave || savingRef.current || conflict || !activeRef.current) return;
+    const snapshot = currentRef.current;
+    savingRef.current = true;
+    setSaving(true);
     setError('');
-    setStatus('Saving...');
-
-    const path = selectedPath || `${slugify(form.slug || form.title)}.mdx`;
-    const payload = await fetchJson<{ post: PostDetail }>('/api/cms/post', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        path,
-        slug: form.slug,
-        frontmatter: buildFrontmatter(form),
-        markdown,
-      }),
-    });
-
-    setSelectedPath(payload.post.path);
-    setForm(getFormState(payload.post));
-    setMarkdown(payload.post.markdown);
-    setYooptaDraft(payload.post.markdown);
-    setPreviewUrl(payload.post.previewUrl);
-    setDirty(false);
-    await loadPosts();
-    setStatus(`Saved ${payload.post.path}`);
+    setStatus('儲存中…');
+    try {
+      const path = snapshot.selectedPath || `${slugify(snapshot.form.slug || snapshot.form.title)}.mdx`;
+      const payload = await fetchJson<{ post: PostDetail }>('/api/cms/post', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path, revision: revisionRef.current,
+          frontmatter: buildFrontmatter(snapshot.form), markdown: snapshot.markdown }),
+      });
+      revisionRef.current = payload.post.revision;
+      setSelectedPath(payload.post.path);
+      if (currentRef.current.markdown === snapshot.markdown && currentRef.current.form === snapshot.form) {
+        setDirty(false);
+        sessionStorage.removeItem('cms-recovery');
+      }
+      setPreviewUrl(payload.post.previewUrl);
+      await loadPosts();
+      setStatus('已儲存到本機；尚未部署');
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith('409:')) setConflict(true);
+      setError(err instanceof Error ? err.message : String(err));
+      setStatus('儲存失敗，內容仍保留在編輯器');
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
+
+  const saveRef = useRef(savePost);
+  saveRef.current = savePost;
+  useEffect(() => {
+    if (!dirty || saving || conflict || error || !activeRef.current) return;
+    const timer = window.setTimeout(() => { void saveRef.current(); }, 900);
+    return () => window.clearTimeout(timer);
+  }, [dirty, markdown, form, saving, conflict, error]);
+
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (dirty || saving) { event.preventDefault(); event.returnValue = ''; }
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty, saving]);
+
+  useEffect(() => {
+    if (!dirty || !activeRef.current) return;
+    sessionStorage.setItem('cms-recovery', JSON.stringify({ ...currentRef.current, revision: revisionRef.current }));
+  }, [dirty, markdown, form]);
+
+  useEffect(() => {
+    const recovery = sessionStorage.getItem('cms-recovery');
+    if (recovery) {
+      try {
+        const value = JSON.parse(recovery);
+        setMarkdown(value.markdown);
+        setForm(value.form);
+        setSelectedPath(value.selectedPath);
+        revisionRef.current = value.revision;
+        activeRef.current = true;
+        setDirty(true);
+        setStatus('已復原未儲存內容');
+      } catch { sessionStorage.removeItem('cms-recovery'); }
+    }
+  }, []);
 
   const updateForm = <K extends keyof FormState>(
     key: K,
@@ -1156,8 +1214,8 @@ export function CmsApp() {
       <aside className="cms-sidebar">
         <div className="cms-sidebar-header">
           <div>
-            <h1>CMS</h1>
-            <p>{posts.length} posts in src/content/blog</p>
+            <h1>筆記工作區</h1>
+            <p>{posts.length} pages · MDX</p>
           </div>
           <button type="button" onClick={newPost}>
             New
@@ -1217,7 +1275,7 @@ export function CmsApp() {
         <header className="cms-toolbar">
           <div>
             <strong>{form.title || 'Untitled'}</strong>
-            <span>{dirty ? 'Unsaved changes' : status}</span>
+            <span>{saving ? '儲存中…' : dirty ? '尚未儲存' : status}</span>
           </div>
           <div className="cms-toolbar-actions">
             {previewUrl && (
@@ -1232,13 +1290,22 @@ export function CmsApp() {
             >
               Open in Yoopta
             </button>
-            <button type="button" onClick={savePost} disabled={!canSave}>
+            <button type="button" onClick={savePost} disabled={!canSave || saving || conflict}>
               Save
             </button>
           </div>
         </header>
 
-        {error && <div className="cms-error">{error}</div>}
+        {error && <div className="cms-error">{error}
+          {conflict && <button type="button" onClick={() => {
+            if (!window.confirm('重新載入會放棄編輯器內容。請先複製需要保留的文字。')) return;
+            sessionStorage.removeItem('cms-recovery');
+            setDirty(false);
+            // Reset dirty for the explicit conflict resolution before loading.
+            activeRef.current = false;
+            window.location.href = `/cms?path=${encodeURIComponent(selectedPath)}`;
+          }}>重新載入磁碟版本</button>}
+        </div>}
 
         {hasFullSyntax && (
           <div className="cms-warning">
@@ -1251,7 +1318,7 @@ export function CmsApp() {
         )}
 
         <section className="cms-stats-bar" aria-label="Post stats">
-          <strong>{form.published ? 'Published' : 'Draft'}</strong>
+          <strong>{form.published ? '納入公開建置' : '私人筆記'}</strong>
           <span>{stats.minutes} min</span>
           <span>{stats.words} words</span>
           <span>{stats.headings} headings</span>
@@ -1335,7 +1402,7 @@ export function CmsApp() {
                   updateForm('published', event.target.checked)
                 }
               />
-              <span>Published</span>
+              <span>納入下次公開建置（儲存不會部署）</span>
             </label>
             <datalist id="cms-tags">
               {allTags.map((tag) => (
