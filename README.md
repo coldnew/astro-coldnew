@@ -26,6 +26,7 @@ rtk npm run dev
 ```sh
 rtk npm run publish:check
 rtk npm run build
+rtk npm run verify:static
 rtk npm run preview
 ```
 

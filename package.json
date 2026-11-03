@@ -14,7 +14,8 @@
     "format": "biome format . --write",
     "test": "vitest",
     "test:run": "vitest run",
-    "publish:check": "node scripts/publication-check.mjs"
+    "publish:check": "node scripts/publication-check.mjs",
+    "verify:static": "node scripts/verify-static.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",
