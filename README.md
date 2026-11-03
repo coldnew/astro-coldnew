@@ -30,6 +30,7 @@ rtk npm run dev
 rtk npm run publish:check
 rtk npm run build
 rtk npm run verify:static
+rtk npm run verify:layout
 rtk npm run preview
 ```
 
@@ -38,6 +39,8 @@ rtk npm run preview
 `dist/` 包含公開文章、導覽、RSS、sitemap、Pagefind 及公開文件直接引用的內容附件。`public/` 是無條件公開目錄，不要把私人附件放入其中。動態計算的附件路徑需改成明確的靜態引用；不再整批複製未引用附件。
 
 `rtk npm run deploy` 會建置、同步至既有 `ref/coldnew.github.io`、提交並 push。同步會刪除已撤下的產物，保留 `.git`；請勿在該部署目錄放置需獨立保存的手工檔案。CMS 與檔案 API 僅存在於 dev server，不會部署。
+
+`verify:layout` 會自行啟動暫時的靜態伺服器，以 Playwright 驗證手機與桌面排版；執行前需先 build，並已安裝 Playwright Chromium（`rtk proxy npx playwright install chromium`）。
 
 ## 專案結構
 

@@ -73,6 +73,13 @@ button {
 /* Prose styling for content */
 .prose {
   @apply text-fd-foreground;
+  /* Long URLs and inline identifiers must not widen the entire mobile page. */
+  overflow-wrap: anywhere;
+}
+
+.prose pre {
+  /* Preserve source formatting; code viewports handle their own scrolling. */
+  overflow-wrap: normal;
 }
 
 .prose h1 {
