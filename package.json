@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "astro dev",
     "dev:search": "npm run build && astro dev",
-    "build": "astro build",
+    "build": "node scripts/publication-check.mjs && astro build",
     "deploy": "bash ./scripts/deploy.sh",
     "preview": "astro preview",
     "astro": "astro",
@@ -13,7 +13,8 @@
     "lint:fix": "biome check . --write",
     "format": "biome format . --write",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "publish:check": "node scripts/publication-check.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",

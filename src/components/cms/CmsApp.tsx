@@ -1112,6 +1112,13 @@ export function CmsApp() {
         </div>
 
         <div className="cms-sidebar-controls">
+          <button type="button" onClick={async () => {
+            try {
+              const report = await fetchJson<{ publicCount: number; privateCount: number; issues: string[] }>('/api/cms/publication-check');
+              setError(report.issues.join('；'));
+              setStatus(`發布檢查：${report.publicCount} 公開、${report.privateCount} 私人／垃圾桶。${report.issues.length ? '請修正問題' : '檢查通過；尚未部署'}`);
+            } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+          }}>檢查下次發布內容</button>
           <input
             aria-label="Search posts"
             placeholder="搜尋標題、正文、標籤…"

@@ -1,3 +1,4 @@
+import { checkPublication } from './publication-check.mjs';
 import { createContentStore } from './content-store.mjs';
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -253,6 +254,10 @@ export function cmsDevServer() {
             const html = await server.transformIndexHtml('/cms', getCmsHtml());
             sendHtml(res, 200, html);
             return;
+          }
+
+          if (url.pathname === '/api/cms/publication-check' && req.method === 'GET') {
+            sendJson(res, 200, await checkPublication()); return;
           }
 
           if (url.pathname === '/api/cms/posts' && req.method === 'GET') {

@@ -33,8 +33,8 @@ if [[ "$actual_remote" != "$EXPECTED_REMOTE" ]]; then
   exit 1
 fi
 
-echo "Syncing dist to deploy repo (non-destructive)..."
-rsync -avr --exclude '.git/' "$DIST_DIR/" "$TARGET_DIR/"
+echo "Syncing exact static output to deploy repo..."
+rsync -avr --delete --exclude '.git/' "$DIST_DIR/" "$TARGET_DIR/"
 
 echo "Verifying referenced _astro assets exist after sync..."
 referenced_assets_file="$(mktemp)"
@@ -51,7 +51,7 @@ while IFS= read -r asset; do
 done < "$referenced_assets_file"
 rm -f "$referenced_assets_file"
 
-if git -C "$TARGET_DIR" diff --quiet --cached && git -C "$TARGET_DIR" diff --quiet; then
+if [[ -z "$(git -C "$TARGET_DIR" status --porcelain)" ]]; then
   echo "No deploy changes detected."
   exit 0
 fi
