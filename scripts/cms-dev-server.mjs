@@ -1,8 +1,7 @@
-import { checkPublication } from './publication-check.mjs';
-import { createContentStore } from './content-store.mjs';
-import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import matter from 'gray-matter';
+import { createContentStore } from './content-store.mjs';
+import { checkPublication } from './publication-check.mjs';
 
 const BLOG_DIR = path.resolve(process.cwd(), 'src/content/blog');
 const SUPPORTED_EXTENSIONS = new Set(['.md', '.mdx']);
@@ -65,7 +64,10 @@ function getRequestBody(req) {
     req.setEncoding('utf8');
     req.on('data', (chunk) => {
       body += chunk;
-      if (body.length > 18 * 1024 * 1024) { reject(new Error('Request too large')); req.destroy(); }
+      if (body.length > 18 * 1024 * 1024) {
+        reject(new Error('Request too large'));
+        req.destroy();
+      }
     });
     req.on('end', () => resolve(body));
     req.on('error', reject);
@@ -131,10 +133,6 @@ function sanitizeAssetFileName(value, fallbackExt) {
 
 function normalizeAssetUrlPart(value) {
   return value.split(path.sep).join('/');
-}
-
-function getPreviewUrl(id) {
-  return `/blog/${id.toLowerCase()}/`;
 }
 
 const store = createContentStore(BLOG_DIR);
@@ -232,6 +230,23 @@ export function cmsDevServer() {
     name: 'cms-dev-server',
     apply: 'serve',
     configureServer(server) {
+      const workspaces = new WeakSet();
+      server.ws.on('cms:workspace', (_data, client) => {
+        const socket = client.socket;
+        if (workspaces.has(socket)) return;
+        workspaces.add(socket);
+        const send = socket.send.bind(socket);
+        socket.send = (data, ...args) => {
+          if (typeof data === 'string') {
+            try {
+              if (JSON.parse(data).type === 'full-reload') return;
+            } catch {
+              /* non-JSON websocket payload */
+            }
+          }
+          return send(data, ...args);
+        };
+      });
       server.middlewares.use(async (req, res, next) => {
         if (!req.url) {
           next();
@@ -241,8 +256,15 @@ export function cmsDevServer() {
         const url = new URL(req.url, 'http://localhost');
         if (url.pathname.startsWith('/api/cms/') && req.method !== 'GET') {
           const origin = req.headers.origin;
-          if (origin && origin !== `http://${req.headers.host}` && origin !== `https://${req.headers.host}`) {
-            sendJson(res, 403, { error: 'Cross-origin writes are not allowed' }); return;
+          if (
+            origin &&
+            origin !== `http://${req.headers.host}` &&
+            origin !== `https://${req.headers.host}`
+          ) {
+            sendJson(res, 403, {
+              error: 'Cross-origin writes are not allowed',
+            });
+            return;
           }
         }
 
@@ -256,8 +278,12 @@ export function cmsDevServer() {
             return;
           }
 
-          if (url.pathname === '/api/cms/publication-check' && req.method === 'GET') {
-            sendJson(res, 200, await checkPublication()); return;
+          if (
+            url.pathname === '/api/cms/publication-check' &&
+            req.method === 'GET'
+          ) {
+            sendJson(res, 200, await checkPublication());
+            return;
           }
 
           if (url.pathname === '/api/cms/posts' && req.method === 'GET') {
@@ -283,10 +309,16 @@ export function cmsDevServer() {
             return;
           }
 
-          if (['/api/cms/trash', '/api/cms/restore'].includes(url.pathname) && req.method === 'POST') {
+          if (
+            ['/api/cms/trash', '/api/cms/restore'].includes(url.pathname) &&
+            req.method === 'POST'
+          ) {
             const payload = JSON.parse(await getRequestBody(req));
-            const post = url.pathname.endsWith('/restore') ? await store.restore(payload) : await store.trash(payload);
-            sendJson(res, 200, { post }); return;
+            const post = url.pathname.endsWith('/restore')
+              ? await store.restore(payload)
+              : await store.trash(payload);
+            sendJson(res, 200, { post });
+            return;
           }
 
           if (url.pathname === '/api/cms/upload' && req.method === 'POST') {

@@ -1,4 +1,3 @@
-import { flattenPageTree } from './page-tree';
 import Blockquote from '@yoopta/blockquote';
 import CodePlugins from '@yoopta/code';
 import Divider from '@yoopta/divider';
@@ -14,6 +13,7 @@ import { Bold, CodeMark, Highlight, Italic, Strike } from '@yoopta/marks';
 import Paragraph from '@yoopta/paragraph';
 import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
+import { flattenPageTree } from './page-tree';
 import '@yoopta/themes-shadcn/variables.css';
 import { FloatingBlockActions, FloatingToolbar } from '@yoopta/ui';
 import {
@@ -343,8 +343,11 @@ function getFormState(post: PostDetail): FormState {
 
 function buildFrontmatter(form: FormState) {
   const data: Record<string, unknown> = {
-    tags: null, category: null, updatedDate: null,
-    parentId: form.parentId || null, order: form.order,
+    tags: null,
+    category: null,
+    updatedDate: null,
+    parentId: form.parentId || null,
+    order: form.order,
     title: form.title.trim(),
     description: form.description.trim(),
     date: form.date,
@@ -458,7 +461,9 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const payload = await response.json();
 
   if (!response.ok) {
-    throw new Error(`${response.status}: ${payload.error ?? 'CMS request failed'}`);
+    throw new Error(
+      `${response.status}: ${payload.error ?? 'CMS request failed'}`
+    );
   }
 
   return payload as T;
@@ -595,12 +600,14 @@ export function CmsApp() {
     setPosts(payload.posts);
   }, []);
 
+  const selectPostRef = useRef<(path: string) => Promise<void>>(async () => {});
   useEffect(() => {
     loadPosts()
       .then(() => {
         setStatus('Ready');
         const path = new URLSearchParams(window.location.search).get('path');
-        if (path && !sessionStorage.getItem('cms-recovery')) void selectPost(path);
+        if (path && !sessionStorage.getItem('cms-recovery'))
+          void selectPostRef.current(path);
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : String(err));
@@ -628,7 +635,9 @@ export function CmsApp() {
 
   const selectPost = async (path: string) => {
     if (savingRef.current) return;
-    if (dirty && !window.confirm('尚有未儲存內容，確定放棄並開啟另一頁？')) return;
+    if (dirty && !window.confirm('尚有未儲存內容，確定放棄並開啟另一頁？'))
+      return;
+    sessionStorage.removeItem('cms-recovery');
     activeRef.current = true;
     setError('');
     setStatus('Loading post...');
@@ -646,17 +655,26 @@ export function CmsApp() {
     setPreviewUrl(post.previewUrl);
     setRecentUploads([]);
     setDirty(false);
-    loadIntoEditor(post.markdown);
+
     setMode('markdown');
-    window.history.replaceState(null, '', `/cms?path=${encodeURIComponent(post.path)}`);
+    window.history.replaceState(
+      null,
+      '',
+      `/cms?path=${encodeURIComponent(post.path)}`
+    );
     setStatus(`Loaded ${post.path}`);
   };
 
+  selectPostRef.current = selectPost;
+
   const newPost = () => {
     if (savingRef.current) return;
-    if (dirty && !window.confirm('尚有未儲存內容，確定放棄並建立新頁面？')) return;
+    if (dirty && !window.confirm('尚有未儲存內容，確定放棄並建立新頁面？'))
+      return;
     activeRef.current = true;
     revisionRef.current = undefined;
+    sessionStorage.removeItem('cms-recovery');
+    setError('');
     setConflict(false);
     const title = 'Untitled';
     const nextForm = {
@@ -671,37 +689,61 @@ export function CmsApp() {
     setPreviewUrl('');
     setRecentUploads([]);
     setDirty(true);
-    loadIntoEditor('# New Post\n\nStart writing here.\n');
+
     setMode('markdown');
     setStatus('New draft');
   };
 
   const savePost = async () => {
-    if (!canSave || savingRef.current || conflict || !activeRef.current || selectedPost?.deletedAt) return;
+    if (
+      !canSave ||
+      savingRef.current ||
+      conflict ||
+      !activeRef.current ||
+      selectedPost?.deletedAt
+    )
+      return;
     const snapshot = currentRef.current;
     savingRef.current = true;
     setSaving(true);
     setError('');
     setStatus('儲存中…');
     try {
-      const path = snapshot.selectedPath || `${slugify(snapshot.form.slug || snapshot.form.title)}.mdx`;
+      const path =
+        snapshot.selectedPath ||
+        `${slugify(snapshot.form.slug || snapshot.form.title)}.mdx`;
       const payload = await fetchJson<{ post: PostDetail }>('/api/cms/post', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path, revision: revisionRef.current,
-          frontmatter: buildFrontmatter(snapshot.form), markdown: snapshot.markdown }),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path,
+          revision: revisionRef.current,
+          frontmatter: buildFrontmatter(snapshot.form),
+          markdown: snapshot.markdown,
+        }),
       });
       revisionRef.current = payload.post.revision;
       setSelectedPath(payload.post.path);
-      window.history.replaceState(null, '', `/cms?path=${encodeURIComponent(payload.post.path)}`);
-      if (currentRef.current.markdown === snapshot.markdown && currentRef.current.form === snapshot.form) {
+      window.history.replaceState(
+        null,
+        '',
+        `/cms?path=${encodeURIComponent(payload.post.path)}`
+      );
+      if (
+        currentRef.current.markdown === snapshot.markdown &&
+        currentRef.current.form === snapshot.form
+      ) {
         setDirty(false);
         sessionStorage.removeItem('cms-recovery');
       }
-      setPreviewUrl(`${payload.post.previewUrl}?revision=${payload.post.revision}`);
+      setPreviewUrl(
+        `${payload.post.previewUrl}?revision=${payload.post.revision}`
+      );
       await loadPosts();
       setStatus('已儲存到本機；尚未部署');
     } catch (err) {
-      if (err instanceof Error && err.message.startsWith('409:')) setConflict(true);
+      if (err instanceof Error && err.message.startsWith('409:'))
+        setConflict(true);
       setError(err instanceof Error ? err.message : String(err));
       setStatus('儲存失敗，內容仍保留在編輯器');
     } finally {
@@ -713,14 +755,27 @@ export function CmsApp() {
   const saveRef = useRef(savePost);
   saveRef.current = savePost;
   useEffect(() => {
-    if (!dirty || saving || conflict || error || !activeRef.current) return;
-    const timer = window.setTimeout(() => { void saveRef.current(); }, 900);
+    if (
+      !dirty ||
+      !markdown ||
+      !form.title ||
+      saving ||
+      conflict ||
+      error ||
+      !activeRef.current
+    )
+      return;
+    const timer = window.setTimeout(() => {
+      void saveRef.current();
+    }, 900);
     return () => window.clearTimeout(timer);
   }, [dirty, markdown, form, saving, conflict, error]);
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (dirty || saving) { event.preventDefault(); event.returnValue = ''; }
+      if (dirty || saving) {
+        event.preventDefault();
+      }
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
@@ -728,7 +783,15 @@ export function CmsApp() {
 
   useEffect(() => {
     if (!dirty || !activeRef.current) return;
-    sessionStorage.setItem('cms-recovery', JSON.stringify({ ...currentRef.current, revision: revisionRef.current }));
+    sessionStorage.setItem(
+      'cms-recovery',
+      JSON.stringify({
+        markdown,
+        form,
+        selectedPath: currentRef.current.selectedPath,
+        revision: revisionRef.current,
+      })
+    );
   }, [dirty, markdown, form]);
 
   useEffect(() => {
@@ -743,7 +806,9 @@ export function CmsApp() {
         activeRef.current = true;
         setDirty(true);
         setStatus('已復原未儲存內容');
-      } catch { sessionStorage.removeItem('cms-recovery'); }
+      } catch {
+        sessionStorage.removeItem('cms-recovery');
+      }
     }
   }, []);
 
@@ -1112,13 +1177,26 @@ export function CmsApp() {
         </div>
 
         <div className="cms-sidebar-controls">
-          <button type="button" onClick={async () => {
-            try {
-              const report = await fetchJson<{ publicCount: number; privateCount: number; issues: string[] }>('/api/cms/publication-check');
-              setError(report.issues.join('；'));
-              setStatus(`發布檢查：${report.publicCount} 公開、${report.privateCount} 私人／垃圾桶。${report.issues.length ? '請修正問題' : '檢查通過；尚未部署'}`);
-            } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
-          }}>檢查下次發布內容</button>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                const report = await fetchJson<{
+                  publicCount: number;
+                  privateCount: number;
+                  issues: string[];
+                }>('/api/cms/publication-check');
+                setError(report.issues.join('；'));
+                setStatus(
+                  `發布檢查：${report.publicCount} 公開、${report.privateCount} 私人／垃圾桶。${report.issues.length ? '請修正問題' : '檢查通過；尚未部署'}`
+                );
+              } catch (err) {
+                setError(err instanceof Error ? err.message : String(err));
+              }
+            }}
+          >
+            檢查下次發布內容
+          </button>
           <input
             aria-label="Search posts"
             placeholder="搜尋標題、正文、標籤…"
@@ -1126,16 +1204,18 @@ export function CmsApp() {
             onChange={(event) => setQuery(event.target.value)}
           />
           <div className="cms-segmented">
-            {(['all', 'published', 'drafts', 'trash'] as FilterMode[]).map((item) => (
-              <button
-                key={item}
-                type="button"
-                className={filter === item ? 'active' : ''}
-                onClick={() => setFilter(item)}
-              >
-                {item}
-              </button>
-            ))}
+            {(['all', 'published', 'drafts', 'trash'] as FilterMode[]).map(
+              (item) => (
+                <button
+                  key={item}
+                  type="button"
+                  className={filter === item ? 'active' : ''}
+                  onClick={() => setFilter(item)}
+                >
+                  {item}
+                </button>
+              )
+            )}
           </div>
           <select
             aria-label="Sort posts"
@@ -1187,35 +1267,73 @@ export function CmsApp() {
             >
               視覺編輯
             </button>
-            {selectedPath && <button type="button" disabled={dirty || saving} onClick={async () => {
-              const action = selectedPost?.deletedAt ? 'restore' : 'trash';
-              try {
-                const payload = await fetchJson<{ post: PostDetail }>(`/api/cms/${action}`, {
-                  method: 'POST', headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ path: selectedPath, revision: revisionRef.current }),
-                });
-                revisionRef.current = payload.post.revision;
-                setForm(getFormState(payload.post));
-                await loadPosts();
-                setStatus(action === 'restore' ? '已還原為私人筆記' : '已移至垃圾桶');
-              } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
-            }}>{selectedPost?.deletedAt ? '還原為私人筆記' : '移至垃圾桶'}</button>}
-            <button type="button" onClick={savePost} disabled={!canSave || saving || conflict}>
+            {selectedPath && (
+              <button
+                type="button"
+                disabled={dirty || saving}
+                onClick={async () => {
+                  const action = selectedPost?.deletedAt ? 'restore' : 'trash';
+                  try {
+                    const payload = await fetchJson<{ post: PostDetail }>(
+                      `/api/cms/${action}`,
+                      {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          path: selectedPath,
+                          revision: revisionRef.current,
+                        }),
+                      }
+                    );
+                    revisionRef.current = payload.post.revision;
+                    setForm(getFormState(payload.post));
+                    await loadPosts();
+                    setStatus(
+                      action === 'restore' ? '已還原為私人筆記' : '已移至垃圾桶'
+                    );
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : String(err));
+                  }
+                }}
+              >
+                {selectedPost?.deletedAt ? '還原為私人筆記' : '移至垃圾桶'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={savePost}
+              disabled={!canSave || saving || conflict}
+            >
               Save
             </button>
           </div>
         </header>
 
-        {error && <div className="cms-error">{error}
-          {conflict && <button type="button" onClick={() => {
-            if (!window.confirm('重新載入會放棄編輯器內容。請先複製需要保留的文字。')) return;
-            sessionStorage.removeItem('cms-recovery');
-            setDirty(false);
-            // Reset dirty for the explicit conflict resolution before loading.
-            activeRef.current = false;
-            window.location.href = `/cms?path=${encodeURIComponent(selectedPath)}`;
-          }}>重新載入磁碟版本</button>}
-        </div>}
+        {error && (
+          <div className="cms-error">
+            {error}
+            {conflict && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (
+                    !window.confirm(
+                      '重新載入會放棄編輯器內容。請先複製需要保留的文字。'
+                    )
+                  )
+                    return;
+                  sessionStorage.removeItem('cms-recovery');
+                  setDirty(false);
+                  // Reset dirty for the explicit conflict resolution before loading.
+                  activeRef.current = false;
+                  window.location.href = `/cms?path=${encodeURIComponent(selectedPath)}`;
+                }}
+              >
+                重新載入磁碟版本
+              </button>
+            )}
+          </div>
+        )}
 
         {hasFullSyntax && (
           <div className="cms-warning">
@@ -1255,14 +1373,31 @@ export function CmsApp() {
             </label>
             <label>
               <span>父頁面</span>
-              <select value={form.parentId} onChange={(event) => updateForm('parentId', event.target.value)}>
+              <select
+                value={form.parentId}
+                onChange={(event) => updateForm('parentId', event.target.value)}
+              >
                 <option value="">工作區根目錄</option>
-                {posts.filter((post) => post.path !== selectedPath && !post.deletedAt).map((post) => <option key={post.id} value={post.id}>{post.title}</option>)}
+                {posts
+                  .filter(
+                    (post) => post.path !== selectedPath && !post.deletedAt
+                  )
+                  .map((post) => (
+                    <option key={post.id} value={post.id}>
+                      {post.title}
+                    </option>
+                  ))}
               </select>
             </label>
             <label>
               <span>排序（較小在前）</span>
-              <input type="number" value={form.order} onChange={(event) => updateForm('order', Number(event.target.value))} />
+              <input
+                type="number"
+                value={form.order}
+                onChange={(event) =>
+                  updateForm('order', Number(event.target.value))
+                }
+              />
             </label>
             <label>
               <span>Slug</span>
@@ -1341,252 +1476,297 @@ export function CmsApp() {
         <details className="cms-metadata">
           <summary>頁面連結與反向連結</summary>
           <div className="cms-form">
-            <label><span>插入頁面連結</span>
-              <select value="" onChange={(event) => {
-                const page = posts.find((post) => post.id === event.target.value);
-                if (page) { setMode('markdown'); insertSnippet(`[${page.title.replace(/[\[\]]/g, '')}](page:${page.id})`); }
-              }}>
+            <label>
+              <span>插入頁面連結</span>
+              <select
+                value=""
+                onChange={(event) => {
+                  const page = posts.find(
+                    (post) => post.id === event.target.value
+                  );
+                  if (page) {
+                    setMode('markdown');
+                    insertSnippet(
+                      `[${page.title.replace(/[[\]]/g, '')}](page:${page.id})`
+                    );
+                  }
+                }}
+              >
                 <option value="">選擇頁面…</option>
-                {posts.filter((post) => !post.deletedAt).map((post) => <option key={post.id} value={post.id}>{post.title}</option>)}
+                {posts
+                  .filter((post) => !post.deletedAt)
+                  .map((post) => (
+                    <option key={post.id} value={post.id}>
+                      {post.title}
+                    </option>
+                  ))}
               </select>
             </label>
-            <div><strong>反向連結</strong>
-              {posts.filter((post) => !post.deletedAt && selectedPost && post.markdown.includes(`](page:${selectedPost.id})`)).map((post) =>
-                <button key={post.id} type="button" onClick={() => selectPost(post.path)}>{post.title}</button>)}
+            <div>
+              <strong>反向連結</strong>
+              {posts
+                .filter(
+                  (post) =>
+                    !post.deletedAt &&
+                    selectedPost &&
+                    post.markdown.includes(`](page:${selectedPost.id})`)
+                )
+                .map((post) => (
+                  <button
+                    key={post.id}
+                    type="button"
+                    onClick={() => selectPost(post.path)}
+                  >
+                    {post.title}
+                  </button>
+                ))}
             </div>
           </div>
         </details>
-        <fieldset className="cms-document-fieldset" disabled={Boolean(selectedPost?.deletedAt)}>
-        {selectedPost?.deletedAt && <p>此頁面位於垃圾桶，還原後才能編輯。</p>}
-        <section className="cms-editor-panel">
-          <div className="cms-editor-header">
-            <div className="cms-tabs">
-              {(['markdown', 'visual'] as Mode[]).map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  className={mode === item ? 'active' : ''}
-                  disabled={item === 'visual' && hasFullSyntax}
-                  onClick={() => item === 'visual' ? syncYooptaFromMarkdown() : setMode('markdown')}
-                >
-                  {item === 'visual'
-                    ? '視覺編輯'
-                    : 'MDX 原始碼'}
-                </button>
-              ))}
-            </div>
-            <div className="cms-editor-tools">
-              {mode === 'markdown' && (
-                <div
-                  className="cms-view-toggle"
-                  role="group"
-                  aria-label="Markdown view"
-                >
-                  {(['write', 'split', 'preview'] as MarkdownView[]).map(
-                    (item) => (
-                      <button
-                        key={item}
-                        type="button"
-                        className={markdownView === item ? 'active' : ''}
-                        onClick={() => setMarkdownView(item)}
-                      >
-                        {item}
-                      </button>
-                    )
-                  )}
-                </div>
-              )}
-              <div className="cms-format-bar">
-                <button
-                  type="button"
-                  onClick={() => wrapSelection('**', '**', 'bold text')}
-                >
-                  B
-                </button>
-                <button
-                  type="button"
-                  onClick={() => wrapSelection('`', '`', 'code')}
-                >
-                  Code
-                </button>
-                <button type="button" onClick={insertHeading}>
-                  H2
-                </button>
-                <button type="button" onClick={insertLink}>
-                  Link
-                </button>
-                <button type="button" onClick={openImagePicker}>
-                  <ImageIcon aria-hidden="true" size={14} />
-                  Image
-                </button>
-              </div>
-              <div className="cms-snippets">
-                {OK_SNIPPETS.map((snippet) => (
+        <fieldset
+          className="cms-document-fieldset"
+          disabled={Boolean(selectedPost?.deletedAt)}
+        >
+          {selectedPost?.deletedAt && <p>此頁面位於垃圾桶，還原後才能編輯。</p>}
+          <section className="cms-editor-panel">
+            <div className="cms-editor-header">
+              <div className="cms-tabs">
+                {(['markdown', 'visual'] as Mode[]).map((item) => (
                   <button
-                    key={snippet.label}
+                    key={item}
                     type="button"
-                    onClick={() => insertSnippet(snippet.value)}
+                    className={mode === item ? 'active' : ''}
+                    disabled={item === 'visual' && hasFullSyntax}
+                    onClick={() =>
+                      item === 'visual'
+                        ? syncYooptaFromMarkdown()
+                        : setMode('markdown')
+                    }
                   >
-                    {snippet.label}
+                    {item === 'visual' ? '視覺編輯' : 'MDX 原始碼'}
                   </button>
                 ))}
               </div>
-            </div>
-          </div>
-
-          {mode === 'markdown' && (
-            <div className="cms-editor-status">
-              <span>{markdownView}</span>
-              <span>{stats.chars} chars</span>
-              <span>Cmd/Ctrl+S saves</span>
-              {uploadingImages > 0 && <span>Uploading images...</span>}
-              {hasFullSyntax && <strong>source protected</strong>}
-            </div>
-          )}
-
-          <input
-            ref={imageInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            className="cms-file-input"
-            onChange={handleImageInputChange}
-          />
-
-          <div
-            className={mode === 'visual' ? 'cms-editor visible' : 'cms-editor'}
-            onKeyDownCapture={handleYooptaKeyDown}
-          >
-            <div className="cms-yoopta-toolbar">
-              <div>
-                <strong>視覺編輯</strong>
-                <span>
-                  直接編輯並自動儲存。進階 MDX 請使用原始碼模式。
-                </span>
-              </div>
-            </div>
-            <YooptaEditor
-              editor={editor}
-              autoFocus
-              placeholder="Type / to insert blocks"
-              onChange={onEditorChange}
-              style={{ width: '100%', minHeight: 560 }}
-            >
-              <FloatingToolbar />
-              <FloatingBlockActions />
-            </YooptaEditor>
-            {yooptaSlash.open && (
-              <div
-                className="cms-slash-menu"
-                style={{ left: yooptaSlash.x, top: yooptaSlash.y }}
-                onMouseDown={(event) => event.preventDefault()}
-              >
-                <div className="cms-slash-search">/{yooptaSlash.search}</div>
-                <div className="cms-slash-group">Blocks</div>
-                <div className="cms-slash-list">
-                  {filteredYooptaSlashItems.map((item, index) => (
+              <div className="cms-editor-tools">
+                {mode === 'markdown' && (
+                  <div
+                    className="cms-view-toggle"
+                    role="group"
+                    aria-label="Markdown view"
+                  >
+                    {(['write', 'split', 'preview'] as MarkdownView[]).map(
+                      (item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          className={markdownView === item ? 'active' : ''}
+                          onClick={() => setMarkdownView(item)}
+                        >
+                          {item}
+                        </button>
+                      )
+                    )}
+                  </div>
+                )}
+                <div className="cms-format-bar">
+                  <button
+                    type="button"
+                    onClick={() => wrapSelection('**', '**', 'bold text')}
+                  >
+                    B
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => wrapSelection('`', '`', 'code')}
+                  >
+                    Code
+                  </button>
+                  <button type="button" onClick={insertHeading}>
+                    H2
+                  </button>
+                  <button type="button" onClick={insertLink}>
+                    Link
+                  </button>
+                  <button type="button" onClick={openImagePicker}>
+                    <ImageIcon aria-hidden="true" size={14} />
+                    Image
+                  </button>
+                </div>
+                <div className="cms-snippets">
+                  {OK_SNIPPETS.map((snippet) => (
                     <button
-                      key={item.id}
+                      key={snippet.label}
                       type="button"
-                      className={
-                        index === yooptaSlash.selected ? 'selected' : ''
-                      }
-                      onMouseEnter={() =>
-                        setYooptaSlash((current) => ({
-                          ...current,
-                          selected: index,
-                        }))
-                      }
-                      onClick={() => applyYooptaSlashItem(item)}
+                      onClick={() => insertSnippet(snippet.value)}
                     >
-                      <span className="cms-slash-icon">{item.icon}</span>
-                      <span>
-                        <strong>{item.title}</strong>
-                        <small>{item.description}</small>
-                      </span>
+                      {snippet.label}
                     </button>
                   ))}
-                  {filteredYooptaSlashItems.length === 0 && (
-                    <div className="cms-slash-empty">No matching blocks</div>
-                  )}
-                </div>
-                <div className="cms-slash-footer">
-                  <span>↑↓ Navigate</span>
-                  <span>↵ Select</span>
-                  <span>Esc Close</span>
                 </div>
               </div>
-            )}
-          </div>
+            </div>
 
-          <div
-            className={
-              mode === 'markdown' ? 'cms-markdown visible' : 'cms-markdown'
-            }
-            onDragOver={handleEditorDragOver}
-            onDragLeave={handleEditorDragLeave}
-            onDrop={handleEditorDrop}
-          >
-            {draggingImage && (
-              <div className="cms-drop-overlay">
-                Drop images to upload into this post
+            {mode === 'markdown' && (
+              <div className="cms-editor-status">
+                <span>{markdownView}</span>
+                <span>{stats.chars} chars</span>
+                <span>Cmd/Ctrl+S saves</span>
+                {uploadingImages > 0 && <span>Uploading images...</span>}
+                {hasFullSyntax && <strong>source protected</strong>}
               </div>
             )}
+
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="cms-file-input"
+              onChange={handleImageInputChange}
+            />
+
             <div
-              className="cms-media-shelf"
+              className={
+                mode === 'visual' ? 'cms-editor visible' : 'cms-editor'
+              }
+              onKeyDownCapture={handleYooptaKeyDown}
+            >
+              <div className="cms-yoopta-toolbar">
+                <div>
+                  <strong>視覺編輯</strong>
+                  <span>直接編輯並自動儲存。進階 MDX 請使用原始碼模式。</span>
+                </div>
+              </div>
+              <YooptaEditor
+                editor={editor}
+                autoFocus
+                placeholder="Type / to insert blocks"
+                onChange={onEditorChange}
+                style={{ width: '100%', minHeight: 560 }}
+              >
+                <FloatingToolbar />
+                <FloatingBlockActions />
+              </YooptaEditor>
+              {yooptaSlash.open && (
+                <div
+                  className="cms-slash-menu"
+                  style={{ left: yooptaSlash.x, top: yooptaSlash.y }}
+                  onMouseDown={(event) => event.preventDefault()}
+                >
+                  <div className="cms-slash-search">/{yooptaSlash.search}</div>
+                  <div className="cms-slash-group">Blocks</div>
+                  <div className="cms-slash-list">
+                    {filteredYooptaSlashItems.map((item, index) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={
+                          index === yooptaSlash.selected ? 'selected' : ''
+                        }
+                        onMouseEnter={() =>
+                          setYooptaSlash((current) => ({
+                            ...current,
+                            selected: index,
+                          }))
+                        }
+                        onClick={() => applyYooptaSlashItem(item)}
+                      >
+                        <span className="cms-slash-icon">{item.icon}</span>
+                        <span>
+                          <strong>{item.title}</strong>
+                          <small>{item.description}</small>
+                        </span>
+                      </button>
+                    ))}
+                    {filteredYooptaSlashItems.length === 0 && (
+                      <div className="cms-slash-empty">No matching blocks</div>
+                    )}
+                  </div>
+                  <div className="cms-slash-footer">
+                    <span>↑↓ Navigate</span>
+                    <span>↵ Select</span>
+                    <span>Esc Close</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div
+              className={
+                mode === 'markdown' ? 'cms-markdown visible' : 'cms-markdown'
+              }
               onDragOver={handleEditorDragOver}
               onDragLeave={handleEditorDragLeave}
               onDrop={handleEditorDrop}
             >
-              <button
-                type="button"
-                className="cms-media-drop"
-                onClick={openImagePicker}
-                disabled={uploadingImages > 0}
-              >
-                <ImageIcon aria-hidden="true" size={16} />
-                <span>Image</span>
-              </button>
-              {recentUploads.length > 0 && (
-                <div className="cms-recent-uploads">
-                  {recentUploads.map((image) => (
-                    <span key={image.path}>{image.url}</span>
-                  ))}
+              {draggingImage && (
+                <div className="cms-drop-overlay">
+                  Drop images to upload into this post
                 </div>
               )}
-            </div>
-            <div className={`cms-markdown-grid ${markdownView}`}>
-              <textarea
-                ref={textareaRef}
-                aria-label="MDX 原始碼"
-                value={markdown}
-                spellCheck={false}
-                onChange={(event) => updateMarkdown(event.target.value)}
-                onPaste={handleEditorPaste}
-              />
-              <div className="cms-preview">
-                {previewUrl ? <>
-                  {dirty && <p>預覽顯示最後儲存版本，正在等待儲存。</p>}
-                  <iframe title="正式網站預覽" src={previewUrl} className="cms-site-preview" />
-                </> : <p>先建立筆記，儲存後會顯示正式網站預覽。</p>}
+              <div
+                className="cms-media-shelf"
+                onDragOver={handleEditorDragOver}
+                onDragLeave={handleEditorDragLeave}
+                onDrop={handleEditorDrop}
+              >
+                <button
+                  type="button"
+                  className="cms-media-drop"
+                  onClick={openImagePicker}
+                  disabled={uploadingImages > 0}
+                >
+                  <ImageIcon aria-hidden="true" size={16} />
+                  <span>Image</span>
+                </button>
+                {recentUploads.length > 0 && (
+                  <div className="cms-recent-uploads">
+                    {recentUploads.map((image) => (
+                      <span key={image.path}>{image.url}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className={`cms-markdown-grid ${markdownView}`}>
+                <textarea
+                  ref={textareaRef}
+                  aria-label="MDX 原始碼"
+                  value={markdown}
+                  spellCheck={false}
+                  onChange={(event) => updateMarkdown(event.target.value)}
+                  onPaste={handleEditorPaste}
+                />
+                <div className="cms-preview">
+                  {previewUrl ? (
+                    <>
+                      {dirty && <p>預覽顯示最後儲存版本，正在等待儲存。</p>}
+                      <iframe
+                        title="正式網站預覽"
+                        src={previewUrl}
+                        className="cms-site-preview"
+                      />
+                    </>
+                  ) : (
+                    <p>先建立筆記，儲存後會顯示正式網站預覽。</p>
+                  )}
+                </div>
+              </div>
+              <div className="cms-ok-help">
+                <strong>MDX 語法</strong>
+                <span>Callout: {`> [!NOTE]`}</span>
+                <span>
+                  Accordion: {`<details><summary>Title</summary>...</details>`}
+                </span>
+                <span>
+                  Mermaid: fenced <code>{'```mermaid'}</code>
+                </span>
+                <span>
+                  HTML preview: fenced <code>{'```html preview'}</code>
+                </span>
+                <span>Tabs: {`<Tabs><Tab label="...">...</Tab></Tabs>`}</span>
               </div>
             </div>
-            <div className="cms-ok-help">
-              <strong>MDX 語法</strong>
-              <span>Callout: {`> [!NOTE]`}</span>
-              <span>
-                Accordion: {`<details><summary>Title</summary>...</details>`}
-              </span>
-              <span>
-                Mermaid: fenced <code>{'```mermaid'}</code>
-              </span>
-              <span>
-                HTML preview: fenced <code>{'```html preview'}</code>
-              </span>
-              <span>Tabs: {`<Tabs><Tab label="...">...</Tab></Tabs>`}</span>
-            </div>
-          </div>
-        </section>
+          </section>
         </fieldset>
       </main>
     </div>

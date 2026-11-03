@@ -8,3 +8,4 @@ if (root) {
   createRoot(root).render(<CmsApp />);
 }
 
+if (import.meta.hot) import.meta.hot.send('cms:workspace');

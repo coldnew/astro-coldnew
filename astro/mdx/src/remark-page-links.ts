@@ -3,7 +3,10 @@ import path from 'node:path';
 import matter from 'gray-matter';
 import type { Root } from 'mdast';
 import { visit } from 'unist-util-visit';
-import { isPublicData, isPublicFile } from '../../../scripts/content-policy.mjs';
+import {
+  isPublicData,
+  isPublicFile,
+} from '../../../scripts/content-policy.mjs';
 
 export function remarkPageLinks() {
   return (tree: Root) => {
@@ -16,8 +19,17 @@ export function remarkPageLinks() {
         if (entry.isDirectory()) walk(file);
         else if (entry.isFile() && /\.mdx?$/.test(file)) {
           const data = matter(fs.readFileSync(file, 'utf8')).data;
-          const route = path.relative(root, file).replace(/\.mdx?$/, '').split(path.sep).join('/');
-          pages.set(data.id || `legacy:${route}`, { url: `/blog/${route.toLowerCase()}/`, public: isPublicData(data) && isPublicFile(file, path.resolve('src/content')) });
+          const route = path
+            .relative(root, file)
+            .replace(/\.mdx?$/, '')
+            .split(path.sep)
+            .join('/');
+          pages.set(data.id || `legacy:${route}`, {
+            url: `/blog/${route.toLowerCase()}/`,
+            public:
+              isPublicData(data) &&
+              isPublicFile(file, path.resolve('src/content')),
+          });
         }
       }
     }
@@ -26,7 +38,8 @@ export function remarkPageLinks() {
       if (!node.url.startsWith('page:')) return;
       const target = pages.get(node.url.slice(5));
       if (!target) throw new Error(`Unknown page link: ${node.url}`);
-      if (!target.public && process.env.NODE_ENV !== 'development') throw new Error(`Public content links to private page: ${node.url}`);
+      if (!target.public && process.env.NODE_ENV !== 'development')
+        throw new Error(`Public content links to private page: ${node.url}`);
       node.url = target.url;
     });
   };

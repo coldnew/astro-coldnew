@@ -4,7 +4,9 @@ import { isPublicData, isPublicFile } from '../../scripts/content-policy.mjs';
 
 export async function getPublicPosts() {
   const root = path.resolve('src/content');
-  return (await getCollection('blog')).filter((post) =>
-    isPublicData(post.data) && isPublicFile(path.resolve('src/content/blog', `${post.id}.mdx`), root)
+  return (await getCollection('blog')).filter(
+    (post) =>
+      isPublicData(post.data) &&
+      isPublicFile(path.resolve('src/content/blog', `${post.id}.mdx`), root)
   );
 }

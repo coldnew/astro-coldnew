@@ -1,8 +1,11 @@
 import fs from 'node:fs';
-import matter from 'gray-matter';
-import { isPublicData, isPublicFile } from '../../../scripts/content-policy.mjs';
 import path from 'node:path';
+import matter from 'gray-matter';
 import type { Plugin } from 'vite';
+import {
+  isPublicData,
+  isPublicFile,
+} from '../../../scripts/content-policy.mjs';
 
 /**
  * Vite plugin to serve assets from content directories and copy them to dist during build
@@ -100,19 +103,36 @@ export function vitePluginContentImages(): Plugin {
         const filePath = path.join(dir, entry.name);
         if (entry.isDirectory()) {
           if (!isUnpublishedContentRoot(filePath)) walkDir(filePath);
-        } else if (/\.mdx?$/.test(entry.name) && isPublicFile(filePath, contentDir)) {
+        } else if (
+          /\.mdx?$/.test(entry.name) &&
+          isPublicFile(filePath, contentDir)
+        ) {
           const raw = fs.readFileSync(filePath, 'utf8');
           if (!isPublicData(matter(raw).data)) continue;
-          const candidates = raw.matchAll(/(?:\]\(|["']|:\s+)([^\s"'<>\)]+)(?:["'\)]|$)/gm);
+          const candidates = raw.matchAll(
+            /(?:\]\(|["']|:\s+)([^\s"'<>)]+)(?:["')]|$)/gm
+          );
           for (const match of candidates) {
             let url: string;
-            try { url = decodeURIComponent(match[1].split(/[?#]/)[0]); } catch { continue; }
+            try {
+              url = decodeURIComponent(match[1].split(/[?#]/)[0]);
+            } catch {
+              continue;
+            }
             if (/^(?:[a-z]+:|\/\/)/i.test(url)) continue;
             const asset = url.startsWith('/')
               ? path.resolve(contentDir, `.${url}`)
               : path.resolve(path.dirname(filePath), url);
-            if (!asset.startsWith(`${contentDir}${path.sep}`) || !isAssetFile(asset)) continue;
-            if (fs.existsSync(asset) && fs.statSync(asset).isFile() && isPublicFile(asset, contentDir)) {
+            if (
+              !asset.startsWith(`${contentDir}${path.sep}`) ||
+              !isAssetFile(asset)
+            )
+              continue;
+            if (
+              fs.existsSync(asset) &&
+              fs.statSync(asset).isFile() &&
+              isPublicFile(asset, contentDir)
+            ) {
               copyAssetToDist(asset);
             }
           }
