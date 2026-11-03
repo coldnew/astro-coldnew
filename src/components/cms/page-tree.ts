@@ -15,10 +15,7 @@ export function flattenPageTree<T extends TreePage>(
     children.set(parent, [...(children.get(parent) ?? []), page]);
   }
   for (const group of children.values())
-    group.sort(
-      (a, b) =>
-        (a.order ?? 0) - (b.order ?? 0) || a.title.localeCompare(b.title)
-    );
+    group.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const result: { page: T; depth: number }[] = [];
   const visited = new Set<string>();
   function visit(page: T, depth: number) {

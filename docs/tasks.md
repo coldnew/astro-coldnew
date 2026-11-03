@@ -62,3 +62,5 @@
 - 驗收修正 A：以 dev websocket 工作區註冊阻止 Vite full-reload 清空編輯器，文章預覽仍照常重載；修正 effect 相依與舊文件 ID 穩定性。變更檔案 Biome 檢查通過。
 
 - 驗收修正 B：實際瀏覽器捕捉 Vite config runner 關閉後動態 import 失效，改為靜態 Node import；新筆記自動儲存與未儲存內容復原已在瀏覽器通過。Vitest 範圍改為正式 MDX／工作區，不再執行退役 Org 測試。
+
+- 驗收修正 C：空白正文也納入 debounce 儲存；新文件使用預先分配的獨立檔名，改標題不改檔名；頁面樹保留使用者選取的排序方式。

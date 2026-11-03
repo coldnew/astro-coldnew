@@ -752,13 +752,13 @@ export function CmsApp() {
     }
   };
 
+  const pendingSave = JSON.stringify([markdown, form]);
   const saveRef = useRef(savePost);
   saveRef.current = savePost;
   useEffect(() => {
     if (
       !dirty ||
-      !markdown ||
-      !form.title ||
+      !pendingSave ||
       saving ||
       conflict ||
       error ||
@@ -769,7 +769,7 @@ export function CmsApp() {
       void saveRef.current();
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [dirty, markdown, form, saving, conflict, error]);
+  }, [dirty, pendingSave, saving, conflict, error]);
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -1365,9 +1365,6 @@ export function CmsApp() {
                 value={form.title}
                 onChange={(event) => {
                   updateForm('title', event.target.value);
-                  if (!selectedPath) {
-                    updateForm('slug', slugify(event.target.value));
-                  }
                 }}
               />
             </label>
