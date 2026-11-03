@@ -74,11 +74,24 @@ export function createContentStore(root) {
     const data = { ...previous?.frontmatter, ...payload.frontmatter };
     // Clearing fields is explicit; unknown fields survive edits.
     for (const [key, field] of Object.entries(data)) if (field === '' || field == null) delete data[key];
-    data.id = previous?.frontmatter.id || randomUUID();
+    data.id = previous?.id || randomUUID();
     if (!previous && data.published === undefined) data.published = false;
     if (typeof data.title !== 'string' || !data.title.trim()) throw new ContentError('Title is required');
     if (data.published !== undefined && typeof data.published !== 'boolean') throw new ContentError('published must be boolean');
     if (data.order !== undefined && (typeof data.order !== 'number' || !Number.isFinite(data.order))) throw new ContentError('Invalid order');
+    if (data.parentId) {
+      const posts = await list();
+      const byId = new Map(posts.filter((post) => !post.deletedAt).map((post) => [post.id, post]));
+      let parent = data.parentId;
+      const visited = new Set([data.id]);
+      while (parent) {
+        if (visited.has(parent)) throw new ContentError('Page hierarchy cannot contain cycles');
+        visited.add(parent);
+        const page = byId.get(parent);
+        if (!page) throw new ContentError('Parent page does not exist');
+        parent = page.parentId;
+      }
+    }
     const raw = matter.stringify(payload.markdown ?? previous?.markdown ?? '', data);
     await mkdir(path.dirname(full), { recursive: true });
     const temp = path.join(path.dirname(full), `.${path.basename(full)}.${randomUUID()}.tmp`);

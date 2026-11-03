@@ -1,3 +1,4 @@
+import { flattenPageTree } from './page-tree';
 import Blockquote from '@yoopta/blockquote';
 import CodePlugins from '@yoopta/code';
 import Divider from '@yoopta/divider';
@@ -52,6 +53,10 @@ type PostSummary = {
   published: boolean;
   tags: string[] | string;
   category: string[] | string;
+  parentId: string;
+  order: number;
+  markdown: string;
+  deletedAt: string;
   modifiedAt: string;
   previewUrl: string;
 };
@@ -97,6 +102,8 @@ type FormState = {
   category: string;
   published: boolean;
   slug: string;
+  parentId: string;
+  order: number;
 };
 
 type Mode = 'visual' | 'markdown';
@@ -113,6 +120,8 @@ const EMPTY_FORM: FormState = {
   category: '',
   published: false,
   slug: '',
+  parentId: '',
+  order: 0,
 };
 
 const CmsImage = Image.extend({
@@ -326,6 +335,8 @@ function getFormState(post: PostDetail): FormState {
     tags: joinList(data.tags),
     category: joinList(data.category),
     published: data.published !== false,
+    parentId: typeof data.parentId === 'string' ? data.parentId : '',
+    order: typeof data.order === 'number' ? data.order : 0,
     slug: post.path.replace(/\.(md|mdx)$/i, ''),
   };
 }
@@ -333,6 +344,7 @@ function getFormState(post: PostDetail): FormState {
 function buildFrontmatter(form: FormState) {
   const data: Record<string, unknown> = {
     tags: null, category: null, updatedDate: null,
+    parentId: form.parentId || null, order: form.order,
     title: form.title.trim(),
     description: form.description.trim(),
     date: form.date,
@@ -548,6 +560,7 @@ export function CmsApp() {
           post.title,
           post.path,
           post.description,
+          post.markdown,
           ...listValues(post.tags),
           ...listValues(post.category),
         ]
@@ -582,7 +595,11 @@ export function CmsApp() {
 
   useEffect(() => {
     loadPosts()
-      .then(() => setStatus('Ready'))
+      .then(() => {
+        setStatus('Ready');
+        const path = new URLSearchParams(window.location.search).get('path');
+        if (path && !sessionStorage.getItem('cms-recovery')) void selectPost(path);
+      })
       .catch((err) => {
         setError(err instanceof Error ? err.message : String(err));
         setStatus('Failed');
@@ -1093,7 +1110,7 @@ export function CmsApp() {
         <div className="cms-sidebar-controls">
           <input
             aria-label="Search posts"
-            placeholder="Search title, tag, path..."
+            placeholder="搜尋標題、正文、標籤…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -1121,9 +1138,10 @@ export function CmsApp() {
         </div>
 
         <div className="cms-post-list">
-          {filteredPosts.map((post) => (
+          {flattenPageTree(filteredPosts).map(({ page: post, depth }) => (
             <button
               key={post.path}
+              style={{ paddingLeft: 18 + Math.min(depth, 10) * 16 }}
               type="button"
               className={post.path === selectedPath ? 'active' : ''}
               onClick={() => selectPost(post.path)}
@@ -1212,6 +1230,17 @@ export function CmsApp() {
               />
             </label>
             <label>
+              <span>父頁面</span>
+              <select value={form.parentId} onChange={(event) => updateForm('parentId', event.target.value)}>
+                <option value="">工作區根目錄</option>
+                {posts.filter((post) => post.path !== selectedPath && !post.deletedAt).map((post) => <option key={post.id} value={post.id}>{post.title}</option>)}
+              </select>
+            </label>
+            <label>
+              <span>排序（較小在前）</span>
+              <input type="number" value={form.order} onChange={(event) => updateForm('order', Number(event.target.value))} />
+            </label>
+            <label>
               <span>Slug</span>
               <input
                 value={form.slug}
@@ -1285,6 +1314,24 @@ export function CmsApp() {
           </section>
         </details>
 
+        <details className="cms-metadata">
+          <summary>頁面連結與反向連結</summary>
+          <div className="cms-form">
+            <label><span>插入頁面連結</span>
+              <select value="" onChange={(event) => {
+                const page = posts.find((post) => post.id === event.target.value);
+                if (page) { setMode('markdown'); insertSnippet(`[${page.title.replace(/[\[\]]/g, '')}](page:${page.id})`); }
+              }}>
+                <option value="">選擇頁面…</option>
+                {posts.filter((post) => !post.deletedAt).map((post) => <option key={post.id} value={post.id}>{post.title}</option>)}
+              </select>
+            </label>
+            <div><strong>反向連結</strong>
+              {posts.filter((post) => !post.deletedAt && selectedPost && post.markdown.includes(`](page:${selectedPost.id})`)).map((post) =>
+                <button key={post.id} type="button" onClick={() => selectPost(post.path)}>{post.title}</button>)}
+            </div>
+          </div>
+        </details>
         <section className="cms-editor-panel">
           <div className="cms-editor-header">
             <div className="cms-tabs">

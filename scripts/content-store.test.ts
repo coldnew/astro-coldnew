@@ -29,3 +29,13 @@ test('serializes concurrent saves so only one revision wins', async () => {
   const results = await Promise.allSettled([store.save({ ...first, markdown: 'one' }), store.save({ ...first, markdown: 'two' })]);
   expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
 });
+
+test('stable legacy IDs survive editing and hierarchy rejects cycles', async () => {
+  const { root, store } = await setup();
+  await writeFile(path.join(root, 'old.mdx'), '---\ntitle: Old\n---\nbody');
+  const old = await store.read('old.mdx');
+  const saved = await store.save({ ...old, frontmatter: { title: 'Renamed' } });
+  expect(saved.id).toBe(old.id);
+  const child = await store.save({ path: 'child.mdx', frontmatter: { title: 'Child', parentId: saved.id } });
+  await expect(store.save({ ...saved, frontmatter: { parentId: child.id } })).rejects.toMatchObject({ status: 400 });
+});
