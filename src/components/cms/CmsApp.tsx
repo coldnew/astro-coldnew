@@ -108,7 +108,7 @@ type FormState = {
 
 type Mode = 'visual' | 'markdown';
 type MarkdownView = 'write' | 'split' | 'preview';
-type FilterMode = 'all' | 'published' | 'drafts';
+type FilterMode = 'all' | 'published' | 'drafts' | 'trash';
 type SortMode = 'updated' | 'date' | 'title';
 
 const EMPTY_FORM: FormState = {
@@ -553,6 +553,8 @@ export function CmsApp() {
     const search = query.trim().toLowerCase();
     return posts
       .filter((post) => {
+        if (filter === 'trash') return Boolean(post.deletedAt);
+        if (post.deletedAt) return false;
         if (filter === 'published' && !post.published) return false;
         if (filter === 'drafts' && post.published) return false;
         if (!search) return true;
@@ -646,6 +648,7 @@ export function CmsApp() {
     setDirty(false);
     loadIntoEditor(post.markdown);
     setMode('markdown');
+    window.history.replaceState(null, '', `/cms?path=${encodeURIComponent(post.path)}`);
     setStatus(`Loaded ${post.path}`);
   };
 
@@ -674,7 +677,7 @@ export function CmsApp() {
   };
 
   const savePost = async () => {
-    if (!canSave || savingRef.current || conflict || !activeRef.current) return;
+    if (!canSave || savingRef.current || conflict || !activeRef.current || selectedPost?.deletedAt) return;
     const snapshot = currentRef.current;
     savingRef.current = true;
     setSaving(true);
@@ -689,6 +692,7 @@ export function CmsApp() {
       });
       revisionRef.current = payload.post.revision;
       setSelectedPath(payload.post.path);
+      window.history.replaceState(null, '', `/cms?path=${encodeURIComponent(payload.post.path)}`);
       if (currentRef.current.markdown === snapshot.markdown && currentRef.current.form === snapshot.form) {
         setDirty(false);
         sessionStorage.removeItem('cms-recovery');
@@ -1115,7 +1119,7 @@ export function CmsApp() {
             onChange={(event) => setQuery(event.target.value)}
           />
           <div className="cms-segmented">
-            {(['all', 'published', 'drafts'] as FilterMode[]).map((item) => (
+            {(['all', 'published', 'drafts', 'trash'] as FilterMode[]).map((item) => (
               <button
                 key={item}
                 type="button"
@@ -1176,6 +1180,19 @@ export function CmsApp() {
             >
               視覺編輯
             </button>
+            {selectedPath && <button type="button" disabled={dirty || saving} onClick={async () => {
+              const action = selectedPost?.deletedAt ? 'restore' : 'trash';
+              try {
+                const payload = await fetchJson<{ post: PostDetail }>(`/api/cms/${action}`, {
+                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ path: selectedPath, revision: revisionRef.current }),
+                });
+                revisionRef.current = payload.post.revision;
+                setForm(getFormState(payload.post));
+                await loadPosts();
+                setStatus(action === 'restore' ? '已還原為私人筆記' : '已移至垃圾桶');
+              } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+            }}>{selectedPost?.deletedAt ? '還原為私人筆記' : '移至垃圾桶'}</button>}
             <button type="button" onClick={savePost} disabled={!canSave || saving || conflict}>
               Save
             </button>
@@ -1332,6 +1349,8 @@ export function CmsApp() {
             </div>
           </div>
         </details>
+        <fieldset className="cms-document-fieldset" disabled={Boolean(selectedPost?.deletedAt)}>
+        {selectedPost?.deletedAt && <p>此頁面位於垃圾桶，還原後才能編輯。</p>}
         <section className="cms-editor-panel">
           <div className="cms-editor-header">
             <div className="cms-tabs">
@@ -1561,6 +1580,7 @@ export function CmsApp() {
             </div>
           </div>
         </section>
+        </fieldset>
       </main>
     </div>
   );

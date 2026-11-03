@@ -107,5 +107,17 @@ export function createContentStore(root) {
     } finally { await unlink(temp).catch(() => {}); }
     return read(value);
   }
-  return { read, list, save: (payload) => serial(() => saveInternal(payload)) };
+  async function trash(payload, restore = false) {
+    const post = await read(payload.path);
+    if (payload.revision !== post.revision) throw new ContentError('Document changed on disk.', 409);
+    const pages = await list();
+    if (!restore && pages.some((page) => !page.deletedAt && page.parentId === post.id)) throw new ContentError('Move child pages before deleting this page');
+    const parentExists = pages.some((page) => page.id === post.frontmatter.parentId && !page.deletedAt);
+    return saveInternal({ path: post.path, revision: post.revision, markdown: post.markdown,
+      frontmatter: { deletedAt: restore ? null : new Date().toISOString(), published: false,
+        parentId: parentExists ? post.frontmatter.parentId : null } });
+  }
+  return { read, list, save: (payload) => serial(() => saveInternal(payload)),
+    trash: (payload) => serial(() => trash(payload)), restore: (payload) => serial(() => trash(payload, true)) };
+
 }

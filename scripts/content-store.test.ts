@@ -39,3 +39,13 @@ test('stable legacy IDs survive editing and hierarchy rejects cycles', async () 
   const child = await store.save({ path: 'child.mdx', frontmatter: { title: 'Child', parentId: saved.id } });
   await expect(store.save({ ...saved, frontmatter: { parentId: child.id } })).rejects.toMatchObject({ status: 400 });
 });
+
+test('trash preserves body and restore stays private', async () => {
+  const { store } = await setup();
+  const post = await store.save({ path: 'note.mdx', frontmatter: { title: 'Note', published: true }, markdown: 'keep me' });
+  const deleted = await store.trash(post);
+  expect(deleted.frontmatter.deletedAt).toBeTruthy(); expect(deleted.frontmatter.published).toBe(false);
+  const restored = await store.restore(deleted);
+  expect(restored.frontmatter.deletedAt).toBeUndefined(); expect(restored.frontmatter.published).toBe(false);
+  expect(restored.id).toBe(post.id); expect(restored.markdown).toContain('keep me');
+});

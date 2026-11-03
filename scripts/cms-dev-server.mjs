@@ -278,6 +278,12 @@ export function cmsDevServer() {
             return;
           }
 
+          if (['/api/cms/trash', '/api/cms/restore'].includes(url.pathname) && req.method === 'POST') {
+            const payload = JSON.parse(await getRequestBody(req));
+            const post = url.pathname.endsWith('/restore') ? await store.restore(payload) : await store.trash(payload);
+            sendJson(res, 200, { post }); return;
+          }
+
           if (url.pathname === '/api/cms/upload' && req.method === 'POST') {
             const body = await getRequestBody(req);
             const payload = body ? JSON.parse(body) : {};
