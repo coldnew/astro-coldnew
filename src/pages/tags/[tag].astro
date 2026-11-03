@@ -1,8 +1,8 @@
 ---
-import { getPublicPosts } from '../../lib/public-posts';
 import FormattedDate from '../../components/FormattedDate.astro';
 import { SITE_TITLE } from '../../consts';
 import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
+import { getPublicPosts } from '../../lib/public-posts';
 
 export async function getStaticPaths() {
   const posts = await getPublicPosts();

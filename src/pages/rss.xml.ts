@@ -1,6 +1,6 @@
-import { getPublicPosts } from '../lib/public-posts';
 import rss from '@astrojs/rss';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+import { getPublicPosts } from '../lib/public-posts';
 
 export async function GET(context: any) {
   const posts = (await getPublicPosts())
