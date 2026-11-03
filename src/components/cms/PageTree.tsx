@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type DragEvent, useEffect, useState } from 'react';
 import { flattenPageTree, type TreePage } from './page-tree';
 
 export type WorkspacePage = TreePage & {
@@ -6,9 +6,19 @@ export type WorkspacePage = TreePage & {
   deletedAt: string;
   revision: string;
 };
+export type PageMove = {
+  path: string;
+  revision: string;
+  placement: 'before' | 'inside' | 'after' | 'root';
+  targetPath?: string;
+  targetRevision?: string;
+};
 type Props = {
   pages: WorkspacePage[];
   selectedPath: string;
+  allPages: WorkspacePage[];
+  locked: boolean;
+  onMove: (move: PageMove) => Promise<boolean>;
   searching: boolean;
   manual: boolean;
   onSelect: (path: string) => Promise<void>;
@@ -33,8 +43,104 @@ export function PageTree({
   searching,
   manual,
   onSelect,
+  allPages,
+  locked,
+  onMove,
 }: Props) {
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [draggedPath, setDraggedPath] = useState('');
+  const [drop, setDrop] = useState<{
+    path: string;
+    placement: 'before' | 'inside' | 'after' | 'root';
+  } | null>(null);
+  const [movePath, setMovePath] = useState('');
+  const [targetPath, setTargetPath] = useState('');
+  const [placement, setPlacement] = useState<'before' | 'inside' | 'after'>(
+    'inside'
+  );
+  const sourcePath = movePath || selectedPath;
+  const source = allPages.find((page) => page.path === sourcePath);
+  const active = allPages.filter((page) => !page.deletedAt);
+  function canMove(sourcePage: WorkspacePage, parentId: string) {
+    const byId = new Map(active.map((page) => [page.id, page]));
+    const visited = new Set([sourcePage.id]);
+    let parent = parentId;
+    while (parent) {
+      if (visited.has(parent)) return false;
+      visited.add(parent);
+      parent = byId.get(parent)?.parentId || '';
+    }
+    return true;
+  }
+  async function movePage(
+    page: WorkspacePage,
+    target: WorkspacePage | undefined,
+    destination: PageMove['placement']
+  ) {
+    if (locked || page.deletedAt || target?.deletedAt) return;
+    const moved = await onMove({
+      path: page.path,
+      revision: page.revision,
+      placement: destination,
+      targetPath: target?.path,
+      targetRevision: target?.revision,
+    });
+    if (moved && target && destination === 'inside')
+      setCollapsed((previous) => {
+        const next = new Set(previous);
+        next.delete(target.id);
+        return next;
+      });
+  }
+  function dragOver(event: DragEvent<HTMLDivElement>, target?: WorkspacePage) {
+    const dragged = active.find((page) => page.path === draggedPath);
+    if (
+      !dragged ||
+      locked ||
+      searching ||
+      !manual ||
+      target?.path === dragged.path
+    ) {
+      setDrop(null);
+      return;
+    }
+    let destination: PageMove['placement'] = 'root';
+    if (target) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      const fraction = (event.clientY - rect.top) / rect.height;
+      destination =
+        fraction < 0.25 ? 'before' : fraction > 0.75 ? 'after' : 'inside';
+      if (
+        !canMove(
+          dragged,
+          destination === 'inside' ? target.id : target.parentId || ''
+        )
+      ) {
+        setDrop(null);
+        return;
+      }
+    }
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    setDrop({ path: target?.path || '', placement: destination });
+  }
+  function onDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    const dragged = active.find((page) => page.path === draggedPath);
+    if (
+      dragged &&
+      drop &&
+      drop.path === (event.currentTarget.dataset.pagePath || '')
+    )
+      void movePage(
+        dragged,
+        active.find((page) => page.path === drop.path),
+        drop.placement
+      );
+    setDraggedPath('');
+    setDrop(null);
+  }
+
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -52,15 +158,135 @@ export function PageTree({
   );
   return (
     <nav className="cms-post-list" aria-label="筆記頁面">
+      <details className="cms-tree-move">
+        <summary>移動頁面</summary>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const target = active.find((page) => page.path === targetPath);
+            if (source && (!targetPath || target))
+              void movePage(source, target, target ? placement : 'root');
+          }}
+        >
+          <label>
+            要移動的頁面
+            <select
+              aria-label="要移動的頁面"
+              value={sourcePath}
+              disabled={locked}
+              onChange={(event) => {
+                setMovePath(event.target.value);
+                setTargetPath('');
+              }}
+            >
+              <option value="">選擇頁面…</option>
+              {active.map((page) => (
+                <option key={page.id} value={page.path}>
+                  {page.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            目標頁面
+            <select
+              aria-label="目標頁面"
+              value={targetPath}
+              disabled={locked || !source}
+              onChange={(event) => setTargetPath(event.target.value)}
+            >
+              <option value="">工作區根目錄</option>
+              {active
+                .filter(
+                  (page) =>
+                    source && page.id !== source.id && canMove(source, page.id)
+                )
+                .map((page) => (
+                  <option key={page.id} value={page.path}>
+                    {page.title}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            位置
+            <select
+              aria-label="移動位置"
+              value={placement}
+              disabled={locked || !targetPath}
+              onChange={(event) =>
+                setPlacement(event.target.value as typeof placement)
+              }
+            >
+              <option value="inside">移入頁面</option>
+              <option value="before">放在前面</option>
+              <option value="after">放在後面</option>
+            </select>
+          </label>
+          <button
+            type="submit"
+            disabled={locked || !source || Boolean(source.deletedAt)}
+          >
+            確認移動
+          </button>
+        </form>
+      </details>
+      <p className="cms-tree-hint" role="status">
+        {locked
+          ? '請先完成儲存，再移動頁面。'
+          : drop
+            ? drop.placement === 'root'
+              ? '放開以移回根目錄'
+              : `${drop.placement === 'inside' ? '移入' : drop.placement === 'before' ? '放在前面：' : '放在後面：'}${active.find((page) => page.path === drop.path)?.title}`
+            : '拖曳把手整理頁面，或使用移動表單。'}
+      </p>
+      {manual && !searching && (
+        <div
+          className={`cms-tree-root${drop?.placement === 'root' ? ' drop-inside' : ''}`}
+          onDragOver={(event) => dragOver(event)}
+          onDragLeave={() => setDrop(null)}
+          onDrop={onDrop}
+        >
+          工作區根目錄
+        </div>
+      )}
       {rows.length === 0 && (
         <p className="cms-tree-empty">沒有符合條件的筆記。</p>
       )}
       {rows.map(({ page, depth, hasChildren }) => (
         <div
           key={page.id}
-          className="cms-tree-row"
+          className={`cms-tree-row${drop?.path === page.path ? ` drop-${drop.placement}` : ''}`}
+          data-page-path={page.path}
+          onDragOver={(event) => dragOver(event, page)}
+          onDragLeave={(event) => {
+            if (
+              !event.currentTarget.contains(event.relatedTarget as Node | null)
+            )
+              setDrop(null);
+          }}
+          onDrop={onDrop}
           style={{ paddingLeft: Math.min(depth, 10) * 16 }}
         >
+          <button
+            type="button"
+            className="cms-tree-grip"
+            aria-label={`拖曳 ${page.title}`}
+            title="拖曳移動；鍵盤可使用上方移動頁面表單"
+            draggable={!locked && manual && !searching && !page.deletedAt}
+            disabled={locked || !manual || searching || Boolean(page.deletedAt)}
+            onDragStart={(event) => {
+              setDraggedPath(page.path);
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('application/x-mdx-page', page.path);
+            }}
+            onDragEnd={() => {
+              setDraggedPath('');
+              setDrop(null);
+            }}
+          >
+            ⠿
+          </button>
           {hasChildren ? (
             <button
               type="button"

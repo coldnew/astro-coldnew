@@ -13,7 +13,7 @@ import { Bold, CodeMark, Highlight, Italic, Strike } from '@yoopta/marks';
 import Paragraph from '@yoopta/paragraph';
 import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
-import { PageTree } from './PageTree';
+import { type PageMove, PageTree } from './PageTree';
 import '@yoopta/themes-shadcn/variables.css';
 import { FloatingBlockActions, FloatingToolbar } from '@yoopta/ui';
 import {
@@ -597,6 +597,41 @@ export function CmsApp() {
     const payload = await fetchJson<{ posts: PostSummary[] }>('/api/cms/posts');
     setPosts(payload.posts);
   }, []);
+
+  const movePage = async (move: PageMove): Promise<boolean> => {
+    if (dirty || savingRef.current || conflict) return false;
+    savingRef.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      const payload = await fetchJson<{ post: PostDetail }>('/api/cms/move', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(move),
+      });
+      if (selectedPath === payload.post.path) {
+        revisionRef.current = payload.post.revision;
+        setForm(getFormState(payload.post));
+      }
+      await loadPosts();
+      setSort('manual');
+      setStatus('頁面已移動；網址維持不變');
+      return true;
+    } catch (err) {
+      if (
+        err instanceof Error &&
+        err.message.startsWith('409:') &&
+        selectedPath === move.path
+      )
+        setConflict(true);
+      setError(err instanceof Error ? err.message : String(err));
+      await loadPosts().catch(() => {});
+      return false;
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
 
   const selectPostRef = useRef<(path: string) => Promise<void>>(async () => {});
   useEffect(() => {
@@ -1229,6 +1264,9 @@ export function CmsApp() {
 
         <PageTree
           pages={filteredPosts}
+          allPages={posts}
+          locked={dirty || saving || conflict || uploadingImages > 0}
+          onMove={movePage}
           selectedPath={selectedPath}
           searching={Boolean(query.trim())}
           manual={sort === 'manual'}
