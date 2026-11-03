@@ -23,3 +23,19 @@ test('orders siblings and keeps orphaned and cyclic pages visible', () => {
   ]);
   expect(tree[1].depth).toBe(1);
 });
+
+test('collapsed descendants stay hidden while orphan/cycle recovery remains visible', () => {
+  const pages = [
+    { id: 'root', path: 'r.mdx', title: 'Root' },
+    { id: 'child', path: 'c.mdx', title: 'Child', parentId: 'root' },
+    { id: 'grandchild', path: 'g.mdx', title: 'Grandchild', parentId: 'child' },
+  ];
+  expect(
+    flattenPageTree(pages, new Set(['root'])).map(({ page }) => page.id)
+  ).toEqual(['root']);
+  expect(
+    flattenPageTree(pages, new Set(['child'])).map(({ page }) => page.id)
+  ).toEqual(['root', 'child']);
+  expect(flattenPageTree(pages)[0].hasChildren).toBe(true);
+  expect(flattenPageTree(pages)[2].hasChildren).toBe(false);
+});

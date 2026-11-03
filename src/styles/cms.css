@@ -1049,3 +1049,10 @@
 
 .cms-document-fieldset { border: 0; padding: 0; min-width: 0; }
 .cms-document-fieldset:disabled { opacity: .65; pointer-events: none; }
+
+.cms-tree-row { display: flex; align-items: flex-start; border-radius: 6px; }
+.cms-post-list .cms-tree-toggle { flex: 0 0 26px; width: 26px; padding: 10px 4px; text-align: center; }
+.cms-tree-spacer { flex: 0 0 26px; }
+.cms-post-list .cms-tree-page { min-width: 0; flex: 1; }
+.cms-tree-toggle:disabled { opacity: .5; cursor: default; }
+.cms-tree-empty { padding: 10px; color: #667085; font-size: 13px; }

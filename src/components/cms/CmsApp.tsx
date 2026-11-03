@@ -13,7 +13,7 @@ import { Bold, CodeMark, Highlight, Italic, Strike } from '@yoopta/marks';
 import Paragraph from '@yoopta/paragraph';
 import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
-import { flattenPageTree } from './page-tree';
+import { PageTree } from './PageTree';
 import '@yoopta/themes-shadcn/variables.css';
 import { FloatingBlockActions, FloatingToolbar } from '@yoopta/ui';
 import {
@@ -57,6 +57,8 @@ type PostSummary = {
   order: number;
   markdown: string;
   deletedAt: string;
+  revision: string;
+  position?: string;
   modifiedAt: string;
   previewUrl: string;
 };
@@ -109,7 +111,7 @@ type FormState = {
 type Mode = 'visual' | 'markdown';
 type MarkdownView = 'write' | 'split' | 'preview';
 type FilterMode = 'all' | 'published' | 'drafts' | 'trash';
-type SortMode = 'updated' | 'date' | 'title';
+type SortMode = 'manual' | 'updated' | 'date' | 'title';
 
 const EMPTY_FORM: FormState = {
   title: '',
@@ -366,10 +368,6 @@ function buildFrontmatter(form: FormState) {
   return data;
 }
 
-function formatDisplayDate(value: string | null) {
-  return value ? value.slice(0, 10) : 'No date';
-}
-
 function getPostTime(post: PostSummary, field: 'date' | 'updated') {
   const value = field === 'updated' ? post.updatedDate || post.date : post.date;
   return value ? new Date(value).getTime() : 0;
@@ -518,7 +516,7 @@ export function CmsApp() {
   const [previewUrl, setPreviewUrl] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
-  const [sort, setSort] = useState<SortMode>('updated');
+  const [sort, setSort] = useState<SortMode>('manual');
   const [yooptaSlash, setYooptaSlash] = useState<YooptaSlashState>({
     open: false,
     search: '',
@@ -558,8 +556,7 @@ export function CmsApp() {
     const search = query.trim().toLowerCase();
     return posts
       .filter((post) => {
-        if (filter === 'trash') return Boolean(post.deletedAt);
-        if (post.deletedAt) return false;
+        if (filter === 'trash' ? !post.deletedAt : post.deletedAt) return false;
         if (filter === 'published' && !post.published) return false;
         if (filter === 'drafts' && post.published) return false;
         if (!search) return true;
@@ -576,6 +573,7 @@ export function CmsApp() {
           .includes(search);
       })
       .sort((a, b) => {
+        if (sort === 'manual') return 0;
         if (sort === 'title') return a.title.localeCompare(b.title);
         if (sort === 'date')
           return getPostTime(b, 'date') - getPostTime(a, 'date');
@@ -1222,30 +1220,20 @@ export function CmsApp() {
             value={sort}
             onChange={(event) => setSort(event.target.value as SortMode)}
           >
+            <option value="manual">頁面排列順序</option>
             <option value="updated">Recently updated</option>
             <option value="date">Newest date</option>
             <option value="title">Title A-Z</option>
           </select>
         </div>
 
-        <div className="cms-post-list">
-          {flattenPageTree(filteredPosts).map(({ page: post, depth }) => (
-            <button
-              key={post.path}
-              style={{ paddingLeft: 18 + Math.min(depth, 10) * 16 }}
-              type="button"
-              className={post.path === selectedPath ? 'active' : ''}
-              onClick={() => selectPost(post.path)}
-            >
-              <span>{post.title}</span>
-              <small>{post.path}</small>
-              <em>
-                {formatDisplayDate(post.date)} ·{' '}
-                {post.published ? 'published' : 'draft'}
-              </em>
-            </button>
-          ))}
-        </div>
+        <PageTree
+          pages={filteredPosts}
+          selectedPath={selectedPath}
+          searching={Boolean(query.trim())}
+          manual={sort === 'manual'}
+          onSelect={selectPost}
+        />
       </aside>
 
       <main className="cms-main">

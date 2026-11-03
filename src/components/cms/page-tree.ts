@@ -1,28 +1,35 @@
+import { comparePages } from '../../../scripts/page-position.mjs';
+
 export type TreePage = {
   id: string;
   parentId?: string;
   order?: number;
+  position?: string;
   title: string;
   path: string;
 };
 export function flattenPageTree<T extends TreePage>(
-  pages: T[]
-): { page: T; depth: number }[] {
+  pages: T[],
+  collapsed: ReadonlySet<string> = new Set(),
+  manual = true
+): { page: T; depth: number; hasChildren: boolean }[] {
   const ids = new Set(pages.map((page) => page.id));
   const children = new Map<string, T[]>();
   for (const page of pages) {
     const parent = page.parentId && ids.has(page.parentId) ? page.parentId : '';
     children.set(parent, [...(children.get(parent) ?? []), page]);
   }
-  for (const group of children.values())
-    group.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  const result: { page: T; depth: number }[] = [];
+  if (manual) for (const group of children.values()) group.sort(comparePages);
+  const result: { page: T; depth: number; hasChildren: boolean }[] = [];
   const visited = new Set<string>();
-  function visit(page: T, depth: number) {
+  function visit(page: T, depth: number, hidden = false) {
     if (visited.has(page.id)) return;
     visited.add(page.id);
-    result.push({ page, depth });
-    for (const child of children.get(page.id) ?? []) visit(child, depth + 1);
+    const descendants = children.get(page.id) ?? [];
+    if (!hidden)
+      result.push({ page, depth, hasChildren: descendants.length > 0 });
+    for (const child of descendants)
+      visit(child, depth + 1, hidden || collapsed.has(page.id));
   }
   for (const page of children.get('') ?? []) visit(page, 0);
   // Recover externally-created cycles in the UI rather than hiding their pages.
