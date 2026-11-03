@@ -47,7 +47,7 @@ try {
     'hackernews-上面的優質網站整理',
   ];
   for (const slug of articles) {
-    for (const width of [390, 1200, 1600]) {
+    for (const width of [390, 1024, 1200, 1600]) {
       await page.setViewportSize({ width, height: 900 });
       const response = await page.goto(
         `${origin}/blog/${encodeURIComponent(slug)}/`
@@ -66,6 +66,27 @@ try {
           document
             .querySelector('[data-pagefind-meta="title"]')
             ?.getBoundingClientRect().width > 0,
+        hasHeadings:
+          document.querySelectorAll(
+            '[data-pagefind-body] h1, [data-pagefind-body] h2, [data-pagefind-body] h3'
+          ).length > 0,
+        sideTocVisible: (() => {
+          const toc = document.querySelector('.docs-toc');
+          return Boolean(toc && getComputedStyle(toc).display !== 'none');
+        })(),
+        compactTocVisible: (() => {
+          const toc = document.querySelector('.docs-toc-compact');
+          return Boolean(toc && getComputedStyle(toc).display !== 'none');
+        })(),
+        tocLinksValid: [
+          ...document.querySelectorAll('.docs-toc a, .docs-toc-compact a'),
+        ].every((link) =>
+          Boolean(
+            document.getElementById(
+              decodeURIComponent(new URL(link.href).hash.slice(1))
+            )
+          )
+        ),
         articleWidth: document
           .querySelector('main article')
           .getBoundingClientRect().width,
@@ -105,6 +126,33 @@ try {
           Math.abs(layout.articleCenter - layout.headerCenter) <= 2,
           `Article is not centered under header at ${width}px`
         );
+      if (layout.hasHeadings) {
+        assert.equal(
+          layout.sideTocVisible,
+          width >= 1024,
+          `Wrong right-side TOC visibility at ${width}px`
+        );
+        assert.equal(
+          layout.compactTocVisible,
+          width < 1024,
+          `Missing compact TOC at ${width}px`
+        );
+        assert.ok(layout.tocLinksValid, 'TOC contains broken heading anchors');
+        if (width < 1024) {
+          await page.locator('.docs-toc-compact summary').click();
+          await page.locator('.docs-toc-compact a').first().click();
+          assert.ok(
+            await page.evaluate(() => Boolean(location.hash)),
+            'Compact TOC link did not navigate'
+          );
+        } else if (slug.startsWith('使用-omniroute')) {
+          await page.evaluate(() => scrollTo(0, 700));
+          const top = await page
+            .locator('.docs-toc')
+            .evaluate((element) => element.getBoundingClientRect().top);
+          assert.ok(top >= 55 && top <= 57, `TOC is not sticky: ${top}px`);
+        }
+      }
       assert.ok(layout.titleVisible, `Missing article title: ${slug}`);
       assert.ok(
         layout.codeViewports.every(
@@ -119,6 +167,36 @@ try {
         );
       console.log(`Layout OK: ${slug} at ${width}px`);
     }
+    await page
+      .getByRole('button', { name: 'Open sidebar', exact: true })
+      .click();
+    await page.setViewportSize({ width: 1200, height: 900 });
+    const sidebarLayout = await page.evaluate(() => ({
+      pageWidth: document.documentElement.scrollWidth,
+      hasToc: Boolean(document.querySelector('.docs-toc-compact')),
+      compactVisible: (() => {
+        const toc = document.querySelector('.docs-toc-compact');
+        return Boolean(toc && getComputedStyle(toc).display !== 'none');
+      })(),
+      sideVisible: (() => {
+        const toc = document.querySelector('.docs-toc');
+        return Boolean(toc && getComputedStyle(toc).display !== 'none');
+      })(),
+    }));
+    assert.ok(
+      sidebarLayout.pageWidth <= 1201,
+      'Open sidebar causes page overflow'
+    );
+    if (sidebarLayout.hasToc) {
+      assert.ok(
+        sidebarLayout.compactVisible && !sidebarLayout.sideVisible,
+        'TOC must remain accessible when the sidebar reduces available space'
+      );
+    }
+    await page
+      .getByRole('button', { name: 'Collapse sidebar', exact: true })
+      .click();
+    console.log(`Sidebar TOC fallback OK: ${slug}`);
   }
 } finally {
   await browser?.close();

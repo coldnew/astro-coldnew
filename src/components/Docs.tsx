@@ -231,31 +231,52 @@ function SidebarTabs({
   );
 }
 
-function Toc({ items }: { items: TocItem[] }) {
-  if (items.length === 0) {
-    return null;
-  }
-
+function TocLinks({ items }: { items: TocItem[] }) {
   return (
-    <nav className="docs-toc sticky top-14 hidden max-h-[calc(100vh-3.5rem)] w-56 shrink-0 overflow-y-auto px-6 py-14 text-sm">
-      <p className="mb-3 border-l border-fd-border pl-3 font-medium text-fd-muted-foreground">
-        On this page
-      </p>
-      <ul className="grid gap-2 border-l border-fd-border pl-3">
-        {items.map((item) => (
-          <li
-            key={item.id}
-            style={{ paddingLeft: Math.max(0, item.depth - 2) * 12 }}
+    <ul className="grid gap-2 border-l border-fd-border pl-3">
+      {items.map((item) => (
+        <li
+          key={item.id}
+          style={{ paddingLeft: Math.max(0, item.depth - 2) * 12 }}
+        >
+          <a
+            href={item.url}
+            className="block leading-5 text-fd-muted-foreground transition-colors [overflow-wrap:anywhere] hover:text-fd-foreground"
           >
-            <a
-              href={item.url}
-              className="block leading-5 text-fd-muted-foreground transition-colors [overflow-wrap:anywhere] hover:text-fd-foreground"
-            >
-              {item.title}
-            </a>
-          </li>
-        ))}
-      </ul>
+            {item.title}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Toc({
+  items,
+  compact = false,
+}: {
+  items: TocItem[];
+  compact?: boolean;
+}) {
+  if (items.length === 0) return null;
+  if (compact)
+    return (
+      <details className="docs-toc-compact">
+        <summary>本頁目錄</summary>
+        <nav aria-label="文章目錄（展開）">
+          <TocLinks items={items} />
+        </nav>
+      </details>
+    );
+  return (
+    <nav
+      aria-label="文章目錄"
+      className="docs-toc sticky top-14 max-h-[calc(100vh-3.5rem)] shrink-0 overflow-y-auto text-sm"
+    >
+      <p className="mb-3 border-l border-fd-border pl-3 font-medium text-fd-muted-foreground">
+        本頁目錄
+      </p>
+      <TocLinks items={items} />
     </nav>
   );
 }
@@ -555,14 +576,10 @@ export function Docs({
           />
         )}
 
-        <main className="min-w-0">
-          <div
-            className={cn(
-              'docs-reading-layout mx-auto flex',
-              !isHomePage && sidebarCollapsed && 'docs-content-collapsed'
-            )}
-          >
-            <div className="min-w-0 flex-1 px-4 py-6 md:px-6 md:pt-8 xl:px-8 xl:pt-14">
+        <main className="docs-main min-w-0">
+          <div className="docs-reading-layout mx-auto">
+            <div className="docs-article-column min-w-0 px-4 py-6 md:px-6 md:pt-8 xl:px-8 xl:pt-14">
+              <Toc items={toc} compact />
               <article className="min-w-0 flex-1">{children}</article>
               {!disableFooter && (
                 <footer className="mt-16 border-t border-fd-border py-6 text-sm text-fd-muted-foreground">
