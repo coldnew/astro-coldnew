@@ -1,4 +1,5 @@
 import { getCollection } from 'astro:content';
+import { isPublicData } from '../../scripts/content-policy.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -46,6 +47,7 @@ type ContentEntry = {
     date?: Date | string;
     updatedDate?: Date | string;
     published?: boolean;
+    deletedAt?: string;
   };
 };
 
@@ -64,7 +66,7 @@ function isPublished(meta: MetaConfig | null) {
 
 function isPublishedEntry(entry: ContentEntry) {
   const isDev = process.env.NODE_ENV === 'development';
-  return entry.data?.published !== false || isDev;
+  return !entry.data?.deletedAt && (isPublicData(entry.data ?? {}) || isDev);
 }
 
 function isSeparator(value: string) {

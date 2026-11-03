@@ -1,9 +1,9 @@
 ---
-import { getCollection } from 'astro:content';
+import { getPublicPosts } from '../lib/public-posts';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 import SimpleBlogLayout from '../layouts/SimpleBlogLayout.astro';
 
-const posts = await getCollection('blog');
+const posts = await getPublicPosts();
 
 // 收集所有標籤並計算文章數
 const tagMap = new Map<string, number>();

@@ -1,9 +1,9 @@
-import { getCollection } from 'astro:content';
+import { getPublicPosts } from '../lib/public-posts';
 import rss from '@astrojs/rss';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 
 export async function GET(context: any) {
-  const posts = (await getCollection('blog'))
+  const posts = (await getPublicPosts())
     .filter((post) => post.data.published !== false)
     .sort((a, b) => {
       const aTime = a.data.date ? new Date(a.data.date).getTime() : 0;

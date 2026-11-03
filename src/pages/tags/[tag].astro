@@ -1,11 +1,11 @@
 ---
-import { getCollection } from 'astro:content';
+import { getPublicPosts } from '../../lib/public-posts';
 import FormattedDate from '../../components/FormattedDate.astro';
 import { SITE_TITLE } from '../../consts';
 import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('blog');
+  const posts = await getPublicPosts();
 
   // 收集所有標籤
   const tagSet = new Set<string>();
@@ -28,7 +28,7 @@ export async function getStaticPaths() {
 
 const { tag } = Astro.props;
 
-const posts = (await getCollection('blog'))
+const posts = (await getPublicPosts())
   .filter((post) => {
     if (post.data.published === false) return false;
     const tags = post.data.tags;

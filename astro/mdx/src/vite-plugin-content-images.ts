@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import matter from 'gray-matter';
+import { isPublicData, isPublicFile } from '../../../scripts/content-policy.mjs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
 
@@ -90,21 +92,30 @@ export function vitePluginContentImages(): Plugin {
       return;
     }
 
+    // Copy only assets explicitly referenced by public documents. Private attachments
+    // must not leak merely because their parent collection is public.
     const walkDir = (dir: string) => {
-      const files = fs.readdirSync(dir);
-
-      for (const file of files) {
-        const filePath = path.join(dir, file);
-        const stat = fs.statSync(filePath);
-
-        if (stat.isDirectory()) {
-          if (isUnpublishedContentRoot(filePath)) {
-            continue;
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name.startsWith('.')) continue;
+        const filePath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (!isUnpublishedContentRoot(filePath)) walkDir(filePath);
+        } else if (/\.mdx?$/.test(entry.name) && isPublicFile(filePath, contentDir)) {
+          const raw = fs.readFileSync(filePath, 'utf8');
+          if (!isPublicData(matter(raw).data)) continue;
+          const candidates = raw.matchAll(/(?:\]\(|["']|:\s+)([^\s"'<>\)]+)(?:["'\)]|$)/gm);
+          for (const match of candidates) {
+            let url: string;
+            try { url = decodeURIComponent(match[1].split(/[?#]/)[0]); } catch { continue; }
+            if (/^(?:[a-z]+:|\/\/)/i.test(url)) continue;
+            const asset = url.startsWith('/')
+              ? path.resolve(contentDir, `.${url}`)
+              : path.resolve(path.dirname(filePath), url);
+            if (!asset.startsWith(`${contentDir}${path.sep}`) || !isAssetFile(asset)) continue;
+            if (fs.existsSync(asset) && fs.statSync(asset).isFile() && isPublicFile(asset, contentDir)) {
+              copyAssetToDist(asset);
+            }
           }
-
-          walkDir(filePath);
-        } else if (isAssetFile(filePath)) {
-          copyAssetToDist(filePath);
         }
       }
     };
