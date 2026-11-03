@@ -112,7 +112,10 @@ test('moves only one file while preserving content, identity and exact sibling o
   const create = (name: string) =>
     store.save({
       path: `${name}.mdx`,
-      frontmatter: { title: name },
+      frontmatter: {
+        title: name,
+        position: name === 'a' ? '4' : name === 'b' ? '8' : 'c',
+      },
       markdown: `body ${name}`,
     });
   const a = await create('a'),
