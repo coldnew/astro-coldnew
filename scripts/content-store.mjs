@@ -13,6 +13,11 @@ import {
 import path from 'node:path';
 import matter from 'gray-matter';
 import { isPublicData } from './content-policy.mjs';
+import {
+  comparePages,
+  pagePosition,
+  positionBetween,
+} from './page-position.mjs';
 
 export class ContentError extends Error {
   constructor(message, status = 400) {
@@ -110,6 +115,7 @@ export function createContentStore(root) {
             category: data.category || '',
             parentId: data.parentId || '',
             order: data.order || 0,
+            position: data.position,
             deletedAt: data.deletedAt || '',
             modifiedAt: (
               await stat(path.join(root, value))
@@ -154,6 +160,12 @@ export function createContentStore(root) {
       (typeof data.order !== 'number' || !Number.isFinite(data.order))
     )
       throw new ContentError('Invalid order');
+    if (
+      data.position !== undefined &&
+      (typeof data.position !== 'string' ||
+        !/^[0-9a-f]*[1-9a-f]$/.test(data.position))
+    )
+      throw new ContentError('Invalid page position');
     if (data.parentId) {
       const posts = await list();
       const byId = new Map(
@@ -202,6 +214,65 @@ export function createContentStore(root) {
     }
     return read(value);
   }
+  async function move(payload) {
+    if (!['before', 'inside', 'after', 'root'].includes(payload.placement))
+      throw new ContentError('Invalid move placement');
+    const post = await read(payload.path);
+    if (post.frontmatter.deletedAt)
+      throw new ContentError('Restore this page before moving it');
+    if (post.revision !== payload.revision)
+      throw new ContentError(
+        'Document changed on disk. Reload before moving.',
+        409
+      );
+    const pages = (await list()).filter(
+      (page) => !page.deletedAt && page.id !== post.id
+    );
+    const target =
+      payload.placement === 'root'
+        ? undefined
+        : pages.find((page) => page.path === payload.targetPath);
+    if (payload.placement !== 'root' && !target)
+      throw new ContentError('Move target does not exist');
+    if (target && target.revision !== payload.targetRevision)
+      throw new ContentError(
+        'Move target changed on disk. Refresh before moving.',
+        409
+      );
+    const parentId =
+      payload.placement === 'inside' ? target.id : target?.parentId || '';
+    const siblings = pages
+      .filter((page) => page.parentId === parentId)
+      .sort(comparePages);
+    let order = 0;
+    let before, after;
+    if (payload.placement === 'before' || payload.placement === 'after') {
+      const index = siblings.findIndex((page) => page.id === target.id);
+      order = target.order;
+      const lower =
+        payload.placement === 'before' ? siblings[index - 1] : target;
+      const upper =
+        payload.placement === 'before' ? target : siblings[index + 1];
+      if (lower?.order === order) before = pagePosition(lower);
+      if (upper?.order === order) after = pagePosition(upper);
+    } else {
+      const last = siblings.at(-1);
+      if (last) {
+        order = last.order;
+        before = pagePosition(last);
+      }
+    }
+    return saveInternal({
+      path: post.path,
+      revision: post.revision,
+      frontmatter: {
+        parentId: parentId || null,
+        order,
+        position: positionBetween(before, after),
+      },
+      markdown: post.markdown,
+    });
+  }
   async function trash(payload, restore = false) {
     const post = await read(payload.path);
     if (payload.revision !== post.revision)
@@ -229,6 +300,7 @@ export function createContentStore(root) {
   return {
     read,
     list,
+    move: (payload) => serial(() => move(payload)),
     save: (payload) => serial(() => saveInternal(payload)),
     trash: (payload) => serial(() => trash(payload)),
     restore: (payload) => serial(() => trash(payload, true)),

@@ -321,6 +321,12 @@ export function cmsDevServer() {
             return;
           }
 
+          if (url.pathname === '/api/cms/move' && req.method === 'POST') {
+            const payload = JSON.parse(await getRequestBody(req));
+            sendJson(res, 200, { post: await store.move(payload) });
+            return;
+          }
+
           if (url.pathname === '/api/cms/upload' && req.method === 'POST') {
             const body = await getRequestBody(req);
             const payload = body ? JSON.parse(body) : {};

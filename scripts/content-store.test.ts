@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { createContentStore } from './content-store.mjs';
+import { comparePages } from './page-position.mjs';
 
 const roots: string[] = [];
 async function setup() {
@@ -104,4 +105,59 @@ test('trash preserves body and restore stays private', async () => {
   expect(restored.frontmatter.published).toBe(false);
   expect(restored.id).toBe(post.id);
   expect(restored.markdown).toContain('keep me');
+});
+
+test('moves only one file while preserving content, identity and exact sibling order', async () => {
+  const { root, store } = await setup();
+  const create = (name: string) =>
+    store.save({
+      path: `${name}.mdx`,
+      frontmatter: { title: name },
+      markdown: `body ${name}`,
+    });
+  const a = await create('a'),
+    b = await create('b'),
+    c = await create('c');
+  const unchanged = await readFile(path.join(root, b.path), 'utf8');
+  const moved = await store.move({
+    ...c,
+    targetPath: b.path,
+    targetRevision: b.revision,
+    placement: 'before',
+  });
+  expect((await store.list()).sort(comparePages).map((p: any) => p.id)).toEqual(
+    [a.id, c.id, b.id]
+  );
+  expect(moved.id).toBe(c.id);
+  expect(moved.previewUrl).toBe(c.previewUrl);
+  expect(moved.markdown).toBe(c.markdown);
+  expect(await readFile(path.join(root, b.path), 'utf8')).toBe(unchanged);
+  const nested = await store.move({
+    ...moved,
+    targetPath: a.path,
+    targetRevision: a.revision,
+    placement: 'inside',
+  });
+  expect(nested.frontmatter.parentId).toBe(a.id);
+  await expect(
+    store.move({
+      ...a,
+      targetPath: nested.path,
+      targetRevision: nested.revision,
+      placement: 'inside',
+    })
+  ).rejects.toMatchObject({ status: 400 });
+  const restored = await store.move({ ...nested, placement: 'root' });
+  expect(restored.frontmatter.parentId).toBeUndefined();
+  await expect(store.move({ ...c, placement: 'root' })).rejects.toMatchObject({
+    status: 409,
+  });
+  await expect(
+    store.move({
+      ...restored,
+      targetPath: b.path,
+      targetRevision: 'stale',
+      placement: 'after',
+    })
+  ).rejects.toMatchObject({ status: 409 });
 });
