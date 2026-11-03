@@ -67,7 +67,7 @@
 
 - 驗收修正 D：整理受影響檔案的 import／格式並補上 README 操作、發布、衝突與格式限制說明。
 
-- 10：最終 build 成功（44 頁）；21 個正式 MDX／內容服務／發布／頁面樹測試通過。Astro check：0 errors、0 warnings（5 hints）。全庫 Biome lint 通過，仍有 11 個既有 warning、7 個 info。
+- 10：最終 build 成功（44 頁）；22 個正式 MDX／內容服務／發布／頁面樹測試通過。Astro check：0 errors、0 warnings（5 hints）。全庫 Biome lint 通過，仍有 11 個既有 warning、7 個 info。
 - 瀏覽器驗收：新筆記私人預設、自動儲存、reload 復原、垃圾桶／還原、外部修改 409 且磁碟內容不變。以頁面標記確認自動儲存沒有重載工作區。
 - 靜態產物驗收：4 篇私人文件的路由與標題未出現在 HTML／XML；production preview 的 /cms 與 /api/cms/posts 都回 404；Pagefind 搜尋未返回私人文件路由。附件公開／私人／垃圾桶／未引用情境由自動測試覆蓋。
 - 新增 `rtk npm run verify:static`，建置後可重複檢查私人路由與 dev 入口未部署。驗收用筆記已移除，沒有更動原有文章，沒有執行遠端部署。
@@ -81,3 +81,5 @@
 - dev workspace 的 full-reload 隔離使用 Vite websocket client socket，升級 Vite 時應重跑瀏覽器驗收。
 
 - 驗收修正 E：dev 日誌揭露舊 MDX getEntryInfo 將 YAML 全部當字串，造成新筆記 order schema 失敗。改用 Astro parseFrontmatter，加入 number／boolean／array／巢狀 metadata 回歸測試，重新驗證新筆記正式預覽與 build。
+
+- E 修正後複驗：帶數字 order／陣列 tags 的私人筆記已在工作區 iframe 正常渲染；視覺區塊編輯直接自動儲存 MDX。22 個測試通過，build 44 頁成功，Astro check 0 errors／0 warnings，lint 0 errors。包含驗收筆記在內的 5 個私人路由均未部署，驗收標題／正文不在 HTML、XML、JS 產物。已清除驗收筆記。
