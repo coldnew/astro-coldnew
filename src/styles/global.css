@@ -34,11 +34,20 @@ html {
   scroll-padding-top: 5rem;
 }
 
+/* Match the classic header's reading column, adding space for the TOC only
+   when it is actually visible. Keep long technical prose readable on laptops. */
+.docs-reading-layout {
+  max-width: 800px;
+}
+
 @media (min-width: 90rem) {
+  .docs-reading-layout {
+    max-width: 1056px;
+  }
+
   .docs-content-collapsed {
-    transform: translateX(
-      min(7rem, max(0px, calc((100vw - 1180px) / 2)))
-    );
+    /* Balance the 224px TOC so the article stays centered under the header. */
+    transform: translateX(7rem);
   }
 
   .docs-toc {

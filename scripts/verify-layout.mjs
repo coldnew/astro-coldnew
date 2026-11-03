@@ -66,6 +66,21 @@ try {
           document
             .querySelector('[data-pagefind-meta="title"]')
             ?.getBoundingClientRect().width > 0,
+        articleWidth: document
+          .querySelector('main article')
+          .getBoundingClientRect().width,
+        articleCenter: (() => {
+          const rect = document
+            .querySelector('main article')
+            .getBoundingClientRect();
+          return rect.left + rect.width / 2;
+        })(),
+        headerCenter: (() => {
+          const rect = document
+            .querySelector('header.hidden > div')
+            ?.getBoundingClientRect();
+          return rect ? rect.left + rect.width / 2 : null;
+        })(),
         codeViewports: [
           ...document.querySelectorAll('figure.shiki [role="region"]'),
         ].map((element) => ({
@@ -81,6 +96,15 @@ try {
         layout.pageWidth <= layout.width + 1,
         `${slug} overflows at ${width}px: ${layout.pageWidth}px`
       );
+      assert.ok(
+        layout.articleWidth <= 800,
+        `Article reading column too wide: ${layout.articleWidth}px`
+      );
+      if (width >= 1024)
+        assert.ok(
+          Math.abs(layout.articleCenter - layout.headerCenter) <= 2,
+          `Article is not centered under header at ${width}px`
+        );
       assert.ok(layout.titleVisible, `Missing article title: ${slug}`);
       assert.ok(
         layout.codeViewports.every(

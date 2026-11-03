@@ -558,7 +558,7 @@ export function Docs({
         <main className="min-w-0">
           <div
             className={cn(
-              'mx-auto flex max-w-[1180px]',
+              'docs-reading-layout mx-auto flex',
               !isHomePage && sidebarCollapsed && 'docs-content-collapsed'
             )}
           >
