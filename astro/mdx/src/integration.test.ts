@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractHeadingsFromMarkdown } from './integration';
+import { extractHeadingsFromMarkdown, parseEntryContent } from './integration';
 
 describe('extractHeadingsFromMarkdown', () => {
   it('should extract headings from markdown', () => {
@@ -236,5 +236,32 @@ Do that.`;
       { depth: 3, slug: 'step-1', text: 'Step 1' },
       { depth: 3, slug: 'step-2', text: 'Step 2' },
     ]);
+  });
+});
+
+describe('workspace frontmatter', () => {
+  it('preserves YAML numbers, booleans, lists and unknown objects', () => {
+    const result = parseEntryContent(`---
+title: Note
+order: 0
+published: false
+tags:
+  - mdx
+  - notes
+alias:
+  - /old-path
+custom:
+  nested: true
+---
+# Body
+`);
+    expect(result.frontmatter).toMatchObject({
+      order: 0,
+      published: false,
+      tags: ['mdx', 'notes'],
+      alias: ['/old-path'],
+      custom: { nested: true },
+    });
+    expect(result.body).toContain('# Body');
   });
 });

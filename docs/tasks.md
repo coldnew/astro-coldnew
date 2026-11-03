@@ -79,3 +79,5 @@
 - 公開附件需直接、靜態引用；尚無動態附件依賴圖或附件永久清理。
 - 未儲存復原僅在目前分頁 sessionStorage，長期歷史使用 Git；衝突需要複製文字後手動整合。
 - dev workspace 的 full-reload 隔離使用 Vite websocket client socket，升級 Vite 時應重跑瀏覽器驗收。
+
+- 驗收修正 E：dev 日誌揭露舊 MDX getEntryInfo 將 YAML 全部當字串，造成新筆記 order schema 失敗。改用 Astro parseFrontmatter，加入 number／boolean／array／巢狀 metadata 回歸測試，重新驗證新筆記正式預覽與 build。

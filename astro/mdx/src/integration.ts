@@ -123,6 +123,13 @@ export function extractExcerpt(content: string): {
   return { body: content, excerpt: '' };
 }
 
+export function parseEntryContent(contents: string) {
+  const { frontmatter, content } = parseFrontmatter(contents, {
+    frontmatter: 'remove',
+  });
+  return { frontmatter, body: content };
+}
+
 export function astroMdx(options: AstroMdxOptions = {}): AstroIntegration {
   const mdxOptions = options;
 
@@ -276,31 +283,9 @@ declare module 'astro:content' {
             contents: string;
             fileUrl: string | URL;
           }) {
-            const frontmatterMatch = contents.match(
-              /^---\r?\n([\s\S]*?)\r?\n---/
-            );
-            const frontmatter: Record<string, any> = {};
-            let body = contents;
-
-            if (frontmatterMatch) {
-              const fmContent = frontmatterMatch[1];
-              body = contents.slice(frontmatterMatch[0].length).trim();
-
-              for (const line of fmContent.split('\n')) {
-                const match = line.match(/^(\w+):\s*(.*)$/);
-                if (match) {
-                  const key = match[1];
-                  let value: any = match[2].trim();
-                  if (
-                    (value.startsWith('"') && value.endsWith('"')) ||
-                    (value.startsWith("'") && value.endsWith("'"))
-                  ) {
-                    value = value.slice(1, -1);
-                  }
-                  frontmatter[key] = value;
-                }
-              }
-            }
+            const parsed = parseEntryContent(contents);
+            const frontmatter = parsed.frontmatter;
+            let body = parsed.body;
 
             const { body: excerptBody, excerpt } = extractExcerpt(body);
             if (excerpt) {
