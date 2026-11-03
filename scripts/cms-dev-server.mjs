@@ -1,3 +1,4 @@
+import { createContentStore } from './content-store.mjs';
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import matter from 'gray-matter';
@@ -63,6 +64,7 @@ function getRequestBody(req) {
     req.setEncoding('utf8');
     req.on('data', (chunk) => {
       body += chunk;
+      if (body.length > 18 * 1024 * 1024) { reject(new Error('Request too large')); req.destroy(); }
     });
     req.on('end', () => resolve(body));
     req.on('error', reject);
@@ -134,93 +136,10 @@ function getPreviewUrl(id) {
   return `/blog/${id.toLowerCase()}/`;
 }
 
-async function walkPosts(dir = BLOG_DIR, prefix = '') {
-  const entries = await readdir(dir, { withFileTypes: true });
-  const posts = [];
-
-  for (const entry of entries) {
-    if (entry.name.startsWith('.')) continue;
-
-    const fullPath = path.join(dir, entry.name);
-    const relativePath = path.join(prefix, entry.name);
-
-    if (entry.isDirectory()) {
-      posts.push(...(await walkPosts(fullPath, relativePath)));
-      continue;
-    }
-
-    const ext = path.extname(entry.name);
-    if (!entry.isFile() || !SUPPORTED_EXTENSIONS.has(ext)) continue;
-
-    const raw = await readFile(fullPath, 'utf8');
-    const parsed = matter(raw);
-    const fileStat = await stat(fullPath);
-    const id = relativePath.slice(0, -ext.length).split(path.sep).join('/');
-
-    posts.push({
-      path: relativePath.split(path.sep).join('/'),
-      id,
-      title: parsed.data.title ?? id,
-      description: parsed.data.description ?? '',
-      date: parsed.data.date ?? null,
-      updatedDate: parsed.data.updatedDate ?? parsed.data.updated ?? null,
-      published: parsed.data.published ?? true,
-      tags: parsed.data.tags ?? [],
-      category: parsed.data.category ?? '',
-      modifiedAt: fileStat.mtime.toISOString(),
-      previewUrl: getPreviewUrl(id),
-    });
-  }
-
-  return posts.sort((a, b) =>
-    String(b.date ?? '').localeCompare(String(a.date ?? ''))
-  );
-}
-
-async function readPost(relativePath) {
-  const resolved = resolvePostPath(relativePath);
-  const raw = await readFile(resolved.fullPath, 'utf8');
-  const parsed = matter(raw);
-  const ext = path.extname(resolved.relativePath);
-  const id = resolved.relativePath
-    .slice(0, -ext.length)
-    .split(path.sep)
-    .join('/');
-
-  return {
-    path: resolved.relativePath.split(path.sep).join('/'),
-    id,
-    frontmatter: parsed.data,
-    markdown: parsed.content.trimStart(),
-    previewUrl: getPreviewUrl(id),
-  };
-}
-
-function normalizeFrontmatter(value) {
-  const data = value && typeof value === 'object' ? { ...value } : {};
-  for (const [key, fieldValue] of Object.entries(data)) {
-    if (fieldValue === '' || fieldValue == null) {
-      delete data[key];
-    }
-  }
-  return data;
-}
-
-async function savePost(payload) {
-  const markdown = typeof payload.markdown === 'string' ? payload.markdown : '';
-  const frontmatter = normalizeFrontmatter(payload.frontmatter);
-  const targetPath =
-    typeof payload.path === 'string' && payload.path.length > 0
-      ? payload.path
-      : `${slugifyFileName(frontmatter.title || payload.slug || 'untitled')}.mdx`;
-
-  const resolved = resolvePostPath(targetPath);
-  await mkdir(path.dirname(resolved.fullPath), { recursive: true });
-
-  const fileContent = matter.stringify(`${markdown.trimEnd()}\n`, frontmatter);
-  await writeFile(resolved.fullPath, fileContent, 'utf8');
-  return readPost(resolved.relativePath);
-}
+const store = createContentStore(BLOG_DIR);
+const walkPosts = () => store.list();
+const readPost = (value) => store.read(value);
+const savePost = (payload) => store.save(payload);
 
 async function fileExists(filePath) {
   try {
@@ -319,6 +238,12 @@ export function cmsDevServer() {
         }
 
         const url = new URL(req.url, 'http://localhost');
+        if (url.pathname.startsWith('/api/cms/') && req.method !== 'GET') {
+          const origin = req.headers.origin;
+          if (origin && origin !== `http://${req.headers.host}` && origin !== `https://${req.headers.host}`) {
+            sendJson(res, 403, { error: 'Cross-origin writes are not allowed' }); return;
+          }
+        }
 
         try {
           if (
@@ -349,7 +274,7 @@ export function cmsDevServer() {
             const body = await getRequestBody(req);
             const payload = body ? JSON.parse(body) : {};
             sendJson(res, 200, { post: await savePost(payload) });
-            server.ws.send({ type: 'full-reload' });
+            // Content watchers update public previews without reloading the workspace.
             return;
           }
 
@@ -365,7 +290,7 @@ export function cmsDevServer() {
             return;
           }
         } catch (error) {
-          sendJson(res, 500, {
+          sendJson(res, error.status ?? 500, {
             error:
               error instanceof Error ? error.message : 'CMS request failed',
           });

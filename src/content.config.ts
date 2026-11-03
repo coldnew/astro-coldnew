@@ -26,6 +26,10 @@ const blog = defineCollection({
     z
       .object({
         title: z.string().optional(),
+        id: z.string().optional(),
+        parentId: z.string().optional(),
+        order: z.number().default(0),
+        deletedAt: z.string().optional(),
         description: z.string().optional(),
         date: z.coerce.date().default(new Date()),
         updatedDate: z.coerce.date().optional(),
