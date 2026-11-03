@@ -45,6 +45,7 @@ const primaryCategory = categories[0];
 <html lang="zh-TW" class="light">
   <head>
     <BaseHead title={title} description={description} />
+    {!published && <meta name="robots" content="noindex, nofollow" />}
   </head>
 
   <body data-pagefind-filter={published ? 'published:true' : 'published:false'}>

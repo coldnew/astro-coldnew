@@ -33,7 +33,6 @@ import {
   type ChangeEvent,
   type ClipboardEvent,
   type DragEvent,
-  Fragment,
   type KeyboardEvent,
   type ReactNode,
   useCallback,
@@ -262,6 +261,9 @@ const OK_SNIPPETS = [
 ];
 
 const UNSUPPORTED_SYNTAX_PATTERNS = [
+  { label: 'MDX expressions or JSX', pattern: /[{}]|<\/?[A-Za-z]/m },
+  { label: 'MDX module', pattern: /^(import|export)\s/m },
+  { label: 'Markdown extensions', pattern: /^\[|\$|^\s*\|/m },
   { label: 'MDX JSX', pattern: /^<\/?[A-Z][\w.:-]*(\s|>|$)/m },
   {
     label: 'HTML blocks',
@@ -439,134 +441,6 @@ function withMarkdownImagePaths(markdown: string, assetBase: string) {
   });
 }
 
-function renderInline(text: string) {
-  const parts = text.split(/(`[^`]+`|==[^=]+==|\*\*[^*]+\*\*)/g);
-  return parts.map((part, index) => {
-    const key = `${index}-${part}`;
-    if (part.startsWith('`') && part.endsWith('`')) {
-      return <code key={key}>{part.slice(1, -1)}</code>;
-    }
-    if (part.startsWith('==') && part.endsWith('==')) {
-      return <mark key={key}>{part.slice(2, -2)}</mark>;
-    }
-    if (part.startsWith('**') && part.endsWith('**')) {
-      return <strong key={key}>{part.slice(2, -2)}</strong>;
-    }
-    return <Fragment key={key}>{part}</Fragment>;
-  });
-}
-
-function renderMarkdownPreview(markdown: string, assetBase: string) {
-  const blocks: ReactNode[] = [];
-  const lines = markdown.split('\n');
-  let i = 0;
-
-  while (i < lines.length) {
-    const line = lines[i];
-
-    if (!line.trim()) {
-      i += 1;
-      continue;
-    }
-
-    const fence = line.match(/^```(\S+)?\s*(.*)$/);
-    if (fence) {
-      const lang = [fence[1], fence[2]].filter(Boolean).join(' ');
-      const code: string[] = [];
-      i += 1;
-      while (i < lines.length && !lines[i].startsWith('```')) {
-        code.push(lines[i]);
-        i += 1;
-      }
-      i += 1;
-      blocks.push(
-        <figure className="cms-preview-code" key={blocks.length}>
-          {lang && <figcaption>{lang}</figcaption>}
-          <pre>
-            <code>{code.join('\n')}</code>
-          </pre>
-        </figure>
-      );
-      continue;
-    }
-
-    const image = line.match(/^!\[([^\]]*)]\(([^)]+)\)$/);
-    if (image) {
-      blocks.push(
-        <figure className="cms-preview-image" key={blocks.length}>
-          <img
-            src={getPreviewImageUrl(image[2], assetBase)}
-            alt={image[1]}
-            loading="lazy"
-          />
-          {image[1] && <figcaption>{image[1]}</figcaption>}
-        </figure>
-      );
-      i += 1;
-      continue;
-    }
-
-    const heading = line.match(/^(#{1,6})\s+(.+)$/);
-    if (heading) {
-      const level = Math.min(heading[1].length, 3);
-      const Tag = `h${level}` as 'h1' | 'h2' | 'h3';
-      blocks.push(<Tag key={blocks.length}>{renderInline(heading[2])}</Tag>);
-      i += 1;
-      continue;
-    }
-
-    const callout = line.match(/^>\s*\[!(\w+)]\s*(.*)$/);
-    if (callout) {
-      const content: string[] = [callout[2]].filter(Boolean);
-      i += 1;
-      while (i < lines.length && lines[i].startsWith('>')) {
-        content.push(lines[i].replace(/^>\s?/, ''));
-        i += 1;
-      }
-      blocks.push(
-        <aside className="cms-preview-callout" key={blocks.length}>
-          <strong>{callout[1]}</strong>
-          <p>{renderInline(content.join(' '))}</p>
-        </aside>
-      );
-      continue;
-    }
-
-    if (/^[-*]\s+/.test(line)) {
-      const items: string[] = [];
-      while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
-        items.push(lines[i].replace(/^[-*]\s+/, ''));
-        i += 1;
-      }
-      blocks.push(
-        <ul key={blocks.length}>
-          {items.map((item) => (
-            <li key={item}>{renderInline(item)}</li>
-          ))}
-        </ul>
-      );
-      continue;
-    }
-
-    const paragraph: string[] = [line];
-    i += 1;
-    while (
-      i < lines.length &&
-      lines[i].trim() &&
-      !lines[i].startsWith('#') &&
-      !lines[i].startsWith('```') &&
-      !lines[i].startsWith('>') &&
-      !/^[-*]\s+/.test(lines[i])
-    ) {
-      paragraph.push(lines[i]);
-      i += 1;
-    }
-    blocks.push(<p key={blocks.length}>{renderInline(paragraph.join(' '))}</p>);
-  }
-
-  return blocks;
-}
-
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
   const payload = await response.json();
@@ -609,7 +483,6 @@ export function CmsApp() {
   const [selectedPath, setSelectedPath] = useState<string>('');
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [markdown, setMarkdown] = useState('');
-  const [yooptaDraft, setYooptaDraft] = useState('');
   const [mode, setMode] = useState<Mode>('markdown');
   const [markdownView, setMarkdownView] = useState<MarkdownView>('split');
   const [status, setStatus] = useState('Loading posts...');
@@ -724,7 +597,7 @@ export function CmsApp() {
         withYooptaPreviewImages(body, assetPreviewBase)
       );
       editor.setEditorValue(value);
-      setYooptaDraft(body);
+
       setStatus('Loaded into Yoopta');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -750,7 +623,7 @@ export function CmsApp() {
     setSelectedPath(post.path);
     setForm(getFormState(post));
     setMarkdown(post.markdown);
-    setYooptaDraft(post.markdown);
+
     setPreviewUrl(post.previewUrl);
     setRecentUploads([]);
     setDirty(false);
@@ -774,7 +647,7 @@ export function CmsApp() {
     setSelectedPath('');
     setForm(nextForm);
     setMarkdown('# New Post\n\nStart writing here.\n');
-    setYooptaDraft('# New Post\n\nStart writing here.\n');
+
     setPreviewUrl('');
     setRecentUploads([]);
     setDirty(true);
@@ -803,7 +676,7 @@ export function CmsApp() {
         setDirty(false);
         sessionStorage.removeItem('cms-recovery');
       }
-      setPreviewUrl(payload.post.previewUrl);
+      setPreviewUrl(`${payload.post.previewUrl}?revision=${payload.post.revision}`);
       await loadPosts();
       setStatus('已儲存到本機；尚未部署');
     } catch (err) {
@@ -867,15 +740,9 @@ export function CmsApp() {
   };
 
   const syncYooptaFromMarkdown = () => {
+    if (hasFullSyntax) return;
     loadIntoEditor(markdown);
     setMode('visual');
-  };
-
-  const applyYooptaDraft = () => {
-    setMarkdown(yooptaDraft);
-    setDirty(true);
-    setMode('markdown');
-    setStatus('Applied Yoopta draft to Markdown');
   };
 
   const insertAtCursor = (
@@ -1102,13 +969,14 @@ export function CmsApp() {
     if (syncingEditor.current) return;
 
     try {
-      setYooptaDraft(
+      setMarkdown(
         withMarkdownImagePaths(
           yooptaMarkdown.serialize(editor, value),
           assetPreviewBase
         )
       );
-      setStatus('Yoopta draft changed');
+      setDirty(true);
+      setStatus('編輯中');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -1286,9 +1154,9 @@ export function CmsApp() {
             <button
               type="button"
               onClick={syncYooptaFromMarkdown}
-              disabled={mode !== 'markdown'}
+              disabled={mode !== 'markdown' || hasFullSyntax}
             >
-              Open in Yoopta
+              視覺編輯
             </button>
             <button type="button" onClick={savePost} disabled={!canSave || saving || conflict}>
               Save
@@ -1312,7 +1180,7 @@ export function CmsApp() {
             <strong>Full syntax protected</strong>
             <span>
               {unsupportedSyntax.join(', ')} detected. Yoopta is a basic draft
-              editor and only changes Markdown when you apply it.
+              editor. Please use MDX source mode for this document.
             </span>
           </div>
         )}
@@ -1425,11 +1293,12 @@ export function CmsApp() {
                   key={item}
                   type="button"
                   className={mode === item ? 'active' : ''}
-                  onClick={() => setMode(item)}
+                  disabled={item === 'visual' && hasFullSyntax}
+                  onClick={() => item === 'visual' ? syncYooptaFromMarkdown() : setMode('markdown')}
                 >
                   {item === 'visual'
-                    ? 'Yoopta draft'
-                    : 'OpenKnowledge Markdown'}
+                    ? '視覺編輯'
+                    : 'MDX 原始碼'}
                 </button>
               ))}
             </div>
@@ -1517,15 +1386,11 @@ export function CmsApp() {
           >
             <div className="cms-yoopta-toolbar">
               <div>
-                <strong>Yoopta draft</strong>
+                <strong>視覺編輯</strong>
                 <span>
-                  Basic Markdown only. Unsupported OpenKnowledge/MDX syntax is
-                  preserved in the Markdown source tab.
+                  直接編輯並自動儲存。進階 MDX 請使用原始碼模式。
                 </span>
               </div>
-              <button type="button" onClick={applyYooptaDraft}>
-                Apply to Markdown
-              </button>
             </div>
             <YooptaEditor
               editor={editor}
@@ -1620,17 +1485,21 @@ export function CmsApp() {
             <div className={`cms-markdown-grid ${markdownView}`}>
               <textarea
                 ref={textareaRef}
+                aria-label="MDX 原始碼"
                 value={markdown}
                 spellCheck={false}
                 onChange={(event) => updateMarkdown(event.target.value)}
                 onPaste={handleEditorPaste}
               />
               <div className="cms-preview">
-                {renderMarkdownPreview(markdown, assetPreviewBase)}
+                {previewUrl ? <>
+                  {dirty && <p>預覽顯示最後儲存版本，正在等待儲存。</p>}
+                  <iframe title="正式網站預覽" src={previewUrl} className="cms-site-preview" />
+                </> : <p>先建立筆記，儲存後會顯示正式網站預覽。</p>}
               </div>
             </div>
             <div className="cms-ok-help">
-              <strong>OpenKnowledge syntax</strong>
+              <strong>MDX 語法</strong>
               <span>Callout: {`> [!NOTE]`}</span>
               <span>
                 Accordion: {`<details><summary>Title</summary>...</details>`}

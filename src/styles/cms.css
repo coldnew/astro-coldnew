@@ -1044,3 +1044,5 @@
     display: none;
   }
 }
+
+.cms-site-preview { width: 100%; min-height: 75vh; border: 0; background: white; }
