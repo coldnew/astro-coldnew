@@ -7,6 +7,9 @@ export async function getPublicPosts() {
   return (await getCollection('blog')).filter(
     (post) =>
       isPublicData(post.data) &&
-      isPublicFile(path.resolve('src/content/blog', `${post.id}.mdx`), root)
+      isPublicFile(
+        path.resolve(post.filePath ?? `src/content/blog/${post.id}.mdx`),
+        root
+      )
   );
 }

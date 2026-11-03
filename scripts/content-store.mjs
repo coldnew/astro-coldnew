@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  link,
   mkdir,
   readdir,
   readFile,
@@ -188,7 +189,6 @@ export function createContentStore(root) {
         throw new ContentError('Document changed on disk.', 409);
       if (previous) await rename(temp, full);
       else {
-        const { link } = await import('node:fs/promises');
         try {
           await link(temp, full);
         } catch (error) {

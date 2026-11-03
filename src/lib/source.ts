@@ -1,7 +1,7 @@
 import { getCollection } from 'astro:content';
-import { isPublicData } from '../../scripts/content-policy.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isPublicData, isPublicFile } from '../../scripts/content-policy.mjs';
 
 type LayoutType = 'docs' | 'home' | 'notebook' | 'flux';
 
@@ -66,7 +66,15 @@ function isPublished(meta: MetaConfig | null) {
 
 function isPublishedEntry(entry: ContentEntry) {
   const isDev = process.env.NODE_ENV === 'development';
-  return !entry.data?.deletedAt && (isPublicData(entry.data ?? {}) || isDev);
+  return (
+    !entry.data?.deletedAt &&
+    (isDev ||
+      (isPublicData(entry.data ?? {}) &&
+        isPublicFile(
+          path.resolve(entry.filePath ?? `src/content/blog/${entry.id}.mdx`),
+          path.resolve('src/content')
+        )))
+  );
 }
 
 function isSeparator(value: string) {

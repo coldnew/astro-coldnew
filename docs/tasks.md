@@ -60,3 +60,5 @@
 - 09：build 前檢查重複 ID／網址、公開頁面指向私人或不存在的 page: 連結；工作區可手動檢查。部署同步使用 --delete 移除撤下產物、排除 .git，並修正新增檔案的變更判斷。未執行 deploy。
 
 - 驗收修正 A：以 dev websocket 工作區註冊阻止 Vite full-reload 清空編輯器，文章預覽仍照常重載；修正 effect 相依與舊文件 ID 穩定性。變更檔案 Biome 檢查通過。
+
+- 驗收修正 B：實際瀏覽器捕捉 Vite config runner 關閉後動態 import 失效，改為靜態 Node import；新筆記自動儲存與未儲存內容復原已在瀏覽器通過。Vitest 範圍改為正式 MDX／工作區，不再執行退役 Org 測試。
