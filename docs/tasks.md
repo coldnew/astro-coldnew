@@ -83,3 +83,14 @@
 - 驗收修正 E：dev 日誌揭露舊 MDX getEntryInfo 將 YAML 全部當字串，造成新筆記 order schema 失敗。改用 Astro parseFrontmatter，加入 number／boolean／array／巢狀 metadata 回歸測試，重新驗證新筆記正式預覽與 build。
 
 - E 修正後複驗：帶數字 order／陣列 tags 的私人筆記已在工作區 iframe 正常渲染；視覺區塊編輯直接自動儲存 MDX。22 個測試通過，build 44 頁成功，Astro check 0 errors／0 warnings，lint 0 errors。包含驗收筆記在內的 5 個私人路由均未部署，驗收標題／正文不在 HTML、XML、JS 產物。已清除驗收筆記。
+
+## 第二階段：頁面樹操作
+
+延續單人本機工作區，先讓整理筆記更直接；這一階段不更動公開網址或部署。
+
+- [ ] 11 新增 revision 保護的頁面移動 API；僅修改被移動頁面的 metadata，支援移入、前後排序與移回根目錄，拒絕循環。
+- [ ] 12 抽離側欄頁面樹，加入收合／展開與本機記憶；搜尋仍能看到收合節點中的結果。
+- [ ] 13 加入拖曳移動、落點提示與鍵盤可操作的移動表單；未儲存或儲存中暫停移動。
+- [ ] 14 測試、瀏覽器驗收、靜態 build，更新操作文件並清除驗收內容。
+
+排序使用獨立 position metadata，在相同 order 的兄弟頁面之間插入排序鍵。這可避免每次拖曳都重寫整批文章；父頁面、正文、ID 與檔名各自維持原有責任。
