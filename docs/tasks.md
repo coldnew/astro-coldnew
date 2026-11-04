@@ -35,7 +35,7 @@
 7. 私人頁面不進入公開清單、HTML、RSS、sitemap、Pagefind 或附件產物。
 8. 公開文章透過正式 Astro 預覽；撤下後同步可刪除舊產物。
 
-## 第一版範圍
+## 第一版範圍（歷史紀錄，已由步驟 40–45 取代）
 
 不加入多人協作、帳號系統、Notion database、每頁獨立發布快照或 Org-mode 相容層。公開頁面每次 build 使用最新已儲存內容；設為公開不代表已部署。此工作不執行遠端部署。
 
@@ -218,7 +218,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 42 Migrate legacy notes/assets into a separate workspace without changing public URLs.
 - [x] 43 Extract reusable workspace API and implement an independent notes server with built UI and private preview.
 - [x] 44 Make the UI notes-first with explicit Blog publication controls and private editing after publication.
-- [ ] 45 Verify server, snapshot isolation, assets, withdrawal, migration and full static release; document operations.
+- [x] 45 Verify server, snapshot isolation, assets, withdrawal, migration and full static release; document operations.
 
 - 41: publication snapshots pin MDX and attachment bytes by digest. Explicit manifest membership controls export; note edits do not affect it. Tests cover stale note/publication revisions, private dependencies, stable URLs, withdrawal and migration idempotency.
 
@@ -227,3 +227,6 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 43: reusable workspace API now serves both the Astro compatibility entry and a standalone Node/tsx server. Built Yoopta UI is served from dist-notes; private MDX previews and attachment routes work without Astro dev or Vite. The default private store is workspace/pages and can be configured independently.
 
 - 44: notes-first home/recent pages, inline title, favorites and default visual editing replace the Blog-first form. Blog metadata and explicit snapshot update/withdrawal live in a separate panel. Saving notes never updates publication; withdrawing remains available independently of an invalid private draft. Sidebar badges describe Blog export versions rather than note access.
+
+- 45：85 個單元測試、獨立 production 筆記伺服器的編輯／復原瀏覽器測試，以及隔離的完整 Astro／RSS／Pagefind 發布測試通過。確認私人草稿與子頁面不公開、附件版本固定、更新／撤下／重新發布與網址穩定。修正最終靜態附件複製並納入產物檢查，CI 改跑 verify:notes。124 頁正式 build 成功；Astro check 0 errors／0 warnings（5 hints），lint 0 errors（11 個既有 warnings、7 個 infos），format:check 通過。README 已更新獨立伺服器、私人備份與發布操作。沒有遠端部署。
+- 45 最終複驗：verify:release 全數通過，包含公開附件存在、私人路由／API 排除、12 個版面尺寸、TOC、53 個站內連結、手機搜尋／焦點及閱讀定位。已重新啟動本機 4324 筆記伺服器。

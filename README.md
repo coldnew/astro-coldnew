@@ -1,33 +1,45 @@
-# 本機 MDX 筆記工作區與靜態 Blog
+# 單人 MDX 筆記系統與靜態 Blog
 
-本機以 Astro dev server 編輯筆記，production build 輸出純靜態 blog。MDX 是主要內容格式，既有 Markdown 保持相容；Org-mode 不再維護。
+主要產品是私人筆記系統：Yoopta 提供編輯介面，MDX 保存正文。Blog 是明確選定的發布快照；儲存筆記不會改變公開版本。既有 Markdown 保持相容，Org-mode 不再維護。
 
 ## 開始使用
 
 ```sh
 rtk npm install
-rtk npm run dev
+rtk npm run notes:import
+rtk npm run notes
 ```
 
-開啟 `http://localhost:4321/cms`。點 **New** 建立私人筆記，展開 **Post metadata** 設定標題、父頁面、排序、標籤及公開狀態。閒置 900ms 自動儲存，也可用 Cmd/Ctrl+S。檔案位於 `src/content/blog`，新筆記使用獨立檔名，改標題或父頁面不改網址。
+開啟 http://127.0.0.1:4324。`notes:import` 是既有文章的一次性遷移：複製筆記與附件、不覆蓋已有檔案，首次建立公開快照；重跑不會重新發布已撤下文章。新專案可直接執行 `notes`。
 
-- 左側搜尋涵蓋正文、標題、標籤與路徑；頁面可收合，瀏覽器會記住收合狀態。搜尋會暫時展開結果，清除後恢復。
-- 「頁面排列順序」下可拖曳把手：放在頁面上緣／中央／下緣分別代表排在前面／移入頁面／排在後面；拖至「工作區根目錄」可移回最外層。其他排序及搜尋期間停用拖曳。
-- 也可展開側欄「移動頁面」，選擇來源、目標及位置後確認，所有欄位均能以鍵盤操作。移動不改 ID、檔名、正文或公開網址；有未儲存內容時需先完成儲存。
-- `order` 控制排序群組，相同群組使用 `position` 插入排序鍵；移動只修改來源文件的 metadata。來源或目標在磁碟上變更後會拒絕舊版本的移動。
-- 「頁面連結與反向連結」可插入 `[標題](page:頁面ID)`，渲染時解析成目前網址。
-- 視覺編輯使用 MDX AST adapter：一般段落、H1–H3、行內格式、連結與簡單引用可直接編輯。Markdown alerts 與簡單 JSX Callout 支援類型、標題與富文字正文；Mermaid 支援來源編輯及即時預覽。
-- 未支援的 JSX、imports、註解、表格、清單與複雜巢狀結構保留成局部 MDX 來源區塊，不再禁止整篇視覺編輯。未編輯區塊保留原文；程式碼保留語言及 metadata。這是第一階段的保守範圍，尚未完成所有元件的視覺化。
-- 視覺編輯可使用 `/` 指令或 Callout／Mermaid／MDX 區塊按鈕，並提供撤銷／重做。頁面連結選單在視覺模式中插入 `page:ID` 連結，正式網站會解析成文章網址。
-- MDX 語法不合法時會暫停自動儲存，內容仍保留在目前分頁的復原資料中；修復後恢復儲存。Mermaid 的圖形錯誤只影響預覽，diagram 來源仍可儲存。
-- split／preview 使用正式 Astro 頁面的最後儲存版本。新筆記需儲存後才有預覽；語法錯誤會顯示 Astro 錯誤頁。
-- 垃圾桶保留正文與附件，還原後一律私人。有子頁面的頁面需先移動子頁面。
-- 外部編輯造成 revision 衝突時會停止自動儲存。先複製需要保留的文字，再重新載入磁碟版本。
-- 未儲存內容暫存於目前分頁的 sessionStorage，重新載入可復原；正式內容與歷史仍應以檔案及 Git 保存。
+`notes` 建置介面並啟動獨立 Node 伺服器，不需要 Astro dev。介面修改後重新建置；可分別使用 `notes:build`、`notes:start`。預設只監聽本機，適用單人使用，沒有多人協作或帳號系統。
 
-目錄以文章最淺的標題為第一層，字級依序為 14／13／12px；較深層維持 12px，縮排每層 12px、最多 36px。
+- 新筆記從視覺編輯開始，900ms 閒置後自動儲存，也可使用 Cmd/Ctrl+S；支援原始碼、分割與最後儲存版本的私人預覽。
+- 側欄提供搜尋、收藏、頁面樹、最近筆記與垃圾桶。拖曳或鍵盤表單可調整父頁面與排序，不改檔名或頁面 ID。
+- `[標題](page:頁面ID)` 支援內部連結與反向連結；私人預覽連到私人頁面。
+- 一般段落、H1–H3、行內格式、連結、簡單引用、Callout 與 Mermaid 支援視覺編輯。複雜清單、表格、未知 JSX 與巢狀元件保留成局部來源區塊，未修改部分保留原文。
+- 非法 MDX 暫停自動儲存；目前分頁的 sessionStorage 保存未儲存復原資料。外部修改造成 revision 衝突時停止寫入，需保留文字後重新載入磁碟版本。
+- 垃圾桶保留正文與附件；刪除已發布筆記會撤下其下次匯出版本。有子頁面時需先移動子頁面。
 
-文章右側目錄依內容區寬度顯示：至少 1024px 時使用 sticky 目錄；窄螢幕使用文章上方「本頁目錄」展開檢視。公開網站左側導覽以覆蓋方式開啟，不影響正文及目錄位置。
+`workspace/` 預設被 Git 忽略，請自行備份私人筆記與附件；目前沒有完整的私人修訂歷史。公開快照有獨立歷史，不能取代私人備份。
+
+## 明確發布與部署
+
+在筆記的 Blog 面板設定公開標題、網址與其他公開資訊，再按「建立 Blog 發布版本」。往後編輯筆記仍是私人草稿，只有按「更新 Blog 發布版本」才替換快照。公開網址首次確定後保持穩定；公開 metadata 與私人筆記資訊分開。
+
+發布會固定整頁 MDX 與直接引用附件的位元組。子頁面不會自動發布；指向未發布頁面的 `page:` 連結會阻擋發布。`published: true` frontmatter 不具發布權限，也沒有自動隱藏私人區塊的功能，請確認整頁內容可公開。
+
+```sh
+rtk npm run build
+rtk npm run verify:release
+rtk npm run preview
+```
+
+建置只讀 `publications/blog` 的有效 manifest 與快照，不讀工作中的私人筆記。`dist/` 包含選定版本的 HTML、RSS、sitemap、Pagefind 與附件。撤下後須重新建置並部署，線上版本才會移除；撤下不刪除筆記或既有快照歷史。
+
+`public/` 內檔案無條件公開，私人附件應放在 workspace。附件需使用明確的靜態引用。`rtk npm run deploy` 會驗證、同步至既有 `ref/coldnew.github.io`、提交並 push；此流程不部署筆記伺服器或寫入 API。
+
+Blog 開發可用 `rtk npm run dev`（4321）；搜尋需要先建置，或使用 `dev:search`。日常筆記使用獨立的 4324 伺服器。
 
 ## 公開 Blog 導覽
 
@@ -45,57 +57,40 @@ seriesLabel: CMake 專案的建立
 
 系列文章的側欄會顯示目前系列與閱讀順序；一般文章不顯示不相關系列。文末提供系列前後篇及最多三篇依共同標籤挑選的延伸閱讀。現有 category 與文章網址保持相容。
 
-`/topics/` 與 `/series/` 提供完整入口；讀者導覽即使在 dev 預覽也只顯示公開內容，私人筆記樹留在 `/cms`。
+`/topics/` 與 `/series/` 提供完整入口；讀者導覽即使在 dev 預覽也只顯示公開內容，私人筆記樹留在獨立筆記伺服器。
 
-## 發布
+## 專案結構與設定
 
-**儲存到本機、納入公開建置、部署上線是不同動作。** 新筆記預設 `published: false`；既有文件未填此欄位時，沿用公開行為。
+- `workspace/pages/`：私人 MDX、附件與垃圾桶，Git 忽略。
+- `publications/blog/`：追蹤於 Git 的公開 manifest、不可變快照及附件。
+- `.generated/content/`：由有效公開快照重建的 Astro 輸入。
+- `src/content/blog/`：遷移前來源，保留供回復，不再是正式建置輸入。
+- `src/components/cms/`：Yoopta 編輯器與筆記介面。
+- `scripts/notes-server.ts`、`workspace-api.mjs`、`workspace-preview.tsx`：獨立伺服器、共用 API 與私人 MDX 預覽。
+- `scripts/content-store.mjs`：原子儲存、revision、階層與垃圾桶。
+- `scripts/publication-store.mjs`、`export-blog.mjs`：發布快照與靜態輸入生成。
+- `astro/mdx/`、`src/pages/`：MDX 編譯與靜態 Blog。
 
-```sh
-rtk npm run publish:check
-rtk npm run build
-rtk npm run verify:static
-rtk npm run verify:layout
-rtk npm run verify:navigation
-rtk npm run preview
-```
+環境變數 `WORKSPACE_DIR` 指定工作區根目錄（筆記位於其 `pages/`）；`PUBLICATION_DIR` 指定公開快照目錄；`NOTES_PORT` 指定筆記伺服器連接埠。測試可另設 `GENERATED_CONTENT_DIR` 與 `BLOG_OUT_DIR` 隔離建置輸入與產物。
 
-在 metadata 勾選「納入下次公開建置」後，下次 build 會採用該頁最新已儲存內容。公開頁面不可使用 `page:` 連結指向私人或不存在的頁面；發布檢查會阻擋。資料夾 `meta.json` 的 `published: false` 也會排除其下內容。
-
-`dist/` 包含公開文章、導覽、RSS、sitemap、Pagefind 及公開文件直接引用的內容附件。`public/` 是無條件公開目錄，不要把私人附件放入其中。動態計算的附件路徑需改成明確的靜態引用；不再整批複製未引用附件。
-
-`rtk npm run deploy` 會建置、同步至既有 `ref/coldnew.github.io`、提交並 push。同步會刪除已撤下的產物，保留 `.git`；請勿在該部署目錄放置需獨立保存的手工檔案。CMS 與檔案 API 僅存在於 dev server，不會部署。
-
-`verify:layout` 與 `verify:navigation` 會自行啟動暫時的靜態伺服器，以 Playwright 驗證排版、導覽連結、系列、搜尋與鍵盤操作；執行前需先 build，並已安裝 Playwright Chromium（`rtk proxy npx playwright install chromium`）。
-
-## 專案結構
-
-- `src/components/cms/`：React／Yoopta 筆記工作區。
-- `scripts/content-store.mjs`：原子檔案儲存、revision、階層、垃圾桶。
-- `scripts/cms-dev-server.mjs`：dev 專用 API。
-- `src/content/blog/`：MDX／Markdown 與附件。
-- `astro/mdx/`：正式 MDX 編譯、頁面連結與附件建置。
-- `src/lib/public-posts.ts`：共用公開內容查詢。
-- `src/lib/blog-navigation.ts`：公開 Blog 的主題、系列、統計與接續閱讀模型。
-- `src/components/BlogFrame.tsx`：共用公開頁面框架與導覽。
-- `src/pages/`：靜態 blog 路由。
-- [docs/tasks.md](docs/tasks.md)：逐步實作及驗收紀錄。
+架構與驗收紀錄見 [設計文件](docs/notes-system-architecture.md)及 [tasks](docs/tasks.md)。完整語法範圍見 [MDX 知識語法契約](docs/mdx-knowledge-syntax.md)。清單／表格完整視覺 adapter、巢狀 Tabs／Cards、元件 registry 與 OKF 匯出是後續工作。
 
 ## 驗證
 
 ```sh
 rtk npm run test:run
 rtk npm run lint
+rtk npm run format:check
 rtk npm run astro -- check
+rtk proxy npx playwright install chromium
+rtk npm run verify:notes
+rtk npm run build
+rtk npm run verify:release
 ```
 
-第一版以單人、本機使用為範圍。未加入多人協作、Notion database、任意 MDX 視覺區塊或每頁獨立發布快照。完整 Tabs／Cards 巢狀編輯與公開內容的 OKF 匯出留待後續；保留檔案格式與既有公開網址是目前優先原則。
+`verify:notes` 建置筆記介面，以獨立暫存工作區啟動 production 筆記伺服器，驗證 Yoopta 往返、undo／redo、復原、私人預覽及明確發布；另建置隔離的 Astro 網站，確認草稿與子頁面不會進入 HTML、RSS、Pagefind，附件版本固定，撤下與重新發布保持網址。測試結束會清除暫存資料。
 
-### 知識語法驗證
-
-`npm run verify:cms` 會啟動暫時 dev server，建立獨立私人測試文件，驗證 Yoopta 的往返、Callout、Mermaid、page links、auto-save、undo／redo、非法來源復原與正式網站預覽；結束後清除文件並關閉 server。可用 `CMS_BASE_URL=http://127.0.0.1:4321 npm run verify:cms` 指向已啟動的本機 server。CI 會在 production build 前執行。
-
-完整語法與保存範圍見 [MDX 知識語法契約](docs/mdx-knowledge-syntax.md)。Yoopta 6.0.5 的跨區塊 history 隔離集中在 `src/components/cms/block-history.ts`；升級時必須重跑 `verify:cms`，不能只驗證序列化函式。
+`verify:release` 檢查正式產物、附件、版面、導覽與閱讀定位。Yoopta 的跨區塊 history 隔離集中在 `block-history.ts`，升級時必須重跑瀏覽器驗證。
 
 ### 文章標題與閱讀定位
 
