@@ -50,6 +50,7 @@ import {
 } from 'react';
 
 type PostSummary = {
+  workspaceId: string;
   path: string;
   id: string;
   title: string;
@@ -70,7 +71,10 @@ type PostSummary = {
   previewUrl: string;
 };
 
+type Workspace = { id: string; name: string; publication: 'blog' | null };
+
 type PostDetail = {
+  workspaceId: string;
   path: string;
   id: string;
   revision: string;
@@ -103,6 +107,7 @@ type YooptaSlashState = {
 };
 
 type FormState = {
+  workspaceId: string;
   title: string;
   description: string;
   date: string;
@@ -121,6 +126,7 @@ type FilterMode = 'all' | 'favorites' | 'published' | 'drafts' | 'trash';
 type SortMode = 'manual' | 'updated' | 'date' | 'title';
 
 const EMPTY_FORM: FormState = {
+  workspaceId: 'personal',
   title: '',
   description: '',
   date: new Date().toISOString().slice(0, 10),
@@ -336,6 +342,7 @@ function slugify(value: string) {
 function getFormState(post: PostDetail): FormState {
   const data = post.frontmatter;
   return {
+    workspaceId: post.workspaceId ?? 'blog',
     title: typeof data.title === 'string' ? data.title : '',
     description: typeof data.description === 'string' ? data.description : '',
     date: formatDateInput(data.date),
@@ -351,6 +358,7 @@ function getFormState(post: PostDetail): FormState {
 
 function buildFrontmatter(form: FormState) {
   const data: Record<string, unknown> = {
+    workspaceId: form.workspaceId,
     tags: null,
     category: null,
     updatedDate: null,
@@ -442,7 +450,19 @@ export function CmsApp() {
   const mdxSession = useRef<MdxSession | null>(null);
   const visualInvalid = useRef(false);
   const [syntaxError, setSyntaxError] = useState('');
-  const [posts, setPosts] = useState<PostSummary[]>([]);
+  const [allPosts, setPosts] = useState<PostSummary[]>([]);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([
+    { id: 'personal', name: '個人筆記', publication: null },
+    { id: 'blog', name: 'Blog', publication: 'blog' },
+  ]);
+  const [workspaceId, setWorkspaceId] = useState(
+    () =>
+      new URLSearchParams(window.location.search).get('workspace') ||
+      localStorage.getItem('notes-workspace') ||
+      'personal'
+  );
+  const [workspaceName, setWorkspaceName] = useState('');
+  const [transferTarget, setTransferTarget] = useState('');
   const [selectedPath, setSelectedPath] = useState<string>('');
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [markdown, setMarkdown] = useState('');
@@ -458,6 +478,7 @@ export function CmsApp() {
   const currentRef = useRef({ markdown, form, selectedPath });
   currentRef.current = { markdown, form, selectedPath };
   const activeRef = useRef(false);
+  const selectionRequestRef = useRef(0);
   const [draggingImage, setDraggingImage] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(0);
   const [recentUploads, setRecentUploads] = useState<UploadedImage[]>([]);
@@ -519,7 +540,14 @@ export function CmsApp() {
     };
   }, [sidebarOpen]);
 
-  const selectedPost = posts.find((post) => post.path === selectedPath);
+  const currentWorkspace =
+    workspaces.find((item) => item.id === workspaceId) ?? workspaces[0];
+  const publishingEnabled = currentWorkspace?.publication === 'blog';
+  const posts = useMemo(
+    () => allPosts.filter((post) => post.workspaceId === workspaceId),
+    [allPosts, workspaceId]
+  );
+  const selectedPost = allPosts.find((post) => post.path === selectedPath);
   const stats = useMemo(() => getMarkdownStats(markdown), [markdown]);
   const canSave =
     dirty &&
@@ -582,10 +610,17 @@ export function CmsApp() {
   }, [yooptaSlash.search]);
 
   const loadPosts = useCallback(async () => {
-    const payload = await fetchJson<{ posts: PostSummary[] }>(
-      '/api/workspace/pages'
-    );
+    const [payload, definitions] = await Promise.all([
+      fetchJson<{ posts: PostSummary[] }>('/api/workspace/pages'),
+      fetchJson<{ workspaces: Workspace[] }>('/api/workspace/workspaces'),
+    ]);
     setPosts(payload.posts);
+    setWorkspaces(definitions.workspaces);
+    setWorkspaceId((current) =>
+      definitions.workspaces.some((item) => item.id === current)
+        ? current
+        : 'personal'
+    );
   }, []);
 
   const movePage = async (move: PageMove): Promise<boolean> => {
@@ -675,6 +710,7 @@ export function CmsApp() {
     if (dirty && !window.confirm('尚有未儲存內容，確定放棄並開啟另一頁？'))
       return;
     sessionStorage.removeItem('cms-recovery');
+    const request = ++selectionRequestRef.current;
     activeRef.current = true;
     setError('');
     setStatus('Loading post...');
@@ -682,7 +718,10 @@ export function CmsApp() {
       `/api/workspace/page?path=${encodeURIComponent(path)}`
     );
 
+    if (request !== selectionRequestRef.current) return;
     const post = payload.post;
+    setWorkspaceId(post.workspaceId);
+    localStorage.setItem('notes-workspace', post.workspaceId);
     revisionRef.current = post.revision;
     setConflict(false);
     setSelectedPath(post.path);
@@ -699,17 +738,114 @@ export function CmsApp() {
     window.history.replaceState(
       null,
       '',
-      `/app?path=${encodeURIComponent(post.path)}`
+      `/app?workspace=${encodeURIComponent(post.workspaceId)}&path=${encodeURIComponent(post.path)}`
     );
     setStatus('所有變更已儲存');
   };
 
   selectPostRef.current = selectPost;
 
+  const switchWorkspace = (next: string) => {
+    if (savingRef.current) return;
+    if (dirty && !window.confirm('尚有未儲存內容，確定放棄並切換工作區？'))
+      return;
+    sessionStorage.removeItem('cms-recovery');
+    selectionRequestRef.current++;
+    activeRef.current = false;
+    revisionRef.current = undefined;
+    setWorkspaceId(next);
+    localStorage.setItem('notes-workspace', next);
+    setSelectedPath('');
+    setForm({ ...EMPTY_FORM, workspaceId: next });
+    setMarkdown('');
+    setPreviewUrl('');
+    setDirty(false);
+    setConflict(false);
+    setError('');
+    setSyntaxError('');
+    visualInvalid.current = false;
+    setQuery('');
+    setFilter('all');
+    setTransferTarget('');
+    setSidebarOpen(false);
+    window.history.replaceState(
+      null,
+      '',
+      `/app?workspace=${encodeURIComponent(next)}`
+    );
+  };
+  const createWorkspace = async () => {
+    if (dirty || savingRef.current) {
+      setError('請先完成儲存，再建立工作區。');
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const result = await fetchJson<{ workspace: Workspace }>(
+        '/api/workspace/workspaces',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: workspaceName }),
+        }
+      );
+      await loadPosts();
+      setWorkspaceName('');
+      savingRef.current = false;
+      switchWorkspace(result.workspace.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+  const transferWorkspace = async () => {
+    if (dirty || savingRef.current || conflict || !transferTarget) return;
+    savingRef.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      const result = await fetchJson<{ post: PostDetail }>(
+        '/api/workspace/transfer',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            path: selectedPath,
+            revision: revisionRef.current,
+            workspaceId: transferTarget,
+          }),
+        }
+      );
+      revisionRef.current = result.post.revision;
+      setForm(getFormState(result.post));
+      setWorkspaceId(result.post.workspaceId);
+      localStorage.setItem('notes-workspace', result.post.workspaceId);
+      window.history.replaceState(
+        null,
+        '',
+        `/app?workspace=${encodeURIComponent(result.post.workspaceId)}&path=${encodeURIComponent(result.post.path)}`
+      );
+      setTransferTarget('');
+      setQuery('');
+      setFilter('all');
+      await loadPosts();
+      setStatus('已移動工作區；公開版本保持不變');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
   const newPost = () => {
     if (savingRef.current) return;
     if (dirty && !window.confirm('尚有未儲存內容，確定放棄並建立新頁面？'))
       return;
+    selectionRequestRef.current++;
     activeRef.current = true;
     revisionRef.current = undefined;
     sessionStorage.removeItem('cms-recovery');
@@ -718,6 +854,7 @@ export function CmsApp() {
     const title = '未命名筆記';
     const nextForm = {
       ...EMPTY_FORM,
+      workspaceId,
       title,
       slug: `note-${crypto.randomUUID()}`,
     };
@@ -772,7 +909,7 @@ export function CmsApp() {
       window.history.replaceState(
         null,
         '',
-        `/app?path=${encodeURIComponent(payload.post.path)}`
+        `/app?workspace=${encodeURIComponent(payload.post.workspaceId)}&path=${encodeURIComponent(payload.post.path)}`
       );
       if (
         currentRef.current.markdown === snapshot.markdown &&
@@ -856,7 +993,9 @@ export function CmsApp() {
           visualInvalid.current = true;
           setSyntaxError(err instanceof Error ? err.message : String(err));
         }
-        setForm(value.form);
+        const recoveredWorkspace = value.form.workspaceId ?? 'blog';
+        setWorkspaceId(recoveredWorkspace);
+        setForm({ ...value.form, workspaceId: recoveredWorkspace });
         setSelectedPath(value.selectedPath);
         revisionRef.current = value.revision;
         activeRef.current = true;
@@ -1276,7 +1415,7 @@ export function CmsApp() {
               <span className="cms-workspace-icon" aria-hidden="true">
                 N
               </span>{' '}
-              我的工作區
+              {currentWorkspace?.name}
             </h1>
             <p>{posts.length} 篇筆記</p>
           </div>
@@ -1291,8 +1430,47 @@ export function CmsApp() {
           </button>
         </div>
 
+        <div className="cms-workspace-switcher">
+          <label htmlFor="notes-workspace">工作區</label>
+          <select
+            id="notes-workspace"
+            aria-label="切換工作區"
+            value={workspaceId}
+            disabled={saving}
+            onChange={(event) => switchWorkspace(event.target.value)}
+          >
+            {workspaces.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+                {item.publication ? ' · 網站' : ''}
+              </option>
+            ))}
+          </select>
+          <details>
+            <summary>＋ 建立工作區</summary>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void createWorkspace();
+              }}
+            >
+              <input
+                aria-label="新工作區名稱"
+                placeholder="例如：專案筆記"
+                maxLength={80}
+                required
+                value={workspaceName}
+                onChange={(event) => setWorkspaceName(event.target.value)}
+              />
+              <button type="submit" disabled={saving || dirty}>
+                建立工作區
+              </button>
+            </form>
+          </details>
+        </div>
         <div className="cms-sidebar-controls">
           <button
+            hidden={!publishingEnabled}
             type="button"
             onClick={async () => {
               try {
@@ -1327,24 +1505,29 @@ export function CmsApp() {
                 'drafts',
                 'trash',
               ] as FilterMode[]
-            ).map((item) => (
-              <button
-                key={item}
-                type="button"
-                className={filter === item ? 'active' : ''}
-                onClick={() => setFilter(item)}
-              >
-                {
+            )
+              .filter(
+                (item) =>
+                  publishingEnabled || !['published', 'drafts'].includes(item)
+              )
+              .map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  className={filter === item ? 'active' : ''}
+                  onClick={() => setFilter(item)}
+                >
                   {
-                    all: '全部筆記',
-                    favorites: '收藏',
-                    published: 'Blog 已選用',
-                    drafts: '未匯出',
-                    trash: '垃圾桶',
-                  }[item]
-                }
-              </button>
-            ))}
+                    {
+                      all: '全部筆記',
+                      favorites: '收藏',
+                      published: 'Blog 已選用',
+                      drafts: '未匯出',
+                      trash: '垃圾桶',
+                    }[item]
+                  }
+                </button>
+              ))}
           </div>
           <select
             aria-label="Sort posts"
@@ -1387,7 +1570,7 @@ export function CmsApp() {
             ☰
           </button>
           <span>
-            我的工作區 <span aria-hidden="true"> / </span>{' '}
+            {currentWorkspace?.name} <span aria-hidden="true"> / </span>{' '}
             {form.title || '首頁'}
           </span>
           <span className="cms-private-label">僅限自己</span>
@@ -1403,8 +1586,12 @@ export function CmsApp() {
 
         {!activeRef.current && !selectedPath && (
           <section className="cms-workspace-home">
-            <h1>我的筆記</h1>
-            <p>記錄想法、整理文件，再選擇準備好的版本匯出到 Blog。</p>
+            <h1>{currentWorkspace?.name}</h1>
+            <p>
+              {publishingEnabled
+                ? '在這裡撰寫與整理文章，準備好後再發布選定版本。草稿與子頁面不會自動公開。'
+                : '記錄想法、整理文件。這個工作區的筆記保持私人。'}
+            </p>
             <button type="button" onClick={newPost}>
               建立筆記
             </button>
@@ -1425,6 +1612,11 @@ export function CmsApp() {
                 </button>
               ))}
           </section>
+        )}
+        {error && !activeRef.current && !selectedPath && (
+          <p className="cms-error" role="alert">
+            {error}
+          </p>
         )}
         <div hidden={!activeRef.current && !selectedPath}>
           <header className="cms-toolbar">
@@ -1594,6 +1786,40 @@ export function CmsApp() {
                   }}
                 />
               </label>
+              {selectedPath && (
+                <div className="cms-transfer-workspace wide">
+                  <label>
+                    <span>移動到工作區</span>
+                    <select
+                      aria-label="移動到工作區"
+                      value={transferTarget}
+                      disabled={dirty || saving || conflict}
+                      onChange={(event) =>
+                        setTransferTarget(event.target.value)
+                      }
+                    >
+                      <option value="">選擇目的工作區…</option>
+                      {workspaces
+                        .filter((item) => item.id !== workspaceId)
+                        .map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    disabled={!transferTarget || dirty || saving || conflict}
+                    onClick={transferWorkspace}
+                  >
+                    移動此頁
+                  </button>
+                  <small>
+                    不更動檔案、附件、ID 或公開版本。有子頁面時需先移動子頁面。
+                  </small>
+                </div>
+              )}
               <label>
                 <span>父頁面</span>
                 <select
@@ -1654,13 +1880,14 @@ export function CmsApp() {
             </section>
           </details>
 
-          {selectedPath && (
+          {selectedPath && (publishingEnabled || selectedPost?.published) && (
             <PublicationPanel
               key={selectedPath}
               path={selectedPath}
               revision={revisionRef.current || ''}
               title={form.title}
               description={form.description}
+              canPublish={publishingEnabled}
               blocked={
                 dirty ||
                 saving ||
@@ -1681,7 +1908,7 @@ export function CmsApp() {
                   aria-label="插入頁面連結"
                   value=""
                   onChange={(event) => {
-                    const page = posts.find(
+                    const page = allPosts.find(
                       (post) => post.id === event.target.value
                     );
                     if (page) {
@@ -1705,7 +1932,7 @@ export function CmsApp() {
                   }}
                 >
                   <option value="">選擇頁面…</option>
-                  {posts
+                  {allPosts
                     .filter((post) => !post.deletedAt)
                     .map((post) => (
                       <option key={post.id} value={post.id}>
@@ -1716,7 +1943,7 @@ export function CmsApp() {
               </label>
               <div>
                 <strong>反向連結</strong>
-                {posts
+                {allPosts
                   .filter(
                     (post) =>
                       !post.deletedAt &&

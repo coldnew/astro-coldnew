@@ -1185,3 +1185,26 @@
   .cms-editor-tools { align-items: flex-start; }
   .cms-tabs button, .cms-view-toggle button { font-size: 13px; }
 }
+
+/* Workspace identity and page placement remain separate from publication. */
+.cms-workspace-switcher { padding: 0 12px 12px; color: #787774; font-size: 12px; }
+.cms-workspace-switcher > label { display: block; margin: 0 8px 6px; color: #91918e; font-size: 11px; }
+.cms-workspace-switcher select { width: 100%; min-width: 0; min-height: 36px; border: 1px solid #e3e2de; border-radius: 6px; padding: 6px 8px; background: #fff; color: #37352f; font: inherit; }
+.cms-workspace-switcher summary { padding: 10px 8px; cursor: pointer; }
+.cms-workspace-switcher form { display: grid; gap: 8px; }
+.cms-workspace-switcher input { width: 100%; min-width: 0; border: 1px solid #e3e2de; border-radius: 5px; padding: 8px; font: inherit; }
+.cms-workspace-switcher button, .cms-transfer-workspace button { min-height: 36px; border: 1px solid #e3e2de; border-radius: 5px; padding: 6px 10px; background: #fff; color: #787774; font: inherit; font-size: 12px; cursor: pointer; }
+.cms-workspace-switcher button:disabled, .cms-transfer-workspace button:disabled { opacity: .5; cursor: default; }
+.cms-sidebar-controls > button[hidden] { display: none; }
+.cms-transfer-workspace { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.cms-transfer-workspace small { grid-column: 1 / -1; color: #91918e; font-size: 11px; }
+.cms-transfer-workspace label span { display: block; margin-bottom: 6px; font-size: 12px; color: #787774; }
+.cms-transfer-workspace select { min-height: 36px; border: 1px solid #e3e2de; border-radius: 5px; background: white; padding: 6px; }
+@media (max-width: 1023px) {
+  .cms-workspace-switcher :is(select, input) { font-size: 16px; min-height: 44px; }
+  .cms-workspace-switcher :is(summary, button) { min-height: 44px; }
+}
+@media (max-width: 600px) {
+  .cms-transfer-workspace { grid-template-columns: minmax(0, 1fr); }
+  .cms-transfer-workspace :is(select, button) { min-height: 44px; }
+}

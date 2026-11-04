@@ -249,7 +249,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] 50 定義 workspace／頁面／公開快照的責任與相容策略。
 - [x] 51 實作 workspace registry、頁面歸屬、範圍查詢及 revision 保護的跨 workspace 移動。
-- [ ] 52 加入 workspace 切換、建立、獨立首頁／頁面樹／搜尋；發布操作只在支援發布的 workspace 出現。
+- [x] 52 加入 workspace 切換、建立、獨立首頁／頁面樹／搜尋；發布操作只在支援發布的 workspace 出現。
 - [ ] 53 驗證隔離、移動、網址與快照穩定、私人預設及 RWD，更新文件。
 
 ### 決策
@@ -262,3 +262,5 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 父子頁面不能跨 workspace；本階段跨 workspace 移動以單頁為單位，有子頁面需先整理，避免多檔寫入造成半完成的樹。
 
 - 51：新增私人 workspace registry 與範圍查詢；跨 workspace 移動保留頁面 ID／原始碼／檔名／附件及公開快照，拒絕 stale revision、未知目的地、跨區父子與有子頁面的搬移。發布 API 驗證 workspace 能力；移出後仍可撤下公開版本。88 個測試通過，包含 HTTP API 的隔離與公開網址穩定性。
+
+- 52：側欄新增 workspace 選擇與建立入口，首頁／最近頁面／搜尋／樹／收藏／垃圾桶依歸屬顯示。筆記可在屬性移動 workspace；私人 workspace 不顯示發布表單，已有公開版本的移出頁面只提供撤下。恢復資料與深層連結保留 workspace，切換時保護未儲存內容。verify:cms 含 RWD 全數通過，Astro check 無錯誤。

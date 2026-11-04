@@ -18,6 +18,7 @@ type Props = {
   title: string;
   description: string;
   blocked: boolean;
+  canPublish?: boolean;
   onChanged: () => Promise<void>;
 };
 export function PublicationPanel({
@@ -26,6 +27,7 @@ export function PublicationPanel({
   title,
   description,
   blocked,
+  canPublish = true,
   onChanged,
 }: Props) {
   const [state, setState] = useState<State>({
@@ -148,69 +150,78 @@ export function PublicationPanel({
           固定網址：<code>{entry.url}</code>
         </p>
       )}
-      {blocked && <p>先儲存並修復筆記內容，再建立發布版本。</p>}
+      {!canPublish && (
+        <p>
+          此頁已移出 Blog 工作區，既有公開版本保持不變。移回 Blog
+          後可更新，或在此撤下。
+        </p>
+      )}
+      {blocked && canPublish && <p>先儲存並修復筆記內容，再建立發布版本。</p>}
       {error && (
         <p role="alert" className="cms-error">
           {error}
         </p>
       )}
       <fieldset disabled={busy || !initialized} className="cms-form">
-        {(
-          [
-            'title',
-            'description',
-            'slug',
-            'date',
-            'tags',
-            'series',
-            'seriesOrder',
-            'seriesLabel',
-          ] as const
-        ).map((field) => (
-          <label key={field}>
-            <span>
-              {
+        {canPublish &&
+          (
+            [
+              'title',
+              'description',
+              'slug',
+              'date',
+              'tags',
+              'series',
+              'seriesOrder',
+              'seriesLabel',
+            ] as const
+          ).map((field) => (
+            <label key={field}>
+              <span>
                 {
-                  title: '公開標題',
-                  description: '公開摘要',
-                  slug: 'Blog 網址',
-                  date: '發表日期',
-                  tags: 'Blog 標籤',
-                  series: '系列 ID',
-                  seriesOrder: '系列順序',
-                  seriesLabel: '系列短標題',
-                }[field]
-              }
-            </span>
-            <input
-              aria-label={`Blog ${field}`}
-              type={
-                field === 'date'
-                  ? 'date'
-                  : field === 'seriesOrder'
-                    ? 'number'
-                    : 'text'
-              }
-              min={field === 'seriesOrder' ? 0 : undefined}
-              disabled={field === 'slug' && Boolean(entry)}
-              value={fields[field]}
-              onChange={(event) =>
-                setFields((current) => ({
-                  ...current,
-                  [field]: event.target.value,
-                }))
-              }
-            />
-          </label>
-        ))}
+                  {
+                    title: '公開標題',
+                    description: '公開摘要',
+                    slug: 'Blog 網址',
+                    date: '發表日期',
+                    tags: 'Blog 標籤',
+                    series: '系列 ID',
+                    seriesOrder: '系列順序',
+                    seriesLabel: '系列短標題',
+                  }[field]
+                }
+              </span>
+              <input
+                aria-label={`Blog ${field}`}
+                type={
+                  field === 'date'
+                    ? 'date'
+                    : field === 'seriesOrder'
+                      ? 'number'
+                      : 'text'
+                }
+                min={field === 'seriesOrder' ? 0 : undefined}
+                disabled={field === 'slug' && Boolean(entry)}
+                value={fields[field]}
+                onChange={(event) =>
+                  setFields((current) => ({
+                    ...current,
+                    [field]: event.target.value,
+                  }))
+                }
+              />
+            </label>
+          ))}
         <div className="cms-publication-actions">
-          <button
-            type="button"
-            disabled={blocked}
-            onClick={() => act('publish')}
-          >
-            {state.publication ? '更新 Blog 發布版本' : '建立 Blog 發布版本'}
-          </button>
+          {canPublish && (
+            <button
+              type="button"
+              disabled={blocked}
+              onClick={() => act('publish')}
+            >
+              {state.publication ? '更新 Blog 發布版本' : '建立 Blog 發布版本'}
+            </button>
+          )}
           {state.publication && (
             <button type="button" onClick={() => act('unpublish')}>
               從下次 Blog 匯出撤下
