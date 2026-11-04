@@ -1072,3 +1072,21 @@
 .cms-tree-move label { display: grid; gap: 4px; }
 .cms-tree-move select { max-width: 100%; min-width: 0; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; background: white; }
 .cms-post-list .cms-tree-move button { border: 1px solid #cbd5e1; text-align: center; }
+
+/* MDX knowledge blocks are scoped to the local workspace. */
+.cms-knowledge-callout { margin: 16px 0; padding: 16px; border: 1px solid #ccd9e6; border-left: 4px solid #527da8; border-radius: 6px; background: #f4f8fc; }
+.cms-callout-warn { border-left-color: #c58b20; background: #fffbeb; }
+.cms-callout-error { border-left-color: #c75050; background: #fff5f5; }
+.cms-callout-success { border-left-color: #42856b; background: #f0faf4; }
+.cms-knowledge-controls { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; font: 12px/1.5 sans-serif; }
+.cms-knowledge-controls label { display: flex; align-items: center; gap: 6px; }
+.cms-knowledge-controls input, .cms-knowledge-controls select { padding: 5px 8px; border: 1px solid #ccd5df; border-radius: 4px; background: white; color: #272727; }
+.cms-knowledge-body p { margin: 8px 0; min-height: 1.5em; }
+.cms-knowledge-source { margin: 16px 0; border: 1px solid #d9dfe6; border-radius: 6px; padding: 12px; background: #fafbfc; }
+.cms-knowledge-source label { display: block; }
+.cms-knowledge-source strong, .cms-knowledge-source small { display: block; font: 12px/1.5 sans-serif; color: #64748b; }
+.cms-knowledge-source textarea { display: block; width: 100%; min-height: 130px; margin: 8px 0; padding: 10px; resize: vertical; border: 1px solid #d9dfe6; border-radius: 4px; background: white; color: #272727; font: 13px/1.6 monospace; tab-size: 2; }
+.cms-mermaid-preview { overflow-x: auto; background: white; padding: 8px; }
+.cms-mermaid-preview svg { max-width: 100%; height: auto; }
+.cms-knowledge-insert { display: flex; gap: 8px; margin-bottom: 16px; }
+.cms-knowledge-insert button { padding: 5px 10px; border: 1px solid #d9dfe6; border-radius: 4px; background: white; font-size: 12px; cursor: pointer; }

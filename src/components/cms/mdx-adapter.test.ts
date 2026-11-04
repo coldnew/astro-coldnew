@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import matter from 'gray-matter';
 import { describe, expect, test } from 'vitest';
-import { loadMdx, saveMdx } from './mdx-adapter';
+import { loadMdx, replaceCodeBody, saveMdx } from './mdx-adapter';
 
 const mixed =
   'import X from "./x";\r\n\r\n## Heading\r\nText with **bold** and [page](page:abc).\r\n\r\n<X data={items.map(x => x)} />\r\n\r\n{/* keep comment */}\r\n\r\n```cpp title="main.cpp"\r\nint main() { return 0; }\r\n```\r\n';
@@ -87,4 +87,20 @@ describe('existing corpus remains byte-for-byte unchanged', () => {
       const { value, session } = loadMdx(source);
       expect(saveMdx(value, session)).toBe(source);
     });
+});
+
+test('edited code body preserves metadata and grows colliding fences', () => {
+  const result = replaceCodeBody(
+    '```cpp title="main.cpp"\nold\n```',
+    'int main() { return 0; }\n```'
+  );
+  expect(result).toBe(
+    '````cpp title="main.cpp"\nint main() { return 0; }\n```\n````'
+  );
+  expect(loadMdx(result).value).toBeDefined();
+});
+test('hard line breaks survive paragraph edits', () => {
+  const { value, session } = loadMdx('First  \nSecond\n');
+  (Object.values(value)[0].value[0] as any).children[0].text = 'Changed';
+  expect(saveMdx(value, session)).toMatch(/Changed(?:\\| {2})\nSecond/);
 });

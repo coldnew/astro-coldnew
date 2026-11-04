@@ -50,7 +50,8 @@ function inline(nodes: any[], marks: Partial<Leaf> = {}): Inline[] {
     if (node.type === 'text') return [{ ...marks, text: node.value }];
     if (node.type === 'inlineCode')
       return [{ ...marks, text: node.value, code: true }];
-    if (node.type === 'break') return [{ ...marks, text: '\n' }];
+    if (node.type === 'break')
+      return [{ ...marks, text: '\n', hardBreak: true } as Leaf];
     const mark = { strong: 'bold', emphasis: 'italic', delete: 'strike' }[
       node.type as string
     ];
@@ -58,6 +59,7 @@ function inline(nodes: any[], marks: Partial<Leaf> = {}): Inline[] {
     if (node.type === 'link')
       return [
         element('link', inline(node.children, marks), {
+          nodeType: 'inline',
           url: node.url,
           title: node.title ?? undefined,
         }),
@@ -67,6 +69,7 @@ function inline(nodes: any[], marks: Partial<Leaf> = {}): Inline[] {
 }
 function phrasing(nodes: any[]): PhrasingContent[] {
   return nodes.flatMap((node): PhrasingContent[] => {
+    if (node.hardBreak && node.text === '\n') return [{ type: 'break' }];
     if (typeof node.text === 'string') {
       let result: PhrasingContent = {
         type: node.code ? 'inlineCode' : 'text',
@@ -104,9 +107,10 @@ function callout(children: any[], props: Record<string, unknown>) {
     throw new Error('Preserve nested callout');
   return element(
     'knowledge-callout',
-    children.map((node) =>
-      element('knowledge-paragraph', inline(node.children))
-    ),
+    (children.length
+      ? children
+      : [{ type: 'paragraph', children: [{ type: 'text', value: '' }] }]
+    ).map((node) => element('knowledge-paragraph', inline(node.children))),
     props
   );
 }
@@ -292,7 +296,8 @@ export function saveMdx(
   session: MdxSession,
   fallback: (value: YooptaContentValue) => string = () => {
     throw new Error('Unsupported new block');
-  }
+  },
+  validate = true
 ) {
   const blocks = Object.values(value).sort(
     (a, b) => a.meta.order - b.meta.order
@@ -317,6 +322,17 @@ export function saveMdx(
     previousOrder = original?.order ?? -2;
   }
   output += session.trailing;
-  parseKnowledge(output); // Invalid local source never replaces the last valid document.
+  if (validate) parseKnowledge(output); // Invalid local source never replaces the last valid document.
   return output;
+}
+
+export function replaceCodeBody(source: string, body: string) {
+  const opening = /^(`{3,}|~{3,})([^\r\n]*)/.exec(source);
+  if (!opening) throw new Error('Missing code fence');
+  const char = opening[1][0];
+  const runs = body.match(char === '`' ? /`+/g : /~+/g) ?? [];
+  const fence = char.repeat(
+    Math.max(opening[1].length, 3, ...runs.map((run) => run.length + 1))
+  );
+  return `${fence}${opening[2]}\n${body}\n${fence}`;
 }

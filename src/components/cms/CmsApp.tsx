@@ -8,11 +8,15 @@ import YooptaEditor, {
 import { markdown as yooptaMarkdown } from '@yoopta/exports';
 import Headings from '@yoopta/headings';
 import Image from '@yoopta/image';
+import Link from '@yoopta/link';
 import { BulletedList, NumberedList, TodoList } from '@yoopta/lists';
-import { Bold, CodeMark, Highlight, Italic, Strike } from '@yoopta/marks';
+import { Bold, CodeMark, Italic, Strike } from '@yoopta/marks';
 import Paragraph from '@yoopta/paragraph';
 import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
+import { parseKnowledge } from '../../lib/knowledge-syntax';
+import { KnowledgeCallout, KnowledgeSource } from './KnowledgePlugins';
+import { loadMdx, type MdxSession, saveMdx } from './mdx-adapter';
 import { type PageMove, PageTree } from './PageTree';
 import '@yoopta/themes-shadcn/variables.css';
 import { FloatingBlockActions, FloatingToolbar } from '@yoopta/ui';
@@ -151,11 +155,30 @@ const PLUGINS = applyTheme([
   CmsImage,
   Divider,
   Table,
+  Link,
+  KnowledgeCallout,
+  KnowledgeSource,
 ]);
 
-const MARKS = [Bold, Italic, Strike, CodeMark, Highlight];
+const MARKS = [Bold, Italic, Strike, CodeMark];
+
+const KNOWLEDGE_SNIPPETS: Record<string, string> = {
+  KnowledgeCallout: '> [!NOTE]\n> Write here.\n',
+  Mermaid: '```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```',
+  KnowledgeSource: '{/* Write MDX here */}',
+};
 
 const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
+  ...Object.keys(KNOWLEDGE_SNIPPETS).map((id) => ({
+    id,
+    title:
+      id === 'KnowledgeCallout'
+        ? 'Callout'
+        : id === 'Mermaid'
+          ? 'Mermaid'
+          : 'MDX source',
+    keywords: [id.toLowerCase()],
+  })),
   {
     id: 'Paragraph',
     title: 'Text',
@@ -271,26 +294,6 @@ const OK_SNIPPETS = [
   },
 ];
 
-const UNSUPPORTED_SYNTAX_PATTERNS = [
-  { label: 'MDX expressions or JSX', pattern: /[{}]|<\/?[A-Za-z]/m },
-  { label: 'MDX module', pattern: /^(import|export)\s/m },
-  { label: 'Markdown extensions', pattern: /^\[|\$|^\s*\|/m },
-  { label: 'MDX JSX', pattern: /^<\/?[A-Z][\w.:-]*(\s|>|$)/m },
-  {
-    label: 'HTML blocks',
-    pattern:
-      /^<\/?(details|summary|div|section|aside|figure|iframe|script|style)\b/im,
-  },
-  { label: 'HTML comments', pattern: /<!--[\s\S]*?-->/ },
-  { label: 'MDX comments', pattern: /\{\/\*[\s\S]*?\*\/\}/ },
-  { label: 'OpenKnowledge callouts', pattern: /^>\s*\[![A-Z]+\]/m },
-  { label: 'Mermaid blocks', pattern: /^```mermaid\b/m },
-  { label: 'HTML preview blocks', pattern: /^```html\s+preview\b/m },
-  { label: 'Wiki embeds', pattern: /!\[\[[^\]]+]]/ },
-  { label: 'Math blocks', pattern: /^\$\$[\s\S]*?\$\$/m },
-  { label: 'Highlights', pattern: /==[^=\n]+==/ },
-];
-
 function joinList(value: unknown) {
   if (Array.isArray(value)) {
     return value.join(', ');
@@ -394,66 +397,6 @@ function getMarkdownStats(markdown: string) {
   };
 }
 
-function getUnsupportedSyntax(markdown: string) {
-  return UNSUPPORTED_SYNTAX_PATTERNS.filter((item) =>
-    item.pattern.test(markdown)
-  ).map((item) => item.label);
-}
-
-function isExternalUrl(value: string) {
-  return /^(https?:|data:|mailto:|tel:|#|\/)/.test(value);
-}
-
-function joinUrl(...parts: string[]) {
-  return parts
-    .filter(Boolean)
-    .join('/')
-    .replace(/\/{2,}/g, '/');
-}
-
-function getAssetPreviewBase(postPath: string, form: FormState) {
-  const fallbackSlug = slugify(form.slug || form.title);
-  const sourcePath = postPath || (fallbackSlug ? `${fallbackSlug}.mdx` : '');
-  if (!sourcePath) return '/blog/';
-
-  const parts = sourcePath.split('/');
-  const fileName = parts.pop() ?? '';
-  const postDir = parts.join('/');
-  const postBase = fileName.replace(/\.(md|mdx)$/i, '');
-
-  if (postBase === 'index') {
-    return joinUrl('/blog', postDir, '/');
-  }
-
-  return joinUrl('/blog', postDir, '/');
-}
-
-function getPreviewImageUrl(url: string, assetBase: string) {
-  if (isExternalUrl(url)) return url;
-  return joinUrl(assetBase, url);
-}
-
-function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function withYooptaPreviewImages(markdown: string, assetBase: string) {
-  return markdown.replace(/!\[([^\]]*)]\(([^)]+)\)/g, (match, alt, url) => {
-    if (isExternalUrl(url)) return match;
-    return `![${alt}](${getPreviewImageUrl(url, assetBase)})`;
-  });
-}
-
-function withMarkdownImagePaths(markdown: string, assetBase: string) {
-  const normalizedBase = assetBase.endsWith('/') ? assetBase : `${assetBase}/`;
-  const basePattern = new RegExp(`^${escapeRegExp(normalizedBase)}`);
-
-  return markdown.replace(/!\[([^\]]*)]\(([^)]+)\)/g, (match, alt, url) => {
-    if (!url.startsWith(normalizedBase)) return match;
-    return `![${alt}](${url.replace(basePattern, '')})`;
-  });
-}
-
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
   const payload = await response.json();
@@ -494,6 +437,9 @@ export function CmsApp() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const syncingEditor = useRef(false);
+  const mdxSession = useRef<MdxSession | null>(null);
+  const visualInvalid = useRef(false);
+  const [syntaxError, setSyntaxError] = useState('');
   const [posts, setPosts] = useState<PostSummary[]>([]);
   const [selectedPath, setSelectedPath] = useState<string>('');
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -527,17 +473,10 @@ export function CmsApp() {
 
   const selectedPost = posts.find((post) => post.path === selectedPath);
   const stats = useMemo(() => getMarkdownStats(markdown), [markdown]);
-  const unsupportedSyntax = useMemo(
-    () => getUnsupportedSyntax(markdown),
-    [markdown]
-  );
-  const hasFullSyntax = unsupportedSyntax.length > 0;
-  const assetPreviewBase = useMemo(
-    () => getAssetPreviewBase(selectedPath, form),
-    [form, selectedPath]
-  );
   const canSave =
-    dirty && Boolean(selectedPath || slugify(form.slug || form.title));
+    dirty &&
+    !syntaxError &&
+    Boolean(selectedPath || slugify(form.slug || form.title));
   const allTags = useMemo(
     () =>
       [...new Set(posts.flatMap((post) => listValues(post.tags)))].sort(
@@ -651,16 +590,18 @@ export function CmsApp() {
   const loadIntoEditor = (body: string) => {
     try {
       syncingEditor.current = true;
-      const value = yooptaMarkdown.deserialize(
-        editor,
-        withYooptaPreviewImages(body, assetPreviewBase)
-      );
+      const { value, session } = loadMdx(body);
+      mdxSession.current = session;
+      visualInvalid.current = false;
+      setSyntaxError('');
       editor.setEditorValue(value);
 
       setStatus('Loaded into Yoopta');
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-      setStatus('Markdown kept in raw mode');
+      setStatus('MDX kept in source mode');
+      return false;
     } finally {
       syncingEditor.current = false;
     }
@@ -683,6 +624,8 @@ export function CmsApp() {
     setConflict(false);
     setSelectedPath(post.path);
     setForm(getFormState(post));
+    visualInvalid.current = false;
+    setSyntaxError('');
     setMarkdown(post.markdown);
 
     setPreviewUrl(post.previewUrl);
@@ -717,7 +660,9 @@ export function CmsApp() {
     };
     setSelectedPath('');
     setForm(nextForm);
-    setMarkdown('# New Post\n\nStart writing here.\n');
+    visualInvalid.current = false;
+    setSyntaxError('');
+    setMarkdown('## New Post\n\nStart writing here.\n');
 
     setPreviewUrl('');
     setRecentUploads([]);
@@ -730,6 +675,7 @@ export function CmsApp() {
   const savePost = async () => {
     if (
       !canSave ||
+      visualInvalid.current ||
       savingRef.current ||
       conflict ||
       !activeRef.current ||
@@ -833,6 +779,14 @@ export function CmsApp() {
       try {
         const value = JSON.parse(recovery);
         setMarkdown(value.markdown);
+        try {
+          parseKnowledge(value.markdown);
+          visualInvalid.current = false;
+          setSyntaxError('');
+        } catch (err) {
+          visualInvalid.current = true;
+          setSyntaxError(err instanceof Error ? err.message : String(err));
+        }
         setForm(value.form);
         setSelectedPath(value.selectedPath);
         revisionRef.current = value.revision;
@@ -856,12 +810,18 @@ export function CmsApp() {
   const updateMarkdown = (value: string) => {
     setMarkdown(value);
     setDirty(true);
+    try {
+      parseKnowledge(value);
+      visualInvalid.current = false;
+      setSyntaxError('');
+    } catch (err) {
+      visualInvalid.current = true;
+      setSyntaxError(err instanceof Error ? err.message : String(err));
+    }
   };
 
   const syncYooptaFromMarkdown = () => {
-    if (hasFullSyntax) return;
-    loadIntoEditor(markdown);
-    setMode('visual');
+    if (loadIntoEditor(markdown)) setMode('visual');
   };
 
   const insertAtCursor = (
@@ -1013,6 +973,20 @@ export function CmsApp() {
         return;
       }
 
+      if (KNOWLEDGE_SNIPPETS[item.id]) {
+        const block = Object.values(
+          loadMdx(KNOWLEDGE_SNIPPETS[item.id]).value
+        )[0];
+        editor.toggleBlock(block.type, {
+          scope: 'block',
+          preserveContent: false,
+          focus: true,
+          elements: block.value[0] as any,
+        });
+        closeYooptaSlash();
+        return;
+      }
+
       editor.toggleBlock(item.id, {
         scope: 'block',
         preserveContent: false,
@@ -1085,19 +1059,20 @@ export function CmsApp() {
   };
 
   const onEditorChange = (value: YooptaContentValue) => {
-    if (syncingEditor.current) return;
-
+    if (syncingEditor.current || !mdxSession.current) return;
     try {
-      setMarkdown(
-        withMarkdownImagePaths(
-          yooptaMarkdown.serialize(editor, value),
-          assetPreviewBase
-        )
+      const next = saveMdx(
+        value,
+        mdxSession.current,
+        (blocks) => yooptaMarkdown.serialize(editor, blocks),
+        false
       );
-      setDirty(true);
+      if (next !== currentRef.current.markdown || visualInvalid.current)
+        updateMarkdown(next);
       setStatus('編輯中');
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      visualInvalid.current = true;
+      setSyntaxError(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -1289,7 +1264,7 @@ export function CmsApp() {
             <button
               type="button"
               onClick={syncYooptaFromMarkdown}
-              disabled={mode !== 'markdown' || hasFullSyntax}
+              disabled={mode !== 'markdown'}
             >
               視覺編輯
             </button>
@@ -1361,13 +1336,11 @@ export function CmsApp() {
           </div>
         )}
 
-        {hasFullSyntax && (
-          <div className="cms-warning">
-            <strong>Full syntax protected</strong>
-            <span>
-              {unsupportedSyntax.join(', ')} detected. Yoopta is a basic draft
-              editor. Please use MDX source mode for this document.
-            </span>
+        {syntaxError && (
+          <div className="cms-error" role="alert">
+            <strong>MDX 語法有誤，已暫停自動儲存。</strong>
+            <pre>{syntaxError}</pre>
+            <span>內容仍保留在編輯器；可切換原始碼修復。</span>
           </div>
         )}
 
@@ -1502,16 +1475,29 @@ export function CmsApp() {
             <label>
               <span>插入頁面連結</span>
               <select
+                aria-label="插入頁面連結"
                 value=""
                 onChange={(event) => {
                   const page = posts.find(
                     (post) => post.id === event.target.value
                   );
                   if (page) {
-                    setMode('markdown');
-                    insertSnippet(
-                      `[${page.title.replace(/[[\]]/g, '')}](page:${page.id})`
-                    );
+                    if (mode === 'visual') {
+                      editor.insertBlock('Paragraph', {
+                        focus: true,
+                        elements: editor.y('paragraph', {
+                          children: [
+                            editor.y.inline('link', {
+                              props: { url: `page:${page.id}` },
+                              children: [editor.y.text(page.title)],
+                            }),
+                          ],
+                        }),
+                      });
+                    } else
+                      insertSnippet(
+                        `[${page.title.replace(/[[\]]/g, '')}](page:${page.id})`
+                      );
                   }
                 }}
               >
@@ -1559,7 +1545,6 @@ export function CmsApp() {
                     key={item}
                     type="button"
                     className={mode === item ? 'active' : ''}
-                    disabled={item === 'visual' && hasFullSyntax}
                     onClick={() =>
                       item === 'visual'
                         ? syncYooptaFromMarkdown()
@@ -1635,7 +1620,6 @@ export function CmsApp() {
                 <span>{stats.chars} chars</span>
                 <span>Cmd/Ctrl+S saves</span>
                 {uploadingImages > 0 && <span>Uploading images...</span>}
-                {hasFullSyntax && <strong>source protected</strong>}
               </div>
             )}
 
@@ -1657,8 +1641,37 @@ export function CmsApp() {
               <div className="cms-yoopta-toolbar">
                 <div>
                   <strong>視覺編輯</strong>
-                  <span>直接編輯並自動儲存。進階 MDX 請使用原始碼模式。</span>
+                  <span>
+                    直接編輯並自動儲存；未支援的 MDX 保留為局部來源區塊。
+                  </span>
                 </div>
+              </div>
+              <div className="cms-knowledge-insert">
+                <button type="button" onClick={() => editor.undo()}>
+                  撤銷
+                </button>
+                <button type="button" onClick={() => editor.redo()}>
+                  重做
+                </button>
+                {Object.entries(KNOWLEDGE_SNIPPETS).map(([type, source]) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => {
+                      const block = Object.values(loadMdx(source).value)[0];
+                      editor.insertBlock(block.type, {
+                        focus: true,
+                        blockData: { value: block.value },
+                      });
+                    }}
+                  >
+                    {type === 'KnowledgeCallout'
+                      ? 'Callout'
+                      : type === 'Mermaid'
+                        ? 'Mermaid'
+                        : 'MDX 區塊'}
+                  </button>
+                ))}
               </div>
               <YooptaEditor
                 editor={editor}

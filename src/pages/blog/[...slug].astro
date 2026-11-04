@@ -3,7 +3,7 @@ import { type CollectionEntry, getCollection, render } from 'astro:content';
 import SimpleBlogPost from '../../layouts/SimpleBlogPost.astro';
 import { getPublicPosts } from '../../lib/public-posts';
 import { getMetaConfig } from '../../lib/source';
-import * as mdxComponents from '../../mdx-components';
+import mdxComponents from '../../mdx-components';
 
 export async function getStaticPaths() {
   const posts = import.meta.env.DEV

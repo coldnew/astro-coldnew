@@ -1,0 +1,216 @@
+import {
+  type PluginElementRenderProps,
+  type SlateElement,
+  useYooptaEditor,
+  YooptaPlugin,
+} from '@yoopta/editor';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ALERT_STYLES,
+  ALERT_TYPES,
+  parseKnowledge,
+} from '../../lib/knowledge-syntax';
+import { replaceCodeBody } from './mdx-adapter';
+
+function CalloutEditor({
+  element,
+  attributes,
+  children,
+  blockId,
+}: PluginElementRenderProps) {
+  const editor = useYooptaEditor();
+  const props = element.props ?? {};
+  const update = (patch: Record<string, unknown>) =>
+    editor.updateElement({
+      blockId,
+      type: element.type,
+      props: { ...props, ...patch },
+    });
+  return (
+    <aside
+      {...attributes}
+      className={`cms-knowledge-callout cms-callout-${props.kind}`}
+      data-knowledge="callout"
+    >
+      <div contentEditable={false} className="cms-knowledge-controls">
+        <label>
+          類型{' '}
+          <select
+            aria-label="Callout 類型"
+            value={props.syntax === 'jsx' ? props.kind : props.alert}
+            onChange={(event) =>
+              update(
+                props.syntax === 'jsx'
+                  ? { kind: event.target.value }
+                  : {
+                      alert: event.target.value,
+                      kind: ALERT_STYLES[
+                        event.target.value as keyof typeof ALERT_STYLES
+                      ],
+                    }
+              )
+            }
+          >
+            {(props.syntax === 'jsx'
+              ? ['info', 'success', 'warn', 'error']
+              : ALERT_TYPES
+            ).map((type) => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          標題{' '}
+          <input
+            aria-label="Callout 標題"
+            value={props.title || ''}
+            onChange={(event) => update({ title: event.target.value })}
+          />
+        </label>
+      </div>
+      <div className="cms-knowledge-body">{children}</div>
+    </aside>
+  );
+}
+
+function MermaidPreview({ source }: { source: string }) {
+  const [svg, setSvg] = useState('');
+  const preview = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!preview.current) return;
+    preview.current.replaceChildren();
+    if (svg) {
+      const document = new DOMParser().parseFromString(svg, 'image/svg+xml');
+      preview.current.append(document.documentElement);
+    }
+  }, [svg]);
+  const [error, setError] = useState('');
+  const renderId = useRef(`cms-mermaid-${crypto.randomUUID()}`);
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const mermaid = (await import('mermaid')).default;
+        mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: 'strict',
+          suppressErrorRendering: true,
+        });
+        const result = await mermaid.render(renderId.current, source);
+        if (!cancelled) {
+          setSvg(result.svg);
+          setError('');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setSvg('');
+          setError(err instanceof Error ? err.message : String(err));
+        }
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [source]);
+  // Mermaid strict mode produces the preview; SVG is never persisted as document content.
+  return error ? (
+    <p role="status" className="cms-error">
+      圖表無法預覽：{error}
+    </p>
+  ) : (
+    <div className="cms-mermaid-preview" ref={preview} />
+  );
+}
+
+function SourceEditor({
+  element,
+  attributes,
+  children,
+  blockId,
+}: PluginElementRenderProps) {
+  const editor = useYooptaEditor();
+  const props = element.props ?? {};
+  const source = String(props.source ?? '');
+  let code: { value: string } | undefined;
+  try {
+    const node = parseKnowledge(source).children[0];
+    if (node?.type === 'code') code = node;
+  } catch {
+    /* Local raw edits can temporarily be invalid. */
+  }
+  const isCode = props.kind !== 'raw' && Boolean(code);
+  return (
+    <div
+      {...attributes}
+      data-knowledge="source"
+      className="cms-knowledge-source"
+    >
+      <div contentEditable={false}>
+        <label>
+          <strong>{props.label || 'MDX 原始碼區塊'}</strong>
+          <textarea
+            aria-label={
+              props.kind === 'mermaid'
+                ? 'Mermaid 原始碼'
+                : `${props.label || 'MDX'} 原始碼區塊`
+            }
+            spellCheck={false}
+            value={isCode ? code?.value : source}
+            onChange={(event) =>
+              editor.updateElement({
+                blockId,
+                type: element.type,
+                props: {
+                  ...props,
+                  source: isCode
+                    ? replaceCodeBody(source, event.target.value)
+                    : event.target.value,
+                },
+              })
+            }
+          />
+        </label>
+        {props.kind === 'mermaid' && (
+          <MermaidPreview source={code?.value ?? ''} />
+        )}
+        {props.kind === 'raw' && (
+          <small>保留原始 MDX；其他段落仍可視覺編輯。</small>
+        )}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export const KnowledgeCallout = new YooptaPlugin<{
+  'knowledge-callout': SlateElement;
+  'knowledge-paragraph': SlateElement;
+}>({
+  type: 'KnowledgeCallout',
+  elements: {
+    'knowledge-callout': {
+      render: CalloutEditor,
+      asRoot: true,
+      children: ['knowledge-paragraph'],
+      props: { syntax: 'alert', alert: 'NOTE', kind: 'info', title: '' },
+    },
+    'knowledge-paragraph': {
+      render: ({ attributes, children }) => <p {...attributes}>{children}</p>,
+    },
+  },
+  options: { display: { title: 'Callout' } },
+});
+export const KnowledgeSource = new YooptaPlugin<Record<string, SlateElement>>({
+  type: 'KnowledgeSource',
+  elements: {
+    'knowledge-source': {
+      render: SourceEditor,
+      asRoot: true,
+      props: { nodeType: 'void', source: '', label: 'MDX', kind: 'raw' },
+    },
+  },
+  options: { display: { title: 'MDX 原始碼區塊' } },
+});
