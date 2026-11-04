@@ -4,13 +4,14 @@ import {
   useYooptaEditor,
   YooptaPlugin,
 } from '@yoopta/editor';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import {
   ALERT_STYLES,
   ALERT_TYPES,
   parseKnowledge,
 } from '../../lib/knowledge-syntax';
 import { replaceCodeBody } from './mdx-adapter';
+import { noteImageUrl, PagePathContext } from './page-context';
 
 function CalloutEditor({
   element,
@@ -134,10 +135,19 @@ function SourceEditor({
   const editor = useYooptaEditor();
   const props = element.props ?? {};
   const source = String(props.source ?? '');
+  const pagePath = useContext(PagePathContext);
+  let image: { src: string; alt: string } | undefined;
   let code: { value: string } | undefined;
   try {
     const node = parseKnowledge(source).children[0];
     if (node?.type === 'code') code = node;
+    if (node?.type === 'paragraph' && node.children.length === 1) {
+      const child = node.children[0];
+      if (child.type === 'image') {
+        const src = noteImageUrl(child.url, pagePath);
+        if (src) image = { src, alt: child.alt || '' };
+      }
+    }
   } catch {
     /* Local raw edits can temporarily be invalid. */
   }
@@ -149,30 +159,39 @@ function SourceEditor({
       className="cms-knowledge-source"
     >
       <div contentEditable={false}>
-        <label>
-          <strong>{props.label || 'MDX 原始碼區塊'}</strong>
-          <textarea
-            aria-label={
-              props.kind === 'mermaid'
-                ? 'Mermaid 原始碼'
-                : `${props.label || 'MDX'} 原始碼區塊`
-            }
-            spellCheck={false}
-            value={isCode ? code?.value : source}
-            onChange={(event) =>
-              editor.updateElement({
-                blockId,
-                type: element.type,
-                props: {
-                  ...props,
-                  source: isCode
-                    ? replaceCodeBody(source, event.target.value)
-                    : event.target.value,
-                },
-              })
-            }
-          />
-        </label>
+        {image && (
+          <figure className="cms-image-preview">
+            <img src={image.src} alt={image.alt} loading="lazy" />
+          </figure>
+        )}
+        <details className="cms-source-content" open={image ? undefined : true}>
+          <summary>
+            {image ? '編輯圖片來源' : props.label || 'MDX 原始碼區塊'}
+          </summary>
+          <label>
+            <textarea
+              aria-label={
+                props.kind === 'mermaid'
+                  ? 'Mermaid 原始碼'
+                  : `${props.label || 'MDX'} 原始碼區塊`
+              }
+              spellCheck={false}
+              value={isCode ? code?.value : source}
+              onChange={(event) =>
+                editor.updateElement({
+                  blockId,
+                  type: element.type,
+                  props: {
+                    ...props,
+                    source: isCode
+                      ? replaceCodeBody(source, event.target.value)
+                      : event.target.value,
+                  },
+                })
+              }
+            />
+          </label>
+        </details>
         {props.kind === 'mermaid' && (
           <MermaidPreview source={code?.value ?? ''} />
         )}

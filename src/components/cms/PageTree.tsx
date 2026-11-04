@@ -1,3 +1,4 @@
+import { FileText } from 'lucide-react';
 import { type DragEvent, useEffect, useState } from 'react';
 import { flattenPageTree, type TreePage } from './page-tree';
 
@@ -158,6 +159,85 @@ export function PageTree({
   );
   return (
     <nav className="cms-post-list" aria-label="筆記頁面">
+      {manual && !searching && (
+        <div
+          className={`cms-tree-root${drop?.placement === 'root' ? ' drop-inside' : ''}`}
+          onDragOver={(event) => dragOver(event)}
+          onDragLeave={() => setDrop(null)}
+          onDrop={onDrop}
+        >
+          私人頁面
+        </div>
+      )}
+      {rows.length === 0 && (
+        <p className="cms-tree-empty">沒有符合條件的筆記。</p>
+      )}
+      {rows.map(({ page, depth, hasChildren }) => (
+        <div
+          key={page.id}
+          className={`cms-tree-row${drop?.path === page.path ? ` drop-${drop.placement}` : ''}`}
+          data-page-path={page.path}
+          onDragOver={(event) => dragOver(event, page)}
+          onDragLeave={(event) => {
+            if (
+              !event.currentTarget.contains(event.relatedTarget as Node | null)
+            )
+              setDrop(null);
+          }}
+          onDrop={onDrop}
+          style={{ paddingLeft: Math.min(depth, 10) * 16 }}
+        >
+          <button
+            type="button"
+            className="cms-tree-grip"
+            aria-label={`拖曳 ${page.title}`}
+            title="拖曳移動；鍵盤可使用上方移動頁面表單"
+            draggable={!locked && manual && !searching && !page.deletedAt}
+            disabled={locked || !manual || searching || Boolean(page.deletedAt)}
+            onDragStart={(event) => {
+              setDraggedPath(page.path);
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('application/x-mdx-page', page.path);
+            }}
+            onDragEnd={() => {
+              setDraggedPath('');
+              setDrop(null);
+            }}
+          >
+            ⠿
+          </button>
+          {hasChildren ? (
+            <button
+              type="button"
+              className="cms-tree-toggle"
+              aria-label={`${collapsed.has(page.id) && !searching ? '展開' : '收合'} ${page.title}`}
+              aria-expanded={searching || !collapsed.has(page.id)}
+              disabled={searching}
+              onClick={() =>
+                setCollapsed((previous) => {
+                  const next = new Set(previous);
+                  if (next.has(page.id)) next.delete(page.id);
+                  else next.add(page.id);
+                  return next;
+                })
+              }
+            >
+              {collapsed.has(page.id) && !searching ? '▸' : '▾'}
+            </button>
+          ) : (
+            <span className="cms-tree-spacer" aria-hidden="true" />
+          )}
+          <button
+            type="button"
+            className={`cms-tree-page${page.path === selectedPath ? ' active' : ''}`}
+            aria-current={page.path === selectedPath ? 'page' : undefined}
+            onClick={() => void onSelect(page.path)}
+          >
+            <FileText size={16} strokeWidth={1.5} aria-hidden="true" />
+            <span>{page.title}</span>
+          </button>
+        </div>
+      ))}
       <details className="cms-tree-move">
         <summary>移動頁面</summary>
         <form
@@ -240,91 +320,6 @@ export function PageTree({
               : `${drop.placement === 'inside' ? '移入' : drop.placement === 'before' ? '放在前面：' : '放在後面：'}${active.find((page) => page.path === drop.path)?.title}`
             : '拖曳把手整理頁面，或使用移動表單。'}
       </p>
-      {manual && !searching && (
-        <div
-          className={`cms-tree-root${drop?.placement === 'root' ? ' drop-inside' : ''}`}
-          onDragOver={(event) => dragOver(event)}
-          onDragLeave={() => setDrop(null)}
-          onDrop={onDrop}
-        >
-          工作區根目錄
-        </div>
-      )}
-      {rows.length === 0 && (
-        <p className="cms-tree-empty">沒有符合條件的筆記。</p>
-      )}
-      {rows.map(({ page, depth, hasChildren }) => (
-        <div
-          key={page.id}
-          className={`cms-tree-row${drop?.path === page.path ? ` drop-${drop.placement}` : ''}`}
-          data-page-path={page.path}
-          onDragOver={(event) => dragOver(event, page)}
-          onDragLeave={(event) => {
-            if (
-              !event.currentTarget.contains(event.relatedTarget as Node | null)
-            )
-              setDrop(null);
-          }}
-          onDrop={onDrop}
-          style={{ paddingLeft: Math.min(depth, 10) * 16 }}
-        >
-          <button
-            type="button"
-            className="cms-tree-grip"
-            aria-label={`拖曳 ${page.title}`}
-            title="拖曳移動；鍵盤可使用上方移動頁面表單"
-            draggable={!locked && manual && !searching && !page.deletedAt}
-            disabled={locked || !manual || searching || Boolean(page.deletedAt)}
-            onDragStart={(event) => {
-              setDraggedPath(page.path);
-              event.dataTransfer.effectAllowed = 'move';
-              event.dataTransfer.setData('application/x-mdx-page', page.path);
-            }}
-            onDragEnd={() => {
-              setDraggedPath('');
-              setDrop(null);
-            }}
-          >
-            ⠿
-          </button>
-          {hasChildren ? (
-            <button
-              type="button"
-              className="cms-tree-toggle"
-              aria-label={`${collapsed.has(page.id) && !searching ? '展開' : '收合'} ${page.title}`}
-              aria-expanded={searching || !collapsed.has(page.id)}
-              disabled={searching}
-              onClick={() =>
-                setCollapsed((previous) => {
-                  const next = new Set(previous);
-                  if (next.has(page.id)) next.delete(page.id);
-                  else next.add(page.id);
-                  return next;
-                })
-              }
-            >
-              {collapsed.has(page.id) && !searching ? '▸' : '▾'}
-            </button>
-          ) : (
-            <span className="cms-tree-spacer" aria-hidden="true" />
-          )}
-          <button
-            type="button"
-            className={`cms-tree-page${page.path === selectedPath ? ' active' : ''}`}
-            aria-current={page.path === selectedPath ? 'page' : undefined}
-            onClick={() => void onSelect(page.path)}
-          >
-            <span>{page.title}</span>
-            <em>
-              {page.deletedAt
-                ? '垃圾桶'
-                : page.published
-                  ? 'Blog 版本'
-                  : '筆記'}
-            </em>
-          </button>
-        </div>
-      ))}
     </nav>
   );
 }
