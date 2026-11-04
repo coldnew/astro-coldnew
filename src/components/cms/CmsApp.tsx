@@ -463,6 +463,8 @@ export function CmsApp() {
   const [recentUploads, setRecentUploads] = useState<UploadedImage[]>([]);
   const [previewUrl, setPreviewUrl] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const sidebarToggleRef = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
   const [sort, setSort] = useState<SortMode>('manual');
@@ -473,6 +475,49 @@ export function CmsApp() {
     x: 0,
     y: 0,
   });
+
+  useEffect(() => {
+    const mobile = window.matchMedia('(max-width: 1023px)');
+    const onResize = () => {
+      if (!mobile.matches) setSidebarOpen(false);
+    };
+    mobile.addEventListener('change', onResize);
+    if (!sidebarOpen)
+      return () => mobile.removeEventListener('change', onResize);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusable = () =>
+      Array.from(
+        sidebarRef.current?.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, a[href]'
+        ) ?? []
+      ).filter((element) => element.getClientRects().length > 0);
+    focusable()[0]?.focus();
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setSidebarOpen(false);
+      }
+      if (event.key !== 'Tab') return;
+      const elements = focusable();
+      const next = event.shiftKey ? elements[elements.length - 1] : elements[0];
+      if (
+        (event.shiftKey && document.activeElement === elements[0]) ||
+        (!event.shiftKey &&
+          document.activeElement === elements[elements.length - 1])
+      ) {
+        event.preventDefault();
+        next?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      mobile.removeEventListener('change', onResize);
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      sidebarToggleRef.current?.focus();
+    };
+  }, [sidebarOpen]);
 
   const selectedPost = posts.find((post) => post.path === selectedPath);
   const stats = useMemo(() => getMarkdownStats(markdown), [markdown]);
@@ -1208,7 +1253,23 @@ export function CmsApp() {
         handleShellKeyDown(event);
       }}
     >
-      <aside className="cms-sidebar" id="notes-sidebar" aria-label="筆記導覽">
+      <aside
+        ref={sidebarRef}
+        className="cms-sidebar"
+        id="notes-sidebar"
+        aria-label="筆記導覽"
+        {...(sidebarOpen
+          ? { role: 'dialog' as const, 'aria-modal': true }
+          : {})}
+      >
+        <button
+          className="cms-sidebar-close"
+          type="button"
+          aria-label="關閉筆記側欄"
+          onClick={() => setSidebarOpen(false)}
+        >
+          ×
+        </button>
         <div className="cms-sidebar-header">
           <div>
             <h1>
@@ -1219,7 +1280,13 @@ export function CmsApp() {
             </h1>
             <p>{posts.length} 篇筆記</p>
           </div>
-          <button type="button" onClick={newPost}>
+          <button
+            type="button"
+            onClick={() => {
+              setSidebarOpen(false);
+              newPost();
+            }}
+          >
             新增筆記
           </button>
         </div>
@@ -1310,6 +1377,7 @@ export function CmsApp() {
         <div className="cms-topbar">
           <button
             type="button"
+            ref={sidebarToggleRef}
             className="cms-sidebar-toggle"
             aria-label={sidebarOpen ? '關閉筆記側欄' : '開啟筆記側欄'}
             aria-expanded={sidebarOpen}
@@ -1717,41 +1785,49 @@ export function CmsApp() {
                       )}
                     </div>
                   )}
-                  <div className="cms-format-bar">
-                    <button
-                      type="button"
-                      onClick={() => wrapSelection('**', '**', 'bold text')}
-                    >
-                      B
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => wrapSelection('`', '`', 'code')}
-                    >
-                      Code
-                    </button>
-                    <button type="button" onClick={insertHeading}>
-                      H2
-                    </button>
-                    <button type="button" onClick={insertLink}>
-                      Link
-                    </button>
-                    <button type="button" onClick={openImagePicker}>
-                      <ImageIcon aria-hidden="true" size={14} />
-                      Image
-                    </button>
-                  </div>
-                  <div className="cms-snippets">
-                    {OK_SNIPPETS.map((snippet) => (
-                      <button
-                        key={snippet.label}
-                        type="button"
-                        onClick={() => insertSnippet(snippet.value)}
-                      >
-                        {snippet.label}
-                      </button>
-                    ))}
-                  </div>
+                  <details
+                    className="cms-source-tools"
+                    hidden={markdownView === 'preview'}
+                  >
+                    <summary>格式與插入</summary>
+                    <div className="cms-source-tool-content">
+                      <div className="cms-format-bar">
+                        <button
+                          type="button"
+                          onClick={() => wrapSelection('**', '**', 'bold text')}
+                        >
+                          B
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => wrapSelection('`', '`', 'code')}
+                        >
+                          Code
+                        </button>
+                        <button type="button" onClick={insertHeading}>
+                          H2
+                        </button>
+                        <button type="button" onClick={insertLink}>
+                          Link
+                        </button>
+                        <button type="button" onClick={openImagePicker}>
+                          <ImageIcon aria-hidden="true" size={14} />
+                          Image
+                        </button>
+                      </div>
+                      <div className="cms-snippets">
+                        {OK_SNIPPETS.map((snippet) => (
+                          <button
+                            key={snippet.label}
+                            type="button"
+                            onClick={() => insertSnippet(snippet.value)}
+                          >
+                            {snippet.label}
+                          </button>
+                        ))}
+                      </div>{' '}
+                    </div>
+                  </details>
                 </div>
               </div>
 

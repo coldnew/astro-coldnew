@@ -237,3 +237,8 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 47 驗證桌面／手機排版、側欄開關、長標題、自動儲存及 undo／redo，提交驗收紀錄。
 
 - 47：獨立 production UI build、Astro check（0 errors／0 warnings，5 hints）、格式檢查及變更檔案 lint 通過。verify:cms 瀏覽器回歸通過，包含自動儲存、Callout／Mermaid、undo／redo、非法來源復原與私人預覽。實測 1440px 桌面與 390px 手機無水平溢位，長標題自動換行，手機側欄可開啟／關閉。原始碼區塊仍依語法契約保留，這次未擴充視覺 adapter。
+
+## 筆記工作區 RWD 修正
+
+- [x] 48 移除互相衝突的舊手機規則，修正預覽消失；分割模式依編輯區寬度上下排列，調整手機工具列、觸控尺寸、表單及長內容。側欄改用 1024px 斷點，可獨立捲動並提供關閉、Escape、焦點循環與焦點復原；旋轉回桌面解除背景捲動鎖定。
+- [ ] 49 將三種模式／九種寬度與側欄行為加入瀏覽器回歸驗證，確認手機表單與桌面／平板畫面並提交。
