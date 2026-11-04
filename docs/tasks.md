@@ -230,3 +230,8 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - 45：85 個單元測試、獨立 production 筆記伺服器的編輯／復原瀏覽器測試，以及隔離的完整 Astro／RSS／Pagefind 發布測試通過。確認私人草稿與子頁面不公開、附件版本固定、更新／撤下／重新發布與網址穩定。修正最終靜態附件複製並納入產物檢查，CI 改跑 verify:notes。124 頁正式 build 成功；Astro check 0 errors／0 warnings（5 hints），lint 0 errors（11 個既有 warnings、7 個 infos），format:check 通過。README 已更新獨立伺服器、私人備份與發布操作。沒有遠端部署。
 - 45 最終複驗：verify:release 全數通過，包含公開附件存在、私人路由／API 排除、12 個版面尺寸、TOC、53 個站內連結、手機搜尋／焦點及閱讀定位。已重新啟動本機 4324 筆記伺服器。
+
+## Notion 風格筆記介面
+
+- [x] 46 將筆記介面改為窄幅暖灰側欄、文件畫布、大標題與低對比操作；將原始碼工具限制於來源模式，區塊工具可展開，保留私人預覽與明確發布。
+- [ ] 47 驗證桌面／手機排版、側欄開關、長標題、自動儲存及 undo／redo，提交驗收紀錄。

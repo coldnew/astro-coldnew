@@ -462,6 +462,7 @@ export function CmsApp() {
   const [uploadingImages, setUploadingImages] = useState(0);
   const [recentUploads, setRecentUploads] = useState<UploadedImage[]>([]);
   const [previewUrl, setPreviewUrl] = useState('');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
   const [sort, setSort] = useState<SortMode>('manual');
@@ -655,7 +656,7 @@ export function CmsApp() {
       '',
       `/app?path=${encodeURIComponent(post.path)}`
     );
-    setStatus(`Loaded ${post.path}`);
+    setStatus('所有變更已儲存');
   };
 
   selectPostRef.current = selectPost;
@@ -1200,12 +1201,23 @@ export function CmsApp() {
   };
 
   return (
-    <div className="cms-shell" onKeyDown={handleShellKeyDown}>
-      <aside className="cms-sidebar">
+    <div
+      className={`cms-shell${sidebarOpen ? ' sidebar-open' : ''}`}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setSidebarOpen(false);
+        handleShellKeyDown(event);
+      }}
+    >
+      <aside className="cms-sidebar" id="notes-sidebar" aria-label="筆記導覽">
         <div className="cms-sidebar-header">
           <div>
-            <h1>筆記工作區</h1>
-            <p>{posts.length} pages · MDX</p>
+            <h1>
+              <span className="cms-workspace-icon" aria-hidden="true">
+                N
+              </span>{' '}
+              我的工作區
+            </h1>
+            <p>{posts.length} 篇筆記</p>
           </div>
           <button type="button" onClick={newPost}>
             新增筆記
@@ -1287,11 +1299,40 @@ export function CmsApp() {
           selectedPath={selectedPath}
           searching={Boolean(query.trim())}
           manual={sort === 'manual'}
-          onSelect={selectPost}
+          onSelect={(path) => {
+            setSidebarOpen(false);
+            return selectPost(path);
+          }}
         />
       </aside>
 
       <main className="cms-main">
+        <div className="cms-topbar">
+          <button
+            type="button"
+            className="cms-sidebar-toggle"
+            aria-label={sidebarOpen ? '關閉筆記側欄' : '開啟筆記側欄'}
+            aria-expanded={sidebarOpen}
+            aria-controls="notes-sidebar"
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+          >
+            ☰
+          </button>
+          <span>
+            我的工作區 <span aria-hidden="true"> / </span>{' '}
+            {form.title || '首頁'}
+          </span>
+          <span className="cms-private-label">僅限自己</span>
+        </div>
+        {sidebarOpen && (
+          <button
+            className="cms-sidebar-backdrop"
+            type="button"
+            aria-label="關閉筆記導覽"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+
         {!activeRef.current && !selectedPath && (
           <section className="cms-workspace-home">
             <h1>我的筆記</h1>
@@ -1320,13 +1361,6 @@ export function CmsApp() {
         <div hidden={!activeRef.current && !selectedPath}>
           <header className="cms-toolbar">
             <div>
-              <input
-                className="cms-note-title"
-                aria-label="筆記標題"
-                value={form.title}
-                placeholder="未命名筆記"
-                onChange={(event) => updateForm('title', event.target.value)}
-              />
               <span>{saving ? '儲存中…' : dirty ? '尚未儲存' : status}</span>
             </div>
             <div className="cms-toolbar-actions">
@@ -1371,13 +1405,6 @@ export function CmsApp() {
                   {selectedPost?.favorite ? '取消收藏' : '收藏'}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={syncYooptaFromMarkdown}
-                disabled={mode !== 'markdown'}
-              >
-                視覺編輯
-              </button>
               {selectedPath && (
                 <button
                   type="button"
@@ -1460,6 +1487,19 @@ export function CmsApp() {
             </div>
           )}
 
+          <div className="cms-page-heading">
+            <span className="cms-page-icon" aria-hidden="true">
+              ▤
+            </span>
+            <textarea
+              rows={1}
+              className="cms-note-title"
+              aria-label="筆記標題"
+              value={form.title}
+              placeholder="未命名筆記"
+              onChange={(event) => updateForm('title', event.target.value)}
+            />
+          </div>
           <section className="cms-stats-bar" aria-label="Post stats">
             <strong>
               私人工作版本
@@ -1652,7 +1692,7 @@ export function CmsApp() {
                     </button>
                   ))}
                 </div>
-                <div className="cms-editor-tools">
+                <div className="cms-editor-tools" hidden={mode !== 'markdown'}>
                   {mode === 'markdown' && (
                     <div
                       className="cms-view-toggle"
@@ -1739,45 +1779,44 @@ export function CmsApp() {
                 }
                 onKeyDownCapture={handleYooptaKeyDown}
               >
-                <div className="cms-yoopta-toolbar">
-                  <div>
-                    <strong>視覺編輯</strong>
-                    <span>
-                      直接編輯並自動儲存；未支援的 MDX 保留為局部來源區塊。
-                    </span>
-                  </div>
-                </div>
-                <div className="cms-knowledge-insert">
-                  <button type="button" onClick={() => editor.undo()}>
-                    撤銷
-                  </button>
-                  <button type="button" onClick={() => editor.redo()}>
-                    重做
-                  </button>
-                  {Object.entries(KNOWLEDGE_SNIPPETS).map(([type, source]) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => {
-                        const block = Object.values(loadMdx(source).value)[0];
-                        editor.insertBlock(block.type, {
-                          focus: true,
-                          blockData: { value: block.value },
-                        });
-                      }}
-                    >
-                      {type === 'KnowledgeCallout'
-                        ? 'Callout'
-                        : type === 'Mermaid'
-                          ? 'Mermaid'
-                          : 'MDX 區塊'}
+                <details className="cms-block-tools">
+                  <summary>＋ 新增區塊 · 撤銷／重做</summary>
+                  <div className="cms-knowledge-insert">
+                    <button type="button" onClick={() => editor.undo()}>
+                      撤銷
                     </button>
-                  ))}
-                </div>
+                    <button type="button" onClick={() => editor.redo()}>
+                      重做
+                    </button>
+                    {Object.entries(KNOWLEDGE_SNIPPETS).map(
+                      ([type, source]) => (
+                        <button
+                          key={type}
+                          type="button"
+                          onClick={() => {
+                            const block = Object.values(
+                              loadMdx(source).value
+                            )[0];
+                            editor.insertBlock(block.type, {
+                              focus: true,
+                              blockData: { value: block.value },
+                            });
+                          }}
+                        >
+                          {type === 'KnowledgeCallout'
+                            ? 'Callout'
+                            : type === 'Mermaid'
+                              ? 'Mermaid'
+                              : 'MDX 區塊'}
+                        </button>
+                      )
+                    )}
+                  </div>
+                </details>
                 <YooptaEditor
                   editor={editor}
                   autoFocus
-                  placeholder="Type / to insert blocks"
+                  placeholder="輸入文字，或按 / 新增區塊…"
                   onChange={onEditorChange}
                   style={{ width: '100%', minHeight: 560 }}
                 >
