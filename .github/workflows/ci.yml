@@ -34,11 +34,14 @@ jobs:
       - name: Test
         run: npm run test:run
 
+      - name: Install browser for verification
+        run: npx playwright install --with-deps chromium
+
+      - name: Verify local MDX workspace
+        run: npm run verify:cms
+
       - name: Build
         run: npm run build
-
-      - name: Install browser for static verification
-        run: npx playwright install --with-deps chromium
 
       - name: Verify production output
         run: npm run verify:release

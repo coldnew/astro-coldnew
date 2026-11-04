@@ -178,17 +178,23 @@
 
 - [x] 29 查核 Yoopta 6.0.5、官方擴充文件與現有 MDX；建立 [Yoopta／MDX 設計研究](yoopta-mdx-design.md)。38 篇 MDX AST 解析成功，記憶體 fixture 確認巢狀 JSX／props／來源範圍可辨識。此步只提交研究，尚未實作 adapter 或修改編輯器。
 
-## MDX knowledge syntax implementation
+## MDX 知識語法與 Yoopta adapter：第一階段
 
-MDX remains the source of truth; selected Markdown extensions are not strict OKF. See [syntax contract](mdx-knowledge-syntax.md).
+MDX 保持唯一正文來源；採用選定的 Markdown 擴充，不宣稱為嚴格 OKF。詳見[語法契約](mdx-knowledge-syntax.md)。
 
-- [x] 30 Define syntax and preservation contract.
-- [x] 31 Implement lossless AST adapter and local raw-source blocks.
-- [x] 32 Render Markdown alerts through the production pipeline.
-- [x] 33 Integrate Yoopta Callout, Mermaid, source blocks and page links.
-- [ ] 34 Verify corpus round trips, autosave, reload, undo/redo and production.
+- [x] 30 定義語法、原文保留及錯誤處理契約。
+- [x] 31 建立 AST adapter 與局部來源區塊，保留未修改原文。
+- [x] 32 正式網站渲染 Markdown alerts，沿用既有 Callout 元件。
+- [x] 33 Yoopta 接上 Callout、Mermaid、來源區塊與文件連結。
+- [x] 34 驗證原文章往返、自動儲存、復原、undo／redo 及 production，更新文件。
 
-Later: nested Tabs/Cards editing, dynamic props forms and public OKF export.
+### 下一階段（尚未開始）
+
+- [ ] 35 擴充清單／表格／圖片的可逆視覺 adapter，驗證巢狀、附件路徑及格式保留。
+- [ ] 36 將元件識別、props schema、children／slots、編輯器與 serializer 整理成可擴充 registry。
+- [ ] 37 實作 Tabs／Cards／CodeBlockTabs 的巢狀視覺編輯、複製／移動與 undo／redo。
+- [ ] 38 擴充 Installation／AutoTypeTable 等其餘元件；動態 props 保留來源並提供適用欄位的局部表單。
+- [ ] 39 建立唯讀、可重建的公開 OKF Markdown 匯出，轉換元件、文件連結與 metadata，驗證來源及附件不洩漏私人內容。
 
 - 31: AST adapter passes all 38 existing MDX no-op round trips, CRLF/local-edit preservation, unknown JSX/props, code metadata, both Callout syntaxes, invalid-source rejection, and reorder/duplicate/delete tests. Total 75 tests pass.
 
@@ -197,3 +203,8 @@ Later: nested Tabs/Cards editing, dynamic props forms and public OKF export.
 - 33: Yoopta now uses the AST adapter instead of whole-document Markdown/HTML import. Alert/JSX Callouts support type/title/rich paragraphs; code/Mermaid retain source and metadata, with strict-mode diagram previews. Unknown structures remain local source blocks; page:ID insertion works in visual mode. Invalid source pauses saving and is retained in recovery. Browser checks confirmed autosave, unchanged surrounding source and invalid-source protection. Fixed the route passing the module namespace instead of the actual MDX component map, exposed by real Callout preview.
 
 - 33 follow-up: browser regression exposed Yoopta 6.0.5 merging Slate operations across block IDs. A plugin extension now isolates these batches without extra undo steps; loading a document clears previous-document history. The regression now passes. Legacy .md parsing retains Markdown comments and literal braces instead of applying MDX validation.
+
+- 34：81 個測試通過，包含 38 篇現有 MDX 原文往返、區塊局部修改、CRLF、未知 props／JSX、code meta、Hard break、Markdown 相容與 Slate 正規化。
+- 新增 verify:cms，以獨立私人文件驗證兩種 Callout、富文字、Mermaid 預覽／錯誤、文件連結、auto-save、undo／redo、非法來源不寫入與 reload 復原，以及正式 Astro 預覽。腳本自行啟動／關閉 server、清除文件；已接入 CI 的 build 前步驟。
+- Production build 124 頁成功；verify:release 通過，包括 4 篇私人文件／CMS API 排除、三篇文章 12 個版面尺寸、側欄覆蓋、TOC、53 個站內連結與閱讀行為。啟用正確元件 map 後，同時移除重複的 pre 包裝，新增沒有巢狀 code figure 的回歸檢查。
+- 型別檢查、lint 與唯讀格式檢查在最後提交前複驗；原有文章沒有改動，驗收文件已清除，沒有遠端部署。第一階段保留複雜清單／表格與巢狀元件的局部來源編輯；下一階段才擴充完整視覺 adapter 與 OKF 匯出。

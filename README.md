@@ -16,7 +16,10 @@ rtk npm run dev
 - 也可展開側欄「移動頁面」，選擇來源、目標及位置後確認，所有欄位均能以鍵盤操作。移動不改 ID、檔名、正文或公開網址；有未儲存內容時需先完成儲存。
 - `order` 控制排序群組，相同群組使用 `position` 插入排序鍵；移動只修改來源文件的 metadata。來源或目標在磁碟上變更後會拒絕舊版本的移動。
 - 「頁面連結與反向連結」可插入 `[標題](page:頁面ID)`，渲染時解析成目前網址。
-- 基本 Markdown 可使用視覺編輯與 `/` 區塊指令。含 JSX、表格、Mermaid 等進階內容時使用 MDX 原始碼，避免轉換遺失。
+- 視覺編輯使用 MDX AST adapter：一般段落、H1–H3、行內格式、連結與簡單引用可直接編輯。Markdown alerts 與簡單 JSX Callout 支援類型、標題與富文字正文；Mermaid 支援來源編輯及即時預覽。
+- 未支援的 JSX、imports、註解、表格、清單與複雜巢狀結構保留成局部 MDX 來源區塊，不再禁止整篇視覺編輯。未編輯區塊保留原文；程式碼保留語言及 metadata。這是第一階段的保守範圍，尚未完成所有元件的視覺化。
+- 視覺編輯可使用 `/` 指令或 Callout／Mermaid／MDX 區塊按鈕，並提供撤銷／重做。頁面連結選單在視覺模式中插入 `page:ID` 連結，正式網站會解析成文章網址。
+- MDX 語法不合法時會暫停自動儲存，內容仍保留在目前分頁的復原資料中；修復後恢復儲存。Mermaid 的圖形錯誤只影響預覽，diagram 來源仍可儲存。
 - split／preview 使用正式 Astro 頁面的最後儲存版本。新筆記需儲存後才有預覽；語法錯誤會顯示 Astro 錯誤頁。
 - 垃圾桶保留正文與附件，還原後一律私人。有子頁面的頁面需先移動子頁面。
 - 外部編輯造成 revision 衝突時會停止自動儲存。先複製需要保留的文字，再重新載入磁碟版本。
@@ -86,7 +89,13 @@ rtk npm run lint
 rtk npm run astro -- check
 ```
 
-第一版以單人、本機使用為範圍。未加入多人協作、Notion database、任意 MDX 視覺區塊或每頁獨立發布快照。收藏、收件匣、圖片上傳等功能仍可繼續改善；保留檔案格式與既有公開網址是目前優先原則。
+第一版以單人、本機使用為範圍。未加入多人協作、Notion database、任意 MDX 視覺區塊或每頁獨立發布快照。完整 Tabs／Cards 巢狀編輯與公開內容的 OKF 匯出留待後續；保留檔案格式與既有公開網址是目前優先原則。
+
+### 知識語法驗證
+
+`npm run verify:cms` 會啟動暫時 dev server，建立獨立私人測試文件，驗證 Yoopta 的往返、Callout、Mermaid、page links、auto-save、undo／redo、非法來源復原與正式網站預覽；結束後清除文件並關閉 server。可用 `CMS_BASE_URL=http://127.0.0.1:4321 npm run verify:cms` 指向已啟動的本機 server。CI 會在 production build 前執行。
+
+完整語法與保存範圍見 [MDX 知識語法契約](docs/mdx-knowledge-syntax.md)。Yoopta 6.0.5 的跨區塊 history 隔離集中在 `src/components/cms/block-history.ts`；升級時必須重跑 `verify:cms`，不能只驗證序列化函式。
 
 ### 文章標題與閱讀定位
 

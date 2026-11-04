@@ -20,7 +20,8 @@
     "verify:navigation": "node scripts/verify-navigation.mjs",
     "format:check": "biome format .",
     "verify:release": "npm run verify:static && npm run verify:layout && npm run verify:navigation && npm run verify:reading",
-    "verify:reading": "node scripts/verify-reading.mjs"
+    "verify:reading": "node scripts/verify-reading.mjs",
+    "verify:cms": "node scripts/verify-cms-knowledge.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",
