@@ -76,6 +76,7 @@
     "remark-rehype": "^11.1.2",
     "remark-stringify": "^11.0.0",
     "sharp": "^0.34.3",
+    "shiki": "4.0.2",
     "slate": "^0.120.0",
     "slate-dom": "^0.119.0",
     "slate-react": "^0.120.0",

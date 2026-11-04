@@ -291,3 +291,11 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 58：原生 Image 支援懸浮操作、圖片替換、替代／提示文字、說明、保持比例的百分比縮放、對齊、放大檢視與失敗重試；視覺模式直接上傳／貼上／拖放，/image 建立頁內圖片區塊並清除命令。修正自訂 ref 覆蓋 Slate attributes 的選取錯誤；原生圖片與雙欄群組互動測試無 pageerror。靜態圖片群組保留外層 JSX／標籤，個別圖片更新以 element ID 定位；字面 br 顯示空白而非來源卡片。95 個測試通過。
 
 - 59：瀏覽器逐篇檢查 38 篇文件的 76 張圖片（含雙欄群組），全部可解碼顯示，原有 revision 沒有變動。新增 verify:images 並接入 verify:notes／CI，驗證巢狀／中文路徑、替代文字／說明、指標縮放、undo／redo、重新載入、私人預覽、載入失敗／替換、視覺貼上／拖放與 /image、雙欄群組單張更新及手機堆疊／比例／放大；無 pageerror。發布測試以 NoteImage 的說明與 50% 寬度實際建置，確認公開附件與版本隔離。95 個單元測試、Astro check、lint 與 format:check 通過；124 頁正式 build 與 verify:release 通過。文件及操作方式已更新，截圖在忽略的 agent-screenshots/native-images-desktop.png、native-images-mobile.png、native-gallery-mobile.png。沒有遠端部署。
+
+## 程式碼區塊閱讀與編輯
+
+- [x] 60 以程式碼專用編輯區取代固定高度來源框，加入語法高亮、低對比工具列與正確的原文保留。
+- [ ] 61 支援語言切換、複製、換行／水平捲動、Tab 縮排與自適應高度，驗證 metadata、undo／redo 與手機版面。
+- [ ] 62 瀏覽器驗收實際文章及混合 MDX，更新文件並逐步提交。
+
+- 60：一般 code fence 使用專用可直接輸入的高亮區，移除通用來源卡片／summary 與固定 130px textarea。Shiki 以細粒度語言模組延遲載入，涵蓋既有 Clojure／Emacs Lisp／C++ 等語言，未知語言保持原始純文字。Mermaid 與未知 MDX 保留各自的編輯方式。

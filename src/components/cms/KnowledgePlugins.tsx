@@ -10,6 +10,7 @@ import {
   ALERT_TYPES,
   parseKnowledge,
 } from '../../lib/knowledge-syntax';
+import { CodeEditor } from './CodeEditor';
 import { replaceCodeBody } from './mdx-adapter';
 
 function CalloutEditor({
@@ -134,7 +135,9 @@ function SourceEditor({
   const editor = useYooptaEditor();
   const props = element.props ?? {};
   const source = String(props.source ?? '');
-  let code: { value: string } | undefined;
+  let code:
+    | { value: string; lang?: string | null; meta?: string | null }
+    | undefined;
   try {
     const node = parseKnowledge(source).children[0];
     if (node?.type === 'code') code = node;
@@ -142,6 +145,27 @@ function SourceEditor({
     /* Local raw edits can temporarily be invalid. */
   }
   const isCode = props.kind !== 'raw' && Boolean(code);
+  if (props.kind === 'code' && code)
+    return (
+      <div {...attributes} data-knowledge="source" className="cms-code-block">
+        <div contentEditable={false}>
+          <CodeEditor
+            source={source}
+            value={code.value}
+            language={code.lang || 'text'}
+            meta={code.meta}
+            onChange={(next) =>
+              editor.updateElement({
+                blockId,
+                type: element.type,
+                props: { ...props, source: next },
+              })
+            }
+          />
+        </div>
+        {children}
+      </div>
+    );
   return (
     <div
       {...attributes}

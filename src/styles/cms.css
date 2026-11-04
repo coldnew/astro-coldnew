@@ -1249,3 +1249,36 @@
 .cms-image-cell-label { color: #57554e; font-size: 14px; font-weight: 500; line-height: 1.5; white-space: pre-line; }
 .cms-source-content summary { color: #a09d96; font-size: 11px; cursor: pointer; }
 @container (max-width: 600px) { .cms-image-gallery { grid-template-columns: minmax(0, 1fr) !important; } }
+
+/* Editable, highlighted code uses one set of font metrics for text and overlay. */
+.cms-code-block { margin: 18px 0; min-width: 0; }
+.cms-code-editor { overflow: hidden; border-radius: 5px; background: #f7f7f5; color: #37352f; }
+.cms-code-toolbar { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 6px 12px 0; }
+.cms-code-language { position: relative; display: inline-flex; align-items: center; color: #9b9890; }
+.cms-code-language select { max-width: 160px; appearance: none; border: 0; border-radius: 4px; padding: 4px 20px 4px 7px; background: transparent; color: inherit; font: inherit; font-size: 11px; cursor: pointer; }
+.cms-code-language svg { position: absolute; right: 5px; pointer-events: none; }
+.cms-code-language:hover { color: #57554e; background: #eeedea; border-radius: 4px; }
+.cms-code-filename { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #aaa69e; font-size: 11px; }
+.cms-code-actions { display: flex; gap: 2px; margin-left: auto; opacity: 0; transition: opacity .12s; }
+.cms-code-editor:hover .cms-code-actions, .cms-code-editor:focus-within .cms-code-actions { opacity: 1; }
+.cms-code-actions button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 4px; background: transparent; color: #9b9890; cursor: pointer; }
+.cms-code-actions button:hover, .cms-code-actions button[aria-pressed=true] { background: #eae9e4; color: #57554e; }
+.cms-code-canvas { position: relative; min-width: 0; }
+.cms-code-canvas pre, .cms-code-canvas textarea { display: block; width: 100%; margin: 0; border: 0; border-radius: 0; padding: 12px 20px 20px; background: transparent; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace; font-size: 13px; font-weight: 400; line-height: 22px; letter-spacing: 0; tab-size: 2; text-align: left; white-space: pre; overflow-wrap: normal; word-break: normal; font-variant-ligatures: none; -webkit-text-size-adjust: 100%; }
+.cms-code-canvas pre { position: absolute; inset: 0; height: 100%; overflow: hidden; pointer-events: none; color: #37352f; }
+.cms-code-canvas code { padding: 0; background: none; color: inherit; font: inherit; white-space: inherit; }
+.cms-code-canvas textarea { position: relative; min-height: 68px; resize: none; overflow: auto; color: transparent; caret-color: #37352f; -webkit-text-fill-color: transparent; outline: none; }
+.cms-code-canvas textarea::selection { background: #b6d4f966; }
+.cms-code-editor.wrap .cms-code-canvas pre, .cms-code-editor.wrap .cms-code-canvas textarea { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cms-code-editor.wrap .cms-code-canvas pre { padding-right: 20px; }
+.cms-code-canvas textarea:focus-visible { outline: none; }
+.cms-code-editor:focus-within { box-shadow: 0 0 0 1px #e1e0da; }
+@media (hover: none) { .cms-code-actions { opacity: 1; } }
+@media (max-width: 600px) {
+  .cms-code-toolbar { padding: 4px 8px 0; gap: 6px; }
+  .cms-code-language select { min-height: 40px; max-width: 145px; font-size: 13px; }
+  .cms-code-actions { opacity: 1; }
+  .cms-code-actions button { width: 36px; height: 40px; }
+  .cms-code-canvas pre, .cms-code-canvas textarea { padding: 10px 14px 18px; font-size: 14px; line-height: 23px; }
+  .cms-code-editor.wrap .cms-code-canvas pre { padding-right: 14px; }
+}
