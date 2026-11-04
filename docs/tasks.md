@@ -234,4 +234,6 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ## Notion 風格筆記介面
 
 - [x] 46 將筆記介面改為窄幅暖灰側欄、文件畫布、大標題與低對比操作；將原始碼工具限制於來源模式，區塊工具可展開，保留私人預覽與明確發布。
-- [ ] 47 驗證桌面／手機排版、側欄開關、長標題、自動儲存及 undo／redo，提交驗收紀錄。
+- [x] 47 驗證桌面／手機排版、側欄開關、長標題、自動儲存及 undo／redo，提交驗收紀錄。
+
+- 47：獨立 production UI build、Astro check（0 errors／0 warnings，5 hints）、格式檢查及變更檔案 lint 通過。verify:cms 瀏覽器回歸通過，包含自動儲存、Callout／Mermaid、undo／redo、非法來源復原與私人預覽。實測 1440px 桌面與 390px 手機無水平溢位，長標題自動換行，手機側欄可開啟／關閉。原始碼區塊仍依語法契約保留，這次未擴充視覺 adapter。

@@ -155,6 +155,7 @@ try {
       '```cpp title="main.cpp"\nint main() { return 0; }\n```'
     )
   );
+  await page.locator('.cms-block-tools > summary').click();
   await page.getByRole('button', { name: '撤銷', exact: true }).click();
   await waitSaved((post) => !post.markdown.includes('Edited Original'));
   await page.getByRole('button', { name: '重做', exact: true }).click();
