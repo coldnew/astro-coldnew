@@ -5,4 +5,5 @@ export const workspaceDir = () =>
 export const pagesDir = () => path.join(workspaceDir(), 'pages');
 export const publicationDir = () =>
   path.resolve(process.env.PUBLICATION_DIR || 'publications/blog');
-export const generatedContentDir = () => path.resolve('.generated/content');
+export const generatedContentDir = () =>
+  path.resolve(process.env.GENERATED_CONTENT_DIR || '.generated/content');

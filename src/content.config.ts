@@ -1,6 +1,7 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
+import { generatedContentDir } from '../scripts/workspace-paths.mjs';
 
 const stringArray = z.preprocess((value) => {
   if (typeof value === 'string') {
@@ -21,7 +22,10 @@ const frontmatterBoolean = z.preprocess((value) => {
 }, z.boolean());
 
 const blog = defineCollection({
-  loader: glob({ base: './.generated/content/blog', pattern: '**/*.{md,mdx}' }),
+  loader: glob({
+    base: `${generatedContentDir()}/blog`,
+    pattern: '**/*.{md,mdx}',
+  }),
   schema: ({ image }) =>
     z
       .object({

@@ -2,9 +2,10 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isPublicFile } from './content-policy.mjs';
 import { createContentStore } from './content-store.mjs';
+import { generatedContentDir } from './workspace-paths.mjs';
 
 export async function checkPublication(
-  root = path.resolve('.generated/content/blog')
+  root = path.join(generatedContentDir(), 'blog')
 ) {
   const posts = await createContentStore(root).list();
   const issues = [];

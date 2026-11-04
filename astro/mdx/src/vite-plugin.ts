@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm';
 import { SourceMapGenerator } from 'source-map';
 import { VFile } from 'vfile';
 import type { Plugin } from 'vite';
+import { generatedContentDir } from '../../../scripts/workspace-paths.mjs';
 
 export interface AstroMdxOptions {
   remarkPlugins?: any[];
@@ -149,7 +150,7 @@ export function vitePluginAstroMdx(options: AstroMdxOptions = {}): Plugin {
       // Skip content collection files - they are handled by getRenderModule
       if (
         (normalizedId.includes('/src/content/') ||
-          normalizedId.includes('/.generated/content/')) &&
+          normalizedId.startsWith(`${generatedContentDir()}/`)) &&
         normalizedId.endsWith('.mdx')
       ) {
         return undefined;

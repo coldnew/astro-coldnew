@@ -18,8 +18,9 @@ import { rehypeShiki } from './astro/mdx/src/rehype-shiki.ts';
 import { remarkAbsoluteAssetPaths } from './astro/mdx/src/remark-absolute-asset-paths.ts';
 import { remarkKnowledgeAlerts } from './astro/mdx/src/remark-knowledge-alerts.ts';
 import { remarkPageLinks } from './astro/mdx/src/remark-page-links.ts';
-import { vitePluginContentImages } from './astro/mdx/src/vite-plugin-content-images.ts';
 import { cmsDevServer } from './scripts/cms-dev-server.mjs';
+import { copyPublishedAssets } from './scripts/published-assets.mjs';
+import { generatedContentDir } from './scripts/workspace-paths.mjs';
 import { languages } from './src/shiki/index.ts';
 
 // Convert class to className for React compatibility
@@ -56,7 +57,7 @@ function rehypeClassToClassName() {
 const mdxOptions = {
   remarkPlugins: [
     remarkKnowledgeAlerts,
-    [remarkPageLinks, { root: './.generated/content/blog' }],
+    [remarkPageLinks, { root: `${generatedContentDir()}/blog` }],
     remarkAbsoluteAssetPaths,
   ],
   rehypePlugins: [
@@ -77,6 +78,7 @@ const mdxOptions = {
 
 export default defineConfig({
   site: 'https://coldnew.github.io',
+  outDir: process.env.BLOG_OUT_DIR || './dist',
   base: '/',
   experimental: {
     rustCompiler: true,
@@ -93,6 +95,10 @@ export default defineConfig({
     },
   },
   integrations: [
+    {
+      name: 'published-snapshot-assets',
+      hooks: { 'astro:build:done': ({ dir }) => copyPublishedAssets(dir) },
+    },
     {
       name: 'build-provenance',
       hooks: {
@@ -149,11 +155,7 @@ export default defineConfig({
     }),
   ],
   vite: {
-    plugins: [
-      tailwindcss(),
-      vitePluginContentImages({ contentDir: './.generated/content' }),
-      cmsDevServer(),
-    ],
+    plugins: [tailwindcss(), cmsDevServer()],
     optimizeDeps: {
       include: ['mermaid'],
     },
