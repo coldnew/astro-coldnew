@@ -87,3 +87,9 @@ rtk npm run astro -- check
 ```
 
 第一版以單人、本機使用為範圍。未加入多人協作、Notion database、任意 MDX 視覺區塊或每頁獨立發布快照。收藏、收件匣、圖片上傳等功能仍可繼續改善；保留檔案格式與既有公開網址是目前優先原則。
+
+### 文章標題與閱讀定位
+
+文章標題由 frontmatter 的 title 產生 H1；新文章正文請從 H2（`##`）開始，子章節依序使用 H3／H4。既有文章的 heading 與錨點保留，以維持外部連結相容性。目錄會標示目前章節，手機點選後收合；鍵盤可透過「跳至正文」跳過導覽。
+
+CI 與部署在 build 後共用 `npm run verify:release`。唯讀格式檢查使用 `npm run format:check`；首次執行瀏覽器驗證前需 `npx playwright install chromium`。靜態 `/build-info.json` 記錄來源 commit、工作目錄是否有變更及建置時間。

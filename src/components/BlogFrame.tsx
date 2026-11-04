@@ -21,9 +21,12 @@ export function BlogFrame({
 }: Props) {
   return (
     <div className={`blog-frame blog-frame-${kind}`}>
+      <a className="blog-skip-link" href="#main-content">
+        跳至正文
+      </a>
       <BlogNavigation navigation={navigation} pathname={pathname} />
       <BlogHeader pathname={pathname} />
-      <main className="docs-main">
+      <main id="main-content" tabIndex={-1} className="docs-main">
         <div
           className={
             kind === 'article'

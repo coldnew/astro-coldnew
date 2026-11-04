@@ -1,6 +1,6 @@
 import rss from '@astrojs/rss';
-import { articleSummary } from '../lib/article-content';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+import { articleSummary } from '../lib/article-content';
 import { getPublicPosts } from '../lib/public-posts';
 
 export async function GET(context: any) {

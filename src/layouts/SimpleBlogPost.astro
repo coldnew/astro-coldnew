@@ -4,11 +4,11 @@ import BaseHead from '../components/BaseHead.astro';
 import { BlogFrame } from '../components/BlogFrame';
 import ContinueReading from '../components/ContinueReading.astro';
 import FormattedDate from '../components/FormattedDate.astro';
+import { articleDates, articleSummary } from '../lib/article-content';
 import {
   buildBlogNavigation,
   getContinueReading,
 } from '../lib/blog-navigation';
-import { articleDates, articleSummary } from '../lib/article-content';
 import { getPublicPosts } from '../lib/public-posts';
 import '../styles/global.css';
 
