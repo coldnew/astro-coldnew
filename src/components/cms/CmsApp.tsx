@@ -1710,9 +1710,10 @@ export function CmsApp() {
             {publishingEnabled && selectedPath && (
               <button
                 className="cms-publish-trigger"
+                popoverTarget="note-page-settings"
+                popoverTargetAction="show"
                 type="button"
                 onClick={() => {
-                  pageSettingsRef.current?.showPopover();
                   const panel =
                     pageSettingsRef.current?.querySelector<HTMLDetailsElement>(
                       '.cms-publication-panel'
@@ -1727,7 +1728,7 @@ export function CmsApp() {
               type="button"
               aria-label="頁面設定"
               title="頁面設定"
-              onClick={() => pageSettingsRef.current?.showPopover()}
+              popoverTarget="note-page-settings"
             >
               <MoreHorizontal size={20} aria-hidden="true" />
             </button>
@@ -1830,10 +1831,7 @@ export function CmsApp() {
 
           <div className="cms-page-heading">
             <div className="cms-page-affordances">
-              <button
-                type="button"
-                onClick={() => pageSettingsRef.current?.showPopover()}
-              >
+              <button type="button" popoverTarget="note-page-settings">
                 <MoreHorizontal size={14} aria-hidden="true" /> 頁面資訊
               </button>
             </div>
@@ -1848,6 +1846,7 @@ export function CmsApp() {
           </div>
           <div
             ref={pageSettingsRef}
+            id="note-page-settings"
             popover="auto"
             role="dialog"
             className="cms-page-settings"
@@ -1858,7 +1857,8 @@ export function CmsApp() {
               <button
                 type="button"
                 aria-label="關閉頁面設定"
-                onClick={() => pageSettingsRef.current?.hidePopover()}
+                popoverTarget="note-page-settings"
+                popoverTargetAction="hide"
               >
                 <X size={16} aria-hidden="true" />
               </button>

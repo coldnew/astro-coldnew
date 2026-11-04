@@ -1065,7 +1065,7 @@
 .cms-workspace-home-link { border: 0; padding: 3px 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .cms-workspace-home-link:hover { text-decoration: underline; }
 .cms-topbar-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.cms-save-status { color: #aaa9a4; font-size: 10px; white-space: nowrap; }
+.cms-save-status { max-width: 160px; overflow: hidden; text-overflow: ellipsis; color: #aaa9a4; font-size: 10px; white-space: nowrap; }
 .cms-toolbar-actions, .cms-page-actions, .cms-tabs { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
 .cms-topbar :is(.cms-toolbar-actions, .cms-page-actions) :is(button, a) { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; padding: 5px; border: 0; border-radius: 4px; background: transparent; color: #787774; text-decoration: none; cursor: pointer; }
 .cms-topbar :is(button, a):hover { background: #f1f1ef; }
