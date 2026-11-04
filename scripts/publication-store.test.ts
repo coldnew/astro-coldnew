@@ -1,0 +1,170 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, expect, test } from 'vitest';
+import { createContentStore } from './content-store.mjs';
+import { exportBlog } from './export-blog.mjs';
+import { initializeWorkspace } from './init-workspace.mjs';
+import {
+  createPublicationStore,
+  publishedAssetPath,
+} from './publication-store.mjs';
+
+const roots: string[] = [];
+async function setup() {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'notes-publish-'));
+  roots.push(root);
+  const notesRoot = path.join(root, 'notes'),
+    publicationsRoot = path.join(root, 'publications'),
+    output = path.join(root, 'content');
+  await mkdir(notesRoot);
+  return {
+    notesRoot,
+    publicationsRoot,
+    output,
+    notes: createContentStore(notesRoot),
+    publications: createPublicationStore(publicationsRoot, { notesRoot }),
+  };
+}
+afterEach(async () => {
+  await Promise.all(
+    roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))
+  );
+});
+test('private edits and attachments do not change an exported snapshot until explicitly published', async () => {
+  const { notesRoot, publicationsRoot, output, notes, publications } =
+    await setup();
+  await writeFile(path.join(notesRoot, 'image.png'), 'image A');
+  const note = await notes.save({
+    path: 'note.mdx',
+    frontmatter: { title: 'A', secret: 'do not export' },
+    markdown: 'Version A ![image](image.png)',
+  });
+  expect((await publications.active()).length).toBe(0);
+  const published = await publications.publish(note, { slug: 'stable-url' });
+  const changed = await notes.save({
+    ...note,
+    frontmatter: { title: 'B' },
+    markdown: 'Version B ![image](image.png)',
+  });
+  await writeFile(path.join(notesRoot, 'image.png'), 'image B');
+  await exportBlog({ root: publicationsRoot, notesRoot, output });
+  const first = await readFile(
+    path.join(output, 'blog/stable-url.mdx'),
+    'utf8'
+  );
+  expect(first).toContain('Version A');
+  expect(first).not.toContain('Version B');
+  expect(first).not.toContain('secret');
+  expect(
+    await readFile(
+      path.join(
+        output,
+        'blog',
+        publishedAssetPath((await publications.active())[0].data.assets[0])
+      ),
+      'utf8'
+    )
+  ).toBe('image A');
+  expect((await publications.status(changed)).changed).toBe(true);
+  await publications.publish(
+    changed,
+    { title: 'Published B' },
+    published.publication.snapshot
+  );
+  await exportBlog({ root: publicationsRoot, notesRoot, output });
+  expect(
+    await readFile(path.join(output, 'blog/stable-url.mdx'), 'utf8')
+  ).toContain('Version B');
+  expect(
+    await readFile(
+      path.join(
+        output,
+        'blog',
+        publishedAssetPath((await publications.active())[0].data.assets[0])
+      ),
+      'utf8'
+    )
+  ).toBe('image B');
+});
+test('withdrawal removes export and exclusive assets, keeps note and immutable history', async () => {
+  const { notesRoot, publicationsRoot, output, notes, publications } =
+    await setup();
+  await writeFile(path.join(notesRoot, 'only.png'), 'image');
+  const note = await notes.save({
+    path: 'note.mdx',
+    frontmatter: { title: 'Note' },
+    markdown: '![image](only.png)',
+  });
+  const result = await publications.publish(note);
+  await publications.withdraw(note.id, result.publication.snapshot);
+  await exportBlog({ root: publicationsRoot, notesRoot, output });
+  await expect(
+    readFile(path.join(output, 'blog/note.mdx'))
+  ).rejects.toMatchObject({ code: 'ENOENT' });
+  await expect(
+    readFile(path.join(output, 'blog/only.png'))
+  ).rejects.toMatchObject({ code: 'ENOENT' });
+  expect((await notes.read(note.path)).markdown).toContain('only.png');
+  expect((await publications.snapshot(result.publication)).markdown).toContain(
+    'only.png'
+  );
+});
+test('rejects private page dependencies, stale edits, publication races and duplicate URLs', async () => {
+  const { notes, publications } = await setup();
+  const target = await notes.save({
+    path: 'target.mdx',
+    frontmatter: { title: 'Target' },
+    markdown: 'Private',
+  });
+  const source = await notes.save({
+    path: 'source.mdx',
+    frontmatter: { title: 'Source' },
+    markdown: `[target](page:${target.id})`,
+  });
+  await expect(publications.publish(source)).rejects.toThrow(
+    'without a published version'
+  );
+  const first = await publications.publish(target, { slug: 'target' });
+  await publications.publish(source);
+  await expect(publications.publish(target)).rejects.toMatchObject({
+    status: 409,
+  });
+  await notes.save({ ...target, markdown: 'Changed' });
+  await expect(
+    publications.publish(target, {}, first.publication.snapshot)
+  ).rejects.toMatchObject({ status: 409 });
+  const another = await notes.save({
+    path: 'another.mdx',
+    frontmatter: { title: 'Another' },
+  });
+  await expect(
+    publications.publish(another, { slug: 'target' })
+  ).rejects.toThrow('already in use');
+});
+test('migration preserves legacy URLs and private files, and never overwrites edits or re-publishes withdrawals', async () => {
+  const { notesRoot, publicationsRoot, notes, publications } = await setup();
+  const legacyRoot = `${notesRoot}-legacy`;
+  await mkdir(legacyRoot);
+  await writeFile(
+    path.join(legacyRoot, '使用-C++-測試.mdx'),
+    '---\ntitle: C++\npublished: true\nalias: [/old/path]\n---\nOriginal'
+  );
+  await writeFile(
+    path.join(legacyRoot, 'private.mdx'),
+    '---\ntitle: Private\npublished: false\n---\nSecret'
+  );
+  await initializeWorkspace({ legacyRoot, notesRoot, publicationsRoot });
+  const active = await publications.active();
+  expect(active).toHaveLength(1);
+  expect(active[0].exportPath).toBe('使用-C++-測試.mdx');
+  expect(active[0].url).toBe('/blog/使用-c-測試/');
+  expect(active[0].data.metadata.alias).toEqual(['/old/path']);
+  expect((await notes.read('private.mdx')).markdown).toContain('Secret');
+  const note = await notes.read('使用-C++-測試.mdx');
+  await notes.save({ ...note, markdown: 'Working version' });
+  await publications.withdraw(note.id, active[0].snapshot);
+  await initializeWorkspace({ legacyRoot, notesRoot, publicationsRoot });
+  expect((await notes.read(note.path)).markdown).toContain('Working version');
+  expect(await publications.active()).toHaveLength(0);
+});

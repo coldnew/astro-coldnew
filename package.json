@@ -3,9 +3,9 @@
   "type": "module",
   "version": "0.0.1",
   "scripts": {
-    "dev": "astro dev",
+    "dev": "node scripts/export-blog.mjs && astro dev",
     "dev:search": "npm run build && astro dev",
-    "build": "node scripts/publication-check.mjs && astro build",
+    "build": "node scripts/export-blog.mjs && node scripts/publication-check.mjs && astro build",
     "deploy": "bash ./scripts/deploy.sh",
     "preview": "astro preview",
     "astro": "astro",
@@ -21,7 +21,9 @@
     "format:check": "biome format .",
     "verify:release": "npm run verify:static && npm run verify:layout && npm run verify:navigation && npm run verify:reading",
     "verify:reading": "node scripts/verify-reading.mjs",
-    "verify:cms": "node scripts/verify-cms-knowledge.mjs"
+    "verify:cms": "node scripts/verify-cms-knowledge.mjs",
+    "notes:import": "node scripts/init-workspace.mjs",
+    "blog:export": "node scripts/export-blog.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",
@@ -53,6 +55,7 @@
     "astro-compress": "^2.4.1",
     "astro-pagefind": "^1.8.6",
     "es-module-lexer": "^2.0.0",
+    "github-slugger": "^2.0.0",
     "gray-matter": "^4.0.3",
     "html-to-jsx-transform": "^1.2.1",
     "lucide-react": "^1.8.0",
@@ -73,6 +76,7 @@
     "slate-react": "^0.120.0",
     "tailwindcss": "^4.2.4",
     "tslib": "^2.8.1",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "unified": "^11.0.5",
     "uniorg-parse": "^3.2.0",
@@ -85,7 +89,6 @@
     "pagefind": "^1.5.2",
     "playwright": "^1.59.1",
     "postcss": "^8.5.10",
-    "tsx": "^4.23.12",
     "vitest": "^4.1.5"
   }
 }

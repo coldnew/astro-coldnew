@@ -214,8 +214,10 @@ MDX 保持唯一正文來源；採用選定的 Markdown 擴充，不宣稱為嚴
 The primary product is a private notes system. Blog is a versioned export of selected pages. Tasks 35–39 follow this architectural work. See [architecture](notes-system-architecture.md).
 
 - [x] 40 Define workspace/publication/server boundaries and migration acceptance.
-- [ ] 41 Implement versioned publication snapshots, explicit manifest and export generation.
+- [x] 41 Implement versioned publication snapshots, explicit manifest and export generation.
 - [ ] 42 Migrate legacy notes/assets into a separate workspace without changing public URLs.
 - [ ] 43 Extract reusable workspace API and implement an independent notes server with built UI and private preview.
 - [ ] 44 Make the UI notes-first with explicit Blog publication controls and private editing after publication.
 - [ ] 45 Verify server, snapshot isolation, assets, withdrawal, migration and full static release; document operations.
+
+- 41: publication snapshots pin MDX and attachment bytes by digest. Explicit manifest membership controls export; note edits do not affect it. Tests cover stale note/publication revisions, private dependencies, stable URLs, withdrawal and migration idempotency.
