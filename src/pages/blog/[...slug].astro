@@ -88,6 +88,6 @@ const toc = headings.map((h) => ({
 }));
 ---
 
-<SimpleBlogPost {...post.data} toc={toc}>
+<SimpleBlogPost {...post.data} postId={post.id} toc={toc}>
 	<Content components={mdxComponents} />
 </SimpleBlogPost>

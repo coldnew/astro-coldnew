@@ -1,16 +1,18 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import BaseHead from '../components/BaseHead.astro';
-import { Docs } from '../components/Docs';
+import { BlogFrame } from '../components/BlogFrame';
 import FormattedDate from '../components/FormattedDate.astro';
-import { getContentDirectories, getSidebarTabs, source } from '../lib/source';
+import { getBlogNavigation } from '../lib/blog-source';
 import '../styles/global.css';
 
 type Props = CollectionEntry<'blog'>['data'] & {
+  postId: string;
   toc?: { id: string; title: string; depth: number; url: string }[];
 };
 
 const {
+  postId,
   title = '',
   description = '',
   date,
@@ -24,10 +26,8 @@ const {
 } = Astro.props;
 
 const updatedDate = frontmatterUpdatedDate ?? updated;
-const tree = source.getPageTree();
+const navigation = await getBlogNavigation(postId);
 const pathname = Astro.url.pathname;
-const sidebarTabs = getSidebarTabs();
-const contentSections = getContentDirectories();
 
 const getCategories = (value: string | string[] | undefined): string[] => {
   if (Array.isArray(value)) {
@@ -49,16 +49,7 @@ const primaryCategory = categories[0];
   </head>
 
   <body data-pagefind-filter={published ? 'published:true' : 'published:false'}>
-    <Docs 
-      tree={tree} 
-      pathname={pathname} 
-      page={{ toc }} 
-      disableBreadcrumb={true} 
-      disableFooter={true} 
-      sidebarTabs={sidebarTabs} 
-      contentSections={contentSections}
-      client:load
-    >
+    <BlogFrame navigation={navigation} pathname={pathname} toc={toc} kind="article" client:load>
       {heroImage && (
         <div class="mb-8">
           <img
@@ -101,7 +92,7 @@ const primaryCategory = categories[0];
       <div class="prose max-w-none" data-pagefind-body>
         <slot />
       </div>
-    </Docs>
+    </BlogFrame>
   </body>
   <script>
     import '../scripts/init-code-blocks';

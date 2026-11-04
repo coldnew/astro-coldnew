@@ -1,57 +1,9 @@
 ---
-import BaseHead from '../../components/BaseHead.astro';
-import { Docs } from '../../components/Docs';
-import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
+import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
 import { getPublicPosts } from '../../lib/public-posts';
-import {
-  getContentDirectories,
-  getSidebarTabs,
-  source,
-} from '../../lib/source';
-import '../../styles/global.css';
 
-const posts = (await getPublicPosts()).sort((a, b) => {
-  const aTime = a.data.date ? new Date(a.data.date).getTime() : 0;
-  const bTime = b.data.date ? new Date(b.data.date).getTime() : 0;
-  return bTime - aTime;
-});
-
-const tree = source.getPageTree();
-const pathname = Astro.url.pathname;
-const sidebarTabs = getSidebarTabs();
-const contentSections = getContentDirectories();
+const posts = (await getPublicPosts()).sort(
+  (a, b) => b.data.date.getTime() - a.data.date.getTime()
+);
 ---
-
-<!doctype html>
-<html lang="en" class="light">
-  <head>
-    <BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
-  </head>
-  <body>
-    <Docs tree={tree} pathname={pathname} sidebarTabs={sidebarTabs} contentSections={contentSections} client:only="react">
-      <div class="prose max-w-none">
-        <h1>Blog Posts</h1>
-        <div class="grid gap-4 not-prose">
-          {
-            posts.map((post) => (
-              <a
-                href={`/blog/${post.id}/`}
-                class="block rounded-lg border border-fd-border bg-fd-card p-4 hover:border-fd-primary transition-colors"
-              >
-                <h2 class="text-lg font-semibold text-fd-foreground">
-                  {post.data.title}
-                </h2>
-                <p class="text-sm text-fd-muted-foreground mt-1">
-                  {post.data.description}
-                </p>
-              </a>
-            ))
-          }
-        </div>
-      </div>
-    </Docs>
-    <script>
-      import '../../scripts/init-code-blocks';
-    </script>
-  </body>
-</html>
+<SimpleBlogLayout title="所有文章 - coldnew's blog" description="瀏覽所有公開文章" posts={posts} />

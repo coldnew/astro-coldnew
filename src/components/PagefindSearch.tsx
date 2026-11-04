@@ -177,7 +177,7 @@ export function PagefindSearchDialog({
             ref={inputRef}
             value={search}
             onChange={(event) => handleSearchChange(event.currentTarget.value)}
-            placeholder="Search documentation..."
+            placeholder="搜尋文章…"
             className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-fd-muted-foreground"
           />
           <button
@@ -192,7 +192,7 @@ export function PagefindSearchDialog({
         <div className="max-h-[28rem] overflow-y-auto p-2">
           {isLoading ? (
             <p className="px-3 py-8 text-center text-sm text-fd-muted-foreground">
-              Searching...
+              搜尋中…
             </p>
           ) : visibleItems.length > 0 ? (
             visibleItems.map((item) => (
@@ -212,7 +212,7 @@ export function PagefindSearchDialog({
             ))
           ) : (
             <p className="px-3 py-8 text-center text-sm text-fd-muted-foreground">
-              No results found.
+              沒有找到符合的文章。
             </p>
           )}
         </div>

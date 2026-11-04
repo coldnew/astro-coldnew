@@ -1,7 +1,9 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import BaseHead from '../components/BaseHead.astro';
+import { BlogFrame } from '../components/BlogFrame';
 import Pagination from '../components/Pagination.astro';
+import { getBlogNavigation } from '../lib/blog-source';
 import '../styles/global.css';
 import '../styles/simple-blog.css';
 
@@ -35,26 +37,7 @@ const getCategories = (value: string | string[] | undefined): string[] => {
   return typeof value === 'string' && value.length > 0 ? [value] : [];
 };
 
-// Compute stats from passed posts
-const categorySet = new Set<string>();
-const tagSet = new Set<string>();
-
-posts.forEach((post) => {
-  const tags = post.data.tags;
-  for (const category of getCategories(post.data.category)) {
-    categorySet.add(category);
-  }
-  if (tags && Array.isArray(tags)) {
-    for (const tag of tags) tagSet.add(tag);
-  }
-});
-
-const stats = {
-  posts: posts.length,
-  categories: categorySet.size,
-  tags: tagSet.size,
-};
-
+const navigation = await getBlogNavigation();
 const formatDate = (date?: Date) =>
   date ? date.toISOString().split('T')[0] : '';
 
@@ -102,79 +85,7 @@ function getExcerpt(post: CollectionEntry<'blog'>): string {
     <BaseHead title={title} description={description} />
   </head>
   <body>
-    <!-- Sidebar Toggle Button (fixed bottom-right) -->
-    <div class="sidebar-toggle" id="sidebar-toggle" role="button" aria-label="Toggle sidebar">
-      <span class="sidebar-toggle-line"></span>
-      <span class="sidebar-toggle-line"></span>
-      <span class="sidebar-toggle-line"></span>
-    </div>
-
-    <!-- Sidebar Panel (fixed right, dark) -->
-    <aside class="sidebar" id="sidebar" aria-label="Site sidebar">
-      <div class="sidebar-inner">
-        <div class="site-author">
-          <img
-            class="site-author-image"
-            src="https://www.gravatar.com/avatar/bda0c97c8dca6eb45824d1b83f477ad9"
-            alt="Yen-Chin, Lee"
-          />
-          <p class="site-author-name">Yen-Chin, Lee</p>
-        </div>
-
-        <nav class="site-state">
-          <div class="site-state-item">
-            <a href="/archives">
-              <span class="site-state-item-count">{stats.posts}</span>
-              <span class="site-state-item-name">文章</span>
-            </a>
-          </div>
-          <div class="site-state-item">
-            <a href="/categories">
-              <span class="site-state-item-count">{stats.categories}</span>
-              <span class="site-state-item-name">分類</span>
-            </a>
-          </div>
-          <div class="site-state-item">
-            <a href="/tags">
-              <span class="site-state-item-count">{stats.tags}</span>
-              <span class="site-state-item-name">標籤</span>
-            </a>
-          </div>
-        </nav>
-
-        <div class="sidebar-links">
-          <a href="/rss.xml">RSS</a>
-          <a href="https://github.com/coldnew" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a href="https://www.linkedin.com/in/coldnew/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-        </div>
-      </div>
-    </aside>
-
-    <!-- Site Container -->
-    <div class="site-container">
-      <!-- Header -->
-      <header class="site-header">
-        <div class="header-inner">
-          <h1 class="site-meta">
-            <span class="logo-line-before"><i></i></span>
-            <a href="/" class="brand">coldnew's blog</a>
-            <span class="logo-line-after"><i></i></span>
-          </h1>
-          <nav class="site-nav" aria-label="Main navigation">
-            <ul class="menu">
-              <li><a href="/">首頁</a></li>
-              <li><a href="/categories">分類</a></li>
-              <li><a href="/archives">歸檔</a></li>
-              <li><a href="/tags">標籤</a></li>
-              <li><a href="/search">搜尋</a></li>
-            </ul>
-          </nav>
-        </div>
-      </header>
-
-      <!-- Main Content -->
-      <main class="site-main">
-        <div class="main-inner">
+    <BlogFrame navigation={navigation} pathname={Astro.url.pathname} client:load>
           <slot />
 
           <!-- Blog Posts List -->
@@ -227,37 +138,6 @@ function getExcerpt(post: CollectionEntry<'blog'>): string {
           {showStats && totalPages > 1 && (
             <Pagination currentPage={currentPage} totalPages={totalPages} baseUrl="/" />
           )}
-        </div>
-      </main>
-
-      <!-- Footer -->
-      <footer class="site-footer">
-        <div class="footer-inner">
-          <p>
-            Copyright &copy; 2012 - {new Date().getFullYear()} Yen-Chin, Lee &middot;
-            Powered by{' '}
-            <a href="https://github.com/coldnew/hexo-renderer-org" target="_blank" rel="noopener noreferrer">
-              coldnew/hexo-renderer-org
-            </a>
-          </p>
-        </div>
-      </footer>
-    </div>
-
-    <script>
-      const toggle = document.getElementById('sidebar-toggle');
-      const sidebar = document.getElementById('sidebar');
-      if (toggle && sidebar) {
-        toggle.addEventListener('click', () => {
-          sidebar.classList.toggle('open');
-        });
-        // Close sidebar when clicking outside
-        document.addEventListener('click', (e) => {
-          if (!sidebar.contains(e.target as Node) && !toggle.contains(e.target as Node)) {
-            sidebar.classList.remove('open');
-          }
-        });
-      }
-    </script>
+    </BlogFrame>
   </body>
 </html>

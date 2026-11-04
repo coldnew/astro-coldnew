@@ -91,6 +91,7 @@ export default defineConfig({
       react: '19',
       include: [
         '**/Docs.tsx',
+        '**/BlogFrame.tsx',
         '**/PagefindSearch*',
         '**/icons*',
         '**/cms/*.tsx',
