@@ -232,21 +232,24 @@ function SidebarTabs({
 }
 
 function TocLinks({ items }: { items: TocItem[] }) {
+  const baseDepth = Math.min(...items.map((item) => item.depth));
   return (
-    <ul className="grid gap-2 border-l border-fd-border pl-3">
-      {items.map((item) => (
-        <li
-          key={item.id}
-          style={{ paddingLeft: Math.max(0, item.depth - 2) * 12 }}
-        >
-          <a
-            href={item.url}
-            className="block leading-5 text-fd-muted-foreground transition-colors [overflow-wrap:anywhere] hover:text-fd-foreground"
+    <ul className="docs-toc-list">
+      {items.map((item) => {
+        const level = item.depth - baseDepth;
+        return (
+          <li
+            key={item.id}
+            data-heading-level={item.depth}
+            data-toc-level={level}
+            style={{ paddingInlineStart: Math.min(level, 3) * 12 }}
           >
-            {item.title}
-          </a>
-        </li>
-      ))}
+            <a href={item.url} className="docs-toc-link">
+              {item.title}
+            </a>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -271,11 +274,9 @@ function Toc({
   return (
     <nav
       aria-label="文章目錄"
-      className="docs-toc sticky top-14 max-h-[calc(100vh-3.5rem)] shrink-0 overflow-y-auto text-sm"
+      className="docs-toc sticky top-14 max-h-[calc(100vh-3.5rem)] shrink-0 overflow-y-auto"
     >
-      <p className="mb-3 border-l border-fd-border pl-3 font-medium text-fd-muted-foreground">
-        本頁目錄
-      </p>
+      <p className="docs-toc-title">本頁目錄</p>
       <TocLinks items={items} />
     </nav>
   );

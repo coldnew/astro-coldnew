@@ -45,6 +45,7 @@ try {
   const articles = [
     '使用-omniroute-建置自己的-llm-gateway',
     'hackernews-上面的優質網站整理',
+    '在-emacs-下使用-mu4e-收發郵件',
   ];
   for (const slug of articles) {
     for (const width of [390, 1024, 1200, 1600]) {
@@ -78,6 +79,22 @@ try {
           const toc = document.querySelector('.docs-toc-compact');
           return Boolean(toc && getComputedStyle(toc).display !== 'none');
         })(),
+        tocTypography: [
+          ...document.querySelectorAll('.docs-toc-list > li'),
+        ].map((item) => {
+          const link = item.querySelector('a');
+          const heading = document.getElementById(
+            decodeURIComponent(new URL(link.href).hash.slice(1))
+          );
+          return {
+            level: Number(item.getAttribute('data-toc-level')),
+            headingLevel: Number(item.getAttribute('data-heading-level')),
+            actualHeadingLevel: Number(heading?.tagName.slice(1)),
+            fontSize: parseFloat(getComputedStyle(link).fontSize),
+            fontWeight: getComputedStyle(link).fontWeight,
+            indent: parseFloat(getComputedStyle(item).paddingInlineStart),
+          };
+        }),
         tocLinksValid: [
           ...document.querySelectorAll('.docs-toc a, .docs-toc-compact a'),
         ].every((link) =>
@@ -138,6 +155,32 @@ try {
           `Missing compact TOC at ${width}px`
         );
         assert.ok(layout.tocLinksValid, 'TOC contains broken heading anchors');
+        const baseLevel = Math.min(
+          ...layout.tocTypography.map((item) => item.actualHeadingLevel)
+        );
+        for (const item of layout.tocTypography) {
+          assert.equal(
+            item.headingLevel,
+            item.actualHeadingLevel,
+            'TOC depth differs from rendered heading'
+          );
+          assert.equal(
+            item.level,
+            item.actualHeadingLevel - baseLevel,
+            'TOC root must use the shallowest article heading'
+          );
+          assert.equal(
+            item.fontSize,
+            item.level === 0 ? 14 : item.level === 1 ? 13 : 12,
+            'TOC font does not reflect heading hierarchy'
+          );
+          assert.equal(item.fontWeight, item.level === 0 ? '500' : '400');
+          assert.equal(
+            item.indent,
+            Math.min(item.level, 3) * 12,
+            'TOC indentation must follow heading hierarchy'
+          );
+        }
         if (width < 1024) {
           await page.locator('.docs-toc-compact summary').click();
           await page.locator('.docs-toc-compact a').first().click();
