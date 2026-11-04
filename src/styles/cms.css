@@ -1188,6 +1188,9 @@
 
 /* Workspace identity and page placement remain separate from publication. */
 .cms-workspace-switcher { padding: 0 12px 12px; color: #787774; font-size: 12px; }
+.cms-workspace-home-link { border: 0; padding: 4px 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.cms-workspace-home-link:hover { text-decoration: underline; }
+@media (max-width: 1023px) { .cms-workspace-home-link { min-height: 44px; } }
 .cms-workspace-switcher > label { display: block; margin: 0 8px 6px; color: #91918e; font-size: 11px; }
 .cms-workspace-switcher select { width: 100%; min-width: 0; min-height: 36px; border: 1px solid #e3e2de; border-radius: 6px; padding: 6px 8px; background: #fff; color: #37352f; font: inherit; }
 .cms-workspace-switcher summary { padding: 10px 8px; cursor: pointer; }

@@ -1570,8 +1570,16 @@ export function CmsApp() {
             ☰
           </button>
           <span>
-            {currentWorkspace?.name} <span aria-hidden="true"> / </span>{' '}
-            {form.title || '首頁'}
+            <button
+              type="button"
+              className="cms-workspace-home-link"
+              aria-label="工作區首頁"
+              disabled={saving}
+              onClick={() => switchWorkspace(workspaceId)}
+            >
+              {currentWorkspace?.name}
+            </button>
+            <span aria-hidden="true"> / </span> {form.title || '首頁'}
           </span>
           <span className="cms-private-label">僅限自己</span>
         </div>
@@ -1596,6 +1604,11 @@ export function CmsApp() {
               建立筆記
             </button>
             <h2>最近編輯</h2>
+            {!posts.some((page) => !page.deletedAt) && (
+              <p>
+                這個工作區還沒有筆記。可建立新筆記，或從其他工作區移入頁面。
+              </p>
+            )}
             {[...posts]
               .filter((page) => !page.deletedAt)
               .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
