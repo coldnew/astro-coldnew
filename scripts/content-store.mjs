@@ -106,6 +106,7 @@ export function createContentStore(root) {
           const data = post.frontmatter;
           posts.push({
             ...post,
+            favorite: data.favorite === true,
             title: data.title || post.routeId,
             description: data.description || '',
             date: data.date ?? null,

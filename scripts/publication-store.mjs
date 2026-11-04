@@ -204,8 +204,18 @@ export function createPublicationStore(root, { notesRoot }) {
     return JSON.parse(raw);
   }
   async function status(page) {
-    const entry = (await manifest()).entries[page.id];
-    if (!entry) return { publication: null, changed: false };
+    const state = await manifest();
+    const entry = state.entries[page.id];
+    if (!entry) {
+      const previous = state.withdrawn?.[page.id];
+      return {
+        publication: null,
+        changed: false,
+        previousPublication: previous
+          ? { ...previous, metadata: (await snapshot(previous)).metadata }
+          : null,
+      };
+    }
     const saved = await snapshot(entry);
     return {
       publication: { ...entry, metadata: saved.metadata },
@@ -232,8 +242,8 @@ export function createPublicationStore(root, { notesRoot }) {
       if (latest.frontmatter.deletedAt)
         throw new ContentError('Restore the note before publishing.');
       const current = await manifest();
-      const previous = current.entries[page.id];
-      checkExpected(previous, expected);
+      const previous = current.entries[page.id] ?? current.withdrawn?.[page.id];
+      checkExpected(current.entries[page.id], expected);
       const exportPath =
         previous?.exportPath ??
         settings.exportPath ??
@@ -264,22 +274,17 @@ export function createPublicationStore(root, { notesRoot }) {
           throw new ContentError(
             `Blog links to a note without a published version: ${linked}`
           );
-      const metadata = Object.fromEntries(
-        fields
-          .filter(
-            (field) =>
-              (settings[field] ??
-                previous?.metadata?.[field] ??
-                page.frontmatter[field]) != null
-          )
-          .map((field) => [field, settings[field] ?? page.frontmatter[field]])
-      );
-      // Explicit publication settings are carried by the previous snapshot, not private note metadata.
-      if (previous) {
-        const old = await snapshot(previous);
-        for (const field of fields)
-          if (!(field in settings) && field in old.metadata)
-            metadata[field] = old.metadata[field];
+      const previousMetadata = previous
+        ? (await snapshot(previous)).metadata
+        : {};
+      const metadata = {};
+      for (const field of fields) {
+        const value = Object.hasOwn(settings, field)
+          ? settings[field]
+          : Object.hasOwn(previousMetadata, field)
+            ? previousMetadata[field]
+            : page.frontmatter[field];
+        if (value != null && value !== '') metadata[field] = value;
       }
       metadata.title = String(
         metadata.title || page.frontmatter.title || ''
@@ -322,6 +327,7 @@ export function createPublicationStore(root, { notesRoot }) {
         url: `/blog/${slug}/`,
       };
       current.entries[page.id] = entry;
+      if (current.withdrawn) delete current.withdrawn[page.id];
       await atomicJson(manifestFile, current);
       return status(page);
     });
@@ -330,6 +336,10 @@ export function createPublicationStore(root, { notesRoot }) {
     return serial(async () => {
       const current = await manifest();
       checkExpected(current.entries[pageId], expected);
+      if (current.entries[pageId]) {
+        current.withdrawn ??= {};
+        current.withdrawn[pageId] = current.entries[pageId];
+      }
       delete current.entries[pageId];
       await atomicJson(manifestFile, current);
       return { publication: null, changed: false };

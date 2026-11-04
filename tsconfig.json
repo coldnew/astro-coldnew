@@ -1,8 +1,19 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "include": [".astro/types.d.ts", "src/**/*", "astro.config.*", "**/*.astro"],
-  "exclude": ["dist", "ref"],
+  "include": [
+    ".astro/types.d.ts",
+    "src/**/*",
+    "astro.config.*",
+    "**/*.astro",
+    "scripts/notes-server.ts",
+    "scripts/workspace-preview.tsx"
+  ],
+  "exclude": [
+    "dist",
+    "ref"
+  ],
   "compilerOptions": {
-    "strictNullChecks": true
+    "strictNullChecks": true,
+    "jsx": "react-jsx"
   }
 }

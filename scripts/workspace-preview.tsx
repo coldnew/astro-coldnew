@@ -1,0 +1,85 @@
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { evaluate } from '@mdx-js/mdx';
+import * as runtime from 'react/jsx-runtime';
+import { renderToStaticMarkup } from 'react-dom/server';
+import rehypeSlug from 'rehype-slug';
+import remarkGfm from 'remark-gfm';
+import { visit } from 'unist-util-visit';
+import { rehypeCodeFigure } from '../astro/mdx/src/rehype-code-figure';
+import { rehypeMermaid } from '../astro/mdx/src/rehype-mermaid';
+import { rehypeShiki } from '../astro/mdx/src/rehype-shiki';
+import { remarkKnowledgeAlerts } from '../astro/mdx/src/remark-knowledge-alerts';
+import mdxComponents from '../src/mdx-components';
+
+export async function renderWorkspacePreview(
+  page: any,
+  { root }: any,
+  assets: { css: string[]; script: string }
+) {
+  function workspaceReferences() {
+    return (tree: any) => {
+      const rewrite = (url: string) => {
+        if (url.startsWith('page:'))
+          return `/preview?page=${encodeURIComponent(url.slice(5))}`;
+        if (/^(?:[a-z]+:|\/|#)/i.test(url)) return url;
+        const [file, suffix = ''] = url.split(/(?=[?#])/);
+        const relative = path.posix.normalize(
+          path.posix.join(
+            path.posix.dirname(page.path),
+            decodeURIComponent(file)
+          )
+        );
+        return `/api/workspace/assets?path=${encodeURIComponent(relative)}${suffix.startsWith('#') ? suffix : ''}`;
+      };
+      visit(tree, ['image', 'link', 'definition'], (node: any) => {
+        node.url = rewrite(node.url);
+      });
+      visit(tree, ['mdxJsxFlowElement', 'mdxJsxTextElement'], (node: any) => {
+        for (const attribute of node.attributes)
+          if (
+            ['src', 'href', 'poster'].includes(attribute.name) &&
+            typeof attribute.value === 'string'
+          )
+            attribute.value = rewrite(attribute.value);
+      });
+    };
+  }
+  const { default: Content } = await evaluate(page.markdown, {
+    ...runtime,
+    baseUrl: pathToFileURL(path.join(root, page.path)),
+    format: page.path.endsWith('.md') ? 'md' : 'mdx',
+    remarkPlugins: [remarkGfm, remarkKnowledgeAlerts, workspaceReferences],
+    rehypePlugins: [rehypeSlug, rehypeMermaid, rehypeShiki, rehypeCodeFigure],
+  });
+  return (
+    '<!doctype html>' +
+    renderToStaticMarkup(
+      <html lang="zh-TW" className="light">
+        <head>
+          <meta charSet="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <meta name="robots" content="noindex,nofollow" />
+          <title>{page.frontmatter.title || '筆記預覽'}</title>
+          {assets.css.map((href) => (
+            <link key={href} rel="stylesheet" href={href} />
+          ))}
+          <style>
+            {
+              'body{margin:0;padding:24px;background:white}main{max-width:800px;margin:auto}img,video,iframe{max-width:100%}pre{overflow:auto}a{overflow-wrap:anywhere}'
+            }
+          </style>
+        </head>
+        <body>
+          <main>
+            <h1>{page.frontmatter.title}</h1>
+            <article className="prose max-w-none">
+              <Content components={mdxComponents} />
+            </article>
+          </main>
+          <script type="module" src={assets.script} />
+        </body>
+      </html>
+    )
+  );
+}

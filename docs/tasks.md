@@ -216,10 +216,12 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 40 Define workspace/publication/server boundaries and migration acceptance.
 - [x] 41 Implement versioned publication snapshots, explicit manifest and export generation.
 - [x] 42 Migrate legacy notes/assets into a separate workspace without changing public URLs.
-- [ ] 43 Extract reusable workspace API and implement an independent notes server with built UI and private preview.
+- [x] 43 Extract reusable workspace API and implement an independent notes server with built UI and private preview.
 - [ ] 44 Make the UI notes-first with explicit Blog publication controls and private editing after publication.
 - [ ] 45 Verify server, snapshot isolation, assets, withdrawal, migration and full static release; document operations.
 
 - 41: publication snapshots pin MDX and attachment bytes by digest. Explicit manifest membership controls export; note edits do not affect it. Tests cover stale note/publication revisions, private dependencies, stable URLs, withdrawal and migration idempotency.
 
 - 42: migrated all 38 legacy documents/assets into ignored workspace/pages without overwriting existing files. Seeded 34 explicit publication snapshots, retaining filenames, aliases and canonical Astro slugs. Astro now reads only .generated/content rebuilt from the manifest; 124-page Blog build passes. Snapshot attachment references are rewritten to digest URLs, so shared attachments can retain different published versions.
+
+- 43: reusable workspace API now serves both the Astro compatibility entry and a standalone Node/tsx server. Built Yoopta UI is served from dist-notes; private MDX previews and attachment routes work without Astro dev or Vite. The default private store is workspace/pages and can be configured independently.

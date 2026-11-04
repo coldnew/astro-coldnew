@@ -1,0 +1,453 @@
+import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { ContentError, createContentStore } from './content-store.mjs';
+import { createPublicationStore, pageLinks } from './publication-store.mjs';
+import { pagesDir, publicationDir } from './workspace-paths.mjs';
+
+export function createWorkspaceApi({
+  root = pagesDir(),
+  publicationsRoot = publicationDir(),
+  htmlProvider,
+  serveRoot = false,
+  renderPreview,
+} = {}) {
+  const BLOG_DIR = path.resolve(root);
+  const SUPPORTED_EXTENSIONS = new Set(['.md', '.mdx']);
+  const SUPPORTED_IMAGE_TYPES = new Map([
+    ['image/png', '.png'],
+    ['image/jpeg', '.jpg'],
+    ['image/gif', '.gif'],
+    ['image/webp', '.webp'],
+    ['image/avif', '.avif'],
+    ['image/svg+xml', '.svg'],
+  ]);
+  const SUPPORTED_IMAGE_EXTENSIONS = new Set(SUPPORTED_IMAGE_TYPES.values());
+  const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
+
+  function sendJson(res, status, payload) {
+    res.statusCode = status;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify(payload));
+  }
+
+  function sendHtml(res, status, html) {
+    res.statusCode = status;
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.end(html);
+  }
+
+  function sendNotFound(res) {
+    sendJson(res, 404, { error: 'Not found' });
+  }
+
+  function getCmsHtml() {
+    return `<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>筆記工作區</title>
+    <script type="module">
+      import RefreshRuntime from '/@react-refresh';
+      RefreshRuntime.injectIntoGlobalHook(window);
+      window.$RefreshReg$ = () => {};
+      window.$RefreshSig$ = () => (type) => type;
+      window.__vite_plugin_react_preamble_installed__ = true;
+    </script>
+  </head>
+  <body class="cms-page">
+    <div id="cms-root">
+      <div class="cms-loading">
+        <strong>載入筆記工作區…</strong>
+      </div>
+    </div>
+    <script type="module" src="/src/components/cms/client.tsx"></script>
+  </body>
+</html>`;
+  }
+
+  function getRequestBody(req) {
+    return new Promise((resolve, reject) => {
+      let body = '';
+      req.setEncoding('utf8');
+      req.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > 18 * 1024 * 1024) {
+          reject(new Error('Request too large'));
+          req.destroy();
+        }
+      });
+      req.on('end', () => resolve(body));
+      req.on('error', reject);
+    });
+  }
+
+  function normalizePostPath(value) {
+    if (typeof value !== 'string' || value.length === 0) {
+      throw new Error('Missing post path');
+    }
+
+    const decoded = decodeURIComponent(value);
+    if (path.isAbsolute(decoded) || decoded.includes('\0')) {
+      throw new Error('Invalid post path');
+    }
+
+    const normalized = path.normalize(decoded);
+    if (
+      normalized.startsWith('..') ||
+      normalized.includes(`${path.sep}..${path.sep}`)
+    ) {
+      throw new Error('Invalid post path');
+    }
+
+    const ext = path.extname(normalized);
+    if (!SUPPORTED_EXTENSIONS.has(ext)) {
+      throw new Error('Post path must end with .md or .mdx');
+    }
+
+    return normalized;
+  }
+
+  function resolvePostPath(value) {
+    const relativePath = normalizePostPath(value);
+    const fullPath = path.resolve(BLOG_DIR, relativePath);
+
+    if (!fullPath.startsWith(`${BLOG_DIR}${path.sep}`)) {
+      throw new Error('Post path escapes blog content directory');
+    }
+
+    return { relativePath, fullPath };
+  }
+
+  function slugifyFileName(value) {
+    return value
+      .trim()
+      .toLowerCase()
+      .replace(/[\\/:*?"<>|]+/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+  }
+
+  function sanitizeAssetFileName(value, fallbackExt) {
+    const parsed = path.parse(value || '');
+    const base =
+      slugifyFileName(parsed.name || 'image')
+        .replace(/\.+/g, '-')
+        .slice(0, 80) || 'image';
+    const ext = parsed.ext.toLowerCase() || fallbackExt;
+    return `${base}${ext}`;
+  }
+
+  function normalizeAssetUrlPart(value) {
+    return value.split(path.sep).join('/');
+  }
+
+  const store = createContentStore(BLOG_DIR);
+  const publications = createPublicationStore(publicationsRoot, {
+    notesRoot: BLOG_DIR,
+  });
+  const detail = (post) => ({
+    ...post,
+    previewUrl: `/preview?page=${encodeURIComponent(post.id)}`,
+  });
+  const walkPosts = async () => {
+    const manifest = await publications.manifest();
+    return (await store.list()).map((post) => ({
+      ...detail(post),
+      published: Boolean(manifest.entries[post.id]),
+    }));
+  };
+  const readPost = async (value) => detail(await store.read(value));
+  const savePost = async (payload) => detail(await store.save(payload));
+
+  async function fileExists(filePath) {
+    try {
+      await stat(filePath);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function getUniqueAssetPath(directory, fileName) {
+    const parsed = path.parse(fileName);
+    let candidate = fileName;
+    let index = 2;
+
+    while (await fileExists(path.join(directory, candidate))) {
+      candidate = `${parsed.name}-${index}${parsed.ext}`;
+      index += 1;
+    }
+
+    return candidate;
+  }
+
+  function getAssetLocation(payload) {
+    const rawPostPath =
+      typeof payload.postPath === 'string' && payload.postPath.length > 0
+        ? payload.postPath
+        : `${slugifyFileName(payload.slug || payload.title || 'untitled')}.mdx`;
+    const { relativePath } = resolvePostPath(rawPostPath);
+    const ext = path.extname(relativePath);
+    const postDir = path.dirname(relativePath);
+    const postBase = path.basename(relativePath, ext);
+
+    if (postBase === 'index') {
+      return {
+        assetDir: path.resolve(BLOG_DIR, postDir),
+        markdownPrefix: postDir === '.' ? '' : '',
+      };
+    }
+
+    return {
+      assetDir: path.resolve(BLOG_DIR, postDir, postBase),
+      markdownPrefix:
+        postDir === '.'
+          ? `${normalizeAssetUrlPart(postBase)}/`
+          : `${normalizeAssetUrlPart(postBase)}/`,
+    };
+  }
+
+  async function uploadImage(payload) {
+    const mimeType =
+      typeof payload.mimeType === 'string' ? payload.mimeType : '';
+    const fileExt = path.extname(String(payload.fileName ?? '')).toLowerCase();
+    const fallbackExt =
+      SUPPORTED_IMAGE_TYPES.get(mimeType) ||
+      (SUPPORTED_IMAGE_EXTENSIONS.has(fileExt) ? fileExt : '');
+    if (!fallbackExt) {
+      throw new Error('Only image uploads are supported');
+    }
+
+    const base64 = typeof payload.data === 'string' ? payload.data : '';
+    const buffer = Buffer.from(base64, 'base64');
+    if (buffer.byteLength === 0) {
+      throw new Error('Missing upload data');
+    }
+    if (buffer.byteLength > MAX_UPLOAD_BYTES) {
+      throw new Error('Image is larger than 12MB');
+    }
+
+    const { assetDir, markdownPrefix } = getAssetLocation(payload);
+    if (!assetDir.startsWith(`${BLOG_DIR}${path.sep}`)) {
+      throw new Error('Upload path escapes blog content directory');
+    }
+
+    await mkdir(assetDir, { recursive: true });
+    const cleanName = sanitizeAssetFileName(payload.fileName, fallbackExt);
+    const fileName = await getUniqueAssetPath(assetDir, cleanName);
+    const fullPath = path.join(assetDir, fileName);
+    await writeFile(fullPath, buffer);
+
+    return {
+      fileName,
+      url: `${markdownPrefix}${fileName}`,
+      path: path.relative(BLOG_DIR, fullPath).split(path.sep).join('/'),
+    };
+  }
+
+  const handle = async (req, res, next) => {
+    if (!req.url) {
+      next();
+      return;
+    }
+
+    const url = new URL(req.url, 'http://localhost');
+    const aliases = {
+      '/api/workspace/pages': '/api/cms/posts',
+      '/api/workspace/page': '/api/cms/post',
+    };
+    url.pathname =
+      aliases[url.pathname] ||
+      url.pathname.replace(/^\/api\/workspace\//, '/api/cms/');
+    if (url.pathname.startsWith('/api/cms/') && req.method !== 'GET') {
+      const origin = req.headers.origin;
+      if (
+        origin &&
+        origin !== `http://${req.headers.host}` &&
+        origin !== `https://${req.headers.host}`
+      ) {
+        sendJson(res, 403, {
+          error: 'Cross-origin writes are not allowed',
+        });
+        return;
+      }
+    }
+
+    try {
+      if (url.pathname === '/api/cms/publication' && req.method === 'GET') {
+        sendJson(
+          res,
+          200,
+          await publications.status(
+            await store.read(url.searchParams.get('path'))
+          )
+        );
+        return;
+      }
+      if (
+        ['/api/cms/publish', '/api/cms/unpublish'].includes(url.pathname) &&
+        req.method === 'POST'
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        const page = await store.read(payload.path);
+        if (page.revision !== payload.revision)
+          throw new ContentError(
+            'Note changed. Reload before publishing.',
+            409
+          );
+        const result = url.pathname.endsWith('/unpublish')
+          ? await publications.withdraw(page.id, payload.publicationRevision)
+          : await publications.publish(
+              page,
+              payload.settings || {},
+              payload.publicationRevision
+            );
+        sendJson(res, 200, result);
+        return;
+      }
+      if (
+        url.pathname === '/preview' &&
+        req.method === 'GET' &&
+        renderPreview
+      ) {
+        const pageId = url.searchParams.get('page');
+        const summary = (await store.list()).find((page) => page.id === pageId);
+        if (!summary) throw new ContentError('Page not found', 404);
+        sendHtml(
+          res,
+          200,
+          await renderPreview(await store.read(summary.path), {
+            store,
+            root: BLOG_DIR,
+          })
+        );
+        return;
+      }
+      if (url.pathname === '/api/cms/assets' && req.method === 'GET') {
+        const root = await realpath(BLOG_DIR);
+        const target = path.resolve(root, url.searchParams.get('path') || '');
+        if (
+          !target.startsWith(`${root}${path.sep}`) ||
+          (await realpath(target)) !== target ||
+          /\.mdx?$/.test(target)
+        )
+          throw new ContentError('Invalid attachment', 403);
+        const mime = {
+          '.png': 'image/png',
+          '.jpg': 'image/jpeg',
+          '.jpeg': 'image/jpeg',
+          '.gif': 'image/gif',
+          '.svg': 'image/svg+xml',
+          '.webp': 'image/webp',
+          '.avif': 'image/avif',
+          '.mp4': 'video/mp4',
+          '.webm': 'video/webm',
+          '.pdf': 'application/pdf',
+        };
+        res.setHeader(
+          'Content-Type',
+          mime[path.extname(target).toLowerCase()] || 'application/octet-stream'
+        );
+        res.end(await readFile(target));
+        return;
+      }
+      if (
+        (['/cms', '/cms/', '/app', '/app/'].includes(url.pathname) ||
+          (serveRoot && url.pathname === '/')) &&
+        req.method === 'GET'
+      ) {
+        const html = await htmlProvider();
+        sendHtml(res, 200, html);
+        return;
+      }
+
+      if (
+        url.pathname === '/api/cms/publication-check' &&
+        req.method === 'GET'
+      ) {
+        const active = await publications.active();
+        const ids = new Set(active.map((entry) => entry.pageId));
+        const issues = [];
+        for (const entry of active)
+          for (const id of pageLinks(entry.data.markdown))
+            if (!ids.has(id))
+              issues.push(`${entry.exportPath}: unpublished link ${id}`);
+        sendJson(res, 200, {
+          publicCount: active.length,
+          privateCount: (await store.list()).filter((page) => !ids.has(page.id))
+            .length,
+          issues,
+        });
+        return;
+      }
+
+      if (url.pathname === '/api/cms/posts' && req.method === 'GET') {
+        sendJson(res, 200, { posts: await walkPosts() });
+        return;
+      }
+
+      if (url.pathname === '/api/cms/post' && req.method === 'GET') {
+        const postPath = url.searchParams.get('path');
+        if (!postPath) {
+          sendJson(res, 400, { error: 'Missing path query parameter' });
+          return;
+        }
+        sendJson(res, 200, { post: await readPost(postPath) });
+        return;
+      }
+
+      if (url.pathname === '/api/cms/post' && req.method === 'POST') {
+        const body = await getRequestBody(req);
+        const payload = body ? JSON.parse(body) : {};
+        sendJson(res, 200, { post: await savePost(payload) });
+        // Content watchers update public previews without reloading the workspace.
+        return;
+      }
+
+      if (
+        ['/api/cms/trash', '/api/cms/restore'].includes(url.pathname) &&
+        req.method === 'POST'
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        const post = url.pathname.endsWith('/restore')
+          ? await store.restore(payload)
+          : await store.trash(payload);
+        if (url.pathname.endsWith('/trash')) {
+          const state = await publications.status(post);
+          if (state.publication)
+            await publications.withdraw(post.id, state.publication.snapshot);
+        }
+        sendJson(res, 200, { post: detail(post) });
+        return;
+      }
+
+      if (url.pathname === '/api/cms/move' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, { post: await store.move(payload) });
+        return;
+      }
+
+      if (url.pathname === '/api/cms/upload' && req.method === 'POST') {
+        const body = await getRequestBody(req);
+        const payload = body ? JSON.parse(body) : {};
+        sendJson(res, 200, { image: await uploadImage(payload) });
+        return;
+      }
+
+      if (url.pathname.startsWith('/api/cms/')) {
+        sendNotFound(res);
+        return;
+      }
+    } catch (error) {
+      sendJson(res, error.status ?? 500, {
+        error: error instanceof Error ? error.message : 'CMS request failed',
+      });
+      return;
+    }
+
+    next();
+  };
+  return { handle, store, publications, html: getCmsHtml };
+}

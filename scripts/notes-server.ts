@@ -1,0 +1,69 @@
+import { mkdir, readFile, realpath } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import path from 'node:path';
+import { createWorkspaceApi } from './workspace-api.mjs';
+import { pagesDir, publicationDir } from './workspace-paths.mjs';
+import { renderWorkspacePreview } from './workspace-preview';
+
+const root = path.resolve('dist-notes');
+await mkdir(pagesDir(), { recursive: true });
+const manifest = JSON.parse(
+  await readFile(path.join(root, '.vite/manifest.json'), 'utf8')
+);
+const preview = manifest['notes/preview.ts'];
+if (!preview)
+  throw new Error('Run npm run notes:build before starting the notes server');
+const api = createWorkspaceApi({
+  root: pagesDir(),
+  publicationsRoot: publicationDir(),
+  serveRoot: true,
+  htmlProvider: () => readFile(path.join(root, 'notes/index.html'), 'utf8'),
+  renderPreview: (page: any, context: any) =>
+    renderWorkspacePreview(page, context, {
+      css: (preview.css || []).map((file: string) => `/${file}`),
+      script: `/${preview.file}`,
+    }),
+});
+const mime: Record<string, string> = {
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
+  '.html': 'text/html',
+};
+const server = createServer((req, res) => {
+  void api.handle(req, res, async () => {
+    try {
+      const pathname = decodeURIComponent(
+        new URL(req.url || '/', 'http://localhost').pathname
+      );
+      const file = path.resolve(root, `.${pathname}`);
+      if (
+        !file.startsWith(`${root}${path.sep}`) ||
+        (await realpath(file)) !== file
+      ) {
+        res.writeHead(404).end();
+        return;
+      }
+      res.setHeader(
+        'Content-Type',
+        mime[path.extname(file)] || 'application/octet-stream'
+      );
+      res.end(await readFile(file));
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+});
+const port = Number(process.env.NOTES_PORT || 4324);
+server.listen(port, '127.0.0.1', () =>
+  console.log(
+    `Notes server: http://127.0.0.1:${(server.address() as any).port} (workspace: ${pagesDir()})`
+  )
+);
+for (const signal of ['SIGINT', 'SIGTERM'] as const)
+  process.on(signal, () => server.close(() => process.exit(0)));

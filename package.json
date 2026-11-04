@@ -21,9 +21,12 @@
     "format:check": "biome format .",
     "verify:release": "npm run verify:static && npm run verify:layout && npm run verify:navigation && npm run verify:reading",
     "verify:reading": "node scripts/verify-reading.mjs",
-    "verify:cms": "node scripts/verify-cms-knowledge.mjs",
+    "verify:cms": "npm run notes:build && node scripts/verify-cms-knowledge.mjs",
     "notes:import": "node scripts/init-workspace.mjs",
-    "blog:export": "node scripts/export-blog.mjs"
+    "blog:export": "node scripts/export-blog.mjs",
+    "notes:build": "vite build --config vite.notes.config.ts",
+    "notes:start": "tsx scripts/notes-server.ts",
+    "notes": "npm run notes:build && npm run notes:start"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",
