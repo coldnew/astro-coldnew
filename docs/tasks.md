@@ -244,3 +244,19 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 49 將三種模式／九種寬度與側欄行為加入瀏覽器回歸驗證，確認手機表單與桌面／平板畫面並提交。
 
 - 49：verify:cms 通過原有 auto-save／undo／redo／來源復原／私人預覽，以及 320、390、600、768、900、1023、1024、1280、1440px 的編輯／分割／預覽共 27 個情境；驗證實際區塊可見性與尺寸，不依賴被 overflow 隱藏的整頁寬度。手機抽屜焦點循環、Escape、遮罩關閉、桌面切換解除 scroll lock 皆通過。人工瀏覽器檢查 320px 展開表單無溢位、390px 視覺編輯與預覽、667×375 橫向抽屜及 1024px 平板。Astro check 0 errors／0 warnings（5 hints），變更檔案 lint 與 format:check 通過。
+
+## Workspace 為核心，Blog 為可發布的 workspace
+
+- [x] 50 定義 workspace／頁面／公開快照的責任與相容策略。
+- [ ] 51 實作 workspace registry、頁面歸屬、範圍查詢及 revision 保護的跨 workspace 移動。
+- [ ] 52 加入 workspace 切換、建立、獨立首頁／頁面樹／搜尋；發布操作只在支援發布的 workspace 出現。
+- [ ] 53 驗證隔離、移動、網址與快照穩定、私人預設及 RWD，更新文件。
+
+### 決策
+
+- Workspace 是單人筆記系統的內容範圍，不是帳號或權限邊界。頁面保有全域 ID，附件與 MDX 路徑不隨 workspace 移動。
+- 私人 registry 位於 `workspace/workspaces.json`；頁面 frontmatter 的 `workspaceId` 記錄歸屬。舊頁面未填時相容歸入 Blog，新頁面明確指定所在 workspace。
+- 預設提供個人筆記及 Blog，可建立其他筆記 workspace。Blog 具有 `publication: "blog"`，對應現有單一靜態網站。多網站輸出不在這次範圍。
+- 頁面樹、排序、搜尋、收藏與垃圾桶以 workspace 為範圍；page:ID 仍可跨 workspace 引用，發布時仍須有公開快照。
+- 發布快照獨立於 workspace 歸屬。移入 Blog 不自動發布；移出仍保留既有公開版本與網址，可明確撤下。只有 Blog workspace 能建立／更新 Blog 快照。
+- 父子頁面不能跨 workspace；本階段跨 workspace 移動以單頁為單位，有子頁面需先整理，避免多檔寫入造成半完成的樹。
