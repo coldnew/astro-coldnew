@@ -1,4 +1,5 @@
 import rss from '@astrojs/rss';
+import { articleSummary } from '../lib/article-content';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 import { getPublicPosts } from '../lib/public-posts';
 
@@ -17,7 +18,7 @@ export async function GET(context: any) {
     site: context.site || 'https://coldnew.github.io',
     items: posts.map((post) => ({
       title: post.data.title ?? 'Untitled',
-      description: post.data.description,
+      description: articleSummary(post.data, post.body),
       pubDate: post.data.date,
       link: `/blog/${post.id}/`,
     })),

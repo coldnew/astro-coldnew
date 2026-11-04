@@ -8,18 +8,19 @@ import {
   buildBlogNavigation,
   getContinueReading,
 } from '../lib/blog-navigation';
+import { articleDates, articleSummary } from '../lib/article-content';
 import { getPublicPosts } from '../lib/public-posts';
 import '../styles/global.css';
 
 type Props = CollectionEntry<'blog'>['data'] & {
   postId: string;
+  body?: string;
   toc?: { id: string; title: string; depth: number; url: string }[];
 };
 
 const {
   postId,
   title = '',
-  description = '',
   date,
   updatedDate: frontmatterUpdatedDate,
   updated,
@@ -30,7 +31,9 @@ const {
   category,
 } = Astro.props;
 
-const updatedDate = frontmatterUpdatedDate ?? updated;
+const dates = articleDates({ date, updatedDate: frontmatterUpdatedDate, updated });
+const updatedDate = dates.modified ? new Date(dates.modified) : undefined;
+const summary = articleSummary(Astro.props, Astro.props.body);
 const publicPosts = await getPublicPosts();
 const navigation = buildBlogNavigation(publicPosts, postId);
 const reading = getContinueReading(publicPosts, postId);
@@ -51,7 +54,7 @@ const primaryCategory = categories[0];
 
 <html lang="zh-TW" class="light">
   <head>
-    <BaseHead title={title} description={description} />
+    <BaseHead title={title} description={summary} image={heroImage} article={dates} />
     {!published && <meta name="robots" content="noindex, nofollow" />}
   </head>
 
@@ -70,7 +73,7 @@ const primaryCategory = categories[0];
       )}
       <h1 data-pagefind-meta="title" class="mb-3 text-[1.75rem] font-semibold leading-tight">{title}</h1>
       <div class="mb-6 flex flex-wrap gap-x-3 gap-y-1 text-sm text-fd-muted-foreground">
-        <FormattedDate date={date} />
+        發表於 <FormattedDate date={date} />
         {updatedDate && (
           <span>
             (更新於 <FormattedDate date={updatedDate} />)
