@@ -173,3 +173,7 @@
 - 28：31 個測試通過；Astro check 0 errors／0 warnings（5 hints）；lint 0 errors（11 個既有 warnings），唯讀 format:check 通過。production build 124 頁成功。
 - verify:release 全部通過：4 篇私人文件與 CMS API 排除、三篇文章 12 個視窗尺寸與側欄覆蓋版面、53 個站內連結及手機鍵盤搜尋、文章 metadata／JSON-LD、直接捲動章節追蹤、短視窗長 TOC 自動定位、手機點選收合／錨點、跳至正文與 build-info。
 - 閱讀驗收修正：沿用全站 scroll-padding-top，避免額外 scroll-margin 疊加導致點選錨點與目前章節不一致；URL hash 驗證依瀏覽器編碼正規化。既有文章正文與錨點沒有修改。沒有執行遠端部署；CI 工作流程已更新，本機已執行相同檢查，尚未觸發遠端 CI。
+
+## Yoopta／MDX 可行性研究
+
+- [x] 29 查核 Yoopta 6.0.5、官方擴充文件與現有 MDX；建立 [Yoopta／MDX 設計研究](yoopta-mdx-design.md)。38 篇 MDX AST 解析成功，記憶體 fixture 確認巢狀 JSX／props／來源範圍可辨識。此步只提交研究，尚未實作 adapter 或修改編輯器。
