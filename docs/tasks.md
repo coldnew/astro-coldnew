@@ -162,10 +162,14 @@
 - [x] 25 統一 MDX 摘要與發表／更新日期，修正文章分享資訊。
 - [x] 26 CI／部署共用靜態驗證、唯讀格式檢查與來源版本資訊。
 - [x] 27 TOC 目前章節、目錄自動定位、手機收合與跳至正文；保留舊錨點。
-- [ ] 28 production 與瀏覽器驗收，記錄結果。
+- [x] 28 production 與瀏覽器驗收，記錄結果。
 
 - 25：使用 MDX AST 摘要保留 inline code、排除程式區塊與表達式；首頁／文章共用日期規則。文章加入 heroImage、article metadata 與安全序列化 BlogPosting；RSS 共用摘要。31 個測試通過、Astro check 無錯誤。
 
 - 26：CI 使用唯讀 format:check 並安裝 Chromium，與部署共用 verify:release；部署驗證發生在同步產物之前。每次建置生成 build-info.json（來源 commit、dirty、建置時間）；未執行遠端部署。閱讀驗證腳本於 27–28 補齊。
 
 - 27：TOC 依閱讀位置標示 aria-current，長目錄只捲動目錄容器；手機點選後收合並保留原生錨點導覽。加入跳至正文、標題避開手機頁首與新文章 H2 起始規範。既有文章內容／錨點未修改。
+
+- 28：31 個測試通過；Astro check 0 errors／0 warnings（5 hints）；lint 0 errors（11 個既有 warnings），唯讀 format:check 通過。production build 124 頁成功。
+- verify:release 全部通過：4 篇私人文件與 CMS API 排除、三篇文章 12 個視窗尺寸與側欄覆蓋版面、53 個站內連結及手機鍵盤搜尋、文章 metadata／JSON-LD、直接捲動章節追蹤、短視窗長 TOC 自動定位、手機點選收合／錨點、跳至正文與 build-info。
+- 閱讀驗收修正：沿用全站 scroll-padding-top，避免額外 scroll-margin 疊加導致點選錨點與目前章節不一致；URL hash 驗證依瀏覽器編碼正規化。既有文章正文與錨點沒有修改。沒有執行遠端部署；CI 工作流程已更新，本機已執行相同檢查，尚未觸發遠端 CI。

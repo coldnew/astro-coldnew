@@ -56,6 +56,32 @@ try {
         ?.getAttribute('href') === hash,
     href
   );
+  // Change the reading position without clicking the TOC.
+  const nextHref = await links.nth(7).getAttribute('href');
+  await page.evaluate(
+    (hash) => document.getElementById(hash.slice(1)).scrollIntoView(),
+    nextHref
+  );
+  await page.waitForFunction(
+    (hash) =>
+      document
+        .querySelector('.docs-toc [aria-current="location"]')
+        ?.getAttribute('href') === hash,
+    nextHref
+  );
+  await page.setViewportSize({ width: 1200, height: 420 });
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight)
+  );
+  await page.waitForFunction(() => {
+    const nav = document.querySelector('.docs-toc');
+    const links = nav.querySelectorAll('a');
+    const current = nav.querySelector('[aria-current="location"]');
+    if (current !== links[links.length - 1]) return false;
+    const box = nav.getBoundingClientRect();
+    const link = current.getBoundingClientRect();
+    return link.top >= box.top && link.bottom <= box.bottom;
+  });
   const before = await page.evaluate(() => window.scrollY);
   await page.evaluate(() => window.scrollBy(0, 5));
   await page.waitForTimeout(100);

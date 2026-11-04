@@ -295,6 +295,4 @@
 .blog-skip-link { position: fixed; top: 8px; left: 64px; z-index: 100; transform: translateY(-160%); padding: 10px 16px; background: white; color: #234562; border: 2px solid #527da8; border-radius: 4px; }
 .blog-skip-link:focus { transform: translateY(0); }
 .docs-toc-link[aria-current="location"] { color: var(--color-fd-primary); text-decoration: underline; text-underline-offset: 3px; }
-#main-content { scroll-margin-top: 80px; }
 
-.blog-frame-article .prose :is(h1,h2,h3,h4,h5,h6)[id] { scroll-margin-top: 80px; }
