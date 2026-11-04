@@ -25,8 +25,12 @@ const processor = unified()
   .use(remarkGfm)
   .use(remarkMdx)
   .use(remarkStringify);
-export function parseKnowledge(source: string): Root {
-  return processor.parse(source);
+const markdownParser = unified().use(remarkParse).use(remarkGfm);
+export function parseKnowledge(
+  source: string,
+  format: 'md' | 'mdx' = 'mdx'
+): Root {
+  return (format === 'md' ? markdownParser : processor).parse(source);
 }
 export function printKnowledge(children: RootContent[]): string {
   return processor.stringify({ type: 'root', children });

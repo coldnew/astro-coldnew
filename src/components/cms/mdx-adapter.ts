@@ -26,6 +26,7 @@ type Original = {
   fingerprint: string;
 };
 export type MdxSession = {
+  format: 'md' | 'mdx';
   originals: Map<string, Original>;
   trailing: string;
   empty: string;
@@ -196,8 +197,8 @@ function fingerprint(block: YooptaBlockData) {
     (key, value) => (['id', 'nodeType'].includes(key) ? undefined : value)
   );
 }
-export function loadMdx(source: string) {
-  const tree = parseKnowledge(source);
+export function loadMdx(source: string, format: 'md' | 'mdx' = 'mdx') {
+  const tree = parseKnowledge(source, format);
   const allowJsx = !tree.children.some((node) => node.type === 'mdxjsEsm');
   const originals = new Map<string, Original>();
   const value: YooptaContentValue = {};
@@ -237,6 +238,7 @@ export function loadMdx(source: string) {
   return {
     value,
     session: {
+      format,
       originals,
       trailing: source.slice(end),
       empty: source,
@@ -322,7 +324,7 @@ export function saveMdx(
     previousOrder = original?.order ?? -2;
   }
   output += session.trailing;
-  if (validate) parseKnowledge(output); // Invalid local source never replaces the last valid document.
+  if (validate) parseKnowledge(output, session.format); // Invalid local source never replaces the last valid document.
   return output;
 }
 

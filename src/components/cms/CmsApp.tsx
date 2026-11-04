@@ -15,6 +15,7 @@ import Paragraph from '@yoopta/paragraph';
 import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
+import { withBlockHistory } from './block-history';
 import { KnowledgeCallout, KnowledgeSource } from './KnowledgePlugins';
 import { loadMdx, type MdxSession, saveMdx } from './mdx-adapter';
 import { type PageMove, PageTree } from './PageTree';
@@ -158,7 +159,7 @@ const PLUGINS = applyTheme([
   Link,
   KnowledgeCallout,
   KnowledgeSource,
-]);
+]).map(withBlockHistory);
 
 const MARKS = [Bold, Italic, Strike, CodeMark];
 
@@ -590,11 +591,16 @@ export function CmsApp() {
   const loadIntoEditor = (body: string) => {
     try {
       syncingEditor.current = true;
-      const { value, session } = loadMdx(body);
+      const { value, session } = loadMdx(
+        body,
+        selectedPath.endsWith('.md') ? 'md' : 'mdx'
+      );
       mdxSession.current = session;
       visualInvalid.current = false;
       setSyntaxError('');
-      editor.setEditorValue(value);
+      editor.withoutSavingHistory(() => editor.setEditorValue(value));
+      editor.historyStack.undos = [];
+      editor.historyStack.redos = [];
 
       setStatus('Loaded into Yoopta');
       return true;
@@ -780,7 +786,10 @@ export function CmsApp() {
         const value = JSON.parse(recovery);
         setMarkdown(value.markdown);
         try {
-          parseKnowledge(value.markdown);
+          parseKnowledge(
+            value.markdown,
+            value.selectedPath?.endsWith('.md') ? 'md' : 'mdx'
+          );
           visualInvalid.current = false;
           setSyntaxError('');
         } catch (err) {
@@ -811,7 +820,7 @@ export function CmsApp() {
     setMarkdown(value);
     setDirty(true);
     try {
-      parseKnowledge(value);
+      parseKnowledge(value, selectedPath.endsWith('.md') ? 'md' : 'mdx');
       visualInvalid.current = false;
       setSyntaxError('');
     } catch (err) {
@@ -1001,7 +1010,11 @@ export function CmsApp() {
   const handleYooptaKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target =
       event.target instanceof HTMLElement ? event.target : undefined;
-    if (!target?.closest('.yoopta-editor')) return;
+    if (
+      !target?.closest('.yoopta-editor') ||
+      target.closest('input, textarea, select, [contenteditable="false"]')
+    )
+      return;
 
     if (yooptaSlash.open) {
       if (event.key === 'ArrowDown') {

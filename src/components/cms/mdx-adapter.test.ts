@@ -104,3 +104,9 @@ test('hard line breaks survive paragraph edits', () => {
   (Object.values(value)[0].value[0] as any).children[0].text = 'Changed';
   expect(saveMdx(value, session)).toMatch(/Changed(?:\\| {2})\nSecond/);
 });
+
+test('legacy Markdown comments and literal braces are preserved without MDX validation', () => {
+  const source = '<!-- keep -->\n\nLiteral { brace.\n';
+  const { value, session } = loadMdx(source, 'md');
+  expect(saveMdx(value, session)).toBe(source);
+});
