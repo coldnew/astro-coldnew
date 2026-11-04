@@ -1,11 +1,12 @@
-# 單人筆記系統：Blog 是發布出口
+# 單人筆記系統：Blog 是具有發布能力的 workspace
 
-筆記系統是主要產品；Blog 是選定頁面、選定版本的靜態輸出。單人使用，不加入多人協作或 CRDT。
+筆記系統管理多個 workspace；Blog 是其中一個具有發布能力的 workspace，其選定頁面、選定版本可輸出為靜態網站。單人使用，不加入多人協作或 CRDT。
 
 ## 資料與責任
 
-- Workspace：MDX 頁面、穩定 ID、父頁面、排序、標籤與附件。新頁面不會因 metadata 缺省而公開。
-- Editor：Yoopta 與 MDX adapter。一般儲存只更新 Workspace。
+- Workspace：以穩定 ID、名稱與發布能力定義內容範圍，各自有首頁、頁面樹、搜尋、收藏與垃圾桶。這不是帳號或權限邊界。
+- Page：全域穩定 ID、workspaceId、MDX 正文、父頁面、排序、標籤與附件。父子頁面須在相同 workspace；私人 page:ID 連結可跨 workspace。新頁面不會因 metadata 缺省而公開。
+- Editor：Yoopta 與 MDX adapter。一般儲存只更新 Page。
 - Publication：獨立的 Blog 設定、來源 revision、不可變正文／附件快照與 active manifest。
 - Exporter：只讀 active manifest，生成 Astro 可用的內容與附件，不讀取目前筆記正文。
 - Astro：只消費生成內容，產出 Blog、RSS、搜尋與 sitemap。
@@ -20,11 +21,21 @@
 
 `.generated/content/blog` 是可重建的 Astro 輸入，禁止手動編輯。原本 `src/content/blog` 留作一次性遷移來源，不再是日常筆記儲存位置。
 
+## Workspace 歸屬與相容性
+
+預設提供 `personal`（個人筆記）及 `blog`（Blog），可建立其他筆記 workspace。定義在私人 `workspace/workspaces.json`，未建立 registry 時使用相同的內建預設；建立自訂 workspace 後原子保存。Blog 定義的 `publication: "blog"` 對應現有靜態輸出目標，本階段沒有多網站建置。
+
+頁面 frontmatter 的 `workspaceId` 記錄歸屬，不以資料夾位置分類。既有未填的文件相容歸入 Blog，以保留原本頁面樹，首次儲存才寫入明確歸屬；新筆記使用目前 workspace，API 未指定的新根頁預設個人筆記。資料不需搬動或重寫。
+
+跨 workspace 移動是 revision 保護的明確操作，保留 ID、正文、檔名、相對附件與公開快照，並重設父頁面及排序。本階段以單頁為單位，有子頁面時需先移動子頁面，避免多檔寫入出現部分完成；一般儲存不能繞過這個操作。
+
+移入 Blog 不會發布；移出也不會自動撤下已發布版本。公開版本與網址獨立存在，需明確撤下後重建／部署才從網站移除。移出的頁面不能更新公開版本，移回 Blog 後才可更新。
+
 ## 單人 server
 
 筆記 API／儲存核心不依賴 Vite。正式筆記 server 提供已建置的 Yoopta UI、筆記 API、私人附件及筆記預覽。Astro dev 僅是 Blog 開發工具，並可重用同一核心作相容入口。
 
-UI 以頁面、頁面樹、搜尋、收藏、最近編輯及垃圾桶為主；Blog metadata 與發布動作放在獨立面板。筆記預覽與 Blog 輸出預覽分開。
+UI 先選擇 workspace，再進入其首頁、頁面樹、搜尋、收藏、最近編輯及垃圾桶。一般筆記 workspace 不顯示 Blog 操作；Blog workspace 的頁面才提供建立／更新發布版本。移出但仍有公開快照的頁面保留撤下入口。筆記預覽與 Blog 輸出預覽分開。
 
 ## 發布邊界
 
@@ -42,3 +53,5 @@ UI 以頁面、頁面樹、搜尋、收藏、最近編輯及垃圾桶為主；Bl
 4. 明確更新發布版本後才輸出 B；附件也遵守相同版本邊界。
 5. 撤下文章不刪除筆記，重建不再輸出其頁面、RSS、索引及獨佔附件。
 6. 修改標題、移動頁面及遷移保留既有 Blog 網址；錯誤 revision 不覆蓋新內容。
+7. 切換 workspace 後樹、搜尋與最近頁面只顯示目前範圍；一般 workspace 不出現發布表單。
+8. 建立 workspace 不發布文件，跨 workspace 移動不改變附件、ID、公開快照及網址。

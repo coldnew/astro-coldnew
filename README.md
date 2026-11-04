@@ -1,6 +1,6 @@
 # 單人 MDX 筆記系統與靜態 Blog
 
-主要產品是私人筆記系統：Yoopta 提供編輯介面，MDX 保存正文。Blog 是明確選定的發布快照；儲存筆記不會改變公開版本。既有 Markdown 保持相容，Org-mode 不再維護。
+主要產品是管理多個 workspace 的私人筆記系統：Yoopta 提供編輯介面，MDX 保存正文。Blog 是其中一個具有靜態發布能力的 workspace，公開網站使用明確選定的快照；儲存筆記不會改變公開版本。既有 Markdown 保持相容，Org-mode 不再維護。
 
 ## 開始使用
 
@@ -23,9 +23,19 @@ rtk npm run notes
 
 `workspace/` 預設被 Git 忽略，請自行備份私人筆記與附件；目前沒有完整的私人修訂歷史。公開快照有獨立歷史，不能取代私人備份。
 
+## 工作區
+
+側欄可切換「個人筆記」、「Blog」或建立自己的 workspace。每個 workspace 有自己的首頁、最近頁面、搜尋、頁面樹、收藏與垃圾桶；私人連結仍可跨 workspace 引用。
+
+既有文件未填 `workspaceId` 時保留在 Blog，原始檔案不需重寫。新筆記歸屬目前 workspace，API 未指定的新根頁預設「個人筆記」。一般 workspace 不顯示 Blog 發布表單，Blog workspace 內也可以有私人草稿與參考資料。
+
+在「筆記屬性 → 移動到工作區」可移動已儲存的頁面，保留 ID、正文、檔案與附件路徑。父頁面與排序重設；有子頁面時需先移動子頁面。移入 Blog 不自動發布，移出也不自動撤下公開快照；移出的已發布頁面保留撤下入口，更新版本則需先移回 Blog。
+
+Workspace 是單人整理範圍，不是帳號／權限邊界。私人 registry 在 `workspace/workspaces.json`，請與筆記一起備份。本階段支援多個筆記 workspace、一個 Blog 發布目標，未加入多網站建置。
+
 ## 明確發布與部署
 
-在筆記的 Blog 面板設定公開標題、網址與其他公開資訊，再按「建立 Blog 發布版本」。往後編輯筆記仍是私人草稿，只有按「更新 Blog 發布版本」才替換快照。公開網址首次確定後保持穩定；公開 metadata 與私人筆記資訊分開。
+在 Blog workspace 的筆記發布面板設定公開標題、網址與其他公開資訊，再按「建立 Blog 發布版本」。往後編輯筆記仍是私人草稿，只有按「更新 Blog 發布版本」才替換快照。公開網址首次確定後保持穩定；公開 metadata 與私人筆記資訊分開。
 
 發布會固定整頁 MDX 與直接引用附件的位元組。子頁面不會自動發布；指向未發布頁面的 `page:` 連結會阻擋發布。`published: true` frontmatter 不具發布權限，也沒有自動隱藏私人區塊的功能，請確認整頁內容可公開。
 
@@ -61,6 +71,7 @@ seriesLabel: CMake 專案的建立
 
 ## 專案結構與設定
 
+- `workspace/workspaces.json`：workspace 定義，未自訂時使用內建個人筆記／Blog。
 - `workspace/pages/`：私人 MDX、附件與垃圾桶，Git 忽略。
 - `publications/blog/`：追蹤於 Git 的公開 manifest、不可變快照及附件。
 - `.generated/content/`：由有效公開快照重建的 Astro 輸入。

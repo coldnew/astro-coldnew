@@ -109,7 +109,10 @@ try {
     );
   };
   await page.goto(origin);
-  await page.getByRole('heading', { name: '我的筆記', exact: true }).waitFor();
+  await page
+    .locator('.cms-workspace-home h1')
+    .filter({ hasText: '個人筆記' })
+    .waitFor();
   assert.equal(await page.locator('script[src*="@vite"]').count(), 0);
   await page.getByRole('button', { name: '建立筆記', exact: true }).click();
   await page.getByLabel('筆記標題', { exact: true }).fill('Private note title');
@@ -125,6 +128,62 @@ try {
     0,
     'Saving a note must never publish'
   );
+  assert.equal(
+    await page.locator('.cms-publication-panel').count(),
+    0,
+    'Personal workspace has no Blog form'
+  );
+  assert.equal(note.workspaceId, 'personal');
+  const stableId = note.id;
+  await page.locator('.cms-workspace-switcher summary').click();
+  await page.getByLabel('新工作區名稱', { exact: true }).fill('研究專案');
+  await page.getByRole('button', { name: '建立工作區', exact: true }).click();
+  await page
+    .locator('.cms-workspace-home h1')
+    .filter({ hasText: '研究專案' })
+    .waitFor();
+  assert.equal(
+    await page.locator('.cms-tree-page').count(),
+    0,
+    'Project tree is independent'
+  );
+  await page.getByLabel('Search posts', { exact: true }).fill(publicA);
+  assert.equal(
+    await page.locator('.cms-tree-page').count(),
+    0,
+    'Search stays in workspace'
+  );
+  await page.getByLabel('切換工作區', { exact: true }).selectOption('personal');
+  await page.locator('.cms-recent-page').first().click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector('.cms-note-title')?.value === 'Private note title'
+  );
+  await page
+    .locator('.cms-metadata > summary')
+    .filter({ hasText: '筆記屬性' })
+    .click();
+  const transfer = async (workspaceId) => {
+    await page
+      .getByLabel('移動到工作區', { exact: true })
+      .selectOption(workspaceId);
+    await page.getByRole('button', { name: '移動此頁', exact: true }).click();
+    await page.waitForFunction(
+      (id) => document.querySelector('#notes-workspace')?.value === id,
+      workspaceId
+    );
+    await page
+      .getByText('已移動工作區；公開版本保持不變', { exact: true })
+      .waitFor();
+  };
+  await transfer('blog');
+  assert.equal((await list())[0].id, stableId);
+  assert.equal(
+    (await publications.active()).length,
+    0,
+    'Moving into Blog does not publish'
+  );
+  await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
   await page.locator('.cms-publication-panel summary').click();
   await page
     .getByLabel('Blog slug', { exact: true })
@@ -144,6 +203,25 @@ try {
     );
   };
   const [first] = await waitPublication((active) => active.length === 1);
+  await transfer('personal');
+  assert.equal(
+    await page
+      .getByRole('button', { name: '更新 Blog 發布版本', exact: true })
+      .count(),
+    0
+  );
+  assert(
+    await page
+      .getByRole('button', { name: '從下次 Blog 匯出撤下', exact: true })
+      .isVisible()
+  );
+  assert.equal(
+    (await publications.active())[0].snapshot,
+    first.snapshot,
+    'Workspace transfer preserves snapshot'
+  );
+  await transfer('blog');
+
   await source.fill(`## Content\n\n${privateB}\n\n![image](picture.svg)\n`);
   await page
     .getByLabel('筆記標題', { exact: true })
@@ -308,7 +386,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    'Standalone notes: creation, private drafts, immutable attachments, isolated Astro/RSS/Pagefind build, explicit update, private dependencies, withdrawal and stable re-publication OK'
+    'Standalone notes: creation, private drafts, immutable attachments, isolated Astro/RSS/Pagefind build, explicit update, private dependencies, withdrawal and stable re-publication, workspace creation/scoped search and page transfers OK'
   );
 } finally {
   await preview?.close();
