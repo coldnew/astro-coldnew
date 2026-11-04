@@ -183,9 +183,11 @@
 MDX remains the source of truth; selected Markdown extensions are not strict OKF. See [syntax contract](mdx-knowledge-syntax.md).
 
 - [x] 30 Define syntax and preservation contract.
-- [ ] 31 Implement lossless AST adapter and local raw-source blocks.
+- [x] 31 Implement lossless AST adapter and local raw-source blocks.
 - [ ] 32 Render Markdown alerts through the production pipeline.
 - [ ] 33 Integrate Yoopta Callout, Mermaid, source blocks and page links.
 - [ ] 34 Verify corpus round trips, autosave, reload, undo/redo and production.
 
 Later: nested Tabs/Cards editing, dynamic props forms and public OKF export.
+
+- 31: AST adapter passes all 38 existing MDX no-op round trips, CRLF/local-edit preservation, unknown JSX/props, code metadata, both Callout syntaxes, invalid-source rejection, and reorder/duplicate/delete tests. Total 75 tests pass.

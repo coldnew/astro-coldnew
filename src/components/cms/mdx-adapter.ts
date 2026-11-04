@@ -1,0 +1,322 @@
+import type {
+  SlateElement,
+  YooptaBlockData,
+  YooptaContentValue,
+} from '@yoopta/editor';
+import type { PhrasingContent, RootContent } from 'mdast';
+import {
+  ALERT_STYLES,
+  parseKnowledge,
+  printKnowledge,
+  readAlert,
+} from '../../lib/knowledge-syntax';
+
+type Leaf = {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  strike?: boolean;
+  code?: boolean;
+};
+type Inline = Leaf | SlateElement;
+type Original = {
+  raw: string;
+  prefix: string;
+  order: number;
+  fingerprint: string;
+};
+export type MdxSession = {
+  originals: Map<string, Original>;
+  trailing: string;
+  empty: string;
+};
+const headings = ['HeadingOne', 'HeadingTwo', 'HeadingThree'];
+const headingElements = ['heading-one', 'heading-two', 'heading-three'];
+const id = () => crypto.randomUUID();
+function element(
+  type: string,
+  children: any[],
+  props: Record<string, unknown> = {}
+): SlateElement {
+  return {
+    id: id(),
+    type,
+    children: children.length ? children : [{ text: '' }],
+    props,
+  };
+}
+function inline(nodes: any[], marks: Partial<Leaf> = {}): Inline[] {
+  return nodes.flatMap((node): Inline[] => {
+    if (node.type === 'text') return [{ ...marks, text: node.value }];
+    if (node.type === 'inlineCode')
+      return [{ ...marks, text: node.value, code: true }];
+    if (node.type === 'break') return [{ ...marks, text: '\n' }];
+    const mark = { strong: 'bold', emphasis: 'italic', delete: 'strike' }[
+      node.type as string
+    ];
+    if (mark) return inline(node.children, { ...marks, [mark]: true });
+    if (node.type === 'link')
+      return [
+        element('link', inline(node.children, marks), {
+          url: node.url,
+          title: node.title ?? undefined,
+        }),
+      ];
+    throw new Error(`Preserve inline ${node.type}`);
+  });
+}
+function phrasing(nodes: any[]): PhrasingContent[] {
+  return nodes.flatMap((node): PhrasingContent[] => {
+    if (typeof node.text === 'string') {
+      let result: PhrasingContent = {
+        type: node.code ? 'inlineCode' : 'text',
+        value: node.text,
+      };
+      for (const [mark, type] of [
+        ['bold', 'strong'],
+        ['italic', 'emphasis'],
+        ['strike', 'delete'],
+      ] as const)
+        if (node[mark])
+          result = { type, children: [result] } as PhrasingContent;
+      return [result];
+    }
+    if (node.type === 'link')
+      return [
+        {
+          type: 'link',
+          url: node.props?.url ?? '',
+          title: node.props?.title ?? null,
+          children: phrasing(node.children),
+        },
+      ];
+    throw new Error(`Unsupported inline element: ${node.type}`);
+  });
+}
+function paragraphNodes(nodes: any[]): RootContent[] {
+  return nodes.map((node) => ({
+    type: 'paragraph',
+    children: phrasing(node.children),
+  }));
+}
+function callout(children: any[], props: Record<string, unknown>) {
+  if (!children.every((node) => node.type === 'paragraph'))
+    throw new Error('Preserve nested callout');
+  return element(
+    'knowledge-callout',
+    children.map((node) =>
+      element('knowledge-paragraph', inline(node.children))
+    ),
+    props
+  );
+}
+function project(
+  node: any,
+  raw: string,
+  allowJsx: boolean
+): { type: string; root: SlateElement } {
+  if (node.type === 'paragraph')
+    return {
+      type: 'Paragraph',
+      root: element('paragraph', inline(node.children)),
+    };
+  if (node.type === 'heading' && node.depth <= 3)
+    return {
+      type: headings[node.depth - 1],
+      root: element(headingElements[node.depth - 1], inline(node.children)),
+    };
+  if (node.type === 'blockquote') {
+    const alert = readAlert(node);
+    if (alert)
+      return {
+        type: 'KnowledgeCallout',
+        root: callout(alert.children, {
+          syntax: 'alert',
+          alert: alert.alert,
+          kind: ALERT_STYLES[alert.alert],
+          title: alert.title,
+        }),
+      };
+    if (node.children.length === 1 && node.children[0].type === 'paragraph')
+      return {
+        type: 'Blockquote',
+        root: element('blockquote', inline(node.children[0].children)),
+      };
+  }
+  if (
+    allowJsx &&
+    node.type === 'mdxJsxFlowElement' &&
+    node.name === 'Callout'
+  ) {
+    const props: Record<string, unknown> = {
+      syntax: 'jsx',
+      kind: 'info',
+      title: '',
+    };
+    for (const attribute of node.attributes) {
+      if (
+        attribute.type !== 'mdxJsxAttribute' ||
+        !['type', 'title'].includes(attribute.name) ||
+        typeof attribute.value !== 'string'
+      )
+        throw new Error('Preserve unknown props');
+      props[attribute.name === 'type' ? 'kind' : 'title'] = attribute.value;
+    }
+    if (!['info', 'warn', 'success', 'error'].includes(String(props.kind)))
+      throw new Error('Preserve unknown callout');
+    return { type: 'KnowledgeCallout', root: callout(node.children, props) };
+  }
+  if (node.type === 'code')
+    return {
+      type: 'KnowledgeSource',
+      root: element('knowledge-source', [{ text: '' }], {
+        source: raw,
+        label:
+          node.lang === 'mermaid' ? 'Mermaid' : `Code: ${node.lang || 'text'}`,
+        kind: node.lang === 'mermaid' ? 'mermaid' : 'code',
+      }),
+    };
+  return {
+    type: 'KnowledgeSource',
+    root: element('knowledge-source', [{ text: '' }], {
+      source: raw,
+      label: node.name || node.type,
+      kind: 'raw',
+    }),
+  };
+}
+function fingerprint(block: YooptaBlockData) {
+  // IDs and order are editor bookkeeping; selection/position must not rewrite source.
+  return JSON.stringify(
+    { type: block.type, depth: block.meta.depth, value: block.value },
+    (key, value) => (['id', 'nodeType'].includes(key) ? undefined : value)
+  );
+}
+export function loadMdx(source: string) {
+  const tree = parseKnowledge(source);
+  const allowJsx = !tree.children.some((node) => node.type === 'mdxjsEsm');
+  const originals = new Map<string, Original>();
+  const value: YooptaContentValue = {};
+  let end = 0;
+  for (const [order, node] of tree.children.entries()) {
+    const start = node.position?.start.offset ?? end;
+    const nextEnd = node.position?.end.offset ?? start;
+    const raw = source.slice(start, nextEnd);
+    let projected: ReturnType<typeof project>;
+    try {
+      projected = project(node, raw, allowJsx);
+    } catch {
+      projected = {
+        type: 'KnowledgeSource',
+        root: element('knowledge-source', [{ text: '' }], {
+          source: raw,
+          label: node.type,
+          kind: 'raw',
+        }),
+      };
+    }
+    const block: YooptaBlockData = {
+      id: id(),
+      type: projected.type,
+      value: [projected.root],
+      meta: { order, depth: 0 },
+    };
+    value[block.id] = block;
+    originals.set(block.id, {
+      raw,
+      prefix: source.slice(end, start),
+      order,
+      fingerprint: fingerprint(block),
+    });
+    end = nextEnd;
+  }
+  return {
+    value,
+    session: {
+      originals,
+      trailing: source.slice(end),
+      empty: source,
+    } satisfies MdxSession,
+  };
+}
+function printBlock(
+  block: YooptaBlockData,
+  fallback: (value: YooptaContentValue) => string
+): string {
+  const root = block.value[0] as SlateElement;
+  if (!root) throw new Error('Block has no content');
+  if (block.type === 'KnowledgeSource') return String(root.props?.source ?? '');
+  if (block.type === 'KnowledgeCallout') {
+    const body = printKnowledge(paragraphNodes(root.children)).trimEnd();
+    const props = root.props ?? {};
+    if (props.syntax === 'jsx') {
+      // JSX attribute strings need HTML entities, not JavaScript string escapes.
+      const quote = (value: unknown) =>
+        String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/"/g, '&quot;')
+          .replace(/</g, '&lt;')
+          .replace(/\n/g, '&#10;');
+      return `<Callout type="${quote(props.kind || 'info')}" title="${quote(props.title)}">\n\n${body}\n\n</Callout>`;
+    }
+    const title = String(props.title || '').replace(/[\r\n]+/g, ' ');
+    return `> [!${props.alert || 'NOTE'}]${title ? ` ${title}` : ''}\n${body
+      .split('\n')
+      .map((line) => `>${line ? ` ${line}` : ''}`)
+      .join('\n')}`;
+  }
+  if (block.type === 'Paragraph')
+    return printKnowledge([
+      { type: 'paragraph', children: phrasing(root.children) },
+    ]).trimEnd();
+  const depth = headings.indexOf(block.type) + 1;
+  if (depth)
+    return printKnowledge([
+      {
+        type: 'heading',
+        depth: depth as 1 | 2 | 3,
+        children: phrasing(root.children),
+      },
+    ]).trimEnd();
+  if (block.type === 'Blockquote')
+    return printKnowledge([
+      { type: 'blockquote', children: paragraphNodes([root]) as any },
+    ]).trimEnd();
+  // New built-in blocks can use Yoopta's serializer; original unsupported blocks never go through it.
+  return fallback({
+    [block.id]: { ...block, meta: { ...block.meta, order: 0 } },
+  }).trimEnd();
+}
+export function saveMdx(
+  value: YooptaContentValue,
+  session: MdxSession,
+  fallback: (value: YooptaContentValue) => string = () => {
+    throw new Error('Unsupported new block');
+  }
+) {
+  const blocks = Object.values(value).sort(
+    (a, b) => a.meta.order - b.meta.order
+  );
+  if (!blocks.length) return session.originals.size ? '' : session.empty;
+  let output = '';
+  let previousOrder = -1;
+  for (const block of blocks) {
+    const original = session.originals.get(block.id);
+    const raw =
+      original?.fingerprint === fingerprint(block)
+        ? original.raw
+        : printBlock(block, fallback);
+    let prefix = original?.prefix ?? (output ? '\n\n' : '');
+    if (
+      output &&
+      (!original || original.order !== previousOrder + 1) &&
+      !/\n[\t \r]*\n$/.test(output + prefix)
+    )
+      prefix = `\n\n${prefix}`;
+    output += prefix + raw;
+    previousOrder = original?.order ?? -2;
+  }
+  output += session.trailing;
+  parseKnowledge(output); // Invalid local source never replaces the last valid document.
+  return output;
+}
