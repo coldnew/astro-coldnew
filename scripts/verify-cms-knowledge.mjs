@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { unlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, unlink } from 'node:fs/promises';
 import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
+import { pagesDir } from './workspace-paths.mjs';
 
 const file = `cms-knowledge-fixture-${randomUUID()}.mdx`;
 const source =
@@ -13,6 +16,8 @@ let dev;
 let browser;
 let created = false;
 let logs = '';
+let temporaryWorkspace;
+let fixtureRoot = pagesDir();
 try {
   let origin = process.env.CMS_BASE_URL;
   if (!origin) {
@@ -21,17 +26,21 @@ try {
     const port = portFinder.address().port;
     await new Promise((resolve) => portFinder.close(resolve));
     origin = `http://127.0.0.1:${port}`;
+    temporaryWorkspace = await mkdtemp(path.join(os.tmpdir(), 'notes-ui-'));
+    fixtureRoot = path.join(temporaryWorkspace, 'pages');
+    await mkdir(fixtureRoot);
     dev = spawn(
       process.execPath,
-      [
-        'node_modules/astro/bin/astro.mjs',
-        'dev',
-        '--host',
-        '127.0.0.1',
-        '--port',
-        String(port),
-      ],
-      { stdio: ['ignore', 'pipe', 'pipe'] }
+      ['--import', 'tsx', 'scripts/notes-server.ts'],
+      {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: {
+          ...process.env,
+          WORKSPACE_DIR: temporaryWorkspace,
+          PUBLICATION_DIR: path.join(temporaryWorkspace, 'publications'),
+          NOTES_PORT: String(port),
+        },
+      }
     );
     const log = (chunk) => {
       logs = (logs + chunk).slice(-12000);
@@ -83,9 +92,7 @@ try {
     while (Date.now() < timeout) {
       const post = await read();
       if (predicate(post)) {
-        await page
-          .getByText('已儲存到本機；尚未部署', { exact: true })
-          .waitFor();
+        await page.getByText('筆記已儲存', { exact: true }).waitFor();
         return post;
       }
       await delay(150);
@@ -95,14 +102,17 @@ try {
     );
   };
   const visual = async () => {
-    await page
+    const button = page
       .getByRole('button', { name: '視覺編輯', exact: true })
-      .first()
-      .click();
+      .first();
+    if (await button.isEnabled()) await button.click();
     await page.locator('[data-knowledge="callout"]').first().waitFor();
   };
+
   await page.goto(`${origin}/cms?path=${encodeURIComponent(file)}`);
-  await page.getByLabel('MDX 原始碼', { exact: true }).waitFor();
+  await page
+    .getByLabel('MDX 原始碼', { exact: true })
+    .waitFor({ state: 'attached' });
   await page.waitForFunction(
     (expected) =>
       document.querySelector('[aria-label="MDX 原始碼"]')?.value === expected,
@@ -210,18 +220,22 @@ try {
   assert.equal(await preview.locator('vite-error-overlay').count(), 0);
   await preview.getByText('Updated warning', { exact: true }).waitFor();
   assert.equal(await preview.locator('.prose a[href^="page:"]').count(), 0);
-  await preview.locator('.prose a[href^="/blog/"]').waitFor({ timeout: 12000 });
-  assert.equal(await preview.locator('.prose a[href^="/blog/"]').count(), 1);
+  await preview
+    .locator('.prose a[href^="/preview?"]')
+    .waitFor({ timeout: 12000 });
+  assert.equal(await preview.locator('.prose a[href^="/preview?"]').count(), 1);
   assert.deepEqual(errors, []);
   console.log(
     'CMS knowledge: lossless load, rich Callouts, Mermaid/errors, page links, autosave, undo/redo, invalid-source recovery and official preview OK'
   );
 } finally {
   await browser?.close();
-  if (created) await unlink(`src/content/blog/${file}`);
-  if (dev && dev.exitCode === null) {
+  if (created) await unlink(path.join(fixtureRoot, file));
+  if (dev && dev.exitCode === null && dev.signalCode === null) {
     const stopped = new Promise((resolve) => dev.once('exit', resolve));
     dev.kill('SIGTERM');
     await stopped;
   }
+  if (temporaryWorkspace)
+    await rm(temporaryWorkspace, { recursive: true, force: true });
 }

@@ -1,0 +1,322 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium } from 'playwright';
+import { exportBlog } from './export-blog.mjs';
+import {
+  createPublicationStore,
+  publishedAssetPath,
+} from './publication-store.mjs';
+import { startStaticPreview } from './static-preview.mjs';
+
+const root = await realpath(
+  await mkdtemp(path.join(os.tmpdir(), 'notes-publication-'))
+);
+const notesRoot = path.join(root, 'pages');
+const publicationRoot = path.join(root, 'publications');
+const generated = path.join(root, 'generated/content');
+const blogOutput = path.join(root, 'site');
+const token = randomUUID();
+const publicA = `PUBLICVERSIONA${token.slice(0, 8)}`,
+  privateB = `PRIVATEWORKINGB${token.slice(0, 8)}`,
+  publicB = `PUBLICVERSIONB${token.slice(0, 8)}`;
+const imageA =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>';
+const imageB = imageA.replace('red', 'blue');
+let server, browser, preview;
+let logs = '';
+async function command(args, env) {
+  const child = spawn(process.execPath, args, {
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  child.stdout.on('data', (chunk) => {
+    output = (output + chunk).slice(-15000);
+  });
+  child.stderr.on('data', (chunk) => {
+    output = (output + chunk).slice(-15000);
+  });
+  const code = await new Promise((resolve) => child.on('exit', resolve));
+  assert.equal(code, 0, output);
+}
+try {
+  await mkdir(notesRoot);
+  await writeFile(path.join(notesRoot, 'picture.svg'), imageA);
+  const finder = createServer();
+  await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
+  const port = finder.address().port;
+  await new Promise((resolve) => finder.close(resolve));
+  const env = {
+    WORKSPACE_DIR: root,
+    PUBLICATION_DIR: publicationRoot,
+    NOTES_PORT: String(port),
+    GENERATED_CONTENT_DIR: generated,
+    BLOG_OUT_DIR: blogOutput,
+  };
+  server = spawn(
+    process.execPath,
+    ['--import', 'tsx', 'scripts/notes-server.ts'],
+    { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] }
+  );
+  const log = (chunk) => {
+    logs = (logs + chunk).slice(-10000);
+  };
+  server.stdout.on('data', log);
+  server.stderr.on('data', log);
+  const origin = `http://127.0.0.1:${port}`;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
+    } catch {
+      /* start */
+    }
+    if (attempt > 120) throw new Error(`Server failed to start: ${logs}`);
+    await delay(250);
+  }
+  browser = await chromium.launch();
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 1000 },
+  });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const list = async () =>
+    (await (await page.request.get(`${origin}/api/workspace/pages`)).json())
+      .posts;
+  const saved = async (predicate) => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const notes = await list();
+      if (predicate(notes)) {
+        await page.getByText('筆記已儲存', { exact: true }).waitFor();
+        return notes;
+      }
+      await delay(100);
+    }
+    throw new Error(
+      `Note save not observed: ${await page.locator('.cms-error').allTextContents()}`
+    );
+  };
+  await page.goto(origin);
+  await page.getByRole('heading', { name: '我的筆記', exact: true }).waitFor();
+  assert.equal(await page.locator('script[src*="@vite"]').count(), 0);
+  await page.getByRole('button', { name: '建立筆記', exact: true }).click();
+  await page.getByLabel('筆記標題', { exact: true }).fill('Private note title');
+  await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
+  const source = page.getByLabel('MDX 原始碼', { exact: true });
+  await source.fill(`## Content\n\n${publicA}\n\n![image](picture.svg)\n`);
+  let [note] = await saved(
+    (notes) => notes.length === 1 && notes[0].markdown.includes(publicA)
+  );
+  const publications = createPublicationStore(publicationRoot, { notesRoot });
+  assert.equal(
+    (await publications.active()).length,
+    0,
+    'Saving a note must never publish'
+  );
+  await page.locator('.cms-publication-panel summary').click();
+  await page
+    .getByLabel('Blog slug', { exact: true })
+    .fill('publication-fixture');
+  await page.getByLabel('Blog title', { exact: true }).fill('Public title A');
+  await page
+    .getByRole('button', { name: '建立 Blog 發布版本', exact: true })
+    .click();
+  const waitPublication = async (predicate) => {
+    for (let attempt = 0; attempt < 80; attempt++) {
+      const active = await publications.active();
+      if (predicate(active)) return active;
+      await delay(100);
+    }
+    throw new Error(
+      `Publication action failed: ${await page.locator('.cms-publication-panel').innerText()}`
+    );
+  };
+  const [first] = await waitPublication((active) => active.length === 1);
+  await source.fill(`## Content\n\n${privateB}\n\n![image](picture.svg)\n`);
+  await page
+    .getByLabel('筆記標題', { exact: true })
+    .fill('Private note title B');
+  [note] = await saved((notes) => notes[0].markdown.includes(privateB));
+  await writeFile(path.join(notesRoot, 'picture.svg'), imageB);
+  const child = await page.request.post(`${origin}/api/workspace/page`, {
+    data: {
+      path: 'private-child.mdx',
+      frontmatter: {
+        title: `PRIVATE_CHILD_${token}`,
+        parentId: note.id,
+        published: true,
+      },
+      markdown: `PRIVATE_CHILD_BODY_${token}`,
+    },
+  });
+  assert(child.ok());
+  const childData = (await child.json()).post;
+  await exportBlog({ root: publicationRoot, notesRoot, output: generated });
+  const exported = await readFile(
+    path.join(generated, 'blog/publication-fixture.mdx'),
+    'utf8'
+  );
+  assert(exported.includes(publicA) && !exported.includes(privateB));
+  assert.equal(
+    await readFile(
+      path.join(generated, 'blog', publishedAssetPath(first.data.assets[0])),
+      'utf8'
+    ),
+    imageA
+  );
+  assert.equal(
+    (await publications.active()).length,
+    1,
+    'Children and legacy published:true must not inherit publication'
+  );
+
+  // Build a real, isolated Blog while the working note contains private B.
+  await command(['scripts/export-blog.mjs'], env);
+  await command(['scripts/publication-check.mjs'], env);
+  await command(['node_modules/astro/bin/astro.mjs', 'build'], env);
+  const html = await readFile(
+    path.join(blogOutput, 'blog/publication-fixture/index.html'),
+    'utf8'
+  );
+  assert(
+    html.includes(publicA) &&
+      !html.includes(privateB) &&
+      !html.includes(`PRIVATE_CHILD_${token}`)
+  );
+  assert(
+    (await readFile(path.join(blogOutput, 'rss.xml'), 'utf8')).includes(publicA)
+  );
+  preview = await startStaticPreview({ root: blogOutput });
+  const publicPage = await browser.newPage();
+  await publicPage.goto(preview.origin);
+  const search = await publicPage.evaluate(
+    async ({ a, b }) => {
+      const index = await import('/pagefind/pagefind.js');
+      return {
+        public: (await index.search(a)).results.length,
+        private: (await index.search(b)).results.length,
+      };
+    },
+    { a: publicA, b: privateB }
+  );
+  assert.equal(search.private, 0);
+  assert.equal(search.public, 1);
+  assert.equal(
+    (
+      await publicPage.request.get(`${preview.origin}/api/workspace/pages`)
+    ).status(),
+    404
+  );
+  assert.equal(
+    (await publicPage.request.get(`${preview.origin}/app`)).status(),
+    404
+  );
+  const publicAsset = await publicPage.request.get(
+    `${preview.origin}/blog/${publishedAssetPath(first.data.assets[0])}`
+  );
+  assert.equal(publicAsset.status(), 200);
+  const renderedImage = await publicAsset.text();
+  assert(
+    /red|#f00|#ff0000/i.test(renderedImage) &&
+      !/blue|#00f/i.test(renderedImage),
+    'Production assets must use the published image, allowing SVG optimization'
+  );
+
+  await source.fill(`## Content\n\n${publicB}\n\n![image](picture.svg)\n`);
+  await saved((notes) => notes[0].markdown.includes(publicB));
+  await page.getByLabel('Blog title', { exact: true }).fill('Public title B');
+  await page
+    .getByRole('button', { name: '更新 Blog 發布版本', exact: true })
+    .click();
+  const [second] = await waitPublication(
+    (active) => active[0]?.snapshot !== first.snapshot
+  );
+  await exportBlog({ root: publicationRoot, notesRoot, output: generated });
+  assert(
+    (
+      await readFile(
+        path.join(generated, 'blog/publication-fixture.mdx'),
+        'utf8'
+      )
+    ).includes(publicB)
+  );
+  assert.equal(
+    await readFile(
+      path.join(generated, 'blog', publishedAssetPath(second.data.assets[0])),
+      'utf8'
+    ),
+    imageB
+  );
+
+  await source.fill(
+    `## Content\n\n${publicB}\n\n[private child](page:${childData.id})\n`
+  );
+  await saved((notes) => notes[0].markdown.includes(`page:${childData.id}`));
+  await page
+    .getByRole('button', { name: '更新 Blog 發布版本', exact: true })
+    .click();
+  await page.locator('.cms-publication-panel [role="alert"]').waitFor();
+  assert.equal(
+    (await publications.active())[0].snapshot,
+    second.snapshot,
+    'Private dependencies must not replace the published version'
+  );
+  await source.fill(`## Content\n\n${publicB}\n\n![image](picture.svg)\n`);
+  await saved(
+    (notes) =>
+      notes[0].markdown.includes('picture.svg') &&
+      !notes[0].markdown.includes(`page:${childData.id}`)
+  );
+  await page
+    .getByRole('button', { name: '從下次 Blog 匯出撤下', exact: true })
+    .click();
+  await waitPublication((active) => active.length === 0);
+  await exportBlog({ root: publicationRoot, notesRoot, output: generated });
+  await assert.rejects(
+    readFile(path.join(generated, 'blog/publication-fixture.mdx')),
+    { code: 'ENOENT' }
+  );
+  await assert.rejects(
+    readFile(
+      path.join(generated, 'blog', publishedAssetPath(second.data.assets[0]))
+    ),
+    { code: 'ENOENT' }
+  );
+  assert(
+    (await readFile(path.join(notesRoot, note.path), 'utf8')).includes(publicB)
+  );
+  await page
+    .getByRole('button', { name: '建立 Blog 發布版本', exact: true })
+    .click();
+  const [republished] = await waitPublication((active) => active.length === 1);
+  assert.equal(
+    republished.url,
+    first.url,
+    'Withdrawal/re-publication must preserve the URL'
+  );
+  assert.deepEqual(errors, []);
+  console.log(
+    'Standalone notes: creation, private drafts, immutable attachments, isolated Astro/RSS/Pagefind build, explicit update, private dependencies, withdrawal and stable re-publication OK'
+  );
+} finally {
+  await preview?.close();
+  await browser?.close();
+  if (server && server.exitCode === null && server.signalCode === null) {
+    const stopped = new Promise((resolve) => server.once('exit', resolve));
+    server.kill('SIGTERM');
+    await stopped;
+  }
+  await rm(root, { recursive: true, force: true });
+}

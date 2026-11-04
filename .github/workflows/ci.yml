@@ -37,8 +37,8 @@ jobs:
       - name: Install browser for verification
         run: npx playwright install --with-deps chromium
 
-      - name: Verify local MDX workspace
-        run: npm run verify:cms
+      - name: Verify standalone notes and publication isolation
+        run: npm run verify:notes
 
       - name: Build
         run: npm run build

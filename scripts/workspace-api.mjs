@@ -4,6 +4,9 @@ import { ContentError, createContentStore } from './content-store.mjs';
 import { createPublicationStore, pageLinks } from './publication-store.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
 
+/**
+ * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string> }} options
+ */
 export function createWorkspaceApi({
   root = pagesDir(),
   publicationsRoot = publicationDir(),

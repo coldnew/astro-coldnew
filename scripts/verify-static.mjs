@@ -2,6 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isPublicFile } from './content-policy.mjs';
 import { createContentStore } from './content-store.mjs';
+import {
+  createPublicationStore,
+  publishedAssetPath,
+} from './publication-store.mjs';
+import { pagesDir, publicationDir } from './workspace-paths.mjs';
 
 const root = path.resolve('src/content/blog');
 const posts = await createContentStore(root).list();
@@ -19,7 +24,21 @@ for (const post of privatePosts) {
   );
   if (fs.existsSync(output)) throw new Error(`Private route leaked: ${output}`);
 }
-for (const output of ['dist/cms/index.html', 'dist/api/cms/posts/index.html']) {
+for (const publication of await createPublicationStore(publicationDir(), {
+  notesRoot: pagesDir(),
+}).active()) {
+  for (const asset of publication.data.assets) {
+    const output = path.join('dist/blog', publishedAssetPath(asset));
+    if (!fs.existsSync(output))
+      throw new Error(`Published asset missing: ${output}`);
+  }
+}
+for (const output of [
+  'dist/cms/index.html',
+  'dist/app/index.html',
+  'dist/api/workspace/pages/index.html',
+  'dist/api/cms/posts/index.html',
+]) {
   if (fs.existsSync(output)) throw new Error(`Dev route leaked: ${output}`);
 }
 if (

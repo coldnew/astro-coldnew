@@ -2,8 +2,8 @@ import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 
-export async function startStaticPreview() {
-  const root = path.resolve('dist');
+export async function startStaticPreview({ root = path.resolve('dist') } = {}) {
+  root = path.resolve(root);
   const mime = {
     '.html': 'text/html',
     '.css': 'text/css',
