@@ -3,6 +3,7 @@ import path from 'node:path';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createPublicationStore, pageLinks } from './publication-store.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
+import { createWorkspaceRegistry } from './workspace-registry.mjs';
 
 /**
  * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string> }} options
@@ -147,6 +148,7 @@ export function createWorkspaceApi({
   }
 
   const store = createContentStore(BLOG_DIR);
+  const workspaces = createWorkspaceRegistry(path.dirname(BLOG_DIR));
   const publications = createPublicationStore(publicationsRoot, {
     notesRoot: BLOG_DIR,
   });
@@ -162,7 +164,13 @@ export function createWorkspaceApi({
     }));
   };
   const readPost = async (value) => detail(await store.read(value));
-  const savePost = async (payload) => detail(await store.save(payload));
+  const savePost = async (payload) => {
+    const previous = payload.revision ? await store.read(payload.path) : null;
+    await workspaces.require(
+      payload.frontmatter?.workspaceId ?? previous?.workspaceId ?? 'personal'
+    );
+    return detail(await store.save(payload));
+  };
 
   async function fileExists(filePath) {
     try {
@@ -279,6 +287,23 @@ export function createWorkspaceApi({
     }
 
     try {
+      if (url.pathname === '/api/cms/workspaces' && req.method === 'GET') {
+        sendJson(res, 200, { workspaces: await workspaces.list() });
+        return;
+      }
+      if (url.pathname === '/api/cms/workspaces' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 201, {
+          workspace: await workspaces.create(payload.name),
+        });
+        return;
+      }
+      if (url.pathname === '/api/cms/transfer' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        await workspaces.require(payload.workspaceId);
+        sendJson(res, 200, { post: detail(await store.transfer(payload)) });
+        return;
+      }
       if (url.pathname === '/api/cms/publication' && req.method === 'GET') {
         sendJson(
           res,
@@ -302,6 +327,13 @@ export function createWorkspaceApi({
           throw new ContentError(
             'Note changed. Reload before publishing.',
             409
+          );
+        if (
+          !url.pathname.endsWith('/unpublish') &&
+          (await workspaces.require(page.workspaceId)).publication !== 'blog'
+        )
+          throw new ContentError(
+            'Move this page to the Blog workspace before publishing'
           );
         const result = url.pathname.endsWith('/unpublish')
           ? await publications.withdraw(page.id, payload.publicationRevision)
@@ -390,7 +422,13 @@ export function createWorkspaceApi({
       }
 
       if (url.pathname === '/api/cms/posts' && req.method === 'GET') {
-        sendJson(res, 200, { posts: await walkPosts() });
+        const workspaceId = url.searchParams.get('workspace');
+        if (workspaceId) await workspaces.require(workspaceId);
+        sendJson(res, 200, {
+          posts: (await walkPosts()).filter(
+            (post) => !workspaceId || post.workspaceId === workspaceId
+          ),
+        });
         return;
       }
 
@@ -455,5 +493,5 @@ export function createWorkspaceApi({
 
     next();
   };
-  return { handle, store, publications, html: getCmsHtml };
+  return { handle, store, publications, workspaces, html: getCmsHtml };
 }

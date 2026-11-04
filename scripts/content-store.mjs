@@ -87,6 +87,7 @@ export function createContentStore(root) {
       id: parsed.data.id || `legacy:${routeId}`,
       routeId,
       frontmatter: parsed.data,
+      workspaceId: parsed.data.workspaceId ?? 'blog',
       markdown: parsed.content,
       revision: revision(raw),
       previewUrl: `/blog/${routeId.toLowerCase()}/`,
@@ -128,7 +129,7 @@ export function createContentStore(root) {
     await walk(root);
     return posts;
   }
-  async function saveInternal(payload) {
+  async function saveInternal(payload, transferring = false) {
     const value =
       payload.path ||
       `${slugify(payload.frontmatter?.title || 'untitled')}.mdx`;
@@ -151,6 +152,21 @@ export function createContentStore(root) {
     for (const [key, field] of Object.entries(data))
       if (field === '' || field == null) delete data[key];
     data.id = previous?.id || randomUUID();
+    data.workspaceId ??=
+      previous?.workspaceId ??
+      (data.parentId
+        ? (await list()).find((page) => page.id === data.parentId)?.workspaceId
+        : undefined) ??
+      'personal';
+    if (
+      typeof data.workspaceId !== 'string' ||
+      !/^[a-z0-9-]{1,80}$/.test(data.workspaceId)
+    )
+      throw new ContentError('Invalid workspace ID');
+    if (previous && data.workspaceId !== previous.workspaceId && !transferring)
+      throw new ContentError(
+        'Use the workspace transfer action to move a page'
+      );
     if (!previous && data.published === undefined) data.published = false;
     if (typeof data.title !== 'string' || !data.title.trim())
       throw new ContentError('Title is required');
@@ -180,6 +196,8 @@ export function createContentStore(root) {
         visited.add(parent);
         const page = byId.get(parent);
         if (!page) throw new ContentError('Parent page does not exist');
+        if (page.workspaceId !== data.workspaceId)
+          throw new ContentError('Parent must belong to the same workspace');
         parent = page.parentId;
       }
     }
@@ -235,6 +253,8 @@ export function createContentStore(root) {
         : pages.find((page) => page.path === payload.targetPath);
     if (payload.placement !== 'root' && !target)
       throw new ContentError('Move target does not exist');
+    if (target && target.workspaceId !== post.workspaceId)
+      throw new ContentError('Move target must belong to the same workspace');
     if (target && target.revision !== payload.targetRevision)
       throw new ContentError(
         'Move target changed on disk. Refresh before moving.',
@@ -243,7 +263,10 @@ export function createContentStore(root) {
     const parentId =
       payload.placement === 'inside' ? target.id : target?.parentId || '';
     const siblings = pages
-      .filter((page) => page.parentId === parentId)
+      .filter(
+        (page) =>
+          page.parentId === parentId && page.workspaceId === post.workspaceId
+      )
       .sort(comparePages);
     let order = 0;
     let before, after;
@@ -298,9 +321,33 @@ export function createContentStore(root) {
       },
     });
   }
+  async function transfer(payload) {
+    const post = await read(payload.path);
+    if (post.revision !== payload.revision)
+      throw new ContentError('Document changed on disk.', 409);
+    if (post.frontmatter.deletedAt)
+      throw new ContentError('Restore this page before moving it');
+    if (post.workspaceId === payload.workspaceId) return post;
+    if ((await list()).some((page) => page.parentId === post.id))
+      throw new ContentError('Move child pages before changing workspace');
+    return saveInternal(
+      {
+        path: post.path,
+        revision: post.revision,
+        frontmatter: {
+          workspaceId: payload.workspaceId,
+          parentId: null,
+          order: 0,
+          position: null,
+        },
+      },
+      true
+    );
+  }
   return {
     read,
     list,
+    transfer: (payload) => serial(() => transfer(payload)),
     move: (payload) => serial(() => move(payload)),
     save: (payload) => serial(() => saveInternal(payload)),
     trash: (payload) => serial(() => trash(payload)),
