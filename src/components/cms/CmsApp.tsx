@@ -1072,7 +1072,7 @@ export function CmsApp() {
   };
 
   const onEditorChange = (value: YooptaContentValue) => {
-    if (syncingEditor.current || !mdxSession.current) return;
+    if (mode !== 'visual' || syncingEditor.current || !mdxSession.current) return;
     try {
       const next = saveMdx(
         value,

@@ -38,7 +38,7 @@ export function isolateBlockHistory(
 
 export function withBlockHistory(plugin: YooptaPlugin<any, any>) {
   const original = plugin.getPlugin;
-  return new YooptaPlugin({
+  return new YooptaPlugin<any, any>({
     ...original,
     extensions: (slate, editor, blockId) =>
       isolateBlockHistory(

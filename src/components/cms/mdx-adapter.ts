@@ -190,11 +190,52 @@ function project(
     }),
   };
 }
+function semanticValue(value: any): any {
+  if (Array.isArray(value)) {
+    const result: any[] = [];
+    for (const item of value.map(semanticValue)) {
+      if (item && typeof item.text === 'string') {
+        if (item.text === '') continue;
+        const previous = result.at(-1);
+        if (
+          previous &&
+          typeof previous.text === 'string' &&
+          JSON.stringify({ ...previous, text: '' }) ===
+            JSON.stringify({ ...item, text: '' })
+        ) {
+          previous.text += item.text;
+          continue;
+        }
+      }
+      result.push(item);
+    }
+    return result;
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .filter(
+          (key) => !['id', 'nodeType'].includes(key) && value[key] !== undefined
+        )
+        .flatMap((key) => {
+          const item = semanticValue(value[key]);
+          return key === 'props' && Object.keys(item ?? {}).length === 0
+            ? []
+            : [[key, item]];
+        })
+    );
+  }
+  return value;
+}
 function fingerprint(block: YooptaBlockData) {
   // IDs and order are editor bookkeeping; selection/position must not rewrite source.
   return JSON.stringify(
-    { type: block.type, depth: block.meta.depth, value: block.value },
-    (key, value) => (['id', 'nodeType'].includes(key) ? undefined : value)
+    semanticValue({
+      type: block.type,
+      depth: block.meta.depth,
+      value: block.value,
+    })
   );
 }
 export function loadMdx(source: string, format: 'md' | 'mdx' = 'mdx') {

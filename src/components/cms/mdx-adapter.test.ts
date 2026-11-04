@@ -110,3 +110,13 @@ test('legacy Markdown comments and literal braces are preserved without MDX vali
   const { value, session } = loadMdx(source, 'md');
   expect(saveMdx(value, session)).toBe(source);
 });
+
+test('Slate empty inline boundaries and adjacent text normalization do not rewrite MDX', () => {
+  const source = '[link](https://example.com "title")\n';
+  const { value, session } = loadMdx(source);
+  const root = Object.values(value)[0].value[0] as any;
+  const link = root.children[0];
+  link.children = [{ text: 'li' }, { text: 'nk' }];
+  root.children = [{ text: '' }, link, { text: '' }];
+  expect(saveMdx(value, session)).toBe(source);
+});
