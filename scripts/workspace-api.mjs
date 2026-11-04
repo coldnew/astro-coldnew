@@ -292,7 +292,10 @@ export function createWorkspaceApi({
       ) {
         const payload = JSON.parse(await getRequestBody(req));
         const page = await store.read(payload.path);
-        if (page.revision !== payload.revision)
+        if (
+          !url.pathname.endsWith('/unpublish') &&
+          page.revision !== payload.revision
+        )
           throw new ContentError(
             'Note changed. Reload before publishing.',
             409

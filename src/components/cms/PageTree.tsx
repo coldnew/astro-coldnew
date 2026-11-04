@@ -315,9 +315,12 @@ export function PageTree({
             onClick={() => void onSelect(page.path)}
           >
             <span>{page.title}</span>
-            <small>{page.path}</small>
             <em>
-              {page.deletedAt ? '垃圾桶' : page.published ? '公開' : '私人'}
+              {page.deletedAt
+                ? '垃圾桶'
+                : page.published
+                  ? 'Blog 版本'
+                  : '筆記'}
             </em>
           </button>
         </div>

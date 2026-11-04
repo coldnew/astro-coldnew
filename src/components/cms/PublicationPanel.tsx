@@ -1,0 +1,223 @@
+import { useCallback, useEffect, useState } from 'react';
+
+type Entry = {
+  snapshot: string;
+  exportPath: string;
+  url: string;
+  publishedAt: string;
+  metadata: Record<string, any>;
+};
+type State = {
+  publication: Entry | null;
+  previousPublication?: Entry | null;
+  changed: boolean;
+};
+type Props = {
+  path: string;
+  revision: string;
+  title: string;
+  description: string;
+  blocked: boolean;
+  onChanged: () => Promise<void>;
+};
+export function PublicationPanel({
+  path,
+  revision,
+  title,
+  description,
+  blocked,
+  onChanged,
+}: Props) {
+  const [state, setState] = useState<State>({
+    publication: null,
+    changed: false,
+  });
+  const [fields, setFields] = useState({
+    title,
+    description,
+    slug: '',
+    date: new Date().toISOString().slice(0, 10),
+    tags: '',
+    series: '',
+    seriesOrder: '',
+    seriesLabel: '',
+  });
+  const [initialized, setInitialized] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const refresh = useCallback(async () => {
+    const response = await fetch(
+      `/api/workspace/publication?path=${encodeURIComponent(path)}`
+    );
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || '無法讀取發布狀態');
+    setState(result);
+    return result as State;
+  }, [path]);
+  useEffect(() => {
+    if (!revision) return;
+    let current = true;
+    refresh()
+      .then((result) => {
+        if (!current || initialized) return;
+        const entry = result.publication ?? result.previousPublication;
+        const data = entry?.metadata ?? {};
+        setFields({
+          title: data.title || title,
+          description:
+            data.description === 'Generated from Org-mode'
+              ? ''
+              : data.description || description,
+          slug: entry?.exportPath.replace(/\.mdx?$/, '') || '',
+          date: String(data.date || new Date().toISOString()).slice(0, 10),
+          tags: Array.isArray(data.tags)
+            ? data.tags.join(', ')
+            : data.tags || '',
+          series: data.series || '',
+          seriesOrder: data.seriesOrder == null ? '' : String(data.seriesOrder),
+          seriesLabel: data.seriesLabel || '',
+        });
+        setInitialized(true);
+      })
+      .catch((err) => {
+        if (current) setError(String(err));
+      });
+    return () => {
+      current = false;
+    };
+  }, [refresh, revision, initialized, title, description]);
+  const act = async (action: 'publish' | 'unpublish') => {
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch(`/api/workspace/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path,
+          revision,
+          publicationRevision: state.publication?.snapshot ?? null,
+          settings: {
+            ...fields,
+            tags: fields.tags
+              .split(/[,;]/)
+              .map((tag) => tag.trim())
+              .filter(Boolean),
+            series: fields.series || null,
+            seriesOrder:
+              fields.seriesOrder === '' ? null : Number(fields.seriesOrder),
+            seriesLabel: fields.seriesLabel || null,
+          },
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '發布失敗');
+      await refresh();
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const entry = state.publication ?? state.previousPublication;
+  return (
+    <details className="cms-publication-panel">
+      <summary>
+        Blog 發布{' '}
+        <span>
+          {state.publication
+            ? state.changed
+              ? '筆記有未發布變更'
+              : '已有發布版本'
+            : '未匯出'}
+        </span>
+      </summary>
+      <p>
+        日常儲存只更新私人筆記。此處建立選定版本，供下次 Blog
+        建置使用；不會直接部署。
+      </p>
+      {state.publication && (
+        <p>
+          目前版本：<code>{state.publication.snapshot.slice(0, 10)}</code> ·{' '}
+          {new Date(state.publication.publishedAt).toLocaleString('zh-TW')}
+        </p>
+      )}
+      {entry && (
+        <p>
+          固定網址：<code>{entry.url}</code>
+        </p>
+      )}
+      {blocked && <p>先儲存並修復筆記內容，再建立發布版本。</p>}
+      {error && (
+        <p role="alert" className="cms-error">
+          {error}
+        </p>
+      )}
+      <fieldset disabled={busy || !initialized} className="cms-form">
+        {(
+          [
+            'title',
+            'description',
+            'slug',
+            'date',
+            'tags',
+            'series',
+            'seriesOrder',
+            'seriesLabel',
+          ] as const
+        ).map((field) => (
+          <label key={field}>
+            <span>
+              {
+                {
+                  title: '公開標題',
+                  description: '公開摘要',
+                  slug: 'Blog 網址',
+                  date: '發表日期',
+                  tags: 'Blog 標籤',
+                  series: '系列 ID',
+                  seriesOrder: '系列順序',
+                  seriesLabel: '系列短標題',
+                }[field]
+              }
+            </span>
+            <input
+              aria-label={`Blog ${field}`}
+              type={
+                field === 'date'
+                  ? 'date'
+                  : field === 'seriesOrder'
+                    ? 'number'
+                    : 'text'
+              }
+              min={field === 'seriesOrder' ? 0 : undefined}
+              disabled={field === 'slug' && Boolean(entry)}
+              value={fields[field]}
+              onChange={(event) =>
+                setFields((current) => ({
+                  ...current,
+                  [field]: event.target.value,
+                }))
+              }
+            />
+          </label>
+        ))}
+        <div className="cms-publication-actions">
+          <button
+            type="button"
+            disabled={blocked}
+            onClick={() => act('publish')}
+          >
+            {state.publication ? '更新 Blog 發布版本' : '建立 Blog 發布版本'}
+          </button>
+          {state.publication && (
+            <button type="button" onClick={() => act('unpublish')}>
+              從下次 Blog 匯出撤下
+            </button>
+          )}
+        </div>
+      </fieldset>
+    </details>
+  );
+}

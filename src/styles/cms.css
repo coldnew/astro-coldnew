@@ -1090,3 +1090,23 @@
 .cms-mermaid-preview svg { max-width: 100%; height: auto; }
 .cms-knowledge-insert { display: flex; gap: 8px; margin-bottom: 16px; }
 .cms-knowledge-insert button { padding: 5px 10px; border: 1px solid #d9dfe6; border-radius: 4px; background: white; font-size: 12px; cursor: pointer; }
+
+.cms-publication-panel { margin: 16px 0; padding: 14px 18px; border: 1px solid #d9dfe6; border-radius: 8px; background: #fafbfc; }
+.cms-publication-panel summary { cursor: pointer; font-weight: 600; }
+.cms-publication-panel summary span { margin-left: 12px; color: #64748b; font-size: 12px; font-weight: 400; }
+.cms-publication-panel p { color: #64748b; font-size: 13px; margin: 10px 0; }
+.cms-publication-panel fieldset { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
+.cms-publication-actions { display: flex; flex-wrap: wrap; gap: 10px; grid-column: 1 / -1; }
+.cms-publication-actions button { border: 1px solid #cbd5e1; border-radius: 5px; padding: 8px 12px; background: white; cursor: pointer; }
+.cms-publication-actions button:first-child { background: #234562; color: white; border-color: #234562; }
+.cms-publication-actions button:disabled { opacity: .5; cursor: default; }
+
+.cms-note-title { width: min(480px, 100%); background: transparent; border: 0; padding: 4px 0; font-size: 20px; font-weight: 600; color: inherit; }
+.cms-note-title:focus { outline: 0; box-shadow: 0 1px #94a3b8; }
+.cms-workspace-home { max-width: 800px; margin: 60px auto; padding: 24px; }
+.cms-workspace-home h1 { font-size: 30px; margin-bottom: 14px; }
+.cms-workspace-home h2 { font-size: 15px; margin-top: 36px; color: #64748b; }
+.cms-workspace-home p { color: #64748b; margin-bottom: 24px; }
+.cms-workspace-home > button { cursor: pointer; border: 1px solid #d9dfe6; border-radius: 6px; padding: 10px 14px; background: white; }
+.cms-workspace-home .cms-recent-page { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; margin: 8px 0; }
+.cms-recent-page small { color: #64748b; font-size: 11px; flex-shrink: 0; margin-left: 12px; }
