@@ -177,3 +177,15 @@
 ## Yoopta／MDX 可行性研究
 
 - [x] 29 查核 Yoopta 6.0.5、官方擴充文件與現有 MDX；建立 [Yoopta／MDX 設計研究](yoopta-mdx-design.md)。38 篇 MDX AST 解析成功，記憶體 fixture 確認巢狀 JSX／props／來源範圍可辨識。此步只提交研究，尚未實作 adapter 或修改編輯器。
+
+## MDX knowledge syntax implementation
+
+MDX remains the source of truth; selected Markdown extensions are not strict OKF. See [syntax contract](mdx-knowledge-syntax.md).
+
+- [x] 30 Define syntax and preservation contract.
+- [ ] 31 Implement lossless AST adapter and local raw-source blocks.
+- [ ] 32 Render Markdown alerts through the production pipeline.
+- [ ] 33 Integrate Yoopta Callout, Mermaid, source blocks and page links.
+- [ ] 34 Verify corpus round trips, autosave, reload, undo/redo and production.
+
+Later: nested Tabs/Cards editing, dynamic props forms and public OKF export.
