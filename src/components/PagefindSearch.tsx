@@ -125,13 +125,14 @@ export function PagefindSearchDialog({
         await pagefindModule.init();
         pagefindRef.current = pagefindModule;
         pagefindLoadedRef.current = true;
+        await runSearch(inputRef.current?.value ?? '');
       } catch (err) {
         console.error('Failed to load pagefind:', err);
       }
     };
 
     loadPagefind();
-  }, [open]);
+  }, [open, runSearch]);
 
   useEffect(() => {
     if (!open) {
@@ -156,7 +157,7 @@ export function PagefindSearchDialog({
     [runSearch]
   );
 
-  const visibleItems = results.length > 0 ? results : defaultItems;
+  const visibleItems = search.trim() ? results : defaultItems;
 
   if (!open) {
     return null;

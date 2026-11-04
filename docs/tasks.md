@@ -149,3 +149,5 @@
 - 22：建立共用 BlogFrame／BlogNavigation，首頁、文章、主題、標籤、歸檔、系列與關於頁均使用同一份公開導覽。native dialog 覆蓋側欄，支援 Escape、遮罩與焦點回復；實測正文位置不變、首頁與文章全站統計一致。修正 footer 在 HTML 壓縮後的 hydration 文字差異，兩種頁面無 React hydration error。
 
 - 23：文末加入系列前後篇與最多三篇相關文章；只從公開文章計算，依共同標籤排序，同系列內容不重複出現在延伸閱讀。延伸導覽不進入 Pagefind 正文索引。
+
+- 驗收修正：補上 native dialog 的 Tab／Shift+Tab 邊界循環；搜尋在 Pagefind 初次載入完成後補跑已輸入查詢；首頁與文章分別維持一致的頁首／背景色。系列 metadata 在文章與首頁顯示為「系列」並連到系列頁。

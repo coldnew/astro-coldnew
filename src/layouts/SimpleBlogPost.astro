@@ -76,7 +76,9 @@ const primaryCategory = categories[0];
             (更新於 <FormattedDate date={updatedDate} />)
           </span>
         )}
-        {primaryCategory && (
+        {navigation.currentSeries ? (
+          <span>系列：<a href={navigation.currentSeries.url} class="text-fd-primary hover:underline">{navigation.currentSeries.title}</a></span>
+        ) : primaryCategory && (
           <span>
             分類：<a href={`/categories/${encodeURIComponent(primaryCategory).replace(/%2B/gi, '+')}/`} class="text-fd-primary hover:underline">
               {primaryCategory}

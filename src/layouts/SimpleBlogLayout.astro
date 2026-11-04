@@ -3,6 +3,7 @@ import type { CollectionEntry } from 'astro:content';
 import BaseHead from '../components/BaseHead.astro';
 import { BlogFrame } from '../components/BlogFrame';
 import Pagination from '../components/Pagination.astro';
+import { BLOG_SERIES } from '../lib/blog-navigation';
 import { getBlogNavigation } from '../lib/blog-source';
 import '../styles/global.css';
 import '../styles/simple-blog.css';
@@ -95,6 +96,7 @@ function getExcerpt(post: CollectionEntry<'blog'>): string {
                 const isDraft = post.data.published === false;
                 const categories = getCategories(post.data.category);
                 const cat = categories[0];
+                const series = BLOG_SERIES.find((group) => group.slug === post.data.series);
                 return (
                   <article class={`post post-type-normal${isDraft ? ' post-draft' : ''}`}>
                     <header class="post-header">
@@ -107,11 +109,11 @@ function getExcerpt(post: CollectionEntry<'blog'>): string {
                         <span class="post-time">
                           最後更新 {formatDate(post.data.date)}
                         </span>
-                        {cat && (
+                        {(series || cat) && (
                           <span class="post-category">
-                            &nbsp;|&nbsp; 分類於{' '}
-                            <a href={`/categories/${encodeURIComponent(cat).replace(/%2B/gi, '+')}/`}>
-                              {cat}
+                            &nbsp;|&nbsp; {series ? '系列' : '分類於'}{' '}
+                            <a href={series ? `/series/${series.slug}/` : `/categories/${encodeURIComponent(cat ?? '').replace(/%2B/gi, '+')}/`}>
+                              {series?.title ?? cat}
                             </a>
                           </span>
                         )}

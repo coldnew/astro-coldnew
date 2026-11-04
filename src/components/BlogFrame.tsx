@@ -20,7 +20,7 @@ export function BlogFrame({
   kind = 'listing',
 }: Props) {
   return (
-    <div className="blog-frame">
+    <div className={`blog-frame blog-frame-${kind}`}>
       <BlogNavigation navigation={navigation} pathname={pathname} />
       <BlogHeader pathname={pathname} />
       <main className="docs-main">
