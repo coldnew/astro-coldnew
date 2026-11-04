@@ -1,0 +1,72 @@
+import { expect, test } from 'vitest';
+import { loadMdx, saveMdx } from './mdx-adapter';
+import { noteImageUrl } from './page-context';
+
+test('standalone images become native Image blocks and keep original spelling, title and surrounding source', () => {
+  const source =
+    'Before\r\n\r\n![a \\[label\\]](<folder/a b.png> "keep title")\r\n\r\n<Unknown x={data} />\r\n';
+  const { value, session } = loadMdx(source);
+  const image = Object.values(value).find((block) => block.type === 'Image');
+  expect(image).toBeDefined();
+  expect((image?.value[0] as any).props.src).toBe('folder/a b.png');
+  expect(saveMdx(value, session)).toBe(source);
+  (image?.value[0] as any).props.alt = 'Updated [description]';
+  const changed = saveMdx(value, session);
+  expect(changed).toContain('<Unknown x={data} />\r\n');
+  const loaded = loadMdx(changed);
+  const props = (
+    Object.values(loaded.value).find((block) => block.type === 'Image')
+      ?.value[0] as any
+  ).props;
+  expect(props.alt).toBe('Updated [description]');
+  expect(props.title).toBe('keep title');
+  expect(props.src).toBe('folder/a b.png');
+});
+
+test('caption, width and alignment survive MDX save/reload without persisting browser API URLs', () => {
+  const { value, session } = loadMdx('![image](%E5%9C%96/a.png "title")\n');
+  const props = (Object.values(value)[0].value[0] as any).props;
+  expect(noteImageUrl(props.src, 'folder/page.mdx')).toContain(
+    '/api/workspace/assets'
+  );
+  Object.assign(props, {
+    width: 55,
+    align: 'right',
+    caption: 'A "quote" & <tag>\nNew line',
+  });
+  const result = saveMdx(value, session);
+  expect(result).toContain('<NoteImage');
+  expect(result).not.toContain('/api/');
+  const again = loadMdx(result);
+  expect(Object.values(again.value)[0].type).toBe('Image');
+  const restored = (Object.values(again.value)[0].value[0] as any).props;
+  expect(restored.src).toBe('%E5%9C%96/a.png');
+  expect(restored.caption).toBe('A "quote" & <tag>\nNew line');
+  expect(restored.width).toBe(55);
+  expect(restored.align).toBe('right');
+  expect(saveMdx(again.value, again.session)).toBe(result);
+});
+
+test('mixed images, reference images, shadowed components and dynamic image props remain lossless local source', () => {
+  for (const source of [
+    'Text ![image](a.png) after\n',
+    '![ref][pic]\n\n[pic]: a.png\n',
+    '<NoteImage src={dynamic} />\n',
+    '<NoteImage src="a.png" unknown="keep" />\n',
+    'import { NoteImage } from "custom";\n\n<NoteImage src="a.png" />\n',
+  ]) {
+    const { value, session } = loadMdx(source);
+    expect(Object.values(value).some((block) => block.type === 'Image')).toBe(
+      false
+    );
+    expect(saveMdx(value, session)).toBe(source);
+  }
+});
+
+test('Markdown compatibility keeps images as Markdown and refuses unsupported layout instead of silently dropping it', () => {
+  const { value, session } = loadMdx('![alt](a.png)\n', 'md');
+  (Object.values(value)[0].value[0] as any).props.alt = 'changed';
+  expect(saveMdx(value, session)).toBe('![changed](a.png)\n');
+  (Object.values(value)[0].value[0] as any).props.width = 50;
+  expect(() => saveMdx(value, session)).toThrow('requires MDX');
+});

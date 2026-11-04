@@ -279,3 +279,11 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 55：移除重複工作區標題與頁面副標，使用一致線條圖示、30px 桌面頁面列與最近文件卡片；頁面整理表單移到列表末端。單張 Markdown 圖片在視覺模式直接預覽，展開後仍可編輯原始來源，附件路徑與 MDX 原文不變；完整圖片 adapter 仍屬步驟 35。
 
 - 56：89 個測試通過，Astro check 0 errors／0 warnings（5 hints），lint 0 errors（11 個既有 warnings／7 infos），format:check 通過。verify:notes 完整通過，包括工作區移動、公開版本更新／撤下、隔離 Astro／RSS／Pagefind 建置與私人附件版本。RWD 驗證擴及 27 個模式情境、九種寬度的選單邊界與單行頂列；手動鍵盤驗證 Enter 開啟、Tab 進入選單、Escape 回復開啟按鈕焦點。圖片預覽讀取私人附件、來源預設收合且 revision 不變。桌面／手機與首頁截圖保存於忽略的 agent-screenshots/notes-document.png、notes-mobile.png、notes-home.png。README 更新新操作位置；未執行遠端部署。
+
+## 原生圖片區塊與附件流程
+
+- [x] 57 將獨立 Markdown 圖片投影為 Yoopta Image，建立可逆圖片屬性與 MDX 呈現契約，保留未修改原文。
+- [ ] 58 實作原生圖片呈現、替換／替代文字／說明、比例縮放與錯誤處理；接通視覺模式上傳、貼上與拖放。
+- [ ] 59 驗證既有 76 張圖片、編輯／重新載入／undo／redo、附件發布與手機互動，更新文件並逐步提交。
+
+- 57：獨立 Markdown 圖片投影為 Image，原始網址與標題保留在模型，瀏覽器 API 網址不寫入 MDX；未修改圖片原文與 38 篇既有文件逐位元往返維持不變。新增 NoteImage 共用元件保存明確的說明、10–100% 寬度與對齊；未知／動態語法仍保留來源。93 個測試通過，涵蓋圖片局部修改、特殊字元、MDX 往返及 Markdown 相容邊界。

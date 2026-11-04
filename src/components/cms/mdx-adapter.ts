@@ -10,6 +10,7 @@ import {
   printKnowledge,
   readAlert,
 } from '../../lib/knowledge-syntax';
+import { readImage, writeImage } from './image-model';
 
 type Leaf = {
   text: string;
@@ -120,6 +121,12 @@ function project(
   raw: string,
   allowJsx: boolean
 ): { type: string; root: SlateElement } {
+  const image = readImage(node, allowJsx);
+  if (image)
+    return {
+      type: 'Image',
+      root: element('image', [{ text: '' }], { ...image, nodeType: 'void' }),
+    };
   if (node.type === 'paragraph')
     return {
       type: 'Paragraph',
@@ -288,10 +295,12 @@ export function loadMdx(source: string, format: 'md' | 'mdx' = 'mdx') {
 }
 function printBlock(
   block: YooptaBlockData,
-  fallback: (value: YooptaContentValue) => string
+  fallback: (value: YooptaContentValue) => string,
+  format: 'md' | 'mdx'
 ): string {
   const root = block.value[0] as SlateElement;
   if (!root) throw new Error('Block has no content');
+  if (block.type === 'Image') return writeImage(root.props ?? {}, format);
   if (block.type === 'KnowledgeSource') return String(root.props?.source ?? '');
   if (block.type === 'KnowledgeCallout') {
     const body = printKnowledge(paragraphNodes(root.children)).trimEnd();
@@ -353,7 +362,7 @@ export function saveMdx(
     const raw =
       original?.fingerprint === fingerprint(block)
         ? original.raw
-        : printBlock(block, fallback);
+        : printBlock(block, fallback, session.format);
     let prefix = original?.prefix ?? (output ? '\n\n' : '');
     if (
       output &&

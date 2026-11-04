@@ -10,6 +10,7 @@ import {
   CodeBlockTabsTrigger,
 } from './components/CodeBlockTabs';
 import { Installation } from './components/Installation';
+import { NoteImage } from './components/NoteImage';
 import {
   Tab,
   Tabs,
@@ -66,6 +67,7 @@ const defaultMdxComponents: MDXComponents = {
   CodeBlockTab,
   DocsCategory,
   Installation,
+  NoteImage,
   Callout,
   Wrapper,
   Tab,
