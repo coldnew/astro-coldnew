@@ -137,17 +137,14 @@ try {
     (notes) => notes.length === 1 && notes[0].markdown.includes(publicA)
   );
   await page.getByRole('button', { name: '視覺編輯', exact: true }).click();
-  await page.locator('.cms-image-preview img').waitFor();
+  await page.locator('.cms-image-open img').waitFor();
   await page.waitForFunction(
-    () => document.querySelector('.cms-image-preview img')?.naturalWidth === 10
+    () => document.querySelector('.cms-image-open img')?.naturalWidth === 10
   );
   assert.equal(
-    await page
-      .locator('.cms-source-content')
-      .first()
-      .evaluate((element) => element.open),
-    false,
-    'Image source starts collapsed'
+    await page.locator('[data-knowledge="image"] textarea').count(),
+    0,
+    'Native image has no source textarea'
   );
   assert.equal(
     (await list())[0].revision,
@@ -166,6 +163,26 @@ try {
     await page.locator('.cms-page-settings').isVisible(),
     false,
     'Escape closes page settings'
+  );
+  const nativeImage = page.locator('[data-knowledge="image"]').first();
+  await nativeImage.hover();
+  await nativeImage
+    .getByRole('button', { name: '圖片說明', exact: true })
+    .click();
+  await nativeImage
+    .getByLabel('圖片說明文字', { exact: true })
+    .fill('Published image caption');
+  const resizeHandle = nativeImage.getByRole('slider', {
+    name: '右側調整圖片寬度',
+    exact: true,
+  });
+  await resizeHandle.focus();
+  await resizeHandle.press('End');
+  for (let step = 0; step < 10; step++) await resizeHandle.press('ArrowLeft');
+  [note] = await saved(
+    (notes) =>
+      notes[0].markdown.includes('width="50"') &&
+      notes[0].markdown.includes('Published image caption')
   );
   await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
   const publications = createPublicationStore(publicationRoot, { notesRoot });
@@ -322,6 +339,10 @@ try {
   );
   assert(
     (await readFile(path.join(blogOutput, 'rss.xml'), 'utf8')).includes(publicA)
+  );
+  assert(
+    html.includes('Published image caption') && html.includes('width:50%'),
+    'Published NoteImage preserves caption and width'
   );
   preview = await startStaticPreview({ root: blogOutput });
   const publicPage = await browser.newPage();

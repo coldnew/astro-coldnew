@@ -29,3 +29,17 @@ MDX 是唯一持久化正文來源，Yoopta value 是編輯投影。採用選定
 - 34：現有文章、混合文件、auto-save、reload、undo／redo 與 production 驗收。
 
 後續：Tabs／Cards 完整巢狀編輯、動態 props 局部表單，以及公開內容的 OKF 匯出。
+
+## 原生圖片
+
+獨立的 `![替代文字](相對網址 "提示文字")` 投影為原生 Yoopta Image。未修改時保留原始網址編碼、title、空白及原文；瀏覽器用的私人附件 API 網址不寫回文件。貼上、拖放與 `/image` 上傳都在視覺模式完成。
+
+使用說明、縮放或對齊後，MDX 使用明確元件：
+
+```mdx
+<NoteImage src="assets/photo.png" alt="替代文字" title="提示文字" caption="圖片說明" width="65" align="center" />
+```
+
+`width` 為 10–100 的百分比，`align` 為 left／center／right。筆記預覽與公開 Blog 共用渲染元件，維持原比例、不裁切。一般 Markdown 文件支援圖片網址與替代／提示文字；版面設定僅提供給 MDX，避免寫入不相容語法。
+
+既有純靜態 `div.grid > div` 圖片群組可顯示並個別編輯圖片，外層 JSX、標籤與未修改圖片保留原文；目前不提供群組標籤、欄位結構或順序的視覺編輯。混合文字與圖片、reference images、動態 props 及未知 JSX 保留來源，不猜測或執行任意元件。

@@ -190,7 +190,7 @@ MDX 保持唯一正文來源；採用選定的 Markdown 擴充，不宣稱為嚴
 
 ### 下一階段（尚未開始）
 
-- [ ] 35 擴充清單／表格／圖片的可逆視覺 adapter，驗證巢狀、附件路徑及格式保留。
+- [ ] 35 擴充清單／表格的可逆視覺 adapter，驗證巢狀、附件路徑及格式保留；圖片已於 57–59 完成獨立區塊與選定靜態群組支援。
 - [ ] 36 將元件識別、props schema、children／slots、編輯器與 serializer 整理成可擴充 registry。
 - [ ] 37 實作 Tabs／Cards／CodeBlockTabs 的巢狀視覺編輯、複製／移動與 undo／redo。
 - [ ] 38 擴充 Installation／AutoTypeTable 等其餘元件；動態 props 保留來源並提供適用欄位的局部表單。
@@ -284,8 +284,10 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] 57 將獨立 Markdown 圖片投影為 Yoopta Image，建立可逆圖片屬性與 MDX 呈現契約，保留未修改原文。
 - [x] 58 實作原生圖片呈現、替換／替代文字／說明、比例縮放與錯誤處理；接通視覺模式上傳、貼上與拖放。
-- [ ] 59 驗證既有 76 張圖片、編輯／重新載入／undo／redo、附件發布與手機互動，更新文件並逐步提交。
+- [x] 59 驗證既有 76 張圖片、編輯／重新載入／undo／redo、附件發布與手機互動，更新文件並逐步提交。
 
 - 57：獨立 Markdown 圖片投影為 Image，原始網址與標題保留在模型，瀏覽器 API 網址不寫入 MDX；未修改圖片原文與 38 篇既有文件逐位元往返維持不變。新增 NoteImage 共用元件保存明確的說明、10–100% 寬度與對齊；未知／動態語法仍保留來源。93 個測試通過，涵蓋圖片局部修改、特殊字元、MDX 往返及 Markdown 相容邊界。
 
 - 58：原生 Image 支援懸浮操作、圖片替換、替代／提示文字、說明、保持比例的百分比縮放、對齊、放大檢視與失敗重試；視覺模式直接上傳／貼上／拖放，/image 建立頁內圖片區塊並清除命令。修正自訂 ref 覆蓋 Slate attributes 的選取錯誤；原生圖片與雙欄群組互動測試無 pageerror。靜態圖片群組保留外層 JSX／標籤，個別圖片更新以 element ID 定位；字面 br 顯示空白而非來源卡片。95 個測試通過。
+
+- 59：瀏覽器逐篇檢查 38 篇文件的 76 張圖片（含雙欄群組），全部可解碼顯示，原有 revision 沒有變動。新增 verify:images 並接入 verify:notes／CI，驗證巢狀／中文路徑、替代文字／說明、指標縮放、undo／redo、重新載入、私人預覽、載入失敗／替換、視覺貼上／拖放與 /image、雙欄群組單張更新及手機堆疊／比例／放大；無 pageerror。發布測試以 NoteImage 的說明與 50% 寬度實際建置，確認公開附件與版本隔離。95 個單元測試、Astro check、lint 與 format:check 通過；124 頁正式 build 與 verify:release 通過。文件及操作方式已更新，截圖在忽略的 agent-screenshots/native-images-desktop.png、native-images-mobile.png、native-gallery-mobile.png。沒有遠端部署。

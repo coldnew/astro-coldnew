@@ -1,0 +1,386 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium } from 'playwright';
+
+const root = await mkdtemp(path.join(os.tmpdir(), 'notes-images-'));
+const svg =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400"><rect width="800" height="400" fill="teal"/></svg>';
+const file = 'nested/圖片筆記.mdx';
+let server, browser;
+try {
+  await mkdir(path.join(root, 'pages/nested/assets'), { recursive: true });
+  await writeFile(path.join(root, 'pages/nested/assets/圖片.svg'), svg);
+  const finder = createServer();
+  await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
+  const port = finder.address().port;
+  await new Promise((resolve) => finder.close(resolve));
+  const origin = `http://127.0.0.1:${port}`;
+  server = spawn(
+    process.execPath,
+    ['--import', 'tsx', 'scripts/notes-server.ts'],
+    {
+      env: {
+        ...process.env,
+        WORKSPACE_DIR: root,
+        PUBLICATION_DIR: path.join(root, 'publications'),
+        NOTES_PORT: String(port),
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }
+  );
+  let logs = '';
+  server.stdout.on('data', (chunk) => {
+    logs = (logs + chunk).slice(-6000);
+  });
+  server.stderr.on('data', (chunk) => {
+    logs = (logs + chunk).slice(-6000);
+  });
+  for (let attempt = 0; ; attempt++) {
+    try {
+      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
+    } catch {
+      /* start */
+    }
+    if (attempt > 160 || server.exitCode !== null) throw new Error(logs);
+    await delay(150);
+  }
+  const initial = await fetch(`${origin}/api/workspace/page`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      path: file,
+      frontmatter: { title: 'Native images', workspaceId: 'blog' },
+      markdown:
+        'Before image.\n\n![原始替代文字](assets/%E5%9C%96%E7%89%87.svg "Original title")\n\nAfter image.\n',
+    }),
+  });
+  assert(initial.ok, await initial.clone().text());
+  const original = (await initial.json()).post;
+  const read = async () =>
+    (
+      await (
+        await fetch(
+          `${origin}/api/workspace/page?path=${encodeURIComponent(file)}`
+        )
+      ).json()
+    ).post;
+  browser = await chromium.launch();
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 1000 },
+  });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(`${origin}/app?path=${encodeURIComponent(file)}`);
+  const image = page.locator('[data-knowledge="image"]').first();
+  await image.locator('.cms-image-open img').waitFor();
+  await page.waitForFunction(
+    () => document.querySelector('.cms-image-open img')?.naturalWidth === 800
+  );
+  await delay(1200);
+  assert.equal(
+    (await read()).revision,
+    original.revision,
+    'Loading native images must not rewrite source'
+  );
+  assert.equal(
+    await image.locator('textarea').count(),
+    0,
+    'Native image is not a raw-source textarea'
+  );
+  const saved = async (predicate) => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const note = await read();
+      if (predicate(note.markdown)) return note;
+      await delay(100);
+    }
+    throw new Error(
+      `Image change did not save: ${(await read()).markdown}; ${await page.locator('.cms-error').allTextContents()}`
+    );
+  };
+  const options = async () => {
+    await image.hover();
+    await image.getByRole('button', { name: '圖片設定', exact: true }).click();
+    await page.getByRole('dialog', { name: '圖片設定', exact: true }).waitFor();
+  };
+  await options();
+  await page
+    .getByLabel('圖片替代文字', { exact: true })
+    .fill('Updated accessible image');
+  await page.getByRole('button', { name: '套用圖片設定', exact: true }).click();
+  await saved(
+    (markdown) =>
+      markdown.includes('![Updated accessible image]') &&
+      markdown.includes('Original title')
+  );
+  await image.hover();
+  await image.getByRole('button', { name: '圖片說明', exact: true }).click();
+  await image.getByLabel('圖片說明文字', { exact: true }).fill('說明 "A" & B');
+  await saved(
+    (markdown) =>
+      markdown.includes('<NoteImage') && markdown.includes('caption=')
+  );
+  const handle = image.getByRole('slider', {
+    name: '右側調整圖片寬度',
+    exact: true,
+  });
+  await image.hover();
+  const before = await image.locator('figure').boundingBox();
+  const bounds = await handle.boundingBox();
+  await page.mouse.move(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    bounds.x + bounds.width / 2 - 90,
+    bounds.y + bounds.height / 2,
+    { steps: 6 }
+  );
+  await page.mouse.up();
+  const resized = await saved((markdown) => /width="7[45]"/.test(markdown));
+  const after = await image.locator('figure').boundingBox();
+  assert(
+    after.width < before.width * 0.8 && after.width > before.width * 0.7,
+    'Pointer resize keeps aspect and percentage'
+  );
+  assert(
+    !resized.markdown.includes('/api/workspace/'),
+    'Browser attachment URL must never be persisted'
+  );
+  await page.locator('.cms-block-tools > summary').click();
+  await page.getByRole('button', { name: '撤銷', exact: true }).click();
+  await saved((markdown) => !markdown.includes('width='));
+  await page.getByRole('button', { name: '重做', exact: true }).click();
+  await saved((markdown) => /width="7[45]"/.test(markdown));
+  await page.reload();
+  await image.locator('.cms-image-open img').waitFor();
+  assert.equal(
+    await image.getByLabel('圖片說明文字', { exact: true }).inputValue(),
+    '說明 "A" & B'
+  );
+  const reloaded = await image.locator('figure').boundingBox();
+  assert(Math.abs(reloaded.width - after.width) < 2, 'Resize survives reload');
+  const preview = await browser.newPage();
+  const previewUrl = (await read()).previewUrl;
+  assert.equal((await preview.goto(`${origin}${previewUrl}`)).status(), 200);
+  await preview.getByText('說明 "A" & B', { exact: true }).waitFor();
+  assert.equal(
+    await preview.locator('figure img').getAttribute('alt'),
+    'Updated accessible image'
+  );
+  await preview.close();
+
+  // A bad reference is actionable; replacement stays in visual mode and uses the note's attachment folder.
+  await options();
+  await page.getByLabel('圖片網址', { exact: true }).fill('assets/missing.svg');
+  await page.getByRole('button', { name: '套用圖片設定', exact: true }).click();
+  await image.getByText('圖片無法載入', { exact: true }).waitFor();
+  const chooser = page.waitForEvent('filechooser');
+  await image.getByRole('button', { name: '上傳圖片', exact: true }).click();
+  await (await chooser).setFiles({
+    name: '替換 圖.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(svg.replace('teal', 'purple')),
+  });
+  const replaced = await saved(
+    (markdown) =>
+      markdown.includes('替換-圖.svg') && !markdown.includes('missing.svg')
+  );
+  assert(await page.locator('.cms-editor.visible').isVisible());
+  assert(
+    (
+      await readFile(
+        path.join(root, 'pages/nested/圖片筆記/替換-圖.svg'),
+        'utf8'
+      )
+    ).includes('purple')
+  );
+  assert(replaced.markdown.includes('caption='));
+
+  // Paste and file drop go through the shared private uploader, with no source-mode switch.
+  const pasteAt = page
+    .locator('[data-element-type="paragraph"]')
+    .filter({ hasText: 'After image.' })
+    .first();
+  await pasteAt.click();
+  await pasteAt.evaluate((element, text) => {
+    const data = new DataTransfer();
+    data.items.add(new File([text], 'pasted.svg', { type: 'image/svg+xml' }));
+    element.dispatchEvent(
+      new ClipboardEvent('paste', {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: data,
+      })
+    );
+  }, svg);
+  await saved((markdown) => markdown.includes('pasted.svg'));
+  await page.waitForFunction(
+    () => document.querySelectorAll('[data-knowledge="image"]').length === 2
+  );
+  const dropAt = page
+    .locator('[data-element-type="paragraph"]')
+    .filter({ hasText: 'Before image.' })
+    .first();
+  await dropAt.evaluate((element, text) => {
+    const data = new DataTransfer();
+    data.items.add(new File([text], 'dropped.svg', { type: 'image/svg+xml' }));
+    element.dispatchEvent(
+      new DragEvent('drop', {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: data,
+      })
+    );
+  }, svg);
+  const dropped = await saved((markdown) => markdown.includes('dropped.svg'));
+  assert(
+    dropped.markdown.indexOf('dropped.svg') <
+      dropped.markdown.indexOf('<NoteImage'),
+    'Drop inserts at target block'
+  );
+  assert(await page.locator('.cms-editor.visible').isVisible());
+  await page.waitForFunction(
+    () => document.querySelectorAll('[data-knowledge="image"]').length === 3
+  );
+  // /image creates an inline upload block instead of switching to source mode.
+  await pasteAt.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/image');
+  await page.locator('.cms-slash-menu').waitFor();
+  await page
+    .locator('.cms-slash-list button')
+    .filter({ hasText: 'Upload or show an image' })
+    .click();
+  const placeholder = page
+    .locator('[data-knowledge="image"]')
+    .filter({ hasText: '新增圖片' });
+  await placeholder.waitFor();
+  const newChooser = page.waitForEvent('filechooser');
+  await placeholder
+    .getByRole('button', { name: '上傳圖片', exact: true })
+    .click();
+  await (await newChooser).setFiles({
+    name: 'slash.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(svg),
+  });
+  await saved(
+    (markdown) => markdown.includes('slash.svg') && !markdown.includes('/image')
+  );
+  assert(await page.locator('.cms-editor.visible').isVisible());
+  await page.waitForFunction(
+    () => document.querySelectorAll('.cms-image-open img').length === 4
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const img of await page.locator('.cms-image-open img').all()) {
+    await img.scrollIntoViewIfNeeded();
+    const box = await img.boundingBox();
+    assert(
+      box.width <= 342 && box.x >= 0 && box.x + box.width <= 390,
+      'Mobile image fits'
+    );
+    assert(
+      Math.abs(box.width / box.height - 2) < 0.02,
+      'Mobile image keeps aspect ratio'
+    );
+  }
+  await page.locator('.cms-image-open').first().click();
+  await page.locator('.cms-image-viewer[open]').waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.cms-image-viewer[open]').count(), 0);
+  // Existing static image columns keep wrappers and update the correct child.
+  const galleryPath = 'nested/gallery.mdx';
+  const gallerySource =
+    '<div className="grid md:grid-cols-2 gap-6"><div>\n\n**First label**\n\n![first](assets/圖片.svg "preserve")\n\n</div><div>\n\n**Second label**\n\n![second](assets/圖片.svg)\n\n</div></div>\n';
+  const galleryResponse = await fetch(`${origin}/api/workspace/page`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      path: galleryPath,
+      frontmatter: { title: 'Image columns', workspaceId: 'blog' },
+      markdown: gallerySource,
+    }),
+  });
+  assert(galleryResponse.ok);
+  const galleryOriginal = (await galleryResponse.json()).post;
+  const readGallery = async () =>
+    (
+      await (
+        await fetch(
+          `${origin}/api/workspace/page?path=${encodeURIComponent(galleryPath)}`
+        )
+      ).json()
+    ).post;
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`${origin}/app?path=${encodeURIComponent(galleryPath)}`);
+  await page.locator('.cms-image-gallery').waitFor();
+  const secondImage = page.locator('[data-knowledge="image"]').nth(1);
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll('.cms-image-open img')].length === 2 &&
+      [...document.querySelectorAll('.cms-image-open img')].every(
+        (img) => img.naturalWidth === 800
+      )
+  );
+  await delay(1100);
+  assert.equal((await readGallery()).revision, galleryOriginal.revision);
+  await secondImage.hover();
+  await secondImage
+    .getByRole('button', { name: '圖片說明', exact: true })
+    .click();
+  await secondImage
+    .getByLabel('圖片說明文字', { exact: true })
+    .fill('Second only');
+  for (let attempt = 0; ; attempt++) {
+    if ((await readGallery()).markdown.includes('caption="Second only"')) break;
+    if (attempt > 80) throw new Error('Gallery image change did not save');
+    await delay(100);
+  }
+  const galleryChanged = (await readGallery()).markdown;
+  assert(
+    galleryChanged.includes('![first](assets/圖片.svg "preserve")'),
+    'First image remains byte-for-byte original'
+  );
+  assert(
+    galleryChanged.includes('**First label**') &&
+      galleryChanged.includes('**Second label**'),
+    'Column labels survive'
+  );
+  await page.reload();
+  await page.locator('.cms-image-gallery').waitFor();
+  assert.equal(
+    await page
+      .locator('[data-knowledge="image"]')
+      .nth(1)
+      .getByLabel('圖片說明文字', { exact: true })
+      .inputValue(),
+    'Second only'
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cells = page.locator('.cms-image-cell');
+  const firstCell = await cells.nth(0).boundingBox(),
+    secondCell = await cells.nth(1).boundingBox();
+  assert(
+    secondCell.y >= firstCell.y + firstCell.height,
+    'Image columns stack on mobile'
+  );
+  assert.deepEqual(errors, []);
+  console.log(
+    'Native images: encoded nested assets, lossless load, alt/caption, pointer resize, undo/redo, reload/private preview, missing-file recovery, replacement, visual paste/drop, /image upload, editable image columns and mobile ratio/zoom OK'
+  );
+} finally {
+  await browser?.close();
+  if (server && server.exitCode === null && server.signalCode === null) {
+    const stopped = new Promise((resolve) => server.once('exit', resolve));
+    server.kill('SIGTERM');
+    await stopped;
+  }
+  await rm(root, { recursive: true, force: true });
+}

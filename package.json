@@ -27,7 +27,8 @@
     "notes:build": "vite build --config vite.notes.config.ts",
     "notes:start": "tsx scripts/notes-server.ts",
     "notes": "npm run notes:build && npm run notes:start",
-    "verify:notes": "npm run verify:cms && node scripts/verify-notes-publication.mjs"
+    "verify:notes": "npm run verify:cms && node scripts/verify-notes-images.mjs && node scripts/verify-notes-publication.mjs",
+    "verify:images": "npm run notes:build && node scripts/verify-notes-images.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",
