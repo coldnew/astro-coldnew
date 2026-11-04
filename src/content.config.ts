@@ -39,6 +39,9 @@ const blog = defineCollection({
         alias: stringArray.optional(),
         tags: stringArray.optional(),
         category: z.union([z.string(), z.array(z.string())]).optional(),
+        series: z.string().optional(),
+        seriesOrder: z.number().int().nonnegative().optional(),
+        seriesLabel: z.string().optional(),
         published: frontmatterBoolean.default(true),
         excerpt: z.string().optional(),
       })

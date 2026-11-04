@@ -1,0 +1,19 @@
+---
+import BlogArticleList from '../../components/BlogArticleList.astro';
+import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
+import { getSeries } from '../../lib/blog-navigation';
+import { getPublicPosts } from '../../lib/public-posts';
+export async function getStaticPaths() {
+  return getSeries(await getPublicPosts()).map((series) => ({
+    params: { series: series.slug },
+    props: { series },
+  }));
+}
+const { series } = Astro.props;
+---
+<SimpleBlogLayout title={`${series.title} - coldnew's blog`} description={series.description}>
+  <p class="mb-4"><a class="underline" href="/series/">所有系列</a></p>
+  <h1 class="text-2xl font-semibold mb-3">{series.title}</h1>
+  <p>{series.description} 依以下順序閱讀。</p>
+  <BlogArticleList articles={series.articles} ordered/>
+</SimpleBlogLayout>
