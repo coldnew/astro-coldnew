@@ -208,3 +208,14 @@ MDX 保持唯一正文來源；採用選定的 Markdown 擴充，不宣稱為嚴
 - 新增 verify:cms，以獨立私人文件驗證兩種 Callout、富文字、Mermaid 預覽／錯誤、文件連結、auto-save、undo／redo、非法來源不寫入與 reload 復原，以及正式 Astro 預覽。腳本自行啟動／關閉 server、清除文件；已接入 CI 的 build 前步驟。
 - Production build 124 頁成功；verify:release 通過，包括 4 篇私人文件／CMS API 排除、三篇文章 12 個版面尺寸、側欄覆蓋、TOC、53 個站內連結與閱讀行為。啟用正確元件 map 後，同時移除重複的 pre 包裝，新增沒有巢狀 code figure 的回歸檢查。
 - 型別檢查、lint 與唯讀格式檢查在最後提交前複驗；原有文章沒有改動，驗收文件已清除，沒有遠端部署。第一階段保留複雜清單／表格與巢狀元件的局部來源編輯；下一階段才擴充完整視覺 adapter 與 OKF 匯出。
+
+## Notes-first architecture (single user)
+
+The primary product is a private notes system. Blog is a versioned export of selected pages. Tasks 35–39 follow this architectural work. See [architecture](notes-system-architecture.md).
+
+- [x] 40 Define workspace/publication/server boundaries and migration acceptance.
+- [ ] 41 Implement versioned publication snapshots, explicit manifest and export generation.
+- [ ] 42 Migrate legacy notes/assets into a separate workspace without changing public URLs.
+- [ ] 43 Extract reusable workspace API and implement an independent notes server with built UI and private preview.
+- [ ] 44 Make the UI notes-first with explicit Blog publication controls and private editing after publication.
+- [ ] 45 Verify server, snapshot isolation, assets, withdrawal, migration and full static release; document operations.

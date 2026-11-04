@@ -38,3 +38,8 @@ pnpm-debug.log*
 
 # generated MDX from org files
 /cache/
+
+# Private notes and generated views
+/workspace/
+/.generated/
+/dist-notes/
