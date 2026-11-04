@@ -31,7 +31,11 @@ const {
   category,
 } = Astro.props;
 
-const dates = articleDates({ date, updatedDate: frontmatterUpdatedDate, updated });
+const dates = articleDates({
+  date,
+  updatedDate: frontmatterUpdatedDate,
+  updated,
+});
 const updatedDate = dates.modified ? new Date(dates.modified) : undefined;
 const summary = articleSummary(Astro.props, Astro.props.body);
 const publicPosts = await getPublicPosts();

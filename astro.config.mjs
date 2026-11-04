@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { writeFile } from 'node:fs/promises';
 // @ts-nocheck
 
 import react from '@astrojs/react';
@@ -86,6 +88,31 @@ export default defineConfig({
     },
   },
   integrations: [
+    {
+      name: 'build-provenance',
+      hooks: {
+        'astro:build:done': async ({ dir }) => {
+          const commit = execFileSync('git', ['rev-parse', 'HEAD'], {
+            encoding: 'utf8',
+          }).trim();
+          const dirty = Boolean(
+            execFileSync(
+              'git',
+              ['status', '--porcelain', '--untracked-files=normal'],
+              { encoding: 'utf8' }
+            ).trim()
+          );
+          await writeFile(
+            new URL('build-info.json', dir),
+            JSON.stringify({
+              commit,
+              dirty,
+              builtAt: new Date().toISOString(),
+            }) + '\n'
+          );
+        },
+      },
+    },
     react({
       // Fix for React 19 hydration issues
       react: '19',

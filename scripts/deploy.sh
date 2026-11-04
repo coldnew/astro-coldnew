@@ -11,6 +11,7 @@ cd "$ROOT_DIR"
 
 echo "Building site..."
 npm run build
+npm run verify:release
 
 if [[ ! -d "$DIST_DIR" ]]; then
   echo "Error: dist directory not found after build: $DIST_DIR" >&2

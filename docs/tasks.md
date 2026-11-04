@@ -160,8 +160,10 @@
 ## 內容品質、發布驗證與閱讀定位
 
 - [x] 25 統一 MDX 摘要與發表／更新日期，修正文章分享資訊。
-- [ ] 26 CI／部署共用靜態驗證、唯讀格式檢查與來源版本資訊。
+- [x] 26 CI／部署共用靜態驗證、唯讀格式檢查與來源版本資訊。
 - [ ] 27 TOC 目前章節、目錄自動定位、手機收合與跳至正文；保留舊錨點。
 - [ ] 28 production 與瀏覽器驗收，記錄結果。
 
 - 25：使用 MDX AST 摘要保留 inline code、排除程式區塊與表達式；首頁／文章共用日期規則。文章加入 heroImage、article metadata 與安全序列化 BlogPosting；RSS 共用摘要。31 個測試通過、Astro check 無錯誤。
+
+- 26：CI 使用唯讀 format:check 並安裝 Chromium，與部署共用 verify:release；部署驗證發生在同步產物之前。每次建置生成 build-info.json（來源 commit、dirty、建置時間）；未執行遠端部署。閱讀驗證腳本於 27–28 補齊。

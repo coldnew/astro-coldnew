@@ -17,7 +17,9 @@
     "publish:check": "node scripts/publication-check.mjs",
     "verify:static": "node scripts/verify-static.mjs",
     "verify:layout": "node scripts/verify-layout.mjs",
-    "verify:navigation": "node scripts/verify-navigation.mjs"
+    "verify:navigation": "node scripts/verify-navigation.mjs",
+    "format:check": "biome format .",
+    "verify:release": "npm run verify:static && npm run verify:layout && npm run verify:navigation && npm run verify:reading"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",
