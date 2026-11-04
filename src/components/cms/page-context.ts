@@ -1,0 +1,27 @@
+import { createContext } from 'react';
+
+export const PagePathContext = createContext('');
+
+/** Resolve preview URLs without changing the saved MDX or attachment paths. */
+export function noteImageUrl(
+  reference: string,
+  pagePath: string
+): string | null {
+  if (/^https?:\/\//i.test(reference) || /^data:image\//i.test(reference))
+    return reference;
+  if (/^(?:[a-z]+:|\/|#)/i.test(reference)) return null;
+  try {
+    const parts = pagePath.split('/').slice(0, -1);
+    const file = decodeURIComponent(reference.split(/[?#]/)[0]);
+    if (file.includes('\\') || file.includes('\0')) return null;
+    for (const part of file.split('/')) {
+      if (part === '..') {
+        if (!parts.length) return null;
+        parts.pop();
+      } else if (part && part !== '.') parts.push(part);
+    }
+    return `/api/workspace/assets?path=${encodeURIComponent(parts.join('/'))}`;
+  } catch {
+    return null;
+  }
+}

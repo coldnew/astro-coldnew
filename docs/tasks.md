@@ -267,3 +267,11 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - 53：88 個單元測試通過；verify:notes 通過 production 筆記伺服器與隔離 Astro／RSS／Pagefind 建置。瀏覽器驗證建立 workspace、獨立樹／搜尋、個人筆記無發布表單、移入不發布、移出保留快照／只提供撤下，以及移回後更新。verify:cms 含 27 個 RWD 情境、自動儲存、復原及 undo／redo 通過；實測 390px workspace 抽屜與首頁導覽正常。正式 Blog build 124 頁成功，Astro check 0 errors／0 warnings（5 hints），lint 0 errors（既有 11 warnings／7 infos），format:check 通過。既有 MDX 與附件未搬動／重寫。
 - 53 最終複驗：verify:release 全數通過，包含私人路由／API 排除、發布附件、桌面／手機排版與 TOC、53 個站內連結及搜尋／閱讀定位；沒有遠端部署。
+
+## 文件介面視覺重整
+
+- [x] 54 合併為單一頂列，將統計／屬性／發布／連結移至頁面選單，讓標題直接接續正文。
+- [ ] 55 重整 workspace 標頭、密集頁面樹、圖示導覽與最近頁面卡片；保留手機抽屜行為。
+- [ ] 56 瀏覽器逐一驗證頁面選單、發布、編輯與 RWD，補上截圖與文件後提交。
+
+- 54：頂列合併麵包屑、儲存狀態、預覽／收藏、來源模式與發布；原本橫跨正文上方的統計、屬性、頁面連結及公開設定收進可由 Escape／點擊外部關閉的頁面選單。標題直接接正文，區塊工具改成左側加號。
