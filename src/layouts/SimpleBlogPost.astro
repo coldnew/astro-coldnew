@@ -2,8 +2,13 @@
 import type { CollectionEntry } from 'astro:content';
 import BaseHead from '../components/BaseHead.astro';
 import { BlogFrame } from '../components/BlogFrame';
+import ContinueReading from '../components/ContinueReading.astro';
 import FormattedDate from '../components/FormattedDate.astro';
-import { getBlogNavigation } from '../lib/blog-source';
+import {
+  buildBlogNavigation,
+  getContinueReading,
+} from '../lib/blog-navigation';
+import { getPublicPosts } from '../lib/public-posts';
 import '../styles/global.css';
 
 type Props = CollectionEntry<'blog'>['data'] & {
@@ -26,7 +31,9 @@ const {
 } = Astro.props;
 
 const updatedDate = frontmatterUpdatedDate ?? updated;
-const navigation = await getBlogNavigation(postId);
+const publicPosts = await getPublicPosts();
+const navigation = buildBlogNavigation(publicPosts, postId);
+const reading = getContinueReading(publicPosts, postId);
 const pathname = Astro.url.pathname;
 
 const getCategories = (value: string | string[] | undefined): string[] => {
@@ -92,6 +99,7 @@ const primaryCategory = categories[0];
       <div class="prose max-w-none" data-pagefind-body>
         <slot />
       </div>
+      <ContinueReading {...reading} series={navigation.currentSeries} />
     </BlogFrame>
   </body>
   <script>

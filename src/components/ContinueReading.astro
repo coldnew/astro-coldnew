@@ -1,0 +1,39 @@
+---
+import type { BlogArticle, BlogSeries } from '../lib/blog-navigation';
+
+type Props = {
+  previous?: BlogArticle;
+  next?: BlogArticle;
+  related: BlogArticle[];
+  series?: BlogSeries;
+};
+const { previous, next, related, series } = Astro.props;
+---
+{(previous || next || related.length>0) && <aside class="blog-continue-reading" aria-label="接續閱讀" data-pagefind-ignore>
+  {(previous || next) && <section>
+    <h2>接續系列</h2>
+    {series && <p class="series-heading"><a href={series.url}>{series.title}</a></p>}
+    <nav class="series-adjacent" aria-label="系列前後篇">
+      {previous && <a class="previous" href={previous.url} rel="prev"><small>上一篇</small><span>{previous.seriesLabel}</span></a>}
+      {next && <a class="next" href={next.url} rel="next"><small>下一篇</small><span>{next.seriesLabel}</span></a>}
+    </nav>
+  </section>}
+  {related.length>0 && <section>
+    <h2>延伸閱讀</h2>
+    <ul>{related.map((post) => <li><a href={post.url}>{post.title}</a></li>)}</ul>
+  </section>}
+</aside>}
+<style>
+  .blog-continue-reading { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--color-fd-border); }
+  section + section { margin-top: 1.75rem; }
+  h2 { margin: 0 0 .75rem; font-size: 1rem; font-weight: 600; }
+  .series-heading { margin: 0 0 1rem; color: var(--color-fd-muted-foreground); font-size: .875rem; }
+  a { color: var(--color-fd-foreground); text-decoration: none; overflow-wrap: anywhere; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .series-adjacent { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+  .series-adjacent a { display: grid; gap: .35rem; padding: 1rem; border: 1px solid var(--color-fd-border); border-radius: .5rem; font-size: .875rem; }
+  .series-adjacent small { color: var(--color-fd-muted-foreground); font-size: .75rem; }
+  .next { grid-column: 2; text-align: right; }
+  ul { display: grid; gap: .65rem; margin: 0; padding-left: 1.25rem; list-style: disc; font-size: .875rem; line-height: 1.6; }
+  @media(max-width:36rem) { .series-adjacent { grid-template-columns: 1fr; } .next { grid-column: auto; text-align: left; } }
+</style>
