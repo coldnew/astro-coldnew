@@ -16,7 +16,8 @@
     "test:run": "vitest run",
     "publish:check": "node scripts/publication-check.mjs",
     "verify:static": "node scripts/verify-static.mjs",
-    "verify:layout": "node scripts/verify-layout.mjs"
+    "verify:layout": "node scripts/verify-layout.mjs",
+    "verify:navigation": "node scripts/verify-navigation.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",

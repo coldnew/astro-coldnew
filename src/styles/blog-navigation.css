@@ -208,6 +208,7 @@
 }
 
 .blog-current-series ol {
+  list-style: decimal;
   margin: 0;
   padding-left: 20px;
 }

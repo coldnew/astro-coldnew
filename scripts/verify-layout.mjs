@@ -1,47 +1,13 @@
 import assert from 'node:assert/strict';
-import { readFile, stat } from 'node:fs/promises';
-import { createServer } from 'node:http';
-import path from 'node:path';
 import { chromium } from 'playwright';
+import { startStaticPreview } from './static-preview.mjs';
 
-const root = path.resolve('dist');
-const mime = {
-  '.html': 'text/html',
-  '.css': 'text/css',
-  '.js': 'text/javascript',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-};
-const server = createServer(async (req, res) => {
-  try {
-    let file = path.resolve(
-      root,
-      `.${decodeURIComponent(new URL(req.url, 'http://localhost').pathname)}`
-    );
-    if (file !== root && !file.startsWith(`${root}${path.sep}`)) {
-      res.writeHead(403).end();
-      return;
-    }
-    if ((await stat(file)).isDirectory()) file = path.join(file, 'index.html');
-    res.setHeader(
-      'Content-Type',
-      mime[path.extname(file)] || 'application/octet-stream'
-    );
-    res.end(await readFile(file));
-  } catch {
-    res.writeHead(404).end();
-  }
-});
-await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const preview = await startStaticPreview();
 let browser;
 try {
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
-  const origin = `http://127.0.0.1:${server.address().port}`;
+  const origin = preview.origin;
   const articles = [
     '使用-omniroute-建置自己的-llm-gateway',
     'hackernews-上面的優質網站整理',
@@ -210,38 +176,34 @@ try {
         );
       console.log(`Layout OK: ${slug} at ${width}px`);
     }
+    await page.setViewportSize({ width: 1200, height: 900 });
+    const before = await page.locator('main article').boundingBox();
     await page
       .getByRole('button', { name: 'Open sidebar', exact: true })
       .click();
-    await page.setViewportSize({ width: 1200, height: 900 });
-    const sidebarLayout = await page.evaluate(() => ({
-      pageWidth: document.documentElement.scrollWidth,
-      hasToc: Boolean(document.querySelector('.docs-toc-compact')),
-      compactVisible: (() => {
-        const toc = document.querySelector('.docs-toc-compact');
-        return Boolean(toc && getComputedStyle(toc).display !== 'none');
-      })(),
-      sideVisible: (() => {
-        const toc = document.querySelector('.docs-toc');
-        return Boolean(toc && getComputedStyle(toc).display !== 'none');
-      })(),
-    }));
-    assert.ok(
-      sidebarLayout.pageWidth <= 1201,
-      'Open sidebar causes page overflow'
+    const after = await page.locator('main article').boundingBox();
+    assert.equal(after.x, before.x, 'Navigation drawer moved the article');
+    assert.equal(
+      after.width,
+      before.width,
+      'Navigation drawer narrowed the article'
     );
-    if (sidebarLayout.hasToc) {
+    const sideTocVisible = (await page.locator('.docs-toc').count())
+      ? await page
+          .locator('.docs-toc')
+          .evaluate((element) => getComputedStyle(element).display !== 'none')
+      : false;
+    if (await page.locator('.docs-toc').count())
       assert.ok(
-        sidebarLayout.compactVisible && !sidebarLayout.sideVisible,
-        'TOC must remain accessible when the sidebar reduces available space'
+        sideTocVisible,
+        'Opening navigation must not hide the right TOC'
       );
-    }
     await page
-      .getByRole('button', { name: 'Collapse sidebar', exact: true })
+      .getByRole('button', { name: 'Close sidebar', exact: true })
       .click();
-    console.log(`Sidebar TOC fallback OK: ${slug}`);
+    console.log(`Overlay navigation preserves article and TOC: ${slug}`);
   }
 } finally {
   await browser?.close();
-  await new Promise((resolve) => server.close(resolve));
+  await preview.close();
 }

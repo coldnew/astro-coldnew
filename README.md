@@ -24,7 +24,25 @@ rtk npm run dev
 
 目錄以文章最淺的標題為第一層，字級依序為 14／13／12px；較深層維持 12px，縮排每層 12px、最多 36px。
 
-文章右側目錄依內容區寬度顯示：至少 1024px 時使用 sticky 目錄；手機及開啟左側欄後空間不足時，改用文章上方「本頁目錄」展開檢視。
+文章右側目錄依內容區寬度顯示：至少 1024px 時使用 sticky 目錄；窄螢幕使用文章上方「本頁目錄」展開檢視。公開網站左側導覽以覆蓋方式開啟，不影響正文及目錄位置。
+
+## 公開 Blog 導覽
+
+首頁、文章、分頁、主題、系列、標籤與歸檔共用同一個網站導覽，統計一律來自全站公開文章。點左上角按鈕開啟；Escape、關閉按鈕或外部遮罩可關閉，鍵盤焦點會回到開啟按鈕。手機使用同一套內容。
+
+- 側欄提供作者、搜尋、主題、歸檔與 RSS；不再列出整份文章清單。
+- 主題定義在 `src/lib/blog-navigation.ts` 的 `BLOG_TOPICS`，可合併多個 tag，篇數按文章去重。
+- 系列定義在同檔的 `BLOG_SERIES`。文章需明確填寫下列 metadata，category 不會自動推斷為系列：
+
+```yaml
+series: coding-agent-cpp
+seriesOrder: 2
+seriesLabel: CMake 專案的建立
+```
+
+系列文章的側欄會顯示目前系列與閱讀順序；一般文章不顯示不相關系列。文末提供系列前後篇及最多三篇依共同標籤挑選的延伸閱讀。現有 category 與文章網址保持相容。
+
+`/topics/` 與 `/series/` 提供完整入口；讀者導覽即使在 dev 預覽也只顯示公開內容，私人筆記樹留在 `/cms`。
 
 ## 發布
 
@@ -35,6 +53,7 @@ rtk npm run publish:check
 rtk npm run build
 rtk npm run verify:static
 rtk npm run verify:layout
+rtk npm run verify:navigation
 rtk npm run preview
 ```
 
@@ -44,7 +63,7 @@ rtk npm run preview
 
 `rtk npm run deploy` 會建置、同步至既有 `ref/coldnew.github.io`、提交並 push。同步會刪除已撤下的產物，保留 `.git`；請勿在該部署目錄放置需獨立保存的手工檔案。CMS 與檔案 API 僅存在於 dev server，不會部署。
 
-`verify:layout` 會自行啟動暫時的靜態伺服器，以 Playwright 驗證手機與桌面排版；執行前需先 build，並已安裝 Playwright Chromium（`rtk proxy npx playwright install chromium`）。
+`verify:layout` 與 `verify:navigation` 會自行啟動暫時的靜態伺服器，以 Playwright 驗證排版、導覽連結、系列、搜尋與鍵盤操作；執行前需先 build，並已安裝 Playwright Chromium（`rtk proxy npx playwright install chromium`）。
 
 ## 專案結構
 
@@ -54,6 +73,8 @@ rtk npm run preview
 - `src/content/blog/`：MDX／Markdown 與附件。
 - `astro/mdx/`：正式 MDX 編譯、頁面連結與附件建置。
 - `src/lib/public-posts.ts`：共用公開內容查詢。
+- `src/lib/blog-navigation.ts`：公開 Blog 的主題、系列、統計與接續閱讀模型。
+- `src/components/BlogFrame.tsx`：共用公開頁面框架與導覽。
 - `src/pages/`：靜態 blog 路由。
 - [docs/tasks.md](docs/tasks.md)：逐步實作及驗收紀錄。
 
