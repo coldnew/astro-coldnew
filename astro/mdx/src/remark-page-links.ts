@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { slug as githubSlug } from 'github-slugger';
 import matter from 'gray-matter';
 import type { Root } from 'mdast';
 import { visit } from 'unist-util-visit';
@@ -8,9 +9,9 @@ import {
   isPublicFile,
 } from '../../../scripts/content-policy.mjs';
 
-export function remarkPageLinks() {
+export function remarkPageLinks(options: { root?: string } = {}) {
   return (tree: Root) => {
-    const root = path.resolve('src/content/blog');
+    const root = path.resolve(options.root ?? 'src/content/blog');
     const pages = new Map<string, { url: string; public: boolean }>();
     function walk(dir: string) {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -25,10 +26,13 @@ export function remarkPageLinks() {
             .split(path.sep)
             .join('/');
           pages.set(data.id || `legacy:${route}`, {
-            url: `/blog/${route.toLowerCase()}/`,
+            url: `/blog/${route
+              .split('/')
+              .map(githubSlug)
+              .join('/')
+              .replace(/\/index$/, '')}/`,
             public:
-              isPublicData(data) &&
-              isPublicFile(file, path.resolve('src/content')),
+              isPublicData(data) && isPublicFile(file, path.dirname(root)),
           });
         }
       }

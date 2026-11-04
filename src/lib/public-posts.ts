@@ -3,12 +3,12 @@ import path from 'node:path';
 import { isPublicData, isPublicFile } from '../../scripts/content-policy.mjs';
 
 export async function getPublicPosts() {
-  const root = path.resolve('src/content');
+  const root = path.resolve('.generated/content');
   return (await getCollection('blog')).filter(
     (post) =>
       isPublicData(post.data) &&
       isPublicFile(
-        path.resolve(post.filePath ?? `src/content/blog/${post.id}.mdx`),
+        path.resolve(post.filePath ?? `.generated/content/blog/${post.id}.mdx`),
         root
       )
   );

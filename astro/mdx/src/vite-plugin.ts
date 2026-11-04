@@ -148,7 +148,8 @@ export function vitePluginAstroMdx(options: AstroMdxOptions = {}): Plugin {
 
       // Skip content collection files - they are handled by getRenderModule
       if (
-        normalizedId.includes('/src/content/') &&
+        (normalizedId.includes('/src/content/') ||
+          normalizedId.includes('/.generated/content/')) &&
         normalizedId.endsWith('.mdx')
       ) {
         return undefined;

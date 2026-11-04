@@ -1,14 +1,12 @@
 ---
-import { type CollectionEntry, getCollection, render } from 'astro:content';
+import { type CollectionEntry, render } from 'astro:content';
 import SimpleBlogPost from '../../layouts/SimpleBlogPost.astro';
 import { getPublicPosts } from '../../lib/public-posts';
 import { getMetaConfig } from '../../lib/source';
 import mdxComponents from '../../mdx-components';
 
 export async function getStaticPaths() {
-  const posts = import.meta.env.DEV
-    ? (await getCollection('blog')).filter((post) => !post.data.deletedAt)
-    : await getPublicPosts();
+  const posts = await getPublicPosts();
 
   const isDev = process.env.NODE_ENV === 'development';
   const meta = getMetaConfig('blog');

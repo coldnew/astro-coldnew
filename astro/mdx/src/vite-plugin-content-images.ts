@@ -12,7 +12,9 @@ import {
  * This allows relative asset paths in MDX files to work correctly without polluting public/
  * Handles images, videos, audio, documents, fonts, etc.
  */
-export function vitePluginContentImages(): Plugin {
+export function vitePluginContentImages(
+  options: { contentDir?: string } = {}
+): Plugin {
   let root: string;
   let outDir: string;
   let contentDir: string;
@@ -148,7 +150,9 @@ export function vitePluginContentImages(): Plugin {
     configResolved(config) {
       root = config.root;
       outDir = config.build.outDir;
-      contentDir = path.resolve(root, 'content');
+      contentDir = options.contentDir
+        ? path.resolve(options.contentDir)
+        : path.resolve(root, 'content');
       isBuild = config.command === 'build';
     },
     closeBundle() {

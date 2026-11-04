@@ -21,7 +21,7 @@ const frontmatterBoolean = z.preprocess((value) => {
 }, z.boolean());
 
 const blog = defineCollection({
-  loader: glob({ base: './src/content/blog', pattern: '**/*.{md,mdx}' }),
+  loader: glob({ base: './.generated/content/blog', pattern: '**/*.{md,mdx}' }),
   schema: ({ image }) =>
     z
       .object({

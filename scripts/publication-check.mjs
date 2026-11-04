@@ -4,7 +4,7 @@ import { isPublicFile } from './content-policy.mjs';
 import { createContentStore } from './content-store.mjs';
 
 export async function checkPublication(
-  root = path.resolve('src/content/blog')
+  root = path.resolve('.generated/content/blog')
 ) {
   const posts = await createContentStore(root).list();
   const issues = [];

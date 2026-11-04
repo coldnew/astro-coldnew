@@ -56,7 +56,7 @@ function rehypeClassToClassName() {
 const mdxOptions = {
   remarkPlugins: [
     remarkKnowledgeAlerts,
-    remarkPageLinks,
+    [remarkPageLinks, { root: './.generated/content/blog' }],
     remarkAbsoluteAssetPaths,
   ],
   rehypePlugins: [
@@ -149,7 +149,11 @@ export default defineConfig({
     }),
   ],
   vite: {
-    plugins: [tailwindcss(), vitePluginContentImages(), cmsDevServer()],
+    plugins: [
+      tailwindcss(),
+      vitePluginContentImages({ contentDir: './.generated/content' }),
+      cmsDevServer(),
+    ],
     optimizeDeps: {
       include: ['mermaid'],
     },
