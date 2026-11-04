@@ -215,6 +215,78 @@ try {
   const targetLink = page.locator('.yoopta-editor a[href^="page:"]').first();
   assert((await targetLink.getAttribute('href')).startsWith('page:'));
 
+  // Check actual editor modes, not just the document's clipped scroll width.
+  await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
+  for (const width of [320, 390, 600, 768, 900, 1023, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 740 });
+    for (const [label, mode] of [
+      ['編輯', 'write'],
+      ['分割', 'split'],
+      ['預覽', 'preview'],
+    ]) {
+      await page.getByRole('button', { name: label, exact: true }).click();
+      const grid = page.locator(`.cms-markdown-grid.${mode}`);
+      await grid.waitFor();
+      const sourceVisible = await grid.locator('textarea').isVisible();
+      const previewVisible = await grid.locator('.cms-preview').isVisible();
+      assert.equal(
+        sourceVisible,
+        mode !== 'preview',
+        `${width}px ${mode} source`
+      );
+      assert.equal(
+        previewVisible,
+        mode !== 'write',
+        `${width}px ${mode} preview`
+      );
+      const bounds = await grid.boundingBox();
+      assert(
+        bounds.x >= 0 && bounds.x + bounds.width <= width + 1,
+        `${width}px editor fits`
+      );
+      if (mode === 'split' && bounds.width <= 700) {
+        const sourceBox = await grid.locator('textarea').boundingBox();
+        const previewBox = await grid.locator('.cms-preview').boundingBox();
+        assert(
+          previewBox.y >= sourceBox.y + sourceBox.height - 1,
+          `${width}px stacked split`
+        );
+      }
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 500 });
+  const toggle = page.getByRole('button', {
+    name: '開啟筆記側欄',
+    exact: true,
+  });
+  await toggle.click();
+  const drawer = page.getByRole('dialog', { name: '筆記導覽' });
+  await drawer.waitFor();
+  assert.equal(
+    await page.evaluate(() => document.body.style.overflow),
+    'hidden'
+  );
+  await page.keyboard.press('Shift+Tab');
+  assert(
+    await drawer.evaluate((element) =>
+      element.contains(document.activeElement)
+    ),
+    'Focus stays in drawer'
+  );
+  await page.keyboard.press('Escape');
+  await drawer.waitFor({ state: 'hidden' });
+  assert(
+    await toggle.evaluate((element) => element === document.activeElement),
+    'Close restores focus'
+  );
+  await toggle.click();
+  await page.getByRole('button', { name: '關閉筆記導覽', exact: true }).click();
+  await page.locator('.cms-sidebar').waitFor({ state: 'hidden' });
+  await toggle.click();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForFunction(() => document.body.style.overflow !== 'hidden');
+  await visual();
+
   // The official preview must resolve shared Callout components and page links.
   const preview = await browser.newPage();
   await preview.goto(`${origin}${valid.previewUrl}`);
@@ -227,7 +299,7 @@ try {
   assert.equal(await preview.locator('.prose a[href^="/preview?"]').count(), 1);
   assert.deepEqual(errors, []);
   console.log(
-    'CMS knowledge: lossless load, rich Callouts, Mermaid/errors, page links, autosave, undo/redo, invalid-source recovery and official preview OK'
+    'CMS knowledge: lossless load, rich Callouts, Mermaid/errors, page links, autosave, undo/redo, invalid-source recovery, official preview, 27 responsive mode cases and mobile drawer keyboard/focus OK'
   );
 } finally {
   await browser?.close();
