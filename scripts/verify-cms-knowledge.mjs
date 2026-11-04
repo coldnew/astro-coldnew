@@ -204,6 +204,7 @@ try {
     rawBefore
   );
 
+  await page.getByRole('button', { name: '頁面設定', exact: true }).click();
   await page
     .locator('summary')
     .filter({ hasText: '頁面連結與反向連結' })
@@ -253,6 +254,18 @@ try {
         );
       }
     }
+    await page.getByRole('button', { name: '頁面設定', exact: true }).click();
+    const menuBounds = await page.locator('.cms-page-settings').boundingBox();
+    assert(
+      menuBounds.x >= 0 && menuBounds.x + menuBounds.width <= width + 1,
+      `${width}px page menu fits`
+    );
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.cms-page-settings').isVisible(), false);
+    assert(
+      (await page.locator('.cms-topbar').boundingBox()).height <= 52,
+      `${width}px single top bar`
+    );
   }
   await page.setViewportSize({ width: 390, height: 500 });
   const toggle = page.getByRole('button', {

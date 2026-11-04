@@ -90,6 +90,20 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1000 },
   });
+  const openSettings = async () => {
+    if (!(await page.locator('.cms-page-settings').isVisible()))
+      await page.getByRole('button', { name: '頁面設定', exact: true }).click();
+  };
+  const publicationAction = async (name) => {
+    await openSettings();
+    const panel = page.locator('.cms-publication-panel');
+    if (
+      !(await panel.getAttribute('open')) &&
+      !(await panel.evaluate((element) => element.open))
+    )
+      await panel.locator('summary').click();
+    await page.getByRole('button', { name, exact: true }).click();
+  };
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   const list = async () =>
@@ -122,6 +136,38 @@ try {
   let [note] = await saved(
     (notes) => notes.length === 1 && notes[0].markdown.includes(publicA)
   );
+  await page.getByRole('button', { name: '視覺編輯', exact: true }).click();
+  await page.locator('.cms-image-preview img').waitFor();
+  await page.waitForFunction(
+    () => document.querySelector('.cms-image-preview img')?.naturalWidth === 10
+  );
+  assert.equal(
+    await page
+      .locator('.cms-source-content')
+      .first()
+      .evaluate((element) => element.open),
+    false,
+    'Image source starts collapsed'
+  );
+  assert.equal(
+    (await list())[0].revision,
+    note.revision,
+    'Image preview does not rewrite MDX'
+  );
+  assert.equal(
+    await page.locator('.cms-page-settings').isVisible(),
+    false,
+    'Document starts without management panels'
+  );
+  await page.getByRole('button', { name: '頁面設定', exact: true }).click();
+  await page.locator('.cms-page-settings').waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(
+    await page.locator('.cms-page-settings').isVisible(),
+    false,
+    'Escape closes page settings'
+  );
+  await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
   const publications = createPublicationStore(publicationRoot, { notesRoot });
   assert.equal(
     (await publications.active()).length,
@@ -159,11 +205,13 @@ try {
     () =>
       document.querySelector('.cms-note-title')?.value === 'Private note title'
   );
+  await openSettings();
   await page
     .locator('.cms-metadata > summary')
     .filter({ hasText: '筆記屬性' })
     .click();
   const transfer = async (workspaceId) => {
+    await openSettings();
     await page
       .getByLabel('移動到工作區', { exact: true })
       .selectOption(workspaceId);
@@ -184,14 +232,13 @@ try {
     'Moving into Blog does not publish'
   );
   await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
+  await openSettings();
   await page.locator('.cms-publication-panel summary').click();
   await page
     .getByLabel('Blog slug', { exact: true })
     .fill('publication-fixture');
   await page.getByLabel('Blog title', { exact: true }).fill('Public title A');
-  await page
-    .getByRole('button', { name: '建立 Blog 發布版本', exact: true })
-    .click();
+  await publicationAction('建立 Blog 發布版本');
   const waitPublication = async (predicate) => {
     for (let attempt = 0; attempt < 80; attempt++) {
       const active = await publications.active();
@@ -314,10 +361,9 @@ try {
 
   await source.fill(`## Content\n\n${publicB}\n\n![image](picture.svg)\n`);
   await saved((notes) => notes[0].markdown.includes(publicB));
+  await openSettings();
   await page.getByLabel('Blog title', { exact: true }).fill('Public title B');
-  await page
-    .getByRole('button', { name: '更新 Blog 發布版本', exact: true })
-    .click();
+  await publicationAction('更新 Blog 發布版本');
   const [second] = await waitPublication(
     (active) => active[0]?.snapshot !== first.snapshot
   );
@@ -342,9 +388,7 @@ try {
     `## Content\n\n${publicB}\n\n[private child](page:${childData.id})\n`
   );
   await saved((notes) => notes[0].markdown.includes(`page:${childData.id}`));
-  await page
-    .getByRole('button', { name: '更新 Blog 發布版本', exact: true })
-    .click();
+  await publicationAction('更新 Blog 發布版本');
   await page.locator('.cms-publication-panel [role="alert"]').waitFor();
   assert.equal(
     (await publications.active())[0].snapshot,
@@ -357,9 +401,7 @@ try {
       notes[0].markdown.includes('picture.svg') &&
       !notes[0].markdown.includes(`page:${childData.id}`)
   );
-  await page
-    .getByRole('button', { name: '從下次 Blog 匯出撤下', exact: true })
-    .click();
+  await publicationAction('從下次 Blog 匯出撤下');
   await waitPublication((active) => active.length === 0);
   await exportBlog({ root: publicationRoot, notesRoot, output: generated });
   await assert.rejects(
@@ -375,9 +417,7 @@ try {
   assert(
     (await readFile(path.join(notesRoot, note.path), 'utf8')).includes(publicB)
   );
-  await page
-    .getByRole('button', { name: '建立 Blog 發布版本', exact: true })
-    .click();
+  await publicationAction('建立 Blog 發布版本');
   const [republished] = await waitPublication((active) => active.length === 1);
   assert.equal(
     republished.url,

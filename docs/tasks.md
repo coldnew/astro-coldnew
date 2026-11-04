@@ -272,8 +272,10 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] 54 合併為單一頂列，將統計／屬性／發布／連結移至頁面選單，讓標題直接接續正文。
 - [x] 55 重整 workspace 標頭、密集頁面樹、圖示導覽與最近頁面卡片；保留手機抽屜行為。
-- [ ] 56 瀏覽器逐一驗證頁面選單、發布、編輯與 RWD，補上截圖與文件後提交。
+- [x] 56 瀏覽器逐一驗證頁面選單、發布、編輯與 RWD，補上截圖與文件後提交。
 
 - 54：頂列合併麵包屑、儲存狀態、預覽／收藏、來源模式與發布；原本橫跨正文上方的統計、屬性、頁面連結及公開設定收進可由 Escape／點擊外部關閉的頁面選單。標題直接接正文，區塊工具改成左側加號。
 
 - 55：移除重複工作區標題與頁面副標，使用一致線條圖示、30px 桌面頁面列與最近文件卡片；頁面整理表單移到列表末端。單張 Markdown 圖片在視覺模式直接預覽，展開後仍可編輯原始來源，附件路徑與 MDX 原文不變；完整圖片 adapter 仍屬步驟 35。
+
+- 56：89 個測試通過，Astro check 0 errors／0 warnings（5 hints），lint 0 errors（11 個既有 warnings／7 infos），format:check 通過。verify:notes 完整通過，包括工作區移動、公開版本更新／撤下、隔離 Astro／RSS／Pagefind 建置與私人附件版本。RWD 驗證擴及 27 個模式情境、九種寬度的選單邊界與單行頂列；手動鍵盤驗證 Enter 開啟、Tab 進入選單、Escape 回復開啟按鈕焦點。圖片預覽讀取私人附件、來源預設收合且 revision 不變。桌面／手機與首頁截圖保存於忽略的 agent-screenshots/notes-document.png、notes-mobile.png、notes-home.png。README 更新新操作位置；未執行遠端部署。
