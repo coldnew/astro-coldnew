@@ -34,7 +34,7 @@ export function ImageBlock({
   const captionInput = useRef<HTMLInputElement>(null);
   const viewer = useRef<HTMLDialogElement>(null);
   const options = useRef<HTMLDivElement>(null);
-  const menuId = `image-options-${element.id}`;
+  const menuId = `image-options-${blockId}-${element.id}`;
   const advanced = !pagePath.endsWith('.md');
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
