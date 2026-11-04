@@ -105,3 +105,102 @@ export function writeImage(props: Record<string, any>, format: 'md' | 'mdx') {
   });
   return `<NoteImage ${attributes.map(([key, value]) => `${key}="${quoteAttribute(value)}"`).join(' ')} />`;
 }
+
+/** Conservatively support the existing static two-column image layout. */
+export function readImageGallery(node: any, raw: string, allowJsx: boolean) {
+  if (
+    !allowJsx ||
+    node.type !== 'mdxJsxFlowElement' ||
+    node.name !== 'div' ||
+    node.children.length < 2
+  )
+    return null;
+  if (
+    node.attributes.some(
+      (attribute: any) =>
+        attribute.type !== 'mdxJsxAttribute' ||
+        attribute.name !== 'className' ||
+        typeof attribute.value !== 'string'
+    )
+  )
+    return null;
+  const className =
+    node.attributes.find((attribute: any) => attribute.name === 'className')
+      ?.value || '';
+  if (!className.split(/\s+/).includes('grid')) return null;
+  const slots: { start: number; end: number; props: Record<string, any> }[] =
+    [];
+  const cells: { label: string; images: Record<string, any>[] }[] = [];
+  const plain = (node: any): string | null => {
+    if (node.type === 'text' || node.type === 'inlineCode') return node.value;
+    if (['strong', 'emphasis', 'delete'].includes(node.type)) {
+      const children = node.children.map(plain);
+      return children.includes(null) ? null : children.join('');
+    }
+    return null;
+  };
+  const offset = node.position?.start.offset ?? 0;
+  for (const cell of node.children) {
+    if (
+      cell.type !== 'mdxJsxFlowElement' ||
+      cell.name !== 'div' ||
+      cell.attributes.length
+    )
+      return null;
+    const labels: string[] = [],
+      images: Record<string, any>[] = [];
+    for (const child of cell.children) {
+      const props = readImage(child, true);
+      if (props) {
+        const index = slots.length;
+        slots.push({
+          start: child.position.start.offset - offset,
+          end: child.position.end.offset - offset,
+          props,
+        });
+        images.push({ ...props, gallerySlot: index });
+      } else if (child.type === 'paragraph' && !images.length) {
+        const text = child.children.map(plain);
+        if (text.includes(null)) return null;
+        labels.push(text.join(''));
+      } else return null;
+    }
+    if (!images.length) return null;
+    cells.push({ label: labels.join('\n'), images });
+  }
+  return {
+    source: raw,
+    columns: /(?:^|\s)(?:md:)?grid-cols-2(?:\s|$)/.test(className) ? 2 : 1,
+    slots,
+    cells,
+  };
+}
+
+export function writeImageGallery(root: any, format: 'md' | 'mdx') {
+  const { source, slots } = root.props;
+  const images = root.children.flatMap((cell: any) => cell.children);
+  if (
+    images.length !== slots.length ||
+    images.some(
+      (image: any, index: number) => image.props.gallerySlot !== index
+    )
+  )
+    throw new Error('Preserve image group order; edit layout in source mode');
+  const semantic = (props: Record<string, any>) =>
+    JSON.stringify(
+      ['src', 'alt', 'title', 'caption', 'width', 'align'].map(
+        (field) => props[field] ?? ''
+      )
+    );
+  let output = source;
+  for (let index = images.length - 1; index >= 0; index--) {
+    const slot = slots[index],
+      props = images[index].props;
+    if (semantic(props) !== semantic(slot.props))
+      output =
+        output.slice(0, slot.start) +
+        writeImage(props, format) +
+        output.slice(slot.end);
+  }
+  return output;
+}

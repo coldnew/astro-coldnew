@@ -16,11 +16,14 @@ import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 import { withBlockHistory } from './block-history';
+import { ImageBlock } from './ImageBlock';
+import { ImageGallery } from './ImageGallery';
+import { imageProps } from './image-model';
 import { KnowledgeCallout, KnowledgeSource } from './KnowledgePlugins';
 import { loadMdx, type MdxSession, saveMdx } from './mdx-adapter';
 import { type PageMove, PageTree } from './PageTree';
 import { PublicationPanel } from './PublicationPanel';
-import { PagePathContext } from './page-context';
+import { ImageUploadContext, PagePathContext } from './page-context';
 import '@yoopta/themes-shadcn/variables.css';
 import { FloatingBlockActions, FloatingToolbar } from '@yoopta/ui';
 import {
@@ -62,6 +65,11 @@ import {
   useRef,
   useState,
 } from 'react';
+import {
+  Editor as SlateEditor,
+  Node as SlateNode,
+  Transforms as SlateTransforms,
+} from 'slate';
 
 type PostSummary = {
   workspaceId: string;
@@ -154,34 +162,30 @@ const EMPTY_FORM: FormState = {
 };
 
 const CmsImage = Image.extend({
-  options: {
-    upload: async () => {
-      throw new Error('Use the CMS image button to upload images.');
-    },
-    maxSizes: {
-      maxWidth: 820,
-      maxHeight: 900,
-    },
-  },
+  elements: { image: { render: ImageBlock } },
+  options: { display: { title: '圖片', description: '上傳或貼入圖片' } },
 });
 
-const PLUGINS = applyTheme([
-  Paragraph,
-  Headings.HeadingOne,
-  Headings.HeadingTwo,
-  Headings.HeadingThree,
-  BulletedList,
-  NumberedList,
-  TodoList,
-  Blockquote,
-  CodePlugins.Code,
+const PLUGINS = [
+  ...applyTheme([
+    Paragraph,
+    Headings.HeadingOne,
+    Headings.HeadingTwo,
+    Headings.HeadingThree,
+    BulletedList,
+    NumberedList,
+    TodoList,
+    Blockquote,
+    CodePlugins.Code,
+    Divider,
+    Table,
+    Link,
+    KnowledgeCallout,
+    KnowledgeSource,
+  ]),
   CmsImage,
-  Divider,
-  Table,
-  Link,
-  KnowledgeCallout,
-  KnowledgeSource,
-]).map(withBlockHistory);
+  ImageGallery,
+].map(withBlockHistory);
 
 const MARKS = [Bold, Italic, Strike, CodeMark];
 
@@ -495,6 +499,8 @@ export function CmsApp() {
   const selectionRequestRef = useRef(0);
   const [draggingImage, setDraggingImage] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(0);
+  const uploadingRef = useRef(false);
+  const imageInsertAtRef = useRef<number | undefined>(undefined);
   const [recentUploads, setRecentUploads] = useState<UploadedImage[]>([]);
   const [previewUrl, setPreviewUrl] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -504,6 +510,7 @@ export function CmsApp() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
   const [sort, setSort] = useState<SortMode>('manual');
+  const slashBlockRef = useRef<string | null>(null);
   const [yooptaSlash, setYooptaSlash] = useState<YooptaSlashState>({
     open: false,
     search: '',
@@ -639,7 +646,8 @@ export function CmsApp() {
   }, []);
 
   const movePage = async (move: PageMove): Promise<boolean> => {
-    if (dirty || savingRef.current || conflict) return false;
+    if (dirty || savingRef.current || conflict || uploadingRef.current)
+      return false;
     savingRef.current = true;
     setSaving(true);
     setError('');
@@ -721,7 +729,7 @@ export function CmsApp() {
   };
 
   const selectPost = async (path: string) => {
-    if (savingRef.current) return;
+    if (savingRef.current || uploadingRef.current) return;
     if (dirty && !window.confirm('尚有未儲存內容，確定放棄並開啟另一頁？'))
       return;
     sessionStorage.removeItem('cms-recovery');
@@ -761,7 +769,7 @@ export function CmsApp() {
   selectPostRef.current = selectPost;
 
   const switchWorkspace = (next: string) => {
-    if (savingRef.current) return;
+    if (savingRef.current || uploadingRef.current) return;
     if (dirty && !window.confirm('尚有未儲存內容，確定放棄並切換工作區？'))
       return;
     sessionStorage.removeItem('cms-recovery');
@@ -790,7 +798,7 @@ export function CmsApp() {
     );
   };
   const createWorkspace = async () => {
-    if (dirty || savingRef.current) {
+    if (dirty || savingRef.current || uploadingRef.current) {
       setError('請先完成儲存，再建立工作區。');
       return;
     }
@@ -817,7 +825,14 @@ export function CmsApp() {
     }
   };
   const transferWorkspace = async () => {
-    if (dirty || savingRef.current || conflict || !transferTarget) return;
+    if (
+      dirty ||
+      savingRef.current ||
+      conflict ||
+      uploadingRef.current ||
+      !transferTarget
+    )
+      return;
     savingRef.current = true;
     setSaving(true);
     setError('');
@@ -857,7 +872,7 @@ export function CmsApp() {
   };
 
   const newPost = () => {
-    if (savingRef.current) return;
+    if (savingRef.current || uploadingRef.current) return;
     if (dirty && !window.confirm('尚有未儲存內容，確定放棄並建立新頁面？'))
       return;
     selectionRequestRef.current++;
@@ -1126,9 +1141,12 @@ export function CmsApp() {
   };
 
   const openImagePicker = useCallback(() => {
-    setMode('markdown');
+    imageInsertAtRef.current =
+      typeof editor.path.current === 'number'
+        ? editor.path.current + 1
+        : undefined;
     imageInputRef.current?.click();
-  }, []);
+  }, [editor]);
 
   const closeYooptaSlash = useCallback(() => {
     setYooptaSlash((current) => ({ ...current, open: false, search: '' }));
@@ -1142,6 +1160,7 @@ export function CmsApp() {
         ? anchorNode
         : anchorNode?.parentElement;
     const block = anchorElement?.closest('[data-yoopta-block-id]');
+    slashBlockRef.current = block?.getAttribute('data-yoopta-block-id') ?? null;
     const text = block?.textContent ?? '';
     const slashIndex = text.lastIndexOf('/');
 
@@ -1191,8 +1210,44 @@ export function CmsApp() {
   const applyYooptaSlashItem = useCallback(
     (item: SlashCommandItem) => {
       if (item.id === 'Image') {
+        const block = slashBlockRef.current
+          ? editor.getEditorValue()[slashBlockRef.current]
+          : undefined;
+        const slate = block ? editor.blockEditorsMap[block.id] : undefined;
+        const text = slate ? SlateNode.string(slate) : '';
+        const slash = text.lastIndexOf('/');
+        const empty = slash >= 0 ? !text.slice(0, slash).trim() : !text.trim();
+        const image = editor.y('image', {
+          props: { ...imageProps(), nodeType: 'void' },
+        });
+        editor.batchOperations(() => {
+          if (slate && slash >= 0) {
+            const end = SlateEditor.end(slate, []);
+            const start = SlateEditor.before(slate, end, {
+              distance: text.length - slash,
+              unit: 'offset',
+            });
+            if (start)
+              SlateTransforms.delete(slate, {
+                at: { anchor: start, focus: end },
+              });
+          }
+          if (block && empty)
+            editor.toggleBlock('Image', {
+              at: block.meta.order,
+              scope: 'block',
+              preserveContent: false,
+              focus: false,
+              elements: image,
+            });
+          else
+            editor.insertBlock('Image', {
+              at: block ? block.meta.order + 1 : undefined,
+              focus: false,
+              elements: image,
+            });
+        });
         closeYooptaSlash();
-        openImagePicker();
         return;
       }
 
@@ -1218,7 +1273,7 @@ export function CmsApp() {
       closeYooptaSlash();
       setStatus(`Inserted ${item.title}`);
     },
-    [closeYooptaSlash, editor, openImagePicker]
+    [closeYooptaSlash, editor]
   );
 
   const handleYooptaKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -1331,33 +1386,73 @@ export function CmsApp() {
     return payload.image;
   };
 
+  const replaceImageFile = async (file: File) => {
+    if (uploadingRef.current) throw new Error('請等待目前圖片上傳完成');
+    uploadingRef.current = true;
+    setUploadingImages(1);
+    try {
+      return await uploadImage(file);
+    } finally {
+      uploadingRef.current = false;
+      setUploadingImages(0);
+    }
+  };
   const handleImageFiles = async (files: File[]) => {
     const images = files.filter((file) => file.type.startsWith('image/'));
-    if (images.length === 0) return;
-
+    if (
+      !images.length ||
+      uploadingRef.current ||
+      !activeRef.current ||
+      selectedPost?.deletedAt
+    )
+      return;
+    const visual = mode === 'visual';
+    const at =
+      imageInsertAtRef.current ??
+      (typeof editor.path.current === 'number'
+        ? editor.path.current + 1
+        : Object.keys(editor.getEditorValue()).length);
+    imageInsertAtRef.current = undefined;
+    uploadingRef.current = true;
     setError('');
-    setMode('markdown');
-    setMarkdownView((current) => (current === 'preview' ? 'split' : current));
     setUploadingImages(images.length);
-    setStatus(
-      `Uploading ${images.length} image${images.length > 1 ? 's' : ''}...`
-    );
-
+    setStatus(`正在上傳 ${images.length} 張圖片…`);
     try {
       const uploaded: UploadedImage[] = [];
-      for (const file of images) {
-        const image = await uploadImage(file);
-        uploaded.push(image);
+      for (const file of images) uploaded.push(await uploadImage(file));
+      if (visual) {
+        editor.batchOperations(() => {
+          for (const [index, image] of uploaded.entries())
+            editor.insertBlock('Image', {
+              at: at + index,
+              blockData: {
+                value: [
+                  {
+                    id: crypto.randomUUID(),
+                    type: 'image',
+                    children: [{ text: '' }],
+                    props: {
+                      ...imageProps(image.url, getImageAlt(image.fileName)),
+                      nodeType: 'void',
+                    },
+                  },
+                ],
+              },
+            });
+        });
+      } else {
+        setMarkdownView((current) =>
+          current === 'preview' ? 'split' : current
+        );
+        insertImagesMarkdown(uploaded);
       }
-      insertImagesMarkdown(uploaded);
       setRecentUploads((current) => [...uploaded, ...current].slice(0, 4));
-      setStatus(
-        `Inserted ${images.length} image${images.length > 1 ? 's' : ''}`
-      );
+      setStatus('圖片已插入，正在儲存…');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-      setStatus('Upload failed');
+      setStatus('圖片上傳失敗');
     } finally {
+      uploadingRef.current = false;
       setUploadingImages(0);
       setDraggingImage(false);
     }
@@ -1367,7 +1462,11 @@ export function CmsApp() {
     Array.from(files ?? []).filter((file) => file.type.startsWith('image/'));
 
   const handleEditorDragOver = (event: DragEvent<HTMLElement>) => {
-    if (getImageFiles(event.dataTransfer.files).length === 0) return;
+    if (
+      !event.dataTransfer.types.includes('Files') &&
+      getImageFiles(event.dataTransfer.files).length === 0
+    )
+      return;
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
     setDraggingImage(true);
@@ -1381,15 +1480,33 @@ export function CmsApp() {
 
   const handleEditorDrop = (event: DragEvent<HTMLElement>) => {
     const images = getImageFiles(event.dataTransfer.files);
-    if (images.length === 0) return;
+    if (!images.length && !event.dataTransfer.types.includes('Files')) return;
     event.preventDefault();
+    event.stopPropagation();
+    if (!images.length) return;
+    if (mode === 'visual') {
+      const target =
+        event.target instanceof Element
+          ? event.target.closest('[data-yoopta-block-id]')
+          : null;
+      const blockId = target?.getAttribute('data-yoopta-block-id');
+      const block = blockId ? editor.getEditorValue()[blockId] : null;
+      imageInsertAtRef.current = block
+        ? block.meta.order + 1
+        : Object.keys(editor.getEditorValue()).length;
+    }
     handleImageFiles(images);
   };
 
-  const handleEditorPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+  const handleEditorPaste = (event: ClipboardEvent<HTMLElement>) => {
     const images = getImageFiles(event.clipboardData.files);
     if (images.length === 0) return;
     event.preventDefault();
+    event.stopPropagation();
+    imageInsertAtRef.current =
+      typeof editor.path.current === 'number'
+        ? editor.path.current + 1
+        : undefined;
     handleImageFiles(images);
   };
 
@@ -1432,7 +1549,7 @@ export function CmsApp() {
             id="notes-workspace"
             aria-label="切換工作區"
             value={workspaceId}
-            disabled={saving}
+            disabled={saving || uploadingImages > 0}
             onChange={(event) => switchWorkspace(event.target.value)}
           >
             {workspaces.map((item) => (
@@ -2218,7 +2335,19 @@ export function CmsApp() {
                   mode === 'visual' ? 'cms-editor visible' : 'cms-editor'
                 }
                 onKeyDownCapture={handleYooptaKeyDown}
+                onDragOver={handleEditorDragOver}
+                onDragLeave={handleEditorDragLeave}
+                onDropCapture={handleEditorDrop}
+                onPasteCapture={handleEditorPaste}
               >
+                {draggingImage && (
+                  <div className="cms-drop-overlay">放開以上傳圖片</div>
+                )}
+                {uploadingImages > 0 && (
+                  <p className="cms-image-upload-status" role="status">
+                    圖片上傳中…
+                  </p>
+                )}
                 <details className="cms-block-tools">
                   <summary aria-label="區塊工具" title="新增區塊與歷史">
                     <Plus size={18} aria-hidden="true" />
@@ -2255,20 +2384,22 @@ export function CmsApp() {
                     )}
                   </div>
                 </details>
-                <PagePathContext.Provider
-                  value={selectedPath || `${form.slug}.mdx`}
-                >
-                  <YooptaEditor
-                    editor={editor}
-                    autoFocus
-                    placeholder="輸入文字，或按 / 新增區塊…"
-                    onChange={onEditorChange}
-                    style={{ width: '100%', minHeight: 560 }}
+                <ImageUploadContext.Provider value={replaceImageFile}>
+                  <PagePathContext.Provider
+                    value={selectedPath || `${form.slug}.mdx`}
                   >
-                    <FloatingToolbar />
-                    <FloatingBlockActions />
-                  </YooptaEditor>
-                </PagePathContext.Provider>
+                    <YooptaEditor
+                      editor={editor}
+                      autoFocus
+                      placeholder="輸入文字，或按 / 新增區塊…"
+                      onChange={onEditorChange}
+                      style={{ width: '100%', minHeight: 560 }}
+                    >
+                      <FloatingToolbar />
+                      <FloatingBlockActions />
+                    </YooptaEditor>
+                  </PagePathContext.Provider>
+                </ImageUploadContext.Provider>
                 {yooptaSlash.open && (
                   <div
                     className="cms-slash-menu"

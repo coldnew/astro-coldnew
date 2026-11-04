@@ -70,3 +70,38 @@ test('Markdown compatibility keeps images as Markdown and refuses unsupported la
   (Object.values(value)[0].value[0] as any).props.width = 50;
   expect(() => saveMdx(value, session)).toThrow('requires MDX');
 });
+
+test('static image columns preserve wrappers and labels while editing only the selected image', () => {
+  const source =
+    '<div className="grid md:grid-cols-2 gap-6"><div>\n\n**First**\n\n![one](one.png "keep")\n\n</div><div>\n\n**Second**\n\n![two](two.png)\n\n</div></div>\n';
+  const { value, session } = loadMdx(source);
+  const block = Object.values(value)[0];
+  expect(block.type).toBe('ImageGallery');
+  expect(saveMdx(value, session)).toBe(source);
+  const root = block.value[0] as any;
+  root.children[1].children[0].props.src = 'changed.png';
+  const result = saveMdx(value, session);
+  expect(result).toBe(source.replace('two.png', 'changed.png'));
+  root.children[1].children[0].props.caption = 'Second caption';
+  expect(saveMdx(value, session)).toContain('caption="Second caption"');
+  expect(saveMdx(value, session)).toContain('![one](one.png "keep")');
+  for (const unsafe of [
+    '<div className={dynamic}><div>![x](a.png)</div></div>',
+    '<div className="grid"><div onClick={action}>![x](a.png)</div></div>',
+  ]) {
+    const parsed = loadMdx(unsafe);
+    expect(Object.values(parsed.value)[0].type).toBe('KnowledgeSource');
+    expect(saveMdx(parsed.value, parsed.session)).toBe(unsafe);
+  }
+});
+
+test('a literal HTML line break occupies whitespace rather than a source card and preserves its spelling', () => {
+  const source = 'Before\n\n<br />\n\nAfter\n';
+  const { value, session } = loadMdx(source);
+  expect(Object.values(value).map((block) => block.type)).toEqual([
+    'Paragraph',
+    'Paragraph',
+    'Paragraph',
+  ]);
+  expect(saveMdx(value, session)).toBe(source);
+});

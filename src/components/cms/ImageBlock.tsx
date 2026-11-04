@@ -1,0 +1,472 @@
+import { type PluginElementRenderProps, useYooptaEditor } from '@yoopta/editor';
+import {
+  ImageIcon,
+  Maximize2,
+  MoreHorizontal,
+  RefreshCw,
+  Text,
+  X,
+} from 'lucide-react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import {
+  ImageUploadContext,
+  noteImageUrl,
+  PagePathContext,
+} from './page-context';
+
+const clamp = (width: number) => Math.round(Math.max(10, Math.min(100, width)));
+
+/** The model keeps the original URL; only the browser's img uses the private API. */
+export function ImageBlock({
+  element,
+  attributes,
+  children,
+  blockId,
+}: PluginElementRenderProps) {
+  const editor = useYooptaEditor();
+  const props = element.props ?? {};
+  const pagePath = useContext(PagePathContext);
+  const upload = useContext(ImageUploadContext);
+  const src = noteImageUrl(String(props.src || ''), pagePath);
+  const block = useRef<HTMLDivElement>(null);
+  const figure = useRef<HTMLElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const captionInput = useRef<HTMLInputElement>(null);
+  const viewer = useRef<HTMLDialogElement>(null);
+  const options = useRef<HTMLDivElement>(null);
+  const menuId = `image-options-${element.id}`;
+  const advanced = !pagePath.endsWith('.md');
+  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [showCaption, setShowCaption] = useState(Boolean(props.caption));
+  const [draftWidth, setDraftWidth] = useState<number | null>(null);
+  const [measuredWidth, setMeasuredWidth] = useState(100);
+  const [fields, setFields] = useState({ src: '', alt: '', title: '' });
+  const drag = useRef<{
+    x: number;
+    pixels: number;
+    available: number;
+    side: number;
+    width: number;
+  } | null>(null);
+  const align = props.align || 'center';
+  const width = draftWidth ?? props.width;
+  const update = (patch: Record<string, unknown>) =>
+    editor.updateElement({
+      blockId,
+      type: element.type,
+      match: (candidate) => candidate.id === element.id,
+      props: { ...props, ...patch },
+    });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: URL changes and explicit retries reset network state.
+  useEffect(() => {
+    setFailed(false);
+    setLoaded(false);
+  }, [src, retry]);
+  useEffect(() => {
+    const observer = new ResizeObserver(() => {
+      const available = block.current?.clientWidth || 1;
+      setMeasuredWidth(
+        clamp(
+          ((figure.current?.getBoundingClientRect().width || available) /
+            available) *
+            100
+        )
+      );
+    });
+    if (block.current) observer.observe(block.current);
+    if (figure.current) observer.observe(figure.current);
+    return () => observer.disconnect();
+  }, []);
+
+  const replace = async (file: File) => {
+    if (!upload || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await upload(file);
+      update({
+        src: result.url,
+        alt: props.alt || result.fileName.replace(/\.[^.]+$/, ''),
+      });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const openOptions = (button: HTMLButtonElement) => {
+    setFields({
+      src: props.src || '',
+      alt: props.alt || '',
+      title: props.title || '',
+    });
+    const rect = button.getBoundingClientRect();
+    if (options.current) {
+      options.current.style.left = `${Math.max(12, Math.min(rect.right - 300, window.innerWidth - 312))}px`;
+      options.current.style.top = `${Math.max(56, Math.min(rect.bottom + 6, window.innerHeight - 360))}px`;
+    }
+  };
+  const resize = (side: number) => ({
+    onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const available = block.current?.clientWidth || 1;
+      const pixels = figure.current?.getBoundingClientRect().width || available;
+      drag.current = {
+        x: event.clientX,
+        pixels,
+        available,
+        side,
+        width: clamp((pixels / available) * 100),
+      };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    },
+    onPointerMove: (event: React.PointerEvent<HTMLButtonElement>) => {
+      const start = drag.current;
+      if (!start) return;
+      const pixels =
+        start.pixels +
+        (event.clientX - start.x) * start.side * (align === 'center' ? 2 : 1);
+      start.width = clamp((pixels / start.available) * 100);
+      setDraftWidth(start.width);
+    },
+    onPointerUp: (event: React.PointerEvent<HTMLButtonElement>) => {
+      const start = drag.current;
+      if (!start) return;
+      event.preventDefault();
+      event.stopPropagation();
+      drag.current = null;
+      setDraftWidth(null);
+      if (event.currentTarget.hasPointerCapture(event.pointerId))
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      if (Math.abs(start.width - (start.pixels / start.available) * 100) >= 1)
+        update({ width: start.width });
+    },
+    onPointerCancel: () => {
+      drag.current = null;
+      setDraftWidth(null);
+    },
+    onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (event.key === 'Escape') {
+        drag.current = null;
+        setDraftWidth(null);
+        return;
+      }
+      const current = props.width ?? measuredWidth;
+      const next =
+        event.key === 'ArrowLeft'
+          ? current - 5
+          : event.key === 'ArrowRight'
+            ? current + 5
+            : event.key === 'Home'
+              ? 10
+              : event.key === 'End'
+                ? 100
+                : null;
+      if (next === null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      update({ width: clamp(next) });
+    },
+  });
+
+  return (
+    <div {...attributes} className="cms-image-block" data-knowledge="image">
+      <div ref={block} className="cms-image-content" contentEditable={false}>
+        <figure
+          ref={figure}
+          contentEditable={false}
+          className={`cms-image-figure${draftWidth !== null ? ' resizing' : ''}`}
+          data-align={align}
+          style={{
+            width: width ? `${width}%` : 'fit-content',
+            marginLeft: align === 'left' ? 0 : 'auto',
+            marginRight: align === 'right' ? 0 : 'auto',
+          }}
+        >
+          <div
+            className="cms-image-frame"
+            aria-busy={busy || (!loaded && !failed && Boolean(props.src))}
+          >
+            {src && !failed ? (
+              <button
+                type="button"
+                className="cms-image-open"
+                aria-label="放大檢視圖片"
+                onClick={() => viewer.current?.showModal()}
+              >
+                <img
+                  key={`${src}-${retry}`}
+                  src={src}
+                  alt={props.alt || ''}
+                  title={props.title || undefined}
+                  draggable={false}
+                  onLoad={() => setLoaded(true)}
+                  onError={() => setFailed(true)}
+                  style={{ width: width ? '100%' : undefined }}
+                />
+              </button>
+            ) : (
+              <div className="cms-image-placeholder">
+                <ImageIcon size={24} aria-hidden="true" />
+                <span>{props.src ? '圖片無法載入' : '新增圖片'}</span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  {busy ? '上傳中…' : '上傳圖片'}
+                </button>
+                {props.src && (
+                  <button
+                    type="button"
+                    onClick={() => setRetry((value) => value + 1)}
+                  >
+                    重新載入
+                  </button>
+                )}
+              </div>
+            )}
+            <div
+              className="cms-image-toolbar"
+              role="toolbar"
+              aria-label="圖片操作"
+            >
+              <button
+                type="button"
+                title="替換圖片"
+                aria-label="替換圖片"
+                disabled={busy}
+                onClick={() => fileInput.current?.click()}
+              >
+                <RefreshCw size={15} aria-hidden="true" />
+              </button>
+              {advanced && (
+                <button
+                  type="button"
+                  className="cms-image-caption-button"
+                  title="圖片說明"
+                  aria-label="圖片說明"
+                  onClick={() => {
+                    setShowCaption(true);
+                    requestAnimationFrame(() => captionInput.current?.focus());
+                  }}
+                >
+                  <Text size={15} aria-hidden="true" />
+                </button>
+              )}
+              <button
+                type="button"
+                className="cms-image-viewer-button"
+                title="放大檢視"
+                aria-label="放大檢視"
+                disabled={!src || failed}
+                onClick={() => viewer.current?.showModal()}
+              >
+                <Maximize2 size={15} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                title="圖片設定"
+                aria-label="圖片設定"
+                popoverTarget={menuId}
+                onClick={(event) => openOptions(event.currentTarget)}
+              >
+                <MoreHorizontal size={17} aria-hidden="true" />
+              </button>
+            </div>
+            {advanced &&
+              src &&
+              !failed &&
+              [-1, 1].map((side) => (
+                <button
+                  key={side}
+                  type="button"
+                  role="slider"
+                  aria-label={
+                    side < 0 ? '左側調整圖片寬度' : '右側調整圖片寬度'
+                  }
+                  aria-valuemin={10}
+                  aria-valuemax={100}
+                  aria-valuenow={draftWidth ?? props.width ?? measuredWidth}
+                  className={`cms-image-resize ${side < 0 ? 'left' : 'right'}`}
+                  {...resize(side)}
+                />
+              ))}
+            {busy && (
+              <div className="cms-image-progress" role="status">
+                正在上傳圖片…
+              </div>
+            )}
+          </div>
+          {(showCaption || props.caption) && (
+            <figcaption>
+              <input
+                ref={captionInput}
+                aria-label="圖片說明文字"
+                placeholder="新增圖片說明…"
+                value={props.caption || ''}
+                onChange={(event) => update({ caption: event.target.value })}
+                onBlur={() => {
+                  if (!props.caption) setShowCaption(false);
+                }}
+              />
+            </figcaption>
+          )}
+          <input
+            ref={fileInput}
+            className="cms-file-input"
+            type="file"
+            accept="image/*"
+            aria-label="替換圖片檔案"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void replace(file);
+              event.currentTarget.value = '';
+            }}
+          />
+          {error && (
+            <p className="cms-error" role="alert">
+              {error}
+            </p>
+          )}
+        </figure>
+        <div
+          ref={options}
+          id={menuId}
+          popover="auto"
+          role="dialog"
+          aria-label="圖片設定"
+          contentEditable={false}
+          className="cms-image-options"
+        >
+          <div className="cms-settings-heading">
+            <strong>圖片設定</strong>
+            <button
+              type="button"
+              aria-label="關閉圖片設定"
+              popoverTarget={menuId}
+              popoverTargetAction="hide"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              update({
+                src: fields.src.trim(),
+                alt: fields.alt,
+                title: fields.title,
+              });
+              options.current?.hidePopover();
+            }}
+          >
+            <label>
+              圖片網址
+              <input
+                aria-label="圖片網址"
+                value={fields.src}
+                onChange={(event) =>
+                  setFields({ ...fields, src: event.target.value })
+                }
+              />
+            </label>
+            <label>
+              替代文字
+              <input
+                aria-label="圖片替代文字"
+                value={fields.alt}
+                onChange={(event) =>
+                  setFields({ ...fields, alt: event.target.value })
+                }
+              />
+            </label>
+            <label>
+              提示文字
+              <input
+                aria-label="圖片提示文字"
+                value={fields.title}
+                onChange={(event) =>
+                  setFields({ ...fields, title: event.target.value })
+                }
+              />
+            </label>
+            <button type="submit">套用圖片設定</button>
+          </form>
+          {advanced && (
+            <div className="cms-image-layout">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCaption(true);
+                  options.current?.hidePopover();
+                  requestAnimationFrame(() => captionInput.current?.focus());
+                }}
+              >
+                編輯圖片說明
+              </button>
+              <label>
+                寬度{' '}
+                <input
+                  type="range"
+                  aria-label="圖片寬度百分比"
+                  min={10}
+                  max={100}
+                  value={props.width ?? measuredWidth}
+                  onChange={(event) =>
+                    update({ width: Number(event.target.value) })
+                  }
+                />
+                {props.width ?? measuredWidth}%
+              </label>
+              <div>
+                {['left', 'center', 'right'].map((value, index) => (
+                  <button
+                    type="button"
+                    key={value}
+                    aria-pressed={align === value}
+                    onClick={() => update({ align: value })}
+                  >
+                    {['靠左', '置中', '靠右'][index]}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => update({ width: undefined, align: 'center' })}
+              >
+                原始尺寸
+              </button>
+            </div>
+          )}
+        </div>
+        <dialog
+          ref={viewer}
+          className="cms-image-viewer"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) viewer.current?.close();
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') event.stopPropagation();
+          }}
+        >
+          <button
+            type="button"
+            aria-label="關閉圖片檢視"
+            onClick={() => viewer.current?.close()}
+          >
+            <X size={22} aria-hidden="true" />
+          </button>
+          {src && <img src={src} alt={props.alt || ''} />}
+        </dialog>
+      </div>
+      {children}
+    </div>
+  );
+}

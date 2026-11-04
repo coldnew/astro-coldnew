@@ -1194,9 +1194,58 @@
 }
 @media (max-width: 360px) { .cms-recent-grid { grid-template-columns: minmax(0, 1fr); } }
 
-.cms-knowledge-source:has(.cms-image-preview) { padding: 0; background: transparent; }
-.cms-image-preview { margin: 12px 0; }
-.cms-image-preview img { display: block; max-width: 100%; max-height: 560px; height: auto; object-fit: contain; }
+
+/* Native image blocks: only the media and optional caption occupy the page. */
+.cms-image-block { position: relative; margin: 20px 0; min-width: 0; }
+.cms-image-figure { max-width: 100%; margin-top: 0; margin-bottom: 0; min-width: 0; }
+.cms-image-frame { position: relative; max-width: 100%; }
+.cms-image-open { display: block; width: 100%; border: 0; padding: 0; margin: 0; border-radius: 3px; background: transparent; color: inherit; cursor: zoom-in; }
+.cms-image-open img { display: block; max-width: 100%; height: auto; margin: 0; border-radius: 3px; }
+.cms-image-toolbar { position: absolute; top: 7px; right: 7px; z-index: 4; display: flex; align-items: center; gap: 1px; padding: 2px; border: 1px solid #e7e7e4; border-radius: 5px; background: #fffffff5; box-shadow: 0 2px 8px #0001; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.cms-image-figure[data-align='left'] .cms-image-toolbar { right: auto; left: 7px; }
+.cms-image-figure:hover .cms-image-toolbar, .cms-image-figure:focus-within .cms-image-toolbar, .cms-image-figure.resizing .cms-image-toolbar { opacity: 1; pointer-events: auto; }
+.cms-image-toolbar button { display: grid; width: 28px; height: 28px; place-items: center; padding: 0; border: 0; border-radius: 3px; background: transparent; color: #787774; cursor: pointer; }
+.cms-image-toolbar button:hover { background: #eeedea; }
+.cms-image-toolbar button:disabled { opacity: .4; cursor: default; }
+.cms-image-resize { position: absolute; top: 50%; z-index: 3; width: 18px; height: 54px; transform: translateY(-50%); border: 0; padding: 0; background: transparent; cursor: ew-resize; touch-action: none; opacity: 0; }
+.cms-image-resize::after { content: ''; display: block; width: 4px; height: 34px; margin: auto; border: 1px solid #fff8; border-radius: 3px; background: #37352f9e; box-shadow: 0 0 2px #0004; }
+.cms-image-resize.left { left: 0; }
+.cms-image-resize.right { right: 0; }
+.cms-image-figure:hover .cms-image-resize, .cms-image-figure:focus-within .cms-image-resize, .cms-image-figure.resizing .cms-image-resize { opacity: 1; }
+.cms-image-figure figcaption { margin: 6px 0 0; }
+.cms-image-figure figcaption input { display: block; width: 100%; min-width: 0; border: 0; border-radius: 3px; padding: 4px; background: transparent; color: #787774; font-family: inherit; font-size: 13px; line-height: 1.5; text-align: center; }
+.cms-image-figure figcaption input::placeholder { color: #b1afa9; }
+.cms-image-placeholder { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; width: min(360px, 100%); min-height: 150px; border-radius: 4px; padding: 24px; background: #f4f4f1; color: #91918e; font-size: 13px; }
+.cms-image-placeholder button { border: 1px solid #e5e4df; border-radius: 4px; padding: 6px 10px; background: white; color: #787774; font: inherit; cursor: pointer; }
+.cms-image-progress { position: absolute; inset: 0; display: grid; place-items: center; background: #fff9; color: #787774; font-size: 13px; }
+.cms-image-upload-status { padding: 10px 0; color: #91918e; font-size: 13px; }
+.cms-image-options { position: fixed; inset: auto; margin: 0; width: min(300px, calc(100vw - 24px)); max-height: calc(100dvh - 80px); overflow-y: auto; padding: 14px; border: 1px solid #e5e5e2; border-radius: 8px; background: white; color: #57554e; box-shadow: 0 8px 32px #0002; }
+.cms-image-options form { display: grid; gap: 10px; }
+.cms-image-options label { display: grid; gap: 5px; color: #91918e; font-size: 12px; }
+.cms-image-options input:not([type=range]) { width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid #e8e8e5; border-radius: 4px; background: white; color: #57554e; font-size: 13px; }
+.cms-image-options button { min-height: 30px; padding: 5px 8px; border: 1px solid #e9e9e6; border-radius: 4px; background: white; color: #787774; font-size: 12px; cursor: pointer; }
+.cms-image-options button[aria-pressed=true] { background: #eeedea; color: #37352f; }
+.cms-image-layout { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #eeedea; }
+.cms-image-layout > div { display: flex; gap: 6px; }
+.cms-image-viewer { max-width: 95vw; max-height: 95dvh; border: 0; padding: 0; background: transparent; overflow: visible; }
+.cms-image-viewer::backdrop { background: #161615dd; }
+.cms-image-viewer > img { display: block; width: auto; height: auto; max-width: 90vw; max-height: 85dvh; object-fit: contain; }
+.cms-image-viewer > button { position: fixed; top: 12px; right: 12px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff2; color: white; cursor: pointer; }
+@media (hover: none) {
+  .cms-image-toolbar, .cms-image-resize { opacity: 1; pointer-events: auto; }
+}
+@media (max-width: 600px) {
+  .cms-image-toolbar { top: 4px; right: 4px; }
+  .cms-image-toolbar button { width: 36px; height: 36px; }
+  .cms-image-toolbar .cms-image-caption-button, .cms-image-toolbar .cms-image-viewer-button { display: none; }
+  .cms-image-figure figcaption input, .cms-image-options input:not([type=range]) { min-height: 40px; font-size: 16px; }
+  .cms-image-options button { min-height: 40px; }
+  .cms-image-resize { width: 24px; height: 72px; }
+}
+
+.cms-image-gallery { display: grid; gap: 18px; margin: 20px 0; min-width: 0; }
+.cms-image-cell { min-width: 0; }
+.cms-image-cell .cms-image-block { margin: 10px 0 0; }
+.cms-image-cell-label { color: #57554e; font-size: 14px; font-weight: 500; line-height: 1.5; white-space: pre-line; }
 .cms-source-content summary { color: #a09d96; font-size: 11px; cursor: pointer; }
-.cms-source-content:not(:has(+ .cms-mermaid-preview)) { margin-bottom: 4px; }
-.cms-knowledge-source small { display: none; }
+@container (max-width: 600px) { .cms-image-gallery { grid-template-columns: minmax(0, 1fr) !important; } }

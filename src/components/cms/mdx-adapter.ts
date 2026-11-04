@@ -10,7 +10,12 @@ import {
   printKnowledge,
   readAlert,
 } from '../../lib/knowledge-syntax';
-import { readImage, writeImage } from './image-model';
+import {
+  readImage,
+  readImageGallery,
+  writeImage,
+  writeImageGallery,
+} from './image-model';
 
 type Leaf = {
   text: string;
@@ -127,6 +132,36 @@ function project(
       type: 'Image',
       root: element('image', [{ text: '' }], { ...image, nodeType: 'void' }),
     };
+  const gallery = readImageGallery(node, raw, allowJsx);
+  if (gallery)
+    return {
+      type: 'ImageGallery',
+      root: element(
+        'image-gallery',
+        gallery.cells.map((cell) =>
+          element(
+            'image-cell',
+            cell.images.map((props) =>
+              element('image', [{ text: '' }], { ...props, nodeType: 'void' })
+            ),
+            { label: cell.label }
+          )
+        ),
+        {
+          source: gallery.source,
+          columns: gallery.columns,
+          slots: gallery.slots,
+        }
+      ),
+    };
+  if (
+    allowJsx &&
+    node.type === 'mdxJsxFlowElement' &&
+    node.name === 'br' &&
+    !node.attributes.length &&
+    !node.children.length
+  )
+    return { type: 'Paragraph', root: element('paragraph', [{ text: '' }]) };
   if (node.type === 'paragraph')
     return {
       type: 'Paragraph',
@@ -301,6 +336,7 @@ function printBlock(
   const root = block.value[0] as SlateElement;
   if (!root) throw new Error('Block has no content');
   if (block.type === 'Image') return writeImage(root.props ?? {}, format);
+  if (block.type === 'ImageGallery') return writeImageGallery(root, format);
   if (block.type === 'KnowledgeSource') return String(root.props?.source ?? '');
   if (block.type === 'KnowledgeCallout') {
     const body = printKnowledge(paragraphNodes(root.children)).trimEnd();

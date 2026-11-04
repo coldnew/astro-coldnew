@@ -1,12 +1,16 @@
 import { createContext } from 'react';
 
 export const PagePathContext = createContext('');
+export const ImageUploadContext = createContext<
+  ((file: File) => Promise<{ url: string; fileName: string }>) | null
+>(null);
 
 /** Resolve preview URLs without changing the saved MDX or attachment paths. */
 export function noteImageUrl(
   reference: string,
   pagePath: string
 ): string | null {
+  if (!reference.trim()) return null;
   if (/^https?:\/\//i.test(reference) || /^data:image\//i.test(reference))
     return reference;
   if (/^(?:[a-z]+:|\/|#)/i.test(reference)) return null;
