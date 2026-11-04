@@ -3,7 +3,6 @@ import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
 import { AutoTypeTable } from './components/AutoTypeTable';
 import { Callout } from './components/Callout';
 import { Card, Cards } from './components/Card';
-import { CodeBlock } from './components/CodeBlock';
 import {
   CodeBlockTab,
   CodeBlockTabs,
@@ -79,7 +78,6 @@ const defaultMdxComponents: MDXComponents = {
   // HTML element overrides
   a: Link,
   table: Table,
-  pre: CodeBlock,
 };
 
 export function getMDXComponents(components?: MDXComponents): MDXComponents {

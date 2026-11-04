@@ -46,6 +46,11 @@ try {
     schema.url,
     await page.locator('link[rel="canonical"]').getAttribute('href')
   );
+  assert.equal(
+    await page.locator('.prose figure figure').count(),
+    0,
+    'Compiler-rendered code must not be wrapped twice'
+  );
   const links = page.locator('.docs-toc .docs-toc-link');
   const href = await links.nth(5).getAttribute('href');
   await links.nth(5).click();
