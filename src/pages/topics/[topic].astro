@@ -1,0 +1,20 @@
+---
+import BlogArticleList from '../../components/BlogArticleList.astro';
+import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
+import { BLOG_TOPICS, getTopicArticles } from '../../lib/blog-navigation';
+import { getPublicPosts } from '../../lib/public-posts';
+export async function getStaticPaths() {
+  const posts = await getPublicPosts();
+  return BLOG_TOPICS.map((topic) => ({
+    params: { topic: topic.slug },
+    props: { topic, articles: getTopicArticles(posts, topic.slug) },
+  })).filter(({ props }) => props.articles.length > 0);
+}
+const { topic, articles } = Astro.props;
+---
+<SimpleBlogLayout title={`${topic.title} - coldnew's blog`} description={topic.description}>
+  <p class="mb-4"><a class="underline" href="/topics/">所有主題</a></p>
+  <h1 class="text-2xl font-semibold mb-3">{topic.title}</h1>
+  <p>{topic.description} 共 {articles.length} 篇文章。</p>
+  <BlogArticleList articles={articles}/>
+</SimpleBlogLayout>

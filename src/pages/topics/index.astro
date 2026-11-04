@@ -1,0 +1,16 @@
+---
+import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
+import { getBlogNavigation } from '../../lib/blog-source';
+
+const navigation = await getBlogNavigation();
+---
+<SimpleBlogLayout title="主題 - coldnew's blog" description="依主題探索文章">
+  <h1 class="text-2xl font-semibold mb-4">主題</h1>
+  <div class="grid gap-5">
+    {navigation.topics.map((topic) => <section>
+      <h2><a class="underline underline-offset-4" href={topic.url}>{topic.title}</a> <small>（{topic.count} 篇）</small></h2>
+      <p>{topic.description}</p>
+    </section>)}
+  </div>
+  <p class="mt-8"><a class="underline" href="/tags/">瀏覽所有標籤</a></p>
+</SimpleBlogLayout>

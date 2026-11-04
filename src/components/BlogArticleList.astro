@@ -1,0 +1,21 @@
+---
+import type { BlogArticle } from '../lib/blog-navigation';
+
+type Props = { articles: BlogArticle[]; ordered?: boolean };
+const { articles, ordered = false } = Astro.props;
+const List = ordered ? 'ol' : 'ul';
+---
+<List class="blog-article-list">
+  {articles.map((post) => <li>
+    <a href={post.url}>{ordered ? post.seriesLabel : post.title}</a>
+    {post.date && <time datetime={post.date}>{post.date.slice(0,10)}</time>}
+    {!ordered && post.description && post.description !== 'Generated from Org-mode' && <p>{post.description}</p>}
+  </li>)}
+</List>
+<style>
+  .blog-article-list { display: grid; gap: 1.25rem; padding-left: 1.25rem; margin: 1.5rem 0; }
+  li { padding-left: .25rem; }
+  a { color: var(--color-fd-foreground); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+  time { display: block; margin-top: .25rem; color: var(--color-fd-muted-foreground); font-size: .8125rem; }
+  p { margin-top: .25rem; }
+</style>
