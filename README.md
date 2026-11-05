@@ -183,3 +183,7 @@ Firefox 的一般右鍵已納入跨瀏覽器驗證。Firefox **Shift＋右鍵** 
 原文是 MDX：`import/export`、JSX、`{expression}`、動態 props、未知元件與註解都直接保留。錯誤定位使用專案正式的 MDX parser，只檢查、不執行程式碼；無效草稿會保留並暫停覆寫有效檔案。外部載入／切換筆記不進入前一份文件的編輯歷史，CRLF 文件維持換行格式。目錄跳轉、圖片／元件插入與自製右鍵操作沿用同一個 CodeMirror 交易。
 
 預覽使用伺服器正式 MDX 渲染，包含自訂元件。這次替換的是原始碼模式，Yoopta 視覺模式保留。比較與邊界見 [選型文件](docs/mdx-source-editor.md)。`rtk npm run verify:source` 可獨立驗證原始碼編輯流程。
+
+### 圖片並排元件
+
+MDX 可使用 `<ImageGrid columns="2">`，內放兩個 `<ImageGridItem title="…">`，各自使用 Markdown 圖片或 `NoteImage`。不必撰寫 grid class；寬畫布並排、窄畫布自動上下排列，圖片不裁切。私人預覽與靜態 Blog 共用元件及樣式，Yoopta 仍可編輯每張圖片。GPIO 文章已遷移此語法，附件及公開網址保留。完整範例見 [MDX 語法契約](docs/mdx-knowledge-syntax.md#圖片並排)。

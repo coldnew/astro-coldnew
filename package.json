@@ -19,7 +19,7 @@
     "verify:layout": "node scripts/verify-layout.mjs",
     "verify:navigation": "node scripts/verify-navigation.mjs",
     "format:check": "biome format .",
-    "verify:release": "npm run verify:static && npm run verify:layout && npm run verify:navigation && npm run verify:reading",
+    "verify:release": "npm run verify:static && npm run verify:layout && npm run verify:navigation && npm run verify:reading && npm run verify:grids",
     "verify:reading": "node scripts/verify-reading.mjs",
     "verify:cms": "npm run notes:build && node scripts/verify-cms-knowledge.mjs",
     "notes:import": "node scripts/init-workspace.mjs",
@@ -33,7 +33,8 @@
     "verify:lists": "npm run notes:build && node scripts/verify-notes-lists.mjs",
     "verify:context": "npm run notes:build && node scripts/verify-notes-context.mjs",
     "verify:twitter": "npm run notes:build && node scripts/verify-notes-twitter.mjs",
-    "verify:source": "npm run notes:build && node scripts/verify-notes-source.mjs"
+    "verify:source": "npm run notes:build && node scripts/verify-notes-source.mjs",
+    "verify:grids": "node scripts/verify-image-grid.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",

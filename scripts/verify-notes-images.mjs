@@ -371,6 +371,80 @@ try {
     secondCell.y >= firstCell.y + firstCell.height,
     'Image columns stack on mobile'
   );
+  const componentSource =
+    '<ImageGrid columns={2}>\n\n<ImageGridItem title="First label">\n\n![first](assets/圖片.svg "preserve")\n\n</ImageGridItem>\n\n<ImageGridItem title="Second label">\n\n![second](assets/圖片.svg)\n\n</ImageGridItem>\n\n</ImageGrid>\n';
+  const currentGallery = await readGallery();
+  const updateComponent = await fetch(`${origin}/api/workspace/page`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      path: galleryPath,
+      revision: currentGallery.revision,
+      frontmatter: currentGallery.frontmatter,
+      markdown: componentSource,
+    }),
+  });
+  assert(updateComponent.ok);
+  const componentOriginal = (await updateComponent.json()).post;
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.reload();
+  await page.locator('.cms-image-gallery').waitFor();
+  await delay(1100);
+  assert.equal(
+    (await readGallery()).revision,
+    componentOriginal.revision,
+    'ImageGrid load does not rewrite MDX'
+  );
+  const gridCells = page.locator('.cms-image-cell');
+  assert(
+    Math.abs(
+      (await gridCells.nth(0).boundingBox()).y -
+        (await gridCells.nth(1).boundingBox()).y
+    ) < 2
+  );
+  await gridCells.nth(1).hover();
+  await gridCells
+    .nth(1)
+    .getByRole('button', { name: '圖片說明', exact: true })
+    .click();
+  await gridCells
+    .nth(1)
+    .getByLabel('圖片說明文字', { exact: true })
+    .fill('Component caption');
+  for (let i = 0; ; i++) {
+    if ((await readGallery()).markdown.includes('caption="Component caption"'))
+      break;
+    if (i > 80) throw new Error('Component caption did not save');
+    await delay(100);
+  }
+  const componentEdited = (await readGallery()).markdown;
+  assert(componentEdited.includes('<ImageGrid columns={2}>'));
+  assert(componentEdited.includes('![first](assets/圖片.svg "preserve")'));
+  assert(componentEdited.includes('title="Second label"'));
+  const previewGrid = await browser.newPage({
+    viewport: { width: 1440, height: 1000 },
+  });
+  await previewGrid.goto(
+    `${origin}/preview?page=${encodeURIComponent(componentOriginal.id)}`
+  );
+  await previewGrid.locator('.note-image-grid').waitFor();
+  assert.equal(
+    await previewGrid
+      .locator('.note-image-cell-title')
+      .allTextContents()
+      .then((items) => items.join('|')),
+    'First label|Second label'
+  );
+  assert.equal(await previewGrid.locator('.note-image-grid img').count(), 2);
+  await previewGrid.setViewportSize({ width: 390, height: 844 });
+  const publicCells = previewGrid.locator('.note-image-cell');
+  const firstPublic = await publicCells.nth(0).boundingBox(),
+    secondPublic = await publicCells.nth(1).boundingBox();
+  assert(secondPublic.y >= firstPublic.y + firstPublic.height);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const a = await gridCells.nth(0).boundingBox(),
+    b = await gridCells.nth(1).boundingBox();
+  assert(b.y >= a.y + a.height);
   assert.deepEqual(errors, []);
   console.log(
     'Native images: encoded nested assets, lossless load, alt/caption, pointer resize, undo/redo, reload/private preview, missing-file recovery, replacement, visual paste/drop, /image upload, editable image columns and mobile ratio/zoom OK'
