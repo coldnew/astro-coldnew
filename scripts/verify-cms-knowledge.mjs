@@ -137,6 +137,88 @@ try {
     1
   );
 
+  // Compare the same source through the production MDX renderer and Yoopta.
+  const readingPreview = await browser.newPage({
+    viewport: { width: 1440, height: 1000 },
+  });
+  await readingPreview.goto(
+    `${origin}/preview?page=${encodeURIComponent(initial.id)}`
+  );
+  const metrics = (locator) =>
+    locator.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return Object.fromEntries(
+        [
+          'fontSize',
+          'lineHeight',
+          'fontWeight',
+          'marginTop',
+          'marginBottom',
+        ].map((key) => [key, style[key]])
+      );
+    });
+  assert.deepEqual(
+    await metrics(page.locator('[data-element-type="heading-two"]').first()),
+    await metrics(readingPreview.locator('.prose h2').first()),
+    'Heading typography matches published renderer'
+  );
+  assert.deepEqual(
+    await metrics(page.locator('[data-element-type="paragraph"]').first()),
+    await metrics(readingPreview.locator('.prose > p').first()),
+    'Paragraph typography matches published renderer'
+  );
+  const calloutMetrics = (locator) =>
+    locator.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return Object.fromEntries(
+        [
+          'backgroundColor',
+          'color',
+          'paddingTop',
+          'paddingLeft',
+          'borderLeftWidth',
+          'borderLeftColor',
+          'borderRadius',
+          'gap',
+        ].map((key) => [key, style[key]])
+      );
+    });
+  assert.deepEqual(
+    await calloutMetrics(page.locator('.note-callout').first()),
+    await calloutMetrics(readingPreview.locator('.note-callout').first()),
+    'Callout uses shared published appearance'
+  );
+  assert.equal(
+    await page.locator('.cms-callout-settings[open]').count(),
+    0,
+    'Reading surface has no expanded settings form'
+  );
+  assert.equal(
+    await page
+      .locator('.cms-source-content')
+      .filter({ has: page.getByLabel('Mermaid 原始碼', { exact: true }) })
+      .getAttribute('open'),
+    null
+  );
+  await mkdir('agent-screenshots', { recursive: true });
+  await page.screenshot({
+    path: 'agent-screenshots/reading-editor-desktop.png',
+  });
+  await readingPreview.screenshot({
+    path: 'agent-screenshots/reading-preview-desktop.png',
+  });
+  const gap = async (locator) => {
+    const first = await locator.nth(0).boundingBox();
+    const second = await locator.nth(1).boundingBox();
+    return Math.round(second.y - first.y - first.height);
+  };
+  assert.equal(
+    await gap(page.locator('.note-callout')),
+    await gap(readingPreview.locator('.note-callout')),
+    'Adjacent callout spacing matches published renderer'
+  );
+  await readingPreview.close();
+
   // Right-click acts on the pointed block, independent of the prior caret.
   const rightTarget = page
     .locator('[data-element-type="paragraph"]')
@@ -254,6 +336,7 @@ try {
   });
   await page.keyboard.press('Escape');
 
+  await page.getByLabel('Callout 設定', { exact: true }).first().click();
   await page
     .getByLabel('Callout 標題', { exact: true })
     .first()
@@ -341,7 +424,20 @@ try {
     .filter({ hasText: 'Original bold paragraph.' })
     .first();
   await paragraph.click();
-  await page.keyboard.press('Home');
+  await paragraph.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    range.collapse(true);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      )
+  );
   await page.keyboard.insertText('Edited ');
   const changed = await waitSaved((post) =>
     post.markdown.includes('Edited Original')
@@ -362,6 +458,11 @@ try {
   await page.getByRole('button', { name: '重做', exact: true }).click();
   await waitSaved((post) => post.markdown.includes('Edited Original'));
 
+  await page
+    .locator('.cms-knowledge-source')
+    .filter({ has: page.getByLabel('Mermaid 原始碼', { exact: true }) })
+    .locator('summary')
+    .click();
   const mermaid = page.getByLabel('Mermaid 原始碼', { exact: true });
   await mermaid.fill('graph TD\n A[Updated] --> B[Done]');
   await waitSaved((post) => post.markdown.includes('A[Updated]'));

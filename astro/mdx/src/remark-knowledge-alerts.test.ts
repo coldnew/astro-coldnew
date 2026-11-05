@@ -10,7 +10,13 @@ test('alerts compile to Callout while preserving inline formatting and nested co
   remarkKnowledgeAlerts()(tree);
   const callout = tree.children[0] as any;
   expect(callout.name).toBe('Callout');
-  expect(callout.attributes[0].value).toBe('warn');
+  expect(
+    callout.attributes.find((attribute: any) => attribute.name === 'type').value
+  ).toBe('warn');
+  expect(
+    callout.attributes.find((attribute: any) => attribute.name === 'alert')
+      .value
+  ).toBe('WARNING');
   expect(
     callout.children[0].children.some((node: any) => node.type === 'strong')
   ).toBe(true);

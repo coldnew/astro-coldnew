@@ -137,7 +137,7 @@ try {
   );
   await page.mouse.down();
   await page.mouse.move(
-    bounds.x + bounds.width / 2 - 90,
+    bounds.x + bounds.width / 2 - before.width / 8,
     bounds.y + bounds.height / 2,
     { steps: 6 }
   );
