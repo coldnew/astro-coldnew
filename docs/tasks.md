@@ -418,3 +418,10 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 91 以 CodeMirror 6 取代 textarea，接上 MDX 語法、搜尋取代、縮排／配對／歷史、元件補全及錯誤定位。
 - [ ] 92 接回目錄、插入／圖片／頁面連結、右鍵、儲存及正式預覽，處理切頁歷史隔離與 RWD。
 - [ ] 93 驗證實際 MDX、無載入改寫、編輯／undo／redo／搜尋／補全／錯誤恢復、原有發布流程，記錄方案選擇並逐步提交。
+
+## 圖片並排 MDX 元件
+
+- [ ] 94 盤點實際文章中的並排圖片，設計 ImageGrid／ImageGridItem，保留標題、圖片順序、附件與 RWD。
+- [ ] 95 共用私人／靜態呈現與 Yoopta 圖片群組 adapter，未知動態結構仍保留來源。
+- [ ] 96 更新 GPIO 文章的 MDX 及相同的已發布快照，只遷移指定排版，不夾帶私人變更；補上範例與元件補全。
+- [ ] 97 驗證圖片編輯往返、桌面／手機、私人預覽與靜態發布，逐步提交。
