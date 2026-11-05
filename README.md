@@ -142,7 +142,7 @@ rtk proxy env HOST=0.0.0.0 /Users/coldnew/.nvm/versions/node/v24.14.0/bin/node -
 
 ### 區塊右鍵操作
 
-視覺編輯區對段落或區塊按右鍵，即可複製原始碼、重複區塊、在下方插入文字、刪除、撤銷／重做或開啟針對目前區塊／選取文字的 AI 助手。操作目標是右鍵點到的區塊。鍵盤可用 Shift+F10 開啟，方向鍵／Home／End 選擇，Enter 執行，Escape 關閉；手機可長按約 650ms，移動手指會取消觸發。選單會避開畫面邊界，點外部或捲動即關閉。文字輸入框、程式碼 textarea 與連結保留瀏覽器原生選單。
+視覺編輯區對段落或區塊按右鍵，即可複製原始碼、重複區塊、在下方插入文字、刪除、撤銷／重做或開啟針對目前區塊／選取文字的 AI 助手。操作目標是右鍵點到的區塊。鍵盤可用 Shift+F10 開啟，方向鍵／Home／End 選擇，Enter 執行，Escape 關閉；手機可長按約 650ms，移動手指會取消觸發。選單會避開畫面邊界，點外部或捲動即關閉。文字輸入框、程式碼 textarea、連結、側欄與空白處也使用自製選單。欄位支援複製、全選、刪除與可用時的剪貼簿貼上；Ctrl／⌘ C、V、Z 維持原生文字編輯。連結可複製網址或在新分頁開啟。
 
 ### 編輯與發布的外觀
 
@@ -155,3 +155,7 @@ Yoopta、私人 MDX 預覽與靜態 Blog 共用 `src/styles/reading.css` 的閱�
 既有 MDX 的無序、有序、巢狀、待辦與多段落列表，會載入為 Yoopta 原生列表。Enter 新增項目，Tab／Shift+Tab 調整縮排，待辦可直接勾選；有序列表保留非 1 的起始編號。列表內的 `[文字](網址)`、一般段落連結與 `[文字][參照]` 都以連結顯示，參照定義預設收合。
 
 未修改的列表保留原始 Markdown（包括標記、換行與空白）；編輯時只重新序列化相鄰列表，其他區塊原文保留。含程式碼、圖片或任意 JSX 的複雜列表項目仍保留來源，以避免遺失內容。`rtk npm run verify:lists` 使用隔離筆記驗證匯入、連結、編輯與手機版面。
+
+Firefox 的一般右鍵已納入跨瀏覽器驗證。Firefox **Shift＋右鍵** 是瀏覽器保留的原生選單繞過方式，不會發出 contextmenu 事件，網站無法用 preventDefault 攔截；見 [MDN contextmenu 說明](https://developer.mozilla.org/en-US/docs/Web/API/Element/contextmenu_event)。不需要修改 Firefox 設定。
+
+`rtk npm run verify:context` 驗證 Chromium 與 Firefox 的區塊、連結、欄位、側欄、空白處、對話框與鍵盤操作。先以 `rtk proxy npx playwright install chromium firefox` 安裝測試瀏覽器；不使用或更改日常 Firefox profile。

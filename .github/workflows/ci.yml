@@ -35,7 +35,7 @@ jobs:
         run: npm run test:run
 
       - name: Install browser for verification
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium firefox
 
       - name: Verify standalone notes and publication isolation
         run: npm run verify:notes
