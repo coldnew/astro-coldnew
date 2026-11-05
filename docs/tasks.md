@@ -377,3 +377,12 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - 78：根因是先前只處理部分區塊，連結／輸入框／按鈕／側欄／空白處會放行原生選單。新增 document capture，在工作區內先取消原生 contextmenu；實際區塊交給 editor capture，避免內層 stopPropagation 漏接，其餘提供工作區／頁面／連結／文字選單。對話框與 popover 內的選單放入同一 top layer。保護欄位原生 C／V／Z／A 等快捷鍵，避免 Yoopta 的 document-wide listener 誤攔截；原生文字刪除保留 undo，剪貼簿寫入前比對欄位原值與 URL，密碼欄位不提供複製明文。
 - 79：新增 verify:context 並接入 verify:notes／CI，CI 安裝 Chromium 與 Firefox。以 Firefox 148.0.2 與 Chromium 實測段落（含子節點阻止 bubbling）、區塊按鈕、連結、標題、code textarea、側欄、空白處，逐一確認 contextmenu.defaultPrevented；驗證文字全選／刪除／原生 undo、Shift+F10、選單鍵盤導覽、modal top layer、390px 邊界，筆記 revision 不變。Firefox Shift+右鍵的實際測試確認不發出 contextmenu 事件，屬瀏覽器保留的原生選單繞過機制（MDN： https://developer.mozilla.org/en-US/docs/Web/API/Element/contextmenu_event ），沒有修改使用者 Firefox 設定或日常 profile。116 單元測試、既有 CMS 27 個 RWD 情境與 AI 局部流程回歸通過；建置成功、Astro check 0 errors／0 warnings（7 hints）、lint／format 通過（既有 warnings）。截圖在忽略的 agent-screenshots/context-firefox-mobile.png、context-chromium-mobile.png，沒有遠端部署。
+
+## X／Twitter 匯入與編輯目錄
+
+- [ ] 80 參考 stock 的 XPostCard，確立貼文快照與 MDX 契約；新增即時文件目錄，標題層級／目前章節／跳轉與手機操作。
+- [ ] 81 伺服器依 X／Twitter 網址取得公開貼文，處理網址限制、上游錯誤、取消與逾時；原文與 AI 整理分開。
+- [ ] 82 實作共用 XPostCard 與 Yoopta 區塊，AI 助手支援擷取／預覽／明確插入，保存來源與抓取時間供靜態發布。
+- [ ] 83 驗證實際抓取、隔離供應商、MDX 往返、編輯／公開呈現及 TOC 的即時更新／RWD，完成文件並逐步提交。
+
+參考：/Users/coldnew/Workspace/stock/src/components/report/XPostCard.astro（僅讀取，不修改 stock）。保留作者、帳號、時間、來源及內容的靜態卡，沒有第三方 widget 也能閱讀。上游 HTML 不直接插入 MDX；只接受可驗證的貼文網址與已解析欄位，不能把 AI 推測當原文。抓取不修改筆記，接受後才儲存，發布仍以明確快照為界。
