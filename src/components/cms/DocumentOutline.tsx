@@ -167,7 +167,7 @@ export function DocumentOutline({
     };
   }, [headings, mode, elementFor]);
   useEffect(() => {
-    if (!active || (!open && !window.matchMedia('(min-width: 1440px)').matches))
+    if (!active || (!open && !window.matchMedia('(min-width: 1100px)').matches))
       return;
     const container = nav.current;
     const current = container?.querySelector<HTMLElement>('[aria-current]');
@@ -244,6 +244,10 @@ export function DocumentOutline({
         }}
       >
         <ListTree size={17} />
+        <span className="cms-outline-current">
+          {headings.find((heading) => heading.id === active)?.label ||
+            '本頁目錄'}
+        </span>
       </button>
       {createPortal(
         <nav

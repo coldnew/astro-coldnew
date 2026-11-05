@@ -1389,9 +1389,9 @@
 .cms-outline-nav > button:hover { background: #f7f7f5; }
 .cms-outline-nav p { color: #91918e; font-size: 12px; line-height: 1.7; padding: 0 8px; }
 .cms-editor [data-element-type^='heading-'] { scroll-margin-top: 76px; }
-@media (min-width: 1440px) {
+@media (min-width: 1100px) {
  .cms-outline-toggle { display: none; }
- .cms-outline-nav { display: block; top: 100px; width: 160px; border: 0; border-left: 1px solid #eeede9; border-radius: 0; box-shadow: none; padding: 0 0 0 8px; }
+ .cms-outline-nav { display: block; top: 84px; width: 140px; border: 0; border-left: 1px solid #eeede9; border-radius: 0; box-shadow: none; padding: 0 0 0 8px; }
  .cms-outline-nav header button { display: none; }
 }
 
@@ -1443,3 +1443,21 @@
 .cms-image-source-settings { margin-top: 14px; padding-top: 12px; border-top: 1px solid #eeedea; }
 .cms-image-source-settings > summary { cursor: pointer; color: #91918e; font-size: 12px; }
 .cms-image-source-settings[open] > summary { margin-bottom: 12px; }
+
+.cms-x-post-grid-toolbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; font-size: 11px; color: #91918e; }
+.cms-x-post-grid-toolbar button { border: 0; border-radius: 4px; padding: 4px 8px; background: #f7f7f5; color: #787774; cursor: pointer; }
+.cms-x-post-layout-panel small { font-size: 11px; line-height: 1.5; color: #787774; }
+
+.cms-outline-current { display: none; }
+.cms-outline-nav > button[data-level='1'] { font-size: 11px; }
+.cms-outline-nav > button[data-level='2'], .cms-outline-nav > button[data-level='3'], .cms-outline-nav > button[data-level='4'], .cms-outline-nav > button[data-level='5'] { font-size: 10px; }
+@media (min-width: 1100px) {
+ .cms-page-heading, .cms-document-fieldset, .cms-main > div > .cms-error, .cms-main > div > .cms-warning { width: min(800px, calc(100% - 232px)); margin-left: max(48px, calc((100% - 960px) / 2)); margin-right: auto; }
+ .cms-outline-nav { max-height: min(60dvh, 560px); }
+ .cms-outline-nav > button { padding-block: 4px; font-size: 11px; }
+ .cms-outline-nav > button[data-level='0'] { font-size: 12px; }
+}
+@media (min-width: 700px) and (max-width: 1099px) {
+ .cms-outline-toggle { display: flex; gap: 5px; width: auto; max-width: 150px; padding-inline: 5px; }
+ .cms-outline-current { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+}
