@@ -51,7 +51,12 @@ export function WorkspaceContextMenu({
           : event.target instanceof Node
             ? event.target.parentElement
             : null;
-      if (!target?.closest('.cms-shell, .cms-context-menu')) return;
+      if (
+        !target?.closest(
+          '.cms-shell, .cms-context-menu, .cms-workspace-surface'
+        )
+      )
+        return;
       event.preventDefault();
       if (target.closest('.cms-context-menu')) return;
       // The editor's capture handler owns actual block actions. Everything
@@ -103,7 +108,12 @@ export function WorkspaceContextMenu({
     };
     const keyboard = (event: KeyboardEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      if (!target?.closest('.cms-shell, .cms-context-menu')) return;
+      if (
+        !target?.closest(
+          '.cms-shell, .cms-context-menu, .cms-workspace-surface'
+        )
+      )
+        return;
       // Yoopta listens for document-wide history/clipboard shortcuts. Text
       // controls own their native editing history and clipboard instead.
       if (

@@ -380,9 +380,11 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 ## X／Twitter 匯入與編輯目錄
 
-- [ ] 80 參考 stock 的 XPostCard，確立貼文快照與 MDX 契約；新增即時文件目錄，標題層級／目前章節／跳轉與手機操作。
+- [x] 80 參考 stock 的 XPostCard，確立貼文快照與 MDX 契約；新增即時文件目錄，標題層級／目前章節／跳轉與手機操作。
 - [x] 81 伺服器依 X／Twitter 網址取得公開貼文，處理網址限制、上游錯誤、取消與逾時；原文與 AI 整理分開。
-- [ ] 82 實作共用 XPostCard 與 Yoopta 區塊，AI 助手支援擷取／預覽／明確插入，保存來源與抓取時間供靜態發布。
+- [x] 82 實作共用 XPostCard 與 Yoopta 區塊，AI 助手支援擷取／預覽／明確插入，保存來源與抓取時間供靜態發布。
 - [ ] 83 驗證實際抓取、隔離供應商、MDX 往返、編輯／公開呈現及 TOC 的即時更新／RWD，完成文件並逐步提交。
 
 參考：/Users/coldnew/Workspace/stock/src/components/report/XPostCard.astro（僅讀取，不修改 stock）。保留作者、帳號、時間、來源及內容的靜態卡，沒有第三方 widget 也能閱讀。上游 HTML 不直接插入 MDX；只接受可驗證的貼文網址與已解析欄位，不能把 AI 推測當原文。抓取不修改筆記，接受後才儲存，發布仍以明確快照為界。
+
+- 80／82：新增 MDX AST 即時目錄，依標題層級縮排、追蹤 caret／捲動章節，桌面右側固定、手機按鈕展開；來源標題會切到 MDX 定位。修正 Yoopta 在隱藏模式仍自動聚焦導致來源游標被重設。XPostCard 在 Yoopta／私人預覽／靜態 Blog 共用卡片，AI 助手支援網址帶入、伺服器抓取、選用 AI 整理、預覽接受、版本失效與 undo／redo；原文與整理分開，保留來源及抓取時間。

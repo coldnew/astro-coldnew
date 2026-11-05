@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { aiRequest } from './ServerSettings';
+import { TwitterImporter } from './TwitterImporter';
+import { findXPostUrl, type XPostSnapshot } from './x-post-model';
 
 export { aiTextToMdx } from './ai-text';
 
@@ -9,6 +12,7 @@ const instructions = {
   continue: '依照提供的內容的上下文，撰寫接續的段落。',
   translate: '將提供的內容翻譯成繁體中文，保留程式碼、技術名詞及原意。',
   shorten: '精簡提供的內容，保留核心資訊與原意。',
+  twitter: '',
   custom: '',
 };
 export function AiAssistant({
@@ -21,8 +25,14 @@ export function AiAssistant({
   canReplace = false,
   locked = false,
   scoped = false,
+  onImportPost,
 }: {
   context: string;
+  onImportPost?: (
+    post: XPostSnapshot,
+    summary: string,
+    version: string
+  ) => void;
   documentVersion?: string;
   scopeLabel?: string;
   canReplace?: boolean;
@@ -62,9 +72,9 @@ export function AiAssistant({
     };
   }, []);
   const stale = Boolean(result && (original !== documentVersion || locked));
-  return (
+  const content = (
     <section
-      className="notes-ai-panel"
+      className="notes-ai-panel cms-workspace-surface"
       data-scoped={scoped ? 'true' : undefined}
       aria-label="AI 助手"
     >
@@ -78,7 +88,37 @@ export function AiAssistant({
         範圍：{scopeLabel}（{context.length.toLocaleString()}{' '}
         字）。產生時會傳送至設定的模型服務。
       </p>
-      {ready === false ? (
+      <label>
+        寫作任務
+        <select
+          aria-label="寫作任務"
+          value={action}
+          onChange={(event) => {
+            abort.current?.abort();
+            setBusy(false);
+            setResult('');
+            setError('');
+            setAction(event.target.value as keyof typeof instructions);
+          }}
+        >
+          <option value="summary">摘要重點</option>
+          <option value="tidy">整理文字</option>
+          <option value="continue">接續撰寫</option>
+          <option value="translate">翻譯成繁體中文</option>
+          <option value="shorten">精簡內容</option>
+          <option value="twitter">匯入 X／Twitter 貼文</option>
+          <option value="custom">自訂指令</option>
+        </select>
+      </label>
+      {action === 'twitter' && onImportPost ? (
+        <TwitterImporter
+          version={documentVersion}
+          initialUrl={findXPostUrl(context)}
+          ready={Boolean(ready)}
+          locked={locked}
+          onAccept={onImportPost}
+        />
+      ) : ready === false ? (
         <p>
           尚未啟用 AI。
           <button type="button" onClick={onSettings}>
@@ -114,22 +154,6 @@ export function AiAssistant({
           }}
         >
           <fieldset disabled={busy || ready === undefined || locked}>
-            <label>
-              寫作任務
-              <select
-                value={action}
-                onChange={(event) =>
-                  setAction(event.target.value as keyof typeof instructions)
-                }
-              >
-                <option value="summary">摘要重點</option>
-                <option value="tidy">整理文字</option>
-                <option value="continue">接續撰寫</option>
-                <option value="translate">翻譯成繁體中文</option>
-                <option value="shorten">精簡內容</option>
-                <option value="custom">自訂指令</option>
-              </select>
-            </label>
             {action === 'custom' && (
               <label>
                 指令
@@ -165,7 +189,7 @@ export function AiAssistant({
         <p role="alert">目前筆記超過 80,000 字，請先縮小內容。</p>
       )}
       {error && <p role="alert">{error}</p>}
-      {result && (
+      {action !== 'twitter' && result && (
         <div className="notes-ai-result">
           <label>
             建議草稿
@@ -208,4 +232,5 @@ export function AiAssistant({
       </span>
     </section>
   );
+  return scoped ? createPortal(content, document.body) : content;
 }

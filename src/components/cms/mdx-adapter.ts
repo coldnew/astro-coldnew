@@ -19,6 +19,7 @@ import {
   writeImageGallery,
 } from './image-model';
 import { LIST_TYPES, listNodes, projectList } from './list-adapter';
+import { readXPostCard } from './x-post-model';
 
 function printKnowledge(nodes: RootContent[]) {
   return escapeMdxEsm(printSource(nodes));
@@ -185,6 +186,16 @@ function project(
   allowJsx: boolean,
   definitions: Definitions
 ): { type: string; root: SlateElement } {
+  const post = allowJsx ? readXPostCard(node) : undefined;
+  if (post)
+    return {
+      type: 'XPostCard',
+      root: element('x-post', [{ text: '' }], {
+        nodeType: 'void',
+        source: raw,
+        post,
+      }),
+    };
   const image = readImage(node, allowJsx);
   if (image)
     return {
@@ -449,6 +460,7 @@ function printBlock(
 ): string {
   const root = block.value[0] as SlateElement;
   if (!root) throw new Error('Block has no content');
+  if (block.type === 'XPostCard') return String(root.props?.source ?? '');
   if (block.type === 'Image') return writeImage(root.props ?? {}, format);
   if (block.type === 'ImageGallery') return writeImageGallery(root, format);
   if (block.type === 'KnowledgeSource') return String(root.props?.source ?? '');

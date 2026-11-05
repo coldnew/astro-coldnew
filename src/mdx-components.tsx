@@ -19,6 +19,7 @@ import {
   TabsTrigger,
 } from './components/Tabs';
 import { Wrapper } from './components/Wrapper';
+import { XPostCard } from './components/XPostCard';
 
 function DocsCategory({
   title: _title,
@@ -59,6 +60,7 @@ function Link(props: AnchorHTMLAttributes<HTMLAnchorElement>) {
 
 const defaultMdxComponents: MDXComponents = {
   // Custom components
+  XPostCard,
   Card,
   Cards,
   CodeBlockTabs,

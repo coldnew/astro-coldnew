@@ -22,6 +22,7 @@ import {
 } from './ai-scope';
 import { withBlockHistory } from './block-history';
 import { uniqueId } from './browser-utils';
+import { DocumentOutline } from './DocumentOutline';
 import { EditorContextMenu } from './EditorContextMenu';
 import { ImageBlock } from './ImageBlock';
 import { ImageGallery } from './ImageGallery';
@@ -42,6 +43,8 @@ import { PublicationPanel } from './PublicationPanel';
 import { ImageUploadContext, PagePathContext } from './page-context';
 import { ServerSettings } from './ServerSettings';
 import { WorkspaceContextMenu } from './WorkspaceContextMenu';
+import { KnowledgeXPost } from './XPostBlock';
+import { writeXPostCard, type XPostSnapshot } from './x-post-model';
 import '@yoopta/themes-shadcn/variables.css';
 import { FloatingBlockActions, FloatingToolbar } from '@yoopta/ui';
 import {
@@ -201,6 +204,7 @@ const PLUGINS = [
     KnowledgeSource,
   ]),
   CmsImage,
+  KnowledgeXPost,
   BulletedList.extend({
     elements: { 'bulleted-list': { render: BulletedListItem } },
   }),
@@ -542,6 +546,28 @@ export function CmsApp() {
     setAiOpen(false);
   }, [selectedPath]);
   const [mode, setMode] = useState<Mode>('markdown');
+  const [sourceJump, setSourceJump] = useState<{ offset: number } | null>(null);
+  useEffect(() => {
+    if (sourceJump === null || mode !== 'markdown') return;
+    let selectionFrame = 0;
+    const frame = requestAnimationFrame(() => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      textarea.scrollTop =
+        textarea.value.slice(0, sourceJump.offset).split('\n').length *
+          (parseFloat(getComputedStyle(textarea).lineHeight) || 24) -
+        textarea.clientHeight / 3;
+      textarea.scrollIntoView({ block: 'center' });
+      selectionFrame = requestAnimationFrame(() => {
+        textarea.setSelectionRange(sourceJump.offset, sourceJump.offset);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(selectionFrame);
+    };
+  }, [sourceJump, mode]);
   useEffect(() => {
     if (mode !== 'visual' && aiTarget) {
       setAiTarget(null);
@@ -1649,6 +1675,102 @@ export function CmsApp() {
       range: captureBlockRange(editor, blockId, text),
     });
   };
+  const applyAiDraft = (
+    text: string,
+    original: string,
+    applyMode: 'append' | 'replace' = 'append',
+    post?: XPostSnapshot
+  ) => {
+    // Check the live Yoopta value as well as React state: its change
+    // notification may still be pending when the button is clicked.
+    let live = currentRef.current.markdown;
+    try {
+      if (mode === 'visual' && mdxSession.current)
+        live = saveMdx(editor.getEditorValue(), mdxSession.current, (blocks) =>
+          yooptaMarkdown.serialize(editor, blocks)
+        );
+    } catch {
+      live = '\0';
+    }
+    if (
+      live !== original ||
+      currentRef.current.markdown !== original ||
+      visualInvalid.current ||
+      conflict
+    ) {
+      setError('筆記已變更，請重新產生 AI 草稿');
+      return;
+    }
+    if (applyMode === 'replace' && aiTarget && mode === 'visual') {
+      const block = editor.getEditorValue()[aiTarget.blockId];
+      const slate = editor.blockEditorsMap[aiTarget.blockId];
+      if (!block || !slate || !AI_EDITABLE_TYPES.has(block.type)) {
+        setError('這個區塊無法取代正文');
+        return;
+      }
+      const range =
+        aiTarget.kind === 'selection'
+          ? aiTarget.range
+          : SlateEditor.range(slate, []);
+      if (
+        !range ||
+        (aiTarget.kind === 'selection' &&
+          SlateEditor.string(slate, range) !== aiTarget.text)
+      ) {
+        setError('選取範圍已變更，請重新選取');
+        return;
+      }
+      SlateEditor.withoutNormalizing(slate, () => {
+        SlateTransforms.insertText(slate, text, { at: range });
+      });
+      setAiOpen(false);
+      return;
+    }
+    const insertion = post
+      ? `${writeXPostCard(post)}${text.trim() ? `\n\n### AI 整理\n\n${aiTextToMdx(text)}` : ''}`
+      : aiTextToMdx(text);
+    const next = `${original}${original.trim() ? '\n\n' : ''}${insertion}\n`;
+    try {
+      parseKnowledge(next, selectedPath.endsWith('.md') ? 'md' : 'mdx');
+    } catch {
+      setError('AI 草稿無法加入，請複製文字後手動編輯');
+      return;
+    }
+    if (mode === 'visual' && mdxSession.current) {
+      const addition = loadMdx(insertion, mdxSession.current.format);
+      for (const [id, block] of addition.session.originals)
+        mdxSession.current.originals.set(id, {
+          ...block,
+          prefix: '\n\n',
+          order: -2,
+        });
+      syncingEditor.current = true;
+      try {
+        const at =
+          aiTarget && editor.getEditorValue()[aiTarget.blockId]
+            ? editor.getEditorValue()[aiTarget.blockId].meta.order + 1
+            : Object.keys(editor.getEditorValue()).length;
+        editor.batchOperations(() => {
+          Object.values(addition.value)
+            .sort((a, b) => a.meta.order - b.meta.order)
+            .forEach((block, index) => {
+              editor.insertBlock(block.type, {
+                at: at + index,
+                blockData: { id: block.id, value: block.value },
+              });
+            });
+        });
+        updateMarkdown(
+          saveMdx(editor.getEditorValue(), mdxSession.current, (blocks) =>
+            yooptaMarkdown.serialize(editor, blocks)
+          )
+        );
+      } finally {
+        syncingEditor.current = false;
+      }
+    } else updateMarkdown(next);
+    setAiOpen(false);
+  };
   const aiBlock = aiTarget
     ? editor.getEditorValue()[aiTarget.blockId]
     : undefined;
@@ -1902,6 +2024,17 @@ export function CmsApp() {
             </button>
             <span aria-hidden="true"> / </span> {form.title || '首頁'}
           </span>
+          {activeRef.current && (
+            <DocumentOutline
+              markdown={markdown}
+              mode={mode}
+              onSourceJump={(offset) => {
+                setMode('markdown');
+                setMarkdownView('write');
+                setSourceJump({ offset });
+              }}
+            />
+          )}
           <div
             className="cms-topbar-actions"
             hidden={!activeRef.current && !selectedPath}
@@ -2124,104 +2257,10 @@ export function CmsApp() {
               setAiOpen(false);
               setServerSettingsOpen(true);
             }}
-            onApply={(text, original, applyMode = 'append') => {
-              // Check the live Yoopta value as well as React state: its change
-              // notification may still be pending when the button is clicked.
-              let live = currentRef.current.markdown;
-              try {
-                if (mode === 'visual' && mdxSession.current)
-                  live = saveMdx(
-                    editor.getEditorValue(),
-                    mdxSession.current,
-                    (blocks) => yooptaMarkdown.serialize(editor, blocks)
-                  );
-              } catch {
-                live = '\0';
-              }
-              if (
-                live !== original ||
-                currentRef.current.markdown !== original ||
-                visualInvalid.current ||
-                conflict
-              ) {
-                setError('筆記已變更，請重新產生 AI 草稿');
-                return;
-              }
-              if (applyMode === 'replace' && aiTarget && mode === 'visual') {
-                const block = editor.getEditorValue()[aiTarget.blockId];
-                const slate = editor.blockEditorsMap[aiTarget.blockId];
-                if (!block || !slate || !AI_EDITABLE_TYPES.has(block.type)) {
-                  setError('這個區塊無法取代正文');
-                  return;
-                }
-                const range =
-                  aiTarget.kind === 'selection'
-                    ? aiTarget.range
-                    : SlateEditor.range(slate, []);
-                if (
-                  !range ||
-                  (aiTarget.kind === 'selection' &&
-                    SlateEditor.string(slate, range) !== aiTarget.text)
-                ) {
-                  setError('選取範圍已變更，請重新選取');
-                  return;
-                }
-                SlateEditor.withoutNormalizing(slate, () => {
-                  SlateTransforms.insertText(slate, text, { at: range });
-                });
-                setAiOpen(false);
-                return;
-              }
-              const next = `${original}${original.trim() ? '\n\n' : ''}${aiTextToMdx(text)}\n`;
-              try {
-                parseKnowledge(
-                  next,
-                  selectedPath.endsWith('.md') ? 'md' : 'mdx'
-                );
-              } catch {
-                setError('AI 草稿無法加入，請複製文字後手動編輯');
-                return;
-              }
-              if (mode === 'visual' && mdxSession.current) {
-                const addition = loadMdx(
-                  aiTextToMdx(text),
-                  mdxSession.current.format
-                );
-                for (const [id, block] of addition.session.originals)
-                  mdxSession.current.originals.set(id, {
-                    ...block,
-                    prefix: '\n\n',
-                    order: -2,
-                  });
-                syncingEditor.current = true;
-                try {
-                  const at =
-                    aiTarget && editor.getEditorValue()[aiTarget.blockId]
-                      ? editor.getEditorValue()[aiTarget.blockId].meta.order + 1
-                      : Object.keys(editor.getEditorValue()).length;
-                  editor.batchOperations(() => {
-                    Object.values(addition.value)
-                      .sort((a, b) => a.meta.order - b.meta.order)
-                      .forEach((block, index) => {
-                        editor.insertBlock(block.type, {
-                          at: at + index,
-                          blockData: { id: block.id, value: block.value },
-                        });
-                      });
-                  });
-                  updateMarkdown(
-                    saveMdx(
-                      editor.getEditorValue(),
-                      mdxSession.current,
-                      (blocks) => yooptaMarkdown.serialize(editor, blocks)
-                    )
-                  );
-                } finally {
-                  syncingEditor.current = false;
-                }
-              } else updateMarkdown(next);
-              setAiOpen(false);
-            }}
+            onApply={applyAiDraft}
+            onImportPost={(post, summary, version) =>
+              applyAiDraft(summary, version, 'append', post)
+            }
           />
         )}
         <div hidden={!activeRef.current && !selectedPath}>
@@ -2718,7 +2757,7 @@ export function CmsApp() {
                     >
                       <YooptaEditor
                         editor={editor}
-                        autoFocus
+                        autoFocus={mode === 'visual'}
                         placeholder="輸入文字，或按 / 新增區塊…"
                         onChange={onEditorChange}
                         style={{ width: '100%', minHeight: 560 }}

@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './reading.css';
+@import './x-post.css';
 
 @theme {
   --spacing: 0.25rem;

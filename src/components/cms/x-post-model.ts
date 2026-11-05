@@ -119,3 +119,14 @@ export function readXPostCard(node: any): XPostSnapshot | undefined {
   const text = node.children.map((child: any) => plain(child)).join('\n\n');
   return validateXPost({ ...props, text });
 }
+
+export function findXPostUrl(text: string): string {
+  for (const match of text.matchAll(/https:\/\/[^\s<>"')]+/g)) {
+    try {
+      return normalizeXPostUrl(match[0].replace(/[.,;!]+$/, '')).url;
+    } catch {
+      /* Other document links are unrelated. */
+    }
+  }
+  return '';
+}
