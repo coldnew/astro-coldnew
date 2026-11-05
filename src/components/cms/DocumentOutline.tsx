@@ -1,5 +1,12 @@
 import { ListTree, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 export type OutlineHeading = {
@@ -49,6 +56,10 @@ export function DocumentOutline({
   mode: string;
   onSourceJump: (offset: number) => void;
 }) {
+  const navId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const nav = useRef<HTMLElement>(null);
+  const focusOnOpen = useRef(false);
   const headings = useMemo(() => documentHeadings(markdown), [markdown]);
   const [active, setActive] = useState('');
   const [open, setOpen] = useState(false);
@@ -153,27 +164,88 @@ export function DocumentOutline({
     };
   }, [headings, mode, elementFor]);
   useEffect(() => {
+    if (!active || (!open && !window.matchMedia('(min-width: 1440px)').matches))
+      return;
+    const container = nav.current;
+    const current = container?.querySelector<HTMLElement>('[aria-current]');
+    if (!container || !current || !container.getClientRects().length) return;
+    // Adjust only the outline scroll; scrollIntoView would also move the note.
+    const bounds = container.getBoundingClientRect();
+    const item = current.getBoundingClientRect();
+    if (item.top < bounds.top) container.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom)
+      container.scrollTop += item.bottom - bounds.bottom;
+  }, [active, open]);
+  useEffect(() => {
     if (!open) return;
+    if (focusOnOpen.current) {
+      (
+        nav.current?.querySelector<HTMLElement>('[aria-current]') ||
+        nav.current?.querySelector<HTMLElement>(':scope > button')
+      )?.focus();
+      focusOnOpen.current = false;
+    }
     const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        setOpen(false);
+        trigger.current?.focus({ preventScroll: true });
+      }
+    };
+    const outside = (event: PointerEvent) => {
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        !nav.current?.contains(target) &&
+        !trigger.current?.contains(target)
+      )
+        setOpen(false);
+    };
+    const blur = (event: FocusEvent) => {
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        !nav.current?.contains(target) &&
+        !trigger.current?.contains(target)
+      )
+        setOpen(false);
     };
     document.addEventListener('keydown', close);
-    return () => document.removeEventListener('keydown', close);
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', blur);
+    return () => {
+      document.removeEventListener('keydown', close);
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', blur);
+    };
   }, [open]);
   const base = Math.min(...headings.map((heading) => heading.depth), 6);
   return (
     <div className="cms-outline" data-open={open}>
       <button
         type="button"
+        ref={trigger}
         className="cms-outline-toggle"
         aria-label="文件目錄"
+        aria-controls={navId}
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={(event) => {
+          focusOnOpen.current = event.detail === 0;
+          setOpen(!open);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            focusOnOpen.current = true;
+            setOpen(true);
+          }
+        }}
       >
         <ListTree size={17} />
       </button>
       {createPortal(
         <nav
+          id={navId}
+          ref={nav}
           aria-label="文件目錄"
           className="cms-outline-nav cms-workspace-surface"
           data-open={open}
@@ -183,7 +255,10 @@ export function DocumentOutline({
             <button
               type="button"
               aria-label="關閉文件目錄"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                setOpen(false);
+                trigger.current?.focus({ preventScroll: true });
+              }}
             >
               <X size={15} />
             </button>
