@@ -61,15 +61,30 @@ export function AiAssistant({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [ready, setReady] = useState<boolean>();
+  const [configurationIssue, setConfigurationIssue] = useState('');
   const abort = useRef<AbortController | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    aiRequest<{ enabled: boolean; model: string }>(
-      'settings',
-      undefined,
-      controller.signal
-    )
-      .then((settings) => setReady(settings.enabled && Boolean(settings.model)))
+    aiRequest<{
+      enabled: boolean;
+      model: string;
+      endpoint: string;
+      hasApiKey: boolean;
+    }>('settings', undefined, controller.signal)
+      .then((settings) => {
+        const missingKey =
+          new URL(settings.endpoint).hostname === 'api.openai.com' &&
+          !settings.hasApiKey;
+        const issue = !settings.enabled
+          ? '尚未啟用 AI。'
+          : !settings.model
+            ? '尚未選擇模型。'
+            : missingKey
+              ? '目前使用 OpenAI API，但尚未設定 API 金鑰。'
+              : '';
+        setConfigurationIssue(issue);
+        setReady(!issue);
+      })
       .catch((error) => {
         if (!controller.signal.aborted) setError(error.message);
       });
@@ -82,6 +97,7 @@ export function AiAssistant({
   const content = (
     <section
       className="notes-ai-panel cms-workspace-surface"
+      data-drawer="true"
       data-scoped={scoped ? 'true' : undefined}
       aria-label="AI 助手"
     >
@@ -133,7 +149,7 @@ export function AiAssistant({
         />
       ) : ready === false ? (
         <p>
-          尚未啟用 AI。
+          {configurationIssue}
           <button type="button" onClick={onSettings}>
             開啟伺服器設定
           </button>
@@ -152,7 +168,12 @@ export function AiAssistant({
             try {
               const data = await aiRequest<{ text: string }>(
                 'ai',
-                { instruction: instructions[action] || instruction, context },
+                {
+                  instruction: [instructions[action], instruction.trim()]
+                    .filter(Boolean)
+                    .join('\n\n補充要求：'),
+                  context,
+                },
                 controller.signal
               );
               if (!controller.signal.aborted) setResult(data.text);
@@ -166,21 +187,54 @@ export function AiAssistant({
             }
           }}
         >
+          <div
+            className="notes-ai-quick-actions"
+            role="group"
+            aria-label="快捷寫作任務"
+          >
+            {(
+              [
+                ['tidy', '整理文字'],
+                ['summary', '摘要重點'],
+                ['shorten', '精簡內容'],
+                ['continue', '接續撰寫'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                disabled={busy || locked}
+                aria-pressed={action === value}
+                onClick={() => {
+                  setAction(value);
+                  setResult('');
+                  setError('');
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <fieldset disabled={busy || ready === undefined || locked}>
-            {action === 'custom' && (
+            {
               <label>
-                指令
+                希望如何協助？
                 <textarea
-                  required
+                  required={action === 'custom'}
                   maxLength={4000}
                   value={instruction}
                   onChange={(event) => setInstruction(event.target.value)}
-                  placeholder="希望如何協助提供的內容？"
+                  aria-label="AI 指令"
+                  placeholder={
+                    scoped
+                      ? '例如：讓這段更清楚，保留技術細節'
+                      : '例如：整理這篇筆記的問題與待辦事項'
+                  }
                 />
               </label>
-            )}
+            }
             <button type="submit" disabled={context.length > 80000}>
-              {busy ? '產生中…' : '產生草稿'}
+              {busy ? '產生中…' : error ? '重試產生' : '產生草稿'}
             </button>
           </fieldset>
           {busy && (
@@ -234,6 +288,9 @@ export function AiAssistant({
               取代{scopeLabel === '選取文字' ? '選取文字' : '區塊正文'}
             </button>
           )}
+          <button type="button" onClick={() => setResult('')}>
+            捨棄草稿
+          </button>
           <details className="notes-ai-original">
             <summary>查看送出的原文</summary>
             <pre>{sentContext}</pre>
@@ -245,5 +302,5 @@ export function AiAssistant({
       </span>
     </section>
   );
-  return scoped ? createPortal(content, document.body) : content;
+  return createPortal(content, document.body);
 }

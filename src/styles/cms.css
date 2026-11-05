@@ -1372,8 +1372,8 @@
 .notes-ai-result > button + button { margin-left: 8px; }
 .yoopta-ui-floating-toolbar-button[aria-label='AI 處理選取文字'] { color: #7955a2; white-space: nowrap; }
 
-.notes-ai-panel[data-scoped='true'] { position: fixed; z-index: 70; right: 24px; top: 64px; margin: 0; width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 88px); overflow-y: auto; box-shadow: 0 12px 48px #0002; }
-@media (max-width: 640px) { .notes-ai-panel[data-scoped='true'] { top: auto; bottom: 12px; right: 12px; width: calc(100vw - 24px); max-height: 72dvh; } }
+.notes-ai-panel[data-drawer='true'] { position: fixed; z-index: 70; right: 24px; top: 64px; margin: 0; width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 88px); overflow-y: auto; box-shadow: 0 12px 48px #0002; }
+@media (max-width: 640px) { .notes-ai-panel[data-drawer='true'] { top: auto; bottom: 12px; right: 12px; width: calc(100vw - 24px); max-height: 72dvh; } }
 
 .cms-context-error { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 1100; max-width: calc(100vw - 32px); padding: 10px 16px; border: 1px solid #e5e5e2; border-radius: 6px; background: #fff; box-shadow: 0 4px 18px #0002; font-size: 13px; color: #b4524d; }
 
@@ -1461,3 +1461,10 @@
  .cms-outline-toggle { display: flex; gap: 5px; width: auto; max-width: 150px; padding-inline: 5px; }
  .cms-outline-current { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
 }
+
+.notes-ai-quick-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+.notes-ai-quick-actions button { padding: 5px 8px; font-size: 12px; background: #fff; }
+.notes-ai-quick-actions button[aria-pressed='true'] { background: #f0eaf8; border-color: #ba9ed8; color: #69458f; }
+.notes-ai-panel { overscroll-behavior: contain; }
+.notes-ai-panel header { position: sticky; top: -20px; padding-block: 8px; background: #fbfaff; z-index: 1; }
+body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hidden; }
