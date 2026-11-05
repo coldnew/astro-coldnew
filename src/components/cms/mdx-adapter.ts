@@ -7,9 +7,10 @@ import type { PhrasingContent, RootContent } from 'mdast';
 import {
   ALERT_STYLES,
   parseKnowledge,
-  printKnowledge,
+  printKnowledge as printSource,
   readAlert,
 } from '../../lib/knowledge-syntax';
+import { escapeMdxEsm } from './ai-text';
 import { uniqueId } from './browser-utils';
 import {
   readImage,
@@ -19,6 +20,9 @@ import {
 } from './image-model';
 import { LIST_TYPES, listNodes, projectList } from './list-adapter';
 
+function printKnowledge(nodes: RootContent[]) {
+  return escapeMdxEsm(printSource(nodes));
+}
 type Leaf = {
   text: string;
   bold?: boolean;

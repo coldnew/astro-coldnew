@@ -31,3 +31,17 @@ test('generated text has no MDX code nodes, including indented imports', () => {
     visit(tree);
   }
 });
+
+test('replacing rich paragraph text cannot create MDX import/export declarations', async () => {
+  const { loadMdx, saveMdx } = await import('./mdx-adapter');
+  for (const text of [
+    'import value from "x"',
+    'export const value = 1',
+    '<Component run={danger()} />',
+  ]) {
+    const { value, session } = loadMdx('Original.\n');
+    (Object.values(value)[0].value[0] as any).children = [{ text }];
+    const tree = parseKnowledge(saveMdx(value, session), 'mdx');
+    expect(tree.children[0].type).toBe('paragraph');
+  }
+});
