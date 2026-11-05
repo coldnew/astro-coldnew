@@ -1325,3 +1325,15 @@
 .cms-callout-warn .cms-callout-icon { color: #a77828; }
 .cms-callout-error .cms-callout-icon { color: #b45252; }
 .cms-slash-icon svg { flex-shrink: 0; }
+
+.cms-context-surface { min-width: 0; }
+.cms-context-menu { position: fixed; z-index: 1000; width: 252px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 5px; box-sizing: border-box; border: 1px solid #e4e3df; border-radius: 8px; background: #fff; color: #37352f; box-shadow: 0 5px 20px #0002, 0 1px 4px #0001; font: 14px/1.4 system-ui,sans-serif; }
+.cms-context-label { padding: 6px 9px; font-size: 11px; color: #91918e; }
+.cms-context-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 9px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.cms-context-menu button:hover, .cms-context-menu button:focus-visible { outline: 0; background: #f1f1ef; }
+.cms-context-menu button:disabled { opacity: .35; cursor: default; }
+.cms-context-menu button svg { flex: 0 0 16px; color: #787774; }
+.cms-context-menu button span { margin-left: auto; font-size: 11px; color: #91918e; }
+.cms-context-menu .cms-context-separator { height: 1px; background: #eeede9; margin: 5px -5px; }
+.cms-context-menu button.cms-context-danger, .cms-context-danger svg { color: #c4554d; }
+@media (pointer: coarse) { .cms-context-menu button { min-height: 42px; } }

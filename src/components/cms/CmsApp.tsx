@@ -17,6 +17,7 @@ import { parseKnowledge } from '../../lib/knowledge-syntax';
 import { AiAssistant, aiTextToMdx } from './AiAssistant';
 import { withBlockHistory } from './block-history';
 import { uniqueId } from './browser-utils';
+import { EditorContextMenu } from './EditorContextMenu';
 import { ImageBlock } from './ImageBlock';
 import { ImageGallery } from './ImageGallery';
 import { imageProps } from './image-model';
@@ -2534,16 +2535,32 @@ export function CmsApp() {
                   <PagePathContext.Provider
                     value={selectedPath || `${form.slug}.mdx`}
                   >
-                    <YooptaEditor
+                    <EditorContextMenu
+                      key={`${selectedPath}:${mode}`}
                       editor={editor}
-                      autoFocus
-                      placeholder="輸入文字，或按 / 新增區塊…"
-                      onChange={onEditorChange}
-                      style={{ width: '100%', minHeight: 560 }}
+                      onAi={() => setAiOpen(true)}
+                      getBlockSource={(id) => {
+                        const block = editor.getEditorValue()[id];
+                        if (!block || !mdxSession.current)
+                          throw new Error('Block unavailable');
+                        return saveMdx(
+                          { [id]: block },
+                          mdxSession.current,
+                          (blocks) => yooptaMarkdown.serialize(editor, blocks)
+                        ).trim();
+                      }}
                     >
-                      <FloatingToolbar />
-                      <FloatingBlockActions />
-                    </YooptaEditor>
+                      <YooptaEditor
+                        editor={editor}
+                        autoFocus
+                        placeholder="輸入文字，或按 / 新增區塊…"
+                        onChange={onEditorChange}
+                        style={{ width: '100%', minHeight: 560 }}
+                      >
+                        <FloatingToolbar />
+                        <FloatingBlockActions />
+                      </YooptaEditor>
+                    </EditorContextMenu>
                   </PagePathContext.Provider>
                 </ImageUploadContext.Provider>
                 {yooptaSlash.open && (

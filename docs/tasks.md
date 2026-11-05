@@ -336,3 +336,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 69 補齊自訂 slash 選項／plugin 的圖示與說明，Callout 本體依類型顯示圖示，確認不改寫 MDX 與手機排版。
 
 - 69：Callout／Mermaid／MDX 自訂 slash 項目補齊 Lucide 圖示與用途說明；自訂 plugin display 同步提供圖示（含程式碼）。Callout 本體依 NOTE／TIP／IMPORTANT／WARNING／CAUTION 或 JSX info／success／warn／error 顯示對應圖示，純介面裝飾不寫入 MDX。瀏覽器回歸檢查所有 slash 選項皆有 SVG、自訂選項有說明、既有 WARNING 與 JSX info 的本體圖示正確，載入 revision 不變；27 個 RWD 模式與編輯回歸通過。Astro check 0 errors／0 warnings，lint 無新增問題，編輯器建置成功，ZeroTier 網址可正常載入新版介面。
+
+## 筆記右鍵選單
+
+- [ ] 70 以游標所在區塊為目標建立自製右鍵選單，提供複製、重複、插入、刪除、歷史與 AI；保留文字輸入控制項的原生操作，驗證鍵盤／邊界／MDX 儲存。
