@@ -173,7 +173,7 @@ export function AiAssistant({
               aria-label="建議草稿"
               value={result}
               onChange={(event) => setResult(event.target.value)}
-              rows={8}
+              rows={scoped ? 5 : 8}
             />
           </label>
           <p>

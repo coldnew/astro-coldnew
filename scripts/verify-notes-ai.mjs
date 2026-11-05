@@ -11,6 +11,7 @@ const root = await mkdtemp(path.join(os.tmpdir(), 'notes-ai-browser-'));
 let server, browser;
 const requests = [];
 let slow = false;
+let reply = 'AI 建議草稿\n\n<Component run={danger()} />';
 let canceled = false;
 const provider = createServer(async (req, res) => {
   let raw = '';
@@ -28,7 +29,7 @@ const provider = createServer(async (req, res) => {
       JSON.stringify({
         choices: [
           {
-            message: { content: 'AI 建議草稿\n\n<Component run={danger()} />' },
+            message: { content: reply },
             finish_reason: 'stop',
           },
         ],
@@ -195,6 +196,145 @@ try {
   await delay(1200);
   assert.equal(await page.getByLabel('建議草稿', { exact: true }).count(), 0);
   assert(canceled, 'cancel must disconnect upstream');
+  // Scoped AI sends only the explicitly selected text or block.
+  slow = false;
+  await page.getByRole('button', { name: '關閉 AI 助手', exact: true }).click();
+  const scopedSource =
+    'Before **selected words** after.\n\nNever send this private sibling.\n\n> [!NOTE] Keep component\n> Original callout.\n';
+  const current = await read();
+  await api('page', {
+    path: 'ai.mdx',
+    revision: current.revision,
+    frontmatter: current.frontmatter,
+    markdown: scopedSource,
+  });
+  await page.reload();
+  await page.locator('[data-element-type="paragraph"]').first().waitFor();
+  const saved = async (predicate) => {
+    for (let i = 0; ; i++) {
+      const note = await read();
+      if (predicate(note.markdown)) return note;
+      if (i > 120) throw new Error(`Scoped save failed: ${note.markdown}`);
+      await delay(100);
+    }
+  };
+  const selectText = async (text) => {
+    const points = await page
+      .locator('.yoopta-editor')
+      .evaluate((element, text) => {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const start = node.textContent.indexOf(text);
+          if (start < 0) continue;
+          const range = document.createRange();
+          range.setStart(node, start);
+          range.setEnd(node, start + text.length);
+          const rect = range.getBoundingClientRect();
+          return {
+            x: rect.x + 0.5,
+            right: rect.right - 0.5,
+            y: rect.y + rect.height / 2,
+          };
+        }
+        throw new Error('Text to select not found');
+      }, text);
+    await page.mouse.move(points.x, points.y);
+    await page.mouse.down();
+    await page.mouse.move(points.right, points.y, { steps: 12 });
+    await page.mouse.up();
+    await delay(300);
+    assert.equal(
+      await page.evaluate(() => window.getSelection().toString()),
+      text
+    );
+  };
+  const generate = async () => {
+    await page.getByRole('button', { name: '產生草稿', exact: true }).click();
+    await page.getByLabel('建議草稿', { exact: true }).waitFor();
+  };
+  reply = 'Rewritten selection';
+  await selectText('selected words');
+  await page
+    .getByRole('button', { name: 'AI 處理選取文字', exact: true })
+    .click();
+  await generate();
+  assert(requests.at(-1).body.messages[1].content.includes('selected words'));
+  assert(!requests.at(-1).body.messages[1].content.includes('Never send'));
+  await page.getByRole('button', { name: '取代選取文字', exact: true }).click();
+  await saved((body) => body.includes('Rewritten selection'));
+  assert(
+    (await read()).markdown.includes('Before **Rewritten selection** after.')
+  );
+  assert(
+    (await read()).markdown.includes(
+      '> [!NOTE] Keep component\n> Original callout.'
+    )
+  );
+  await page.locator('[data-element-type="paragraph"]').first().click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await saved((body) => body === scopedSource);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await saved((body) => body.includes('Rewritten selection'));
+  const openBlockAi = async (locator) => {
+    await locator.click();
+    await page.keyboard.press('ArrowRight');
+    await locator.click({ button: 'right' });
+    await page
+      .getByRole('menu', { name: '區塊操作' })
+      .getByRole('menuitem', { name: /AI 助手/ })
+      .click();
+  };
+  reply = 'BLOCK INSERTION';
+  await openBlockAi(page.locator('[data-element-type="paragraph"]').first());
+  await generate();
+  assert(!requests.at(-1).body.messages[1].content.includes('Never send'));
+  await page.getByRole('button', { name: '插入區塊下方', exact: true }).click();
+  const inserted = await saved((body) => body.includes('BLOCK INSERTION'));
+  assert(
+    inserted.markdown.indexOf('BLOCK INSERTION') <
+      inserted.markdown.indexOf('Never send')
+  );
+  reply = 'New callout body';
+  await openBlockAi(page.locator('.cms-knowledge-body p').first());
+  await generate();
+  assert(requests.at(-1).body.messages[1].content.includes('Keep component'));
+  assert(!requests.at(-1).body.messages[1].content.includes('Never send'));
+  await page.getByRole('button', { name: '取代區塊正文', exact: true }).click();
+  await saved((body) => body.includes('> New callout body'));
+  assert((await read()).markdown.includes('> [!NOTE] Keep component'));
+  // A selected range cannot be reused after another part of the note changes.
+  await selectText('Rewritten selection');
+  await page
+    .getByRole('button', { name: 'AI 處理選取文字', exact: true })
+    .click();
+  await generate();
+  const sibling = page
+    .locator('[data-element-type="paragraph"]')
+    .filter({ hasText: 'Never send' });
+  await sibling.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' changed');
+  await page
+    .getByText('選取範圍已過期，請重新選取文字後開啟助手。', { exact: true })
+    .waitFor();
+  assert(
+    await page
+      .getByRole('button', { name: '取代選取文字', exact: true })
+      .isDisabled()
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  const scopedPanel = page.locator('.notes-ai-panel[data-scoped="true"]');
+  assert(
+    await scopedPanel.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      return (
+        rect.x >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
+      );
+    })
+  );
+  await page.screenshot({ path: 'agent-screenshots/ai-scoped-mobile.png' });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({ path: 'agent-screenshots/ai-scoped-desktop.png' });
   // Cross-origin writes cannot change settings.
   const forbidden = await fetch(`${origin}/api/workspace/settings`, {
     method: 'POST',
@@ -208,7 +348,7 @@ try {
   assert.equal((await api('publication?path=ai.mdx')).publication, null);
   assert.deepEqual(errors, []);
   console.log(
-    'AI browser: settings, redaction, model request, explicit apply, undo/redo, stale guard, cancel and mobile passed.'
+    'AI browser: settings, redaction, model request, explicit apply, scoped context/selection replacement/block insertion, undo/redo, stale guard, cancel and mobile passed.'
   );
 } catch (error) {
   if (browser) {
