@@ -455,8 +455,10 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 102 收緊卡片寬度／字級／留白，對齊 Twitter 作者列、圓形頭像與時間，三種呈現共用樣式。
 - [x] 103 保留擷取原文的連結及 MDX 往返，支援作者、網址、提及與 hashtag 點擊，過濾不安全網址。
 - [x] 104 從貼文公開資料取得作者頭像，下載為本機附件，接上私人預覽及發布快照，失敗時保留原文。
-- [ ] 105 驗證桌面／手機、圖片載入、連結點擊、undo／redo、快照附件與靜態呈現，更新文件並逐步提交。
+- [x] 105 驗證桌面／手機、圖片載入、連結點擊、undo／redo、快照附件與靜態呈現，更新文件並逐步提交。
 
 - 102–103：卡片上限由 600px 收至 500px，頭像由 44px 收至 36px，調整作者列、字級、行高、留白及較小的時間／來源列。全域 prose 樣式不覆蓋卡片的藍色連結；換行輸出為 br，避免靜態 HTML 壓縮合併原文。oEmbed 錨點保存 UTF-16 範圍與目標網址，標準 Markdown 連結儲存，Yoopta 讀回保留；舊完整網址、@提及及 hashtag 自動連結，不產生巢狀 a。瀏覽器已驗證編輯器／私人預覽／隔離靜態頁的桌面、手機、連結實際開新頁及藍色樣式，已檢視截圖。
 
 - 104：使用公開 syndication metadata 核對貼文 ID／作者後下載頭像，限制 pbs.twimg.com/profile_images 與 abs.twimg.com 固定預設頭像路徑、不跟隨 redirect、限制 2MB／16MP，以 sharp 轉為 96px WebP 並以 SHA-256 去重儲存。MDX avatar 引用接上私人附件與發布快照 capture／rewrite，未取得頭像時保留原文並允許重試。單元測試包含具名連結與 emoji offset、正常／預設頭像、作者不符／私人主機／redirect／SVG／過大回覆。實際兩張舊卡片先核對正文完全相同、保留私人備份，再透過 revision API 補齊兩張本機頭像及五個連結；其餘正文與 metadata 保留，未更新公開快照。
+
+- 105 驗收：140 個單元測試通過；擴充 verify:twitter，對編輯器／私人正式預覽／隔離 Astro 靜態輸出實際檢查頭像下載及解碼、具名連結／提及／hashtag、連結開新頁、無巢狀 a、藍色樣式、壓縮後保留換行、500px 上限、手機無溢出與既有插入／轉換／取消／失效選取／undo／redo／重載。已檢視三種呈現及實際筆記桌面／手機截圖；ZeroTier 上實際兩張本機頭像及五個連結載入，沒有 JS 錯誤，載入不改寫版本。CMS 27 個 RWD 情境與 AI 回歸通過；Astro check 0 errors／0 warnings（8 hints）、lint 通過（既有 warnings）、筆記介面與 124 頁正式靜態建置、verify:release 通過。服務已重新載入新版並維持 0.0.0.0:4324。未呼叫真實模型或付費 API，未遠端部署。

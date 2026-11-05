@@ -103,3 +103,10 @@ just setting up my twttr
 Yoopta 將靜態 `ImageGrid` 投影成圖片群組，圖片可使用現有替換、caption、尺寸與 undo／redo；修改單張圖片時，只改那個原始碼位置，其他圖片、標題、JSX props 都保留。動態 columns／title、任意未知子內容仍保留完整 MDX 原文，不會猜測或刪除。完整新增／移除欄位可由 MDX 原始碼與片段補全操作。
 
 本輪遷移 GPIO 文章的兩張線路圖；其餘程式碼左右對照仍保留原本結構。既有 div 圖片群組依舊可讀，不會在載入時自動遷移。
+
+
+### X 貼文的頭像與連結
+
+匯入的 `XPostCard` 可帶 `avatar="/blog/_twitter/<sha256>.webp"`，此路徑由伺服器下載產生，不是遠端熱連結。發布時會複製進不可變附件並改寫為公開資源路徑。正文的具名連結以標準 Markdown `[文字](<https://example.com>)` 保存，Yoopta 讀取時保留目標網址與文字範圍。原文中的完整網址、@提及與 hashtag 會自動呈現連結；不允許 javascript 等可執行協定。
+
+頭像來源沿用 [Vercel react-tweet 的公開 syndication 擷取方式](https://github.com/vercel/react-tweet/blob/main/packages/react-tweet/src/api/fetch-tweet.ts)，僅接受對應貼文及作者的 pbs.twimg.com/profile_images 圖片或 abs.twimg.com 的固定預設頭像；不跟隨重新導向，限制下載大小與影像像素。來源不可用時保留原文及首字頭像，閱讀和建置不重新抓取。

@@ -14,6 +14,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import sharp from 'sharp';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-twitter-'))
@@ -22,10 +23,17 @@ let server, browser;
 const requests = [];
 try {
   await mkdir(path.join(root, 'pages'), { recursive: true });
+  const avatarPng = (
+    await sharp({
+      create: { width: 96, height: 96, channels: 3, background: '#1d9bf0' },
+    })
+      .png()
+      .toBuffer()
+  ).toString('base64');
   const bootstrap = path.join(root, 'bootstrap.mjs');
   await writeFile(
     bootstrap,
-    `const original=globalThis.fetch;globalThis.fetch=async(input,options={})=>{const url=new URL(input instanceof Request?input.url:String(input));if(url.origin==='https://publish.x.com'){const source=new URL(url.searchParams.get('url'));const id=source.pathname.split('/').at(-1);process.send?.({type:'tweet',url:String(url)});if(id==='404')return new Response('gone',{status:404});return new Response(JSON.stringify({author_name:'Fetched Author',author_url:'https://x.com/fetched_author',html:'<blockquote class="twitter-tweet"><p>Original &amp; fetched post<br>Second &lt;unsafe&gt; {literal}</p>— Author <a href="https://x.com/fetched_author/status/'+id+'">March 21, 2006</a></blockquote>'}));}if(url.origin==='https://model.example'){process.send?.({type:'model',body:JSON.parse(options.body)});return new Response(JSON.stringify({choices:[{message:{content:'AI_IMPORT_SUMMARY'}}]}));}return original(input,options);};await import(${JSON.stringify(pathToFileURL(path.resolve('scripts/notes-server.ts')).href)});`
+    `const original=globalThis.fetch;globalThis.fetch=async(input,options={})=>{const url=new URL(input instanceof Request?input.url:String(input));if(url.origin==='https://publish.x.com'){const source=new URL(url.searchParams.get('url'));const id=source.pathname.split('/').at(-1);process.send?.({type:'tweet',url:String(url)});if(id==='404')return new Response('gone',{status:404});return new Response(JSON.stringify({author_name:'Fetched Author',author_url:'https://x.com/fetched_author',html:'<blockquote class="twitter-tweet"><p>Original &amp; fetched post<br>Second &lt;unsafe&gt; {literal}<br><a href="https://example.com/article?a=1&amp;b=2">Read article</a> @fetched_author #筆記</p>— Author <a href="https://x.com/fetched_author/status/'+id+'">March 21, 2006</a></blockquote>'}));}if(url.origin==='https://cdn.syndication.twimg.com'){process.send?.({type:'avatar-metadata'});return new Response(JSON.stringify({id_str:url.searchParams.get('id'),user:{screen_name:'fetched_author',profile_image_url_https:'https://pbs.twimg.com/profile_images/123/avatar.png'}}));}if(url.origin==='https://pbs.twimg.com'){process.send?.({type:'avatar-download'});return new Response(Buffer.from(${JSON.stringify(avatarPng)},'base64'),{headers:{'Content-Type':'image/png'}});}if(url.origin==='https://model.example'){process.send?.({type:'model',body:JSON.parse(options.body)});return new Response(JSON.stringify({choices:[{message:{content:'AI_IMPORT_SUMMARY'}}]}));}return original(input,options);};await import(${JSON.stringify(pathToFileURL(path.resolve('scripts/notes-server.ts')).href)});`
   );
   const finder = createServer();
   await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
@@ -88,9 +96,75 @@ try {
     }
   };
   browser = await chromium.launch();
-  const page = await browser.newPage({
+  const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
   });
+  const page = await context.newPage();
+  await page.context().route('https://example.com/**', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<title>Article fixture</title>',
+    })
+  );
+  const checkCard = async (target, screenshot) => {
+    const card = target.locator('.x-post-card').first();
+    await card.scrollIntoViewIfNeeded();
+    await target.waitForFunction(() =>
+      [...document.querySelectorAll('.x-post-card-avatar')]
+        .filter((e) => e instanceof HTMLImageElement)
+        .every((e) => e.complete && e.naturalWidth > 0)
+    );
+    assert.equal(await card.locator('img.x-post-card-avatar').count(), 1);
+    assert((await card.boundingBox()).width <= 501);
+    assert.equal(
+      await card
+        .locator('.x-post-card-body a', { hasText: 'Read article' })
+        .getAttribute('href'),
+      'https://example.com/article?a=1&b=2'
+    );
+    assert.equal(
+      await card
+        .locator('.x-post-card-body a', { hasText: '@fetched_author' })
+        .getAttribute('href'),
+      'https://x.com/fetched_author'
+    );
+    assert.equal(
+      await card
+        .locator('.x-post-card-body a', { hasText: '#筆記' })
+        .getAttribute('href'),
+      'https://x.com/hashtag/%E7%AD%86%E8%A8%98'
+    );
+    assert.equal(await card.locator('a a').count(), 0);
+    assert(
+      (await card.locator('.x-post-card-body br').count()) >= 2,
+      'Tweet line breaks survive static HTML minification'
+    );
+    assert.equal(
+      await card
+        .locator('.x-post-card-body a')
+        .first()
+        .evaluate((el) => getComputedStyle(el).color),
+      'rgb(29, 155, 240)'
+    );
+    const [popup] = await Promise.all([
+      target.waitForEvent('popup'),
+      card.locator('.x-post-card-body a', { hasText: 'Read article' }).click(),
+    ]);
+    await popup.waitForLoadState('domcontentloaded');
+    assert.equal(popup.url(), 'https://example.com/article?a=1&b=2');
+    await popup.close();
+    await mkdir('agent-screenshots', { recursive: true });
+    await card.screenshot({
+      path: `agent-screenshots/${screenshot}-desktop.png`,
+    });
+    await target.setViewportSize({ width: 390, height: 844 });
+    await card.scrollIntoViewIfNeeded();
+    assert(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+    await card.screenshot({
+      path: `agent-screenshots/${screenshot}-mobile.png`,
+    });
+    await target.setViewportSize({ width: 1440, height: 1000 });
+  };
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(`${origin}/app?workspace=blog&path=twitter-fixture.mdx`);
@@ -336,6 +410,14 @@ try {
   await page.locator('[data-knowledge="x-post"] .x-post-card').waitFor();
   await delay(1100);
   assert.equal((await read()).revision, inserted.revision);
+  assert(inserted.markdown.includes('avatar="/blog/_twitter/'));
+  await checkCard(page, 'twitter-card-editor');
+  const preview = await page.context().newPage();
+  await preview.goto(
+    `${origin}/preview?page=${encodeURIComponent(inserted.id)}`
+  );
+  await checkCard(preview, 'twitter-card-preview');
+  await preview.close();
   const settings = await api('settings');
   await api('settings', {
     ...settings,
@@ -480,8 +562,38 @@ try {
       !html.includes('platform.twitter.com/widgets.js')
   );
   assert(final.markdown.includes('fetchedAt='));
+  assert(html.includes('/blog/_assets/') && !html.includes('/blog/_twitter/'));
+  const staticPage = await page.context().newPage();
+  await staticPage.route('https://twitter-static.test/**', async (route) => {
+    const pathname = decodeURIComponent(
+      new URL(route.request().url()).pathname
+    );
+    const file = path.join(
+      root,
+      'site',
+      pathname === '/'
+        ? 'blog/twitter-and-document-outline/index.html'
+        : pathname.slice(1)
+    );
+    try {
+      await route.fulfill({
+        body: await readFile(file),
+        contentType: file.endsWith('.css')
+          ? 'text/css'
+          : file.endsWith('.webp')
+            ? 'image/webp'
+            : 'text/html',
+      });
+    } catch {
+      await route.fulfill({ status: 404, body: '' });
+    }
+  });
+  await staticPage.goto('https://twitter-static.test/');
+  await checkCard(staticPage, 'twitter-card-static');
+  await staticPage.close();
+  assert(requests.some((r) => r.type === 'avatar-download'));
   console.log(
-    'Twitter import and outline: selected URL/named link auto-fetch and in-place conversion, public fetch tool, original/AI separation, acceptance, undo/redo, stale guard, reload, live headings, source jump, mobile and isolated static build passed.'
+    'Twitter import and outline: selected URL/named link auto-fetch and in-place conversion, public fetch tool, original/AI separation, acceptance, undo/redo, stale guard, reload, live headings, source jump, local avatars, clickable body/profile links, preserved line breaks, compact desktop/mobile cards and isolated static assets passed.'
   );
 } catch (error) {
   if (browser) {
