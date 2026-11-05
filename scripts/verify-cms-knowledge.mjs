@@ -135,6 +135,81 @@ try {
   await waitSaved((post) =>
     post.markdown.includes('> [!WARNING] Updated warning')
   );
+  const code = page.locator('.cms-code-block').first();
+  const codeInput = code.getByRole('textbox', {
+    name: '程式碼內容',
+    exact: true,
+  });
+  await code.locator('pre code span[style]').first().waitFor();
+  const longCode = `const value = 123;\n// ${'long-line-'.repeat(100)}\n`;
+  await codeInput.fill(longCode);
+  await waitSaved((post) => post.markdown.includes('const value = 123;'));
+  await page.locator('.cms-block-tools > summary').click();
+  await page.getByRole('button', { name: '撤銷', exact: true }).click();
+  await waitSaved((post) => !post.markdown.includes('const value = 123;'));
+  await page.getByRole('button', { name: '重做', exact: true }).click();
+  await waitSaved((post) => post.markdown.includes('const value = 123;'));
+  await page.locator('.cms-block-tools > summary').click();
+  await code
+    .getByLabel('程式碼語言', { exact: true })
+    .selectOption('javascript');
+  await waitSaved((post) =>
+    post.markdown.includes('```javascript title="main.cpp"')
+  );
+  await codeInput.focus();
+  await codeInput.evaluate((element) => element.setSelectionRange(0, 0));
+  await codeInput.press('Tab');
+  await page.waitForFunction(() =>
+    document
+      .querySelector('.cms-code-canvas textarea')
+      ?.value.startsWith('  const')
+  );
+  await codeInput.press('Shift+Tab');
+  await page.waitForFunction(() =>
+    document
+      .querySelector('.cms-code-canvas textarea')
+      ?.value.startsWith('const')
+  );
+  await page
+    .context()
+    .grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+  await code.hover();
+  await code.getByRole('button', { name: '複製程式碼', exact: true }).click();
+  assert.equal(
+    await page.evaluate(() => navigator.clipboard.readText()),
+    await codeInput.inputValue()
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await code.scrollIntoViewIfNeeded();
+  assert(
+    await codeInput.evaluate(
+      (element) => element.scrollWidth > element.clientWidth
+    ),
+    'Long code scrolls horizontally'
+  );
+  await code
+    .getByRole('button', { name: '程式碼自動換行', exact: true })
+    .click();
+  await page.waitForFunction(() => {
+    const element = document.querySelector('.cms-code-canvas textarea');
+    return element.scrollWidth <= element.clientWidth + 1;
+  });
+  const codeBounds = await code.boundingBox();
+  assert(
+    codeBounds.x >= 0 && codeBounds.x + codeBounds.width <= 390,
+    'Code canvas fits mobile'
+  );
+  await code
+    .getByRole('button', { name: '程式碼自動換行', exact: true })
+    .click();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await codeInput.fill('int main() { return 0; }');
+  await code.getByLabel('程式碼語言', { exact: true }).selectOption('cpp');
+  await waitSaved((post) =>
+    post.markdown.includes(
+      '```cpp title="main.cpp"\nint main() { return 0; }\n```'
+    )
+  );
   const paragraph = page
     .locator('[data-element-type="paragraph"]')
     .filter({ hasText: 'Original bold paragraph.' })
@@ -310,9 +385,33 @@ try {
     .locator('.prose a[href^="/preview?"]')
     .waitFor({ timeout: 12000 });
   assert.equal(await preview.locator('.prose a[href^="/preview?"]').count(), 1);
+  const insertAt = page
+    .locator('[data-element-type="paragraph"]')
+    .filter({ hasText: 'Original bold paragraph.' })
+    .first();
+  await insertAt.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('/code');
+  await page.locator('.cms-slash-menu').waitFor();
+  await page
+    .locator('.cms-slash-list button')
+    .filter({ hasText: 'Write a code block' })
+    .click();
+  const createdCode = page
+    .locator('.cms-code-block')
+    .filter({ has: page.locator('select option:checked[value="text"]') });
+  await createdCode.waitFor();
+  await createdCode
+    .getByRole('textbox', { name: '程式碼內容', exact: true })
+    .fill('new code block');
+  await waitSaved(
+    (post) =>
+      post.markdown.includes('```text\nnew code block\n```') &&
+      !post.markdown.includes('/code')
+  );
   assert.deepEqual(errors, []);
   console.log(
-    'CMS knowledge: lossless load, rich Callouts, Mermaid/errors, page links, autosave, undo/redo, invalid-source recovery, official preview, 27 responsive mode cases and mobile drawer keyboard/focus OK'
+    'CMS knowledge: lossless load, rich Callouts, highlighted code/language/clipboard/indent/wrap, Mermaid/errors, page links, autosave, undo/redo, invalid-source recovery, official preview, 27 responsive mode cases and mobile drawer keyboard/focus OK'
   );
 } finally {
   await browser?.close();

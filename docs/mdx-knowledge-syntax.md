@@ -43,3 +43,9 @@ MDX 是唯一持久化正文來源，Yoopta value 是編輯投影。採用選定
 `width` 為 10–100 的百分比，`align` 為 left／center／right。筆記預覽與公開 Blog 共用渲染元件，維持原比例、不裁切。一般 Markdown 文件支援圖片網址與替代／提示文字；版面設定僅提供給 MDX，避免寫入不相容語法。
 
 既有純靜態 `div.grid > div` 圖片群組可顯示並個別編輯圖片，外層 JSX、標籤與未修改圖片保留原文；目前不提供群組標籤、欄位結構或順序的視覺編輯。混合文字與圖片、reference images、動態 props 及未知 JSX 保留來源，不猜測或執行任意元件。
+
+## 程式碼編輯
+
+一般 code fence 使用直接輸入的高亮編輯區，語言模組按需載入。語法顏色、換行與複製狀態不寫回 MDX，未知語言保持純文字。Mermaid 仍使用原本的 diagram 編輯與預覽。
+
+未修改時保留原始 fence／metadata／換行。語言變更只替換 opening fence 的語言 token，body、title 與其餘 metadata 不重印；正文編輯沿用 fence 碰撞保護，必要時增加 fence 長度。新建 Code 與既有文件使用相同編輯區。
