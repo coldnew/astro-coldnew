@@ -1707,10 +1707,14 @@ export function CmsApp() {
           .join('\n\n');
       } else return;
       const addition = loadMdx(source, 'mdx');
+      let slot = 0;
+      const prefix =
+        mdxSession.current.originals.get(first.id)?.prefix ??
+        (index ? '\n\n' : '');
       for (const [id, original] of addition.session.originals)
         mdxSession.current.originals.set(id, {
           ...original,
-          prefix: '\n\n',
+          prefix: slot++ === 0 ? prefix : '\n\n',
           order: -2,
         });
       syncingEditor.current = true;

@@ -48,7 +48,12 @@ function EditableCard({
                   const box = event.currentTarget.getBoundingClientRect();
                   if (panel.current) {
                     panel.current.style.left = `${Math.max(12, Math.min(box.right - 230, window.innerWidth - 242))}px`;
-                    panel.current.style.top = `${Math.max(12, Math.min(box.bottom + 6, window.innerHeight - 230))}px`;
+                    const top = Math.max(
+                      12,
+                      Math.min(box.bottom + 6, window.innerHeight - 340)
+                    );
+                    panel.current.style.top = `${top}px`;
+                    panel.current.style.maxHeight = `${window.innerHeight - top - 12}px`;
                   }
                 }}
               >

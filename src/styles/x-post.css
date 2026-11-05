@@ -40,5 +40,5 @@
 .x-post-grid-container { container-type: inline-size; min-width: 0; margin-block: 16px; }
 .x-post-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .x-post-grid > * { min-width: 0; }
-.x-post-grid .x-post-card { width: 100%; max-width: 100%; margin: 0; box-sizing: border-box; }
+.x-post-grid .x-post-card { margin-block: 0; }
 @container (min-width: 620px) { .x-post-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
