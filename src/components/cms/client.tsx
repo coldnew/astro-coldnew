@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import '../../styles/cms.css';
+import '../../styles/reading.css';
 import { CmsApp } from './CmsApp';
 
 const root = document.getElementById('cms-root');

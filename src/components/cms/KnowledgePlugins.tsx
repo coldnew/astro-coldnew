@@ -4,23 +4,14 @@ import {
   useYooptaEditor,
   YooptaPlugin,
 } from '@yoopta/editor';
-import {
-  CircleAlert,
-  CircleCheck,
-  Code2,
-  FileCode2,
-  Info,
-  Lightbulb,
-  MessageSquare,
-  OctagonAlert,
-  TriangleAlert,
-} from 'lucide-react';
+import { Code2, FileCode2, MessageSquare, MoreHorizontal } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   ALERT_STYLES,
   ALERT_TYPES,
   parseKnowledge,
 } from '../../lib/knowledge-syntax';
+import { CalloutIcon } from '../CalloutIcon';
 import { uniqueId } from './browser-utils';
 import { CodeEditor } from './CodeEditor';
 import { replaceCodeBody } from './mdx-adapter';
@@ -33,21 +24,6 @@ function CalloutEditor({
 }: PluginElementRenderProps) {
   const editor = useYooptaEditor();
   const props = element.props ?? {};
-  const icons = {
-    NOTE: Info,
-    TIP: Lightbulb,
-    IMPORTANT: CircleAlert,
-    WARNING: TriangleAlert,
-    CAUTION: OctagonAlert,
-    info: Info,
-    success: CircleCheck,
-    warn: TriangleAlert,
-    error: OctagonAlert,
-  };
-  const Icon =
-    icons[
-      (props.syntax === 'jsx' ? props.kind : props.alert) as keyof typeof icons
-    ] ?? Info;
   const update = (patch: Record<string, unknown>) =>
     editor.updateElement({
       blockId,
@@ -57,56 +33,69 @@ function CalloutEditor({
   return (
     <aside
       {...attributes}
-      className={`cms-knowledge-callout cms-callout-${props.kind}`}
+      className={`cms-knowledge-callout cms-callout-${props.kind} note-callout note-callout-${props.kind}`}
       data-knowledge="callout"
     >
       <span
         contentEditable={false}
-        className="cms-callout-icon"
+        className="cms-callout-icon note-callout-icon"
         aria-hidden="true"
       >
-        <Icon size={21} strokeWidth={1.8} />
+        <CalloutIcon
+          type={props.kind}
+          alert={props.syntax === 'jsx' ? undefined : props.alert}
+        />
       </span>
-      <div className="cms-callout-content">
-        <div contentEditable={false} className="cms-knowledge-controls">
-          <label>
-            類型{' '}
-            <select
-              aria-label="Callout 類型"
-              value={props.syntax === 'jsx' ? props.kind : props.alert}
-              onChange={(event) =>
-                update(
-                  props.syntax === 'jsx'
-                    ? { kind: event.target.value }
-                    : {
-                        alert: event.target.value,
-                        kind: ALERT_STYLES[
-                          event.target.value as keyof typeof ALERT_STYLES
-                        ],
-                      }
-                )
-              }
-            >
-              {(props.syntax === 'jsx'
-                ? ['info', 'success', 'warn', 'error']
-                : ALERT_TYPES
-              ).map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            標題{' '}
-            <input
-              aria-label="Callout 標題"
-              value={props.title || ''}
-              onChange={(event) => update({ title: event.target.value })}
-            />
-          </label>
-        </div>
-        <div className="cms-knowledge-body">{children}</div>
+      <div className="cms-callout-content note-callout-content">
+        <details contentEditable={false} className="cms-callout-settings">
+          <summary aria-label="Callout 設定" title="Callout 設定">
+            <MoreHorizontal size={16} aria-hidden="true" />
+          </summary>
+          <div className="cms-knowledge-controls">
+            <label>
+              類型{' '}
+              <select
+                aria-label="Callout 類型"
+                value={props.syntax === 'jsx' ? props.kind : props.alert}
+                onChange={(event) =>
+                  update(
+                    props.syntax === 'jsx'
+                      ? { kind: event.target.value }
+                      : {
+                          alert: event.target.value,
+                          kind: ALERT_STYLES[
+                            event.target.value as keyof typeof ALERT_STYLES
+                          ],
+                        }
+                  )
+                }
+              >
+                {(props.syntax === 'jsx'
+                  ? ['info', 'success', 'warn', 'error']
+                  : ALERT_TYPES
+                ).map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              標題{' '}
+              <input
+                aria-label="Callout 標題"
+                value={props.title || ''}
+                onChange={(event) => update({ title: event.target.value })}
+              />
+            </label>
+          </div>
+        </details>
+        {(props.title || props.syntax !== 'jsx') && (
+          <p className="note-callout-title" contentEditable={false}>
+            {props.title || props.alert}
+          </p>
+        )}
+        <div className="cms-knowledge-body note-callout-body">{children}</div>
       </div>
     </aside>
   );
@@ -207,9 +196,10 @@ function SourceEditor({
       {...attributes}
       data-knowledge="source"
       className="cms-knowledge-source"
+      data-source-kind={props.kind}
     >
       <div contentEditable={false}>
-        <details className="cms-source-content" open>
+        <details className="cms-source-content" open={props.kind !== 'mermaid'}>
           <summary>{props.label || 'MDX 原始碼區塊'}</summary>
           <label>
             <textarea

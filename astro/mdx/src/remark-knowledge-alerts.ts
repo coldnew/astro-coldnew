@@ -22,6 +22,7 @@ export function remarkKnowledgeAlerts() {
             name: 'title',
             value: alert.title || alert.alert,
           },
+          { type: 'mdxJsxAttribute', name: 'alert', value: alert.alert },
         ],
         children: alert.children,
         position: node.position,

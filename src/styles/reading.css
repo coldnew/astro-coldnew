@@ -1,0 +1,38 @@
+/* Reading contract shared by static MDX, private preview and Yoopta. */
+:root {
+  --reading-size: 16px;
+  --reading-line: 28px;
+  --reading-paragraph-gap: 16px;
+  --reading-h1-size: 30px;
+  --reading-h2-size: 24px;
+  --reading-h3-size: 20px;
+}
+.prose, .cms-editor .yoopta-editor { font-size: var(--reading-size); line-height: var(--reading-line); }
+.prose h1, .cms-editor .yoopta-editor [data-element-type='heading-one'] { font-size: var(--reading-h1-size); font-weight: 600; line-height: 36px; margin: 0 0 16px; letter-spacing: normal; }
+.prose h2, .cms-editor .yoopta-editor [data-element-type='heading-two'] { font-size: var(--reading-h2-size); font-weight: 600; line-height: 32px; margin: 32px 0 16px; letter-spacing: normal; }
+.prose h3, .cms-editor .yoopta-editor [data-element-type='heading-three'] { font-size: var(--reading-h3-size); font-weight: 600; line-height: 28px; margin: 24px 0 12px; letter-spacing: normal; }
+.prose p, .cms-editor .yoopta-editor [data-element-type='paragraph'] { margin: 0 0 var(--reading-paragraph-gap); line-height: var(--reading-line); }
+.cms-editor .yoopta-editor [data-yoopta-block-id] { margin-block: 0; }
+.note-callout, .cms-editor .note-callout {
+  --callout-accent: #3b82f6;
+  --callout-bg: #eff6ff;
+  --callout-ink: #1e3a8a;
+  display: flex; align-items: flex-start; gap: 12px;
+  position: relative; margin: 24px 0; padding: 16px;
+  border: 0; border-left: 4px solid var(--callout-accent); border-radius: 8px;
+  background: var(--callout-bg); color: var(--callout-ink);
+}
+.note-callout-warn, .cms-editor .note-callout-warn { --callout-accent: #ca8a04; --callout-bg: #fefce8; --callout-ink: #713f12; }
+.note-callout-error, .cms-editor .note-callout-error { --callout-accent: #ef4444; --callout-bg: #fef2f2; --callout-ink: #7f1d1d; }
+.note-callout-success, .cms-editor .note-callout-success { --callout-accent: #22c55e; --callout-bg: #f0fdf4; --callout-ink: #14532d; }
+.note-callout .note-callout-icon { display: inline-flex; flex: 0 0 22px; padding-top: 2px; color: var(--callout-accent); user-select: none; }
+.note-callout-content { min-width: 0; flex: 1; }
+.prose .note-callout-title, .note-callout .note-callout-title { margin: 0 0 8px; font-size: 14px; line-height: 24px; font-weight: 600; }
+.note-callout-body, .prose .note-callout-body p, .cms-editor .note-callout-body p { font-size: 14px; line-height: 24px; }
+.note-callout-body > :last-child { margin-bottom: 0; }
+.dark .note-callout { --callout-bg: #172238; --callout-ink: #dbeafe; }
+.dark .note-callout-warn { --callout-bg: #332b17; --callout-ink: #fef9c3; }
+.dark .note-callout-error { --callout-bg: #351b1b; --callout-ink: #fee2e2; }
+.dark .note-callout-success { --callout-bg: #183021; --callout-ink: #dcfce7; }
+
+.cms-editor .yoopta-editor { color: var(--color-fd-foreground, #0a0a0a); font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
