@@ -110,3 +110,24 @@ Yoopta 將靜態 `ImageGrid` 投影成圖片群組，圖片可使用現有替換
 匯入的 `XPostCard` 可帶 `avatar="/blog/_twitter/<sha256>.webp"`，此路徑由伺服器下載產生，不是遠端熱連結。發布時會複製進不可變附件並改寫為公開資源路徑。正文的具名連結以標準 Markdown `[文字](<https://example.com>)` 保存，Yoopta 讀取時保留目標網址與文字範圍。原文中的完整網址、@提及與 hashtag 會自動呈現連結；不允許 javascript 等可執行協定。
 
 頭像來源沿用 [Vercel react-tweet 的公開 syndication 擷取方式](https://github.com/vercel/react-tweet/blob/main/packages/react-tweet/src/api/fetch-tweet.ts)，僅接受對應貼文及作者的 pbs.twimg.com/profile_images 圖片或 abs.twimg.com 的固定預設頭像；不跟隨重新導向，限制下載大小與影像像素。來源不可用時保留原文及首字頭像，閱讀和建置不重新抓取。
+
+
+## 影片嵌入
+
+```mdx
+<VideoEmbed
+  url="https://www.youtube.com/watch?v=NWnbgwFU1Xg"
+  title="Connecting C++ Tools to AI Agents Using the Model Context Protocol (MCP)"
+  caption="演講來源與筆記對照"
+/>
+```
+
+首版支援 YouTube 的 watch、youtu.be、embed／shorts URL；`?t=90`、`?t=1m30s` 或 `?start=90` 保留起始時間。標題用於播放器無障礙名稱，說明選填。一般影片連結不會自動變成播放器。
+
+編輯器、私人正式預覽與靜態文章共用最大 640px、16:9 的播放器；窄畫面保留至少 200px 高度，避免控制列被擠壓。採用 YouTube 的 privacy-enhanced embed 網域、lazy loading 與 strict-origin-when-cross-origin referrer，不啟用 autoplay，也不載入額外播放器 API script。提供原始 YouTube 來源連結；影片播放仍依賴外部服務及作者的嵌入權限。
+
+Yoopta 可使用 `/video`／`/youtube`／`/iframe` 新增影片，並編輯網址、標題與說明。預設先保護區塊選取；按「啟用影片互動」後操作播放器，用右上角按鈕結束互動。設定需要按「套用影片設定」才修改 MDX，無效網址不覆蓋原文；刪除與設定支援原有 undo／redo。MDX 模式提供 VideoEmbed 補全與插入片段。
+
+已知靜態 YouTube iframe 在載入 Yoopta 時可顯示為影片，未修改仍逐字保留原文；修改設定後改存 VideoEmbed。編譯相容 plugin 讓未遷移的私人／公開舊來源也使用共用呈現，無須重寫公開快照。未知 iframe、srcDoc、動態 JSX props 與含 ESM 的文件不強行轉換；本元件不是通用任意網頁 iframe。
+
+參考：[YouTube 嵌入與 privacy-enhanced mode](https://support.google.com/youtube/answer/171780?hl=en)、[播放器參數與尺寸](https://developers.google.com/youtube/player_parameters)。

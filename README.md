@@ -204,3 +204,6 @@ Twitter 卡片使用最高 440px 的靠左引用排版，24px 頭像、單列作
 AI 助手的可用性診斷與後續重構見 [設計文件](docs/ai-assistant-design.md)，另有 [互動原型](docs/prototypes/ai-assistant.html)。原型使用固定範例，與正式助手分開；連線狀態、就地編輯、串流及本頁對話的產品實作進度列於 docs/tasks.md 106–114。
 
 日常記錄、搜尋、導航、私人復原與發布的後續改善見 [易用性規劃](docs/usability-roadmap.md)，各項驗收與待實作步驟列於 docs/tasks.md 117–130。
+
+
+文章中的 YouTube 影片可使用 `<VideoEmbed url="https://www.youtube.com/watch?v=…" title="影片標題" />`，共用響應式播放器與來源連結。Yoopta 支援 `/video` 插入、原生預覽、網址／標題／說明設定、刪除與復原；舊的已知 YouTube iframe 保留來源並相容呈現。完整範圍見 [影片語法](docs/mdx-knowledge-syntax.md#影片嵌入)。`rtk npm run verify:video` 可驗證 Chromium／Firefox 與隔離靜態輸出。
