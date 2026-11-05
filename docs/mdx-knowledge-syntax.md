@@ -131,3 +131,20 @@ Yoopta 可使用 `/video`／`/youtube`／`/iframe` 新增影片，並編輯網�
 已知靜態 YouTube iframe 在載入 Yoopta 時可顯示為影片，未修改仍逐字保留原文；修改設定後改存 VideoEmbed。編譯相容 plugin 讓未遷移的私人／公開舊來源也使用共用呈現，無須重寫公開快照。未知 iframe、srcDoc、動態 JSX props 與含 ESM 的文件不強行轉換；本元件不是通用任意網頁 iframe。
 
 參考：[YouTube 嵌入與 privacy-enhanced mode](https://support.google.com/youtube/answer/171780?hl=en)、[播放器參數與尺寸](https://developers.google.com/youtube/player_parameters)。
+
+
+### 貼文卡片對齊與寬度
+
+每張 XPostCard 可獨立設定排版，位置與內文閱讀方向分開：
+
+```mdx
+<XPostCard align="center" width="compact" author="作者" handle="@author" timestamp="2026-11-06" sourceUrl="https://x.com/author/status/12345" fetchedAt="2026-11-06T00:00:00Z">
+
+貼文原文與 [原有連結](https://example.com)。
+
+</XPostCard>
+```
+
+`align` 為 `left`／`center`／`right`；`width` 為 `compact`（上限 440px）、`wide`（上限 640px）、`full`（填滿目前欄寬）。未指定時仍為緊湊靠左，所有尺寸在手機都不超出可用寬度。
+
+Yoopta 卡片作者列右側的「貼文卡片排版」開啟設定，選擇對齊與寬度即套用，可一次 undo／redo。只修改該元件開頭的排版屬性，正文、連結格式、頭像及擷取時間不重建；重新載入、私人預覽與靜態輸出使用相同設定。

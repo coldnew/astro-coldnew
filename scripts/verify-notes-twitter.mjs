@@ -116,8 +116,13 @@ try {
         .every((e) => e.complete && e.naturalWidth > 0)
     );
     assert.equal(await card.locator('img.x-post-card-avatar').count(), 1);
-    assert((await card.boundingBox()).width <= 441);
-    cardHeights.push((await card.boundingBox()).height);
+    const preset = await card.getAttribute('data-width');
+    const cap = preset === 'wide' ? 641 : preset === 'full' ? Infinity : 441;
+    assert((await card.boundingBox()).width <= cap);
+    cardHeights.push({
+      width: preset,
+      height: (await card.boundingBox()).height,
+    });
     assert.equal(
       await card.locator('.x-post-card-body > p').count(),
       2,
@@ -150,13 +155,24 @@ try {
       return {
         left: el.getBoundingClientRect().left,
         rootLeft: root?.getBoundingClientRect().left,
+        rootWidth: root?.getBoundingClientRect().width,
+        cardWidth: el.getBoundingClientRect().width,
+        align: el.dataset.align,
         avatarWidth: avatar.width,
         fontSize: parseFloat(getComputedStyle(el).fontSize),
       };
     });
     assert(
-      Math.abs(geometry.left - geometry.rootLeft) < 2,
-      'Reference card follows the article left edge'
+      Math.abs(
+        geometry.left -
+          (geometry.rootLeft +
+            (geometry.align === 'center'
+              ? (geometry.rootWidth - geometry.cardWidth) / 2
+              : geometry.align === 'right'
+                ? geometry.rootWidth - geometry.cardWidth
+                : 0))
+      ) < 2,
+      'Card follows its saved alignment within the article'
     );
     assert.equal(geometry.avatarWidth, 24);
     assert.equal(geometry.fontSize, 13);
@@ -443,6 +459,69 @@ try {
   );
   await checkCard(preview, 'twitter-card-preview');
   await preview.close();
+  const firstCard = page.locator('[data-knowledge="x-post"]').first();
+  const layoutMenu = page.getByRole('dialog', {
+    name: '貼文卡片排版設定',
+    exact: true,
+  });
+  const openLayout = async () => {
+    await firstCard
+      .getByRole('button', { name: '貼文卡片排版', exact: true })
+      .click();
+    await layoutMenu.waitFor();
+  };
+  await openLayout();
+  await layoutMenu.getByRole('button', { name: '置中', exact: true }).click();
+  const centered = (await saved((body) => body.includes('align="center"')))
+    .markdown;
+  assert.equal(
+    centered.replace(' align="center"', ''),
+    inserted.markdown,
+    'Alignment only changes an opening attribute'
+  );
+  await layoutMenu.getByLabel('卡片寬度', { exact: true }).selectOption('wide');
+  await saved((body) => body.includes('width="wide"'));
+  await layoutMenu.getByRole('button', { name: '靠右', exact: true }).click();
+  await saved((body) => body.includes('align="right"'));
+  await layoutMenu.getByLabel('卡片寬度', { exact: true }).selectOption('full');
+  const full = (await saved((body) => body.includes('width="full"'))).markdown;
+  await page.keyboard.press('Escape');
+  await page.locator('[data-element-type="paragraph"]').first().click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await saved(
+    (body) => body.includes('width="wide"') && !body.includes('width="full"')
+  );
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await saved((body) => body === full);
+  await page.keyboard.press('ControlOrMeta+z');
+  await saved((body) => body.includes('width="wide"'));
+  await openLayout();
+  await layoutMenu.getByRole('button', { name: '置中', exact: true }).click();
+  await saved((body) => body.includes('align="center"'));
+  await page.keyboard.press('Escape');
+  const layoutSaved = await read();
+  await page.reload();
+  await firstCard.waitFor();
+  await delay(1000);
+  assert.equal((await read()).revision, layoutSaved.revision);
+  await checkCard(page, 'twitter-layout-editor');
+  const layoutPreview = await page.context().newPage();
+  await layoutPreview.goto(
+    `${origin}/preview?page=${encodeURIComponent(inserted.id)}`
+  );
+  await checkCard(layoutPreview, 'twitter-layout-preview');
+  await layoutPreview.close();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openLayout();
+  const layoutBox = await layoutMenu.boundingBox();
+  assert(
+    layoutBox.x >= 0 &&
+      layoutBox.x + layoutBox.width <= 390 &&
+      layoutBox.y >= 0 &&
+      layoutBox.y + layoutBox.height <= 844
+  );
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1440, height: 1000 });
   const settings = await api('settings');
   await api('settings', {
     ...settings,
@@ -616,10 +695,15 @@ try {
   await staticPage.goto('https://twitter-static.test/');
   await checkCard(staticPage, 'twitter-card-static');
   await staticPage.close();
-  assert(
-    Math.max(...cardHeights) - Math.min(...cardHeights) <= 2,
-    'Editor, private preview and static card heights agree'
-  );
+  for (const preset of new Set(cardHeights.map((item) => item.width))) {
+    const heights = cardHeights
+      .filter((item) => item.width === preset)
+      .map((item) => item.height);
+    assert(
+      Math.max(...heights) - Math.min(...heights) <= 2,
+      'Editor, private preview and static card heights agree for each width'
+    );
+  }
   assert(requests.some((r) => r.type === 'avatar-download'));
   console.log(
     'Twitter import and outline: selected URL/named link auto-fetch and in-place conversion, public fetch tool, original/AI separation, acceptance, undo/redo, stale guard, reload, live headings, source jump, local avatars, clickable body/profile links, preserved line breaks, compact desktop/mobile cards and isolated static assets passed.'

@@ -207,3 +207,5 @@ AI 助手的可用性診斷與後續重構見 [設計文件](docs/ai-assistant-d
 
 
 文章中的 YouTube 影片可使用 `<VideoEmbed url="https://www.youtube.com/watch?v=…" title="影片標題" />`，共用響應式播放器與來源連結。Yoopta 支援 `/video` 插入、原生預覽、網址／標題／說明設定、刪除與復原；舊的已知 YouTube iframe 保留來源並相容呈現。完整範圍見 [影片語法](docs/mdx-knowledge-syntax.md#影片嵌入)。`rtk npm run verify:video` 可驗證 Chromium／Firefox 與隔離靜態輸出。
+
+每張 Twitter 卡片可按作者列右側的「貼文卡片排版」調整靠左／置中／靠右，以及精簡／寬版／填滿欄寬。MDX 可直接加 `align="center" width="compact"`；設定隨筆記保存，預覽與發布共用。

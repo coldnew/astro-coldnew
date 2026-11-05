@@ -538,6 +538,8 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] 136 XPostCard 增加 align（left／center／right）與 width（compact／wide／full），共用三種呈現的版型，預設保持緊湊靠左。
 - [x] 137 Yoopta 增加每張卡片的排版選單，僅 patch MDX 開頭屬性，保留原文、連結、頭像與鄰近來源；支援 undo／redo。
-- [ ] 138 驗證對齊與寬度的即時呈現、重載、私人預覽／靜態輸出及手機，逐步提交並更新服務。
+- [x] 138 驗證對齊與寬度的即時呈現、重載、私人預覽／靜態輸出及手機，逐步提交並更新服務。
 
 - 136–137：新增每張卡片的 align／width 靜態屬性與共用 CSS，置中／靠右只移動卡片，內文仍依閱讀方向。作者列新增原生 popover 排版選單，避免被 Yoopta paint containment 裁切；寬度提供 compact／wide／full，手機不超出欄寬。setXPostLayout 只 patch 開頭屬性，以原有 source 寫回，正文 Markdown、具名連結、頭像與時間逐字保留；更新為一次可復原的 Slate 操作。無屬性的舊卡片仍為 compact／left，載入不增加屬性。新增單元測試驗證屬性更新與整段原文不變，166 個單元測試通過。
+
+- 138 驗收：新增 verify:x-layout，Chromium／Firefox 實測靠左／置中／靠右及三種寬度的像素位置、MDX 原文保存、undo／redo、重載與 390px popover 邊界。擴充既有 Twitter 瀏覽器流程，驗證置中寬版在編輯器／私人預覽／隔離靜態輸出的位置、尺寸與同寬度高度一致；頭像、分行、連結開頁、既有匯入及歷史通過。166 個單元測試通過；筆記介面與 124 頁正式靜態建置通過，Astro check 0 errors／0 warnings（8 hints）、lint 通過（既有 warnings）。已檢視排版選單及三種呈現截圖。Node 24 服務已重啟，ZeroTier 上兩張既有卡片可開排版選單、沒有 JS 錯誤，僅開啟選單不改寫筆記。沒有批次改動私人文章或公開快照、未遠端部署。
