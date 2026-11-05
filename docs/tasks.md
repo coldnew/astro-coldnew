@@ -392,3 +392,9 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 81／83 驗收：124 個單元測試通過；新 verify:twitter 接入 verify:notes／CI，以假 oEmbed／模型驗證錯誤、原文與整理分離、私人相鄰正文未送出、接受前不寫入、原生卡片、undo／redo、reload、版本失效、標題即時更新、忽略程式碼標題、來源定位及手機收合；明確發布後另建隔離 Astro 網站，確認卡片／AI 文字存在、特殊字元正確、沒有金鑰或第三方 widgets.js。修正測試暫存目錄在 macOS 的 /var 與 /private/var 別名，避免編譯已生成的 module；不是修改抓取原文。
 - 既有 CMS 的 27 個 RWD 情境、AI 局部編輯、列表、圖片、Firefox／Chromium 全工作區右鍵回歸通過。Astro check 0 errors／0 warnings（7 個既有 hints）；lint／format 通過（既有 warnings）。正式 Blog 124 頁建置及 verify:release 通過，沒有遠端部署或真實模型付費請求。
 - 使用實際 Node 24 服務、經 10.147.20.143:4324 呼叫官方上游取得 jack/status/20，成功讀到作者與原文；沒有自動寫入私人筆記。實際既有筆記的 11 個章節可顯示於目錄，載入 revision 不變、瀏覽器無 pageerror。服務監聽 0.0.0.0:4324。桌面／手機截圖位於忽略的 agent-screenshots/twitter-outline-desktop.png、twitter-outline-mobile.png。
+
+## 編輯目錄與匯入取消的操作補強
+
+- [ ] 84 目錄補上外部點擊收合、Escape 焦點返回、鍵盤進入與長目錄目前章節可見性。
+- [ ] 85 貼文擷取完整尊重取消（包括快取命中），驗證取消後不出現舊預覽、不寫入筆記且可重試。
+- [ ] 86 瀏覽器驗證目錄鍵盤／手機操作與取消流程，更新使用文件並逐步提交。
