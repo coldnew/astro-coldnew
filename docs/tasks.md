@@ -515,3 +515,12 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] 130 建立技術文章／研究筆記／長文件共用 fixture，按改動範圍驗證三種呈現、桌面／手機及瀏覽器。
 
 - 117：實測約 39 篇筆記的清單為 310,194 bytes、一次本機請求約 38ms；先改善操作，不預設導入新資料庫。瀏覽器連續開兩篇時 history.length 均維持 2，確認 replaceState 不提供頁面瀏覽歷史。隔離 content store／publication fixture 中只改 favorite，正文完全相同，changed 從 false 變 true，確認發布誤報。另盤點單一 sessionStorage 草稿、私人修訂歷史缺口、includes 搜尋與字串反向連結。只讀使用者頁面、fixture 用完刪除，沒有修改私人筆記、設定或公開快照。
+
+
+## 影片 iframe 元件
+
+- [x] 131 盤點私人／既有 MDX 的 iframe；確認 C++／MCP 演講文章含一個固定 560×315 的 YouTube iframe，另有兩篇一般影片連結。
+- [ ] 132 建立共用 VideoEmbed 與舊 YouTube iframe 呈現相容層，統一 RWD、標題、來源與播放器參數。
+- [ ] 133 接入 Yoopta 原生影片區塊、設定／刪除／互動切換、slash 與 MDX 補全，保留未修改來源與未知 iframe。
+- [ ] 134 將該篇 canonical／tracked legacy 的 iframe 改為元件，只修改該節點；不變更公開快照。
+- [ ] 135 驗證載入無改寫、編輯／undo／redo、桌面／手機、私人預覽與隔離靜態輸出，逐步提交並更新服務。
