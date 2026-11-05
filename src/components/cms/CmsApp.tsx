@@ -1337,6 +1337,28 @@ export function CmsApp() {
     )
       return;
 
+    if (
+      event.key === 'Tab' &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !yooptaSlash.open
+    ) {
+      const blockId = target.closest<HTMLElement>('[data-yoopta-block-id]')
+        ?.dataset.yooptaBlockId;
+      const block = blockId ? editor.getEditorValue()[blockId] : undefined;
+      if (
+        block &&
+        ['BulletedList', 'NumberedList', 'TodoList'].includes(block.type)
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.shiftKey) editor.decreaseBlockDepth({ blockId: block.id });
+        else editor.increaseBlockDepth({ blockId: block.id });
+        return;
+      }
+    }
+
     if (yooptaSlash.open) {
       if (event.key === 'ArrowDown') {
         event.preventDefault();

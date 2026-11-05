@@ -93,3 +93,13 @@ test('converting the first list item retains the separator before it', () => {
   (first.value[0] as any).type = 'paragraph';
   expect(saveMdx(value, session)).toContain('<div>Keep</div>\n\nFirst\n\n');
 });
+
+test('empty items created by native Enter remain lists after reload', () => {
+  const source = '- Text\n-\n';
+  const { value, session } = loadMdx(source);
+  expect(Object.values(value).map((block) => block.type)).toEqual([
+    'BulletedList',
+    'BulletedList',
+  ]);
+  expect(saveMdx(value, session)).toBe(source);
+});

@@ -25,7 +25,11 @@ export function NumberedListItem({
     (first?.value[0] as SlateElement)?.props?.listStart ?? 1
   );
   return (
-    <div {...attributes} className="cms-numbered-item">
+    <div
+      {...attributes}
+      className="cms-numbered-item"
+      style={{ marginInlineStart: 24 + (block.meta.depth ?? 0) * 24 }}
+    >
       <span className="cms-list-marker" contentEditable={false}>
         {start + count - 1}.
       </span>
@@ -37,9 +41,15 @@ export function NumberedListItem({
 export function BulletedListItem({
   attributes,
   children,
+  blockId,
 }: PluginElementRenderProps) {
+  const block = useBlockData(blockId);
   return (
-    <div {...attributes} className="cms-native-list-item">
+    <div
+      {...attributes}
+      className="cms-native-list-item"
+      style={{ marginInlineStart: 24 + (block.meta.depth ?? 0) * 24 }}
+    >
       <span className="cms-list-marker" contentEditable={false}>
         •
       </span>
@@ -54,11 +64,13 @@ export function TodoListItem({
   blockId,
 }: PluginElementRenderProps) {
   const editor = useYooptaEditor();
+  const block = useBlockData(blockId);
   const checked = Boolean(element.props?.checked);
   return (
     <div
       {...attributes}
       className={`cms-native-list-item cms-todo-item${checked ? ' is-checked' : ''}`}
+      style={{ marginInlineStart: 24 + (block.meta.depth ?? 0) * 24 }}
     >
       <button
         type="button"

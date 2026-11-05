@@ -16,7 +16,6 @@ export function projectList(
       nestedIndex === -1 ? item.children : item.children.slice(0, nestedIndex);
     const nested = nestedIndex === -1 ? [] : item.children.slice(nestedIndex);
     if (
-      !paragraphs.length ||
       paragraphs.some((child) => child.type !== 'paragraph') ||
       nested.some((child) => child.type !== 'list')
     )
@@ -43,7 +42,7 @@ export function projectList(
               : node.ordered
                 ? 'numbered-list'
                 : 'bulleted-list',
-          children: content,
+          children: content.length ? content : [{ text: '' }],
           props: {
             ...(type === 'TodoList' ? { checked: item.checked } : {}),
             ...(node.ordered ? { listStart: node.start ?? 1 } : {}),
