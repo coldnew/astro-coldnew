@@ -15,6 +15,11 @@ import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 import { AiAssistant, aiTextToMdx } from './AiAssistant';
+import {
+  AI_EDITABLE_TYPES,
+  type AiTarget,
+  captureBlockRange,
+} from './ai-scope';
 import { withBlockHistory } from './block-history';
 import { uniqueId } from './browser-utils';
 import { EditorContextMenu } from './EditorContextMenu';
@@ -526,7 +531,22 @@ export function CmsApp() {
   const [markdown, setMarkdown] = useState('');
   const [serverSettingsOpen, setServerSettingsOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [aiTarget, setAiTarget] = useState<AiTarget | null>(null);
+  const [aiSession, setAiSession] = useState(0);
+  const aiPageRef = useRef(selectedPath);
+  useEffect(() => {
+    if (aiPageRef.current === selectedPath) return;
+    aiPageRef.current = selectedPath;
+    setAiTarget(null);
+    setAiOpen(false);
+  }, [selectedPath]);
   const [mode, setMode] = useState<Mode>('markdown');
+  useEffect(() => {
+    if (mode !== 'visual' && aiTarget) {
+      setAiTarget(null);
+      setAiOpen(false);
+    }
+  }, [mode, aiTarget]);
   const [markdownView, setMarkdownView] = useState<MarkdownView>('split');
   const [status, setStatus] = useState('Loading posts...');
   const [error, setError] = useState('');
@@ -1590,6 +1610,62 @@ export function CmsApp() {
     handleImageFiles(images);
   };
 
+  const openScopedAi = (scope: {
+    blockId: string;
+    selectedText?: string;
+    range?: import('slate').Range;
+  }) => {
+    setAiTarget({
+      kind: scope.selectedText ? 'selection' : 'block',
+      blockId: scope.blockId,
+      text: scope.selectedText,
+      range: scope.range,
+      body: currentRef.current.markdown,
+    });
+    setAiSession((value) => value + 1);
+    setAiOpen(true);
+  };
+  const openSelectionAi = () => {
+    const selection = window.getSelection();
+    if (!selection?.rangeCount || selection.isCollapsed) return;
+    const range = selection.getRangeAt(0);
+    if (
+      !editor.refElement?.contains(range.startContainer) ||
+      !editor.refElement.contains(range.endContainer)
+    )
+      return;
+    const element =
+      range.endContainer instanceof Element
+        ? range.endContainer
+        : range.endContainer.parentElement;
+    const blockId = element?.closest<HTMLElement>('[data-yoopta-block-id]')
+      ?.dataset.yooptaBlockId;
+    if (!blockId) return;
+    const text = selection.toString();
+    openScopedAi({
+      blockId,
+      selectedText: text,
+      range: captureBlockRange(editor, blockId, text),
+    });
+  };
+  const aiBlock = aiTarget
+    ? editor.getEditorValue()[aiTarget.blockId]
+    : undefined;
+  let aiContext = markdown;
+  if (aiTarget?.kind === 'selection') aiContext = aiTarget.text ?? '';
+  else if (aiTarget) {
+    try {
+      aiContext =
+        aiBlock && mdxSession.current
+          ? saveMdx({ [aiBlock.id]: aiBlock }, mdxSession.current, (blocks) =>
+              yooptaMarkdown.serialize(editor, blocks)
+            ).trim()
+          : '';
+    } catch {
+      aiContext = '';
+    }
+  }
+
   return (
     <div
       className={`cms-shell${sidebarOpen ? ' sidebar-open' : ''}`}
@@ -1833,7 +1909,11 @@ export function CmsApp() {
                 title="AI 助手"
                 aria-expanded={aiOpen}
                 disabled={Boolean(syntaxError) || conflict}
-                onClick={() => setAiOpen(!aiOpen)}
+                onClick={() => {
+                  setAiTarget(null);
+                  setAiSession((value) => value + 1);
+                  setAiOpen(!aiOpen);
+                }}
               >
                 ✦
               </button>
@@ -2010,14 +2090,34 @@ export function CmsApp() {
         )}
         {aiOpen && activeRef.current && (
           <AiAssistant
-            key={selectedPath}
-            context={markdown}
+            key={`${selectedPath}:${aiSession}`}
+            context={aiContext}
+            documentVersion={markdown}
+            scopeLabel={
+              aiTarget?.kind === 'selection'
+                ? '選取文字'
+                : aiTarget
+                  ? '目前區塊'
+                  : '目前筆記正文'
+            }
+            scoped={Boolean(aiTarget)}
+            locked={Boolean(
+              aiTarget &&
+                (!aiBlock ||
+                  (aiTarget.kind === 'selection' && aiTarget.body !== markdown))
+            )}
+            canReplace={Boolean(
+              mode === 'visual' &&
+                aiBlock &&
+                AI_EDITABLE_TYPES.has(aiBlock.type) &&
+                (aiTarget?.kind === 'block' || aiTarget?.range)
+            )}
             onClose={() => setAiOpen(false)}
             onSettings={() => {
               setAiOpen(false);
               setServerSettingsOpen(true);
             }}
-            onApply={(text, original) => {
+            onApply={(text, original, applyMode = 'append') => {
               // Check the live Yoopta value as well as React state: its change
               // notification may still be pending when the button is clicked.
               let live = currentRef.current.markdown;
@@ -2038,6 +2138,31 @@ export function CmsApp() {
                 conflict
               ) {
                 setError('筆記已變更，請重新產生 AI 草稿');
+                return;
+              }
+              if (applyMode === 'replace' && aiTarget && mode === 'visual') {
+                const block = editor.getEditorValue()[aiTarget.blockId];
+                const slate = editor.blockEditorsMap[aiTarget.blockId];
+                if (!block || !slate || !AI_EDITABLE_TYPES.has(block.type)) {
+                  setError('這個區塊無法取代正文');
+                  return;
+                }
+                const range =
+                  aiTarget.kind === 'selection'
+                    ? aiTarget.range
+                    : SlateEditor.range(slate, []);
+                if (
+                  !range ||
+                  (aiTarget.kind === 'selection' &&
+                    SlateEditor.string(slate, range) !== aiTarget.text)
+                ) {
+                  setError('選取範圍已變更，請重新選取');
+                  return;
+                }
+                SlateEditor.withoutNormalizing(slate, () => {
+                  SlateTransforms.insertText(slate, text, { at: range });
+                });
+                setAiOpen(false);
                 return;
               }
               const next = `${original}${original.trim() ? '\n\n' : ''}${aiTextToMdx(text)}\n`;
@@ -2063,7 +2188,10 @@ export function CmsApp() {
                   });
                 syncingEditor.current = true;
                 try {
-                  const at = Object.keys(editor.getEditorValue()).length;
+                  const at =
+                    aiTarget && editor.getEditorValue()[aiTarget.blockId]
+                      ? editor.getEditorValue()[aiTarget.blockId].meta.order + 1
+                      : Object.keys(editor.getEditorValue()).length;
                   editor.batchOperations(() => {
                     Object.values(addition.value)
                       .sort((a, b) => a.meta.order - b.meta.order)
@@ -2569,7 +2697,7 @@ export function CmsApp() {
                     <EditorContextMenu
                       key={`${selectedPath}:${mode}`}
                       editor={editor}
-                      onAi={() => setAiOpen(true)}
+                      onAi={openScopedAi}
                       getBlockSource={(id) => {
                         const block = editor.getEditorValue()[id];
                         if (!block || !mdxSession.current)
@@ -2588,7 +2716,16 @@ export function CmsApp() {
                         onChange={onEditorChange}
                         style={{ width: '100%', minHeight: 560 }}
                       >
-                        <FloatingToolbar />
+                        <FloatingToolbar>
+                          <FloatingToolbar.Content>
+                            <FloatingToolbar.Button
+                              onClick={openSelectionAi}
+                              aria-label="AI 處理選取文字"
+                            >
+                              ✦ AI 助手
+                            </FloatingToolbar.Button>
+                          </FloatingToolbar.Content>
+                        </FloatingToolbar>
                         <FloatingBlockActions />
                       </YooptaEditor>
                     </EditorContextMenu>

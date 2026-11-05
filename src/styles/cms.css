@@ -1366,3 +1366,11 @@
 .cms-todo-checkbox { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 5px; padding: 0; border: 1px solid #a3a3a3; border-radius: 3px; background: white; color: #fff; line-height: 16px; font-size: 13px; cursor: pointer; }
 .is-checked .cms-todo-checkbox { background: #737373; border-color: #737373; }
 .is-checked .cms-list-text { color: #737373; text-decoration: line-through; }
+
+.notes-ai-original { margin-top: 14px; color: #787774; font-size: 12px; }
+.notes-ai-original pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; padding: 10px; background: #f5f3f8; color: #57534e; }
+.notes-ai-result > button + button { margin-left: 8px; }
+.yoopta-ui-floating-toolbar-button[aria-label='AI 處理選取文字'] { color: #7955a2; white-space: nowrap; }
+
+.notes-ai-panel[data-scoped='true'] { position: fixed; z-index: 70; right: 24px; top: 64px; margin: 0; width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 88px); overflow-y: auto; box-shadow: 0 12px 48px #0002; }
+@media (max-width: 640px) { .notes-ai-panel[data-scoped='true'] { top: auto; bottom: 12px; right: 12px; width: calc(100vw - 24px); max-height: 72dvh; } }

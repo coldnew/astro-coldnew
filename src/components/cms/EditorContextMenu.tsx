@@ -17,9 +17,17 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import type { Range as SlateRange } from 'slate';
+import { captureBlockRange } from './ai-scope';
 import { copyText } from './browser-utils';
 
-type Menu = { x: number; y: number; blockId: string; selectedText: string };
+type Menu = {
+  x: number;
+  y: number;
+  blockId: string;
+  selectedText: string;
+  range?: SlateRange;
+};
 export function EditorContextMenu({
   editor,
   children,
@@ -29,7 +37,11 @@ export function EditorContextMenu({
   editor: YooEditor;
   children: ReactNode;
   getBlockSource: (id: string) => string;
-  onAi: () => void;
+  onAi: (scope: {
+    blockId: string;
+    selectedText: string;
+    range?: SlateRange;
+  }) => void;
 }) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const [position, setPosition] = useState({ left: 0, top: 0 });
@@ -97,18 +109,20 @@ export function EditorContextMenu({
       document.activeElement !== document.body
         ? document.activeElement
         : block.querySelector<HTMLElement>('[contenteditable="true"]');
+    const selectedText =
+      selection?.anchorNode &&
+      block.contains(selection.anchorNode) &&
+      selection.focusNode &&
+      block.contains(selection.focusNode)
+        ? selection.toString()
+        : '';
     setError('');
     setMenu({
       x,
       y,
       blockId,
-      selectedText:
-        selection?.anchorNode &&
-        block.contains(selection.anchorNode) &&
-        selection.focusNode &&
-        block.contains(selection.focusNode)
-          ? selection.toString()
-          : '',
+      selectedText,
+      range: captureBlockRange(editor, blockId, selectedText),
     });
     return true;
   };
@@ -279,9 +293,13 @@ export function EditorContextMenu({
               <CornerDownLeft size={16} />
               在下方新增文字
             </button>
-            <button role="menuitem" type="button" onClick={() => run(onAi)}>
+            <button
+              role="menuitem"
+              type="button"
+              onClick={() => run(() => onAi(menu))}
+            >
               <Sparkles size={16} />
-              AI 助手<span>目前筆記</span>
+              AI 助手<span>{menu.selectedText ? '選取文字' : '目前區塊'}</span>
             </button>
             <div className="cms-context-separator" aria-hidden="true" />
             <button

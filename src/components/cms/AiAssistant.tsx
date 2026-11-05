@@ -1,21 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { aiRequest } from './ServerSettings';
 
-// Treat generated text as text. Never let a provider create executable MDX.
-export function aiTextToMdx(value: string) {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/[\\`*_[\]{}<>#!|~]/g, (character) => `\\${character}`)
-    .replace(
-      /^([ \t\uFEFF]*)(import|export)(?=\s)/gm,
-      (_match, prefix, word) =>
-        `${prefix}&#${word.charCodeAt(0)};${word.slice(1)}`
-    );
-}
+export { aiTextToMdx } from './ai-text';
+
 const instructions = {
-  tidy: '整理這篇筆記的用字與段落，保留原意，回傳可讀的文字。',
-  summary: '摘要這篇筆記的重點，保留重要技術資訊。',
-  continue: '依照這篇筆記的上下文，撰寫接續的段落。',
+  tidy: '整理提供的內容的用字與段落，保留原意，回傳可讀的文字。',
+  summary: '摘要提供的內容的重點，保留重要技術資訊。',
+  continue: '依照提供的內容的上下文，撰寫接續的段落。',
+  translate: '將提供的內容翻譯成繁體中文，保留程式碼、技術名詞及原意。',
+  shorten: '精簡提供的內容，保留核心資訊與原意。',
   custom: '',
 };
 export function AiAssistant({
@@ -23,9 +16,23 @@ export function AiAssistant({
   onApply,
   onClose,
   onSettings,
+  documentVersion = context,
+  scopeLabel = '目前筆記正文',
+  canReplace = false,
+  locked = false,
+  scoped = false,
 }: {
   context: string;
-  onApply: (text: string, original: string) => void;
+  documentVersion?: string;
+  scopeLabel?: string;
+  canReplace?: boolean;
+  locked?: boolean;
+  scoped?: boolean;
+  onApply: (
+    text: string,
+    original: string,
+    mode?: 'append' | 'replace'
+  ) => void;
   onClose: () => void;
   onSettings: () => void;
 }) {
@@ -33,6 +40,7 @@ export function AiAssistant({
   const [instruction, setInstruction] = useState('');
   const [result, setResult] = useState('');
   const [original, setOriginal] = useState('');
+  const [sentContext, setSentContext] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [ready, setReady] = useState<boolean>();
@@ -53,9 +61,13 @@ export function AiAssistant({
       abort.current?.abort();
     };
   }, []);
-  const stale = Boolean(result && original !== context);
+  const stale = Boolean(result && (original !== documentVersion || locked));
   return (
-    <section className="notes-ai-panel" aria-label="AI 助手">
+    <section
+      className="notes-ai-panel"
+      data-scoped={scoped ? 'true' : undefined}
+      aria-label="AI 助手"
+    >
       <header>
         <strong>✦ AI 助手</strong>
         <button type="button" aria-label="關閉 AI 助手" onClick={onClose}>
@@ -63,7 +75,7 @@ export function AiAssistant({
         </button>
       </header>
       <p>
-        範圍：目前筆記正文（{context.length.toLocaleString()}{' '}
+        範圍：{scopeLabel}（{context.length.toLocaleString()}{' '}
         字）。產生時會傳送至設定的模型服務。
       </p>
       {ready === false ? (
@@ -80,7 +92,8 @@ export function AiAssistant({
             setBusy(true);
             setError('');
             setResult('');
-            setOriginal(context);
+            setOriginal(documentVersion);
+            setSentContext(context);
             const controller = new AbortController();
             abort.current = controller;
             try {
@@ -100,7 +113,7 @@ export function AiAssistant({
             }
           }}
         >
-          <fieldset disabled={busy || ready === undefined}>
+          <fieldset disabled={busy || ready === undefined || locked}>
             <label>
               寫作任務
               <select
@@ -112,6 +125,8 @@ export function AiAssistant({
                 <option value="summary">摘要重點</option>
                 <option value="tidy">整理文字</option>
                 <option value="continue">接續撰寫</option>
+                <option value="translate">翻譯成繁體中文</option>
+                <option value="shorten">精簡內容</option>
                 <option value="custom">自訂指令</option>
               </select>
             </label>
@@ -123,7 +138,7 @@ export function AiAssistant({
                   maxLength={4000}
                   value={instruction}
                   onChange={(event) => setInstruction(event.target.value)}
-                  placeholder="希望如何協助這篇筆記？"
+                  placeholder="希望如何協助提供的內容？"
                 />
               </label>
             )}
@@ -145,6 +160,7 @@ export function AiAssistant({
           )}
         </form>
       )}
+      {locked && <p role="alert">選取範圍已過期，請重新選取文字後開啟助手。</p>}
       {context.length > 80000 && (
         <p role="alert">目前筆記超過 80,000 字，請先縮小內容。</p>
       )}
@@ -168,10 +184,23 @@ export function AiAssistant({
           <button
             type="button"
             disabled={stale || !result.trim()}
-            onClick={() => onApply(result, original)}
+            onClick={() => onApply(result, original, 'append')}
           >
-            加入筆記末尾
+            {scoped ? '插入區塊下方' : '加入筆記末尾'}
           </button>
+          {canReplace && (
+            <button
+              type="button"
+              disabled={stale || !result.trim()}
+              onClick={() => onApply(result, original, 'replace')}
+            >
+              取代{scopeLabel === '選取文字' ? '選取文字' : '區塊正文'}
+            </button>
+          )}
+          <details className="notes-ai-original">
+            <summary>查看送出的原文</summary>
+            <pre>{sentContext}</pre>
+          </details>
         </div>
       )}
       <span role="status" className="notes-ai-status">
