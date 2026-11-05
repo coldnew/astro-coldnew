@@ -95,7 +95,7 @@ export function EditorContextMenu({
     };
   }, [menu]);
   const open = (target: Element, x: number, y: number) => {
-    if (target.closest('input, textarea, select, button, a, [role="dialog"]'))
+    if (target.closest('input, textarea, select, a, [role="dialog"]'))
       return false;
     const block = target.closest<HTMLElement>('[data-yoopta-block-id]');
     const blockId = block?.dataset.yooptaBlockId;
@@ -174,11 +174,14 @@ export function EditorContextMenu({
           longPressed.current = false;
         }
       }}
-      onContextMenu={(event) => {
-        if (
-          event.target instanceof Element &&
-          open(event.target, event.clientX, event.clientY)
-        ) {
+      onContextMenuCapture={(event) => {
+        const target =
+          event.target instanceof Element
+            ? event.target
+            : event.target instanceof Node
+              ? event.target.parentElement
+              : null;
+        if (target && open(target, event.clientX, event.clientY)) {
           event.preventDefault();
           event.stopPropagation();
         }

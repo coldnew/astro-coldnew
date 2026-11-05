@@ -1,0 +1,439 @@
+import {
+  Copy,
+  ExternalLink,
+  FilePlus,
+  Home,
+  Settings,
+  TextSelect,
+  Trash2,
+} from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { copyText } from './browser-utils';
+
+type TextControl = HTMLInputElement | HTMLTextAreaElement;
+type Menu = {
+  x: number;
+  y: number;
+  text: string;
+  control?: TextControl;
+  start?: number;
+  end?: number;
+  href?: string;
+  pagePath?: string;
+  value?: string;
+  pageUrl: string;
+  container: HTMLElement;
+};
+export function WorkspaceContextMenu({
+  onNew,
+  onHome,
+  onSettings,
+  onOpenPage,
+}: {
+  onNew: () => void;
+  onHome: () => void;
+  onSettings: () => void;
+  onOpenPage: (path: string) => void | Promise<void>;
+}) {
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const [position, setPosition] = useState({ left: 0, top: 0 });
+  const [error, setError] = useState('');
+  const panel = useRef<HTMLDivElement>(null);
+  const focus = useRef<HTMLElement | null>(null);
+  const actions = useRef({ onNew, onHome, onSettings, onOpenPage });
+  actions.current = { onNew, onHome, onSettings, onOpenPage };
+  useEffect(() => {
+    const handler = (event: MouseEvent) => {
+      const target =
+        event.target instanceof Element
+          ? event.target
+          : event.target instanceof Node
+            ? event.target.parentElement
+            : null;
+      if (!target?.closest('.cms-shell, .cms-context-menu')) return;
+      event.preventDefault();
+      if (target.closest('.cms-context-menu')) return;
+      // The editor's capture handler owns actual block actions. Everything
+      // else gets the workspace/text/link menu, including blank space.
+      if (
+        target.closest('.cms-context-surface [data-yoopta-block-id]') &&
+        !target.closest('input,textarea,select,a')
+      ) {
+        setMenu(null);
+        return;
+      }
+      event.stopPropagation();
+      focus.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      const control = target.closest('input,textarea');
+      const input =
+        control instanceof HTMLInputElement ||
+        control instanceof HTMLTextAreaElement
+          ? control
+          : undefined;
+      const start = input?.selectionStart ?? undefined,
+        end = input?.selectionEnd ?? undefined;
+      const text = input
+        ? input.type !== 'password' && start !== undefined && end !== undefined
+          ? input.value.slice(start, end)
+          : ''
+        : (window.getSelection()?.toString() ?? '');
+      const href = target.closest('a')?.href;
+      const pagePath =
+        target.closest<HTMLElement>('[data-page-path]')?.dataset.pagePath;
+      setError('');
+      setMenu({
+        x: event.clientX,
+        y: event.clientY,
+        text,
+        control: input,
+        start,
+        end,
+        href,
+        pagePath,
+        value: input?.value,
+        pageUrl: location.href,
+        container:
+          target.closest<HTMLElement>('dialog[open], [popover]') ??
+          document.body,
+      });
+    };
+    const keyboard = (event: KeyboardEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target?.closest('.cms-shell, .cms-context-menu')) return;
+      // Yoopta listens for document-wide history/clipboard shortcuts. Text
+      // controls own their native editing history and clipboard instead.
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        /^[zaycxv]$/i.test(event.key) &&
+        target.closest('input,textarea,select')
+      ) {
+        event.stopPropagation();
+        return;
+      }
+      if (
+        event.key === 'ContextMenu' ||
+        (event.shiftKey && event.key === 'F10')
+      ) {
+        if (
+          target.closest('.cms-context-surface [data-yoopta-block-id]') &&
+          !target.closest('input,textarea,select,a')
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        const rect = target.getBoundingClientRect();
+        target.dispatchEvent(
+          new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            clientX: rect.left + 8,
+            clientY: rect.bottom,
+          })
+        );
+      }
+    };
+    document.addEventListener('keydown', keyboard, true);
+    document.addEventListener('contextmenu', handler, true);
+    return () => {
+      document.removeEventListener('contextmenu', handler, true);
+      document.removeEventListener('keydown', keyboard, true);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (!menu || !panel.current) return;
+    const rect = panel.current.getBoundingClientRect();
+    setPosition({
+      left: Math.max(8, Math.min(menu.x, innerWidth - rect.width - 8)),
+      top: Math.max(8, Math.min(menu.y, innerHeight - rect.height - 8)),
+    });
+    panel.current
+      .querySelector<HTMLButtonElement>('button:not(:disabled)')
+      ?.focus();
+  }, [menu]);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (event: Event) => {
+      if (!panel.current?.contains(event.target as Node)) setMenu(null);
+    };
+    const resize = () => setMenu(null);
+    document.addEventListener('pointerdown', close, true);
+    document.addEventListener('scroll', close, true);
+    window.addEventListener('resize', resize);
+    return () => {
+      document.removeEventListener('pointerdown', close, true);
+      document.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', resize);
+    };
+  }, [menu]);
+  const close = () => {
+    setMenu(null);
+    focus.current?.focus({ preventScroll: true });
+  };
+  const run = (action: () => void | Promise<void>) => {
+    close();
+    Promise.resolve()
+      .then(action)
+      .catch(() => setError('操作未完成，請使用鍵盤快捷鍵重試。'));
+  };
+  const replaceControl = (text: string) => {
+    const control = menu?.control;
+    if (
+      !control ||
+      control.readOnly ||
+      control.disabled ||
+      menu.start === undefined ||
+      menu.end === undefined
+    )
+      return;
+    if (
+      !control.isConnected ||
+      control.value !== menu.value ||
+      location.href !== menu.pageUrl
+    )
+      throw new Error('The field changed');
+    const next =
+      control.value.slice(0, menu.start) + text + control.value.slice(menu.end);
+    control.focus();
+    control.setSelectionRange(menu.start, menu.end);
+    document.execCommand(text ? 'insertText' : 'delete', false, text);
+    if (control.value === next) return;
+    const prototype =
+      control instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(
+      control,
+      next
+    );
+    control.dispatchEvent(new Event('input', { bubbles: true }));
+    control.focus();
+    control.setSelectionRange(
+      menu.start + text.length,
+      menu.start + text.length
+    );
+  };
+  return (
+    <>
+      {error && (
+        <p className="cms-context-error" role="alert">
+          {error}
+        </p>
+      )}
+      {menu &&
+        createPortal(
+          <div
+            ref={panel}
+            className="cms-context-menu"
+            role="menu"
+            aria-label={
+              menu.control ? '文字操作' : menu.href ? '連結操作' : '工作區操作'
+            }
+            style={position}
+            onKeyDown={(event) => {
+              const buttons = Array.from(
+                panel.current?.querySelectorAll<HTMLButtonElement>(
+                  'button:not(:disabled)'
+                ) ?? []
+              );
+              const current = buttons.indexOf(
+                document.activeElement as HTMLButtonElement
+              );
+              if (event.key === 'Escape' || event.key === 'Tab') {
+                event.preventDefault();
+                close();
+              } else if (
+                ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)
+              ) {
+                event.preventDefault();
+                const index =
+                  event.key === 'Home'
+                    ? 0
+                    : event.key === 'End'
+                      ? buttons.length - 1
+                      : (current +
+                          (event.key === 'ArrowDown' ? 1 : -1) +
+                          buttons.length) %
+                        buttons.length;
+                buttons[index]?.focus();
+              }
+            }}
+          >
+            <div className="cms-context-label">
+              {menu.control
+                ? '文字操作'
+                : menu.href
+                  ? '連結操作'
+                  : menu.pagePath
+                    ? '頁面操作'
+                    : '工作區操作'}
+            </div>
+            {menu.text && (
+              <button
+                role="menuitem"
+                type="button"
+                onClick={() => run(() => copyText(menu.text))}
+              >
+                <Copy size={16} />
+                複製選取文字
+              </button>
+            )}
+            {menu.control && (
+              <>
+                {!menu.text && menu.control.type !== 'password' && (
+                  <button
+                    role="menuitem"
+                    type="button"
+                    onClick={() => run(() => copyText(menu.value ?? ''))}
+                  >
+                    <Copy size={16} />
+                    複製欄位內容
+                  </button>
+                )}
+
+                <button
+                  role="menuitem"
+                  type="button"
+                  disabled={menu.start === undefined || menu.control.disabled}
+                  onClick={() =>
+                    run(() => {
+                      menu.control?.focus();
+                      menu.control?.select();
+                    })
+                  }
+                >
+                  <TextSelect size={16} />
+                  全選
+                </button>
+                <button
+                  role="menuitem"
+                  type="button"
+                  disabled={
+                    !menu.text ||
+                    menu.control.readOnly ||
+                    menu.control.disabled ||
+                    menu.start === undefined
+                  }
+                  onClick={() => run(() => replaceControl(''))}
+                >
+                  <Trash2 size={16} />
+                  刪除選取文字
+                </button>
+                {navigator.clipboard?.readText && (
+                  <button
+                    role="menuitem"
+                    type="button"
+                    disabled={
+                      menu.control.readOnly ||
+                      menu.control.disabled ||
+                      menu.start === undefined
+                    }
+                    onClick={() =>
+                      run(async () =>
+                        replaceControl(await navigator.clipboard.readText())
+                      )
+                    }
+                  >
+                    貼上
+                  </button>
+                )}
+                <div className="cms-context-label">
+                  也可使用 Ctrl／⌘ C、V、Z
+                </div>
+              </>
+            )}
+            {menu.href && (
+              <>
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={() => run(() => copyText(menu.href ?? ''))}
+                >
+                  <Copy size={16} />
+                  複製連結網址
+                </button>
+                {/^(https?:)/.test(menu.href) && (
+                  <button
+                    role="menuitem"
+                    type="button"
+                    onClick={() => {
+                      window.open(menu.href, '_blank', 'noopener,noreferrer');
+                      close();
+                    }}
+                  >
+                    <ExternalLink size={16} />
+                    在新分頁開啟
+                  </button>
+                )}
+              </>
+            )}
+            {menu.pagePath && (
+              <button
+                role="menuitem"
+                type="button"
+                onClick={() =>
+                  run(() => actions.current.onOpenPage(menu.pagePath ?? ''))
+                }
+              >
+                <ExternalLink size={16} />
+                開啟這個頁面
+              </button>
+            )}
+            {!menu.control && (
+              <>
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={() =>
+                    run(() =>
+                      copyText(
+                        menu.pagePath
+                          ? `${location.origin}/app?path=${encodeURIComponent(menu.pagePath)}`
+                          : location.href
+                      )
+                    )
+                  }
+                >
+                  <Copy size={16} />
+                  複製頁面連結
+                </button>
+                {menu.container.tagName !== 'DIALOG' && (
+                  <>
+                    <button
+                      role="menuitem"
+                      type="button"
+                      onClick={() => run(() => actions.current.onNew())}
+                    >
+                      <FilePlus size={16} />
+                      新增筆記
+                    </button>
+                    <button
+                      role="menuitem"
+                      type="button"
+                      onClick={() => run(() => actions.current.onHome())}
+                    >
+                      <Home size={16} />
+                      工作區首頁
+                    </button>
+                    <button
+                      role="menuitem"
+                      type="button"
+                      onClick={() => run(() => actions.current.onSettings())}
+                    >
+                      <Settings size={16} />
+                      伺服器設定
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </div>,
+          menu.container
+        )}
+    </>
+  );
+}

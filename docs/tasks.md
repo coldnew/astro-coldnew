@@ -369,3 +369,8 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - 75–76：選取文字的 Yoopta 浮動工具列與區塊右鍵選單接入 AI，保留頂列的整頁入口。局部面板固定於桌面側邊／手機下方，明示送出範圍並可展開查看實際原文；增加翻譯與精簡任務。結果可編輯、插入區塊下方，或明確取代單一 Slate range／文字區塊正文。保留 Callout／列表等 root 屬性；跨區塊選取、圖片、程式碼、未知元件不提供正文取代。頁面／模式切換中斷請求，全文版本與 range 字串雙重檢查避免舊結果覆寫新編輯。
 - 77：116 單元測試通過，包含選取快照獨立性、失效範圍與 rich paragraph 的 import／export／JSX 邊界。實際滑鼠選取觸發浮動工具列，假供應商驗證只收到選取文字／指定區塊、沒有相鄰私人段落；驗證選取文字取代、前後文與 bold 保留、一次 undo／redo、區塊下方位置、Callout 正文取代且標題保留、選取失效禁用與 390px 面板邊界。原有 CMS／列表／圖片／AI／隔離 Astro／RSS／Pagefind 發布測試全部通過，既有 39 篇筆記原文往返一致。Astro check 0 errors／0 warnings（6 個既有 hints），lint／format 通過（既有 warnings）；沒有真實模型或付費請求。截圖在忽略的 agent-screenshots/ai-scoped-desktop.png、ai-scoped-mobile.png。參考資料部分仍待使用者補上，未宣稱已研究未提供的來源；沒有遠端部署。
+
+## Firefox 與全工作區右鍵
+
+- [x] 78 修正僅接管部分編輯區的漏接，加入 document capture 與全工作區／連結／文字欄位選單，維持區塊操作及原生鍵盤快捷鍵。
+- [ ] 79 使用 Firefox 與 Chromium 驗證原生 contextmenu 被取消、各區域選單與文字修改、鍵盤與邊界；記錄 Firefox Shift+右鍵的瀏覽器例外。

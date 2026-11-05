@@ -41,6 +41,7 @@ import { type PageMove, PageTree } from './PageTree';
 import { PublicationPanel } from './PublicationPanel';
 import { ImageUploadContext, PagePathContext } from './page-context';
 import { ServerSettings } from './ServerSettings';
+import { WorkspaceContextMenu } from './WorkspaceContextMenu';
 import '@yoopta/themes-shadcn/variables.css';
 import { FloatingBlockActions, FloatingToolbar } from '@yoopta/ui';
 import {
@@ -1674,6 +1675,12 @@ export function CmsApp() {
         handleShellKeyDown(event);
       }}
     >
+      <WorkspaceContextMenu
+        onNew={newPost}
+        onHome={() => switchWorkspace(workspaceId)}
+        onSettings={() => setServerSettingsOpen(true)}
+        onOpenPage={selectPost}
+      />
       <aside
         ref={sidebarRef}
         className="cms-sidebar"
