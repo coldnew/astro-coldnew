@@ -411,3 +411,10 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 87–89：選取完整 status URL 或完整具名推特連結，浮動工具列的 AI 會直接進入貼文模式並自動抓取原文，不需模型設定；預設不呼叫模型。確認後以一個 Yoopta batch 將段落拆成原前文／貼文卡片／原後文，保留 rich text，單次 undo／redo 恢復；版本與 range／網址雙重驗證防止失效替換。非段落保留原本下方插入。
 - 修正主題 Link renderer 的 contenteditable=false，改用可選取／編輯的 inline link。一般點擊編輯、Ctrl／⌘ 點擊及自製右鍵開啟來源；維持安全網址與原始 MDX 往返。這是具名連結無法用滑鼠選取的根因，不再以測試程式強行繞過。
 - 驗收：127 個單元測試；隔離瀏覽器實際滑鼠選取純網址及具名連結，驗證自動辨識／擷取、接受前原文不變、沒有模型請求、原位置替換、前後文、完整原文單次 undo／redo。既有貼文取消、失效版本、重新載入、目錄及隔離靜態發布通過；AI 局部編輯、CMS 27 個 RWD 情境、列表、Firefox／Chromium 右鍵回歸通過。Astro check 0 errors／0 warnings（7 hints）、lint／format 通過（既有 warnings）。未使用真實模型／付費請求，沒有遠端部署。
+
+## 成熟 MDX 原始碼編輯器
+
+- [ ] 90 比較現成方案並以真實 MDX（ESM／JSX／動態 props／元件）確立原文不改寫的整合契約。
+- [ ] 91 以 CodeMirror 6 取代 textarea，接上 MDX 語法、搜尋取代、縮排／配對／歷史、元件補全及錯誤定位。
+- [ ] 92 接回目錄、插入／圖片／頁面連結、右鍵、儲存及正式預覽，處理切頁歷史隔離與 RWD。
+- [ ] 93 驗證實際 MDX、無載入改寫、編輯／undo／redo／搜尋／補全／錯誤恢復、原有發布流程，記錄方案選擇並逐步提交。
