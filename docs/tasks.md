@@ -339,4 +339,6 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 ## 筆記右鍵選單
 
-- [ ] 70 以游標所在區塊為目標建立自製右鍵選單，提供複製、重複、插入、刪除、歷史與 AI；保留文字輸入控制項的原生操作，驗證鍵盤／邊界／MDX 儲存。
+- [x] 70 以游標所在區塊為目標建立自製右鍵選單，提供複製、重複、插入、刪除、歷史與 AI；保留文字輸入控制項的原生操作，驗證鍵盤／邊界／MDX 儲存。
+
+- 70：新增游標所在區塊的右鍵／Shift+F10／650ms 觸控長按選單，提供複製選取文字、複製區塊原始碼、重複、下方新增、AI、undo／redo 與刪除；所有變更沿用 Yoopta 歷史與自動儲存。選單可方向鍵／Home／End 導覽，Escape 恢復焦點與選取；外部點擊、捲動、視窗變化關閉，手指移動取消長按。輸入框與連結保留原生選單。瀏覽器驗證先把 caret 放到其他區塊，再右鍵重複／刪除指定段落，儲存後恢復完整原文；驗證 clipboard、鍵盤與 390px 邊界、觸控事件長按與移動取消，27 個既有 RWD 情境與編輯回歸通過。Astro check 0 errors／0 warnings，lint／format 通過（既有 warnings），建置成功，ZeroTier 網址回應 200 且無 pageerror。截圖在忽略的 agent-screenshots/block-context-desktop.png、block-context-mobile.png。

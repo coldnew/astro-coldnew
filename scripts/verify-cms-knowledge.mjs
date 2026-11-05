@@ -137,6 +137,123 @@ try {
     1
   );
 
+  // Right-click acts on the pointed block, independent of the prior caret.
+  const rightTarget = page
+    .locator('[data-element-type="paragraph"]')
+    .filter({ hasText: 'Original bold paragraph.' })
+    .first();
+  await page
+    .locator('[data-knowledge="callout"] .cms-knowledge-body')
+    .first()
+    .click();
+  await rightTarget.click({ button: 'right' });
+  const contextMenu = page.getByRole('menu', { name: '區塊操作' });
+  await contextMenu.waitFor();
+  assert(
+    await contextMenu
+      .getByRole('menuitem', { name: '複製區塊', exact: true })
+      .isVisible()
+  );
+  await page.keyboard.press('End');
+  assert.equal(
+    await page.evaluate(() => document.activeElement?.textContent),
+    '刪除區塊'
+  );
+  await page.keyboard.press('Escape');
+  await contextMenu.waitFor({ state: 'detached' });
+  assert.equal(
+    (await read()).revision,
+    initial.revision,
+    'Opening and dismissing context menu must not save'
+  );
+  await page
+    .context()
+    .grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+  await rightTarget.click({ button: 'right' });
+  await contextMenu
+    .getByRole('menuitem', { name: '複製區塊原始碼', exact: true })
+    .click();
+  for (let i = 0; ; i++) {
+    if (
+      (await page.evaluate(() => navigator.clipboard.readText())).includes(
+        'Original **bold** paragraph.'
+      )
+    )
+      break;
+    if (i > 50) throw new Error('Context copy failed');
+    await delay(20);
+  }
+  await rightTarget.click({ button: 'right' });
+  await contextMenu
+    .getByRole('menuitem', { name: '複製區塊', exact: true })
+    .click();
+  await waitSaved(
+    (post) => post.markdown.split('Original **bold** paragraph.').length === 3
+  );
+  const duplicate = page
+    .locator('[data-element-type="paragraph"]')
+    .filter({ hasText: 'Original bold paragraph.' })
+    .last();
+  await duplicate.click({ button: 'right' });
+  await contextMenu
+    .getByRole('menuitem', { name: '刪除區塊', exact: true })
+    .click();
+  await waitSaved((post) => post.markdown === source);
+  await rightTarget.click();
+  await page.keyboard.press('Shift+F10');
+  await contextMenu.waitFor();
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await rightTarget.click({ button: 'right' });
+  await contextMenu.waitFor();
+  const menuRect = await contextMenu.boundingBox();
+  assert(
+    menuRect &&
+      menuRect.x >= 0 &&
+      menuRect.x + menuRect.width <= 390 &&
+      menuRect.y + menuRect.height <= 844
+  );
+  await page.keyboard.press('Escape');
+  await rightTarget.dispatchEvent('pointerdown', {
+    pointerType: 'touch',
+    isPrimary: true,
+    clientX: 150,
+    clientY: 200,
+  });
+  await rightTarget.dispatchEvent('pointermove', {
+    pointerType: 'touch',
+    isPrimary: true,
+    clientX: 180,
+    clientY: 200,
+  });
+  await delay(700);
+  assert.equal(
+    await contextMenu.count(),
+    0,
+    'Touch scrolling must not open a menu'
+  );
+  await rightTarget.dispatchEvent('pointerdown', {
+    pointerType: 'touch',
+    isPrimary: true,
+    clientX: 150,
+    clientY: 200,
+  });
+  await contextMenu.waitFor();
+  await rightTarget.dispatchEvent('pointerup', {
+    pointerType: 'touch',
+    isPrimary: true,
+  });
+  await mkdir('agent-screenshots', { recursive: true });
+  await page.screenshot({ path: 'agent-screenshots/block-context-mobile.png' });
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await rightTarget.click({ button: 'right' });
+  await contextMenu.waitFor();
+  await page.screenshot({
+    path: 'agent-screenshots/block-context-desktop.png',
+  });
+  await page.keyboard.press('Escape');
+
   await page
     .getByLabel('Callout 標題', { exact: true })
     .first()

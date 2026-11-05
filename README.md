@@ -137,3 +137,7 @@ ZeroTier 連線若 TCP 接通但 HTTP 逾時，請確認 macOS 防火牆允許�
 ```sh
 rtk proxy env HOST=0.0.0.0 /Users/coldnew/.nvm/versions/node/v24.14.0/bin/node --import tsx scripts/notes-server.ts
 ```
+
+### 區塊右鍵操作
+
+視覺編輯區對段落或區塊按右鍵，即可複製原始碼、重複區塊、在下方插入文字、刪除、撤銷／重做或開啟目前筆記的 AI 助手。操作目標是右鍵點到的區塊。鍵盤可用 Shift+F10 開啟，方向鍵／Home／End 選擇，Enter 執行，Escape 關閉；手機可長按約 650ms，移動手指會取消觸發。選單會避開畫面邊界，點外部或捲動即關閉。文字輸入框、程式碼 textarea 與連結保留瀏覽器原生選單。
