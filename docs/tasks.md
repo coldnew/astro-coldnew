@@ -401,3 +401,9 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - 84–86：目錄新增 aria-controls、鍵盤 Enter／空白／↓ 進入章節、Escape／關閉按鈕恢復焦點、外部 pointerdown 與焦點離開收合。長目錄以調整自身 scrollTop 保持目前章節可見，避免 scrollIntoView 帶動正文。貼文服務在快取前及抓取完成後檢查取消，不呼叫模型或回傳已取消的快照。
 - 驗收：126 個單元測試；瀏覽器驗證手機外部點擊／焦點離開／Escape／↓、70 章節目錄自動定位、取消後不寫入與延遲回覆不顯示、重新擷取，以及既有原文／AI 分離、MDX 往返、undo／redo／reload／失效版本／隔離 Astro 靜態發布全部通過。Firefox／Chromium 右鍵回歸通過；Astro check 0 errors／0 warnings（7 hints），lint／format 通過（既有 warnings），筆記介面建置成功。未使用真實模型或付費請求，未遠端部署。
+
+## 選取連結轉成貼文卡片
+
+- [ ] 87 選取單篇 X／Twitter 網址或完整具名連結後開啟 AI，自動進入貼文擷取預覽，不需挑選任務或貼網址。
+- [ ] 88 確認後在選取位置轉成區塊卡片，保留前後文及文字格式、單次 undo／redo，拒絕失效選取；其他範圍保留插入操作。
+- [ ] 89 隔離瀏覽器驗證自動擷取、無模型設定、前後文／格式、歷史、具名連結及版本邊界，更新文件並逐步提交。
