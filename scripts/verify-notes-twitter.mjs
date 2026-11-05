@@ -64,7 +64,7 @@ try {
     return response.json();
   };
   const source =
-    '## Overview\n\nPRIVATE_SIBLING_MARKER\n\n### Details\n\n' +
+    '## Overview\n\nPRIVATE_SIBLING_MARKER\n\nBefore **https://x.com/fetched_author/status/23** after.\n\n[作者貼文](https://x.com/fetched_author/status/24)\n\n### Details\n\n' +
     Array.from({ length: 30 }, (_, i) => `Paragraph ${i}.\n`).join('\n') +
     '\n## End\n\nLast paragraph.\n\n#### Source-only heading\n\n```md\n# Not a real heading\n```\n';
   const initial = (
@@ -165,6 +165,102 @@ try {
   await toc.getByRole('button', { name: 'Overview', exact: true }).click();
   await toc.waitFor({ state: 'hidden' });
   await page.setViewportSize({ width: 1440, height: 1000 });
+  const selectText = async (text) => {
+    await page
+      .locator('[data-element-type="paragraph"]')
+      .filter({ hasText: text })
+      .first()
+      .scrollIntoViewIfNeeded();
+    const points = await page
+      .locator('.yoopta-editor')
+      .evaluate((element, text) => {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const start = node.textContent.indexOf(text);
+          if (start < 0) continue;
+          const range = document.createRange();
+          range.setStart(node, start);
+          range.setEnd(node, start + text.length);
+          const rect = range.getBoundingClientRect();
+          return {
+            x: rect.x + 0.5,
+            right: rect.right - 0.5,
+            y: rect.y + rect.height / 2,
+          };
+        }
+        throw new Error('Selection text not found');
+      }, text);
+    await page.mouse.move(points.x, points.y);
+    await page.keyboard.down('Alt');
+    await page.mouse.down();
+    await page.mouse.move(points.right, points.y, { steps: 12 });
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    await delay(200);
+    assert.equal(
+      await page.evaluate(() => window.getSelection().toString()),
+      text
+    );
+  };
+  const originalSelection = (await read()).markdown;
+  await selectText('https://x.com/fetched_author/status/23');
+  await page
+    .getByRole('button', { name: 'AI 處理選取文字', exact: true })
+    .click();
+  await page.locator('.notes-twitter-preview .x-post-card').waitFor();
+  assert.equal(
+    await page.getByLabel('寫作任務', { exact: true }).inputValue(),
+    'twitter'
+  );
+  assert.equal((await read()).markdown, originalSelection);
+  assert.equal(requests.filter((r) => r.type === 'model').length, 0);
+  await page
+    .getByRole('button', { name: '以卡片取代選取連結', exact: true })
+    .click();
+  await saved(
+    (body) =>
+      body.includes('<XPostCard') &&
+      !body.includes('**https://x.com/fetched_author/status/23**')
+  );
+  assert(
+    await page
+      .locator('[data-element-type="paragraph"]')
+      .filter({ hasText: 'Before' })
+      .count()
+  );
+  assert(
+    await page
+      .locator('[data-element-type="paragraph"]')
+      .filter({ hasText: 'after.' })
+      .count()
+  );
+  await page.locator('[data-element-type="paragraph"]').first().click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await saved((body) => body === originalSelection);
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await saved((body) => body.includes('<XPostCard'));
+  await page.keyboard.press('ControlOrMeta+z');
+  await saved((body) => body === originalSelection);
+  await selectText('作者貼文');
+  await page
+    .getByRole('button', { name: 'AI 處理選取文字', exact: true })
+    .click();
+  await page.locator('.notes-twitter-preview .x-post-card').waitFor();
+  assert.equal(
+    await page
+      .getByRole('textbox', { name: 'X／Twitter 貼文網址', exact: true })
+      .inputValue(),
+    'https://x.com/fetched_author/status/24'
+  );
+  await page
+    .getByRole('button', { name: '以卡片取代選取連結', exact: true })
+    .click();
+  await saved(
+    (body) => body.includes('<XPostCard') && !body.includes('[作者貼文]')
+  );
+  await page.locator('[data-element-type="paragraph"]').first().click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await saved((body) => body === originalSelection);
   const openTwitter = async () => {
     await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
     await page.getByLabel('寫作任務', { exact: true }).selectOption('twitter');
@@ -384,7 +480,7 @@ try {
   );
   assert(final.markdown.includes('fetchedAt='));
   console.log(
-    'Twitter import and outline: public fetch tool, original/AI separation, acceptance, undo/redo, stale guard, reload, live headings, source jump, mobile and isolated static build passed.'
+    'Twitter import and outline: selected URL/named link auto-fetch and in-place conversion, public fetch tool, original/AI separation, acceptance, undo/redo, stale guard, reload, live headings, source jump, mobile and isolated static build passed.'
   );
 } catch (error) {
   if (browser) {
