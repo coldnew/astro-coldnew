@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createAiService } from './ai-service.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createPublicationStore, pageLinks } from './publication-store.mjs';
+import { createTwitterService } from './twitter-service.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
 import { createWorkspaceRegistry } from './workspace-registry.mjs';
 
@@ -150,6 +151,7 @@ export function createWorkspaceApi({
 
   const store = createContentStore(BLOG_DIR);
   const ai = createAiService(path.dirname(BLOG_DIR));
+  const twitter = createTwitterService({ generate: ai.generate });
   const workspaces = createWorkspaceRegistry(path.dirname(BLOG_DIR));
   const publications = createPublicationStore(publicationsRoot, {
     notesRoot: BLOG_DIR,
@@ -304,7 +306,9 @@ export function createWorkspaceApi({
         return;
       }
       if (
-        ['/api/cms/ai', '/api/cms/ai/test'].includes(url.pathname) &&
+        ['/api/cms/ai', '/api/cms/ai/test', '/api/cms/ai/twitter'].includes(
+          url.pathname
+        ) &&
         req.method === 'POST'
       ) {
         const payload = JSON.parse(await getRequestBody(req));
@@ -316,11 +320,13 @@ export function createWorkspaceApi({
           sendJson(
             res,
             200,
-            await ai.generate(
-              payload,
-              controller.signal,
-              url.pathname.endsWith('/test')
-            )
+            url.pathname.endsWith('/twitter')
+              ? await twitter.importPost(payload, controller.signal)
+              : await ai.generate(
+                  payload,
+                  controller.signal,
+                  url.pathname.endsWith('/test')
+                )
           );
         } finally {
           res.off('close', cancel);

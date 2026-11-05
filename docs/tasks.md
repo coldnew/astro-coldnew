@@ -381,7 +381,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ## X／Twitter 匯入與編輯目錄
 
 - [ ] 80 參考 stock 的 XPostCard，確立貼文快照與 MDX 契約；新增即時文件目錄，標題層級／目前章節／跳轉與手機操作。
-- [ ] 81 伺服器依 X／Twitter 網址取得公開貼文，處理網址限制、上游錯誤、取消與逾時；原文與 AI 整理分開。
+- [x] 81 伺服器依 X／Twitter 網址取得公開貼文，處理網址限制、上游錯誤、取消與逾時；原文與 AI 整理分開。
 - [ ] 82 實作共用 XPostCard 與 Yoopta 區塊，AI 助手支援擷取／預覽／明確插入，保存來源與抓取時間供靜態發布。
 - [ ] 83 驗證實際抓取、隔離供應商、MDX 往返、編輯／公開呈現及 TOC 的即時更新／RWD，完成文件並逐步提交。
 
