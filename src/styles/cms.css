@@ -1279,6 +1279,6 @@
   .cms-code-language select { min-height: 40px; max-width: 145px; font-size: 13px; }
   .cms-code-actions { opacity: 1; }
   .cms-code-actions button { width: 36px; height: 40px; }
-  .cms-code-canvas pre, .cms-code-canvas textarea { padding: 10px 14px 18px; font-size: 14px; line-height: 23px; }
+  .cms-code-canvas pre, .cms-code-canvas textarea { padding: 10px 14px 18px; font-size: 16px; line-height: 25px; }
   .cms-code-editor.wrap .cms-code-canvas pre { padding-right: 14px; }
 }

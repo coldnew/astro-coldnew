@@ -1,7 +1,11 @@
 import { Check, ChevronDown, Copy, WrapText } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ThemedToken } from 'shiki';
-import { highlightCode, replaceCodeLanguage } from './code-highlight';
+import {
+  highlightCode,
+  indentCode,
+  replaceCodeLanguage,
+} from './code-highlight';
 import { replaceCodeBody } from './mdx-adapter';
 
 const languages = {
@@ -46,6 +50,11 @@ export function CodeEditor({
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const overlay = useRef<HTMLPreElement>(null);
+  const pendingSelection = useRef<{
+    value: string;
+    start: number;
+    end: number;
+  } | null>(null);
   const [wrap, setWrap] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -95,6 +104,13 @@ export function CodeEditor({
       observer.observe(input.current.parentElement);
     return () => observer.disconnect();
   }, [value, wrap]);
+  useLayoutEffect(() => {
+    const pending = pendingSelection.current;
+    if (pending?.value === value) {
+      input.current?.setSelectionRange(pending.start, pending.end);
+      pendingSelection.current = null;
+    }
+  }, [value]);
   useEffect(() => {
     if (!copied && !copyFailed) return;
     const timer = setTimeout(() => {
@@ -114,12 +130,6 @@ export function CodeEditor({
       tokens.reduce((length, token) => length + token.content.length, 0) + 1;
     return line;
   });
-  const insert = (text: string, start: number, end: number, caret: number) => {
-    onChange(
-      replaceCodeBody(source, value.slice(0, start) + text + value.slice(end))
-    );
-    requestAnimationFrame(() => input.current?.setSelectionRange(caret, caret));
-  };
   return (
     <div className={`cms-code-editor${wrap ? ' wrap' : ''}`}>
       <div className="cms-code-toolbar">
@@ -219,18 +229,11 @@ export function CodeEditor({
             event.stopPropagation();
             const { selectionStart: start, selectionEnd: end } =
               event.currentTarget;
-            if (event.shiftKey) {
-              const lineStart = value.lastIndexOf('\n', start - 1) + 1;
-              const remove =
-                /^(?: {1,2}|\t)/.exec(value.slice(lineStart))?.[0].length || 0;
-              if (remove)
-                insert(
-                  '',
-                  lineStart,
-                  lineStart + remove,
-                  Math.max(lineStart, start - remove)
-                );
-            } else insert('  ', start, end, start + 2);
+            const next = indentCode(value, start, end, event.shiftKey);
+            if (next.value !== value) {
+              pendingSelection.current = next;
+              onChange(replaceCodeBody(source, next.value));
+            } else input.current?.setSelectionRange(next.start, next.end);
           }}
         />
       </div>

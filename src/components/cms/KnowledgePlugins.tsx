@@ -240,3 +240,36 @@ export const KnowledgeSource = new YooptaPlugin<Record<string, SlateElement>>({
   },
   options: { display: { title: 'MDX 原始碼區塊' } },
 });
+
+const EMPTY_CODE = '```text\n\n```';
+export const KnowledgeCode = new YooptaPlugin<{ code: SlateElement }>({
+  type: 'Code',
+  elements: {
+    code: {
+      render: SourceEditor,
+      asRoot: true,
+      props: { nodeType: 'void', kind: 'code', source: EMPTY_CODE },
+    },
+  },
+  options: { display: { title: '程式碼', description: '新增程式碼區塊' } },
+  parsers: {
+    markdown: {
+      serialize: (element) => String(element.props?.source || EMPTY_CODE),
+    },
+    html: {
+      deserialize: {
+        nodeNames: ['PRE'],
+        parse: (node) => ({
+          id: crypto.randomUUID(),
+          type: 'code',
+          children: [{ text: '' }],
+          props: {
+            nodeType: 'void',
+            kind: 'code',
+            source: replaceCodeBody(EMPTY_CODE, node.textContent || ''),
+          },
+        }),
+      },
+    },
+  },
+});

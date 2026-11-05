@@ -338,6 +338,8 @@ function printBlock(
   if (block.type === 'Image') return writeImage(root.props ?? {}, format);
   if (block.type === 'ImageGallery') return writeImageGallery(root, format);
   if (block.type === 'KnowledgeSource') return String(root.props?.source ?? '');
+  if (block.type === 'Code' && typeof root.props?.source === 'string')
+    return root.props.source;
   if (block.type === 'KnowledgeCallout') {
     const body = printKnowledge(paragraphNodes(root.children)).trimEnd();
     const props = root.props ?? {};

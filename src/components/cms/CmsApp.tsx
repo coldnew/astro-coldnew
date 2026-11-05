@@ -1,5 +1,4 @@
 import Blockquote from '@yoopta/blockquote';
-import CodePlugins from '@yoopta/code';
 import Divider from '@yoopta/divider';
 import YooptaEditor, {
   createYooptaEditor,
@@ -19,7 +18,11 @@ import { withBlockHistory } from './block-history';
 import { ImageBlock } from './ImageBlock';
 import { ImageGallery } from './ImageGallery';
 import { imageProps } from './image-model';
-import { KnowledgeCallout, KnowledgeSource } from './KnowledgePlugins';
+import {
+  KnowledgeCallout,
+  KnowledgeCode,
+  KnowledgeSource,
+} from './KnowledgePlugins';
 import { loadMdx, type MdxSession, saveMdx } from './mdx-adapter';
 import { type PageMove, PageTree } from './PageTree';
 import { PublicationPanel } from './PublicationPanel';
@@ -176,7 +179,6 @@ const PLUGINS = [
     NumberedList,
     TodoList,
     Blockquote,
-    CodePlugins.Code,
     Divider,
     Table,
     Link,
@@ -184,6 +186,7 @@ const PLUGINS = [
     KnowledgeSource,
   ]),
   CmsImage,
+  KnowledgeCode,
   ImageGallery,
 ].map(withBlockHistory);
 
@@ -1209,7 +1212,7 @@ export function CmsApp() {
 
   const applyYooptaSlashItem = useCallback(
     (item: SlashCommandItem) => {
-      if (item.id === 'Image') {
+      if (item.id === 'Image' || item.id === 'Code') {
         const block = slashBlockRef.current
           ? editor.getEditorValue()[slashBlockRef.current]
           : undefined;
@@ -1217,9 +1220,19 @@ export function CmsApp() {
         const text = slate ? SlateNode.string(slate) : '';
         const slash = text.lastIndexOf('/');
         const empty = slash >= 0 ? !text.slice(0, slash).trim() : !text.trim();
-        const image = editor.y('image', {
-          props: { ...imageProps(), nodeType: 'void' },
-        });
+        const targetType = item.id;
+        const content =
+          item.id === 'Image'
+            ? editor.y('image', {
+                props: { ...imageProps(), nodeType: 'void' },
+              })
+            : editor.y('code', {
+                props: {
+                  nodeType: 'void',
+                  kind: 'code',
+                  source: '```text\n\n```',
+                },
+              });
         editor.batchOperations(() => {
           if (slate && slash >= 0) {
             const end = SlateEditor.end(slate, []);
@@ -1233,18 +1246,18 @@ export function CmsApp() {
               });
           }
           if (block && empty)
-            editor.toggleBlock('Image', {
+            editor.toggleBlock(targetType, {
               at: block.meta.order,
               scope: 'block',
               preserveContent: false,
               focus: false,
-              elements: image,
+              elements: content,
             });
           else
-            editor.insertBlock('Image', {
+            editor.insertBlock(targetType, {
               at: block ? block.meta.order + 1 : undefined,
               focus: false,
-              elements: image,
+              elements: content,
             });
         });
         closeYooptaSlash();

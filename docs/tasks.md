@@ -295,7 +295,9 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ## 程式碼區塊閱讀與編輯
 
 - [x] 60 以程式碼專用編輯區取代固定高度來源框，加入語法高亮、低對比工具列與正確的原文保留。
-- [ ] 61 支援語言切換、複製、換行／水平捲動、Tab 縮排與自適應高度，驗證 metadata、undo／redo 與手機版面。
+- [x] 61 支援語言切換、複製、換行／水平捲動、Tab 縮排與自適應高度，驗證 metadata、undo／redo 與手機版面。
 - [ ] 62 瀏覽器驗收實際文章及混合 MDX，更新文件並逐步提交。
 
 - 60：一般 code fence 使用專用可直接輸入的高亮區，移除通用來源卡片／summary 與固定 130px textarea。Shiki 以細粒度語言模組延遲載入，涵蓋既有 Clojure／Emacs Lisp／C++ 等語言，未知語言保持原始純文字。Mermaid 與未知 MDX 保留各自的編輯方式。
+
+- 61：新增語言切換、原始內容複製、換行／水平捲動、Tab／Shift+Tab 單行及選取範圍縮排。縮排後在 React commit 還原選取，避免 caret 跳到結尾；文字與高亮同步捲動，寬度跟隨 textarea clientWidth。新增／貼入的 Code 使用同一 renderer，/code 會清除命令並保留原有段落。瀏覽器驗證 C++ 高亮、語言變更保留 title metadata、複製、縮排、undo／redo 與手機長行模式通過。98 個單元測試通過。
