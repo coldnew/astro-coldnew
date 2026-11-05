@@ -4,6 +4,17 @@ import {
   useYooptaEditor,
   YooptaPlugin,
 } from '@yoopta/editor';
+import {
+  CircleAlert,
+  CircleCheck,
+  Code2,
+  FileCode2,
+  Info,
+  Lightbulb,
+  MessageSquare,
+  OctagonAlert,
+  TriangleAlert,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   ALERT_STYLES,
@@ -22,6 +33,21 @@ function CalloutEditor({
 }: PluginElementRenderProps) {
   const editor = useYooptaEditor();
   const props = element.props ?? {};
+  const icons = {
+    NOTE: Info,
+    TIP: Lightbulb,
+    IMPORTANT: CircleAlert,
+    WARNING: TriangleAlert,
+    CAUTION: OctagonAlert,
+    info: Info,
+    success: CircleCheck,
+    warn: TriangleAlert,
+    error: OctagonAlert,
+  };
+  const Icon =
+    icons[
+      (props.syntax === 'jsx' ? props.kind : props.alert) as keyof typeof icons
+    ] ?? Info;
   const update = (patch: Record<string, unknown>) =>
     editor.updateElement({
       blockId,
@@ -34,45 +60,54 @@ function CalloutEditor({
       className={`cms-knowledge-callout cms-callout-${props.kind}`}
       data-knowledge="callout"
     >
-      <div contentEditable={false} className="cms-knowledge-controls">
-        <label>
-          類型{' '}
-          <select
-            aria-label="Callout 類型"
-            value={props.syntax === 'jsx' ? props.kind : props.alert}
-            onChange={(event) =>
-              update(
-                props.syntax === 'jsx'
-                  ? { kind: event.target.value }
-                  : {
-                      alert: event.target.value,
-                      kind: ALERT_STYLES[
-                        event.target.value as keyof typeof ALERT_STYLES
-                      ],
-                    }
-              )
-            }
-          >
-            {(props.syntax === 'jsx'
-              ? ['info', 'success', 'warn', 'error']
-              : ALERT_TYPES
-            ).map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          標題{' '}
-          <input
-            aria-label="Callout 標題"
-            value={props.title || ''}
-            onChange={(event) => update({ title: event.target.value })}
-          />
-        </label>
+      <span
+        contentEditable={false}
+        className="cms-callout-icon"
+        aria-hidden="true"
+      >
+        <Icon size={21} strokeWidth={1.8} />
+      </span>
+      <div className="cms-callout-content">
+        <div contentEditable={false} className="cms-knowledge-controls">
+          <label>
+            類型{' '}
+            <select
+              aria-label="Callout 類型"
+              value={props.syntax === 'jsx' ? props.kind : props.alert}
+              onChange={(event) =>
+                update(
+                  props.syntax === 'jsx'
+                    ? { kind: event.target.value }
+                    : {
+                        alert: event.target.value,
+                        kind: ALERT_STYLES[
+                          event.target.value as keyof typeof ALERT_STYLES
+                        ],
+                      }
+                )
+              }
+            >
+              {(props.syntax === 'jsx'
+                ? ['info', 'success', 'warn', 'error']
+                : ALERT_TYPES
+              ).map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            標題{' '}
+            <input
+              aria-label="Callout 標題"
+              value={props.title || ''}
+              onChange={(event) => update({ title: event.target.value })}
+            />
+          </label>
+        </div>
+        <div className="cms-knowledge-body">{children}</div>
       </div>
-      <div className="cms-knowledge-body">{children}</div>
     </aside>
   );
 }
@@ -228,7 +263,12 @@ export const KnowledgeCallout = new YooptaPlugin<{
       render: ({ attributes, children }) => <p {...attributes}>{children}</p>,
     },
   },
-  options: { display: { title: 'Callout' } },
+  options: {
+    display: {
+      title: 'Callout',
+      icon: <MessageSquare size={18} aria-hidden="true" />,
+    },
+  },
 });
 export const KnowledgeSource = new YooptaPlugin<Record<string, SlateElement>>({
   type: 'KnowledgeSource',
@@ -239,7 +279,12 @@ export const KnowledgeSource = new YooptaPlugin<Record<string, SlateElement>>({
       props: { nodeType: 'void', source: '', label: 'MDX', kind: 'raw' },
     },
   },
-  options: { display: { title: 'MDX 原始碼區塊' } },
+  options: {
+    display: {
+      title: 'MDX 原始碼區塊',
+      icon: <FileCode2 size={18} aria-hidden="true" />,
+    },
+  },
 });
 
 const EMPTY_CODE = '```text\n\n```';
@@ -252,7 +297,13 @@ export const KnowledgeCode = new YooptaPlugin<{ code: SlateElement }>({
       props: { nodeType: 'void', kind: 'code', source: EMPTY_CODE },
     },
   },
-  options: { display: { title: '程式碼', description: '新增程式碼區塊' } },
+  options: {
+    display: {
+      title: '程式碼',
+      description: '新增程式碼區塊',
+      icon: <Code2 size={18} aria-hidden="true" />,
+    },
+  },
   parsers: {
     markdown: {
       serialize: (element) => String(element.props?.source || EMPTY_CODE),

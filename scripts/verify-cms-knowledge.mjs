@@ -127,6 +127,15 @@ try {
     'Loading/preview must not save or rewrite MDX'
   );
   assert.equal(await page.locator('[data-knowledge="callout"]').count(), 2);
+  assert.equal(await page.locator('.cms-callout-icon svg').count(), 2);
+  assert.equal(
+    await page.locator('.cms-callout-icon svg.lucide-triangle-alert').count(),
+    1
+  );
+  assert.equal(
+    await page.locator('.cms-callout-icon svg.lucide-info').count(),
+    1
+  );
 
   await page
     .getByLabel('Callout 標題', { exact: true })
@@ -391,7 +400,23 @@ try {
     .first();
   await insertAt.click();
   await page.keyboard.press('End');
-  await page.keyboard.type('/code');
+  await page.keyboard.type('/');
+  await page.locator('.cms-slash-menu').waitFor();
+  const slashRows = page.locator('.cms-slash-list button');
+  assert.equal(
+    await slashRows.count(),
+    await slashRows.locator('.cms-slash-icon svg').count(),
+    'Every slash command needs an icon'
+  );
+  for (const title of ['Callout', 'Mermaid', 'MDX source']) {
+    const row = slashRows.filter({ hasText: title });
+    assert.equal(await row.locator('.cms-slash-icon svg').count(), 1);
+    assert(
+      await row.locator('small').innerText(),
+      'Custom commands need a description'
+    );
+  }
+  await page.keyboard.type('code');
   await page.locator('.cms-slash-menu').waitFor();
   await page
     .locator('.cms-slash-list button')

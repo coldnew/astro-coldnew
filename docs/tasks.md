@@ -330,3 +330,9 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 68 查明實際 Node 執行路徑與 macOS 防火牆放行路徑不同，改用已允許的 nvm Node 24 啟動。
 
 - 68：原服務使用 /opt/homebrew/Cellar/node/26.11.1/bin/node，但防火牆允許的是 /Users/coldnew/.nvm/versions/node/v24.14.0/bin/node。替換執行環境後，10.147.20.143:4324/app 從 TCP 接通但 HTTP 逾時改為立即回應 200。服務持續監聽 0.0.0.0:4324，未變更防火牆規則。這也修正步驟 63 中「Node 已允許」未區分執行檔路徑的判斷；跨裝置仍由使用者確認。
+
+## 區塊圖示完整性
+
+- [x] 69 補齊自訂 slash 選項／plugin 的圖示與說明，Callout 本體依類型顯示圖示，確認不改寫 MDX 與手機排版。
+
+- 69：Callout／Mermaid／MDX 自訂 slash 項目補齊 Lucide 圖示與用途說明；自訂 plugin display 同步提供圖示（含程式碼）。Callout 本體依 NOTE／TIP／IMPORTANT／WARNING／CAUTION 或 JSX info／success／warn／error 顯示對應圖示，純介面裝飾不寫入 MDX。瀏覽器回歸檢查所有 slash 選項皆有 SVG、自訂選項有說明、既有 WARNING 與 JSX info 的本體圖示正確，載入 revision 不變；27 個 RWD 模式與編輯回歸通過。Astro check 0 errors／0 warnings，lint 無新增問題，編輯器建置成功，ZeroTier 網址可正常載入新版介面。

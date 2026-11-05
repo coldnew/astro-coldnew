@@ -1316,3 +1316,12 @@
  .notes-settings-content { padding: 22px 20px; }
  .notes-ai-panel { width: calc(100% - 24px); padding: 16px; }
 }
+
+/* Callout type is visible without relying on color; icons are UI-only. */
+.cms-knowledge-callout { display: flex; align-items: flex-start; gap: 12px; }
+.cms-callout-icon { display: inline-flex; flex: 0 0 22px; padding-top: 4px; color: #787774; user-select: none; }
+.cms-callout-content { flex: 1; min-width: 0; }
+.cms-callout-success .cms-callout-icon { color: #458262; }
+.cms-callout-warn .cms-callout-icon { color: #a77828; }
+.cms-callout-error .cms-callout-icon { color: #b45252; }
+.cms-slash-icon svg { flex-shrink: 0; }

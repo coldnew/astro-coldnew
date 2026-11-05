@@ -37,6 +37,7 @@ import {
   ChevronDown,
   Code2,
   ExternalLink,
+  FileCode2,
   FileText,
   Globe,
   Heading1,
@@ -46,6 +47,7 @@ import {
   ImageIcon,
   List,
   ListOrdered,
+  MessageSquare,
   Minus,
   MoreHorizontal,
   PanelLeft,
@@ -57,6 +59,7 @@ import {
   Table2,
   Trash2,
   Type,
+  Workflow,
   X,
 } from 'lucide-react';
 import {
@@ -210,7 +213,28 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
         : id === 'Mermaid'
           ? 'Mermaid'
           : 'MDX source',
-    keywords: [id.toLowerCase()],
+    description:
+      id === 'KnowledgeCallout'
+        ? '醒目的提示、重點或警告。'
+        : id === 'Mermaid'
+          ? '以文字繪製流程圖與圖表。'
+          : '保留自訂 MDX 語法與元件。',
+    icon:
+      id === 'KnowledgeCallout' ? (
+        <MessageSquare aria-hidden="true" size={18} />
+      ) : id === 'Mermaid' ? (
+        <Workflow aria-hidden="true" size={18} />
+      ) : (
+        <FileCode2 aria-hidden="true" size={18} />
+      ),
+    keywords: [
+      id.toLowerCase(),
+      ...(id === 'KnowledgeCallout'
+        ? ['callout', '提示', '警告']
+        : id === 'Mermaid'
+          ? ['diagram', '圖表']
+          : ['mdx', 'source', '原始碼']),
+    ],
   })),
   {
     id: 'Paragraph',
