@@ -33,7 +33,7 @@ try {
   const bootstrap = path.join(root, 'bootstrap.mjs');
   await writeFile(
     bootstrap,
-    `const original=globalThis.fetch;globalThis.fetch=async(input,options={})=>{const url=new URL(input instanceof Request?input.url:String(input));if(url.origin==='https://publish.x.com'){const source=new URL(url.searchParams.get('url'));const id=source.pathname.split('/').at(-1);process.send?.({type:'tweet',url:String(url)});if(id==='404')return new Response('gone',{status:404});return new Response(JSON.stringify({author_name:'Fetched Author',author_url:'https://x.com/fetched_author',html:'<blockquote class="twitter-tweet"><p>Original &amp; fetched post<br>Second &lt;unsafe&gt; {literal}<br><a href="https://example.com/article?a=1&amp;b=2">Read article</a> @fetched_author #筆記</p>— Author <a href="https://x.com/fetched_author/status/'+id+'">March 21, 2006</a></blockquote>'}));}if(url.origin==='https://cdn.syndication.twimg.com'){process.send?.({type:'avatar-metadata'});return new Response(JSON.stringify({id_str:url.searchParams.get('id'),user:{screen_name:'fetched_author',profile_image_url_https:'https://pbs.twimg.com/profile_images/123/avatar.png'}}));}if(url.origin==='https://pbs.twimg.com'){process.send?.({type:'avatar-download'});return new Response(Buffer.from(${JSON.stringify(avatarPng)},'base64'),{headers:{'Content-Type':'image/png'}});}if(url.origin==='https://model.example'){process.send?.({type:'model',body:JSON.parse(options.body)});return new Response(JSON.stringify({choices:[{message:{content:'AI_IMPORT_SUMMARY'}}]}));}return original(input,options);};await import(${JSON.stringify(pathToFileURL(path.resolve('scripts/notes-server.ts')).href)});`
+    `const original=globalThis.fetch;globalThis.fetch=async(input,options={})=>{const url=new URL(input instanceof Request?input.url:String(input));if(url.origin==='https://publish.x.com'){const source=new URL(url.searchParams.get('url'));const id=source.pathname.split('/').at(-1);process.send?.({type:'tweet',url:String(url)});if(id==='404')return new Response('gone',{status:404});return new Response(JSON.stringify({author_name:'Fetched Author',author_url:'https://x.com/fetched_author',html:'<blockquote class="twitter-tweet"><p>Original &amp; fetched post<br>Second &lt;unsafe&gt; {literal}<br><br><a href="https://example.com/article?a=1&amp;b=2">Read article</a> @fetched_author #筆記<br>Last line.</p>— Author <a href="https://x.com/fetched_author/status/'+id+'">March 21, 2006</a></blockquote>'}));}if(url.origin==='https://cdn.syndication.twimg.com'){process.send?.({type:'avatar-metadata'});return new Response(JSON.stringify({id_str:url.searchParams.get('id'),user:{screen_name:'fetched_author',profile_image_url_https:'https://pbs.twimg.com/profile_images/123/avatar.png'}}));}if(url.origin==='https://pbs.twimg.com'){process.send?.({type:'avatar-download'});return new Response(Buffer.from(${JSON.stringify(avatarPng)},'base64'),{headers:{'Content-Type':'image/png'}});}if(url.origin==='https://model.example'){process.send?.({type:'model',body:JSON.parse(options.body)});return new Response(JSON.stringify({choices:[{message:{content:'AI_IMPORT_SUMMARY'}}]}));}return original(input,options);};await import(${JSON.stringify(pathToFileURL(path.resolve('scripts/notes-server.ts')).href)});`
   );
   const finder = createServer();
   await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
@@ -106,6 +106,7 @@ try {
       body: '<title>Article fixture</title>',
     })
   );
+  const cardHeights = [];
   const checkCard = async (target, screenshot) => {
     const card = target.locator('.x-post-card').first();
     await card.scrollIntoViewIfNeeded();
@@ -115,7 +116,13 @@ try {
         .every((e) => e.complete && e.naturalWidth > 0)
     );
     assert.equal(await card.locator('img.x-post-card-avatar').count(), 1);
-    assert((await card.boundingBox()).width <= 501);
+    assert((await card.boundingBox()).width <= 441);
+    cardHeights.push((await card.boundingBox()).height);
+    assert.equal(
+      await card.locator('.x-post-card-body > p').count(),
+      2,
+      'Native and MDX cards share paragraph boundaries'
+    );
     assert.equal(
       await card
         .locator('.x-post-card-body a', { hasText: 'Read article' })
@@ -135,6 +142,24 @@ try {
       'https://x.com/hashtag/%E7%AD%86%E8%A8%98'
     );
     assert.equal(await card.locator('a a').count(), 0);
+    const geometry = await card.evaluate((el) => {
+      const root = el.closest('.yoopta-editor,.prose');
+      const avatar = el
+        .querySelector('.x-post-card-avatar')
+        .getBoundingClientRect();
+      return {
+        left: el.getBoundingClientRect().left,
+        rootLeft: root?.getBoundingClientRect().left,
+        avatarWidth: avatar.width,
+        fontSize: parseFloat(getComputedStyle(el).fontSize),
+      };
+    });
+    assert(
+      Math.abs(geometry.left - geometry.rootLeft) < 2,
+      'Reference card follows the article left edge'
+    );
+    assert.equal(geometry.avatarWidth, 24);
+    assert.equal(geometry.fontSize, 13);
     assert(
       (await card.locator('.x-post-card-body br').count()) >= 2,
       'Tweet line breaks survive static HTML minification'
@@ -591,6 +616,10 @@ try {
   await staticPage.goto('https://twitter-static.test/');
   await checkCard(staticPage, 'twitter-card-static');
   await staticPage.close();
+  assert(
+    Math.max(...cardHeights) - Math.min(...cardHeights) <= 2,
+    'Editor, private preview and static card heights agree'
+  );
   assert(requests.some((r) => r.type === 'avatar-download'));
   console.log(
     'Twitter import and outline: selected URL/named link auto-fetch and in-place conversion, public fetch tool, original/AI separation, acceptance, undo/redo, stale guard, reload, live headings, source jump, local avatars, clickable body/profile links, preserved line breaks, compact desktop/mobile cards and isolated static assets passed.'
