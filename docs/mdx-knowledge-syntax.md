@@ -49,3 +49,9 @@ MDX 是唯一持久化正文來源，Yoopta value 是編輯投影。採用選定
 一般 code fence 使用直接輸入的高亮編輯區，語言模組按需載入。語法顏色、換行與複製狀態不寫回 MDX，未知語言保持純文字。Mermaid 仍使用原本的 diagram 編輯與預覽。
 
 未修改時保留原始 fence／metadata／換行。語言變更只替換 opening fence 的語言 token，body、title 與其餘 metadata 不重印；正文編輯沿用 fence 碰撞保護，必要時增加 fence 長度。新建 Code 與既有文件使用相同編輯區。
+
+## 原生列表與連結
+
+列表項目投影為 BulletedList／NumberedList／TodoList，meta.depth 對應巢狀層級，checked 與 listStart 保留勾選／起始編號；同項多段落以編輯區內的段落分隔呈現。Session 保存原始列表群組與各項語意 fingerprint，沒有變更時整個群組原文往返，編輯後才以巢狀 MD AST 重建相鄰列表。原生新增、刪除、縮排與轉換回段落都使用同一個 serializer。
+
+Inline link 與 reference link 都投影為 Yoopta Link；參照連結額外保留 identifier／label 與原定義網址。只改文字時保留參照；改網址後轉成明確 inline link，不改寫共用定義。定義本身保持原文並收合在 metadata 控制中。程式碼裡的連結語法仍是程式碼；未支援的複雜列表項目保留來源。

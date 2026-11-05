@@ -354,4 +354,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ## 列表與連結匯入
 
 - [x] 73 接通 Markdown 無序／有序／巢狀／待辦列表與 Yoopta 原生區塊，保留原始列表群組做無變更往返；補上參照連結解析與正確序號。
-- [ ] 74 驗證實際列表文章、內嵌／參照連結、編輯／Enter／縮排／checkbox／undo／redo／手機與儲存，更新文件並逐步提交。
+- [x] 74 驗證實際列表文章、內嵌／參照連結、編輯／Enter／縮排／checkbox／undo／redo／手機與儲存，更新文件並逐步提交。
+
+- 73：補齊 MDX AST 到 BulletedList／NumberedList／TodoList 的投影，支援巢狀、鬆散多段落、空項目、待辦與非 1 起始序號；保留原始列表群組與 fingerprint，只有編輯過的相鄰列表會重建。原生操作沿用 Yoopta 歷史與自動儲存。改用單一 Slate attributes 的 renderer，避免主題重複掛載；補齊可見縮排與 caret 的 Tab／Shift+Tab。一般／列表中的 inline 與 reference link 都投影為 Link，定義預設收合；改連結文字保留參照，改網址才轉 inline。
+- 74：114 個單元測試通過，包括新列表群組往返、CRLF、連結、鬆散列表、空項目、刪除／轉文字／縮排及未支援子元件保留。讀取現有 39 篇筆記驗證原文逐位元往返，共 110 個原生列表項目，沒有列表群組或一般連結段落退回來源卡片。新 verify:lists 接入 verify:notes／CI，瀏覽器驗證無載入改寫、3 起始序號、巢狀顯示、inline／reference link、Enter 後焦點、Tab／Shift+Tab、checkbox、undo／redo、reload、私人正式預覽與 390px 版面。原有 CMS／圖片／AI／隔離 Astro 發布回歸均通過；Astro check 0 errors／0 warnings（6 個既有 hints），lint／format 通過（既有 warnings）。實際透過 ZeroTier 載入 HackerNews 文章，10 個列表項目與 43 個連結正常，revision 不變。截圖在忽略的 agent-screenshots/native-lists-desktop.png、native-lists-mobile.png；沒有遠端部署。
