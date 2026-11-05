@@ -414,7 +414,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 ## 成熟 MDX 原始碼編輯器
 
-- [ ] 90 比較現成方案並以真實 MDX（ESM／JSX／動態 props／元件）確立原文不改寫的整合契約。
-- [ ] 91 以 CodeMirror 6 取代 textarea，接上 MDX 語法、搜尋取代、縮排／配對／歷史、元件補全及錯誤定位。
+- [x] 90 比較現成方案並以真實 MDX（ESM／JSX／動態 props／元件）確立原文不改寫的整合契約。
+- [x] 91 以 CodeMirror 6 取代 textarea，接上 MDX 語法、搜尋取代、縮排／配對／歷史、元件補全及錯誤定位。
 - [ ] 92 接回目錄、插入／圖片／頁面連結、右鍵、儲存及正式預覽，處理切頁歷史隔離與 RWD。
 - [ ] 93 驗證實際 MDX、無載入改寫、編輯／undo／redo／搜尋／補全／錯誤恢復、原有發布流程，記錄方案選擇並逐步提交。
