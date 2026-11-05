@@ -522,9 +522,11 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 131 盤點私人／既有 MDX 的 iframe；確認 C++／MCP 演講文章含一個固定 560×315 的 YouTube iframe，另有兩篇一般影片連結。
 - [x] 132 建立共用 VideoEmbed 與舊 YouTube iframe 呈現相容層，統一 RWD、標題、來源與播放器參數。
 - [x] 133 接入 Yoopta 原生影片區塊、設定／刪除／互動切換、slash 與 MDX 補全，保留未修改來源與未知 iframe。
-- [ ] 134 將該篇 canonical／tracked legacy 的 iframe 改為元件，只修改該節點；不變更公開快照。
+- [x] 134 將該篇 canonical／tracked legacy 的 iframe 改為元件，只修改該節點；不變更公開快照。
 - [ ] 135 驗證載入無改寫、編輯／undo／redo、桌面／手機、私人預覽與隔離靜態輸出，逐步提交並更新服務。
 
 - 132：共用 VideoEmbed 接受 url／title／caption，支援 YouTube watch／短網址／embed 與起始時間，使用 nocookie 播放器、lazy loading、strict-origin-when-cross-origin referrer、全螢幕、來源連結；寬度不超過 640px，16:9 並保留最小 200px 播放高度。新增 remarkVideoEmbeds，在私人／靜態編譯時將已知靜態舊 iframe 轉為元件，原始 MDX 與公開快照不改寫。未知屬性、動態值與含 ESM 的文件保持原樣。新增網址／原文保留／編譯相容測試，164 個單元測試通過；隔離瀏覽器已驗證私人／靜態的舊 iframe 與新元件。
 
 - 133：新增 Yoopta VideoEmbed void 區塊，共用播放器、網址／標題／說明設定、明確套用、影片互動／結束互動與直接刪除；接入 atomic 刪除邊界、/video／/youtube／/iframe 選單、來源模式片段與 CodeMirror 補全。未修改的舊 iframe／新元件逐字保留，未知／巢狀 wrapper 保留。修正 slash 初始 RAF 在 Firefox 尚未提交輸入時讀取 DOM 而立即收合的問題，並保留插入目標 ref。Chromium 與 Firefox 已驗證設定、無效網址零寫入、互動切換、undo／redo／刪除及 /video 插入；原有 CMS 27 個 RWD 情境與 MDX 原始碼回歸通過。
+
+- 134：確認 C++／MCP 演講文章 canonical 正文與 tracked legacy 完全一致後，保留私人備份，使用 revision API 只將一個 iframe 節點改為 VideoEmbed；改用同一支影片的乾淨 watch URL，標題使用文章名稱。其餘正文、影片 ID／位置與既有 metadata 保留。tracked legacy 同步一行變更；公開 manifest／快照沒有變更。實際播放器 HTTP 200，桌面與 390px 手機在編輯器／私人預覽正常顯示，載入後筆記 revision 不變。
