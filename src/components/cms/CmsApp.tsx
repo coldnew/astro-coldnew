@@ -53,6 +53,7 @@ import { PublicationPanel } from './PublicationPanel';
 import { ImageUploadContext, PagePathContext } from './page-context';
 import { ServerSettings } from './ServerSettings';
 import type { SourceEditorHandle } from './source-editor';
+import { KnowledgeVideo } from './VideoBlock';
 import { WorkspaceContextMenu } from './WorkspaceContextMenu';
 import { KnowledgeXPost } from './XPostBlock';
 import { writeXPostCard, type XPostSnapshot } from './x-post-model';
@@ -77,6 +78,7 @@ import {
   Minus,
   MoreHorizontal,
   PanelLeft,
+  Play,
   Plus,
   Quote,
   Search,
@@ -216,6 +218,7 @@ const PLUGINS = [
   Link.extend({ elements: { link: { render: EditableLink } } }),
   CmsImage,
   KnowledgeXPost,
+  KnowledgeVideo,
   BulletedList.extend({
     elements: { 'bulleted-list': { render: BulletedListItem } },
   }),
@@ -338,6 +341,13 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
     icon: <ImageIcon aria-hidden="true" size={18} />,
   },
   {
+    id: 'VideoEmbed',
+    title: '嵌入影片',
+    description: 'YouTube 影片',
+    keywords: ['video', 'youtube', 'iframe', 'embed', '影片'],
+    icon: <Play aria-hidden="true" size={18} />,
+  },
+  {
     id: 'Divider',
     title: 'Divider',
     description: 'Divide your blocks',
@@ -354,6 +364,7 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
 ];
 
 const OK_SNIPPETS = [
+  { label: '影片', value: '<VideoEmbed url="" title="YouTube 影片" />\n' },
   {
     label: 'Note',
     value: '> [!NOTE]\n> Write the note here.\n',
@@ -1282,36 +1293,35 @@ export function CmsApp() {
     }));
   }, [closeYooptaSlash]);
 
-  const openYooptaSlash = useCallback(
-    (target: HTMLElement) => {
-      requestAnimationFrame(() => {
-        const selection = window.getSelection();
-        const range =
-          selection && selection.rangeCount > 0
-            ? selection.getRangeAt(0)
-            : null;
-        const rangeRect = range?.getBoundingClientRect();
-        const fallbackRect =
-          target.closest('[contenteditable="true"]')?.getBoundingClientRect() ??
-          target.getBoundingClientRect();
-        const rect =
-          rangeRect && (rangeRect.width > 0 || rangeRect.height > 0)
-            ? rangeRect
-            : fallbackRect;
-        const menuWidth = 320;
+  const openYooptaSlash = useCallback((target: HTMLElement) => {
+    slashBlockRef.current =
+      target.closest<HTMLElement>('[data-yoopta-block-id]')?.dataset
+        .yooptaBlockId ?? null;
+    requestAnimationFrame(() => {
+      const selection = window.getSelection();
+      const range =
+        selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+      const rangeRect = range?.getBoundingClientRect();
+      const fallbackRect =
+        target.closest('[contenteditable="true"]')?.getBoundingClientRect() ??
+        target.getBoundingClientRect();
+      const rect =
+        rangeRect && (rangeRect.width > 0 || rangeRect.height > 0)
+          ? rangeRect
+          : fallbackRect;
+      const menuWidth = 320;
 
-        setYooptaSlash({
-          open: true,
-          search: '',
-          selected: 0,
-          x: Math.max(12, Math.min(rect.left, window.innerWidth - menuWidth)),
-          y: Math.min(rect.bottom + 8, window.innerHeight - 420),
-        });
-        syncYooptaSlashSearch();
+      setYooptaSlash({
+        open: true,
+        search: '',
+        selected: 0,
+        x: Math.max(12, Math.min(rect.left, window.innerWidth - menuWidth)),
+        y: Math.min(rect.bottom + 8, window.innerHeight - 420),
       });
-    },
-    [syncYooptaSlashSearch]
-  );
+      // Firefox may commit the slash after this frame; do not close the
+      // freshly opened menu by reading the pre-input DOM here.
+    });
+  }, []);
 
   const applyYooptaSlashItem = useCallback(
     (item: SlashCommandItem) => {

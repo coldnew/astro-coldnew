@@ -15,6 +15,7 @@ test('known static legacy iframes compile through VideoEmbed without rewriting t
 test.each([
   '<iframe src="https://example.com/" title="Other" />',
   '<iframe src={video} />',
+  '<div data-keep="yes">\n<iframe src="https://www.youtube.com/embed/NWnbgwFU1Xg" />\n</div>',
   '<iframe src="https://www.youtube.com/embed/NWnbgwFU1Xg" srcDoc="Keep" />',
   'import Custom from "./custom"\n\n<iframe src="https://www.youtube.com/embed/NWnbgwFU1Xg" />',
 ])('unknown attributes, dynamic values and ESM documents stay untouched: %s', (source) => {

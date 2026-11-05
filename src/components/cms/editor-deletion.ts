@@ -9,6 +9,7 @@ export const ATOMIC_BLOCKS = new Set([
   'Code',
   'KnowledgeSource',
   'XPostCard',
+  'VideoEmbed',
   'Divider',
   'Table',
 ]);
