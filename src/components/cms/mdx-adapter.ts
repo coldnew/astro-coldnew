@@ -20,6 +20,7 @@ import {
 } from './image-model';
 import { LIST_TYPES, listNodes, projectList } from './list-adapter';
 import { readVideoEmbed, writeVideoEmbed } from './video-model';
+import { readXPostGrid } from './x-post-grid-model';
 import { readXPostCard } from './x-post-model';
 
 function printKnowledge(nodes: RootContent[]) {
@@ -194,6 +195,15 @@ function project(
       root: element('video-embed', [{ text: '' }], {
         ...video,
         nodeType: 'void',
+      }),
+    };
+  const group = allowJsx ? readXPostGrid(node, raw) : undefined;
+  if (group)
+    return {
+      type: 'XPostGrid',
+      root: element('x-post-grid', [{ text: '' }], {
+        nodeType: 'void',
+        ...group,
       }),
     };
   const post = allowJsx ? readXPostCard(node) : undefined;
@@ -471,7 +481,8 @@ function printBlock(
   const root = block.value[0] as SlateElement;
   if (!root) throw new Error('Block has no content');
   if (block.type === 'VideoEmbed') return writeVideoEmbed(root.props as any);
-  if (block.type === 'XPostCard') return String(root.props?.source ?? '');
+  if (block.type === 'XPostCard' || block.type === 'XPostGrid')
+    return String(root.props?.source ?? '');
   if (block.type === 'Image') return writeImage(root.props ?? {}, format);
   if (block.type === 'ImageGallery') return writeImageGallery(root, format);
   if (block.type === 'KnowledgeSource') return String(root.props?.source ?? '');

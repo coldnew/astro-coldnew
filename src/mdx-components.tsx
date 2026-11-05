@@ -22,6 +22,7 @@ import {
 import { VideoEmbed } from './components/VideoEmbed';
 import { Wrapper } from './components/Wrapper';
 import { XPostCard } from './components/XPostCard';
+import { XPostGrid } from './components/XPostGrid';
 
 function DocsCategory({
   title: _title,
@@ -63,6 +64,7 @@ function Link(props: AnchorHTMLAttributes<HTMLAnchorElement>) {
 const defaultMdxComponents: MDXComponents = {
   // Custom components
   XPostCard,
+  XPostGrid,
   VideoEmbed,
   Card,
   Cards,

@@ -2,6 +2,7 @@ import Blockquote from '@yoopta/blockquote';
 import Divider from '@yoopta/divider';
 import YooptaEditor, {
   createYooptaEditor,
+  type SlateElement,
   type YooptaContentValue,
 } from '@yoopta/editor';
 import { markdown as yooptaMarkdown } from '@yoopta/exports';
@@ -55,7 +56,7 @@ import { ServerSettings } from './ServerSettings';
 import type { SourceEditorHandle } from './source-editor';
 import { KnowledgeVideo } from './VideoBlock';
 import { WorkspaceContextMenu } from './WorkspaceContextMenu';
-import { KnowledgeXPost } from './XPostBlock';
+import { KnowledgeXPost, KnowledgeXPostGrid } from './XPostBlock';
 import { writeXPostCard, type XPostSnapshot } from './x-post-model';
 import '@yoopta/themes-shadcn/variables.css';
 import { FloatingToolbar } from '@yoopta/ui';
@@ -218,6 +219,7 @@ const PLUGINS = [
   Link.extend({ elements: { link: { render: EditableLink } } }),
   CmsImage,
   KnowledgeXPost,
+  KnowledgeXPostGrid,
   KnowledgeVideo,
   BulletedList.extend({
     elements: { 'bulleted-list': { render: BulletedListItem } },
@@ -1670,6 +1672,73 @@ export function CmsApp() {
     event.currentTarget.value = '';
     handleImageFiles(images);
   };
+
+  useEffect(() => {
+    const layout = (event: Event) => {
+      const { blockId, action } = (event as CustomEvent).detail || {};
+      if (
+        mode !== 'visual' ||
+        !mdxSession.current ||
+        visualInvalid.current ||
+        conflict
+      )
+        return;
+      const blocks = Object.values(editor.getEditorValue()).sort(
+        (a, b) => a.meta.order - b.meta.order
+      );
+      const index = blocks.findIndex((block) => block.id === blockId);
+      const first = blocks[index];
+      if (!first) return;
+      let targets = [first],
+        source = '';
+      if (action === 'pair' && first.type === 'XPostCard') {
+        const next = blocks[index + 1];
+        if (next?.type !== 'XPostCard') {
+          setError(
+            '下一個區塊不是貼文卡片。請先將兩張卡片移到一起，再選擇並排。'
+          );
+          return;
+        }
+        targets = [first, next];
+        source = `<XPostGrid>\n\n${targets.map((block) => (block.value[0] as SlateElement).props?.source).join('\n\n')}\n\n</XPostGrid>`;
+      } else if (action === 'split' && first.type === 'XPostGrid') {
+        source = ((first.value[0] as SlateElement).props?.cards as any[])
+          .map((card) => card.source)
+          .join('\n\n');
+      } else return;
+      const addition = loadMdx(source, 'mdx');
+      for (const [id, original] of addition.session.originals)
+        mdxSession.current.originals.set(id, {
+          ...original,
+          prefix: '\n\n',
+          order: -2,
+        });
+      syncingEditor.current = true;
+      try {
+        editor.batchOperations(() => {
+          for (const block of targets)
+            editor.deleteBlock({ blockId: block.id });
+          Object.values(addition.value)
+            .sort((a, b) => a.meta.order - b.meta.order)
+            .forEach((block, offset) => {
+              editor.insertBlock(block.type, {
+                at: first.meta.order + offset,
+                blockData: { id: block.id, value: block.value },
+              });
+            });
+        });
+        updateMarkdown(
+          saveMdx(editor.getEditorValue(), mdxSession.current, (blocks) =>
+            yooptaMarkdown.serialize(editor, blocks)
+          )
+        );
+      } finally {
+        syncingEditor.current = false;
+      }
+    };
+    document.addEventListener('cms:x-post-layout', layout);
+    return () => document.removeEventListener('cms:x-post-layout', layout);
+  });
 
   const openScopedAi = (scope: {
     blockId: string;

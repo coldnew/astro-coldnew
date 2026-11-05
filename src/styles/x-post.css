@@ -36,3 +36,9 @@
 .cms-x-post-align button[aria-pressed="true"] { background: #edf3fa; border-color: #9cb7d9; color: #315c8a; }
 .cms-x-post-layout-panel select { width: 100%; padding: 7px; border: 1px solid #e5e5e2; border-radius: 4px; background: #fff; color: inherit; font: inherit; }
 @media (max-width: 640px) { .cms-x-post-layout-panel select { font-size: 16px; } }
+
+.x-post-grid-container { container-type: inline-size; min-width: 0; margin-block: 16px; }
+.x-post-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.x-post-grid > * { min-width: 0; }
+.x-post-grid .x-post-card { width: 100%; max-width: 100%; margin: 0; box-sizing: border-box; }
+@container (min-width: 620px) { .x-post-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
