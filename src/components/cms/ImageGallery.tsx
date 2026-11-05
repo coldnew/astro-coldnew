@@ -13,23 +13,27 @@ export const ImageGallery = new YooptaPlugin<{
       asRoot: true,
       children: ['image-cell'],
       render: ({ attributes, children, element }) => (
-        <div
-          {...attributes}
-          className="cms-image-gallery"
-          style={{
-            gridTemplateColumns: `repeat(${element.props?.columns || 1}, minmax(0, 1fr))`,
-          }}
-        >
-          {children}
+        <div {...attributes} className="note-image-grid-shell">
+          <div
+            className="cms-image-gallery note-image-grid"
+            style={{
+              gridTemplateColumns: `repeat(${element.props?.columns || 1}, minmax(0, 1fr))`,
+            }}
+          >
+            {children}
+          </div>
         </div>
       ),
     },
     'image-cell': {
       children: ['image'],
       render: ({ attributes, children, element }) => (
-        <div {...attributes} className="cms-image-cell">
+        <div {...attributes} className="cms-image-cell note-image-cell">
           {element.props?.label && (
-            <div contentEditable={false} className="cms-image-cell-label">
+            <div
+              contentEditable={false}
+              className="cms-image-cell-label note-image-cell-title"
+            >
               {element.props.label}
             </div>
           )}

@@ -9,6 +9,7 @@ import {
   CodeBlockTabsList,
   CodeBlockTabsTrigger,
 } from './components/CodeBlockTabs';
+import { ImageGrid, ImageGridItem } from './components/ImageGrid';
 import { Installation } from './components/Installation';
 import { NoteImage } from './components/NoteImage';
 import {
@@ -70,6 +71,8 @@ const defaultMdxComponents: MDXComponents = {
   DocsCategory,
   Installation,
   NoteImage,
+  ImageGrid,
+  ImageGridItem,
   Callout,
   Wrapper,
   Tab,

@@ -111,23 +111,32 @@ export function readImageGallery(node: any, raw: string, allowJsx: boolean) {
   if (
     !allowJsx ||
     node.type !== 'mdxJsxFlowElement' ||
-    node.name !== 'div' ||
-    node.children.length < 2
+    !['div', 'ImageGrid'].includes(node.name) ||
+    node.children.length < (node.name === 'ImageGrid' ? 1 : 2)
   )
     return null;
-  if (
-    node.attributes.some(
-      (attribute: any) =>
-        attribute.type !== 'mdxJsxAttribute' ||
-        attribute.name !== 'className' ||
-        typeof attribute.value !== 'string'
-    )
-  )
-    return null;
-  const className =
-    node.attributes.find((attribute: any) => attribute.name === 'className')
-      ?.value || '';
-  if (!className.split(/\s+/).includes('grid')) return null;
+  const component = node.name === 'ImageGrid';
+  let columns = 2;
+  let className = '';
+  for (const attribute of node.attributes) {
+    if (attribute.type !== 'mdxJsxAttribute') return null;
+    if (component) {
+      if (attribute.name !== 'columns') return null;
+      const value =
+        typeof attribute.value === 'string'
+          ? attribute.value
+          : attribute.value?.type === 'mdxJsxAttributeValueExpression'
+            ? attribute.value.value.trim()
+            : '';
+      if (!/^[1-4]$/.test(value)) return null;
+      columns = Number(value);
+    } else {
+      if (attribute.name !== 'className' || typeof attribute.value !== 'string')
+        return null;
+      className = attribute.value;
+    }
+  }
+  if (!component && !className.split(/\s+/).includes('grid')) return null;
   const slots: { start: number; end: number; props: Record<string, any> }[] =
     [];
   const cells: { label: string; images: Record<string, any>[] }[] = [];
@@ -143,11 +152,19 @@ export function readImageGallery(node: any, raw: string, allowJsx: boolean) {
   for (const cell of node.children) {
     if (
       cell.type !== 'mdxJsxFlowElement' ||
-      cell.name !== 'div' ||
-      cell.attributes.length
+      cell.name !== (component ? 'ImageGridItem' : 'div') ||
+      cell.attributes.some(
+        (attribute: any) =>
+          !component ||
+          attribute.type !== 'mdxJsxAttribute' ||
+          attribute.name !== 'title' ||
+          typeof attribute.value !== 'string'
+      )
     )
       return null;
-    const labels: string[] = [],
+    const labels: string[] = component
+        ? cell.attributes.map((attribute: any) => attribute.value)
+        : [],
       images: Record<string, any>[] = [];
     for (const child of cell.children) {
       const props = readImage(child, true);
@@ -170,7 +187,11 @@ export function readImageGallery(node: any, raw: string, allowJsx: boolean) {
   }
   return {
     source: raw,
-    columns: /(?:^|\s)(?:md:)?grid-cols-2(?:\s|$)/.test(className) ? 2 : 1,
+    columns: component
+      ? columns
+      : /(?:^|\s)(?:md:)?grid-cols-2(?:\s|$)/.test(className)
+        ? 2
+        : 1,
     slots,
     cells,
   };

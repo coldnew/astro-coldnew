@@ -31,6 +31,11 @@ import { registerSourceEditor, type SourceEditorHandle } from './source-editor';
 const completions = [
   snippetCompletion(
     // biome-ignore lint/suspicious/noTemplateCurlyInString: CodeMirror snippet placeholders are literal syntax.
+    '<ImageGrid columns="2">\n  <ImageGridItem title="${左圖標題}">\n\n![${左圖說明}](${左圖網址})\n\n  </ImageGridItem>\n  <ImageGridItem title="${右圖標題}">\n\n![${右圖說明}](${右圖網址})\n\n  </ImageGridItem>\n</ImageGrid>',
+    { label: 'ImageGrid', type: 'class', detail: '可在手機堆疊的圖片並排' }
+  ),
+  snippetCompletion(
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: CodeMirror snippet placeholders are literal syntax.
     '<Callout type="${info}" title="${標題}">\n\n${內容}\n\n</Callout>',
     { label: 'Callout', type: 'class', detail: '提示區塊' }
   ),

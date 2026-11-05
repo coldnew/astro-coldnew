@@ -75,3 +75,31 @@ just setting up my twttr
 ```
 
 卡片不執行上游 HTML／script、不依賴第三方 widget；發布快照保存本文，因此靜態匯出與私人編輯可讀到相同內容。
+
+## 圖片並排
+
+使用全域 `ImageGrid` 與 `ImageGridItem`，不必 import 或記住 Tailwind／Bootstrap 排版 class。內部保留一般 Markdown 圖片，也可放 `NoteImage` 以使用 caption／width／align。
+
+```mdx
+<ImageGrid columns="2">
+
+  <ImageGridItem title="麵包板連線">
+
+![麵包板連線](./images/breadboard.png)
+
+  </ImageGridItem>
+
+  <ImageGridItem title="電路連接">
+
+<NoteImage src="./images/schematic.png" alt="電路圖" caption="完整電路" />
+
+  </ImageGridItem>
+
+</ImageGrid>
+```
+
+`columns` 預設為 2，可用 1–4 的字串或數字；可用寬度不超過 600px 時改成單欄，圖片維持原比例。標題不是章節 heading，不會污染目錄。左右順序即為手機上下順序。
+
+Yoopta 將靜態 `ImageGrid` 投影成圖片群組，圖片可使用現有替換、caption、尺寸與 undo／redo；修改單張圖片時，只改那個原始碼位置，其他圖片、標題、JSX props 都保留。動態 columns／title、任意未知子內容仍保留完整 MDX 原文，不會猜測或刪除。完整新增／移除欄位可由 MDX 原始碼與片段補全操作。
+
+本輪遷移 GPIO 文章的兩張線路圖；其餘程式碼左右對照仍保留原本結構。既有 div 圖片群組依舊可讀，不會在載入時自動遷移。

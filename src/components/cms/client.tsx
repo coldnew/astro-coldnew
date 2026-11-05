@@ -1,3 +1,4 @@
+import '../../styles/image-grid.css';
 import { createRoot } from 'react-dom/client';
 import '../../styles/cms.css';
 import '../../styles/reading.css';

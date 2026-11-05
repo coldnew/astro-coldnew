@@ -421,10 +421,13 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 ## 圖片並排 MDX 元件
 
-- [ ] 94 盤點實際文章中的並排圖片，設計 ImageGrid／ImageGridItem，保留標題、圖片順序、附件與 RWD。
-- [ ] 95 共用私人／靜態呈現與 Yoopta 圖片群組 adapter，未知動態結構仍保留來源。
-- [ ] 96 更新 GPIO 文章的 MDX 及相同的已發布快照，只遷移指定排版，不夾帶私人變更；補上範例與元件補全。
+- [x] 94 盤點實際文章中的並排圖片，設計 ImageGrid／ImageGridItem，保留標題、圖片順序、附件與 RWD。
+- [x] 95 共用私人／靜態呈現與 Yoopta 圖片群組 adapter，未知動態結構仍保留來源。
+- [x] 96 更新 GPIO 文章的 MDX 及相同的已發布快照，只遷移指定排版，不夾帶私人變更；補上範例與元件補全。
 - [ ] 97 驗證圖片編輯往返、桌面／手機、私人預覽與靜態發布，逐步提交。
 
 - 90–93：CodeMirror 6 已取代 MDX 原始碼 textarea；採現成 Markdown／JSX 語言、搜尋取代、歷史、縮排、片段補全與 lint UI，檢查使用既有 MDX 3 parser。介面保留原始字串與 CRLF，切頁／外部載入隔離歷史，不執行本文程式碼。目錄使用原始碼 offset 與 CodeMirror 選取的換行換算；圖片／格式插入及自製右鍵均走 CodeMirror transaction。補回 page: 文件連結 href，避免連結 renderer 的網址過濾破壞既有頁面連結。
 - 驗收：Chromium／Firefox 的 verify:source 通過 ESM／JSX／動態 props 原文保存、編輯 undo／redo、搜尋取代、元件片段、Tab／Shift+Tab、無效 MDX 恢復、目錄、右鍵刪除／undo、手機邊界、切頁歷史及 CRLF 編輯與定位。既有 CMS 27 個 RWD 情境、AI、Firefox／Chromium 右鍵、貼文／目錄及隔離 Astro 發布通過；127 個原單元測試通過，含本輪圖片元件後為 130。Astro check 0 errors／0 warnings（7 hints）。選型比較見 docs/mdx-source-editor.md。
+
+- 94–96：盤點所有目前私人 MDX，唯一含多張圖片的靜態並排群組位於 GPIO 文章（兩張線路圖）；其他 row／grid 是程式碼或連結對照。新增全域 ImageGrid／ImageGridItem，沿用 Markdown 圖片／NoteImage 與附件處理，容器寬度 600px 以下單欄。共用私人預覽／靜態 Blog CSS，Yoopta 圖片群組 adapter 支援靜態欄數、標題及單一圖片 slot 修改；動態或未知內容保持來源。
+- GPIO 遷移前逐字確認 canonical workspace 正文與目前公開快照相同，才透過既有 revision 儲存／發布 API 建立新本機快照，保留舊快照。只改排版 wrapper，圖片 Markdown、附件、metadata 與公開網址保持；tracked src/content/blog 的同篇 MDX 同步更新。沒有遠端部署，沒有把其他私人草稿帶進快照。純遷移函式驗證 idempotence、未知結構保留與單圖 slot 修改；130 個單元測試通過。
