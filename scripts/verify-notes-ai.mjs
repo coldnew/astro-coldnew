@@ -137,6 +137,18 @@ try {
     .click();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
+  const panel = page.getByRole('region', { name: 'AI 助手', exact: true });
+  assert.equal(
+    await panel.evaluate((el) => getComputedStyle(el).position),
+    'fixed'
+  );
+  await page
+    .getByLabel('AI 指令', { exact: true })
+    .fill('保留技術細節與所有網址');
+  await page
+    .getByRole('group', { name: '快捷寫作任務' })
+    .getByRole('button', { name: '整理文字', exact: true })
+    .click();
   await page.getByRole('button', { name: '產生草稿', exact: true }).click();
   await page.getByLabel('建議草稿', { exact: true }).waitFor();
   assert.equal(
@@ -145,6 +157,14 @@ try {
     'generation must not save'
   );
   assert.equal(requests.at(-1).key, 'Bearer private-test-key');
+  assert(
+    requests.at(-1).body.messages[1].content.includes('保留技術細節與所有網址')
+  );
+  await page.getByRole('button', { name: '捨棄草稿', exact: true }).click();
+  assert.equal((await read()).revision, initial.revision);
+  await page.getByRole('button', { name: '產生草稿', exact: true }).click();
+  await page.getByLabel('建議草稿', { exact: true }).waitFor();
+
   assert(requests.at(-1).body.messages[1].content.includes(source.trim()));
   await page.screenshot({ path: 'agent-screenshots/ai-draft-desktop.png' });
   await page.getByRole('button', { name: '加入筆記末尾', exact: true }).click();
