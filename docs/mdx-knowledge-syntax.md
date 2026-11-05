@@ -61,3 +61,17 @@ Inline link 與 reference link 都投影為 Yoopta Link；參照連結額外保�
 AI 結果先留在瀏覽器草稿，不會自動寫入／發布。選取快照保存 block ID、Slate range、原始文字與整頁內容版本；右鍵與浮動工具列只送出該範圍。套用時比對最新序列化內容、目前版本與選取字串，避免游標移動或非同步結果覆寫新內容。局部文字取代使用 Slate 的 withoutNormalizing 與 insertText，區塊插入才使用 Yoopta batchOperations；兩者沿用原生歷史。
 
 插入的純文字先經 MDX escaping；直接修改 rich text 時，序列化也會保護行首 import／export，避免一般段落意外成為 MDX module。使用者明確編寫的 raw MDX／imports 區塊仍保留原文。跨區塊 range、圖片、程式碼、未知元件只提供新增結果，不做破壞性正文取代。
+
+## X 貼文快照
+
+`XPostCard` 是全域 MDX 元件，不必逐篇 import。靜態字串屬性為 `author`、`handle`（含 @）、`timestamp`、`sourceUrl`（https 的 X／Twitter status URL）、`fetchedAt`（ISO 抓取時間），子內容為抓取的原文。Yoopta 將這個受限契約投影成唯讀貼文卡片，可重複、刪除及 undo／redo；未修改時保留來源。動態屬性或複雜子元件保留 MDX 來源，避免遺失內容。AI 整理另外插入在卡片下方，不混入原文。
+
+```mdx
+<XPostCard author="jack" handle="@jack" timestamp="2006-03-21" sourceUrl="https://x.com/jack/status/20" fetchedAt="2026-11-05T00:00:00.000Z">
+
+just setting up my twttr
+
+</XPostCard>
+```
+
+卡片不執行上游 HTML／script、不依賴第三方 widget；發布快照保存本文，因此靜態匯出與私人編輯可讀到相同內容。

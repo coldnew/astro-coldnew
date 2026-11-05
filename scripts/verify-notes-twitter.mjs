@@ -1,0 +1,316 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { pathToFileURL } from 'node:url';
+import { chromium } from 'playwright';
+
+const root = await realpath(
+  await mkdtemp(path.join(os.tmpdir(), 'notes-twitter-'))
+);
+let server, browser;
+const requests = [];
+try {
+  await mkdir(path.join(root, 'pages'), { recursive: true });
+  const bootstrap = path.join(root, 'bootstrap.mjs');
+  await writeFile(
+    bootstrap,
+    `const original=globalThis.fetch;globalThis.fetch=async(input,options={})=>{const url=new URL(input instanceof Request?input.url:String(input));if(url.origin==='https://publish.x.com'){const source=new URL(url.searchParams.get('url'));const id=source.pathname.split('/').at(-1);process.send?.({type:'tweet',url:String(url)});if(id==='404')return new Response('gone',{status:404});return new Response(JSON.stringify({author_name:'Fetched Author',author_url:'https://x.com/fetched_author',html:'<blockquote class="twitter-tweet"><p>Original &amp; fetched post<br>Second &lt;unsafe&gt; {literal}</p>— Author <a href="https://x.com/fetched_author/status/'+id+'">March 21, 2006</a></blockquote>'}));}if(url.origin==='https://model.example'){process.send?.({type:'model',body:JSON.parse(options.body)});return new Response(JSON.stringify({choices:[{message:{content:'AI_IMPORT_SUMMARY'}}]}));}return original(input,options);};await import(${JSON.stringify(pathToFileURL(path.resolve('scripts/notes-server.ts')).href)});`
+  );
+  const finder = createServer();
+  await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
+  const port = finder.address().port;
+  await new Promise((resolve) => finder.close(resolve));
+  const origin = `http://127.0.0.1:${port}`;
+  const env = {
+    WORKSPACE_DIR: root,
+    PUBLICATION_DIR: path.join(root, 'publications'),
+    GENERATED_CONTENT_DIR: path.join(root, 'generated/content'),
+    BLOG_OUT_DIR: path.join(root, 'site'),
+    NOTES_HOST: '127.0.0.1',
+    NOTES_PORT: String(port),
+  };
+  server = spawn(process.execPath, ['--import', 'tsx', bootstrap], {
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+  });
+  server.on('message', (message) => requests.push(message));
+  let logs = '';
+  server.stderr.on('data', (chunk) => (logs += chunk));
+  for (let i = 0; ; i++) {
+    try {
+      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
+    } catch {}
+    if (i > 160) throw new Error(logs);
+    await delay(100);
+  }
+  const api = async (route, body) => {
+    const response = await fetch(`${origin}/api/workspace/${route}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+    assert(response.ok, await response.clone().text());
+    return response.json();
+  };
+  const source =
+    '## Overview\n\nPRIVATE_SIBLING_MARKER\n\n### Details\n\n' +
+    Array.from({ length: 30 }, (_, i) => `Paragraph ${i}.\n`).join('\n') +
+    '\n## End\n\nLast paragraph.\n\n#### Source-only heading\n\n```md\n# Not a real heading\n```\n';
+  const initial = (
+    await api('page', {
+      path: 'twitter-fixture.mdx',
+      frontmatter: {
+        title: 'Twitter and document outline',
+        workspaceId: 'blog',
+      },
+      markdown: source,
+    })
+  ).post;
+  const read = async () => (await api('page?path=twitter-fixture.mdx')).post;
+  const saved = async (predicate) => {
+    for (let i = 0; ; i++) {
+      const note = await read();
+      if (predicate(note.markdown)) return note;
+      if (i > 120)
+        throw new Error(`Save not observed: ${note.markdown.slice(-1500)}`);
+      await delay(100);
+    }
+  };
+  browser = await chromium.launch();
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 1000 },
+  });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(`${origin}/app?workspace=blog&path=twitter-fixture.mdx`);
+  const toc = page.getByRole('navigation', { name: '文件目錄', exact: true });
+  await toc.waitFor();
+  assert.deepEqual(await toc.locator(':scope > button').allTextContents(), [
+    'Overview',
+    'Details',
+    'End',
+    'Source-only heading',
+  ]);
+  assert.equal(
+    await toc
+      .getByRole('button', { name: 'Not a real heading', exact: true })
+      .count(),
+    0
+  );
+  await toc.getByRole('button', { name: 'End', exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector('.cms-outline-nav [aria-current]')?.textContent ===
+      'End'
+  );
+  assert(
+    (await toc.boundingBox()).y < 150,
+    'Outline stays fixed while the document scrolls'
+  );
+  await toc
+    .getByRole('button', { name: 'Source-only heading', exact: true })
+    .click();
+  const mdx = page.getByLabel('MDX 原始碼', { exact: true });
+  await mdx.waitFor();
+  await page.waitForFunction(
+    (offset) =>
+      document.querySelector('textarea[aria-label="MDX 原始碼"]')
+        ?.selectionStart === offset,
+    initial.markdown.indexOf('#### Source-only heading')
+  );
+  await page.getByRole('button', { name: '視覺編輯', exact: true }).click();
+  assert.equal(
+    (await read()).revision,
+    initial.revision,
+    'Outline navigation must not rewrite the note'
+  );
+  const endHeading = page
+    .locator('[data-element-type="heading-two"]')
+    .filter({ hasText: 'End' });
+  await endHeading.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' updated');
+  await toc.getByRole('button', { name: 'End updated', exact: true }).waitFor();
+  await saved((body) => body.includes('## End updated'));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: '文件目錄', exact: true }).click();
+  await toc.waitFor();
+  assert((await toc.boundingBox()).x >= 0);
+  await toc.getByRole('button', { name: 'Overview', exact: true }).click();
+  await toc.waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const openTwitter = async () => {
+    await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
+    await page.getByLabel('寫作任務', { exact: true }).selectOption('twitter');
+  };
+  await openTwitter();
+  const input = page.getByRole('textbox', {
+    name: 'X／Twitter 貼文網址',
+    exact: true,
+  });
+  await input.fill('https://x.com/fetched_author/status/404');
+  await page.getByRole('button', { name: '擷取貼文', exact: true }).click();
+  await page.getByRole('alert').filter({ hasText: '無法公開讀取' }).waitFor();
+  const prior = await read();
+  await input.fill('https://twitter.com/fetched_author/status/20?s=20');
+  await page.getByRole('button', { name: '擷取貼文', exact: true }).click();
+  await page.locator('.notes-twitter-preview .x-post-card').waitFor();
+  assert.equal(
+    (await read()).revision,
+    prior.revision,
+    'Fetching must not save'
+  );
+  assert(
+    (
+      await page.locator('.notes-twitter-preview .x-post-card').innerText()
+    ).includes('Original & fetched post')
+  );
+  await page
+    .getByRole('button', { name: '插入 X 貼文卡片', exact: true })
+    .click();
+  await saved((body) => body.includes('<XPostCard'));
+  await page.locator('[data-knowledge="x-post"] .x-post-card').waitFor();
+  await page.locator('[data-element-type="paragraph"]').first().click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await saved((body) => !body.includes('<XPostCard'));
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await saved((body) => body.includes('<XPostCard'));
+  const inserted = await read();
+  await page.reload();
+  await page.locator('[data-knowledge="x-post"] .x-post-card').waitFor();
+  await delay(1100);
+  assert.equal((await read()).revision, inserted.revision);
+  const settings = await api('settings');
+  await api('settings', {
+    ...settings,
+    enabled: true,
+    model: 'fixture',
+    endpoint: 'https://model.example/v1/chat/completions',
+    apiKey: 'PRIVATE_TWITTER_TEST_KEY',
+  });
+  await openTwitter();
+  await page.getByLabel(/同時請 AI 整理重點/).check();
+  await page
+    .getByRole('textbox', { name: 'X／Twitter 貼文網址', exact: true })
+    .fill('https://x.com/fetched_author/status/21');
+  await page.getByRole('button', { name: '擷取貼文', exact: true }).click();
+  await page.getByLabel('貼文 AI 整理', { exact: true }).waitFor();
+  assert.equal(
+    await page.getByLabel('貼文 AI 整理', { exact: true }).inputValue(),
+    'AI_IMPORT_SUMMARY'
+  );
+  assert(
+    !JSON.stringify(
+      requests.filter((request) => request.type === 'model')
+    ).includes('PRIVATE_SIBLING_MARKER')
+  );
+  await page
+    .getByRole('button', { name: '插入 X 貼文卡片', exact: true })
+    .click();
+  const final = await saved((body) =>
+    body.replaceAll('\\', '').includes('AI_IMPORT_SUMMARY')
+  );
+  assert.equal(await page.locator('[data-knowledge="x-post"]').count(), 2);
+  await toc.getByRole('button', { name: 'AI 整理', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
+  await page.getByLabel('寫作任務', { exact: true }).selectOption('twitter');
+  await page
+    .getByRole('textbox', { name: 'X／Twitter 貼文網址', exact: true })
+    .fill('https://x.com/fetched_author/status/22');
+  await page.getByRole('button', { name: '擷取貼文', exact: true }).click();
+  await page
+    .getByRole('button', { name: '插入 X 貼文卡片', exact: true })
+    .waitFor();
+  const paragraph = page
+    .locator('[data-element-type="paragraph"]')
+    .filter({ hasText: 'Last paragraph.' });
+  await paragraph.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' changed');
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll('button')).some(
+      (button) => button.textContent === '插入 X 貼文卡片' && button.disabled
+    )
+  );
+  await page.getByRole('button', { name: '關閉 AI 助手', exact: true }).click();
+  await saved((body) => body.includes('Last paragraph. changed'));
+  await mkdir('agent-screenshots', { recursive: true });
+  await page.screenshot({
+    path: 'agent-screenshots/twitter-outline-desktop.png',
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: '文件目錄', exact: true }).click();
+  await page.screenshot({
+    path: 'agent-screenshots/twitter-outline-mobile.png',
+  });
+  await page.keyboard.press('Escape');
+  assert.deepEqual(errors, []);
+  const current = await read();
+  await api('publish', {
+    path: current.path,
+    revision: current.revision,
+    publicationRevision: null,
+  });
+  const command = async (args) => {
+    const child = spawn(process.execPath, args, {
+      env: { ...process.env, ...env },
+      stdio: 'pipe',
+    });
+    let output = '';
+    child.stdout.on(
+      'data',
+      (chunk) => (output = (output + chunk).slice(-5000))
+    );
+    child.stderr.on(
+      'data',
+      (chunk) => (output = (output + chunk).slice(-5000))
+    );
+    assert.equal(
+      await new Promise((resolve) => child.on('exit', resolve)),
+      0,
+      output
+    );
+  };
+  await command(['scripts/export-blog.mjs']);
+  await command(['node_modules/astro/bin/astro.mjs', 'build']);
+  const html = await readFile(
+    path.join(root, 'site/blog/twitter-and-document-outline/index.html'),
+    'utf8'
+  );
+  assert(
+    html.includes('x-post-card') &&
+      html.includes('Fetched Author') &&
+      html.includes('AI_IMPORT_SUMMARY')
+  );
+  assert(
+    !html.includes('PRIVATE_TWITTER_TEST_KEY') &&
+      !html.includes('<unsafe>') &&
+      !html.includes('platform.twitter.com/widgets.js')
+  );
+  assert(final.markdown.includes('fetchedAt='));
+  console.log(
+    'Twitter import and outline: public fetch tool, original/AI separation, acceptance, undo/redo, stale guard, reload, live headings, source jump, mobile and isolated static build passed.'
+  );
+} catch (error) {
+  if (browser) {
+    const page = browser.contexts()[0]?.pages()[0];
+    if (page)
+      console.log((await page.locator('body').innerText()).slice(-4500));
+  }
+  throw error;
+} finally {
+  await browser?.close();
+  server?.kill('SIGTERM');
+  await rm(root, { recursive: true, force: true });
+}

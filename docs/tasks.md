@@ -383,8 +383,12 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 80 參考 stock 的 XPostCard，確立貼文快照與 MDX 契約；新增即時文件目錄，標題層級／目前章節／跳轉與手機操作。
 - [x] 81 伺服器依 X／Twitter 網址取得公開貼文，處理網址限制、上游錯誤、取消與逾時；原文與 AI 整理分開。
 - [x] 82 實作共用 XPostCard 與 Yoopta 區塊，AI 助手支援擷取／預覽／明確插入，保存來源與抓取時間供靜態發布。
-- [ ] 83 驗證實際抓取、隔離供應商、MDX 往返、編輯／公開呈現及 TOC 的即時更新／RWD，完成文件並逐步提交。
+- [x] 83 驗證實際抓取、隔離供應商、MDX 往返、編輯／公開呈現及 TOC 的即時更新／RWD，完成文件並逐步提交。
 
 參考：/Users/coldnew/Workspace/stock/src/components/report/XPostCard.astro（僅讀取，不修改 stock）。保留作者、帳號、時間、來源及內容的靜態卡，沒有第三方 widget 也能閱讀。上游 HTML 不直接插入 MDX；只接受可驗證的貼文網址與已解析欄位，不能把 AI 推測當原文。抓取不修改筆記，接受後才儲存，發布仍以明確快照為界。
 
 - 80／82：新增 MDX AST 即時目錄，依標題層級縮排、追蹤 caret／捲動章節，桌面右側固定、手機按鈕展開；來源標題會切到 MDX 定位。修正 Yoopta 在隱藏模式仍自動聚焦導致來源游標被重設。XPostCard 在 Yoopta／私人預覽／靜態 Blog 共用卡片，AI 助手支援網址帶入、伺服器抓取、選用 AI 整理、預覽接受、版本失效與 undo／redo；原文與整理分開，保留來源及抓取時間。
+
+- 81／83 驗收：124 個單元測試通過；新 verify:twitter 接入 verify:notes／CI，以假 oEmbed／模型驗證錯誤、原文與整理分離、私人相鄰正文未送出、接受前不寫入、原生卡片、undo／redo、reload、版本失效、標題即時更新、忽略程式碼標題、來源定位及手機收合；明確發布後另建隔離 Astro 網站，確認卡片／AI 文字存在、特殊字元正確、沒有金鑰或第三方 widgets.js。修正測試暫存目錄在 macOS 的 /var 與 /private/var 別名，避免編譯已生成的 module；不是修改抓取原文。
+- 既有 CMS 的 27 個 RWD 情境、AI 局部編輯、列表、圖片、Firefox／Chromium 全工作區右鍵回歸通過。Astro check 0 errors／0 warnings（7 個既有 hints）；lint／format 通過（既有 warnings）。正式 Blog 124 頁建置及 verify:release 通過，沒有遠端部署或真實模型付費請求。
+- 使用實際 Node 24 服務、經 10.147.20.143:4324 呼叫官方上游取得 jack/status/20，成功讀到作者與原文；沒有自動寫入私人筆記。實際既有筆記的 11 個章節可顯示於目錄，載入 revision 不變、瀏覽器無 pageerror。服務監聽 0.0.0.0:4324。桌面／手機截圖位於忽略的 agent-screenshots/twitter-outline-desktop.png、twitter-outline-mobile.png。

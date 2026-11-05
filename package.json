@@ -27,11 +27,12 @@
     "notes:build": "vite build --config vite.notes.config.ts",
     "notes:start": "tsx scripts/notes-server.ts",
     "notes": "npm run notes:build && npm run notes:start",
-    "verify:notes": "npm run verify:cms && node scripts/verify-notes-images.mjs && node scripts/verify-notes-publication.mjs && node scripts/verify-notes-ai.mjs && node scripts/verify-notes-lists.mjs && node scripts/verify-notes-context.mjs",
+    "verify:notes": "npm run verify:cms && node scripts/verify-notes-images.mjs && node scripts/verify-notes-publication.mjs && node scripts/verify-notes-ai.mjs && node scripts/verify-notes-lists.mjs && node scripts/verify-notes-context.mjs && node scripts/verify-notes-twitter.mjs",
     "verify:images": "npm run notes:build && node scripts/verify-notes-images.mjs",
     "verify:ai": "npm run notes:build && node scripts/verify-notes-ai.mjs",
     "verify:lists": "npm run notes:build && node scripts/verify-notes-lists.mjs",
-    "verify:context": "npm run notes:build && node scripts/verify-notes-context.mjs"
+    "verify:context": "npm run notes:build && node scripts/verify-notes-context.mjs",
+    "verify:twitter": "npm run notes:build && node scripts/verify-notes-twitter.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",

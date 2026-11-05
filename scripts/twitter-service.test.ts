@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { loadMdx, saveMdx } from '../src/components/cms/mdx-adapter';
 import {
+  findXPostUrl,
   normalizeXPostUrl,
   writeXPostCard,
 } from '../src/components/cms/x-post-model';
@@ -87,4 +88,13 @@ test('missing/protected posts and active HTML never become fabricated post conte
   expect(source).not.toContain('<Bad />');
   const projected = loadMdx(source);
   expect(Object.values(projected.value)[0].type).toBe('XPostCard');
+});
+
+test('URL extraction skips unrelated links and keeps a canonical selected post URL', () => {
+  expect(
+    findXPostUrl(
+      'See https://example.com and https://twitter.com/example/status/12345?s=20.'
+    )
+  ).toBe(url);
+  expect(findXPostUrl('https://x.com/example')).toBe('');
 });

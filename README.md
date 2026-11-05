@@ -159,3 +159,15 @@ Yoopta、私人 MDX 預覽與靜態 Blog 共用 `src/styles/reading.css` 的閱�
 Firefox 的一般右鍵已納入跨瀏覽器驗證。Firefox **Shift＋右鍵** 是瀏覽器保留的原生選單繞過方式，不會發出 contextmenu 事件，網站無法用 preventDefault 攔截；見 [MDN contextmenu 說明](https://developer.mozilla.org/en-US/docs/Web/API/Element/contextmenu_event)。不需要修改 Firefox 設定。
 
 `rtk npm run verify:context` 驗證 Chromium 與 Firefox 的區塊、連結、欄位、側欄、空白處、對話框與鍵盤操作。先以 `rtk proxy npx playwright install chromium firefox` 安裝測試瀏覽器；不使用或更改日常 Firefox profile。
+
+### 編輯時的文件目錄
+
+筆記右上角「文件目錄」列出 H1–H6，依層級縮排並標示目前章節；修改標題即時更新。寬螢幕（1440px 起）固定顯示在右側，窄螢幕由按鈕展開，點選後收合。視覺模式可跳到原生標題；H4–H6 等來源區塊會切到 MDX 並定位游標，原始碼模式亦可直接跳轉。程式碼中的 # 不會誤列入目錄。
+
+### 匯入 X／Twitter 貼文
+
+在 AI 助手的「寫作任務」選擇匯入 X／Twitter，貼上單篇 `/status/` 網址；目前範圍已有網址時會自動帶入。伺服器透過 [X 官方 oEmbed](https://docs.x.com/x-for-websites/oembed-api) 取得公開原文，可選擇再請已設定的 AI 整理重點。先預覽原文卡片及可編輯的 AI 整理，明確按插入後才寫入筆記；文件變更會禁止套用舊預覽。
+
+參考 stock 專案的 XPostCard，卡片保存作者、帳號、日期、來源、原文及抓取時間。Yoopta、私人預覽與靜態 Blog 共用呈現；發布後不需連線 X 或載入 widgets.js。原文可直接匯入，不必設定模型；AI 僅收到該貼文資料，不會附帶私人筆記。AI 整理失敗仍可保留原文卡片。
+
+目前支援可由官方 oEmbed 取得的公開貼文文字；私人、刪除、無法嵌入的貼文會顯示錯誤，不捏造內容。個人頁、X 長文章及媒體下載尚未支援。接受匯入仍不會自動發布。`rtk npm run verify:twitter` 使用隔離筆記、假上游與假模型驗證匯入、歷史、目錄及靜態發布，不需要金鑰。
