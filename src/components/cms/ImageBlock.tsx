@@ -2,8 +2,8 @@ import { type PluginElementRenderProps, useYooptaEditor } from '@yoopta/editor';
 import {
   ImageIcon,
   Maximize2,
-  MoreHorizontal,
   RefreshCw,
+  Settings2,
   Text,
   Trash2,
   X,
@@ -44,6 +44,7 @@ export function ImageBlock({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showCaption, setShowCaption] = useState(Boolean(props.caption));
+  const [sizeInput, setSizeInput] = useState('');
   const [draftWidth, setDraftWidth] = useState<number | null>(null);
   const [measuredWidth, setMeasuredWidth] = useState(100);
   const [fields, setFields] = useState({ src: '', alt: '', title: '' });
@@ -85,6 +86,14 @@ export function ImageBlock({
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => {
+    setSizeInput(props.width === undefined ? '' : String(props.width));
+  }, [props.width]);
+  const setWidth = (value: number) => {
+    setDraftWidth(null);
+    setSizeInput(String(value));
+    if (value !== props.width) update({ width: value });
+  };
   const replace = async (file: File) => {
     if (!upload || busy) return;
     setBusy(true);
@@ -102,6 +111,7 @@ export function ImageBlock({
     }
   };
   const openOptions = (button: HTMLButtonElement) => {
+    setSizeInput(String(props.width ?? measuredWidth));
     setFields({
       src: props.src || '',
       alt: props.alt || '',
@@ -110,7 +120,12 @@ export function ImageBlock({
     const rect = button.getBoundingClientRect();
     if (options.current) {
       options.current.style.left = `${Math.max(12, Math.min(rect.right - 300, window.innerWidth - 312))}px`;
-      options.current.style.top = `${Math.max(56, Math.min(rect.bottom + 6, window.innerHeight - 360))}px`;
+      const top = Math.max(
+        56,
+        Math.min(rect.bottom + 6, window.innerHeight - 500)
+      );
+      options.current.style.top = `${top}px`;
+      options.current.style.maxHeight = `${Math.max(120, window.innerHeight - top - 12)}px`;
     }
   };
   const resize = (side: number) => ({
@@ -288,12 +303,12 @@ export function ImageBlock({
               </button>
               <button
                 type="button"
-                title="圖片設定"
+                title="圖片排版與大小"
                 aria-label="圖片設定"
                 popoverTarget={menuId}
                 onClick={(event) => openOptions(event.currentTarget)}
               >
-                <MoreHorizontal size={17} aria-hidden="true" />
+                <Settings2 size={17} aria-hidden="true" />
               </button>
             </div>
             {advanced &&
@@ -372,51 +387,72 @@ export function ImageBlock({
               <X size={16} aria-hidden="true" />
             </button>
           </div>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              update({
-                src: fields.src.trim(),
-                alt: fields.alt,
-                title: fields.title,
-              });
-              options.current?.hidePopover();
-            }}
-          >
-            <label>
-              圖片網址
-              <input
-                aria-label="圖片網址"
-                value={fields.src}
-                onChange={(event) =>
-                  setFields({ ...fields, src: event.target.value })
-                }
-              />
-            </label>
-            <label>
-              替代文字
-              <input
-                aria-label="圖片替代文字"
-                value={fields.alt}
-                onChange={(event) =>
-                  setFields({ ...fields, alt: event.target.value })
-                }
-              />
-            </label>
-            <label>
-              提示文字
-              <input
-                aria-label="圖片提示文字"
-                value={fields.title}
-                onChange={(event) =>
-                  setFields({ ...fields, title: event.target.value })
-                }
-              />
-            </label>
-            <button type="submit">套用圖片設定</button>
-          </form>
           {advanced && (
             <div className="cms-image-layout">
+              <strong>排版與大小</strong>
+              <div
+                className="cms-image-alignment"
+                role="group"
+                aria-label="圖片對齊"
+              >
+                {['left', 'center', 'right'].map((value, index) => (
+                  <button
+                    type="button"
+                    key={value}
+                    aria-pressed={align === value}
+                    onClick={() => update({ align: value })}
+                  >
+                    {['靠左', '置中', '靠右'][index]}
+                  </button>
+                ))}
+              </div>
+              <div
+                className="cms-image-size-presets"
+                role="group"
+                aria-label="常用圖片寬度"
+              >
+                {[25, 50, 75, 100].map((value) => (
+                  <button
+                    type="button"
+                    key={value}
+                    aria-pressed={props.width === value}
+                    onClick={() => setWidth(value)}
+                  >
+                    {value}%
+                  </button>
+                ))}
+              </div>
+              <form
+                className="cms-image-custom-width"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const value = Number(sizeInput);
+                  if (
+                    !sizeInput.trim() ||
+                    !Number.isInteger(value) ||
+                    value < 10 ||
+                    value > 100
+                  )
+                    return;
+                  setWidth(value);
+                }}
+              >
+                <label>
+                  自訂寬度（%）
+                  <input
+                    type="number"
+                    aria-label="自訂圖片寬度百分比"
+                    placeholder="10–100"
+                    min="10"
+                    max="100"
+                    step="1"
+                    required
+                    value={sizeInput}
+                    onChange={(event) => setSizeInput(event.target.value)}
+                  />
+                </label>
+                <button type="submit">套用寬度</button>
+              </form>
               <button
                 type="button"
                 onClick={() => {
@@ -441,26 +477,61 @@ export function ImageBlock({
                 />
                 {props.width ?? measuredWidth}%
               </label>
-              <div>
-                {['left', 'center', 'right'].map((value, index) => (
-                  <button
-                    type="button"
-                    key={value}
-                    aria-pressed={align === value}
-                    onClick={() => update({ align: value })}
-                  >
-                    {['靠左', '置中', '靠右'][index]}
-                  </button>
-                ))}
-              </div>
               <button
                 type="button"
-                onClick={() => update({ width: undefined, align: 'center' })}
+                aria-pressed={props.width === undefined}
+                onClick={() => update({ width: undefined })}
               >
                 原始尺寸
               </button>
             </div>
           )}
+          <details className="cms-image-source-settings">
+            <summary>圖片來源與替代文字</summary>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                update({
+                  src: fields.src.trim(),
+                  alt: fields.alt,
+                  title: fields.title,
+                });
+                options.current?.hidePopover();
+              }}
+            >
+              <label>
+                圖片網址
+                <input
+                  aria-label="圖片網址"
+                  value={fields.src}
+                  onChange={(event) =>
+                    setFields({ ...fields, src: event.target.value })
+                  }
+                />
+              </label>
+              <label>
+                替代文字
+                <input
+                  aria-label="圖片替代文字"
+                  value={fields.alt}
+                  onChange={(event) =>
+                    setFields({ ...fields, alt: event.target.value })
+                  }
+                />
+              </label>
+              <label>
+                提示文字
+                <input
+                  aria-label="圖片提示文字"
+                  value={fields.title}
+                  onChange={(event) =>
+                    setFields({ ...fields, title: event.target.value })
+                  }
+                />
+              </label>
+              <button type="submit">套用圖片設定</button>
+            </form>
+          </details>
         </div>
         <dialog
           ref={viewer}

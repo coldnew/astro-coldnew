@@ -1433,3 +1433,13 @@
 @media (max-width: 640px) { .cms-block-floating-actions { display: none !important; } }
 
 .cms-selection-box-layer { pointer-events: none; }
+
+.cms-image-options .cms-image-layout { margin-top: 0; padding-top: 0; border-top: 0; }
+.cms-image-layout > strong { font-size: 12px; }
+.cms-image-layout .cms-image-alignment button, .cms-image-layout .cms-image-size-presets button { flex: 1; }
+.cms-image-options .cms-image-custom-width { display: flex; align-items: end; gap: 8px; }
+.cms-image-custom-width label { flex: 1; min-width: 0; }
+.cms-image-custom-width button { white-space: nowrap; }
+.cms-image-source-settings { margin-top: 14px; padding-top: 12px; border-top: 1px solid #eeedea; }
+.cms-image-source-settings > summary { cursor: pointer; color: #91918e; font-size: 12px; }
+.cms-image-source-settings[open] > summary { margin-bottom: 12px; }
