@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createAiService } from './ai-service.mjs';
@@ -151,7 +152,22 @@ export function createWorkspaceApi({
 
   const store = createContentStore(BLOG_DIR);
   const ai = createAiService(path.dirname(BLOG_DIR));
-  const twitter = createTwitterService({ generate: ai.generate });
+  const twitter = createTwitterService({
+    generate: ai.generate,
+    saveAvatar: async (bytes) => {
+      const directory = path.join(BLOG_DIR, '_twitter');
+      await mkdir(directory, { recursive: true });
+      if ((await realpath(directory)) !== directory)
+        throw new ContentError('Invalid avatar attachment directory');
+      const name = `${createHash('sha256').update(bytes).digest('hex')}.webp`;
+      await writeFile(path.join(directory, name), bytes, { flag: 'wx' }).catch(
+        (error) => {
+          if (error.code !== 'EEXIST') throw error;
+        }
+      );
+      return `/blog/_twitter/${name}`;
+    },
+  });
   const workspaces = createWorkspaceRegistry(path.dirname(BLOG_DIR));
   const publications = createPublicationStore(publicationsRoot, {
     notesRoot: BLOG_DIR,

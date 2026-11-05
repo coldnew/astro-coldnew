@@ -38,10 +38,14 @@ export async function renderWorkspacePreview(
       visit(tree, ['mdxJsxFlowElement', 'mdxJsxTextElement'], (node: any) => {
         for (const attribute of node.attributes)
           if (
-            ['src', 'href', 'poster'].includes(attribute.name) &&
+            ['src', 'href', 'poster', 'avatar'].includes(attribute.name) &&
             typeof attribute.value === 'string'
           )
-            attribute.value = rewrite(attribute.value);
+            attribute.value =
+              attribute.name === 'avatar' &&
+              attribute.value.startsWith('/blog/_twitter/')
+                ? `/api/workspace/assets?path=${encodeURIComponent(attribute.value.slice(6))}`
+                : rewrite(attribute.value);
       });
     };
   }

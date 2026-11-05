@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import { expect, test } from 'vitest';
 import { loadMdx, saveMdx } from '../src/components/cms/mdx-adapter';
 import {
@@ -5,6 +6,7 @@ import {
   normalizeXPostUrl,
   writeXPostCard,
 } from '../src/components/cms/x-post-model';
+import { postLinks } from '../src/components/x-post-links';
 import { createTwitterService, parseXEmbed } from './twitter-service.mjs';
 
 const url = 'https://x.com/example/status/12345';
@@ -141,4 +143,146 @@ test('cancelling an in-flight fetch returns a cancellation and remains retryable
   await expect(pending).rejects.toMatchObject({ status: 499 });
   retry = true;
   expect((await service.fetchPost(url)).author).toBe(data.author_name);
+});
+
+test('embed anchors retain destinations, emoji offsets, mentions and hashtags through MDX', () => {
+  const post = parseXEmbed(
+    {
+      ...data,
+      html: data.html.replace(
+        'Hello &amp; 世界',
+        '😀 <a href="https://example.com/article?a=1&amp;b=2">閱讀文章</a> @example #筆記 https://example.org/end.'
+      ),
+    },
+    url
+  );
+  expect(
+    post.links?.map((link) => post.text.slice(link.start, link.end))
+  ).toContain('閱讀文章');
+  const source = writeXPostCard(post);
+  const loaded = loadMdx(source);
+  const roundtrip = (Object.values(loaded.value)[0].value[0] as any).props.post;
+  expect(roundtrip.text).toBe(post.text);
+  expect(roundtrip.links.map((link: any) => link.url)).toEqual(
+    expect.arrayContaining([
+      'https://example.com/article?a=1&b=2',
+      'https://x.com/example',
+      'https://x.com/hashtag/%E7%AD%86%E8%A8%98',
+      'https://example.org/end',
+    ])
+  );
+  expect(saveMdx(loaded.value, loaded.session)).toBe(source);
+  expect(
+    postLinks('unsafe', [{ start: 0, end: 6, url: 'javascript:alert(1)' }])
+  ).toEqual([]);
+});
+
+test.each([
+  'https://pbs.twimg.com/profile_images/123/avatar.png',
+  'https://abs.twimg.com/sticky/default_profile_images/default_profile_normal.png',
+])('avatar download checks identity and stores raster bytes from %s as a local asset', async (avatarUrl) => {
+  const image = await sharp({
+    create: { width: 180, height: 180, channels: 3, background: '#1d9bf0' },
+  })
+    .png()
+    .toBuffer();
+  const calls: string[] = [];
+  let saved: Buffer | undefined;
+  const service = createTwitterService({
+    fetchImpl: async (endpoint: URL, options: RequestInit) => {
+      calls.push(endpoint.host);
+      expect(options.redirect).toBe('error');
+      if (endpoint.host === 'publish.x.com')
+        return new Response(JSON.stringify(data));
+      if (endpoint.host === 'cdn.syndication.twimg.com')
+        return new Response(
+          JSON.stringify({
+            id_str: '12345',
+            user: {
+              screen_name: 'example',
+              profile_image_url_https: avatarUrl,
+            },
+          })
+        );
+      return new Response(image, { headers: { 'Content-Type': 'image/png' } });
+    },
+    saveAvatar: async (bytes: Buffer) => {
+      saved = bytes;
+      return `/blog/_twitter/${'a'.repeat(64)}.webp`;
+    },
+  });
+  const post = await service.fetchPost(url);
+  expect(post.avatar).toMatch(/\.webp$/);
+  expect(await sharp(saved).metadata()).toMatchObject({
+    format: 'webp',
+    width: 96,
+    height: 96,
+  });
+  expect(calls).toEqual([
+    'publish.x.com',
+    'cdn.syndication.twimg.com',
+    new URL(avatarUrl).host,
+  ]);
+  const loaded = loadMdx(writeXPostCard(post));
+  expect(
+    (Object.values(loaded.value)[0].value[0] as any).props.post.avatar
+  ).toBe(post.avatar);
+  await service.fetchPost(url);
+  expect(calls).toHaveLength(3);
+});
+
+test.each([
+  'mismatched-author',
+  'private-host',
+  'redirect',
+  'svg',
+  'oversized',
+])('avatar failure (%s) preserves original text and allows a retry without writing unsafe content', async (mode) => {
+  let writes = 0,
+    metadataCalls = 0;
+  const service = createTwitterService({
+    fetchImpl: async (endpoint: URL) => {
+      if (endpoint.host === 'publish.x.com')
+        return new Response(JSON.stringify(data));
+      if (endpoint.host === 'cdn.syndication.twimg.com') {
+        metadataCalls++;
+        return new Response(
+          JSON.stringify({
+            id_str: '12345',
+            user: {
+              screen_name: mode === 'mismatched-author' ? 'other' : 'example',
+              profile_image_url_https:
+                mode === 'private-host'
+                  ? 'https://127.0.0.1/profile_images/avatar.png'
+                  : 'https://pbs.twimg.com/profile_images/avatar.png',
+            },
+          })
+        );
+      }
+      expect(endpoint.host).toBe('pbs.twimg.com');
+      if (mode === 'redirect')
+        return new Response(null, {
+          status: 302,
+          headers: { Location: 'https://127.0.0.1/' },
+        });
+      return new Response(
+        mode === 'oversized' ? new Uint8Array(2 * 1024 * 1024 + 1) : '<svg/>',
+        {
+          headers: {
+            'Content-Type': mode === 'svg' ? 'image/svg+xml' : 'image/png',
+          },
+        }
+      );
+    },
+    saveAvatar: async () => {
+      writes++;
+      return 'unexpected';
+    },
+  });
+  const first = await service.fetchPost(url);
+  expect(first.text).toContain('Hello & 世界');
+  expect(first.avatar).toBeUndefined();
+  await service.fetchPost(url);
+  expect(metadataCalls).toBe(2);
+  expect(writes).toBe(0);
 });

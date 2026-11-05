@@ -1,8 +1,10 @@
 import { fromHtml } from 'hast-util-from-html';
+import sharp from 'sharp';
 import {
   normalizeXPostUrl,
   validateXPost,
 } from '../src/components/cms/x-post-model.ts';
+import { safePostLink } from '../src/components/x-post-links.ts';
 import { ContentError } from './content-store.mjs';
 
 const descendants = (node, tag) => [
@@ -77,16 +79,57 @@ export function parseXEmbed(
         .toISOString()
         .slice(0, 10);
   }
+  let text = '';
+  const links = [];
+  const append = (node) => {
+    if (node.type === 'text') text += node.value;
+    else if (node.tagName === 'br') text += '\n';
+    else if (!['script', 'style'].includes(node.tagName)) {
+      const start = text.length;
+      (node.children || []).forEach(append);
+      const url = node.tagName === 'a' && safePostLink(node.properties.href);
+      if (url) links.push({ start, end: text.length, url });
+    }
+  };
+  append(body);
+  const leading = text.length - text.trimStart().length;
+  text = text.trim();
   return validateXPost({
+    links: links.map((link) => ({
+      ...link,
+      start: link.start - leading,
+      end: link.end - leading,
+    })),
     author: data.author_name,
     handle: `@${handle}`,
     timestamp,
     sourceUrl: `https://x.com/${handle}/status/${requested.id}`,
-    text: plain(body).trim(),
+    text,
     fetchedAt,
   });
 }
-export function createTwitterService({ fetchImpl = fetch, generate } = {}) {
+async function readLimited(response, limit) {
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > limit) throw new ContentError('X 回覆過大，無法匯入', 502);
+      chunks.push(value);
+    }
+    return Buffer.concat(chunks);
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+export function createTwitterService({
+  fetchImpl = fetch,
+  generate,
+  saveAvatar,
+} = {}) {
   const cache = new Map();
   async function fetchPost(url, signal) {
     if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
@@ -121,25 +164,89 @@ export function createTwitterService({ fetchImpl = fetch, generate } = {}) {
           502
         );
       }
-      const reader = response.body.getReader();
-      const chunks = [];
-      let size = 0;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.length;
-        if (size > 512 * 1024) {
-          await reader.cancel();
-          throw new ContentError('X 回覆過大，無法匯入', 502);
-        }
-        chunks.push(value);
-      }
       const post = parseXEmbed(
-        JSON.parse(Buffer.concat(chunks).toString('utf8')),
+        JSON.parse((await readLimited(response, 512 * 1024)).toString('utf8')),
         normalized.url
       );
+      if (saveAvatar) {
+        try {
+          const metadataUrl = new URL(
+            'https://cdn.syndication.twimg.com/tweet-result'
+          );
+          metadataUrl.searchParams.set('id', normalized.id);
+          metadataUrl.searchParams.set('lang', 'en');
+          metadataUrl.searchParams.set(
+            'token',
+            ((Number(normalized.id) / 1e15) * Math.PI)
+              .toString(36)
+              .replace(/(0+|\.)/g, '')
+          );
+          const metadataResponse = await fetchImpl(metadataUrl, {
+            signal: combined,
+            redirect: 'error',
+            headers: { Accept: 'application/json' },
+          });
+          if (!metadataResponse.ok) {
+            await metadataResponse.body?.cancel();
+            throw new Error('Avatar metadata unavailable');
+          }
+          const metadata = JSON.parse(
+            (await readLimited(metadataResponse, 512 * 1024)).toString('utf8')
+          );
+          if (
+            metadata.id_str !== normalized.id ||
+            metadata.user?.screen_name?.toLowerCase() !==
+              post.handle.slice(1).toLowerCase()
+          )
+            throw new Error('Avatar author mismatch');
+          const imageUrl = new URL(metadata.user.profile_image_url_https);
+          if (
+            imageUrl.protocol !== 'https:' ||
+            !(
+              (imageUrl.hostname === 'pbs.twimg.com' &&
+                imageUrl.pathname.startsWith('/profile_images/')) ||
+              (imageUrl.hostname === 'abs.twimg.com' &&
+                /^\/sticky\/default_profile_images\/default_profile(?:_[A-Za-z0-9]+)?\.png$/.test(
+                  imageUrl.pathname
+                ))
+            ) ||
+            imageUrl.port ||
+            imageUrl.username ||
+            imageUrl.password
+          )
+            throw new Error('Invalid avatar URL');
+          const imageResponse = await fetchImpl(imageUrl, {
+            signal: combined,
+            redirect: 'error',
+          });
+          if (
+            !imageResponse.ok ||
+            !/^image\/(?:jpeg|png|webp)(?:;|$)/i.test(
+              imageResponse.headers.get('content-type') || ''
+            )
+          ) {
+            await imageResponse.body?.cancel();
+            throw new Error('Invalid avatar image');
+          }
+          const image = await sharp(
+            await readLimited(imageResponse, 2 * 1024 * 1024),
+            { limitInputPixels: 16 * 1024 * 1024 }
+          )
+            .rotate()
+            .resize(96, 96, { fit: 'cover' })
+            .webp({ quality: 85 })
+            .toBuffer();
+          if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
+          post.avatar = await saveAvatar(image);
+        } catch {
+          if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
+          // The public original stays usable if X cannot supply its avatar.
+        }
+      }
+      if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
       if (cache.size >= 50) cache.delete(cache.keys().next().value);
-      cache.set(normalized.id, { post, time: Date.now() });
+      if (!saveAvatar || post.avatar)
+        cache.set(normalized.id, { post, time: Date.now() });
       return post;
     } catch (error) {
       if (error instanceof ContentError) throw error;

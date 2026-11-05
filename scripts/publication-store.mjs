@@ -77,7 +77,7 @@ export function rewritePublishedAssets(snapshot) {
       node.url = resolve(node.url);
     for (const attribute of node.attributes || [])
       if (
-        ['src', 'href', 'poster'].includes(attribute.name) &&
+        ['src', 'href', 'poster', 'avatar'].includes(attribute.name) &&
         typeof attribute.value === 'string'
       )
         attribute.value = resolve(attribute.value);
@@ -124,7 +124,7 @@ export async function captureAssets(page, notesRoot, root) {
       references.push(node.url);
     for (const attribute of node.attributes || []) {
       if (
-        ['src', 'href', 'poster'].includes(attribute.name) &&
+        ['src', 'href', 'poster', 'avatar'].includes(attribute.name) &&
         typeof attribute.value === 'string'
       )
         references.push(attribute.value);
