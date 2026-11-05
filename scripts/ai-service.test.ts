@@ -93,3 +93,69 @@ test('reject invalid URLs, oversized input and malformed or truncated responses'
     ai.generate({ instruction: '摘要', context: '' })
   ).rejects.toThrow('長度限制');
 });
+
+test('disabled AI makes no request and caller cancellation interrupts upstream', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'notes-ai-'));
+  roots.push(root);
+  let called = false;
+  const disabled = createAiService(root, {
+    fetchImpl: async () => {
+      called = true;
+      throw new Error('unexpected');
+    },
+  });
+  await expect(
+    disabled.generate({ instruction: '摘要', context: '' })
+  ).rejects.toMatchObject({ status: 409 });
+  expect(called).toBe(false);
+  const { ai } = await fixture(
+    async (_url: unknown, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener(
+          'abort',
+          () => reject(new Error('private provider detail')),
+          { once: true }
+        );
+      })
+  );
+  const controller = new AbortController();
+  const request = ai.generate(
+    { instruction: '摘要', context: '' },
+    controller.signal
+  );
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  controller.abort();
+  await expect(request).rejects.toMatchObject({ status: 499 });
+});
+
+test('timeout aborts the upstream request with a sanitized error', async () => {
+  const { ai, settings } = await fixture(
+    async (_url: unknown, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener(
+          'abort',
+          () => reject(new Error('upstream secret')),
+          { once: true }
+        );
+      })
+  );
+  await ai.save({ ...settings, timeoutSeconds: 5 });
+  await expect(
+    ai.generate({ instruction: '摘要', context: '' })
+  ).rejects.toMatchObject({ status: 504 });
+});
+
+test('oversized and malformed upstream replies are rejected', async () => {
+  const malformed = await fixture(
+    async () => new Response('secret-marker not JSON')
+  );
+  await expect(
+    malformed.ai.generate({ instruction: '摘要', context: '' })
+  ).rejects.toMatchObject({ status: 502 });
+  const oversized = await fixture(
+    async () => new Response('x'.repeat(1024 * 1024 + 1))
+  );
+  await expect(
+    oversized.ai.generate({ instruction: '摘要', context: '' })
+  ).rejects.toThrow('回覆過大');
+});

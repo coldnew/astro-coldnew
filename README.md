@@ -121,3 +121,13 @@ rtk npm run verify:release
 文章標題由 frontmatter 的 title 產生 H1；新文章正文請從 H2（`##`）開始，子章節依序使用 H3／H4。既有文章的 heading 與錨點保留，以維持外部連結相容性。目錄會標示目前章節，手機點選後收合；鍵盤可透過「跳至正文」跳過導覽。
 
 CI 與部署在 build 後共用 `npm run verify:release`。唯讀格式檢查使用 `npm run format:check`；首次執行瀏覽器驗證前需 `npx playwright install chromium`。靜態 `/build-info.json` 記錄來源 commit、工作目錄是否有變更及建置時間。
+
+### 私人筆記 AI 助手
+
+側欄「伺服器設定」管理所有工作區共用的 AI 連線。填入完整 Chat Completions API 網址、模型 ID、選填金鑰後儲存，再按「測試已儲存的連線」。支援這個 API 契約的遠端或本機服務；金鑰留白保留原值，勾選清除才刪除。模型與網址不預先替你啟用。
+
+文章頂列 ✦ 可摘要、整理文字、接續撰寫或輸入自訂指令。按下產生時，僅傳送目前筆記正文與指令（不讀取其他文件或圖片內容）；回覆可先編輯，接受後以純文字加入末尾並沿用自動儲存。原文與 MDX 元件保留；筆記在產生期間或之後變更，必須重新產生才可加入。可取消請求。
+
+設定存於忽略版本控制的 `workspace/server-settings.json`，檔案權限 0600；金鑰以明文供伺服器使用，備份時連同私人筆記保管。瀏覽器只收到是否已儲存金鑰。設定、金鑰與未接受草稿不進入發布快照或靜態 Blog；接受後仍須另行明確發布。AI 回覆不會當成可執行 MDX 插入。第一版為一次完整回覆，不提供串流或跨筆記搜尋。
+
+`rtk npm run verify:ai` 使用隔離筆記與本機假模型驗證，不需要真實金鑰，也不發出付費 API 請求。相容端點需接受 `messages`、`store: false`、`max_completion_tokens` 與文字回覆；契約參考 [OpenAI Docs](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)。

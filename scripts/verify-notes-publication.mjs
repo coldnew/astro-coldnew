@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import {
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   realpath,
   rm,
@@ -54,6 +55,14 @@ async function command(args, env) {
 }
 try {
   await mkdir(notesRoot);
+  const aiSecret = `AI_SECRET_${token}`;
+  await writeFile(
+    path.join(root, 'server-settings.json'),
+    JSON.stringify({
+      apiKey: aiSecret,
+      systemPrompt: `PRIVATE_AI_PROMPT_${token}`,
+    })
+  );
   await writeFile(path.join(notesRoot, 'picture.svg'), imageA);
   const finder = createServer();
   await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
@@ -328,6 +337,24 @@ try {
   await command(['scripts/export-blog.mjs'], env);
   await command(['scripts/publication-check.mjs'], env);
   await command(['node_modules/astro/bin/astro.mjs', 'build'], env);
+  async function checkPrivateSettings(directory) {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const file = path.join(directory, entry.name);
+      if (entry.isDirectory()) await checkPrivateSettings(file);
+      else {
+        const content = await readFile(file);
+        assert(
+          !content.includes(Buffer.from(aiSecret)),
+          'AI credential leaked into static output'
+        );
+        assert(
+          !content.includes(Buffer.from(`PRIVATE_AI_PROMPT_${token}`)),
+          'AI instructions leaked into static output'
+        );
+      }
+    }
+  }
+  await checkPrivateSettings(blogOutput);
   const html = await readFile(
     path.join(blogOutput, 'blog/publication-fixture/index.html'),
     'utf8'
