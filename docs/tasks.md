@@ -553,3 +553,12 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 139：圖片設定改以「排版與大小」為首，提供三種對齊、25／50／75／100% 快捷尺寸、10–100% 數字輸入（Enter／按鈕套用），保留原有滑桿與兩側拖曳。原始尺寸只移除 width，不重設 align；來源／替代文字收合於下方。自訂輸入未確認不寫入，無效大小由表單與處理器阻擋。popover 高度依剩餘視窗空間限制，尺寸欄位可在手機縮排。沿用 NoteImage 與群組 slot serializer，維持比例、原始附件路徑及其他圖片來源。
 
 - 140 驗收：新增 verify:image-layout 並接入 verify:images／verify:notes；Chromium／Firefox 實測快捷尺寸、自訂 37%、101% 無效輸入零寫入、靠右／置中、原始尺寸保留對齊、比例與像素位置、一次 undo／redo、重載不改寫。圖片群組只改左圖 slot，右圖及外層來源保持；390px popover 位於視窗內，私人正式預覽與編輯設定一致。既有圖片上傳／貼上／替換／拖曳／縮放／undo／redo／ImageGrid／手機回歸通過。筆記介面建置、Astro check 0 errors／0 warnings（8 hints）、lint 通過（既有 warnings）。已檢視手機面板及預覽截圖；Node 24 服務已重啟，實際 GPIO 圖片文章可開新設定面板，沒有 JS 錯誤、僅開啟設定不改寫筆記。未修改私人正文／公開快照、未遠端部署。
+
+
+## 編輯工作區：貼文並排、常駐目錄與 AI 流程
+
+- [ ] 141 瀏覽器檢視現況並研究 Notion／BlockNote AI 操作，記錄可實作的互動與 RWD 規則。
+- [ ] 142 新增 XPostGrid MDX 元件及 Yoopta 原生區塊，支援相鄰卡片合併／拆開，保留每張原文與排版；窄欄自動堆疊。
+- [ ] 143 讓桌面編輯右上方顯示緊湊目錄，保留當前章節／階層／鍵盤操作，手機維持可展開目錄。
+- [ ] 144 AI 助手統一側邊面板、直接輸入要求及快捷任務，明確顯示設定狀態、重試與捨棄草稿；保留先檢查再套用。
+- [ ] 145 驗證原文往返、歷史、預覽、桌面／平板／手機與既有功能，逐步提交並重啟服務。
