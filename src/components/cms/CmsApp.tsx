@@ -561,6 +561,7 @@ export function CmsApp() {
       textarea.scrollIntoView({ block: 'center' });
       selectionFrame = requestAnimationFrame(() => {
         textarea.setSelectionRange(sourceJump.offset, sourceJump.offset);
+        setSourceJump(null);
       });
     });
     return () => {
