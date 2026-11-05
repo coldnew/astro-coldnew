@@ -25,6 +25,7 @@ import {
 import { withBlockHistory } from './block-history';
 import { uniqueId } from './browser-utils';
 import { DocumentOutline } from './DocumentOutline';
+import { EditableLink } from './EditableLink';
 import { EditorContextMenu } from './EditorContextMenu';
 import { ImageBlock } from './ImageBlock';
 import { ImageGallery } from './ImageGallery';
@@ -201,10 +202,10 @@ const PLUGINS = [
     Blockquote,
     Divider,
     Table,
-    Link,
     KnowledgeCallout,
     KnowledgeSource,
   ]),
+  Link.extend({ elements: { link: { render: EditableLink } } }),
   CmsImage,
   KnowledgeXPost,
   BulletedList.extend({
