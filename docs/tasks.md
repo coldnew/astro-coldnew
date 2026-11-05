@@ -532,3 +532,10 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 134：確認 C++／MCP 演講文章 canonical 正文與 tracked legacy 完全一致後，保留私人備份，使用 revision API 只將一個 iframe 節點改為 VideoEmbed；改用同一支影片的乾淨 watch URL，標題使用文章名稱。其餘正文、影片 ID／位置與既有 metadata 保留。tracked legacy 同步一行變更；公開 manifest／快照沒有變更。實際播放器 HTTP 200，桌面與 390px 手機在編輯器／私人預覽正常顯示，載入後筆記 revision 不變。
 
 - 135 驗收：新增 verify:video 並接入 verify:notes，Chromium／Firefox 驗證舊 iframe／新 VideoEmbed 載入零改寫、無效網址零寫入、網址／標題／說明設定、互動切換、刪除／undo／redo、重載及 /video 插入。兩瀏覽器私人預覽與桌面／手機無溢出；Chromium 另建隔離 Astro 網站，驗證舊 iframe 編譯相容與未知 iframe 保留。165 個單元測試通過；既有 CMS 27 個 RWD 情境、圖片及 MDX 原始碼回歸通過。筆記介面、124 頁正式靜態建置、verify:release 通過；Astro check 0 errors／0 warnings（8 hints）、lint 通過（既有 warnings）。已檢視真正演講文章的編輯器／私人預覽桌面與手機截圖，實際 YouTube embed HTTP 200；Node 24 服務已載入新版，ZeroTier app／CSS 200、無頁面 JS 錯誤、讀取沒有改寫版本。未使用模型，未更新公開 manifest／快照，未遠端部署。
+
+
+## 貼文卡片的個別排版
+
+- [ ] 136 XPostCard 增加 align（left／center／right）與 width（compact／wide／full），共用三種呈現的版型，預設保持緊湊靠左。
+- [ ] 137 Yoopta 增加每張卡片的排版選單，僅 patch MDX 開頭屬性，保留原文、連結、頭像與鄰近來源；支援 undo／redo。
+- [ ] 138 驗證對齊與寬度的即時呈現、重載、私人預覽／靜態輸出及手機，逐步提交並更新服務。
