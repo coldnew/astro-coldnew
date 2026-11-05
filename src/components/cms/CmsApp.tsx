@@ -14,6 +14,7 @@ import Paragraph from '@yoopta/paragraph';
 import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
+import { AiAssistant, aiTextToMdx } from './AiAssistant';
 import { withBlockHistory } from './block-history';
 import { uniqueId } from './browser-utils';
 import { ImageBlock } from './ImageBlock';
@@ -28,6 +29,7 @@ import { loadMdx, type MdxSession, saveMdx } from './mdx-adapter';
 import { type PageMove, PageTree } from './PageTree';
 import { PublicationPanel } from './PublicationPanel';
 import { ImageUploadContext, PagePathContext } from './page-context';
+import { ServerSettings } from './ServerSettings';
 import '@yoopta/themes-shadcn/variables.css';
 import { FloatingBlockActions, FloatingToolbar } from '@yoopta/ui';
 import {
@@ -488,6 +490,8 @@ export function CmsApp() {
   const [selectedPath, setSelectedPath] = useState<string>('');
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [markdown, setMarkdown] = useState('');
+  const [serverSettingsOpen, setServerSettingsOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [mode, setMode] = useState<Mode>('markdown');
   const [markdownView, setMarkdownView] = useState<MarkdownView>('split');
   const [status, setStatus] = useState('Loading posts...');
@@ -1611,6 +1615,16 @@ export function CmsApp() {
 
         <div className="cms-sidebar-controls">
           <button
+            type="button"
+            className="cms-home-nav"
+            onClick={() => {
+              setServerSettingsOpen(true);
+              setSidebarOpen(false);
+            }}
+          >
+            ⚙ 伺服器設定
+          </button>
+          <button
             hidden={!publishingEnabled}
             type="button"
             onClick={async () => {
@@ -1722,6 +1736,9 @@ export function CmsApp() {
       </aside>
 
       <main className="cms-main">
+        {serverSettingsOpen && (
+          <ServerSettings onClose={() => setServerSettingsOpen(false)} />
+        )}
         <div className="cms-topbar">
           <button
             type="button"
@@ -1754,6 +1771,16 @@ export function CmsApp() {
               <span>{saving ? '儲存中…' : dirty ? '尚未儲存' : status}</span>
             </div>
             <div className="cms-toolbar-actions">
+              <button
+                type="button"
+                aria-label="AI 助手"
+                title="AI 助手"
+                aria-expanded={aiOpen}
+                disabled={Boolean(syntaxError) || conflict}
+                onClick={() => setAiOpen(!aiOpen)}
+              >
+                ✦
+              </button>
               {previewUrl && (
                 <a
                   href={previewUrl}
@@ -1924,6 +1951,87 @@ export function CmsApp() {
           <p className="cms-error" role="alert">
             {error}
           </p>
+        )}
+        {aiOpen && activeRef.current && (
+          <AiAssistant
+            key={selectedPath}
+            context={markdown}
+            onClose={() => setAiOpen(false)}
+            onSettings={() => {
+              setAiOpen(false);
+              setServerSettingsOpen(true);
+            }}
+            onApply={(text, original) => {
+              // Check the live Yoopta value as well as React state: its change
+              // notification may still be pending when the button is clicked.
+              let live = currentRef.current.markdown;
+              try {
+                if (mode === 'visual' && mdxSession.current)
+                  live = saveMdx(
+                    editor.getEditorValue(),
+                    mdxSession.current,
+                    (blocks) => yooptaMarkdown.serialize(editor, blocks)
+                  );
+              } catch {
+                live = '\0';
+              }
+              if (
+                live !== original ||
+                currentRef.current.markdown !== original ||
+                visualInvalid.current ||
+                conflict
+              ) {
+                setError('筆記已變更，請重新產生 AI 草稿');
+                return;
+              }
+              const next = `${original}${original.trim() ? '\n\n' : ''}${aiTextToMdx(text)}\n`;
+              try {
+                parseKnowledge(
+                  next,
+                  selectedPath.endsWith('.md') ? 'md' : 'mdx'
+                );
+              } catch {
+                setError('AI 草稿無法加入，請複製文字後手動編輯');
+                return;
+              }
+              if (mode === 'visual' && mdxSession.current) {
+                const addition = loadMdx(
+                  aiTextToMdx(text),
+                  mdxSession.current.format
+                );
+                for (const [id, block] of addition.session.originals)
+                  mdxSession.current.originals.set(id, {
+                    ...block,
+                    prefix: '\n\n',
+                    order: -2,
+                  });
+                syncingEditor.current = true;
+                try {
+                  const at = Object.keys(editor.getEditorValue()).length;
+                  editor.batchOperations(() => {
+                    Object.values(addition.value)
+                      .sort((a, b) => a.meta.order - b.meta.order)
+                      .forEach((block, index) => {
+                        editor.insertBlock(block.type, {
+                          at: at + index,
+                          blockData: { id: block.id, value: block.value },
+                        });
+                      });
+                  });
+                  updateMarkdown(
+                    saveMdx(
+                      editor.getEditorValue(),
+                      mdxSession.current,
+                      (blocks) => yooptaMarkdown.serialize(editor, blocks)
+                    )
+                  );
+                } finally {
+                  syncingEditor.current = false;
+                }
+              } else updateMarkdown(next);
+              setAiOpen(false);
+            }}
+          />
         )}
         <div hidden={!activeRef.current && !selectedPath}>
           {error && (

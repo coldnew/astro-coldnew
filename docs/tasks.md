@@ -314,7 +314,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] 64 確立伺服器全域 JSON 設定與金鑰邊界、API 契約及驗收計畫。
 - [x] 65 實作原子設定儲存、遮蔽金鑰、相容 AI 代理、取消／逾時與隔離測試。
-- [ ] 66 建立伺服器設定頁與 Yoopta AI 草稿面板；明確套用、避免非同步結果覆寫新編輯。
+- [x] 66 建立伺服器設定頁與 Yoopta AI 草稿面板；明確套用、避免非同步結果覆寫新編輯。
 - [ ] 67 完成瀏覽器與靜態輸出隔離驗證、操作文件，重啟可供私人網路檢視的服務。
 
 設計：workspace/server-settings.json 保存單人伺服器全域設定（忽略版本控制、限制檔案權限）。少量設定採 JSON 與原子寫入，暫不引入 SQLite。GET 僅回傳是否已有金鑰；空白保留、明確清除才移除。設定寫入使用 revision 防止舊表單覆寫。AI 使用可設定的 Chat Completions 相容 endpoint/model，請求僅含使用者明確選擇的目前筆記與指令；金鑰由伺服器加入，不進入 MDX、公開快照或靜態產物。
