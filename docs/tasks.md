@@ -536,6 +536,8 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 ## 貼文卡片的個別排版
 
-- [ ] 136 XPostCard 增加 align（left／center／right）與 width（compact／wide／full），共用三種呈現的版型，預設保持緊湊靠左。
-- [ ] 137 Yoopta 增加每張卡片的排版選單，僅 patch MDX 開頭屬性，保留原文、連結、頭像與鄰近來源；支援 undo／redo。
+- [x] 136 XPostCard 增加 align（left／center／right）與 width（compact／wide／full），共用三種呈現的版型，預設保持緊湊靠左。
+- [x] 137 Yoopta 增加每張卡片的排版選單，僅 patch MDX 開頭屬性，保留原文、連結、頭像與鄰近來源；支援 undo／redo。
 - [ ] 138 驗證對齊與寬度的即時呈現、重載、私人預覽／靜態輸出及手機，逐步提交並更新服務。
+
+- 136–137：新增每張卡片的 align／width 靜態屬性與共用 CSS，置中／靠右只移動卡片，內文仍依閱讀方向。作者列新增原生 popover 排版選單，避免被 Yoopta paint containment 裁切；寬度提供 compact／wide／full，手機不超出欄寬。setXPostLayout 只 patch 開頭屬性，以原有 source 寫回，正文 Markdown、具名連結、頭像與時間逐字保留；更新為一次可復原的 Slate 操作。無屬性的舊卡片仍為 compact／left，載入不增加屬性。新增單元測試驗證屬性更新與整段原文不變，166 個單元測試通過。

@@ -4,6 +4,7 @@ import { loadMdx, saveMdx } from '../src/components/cms/mdx-adapter';
 import {
   findXPostUrl,
   normalizeXPostUrl,
+  setXPostLayout,
   writeXPostCard,
 } from '../src/components/cms/x-post-model';
 import { postLinks } from '../src/components/x-post-links';
@@ -285,4 +286,27 @@ test.each([
   await service.fetchPost(url);
   expect(metadataCalls).toBe(2);
   expect(writes).toBe(0);
+});
+
+test('layout changes patch only opening attributes and preserve authored body and metadata', () => {
+  const post = parseXEmbed(data, url);
+  const initial = writeXPostCard(post);
+  const body =
+    '\n\nManual **bold** [named](https://example.com/article "Keep title").\n\nSecond `code`.\n\n</XPostCard>';
+  const source = initial.slice(0, initial.indexOf('>') + 1) + body;
+  const centered = setXPostLayout(source, { align: 'center' });
+  expect(centered.source.replace(' align="center"', '')).toBe(source);
+  expect(centered.post.align).toBe('center');
+  const wide = setXPostLayout(centered.source, { width: 'wide' });
+  expect(wide.source.endsWith(body)).toBe(true);
+  const right = setXPostLayout(wide.source, { align: 'right' });
+  expect(right.source.match(/align=/g)).toHaveLength(1);
+  expect(right.source).toContain('align="right"');
+  expect(right.post.width).toBe('wide');
+  expect(right.post.sourceUrl).toBe(post.sourceUrl);
+  expect(right.post.fetchedAt).toBe(post.fetchedAt);
+  const loaded = loadMdx(right.source);
+  expect(Object.values(loaded.value)[0].type).toBe('XPostCard');
+  expect(saveMdx(loaded.value, loaded.session)).toBe(right.source);
+  expect(() => setXPostLayout(source, { align: 'invalid' } as any)).toThrow();
 });

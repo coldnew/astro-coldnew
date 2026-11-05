@@ -1,4 +1,5 @@
 import { Children, cloneElement, isValidElement, type ReactNode } from 'react';
+import type { XPostLayout } from './x-post-layout';
 import { postLinks, type XPostLink } from './x-post-links';
 
 function PostText({ text, links }: { text: string; links?: XPostLink[] }) {
@@ -75,7 +76,11 @@ export function XPostCard({
   text,
   links,
   children,
-}: {
+  align = 'left',
+  width = 'compact',
+  controls,
+}: XPostLayout & {
+  controls?: ReactNode;
   author: string;
   handle: string;
   timestamp: string;
@@ -104,7 +109,12 @@ export function XPostCard({
         }).format(new Date(timestamp))
       : timestamp;
   return (
-    <article className="x-post-card" aria-label={`X 貼文：${author}`}>
+    <article
+      className="x-post-card"
+      data-align={align}
+      data-width={width}
+      aria-label={`X 貼文：${author}`}
+    >
       <header className="x-post-card-header">
         <a
           className="x-post-card-avatar-link"
@@ -138,6 +148,7 @@ export function XPostCard({
           <strong>{author}</strong>
           <span>{handle}</span>
         </a>
+        {controls}
         <a
           className="x-post-card-mark"
           href={href}

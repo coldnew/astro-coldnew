@@ -1,6 +1,12 @@
+import { parseKnowledge } from '../../lib/knowledge-syntax';
+import {
+  X_POST_ALIGNMENTS,
+  X_POST_WIDTHS,
+  type XPostLayout,
+} from '../x-post-layout';
 import { postLinks, type XPostLink } from '../x-post-links';
 import { aiTextToMdx } from './ai-text';
-export type XPostSnapshot = {
+export type XPostSnapshot = XPostLayout & {
   avatar?: string;
   links?: XPostLink[];
   author: string;
@@ -84,7 +90,13 @@ export function validateXPost(value: unknown): XPostSnapshot {
     (!Array.isArray(post.links) || post.links.length > 1000)
   )
     throw new Error('貼文連結格式無效');
+  if (post.align !== undefined && !X_POST_ALIGNMENTS.includes(post.align))
+    throw new Error('貼文對齊格式無效');
+  if (post.width !== undefined && !X_POST_WIDTHS.includes(post.width))
+    throw new Error('貼文寬度格式無效');
   return {
+    ...(post.align ? { align: post.align } : {}),
+    ...(post.width ? { width: post.width } : {}),
     ...(post.avatar ? { avatar: post.avatar } : {}),
     ...(post.links ? { links: postLinks(post.text, post.links) } : {}),
     author: post.author,
@@ -113,7 +125,7 @@ export function writeXPostCard(value: XPostSnapshot) {
     cursor = link.end;
   }
   body += aiTextToMdx(post.text.slice(cursor));
-  return `<XPostCard${post.avatar ? ` avatar="${quote(post.avatar)}"` : ''} author="${quote(post.author)}" handle="${quote(post.handle)}" timestamp="${quote(post.timestamp)}" sourceUrl="${quote(post.sourceUrl)}" fetchedAt="${quote(post.fetchedAt)}">\n\n${body}\n\n</XPostCard>`;
+  return `<XPostCard${post.align ? ` align="${post.align}"` : ''}${post.width ? ` width="${post.width}"` : ''}${post.avatar ? ` avatar="${quote(post.avatar)}"` : ''} author="${quote(post.author)}" handle="${quote(post.handle)}" timestamp="${quote(post.timestamp)}" sourceUrl="${quote(post.sourceUrl)}" fetchedAt="${quote(post.fetchedAt)}">\n\n${body}\n\n</XPostCard>`;
 }
 export function readXPostCard(node: any): XPostSnapshot | undefined {
   if (node.type !== 'mdxJsxFlowElement' || node.name !== 'XPostCard') return;
@@ -122,6 +134,8 @@ export function readXPostCard(node: any): XPostSnapshot | undefined {
     if (
       attribute.type !== 'mdxJsxAttribute' ||
       ![
+        'align',
+        'width',
         'avatar',
         'author',
         'handle',
@@ -165,4 +179,42 @@ export function findXPostUrl(text: string): string {
     }
   }
   return '';
+}
+
+/** Patch opening attributes only; the authored body/links/formatting stay byte-exact. */
+export function setXPostLayout(source: string, patch: XPostLayout) {
+  const tree = parseKnowledge(source);
+  if (tree.children.length !== 1) throw new Error('貼文來源已變更');
+  const node = tree.children[0] as any;
+  if (!readXPostCard(node)) throw new Error('貼文來源無效');
+  const changes: { start: number; end: number; value: string }[] = [];
+  const added: string[] = [];
+  for (const [key, value] of Object.entries(patch)) {
+    const allowed: readonly string[] =
+      key === 'align'
+        ? X_POST_ALIGNMENTS
+        : key === 'width'
+          ? X_POST_WIDTHS
+          : [];
+    if (!allowed.includes(value)) throw new Error('貼文排版格式無效');
+    const attribute = node.attributes.find((item: any) => item.name === key);
+    const text = `${key}="${value}"`;
+    if (attribute)
+      changes.push({
+        start: attribute.position.start.offset,
+        end: attribute.position.end.offset,
+        value: text,
+      });
+    else added.push(text);
+  }
+  if (added.length) {
+    const at = node.position.start.offset + '<XPostCard'.length;
+    changes.push({ start: at, end: at, value: ` ${added.join(' ')}` });
+  }
+  let next = source;
+  for (const change of changes.sort((a, b) => b.start - a.start))
+    next = next.slice(0, change.start) + change.value + next.slice(change.end);
+  const post = readXPostCard(parseKnowledge(next).children[0]);
+  if (!post) throw new Error('貼文排版來源無效');
+  return { source: next, post };
 }
