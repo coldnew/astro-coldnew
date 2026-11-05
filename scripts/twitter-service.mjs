@@ -89,6 +89,7 @@ export function parseXEmbed(
 export function createTwitterService({ fetchImpl = fetch, generate } = {}) {
   const cache = new Map();
   async function fetchPost(url, signal) {
+    if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
     let normalized;
     try {
       normalized = normalizeXPostUrl(url);
@@ -150,6 +151,7 @@ export function createTwitterService({ fetchImpl = fetch, generate } = {}) {
   }
   async function importPost(payload, signal) {
     const post = await fetchPost(payload.url, signal);
+    if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
     let summary = '',
       summaryError = '';
     if (payload.summarize === true) {

@@ -98,3 +98,47 @@ test('URL extraction skips unrelated links and keeps a canonical selected post U
   ).toBe(url);
   expect(findXPostUrl('https://x.com/example')).toBe('');
 });
+
+test('cancellation rejects cached snapshots before asking a model', async () => {
+  let calls = 0;
+  let modelCalls = 0;
+  const service = createTwitterService({
+    fetchImpl: async () => {
+      calls++;
+      return new Response(JSON.stringify(data));
+    },
+    generate: async () => {
+      modelCalls++;
+      return { text: 'unused' };
+    },
+  });
+  await service.fetchPost(url);
+  const controller = new AbortController();
+  controller.abort();
+  await expect(
+    service.importPost({ url, summarize: true }, controller.signal)
+  ).rejects.toMatchObject({ status: 499 });
+  expect(calls).toBe(1);
+  expect(modelCalls).toBe(0);
+});
+test('cancelling an in-flight fetch returns a cancellation and remains retryable', async () => {
+  let retry = false;
+  const service = createTwitterService({
+    fetchImpl: async (_url: URL, options: RequestInit) => {
+      if (retry) return new Response(JSON.stringify(data));
+      return new Promise<Response>((_resolve, reject) => {
+        options.signal?.addEventListener(
+          'abort',
+          () => reject(options.signal?.reason),
+          { once: true }
+        );
+      });
+    },
+  });
+  const controller = new AbortController();
+  const pending = service.fetchPost(url, controller.signal);
+  controller.abort();
+  await expect(pending).rejects.toMatchObject({ status: 499 });
+  retry = true;
+  expect((await service.fetchPost(url)).author).toBe(data.author_name);
+});
