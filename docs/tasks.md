@@ -433,3 +433,10 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - GPIO 遷移前逐字確認 canonical workspace 正文與目前公開快照相同，才透過既有 revision 儲存／發布 API 建立新本機快照，保留舊快照。只改排版 wrapper，圖片 Markdown、附件、metadata 與公開網址保持；tracked src/content/blog 的同篇 MDX 同步更新。沒有遠端部署，沒有把其他私人草稿帶進快照。純遷移函式驗證 idempotence、未知結構保留與單圖 slot 修改；130 個單元測試通過。
 
 - 97 驗收：130 個單元測試通過；擴充 verify:images，驗證 ImageGrid columns={2} 的無載入改寫、只修改第二張 caption 並保留第一張原文、重新呈現、私人正式預覽及手機單欄，既有舊 div 圖片群組／上傳／縮放／替換／undo／redo 全部通過。新增 verify:grids 並接入 verify:release，在實際 GPIO 靜態輸出確認兩張附件正常、標題、1440px 並排與 390px 堆疊、無溢出；截圖已檢視，位於忽略的 agent-screenshots/image-grid-public-1440.png、image-grid-public-390.png。正式 124 頁 Blog 建置及其餘發布回歸通過，Astro check 0 errors／0 warnings（7 hints），lint／format 通過（既有 warnings）。沒有遠端部署。
+
+## Yoopta 刪除體驗
+
+- [ ] 98 重現文字／特殊區塊／多選／圖片群組刪除，建立選取、刪除與撤銷契約。
+- [ ] 99 接上可見區塊操作與多選，Backspace／Delete 一致處理選取；特殊區塊邊界先選取再刪除，保護輸入框與中文組字。
+- [ ] 100 圖片提供直接刪除；圖片群組可刪單張、保留其餘欄位與 MDX，刪最後一張時正確移除群組。
+- [ ] 101 驗證單次 undo／redo、焦點、跨區塊、相鄰原文、手機與 Firefox／Chromium，更新文件並逐步提交。
