@@ -27,6 +27,31 @@ function PostText({ text, links }: { text: string; links?: XPostLink[] }) {
   append(text.slice(cursor));
   return <>{parts}</>;
 }
+/** Match MDX paragraph spacing instead of rendering blank lines as double br. */
+function PostBody({ text, links }: { text: string; links?: XPostLink[] }) {
+  let offset = 0;
+  return (
+    <>
+      {text.split(/(\n{2,})/).map((part) => {
+        const start = offset;
+        offset += part.length;
+        if (!part || /^\n+$/.test(part)) return null;
+        const localLinks = links
+          ?.filter((link) => link.start >= start && link.end <= offset)
+          .map((link) => ({
+            ...link,
+            start: link.start - start,
+            end: link.end - start,
+          }));
+        return (
+          <p key={start}>
+            <PostText text={part} links={localLinks} />
+          </p>
+        );
+      })}
+    </>
+  );
+}
 // Older MDX snapshots may contain plain URLs; preserve authored links and markup.
 function linkChildren(children: ReactNode): ReactNode {
   return Children.map(children, (child) => {
@@ -93,8 +118,8 @@ export function XPostCard({
               className="x-post-card-avatar"
               src={image}
               alt={`${author} 頭像`}
-              width="36"
-              height="36"
+              width="24"
+              height="24"
               loading="lazy"
               decoding="async"
             />
@@ -125,9 +150,7 @@ export function XPostCard({
       </header>
       <div className="x-post-card-body">
         {text !== undefined ? (
-          <p>
-            <PostText text={text} links={links} />
-          </p>
+          <PostBody text={text} links={links} />
         ) : (
           linkChildren(children)
         )}
