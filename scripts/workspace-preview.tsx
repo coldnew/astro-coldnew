@@ -10,6 +10,7 @@ import { rehypeCodeFigure } from '../astro/mdx/src/rehype-code-figure';
 import { rehypeMermaid } from '../astro/mdx/src/rehype-mermaid';
 import { rehypeShiki } from '../astro/mdx/src/rehype-shiki';
 import { remarkKnowledgeAlerts } from '../astro/mdx/src/remark-knowledge-alerts';
+import { remarkVideoEmbeds } from '../astro/mdx/src/remark-video-embeds';
 import mdxComponents from '../src/mdx-components';
 
 export async function renderWorkspacePreview(
@@ -53,7 +54,12 @@ export async function renderWorkspacePreview(
     ...runtime,
     baseUrl: pathToFileURL(path.join(root, page.path)),
     format: page.path.endsWith('.md') ? 'md' : 'mdx',
-    remarkPlugins: [remarkGfm, remarkKnowledgeAlerts, workspaceReferences],
+    remarkPlugins: [
+      remarkGfm,
+      remarkKnowledgeAlerts,
+      remarkVideoEmbeds,
+      workspaceReferences,
+    ],
     rehypePlugins: [rehypeSlug, rehypeMermaid, rehypeShiki, rehypeCodeFigure],
   });
   return (

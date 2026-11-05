@@ -520,7 +520,9 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ## 影片 iframe 元件
 
 - [x] 131 盤點私人／既有 MDX 的 iframe；確認 C++／MCP 演講文章含一個固定 560×315 的 YouTube iframe，另有兩篇一般影片連結。
-- [ ] 132 建立共用 VideoEmbed 與舊 YouTube iframe 呈現相容層，統一 RWD、標題、來源與播放器參數。
+- [x] 132 建立共用 VideoEmbed 與舊 YouTube iframe 呈現相容層，統一 RWD、標題、來源與播放器參數。
 - [ ] 133 接入 Yoopta 原生影片區塊、設定／刪除／互動切換、slash 與 MDX 補全，保留未修改來源與未知 iframe。
 - [ ] 134 將該篇 canonical／tracked legacy 的 iframe 改為元件，只修改該節點；不變更公開快照。
 - [ ] 135 驗證載入無改寫、編輯／undo／redo、桌面／手機、私人預覽與隔離靜態輸出，逐步提交並更新服務。
+
+- 132：共用 VideoEmbed 接受 url／title／caption，支援 YouTube watch／短網址／embed 與起始時間，使用 nocookie 播放器、lazy loading、strict-origin-when-cross-origin referrer、全螢幕、來源連結；寬度不超過 640px，16:9 並保留最小 200px 播放高度。新增 remarkVideoEmbeds，在私人／靜態編譯時將已知靜態舊 iframe 轉為元件，原始 MDX 與公開快照不改寫。未知屬性、動態值與含 ESM 的文件保持原樣。新增網址／原文保留／編譯相容測試，164 個單元測試通過；隔離瀏覽器已驗證私人／靜態的舊 iframe 與新元件。

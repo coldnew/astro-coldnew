@@ -19,6 +19,7 @@ import {
   TabsList,
   TabsTrigger,
 } from './components/Tabs';
+import { VideoEmbed } from './components/VideoEmbed';
 import { Wrapper } from './components/Wrapper';
 import { XPostCard } from './components/XPostCard';
 
@@ -62,6 +63,7 @@ function Link(props: AnchorHTMLAttributes<HTMLAnchorElement>) {
 const defaultMdxComponents: MDXComponents = {
   // Custom components
   XPostCard,
+  VideoEmbed,
   Card,
   Cards,
   CodeBlockTabs,
