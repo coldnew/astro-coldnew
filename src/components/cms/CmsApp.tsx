@@ -22,11 +22,17 @@ import {
   selectedPostUrl,
   splitSelectedParagraph,
 } from './ai-scope';
+import { BlockDeletionControls } from './BlockDeletionControls';
 import { withBlockHistory } from './block-history';
 import { uniqueId } from './browser-utils';
 import { DocumentOutline } from './DocumentOutline';
 import { EditableLink } from './EditableLink';
 import { EditorContextMenu } from './EditorContextMenu';
+import {
+  beginEditorTextDrag,
+  clearEditorBlockSelection,
+  handleEditorDelete,
+} from './editor-deletion';
 import { ImageBlock } from './ImageBlock';
 import { ImageGallery } from './ImageGallery';
 import { imageProps } from './image-model';
@@ -51,7 +57,7 @@ import { WorkspaceContextMenu } from './WorkspaceContextMenu';
 import { KnowledgeXPost } from './XPostBlock';
 import { writeXPostCard, type XPostSnapshot } from './x-post-model';
 import '@yoopta/themes-shadcn/variables.css';
-import { FloatingBlockActions, FloatingToolbar } from '@yoopta/ui';
+import { FloatingToolbar } from '@yoopta/ui';
 import {
   CheckSquare,
   ChevronDown,
@@ -1387,6 +1393,13 @@ export function CmsApp() {
   );
 
   const handleYooptaKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (handleEditorDelete(event, editor)) return;
+    if (event.key === 'Escape' && editor.path.selected?.length) {
+      event.preventDefault();
+      event.stopPropagation();
+      clearEditorBlockSelection(editor);
+      return;
+    }
     const target =
       event.target instanceof HTMLElement ? event.target : undefined;
     if (
@@ -2742,6 +2755,22 @@ export function CmsApp() {
                   mode === 'visual' ? 'cms-editor visible' : 'cms-editor'
                 }
                 onKeyDownCapture={handleYooptaKeyDown}
+                onMouseDownCapture={(event) => {
+                  // Upstream rectangle selection also starts on right-click.
+                  if (event.button !== 0) {
+                    event.stopPropagation();
+                    return;
+                  }
+                  const target =
+                    event.target instanceof Element ? event.target : null;
+                  if (
+                    event.button === 0 &&
+                    target?.closest('.cms-context-surface') &&
+                    !target.closest('.yoopta-editor') &&
+                    editor.path.selected?.length
+                  )
+                    editor.setPath({ current: null, selected: null });
+                }}
                 onDragOver={handleEditorDragOver}
                 onDragLeave={handleEditorDragLeave}
                 onDropCapture={handleEditorDrop}
@@ -2813,6 +2842,20 @@ export function CmsApp() {
                       <YooptaEditor
                         editor={editor}
                         autoFocus={mode === 'visual'}
+                        renderBlock={({
+                          children,
+                        }: {
+                          children: ReactNode;
+                        }) => (
+                          <div
+                            className="cms-block-interaction"
+                            onMouseDown={(event) =>
+                              beginEditorTextDrag(event, editor)
+                            }
+                          >
+                            {children}
+                          </div>
+                        )}
                         placeholder="輸入文字，或按 / 新增區塊…"
                         onChange={onEditorChange}
                         style={{ width: '100%', minHeight: 560 }}
@@ -2827,7 +2870,7 @@ export function CmsApp() {
                             </FloatingToolbar.Button>
                           </FloatingToolbar.Content>
                         </FloatingToolbar>
-                        <FloatingBlockActions />
+                        <BlockDeletionControls />
                       </YooptaEditor>
                     </EditorContextMenu>
                   </PagePathContext.Provider>
