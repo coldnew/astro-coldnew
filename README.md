@@ -25,6 +25,15 @@ rtk npm run notes
 
 `workspace/` 預設被 Git 忽略，請自行備份私人筆記與附件；目前沒有完整的私人修訂歷史。公開快照有獨立歷史，不能取代私人備份。
 
+## 透過 ZeroTier 查看
+
+```sh
+export HOST=0.0.0.0
+rtk npm run notes:start
+```
+
+`NOTES_HOST` 可覆蓋 `HOST`，預設仍為 `127.0.0.1`。也可指定 ZeroTier 網卡 IP 作為監聽位址。其他裝置使用 `http://<ZeroTier-IP>:4324` 連線；`NOTES_PORT` 可調整連接埠。介面有修改時先執行 `notes:build`。
+
 ## 工作區
 
 側欄可切換「個人筆記」、「Blog」或建立自己的 workspace。每個 workspace 有自己的首頁、最近頁面、搜尋、頁面樹、收藏與垃圾桶；私人連結仍可跨 workspace 引用。

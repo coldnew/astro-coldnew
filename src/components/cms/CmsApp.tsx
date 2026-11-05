@@ -15,6 +15,7 @@ import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 import { withBlockHistory } from './block-history';
+import { uniqueId } from './browser-utils';
 import { ImageBlock } from './ImageBlock';
 import { ImageGallery } from './ImageGallery';
 import { imageProps } from './image-model';
@@ -889,7 +890,7 @@ export function CmsApp() {
       ...EMPTY_FORM,
       workspaceId,
       title,
-      slug: `note-${crypto.randomUUID()}`,
+      slug: `note-${uniqueId()}`,
     };
     setSelectedPath('');
     setForm(nextForm);
@@ -1441,7 +1442,7 @@ export function CmsApp() {
               blockData: {
                 value: [
                   {
-                    id: crypto.randomUUID(),
+                    id: uniqueId(),
                     type: 'image',
                     children: [{ text: '' }],
                     props: {

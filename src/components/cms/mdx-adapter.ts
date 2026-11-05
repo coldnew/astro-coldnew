@@ -10,6 +10,7 @@ import {
   printKnowledge,
   readAlert,
 } from '../../lib/knowledge-syntax';
+import { uniqueId } from './browser-utils';
 import {
   readImage,
   readImageGallery,
@@ -39,7 +40,7 @@ export type MdxSession = {
 };
 const headings = ['HeadingOne', 'HeadingTwo', 'HeadingThree'];
 const headingElements = ['heading-one', 'heading-two', 'heading-three'];
-const id = () => crypto.randomUUID();
+const id = () => uniqueId();
 function element(
   type: string,
   children: any[],

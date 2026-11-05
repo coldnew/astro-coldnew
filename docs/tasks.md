@@ -303,3 +303,9 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 61：新增語言切換、原始內容複製、換行／水平捲動、Tab／Shift+Tab 單行及選取範圍縮排。縮排後在 React commit 還原選取，避免 caret 跳到結尾；文字與高亮同步捲動，寬度跟隨 textarea clientWidth。新增／貼入的 Code 使用同一 renderer，/code 會清除命令並保留原有段落。瀏覽器驗證 C++ 高亮、語言變更保留 title metadata、複製、縮排、undo／redo 與手機長行模式通過。98 個單元測試通過。
 
 - 62：verify:notes 通過全部編輯／圖片／發布瀏覽器回歸；程式碼驗證包含語法高亮、原文不變、語言與 metadata、clipboard、縮排、undo／redo、手機長行捲動／換行及 /code 新建。98 個單元測試通過，Astro check 0 errors／0 warnings（5 hints），lint 0 errors（既有 warnings），format:check 通過。124 頁正式 build 與 verify:release 全數通過。實際 C++ 文章桌面／手機截圖保存於 agent-screenshots/code-editor-desktop.png、code-editor-mobile.png，文章 revision 未變。操作與語法文件已更新，沒有遠端部署。
+
+## ZeroTier 存取
+
+- [x] 63 支援 NOTES_HOST／HOST，啟動對外監聽並補上私人網路 HTTP 的編輯器與複製相容。
+
+- 63：服務以 HOST=0.0.0.0 啟動並監聽 *:4324；本機 127.0.0.1 與指定 ZeroTier Host header 均回 200。以非安全 HTTP 測試主機驗證 crypto.randomUUID 不可用時仍可開啟文章、產生區塊 ID 與複製程式碼，無 pageerror。98 個測試、Astro check（0 errors／0 warnings，6 hints）與格式檢查通過。實際 ZeroTier IP 為 10.147.20.143；本機自連此 IP 的 HTTP 逾時，最小測試 server 亦相同，macOS 防火牆顯示 Node 已允許。跨裝置連線尚未驗證；服務持續執行，未修改系統防火牆。

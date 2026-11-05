@@ -60,9 +60,10 @@ const server = createServer((req, res) => {
   });
 });
 const port = Number(process.env.NOTES_PORT || 4324);
-server.listen(port, '127.0.0.1', () =>
+const host = process.env.NOTES_HOST || process.env.HOST || '127.0.0.1';
+server.listen(port, host, () =>
   console.log(
-    `Notes server: http://127.0.0.1:${(server.address() as any).port} (workspace: ${pagesDir()})`
+    `Notes server: http://${host}:${(server.address() as any).port} (workspace: ${pagesDir()})`
   )
 );
 for (const signal of ['SIGINT', 'SIGTERM'] as const)

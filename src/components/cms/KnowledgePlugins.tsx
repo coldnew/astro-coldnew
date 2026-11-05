@@ -10,6 +10,7 @@ import {
   ALERT_TYPES,
   parseKnowledge,
 } from '../../lib/knowledge-syntax';
+import { uniqueId } from './browser-utils';
 import { CodeEditor } from './CodeEditor';
 import { replaceCodeBody } from './mdx-adapter';
 
@@ -88,7 +89,7 @@ function MermaidPreview({ source }: { source: string }) {
     }
   }, [svg]);
   const [error, setError] = useState('');
-  const renderId = useRef(`cms-mermaid-${crypto.randomUUID()}`);
+  const renderId = useRef(`cms-mermaid-${uniqueId()}`);
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(async () => {
@@ -260,7 +261,7 @@ export const KnowledgeCode = new YooptaPlugin<{ code: SlateElement }>({
       deserialize: {
         nodeNames: ['PRE'],
         parse: (node) => ({
-          id: crypto.randomUUID(),
+          id: uniqueId(),
           type: 'code',
           children: [{ text: '' }],
           props: {

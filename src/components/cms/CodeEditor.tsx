@@ -1,6 +1,7 @@
 import { Check, ChevronDown, Copy, WrapText } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ThemedToken } from 'shiki';
+import { copyText } from './browser-utils';
 import {
   highlightCode,
   indentCode,
@@ -173,7 +174,7 @@ export function CodeEditor({
             title={copied ? '已複製' : copyFailed ? '複製失敗' : '複製程式碼'}
             onClick={async () => {
               try {
-                await navigator.clipboard.writeText(value);
+                await copyText(value);
                 setCopied(true);
               } catch {
                 setCopyFailed(true);
