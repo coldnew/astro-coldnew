@@ -548,6 +548,8 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ## 圖片排版與自訂大小
 
 - [x] 139 把現有圖片對齊／縮放控制移到設定面板首位，加入百分比快捷尺寸與明確的自訂寬度輸入，原始尺寸保留對齊。
-- [ ] 140 驗證獨立圖片／圖片群組、尺寸／對齊／拖曳、無效輸入、undo／redo、預覽與手機，逐步提交並更新服務。
+- [x] 140 驗證獨立圖片／圖片群組、尺寸／對齊／拖曳、無效輸入、undo／redo、預覽與手機，逐步提交並更新服務。
 
 - 139：圖片設定改以「排版與大小」為首，提供三種對齊、25／50／75／100% 快捷尺寸、10–100% 數字輸入（Enter／按鈕套用），保留原有滑桿與兩側拖曳。原始尺寸只移除 width，不重設 align；來源／替代文字收合於下方。自訂輸入未確認不寫入，無效大小由表單與處理器阻擋。popover 高度依剩餘視窗空間限制，尺寸欄位可在手機縮排。沿用 NoteImage 與群組 slot serializer，維持比例、原始附件路徑及其他圖片來源。
+
+- 140 驗收：新增 verify:image-layout 並接入 verify:images／verify:notes；Chromium／Firefox 實測快捷尺寸、自訂 37%、101% 無效輸入零寫入、靠右／置中、原始尺寸保留對齊、比例與像素位置、一次 undo／redo、重載不改寫。圖片群組只改左圖 slot，右圖及外層來源保持；390px popover 位於視窗內，私人正式預覽與編輯設定一致。既有圖片上傳／貼上／替換／拖曳／縮放／undo／redo／ImageGrid／手機回歸通過。筆記介面建置、Astro check 0 errors／0 warnings（8 hints）、lint 通過（既有 warnings）。已檢視手機面板及預覽截圖；Node 24 服務已重啟，實際 GPIO 圖片文章可開新設定面板，沒有 JS 錯誤、僅開啟設定不改寫筆記。未修改私人正文／公開快照、未遠端部署。

@@ -106,6 +106,11 @@ try {
     await image.hover();
     await image.getByRole('button', { name: '圖片設定', exact: true }).click();
     await page.getByRole('dialog', { name: '圖片設定', exact: true }).waitFor();
+    const source = page
+      .getByRole('dialog', { name: '圖片設定', exact: true })
+      .locator('.cms-image-source-settings');
+    if ((await source.getAttribute('open')) === null)
+      await source.locator('summary').click();
   };
   await options();
   await page
