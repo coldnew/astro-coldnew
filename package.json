@@ -27,13 +27,14 @@
     "notes:build": "vite build --config vite.notes.config.ts",
     "notes:start": "tsx scripts/notes-server.ts",
     "notes": "npm run notes:build && npm run notes:start",
-    "verify:notes": "npm run verify:cms && node scripts/verify-notes-images.mjs && node scripts/verify-notes-publication.mjs && node scripts/verify-notes-ai.mjs && node scripts/verify-notes-lists.mjs && node scripts/verify-notes-context.mjs && node scripts/verify-notes-twitter.mjs && node scripts/verify-notes-source.mjs",
+    "verify:notes": "npm run verify:cms && node scripts/verify-notes-images.mjs && node scripts/verify-notes-publication.mjs && node scripts/verify-notes-ai.mjs && node scripts/verify-notes-lists.mjs && node scripts/verify-notes-context.mjs && node scripts/verify-notes-twitter.mjs && node scripts/verify-notes-source.mjs && node scripts/verify-notes-deletion.mjs && DELETION_BROWSER=firefox node scripts/verify-notes-deletion.mjs",
     "verify:images": "npm run notes:build && node scripts/verify-notes-images.mjs",
     "verify:ai": "npm run notes:build && node scripts/verify-notes-ai.mjs",
     "verify:lists": "npm run notes:build && node scripts/verify-notes-lists.mjs",
     "verify:context": "npm run notes:build && node scripts/verify-notes-context.mjs",
     "verify:twitter": "npm run notes:build && node scripts/verify-notes-twitter.mjs",
     "verify:source": "npm run notes:build && node scripts/verify-notes-source.mjs",
+    "verify:deletion": "npm run notes:build && node scripts/verify-notes-deletion.mjs && DELETION_BROWSER=firefox node scripts/verify-notes-deletion.mjs",
     "verify:grids": "node scripts/verify-image-grid.mjs"
   },
   "dependencies": {

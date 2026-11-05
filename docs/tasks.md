@@ -439,10 +439,12 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 98 重現文字／特殊區塊／多選／圖片群組刪除，建立選取、刪除與撤銷契約。
 - [x] 99 接上可見區塊操作與多選，Backspace／Delete 一致處理選取；特殊區塊邊界先選取再刪除，保護輸入框與中文組字。
 - [x] 100 圖片提供直接刪除；圖片群組可刪單張、保留其餘欄位與 MDX，刪最後一張時正確移除群組。
-- [ ] 101 驗證單次 undo／redo、焦點、跨區塊、相鄰原文、手機與 Firefox／Chromium，更新文件並逐步提交。
+- [x] 101 驗證單次 undo／redo、焦點、跨區塊、相鄰原文、手機與 Firefox／Chromium，更新文件並逐步提交。
 
 - 98：檢查已安裝的 Yoopta 6.0.5 與官方 FloatingBlockActions／SelectionBox／deleteBlock API：原本浮動操作沒有子按鈕，原生選取刪除只處理 Backspace；圖片群組 serializer 不接受移除 slot。建立隔離筆記驗證，不使用私人文章測試刪除。契約是特殊區塊邊界先選取、明確選取才整塊刪除、跨段落保留未選取前後文、批次刪除單次撤銷、欄位維持原生編輯；移除引用不刪附件。
 
 - 99：接入左側區塊選取／刪除、Shift 範圍選取與空白處框選；底部顯示選取數與批次刪除。Backspace／Delete 共用處理，特殊區塊邊界第一次先選取；Escape 恢復游標。文字拖曳保留跨段落的部分範圍；輸入框與組字不觸發區塊刪除。補上原生框選的左鍵限制與非互動 overlay，修正其攔截右鍵；浮動工具列固定初始寬度並移除會滑過正文的動畫。Chromium／Firefox 刪除及右鍵回歸通過，AI 選取及原生列表通過。
 
 - 100：圖片、程式碼及來源區塊提供直接刪除按鈕；圖片右鍵區分單張與整個群組。群組刪圖使用 Slate removeNodes，同步即時 UI、MDX 與歷史；保留未刪 slot 的原始內容及標題，移除空欄，單張全寬、最後一張移除群組。新增新舊排版 serializer 的單元測試；132 個單元測試、圖片編輯／預覽／手機與 CMS 27 個 RWD 情境通過。
+
+- 101 驗收：新增 verify:deletion 並接入 verify:notes，使用隔離暫存筆記在 Chromium／Firefox 實際測試邊界兩段刪除、Escape、圖片直接刪除／群組單張與最後一張、Shift 多選／拖曳框選、整頁清空保留輸入段落、跨區塊部分文字、相鄰原文、單次 undo／redo、程式碼輸入保護及手機觸控。既有 AI、圖片、列表、兩瀏覽器右鍵、MDX 原始碼、CMS 27 個 RWD 情境均通過；132 個單元測試通過。Astro check 0 errors／0 warnings（8 hints）、lint 通過（既有 warnings）、筆記介面及 124 頁靜態建置、verify:release 全數通過。已檢視手機刪除介面截圖；Node 24 服務重新載入新版並維持 0.0.0.0:4324。未使用真實模型或付費請求，未遠端部署。
