@@ -1,11 +1,13 @@
 import type { YooEditor } from '@yoopta/editor';
-import { Editor, Range, type Range as SlateRange } from 'slate';
+import { Editor, Node, Range, type Range as SlateRange } from 'slate';
+import { normalizeXPostUrl } from './x-post-model';
 export type AiTarget = {
   kind: 'block' | 'selection';
   blockId: string;
   text?: string;
   range?: SlateRange;
   body: string;
+  postUrl?: string;
 };
 export const AI_EDITABLE_TYPES = new Set([
   'Paragraph',
@@ -41,4 +43,66 @@ export function captureBlockRange(
   } catch {
     return;
   }
+}
+
+/** Only a complete URL or complete named link is a conversion target. */
+export function selectedPostUrl(
+  editor: YooEditor,
+  blockId: string,
+  range: SlateRange | undefined,
+  text: string
+): string {
+  const slate = editor.blockEditorsMap[blockId];
+  if (!slate || !range) return '';
+  try {
+    if (Editor.string(slate, range) !== text) return '';
+    try {
+      return normalizeXPostUrl(text).url;
+    } catch {
+      /* Try a named link. */
+    }
+    for (const [node, path] of Editor.nodes(slate, {
+      at: range,
+      match: (node) => (node as any).type === 'link',
+    })) {
+      const linkRange = Editor.range(slate, path);
+      const overlap = Range.intersection(range, linkRange);
+      if (
+        Node.string(node) !== text ||
+        !overlap ||
+        !Range.equals(overlap, linkRange)
+      )
+        continue;
+      return normalizeXPostUrl((node as any).props?.url).url;
+    }
+  } catch {
+    /* A stale or cross-block range must not be converted. */
+  }
+  return '';
+}
+export function splitSelectedParagraph(editor: YooEditor, target: AiTarget) {
+  const block = editor.getEditorValue()[target.blockId];
+  const slate = editor.blockEditorsMap[target.blockId];
+  const range = target.range;
+  if (
+    block?.type !== 'Paragraph' ||
+    !slate ||
+    !range ||
+    !target.text ||
+    selectedPostUrl(editor, target.blockId, range, target.text) !==
+      target.postUrl
+  )
+    return;
+  const [start, end] = Range.edges(range);
+  return {
+    block,
+    before: Editor.fragment(slate, {
+      anchor: Editor.start(slate, []),
+      focus: start,
+    }),
+    after: Editor.fragment(slate, {
+      anchor: end,
+      focus: Editor.end(slate, []),
+    }),
+  };
 }

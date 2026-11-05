@@ -1,7 +1,11 @@
 import type { YooEditor } from '@yoopta/editor';
 import { createEditor } from 'slate';
 import { expect, test } from 'vitest';
-import { captureBlockRange } from './ai-scope';
+import {
+  captureBlockRange,
+  selectedPostUrl,
+  splitSelectedParagraph,
+} from './ai-scope';
 
 test('capture validates selected text and returns a snapshot independent of live selection', () => {
   const slate = createEditor();
@@ -23,4 +27,68 @@ test('capture validates selected text and returns a snapshot independent of live
   expect(captureBlockRange(editor, 'target', 'selected')).toBeUndefined();
   expect(captureBlockRange(editor, 'missing', 'selected')).toBeUndefined();
   expect(captureBlockRange(editor, 'target', '')).toBeUndefined();
+});
+
+test('selected post conversion preserves rich fragments and rejects partial named links or stale ranges', () => {
+  const slate = createEditor();
+  const url = 'https://x.com/example/status/12345';
+  slate.children = [
+    {
+      type: 'paragraph',
+      children: [
+        { text: 'Before ', bold: true },
+        { type: 'link', props: { url }, children: [{ text: '作者貼文' }] },
+        { text: ' after.', italic: true },
+      ],
+    },
+  ] as any;
+  const block = {
+    id: 'target',
+    type: 'Paragraph',
+    meta: { order: 0 },
+    value: slate.children,
+  };
+  const editor = {
+    blockEditorsMap: { target: slate },
+    getEditorValue: () => ({ target: block }),
+  } as unknown as YooEditor;
+  const range = {
+    anchor: { path: [0, 1, 0], offset: 0 },
+    focus: { path: [0, 1, 0], offset: 4 },
+  };
+  expect(selectedPostUrl(editor, 'target', range, '作者貼文')).toBe(url);
+  expect(
+    selectedPostUrl(
+      editor,
+      'target',
+      { ...range, focus: { path: [0, 1, 0], offset: 2 } },
+      '作者'
+    )
+  ).toBe('');
+  const parts = splitSelectedParagraph(editor, {
+    kind: 'selection',
+    blockId: 'target',
+    range,
+    text: '作者貼文',
+    body: '',
+    postUrl: url,
+  });
+  expect((parts?.before[0] as any).children[0]).toEqual({
+    text: 'Before ',
+    bold: true,
+  });
+  expect((parts?.after[0] as any).children.at(-1)).toEqual({
+    text: ' after.',
+    italic: true,
+  });
+  expect(
+    splitSelectedParagraph(editor, {
+      kind: 'selection',
+      blockId: 'target',
+      range,
+      text: 'stale',
+      body: '',
+      postUrl: url,
+    })
+  ).toBeUndefined();
 });

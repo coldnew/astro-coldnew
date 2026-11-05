@@ -26,12 +26,17 @@ export function AiAssistant({
   locked = false,
   scoped = false,
   onImportPost,
+  selectedPostUrl,
+  canConvertPost = false,
 }: {
   context: string;
+  selectedPostUrl?: string;
+  canConvertPost?: boolean;
   onImportPost?: (
     post: XPostSnapshot,
     summary: string,
-    version: string
+    version: string,
+    convert?: boolean
   ) => void;
   documentVersion?: string;
   scopeLabel?: string;
@@ -46,7 +51,9 @@ export function AiAssistant({
   onClose: () => void;
   onSettings: () => void;
 }) {
-  const [action, setAction] = useState<keyof typeof instructions>('summary');
+  const [action, setAction] = useState<keyof typeof instructions>(
+    selectedPostUrl ? 'twitter' : 'summary'
+  );
   const [instruction, setInstruction] = useState('');
   const [result, setResult] = useState('');
   const [original, setOriginal] = useState('');
@@ -85,8 +92,10 @@ export function AiAssistant({
         </button>
       </header>
       <p>
-        範圍：{scopeLabel}（{context.length.toLocaleString()}{' '}
-        字）。產生時會傳送至設定的模型服務。
+        範圍：{scopeLabel}（{context.length.toLocaleString()} 字）。
+        {action === 'twitter'
+          ? '只擷取指定貼文；勾選 AI 整理後才送至模型。'
+          : '產生時會傳送至設定的模型服務。'}
       </p>
       <label>
         寫作任務
@@ -113,10 +122,14 @@ export function AiAssistant({
       {action === 'twitter' && onImportPost ? (
         <TwitterImporter
           version={documentVersion}
-          initialUrl={findXPostUrl(context)}
+          initialUrl={selectedPostUrl || findXPostUrl(context)}
+          autoFetch={Boolean(selectedPostUrl)}
+          acceptLabel={canConvertPost ? '以卡片取代選取連結' : undefined}
           ready={Boolean(ready)}
           locked={locked}
-          onAccept={onImportPost}
+          onAccept={(post, summary, version) =>
+            onImportPost(post, summary, version, canConvertPost)
+          }
         />
       ) : ready === false ? (
         <p>

@@ -19,6 +19,8 @@ import {
   AI_EDITABLE_TYPES,
   type AiTarget,
   captureBlockRange,
+  selectedPostUrl,
+  splitSelectedParagraph,
 } from './ai-scope';
 import { withBlockHistory } from './block-history';
 import { uniqueId } from './browser-utils';
@@ -1649,6 +1651,12 @@ export function CmsApp() {
       text: scope.selectedText,
       range: scope.range,
       body: currentRef.current.markdown,
+      postUrl: selectedPostUrl(
+        editor,
+        scope.blockId,
+        scope.range,
+        scope.selectedText || ''
+      ),
     });
     setAiSession((value) => value + 1);
     setAiOpen(true);
@@ -1702,7 +1710,7 @@ export function CmsApp() {
       setError('筆記已變更，請重新產生 AI 草稿');
       return;
     }
-    if (applyMode === 'replace' && aiTarget && mode === 'visual') {
+    if (!post && applyMode === 'replace' && aiTarget && mode === 'visual') {
       const block = editor.getEditorValue()[aiTarget.blockId];
       const slate = editor.blockEditorsMap[aiTarget.blockId];
       if (!block || !slate || !AI_EDITABLE_TYPES.has(block.type)) {
@@ -1730,6 +1738,31 @@ export function CmsApp() {
     const insertion = post
       ? `${writeXPostCard(post)}${text.trim() ? `\n\n### AI 整理\n\n${aiTextToMdx(text)}` : ''}`
       : aiTextToMdx(text);
+    const conversion =
+      post && applyMode === 'replace' && aiTarget && mode === 'visual'
+        ? splitSelectedParagraph(editor, aiTarget)
+        : undefined;
+    if (post && applyMode === 'replace' && !conversion) {
+      setError('選取連結已失效，請重新選取');
+      return;
+    }
+    const partSource = (value: any[]) => {
+      if (
+        !conversion ||
+        !mdxSession.current ||
+        !value.some((node) => SlateNode.string(node).trim())
+      )
+        return '';
+      const block = { ...conversion.block, value };
+      return saveMdx({ [block.id]: block }, mdxSession.current, (blocks) =>
+        yooptaMarkdown.serialize(editor, blocks)
+      ).trim();
+    };
+    const replacement = conversion
+      ? [partSource(conversion.before), insertion, partSource(conversion.after)]
+          .filter(Boolean)
+          .join('\n\n')
+      : insertion;
     const next = `${original}${original.trim() ? '\n\n' : ''}${insertion}\n`;
     try {
       parseKnowledge(next, selectedPath.endsWith('.md') ? 'md' : 'mdx');
@@ -1738,7 +1771,7 @@ export function CmsApp() {
       return;
     }
     if (mode === 'visual' && mdxSession.current) {
-      const addition = loadMdx(insertion, mdxSession.current.format);
+      const addition = loadMdx(replacement, mdxSession.current.format);
       for (const [id, block] of addition.session.originals)
         mdxSession.current.originals.set(id, {
           ...block,
@@ -1747,11 +1780,13 @@ export function CmsApp() {
         });
       syncingEditor.current = true;
       try {
-        const at =
-          aiTarget && editor.getEditorValue()[aiTarget.blockId]
+        const at = conversion
+          ? conversion.block.meta.order
+          : aiTarget && editor.getEditorValue()[aiTarget.blockId]
             ? editor.getEditorValue()[aiTarget.blockId].meta.order + 1
             : Object.keys(editor.getEditorValue()).length;
         editor.batchOperations(() => {
+          if (conversion) editor.deleteBlock({ blockId: conversion.block.id });
           Object.values(addition.value)
             .sort((a, b) => a.meta.order - b.meta.order)
             .forEach((block, index) => {
@@ -2234,6 +2269,12 @@ export function CmsApp() {
             key={`${selectedPath}:${aiSession}`}
             context={aiContext}
             documentVersion={markdown}
+            selectedPostUrl={aiTarget?.postUrl}
+            canConvertPost={Boolean(
+              aiTarget?.postUrl &&
+                aiBlock?.type === 'Paragraph' &&
+                aiTarget.range
+            )}
             scopeLabel={
               aiTarget?.kind === 'selection'
                 ? '選取文字'
@@ -2259,8 +2300,13 @@ export function CmsApp() {
               setServerSettingsOpen(true);
             }}
             onApply={applyAiDraft}
-            onImportPost={(post, summary, version) =>
-              applyAiDraft(summary, version, 'append', post)
+            onImportPost={(post, summary, version, convert) =>
+              applyAiDraft(
+                summary,
+                version,
+                convert ? 'replace' : 'append',
+                post
+              )
             }
           />
         )}

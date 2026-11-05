@@ -1,16 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { XPostCard } from '../XPostCard';
 import { aiRequest } from './ServerSettings';
 import { normalizeXPostUrl, type XPostSnapshot } from './x-post-model';
 export function TwitterImporter({
   version,
   initialUrl = '',
+  autoFetch = false,
+  acceptLabel = '插入 X 貼文卡片',
   ready,
   locked,
   onAccept,
 }: {
   version: string;
   initialUrl?: string;
+  autoFetch?: boolean;
+  acceptLabel?: string;
   ready: boolean;
   locked: boolean;
   onAccept: (post: XPostSnapshot, summary: string, version: string) => void;
@@ -27,6 +31,43 @@ export function TwitterImporter({
   const [original, setOriginal] = useState('');
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
+  const automatic = useRef(false);
+  const requestPost = useCallback(
+    async (includeSummary: boolean) => {
+      if (locked) return;
+      try {
+        normalizeXPostUrl(url);
+      } catch (error) {
+        setError((error as Error).message);
+        return;
+      }
+      setBusy(true);
+      setError('');
+      setResult(undefined);
+      setOriginal(version);
+      const abort = new AbortController();
+      controller.current = abort;
+      try {
+        const data = await aiRequest<{
+          post: XPostSnapshot;
+          summary: string;
+          summaryError: string;
+        }>('ai/twitter', { url, summarize: includeSummary }, abort.signal);
+        if (!abort.signal.aborted) setResult(data);
+      } catch (error) {
+        if (!abort.signal.aborted) setError((error as Error).message);
+      } finally {
+        if (!abort.signal.aborted) setBusy(false);
+      }
+    },
+    [url, version, locked]
+  );
+  useEffect(() => {
+    if (autoFetch && initialUrl && !automatic.current) {
+      automatic.current = true;
+      void requestPost(false);
+    }
+  }, [autoFetch, initialUrl, requestPost]);
   return (
     <div className="notes-twitter-importer">
       <p>
@@ -35,30 +76,7 @@ export function TwitterImporter({
       <form
         onSubmit={async (event) => {
           event.preventDefault();
-          try {
-            normalizeXPostUrl(url);
-          } catch (error) {
-            setError((error as Error).message);
-            return;
-          }
-          setBusy(true);
-          setError('');
-          setResult(undefined);
-          setOriginal(version);
-          const abort = new AbortController();
-          controller.current = abort;
-          try {
-            const data = await aiRequest<{
-              post: XPostSnapshot;
-              summary: string;
-              summaryError: string;
-            }>('ai/twitter', { url, summarize }, abort.signal);
-            if (!abort.signal.aborted) setResult(data);
-          } catch (error) {
-            if (!abort.signal.aborted) setError((error as Error).message);
-          } finally {
-            if (!abort.signal.aborted) setBusy(false);
-          }
+          void requestPost(summarize);
         }}
       >
         <fieldset disabled={busy || locked}>
@@ -126,7 +144,7 @@ export function TwitterImporter({
             disabled={original !== version || locked}
             onClick={() => onAccept(result.post, result.summary, original)}
           >
-            插入 X 貼文卡片
+            {acceptLabel}
           </button>
         </div>
       )}
