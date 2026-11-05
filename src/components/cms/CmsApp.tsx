@@ -27,6 +27,11 @@ import {
   KnowledgeSource,
 } from './KnowledgePlugins';
 import { loadMdx, type MdxSession, saveMdx } from './mdx-adapter';
+import {
+  BulletedListItem,
+  NumberedListItem,
+  TodoListItem,
+} from './NumberedListItem';
 import { type PageMove, PageTree } from './PageTree';
 import { PublicationPanel } from './PublicationPanel';
 import { ImageUploadContext, PagePathContext } from './page-context';
@@ -182,9 +187,6 @@ const PLUGINS = [
     Headings.HeadingOne,
     Headings.HeadingTwo,
     Headings.HeadingThree,
-    BulletedList,
-    NumberedList,
-    TodoList,
     Blockquote,
     Divider,
     Table,
@@ -193,6 +195,13 @@ const PLUGINS = [
     KnowledgeSource,
   ]),
   CmsImage,
+  BulletedList.extend({
+    elements: { 'bulleted-list': { render: BulletedListItem } },
+  }),
+  TodoList.extend({ elements: { 'todo-list': { render: TodoListItem } } }),
+  NumberedList.extend({
+    elements: { 'numbered-list': { render: NumberedListItem } },
+  }),
   KnowledgeCode,
   ImageGallery,
 ].map(withBlockHistory);

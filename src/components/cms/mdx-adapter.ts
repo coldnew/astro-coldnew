@@ -17,6 +17,7 @@ import {
   writeImage,
   writeImageGallery,
 } from './image-model';
+import { LIST_TYPES, listNodes, projectList } from './list-adapter';
 
 type Leaf = {
   text: string;
@@ -31,12 +32,17 @@ type Original = {
   prefix: string;
   order: number;
   fingerprint: string;
+  listGroup?: string;
 };
 export type MdxSession = {
   format: 'md' | 'mdx';
   originals: Map<string, Original>;
   trailing: string;
   empty: string;
+  lists?: Map<
+    string,
+    { ids: string[]; raw: string; prefix: string; order: number }
+  >;
 };
 const headings = ['HeadingOne', 'HeadingTwo', 'HeadingThree'];
 const headingElements = ['heading-one', 'heading-two', 'heading-three'];
@@ -53,7 +59,12 @@ function element(
     props,
   };
 }
-function inline(nodes: any[], marks: Partial<Leaf> = {}): Inline[] {
+type Definitions = Map<string, any>;
+function inline(
+  nodes: any[],
+  marks: Partial<Leaf> = {},
+  definitions: Definitions = new Map()
+): Inline[] {
   return nodes.flatMap((node): Inline[] => {
     if (node.type === 'text') return [{ ...marks, text: node.value }];
     if (node.type === 'inlineCode')
@@ -63,10 +74,29 @@ function inline(nodes: any[], marks: Partial<Leaf> = {}): Inline[] {
     const mark = { strong: 'bold', emphasis: 'italic', delete: 'strike' }[
       node.type as string
     ];
-    if (mark) return inline(node.children, { ...marks, [mark]: true });
+    if (mark)
+      return inline(node.children, { ...marks, [mark]: true }, definitions);
+    if (node.type === 'linkReference') {
+      const definition = definitions.get(node.identifier.toUpperCase());
+      if (!definition) throw new Error('Unresolved link reference');
+      return [
+        element('link', inline(node.children, marks, definitions), {
+          nodeType: 'inline',
+          url: definition.url,
+          title: definition.title ?? undefined,
+          reference: {
+            identifier: node.identifier,
+            label: node.label,
+            referenceType: node.referenceType,
+            url: definition.url,
+            title: definition.title ?? undefined,
+          },
+        }),
+      ];
+    }
     if (node.type === 'link')
       return [
-        element('link', inline(node.children, marks), {
+        element('link', inline(node.children, marks, definitions), {
           nodeType: 'inline',
           url: node.url,
           title: node.title ?? undefined,
@@ -92,6 +122,23 @@ function phrasing(nodes: any[]): PhrasingContent[] {
           result = { type, children: [result] } as PhrasingContent;
       return [result];
     }
+    if (
+      node.type === 'link' &&
+      node.props?.reference &&
+      node.props.reference.url === node.props.url &&
+      node.props.reference.title === node.props.title
+    ) {
+      const reference = node.props.reference;
+      return [
+        {
+          type: 'linkReference',
+          identifier: reference.identifier,
+          label: reference.label,
+          referenceType: 'full',
+          children: phrasing(node.children),
+        },
+      ];
+    }
     if (node.type === 'link')
       return [
         {
@@ -110,7 +157,11 @@ function paragraphNodes(nodes: any[]): RootContent[] {
     children: phrasing(node.children),
   }));
 }
-function callout(children: any[], props: Record<string, unknown>) {
+function callout(
+  children: any[],
+  props: Record<string, unknown>,
+  definitions: Definitions
+) {
   if (!children.every((node) => node.type === 'paragraph'))
     throw new Error('Preserve nested callout');
   return element(
@@ -118,14 +169,17 @@ function callout(children: any[], props: Record<string, unknown>) {
     (children.length
       ? children
       : [{ type: 'paragraph', children: [{ type: 'text', value: '' }] }]
-    ).map((node) => element('knowledge-paragraph', inline(node.children))),
+    ).map((node) =>
+      element('knowledge-paragraph', inline(node.children, {}, definitions))
+    ),
     props
   );
 }
 function project(
   node: any,
   raw: string,
-  allowJsx: boolean
+  allowJsx: boolean,
+  definitions: Definitions
 ): { type: string; root: SlateElement } {
   const image = readImage(node, allowJsx);
   if (image)
@@ -166,24 +220,31 @@ function project(
   if (node.type === 'paragraph')
     return {
       type: 'Paragraph',
-      root: element('paragraph', inline(node.children)),
+      root: element('paragraph', inline(node.children, {}, definitions)),
     };
   if (node.type === 'heading' && node.depth <= 3)
     return {
       type: headings[node.depth - 1],
-      root: element(headingElements[node.depth - 1], inline(node.children)),
+      root: element(
+        headingElements[node.depth - 1],
+        inline(node.children, {}, definitions)
+      ),
     };
   if (node.type === 'blockquote') {
     const alert = readAlert(node);
     if (alert)
       return {
         type: 'KnowledgeCallout',
-        root: callout(alert.children, {
-          syntax: 'alert',
-          alert: alert.alert,
-          kind: ALERT_STYLES[alert.alert],
-          title: alert.title,
-        }),
+        root: callout(
+          alert.children,
+          {
+            syntax: 'alert',
+            alert: alert.alert,
+            kind: ALERT_STYLES[alert.alert],
+            title: alert.title,
+          },
+          definitions
+        ),
       };
     if (node.children.length === 1 && node.children[0].type === 'paragraph')
       return {
@@ -212,8 +273,21 @@ function project(
     }
     if (!['info', 'warn', 'success', 'error'].includes(String(props.kind)))
       throw new Error('Preserve unknown callout');
-    return { type: 'KnowledgeCallout', root: callout(node.children, props) };
+    return {
+      type: 'KnowledgeCallout',
+      root: callout(node.children, props, definitions),
+    };
   }
+  if (node.type === 'definition')
+    return {
+      type: 'KnowledgeSource',
+      root: element('knowledge-source', [{ text: '' }], {
+        source: raw,
+        label: '連結定義',
+        kind: 'definition',
+        nodeType: 'void',
+      }),
+    };
   if (node.type === 'code')
     return {
       type: 'KnowledgeSource',
@@ -285,6 +359,15 @@ export function loadMdx(source: string, format: 'md' | 'mdx' = 'mdx') {
   const tree = parseKnowledge(source, format);
   const allowJsx = !tree.children.some((node) => node.type === 'mdxjsEsm');
   const originals = new Map<string, Original>();
+  const lists = new Map<
+    string,
+    { ids: string[]; raw: string; prefix: string; order: number }
+  >();
+  const definitions = new Map(
+    tree.children
+      .filter((node) => node.type === 'definition')
+      .map((node) => [node.identifier.toUpperCase(), node])
+  );
   const value: YooptaContentValue = {};
   let end = 0;
   for (const [order, node] of tree.children.entries()) {
@@ -293,7 +376,32 @@ export function loadMdx(source: string, format: 'md' | 'mdx' = 'mdx') {
     const raw = source.slice(start, nextEnd);
     let projected: ReturnType<typeof project>;
     try {
-      projected = project(node, raw, allowJsx);
+      if (node.type === 'list') {
+        const blocks = projectList(node, (children) =>
+          inline(children, {}, definitions)
+        );
+        const group = id();
+        lists.set(group, {
+          ids: blocks.map((block) => block.id),
+          raw,
+          prefix: source.slice(end, start),
+          order,
+        });
+        for (const block of blocks) {
+          block.meta.order = Object.keys(value).length;
+          value[block.id] = block;
+          originals.set(block.id, {
+            raw: '',
+            prefix: block === blocks[0] ? source.slice(end, start) : '',
+            order,
+            listGroup: group,
+            fingerprint: fingerprint(block),
+          });
+        }
+        end = nextEnd;
+        continue;
+      }
+      projected = project(node, raw, allowJsx, definitions);
     } catch {
       projected = {
         type: 'KnowledgeSource',
@@ -308,7 +416,7 @@ export function loadMdx(source: string, format: 'md' | 'mdx' = 'mdx') {
       id: id(),
       type: projected.type,
       value: [projected.root],
-      meta: { order, depth: 0 },
+      meta: { order: Object.keys(value).length, depth: 0 },
     };
     value[block.id] = block;
     originals.set(block.id, {
@@ -324,6 +432,7 @@ export function loadMdx(source: string, format: 'md' | 'mdx' = 'mdx') {
     session: {
       format,
       originals,
+      lists,
       trailing: source.slice(end),
       empty: source,
     } satisfies MdxSession,
@@ -396,12 +505,72 @@ export function saveMdx(
   if (!blocks.length) return session.originals.size ? '' : session.empty;
   let output = '';
   let previousOrder = -1;
-  for (const block of blocks) {
-    const original = session.originals.get(block.id);
+  const units: {
+    block: YooptaBlockData;
+    raw?: string;
+    original?: Original;
+    lastOrder?: number;
+  }[] = [];
+  for (let index = 0; index < blocks.length; ) {
+    const block = blocks[index];
+    if (!LIST_TYPES.has(block.type)) {
+      units.push({ block, original: session.originals.get(block.id) });
+      index++;
+      continue;
+    }
+    const start = index;
+    while (index < blocks.length && LIST_TYPES.has(blocks[index].type)) index++;
+    const cluster = blocks.slice(start, index);
+    const groups: typeof units = [];
+    let cursor = 0;
+    while (cursor < cluster.length) {
+      const first = cluster[cursor];
+      const original = session.originals.get(first.id);
+      const group = original?.listGroup
+        ? session.lists?.get(original.listGroup)
+        : undefined;
+      if (
+        !original ||
+        !group?.ids.every(
+          (id, offset) =>
+            cluster[cursor + offset]?.id === id &&
+            session.originals.get(id)?.fingerprint ===
+              fingerprint(cluster[cursor + offset])
+        )
+      )
+        break;
+      groups.push({
+        block: first,
+        raw: group.raw,
+        original: { ...original, prefix: group.prefix, order: group.order },
+      });
+      cursor += group.ids.length;
+    }
+    if (cursor === cluster.length) units.push(...groups);
+    else {
+      const first = cluster[0];
+      const original = session.originals.get(first.id);
+      const group = original?.listGroup
+        ? session.lists?.get(original.listGroup)
+        : undefined;
+      units.push({
+        block: first,
+        raw: printKnowledge(listNodes(cluster, phrasing)).trimEnd(),
+        original: original && {
+          ...original,
+          prefix: group?.prefix ?? original.prefix,
+        },
+        lastOrder: session.originals.get(cluster[cluster.length - 1].id)?.order,
+      });
+    }
+  }
+  for (const unit of units) {
+    const { block, original } = unit;
     const raw =
-      original?.fingerprint === fingerprint(block)
+      unit.raw ??
+      (original?.fingerprint === fingerprint(block)
         ? original.raw
-        : printBlock(block, fallback, session.format);
+        : printBlock(block, fallback, session.format));
     let prefix = original?.prefix ?? (output ? '\n\n' : '');
     if (
       output &&
@@ -410,7 +579,7 @@ export function saveMdx(
     )
       prefix = `\n\n${prefix}`;
     output += prefix + raw;
-    previousOrder = original?.order ?? -2;
+    previousOrder = unit.lastOrder ?? original?.order ?? -2;
   }
   output += session.trailing;
   if (validate) parseKnowledge(output, session.format); // Invalid local source never replaces the last valid document.

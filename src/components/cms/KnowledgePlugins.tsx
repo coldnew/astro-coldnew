@@ -199,7 +199,10 @@ function SourceEditor({
       data-source-kind={props.kind}
     >
       <div contentEditable={false}>
-        <details className="cms-source-content" open={props.kind !== 'mermaid'}>
+        <details
+          className="cms-source-content"
+          open={!['mermaid', 'definition'].includes(props.kind)}
+        >
           <summary>{props.label || 'MDX 原始碼區塊'}</summary>
           <label>
             <textarea

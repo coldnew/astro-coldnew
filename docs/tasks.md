@@ -350,3 +350,8 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - 71–72：新增 reading.css 作為 Yoopta／私人 MDX 預覽／靜態 Blog 的共享閱讀契約，統一標題層級、字重、段落行高、正文顏色及 800px 畫布。Callout 共用圖示元件與語意配色／邊框／留白，GFM alert 保留 NOTE／TIP 等類型到渲染階段；編輯設定收進 ⋯，正文直接顯示標題。Mermaid 預設顯示圖，來源按需展開。取消編輯區 content-visibility containment，讓相鄰區塊邊距如發布端正常合併。
 - 驗收：同一份 MDX 透過正式渲染 pipeline，比對 h2／段落 font-size、line-height、font-weight 與上下邊距，Callout 背景／文字／padding／border／radius／gap，以及相鄰 Callout 的實際距離，全數一致；載入 revision 不變。107 單元測試、27 個 RWD 模式與完整編輯／右鍵／圖片／AI／隔離發布驗證通過。修正測試對舊 720px 畫布與平台 Home 鍵的假設，改依實際尺寸縮放與明確 DOM 選取定位。124 頁 Blog 建置、verify:release、Astro check（0 errors／0 warnings，6 個既有 hints）、lint／format 通過。截圖在忽略的 agent-screenshots/reading-editor-desktop.png、reading-preview-desktop.png。未知／動態 MDX、列表與表格的完整原生 adapter 仍依既有步驟 35–38 推進，沒有宣稱所有元件已完全一致；未執行遠端部署。
+
+## 列表與連結匯入
+
+- [x] 73 接通 Markdown 無序／有序／巢狀／待辦列表與 Yoopta 原生區塊，保留原始列表群組做無變更往返；補上參照連結解析與正確序號。
+- [ ] 74 驗證實際列表文章、內嵌／參照連結、編輯／Enter／縮排／checkbox／undo／redo／手機與儲存，更新文件並逐步提交。

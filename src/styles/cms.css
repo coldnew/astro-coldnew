@@ -1353,3 +1353,16 @@
 .cms-knowledge-source[data-source-kind='mermaid'] .cms-source-content > summary { opacity: 0; padding: 4px 8px; background: #f7f7f5; border-radius: 4px; }
 .cms-knowledge-source[data-source-kind='mermaid']:hover summary, .cms-knowledge-source[data-source-kind='mermaid']:focus-within summary, .cms-knowledge-source[data-source-kind='mermaid'] .cms-source-content[open] > summary { opacity: 1; }
 @media (hover: none) { .cms-knowledge-source[data-source-kind='mermaid'] .cms-source-content > summary { opacity: 1; } }
+
+.cms-editor .cms-numbered-item { display: flex; gap: 8px; margin: 0 0 8px 24px; font-size: var(--reading-size); line-height: var(--reading-line); }
+.cms-list-marker { flex: 0 0 auto; min-width: 18px; user-select: none; }
+.cms-list-text { flex: 1; min-width: 0; }
+.cms-editor [data-element-type='bulleted-list'], .cms-editor [data-element-type='todo-list'] { margin-block: 0 8px; font-size: var(--reading-size); line-height: var(--reading-line); }
+.cms-editor [data-element-type='link'] { text-decoration: underline; text-underline-offset: 4px; }
+.cms-knowledge-source[data-source-kind='definition'] { background: transparent; padding: 0; margin: 8px 0; }
+.cms-knowledge-source[data-source-kind='definition'] summary { color: #aaa9a4; font-size: 12px; }
+
+.cms-editor .cms-native-list-item { display: flex; gap: 8px; margin: 0 0 8px 24px; font-size: var(--reading-size); line-height: var(--reading-line); }
+.cms-todo-checkbox { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 5px; padding: 0; border: 1px solid #a3a3a3; border-radius: 3px; background: white; color: #fff; line-height: 16px; font-size: 13px; cursor: pointer; }
+.is-checked .cms-todo-checkbox { background: #737373; border-color: #737373; }
+.is-checked .cms-list-text { color: #737373; text-decoration: line-through; }
