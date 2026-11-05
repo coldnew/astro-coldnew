@@ -7,8 +7,16 @@ export function EditableLink({
   element,
 }: PluginElementRenderProps) {
   const url = typeof element.props?.url === 'string' ? element.props.url : '';
-  const safe =
-    /^(?:https?:|mailto:|tel:|\/|#)/i.test(url) && !/^\/\//.test(url);
+  let safe = false;
+  try {
+    safe =
+      Boolean(url.trim()) &&
+      ['http:', 'https:', 'mailto:', 'tel:'].includes(
+        new URL(url, 'https://notes.invalid/').protocol
+      );
+  } catch {
+    /* Invalid URLs remain editable text. */
+  }
   return (
     <a
       {...attributes}
