@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
+import { sourceEditorFor } from './source-editor';
 export type OutlineHeading = {
   id: string;
   depth: number;
@@ -87,8 +88,8 @@ export function DocumentOutline({
     let frame = 0;
     const update = () => {
       if (mode === 'markdown') {
-        const textarea = document.querySelector<HTMLTextAreaElement>(
-          'textarea[aria-label="MDX 原始碼"]'
+        const textarea = sourceEditorFor(
+          document.querySelector('.cms-mdx-source')
         );
         if (textarea) {
           const prior = headings.filter(
@@ -151,6 +152,7 @@ export function DocumentOutline({
       });
     };
     document.addEventListener('selectionchange', update);
+    document.addEventListener('mdx-selectionchange', update);
     document.addEventListener('keyup', update);
     document.addEventListener('click', update);
     window.addEventListener('scroll', scroll, { passive: true });
@@ -158,6 +160,7 @@ export function DocumentOutline({
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener('selectionchange', update);
+      document.removeEventListener('mdx-selectionchange', update);
       document.removeEventListener('keyup', update);
       document.removeEventListener('click', update);
       window.removeEventListener('scroll', scroll);

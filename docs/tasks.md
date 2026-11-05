@@ -416,8 +416,8 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] 90 比較現成方案並以真實 MDX（ESM／JSX／動態 props／元件）確立原文不改寫的整合契約。
 - [x] 91 以 CodeMirror 6 取代 textarea，接上 MDX 語法、搜尋取代、縮排／配對／歷史、元件補全及錯誤定位。
-- [ ] 92 接回目錄、插入／圖片／頁面連結、右鍵、儲存及正式預覽，處理切頁歷史隔離與 RWD。
-- [ ] 93 驗證實際 MDX、無載入改寫、編輯／undo／redo／搜尋／補全／錯誤恢復、原有發布流程，記錄方案選擇並逐步提交。
+- [x] 92 接回目錄、插入／圖片／頁面連結、右鍵、儲存及正式預覽，處理切頁歷史隔離與 RWD。
+- [x] 93 驗證實際 MDX、無載入改寫、編輯／undo／redo／搜尋／補全／錯誤恢復、原有發布流程，記錄方案選擇並逐步提交。
 
 ## 圖片並排 MDX 元件
 
@@ -425,3 +425,6 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] 95 共用私人／靜態呈現與 Yoopta 圖片群組 adapter，未知動態結構仍保留來源。
 - [ ] 96 更新 GPIO 文章的 MDX 及相同的已發布快照，只遷移指定排版，不夾帶私人變更；補上範例與元件補全。
 - [ ] 97 驗證圖片編輯往返、桌面／手機、私人預覽與靜態發布，逐步提交。
+
+- 90–93：CodeMirror 6 已取代 MDX 原始碼 textarea；採現成 Markdown／JSX 語言、搜尋取代、歷史、縮排、片段補全與 lint UI，檢查使用既有 MDX 3 parser。介面保留原始字串與 CRLF，切頁／外部載入隔離歷史，不執行本文程式碼。目錄使用原始碼 offset 與 CodeMirror 選取的換行換算；圖片／格式插入及自製右鍵均走 CodeMirror transaction。補回 page: 文件連結 href，避免連結 renderer 的網址過濾破壞既有頁面連結。
+- 驗收：Chromium／Firefox 的 verify:source 通過 ESM／JSX／動態 props 原文保存、編輯 undo／redo、搜尋取代、元件片段、Tab／Shift+Tab、無效 MDX 恢復、目錄、右鍵刪除／undo、手機邊界、切頁歷史及 CRLF 編輯與定位。既有 CMS 27 個 RWD 情境、AI、Firefox／Chromium 右鍵、貼文／目錄及隔離 Astro 發布通過；127 個原單元測試通過，含本輪圖片元件後為 130。Astro check 0 errors／0 warnings（7 hints）。選型比較見 docs/mdx-source-editor.md。

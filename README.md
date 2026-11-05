@@ -175,3 +175,11 @@ Firefox 的一般右鍵已納入跨瀏覽器驗證。Firefox **Shift＋右鍵** 
 參考 stock 專案的 XPostCard，卡片保存作者、帳號、日期、來源、原文及抓取時間。Yoopta、私人預覽與靜態 Blog 共用呈現；發布後不需連線 X 或載入 widgets.js。原文可直接匯入，不必設定模型；AI 僅收到該貼文資料，不會附帶私人筆記。AI 整理失敗仍可保留原文卡片。
 
 目前支援可由官方 oEmbed 取得的公開貼文文字；私人、刪除、無法嵌入的貼文會顯示錯誤，不捏造內容。個人頁、X 長文章及媒體下載尚未支援。擷取途中可取消；取消後不會套用延遲回覆，可以重新擷取。接受匯入仍不會自動發布。`rtk npm run verify:twitter` 使用隔離筆記、假上游與假模型驗證匯入、歷史、目錄及靜態發布，不需要金鑰。
+
+### MDX 原始碼編輯
+
+「MDX 原始碼」與分割預覽已使用 [CodeMirror 6](https://codemirror.net/examples/)，不再是 textarea。提供行號、語法著色、程式碼折疊、配對、Tab／Shift+Tab 縮排、多游標、搜尋取代與獨立的撤銷／重做。點上方「搜尋／取代」或 Ctrl／⌘ F，Ctrl／⌘ S 儲存。輸入 `<Ca` 等元件名稱可補全片段，亦可用 Ctrl Space 手動開啟；預留欄位可繼續填寫。
+
+原文是 MDX：`import/export`、JSX、`{expression}`、動態 props、未知元件與註解都直接保留。錯誤定位使用專案正式的 MDX parser，只檢查、不執行程式碼；無效草稿會保留並暫停覆寫有效檔案。外部載入／切換筆記不進入前一份文件的編輯歷史，CRLF 文件維持換行格式。目錄跳轉、圖片／元件插入與自製右鍵操作沿用同一個 CodeMirror 交易。
+
+預覽使用伺服器正式 MDX 渲染，包含自訂元件。這次替換的是原始碼模式，Yoopta 視覺模式保留。比較與邊界見 [選型文件](docs/mdx-source-editor.md)。`rtk npm run verify:source` 可獨立驗證原始碼編輯流程。

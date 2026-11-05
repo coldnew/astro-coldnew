@@ -11,7 +11,7 @@ export function EditableLink({
   try {
     safe =
       Boolean(url.trim()) &&
-      ['http:', 'https:', 'mailto:', 'tel:'].includes(
+      ['http:', 'https:', 'mailto:', 'tel:', 'page:'].includes(
         new URL(url, 'https://notes.invalid/').protocol
       );
   } catch {

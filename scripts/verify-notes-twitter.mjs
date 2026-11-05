@@ -125,8 +125,9 @@ try {
   await mdx.waitFor();
   await page.waitForFunction(
     (offset) =>
-      document.querySelector('textarea[aria-label="MDX 原始碼"]')
-        ?.selectionStart === offset,
+      Number(
+        document.querySelector('.cms-mdx-source')?.dataset.selectionStart
+      ) === offset,
     initial.markdown.indexOf('#### Source-only heading')
   );
   await page.getByRole('button', { name: '視覺編輯', exact: true }).click();

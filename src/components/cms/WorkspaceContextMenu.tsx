@@ -10,8 +10,9 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { copyText } from './browser-utils';
+import { type SourceEditorHandle, sourceEditorFor } from './source-editor';
 
-type TextControl = HTMLInputElement | HTMLTextAreaElement;
+type TextControl = HTMLInputElement | HTMLTextAreaElement | SourceEditorHandle;
 type Menu = {
   x: number;
   y: number;
@@ -78,7 +79,7 @@ export function WorkspaceContextMenu({
         control instanceof HTMLInputElement ||
         control instanceof HTMLTextAreaElement
           ? control
-          : undefined;
+          : sourceEditorFor(target);
       const start = input?.selectionStart ?? undefined,
         end = input?.selectionEnd ?? undefined;
       const text = input
@@ -114,6 +115,7 @@ export function WorkspaceContextMenu({
         )
       )
         return;
+      if (target?.closest('.cms-mdx-source')) return;
       // Yoopta listens for document-wide history/clipboard shortcuts. Text
       // controls own their native editing history and clipboard instead.
       if (
@@ -163,7 +165,7 @@ export function WorkspaceContextMenu({
     });
     panel.current
       .querySelector<HTMLButtonElement>('button:not(:disabled)')
-      ?.focus();
+      ?.focus({ preventScroll: true });
   }, [menu]);
   useEffect(() => {
     if (!menu) return;
@@ -210,6 +212,10 @@ export function WorkspaceContextMenu({
       control.value.slice(0, menu.start) + text + control.value.slice(menu.end);
     control.focus();
     control.setSelectionRange(menu.start, menu.end);
+    if (control.type === 'mdx') {
+      (control as SourceEditorHandle).replace(menu.start, menu.end, text);
+      return;
+    }
     document.execCommand(text ? 'insertText' : 'delete', false, text);
     if (control.value === next) return;
     const prototype =
@@ -220,7 +226,9 @@ export function WorkspaceContextMenu({
       control,
       next
     );
-    control.dispatchEvent(new Event('input', { bubbles: true }));
+    (control as HTMLInputElement | HTMLTextAreaElement).dispatchEvent(
+      new Event('input', { bubbles: true })
+    );
     control.focus();
     control.setSelectionRange(
       menu.start + text.length,

@@ -115,7 +115,9 @@ try {
     .waitFor({ state: 'attached' });
   await page.waitForFunction(
     (expected) =>
-      document.querySelector('[aria-label="MDX 原始碼"]')?.value === expected,
+      Number(
+        document.querySelector('.cms-mdx-source')?.dataset.documentLength
+      ) === expected.length,
     initial.markdown
   );
   await visual();
@@ -491,7 +493,7 @@ try {
   await page.getByRole('alert').waitFor();
   const sourceEditor = page.getByLabel('MDX 原始碼', { exact: true });
   assert(
-    (await sourceEditor.inputValue()).includes('<Broken'),
+    (await sourceEditor.innerText()).includes('<Broken'),
     'Invalid unsaved source must survive reload'
   );
   await sourceEditor.fill(valid.markdown);
@@ -530,7 +532,7 @@ try {
       await page.getByRole('button', { name: label, exact: true }).click();
       const grid = page.locator(`.cms-markdown-grid.${mode}`);
       await grid.waitFor();
-      const sourceVisible = await grid.locator('textarea').isVisible();
+      const sourceVisible = await grid.locator('.cms-source-host').isVisible();
       const previewVisible = await grid.locator('.cms-preview').isVisible();
       assert.equal(
         sourceVisible,
@@ -548,7 +550,7 @@ try {
         `${width}px editor fits`
       );
       if (mode === 'split' && bounds.width <= 700) {
-        const sourceBox = await grid.locator('textarea').boundingBox();
+        const sourceBox = await grid.locator('.cms-source-host').boundingBox();
         const previewBox = await grid.locator('.cms-preview').boundingBox();
         assert(
           previewBox.y >= sourceBox.y + sourceBox.height - 1,

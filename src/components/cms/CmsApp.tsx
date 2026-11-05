@@ -35,6 +35,7 @@ import {
   KnowledgeCode,
   KnowledgeSource,
 } from './KnowledgePlugins';
+import { MdxSourceEditor } from './MdxSourceEditor';
 import { loadMdx, type MdxSession, saveMdx } from './mdx-adapter';
 import {
   BulletedListItem,
@@ -45,6 +46,7 @@ import { type PageMove, PageTree } from './PageTree';
 import { PublicationPanel } from './PublicationPanel';
 import { ImageUploadContext, PagePathContext } from './page-context';
 import { ServerSettings } from './ServerSettings';
+import type { SourceEditorHandle } from './source-editor';
 import { WorkspaceContextMenu } from './WorkspaceContextMenu';
 import { KnowledgeXPost } from './XPostBlock';
 import { writeXPostCard, type XPostSnapshot } from './x-post-model';
@@ -515,7 +517,7 @@ export function CmsApp() {
     () => createYooptaEditor({ plugins: PLUGINS, marks: MARKS }),
     []
   );
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<SourceEditorHandle>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const syncingEditor = useRef(false);
   const mdxSession = useRef<MdxSession | null>(null);
@@ -557,11 +559,6 @@ export function CmsApp() {
       const textarea = textareaRef.current;
       if (!textarea) return;
       textarea.focus();
-      textarea.scrollTop =
-        textarea.value.slice(0, sourceJump.offset).split('\n').length *
-          (parseFloat(getComputedStyle(textarea).lineHeight) || 24) -
-        textarea.clientHeight / 3;
-      textarea.scrollIntoView({ block: 'center' });
       selectionFrame = requestAnimationFrame(() => {
         textarea.setSelectionRange(sourceJump.offset, sourceJump.offset);
         setSourceJump(null);
@@ -1171,8 +1168,13 @@ export function CmsApp() {
 
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
-    const next = `${markdown.slice(0, start)}${prefix}${value}${markdown.slice(end)}`;
-    updateMarkdown(next);
+    textarea.replace(
+      start,
+      end,
+      `${prefix}${value}`,
+      start + prefix.length + selectionStart,
+      start + prefix.length + selectionEnd
+    );
     setMode('markdown');
     setMarkdownView((current) => (current === 'preview' ? 'split' : current));
     requestAnimationFrame(() => {
@@ -1212,8 +1214,13 @@ export function CmsApp() {
     const end = textarea.selectionEnd;
     const selected = markdown.slice(start, end) || placeholder;
     const value = `${before}${selected}${after}`;
-    const next = `${markdown.slice(0, start)}${value}${markdown.slice(end)}`;
-    updateMarkdown(next);
+    textarea.replace(
+      start,
+      end,
+      value,
+      start + before.length,
+      start + before.length + selected.length
+    );
     setMode('markdown');
     setMarkdownView((current) => (current === 'preview' ? 'split' : current));
     requestAnimationFrame(() => {
@@ -2910,14 +2917,20 @@ export function CmsApp() {
                   )}
                 </div>
                 <div className={`cms-markdown-grid ${markdownView}`}>
-                  <textarea
-                    ref={textareaRef}
-                    aria-label="MDX 原始碼"
-                    value={markdown}
-                    spellCheck={false}
-                    onChange={(event) => updateMarkdown(event.target.value)}
-                    onPaste={handleEditorPaste}
-                  />
+                  <div
+                    className="cms-source-host"
+                    onPasteCapture={handleEditorPaste}
+                  >
+                    <MdxSourceEditor
+                      key={selectedPath || 'new-note'}
+                      ref={textareaRef}
+                      value={markdown}
+                      format={selectedPath.endsWith('.md') ? 'md' : 'mdx'}
+                      readOnly={Boolean(selectedPost?.deletedAt)}
+                      onChange={updateMarkdown}
+                      onSave={() => void savePost()}
+                    />
+                  </div>
                   <div className="cms-preview">
                     {previewUrl ? (
                       <>
