@@ -4,7 +4,13 @@ import {
   useYooptaEditor,
   YooptaPlugin,
 } from '@yoopta/editor';
-import { Code2, FileCode2, MessageSquare, MoreHorizontal } from 'lucide-react';
+import {
+  Code2,
+  FileCode2,
+  MessageSquare,
+  MoreHorizontal,
+  Trash2,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   ALERT_STYLES,
@@ -14,6 +20,7 @@ import {
 import { CalloutIcon } from '../CalloutIcon';
 import { uniqueId } from './browser-utils';
 import { CodeEditor } from './CodeEditor';
+import { deleteEditorBlocks } from './editor-deletion';
 import { replaceCodeBody } from './mdx-adapter';
 
 function CalloutEditor({
@@ -179,6 +186,7 @@ function SourceEditor({
             value={code.value}
             language={code.lang || 'text'}
             meta={code.meta}
+            onDelete={() => deleteEditorBlocks(editor, [blockId])}
             onChange={(next) =>
               editor.updateElement({
                 blockId,
@@ -199,6 +207,15 @@ function SourceEditor({
       data-source-kind={props.kind}
     >
       <div contentEditable={false}>
+        <button
+          type="button"
+          className="cms-source-delete"
+          aria-label="刪除原始碼區塊"
+          title="刪除此區塊"
+          onClick={() => deleteEditorBlocks(editor, [blockId])}
+        >
+          <Trash2 size={15} />
+        </button>
         <details
           className="cms-source-content"
           open={!['mermaid', 'definition'].includes(props.kind)}

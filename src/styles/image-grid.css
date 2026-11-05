@@ -7,3 +7,5 @@
 .note-image-cell > figure { margin-top: 0 !important; }
 .note-image-grid.cms-image-gallery { margin: 0; gap: 24px; }
 @container (max-width: 600px) { .note-image-grid { grid-template-columns: minmax(0, 1fr) !important; } }
+
+.note-image-grid:has(> .note-image-cell:only-child) { grid-template-columns: minmax(0, 1fr) !important; }

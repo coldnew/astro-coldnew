@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Copy, WrapText } from 'lucide-react';
+import { Check, ChevronDown, Copy, Trash2, WrapText } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ThemedToken } from 'shiki';
 import { copyText } from './browser-utils';
@@ -42,12 +42,14 @@ export function CodeEditor({
   language,
   meta,
   onChange,
+  onDelete,
 }: {
   source: string;
   value: string;
   language: string;
   meta?: string | null;
   onChange: (source: string) => void;
+  onDelete?: () => void;
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const overlay = useRef<HTMLPreElement>(null);
@@ -159,6 +161,16 @@ export function CodeEditor({
           </span>
         )}
         <div className="cms-code-actions">
+          {onDelete && (
+            <button
+              type="button"
+              aria-label="刪除程式碼區塊"
+              title="刪除程式碼區塊"
+              onClick={onDelete}
+            >
+              <Trash2 size={15} aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             aria-label="程式碼自動換行"

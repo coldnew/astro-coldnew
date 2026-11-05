@@ -112,7 +112,7 @@ export function readImageGallery(node: any, raw: string, allowJsx: boolean) {
     !allowJsx ||
     node.type !== 'mdxJsxFlowElement' ||
     !['div', 'ImageGrid'].includes(node.name) ||
-    node.children.length < (node.name === 'ImageGrid' ? 1 : 2)
+    node.children.length < 1
   )
     return null;
   const component = node.name === 'ImageGrid';
@@ -137,8 +137,13 @@ export function readImageGallery(node: any, raw: string, allowJsx: boolean) {
     }
   }
   if (!component && !className.split(/\s+/).includes('grid')) return null;
-  const slots: { start: number; end: number; props: Record<string, any> }[] =
-    [];
+  const slots: {
+    start: number;
+    end: number;
+    cellStart: number;
+    cellEnd: number;
+    props: Record<string, any>;
+  }[] = [];
   const cells: { label: string; images: Record<string, any>[] }[] = [];
   const plain = (node: any): string | null => {
     if (node.type === 'text' || node.type === 'inlineCode') return node.value;
@@ -174,6 +179,8 @@ export function readImageGallery(node: any, raw: string, allowJsx: boolean) {
           start: child.position.start.offset - offset,
           end: child.position.end.offset - offset,
           props,
+          cellStart: cell.position.start.offset - offset,
+          cellEnd: cell.position.end.offset - offset,
         });
         images.push({ ...props, gallerySlot: index });
       } else if (child.type === 'paragraph' && !images.length) {
@@ -200,28 +207,54 @@ export function readImageGallery(node: any, raw: string, allowJsx: boolean) {
 export function writeImageGallery(root: any, format: 'md' | 'mdx') {
   const { source, slots } = root.props;
   const images = root.children.flatMap((cell: any) => cell.children);
+  const indexes = images.map((image: any) => image.props.gallerySlot);
   if (
-    images.length !== slots.length ||
-    images.some(
-      (image: any, index: number) => image.props.gallerySlot !== index
+    indexes.some(
+      (slot: number, index: number) =>
+        !Number.isInteger(slot) ||
+        !slots[slot] ||
+        (index > 0 && slot <= indexes[index - 1])
     )
   )
     throw new Error('Preserve image group order; edit layout in source mode');
+  if (!images.length) return '';
   const semantic = (props: Record<string, any>) =>
     JSON.stringify(
       ['src', 'alt', 'title', 'caption', 'width', 'align'].map(
         (field) => props[field] ?? ''
       )
     );
-  let output = source;
-  for (let index = images.length - 1; index >= 0; index--) {
-    const slot = slots[index],
-      props = images[index].props;
-    if (semantic(props) !== semantic(slot.props))
-      output =
-        output.slice(0, slot.start) +
-        writeImage(props, format) +
-        output.slice(slot.end);
+  const remaining = new Set(indexes);
+  const patches: { start: number; end: number; text: string }[] = [];
+  const removedCells = new Set<number>();
+  for (let index = 0; index < slots.length; index++) {
+    const slot = slots[index];
+    if (!remaining.has(index)) {
+      const keepCell = slots.some(
+        (other: any, i: number) =>
+          other.cellStart === slot.cellStart && remaining.has(i)
+      );
+      if (keepCell)
+        patches.push({ start: slot.start, end: slot.end, text: '' });
+      else if (!removedCells.has(slot.cellStart)) {
+        removedCells.add(slot.cellStart);
+        patches.push({ start: slot.cellStart, end: slot.cellEnd, text: '' });
+      }
+    } else {
+      const props = images.find(
+        (image: any) => image.props.gallerySlot === index
+      ).props;
+      if (semantic(props) !== semantic(slot.props))
+        patches.push({
+          start: slot.start,
+          end: slot.end,
+          text: writeImage(props, format),
+        });
+    }
   }
+  let output = source;
+  for (const patch of patches.sort((a, b) => b.start - a.start))
+    output =
+      output.slice(0, patch.start) + patch.text + output.slice(patch.end);
   return output;
 }

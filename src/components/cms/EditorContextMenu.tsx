@@ -17,9 +17,14 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import type { Range as SlateRange } from 'slate';
+import {
+  Editor as SlateEditor,
+  type Range as SlateRange,
+  Transforms as SlateTransforms,
+} from 'slate';
 import { captureBlockRange } from './ai-scope';
 import { copyText } from './browser-utils';
+import { deleteEditorBlocks, deleteEditorImage } from './editor-deletion';
 
 type Menu = {
   x: number;
@@ -27,6 +32,7 @@ type Menu = {
   blockId: string;
   selectedText: string;
   range?: SlateRange;
+  imageId?: string;
 };
 export function EditorContextMenu({
   editor,
@@ -77,7 +83,7 @@ export function EditorContextMenu({
     });
     panel.current
       .querySelector<HTMLButtonElement>('button:not(:disabled)')
-      ?.focus();
+      ?.focus({ preventScroll: true });
   }, [menu]);
   useEffect(() => {
     if (!menu) return;
@@ -123,6 +129,7 @@ export function EditorContextMenu({
       blockId,
       selectedText,
       range: captureBlockRange(editor, blockId, selectedText),
+      imageId: target.closest<HTMLElement>('[data-image-id]')?.dataset.imageId,
     });
     return true;
   };
@@ -324,16 +331,60 @@ export function EditorContextMenu({
               重做
             </button>
             <div className="cms-context-separator" aria-hidden="true" />
+            {menu.range && menu.selectedText && (
+              <button
+                role="menuitem"
+                type="button"
+                onClick={() =>
+                  run(() => {
+                    const slate = editor.blockEditorsMap[menu.blockId];
+                    if (
+                      !slate ||
+                      !menu.range ||
+                      SlateEditor.string(slate, menu.range) !==
+                        menu.selectedText
+                    )
+                      throw new Error('Selection changed');
+                    SlateTransforms.delete(slate, { at: menu.range });
+                  })
+                }
+              >
+                刪除選取文字
+              </button>
+            )}
+            {menu.imageId &&
+              editor.getEditorValue()[menu.blockId]?.type ===
+                'ImageGallery' && (
+                <button
+                  role="menuitem"
+                  type="button"
+                  className="cms-context-danger"
+                  onClick={() =>
+                    run(() =>
+                      deleteEditorImage(
+                        editor,
+                        menu.blockId,
+                        menu.imageId ?? ''
+                      )
+                    )
+                  }
+                >
+                  <Trash2 size={16} />
+                  刪除這張圖片
+                </button>
+              )}
             <button
               role="menuitem"
               type="button"
               className="cms-context-danger"
               onClick={() =>
-                run(() => editor.deleteBlock({ blockId: menu.blockId }))
+                run(() => deleteEditorBlocks(editor, [menu.blockId]))
               }
             >
               <Trash2 size={16} />
-              刪除區塊
+              {editor.getEditorValue()[menu.blockId]?.type === 'ImageGallery'
+                ? '刪除整個圖片群組'
+                : '刪除區塊'}
             </button>
           </div>,
           document.body

@@ -5,9 +5,11 @@ import {
   MoreHorizontal,
   RefreshCw,
   Text,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useContext, useEffect, useRef, useState } from 'react';
+import { deleteEditorImage } from './editor-deletion';
 import {
   ImageUploadContext,
   noteImageUrl,
@@ -176,7 +178,12 @@ export function ImageBlock({
   });
 
   return (
-    <div {...attributes} className="cms-image-block" data-knowledge="image">
+    <div
+      {...attributes}
+      className="cms-image-block"
+      data-knowledge="image"
+      data-image-id={element.id}
+    >
       <div ref={block} className="cms-image-content" contentEditable={false}>
         <figure
           ref={figure}
@@ -269,6 +276,15 @@ export function ImageBlock({
                 onClick={() => viewer.current?.showModal()}
               >
                 <Maximize2 size={15} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                title="只刪除這張圖片"
+                aria-label="刪除圖片"
+                disabled={busy}
+                onClick={() => deleteEditorImage(editor, blockId, element.id)}
+              >
+                <Trash2 size={15} aria-hidden="true" />
               </button>
               <button
                 type="button"

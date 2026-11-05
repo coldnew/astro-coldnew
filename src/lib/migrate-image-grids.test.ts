@@ -42,3 +42,23 @@ test('dynamic grid props and mixed code layouts are preserved as source', () => 
     expect(saveMdx(projected.value, projected.session)).toBe(source);
   }
 });
+
+test.each([
+  legacy,
+  migrateImageGrids(legacy).markdown,
+])('removing one image preserves other slots and removes only its empty cell', (source) => {
+  const { value, session } = loadMdx(source);
+  const root = Object.values(value)[0].value[0] as any;
+  const original = structuredClone(root.children);
+  root.children.splice(0, 1);
+  const saved = saveMdx(value, session);
+  expect(saved).not.toContain('![one]');
+  expect(saved).not.toContain('First &');
+  expect(saved).toContain('![two](c.png)');
+  expect(saved).toContain('Second');
+  const projected = loadMdx(saved);
+  expect(Object.values(projected.value)[0].type).toBe('ImageGallery');
+  expect(saveMdx(projected.value, projected.session)).toBe(saved);
+  root.children = original;
+  expect(saveMdx(value, session)).toBe(source);
+});
