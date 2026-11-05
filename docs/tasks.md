@@ -462,3 +462,20 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 104：使用公開 syndication metadata 核對貼文 ID／作者後下載頭像，限制 pbs.twimg.com/profile_images 與 abs.twimg.com 固定預設頭像路徑、不跟隨 redirect、限制 2MB／16MP，以 sharp 轉為 96px WebP 並以 SHA-256 去重儲存。MDX avatar 引用接上私人附件與發布快照 capture／rewrite，未取得頭像時保留原文並允許重試。單元測試包含具名連結與 emoji offset、正常／預設頭像、作者不符／私人主機／redirect／SVG／過大回覆。實際兩張舊卡片先核對正文完全相同、保留私人備份，再透過 revision API 補齊兩張本機頭像及五個連結；其餘正文與 metadata 保留，未更新公開快照。
 
 - 105 驗收：140 個單元測試通過；擴充 verify:twitter，對編輯器／私人正式預覽／隔離 Astro 靜態輸出實際檢查頭像下載及解碼、具名連結／提及／hashtag、連結開新頁、無巢狀 a、藍色樣式、壓縮後保留換行、500px 上限、手機無溢出與既有插入／轉換／取消／失效選取／undo／redo／重載。已檢視三種呈現及實際筆記桌面／手機截圖；ZeroTier 上實際兩張本機頭像及五個連結載入，沒有 JS 錯誤，載入不改寫版本。CMS 27 個 RWD 情境與 AI 回歸通過；Astro check 0 errors／0 warnings（8 hints）、lint 通過（既有 warnings）、筆記介面與 124 頁正式靜態建置、verify:release 通過。服務已重新載入新版並維持 0.0.0.0:4324。未呼叫真實模型或付費 API，未遠端部署。
+
+
+## AI 助手可用性與互動重設計
+
+本輪為研究與設計，尚未實作下列產品重構。設計見 docs/ai-assistant-design.md，原型使用固定範例，不呼叫模型。
+
+- [x] 106 以實際伺服器／瀏覽器重現不可用原因，盤點連線、選取、套用與 MDX 結構限制。
+- [ ] 107 完成就地編輯／本頁對話／未設定狀態原型、工程契約與驗收計畫；檢查桌面／手機後提交。
+- [ ] 108 修復 provider 設定驗證、連線狀態與錯誤分類；官方缺金鑰不得呈現 ready，本機服務可無金鑰，模型由目標服務驗證。
+- [ ] 109 拆出 ai-target／ai-context／ai-apply，支援穩定單／多區塊與游標目標，保留未知 MDX 與單次 undo。
+- [ ] 110 實作選取處輸入＋快捷動作＋比較／接受／捨棄；設定來回保留指令與草稿，手機使用底部 sheet。
+- [ ] 111 實作串流、停止／重試／追問與草稿版本；runId 隔離遲到回覆，未接受或失敗不修改正文。
+- [ ] 112 接上受限 Markdown 結構化結果與 CodeMirror 選取／change mapping，修改非目標內容不使建議任意失效。
+- [ ] 113 本頁對話改為側欄並顯示明確上下文；連結轉元件入口獨立，Twitter 擷取共用現有工具且不要求模型。
+- [ ] 114 隔離驗證 provider 錯誤／串流競態／MDX／跨區塊／歷史／切頁／設定回復／Chromium／Firefox／手機，再以配置的真實服務驗收。
+
+- 106：實際設定為 OpenAI 官方端點、enabled=true、沒有金鑰；現有連線測試回傳上游 HTTP 401，介面仍啟用「產生草稿」。另確認全文表單佔據正文、跨區塊只有單 block range、全文版本比較導致其他修改使草稿失效，以及文字 escape 造成結構化內容不足。模型可用性尚未驗證，不將認證失敗誤判為模型不存在。此次請求未取得模型回覆，沒有使用付費生成或變更使用者設定／筆記。
