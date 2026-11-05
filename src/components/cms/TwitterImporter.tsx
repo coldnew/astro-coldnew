@@ -27,9 +27,6 @@ export function TwitterImporter({
   const [original, setOriginal] = useState('');
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
-  useEffect(() => {
-    setSummarize(ready);
-  }, [ready]);
   return (
     <div className="notes-twitter-importer">
       <p>
