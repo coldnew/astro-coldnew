@@ -448,3 +448,11 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 100：圖片、程式碼及來源區塊提供直接刪除按鈕；圖片右鍵區分單張與整個群組。群組刪圖使用 Slate removeNodes，同步即時 UI、MDX 與歷史；保留未刪 slot 的原始內容及標題，移除空欄，單張全寬、最後一張移除群組。新增新舊排版 serializer 的單元測試；132 個單元測試、圖片編輯／預覽／手機與 CMS 27 個 RWD 情境通過。
 
 - 101 驗收：新增 verify:deletion 並接入 verify:notes，使用隔離暫存筆記在 Chromium／Firefox 實際測試邊界兩段刪除、Escape、圖片直接刪除／群組單張與最後一張、Shift 多選／拖曳框選、整頁清空保留輸入段落、跨區塊部分文字、相鄰原文、單次 undo／redo、程式碼輸入保護及手機觸控。既有 AI、圖片、列表、兩瀏覽器右鍵、MDX 原始碼、CMS 27 個 RWD 情境均通過；132 個單元測試通過。Astro check 0 errors／0 warnings（8 hints）、lint 通過（既有 warnings）、筆記介面及 124 頁靜態建置、verify:release 全數通過。已檢視手機刪除介面截圖；Node 24 服務重新載入新版並維持 0.0.0.0:4324。未使用真實模型或付費請求，未遠端部署。
+
+
+## Twitter 卡片尺寸、頭像與連結
+
+- [ ] 102 收緊卡片寬度／字級／留白，對齊 Twitter 作者列、圓形頭像與時間，三種呈現共用樣式。
+- [ ] 103 保留擷取原文的連結及 MDX 往返，支援作者、網址、提及與 hashtag 點擊，過濾不安全網址。
+- [ ] 104 從貼文公開資料取得作者頭像，下載為本機附件，接上私人預覽及發布快照，失敗時保留原文。
+- [ ] 105 驗證桌面／手機、圖片載入、連結點擊、undo／redo、快照附件與靜態呈現，更新文件並逐步提交。
