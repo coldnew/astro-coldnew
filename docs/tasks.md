@@ -397,4 +397,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] 84 目錄補上外部點擊收合、Escape 焦點返回、鍵盤進入與長目錄目前章節可見性。
 - [x] 85 貼文擷取完整尊重取消（包括快取命中），驗證取消後不出現舊預覽、不寫入筆記且可重試。
-- [ ] 86 瀏覽器驗證目錄鍵盤／手機操作與取消流程，更新使用文件並逐步提交。
+- [x] 86 瀏覽器驗證目錄鍵盤／手機操作與取消流程，更新使用文件並逐步提交。
+
+- 84–86：目錄新增 aria-controls、鍵盤 Enter／空白／↓ 進入章節、Escape／關閉按鈕恢復焦點、外部 pointerdown 與焦點離開收合。長目錄以調整自身 scrollTop 保持目前章節可見，避免 scrollIntoView 帶動正文。貼文服務在快取前及抓取完成後檢查取消，不呼叫模型或回傳已取消的快照。
+- 驗收：126 個單元測試；瀏覽器驗證手機外部點擊／焦點離開／Escape／↓、70 章節目錄自動定位、取消後不寫入與延遲回覆不顯示、重新擷取，以及既有原文／AI 分離、MDX 往返、undo／redo／reload／失效版本／隔離 Astro 靜態發布全部通過。Firefox／Chromium 右鍵回歸通過；Astro check 0 errors／0 warnings（7 hints），lint／format 通過（既有 warnings），筆記介面建置成功。未使用真實模型或付費請求，未遠端部署。

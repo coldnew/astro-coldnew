@@ -147,6 +147,21 @@ try {
   await page.getByRole('button', { name: '文件目錄', exact: true }).click();
   await toc.waitFor();
   assert((await toc.boundingBox()).x >= 0);
+  const toggle = page.getByRole('button', { name: '文件目錄', exact: true });
+  await page.keyboard.press('Escape');
+  assert(await toggle.evaluate((el) => document.activeElement === el));
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(() =>
+    document.activeElement?.closest('.cms-outline-nav')
+  );
+  await page.keyboard.press('Escape');
+  await toggle.click();
+  await page.mouse.click(8, 400);
+  await toc.waitFor({ state: 'hidden' });
+  await toggle.click();
+  await page.getByRole('button', { name: 'AI 助手', exact: true }).focus();
+  await toc.waitFor({ state: 'hidden' });
+  await toggle.click();
   await toc.getByRole('button', { name: 'Overview', exact: true }).click();
   await toc.waitFor({ state: 'hidden' });
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -159,6 +174,39 @@ try {
     name: 'X／Twitter 貼文網址',
     exact: true,
   });
+  const beforeCancel = await read();
+  let release;
+  const delayed = new Promise((resolve) => {
+    release = resolve;
+  });
+  let started;
+  const intercepted = new Promise((resolve) => {
+    started = resolve;
+  });
+  await page.route('**/api/workspace/ai/twitter', async (route) => {
+    started();
+    await delayed;
+    await route
+      .fulfill({
+        status: 502,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'DELAYED_OLD_RESPONSE' }),
+      })
+      .catch(() => {});
+  });
+  await input.fill('https://x.com/fetched_author/status/900');
+  await page.getByRole('button', { name: '擷取貼文', exact: true }).click();
+  await intercepted;
+  await page.getByRole('button', { name: '取消擷取', exact: true }).click();
+  release();
+  await page.getByRole('alert').filter({ hasText: '已取消擷取' }).waitFor();
+  await delay(150);
+  assert.equal(await page.locator('.notes-twitter-preview').count(), 0);
+  assert.equal((await read()).revision, beforeCancel.revision);
+  assert(
+    !(await page.locator('body').innerText()).includes('DELAYED_OLD_RESPONSE')
+  );
+  await page.unroute('**/api/workspace/ai/twitter');
   await input.fill('https://x.com/fetched_author/status/404');
   await page.getByRole('button', { name: '擷取貼文', exact: true }).click();
   await page.getByRole('alert').filter({ hasText: '無法公開讀取' }).waitFor();
@@ -255,6 +303,42 @@ try {
     path: 'agent-screenshots/twitter-outline-mobile.png',
   });
   await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
+  const expanded =
+    (await read()).markdown +
+    '\n\n' +
+    Array.from(
+      { length: 70 },
+      (_, i) => `## Outline section ${i}\n\nSection body ${i}.`
+    ).join('\n\n') +
+    '\n';
+  await mdx.fill(expanded);
+  await saved((body) => body.includes('## Outline section 69'));
+  await page.getByRole('button', { name: '視覺編輯', exact: true }).click();
+  await page
+    .locator('[data-element-type="heading-two"]')
+    .filter({ hasText: 'Outline section 69' })
+    .waitFor();
+  await toc.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await page
+    .locator('[data-element-type="heading-two"]')
+    .filter({ hasText: 'Outline section 69' })
+    .evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await page.waitForFunction(() => {
+    const nav = document.querySelector('.cms-outline-nav');
+    const active = nav?.querySelector('[aria-current]');
+    if (active?.textContent !== 'Outline section 69') return false;
+    const item = active.getBoundingClientRect(),
+      bounds = nav.getBoundingClientRect();
+    return (
+      item.top >= bounds.top &&
+      item.bottom <= bounds.bottom + 1 &&
+      nav.scrollTop > 0
+    );
+  });
   assert.deepEqual(errors, []);
   const current = await read();
   await api('publish', {
