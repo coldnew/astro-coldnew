@@ -199,3 +199,6 @@ MDX 可使用 `<ImageGrid columns="2">`，內放兩個 `<ImageGridItem title="�
 
 
 Twitter 卡片使用最高 500px 的緊湊排版；作者／頭像、原文網址、@提及與 hashtag 均可開啟來源。擷取時保存原文錨點的目標網址，具名連結不再被攤平成純文字；舊卡片中的完整 HTTP 網址、@提及和 hashtag 也會自動連結。頭像屬於本機附件，私人預覽與靜態網站使用相同卡片，不載入 X widgets.js，不在閱讀時連線取得貼文。更新編輯器樣式後，已部署 Blog 仍需重新建置並部署。
+
+
+AI 助手的可用性診斷與後續重構見 [設計文件](docs/ai-assistant-design.md)，另有 [互動原型](docs/prototypes/ai-assistant.html)。原型使用固定範例，與正式助手分開；連線狀態、就地編輯、串流及本頁對話的產品實作進度列於 docs/tasks.md 106–114。

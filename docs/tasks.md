@@ -469,7 +469,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 本輪為研究與設計，尚未實作下列產品重構。設計見 docs/ai-assistant-design.md，原型使用固定範例，不呼叫模型。
 
 - [x] 106 以實際伺服器／瀏覽器重現不可用原因，盤點連線、選取、套用與 MDX 結構限制。
-- [ ] 107 完成就地編輯／本頁對話／未設定狀態原型、工程契約與驗收計畫；檢查桌面／手機後提交。
+- [x] 107 完成就地編輯／本頁對話／未設定狀態原型、工程契約與驗收計畫；檢查桌面／手機後提交。
 - [ ] 108 修復 provider 設定驗證、連線狀態與錯誤分類；官方缺金鑰不得呈現 ready，本機服務可無金鑰，模型由目標服務驗證。
 - [ ] 109 拆出 ai-target／ai-context／ai-apply，支援穩定單／多區塊與游標目標，保留未知 MDX 與單次 undo。
 - [ ] 110 實作選取處輸入＋快捷動作＋比較／接受／捨棄；設定來回保留指令與草稿，手機使用底部 sheet。
@@ -479,3 +479,5 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] 114 隔離驗證 provider 錯誤／串流競態／MDX／跨區塊／歷史／切頁／設定回復／Chromium／Firefox／手機，再以配置的真實服務驗收。
 
 - 106：實際設定為 OpenAI 官方端點、enabled=true、沒有金鑰；現有連線測試回傳上游 HTTP 401，介面仍啟用「產生草稿」。另確認全文表單佔據正文、跨區塊只有單 block range、全文版本比較導致其他修改使草稿失效，以及文字 escape 造成結構化內容不足。模型可用性尚未驗證，不將認證失敗誤判為模型不存在。此次請求未取得模型回覆，沒有使用付費生成或變更使用者設定／筆記。
+
+- 107：完成 docs/ai-assistant-design.md，包含已重現的認證錯誤與 UI 誤判、三類入口、provider／目標／上下文／建議／套用拆分、串流 runId 契約、MDX 保留策略及分期驗收。新增 docs/prototypes/ai-assistant.html，可操作就地輸入／快捷動作、範例串流、預覽接受／復原、停止零寫入、未設定狀態、設定返回保留指令及本頁對話。以 Chromium 1440px／390px 驗證上述流程、無溢出、無 JS 錯誤及零 HTTP(S) 模型／外部請求，並檢視截圖。原型暫存於筆記服務 /prototypes/ai-assistant.html 供 ZeroTier 查看；重新 notes:build 後需重新複製。產品程式與使用者設定未變更；108–114 為待實作，不宣稱 AI 生成已恢復。
