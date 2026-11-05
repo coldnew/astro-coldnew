@@ -131,3 +131,9 @@ CI 與部署在 build 後共用 `npm run verify:release`。唯讀格式檢查使
 設定存於忽略版本控制的 `workspace/server-settings.json`，檔案權限 0600；金鑰以明文供伺服器使用，備份時連同私人筆記保管。瀏覽器只收到是否已儲存金鑰。設定、金鑰與未接受草稿不進入發布快照或靜態 Blog；接受後仍須另行明確發布。AI 回覆不會當成可執行 MDX 插入。第一版為一次完整回覆，不提供串流或跨筆記搜尋。
 
 `rtk npm run verify:ai` 使用隔離筆記與本機假模型驗證，不需要真實金鑰，也不發出付費 API 請求。相容端點需接受 `messages`、`store: false`、`max_completion_tokens` 與文字回覆；契約參考 [OpenAI Docs](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)。
+
+ZeroTier 連線若 TCP 接通但 HTTP 逾時，請確認 macOS 防火牆允許的是**實際執行中的 Node 路徑**。本機曾允許 nvm Node 24，但服務使用 Homebrew Node 26，造成這個現象。切換到已允許的 Node 後再以 HOST=0.0.0.0 啟動即可；不必關閉防火牆。本機目前使用：
+
+```sh
+rtk proxy env HOST=0.0.0.0 /Users/coldnew/.nvm/versions/node/v24.14.0/bin/node --import tsx scripts/notes-server.ts
+```

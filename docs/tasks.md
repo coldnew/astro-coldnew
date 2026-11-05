@@ -324,3 +324,9 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 64–65：設定採私人 JSON、原子 rename 與 0600 權限，GET 遮蔽金鑰、空白保留／明確清除、revision 防止覆寫。AI 代理限制指令／上下文／回覆大小，拒絕重新導向，提供逾時、取消與不洩漏供應商內容的錯誤。
 - 66：側欄伺服器設定面板支援網址、模型、金鑰、助手指令、逾時與已儲存設定的連線測試。Yoopta 頂列 ✦ 提供摘要／整理／續寫／自訂指令，草稿可編輯、明確接受後加入末尾並支援原生 undo／redo；同時比對 React 與即時 Yoopta 內容，避免覆寫期間的新編輯。模型輸出作為純文字轉換，不能引入可執行 MDX。
 - 67：107 個單元測試通過（含遮蔽／清除／衝突、取消、實際 5 秒逾時、上游錯誤與 MDX 注入邊界）；AI 瀏覽器驗證使用隔離筆記與假模型，涵蓋設定／測試連線、產生不儲存、接受、自動儲存、undo／redo、舊結果防護、取消上游與 390px 設定版面。隔離 Astro／RSS／Pagefind 發布驗證確認金鑰與私人助手指令未進入任何靜態檔案。Astro check 0 errors／0 warnings（6 個既有 hints），lint 與格式檢查通過（既有 warnings）。截圖保存於忽略的 agent-screenshots/ai-settings-mobile.png、ai-draft-desktop.png。沒有配置真實供應商或發出付費請求。
+
+## ZeroTier HTTP 連線修復
+
+- [x] 68 查明實際 Node 執行路徑與 macOS 防火牆放行路徑不同，改用已允許的 nvm Node 24 啟動。
+
+- 68：原服務使用 /opt/homebrew/Cellar/node/26.11.1/bin/node，但防火牆允許的是 /Users/coldnew/.nvm/versions/node/v24.14.0/bin/node。替換執行環境後，10.147.20.143:4324/app 從 TCP 接通但 HTTP 逾時改為立即回應 200。服務持續監聽 0.0.0.0:4324，未變更防火牆規則。這也修正步驟 63 中「Node 已允許」未區分執行檔路徑的判斷；跨裝置仍由使用者確認。
