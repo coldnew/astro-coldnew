@@ -309,3 +309,14 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 63 支援 NOTES_HOST／HOST，啟動對外監聽並補上私人網路 HTTP 的編輯器與複製相容。
 
 - 63：服務以 HOST=0.0.0.0 啟動並監聽 *:4324；本機 127.0.0.1 與指定 ZeroTier Host header 均回 200。以非安全 HTTP 測試主機驗證 crypto.randomUUID 不可用時仍可開啟文章、產生區塊 ID 與複製程式碼，無 pageerror。98 個測試、Astro check（0 errors／0 warnings，6 hints）與格式檢查通過。實際 ZeroTier IP 為 10.147.20.143；本機自連此 IP 的 HTTP 逾時，最小測試 server 亦相同，macOS 防火牆顯示 Node 已允許。跨裝置連線尚未驗證；服務持續執行，未修改系統防火牆。
+
+## 私人筆記 AI 與伺服器設定
+
+- [ ] 64 確立伺服器全域 JSON 設定與金鑰邊界、API 契約及驗收計畫。
+- [ ] 65 實作原子設定儲存、遮蔽金鑰、相容 AI 代理、取消／逾時與隔離測試。
+- [ ] 66 建立伺服器設定頁與 Yoopta AI 草稿面板；明確套用、避免非同步結果覆寫新編輯。
+- [ ] 67 完成瀏覽器與靜態輸出隔離驗證、操作文件，重啟可供私人網路檢視的服務。
+
+設計：workspace/server-settings.json 保存單人伺服器全域設定（忽略版本控制、限制檔案權限）。少量設定採 JSON 與原子寫入，暫不引入 SQLite。GET 僅回傳是否已有金鑰；空白保留、明確清除才移除。設定寫入使用 revision 防止舊表單覆寫。AI 使用可設定的 Chat Completions 相容 endpoint/model，請求僅含使用者明確選擇的目前筆記與指令；金鑰由伺服器加入，不進入 MDX、公開快照或靜態產物。
+
+第一版：整理文字、摘要、續寫、自訂指令；回覆以純文字草稿預覽，使用者接受後附加到筆記，再沿用一般自動儲存。接受時比對原始頁面與內容；切換筆記或內容變更後禁止套用舊結果。取消會中斷請求。未知 MDX 元件原文保留，不用 AI 全文覆寫。測試以本機假供應商驗證 headers、遮蔽、錯誤、逾時及發布隔離，不發出付費請求。
