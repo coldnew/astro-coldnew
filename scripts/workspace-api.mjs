@@ -1,5 +1,6 @@
 import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { createAiService } from './ai-service.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createPublicationStore, pageLinks } from './publication-store.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
@@ -148,6 +149,7 @@ export function createWorkspaceApi({
   }
 
   const store = createContentStore(BLOG_DIR);
+  const ai = createAiService(path.dirname(BLOG_DIR));
   const workspaces = createWorkspaceRegistry(path.dirname(BLOG_DIR));
   const publications = createPublicationStore(publicationsRoot, {
     notesRoot: BLOG_DIR,
@@ -287,6 +289,44 @@ export function createWorkspaceApi({
     }
 
     try {
+      if (url.pathname === '/api/cms/settings' && req.method === 'GET') {
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(res, 200, await ai.settings());
+        return;
+      }
+      if (url.pathname === '/api/cms/settings' && req.method === 'POST') {
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(
+          res,
+          200,
+          await ai.save(JSON.parse(await getRequestBody(req)))
+        );
+        return;
+      }
+      if (
+        ['/api/cms/ai', '/api/cms/ai/test'].includes(url.pathname) &&
+        req.method === 'POST'
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        res.on('close', cancel);
+        res.setHeader('Cache-Control', 'no-store');
+        try {
+          sendJson(
+            res,
+            200,
+            await ai.generate(
+              payload,
+              controller.signal,
+              url.pathname.endsWith('/test')
+            )
+          );
+        } finally {
+          res.off('close', cancel);
+        }
+        return;
+      }
       if (url.pathname === '/api/cms/workspaces' && req.method === 'GET') {
         sendJson(res, 200, { workspaces: await workspaces.list() });
         return;
