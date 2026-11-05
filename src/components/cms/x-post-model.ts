@@ -1,5 +1,8 @@
+import { postLinks, type XPostLink } from '../x-post-links';
 import { aiTextToMdx } from './ai-text';
 export type XPostSnapshot = {
+  avatar?: string;
+  links?: XPostLink[];
   author: string;
   handle: string;
   timestamp: string;
@@ -57,8 +60,8 @@ export function validateXPost(value: unknown): XPostSnapshot {
   };
   for (const [key, max] of Object.entries(sizes))
     if (
-      typeof post[key as keyof XPostSnapshot] !== 'string' ||
-      post[key as keyof XPostSnapshot].length > max
+      typeof post[key as keyof typeof sizes] !== 'string' ||
+      post[key as keyof typeof sizes].length > max
     )
       throw new Error('貼文欄位格式無效');
   if (
@@ -70,7 +73,20 @@ export function validateXPost(value: unknown): XPostSnapshot {
   const url = normalizeXPostUrl(post.sourceUrl).url;
   if (!Number.isFinite(Date.parse(post.fetchedAt)))
     throw new Error('貼文抓取時間無效');
+  if (
+    post.avatar !== undefined &&
+    (typeof post.avatar !== 'string' ||
+      !/^\/blog\/_twitter\/[a-f0-9]{64}\.webp$/.test(post.avatar))
+  )
+    throw new Error('貼文頭像必須是已下載的附件');
+  if (
+    post.links !== undefined &&
+    (!Array.isArray(post.links) || post.links.length > 1000)
+  )
+    throw new Error('貼文連結格式無效');
   return {
+    ...(post.avatar ? { avatar: post.avatar } : {}),
+    ...(post.links ? { links: postLinks(post.text, post.links) } : {}),
     author: post.author,
     handle: post.handle,
     timestamp: post.timestamp,
@@ -88,7 +104,16 @@ const quote = (value: string) =>
     .replace(/\n/g, '&#10;');
 export function writeXPostCard(value: XPostSnapshot) {
   const post = validateXPost(value);
-  return `<XPostCard author="${quote(post.author)}" handle="${quote(post.handle)}" timestamp="${quote(post.timestamp)}" sourceUrl="${quote(post.sourceUrl)}" fetchedAt="${quote(post.fetchedAt)}">\n\n${aiTextToMdx(post.text)}\n\n</XPostCard>`;
+  let cursor = 0,
+    body = '';
+  for (const link of postLinks(post.text, post.links)) {
+    body +=
+      aiTextToMdx(post.text.slice(cursor, link.start)) +
+      `[${aiTextToMdx(post.text.slice(link.start, link.end))}](<${link.url.replace(/[<>()\\]/g, (character) => encodeURIComponent(character)).replace(/&/g, '&amp;')}>)`;
+    cursor = link.end;
+  }
+  body += aiTextToMdx(post.text.slice(cursor));
+  return `<XPostCard${post.avatar ? ` avatar="${quote(post.avatar)}"` : ''} author="${quote(post.author)}" handle="${quote(post.handle)}" timestamp="${quote(post.timestamp)}" sourceUrl="${quote(post.sourceUrl)}" fetchedAt="${quote(post.fetchedAt)}">\n\n${body}\n\n</XPostCard>`;
 }
 export function readXPostCard(node: any): XPostSnapshot | undefined {
   if (node.type !== 'mdxJsxFlowElement' || node.name !== 'XPostCard') return;
@@ -96,28 +121,39 @@ export function readXPostCard(node: any): XPostSnapshot | undefined {
   for (const attribute of node.attributes) {
     if (
       attribute.type !== 'mdxJsxAttribute' ||
-      !['author', 'handle', 'timestamp', 'sourceUrl', 'fetchedAt'].includes(
-        attribute.name
-      ) ||
+      ![
+        'avatar',
+        'author',
+        'handle',
+        'timestamp',
+        'sourceUrl',
+        'fetchedAt',
+      ].includes(attribute.name) ||
       typeof attribute.value !== 'string'
     )
       throw new Error('Preserve dynamic X post props');
     props[attribute.name] = attribute.value;
   }
-  const plain = (child: any): string =>
-    child.type === 'text' || child.type === 'inlineCode'
-      ? child.value
-      : child.type === 'break'
-        ? '\n'
-        : ['paragraph', 'strong', 'emphasis', 'delete', 'link'].includes(
-              child.type
-            )
-          ? child.children.map(plain).join('')
-          : (() => {
-              throw new Error('Preserve complex X post body');
-            })();
-  const text = node.children.map((child: any) => plain(child)).join('\n\n');
-  return validateXPost({ ...props, text });
+  let text = '';
+  const links: XPostLink[] = [];
+  const append = (child: any) => {
+    if (child.type === 'text' || child.type === 'inlineCode')
+      text += child.value;
+    else if (child.type === 'break') text += '\n';
+    else if (
+      ['paragraph', 'strong', 'emphasis', 'delete', 'link'].includes(child.type)
+    ) {
+      const start = text.length;
+      child.children.forEach(append);
+      if (child.type === 'link')
+        links.push({ start, end: text.length, url: child.url });
+    } else throw new Error('Preserve complex X post body');
+  };
+  node.children.forEach((child: any, index: number) => {
+    if (index) text += '\n\n';
+    append(child);
+  });
+  return validateXPost({ ...props, text, ...(links.length ? { links } : {}) });
 }
 
 export function findXPostUrl(text: string): string {

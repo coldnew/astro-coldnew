@@ -11,6 +11,8 @@ export function noteImageUrl(
   pagePath: string
 ): string | null {
   if (!reference.trim()) return null;
+  if (/^\/blog\/_twitter\/[a-f0-9]{64}\.webp$/.test(reference))
+    return `/api/workspace/assets?path=${encodeURIComponent(reference.slice(6))}`;
   if (/^https?:\/\//i.test(reference) || /^data:image\//i.test(reference))
     return reference;
   if (/^(?:[a-z]+:|\/|#)/i.test(reference)) return null;

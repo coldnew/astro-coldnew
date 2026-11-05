@@ -5,6 +5,7 @@ import {
 } from '@yoopta/editor';
 import { MessageSquare } from 'lucide-react';
 import { XPostCard } from '../XPostCard';
+import { noteImageUrl } from './page-context';
 import type { XPostSnapshot } from './x-post-model';
 
 function XPostBlock({
@@ -17,9 +18,10 @@ function XPostBlock({
     <div {...attributes} data-knowledge="x-post" className="cms-x-post-block">
       <div contentEditable={false}>
         {post ? (
-          <XPostCard {...post}>
-            <p>{post.text}</p>
-          </XPostCard>
+          <XPostCard
+            {...post}
+            avatar={noteImageUrl(post.avatar || '', '') || undefined}
+          />
         ) : (
           <p>請從 AI 助手匯入 X／Twitter 貼文。</p>
         )}
