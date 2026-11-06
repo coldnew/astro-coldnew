@@ -207,13 +207,13 @@ try {
     const sourcePath = path.join(root, 'finance/ledger.json');
     const sourceBefore = await readFile(sourcePath, 'utf8');
     await rm(sourcePath);
-    await panel
-      .getByRole('button', {
-        name:
-          engine.name() === 'firefox' ? '匯出此工作區財務 JSON' : '重新載入',
-        exact: true,
-      })
-      .click();
+    // The panel's own post-save reload may already notice the missing source;
+    // otherwise an explicit action must.
+    const trigger = panel.getByRole('button', {
+      name: engine.name() === 'firefox' ? '匯出此工作區財務 JSON' : '重新載入',
+      exact: true,
+    });
+    if (await trigger.isVisible()) await trigger.click().catch(() => {});
     await panel
       .getByRole('alert')
       .filter({ hasText: 'ledger.json 遺失' })
