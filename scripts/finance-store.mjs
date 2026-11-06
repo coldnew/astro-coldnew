@@ -3,8 +3,9 @@ import { mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
 import { ContentError } from './content-store.mjs';
+import { createFinanceSource } from './finance-source.mjs';
 
-export const FINANCE_SCHEMA_VERSION = 2;
+export const FINANCE_SCHEMA_VERSION = 3;
 export const CURRENCIES = { TWD: 2, USD: 2, JPY: 0 };
 const fail = (message, status = 400) => {
   throw new ContentError(message, status);
@@ -69,10 +70,13 @@ export async function createFinanceStore(root) {
     if (error.code !== 'ENOENT') throw error;
   }
   const db = new DatabaseSync(file, { timeout: 5000 });
-  const atomic = (operation) => {
+  let source;
+  const atomic = (operation, write = true) => {
     db.exec('BEGIN IMMEDIATE');
     try {
+      if (source) source.refresh(db);
       const result = operation();
+      if (source && write) source.persist(db);
       db.exec('COMMIT');
       return result;
     } catch (error) {
@@ -80,13 +84,43 @@ export async function createFinanceStore(root) {
       throw error;
     }
   };
+  async function backupCurrent() {
+    const folder = path.join(root, 'backups');
+    await mkdir(folder, { recursive: true });
+    if ((await realpath(folder)) !== folder) fail('備份目錄不可為連結');
+    const target = path.join(
+      folder,
+      `finance-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID()}.sqlite`
+    );
+    await backup(db, target);
+    return target;
+  }
   try {
     db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;');
     const version = db.prepare('PRAGMA user_version').get().user_version;
     if (version > FINANCE_SCHEMA_VERSION)
       fail('財務資料庫版本較新，請更新伺服器', 409);
-    if (version === 0)
-      atomic(() =>
+    if (version > 0 && version < 3) {
+      const count = [
+        'accounts',
+        'transactions',
+        'watchlist',
+        'market_sync',
+      ].reduce(
+        (total, table) =>
+          total +
+          db.prepare(`SELECT count(*) AS count FROM ${table}`).get().count,
+        0
+      );
+      if (count) await backupCurrent();
+    }
+    atomic(() => {
+      const indexedVersion = db
+        .prepare('PRAGMA user_version')
+        .get().user_version;
+      if (indexedVersion > FINANCE_SCHEMA_VERSION)
+        fail('財務資料庫版本較新，請更新伺服器', 409);
+      if (indexedVersion === 0)
         db.exec(`
       CREATE TABLE accounts (id TEXT PRIMARY KEY, workspace TEXT NOT NULL, name TEXT NOT NULL, currency TEXT NOT NULL CHECK(currency IN ('TWD','USD','JPY')), opening INTEGER NOT NULL, UNIQUE(workspace,name));
       CREATE TABLE transactions (id TEXT PRIMARY KEY, workspace TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('income','expense','transfer')), date TEXT NOT NULL, payee TEXT NOT NULL, category TEXT NOT NULL, memo TEXT NOT NULL, pageId TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, deleted INTEGER NOT NULL DEFAULT 0 CHECK(deleted IN (0,1)), requestHash TEXT NOT NULL, createdAt TEXT NOT NULL);
@@ -96,14 +130,19 @@ export async function createFinanceStore(root) {
       CREATE TABLE watchlist (workspace TEXT NOT NULL, symbol TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', priceMinor INTEGER, tradeDate TEXT, fetchedAt TEXT, PRIMARY KEY(workspace,symbol));
       CREATE TABLE market_sync (workspace TEXT PRIMARY KEY, attemptedAt TEXT NOT NULL, error TEXT, succeededAt TEXT);
       PRAGMA user_version=1;
-    `)
-      );
-    if (version < 2)
-      atomic(() =>
+    `);
+      if (indexedVersion < 2)
         db.exec(
           'ALTER TABLE watchlist ADD COLUMN active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)); PRAGMA user_version=2;'
-        )
-      );
+        );
+      if (indexedVersion < 3)
+        db.exec(
+          'CREATE TABLE IF NOT EXISTS finance_source_state(id INTEGER PRIMARY KEY CHECK(id=1),digest TEXT NOT NULL); PRAGMA user_version=3;'
+        );
+    });
+    const files = createFinanceSource(root);
+    atomic(() => files.initialize(db));
+    source = files;
   } catch (error) {
     db.close();
     throw error;
@@ -151,35 +190,36 @@ export async function createFinanceStore(root) {
     });
   }
   function createTransaction(workspace, payload, pageId) {
-    const id = uuid(payload.id),
-      first = account(workspace, text(payload.accountId, 80, '帳戶'));
-    const amount = moneyMinor(payload.amount, first.currency);
-    if (amount <= 0) fail('金額必須大於零');
-    const kind = payload.kind;
-    if (!['income', 'expense', 'transfer'].includes(kind)) fail('交易類型無效');
-    const other =
-      kind === 'transfer'
-        ? account(workspace, text(payload.toAccountId, 80, '轉入帳戶'))
-        : null;
-    if (other && (other.id === first.id || other.currency !== first.currency))
-      fail('轉帳必須使用兩個不同的同幣帳戶');
-    const record = {
-      id,
-      kind,
-      date: date(payload.date),
-      payee: text(payload.payee ?? '', 200, '對象'),
-      category:
-        kind === 'transfer'
-          ? ''
-          : text(payload.category ?? '', 80, '分類') || '未分類',
-      memo: text(payload.memo ?? '', 2000, '說明'),
-      pageId,
-      accountId: first.id,
-      toAccountId: other?.id ?? null,
-      amount,
-    };
-    const hash = digest(record);
     return atomic(() => {
+      const id = uuid(payload.id),
+        first = account(workspace, text(payload.accountId, 80, '帳戶'));
+      const amount = moneyMinor(payload.amount, first.currency);
+      if (amount <= 0) fail('金額必須大於零');
+      const kind = payload.kind;
+      if (!['income', 'expense', 'transfer'].includes(kind))
+        fail('交易類型無效');
+      const other =
+        kind === 'transfer'
+          ? account(workspace, text(payload.toAccountId, 80, '轉入帳戶'))
+          : null;
+      if (other && (other.id === first.id || other.currency !== first.currency))
+        fail('轉帳必須使用兩個不同的同幣帳戶');
+      const record = {
+        id,
+        kind,
+        date: date(payload.date),
+        payee: text(payload.payee ?? '', 200, '對象'),
+        category:
+          kind === 'transfer'
+            ? ''
+            : text(payload.category ?? '', 80, '分類') || '未分類',
+        memo: text(payload.memo ?? '', 2000, '說明'),
+        pageId,
+        accountId: first.id,
+        toAccountId: other?.id ?? null,
+        amount,
+      };
+      const hash = digest(record);
       const old = db.prepare('SELECT * FROM transactions WHERE id=?').get(id);
       if (old) {
         if (old.workspace === workspace && old.requestHash === hash) return old;
@@ -276,18 +316,18 @@ export async function createFinanceStore(root) {
       exportedAt: new Date().toISOString(),
       workspace,
       accounts: db
-        .prepare('SELECT * FROM accounts WHERE workspace=?')
+        .prepare('SELECT * FROM accounts WHERE workspace=? ORDER BY id')
         .all(workspace),
       transactions: db
-        .prepare('SELECT * FROM transactions WHERE workspace=?')
+        .prepare('SELECT * FROM transactions WHERE workspace=? ORDER BY id')
         .all(workspace),
       postings: db
         .prepare(
-          'SELECT p.* FROM postings p JOIN transactions t ON t.id=p.transactionId WHERE t.workspace=?'
+          'SELECT p.* FROM postings p JOIN transactions t ON t.id=p.transactionId WHERE t.workspace=? ORDER BY p.transactionId,p.accountId'
         )
         .all(workspace),
       watchlist: db
-        .prepare('SELECT * FROM watchlist WHERE workspace=?')
+        .prepare('SELECT * FROM watchlist WHERE workspace=? ORDER BY symbol')
         .all(workspace),
       sync:
         db
@@ -295,26 +335,27 @@ export async function createFinanceStore(root) {
           .get(workspace) ?? null,
     };
   }
-  const addSymbol = (workspace, value) => {
-    if (typeof value !== 'string' || !/^[0-9][A-Z0-9]{3,5}$/.test(value))
-      fail('請輸入四至六位 TWSE 上市代號，例如 2330 或 00400A');
-    if (
-      !db
-        .prepare(
-          'SELECT 1 FROM watchlist WHERE workspace=? AND symbol=? AND active=1'
-        )
-        .get(workspace, value) &&
-      db
-        .prepare(
-          'SELECT count(*) AS count FROM watchlist WHERE workspace=? AND active=1'
-        )
-        .get(workspace).count >= 100
-    )
-      fail('第一版觀察清單最多 100 檔');
-    db.prepare(
-      'INSERT INTO watchlist(workspace,symbol) VALUES(?,?) ON CONFLICT(workspace,symbol) DO UPDATE SET active=1'
-    ).run(workspace, value);
-  };
+  const addSymbol = (workspace, value) =>
+    atomic(() => {
+      if (typeof value !== 'string' || !/^[0-9][A-Z0-9]{3,5}$/.test(value))
+        fail('請輸入四至六位 TWSE 上市代號，例如 2330 或 00400A');
+      if (
+        !db
+          .prepare(
+            'SELECT 1 FROM watchlist WHERE workspace=? AND symbol=? AND active=1'
+          )
+          .get(workspace, value) &&
+        db
+          .prepare(
+            'SELECT count(*) AS count FROM watchlist WHERE workspace=? AND active=1'
+          )
+          .get(workspace).count >= 100
+      )
+        fail('第一版觀察清單最多 100 檔');
+      db.prepare(
+        'INSERT INTO watchlist(workspace,symbol) VALUES(?,?) ON CONFLICT(workspace,symbol) DO UPDATE SET active=1'
+      ).run(workspace, value);
+    });
   function saveQuotes(workspace, quotes, error = null) {
     atomic(() => {
       const now = new Date().toISOString();
@@ -339,28 +380,37 @@ export async function createFinanceStore(root) {
     createAccount,
     createTransaction,
     setDeleted,
-    snapshot,
-    exportData,
+    snapshot: (...args) => atomic(() => snapshot(...args), false),
+    exportData: (...args) => atomic(() => exportData(...args), false),
+    rebuild() {
+      return atomic(() => {
+        source.refresh(db, true);
+        return {
+          source: source.file,
+          accounts: db.prepare('SELECT count(*) AS count FROM accounts').get()
+            .count,
+          transactions: db
+            .prepare('SELECT count(*) AS count FROM transactions')
+            .get().count,
+        };
+      }, false);
+    },
+    sourceFile: source.file,
     addSymbol,
     removeSymbol(workspace, symbol) {
-      if (typeof symbol !== 'string' || !/^[0-9][A-Z0-9]{3,5}$/.test(symbol))
-        fail('股票代號無效');
-      db.prepare(
-        'UPDATE watchlist SET active=0 WHERE workspace=? AND symbol=?'
-      ).run(workspace, symbol);
+      return atomic(() => {
+        if (typeof symbol !== 'string' || !/^[0-9][A-Z0-9]{3,5}$/.test(symbol))
+          fail('股票代號無效');
+        db.prepare(
+          'UPDATE watchlist SET active=0 WHERE workspace=? AND symbol=?'
+        ).run(workspace, symbol);
+      });
     },
     saveQuotes,
     close: () => db.close(),
     async backup() {
-      const folder = path.join(root, 'backups');
-      await mkdir(folder, { recursive: true });
-      if ((await realpath(folder)) !== folder) fail('備份目錄不可為連結');
-      const file = path.join(
-        folder,
-        `finance-${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID()}.sqlite`
-      );
-      await backup(db, file);
-      return file;
+      atomic(() => undefined, false);
+      return backupCurrent();
     },
   };
 }
