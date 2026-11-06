@@ -742,3 +742,9 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - 191：先以既有筆記中的貼文實測 X 公開資料（`cdn.syndication.twimg.com/tweet-result` 的 `mediaDetails`）：照片提供 `pbs.twimg.com/media/…`，影片提供 m3u8 與 320／480／720 寬的 MP4（33 秒 720p 約 9 MB）。匯入時照片（最多 4 張）與影片封面轉成 WebP、影片選短邊 ≤720 中位元率最高且不超過 25 MB 的 MP4，以內容雜湊存進既有的 `/blog/_twitter/`；全部版本都太大或無法下載時保留 X 最小的 MP4 網址；GIF 標記為 animated（靜音循環播放）。每個項目各自失敗，不影響貼文匯入。卡片新增 MDX 屬性 `photos`（空白分隔）、`video`、`poster`、`videoAspect`、`animated`，只接受已下載附件或 `video.twimg.com` 的 MP4，純媒體貼文可無正文。共用的 XPostCard 在編輯器、私人預覽與靜態 Blog 顯示 1–4 張圖片格線與 `<video controls>`（封面、比例、手機寬度），不載入 X 的 widgets。附件路由新增 HTTP Range（206）供影片播放與拖曳；發布快照會擷取並改寫 photos／video／poster。卡片排版選單新增「重新擷取圖片與影片」，只替現有卡片加上媒體屬性，正文、連結與排版逐字不變。驗收：新增卡片模型（往返、X 影片網址、GIF、純媒體、拒絕不安全來源、只補媒體屬性）、下載（4 張上限與 1600px WebP、≤720p 選擇與封面比例、不安全主機略過、過大改用 X 網址、失敗不中斷）與發布改寫單元測試，303 個單元測試通過；新增 verify:x-media 並接入 verify:notes，Chromium／Firefox 以假 X 服務與真實 H.264 小片段驗證只下載一次 720p、MDX 僅含本機附件路徑且影片檔逐位元相同、預覽與卡片顯示圖片與可播放影片、Range 206、390px 無溢出、舊卡片重新擷取只新增媒體屬性；已檢視桌面與手機截圖。Twitter 匯入、卡片排版、並排與靜態發布、發布、CMS 回歸通過。注意：`workspace/pages/` 進 Git，影片會增加 repo 大小（上限 25 MB／支）。
 
+
+## 舊站 URL 與分類標籤相容
+
+- [ ] U1 盤點 Hexo abbrlink、所有 ALIAS、category_map 與 tag 路徑，規劃精確靜態轉址與衝突檢查。
+- [ ] U2 補齊根目錄短網址、原始 .html／index.html 及舊分類網址，保留目前公開 URL。
+- [ ] U3 統一 tags／category 路徑與列表、文章分類入口，驗證 114 篇舊文章的 metadata 與全部轉址、RWD／GitHub Pages 靜態輸出，逐步提交。
