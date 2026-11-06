@@ -723,3 +723,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 
 - H2–H4：共用 Shiki 語言別名、缺少 grammar、程式語言彩虹括號（排除字串／註解／regex）、註解標記、shell／REPL 提示符及 tree 行號 metadata。轉換 18 篇／23 個 tree 區塊，第二次執行零修改，既有發布快照以渲染相容處理；107 篇私人預覽及精確編輯往返、751 附件通過。Chromium／Firefox 驗證編輯器／私人預覽／正式靜態頁的 token、複製與 RWD；修正深色 token 搭配淺色背景。292 單元測試、Astro check（0 errors）、lint（0 errors，保留既有 warnings／infos）、notes:build、build（124 頁／34 既有公開文章）通過。Node 24 服務更新為 0.0.0.0:4324，ZeroTier app／pages GET 200。用法與研究來源見 docs/migrations/code-highlighting.md；未發布或部署新文章。
+- [x] 190 編輯器儲存只送出使用者改過的 frontmatter 欄位，未修改的欄位逐字保留。
+
+- 190：在實際筆記發現，只要在編輯器改過內容，frontmatter 就會被表單正規化：`date: '2017-05-11T15:43:00.000Z'` 變成 `'2017-05-11'`（時間遺失）、單一項目的 `category` 清單變成字串，並多出 `updatedDate`、`order`。現在記錄頁面載入（及每次成功儲存）時的表單狀態，儲存時只送出與之不同的欄位，伺服器原本就以既有 frontmatter 合併，因此沒改的欄位與格式保持原樣；新筆記與尚未儲存的草稿仍送出完整欄位。驗收：新增 changedFrontmatter 單元測試，291 個單元測試通過；新增 verify:frontmatter 並接入 verify:notes，Chromium／Firefox 以含完整 ISO 時間、單項 category、自訂欄位的檔案，驗證只改正文時 frontmatter 逐字不變、只改標題時只有標題那一行改變。CMS、發布、草稿、工作區路徑、圖示封面、側欄、history、頁面連結、版本與區塊回歸通過（CMS 與側欄各有一次偶發失敗，同時段另有程序在此 repo 執行建置；各重跑兩次皆通過）。已被改寫過的筆記不會自動還原，可用 Git 或版本紀錄找回原值。
+
