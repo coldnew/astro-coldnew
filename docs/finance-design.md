@@ -1,6 +1,6 @@
 # 筆記內的財務資料
 
-正文與檢視設定繼續存 MDX；帳戶、交易、分錄、行情與同步紀錄放在私人 workspace/data/finance.sqlite，依 workspace ID 隔離。SQLite 不進 Git，預設不匯出到 blog。單台 Node 24 筆記伺服器持有本機資料庫，瀏覽器只使用伺服器 API。
+正文與檢視設定繼續存 MDX；帳戶、交易、分錄、行情與同步紀錄以私人 `workspace/finance/ledger.json` 為來源，依 workspace ID 隔離。JSON 與 MDX／附件可進 Git；`workspace/data/finance.sqlite` 僅為可重建索引，不進 Git。單台 Node 24 筆記伺服器持有索引，瀏覽器只使用伺服器 API。完整寫入／遷移／復原規則見 [finance-storage.md](finance-storage.md)。
 
 第一批交付 146–151：同幣收支與轉帳、月度分類圖、連回筆記、JSON 匯出／SQLite 備份、台股觀察清單與手動盤後同步。不是完整 MoneyWiz：CSV 匯入、週期帳單、投資成本與背景排程另依 152–156 實作。
 
@@ -26,10 +26,10 @@ MDX `<FinanceView month="2026-11" />` 是私人資料檢視，不複製收支到
 
 ## 使用方式與目前限制
 
-在已儲存的筆記輸入 `/finance` 選「財務資料」，或在 MDX 插入 `<FinanceView />`。月份／報表幣別保存在 MDX；記錄則存 SQLite。不同幣別分開看，所有金額顯示幣別代碼。新增紀錄連回目前筆記；轉帳需兩個同幣帳戶。表格最多顯示該月最近 200 筆，但報表包含該月全部有效紀錄，完整紀錄可匯出 JSON。資料庫屬於工作區，移動筆記不會搬動帳目；筆記刪除也不會刪除相關交易。
+在已儲存的筆記輸入 `/finance` 選「財務資料」，或在 MDX 插入 `<FinanceView />`。月份／報表幣別保存在 MDX；紀錄則先落盤至 JSON 來源，再提交 SQLite 索引。不同幣別分開看，所有金額顯示幣別代碼。新增紀錄連回目前筆記；轉帳需兩個同幣帳戶。表格最多顯示該月最近 200 筆，但報表包含該月全部有效紀錄，完整紀錄可匯出 JSON。資料庫屬於工作區，移動筆記不會搬動帳目；筆記刪除也不會刪除相關交易。
 
 交易更正目前採刪除後重建，勾選「包含已刪除」可以還原。編輯器 undo 只影響 MDX 設定／區塊，不能撤銷帳目。觀察代號可移除，重新加入會保留上次行情；最多 100 檔。同步由使用者點擊，最少間隔 30 秒；目前只接 TWSE 上市盤後，尚無背景排程、歷史價格與持倉計算。
 
-備份：`npm run finance:backup` 產生私人 workspace/backups/*.sqlite；`npm run finance:verify-backup -- <檔案>` 檢查完整性與外鍵。網頁 JSON 匯出只包含目前工作區；SQLite 備份包含此伺服器所有工作區的財務資料。還原 SQLite 必須先停止筆記服務，保留現有資料庫及 WAL／SHM，再以驗證過且版本相容的備份還原；不要在服務運作時覆蓋資料庫檔案。第一版沒有網頁匯入／還原精靈。
+備份：`npm run finance:backup` 產生私人 workspace/backups/*.sqlite；`npm run finance:verify-backup -- <檔案>` 檢查完整性與外鍵。網頁 JSON 匯出只包含目前工作區；SQLite 備份包含此伺服器所有工作區的財務資料。現在應先從 Git 還原 MDX／附件／工作區與 finance 來源，執行 `rtk npm run finance:check`、`rtk npm run finance:rebuild`。SQLite 備份保留供舊版救援，不得拿它反向覆蓋已存在的 JSON 來源；不要在服務運作時覆蓋資料庫檔案。尚無網頁匯入／還原精靈。
 
-DB schema v2 增加觀察清單 active 狀態，移除不抹除舊行情；啟動時會順序遷移 v1，並拒絕較新的未知版本。
+DB schema v2 增加觀察清單 active 狀態，移除不抹除舊行情；v3 增加來源雜湊，舊資料先備份並遷移為 JSON 來源。啟動時拒絕較新的未知版本。

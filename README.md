@@ -23,7 +23,7 @@ rtk npm run notes
 - 非法 MDX 暫停自動儲存；目前分頁的 sessionStorage 保存未儲存復原資料。外部修改造成 revision 衝突時停止寫入，需保留文字後重新載入磁碟版本。
 - 垃圾桶保留正文與附件；刪除已發布筆記會撤下其下次匯出版本。有子頁面時需先移動子頁面。
 
-`workspace/` 預設被 Git 忽略，請自行備份私人筆記與附件；目前沒有完整的私人修訂歷史。公開快照有獨立歷史，不能取代私人備份。
+`workspace/pages/` 的筆記／附件、`workspace/workspaces.json` 與 `workspace/finance/` 的完整財務來源可進 Git。SQLite 是可重建索引；金鑰設定、資料庫、暫存與備份仍被忽略。程式不會自動 commit／push，只有實際提交的版本受到 Git 保護。公開快照有獨立歷史，不能取代私人來源。詳見 [儲存與復原](docs/finance-storage.md)。
 
 ## 透過 ZeroTier 查看
 
@@ -83,7 +83,9 @@ seriesLabel: CMake 專案的建立
 ## 專案結構與設定
 
 - `workspace/workspaces.json`：workspace 定義，未自訂時使用內建個人筆記／Blog。
-- `workspace/pages/`：私人 MDX、附件與垃圾桶，Git 忽略。
+- `workspace/pages/`：私人 MDX、附件與垃圾桶，使用 Git 版本控制。
+- `workspace/finance/ledger.json`、`manifest.json`：完整財務來源，可進 Git。
+- `workspace/data/finance.sqlite`：可由來源重建的查詢索引，Git 忽略。
 - `publications/blog/`：追蹤於 Git 的公開 manifest、不可變快照及附件。
 - `.generated/content/`：由有效公開快照重建的 Astro 輸入。
 - `src/content/blog/`：遷移前來源，保留供回復，不再是正式建置輸入。
