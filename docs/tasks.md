@@ -526,6 +526,8 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - 127：視覺編輯中於句子任意位置輸入 `[[`（或中文輸入法的 `【【`）開啟「連結到頁面」選單，接續輸入只比對頁面標題，目前工作區優先，其他工作區標示名稱並顯示上層頁面；空白查詢列出最近開啟與最近修改的頁面。↑↓／Enter／Tab 或滑鼠選擇後，刪除 `[[查詢` 並在原位置插入行內 `[標題](page:ID)` 與一個空格，不新增段落；Esc 保留已輸入的文字，該處不會再自動開啟；行內程式碼中不觸發。Yoopta 的 onChange 會合併快速輸入，因此以每次輸入括號的 keydown 與一秒內的時間判斷開啟，輸入法則以正文變更判斷。反向連結改由伺服器以 Markdown／MDX parser 擷取 `page:` 連結（含參考式連結），程式碼、行內程式碼、註解不計入；無法解析的 MDX 不猜測，只回報頁數。依頁面 revision 快取解析結果。頁面末端顯示可收合的「N 個反向連結，來自 M 頁」，每則顯示引用所在段落（過長時截取連結附近），點擊開啟來源頁並捲到引用段落；沒有反向連結時不顯示。頁面設定中舊的字串比對反向連結移除，保留「頁面連結」明確插入選單。驗收：新增 page-backlinks（段落上下文、程式碼／註解排除、參考式連結、解析失敗回報、垃圾桶／自身排除、revision 快取、摘錄）與 page-link-trigger、標題比對單元測試，237 個單元測試通過；新增 verify:page-links 並接入 verify:notes，Chromium／Firefox 驗證句中 `[[` 篩選與鍵盤插入後 MDX 為 `Intro text. 見 [Rust 筆記](page:ID) 之後。`、區塊數不變、Esc 保留 `\[\[abcd` 且不重開、全形括號與滑鼠選擇、反向連結數量與段落、程式碼中的連結不計、點擊引用開啟並捲到段落、無反向連結時不顯示、390px 無溢出，未改被引用頁的 revision；已檢視手機截圖。CMS、清單、刪除、右鍵、AI、Twitter、快速搜尋、history 與發布回歸通過；notes:build、Astro check 0 errors／0 warnings（8 hints）、lint 通過（既有 11 warnings／7 infos）。原始碼模式的 `[[` 尚未支援，仍可用頁面設定插入。
 
+- 127 後續修正：原始碼模式輸入 `[[`／`【【` 也會以 CodeMirror 補全列出頁面（目前工作區優先，其他工作區標示名稱，程式碼中不觸發），選擇後插入 `[標題](page:ID)` 並吃掉自動補上的 `]]`。修正原始碼編輯器的受控值競態：CodeMirror 快速連續變更時，React 晚一步渲染較舊的文字，同步 effect 誤判為外部變更而重建文件，使游標跳到開頭、後續輸入插到文件最前面（Firefox 可穩定重現）；現在若傳入值是編輯器自己剛送出的舊文字就不重建。視覺編輯器最小高度由固定 560px 改為 min(560px, 30dvh)，短頁面在手機上反向連結與正文的間距由約 540px 降到約 230px，仍保留點擊空白處續寫的區域。驗收：verify:page-links 新增原始碼補全、程式碼圍欄不觸發、不殘留 `]]`、Firefox 分段輸入不跳游標、手機間距 <320px，雙瀏覽器通過；verify:source 與 verify:notes 加入 Firefox 執行並通過；237 個單元測試、CMS、AI、Twitter、右鍵、history 回歸通過，Astro check 0 errors／0 warnings，lint 維持既有 11 warnings／7 infos。
+
 
 ## 影片 iframe 元件
 
