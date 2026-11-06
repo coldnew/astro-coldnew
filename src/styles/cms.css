@@ -1632,3 +1632,10 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-context-menu .cms-context-turn { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin: 0 0 4px 26px; }
 .cms-context-menu .cms-context-turn button { min-height: 30px; padding: 4px 8px; font-size: 13px; }
 .cms-context-menu .cms-context-turn button[aria-checked=true] { background: #e9f1fb; color: #2383e2; }
+.cms-subpage-form { padding: 10px; display: grid; gap: 8px; width: 300px; }
+.cms-subpage-form label { display: grid; gap: 6px; color: #787774; font-size: 12px; }
+.cms-subpage-form input { padding: 7px 9px; border: 1px solid #d3d1cb; border-radius: 5px; font: inherit; font-size: 14px; color: #37352f; outline: none; }
+.cms-subpage-form input:focus { border-color: #2383e2; box-shadow: 0 0 0 2px #2383e233; }
+.cms-subpage-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.cms-subpage-actions button { border: 1px solid #deddd9; border-radius: 5px; padding: 5px 12px; background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.cms-subpage-actions button[type=submit] { background: #2383e2; border-color: #2383e2; color: #fff; }

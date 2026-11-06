@@ -98,6 +98,7 @@ import {
   Code2,
   ExternalLink,
   FileCode2,
+  FilePlus,
   FileText,
   Globe,
   Heading1,
@@ -146,6 +147,7 @@ import {
   Text as SlateText,
   Transforms as SlateTransforms,
 } from 'slate';
+import { ReactEditor } from 'slate-react';
 
 type PostSummary = {
   workspaceId: string;
@@ -318,6 +320,13 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
           : ['mdx', 'source', '原始碼']),
     ],
   })),
+  {
+    id: 'SubPage',
+    title: '子頁面',
+    description: '在此頁下建立新頁面，並在這裡插入連結',
+    keywords: ['page', 'subpage', 'child', '頁面', '子頁'],
+    icon: <FilePlus aria-hidden="true" size={18} />,
+  },
   {
     id: 'Paragraph',
     title: '文字',
@@ -759,6 +768,16 @@ export function CmsApp() {
     selected: number;
     x: number;
     y: number;
+  } | null>(null);
+  const [subPage, setSubPage] = useState<{
+    blockId: string;
+    path: number[];
+    start: number;
+    end: number;
+    x: number;
+    y: number;
+    title: string;
+    busy: boolean;
   } | null>(null);
   // Handlers registered with Yoopta may be older closures; read the live menu here.
   const pageLinkMenuRef = useRef(pageLinkMenu);
@@ -1890,6 +1909,10 @@ export function CmsApp() {
 
   const applyYooptaSlashItem = useCallback(
     (item: SlashCommandItem) => {
+      if (item.id === 'SubPage') {
+        startSubPageRef.current(slashBlockRef.current);
+        return;
+      }
       if (item.id === 'Image' || item.id === 'Code') {
         const block = slashBlockRef.current
           ? editor.getEditorValue()[slashBlockRef.current]
@@ -2078,6 +2101,112 @@ export function CmsApp() {
   const toggleSelectionMark = (mark: Mark) => {
     const current = selectedTextRange();
     if (current) toggleMark(current.slate, current.range, mark);
+  };
+
+  /** Asks for a title where `/子頁面` was chosen. */
+  const startSubPage = (blockId: string | null) => {
+    const caret = blockId ? caretLeaf(blockId) : null;
+    const slash = caret ? caret.before.lastIndexOf('/') : -1;
+    const position = { x: yooptaSlash.x, y: yooptaSlash.y };
+    closeYooptaSlash();
+    if (!blockId || !caret || slash < 0) return;
+    if (!selectedPost || selectedPost.deletedAt) {
+      setError('請先讓這一頁完成儲存，再建立子頁面。');
+      return;
+    }
+    setSubPage({
+      blockId,
+      path: caret.path,
+      start: slash,
+      end: caret.offset,
+      ...position,
+      title: '',
+      busy: false,
+    });
+  };
+  const startSubPageRef = useRef(startSubPage);
+  startSubPageRef.current = startSubPage;
+  /** Puts the caret back into a block after a popover took focus. */
+  const refocusBlock = (blockId: string) => {
+    const slate = editor.blockEditorsMap[blockId];
+    if (!slate) return;
+    try {
+      ReactEditor.focus(slate as ReactEditor);
+    } catch {
+      /* The block was removed meanwhile. */
+    }
+  };
+  const cancelSubPage = () => {
+    const request = subPage;
+    setSubPage(null);
+    if (request) refocusBlock(request.blockId);
+  };
+  /** Creates the child page file, then replaces `/query` with a link to it. */
+  const createSubPage = async () => {
+    const request = subPage;
+    const parent = selectedPost;
+    if (!request || request.busy || !parent) return;
+    setSubPage({ ...request, busy: true });
+    const title = request.title.trim() || '未命名頁面';
+    const order =
+      allPosts
+        .filter((post) => post.parentId === parent.id)
+        .reduce((max, post) => Math.max(max, post.order ?? 0), 0) + 1;
+    try {
+      const payload = await fetchJson<{ post: PostDetail }>(
+        '/api/workspace/page',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            path: workspaceDirectories ? undefined : `note-${uniqueId()}.mdx`,
+            frontmatter: buildFrontmatter({
+              ...EMPTY_FORM,
+              workspaceId: parent.workspaceId,
+              title,
+              parentId: parent.id,
+              order,
+            }),
+            markdown: '',
+          }),
+        }
+      );
+      const slate = editor.blockEditorsMap[request.blockId];
+      const range = {
+        anchor: { path: request.path, offset: request.start },
+        focus: { path: request.path, offset: request.end },
+      };
+      let linked = false;
+      try {
+        if (slate && SlateEditor.string(slate, range).startsWith('/')) {
+          SlateEditor.withoutNormalizing(slate, () => {
+            SlateTransforms.select(slate, range);
+            SlateTransforms.delete(slate);
+            SlateTransforms.insertNodes(slate, [
+              editor.y.inline('link', {
+                props: { url: `page:${payload.post.id}`, nodeType: 'inline' },
+                children: [editor.y.text(title.replace(/[[\]]/g, ''))],
+              }),
+              { text: ' ' },
+            ]);
+          });
+          linked = true;
+        }
+      } catch {
+        /* The text moved meanwhile; the page still exists in the tree. */
+      }
+      setSubPage(null);
+      refocusBlock(request.blockId);
+      await loadPosts();
+      setStatus(
+        linked
+          ? `已建立子頁面「${title}」`
+          : `已建立子頁面「${title}」，請手動插入連結`
+      );
+    } catch (err) {
+      setSubPage({ ...request, busy: false });
+      setError(err instanceof Error ? err.message : String(err));
+    }
   };
 
   /** Turns Markdown typed into a paragraph into the formatting it means. */
@@ -4020,6 +4149,45 @@ export function CmsApp() {
                     </EditorContextMenu>
                   </PagePathContext.Provider>
                 </ImageUploadContext.Provider>
+                {subPage && (
+                  <form
+                    className="cms-slash-menu cms-subpage-form"
+                    aria-label="建立子頁面"
+                    style={{ left: subPage.x, top: subPage.y }}
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void createSubPage();
+                    }}
+                  >
+                    <label>
+                      子頁面標題
+                      <input
+                        // biome-ignore lint/a11y/noAutofocus: Opened by choosing the command.
+                        autoFocus
+                        value={subPage.title}
+                        placeholder="未命名頁面"
+                        disabled={subPage.busy}
+                        onChange={(event) =>
+                          setSubPage({ ...subPage, title: event.target.value })
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key === 'Escape') {
+                            event.preventDefault();
+                            cancelSubPage();
+                          }
+                        }}
+                      />
+                    </label>
+                    <div className="cms-subpage-actions">
+                      <button type="submit" disabled={subPage.busy}>
+                        {subPage.busy ? '建立中…' : '建立'}
+                      </button>
+                      <button type="button" onClick={cancelSubPage}>
+                        取消
+                      </button>
+                    </div>
+                  </form>
+                )}
                 {pageLinkMenu && (
                   <div
                     className="cms-slash-menu cms-page-link-menu"
