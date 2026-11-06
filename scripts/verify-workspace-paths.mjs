@@ -157,7 +157,11 @@ try {
     assert(await image.evaluate((img) => img.complete && img.naturalWidth > 0));
     await page.reload();
     await title.waitFor();
-    assert.equal(await title.inputValue(), 'Updated Personal Note');
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[aria-label="筆記標題"]')?.value ===
+        'Updated Personal Note'
+    );
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 900 });
       assert(
@@ -211,7 +215,11 @@ try {
       `${origin}/app?workspace=blog&path=${encodeURIComponent(initial.path)}`
     );
     await title.waitFor();
-    assert.equal(await title.inputValue(), 'Updated Personal Note');
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[aria-label="筆記標題"]')?.value ===
+        'Updated Personal Note'
+    );
     const preview = await browser.newPage();
     await preview.goto(
       `${origin}/preview?page=${encodeURIComponent(initial.id)}`
