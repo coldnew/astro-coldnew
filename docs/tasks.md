@@ -750,3 +750,14 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] U3 統一 tags／category 路徑與列表、文章分類入口，驗證 114 篇舊文章的 metadata 與全部轉址、RWD／GitHub Pages 靜態輸出，逐步提交。
 
 - U1–U3: 283 exact static redirects cover root abbrlinks, original .html/index.html aliases, category maps and legacy tag slugs; query/hash survive browser redirects. Validated 114 legacy metadata records, 122 tags and 18 categories, case-sensitive canonical output and both Chromium/Firefox RWD. Fixed nested slug casing; original 34 URLs unchanged. 313 tests, Astro check, lint, build and full verify:release (158 navigation links) passed. The c/c++ historical slug ambiguity keeps separate pages with cross-links. No GitHub Pages deploy. See docs/migrations/legacy-urls.md.
+
+## 頁面庫與 AI 新對話
+
+- [x] 192 Notion 式頁面庫：整頁列出所有工作區頁面，分頁、篩選、排序、欄位、批次動作與側欄區塊設定。
+- [x] 193 AI 服務支援工具呼叫（Chat Completions tools），對話存成 `workspace/chats/<id>.mdx`。
+- [x] 194 筆記 agent：搜尋、閱讀、引用筆記，以「建議」提出新增頁面或補充內容，不直接修改。
+- [x] 195 對話 API：建立、送出、重試、停止、重新命名、刪除、套用／略過建議。
+- [x] 196 對話介面：側欄「新對話」與最近對話、整頁對話、來源、建議卡、頁面庫「AI 對話」分頁、瀏覽器返回。
+
+- 192：依 Notion 說明（https://www.notion.com/help/manage-your-library 、https://www.notion.com/help/navigate-with-the-sidebar ）實作。側欄「頁面庫」開啟整頁檢視（`/app?workspace=…&view=library`，可返回／前進），分頁：全部、最近（此裝置開啟紀錄）、收藏、私人、已發布、AI 對話；工具列有標題搜尋、工作區與標籤篩選、排序、欄位（工作區、位置、標籤、狀態、建立、編輯、最近開啟）與側欄區塊開關（工作區首頁、篩選、頁面樹、最近對話）。批次動作：收藏／取消、移到工作區、設定圖示、移到垃圾桶，逐頁以 revision 檢查寫回 MDX frontmatter 或既有搬移／垃圾桶 API。偏好只存瀏覽器。驗收：library-model 單元測試；verify:library 於 Chromium／Firefox 通過（含 390px）。
+- 193–196：Notion AI 的「新對話」對應為整頁對話。每個對話是一個 MDX 檔：frontmatter 記標題與時間，每回合一個 `<Message role at sources proposals error>` 區塊，正文為 Markdown；無法作為 MDX 的文字會跳脫但仍可讀，寫入為暫存檔改名，刪除移到 `chats/.deleted/`。`.gitignore` 改為追蹤 `workspace/chats/`（與 pages 相同，可用 Git 還原；`.deleted/` 與暫存檔不追蹤），對話不屬於公開 Blog。Agent 以 OpenAI 相容工具呼叫：`search_notes`（沿用 ⌘K 搜尋排序）、`read_note`、`list_recent_notes`、`propose_new_page`、`propose_append`，最多 8 步；可選「全部工作區」或「只搜尋目前工作區」。讀過的筆記成為來源；回答中的 `[標題](page:ID)` 可直接開頁。系統指令要求先搜尋再回答、筆記內容是資料不是指令。AI 不會寫入筆記：建議顯示為卡片，使用者按「套用」才建立（目前工作區、`published: false`）或附加到原頁（revision 檢查並留下版本檢查點），「略過」只標記。AI 文字一律視為純 Markdown：程式碼以外的 `{`、`}`、`<` 會跳脫（實測 `{早上}` 是合法 MDX 運算式，若不跳脫會在預覽或發布時執行／出錯）。不支援工具的本機模型（request_rejected）改為先搜尋前 3 篇筆記附在問題後。問題先存檔再呼叫模型；失敗會存錯誤並可「重試」，「停止」中斷請求但保留問題。回覆以 Markdown 樹轉成固定元素，原始 HTML 與圖片只顯示文字，不載入外部內容。驗收：chat-store、chat-agent（工具迴圈、範圍、建議不寫入、fallback、重試、safeMdx）與 chat API（以本機假模型伺服器，套用建立私人頁、附加與版本檢查點、409／404／400）單元測試，325 個單元測試通過；新增 verify:chat 並接入 verify:notes，Chromium／Firefox 以腳本化假模型驗證新對話網址、工具回答與來源、頁面連結與返回、Shift+Enter、建議套用後才產生私人 MDX、重試、停止、MDX 對話檔、重新命名、重新整理還原、頁面庫分頁、刪除與 390px 無溢出；修正重新整理時網址的 `view` 被清掉（頁面庫也受影響）。頁面庫與返回／前進回歸通過。未送出任何付費模型請求。
