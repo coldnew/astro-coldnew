@@ -808,6 +808,29 @@ export function CmsApp() {
       .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
     return [...recent, ...rest].slice(0, 8);
   }, [pageLinkQuery, allPosts, selectedPath, workspaceId, openedIds]);
+  const sourcePageLinks = useMemo(
+    () =>
+      allPosts
+        .filter((post) => !post.deletedAt && post.path !== selectedPath)
+        .sort(
+          (a, b) =>
+            Number(b.workspaceId === workspaceId) -
+              Number(a.workspaceId === workspaceId) ||
+            b.modifiedAt.localeCompare(a.modifiedAt)
+        )
+        .map((post) => ({
+          id: post.id,
+          title: post.title,
+          // Same-named pages elsewhere must not win the default choice.
+          boost: post.workspaceId === workspaceId ? 1 : 0,
+          detail:
+            post.workspaceId === workspaceId
+              ? breadcrumb(post, allPosts).join(' / ')
+              : (workspaces.find((item) => item.id === post.workspaceId)
+                  ?.name ?? post.workspaceId),
+        })),
+    [allPosts, selectedPath, workspaceId, workspaces]
+  );
   const backlinkKey = useMemo(
     () => allPosts.map((post) => post.revision).join(),
     [allPosts]
@@ -3472,7 +3495,11 @@ export function CmsApp() {
                         )}
                         placeholder="輸入文字，或按 / 新增區塊…"
                         onChange={onEditorChange}
-                        style={{ width: '100%', minHeight: 560 }}
+                        // Room to click below the last block without pushing backlinks off-screen.
+                        style={{
+                          width: '100%',
+                          minHeight: 'min(560px, 30dvh)',
+                        }}
                       >
                         <FloatingToolbar>
                           <FloatingToolbar.Content>
@@ -3654,6 +3681,7 @@ export function CmsApp() {
                       readOnly={Boolean(selectedPost?.deletedAt)}
                       onChange={updateMarkdown}
                       onSave={() => void savePost()}
+                      pageLinks={sourcePageLinks}
                     />
                   </div>
                   <div className="cms-preview">
