@@ -4,14 +4,19 @@ import {
   useYooptaEditor,
   YooptaPlugin,
 } from '@yoopta/editor';
-import { MessageSquare, Settings2 } from 'lucide-react';
-import { useRef } from 'react';
+import { ImageDown, MessageSquare, Settings2 } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { XPostCard } from '../XPostCard';
 import { XPostGrid } from '../XPostGrid';
 import type { XPostLayout } from '../x-post-layout';
-import { noteImageUrl } from './page-context';
+import { xPostMediaUrls } from './page-context';
+import { aiRequest } from './ServerSettings';
 import { replaceGridCard } from './x-post-grid-model';
-import { setXPostLayout, type XPostSnapshot } from './x-post-model';
+import {
+  setXPostLayout,
+  setXPostMedia,
+  type XPostSnapshot,
+} from './x-post-model';
 
 function EditableCard({
   source,
@@ -30,12 +35,51 @@ function EditableCard({
   const menuId = `x-post-layout-${menuKey}`;
   const update = (patch: XPostLayout) =>
     onUpdate(setXPostLayout(source, patch).source);
+  const [media, setMedia] = useState<{ busy: boolean; message: string }>({
+    busy: false,
+    message: '',
+  });
+  /** Re-reads the post from X and attaches its photos and video to this card. */
+  const refetchMedia = async () => {
+    setMedia({ busy: true, message: '擷取中…' });
+    try {
+      const result = await aiRequest<{ post: XPostSnapshot }>('ai/twitter', {
+        url: post.sourceUrl,
+        summarize: false,
+      });
+      const count = result.post.photos?.length ?? 0;
+      if (!count && !result.post.video) {
+        setMedia({ busy: false, message: '這則貼文沒有圖片或影片。' });
+        return;
+      }
+      onUpdate(setXPostMedia(source, result.post).source);
+      setMedia({
+        busy: false,
+        message: [
+          count ? `${count} 張圖片` : '',
+          result.post.video
+            ? result.post.video.startsWith('/blog/')
+              ? '影片'
+              : '影片（檔案過大，連到 X）'
+            : '',
+        ]
+          .filter(Boolean)
+          .join('、')
+          .replace(/^/, '已加入 '),
+      });
+    } catch (error) {
+      setMedia({
+        busy: false,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
   return (
     <>
       {post ? (
         <XPostCard
           {...post}
-          avatar={noteImageUrl(post.avatar || '', '') || undefined}
+          {...xPostMediaUrls(post)}
           controls={
             <>
               <button
@@ -107,6 +151,14 @@ function EditableCard({
                     <option value="full">填滿欄寬</option>
                   </select>
                 </label>
+                <button
+                  type="button"
+                  disabled={media.busy}
+                  onClick={() => void refetchMedia()}
+                >
+                  <ImageDown size={14} aria-hidden="true" /> 重新擷取圖片與影片
+                </button>
+                {media.message && <small role="status">{media.message}</small>}
                 {onPair && (
                   <>
                     <button type="button" onClick={onPair}>

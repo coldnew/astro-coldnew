@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { XPostCard } from '../XPostCard';
-import { noteImageUrl } from './page-context';
+import { xPostMediaUrls } from './page-context';
 import { aiRequest } from './ServerSettings';
 import { normalizeXPostUrl, type XPostSnapshot } from './x-post-model';
 export function TwitterImporter({
@@ -122,10 +122,7 @@ export function TwitterImporter({
       {error && <p role="alert">{error}</p>}
       {result && (
         <div className="notes-twitter-preview">
-          <XPostCard
-            {...result.post}
-            avatar={noteImageUrl(result.post.avatar || '', '') || undefined}
-          />
+          <XPostCard {...result.post} {...xPostMediaUrls(result.post)} />
           {result.summaryError && <p role="alert">{result.summaryError}</p>}
           <label>
             AI 整理（可編輯）

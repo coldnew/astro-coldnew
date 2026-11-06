@@ -11,7 +11,7 @@ export function noteImageUrl(
   pagePath: string
 ): string | null {
   if (!reference.trim()) return null;
-  if (/^\/blog\/_twitter\/[a-f0-9]{64}\.webp$/.test(reference))
+  if (/^\/blog\/_twitter\/[a-f0-9]{64}\.(?:webp|mp4)$/.test(reference))
     return `/api/workspace/assets?path=${encodeURIComponent(reference.slice(6))}`;
   if (/^https?:\/\//i.test(reference) || /^data:image\//i.test(reference))
     return reference;
@@ -30,4 +30,23 @@ export function noteImageUrl(
   } catch {
     return null;
   }
+}
+
+/** Editor URLs for an X card's copied media; stored paths stay unchanged. */
+export function xPostMediaUrls(post: {
+  avatar?: string;
+  photos?: string[];
+  video?: string;
+  poster?: string;
+}) {
+  const local = (value?: string) =>
+    (value && noteImageUrl(value, '')) || undefined;
+  return {
+    avatar: local(post.avatar),
+    photos: post.photos?.map((photo) => local(photo)).filter(Boolean) as
+      | string[]
+      | undefined,
+    video: local(post.video),
+    poster: local(post.poster),
+  };
 }

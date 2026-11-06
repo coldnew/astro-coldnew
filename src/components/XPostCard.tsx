@@ -1,6 +1,7 @@
 import { Children, cloneElement, isValidElement, type ReactNode } from 'react';
 import type { XPostLayout } from './x-post-layout';
 import { postLinks, type XPostLink } from './x-post-links';
+import { postLocalImage, postPhotos, postVideo } from './x-post-media';
 
 function PostText({ text, links }: { text: string; links?: XPostLink[] }) {
   const parts: ReactNode[] = [];
@@ -66,6 +67,57 @@ function linkChildren(children: ReactNode): ReactNode {
     return cloneElement(child, {}, linkChildren(child.props.children));
   });
 }
+/** Copied photos and video from the post; nothing loads from X itself. */
+function PostMedia({
+  author,
+  photos,
+  video,
+  poster,
+  aspect,
+  animated,
+}: {
+  author: string;
+  photos: string[];
+  video?: string;
+  poster?: string;
+  aspect?: string;
+  animated: boolean;
+}) {
+  if (!photos.length && !video) return null;
+  return (
+    <div className="x-post-card-media">
+      {photos.length > 0 && (
+        <div className="x-post-card-photos" data-count={photos.length}>
+          {photos.map((src, index) => (
+            <a key={src} href={src} target="_blank" rel="noopener noreferrer">
+              <img
+                src={src}
+                alt={`${author} 的貼文圖片 ${index + 1}`}
+                loading="lazy"
+                decoding="async"
+              />
+            </a>
+          ))}
+        </div>
+      )}
+      {video && (
+        <video
+          className="x-post-card-video"
+          src={video}
+          poster={poster}
+          controls={!animated}
+          autoPlay={animated}
+          loop={animated}
+          muted={animated}
+          playsInline
+          preload="metadata"
+          aria-label={animated ? `${author} 的動畫` : `${author} 的貼文影片`}
+          style={aspect ? { aspectRatio: aspect } : undefined}
+        />
+      )}
+    </div>
+  );
+}
 export function XPostCard({
   author,
   handle,
@@ -79,7 +131,18 @@ export function XPostCard({
   align = 'left',
   width = 'compact',
   controls,
+  photos,
+  video,
+  poster,
+  videoAspect,
+  animated,
 }: XPostLayout & {
+  /** Space-separated attachment paths in MDX, or a list. */
+  photos?: string | string[];
+  video?: string;
+  poster?: string;
+  videoAspect?: string;
+  animated?: boolean | string;
   controls?: ReactNode;
   author: string;
   handle: string;
@@ -166,6 +229,18 @@ export function XPostCard({
           linkChildren(children)
         )}
       </div>
+      <PostMedia
+        author={author}
+        photos={postPhotos(photos)}
+        video={postVideo(video)}
+        poster={postLocalImage(poster)}
+        aspect={
+          videoAspect && /^\d{1,4}\/\d{1,4}$/.test(videoAspect)
+            ? videoAspect.replace('/', ' / ')
+            : undefined
+        }
+        animated={animated === true || animated === 'true'}
+      />
       <footer className="x-post-card-footer">
         {date && (
           <a href={href} target="_blank" rel="noopener noreferrer">
