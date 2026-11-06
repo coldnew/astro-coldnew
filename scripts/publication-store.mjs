@@ -292,6 +292,14 @@ export function createPublicationStore(root, { notesRoot }) {
       if (!metadata.title) throw new ContentError('Blog title is required');
       metadata.id = page.id;
       metadata.published = true;
+      const checkPrivate = (node) => {
+        if (node.name === 'FinanceView')
+          throw new ContentError(
+            'FinanceView 是私人財務檢視，請移除後再發布；公開資料快照尚未啟用。'
+          );
+        for (const child of node.children || []) checkPrivate(child);
+      };
+      checkPrivate(parser.parse(page.markdown));
       const assets = await captureAssets(page, notesRoot, root);
       const publishedAt = new Date().toISOString();
       metadata.date ??= publishedAt;

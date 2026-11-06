@@ -1,0 +1,142 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { createWorkspaceApi } from './workspace-api.mjs';
+
+let root: string,
+  origin: string,
+  api: ReturnType<typeof createWorkspaceApi>,
+  server: ReturnType<typeof createServer>;
+beforeEach(async () => {
+  root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'finance-api-')));
+  await mkdir(path.join(root, 'pages'));
+  api = createWorkspaceApi({
+    root: path.join(root, 'pages'),
+    publicationsRoot: path.join(root, 'publications'),
+  });
+  server = createServer(
+    (req, res) => void api.handle(req, res, () => res.writeHead(404).end())
+  );
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+});
+afterEach(async () => {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await api.close();
+  await rm(root, { recursive: true, force: true });
+});
+const request = async (route: string, body?: any, headers = {}) => {
+  const response = await fetch(`${origin}/api/workspace/${route}`, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return {
+    status: response.status,
+    data: await response.json(),
+    cache: response.headers.get('cache-control'),
+  };
+};
+const note = (file: string, workspaceId = 'personal', markdown = 'A note.\n') =>
+  request('page', {
+    path: file,
+    frontmatter: { title: file, workspaceId },
+    markdown,
+  });
+it('scopes every finance operation to a live note and its workspace', async () => {
+  const a = await note('a.mdx');
+  await note('b.mdx', 'blog');
+  const id = randomUUID();
+  expect(
+    (
+      await request('finance/accounts', {
+        path: 'a.mdx',
+        id,
+        name: '現金',
+        currency: 'TWD',
+        opening: '1000',
+      })
+    ).status
+  ).toBe(200);
+  const entryId = randomUUID();
+  expect(
+    (
+      await request('finance/transactions', {
+        path: 'a.mdx',
+        id: entryId,
+        accountId: id,
+        amount: '99',
+        kind: 'expense',
+        date: '2026-11-06',
+        category: '飲食',
+      })
+    ).status
+  ).toBe(200);
+  const snapshot = await request('finance?path=a.mdx&month=2026-11');
+  expect(snapshot.cache).toBe('no-store');
+  expect(snapshot.data.entries[0].pageId).toBe(a.data.post.id);
+  expect(snapshot.data.entries[0].pagePath).toBe('a.mdx');
+  expect(
+    (await request('finance?path=b.mdx&month=2026-11')).data.accounts
+  ).toEqual([]);
+  expect(
+    (
+      await request('finance/transactions', {
+        path: 'b.mdx',
+        id: randomUUID(),
+        accountId: id,
+        amount: '1',
+        kind: 'expense',
+        date: '2026-11-06',
+      })
+    ).status
+  ).toBe(404);
+  expect(
+    (
+      await request('finance/transaction-state', {
+        path: 'b.mdx',
+        id: entryId,
+        revision: 1,
+        deleted: true,
+      })
+    ).status
+  ).toBe(404);
+  expect(
+    (await request('finance/export?path=b.mdx')).data.transactions
+  ).toEqual([]);
+  expect(
+    (await request('finance/export?path=a.mdx')).data.transactions
+  ).toHaveLength(1);
+  expect((await request('finance?path=missing.mdx&month=2026-11')).status).toBe(
+    404
+  );
+  expect(
+    (
+      await request(
+        'finance/accounts',
+        { path: 'a.mdx', id: randomUUID(), name: 'bad', currency: 'TWD' },
+        { Origin: 'https://other.example' }
+      )
+    ).status
+  ).toBe(403);
+});
+it('prevents private components, including nested views, from entering publication snapshots', async () => {
+  const page = (
+    await note(
+      'private.mdx',
+      'blog',
+      '<div>\n\n<FinanceView month="2026-11" />\n\n</div>\n'
+    )
+  ).data.post;
+  const result = await request('publish', {
+    path: page.path,
+    revision: page.revision,
+    publicationRevision: null,
+  });
+  expect(result.status).toBe(400);
+  expect(result.data.error).toContain('私人財務檢視');
+  expect((await api.publications.manifest()).entries).toEqual({});
+});

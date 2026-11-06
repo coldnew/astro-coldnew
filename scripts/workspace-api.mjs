@@ -3,6 +3,7 @@ import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createAiService } from './ai-service.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
+import { createFinanceApi } from './finance-api.mjs';
 import { createPublicationStore, pageLinks } from './publication-store.mjs';
 import { createTwitterService } from './twitter-service.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
@@ -169,6 +170,7 @@ export function createWorkspaceApi({
     },
   });
   const workspaces = createWorkspaceRegistry(path.dirname(BLOG_DIR));
+  const finance = createFinanceApi(path.dirname(BLOG_DIR), store, workspaces);
   const publications = createPublicationStore(publicationsRoot, {
     notesRoot: BLOG_DIR,
   });
@@ -307,6 +309,15 @@ export function createWorkspaceApi({
     }
 
     try {
+      if (/^\/api\/cms\/finance(?:\/|$)/.test(url.pathname)) {
+        res.setHeader('Cache-Control', 'no-store');
+        const payload =
+          req.method === 'POST' ? JSON.parse(await getRequestBody(req)) : {};
+        if (!['GET', 'POST'].includes(req.method))
+          throw new ContentError('Method not allowed', 405);
+        sendJson(res, 200, await finance.handle(url, req.method, payload));
+        return;
+      }
       if (url.pathname === '/api/cms/settings' && req.method === 'GET') {
         res.setHeader('Cache-Control', 'no-store');
         sendJson(res, 200, await ai.settings());
@@ -421,6 +432,7 @@ export function createWorkspaceApi({
           await renderPreview(await store.read(summary.path), {
             store,
             root: BLOG_DIR,
+            finance,
           })
         );
         return;
@@ -555,5 +567,13 @@ export function createWorkspaceApi({
 
     next();
   };
-  return { handle, store, publications, workspaces, html: getCmsHtml };
+  return {
+    handle,
+    store,
+    publications,
+    workspaces,
+    finance,
+    close: () => finance.close(),
+    html: getCmsHtml,
+  };
 }
