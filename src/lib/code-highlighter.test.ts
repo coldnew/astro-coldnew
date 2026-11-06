@@ -29,6 +29,21 @@ describe('legacy code highlighting', () => {
     ).toBe('([])');
     expect(source(tokens)).toBe('(x ["(" ; ]\n 42])');
   });
+  it('also colors programming modes while skipping regex and multiline comments', async () => {
+    const tokens = await highlightCode(
+      'const x = [ /[(]/, "}" ]; /* (\n ] */',
+      'js'
+    );
+    expect(
+      tokens
+        ?.flat()
+        .filter((token) =>
+          token.htmlAttrs?.['data-code-kind']?.startsWith('bracket')
+        )
+        .map((token) => token.content)
+        .join('')
+    ).toBe('[]');
+  });
   it('keeps annotations, prompts, and tree metadata separate from source', async () => {
     const tokens = await highlightCode('root@host:/tmp # echo ok', 'console');
     expect(
@@ -44,7 +59,9 @@ describe('legacy code highlighting', () => {
     const tree = treeHints('. <b>\n└── lib <g>');
     expect(tree).toEqual({ code: '.\n└── lib', meta: 'blue="1" green="2"' });
     if (!tree) throw new Error('Expected tree conversion');
-    expect(source(await highlightCode(tree.code, 'tree', tree.meta))).toBe(tree.code);
+    expect(source(await highlightCode(tree.code, 'tree', tree.meta))).toBe(
+      tree.code
+    );
     expect(treeHints('└── <b> bad <r>')).toBeUndefined();
     expect(await highlightCode('plain', 'unknown-language')).toBeNull();
   });

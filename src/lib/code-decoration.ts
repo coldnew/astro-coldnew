@@ -100,9 +100,15 @@ export function decorateCodeTokens(
   meta = ''
 ) {
   const stack: { char: string; depth: number }[] = [];
-  const brackets = ['clojure', 'emacs-lisp', 'newlisp', 'common-lisp'].includes(
-    language
-  );
+  const brackets = ![
+    'text',
+    'tree',
+    'mail',
+    'markdown',
+    'org',
+    'diff',
+    'ini',
+  ].includes(language);
   return lines.map((tokens, row) => {
     const text = tokens.map((token) => token.content).join('');
     const ranges: Range[] = [];

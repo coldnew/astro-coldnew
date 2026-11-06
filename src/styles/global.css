@@ -298,6 +298,14 @@ button {
   font-style: var(--shiki-dark-font-style);
 }
 
+/* Dark token colors need a matching surface, including private previews. */
+.dark .prose figure.shiki,
+.dark .prose pre.shiki:not(figure pre) {
+  --color-fd-card: #24292e;
+  --color-fd-muted-foreground: #b1bac4;
+  color: #e1e4e8;
+}
+
 .prose figure.shiki .line {
   padding-left: var(--padding-left);
   padding-right: var(--padding-right, calc(var(--spacing) * 4));

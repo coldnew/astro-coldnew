@@ -711,7 +711,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] H1 讀取舊站固定版本的 Emacs 主題／CLJS helper 與實際輸出，確認 prompt、tree、彩虹括號、註解及缺少語言。
 - [x] H2 建立共用語言／token 規則，補齊目前文章的 grammars，串接編輯器、私人預覽與靜態建置。
 - [x] H3 將舊 tree 色彩 hints 改為明確 fence metadata，保留文字、ID／附件與公開快照，重跑不得覆寫新編輯。
-- [ ] H4 驗證原文／複製、字串／註解不誤判、三種呈現、深淺主題與 RWD，逐步提交並更新文件／服務。
+- [x] H4 驗證原文／複製、字串／註解不誤判、三種呈現、深淺主題與 RWD，逐步提交並更新文件／服務。
 
 - H1：舊主題子模組未下載，因此僅在忽略目錄取得其固定 commit 39b3941172fd504f1afbbb288ed2f7cbcbc3d0e7。讀取 utils/src/cljs/blog/color_prompt.cljs、color_tree.cljs 與舊站 Emacs 設定，並檢視 a8484432 的實際高亮截圖。舊 JS 以 innerHTML 加色並隱藏 prompt 選取；新實作使用 token／AST，正文仍為純 MDX，不加入 Emacs／CLJS runtime。plain fences 中的主機提示符提供相容辨識，目錄樹採 tree fence 與行號色彩 metadata；新舊公開來源的顯示由共用層處理，不重寫已發布快照。
 - [x] 188 頁面改名時，其他頁面中仍顯示舊標題的連結自動改成新標題（直接改寫 MDX）。
@@ -721,3 +721,5 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - 189：每次儲存覆寫筆記前，先把上一版完整 MDX（含 frontmatter）存到 `workspace/history/<頁面雜湊>/<時間>.mdx`；同一頁 10 分鐘內的連續自動儲存合併為一個檢查點，內容與最新檢查點相同時不重複保存，每頁最多保留 100 份。目錄位於 `workspace/` 既有的忽略規則內，不進 Git，也不進公開建置。改名連帶改寫其他頁的連結前，同樣先為被改的頁面建立檢查點。頂列新增「版本紀錄」，列出時間與當時標題，選取後以行差異（只顯示變更處與前後兩行，長段未變更折疊）比較目前內容與該版本；「還原這個版本」會先強制保存目前內容，再以 revision 檢查寫回該版本的正文與標題，成為新的一版，可再次還原；有未儲存修改時停用。版本 id 經格式驗證，不可讀取目錄外檔案。尚未包含：附件位元組的版本（替換同名圖片無法從版本紀錄找回）、備份與空白目錄還原演練（124）。驗收：新增 note-history（合併視窗、相同內容不重存、強制保存、最新優先、頁面隔離、id 驗證、上限）與 line-diff（增刪、大檔退化、折疊）單元測試，285 個單元測試通過；新增 verify:versions（測試以 `NOTES_HISTORY_WINDOW_MS=0` 讓每次儲存都建立檢查點）並接入 verify:notes，Chromium／Firefox 驗證版本列表、差異、還原後內容與檔案、還原前內容保留、介面編輯也建立檢查點、390px 無溢出；已檢視截圖。CMS、發布、工作區路徑、草稿、側欄、history、原始碼回歸通過。
 
+
+- H2–H4：共用 Shiki 語言別名、缺少 grammar、程式語言彩虹括號（排除字串／註解／regex）、註解標記、shell／REPL 提示符及 tree 行號 metadata。轉換 18 篇／23 個 tree 區塊，第二次執行零修改，既有發布快照以渲染相容處理；107 篇私人預覽及精確編輯往返、751 附件通過。Chromium／Firefox 驗證編輯器／私人預覽／正式靜態頁的 token、複製與 RWD；修正深色 token 搭配淺色背景。292 單元測試、Astro check（0 errors）、lint（0 errors，保留既有 warnings／infos）、notes:build、build（124 頁／34 既有公開文章）通過。Node 24 服務更新為 0.0.0.0:4324，ZeroTier app／pages GET 200。用法與研究來源見 docs/migrations/code-highlighting.md；未發布或部署新文章。
