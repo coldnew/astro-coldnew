@@ -1308,6 +1308,12 @@
 .notes-ai-panel textarea { resize: vertical; min-height: 100px; line-height: 1.7; }
 .notes-ai-result { border-top: 1px solid #e5def2; margin-top: 20px; padding-top: 18px; }
 .notes-ai-status { font-size: 12px; color: #787774; }
+.notes-settings-content p.notes-ai-connection, .notes-ai-panel p.notes-ai-connection { margin: 0 0 12px; border-left: 3px solid #d3d1cb; padding: 6px 10px; border-radius: 4px; background: #f7f7f5; color: #57554e; }
+.notes-settings-content p.notes-ai-connection strong, .notes-ai-panel p.notes-ai-connection strong { color: #37352f; font-weight: 600; }
+p.notes-ai-connection[data-tone=ok] { border-left-color: #448361; background: #edf3ec; }
+p.notes-ai-connection[data-tone=warning] { border-left-color: #cb912f; background: #fbf3db; }
+p.notes-ai-connection[data-tone=error] { border-left-color: #d44c47; background: #fdebec; }
+.notes-ai-connection button { margin-left: 4px; }
 @media (max-width: 640px) {
  .notes-settings-dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
  .notes-settings-layout { display: block; }

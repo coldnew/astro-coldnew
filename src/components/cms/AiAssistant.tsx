@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { referenceContext } from '../../lib/ai-reference-context.mjs';
 import {
@@ -7,8 +7,14 @@ import {
   AiReferences,
 } from './AiReferences';
 import type { AiTarget } from './ai-scope';
+import {
+  type AiPublicSettings,
+  type AiStatus,
+  describeAiStatus,
+  isProviderFailure,
+} from './ai-status';
 import { uniqueId } from './browser-utils';
-import { aiRequest } from './ServerSettings';
+import { AiRequestError, aiRequest } from './ServerSettings';
 import { TwitterImporter } from './TwitterImporter';
 import { findXPostUrl, type XPostSnapshot } from './x-post-model';
 
@@ -74,8 +80,8 @@ export function AiAssistant({
   const [sentContext, setSentContext] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [ready, setReady] = useState<boolean>();
-  const [configurationIssue, setConfigurationIssue] = useState('');
+  const [aiStatus, setAiStatus] = useState<AiStatus>();
+  const ready = aiStatus?.ready;
   const [sources, setSources] = useState<AiReference[]>([]);
   const [referencePicker, setReferencePicker] = useState(false);
   const [referenceQuery, setReferenceQuery] = useState('');
@@ -127,37 +133,27 @@ export function AiAssistant({
       window.removeEventListener('scroll', update, true);
     };
   }, [target]);
-  useEffect(() => {
+  const statusRequest = useRef<AbortController | null>(null);
+  const loadStatus = useCallback(() => {
+    statusRequest.current?.abort();
     const controller = new AbortController();
-    aiRequest<{
-      enabled: boolean;
-      model: string;
-      endpoint: string;
-      hasApiKey: boolean;
-    }>('settings', undefined, controller.signal)
+    statusRequest.current = controller;
+    aiRequest<AiPublicSettings>('settings', undefined, controller.signal)
       .then((settings) => {
-        const missingKey =
-          new URL(settings.endpoint).hostname === 'api.openai.com' &&
-          !settings.hasApiKey;
-        const issue = !settings.enabled
-          ? '尚未啟用 AI。'
-          : !settings.model
-            ? '尚未選擇模型。'
-            : missingKey
-              ? '目前使用 OpenAI API，但尚未設定 API 金鑰。'
-              : '';
-        setConfigurationIssue(issue);
-        setReady(!issue);
+        if (!controller.signal.aborted) setAiStatus(describeAiStatus(settings));
       })
       .catch((error) => {
         if (!controller.signal.aborted) setError(error.message);
       });
+  }, []);
+  useEffect(() => {
+    loadStatus();
     return () => {
-      controller.abort();
+      statusRequest.current?.abort();
       run.current++;
       abort.current?.abort();
     };
-  }, []);
+  }, [loadStatus]);
   useEffect(() => {
     if (ready) input.current?.focus();
   }, [ready]);
@@ -233,6 +229,7 @@ export function AiAssistant({
       ]);
       setResult(data.text);
       setInstruction('');
+      if (aiStatus?.tone !== 'ok') loadStatus();
       requestAnimationFrame(() =>
         resultRef.current?.scrollIntoView({
           block: 'nearest',
@@ -240,8 +237,14 @@ export function AiAssistant({
         })
       );
     } catch (error) {
-      if (id === run.current && !controller.signal.aborted)
+      if (id === run.current && !controller.signal.aborted) {
         setError(error instanceof Error ? error.message : String(error));
+        if (
+          error instanceof AiRequestError &&
+          (isProviderFailure(error.code) || error.status === 409)
+        )
+          loadStatus();
+      }
     } finally {
       if (id === run.current) setBusy(false);
     }
@@ -317,12 +320,18 @@ export function AiAssistant({
         />
       ) : (
         <>
-          {ready === false && (
-            <p role="status">
-              {configurationIssue}{' '}
-              <button type="button" onClick={onSettings}>
-                開啟伺服器設定
-              </button>
+          {aiStatus && aiStatus.tone !== 'ok' && (
+            <p
+              role="status"
+              className="notes-ai-connection"
+              data-tone={aiStatus.tone}
+            >
+              <strong>{aiStatus.label}</strong> {aiStatus.detail}{' '}
+              {(aiStatus.needsSettings || aiStatus.tone === 'pending') && (
+                <button type="button" onClick={onSettings}>
+                  {aiStatus.needsSettings ? '開啟伺服器設定' : '測試連線'}
+                </button>
+              )}
             </p>
           )}
           <div className="notes-ai-body">

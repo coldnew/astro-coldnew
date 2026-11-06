@@ -1,14 +1,42 @@
 import { useEffect, useRef, useState } from 'react';
+import { type AiPublicSettings, describeAiStatus } from './ai-status';
 
-type Settings = {
-  enabled: boolean;
-  endpoint: string;
-  model: string;
+type Settings = AiPublicSettings & {
   systemPrompt: string;
   timeoutSeconds: number;
-  hasApiKey: boolean;
-  revision: string;
 };
+/** Carries the server's structured error code, e.g. auth_failed. */
+export class AiRequestError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string
+  ) {
+    super(message);
+  }
+}
+const KEY_HINTS = {
+  official: 'OpenAI 官方 API 必須填寫金鑰。',
+  local: '本機服務通常不需要金鑰，可留白。',
+  compatible: '依服務需求填寫；不需要認證的閘道可留白。',
+} as const;
+/** Only for the hint while editing; the server decides the saved provider. */
+function draftProvider(endpoint: string) {
+  try {
+    const host = new URL(endpoint).hostname.replace(/^\[|\]$/g, '');
+    if (host === 'api.openai.com') return 'official';
+    if (
+      /^(localhost|::1|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
+        host
+      ) ||
+      host.endsWith('.local')
+    )
+      return 'local';
+  } catch {
+    /* Invalid URLs are reported on save. */
+  }
+  return 'compatible';
+}
 export async function aiRequest<T>(
   route: string,
   body?: unknown,
@@ -22,7 +50,12 @@ export async function aiRequest<T>(
     cache: 'no-store',
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || '請求失敗');
+  if (!response.ok)
+    throw new AiRequestError(
+      data.error || '請求失敗',
+      response.status,
+      data.code
+    );
   return data;
 }
 export function ServerSettings({ onClose }: { onClose: () => void }) {
@@ -159,12 +192,11 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
                   API 金鑰
                   <input
                     type="password"
+                    aria-label="API 金鑰"
                     autoComplete="new-password"
                     value={key}
                     placeholder={
-                      settings.hasApiKey
-                        ? '已儲存；留白保留原金鑰'
-                        : '本機服務可留白'
+                      settings.hasApiKey ? '已儲存；留白保留原金鑰' : ''
                     }
                     onChange={(event) => {
                       setKey(event.target.value);
@@ -172,6 +204,7 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
                       setChanged(true);
                     }}
                   />
+                  <small>{KEY_HINTS[draftProvider(settings.endpoint)]}</small>
                 </label>
                 {settings.hasApiKey && (
                   <label className="notes-setting-toggle">
@@ -210,11 +243,24 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
                     }
                   />
                 </label>
+                {!changed && (
+                  <p
+                    className="notes-ai-connection"
+                    data-tone={describeAiStatus(settings).tone}
+                  >
+                    連線狀態：
+                    <strong>{describeAiStatus(settings).label}</strong>{' '}
+                    {describeAiStatus(settings).detail}
+                  </p>
+                )}
                 <div className="notes-ai-actions">
                   <button type="submit">{busy ? '處理中…' : '儲存設定'}</button>
                   <button
                     type="button"
-                    disabled={changed || !settings.enabled}
+                    disabled={
+                      changed ||
+                      (settings.configuration ?? 'configured') !== 'configured'
+                    }
                     onClick={async () => {
                       setBusy(true);
                       setMessage('測試連線中…');
@@ -231,6 +277,16 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
                           error instanceof Error ? error.message : String(error)
                         );
                       } finally {
+                        // Reload the recorded result for this settings revision.
+                        await aiRequest<Settings>('settings')
+                          .then((latest) =>
+                            setSettings((current) =>
+                              current?.revision === latest.revision
+                                ? { ...current, check: latest.check }
+                                : current
+                            )
+                          )
+                          .catch(() => {});
                         setBusy(false);
                       }
                     }}
