@@ -500,7 +500,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 設計與驗收見 docs/usability-roadmap.md。本輪完成盤點，以下未實作項目不取代既有 AI tasks 108–114。
 
 - [x] 117 盤點記錄／搜尋／導覽／復原／發布流程，以實際瀏覽器與隔離 fixture 確認問題並排優先順序。
-- [ ] 118 支援頁面與 workspace 的瀏覽器返回／前進，恢復模式與捲動位置，處理未儲存草稿及載入競態。
+- [x] 118 支援頁面與 workspace 的瀏覽器返回／前進，恢復模式與捲動位置，處理未儲存草稿及載入競態。
 - [ ] 119 發布 changed 改以公開投影及附件內容判定；收藏／私人排序不誤報，保留 revision／snapshot CAS。
 - [ ] 120 以每頁／會話區分的持久草稿取代單一 sessionStorage 復原，驗證關閉分頁及重開恢復。
 - [ ] 121 分開伺服器已儲存／本機暫存／待重連／衝突，提供儲存重試、衝突比較及另存恢復。
@@ -515,6 +515,8 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] 130 建立技術文章／研究筆記／長文件共用 fixture，按改動範圍驗證三種呈現、桌面／手機及瀏覽器。
 
 - 117：實測約 39 篇筆記的清單為 310,194 bytes、一次本機請求約 38ms；先改善操作，不預設導入新資料庫。瀏覽器連續開兩篇時 history.length 均維持 2，確認 replaceState 不提供頁面瀏覽歷史。隔離 content store／publication fixture 中只改 favorite，正文完全相同，changed 從 false 變 true，確認發布誤報。另盤點單一 sessionStorage 草稿、私人修訂歷史缺口、includes 搜尋與字串反向連結。只讀使用者頁面、fixture 用完刪除，沒有修改私人筆記、設定或公開快照。
+
+- 118：開啟頁面、切換 workspace 與建立新筆記改為新增瀏覽歷史；初次載入、自動儲存、改名與移動 workspace 只替換目前項目，網址格式維持 /app?workspace=…&path=…，舊書籤仍可開啟。離開前把捲動位置與視覺／原始碼模式寫入目前項目，返回／前進時恢復；新開頁面捲回頂端，並改由程式控制捲動還原。返回時若有未儲存內容先詢問，拒絕或儲存／上傳中則留在原頁並把網址放回；讀取失敗也還原網址。沿用 selection request 序號，連按兩次返回時較慢的舊回應不覆蓋較新的頁面。另修正預覽 iframe 在換頁及每次自動儲存時改 src，造成分頁歷史多出項目、返回鍵只會倒退預覽的問題，改為依網址重新掛載。首頁新增每個 workspace 最多 8 筆的「最近開啟」（只存頁面 ID 於 localStorage，讀取失敗不影響使用），與「最近編輯」分開。驗收：新增 notes-history 單元測試，216 個單元測試通過；新增 verify:history 並接入 verify:notes，Chromium／Firefox 於 1440／390px 隔離工作區驗證 A→B→C 每次只加一筆、返回兩次回 A 並回到原捲動位置、前進回 B／C、原始碼模式恢復、跨 workspace 返回、未儲存標題拒絕離開後文字與網址保留、延遲回應競態、最近開啟入口，無水平溢出與 JS 錯誤，其他筆記 revision 不變。既有 workspace-paths 測試讀取標題前未等待載入，偶發讀到空值，已改為等待實際值後連續三次雙瀏覽器通過；CMS、發布、MDX 原始碼、AI、財務與右鍵選單回歸通過。notes:build、Astro check 0 errors／0 warnings（8 hints）、lint 通過（既有 11 warnings／7 infos）。未修改使用者筆記或公開快照。
 
 
 ## 影片 iframe 元件
