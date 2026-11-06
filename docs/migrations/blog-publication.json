@@ -1,0 +1,2045 @@
+{
+  "version": 1,
+  "scope": "all active blog workspace notes; personal excluded",
+  "total": 145,
+  "historicalSources": 114,
+  "missingUpdated": 32,
+  "changed": 145,
+  "published": 0,
+  "entries": [
+    {
+      "pageId": "legacy:Android-Things-學習筆記-GPIO-輸出控制",
+      "path": "blog/android-things-學習筆記-gpio-的輸出控制.mdx",
+      "provenance": {
+        "source": "Android-Things-學習筆記-GPIO-輸出控制.org",
+        "date": "2017-05-11T15:43:00.000Z",
+        "updated": "2017-05-11T16:29:00.000Z"
+      },
+      "values": {
+        "date": "2017-05-11T15:43:00.000Z",
+        "updatedDate": null,
+        "published": true
+      },
+      "before": "e0f89229ef7e2c73b1b4c4828547d53f20e88bae36e16372d09068343167f083",
+      "after": "f80eb993290c51cff4ebcbba27eaf6e5b40938ad3b855159290d08391d6004b4",
+      "exportPath": "Android-Things-學習筆記-GPIO-輸出控制.mdx"
+    },
+    {
+      "pageId": "legacy:Android-Things-學習筆記-RPI3-設定",
+      "path": "blog/android-things-學習筆記-raspberry-pi-3-安裝-os.mdx",
+      "provenance": {
+        "source": "Android-Things-學習筆記-RPI3-設定.org",
+        "date": "2017-05-10T03:42:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "710112b28f8aaa7007fb813adfd62f8698139047c59143fd53d3b556782e83eb",
+      "after": "10266c8e4ff7c6610d0e450dca176c3d6b7f630456245790c6044c2da2dc8bca",
+      "exportPath": "Android-Things-學習筆記-RPI3-設定.mdx"
+    },
+    {
+      "pageId": "legacy:Android-Things-學習筆記-前言",
+      "path": "blog/android-things-學習筆記-介紹.mdx",
+      "provenance": {
+        "source": "Android-Things-學習筆記-前言.org",
+        "date": "2017-05-09T23:52:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "0c98013c747879757f3f9d420da05a61eac68e84e84fcc99f9938d386f3310ec",
+      "after": "0bc512342392ca1ed483176124a4f90e071de85de045a39605c1d03a6b92c4fc",
+      "exportPath": "Android-Things-學習筆記-前言.mdx"
+    },
+    {
+      "pageId": "legacy:bootlin-的課程資源",
+      "path": "blog/bootlin-的課程資源.mdx",
+      "provenance": {
+        "source": "bootlin-的課程資源.org",
+        "date": "2019-09-30T03:20:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "5ce15ad3cab6d43d00ac38e8c6ec08c87e7d3c0192a487b5193ee60924729877",
+      "after": "d05ac519df01d58554754655a3ea6effba34dfbe28f7686b71f9dcbea4d6a767",
+      "exportPath": "bootlin-的課程資源.mdx"
+    },
+    {
+      "pageId": "hexo-aacb8a72",
+      "path": "blog/clasp-common-lisp-using-llvm-and-c++-for-molecular-metaprogramming-筆記.mdx",
+      "provenance": {
+        "source": "Clasp-Common-Lisp-using-LLVM-and-C++-for-Molecular-Metaprogramming-筆記.org",
+        "date": "2016-10-06T16:13:00.000Z",
+        "updated": "2016-10-06T16:13:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "9864eb2aa6142cbef962e1cd185584bba0562eeb6af19505d786eda24f5bb34e",
+      "after": "916cbdcf0aa3afc992457984351d2b022d3214434661c22fcfc33c6dd4a0bd5c",
+      "exportPath": "clasp-common-lisp-using-llvm-and-c-for-molecular-metaprogramming-筆記.mdx"
+    },
+    {
+      "pageId": "hexo-7c811780",
+      "path": "blog/clojure-clojurescript-與-left-pad.mdx",
+      "provenance": {
+        "source": "clojure-clojurescript-與-left-pad.org",
+        "date": "2016-03-26T16:07:00.000Z",
+        "updated": "2016-03-26T16:07:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "dbcef8a027ade6f8b8aaf3dde8256c3f6e9afb94dd8ea5736dad1328a8764f3c",
+      "after": "90e7fd11b5347a776b3bf86d10399e6e7564188c8de065814f2f37ed36569183",
+      "exportPath": "clojure/clojurescript-與-left-pad.mdx"
+    },
+    {
+      "pageId": "hexo-fec9a5ee",
+      "path": "blog/clojutre-2016-演講筆記.mdx",
+      "provenance": {
+        "source": "ClojuTRE-2016-演講筆記.org",
+        "date": "2016-10-02T18:13:00.000Z",
+        "updated": "2016-10-02T18:13:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "2358e0be18d75c9cbc9dfce30e39f276fed5823e18d863168f76367b9a888ce6",
+      "after": "7bab38e4de407e8fab30a209db79cd22f5f0856ddd813483c7715f2401ee9759",
+      "exportPath": "clojutre-2016-演講筆記.mdx"
+    },
+    {
+      "pageId": "legacy:Connecting-C++-Tools-to-AI-Agents-Using-the-Model-Context-Protocol",
+      "path": "blog/connecting-c++-tools-to-ai-agents-using-the-model-context-protocol-(mcp)-筆記.mdx",
+      "provenance": {
+        "source": "src/content/blog/Connecting-C++-Tools-to-AI-Agents-Using-the-Model-Context-Protocol.mdx",
+        "date": "2026-08-12T04:00:57.000Z",
+        "fallback": "earliest Git author date; original frontmatter has no date"
+      },
+      "values": {
+        "date": "2026-08-12T04:00:57.000Z",
+        "published": true
+      },
+      "before": "52d910ca9a8417c6b132eb2190243646b47db325d914cae49e992b01976a305f",
+      "after": "c780e326bfcc9fbd8ac3364bc289bce85a7a57609ffa2f52eabf53c0d644e67c",
+      "exportPath": "connecting-c-tools-to-ai-agents-using-the-model-context-protocol-mcp-筆記.mdx"
+    },
+    {
+      "pageId": "legacy:COSCUP-2013-\"Org-Mode---emacs-下的瑞士軍刀\"-投影片",
+      "path": "blog/coscup-2013-org-mode-emacs-下的瑞士軍刀-投影片.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "260400e6196fd2909e33f5fb2790668082525ff7101c28627d33b91d9e7600d3",
+      "after": "0663bd220a9ffb4a2ea15f23327eb00e5926ae5e84b0a6e4ff8706afdc012b66",
+      "exportPath": "COSCUP-2013-\"Org-Mode---emacs-下的瑞士軍刀\"-投影片.mdx"
+    },
+    {
+      "pageId": "hexo-64f655a5",
+      "path": "blog/coscup-2015-build-yor-own-embedded-linux-distributions-by-yocto-project-投影片.mdx",
+      "provenance": {
+        "source": "COSCUP-2015-\"Build-your-own-Embedded-Linux-distributions-by-Yocto-project\"-投影片.org",
+        "date": "2015-08-17T15:28:00.000Z",
+        "updated": "2015-08-17T15:28:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "b29b2094cdcff5660140f430d6f248fd93892ae6f1e054a22f91efd4d76ce416",
+      "after": "9720fcfc6444761950f6bf34712b7117382608ab3719e4810c6c0c481fa1b7ee",
+      "exportPath": "coscup-2015-build-yor-own-embedded-linux-distributions-by-yocto-project-投影片.mdx"
+    },
+    {
+      "pageId": "hexo-d70f742b",
+      "path": "blog/de2-115-開發紀錄-使用樣板建立專案.mdx",
+      "provenance": {
+        "source": "DE2-115-開發紀錄-使用樣板建立專案.org",
+        "date": "2018-06-04T15:54:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "c6510d5e2e9ce6b2c02e77de574a96a872fc669c261574a8486d84f0b7a10edf",
+      "after": "8448722e1ca46c1af51f97d7dcada2ec9bc5c116d7f809178b39a170f92f0dd8",
+      "exportPath": "de2-115-開發紀錄-使用樣板建立專案.mdx"
+    },
+    {
+      "pageId": "hexo-ce6f7a0a",
+      "path": "blog/de2-115-開發紀錄-在-linux-下使用-modelsim.mdx",
+      "provenance": {
+        "source": "DE2-115-開發紀錄-在-Linux-下使用-ModelSim.org",
+        "date": "2018-06-06T15:56:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "0a86a5b126c2548f4d934c25badf85500f5d901e2e161f9f8eb343f6bdb5c6ab",
+      "after": "75d64cc8963f4c4d941c615bb8f77856bba24b7762cfdd55c88ffdacf6eedfc7",
+      "exportPath": "de2-115-開發紀錄-在-linux-下使用-modelsim.mdx"
+    },
+    {
+      "pageId": "hexo-7a67f04e",
+      "path": "blog/de2-115-開發紀錄-硬體認識.mdx",
+      "provenance": {
+        "source": "DE2-115-學習筆記-硬體認識.org",
+        "date": "2018-05-27T13:14:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "fa7b853ea91a71dc94c437da5bb9a6a86f91ee65b7f66710282e97ad0e72f1b6",
+      "after": "95d08974268a1c942f2bab6b52cbf8441d4984e92e336c33ab73556a13559b45",
+      "exportPath": "de2-115-開發紀錄-硬體認識.mdx"
+    },
+    {
+      "pageId": "hexo-4d1ad2ce",
+      "path": "blog/de2-115-開發紀錄-透過可程式邏輯控制-led-閃爍.mdx",
+      "provenance": {
+        "source": "DE2-115-開發紀錄-透過可程式邏輯控制-LED-閃爍.org",
+        "date": "2018-05-28T15:31:00.000Z",
+        "updated": "2018-06-04T08:08:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "4e2340004e9dd223f02463632ece5b8f391e658d11c4a4ab85ebca18acc419a2",
+      "after": "19e9d321e50f8a526371ff17819bda5bbf2334d74c920298d855385f56de5350",
+      "exportPath": "de2-115-開發紀錄-透過可程式邏輯控制-led-閃爍.mdx"
+    },
+    {
+      "pageId": "hexo-ebbb5686",
+      "path": "blog/geeksphone-revolution-開箱.mdx",
+      "provenance": {
+        "source": "Geeksphone-Revolution-開箱.org",
+        "date": "2015-06-08T13:05:00.000Z",
+        "updated": "2015-06-08T13:05:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "b2e2b4da58d633d20c6277a86efa58998f1f8b33657179b6e3dda75035389752",
+      "after": "04edf80a912fc5dac9fa881a8d34cde10ac61c168b9815472030315c0aa38739",
+      "exportPath": "geeksphone-revolution-開箱.mdx"
+    },
+    {
+      "pageId": "legacy:ghostty-config-方便配置-ghostty-網站",
+      "path": "blog/ghostty-config-方便配置-ghostty-的網站.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "a10ed61d5071ac10fbdfb69a7f6f47af58502b13afafde2dd605ba54e5cd45c9",
+      "after": "b3280c8c83bf660c8b43463a4a7d4f6c6e1b907fec6f500a24f88365a4a784b4",
+      "exportPath": "ghostty-config-方便配置-ghostty-的網站.mdx"
+    },
+    {
+      "pageId": "legacy:HackerNews-上面的優質網站整理",
+      "path": "blog/hackernews-上面的優質網站整理.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "f8b67a3f818f6bc0cff3b507ff62bcdf051c8365f89d9b9e6eaf4c0a431642d9",
+      "after": "31c9629fdbafa619e2992508c35b6d2224f7d4c115f2e294309a2ef38a32fe31",
+      "exportPath": "HackerNews-上面的優質網站整理.mdx"
+    },
+    {
+      "pageId": "hexo-9cbf4b94",
+      "path": "blog/i.mx6solox-sabresd-學習筆記-使用-yocto-製作開機卡.mdx",
+      "provenance": {
+        "source": "imx6sxsabresd-使用-yocto-製作開機-image.org",
+        "date": "2018-02-23T02:33:00.000Z",
+        "updated": "2018-02-26T05:11:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "b0638e06e8b87530148dcffb43b949c11da1eb87152a3d23b74fd09536612f1a",
+      "after": "c1df9d3c04d7ef57bbacaefe540f2918c573d0d03c2acba18324d6173e17096a",
+      "exportPath": "imx6solox-sabresd-學習筆記-使用-yocto-製作開機卡.mdx"
+    },
+    {
+      "pageId": "hexo-6e005042",
+      "path": "blog/librem-5-dev-kit-開發紀錄-為開發板加入腳座.mdx",
+      "provenance": {
+        "source": "Librem-5-Dev-Kit-開發紀錄-:-為開發板加入腳座.org",
+        "date": "2019-07-06T02:59:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "75c37e15ea84d5877ffff6fc6d1e1c1082e88920c2349535832f22715b35359e",
+      "after": "de79ad231acf68096ec4ec269e70b6598ceac568644e94ca0f8f36170d8b0ccb",
+      "exportPath": "librem-5-dev-kit-開發紀錄-為開發板加入腳座.mdx"
+    },
+    {
+      "pageId": "hexo-1124805e",
+      "path": "blog/librem-5-dev-kit-開發紀錄-硬體認識-核心板篇.mdx",
+      "provenance": {
+        "source": "Librem-5-Dev-Kit-開發紀錄-:-硬體認識-核心板篇.org",
+        "date": "2018-12-30T06:07:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "a8952f95e5e50eb73f63fdde82ce7e8d602b1956d5818e6a60cc2a74863011a8",
+      "after": "d1d813818aac263f778a417dc54816ddc344a7d93b1aeb17faddb2029b2e257e",
+      "exportPath": "librem-5-dev-kit-開發紀錄-硬體認識---核心板篇.mdx"
+    },
+    {
+      "pageId": "hexo-4c50d1c9",
+      "path": "blog/librem-5-dev-kit-開發紀錄-開箱文.mdx",
+      "provenance": {
+        "source": "Librem-5-Dev-Kit-開發紀錄-:-開箱文.org",
+        "date": "2018-12-27T15:36:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "d4cf664b4e4527feae000cefd7fab9eaeb1a001ed9bb5f1e16413922902947ce",
+      "after": "258dc9317d85a71c7c842fee6ee1e6edada0158c6fcb16363f27f925b2308020",
+      "exportPath": "librem-5-dev-kit-開發紀錄-開箱文.mdx"
+    },
+    {
+      "pageId": "hexo-e71fca4a",
+      "path": "blog/project-euler-練習.mdx",
+      "provenance": {
+        "source": "Project-Euler-練習.org",
+        "date": "2015-10-15T07:55:00.000Z",
+        "updated": "2015-10-15T07:55:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "ebffdae84c6c3127a1b88d2a03f74392cfd62d627955b742f92ae19dba001bde",
+      "after": "22665a7617fc50761e7720fc0feffac88d2e684bcc66099ebc84a16a2afafd8f",
+      "exportPath": "project-euler-練習.mdx"
+    },
+    {
+      "pageId": "hexo-2e8bd675",
+      "path": "blog/qpm-qt-下的套件管理程式.mdx",
+      "provenance": {
+        "source": "qpm-Qt-下的套件管理程式.org",
+        "date": "2015-10-07T17:47:00.000Z",
+        "updated": "2015-10-07T17:47:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "3a0b8cf4300862c9d6d5621a9540e1175fd59d3564579abb2902331d3f91a4a8",
+      "after": "edbe7b38258fd767f1d00223d334b773890dab6cc613500f1562d0978c34308a",
+      "exportPath": "qpm---qt-下的套件管理程式.mdx"
+    },
+    {
+      "pageId": "hexo-c8717b7e",
+      "path": "blog/risc-v-初探.mdx",
+      "provenance": {
+        "source": "RISC-V-初探.org",
+        "date": "2015-09-14T15:28:00.000Z",
+        "updated": "2015-09-14T15:28:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "70ad443579d4c8770a680461818fa0adfc3ead45860888f4715714fc833d063b",
+      "after": "ad11623dadd629a1b34383c608f900903fd3997cdfda12c8e15157c69bf57f9c",
+      "exportPath": "risc-v-初探.mdx"
+    },
+    {
+      "pageId": "hexo-5eec3a81",
+      "path": "blog/sps-ipc-drives-2017-紀錄-工作篇.mdx",
+      "provenance": {
+        "source": "SPS-IPC-DRIVES-2017-紀錄-工作篇.org",
+        "date": "2017-11-28T03:39:00.000Z",
+        "updated": "2017-11-28T03:39:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "b22c57d0384b5a768588e036aeec9bd927154f665f36d12f63b458053933a840",
+      "after": "8d599de1fde8e26864a92a4cfd1dab2bc6ab96b9b8f23b19a42ade188ce27c5a",
+      "exportPath": "sps-ipc-drives-2017-紀錄-工作篇.mdx"
+    },
+    {
+      "pageId": "hexo-3ae16470",
+      "path": "blog/stm32-nucleo-開發紀錄-如何用-mbed-線上-ide-進行開發.mdx",
+      "provenance": {
+        "source": "stm32-nucleo-開發紀錄:-如何用-mbed-線上-IDE-進行開發.org",
+        "date": "2015-11-28T03:04:00.000Z",
+        "updated": "2015-11-30T04:28:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "3d135d14d4491bc201a370645b610ee9c7ae4bacba169a97bb2af9f848b64562",
+      "after": "5dbc25a9ba5a38afb2690dc8f0019413308668cfea16cdcff91b987fdc6275bb",
+      "exportPath": "stm32-nucleo-開發紀錄-如何用-mbed-線上-ide-進行開發.mdx"
+    },
+    {
+      "pageId": "hexo-3250fe0b",
+      "path": "blog/stm32-nucleo-開發紀錄-硬體認識.mdx",
+      "provenance": {
+        "source": "stm32-nucleo-開發紀錄:-硬體認識.org",
+        "date": "2015-11-30T13:17:00.000Z",
+        "updated": "2015-11-30T13:17:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "206b663e93de4975f0d3b6a317d3e9b53b94011159f0562e69bcca0c7ac9fdd5",
+      "after": "7ed6c6b9129e576f2ebe553d9cb5748404cea2ae2193f81a3fe017c860fed802",
+      "exportPath": "stm32-nucleo-開發紀錄-硬體認識.mdx"
+    },
+    {
+      "pageId": "hexo-1864ad14",
+      "path": "blog/stm32f746-discovery-開發紀錄-st-link-v2-韌體更新.mdx",
+      "provenance": {
+        "source": "STM32F746-Discovery-開發紀錄-:-ST-LINK-韌體更新.org",
+        "date": "2018-11-16T01:49:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "updated": null,
+        "published": true
+      },
+      "before": "b98989f45b91804048ef65fd39c2d2654e9c616471f883e04c5120471e7584db",
+      "after": "23dad814ab60eda38eb857cca7186cd5e247c9202808e920040a37473a9c3247",
+      "exportPath": "stm32f746-discovery-開發紀錄-st-link/V2-韌體更新.mdx"
+    },
+    {
+      "pageId": "hexo-ea2f6f83",
+      "path": "blog/tinyfpga-bx-開發紀錄-硬體認識.mdx",
+      "provenance": {
+        "source": "TinyFPGA-BX-開發紀錄-:-硬體認識.org",
+        "date": "2019-06-01T07:57:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "2d497f31aa32f6d758e6883d64c62b7e90f5e99d113f4807b0178112ab3616eb",
+      "after": "d245ee949b10b6836efb0630a79e1d94768f8e0b9b862f87421d7a587d1106db",
+      "exportPath": "tinyfpga-bx-開發紀錄-硬體認識.mdx"
+    },
+    {
+      "pageId": "hexo-68814ae4",
+      "path": "blog/tinyfpga-bx-開發紀錄-開箱文.mdx",
+      "provenance": {
+        "source": "TinyFPGA-BX-開發紀錄-:-開箱文.org",
+        "date": "2019-05-31T14:49:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "5f92114f93b7defca16944eccd4d478a3f292a3c06933ffabb62cc1a3bae25a0",
+      "after": "8276db7bda21cb748901ee92544b651f4722e3ed7643f659bfd3da349cc7621a",
+      "exportPath": "tinyfpga-bx-開發紀錄-開箱文.mdx"
+    },
+    {
+      "pageId": "hexo-b969f0df",
+      "path": "blog/ultra96-開發紀錄-hello-cortex-a53.mdx",
+      "provenance": {
+        "source": "Ultra96-開發紀錄-:-Hello-Cortex-A53.org",
+        "date": "2020-09-05T11:10:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "fa98cfc50761cd99d5fa14c72b5d249dcb46901aa8d0c0d4953aa8d0ff54639d",
+      "after": "1c9756c2d2b950c6d2b646502bd3bda92cfe824ddec0bf1777090c96e318ca71",
+      "exportPath": "ultra96-開發紀錄-hello-cortex-a53.mdx"
+    },
+    {
+      "pageId": "hexo-4bc009ef",
+      "path": "blog/ultra96-開發紀錄-vitis-無法建立-platform-的處理方式.mdx",
+      "provenance": {
+        "source": "Ultra96-開發紀錄-:-Vitis-無法建立-Platform-的處理方式.org",
+        "date": "2020-09-03T13:53:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "updated": null,
+        "published": true
+      },
+      "before": "8a871a75a7f35ebf1d44520b7d7616d27c9f3d406f31dda585c70f8a2dc69b85",
+      "after": "1ad7eb4ce7a9431a773703ba6828aafff0462e77c4035a64f1609bc0a3c49953",
+      "exportPath": "ultra96-開發紀錄-vitis-無法建立-platform-的處理方式.mdx"
+    },
+    {
+      "pageId": "hexo-a75bc6c4",
+      "path": "blog/ultra96-開發紀錄-快速開始.mdx",
+      "provenance": {
+        "source": "Ultra96-開發紀錄-:-快速開始.org",
+        "date": "2019-04-27T12:47:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "71bd530157fb2f872d7bce1ec856ea92e5f8938c0c2fc703f3cd0c2aa217498c",
+      "after": "c5060974fdbb1990dde3b71a55160144df5a249c0fb1b1dba32d8a8f3c577bda",
+      "exportPath": "ultra96-開發紀錄-快速開始.mdx"
+    },
+    {
+      "pageId": "hexo-f4865ec",
+      "path": "blog/ultra96-開發紀錄-硬體認識.mdx",
+      "provenance": {
+        "source": "Ultra96-開發紀錄-:-硬體認識.org",
+        "date": "2019-07-13T15:11:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "updated": null,
+        "published": true
+      },
+      "before": "74d2594e9d7af1f4fe51056b3be5ce68cf00a4d9dd8307286ad508429c132594",
+      "after": "863ac6fe91bd3f9dcbded6251990912924e98a51ff201ea6d178beec8041d088",
+      "exportPath": "ultra96-開發紀錄-硬體認識.mdx"
+    },
+    {
+      "pageId": "hexo-7c056878",
+      "path": "blog/ultra96-開發紀錄-讓-vivado-有-ultra96-的設定檔-(2019-以後版本).mdx",
+      "provenance": {
+        "source": "Ultra96-開發紀錄-:-讓-Vivado-有-Ultra96-的設定檔-2019.org",
+        "date": "2019-06-10T10:00:00.000Z",
+        "updated": "2019-07-13T02:32:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "3209354f8ed269171ced74a44b37307916ad56b36fd6f904c37968f8e48a2a12",
+      "after": "fb13a5ee7429d090792982b0d28210832e48e567afc92e381d1df2ea0169826e",
+      "exportPath": "ultra96-開發紀錄-讓-vivado-有-ultra96-的設定檔-2019-以後版本.mdx"
+    },
+    {
+      "pageId": "hexo-b1903c9f",
+      "path": "blog/ultra96-開發紀錄-讓-vivado-有-ultra96-的設定檔.mdx",
+      "provenance": {
+        "source": "Ultra96-開發紀錄-:-讓-Vivado-有-Ultra96-的設定檔.org",
+        "date": "2019-04-29T01:40:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "fc91057f58e35ebc9bfcf2dc7a3fcb33d478b55f741828a23e096011e8758929",
+      "after": "adc051623382bb6fcde1d64dd94b228d111fa45a789a4101936ab75c0d87ab9d",
+      "exportPath": "ultra96-開發紀錄-讓-vivado-有-ultra96-的設定檔.mdx"
+    },
+    {
+      "pageId": "hexo-b728d8e8",
+      "path": "blog/ultra96-開發紀錄-開箱文.mdx",
+      "provenance": {
+        "source": "Ultra96-開發紀錄-:-開箱文.org",
+        "date": "2019-02-26T10:15:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "d2641d462760d5afaf940e9df5a24089eac44009fc82b0331d417c364a5c02f8",
+      "after": "9f20a0d87f14e5eba9d0338957d4853a8135e067d03bcdef5635ab5c05914190",
+      "exportPath": "ultra96-開發紀錄-開箱文.mdx"
+    },
+    {
+      "pageId": "hexo-501bf2ae",
+      "path": "blog/ultrazed-eg-pcie-carrier-card-開發紀錄-hello-cortex-a53.mdx",
+      "provenance": {
+        "source": "UltraZed-EG-PCIe-Carrier-Card-開發紀錄-:-Hello-Cortex-A53.org",
+        "date": "2018-11-21T08:27:00.000Z",
+        "updated": "2018-12-02T03:42:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "616abeaaef2b1b8629f411a05015c79f3042b20f290ad692a8bab0485c371448",
+      "after": "38305795239a44ef78bbdf77ea3cc79a56431612009bb9f1560b7641cc6d8e77",
+      "exportPath": "ultrazed-eg-pcie-carrier-card-開發紀錄-hello-cortex-a53.mdx"
+    },
+    {
+      "pageId": "hexo-7006a3f7",
+      "path": "blog/ultrazed-eg-pcie-carrier-card-開發紀錄-hello-cortex-r5.mdx",
+      "provenance": {
+        "source": "UltraZed-EG-PCIe-Carrier-Card-開發紀錄-:-Hello-Cortex-R5.org",
+        "date": "2018-12-05T02:37:00.000Z",
+        "updated": "2018-12-05T10:50:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "d244a3734fdb424c3e096170357a6d11eda93700d6e10b27cbdf87980abd2332",
+      "after": "95d6b31b66c49a912d8e9def51397ba1269b9ff10a8aa5f9e861bdb828ca30b5",
+      "exportPath": "ultrazed-eg-pcie-carrier-card-開發紀錄-hello-cortex-r5.mdx"
+    },
+    {
+      "pageId": "hexo-b394a9ce",
+      "path": "blog/ultrazed-eg-pcie-carrier-card-開發紀錄-使用-petalinux-建立系統.mdx",
+      "provenance": {
+        "source": "UltraZed-EG-PCIe-Carrier-Card-開發紀錄-:-使用-PetaLinux-建立系統.org",
+        "date": "2018-12-06T05:20:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "d10d1f9d7c844118ddf39b7edb1f4563fc82ee7bd1ad4b46533b84a1b228d6bb",
+      "after": "ba5ec571f35c5987485a6e0d2d2fcac5886f6fd4b5b4c85a842171a9156eb396",
+      "exportPath": "ultrazed-eg-pcie-carrier-card-開發紀錄-使用-petalinux-建立系統.mdx"
+    },
+    {
+      "pageId": "hexo-d1be86fb",
+      "path": "blog/ultrazed-eg-pcie-carrier-card-開發紀錄-硬體認識.mdx",
+      "provenance": {
+        "source": "UltraZed-EG-PCIe-Carrier-Card-開發紀錄-:-硬體認識.org",
+        "date": "2018-08-26T05:51:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "updated": null,
+        "published": true
+      },
+      "before": "4d0e65581ce3ffbddbc7e03d3b3e6f0ce79d6de7682226aa117444e1b14d66b0",
+      "after": "de3ffa57b1dfba4014f0b58408334c12cc4455a856197417d9460797957340a7",
+      "exportPath": "ultrazed-eg-pcie-carrier-card-開發紀錄-硬體認識.mdx"
+    },
+    {
+      "pageId": "hexo-2c97574c",
+      "path": "blog/ultrazed-eg-pcie-carrier-card-開發紀錄-讓-vivado-有-ultrazed-eg-pcie-carrier-card-的設定檔.mdx",
+      "provenance": {
+        "source": "UltraZed-EG-PCIe-Carrier-Card-開發紀錄-:-讓-Vivado-有-UltraZed-EG-PCIe-Carrier-Card-的設定檔.org",
+        "date": "2018-11-05T06:06:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "fee863c0acbc540f63ba5cf985e5062c09937353a0345527804dfbdba5915ca2",
+      "after": "4c0b633259f2d783b5cfecc73b172b6103ef7a82b876394052cec74a58f0fda5",
+      "exportPath": "ultrazed-eg-pcie-carrier-card-開發紀錄-讓-vivado-有-ultrazed-eg-pcie-carrier-card-的設定檔.mdx"
+    },
+    {
+      "pageId": "hexo-d4a5e389",
+      "path": "blog/umount-時出現-device-is-busy-的解法.mdx",
+      "provenance": {
+        "source": "umount-時出現-Device-is-busy-的解法.org",
+        "date": "2013-06-12T15:16:00.000Z",
+        "updated": "2013-06-12T15:16:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "5d680b83f27dfa4305fb0b47a237b77766e8eaf41c7969223e2a456638fe4fd0",
+      "after": "9b08e0bc6e971cdedea38aed9f7c555e50e2f2211a1d2a4396ca682fea9a43e9",
+      "exportPath": "umount-時出現-device-is-busy-的解法.mdx"
+    },
+    {
+      "pageId": "legacy:Unknown-perls-from-the-Clojure-standard-library-筆記",
+      "path": "blog/unknown-perls-from-the-clojure-standard-library-筆記.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "71d1e5b625f6ac6be26e48064b242a054d54bcb48c172ef4356e855cd859a295",
+      "after": "8958cbee388ab9827f3a13d1eab23b3fd409e444de9dd92ef8d0bc2a0bf192aa",
+      "exportPath": "Unknown-perls-from-the-Clojure-standard-library-筆記.mdx"
+    },
+    {
+      "pageId": "hexo-d9eb5a84",
+      "path": "blog/webos-ose-研究筆記-webos-ose-與-qt5.mdx",
+      "provenance": {
+        "source": "webOS-OSE-研究筆記-:-webOS-OSE-與-Qt5.org",
+        "date": "2019-04-17T05:04:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "16c699e75c2e1fce0c80d846181c8871918172a2cb1a7f93c42f24ed69b38bcc",
+      "after": "000014167d99e6a45fbb002dc66800cb92485f8805501194684a1bf4f74f27d2",
+      "exportPath": "webos-ose-研究筆記-webos-ose-與-qt5.mdx"
+    },
+    {
+      "pageId": "hexo-ecf86c20",
+      "path": "blog/webos-ose-研究筆記-安裝-sdk.mdx",
+      "provenance": {
+        "source": "webOS-OSE-研究筆記-:-安裝-SDK.org",
+        "date": "2019-04-15T15:48:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "ac01b2017dd80e2cf7ee7be5e42037f160140aed422df8d83430b5a900356655",
+      "after": "c66eee66e8f6f0a8643389fe28db6991da24b9edd4e8f56518065f2c3e3184b5",
+      "exportPath": "webos-ose-研究筆記-安裝-sdk.mdx"
+    },
+    {
+      "pageId": "hexo-eb8ad016",
+      "path": "blog/webos-ose-研究筆記-建立-qemux86-模擬器.mdx",
+      "provenance": {
+        "source": "webOS-OSE-研究筆記-:-建立-QEMUx86-模擬器.org",
+        "date": "2019-04-12T10:01:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "5def0a4ec93e4f68d3f4245848a417216c57146c5518f8786cba1167e4355209",
+      "after": "2dcd0f79600af50803743db7871d55129bd4670406879c7ac611b3030b7e922a",
+      "exportPath": "webos-ose-研究筆記-建立-qemux86-模擬器.mdx"
+    },
+    {
+      "pageId": "hexo-9df34338",
+      "path": "blog/webos-ose-研究筆記-編譯-webos-ose-到-raspberry-pi-3.mdx",
+      "provenance": {
+        "source": "webOS-OSE-研究筆記:為-Raspberry-Pi3-編譯-image.org",
+        "date": "2018-12-22T04:45:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "9caffd723b31cbcdf683a136a6f862c6b3430fcf465b35b9d8cdecfce2ca992c",
+      "after": "63a368c1a5419ec2dd683f10d570501d8e3139d66bbd7647022567b5df193665",
+      "exportPath": "webos-ose-研究筆記-編譯-webos-ose-到-raspberry-pi-3.mdx"
+    },
+    {
+      "pageId": "hexo-6ea67721",
+      "path": "blog/webos-ose-研究筆記-認識-webos.mdx",
+      "provenance": {
+        "source": "webOS-OSE-研究筆記:認識-webOS.org",
+        "date": "2018-12-22T03:24:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "updated": null,
+        "published": true
+      },
+      "before": "3c14afee9c08460af2d72c36cfb47eba13ae7a5d8bda74f087b56b6c5ddcf5db",
+      "after": "dfe1c6ffee5bccce681fda35c4b82865333d895196d0f795ced4a68a8edfd97e",
+      "exportPath": "webos-ose-研究筆記-認識-webos.mdx"
+    },
+    {
+      "pageId": "hexo-6586e49f",
+      "path": "blog/why-i-think-geeksphone-revolution-is-not-a-developer-friendly-phone.mdx",
+      "provenance": {
+        "source": "Why-I-think-Geeksphone-Revolution-is-not-a-developer-friendly-phone.org",
+        "date": "2015-06-10T15:20:00.000Z",
+        "updated": "2015-06-10T15:20:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "97b0ab6442ac2024384b80d93f84495abf5e06cb9a885c81a1d365b5262cd5d6",
+      "after": "daacbfab8d29682439a9176aa56072e279933249fb55d85bb9e1a723aef73862",
+      "exportPath": "why-i-think-geeksphone-revolution-is-not-a-developer-friendly-phone.mdx"
+    },
+    {
+      "pageId": "hexo-70ccebe8",
+      "path": "blog/zephyr-rtos-開發記錄-mac-osx-下-sdk-編譯.mdx",
+      "provenance": {
+        "source": "Zephyr-RTOS-開發記錄:-Mac-OSX-下-SDK-編譯.org",
+        "date": "2016-02-29T03:14:00.000Z",
+        "updated": "2016-02-29T03:14:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "2fb8317b5376dec4aecfce93f149c361b28ea84f5868135373297401246670fe",
+      "after": "1046841b355cb5ca52c8ac390110babf628da2a96892444b7b2c4fe27d618182",
+      "exportPath": "zephyr-rtos-開發記錄-mac-osx-下-sdk-編譯.mdx"
+    },
+    {
+      "pageId": "hexo-7f7c0c84",
+      "path": "blog/zephyr-rtos-開發記錄-基本環境建立.mdx",
+      "provenance": {
+        "source": "Zephyr-RTOS-開發記錄:-基本環境建立.org",
+        "date": "2016-02-28T11:21:00.000Z",
+        "updated": "2016-02-28T11:21:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "5f701b812015c2cb137e1d2b6445b484fafd72049c64be00c4023db21de80d84",
+      "after": "4ca9176470e0dd8dce200c701a5fa19f678bbbc543bf0729ca8a1fab71364aa9",
+      "exportPath": "zephyr-rtos-開發記錄-基本環境建立.mdx"
+    },
+    {
+      "pageId": "hexo-8d3a2531",
+      "path": "blog/zybo-board-開發記錄-xilinx-sdk-在-linux-的一些注意事項.mdx",
+      "provenance": {
+        "source": "zybo-board-開發紀錄:-Xilinx-SDK-在-Linux-的一些注意事項.org",
+        "date": "2016-06-27T07:38:00.000Z",
+        "updated": "2016-06-27T07:38:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "85e4fa8ce2047ddaf614acabd9a5bc672d40a0fcbe7838c4f93f1cd9c0bf8707",
+      "after": "41e3509a4d6d6cbd4de350d88ec90aae6d6a776fc133273fafab7d0ee0d12f5d",
+      "exportPath": "zybo-board-開發記錄-xilinx-sdk-在-linux-的一些注意事項.mdx"
+    },
+    {
+      "pageId": "hexo-dec85bd3",
+      "path": "blog/zybo-board-開發記錄-zynq-與-led-閃爍控制.mdx",
+      "provenance": {
+        "source": "zybo-board-開發記錄:-Zynq-與-LED-閃爍控制.org",
+        "date": "2016-07-05T15:41:00.000Z",
+        "updated": "2016-07-05T15:41:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "742b1c0bd047a86f9487247009c7faca19bdf5ebfa5bdc31b48460a57da8c108",
+      "after": "84b2bad870dbaff44b9b79da8a1ff8716282988682b8785ebaa824d8da59e09a",
+      "exportPath": "zybo-board-開發記錄-zynq-與-led-閃爍控制.mdx"
+    },
+    {
+      "pageId": "hexo-c3e8558e",
+      "path": "blog/zybo-board-開發記錄-使用-yocto-建立系統.mdx",
+      "provenance": {
+        "source": "zybo-board-開發紀錄:-使用-Yocto-建立系統.org",
+        "date": "2016-09-11T13:47:00.000Z",
+        "updated": "2016-09-11T13:47:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "b7b1187ad386873a4567b80a0dda5fd588e518cc25fc557a378aa9ab6765bccb",
+      "after": "67910b24c52519ebc8ca4625ce01343a01e15357e63f21152513f837687c17d4",
+      "exportPath": "zybo-board-開發記錄-使用-yocto-建立系統.mdx"
+    },
+    {
+      "pageId": "hexo-49454c4d",
+      "path": "blog/zybo-board-開發記錄-升級-digilent-提供的設計檔.mdx",
+      "provenance": {
+        "source": "zybo-board-開發紀錄:-升級-Digilent-提供的設計檔.org",
+        "date": "2016-06-26T15:31:00.000Z",
+        "updated": "2016-07-01T08:57:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "d80b4470c21b97abb6787608ee4bc29f30e877b3e6e2ebab5373209959e39332",
+      "after": "d2e5c71215950c93fc025080567f9ebd4a0f51953f9d3721de3d93e466cf4f55",
+      "exportPath": "zybo-board-開發記錄-升級-digilent-提供的設計檔.mdx"
+    },
+    {
+      "pageId": "hexo-d9dfdd56",
+      "path": "blog/zybo-board-開發記錄-執行-linux-作業系統.mdx",
+      "provenance": {
+        "source": "zybo-board-開發紀錄:-執行-Linux-作業系統.org",
+        "date": "2016-07-17T11:45:00.000Z",
+        "updated": "2016-07-17T11:45:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "1284077771a06b929f0480699cb2627427592242867e85c78b9ddf1eeacd1bbf",
+      "after": "36fea598cb76d2c8abdc38ccd32d023f838c4129dd93edae600fca0303b5533b",
+      "exportPath": "zybo-board-開發記錄-執行-linux-作業系統.mdx"
+    },
+    {
+      "pageId": "hexo-7004ff00",
+      "path": "blog/zybo-board-開發記錄-硬體認識.mdx",
+      "provenance": {
+        "source": "zybo-board-開發記錄:-硬體認識.org",
+        "date": "2016-06-23T16:52:00.000Z",
+        "updated": "2018-05-25T03:38:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "f7072382f40ea41b784ad8a3497024515c2998ff77870ee3d3e49bacc50583e8",
+      "after": "a46d2642f14469ba565818a2bd402388a724c76d7b7ab640d7731012db3c92c1",
+      "exportPath": "zybo-board-開發記錄-硬體認識.mdx"
+    },
+    {
+      "pageId": "hexo-cd57308",
+      "path": "blog/zybo-board-開發記錄-讓-vivado-有-zybo-board-的設定檔.mdx",
+      "provenance": {
+        "source": "zybo-board-開發紀錄:-讓-Vivado-有-Zybo-Board-的設定檔.org",
+        "date": "2016-06-27T09:49:00.000Z",
+        "updated": "2016-06-27T09:49:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "ab235fc502e20fa4669a7c3e004f3fba6fe3e7bb86d9ef75179de6bc6d8156d4",
+      "after": "b6275c8d5e621c085bdc134ccc9b68a6dbf10b70cacf6202cb3fb5fe571d92c0",
+      "exportPath": "zybo-board-開發記錄-讓-vivado-有-zybo-board-的設定檔.mdx"
+    },
+    {
+      "pageId": "hexo-6c5717d7",
+      "path": "blog/zybo-board-開發記錄-透過可程式邏輯控制-led-閃爍.mdx",
+      "provenance": {
+        "source": "zybo-board-開發紀錄:-透過可程式邏輯控制-LED-閃爍.org",
+        "date": "2016-07-02T08:40:00.000Z",
+        "updated": "2016-07-02T08:40:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "6e3394ffba005813fa67cb73eb7097188a8cb3258d6765eb7d3ed5488e249fc9",
+      "after": "066eb0625b5e66705ac4ae9f2e34fbef326743c7521eb379bd96448a0929ab37",
+      "exportPath": "zybo-board-開發記錄-透過可程式邏輯控制-led-閃爍.mdx"
+    },
+    {
+      "pageId": "hexo-6cc46ece",
+      "path": "blog/使用-busybox-建立-risc-v-的迷你系統.mdx",
+      "provenance": {
+        "source": "使用-Busybox-建立-RISC-V-的迷你系統.org",
+        "date": "2015-09-15T18:25:00.000Z",
+        "updated": "2015-09-15T18:25:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "370f2e516e5a1811e5c1843837d2dfc77f8c28d73fb01fb4fcd5244f4f8cb53e",
+      "after": "ed597bb1ca9bc9e4ea5cd33725f799d6717bbe82ccd9acc693b0db075dea0359",
+      "exportPath": "使用-busybox-建立-risc-v-的迷你系統.mdx"
+    },
+    {
+      "pageId": "legacy:使用-C++-實現一個簡單的-Coding-Agent-cmake-專案的建立",
+      "path": "blog/使用-c++-實現一個簡單的-coding-agent-cmake-專案的建立.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "2b4451e50cc0f3ebb46d5358e9d4c42a0ab7ad2f0869b094a8bdccd25f38cfa3",
+      "after": "38adaa76264ec0726cf8180dab410fc474663a66d090e46a69bcf1e92f347b13",
+      "exportPath": "使用-C++-實現一個簡單的-Coding-Agent-cmake-專案的建立.mdx"
+    },
+    {
+      "pageId": "legacy:使用-C++-實現一個簡單的-Coding-Agent-從-curl-呼叫開始",
+      "path": "blog/使用-c++-實現一個簡單的-coding-agent-從-curl-呼叫開始.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "c99abb8e2c129f96a941b0d00711a9e4d3d590245312ad011def1ade2878fa50",
+      "after": "b5a8b1cb2ff5de7c2427047f3a61d1bdf4206c94d931a8d0d0c227c1c4c29aea",
+      "exportPath": "使用-C++-實現一個簡單的-Coding-Agent-從-curl-呼叫開始.mdx"
+    },
+    {
+      "pageId": "legacy:使用-C++-實現一個簡單的-Coding-Agent-簡單的-chat-程式",
+      "path": "blog/使用-c++-實現一個簡單的-coding-agent-簡單的-chat-程式.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "b65adc74312b98f1dc224e9dc55c3b55d7ca6ddb8d3c9a0a5e1c018d49c885f6",
+      "after": "0f98cf00e31f3855c1b2bdba7210fd0d0c7a0666ef1d6daa75db670fe7d2e91e",
+      "exportPath": "使用-C++-實現一個簡單的-Coding-Agent-簡單的-chat-程式.mdx"
+    },
+    {
+      "pageId": "legacy:使用-Clojure-和-JavaFX-Webview-打造桌面程式",
+      "path": "blog/使用-clojure-和-javafx-webview-來打造桌面程式.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "a5fb6b4ccf79ee1cac90638ae822d9c532909b7b7aab651f6191cbac66610588",
+      "after": "ffacc70f74222d088d199312d39082090413869259a67ed9d10918969fcae25f",
+      "exportPath": "使用-Clojure-和-JavaFX-Webview-打造桌面程式.mdx"
+    },
+    {
+      "pageId": "hexo-947e0eb9",
+      "path": "blog/使用-clojure-寫-irc-與-gitter-機器人.mdx",
+      "provenance": {
+        "source": "使用-clojure-寫-irc-與-gitter-機器人.org",
+        "date": "2015-11-25T16:10:00.000Z",
+        "updated": "2015-11-25T16:10:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "099a8bb171e0fa50a5a3d56c5566bcc156160d970c0a127bce78eba172540383",
+      "after": "c146ab1e77f8289cfa46b059307f3717bc7a3ac908ef99e89aa3eb0fe1efbb44",
+      "exportPath": "使用-clojure-寫-irc-與-gitter-機器人.mdx"
+    },
+    {
+      "pageId": "legacy:使用-Clojure-擷取台灣銀行牌告匯率",
+      "path": "blog/使用-clojure-擷取台灣銀行牌告匯率.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "50ec2944177c6631b2b630d32e6610c8d3dd6bb42531e6257472baa5dfa8185d",
+      "after": "4f0f699d48bfb8625cb05dc431a62ed8b7cc19109492a080900579f03c81ff4a",
+      "exportPath": "使用-Clojure-擷取台灣銀行牌告匯率.mdx"
+    },
+    {
+      "pageId": "legacy:使用-ClojureScript-來寫-node.js-程式",
+      "path": "blog/使用-clojurescript-來寫-node.js-程式.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "02e9c049fd546c24da3b3a7c16e2bb5480545eb49efed654183c53d8dd6d08d1",
+      "after": "52b4385773c41516d7c939df92ee15e30e6c603648c38c884e2b4bfd0476310e",
+      "exportPath": "使用-ClojureScript-來寫-node.js-程式.mdx"
+    },
+    {
+      "pageId": "hexo-8cc7755c",
+      "path": "blog/使用-clojurescript-和-electron-來打造桌面程式.mdx",
+      "provenance": {
+        "source": "使用-clojurescript-和-electron-來打造桌面程式.org",
+        "date": "2015-09-19T15:59:00.000Z",
+        "updated": "2015-09-19T15:59:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "50c67d81f66a734954ca52a812f959d4b6d5d5363b421fb85cfecf415fd50698",
+      "after": "9776f71e36099206c31e4406b2d55ebd06fc0a5cd2479a642cb7bf3ff10aea8f",
+      "exportPath": "使用-clojurescript-和-electron-來打造桌面程式.mdx"
+    },
+    {
+      "pageId": "legacy:使用-codox-與-CircleCI-建立-Clojure-專案的文檔",
+      "path": "blog/使用-codox-與-circleci-建立-clojure-專案的文檔.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "8a3a05ae4c7093c342b8d2569dfa79a75e66ba08cc7ca523858069941468763c",
+      "after": "d1f1a935f444e142ec69e543ea5f83bf3d97a00b68ce51d55667d499c1ff0e27",
+      "exportPath": "使用-codox-與-CircleCI-建立-Clojure-專案的文檔.mdx"
+    },
+    {
+      "pageId": "legacy:在-emacs-下使用-Generic-Mode-輕鬆建立新語言的語法上色",
+      "path": "blog/使用-generic-mode-在-emacs-下輕鬆建立新語言的語法上色.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "881c8c1628657a47b080dcb816f1444ea713d60aab293a75e785a648ffffb874",
+      "after": "56feaebcd2857e1723785d1e8cd9f6cd6078267781f2607e63fee16a08a3b4b2",
+      "exportPath": "在-emacs-下使用-Generic-Mode-輕鬆建立新語言的語法上色.mdx"
+    },
+    {
+      "pageId": "hexo-a56ad4a6",
+      "path": "blog/使用-git-wip-來替你自動備份檔案.mdx",
+      "provenance": {
+        "source": "使用-git-wip-來替你自動備份檔案.org",
+        "date": "2013-06-29T00:45:00.000Z",
+        "updated": "2013-06-29T00:45:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "6c13af76da76bfd8a83ed58448fb0f619d811c113aa34664b34f7c0f8373d8f4",
+      "after": "5ce064dee03fe293478d3b275f191e23b9862aa532908f09b6f0c514e672fe25",
+      "exportPath": "使用-git-wip-來替你自動備份檔案.mdx"
+    },
+    {
+      "pageId": "hexo-4bb1df06",
+      "path": "blog/使用-gnupg-加密你的-org-mode-文章.mdx",
+      "provenance": {
+        "source": "使用-gnupg-加密你的-org-mode-文章.org",
+        "date": "2013-07-13T12:09:00.000Z",
+        "updated": "2013-07-13T12:09:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "fc94c3ee8af89d0f7eec60eaae17495324c33f58ace08fd9c2cd3f878a1146bd",
+      "after": "e8493995b4b94318c042fe10a9d0e0580fb95a4d7cd8487553920de5c13f995e",
+      "exportPath": "使用-gnupg-加密你的-org-mode-文章.mdx"
+    },
+    {
+      "pageId": "hexo-e7fdea95",
+      "path": "blog/使用-gnupg-的時候在-minibuffer-顯示密碼輸入.mdx",
+      "provenance": {
+        "source": "使用-GnuPG-的時候在-minibuffer-顯示密碼輸入.org",
+        "date": "2018-02-09T08:15:00.000Z",
+        "updated": "2018-02-09T08:16:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "54a805c1b47bab7cf4014b3e207c3c473d9e95832b4601b99ee3a9ddd135d8e8",
+      "after": "06a143c7fe1250c78a3470ddefecf9a7e3242dde539e03dc18e47c9ae175ee92",
+      "exportPath": "使用-gnupg-的時候在-minibuffer-顯示密碼輸入.mdx"
+    },
+    {
+      "pageId": "hexo-a9b87aa3",
+      "path": "blog/使用-lein-來管理你本地的-maven-repo.mdx",
+      "provenance": {
+        "source": "使用-lein-來管理你本地的-Maven-repo.org",
+        "date": "2013-06-04T15:28:00.000Z",
+        "updated": "2013-06-04T15:28:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "8eca280429c4e07b22c51d0bcc5703b6b87bf11d4b7f36a59cc11d6c6e13d7a9",
+      "after": "0dbee8220ca5e7407d1445352d9c66713534c10271ef88cff7578161eaff5611",
+      "exportPath": "使用-lein-來管理你本地的-maven-repo.mdx"
+    },
+    {
+      "pageId": "hexo-53ea73fa",
+      "path": "blog/使用-leiningen-作為-java-構建工具.mdx",
+      "provenance": {
+        "source": "使用-Leiningen-作為-Java-自動構建工具.org",
+        "date": "2015-03-09T12:59:00.000Z",
+        "updated": "2015-03-09T12:59:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "48f73ed913393b7e246e96cecbbacaf5e61dc4511ed9c3853417c12607495bfa",
+      "after": "c079472f0ec050a4cd72f655aa0c332568594f7ccbfbe50dc94ebe29d7abf20a",
+      "exportPath": "使用-leiningen-作為-java-構建工具.mdx"
+    },
+    {
+      "pageId": "hexo-9e0005e4",
+      "path": "blog/使用-newlisp-寫-gtk-的-hello-world!!.mdx",
+      "provenance": {
+        "source": "使用-newlisp-寫-GTK-的-Hello-World!!.org",
+        "date": "2013-06-12T16:02:00.000Z",
+        "updated": "2013-06-12T16:02:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "e0fe96f813300948c9132924401983e4fa04d9814da5fe75886e44cc5d699b6c",
+      "after": "39baa3dd22d8787e131f2f561a9c15a7f4e026f2e13fe098066193d87be878da",
+      "exportPath": "使用-newlisp-寫-gtk-的-hello-world.mdx"
+    },
+    {
+      "pageId": "legacy:使用-nix-emacs-ci-和-travis-ci-來測試-emacs-lisp-專案",
+      "path": "blog/使用-nix-emacs-ci-和-travis-ci-來測試-emacs-lisp-專案.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "4ace524bd87b6552e7a462b928633ed451668b047e714ef86d5d5ba60f2e2bd8",
+      "after": "48068cd53383629f99e658d350dfed82a098473c8a0b5c61013e5b06cf0a7b22",
+      "exportPath": "使用-nix-emacs-ci-和-travis-ci-來測試-emacs-lisp-專案.mdx"
+    },
+    {
+      "pageId": "legacy:使用-omniroute-建置自己的-llm-gateway",
+      "path": "blog/使用-omniroute-建置自己的-llm-gateway.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "bd9984a33e327914f3b5233e02b1217154a0b4ab90129e4d2237bdeb96cbccf8",
+      "after": "a6908b269647755ab567e5debcc431f6f70f246c6ea9951a2242cfd56ba17cf2",
+      "exportPath": "使用-omniroute-建置自己的-llm-gateway.mdx"
+    },
+    {
+      "pageId": "legacy:使用-opencode-搭配-kiro-進行開發",
+      "path": "blog/使用-opencode-搭配-kiro-進行開發.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "368df5ccbe357c321228213c4057ae0ba3120fc94e949081eae8623281090c69",
+      "after": "c526cf834fd5d18494c778897b5ce2629375982b71a13737f12fd289f8773c6f",
+      "exportPath": "使用-opencode-搭配-kiro-進行開發.mdx"
+    },
+    {
+      "pageId": "hexo-59b43040",
+      "path": "blog/使用-openshift-的-ssh-來架設跳板.mdx",
+      "provenance": {
+        "source": "使用-OpenShift-的-SSH-來架設跳板.org",
+        "date": "2015-03-10T16:00:00.000Z",
+        "updated": "2015-03-10T16:00:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "9d482f83a80f9dde74f9ce5e149f35fd3fbfcc71baa6533d0355cd874a5321fb",
+      "after": "243309a031c2a1705058a78fba2312206e79c822a741b14f676e5897e0a8859a",
+      "exportPath": "使用-openshift-的-ssh-來架設跳板.mdx"
+    },
+    {
+      "pageId": "hexo-3aac9391",
+      "path": "blog/使用-raspberry.local-連到你的-raspberry-pi.mdx",
+      "provenance": {
+        "source": "使用-raspberry.local-連到你的-Raspberry-Pi.org",
+        "date": "2013-12-15T10:32:00.000Z",
+        "updated": "2013-12-15T10:32:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "4e54df0c8f1c2d96a09b32848d5308aa0939d491d932f14bc455863b6bb18c5c",
+      "after": "83ab3bacde28c88464f64813a7c6e08b9ece9aa63208e2809ba5c83d98842b39",
+      "exportPath": "使用-raspberrylocal-連到你的-raspberry-pi.mdx"
+    },
+    {
+      "pageId": "hexo-70c5ffb9",
+      "path": "blog/使用-shairport-sync-在-raspberry-pi-上上建立-airplay-音樂播放器.mdx",
+      "provenance": {
+        "source": "使用-shairport-sync-在-Raspberry-Pi-上建立-AirPlay-音樂播放器.org",
+        "date": "2015-11-22T13:07:00.000Z",
+        "updated": "2015-11-22T13:07:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "77fa704013118ec077ca344d14c12b66f52e557f29f45f95512591a7f5203370",
+      "after": "d4fc9b09c7a1ad840b9165aa589d0b31e9675399565ed7dbb314813254f1b506",
+      "exportPath": "使用-shairport-sync-在-raspberry-pi-上上建立-airplay-音樂播放器.mdx"
+    },
+    {
+      "pageId": "hexo-637ccb3c",
+      "path": "blog/使用-shairport-讓你的-raspberry-pi-變成-airplay-音樂播放器.mdx",
+      "provenance": {
+        "source": "使用-Shairport-讓你的-Raspberry-Pi-變成-AirPlay-音樂播放器.org",
+        "date": "2014-03-02T07:14:00.000Z",
+        "updated": "2014-03-02T07:14:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "c6b1dee833ac0fee277cef6f13040f8ea8c0aea8cd89b9c639b0d9f2d43c6fe1",
+      "after": "8c8ae100a09fecbd8a51180524724aa4a3640136c8efaad2ac4b83e04b3c73b5",
+      "exportPath": "使用-shairport-讓你的-raspberry-pi-變成-airplay-音樂播放器.mdx"
+    },
+    {
+      "pageId": "hexo-7e10e07e",
+      "path": "blog/使用-yasnippet-自動插入程式碼樣板.mdx",
+      "provenance": {
+        "source": "使用-yasnippet-自動插入程式碼樣板.org",
+        "date": "2017-05-03T02:19:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "c151f81b82fe9246274465ab24d75f1fee04ca49f794d1fa9ac7ca0223026b2f",
+      "after": "d88e290ae5af0740ae4aaac07d9dc09368ff73fe940c650c44ef59b946557e73",
+      "exportPath": "使用-yasnippet-自動插入程式碼樣板.mdx"
+    },
+    {
+      "pageId": "hexo-728089c8",
+      "path": "blog/使用sourcetrail-來閱讀meson專案的程式碼.mdx",
+      "provenance": {
+        "source": "使用-sourcetrail-來閱讀-meson-專案的程式碼.org",
+        "date": "2019-12-08T15:20:00.000Z",
+        "updated": "2020-02-12T15:33:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "957cac219dbf27f51e468b5acff9e38232b5a311c3bbbff0abfe97ce6c588d09",
+      "after": "0b326cbd0aa153a8878d168aee1fbfe6d3c003251dd26e5849954fbce439acdf",
+      "exportPath": "使用sourcetrail-來閱讀meson專案的程式碼.mdx"
+    },
+    {
+      "pageId": "legacy:修正-emacs-在-x11-下不能使用中文輸入法的問題",
+      "path": "blog/修正-emacs-在x11下不能使用中文輸入法的問題.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "84cd020916c81157ef016f7dfe5fb0b65c1ed28ce9e9a6afab7f6a0e0b37c639",
+      "after": "74afb0cc755e7589ddc391207c3d038a4f78c84ac0fcdcd15d33fd2410bdaeed",
+      "exportPath": "修正-emacs-在-x11-下不能使用中文輸入法的問題.mdx"
+    },
+    {
+      "pageId": "legacy:切換-shell-到-emacs-目前正在編輯文件的資料夾",
+      "path": "blog/切換-shell-到-emacs-目前正在編輯文件的資料夾.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "8ce485fa9b61d3371a25a089b38499f5fc6e410aba9c53a4e49596ee7d11296f",
+      "after": "4b11d1e92ea1e4c9e8372a55932dec528aa44cb740ff8d9080429ddf23b49ac7",
+      "exportPath": "切換-shell-到-emacs-目前正在編輯文件的資料夾.mdx"
+    },
+    {
+      "pageId": "hexo-a1ed40e3",
+      "path": "blog/去除-org-mode-輸出-html-時產生多餘的空格.mdx",
+      "provenance": {
+        "source": "去除-org-mode-輸出-HTML-時產生多餘的空格.org",
+        "date": "2013-12-17T13:27:00.000Z",
+        "updated": "2013-12-17T13:27:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "6e763773caa1f10b41c19d920004e38e2e39f7fe2f4f92282d324ff94be74461",
+      "after": "06e09c81b1e6411821a18592bc9d8243c2e418789838dd97e26afdc2c511106e",
+      "exportPath": "去除-org-mode-輸出-html-時產生多餘的空格.mdx"
+    },
+    {
+      "pageId": "legacy:可以快速學習-git-的網站",
+      "path": "blog/可以快速學習-git-的網站.mdx",
+      "provenance": {
+        "source": "可以快速學習-git-的網站.org",
+        "date": "2013-04-13T04:27:00.000Z",
+        "updated": "2013-04-13T04:27:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "2b0550ff74e483ae2a12eaf6ccf41a0dbb365efa5f9a31f3d90b720d5514baaf",
+      "after": "10055025604789035cc6422a4be6eef841f7eb9d4b14c393c40aef38da6504f5",
+      "exportPath": "可以快速學習-git-的網站.mdx"
+    },
+    {
+      "pageId": "legacy:在-clojure-下使用-JLine-2.x-實現互動式命令",
+      "path": "blog/在-clojure-下使用-jline-2.x-實現互動式命令.mdx",
+      "provenance": {
+        "source": "在-clojure-下使用-JLine-2.x-實現互動式命令.org",
+        "date": "2015-09-30T17:37:00.000Z",
+        "updated": "2015-09-30T17:37:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "05770c5e27f3d5f6d8a2c5de1973228d3f7db90aa32e0031c73e4c9d6e38bc26",
+      "after": "bcc8367a5541db96f4eefea35607eeec4ae46a71d4871bcfe0206b3f8f16c5ef",
+      "exportPath": "在-clojure-下使用-JLine-2.x-實現互動式命令.mdx"
+    },
+    {
+      "pageId": "hexo-2f69a97",
+      "path": "blog/在-clojure-中使用-opencv-3.x.mdx",
+      "provenance": {
+        "source": "在-clojure-中使用-OpenCV-3.x.org",
+        "date": "2015-10-14T03:38:00.000Z",
+        "updated": "2015-10-14T03:38:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "4748dd7c7ef5487904065cbbeaf49ab4b5bfbef32bf5cf25ef383c6e45d6f4fe",
+      "after": "8881c2c70e052f60e4a831b64d7c30abefac712b2c0fe285c4ce554fec43d186",
+      "exportPath": "在-clojure-中使用-opencv-3x.mdx"
+    },
+    {
+      "pageId": "hexo-1b4f10a2",
+      "path": "blog/在-clojurescript-下使用-readline-實現互動式命令-node.js-篇.mdx",
+      "provenance": {
+        "source": "在-clojurescript-下使用-readline-實現互動命令---Node.js-篇.org",
+        "date": "2015-10-03T16:09:00.000Z",
+        "updated": "2015-10-03T16:09:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "ac6d22b8469d0262558a6b02087193dabcda5096d6994f1771254af4bfd294d4",
+      "after": "893eb58ef7fcdfaba8c3d92bd6c2ceda1b6977341b7d44c5ed72240987182eec",
+      "exportPath": "在-clojurescript-下使用-readline-實現互動式命令---nodejs-篇.mdx"
+    },
+    {
+      "pageId": "legacy:在-emacs-下使用-json.el-來讀取-JSON-資料",
+      "path": "blog/在-emacs-下使用-json.el-來讀取-json-資料.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "09f8dace38622e7c95ce1dfa3e52f07d70788c5f6d30c8c02f3eff0c026f1da2",
+      "after": "82fd5396bd998a3717a3c19089a564ea324f05df6906016cd904ee2cc27e028a",
+      "exportPath": "在-emacs-下使用-json.el-來讀取-JSON-資料.mdx"
+    },
+    {
+      "pageId": "legacy:在-emacs-下使用-mu4e-收發郵件",
+      "path": "blog/在-emacs-下使用-mu4e-收發郵件.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "0e07226d16c2865e897f0d696e5d16012b28e5782d7cabdcb3009f1852513777",
+      "after": "48f75a4c779e57c25a1fb9c978b36210932d92227e351cf9852d742553c429e7",
+      "exportPath": "在-emacs-下使用-mu4e-收發郵件.mdx"
+    },
+    {
+      "pageId": "legacy:在-emacs-下使用-verify-url-檢查不存在的-URL",
+      "path": "blog/在-emacs-下使用-verify-url-檢查不存在的-url.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "7efd2793bb39364cabac26706fadce63164ad5e5bcf64d76736d9f8e85e48a17",
+      "after": "f7f798d50c15a15de5466c37f71fb9acf3045c40d9a8444597ec8e7d7a000b17",
+      "exportPath": "在-emacs-下使用-verify-url-檢查不存在的-URL.mdx"
+    },
+    {
+      "pageId": "legacy:在-emacs-下讓某些-major-mode-預設不顯示行號",
+      "path": "blog/在-emacs-下讓某些-mode-預設不顯示行號.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "077f71be8449330a2a41f5db347be277f59250be7cc263010214f6cc8933bfae",
+      "after": "e0d3206815295ed1d30dcdb86de2a0a55aeb31cb2f8e790a7bd09eddc7e3adb6",
+      "exportPath": "在-emacs-下讓某些-major-mode-預設不顯示行號.mdx"
+    },
+    {
+      "pageId": "legacy:在-emacs-中使用-EasyPG-加密文章",
+      "path": "blog/在-emacs-中使用-easypg-加密文章.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "79f3d1ce9f8006c9891f9740d1bb02088f3dfe01db0cd60d4dbeb1e2349590e8",
+      "after": "ca51949045d9fb71033d6d7796cdc0954ea217a13e186516186f83e86c6aee39",
+      "exportPath": "在-emacs-中使用-EasyPG-加密文章.mdx"
+    },
+    {
+      "pageId": "hexo-3f0d4d16",
+      "path": "blog/在-gentoo-linux-下使用-crossdev-建立自己的-toolchain.mdx",
+      "provenance": {
+        "source": "在-Gentoo-Linux-下使用-crossdev-建立自己的-toolchain.org",
+        "date": "2015-05-18T07:58:00.000Z",
+        "updated": "2015-05-18T07:58:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "5b2e916a26b65fa5c19435b65966cd60ebb289ec20cdb63084667933dcf242a2",
+      "after": "d6bbd1ea06445b16b3f3d5e0df669f650b001e086c00cfa6c61cf04d188f4b93",
+      "exportPath": "在-gentoo-linux-下使用-crossdev-建立自己的-toolchain.mdx"
+    },
+    {
+      "pageId": "hexo-d3964884",
+      "path": "blog/在-gentoo-linux-下開發-launchpad-msp430-程式.mdx",
+      "provenance": {
+        "source": "在-Gentoo-Linux-下開發-Launchpad-MSP430-程式.org",
+        "date": "2013-11-18T11:56:00.000Z",
+        "updated": "2013-11-18T11:56:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "c8e9559238df21528e5a77c503057775404bb2abf23d9123d8fd67a3a23a45d1",
+      "after": "027df73d358b3ea189ec4e154fe803908e88a32a8c674fe5236ec16b57dcbea3",
+      "exportPath": "在-gentoo-linux-下開發-launchpad-msp430-程式.mdx"
+    },
+    {
+      "pageId": "hexo-16cb6a8e",
+      "path": "blog/在-gentoo-linux-安裝-vivado-2020.1.mdx",
+      "provenance": {
+        "source": "在-Gentoo-Linux-上安裝-Xilinx-的-Vivado-2020.1.org",
+        "date": "2020-06-21T11:06:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "updated": null,
+        "published": true
+      },
+      "before": "6b9085cb15904b566ebf4bd9ba1672a395d4b4108186dd4b1973b537c446a2f4",
+      "after": "ee3779311d37be4ccd89a4ef718a3a3c913ba3db5007cc2156f116b5b4e2a28d",
+      "exportPath": "在-gentoo-linux-安裝-vivado-20201.mdx"
+    },
+    {
+      "pageId": "legacy:在-linux-上使用-wine-執行-easybuilderpro",
+      "path": "blog/在-linux-上使用-wine-執行-easybuilder-pro.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "bb1056bc179e5cc959b478d311cfae05cfefac3c829ab5d927269c419c52a2fe",
+      "after": "6f35ac0523e933be1eb2ca2971097b95e52a3f67e28ddaf3f918c3d5fb05e282",
+      "exportPath": "在-linux-上使用-wine-執行-easybuilderpro.mdx"
+    },
+    {
+      "pageId": "hexo-ff159f7c",
+      "path": "blog/在-linux-下掛載-sd-卡映像檔.mdx",
+      "provenance": {
+        "source": "在-Linux-下掛載-sdcard-image.org",
+        "date": "2018-08-25T01:56:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "ac9e8d6c29a8648a22c172e1debe8be73abc662f66c5dbb6fa9550b80fb9e331",
+      "after": "8aab07b814b6434a55e1a8323062ce6978e73ada612680dcde3042764a8488b5",
+      "exportPath": "在-linux-下掛載-sd-卡映像檔.mdx"
+    },
+    {
+      "pageId": "legacy:在-opencode-內使用-dcp-動態管理上下文",
+      "path": "blog/在-opencode-內使用-dcp-動態管理上下文.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "56cfc4ba8b61d69962160c89f2f3f98016fff1ce9c43d919fe9850008a2eb188",
+      "after": "3bef4a5b09f506f92f956ce18177940f665b8bfcbbe88ae463008c9fa61b6154",
+      "exportPath": "在-opencode-內使用-dcp-動態管理上下文.mdx"
+    },
+    {
+      "pageId": "legacy:在-opencode-內使用-rtk-減少系統命令-token-使用量",
+      "path": "blog/在-opencode-內使用-rtk-減少系統命令-token-使用量.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "e350b8bfd1a0d3aa01c103a467e70548fec26c2b16fab5a02fb8b1d0cf7a9cab",
+      "after": "f1fbd2be9befddd7119b3b08e6945899e7c85332e9490f796f769bc8ce93c1ed",
+      "exportPath": "在-opencode-內使用-rtk-減少系統命令-token-使用量.mdx"
+    },
+    {
+      "pageId": "legacy:在-opencode-裡面使用-ollama-或是-lmstudio-進行開發",
+      "path": "blog/在-opencode-裡面使用-ollama-或是-lmstudio-進行開發.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "908404c7d744d9198e42ee810ffd2bdfcc52bb66f1a921cc976769a05d7083ee",
+      "after": "8d1e5d60eb3e8c71288ecf9acdffdd89fb5c14a21caffb02af3f7dd80433d9d6",
+      "exportPath": "在-opencode-裡面使用-ollama-或是-lmstudio-進行開發.mdx"
+    },
+    {
+      "pageId": "hexo-787b7d73",
+      "path": "blog/在-org-mode-中使用-graphviz-畫關係圖.mdx",
+      "provenance": {
+        "source": "在-org-mode-中使用-Graphviz-畫關係圖.org",
+        "date": "2013-07-13T14:58:00.000Z",
+        "updated": "2013-07-13T14:58:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "b58c921b794361e49deb31d56b76f69dc8340255fc39d603885a84ae8b2e2023",
+      "after": "b231a89bcfb71635fea5d8633827800e9391d192b3338652962cbf43b972a32f",
+      "exportPath": "在-org-mode-中使用-graphviz-畫關係圖.mdx"
+    },
+    {
+      "pageId": "hexo-278279c4",
+      "path": "blog/在-org-mode-中顯示圖片.mdx",
+      "provenance": {
+        "source": "在-org-mode-中顯示圖片.org",
+        "date": "2013-07-14T03:15:00.000Z",
+        "updated": "2013-07-14T03:15:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "bacd0f8ad87694420faf0ebfa15f650ac89cbab8a3f26f7c0eac6353724cc279",
+      "after": "f95d1ceb0cbb83f4d3ccb3700ffb280fe0e06f70364ac4ca13faa3511415eea1",
+      "exportPath": "在-org-mode-中顯示圖片.mdx"
+    },
+    {
+      "pageId": "hexo-52a863cd",
+      "path": "blog/在-raspberry-pi-下使用-barebox.mdx",
+      "provenance": {
+        "source": "在-Raspberry-Pi-下使用-Barebox.org",
+        "date": "2013-06-17T14:56:00.000Z",
+        "updated": "2013-06-17T14:56:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "cac5298b08b40708846cd6fd50304a8d421e58de8e4a159e7c586ad0982f1b95",
+      "after": "e7722eb4513430fdd09ecee35dc2baa87953a0d5d01019f555bf4124038ac95d",
+      "exportPath": "在-raspberry-pi-下使用-barebox.mdx"
+    },
+    {
+      "pageId": "hexo-1ad4bf6d",
+      "path": "blog/在-x86-下-chroot-到-arm-平台的-rootfs.mdx",
+      "provenance": {
+        "source": "在-x86-下-chroot-到-ARM-平台的-rootfs.org",
+        "date": "2013-06-27T13:34:00.000Z",
+        "updated": "2013-06-27T13:34:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "077a0dfcc2e12dbf93f28d2681db0e4aeab5add77e418d0d74027b765c7b5612",
+      "after": "edaa1e6482a38b8a317838b94f65da8daa3c80a75ca0b9d3774b08a62d780983",
+      "exportPath": "在-x86-下-chroot-到-arm-平台的-rootfs.mdx"
+    },
+    {
+      "pageId": "hexo-4e70786",
+      "path": "blog/在任何-mode-下都可以使用像-org-mode-的-easy-template-進行補全.mdx",
+      "provenance": {
+        "source": "在任何-mode-下都可以使用像-org-mode-的-easy-template-進行補全.org",
+        "date": "2013-04-25T05:01:00.000Z",
+        "updated": "2013-04-25T05:01:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "4f8022d07f96707cad998dcda54e79b2a8250e4a28701398e4efb24a26516eeb",
+      "after": "667463ffadf9f6d98eabdaf04e3c54cb05796e8e438b6dd6e9ee716c60b3afe9",
+      "exportPath": "在任何-mode-下都可以使用像-org-mode-的-easy-template-進行補全.mdx"
+    },
+    {
+      "pageId": "hexo-7604eab2",
+      "path": "blog/如何升級-降級-htc-one-x-的-hboot.mdx",
+      "provenance": {
+        "source": "如何升級_降級-HTC-One-X-的-HBOOT.org",
+        "date": "2013-12-29T09:55:00.000Z",
+        "updated": "2013-12-29T09:55:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "fd49f5b680da2ec245f2729ac2c8500476fa1a8f33fcae5597b6554ddc82414a",
+      "after": "51d61463e01849a496d412f69959836e34ad792e5a10539bec73aa7a426c27a1",
+      "exportPath": "如何升級/降級-HTC-One-X-的-HBOOT.mdx"
+    },
+    {
+      "pageId": "hexo-13dc8483",
+      "path": "blog/如何訂閱-linux-kernel-mailing-list.mdx",
+      "provenance": {
+        "source": "如何訂閱-Linux-Kernel-mailing-list.org",
+        "date": "2013-12-19T12:17:00.000Z",
+        "updated": "2013-12-19T12:17:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "ba1bfc2fd9711112a1abb6746b37c5891f4c2c12e04a2c23cff1b87ebc527062",
+      "after": "978298365a7f0a220b5a3e8470916019ca759838bfb31065b3b92a10d7987844",
+      "exportPath": "如何訂閱-linux-kernel-mailing-list.mdx"
+    },
+    {
+      "pageId": "hexo-9044520c",
+      "path": "blog/如何購買-geeksphone-revolution-並寄送到台灣.mdx",
+      "provenance": {
+        "source": "如何購買-Geeksphone-Revolution-並寄送到台灣.org",
+        "date": "2015-06-08T17:05:00.000Z",
+        "updated": "2015-06-08T17:05:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "5553a2a9b6101737c6e912bd10daece178534b8e3e05e30d92832a1e81978479",
+      "after": "389321005da852b8490c8566e47fbe34ae253455b4dadc999478cba937e65156",
+      "exportPath": "如何購買-geeksphone-revolution-並寄送到台灣.mdx"
+    },
+    {
+      "pageId": "hexo-d48bba9e",
+      "path": "blog/將-orange-pi-zero-改造成-airplay-音頻播放器.mdx",
+      "provenance": {
+        "source": "將你的-Orange-Pi-Zero-改造成-Air-Play-播放器.org",
+        "date": "2017-04-23T12:27:00.000Z",
+        "updated": "2017-04-23T12:27:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "660ae1cecf111e95279b0acaa010e21d1a631ca273e39ea626c419a36108b42b",
+      "after": "62b34d65f2326abb7b52d9f3ea8f4f7790e041f659f415ac25b911c4a3a70e1d",
+      "exportPath": "將-orange-pi-zero-改造成-airplay-音頻播放器.mdx"
+    },
+    {
+      "pageId": "hexo-56ebd889",
+      "path": "blog/將-pcd-檔轉換成深度圖與-rgb-圖檔.mdx",
+      "provenance": {
+        "source": "將-pcd-檔轉換成深度圖與-RGB-圖檔.org",
+        "date": "2013-05-06T15:54:00.000Z",
+        "updated": "2013-05-06T15:54:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "f2ed74cd891a6e8048a8b5db450bf5673527d6ebf558ceca1712f95314c354ca",
+      "after": "7da612381e8c2c340a3a45696a2c1ada467ae9d8cfa33b4ed478f9a3b5fc77d7",
+      "exportPath": "將-pcd-檔轉換成深度圖與-rgb-圖檔.mdx"
+    },
+    {
+      "pageId": "hexo-e300aea",
+      "path": "blog/將螢幕錄影後的影片轉換成-gif-動畫.mdx",
+      "provenance": {
+        "source": "將螢幕錄影後的影片轉換成-GIF-動畫.org",
+        "date": "2013-07-19T14:44:00.000Z",
+        "updated": "2013-07-19T14:44:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "2da16ffb0170f9f0cbb231bfe8593de64f5f1e2e9d938f70b5ea792d3076974f",
+      "after": "405e8e99b52c296dda148fca753e168d2e783ecec2ba0a2b86a7fc9644a4ed6e",
+      "exportPath": "將螢幕錄影後的影片轉換成-gif-動畫.mdx"
+    },
+    {
+      "pageId": "hexo-f421b76a",
+      "path": "blog/從-github-直接下載-clojure-函式庫.mdx",
+      "provenance": {
+        "source": "從-github-直接下載-clojure-函式庫.org",
+        "date": "2017-05-17T16:46:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "d4146c5ca739e93bfe112892ccdf58c0f4caaa31a5f89204a04ccdae16aa7071",
+      "after": "948e4f5faf489bf340fc4dfdb4172584483c9ad43590b3b46a0d2d33ee699533",
+      "exportPath": "從-github-直接下載-clojure-函式庫.mdx"
+    },
+    {
+      "pageId": "hexo-135d6bd2",
+      "path": "blog/我用來編譯-yocto-的-docker-環境.mdx",
+      "provenance": {
+        "source": "我用來編譯-yocto-的-docker-環境.org",
+        "date": "2018-02-22T02:23:00.000Z",
+        "updated": "2018-02-23T02:33:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "963098cef5e174ce028ec4886ca4155f41cc6de29066c25346451ec84a5bafa6",
+      "after": "de5def66715997a270ea702a59de7e9640b0b24b54129988bb69adf6510ba37b",
+      "exportPath": "我用來編譯-yocto-的-docker-環境.mdx"
+    },
+    {
+      "pageId": "hexo-32c1fa12",
+      "path": "blog/替你的-eshell-prompt-上色.mdx",
+      "provenance": {
+        "source": "替你的-eshell-prompt-上色.org",
+        "date": "2013-11-13T14:18:00.000Z",
+        "updated": "2013-11-13T14:18:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "800fd415b3bfd31779007f090d10fe71a240ae89a5cd65d1a29f7b185f2acfaf",
+      "after": "0acdd408a6307863f8e4d80387301c374add96b0bfa773e0c9dd3e1a34b508dd",
+      "exportPath": "替你的-eshell-prompt-上色.mdx"
+    },
+    {
+      "pageId": "hexo-8a541ad7",
+      "path": "blog/有趣的人形手機座.mdx",
+      "provenance": {
+        "source": "有趣的人形手機座.org",
+        "date": "2015-11-11T16:41:00.000Z",
+        "updated": "2015-11-11T16:41:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "c649ccb57ede4ca81871357bc99eeb88943b4c352ca05152bfff325765f5a792",
+      "after": "80a371354311d8ae34f0892b264342061a3f62e686a4b4f8fc9ac69a1a225ee2",
+      "exportPath": "有趣的人形手機座.mdx"
+    },
+    {
+      "pageId": "legacy:淺談-emacs25-的-dynamic-modules-功能",
+      "path": "blog/淺談-emacs25-的-dynamic-modules-功能.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "4e0e4dcb39c6de590e1dbf7e6fb5ac6b71623282e577bc68bd6aa3a612d79555",
+      "after": "de2508a332bfcef8dbdc3b45f6a9a9ebfe2211237742427cb107b093f8893b75",
+      "exportPath": "淺談-emacs25-的-dynamic-modules-功能.mdx"
+    },
+    {
+      "pageId": "hexo-fa15781c",
+      "path": "blog/淺談-gentoo-linux-的-epatch-機制.mdx",
+      "provenance": {
+        "source": "淺談-Gentoo-Linux-的-epatch-機制.org",
+        "date": "2019-09-17T15:00:00.000Z",
+        "updated": "2020-02-12T14:57:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "419d23c8da69ae13db51e9c736b9e9b1f20d3f97fa570472ec9290ca6ec27cbc",
+      "after": "2520440cbbb0babedae08cdef223e78441c1b7608cd9f29d7ac94744eeee82cf",
+      "exportPath": "淺談-gentoo-linux-的-epatch-機制.mdx"
+    },
+    {
+      "pageId": "hexo-7a59e714",
+      "path": "blog/灣區日報閱讀筆記-2017-05-01-第-902-期.mdx",
+      "provenance": {
+        "source": "灣區日報閱讀筆記-2017-05-01-第-902-期.org",
+        "date": "2017-05-01T03:50:00.000Z",
+        "updated": "2017-05-03T03:35:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "7557bafb509f26390b8bc76aece9c5c0e599a0d0c8a9c1c264d4d00ed622b245",
+      "after": "36fd3d8f5af6e86422f07aa740dc705bbafefc752ad952a91c6201303907703a",
+      "exportPath": "灣區日報閱讀筆記-2017/05/01-第-902-期.mdx"
+    },
+    {
+      "pageId": "hexo-157061b4",
+      "path": "blog/為什麼我會認為-geeksphone-revolution-並非開發者友好的手機.mdx",
+      "provenance": {
+        "source": "為什麼我會認為-Geeksphone-Revolution-並非開發者友好的手機.org",
+        "date": "2015-06-09T15:20:00.000Z",
+        "updated": "2015-06-09T15:20:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "b7b1b3a9c5955d5b01ccbb4da55f87f55b90633f7a0ebdc51ba6eefb92cd4b6d",
+      "after": "d66591e9c3074d1dae3f43a613bb1af4712571be13b3fd53729f05a7bbaccd9d",
+      "exportPath": "為什麼我會認為-geeksphone-revolution-並非開發者友好的手機.mdx"
+    },
+    {
+      "pageId": "hexo-4bf237f4",
+      "path": "blog/為什麼有些-arm-平台需要-x-loader.mdx",
+      "provenance": {
+        "source": "為什麼有些-ARM-平台需要-x-loader-?.org",
+        "date": "2013-01-12T15:05:00.000Z",
+        "updated": "2013-01-12T15:05:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "05d296a0e6c3725f4c182a8bb3c9193b0b281a8a031ba66c7cf977549d5aba8d",
+      "after": "55d3552ce148adb3caa20b3ac8b92a15881c56d94d674bb2c5a8bef317e803fe",
+      "exportPath": "為什麼有些-arm-平台需要-x-loader-.mdx"
+    },
+    {
+      "pageId": "hexo-68fbe311",
+      "path": "blog/為你的-raspberry-pi-裝上-watchdog.mdx",
+      "provenance": {
+        "source": "為你的-Raspberry-Pi-裝上-Watchdog.org",
+        "date": "2013-12-13T14:28:00.000Z",
+        "updated": "2013-12-13T14:28:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "a3760d2fc6aa47957341cac005515c7a67c42cf259377e59fbcb2e44b48c9357",
+      "after": "3bec82b45d8785bec1ef0b94e271849a48e31998263d920d00ee9281ddda807a",
+      "exportPath": "為你的-raspberry-pi-裝上-watchdog.mdx"
+    },
+    {
+      "pageId": "legacy:用-Clojure-寫-javafx-的-Hello-World",
+      "path": "blog/用-clojure-寫-javafx-的-hello-world.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "f5d02e927b6c860329bc0b7939332661a9102546cff7c086ef47cedb9b306623",
+      "after": "c41fa5ac811139704c4e16cfd004e2e06e8d50fe75c4ff1308c36e3edda1defa",
+      "exportPath": "用-Clojure-寫-javafx-的-Hello-World.mdx"
+    },
+    {
+      "pageId": "hexo-e10a343",
+      "path": "blog/用-insert-shebang-自動插入直譯器指令.mdx",
+      "provenance": {
+        "source": "用-insert-shebang-自動插入直譯器指令.org",
+        "date": "2017-05-03T01:50:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "e3d07f7480b5aaf91066b2a79e3118864e0a7e5dcec6fe7802a160bda4b76826",
+      "after": "c5f6121b9d68e5660abbea98ff3903a46be9054b8ef79a0d47948d6cb9da28ba",
+      "exportPath": "用-insert-shebang-自動插入直譯器指令.mdx"
+    },
+    {
+      "pageId": "hexo-eb3d9dd7",
+      "path": "blog/用漱口水處理-macbook-pro-retian-2015-的螢幕鍍膜脫落.mdx",
+      "provenance": {
+        "source": "修理-Macbook-Pro-2015-的螢幕薄膜脫落.org",
+        "date": "2019-06-15T05:12:00.000Z",
+        "updated": null
+      },
+      "values": {
+        "published": true
+      },
+      "before": "fe04af6fd6513750597902157d4190cadb6653c3770b371d92cf424f03ec7a0b",
+      "after": "667de12b21a3c89711612e359cb0d75fcaf66e740d933600c72dc8f69b6336d0",
+      "exportPath": "用漱口水處理-macbook-pro-retian-2015-的螢幕鍍膜脫落.mdx"
+    },
+    {
+      "pageId": "hexo-ba12fc46",
+      "path": "blog/編譯-cyanogenmod-10.2-(jellybean)-並安裝到-htc-one-x-手機.mdx",
+      "provenance": {
+        "source": "編譯-CyanogenMod-10.2-(JellyBean)-並安裝到-HTC-One-X-手機.org",
+        "date": "2013-12-28T16:06:00.000Z",
+        "updated": "2013-12-28T16:06:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "520bff52cfe78ca955dbf5f7f47e29471df5fb062873814f29d00d9396f2b7ca",
+      "after": "3b837a4712c8e635730faf5cbf87b7ed0c08ebf5ffe8a67b807521a431a21257",
+      "exportPath": "編譯-cyanogenmod-102-jellybean-並安裝到-htc-one-x-手機.mdx"
+    },
+    {
+      "pageId": "hexo-c57d2c00",
+      "path": "blog/編譯-cyanogenmod-9-(ics)-並安裝到-htc-one-x-手機.mdx",
+      "provenance": {
+        "source": "編譯-CyanogenMod-9-(ICS)-並安裝到-HTC-One-X-手機.org",
+        "date": "2013-10-27T02:36:00.000Z",
+        "updated": "2013-10-27T02:36:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "7c07ff11c04cb5255d54f05af7629dc3fc004d714b633976f8521139d51a0eab",
+      "after": "17bdcd33a592cda67c13d31caf02730293e94a85e56f80eaadc05d8643095e66",
+      "exportPath": "編譯-cyanogenmod-9-ics-並安裝到-htc-one-x-手機.mdx"
+    },
+    {
+      "pageId": "hexo-3c8e6501",
+      "path": "blog/編譯-wandboard-的-android-4.4.2-系統.mdx",
+      "provenance": {
+        "source": "編譯-wandboard-的-Android-4.4.2-系統.org",
+        "date": "2015-09-07T15:28:00.000Z",
+        "updated": "2015-09-07T15:28:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "59d407bb1adb5b0dcd356ed0f6868e361f2bca414d9316e21b67d0e8296bd3f2",
+      "after": "efb324b78251c4d632baf4c3608b547eb9ce90dff1e881ae0f8adfbb11322f3d",
+      "exportPath": "編譯-wandboard-的-android-442-系統.mdx"
+    },
+    {
+      "pageId": "hexo-f5873b3f",
+      "path": "blog/自己動手編譯-raspberry-pi-的-kernel.mdx",
+      "provenance": {
+        "source": "自己動手編譯-Raspberry-Pi-的-Kernel.org",
+        "date": "2013-12-08T06:38:00.000Z",
+        "updated": "2013-12-08T06:38:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "9ae66c25ec958f561946cb7172075db069c6d890a1fe63b05641c590b0160b75",
+      "after": "5287f9fef3da0d43180c3d1fde81de0b3487f2140dbb590d182c689d43081ad3",
+      "exportPath": "自己動手編譯-raspberry-pi-的-kernel.mdx"
+    },
+    {
+      "pageId": "hexo-6e9df661",
+      "path": "blog/自己的-iphone-電源座自己印-1.mdx",
+      "provenance": {
+        "source": "自己的-iphone-電源座自己印-1.org",
+        "date": "2015-11-08T05:42:00.000Z",
+        "updated": "2015-11-08T05:42:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "0e61182e1da5620c5757e530cb21c17ee4272be1d6624fdfa9eee25eccf20fc2",
+      "after": "18d06fc75efc729b66c8cdbbda336cf3a7c7e071f43cbc808c82d9d08c44b123",
+      "exportPath": "自己的-iphone-電源座自己印-1.mdx"
+    },
+    {
+      "pageId": "hexo-f794a7db",
+      "path": "blog/自己的-iphone-電源座自己印-2.mdx",
+      "provenance": {
+        "source": "自己的-iphone-電源座自己印-2.org",
+        "date": "2015-11-08T05:42:00.000Z",
+        "updated": "2015-11-08T05:42:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "058b9500c86a744d3c4571f45f7d041856e47cb8c74ca1e35e619ad046a790a5",
+      "after": "1aaedb5a1a40a64449ce916f691b7aadd423d3e0aa3eb2cfc1720a01924ab107",
+      "exportPath": "自己的-iphone-電源座自己印-2.mdx"
+    },
+    {
+      "pageId": "hexo-d5011be2",
+      "path": "blog/解決-org-mode-表格內中英文對齊的問題.mdx",
+      "provenance": {
+        "source": "解決-org-mode-表格內中英文對齊的問題.org",
+        "date": "2013-11-16T11:02:00.000Z",
+        "updated": "2013-11-16T11:02:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "2199b079b2d771817bc3da46f7618bfc800b5c69a5add5f4adfaceb172171de6",
+      "after": "e60264bcd56b45fc764e2dc6897a570b23fddb06daa01bd89039d8ffbcf27ba9",
+      "exportPath": "解決-org-mode-表格內中英文對齊的問題.mdx"
+    },
+    {
+      "pageId": "hexo-37866479",
+      "path": "blog/讀取-pcd-檔並顯示三維影像.mdx",
+      "provenance": {
+        "source": "讀取-pcd-檔並顯示三維影像.org",
+        "date": "2013-04-12T15:20:00.000Z",
+        "updated": "2013-04-12T15:20:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "fab023423d01c885a425e2026dce99248bd1fe932b5d8efb8300cc52cdab1dde",
+      "after": "78ca39949329f31d0c3d158f5d88ad84262bc69209f3666a832d05597049ba83",
+      "exportPath": "讀取-pcd-檔並顯示三維影像.mdx"
+    },
+    {
+      "pageId": "legacy:讓-Clojurescript-使用-node.js-的外部函式庫-以-tty.js-為例",
+      "path": "blog/讓-clojurescript-使用-node.js-的外部函式庫，以-tty.js-為例.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "51b0e2423893972687bcb8a3a19b3b098dfa66b73651ba6240a7aa901793485e",
+      "after": "e8c082059d3619fb7b056be3eca7828d99c53ede368062b482f84cef02a29234",
+      "exportPath": "讓-Clojurescript-使用-node.js-的外部函式庫-以-tty.js-為例.mdx"
+    },
+    {
+      "pageId": "hexo-268537da",
+      "path": "blog/讓你的-android-init-可以掛載-ubifs-檔案系統.mdx",
+      "provenance": {
+        "source": "讓你的-Android-init-可以掛載-ubifs-檔案系統.org",
+        "date": "2014-01-11T02:08:00.000Z",
+        "updated": "2014-01-11T02:08:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "ba0bb442de9bcfda1dd59f5a6edddf9623b1d2aa22a9b5be97e8a7c36be46471",
+      "after": "98a7a13ef2ec8b85427086c1544352fcba1d15bacd54dad3e1287d10b8b0fee7",
+      "exportPath": "讓你的-android-init-可以掛載-ubifs-檔案系統.mdx"
+    },
+    {
+      "pageId": "legacy:讓你的-emacs-自動在英文與中文之間加入空白",
+      "path": "blog/讓你的-emacs-自動在英文與中文之間加入空白.mdx",
+      "values": {
+        "published": true
+      },
+      "before": "fcf98d7c29b27e838cddb5699eb4058c5b0b72ec46a7c7a3de70776260bc2709",
+      "after": "6ddb493ebb1cb30d6ba9bdf79af3fccbf61b8f54e7eb557039a843b5a60c141f",
+      "exportPath": "讓你的-emacs-自動在英文與中文之間加入空白.mdx"
+    },
+    {
+      "pageId": "hexo-f7349436",
+      "path": "blog/讓你的-raspberry-pi-透過-gpio-閃爍-led-燈.mdx",
+      "provenance": {
+        "source": "讓你的-Raspberry-Pi-透過-GPIO-閃爍-LED-燈.org",
+        "date": "2013-06-26T16:59:00.000Z",
+        "updated": "2013-06-26T16:59:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "eeadd5dade53f4a9ac0e4862374a7c3b432a13c12028dded2190cd1ced3837d2",
+      "after": "fb7ddc60ebe02a868059302e91b8b7fb8fb090b0acbb95aca90e4b46352306dd",
+      "exportPath": "讓你的-raspberry-pi-透過-gpio-閃爍-led-燈.mdx"
+    },
+    {
+      "pageId": "hexo-f0528f55",
+      "path": "blog/讓你的-raspberry-pi-透過-i²c-讀取-eeprom.mdx",
+      "provenance": {
+        "source": "讓你的-Raspberry-Pi-透過-i2c-讀取-eeprom.org",
+        "date": "2013-06-18T16:23:00.000Z",
+        "updated": "2018-02-22T01:59:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "4d858462398ce9b55056c0bf4028ee51ea3f270369d86f075a4cb72083904d7a",
+      "after": "95c9784e0ba7ed1662de9e645ff7946d14c65d14c6c79acb77fc0281225298cf",
+      "exportPath": "讓你的-raspberry-pi-透過-ic-讀取-eeprom.mdx"
+    },
+    {
+      "pageId": "hexo-5cecf128",
+      "path": "blog/透過-binfmt_misc-讓-linux-可以執行不同格式的執行檔.mdx",
+      "provenance": {
+        "source": "透過-binfmt_misc-讓-Linux-可以執行不同格式的執行檔.org",
+        "date": "2013-03-20T14:49:00.000Z",
+        "updated": "2013-03-20T14:49:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "658d31d263912c2ab9fbd1d1c3d64f28b2ed388e9a75bf0fe5e488e5c6ee0feb",
+      "after": "190513ebc046c0387108bb9e8711e7783cebb6838c3df4f9d9d83f3818439ef3",
+      "exportPath": "透過-binfmt_misc-讓-linux-可以執行不同格式的執行檔.mdx"
+    },
+    {
+      "pageId": "legacy:關閉-ext4-的-journal-功能",
+      "path": "blog/關閉-ext4-的-journal-功能.mdx",
+      "provenance": {
+        "source": "關閉-ext4-的-journal-功能.org",
+        "date": "2013-01-27T05:00:00.000Z",
+        "updated": "2013-01-27T05:00:00.000Z"
+      },
+      "values": {
+        "published": true
+      },
+      "before": "d876e64cc6711c5ad608ad5d2d41abef96fc5bdc23dd98343caa0be0127a58dd",
+      "after": "0baa52e964623deb033efffaec85116630bcc92e2c7a8abe9624a84fdd2d1d54",
+      "exportPath": "關閉-ext4-的-journal-功能.mdx"
+    }
+  ]
+}
