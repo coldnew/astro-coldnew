@@ -190,7 +190,11 @@ export function QuickSwitcher({
                   onMouseMove={() => setActive(position)}
                   onClick={() => open(result)}
                 >
-                  {result.page.favorite && !query.trim() ? (
+                  {result.page.icon ? (
+                    <span className="cms-page-icon" aria-hidden="true">
+                      {result.page.icon}
+                    </span>
+                  ) : result.page.favorite && !query.trim() ? (
                     <Star size={16} aria-hidden="true" />
                   ) : (
                     <FileText size={16} aria-hidden="true" />

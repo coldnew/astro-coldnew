@@ -70,9 +70,14 @@ import {
   sameNotesEntry,
 } from './notes-history';
 import { PageBacklinks } from './PageBacklinks';
+import { CoverPicker, IconPicker } from './PageDecor';
 import { type PageMove, PageTree } from './PageTree';
 import { PublicationPanel } from './PublicationPanel';
-import { ImageUploadContext, PagePathContext } from './page-context';
+import {
+  ImageUploadContext,
+  noteImageUrl,
+  PagePathContext,
+} from './page-context';
 import { findLinkTrigger, opensLinkTrigger } from './page-link-trigger';
 import { QuickSwitcher } from './QuickSwitcher';
 import { breadcrumb, searchPages } from './quick-search';
@@ -118,6 +123,7 @@ import {
   Plus,
   Quote,
   Search,
+  Smile,
   SquarePen,
   Star,
   Strikethrough,
@@ -167,6 +173,8 @@ type PostSummary = {
   revision: string;
   position?: string;
   favorite?: boolean;
+  icon?: string;
+  cover?: string;
   modifiedAt: string;
   previewUrl: string;
 };
@@ -218,6 +226,9 @@ type FormState = {
   slug: string;
   parentId: string;
   order: number;
+  /** Optional so drafts saved before these fields existed never clear them. */
+  icon?: string;
+  cover?: string;
 };
 
 type Mode = 'visual' | 'markdown';
@@ -501,6 +512,8 @@ function getFormState(post: PostDetail): FormState {
     parentId: typeof data.parentId === 'string' ? data.parentId : '',
     order: typeof data.order === 'number' ? data.order : 0,
     slug: post.path.replace(/\.(md|mdx)$/i, ''),
+    icon: typeof data.icon === 'string' ? data.icon : '',
+    cover: typeof data.cover === 'string' ? data.cover : '',
   };
 }
 
@@ -518,6 +531,9 @@ function buildFrontmatter(form: FormState) {
   };
 
   if (form.updatedDate) data.updatedDate = form.updatedDate;
+  // Empty clears the field; an absent key (older draft) leaves the file alone.
+  if (form.icon !== undefined) data.icon = form.icon || null;
+  if (form.cover !== undefined) data.cover = form.cover || null;
 
   const tags = splitList(form.tags);
   if (tags.length > 0) data.tags = tags;
@@ -769,6 +785,7 @@ export function CmsApp() {
     x: number;
     y: number;
   } | null>(null);
+  const [decorPicker, setDecorPicker] = useState<'icon' | 'cover' | null>(null);
   const [subPage, setSubPage] = useState<{
     blockId: string;
     path: number[];
@@ -3394,11 +3411,15 @@ export function CmsApp() {
                       onClick={() => selectPost(page.path)}
                     >
                       <span className="cms-recent-icon">
-                        <FileText
-                          size={26}
-                          strokeWidth={1.4}
-                          aria-hidden="true"
-                        />
+                        {page.icon ? (
+                          <span aria-hidden="true">{page.icon}</span>
+                        ) : (
+                          <FileText
+                            size={26}
+                            strokeWidth={1.4}
+                            aria-hidden="true"
+                          />
+                        )}
                       </span>
                       <strong>{page.title}</strong>
                       <small>最近開啟</small>
@@ -3426,11 +3447,15 @@ export function CmsApp() {
                     onClick={() => selectPost(page.path)}
                   >
                     <span className="cms-recent-icon">
-                      <FileText
-                        size={26}
-                        strokeWidth={1.4}
-                        aria-hidden="true"
-                      />
+                      {page.icon ? (
+                        <span aria-hidden="true">{page.icon}</span>
+                      ) : (
+                        <FileText
+                          size={26}
+                          strokeWidth={1.4}
+                          aria-hidden="true"
+                        />
+                      )}
                     </span>
                     <strong>{page.title}</strong>
                     <small>
@@ -3542,12 +3567,77 @@ export function CmsApp() {
             </div>
           )}
 
+          {form.cover && (
+            <div className="cms-page-cover">
+              {noteImageUrl(form.cover, selectedPath) ? (
+                <img
+                  src={noteImageUrl(form.cover, selectedPath) ?? ''}
+                  alt=""
+                />
+              ) : (
+                <span>封面圖片無法顯示：{form.cover}</span>
+              )}
+              <button
+                type="button"
+                className="cms-cover-change"
+                onClick={() => setDecorPicker('cover')}
+              >
+                更換封面
+              </button>
+            </div>
+          )}
           <div className="cms-page-heading">
+            {form.icon && (
+              <button
+                type="button"
+                className="cms-page-icon-large"
+                aria-label={`更換頁面圖示（目前 ${form.icon}）`}
+                onClick={() => setDecorPicker('icon')}
+              >
+                {form.icon}
+              </button>
+            )}
             <div className="cms-page-affordances">
+              {!form.icon && (
+                <button type="button" onClick={() => setDecorPicker('icon')}>
+                  <Smile size={14} aria-hidden="true" /> 新增圖示
+                </button>
+              )}
+              {!form.cover && (
+                <button type="button" onClick={() => setDecorPicker('cover')}>
+                  <ImageIcon size={14} aria-hidden="true" /> 新增封面
+                </button>
+              )}
               <button type="button" popoverTarget="note-page-settings">
                 <MoreHorizontal size={14} aria-hidden="true" /> 頁面資訊
               </button>
             </div>
+            {decorPicker === 'icon' && (
+              <IconPicker
+                value={form.icon ?? ''}
+                onPick={(icon) => {
+                  updateForm('icon', icon);
+                  setDecorPicker(null);
+                }}
+                onClose={() => setDecorPicker(null)}
+              />
+            )}
+            {decorPicker === 'cover' && (
+              <CoverPicker
+                value={form.cover ?? ''}
+                canUpload={Boolean(selectedPath)}
+                onPick={(cover) => {
+                  updateForm('cover', cover);
+                  setDecorPicker(null);
+                }}
+                onUpload={async (file) => {
+                  const image = await uploadImage(file);
+                  updateForm('cover', image.url);
+                  setDecorPicker(null);
+                }}
+                onClose={() => setDecorPicker(null)}
+              />
+            )}
             <textarea
               ref={titleRef}
               rows={1}
@@ -4219,7 +4309,11 @@ export function CmsApp() {
                           onClick={() => insertPageLink(post)}
                         >
                           <span className="cms-slash-icon">
-                            <FileText size={16} aria-hidden="true" />
+                            {post.icon ? (
+                              <span aria-hidden="true">{post.icon}</span>
+                            ) : (
+                              <FileText size={16} aria-hidden="true" />
+                            )}
                           </span>
                           <span>
                             <strong>{post.title || '未命名筆記'}</strong>

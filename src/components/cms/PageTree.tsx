@@ -6,6 +6,7 @@ export type WorkspacePage = TreePage & {
   published: boolean;
   deletedAt: string;
   revision: string;
+  icon?: string;
 };
 export type PageMove = {
   path: string;
@@ -233,7 +234,13 @@ export function PageTree({
             aria-current={page.path === selectedPath ? 'page' : undefined}
             onClick={() => void onSelect(page.path)}
           >
-            <FileText size={16} strokeWidth={1.5} aria-hidden="true" />
+            {page.icon ? (
+              <span className="cms-page-icon" aria-hidden="true">
+                {page.icon}
+              </span>
+            ) : (
+              <FileText size={16} strokeWidth={1.5} aria-hidden="true" />
+            )}
             <span>{page.title}</span>
           </button>
         </div>

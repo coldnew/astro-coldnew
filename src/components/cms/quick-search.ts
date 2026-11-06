@@ -10,6 +10,7 @@ export type SearchablePage = {
   tags?: unknown;
   deletedAt?: string;
   favorite?: boolean;
+  icon?: string;
 };
 
 export type Snippet = { before: string; match: string; after: string };
