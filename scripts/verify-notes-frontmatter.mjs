@@ -13,7 +13,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
-import sharp from 'sharp';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-frontmatter-'))
