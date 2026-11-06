@@ -47,6 +47,8 @@ import {
   KnowledgeSource,
   KnowledgeToggle,
 } from './KnowledgePlugins';
+import { Library } from './Library';
+import { recordVisit } from './library-model';
 import { MdxSourceEditor } from './MdxSourceEditor';
 import { blockShortcut, inlineShortcut } from './markdown-shortcuts';
 import { loadMdx, type MdxSession, saveMdx } from './mdx-adapter';
@@ -118,6 +120,7 @@ import {
   Home,
   ImageIcon,
   Italic as ItalicIcon,
+  Library as LibraryIcon,
   Link2,
   List,
   ListOrdered,
@@ -606,6 +609,8 @@ type SelectOptions = {
 };
 
 const OPENED_KEY = 'notes-recently-opened';
+const VISITED_KEY = 'notes-last-visited';
+const SIDEBAR_KEY = 'notes-sidebar-hidden';
 
 /** Brings the first visible occurrence of `term` in the visual editor into view. */
 function revealInEditor(term: string) {
@@ -1115,6 +1120,23 @@ export function CmsApp() {
     if (offset >= 0) setSourceJump({ offset });
   };
   const [quickOpen, setQuickOpen] = useState(false);
+  /** Full-page view in the main area: a note/home, or the Library. */
+  const [view, setView] = useState<'notes' | 'library'>('notes');
+  const [visited, setVisited] = useState<Record<string, string>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(VISITED_KEY) ?? '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [sidebarHidden, setSidebarHidden] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(SIDEBAR_KEY) ?? '[]');
+    } catch {
+      return [];
+    }
+  });
+  const showInSidebar = (key: string) => !sidebarHidden.includes(key);
   const [historyOpen, setHistoryOpen] = useState(false);
   const openFromSearch = (page: { path: string }, term?: string) => {
     setQuickOpen(false);
@@ -1235,11 +1257,17 @@ export function CmsApp() {
         post.id
       );
       localStorage.setItem(OPENED_KEY, JSON.stringify(opened));
+      setVisited((current) => {
+        const next = recordVisit(current, post.id, new Date().toISOString());
+        localStorage.setItem(VISITED_KEY, JSON.stringify(next));
+        return next;
+      });
       setOpenedIds(opened);
     } catch {
       /* Recent pages are a convenience only. */
     }
     draftPageRef.current = post.id;
+    setView('notes');
     setDraftOffer(null);
     setDraftNotice('');
     void offerDraft(post, request);
@@ -1291,6 +1319,10 @@ export function CmsApp() {
       mode: target.mode,
       scrollY: target.scrollY,
     };
+    if (target.view === 'library') {
+      openLibraryRef.current('none');
+      return;
+    }
     if (!target.path) {
       switchWorkspace(target.workspaceId, options);
       return;
@@ -1341,6 +1373,7 @@ export function CmsApp() {
     selectionRequestRef.current++;
     activeRef.current = false;
     revisionRef.current = undefined;
+    setView('notes');
     setWorkspaceId(next);
     localStorage.setItem('notes-workspace', next);
     setSelectedPath('');
@@ -2137,6 +2170,78 @@ export function CmsApp() {
     if (current) toggleMark(current.slate, current.range, mark);
   };
 
+  /** The Library replaces the note area, like Notion's full-page Library. */
+  const openLibrary = (how: 'push' | 'none' = 'push') => {
+    if (savingRef.current || uploadingRef.current) return;
+    if (
+      how === 'push' &&
+      dirty &&
+      !window.confirm(
+        '尚有未儲存內容。草稿會保留在此裝置，之後開啟此頁可還原。確定開啟頁面庫？'
+      )
+    )
+      return;
+    switchWorkspace(workspaceId, { confirmed: true, history: 'none' });
+    setView('library');
+    writeEntry({ workspaceId, path: '', view: 'library' }, how);
+    setSidebarOpen(false);
+  };
+  const openLibraryRef = useRef(openLibrary);
+  openLibraryRef.current = openLibrary;
+  /** Library bulk actions: one revision-checked write per page, as in the editor. */
+  const eachPage = async (
+    pages: PostSummary[],
+    write: (page: PostSummary) => Promise<unknown>
+  ) => {
+    const failed: string[] = [];
+    for (const page of pages)
+      try {
+        await write(page);
+      } catch {
+        failed.push(page.title);
+      }
+    await loadPosts();
+    if (failed.length)
+      throw new Error(`以下頁面未完成（可能剛被修改）：${failed.join('、')}`);
+  };
+  const postJson = (route: string, body: unknown) =>
+    fetchJson<{ post: PostDetail }>(`/api/workspace/${route}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const libraryActions = {
+    onFavorite: (pages: PostSummary[], favorite: boolean) =>
+      eachPage(pages, (page) =>
+        postJson('page', {
+          path: page.path,
+          revision: page.revision,
+          frontmatter: { favorite: favorite || null },
+        })
+      ),
+    onIcon: (pages: PostSummary[], icon: string) =>
+      eachPage(pages, (page) =>
+        postJson('page', {
+          path: page.path,
+          revision: page.revision,
+          frontmatter: { icon: icon || null },
+        })
+      ),
+    onMove: (pages: PostSummary[], target: string) =>
+      eachPage(
+        pages.filter((page) => page.workspaceId !== target),
+        (page) =>
+          postJson('transfer', {
+            path: page.path,
+            revision: page.revision,
+            workspaceId: target,
+          })
+      ),
+    onTrash: (pages: PostSummary[]) =>
+      eachPage(pages, (page) =>
+        postJson('trash', { path: page.path, revision: page.revision })
+      ),
+  };
   const pageByPath = (path: string) =>
     allPosts.find((post) => post.path === path);
   const pageActions = {
@@ -3259,14 +3364,24 @@ export function CmsApp() {
               onChange={(event) => setQuery(event.target.value)}
             />
           </label>
+          {showInSidebar('home') && (
+            <button
+              className="cms-home-nav"
+              type="button"
+              onClick={() => switchWorkspace(workspaceId)}
+            >
+              <Home size={16} aria-hidden="true" /> 工作區首頁
+            </button>
+          )}
           <button
             className="cms-home-nav"
             type="button"
-            onClick={() => switchWorkspace(workspaceId)}
+            aria-current={view === 'library' ? 'page' : undefined}
+            onClick={() => openLibrary()}
           >
-            <Home size={16} aria-hidden="true" /> 工作區首頁
+            <LibraryIcon size={16} aria-hidden="true" /> 頁面庫
           </button>
-          <div className="cms-segmented">
+          <div className="cms-segmented" hidden={!showInSidebar('filters')}>
             {(
               [
                 'all',
@@ -3325,23 +3440,25 @@ export function CmsApp() {
           </details>
         </div>
 
-        <PageTree
-          pages={filteredPosts}
-          allPages={posts}
-          locked={dirty || saving || conflict || uploadingImages > 0}
-          onMove={movePage}
-          selectedPath={selectedPath}
-          searching={Boolean(query.trim())}
-          manual={sort === 'manual'}
-          onSelect={(path) => {
-            setSidebarOpen(false);
-            return selectPost(path);
-          }}
-          onAddChild={(path) => {
-            setSidebarOpen(false);
-            pageActions.onNewChild(path);
-          }}
-        />
+        {showInSidebar('tree') && (
+          <PageTree
+            pages={filteredPosts}
+            allPages={posts}
+            locked={dirty || saving || conflict || uploadingImages > 0}
+            onMove={movePage}
+            selectedPath={selectedPath}
+            searching={Boolean(query.trim())}
+            manual={sort === 'manual'}
+            onSelect={(path) => {
+              setSidebarOpen(false);
+              return selectPost(path);
+            }}
+            onAddChild={(path) => {
+              setSidebarOpen(false);
+              pageActions.onNewChild(path);
+            }}
+          />
+        )}
       </aside>
 
       <main className="cms-main">
@@ -3601,7 +3718,38 @@ export function CmsApp() {
           />
         )}
 
-        {!activeRef.current && !selectedPath && (
+        {view === 'library' && !activeRef.current && !selectedPath && (
+          <Library
+            pages={allPosts}
+            workspaces={workspaces}
+            visited={visited}
+            sidebarSections={[
+              ['home', '工作區首頁'],
+              ['filters', '全部筆記／收藏／垃圾桶'],
+              ['tree', '頁面樹'],
+            ].map(([key, label]) => ({
+              key,
+              label,
+              visible: showInSidebar(key),
+            }))}
+            onSidebarChange={(key, visible) =>
+              setSidebarHidden((current) => {
+                const next = visible
+                  ? current.filter((item) => item !== key)
+                  : [...new Set([...current, key])];
+                try {
+                  localStorage.setItem(SIDEBAR_KEY, JSON.stringify(next));
+                } catch {
+                  /* Sidebar layout is a convenience only. */
+                }
+                return next;
+              })
+            }
+            onOpen={(path) => void selectPost(path)}
+            {...libraryActions}
+          />
+        )}
+        {view === 'notes' && !activeRef.current && !selectedPath && (
           <section className="cms-workspace-home">
             <h1>{currentWorkspace?.name}</h1>
             <p>
