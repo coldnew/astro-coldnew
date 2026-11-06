@@ -183,6 +183,32 @@ try {
     );
     await delay(1200);
 
+    // Source mode completes [[ the same way; code fences stay literal.
+    await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
+    const sourceEditor = page.getByRole('textbox', { name: 'MDX 原始碼' });
+    await sourceEditor.click();
+    await delay(200);
+    await page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End'
+    );
+    await page.keyboard.type('\n\n參見 [[進階');
+    const completion = page.locator('.cm-tooltip-autocomplete');
+    await completion.getByText('Rust 進階').first().waitFor();
+    await completion.getByRole('option', { selected: true }).waitFor();
+    await page.keyboard.press('Enter');
+    const sourceLink = `參見 [Rust 進階](page:${advanced.id})`;
+    saved = await until(source.id, (post) =>
+      post.markdown.includes(sourceLink)
+    );
+    assert(!saved.markdown.includes(`${sourceLink}]]`), saved.markdown);
+    await page.keyboard.type('\n\n```text\n[[Rust');
+    await delay(400);
+    assert.equal(await completion.count(), 0, 'no page links inside code');
+    await page.keyboard.press('Escape');
+    await page.keyboard.type('\n```\n');
+    await until(source.id, (post) => post.markdown.includes('[[Rust\n```'));
+    await delay(1200);
+
     // Backlinks: two pages, with the citing paragraph; code is not counted.
     await page.goto(
       `${origin}/app?workspace=${workspace}&path=${encodeURIComponent(target.path)}`
@@ -207,6 +233,17 @@ try {
       await page.setViewportSize({ width: 1440, height: 900 });
     };
     await mobileCheck();
+    // Backlinks sit close below short pages on phones too.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const gap = await page.evaluate(
+      () =>
+        document.querySelector('.cms-backlinks').getBoundingClientRect().top -
+        [...document.querySelectorAll('[data-yoopta-block-id]')]
+          .at(-1)
+          .getBoundingClientRect().bottom
+    );
+    assert(gap < 320, `backlinks gap ${gap}px`);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await section
       .getByRole('button', { name: /開啟 Citer page 的引用/ })
       .click();
@@ -230,7 +267,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: [[ picker filter/keyboard/mouse/IME/Escape, inline insertion, AST backlinks with context, jump to citation and mobile passed.`
+      `${name}: [[ picker filter/keyboard/mouse/IME/Escape, inline insertion, source-mode completion without caret resets, AST backlinks with context, jump to citation and mobile passed.`
     );
   }
 } catch (error) {
