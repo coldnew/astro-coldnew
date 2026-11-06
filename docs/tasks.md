@@ -684,10 +684,12 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ## 舊站文章回遷為 MDX
 
 - [x] 186 盤點舊站 114 篇文章、重複來源、特殊語法與附件，記錄遷移邊界。
-- [ ] 187 使用既有 legacy 工具離線產生 MDX，修正轉換差異，改用 ImageGrid／VideoEmbed／alerts／details 等新語法。
-- [ ] 188 實作只接受已轉換 MDX 的可重跑匯入，按標題命名、來源 ID 去重、驗證並複製附件與重寫內部連結，不覆蓋現有文章。
+- [x] 187 使用既有 legacy 工具離線產生 MDX，修正轉換差異，改用 ImageGrid／VideoEmbed／alerts／details 等新語法。
+- [x] 188 實作只接受已轉換 MDX 的可重跑匯入，按標題命名、來源 ID 去重、驗證並複製附件與重寫內部連結，不覆蓋現有文章。
 - [ ] 189 分批匯入 Blog 工作區並提交文章／附件及來源清單，原始 Org 留在舊 repo，不加入主動支援。
 - [ ] 190 驗證全部 MDX 編譯、附件、原文／程式碼完整性、編輯往返、私人預覽／RWD、公開建置與匯入重跑，更新遷移紀錄。
 
 - 186：來源為 `/Users/coldnew/Workspace/coldnew.github.io/source/_posts`，114 篇 Org、87 個附件目錄；7 篇已有相同身份的 MDX，保留現有版本。使用現有 `scripts/org2mdx-all.ts` 在忽略目錄離線轉換，不新增 Org converter 或 runtime integration。新來源依標題存入 `workspace/pages/blog/`、預設私人，不更新發布 manifest／快照或部署；保留 abbrlink／aliases／來源雜湊供核對。既有未提交的編輯器、筆記、工作區與財務變更不納入本次 commit。
+
+- 187–188：離線準備時保護／還原原始程式碼，114 篇通過語法解析，445 個可匯出 source blocks 比對一致（去除共同縮排與 Org 本身的字面跳脫）；保留 shell `$$`、diff、C 註解等，不沿用舊工具對 replacement string 的損壞。原稿 noexport／COMMENT 區段維持排除，名稱記錄在來源 audit，不把原本隱藏草稿混入文章。HTML 終端機輸出改為文字 fence，原始來源解碼後保留；31 組圖片轉 ImageGrid、YouTube 轉 VideoEmbed、提示轉 alerts、JS 解答展開改 details，混合程式碼欄依原順序展開。新匯入器只讀 MDX 與來源 inventory，以穩定 `hexo-<abbrlink>` ID、標題路徑及內容定址附件建立新檔（exclusive create），舊稿／現有筆記不覆寫；內部文章連結改 page:ID，修復省略目錄與兩個過期附件資料夾名。6 個專用測試涵蓋程式碼／排版保留、只讀預檢、附件雜湊、連結、私人預設、現有稿保留、編輯後重跑與來源變更拒絕。
 
