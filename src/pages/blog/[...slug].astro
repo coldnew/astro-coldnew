@@ -22,6 +22,7 @@ export async function getStaticPaths() {
     };
   }> = [];
 
+  const occupied = new Map(posts.map(post => [post.id, post.id]));
   for (const post of posts) {
     if (post.data.published === false && !isDev) continue;
 
@@ -41,6 +42,10 @@ export async function getStaticPaths() {
         cleanAlias = cleanAlias
           .replace(/\/index(?:\.html)?$/, '')
           .replace(/\.html$/, '');
+        const owner = occupied.get(cleanAlias);
+        if (owner === post.id) continue;
+        if (owner) throw new Error(`Conflicting blog alias: ${cleanAlias}`);
+        occupied.set(cleanAlias, post.id);
         // Encode the post.id for the redirect URL to handle non-ASCII characters
         const encodedId = encodeURIComponent(post.id);
         paths.push({

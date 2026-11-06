@@ -1,10 +1,11 @@
 import type { Element, Root, Text } from 'hast';
 import { codeToHast, getSingletonHighlighter } from 'shiki';
+import lispGrammars from 'shiki/langs/lisp.mjs';
 import { visit } from 'unist-util-visit';
 import { codeTransformer, treeHints } from '../../../src/lib/code-decoration';
+import { newlispGrammar } from '../../../src/lib/code-grammars';
 import {
   customGrammar,
-  languageLoaders,
   normalizeCodeLanguage,
 } from '../../../src/lib/code-languages';
 
@@ -96,7 +97,7 @@ export function rehypeShiki(options: RehypeShikiOptions = {}) {
           if (grammar) await getSingletonHighlighter({ langs: [grammar] });
           if (lang === 'newlisp')
             await getSingletonHighlighter({
-              langs: [languageLoaders.newlisp()],
+              langs: [newlispGrammar(lispGrammars[0])],
             });
           const shikiOptions = {
             themes: options.themes ?? {

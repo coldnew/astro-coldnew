@@ -231,7 +231,9 @@ export async function publishBlog({
   };
   if (apply && (changed || published))
     await writeFile(
-      'docs/migrations/blog-publication.json',
+      publish
+        ? 'docs/migrations/blog-publication-result.json'
+        : 'docs/migrations/blog-publication.json',
       `${JSON.stringify(report, null, 2)}\n`
     );
   console.log(

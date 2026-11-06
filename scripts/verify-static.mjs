@@ -8,13 +8,18 @@ import {
 } from './publication-store.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
 
+const publications = await createPublicationStore(publicationDir(), {
+  notesRoot: pagesDir(),
+}).active();
+const publicIds = new Set(publications.map((entry) => entry.pageId));
 const root = path.resolve('src/content/blog');
 const posts = await createContentStore(root).list();
 const privatePosts = posts.filter(
   (post) =>
-    !post.published ||
-    post.deletedAt ||
-    !isPublicFile(path.join(root, post.path), path.dirname(root))
+    !publicIds.has(post.id) &&
+    (!post.published ||
+      post.deletedAt ||
+      !isPublicFile(path.join(root, post.path), path.dirname(root)))
 );
 for (const post of privatePosts) {
   const output = path.join(
@@ -24,9 +29,7 @@ for (const post of privatePosts) {
   );
   if (fs.existsSync(output)) throw new Error(`Private route leaked: ${output}`);
 }
-for (const publication of await createPublicationStore(publicationDir(), {
-  notesRoot: pagesDir(),
-}).active()) {
+for (const publication of publications) {
   for (const asset of publication.data.assets) {
     const output = path.join('dist/blog', publishedAssetPath(asset));
     if (!fs.existsSync(output))

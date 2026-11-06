@@ -1,4 +1,4 @@
-import { extraGrammars } from './code-grammars';
+import { extraGrammars, newlispGrammar } from './code-grammars';
 
 export const languageLoaders = {
   latex: () => import('shiki/langs/latex.mjs'),
@@ -31,22 +31,7 @@ export const languageLoaders = {
   'common-lisp': () => import('shiki/langs/lisp.mjs'),
   newlisp: async () => {
     const { default: grammars } = await import('shiki/langs/lisp.mjs');
-    const base = grammars[0];
-    return [
-      {
-        ...base,
-        name: 'newlisp',
-        aliases: [],
-        scopeName: 'source.newlisp',
-        patterns: [
-          {
-            name: 'keyword.control',
-            match: '\\b(?:define|println|load|import|set|let|fn|lambda)\\b',
-          },
-          ...base.patterns,
-        ],
-      },
-    ];
+    return [newlispGrammar(grammars[0])];
   },
 };
 const aliases: Record<string, string> = {

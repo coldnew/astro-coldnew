@@ -97,7 +97,7 @@ const primaryCategory = categories[0];
         <div class="mb-8 flex flex-wrap gap-2">
           {tags.map((tag: string) => (
             <a
-              href={`/tags/${encodeURIComponent(tag).replace(/%2B/gi, '+')}/`}
+              href={`/tags/${tag.split('/').map(part => encodeURIComponent(part).replace(/%2B/gi, '+')).join('/')}/`}
               class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-fd-secondary text-fd-secondary-foreground hover:bg-fd-accent transition-colors"
             >
               #{tag}
