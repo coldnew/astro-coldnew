@@ -133,3 +133,41 @@ test('reordered blocks never start the document with blank lines', () => {
   expect(saveMdx(swapped, session)).toBe('Second block\n\nFirst block\n');
   expect(saveMdx(value, session)).toBe('First block\n\nSecond block\n');
 });
+
+test('details with a summary and paragraphs become an editable toggle', () => {
+  const source =
+    'Before\n\n<details>\n<summary>Title **bold**</summary>\n\nBody one\n\nBody [two](https://a.example)\n\n</details>\n';
+  const { value, session } = loadMdx(source);
+  const toggle = Object.values(value).find((b) => b.type === 'KnowledgeToggle');
+  expect(toggle).toBeTruthy();
+  expect(saveMdx(value, session)).toBe(source);
+  const root = toggle?.value[0] as any;
+  root.children[0].children = [
+    { text: 'Renamed ' },
+    { text: 'title', italic: true },
+  ];
+  expect(saveMdx(value, session)).toBe(
+    'Before\n\n<details>\n<summary>Renamed *title*</summary>\n\nBody one\n\nBody [two](https://a.example)\n\n</details>\n'
+  );
+  const opened = loadMdx(
+    '<details open>\n<summary>T</summary>\n\nB\n\n</details>\n'
+  );
+  const openToggle = Object.values(opened.value)[0] as any;
+  expect(openToggle.value[0].props.open).toBe(true);
+  openToggle.value[0].children[1].children = [{ text: 'C' }];
+  expect(saveMdx(opened.value, opened.session)).toBe(
+    '<details open>\n<summary>T</summary>\n\nC\n\n</details>\n'
+  );
+});
+
+test('details with other content or attributes stay as MDX source', () => {
+  for (const source of [
+    '<details>\n<summary>T</summary>\n\n- list item\n\n</details>\n',
+    '<details className="x">\n<summary>T</summary>\n\nB\n\n</details>\n',
+    '<details>\n\nNo summary\n\n</details>\n',
+  ]) {
+    const { value, session } = loadMdx(source);
+    expect(Object.values(value)[0].type).toBe('KnowledgeSource');
+    expect(saveMdx(value, session)).toBe(source);
+  }
+});

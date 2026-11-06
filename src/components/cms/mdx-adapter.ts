@@ -324,6 +324,57 @@ function project(
       root: callout(node.children, props, definitions),
     };
   }
+  if (
+    allowJsx &&
+    node.type === 'mdxJsxFlowElement' &&
+    node.name === 'details'
+  ) {
+    // Only <details> with a plain <summary> line and paragraphs is visual;
+    // anything else stays as editable MDX source.
+    const attributes = node.attributes as any[];
+    if (
+      attributes.some(
+        (attribute) =>
+          attribute.type !== 'mdxJsxAttribute' ||
+          attribute.name !== 'open' ||
+          attribute.value != null
+      )
+    )
+      throw new Error('Preserve unknown details props');
+    const [first, ...body] = node.children as any[];
+    const summary =
+      first?.type === 'paragraph' &&
+      first.children.length === 1 &&
+      first.children[0].type === 'mdxJsxTextElement' &&
+      first.children[0].name === 'summary' &&
+      !first.children[0].attributes.length
+        ? first.children[0]
+        : null;
+    if (!summary || !body.every((child) => child.type === 'paragraph'))
+      throw new Error('Preserve complex details');
+    return {
+      type: 'KnowledgeToggle',
+      root: element(
+        'knowledge-toggle',
+        [
+          element(
+            'knowledge-toggle-summary',
+            inline(summary.children, {}, definitions)
+          ),
+          ...(body.length
+            ? body
+            : [{ type: 'paragraph', children: [{ type: 'text', value: '' }] }]
+          ).map((child) =>
+            element(
+              'knowledge-paragraph',
+              inline(child.children, {}, definitions)
+            )
+          ),
+        ],
+        { open: attributes.length > 0 }
+      ),
+    };
+  }
   if (node.type === 'definition')
     return {
       type: 'KnowledgeSource',
@@ -501,6 +552,25 @@ function printBlock(
   if (block.type === 'KnowledgeSource') return String(root.props?.source ?? '');
   if (block.type === 'Code' && typeof root.props?.source === 'string')
     return root.props.source;
+  if (block.type === 'KnowledgeToggle') {
+    const [summary, ...paragraphs] = root.children as any[];
+    const title = printKnowledge([
+      { type: 'paragraph', children: phrasing(summary?.children ?? []) },
+    ])
+      .trim()
+      .replace(/\s*\n\s*/g, ' ');
+    const body = printKnowledge(
+      paragraphNodes(
+        paragraphs.filter((node) =>
+          (node.children ?? []).some(
+            (child: any) => child.type === 'link' || child.text?.trim()
+          )
+        )
+      )
+    ).trimEnd();
+    const open = root.props?.open ? ' open' : '';
+    return `<details${open}>\n<summary>${title}</summary>\n\n${body ? `${body}\n\n` : ''}</details>`;
+  }
   if (block.type === 'KnowledgeCallout') {
     const body = printKnowledge(paragraphNodes(root.children)).trimEnd();
     const props = root.props ?? {};
