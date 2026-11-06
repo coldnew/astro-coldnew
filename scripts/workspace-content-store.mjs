@@ -26,10 +26,11 @@ const exists = async (file) => {
     throw error;
   }
 };
+// The workspace API and publication store can hold separate instances in one process.
+const pendingRoots = new Map();
 const canonical = (value) => /^[a-z0-9-]{1,80}\/[^/]+\.mdx?$/.test(value);
 export function createWorkspaceContentStore(root, flat) {
   root = path.resolve(root);
-  let writes = Promise.resolve();
   const journal = path.join(root, '.move.json');
   const full = (value) => {
     if (
@@ -83,6 +84,11 @@ export function createWorkspaceContentStore(root, flat) {
         await unlink(from);
       }
     } else if (await exists(to)) {
+      if (!(await exists(from)))
+        throw new ContentError(
+          '移動來源遺失，已保留目的檔與復原紀錄，請確認後還原',
+          409
+        );
       const target = await flat.read(move.to);
       if (target.id !== move.id)
         throw new ContentError('移動目的頁面 ID 不一致', 409);
@@ -98,11 +104,19 @@ export function createWorkspaceContentStore(root, flat) {
     await unlink(journal);
   }
   const serial = (operation) => {
-    const result = writes.then(async () => {
-      await recover();
-      return operation();
-    });
-    writes = result.catch(() => {});
+    const result = (pendingRoots.get(root) || Promise.resolve()).then(
+      async () => {
+        await recover();
+        return operation();
+      }
+    );
+    pendingRoots.set(
+      root,
+      result.then(
+        () => undefined,
+        () => undefined
+      )
+    );
     return result;
   };
   async function readInternal(value) {

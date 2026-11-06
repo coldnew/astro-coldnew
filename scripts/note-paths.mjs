@@ -10,7 +10,7 @@ export function titleFileName(value) {
     .toLowerCase()
     .trim()
     // biome-ignore lint/suspicious/noControlCharactersInRegex: filesystem names must reject control bytes.
-    .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]+/g, '-')
+    .replace(/[\\/:*?"<>|#%\u0000-\u001f\u007f]+/g, '-')
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^[. -]+|[. -]+$/g, '');

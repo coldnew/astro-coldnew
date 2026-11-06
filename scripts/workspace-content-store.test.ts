@@ -13,11 +13,15 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createContentStore } from './content-store.mjs';
 import { titleFileName } from './note-paths.mjs';
 
-let root: string, store: ReturnType<typeof createContentStore>;
+let root: string,
+  directory: string,
+  store: ReturnType<typeof createContentStore>;
 beforeEach(async () => {
-  root = await realpath(
+  directory = await realpath(
     await mkdtemp(path.join(os.tmpdir(), 'workspace-paths-'))
   );
+  root = path.join(directory, 'pages');
+  await mkdir(root);
   await writeFile(
     path.join(root, '.layout.json'),
     JSON.stringify({ version: 1, layout: 'workspace-title' })
@@ -25,7 +29,7 @@ beforeEach(async () => {
   store = createContentStore(root);
 });
 afterEach(async () => {
-  await rm(root, { recursive: true, force: true });
+  await rm(directory, { recursive: true, force: true });
 });
 const create = (
   title: string,
@@ -145,4 +149,134 @@ it('refuses stale edits, conflicting attachments and symlink destinations', asyn
     })
   ).rejects.toMatchObject({ status: 400 });
   expect((await store.read(first.path)).id).toBe(first.id);
+});
+
+it('recovers interrupted moves before and after the redirect commit point', async () => {
+  const note = await create('Original');
+  const target = 'personal/renamed.mdx';
+  await fs.promises.copyFile(
+    path.join(root, note.path),
+    path.join(root, target)
+  );
+  const journal = {
+    version: 1,
+    id: note.id,
+    from: note.path,
+    to: target,
+    revision: note.revision,
+  };
+  await writeFile(path.join(root, '.move.json'), JSON.stringify(journal));
+  expect((await store.list()).map((p) => p.path)).toEqual([note.path]);
+  expect(fs.existsSync(path.join(root, target))).toBe(false);
+  expect(fs.existsSync(path.join(directory, 'backups'))).toBe(true);
+  await fs.promises.copyFile(
+    path.join(root, note.path),
+    path.join(root, target)
+  );
+  const flat = createContentStore(root, { workspaceLayout: false });
+  await flat.save({
+    path: target,
+    revision: note.revision,
+    frontmatter: { title: 'Renamed' },
+    markdown: note.markdown,
+  });
+  await writeFile(
+    path.join(root, '.paths.json'),
+    JSON.stringify({
+      version: 1,
+      redirects: { [note.path]: { id: note.id, target } },
+    })
+  );
+  await writeFile(path.join(root, '.move.json'), JSON.stringify(journal));
+  expect((await store.read(note.path)).path).toBe(target);
+  expect(fs.existsSync(path.join(root, note.path))).toBe(false);
+  expect((await store.list()).map((p) => p.id)).toEqual([note.id]);
+});
+it('preserves a source changed externally during interrupted move recovery', async () => {
+  const note = await create('Original'),
+    target = 'personal/renamed.mdx';
+  await fs.promises.copyFile(
+    path.join(root, note.path),
+    path.join(root, target)
+  );
+  await writeFile(
+    path.join(root, '.paths.json'),
+    JSON.stringify({
+      version: 1,
+      redirects: { [note.path]: { id: note.id, target } },
+    })
+  );
+  await writeFile(
+    path.join(root, '.move.json'),
+    JSON.stringify({
+      version: 1,
+      id: note.id,
+      from: note.path,
+      to: target,
+      revision: note.revision,
+    })
+  );
+  await writeFile(
+    path.join(root, note.path),
+    (await readFile(path.join(root, note.path), 'utf8')).replace(
+      'unchanged',
+      'externally changed'
+    )
+  );
+  await expect(store.list()).rejects.toMatchObject({ status: 409 });
+  expect(fs.existsSync(path.join(root, target))).toBe(true);
+  expect(await readFile(path.join(root, note.path), 'utf8')).toContain(
+    'externally changed'
+  );
+});
+it('keeps exact Markdown bytes without a final newline through title renames', async () => {
+  const markdown = 'No final newline **kept**.';
+  const note = await create('Before', 'personal', markdown);
+  const renamed = await store.save({
+    path: note.path,
+    revision: note.revision,
+    frontmatter: { title: 'After' },
+    markdown,
+  });
+  expect(renamed.markdown).toBe(markdown);
+});
+
+it('keeps the only surviving file if an interrupted move has lost its source', async () => {
+  const note = await create('Original'),
+    target = 'personal/renamed.mdx';
+  await fs.promises.rename(path.join(root, note.path), path.join(root, target));
+  await writeFile(
+    path.join(root, '.move.json'),
+    JSON.stringify({
+      version: 1,
+      id: note.id,
+      from: note.path,
+      to: target,
+      revision: note.revision,
+    })
+  );
+  await expect(store.list()).rejects.toMatchObject({ status: 409 });
+  expect(await readFile(path.join(root, target), 'utf8')).toContain(
+    'Body **unchanged**.'
+  );
+  expect(titleFileName('100% # Income')).toBe('100-income');
+});
+
+it('serializes separate store instances during a title rename and publication-style read', async () => {
+  const note = await create('Original'),
+    peer = createContentStore(root);
+  const [saved, read] = await Promise.all([
+    store.save({
+      path: note.path,
+      revision: note.revision,
+      frontmatter: { title: 'Renamed' },
+      markdown: note.markdown,
+    }),
+    peer.read(note.path),
+  ]);
+  expect(read.id).toBe(note.id);
+  expect(read.path).toBe(saved.path);
+  expect(
+    (await peer.list()).filter((page) => page.id === note.id)
+  ).toHaveLength(1);
 });

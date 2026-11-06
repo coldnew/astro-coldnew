@@ -117,7 +117,7 @@ test('workspace moves preserve identity, source and publication URL; only Blog c
     })
   ).data.post;
   expect(page.workspaceId).toBe('blog');
-  expect(page.markdown).toBe('Keep **source**\n');
+  expect(page.markdown).toBe('Keep **source**');
   expect(await api.publications.active()).toHaveLength(0);
   expect(
     (

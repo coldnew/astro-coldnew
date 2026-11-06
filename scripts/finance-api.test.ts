@@ -140,3 +140,26 @@ it('prevents private components, including nested views, from entering publicati
   expect(result.data.error).toContain('私人財務檢視');
   expect((await api.publications.manifest()).entries).toEqual({});
 });
+
+it('rejects financial operations through a trashed source note', async () => {
+  const page = (await note('trash-finance.mdx')).data.post;
+  const trashed = await request('trash', {
+    path: page.path,
+    revision: page.revision,
+  });
+  expect(trashed.status).toBe(200);
+  expect(
+    (await request('finance?path=trash-finance.mdx&month=2026-11')).status
+  ).toBe(409);
+  expect(
+    (
+      await request('finance/accounts', {
+        path: 'trash-finance.mdx',
+        id: randomUUID(),
+        name: 'Blocked',
+        currency: 'TWD',
+        opening: '0',
+      })
+    ).status
+  ).toBe(409);
+});

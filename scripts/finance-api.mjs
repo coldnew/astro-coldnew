@@ -14,7 +14,7 @@ export function createFinanceApi(root, notes, workspaces) {
       const pagePath =
         method === 'GET' ? url.searchParams.get('path') : payload.path;
       const page = await notes.read(pagePath);
-      if (page.deletedAt)
+      if (page.frontmatter.deletedAt)
         throw new ContentError('請先還原筆記再使用財務資料', 409);
       await workspaces.require(page.workspaceId);
       const finance = await store();
