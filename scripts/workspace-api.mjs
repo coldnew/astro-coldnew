@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createFinanceApi } from './finance-api.mjs';
@@ -360,7 +361,9 @@ export function createWorkspaceApi({
             url.pathname.endsWith('/twitter')
               ? await twitter.importPost(payload, controller.signal)
               : await ai.generate(
-                  payload,
+                  url.pathname.endsWith('/test')
+                    ? payload
+                    : await resolveAiContext(store, payload),
                   controller.signal,
                   url.pathname.endsWith('/test')
                 )
