@@ -294,6 +294,29 @@ try {
     'Workspace transfer preserves snapshot'
   );
   await transfer('blog');
+  const panelStatus = async (expected) => {
+    await openSettings();
+    const panel = page.locator('.cms-publication-panel');
+    // Reopen to refresh: attachments can change without a note revision.
+    if (await panel.evaluate((element) => element.open))
+      await panel.locator('summary').click();
+    await panel.locator('summary').click();
+    await page.waitForFunction(
+      (text) =>
+        document
+          .querySelector('.cms-publication-panel summary span')
+          ?.textContent?.trim() === text,
+      expected
+    );
+  };
+  // Favorite and workspace moves are private and must not ask for a new version.
+  await page.keyboard.press('Escape');
+  await page.getByLabel('收藏', { exact: true }).click();
+  for (let attempt = 0; !(await list())[0].favorite; attempt++) {
+    if (attempt > 50) throw new Error('Favorite was not saved');
+    await delay(100);
+  }
+  await panelStatus('已有發布版本');
 
   await source.fill(`## Content\n\n${privateB}\n\n![image](picture.svg)\n`);
   await page
@@ -301,6 +324,7 @@ try {
     .fill('Private note title B');
   [note] = await saved((notes) => notes[0].markdown.includes(privateB));
   await writeFile(path.join(notesRoot, 'picture.svg'), imageB);
+  await panelStatus('筆記有未發布變更（正文、附件）');
   const child = await page.request.post(`${origin}/api/workspace/page`, {
     data: {
       path: 'private-child.mdx',
