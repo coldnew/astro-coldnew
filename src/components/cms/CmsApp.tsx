@@ -36,6 +36,7 @@ import {
   handleEditorDelete,
 } from './editor-deletion';
 import { KnowledgeFinance } from './FinanceBlock';
+import { changedFrontmatter } from './frontmatter-changes';
 import { HistoryPanel } from './HistoryPanel';
 import { ImageBlock } from './ImageBlock';
 import { ImageGallery } from './ImageGallery';
@@ -749,6 +750,13 @@ export function CmsApp() {
   workspaceIdRef.current = workspaceId;
   const activeRef = useRef(false);
   const selectionRequestRef = useRef(0);
+  /** The form as last read from or written to the file; saves send only changes. */
+  const savedFormRef = useRef<FormState | null>(null);
+  const loadForm = (post: PostDetail) => {
+    const loaded = getFormState(post);
+    savedFormRef.current = loaded;
+    setForm(loaded);
+  };
   const drafts = useMemo(() => browserDraftStore(), []);
   const draftSessionId = useMemo(() => draftSession(sessionStorage), []);
   /** Draft identity of the open page: its ID, or `new:<id>` before the first save. */
@@ -1023,7 +1031,7 @@ export function CmsApp() {
       );
       if (selectedPath === payload.post.path) {
         revisionRef.current = payload.post.revision;
-        setForm(getFormState(payload.post));
+        loadForm(payload.post);
       }
       await loadPosts();
       setSort('manual');
@@ -1202,7 +1210,7 @@ export function CmsApp() {
     revisionRef.current = post.revision;
     setConflict(false);
     setSelectedPath(post.path);
-    setForm(getFormState(post));
+    loadForm(post);
     visualInvalid.current = false;
     setSyntaxError('');
     setMarkdown(post.markdown);
@@ -1404,7 +1412,7 @@ export function CmsApp() {
         }
       );
       revisionRef.current = result.post.revision;
-      setForm(getFormState(result.post));
+      loadForm(result.post);
       setWorkspaceId(result.post.workspaceId);
       localStorage.setItem('notes-workspace', result.post.workspaceId);
       writeEntry(
@@ -1438,6 +1446,7 @@ export function CmsApp() {
     activeRef.current = true;
     revisionRef.current = undefined;
     draftPageRef.current = `new:${uniqueId()}`;
+    savedFormRef.current = null;
     setDraftOffer(null);
     setDraftNotice('');
     sessionStorage.removeItem('cms-recovery');
@@ -1501,12 +1510,19 @@ export function CmsApp() {
           body: JSON.stringify({
             path,
             revision: revisionRef.current,
-            frontmatter: buildFrontmatter(snapshot.form),
+            // Untouched fields keep the file's own formatting.
+            frontmatter: changedFrontmatter(
+              buildFrontmatter(snapshot.form),
+              savedFormRef.current && snapshot.selectedPath
+                ? buildFrontmatter(savedFormRef.current)
+                : null
+            ),
             markdown: snapshot.markdown,
           }),
         }
       );
       revisionRef.current = payload.post.revision;
+      savedFormRef.current = snapshot.form;
       setSelectedPath(payload.post.path);
       const savedDraft = draftKey(draftPageRef.current, draftSessionId);
       draftPageRef.current = payload.post.id;
@@ -1701,6 +1717,7 @@ export function CmsApp() {
     selectionRequestRef.current++;
     revisionRef.current = undefined;
     draftPageRef.current = draft.page;
+    savedFormRef.current = null;
     setSelectedPath('');
     setPreviewUrl('');
     setRecentUploads([]);
@@ -4115,7 +4132,7 @@ export function CmsApp() {
                         }
                       );
                       revisionRef.current = payload.post.revision;
-                      setForm(getFormState(payload.post));
+                      loadForm(payload.post);
                       await loadPosts();
                       setStatus(
                         action === 'restore'
