@@ -6,7 +6,12 @@ import { createAiService } from './ai-service.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createFinanceApi } from './finance-api.mjs';
 import { retitleLinks } from './link-titles.mjs';
-import { titleFileName, validWorkspaceId } from './note-paths.mjs';
+import { createNoteHistory } from './note-history.mjs';
+import {
+  stringifyNote,
+  titleFileName,
+  validWorkspaceId,
+} from './note-paths.mjs';
 import { backlinks } from './page-backlinks.mjs';
 import { createPublicationStore, pageLinks } from './publication-store.mjs';
 import { createTwitterService } from './twitter-service.mjs';
@@ -24,6 +29,19 @@ export function createWorkspaceApi({
   renderPreview,
 } = {}) {
   const BLOG_DIR = path.resolve(root);
+  // Private checkpoints next to pages/, ignored by Git and the public build.
+  const history = createNoteHistory(
+    path.join(path.dirname(BLOG_DIR), 'history'),
+    process.env.NOTES_HISTORY_WINDOW_MS
+      ? { windowMs: Number(process.env.NOTES_HISTORY_WINDOW_MS) }
+      : {}
+  );
+  const checkpoint = (page, options) =>
+    history.checkpoint(
+      page.id,
+      stringifyNote(page.markdown, page.frontmatter),
+      options
+    );
   const SUPPORTED_EXTENSIONS = new Set(['.md', '.mdx']);
   const SUPPORTED_IMAGE_TYPES = new Map([
     ['image/png', '.png'],
@@ -212,6 +230,7 @@ export function createWorkspaceApi({
       );
       if (next === null) continue;
       try {
+        await checkpoint(page);
         await store.save({
           path: page.path,
           revision: page.revision,
@@ -230,6 +249,7 @@ export function createWorkspaceApi({
     await workspaces.require(
       payload.frontmatter?.workspaceId ?? previous?.workspaceId ?? 'personal'
     );
+    if (previous) await checkpoint(previous);
     const saved = await store.save(payload);
     const oldTitle =
       typeof previous?.frontmatter.title === 'string'
@@ -436,6 +456,43 @@ export function createWorkspaceApi({
         const payload = JSON.parse(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
         sendJson(res, 200, { post: detail(await store.transfer(payload)) });
+        return;
+      }
+      if (url.pathname === '/api/cms/history' && req.method === 'GET') {
+        const page = await store.read(url.searchParams.get('path'));
+        sendJson(res, 200, { versions: await history.list(page.id) });
+        return;
+      }
+      if (url.pathname === '/api/cms/history/version' && req.method === 'GET') {
+        const page = await store.read(url.searchParams.get('path'));
+        sendJson(res, 200, {
+          version: await history.read(page.id, url.searchParams.get('id')),
+        });
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/history/restore' &&
+        req.method === 'POST'
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        const page = await store.read(payload.path);
+        if (page.revision !== payload.revision)
+          throw new ContentError('Note changed. Reload before restoring.', 409);
+        const version = await history.read(page.id, payload.id);
+        // The current text is kept as a checkpoint, so restoring is undoable.
+        await checkpoint(page, { force: true });
+        const title =
+          typeof version.frontmatter.title === 'string'
+            ? version.frontmatter.title
+            : page.frontmatter.title;
+        const saved = await store.save({
+          path: page.path,
+          revision: page.revision,
+          frontmatter: { title },
+          markdown: version.markdown,
+        });
+        await followRename(saved, String(page.frontmatter.title ?? ''));
+        sendJson(res, 200, { post: detail(saved) });
         return;
       }
       if (url.pathname === '/api/cms/backlinks' && req.method === 'GET') {
