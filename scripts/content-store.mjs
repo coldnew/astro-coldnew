@@ -1,3 +1,9 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { ContentError } from './content-errors.mjs';
+import { createWorkspaceContentStore } from './workspace-content-store.mjs';
+
+export { ContentError } from './content-errors.mjs';
+
 import { createHash, randomUUID } from 'node:crypto';
 import {
   link,
@@ -19,12 +25,6 @@ import {
   positionBetween,
 } from './page-position.mjs';
 
-export class ContentError extends Error {
-  constructor(message, status = 400) {
-    super(message);
-    this.status = status;
-  }
-}
 const revision = (raw) => createHash('sha256').update(raw).digest('hex');
 const slugify = (value) =>
   String(value)
@@ -34,8 +34,32 @@ const slugify = (value) =>
     .replace(/\s+/g, '-')
     .replace(/^\.+/, '') || 'untitled';
 
-export function createContentStore(root) {
+export function createContentStore(root, { workspaceLayout } = {}) {
   root = path.resolve(root);
+  if (
+    workspaceLayout === undefined &&
+    existsSync(path.join(root, '.layout.json'))
+  ) {
+    let layout;
+    try {
+      layout = JSON.parse(
+        readFileSync(path.join(root, '.layout.json'), 'utf8')
+      );
+    } catch {
+      throw new ContentError(
+        '筆記目錄設定損壞，請從 Git 還原 .layout.json',
+        409
+      );
+    }
+    if (layout.version !== 1 || layout.layout !== 'workspace-title')
+      throw new ContentError('不支援的筆記目錄設定', 409);
+    workspaceLayout = true;
+  }
+  if (workspaceLayout)
+    return createWorkspaceContentStore(
+      root,
+      createContentStore(root, { workspaceLayout: false })
+    );
   let writes = Promise.resolve();
   const serial = (operation) => {
     const result = writes.then(operation);

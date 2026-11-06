@@ -1,0 +1,118 @@
+import path from 'node:path';
+import remarkGfm from 'remark-gfm';
+import remarkMdx from 'remark-mdx';
+import remarkParse from 'remark-parse';
+import { unified } from 'unified';
+
+const md = unified().use(remarkParse).use(remarkGfm);
+const mdx = unified().use(remarkParse).use(remarkGfm).use(remarkMdx);
+export function localReference(value, notePath) {
+  if (typeof value !== 'string' || /^(?:[a-z]+:|\/\/|#)/i.test(value))
+    return null;
+  const [file, suffix = ''] = value.split(/(?=[?#])/);
+  let decoded;
+  try {
+    decoded = decodeURIComponent(file);
+  } catch {
+    return null;
+  }
+  const target = decoded.startsWith('/blog/')
+    ? decoded.slice(6)
+    : decoded.startsWith('/')
+      ? null
+      : path.posix.normalize(
+          path.posix.join(path.posix.dirname(notePath), decoded)
+        );
+  if (
+    !target ||
+    target.startsWith('../') ||
+    target === '..' ||
+    target.includes('\\') ||
+    target.includes('\0')
+  )
+    return null;
+  return { target, suffix };
+}
+export function noteReferences(
+  source,
+  format = 'mdx',
+  rewrite = (value) => value
+) {
+  const references = [],
+    patches = [];
+  const replace = (value, start, end, quote) => {
+    references.push(value);
+    const next = rewrite(value);
+    if (next === value || typeof next !== 'string') return;
+    const escaped = quote
+      ? next
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(new RegExp(quote, 'g'), quote === '"' ? '&quot;' : '&#39;')
+      : next;
+    patches.push({ start, end, value: escaped });
+  };
+  const walk = (node) => {
+    if (
+      ['image', 'link', 'definition'].includes(node.type) &&
+      typeof node.url === 'string'
+    ) {
+      const start = node.position.start.offset,
+        raw = source.slice(start, node.position.end.offset);
+      let cursor =
+        node.type === 'definition'
+          ? raw.indexOf(']:') + 2
+          : raw.lastIndexOf('](') + 2;
+      if (cursor >= 2) {
+        while (/\s/.test(raw[cursor] || '') && cursor < raw.length) cursor++;
+        let end = cursor;
+        if (raw[cursor] === '<') {
+          cursor++;
+          end = raw.indexOf('>', cursor);
+        } else {
+          let depth = 0;
+          while (end < raw.length) {
+            const char = raw[end];
+            if (char === '\\') {
+              end += 2;
+              continue;
+            }
+            if (char === '(') depth++;
+            if (char === ')') {
+              if (depth === 0) break;
+              depth--;
+            }
+            if (/\s/.test(char) && depth === 0) break;
+            end++;
+          }
+        }
+        if (end >= cursor) replace(node.url, start + cursor, start + end);
+      } else references.push(node.url);
+    }
+    for (const attribute of node.attributes || [])
+      if (
+        ['src', 'href', 'poster', 'avatar'].includes(attribute.name) &&
+        typeof attribute.value === 'string'
+      ) {
+        const start = attribute.position.start.offset,
+          raw = source.slice(start, attribute.position.end.offset),
+          match = /=\s*(["'])/.exec(raw);
+        if (match) {
+          const at = match.index + match[0].length;
+          replace(
+            attribute.value,
+            start + at,
+            start + raw.length - 1,
+            match[1]
+          );
+        }
+      }
+    for (const child of node.children || []) walk(child);
+  };
+  walk((format === 'md' ? md : mdx).parse(source));
+  let markdown = source;
+  for (const patch of patches.sort((a, b) => b.start - a.start))
+    markdown =
+      markdown.slice(0, patch.start) + patch.value + markdown.slice(patch.end);
+  return { references, markdown };
+}
