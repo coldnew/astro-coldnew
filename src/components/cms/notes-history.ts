@@ -4,6 +4,8 @@ export type NotesMode = 'visual' | 'markdown';
 export type NotesEntry = {
   workspaceId: string;
   path: string;
+  /** A full-page view other than a note, e.g. the Library or a chat. */
+  view?: string;
 };
 
 export type NotesHistoryState = NotesEntry & {
@@ -12,9 +14,10 @@ export type NotesHistoryState = NotesEntry & {
   scrollY?: number;
 };
 
-export function notesUrl({ workspaceId, path }: NotesEntry) {
+export function notesUrl({ workspaceId, path, view }: NotesEntry) {
   const params = new URLSearchParams({ workspace: workspaceId });
   if (path) params.set('path', path);
+  else if (view) params.set('view', view);
   return `/app?${params.toString().replaceAll('+', '%20')}`;
 }
 
@@ -41,13 +44,14 @@ export function readNotesEntry(
       ? (state as Partial<NotesHistoryState>)
       : {};
   const path = params.get('path') ?? '';
+  const view = path ? '' : (params.get('view') ?? '');
   const workspaceId =
     params.get('workspace') ||
     (saved.path === path ? saved.workspaceId : undefined) ||
     fallbackWorkspace;
   const sameEntry = saved.path === path && saved.workspaceId === workspaceId;
   return notesState(
-    { workspaceId, path },
+    { workspaceId, path, ...(view ? { view } : {}) },
     sameEntry
       ? {
           mode:
@@ -61,7 +65,11 @@ export function readNotesEntry(
 }
 
 export function sameNotesEntry(a: NotesEntry, b: NotesEntry) {
-  return a.workspaceId === b.workspaceId && a.path === b.path;
+  return (
+    a.workspaceId === b.workspaceId &&
+    a.path === b.path &&
+    (a.view ?? '') === (b.view ?? '')
+  );
 }
 
 const RECENT_LIMIT = 8;

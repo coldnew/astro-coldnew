@@ -70,3 +70,23 @@ describe('notes history', () => {
     expect(parseOpened('{"w":[1,"a"],"x":"no"}')).toEqual({ w: ['a'] });
   });
 });
+
+describe('full-page views', () => {
+  it('round-trips a view in the URL and distinguishes entries', () => {
+    expect(notesUrl({ workspaceId: 'w', path: '', view: 'library' })).toBe(
+      '/app?workspace=w&view=library'
+    );
+    expect(readNotesEntry('?workspace=w&view=library', null, 'p')).toEqual({
+      notes: 1,
+      workspaceId: 'w',
+      path: '',
+      view: 'library',
+    });
+    expect(
+      sameNotesEntry(
+        { workspaceId: 'w', path: '' },
+        { workspaceId: 'w', path: '', view: 'library' }
+      )
+    ).toBe(false);
+  });
+});
