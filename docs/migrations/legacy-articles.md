@@ -48,3 +48,5 @@ rtk proxy node scripts/migrations/import-legacy-mdx.mjs \
 匯入器只接受 MDX 與來源 inventory，不接受 Org。全部參照驗證通過後才建立內容定址附件，再以 exclusive create 建立文章；中斷可重跑。既有 ID／abbrlink／標題會保留，已匯入文章之後的作者編輯不覆蓋；原始來源雜湊改變時要求人工檢查。實際重跑新增 0 篇，ID、正文與來源清單不變。在其他機器還原這次成果只需 Git 內已提交的 MDX／附件，不需要重新轉換舊來源。
 
 驗收：277 個單元測試、107 篇私人預覽、107 篇精確編輯往返、751 個附件雜湊、Chromium／Firefox RWD 通過；公開建置仍只有原有 34 篇快照、124 個頁面，未公開新匯入文章。原始 114 個來源檔、原有 Blog 文件與發布快照保持不變；其他未提交的工作區、財務及編輯器變更不納入本次遷移提交。
+
+本機 Node 24 服務已更新。ZeroTier 的 Blog 工作區列出 145 篇，其中新增 `hexo-` 來源 107 篇；實際私人預覽、app 與 JS／CSS 均回 HTTP 200。再次核對遷移前的 232 個既有 Blog／publication 檔案，雜湊全數一致；沒有 push 或遠端部署。
