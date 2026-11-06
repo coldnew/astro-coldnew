@@ -102,6 +102,25 @@ export function createAiService(root, { fetchImpl = fetch } = {}) {
       : text(payload.instruction, 4000, '指令');
     const context = test ? '' : text(payload.context, 80000, '筆記內容');
     if (!instruction) throw new ContentError('請填寫指令');
+    const history = test ? [] : (payload.history ?? []);
+    if (!Array.isArray(history) || history.length > 20 || history.length % 2)
+      throw new ContentError('對話紀錄無效或過長，請重新開始');
+    let historySize = 0;
+    const messages = history.map((message, index) => {
+      const role = index % 2 ? 'assistant' : 'user';
+      if (!message || message.role !== role)
+        throw new ContentError('對話紀錄角色無效');
+      const content = text(
+        message.content,
+        role === 'user' ? 4000 : 40000,
+        '對話內容'
+      );
+      if (!content) throw new ContentError('對話內容不得為空');
+      historySize += content.length;
+      return { role, content };
+    });
+    if (historySize + context.length + instruction.length > 120000)
+      throw new ContentError('對話內容過長，請重新開始');
     const timeout = AbortSignal.timeout(settings.timeoutSeconds * 1000);
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
     try {
@@ -122,9 +141,20 @@ export function createAiService(root, { fetchImpl = fetch } = {}) {
           max_completion_tokens: test ? 32 : 4096,
           messages: [
             { role: 'system', content: settings.systemPrompt },
+            ...(messages.length
+              ? [
+                  {
+                    ...messages[0],
+                    content: `${messages[0].content}\n\n<note>\n${context}\n</note>`,
+                  },
+                  ...messages.slice(1),
+                ]
+              : []),
             {
               role: 'user',
-              content: `${instruction}\n\n<note>\n${context}\n</note>`,
+              content: messages.length
+                ? instruction
+                : `${instruction}\n\n<note>\n${context}\n</note>`,
             },
           ],
         }),
