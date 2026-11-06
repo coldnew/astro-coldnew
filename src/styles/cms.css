@@ -1587,3 +1587,19 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
   .cms-quick-switcher [role=option] { padding: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .cms-search-hit { animation: none; background: #fbf3db; } }
+
+/* Backlinks at the end of a page */
+.cms-backlinks { max-width: 720px; margin: 8px auto 48px; padding: 0 54px; box-sizing: border-box; color: #787774; font-size: 14px; }
+.cms-backlinks summary { width: fit-content; padding: 4px 6px; margin-left: -6px; border-radius: 4px; cursor: pointer; }
+.cms-backlinks summary:hover { background: #f1f1ef; }
+.cms-backlinks ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 14px; }
+.cms-backlinks li { display: grid; gap: 4px; border-top: 1px solid #efefed; padding-top: 10px; }
+.cms-backlinks strong { color: #37352f; font-weight: 500; }
+.cms-backlinks small { color: #9b9a97; font-weight: 400; }
+.cms-backlinks button { display: flex; gap: 6px; align-items: flex-start; width: 100%; padding: 6px 8px; border: 0; border-radius: 4px; background: #f7f7f5; color: #57554e; font: inherit; font-size: 13px; line-height: 1.6; text-align: left; cursor: pointer; }
+.cms-backlinks button:hover { background: #f1f1ef; }
+.cms-backlinks button span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cms-backlinks button svg { flex: none; margin-top: 4px; color: #9b9a97; }
+.cms-backlinks p { font-size: 12px; }
+.cms-page-link-menu .cms-slash-search { color: #9b9a97; font-size: 12px; }
+@media (max-width: 640px) { .cms-backlinks { padding: 0 16px; } }
