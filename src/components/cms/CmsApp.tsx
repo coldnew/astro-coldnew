@@ -63,6 +63,7 @@ import {
 import { type PageMove, PageTree } from './PageTree';
 import { PublicationPanel } from './PublicationPanel';
 import { ImageUploadContext, PagePathContext } from './page-context';
+import { QuickSwitcher } from './QuickSwitcher';
 import { ServerSettings } from './ServerSettings';
 import type { SourceEditorHandle } from './source-editor';
 import { KnowledgeVideo } from './VideoBlock';
@@ -535,12 +536,39 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 type SelectOptions = {
   /** push: new navigation, replace: same entry, none: already moved by popstate. */
   history?: 'push' | 'replace' | 'none';
+  /** Scroll to and flash the first occurrence of this text after loading. */
+  reveal?: string;
   confirmed?: boolean;
   mode?: Mode;
   scrollY?: number;
 };
 
 const OPENED_KEY = 'notes-recently-opened';
+
+/** Brings the first visible occurrence of `term` in the visual editor into view. */
+function revealInEditor(term: string) {
+  const needle = term.normalize('NFKC').toLowerCase();
+  let frames = 0;
+  const step = () => {
+    for (const block of document.querySelectorAll<HTMLElement>(
+      '[data-yoopta-block-id]'
+    )) {
+      if (
+        !(block.textContent ?? '')
+          .normalize('NFKC')
+          .toLowerCase()
+          .includes(needle)
+      )
+        continue;
+      block.scrollIntoView({ block: 'center' });
+      block.classList.add('cms-search-hit');
+      window.setTimeout(() => block.classList.remove('cms-search-hit'), 2000);
+      return;
+    }
+    if (frames++ < 60) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 
 /** Waits for the restored page to grow tall enough before scrolling. */
 function restoreScroll(y: number) {
@@ -898,6 +926,56 @@ export function CmsApp() {
     }
   };
 
+  const revealMatch = (term: string, inMode: Mode, source: string) => {
+    if (inMode === 'visual') {
+      revealInEditor(term);
+      return;
+    }
+    const offset = source
+      .normalize('NFKC')
+      .toLowerCase()
+      .indexOf(term.normalize('NFKC').toLowerCase());
+    if (offset >= 0) setSourceJump({ offset });
+  };
+  const [quickOpen, setQuickOpen] = useState(false);
+  const openFromSearch = (page: { path: string }, term?: string) => {
+    setQuickOpen(false);
+    setSidebarOpen(false);
+    if (page.path === selectedPath) {
+      if (term) revealMatch(term, mode, markdown);
+      return;
+    }
+    void selectPost(page.path, { reveal: term }).catch((err) =>
+      setError(err instanceof Error ? err.message : String(err))
+    );
+  };
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey)
+        return;
+      const key = event.key.toLowerCase();
+      if (key !== 'k' && key !== 'p') return;
+      if (document.querySelector('dialog[open]:not(.cms-quick-switcher)'))
+        return;
+      // With text selected in the editor, ⌘K keeps its link meaning.
+      const selection = window.getSelection();
+      if (
+        key === 'k' &&
+        selection &&
+        !selection.isCollapsed &&
+        selection.anchorNode?.parentElement?.closest(
+          '[data-yoopta-block-id], .cm-editor'
+        )
+      )
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      setQuickOpen((open) => !open);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
+
   /** Leaves the current entry with its scroll/mode so Back can return there. */
   const pushEntry = (next: NotesEntry) => {
     const current = displayedEntryRef.current;
@@ -981,7 +1059,8 @@ export function CmsApp() {
     } catch {
       /* Recent pages are a convenience only. */
     }
-    restoreScroll(options.history === 'none' ? (options.scrollY ?? 0) : 0);
+    if (options.reveal) revealMatch(options.reveal, nextMode, post.markdown);
+    else restoreScroll(options.history === 'none' ? (options.scrollY ?? 0) : 0);
     setStatus('所有變更已儲存');
   };
 
@@ -2349,6 +2428,21 @@ export function CmsApp() {
         {serverSettingsOpen && (
           <ServerSettings onClose={() => setServerSettingsOpen(false)} />
         )}
+        {quickOpen && (
+          <QuickSwitcher
+            pages={allPosts}
+            workspaces={workspaces}
+            workspaceId={workspaceId}
+            recentIds={[
+              ...(openedIds[workspaceId] ?? []),
+              ...Object.entries(openedIds)
+                .filter(([id]) => id !== workspaceId)
+                .flatMap(([, ids]) => ids),
+            ]}
+            onOpen={openFromSearch}
+            onClose={() => setQuickOpen(false)}
+          />
+        )}
         <div className="cms-topbar">
           <button
             type="button"
@@ -2384,6 +2478,16 @@ export function CmsApp() {
               }}
             />
           )}
+          <button
+            type="button"
+            className="cms-quick-trigger"
+            aria-label="快速搜尋"
+            title="快速搜尋（⌘K／Ctrl+K）"
+            aria-haspopup="dialog"
+            onClick={() => setQuickOpen(true)}
+          >
+            <Search size={17} aria-hidden="true" />
+          </button>
           <div
             className="cms-topbar-actions"
             hidden={!activeRef.current && !selectedPath}
