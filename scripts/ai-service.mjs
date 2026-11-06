@@ -217,6 +217,59 @@ export function createAiService(
     });
     if (historySize + context.length + instruction.length > 120000)
       throw new ContentError('對話內容過長，請重新開始');
+    const data = await callProvider(
+      settings,
+      {
+        max_completion_tokens: test ? 32 : 4096,
+        messages: [
+          { role: 'system', content: settings.systemPrompt },
+          ...(messages.length
+            ? [
+                {
+                  ...messages[0],
+                  content: `${messages[0].content}\n\n<note>\n${context}\n</note>`,
+                },
+                ...messages.slice(1),
+              ]
+            : []),
+          {
+            role: 'user',
+            content: messages.length
+              ? instruction
+              : `${instruction}\n\n<note>\n${context}\n</note>`,
+          },
+        ],
+      },
+      signal,
+      record
+    );
+    return { text: replyText(data, record) };
+  }
+  /** Checked text of a completion; records success like any provider answer. */
+  function replyText(data, record) {
+    const result = data.choices?.[0]?.message?.content;
+    try {
+      if (typeof result !== 'string' || !result.trim())
+        throw aiError(
+          'AI 未回傳文字，請確認模型支援文字回覆',
+          502,
+          'invalid_response'
+        );
+      if (data.choices[0].finish_reason === 'length' || result.length > 40000)
+        throw aiError(
+          'AI 回覆超過長度限制，請縮小要求後重試',
+          502,
+          'response_too_long'
+        );
+    } catch (error) {
+      record(error.code === 'response_too_long' ? null : error.code);
+      throw error;
+    }
+    record(null);
+    return result.trim();
+  }
+  /** One Chat Completions call with the configured endpoint, key and timeout. */
+  async function callProvider(settings, body, signal, record) {
     const timeout = AbortSignal.timeout(settings.timeoutSeconds * 1000);
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
     try {
@@ -234,25 +287,7 @@ export function createAiService(
           model: settings.model,
           store: false,
           stream: false,
-          max_completion_tokens: test ? 32 : 4096,
-          messages: [
-            { role: 'system', content: settings.systemPrompt },
-            ...(messages.length
-              ? [
-                  {
-                    ...messages[0],
-                    content: `${messages[0].content}\n\n<note>\n${context}\n</note>`,
-                  },
-                  ...messages.slice(1),
-                ]
-              : []),
-            {
-              role: 'user',
-              content: messages.length
-                ? instruction
-                : `${instruction}\n\n<note>\n${context}\n</note>`,
-            },
-          ],
+          ...body,
         }),
       });
       if (!response.ok) {
@@ -272,9 +307,8 @@ export function createAiService(
         }
         chunks.push(value);
       }
-      let data;
       try {
-        data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        return JSON.parse(Buffer.concat(chunks).toString('utf8'));
       } catch {
         throw aiError(
           'AI 服務回覆不是有效的 JSON，請確認 API 網址指向 Chat Completions',
@@ -282,25 +316,10 @@ export function createAiService(
           'invalid_response'
         );
       }
-      const result = data.choices?.[0]?.message?.content;
-      if (typeof result !== 'string' || !result.trim())
-        throw aiError(
-          'AI 未回傳文字，請確認模型支援文字回覆',
-          502,
-          'invalid_response'
-        );
-      if (data.choices[0].finish_reason === 'length' || result.length > 40000)
-        throw aiError(
-          'AI 回覆超過長度限制，請縮小要求後重試',
-          502,
-          'response_too_long'
-        );
-      record(null);
-      return { text: result.trim() };
     } catch (error) {
       if (error instanceof ContentError) {
         // The service answered, so the connection itself worked.
-        record(error.code === 'response_too_long' ? null : error.code);
+        record(error.code);
         throw error;
       }
       if (signal?.aborted) throw aiError('AI 請求已取消', 499, 'cancelled');
@@ -316,5 +335,56 @@ export function createAiService(
       );
     }
   }
-  return { settings: async () => publicSettings(await read()), save, generate };
+  /**
+   * A raw completion for the chat agent: the caller supplies every message
+   * (after the configured system prompt) and optional tool definitions.
+   * Returns the assistant message, which may contain tool_calls.
+   */
+  async function complete({ messages, tools, system }, signal) {
+    const settings = await read();
+    const configuration = configurationState(settings);
+    if (configuration !== 'configured')
+      throw aiError(configurationErrors[configuration], 409, configuration);
+    const settingsRevision = revision(settings);
+    const record = (code) => {
+      lastCheck = {
+        revision: settingsRevision,
+        ok: code === null,
+        code,
+        at: now().toISOString(),
+      };
+    };
+    const data = await callProvider(
+      settings,
+      {
+        max_completion_tokens: 4096,
+        messages: [
+          {
+            role: 'system',
+            content: [settings.systemPrompt, system]
+              .filter(Boolean)
+              .join('\n\n'),
+          },
+          ...messages,
+        ],
+        ...(tools?.length ? { tools, tool_choice: 'auto' } : {}),
+      },
+      signal,
+      record
+    );
+    const message = data.choices?.[0]?.message;
+    if (!message || typeof message !== 'object') {
+      record('invalid_response');
+      throw aiError('AI 服務回覆格式不符', 502, 'invalid_response');
+    }
+    if (!message.tool_calls?.length) replyText(data, record);
+    else record(null);
+    return message;
+  }
+  return {
+    settings: async () => publicSettings(await read()),
+    save,
+    generate,
+    complete,
+  };
 }
