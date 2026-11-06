@@ -188,7 +188,8 @@ export async function importLegacyMdx({
         );
       const bytes = await readFile(file);
       const digest = hash(bytes);
-      const target = `blog/legacy-assets/${digest}${path.extname(file).toLowerCase()}`;
+      const extension = path.extname(file).toLowerCase() || '.bin';
+      const target = `blog/legacy-assets/${digest}${extension}`;
       assets.set(target, { file, digest, bytes: bytes.length });
       captured.push({
         source: path.relative(assetsRoot, file),
@@ -196,10 +197,7 @@ export async function importLegacyMdx({
         sha256: digest,
         bytes: bytes.length,
       });
-      rewrites.set(
-        reference,
-        `legacy-assets/${digest}${path.extname(file).toLowerCase()}${match[2]}`
-      );
+      rewrites.set(reference, `legacy-assets/${digest}${extension}${match[2]}`);
     }
     const markdown = noteReferences(
       plan.parsed.content,

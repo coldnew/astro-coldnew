@@ -22,7 +22,7 @@ const parser = unified()
   .use(remarkMdx)
   .use(remarkStringify);
 const extensions = new Set(
-  '.png .jpg .jpeg .gif .svg .webp .avif .ico .mp4 .webm .ogv .mov .mp3 .wav .oga .m4a .pdf .zip .tar .gz .fzz .woff .woff2 .ttf .otf .eot'.split(
+  '.png .jpg .jpeg .gif .svg .webp .avif .ico .mp4 .webm .ogv .mov .mp3 .wav .oga .m4a .pdf .zip .tar .gz .fzz .woff .woff2 .ttf .otf .eot .py .sh .pcd .ini .patch .h .bin'.split(
     ' '
   )
 );
