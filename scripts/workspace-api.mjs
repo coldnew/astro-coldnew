@@ -5,6 +5,7 @@ import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createFinanceApi } from './finance-api.mjs';
+import { retitleLinks } from './link-titles.mjs';
 import { titleFileName, validWorkspaceId } from './note-paths.mjs';
 import { backlinks } from './page-backlinks.mjs';
 import { createPublicationStore, pageLinks } from './publication-store.mjs';
@@ -191,12 +192,53 @@ export function createWorkspaceApi({
   const readPost = async (value) => detail(await store.read(value));
   // Parsed page links by page id and revision; rebuilt lazily after edits.
   const backlinkCache = new Map();
+  /**
+   * After a rename, links whose text is still the old title follow it, like
+   * Notion mentions. Each page is saved with its own revision; a page edited
+   * meanwhile is skipped rather than overwritten.
+   */
+  const followRename = async (saved, oldTitle) => {
+    const newTitle = String(saved.frontmatter.title ?? '');
+    if (!oldTitle || !newTitle || oldTitle === newTitle) return 0;
+    let updated = 0;
+    for (const page of await store.list()) {
+      if (page.id === saved.id || page.deletedAt) continue;
+      const next = retitleLinks(
+        page.markdown,
+        page.path.endsWith('.md') ? 'md' : 'mdx',
+        saved.id,
+        oldTitle,
+        newTitle
+      );
+      if (next === null) continue;
+      try {
+        await store.save({
+          path: page.path,
+          revision: page.revision,
+          frontmatter: {},
+          markdown: next,
+        });
+        updated++;
+      } catch (error) {
+        if (error?.status !== 409) throw error;
+      }
+    }
+    return updated;
+  };
   const savePost = async (payload) => {
     const previous = payload.revision ? await store.read(payload.path) : null;
     await workspaces.require(
       payload.frontmatter?.workspaceId ?? previous?.workspaceId ?? 'personal'
     );
-    return detail(await store.save(payload));
+    const saved = await store.save(payload);
+    const oldTitle =
+      typeof previous?.frontmatter.title === 'string'
+        ? previous.frontmatter.title
+        : '';
+    return {
+      ...detail(saved),
+      retitledLinks: await followRename(saved, oldTitle),
+    };
   };
 
   async function fileExists(filePath) {
