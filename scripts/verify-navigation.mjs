@@ -4,11 +4,12 @@ import { chromium } from 'playwright';
 import { isPublicFile } from './content-policy.mjs';
 import { createContentStore } from './content-store.mjs';
 import { startStaticPreview } from './static-preview.mjs';
+import { generatedContentDir } from './workspace-paths.mjs';
 
 const preview = await startStaticPreview();
 let browser;
 try {
-  const root = path.resolve('src/content/blog');
+  const root = path.join(generatedContentDir(), 'blog');
   const all = await createContentStore(root).list();
   const publicPosts = all.filter(
     (post) =>

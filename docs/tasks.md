@@ -732,4 +732,6 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] P1 以舊站 DATE／UPDATED 比對 114 篇文章，保留台北時區與未知 frontmatter；無舊站來源保留現值，缺日期用原始檔最早 Git 日期並記錄來源。
 - [x] P2 檢查全部非刪除 Blog 文章的附件、頁面連結與日期，透過 publication store 發布，保留現有 URL／舊 alias，不發布個人工作區。
-- [ ] P3 驗證所有公開文章、日期／更新日期、轉址、靜態建置與瀏覽器，確認可重跑，逐步 commit。
+- [x] P3 驗證所有公開文章、日期／更新日期、轉址、靜態建置與瀏覽器，確認可重跑，逐步 commit。
+
+- P1–P3：以舊站檔案雜湊核對 114 篇 DATE／UPDATED（UTC+08:00），32 篇沒有 UPDATED 保持缺省；恢復 GPIO 完整時間、校正 7 篇更新欄位，MCP 缺日期以原始檔最早 Git author date 2026-08-12T12:00:57+08:00 補齊並註明依據。全部 145 篇 active blog MDX 設為公開並經 publication store 發布，新增 111 篇、更新 20 份原有快照，共 131 份新快照／829 公開附件；34 個既有 URL 與 exportPath 原樣保留。逐字核對正文及未知 frontmatter，個人工作區未發布。隔離資料先驗證全量輸出，修正新啟用的 newLISP 靜態載入、C/C++ 標籤路由與重複 alias，發布後重跑為零 MDX／快照修改。302 單元測試、Astro check（0 errors）、lint（0 errors）、build（558 靜態頁）、145 篇日期／快照／HTML／附件檢查、Chromium／Firefox 日期／轉址／RWD 與 verify:release 通過（含 157 導覽連結、搜尋、TOC、圖組）。詳見 docs/migrations/blog-publication.md；只發布及建置，未執行 GitHub Pages deploy／push。

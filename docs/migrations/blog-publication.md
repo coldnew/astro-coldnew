@@ -1,0 +1,38 @@
+# 舊站日期與完整 Blog 發布
+
+本次發布範圍是 `workspaceId: blog` 且未刪除的全部 **145 篇**筆記，包含已匯入的舊文章及本專案原有文章。個人工作區與垃圾桶不在範圍內。發布代表建立可追溯的公開快照，並建置靜態輸出；沒有執行 GitHub Pages 部署／推送。
+
+## 日期依據
+
+- 114 篇有舊站來源：直接讀取 `coldnew.github.io/source/_posts` 的 `#+DATE`／`#+UPDATED`，並以匯入紀錄的 SHA-256 確認來源未變。時間按 `Asia/Taipei`（UTC+08:00）換成完整 ISO instant，不使用檔案 mtime 或本次遷移時間。
+- 其中 32 篇原本沒有 `UPDATED`，保留沒有更新日期的狀態；建立與更新時間相同時，前台維持既有規則，只顯示建立日期。
+- 原有日期大部分已正確。GPIO 文章的日期曾被編輯表單截成只有日期，本次恢復到完整時間；7 篇校正更新日期欄位，清除會蓋過正確 `updated` 的 `updatedDate`。
+- 沒有舊站來源的文章保留原有日期。唯一沒有日期的 MCP 筆記，使用原始 `src/content/blog/Connecting-C++-Tools-to-AI-Agents-Using-the-Model-Context-Protocol.mdx` 最早 Git author date：`2026-08-12T12:00:57+08:00`。這是 Git 首次收錄時間，不聲稱為作者精確撰寫時間，也不以遷移 commit 當更新日期。
+
+原始修正計畫與前後 SHA-256 見 [blog-publication.json](./blog-publication.json)，發布結果見 [blog-publication-result.json](./blog-publication-result.json)。MDX 正文逐字保留，只改指定頂層日期欄位及 `published: true`；其他 frontmatter、ID、標題、檔案路徑與附件不改。
+
+## 發布流程
+
+```sh
+rtk proxy node scripts/migrations/publish-blog.mjs
+rtk proxy node scripts/migrations/publish-blog.mjs --apply
+rtk proxy node scripts/migrations/publish-blog.mjs --apply --publish
+rtk npm run build
+rtk proxy node scripts/migrations/verify-blog-publication.mjs
+rtk npm run verify:release
+```
+
+第一行預檢；`--apply` 才修改 MDX，`--publish` 額外透過既有 publication store 建立快照。腳本會先檢查所有附件、頁面連結、日期與 URL 衝突，再寫入；保留修正當時已儲存的正文，遇到讀取後的並行修改會停止。頁面連結允許指向同批預定公開的文章，個人筆記連結不會因此取得發布權限。
+
+公開資料在 `publications/blog/`（Git 索引），`.generated/content` 與 `dist/` 為可重新產生的輸出。保留 34 個既有公開 URL，新增 111 篇；20 個既有快照因最新正文或 metadata 改動而更新，合計 131 個新快照。829 份公開附件納入輸出。再次執行為 **0 個 MDX 變更、0 個發布更新**。
+
+## 完整文章啟用時修正的問題
+
+- Astro 設定載入器結束後，newLISP grammar 的動態 import 不能再透過其 Vite runner 執行：伺服器改用靜態載入底層 Lisp grammar，仍與編輯器共用 newLISP 規則。
+- `C/C++` 標籤含 `/`：標籤路由改為 catch-all，連結逐段編碼，保留標籤原文。
+- 相同文章中多個舊 alias 正規化後重複：去重，跨文章衝突仍報錯。既有 `/blog/<alias>/` 轉址維持可用。
+- 靜態隱私／導覽驗證改以實際發布清單與 generated content 判斷，不再把 `src/content/blog` 的歷史 `published: false` 當成新快照的權限。
+
+## 驗證
+
+`verify-blog-publication.mjs` 核對全部 145 篇的工作區、公開快照與靜態 HTML 日期，114 篇舊日期依據、829 份附件、沒有個人筆記被發布；Chromium／Firefox 檢查建立／更新日期、舊轉址、斜線標籤與 390／1440px。另執行單元測試、Astro check、lint、靜態建置與完整 release 驗證。

@@ -22,7 +22,7 @@ export async function getStaticPaths() {
     };
   }> = [];
 
-  const occupied = new Map(posts.map(post => [post.id, post.id]));
+  const occupied = new Map(posts.map((post) => [post.id, post.id]));
   for (const post of posts) {
     if (post.data.published === false && !isDev) continue;
 
