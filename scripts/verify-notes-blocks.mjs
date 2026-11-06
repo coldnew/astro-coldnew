@@ -178,6 +178,49 @@ try {
     await page.keyboard.press('ControlOrMeta+Shift+ArrowDown');
     await until((md) => md.startsWith('Convert'));
 
+    // 182: /子頁面 creates a child MDX page and links it where the command was typed.
+    await caretAtEnd('Convert');
+    await page.keyboard.type(' see /subpage', { delay: 40 });
+    await page
+      .locator('.cms-slash-menu')
+      .filter({ hasText: '子頁面' })
+      .waitFor();
+    await page.keyboard.press('Enter');
+    const subForm = page.getByRole('form', { name: '建立子頁面' });
+    const subTitle = subForm.getByRole('textbox', { name: '子頁面標題' });
+    await subTitle.waitFor();
+    assert(await subTitle.evaluate((el) => el === document.activeElement));
+    await subTitle.fill('Meeting notes');
+    await page.keyboard.press('Enter');
+    const withLink = await until((md) =>
+      /\[Meeting notes\]\(page:[^)]+\)/.test(md)
+    );
+    assert(!withLink.includes('/subpage'), withLink);
+    const childId = /\[Meeting notes\]\(page:([^)]+)\)/.exec(withLink)[1];
+    const child = (await api('pages')).posts.find(
+      (post) => post.id === childId
+    );
+    assert.equal(child.title, 'Meeting notes');
+    assert.equal(child.parentId, note.id);
+    assert.equal(child.workspaceId, workspace);
+    await page
+      .getByRole('navigation', { name: '筆記頁面' })
+      .getByRole('button', { name: 'Meeting notes', exact: true })
+      .waitFor();
+    // Escape keeps the typed command text and creates nothing.
+    const before = (await api('pages')).posts.length;
+    await page.keyboard.type(' /subpage', { delay: 40 });
+    await page
+      .locator('.cms-slash-menu')
+      .filter({ hasText: '子頁面' })
+      .waitFor();
+    await page.keyboard.press('Enter');
+    await subTitle.waitFor();
+    await page.keyboard.press('Escape');
+    await subForm.waitFor({ state: 'detached' });
+    await delay(500);
+    assert.equal((await api('pages')).posts.length, before);
+
     // Undo restores the duplicate removal step by step.
     assert.deepEqual(errors, []);
     await mkdir('agent-screenshots', { recursive: true });
@@ -190,7 +233,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: turn into (heading/todo/callout/text/code) with marks and links, ⌘/, inline and block Markdown shortcuts, ⌘D and ⌘⇧↑↓ passed.`
+      `${name}: turn into (heading/todo/callout/text/code) with marks and links, ⌘/, inline and block Markdown shortcuts, ⌘D and ⌘⇧↑↓, /子頁面 create and cancel passed.`
     );
   }
 } catch (error) {

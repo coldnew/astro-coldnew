@@ -666,7 +666,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 179 右鍵「轉換成」區塊類型，`/` 選單加入 Callout、Mermaid。
 - [x] 180 補 `---`、` ``` ` 與行內粗體／斜體／程式碼／刪除線的 Markdown 快捷輸入。
 - [x] 181 ⌘D 複製區塊、⌘⇧↑／↓ 移動區塊。
-- [ ] 182 `/頁面` 建立子頁面並在游標處插入連結。
+- [x] 182 `/頁面` 建立子頁面並在游標處插入連結。
 - [ ] 183 頁面 emoji 圖示與封面（frontmatter `icon`、`cover`），顯示於標題、側欄、搜尋。
 - [ ] 184 切換清單（`<details>`）視覺編輯。
 
@@ -674,4 +674,5 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 180：輸入閉合標記時自動套用行內格式：`**粗體**`、`*斜體*`、`` `程式碼` ``、`~~刪除線~~`，標記刪除、內文套用格式、游標移到後方且後續輸入不延續格式；內容前後不可為空白，`2*3*4`、`a * b *`、單一 `*` 接在英數字後等不觸發，行內程式碼內不觸發。段落只有 `---`／`***` 時轉為分隔線並在下方建立新段落，` ``` ` 轉為程式碼區塊。
 - 181：⌘D／Ctrl+D 複製目前區塊，⌘⇧↑／↓ 上下移動區塊並保留焦點。同時修正 MDX adapter：區塊移到最前面時沿用原位置的空行前綴，使檔案以空行開頭；現在非原本首個區塊移到開頭時不加前綴，原本的首區塊仍保留原始前綴以維持逐字往返。
 - 179–181 驗收：新增 block-convert（九種類型轉換後 MDX 保留粗體與連結、Callout 多段、圍欄長度、可轉換類型）、markdown-shortcuts（四種行內格式、中文、不應觸發的案例、區塊標記）與 adapter 重排不產生開頭空行的單元測試，258 個單元測試通過；新增 verify:blocks 並接入 verify:notes，Chromium／Firefox 驗證右鍵與 ⌘/ 轉換標題／待辦／Callout／文字／程式碼後 MDX 正確且程式碼編輯器立即出現、行內與區塊 Markdown 快捷、分隔線後繼續輸入、⌘D 與 ⌘⇧↑↓；已檢視轉換選單截圖。CMS、格式、右鍵、清單、刪除、頁面連結、AI、Twitter、草稿、原始碼、圖片（更新為中文選單文字）、圖片並排、影片、財務與 history 回歸通過；notes:build、Astro check 0 errors／0 warnings，lint 維持既有 11 warnings／7 infos。
+- 182：`/` 選單新增「子頁面」。選擇後在游標處出現標題欄位（Esc 或取消會保留原本輸入的指令文字並把游標還給編輯器）；Enter 建立新的 MDX 筆記，frontmatter 帶目前工作區、`parentId` 為目前頁面、順序排在既有子頁之後，接著把 `/指令` 文字換成行內 `[標題](page:ID)` 並把游標放回連結後方，頁面樹立即出現在父頁下。目前頁面尚未儲存時拒絕並說明。驗收：verify:blocks 新增子頁面建立（MDX 連結、無殘留指令、子頁標題／parentId／工作區、頁面樹）與取消不建立檔案，雙瀏覽器通過；CMS、頁面連結與圖片回歸通過。
 
