@@ -6,6 +6,7 @@ import { createAiService } from './ai-service.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createFinanceApi } from './finance-api.mjs';
 import { titleFileName, validWorkspaceId } from './note-paths.mjs';
+import { backlinks } from './page-backlinks.mjs';
 import { createPublicationStore, pageLinks } from './publication-store.mjs';
 import { createTwitterService } from './twitter-service.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
@@ -188,6 +189,8 @@ export function createWorkspaceApi({
     }));
   };
   const readPost = async (value) => detail(await store.read(value));
+  // Parsed page links by page id and revision; rebuilt lazily after edits.
+  const backlinkCache = new Map();
   const savePost = async (payload) => {
     const previous = payload.revision ? await store.read(payload.path) : null;
     await workspaces.require(
@@ -391,6 +394,15 @@ export function createWorkspaceApi({
         const payload = JSON.parse(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
         sendJson(res, 200, { post: detail(await store.transfer(payload)) });
+        return;
+      }
+      if (url.pathname === '/api/cms/backlinks' && req.method === 'GET') {
+        const page = await store.read(url.searchParams.get('path'));
+        sendJson(
+          res,
+          200,
+          backlinks(page.id, await store.list(), backlinkCache)
+        );
         return;
       }
       if (url.pathname === '/api/cms/publication' && req.method === 'GET') {
