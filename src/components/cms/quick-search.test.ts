@@ -83,6 +83,12 @@ describe('searchPages', () => {
     expect(searchPages(pages, '   ')).toEqual([]);
   });
 
+  it('can match titles only for link pickers', () => {
+    expect(
+      searchPages(pages, 'rust', { titleOnly: true }).map((r) => r.page.id)
+    ).toEqual(['c', 'a']);
+  });
+
   it('prefers the current workspace among equal matches', () => {
     const shared = [
       page('x', 'Rust', '', {

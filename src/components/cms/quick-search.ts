@@ -80,7 +80,14 @@ export function searchPages<T extends SearchablePage>(
     includeCode = false,
     limit = 50,
     preferWorkspace,
-  }: { includeCode?: boolean; limit?: number; preferWorkspace?: string } = {}
+    titleOnly = false,
+  }: {
+    includeCode?: boolean;
+    limit?: number;
+    preferWorkspace?: string;
+    /** Link pickers match page names, not every page that mentions them. */
+    titleOnly?: boolean;
+  } = {}
 ): SearchResult<T>[] {
   const terms = searchTerms(query);
   if (!terms.length) return [];
@@ -104,7 +111,10 @@ export function searchPages<T extends SearchablePage>(
     let matched = true;
     for (const term of terms) {
       if (title.includes(term)) score += 50;
-      else if (meta.includes(term)) score += 20;
+      else if (titleOnly) {
+        matched = false;
+        break;
+      } else if (meta.includes(term)) score += 20;
       else if (inBody(term)) {
         score += 5;
         firstBodyTerm ??= term;

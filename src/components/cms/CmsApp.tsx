@@ -60,10 +60,13 @@ import {
   rememberOpened,
   sameNotesEntry,
 } from './notes-history';
+import { PageBacklinks } from './PageBacklinks';
 import { type PageMove, PageTree } from './PageTree';
 import { PublicationPanel } from './PublicationPanel';
 import { ImageUploadContext, PagePathContext } from './page-context';
+import { findLinkTrigger, opensLinkTrigger } from './page-link-trigger';
 import { QuickSwitcher } from './QuickSwitcher';
+import { breadcrumb, searchPages } from './quick-search';
 import { ServerSettings } from './ServerSettings';
 import type { SourceEditorHandle } from './source-editor';
 import { KnowledgeVideo } from './VideoBlock';
@@ -118,6 +121,8 @@ import {
 import {
   Editor as SlateEditor,
   Node as SlateNode,
+  Range as SlateRange,
+  Text as SlateText,
   Transforms as SlateTransforms,
 } from 'slate';
 
@@ -700,6 +705,23 @@ export function CmsApp() {
   const [filter, setFilter] = useState<FilterMode>('all');
   const [sort, setSort] = useState<SortMode>('manual');
   const slashBlockRef = useRef<string | null>(null);
+  const [pageLinkMenu, setPageLinkMenu] = useState<{
+    blockId: string;
+    path: number[];
+    start: number;
+    query: string;
+    selected: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  // Handlers registered with Yoopta may be older closures; read the live menu here.
+  const pageLinkMenuRef = useRef(pageLinkMenu);
+  pageLinkMenuRef.current = pageLinkMenu;
+  // When a bracket was last typed, and the trigger the user dismissed with Esc.
+  const bracketTypedAt = useRef(0);
+  const dismissedLink = useRef('');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Only page switches close the link picker.
+  useEffect(() => setPageLinkMenu(null), [selectedPath, mode]);
   const [yooptaSlash, setYooptaSlash] = useState<YooptaSlashState>({
     open: false,
     search: '',
@@ -764,6 +786,34 @@ export function CmsApp() {
     return page ? [page] : [];
   });
   const stats = useMemo(() => getMarkdownStats(markdown), [markdown]);
+  const pageLinkQuery = pageLinkMenu?.query;
+  const pageLinkResults = useMemo(() => {
+    if (pageLinkQuery === undefined) return [];
+    const candidates = allPosts.filter(
+      (post) => !post.deletedAt && post.path !== selectedPath
+    );
+    if (pageLinkQuery.trim())
+      return searchPages(candidates, pageLinkQuery, {
+        preferWorkspace: workspaceId,
+        limit: 8,
+        titleOnly: true,
+      }).map((result) => result.page);
+    const recent = (openedIds[workspaceId] ?? []).flatMap((id) =>
+      candidates.filter((post) => post.id === id)
+    );
+    const rest = candidates
+      .filter(
+        (post) => post.workspaceId === workspaceId && !recent.includes(post)
+      )
+      .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
+    return [...recent, ...rest].slice(0, 8);
+  }, [pageLinkQuery, allPosts, selectedPath, workspaceId, openedIds]);
+  const backlinkKey = useMemo(
+    () => allPosts.map((post) => post.revision).join(),
+    [allPosts]
+  );
+  const workspaceLabel = (id: string) =>
+    workspaces.find((item) => item.id === id)?.name ?? id;
   const canSave =
     dirty &&
     !syntaxError &&
@@ -1672,6 +1722,103 @@ export function CmsApp() {
     [closeYooptaSlash, editor]
   );
 
+  /** Text before the caret in the focused leaf, if the caret is in plain prose. */
+  const caretLeaf = (blockId: string) => {
+    const slate = editor.blockEditorsMap[blockId];
+    const selection = slate?.selection;
+    if (!slate || !selection || !SlateRange.isCollapsed(selection)) return null;
+    const leaf = SlateNode.get(slate, selection.anchor.path);
+    // Inline code keeps literal brackets.
+    if (!SlateText.isText(leaf) || (leaf as { code?: boolean }).code)
+      return null;
+    return {
+      path: selection.anchor.path,
+      offset: selection.anchor.offset,
+      before: leaf.text.slice(0, selection.anchor.offset),
+    };
+  };
+  const setLinkMenu = (next: typeof pageLinkMenu) => {
+    pageLinkMenuRef.current = next;
+    setPageLinkMenu(next);
+  };
+  const syncPageLinkMenu = (opening: boolean) => {
+    const pageLinkMenu = pageLinkMenuRef.current;
+    const anchor = window.getSelection()?.anchorNode;
+    const blockId =
+      pageLinkMenu?.blockId ??
+      (anchor instanceof Element
+        ? anchor
+        : anchor?.parentElement
+      )?.closest<HTMLElement>('[data-yoopta-block-id]')?.dataset.yooptaBlockId;
+    const caret = blockId ? caretLeaf(blockId) : null;
+    if (!blockId || !caret) {
+      if (pageLinkMenu) setLinkMenu(null);
+      return;
+    }
+    const trigger = findLinkTrigger(caret.before);
+    const key = trigger
+      ? `${blockId}:${caret.path.join()}:${trigger.start}`
+      : '';
+    if (
+      !pageLinkMenu &&
+      !(
+        opening &&
+        trigger &&
+        key !== dismissedLink.current &&
+        (opensLinkTrigger(caret.before) ||
+          Date.now() - bracketTypedAt.current < 1000)
+      )
+    )
+      return;
+    if (
+      !trigger ||
+      (pageLinkMenu &&
+        (pageLinkMenu.start !== trigger.start ||
+          pageLinkMenu.path.join() !== caret.path.join()))
+    ) {
+      setLinkMenu(null);
+      return;
+    }
+    const rect = window.getSelection()?.getRangeAt(0)?.getBoundingClientRect();
+    const current = pageLinkMenu;
+    setLinkMenu({
+      blockId,
+      path: caret.path,
+      start: trigger.start,
+      query: trigger.query,
+      selected: current?.query === trigger.query ? current.selected : 0,
+      x:
+        current?.x ??
+        Math.max(12, Math.min(rect?.left ?? 12, window.innerWidth - 332)),
+      y:
+        current?.y ??
+        Math.min((rect?.bottom ?? 80) + 8, window.innerHeight - 360),
+    });
+  };
+  const insertPageLink = (target: PostSummary) => {
+    const menu = pageLinkMenuRef.current;
+    setLinkMenu(null);
+    if (!menu) return;
+    const slate = editor.blockEditorsMap[menu.blockId];
+    const caret = caretLeaf(menu.blockId);
+    if (!slate || !caret || caret.path.join() !== menu.path.join()) return;
+    const title = target.title.replace(/[[\]]/g, '') || '未命名筆記';
+    SlateEditor.withoutNormalizing(slate, () => {
+      SlateTransforms.select(slate, {
+        anchor: { path: menu.path, offset: menu.start },
+        focus: { path: menu.path, offset: caret.offset },
+      });
+      SlateTransforms.delete(slate);
+      SlateTransforms.insertNodes(slate, [
+        editor.y.inline('link', {
+          props: { url: `page:${target.id}` },
+          children: [editor.y.text(title)],
+        }),
+        { text: ' ' },
+      ]);
+    });
+  };
+
   const handleYooptaKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (handleEditorDelete(event, editor)) return;
     if (event.key === 'Escape' && editor.path.selected?.length) {
@@ -1708,6 +1855,52 @@ export function CmsApp() {
         else editor.increaseBlockDepth({ blockId: block.id });
         return;
       }
+    }
+
+    if (pageLinkMenu && !event.nativeEvent.isComposing) {
+      const count = pageLinkResults.length;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (count)
+          setLinkMenu({
+            ...pageLinkMenu,
+            selected:
+              (pageLinkMenu.selected +
+                (event.key === 'ArrowDown' ? 1 : -1) +
+                count) %
+              count,
+          });
+        return;
+      }
+      if (event.key === 'Enter' || event.key === 'Tab') {
+        const choice = pageLinkResults[pageLinkMenu.selected];
+        if (choice) {
+          event.preventDefault();
+          event.stopPropagation();
+          insertPageLink(choice);
+          return;
+        }
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        dismissedLink.current = `${pageLinkMenu.blockId}:${pageLinkMenu.path.join()}:${pageLinkMenu.start}`;
+        setLinkMenu(null);
+        return;
+      }
+      requestAnimationFrame(() => syncPageLinkMenu(false));
+    }
+
+    // Editor changes arrive batched, so catch the second bracket per keystroke.
+    if (
+      !pageLinkMenu &&
+      (event.key === '[' || event.key === '【') &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey
+    ) {
+      bracketTypedAt.current = Date.now();
+      requestAnimationFrame(() => syncPageLinkMenu(true));
     }
 
     if (yooptaSlash.open) {
@@ -1768,6 +1961,7 @@ export function CmsApp() {
   const onEditorChange = (value: YooptaContentValue) => {
     if (mode !== 'visual' || syncingEditor.current || !mdxSession.current)
       return;
+    syncPageLinkMenu(true);
     try {
       const next = saveMdx(
         value,
@@ -2977,7 +3171,7 @@ export function CmsApp() {
             )}
 
             <details className="cms-metadata">
-              <summary>頁面連結與反向連結</summary>
+              <summary>頁面連結</summary>
               <div className="cms-form">
                 <label>
                   <span>插入頁面連結</span>
@@ -3018,25 +3212,6 @@ export function CmsApp() {
                       ))}
                   </select>
                 </label>
-                <div>
-                  <strong>反向連結</strong>
-                  {allPosts
-                    .filter(
-                      (post) =>
-                        !post.deletedAt &&
-                        selectedPost &&
-                        post.markdown.includes(`](page:${selectedPost.id})`)
-                    )
-                    .map((post) => (
-                      <button
-                        key={post.id}
-                        type="button"
-                        onClick={() => selectPost(post.path)}
-                      >
-                        {post.title}
-                      </button>
-                    ))}
-                </div>
               </div>
             </details>
             <div className="cms-settings-actions">
@@ -3314,6 +3489,65 @@ export function CmsApp() {
                     </EditorContextMenu>
                   </PagePathContext.Provider>
                 </ImageUploadContext.Provider>
+                {pageLinkMenu && (
+                  <div
+                    className="cms-slash-menu cms-page-link-menu"
+                    role="listbox"
+                    aria-label="連結到頁面"
+                    style={{ left: pageLinkMenu.x, top: pageLinkMenu.y }}
+                    onMouseDown={(event) => event.preventDefault()}
+                  >
+                    <div className="cms-slash-search">
+                      連結到頁面
+                      {pageLinkMenu.query && `：${pageLinkMenu.query}`}
+                    </div>
+                    <div className="cms-slash-list">
+                      {pageLinkResults.map((post, index) => (
+                        <button
+                          key={post.id}
+                          type="button"
+                          role="option"
+                          aria-selected={index === pageLinkMenu.selected}
+                          className={
+                            index === pageLinkMenu.selected ? 'selected' : ''
+                          }
+                          onMouseEnter={() =>
+                            setLinkMenu({
+                              ...pageLinkMenu,
+                              selected: index,
+                            })
+                          }
+                          onClick={() => insertPageLink(post)}
+                        >
+                          <span className="cms-slash-icon">
+                            <FileText size={16} aria-hidden="true" />
+                          </span>
+                          <span>
+                            <strong>{post.title || '未命名筆記'}</strong>
+                            <small>
+                              {[
+                                post.workspaceId !== workspaceId
+                                  ? workspaceLabel(post.workspaceId)
+                                  : '',
+                                ...breadcrumb(post, allPosts),
+                              ]
+                                .filter(Boolean)
+                                .join(' / ') || '　'}
+                            </small>
+                          </span>
+                        </button>
+                      ))}
+                      {pageLinkResults.length === 0 && (
+                        <div className="cms-slash-empty">找不到符合的頁面</div>
+                      )}
+                    </div>
+                    <div className="cms-slash-footer">
+                      <span>↑↓ 選擇</span>
+                      <span>↵ 插入連結</span>
+                      <span>Esc 保留文字</span>
+                    </div>
+                  </div>
+                )}
                 {yooptaSlash.open && (
                   <div
                     className="cms-slash-menu"
@@ -3361,6 +3595,15 @@ export function CmsApp() {
                   </div>
                 )}
               </div>
+              {mode === 'visual' && selectedPath && (
+                <PageBacklinks
+                  path={selectedPath}
+                  refreshKey={backlinkKey}
+                  workspaceId={workspaceId}
+                  workspaceName={workspaceLabel}
+                  onOpen={(path, text) => openFromSearch({ path }, text)}
+                />
+              )}
 
               <div
                 className={
