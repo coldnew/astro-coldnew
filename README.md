@@ -125,6 +125,10 @@ rtk npm run verify:release
 
 CI 與部署在 build 後共用 `npm run verify:release`。唯讀格式檢查使用 `npm run format:check`；首次執行瀏覽器驗證前需 `npx playwright install chromium`。靜態 `/build-info.json` 記錄來源 commit、工作目錄是否有變更及建置時間。
 
+### 舊站文章回遷
+
+舊站 `_posts` 的 MDX 回遷已完成：新增 107 篇私人 Blog 筆記，7 篇已有版本保持原樣，751 個附件納入 Git。新文章尚未發布；來源對照、語法調整與重跑方式見 [舊站遷移紀錄](docs/migrations/legacy-articles.md)。可用 `rtk npm run verify:legacy-articles` 檢查。
+
 ### 私人筆記 AI 助手
 
 側欄「伺服器設定」管理所有工作區共用的 AI 連線。填入完整 Chat Completions API 網址、模型 ID、選填金鑰後儲存，再按「測試已儲存的連線」。支援這個 API 契約的遠端或本機服務；金鑰留白保留原值，勾選清除才刪除。模型與網址不預先替你啟用。OpenAI 官方端點必須有金鑰，缺少時助手顯示「缺少 API 金鑰」且不送出請求；localhost／私人網段等本機服務可不填金鑰。設定與助手會顯示「尚未測試」「可使用」「認證失敗」「找不到模型或端點」「暫時受限」「無法連線」等狀態，依最近一次測試或實際請求的結果判斷，結果只對同一組設定有效，改設定後回到「尚未測試」。認證或模型錯誤需先修改設定；限流、逾時等暫時問題仍可重試。模型名稱由目標服務驗證，不在本機猜測。

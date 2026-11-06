@@ -56,7 +56,8 @@
     "verify:format": "npm run notes:build && node scripts/verify-notes-format.mjs",
     "verify:blocks": "npm run notes:build && node scripts/verify-notes-blocks.mjs",
     "verify:decor": "npm run notes:build && node scripts/verify-notes-decor.mjs",
-    "verify:paste": "npm run notes:build && node scripts/verify-notes-paste.mjs"
+    "verify:paste": "npm run notes:build && node scripts/verify-notes-paste.mjs",
+    "verify:legacy-articles": "node --import tsx scripts/migrations/verify-legacy-mdx.ts && node scripts/migrations/verify-legacy-browser.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",
