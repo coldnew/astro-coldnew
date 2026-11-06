@@ -691,7 +691,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - 200：來源為 `/Users/coldnew/Workspace/coldnew.github.io/source/_posts`，114 篇 Org、87 個附件目錄；7 篇已有相同身份的 MDX，保留現有版本。使用現有 `scripts/org2mdx-all.ts` 在忽略目錄離線轉換，不新增 Org converter 或 runtime integration。新來源依標題存入 `workspace/pages/blog/`、預設私人，不更新發布 manifest／快照或部署；保留 abbrlink／aliases／來源雜湊供核對。既有未提交的編輯器、筆記、工作區與財務變更不納入本次 commit。
 
-- 201–202：離線準備時保護／還原原始程式碼，114 篇通過語法解析，445 個可匯出 source blocks 比對一致（去除共同縮排與 Org 本身的字面跳脫）；保留 shell `$$`、diff、C 註解等，不沿用舊工具對 replacement string 的損壞。原稿 noexport／COMMENT 區段維持排除，名稱記錄在來源 audit，不把原本隱藏草稿混入文章。HTML 終端機輸出改為文字 fence，原始來源解碼後保留；31 組圖片轉 ImageGrid、YouTube 轉 VideoEmbed、提示轉 alerts、JS 解答展開改 details，混合程式碼欄依原順序展開。新匯入器只讀 MDX 與來源 inventory，以穩定 `hexo-<abbrlink>` ID、標題路徑及內容定址附件建立新檔（exclusive create），舊稿／現有筆記不覆寫；內部文章連結改 page:ID，修復省略目錄與兩個過期附件資料夾名。6 個專用測試涵蓋程式碼／排版保留、只讀預檢、附件雜湊、連結、私人預設、現有稿保留、編輯後重跑與來源變更拒絕。
+- 201–202：離線準備時保護／還原原始程式碼，114 篇通過語法解析，445 個可匯出 source blocks 比對一致（去除共同縮排與 Org 本身的字面跳脫）；保留 shell `$`、diff、C 註解等，不沿用舊工具對 replacement string 的損壞。原稿 noexport／COMMENT 區段維持排除，名稱記錄在來源 audit，不把原本隱藏草稿混入文章。HTML 終端機輸出改為文字 fence，原始來源解碼後保留；31 組圖片轉 ImageGrid、YouTube 轉 VideoEmbed、提示轉 alerts、JS 解答展開改 details，混合程式碼欄依原順序展開。新匯入器只讀 MDX 與來源 inventory，以穩定 `hexo-<abbrlink>` ID、標題路徑及內容定址附件建立新檔（exclusive create），舊稿／現有筆記不覆寫；內部文章連結改 page:ID，修復省略目錄與兩個過期附件資料夾名。6 個專用測試涵蓋程式碼／排版保留、只讀預檢、附件雜湊、連結、私人預設、現有稿保留、編輯後重跑與來源變更拒絕。
 - [x] 200 區塊左側改為 Notion 式「＋」與「⋮⋮」把手，區塊選單加入選取／上移／下移。
 
 - 200：滑鼠移到區塊時，左側原本的「選取區塊／刪除區塊」改為「在下方新增區塊（＋）」與「區塊選單（⋮⋮）」。＋在下方建立段落並直接開啟 `/` 選單（同時把 Yoopta 目前區塊指向新段落，修正指令會套用到頁首區塊、毀掉內容的風險，並避免 Yoopta 延遲聚焦把游標移到 `/` 前面）。⋮⋮ 與 Notion 相同：點擊選取該區塊並開啟區塊選單，Shift＋點擊延伸區塊選取。區塊選單新增「選取區塊」「上移」「下移」（標示 ⌘⇧↑／↓），刪除仍在選單內。選單開著時 Esc 一律只關閉選單，不會連帶清除區塊選取。驗收：verify:blocks 新增＋插入引言且首段不變、⋮⋮ 選單上移／下移；verify-notes-deletion 改以把手選取、Esc 關選單後 Shift＋點擊延伸並刪除多區塊，雙瀏覽器各兩次通過；276 個單元測試、右鍵、格式、區塊、CMS、AI、頁面連結、圖片回歸通過，lint 維持既有 11 warnings／7 infos。
@@ -700,3 +700,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 205 將已知 MDX 摘要分界顯示為小型可展開 metadata，保持原文及未知註解不變。
 
 - 203–205 驗收：新增 107 篇私人 Blog MDX、751 個實際引用附件（319,314,497 bytes），來源清單涵蓋全部 114 篇，7 篇既有稿不覆寫。所有附件 SHA-256、46 個 page:ID 連結、107 篇真正私人預覽／語法高亮與精確編輯往返通過；匯入重跑新增 0、ID／正文不變。Chromium／Firefox 驗證圖片並排、details 解答、VideoEmbed、摘要分界收合及 390／768／1440px，阻擋所有寫入且零寫入嘗試，已檢視手機與編輯器截圖。277 個完整單元測試、notes:build、Astro check 0 errors／0 warnings（9 hints）、lint 通過（既有 11 warnings／7 infos），公開建置維持 34 篇快照／124 頁，沒有發布新文章。原始 114 個來源檔、既有 Blog 文件與發布快照保持不變。新增 verify:legacy-articles 與 docs/migrations/legacy-articles.md；只提交本次來源／程式變更，不包含其他正在進行的編輯器、筆記、財務與工作區變更。
+- [x] 187 側欄頁面列加入 Notion 式「⋯」與「＋」，頁面選單可新增子頁面、重新命名、建立副本、移到垃圾桶；取消編輯器自動聚焦。
+
+- 187：側欄每一頁滑過時顯示「⋯」（開啟與右鍵相同的頁面選單）與「＋」（在該頁下建立子頁面，新頁標題已選取可直接輸入，存檔時帶 `parentId`）。頁面選單新增「新增子頁面」「重新命名」（開啟該頁並選取標題）、「建立副本」（讀取原 MDX，正文與 frontmatter 照抄，換新 id、去除垃圾桶與發布狀態、標題加「的副本」，建立後開啟）、「移到垃圾桶」（確認後移入，可還原；目前頁面未儲存時拒絕；移除目前頁面後回到工作區首頁）。測試中發現 Yoopta 在 `autoFocus` 由 false 變 true 時（從首頁開啟頁面、建立筆記）會把焦點搶進正文，使「重新命名」只有第一個字進標題、其餘打進正文；改為不自動聚焦正文（與 Notion 相同），並移除先前新筆記的重複聚焦補救。驗收：新增 verify:tree 並接入 verify:notes，Chromium／Firefox 驗證＋建立子頁（parentId）、⋯ 重新命名、建立副本（MDX 正文、icon 保留、私人、新 id）、移到垃圾桶並回首頁且原頁與子頁不受影響、390px 無溢出；全部 24 個瀏覽器驗證腳本與 277 個單元測試通過；Astro check 0 errors／0 warnings，lint 維持既有 11 warnings／7 infos。
+
