@@ -14,18 +14,104 @@ const defaults = {
 };
 const revision = (value) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const publicSettings = (value) => {
-  const { apiKey, ...settings } = value;
-  return { ...settings, hasApiKey: Boolean(apiKey), revision: revision(value) };
+/** Structured failure; `code` lets the UI explain what to fix without upstream details. */
+const aiError = (message, status, code) =>
+  Object.assign(new ContentError(message, status), { code });
+
+/** official needs a key; local services may run without one; others decide themselves. */
+export function providerKind(endpoint) {
+  let host;
+  try {
+    host = new URL(endpoint).hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  } catch {
+    return 'compatible';
+  }
+  if (host === 'api.openai.com') return 'official';
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host === '::1' ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+    /^f[cd][0-9a-f]{2}:/.test(host)
+  )
+    return 'local';
+  return 'compatible';
+}
+export function configurationState(value) {
+  if (!value.enabled) return 'disabled';
+  if (!value.model) return 'missing_model';
+  if (providerKind(value.endpoint) === 'official' && !value.apiKey)
+    return 'missing_credentials';
+  return 'configured';
+}
+const configurationErrors = {
+  disabled: '請先在伺服器設定啟用 AI',
+  missing_model: '請先在伺服器設定指定模型',
+  missing_credentials: 'OpenAI 官方 API 需要 API 金鑰，請在伺服器設定填寫',
 };
+function upstreamError(status) {
+  if (status === 401 || status === 403)
+    return aiError(
+      `AI 服務拒絕認證（HTTP ${status}），請檢查 API 金鑰與權限`,
+      502,
+      'auth_failed'
+    );
+  if (status === 404)
+    return aiError(
+      'AI 服務找不到端點或模型（HTTP 404），請確認 API 網址與模型名稱',
+      502,
+      'model_unavailable'
+    );
+  if (status === 429)
+    return aiError(
+      'AI 服務暫時限制請求（HTTP 429），請稍後重試',
+      502,
+      'rate_limited'
+    );
+  if (status >= 500)
+    return aiError(
+      `AI 服務暫時無法使用（HTTP ${status}），請稍後重試`,
+      502,
+      'upstream_error'
+    );
+  return aiError(
+    `AI 服務拒絕請求（HTTP ${status}），請確認模型名稱與服務是否相容`,
+    502,
+    'request_rejected'
+  );
+}
 function text(value, max, label) {
   if (typeof value !== 'string' || value.length > max)
     throw new ContentError(`${label} 格式或長度不正確`);
   return value.trim();
 }
-export function createAiService(root, { fetchImpl = fetch } = {}) {
+export function createAiService(
+  root,
+  { fetchImpl = fetch, now = () => new Date() } = {}
+) {
   const file = path.join(root, 'server-settings.json');
   let queue = Promise.resolve();
+  // Latest real provider outcome; only shown while the settings revision matches.
+  let lastCheck = null;
+  const publicSettings = (value) => {
+    const { apiKey, ...settings } = value;
+    const current = revision(value);
+    return {
+      ...settings,
+      hasApiKey: Boolean(apiKey),
+      revision: current,
+      provider: providerKind(value.endpoint),
+      configuration: configurationState(value),
+      check:
+        lastCheck?.revision === current
+          ? { ok: lastCheck.ok, code: lastCheck.code, at: lastCheck.at }
+          : null,
+    };
+  };
   async function read() {
     try {
       return { ...defaults, ...JSON.parse(await readFile(file, 'utf8')) };
@@ -95,8 +181,18 @@ export function createAiService(root, { fetchImpl = fetch } = {}) {
   }
   async function generate(payload, signal, test = false) {
     const settings = await read();
-    if (!settings.enabled || !settings.model)
-      throw new ContentError('請先在伺服器設定啟用 AI 並指定模型', 409);
+    const configuration = configurationState(settings);
+    if (configuration !== 'configured')
+      throw aiError(configurationErrors[configuration], 409, configuration);
+    const settingsRevision = revision(settings);
+    const record = (code) => {
+      lastCheck = {
+        revision: settingsRevision,
+        ok: code === null,
+        code,
+        at: now().toISOString(),
+      };
+    };
     const instruction = test
       ? '只回答 OK'
       : text(payload.instruction, 4000, '指令');
@@ -161,10 +257,7 @@ export function createAiService(root, { fetchImpl = fetch } = {}) {
       });
       if (!response.ok) {
         await response.body?.cancel();
-        throw new ContentError(
-          `AI 服務回應 HTTP ${response.status}，請檢查模型、金鑰與服務設定`,
-          502
-        );
+        throw upstreamError(response.status);
       }
       const reader = response.body.getReader();
       let size = 0;
@@ -175,25 +268,51 @@ export function createAiService(root, { fetchImpl = fetch } = {}) {
         size += value.length;
         if (size > 1024 * 1024) {
           await reader.cancel();
-          throw new ContentError('AI 回覆過大', 502);
+          throw aiError('AI 回覆過大', 502, 'invalid_response');
         }
         chunks.push(value);
       }
-      const data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      let data;
+      try {
+        data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      } catch {
+        throw aiError(
+          'AI 服務回覆不是有效的 JSON，請確認 API 網址指向 Chat Completions',
+          502,
+          'invalid_response'
+        );
+      }
       const result = data.choices?.[0]?.message?.content;
       if (typeof result !== 'string' || !result.trim())
-        throw new ContentError('AI 未回傳文字，請確認模型支援文字回覆', 502);
+        throw aiError(
+          'AI 未回傳文字，請確認模型支援文字回覆',
+          502,
+          'invalid_response'
+        );
       if (data.choices[0].finish_reason === 'length' || result.length > 40000)
-        throw new ContentError('AI 回覆超過長度限制，請縮小要求後重試', 502);
+        throw aiError(
+          'AI 回覆超過長度限制，請縮小要求後重試',
+          502,
+          'response_too_long'
+        );
+      record(null);
       return { text: result.trim() };
     } catch (error) {
-      if (error instanceof ContentError) throw error;
-      if (signal?.aborted) throw new ContentError('AI 請求已取消', 499);
-      if (timeout.aborted)
-        throw new ContentError('AI 服務逾時，請稍後重試', 504);
-      throw new ContentError(
-        '無法讀取 AI 服務回覆，請確認 API 網址與連線',
-        502
+      if (error instanceof ContentError) {
+        // The service answered, so the connection itself worked.
+        record(error.code === 'response_too_long' ? null : error.code);
+        throw error;
+      }
+      if (signal?.aborted) throw aiError('AI 請求已取消', 499, 'cancelled');
+      if (timeout.aborted) {
+        record('timeout');
+        throw aiError('AI 服務逾時，請稍後重試', 504, 'timeout');
+      }
+      record('network_error');
+      throw aiError(
+        '無法連線到 AI 服務，請確認 API 網址與網路',
+        502,
+        'network_error'
       );
     }
   }

@@ -214,3 +214,110 @@ test('oversized and malformed upstream replies are rejected', async () => {
     oversized.ai.generate({ instruction: '摘要', context: '' })
   ).rejects.toThrow('回覆過大');
 });
+
+test('provider kind decides whether a key is required before any request', async () => {
+  const { providerKind, configurationState } = await import('./ai-service.mjs');
+  expect(providerKind('https://api.openai.com/v1/chat/completions')).toBe(
+    'official'
+  );
+  for (const local of [
+    'http://localhost:11434/v1/chat/completions',
+    'http://127.0.0.1:8080/v1/chat/completions',
+    'http://[::1]:8080/v1/chat/completions',
+    'http://192.168.1.20/v1/chat/completions',
+    'http://gpu.local/v1/chat/completions',
+  ])
+    expect(providerKind(local)).toBe('local');
+  expect(providerKind('https://gateway.example.com/v1/chat/completions')).toBe(
+    'compatible'
+  );
+  const base = {
+    enabled: true,
+    model: 'm',
+    endpoint: 'https://api.openai.com/v1/chat/completions',
+    apiKey: '',
+  };
+  expect(configurationState(base)).toBe('missing_credentials');
+  expect(configurationState({ ...base, apiKey: 'k' })).toBe('configured');
+  expect(
+    configurationState({ ...base, endpoint: 'http://localhost:1/v1' })
+  ).toBe('configured');
+  expect(configurationState({ ...base, model: '' })).toBe('missing_model');
+  expect(configurationState({ ...base, enabled: false })).toBe('disabled');
+
+  const root = await mkdtemp(path.join(os.tmpdir(), 'notes-ai-'));
+  roots.push(root);
+  let calls = 0;
+  const ai = createAiService(root, {
+    fetchImpl: async () => {
+      calls++;
+      return new Response('{}');
+    },
+  });
+  const settings = await ai.save({
+    ...(await ai.settings()),
+    enabled: true,
+    model: 'gpt-test',
+  });
+  expect(settings).toMatchObject({
+    provider: 'official',
+    configuration: 'missing_credentials',
+    check: null,
+  });
+  await expect(ai.generate({}, undefined, true)).rejects.toMatchObject({
+    status: 409,
+    code: 'missing_credentials',
+  });
+  expect(calls).toBe(0);
+  const local = await ai.save({
+    ...settings,
+    endpoint: 'http://127.0.0.1:9/v1/chat/completions',
+  });
+  expect(local).toMatchObject({
+    provider: 'local',
+    configuration: 'configured',
+  });
+});
+
+test('upstream failures are classified and the last result follows the settings revision', async () => {
+  let reply: () => Response | Promise<Response> = () =>
+    new Response(JSON.stringify({ choices: [{ message: { content: 'OK' } }] }));
+  const { ai, settings } = await fixture(async () => reply());
+  expect((await ai.settings()).check).toBeNull();
+  await ai.generate({}, undefined, true);
+  expect((await ai.settings()).check).toMatchObject({ ok: true, code: null });
+
+  const cases: [number, string][] = [
+    [401, 'auth_failed'],
+    [403, 'auth_failed'],
+    [404, 'model_unavailable'],
+    [400, 'request_rejected'],
+    [429, 'rate_limited'],
+    [503, 'upstream_error'],
+  ];
+  for (const [status, code] of cases) {
+    reply = () => new Response('secret-marker upstream body', { status });
+    const error = await ai
+      .generate({ instruction: '摘要', context: '' })
+      .catch((caught) => caught);
+    expect(error).toMatchObject({ status: 502, code });
+    expect(error.message).not.toContain('secret-marker');
+    expect((await ai.settings()).check).toMatchObject({ ok: false, code });
+  }
+  reply = () => {
+    throw new TypeError('connect ECONNREFUSED secret-marker');
+  };
+  await expect(
+    ai.generate({ instruction: '摘要', context: '' })
+  ).rejects.toMatchObject({ code: 'network_error' });
+  reply = () => new Response('not json');
+  await expect(
+    ai.generate({ instruction: '摘要', context: '' })
+  ).rejects.toMatchObject({ code: 'invalid_response' });
+  expect((await ai.settings()).check?.code).toBe('invalid_response');
+
+  // Any settings change invalidates the previous result.
+  const changed = await ai.save({ ...(await ai.settings()), model: 'other' });
+  expect(changed.check).toBeNull();
+  expect(settings.revision).not.toBe(changed.revision);
+});

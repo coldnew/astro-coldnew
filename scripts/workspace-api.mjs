@@ -577,6 +577,9 @@ export function createWorkspaceApi({
     } catch (error) {
       sendJson(res, error.status ?? 500, {
         error: error instanceof Error ? error.message : 'CMS request failed',
+        ...(typeof error?.code === 'string' && error instanceof ContentError
+          ? { code: error.code }
+          : {}),
       });
       return;
     }
