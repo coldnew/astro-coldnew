@@ -6,6 +6,7 @@ import { createContentStore } from './content-store.mjs';
 import { exportBlog } from './export-blog.mjs';
 import { initializeWorkspace } from './init-workspace.mjs';
 import {
+  blogSlug,
   createPublicationStore,
   publishedAssetPath,
   rewritePublishedAssets,
@@ -250,4 +251,13 @@ test('published X cards carry their copied photos, video and poster', async () =
   );
   expect(published).toMatch(/video="\/blog\/_assets\/[a-f0-9]{64}\.mp4"/);
   expect(published).toMatch(/poster="\/blog\/_assets\/[a-f0-9]{64}\.webp"/);
+});
+
+test('nested export slugs lowercase every path segment consistently with Astro', () => {
+  expect(blogSlug('如何升級/降級-HTC-One-X-的-HBOOT.mdx')).toBe(
+    '如何升級/降級-htc-one-x-的-hboot'
+  );
+  expect(blogSlug('stm32f746/ST-Link/V2-韌體更新.mdx')).toBe(
+    'stm32f746/st-link/v2-韌體更新'
+  );
 });

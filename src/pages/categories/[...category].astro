@@ -2,25 +2,18 @@
 import FormattedDate from '../../components/FormattedDate.astro';
 import { SITE_TITLE } from '../../consts';
 import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
+import { categoryTerms } from '../../lib/blog-taxonomy.mjs';
 import { getPublicPosts } from '../../lib/public-posts';
 
 export async function getStaticPaths() {
   const posts = await getPublicPosts();
 
-  const getCategories = (value: string | string[] | undefined): string[] => {
-    if (Array.isArray(value)) {
-      return value.filter(
-        (item): item is string => typeof item === 'string' && item.length > 0
-      );
-    }
-    return typeof value === 'string' && value.length > 0 ? [value] : [];
-  };
 
   // 收集所有分類
   const categorySet = new Set<string>();
   posts.forEach((post) => {
     if (post.data.published !== false) {
-      for (const category of getCategories(post.data.category)) {
+      for (const category of categoryTerms(post.data.category)) {
         categorySet.add(category);
       }
     }
@@ -34,19 +27,11 @@ export async function getStaticPaths() {
 
 const { category } = Astro.props;
 
-const getCategories = (value: string | string[] | undefined): string[] => {
-  if (Array.isArray(value)) {
-    return value.filter(
-      (item): item is string => typeof item === 'string' && item.length > 0
-    );
-  }
-  return typeof value === 'string' && value.length > 0 ? [value] : [];
-};
 
 const posts = (await getPublicPosts())
   .filter((post) => {
     if (post.data.published === false) return false;
-    return getCategories(post.data.category).includes(category);
+    return categoryTerms(post.data.category).includes(category);
   })
   .sort((a, b) => {
     const aTime = a.data.date ? new Date(a.data.date).getTime() : 0;
@@ -82,8 +67,8 @@ const posts = (await getPublicPosts())
             </h3>
             <div class="text-sm text-gray-500 mb-3 font-mono">
               <FormattedDate date={post.data.date} />
-              {getCategories(post.data.category).length > 0 && (
-                <span class="ml-3">· {getCategories(post.data.category)[0]}</span>
+              {categoryTerms(post.data.category).length > 0 && (
+                <span class="ml-3">· {categoryTerms(post.data.category)[0]}</span>
               )}
             </div>
             {post.data.description && (

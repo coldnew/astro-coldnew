@@ -746,5 +746,5 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ## 舊站 URL 與分類標籤相容
 
 - [x] U1 盤點 Hexo abbrlink、所有 ALIAS、category_map 與 tag 路徑，規劃精確靜態轉址與衝突檢查。
-- [ ] U2 補齊根目錄短網址、原始 .html／index.html 及舊分類網址，保留目前公開 URL。
+- [x] U2 補齊根目錄短網址、原始 .html／index.html 及舊分類網址，保留目前公開 URL。
 - [ ] U3 統一 tags／category 路徑與列表、文章分類入口，驗證 114 篇舊文章的 metadata 與全部轉址、RWD／GitHub Pages 靜態輸出，逐步提交。

@@ -46,7 +46,7 @@ export const blogSlug = (file) =>
   file
     .replace(/\.mdx?$/, '')
     .split('/')
-    .map(githubSlug)
+    .map((part) => githubSlug(part))
     .join('/')
     .replace(/\/index$/, '');
 

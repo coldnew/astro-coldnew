@@ -2,6 +2,7 @@
 import FormattedDate from '../../components/FormattedDate.astro';
 import { SITE_TITLE } from '../../consts';
 import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
+import { legacySlug, taxonomyPath, taxonomyTerms } from '../../lib/blog-taxonomy.mjs';
 import { getPublicPosts } from '../../lib/public-posts';
 
 export async function getStaticPaths() {
@@ -11,7 +12,7 @@ export async function getStaticPaths() {
   const tagSet = new Set<string>();
   posts.forEach((post) => {
     if (post.data.published !== false && post.data.tags) {
-      const tags = post.data.tags;
+      const tags = taxonomyTerms(post.data.tags);
       if (Array.isArray(tags)) {
         for (const tag of tags) {
           tagSet.add(tag);
@@ -27,11 +28,12 @@ export async function getStaticPaths() {
 }
 
 const { tag } = Astro.props;
+const relatedTags = [...new Set((await getPublicPosts()).flatMap(post => taxonomyTerms(post.data.tags)))].filter(name => name !== tag && legacySlug(name) === legacySlug(tag));
 
 const posts = (await getPublicPosts())
   .filter((post) => {
     if (post.data.published === false) return false;
-    const tags = post.data.tags;
+    const tags = taxonomyTerms(post.data.tags);
     return tags && Array.isArray(tags) && tags.includes(tag);
   })
   .sort((a, b) => {
@@ -51,6 +53,7 @@ const posts = (await getPublicPosts())
         ← 返回標籤列表
       </a>
       <h2 class="text-2xl font-bold mt-4 mb-2">#{tag}</h2>
+      {relatedTags.length > 0 && <p class="text-sm text-gray-600">舊站同名網址也可能指向：{relatedTags.map(name => <a class="underline ml-2" href={taxonomyPath('tags', name)}>#{name}</a>)}</p>}
       <p class="text-gray-600">共 {posts.length} 篇文章</p>
     </div>
     

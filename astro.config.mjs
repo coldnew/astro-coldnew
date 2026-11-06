@@ -20,6 +20,7 @@ import { remarkKnowledgeAlerts } from './astro/mdx/src/remark-knowledge-alerts.t
 import { remarkPageLinks } from './astro/mdx/src/remark-page-links.ts';
 import { remarkVideoEmbeds } from './astro/mdx/src/remark-video-embeds.ts';
 import { cmsDevServer } from './scripts/cms-dev-server.mjs';
+import { writeLegacyRedirects } from './scripts/legacy-redirects.mjs';
 import { copyPublishedAssets } from './scripts/published-assets.mjs';
 import { generatedContentDir } from './scripts/workspace-paths.mjs';
 import { languages } from './src/shiki/index.ts';
@@ -99,7 +100,12 @@ export default defineConfig({
   integrations: [
     {
       name: 'published-snapshot-assets',
-      hooks: { 'astro:build:done': ({ dir }) => copyPublishedAssets(dir) },
+      hooks: {
+        'astro:build:done': async ({ dir }) => {
+          await copyPublishedAssets(dir);
+          await writeLegacyRedirects(dir);
+        },
+      },
     },
     {
       name: 'build-provenance',

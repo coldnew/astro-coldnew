@@ -1,24 +1,17 @@
 ---
-import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+import { SITE_TITLE } from '../consts';
 import SimpleBlogLayout from '../layouts/SimpleBlogLayout.astro';
+import { categoryTerms, taxonomyPath } from '../lib/blog-taxonomy.mjs';
 import { getPublicPosts } from '../lib/public-posts';
 
 const posts = await getPublicPosts();
 
-const getCategories = (value: string | string[] | undefined): string[] => {
-  if (Array.isArray(value)) {
-    return value.filter(
-      (item): item is string => typeof item === 'string' && item.length > 0
-    );
-  }
-  return typeof value === 'string' && value.length > 0 ? [value] : [];
-};
 
 // 收集所有分類並計算文章數
 const categoryMap = new Map<string, number>();
 posts.forEach((post) => {
   if (post.data.published !== false) {
-    for (const category of getCategories(post.data.category)) {
+    for (const category of categoryTerms(post.data.category)) {
       categoryMap.set(category, (categoryMap.get(category) || 0) + 1);
     }
   }
@@ -40,7 +33,7 @@ const categories = Array.from(categoryMap.entries()).sort(
     <div class="grid gap-3">
       {categories.map(([name, count]) => (
         <a
-          href={`/categories/${encodeURIComponent(name).replace(/%2B/gi, '+')}/`}
+          href={taxonomyPath('categories', name)}
           class="flex justify-between items-center p-4 border border-gray-200 rounded-lg hover:border-gray-400 hover:bg-gray-50 transition-colors group"
         >
           <span class="text-gray-900 font-medium group-hover:text-gray-600">
