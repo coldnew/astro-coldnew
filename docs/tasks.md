@@ -617,8 +617,10 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 169 改為直接輸入與對話紀錄，支援追問、重新開始及重試，明示送出來源，未接受零寫入。
 - [x] 170 加入原文／建議比較與選取附近的局部面板，調整桌面／手機操作，保留 Twitter 工具與原有 undo。
 - [x] 171 驗證多輪上下文、失敗／取消競態、過期拒絕、原文往返與 Chromium／Firefox RWD。
-- [ ] 172 更新操作文件、建置與實際服務，每小步獨立提交。
+- [x] 172 更新操作文件、建置與實際服務，每小步獨立提交。
 
 - 167 範圍：沿用 Chat Completions 相容端點與 MDX／Yoopta 保護。選取只送選取正文，單區塊只送該區塊，全文由頁首入口明確開啟；對話只存在當前開啟的助手，不寫 MDX、Git 或公開輸出。追問沿用固定來源與已完成的對話；來源變更時必須重新開始，避免把舊草稿套入新位置。本批不包含跨筆記 @ 搜尋、模型自主工具決策、串流、多區塊選取及 source range mapping，仍依 108–114 後續執行。參考：https://www.notion.com/help/notion-agent、https://www.notion.com/help/notion-ai-faqs。
 
 - 168–171 驗收：209 個單元測試通過，新增多輪來源只附一次、禁止 system／錯誤角色／超量歷史、marked leaf 替換格式保留。Chromium／Firefox 以隔離筆記與本機假 provider 驗證自訂要求、快捷指令、人工修正草稿後追問、固定來源、429 重試不重複失敗輪次、取消追問保留前版、關閉重開清空會話、局部來源不外洩相鄰筆記、原文／建議比較、粗體選取替換、Callout 保留、單次 undo／redo、失效鎖定及 390／768／1440px 面板邊界與底部輸入可見。模擬私人 HTTP 缺少 randomUUID，使用既有 getRandomValues fallback。既有 Twitter 擷取／具名連結／原位轉卡片／頭像／連結／正式靜態資產驗收通過。已檢視桌面與手機草稿截圖；notes:build、Astro check 0 errors／0 warnings（8 hints）、lint 通過（既有 11 warnings／7 infos）。未使用真實模型或改寫使用者筆記，verify:ai 已納入雙瀏覽器。
+
+- 172：已更新 README 與設計文件，區分已實作與後續項目。Node 24 服務已重啟；實際 ZeroTier app／JS／CSS 200，瀏覽器開啟新版 AI 面板無 JS 錯誤，前後比較個人筆記 ID／revision 不變；未送出真實模型請求、未讀取金鑰、未改動真人筆記／財務來源／公開快照，未 push 或遠端部署。
