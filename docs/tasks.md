@@ -681,3 +681,13 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - 185：實測發現兩個問題：貼上多行 Markdown 時所有行被擠進同一段且換行被移到段尾；含 GFM 自動連結網址（例如 `https\://…` 轉義後的網址）的筆記儲存時伺服器回 500（`Cannot read properties of undefined (reading 'start')`）。後者是 GFM 解析後產生的自動連結沒有原始位置，參照掃描卻假設都有；現在這類連結只記錄參照，不做原位改寫。貼上規則：含 Markdown 區塊語法（標題、清單、待辦、引言、圍欄、表格、分隔線、`<details>`／`<Callout>`）的純文字一律轉成區塊；沒有 Markdown 的多行純文字在剪貼簿沒有 HTML 時拆成段落；單行含行內 Markdown（粗體、斜體、行內程式碼、連結、刪除線）在游標處插入格式並保留前後空白；其他情況（例如網頁複製的富文字）沿用原本行為。區塊經同一個 MDX loader 解析（不是合法 MDX 時以 Markdown 讀取），插入在目前區塊後方，空段落會被取代，巢狀清單層級保留，一次復原整批移除。程式碼區塊、原始碼區塊與輸入框內不轉換，原始碼模式維持純文字貼上。裸網址會以 `[網址](網址)` 形式存檔（顯示與發布結果相同）。驗收：新增 note-references 自動連結與原位改寫、paste-markdown 分類單元測試，269 個單元測試通過；新增 verify:paste 並接入 verify:notes，Chromium／Firefox 以真實剪貼簿（含 HTML 的 `<pre>` 複製）驗證句中行內格式、取代空行的標題／清單／段落／程式碼、純文字段落、含裸網址可儲存、單次復原。圖片、Twitter、清單、CMS、原始碼、AI、區塊與格式回歸通過；Astro check 0 errors／0 warnings，lint 維持既有 11 warnings／7 infos。
 
+## 舊站文章回遷為 MDX
+
+- [x] 186 盤點舊站 114 篇文章、重複來源、特殊語法與附件，記錄遷移邊界。
+- [ ] 187 使用既有 legacy 工具離線產生 MDX，修正轉換差異，改用 ImageGrid／VideoEmbed／alerts／details 等新語法。
+- [ ] 188 實作只接受已轉換 MDX 的可重跑匯入，按標題命名、來源 ID 去重、驗證並複製附件與重寫內部連結，不覆蓋現有文章。
+- [ ] 189 分批匯入 Blog 工作區並提交文章／附件及來源清單，原始 Org 留在舊 repo，不加入主動支援。
+- [ ] 190 驗證全部 MDX 編譯、附件、原文／程式碼完整性、編輯往返、私人預覽／RWD、公開建置與匯入重跑，更新遷移紀錄。
+
+- 186：來源為 `/Users/coldnew/Workspace/coldnew.github.io/source/_posts`，114 篇 Org、87 個附件目錄；7 篇已有相同身份的 MDX，保留現有版本。使用現有 `scripts/org2mdx-all.ts` 在忽略目錄離線轉換，不新增 Org converter 或 runtime integration。新來源依標題存入 `workspace/pages/blog/`、預設私人，不更新發布 manifest／快照或部署；保留 abbrlink／aliases／來源雜湊供核對。既有未提交的編輯器、筆記、工作區與財務變更不納入本次 commit。
+
