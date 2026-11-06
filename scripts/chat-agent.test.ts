@@ -1,0 +1,206 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, expect, test } from 'vitest';
+import { createChatAgent, safeMdx } from './chat-agent.mjs';
+import { createChatStore } from './chat-store.mjs';
+
+const roots: string[] = [];
+afterEach(async () => {
+  await Promise.all(
+    roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))
+  );
+});
+
+const page = (
+  id: string,
+  title: string,
+  markdown: string,
+  workspaceId = 'personal'
+) => ({
+  id,
+  title,
+  path: `${id}.mdx`,
+  workspaceId,
+  markdown,
+  modifiedAt: '2026-11-01T00:00:00.000Z',
+  deletedAt: '',
+});
+
+const pages = [
+  page('p1', '台南牛肉湯', '阿村牛肉湯要早上去排隊。'),
+  page('p2', 'Rust 筆記', '所有權與借用。', 'work'),
+  { ...page('p3', '已刪除', '牛肉湯舊筆記'), deletedAt: '2026-10-01' },
+];
+
+type Call = {
+  messages: { role: string; content: string }[];
+  tools?: unknown[];
+  system: string;
+};
+
+async function setup(replies: ((call: Call) => unknown)[]) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'chat-agent-'));
+  roots.push(root);
+  const chats = createChatStore(root);
+  const calls: Call[] = [];
+  const complete = async (call: Call) => {
+    calls.push(structuredClone(call));
+    const next = replies.shift();
+    if (!next) throw new Error('no more replies');
+    return next(call);
+  };
+  const agent = createChatAgent({
+    complete,
+    notes: { list: async () => pages },
+    chats,
+    now: () => new Date('2026-11-06T10:00:00.000Z'),
+  });
+  return { agent, chats, calls, chat: await chats.create() };
+}
+
+const toolCall = (id: string, name: string, args: object) => ({
+  id,
+  type: 'function',
+  function: { name, arguments: JSON.stringify(args) },
+});
+
+test('the agent searches and reads notes, then answers with sources', async () => {
+  const { agent, calls, chat } = await setup([
+    () => ({
+      content: '',
+      tool_calls: [toolCall('c1', 'search_notes', { query: '牛肉湯' })],
+    }),
+    () => ({
+      content: '',
+      tool_calls: [toolCall('c2', 'read_note', { id: 'p1' })],
+    }),
+    () => ({ content: '有，見 [台南牛肉湯](page:p1)。' }),
+  ]);
+  const result = await agent.send(chat.id, '我有寫過牛肉湯嗎？');
+  expect(result.title).toBe('我有寫過牛肉湯嗎？');
+  expect(result.messages).toHaveLength(2);
+  expect(result.messages[1]).toMatchObject({
+    role: 'assistant',
+    content: '有，見 [台南牛肉湯](page:p1)。',
+    sources: ['p1'],
+  });
+  const search = JSON.parse(calls[1].messages.at(-1)?.content ?? '[]');
+  expect(search.map((item: { id: string }) => item.id)).toEqual(['p1']);
+  const read = JSON.parse(calls[2].messages.at(-1)?.content ?? '{}');
+  expect(read.markdown).toContain('阿村');
+  expect(calls[0].system).toContain('2026-11-06');
+  expect(calls[0].tools).toHaveLength(5);
+});
+
+test('scope limits the notes the agent can see', async () => {
+  const { agent, calls, chat } = await setup([
+    () => ({
+      content: '',
+      tool_calls: [toolCall('c1', 'read_note', { id: 'p2' })],
+    }),
+    () => ({ content: '找不到。' }),
+  ]);
+  const result = await agent.send(chat.id, 'Rust?', { scope: 'personal' });
+  expect(
+    JSON.parse(calls[1].messages.at(-1)?.content ?? '{}').error
+  ).toBeTruthy();
+  expect(result.messages[1].sources).toBeUndefined();
+});
+
+test('proposals are recorded as pending and nothing is written', async () => {
+  const { agent, chat } = await setup([
+    () => ({
+      content: '',
+      tool_calls: [
+        toolCall('c1', 'propose_new_page', {
+          title: '湯單',
+          markdown: '# 湯\n\n- {x} <y',
+        }),
+        toolCall('c2', 'propose_append', {
+          id: 'p1',
+          markdown: '補充：週一公休。',
+        }),
+        toolCall('c3', 'propose_append', { id: 'missing', markdown: 'x' }),
+      ],
+    }),
+    () => ({ content: '我提出了兩個建議。' }),
+  ]);
+  const result = await agent.send(chat.id, '幫我整理');
+  const proposals = result.messages[1].proposals;
+  expect(proposals).toHaveLength(2);
+  expect(proposals[0]).toMatchObject({
+    kind: 'create',
+    title: '湯單',
+    status: 'pending',
+  });
+  expect(proposals[0].markdown).toBe('# 湯\n\n- \\{x\\} \\<y');
+  expect(proposals[1]).toMatchObject({
+    kind: 'append',
+    pageId: 'p1',
+    title: '台南牛肉湯',
+  });
+  expect(await agent.proposal(chat.id, proposals[1].id)).toMatchObject({
+    pageId: 'p1',
+  });
+  const settled = await agent.settle(chat.id, proposals[0].id, {
+    status: 'applied',
+    pageId: 'new',
+  });
+  expect(settled.messages[1].proposals[0]).toMatchObject({
+    status: 'applied',
+    pageId: 'new',
+  });
+  await expect(
+    agent.settle(chat.id, proposals[0].id, { status: 'dismissed' })
+  ).rejects.toMatchObject({ status: 409 });
+  await expect(agent.settle(chat.id, 'nope', {})).rejects.toMatchObject({
+    status: 404,
+  });
+});
+
+test('models without tool support get matching notes in the prompt', async () => {
+  const rejected = Object.assign(new Error('tools unsupported'), {
+    code: 'request_rejected',
+  });
+  const { agent, calls, chat } = await setup([
+    () => {
+      throw rejected;
+    },
+    () => ({ content: '阿村牛肉湯。' }),
+  ]);
+  const result = await agent.send(chat.id, '牛肉湯');
+  expect(calls[1].tools).toBeUndefined();
+  expect(calls[1].messages.at(-1)?.content).toContain('阿村牛肉湯要早上去排隊');
+  expect(result.messages[1]).toMatchObject({
+    content: '阿村牛肉湯。',
+    sources: ['p1'],
+  });
+});
+
+test('failures are saved with the question and can be retried', async () => {
+  const { agent, calls, chat } = await setup([
+    () => {
+      throw new Error('AI 服務暫時無法使用');
+    },
+    () => ({ content: '第二次成功。' }),
+  ]);
+  const failed = await agent.send(chat.id, '你好');
+  expect(failed.messages).toMatchObject([
+    { role: 'user', content: '你好' },
+    { role: 'assistant', content: '', error: 'AI 服務暫時無法使用' },
+  ]);
+  const retried = await agent.send(chat.id, '', { retry: true });
+  expect(retried.messages).toHaveLength(2);
+  expect(retried.messages[1]).toMatchObject({ content: '第二次成功。' });
+  expect(retried.messages[1].error).toBeUndefined();
+  expect(calls[1].messages).toEqual([{ role: 'user', content: '你好' }]);
+  await expect(agent.send(chat.id, '   ')).rejects.toMatchObject({
+    status: 400,
+  });
+});
+
+test('safeMdx keeps valid MDX and escapes the rest', () => {
+  expect(safeMdx('**粗體**\r\n\r\n- a')).toBe('**粗體**\n\n- a');
+  expect(safeMdx('a {b} <c')).toBe('a \\{b\\} \\<c');
+});
