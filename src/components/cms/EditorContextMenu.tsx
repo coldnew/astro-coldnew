@@ -1,5 +1,7 @@
 import type { YooEditor } from '@yoopta/editor';
 import {
+  ArrowDown,
+  ArrowUp,
   Bold,
   Code,
   Copy,
@@ -9,6 +11,7 @@ import {
   Italic,
   Link2,
   Link2Off,
+  MousePointer2,
   Redo2,
   RemoveFormatting,
   Repeat2,
@@ -35,6 +38,10 @@ import {
 import { ReactEditor } from 'slate-react';
 import { captureBlockRange } from './ai-scope';
 import {
+  type BlockMenuRequest,
+  OPEN_BLOCK_MENU_EVENT,
+} from './BlockDeletionControls';
+import {
   CONVERTIBLE,
   codeSource,
   inlineContent,
@@ -44,7 +51,11 @@ import {
   withInline,
 } from './block-convert';
 import { copyText } from './browser-utils';
-import { deleteEditorBlocks, deleteEditorImage } from './editor-deletion';
+import {
+  deleteEditorBlocks,
+  deleteEditorImage,
+  selectEditorBlock,
+} from './editor-deletion';
 import { loadMdx } from './mdx-adapter';
 import {
   clearMarks,
@@ -152,10 +163,20 @@ export function EditorContextMenu({
       if (!panel.current?.contains(event.target as Node)) setMenu(null);
     };
     const resize = () => setMenu(null);
+    // Esc closes the menu wherever focus is, before the editor's own Esc
+    // handling (which would clear a block selection) sees it.
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setMenu(null);
+    };
+    window.addEventListener('keydown', closeOnEscape, true);
     document.addEventListener('pointerdown', dismiss, true);
     document.addEventListener('scroll', dismiss, true);
     window.addEventListener('resize', resize);
     return () => {
+      window.removeEventListener('keydown', closeOnEscape, true);
       document.removeEventListener('pointerdown', dismiss, true);
       document.removeEventListener('scroll', dismiss, true);
       window.removeEventListener('resize', resize);
@@ -233,6 +254,8 @@ export function EditorContextMenu({
       elements: element as never,
     });
   };
+  const openRef = useRef(open);
+  openRef.current = open;
   /** Opens at the current text selection, e.g. from ⌘K or the toolbar. */
   const openAtSelection = (link: boolean) => {
     const selection = window.getSelection();
@@ -293,6 +316,17 @@ export function EditorContextMenu({
     };
     window.addEventListener(EDIT_LINK_EVENT, edit);
     return () => window.removeEventListener(EDIT_LINK_EVENT, edit);
+  }, []);
+  useEffect(() => {
+    const openMenu = (event: Event) => {
+      const detail = (event as CustomEvent<BlockMenuRequest>).detail;
+      const block = document.querySelector(
+        `[data-yoopta-block-id="${CSS.escape(detail.blockId)}"]`
+      );
+      if (block) openRef.current(block, detail.x, detail.y);
+    };
+    window.addEventListener(OPEN_BLOCK_MENU_EVENT, openMenu);
+    return () => window.removeEventListener(OPEN_BLOCK_MENU_EVENT, openMenu);
   }, []);
   /** Applies a Slate edit to the remembered selection and keeps it selected. */
   const format = (change: (slate: BaseEditor, range: SlateRange) => void) => {
@@ -701,6 +735,43 @@ export function EditorContextMenu({
                     )}
                   </>
                 )}
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={() =>
+                    run(() => {
+                      previousFocus.current?.focus({ preventScroll: true });
+                      selectEditorBlock(editor, menu.blockId, false);
+                    }, false)
+                  }
+                >
+                  <MousePointer2 size={16} />
+                  選取區塊
+                </button>
+                {(['上移', '下移'] as const).map((label, index) => {
+                  const block = editor.getEditorValue()[menu.blockId];
+                  const count = Object.keys(editor.getEditorValue()).length;
+                  const to = (block?.meta.order ?? 0) + (index ? 1 : -1);
+                  return (
+                    <button
+                      key={label}
+                      role="menuitem"
+                      type="button"
+                      disabled={!block || to < 0 || to >= count}
+                      onClick={() =>
+                        run(() => editor.moveBlock(menu.blockId, to), false)
+                      }
+                    >
+                      {index ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
+                      {label}
+                      <kbd>
+                        {MOD}
+                        {SHIFT}
+                        {index ? '↓' : '↑'}
+                      </kbd>
+                    </button>
+                  );
+                })}
                 <button
                   role="menuitem"
                   type="button"

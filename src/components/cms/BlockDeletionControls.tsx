@@ -1,6 +1,6 @@
 import { useYooptaEditor } from '@yoopta/editor';
 import { FloatingBlockActions, SelectionBox } from '@yoopta/ui';
-import { MousePointer2, Trash2, X } from 'lucide-react';
+import { GripVertical, Plus, Trash2, X } from 'lucide-react';
 import { type MouseEvent, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -10,7 +10,16 @@ import {
   selectEditorBlock,
 } from './editor-deletion';
 
-export function BlockDeletionControls() {
+/** Opens the block menu for `detail.blockId` at `detail.x/y`. */
+export const OPEN_BLOCK_MENU_EVENT = 'cms:open-block-menu';
+export type BlockMenuRequest = { blockId: string; x: number; y: number };
+
+export function BlockDeletionControls({
+  onAddBelow,
+}: {
+  /** Inserts a block after `blockId` and starts the slash menu there. */
+  onAddBelow: (blockId: string) => void;
+}) {
   const editor = useYooptaEditor();
   const [selectionRoot, setSelectionRoot] = useState<HTMLElement | null>(null);
   useEffect(
@@ -42,7 +51,7 @@ export function BlockDeletionControls() {
       if (
         event.target instanceof Element &&
         event.target.closest(
-          'input,textarea,select,.cm-editor,[role="dialog"],dialog[open]'
+          'input,textarea,select,.cm-editor,[role="dialog"],[role="menu"],dialog[open]'
         )
       )
         return;
@@ -70,25 +79,43 @@ export function BlockDeletionControls() {
               blockId && (
                 <>
                   <FloatingBlockActions.Button
-                    title="選取區塊"
+                    title="在下方新增區塊"
+                    aria-label="在下方新增區塊"
+                    onMouseDown={(event: MouseEvent<HTMLButtonElement>) =>
+                      event.preventDefault()
+                    }
+                    onClick={() => onAddBelow(blockId)}
+                  >
+                    <Plus size={16} />
+                  </FloatingBlockActions.Button>
+                  <FloatingBlockActions.Button
+                    title="區塊選單（也可按右鍵；Shift+點擊延伸選取）"
+                    aria-label="區塊選單"
+                    aria-haspopup="menu"
                     data-block-target={blockId}
                     onMouseDown={(event: MouseEvent<HTMLButtonElement>) =>
                       event.preventDefault()
                     }
-                    onClick={(event: MouseEvent<HTMLButtonElement>) =>
-                      selectEditorBlock(editor, blockId, event.shiftKey)
-                    }
+                    onClick={(event: MouseEvent<HTMLButtonElement>) => {
+                      // Shift+click extends the block selection instead.
+                      if (event.shiftKey) {
+                        selectEditorBlock(editor, blockId, true);
+                        return;
+                      }
+                      // Like Notion: the handle selects the block and opens its menu.
+                      selectEditorBlock(editor, blockId, false);
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      window.dispatchEvent(
+                        new CustomEvent<BlockMenuRequest>(
+                          OPEN_BLOCK_MENU_EVENT,
+                          {
+                            detail: { blockId, x: rect.right + 4, y: rect.top },
+                          }
+                        )
+                      );
+                    }}
                   >
-                    <MousePointer2 size={15} />
-                  </FloatingBlockActions.Button>
-                  <FloatingBlockActions.Button
-                    title="刪除區塊"
-                    onMouseDown={(event: MouseEvent<HTMLButtonElement>) =>
-                      event.preventDefault()
-                    }
-                    onClick={() => deleteEditorBlocks(editor, [blockId])}
-                  >
-                    <Trash2 size={15} />
+                    <GripVertical size={16} />
                   </FloatingBlockActions.Button>
                 </>
               )

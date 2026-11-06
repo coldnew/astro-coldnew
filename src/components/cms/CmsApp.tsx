@@ -2128,6 +2128,36 @@ export function CmsApp() {
     if (current) toggleMark(current.slate, current.range, mark);
   };
 
+  /** Notion's "+": a new paragraph below with the slash menu already open. */
+  const addBlockBelow = (blockId: string) => {
+    const block = editor.getEditorValue()[blockId];
+    if (!block) return;
+    // Focus here rather than via insertBlock, whose delayed focus would move
+    // the caret back to the start after the "/" is typed.
+    const id = editor.insertBlock('Paragraph', {
+      at: block.meta.order + 1,
+      focus: false,
+    });
+    requestAnimationFrame(() => {
+      const slate = editor.blockEditorsMap[id];
+      const element = document.querySelector<HTMLElement>(
+        `[data-yoopta-block-id="${CSS.escape(id)}"]`
+      );
+      if (!slate || !element) return;
+      try {
+        // Slash commands act on Yoopta's current block; point it at the new one.
+        editor.setPath({ current: block.meta.order + 1 });
+        ReactEditor.focus(slate as ReactEditor);
+        SlateTransforms.select(slate, SlateEditor.end(slate, []));
+        SlateTransforms.insertText(slate, '/');
+        SlateTransforms.select(slate, SlateEditor.end(slate, []));
+      } catch {
+        return;
+      }
+      openYooptaSlash(element);
+    });
+  };
+
   /** Asks for a title where `/子頁面` was chosen. */
   const startSubPage = (blockId: string | null) => {
     const caret = blockId ? caretLeaf(blockId) : null;
@@ -4338,7 +4368,7 @@ export function CmsApp() {
                             );
                           }}
                         </FloatingToolbar>
-                        <BlockDeletionControls />
+                        <BlockDeletionControls onAddBelow={addBlockBelow} />
                       </YooptaEditor>
                     </EditorContextMenu>
                   </PagePathContext.Provider>
