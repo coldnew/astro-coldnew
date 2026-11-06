@@ -8,6 +8,7 @@ import { initializeWorkspace } from './init-workspace.mjs';
 import {
   createPublicationStore,
   publishedAssetPath,
+  rewritePublishedAssets,
 } from './publication-store.mjs';
 
 const roots: string[] = [];
@@ -221,4 +222,32 @@ test('status reports only differences a publish would actually export', async ()
   expect(await status()).toEqual({ changed: true, changes: ['markdown'] });
   await rm(path.join(notesRoot, 'image.png'));
   expect((await status()).changes).toEqual(['markdown', 'assets']);
+});
+test('published X cards carry their copied photos, video and poster', async () => {
+  const { notesRoot, publications, notes } = await setup();
+  await mkdir(path.join(notesRoot, '_twitter'));
+  const file = (name: string, body: string) =>
+    writeFile(path.join(notesRoot, '_twitter', name), body);
+  const a = `${'a'.repeat(64)}.webp`;
+  const b = `${'b'.repeat(64)}.webp`;
+  const v = `${'c'.repeat(64)}.mp4`;
+  const p = `${'d'.repeat(64)}.webp`;
+  await Promise.all([file(a, 'A'), file(b, 'B'), file(v, 'V'), file(p, 'P')]);
+  const note = await notes.save({
+    path: 'cards.mdx',
+    frontmatter: { title: 'Cards' },
+    markdown: `<XPostCard photos="/blog/_twitter/${a} /blog/_twitter/${b}" video="/blog/_twitter/${v}" poster="/blog/_twitter/${p}" author="A" handle="@a" timestamp="2026-11-03" sourceUrl="https://x.com/a/status/1" fetchedAt="2026-11-06T00:00:00.000Z">\n\nText\n\n</XPostCard>\n`,
+  });
+  await publications.publish(note);
+  const [entry] = await publications.active();
+  expect(entry.data.assets.map((asset: any) => asset.path).sort()).toEqual(
+    [a, b, v, p].map((name) => `_twitter/${name}`).sort()
+  );
+  const published = rewritePublishedAssets(entry.data).markdown;
+  expect(published).not.toContain('/blog/_twitter/');
+  expect(published).toMatch(
+    /photos="\/blog\/_assets\/[a-f0-9]{64}\.webp \/blog\/_assets\/[a-f0-9]{64}\.webp"/
+  );
+  expect(published).toMatch(/video="\/blog\/_assets\/[a-f0-9]{64}\.mp4"/);
+  expect(published).toMatch(/poster="\/blog\/_assets\/[a-f0-9]{64}\.webp"/);
 });

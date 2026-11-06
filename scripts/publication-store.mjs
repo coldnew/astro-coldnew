@@ -84,10 +84,20 @@ export function rewritePublishedAssets(snapshot) {
       node.url = resolve(node.url);
     for (const attribute of node.attributes || [])
       if (
-        ['src', 'href', 'poster', 'avatar'].includes(attribute.name) &&
+        ['src', 'href', 'poster', 'avatar', 'video'].includes(attribute.name) &&
         typeof attribute.value === 'string'
       )
         attribute.value = resolve(attribute.value);
+      else if (
+        attribute.name === 'photos' &&
+        typeof attribute.value === 'string'
+      )
+        // A space-separated list of copied X photos.
+        attribute.value = attribute.value
+          .split(/\s+/)
+          .filter(Boolean)
+          .map(resolve)
+          .join(' ');
     for (const child of node.children || []) walk(child);
   };
   walk(tree);
@@ -132,10 +142,15 @@ export async function assetFiles(page, notesRoot) {
       references.push(node.url);
     for (const attribute of node.attributes || []) {
       if (
-        ['src', 'href', 'poster', 'avatar'].includes(attribute.name) &&
+        ['src', 'href', 'poster', 'avatar', 'video'].includes(attribute.name) &&
         typeof attribute.value === 'string'
       )
         references.push(attribute.value);
+      else if (
+        attribute.name === 'photos' &&
+        typeof attribute.value === 'string'
+      )
+        references.push(...attribute.value.split(/\s+/).filter(Boolean));
     }
     for (const child of node.children || []) walk(child);
   };

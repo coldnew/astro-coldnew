@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import {
   normalizeXPostUrl,
   validateXPost,
+  X_VIDEO,
 } from '../src/components/cms/x-post-model.ts';
 import { safePostLink } from '../src/components/x-post-links.ts';
 import { ContentError } from './content-store.mjs';
@@ -125,12 +126,145 @@ async function readLimited(response, limit) {
     await reader.cancel().catch(() => {});
   }
 }
+/** Largest video we copy into the notes; bigger ones keep X's own URL. */
+export const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+const X_IMAGE_PATH =
+  /^\/(?:media|ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb)\//;
+/** MP4 variants, best first, limited to at most 720 pixels on the short side. */
+export function videoCandidates(variants) {
+  return (Array.isArray(variants) ? variants : [])
+    .filter(
+      (variant) =>
+        variant?.content_type === 'video/mp4' &&
+        typeof variant.url === 'string' &&
+        X_VIDEO.test(variant.url)
+    )
+    .map((variant) => {
+      const size = /\/(\d+)x(\d+)\//.exec(variant.url);
+      return {
+        url: variant.url,
+        bitrate: Number(variant.bitrate) || 0,
+        short: size ? Math.min(Number(size[1]), Number(size[2])) : 0,
+      };
+    })
+    .filter((variant) => variant.short <= 720)
+    .sort((a, b) => b.bitrate - a.bitrate);
+}
 export function createTwitterService({
   fetchImpl = fetch,
   generate,
   saveAvatar,
+  saveMedia,
+  maxVideoBytes = MAX_VIDEO_BYTES,
 } = {}) {
   const cache = new Map();
+  /** Copies a pbs.twimg.com image into the notes as WebP. */
+  async function saveImage(raw, width, combined) {
+    const url = new URL(raw);
+    if (
+      url.protocol !== 'https:' ||
+      url.hostname !== 'pbs.twimg.com' ||
+      !X_IMAGE_PATH.test(url.pathname) ||
+      url.port ||
+      url.username ||
+      url.password
+    )
+      throw new Error('Invalid media URL');
+    if (url.pathname.startsWith('/media/'))
+      url.searchParams.set('name', 'large');
+    const response = await fetchImpl(url, {
+      signal: combined,
+      redirect: 'error',
+    });
+    if (
+      !response.ok ||
+      !/^image\/(?:jpeg|png|webp)(?:;|$)/i.test(
+        response.headers.get('content-type') || ''
+      )
+    ) {
+      await response.body?.cancel();
+      throw new Error('Invalid media image');
+    }
+    const image = await sharp(await readLimited(response, 12 * 1024 * 1024), {
+      limitInputPixels: 40 * 1024 * 1024,
+    })
+      .rotate()
+      .resize({ width, withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toBuffer();
+    return saveMedia(image, 'webp');
+  }
+  /**
+   * Photos and video become local attachments so the card survives the post.
+   * Each item fails on its own; a video too large to copy keeps X's URL.
+   */
+  async function downloadMedia(metadata, combined, signal) {
+    const details = Array.isArray(metadata.mediaDetails)
+      ? metadata.mediaDetails
+      : [];
+    const result = {};
+    const photos = [];
+    for (const item of details.filter((m) => m?.type === 'photo').slice(0, 4))
+      try {
+        photos.push(await saveImage(item.media_url_https, 1600, combined));
+      } catch {
+        if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
+      }
+    if (photos.length) result.photos = photos;
+    const clip = details.find(
+      (m) => m?.type === 'video' || m?.type === 'animated_gif'
+    );
+    if (!clip) return result;
+    const candidates = videoCandidates(clip.video_info?.variants);
+    for (const candidate of candidates) {
+      try {
+        const response = await fetchImpl(new URL(candidate.url), {
+          signal: combined,
+          redirect: 'error',
+        });
+        if (
+          !response.ok ||
+          !/^video\/mp4(?:;|$)/i.test(
+            response.headers.get('content-type') || ''
+          )
+        ) {
+          await response.body?.cancel();
+          continue;
+        }
+        const declared = Number(response.headers.get('content-length'));
+        if (declared > maxVideoBytes) {
+          await response.body?.cancel();
+          continue;
+        }
+        result.video = await saveMedia(
+          await readLimited(response, maxVideoBytes),
+          'mp4'
+        );
+        break;
+      } catch {
+        if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
+      }
+    }
+    // Too large (or unreachable) to copy: keep the smallest X file instead.
+    if (!result.video && candidates.length)
+      result.video = candidates[candidates.length - 1].url;
+    if (!result.video) return result;
+    try {
+      if (clip.media_url_https)
+        result.poster = await saveImage(clip.media_url_https, 1280, combined);
+    } catch {
+      if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
+    }
+    const ratio = clip.video_info?.aspect_ratio;
+    if (
+      Array.isArray(ratio) &&
+      ratio.length === 2 &&
+      ratio.every((n) => Number.isInteger(n) && n > 0 && n < 10000)
+    )
+      result.videoAspect = `${ratio[0]}/${ratio[1]}`;
+    if (clip.type === 'animated_gif') result.animated = true;
+    return result;
+  }
   async function fetchPost(url, signal) {
     if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
     let normalized;
@@ -168,7 +302,8 @@ export function createTwitterService({
         JSON.parse((await readLimited(response, 512 * 1024)).toString('utf8')),
         normalized.url
       );
-      if (saveAvatar) {
+      if (saveAvatar || saveMedia) {
+        let metadata;
         try {
           const metadataUrl = new URL(
             'https://cdn.syndication.twimg.com/tweet-result'
@@ -188,9 +323,9 @@ export function createTwitterService({
           });
           if (!metadataResponse.ok) {
             await metadataResponse.body?.cancel();
-            throw new Error('Avatar metadata unavailable');
+            throw new Error('Post metadata unavailable');
           }
-          const metadata = JSON.parse(
+          metadata = JSON.parse(
             (await readLimited(metadataResponse, 512 * 1024)).toString('utf8')
           );
           if (
@@ -198,50 +333,61 @@ export function createTwitterService({
             metadata.user?.screen_name?.toLowerCase() !==
               post.handle.slice(1).toLowerCase()
           )
-            throw new Error('Avatar author mismatch');
-          const imageUrl = new URL(metadata.user.profile_image_url_https);
-          if (
-            imageUrl.protocol !== 'https:' ||
-            !(
-              (imageUrl.hostname === 'pbs.twimg.com' &&
-                imageUrl.pathname.startsWith('/profile_images/')) ||
-              (imageUrl.hostname === 'abs.twimg.com' &&
-                /^\/sticky\/default_profile_images\/default_profile(?:_[A-Za-z0-9]+)?\.png$/.test(
-                  imageUrl.pathname
-                ))
-            ) ||
-            imageUrl.port ||
-            imageUrl.username ||
-            imageUrl.password
-          )
-            throw new Error('Invalid avatar URL');
-          const imageResponse = await fetchImpl(imageUrl, {
-            signal: combined,
-            redirect: 'error',
-          });
-          if (
-            !imageResponse.ok ||
-            !/^image\/(?:jpeg|png|webp)(?:;|$)/i.test(
-              imageResponse.headers.get('content-type') || ''
-            )
-          ) {
-            await imageResponse.body?.cancel();
-            throw new Error('Invalid avatar image');
-          }
-          const image = await sharp(
-            await readLimited(imageResponse, 2 * 1024 * 1024),
-            { limitInputPixels: 16 * 1024 * 1024 }
-          )
-            .rotate()
-            .resize(96, 96, { fit: 'cover' })
-            .webp({ quality: 85 })
-            .toBuffer();
-          if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
-          post.avatar = await saveAvatar(image);
+            throw new Error('Metadata author mismatch');
         } catch {
           if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
-          // The public original stays usable if X cannot supply its avatar.
+          metadata = undefined;
         }
+        if (metadata && saveAvatar)
+          try {
+            const imageUrl = new URL(metadata.user.profile_image_url_https);
+            if (
+              imageUrl.protocol !== 'https:' ||
+              !(
+                (imageUrl.hostname === 'pbs.twimg.com' &&
+                  imageUrl.pathname.startsWith('/profile_images/')) ||
+                (imageUrl.hostname === 'abs.twimg.com' &&
+                  /^\/sticky\/default_profile_images\/default_profile(?:_[A-Za-z0-9]+)?\.png$/.test(
+                    imageUrl.pathname
+                  ))
+              ) ||
+              imageUrl.port ||
+              imageUrl.username ||
+              imageUrl.password
+            )
+              throw new Error('Invalid avatar URL');
+            const imageResponse = await fetchImpl(imageUrl, {
+              signal: combined,
+              redirect: 'error',
+            });
+            if (
+              !imageResponse.ok ||
+              !/^image\/(?:jpeg|png|webp)(?:;|$)/i.test(
+                imageResponse.headers.get('content-type') || ''
+              )
+            ) {
+              await imageResponse.body?.cancel();
+              throw new Error('Invalid avatar image');
+            }
+            const image = await sharp(
+              await readLimited(imageResponse, 2 * 1024 * 1024),
+              { limitInputPixels: 16 * 1024 * 1024 }
+            )
+              .rotate()
+              .resize(96, 96, { fit: 'cover' })
+              .webp({ quality: 85 })
+              .toBuffer();
+            if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
+            post.avatar = await saveAvatar(image);
+          } catch {
+            if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
+            // The public original stays usable if X cannot supply its avatar.
+          }
+        if (metadata && saveMedia)
+          Object.assign(post, await downloadMedia(metadata, combined, signal));
+        if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
+        // Media-only posts are valid once their media is attached.
+        validateXPost(post);
       }
       if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
       if (cache.size >= 50) cache.delete(cache.keys().next().value);

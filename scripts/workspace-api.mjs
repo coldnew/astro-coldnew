@@ -175,21 +175,26 @@ export function createWorkspaceApi({
 
   const store = createContentStore(BLOG_DIR);
   const ai = createAiService(path.dirname(BLOG_DIR));
+  /** Content-addressed X attachments (avatars, photos, posters, videos). */
+  const saveTwitterFile = async (bytes, extension = 'webp') => {
+    if (!['webp', 'mp4'].includes(extension))
+      throw new ContentError('Invalid X attachment type');
+    const directory = path.join(BLOG_DIR, '_twitter');
+    await mkdir(directory, { recursive: true });
+    if ((await realpath(directory)) !== directory)
+      throw new ContentError('Invalid avatar attachment directory');
+    const name = `${createHash('sha256').update(bytes).digest('hex')}.${extension}`;
+    await writeFile(path.join(directory, name), bytes, { flag: 'wx' }).catch(
+      (error) => {
+        if (error.code !== 'EEXIST') throw error;
+      }
+    );
+    return `/blog/_twitter/${name}`;
+  };
   const twitter = createTwitterService({
     generate: ai.generate,
-    saveAvatar: async (bytes) => {
-      const directory = path.join(BLOG_DIR, '_twitter');
-      await mkdir(directory, { recursive: true });
-      if ((await realpath(directory)) !== directory)
-        throw new ContentError('Invalid avatar attachment directory');
-      const name = `${createHash('sha256').update(bytes).digest('hex')}.webp`;
-      await writeFile(path.join(directory, name), bytes, { flag: 'wx' }).catch(
-        (error) => {
-          if (error.code !== 'EEXIST') throw error;
-        }
-      );
-      return `/blog/_twitter/${name}`;
-    },
+    saveAvatar: (bytes) => saveTwitterFile(bytes, 'webp'),
+    saveMedia: saveTwitterFile,
   });
   const workspaces = createWorkspaceRegistry(path.dirname(BLOG_DIR));
   const finance = createFinanceApi(path.dirname(BLOG_DIR), store, workspaces);
@@ -589,7 +594,31 @@ export function createWorkspaceApi({
           'Content-Type',
           mime[path.extname(target).toLowerCase()] || 'application/octet-stream'
         );
-        res.end(await readFile(target));
+        const bytes = await readFile(target);
+        // Video players (Safari in particular) need byte ranges to play and seek.
+        res.setHeader('Accept-Ranges', 'bytes');
+        const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+        if (range && (range[1] || range[2])) {
+          const size = bytes.length;
+          const start = range[1]
+            ? Number(range[1])
+            : Math.max(0, size - Number(range[2]));
+          const end =
+            range[1] && range[2]
+              ? Math.min(Number(range[2]), size - 1)
+              : size - 1;
+          if (start >= size || start > end) {
+            res.statusCode = 416;
+            res.setHeader('Content-Range', `bytes */${size}`);
+            res.end();
+            return;
+          }
+          res.statusCode = 206;
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
+          res.end(bytes.subarray(start, end + 1));
+          return;
+        }
+        res.end(bytes);
         return;
       }
       if (

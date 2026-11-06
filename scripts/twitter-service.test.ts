@@ -310,3 +310,149 @@ test('layout changes patch only opening attributes and preserve authored body an
   expect(saveMdx(loaded.value, loaded.session)).toBe(right.source);
   expect(() => setXPostLayout(source, { align: 'invalid' } as any)).toThrow();
 });
+
+const mediaMetadata = (mediaDetails: unknown[]) => ({
+  id_str: '12345',
+  user: { screen_name: 'example', profile_image_url_https: '' },
+  mediaDetails,
+});
+const videoUrl = (size: string, name: string) =>
+  `https://video.twimg.com/amplify_video/1/vid/avc1/${size}/${name}.mp4`;
+async function mediaService(
+  mediaDetails: unknown[],
+  { maxVideoBytes = 1000, videoBytes = 500 } = {}
+) {
+  const photo = await sharp({
+    create: { width: 3000, height: 2000, channels: 3, background: '#c33' },
+  })
+    .jpeg()
+    .toBuffer();
+  const saved: { ext: string; bytes: Buffer }[] = [];
+  const requested: string[] = [];
+  const service = createTwitterService({
+    maxVideoBytes,
+    fetchImpl: async (endpoint: URL) => {
+      requested.push(String(endpoint));
+      if (endpoint.host === 'publish.x.com')
+        return new Response(JSON.stringify(data));
+      if (endpoint.host === 'cdn.syndication.twimg.com')
+        return new Response(JSON.stringify(mediaMetadata(mediaDetails)));
+      if (endpoint.host === 'pbs.twimg.com')
+        return new Response(photo, {
+          headers: { 'Content-Type': 'image/jpeg' },
+        });
+      if (endpoint.host === 'video.twimg.com')
+        return new Response(Buffer.alloc(videoBytes, 1), {
+          headers: { 'Content-Type': 'video/mp4' },
+        });
+      return new Response('no', { status: 404 });
+    },
+    saveMedia: async (bytes: Buffer, ext: string) => {
+      saved.push({ ext, bytes });
+      return `/blog/_twitter/${String(saved.length).repeat(64).slice(0, 64)}.${ext}`;
+    },
+  });
+  return { service, saved, requested };
+}
+
+test('photos are copied as resized WebP attachments, at most four', async () => {
+  const photos = Array.from({ length: 5 }, (_, i) => ({
+    type: 'photo',
+    media_url_https: `https://pbs.twimg.com/media/P${i}.jpg`,
+  }));
+  const { service, saved, requested } = await mediaService(photos);
+  const post = await service.fetchPost(url);
+  expect(post.photos).toHaveLength(4);
+  expect(saved.every((item) => item.ext === 'webp')).toBe(true);
+  expect((await sharp(saved[0].bytes).metadata()).width).toBe(1600);
+  expect(requested.filter((r) => r.includes('pbs.twimg.com'))[0]).toContain(
+    'name=large'
+  );
+  const card = writeXPostCard(post);
+  expect(card).toContain(`photos="${post.photos?.join(' ')}"`);
+});
+
+test('video picks the best ≤720p MP4, saves poster and aspect, and skips unsafe hosts', async () => {
+  const { service, saved, requested } = await mediaService([
+    {
+      type: 'video',
+      media_url_https: 'https://pbs.twimg.com/amplify_video_thumb/1/img/p.jpg',
+      video_info: {
+        aspect_ratio: [9, 16],
+        variants: [
+          {
+            content_type: 'application/x-mpegURL',
+            url: 'https://video.twimg.com/x.m3u8',
+          },
+          {
+            content_type: 'video/mp4',
+            bitrate: 632000,
+            url: videoUrl('320x568', 'low'),
+          },
+          {
+            content_type: 'video/mp4',
+            bitrate: 9000000,
+            url: videoUrl('1080x1920', 'big'),
+          },
+          {
+            content_type: 'video/mp4',
+            bitrate: 2176000,
+            url: videoUrl('720x1280', 'hd'),
+          },
+          {
+            content_type: 'video/mp4',
+            bitrate: 9e9,
+            url: 'https://evil.example/v.mp4',
+          },
+        ],
+      },
+    },
+  ]);
+  const post = await service.fetchPost(url);
+  expect(
+    requested.filter((r) => r.includes('video.twimg.com')),
+    JSON.stringify(requested)
+  ).toEqual([videoUrl('720x1280', 'hd')]);
+  expect(post.video).toMatch(/\.mp4$/);
+  expect(post.video?.startsWith('/blog/_twitter/')).toBe(true);
+  expect(post.poster).toMatch(/\.webp$/);
+  expect(post.videoAspect).toBe('9/16');
+  expect(saved.map((item) => item.ext)).toEqual(['mp4', 'webp']);
+});
+
+test('a video too large to copy keeps the smallest X file; GIFs are animated', async () => {
+  const { service, saved } = await mediaService(
+    [
+      {
+        type: 'animated_gif',
+        media_url_https: 'https://pbs.twimg.com/tweet_video_thumb/g.jpg',
+        video_info: {
+          variants: [
+            {
+              content_type: 'video/mp4',
+              bitrate: 0,
+              url: videoUrl('480x270', 'gif'),
+            },
+          ],
+        },
+      },
+    ],
+    { maxVideoBytes: 100, videoBytes: 500 }
+  );
+  const post = await service.fetchPost(url);
+  expect(post.video).toBe(videoUrl('480x270', 'gif'));
+  expect(post.animated).toBe(true);
+  expect(saved.map((item) => item.ext)).toEqual(['webp']);
+  expect(writeXPostCard(post)).toContain('animated="true"');
+});
+
+test('media failures never fail the import', async () => {
+  const { service } = await mediaService([
+    { type: 'photo', media_url_https: 'https://evil.example/p.jpg' },
+    { type: 'video', video_info: { variants: [] } },
+  ]);
+  const post = await service.fetchPost(url);
+  expect(post.photos).toBeUndefined();
+  expect(post.video).toBeUndefined();
+  expect(post.text).toContain('Hello');
+});
