@@ -51,6 +51,15 @@ import {
   NumberedListItem,
   TodoListItem,
 } from './NumberedListItem';
+import {
+  type NotesEntry,
+  notesState,
+  notesUrl,
+  parseOpened,
+  readNotesEntry,
+  rememberOpened,
+  sameNotesEntry,
+} from './notes-history';
 import { type PageMove, PageTree } from './PageTree';
 import { PublicationPanel } from './PublicationPanel';
 import { ImageUploadContext, PagePathContext } from './page-context';
@@ -523,6 +532,28 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   return payload as T;
 }
 
+type SelectOptions = {
+  /** push: new navigation, replace: same entry, none: already moved by popstate. */
+  history?: 'push' | 'replace' | 'none';
+  confirmed?: boolean;
+  mode?: Mode;
+  scrollY?: number;
+};
+
+const OPENED_KEY = 'notes-recently-opened';
+
+/** Waits for the restored page to grow tall enough before scrolling. */
+function restoreScroll(y: number) {
+  let frames = 0;
+  const step = () => {
+    const reachable =
+      document.documentElement.scrollHeight - window.innerHeight >= y;
+    if (reachable || frames++ > 30) window.scrollTo(0, y);
+    else requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 function fileToBase64(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -618,6 +649,15 @@ export function CmsApp() {
   currentRef.current = { markdown, form, selectedPath };
   const activeRef = useRef(false);
   const selectionRequestRef = useRef(0);
+  const displayedEntryRef = useRef<NotesEntry | null>(null);
+  const initialWorkspace = useRef(workspaceId);
+  const [openedIds, setOpenedIds] = useState<Record<string, string[]>>(() => {
+    try {
+      return parseOpened(localStorage.getItem(OPENED_KEY));
+    } catch {
+      return {};
+    }
+  });
   const [draggingImage, setDraggingImage] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(0);
   const uploadingRef = useRef(false);
@@ -691,6 +731,10 @@ export function CmsApp() {
     [allPosts, workspaceId]
   );
   const selectedPost = allPosts.find((post) => post.path === selectedPath);
+  const recentlyOpened = (openedIds[workspaceId] ?? []).flatMap((id) => {
+    const page = posts.find((post) => post.id === id && !post.deletedAt);
+    return page ? [page] : [];
+  });
   const stats = useMemo(() => getMarkdownStats(markdown), [markdown]);
   const canSave =
     dirty &&
@@ -808,14 +852,16 @@ export function CmsApp() {
     }
   };
 
-  const selectPostRef = useRef<(path: string) => Promise<void>>(async () => {});
+  const selectPostRef = useRef<
+    (path: string, options?: SelectOptions) => Promise<void>
+  >(async () => {});
   useEffect(() => {
     loadPosts()
       .then(() => {
         setStatus('Ready');
         const path = new URLSearchParams(window.location.search).get('path');
         if (path && !sessionStorage.getItem('cms-recovery'))
-          void selectPostRef.current(path);
+          void selectPostRef.current(path, { history: 'replace' });
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : String(err));
@@ -852,9 +898,43 @@ export function CmsApp() {
     }
   };
 
-  const selectPost = async (path: string) => {
+  /** Leaves the current entry with its scroll/mode so Back can return there. */
+  const pushEntry = (next: NotesEntry) => {
+    const current = displayedEntryRef.current;
+    if (current && sameNotesEntry(current, next)) {
+      window.history.replaceState(
+        notesState(next, { mode }),
+        '',
+        notesUrl(next)
+      );
+      return;
+    }
+    if (current)
+      window.history.replaceState(
+        notesState(current, { mode, scrollY: window.scrollY }),
+        '',
+        window.location.href
+      );
+    window.history.pushState(notesState(next, { mode }), '', notesUrl(next));
+  };
+  const writeEntry = (
+    next: NotesEntry,
+    how: SelectOptions['history'] = 'push',
+    view: Parameters<typeof notesState>[1] = {}
+  ) => {
+    if (how === 'push') pushEntry(next);
+    else if (how === 'replace')
+      window.history.replaceState(notesState(next, view), '', notesUrl(next));
+    displayedEntryRef.current = next;
+  };
+
+  const selectPost = async (path: string, options: SelectOptions = {}) => {
     if (savingRef.current || uploadingRef.current) return;
-    if (dirty && !window.confirm('尚有未儲存內容，確定放棄並開啟另一頁？'))
+    if (
+      !options.confirmed &&
+      dirty &&
+      !window.confirm('尚有未儲存內容，確定放棄並開啟另一頁？')
+    )
       return;
     sessionStorage.removeItem('cms-recovery');
     const request = ++selectionRequestRef.current;
@@ -881,20 +961,111 @@ export function CmsApp() {
     setRecentUploads([]);
     setDirty(false);
 
-    setMode(loadIntoEditor(post.markdown, post.path) ? 'visual' : 'markdown');
-    window.history.replaceState(
-      null,
-      '',
-      `/app?workspace=${encodeURIComponent(post.workspaceId)}&path=${encodeURIComponent(post.path)}`
+    const loaded = loadIntoEditor(post.markdown, post.path);
+    const nextMode =
+      loaded && options.mode !== 'markdown' ? 'visual' : 'markdown';
+    setMode(nextMode);
+    writeEntry(
+      { workspaceId: post.workspaceId, path: post.path },
+      options.history,
+      { mode: nextMode, scrollY: options.scrollY }
     );
+    try {
+      const opened = rememberOpened(
+        parseOpened(localStorage.getItem(OPENED_KEY)),
+        post.workspaceId,
+        post.id
+      );
+      localStorage.setItem(OPENED_KEY, JSON.stringify(opened));
+      setOpenedIds(opened);
+    } catch {
+      /* Recent pages are a convenience only. */
+    }
+    restoreScroll(options.history === 'none' ? (options.scrollY ?? 0) : 0);
     setStatus('所有變更已儲存');
   };
 
   selectPostRef.current = selectPost;
 
-  const switchWorkspace = (next: string) => {
+  const popRef = useRef<(event: PopStateEvent) => void>(() => {});
+  popRef.current = (event) => {
+    const target = readNotesEntry(
+      window.location.search,
+      event.state,
+      workspaceId
+    );
+    const shown = displayedEntryRef.current;
+    if (shown && sameNotesEntry(shown, target)) {
+      restoreScroll(target.scrollY ?? 0);
+      return;
+    }
+    // Navigation was refused: put the page that is still on screen back on top.
+    const stay = () => {
+      if (shown)
+        window.history.pushState(
+          notesState(shown, { mode }),
+          '',
+          notesUrl(shown)
+        );
+    };
+    if (savingRef.current || uploadingRef.current) {
+      stay();
+      setStatus('儲存或上傳完成後再返回');
+      return;
+    }
+    if (dirty && !window.confirm('尚有未儲存內容，確定放棄並返回？')) {
+      stay();
+      return;
+    }
+    const options: SelectOptions = {
+      history: 'none',
+      confirmed: true,
+      mode: target.mode,
+      scrollY: target.scrollY,
+    };
+    if (!target.path) {
+      switchWorkspace(target.workspaceId, options);
+      return;
+    }
+    const request = selectionRequestRef.current + 1;
+    selectPost(target.path, options).catch((err) => {
+      if (selectionRequestRef.current !== request) return;
+      setError(err instanceof Error ? err.message : String(err));
+      setStatus('無法開啟上一頁');
+      if (shown)
+        window.history.replaceState(
+          notesState(shown, { mode }),
+          '',
+          notesUrl(shown)
+        );
+    });
+  };
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const entry = {
+      workspaceId: params.get('workspace') || initialWorkspace.current,
+      path: params.get('path') ?? '',
+    };
+    displayedEntryRef.current = entry;
+    if (!entry.path)
+      window.history.replaceState(notesState(entry), '', notesUrl(entry));
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    const listener = (event: PopStateEvent) => popRef.current(event);
+    window.addEventListener('popstate', listener);
+    return () => {
+      window.removeEventListener('popstate', listener);
+      window.history.scrollRestoration = previous;
+    };
+  }, []);
+
+  const switchWorkspace = (next: string, options: SelectOptions = {}) => {
     if (savingRef.current || uploadingRef.current) return;
-    if (dirty && !window.confirm('尚有未儲存內容，確定放棄並切換工作區？'))
+    if (
+      !options.confirmed &&
+      dirty &&
+      !window.confirm('尚有未儲存內容，確定放棄並切換工作區？')
+    )
       return;
     sessionStorage.removeItem('cms-recovery');
     selectionRequestRef.current++;
@@ -915,11 +1086,8 @@ export function CmsApp() {
     setFilter('all');
     setTransferTarget('');
     setSidebarOpen(false);
-    window.history.replaceState(
-      null,
-      '',
-      `/app?workspace=${encodeURIComponent(next)}`
-    );
+    writeEntry({ workspaceId: next, path: '' }, options.history);
+    restoreScroll(options.history === 'none' ? (options.scrollY ?? 0) : 0);
   };
   const createWorkspace = async () => {
     if (dirty || savingRef.current || uploadingRef.current) {
@@ -977,10 +1145,10 @@ export function CmsApp() {
       setForm(getFormState(result.post));
       setWorkspaceId(result.post.workspaceId);
       localStorage.setItem('notes-workspace', result.post.workspaceId);
-      window.history.replaceState(
-        null,
-        '',
-        `/app?workspace=${encodeURIComponent(result.post.workspaceId)}&path=${encodeURIComponent(result.post.path)}`
+      writeEntry(
+        { workspaceId: result.post.workspaceId, path: result.post.path },
+        'replace',
+        { mode }
       );
       setTransferTarget('');
       setQuery('');
@@ -1023,6 +1191,8 @@ export function CmsApp() {
     setDirty(true);
 
     setMode(loadIntoEditor('', '') ? 'visual' : 'markdown');
+    writeEntry({ workspaceId, path: '' });
+    restoreScroll(0);
     setStatus('New note');
   };
 
@@ -1062,11 +1232,13 @@ export function CmsApp() {
       );
       revisionRef.current = payload.post.revision;
       setSelectedPath(payload.post.path);
-      window.history.replaceState(
-        null,
-        '',
-        `/app?workspace=${encodeURIComponent(payload.post.workspaceId)}&path=${encodeURIComponent(payload.post.path)}`
-      );
+      // Only rewrite the URL while this page is still the one on screen.
+      if (currentRef.current.selectedPath === snapshot.selectedPath)
+        writeEntry(
+          { workspaceId: payload.post.workspaceId, path: payload.post.path },
+          'replace',
+          { mode }
+        );
       if (
         currentRef.current.markdown === snapshot.markdown &&
         currentRef.current.form === snapshot.form
@@ -2300,6 +2472,7 @@ export function CmsApp() {
                   key={item}
                   type="button"
                   className={mode === item ? 'active' : ''}
+                  aria-pressed={mode === item}
                   title={item === 'visual' ? '視覺編輯' : 'MDX 原始碼'}
                   onClick={() =>
                     item === 'visual'
@@ -2365,6 +2538,31 @@ export function CmsApp() {
             <button type="button" onClick={newPost}>
               建立筆記
             </button>
+            {recentlyOpened.length > 0 && (
+              <>
+                <h2>最近開啟</h2>
+                <div className="cms-recent-grid">
+                  {recentlyOpened.map((page) => (
+                    <button
+                      className="cms-recent-page"
+                      type="button"
+                      key={page.id}
+                      onClick={() => selectPost(page.path)}
+                    >
+                      <span className="cms-recent-icon">
+                        <FileText
+                          size={26}
+                          strokeWidth={1.4}
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <strong>{page.title}</strong>
+                      <small>最近開啟</small>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             <h2>最近編輯</h2>
             {!posts.some((page) => !page.deletedAt) && (
               <p>
@@ -3115,7 +3313,9 @@ export function CmsApp() {
                     {previewUrl ? (
                       <>
                         {dirty && <p>預覽顯示最後儲存版本，正在等待儲存。</p>}
+                        {/* Remount instead of navigating, so preview refreshes never add Back entries. */}
                         <iframe
+                          key={previewUrl}
                           title="筆記內容預覽"
                           src={previewUrl}
                           className="cms-site-preview"

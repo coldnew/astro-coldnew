@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import {
+  notesState,
+  notesUrl,
+  parseOpened,
+  readNotesEntry,
+  rememberOpened,
+  sameNotesEntry,
+} from './notes-history';
+
+describe('notes history', () => {
+  it('builds the existing app URL shape', () => {
+    expect(notesUrl({ workspaceId: 'blog', path: 'a b/筆記.mdx' })).toBe(
+      `/app?workspace=blog&path=${encodeURIComponent('a b/筆記.mdx')}`
+    );
+    expect(notesUrl({ workspaceId: 'personal', path: '' })).toBe(
+      '/app?workspace=personal'
+    );
+  });
+
+  it('restores saved view only for the matching entry', () => {
+    const state = notesState(
+      { workspaceId: 'blog', path: 'a.mdx' },
+      { mode: 'markdown', scrollY: 420.4 }
+    );
+    expect(
+      readNotesEntry('?workspace=blog&path=a.mdx', state, 'personal')
+    ).toEqual({
+      notes: 1,
+      workspaceId: 'blog',
+      path: 'a.mdx',
+      mode: 'markdown',
+      scrollY: 420,
+    });
+    expect(
+      readNotesEntry('?workspace=blog&path=b.mdx', state, 'personal')
+    ).toEqual({ notes: 1, workspaceId: 'blog', path: 'b.mdx' });
+  });
+
+  it('accepts old bookmarks and foreign history state', () => {
+    expect(readNotesEntry('?path=a.mdx', { other: true }, 'personal')).toEqual({
+      notes: 1,
+      workspaceId: 'personal',
+      path: 'a.mdx',
+    });
+    expect(
+      readNotesEntry(
+        '?path=a.mdx',
+        { notes: 1, workspaceId: 'blog', path: 'a.mdx', scrollY: 'x' },
+        'personal'
+      )
+    ).toEqual({ notes: 1, workspaceId: 'blog', path: 'a.mdx' });
+    expect(readNotesEntry('', null, 'personal').path).toBe('');
+    expect(
+      sameNotesEntry(
+        { workspaceId: 'a', path: 'x' },
+        { workspaceId: 'a', path: 'x' }
+      )
+    ).toBe(true);
+  });
+
+  it('keeps a bounded recently opened list per workspace', () => {
+    let opened = {};
+    for (const id of ['1', '2', '3', '2', '4', '5', '6', '7', '8', '9'])
+      opened = rememberOpened(opened, 'w', id);
+    expect(opened).toEqual({ w: ['9', '8', '7', '6', '5', '4', '2', '3'] });
+    expect(parseOpened(JSON.stringify(opened))).toEqual(opened);
+    expect(parseOpened('{bad')).toEqual({});
+    expect(parseOpened('[1]')).toEqual({});
+    expect(parseOpened('{"w":[1,"a"],"x":"no"}')).toEqual({ w: ['a'] });
+  });
+});
