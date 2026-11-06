@@ -731,5 +731,5 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ## 舊站日期校正與全部 Blog 發布
 
 - [x] P1 以舊站 DATE／UPDATED 比對 114 篇文章，保留台北時區與未知 frontmatter；無舊站來源保留現值，缺日期用原始檔最早 Git 日期並記錄來源。
-- [ ] P2 檢查全部非刪除 Blog 文章的附件、頁面連結與日期，透過 publication store 發布，保留現有 URL／舊 alias，不發布個人工作區。
+- [x] P2 檢查全部非刪除 Blog 文章的附件、頁面連結與日期，透過 publication store 發布，保留現有 URL／舊 alias，不發布個人工作區。
 - [ ] P3 驗證所有公開文章、日期／更新日期、轉址、靜態建置與瀏覽器，確認可重跑，逐步 commit。
