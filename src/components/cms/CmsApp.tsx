@@ -36,6 +36,7 @@ import {
   handleEditorDelete,
 } from './editor-deletion';
 import { KnowledgeFinance } from './FinanceBlock';
+import { HistoryPanel } from './HistoryPanel';
 import { ImageBlock } from './ImageBlock';
 import { ImageGallery } from './ImageGallery';
 import { imageProps } from './image-model';
@@ -112,6 +113,7 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  History,
   Home,
   ImageIcon,
   Italic as ItalicIcon,
@@ -1105,6 +1107,7 @@ export function CmsApp() {
     if (offset >= 0) setSourceJump({ offset });
   };
   const [quickOpen, setQuickOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const openFromSearch = (page: { path: string }, term?: string) => {
     setQuickOpen(false);
     setSidebarOpen(false);
@@ -3328,6 +3331,35 @@ export function CmsApp() {
         {serverSettingsOpen && (
           <ServerSettings onClose={() => setServerSettingsOpen(false)} />
         )}
+        {historyOpen && selectedPath && (
+          <HistoryPanel
+            path={selectedPath}
+            current={markdown}
+            busy={dirty || saving || conflict}
+            onRestore={async (id) => {
+              const result = await fetchJson<{ post: PostDetail }>(
+                '/api/workspace/history/restore',
+                {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    path: selectedPath,
+                    revision: revisionRef.current,
+                    id,
+                  }),
+                }
+              );
+              setHistoryOpen(false);
+              await loadPosts();
+              await selectPost(result.post.path, {
+                history: 'replace',
+                confirmed: true,
+              });
+              setStatus('已還原為選取的版本');
+            }}
+            onClose={() => setHistoryOpen(false)}
+          />
+        )}
         {quickOpen && (
           <QuickSwitcher
             pages={allPosts}
@@ -3431,6 +3463,16 @@ export function CmsApp() {
                 >
                   <ExternalLink size={16} aria-hidden="true" />
                 </a>
+              )}
+              {selectedPath && (
+                <button
+                  type="button"
+                  aria-label="版本紀錄"
+                  title="版本紀錄"
+                  onClick={() => setHistoryOpen(true)}
+                >
+                  <History size={16} aria-hidden="true" />
+                </button>
               )}
               {selectedPath && (
                 <button
