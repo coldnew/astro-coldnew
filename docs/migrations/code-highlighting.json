@@ -1,0 +1,112 @@
+{
+  "changes": [
+    {
+      "file": "workspace/pages/blog/de2-115-開發紀錄-在-linux-下使用-modelsim.mdx",
+      "blocks": 1,
+      "before": "61e102e8620ed5b85877440235cce71b0d66d0d89a8618f301107f472d093c13",
+      "after": "0a86a5b126c2548f4d934c25badf85500f5d901e2e161f9f8eb343f6bdb5c6ab"
+    },
+    {
+      "file": "workspace/pages/blog/i.mx6solox-sabresd-學習筆記-使用-yocto-製作開機卡.mdx",
+      "blocks": 1,
+      "before": "30837c2ad69d10355c25cedc73622e909875a9a63ea7cbddc0c86d1f9ed1a6fa",
+      "after": "b0638e06e8b87530148dcffb43b949c11da1eb87152a3d23b74fd09536612f1a"
+    },
+    {
+      "file": "workspace/pages/blog/stm32-nucleo-開發紀錄-如何用-mbed-線上-ide-進行開發.mdx",
+      "blocks": 1,
+      "before": "04661615468aeddc990126027edd04e495b0bb64aa4d3188aa13a97b2b963b36",
+      "after": "3d135d14d4491bc201a370645b610ee9c7ae4bacba169a97bb2af9f848b64562"
+    },
+    {
+      "file": "workspace/pages/blog/stm32f746-discovery-開發紀錄-st-link-v2-韌體更新.mdx",
+      "blocks": 1,
+      "before": "9875e518d02e6e3cb19c60c468178b8e8c805a36ea4e1de4bcda0fa37b853314",
+      "after": "b98989f45b91804048ef65fd39c2d2654e9c616471f883e04c5120471e7584db"
+    },
+    {
+      "file": "workspace/pages/blog/ultrazed-eg-pcie-carrier-card-開發紀錄-使用-petalinux-建立系統.mdx",
+      "blocks": 3,
+      "before": "40ce1356f9b861979aa4e5e355f276b2c7564008c684b590be03f6bf0a574d00",
+      "after": "d10d1f9d7c844118ddf39b7edb1f4563fc82ee7bd1ad4b46533b84a1b228d6bb"
+    },
+    {
+      "file": "workspace/pages/blog/webos-ose-研究筆記-安裝-sdk.mdx",
+      "blocks": 1,
+      "before": "3479447895f88f185649cdfd20adb1ffb7edcd0b82896c0e2c21117a4af7a5b6",
+      "after": "ac01b2017dd80e2cf7ee7be5e42037f160140aed422df8d83430b5a900356655"
+    },
+    {
+      "file": "workspace/pages/blog/webos-ose-研究筆記-建立-qemux86-模擬器.mdx",
+      "blocks": 1,
+      "before": "eaa5311d30d502f53f295249054cf11943d14c29b30b97db952c7b86dae02d94",
+      "after": "5def0a4ec93e4f68d3f4245848a417216c57146c5518f8786cba1167e4355209"
+    },
+    {
+      "file": "workspace/pages/blog/zephyr-rtos-開發記錄-mac-osx-下-sdk-編譯.mdx",
+      "blocks": 1,
+      "before": "aa62abf81f05ccd970effc8b59eb04c95c5e13fa985bfb278c6555a852fea094",
+      "after": "2fb8317b5376dec4aecfce93f149c361b28ea84f5868135373297401246670fe"
+    },
+    {
+      "file": "workspace/pages/blog/zephyr-rtos-開發記錄-基本環境建立.mdx",
+      "blocks": 2,
+      "before": "eca2715d993f28179496c5d1e621a99ba8d5b360f99dce2427184dd5f10b25b1",
+      "after": "5f701b812015c2cb137e1d2b6445b484fafd72049c64be00c4023db21de80d84"
+    },
+    {
+      "file": "workspace/pages/blog/zybo-board-開發記錄-xilinx-sdk-在-linux-的一些注意事項.mdx",
+      "blocks": 1,
+      "before": "b4c17b7d8e0fe0fa6801d6beb1db846a543be421d06f92dae7c17446b54e45f8",
+      "after": "85e4fa8ce2047ddaf614acabd9a5bc672d40a0fcbe7838c4f93f1cd9c0bf8707"
+    },
+    {
+      "file": "workspace/pages/blog/zybo-board-開發記錄-使用-yocto-建立系統.mdx",
+      "blocks": 1,
+      "before": "73445a203fee25ecb238bf6ab9d4808502b78448dce5f3e874c393352ba9c009",
+      "after": "b7b1187ad386873a4567b80a0dda5fd588e518cc25fc557a378aa9ab6765bccb"
+    },
+    {
+      "file": "workspace/pages/blog/zybo-board-開發記錄-升級-digilent-提供的設計檔.mdx",
+      "blocks": 1,
+      "before": "ab18a9c856255991cc2cec04f48e99de7deae21f9dded52a60427c5aa49cea1c",
+      "after": "d80b4470c21b97abb6787608ee4bc29f30e877b3e6e2ebab5373209959e39332"
+    },
+    {
+      "file": "workspace/pages/blog/zybo-board-開發記錄-執行-linux-作業系統.mdx",
+      "blocks": 1,
+      "before": "93764ba3a110d31aa82e43606c6823a19b59cb657bbd21acb4ef4a88e675f467",
+      "after": "1284077771a06b929f0480699cb2627427592242867e85c78b9ddf1eeacd1bbf"
+    },
+    {
+      "file": "workspace/pages/blog/zybo-board-開發記錄-讓-vivado-有-zybo-board-的設定檔.mdx",
+      "blocks": 2,
+      "before": "af39a6f7c00f4c1bd30416a2cc93dafecc947c74a11cf4d0e25b7fd6ffb88b44",
+      "after": "ab235fc502e20fa4669a7c3e004f3fba6fe3e7bb86d9ef75179de6bc6d8156d4"
+    },
+    {
+      "file": "workspace/pages/blog/使用-clojurescript-和-electron-來打造桌面程式.mdx",
+      "blocks": 1,
+      "before": "68fc8f4e9c3e32e3b33bf46b716840cfd360e632db3622bbab89b20ed3637497",
+      "after": "50c67d81f66a734954ca52a812f959d4b6d5d5363b421fb85cfecf415fd50698"
+    },
+    {
+      "file": "workspace/pages/blog/使用-codox-與-circleci-建立-clojure-專案的文檔.mdx",
+      "blocks": 2,
+      "before": "73f73779a487a6349247b8f42f5b57100435ad95f1ca08df3753b6c54b318438",
+      "after": "8a3a05ae4c7093c342b8d2569dfa79a75e66ba08cc7ca523858069941468763c"
+    },
+    {
+      "file": "workspace/pages/blog/在-gentoo-linux-下使用-crossdev-建立自己的-toolchain.mdx",
+      "blocks": 1,
+      "before": "4127c53c7c75e48ef8b6d6aa31778729d745bdf2f9cbb6921060743582b2d480",
+      "after": "5b2e916a26b65fa5c19435b65966cd60ebb289ec20cdb63084667933dcf242a2"
+    },
+    {
+      "file": "workspace/pages/blog/我用來編譯-yocto-的-docker-環境.mdx",
+      "blocks": 1,
+      "before": "8a6c92779e03248fafc5d2e87b80abcf030ccd0362d893cb6935db7a79623cd2",
+      "after": "963098cef5e174ce028ec4886ca4155f41cc6de29066c25346451ec84a5bafa6"
+    }
+  ]
+}

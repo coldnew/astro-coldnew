@@ -710,7 +710,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] H1 讀取舊站固定版本的 Emacs 主題／CLJS helper 與實際輸出，確認 prompt、tree、彩虹括號、註解及缺少語言。
 - [x] H2 建立共用語言／token 規則，補齊目前文章的 grammars，串接編輯器、私人預覽與靜態建置。
-- [ ] H3 將舊 tree 色彩 hints 改為明確 fence metadata，保留文字、ID／附件與公開快照，重跑不得覆寫新編輯。
+- [x] H3 將舊 tree 色彩 hints 改為明確 fence metadata，保留文字、ID／附件與公開快照，重跑不得覆寫新編輯。
 - [ ] H4 驗證原文／複製、字串／註解不誤判、三種呈現、深淺主題與 RWD，逐步提交並更新文件／服務。
 
 - H1：舊主題子模組未下載，因此僅在忽略目錄取得其固定 commit 39b3941172fd504f1afbbb288ed2f7cbcbc3d0e7。讀取 utils/src/cljs/blog/color_prompt.cljs、color_tree.cljs 與舊站 Emacs 設定，並檢視 a8484432 的實際高亮截圖。舊 JS 以 innerHTML 加色並隱藏 prompt 選取；新實作使用 token／AST，正文仍為純 MDX，不加入 Emacs／CLJS runtime。plain fences 中的主機提示符提供相容辨識，目錄樹採 tree fence 與行號色彩 metadata；新舊公開來源的顯示由共用層處理，不重寫已發布快照。
