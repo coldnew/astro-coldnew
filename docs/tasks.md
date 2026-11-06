@@ -668,7 +668,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 181 ⌘D 複製區塊、⌘⇧↑／↓ 移動區塊。
 - [x] 182 `/頁面` 建立子頁面並在游標處插入連結。
 - [x] 183 頁面 emoji 圖示與封面（frontmatter `icon`、`cover`），顯示於標題、側欄、搜尋。
-- [ ] 184 切換清單（`<details>`）視覺編輯。
+- [x] 184 切換清單（`<details>`）視覺編輯。
 
 - 179：右鍵區塊選單新增「轉換成」（⌘/／Ctrl+/ 直接展開），可在文字、標題 1–3、項目／編號／待辦清單、引言、Callout、程式碼之間轉換，目前類型以 menuitemradio 標示。轉換時取出原區塊的行內內容（含粗體等標記與連結；Callout 多段以換行合併），以目標的 MDX 語法（`## x`、`- [ ] x`、`> [!NOTE]` 等）經既有 adapter 建立新區塊後填回，因此存檔結果與手寫 MDX 相同；轉成程式碼時以純文字放入 `text` 圍欄，圍欄長度大於內文最長反引號。程式碼這類 void 區塊改由編輯器 `editor.y` 建立，修正轉換後要重新載入才顯示程式碼編輯器的問題。`/` 選單標題與說明改為繁體中文，保留英文關鍵字搜尋（Callout、Mermaid 原本已在選單）。
 - 180：輸入閉合標記時自動套用行內格式：`**粗體**`、`*斜體*`、`` `程式碼` ``、`~~刪除線~~`，標記刪除、內文套用格式、游標移到後方且後續輸入不延續格式；內容前後不可為空白，`2*3*4`、`a * b *`、單一 `*` 接在英數字後等不觸發，行內程式碼內不觸發。段落只有 `---`／`***` 時轉為分隔線並在下方建立新段落，` ``` ` 轉為程式碼區塊。
@@ -676,4 +676,5 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 179–181 驗收：新增 block-convert（九種類型轉換後 MDX 保留粗體與連結、Callout 多段、圍欄長度、可轉換類型）、markdown-shortcuts（四種行內格式、中文、不應觸發的案例、區塊標記）與 adapter 重排不產生開頭空行的單元測試，258 個單元測試通過；新增 verify:blocks 並接入 verify:notes，Chromium／Firefox 驗證右鍵與 ⌘/ 轉換標題／待辦／Callout／文字／程式碼後 MDX 正確且程式碼編輯器立即出現、行內與區塊 Markdown 快捷、分隔線後繼續輸入、⌘D 與 ⌘⇧↑↓；已檢視轉換選單截圖。CMS、格式、右鍵、清單、刪除、頁面連結、AI、Twitter、草稿、原始碼、圖片（更新為中文選單文字）、圖片並排、影片、財務與 history 回歸通過；notes:build、Astro check 0 errors／0 warnings，lint 維持既有 11 warnings／7 infos。
 - 182：`/` 選單新增「子頁面」。選擇後在游標處出現標題欄位（Esc 或取消會保留原本輸入的指令文字並把游標還給編輯器）；Enter 建立新的 MDX 筆記，frontmatter 帶目前工作區、`parentId` 為目前頁面、順序排在既有子頁之後，接著把 `/指令` 文字換成行內 `[標題](page:ID)` 並把游標放回連結後方，頁面樹立即出現在父頁下。目前頁面尚未儲存時拒絕並說明。驗收：verify:blocks 新增子頁面建立（MDX 連結、無殘留指令、子頁標題／parentId／工作區、頁面樹）與取消不建立檔案，雙瀏覽器通過；CMS、頁面連結與圖片回歸通過。
 - 183：頁面圖示與封面存在 MDX frontmatter：`icon` 為 emoji（最多兩個字形），`cover` 為附件相對路徑或 https 網址；清空即移除欄位，只有包含該欄位的表單才會寫入，舊草稿不會清掉既有值。標題上方新增「新增圖示」「新增封面」，圖示選擇器提供常用 emoji 與自訂輸入，封面可上傳圖片（沿用附件上傳）或貼 https 網址，大圖示與「更換封面」可再修改或移除。圖示也顯示於頁面樹、⌘K、首頁卡片與 `[[` 選單。工作區移動與目錄遷移會一併複製封面附件；兩者都不進入公開發布 metadata。frontmatter 寫入改為把 js-yaml 3 產生的 `\U0001F4D8` 轉回 emoji 本身（僅限雙引號字串，轉換後須能解析成完全相同的資料才採用），讓 MDX 檔案可直接閱讀；以現有 40 篇筆記比對，除了 emoji 外寫出內容逐字相同。驗收：新增 frontmatter emoji 往返／跳脫邊界與工作區儲存（保留、移動複製封面、明確清除）單元測試，261 個單元測試通過；新增 verify:decor 並接入 verify:notes，Chromium／Firefox 直接讀取磁碟上的 .mdx 驗證圖示寫入 frontmatter 且正文不變、自訂圖示、封面上傳與顯示、重新載入、頁面樹與 ⌘K 圖示、390px 無溢出、移除後欄位消失；已檢視桌面與手機截圖。CMS、草稿、history、發布、工作區路徑、快速搜尋、頁面連結、格式、區塊與右鍵回歸通過；Astro check 0 errors／0 warnings，lint 維持既有 11 warnings／7 infos。
+- 184：切換清單以標準 `<details>` 存檔。只有「第一段僅含 `<summary>` 行內文字、其後皆為段落、屬性僅限 `open`」的 `<details>` 會成為視覺區塊（標題與內文段落皆可直接編輯，支援粗體與連結），其他寫法仍以 MDX 原始碼區塊保留原文。未修改時逐字保存，修改後輸出 `<details>\n<summary>標題</summary>\n\n內文\n\n</details>`，`open` 屬性保留。展開／收合箭頭只改變編輯畫面，不寫入檔案。`/` 選單與「格式與插入」新增「切換清單」，「轉換成」也可在段落與切換清單之間轉換（段落文字成為標題）。驗收：新增 adapter 往返、修改輸出、`open` 保留、複雜寫法保留為原始碼的單元測試，263 個單元測試通過；verify:blocks 新增 `/toggle` 插入、標題編輯存檔、收合不改檔案、展開、段落與切換清單互轉，雙瀏覽器通過，已檢視截圖。CMS、清單、原始碼、刪除、AI、格式、右鍵、頁面連結、草稿、圖示與圖片回歸通過；Astro check 0 errors／0 warnings，lint 維持既有 11 warnings／7 infos。
 

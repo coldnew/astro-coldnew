@@ -221,6 +221,52 @@ try {
     await delay(500);
     assert.equal((await api('pages')).posts.length, before);
 
+    // 184: toggles are <details> in MDX; folding never changes the file.
+    await caretAtEnd('Below divider');
+    await page.keyboard.press('Enter');
+    await delay(250);
+    await page.keyboard.type('/toggle', { delay: 40 });
+    await page
+      .locator('.cms-slash-menu')
+      .filter({ hasText: '切換清單' })
+      .waitFor();
+    await page.keyboard.press('Enter');
+    await until((md) =>
+      md.includes(
+        '<details>\n<summary>切換標題</summary>\n\n內容\n\n</details>'
+      )
+    );
+    const toggle = page.locator('[data-knowledge="toggle"]').first();
+    await toggle.waitFor();
+    // Edit the summary in place.
+    const summary = toggle
+      .locator('.cms-toggle-summary [data-slate-string]')
+      .first();
+    const sbox = await summary.boundingBox();
+    await page.mouse.click(sbox.x + sbox.width - 1, sbox.y + sbox.height / 2);
+    await delay(250);
+    await page.keyboard.type(' A', { delay: 40 });
+    const folded = await until((md) =>
+      md.includes('<summary>切換標題 A</summary>')
+    );
+    await mkdir('agent-screenshots', { recursive: true });
+    await toggle.screenshot({ path: `agent-screenshots/toggle-${name}.png` });
+    await toggle.getByRole('button', { name: '收合內容' }).click();
+    assert.equal(await toggle.locator('p').first().isVisible(), false);
+    await delay(1200);
+    assert.equal(await read(), folded, 'folding is view state only');
+    await toggle.getByRole('button', { name: '展開內容' }).click();
+    assert(await toggle.locator('p').first().isVisible());
+    // A paragraph can become a toggle, its text becoming the summary.
+    await turnInto('Convert', '切換清單');
+    await until((md) =>
+      md.startsWith(
+        '<details>\n<summary>Convert **me** please [ref](https://a.example).'
+      )
+    );
+    await turnInto('Convert', '文字');
+    await until((md) => md.startsWith('Convert **me**'));
+
     // Undo restores the duplicate removal step by step.
     assert.deepEqual(errors, []);
     await mkdir('agent-screenshots', { recursive: true });
@@ -233,7 +279,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: turn into (heading/todo/callout/text/code) with marks and links, ⌘/, inline and block Markdown shortcuts, ⌘D and ⌘⇧↑↓, /子頁面 create and cancel passed.`
+      `${name}: turn into (heading/todo/callout/text/code) with marks and links, ⌘/, inline and block Markdown shortcuts, ⌘D and ⌘⇧↑↓, /子頁面 create and cancel, toggle insert/edit/fold/convert passed.`
     );
   }
 } catch (error) {
