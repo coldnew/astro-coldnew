@@ -1603,3 +1603,14 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-backlinks p { font-size: 12px; }
 .cms-page-link-menu .cms-slash-search { color: #9b9a97; font-size: 12px; }
 @media (max-width: 640px) { .cms-backlinks { padding: 0 16px; } }
+
+/* Local drafts */
+.cms-draft-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 720px; margin: 0 auto 12px; padding: 10px 12px; border-left: 3px solid #cb912f; border-radius: 4px; background: #fbf3db; color: #57554e; font-size: 13px; box-sizing: border-box; }
+.cms-draft-offer p { flex: 1 1 260px; margin: 0; }
+.cms-draft-offer button, .cms-unsaved-drafts button { border: 1px solid #deddd9; border-radius: 5px; padding: 5px 10px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+.cms-unsaved-drafts ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.cms-unsaved-drafts li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border: 1px solid #ecebe8; border-radius: 6px; }
+.cms-unsaved-drafts li > span { display: grid; gap: 2px; flex: 1 1 220px; min-width: 0; }
+.cms-unsaved-drafts small { color: #9b9a97; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cms-unsaved-drafts > p { color: #91918e; font-size: 13px; }
+.cms-draft-notice { max-width: 720px; margin: 0 auto 12px; padding: 8px 12px; border-left: 3px solid #448361; border-radius: 4px; background: #edf3ec; color: #57554e; font-size: 13px; box-sizing: border-box; }

@@ -52,6 +52,14 @@ import {
   TodoListItem,
 } from './NumberedListItem';
 import {
+  browserDraftStore,
+  decideDraft,
+  draftKey,
+  draftSession,
+  type NoteDraft,
+  obsoleteDrafts,
+} from './note-drafts';
+import {
   type NotesEntry,
   notesState,
   notesUrl,
@@ -587,6 +595,9 @@ function restoreScroll(y: number) {
   requestAnimationFrame(step);
 }
 
+const draftSignature = (markdown: string, form: unknown) =>
+  `${markdown}\u0000${JSON.stringify(form)}`;
+
 function fileToBase64(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -612,6 +623,7 @@ export function CmsApp() {
     []
   );
   const textareaRef = useRef<SourceEditorHandle>(null);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const syncingEditor = useRef(false);
   const mdxSession = useRef<MdxSession | null>(null);
@@ -680,8 +692,29 @@ export function CmsApp() {
   const savingRef = useRef(false);
   const currentRef = useRef({ markdown, form, selectedPath });
   currentRef.current = { markdown, form, selectedPath };
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const storedDraftRef = useRef('');
+  const workspaceIdRef = useRef(workspaceId);
+  workspaceIdRef.current = workspaceId;
   const activeRef = useRef(false);
   const selectionRequestRef = useRef(0);
+  const drafts = useMemo(() => browserDraftStore(), []);
+  const draftSessionId = useMemo(() => draftSession(sessionStorage), []);
+  /** Draft identity of the open page: its ID, or `new:<id>` before the first save. */
+  const draftPageRef = useRef('');
+  const [draftOffer, setDraftOffer] = useState<{
+    draft: NoteDraft;
+    stale: boolean;
+    others: number;
+  } | null>(null);
+  const [draftNotice, setDraftNotice] = useState('');
+  const [localDraft, setLocalDraft] = useState<'idle' | 'stored' | 'failed'>(
+    'idle'
+  );
+  const [unsavedNew, setUnsavedNew] = useState<NoteDraft[]>([]);
   const displayedEntryRef = useRef<NotesEntry | null>(null);
   const initialWorkspace = useRef(workspaceId);
   const [openedIds, setOpenedIds] = useState<Record<string, string[]>>(() => {
@@ -970,7 +1003,11 @@ export function CmsApp() {
       });
   }, [loadPosts]);
 
-  const loadIntoEditor = (body: string, sourcePath = selectedPath) => {
+  const loadIntoEditor = (
+    body: string,
+    sourcePath = selectedPath,
+    focusEmpty = true
+  ) => {
     try {
       syncingEditor.current = true;
       const { value, session } = loadMdx(
@@ -983,7 +1020,7 @@ export function CmsApp() {
       editor.withoutSavingHistory(() => {
         editor.setEditorValue(value);
         if (!Object.keys(value).length)
-          editor.insertBlock('Paragraph', { focus: true });
+          editor.insertBlock('Paragraph', { focus: focusEmpty });
       });
       editor.historyStack.undos = [];
       editor.historyStack.redos = [];
@@ -1084,7 +1121,9 @@ export function CmsApp() {
     if (
       !options.confirmed &&
       dirty &&
-      !window.confirm('尚有未儲存內容，確定放棄並開啟另一頁？')
+      !window.confirm(
+        '尚有未儲存內容。草稿會保留在此裝置，之後開啟此頁可還原。確定開啟另一頁？'
+      )
     )
       return;
     sessionStorage.removeItem('cms-recovery');
@@ -1132,6 +1171,10 @@ export function CmsApp() {
     } catch {
       /* Recent pages are a convenience only. */
     }
+    draftPageRef.current = post.id;
+    setDraftOffer(null);
+    setDraftNotice('');
+    void offerDraft(post, request);
     if (options.reveal) revealMatch(options.reveal, nextMode, post.markdown);
     else restoreScroll(options.history === 'none' ? (options.scrollY ?? 0) : 0);
     setStatus('所有變更已儲存');
@@ -1165,7 +1208,12 @@ export function CmsApp() {
       setStatus('儲存或上傳完成後再返回');
       return;
     }
-    if (dirty && !window.confirm('尚有未儲存內容，確定放棄並返回？')) {
+    if (
+      dirty &&
+      !window.confirm(
+        '尚有未儲存內容。草稿會保留在此裝置，之後開啟此頁可還原。確定返回？'
+      )
+    ) {
       stay();
       return;
     }
@@ -1216,7 +1264,9 @@ export function CmsApp() {
     if (
       !options.confirmed &&
       dirty &&
-      !window.confirm('尚有未儲存內容，確定放棄並切換工作區？')
+      !window.confirm(
+        '尚有未儲存內容。草稿會保留在此裝置，之後開啟此頁可還原。確定切換工作區？'
+      )
     )
       return;
     sessionStorage.removeItem('cms-recovery');
@@ -1317,11 +1367,19 @@ export function CmsApp() {
 
   const newPost = () => {
     if (savingRef.current || uploadingRef.current) return;
-    if (dirty && !window.confirm('尚有未儲存內容，確定放棄並建立新頁面？'))
+    if (
+      dirty &&
+      !window.confirm(
+        '尚有未儲存內容。草稿會保留在此裝置，之後開啟此頁可還原。確定建立新頁面？'
+      )
+    )
       return;
     selectionRequestRef.current++;
     activeRef.current = true;
     revisionRef.current = undefined;
+    draftPageRef.current = `new:${uniqueId()}`;
+    setDraftOffer(null);
+    setDraftNotice('');
     sessionStorage.removeItem('cms-recovery');
     setError('');
     setConflict(false);
@@ -1342,7 +1400,24 @@ export function CmsApp() {
     setRecentUploads([]);
     setDirty(true);
 
-    setMode(loadIntoEditor('', '') ? 'visual' : 'markdown');
+    setMode(loadIntoEditor('', '', false) ? 'visual' : 'markdown');
+    // Like Notion, a new page starts in its title with the placeholder selected.
+    // The editor may still move focus into its empty block shortly afterwards.
+    const focusTitle = (first: boolean) => {
+      const title = titleRef.current;
+      const active = document.activeElement;
+      const bodyEmpty = !currentRef.current.markdown.trim();
+      if (
+        !title ||
+        (!first && (!bodyEmpty || !active?.closest('.yoopta-editor')))
+      )
+        return;
+      title.focus();
+      if (first) title.select();
+    };
+    requestAnimationFrame(() => focusTitle(true));
+    for (const wait of [80, 200, 400])
+      window.setTimeout(() => focusTitle(false), wait);
     writeEntry({ workspaceId, path: '' });
     restoreScroll(0);
     setStatus('New note');
@@ -1384,6 +1459,8 @@ export function CmsApp() {
       );
       revisionRef.current = payload.post.revision;
       setSelectedPath(payload.post.path);
+      const savedDraft = draftKey(draftPageRef.current, draftSessionId);
+      draftPageRef.current = payload.post.id;
       // Only rewrite the URL while this page is still the one on screen.
       if (currentRef.current.selectedPath === snapshot.selectedPath)
         writeEntry(
@@ -1397,6 +1474,14 @@ export function CmsApp() {
       ) {
         setDirty(false);
         sessionStorage.removeItem('cms-recovery');
+        // Only a confirmed save of exactly this text retires the local draft.
+        void drafts.delete(savedDraft);
+        setLocalDraft('idle');
+      } else {
+        // Keep newer edits, now based on the saved revision.
+        if (savedDraft !== draftKey(payload.post.id, draftSessionId))
+          void drafts.delete(savedDraft);
+        writeDraft();
       }
       setPreviewUrl(
         `${payload.post.previewUrl}${payload.post.previewUrl.includes('?') ? '&' : '?'}revision=${payload.post.revision}`
@@ -1443,18 +1528,142 @@ export function CmsApp() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty, saving]);
 
+  const writeDraft = (latestMarkdown?: string) => {
+    const page = draftPageRef.current;
+    if (!page || !activeRef.current) return;
+    const current = {
+      ...currentRef.current,
+      markdown: latestMarkdown ?? currentRef.current.markdown,
+    };
+    const draft: NoteDraft = {
+      key: draftKey(page, draftSessionId),
+      page,
+      session: draftSessionId,
+      workspaceId: current.form.workspaceId || workspaceIdRef.current,
+      path: current.selectedPath,
+      baseRevision: revisionRef.current,
+      markdown: current.markdown,
+      form: current.form as unknown as Record<string, unknown>,
+      updatedAt: new Date().toISOString(),
+    };
+    return drafts
+      .put(draft)
+      .then(() => {
+        storedDraftRef.current = draftSignature(draft.markdown, current.form);
+        setLocalDraft('stored');
+      })
+      .catch(() => setLocalDraft('failed'));
+  };
+  /** Editor text including edits Yoopta has not reported through onChange yet. */
+  const latestMarkdown = () => {
+    if (
+      modeRef.current !== 'visual' ||
+      !mdxSession.current ||
+      visualInvalid.current
+    )
+      return currentRef.current.markdown;
+    try {
+      return saveMdx(
+        editor.getEditorValue(),
+        mdxSession.current,
+        (blocks) => yooptaMarkdown.serialize(editor, blocks),
+        false
+      );
+    } catch {
+      return currentRef.current.markdown;
+    }
+  };
+  const writeDraftRef = useRef(writeDraft);
+  writeDraftRef.current = writeDraft;
+  const latestMarkdownRef = useRef(latestMarkdown);
+  latestMarkdownRef.current = latestMarkdown;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: markdown and form are what the draft stores.
   useEffect(() => {
     if (!dirty || !activeRef.current) return;
-    sessionStorage.setItem(
-      'cms-recovery',
-      JSON.stringify({
-        markdown,
-        form,
-        selectedPath: currentRef.current.selectedPath,
-        revision: revisionRef.current,
-      })
-    );
+    setLocalDraft((value) => (value === 'stored' ? 'idle' : value));
+    const timer = window.setTimeout(() => void writeDraftRef.current(), 250);
+    return () => window.clearTimeout(timer);
   }, [dirty, markdown, form]);
+  useEffect(() => {
+    // Leaving or hiding the tab flushes the latest text immediately.
+    const flush = () => {
+      const latest = latestMarkdownRef.current();
+      if (dirtyRef.current || latest !== currentRef.current.markdown)
+        void writeDraftRef.current(latest);
+    };
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', hidden);
+    };
+  }, []);
+  const offerDraft = async (post: PostDetail, request: number) => {
+    const all = await drafts.list().catch(() => []);
+    const saved = {
+      id: post.id,
+      revision: post.revision,
+      markdown: post.markdown,
+      form: getFormState(post) as unknown as Record<string, unknown>,
+    };
+    for (const old of obsoleteDrafts(all, saved)) void drafts.delete(old.key);
+    if (request !== selectionRequestRef.current) return;
+    const decision = decideDraft(all, saved, draftSessionId);
+    if (decision.action === 'restore') applyDraft(decision.draft, false);
+    else if (decision.action === 'offer') setDraftOffer(decision);
+  };
+  const applyDraft = (draft: NoteDraft, asked: boolean) => {
+    setDraftOffer(null);
+    if (draft.session !== draftSessionId) void drafts.delete(draft.key);
+    // Keep the draft's base so a changed server version surfaces as a conflict.
+    if (draft.baseRevision) revisionRef.current = draft.baseRevision;
+    setForm(draft.form as unknown as FormState);
+    setMarkdown(draft.markdown);
+    // Invalid MDX comes back in source mode with its error, never saved as is.
+    let loaded = false;
+    try {
+      parseKnowledge(draft.markdown, draft.path.endsWith('.md') ? 'md' : 'mdx');
+      loaded = loadIntoEditor(draft.markdown, draft.path);
+    } catch (err) {
+      visualInvalid.current = true;
+      setSyntaxError(err instanceof Error ? err.message : String(err));
+    }
+    setMode(loaded ? 'visual' : 'markdown');
+    activeRef.current = true;
+    setDirty(true);
+    const notice = asked ? '已還原本機草稿' : '已還原此分頁未儲存的內容';
+    setStatus(notice);
+    setDraftNotice(notice);
+  };
+  const refreshUnsavedNew = useCallback(async () => {
+    const all = await drafts.list().catch(() => []);
+    setUnsavedNew(
+      all
+        .filter((draft) => draft.page.startsWith('new:'))
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    );
+  }, [drafts]);
+  const restoreNewDraft = (draft: NoteDraft) => {
+    if (dirty && !window.confirm('尚有未儲存內容。確定開啟另一份草稿？'))
+      return;
+    selectionRequestRef.current++;
+    revisionRef.current = undefined;
+    draftPageRef.current = draft.page;
+    setSelectedPath('');
+    setPreviewUrl('');
+    setRecentUploads([]);
+    setConflict(false);
+    setError('');
+    void drafts.delete(draft.key);
+    applyDraft({ ...draft, baseRevision: undefined }, true);
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Re-read when returning to a workspace home.
+  useEffect(() => {
+    if (!selectedPath && !dirty) void refreshUnsavedNew();
+  }, [selectedPath, workspaceId, dirty, refreshUnsavedNew]);
 
   useEffect(() => {
     const recovery = sessionStorage.getItem('cms-recovery');
@@ -2710,7 +2919,18 @@ export function CmsApp() {
             hidden={!activeRef.current && !selectedPath}
           >
             <div className="cms-save-status" role="status">
-              <span>{saving ? '儲存中…' : dirty ? '尚未儲存' : status}</span>
+              <span>
+                {saving
+                  ? '儲存中…'
+                  : dirty
+                    ? localDraft === 'stored' &&
+                      storedDraftRef.current === draftSignature(markdown, form)
+                      ? '尚未儲存 · 已暫存在此裝置'
+                      : localDraft === 'failed'
+                        ? '尚未儲存 · 無法暫存在此裝置'
+                        : '尚未儲存'
+                    : status}
+              </span>
             </div>
             <div className="cms-toolbar-actions">
               <button
@@ -2859,6 +3079,51 @@ export function CmsApp() {
             <button type="button" onClick={newPost}>
               建立筆記
             </button>
+            {unsavedNew.some((draft) => draft.workspaceId === workspaceId) && (
+              <section
+                className="cms-unsaved-drafts"
+                aria-label="未儲存的新筆記"
+              >
+                <h2>未儲存的新筆記</h2>
+                <p>這些內容只暫存在此裝置，尚未存入伺服器。</p>
+                <ul>
+                  {unsavedNew
+                    .filter((draft) => draft.workspaceId === workspaceId)
+                    .map((draft) => (
+                      <li key={draft.key}>
+                        <span>
+                          <strong>
+                            {String(draft.form.title || '未命名筆記')}
+                          </strong>
+                          <small>
+                            {new Date(draft.updatedAt).toLocaleString('zh-TW')}
+                            {' · '}
+                            {draft.markdown.slice(0, 60) || '（空白）'}
+                          </small>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => restoreNewDraft(draft)}
+                        >
+                          繼續編輯
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!window.confirm('刪除這份未儲存的草稿？'))
+                              return;
+                            void drafts
+                              .delete(draft.key)
+                              .then(refreshUnsavedNew);
+                          }}
+                        >
+                          刪除
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            )}
             {recentlyOpened.length > 0 && (
               <>
                 <h2>最近開啟</h2>
@@ -2994,7 +3259,7 @@ export function CmsApp() {
                   onClick={() => {
                     if (
                       !window.confirm(
-                        '重新載入會放棄編輯器內容。請先複製需要保留的文字。'
+                        '重新載入磁碟版本？目前的內容會保留為此裝置的草稿，重新開啟此頁時可選擇還原。'
                       )
                     )
                       return;
@@ -3026,6 +3291,7 @@ export function CmsApp() {
               </button>
             </div>
             <textarea
+              ref={titleRef}
               rows={1}
               className="cms-note-title"
               aria-label="筆記標題"
@@ -3292,6 +3558,39 @@ export function CmsApp() {
           >
             {selectedPost?.deletedAt && (
               <p>此頁面位於垃圾桶，還原後才能編輯。</p>
+            )}
+            {draftNotice && dirty && (
+              <p className="cms-draft-notice" role="status">
+                {draftNotice}，尚未存入伺服器。
+              </p>
+            )}
+            {draftOffer && (
+              <div className="cms-draft-offer" role="alert">
+                <p>
+                  此頁有{' '}
+                  {new Date(draftOffer.draft.updatedAt).toLocaleString('zh-TW')}{' '}
+                  的本機草稿尚未存入伺服器。
+                  {draftOffer.stale &&
+                    ' 伺服器版本在草稿之後已變更，還原後儲存會先要求處理衝突。'}
+                  {draftOffer.others > 0 &&
+                    ` 另有 ${draftOffer.others} 份其他分頁的草稿。`}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => applyDraft(draftOffer.draft, true)}
+                >
+                  還原草稿
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void drafts.delete(draftOffer.draft.key);
+                    setDraftOffer(null);
+                  }}
+                >
+                  捨棄草稿
+                </button>
+              </div>
             )}
             <section className="cms-editor-panel">
               <div className="cms-editor-header" hidden={mode !== 'markdown'}>
