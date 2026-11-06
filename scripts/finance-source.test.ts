@@ -298,3 +298,103 @@ it('serializes independent processes without losing source records', async () =>
     12
   );
 });
+
+it('keeps sources in a real Git clone, excludes secrets/caches, and reindexes git restore', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const repo = path.join(root, 'repository'),
+    workspace = path.join(repo, 'workspace');
+  await fs.promises.mkdir(path.join(workspace, 'pages'), { recursive: true });
+  await cp(path.resolve('.gitignore'), path.join(repo, '.gitignore'));
+  const note =
+    '---\nid: stable-note-id\nworkspaceId: personal\n---\n\n# Personal note\n\n<FinanceView />\n';
+  await writeFile(path.join(workspace, 'pages/personal.mdx'), note);
+  await writeFile(
+    path.join(workspace, 'workspaces.json'),
+    JSON.stringify({
+      version: 1,
+      workspaces: [{ id: 'personal', name: 'Personal', publication: null }],
+    })
+  );
+  await writeFile(
+    path.join(workspace, 'server-settings.json'),
+    JSON.stringify({ apiKey: 'DO_NOT_TRACK_TEST_SECRET' })
+  );
+  const original = await open(workspace);
+  const payload = {
+    id: randomUUID(),
+    name: 'Git cash',
+    currency: 'TWD',
+    opening: '100',
+  };
+  original.createAccount('personal', payload);
+  original.createTransaction('personal', entry(payload.id), 'stable-note-id');
+  await fs.promises.mkdir(path.join(workspace, 'backups'));
+  await writeFile(
+    path.join(workspace, 'backups/private.sqlite'),
+    'ignored backup'
+  );
+  await writeFile(
+    path.join(workspace, 'finance/ledger.json.test.tmp'),
+    'ignored temporary'
+  );
+  const git = (...args: string[]) =>
+    execFileSync('git', args, {
+      cwd: repo,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  git('init', '--quiet');
+  git('config', 'user.name', 'Storage test');
+  git('config', 'user.email', 'storage@example.invalid');
+  git('config', 'commit.gpgsign', 'false');
+  git('add', '.gitignore', 'workspace');
+  const files = git('ls-files').trim().split('\n');
+  expect(files).toContain('workspace/pages/personal.mdx');
+  expect(files).toContain('workspace/workspaces.json');
+  expect(files).toContain('workspace/finance/ledger.json');
+  expect(files).toContain('workspace/finance/manifest.json');
+  expect(
+    files.some((file) => /sqlite|server-settings|backups|\.tmp$/.test(file))
+  ).toBe(false);
+  git('commit', '--quiet', '-m', 'Save workspace sources');
+  const before = await readFile(
+    path.join(workspace, 'finance/ledger.json'),
+    'utf8'
+  );
+  original.createAccount('personal', {
+    ...payload,
+    id: randomUUID(),
+    name: 'Uncommitted cash',
+  });
+  git('restore', 'workspace/finance/ledger.json');
+  expect(original.snapshot('personal', '2026-11').accounts).toHaveLength(1);
+  expect(
+    await readFile(path.join(workspace, 'finance/ledger.json'), 'utf8')
+  ).toBe(before);
+  const clone = path.join(root, 'git-clone');
+  git('clone', '--quiet', repo, clone);
+  expect(fs.existsSync(path.join(clone, 'workspace/data'))).toBe(false);
+  const restored = await open(path.join(clone, 'workspace'));
+  const { exportedAt: originalTime, ...expected } =
+    original.exportData('personal');
+  const { exportedAt: restoredTime, ...actual } =
+    restored.exportData('personal');
+  expect(actual).toEqual(expected);
+  expect(
+    await readFile(path.join(clone, 'workspace/pages/personal.mdx'), 'utf8')
+  ).toBe(note);
+});
+
+it('repairs externally modified cache rows from the source without exporting the cache edits', async () => {
+  const a = account('Canonical');
+  const raw = await readFile(source(), 'utf8');
+  const external = new DatabaseSync(path.join(root, 'data/finance.sqlite'));
+  external
+    .prepare('UPDATE accounts SET opening=? WHERE id=?')
+    .run(999999, a.id);
+  external.close();
+  expect(store.snapshot('personal', '2026-11').accounts[0].opening).toBe(
+    100029
+  );
+  expect(await readFile(source(), 'utf8')).toBe(raw);
+});

@@ -594,4 +594,6 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 158 實作完整財務來源格式與嚴格驗證、耐久原子檔案寫入、舊 DB 備份遷移，以及缺少／過期 SQLite 的自動重建。
 - [x] 159 將所有財務讀寫接上來源協調；Git checkout 後重新索引，來源遺失／損壞／合併衝突時拒絕覆寫。提供重建／檢查 CLI。
 - [x] 160 讓筆記、附件、工作區定義與財務來源可進 Git；繼續排除資料庫、備份、暫存與密鑰，將目前來源加入本機版本控制。
-- [ ] 161 驗證刪除 DB 復原、跨分支來源還原、遷移／寫入故障／並行存取、資料完整性與既有財務介面，更新文件及服務，逐步提交。
+- [x] 161 驗證刪除 DB 復原、跨分支來源還原、遷移／寫入故障／並行存取、資料完整性與既有財務介面，更新文件及服務，逐步提交。
+
+- 157–161 驗收：新增完整財務 JSON 來源與 manifest，SQLite schema v3 僅保存可重建索引／來源雜湊。帳戶、交易、分錄、刪除／revision／去重資訊、已移除觀察代號、行情及同步狀態皆可復原；舊非空 SQLite 先在線備份再遷移。JSON 採 fsync／原子 rename，來源先落盤再 COMMIT 索引；來源寫入失敗回滾，來源已落盤而 COMMIT 失敗可復原並去重。12 個來源專用測試涵蓋刪除全部 DB／WAL／SHM、只有來源的新目錄重建、真正 Git init／commit／restore／clone、來源遺失／衝突／未知版本／金融不變量、舊 DB 遷移備份、故障注入、跨程序寫入及外部索引修改校正。194 個完整單元測試通過；Chromium／Firefox 財務流程、原文不變、RWD、唯讀預覽及來源遺失時重新載入／匯出拒絕、隱藏舊資料、恢復來源後重新載入通過。新增 finance:init／check／rebuild CLI，實際工作區初始化與 Node 24 驗證通過。現有 39 篇筆記與附件、財務來源共 125 個 workspace 檔案已加入本機 Git；確認 server-settings／data／backups／暫存仍忽略。筆記介面與 124 頁靜態建置通過，Astro check 0 errors／0 warnings（8 hints），lint 通過（既有 11 warnings）。Node 24 服務已重啟，ZeroTier app／JS／CSS／財務 API 皆 200，未 push、未改公開快照、未新增真人帳目。Git 只保護已 commit 的來源，程式不自動 commit／push。

@@ -114,6 +114,10 @@ try {
         .getByRole('button', { name: '建立帳戶', exact: true })
         .click();
       await saved((data) => data.accounts.some((a) => a.name === name));
+      await panel
+        .locator('.finance-account-list li')
+        .filter({ hasText: name })
+        .waitFor({ state: 'attached' });
       await panel.getByText('帳戶已建立', { exact: true }).waitFor();
     }
     await panel
@@ -199,6 +203,39 @@ try {
     await saved(
       (data) =>
         data.watchlist.length === 1 && data.watchlist[0].priceMinor === 100050
+    );
+    const sourcePath = path.join(root, 'finance/ledger.json');
+    const sourceBefore = await readFile(sourcePath, 'utf8');
+    await rm(sourcePath);
+    await panel
+      .getByRole('button', {
+        name:
+          engine.name() === 'firefox' ? '匯出此工作區財務 JSON' : '重新載入',
+        exact: true,
+      })
+      .click();
+    await panel
+      .getByRole('alert')
+      .filter({ hasText: 'ledger.json 遺失' })
+      .waitFor();
+    assert.equal(
+      await panel.getByRole('row').count(),
+      0,
+      'Missing source cannot display previous ledger as current data'
+    );
+    assert.equal(
+      await panel
+        .getByRole('button', { name: '儲存紀錄', exact: true })
+        .count(),
+      0
+    );
+    await writeFile(sourcePath, sourceBefore);
+    await panel.getByRole('button', { name: '重新載入', exact: true }).click();
+    await panel.getByRole('row').filter({ hasText: 'Coffee shop' }).waitFor();
+    assert.equal(
+      (await read()).markdown,
+      source,
+      'Source recovery does not rewrite MDX'
     );
     const downloadPromise = page.waitForEvent('download');
     await panel
