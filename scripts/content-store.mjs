@@ -144,6 +144,9 @@ export function createContentStore(root, { workspaceLayout } = {}) {
             order: data.order || 0,
             position: data.position,
             deletedAt: data.deletedAt || '',
+            // Private page decoration; never exported to the public blog.
+            icon: typeof data.icon === 'string' ? data.icon : '',
+            cover: typeof data.cover === 'string' ? data.cover : '',
             modifiedAt: (
               await stat(path.join(root, value))
             ).mtime.toISOString(),

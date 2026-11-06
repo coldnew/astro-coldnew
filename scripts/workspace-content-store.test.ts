@@ -123,6 +123,49 @@ it('reserves historical paths, preserves attachments on rename and copies them o
   expect((await store.read(note.path)).path).toBe(moved.path);
   expect((await store.read(renamed.path)).path).toBe(moved.path);
 });
+it('keeps page icon and cover, and copies the cover on workspace transfer', async () => {
+  const note = await create('Decorated');
+  await mkdir(path.join(root, 'personal/Decorated'));
+  await writeFile(path.join(root, 'personal/Decorated/cover.svg'), '<svg />');
+  const saved = await store.save({
+    path: note.path,
+    revision: note.revision,
+    frontmatter: {
+      title: 'Decorated',
+      icon: '📘',
+      cover: 'Decorated/cover.svg',
+    },
+    markdown: 'Body\n',
+  });
+  const summary = (await store.list()).find((page) => page.id === note.id);
+  expect(summary).toMatchObject({ icon: '📘', cover: 'Decorated/cover.svg' });
+  // An edit that does not mention the fields keeps them.
+  const edited = await store.save({
+    path: saved.path,
+    revision: saved.revision,
+    frontmatter: { title: 'Decorated' },
+    markdown: 'Edited\n',
+  });
+  expect(edited.frontmatter).toMatchObject({ icon: '📘' });
+  const moved = await store.transfer({
+    path: edited.path,
+    revision: edited.revision,
+    workspaceId: 'blog',
+  });
+  expect(moved.frontmatter.cover).toBe('Decorated/cover.svg');
+  expect(
+    await readFile(path.join(root, 'blog/Decorated/cover.svg'), 'utf8')
+  ).toBe('<svg />');
+  // Clearing is explicit.
+  const cleared = await store.save({
+    path: moved.path,
+    revision: moved.revision,
+    frontmatter: { icon: null, cover: null },
+    markdown: moved.markdown,
+  });
+  expect(cleared.frontmatter).not.toHaveProperty('icon');
+  expect(cleared.frontmatter).not.toHaveProperty('cover');
+});
 it('refuses stale edits, conflicting attachments and symlink destinations', async () => {
   const first = await create('Title');
   await writeFile(

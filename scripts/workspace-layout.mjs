@@ -93,6 +93,8 @@ export async function migrateWorkspaceDirectories({
     );
     if (typeof page.frontmatter.heroImage === 'string')
       references.push(page.frontmatter.heroImage);
+    if (typeof page.frontmatter.cover === 'string')
+      references.push(page.frontmatter.cover);
     for (const reference of references) {
       const local = localReference(reference, page.path);
       if (local && assets.has(key(local.target)))

@@ -186,6 +186,8 @@ export function createWorkspaceContentStore(root, flat) {
     );
     if (typeof page.frontmatter.heroImage === 'string')
       references.push(page.frontmatter.heroImage);
+    if (typeof page.frontmatter.cover === 'string')
+      references.push(page.frontmatter.cover);
     for (const value of references) {
       const reference = localReference(value, page.path);
       if (
