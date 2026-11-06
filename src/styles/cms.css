@@ -1468,3 +1468,34 @@
 .notes-ai-panel { overscroll-behavior: contain; }
 .notes-ai-panel header { position: sticky; top: -20px; padding-block: 8px; background: #fbfaff; z-index: 1; }
 body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hidden; }
+
+/* The AI composer stays next to the current draft, with explicit source scope. */
+.notes-ai-panel { background: #fff; border-color: #e9e9e7; color: #37352f; }
+.notes-ai-panel header { background: #fff; }
+.notes-ai-header-actions, .notes-ai-modes { display: flex; align-items: center; gap: 6px; }
+.notes-ai-header-actions button { padding: 4px 7px; }
+.notes-ai-context { margin: 12px 0; font-size: 12px; color: #787774; }
+.notes-ai-context summary { cursor: pointer; }
+.notes-ai-context-chip { display: inline-block; border-radius: 4px; padding: 3px 7px; background: #f1f1ef; color: #57564f; }
+.notes-ai-context pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; }
+.notes-ai-modes { flex-wrap: wrap; padding-block: 8px; border-bottom: 1px solid #ededeb; }
+.notes-ai-modes button { border: 0; background: transparent; color: #787774; padding: 5px 8px; }
+.notes-ai-modes button[aria-pressed='true'] { background: #f1f1ef; color: #37352f; }
+.notes-ai-welcome { padding-block: 24px 8px; }
+.notes-ai-welcome strong { font-size: 16px; }
+.notes-ai-conversation { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 14px; }
+.notes-ai-conversation li { min-width: 0; overflow-wrap: anywhere; }
+.notes-ai-conversation li > span { font-size: 11px; color: #9b9a97; }
+.notes-ai-conversation li p { color: #37352f; white-space: pre-wrap; margin: 5px 0; }
+.notes-ai-conversation li[data-role='user'] { background: #f7f7f5; padding: 8px 10px; border-radius: 8px; }
+.notes-ai-conversation details { font-size: 12px; color: #787774; }
+.notes-ai-conversation details p { max-height: 220px; overflow: auto; }
+.notes-ai-result { border-color: #ededeb; }
+.notes-ai-result > button { margin: 6px 4px 0 0; }
+.notes-ai-result > button + button { margin-left: 0; }
+.notes-ai-composer { margin-top: 18px; border-top: 1px solid #ededeb; padding-top: 4px; }
+.notes-ai-composer fieldset { margin: 12px 0 6px; gap: 8px; }
+.notes-ai-composer textarea { min-height: 84px; max-height: 180px; }
+.notes-ai-composer textarea:focus { outline: 2px solid #b4d8f7; outline-offset: 1px; }
+.notes-ai-composer small { display: block; color: #9b9a97; font-size: 11px; padding-top: 6px; }
+.notes-ai-quick-actions button { border: 0; background: #f7f7f5; }
