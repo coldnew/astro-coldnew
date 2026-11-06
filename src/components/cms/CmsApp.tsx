@@ -1422,7 +1422,7 @@ export function CmsApp() {
     }
   };
 
-  const newPost = () => {
+  const newPost = (under?: { parentId: string; workspaceId: string }) => {
     if (savingRef.current || uploadingRef.current) return;
     if (
       dirty &&
@@ -1443,7 +1443,8 @@ export function CmsApp() {
     const title = '未命名筆記';
     const nextForm = {
       ...EMPTY_FORM,
-      workspaceId,
+      workspaceId: under?.workspaceId ?? workspaceId,
+      parentId: under?.parentId ?? '',
       title,
       slug: workspaceDirectories ? title : `note-${uniqueId()}`,
     };
@@ -1459,22 +1460,10 @@ export function CmsApp() {
 
     setMode(loadIntoEditor('', '', false) ? 'visual' : 'markdown');
     // Like Notion, a new page starts in its title with the placeholder selected.
-    // The editor may still move focus into its empty block shortly afterwards.
-    const focusTitle = (first: boolean) => {
-      const title = titleRef.current;
-      const active = document.activeElement;
-      const bodyEmpty = !currentRef.current.markdown.trim();
-      if (
-        !title ||
-        (!first && (!bodyEmpty || !active?.closest('.yoopta-editor')))
-      )
-        return;
-      title.focus();
-      if (first) title.select();
-    };
-    requestAnimationFrame(() => focusTitle(true));
-    for (const wait of [80, 200, 400])
-      window.setTimeout(() => focusTitle(false), wait);
+    requestAnimationFrame(() => {
+      titleRef.current?.focus();
+      titleRef.current?.select();
+    });
     writeEntry({ workspaceId, path: '' });
     restoreScroll(0);
     setStatus('New note');
@@ -2126,6 +2115,73 @@ export function CmsApp() {
   const toggleSelectionMark = (mark: Mark) => {
     const current = selectedTextRange();
     if (current) toggleMark(current.slate, current.range, mark);
+  };
+
+  const pageByPath = (path: string) =>
+    allPosts.find((post) => post.path === path);
+  const pageActions = {
+    onNewChild: (path: string) => {
+      const parent = pageByPath(path);
+      if (parent)
+        newPost({ parentId: parent.id, workspaceId: parent.workspaceId });
+    },
+    onRename: async (path: string) => {
+      if (path !== selectedPath) await selectPost(path);
+      requestAnimationFrame(() => {
+        titleRef.current?.focus();
+        titleRef.current?.select();
+      });
+    },
+    onDuplicate: async (path: string) => {
+      if (savingRef.current) return;
+      const { post } = await fetchJson<{ post: PostDetail }>(
+        `/api/workspace/page?path=${encodeURIComponent(path)}`
+      );
+      // A copy is a new private note: new id, no trash or publication state.
+      const {
+        id: _id,
+        deletedAt: _deleted,
+        published: _published,
+        ...frontmatter
+      } = post.frontmatter;
+      const title = `${String(frontmatter.title || '未命名筆記')} 的副本`;
+      const copy = await fetchJson<{ post: PostDetail }>(
+        '/api/workspace/page',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            path: workspaceDirectories ? undefined : `note-${uniqueId()}.mdx`,
+            frontmatter: { ...frontmatter, title },
+            markdown: post.markdown,
+          }),
+        }
+      );
+      await loadPosts();
+      await selectPost(copy.post.path);
+      setStatus(`已建立「${title}」`);
+    },
+    onTrash: async (path: string) => {
+      const page = pageByPath(path);
+      if (!page) return;
+      if (path === selectedPath && (dirty || savingRef.current)) {
+        setError('請等這一頁儲存完成，再移到垃圾桶。');
+        return;
+      }
+      if (
+        !window.confirm(`將「${page.title}」移到垃圾桶？之後可從垃圾桶還原。`)
+      )
+        return;
+      await fetchJson<{ post: PostDetail }>('/api/workspace/trash', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path, revision: page.revision }),
+      });
+      await loadPosts();
+      if (path === selectedPath)
+        switchWorkspace(workspaceId, { confirmed: true });
+      setStatus(`已將「${page.title}」移到垃圾桶`);
+    },
   };
 
   /** Notion's "+": a new paragraph below with the slash menu already open. */
@@ -3069,6 +3125,7 @@ export function CmsApp() {
         onHome={() => switchWorkspace(workspaceId)}
         onSettings={() => setServerSettingsOpen(true)}
         onOpenPage={selectPost}
+        pageActions={pageActions}
       />
       <aside
         ref={sidebarRef}
@@ -3259,6 +3316,10 @@ export function CmsApp() {
           onSelect={(path) => {
             setSidebarOpen(false);
             return selectPost(path);
+          }}
+          onAddChild={(path) => {
+            setSidebarOpen(false);
+            pageActions.onNewChild(path);
           }}
         />
       </aside>
@@ -3489,7 +3550,7 @@ export function CmsApp() {
                 ? '在這裡撰寫與整理文章，準備好後再發布選定版本。草稿與子頁面不會自動公開。'
                 : '記錄想法、整理文件。這個工作區的筆記保持私人。'}
             </p>
-            <button type="button" onClick={newPost}>
+            <button type="button" onClick={() => newPost()}>
               建立筆記
             </button>
             {unsavedNew.some((draft) => draft.workspaceId === workspaceId) && (
@@ -4260,7 +4321,9 @@ export function CmsApp() {
                     >
                       <YooptaEditor
                         editor={editor}
-                        autoFocus={mode === 'visual'}
+                        // Yoopta focuses the body whenever this turns true (e.g. opening a page),
+                        // which stole focus from the title; like Notion, nothing is focused on open.
+                        autoFocus={false}
                         renderBlock={({
                           children,
                         }: {

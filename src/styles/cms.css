@@ -1675,3 +1675,11 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-toggle-summary { font-weight: 500; min-height: 1.7em; }
 .cms-toggle-content > p { margin: 4px 0; }
 .cms-knowledge-toggle[data-open=false] .cms-toggle-content > :not(.cms-toggle-summary) { display: none; }
+
+/* Sidebar page row actions (Notion "⋯" and "+") */
+.cms-post-list [data-page-path] { position: relative; }
+.cms-tree-actions { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: none; gap: 1px; }
+.cms-post-list [data-page-path]:hover .cms-tree-actions, .cms-tree-actions:focus-within { display: flex; }
+.cms-tree-actions button { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #91918e; cursor: pointer; }
+.cms-tree-actions button:hover { background: #e3e2df; color: #37352f; }
+@media (hover: none) { .cms-tree-actions { display: flex; } }

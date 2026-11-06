@@ -1,10 +1,12 @@
 import {
   Copy,
+  CopyPlus,
   ExternalLink,
   FilePlus,
   Home,
   Link2,
   Link2Off,
+  PencilLine,
   Settings,
   TextSelect,
   Trash2,
@@ -36,19 +38,33 @@ export function WorkspaceContextMenu({
   onHome,
   onSettings,
   onOpenPage,
+  pageActions,
 }: {
   onNew: () => void;
   onHome: () => void;
   onSettings: () => void;
   onOpenPage: (path: string) => void | Promise<void>;
+  /** Actions for a page row in the sidebar, as in Notion's "⋯" menu. */
+  pageActions?: {
+    onNewChild: (path: string) => void | Promise<void>;
+    onRename: (path: string) => void | Promise<void>;
+    onDuplicate: (path: string) => void | Promise<void>;
+    onTrash: (path: string) => void | Promise<void>;
+  };
 }) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const [position, setPosition] = useState({ left: 0, top: 0 });
   const [error, setError] = useState('');
   const panel = useRef<HTMLDivElement>(null);
   const focus = useRef<HTMLElement | null>(null);
-  const actions = useRef({ onNew, onHome, onSettings, onOpenPage });
-  actions.current = { onNew, onHome, onSettings, onOpenPage };
+  const actions = useRef({
+    onNew,
+    onHome,
+    onSettings,
+    onOpenPage,
+    pageActions,
+  });
+  actions.current = { onNew, onHome, onSettings, onOpenPage, pageActions };
   useEffect(() => {
     const handler = (event: MouseEvent) => {
       const target =
@@ -451,6 +467,64 @@ export function WorkspaceContextMenu({
                 <ExternalLink size={16} />
                 開啟這個頁面
               </button>
+            )}
+            {menu.pagePath && actions.current.pageActions && (
+              <>
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={() =>
+                    run(() =>
+                      actions.current.pageActions?.onNewChild(
+                        menu.pagePath ?? ''
+                      )
+                    )
+                  }
+                >
+                  <FilePlus size={16} />
+                  新增子頁面
+                </button>
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={() =>
+                    run(() =>
+                      actions.current.pageActions?.onRename(menu.pagePath ?? '')
+                    )
+                  }
+                >
+                  <PencilLine size={16} />
+                  重新命名
+                </button>
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={() =>
+                    run(() =>
+                      actions.current.pageActions?.onDuplicate(
+                        menu.pagePath ?? ''
+                      )
+                    )
+                  }
+                >
+                  <CopyPlus size={16} />
+                  建立副本
+                </button>
+                <button
+                  role="menuitem"
+                  type="button"
+                  className="cms-context-danger"
+                  onClick={() =>
+                    run(() =>
+                      actions.current.pageActions?.onTrash(menu.pagePath ?? '')
+                    )
+                  }
+                >
+                  <Trash2 size={16} />
+                  移到垃圾桶
+                </button>
+                <div className="cms-context-separator" aria-hidden="true" />
+              </>
             )}
             {!menu.control && (
               <>

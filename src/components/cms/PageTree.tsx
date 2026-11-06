@@ -1,4 +1,4 @@
-import { FileText } from 'lucide-react';
+import { FileText, MoreHorizontal, Plus } from 'lucide-react';
 import { type DragEvent, useEffect, useState } from 'react';
 import { flattenPageTree, type TreePage } from './page-tree';
 
@@ -24,6 +24,8 @@ type Props = {
   searching: boolean;
   manual: boolean;
   onSelect: (path: string) => Promise<void>;
+  /** Hover "+" on a row: create a child page under it. */
+  onAddChild?: (path: string) => void | Promise<void>;
 };
 function readCollapsed(): Set<string> {
   try {
@@ -48,6 +50,7 @@ export function PageTree({
   allPages,
   locked,
   onMove,
+  onAddChild,
 }: Props) {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [draggedPath, setDraggedPath] = useState('');
@@ -243,6 +246,37 @@ export function PageTree({
             )}
             <span>{page.title}</span>
           </button>
+          {onAddChild && !page.deletedAt && (
+            <span className="cms-tree-actions">
+              <button
+                type="button"
+                aria-label={`${page.title} 的頁面選單`}
+                title="刪除、重新命名、建立副本…"
+                onClick={(event) => {
+                  // Opens the same menu as a right-click on this row.
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  event.currentTarget.dispatchEvent(
+                    new MouseEvent('contextmenu', {
+                      bubbles: true,
+                      cancelable: true,
+                      clientX: rect.left,
+                      clientY: rect.bottom + 4,
+                    })
+                  );
+                }}
+              >
+                <MoreHorizontal size={15} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label={`在 ${page.title} 下新增子頁面`}
+                title="新增子頁面"
+                onClick={() => void onAddChild(page.path)}
+              >
+                <Plus size={15} aria-hidden="true" />
+              </button>
+            </span>
+          )}
         </div>
       ))}
       <details className="cms-tree-move">
