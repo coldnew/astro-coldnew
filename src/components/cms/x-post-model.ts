@@ -5,9 +5,22 @@ import {
   type XPostLayout,
 } from '../x-post-layout';
 import { postLinks, type XPostLink } from '../x-post-links';
+import { X_VIDEO } from '../x-post-media';
+
+export { X_VIDEO };
+
 import { aiTextToMdx } from './ai-text';
 export type XPostSnapshot = XPostLayout & {
   avatar?: string;
+  /** Downloaded photo attachments, at most four. */
+  photos?: string[];
+  /** Downloaded MP4, or X's own video URL when the file was too large. */
+  video?: string;
+  poster?: string;
+  /** CSS aspect ratio such as "9/16", so the player keeps its size. */
+  videoAspect?: string;
+  /** Animated GIFs play muted and looping. */
+  animated?: boolean;
   links?: XPostLink[];
   author: string;
   handle: string;
@@ -16,6 +29,8 @@ export type XPostSnapshot = XPostLayout & {
   text: string;
   fetchedAt: string;
 };
+const LOCAL_IMAGE = /^\/blog\/_twitter\/[a-f0-9]{64}\.webp$/;
+const LOCAL_VIDEO = /^\/blog\/_twitter\/[a-f0-9]{64}\.mp4$/;
 export function normalizeXPostUrl(value: unknown) {
   if (typeof value !== 'string' || value.length > 2048)
     throw new Error('請提供 X／Twitter 貼文網址');
@@ -70,12 +85,37 @@ export function validateXPost(value: unknown): XPostSnapshot {
       post[key as keyof typeof sizes].length > max
     )
       throw new Error('貼文欄位格式無效');
+  const hasMedia = Boolean(post.photos?.length || post.video);
   if (
     !post.author.trim() ||
-    !post.text.trim() ||
+    (!post.text.trim() && !hasMedia) ||
     !/^@[a-zA-Z0-9_]{1,15}$/.test(post.handle)
   )
     throw new Error('貼文缺少作者或原文');
+  if (
+    post.photos !== undefined &&
+    (!Array.isArray(post.photos) ||
+      post.photos.length > 4 ||
+      !post.photos.every((photo) => LOCAL_IMAGE.test(photo)))
+  )
+    throw new Error('貼文圖片必須是已下載的附件');
+  if (
+    post.video !== undefined &&
+    (typeof post.video !== 'string' ||
+      !(LOCAL_VIDEO.test(post.video) || X_VIDEO.test(post.video)))
+  )
+    throw new Error('貼文影片網址無效');
+  if (
+    post.poster !== undefined &&
+    (typeof post.poster !== 'string' || !LOCAL_IMAGE.test(post.poster))
+  )
+    throw new Error('貼文影片封面必須是已下載的附件');
+  if (
+    post.videoAspect !== undefined &&
+    (typeof post.videoAspect !== 'string' ||
+      !/^[1-9]\d{0,3}\/[1-9]\d{0,3}$/.test(post.videoAspect))
+  )
+    throw new Error('貼文影片比例無效');
   const url = normalizeXPostUrl(post.sourceUrl).url;
   if (!Number.isFinite(Date.parse(post.fetchedAt)))
     throw new Error('貼文抓取時間無效');
@@ -98,6 +138,13 @@ export function validateXPost(value: unknown): XPostSnapshot {
     ...(post.align ? { align: post.align } : {}),
     ...(post.width ? { width: post.width } : {}),
     ...(post.avatar ? { avatar: post.avatar } : {}),
+    ...(post.photos?.length ? { photos: [...post.photos] } : {}),
+    ...(post.video ? { video: post.video } : {}),
+    ...(post.video && post.poster ? { poster: post.poster } : {}),
+    ...(post.video && post.videoAspect
+      ? { videoAspect: post.videoAspect }
+      : {}),
+    ...(post.video && post.animated ? { animated: true } : {}),
     ...(post.links ? { links: postLinks(post.text, post.links) } : {}),
     author: post.author,
     handle: post.handle,
@@ -125,7 +172,15 @@ export function writeXPostCard(value: XPostSnapshot) {
     cursor = link.end;
   }
   body += aiTextToMdx(post.text.slice(cursor));
-  return `<XPostCard${post.align ? ` align="${post.align}"` : ''}${post.width ? ` width="${post.width}"` : ''}${post.avatar ? ` avatar="${quote(post.avatar)}"` : ''} author="${quote(post.author)}" handle="${quote(post.handle)}" timestamp="${quote(post.timestamp)}" sourceUrl="${quote(post.sourceUrl)}" fetchedAt="${quote(post.fetchedAt)}">\n\n${body}\n\n</XPostCard>`;
+  const media = [
+    post.photos?.length ? ` photos="${quote(post.photos.join(' '))}"` : '',
+    post.video ? ` video="${quote(post.video)}"` : '',
+    post.poster ? ` poster="${quote(post.poster)}"` : '',
+    post.videoAspect ? ` videoAspect="${post.videoAspect}"` : '',
+    post.animated ? ' animated="true"' : '',
+  ].join('');
+  if (!body.trim()) body = '';
+  return `<XPostCard${post.align ? ` align="${post.align}"` : ''}${post.width ? ` width="${post.width}"` : ''}${post.avatar ? ` avatar="${quote(post.avatar)}"` : ''}${media} author="${quote(post.author)}" handle="${quote(post.handle)}" timestamp="${quote(post.timestamp)}" sourceUrl="${quote(post.sourceUrl)}" fetchedAt="${quote(post.fetchedAt)}">${body ? `\n\n${body}\n\n` : '\n'}</XPostCard>`;
 }
 export function readXPostCard(node: any): XPostSnapshot | undefined {
   if (node.type !== 'mdxJsxFlowElement' || node.name !== 'XPostCard') return;
@@ -137,6 +192,11 @@ export function readXPostCard(node: any): XPostSnapshot | undefined {
         'align',
         'width',
         'avatar',
+        'photos',
+        'video',
+        'poster',
+        'videoAspect',
+        'animated',
         'author',
         'handle',
         'timestamp',
@@ -167,7 +227,14 @@ export function readXPostCard(node: any): XPostSnapshot | undefined {
     if (index) text += '\n\n';
     append(child);
   });
-  return validateXPost({ ...props, text, ...(links.length ? { links } : {}) });
+  const { photos, animated, ...rest } = props;
+  return validateXPost({
+    ...rest,
+    ...(photos ? { photos: photos.split(/\s+/).filter(Boolean) } : {}),
+    ...(animated === 'true' ? { animated: true } : {}),
+    text,
+    ...(links.length ? { links } : {}),
+  });
 }
 
 export function findXPostUrl(text: string): string {
@@ -216,5 +283,60 @@ export function setXPostLayout(source: string, patch: XPostLayout) {
     next = next.slice(0, change.start) + change.value + next.slice(change.end);
   const post = readXPostCard(parseKnowledge(next).children[0]);
   if (!post) throw new Error('貼文排版來源無效');
+  return { source: next, post };
+}
+
+const MEDIA_KEYS = [
+  'photos',
+  'video',
+  'poster',
+  'videoAspect',
+  'animated',
+] as const;
+/**
+ * Adds a re-fetched post's photos and video to an existing card. Only the
+ * media attributes are written; text, links and layout stay byte-exact.
+ */
+export function setXPostMedia(
+  source: string,
+  media: Pick<XPostSnapshot, (typeof MEDIA_KEYS)[number]>
+) {
+  const tree = parseKnowledge(source);
+  if (tree.children.length !== 1) throw new Error('貼文來源已變更');
+  const node = tree.children[0] as any;
+  const current = readXPostCard(node);
+  if (!current) throw new Error('貼文來源無效');
+  // Validate the media against the existing card before touching the source.
+  validateXPost({ ...current, ...media });
+  const values: Record<string, string | undefined> = {
+    photos: media.photos?.length ? media.photos.join(' ') : undefined,
+    video: media.video,
+    poster: media.video ? media.poster : undefined,
+    videoAspect: media.video ? media.videoAspect : undefined,
+    animated: media.video && media.animated ? 'true' : undefined,
+  };
+  const changes: { start: number; end: number; value: string }[] = [];
+  const added: string[] = [];
+  for (const key of MEDIA_KEYS) {
+    const attribute = node.attributes.find((item: any) => item.name === key);
+    const value = values[key];
+    const text = value === undefined ? '' : `${key}="${quote(value)}"`;
+    if (attribute)
+      changes.push({
+        start: attribute.position.start.offset - (text ? 0 : 1),
+        end: attribute.position.end.offset,
+        value: text,
+      });
+    else if (text) added.push(text);
+  }
+  if (added.length) {
+    const at = node.position.start.offset + '<XPostCard'.length;
+    changes.push({ start: at, end: at, value: ` ${added.join(' ')}` });
+  }
+  let next = source;
+  for (const change of changes.sort((a, b) => b.start - a.start))
+    next = next.slice(0, change.start) + change.value + next.slice(change.end);
+  const post = readXPostCard(parseKnowledge(next).children[0]);
+  if (!post) throw new Error('貼文來源無效');
   return { source: next, post };
 }
