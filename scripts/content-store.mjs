@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { ContentError } from './content-errors.mjs';
+import { stringifyNote } from './note-paths.mjs';
 import { createWorkspaceContentStore } from './workspace-content-store.mjs';
 
 export { ContentError } from './content-errors.mjs';
@@ -225,7 +226,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
         parent = page.parentId;
       }
     }
-    const raw = matter.stringify(
+    const raw = stringifyNote(
       payload.markdown ?? previous?.markdown ?? '',
       data
     );

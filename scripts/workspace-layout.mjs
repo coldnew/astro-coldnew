@@ -7,15 +7,17 @@ import {
   realpath,
   rename,
   rm,
+  stat,
+  utimes,
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import matter from 'gray-matter';
 import { ContentError, createContentStore } from './content-store.mjs';
 import {
   atomicNoteJson,
   chooseTitlePath,
+  stringifyNote,
   validWorkspaceId,
 } from './note-paths.mjs';
 import { localReference, noteReferences } from './note-references.mjs';
@@ -152,6 +154,13 @@ export async function migrateWorkspaceDirectories({
         const destination = asset.startsWith('_twitter/')
           ? asset
           : `${page.workspaceId}/${asset}`;
+        const existingAtDestination = localReference(value, target);
+        if (
+          !value.startsWith('/blog/') &&
+          existingAtDestination?.target === destination &&
+          existingAtDestination.suffix === reference.suffix
+        )
+          return value;
         const relative =
           path.posix.relative(path.posix.dirname(target), destination) +
           reference.suffix;
@@ -172,8 +181,14 @@ export async function migrateWorkspaceDirectories({
       await mkdir(path.dirname(path.join(stage, target)), { recursive: true });
       await writeFile(
         path.join(stage, target),
-        matter.stringify(markdown, metadata),
+        stringifyNote(markdown, metadata),
         { flag: 'wx' }
+      );
+      const timestamps = await stat(path.join(root, page.path));
+      await utimes(
+        path.join(stage, target),
+        timestamps.atime,
+        timestamps.mtime
       );
       if (page.path !== target) redirects[page.path] = { id: page.id, target };
     }

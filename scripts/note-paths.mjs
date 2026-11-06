@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import matter from 'gray-matter';
 import { ContentError } from './content-errors.mjs';
 
 export function titleFileName(value) {
@@ -79,4 +80,10 @@ export function chooseTitlePath(workspaceId, title, extension, occupied, id) {
     if (owner === undefined || owner === id) return target;
   }
   throw new ContentError('同名筆記過多，請使用不同標題', 409);
+}
+
+export function stringifyNote(markdown, metadata) {
+  const header = matter.stringify('', metadata);
+  const content = matter(header).content;
+  return header.slice(0, header.length - content.length) + markdown;
 }
