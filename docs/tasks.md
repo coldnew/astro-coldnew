@@ -608,3 +608,15 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 166 驗證同標題、改名、跨工作區、附件與 page links、重載／復原、Git 來源／遷移重跑及 RWD，更新文件與服務。
 
 - 162–166 驗收：已遷移 39 篇筆記（personal 1／blog 38）與 83 個附件；穩定 ID／metadata 全數保留，38 篇正文逐字一致，另 1 篇只重定位既有影片 URL。原目錄完整保留於 workspace/backups/pages-layout-*；財務來源與公開快照不變。206 個單元測試通過，涵蓋同名／標題改名／歷史路徑／工作區移轉、附件衝突、精確正文與無末尾換行、移動中斷復原／外部修改／遺失來源保護，以及多個 store 共用序列。Chromium／Firefox 驗證建立、重名、autosave 改名、附件／舊書籤、財務連結、私人預覽及 390／768／1440px RWD；既有 CMS 與 MDX source 回歸通過。標準匯入重跑 39 篇／新增 0，遷移重跑為已完成。筆記介面與 124 頁靜態建置通過，Astro check 0 errors／0 warnings（8 hints），lint 通過（既有 11 warnings／7 infos）。Node 24 服務已重啟，ZeroTier app／JS／CSS／工作區 API 200；來源與文件已提交本機 Git，未 push 或遠端部署。
+
+
+## Notion AI 操作整合（第一批）
+
+- [ ] 167 對照 Notion 官方互動與現有程式，定義本批範圍、上下文與套用邊界。
+- [ ] 168 讓生成 API 支援有上限、嚴格角色驗證的多輪對話，保留既有單次請求相容與取消保護。
+- [ ] 169 改為直接輸入與對話紀錄，支援追問、重新開始及重試，明示送出來源，未接受零寫入。
+- [ ] 170 加入原文／建議比較與選取附近的局部面板，調整桌面／手機操作，保留 Twitter 工具與原有 undo。
+- [ ] 171 驗證多輪上下文、失敗／取消競態、過期拒絕、原文往返與 Chromium／Firefox RWD。
+- [ ] 172 更新操作文件、建置與實際服務，每小步獨立提交。
+
+- 167 範圍：沿用 Chat Completions 相容端點與 MDX／Yoopta 保護。選取只送選取正文，單區塊只送該區塊，全文由頁首入口明確開啟；對話只存在當前開啟的助手，不寫 MDX、Git 或公開輸出。追問沿用固定來源與已完成的對話；來源變更時必須重新開始，避免把舊草稿套入新位置。本批不包含跨筆記 @ 搜尋、模型自主工具決策、串流、多區塊選取及 source range mapping，仍依 108–114 後續執行。參考：https://www.notion.com/help/notion-agent、https://www.notion.com/help/notion-ai-faqs。
