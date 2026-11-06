@@ -1629,3 +1629,6 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-context-menu .cms-link-option small { color: #91918e; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cms-link-hint { margin: 0 4px 6px; color: #91918e; font-size: 12px; }
 .cms-format-toolbar svg { display: block; }
+.cms-context-menu .cms-context-turn { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin: 0 0 4px 26px; }
+.cms-context-menu .cms-context-turn button { min-height: 30px; padding: 4px 8px; font-size: 13px; }
+.cms-context-menu .cms-context-turn button[aria-checked=true] { background: #e9f1fb; color: #2383e2; }

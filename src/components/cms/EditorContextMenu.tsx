@@ -11,6 +11,7 @@ import {
   Link2Off,
   Redo2,
   RemoveFormatting,
+  Repeat2,
   Sparkles,
   Strikethrough,
   Trash2,
@@ -33,8 +34,18 @@ import {
 } from 'slate';
 import { ReactEditor } from 'slate-react';
 import { captureBlockRange } from './ai-scope';
+import {
+  CONVERTIBLE,
+  codeSource,
+  inlineContent,
+  plainText,
+  TURN_INTO,
+  type TurnInto,
+  withInline,
+} from './block-convert';
 import { copyText } from './browser-utils';
 import { deleteEditorBlocks, deleteEditorImage } from './editor-deletion';
+import { loadMdx } from './mdx-adapter';
 import {
   clearMarks,
   isMarkActive,
@@ -76,6 +87,8 @@ type Menu = {
   imageId?: string;
   /** Showing the link editor instead of the action list. */
   link?: boolean;
+  /** "Turn into" choices expanded. */
+  turnInto?: boolean;
 };
 export function EditorContextMenu({
   editor,
@@ -148,7 +161,13 @@ export function EditorContextMenu({
       window.removeEventListener('resize', resize);
     };
   }, [menu]);
-  const open = (target: Element, x: number, y: number, link = false) => {
+  const open = (
+    target: Element,
+    x: number,
+    y: number,
+    link = false,
+    turnInto = false
+  ) => {
     if (target.closest('input, textarea, select, a, [role="dialog"]'))
       return false;
     const block = target.closest<HTMLElement>('[data-yoopta-block-id]');
@@ -183,8 +202,36 @@ export function EditorContextMenu({
       range,
       imageId: target.closest<HTMLElement>('[data-image-id]')?.dataset.imageId,
       link: link && Boolean(range && selectedText),
+      turnInto,
     });
     return true;
+  };
+  /** Rebuilds a text block as another type from its MDX syntax. */
+  const convert = (blockId: string, type: TurnInto) => {
+    const block = editor.getEditorValue()[blockId];
+    if (!block || block.type === type) return;
+    const inline = inlineContent(block.value as never);
+    const source =
+      type === 'Code'
+        ? codeSource(plainText(inline))
+        : (TURN_INTO.find((item) => item.type === type)?.template ?? 'x');
+    // Void code blocks must be created by the editor itself to render live.
+    const element =
+      type === 'Code'
+        ? editor.y('code', {
+            props: { nodeType: 'void', kind: 'code', source },
+          })
+        : withInline(
+            Object.values(loadMdx(source).value)[0].value[0] as never,
+            inline
+          );
+    editor.toggleBlock(type, {
+      at: block.meta.order,
+      scope: 'block',
+      preserveContent: false,
+      focus: true,
+      elements: element as never,
+    });
   };
   /** Opens at the current text selection, e.g. from ⌘K or the toolbar. */
   const openAtSelection = (link: boolean) => {
@@ -361,6 +408,23 @@ export function EditorContextMenu({
           !window.getSelection()?.isCollapsed
         ) {
           if (openAtSelection(true)) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+          return;
+        }
+        if (
+          (event.metaKey || event.ctrlKey) &&
+          !event.altKey &&
+          event.key === '/' &&
+          event.target instanceof Element
+        ) {
+          const block = event.target.closest('[data-yoopta-block-id]');
+          const rect = block?.getBoundingClientRect();
+          if (
+            rect &&
+            open(event.target, rect.left + 24, rect.top + 24, false, true)
+          ) {
             event.preventDefault();
             event.stopPropagation();
           }
@@ -590,6 +654,53 @@ export function EditorContextMenu({
                   <CornerDownLeft size={16} />
                   在下方新增文字
                 </button>
+                {CONVERTIBLE.has(
+                  editor.getEditorValue()[menu.blockId]?.type ?? ''
+                ) && (
+                  <>
+                    <button
+                      role="menuitem"
+                      type="button"
+                      aria-expanded={Boolean(menu.turnInto)}
+                      onClick={() =>
+                        setMenu({ ...menu, turnInto: !menu.turnInto })
+                      }
+                    >
+                      <Repeat2 size={16} />
+                      轉換成
+                      <kbd>{MOD}/</kbd>
+                    </button>
+                    {menu.turnInto && (
+                      <div
+                        className="cms-context-turn"
+                        role="group"
+                        aria-label="轉換成"
+                      >
+                        {TURN_INTO.map((item) => {
+                          const current =
+                            editor.getEditorValue()[menu.blockId]?.type ===
+                            item.type;
+                          return (
+                            <button
+                              key={item.type}
+                              role="menuitemradio"
+                              type="button"
+                              aria-checked={current}
+                              onClick={() =>
+                                run(
+                                  () => convert(menu.blockId, item.type),
+                                  false
+                                )
+                              }
+                            >
+                              {item.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                )}
                 <button
                   role="menuitem"
                   type="button"

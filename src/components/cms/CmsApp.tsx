@@ -45,6 +45,7 @@ import {
   KnowledgeSource,
 } from './KnowledgePlugins';
 import { MdxSourceEditor } from './MdxSourceEditor';
+import { blockShortcut, inlineShortcut } from './markdown-shortcuts';
 import { loadMdx, type MdxSession, saveMdx } from './mdx-adapter';
 import {
   BulletedListItem,
@@ -319,72 +320,72 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
   })),
   {
     id: 'Paragraph',
-    title: 'Text',
-    description: 'Start writing plain text.',
-    keywords: ['paragraph', 'plain'],
+    title: '文字',
+    description: '一般段落',
+    keywords: ['text', 'paragraph', 'plain', '段落'],
     icon: <Type aria-hidden="true" size={18} />,
   },
   {
     id: 'HeadingOne',
-    title: 'Heading 1',
-    description: 'Big section heading',
-    keywords: ['h1', 'title'],
+    title: '標題 1',
+    description: '大型章節標題',
+    keywords: ['heading', 'h1', 'title', '標題'],
     icon: <Heading1 aria-hidden="true" size={18} />,
   },
   {
     id: 'HeadingTwo',
-    title: 'Heading 2',
-    description: 'Medium section heading',
-    keywords: ['h2', 'section'],
+    title: '標題 2',
+    description: '中型章節標題',
+    keywords: ['heading', 'h2', 'section', '標題'],
     icon: <Heading2 aria-hidden="true" size={18} />,
   },
   {
     id: 'HeadingThree',
-    title: 'Heading 3',
-    description: 'Small section heading',
-    keywords: ['h3', 'subsection'],
+    title: '標題 3',
+    description: '小型章節標題',
+    keywords: ['heading', 'h3', 'subsection', '標題'],
     icon: <Heading3 aria-hidden="true" size={18} />,
   },
   {
     id: 'BulletedList',
-    title: 'Bulleted List',
-    description: 'Create bullet list',
-    keywords: ['ul', 'bullet'],
+    title: '項目清單',
+    description: '以圓點列出項目',
+    keywords: ['bulleted list', 'ul', 'bullet', '清單'],
     icon: <List aria-hidden="true" size={18} />,
   },
   {
     id: 'NumberedList',
-    title: 'Numbered List',
-    description: 'Create list with numbering',
-    keywords: ['ol', 'number'],
+    title: '編號清單',
+    description: '依序編號的清單',
+    keywords: ['numbered list', 'ol', 'number', '清單'],
     icon: <ListOrdered aria-hidden="true" size={18} />,
   },
   {
     id: 'TodoList',
-    title: 'Todo List',
-    description: 'Track tasks',
-    keywords: ['task', 'checkbox'],
+    title: '待辦清單',
+    description: '可勾選的工作項目',
+    keywords: ['todo', 'task', 'checkbox', '待辦'],
     icon: <CheckSquare aria-hidden="true" size={18} />,
   },
   {
     id: 'Blockquote',
-    title: 'Blockquote',
-    description: 'Capture quote',
-    keywords: ['quote'],
+    title: '引言',
+    description: '引用一段文字',
+    keywords: ['blockquote', 'quote', '引用'],
     icon: <Quote aria-hidden="true" size={18} />,
   },
   {
     id: 'Code',
-    title: 'Code',
-    description: 'Write a code block',
-    keywords: ['pre', 'snippet'],
+    title: '程式碼',
+    description: '程式碼區塊',
+    keywords: ['code', 'pre', 'snippet', '程式'],
     icon: <Code2 aria-hidden="true" size={18} />,
   },
   {
     id: 'Image',
-    title: 'Image',
-    description: 'Upload or show an image',
-    keywords: ['photo', 'picture', 'media'],
+    title: '圖片',
+    description: '上傳或顯示圖片',
+    keywords: ['image', 'photo', 'picture', 'media', '照片'],
     icon: <ImageIcon aria-hidden="true" size={18} />,
   },
   {
@@ -396,16 +397,16 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
   },
   {
     id: 'Divider',
-    title: 'Divider',
-    description: 'Divide your blocks',
-    keywords: ['hr', 'line'],
+    title: '分隔線',
+    description: '分隔段落',
+    keywords: ['divider', 'hr', 'line'],
     icon: <Minus aria-hidden="true" size={18} />,
   },
   {
     id: 'Table',
-    title: 'Table',
-    description: 'Add a simple table',
-    keywords: ['grid'],
+    title: '表格',
+    description: '簡單表格',
+    keywords: ['table', 'grid'],
     icon: <Table2 aria-hidden="true" size={18} />,
   },
 ];
@@ -2079,6 +2080,67 @@ export function CmsApp() {
     if (current) toggleMark(current.slate, current.range, mark);
   };
 
+  /** Turns Markdown typed into a paragraph into the formatting it means. */
+  const applyMarkdownShortcut = (blockId: string) => {
+    const block = editor.getEditorValue()[blockId];
+    const slate = editor.blockEditorsMap[blockId];
+    if (!block || !slate) return;
+    if (block.type === 'Paragraph') {
+      const kind = blockShortcut(SlateNode.string(slate));
+      if (kind === 'Divider') {
+        editor.toggleBlock('Divider', {
+          at: block.meta.order,
+          scope: 'block',
+          preserveContent: false,
+          focus: false,
+        });
+        editor.insertBlock('Paragraph', {
+          at: block.meta.order + 1,
+          focus: true,
+        });
+        return;
+      }
+      if (kind === 'Code') {
+        editor.toggleBlock('Code', {
+          at: block.meta.order,
+          scope: 'block',
+          preserveContent: false,
+          focus: true,
+          elements: editor.y('code', {
+            props: { nodeType: 'void', kind: 'code', source: '```text\n\n```' },
+          }),
+        });
+        return;
+      }
+    }
+    const caret = caretLeaf(blockId);
+    const hit = caret && inlineShortcut(caret.before);
+    if (!caret || !hit) return;
+    const { path, offset } = caret;
+    const at = (from: number, to: number) => ({
+      anchor: { path, offset: from },
+      focus: { path, offset: to },
+    });
+    const contentEnd = offset - hit.marker;
+    SlateEditor.withoutNormalizing(slate, () => {
+      SlateTransforms.delete(slate, { at: at(contentEnd, offset) });
+      SlateTransforms.delete(slate, {
+        at: at(hit.start, hit.start + hit.marker),
+      });
+      const formatted = at(hit.start, hit.start + hit.content.length);
+      const after = SlateEditor.rangeRef(slate, formatted);
+      SlateTransforms.setNodes(slate, { [hit.mark]: true } as never, {
+        at: formatted,
+        match: SlateText.isText,
+        split: true,
+      });
+      const range = after.unref();
+      if (range) SlateTransforms.select(slate, SlateRange.end(range));
+    });
+    // Typing continues without the mark, as in Notion.
+    SlateEditor.removeMark(slate, hit.mark);
+  };
+
   const handleYooptaKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (handleEditorDelete(event, editor)) return;
     if (event.key === 'Escape' && editor.path.selected?.length) {
@@ -2150,6 +2212,45 @@ export function CmsApp() {
       }
       requestAnimationFrame(() => syncPageLinkMenu(false));
     }
+
+    const keyBlockId = target.closest<HTMLElement>('[data-yoopta-block-id]')
+      ?.dataset.yooptaBlockId;
+    if (
+      keyBlockId &&
+      (event.metaKey || event.ctrlKey) &&
+      !event.altKey &&
+      ((!event.shiftKey && event.key.toLowerCase() === 'd') ||
+        (event.shiftKey &&
+          (event.key === 'ArrowUp' || event.key === 'ArrowDown')))
+    ) {
+      const block = editor.getEditorValue()[keyBlockId];
+      if (block) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key.toLowerCase() === 'd')
+          editor.duplicateBlock({ blockId: keyBlockId, focus: true });
+        else {
+          const count = Object.keys(editor.getEditorValue()).length;
+          const to = block.meta.order + (event.key === 'ArrowUp' ? -1 : 1);
+          if (to >= 0 && to < count) {
+            editor.moveBlock(keyBlockId, to);
+            requestAnimationFrame(() =>
+              editor.focusBlock(keyBlockId, { waitExecution: false })
+            );
+          }
+        }
+        return;
+      }
+    }
+    if (
+      keyBlockId &&
+      !pageLinkMenu &&
+      !yooptaSlash.open &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      ['*', '`', '~', '-'].includes(event.key)
+    )
+      requestAnimationFrame(() => applyMarkdownShortcut(keyBlockId));
 
     // Editor changes arrive batched, so catch the second bracket per keystroke.
     if (
@@ -3987,7 +4088,7 @@ export function CmsApp() {
                     <div className="cms-slash-search">
                       /{yooptaSlash.search}
                     </div>
-                    <div className="cms-slash-group">Blocks</div>
+                    <div className="cms-slash-group">區塊</div>
                     <div className="cms-slash-list">
                       {filteredYooptaSlashItems.map((item, index) => (
                         <button
@@ -4012,15 +4113,13 @@ export function CmsApp() {
                         </button>
                       ))}
                       {filteredYooptaSlashItems.length === 0 && (
-                        <div className="cms-slash-empty">
-                          No matching blocks
-                        </div>
+                        <div className="cms-slash-empty">找不到符合的區塊</div>
                       )}
                     </div>
                     <div className="cms-slash-footer">
-                      <span>↑↓ Navigate</span>
-                      <span>↵ Select</span>
-                      <span>Esc Close</span>
+                      <span>↑↓ 選擇</span>
+                      <span>↵ 插入</span>
+                      <span>Esc 關閉</span>
                     </div>
                   </div>
                 )}
