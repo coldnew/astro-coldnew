@@ -132,7 +132,7 @@ CI 與部署在 build 後共用 `npm run verify:release`。唯讀格式檢查使
 
 回覆先顯示可編輯草稿，也能展開查看實際送出的原文。整篇助手可加入末尾；局部助手可插入區塊下方，或明確接受後取代單一區塊的選取文字／正文，保留前後文與 Callout／列表屬性，沿用自動儲存與 undo／redo。跨區塊選取僅提供插入；圖片、程式碼與未知 MDX 元件不提供正文取代。筆記變更後禁止套用舊結果；選取範圍失效時必須重新選取。關閉／取消會中斷請求。
 
-設定存於忽略版本控制的 `workspace/server-settings.json`，檔案權限 0600；金鑰以明文供伺服器使用，備份時連同私人筆記保管。瀏覽器只收到是否已儲存金鑰。設定、金鑰與未接受草稿不進入發布快照或靜態 Blog；接受後仍須另行明確發布。AI 回覆不會當成可執行 MDX 插入。第一版為一次完整回覆，不提供串流或跨筆記搜尋。
+設定存於忽略版本控制的 `workspace/server-settings.json`，檔案權限 0600；金鑰以明文供伺服器使用，請另行備份保管，不要隨筆記加入 Git。瀏覽器只收到是否已儲存金鑰。設定、金鑰與未接受草稿不進入發布快照或靜態 Blog；接受後仍須另行明確發布。AI 回覆不會當成可執行 MDX 插入。第一版為一次完整回覆，不提供串流或跨筆記搜尋。
 
 `rtk npm run verify:ai` 使用隔離筆記與本機假模型驗證，不需要真實金鑰，也不發出付費 API 請求。相容端點需接受 `messages`、`store: false`、`max_completion_tokens` 與文字回覆；契約參考 [OpenAI Docs](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)。
 

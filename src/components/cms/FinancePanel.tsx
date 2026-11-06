@@ -130,7 +130,9 @@ export function FinancePanel({
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      const message = cause instanceof Error ? cause.message : String(cause);
+      if (message.startsWith('財務來源：')) setSnapshot(undefined);
+      setError(message);
     }
   };
   return (

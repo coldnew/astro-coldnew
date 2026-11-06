@@ -141,7 +141,7 @@ export async function createFinanceStore(root) {
         );
     });
     const files = createFinanceSource(root);
-    atomic(() => files.initialize(db));
+    atomic(() => files.initialize(db, { legacy: version > 0 && version < 3 }));
     source = files;
   } catch (error) {
     db.close();

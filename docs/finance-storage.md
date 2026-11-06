@@ -12,7 +12,7 @@
 
 ## 寫入與當機復原
 
-每次財務讀寫先取得 SQLite writer lock，確認來源格式、完整性與雜湊；Git 還原使來源改變時，先用來源重建索引。每次變更先在 SQLite transaction 內計算，再將完整 JSON 寫入同目錄暫存檔、fsync、原子 rename、fsync 目錄，最後才 COMMIT SQLite。來源寫入失敗會回滾索引；若在來源落盤後、索引 COMMIT 前當機，下次操作由來源重建，已存在 ID 可供重送去重。
+每次財務讀寫先取得 SQLite writer lock，確認來源格式、完整性與雜湊；Git 還原使來源改變時，先用來源重建索引；偵測到其他 SQLite connection 變更索引時，也重新以來源校正，不把外部 SQL 修改反向匯出。每次變更先在 SQLite transaction 內計算，再將完整 JSON 寫入同目錄暫存檔、fsync、原子 rename、fsync 目錄，最後才 COMMIT SQLite。來源寫入失敗會回滾索引；若在來源落盤後、索引 COMMIT 前當機，下次操作由來源重建，已存在 ID 可供重送去重。
 
 SQLite 不作為來源的反向修復依據。已登記的來源遺失、JSON 損壞、未知版本、Git 合併衝突、分錄缺損／不平衡與跨工作區引用都會拒絕讀寫，不回傳過期索引或覆蓋來源。寫入前再檢查一次來源雜湊；Git 操作與手動編輯仍應避免和正在提交的交易同時執行。
 
@@ -43,3 +43,5 @@ rtk git commit -m 'docs(notes): save workspace sources'
 ```
 
 提交前用 `rtk git diff --cached --stat` 檢查範圍。伺服器金鑰設定仍需獨立保管，不能靠 Git 復原。
+
+新增持久財務資料表／欄位時，必須同步更新來源格式、完整匯出／匯入與驗證及復原測試；不能只寫入 SQLite，否則不符合可重建索引的約定。來源不可用時，介面收起上次報表並顯示復原提示；修復後可重新載入，不會把過期畫面當作目前資料。

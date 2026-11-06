@@ -337,15 +337,22 @@ export function createFinanceSource(root) {
         'INSERT INTO finance_source_state VALUES(1,?) ON CONFLICT(id) DO UPDATE SET digest=excluded.digest'
       )
       .run(digest);
+  let dataVersion;
   function refresh(db, force = false) {
     const source = read();
+    const currentVersion = db.prepare('PRAGMA data_version').get().data_version;
     const current = db
       .prepare('SELECT digest FROM finance_source_state WHERE id=1')
       .get();
-    if (force || current?.digest !== source.digest) {
+    if (
+      force ||
+      current?.digest !== source.digest ||
+      (dataVersion !== undefined && dataVersion !== currentVersion)
+    ) {
       importFinanceSource(db, source.value);
       remember(db, source.digest);
     }
+    dataVersion = currentVersion;
     return source;
   }
   function persist(db) {
@@ -360,7 +367,7 @@ export function createFinanceSource(root) {
     if (current.digest !== sourceDigest(raw)) atomicFile(file, raw);
     remember(db, sourceDigest(raw));
   }
-  function initialize(db) {
+  function initialize(db, { legacy = false } = {}) {
     const registered = Boolean(
       db.prepare('SELECT 1 FROM finance_source_state WHERE id=1').get()
     );
@@ -369,7 +376,7 @@ export function createFinanceSource(root) {
     if (!exists && (registered || marked))
       fail('ledger.json 遺失，請從 Git 還原；不會從舊索引反向覆蓋');
     if (!exists) atomicFile(file, encode(dumpFinanceSource(db)));
-    else if (!registered) {
+    else if (!registered && legacy) {
       const cached = dumpFinanceSource(db);
       if (
         Object.keys(tables).some((key) => cached[key].length) &&
