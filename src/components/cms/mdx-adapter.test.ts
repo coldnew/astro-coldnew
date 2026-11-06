@@ -6,6 +6,31 @@ import { loadMdx, replaceCodeBody, saveMdx } from './mdx-adapter';
 
 const mixed =
   'import X from "./x";\r\n\r\n## Heading\r\nText with **bold** and [page](page:abc).\r\n\r\n<X data={items.map(x => x)} />\r\n\r\n{/* keep comment */}\r\n\r\n```cpp title="main.cpp"\r\nint main() { return 0; }\r\n```\r\n';
+
+test('excerpt boundary is compact metadata and survives unrelated paragraph editing exactly', () => {
+  const source =
+    'Intro\r\n\r\n{/*more*/}\r\n\r\nBody\r\n\r\n{/* unrelated comment */}\r\n';
+  const loaded = loadMdx(source);
+  const blocks = Object.values(loaded.value);
+  const marker = blocks.find(
+    (block) => (block.value[0] as any).props?.kind === 'excerpt'
+  );
+  expect((marker?.value[0] as any)?.props).toMatchObject({
+    source: '{/*more*/}',
+    label: '摘要分界',
+    nodeType: 'void',
+  });
+  expect(saveMdx(loaded.value, loaded.session)).toBe(source);
+  const paragraph = blocks.find((block) => block.type === 'Paragraph');
+  if (!paragraph) throw new Error('Missing paragraph');
+  (paragraph.value[0] as any).children[0].text = 'Edited intro';
+  expect(saveMdx(loaded.value, loaded.session)).toContain(
+    '{/*more*/}\r\n\r\nBody\r\n\r\n{/* unrelated comment */}'
+  );
+  expect(
+    blocks.filter((block) => (block.value[0] as any).props?.kind === 'excerpt')
+  ).toHaveLength(1);
+});
 test('no-op and local edits preserve source, code meta and CRLF outside edited block', () => {
   const { value, session } = loadMdx(mixed);
   expect(saveMdx(value, session)).toBe(mixed);

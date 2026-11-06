@@ -375,6 +375,19 @@ function project(
       ),
     };
   }
+  if (
+    node.type === 'mdxFlowExpression' &&
+    /^\/\*\s*more\s*\*\/$/.test(node.value.trim())
+  )
+    return {
+      type: 'KnowledgeSource',
+      root: element('knowledge-source', [{ text: '' }], {
+        source: raw,
+        label: '摘要分界',
+        kind: 'excerpt',
+        nodeType: 'void',
+      }),
+    };
   if (node.type === 'definition')
     return {
       type: 'KnowledgeSource',

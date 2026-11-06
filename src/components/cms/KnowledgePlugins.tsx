@@ -219,7 +219,7 @@ function SourceEditor({
         </button>
         <details
           className="cms-source-content"
-          open={!['mermaid', 'definition'].includes(props.kind)}
+          open={!['mermaid', 'definition', 'excerpt'].includes(props.kind)}
         >
           <summary>{props.label || 'MDX 原始碼區塊'}</summary>
           <label>

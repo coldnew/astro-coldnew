@@ -1367,6 +1367,8 @@ p.notes-ai-connection[data-tone=error] { border-left-color: #d44c47; background:
 .cms-editor [data-element-type='link'] { text-decoration: underline; text-underline-offset: 4px; }
 .cms-knowledge-source[data-source-kind='definition'] { background: transparent; padding: 0; margin: 8px 0; }
 .cms-knowledge-source[data-source-kind='definition'] summary { color: #aaa9a4; font-size: 12px; }
+.cms-knowledge-source[data-source-kind='excerpt'] { background: transparent; padding: 0; margin: 10px 0; border-top: 1px dashed #e6e5e2; }
+.cms-knowledge-source[data-source-kind='excerpt'] summary { color: #aaa9a4; font-size: 12px; padding-top: 4px; }
 
 .cms-editor .cms-native-list-item { display: flex; gap: 8px; margin: 0 0 8px 24px; font-size: var(--reading-size); line-height: var(--reading-line); }
 .cms-todo-checkbox { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 5px; padding: 0; border: 1px solid #a3a3a3; border-radius: 3px; background: white; color: #fff; line-height: 16px; font-size: 13px; cursor: pointer; }
