@@ -13,6 +13,7 @@ export type TurnInto =
   | 'TodoList'
   | 'Blockquote'
   | 'KnowledgeCallout'
+  | 'KnowledgeToggle'
   | 'Code';
 
 export const TURN_INTO: { type: TurnInto; label: string; template: string }[] =
@@ -26,6 +27,11 @@ export const TURN_INTO: { type: TurnInto; label: string; template: string }[] =
     { type: 'TodoList', label: '待辦清單', template: '- [ ] x' },
     { type: 'Blockquote', label: '引言', template: '> x' },
     { type: 'KnowledgeCallout', label: 'Callout', template: '> [!NOTE]\n> x' },
+    {
+      type: 'KnowledgeToggle',
+      label: '切換清單',
+      template: '<details>\n<summary>x</summary>\n\n</details>',
+    },
     { type: 'Code', label: '程式碼', template: '```text\nx\n```' },
   ];
 

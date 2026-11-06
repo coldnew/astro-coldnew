@@ -5,6 +5,7 @@ import {
   YooptaPlugin,
 } from '@yoopta/editor';
 import {
+  ChevronRight,
   Code2,
   FileCode2,
   MessageSquare,
@@ -277,6 +278,63 @@ export const KnowledgeCallout = new YooptaPlugin<{
     display: {
       title: 'Callout',
       icon: <MessageSquare size={18} aria-hidden="true" />,
+    },
+  },
+});
+/** <details>: the caret only folds the view; it never changes the saved MDX. */
+function ToggleEditor({ attributes, children }: PluginElementRenderProps) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div
+      {...attributes}
+      className="cms-knowledge-toggle"
+      data-knowledge="toggle"
+      data-open={open ? 'true' : 'false'}
+    >
+      <button
+        type="button"
+        contentEditable={false}
+        className="cms-toggle-caret"
+        aria-label={open ? '收合內容' : '展開內容'}
+        aria-expanded={open}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => setOpen(!open)}
+      >
+        <ChevronRight size={16} aria-hidden="true" />
+      </button>
+      <div className="cms-toggle-content">{children}</div>
+    </div>
+  );
+}
+
+export const KnowledgeToggle = new YooptaPlugin<{
+  'knowledge-toggle': SlateElement;
+  'knowledge-toggle-summary': SlateElement;
+  'knowledge-paragraph': SlateElement;
+}>({
+  type: 'KnowledgeToggle',
+  elements: {
+    'knowledge-toggle': {
+      render: ToggleEditor,
+      asRoot: true,
+      children: ['knowledge-toggle-summary', 'knowledge-paragraph'],
+      props: { open: false },
+    },
+    'knowledge-toggle-summary': {
+      render: ({ attributes, children }) => (
+        <div {...attributes} className="cms-toggle-summary">
+          {children}
+        </div>
+      ),
+    },
+    'knowledge-paragraph': {
+      render: ({ attributes, children }) => <p {...attributes}>{children}</p>,
+    },
+  },
+  options: {
+    display: {
+      title: '切換清單',
+      icon: <ChevronRight size={18} aria-hidden="true" />,
     },
   },
 });

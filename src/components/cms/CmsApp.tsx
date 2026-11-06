@@ -43,6 +43,7 @@ import {
   KnowledgeCallout,
   KnowledgeCode,
   KnowledgeSource,
+  KnowledgeToggle,
 } from './KnowledgePlugins';
 import { MdxSourceEditor } from './MdxSourceEditor';
 import { blockShortcut, inlineShortcut } from './markdown-shortcuts';
@@ -99,6 +100,7 @@ import {
   Bold as BoldIcon,
   CheckSquare,
   ChevronDown,
+  ChevronRight,
   Code,
   Code2,
   ExternalLink,
@@ -265,6 +267,7 @@ const PLUGINS = [
     Divider,
     Table,
     KnowledgeCallout,
+    KnowledgeToggle,
     KnowledgeSource,
   ]),
   Link.extend({ elements: { link: { render: EditableLink } } }),
@@ -288,8 +291,37 @@ const MARKS = [Bold, Italic, Strike, CodeMark];
 
 const KNOWLEDGE_SNIPPETS: Record<string, string> = {
   KnowledgeCallout: '> [!NOTE]\n> Write here.\n',
+  KnowledgeToggle:
+    '<details>\n<summary>切換標題</summary>\n\n內容\n\n</details>',
   Mermaid: '```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```',
   KnowledgeSource: '{/* Write MDX here */}',
+};
+
+const SNIPPET_ITEMS: Record<string, Omit<SlashCommandItem, 'id'>> = {
+  KnowledgeCallout: {
+    title: 'Callout',
+    description: '醒目的提示、重點或警告。',
+    icon: <MessageSquare aria-hidden="true" size={18} />,
+    keywords: ['callout', '提示', '警告'],
+  },
+  KnowledgeToggle: {
+    title: '切換清單',
+    description: '可展開／收合的內容（<details>）',
+    icon: <ChevronRight aria-hidden="true" size={18} />,
+    keywords: ['toggle', 'details', 'collapse', '收合', '展開'],
+  },
+  Mermaid: {
+    title: 'Mermaid',
+    description: '以文字繪製流程圖與圖表。',
+    icon: <Workflow aria-hidden="true" size={18} />,
+    keywords: ['diagram', '圖表'],
+  },
+  KnowledgeSource: {
+    title: 'MDX source',
+    description: '保留自訂 MDX 語法與元件。',
+    icon: <FileCode2 aria-hidden="true" size={18} />,
+    keywords: ['mdx', 'source', '原始碼'],
+  },
 };
 
 const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
@@ -302,34 +334,8 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
   },
   ...Object.keys(KNOWLEDGE_SNIPPETS).map((id) => ({
     id,
-    title:
-      id === 'KnowledgeCallout'
-        ? 'Callout'
-        : id === 'Mermaid'
-          ? 'Mermaid'
-          : 'MDX source',
-    description:
-      id === 'KnowledgeCallout'
-        ? '醒目的提示、重點或警告。'
-        : id === 'Mermaid'
-          ? '以文字繪製流程圖與圖表。'
-          : '保留自訂 MDX 語法與元件。',
-    icon:
-      id === 'KnowledgeCallout' ? (
-        <MessageSquare aria-hidden="true" size={18} />
-      ) : id === 'Mermaid' ? (
-        <Workflow aria-hidden="true" size={18} />
-      ) : (
-        <FileCode2 aria-hidden="true" size={18} />
-      ),
-    keywords: [
-      id.toLowerCase(),
-      ...(id === 'KnowledgeCallout'
-        ? ['callout', '提示', '警告']
-        : id === 'Mermaid'
-          ? ['diagram', '圖表']
-          : ['mdx', 'source', '原始碼']),
-    ],
+    ...SNIPPET_ITEMS[id],
+    keywords: [id.toLowerCase(), ...SNIPPET_ITEMS[id].keywords],
   })),
   {
     id: 'SubPage',
@@ -4091,11 +4097,7 @@ export function CmsApp() {
                             });
                           }}
                         >
-                          {type === 'KnowledgeCallout'
-                            ? 'Callout'
-                            : type === 'Mermaid'
-                              ? 'Mermaid'
-                              : 'MDX 區塊'}
+                          {SNIPPET_ITEMS[type]?.title ?? 'MDX 區塊'}
                         </button>
                       )
                     )}

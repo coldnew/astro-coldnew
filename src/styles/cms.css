@@ -1663,3 +1663,13 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-decor-picker button:disabled { opacity: .45; cursor: default; }
 .cms-decor-picker p { margin: 0; color: #91918e; font-size: 12px; }
 .cms-decor-picker .cms-decor-remove { color: #c4554d; }
+
+/* Toggle (<details>) */
+.cms-knowledge-toggle { display: flex; gap: 2px; align-items: flex-start; margin: 2px 0; }
+.cms-toggle-caret { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-top: 2px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #787774; cursor: pointer; transition: transform .12s; }
+.cms-toggle-caret:hover { background: #f1f1ef; }
+.cms-knowledge-toggle[data-open=true] .cms-toggle-caret { transform: rotate(90deg); }
+.cms-toggle-content { flex: 1; min-width: 0; }
+.cms-toggle-summary { font-weight: 500; min-height: 1.7em; }
+.cms-toggle-content > p { margin: 4px 0; }
+.cms-knowledge-toggle[data-open=false] .cms-toggle-content > :not(.cms-toggle-summary) { display: none; }
