@@ -509,10 +509,7 @@ try {
   );
 
   await page.getByRole('button', { name: '頁面設定', exact: true }).click();
-  await page
-    .locator('summary')
-    .filter({ hasText: '頁面連結與反向連結' })
-    .click();
+  await page.locator('summary').filter({ hasText: '頁面連結' }).click();
   const select = page.getByLabel('插入頁面連結', { exact: true });
   const targetId = await select.locator('option').nth(1).getAttribute('value');
   await select.selectOption(targetId);
