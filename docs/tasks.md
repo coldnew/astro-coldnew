@@ -511,7 +511,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] 124 完成正文／附件／workspace registry 備份與空白目錄復原演練，API 認證另行處理。
 - [x] 125 建立 Cmd/Ctrl+K 快速切換、最近開啟、有命中片段及標題優先排序的搜尋，支援手機入口。
 - [ ] 126 提供收件匣與不中斷目前頁面的快速記錄，再逐步加入少量可修改的技術筆記範本。
-- [ ] 127 支援游標位置的頁面搜尋／連結，使用 AST 擷取引用上下文並於文末顯示反向連結。
+- [x] 127 支援游標位置的頁面搜尋／連結，使用 AST 擷取引用上下文並於文末顯示反向連結。
 - [ ] 128 選一個既有元件試行共用 registry，串接來源／顯示／設定／slash／AI 工具，保留未知 MDX。
 - [ ] 129 發布面板提供正文／公開屬性／附件差異與選定快照預覽，部署狀態依實際版本紀錄。
 - [ ] 130 建立技術文章／研究筆記／長文件共用 fixture，按改動範圍驗證三種呈現、桌面／手機及瀏覽器。
@@ -523,6 +523,8 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 119：發布狀態不再比較整份私人 revision，改為以「下一次發布會匯出的內容」比較選定快照：正文、以 publish 相同規則投影的公開 metadata（快照已有欄位沿用，未保存的欄位才回退 frontmatter），以及附件路徑與位元組 SHA-256。metadata 投影抽成共用函式，publish 與 status 使用同一規則；附件路徑驗證與擷取拆開，status 只讀不寫 blob。附件 digest 以檔案 size／mtime／ctime／inode 快取，未變更時不重新讀檔；附件遺失或越界視為附件變更而不讓狀態 API 失敗。回應新增 changes（markdown／metadata／assets），發布面板顯示「筆記有未發布變更（正文、附件）」等原因，並在展開時重新讀取，涵蓋只換附件不改 revision 的情況。publish 仍保留筆記 revision 與 snapshot CAS。驗收：新增單元測試確認收藏、私人排序、私人標題／tag 不誤報，同名附件換內容、補上未保存的 heroImage、改正文與刪除附件各自正確回報，換回原附件後恢復未變更；217 個單元測試通過。verify-notes-publication 新增瀏覽器檢查：工作區來回移動與收藏後顯示「已有發布版本」，改正文並替換同名圖片後顯示「筆記有未發布變更（正文、附件）」，既有隔離建置／撤下／重新發布流程通過。history 雙瀏覽器回歸、notes:build、Astro check 0 errors／0 warnings（8 hints）、lint 通過（既有 11 warnings／7 infos）。未修改使用者筆記或公開快照。
 
 - 125：新增 Notion 式快速搜尋。⌘K／Ctrl+K 或 ⌘P／Ctrl+P 開啟（編輯器內已選取文字時 ⌘K 保留給連結），頂列新增常駐的搜尋按鈕作為手機入口，手機為全螢幕並有關閉按鈕。空白時列出最近開啟（目前工作區優先）與收藏；輸入後多關鍵字須全部命中，標題完全相符＞標題開頭＞標題＞路徑／標籤＞正文，同分時目前工作區優先，再依修改時間。結果顯示上層頁面 breadcrumb、跨工作區時的工作區名稱，以及正文命中片段（標示第一個命中詞）。正文以 Markdown／MDX 可讀文字比對：移除 import／export、註解、JSX 標籤、連結網址與標記，保留底線識別字；圍欄程式碼預設不搜尋，需勾選「搜尋程式碼區塊」。預設只搜尋目前工作區，可勾選包含其他工作區。↑↓ 選擇、Enter 開啟、Esc 關閉，使用 combobox／listbox／aria-activedescendant 並支援中文組字。從正文結果開啟會捲到含命中文字的區塊並短暫標示（原始碼模式移動游標到命中位置），同一頁直接定位不重新載入。排序與片段在瀏覽器端使用已載入的頁面清單，不執行 MDX、不使用公開 Pagefind、不新增資料庫；側欄原有篩選保留。驗收：新增 quick-search 單元測試（可讀文字、排序、多詞、程式碼開關、全形、標籤、片段、breadcrumb 循環、工作區偏好），230 個單元測試通過；新增 verify:search 並接入 verify:notes，Chromium／Firefox 驗證快捷鍵、收藏／最近開啟、標題排序、工作區範圍與標示、程式碼開關、breadcrumb、片段、Enter 開啟並捲到命中段落、選取文字時 ⌘K 不攔截、390px 全螢幕與關閉按鈕、無水平溢出與 JS 錯誤，搜尋不改任何筆記 revision；已檢視桌面與手機截圖。CMS、history、右鍵選單、MDX 原始碼、AI 回歸通過；notes:build、Astro check 0 errors／0 warnings（8 hints）、lint 通過（既有 11 warnings／7 infos）。
+
+- 127：視覺編輯中於句子任意位置輸入 `[[`（或中文輸入法的 `【【`）開啟「連結到頁面」選單，接續輸入只比對頁面標題，目前工作區優先，其他工作區標示名稱並顯示上層頁面；空白查詢列出最近開啟與最近修改的頁面。↑↓／Enter／Tab 或滑鼠選擇後，刪除 `[[查詢` 並在原位置插入行內 `[標題](page:ID)` 與一個空格，不新增段落；Esc 保留已輸入的文字，該處不會再自動開啟；行內程式碼中不觸發。Yoopta 的 onChange 會合併快速輸入，因此以每次輸入括號的 keydown 與一秒內的時間判斷開啟，輸入法則以正文變更判斷。反向連結改由伺服器以 Markdown／MDX parser 擷取 `page:` 連結（含參考式連結），程式碼、行內程式碼、註解不計入；無法解析的 MDX 不猜測，只回報頁數。依頁面 revision 快取解析結果。頁面末端顯示可收合的「N 個反向連結，來自 M 頁」，每則顯示引用所在段落（過長時截取連結附近），點擊開啟來源頁並捲到引用段落；沒有反向連結時不顯示。頁面設定中舊的字串比對反向連結移除，保留「頁面連結」明確插入選單。驗收：新增 page-backlinks（段落上下文、程式碼／註解排除、參考式連結、解析失敗回報、垃圾桶／自身排除、revision 快取、摘錄）與 page-link-trigger、標題比對單元測試，237 個單元測試通過；新增 verify:page-links 並接入 verify:notes，Chromium／Firefox 驗證句中 `[[` 篩選與鍵盤插入後 MDX 為 `Intro text. 見 [Rust 筆記](page:ID) 之後。`、區塊數不變、Esc 保留 `\[\[abcd` 且不重開、全形括號與滑鼠選擇、反向連結數量與段落、程式碼中的連結不計、點擊引用開啟並捲到段落、無反向連結時不顯示、390px 無溢出，未改被引用頁的 revision；已檢視手機截圖。CMS、清單、刪除、右鍵、AI、Twitter、快速搜尋、history 與發布回歸通過；notes:build、Astro check 0 errors／0 warnings（8 hints）、lint 通過（既有 11 warnings／7 infos）。原始碼模式的 `[[` 尚未支援，仍可用頁面設定插入。
 
 
 ## 影片 iframe 元件
