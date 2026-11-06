@@ -735,3 +735,10 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] P3 驗證所有公開文章、日期／更新日期、轉址、靜態建置與瀏覽器，確認可重跑，逐步 commit。
 
 - P1–P3：以舊站檔案雜湊核對 114 篇 DATE／UPDATED（UTC+08:00），32 篇沒有 UPDATED 保持缺省；恢復 GPIO 完整時間、校正 7 篇更新欄位，MCP 缺日期以原始檔最早 Git author date 2026-08-12T12:00:57+08:00 補齊並註明依據。全部 145 篇 active blog MDX 設為公開並經 publication store 發布，新增 111 篇、更新 20 份原有快照，共 131 份新快照／829 公開附件；34 個既有 URL 與 exportPath 原樣保留。逐字核對正文及未知 frontmatter，個人工作區未發布。隔離資料先驗證全量輸出，修正新啟用的 newLISP 靜態載入、C/C++ 標籤路由與重複 alias，發布後重跑為零 MDX／快照修改。302 單元測試、Astro check（0 errors）、lint（0 errors）、build（558 靜態頁）、145 篇日期／快照／HTML／附件檢查、Chromium／Firefox 日期／轉址／RWD 與 verify:release 通過（含 157 導覽連結、搜尋、TOC、圖組）。詳見 docs/migrations/blog-publication.md；只發布及建置，未執行 GitHub Pages deploy／push。
+
+## X 貼文卡片的圖片與影片
+
+- [x] 191 匯入 X 貼文時一併保存圖片與影片，卡片以 MDX 屬性記錄並在編輯器、預覽與 Blog 播放；舊卡片可重新擷取媒體。
+
+- 191：先以既有筆記中的貼文實測 X 公開資料（`cdn.syndication.twimg.com/tweet-result` 的 `mediaDetails`）：照片提供 `pbs.twimg.com/media/…`，影片提供 m3u8 與 320／480／720 寬的 MP4（33 秒 720p 約 9 MB）。匯入時照片（最多 4 張）與影片封面轉成 WebP、影片選短邊 ≤720 中位元率最高且不超過 25 MB 的 MP4，以內容雜湊存進既有的 `/blog/_twitter/`；全部版本都太大或無法下載時保留 X 最小的 MP4 網址；GIF 標記為 animated（靜音循環播放）。每個項目各自失敗，不影響貼文匯入。卡片新增 MDX 屬性 `photos`（空白分隔）、`video`、`poster`、`videoAspect`、`animated`，只接受已下載附件或 `video.twimg.com` 的 MP4，純媒體貼文可無正文。共用的 XPostCard 在編輯器、私人預覽與靜態 Blog 顯示 1–4 張圖片格線與 `<video controls>`（封面、比例、手機寬度），不載入 X 的 widgets。附件路由新增 HTTP Range（206）供影片播放與拖曳；發布快照會擷取並改寫 photos／video／poster。卡片排版選單新增「重新擷取圖片與影片」，只替現有卡片加上媒體屬性，正文、連結與排版逐字不變。驗收：新增卡片模型（往返、X 影片網址、GIF、純媒體、拒絕不安全來源、只補媒體屬性）、下載（4 張上限與 1600px WebP、≤720p 選擇與封面比例、不安全主機略過、過大改用 X 網址、失敗不中斷）與發布改寫單元測試，303 個單元測試通過；新增 verify:x-media 並接入 verify:notes，Chromium／Firefox 以假 X 服務與真實 H.264 小片段驗證只下載一次 720p、MDX 僅含本機附件路徑且影片檔逐位元相同、預覽與卡片顯示圖片與可播放影片、Range 206、390px 無溢出、舊卡片重新擷取只新增媒體屬性；已檢視桌面與手機截圖。Twitter 匯入、卡片排版、並排與靜態發布、發布、CMS 回歸通過。注意：`workspace/pages/` 進 Git，影片會增加 repo 大小（上限 25 MB／支）。
+
