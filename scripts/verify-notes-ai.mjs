@@ -97,6 +97,25 @@ try {
     })
   ).post;
   const read = async () => (await api('page?path=ai.mdx')).post;
+  const reference = (
+    await api('page', {
+      path: 'reference.mdx',
+      frontmatter: { title: '引用指南', workspaceId: 'personal' },
+      markdown: 'REFERENCE_CHOSEN_ONLY\n\n<Unknown preserve={true} />',
+    })
+  ).post;
+  const crossReference = (
+    await api('page', {
+      path: 'cross-reference.mdx',
+      frontmatter: { title: 'Blog 參考文章', workspaceId: 'blog' },
+      markdown: 'EXPLICIT_CROSS_WORKSPACE_ONLY',
+    })
+  ).post;
+  await api('page', {
+    path: 'unselected.mdx',
+    frontmatter: { title: '未選取的筆記', workspaceId: 'personal' },
+    markdown: 'NEVER_SEND_UNSELECTED_NOTE',
+  });
   browser = await { chromium, firefox }[browserName].launch();
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1000 },
@@ -490,6 +509,193 @@ try {
   await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
   assert.equal(await page.getByRole('list', { name: '本次對話' }).count(), 0);
   assert.equal(await page.getByLabel('建議草稿', { exact: true }).count(), 0);
+  // @ adds explicit snapshots; searching alone never sends document content.
+  const beforeReferences = requests.length;
+  await page.getByLabel('AI 指令', { exact: true }).fill('比較 @');
+  const picker = page.getByRole('region', {
+    name: '引用筆記搜尋',
+    exact: true,
+  });
+  await picker.waitFor();
+  assert.equal(
+    await picker.getByRole('button', { name: /Blog 參考文章/ }).count(),
+    0
+  );
+  await page.getByLabel('搜尋引用筆記', { exact: true }).fill('引用指南');
+  await page.getByLabel('搜尋引用筆記', { exact: true }).press('ArrowDown');
+  assert(
+    (await page.evaluate(() => document.activeElement?.textContent)).includes(
+      '引用指南'
+    )
+  );
+  await page.keyboard.press('Enter');
+  const references = page.getByRole('group', {
+    name: '已加入的參考筆記',
+    exact: true,
+  });
+  await references.waitFor();
+  assert.equal(
+    await page.getByLabel('AI 指令', { exact: true }).inputValue(),
+    '比較 「引用指南」'
+  );
+  await references.locator('summary').click();
+  assert(
+    (await references.locator('pre').innerText()).includes(
+      '<Unknown preserve={true} />'
+    )
+  );
+  assert.equal(
+    requests.length,
+    beforeReferences,
+    'selecting a source must not call the model'
+  );
+  // Removal takes effect before a request; adding again reads a fresh snapshot.
+  await references
+    .getByRole('button', { name: '移除引用 引用指南', exact: true })
+    .click();
+  assert.equal(await references.count(), 0);
+  await page.getByRole('button', { name: '@ 引用筆記', exact: true }).click();
+  await page.getByLabel('搜尋引用筆記', { exact: true }).fill('引用指南');
+  await picker.getByRole('button', { name: /引用指南/ }).click();
+  await page.getByRole('button', { name: '@ 引用筆記', exact: true }).click();
+  await page.getByLabel('包含其他工作區', { exact: true }).check();
+  await page.getByLabel('搜尋引用筆記', { exact: true }).fill('Blog');
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await delay(100);
+    assert(
+      await picker.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          r.left >= 0 &&
+          r.right <= innerWidth &&
+          el.scrollWidth <= el.clientWidth
+        );
+      })
+    );
+    await page.screenshot({
+      path: `agent-screenshots/ai-references-${browserName}-${width}.png`,
+    });
+  }
+  await picker.getByRole('button', { name: /Blog 參考文章/ }).click();
+  await references.locator('details').nth(1).waitFor();
+  assert.equal(await references.locator('details').count(), 2);
+  reply = '參考建議';
+  await page.getByRole('button', { name: '產生草稿', exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[aria-label="建議草稿"]')?.value === '參考建議'
+  );
+  const contextSent = requests.at(-1).body.messages[1].content;
+  assert(contextSent.includes('REFERENCE_CHOSEN_ONLY'));
+  assert(contextSent.includes('EXPLICIT_CROSS_WORKSPACE_ONLY'));
+  assert(contextSent.includes(`page:${reference.id}`));
+  assert(!contextSent.includes('NEVER_SEND_UNSELECTED_NOTE'));
+  assert.equal(
+    await references.getByRole('button').count(),
+    0,
+    'conversation sources are frozen'
+  );
+  await page.getByLabel('AI 指令', { exact: true }).fill('以第一篇為主');
+  await page.getByRole('button', { name: '送出追問', exact: true }).click();
+  await page
+    .getByRole('button', { name: '取消產生', exact: true })
+    .waitFor({ state: 'hidden' });
+  assert.equal(requests.at(-1).body.messages[1].content, contextSent);
+  // Source changes are rejected before contacting the provider; prior draft stays.
+  const changed = (
+    await api('page', {
+      path: reference.path,
+      revision: reference.revision,
+      frontmatter: reference.frontmatter,
+      markdown: 'UPDATED_REFERENCE_NOT_PREVIEWED',
+    })
+  ).post;
+  const beforeStale = requests.length;
+  await page.getByLabel('AI 指令', { exact: true }).fill('再比較一次');
+  await page.getByRole('button', { name: '送出追問', exact: true }).click();
+  await page
+    .getByText('引用筆記已變更或移至垃圾桶，請重新開始並重新加入來源', {
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(requests.length, beforeStale);
+  assert.equal(
+    await page.getByLabel('建議草稿', { exact: true }).inputValue(),
+    '參考建議'
+  );
+  assert.equal(
+    (await api(`page?path=${encodeURIComponent(crossReference.path)}`)).post
+      .revision,
+    crossReference.revision
+  );
+  await page.getByRole('button', { name: '重新開始', exact: true }).click();
+  assert.equal(await references.count(), 0);
+  // A mode switch cancels in-flight source loading without locking the composer.
+  const sourceRoute = '**/api/workspace/page?path=reference.mdx';
+  await page.route(sourceRoute, async (route) => {
+    await delay(500);
+    await route.continue().catch(() => {});
+  });
+  await page.getByRole('button', { name: '@ 引用筆記', exact: true }).click();
+  await page.getByLabel('搜尋引用筆記', { exact: true }).fill('引用指南');
+  await picker.getByRole('button', { name: /引用指南/ }).click();
+  await page.getByText('讀取筆記快照…', { exact: true }).waitFor();
+  await page
+    .getByRole('button', { name: 'X／Twitter 貼文卡', exact: true })
+    .click();
+  await page.getByRole('button', { name: '對話與寫作', exact: true }).click();
+  await delay(600);
+  assert.equal(await references.count(), 0);
+  assert(await page.getByLabel('AI 指令', { exact: true }).isEnabled());
+  await page.unroute(sourceRoute);
+  await picker.getByRole('button', { name: /引用指南/ }).click();
+  await page.getByRole('button', { name: '產生草稿', exact: true }).click();
+  await page.getByLabel('建議草稿', { exact: true }).waitFor();
+  assert(
+    requests
+      .at(-1)
+      .body.messages[1].content.includes('UPDATED_REFERENCE_NOT_PREVIEWED')
+  );
+  assert.equal(
+    (await api(`page?path=${encodeURIComponent(reference.path)}`)).post
+      .revision,
+    changed.revision
+  );
+  // Reference content never becomes part of the selection replacement target.
+  await page.getByRole('button', { name: '關閉 AI 助手', exact: true }).click();
+  const beforeReferencedEdit = (await read()).markdown;
+  await selectText('Rewritten selection');
+  await page
+    .getByRole('button', { name: 'AI 處理選取文字', exact: true })
+    .click();
+  await page.getByRole('button', { name: '@ 引用筆記', exact: true }).click();
+  await page.getByLabel('搜尋引用筆記', { exact: true }).fill('引用指南');
+  await picker.getByRole('button', { name: /引用指南/ }).click();
+  reply = 'Reference-informed replacement';
+  await generate();
+  await page.locator('.notes-ai-comparison summary').click();
+  assert.equal(
+    await page.locator('.notes-ai-comparison del').innerText(),
+    'Rewritten selection'
+  );
+  await page.getByRole('button', { name: '取代選取文字', exact: true }).click();
+  await saved(
+    (body) =>
+      body ===
+      beforeReferencedEdit.replace(
+        'Rewritten selection',
+        'Reference-informed replacement'
+      )
+  );
+  assert.equal(
+    (await api(`page?path=${encodeURIComponent(reference.path)}`)).post
+      .revision,
+    changed.revision
+  );
+  await page.locator('[data-element-type="paragraph"]').first().click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await saved((body) => body === beforeReferencedEdit);
   // Cross-origin writes cannot change settings.
   const forbidden = await fetch(`${origin}/api/workspace/settings`, {
     method: 'POST',
@@ -503,7 +709,7 @@ try {
   assert.equal((await api('publication?path=ai.mdx')).publication, null);
   assert.deepEqual(errors, []);
   console.log(
-    `${browserName} AI browser: multi-turn, failure/retry, isolated session, comparison, inline placement, settings, redaction, model request, explicit apply, scoped context/selection replacement/block insertion, undo/redo, stale guard, cancel and mobile passed.`
+    `${browserName} AI browser: explicit references, keyboard search, workspace isolation, snapshot revision checks, loading cancellation, referenced selection replacement, multi-turn, failure/retry, comparison, undo/redo, stale guard and mobile passed.`
   );
 } catch (error) {
   if (browser) {
