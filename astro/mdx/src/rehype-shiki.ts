@@ -1,6 +1,12 @@
 import type { Element, Root, Text } from 'hast';
-import { codeToHast } from 'shiki';
+import { codeToHast, getSingletonHighlighter } from 'shiki';
 import { visit } from 'unist-util-visit';
+import { codeTransformer, treeHints } from '../../../src/lib/code-decoration';
+import {
+  customGrammar,
+  languageLoaders,
+  normalizeCodeLanguage,
+} from '../../../src/lib/code-languages';
 
 type RehypeShikiOptions = {
   themes?: {
@@ -75,8 +81,23 @@ export function rehypeShiki(options: RehypeShikiOptions = {}) {
 
       transforms.push(
         (async () => {
-          const lang = getLang(code);
-          const meta = getCodeMeta(code);
+          let lang = normalizeCodeLanguage(getLang(code));
+          let meta = getCodeMeta(code);
+          let source = getCodeText(code);
+          const legacyTree = ['text', 'shellscript'].includes(lang)
+            ? treeHints(source)
+            : undefined;
+          if (legacyTree) {
+            source = legacyTree.code;
+            meta += ` ${legacyTree.meta}`;
+            lang = 'tree';
+          }
+          const grammar = customGrammar(lang);
+          if (grammar) await getSingletonHighlighter({ langs: [grammar] });
+          if (lang === 'newlisp')
+            await getSingletonHighlighter({
+              langs: [languageLoaders.newlisp()],
+            });
           const shikiOptions = {
             themes: options.themes ?? {
               light: 'github-light',
@@ -88,13 +109,15 @@ export function rehypeShiki(options: RehypeShikiOptions = {}) {
           let highlighted: Root;
 
           try {
-            highlighted = await codeToHast(getCodeText(code), {
+            highlighted = await codeToHast(source, {
               ...shikiOptions,
-              lang,
+              lang: lang === 'tree' ? 'text' : lang,
+              includeExplanation: 'scopeName',
+              transformers: [codeTransformer(lang, meta)],
             });
           } catch (error) {
             if (error instanceof Error && error.message.includes('Language')) {
-              highlighted = await codeToHast(getCodeText(code), {
+              highlighted = await codeToHast(source, {
                 ...shikiOptions,
                 lang: 'text',
               });

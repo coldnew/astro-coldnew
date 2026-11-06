@@ -709,7 +709,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ## 舊站特殊高亮回遷
 
 - [x] H1 讀取舊站固定版本的 Emacs 主題／CLJS helper 與實際輸出，確認 prompt、tree、彩虹括號、註解及缺少語言。
-- [ ] H2 建立共用語言／token 規則，補齊目前文章的 grammars，串接編輯器、私人預覽與靜態建置。
+- [x] H2 建立共用語言／token 規則，補齊目前文章的 grammars，串接編輯器、私人預覽與靜態建置。
 - [ ] H3 將舊 tree 色彩 hints 改為明確 fence metadata，保留文字、ID／附件與公開快照，重跑不得覆寫新編輯。
 - [ ] H4 驗證原文／複製、字串／註解不誤判、三種呈現、深淺主題與 RWD，逐步提交並更新文件／服務。
 

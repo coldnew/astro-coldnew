@@ -10,6 +10,14 @@ import {
 import { replaceCodeBody } from './mdx-adapter';
 
 const languages = {
+  tree: '目錄樹',
+  console: '終端機',
+  qml: 'QML',
+  verilog: 'Verilog',
+  newlisp: 'newLISP',
+  org: 'Org 範例',
+  snippet: 'Yasnippet',
+  mail: '郵件',
   text: '純文字',
   sh: 'Shell',
   bash: 'Bash',
@@ -70,7 +78,7 @@ export function CodeEditor({
   useEffect(() => {
     let current = true;
     const timer = setTimeout(() => {
-      highlightCode(value, language)
+      highlightCode(value, language, meta ?? '')
         .then((tokens) => {
           if (current && tokens) setHighlight({ value, language, tokens });
         })
@@ -82,7 +90,7 @@ export function CodeEditor({
       current = false;
       clearTimeout(timer);
     };
-  }, [value, language]);
+  }, [value, language, meta]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Content and wrapping change the rendered textarea scrollHeight.
   useLayoutEffect(() => {
     const resize = () => {
@@ -208,7 +216,15 @@ export function CodeEditor({
               ? lines.map((line, index) => (
                   <span className="cms-code-line" key={line.key}>
                     {line.tokens.map((token) => (
-                      <span key={token.offset} style={{ color: token.color }}>
+                      <span
+                        key={token.offset}
+                        style={{
+                          color: token.color,
+                          fontWeight:
+                            (token.fontStyle ?? 0) & 2 ? 600 : undefined,
+                        }}
+                        data-code-kind={token.htmlAttrs?.['data-code-kind']}
+                      >
                         {token.content}
                       </span>
                     ))}
