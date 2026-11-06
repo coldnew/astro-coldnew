@@ -714,3 +714,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] H4 驗證原文／複製、字串／註解不誤判、三種呈現、深淺主題與 RWD，逐步提交並更新文件／服務。
 
 - H1：舊主題子模組未下載，因此僅在忽略目錄取得其固定 commit 39b3941172fd504f1afbbb288ed2f7cbcbc3d0e7。讀取 utils/src/cljs/blog/color_prompt.cljs、color_tree.cljs 與舊站 Emacs 設定，並檢視 a8484432 的實際高亮截圖。舊 JS 以 innerHTML 加色並隱藏 prompt 選取；新實作使用 token／AST，正文仍為純 MDX，不加入 Emacs／CLJS runtime。plain fences 中的主機提示符提供相容辨識，目錄樹採 tree fence 與行號色彩 metadata；新舊公開來源的顯示由共用層處理，不重寫已發布快照。
+- [x] 188 頁面改名時，其他頁面中仍顯示舊標題的連結自動改成新標題（直接改寫 MDX）。
+
+- 188：與 Notion 頁面提及相同，改標題後其他筆記裡 `[舊標題](page:ID)` 會改成 `[新標題](page:ID)`。只改連結文字「完全等於舊標題、且為純文字」的連結；自訂文字、含格式的連結、程式碼內的範例、無法解析的 MDX 都不動，新標題中的 `[`、`]`、`\` 會跳脫。每一頁以自己的 revision 儲存，期間被編輯的頁面（409）略過不覆蓋，正在改名的頁面本身不改；回應附帶 `retitledLinks` 數量。已發布快照不受影響。驗收：新增 link-titles 單元測試（只改相符純文字連結、跳脫、程式碼與其他頁不動、格式連結不動、解析失敗不動），280 個單元測試通過；verify:tree 新增改名後另一頁連結跟著改、自訂文字保留，雙瀏覽器通過；工作區路徑、頁面連結、發布、CMS、草稿、history、區塊回歸通過，lint 維持既有 11 warnings／7 infos。
+

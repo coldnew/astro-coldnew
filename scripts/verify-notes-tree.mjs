@@ -73,6 +73,12 @@ try {
         markdown: 'Parent **body** with [link](https://a.example).\n',
       })
     ).post;
+    const linker = (
+      await api('page', {
+        frontmatter: { title: 'Linking page', workspaceId: workspace },
+        markdown: `Read [Parent page](page:${parent.id}) or [my own words](page:${parent.id}).\n`,
+      })
+    ).post;
     const posts = async () =>
       (await api('pages')).posts.filter(
         (post) => post.workspaceId === workspace
@@ -138,6 +144,17 @@ try {
         ),
       'rename'
     );
+    // Links that showed the old title follow the rename; custom text stays.
+    await until(
+      (list) =>
+        list.find(
+          (post) =>
+            post.id === linker.id &&
+            post.markdown ===
+              `Read [Renamed parent](page:${parent.id}) or [my own words](page:${parent.id}).\n`
+        ),
+      'link retitle'
+    );
 
     // Duplicate copies the MDX body and frontmatter into a new private page.
     await openMenu('Renamed parent');
@@ -185,7 +202,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: sidebar + child page, ⋯ rename, duplicate (MDX body, icon, private) and trash passed.`
+      `${name}: sidebar + child page, ⋯ rename with links following, duplicate (MDX body, icon, private) and trash passed.`
     );
   }
 } catch (error) {
