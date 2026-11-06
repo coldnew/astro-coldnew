@@ -1,0 +1,36 @@
+import { mkdir, realpath } from 'node:fs/promises';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { createFinanceStore } from './finance-store.mjs';
+import { workspaceDir } from './workspace-paths.mjs';
+
+if (process.argv[2] === '--verify' && process.argv[3]) {
+  const db = new DatabaseSync(await realpath(path.resolve(process.argv[3])), {
+    readOnly: true,
+  });
+  try {
+    const integrity = db.prepare('PRAGMA integrity_check').all();
+    const foreignKeys = db.prepare('PRAGMA foreign_key_check').all();
+    if (
+      integrity.length !== 1 ||
+      integrity[0].integrity_check !== 'ok' ||
+      foreignKeys.length
+    )
+      throw new Error('財務備份完整性驗證失敗');
+    console.log('SQLite integrity and foreign keys: OK');
+  } finally {
+    db.close();
+  }
+} else if (process.argv.length === 2) {
+  await mkdir(workspaceDir(), { recursive: true });
+  const store = await createFinanceStore(workspaceDir());
+  try {
+    console.log(await store.backup());
+  } finally {
+    store.close();
+  }
+} else {
+  throw new Error(
+    'Usage: npm run finance:backup, or node scripts/finance-backup.mjs --verify <backup.sqlite>'
+  );
+}
