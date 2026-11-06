@@ -127,7 +127,7 @@ CI 與部署在 build 後共用 `npm run verify:release`。唯讀格式檢查使
 
 ### 私人筆記 AI 助手
 
-側欄「伺服器設定」管理所有工作區共用的 AI 連線。填入完整 Chat Completions API 網址、模型 ID、選填金鑰後儲存，再按「測試已儲存的連線」。支援這個 API 契約的遠端或本機服務；金鑰留白保留原值，勾選清除才刪除。模型與網址不預先替你啟用。
+側欄「伺服器設定」管理所有工作區共用的 AI 連線。填入完整 Chat Completions API 網址、模型 ID、選填金鑰後儲存，再按「測試已儲存的連線」。支援這個 API 契約的遠端或本機服務；金鑰留白保留原值，勾選清除才刪除。模型與網址不預先替你啟用。OpenAI 官方端點必須有金鑰，缺少時助手顯示「缺少 API 金鑰」且不送出請求；localhost／私人網段等本機服務可不填金鑰。設定與助手會顯示「尚未測試」「可使用」「認證失敗」「找不到模型或端點」「暫時受限」「無法連線」等狀態，依最近一次測試或實際請求的結果判斷，結果只對同一組設定有效，改設定後回到「尚未測試」。認證或模型錯誤需先修改設定；限流、逾時等暫時問題仍可重試。模型名稱由目標服務驗證，不在本機猜測。
 
 文章頂列 ✦ 以目前筆記正文為範圍；選取文字後的浮動工具列可只處理選取內容，區塊右鍵選單可只處理目前區塊。可摘要、整理、續寫、翻譯成繁體中文、精簡或輸入自訂指令。按下產生時只傳送明示範圍與指令，不讀取其他文件或圖片內容。
 
@@ -135,7 +135,7 @@ CI 與部署在 build 後共用 `npm run verify:release`。唯讀格式檢查使
 
 設定存於忽略版本控制的 `workspace/server-settings.json`，檔案權限 0600；金鑰以明文供伺服器使用，請另行備份保管，不要隨筆記加入 Git。瀏覽器只收到是否已儲存金鑰。設定、金鑰與未接受草稿不進入發布快照或靜態 Blog；接受後仍須另行明確發布。AI 回覆不會當成可執行 MDX 插入。支援本次開啟內的連續對話：輸入「再短一點」會帶上固定來源、先前問答與上一版草稿。失敗／取消不寫入文件，追問失敗保留上一版；重新開始清空對話，正文變更需重新開始或重新選取。可輸入 `@` 或按「@ 引用筆記」搜尋標題，最多加入 5 篇唯讀參考；預設只列目前工作區，勾選後才列其他工作區。來源可預覽／移除，追問固定來源版本；來源變更會拒絕生成，需重新開始並重新加入。尚無串流或自動語意搜尋。
 
-`rtk npm run verify:ai` 使用隔離筆記與本機假模型驗證，不需要真實金鑰，也不發出付費 API 請求。相容端點需接受 `messages`、`store: false`、`max_completion_tokens` 與文字回覆；契約參考 [OpenAI Docs](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)。
+`rtk npm run verify:ai` 使用隔離筆記與本機假模型驗證（含 verify-notes-ai-status 的設定／錯誤狀態），不需要真實金鑰，也不發出付費 API 請求。相容端點需接受 `messages`、`store: false`、`max_completion_tokens` 與文字回覆；契約參考 [OpenAI Docs](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)。
 
 ZeroTier 連線若 TCP 接通但 HTTP 逾時，請確認 macOS 防火牆允許的是**實際執行中的 Node 路徑**。本機曾允許 nvm Node 24，但服務使用 Homebrew Node 26，造成這個現象。切換到已允許的 Node 後再以 HOST=0.0.0.0 啟動即可；不必關閉防火牆。本機目前使用：
 
