@@ -27,6 +27,7 @@ import {
 import { BlockDeletionControls } from './BlockDeletionControls';
 import { withBlockHistory } from './block-history';
 import { uniqueId } from './browser-utils';
+import { ChatView } from './ChatView';
 import { DocumentOutline } from './DocumentOutline';
 import { EditableLink } from './EditableLink';
 import { EDIT_LINK_EVENT, EditorContextMenu } from './EditorContextMenu';
@@ -125,6 +126,7 @@ import {
   List,
   ListOrdered,
   MessageSquare,
+  MessageSquarePlus,
   Minus,
   MoreHorizontal,
   PanelLeft,
@@ -1065,9 +1067,14 @@ export function CmsApp() {
     loadPosts()
       .then(() => {
         setStatus('Ready');
-        const path = new URLSearchParams(window.location.search).get('path');
+        const params = new URLSearchParams(window.location.search);
+        const path = params.get('path');
         if (path && !sessionStorage.getItem('cms-recovery'))
           void selectPostRef.current(path, { history: 'replace' });
+        else if (!path && params.get('view') === 'library')
+          openLibraryRef.current('none');
+        else if (!path && params.get('view') === 'chat' && params.get('chat'))
+          openChatRef.current(params.get('chat') ?? '', 'none');
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : String(err));
@@ -1121,7 +1128,25 @@ export function CmsApp() {
   };
   const [quickOpen, setQuickOpen] = useState(false);
   /** Full-page view in the main area: a note/home, or the Library. */
-  const [view, setView] = useState<'notes' | 'library'>('notes');
+  const [view, setView] = useState<'notes' | 'library' | 'chat'>('notes');
+  const [chatId, setChatId] = useState('');
+  const [chats, setChats] = useState<
+    { id: string; title: string; updatedAt: string; messages: number }[]
+  >([]);
+  const loadChats = useCallback(async () => {
+    try {
+      const data = await fetchJson<{ chats: typeof chats }>(
+        '/api/workspace/chats',
+        { cache: 'no-store' }
+      );
+      setChats(data.chats);
+    } catch {
+      /* The chat list is secondary; the chat view reports its own errors. */
+    }
+  }, []);
+  useEffect(() => {
+    void loadChats();
+  }, [loadChats]);
   const [visited, setVisited] = useState<Record<string, string>>(() => {
     try {
       return JSON.parse(localStorage.getItem(VISITED_KEY) ?? '{}');
@@ -1323,6 +1348,10 @@ export function CmsApp() {
       openLibraryRef.current('none');
       return;
     }
+    if (target.view === 'chat' && target.chat) {
+      openChatRef.current(target.chat, 'none');
+      return;
+    }
     if (!target.path) {
       switchWorkspace(target.workspaceId, options);
       return;
@@ -1342,9 +1371,14 @@ export function CmsApp() {
   };
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const entry = {
+    const view = params.get('path') ? '' : (params.get('view') ?? '');
+    const chat = view === 'chat' ? (params.get('chat') ?? '') : '';
+    // Keep a full-page view (Library, chat) in the URL for the initial load.
+    const entry: NotesEntry = {
       workspaceId: params.get('workspace') || initialWorkspace.current,
       path: params.get('path') ?? '',
+      ...(view ? { view } : {}),
+      ...(chat ? { chat } : {}),
     };
     displayedEntryRef.current = entry;
     if (!entry.path)
@@ -2188,6 +2222,61 @@ export function CmsApp() {
   };
   const openLibraryRef = useRef(openLibrary);
   openLibraryRef.current = openLibrary;
+  /** A chat also replaces the note area, like Notion AI's full-page chat. */
+  const openChat = (id: string, how: 'push' | 'none' = 'push') => {
+    if (savingRef.current || uploadingRef.current) return;
+    if (
+      how === 'push' &&
+      dirty &&
+      !window.confirm(
+        '尚有未儲存內容。草稿會保留在此裝置，之後開啟此頁可還原。確定開啟 AI 對話？'
+      )
+    )
+      return;
+    switchWorkspace(workspaceId, { confirmed: true, history: 'none' });
+    setView('chat');
+    setChatId(id);
+    writeEntry({ workspaceId, path: '', view: 'chat', chat: id }, how);
+    setSidebarOpen(false);
+  };
+  const openChatRef = useRef(openChat);
+  openChatRef.current = openChat;
+  const newChat = async () => {
+    try {
+      const data = await fetchJson<{ chat: { id: string } }>(
+        '/api/workspace/chats',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        }
+      );
+      await loadChats();
+      openChat(data.chat.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  const deleteChat = async (id: string) => {
+    if (!window.confirm('刪除這個對話？檔案會移到 workspace/chats/.deleted/。'))
+      return;
+    try {
+      await fetchJson('/api/workspace/chat/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      await loadChats();
+      if (view === 'chat' && chatId === id) openLibrary();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  const openPageById = (id: string) => {
+    const page = allPosts.find((item) => item.id === id && !item.deletedAt);
+    if (page) void selectPost(page.path);
+    else setStatus('找不到這篇筆記，可能已刪除');
+  };
   /** Library bulk actions: one revision-checked write per page, as in the editor. */
   const eachPage = async (
     pages: PostSummary[],
@@ -3381,6 +3470,40 @@ export function CmsApp() {
           >
             <LibraryIcon size={16} aria-hidden="true" /> 頁面庫
           </button>
+          <button
+            className="cms-home-nav"
+            type="button"
+            onClick={() => void newChat()}
+          >
+            <MessageSquarePlus size={16} aria-hidden="true" /> 新對話
+          </button>
+          {showInSidebar('chats') && chats.length > 0 && (
+            <ul className="cms-sidebar-chats" aria-label="最近的 AI 對話">
+              {chats.slice(0, 5).map((chat) => (
+                <li key={chat.id}>
+                  <button
+                    type="button"
+                    aria-current={
+                      view === 'chat' && chatId === chat.id ? 'page' : undefined
+                    }
+                    onClick={() => openChat(chat.id)}
+                  >
+                    <MessageSquare size={14} aria-hidden="true" />
+                    <span>{chat.title || '新對話'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="cms-sidebar-chat-delete"
+                    aria-label={`刪除對話 ${chat.title || '新對話'}`}
+                    title="刪除對話"
+                    onClick={() => void deleteChat(chat.id)}
+                  >
+                    <Trash2 size={13} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="cms-segmented" hidden={!showInSidebar('filters')}>
             {(
               [
@@ -3531,7 +3654,13 @@ export function CmsApp() {
             >
               {currentWorkspace?.name}
             </button>
-            <span aria-hidden="true"> / </span> {form.title || '首頁'}
+            <span aria-hidden="true"> / </span>{' '}
+            {form.title ||
+              (view === 'library'
+                ? '頁面庫'
+                : view === 'chat'
+                  ? chats.find((chat) => chat.id === chatId)?.title || 'AI 對話'
+                  : '首頁')}
           </span>
           {activeRef.current && (
             <DocumentOutline
@@ -3725,6 +3854,7 @@ export function CmsApp() {
             visited={visited}
             sidebarSections={[
               ['home', '工作區首頁'],
+              ['chats', '最近的 AI 對話'],
               ['filters', '全部筆記／收藏／垃圾桶'],
               ['tree', '頁面樹'],
             ].map(([key, label]) => ({
@@ -3746,7 +3876,21 @@ export function CmsApp() {
               })
             }
             onOpen={(path) => void selectPost(path)}
+            chats={chats}
+            onOpenChat={(id) => openChat(id)}
             {...libraryActions}
+          />
+        )}
+        {view === 'chat' && chatId && !activeRef.current && !selectedPath && (
+          <ChatView
+            chatId={chatId}
+            workspaceId={workspaceId}
+            workspaceName={currentWorkspace?.name ?? workspaceId}
+            pages={allPosts}
+            onOpenPage={openPageById}
+            onChanged={() => void loadChats()}
+            onPagesChanged={() => void loadPosts()}
+            onOpenSettings={() => setServerSettingsOpen(true)}
           />
         )}
         {view === 'notes' && !activeRef.current && !selectedPath && (

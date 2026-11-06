@@ -89,4 +89,15 @@ describe('full-page views', () => {
       )
     ).toBe(false);
   });
+  it('keeps the open chat in the URL', () => {
+    const entry = { workspaceId: 'w', path: '', view: 'chat', chat: 'c1' };
+    expect(notesUrl(entry)).toBe('/app?workspace=w&view=chat&chat=c1');
+    expect(readNotesEntry('?workspace=w&view=chat&chat=c1', null, 'p')).toEqual(
+      { notes: 1, ...entry }
+    );
+    expect(sameNotesEntry(entry, { ...entry, chat: 'c2' })).toBe(false);
+    expect(readNotesEntry('?workspace=w&chat=c1', null, 'p').chat).toBe(
+      undefined
+    );
+  });
 });

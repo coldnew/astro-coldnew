@@ -6,6 +6,8 @@ export type NotesEntry = {
   path: string;
   /** A full-page view other than a note, e.g. the Library or a chat. */
   view?: string;
+  /** The open chat when view is `chat`. */
+  chat?: string;
 };
 
 export type NotesHistoryState = NotesEntry & {
@@ -14,10 +16,13 @@ export type NotesHistoryState = NotesEntry & {
   scrollY?: number;
 };
 
-export function notesUrl({ workspaceId, path, view }: NotesEntry) {
+export function notesUrl({ workspaceId, path, view, chat }: NotesEntry) {
   const params = new URLSearchParams({ workspace: workspaceId });
   if (path) params.set('path', path);
-  else if (view) params.set('view', view);
+  else if (view) {
+    params.set('view', view);
+    if (view === 'chat' && chat) params.set('chat', chat);
+  }
   return `/app?${params.toString().replaceAll('+', '%20')}`;
 }
 
@@ -45,13 +50,14 @@ export function readNotesEntry(
       : {};
   const path = params.get('path') ?? '';
   const view = path ? '' : (params.get('view') ?? '');
+  const chat = view === 'chat' ? (params.get('chat') ?? '') : '';
   const workspaceId =
     params.get('workspace') ||
     (saved.path === path ? saved.workspaceId : undefined) ||
     fallbackWorkspace;
   const sameEntry = saved.path === path && saved.workspaceId === workspaceId;
   return notesState(
-    { workspaceId, path, ...(view ? { view } : {}) },
+    { workspaceId, path, ...(view ? { view } : {}), ...(chat ? { chat } : {}) },
     sameEntry
       ? {
           mode:
@@ -68,7 +74,8 @@ export function sameNotesEntry(a: NotesEntry, b: NotesEntry) {
   return (
     a.workspaceId === b.workspaceId &&
     a.path === b.path &&
-    (a.view ?? '') === (b.view ?? '')
+    (a.view ?? '') === (b.view ?? '') &&
+    (a.chat ?? '') === (b.chat ?? '')
   );
 }
 
