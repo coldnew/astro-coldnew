@@ -55,6 +55,14 @@ export function noteReferences(
   const walk = (node) => {
     if (
       ['image', 'link', 'definition'].includes(node.type) &&
+      typeof node.url === 'string' &&
+      !node.position
+    )
+      // GFM autolink literals are created after parsing and have no source
+      // span; they are bare text, so there is nothing to rewrite in place.
+      references.push(node.url);
+    else if (
+      ['image', 'link', 'definition'].includes(node.type) &&
       typeof node.url === 'string'
     ) {
       const start = node.position.start.offset,
@@ -92,7 +100,8 @@ export function noteReferences(
     for (const attribute of node.attributes || [])
       if (
         ['src', 'href', 'poster', 'avatar'].includes(attribute.name) &&
-        typeof attribute.value === 'string'
+        typeof attribute.value === 'string' &&
+        attribute.position
       ) {
         const start = attribute.position.start.offset,
           raw = source.slice(start, attribute.position.end.offset),
