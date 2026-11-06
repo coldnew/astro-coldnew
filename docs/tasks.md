@@ -603,6 +603,6 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] 162 規劃 workspace/pages/<workspaceId>/<title>.mdx、穩定 ID、路徑別名、附件與遷移復原；每步提交。
 - [x] 163 實作標題檔名／同名避讓與工作區內容儲存層，重新命名及轉移保留 ID／衝突檢查／舊路徑讀取。
-- [ ] 164 整合建立筆記、自動儲存、附件、預覽及匯入；標題更新會更新實體路徑，發布網址保留快照設定。
+- [x] 164 整合建立筆記、自動儲存、附件、預覽及匯入；標題更新會更新實體路徑，發布網址保留快照設定。
 - [ ] 165 離線備份並遷移現有筆記／附件到各工作區目錄，保留 metadata／正文／筆記 ID、財務關聯及公開快照。
 - [ ] 166 驗證同標題、改名、跨工作區、附件與 page links、重載／復原、Git 來源／遷移重跑及 RWD，更新文件與服務。

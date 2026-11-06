@@ -566,6 +566,7 @@ export function CmsApp() {
   const [workspaceName, setWorkspaceName] = useState('');
   const [transferTarget, setTransferTarget] = useState('');
   const [selectedPath, setSelectedPath] = useState<string>('');
+  const [workspaceDirectories, setWorkspaceDirectories] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [markdown, setMarkdown] = useState('');
   const [serverSettingsOpen, setServerSettingsOpen] = useState(false);
@@ -753,10 +754,13 @@ export function CmsApp() {
   const loadPosts = useCallback(async () => {
     const [payload, definitions] = await Promise.all([
       fetchJson<{ posts: PostSummary[] }>('/api/workspace/pages'),
-      fetchJson<{ workspaces: Workspace[] }>('/api/workspace/workspaces'),
+      fetchJson<{ workspaces: Workspace[]; noteLayout?: string }>(
+        '/api/workspace/workspaces'
+      ),
     ]);
     setPosts(payload.posts);
     setWorkspaces(definitions.workspaces);
+    setWorkspaceDirectories(definitions.noteLayout === 'workspace');
     setWorkspaceId((current) =>
       definitions.workspaces.some((item) => item.id === current)
         ? current
@@ -1005,7 +1009,7 @@ export function CmsApp() {
       ...EMPTY_FORM,
       workspaceId,
       title,
-      slug: `note-${uniqueId()}`,
+      slug: workspaceDirectories ? title : `note-${uniqueId()}`,
     };
     setSelectedPath('');
     setForm(nextForm);
@@ -1039,7 +1043,9 @@ export function CmsApp() {
     try {
       const path =
         snapshot.selectedPath ||
-        `${slugify(snapshot.form.slug || snapshot.form.title)}.mdx`;
+        (workspaceDirectories
+          ? undefined
+          : `${slugify(snapshot.form.slug || snapshot.form.title)}.mdx`);
       const payload = await fetchJson<{ post: PostDetail }>(
         '/api/workspace/page',
         {
@@ -1544,6 +1550,7 @@ export function CmsApp() {
           postPath: selectedPath,
           slug: form.slug,
           title: form.title,
+          workspaceId: form.workspaceId,
           fileName: file.name,
           mimeType: file.type,
           data,
@@ -2915,7 +2922,10 @@ export function CmsApp() {
                 </details>
                 <ImageUploadContext.Provider value={replaceImageFile}>
                   <PagePathContext.Provider
-                    value={selectedPath || `${form.slug}.mdx`}
+                    value={
+                      selectedPath ||
+                      `${workspaceDirectories ? `${form.workspaceId}/` : ''}${form.slug}.mdx`
+                    }
                   >
                     <EditorContextMenu
                       key={`${selectedPath}:${mode}`}

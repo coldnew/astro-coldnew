@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createAiService } from './ai-service.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createFinanceApi } from './finance-api.mjs';
+import { titleFileName, validWorkspaceId } from './note-paths.mjs';
 import { createPublicationStore, pageLinks } from './publication-store.mjs';
 import { createTwitterService } from './twitter-service.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
@@ -221,7 +222,11 @@ export function createWorkspaceApi({
       typeof payload.postPath === 'string' && payload.postPath.length > 0
         ? payload.postPath
         : `${slugifyFileName(payload.slug || payload.title || 'untitled')}.mdx`;
-    const { relativePath } = resolvePostPath(rawPostPath);
+    const scopedPath =
+      store.workspaceLayout && !payload.postPath
+        ? `${validWorkspaceId(payload.workspaceId) ? payload.workspaceId : 'personal'}/${titleFileName(payload.title || 'untitled')}.mdx`
+        : rawPostPath;
+    const { relativePath } = resolvePostPath(scopedPath);
     const ext = path.extname(relativePath);
     const postDir = path.dirname(relativePath);
     const postBase = path.basename(relativePath, ext);
@@ -243,6 +248,11 @@ export function createWorkspaceApi({
   }
 
   async function uploadImage(payload) {
+    if (store.workspaceLayout && payload.postPath)
+      payload = {
+        ...payload,
+        postPath: (await store.read(payload.postPath)).path,
+      };
     const mimeType =
       typeof payload.mimeType === 'string' ? payload.mimeType : '';
     const fileExt = path.extname(String(payload.fileName ?? '')).toLowerCase();
@@ -361,7 +371,10 @@ export function createWorkspaceApi({
         return;
       }
       if (url.pathname === '/api/cms/workspaces' && req.method === 'GET') {
-        sendJson(res, 200, { workspaces: await workspaces.list() });
+        sendJson(res, 200, {
+          workspaces: await workspaces.list(),
+          noteLayout: store.workspaceLayout ? 'workspace' : 'flat',
+        });
         return;
       }
       if (url.pathname === '/api/cms/workspaces' && req.method === 'POST') {

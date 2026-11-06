@@ -45,7 +45,9 @@
     "verify:finance": "npm run notes:build && node scripts/verify-notes-finance.mjs",
     "finance:init": "node scripts/finance-index.mjs --init",
     "finance:check": "node scripts/finance-index.mjs --check",
-    "finance:rebuild": "node scripts/finance-index.mjs --rebuild"
+    "finance:rebuild": "node scripts/finance-index.mjs --rebuild",
+    "notes:layout:check": "node scripts/workspace-layout.mjs --check",
+    "notes:layout:migrate": "node scripts/workspace-layout.mjs --apply"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",

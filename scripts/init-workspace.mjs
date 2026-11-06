@@ -11,12 +11,14 @@ import { pathToFileURL } from 'node:url';
 import { isPublicFile } from './content-policy.mjs';
 import { createContentStore } from './content-store.mjs';
 import { atomicJson, createPublicationStore } from './publication-store.mjs';
+import { migrateWorkspaceDirectories } from './workspace-layout.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
 
 export async function initializeWorkspace({
   legacyRoot = path.resolve('src/content/blog'),
   notesRoot = pagesDir(),
   publicationsRoot = publicationDir(),
+  workspaceDirectories = notesRoot === pagesDir(),
 } = {}) {
   await mkdir(notesRoot, { recursive: true });
   // Copy missing files only. Re-running must never replace private working edits.
@@ -52,7 +54,6 @@ export async function initializeWorkspace({
       importedAt: new Date().toISOString(),
     });
   }
-  const store = createContentStore(notesRoot);
   let seeded = 0;
   // Never re-publish after the first manifest: withdrawal is persistent.
   try {
@@ -91,7 +92,9 @@ export async function initializeWorkspace({
       throw error;
     }
   }
-  return { notes: (await store.list()).length, seeded };
+  if (workspaceDirectories)
+    await migrateWorkspaceDirectories({ root: notesRoot, apply: true });
+  return { notes: (await createContentStore(notesRoot).list()).length, seeded };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   console.log(await initializeWorkspace());

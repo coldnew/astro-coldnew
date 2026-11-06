@@ -24,9 +24,7 @@ export function createFinanceApi(root, notes, workspaces) {
         const month = financeMonth(url.searchParams.get('month'));
         const snapshot = finance.snapshot(workspace, month);
         const pages = new Map(
-          (await notes.list())
-            .filter((p) => p.workspaceId === workspace && !p.deletedAt)
-            .map((p) => [p.id, p])
+          (await notes.list()).filter((p) => !p.deletedAt).map((p) => [p.id, p])
         );
         return {
           ...snapshot,

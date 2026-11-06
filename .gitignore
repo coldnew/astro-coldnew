@@ -49,3 +49,7 @@ pnpm-debug.log*
 !/workspace/finance/manifest.json
 /.generated/
 /dist-notes/
+
+# Interrupted note moves and atomic write temporaries are runtime recovery state.
+/workspace/pages/.move.json
+/workspace/pages/**/.*.tmp
