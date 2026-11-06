@@ -44,6 +44,10 @@ pnpm-debug.log*
 !/workspace/pages/
 !/workspace/finance/
 !/workspace/workspaces.json
+# AI chats are MDX like pages; deleted chats and partial writes stay local.
+!/workspace/chats/
+/workspace/chats/.deleted/
+/workspace/chats/*.tmp
 /workspace/finance/*
 !/workspace/finance/ledger.json
 !/workspace/finance/manifest.json
