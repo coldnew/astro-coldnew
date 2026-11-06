@@ -522,6 +522,9 @@ export function FinancePanel({
           {!data.entries.some((row) => showDeleted || !row.deleted) && (
             <p>這個月份尚無紀錄。可先建立帳戶，再記下第一筆收支。</p>
           )}
+          <small className="finance-table-hint">
+            左右滑動表格以查看全部欄位。
+          </small>
           <small>表格最多顯示本月最近 200 筆；報表包含本月全部有效紀錄。</small>
           <details className="finance-market">
             <summary>股票觀察清單 · TWSE 盤後</summary>

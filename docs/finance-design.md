@@ -23,3 +23,13 @@ MDX `<FinanceView month="2026-11" />` 是私人資料檢視，不複製收支到
 第一版只支援 TWSE 上市股票的官方日成交資料，不把盤後快照標成即時。只追蹤使用者輸入的四至六位上市股票代號；下載一份全市場資料，在伺服器解析／驗證後只更新觀察清單。記錄 provider、交易日、fetchedAt、失敗狀態；失敗保留上次成功資料。行情只影響估值參考，不改寫使用者交易。無自動外送筆記／AI 模型或券商帳戶串接。
 
 參考：[Node 24 SQLite](https://nodejs.org/download/release/latest-v24.x/docs/api/sqlite.html)、[SQLite 使用情境](https://sqlite.org/whentouse.html)、[TWSE OpenAPI](https://openapi.twse.com.tw/)。
+
+## 使用方式與目前限制
+
+在已儲存的筆記輸入 `/finance` 選「財務資料」，或在 MDX 插入 `<FinanceView />`。月份／報表幣別保存在 MDX；記錄則存 SQLite。不同幣別分開看，所有金額顯示幣別代碼。新增紀錄連回目前筆記；轉帳需兩個同幣帳戶。表格最多顯示該月最近 200 筆，但報表包含該月全部有效紀錄，完整紀錄可匯出 JSON。資料庫屬於工作區，移動筆記不會搬動帳目；筆記刪除也不會刪除相關交易。
+
+交易更正目前採刪除後重建，勾選「包含已刪除」可以還原。編輯器 undo 只影響 MDX 設定／區塊，不能撤銷帳目。觀察代號可移除，重新加入會保留上次行情；最多 100 檔。同步由使用者點擊，最少間隔 30 秒；目前只接 TWSE 上市盤後，尚無背景排程、歷史價格與持倉計算。
+
+備份：`npm run finance:backup` 產生私人 workspace/backups/*.sqlite；`npm run finance:verify-backup -- <檔案>` 檢查完整性與外鍵。網頁 JSON 匯出只包含目前工作區；SQLite 備份包含此伺服器所有工作區的財務資料。還原 SQLite 必須先停止筆記服務，保留現有資料庫及 WAL／SHM，再以驗證過且版本相容的備份還原；不要在服務運作時覆蓋資料庫檔案。第一版沒有網頁匯入／還原精靈。
+
+DB schema v2 增加觀察清單 active 狀態，移除不抹除舊行情；啟動時會順序遷移 v1，並拒絕較新的未知版本。

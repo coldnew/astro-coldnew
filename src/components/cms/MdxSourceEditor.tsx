@@ -29,6 +29,11 @@ import { parseKnowledge } from '../../lib/knowledge-syntax';
 import { registerSourceEditor, type SourceEditorHandle } from './source-editor';
 
 const completions = [
+  snippetCompletion('<FinanceView />', {
+    label: 'FinanceView',
+    type: 'class',
+    detail: '私人收支圖表與股票觀察清單',
+  }),
   snippetCompletion(
     // biome-ignore lint/suspicious/noTemplateCurlyInString: CodeMirror placeholders.
     '<VideoEmbed url="${https://www.youtube.com/watch?v=NWnbgwFU1Xg}" title="${影片標題}" />',

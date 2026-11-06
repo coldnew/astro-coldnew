@@ -51,3 +51,8 @@
  .finance-view { padding: 12px; }
  .finance-view input:not([type=checkbox]), .finance-view select, .finance-view textarea { font-size: 16px; }
 }
+
+.finance-view td:nth-child(3), .finance-view td:nth-child(3) small { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.finance-entry-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.finance-table-hint { display: none !important; }
+@container (max-width: 430px) { .finance-table-hint { display: block !important; } }

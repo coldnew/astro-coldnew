@@ -168,3 +168,29 @@ describe('exact financial records', () => {
     expect(store.snapshot('blog', '2026-11').watchlist).toEqual([]);
   });
 });
+
+it('archives watchlist items without losing quotes and migrates an existing v1 database', async () => {
+  store.addSymbol('personal', '2330');
+  store.saveQuotes('personal', [
+    {
+      symbol: '2330',
+      name: '台積電',
+      priceMinor: 100000,
+      tradeDate: '2026-11-05',
+    },
+  ]);
+  store.removeSymbol('personal', '2330');
+  expect(store.snapshot('personal', '2026-11').watchlist).toEqual([]);
+  store.addSymbol('personal', '2330');
+  expect(store.snapshot('personal', '2026-11').watchlist[0].priceMinor).toBe(
+    100000
+  );
+  store.close();
+  const db = new DatabaseSync(path.join(root, 'data/finance.sqlite'));
+  db.exec('ALTER TABLE watchlist DROP COLUMN active; PRAGMA user_version=1;');
+  db.close();
+  store = await createFinanceStore(root);
+  expect(store.snapshot('personal', '2026-11').watchlist[0].priceMinor).toBe(
+    100000
+  );
+});
