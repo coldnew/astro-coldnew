@@ -2409,6 +2409,19 @@ export function CmsApp() {
           <AiAssistant
             key={`${selectedPath}:${aiSession}`}
             context={aiContext}
+            workspaceId={workspaceId}
+            notes={allPosts
+              .filter((post) => !post.deletedAt && post.path !== selectedPath)
+              .map((post) => ({
+                id: post.id,
+                path: post.path,
+                title: post.title,
+                workspaceId: post.workspaceId,
+                workspaceName:
+                  workspaces.find(
+                    (workspace) => workspace.id === post.workspaceId
+                  )?.name ?? post.workspaceId,
+              }))}
             documentVersion={markdown}
             selectedPostUrl={aiTarget?.postUrl}
             canConvertPost={Boolean(

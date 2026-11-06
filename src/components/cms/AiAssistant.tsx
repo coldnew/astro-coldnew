@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { referenceContext } from '../../lib/ai-reference-context.mjs';
+import {
+  type AiNoteOption,
+  type AiReference,
+  AiReferences,
+} from './AiReferences';
 import type { AiTarget } from './ai-scope';
 import { uniqueId } from './browser-utils';
 import { aiRequest } from './ServerSettings';
@@ -30,8 +36,12 @@ export function AiAssistant({
   selectedPostUrl,
   canConvertPost = false,
   target,
+  notes = [],
+  workspaceId = 'personal',
 }: {
   context: string;
+  notes?: AiNoteOption[];
+  workspaceId?: string;
   target?: AiTarget;
   selectedPostUrl?: string;
   canConvertPost?: boolean;
@@ -66,6 +76,12 @@ export function AiAssistant({
   const [error, setError] = useState('');
   const [ready, setReady] = useState<boolean>();
   const [configurationIssue, setConfigurationIssue] = useState('');
+  const [sources, setSources] = useState<AiReference[]>([]);
+  const [referencePicker, setReferencePicker] = useState(false);
+  const [referenceQuery, setReferenceQuery] = useState('');
+  const [referenceLoading, setReferenceLoading] = useState(false);
+  const [referenceSession, setReferenceSession] = useState(0);
+  const combinedContext = referenceContext(context, sources);
   const abort = useRef<AbortController | null>(null);
   const run = useRef(0);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -150,7 +166,7 @@ export function AiAssistant({
   const historyFull =
     history.length >= 20 ||
     history.reduce((n, m) => n + m.content.length, 0) +
-      context.length +
+      combinedContext.length +
       instruction.length >
       116000;
   const restart = () => {
@@ -161,6 +177,10 @@ export function AiAssistant({
     setResult('');
     setError('');
     setInstruction('');
+    setSources([]);
+    setReferencePicker(false);
+    setReferenceLoading(false);
+    setReferenceSession((value) => value + 1);
     input.current?.focus();
   };
   const generate = async () => {
@@ -169,7 +189,8 @@ export function AiAssistant({
       locked ||
       sourceChanged ||
       !ready ||
-      context.length > 80000 ||
+      referenceLoading ||
+      combinedContext.length > 80000 ||
       historyFull
     )
       return;
@@ -196,6 +217,11 @@ export function AiAssistant({
           instruction: prompt,
           context: source,
           history: previous.map(({ role, content }) => ({ role, content })),
+          sources: sources.map(({ id, path, revision }) => ({
+            id,
+            path,
+            revision,
+          })),
         },
         controller.signal
       );
@@ -253,9 +279,10 @@ export function AiAssistant({
       <details className="notes-ai-context">
         <summary>
           <span className="notes-ai-context-chip">{scopeLabel}</span>{' '}
-          {context.length.toLocaleString()} 字
+          {combinedContext.length.toLocaleString()} 字
+          {sources.length > 0 ? ` · 另含 ${sources.length} 篇引用` : ''}
         </summary>
-        <p>只傳送這份內容與本次對話至設定的模型服務，不會搜尋其他私人筆記。</p>
+        <p>只傳送這份內容、明確加入的參考筆記與本次對話至模型服務。</p>
         <pre>{history.length ? sentContext : context}</pre>
       </details>
       <div className="notes-ai-modes" role="group" aria-label="助手模式">
@@ -299,6 +326,28 @@ export function AiAssistant({
             </p>
           )}
           <div className="notes-ai-body">
+            <AiReferences
+              key={referenceSession}
+              notes={notes}
+              workspaceId={workspaceId}
+              sources={sources}
+              onChange={setSources}
+              frozen={busy || locked || history.length > 0}
+              open={referencePicker}
+              query={referenceQuery}
+              onQuery={setReferenceQuery}
+              onClose={() => setReferencePicker(false)}
+              onBusy={setReferenceLoading}
+              onAdded={(title) => {
+                setInstruction((value) =>
+                  value.replace(
+                    /(^|\s)@[^\s@]*$/,
+                    (_match, prefix) => `${prefix}「${title}」`
+                  )
+                );
+                input.current?.focus();
+              }}
+            />
             {history.length === 0 && !busy && (
               <div className="notes-ai-welcome">
                 <strong>
@@ -434,7 +483,12 @@ export function AiAssistant({
             </div>
             <fieldset
               disabled={
-                busy || !ready || locked || sourceChanged || historyFull
+                busy ||
+                referenceLoading ||
+                !ready ||
+                locked ||
+                sourceChanged ||
+                historyFull
               }
             >
               <label>
@@ -446,6 +500,12 @@ export function AiAssistant({
                   onChange={(event) => {
                     setInstruction(event.target.value);
                     setError('');
+                    const mention =
+                      event.target.value.match(/(?:^|\s)@([^\s@]*)$/);
+                    if (mention && !history.length) {
+                      setReferenceQuery(mention[1]);
+                      setReferencePicker(true);
+                    }
                   }}
                   aria-label="AI 指令"
                   placeholder={
@@ -467,10 +527,26 @@ export function AiAssistant({
                   }}
                 />
               </label>
-              <button type="submit" disabled={context.length > 80000}>
+              <button type="submit" disabled={combinedContext.length > 80000}>
                 {error ? '重試產生' : history.length ? '送出追問' : '產生草稿'}
               </button>
             </fieldset>
+            <button
+              type="button"
+              disabled={
+                !notes.length ||
+                busy ||
+                referenceLoading ||
+                locked ||
+                history.length > 0
+              }
+              onClick={() => {
+                setReferenceQuery('');
+                setReferencePicker(true);
+              }}
+            >
+              @ 引用筆記
+            </button>
             {busy && (
               <button
                 type="button"
@@ -489,8 +565,8 @@ export function AiAssistant({
         </>
       )}
       {locked && <p role="alert">選取範圍已過期，請重新選取文字後開啟助手。</p>}
-      {context.length > 80000 && (
-        <p role="alert">目前筆記超過 80,000 字，請先縮小內容。</p>
+      {combinedContext.length > 80000 && (
+        <p role="alert">正文與引用超過 80,000 字，請移除部分來源或縮小內容。</p>
       )}
       {error && <p role="alert">{error}</p>}
       <span role="status" className="notes-ai-status">
