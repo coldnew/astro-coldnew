@@ -75,8 +75,10 @@ export function FinancePanel({
       if (ticket === sequence.current)
         setSnapshot({ key: `${path}:${month}`, data: next });
     } catch (cause) {
-      if (ticket === sequence.current)
+      if (ticket === sequence.current) {
+        setSnapshot(undefined);
         setError(cause instanceof Error ? cause.message : String(cause));
+      }
     }
   }, [path, month]);
   useEffect(() => {
@@ -106,7 +108,9 @@ export function FinancePanel({
       setStatus(message);
       window.dispatchEvent(new Event('finance:changed'));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      const message = cause instanceof Error ? cause.message : String(cause);
+      if (message.startsWith('財務來源：')) setSnapshot(undefined);
+      setError(message);
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -185,7 +189,11 @@ export function FinancePanel({
       )}
       {status && <p role="status">{status}</p>}
       {!data ? (
-        <p>載入中；新筆記請先儲存再使用財務資料。</p>
+        <p>
+          {error
+            ? '資料暫時無法使用。修復來源或還原筆記後，按「重新載入」。'
+            : '載入中；新筆記請先儲存再使用財務資料。'}
+        </p>
       ) : (
         <>
           <FinanceView data={data} currency={currency} reportOnly />
