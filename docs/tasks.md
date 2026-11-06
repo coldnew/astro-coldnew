@@ -747,4 +747,6 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] U1 盤點 Hexo abbrlink、所有 ALIAS、category_map 與 tag 路徑，規劃精確靜態轉址與衝突檢查。
 - [x] U2 補齊根目錄短網址、原始 .html／index.html 及舊分類網址，保留目前公開 URL。
-- [ ] U3 統一 tags／category 路徑與列表、文章分類入口，驗證 114 篇舊文章的 metadata 與全部轉址、RWD／GitHub Pages 靜態輸出，逐步提交。
+- [x] U3 統一 tags／category 路徑與列表、文章分類入口，驗證 114 篇舊文章的 metadata 與全部轉址、RWD／GitHub Pages 靜態輸出，逐步提交。
+
+- U1–U3: 283 exact static redirects cover root abbrlinks, original .html/index.html aliases, category maps and legacy tag slugs; query/hash survive browser redirects. Validated 114 legacy metadata records, 122 tags and 18 categories, case-sensitive canonical output and both Chromium/Firefox RWD. Fixed nested slug casing; original 34 URLs unchanged. 313 tests, Astro check, lint, build and full verify:release (158 navigation links) passed. The c/c++ historical slug ambiguity keeps separate pages with cross-links. No GitHub Pages deploy. See docs/migrations/legacy-urls.md.
