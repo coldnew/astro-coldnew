@@ -20,6 +20,7 @@ import {
   AI_EDITABLE_TYPES,
   type AiTarget,
   captureBlockRange,
+  replaceSelectedText,
   selectedPostUrl,
   splitSelectedParagraph,
 } from './ai-scope';
@@ -1868,7 +1869,9 @@ export function CmsApp() {
         return;
       }
       SlateEditor.withoutNormalizing(slate, () => {
-        SlateTransforms.insertText(slate, text, { at: range });
+        if (aiTarget.kind === 'selection')
+          replaceSelectedText(slate, range, text);
+        else SlateTransforms.insertText(slate, text, { at: range });
       });
       setAiOpen(false);
       return;

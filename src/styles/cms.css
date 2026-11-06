@@ -1515,3 +1515,20 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
   .notes-ai-panel header { top: -16px; }
   .notes-ai-comparison > div { grid-template-columns: minmax(0, 1fr); }
 }
+
+.notes-ai-panel[data-mode='writing'] { display: flex; flex-direction: column; height: min(760px, calc(100dvh - 88px)); overflow: hidden; }
+.notes-ai-panel[data-mode='writing'][data-inline='true'] { height: min(640px, calc(100dvh - 96px)); max-height: min(640px, calc(100dvh - 96px)); }
+.notes-ai-panel[data-mode='writing'] > header { position: static; flex-shrink: 0; padding-top: 0; }
+.notes-ai-panel[data-mode='writing'] > .notes-ai-context { margin-block: 6px; flex-shrink: 0; }
+.notes-ai-panel[data-mode='writing'] > .notes-ai-context pre { max-height: 100px; }
+.notes-ai-body { overflow: auto; min-height: 0; flex: 1; padding-right: 4px; overscroll-behavior: contain; }
+.notes-ai-body .notes-ai-conversation { margin-top: 10px; }
+.notes-ai-body .notes-ai-result { margin-top: 12px; padding-top: 12px; }
+.notes-ai-body .notes-ai-result textarea { min-height: 90px; }
+.notes-ai-composer { flex-shrink: 0; margin-top: 10px; background: #fff; }
+.notes-ai-composer .notes-ai-quick-actions { margin-top: 6px; gap: 4px; }
+.notes-ai-composer fieldset { gap: 6px; margin-top: 8px; }
+.notes-ai-composer textarea { min-height: 60px; height: 60px; }
+@media (max-width: 640px) {
+ .notes-ai-panel[data-mode='writing'], .notes-ai-panel[data-mode='writing'][data-inline='true'] { height: 100dvh; max-height: 100dvh; }
+}

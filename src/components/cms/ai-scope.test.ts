@@ -3,6 +3,7 @@ import { createEditor } from 'slate';
 import { expect, test } from 'vitest';
 import {
   captureBlockRange,
+  replaceSelectedText,
   selectedPostUrl,
   splitSelectedParagraph,
 } from './ai-scope';
@@ -91,4 +92,31 @@ test('selected post conversion preserves rich fragments and rejects partial name
       postUrl: url,
     })
   ).toBeUndefined();
+});
+
+test('replacing a whole marked leaf preserves marks between unmarked neighbours', () => {
+  const editor = createEditor();
+  editor.children = [
+    {
+      type: 'paragraph',
+      children: [
+        { text: 'Before ' },
+        { text: 'selected words', bold: true },
+        { text: ' after.' },
+      ],
+    },
+  ] as any;
+  replaceSelectedText(
+    editor,
+    {
+      anchor: { path: [0, 1], offset: 0 },
+      focus: { path: [0, 1], offset: 14 },
+    },
+    'Rewritten selection'
+  );
+  expect((editor.children[0] as any).children).toEqual([
+    { text: 'Before ' },
+    { text: 'Rewritten selection', bold: true },
+    { text: ' after.' },
+  ]);
 });

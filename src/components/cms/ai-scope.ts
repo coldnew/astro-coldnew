@@ -1,5 +1,11 @@
 import type { YooEditor } from '@yoopta/editor';
-import { Editor, Node, Range, type Range as SlateRange } from 'slate';
+import {
+  Editor,
+  Node,
+  Range,
+  type Range as SlateRange,
+  Transforms,
+} from 'slate';
 import { normalizeXPostUrl } from './x-post-model';
 export type AiTarget = {
   kind: 'block' | 'selection';
@@ -21,6 +27,21 @@ export const AI_EDITABLE_TYPES = new Set([
   'TodoList',
   'KnowledgeCallout',
 ]);
+
+/** Deleting an entire marked leaf can merge its unmarked neighbours first. */
+export function replaceSelectedText(
+  editor: import('slate').Editor,
+  range: SlateRange,
+  text: string
+) {
+  const fragment = { children: Editor.fragment(editor, range) };
+  const first = Array.from(Node.texts(fragment)).find(
+    ([leaf]) => leaf.text.length > 0
+  )?.[0];
+  Editor.withoutNormalizing(editor, () => {
+    Transforms.insertNodes(editor, { ...first, text }, { at: range });
+  });
+}
 export function captureBlockRange(
   editor: YooEditor,
   blockId: string,

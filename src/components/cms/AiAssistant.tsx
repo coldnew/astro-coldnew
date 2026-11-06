@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AiTarget } from './ai-scope';
+import { uniqueId } from './browser-utils';
 import { aiRequest } from './ServerSettings';
 import { TwitterImporter } from './TwitterImporter';
 import { findXPostUrl, type XPostSnapshot } from './x-post-model';
@@ -85,7 +86,7 @@ export function AiAssistant({
       const anchor = target.anchor;
       if (!anchor) return;
       const width = Math.min(440, window.innerWidth - 24);
-      const height = Math.min(560, window.innerHeight - 96);
+      const height = Math.min(640, window.innerHeight - 96);
       setPosition({
         left: Math.max(
           12,
@@ -141,6 +142,9 @@ export function AiAssistant({
       abort.current?.abort();
     };
   }, []);
+  useEffect(() => {
+    if (ready) input.current?.focus();
+  }, [ready]);
   const sourceChanged = Boolean(history.length && original !== documentVersion);
   const stale = Boolean(result && (sourceChanged || locked));
   const historyFull =
@@ -172,7 +176,11 @@ export function AiAssistant({
     const prompt = instruction.trim() || '摘要重點，保留重要技術資訊。';
     const source = history.length ? sentContext : context;
     const version = history.length ? original : documentVersion;
-    const previous = history;
+    const previous = history.map((message, index) =>
+      index === history.length - 1 && result
+        ? { ...message, content: result }
+        : message
+    );
     const id = ++run.current;
     const controller = new AbortController();
     abort.current?.abort();
@@ -187,18 +195,15 @@ export function AiAssistant({
         {
           instruction: prompt,
           context: source,
-          history: previous.map(({ role, content }, index) => ({
-            role,
-            content: index === previous.length - 1 && result ? result : content,
-          })),
+          history: previous.map(({ role, content }) => ({ role, content })),
         },
         controller.signal
       );
       if (id !== run.current || controller.signal.aborted) return;
       setHistory([
         ...previous,
-        { id: crypto.randomUUID(), role: 'user', content: prompt },
-        { id: crypto.randomUUID(), role: 'assistant', content: data.text },
+        { id: uniqueId(), role: 'user', content: prompt },
+        { id: uniqueId(), role: 'assistant', content: data.text },
       ]);
       setResult(data.text);
       setInstruction('');
@@ -219,6 +224,7 @@ export function AiAssistant({
     <section
       className="notes-ai-panel cms-workspace-surface"
       data-drawer="true"
+      data-mode={action}
       data-scoped={scoped ? 'true' : undefined}
       data-inline={position ? 'true' : undefined}
       style={
@@ -292,100 +298,114 @@ export function AiAssistant({
               </button>
             </p>
           )}
-          {history.length === 0 && !busy && (
-            <div className="notes-ai-welcome">
-              <strong>
-                {scoped ? '想怎麼修改這段內容？' : '這篇筆記需要什麼協助？'}
-              </strong>
-              <p>直接輸入要求，或從下面選一個開始。建議接受後才會寫入筆記。</p>
-            </div>
-          )}
-          {history.length > 0 && (
-            <ol className="notes-ai-conversation" aria-label="本次對話">
-              {history.map((message) => (
-                <li key={message.id} data-role={message.role}>
-                  <span>{message.role === 'user' ? '你' : 'AI 助手'}</span>
-                  {message.role === 'assistant' ? (
-                    <details>
-                      <summary>查看這一版回覆</summary>
+          <div className="notes-ai-body">
+            {history.length === 0 && !busy && (
+              <div className="notes-ai-welcome">
+                <strong>
+                  {scoped ? '想怎麼修改這段內容？' : '這篇筆記需要什麼協助？'}
+                </strong>
+                <p>
+                  直接輸入要求，或從下面選一個開始。建議接受後才會寫入筆記。
+                </p>
+              </div>
+            )}
+            {history.length > 0 && (
+              <ol className="notes-ai-conversation" aria-label="本次對話">
+                {history.map((message) => (
+                  <li key={message.id} data-role={message.role}>
+                    <span>{message.role === 'user' ? '你' : 'AI 助手'}</span>
+                    {message.role === 'assistant' ? (
+                      <details>
+                        <summary>查看這一版回覆</summary>
+                        <p>{message.content}</p>
+                      </details>
+                    ) : (
                       <p>{message.content}</p>
-                    </details>
-                  ) : (
-                    <p>{message.content}</p>
-                  )}
-                </li>
-              ))}
-            </ol>
-          )}
-          {result && (
-            <div className="notes-ai-result" ref={resultRef}>
-              <label>
-                建議草稿
-                <textarea
-                  aria-label="建議草稿"
-                  value={result}
-                  onChange={(event) => setResult(event.target.value)}
-                  rows={scoped ? 5 : 8}
-                />
-              </label>
-              <p>
-                {stale
-                  ? '筆記已變更，請重新產生草稿後再套用。'
-                  : '確認後套用；也可以繼續輸入要求調整。'}
-              </p>
-              {canReplace && (
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+            {result && (
+              <div className="notes-ai-result" ref={resultRef}>
+                <label>
+                  建議草稿
+                  <textarea
+                    aria-label="建議草稿"
+                    value={result}
+                    disabled={busy}
+                    onChange={(event) => setResult(event.target.value)}
+                    rows={scoped ? 5 : 8}
+                  />
+                </label>
+                <p>
+                  {stale
+                    ? '筆記已變更，請重新產生草稿後再套用。'
+                    : '確認後套用；也可以繼續輸入要求調整。'}
+                </p>
+                {canReplace && (
+                  <button
+                    type="button"
+                    disabled={stale || busy || !result.trim()}
+                    onClick={() => onApply(result, original, 'replace')}
+                  >
+                    取代{scopeLabel === '選取文字' ? '選取文字' : '區塊正文'}
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={stale || busy || !result.trim()}
-                  onClick={() => onApply(result, original, 'replace')}
+                  onClick={() => onApply(result, original, 'append')}
                 >
-                  取代{scopeLabel === '選取文字' ? '選取文字' : '區塊正文'}
+                  {scoped ? '插入區塊下方' : '加入筆記末尾'}
                 </button>
-              )}
-              <button
-                type="button"
-                disabled={stale || busy || !result.trim()}
-                onClick={() => onApply(result, original, 'append')}
-              >
-                {scoped ? '插入區塊下方' : '加入筆記末尾'}
-              </button>
-              <button type="button" onClick={() => setResult('')}>
-                捨棄草稿
-              </button>
-              <details className="notes-ai-original">
-                <summary>查看送出的原文</summary>
-                <pre>{sentContext}</pre>
-              </details>
-              {canReplace && (
-                <details className="notes-ai-comparison" open>
-                  <summary>比較修改</summary>
-                  <div>
-                    <section aria-label="修改前">
-                      <strong>修改前</strong>
-                      <del>{sentContext}</del>
-                    </section>
-                    <section aria-label="修改後">
-                      <strong>修改後</strong>
-                      <ins>{result}</ins>
-                    </section>
-                  </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    run.current++;
+                    abort.current?.abort();
+                    setBusy(false);
+                    setResult('');
+                    setError('');
+                  }}
+                >
+                  捨棄草稿
+                </button>
+                <details className="notes-ai-original">
+                  <summary>查看送出的原文</summary>
+                  <pre>{sentContext}</pre>
                 </details>
-              )}
-            </div>
-          )}
-          {sourceChanged && (
-            <p role="alert">
-              筆記已變更，請重新開始對話。
-              {!locked && (
-                <button type="button" onClick={restart}>
-                  使用最新筆記重新開始
-                </button>
-              )}
-            </p>
-          )}
-          {historyFull && (
-            <p role="alert">本次對話已達長度上限，請重新開始。</p>
-          )}
+                {canReplace && (
+                  <details className="notes-ai-comparison">
+                    <summary>比較修改</summary>
+                    <div>
+                      <section aria-label="修改前">
+                        <strong>修改前</strong>
+                        <del>{sentContext}</del>
+                      </section>
+                      <section aria-label="修改後">
+                        <strong>修改後</strong>
+                        <ins>{result}</ins>
+                      </section>
+                    </div>
+                  </details>
+                )}
+              </div>
+            )}
+            {sourceChanged && (
+              <p role="alert">
+                筆記已變更，請重新開始對話。
+                {!locked && (
+                  <button type="button" onClick={restart}>
+                    使用最新筆記重新開始
+                  </button>
+                )}
+              </p>
+            )}
+            {historyFull && (
+              <p role="alert">本次對話已達長度上限，請重新開始。</p>
+            )}
+          </div>
           <form
             className="notes-ai-composer"
             onSubmit={(event) => {
@@ -423,7 +443,10 @@ export function AiAssistant({
                   ref={input}
                   maxLength={4000}
                   value={instruction}
-                  onChange={(event) => setInstruction(event.target.value)}
+                  onChange={(event) => {
+                    setInstruction(event.target.value);
+                    setError('');
+                  }}
                   aria-label="AI 指令"
                   placeholder={
                     history.length

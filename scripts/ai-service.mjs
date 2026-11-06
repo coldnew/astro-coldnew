@@ -183,7 +183,7 @@ export function createAiService(root, { fetchImpl = fetch } = {}) {
       const result = data.choices?.[0]?.message?.content;
       if (typeof result !== 'string' || !result.trim())
         throw new ContentError('AI 未回傳文字，請確認模型支援文字回覆', 502);
-      if (data.choices[0].finish_reason === 'length')
+      if (data.choices[0].finish_reason === 'length' || result.length > 40000)
         throw new ContentError('AI 回覆超過長度限制，請縮小要求後重試', 502);
       return { text: result.trim() };
     } catch (error) {
