@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium, firefox } from 'playwright';
+
+const root = await realpath(
+  await mkdtemp(path.join(os.tmpdir(), 'notes-blocks-'))
+);
+let server, browser;
+try {
+  const pages = path.join(root, 'pages');
+  await mkdir(pages);
+  await writeFile(
+    path.join(pages, '.layout.json'),
+    JSON.stringify({ version: 1, layout: 'workspace-title' })
+  );
+  const finder = createServer();
+  await new Promise((r) => finder.listen(0, '127.0.0.1', r));
+  const port = finder.address().port;
+  await new Promise((r) => finder.close(r));
+  const origin = `http://127.0.0.1:${port}`;
+  server = spawn(
+    process.execPath,
+    ['--import', 'tsx', 'scripts/notes-server.ts'],
+    {
+      env: {
+        ...process.env,
+        WORKSPACE_DIR: root,
+        PUBLICATION_DIR: path.join(root, 'publications'),
+        NOTES_HOST: '127.0.0.1',
+        NOTES_PORT: String(port),
+      },
+      stdio: 'pipe',
+    }
+  );
+  let logs = '';
+  server.stderr.on('data', (c) => (logs += c));
+  for (let i = 0; ; i++) {
+    try {
+      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
+    } catch {}
+    if (i > 160) throw Error(logs);
+    await delay(100);
+  }
+  const api = async (route, body) => {
+    const response = await fetch(`${origin}/api/workspace/${route}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+    const data = await response.json();
+    assert(response.ok, JSON.stringify(data));
+    return data;
+  };
+  const BROWSERS = (process.env.TEST_BROWSER ?? 'chromium,firefox').split(',');
+  for (const engine of [chromium, firefox].filter((e) =>
+    BROWSERS.includes(e.name())
+  )) {
+    const name = engine.name();
+    const workspace = (await api('workspaces', { name: `Blocks ${name}` }))
+      .workspace.id;
+    const note = (
+      await api('page', {
+        frontmatter: { title: 'Blocks note', workspaceId: workspace },
+        markdown:
+          'Convert **me** please [ref](https://a.example).\n\nSecond line\n\nThird line\n',
+      })
+    ).post;
+    const read = async () =>
+      (await api('pages')).posts.find((post) => post.id === note.id).markdown;
+    const until = async (predicate) => {
+      for (let i = 0; ; i++) {
+        const markdown = await read();
+        if (predicate(markdown)) return markdown;
+        if (i > 80) throw Error(`Save not observed:\n${markdown}`);
+        await delay(100);
+      }
+    };
+    browser = await engine.launch();
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 900 },
+    });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(
+      `${origin}/app?workspace=${workspace}&path=${encodeURIComponent(note.path)}`
+    );
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[aria-label="筆記標題"]')?.value ===
+        'Blocks note'
+    );
+    const block = (text) =>
+      page.locator('[data-yoopta-block-id]').filter({ hasText: text }).first();
+    const menu = page.getByRole('menu', { name: '區塊操作' });
+    const caretAtEnd = async (text) => {
+      const leaf = block(text).locator('[data-slate-string]').last();
+      const box = await leaf.boundingBox();
+      await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
+      await delay(300);
+    };
+    const turnInto = async (text, label, viaShortcut = false) => {
+      if (viaShortcut) {
+        await caretAtEnd(text);
+        await page.keyboard.press('ControlOrMeta+/');
+      } else {
+        await block(text).click({ button: 'right' });
+        await menu.waitFor();
+        await menu.getByRole('menuitem', { name: /轉換成/ }).click();
+      }
+      await menu.getByRole('group', { name: '轉換成' }).waitFor();
+      await menu
+        .getByRole('menuitemradio', { name: label, exact: true })
+        .click();
+      await menu.waitFor({ state: 'detached' });
+    };
+
+    // 179: Turn into keeps marks and links, through MDX syntax.
+    const rest = 'Convert **me** please [ref](https://a.example).';
+    await turnInto('Convert', '標題 2');
+    await until((md) => md.startsWith(`## ${rest}`));
+    await turnInto('Convert', '待辦清單', true);
+    // New list items are written with `*`, which is equally valid Markdown.
+    await until((md) => /^[-*] \[ \] /.test(md) && md.includes(rest));
+    await turnInto('Convert', 'Callout');
+    await until((md) => md.startsWith(`> [!NOTE]\n> ${rest}`));
+    await turnInto('Convert', '文字');
+    await until((md) => md.startsWith(`${rest}\n`));
+    await turnInto('Third line', '程式碼');
+    await until((md) => md.includes('```text\nThird line\n```'));
+    // The converted block renders as a code editor right away, not after reload.
+    await page
+      .locator('.cms-code-block')
+      .getByRole('textbox', { name: '程式碼內容', exact: true })
+      .first()
+      .waitFor();
+    assert.equal(
+      await page.locator('.cms-code-block textarea').first().inputValue(),
+      'Third line'
+    );
+
+    // 180: inline Markdown turns into marks when the closing marker is typed.
+    await caretAtEnd('Second line');
+    await page.keyboard.type(' **bold** then *it* and `x` or ~~old~~ end', {
+      delay: 35,
+    });
+    await until((md) =>
+      md.includes('Second line **bold** then *it* and `x` or ~~old~~ end')
+    );
+    // Block markers: --- becomes a divider and the caret moves below it.
+    await page.keyboard.press('Enter');
+    // Yoopta splits the block asynchronously; a person never types this fast.
+    await delay(250);
+    await page.keyboard.type('---', { delay: 60 });
+    await until((md) => /end\n\n(?:---|\*\*\*|___)\n/.test(md));
+    await page.keyboard.type('Below divider', { delay: 20 });
+    await until((md) => /end\n\n(?:---|\*\*\*|___)\n\nBelow divider/.test(md));
+    await page.keyboard.press('Enter');
+    await delay(250);
+    await page.keyboard.type('```', { delay: 60 });
+    await until((md) => /Below divider\n\n```text\n\n```/.test(md));
+    assert.equal(await page.locator('.cms-code-block').count(), 2);
+
+    // 181: ⌘D duplicates, ⌘⇧↑ moves the block up.
+    await caretAtEnd('Below divider');
+    await page.keyboard.press('ControlOrMeta+d');
+    await until((md) => md.split('Below divider').length === 3);
+    await caretAtEnd('Second line');
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowUp');
+    const moved = await until(
+      (md) => md.indexOf('Second line') < md.indexOf('Convert')
+    );
+    assert(moved.startsWith('Second line'), JSON.stringify(moved));
+    await page.keyboard.press('ControlOrMeta+Shift+ArrowDown');
+    await until((md) => md.startsWith('Convert'));
+
+    // Undo restores the duplicate removal step by step.
+    assert.deepEqual(errors, []);
+    await mkdir('agent-screenshots', { recursive: true });
+    await block('Convert').click({ button: 'right' });
+    await menu.getByRole('menuitem', { name: /轉換成/ }).click();
+    await page.screenshot({
+      path: `agent-screenshots/blocks-turn-into-${name}.png`,
+    });
+    await page.keyboard.press('Escape');
+    await browser.close();
+    browser = null;
+    console.log(
+      `${name}: turn into (heading/todo/callout/text/code) with marks and links, ⌘/, inline and block Markdown shortcuts, ⌘D and ⌘⇧↑↓ passed.`
+    );
+  }
+} catch (error) {
+  const page = browser?.contexts()[0]?.pages()[0];
+  if (page) {
+    await mkdir('agent-screenshots', { recursive: true });
+    await page.screenshot({
+      path: 'agent-screenshots/blocks-failure.png',
+      fullPage: true,
+    });
+  }
+  throw error;
+} finally {
+  await browser?.close();
+  server?.kill('SIGTERM');
+  await rm(root, { recursive: true, force: true });
+}

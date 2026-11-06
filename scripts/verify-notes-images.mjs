@@ -261,7 +261,7 @@ try {
   await page.locator('.cms-slash-menu').waitFor();
   await page
     .locator('.cms-slash-list button')
-    .filter({ hasText: 'Upload or show an image' })
+    .filter({ hasText: '上傳或顯示圖片' })
     .click();
   const placeholder = page
     .locator('[data-knowledge="image"]')

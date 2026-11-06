@@ -637,7 +637,7 @@ try {
   await page.locator('.cms-slash-menu').waitFor();
   await page
     .locator('.cms-slash-list button')
-    .filter({ hasText: 'Write a code block' })
+    .filter({ hasText: '程式碼區塊' })
     .click();
   const createdCode = page
     .locator('.cms-code-block')
