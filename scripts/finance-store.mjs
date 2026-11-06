@@ -4,6 +4,7 @@ import path from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
 import { ContentError } from './content-store.mjs';
 
+export const FINANCE_SCHEMA_VERSION = 2;
 export const CURRENCIES = { TWD: 2, USD: 2, JPY: 0 };
 const fail = (message, status = 400) => {
   throw new ContentError(message, status);
@@ -82,7 +83,8 @@ export async function createFinanceStore(root) {
   try {
     db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;');
     const version = db.prepare('PRAGMA user_version').get().user_version;
-    if (version > 2) fail('財務資料庫版本較新，請更新伺服器', 409);
+    if (version > FINANCE_SCHEMA_VERSION)
+      fail('財務資料庫版本較新，請更新伺服器', 409);
     if (version === 0)
       atomic(() =>
         db.exec(`
