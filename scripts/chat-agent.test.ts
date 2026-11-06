@@ -200,7 +200,13 @@ test('failures are saved with the question and can be retried', async () => {
   });
 });
 
-test('safeMdx keeps valid MDX and escapes the rest', () => {
+test('safeMdx escapes MDX syntax outside code and keeps Markdown', () => {
   expect(safeMdx('**粗體**\r\n\r\n- a')).toBe('**粗體**\n\n- a');
   expect(safeMdx('a {b} <c')).toBe('a \\{b\\} \\<c');
+  expect(safeMdx('牛肉湯 {早上}')).toBe('牛肉湯 \\{早上\\}');
+  expect(safeMdx('<Danger />\n\n> 引用')).toBe('\\<Danger />\n\n> 引用');
+  expect(safeMdx('用 `{x}`：\n\n```js\nif (a < b) {}\n```')).toBe(
+    '用 `{x}`：\n\n```js\nif (a < b) {}\n```'
+  );
+  expect(safeMdx('已跳脫 \\{x}')).toBe('已跳脫 \\{x\\}');
 });
