@@ -8,6 +8,7 @@ export type AiTarget = {
   range?: SlateRange;
   body: string;
   postUrl?: string;
+  anchor?: { left: number; bottom: number; blockTop: number };
 };
 export const AI_EDITABLE_TYPES = new Set([
   'Paragraph',

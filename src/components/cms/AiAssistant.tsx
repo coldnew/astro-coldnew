@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import type { AiTarget } from './ai-scope';
 import { aiRequest } from './ServerSettings';
 import { TwitterImporter } from './TwitterImporter';
 import { findXPostUrl, type XPostSnapshot } from './x-post-model';
@@ -27,8 +28,10 @@ export function AiAssistant({
   onImportPost,
   selectedPostUrl,
   canConvertPost = false,
+  target,
 }: {
   context: string;
+  target?: AiTarget;
   selectedPostUrl?: string;
   canConvertPost?: boolean;
   onImportPost?: (
@@ -66,6 +69,47 @@ export function AiAssistant({
   const run = useRef(0);
   const input = useRef<HTMLTextAreaElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<{ left: number; top: number }>();
+  useEffect(() => {
+    if (!target?.anchor) return;
+    const element = document.querySelector<HTMLElement>(
+      `[data-yoopta-block-id="${CSS.escape(target.blockId)}"]`
+    );
+    const update = (event?: Event) => {
+      if (
+        event?.target instanceof Element &&
+        event.target.closest('.notes-ai-panel')
+      )
+        return;
+      const rect = element?.getBoundingClientRect();
+      const anchor = target.anchor;
+      if (!anchor) return;
+      const width = Math.min(440, window.innerWidth - 24);
+      const height = Math.min(560, window.innerHeight - 96);
+      setPosition({
+        left: Math.max(
+          12,
+          Math.min(anchor.left, window.innerWidth - width - 12)
+        ),
+        top: Math.max(
+          64,
+          Math.min(
+            anchor.bottom + (rect ? rect.top - anchor.blockTop : 0) + 8,
+            window.innerHeight - height - 16
+          )
+        ),
+      });
+    };
+    update();
+    element?.setAttribute('data-ai-target', 'true');
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    return () => {
+      element?.removeAttribute('data-ai-target');
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+    };
+  }, [target]);
   useEffect(() => {
     const controller = new AbortController();
     aiRequest<{
@@ -176,6 +220,15 @@ export function AiAssistant({
       className="notes-ai-panel cms-workspace-surface"
       data-drawer="true"
       data-scoped={scoped ? 'true' : undefined}
+      data-inline={position ? 'true' : undefined}
+      style={
+        position
+          ? ({
+              '--ai-left': `${position.left}px`,
+              '--ai-top': `${position.top}px`,
+            } as React.CSSProperties)
+          : undefined
+      }
       aria-label="AI 助手"
     >
       <header>
@@ -303,6 +356,21 @@ export function AiAssistant({
                 <summary>查看送出的原文</summary>
                 <pre>{sentContext}</pre>
               </details>
+              {canReplace && (
+                <details className="notes-ai-comparison" open>
+                  <summary>比較修改</summary>
+                  <div>
+                    <section aria-label="修改前">
+                      <strong>修改前</strong>
+                      <del>{sentContext}</del>
+                    </section>
+                    <section aria-label="修改後">
+                      <strong>修改後</strong>
+                      <ins>{result}</ins>
+                    </section>
+                  </div>
+                </details>
+              )}
             </div>
           )}
           {sourceChanged && (

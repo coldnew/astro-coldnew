@@ -1766,12 +1766,29 @@ export function CmsApp() {
     selectedText?: string;
     range?: import('slate').Range;
   }) => {
+    const element = editor.refElement?.querySelector<HTMLElement>(
+      `[data-yoopta-block-id="${CSS.escape(scope.blockId)}"]`
+    );
+    const blockRect = element?.getBoundingClientRect();
+    const selection = window.getSelection();
+    const selectionRect =
+      scope.selectedText && selection?.rangeCount
+        ? selection.getRangeAt(0).getBoundingClientRect()
+        : blockRect;
     setAiTarget({
       kind: scope.selectedText ? 'selection' : 'block',
       blockId: scope.blockId,
       text: scope.selectedText,
       range: scope.range,
       body: currentRef.current.markdown,
+      anchor:
+        selectionRect && blockRect
+          ? {
+              left: selectionRect.left,
+              bottom: selectionRect.bottom,
+              blockTop: blockRect.top,
+            }
+          : undefined,
       postUrl: selectedPostUrl(
         editor,
         scope.blockId,
@@ -2404,6 +2421,7 @@ export function CmsApp() {
                   : '目前筆記正文'
             }
             scoped={Boolean(aiTarget)}
+            target={aiTarget ?? undefined}
             locked={Boolean(
               aiTarget &&
                 (!aiBlock ||
