@@ -1,0 +1,255 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium, firefox } from 'playwright';
+
+const root = await realpath(
+  await mkdtemp(path.join(os.tmpdir(), 'workspace-paths-browser-'))
+);
+let server, browser;
+try {
+  const pages = path.join(root, 'pages');
+  await mkdir(pages);
+  await writeFile(
+    path.join(pages, '.layout.json'),
+    JSON.stringify({ version: 1, layout: 'workspace-title' })
+  );
+  const finder = createServer();
+  await new Promise((r) => finder.listen(0, '127.0.0.1', r));
+  const port = finder.address().port;
+  await new Promise((r) => finder.close(r));
+  const origin = `http://127.0.0.1:${port}`;
+  server = spawn(
+    process.execPath,
+    ['--import', 'tsx', 'scripts/notes-server.ts'],
+    {
+      env: {
+        ...process.env,
+        WORKSPACE_DIR: root,
+        PUBLICATION_DIR: path.join(root, 'publications'),
+        NOTES_HOST: '127.0.0.1',
+        NOTES_PORT: String(port),
+      },
+      stdio: 'pipe',
+    }
+  );
+  let logs = '';
+  server.stderr.on('data', (c) => (logs += c));
+  for (let i = 0; ; i++) {
+    try {
+      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
+    } catch {}
+    if (i > 160) throw Error(logs);
+    await delay(100);
+  }
+  const api = async (route, body) => {
+    const response = await fetch(`${origin}/api/workspace/${route}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+    const data = await response.json();
+    assert(response.ok, JSON.stringify(data));
+    return data;
+  };
+  const until = async (predicate) => {
+    for (let i = 0; ; i++) {
+      const posts = (await api('pages')).posts;
+      const result = predicate(posts);
+      if (result) return result;
+      if (i > 140) throw Error('Workspace path save timeout');
+      await delay(100);
+    }
+  };
+  for (const engine of [chromium, firefox]) {
+    const workspace = (
+      await api('workspaces', { name: `Paths ${engine.name()}` })
+    ).workspace.id;
+    await mkdir(path.join(pages, workspace, 'images'), { recursive: true });
+    await writeFile(
+      path.join(pages, workspace, 'images/diagram.svg'),
+      '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="#9ab"/></svg>'
+    );
+    const initial = (
+      await api('page', {
+        frontmatter: { title: 'Personal Note', workspaceId: workspace },
+        markdown:
+          '## Structure\n\nBefore **bold**.\n\n![diagram](images/diagram.svg)\n\nAfter.\n',
+      })
+    ).post;
+    assert.equal(initial.path, `${workspace}/personal-note.mdx`);
+    const duplicate = (
+      await api('page', {
+        frontmatter: { title: 'Personal Note', workspaceId: workspace },
+        markdown: 'Separate note.\n',
+      })
+    ).post;
+    assert.equal(duplicate.path, `${workspace}/personal-note-2.mdx`);
+    const accountId = randomUUID();
+    await api('finance/accounts', {
+      path: initial.path,
+      id: accountId,
+      name: 'Cash',
+      currency: 'TWD',
+      opening: '0',
+    });
+    await api('finance/transactions', {
+      path: initial.path,
+      id: randomUUID(),
+      accountId,
+      amount: '12.34',
+      kind: 'expense',
+      date: '2026-11-06',
+    });
+    const financeBefore = (
+      await api(`finance/export?path=${encodeURIComponent(initial.path)}`)
+    ).transactions;
+    browser = await engine.launch();
+    const page = await browser.newPage({
+      viewport: { width: 1440, height: 1000 },
+    });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(
+      `${origin}/app?workspace=${workspace}&path=${encodeURIComponent(initial.path)}`
+    );
+    const title = page.getByRole('textbox', { name: '筆記標題', exact: true });
+    await title.waitFor();
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[aria-label="筆記標題"]')?.value ===
+        'Personal Note'
+    );
+    await delay(150);
+    await title.fill('Updated Personal Note');
+    const renamed = await until((posts) =>
+      posts.find(
+        (p) =>
+          p.id === initial.id &&
+          p.path === `${workspace}/updated-personal-note.mdx`
+      )
+    );
+    assert.equal(
+      (await api(`page?path=${encodeURIComponent(initial.path)}`)).post.path,
+      renamed.path
+    );
+    assert.equal(
+      (await api(`page?path=${encodeURIComponent(renamed.path)}`)).post
+        .markdown,
+      initial.markdown
+    );
+    const image = page
+      .locator('[data-knowledge="note-image"] img, .cms-editor.visible img')
+      .first();
+    await image.waitFor();
+    assert(await image.evaluate((img) => img.complete && img.naturalWidth > 0));
+    await page.reload();
+    await title.waitFor();
+    assert.equal(await title.inputValue(), 'Updated Personal Note');
+    for (const width of [1440, 768, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth
+        )
+      );
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    for (let count = 1; count <= 2; count++) {
+      await page.getByRole('button', { name: '新增筆記', exact: true }).click();
+      await until(
+        (posts) =>
+          posts.filter(
+            (p) => p.workspaceId === workspace && p.title === '未命名筆記'
+          ).length >= count
+      );
+      await page.getByText('筆記已儲存', { exact: true }).waitFor();
+    }
+    const newNotes = (await api('pages')).posts.filter(
+      (p) => p.workspaceId === workspace && p.title === '未命名筆記'
+    );
+    assert.equal(newNotes.length, 2);
+    assert(newNotes.every((p) => !p.path.includes('note-')));
+    const current = (await api(`page?path=${encodeURIComponent(renamed.path)}`))
+      .post;
+    const moved = (
+      await api('transfer', {
+        path: current.path,
+        revision: current.revision,
+        workspaceId: 'blog',
+      })
+    ).post;
+    assert(moved.path.startsWith('blog/updated-personal-note'));
+    assert.equal(moved.id, initial.id);
+    assert.equal(
+      await readFile(path.join(pages, 'blog/images/diagram.svg'), 'utf8'),
+      await readFile(path.join(pages, workspace, 'images/diagram.svg'), 'utf8')
+    );
+    const finance = await api(
+      `finance?path=${encodeURIComponent(duplicate.path)}&month=2026-11`
+    );
+    assert.equal(finance.entries[0].pageId, initial.id);
+    assert.equal(finance.entries[0].pagePath, moved.path);
+    assert.deepEqual(
+      (await api(`finance/export?path=${encodeURIComponent(duplicate.path)}`))
+        .transactions,
+      financeBefore
+    );
+    await page.goto(
+      `${origin}/app?workspace=blog&path=${encodeURIComponent(initial.path)}`
+    );
+    await title.waitFor();
+    assert.equal(await title.inputValue(), 'Updated Personal Note');
+    const preview = await browser.newPage();
+    await preview.goto(
+      `${origin}/preview?page=${encodeURIComponent(initial.id)}`
+    );
+    await preview.locator('img').first().waitFor();
+    assert(
+      await preview
+        .locator('img')
+        .first()
+        .evaluate((img) => img.complete && img.naturalWidth > 0)
+    );
+    await mkdir('agent-screenshots', { recursive: true });
+    await page.screenshot({
+      path: `agent-screenshots/workspace-paths-${engine.name()}.png`,
+    });
+    assert.deepEqual(errors, []);
+    console.log(
+      `${engine.name()}: workspace directories, title autosave rename, duplicates, old bookmarks, attachment transfer/preview, stable financial references and RWD passed.`
+    );
+    await browser.close();
+    browser = null;
+  }
+} catch (error) {
+  const page = browser?.contexts()[0]?.pages()[0];
+  if (page) {
+    await mkdir('agent-screenshots', { recursive: true });
+    await page.screenshot({
+      path: 'agent-screenshots/workspace-paths-failure.png',
+      fullPage: true,
+    });
+    await writeFile(
+      'agent-screenshots/workspace-paths-failure.html',
+      await page.content()
+    );
+  }
+  throw error;
+} finally {
+  await browser?.close();
+  server?.kill('SIGTERM');
+  await rm(root, { recursive: true, force: true });
+}

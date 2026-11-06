@@ -27,7 +27,7 @@
     "notes:build": "vite build --config vite.notes.config.ts",
     "notes:start": "tsx scripts/notes-server.ts",
     "notes": "npm run notes:build && npm run notes:start",
-    "verify:notes": "npm run verify:cms && node scripts/verify-notes-images.mjs && node scripts/verify-notes-image-layout.mjs && node scripts/verify-notes-publication.mjs && node scripts/verify-notes-ai.mjs && node scripts/verify-notes-lists.mjs && node scripts/verify-notes-context.mjs && node scripts/verify-notes-twitter.mjs && node scripts/verify-notes-x-layout.mjs && node scripts/verify-notes-source.mjs && node scripts/verify-notes-deletion.mjs && DELETION_BROWSER=firefox node scripts/verify-notes-deletion.mjs && node scripts/verify-notes-video.mjs && VIDEO_BROWSER=firefox node scripts/verify-notes-video.mjs && node scripts/verify-notes-x-grid.mjs && node scripts/verify-notes-finance.mjs",
+    "verify:notes": "npm run verify:cms && node scripts/verify-notes-images.mjs && node scripts/verify-notes-image-layout.mjs && node scripts/verify-notes-publication.mjs && node scripts/verify-notes-ai.mjs && node scripts/verify-notes-lists.mjs && node scripts/verify-notes-context.mjs && node scripts/verify-notes-twitter.mjs && node scripts/verify-notes-x-layout.mjs && node scripts/verify-notes-source.mjs && node scripts/verify-notes-deletion.mjs && DELETION_BROWSER=firefox node scripts/verify-notes-deletion.mjs && node scripts/verify-notes-video.mjs && VIDEO_BROWSER=firefox node scripts/verify-notes-video.mjs && node scripts/verify-notes-x-grid.mjs && node scripts/verify-notes-finance.mjs && node scripts/verify-workspace-paths.mjs",
     "verify:images": "npm run notes:build && node scripts/verify-notes-images.mjs && node scripts/verify-notes-image-layout.mjs",
     "verify:ai": "npm run notes:build && node scripts/verify-notes-ai.mjs",
     "verify:lists": "npm run notes:build && node scripts/verify-notes-lists.mjs",
@@ -47,7 +47,8 @@
     "finance:check": "node scripts/finance-index.mjs --check",
     "finance:rebuild": "node scripts/finance-index.mjs --rebuild",
     "notes:layout:check": "node scripts/workspace-layout.mjs --check",
-    "notes:layout:migrate": "node scripts/workspace-layout.mjs --apply"
+    "notes:layout:migrate": "node scripts/workspace-layout.mjs --apply",
+    "verify:workspace-paths": "npm run notes:build && node scripts/verify-workspace-paths.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",

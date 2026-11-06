@@ -2,7 +2,7 @@
 
 ## 來源與索引
 
-- `workspace/pages/`：MDX、筆記 metadata、附件與垃圾桶。
+- `workspace/pages/<workspaceId>/`：各工作區的標題檔名 MDX、筆記 metadata、附件與垃圾桶。`.layout.json`／`.paths.json` 也應加入 Git；詳見 [工作區目錄](workspace-layout.md)。
 - `workspace/workspaces.json`：自訂工作區定義；未建立此檔時使用內建工作區。
 - `workspace/finance/ledger.json`：所有工作區的完整財務來源，包含帳戶、交易、分錄、已刪紀錄、行情、已移除觀察代號與同步狀態。
 - `workspace/finance/manifest.json`：來源格式／版本與固定來源檔名稱，可識別來源被意外刪除。

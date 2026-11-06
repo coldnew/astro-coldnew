@@ -83,7 +83,8 @@ seriesLabel: CMake 專案的建立
 ## 專案結構與設定
 
 - `workspace/workspaces.json`：workspace 定義，未自訂時使用內建個人筆記／Blog。
-- `workspace/pages/`：私人 MDX、附件與垃圾桶，使用 Git 版本控制。
+- `workspace/pages/personal/`、`workspace/pages/blog/`：各工作區的 MDX 與附件；檔名由標題產生，使用 Git 版本控制。
+- `workspace/pages/.layout.json`、`.paths.json`：目錄格式與舊路徑索引，改名保留筆記 ID／書籤。詳見 [工作區目錄](docs/workspace-layout.md)。
 - `workspace/finance/ledger.json`、`manifest.json`：完整財務來源，可進 Git。
 - `workspace/data/finance.sqlite`：可由來源重建的查詢索引，Git 忽略。
 - `publications/blog/`：追蹤於 Git 的公開 manifest、不可變快照及附件。

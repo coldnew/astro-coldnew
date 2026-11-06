@@ -605,4 +605,6 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 163 實作標題檔名／同名避讓與工作區內容儲存層，重新命名及轉移保留 ID／衝突檢查／舊路徑讀取。
 - [x] 164 整合建立筆記、自動儲存、附件、預覽及匯入；標題更新會更新實體路徑，發布網址保留快照設定。
 - [x] 165 離線備份並遷移現有筆記／附件到各工作區目錄，保留 metadata／正文／筆記 ID、財務關聯及公開快照。
-- [ ] 166 驗證同標題、改名、跨工作區、附件與 page links、重載／復原、Git 來源／遷移重跑及 RWD，更新文件與服務。
+- [x] 166 驗證同標題、改名、跨工作區、附件與 page links、重載／復原、Git 來源／遷移重跑及 RWD，更新文件與服務。
+
+- 162–166 驗收：已遷移 39 篇筆記（personal 1／blog 38）與 83 個附件；穩定 ID／metadata 全數保留，38 篇正文逐字一致，另 1 篇只重定位既有影片 URL。原目錄完整保留於 workspace/backups/pages-layout-*；財務來源與公開快照不變。206 個單元測試通過，涵蓋同名／標題改名／歷史路徑／工作區移轉、附件衝突、精確正文與無末尾換行、移動中斷復原／外部修改／遺失來源保護，以及多個 store 共用序列。Chromium／Firefox 驗證建立、重名、autosave 改名、附件／舊書籤、財務連結、私人預覽及 390／768／1440px RWD；既有 CMS 與 MDX source 回歸通過。標準匯入重跑 39 篇／新增 0，遷移重跑為已完成。筆記介面與 124 頁靜態建置通過，Astro check 0 errors／0 warnings（8 hints），lint 通過（既有 11 warnings／7 infos）。Node 24 服務已重啟，ZeroTier app／JS／CSS／工作區 API 200；來源與文件已提交本機 Git，未 push 或遠端部署。
