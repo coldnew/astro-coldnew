@@ -120,3 +120,16 @@ test('Slate empty inline boundaries and adjacent text normalization do not rewri
   root.children = [{ text: '' }, link, { text: '' }];
   expect(saveMdx(value, session)).toBe(source);
 });
+
+test('reordered blocks never start the document with blank lines', () => {
+  const { value, session } = loadMdx('First block\n\nSecond block\n');
+  const [first, second] = Object.values(value).sort(
+    (a, b) => a.meta.order - b.meta.order
+  );
+  const swapped = {
+    [first.id]: { ...first, meta: { ...first.meta, order: 1 } },
+    [second.id]: { ...second, meta: { ...second.meta, order: 0 } },
+  };
+  expect(saveMdx(swapped, session)).toBe('Second block\n\nFirst block\n');
+  expect(saveMdx(value, session)).toBe('First block\n\nSecond block\n');
+});

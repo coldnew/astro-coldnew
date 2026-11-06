@@ -623,6 +623,8 @@ export function saveMdx(
         ? original.raw
         : printBlock(block, fallback, session.format));
     let prefix = original?.prefix ?? (output ? '\n\n' : '');
+    // A block moved to the top must not carry the separator of its old place.
+    if (!output && original && original.order !== 0) prefix = '';
     if (
       output &&
       (!original || original.order !== previousOrder + 1) &&
