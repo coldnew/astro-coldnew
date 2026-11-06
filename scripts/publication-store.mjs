@@ -1,5 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, realpath, rename, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  readFile,
+  realpath,
+  rename,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import path from 'node:path';
 import { slug as githubSlug } from 'github-slugger';
 import remarkGfm from 'remark-gfm';
@@ -114,9 +121,10 @@ export function pageLinks(markdown) {
   walk(parser.parse(markdown));
   return [...new Set(links)];
 }
-export async function captureAssets(page, notesRoot, root) {
+/** Validated workspace files a snapshot of this page would capture. */
+export async function assetFiles(page, notesRoot) {
   notesRoot = await realpath(notesRoot);
-  const assets = [];
+  const files = [];
   const seen = new Set();
   const references = [];
   const walk = (node) => {
@@ -161,6 +169,13 @@ export async function captureAssets(page, notesRoot, root) {
     const relative = path.relative(notesRoot, file).split(path.sep).join('/');
     if (seen.has(relative)) continue;
     seen.add(relative);
+    files.push({ path: relative, file });
+  }
+  return files;
+}
+export async function captureAssets(page, notesRoot, root) {
+  const assets = [];
+  for (const { path: relative, file } of await assetFiles(page, notesRoot)) {
     const bytes = await readFile(file);
     const hash = digest(bytes);
     const blob = `assets/${hash}${path.extname(file).toLowerCase()}`;
@@ -174,6 +189,34 @@ export async function captureAssets(page, notesRoot, root) {
   }
   return assets;
 }
+/** Public metadata a publish with these settings would store; mirrors the panel defaults. */
+export function projectMetadata(page, settings = {}, previousMetadata = {}) {
+  const metadata = {};
+  for (const field of fields) {
+    const value = Object.hasOwn(settings, field)
+      ? settings[field]
+      : Object.hasOwn(previousMetadata, field)
+        ? previousMetadata[field]
+        : page.frontmatter[field];
+    if (value != null && value !== '') metadata[field] = value;
+  }
+  metadata.title = String(
+    metadata.title || page.frontmatter.title || ''
+  ).trim();
+  metadata.id = page.id;
+  metadata.published = true;
+  return metadata;
+}
+const canonical = (value) =>
+  JSON.stringify(value, (_, item) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(
+          Object.keys(item)
+            .sort()
+            .map((key) => [key, item[key]])
+        )
+      : item
+  );
 export function createPublicationStore(root, { notesRoot }) {
   root = path.resolve(root);
   const notes = createContentStore(notesRoot);
@@ -184,6 +227,44 @@ export function createPublicationStore(root, { notesRoot }) {
     return result;
   };
   const manifestFile = path.join(root, 'manifest.json');
+  // Reuse attachment digests until the file's size, times or inode change.
+  const digests = new Map();
+  async function fileDigest(file) {
+    const info = await stat(file);
+    const key = `${info.size}:${info.mtimeMs}:${info.ctimeMs}:${info.ino}`;
+    const cached = digests.get(file);
+    if (cached?.key === key) return cached.hash;
+    const hash = digest(await readFile(file));
+    digests.set(file, { key, hash });
+    return hash;
+  }
+  /** Which public parts differ between the saved snapshot and a publish of `page` now. */
+  async function differences(page, saved) {
+    const changes = [];
+    if (page.markdown !== saved.markdown) changes.push('markdown');
+    const metadata = projectMetadata(page, {}, saved.metadata);
+    metadata.date ??= saved.metadata.date;
+    if (canonical(metadata) !== canonical(saved.metadata))
+      changes.push('metadata');
+    try {
+      const current = await Promise.all(
+        (await assetFiles(page, notesRoot)).map(async (asset) => ({
+          path: asset.path,
+          digest: await fileDigest(asset.file),
+        }))
+      );
+      const before = saved.assets.map((asset) => ({
+        path: asset.path,
+        digest: asset.digest,
+      }));
+      if (canonical(current) !== canonical(before)) changes.push('assets');
+    } catch (error) {
+      if (!(error instanceof ContentError) && error.code !== 'ENOENT')
+        throw error;
+      changes.push('assets');
+    }
+    return changes;
+  }
   async function manifest() {
     try {
       return JSON.parse(await readFile(manifestFile, 'utf8'));
@@ -217,9 +298,11 @@ export function createPublicationStore(root, { notesRoot }) {
       };
     }
     const saved = await snapshot(entry);
+    const changes = await differences(page, saved);
     return {
       publication: { ...entry, metadata: saved.metadata },
-      changed: saved.noteRevision !== page.revision,
+      changed: changes.length > 0,
+      changes,
     };
   }
   function checkExpected(current, expected) {
@@ -277,21 +360,8 @@ export function createPublicationStore(root, { notesRoot }) {
       const previousMetadata = previous
         ? (await snapshot(previous)).metadata
         : {};
-      const metadata = {};
-      for (const field of fields) {
-        const value = Object.hasOwn(settings, field)
-          ? settings[field]
-          : Object.hasOwn(previousMetadata, field)
-            ? previousMetadata[field]
-            : page.frontmatter[field];
-        if (value != null && value !== '') metadata[field] = value;
-      }
-      metadata.title = String(
-        metadata.title || page.frontmatter.title || ''
-      ).trim();
+      const metadata = projectMetadata(page, settings, previousMetadata);
       if (!metadata.title) throw new ContentError('Blog title is required');
-      metadata.id = page.id;
-      metadata.published = true;
       const checkPrivate = (node) => {
         if (node.name === 'FinanceView')
           throw new ContentError(

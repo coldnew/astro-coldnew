@@ -168,3 +168,57 @@ test('migration preserves legacy URLs and private files, and never overwrites ed
   expect((await notes.read(note.path)).markdown).toContain('Working version');
   expect(await publications.active()).toHaveLength(0);
 });
+test('status reports only differences a publish would actually export', async () => {
+  const { notesRoot, publications, notes } = await setup();
+  await writeFile(path.join(notesRoot, 'image.png'), 'image A');
+  let note = await notes.save({
+    path: 'note.mdx',
+    frontmatter: { title: 'Private title', tags: ['private'] },
+    markdown: 'Body ![image](image.png)',
+  });
+  await publications.publish(note, {
+    title: 'Public title',
+    description: 'Public summary',
+    tags: ['public'],
+  });
+  const status = async () => {
+    const result = await publications.status(note);
+    return { changed: result.changed, changes: result.changes };
+  };
+  expect(await status()).toEqual({ changed: false, changes: [] });
+
+  // Private-only edits: favorite, ordering, private title and tags.
+  note = await notes.save({
+    ...note,
+    frontmatter: {
+      ...note.frontmatter,
+      title: 'Renamed privately',
+      tags: ['other'],
+      favorite: true,
+      order: 4,
+    },
+  });
+  expect(await status()).toEqual({ changed: false, changes: [] });
+
+  // Same-name attachment replaced with different bytes.
+  await writeFile(path.join(notesRoot, 'image.png'), 'image B');
+  expect(await status()).toEqual({ changed: true, changes: ['assets'] });
+  await writeFile(path.join(notesRoot, 'image.png'), 'image A');
+  expect(await status()).toEqual({ changed: false, changes: [] });
+
+  // A frontmatter field the snapshot never stored would be picked up on publish.
+  note = await notes.save({
+    ...note,
+    frontmatter: { ...note.frontmatter, heroImage: 'image.png' },
+  });
+  expect(await status()).toEqual({ changed: true, changes: ['metadata'] });
+  note = await notes.save({
+    ...note,
+    frontmatter: { ...note.frontmatter, heroImage: undefined },
+  });
+
+  note = await notes.save({ ...note, markdown: 'Edited ![image](image.png)' });
+  expect(await status()).toEqual({ changed: true, changes: ['markdown'] });
+  await rm(path.join(notesRoot, 'image.png'));
+  expect((await status()).changes).toEqual(['markdown', 'assets']);
+});

@@ -11,6 +11,14 @@ type State = {
   publication: Entry | null;
   previousPublication?: Entry | null;
   changed: boolean;
+  /** Public parts that differ from the selected snapshot. */
+  changes?: PublicChange[];
+};
+type PublicChange = 'markdown' | 'metadata' | 'assets';
+const CHANGE_LABELS: Record<PublicChange, string> = {
+  markdown: '正文',
+  metadata: '公開屬性',
+  assets: '附件',
 };
 type Props = {
   path: string;
@@ -124,13 +132,24 @@ export function PublicationPanel({
   };
   const entry = state.publication ?? state.previousPublication;
   return (
-    <details className="cms-publication-panel">
+    <details
+      className="cms-publication-panel"
+      onToggle={(event) => {
+        // Attachments can change without a new note revision.
+        if (event.currentTarget.open && revision)
+          refresh().catch((err) => setError(String(err)));
+      }}
+    >
       <summary>
         Blog 發布{' '}
         <span>
           {state.publication
             ? state.changed
-              ? '筆記有未發布變更'
+              ? `筆記有未發布變更${
+                  state.changes?.length
+                    ? `（${state.changes.map((change) => CHANGE_LABELS[change]).join('、')}）`
+                    : ''
+                }`
               : '已有發布版本'
             : '未匯出'}
         </span>
