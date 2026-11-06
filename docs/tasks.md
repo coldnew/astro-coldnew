@@ -692,4 +692,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 186：來源為 `/Users/coldnew/Workspace/coldnew.github.io/source/_posts`，114 篇 Org、87 個附件目錄；7 篇已有相同身份的 MDX，保留現有版本。使用現有 `scripts/org2mdx-all.ts` 在忽略目錄離線轉換，不新增 Org converter 或 runtime integration。新來源依標題存入 `workspace/pages/blog/`、預設私人，不更新發布 manifest／快照或部署；保留 abbrlink／aliases／來源雜湊供核對。既有未提交的編輯器、筆記、工作區與財務變更不納入本次 commit。
 
 - 187–188：離線準備時保護／還原原始程式碼，114 篇通過語法解析，445 個可匯出 source blocks 比對一致（去除共同縮排與 Org 本身的字面跳脫）；保留 shell `$$`、diff、C 註解等，不沿用舊工具對 replacement string 的損壞。原稿 noexport／COMMENT 區段維持排除，名稱記錄在來源 audit，不把原本隱藏草稿混入文章。HTML 終端機輸出改為文字 fence，原始來源解碼後保留；31 組圖片轉 ImageGrid、YouTube 轉 VideoEmbed、提示轉 alerts、JS 解答展開改 details，混合程式碼欄依原順序展開。新匯入器只讀 MDX 與來源 inventory，以穩定 `hexo-<abbrlink>` ID、標題路徑及內容定址附件建立新檔（exclusive create），舊稿／現有筆記不覆寫；內部文章連結改 page:ID，修復省略目錄與兩個過期附件資料夾名。6 個專用測試涵蓋程式碼／排版保留、只讀預檢、附件雜湊、連結、私人預設、現有稿保留、編輯後重跑與來源變更拒絕。
+- [x] 186 區塊左側改為 Notion 式「＋」與「⋮⋮」把手，區塊選單加入選取／上移／下移。
+
+- 186：滑鼠移到區塊時，左側原本的「選取區塊／刪除區塊」改為「在下方新增區塊（＋）」與「區塊選單（⋮⋮）」。＋在下方建立段落並直接開啟 `/` 選單（同時把 Yoopta 目前區塊指向新段落，修正指令會套用到頁首區塊、毀掉內容的風險，並避免 Yoopta 延遲聚焦把游標移到 `/` 前面）。⋮⋮ 與 Notion 相同：點擊選取該區塊並開啟區塊選單，Shift＋點擊延伸區塊選取。區塊選單新增「選取區塊」「上移」「下移」（標示 ⌘⇧↑／↓），刪除仍在選單內。選單開著時 Esc 一律只關閉選單，不會連帶清除區塊選取。驗收：verify:blocks 新增＋插入引言且首段不變、⋮⋮ 選單上移／下移；verify-notes-deletion 改以把手選取、Esc 關選單後 Shift＋點擊延伸並刪除多區塊，雙瀏覽器各兩次通過；276 個單元測試、右鍵、格式、區塊、CMS、AI、頁面連結、圖片回歸通過，lint 維持既有 11 warnings／7 infos。
 

@@ -197,11 +197,19 @@ try {
   await restore();
   await paragraph('Start bold text.').hover();
   await delay(180);
-  await page.getByRole('button', { name: '選取區塊', exact: true }).click();
+  // The block handle selects the block and opens its menu; Esc closes only
+  // the menu. Shift+click on another handle extends the selection.
+  await page.getByRole('button', { name: '區塊選單', exact: true }).click();
+  await page.getByRole('menu', { name: '區塊操作' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page
+    .getByRole('menu', { name: '區塊操作' })
+    .waitFor({ state: 'detached' });
+  assert.equal(await page.locator('[data-block-selected="true"]').count(), 1);
   await paragraph('After code.').hover();
   await delay(180);
   await page
-    .getByRole('button', { name: '選取區塊', exact: true })
+    .getByRole('button', { name: '區塊選單', exact: true })
     .click({ modifiers: ['Shift'] });
   assert.equal(await page.locator('[data-block-selected="true"]').count(), 5);
   await page.keyboard.press('Delete');
@@ -213,11 +221,19 @@ try {
   await restore();
   await paragraph('Start bold text.').hover();
   await delay(180);
-  await page.getByRole('button', { name: '選取區塊', exact: true }).click();
+  // The block handle selects the block and opens its menu; Esc closes only
+  // the menu. Shift+click on another handle extends the selection.
+  await page.getByRole('button', { name: '區塊選單', exact: true }).click();
+  await page.getByRole('menu', { name: '區塊操作' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page
+    .getByRole('menu', { name: '區塊操作' })
+    .waitFor({ state: 'detached' });
+  assert.equal(await page.locator('[data-block-selected="true"]').count(), 1);
   await paragraph('End paragraph.').hover();
   await delay(180);
   await page
-    .getByRole('button', { name: '選取區塊', exact: true })
+    .getByRole('button', { name: '區塊選單', exact: true })
     .click({ modifiers: ['Shift'] });
   await page.keyboard.press('Backspace');
   await saved((body) => !body.trim());

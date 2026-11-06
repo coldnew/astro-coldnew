@@ -267,6 +267,36 @@ try {
     await turnInto('Convert', '文字');
     await until((md) => md.startsWith('Convert **me**'));
 
+    // Hover handle: "+" adds a block below with the slash menu open.
+    const hoverBlock = async (text) => {
+      const box = await block(text).boundingBox();
+      await page.mouse.move(box.x + 40, box.y + box.height / 2);
+      await delay(300);
+    };
+    await hoverBlock('Second line');
+    await page.getByRole('button', { name: '在下方新增區塊' }).click();
+    await page.locator('.cms-slash-menu').waitFor();
+    await page.keyboard.type('quote', { delay: 40 });
+    await page.locator('.cms-slash-menu').filter({ hasText: '引言' }).waitFor();
+    await page.keyboard.press('Enter');
+    await delay(250);
+    await page.keyboard.type('Added via plus', { delay: 20 });
+    // The command changed the new block only; the first block is intact.
+    const plusSaved = await until((md) => /end\n\n> Added via plus\n/.test(md));
+    assert(plusSaved.startsWith('Convert **me**'), plusSaved);
+    // "⋮⋮" opens the block menu, which can move the block.
+    await hoverBlock('Added via plus');
+    await page.getByRole('button', { name: '區塊選單' }).click();
+    await menu.waitFor();
+    await menu.getByRole('menuitem', { name: /上移/ }).click();
+    await until(
+      (md) => md.indexOf('> Added via plus') < md.indexOf('Second line')
+    );
+    await hoverBlock('Added via plus');
+    await page.getByRole('button', { name: '區塊選單' }).click();
+    await menu.getByRole('menuitem', { name: /下移/ }).click();
+    await until((md) => /end\n\n> Added via plus\n/.test(md));
+
     // Undo restores the duplicate removal step by step.
     assert.deepEqual(errors, []);
     await mkdir('agent-screenshots', { recursive: true });
@@ -279,7 +309,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: turn into (heading/todo/callout/text/code) with marks and links, ⌘/, inline and block Markdown shortcuts, ⌘D and ⌘⇧↑↓, /子頁面 create and cancel, toggle insert/edit/fold/convert passed.`
+      `${name}: turn into (heading/todo/callout/text/code) with marks and links, ⌘/, inline and block Markdown shortcuts, ⌘D and ⌘⇧↑↓, /子頁面 create and cancel, toggle insert/edit/fold/convert, hover + and ⋮⋮ menu move passed.`
     );
   }
 } catch (error) {
