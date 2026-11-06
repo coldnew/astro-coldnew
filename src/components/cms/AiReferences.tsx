@@ -40,7 +40,13 @@ export function AiReferences({
   const [error, setError] = useState('');
   const search = useRef<HTMLInputElement>(null);
   const pending = useRef<AbortController | null>(null);
-  useEffect(() => () => pending.current?.abort(), []);
+  useEffect(
+    () => () => {
+      pending.current?.abort();
+      onBusy(false);
+    },
+    [onBusy]
+  );
   useEffect(() => {
     if (open) {
       search.current?.focus();
@@ -92,12 +98,12 @@ export function AiReferences({
           ...note,
           path: post.path,
           workspaceId: post.workspaceId,
-          title: String(post.frontmatter.title || note.title),
+          title: String(post.frontmatter.title || post.path),
           revision: post.revision,
           markdown: post.markdown,
         },
       ]);
-      onAdded(String(post.frontmatter.title || note.title));
+      onAdded(String(post.frontmatter.title || post.path));
       onClose();
     } catch (error) {
       if (!controller.signal.aborted)
@@ -175,9 +181,23 @@ export function AiReferences({
               aria-label="搜尋引用筆記"
               disabled={loading}
               onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
                 if (event.key === 'Escape') {
                   event.stopPropagation();
                   onClose();
+                }
+                if (event.key === 'Enter' && candidates[0]) {
+                  event.preventDefault();
+                  void add(candidates[0]);
+                }
+                if (event.key === 'ArrowDown') {
+                  event.preventDefault();
+                  event.currentTarget
+                    .closest('section')
+                    ?.querySelector<HTMLButtonElement>(
+                      'li button:not(:disabled)'
+                    )
+                    ?.focus();
                 }
               }}
             />
@@ -191,7 +211,39 @@ export function AiReferences({
             />
             包含其他工作區
           </label>
-          <ul aria-label="可引用的筆記">
+          <ul
+            aria-label="可引用的筆記"
+            onKeyDown={(event) => {
+              const buttons = Array.from(
+                event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                  'button:not(:disabled)'
+                )
+              );
+              const index = buttons.indexOf(
+                document.activeElement as HTMLButtonElement
+              );
+              if (event.key === 'Escape') {
+                event.stopPropagation();
+                onClose();
+              }
+              if (
+                !buttons.length ||
+                !['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)
+              )
+                return;
+              event.preventDefault();
+              const next =
+                event.key === 'Home'
+                  ? 0
+                  : event.key === 'End'
+                    ? buttons.length - 1
+                    : (index +
+                        (event.key === 'ArrowDown' ? 1 : -1) +
+                        buttons.length) %
+                      buttons.length;
+              buttons[next]?.focus();
+            }}
+          >
             {candidates.map((note) => (
               <li key={note.id}>
                 <button

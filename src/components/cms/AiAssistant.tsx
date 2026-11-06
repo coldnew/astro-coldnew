@@ -336,7 +336,10 @@ export function AiAssistant({
               open={referencePicker}
               query={referenceQuery}
               onQuery={setReferenceQuery}
-              onClose={() => setReferencePicker(false)}
+              onClose={() => {
+                setReferencePicker(false);
+                input.current?.focus();
+              }}
               onBusy={setReferenceLoading}
               onAdded={(title) => {
                 setInstruction((value) =>
