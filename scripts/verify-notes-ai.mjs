@@ -5,7 +5,9 @@ import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { chromium } from 'playwright';
+import { chromium, firefox } from 'playwright';
+
+const browserName = process.env.TEST_BROWSER || 'chromium';
 
 const root = await mkdtemp(path.join(os.tmpdir(), 'notes-ai-browser-'));
 let server, browser;
@@ -13,6 +15,7 @@ const requests = [];
 let slow = false;
 let reply = 'AI 建議草稿\n\n<Component run={danger()} />';
 let canceled = false;
+let failure = false;
 const provider = createServer(async (req, res) => {
   let raw = '';
   for await (const chunk of req) raw += chunk;
@@ -24,6 +27,11 @@ const provider = createServer(async (req, res) => {
     await delay(1000);
   }
   if (!res.destroyed) {
+    if (failure) {
+      res.writeHead(429);
+      res.end('private provider detail');
+      return;
+    }
     res.setHeader('Content-Type', 'application/json');
     res.end(
       JSON.stringify({
@@ -89,9 +97,16 @@ try {
     })
   ).post;
   const read = async () => (await api('page?path=ai.mdx')).post;
-  browser = await chromium.launch();
+  browser = await { chromium, firefox }[browserName].launch();
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1000 },
+  });
+  // Private-network HTTP does not expose randomUUID.
+  await page.addInitScript(() => {
+    Object.defineProperty(Crypto.prototype, 'randomUUID', {
+      value: undefined,
+      configurable: true,
+    });
   });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -143,12 +158,17 @@ try {
     'fixed'
   );
   await page
-    .getByLabel('AI 指令', { exact: true })
-    .fill('保留技術細節與所有網址');
-  await page
     .getByRole('group', { name: '快捷寫作任務' })
     .getByRole('button', { name: '整理文字', exact: true })
     .click();
+  assert(
+    (await page.getByLabel('AI 指令', { exact: true }).inputValue()).includes(
+      '整理'
+    )
+  );
+  await page
+    .getByLabel('AI 指令', { exact: true })
+    .fill('保留技術細節與所有網址');
   await page.getByRole('button', { name: '產生草稿', exact: true }).click();
   await page.getByLabel('建議草稿', { exact: true }).waitFor();
   assert.equal(
@@ -160,8 +180,67 @@ try {
   assert(
     requests.at(-1).body.messages[1].content.includes('保留技術細節與所有網址')
   );
+  // Follow-up carries the previous answer and the fixed source, without writing.
+  await page.getByLabel('建議草稿', { exact: true }).fill('上一版人工修正');
+  reply = '精簡的第二版';
+  await page.getByLabel('AI 指令', { exact: true }).fill('再短一點');
+  await page.getByRole('button', { name: '送出追問', exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[aria-label="建議草稿"]')?.value ===
+      '精簡的第二版'
+  );
+  assert.equal(requests.at(-1).body.messages.length, 4);
+  assert.equal(requests.at(-1).body.messages[2].content, '上一版人工修正');
+  assert.equal(requests.at(-1).body.messages[3].content, '再短一點');
+  assert.equal((await read()).revision, initial.revision);
+  // Cancelling a follow-up keeps the previous draft and excludes unfinished turns.
+  slow = true;
+  const beforeFollowupCancel = requests.length;
+  await page.getByLabel('AI 指令', { exact: true }).fill('這輪不要完成');
+  await page.getByRole('button', { name: '送出追問', exact: true }).click();
+  for (let i = 0; requests.length === beforeFollowupCancel; i++) {
+    if (i > 100) throw new Error('Follow-up did not reach provider');
+    await delay(10);
+  }
+  await page.getByRole('button', { name: '取消產生', exact: true }).click();
+  await delay(1200);
+  assert.equal(
+    await page.getByLabel('建議草稿', { exact: true }).inputValue(),
+    '精簡的第二版'
+  );
+  assert.equal(await page.locator('.notes-ai-conversation li').count(), 4);
+  slow = false;
+  // A failed follow-up preserves the last accepted conversation turn and draft.
+  failure = true;
+  await page.getByLabel('AI 指令', { exact: true }).fill('保留例子');
+  await page.getByRole('button', { name: '送出追問', exact: true }).click();
+  await page.getByText(/AI 服務回應 HTTP 429/).waitFor();
+  assert.equal(
+    await page.getByLabel('建議草稿', { exact: true }).inputValue(),
+    '精簡的第二版'
+  );
+  assert.equal(
+    await page.getByLabel('AI 指令', { exact: true }).inputValue(),
+    '保留例子'
+  );
+  failure = false;
+  reply = '重試完成';
+  await page.getByRole('button', { name: '重試產生', exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[aria-label="建議草稿"]')?.value === '重試完成'
+  );
+  assert.equal(
+    requests.at(-1).body.messages.length,
+    6,
+    'failed turn must not be duplicated'
+  );
+  assert.equal((await read()).revision, initial.revision);
   await page.getByRole('button', { name: '捨棄草稿', exact: true }).click();
   assert.equal((await read()).revision, initial.revision);
+  await page.getByRole('button', { name: '重新開始', exact: true }).click();
+  reply = 'AI 建議草稿\n\n<Component run={danger()} />';
   await page.getByRole('button', { name: '產生草稿', exact: true }).click();
   await page.getByLabel('建議草稿', { exact: true }).waitFor();
 
@@ -205,6 +284,14 @@ try {
       (button) => button.textContent === '加入筆記末尾' && button.disabled
     )
   );
+  assert(
+    await page
+      .getByRole('button', { name: '送出追問', exact: true })
+      .isDisabled()
+  );
+  await page
+    .getByRole('button', { name: '使用最新筆記重新開始', exact: true })
+    .click();
   slow = true;
   const beforeCancel = requests.length;
   await page.getByRole('button', { name: '產生草稿', exact: true }).click();
@@ -280,10 +367,46 @@ try {
   await generate();
   assert(requests.at(-1).body.messages[1].content.includes('selected words'));
   assert(!requests.at(-1).body.messages[1].content.includes('Never send'));
+  await page.locator('.notes-ai-comparison summary').click();
+  assert(
+    (await page.locator('.notes-ai-comparison del').innerText()) ===
+      'selected words'
+  );
+  assert.equal(
+    await page.locator('.notes-ai-panel').getAttribute('data-inline'),
+    'true'
+  );
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await delay(150);
+    assert(
+      await panel.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          r.left >= 0 &&
+          r.right <= innerWidth &&
+          r.top >= 0 &&
+          r.bottom <= innerHeight &&
+          el.scrollWidth <= el.clientWidth
+        );
+      })
+    );
+    assert(
+      await page.getByLabel('AI 指令', { exact: true }).evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= innerHeight;
+      }),
+      'composer must remain visible with a draft'
+    );
+    await page.screenshot({
+      path: `agent-screenshots/ai-proposal-${browserName}-${width}.png`,
+    });
+  }
   await page.getByRole('button', { name: '取代選取文字', exact: true }).click();
   await saved((body) => body.includes('Rewritten selection'));
   assert(
-    (await read()).markdown.includes('Before **Rewritten selection** after.')
+    (await read()).markdown.includes('Before **Rewritten selection** after.'),
+    (await read()).markdown
   );
   assert(
     (await read()).markdown.includes(
@@ -304,6 +427,7 @@ try {
       .getByRole('menuitem', { name: /AI 助手/ })
       .click();
   };
+  // Closing without applying destroys this session and never writes a proposal.
   reply = 'BLOCK INSERTION';
   await openBlockAi(page.locator('[data-element-type="paragraph"]').first());
   await generate();
@@ -331,7 +455,10 @@ try {
   const sibling = page
     .locator('[data-element-type="paragraph"]')
     .filter({ hasText: 'Never send' });
-  await sibling.click();
+  const siblingBox = await sibling.boundingBox();
+  await sibling.click({
+    position: { x: siblingBox.width - 4, y: siblingBox.height / 2 },
+  });
   await page.keyboard.press('End');
   await page.keyboard.type(' changed');
   await page
@@ -352,9 +479,17 @@ try {
       );
     })
   );
-  await page.screenshot({ path: 'agent-screenshots/ai-scoped-mobile.png' });
+  await page.screenshot({
+    path: `agent-screenshots/ai-scoped-mobile-${browserName}.png`,
+  });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.screenshot({ path: 'agent-screenshots/ai-scoped-desktop.png' });
+  await page.screenshot({
+    path: `agent-screenshots/ai-scoped-desktop-${browserName}.png`,
+  });
+  await page.getByRole('button', { name: '關閉 AI 助手', exact: true }).click();
+  await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
+  assert.equal(await page.getByRole('list', { name: '本次對話' }).count(), 0);
+  assert.equal(await page.getByLabel('建議草稿', { exact: true }).count(), 0);
   // Cross-origin writes cannot change settings.
   const forbidden = await fetch(`${origin}/api/workspace/settings`, {
     method: 'POST',
@@ -368,7 +503,7 @@ try {
   assert.equal((await api('publication?path=ai.mdx')).publication, null);
   assert.deepEqual(errors, []);
   console.log(
-    'AI browser: settings, redaction, model request, explicit apply, scoped context/selection replacement/block insertion, undo/redo, stale guard, cancel and mobile passed.'
+    `${browserName} AI browser: multi-turn, failure/retry, isolated session, comparison, inline placement, settings, redaction, model request, explicit apply, scoped context/selection replacement/block insertion, undo/redo, stale guard, cancel and mobile passed.`
   );
 } catch (error) {
   if (browser) {

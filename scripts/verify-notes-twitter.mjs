@@ -325,8 +325,10 @@ try {
     .click();
   await page.locator('.notes-twitter-preview .x-post-card').waitFor();
   assert.equal(
-    await page.getByLabel('寫作任務', { exact: true }).inputValue(),
-    'twitter'
+    await page
+      .getByRole('button', { name: 'X／Twitter 貼文卡', exact: true })
+      .getAttribute('aria-pressed'),
+    'true'
   );
   assert.equal((await read()).markdown, originalSelection);
   assert.equal(requests.filter((r) => r.type === 'model').length, 0);
@@ -379,7 +381,9 @@ try {
   await saved((body) => body === originalSelection);
   const openTwitter = async () => {
     await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
-    await page.getByLabel('寫作任務', { exact: true }).selectOption('twitter');
+    await page
+      .getByRole('button', { name: 'X／Twitter 貼文卡', exact: true })
+      .click();
   };
   await openTwitter();
   const input = page.getByRole('textbox', {
@@ -555,7 +559,9 @@ try {
   assert.equal(await page.locator('[data-knowledge="x-post"]').count(), 2);
   await toc.getByRole('button', { name: 'AI 整理', exact: true }).waitFor();
   await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
-  await page.getByLabel('寫作任務', { exact: true }).selectOption('twitter');
+  await page
+    .getByRole('button', { name: 'X／Twitter 貼文卡', exact: true })
+    .click();
   await page
     .getByRole('textbox', { name: 'X／Twitter 貼文網址', exact: true })
     .fill('https://x.com/fetched_author/status/22');
