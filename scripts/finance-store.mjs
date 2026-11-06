@@ -82,7 +82,7 @@ export async function createFinanceStore(root) {
   try {
     db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;');
     const version = db.prepare('PRAGMA user_version').get().user_version;
-    if (version > 1) fail('財務資料庫版本較新，請更新伺服器', 409);
+    if (version > 2) fail('財務資料庫版本較新，請更新伺服器', 409);
     if (version === 0)
       atomic(() =>
         db.exec(`
@@ -95,6 +95,12 @@ export async function createFinanceStore(root) {
       CREATE TABLE market_sync (workspace TEXT PRIMARY KEY, attemptedAt TEXT NOT NULL, error TEXT, succeededAt TEXT);
       PRAGMA user_version=1;
     `)
+      );
+    if (version < 2)
+      atomic(() =>
+        db.exec(
+          'ALTER TABLE watchlist ADD COLUMN active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)); PRAGMA user_version=2;'
+        )
       );
   } catch (error) {
     db.close();
@@ -239,13 +245,22 @@ export async function createFinanceStore(root) {
       )
       .all(workspace, `${month}-%`);
     for (const row of totals) safe(row.amount);
+    for (const unit of Object.keys(CURRENCIES))
+      for (const kind of ['income', 'expense'])
+        safe(
+          totals
+            .filter((row) => row.currency === unit && row.kind === kind)
+            .reduce((sum, row) => sum + row.amount, 0)
+        );
     return {
       month,
       accounts,
       entries,
       totals,
       watchlist: db
-        .prepare('SELECT * FROM watchlist WHERE workspace=? ORDER BY symbol')
+        .prepare(
+          'SELECT * FROM watchlist WHERE workspace=? AND active=1 ORDER BY symbol'
+        )
         .all(workspace),
       sync:
         db
@@ -281,8 +296,21 @@ export async function createFinanceStore(root) {
   const addSymbol = (workspace, value) => {
     if (typeof value !== 'string' || !/^[0-9][A-Z0-9]{3,5}$/.test(value))
       fail('請輸入四至六位 TWSE 上市代號，例如 2330 或 00400A');
+    if (
+      !db
+        .prepare(
+          'SELECT 1 FROM watchlist WHERE workspace=? AND symbol=? AND active=1'
+        )
+        .get(workspace, value) &&
+      db
+        .prepare(
+          'SELECT count(*) AS count FROM watchlist WHERE workspace=? AND active=1'
+        )
+        .get(workspace).count >= 100
+    )
+      fail('第一版觀察清單最多 100 檔');
     db.prepare(
-      'INSERT OR IGNORE INTO watchlist(workspace,symbol) VALUES(?,?)'
+      'INSERT INTO watchlist(workspace,symbol) VALUES(?,?) ON CONFLICT(workspace,symbol) DO UPDATE SET active=1'
     ).run(workspace, value);
   };
   function saveQuotes(workspace, quotes, error = null) {
@@ -312,6 +340,13 @@ export async function createFinanceStore(root) {
     snapshot,
     exportData,
     addSymbol,
+    removeSymbol(workspace, symbol) {
+      if (typeof symbol !== 'string' || !/^[0-9][A-Z0-9]{3,5}$/.test(symbol))
+        fail('股票代號無效');
+      db.prepare(
+        'UPDATE watchlist SET active=0 WHERE workspace=? AND symbol=?'
+      ).run(workspace, symbol);
+    },
     saveQuotes,
     close: () => db.close(),
     async backup() {

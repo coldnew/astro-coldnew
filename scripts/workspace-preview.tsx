@@ -11,11 +11,14 @@ import { rehypeMermaid } from '../astro/mdx/src/rehype-mermaid';
 import { rehypeShiki } from '../astro/mdx/src/rehype-shiki';
 import { remarkKnowledgeAlerts } from '../astro/mdx/src/remark-knowledge-alerts';
 import { remarkVideoEmbeds } from '../astro/mdx/src/remark-video-embeds';
+import { readFinanceView } from '../src/components/cms/finance-model';
+import { FinanceView } from '../src/components/FinanceView';
+import { parseKnowledge } from '../src/lib/knowledge-syntax';
 import mdxComponents from '../src/mdx-components';
 
 export async function renderWorkspacePreview(
   page: any,
-  { root }: any,
+  { root, finance }: any,
   assets: { css: string[]; script: string }
 ) {
   function workspaceReferences() {
@@ -50,6 +53,30 @@ export async function renderWorkspacePreview(
       });
     };
   }
+  const defaultMonth = new Date()
+    .toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' })
+    .slice(0, 7);
+  const financeSnapshots = new Map<string, any>();
+  if (finance && page.markdown.includes('FinanceView')) {
+    const months = new Set<string>();
+    const collect = (node: any) => {
+      const props = readFinanceView(node);
+      if (props) months.add(props.month || defaultMonth);
+      for (const child of node.children || []) collect(child);
+    };
+    collect(parseKnowledge(page.markdown));
+    for (const month of months)
+      financeSnapshots.set(month, await finance.snapshot(page, month));
+  }
+  const components = {
+    ...mdxComponents,
+    FinanceView: ({ month = defaultMonth, currency = 'TWD' }: any) => (
+      <FinanceView
+        data={financeSnapshots.get(month)}
+        currency={['TWD', 'USD', 'JPY'].includes(currency) ? currency : 'TWD'}
+      />
+    ),
+  };
   const { default: Content } = await evaluate(page.markdown, {
     ...runtime,
     baseUrl: pathToFileURL(path.join(root, page.path)),
@@ -84,7 +111,7 @@ export async function renderWorkspacePreview(
           <main>
             <h1>{page.frontmatter.title}</h1>
             <article className="prose max-w-none">
-              <Content components={mdxComponents} />
+              <Content components={components} />
             </article>
           </main>
           <script type="module" src={assets.script} />

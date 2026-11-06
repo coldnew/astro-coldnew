@@ -1,3 +1,4 @@
+import '../../styles/finance.css';
 import '../../styles/video-embed.css';
 import '../../styles/image-grid.css';
 import { createRoot } from 'react-dom/client';

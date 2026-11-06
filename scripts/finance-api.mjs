@@ -48,7 +48,9 @@ export function createFinanceApi(root, notes, workspaces) {
       if (method === 'POST' && route === '/transaction-state')
         return { entry: finance.setDeleted(workspace, payload) };
       if (method === 'POST' && route === '/watchlist') {
-        finance.addSymbol(workspace, payload.symbol);
+        if (payload.active === false)
+          finance.removeSymbol(workspace, payload.symbol);
+        else finance.addSymbol(workspace, payload.symbol);
         return { ok: true };
       }
       if (method === 'POST' && route === '/sync') {

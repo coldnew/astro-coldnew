@@ -12,6 +12,7 @@ import {
 } from '../../lib/knowledge-syntax';
 import { escapeMdxEsm } from './ai-text';
 import { uniqueId } from './browser-utils';
+import { readFinanceView } from './finance-model';
 import {
   readImage,
   readImageGallery,
@@ -188,6 +189,16 @@ function project(
   allowJsx: boolean,
   definitions: Definitions
 ): { type: string; root: SlateElement } {
+  const finance = allowJsx ? readFinanceView(node) : undefined;
+  if (finance)
+    return {
+      type: 'FinanceView',
+      root: element('finance-view', [{ text: '' }], {
+        nodeType: 'void',
+        source: raw,
+        ...finance,
+      }),
+    };
   const video = allowJsx ? readVideoEmbed(node) : undefined;
   if (video)
     return {
@@ -480,6 +491,8 @@ function printBlock(
 ): string {
   const root = block.value[0] as SlateElement;
   if (!root) throw new Error('Block has no content');
+  if (block.type === 'FinanceView')
+    return String(root.props?.source ?? '<FinanceView />');
   if (block.type === 'VideoEmbed') return writeVideoEmbed(root.props as any);
   if (block.type === 'XPostCard' || block.type === 'XPostGrid')
     return String(root.props?.source ?? '');

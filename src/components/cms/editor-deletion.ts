@@ -11,6 +11,7 @@ export const ATOMIC_BLOCKS = new Set([
   'XPostCard',
   'XPostGrid',
   'VideoEmbed',
+  'FinanceView',
   'Divider',
   'Table',
 ]);

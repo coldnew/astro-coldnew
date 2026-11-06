@@ -9,6 +9,7 @@ import {
   CodeBlockTabsList,
   CodeBlockTabsTrigger,
 } from './components/CodeBlockTabs';
+import { FinanceView } from './components/FinanceView';
 import { ImageGrid, ImageGridItem } from './components/ImageGrid';
 import { Installation } from './components/Installation';
 import { NoteImage } from './components/NoteImage';
@@ -65,6 +66,7 @@ const defaultMdxComponents: MDXComponents = {
   // Custom components
   XPostCard,
   XPostGrid,
+  FinanceView,
   VideoEmbed,
   Card,
   Cards,

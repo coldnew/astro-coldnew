@@ -34,6 +34,7 @@ import {
   clearEditorBlockSelection,
   handleEditorDelete,
 } from './editor-deletion';
+import { KnowledgeFinance } from './FinanceBlock';
 import { ImageBlock } from './ImageBlock';
 import { ImageGallery } from './ImageGallery';
 import { imageProps } from './image-model';
@@ -220,6 +221,7 @@ const PLUGINS = [
   CmsImage,
   KnowledgeXPost,
   KnowledgeXPostGrid,
+  KnowledgeFinance,
   KnowledgeVideo,
   BulletedList.extend({
     elements: { 'bulleted-list': { render: BulletedListItem } },
@@ -241,6 +243,13 @@ const KNOWLEDGE_SNIPPETS: Record<string, string> = {
 };
 
 const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
+  {
+    id: 'FinanceView',
+    title: '財務資料',
+    description: '筆記內的私人收支與股票觀察清單',
+    keywords: ['finance', 'money', '收支', '記帳', '股票'],
+    icon: <Table2 aria-hidden="true" size={18} />,
+  },
   ...Object.keys(KNOWLEDGE_SNIPPETS).map((id) => ({
     id,
     title:
@@ -366,6 +375,7 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
 ];
 
 const OK_SNIPPETS = [
+  { label: '財務資料', value: '<FinanceView />\n' },
   { label: '影片', value: '<VideoEmbed url="" title="YouTube 影片" />\n' },
   {
     label: 'Note',
