@@ -234,7 +234,7 @@ try {
   failure = true;
   await page.getByLabel('AI 指令', { exact: true }).fill('保留例子');
   await page.getByRole('button', { name: '送出追問', exact: true }).click();
-  await page.getByText(/AI 服務回應 HTTP 429/).waitFor();
+  await page.getByText(/AI 服務暫時限制請求（HTTP 429）/).waitFor();
   assert.equal(
     await page.getByLabel('建議草稿', { exact: true }).inputValue(),
     '精簡的第二版'
