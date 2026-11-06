@@ -42,7 +42,10 @@
     "verify:x-grid": "npm run notes:build && node scripts/verify-notes-x-grid.mjs",
     "finance:backup": "node scripts/finance-backup.mjs",
     "finance:verify-backup": "node scripts/finance-backup.mjs --verify",
-    "verify:finance": "npm run notes:build && node scripts/verify-notes-finance.mjs"
+    "verify:finance": "npm run notes:build && node scripts/verify-notes-finance.mjs",
+    "finance:init": "node scripts/finance-index.mjs --init",
+    "finance:check": "node scripts/finance-index.mjs --check",
+    "finance:rebuild": "node scripts/finance-index.mjs --rebuild"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",
