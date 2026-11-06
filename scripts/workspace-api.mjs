@@ -3,6 +3,8 @@ import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
+import { createChatAgent, safeMdx } from './chat-agent.mjs';
+import { createChatStore } from './chat-store.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createFinanceApi } from './finance-api.mjs';
 import { retitleLinks } from './link-titles.mjs';
@@ -197,6 +199,9 @@ export function createWorkspaceApi({
     saveMedia: saveTwitterFile,
   });
   const workspaces = createWorkspaceRegistry(path.dirname(BLOG_DIR));
+  // AI chats are private MDX files next to pages/, never part of the blog.
+  const chats = createChatStore(path.join(path.dirname(BLOG_DIR), 'chats'));
+  const agent = createChatAgent({ complete: ai.complete, notes: store, chats });
   const finance = createFinanceApi(path.dirname(BLOG_DIR), store, workspaces);
   const publications = createPublicationStore(publicationsRoot, {
     notesRoot: BLOG_DIR,
@@ -649,6 +654,108 @@ export function createWorkspaceApi({
           issues,
         });
         return;
+      }
+
+      if (url.pathname === '/api/cms/chats' && req.method === 'GET') {
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(res, 200, { chats: await chats.list() });
+        return;
+      }
+      if (url.pathname === '/api/cms/chats' && req.method === 'POST') {
+        sendJson(res, 201, { chat: await chats.create() });
+        return;
+      }
+      if (url.pathname === '/api/cms/chat' && req.method === 'GET') {
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(res, 200, {
+          chat: await chats.read(url.searchParams.get('id')),
+        });
+        return;
+      }
+      if (url.pathname.startsWith('/api/cms/chat/') && req.method === 'POST') {
+        const payload = JSON.parse((await getRequestBody(req)) || '{}');
+        const action = url.pathname.slice('/api/cms/chat/'.length);
+        if (action === 'rename') {
+          sendJson(res, 200, {
+            chat: await chats.rename(payload.id, payload.title ?? ''),
+          });
+          return;
+        }
+        if (action === 'delete') {
+          await chats.remove(payload.id);
+          sendJson(res, 200, { ok: true });
+          return;
+        }
+        if (action === 'send') {
+          const scope = typeof payload.scope === 'string' ? payload.scope : '';
+          if (scope) await workspaces.require(scope);
+          const controller = new AbortController();
+          const cancel = () => controller.abort();
+          res.on('close', cancel);
+          try {
+            sendJson(res, 200, {
+              chat: await agent.send(
+                payload.id,
+                payload.text,
+                { scope, retry: payload.retry === true },
+                controller.signal
+              ),
+            });
+          } finally {
+            res.off('close', cancel);
+          }
+          return;
+        }
+        if (action === 'dismiss') {
+          sendJson(res, 200, {
+            chat: await agent.settle(payload.id, payload.proposalId, {
+              status: 'dismissed',
+            }),
+          });
+          return;
+        }
+        if (action === 'apply') {
+          const proposal = await agent.proposal(payload.id, payload.proposalId);
+          if (proposal.status !== 'pending')
+            throw new ContentError('這個建議已處理過', 409);
+          let saved;
+          if (proposal.kind === 'append') {
+            const page = (await store.list()).find(
+              (item) => item.id === proposal.pageId && !item.deletedAt
+            );
+            if (!page) throw new ContentError('找不到要補充的筆記', 404);
+            saved = await savePost({
+              path: page.path,
+              revision: page.revision,
+              frontmatter: {},
+              markdown: `${page.markdown.trimEnd()}\n\n${safeMdx(proposal.markdown)}\n`,
+            });
+          } else {
+            const workspaceId =
+              typeof payload.workspaceId === 'string' && payload.workspaceId
+                ? payload.workspaceId
+                : 'personal';
+            // New pages from chat are private like any other new page.
+            saved = await savePost({
+              frontmatter: {
+                title: proposal.title,
+                workspaceId,
+                date: new Date().toISOString().slice(0, 10),
+                published: false,
+              },
+              markdown: `${safeMdx(proposal.markdown)}\n`,
+            });
+          }
+          sendJson(res, 200, {
+            post: saved,
+            chat: await agent.settle(payload.id, payload.proposalId, {
+              status: 'applied',
+              pageId: saved.id,
+              path: saved.path,
+            }),
+          });
+          return;
+        }
       }
 
       if (url.pathname === '/api/cms/posts' && req.method === 'GET') {
