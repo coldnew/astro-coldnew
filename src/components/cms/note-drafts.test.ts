@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import {
+  decideDraft,
+  draftKey,
+  draftSession,
+  memoryDraftStore,
+  type NoteDraft,
+  obsoleteDrafts,
+} from './note-drafts';
+
+const draft = (patch: Partial<NoteDraft>): NoteDraft => ({
+  key: draftKey(patch.page ?? 'p1', patch.session ?? 's1'),
+  page: 'p1',
+  session: 's1',
+  workspaceId: 'w',
+  path: 'w/a.mdx',
+  baseRevision: 'r1',
+  markdown: 'edited',
+  form: { title: 'A' },
+  updatedAt: '2026-11-06T01:00:00Z',
+  ...patch,
+});
+const page = {
+  id: 'p1',
+  revision: 'r1',
+  markdown: 'saved',
+  form: { title: 'A' },
+};
+
+describe('decideDraft', () => {
+  it('restores silently only for the same tab and server version', () => {
+    expect(decideDraft([draft({})], page, 's1')).toMatchObject({
+      action: 'restore',
+    });
+    expect(decideDraft([draft({})], page, 'other-tab')).toMatchObject({
+      action: 'offer',
+      stale: false,
+    });
+    expect(
+      decideDraft([draft({ baseRevision: 'r0' })], page, 's1')
+    ).toMatchObject({ action: 'offer', stale: true });
+  });
+
+  it('ignores drafts identical to the saved page and other pages', () => {
+    expect(decideDraft([draft({ markdown: 'saved' })], page, 's1')).toEqual({
+      action: 'none',
+    });
+    expect(decideDraft([draft({ page: 'p2' })], page, 's1')).toEqual({
+      action: 'none',
+    });
+  });
+
+  it('prefers this tab, otherwise the newest, and counts the rest', () => {
+    const drafts = [
+      draft({ session: 'a', updatedAt: '2026-11-06T01:00:00Z' }),
+      draft({ session: 'b', updatedAt: '2026-11-06T03:00:00Z' }),
+    ];
+    expect(decideDraft(drafts, page, 'x')).toMatchObject({
+      action: 'offer',
+      draft: { session: 'b' },
+      others: 1,
+    });
+    expect(decideDraft(drafts, page, 'a')).toMatchObject({
+      action: 'restore',
+      draft: { session: 'a' },
+    });
+  });
+
+  it('finds drafts already covered by a save', () => {
+    const drafts = [draft({ markdown: 'saved' }), draft({ session: 's2' })];
+    expect(obsoleteDrafts(drafts, page).map((d) => d.session)).toEqual(['s1']);
+  });
+});
+
+describe('storage helpers', () => {
+  it('keeps one draft per page and session', async () => {
+    const store = memoryDraftStore();
+    await store.put(draft({ markdown: 'one' }));
+    await store.put(draft({ markdown: 'two' }));
+    await store.put(draft({ session: 's2' }));
+    expect((await store.list()).map((d) => [d.session, d.markdown])).toEqual([
+      ['s1', 'two'],
+      ['s2', 'edited'],
+    ]);
+    await store.delete(draftKey('p1', 's1'));
+    expect(await store.list()).toHaveLength(1);
+  });
+
+  it('reuses a tab session and survives blocked storage', () => {
+    const values = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => void values.set(key, value),
+    };
+    expect(draftSession(storage)).toBe(draftSession(storage));
+    const blocked = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {},
+    };
+    expect(draftSession(blocked)).toMatch(/volatile$/);
+  });
+});

@@ -1,0 +1,152 @@
+/**
+ * Unsaved note drafts kept on this device until the server confirms a save.
+ * One record per page per tab session, so two tabs never overwrite each other.
+ */
+export type NoteDraft = {
+  key: string;
+  /** Stable page ID, or `new:<id>` for a note that was never saved. */
+  page: string;
+  session: string;
+  workspaceId: string;
+  path: string;
+  /** Server revision the edits started from; undefined for new notes. */
+  baseRevision?: string;
+  markdown: string;
+  form: Record<string, unknown>;
+  updatedAt: string;
+};
+
+export type DraftStore = {
+  put(draft: NoteDraft): Promise<void>;
+  delete(key: string): Promise<void>;
+  list(): Promise<NoteDraft[]>;
+};
+
+export const draftKey = (page: string, session: string) => `${page}|${session}`;
+
+/** Per-tab session ID; survives reloads of the same tab, not new tabs. */
+export function draftSession(storage: Pick<Storage, 'getItem' | 'setItem'>) {
+  try {
+    const existing = storage.getItem('notes-draft-session');
+    if (existing) return existing;
+    const created = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    storage.setItem('notes-draft-session', created);
+    return created;
+  } catch {
+    return `${Date.now().toString(36)}-volatile`;
+  }
+}
+
+export type DraftDecision =
+  | { action: 'none' }
+  /** Same tab, same server version: restore silently, as a reload would expect. */
+  | { action: 'restore'; draft: NoteDraft }
+  /** Ask first; `stale` means the server changed after the draft began. */
+  | { action: 'offer'; draft: NoteDraft; stale: boolean; others: number };
+
+const sameContent = (
+  draft: NoteDraft,
+  page: { markdown: string; form: Record<string, unknown> }
+) =>
+  draft.markdown === page.markdown &&
+  JSON.stringify(draft.form) === JSON.stringify(page.form);
+
+export function decideDraft(
+  drafts: NoteDraft[],
+  page: {
+    id: string;
+    revision: string;
+    markdown: string;
+    form: Record<string, unknown>;
+  },
+  session: string
+): DraftDecision {
+  const relevant = drafts
+    .filter((draft) => draft.page === page.id && !sameContent(draft, page))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  if (!relevant.length) return { action: 'none' };
+  const own = relevant.find((draft) => draft.session === session);
+  if (own && own.baseRevision === page.revision)
+    return { action: 'restore', draft: own };
+  const draft = own ?? relevant[0];
+  return {
+    action: 'offer',
+    draft,
+    stale: draft.baseRevision !== page.revision,
+    others: relevant.length - 1,
+  };
+}
+
+/** Drafts already saved with identical content can be dropped. */
+export function obsoleteDrafts(
+  drafts: NoteDraft[],
+  page: { id: string; markdown: string; form: Record<string, unknown> }
+) {
+  return drafts.filter(
+    (draft) => draft.page === page.id && sameContent(draft, page)
+  );
+}
+
+export function memoryDraftStore(): DraftStore {
+  const items = new Map<string, NoteDraft>();
+  return {
+    async put(draft) {
+      items.set(draft.key, structuredClone(draft));
+    },
+    async delete(key) {
+      items.delete(key);
+    },
+    async list() {
+      return [...items.values()].map((draft) => structuredClone(draft));
+    },
+  };
+}
+
+/** IndexedDB store; falls back to memory when the browser refuses storage. */
+export function browserDraftStore(): DraftStore {
+  if (typeof indexedDB === 'undefined') return memoryDraftStore();
+  let opened: Promise<IDBDatabase> | undefined;
+  const database = () => {
+    opened ??= new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('notes-drafts', 1);
+      request.onupgradeneeded = () =>
+        request.result.createObjectStore('drafts', { keyPath: 'key' });
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    return opened;
+  };
+  const run = async <T>(
+    mode: IDBTransactionMode,
+    action: (store: IDBObjectStore) => IDBRequest<T>
+  ) => {
+    const db = await database();
+    return new Promise<T>((resolve, reject) => {
+      const transaction = db.transaction('drafts', mode);
+      const request = action(transaction.objectStore('drafts'));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  };
+  const fallback = memoryDraftStore();
+  return {
+    async put(draft) {
+      await run('readwrite', (store) => store.put(draft)).catch(() =>
+        fallback.put(draft)
+      );
+    },
+    async delete(key) {
+      await Promise.all([
+        run('readwrite', (store) => store.delete(key)).catch(() => {}),
+        fallback.delete(key),
+      ]);
+    },
+    async list() {
+      const stored = await run<NoteDraft[]>('readonly', (store) =>
+        store.getAll()
+      ).catch(() => []);
+      return [...stored, ...(await fallback.list())];
+    },
+  };
+}
