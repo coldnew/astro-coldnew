@@ -3,6 +3,8 @@ import {
   ExternalLink,
   FilePlus,
   Home,
+  Link2,
+  Link2Off,
   Settings,
   TextSelect,
   Trash2,
@@ -10,6 +12,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { copyText } from './browser-utils';
+import { EDIT_LINK_EVENT, type LinkRequest } from './EditorContextMenu';
 import { type SourceEditorHandle, sourceEditorFor } from './source-editor';
 
 type TextControl = HTMLInputElement | HTMLTextAreaElement | SourceEditorHandle;
@@ -21,6 +24,8 @@ type Menu = {
   start?: number;
   end?: number;
   href?: string;
+  /** A link inside the visual editor, which can be edited in place. */
+  editorLink?: HTMLAnchorElement;
   pagePath?: string;
   value?: string;
   pageUrl: string;
@@ -88,6 +93,12 @@ export function WorkspaceContextMenu({
           : ''
         : (window.getSelection()?.toString() ?? '');
       const href = target.closest('a')?.href;
+      const anchor = target.closest('a');
+      const editorLink = anchor?.closest(
+        '.yoopta-editor [data-yoopta-block-id]'
+      )
+        ? anchor
+        : undefined;
       const pagePath =
         target.closest<HTMLElement>('[data-page-path]')?.dataset.pagePath;
       setError('');
@@ -99,6 +110,7 @@ export function WorkspaceContextMenu({
         start,
         end,
         href,
+        editorLink,
         pagePath,
         value: input?.value,
         pageUrl: location.href,
@@ -374,6 +386,45 @@ export function WorkspaceContextMenu({
                   <Copy size={16} />
                   複製連結網址
                 </button>
+                {menu.editorLink && (
+                  <>
+                    <button
+                      role="menuitem"
+                      type="button"
+                      onClick={() => {
+                        const anchor = menu.editorLink;
+                        close();
+                        window.dispatchEvent(
+                          new CustomEvent<LinkRequest>(EDIT_LINK_EVENT, {
+                            detail: { anchor: anchor as HTMLAnchorElement },
+                          })
+                        );
+                      }}
+                    >
+                      <Link2 size={16} />
+                      編輯連結…
+                    </button>
+                    <button
+                      role="menuitem"
+                      type="button"
+                      onClick={() => {
+                        const anchor = menu.editorLink;
+                        close();
+                        window.dispatchEvent(
+                          new CustomEvent<LinkRequest>(EDIT_LINK_EVENT, {
+                            detail: {
+                              anchor: anchor as HTMLAnchorElement,
+                              remove: true,
+                            },
+                          })
+                        );
+                      }}
+                    >
+                      <Link2Off size={16} />
+                      移除連結
+                    </button>
+                  </>
+                )}
                 {/^(https?:)/.test(menu.href) && (
                   <button
                     role="menuitem"

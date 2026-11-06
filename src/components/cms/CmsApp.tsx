@@ -29,7 +29,7 @@ import { withBlockHistory } from './block-history';
 import { uniqueId } from './browser-utils';
 import { DocumentOutline } from './DocumentOutline';
 import { EditableLink } from './EditableLink';
-import { EditorContextMenu } from './EditorContextMenu';
+import { EDIT_LINK_EVENT, EditorContextMenu } from './EditorContextMenu';
 import {
   beginEditorTextDrag,
   clearEditorBlockSelection,
@@ -77,6 +77,12 @@ import { QuickSwitcher } from './QuickSwitcher';
 import { breadcrumb, searchPages } from './quick-search';
 import { ServerSettings } from './ServerSettings';
 import type { SourceEditorHandle } from './source-editor';
+import {
+  isMarkActive,
+  linkInRange,
+  type Mark,
+  toggleMark,
+} from './text-format';
 import { KnowledgeVideo } from './VideoBlock';
 import { WorkspaceContextMenu } from './WorkspaceContextMenu';
 import { KnowledgeXPost, KnowledgeXPostGrid } from './XPostBlock';
@@ -84,8 +90,10 @@ import { writeXPostCard, type XPostSnapshot } from './x-post-model';
 import '@yoopta/themes-shadcn/variables.css';
 import { FloatingToolbar } from '@yoopta/ui';
 import {
+  Bold as BoldIcon,
   CheckSquare,
   ChevronDown,
+  Code,
   Code2,
   ExternalLink,
   FileCode2,
@@ -96,6 +104,8 @@ import {
   Heading3,
   Home,
   ImageIcon,
+  Italic as ItalicIcon,
+  Link2,
   List,
   ListOrdered,
   MessageSquare,
@@ -108,6 +118,7 @@ import {
   Search,
   SquarePen,
   Star,
+  Strikethrough,
   Table2,
   Trash2,
   Type,
@@ -119,6 +130,7 @@ import {
   type ClipboardEvent,
   type DragEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -2051,6 +2063,22 @@ export function CmsApp() {
     });
   };
 
+  /** The non-empty text selection inside one block, as a Slate range. */
+  const selectedTextRange = () => {
+    const anchor = window.getSelection()?.anchorNode;
+    const blockId = (
+      anchor instanceof Element ? anchor : anchor?.parentElement
+    )?.closest<HTMLElement>('[data-yoopta-block-id]')?.dataset.yooptaBlockId;
+    const slate = blockId ? editor.blockEditorsMap[blockId] : undefined;
+    const range = slate?.selection;
+    if (!slate || !range || SlateRange.isCollapsed(range)) return null;
+    return { slate, range };
+  };
+  const toggleSelectionMark = (mark: Mark) => {
+    const current = selectedTextRange();
+    if (current) toggleMark(current.slate, current.range, mark);
+  };
+
   const handleYooptaKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (handleEditorDelete(event, editor)) return;
     if (event.key === 'Escape' && editor.path.selected?.length) {
@@ -3763,6 +3791,7 @@ export function CmsApp() {
                     <EditorContextMenu
                       key={`${selectedPath}:${mode}`}
                       editor={editor}
+                      pages={sourcePageLinks}
                       onAi={openScopedAi}
                       getBlockSource={(id) => {
                         const block = editor.getEditorValue()[id];
@@ -3801,14 +3830,89 @@ export function CmsApp() {
                         }}
                       >
                         <FloatingToolbar>
-                          <FloatingToolbar.Content>
-                            <FloatingToolbar.Button
-                              onClick={openSelectionAi}
-                              aria-label="AI 處理選取文字"
-                            >
-                              ✦ AI 助手
-                            </FloatingToolbar.Button>
-                          </FloatingToolbar.Content>
+                          {() => {
+                            const current = selectedTextRange();
+                            const on = (mark: Mark) =>
+                              Boolean(
+                                current &&
+                                  isMarkActive(
+                                    current.slate,
+                                    current.range,
+                                    mark
+                                  )
+                              );
+                            return (
+                              <FloatingToolbar.Content
+                                className="cms-format-toolbar"
+                                onMouseDown={(event: MouseEvent) =>
+                                  event.preventDefault()
+                                }
+                              >
+                                <FloatingToolbar.Group>
+                                  {(
+                                    [
+                                      [
+                                        'bold',
+                                        '粗體',
+                                        <BoldIcon key="b" size={15} />,
+                                      ],
+                                      [
+                                        'italic',
+                                        '斜體',
+                                        <ItalicIcon key="i" size={15} />,
+                                      ],
+                                      [
+                                        'strike',
+                                        '刪除線',
+                                        <Strikethrough key="s" size={15} />,
+                                      ],
+                                      [
+                                        'code',
+                                        '行內程式碼',
+                                        <Code key="c" size={15} />,
+                                      ],
+                                    ] as [Mark, string, ReactNode][]
+                                  ).map(([mark, label, icon]) => (
+                                    <FloatingToolbar.Button
+                                      key={mark}
+                                      active={on(mark)}
+                                      aria-label={label}
+                                      aria-pressed={on(mark)}
+                                      title={label}
+                                      onClick={() => toggleSelectionMark(mark)}
+                                    >
+                                      {icon}
+                                    </FloatingToolbar.Button>
+                                  ))}
+                                  <FloatingToolbar.Button
+                                    active={Boolean(
+                                      current &&
+                                        linkInRange(
+                                          current.slate,
+                                          current.range
+                                        )
+                                    )}
+                                    aria-label="設定連結"
+                                    title="連結（⌘K）"
+                                    onClick={() =>
+                                      window.dispatchEvent(
+                                        new Event(EDIT_LINK_EVENT)
+                                      )
+                                    }
+                                  >
+                                    <Link2 size={15} />
+                                  </FloatingToolbar.Button>
+                                </FloatingToolbar.Group>
+                                <FloatingToolbar.Separator />
+                                <FloatingToolbar.Button
+                                  onClick={openSelectionAi}
+                                  aria-label="AI 處理選取文字"
+                                >
+                                  ✦ AI 助手
+                                </FloatingToolbar.Button>
+                              </FloatingToolbar.Content>
+                            );
+                          }}
                         </FloatingToolbar>
                         <BlockDeletionControls />
                       </YooptaEditor>

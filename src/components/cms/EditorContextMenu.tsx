@@ -1,10 +1,18 @@
 import type { YooEditor } from '@yoopta/editor';
 import {
+  Bold,
+  Code,
   Copy,
   CopyPlus,
   CornerDownLeft,
+  FileText,
+  Italic,
+  Link2,
+  Link2Off,
   Redo2,
+  RemoveFormatting,
   Sparkles,
+  Strikethrough,
   Trash2,
   Undo2,
 } from 'lucide-react';
@@ -18,13 +26,46 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  type BaseEditor,
   Editor as SlateEditor,
   type Range as SlateRange,
   Transforms as SlateTransforms,
 } from 'slate';
+import { ReactEditor } from 'slate-react';
 import { captureBlockRange } from './ai-scope';
 import { copyText } from './browser-utils';
 import { deleteEditorBlocks, deleteEditorImage } from './editor-deletion';
+import {
+  clearMarks,
+  isMarkActive,
+  linkInRange,
+  type Mark,
+  normalizeLinkTarget,
+  removeLink,
+  setLink,
+  toggleMark,
+} from './text-format';
+
+const MAC =
+  typeof navigator !== 'undefined' &&
+  /Mac|iPhone|iPad/.test(navigator.platform);
+const MOD = MAC ? '⌘' : 'Ctrl+';
+const SHIFT = MAC ? '⇧' : 'Shift+';
+// Yoopta's marks plugin already binds these shortcuts; the menu only lists them.
+const MARK_ITEMS: [Mark, string, string, typeof Bold][] = [
+  ['bold', '粗體', `${MOD}B`, Bold],
+  ['italic', '斜體', `${MOD}I`, Italic],
+  ['strike', '刪除線', `${MOD}${SHIFT}S`, Strikethrough],
+  ['code', '行內程式碼', `${MOD}E`, Code],
+];
+const normalized = (value: string) => value.normalize('NFKC').toLowerCase();
+type LinkPage = { id: string; title: string; detail?: string };
+/**
+ * Ask the editor menu to edit a link: the current text selection, or a
+ * rendered link element (`detail.anchor`), optionally removing it instead.
+ */
+export const EDIT_LINK_EVENT = 'cms:edit-link';
+export type LinkRequest = { anchor: HTMLAnchorElement; remove?: boolean };
 
 type Menu = {
   x: number;
@@ -33,15 +74,19 @@ type Menu = {
   selectedText: string;
   range?: SlateRange;
   imageId?: string;
+  /** Showing the link editor instead of the action list. */
+  link?: boolean;
 };
 export function EditorContextMenu({
   editor,
   children,
   getBlockSource,
   onAi,
+  pages = [],
 }: {
   editor: YooEditor;
   children: ReactNode;
+  pages?: LinkPage[];
   getBlockSource: (id: string) => string;
   onAi: (scope: {
     blockId: string;
@@ -52,6 +97,8 @@ export function EditorContextMenu({
   const [menu, setMenu] = useState<Menu | null>(null);
   const [position, setPosition] = useState({ left: 0, top: 0 });
   const [error, setError] = useState('');
+  const [linkInput, setLinkInput] = useState('');
+  const [linkChoice, setLinkChoice] = useState(0);
   const panel = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const previousSelection = useRef<Range | null>(null);
@@ -81,8 +128,9 @@ export function EditorContextMenu({
       left: Math.max(8, Math.min(menu.x, innerWidth - rect.width - 8)),
       top: Math.max(8, Math.min(menu.y, innerHeight - rect.height - 8)),
     });
+    // The link editor starts in its field; the action list on its first item.
     panel.current
-      .querySelector<HTMLButtonElement>('button:not(:disabled)')
+      .querySelector<HTMLElement>('input, button:not(:disabled)')
       ?.focus({ preventScroll: true });
   }, [menu]);
   useEffect(() => {
@@ -100,7 +148,7 @@ export function EditorContextMenu({
       window.removeEventListener('resize', resize);
     };
   }, [menu]);
-  const open = (target: Element, x: number, y: number) => {
+  const open = (target: Element, x: number, y: number, link = false) => {
     if (target.closest('input, textarea, select, a, [role="dialog"]'))
       return false;
     const block = target.closest<HTMLElement>('[data-yoopta-block-id]');
@@ -123,18 +171,129 @@ export function EditorContextMenu({
         ? selection.toString()
         : '';
     setError('');
+    const range = captureBlockRange(editor, blockId, selectedText);
+    const slate = editor.blockEditorsMap[blockId];
+    setLinkInput(slate && range ? (linkInRange(slate, range)?.url ?? '') : '');
+    setLinkChoice(0);
     setMenu({
       x,
       y,
       blockId,
       selectedText,
-      range: captureBlockRange(editor, blockId, selectedText),
+      range,
       imageId: target.closest<HTMLElement>('[data-image-id]')?.dataset.imageId,
+      link: link && Boolean(range && selectedText),
     });
     return true;
   };
-  const run = (action: () => void | Promise<void>) => {
-    close();
+  /** Opens at the current text selection, e.g. from ⌘K or the toolbar. */
+  const openAtSelection = (link: boolean) => {
+    const selection = window.getSelection();
+    if (!selection?.rangeCount || selection.isCollapsed) return false;
+    const node = selection.anchorNode;
+    const target = node instanceof Element ? node : node?.parentElement;
+    if (!target) return false;
+    const rect = selection.getRangeAt(0).getBoundingClientRect();
+    return open(target, rect.left, rect.bottom + 6, link);
+  };
+  const openAtSelectionRef = useRef(openAtSelection);
+  openAtSelectionRef.current = openAtSelection;
+  /** Selects a whole rendered link so it can be edited or unlinked. */
+  const openForLink = (anchor: HTMLAnchorElement, remove: boolean) => {
+    const block = anchor.closest<HTMLElement>('[data-yoopta-block-id]');
+    const blockId = block?.dataset.yooptaBlockId;
+    const slate = blockId ? editor.blockEditorsMap[blockId] : undefined;
+    if (!block || !blockId || !slate) return;
+    const path = ReactEditor.findPath(
+      slate as ReactEditor,
+      ReactEditor.toSlateNode(slate as ReactEditor, anchor)
+    );
+    const range = SlateEditor.range(slate, path);
+    if (remove) {
+      removeLink(slate, range);
+      return;
+    }
+    SlateTransforms.select(slate, range);
+    const rect = anchor.getBoundingClientRect();
+    previousFocus.current = block.querySelector<HTMLElement>(
+      '[contenteditable="true"]'
+    );
+    previousSelection.current = null;
+    setError('');
+    setLinkInput(linkInRange(slate, range)?.url ?? '');
+    setLinkChoice(0);
+    setMenu({
+      x: rect.left,
+      y: rect.bottom + 6,
+      blockId,
+      selectedText: SlateEditor.string(slate, range),
+      range,
+      link: true,
+    });
+  };
+  const openForLinkRef = useRef(openForLink);
+  openForLinkRef.current = openForLink;
+  useEffect(() => {
+    const edit = (event: Event) => {
+      const detail = (event as CustomEvent<LinkRequest | undefined>).detail;
+      if (detail?.anchor)
+        try {
+          openForLinkRef.current(detail.anchor, Boolean(detail.remove));
+        } catch {
+          setError('找不到這個連結，請重新選取文字。');
+        }
+      else openAtSelectionRef.current(true);
+    };
+    window.addEventListener(EDIT_LINK_EVENT, edit);
+    return () => window.removeEventListener(EDIT_LINK_EVENT, edit);
+  }, []);
+  /** Applies a Slate edit to the remembered selection and keeps it selected. */
+  const format = (change: (slate: BaseEditor, range: SlateRange) => void) => {
+    if (!menu?.range) return;
+    const slate = editor.blockEditorsMap[menu.blockId];
+    if (!slate || SlateEditor.string(slate, menu.range) !== menu.selectedText)
+      throw new Error('Selection changed');
+    const ref = SlateEditor.rangeRef(slate, menu.range, { affinity: 'inward' });
+    change(slate, menu.range);
+    const after = ref.unref();
+    if (!after) return;
+    try {
+      ReactEditor.focus(slate as ReactEditor);
+    } catch {
+      /* The block may have been re-rendered; the edit itself is applied. */
+    }
+    SlateTransforms.select(slate, after);
+    // Firefox can drop the DOM selection while the edited leaves re-render.
+    const reselect = () => {
+      const selection = window.getSelection();
+      if (selection && !selection.isCollapsed) return;
+      try {
+        ReactEditor.focus(slate as ReactEditor);
+        const dom = ReactEditor.toDOMRange(slate as ReactEditor, after);
+        selection?.removeAllRanges();
+        selection?.addRange(dom);
+      } catch {
+        /* Text changed again; keep the editor's own selection. */
+      }
+    };
+    requestAnimationFrame(reselect);
+    window.setTimeout(reselect, 80);
+  };
+  const applyLink = (url: string) =>
+    run(
+      () =>
+        format((slate, range) =>
+          setLink(slate, range, url, (href) =>
+            editor.y.inline('link', {
+              props: { url: href, nodeType: 'inline' },
+              children: [],
+            })
+          )
+        ),
+      false
+    );
+  const run = (action: () => void | Promise<void>, restore = true) => {
+    close(restore);
     Promise.resolve()
       .then(action)
       .catch(() =>
@@ -194,6 +353,19 @@ export function EditorContextMenu({
         }
       }}
       onKeyDown={(event) => {
+        if (
+          (event.metaKey || event.ctrlKey) &&
+          !event.altKey &&
+          !event.shiftKey &&
+          event.key.toLowerCase() === 'k' &&
+          !window.getSelection()?.isCollapsed
+        ) {
+          if (openAtSelection(true)) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+          return;
+        }
         if (
           (event.shiftKey && event.key === 'F10') ||
           event.key === 'ContextMenu'
@@ -255,140 +427,364 @@ export function EditorContextMenu({
               }
             }}
           >
-            <div className="cms-context-label">區塊操作</div>
-            {menu.selectedText && (
-              <button
-                role="menuitem"
-                type="button"
-                onClick={() => run(() => copyText(menu.selectedText))}
-              >
-                <Copy size={16} />
-                複製選取文字
-              </button>
-            )}
-            <button
-              role="menuitem"
-              type="button"
-              onClick={() => run(() => copyText(getBlockSource(menu.blockId)))}
-            >
-              <Copy size={16} />
-              複製區塊原始碼
-            </button>
-            <button
-              role="menuitem"
-              type="button"
-              onClick={() =>
-                run(() => {
-                  editor.duplicateBlock({ blockId: menu.blockId });
-                })
-              }
-            >
-              <CopyPlus size={16} />
-              複製區塊
-            </button>
-            <button
-              role="menuitem"
-              type="button"
-              onClick={() =>
-                run(() => {
-                  const block = editor.getEditorValue()[menu.blockId];
-                  if (block)
-                    editor.insertBlock('Paragraph', {
-                      at: block.meta.order + 1,
-                      focus: true,
-                    });
-                })
-              }
-            >
-              <CornerDownLeft size={16} />
-              在下方新增文字
-            </button>
-            <button
-              role="menuitem"
-              type="button"
-              onClick={() => run(() => onAi(menu))}
-            >
-              <Sparkles size={16} />
-              AI 助手<span>{menu.selectedText ? '選取文字' : '目前區塊'}</span>
-            </button>
-            <div className="cms-context-separator" aria-hidden="true" />
-            <button
-              role="menuitem"
-              type="button"
-              disabled={!editor.historyStack.undos.length}
-              onClick={() => run(() => editor.undo())}
-            >
-              <Undo2 size={16} />
-              撤銷
-            </button>
-            <button
-              role="menuitem"
-              type="button"
-              disabled={!editor.historyStack.redos.length}
-              onClick={() => run(() => editor.redo())}
-            >
-              <Redo2 size={16} />
-              重做
-            </button>
-            <div className="cms-context-separator" aria-hidden="true" />
-            {menu.range && menu.selectedText && (
-              <button
-                role="menuitem"
-                type="button"
-                onClick={() =>
-                  run(() => {
-                    const slate = editor.blockEditorsMap[menu.blockId];
-                    if (
-                      !slate ||
-                      !menu.range ||
-                      SlateEditor.string(slate, menu.range) !==
-                        menu.selectedText
+            {menu.link && menu.range ? (
+              <LinkEditor
+                input={linkInput}
+                choice={linkChoice}
+                pages={pages}
+                hasLink={Boolean(
+                  editor.blockEditorsMap[menu.blockId] &&
+                    linkInRange(
+                      editor.blockEditorsMap[menu.blockId],
+                      menu.range
                     )
-                      throw new Error('Selection changed');
-                    SlateTransforms.delete(slate, { at: menu.range });
-                  })
+                )}
+                onInput={(value) => {
+                  setLinkInput(value);
+                  setLinkChoice(0);
+                }}
+                onChoice={setLinkChoice}
+                onApply={applyLink}
+                onRemove={() =>
+                  run(
+                    () => format((slate, range) => removeLink(slate, range)),
+                    false
+                  )
                 }
-              >
-                刪除選取文字
-              </button>
-            )}
-            {menu.imageId &&
-              editor.getEditorValue()[menu.blockId]?.type ===
-                'ImageGallery' && (
+                onCancel={() => close()}
+              />
+            ) : (
+              <>
+                {menu.range && menu.selectedText && (
+                  <>
+                    <div className="cms-context-label">文字格式</div>
+                    <div
+                      className="cms-context-format"
+                      role="group"
+                      aria-label="文字格式"
+                    >
+                      {MARK_ITEMS.map(([mark, label, keys, Icon]) => {
+                        const slate = editor.blockEditorsMap[menu.blockId];
+                        const active = Boolean(
+                          slate &&
+                            menu.range &&
+                            isMarkActive(slate, menu.range, mark)
+                        );
+                        return (
+                          <button
+                            key={mark}
+                            type="button"
+                            role="menuitemcheckbox"
+                            aria-checked={active}
+                            aria-label={label}
+                            title={`${label}（${keys}）`}
+                            onClick={() =>
+                              run(
+                                () =>
+                                  format((slate, range) =>
+                                    toggleMark(slate, range, mark)
+                                  ),
+                                false
+                              )
+                            }
+                          >
+                            <Icon size={16} aria-hidden="true" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <button
+                      role="menuitem"
+                      type="button"
+                      onClick={() => {
+                        setLinkChoice(0);
+                        setMenu({ ...menu, link: true });
+                      }}
+                    >
+                      <Link2 size={16} />
+                      {linkInput ? '編輯連結…' : '連結…'}
+                      <kbd>{MOD}K</kbd>
+                    </button>
+                    {linkInput && (
+                      <button
+                        role="menuitem"
+                        type="button"
+                        onClick={() =>
+                          run(
+                            () =>
+                              format((slate, range) =>
+                                removeLink(slate, range)
+                              ),
+                            false
+                          )
+                        }
+                      >
+                        <Link2Off size={16} />
+                        移除連結
+                      </button>
+                    )}
+                    <button
+                      role="menuitem"
+                      type="button"
+                      onClick={() =>
+                        run(
+                          () =>
+                            format((slate, range) => clearMarks(slate, range)),
+                          false
+                        )
+                      }
+                    >
+                      <RemoveFormatting size={16} />
+                      清除格式
+                    </button>
+                    <div className="cms-context-separator" aria-hidden="true" />
+                  </>
+                )}
+                <div className="cms-context-label">區塊操作</div>
+                {menu.selectedText && (
+                  <button
+                    role="menuitem"
+                    type="button"
+                    onClick={() => run(() => copyText(menu.selectedText))}
+                  >
+                    <Copy size={16} />
+                    複製選取文字
+                  </button>
+                )}
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={() =>
+                    run(() => copyText(getBlockSource(menu.blockId)))
+                  }
+                >
+                  <Copy size={16} />
+                  複製區塊原始碼
+                </button>
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={() =>
+                    run(() => {
+                      editor.duplicateBlock({ blockId: menu.blockId });
+                    })
+                  }
+                >
+                  <CopyPlus size={16} />
+                  複製區塊
+                </button>
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={() =>
+                    run(() => {
+                      const block = editor.getEditorValue()[menu.blockId];
+                      if (block)
+                        editor.insertBlock('Paragraph', {
+                          at: block.meta.order + 1,
+                          focus: true,
+                        });
+                    })
+                  }
+                >
+                  <CornerDownLeft size={16} />
+                  在下方新增文字
+                </button>
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={() => run(() => onAi(menu))}
+                >
+                  <Sparkles size={16} />
+                  AI 助手
+                  <span>{menu.selectedText ? '選取文字' : '目前區塊'}</span>
+                </button>
+                <div className="cms-context-separator" aria-hidden="true" />
+                <button
+                  role="menuitem"
+                  type="button"
+                  disabled={!editor.historyStack.undos.length}
+                  onClick={() => run(() => editor.undo())}
+                >
+                  <Undo2 size={16} />
+                  撤銷
+                </button>
+                <button
+                  role="menuitem"
+                  type="button"
+                  disabled={!editor.historyStack.redos.length}
+                  onClick={() => run(() => editor.redo())}
+                >
+                  <Redo2 size={16} />
+                  重做
+                </button>
+                <div className="cms-context-separator" aria-hidden="true" />
+                {menu.range && menu.selectedText && (
+                  <button
+                    role="menuitem"
+                    type="button"
+                    onClick={() =>
+                      run(() => {
+                        const slate = editor.blockEditorsMap[menu.blockId];
+                        if (
+                          !slate ||
+                          !menu.range ||
+                          SlateEditor.string(slate, menu.range) !==
+                            menu.selectedText
+                        )
+                          throw new Error('Selection changed');
+                        SlateTransforms.delete(slate, { at: menu.range });
+                      })
+                    }
+                  >
+                    刪除選取文字
+                  </button>
+                )}
+                {menu.imageId &&
+                  editor.getEditorValue()[menu.blockId]?.type ===
+                    'ImageGallery' && (
+                    <button
+                      role="menuitem"
+                      type="button"
+                      className="cms-context-danger"
+                      onClick={() =>
+                        run(() =>
+                          deleteEditorImage(
+                            editor,
+                            menu.blockId,
+                            menu.imageId ?? ''
+                          )
+                        )
+                      }
+                    >
+                      <Trash2 size={16} />
+                      刪除這張圖片
+                    </button>
+                  )}
                 <button
                   role="menuitem"
                   type="button"
                   className="cms-context-danger"
                   onClick={() =>
-                    run(() =>
-                      deleteEditorImage(
-                        editor,
-                        menu.blockId,
-                        menu.imageId ?? ''
-                      )
-                    )
+                    run(() => deleteEditorBlocks(editor, [menu.blockId]))
                   }
                 >
                   <Trash2 size={16} />
-                  刪除這張圖片
+                  {editor.getEditorValue()[menu.blockId]?.type ===
+                  'ImageGallery'
+                    ? '刪除整個圖片群組'
+                    : '刪除區塊'}
                 </button>
-              )}
-            <button
-              role="menuitem"
-              type="button"
-              className="cms-context-danger"
-              onClick={() =>
-                run(() => deleteEditorBlocks(editor, [menu.blockId]))
-              }
-            >
-              <Trash2 size={16} />
-              {editor.getEditorValue()[menu.blockId]?.type === 'ImageGallery'
-                ? '刪除整個圖片群組'
-                : '刪除區塊'}
-            </button>
+              </>
+            )}
           </div>,
           document.body
         )}
+    </div>
+  );
+}
+
+/** URL field plus page search; Enter applies a valid URL or the chosen page. */
+function LinkEditor({
+  input,
+  choice,
+  pages,
+  hasLink,
+  onInput,
+  onChoice,
+  onApply,
+  onRemove,
+  onCancel,
+}: {
+  input: string;
+  choice: number;
+  pages: LinkPage[];
+  hasLink: boolean;
+  onInput: (value: string) => void;
+  onChoice: (index: number) => void;
+  onApply: (url: string) => void;
+  onRemove: () => void;
+  onCancel: () => void;
+}) {
+  const url = normalizeLinkTarget(input);
+  const query = normalized(input.trim());
+  const matches = query
+    ? pages.filter((page) => normalized(page.title).includes(query)).slice(0, 6)
+    : pages.slice(0, 6);
+  const options = [
+    ...(url ? [{ key: 'url', label: url, url, detail: '套用網址' }] : []),
+    ...matches.map((page) => ({
+      key: page.id,
+      label: page.title || '未命名筆記',
+      url: `page:${page.id}`,
+      detail: page.detail,
+    })),
+  ];
+  const active = Math.min(choice, Math.max(options.length - 1, 0));
+  return (
+    <div className="cms-link-editor">
+      <div className="cms-context-label">連結</div>
+      <input
+        // biome-ignore lint/a11y/noAutofocus: The editor opens on an explicit request.
+        autoFocus
+        aria-label="連結網址或頁面"
+        placeholder="貼上網址，或輸入頁面名稱"
+        value={input}
+        onChange={(event) => onInput(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            event.stopPropagation();
+            if (options.length)
+              onChoice(
+                (active +
+                  (event.key === 'ArrowDown' ? 1 : -1) +
+                  options.length) %
+                  options.length
+              );
+          } else if (event.key === 'Enter') {
+            event.preventDefault();
+            const option = options[active];
+            if (option) onApply(option.url);
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            onCancel();
+          }
+        }}
+      />
+      {input.trim() && !url && !matches.length && (
+        <p className="cms-link-hint">
+          找不到頁面；網址需像 example.com 或 https://…
+        </p>
+      )}
+      {options.map((option, index) => (
+        <button
+          key={option.key}
+          type="button"
+          role="menuitem"
+          className={index === active ? 'active' : undefined}
+          onMouseEnter={() => onChoice(index)}
+          onClick={() => onApply(option.url)}
+        >
+          {option.key === 'url' ? (
+            <Link2 size={16} aria-hidden="true" />
+          ) : (
+            <FileText size={16} aria-hidden="true" />
+          )}
+          <span className="cms-link-option">
+            <span>{option.label}</span>
+            {option.detail && <small>{option.detail}</small>}
+          </span>
+        </button>
+      ))}
+      {hasLink && (
+        <button role="menuitem" type="button" onClick={onRemove}>
+          <Link2Off size={16} aria-hidden="true" />
+          移除連結
+        </button>
+      )}
     </div>
   );
 }
