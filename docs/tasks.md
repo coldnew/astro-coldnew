@@ -501,7 +501,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] 117 盤點記錄／搜尋／導覽／復原／發布流程，以實際瀏覽器與隔離 fixture 確認問題並排優先順序。
 - [x] 118 支援頁面與 workspace 的瀏覽器返回／前進，恢復模式與捲動位置，處理未儲存草稿及載入競態。
-- [ ] 119 發布 changed 改以公開投影及附件內容判定；收藏／私人排序不誤報，保留 revision／snapshot CAS。
+- [x] 119 發布 changed 改以公開投影及附件內容判定；收藏／私人排序不誤報，保留 revision／snapshot CAS。
 - [ ] 120 以每頁／會話區分的持久草稿取代單一 sessionStorage 復原，驗證關閉分頁及重開恢復。
 - [ ] 121 分開伺服器已儲存／本機暫存／待重連／衝突，提供儲存重試、衝突比較及另存恢復。
 - [ ] 122 在 content store 的寫入序列中保存私人檢查點，處理連續 autosave 合併與附件版本。
@@ -517,6 +517,8 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 117：實測約 39 篇筆記的清單為 310,194 bytes、一次本機請求約 38ms；先改善操作，不預設導入新資料庫。瀏覽器連續開兩篇時 history.length 均維持 2，確認 replaceState 不提供頁面瀏覽歷史。隔離 content store／publication fixture 中只改 favorite，正文完全相同，changed 從 false 變 true，確認發布誤報。另盤點單一 sessionStorage 草稿、私人修訂歷史缺口、includes 搜尋與字串反向連結。只讀使用者頁面、fixture 用完刪除，沒有修改私人筆記、設定或公開快照。
 
 - 118：開啟頁面、切換 workspace 與建立新筆記改為新增瀏覽歷史；初次載入、自動儲存、改名與移動 workspace 只替換目前項目，網址格式維持 /app?workspace=…&path=…，舊書籤仍可開啟。離開前把捲動位置與視覺／原始碼模式寫入目前項目，返回／前進時恢復；新開頁面捲回頂端，並改由程式控制捲動還原。返回時若有未儲存內容先詢問，拒絕或儲存／上傳中則留在原頁並把網址放回；讀取失敗也還原網址。沿用 selection request 序號，連按兩次返回時較慢的舊回應不覆蓋較新的頁面。另修正預覽 iframe 在換頁及每次自動儲存時改 src，造成分頁歷史多出項目、返回鍵只會倒退預覽的問題，改為依網址重新掛載。首頁新增每個 workspace 最多 8 筆的「最近開啟」（只存頁面 ID 於 localStorage，讀取失敗不影響使用），與「最近編輯」分開。驗收：新增 notes-history 單元測試，216 個單元測試通過；新增 verify:history 並接入 verify:notes，Chromium／Firefox 於 1440／390px 隔離工作區驗證 A→B→C 每次只加一筆、返回兩次回 A 並回到原捲動位置、前進回 B／C、原始碼模式恢復、跨 workspace 返回、未儲存標題拒絕離開後文字與網址保留、延遲回應競態、最近開啟入口，無水平溢出與 JS 錯誤，其他筆記 revision 不變。既有 workspace-paths 測試讀取標題前未等待載入，偶發讀到空值，已改為等待實際值後連續三次雙瀏覽器通過；CMS、發布、MDX 原始碼、AI、財務與右鍵選單回歸通過。notes:build、Astro check 0 errors／0 warnings（8 hints）、lint 通過（既有 11 warnings／7 infos）。未修改使用者筆記或公開快照。
+
+- 119：發布狀態不再比較整份私人 revision，改為以「下一次發布會匯出的內容」比較選定快照：正文、以 publish 相同規則投影的公開 metadata（快照已有欄位沿用，未保存的欄位才回退 frontmatter），以及附件路徑與位元組 SHA-256。metadata 投影抽成共用函式，publish 與 status 使用同一規則；附件路徑驗證與擷取拆開，status 只讀不寫 blob。附件 digest 以檔案 size／mtime／ctime／inode 快取，未變更時不重新讀檔；附件遺失或越界視為附件變更而不讓狀態 API 失敗。回應新增 changes（markdown／metadata／assets），發布面板顯示「筆記有未發布變更（正文、附件）」等原因，並在展開時重新讀取，涵蓋只換附件不改 revision 的情況。publish 仍保留筆記 revision 與 snapshot CAS。驗收：新增單元測試確認收藏、私人排序、私人標題／tag 不誤報，同名附件換內容、補上未保存的 heroImage、改正文與刪除附件各自正確回報，換回原附件後恢復未變更；217 個單元測試通過。verify-notes-publication 新增瀏覽器檢查：工作區來回移動與收藏後顯示「已有發布版本」，改正文並替換同名圖片後顯示「筆記有未發布變更（正文、附件）」，既有隔離建置／撤下／重新發布流程通過。history 雙瀏覽器回歸、notes:build、Astro check 0 errors／0 warnings（8 hints）、lint 通過（既有 11 warnings／7 infos）。未修改使用者筆記或公開快照。
 
 
 ## 影片 iframe 元件
