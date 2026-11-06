@@ -1,0 +1,1539 @@
+{
+  "source": "coldnew/coldnew.github.io",
+  "configSha256": "020c40ffa317b4d5e01755f13043893fb5b4b3ee4c8d414a52a562f6315f1ad9",
+  "categoryMap": {
+    "筆記": "note",
+    "程式練習": "pratice",
+    "zybo board 開發記錄": "zybo-board",
+    "emacs 套件介紹": "emacs-plugin",
+    "灣區日報閱讀筆記": "wanqu-note",
+    "Android Things 學習筆記 (Raspberry Pi 3)": "android_things_rpi3",
+    "stm32-nucleo 開發紀錄": "stm32-nucleo",
+    "演算法筆記": "algorithm-note",
+    "演講筆記": "tech-talk-note",
+    "i.MX6SoloX SabreSD 學習筆記": "imx6sx-sabresd",
+    "DE2-115 開發紀錄": "de2-115",
+    "UltraZed-EG PCIe Carrier Card 開發紀錄": "ultrazed_3eg_pciecc",
+    "STM32F746 Discovery 開發紀錄": "stm32f746g-disco",
+    "電子模組": "electronic-modules",
+    "Librem 5 Dev-Kit 開發紀錄": "librem-5-dev-kit",
+    "Ultra96 開發紀錄": "ultra96",
+    "Chromium 研究紀錄": "chromium",
+    "TinyFPGA BX 開發紀錄": "tinyfpga-bx"
+  },
+  "tagMap": {},
+  "defaultCategory": "uncategorized",
+  "filenameCase": 0,
+  "posts": [
+    {
+      "pageId": "legacy:Android-Things-學習筆記-GPIO-輸出控制",
+      "abbrlink": "468144f4",
+      "aliases": [],
+      "tags": [
+        "android",
+        "android things",
+        "iot",
+        "raspberry pi 3"
+      ],
+      "categories": [
+        "Android Things 學習筆記 (Raspberry Pi 3)"
+      ]
+    },
+    {
+      "pageId": "legacy:Android-Things-學習筆記-RPI3-設定",
+      "abbrlink": "8e801cc4",
+      "aliases": [],
+      "tags": [
+        "android",
+        "android things",
+        "iot",
+        "raspberry pi 3"
+      ],
+      "categories": [
+        "Android Things 學習筆記 (Raspberry Pi 3)"
+      ]
+    },
+    {
+      "pageId": "legacy:Android-Things-學習筆記-前言",
+      "abbrlink": "399f19c",
+      "aliases": [],
+      "tags": [
+        "android",
+        "android things",
+        "iot",
+        "raspberry pi 3"
+      ],
+      "categories": [
+        "Android Things 學習筆記 (Raspberry Pi 3)"
+      ]
+    },
+    {
+      "pageId": "hexo-64f655a5",
+      "abbrlink": "64f655a5",
+      "aliases": [
+        "blog/2015/08/17_9cb53.html",
+        "blog/2015/08-17_9cb53/index.html"
+      ],
+      "tags": [
+        "yocto",
+        "embedded linux"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-aacb8a72",
+      "abbrlink": "aacb8a72",
+      "aliases": [
+        "blog/2016/10-04_clasp/index.html"
+      ],
+      "tags": [
+        "common lisp",
+        "llvm",
+        "clojure"
+      ],
+      "categories": [
+        "演講筆記"
+      ]
+    },
+    {
+      "pageId": "hexo-fec9a5ee",
+      "abbrlink": "fec9a5ee",
+      "aliases": [
+        "blog/2016/10-03_clojutre2016/index.html"
+      ],
+      "tags": [
+        "clojure",
+        "clojurescript"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-7a67f04e",
+      "abbrlink": "7a67f04e",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "altera",
+        "de2-115"
+      ],
+      "categories": [
+        "DE2-115 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-d70f742b",
+      "abbrlink": "d70f742b",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "altera",
+        "de2-115"
+      ],
+      "categories": [
+        "DE2-115 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-ce6f7a0a",
+      "abbrlink": "ce6f7a0a",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "altera",
+        "de2-115",
+        "modelsim"
+      ],
+      "categories": [
+        "DE2-115 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-4d1ad2ce",
+      "abbrlink": "4d1ad2ce",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "altera",
+        "de2-115",
+        "verilog"
+      ],
+      "categories": [
+        "DE2-115 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-ebbb5686",
+      "abbrlink": "ebbb5686",
+      "aliases": [
+        "blog/2015/06/08_gp_revolution1.html",
+        "blog/2015/06-08_gp_revolution1/index.html"
+      ],
+      "tags": [
+        "geeksphone",
+        "firefoxos"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-6e005042",
+      "abbrlink": "6e005042",
+      "aliases": [],
+      "tags": [
+        "librem-5",
+        "imx8",
+        "librem-5-dev-kit"
+      ],
+      "categories": [
+        "Librem 5 Dev-Kit 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-1124805e",
+      "abbrlink": "1124805e",
+      "aliases": [],
+      "tags": [
+        "librem-5",
+        "imx8",
+        "librem-5-dev-kit"
+      ],
+      "categories": [
+        "Librem 5 Dev-Kit 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-4c50d1c9",
+      "abbrlink": "4c50d1c9",
+      "aliases": [],
+      "tags": [
+        "librem-5",
+        "imx8",
+        "librem-5-dev-kit"
+      ],
+      "categories": [
+        "Librem 5 Dev-Kit 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-e71fca4a",
+      "abbrlink": "e71fca4a",
+      "aliases": [
+        "pratice/project_euler_clojure/index.html"
+      ],
+      "tags": [
+        "clojure"
+      ],
+      "categories": [
+        "程式練習"
+      ]
+    },
+    {
+      "pageId": "hexo-c8717b7e",
+      "abbrlink": "c8717b7e",
+      "aliases": [
+        "blog/2015/a_brief_view_on_riscv.html",
+        "blog/2015/a_brief_view_on_riscv/index.html"
+      ],
+      "tags": [
+        "riscv"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-5eec3a81",
+      "abbrlink": "5eec3a81",
+      "aliases": [],
+      "tags": [
+        "sps ipc drive 2017"
+      ],
+      "categories": [
+        "SPS IPC DRIVES 2017 紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-1864ad14",
+      "abbrlink": "1864ad14",
+      "aliases": [],
+      "tags": [
+        "arm",
+        "stm32",
+        "mbed",
+        "stm32f7-discovery",
+        "stm32f746"
+      ],
+      "categories": [
+        "STM32F746 Discovery 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-ea2f6f83",
+      "abbrlink": "ea2f6f83",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "lattice",
+        "tinyfpga"
+      ],
+      "categories": [
+        "TinyFPGA BX 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-68814ae4",
+      "abbrlink": "68814ae4",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "lattice",
+        "tinyfpga"
+      ],
+      "categories": [
+        "TinyFPGA BX 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-b969f0df",
+      "abbrlink": "b969f0df",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zynqmp",
+        "ultra96",
+        "ultra96v1",
+        "vitis"
+      ],
+      "categories": [
+        "Ultra96 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-4bc009ef",
+      "abbrlink": "4bc009ef",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "ultra96",
+        "ultra96v1",
+        "gentoo",
+        "vitis"
+      ],
+      "categories": [
+        "Ultra96 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-a75bc6c4",
+      "abbrlink": "a75bc6c4",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zynqmp",
+        "ultra96",
+        "ultra96v1"
+      ],
+      "categories": [
+        "Ultra96 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-f4865ec",
+      "abbrlink": "f4865ec",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zynqmp",
+        "ultra96",
+        "ultra96v1"
+      ],
+      "categories": [
+        "Ultra96 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-7c056878",
+      "abbrlink": "7c056878",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zynqmp",
+        "ultra96",
+        "vivado",
+        "ultra96v1"
+      ],
+      "categories": [
+        "Ultra96 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-b1903c9f",
+      "abbrlink": "b1903c9f",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zynqmp",
+        "ultra96",
+        "vivado",
+        "ultra96v1"
+      ],
+      "categories": [
+        "Ultra96 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-b728d8e8",
+      "abbrlink": "b728d8e8",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zynqmp",
+        "ultra96"
+      ],
+      "categories": [
+        "Ultra96 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-501bf2ae",
+      "abbrlink": "501bf2ae",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zynqmp",
+        "ultrazed-3eg-pciecc",
+        "vivado"
+      ],
+      "categories": [
+        "UltraZed-EG PCIe Carrier Card 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-7006a3f7",
+      "abbrlink": "7006a3f7",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zynqmp",
+        "ultrazed-3eg-pciecc",
+        "vivado"
+      ],
+      "categories": [
+        "UltraZed-EG PCIe Carrier Card 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-b394a9ce",
+      "abbrlink": "b394a9ce",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zynqmp",
+        "ultrazed-3eg-pciecc",
+        "petalinux",
+        "yocto"
+      ],
+      "categories": [
+        "UltraZed-EG PCIe Carrier Card 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-d1be86fb",
+      "abbrlink": "d1be86fb",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zynqmp",
+        "ultrazed-3eg-pciecc"
+      ],
+      "categories": [
+        "UltraZed-EG PCIe Carrier Card 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-2c97574c",
+      "abbrlink": "2c97574c",
+      "aliases": [],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zynqmp",
+        "ultrazed-3eg-pciecc",
+        "vivado"
+      ],
+      "categories": [
+        "UltraZed-EG PCIe Carrier Card 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-6586e49f",
+      "abbrlink": "6586e49f",
+      "aliases": [
+        "blog/2015/06-10_gp_revolution3_en/index.html",
+        "blog/2015/06/10_gp_revolution3_en.html"
+      ],
+      "tags": [
+        "geeksphone",
+        "firefoxos"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-70ccebe8",
+      "abbrlink": "70ccebe8",
+      "aliases": [
+        "blog/2016/02-28_zephyr_sdk_osx/index.html"
+      ],
+      "tags": [
+        "zephyr",
+        "rtos",
+        "osx"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-7f7c0c84",
+      "abbrlink": "7f7c0c84",
+      "aliases": [
+        "blog/2016/02/21_zephyr/index.html"
+      ],
+      "tags": [
+        "zephyr",
+        "rtos"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "legacy:bootlin-的課程資源",
+      "abbrlink": "3dbd10f2",
+      "aliases": [],
+      "tags": [
+        "linux",
+        "training",
+        "latex"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-7c811780",
+      "abbrlink": "7c811780",
+      "aliases": [
+        "blog/2016/03-27_leftpad/index.html"
+      ],
+      "tags": [
+        "clojure",
+        "clojurescript"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-9cbf4b94",
+      "abbrlink": "9cbf4b94",
+      "aliases": [],
+      "tags": [
+        "imx6",
+        "imx6solox",
+        "yocto"
+      ],
+      "categories": [
+        "i.MX6SoloX SabreSD 學習筆記"
+      ]
+    },
+    {
+      "pageId": "hexo-2e8bd675",
+      "abbrlink": "2e8bd675",
+      "aliases": [
+        "blog/2015/10-08_qpm/index.html"
+      ],
+      "tags": [
+        "qt"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-3ae16470",
+      "abbrlink": "3ae16470",
+      "aliases": [
+        "blog/2015/11-28_dc09c/index.html"
+      ],
+      "tags": [
+        "arm",
+        "stm32",
+        "mbed",
+        "nucleo"
+      ],
+      "categories": [
+        "stm32-nucleo 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-3250fe0b",
+      "abbrlink": "3250fe0b",
+      "aliases": [
+        "blog/2015/11-28_hardware/index.html"
+      ],
+      "tags": [
+        "arm",
+        "stm32",
+        "mbed",
+        "nucleo"
+      ],
+      "categories": [
+        "stm32-nucleo 開發紀錄"
+      ]
+    },
+    {
+      "pageId": "hexo-d4a5e389",
+      "abbrlink": "d4a5e389",
+      "aliases": [
+        "blog/2013/06-12_848d7/index.html",
+        "blog/2013/06-12_848d7.html"
+      ],
+      "tags": [
+        "linux"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-d9eb5a84",
+      "abbrlink": "d9eb5a84",
+      "aliases": [],
+      "tags": [
+        "webos",
+        "qt"
+      ],
+      "categories": [
+        "webOS OSE 研究筆記"
+      ]
+    },
+    {
+      "pageId": "hexo-ecf86c20",
+      "abbrlink": "ecf86c20",
+      "aliases": [],
+      "tags": [
+        "webos",
+        "nodejs"
+      ],
+      "categories": [
+        "webOS OSE 研究筆記"
+      ]
+    },
+    {
+      "pageId": "hexo-eb8ad016",
+      "abbrlink": "eb8ad016",
+      "aliases": [],
+      "tags": [
+        "webos",
+        "qemu"
+      ],
+      "categories": [
+        "webOS OSE 研究筆記"
+      ]
+    },
+    {
+      "pageId": "hexo-9df34338",
+      "abbrlink": "9df34338",
+      "aliases": [],
+      "tags": [
+        "webos",
+        "raspberry pi"
+      ],
+      "categories": [
+        "webOS OSE 研究筆記"
+      ]
+    },
+    {
+      "pageId": "hexo-6ea67721",
+      "abbrlink": "6ea67721",
+      "aliases": [],
+      "tags": [
+        "webos"
+      ],
+      "categories": [
+        "webOS OSE 研究筆記"
+      ]
+    },
+    {
+      "pageId": "hexo-8d3a2531",
+      "abbrlink": "8d3a2531",
+      "aliases": [
+        "zybo-board/xilinx_sdk_note/index.html"
+      ],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zybo",
+        "zynq",
+        "vivado"
+      ],
+      "categories": [
+        "zybo board 開發記錄"
+      ]
+    },
+    {
+      "pageId": "hexo-c3e8558e",
+      "abbrlink": "c3e8558e",
+      "aliases": [
+        "zybo-board/yocto1/index.html"
+      ],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zybo",
+        "zynq",
+        "yocto"
+      ],
+      "categories": [
+        "zybo board 開發記錄"
+      ]
+    },
+    {
+      "pageId": "hexo-49454c4d",
+      "abbrlink": "49454c4d",
+      "aliases": [
+        "zybo-board/linux_bd/index.html"
+      ],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zybo",
+        "zynq",
+        "vivado"
+      ],
+      "categories": [
+        "zybo board 開發記錄"
+      ]
+    },
+    {
+      "pageId": "hexo-d9dfdd56",
+      "abbrlink": "d9dfdd56",
+      "aliases": [
+        "zybo-board/zynq_linux_simple/index.html"
+      ],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zybo",
+        "zynq",
+        "linux"
+      ],
+      "categories": [
+        "zybo board 開發記錄"
+      ]
+    },
+    {
+      "pageId": "hexo-cd57308",
+      "abbrlink": "cd57308",
+      "aliases": [
+        "zybo-board/vivado_zybo_setting_file/index.html"
+      ],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zybo",
+        "zynq",
+        "vivado"
+      ],
+      "categories": [
+        "zybo board 開發記錄"
+      ]
+    },
+    {
+      "pageId": "hexo-6c5717d7",
+      "abbrlink": "6c5717d7",
+      "aliases": [
+        "zybo-board/pl_led/index.html"
+      ],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zybo",
+        "zynq",
+        "verilog"
+      ],
+      "categories": [
+        "zybo board 開發記錄"
+      ]
+    },
+    {
+      "pageId": "hexo-dec85bd3",
+      "abbrlink": "dec85bd3",
+      "aliases": [
+        "zybo-board/zynq_led_flash/index.html"
+      ],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zybo",
+        "zynq",
+        "vivado"
+      ],
+      "categories": [
+        "zybo board 開發記錄"
+      ]
+    },
+    {
+      "pageId": "hexo-7004ff00",
+      "abbrlink": "7004ff00",
+      "aliases": [
+        "zybo-board/hardware/index.html"
+      ],
+      "tags": [
+        "fpga",
+        "xilinx",
+        "zybo",
+        "zynq",
+        "riscv"
+      ],
+      "categories": [
+        "zybo board 開發記錄"
+      ]
+    },
+    {
+      "pageId": "hexo-6cc46ece",
+      "abbrlink": "6cc46ece",
+      "aliases": [
+        "blog/2015/busybox_for_riscv_on_qemu/index.html",
+        "blog/2015/busybox_for_riscv_on_qemu.html"
+      ],
+      "tags": [
+        "riscv",
+        "linux"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-e7fdea95",
+      "abbrlink": "e7fdea95",
+      "aliases": [],
+      "tags": [
+        "emacs"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-53ea73fa",
+      "abbrlink": "53ea73fa",
+      "aliases": [
+        "blog/2015/09-30_lein_with_java/index.html"
+      ],
+      "tags": [
+        "clojure",
+        "java",
+        "lein"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-59b43040",
+      "abbrlink": "59b43040",
+      "aliases": [
+        "blog/2015/11-10_openshift_ssh_tunnel/index.html"
+      ],
+      "tags": [
+        "ssh",
+        "linux",
+        "osx"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-637ccb3c",
+      "abbrlink": "637ccb3c",
+      "aliases": [
+        "blog/2014/03-02_614_s/index.html",
+        "blog/2014/03/02_614_s.html"
+      ],
+      "tags": [
+        "raspberry pi"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-947e0eb9",
+      "abbrlink": "947e0eb9",
+      "aliases": [
+        "blog/2015/11-23_clojure_irc_gitter_bot/index.html"
+      ],
+      "tags": [
+        "clojure"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-8cc7755c",
+      "abbrlink": "8cc7755c",
+      "aliases": [
+        "blog/2015/09-19_cljs_electron/index.html",
+        "blog/2015/building_a_desktop_application_with_cljs_and_electron.html"
+      ],
+      "tags": [
+        "clojurescript",
+        "nodejs",
+        "electron",
+        "javascript"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-a56ad4a6",
+      "abbrlink": "a56ad4a6",
+      "aliases": [
+        "blog/2013/06-29_dafa8/index.html",
+        "blog/2013/06/29_dafa8.html"
+      ],
+      "tags": [
+        "git",
+        "emacs"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-4bb1df06",
+      "abbrlink": "4bb1df06",
+      "aliases": [
+        "blog/2013/07-13_5b094/index.html",
+        "blog/2013/07/13_5b094.html"
+      ],
+      "tags": [
+        "emacs",
+        "org-mode"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-a9b87aa3",
+      "abbrlink": "a9b87aa3",
+      "aliases": [
+        "blog/2013/06-04_8dbcf/index.html",
+        "blog/2013/06/04_8dbcf.html"
+      ],
+      "tags": [
+        "clojure"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-9e0005e4",
+      "abbrlink": "9e0005e4",
+      "aliases": [
+        "blog/2013/06-13_bcb0f/index.html",
+        "blog/2013/06/13_bcb0f.html"
+      ],
+      "tags": [
+        "newlisp",
+        "gtk",
+        "c",
+        "lisp"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-3aac9391",
+      "abbrlink": "3aac9391",
+      "aliases": [
+        "blog/2013/12-15_f6961/index.html",
+        "blog/2013/12/15_f6961.html"
+      ],
+      "tags": [
+        "raspberry pi",
+        "linux"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-70c5ffb9",
+      "abbrlink": "70c5ffb9",
+      "aliases": [
+        "blog/2015/11-12_shairport-sync/index.html"
+      ],
+      "tags": [
+        "raspberry pi"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-728089c8",
+      "abbrlink": "728089c8",
+      "aliases": [],
+      "tags": [
+        "weston",
+        "wayland",
+        "c/c++",
+        "sourcetrail",
+        "meson"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-7e10e07e",
+      "abbrlink": "7e10e07e",
+      "aliases": [],
+      "tags": [
+        "emacs"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-eb3d9dd7",
+      "abbrlink": "eb3d9dd7",
+      "aliases": [],
+      "tags": [
+        "osx",
+        "macbook"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-a1ed40e3",
+      "abbrlink": "a1ed40e3",
+      "aliases": [
+        "blog/2013/12-17_03349/index.html",
+        "blog/2013/12/17_03349.html"
+      ],
+      "tags": [
+        "org-mode",
+        "emacs"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "legacy:可以快速學習-git-的網站",
+      "abbrlink": "d336453f",
+      "aliases": [
+        "blog/2013/04-13_e8542/index.html",
+        "blog/2013/04/13_e8542.html"
+      ],
+      "tags": [
+        "git"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-16cb6a8e",
+      "abbrlink": "16cb6a8e",
+      "aliases": [],
+      "tags": [
+        "gentoo",
+        "linux",
+        "xilinx",
+        "vivado"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-3f0d4d16",
+      "abbrlink": "3f0d4d16",
+      "aliases": [
+        "blog/2015/05-18_f69644/index.html",
+        "blog/2015/05/18_f69644.html"
+      ],
+      "tags": [
+        "gentoo",
+        "arm"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-d3964884",
+      "abbrlink": "d3964884",
+      "aliases": [
+        "blog/2013/11-18_686_g/index.html",
+        "blog/2013/11/18_686_g.html"
+      ],
+      "tags": [
+        "msp430",
+        "launchpad",
+        "gentoo",
+        "linux"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-ff159f7c",
+      "abbrlink": "ff159f7c",
+      "aliases": [],
+      "tags": [
+        "linux"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-52a863cd",
+      "abbrlink": "52a863cd",
+      "aliases": [
+        "blog/2013/06-17_234c8/index.html",
+        "blog/2013/06/17_234c8.html"
+      ],
+      "tags": [
+        "raspberry pi",
+        "barebox",
+        "linux"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "legacy:在-clojure-下使用-JLine-2.x-實現互動式命令",
+      "abbrlink": "a8484432",
+      "aliases": [
+        "blog/2015/10-01_clojure_jline/index.html"
+      ],
+      "tags": [
+        "clojure",
+        "java"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-2f69a97",
+      "abbrlink": "2f69a97",
+      "aliases": [
+        "blog/2015/10-12_clojure_opencv3/index.html"
+      ],
+      "tags": [
+        "clojure",
+        "opencv"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-1b4f10a2",
+      "abbrlink": "1b4f10a2",
+      "aliases": [
+        "blog/2015/10-04_cljs_readline_nodejs/index.html"
+      ],
+      "tags": [
+        "clojurescript",
+        "nodejs"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-787b7d73",
+      "abbrlink": "787b7d73",
+      "aliases": [
+        "blog/2013/07-13_07e15/index.html",
+        "blog/2013/07/13_07e15.html"
+      ],
+      "tags": [
+        "emacs",
+        "org-mode",
+        "graphviz"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-278279c4",
+      "abbrlink": "278279c4",
+      "aliases": [
+        "blog/2013/07-14_a5b3f/index.html",
+        "blog/2013/07/14_a5b3f.html"
+      ],
+      "tags": [
+        "emacs",
+        "org-mode"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-1ad4bf6d",
+      "abbrlink": "1ad4bf6d",
+      "aliases": [
+        "blog/2013/06-27_dc09c/index.html",
+        "blog/2013/06/27_dc09c.html"
+      ],
+      "tags": [
+        "arm",
+        "chroot",
+        "qemu"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-4e70786",
+      "abbrlink": "4e70786",
+      "aliases": [
+        "blog/2013/04-25_52838/index.html",
+        "blog/2013/04/25_52838.html"
+      ],
+      "tags": [
+        "emacs",
+        "org-mode"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-7604eab2",
+      "abbrlink": "7604eab2",
+      "aliases": [
+        "blog/2013/12-29_76c4a/index.html",
+        "blog/2013/12/29_76c4a.html"
+      ],
+      "tags": [
+        "android",
+        "cyanogenmod",
+        "htc onex",
+        "endeavoru"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-13dc8483",
+      "abbrlink": "13dc8483",
+      "aliases": [
+        "blog/2013/12-19_76c4a/index.html",
+        "blog/2013/12/19_76c4a.html"
+      ],
+      "tags": [
+        "linux",
+        "kernel"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-9044520c",
+      "abbrlink": "9044520c",
+      "aliases": [
+        "blog/2015/06-09_gp_revolution2/index.html",
+        "blog/2015/06/09_gp_revolution2.html"
+      ],
+      "tags": [
+        "geeksphone",
+        "firefoxos"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-56ebd889",
+      "abbrlink": "56ebd889",
+      "aliases": [
+        "blog/2013/05-06_70d34/index.html",
+        "blog/2013/05/06_70d34.html"
+      ],
+      "tags": [
+        "pcl"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-d48bba9e",
+      "abbrlink": "d48bba9e",
+      "aliases": [],
+      "tags": [
+        "orange pi",
+        "orange pi"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-e300aea",
+      "abbrlink": "e300aea",
+      "aliases": [
+        "blog/2013/07-19_41f75/index.html",
+        "blog/2013/07/19_41f75.html"
+      ],
+      "tags": [
+        "linux"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-f421b76a",
+      "abbrlink": "f421b76a",
+      "aliases": [],
+      "tags": [
+        "clojure",
+        "clojurescript"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-135d6bd2",
+      "abbrlink": "135d6bd2",
+      "aliases": [],
+      "tags": [
+        "yocto",
+        "docker"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-32c1fa12",
+      "abbrlink": "32c1fa12",
+      "aliases": [
+        "blog/2013/11-13_1f0563/index.html",
+        "blog/2013/11/13_1f0563.html"
+      ],
+      "tags": [
+        "emacs"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-8a541ad7",
+      "abbrlink": "8a541ad7",
+      "aliases": [
+        "blog/2015/11-12_phone_stand/index.html"
+      ],
+      "tags": [
+        "3d printer"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-fa15781c",
+      "abbrlink": "fa15781c",
+      "aliases": [],
+      "tags": [
+        "gentoo",
+        "linux"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-7a59e714",
+      "abbrlink": "7a59e714",
+      "aliases": [],
+      "tags": [
+        "wanqu",
+        "note"
+      ],
+      "categories": [
+        "灣區日報閱讀筆記"
+      ]
+    },
+    {
+      "pageId": "hexo-157061b4",
+      "abbrlink": "157061b4",
+      "aliases": [
+        "blog/2015/06-09_gp_revolution3/index.html",
+        "blog/2015/06/09_gp_revolution3.html"
+      ],
+      "tags": [
+        "geeksphone",
+        "firefoxos"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-4bf237f4",
+      "abbrlink": "4bf237f4",
+      "aliases": [
+        "blog/2013/01-12_f11d3/index.html",
+        "blog/2013/01/12_f11d3.html"
+      ],
+      "tags": [
+        "arm",
+        "u-boot",
+        "linux"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-68fbe311",
+      "abbrlink": "68fbe311",
+      "aliases": [
+        "blog/2013/12-13_b1756/index.html",
+        "blog/2013/12/13_b1756.html"
+      ],
+      "tags": [
+        "raspberry pi",
+        "watchdog",
+        "linux"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-e10a343",
+      "abbrlink": "e10a343",
+      "aliases": [],
+      "tags": [
+        "emacs"
+      ],
+      "categories": [
+        "emacs 套件介紹"
+      ]
+    },
+    {
+      "pageId": "hexo-ba12fc46",
+      "abbrlink": "ba12fc46",
+      "aliases": [
+        "blog/2013/12-29_46ac3/index.html",
+        "blog/2013/12/29_46ac3.html"
+      ],
+      "tags": [
+        "android",
+        "cyanogenmod",
+        "htc onex"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-c57d2c00",
+      "abbrlink": "c57d2c00",
+      "aliases": [
+        "blog/2013/10-27_46ac36/index.html",
+        "blog/2013/10/27_46ac36.html"
+      ],
+      "tags": [
+        "android",
+        "cyanogenmod",
+        "htc onex"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-3c8e6501",
+      "abbrlink": "3c8e6501",
+      "aliases": [
+        "blog/2015/wandboard_android_4.4.2/index.html",
+        "blog/2015/wandboard_android_4.4.2.html"
+      ],
+      "tags": [
+        "imx6",
+        "android",
+        "freescale"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-f5873b3f",
+      "abbrlink": "f5873b3f",
+      "aliases": [
+        "blog/2013/12-08_c8cab/index.html",
+        "blog/2013/12/08_c8cab.html"
+      ],
+      "tags": [
+        "kernel",
+        "raspberry pi"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-6e9df661",
+      "abbrlink": "6e9df661",
+      "aliases": [
+        "blog/2015/11-08_iphone_dock1/index.html"
+      ],
+      "tags": [
+        "iphone",
+        "3d printer"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-f794a7db",
+      "abbrlink": "f794a7db",
+      "aliases": [
+        "blog/2015/11-08_iphone_dock2/index.html"
+      ],
+      "tags": [
+        "iphone",
+        "3d printer"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-d5011be2",
+      "abbrlink": "d5011be2",
+      "aliases": [
+        "blog/2013/11-16_d2f3a/index.html",
+        "blog/2013/11/16_d2f3a.html"
+      ],
+      "tags": [
+        "org-mode",
+        "emacs",
+        "elisp"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-37866479",
+      "abbrlink": "37866479",
+      "aliases": [
+        "blog/2013/04-12_64cf9/index.html",
+        "blog/2013/04/12_64cf9.html"
+      ],
+      "tags": [
+        "pcl"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-268537da",
+      "abbrlink": "268537da",
+      "aliases": [
+        "blog/2014/01-11_andro/index.html",
+        "blog/2014/01/11_andro.html"
+      ],
+      "tags": [
+        "android",
+        "ubifs"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-f7349436",
+      "abbrlink": "f7349436",
+      "aliases": [
+        "blog/2013/06-27_1aced/index.html",
+        "blog/2013/06/27_1aced.html"
+      ],
+      "tags": [
+        "raspberry pi",
+        "python",
+        "newlisp",
+        "c"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-f0528f55",
+      "abbrlink": "f0528f55",
+      "aliases": [
+        "blog/2013/06-19_e5bcf/index.html",
+        "blog/2013/06/19_e5bcf.html"
+      ],
+      "tags": [
+        "raspberry pi",
+        "i2c",
+        "eeprom",
+        "linux"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "hexo-5cecf128",
+      "abbrlink": "5cecf128",
+      "aliases": [
+        "blog/2013/03-20_17398/index.html",
+        "blog/2013/03/20_17398.html"
+      ],
+      "tags": [
+        "linux",
+        "qemu"
+      ],
+      "categories": []
+    },
+    {
+      "pageId": "legacy:關閉-ext4-的-journal-功能",
+      "abbrlink": "4dc6829",
+      "aliases": [
+        "blog/2013/01-27_3c2c1/index.html",
+        "blog/2013/01/27_3c2c1.html"
+      ],
+      "tags": [
+        "linux"
+      ],
+      "categories": []
+    }
+  ]
+}
