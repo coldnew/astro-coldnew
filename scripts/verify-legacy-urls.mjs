@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict';
+import { access, readdir, readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { chromium, firefox } from 'playwright';
+import {
+  categoryTerms,
+  taxonomyPath,
+  taxonomyTerms,
+} from '../src/lib/blog-taxonomy.mjs';
+import {
+  legacyConfig,
+  planLegacyRedirects,
+  redirectFile,
+} from './legacy-redirects.mjs';
+import { createPublicationStore } from './publication-store.mjs';
+import { startStaticPreview } from './static-preview.mjs';
+import { pagesDir, publicationDir } from './workspace-paths.mjs';
+
+const publications = await createPublicationStore(publicationDir(), {
+  notesRoot: pagesDir(),
+}).active();
+const plan = planLegacyRedirects(publications);
+assert.deepEqual(
+  JSON.parse(await readFile('dist/legacy-redirects.json', 'utf8')),
+  plan
+);
+await access('dist/.nojekyll');
+// macOS can resolve the wrong filename case; GitHub Pages cannot.
+for (const entry of publications) {
+  let directory = 'dist';
+  for (const segment of redirectFile(entry.url).split('/')) {
+    assert(
+      (await readdir(directory)).some(
+        (name) => name.normalize('NFC') === segment.normalize('NFC')
+      ),
+      `Case-sensitive output missing: ${entry.url}: ${segment}`
+    );
+    directory = path.join(directory, segment);
+  }
+}
+
+const preview = await startStaticPreview();
+let metadata = 0;
+try {
+  for (const entry of plan.redirects) {
+    const response = await fetch(preview.origin + entry.from);
+    assert.equal(response.status, 200, entry.from);
+    const html = await response.text();
+    assert(html.includes('http-equiv="refresh"'), entry.from);
+    assert(html.includes('target.hash=location.hash'), entry.from);
+    assert(html.includes('target.search=location.search'), entry.from);
+  }
+  const counts = { tags: new Map(), categories: new Map() };
+  for (const pub of publications) {
+    for (const [kind, terms] of [
+      ['tags', taxonomyTerms(pub.data.metadata.tags)],
+      ['categories', categoryTerms(pub.data.metadata.category)],
+    ]) {
+      for (const term of terms)
+        counts[kind].set(term, (counts[kind].get(term) ?? 0) + 1);
+    }
+  }
+  for (const [kind, terms] of Object.entries(counts))
+    for (const [term, count] of terms) {
+      const response = await fetch(preview.origin + taxonomyPath(kind, term));
+      assert.equal(response.status, 200, `${kind}: ${term}`);
+      const html = await response.text();
+      const articles = [...html.matchAll(/<article class="group">/g)];
+      assert.equal(
+        articles.length,
+        count,
+        `${kind} ${term}: filtered article count`
+      );
+    }
+  for (const old of legacyConfig.posts) {
+    const pub = publications.find((entry) => entry.pageId === old.pageId);
+    if (!pub) continue;
+    assert.deepEqual(
+      taxonomyTerms(pub.data.metadata.tags),
+      taxonomyTerms(old.tags),
+      pub.url
+    );
+    assert.deepEqual(
+      taxonomyTerms(pub.data.metadata.category),
+      taxonomyTerms(old.categories),
+      pub.url
+    );
+    for (const alias of [
+      `/${old.abbrlink}/`,
+      ...old.aliases.map((value) => `/${value.replace(/^\/+/, '')}`),
+    ]) {
+      assert.equal((await fetch(preview.origin + alias)).status, 200, alias);
+      await access(path.join('dist', redirectFile(alias)));
+    }
+    metadata++;
+  }
+  for (const [name, engine] of [
+    ['chromium', chromium],
+    ['firefox', firefox],
+  ]) {
+    const browser = await engine.launch();
+    try {
+      const page = await browser.newPage();
+      for (const alias of [
+        '/e71fca4a/',
+        '/pratice/project_euler_clojure/index.html',
+        '/blog/2013/06/29_dafa8.html',
+        '/categories/ultra96/',
+        '/tags/raspberry-pi/',
+      ]) {
+        const target = plan.redirects.find(
+          (entry) => redirectFile(entry.from) === redirectFile(alias)
+        )?.to;
+        assert(target, `Missing alias: ${alias}`);
+        await page.goto(`${preview.origin}${alias}?from=legacy#section`);
+        await page.waitForFunction(
+          (expected) =>
+            decodeURIComponent(location.pathname).replace(/\/$/, '') ===
+            decodeURIComponent(expected).replace(/\/$/, ''),
+          target
+        );
+        assert.equal(new URL(page.url()).hash, '#section');
+        assert.equal(new URL(page.url()).search, '?from=legacy');
+      }
+      for (const url of [
+        '/tags/',
+        '/categories/',
+        '/tags/c/c++/',
+        '/tags/c/',
+        '/categories/未分類/',
+      ]) {
+        await page.goto(preview.origin + url);
+        for (const width of [390, 1440]) {
+          await page.setViewportSize({ width, height: 1000 });
+          assert(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth + 1
+            ),
+            `${name} overflow ${url}`
+          );
+        }
+        const links = await page
+          .locator('main a[href^="/tags/"],main a[href^="/categories/"]')
+          .evaluateAll((links) =>
+            links.map((link) => link.getAttribute('href'))
+          );
+        for (const link of links)
+          assert.equal(
+            (await page.request.get(preview.origin + link)).status(),
+            200,
+            link
+          );
+      }
+      await page.goto(`${preview.origin}/tags/c/`);
+      assert(
+        (await page.locator('main a[href="/tags/c++/"]').count()) > 0,
+        'Ambiguous Hexo tag must remain discoverable'
+      );
+      console.log(
+        `${name}: exact legacy redirects preserve query/hash; tags/categories links and RWD passed`
+      );
+    } finally {
+      await browser.close();
+    }
+  }
+} finally {
+  await preview.close();
+}
+console.log(
+  JSON.stringify({
+    redirects: plan.redirects.length,
+    legacyMetadata: metadata,
+    tags: countsSize('tags'),
+    categories: countsSize('categories'),
+    ambiguities: plan.ambiguities,
+  })
+);
+function countsSize(kind) {
+  return new Set(
+    publications.flatMap((pub) =>
+      kind === 'tags'
+        ? taxonomyTerms(pub.data.metadata.tags)
+        : categoryTerms(pub.data.metadata.category)
+    )
+  ).size;
+}

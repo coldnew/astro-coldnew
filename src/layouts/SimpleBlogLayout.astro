@@ -3,10 +3,10 @@ import type { CollectionEntry } from 'astro:content';
 import BaseHead from '../components/BaseHead.astro';
 import { BlogFrame } from '../components/BlogFrame';
 import Pagination from '../components/Pagination.astro';
-import { categoryTerms, taxonomyPath } from '../lib/blog-taxonomy.mjs';
 import { articleDates, articleSummary } from '../lib/article-content';
 import { BLOG_SERIES } from '../lib/blog-navigation';
 import { getBlogNavigation } from '../lib/blog-source';
+import { categoryTerms, taxonomyPath } from '../lib/blog-taxonomy.mjs';
 import '../styles/global.css';
 import '../styles/simple-blog.css';
 
@@ -30,7 +30,6 @@ const {
 
 const POSTS_PER_PAGE = 10;
 const totalPages = propTotalPages || Math.ceil(posts.length / POSTS_PER_PAGE);
-
 
 const navigation = await getBlogNavigation();
 ---

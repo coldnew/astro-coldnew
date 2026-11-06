@@ -6,7 +6,6 @@ import { getPublicPosts } from '../lib/public-posts';
 
 const posts = await getPublicPosts();
 
-
 // 收集所有分類並計算文章數
 const categoryMap = new Map<string, number>();
 posts.forEach((post) => {

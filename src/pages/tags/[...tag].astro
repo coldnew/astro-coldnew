@@ -2,7 +2,11 @@
 import FormattedDate from '../../components/FormattedDate.astro';
 import { SITE_TITLE } from '../../consts';
 import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
-import { legacySlug, taxonomyPath, taxonomyTerms } from '../../lib/blog-taxonomy.mjs';
+import {
+  legacySlug,
+  taxonomyPath,
+  taxonomyTerms,
+} from '../../lib/blog-taxonomy.mjs';
 import { getPublicPosts } from '../../lib/public-posts';
 
 export async function getStaticPaths() {
@@ -28,7 +32,11 @@ export async function getStaticPaths() {
 }
 
 const { tag } = Astro.props;
-const relatedTags = [...new Set((await getPublicPosts()).flatMap(post => taxonomyTerms(post.data.tags)))].filter(name => name !== tag && legacySlug(name) === legacySlug(tag));
+const relatedTags = [
+  ...new Set(
+    (await getPublicPosts()).flatMap((post) => taxonomyTerms(post.data.tags))
+  ),
+].filter((name) => name !== tag && legacySlug(name) === legacySlug(tag));
 
 const posts = (await getPublicPosts())
   .filter((post) => {
