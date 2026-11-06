@@ -727,3 +727,9 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - 190：在實際筆記發現，只要在編輯器改過內容，frontmatter 就會被表單正規化：`date: '2017-05-11T15:43:00.000Z'` 變成 `'2017-05-11'`（時間遺失）、單一項目的 `category` 清單變成字串，並多出 `updatedDate`、`order`。現在記錄頁面載入（及每次成功儲存）時的表單狀態，儲存時只送出與之不同的欄位，伺服器原本就以既有 frontmatter 合併，因此沒改的欄位與格式保持原樣；新筆記與尚未儲存的草稿仍送出完整欄位。驗收：新增 changedFrontmatter 單元測試，291 個單元測試通過；新增 verify:frontmatter 並接入 verify:notes，Chromium／Firefox 以含完整 ISO 時間、單項 category、自訂欄位的檔案，驗證只改正文時 frontmatter 逐字不變、只改標題時只有標題那一行改變。CMS、發布、草稿、工作區路徑、圖示封面、側欄、history、頁面連結、版本與區塊回歸通過（CMS 與側欄各有一次偶發失敗，同時段另有程序在此 repo 執行建置；各重跑兩次皆通過）。已被改寫過的筆記不會自動還原，可用 Git 或版本紀錄找回原值。
 
+
+## 舊站日期校正與全部 Blog 發布
+
+- [ ] P1 以舊站 DATE／UPDATED 比對 114 篇文章，保留台北時區與未知 frontmatter；無舊站來源保留現值，缺日期用原始檔最早 Git 日期並記錄來源。
+- [ ] P2 檢查全部非刪除 Blog 文章的附件、頁面連結與日期，透過 publication store 發布，保留現有 URL／舊 alias，不發布個人工作區。
+- [ ] P3 驗證所有公開文章、日期／更新日期、轉址、靜態建置與瀏覽器，確認可重跑，逐步 commit。
