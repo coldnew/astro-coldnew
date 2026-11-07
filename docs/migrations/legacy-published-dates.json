@@ -1,0 +1,1146 @@
+{
+  "version": 1,
+  "source": "Original published Hexo HTML article:published_time / article:modified_time",
+  "entries": [
+    {
+      "pageId": "hexo-1124805e",
+      "path": "blog/librem-5-dev-kit-開發紀錄-硬體認識-核心板篇.mdx",
+      "sourceSha256": "a5942b01cc86070cf5815987dd912a7930efbe77e48d4998b6ece76473d02569",
+      "url": "https://coldnew.github.io/1124805e/",
+      "htmlSha256": "ffc506a14071cd12b914454ad2440b5e18f2d76b74de90ee832c783b7cceba4c",
+      "published": "2018-12-30T06:07:00.000Z",
+      "modified": "2019-07-06T03:35:06.221Z",
+      "visible": "2019-07-06"
+    },
+    {
+      "pageId": "hexo-135d6bd2",
+      "path": "blog/我用來編譯-yocto-的-docker-環境.mdx",
+      "sourceSha256": "96bad61ef3af326205c76336c32384cbec43162b3a48bdbf0e943eb42403bccb",
+      "url": "https://coldnew.github.io/135d6bd2/",
+      "htmlSha256": "22ec50b75b31a4fc5cd07f98c1d0e29e272ae1ef01e29387d2a5927d7d94d6e1",
+      "published": "2018-02-22T02:23:00.000Z",
+      "modified": "2018-02-23T02:33:00.000Z",
+      "visible": "2018-02-23"
+    },
+    {
+      "pageId": "hexo-13dc8483",
+      "path": "blog/如何訂閱-linux-kernel-mailing-list.mdx",
+      "sourceSha256": "4f9b54cfeffe0c54e7e73610c7393f324588f72200507fcb46eeae7edbc4a508",
+      "url": "https://coldnew.github.io/13dc8483/",
+      "htmlSha256": "4f8b7d766c354ef8cad1162a73b1c4a57d510d7d492475389c564dd68bcbd31a",
+      "published": "2013-12-19T12:17:00.000Z",
+      "modified": "2013-12-19T12:17:00.000Z",
+      "visible": "2013-12-19"
+    },
+    {
+      "pageId": "hexo-157061b4",
+      "path": "blog/為什麼我會認為-geeksphone-revolution-並非開發者友好的手機.mdx",
+      "sourceSha256": "918f4c562568829f4843a94e27ce14bd21fb068c4f91d0aea60e105514822cc1",
+      "url": "https://coldnew.github.io/157061b4/",
+      "htmlSha256": "c6dac786f7153bdc42fd1f148461219f0052f11f7f59dd9d61a80077c26185a4",
+      "published": "2015-06-09T15:20:00.000Z",
+      "modified": "2015-06-09T15:20:00.000Z",
+      "visible": "2015-06-09"
+    },
+    {
+      "pageId": "hexo-16cb6a8e",
+      "path": "blog/在-gentoo-linux-安裝-vivado-2020.1.mdx",
+      "sourceSha256": "c3aaefc16faaf7f9644ad7677b137426a87cdd7a107a28b01982a4551f15c64c",
+      "url": "https://coldnew.github.io/16cb6a8e/",
+      "htmlSha256": "f3dfa7737895eca3d99007278b1701ceb2f4302f248dc7726c78a07870a25f95",
+      "published": "2020-06-21T11:06:00.000Z",
+      "modified": "2020-09-02T16:51:28.598Z",
+      "visible": "2020-09-03"
+    },
+    {
+      "pageId": "hexo-1864ad14",
+      "path": "blog/stm32f746-discovery-開發紀錄-st-link-v2-韌體更新.mdx",
+      "sourceSha256": "91daee485f606b8aa05830d4bc538ba06aade3f0c3a9000601e6b7715956f178",
+      "url": "https://coldnew.github.io/1864ad14/",
+      "htmlSha256": "8100bb20867ccfebda4e21b096d1a578d2fb49ba6747f512fc44712ced870bba",
+      "published": "2018-11-16T01:49:00.000Z",
+      "modified": "2018-11-19T05:42:14.320Z",
+      "visible": "2018-11-19"
+    },
+    {
+      "pageId": "hexo-1ad4bf6d",
+      "path": "blog/在-x86-下-chroot-到-arm-平台的-rootfs.mdx",
+      "sourceSha256": "9867d1ca4c2fb34f2a949d81026d7cb04470e295c6168bb8508355caddbf727d",
+      "url": "https://coldnew.github.io/1ad4bf6d/",
+      "htmlSha256": "8b4c56a251c9d37eba5f8324b58e9f25fa580d7928289025ed9ced5b04c7cb29",
+      "published": "2013-06-27T13:34:00.000Z",
+      "modified": "2013-06-27T13:34:00.000Z",
+      "visible": "2013-06-27"
+    },
+    {
+      "pageId": "hexo-1b4f10a2",
+      "path": "blog/在-clojurescript-下使用-readline-實現互動式命令-node.js-篇.mdx",
+      "sourceSha256": "75cf976f80f58bda14e73eade7787f695d88792440a11de85dd2847f6f9a0fd0",
+      "url": "https://coldnew.github.io/1b4f10a2/",
+      "htmlSha256": "3f067707ec35f0e4783585d6b15b0216b1bf2ebdbc88cd3b762a274f891625c3",
+      "published": "2015-10-03T16:09:00.000Z",
+      "modified": "2015-10-03T16:09:00.000Z",
+      "visible": "2015-10-04"
+    },
+    {
+      "pageId": "hexo-268537da",
+      "path": "blog/讓你的-android-init-可以掛載-ubifs-檔案系統.mdx",
+      "sourceSha256": "9e876fff6a6f3bdc1d12e28aeb39beaffd050c05503b9c4a68a6d71c44217aa5",
+      "url": "https://coldnew.github.io/268537da/",
+      "htmlSha256": "0f0fcaa4da0a534bb281c41935ee653ec2f0a8237f654eda8c1b94263e1fddb9",
+      "published": "2014-01-11T02:08:00.000Z",
+      "modified": "2014-01-11T02:08:00.000Z",
+      "visible": "2014-01-11"
+    },
+    {
+      "pageId": "hexo-278279c4",
+      "path": "blog/在-org-mode-中顯示圖片.mdx",
+      "sourceSha256": "99534504dec4fed23a5267f17c648c27ec192c3738cdd00cfe702f5dea07828f",
+      "url": "https://coldnew.github.io/278279c4/",
+      "htmlSha256": "9f04ca8c13cbcb4a0dd9688efc206cad91a7d98e0f4ceb55e91d449d338eb023",
+      "published": "2013-07-14T03:15:00.000Z",
+      "modified": "2013-07-14T03:15:00.000Z",
+      "visible": "2013-07-14"
+    },
+    {
+      "pageId": "hexo-2c97574c",
+      "path": "blog/ultrazed-eg-pcie-carrier-card-開發紀錄-讓-vivado-有-ultrazed-eg-pcie-carrier-card-的設定檔.mdx",
+      "sourceSha256": "69e0a092ea915aa9a2980a2866d59468a4a584c744e26d8660fe6438fa37ba46",
+      "url": "https://coldnew.github.io/2c97574c/",
+      "htmlSha256": "5b7dba5e27c57491ccd86b8eba9ddeddd0a9ec8caa8c3711256018025f9116ef",
+      "published": "2018-11-05T06:06:00.000Z",
+      "modified": "2019-04-29T02:13:18.320Z",
+      "visible": "2019-04-29"
+    },
+    {
+      "pageId": "hexo-2e8bd675",
+      "path": "blog/qpm-qt-下的套件管理程式.mdx",
+      "sourceSha256": "4f7b1a40f78178b28b9772320a51df37385905d0632689081d167fb91cf04c9b",
+      "url": "https://coldnew.github.io/2e8bd675/",
+      "htmlSha256": "651f0af32e101f2fbd540bb44c09b0852c6944e2440d2d4440f88efcb3f25093",
+      "published": "2015-10-07T17:47:00.000Z",
+      "modified": "2015-10-07T17:47:00.000Z",
+      "visible": "2015-10-08"
+    },
+    {
+      "pageId": "hexo-2f69a97",
+      "path": "blog/在-clojure-中使用-opencv-3.x.mdx",
+      "sourceSha256": "fbe5f835d9090a13f061ec241291d9ecc8eaa7afe915b8c73808e780ab5cfb45",
+      "url": "https://coldnew.github.io/2f69a97/",
+      "htmlSha256": "87206027cc9aeaaf17be820635b8c5e1630351f65df47fd739d1b1e71df30c41",
+      "published": "2015-10-14T03:38:00.000Z",
+      "modified": "2015-10-14T03:38:00.000Z",
+      "visible": "2015-10-14"
+    },
+    {
+      "pageId": "hexo-3250fe0b",
+      "path": "blog/stm32-nucleo-開發紀錄-硬體認識.mdx",
+      "sourceSha256": "87d4d2aff091b473aa94831647e0beb1f2158f3c65e34b55429f10ebff521ca5",
+      "url": "https://coldnew.github.io/3250fe0b/",
+      "htmlSha256": "2b48b1ea72365af66692a5f92790ad7a86d958285d110cd26c47a9f200d35847",
+      "published": "2015-11-30T13:17:00.000Z",
+      "modified": "2015-11-30T13:17:00.000Z",
+      "visible": "2015-11-30"
+    },
+    {
+      "pageId": "hexo-32c1fa12",
+      "path": "blog/替你的-eshell-prompt-上色.mdx",
+      "sourceSha256": "076b4a4d6028e8ac92490d00acba93ab0ff207221525becb05fc8b8f7752e423",
+      "url": "https://coldnew.github.io/32c1fa12/",
+      "htmlSha256": "9737136c94259699121de95ed804d329403c7404c0a46ecbae3ed7b234da1b3b",
+      "published": "2013-11-13T14:18:00.000Z",
+      "modified": "2013-11-13T14:18:00.000Z",
+      "visible": "2013-11-13"
+    },
+    {
+      "pageId": "hexo-37866479",
+      "path": "blog/讀取-pcd-檔並顯示三維影像.mdx",
+      "sourceSha256": "679113f33e009d94480da1c4fc4b496687c93f81e1f6fdeaee5d5147fc49f0ba",
+      "url": "https://coldnew.github.io/37866479/",
+      "htmlSha256": "10ef50d5790beba51e9ed65030174b8c776f7d3014dc3579ba817ff4d990e199",
+      "published": "2013-04-12T15:20:00.000Z",
+      "modified": "2013-04-12T15:20:00.000Z",
+      "visible": "2013-04-12"
+    },
+    {
+      "pageId": "hexo-3aac9391",
+      "path": "blog/使用-raspberry.local-連到你的-raspberry-pi.mdx",
+      "sourceSha256": "66558bc5329c0cfc2aa432cb1d0255f58f43360d1e7e5b771c87ff1666a05264",
+      "url": "https://coldnew.github.io/3aac9391/",
+      "htmlSha256": "a42a3ea2c291e3e315de0aa06765261064097ece412d792427f23ddb4c72f9e6",
+      "published": "2013-12-15T10:32:00.000Z",
+      "modified": "2013-12-15T10:32:00.000Z",
+      "visible": "2013-12-15"
+    },
+    {
+      "pageId": "hexo-3ae16470",
+      "path": "blog/stm32-nucleo-開發紀錄-如何用-mbed-線上-ide-進行開發.mdx",
+      "sourceSha256": "eb14bf425c102e643a5bf0f02a94826c79e8c4cd7e86f12541c36a9ad5aea63e",
+      "url": "https://coldnew.github.io/3ae16470/",
+      "htmlSha256": "23def4f06bdf8aa91ed1fff78596173eb892fe52d861d0330fe8a90bc7370aec",
+      "published": "2015-11-28T03:04:00.000Z",
+      "modified": "2015-11-30T04:28:00.000Z",
+      "visible": "2015-11-30"
+    },
+    {
+      "pageId": "hexo-3c8e6501",
+      "path": "blog/編譯-wandboard-的-android-4.4.2-系統.mdx",
+      "sourceSha256": "93d7927bd8f9a7241b24bb0e123fab6477deb8bea25a0955dc1fc339bf272c0e",
+      "url": "https://coldnew.github.io/3c8e6501/",
+      "htmlSha256": "06c38f03a5fec2c8e75d346894797bc61406fbfdf82ed2af040a43d17f12aacf",
+      "published": "2015-09-07T15:28:00.000Z",
+      "modified": "2015-09-07T15:28:00.000Z",
+      "visible": "2015-09-07"
+    },
+    {
+      "pageId": "hexo-3f0d4d16",
+      "path": "blog/在-gentoo-linux-下使用-crossdev-建立自己的-toolchain.mdx",
+      "sourceSha256": "c1bcc6d9557e40c2f6342f755ed05fd6b8377c6c3621a43f0936d3b2abe6ee60",
+      "url": "https://coldnew.github.io/3f0d4d16/",
+      "htmlSha256": "bb1285c315aad230a8088d4205122167f766d7141a8061905351152f8d058c8e",
+      "published": "2015-05-18T07:58:00.000Z",
+      "modified": "2015-05-18T07:58:00.000Z",
+      "visible": "2015-05-18"
+    },
+    {
+      "pageId": "hexo-49454c4d",
+      "path": "blog/zybo-board-開發記錄-升級-digilent-提供的設計檔.mdx",
+      "sourceSha256": "9c1c7241b5abac304c20d7d8604a4a57d5261c91d7899dcd2d10dc43dc9c17c1",
+      "url": "https://coldnew.github.io/49454c4d/",
+      "htmlSha256": "2c7a5b21f86ff5ede40b9490a2b72364e1cb5b7a113c09a48ab3c87db7824bb3",
+      "published": "2016-06-26T15:31:00.000Z",
+      "modified": "2016-07-01T08:57:00.000Z",
+      "visible": "2016-07-01"
+    },
+    {
+      "pageId": "hexo-4bb1df06",
+      "path": "blog/使用-gnupg-加密你的-org-mode-文章.mdx",
+      "sourceSha256": "9f563d9203ffc18384d608321898310e543021c90f06e88d9e860ab1dfe934d8",
+      "url": "https://coldnew.github.io/4bb1df06/",
+      "htmlSha256": "842efab2fd1f10d6ea07ed41583e171fac615da265b55206d20671731347d2b7",
+      "published": "2013-07-13T12:09:00.000Z",
+      "modified": "2013-07-13T12:09:00.000Z",
+      "visible": "2013-07-13"
+    },
+    {
+      "pageId": "hexo-4bc009ef",
+      "path": "blog/ultra96-開發紀錄-vitis-無法建立-platform-的處理方式.mdx",
+      "sourceSha256": "3095a376aad256cf74ee2e31da792ec7b660bb6dee154906409cd1e9be754314",
+      "url": "https://coldnew.github.io/4bc009ef/",
+      "htmlSha256": "7cb6f8a8f08de5b2c6cf027213b88b8899cdb4abcb5140f4d974f4cca84a6489",
+      "published": "2020-09-03T13:53:00.000Z",
+      "modified": "2020-09-04T13:53:26.700Z",
+      "visible": "2020-09-04"
+    },
+    {
+      "pageId": "hexo-4bf237f4",
+      "path": "blog/為什麼有些-arm-平台需要-x-loader.mdx",
+      "sourceSha256": "cbd3d20808f415bd90651c2791550c4d552abbd1d25b395994bd0bb0d0f4b4f2",
+      "url": "https://coldnew.github.io/4bf237f4/",
+      "htmlSha256": "d426df35a04fdcdba36e9edfceb3a885d14cac3538aa393846491078790a2e08",
+      "published": "2013-01-12T15:05:00.000Z",
+      "modified": "2013-01-12T15:05:00.000Z",
+      "visible": "2013-01-12"
+    },
+    {
+      "pageId": "hexo-4c50d1c9",
+      "path": "blog/librem-5-dev-kit-開發紀錄-開箱文.mdx",
+      "sourceSha256": "347437372779e37bf55e8096af2c91c93ac43fb20bc0638e983529b0151e4507",
+      "url": "https://coldnew.github.io/4c50d1c9/",
+      "htmlSha256": "8bbf4fc80219c02e923ff91408ca52448fc26e69e83f99fc458b9653d3a46a5d",
+      "published": "2018-12-27T15:36:00.000Z",
+      "modified": "2019-07-06T03:34:59.460Z",
+      "visible": "2019-07-06"
+    },
+    {
+      "pageId": "hexo-4d1ad2ce",
+      "path": "blog/de2-115-開發紀錄-透過可程式邏輯控制-led-閃爍.mdx",
+      "sourceSha256": "6cceb7d1ee5261c99fd51f6f1eddad8107ffd6e1b5fbdc3d0431bbef7c334358",
+      "url": "https://coldnew.github.io/4d1ad2ce/",
+      "htmlSha256": "85e5eccf38013a9ee27411a1efe09a671ae2ca7b51fe0be11cf88d9adc738aeb",
+      "published": "2018-05-28T15:31:00.000Z",
+      "modified": "2018-06-04T08:08:00.000Z",
+      "visible": "2018-06-04"
+    },
+    {
+      "pageId": "hexo-4e70786",
+      "path": "blog/在任何-mode-下都可以使用像-org-mode-的-easy-template-進行補全.mdx",
+      "sourceSha256": "6f3608b3e3ec7d1dc5df1181e3042fa54aec76cbe05a00117194babcc2a14fe7",
+      "url": "https://coldnew.github.io/4e70786/",
+      "htmlSha256": "62f24cc19ab874b8666dbdd66b61c80f7811577ec9d505191c369ed3b46fb8ca",
+      "published": "2013-04-25T05:01:00.000Z",
+      "modified": "2013-04-25T05:01:00.000Z",
+      "visible": "2013-04-25"
+    },
+    {
+      "pageId": "hexo-501bf2ae",
+      "path": "blog/ultrazed-eg-pcie-carrier-card-開發紀錄-hello-cortex-a53.mdx",
+      "sourceSha256": "bd17be0e1733018997857dd9dae4a771a3a6f4d594bccd5ee5c9b08a45e77592",
+      "url": "https://coldnew.github.io/501bf2ae/",
+      "htmlSha256": "69cdf86e937b779658467eaaa3107d562a2ed87081c35f31e6d5a4959c628551",
+      "published": "2018-11-21T08:27:00.000Z",
+      "modified": "2018-12-02T03:42:00.000Z",
+      "visible": "2018-12-02"
+    },
+    {
+      "pageId": "hexo-52a863cd",
+      "path": "blog/在-raspberry-pi-下使用-barebox.mdx",
+      "sourceSha256": "849dc9e8edadd7029fa38614e55518dda458062917668251911a420637766cb4",
+      "url": "https://coldnew.github.io/52a863cd/",
+      "htmlSha256": "42d8b6aaeb6b7714c03f59b5c1a6a167f8698fef87fddf12dff2157a3eec3668",
+      "published": "2013-06-17T14:56:00.000Z",
+      "modified": "2013-06-17T14:56:00.000Z",
+      "visible": "2013-06-17"
+    },
+    {
+      "pageId": "hexo-53ea73fa",
+      "path": "blog/使用-leiningen-作為-java-構建工具.mdx",
+      "sourceSha256": "1afd01c465633ce65586d7292ff454f43ed3480088ee3197cec8fcfdfe59bd17",
+      "url": "https://coldnew.github.io/53ea73fa/",
+      "htmlSha256": "22b08dbb5f82a26050cef5c3621e8db36ce4878052a2dabb722513f706c7cf2a",
+      "published": "2015-03-09T12:59:00.000Z",
+      "modified": "2015-03-09T12:59:00.000Z",
+      "visible": "2015-03-09"
+    },
+    {
+      "pageId": "hexo-56ebd889",
+      "path": "blog/將-pcd-檔轉換成深度圖與-rgb-圖檔.mdx",
+      "sourceSha256": "cfc8728bce7f06ac3deb8fde960941c0b1cef6f18d34043ed7696d94e6d65d82",
+      "url": "https://coldnew.github.io/56ebd889/",
+      "htmlSha256": "55994bb6ef2e368f1f38cceecfc04d0def5d4171f71d730fdb8e714e1a35a323",
+      "published": "2013-05-06T15:54:00.000Z",
+      "modified": "2013-05-06T15:54:00.000Z",
+      "visible": "2013-05-06"
+    },
+    {
+      "pageId": "hexo-59b43040",
+      "path": "blog/使用-openshift-的-ssh-來架設跳板.mdx",
+      "sourceSha256": "fa34714be0a1233e3a4282b203a7d1492aa4af31553e3aa37b53c18b23312089",
+      "url": "https://coldnew.github.io/59b43040/",
+      "htmlSha256": "ab78128e9a782e5019025eba15aab91169800dcb81aea6fed1b07f4f71b4c357",
+      "published": "2015-03-10T16:00:00.000Z",
+      "modified": "2015-03-10T16:00:00.000Z",
+      "visible": "2015-03-11"
+    },
+    {
+      "pageId": "hexo-5cecf128",
+      "path": "blog/透過-binfmt_misc-讓-linux-可以執行不同格式的執行檔.mdx",
+      "sourceSha256": "f47e2b58c3db3fe61b25c3813e39b65b538b13ee6b533894861e37b0a6c02b71",
+      "url": "https://coldnew.github.io/5cecf128/",
+      "htmlSha256": "7c961eb3db23656a0e3aa329fffce20699c828fba6153f38819cd2a768cb06ae",
+      "published": "2013-03-20T14:49:00.000Z",
+      "modified": "2013-03-20T14:49:00.000Z",
+      "visible": "2013-03-20"
+    },
+    {
+      "pageId": "hexo-5eec3a81",
+      "path": "blog/sps-ipc-drives-2017-紀錄-工作篇.mdx",
+      "sourceSha256": "833d33757ba4edb755e6da1fabd9819bf6563eb21c292402af3561ab456f214a",
+      "url": "https://coldnew.github.io/5eec3a81/",
+      "htmlSha256": "415964e1c18b15e1bedf149ffb811087a61fd9ffe31333ee51e3f3f181e7a28e",
+      "published": "2017-11-28T03:39:00.000Z",
+      "modified": "2017-11-28T03:39:00.000Z",
+      "visible": "2017-11-28"
+    },
+    {
+      "pageId": "hexo-637ccb3c",
+      "path": "blog/使用-shairport-讓你的-raspberry-pi-變成-airplay-音樂播放器.mdx",
+      "sourceSha256": "b1e31068834c0012cfeee7ead63d392e8974ff6d23b4f109d332063f76861a74",
+      "url": "https://coldnew.github.io/637ccb3c/",
+      "htmlSha256": "5b22e1051425c0b210577a9927cea485aaedddec1c659708ba0ead740ffea553",
+      "published": "2014-03-02T07:14:00.000Z",
+      "modified": "2014-03-02T07:14:00.000Z",
+      "visible": "2014-03-02"
+    },
+    {
+      "pageId": "hexo-64f655a5",
+      "path": "blog/coscup-2015-build-yor-own-embedded-linux-distributions-by-yocto-project-投影片.mdx",
+      "sourceSha256": "1541eb696283f4c786ba6e4fc0bda527f56a2dac7fe3e0471b7a4e1b1a5c1e59",
+      "url": "https://coldnew.github.io/64f655a5/",
+      "htmlSha256": "9d3cc12aa0677c4f15aa29d7efdf240f975e9d1a20498e2d08207a93fe378039",
+      "published": "2015-08-17T15:28:00.000Z",
+      "modified": "2015-08-17T15:28:00.000Z",
+      "visible": "2015-08-17"
+    },
+    {
+      "pageId": "hexo-6586e49f",
+      "path": "blog/why-i-think-geeksphone-revolution-is-not-a-developer-friendly-phone.mdx",
+      "sourceSha256": "9edf984e46c4fa8477c3f3f8a6c84e9dee33c074586153626861a4462ab4fc50",
+      "url": "https://coldnew.github.io/6586e49f/",
+      "htmlSha256": "d3598c5287bc8699ae1504c6b2718e2f1bd37017745ca99948a435d238dcdbc5",
+      "published": "2015-06-10T15:20:00.000Z",
+      "modified": "2015-06-10T15:20:00.000Z",
+      "visible": "2015-06-10"
+    },
+    {
+      "pageId": "hexo-68814ae4",
+      "path": "blog/tinyfpga-bx-開發紀錄-開箱文.mdx",
+      "sourceSha256": "b994aebfa9ad7dca7cdbab7448d4d86159a20afbdce69347f92ccba1062c43c0",
+      "url": "https://coldnew.github.io/68814ae4/",
+      "htmlSha256": "6e9128f3c894e38b5b816fb49f1fbe0def34b5d1df6460834bada63083431953",
+      "published": "2019-05-31T14:49:00.000Z",
+      "modified": "2019-06-01T01:16:39.510Z",
+      "visible": "2019-06-01"
+    },
+    {
+      "pageId": "hexo-68fbe311",
+      "path": "blog/為你的-raspberry-pi-裝上-watchdog.mdx",
+      "sourceSha256": "af69eaf8dd3ba8a505749b437781f3bbf845f4dbb56cb68a75c6d0393520a235",
+      "url": "https://coldnew.github.io/68fbe311/",
+      "htmlSha256": "d447f9995969fbd100b2ee011e7167db657813c913d3c4a37fa89342e041eeea",
+      "published": "2013-12-13T14:28:00.000Z",
+      "modified": "2013-12-13T14:28:00.000Z",
+      "visible": "2013-12-13"
+    },
+    {
+      "pageId": "hexo-6c5717d7",
+      "path": "blog/zybo-board-開發記錄-透過可程式邏輯控制-led-閃爍.mdx",
+      "sourceSha256": "f8a4387287661070d459b2419c6e8e3ca542cea25858a4dcc2c2e9fbf9a1e783",
+      "url": "https://coldnew.github.io/6c5717d7/",
+      "htmlSha256": "c1cfb3f9e2101099916969b22a6291e6213b012c98d7e5cf5f606530f50ca656",
+      "published": "2016-07-02T08:40:00.000Z",
+      "modified": "2016-07-02T08:40:00.000Z",
+      "visible": "2016-07-02"
+    },
+    {
+      "pageId": "hexo-6cc46ece",
+      "path": "blog/使用-busybox-建立-risc-v-的迷你系統.mdx",
+      "sourceSha256": "a92dcce32fd99d5d6834430e7224577f0946f4cacc1e975e202fed30d2fb0940",
+      "url": "https://coldnew.github.io/6cc46ece/",
+      "htmlSha256": "89e00d32f4e142679617dec5c99d45d1dea237ff010d7fea6072109ccffa3a31",
+      "published": "2015-09-15T18:25:00.000Z",
+      "modified": "2015-09-15T18:25:00.000Z",
+      "visible": "2015-09-16"
+    },
+    {
+      "pageId": "hexo-6e005042",
+      "path": "blog/librem-5-dev-kit-開發紀錄-為開發板加入腳座.mdx",
+      "sourceSha256": "5e469c171ed05f6af1107d7f3d50c648a687a3705a4c915dc35e347ed8181bb4",
+      "url": "https://coldnew.github.io/6e005042/",
+      "htmlSha256": "485b23e2e69e31858e12c6277c8082bca3df793c4100a1b22ac9bb9ef44db11a",
+      "published": "2019-07-06T02:59:00.000Z",
+      "modified": "2019-07-06T03:42:52.927Z",
+      "visible": "2019-07-06"
+    },
+    {
+      "pageId": "hexo-6e9df661",
+      "path": "blog/自己的-iphone-電源座自己印-1.mdx",
+      "sourceSha256": "4b0ae87fa26c62953de0648f8270b2da9d0928a3f0091e7e9ea1ac6300ca163e",
+      "url": "https://coldnew.github.io/6e9df661/",
+      "htmlSha256": "172f5205397830827a7d291a89481fbbb4554442f867600ac8d775c6ae4afa61",
+      "published": "2015-11-08T05:42:00.000Z",
+      "modified": "2015-11-08T05:42:00.000Z",
+      "visible": "2015-11-08"
+    },
+    {
+      "pageId": "hexo-6ea67721",
+      "path": "blog/webos-ose-研究筆記-認識-webos.mdx",
+      "sourceSha256": "d4a64f58853511532efa0e1cd7e5f6ba2bac246f6253cdf7c951e70968f7b7c7",
+      "url": "https://coldnew.github.io/6ea67721/",
+      "htmlSha256": "727d1b127d742b0cfe7f2b29d3c5f3f913e69fdcf1bbd790607bc40ae181b6b3",
+      "published": "2018-12-22T03:24:00.000Z",
+      "modified": "2018-12-22T03:24:55.590Z",
+      "visible": "2018-12-22"
+    },
+    {
+      "pageId": "hexo-7004ff00",
+      "path": "blog/zybo-board-開發記錄-硬體認識.mdx",
+      "sourceSha256": "8e0be2b8ce51b14e21e67578c749efe94b725f1de11dddca030a632b0a89c88c",
+      "url": "https://coldnew.github.io/7004ff00/",
+      "htmlSha256": "cb5295955f4dd471a5775039d0534d7575cc3b7db3c09960b696040c8096469a",
+      "published": "2016-06-23T16:52:00.000Z",
+      "modified": "2018-05-25T03:38:00.000Z",
+      "visible": "2018-05-25"
+    },
+    {
+      "pageId": "hexo-7006a3f7",
+      "path": "blog/ultrazed-eg-pcie-carrier-card-開發紀錄-hello-cortex-r5.mdx",
+      "sourceSha256": "6a51b947707faf6602e2bdc7afa58d1903cc2d1c164bc4c16f46ff37a0e4d3ca",
+      "url": "https://coldnew.github.io/7006a3f7/",
+      "htmlSha256": "9c22349b204cfd8d369e77c175249eb7b36406c3d7af6672002c5fa70a39c5a4",
+      "published": "2018-12-05T02:37:00.000Z",
+      "modified": "2018-12-05T10:50:00.000Z",
+      "visible": "2018-12-05"
+    },
+    {
+      "pageId": "hexo-70c5ffb9",
+      "path": "blog/使用-shairport-sync-在-raspberry-pi-上上建立-airplay-音樂播放器.mdx",
+      "sourceSha256": "fcb622b955ebb565053504586632fd36e8b6da2e0c2c9ab3863d2b76e3581a6b",
+      "url": "https://coldnew.github.io/70c5ffb9/",
+      "htmlSha256": "25c0601db2d171c49c69cd0ea1fecb6d8df9a3206f0192cba9fa184ee25779c8",
+      "published": "2015-11-22T13:07:00.000Z",
+      "modified": "2015-11-22T13:07:00.000Z",
+      "visible": "2015-11-22"
+    },
+    {
+      "pageId": "hexo-70ccebe8",
+      "path": "blog/zephyr-rtos-開發記錄-mac-osx-下-sdk-編譯.mdx",
+      "sourceSha256": "9354731717035465b8c01b60ddab62e06651dffcfa65000034de84b0971deebd",
+      "url": "https://coldnew.github.io/70ccebe8/",
+      "htmlSha256": "b6e867117350d1715fe584440954b8424d710f0de9d9832addb9ed85dbc86c2d",
+      "published": "2016-02-29T03:14:00.000Z",
+      "modified": "2016-02-29T03:14:00.000Z",
+      "visible": "2016-02-29"
+    },
+    {
+      "pageId": "hexo-728089c8",
+      "path": "blog/使用sourcetrail-來閱讀meson專案的程式碼.mdx",
+      "sourceSha256": "71776992a4faff4dd92eb5087fd706e19d2e6738cdb3ef9b61a3b11586342abf",
+      "url": "https://coldnew.github.io/728089c8/",
+      "htmlSha256": "e6f1aed01944725e5f7528773daa7e2919bee68b3efaa15c98ad801ff506af94",
+      "published": "2019-12-08T15:20:00.000Z",
+      "modified": "2020-02-12T15:33:00.000Z",
+      "visible": "2020-02-12"
+    },
+    {
+      "pageId": "hexo-7604eab2",
+      "path": "blog/如何升級-降級-htc-one-x-的-hboot.mdx",
+      "sourceSha256": "edc47f94e9a81dc94f661d1ebc12fb9b5e01e8f029bee7a2c72250f6fa0ccb88",
+      "url": "https://coldnew.github.io/7604eab2/",
+      "htmlSha256": "5723c42e4c59605f39696ca142a553571f3bfa40fae21d29471b0d0260bc7f27",
+      "published": "2013-12-29T09:55:00.000Z",
+      "modified": "2013-12-29T09:55:00.000Z",
+      "visible": "2013-12-29"
+    },
+    {
+      "pageId": "hexo-787b7d73",
+      "path": "blog/在-org-mode-中使用-graphviz-畫關係圖.mdx",
+      "sourceSha256": "c5340747b9425ed0f5a4d31f08ee9f580ac71ef08e3cfe14886720a557082b66",
+      "url": "https://coldnew.github.io/787b7d73/",
+      "htmlSha256": "70e3d51554e8734d6381c63994db165ad9991c2f98cdc20f0593e3b2a45b9a1c",
+      "published": "2013-07-13T14:58:00.000Z",
+      "modified": "2013-07-13T14:58:00.000Z",
+      "visible": "2013-07-13"
+    },
+    {
+      "pageId": "hexo-7a59e714",
+      "path": "blog/灣區日報閱讀筆記-2017-05-01-第-902-期.mdx",
+      "sourceSha256": "5bdf0b880276ceeb387015db344fc96522d5c9912daa93f36933b57d1d383477",
+      "url": "https://coldnew.github.io/7a59e714/",
+      "htmlSha256": "b1e48285e085f59639a5942f6898374374af1b87d11a13cc5814713c97813ed3",
+      "published": "2017-05-01T03:50:00.000Z",
+      "modified": "2017-05-03T03:35:00.000Z",
+      "visible": "2017-05-03"
+    },
+    {
+      "pageId": "hexo-7a67f04e",
+      "path": "blog/de2-115-開發紀錄-硬體認識.mdx",
+      "sourceSha256": "dac57257ea446763175bcaec602bdc2b0d9a6ec836a18a0e13dff03646d2e5af",
+      "url": "https://coldnew.github.io/7a67f04e/",
+      "htmlSha256": "5e09cc0447ee7e2c7085fc51cde67a6ebec3213f79dfbb0c7bf95f9a8cfd66fb",
+      "published": "2018-05-27T13:14:00.000Z",
+      "modified": "2018-05-28T07:09:16.630Z",
+      "visible": "2018-05-28"
+    },
+    {
+      "pageId": "hexo-7c056878",
+      "path": "blog/ultra96-開發紀錄-讓-vivado-有-ultra96-的設定檔-(2019-以後版本).mdx",
+      "sourceSha256": "2067cca5666c68f7fc7a72f671414d9e3f1cfa71da0eb12c089216f337698de1",
+      "url": "https://coldnew.github.io/7c056878/",
+      "htmlSha256": "0ded808aeaca0d68c6cb4541cac5621c76916e94322e4756c98a86a227265763",
+      "published": "2019-06-10T10:00:00.000Z",
+      "modified": "2019-07-13T02:32:00.000Z",
+      "visible": "2019-07-13"
+    },
+    {
+      "pageId": "hexo-7c811780",
+      "path": "blog/clojure-clojurescript-與-left-pad.mdx",
+      "sourceSha256": "8b4df0bc2711bc44def2ae382a05b0473d88c209b82ffead1894b48d13c76930",
+      "url": "https://coldnew.github.io/7c811780/",
+      "htmlSha256": "604bf622a7ea01aea6a8dc81cf364fb405e26dac790dec3b1d5d1d9c3eef9897",
+      "published": "2016-03-26T16:07:00.000Z",
+      "modified": "2016-03-26T16:07:00.000Z",
+      "visible": "2016-03-27"
+    },
+    {
+      "pageId": "hexo-7e10e07e",
+      "path": "blog/使用-yasnippet-自動插入程式碼樣板.mdx",
+      "sourceSha256": "2c4c53d20dfda8b1d30cdb38d61168a52052faa0de30df8c2c4eb762f1175379",
+      "url": "https://coldnew.github.io/7e10e07e/",
+      "htmlSha256": "62375c03fa7e5d8772fa604bb6bab2f67bbb116bd94a9cc57c3afe6379570796",
+      "published": "2017-05-03T02:19:00.000Z",
+      "modified": "2018-05-18T07:21:33.330Z",
+      "visible": "2018-05-18"
+    },
+    {
+      "pageId": "hexo-7f7c0c84",
+      "path": "blog/zephyr-rtos-開發記錄-基本環境建立.mdx",
+      "sourceSha256": "63e8b4e63b1ae4a0b1d96bfe93e26e465fb6ce6317dcbb67903a3a850ed14524",
+      "url": "https://coldnew.github.io/7f7c0c84/",
+      "htmlSha256": "61e27766c8d02e0cd7cd1ca7c025a266d1c2fe9d908633d7ad968bccb2b60666",
+      "published": "2016-02-28T11:21:00.000Z",
+      "modified": "2016-02-28T11:21:00.000Z",
+      "visible": "2016-02-28"
+    },
+    {
+      "pageId": "hexo-8a541ad7",
+      "path": "blog/有趣的人形手機座.mdx",
+      "sourceSha256": "246524eb6b16bb231220fd1fb6d9394789bda7ed1b09de275e6a08833f9acb40",
+      "url": "https://coldnew.github.io/8a541ad7/",
+      "htmlSha256": "074904bd2bd73c935ea8b8c35520daed538754352a430ab9bf97eefc175be7f4",
+      "published": "2015-11-11T16:41:00.000Z",
+      "modified": "2015-11-11T16:41:00.000Z",
+      "visible": "2015-11-12"
+    },
+    {
+      "pageId": "hexo-8cc7755c",
+      "path": "blog/使用-clojurescript-和-electron-來打造桌面程式.mdx",
+      "sourceSha256": "1edc54d838d8b9c7908c1c4e6f05108a474dac285c87bb48cf351393ac1016ba",
+      "url": "https://coldnew.github.io/8cc7755c/",
+      "htmlSha256": "4f7f5b6e6ea9b19601c7b9e78691ef7159657e8e2ce1c87d17c2e19a2eb6b971",
+      "published": "2015-09-19T15:59:00.000Z",
+      "modified": "2015-09-19T15:59:00.000Z",
+      "visible": "2015-09-19"
+    },
+    {
+      "pageId": "hexo-8d3a2531",
+      "path": "blog/zybo-board-開發記錄-xilinx-sdk-在-linux-的一些注意事項.mdx",
+      "sourceSha256": "646ce31a4c251264b23d0718cdd3d85e43f785edb9dc9e0b0b13e34896f7d487",
+      "url": "https://coldnew.github.io/8d3a2531/",
+      "htmlSha256": "f6f2bdc17128d6cd22c1e072571d4f773dae557d50ec46100503614ec737c61d",
+      "published": "2016-06-27T07:38:00.000Z",
+      "modified": "2016-06-27T07:38:00.000Z",
+      "visible": "2016-06-27"
+    },
+    {
+      "pageId": "hexo-9044520c",
+      "path": "blog/如何購買-geeksphone-revolution-並寄送到台灣.mdx",
+      "sourceSha256": "65659962b2882ef96bab7ae9199a0867b8d24b6c41a34880897b96a02e026622",
+      "url": "https://coldnew.github.io/9044520c/",
+      "htmlSha256": "05492fece24fbd23b2a281558480777f76f1abacc7c600e8c842e8002a3e68d8",
+      "published": "2015-06-08T17:05:00.000Z",
+      "modified": "2015-06-08T17:05:00.000Z",
+      "visible": "2015-06-09"
+    },
+    {
+      "pageId": "hexo-947e0eb9",
+      "path": "blog/使用-clojure-寫-irc-與-gitter-機器人.mdx",
+      "sourceSha256": "7e8675843a4fb29fa35adf2f3c0e23bcfacf46ae59d8e8e814b8da7b2d0e4101",
+      "url": "https://coldnew.github.io/947e0eb9/",
+      "htmlSha256": "a5064cfdfde91a7d7adf6a4eca04265026dd32c140310dbf5d325f46e9c2ae63",
+      "published": "2015-11-25T16:10:00.000Z",
+      "modified": "2015-11-25T16:10:00.000Z",
+      "visible": "2015-11-26"
+    },
+    {
+      "pageId": "hexo-9cbf4b94",
+      "path": "blog/i.mx6solox-sabresd-學習筆記-使用-yocto-製作開機卡.mdx",
+      "sourceSha256": "fe83d34c01038963af0db907327fb6e579c07b769ead3869532a282299e7e834",
+      "url": "https://coldnew.github.io/9cbf4b94/",
+      "htmlSha256": "b0412d3c58e134d47515218254340bd3b7116dc1ce4906dfb19f64bd989de819",
+      "published": "2018-02-23T02:33:00.000Z",
+      "modified": "2018-02-26T05:11:00.000Z",
+      "visible": "2018-02-26"
+    },
+    {
+      "pageId": "hexo-9df34338",
+      "path": "blog/webos-ose-研究筆記-編譯-webos-ose-到-raspberry-pi-3.mdx",
+      "sourceSha256": "76c55d6f7fe6e341f89c0313aeb1f91c5f3bf40eb0a5b233b359fce4bfcfce69",
+      "url": "https://coldnew.github.io/9df34338/",
+      "htmlSha256": "58bf53ac1c3ca91f1b849b52b49f6b23dc7b1780b5d910b5e31e6a5178e699d7",
+      "published": "2018-12-22T04:45:00.000Z",
+      "modified": "2019-04-14T07:41:48.350Z",
+      "visible": "2019-04-14"
+    },
+    {
+      "pageId": "hexo-9e0005e4",
+      "path": "blog/使用-newlisp-寫-gtk-的-hello-world!!.mdx",
+      "sourceSha256": "de80e1368a1fecf8625b862409a3de7545f6e1c8de63d44ccd2356cb48a107f1",
+      "url": "https://coldnew.github.io/9e0005e4/",
+      "htmlSha256": "89a81516e970fba8656ff257756240a955c5c240859bec5d9fb51e92bb5a2b20",
+      "published": "2013-06-12T16:02:00.000Z",
+      "modified": "2013-06-12T16:02:00.000Z",
+      "visible": "2013-06-13"
+    },
+    {
+      "pageId": "hexo-a1ed40e3",
+      "path": "blog/去除-org-mode-輸出-html-時產生多餘的空格.mdx",
+      "sourceSha256": "55b7f5e2cc8025f11ced634e5478087b844406f8d552f98441fad170075d7348",
+      "url": "https://coldnew.github.io/a1ed40e3/",
+      "htmlSha256": "655d896c15bec9291e4e610281e096a43c95de46df8a51e1487762c9aad88c14",
+      "published": "2013-12-17T13:27:00.000Z",
+      "modified": "2013-12-17T13:27:00.000Z",
+      "visible": "2013-12-17"
+    },
+    {
+      "pageId": "hexo-a56ad4a6",
+      "path": "blog/使用-git-wip-來替你自動備份檔案.mdx",
+      "sourceSha256": "9b7364d70cf0c56205f1442c92849b2b7c0278736b5348b0aee7a36cad5fe32b",
+      "url": "https://coldnew.github.io/a56ad4a6/",
+      "htmlSha256": "4521b5b7f20446bb04139183033349192f8ae3a30877c5e6baa4a37703f0eda8",
+      "published": "2013-06-29T00:45:00.000Z",
+      "modified": "2013-06-29T00:45:00.000Z",
+      "visible": "2013-06-29"
+    },
+    {
+      "pageId": "hexo-a75bc6c4",
+      "path": "blog/ultra96-開發紀錄-快速開始.mdx",
+      "sourceSha256": "ea0d5eefd75915bdde8f623bb85d7848322fc06a8eed1105392e504ab37a10e0",
+      "url": "https://coldnew.github.io/a75bc6c4/",
+      "htmlSha256": "552d66ce67c628d9b418dfd490381522a04c6a7cb19464fde8ddbdb3c706d340",
+      "published": "2019-04-27T12:47:00.000Z",
+      "modified": "2019-07-13T02:29:00.407Z",
+      "visible": "2019-07-13"
+    },
+    {
+      "pageId": "hexo-a9b87aa3",
+      "path": "blog/使用-lein-來管理你本地的-maven-repo.mdx",
+      "sourceSha256": "7d9f323118bcf0bb100331f00ed2b2cbdf12b4b90627408b9b89f1abe4c6f404",
+      "url": "https://coldnew.github.io/a9b87aa3/",
+      "htmlSha256": "1c57133dc23fe5a449726baa577021ed2d8d3e839e048636a4ea7639709a5fb9",
+      "published": "2013-06-04T15:28:00.000Z",
+      "modified": "2013-06-04T15:28:00.000Z",
+      "visible": "2013-06-04"
+    },
+    {
+      "pageId": "hexo-aacb8a72",
+      "path": "blog/clasp-common-lisp-using-llvm-and-c++-for-molecular-metaprogramming-筆記.mdx",
+      "sourceSha256": "3045d4065dc7ca33692cdc73ef3e954cd8e175d4013e473a1f48724e52535e03",
+      "url": "https://coldnew.github.io/aacb8a72/",
+      "htmlSha256": "df9209ff04f5f4bfb139b3a7c7982d897905446c993c816f3adb9af1b7b2ceec",
+      "published": "2016-10-06T16:13:00.000Z",
+      "modified": "2016-10-06T16:13:00.000Z",
+      "visible": "2016-10-07"
+    },
+    {
+      "pageId": "hexo-b1903c9f",
+      "path": "blog/ultra96-開發紀錄-讓-vivado-有-ultra96-的設定檔.mdx",
+      "sourceSha256": "3ca99db638e6e785488b4a08403ed9cca27e8de67fc68a2b17ae758068a50b81",
+      "url": "https://coldnew.github.io/b1903c9f/",
+      "htmlSha256": "c6e6dbb1dba8431a0899594b9f7c1ce2ce6dfe777661da3a936284201091e186",
+      "published": "2019-04-29T01:40:00.000Z",
+      "modified": "2019-07-13T02:29:21.858Z",
+      "visible": "2019-07-13"
+    },
+    {
+      "pageId": "hexo-b394a9ce",
+      "path": "blog/ultrazed-eg-pcie-carrier-card-開發紀錄-使用-petalinux-建立系統.mdx",
+      "sourceSha256": "cd8e75db57e729e89b7908f4d30a6300c4d8af6bb9634e5c17e039201f67e365",
+      "url": "https://coldnew.github.io/b394a9ce/",
+      "htmlSha256": "8e4ceedbf62ad26198aa77a062156924a67cb51e25ea0ad750d4ea0df0b1be38",
+      "published": "2018-12-06T05:20:00.000Z",
+      "modified": "2020-09-06T04:21:15.968Z",
+      "visible": "2020-09-06"
+    },
+    {
+      "pageId": "hexo-b728d8e8",
+      "path": "blog/ultra96-開發紀錄-開箱文.mdx",
+      "sourceSha256": "15dea2742c538e7b831600652ca724da121fcff107e0c976d05319b506f34c95",
+      "url": "https://coldnew.github.io/b728d8e8/",
+      "htmlSha256": "1cb6bc1dc8f94965c88c94513335002f7fecd4462ee388cb6d92093e6843d227",
+      "published": "2019-02-26T10:15:00.000Z",
+      "modified": "2019-02-26T11:12:39.900Z",
+      "visible": "2019-02-26"
+    },
+    {
+      "pageId": "hexo-b969f0df",
+      "path": "blog/ultra96-開發紀錄-hello-cortex-a53.mdx",
+      "sourceSha256": "1516139634e6c34b906b8c60457baaff62388ea738724bc4154fc15123368ba7",
+      "url": "https://coldnew.github.io/b969f0df/",
+      "htmlSha256": "705fca2d4e477fa39178b25624b5d4fdc2f0492d0c95b36066812f0dbe2696db",
+      "published": "2020-09-05T11:10:00.000Z",
+      "modified": "2020-09-06T01:33:59.891Z",
+      "visible": "2020-09-06"
+    },
+    {
+      "pageId": "hexo-ba12fc46",
+      "path": "blog/編譯-cyanogenmod-10.2-(jellybean)-並安裝到-htc-one-x-手機.mdx",
+      "sourceSha256": "e3f08b8a4f596a464044ebddf39af9d58cfb1fe753aa752175cff78f8c1b95a4",
+      "url": "https://coldnew.github.io/ba12fc46/",
+      "htmlSha256": "b664a6ed14111bf5f8bbad4e00891b1f2df733dfac26b6327f7d1e43359e6358",
+      "published": "2013-12-28T16:06:00.000Z",
+      "modified": "2013-12-28T16:06:00.000Z",
+      "visible": "2013-12-29"
+    },
+    {
+      "pageId": "hexo-c3e8558e",
+      "path": "blog/zybo-board-開發記錄-使用-yocto-建立系統.mdx",
+      "sourceSha256": "e72d2aad25f38a151dfa5833dacc38818bbd5b121b00eb6e59fd6d44869eb0b2",
+      "url": "https://coldnew.github.io/c3e8558e/",
+      "htmlSha256": "80ff3022dc65f87aad9bc904f576d208fed3553416b0a737ba97f3086be40c78",
+      "published": "2016-09-11T13:47:00.000Z",
+      "modified": "2016-09-11T13:47:00.000Z",
+      "visible": "2016-09-11"
+    },
+    {
+      "pageId": "hexo-c57d2c00",
+      "path": "blog/編譯-cyanogenmod-9-(ics)-並安裝到-htc-one-x-手機.mdx",
+      "sourceSha256": "3c7983b15f561f1bc475e8e9e44d3e824cd79212559b01cf9bb1bf47a745f751",
+      "url": "https://coldnew.github.io/c57d2c00/",
+      "htmlSha256": "bae9a42169336163897ae83d435c4a7899df3f64951226bee54646497f861eeb",
+      "published": "2013-10-27T02:36:00.000Z",
+      "modified": "2013-10-27T02:36:00.000Z",
+      "visible": "2013-10-27"
+    },
+    {
+      "pageId": "hexo-c8717b7e",
+      "path": "blog/risc-v-初探.mdx",
+      "sourceSha256": "f6dc90fb759aa95af26c7e5a4e6aef11badfa17a48de62a194423f5f00286a3c",
+      "url": "https://coldnew.github.io/c8717b7e/",
+      "htmlSha256": "2e27853ec0bd035ad94ec5f01148faffec971fbcab9747247839a4bbaa70db9d",
+      "published": "2015-09-14T15:28:00.000Z",
+      "modified": "2015-09-14T15:28:00.000Z",
+      "visible": "2015-09-14"
+    },
+    {
+      "pageId": "hexo-cd57308",
+      "path": "blog/zybo-board-開發記錄-讓-vivado-有-zybo-board-的設定檔.mdx",
+      "sourceSha256": "0f362c2425a1d57cc38e1b889bed5aa4d924c5ae396a739783e8d68b47264a5a",
+      "url": "https://coldnew.github.io/cd57308/",
+      "htmlSha256": "2de4eece6e232d3210471202a1d8d61ccb160c496eaea0327ac24f6dfd1bba77",
+      "published": "2016-06-27T09:49:00.000Z",
+      "modified": "2016-06-27T09:49:00.000Z",
+      "visible": "2016-06-27"
+    },
+    {
+      "pageId": "hexo-ce6f7a0a",
+      "path": "blog/de2-115-開發紀錄-在-linux-下使用-modelsim.mdx",
+      "sourceSha256": "4f64d3053196f78926751a26dc478592d41f12c8bd6665e7ef1426e62992b6fb",
+      "url": "https://coldnew.github.io/ce6f7a0a/",
+      "htmlSha256": "904dd69b7c26b5657bfd684fa4d90e3c2ad7a6861e628734d2de145e2b16dd22",
+      "published": "2018-06-06T15:56:00.000Z",
+      "modified": "2018-11-05T05:21:43.050Z",
+      "visible": "2018-11-05"
+    },
+    {
+      "pageId": "hexo-d1be86fb",
+      "path": "blog/ultrazed-eg-pcie-carrier-card-開發紀錄-硬體認識.mdx",
+      "sourceSha256": "c4337b9785857b5c25fe7e686a7bba03af612746014c970fb935f0673570445b",
+      "url": "https://coldnew.github.io/d1be86fb/",
+      "htmlSha256": "fa271c379d6c2ca122bc044d1830184a6fea9c866cc2c90678791350fb6f12b1",
+      "published": "2018-08-26T05:51:00.000Z",
+      "modified": "2018-12-02T03:41:04.720Z",
+      "visible": "2018-12-02"
+    },
+    {
+      "pageId": "hexo-d3964884",
+      "path": "blog/在-gentoo-linux-下開發-launchpad-msp430-程式.mdx",
+      "sourceSha256": "0ab71a8d6eeb08fdc11cc2b8736d9eddcffafb9fa17a21099610adff70062796",
+      "url": "https://coldnew.github.io/d3964884/",
+      "htmlSha256": "87acd27d9f73a67fedf5e5605c241d9b96e09cabcbb21836211cc3f5cdf62b7a",
+      "published": "2013-11-18T11:56:00.000Z",
+      "modified": "2013-11-18T11:56:00.000Z",
+      "visible": "2013-11-18"
+    },
+    {
+      "pageId": "hexo-d48bba9e",
+      "path": "blog/將-orange-pi-zero-改造成-airplay-音頻播放器.mdx",
+      "sourceSha256": "9bd5315fb080c0f162f38a26d73d9c17a6c472675c6b39a061d5ba5c1e90eb54",
+      "url": "https://coldnew.github.io/d48bba9e/",
+      "htmlSha256": "29115c2f223542d5148284a9ee276acd8aacfef5f58c7058e3d68a04e1177803",
+      "published": "2017-04-23T12:27:00.000Z",
+      "modified": "2017-04-23T12:27:00.000Z",
+      "visible": "2017-04-23"
+    },
+    {
+      "pageId": "hexo-d4a5e389",
+      "path": "blog/umount-時出現-device-is-busy-的解法.mdx",
+      "sourceSha256": "38e8845c0323f2984fa944647e453a2b4330bb2b436c82ea7e31c75cd41f93e2",
+      "url": "https://coldnew.github.io/d4a5e389/",
+      "htmlSha256": "8de5dcbd6189816f63efea76449687703ad8c391285d8c41f57e93581a44f18d",
+      "published": "2013-06-12T15:16:00.000Z",
+      "modified": "2013-06-12T15:16:00.000Z",
+      "visible": "2013-06-12"
+    },
+    {
+      "pageId": "hexo-d5011be2",
+      "path": "blog/解決-org-mode-表格內中英文對齊的問題.mdx",
+      "sourceSha256": "df553ac14282965eedb56deef55d0b8430d9e28e9b044b5727a02aa10b8bdf04",
+      "url": "https://coldnew.github.io/d5011be2/",
+      "htmlSha256": "e5ec8565c594d3e49398c0fef5b26498be6d44df0b0423396d547b39f38d6a8f",
+      "published": "2013-11-16T11:02:00.000Z",
+      "modified": "2013-11-16T11:02:00.000Z",
+      "visible": "2013-11-16"
+    },
+    {
+      "pageId": "hexo-d70f742b",
+      "path": "blog/de2-115-開發紀錄-使用樣板建立專案.mdx",
+      "sourceSha256": "50b132bad1aa56405638fdb1e84e56f008e885a8dd9741312935ac4f696064b1",
+      "url": "https://coldnew.github.io/d70f742b/",
+      "htmlSha256": "45c680ca0960e7465576f6ce0077d7ef1560a64c1e210b4f1c2bb27414cac018",
+      "published": "2018-06-04T15:54:00.000Z",
+      "modified": "2018-06-05T01:58:53.720Z",
+      "visible": "2018-06-05"
+    },
+    {
+      "pageId": "hexo-d9dfdd56",
+      "path": "blog/zybo-board-開發記錄-執行-linux-作業系統.mdx",
+      "sourceSha256": "a0301e9313ce211e1e0f120e2b3a4cdeb490ef9f268bb5ed5fe2b85d9fd98363",
+      "url": "https://coldnew.github.io/d9dfdd56/",
+      "htmlSha256": "f39508c655a0ba45535e47c8b19516e012772fc10de4d577af1a8693c08d01c0",
+      "published": "2016-07-17T11:45:00.000Z",
+      "modified": "2016-07-17T11:45:00.000Z",
+      "visible": "2016-07-17"
+    },
+    {
+      "pageId": "hexo-d9eb5a84",
+      "path": "blog/webos-ose-研究筆記-webos-ose-與-qt5.mdx",
+      "sourceSha256": "03f39e50f61fef9c5fe9b17c77de03137e1c4254998250342a6f8c3dd4702bc3",
+      "url": "https://coldnew.github.io/d9eb5a84/",
+      "htmlSha256": "f41e10f67090e6f812734eb495575a5d4134095220292dc300946ca3b3c72f88",
+      "published": "2019-04-17T05:04:00.000Z",
+      "modified": "2019-04-17T05:08:02.320Z",
+      "visible": "2019-04-17"
+    },
+    {
+      "pageId": "hexo-dec85bd3",
+      "path": "blog/zybo-board-開發記錄-zynq-與-led-閃爍控制.mdx",
+      "sourceSha256": "f94534df862236a70ef541a2fa15cdb29c7f08e4e2008d00a1917d0c61502a26",
+      "url": "https://coldnew.github.io/dec85bd3/",
+      "htmlSha256": "72d623ea6f6ba9f952012ec2980305e2d041f1a7e6060aeb059e6f64e221673a",
+      "published": "2016-07-05T15:41:00.000Z",
+      "modified": "2016-07-05T15:41:00.000Z",
+      "visible": "2016-07-05"
+    },
+    {
+      "pageId": "hexo-e10a343",
+      "path": "blog/用-insert-shebang-自動插入直譯器指令.mdx",
+      "sourceSha256": "c9769a02b5e2bae46579cd1c9b2e87e2b33eb30d9a4e2091a1db7f8b875478c5",
+      "url": "https://coldnew.github.io/e10a343/",
+      "htmlSha256": "91056af5e6bd2d1cf5b4f38253bf31c1b6264f28bbf31db9427beb46ef74d411",
+      "published": "2017-05-03T01:50:00.000Z",
+      "modified": "2018-05-18T07:21:33.340Z",
+      "visible": "2018-05-18"
+    },
+    {
+      "pageId": "hexo-e300aea",
+      "path": "blog/將螢幕錄影後的影片轉換成-gif-動畫.mdx",
+      "sourceSha256": "15c6a62d58670ea834970a1a181f71d81299f08ec5beeac8b531174d2ec370af",
+      "url": "https://coldnew.github.io/e300aea/",
+      "htmlSha256": "57dd3686149fb1463a63c5db45eef1557a4ad878251aa7dff929816196601c4f",
+      "published": "2013-07-19T14:44:00.000Z",
+      "modified": "2013-07-19T14:44:00.000Z",
+      "visible": "2013-07-19"
+    },
+    {
+      "pageId": "hexo-e71fca4a",
+      "path": "blog/project-euler-練習.mdx",
+      "sourceSha256": "c7509a2d4d7f478940ddbe0cd9961d1ccd0d44e1e99a29a98fe95e6568bfaf7c",
+      "url": "https://coldnew.github.io/e71fca4a/",
+      "htmlSha256": "ed950097248842499fecaeb109337b2834bd8e055170d5d29a4e27789186aa21",
+      "published": "2015-10-15T07:55:00.000Z",
+      "modified": "2015-10-15T07:55:00.000Z",
+      "visible": "2015-10-15"
+    },
+    {
+      "pageId": "hexo-e7fdea95",
+      "path": "blog/使用-gnupg-的時候在-minibuffer-顯示密碼輸入.mdx",
+      "sourceSha256": "55f504a0c993fda8f55440f7a83fae256a850f33f8396295da2aa2d53178578d",
+      "url": "https://coldnew.github.io/e7fdea95/",
+      "htmlSha256": "d2968fdf1d53a1c1b0d12fef13dfef4c5a5ccd1a442a560909a2e1568a970154",
+      "published": "2018-02-09T08:15:00.000Z",
+      "modified": "2018-02-09T08:16:00.000Z",
+      "visible": "2018-02-09"
+    },
+    {
+      "pageId": "hexo-ea2f6f83",
+      "path": "blog/tinyfpga-bx-開發紀錄-硬體認識.mdx",
+      "sourceSha256": "4afcf711f27627f67cb6b885c52f41d1940c21e201b5767924ee9186f6339894",
+      "url": "https://coldnew.github.io/ea2f6f83/",
+      "htmlSha256": "eb6ea0b965594e00b40ac5ab77b1bf5da2864d1b793711aceeb3f349451ae386",
+      "published": "2019-06-01T07:57:00.000Z",
+      "modified": "2019-06-01T10:03:55.000Z",
+      "visible": "2019-06-01"
+    },
+    {
+      "pageId": "hexo-eb3d9dd7",
+      "path": "blog/用漱口水處理-macbook-pro-retian-2015-的螢幕鍍膜脫落.mdx",
+      "sourceSha256": "79f0fbb71389adf9336f7d4f1b8aaa0738e00a42b5a45f95f89c92a1e7e251ad",
+      "url": "https://coldnew.github.io/eb3d9dd7/",
+      "htmlSha256": "4273f5420e4e6a25aa5f4f557d17997cd124b1ffe1e91d8d7bb5b73e3e19aeae",
+      "published": "2019-06-15T05:12:00.000Z",
+      "modified": "2019-06-15T09:11:57.521Z",
+      "visible": "2019-06-15"
+    },
+    {
+      "pageId": "hexo-eb8ad016",
+      "path": "blog/webos-ose-研究筆記-建立-qemux86-模擬器.mdx",
+      "sourceSha256": "6fdfcd80f4e33c2fcef7c81fcad80a124e59affad7917c4d5dcd0e16a04172f6",
+      "url": "https://coldnew.github.io/eb8ad016/",
+      "htmlSha256": "697215b50536fc1c161634c067e3e985a375369af344837da0f1ffdf1c77bf27",
+      "published": "2019-04-12T10:01:00.000Z",
+      "modified": "2019-04-14T13:47:36.260Z",
+      "visible": "2019-04-14"
+    },
+    {
+      "pageId": "hexo-ebbb5686",
+      "path": "blog/geeksphone-revolution-開箱.mdx",
+      "sourceSha256": "147a83ecdb7d3096cbc36922f7e3c6cb2a60533c901e94d7b5ca21f27d9529f4",
+      "url": "https://coldnew.github.io/ebbb5686/",
+      "htmlSha256": "3bfd0fa174b46d837bf34c8828878bb3398a0c2dde9b48d4c4d0bd48a37d848a",
+      "published": "2015-06-08T13:05:00.000Z",
+      "modified": "2015-06-08T13:05:00.000Z",
+      "visible": "2015-06-08"
+    },
+    {
+      "pageId": "hexo-ecf86c20",
+      "path": "blog/webos-ose-研究筆記-安裝-sdk.mdx",
+      "sourceSha256": "5d980d0ac70be2dc59609bffba14dff8cdc4dd56fa13104e552d53df781b6c34",
+      "url": "https://coldnew.github.io/ecf86c20/",
+      "htmlSha256": "7342086e17a56e77392f454542e1c12d2babfd492741fcc46da4c2733c9f7cc2",
+      "published": "2019-04-15T15:48:00.000Z",
+      "modified": "2019-04-15T15:50:35.520Z",
+      "visible": "2019-04-15"
+    },
+    {
+      "pageId": "hexo-f0528f55",
+      "path": "blog/讓你的-raspberry-pi-透過-i²c-讀取-eeprom.mdx",
+      "sourceSha256": "04297c4d0225a050fcbe7a92076212ec54cc03c536c7bcea199f4c6dd3a5ce7a",
+      "url": "https://coldnew.github.io/f0528f55/",
+      "htmlSha256": "9e3833fb5611974287ccb9bd4c8744782936054e34ebead1a9f01618ada9106e",
+      "published": "2013-06-18T16:23:00.000Z",
+      "modified": "2018-02-22T01:59:00.000Z",
+      "visible": "2018-02-22"
+    },
+    {
+      "pageId": "hexo-f421b76a",
+      "path": "blog/從-github-直接下載-clojure-函式庫.mdx",
+      "sourceSha256": "b7593b919de7b3d53a617a15b96d32e5d08440a68b9e37b532e0023a9aa50459",
+      "url": "https://coldnew.github.io/f421b76a/",
+      "htmlSha256": "d49ff92cf889206cb63e1f2a686c2c62e58efea127032b45d179e06e127463bf",
+      "published": "2017-05-17T16:46:00.000Z",
+      "modified": "2018-05-18T07:21:33.340Z",
+      "visible": "2018-05-18"
+    },
+    {
+      "pageId": "hexo-f4865ec",
+      "path": "blog/ultra96-開發紀錄-硬體認識.mdx",
+      "sourceSha256": "dde54282a3a58b086c6be75ad1c8b657aa58af8cbd62fa1c200d50939e57fc1e",
+      "url": "https://coldnew.github.io/f4865ec/",
+      "htmlSha256": "048e821514a9827e975f6320cac9dfbd482ca4492680a9d41f911de8310d39b9",
+      "published": "2019-07-13T15:11:00.000Z",
+      "modified": "2020-09-03T15:25:41.916Z",
+      "visible": "2020-09-03"
+    },
+    {
+      "pageId": "hexo-f5873b3f",
+      "path": "blog/自己動手編譯-raspberry-pi-的-kernel.mdx",
+      "sourceSha256": "bccb513622f2d8a5f15c7d60c610e7f0ea6c6ad13dc76ea18b5affa8dd7b8484",
+      "url": "https://coldnew.github.io/f5873b3f/",
+      "htmlSha256": "e8687ec9c24d26972cdf3e2f6c9896255aedf9e242d4775de2e0a48f2f24ab70",
+      "published": "2013-12-08T06:38:00.000Z",
+      "modified": "2013-12-08T06:38:00.000Z",
+      "visible": "2013-12-08"
+    },
+    {
+      "pageId": "hexo-f7349436",
+      "path": "blog/讓你的-raspberry-pi-透過-gpio-閃爍-led-燈.mdx",
+      "sourceSha256": "6841be9c2e5ec1bade613f14844baabf29b1673d5262150366d4e3025372f900",
+      "url": "https://coldnew.github.io/f7349436/",
+      "htmlSha256": "d14a9f857b78894f503583cdda9ab77f8c0514875f304488d7b0eb035ba0c5c3",
+      "published": "2013-06-26T16:59:00.000Z",
+      "modified": "2013-06-26T16:59:00.000Z",
+      "visible": "2013-06-27"
+    },
+    {
+      "pageId": "hexo-f794a7db",
+      "path": "blog/自己的-iphone-電源座自己印-2.mdx",
+      "sourceSha256": "1787b88ecad3d9cc9a4fbe64bea1d92c98fd7ef06b0c1769227d5c7ddeec087f",
+      "url": "https://coldnew.github.io/f794a7db/",
+      "htmlSha256": "beccf043211e12060d9f77837262ea467db5b62efc84ba73bd5e88ffa15cac5c",
+      "published": "2015-11-08T05:42:00.000Z",
+      "modified": "2015-11-08T05:42:00.000Z",
+      "visible": "2015-11-08"
+    },
+    {
+      "pageId": "hexo-fa15781c",
+      "path": "blog/淺談-gentoo-linux-的-epatch-機制.mdx",
+      "sourceSha256": "3575775ed347dec7d73ef3101a0eb1c422b843e658fe912a76fc0daee5f11201",
+      "url": "https://coldnew.github.io/fa15781c/",
+      "htmlSha256": "6d2ea3053c110fb3440f512bbf86cc13f4beaff9cdde84d5c8a21fd0736bd246",
+      "published": "2019-09-17T15:00:00.000Z",
+      "modified": "2020-02-12T14:57:00.000Z",
+      "visible": "2020-02-12"
+    },
+    {
+      "pageId": "hexo-fec9a5ee",
+      "path": "blog/clojutre-2016-演講筆記.mdx",
+      "sourceSha256": "626f2a6c6929655973bd439ee1d3be42c6b9d7bb63d0ff93ec64411839b5b11d",
+      "url": "https://coldnew.github.io/fec9a5ee/",
+      "htmlSha256": "94cad51c1904d1b53eec338a4c103b6d46fdbc24adf2c42dbcaef81d9b6a2dbe",
+      "published": "2016-10-02T18:13:00.000Z",
+      "modified": "2016-10-02T18:13:00.000Z",
+      "visible": "2016-10-03"
+    },
+    {
+      "pageId": "hexo-ff159f7c",
+      "path": "blog/在-linux-下掛載-sd-卡映像檔.mdx",
+      "sourceSha256": "ac0e755f8dd74de6a731d45bc2ebbd013e43a432883c46d77a3511e2b8867640",
+      "url": "https://coldnew.github.io/ff159f7c/",
+      "htmlSha256": "88ae414c300dbfa38ecfb50763b233275368796f6ca14a29390222cff729e004",
+      "published": "2018-08-25T01:56:00.000Z",
+      "modified": "2018-08-25T11:14:50.130Z",
+      "visible": "2018-08-25"
+    },
+    {
+      "pageId": "legacy:Android-Things-學習筆記-GPIO-輸出控制",
+      "path": "blog/android-things-學習筆記-gpio-的輸出控制.mdx",
+      "sourceSha256": "7a9133b7c186471ac504d87519878504f043b951df1e5a041e97978b738c794b",
+      "url": "https://coldnew.github.io/468144f4/",
+      "htmlSha256": "cdc1f275583c6c9cb006d720cc0512c51ab370961d5a72b89c00994b85a57bfc",
+      "published": "2017-05-11T15:43:00.000Z",
+      "modified": "2017-05-11T16:29:00.000Z",
+      "visible": "2017-05-12"
+    },
+    {
+      "pageId": "legacy:Android-Things-學習筆記-RPI3-設定",
+      "path": "blog/android-things-學習筆記-raspberry-pi-3-安裝-os.mdx",
+      "sourceSha256": "44f2ed9abbcd6c126f139188082e219ec79e1964a6d2a5732e2027d5963a2b77",
+      "url": "https://coldnew.github.io/8e801cc4/",
+      "htmlSha256": "3c4c3443fa6cf5ea0958a192326bba4354b5c8e0ee070755ffede0b97ba2deb9",
+      "published": "2017-05-10T03:42:00.000Z",
+      "modified": "2018-05-18T07:21:33.340Z",
+      "visible": "2018-05-18"
+    },
+    {
+      "pageId": "legacy:Android-Things-學習筆記-前言",
+      "path": "blog/android-things-學習筆記-介紹.mdx",
+      "sourceSha256": "57201237611d308ec690e7486b192ff1ffbe528907d244d1a7dad9640c755c1d",
+      "url": "https://coldnew.github.io/399f19c/",
+      "htmlSha256": "0845fa3569a6f23557615af2a6402de3e8f4f9e737aebf429c2e99b52778f31d",
+      "published": "2017-05-09T23:52:00.000Z",
+      "modified": "2018-05-18T07:21:33.340Z",
+      "visible": "2018-05-18"
+    },
+    {
+      "pageId": "legacy:bootlin-的課程資源",
+      "path": "blog/bootlin-的課程資源.mdx",
+      "sourceSha256": "2398b31925de5d2f5844ead4eb1cce24075d87133fb2059b7188773f6e104cc6",
+      "url": "https://coldnew.github.io/3dbd10f2/",
+      "htmlSha256": "bc83ebb1a6e3dae40b1c74168d9943bb5606cdbb52bdd0bcdedde8caeacb4797",
+      "published": "2019-09-30T03:20:00.000Z",
+      "modified": "2019-09-30T03:24:20.280Z",
+      "visible": "2019-09-30"
+    },
+    {
+      "pageId": "legacy:可以快速學習-git-的網站",
+      "path": "blog/可以快速學習-git-的網站.mdx",
+      "sourceSha256": "336e2f71abdea07a21cbf2edcf4a88a40ad7e3665c616fe9f0ad9e7a8ecffebb",
+      "url": "https://coldnew.github.io/d336453f/",
+      "htmlSha256": "7fa75e536bdf3bf329c48b5c0f2fd4966f2ecd095d52cea6275ae0ec3f4ba971",
+      "published": "2013-04-13T04:27:00.000Z",
+      "modified": "2013-04-13T04:27:00.000Z",
+      "visible": "2013-04-13"
+    },
+    {
+      "pageId": "legacy:在-clojure-下使用-JLine-2.x-實現互動式命令",
+      "path": "blog/在-clojure-下使用-jline-2.x-實現互動式命令.mdx",
+      "sourceSha256": "1b9068adb6286633d4482f5a049a5acb99be04c6ddfcd28d5d86bab4a46fe511",
+      "url": "https://coldnew.github.io/a8484432/",
+      "htmlSha256": "00242e958034946eb431af995a5a845ca1412cc695bc743f8fd161665f45d298",
+      "published": "2015-09-30T17:37:00.000Z",
+      "modified": "2015-09-30T17:37:00.000Z",
+      "visible": "2015-10-01"
+    },
+    {
+      "pageId": "legacy:關閉-ext4-的-journal-功能",
+      "path": "blog/關閉-ext4-的-journal-功能.mdx",
+      "sourceSha256": "502395918b4de42e5b4aeabc81f78fd0dc766ed8abf997ca9794795734f9a801",
+      "url": "https://coldnew.github.io/4dc6829/",
+      "htmlSha256": "f386bf0edf4ec5546750beac84f3c94f03fe52e8a161fee0bf1818972136114e",
+      "published": "2013-01-27T05:00:00.000Z",
+      "modified": "2013-01-27T05:00:00.000Z",
+      "visible": "2013-01-27"
+    }
+  ]
+}

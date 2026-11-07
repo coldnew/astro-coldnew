@@ -835,6 +835,6 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 ## 舊站可見日期修正
 
-- [ ] D1 核對舊站 HTML 發表／更新 metadata 與主題日期欄位，保留來源證據，不能只比對原始檔。
+- [x] D1 核對舊站 HTML 發表／更新 metadata 與主題日期欄位，保留來源證據，不能只比對原始檔。
 - [ ] D2 恢復舊站實際更新日期，固定台北時區 YYYY-MM-DD，保留真實發表日期與正文，避免遷移腳本覆蓋還原資料。
 - [ ] D3 全篇核對日期、跨時區測試、重建並驗證 4325 預覽，逐步提交。
