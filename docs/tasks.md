@@ -922,3 +922,9 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] EIX4 若有其他需要忠實保存顏色的終端紀錄，再評估獨立 ANSI 匯入與色盤，不從純文字猜回原始 ANSI。
 
 - EIX1: 原始 Org commit e5cc82a239fab5732e610c041a5f76ceb3ad5c9a 明確將 text 區塊設為 exports none，另附 begin_export html 的彩色 pre/font/span；舊部署 commit 7da0c9cec23cfe56ce7a7e23d3e6513e7013f3aa 保留實際輸出。並非 Emacs eix mode 或 CLJS 上色。本次只提交研究與方案，不更動文章、公開快照或部署。詳見 docs/design/eix-code-output.md。
+
+## eix 高亮與 COSCUP 按鈕實作
+
+- [ ] EC1 加入明確 eix fence，共用雙主題語意 token，文字／複製保持不變。
+- [ ] EC2 依舊 COSCUP 2013 HTML 恢復左右連結按鈕，提供可重用 MDX 與 Yoopta 支援，手機堆疊。
+- [ ] EC3 Blog 加入系統／淺／深偏好與雙主題配色，驗證三種呈現、對比、RWD，更新本地預覽並 commit；不自動部署。
