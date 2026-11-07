@@ -33,6 +33,7 @@ export function AiAssistant({
   onApply,
   onClose,
   onSettings,
+  onPublicSummary,
   documentVersion = context,
   scopeLabel = '目前筆記正文',
   canReplace = false,
@@ -69,6 +70,7 @@ export function AiAssistant({
   ) => void;
   onClose: () => void;
   onSettings: () => void;
+  onPublicSummary?: () => void;
 }) {
   const [action, setAction] = useState<'writing' | 'twitter'>(
     selectedPostUrl ? 'twitter' : 'writing'
@@ -288,6 +290,16 @@ export function AiAssistant({
         <p>只傳送這份內容、明確加入的參考筆記與本次對話至模型服務。</p>
         <pre>{history.length ? sentContext : context}</pre>
       </details>
+      {onPublicSummary && (
+        <div className="notes-ai-public-summary">
+          <button type="button" onClick={onPublicSummary}>
+            對外摘要（RSS／列表）
+          </button>
+          <p>
+            下方「摘要重點」產生正文寫作草稿；對外摘要另外保存，不插入正文。
+          </p>
+        </div>
+      )}
       <div className="notes-ai-modes" role="group" aria-label="助手模式">
         <button
           type="button"

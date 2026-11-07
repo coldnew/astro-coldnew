@@ -1014,6 +1014,21 @@ export function CmsApp() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
   const pageSettingsRef = useRef<HTMLDivElement>(null);
+  const insightsRef = useRef<HTMLDivElement>(null);
+  const [insightsTab, setInsightsTab] = useState<'annotations' | 'summary'>(
+    'annotations'
+  );
+  const openInsights = (tab: 'annotations' | 'summary') => {
+    setInsightsTab(tab);
+    setAiOpen(false);
+    insightsRef.current?.showPopover();
+    requestAnimationFrame(() => {
+      if (insightsRef.current) insightsRef.current.scrollTop = 0;
+      insightsRef.current
+        ?.querySelector<HTMLButtonElement>(`[data-insights-tab="${tab}"]`)
+        ?.focus();
+    });
+  };
   const sidebarToggleRef = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
@@ -3415,6 +3430,18 @@ export function CmsApp() {
     ...(pageOpen
       ? [
           {
+            id: 'annotations',
+            label: '個人批注',
+            keywords: ['annotation', 'comment', '批注'],
+            run: () => openInsights('annotations'),
+          },
+          {
+            id: 'public-summary',
+            label: '對外摘要（RSS／列表）',
+            keywords: ['ai', 'summary', '摘要'],
+            run: () => openInsights('summary'),
+          },
+          {
             id: 'find',
             label: '在此頁尋找',
             keywords: ['find', 'search', '取代'],
@@ -5316,6 +5343,24 @@ export function CmsApp() {
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              aria-label="批注與對外摘要"
+              title="批注與對外摘要"
+              popoverTarget="note-insights"
+              popoverTargetAction="show"
+              onClick={() => setInsightsTab('annotations')}
+            >
+              <MessageSquare size={16} aria-hidden="true" />
+              <span className="cms-insights-count">
+                {
+                  (form.annotations ?? []).filter(
+                    (value) =>
+                      value && typeof value === 'object' && 'text' in value
+                  ).length
+                }
+              </span>
+            </button>
             {publishingEnabled && selectedPath && (
               <button
                 className="cms-publish-trigger"
@@ -5622,6 +5667,7 @@ export function CmsApp() {
                 AI_EDITABLE_TYPES.has(aiBlock.type) &&
                 (aiTarget?.kind === 'block' || aiTarget?.range)
             )}
+            onPublicSummary={() => openInsights('summary')}
             onClose={() => setAiOpen(false)}
             onSettings={() => {
               setAiOpen(false);
@@ -5987,33 +6033,9 @@ export function CmsApp() {
               </section>
             </details>
 
-            <PageNotesPanel
-              key={`${form.workspaceId}:${selectedPost?.id ?? selectedPath ?? 'new'}`}
-              pageId={selectedPost?.id ?? selectedPath ?? 'new'}
-              workspaceId={form.workspaceId}
-              path={selectedPath ?? undefined}
-              revision={revisionRef.current}
-              markdown={markdown}
-              blocked={
-                dirty || saving || Boolean(conflict) || Boolean(syntaxError)
-              }
-              disabled={Boolean(form.locked || selectedPost?.deletedAt)}
-              annotations={form.annotations ?? []}
-              aiSummary={form.aiSummary ?? ''}
-              summarySource={form.aiSummarySource}
-              onAnnotationsChange={(value) => updateForm('annotations', value)}
-              onSummaryChange={(value, kind = 'manual') => {
-                setForm((current) => ({
-                  ...current,
-                  aiSummary: value,
-                  aiSummarySource: value.trim()
-                    ? summaryProvenance(markdown, value, kind)
-                    : null,
-                }));
-                setDirty(true);
-              }}
-              onOpenSettings={() => setServerSettingsOpen(true)}
-            />
+            <button type="button" onClick={() => openInsights('annotations')}>
+              個人批注與 AI 摘要
+            </button>
             {selectedPath && (publishingEnabled || selectedPost?.published) && (
               <PublicationPanel
                 key={selectedPath}
@@ -6139,6 +6161,55 @@ export function CmsApp() {
                 儲存
               </button>
             </div>
+          </div>
+          <div
+            ref={insightsRef}
+            id="note-insights"
+            popover="auto"
+            role="dialog"
+            aria-label="批注與對外摘要"
+            className="cms-page-settings cms-insights"
+          >
+            <div className="cms-settings-heading">
+              <strong>批注與對外摘要</strong>
+              <button
+                type="button"
+                aria-label="關閉批注與摘要"
+                popoverTarget="note-insights"
+                popoverTargetAction="hide"
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+            <PageNotesPanel
+              key={`${form.workspaceId}:${selectedPost?.id ?? selectedPath ?? 'new'}`}
+              activeTab={insightsTab}
+              onTabChange={setInsightsTab}
+              pageId={selectedPost?.id ?? selectedPath ?? 'new'}
+              workspaceId={form.workspaceId}
+              path={selectedPath ?? undefined}
+              revision={revisionRef.current}
+              markdown={markdown}
+              blocked={
+                dirty || saving || Boolean(conflict) || Boolean(syntaxError)
+              }
+              disabled={Boolean(form.locked || selectedPost?.deletedAt)}
+              annotations={form.annotations ?? []}
+              aiSummary={form.aiSummary ?? ''}
+              summarySource={form.aiSummarySource}
+              onAnnotationsChange={(value) => updateForm('annotations', value)}
+              onSummaryChange={(value, kind = 'manual') => {
+                setForm((current) => ({
+                  ...current,
+                  aiSummary: value,
+                  aiSummarySource: value.trim()
+                    ? summaryProvenance(markdown, value, kind)
+                    : null,
+                }));
+                setDirty(true);
+              }}
+              onOpenSettings={() => setServerSettingsOpen(true)}
+            />
           </div>
           {selectedPost?.deletedAt && (
             <div className="cms-trash-banner" role="status">
