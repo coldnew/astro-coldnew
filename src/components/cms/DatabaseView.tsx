@@ -1,6 +1,9 @@
 import { ArrowUpRight, Plus, Table2, X } from 'lucide-react';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
+  applyView,
+  type Filter,
+  groupRows,
   PROPERTY_TYPES,
   type Property,
   type PropertyType,
@@ -287,10 +290,13 @@ export function DatabaseTable({
   onReload,
   onOpenRow,
   onViewChange,
+  newRowValues,
 }: {
   data: DatabaseData;
   view: View;
   rows: DatabaseRow[];
+  /** Values a new row starts with, e.g. its group. */
+  newRowValues?: Record<string, Value>;
   onReload: () => Promise<void>;
   onOpenRow: (row: DatabaseRow) => void;
   onViewChange: (view: View) => Promise<void>;
@@ -433,7 +439,10 @@ export function DatabaseTable({
         className="cms-db-new-row"
         onClick={() =>
           void run(() =>
-            post('/api/workspace/database/row', { id: data.database.id })
+            post('/api/workspace/database/row', {
+              id: data.database.id,
+              values: newRowValues ?? {},
+            })
           )
         }
       >
@@ -453,6 +462,265 @@ export function DatabaseTable({
         <p className="cms-error" role="alert">
           {error}
         </p>
+      )}
+    </div>
+  );
+}
+
+const OPS: [Filter['op'], string][] = [
+  ['is', '是'],
+  ['is_not', '不是'],
+  ['contains', '包含'],
+  ['empty', '是空的'],
+  ['not_empty', '不是空的'],
+  ['before', '早於／小於'],
+  ['after', '晚於／大於'],
+  ['checked', '已勾選'],
+  ['unchecked', '未勾選'],
+];
+const NO_VALUE = new Set(['empty', 'not_empty', 'checked', 'unchecked']);
+
+/** Filter, sort and group of one view; changes are saved with the database. */
+function ViewSettings({
+  view: saved,
+  schema,
+  onChange: save,
+}: {
+  view: View;
+  schema: Schema;
+  onChange: (view: View) => Promise<unknown>;
+}) {
+  // Quick successive edits build on the latest draft; reloads that arrive
+  // while saves are still pending must not roll it back.
+  const [view, setView] = useState(saved);
+  const pending = useRef(0);
+  const savedKey = JSON.stringify(saved);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: compare by content
+  useEffect(() => {
+    if (!pending.current) setView(saved);
+  }, [savedKey]);
+  const onChange = (next: View) => {
+    setView(next);
+    pending.current++;
+    void save(next).finally(() => {
+      pending.current--;
+    });
+  };
+  const [open, setOpen] = useState<'' | 'filter' | 'sort' | 'group'>('');
+  const names = [TITLE, ...schema.properties.map((property) => property.name)];
+  const filters = view.filter ?? [];
+  const sorts = view.sort ?? [];
+  const toggle = (panel: typeof open) =>
+    setOpen((current) => (current === panel ? '' : panel));
+  const setFilter = (index: number, change: Partial<Filter>) => {
+    const next = [...filters];
+    next[index] = { ...next[index], ...change };
+    onChange({ ...view, filter: next });
+  };
+  const setSort = (
+    index: number,
+    change: Partial<{ property: string; direction: 'asc' | 'desc' }>
+  ) => {
+    const next = [...sorts];
+    next[index] = { ...next[index], ...change };
+    onChange({ ...view, sort: next });
+  };
+  return (
+    <div className="cms-db-settings">
+      <button
+        type="button"
+        aria-expanded={open === 'filter'}
+        onClick={() => toggle('filter')}
+      >
+        篩選{filters.length ? ` ${filters.length}` : ''}
+      </button>
+      <button
+        type="button"
+        aria-expanded={open === 'sort'}
+        onClick={() => toggle('sort')}
+      >
+        排序{sorts.length ? ` ${sorts.length}` : ''}
+      </button>
+      <button
+        type="button"
+        aria-expanded={open === 'group'}
+        onClick={() => toggle('group')}
+      >
+        分組{view.groupBy ? `：${view.groupBy}` : ''}
+      </button>
+      {open === 'filter' && (
+        <div
+          className="cms-db-menu cms-db-panel"
+          role="group"
+          aria-label="篩選"
+        >
+          {filters.length > 1 && (
+            <select
+              aria-label="符合條件"
+              value={view.match ?? 'all'}
+              onChange={(event) =>
+                onChange({
+                  ...view,
+                  match: event.target.value as 'all' | 'any',
+                })
+              }
+            >
+              <option value="all">符合全部條件</option>
+              <option value="any">符合任一條件</option>
+            </select>
+          )}
+          {filters.map((filter, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: filters are edited in place
+            <div key={index} className="cms-db-rule">
+              <select
+                aria-label={`條件 ${index + 1} 屬性`}
+                value={filter.property}
+                onChange={(event) =>
+                  setFilter(index, { property: event.target.value })
+                }
+              >
+                {names.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+              <select
+                aria-label={`條件 ${index + 1} 運算`}
+                value={filter.op}
+                onChange={(event) =>
+                  setFilter(index, { op: event.target.value as Filter['op'] })
+                }
+              >
+                {OPS.map(([op, label]) => (
+                  <option key={op} value={op}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              {!NO_VALUE.has(filter.op) && (
+                <input
+                  aria-label={`條件 ${index + 1} 值`}
+                  defaultValue={filter.value ?? ''}
+                  onBlur={(event) => {
+                    if (event.target.value !== (filter.value ?? ''))
+                      setFilter(index, { value: event.target.value });
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !event.nativeEvent.isComposing)
+                      event.currentTarget.blur();
+                  }}
+                />
+              )}
+              <button
+                type="button"
+                aria-label={`移除條件 ${index + 1}`}
+                onClick={() =>
+                  onChange({
+                    ...view,
+                    filter: filters.filter((_, i) => i !== index),
+                  })
+                }
+              >
+                <X size={13} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              onChange({
+                ...view,
+                filter: [
+                  ...filters,
+                  { property: names[1] ?? TITLE, op: 'is', value: '' },
+                ],
+              })
+            }
+          >
+            <Plus size={13} aria-hidden="true" /> 新增條件
+          </button>
+        </div>
+      )}
+      {open === 'sort' && (
+        <div
+          className="cms-db-menu cms-db-panel"
+          role="group"
+          aria-label="排序"
+        >
+          {sorts.map((sort, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: sorts are edited in place
+            <div key={index} className="cms-db-rule">
+              <select
+                aria-label={`排序 ${index + 1} 屬性`}
+                value={sort.property}
+                onChange={(event) =>
+                  setSort(index, { property: event.target.value })
+                }
+              >
+                {names.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+              <select
+                aria-label={`排序 ${index + 1} 方向`}
+                value={sort.direction}
+                onChange={(event) =>
+                  setSort(index, {
+                    direction: event.target.value as 'asc' | 'desc',
+                  })
+                }
+              >
+                <option value="asc">遞增</option>
+                <option value="desc">遞減</option>
+              </select>
+              <button
+                type="button"
+                aria-label={`移除排序 ${index + 1}`}
+                onClick={() =>
+                  onChange({
+                    ...view,
+                    sort: sorts.filter((_, i) => i !== index),
+                  })
+                }
+              >
+                <X size={13} aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              onChange({
+                ...view,
+                sort: [...sorts, { property: names[0], direction: 'asc' }],
+              })
+            }
+          >
+            <Plus size={13} aria-hidden="true" /> 新增排序
+          </button>
+        </div>
+      )}
+      {open === 'group' && (
+        <div
+          className="cms-db-menu cms-db-panel"
+          role="group"
+          aria-label="分組"
+        >
+          <select
+            aria-label="分組依據"
+            value={view.groupBy ?? ''}
+            onChange={(event) => {
+              const next = { ...view };
+              if (event.target.value) next.groupBy = event.target.value;
+              else delete next.groupBy;
+              onChange(next);
+            }}
+          >
+            <option value="">不分組</option>
+            {schema.properties.map((property) => (
+              <option key={property.name}>{property.name}</option>
+            ))}
+          </select>
+        </div>
       )}
     </div>
   );
@@ -485,7 +753,7 @@ export function DatabaseView({
   useEffect(() => {
     load().catch((reason) => setError(reason.message));
   }, [load, version]);
-  if (error) return <p className="cms-error">{error}</p>;
+  if (error && !data) return <p className="cms-error">{error}</p>;
   if (!data) return null;
   const view =
     data.schema.views[Math.min(viewIndex, data.schema.views.length - 1)];
@@ -498,31 +766,131 @@ export function DatabaseView({
       action: { type: 'views', views },
     });
   };
+  const index = Math.min(viewIndex, data.schema.views.length - 1);
+  const saveViews = async (views: View[]) => {
+    setError('');
+    try {
+      await post('/api/workspace/database/schema', {
+        id: data.database.id,
+        action: { type: 'views', views },
+      });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+    await load().catch(() => {});
+  };
+  const shown = applyView(data.rows, view, data.schema) as DatabaseRow[];
+  const groups = view.groupBy
+    ? groupRows(shown, data.schema, view.groupBy)
+    : null;
   return (
     <section className="cms-db" aria-label={`資料庫：${data.database.title}`}>
-      <div className="cms-db-views" role="tablist" aria-label="檢視">
-        {data.schema.views.map((item, index) => (
+      <div className="cms-db-bar">
+        <div className="cms-db-views" role="tablist" aria-label="檢視">
+          {data.schema.views.map((item, position) => (
+            <button
+              // biome-ignore lint/suspicious/noArrayIndexKey: view names may repeat; views are edited in place
+              key={`${item.name}-${position}`}
+              type="button"
+              role="tab"
+              aria-selected={position === index}
+              title="雙擊改名"
+              onClick={() => setViewIndex(position)}
+              onDoubleClick={() => {
+                const name = window.prompt('檢視名稱', item.name)?.trim();
+                if (name)
+                  void saveViews(
+                    data.schema.views.map((entry, i) =>
+                      i === position ? { ...entry, name } : entry
+                    )
+                  );
+              }}
+            >
+              <Table2 size={14} aria-hidden="true" />
+              {item.name}
+            </button>
+          ))}
           <button
-            // biome-ignore lint/suspicious/noArrayIndexKey: view names may repeat; views are edited in place
-            key={`${item.name}-${index}`}
             type="button"
-            role="tab"
-            aria-selected={item === view}
-            onClick={() => setViewIndex(index)}
+            aria-label="新增檢視"
+            title="新增檢視（複製目前的設定）"
+            onClick={() => {
+              const name = window
+                .prompt('新檢視名稱', `${view.name} 2`)
+                ?.trim();
+              if (!name) return;
+              void saveViews([...data.schema.views, { ...view, name }]).then(
+                () => setViewIndex(data.schema.views.length)
+              );
+            }}
           >
-            <Table2 size={14} aria-hidden="true" />
-            {item.name}
+            <Plus size={14} aria-hidden="true" />
           </button>
-        ))}
+          {data.schema.views.length > 1 && (
+            <button
+              type="button"
+              aria-label="刪除此檢視"
+              title="刪除此檢視"
+              onClick={() => {
+                if (!window.confirm(`刪除檢視「${view.name}」？`)) return;
+                void saveViews(
+                  data.schema.views.filter((_, i) => i !== index)
+                ).then(() => setViewIndex(0));
+              }}
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <ViewSettings
+          view={view}
+          schema={data.schema}
+          onChange={(next) => changeView(next).then(load)}
+        />
       </div>
-      <DatabaseTable
-        data={data}
-        view={view}
-        rows={data.rows}
-        onReload={load}
-        onOpenRow={onOpenRow}
-        onViewChange={changeView}
-      />
+      {groups ? (
+        groups
+          .filter((group) => group.key || group.rows.length)
+          .map((group) => (
+            <section
+              key={group.key || 'none'}
+              className="cms-db-group"
+              aria-label={`分組：${group.key || `沒有${view.groupBy}`}`}
+            >
+              <h3>
+                {group.key || `沒有${view.groupBy}`}
+                <small>{group.rows.length}</small>
+              </h3>
+              <DatabaseTable
+                data={data}
+                view={view}
+                rows={group.rows as DatabaseRow[]}
+                onReload={load}
+                onOpenRow={onOpenRow}
+                onViewChange={changeView}
+                newRowValues={
+                  group.key && view.groupBy
+                    ? { [view.groupBy]: group.key }
+                    : undefined
+                }
+              />
+            </section>
+          ))
+      ) : (
+        <DatabaseTable
+          data={data}
+          view={view}
+          rows={shown}
+          onReload={load}
+          onOpenRow={onOpenRow}
+          onViewChange={changeView}
+        />
+      )}
+      {error && (
+        <p className="cms-error" role="alert">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

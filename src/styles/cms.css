@@ -2350,3 +2350,14 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-row-properties dd { margin: 0; border-radius: 4px; }
 .cms-row-properties dd:hover { background: var(--cms-hover); }
 .cms-row-source { margin: 6px 0 0; color: var(--cms-text-faint); font-size: 12px; }
+.cms-db-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--cms-border); margin-bottom: 8px; }
+.cms-db-bar .cms-db-views { margin-bottom: 0; border-bottom: 0; }
+.cms-db-settings { position: relative; display: flex; gap: 2px; padding-bottom: 4px; }
+.cms-db-settings > button { padding: 4px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--cms-text-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.cms-db-settings > button:hover, .cms-db-settings > button[aria-expanded="true"] { background: var(--cms-hover); color: var(--cms-text); }
+.cms-db-panel { left: auto; right: 0; min-width: 320px; }
+.cms-db-rule { display: flex; gap: 4px; align-items: center; }
+.cms-db-rule :is(select, input) { min-width: 0; flex: 1; }
+.cms-db-group { margin-bottom: 16px; }
+.cms-db-group h3 { display: flex; align-items: center; gap: 6px; margin: 12px 0 4px; font-size: 14px; }
+.cms-db-group h3 small { color: var(--cms-text-faint); font-weight: 400; }
