@@ -534,6 +534,47 @@ function project(
   if (
     allowJsx &&
     node.type === 'mdxJsxFlowElement' &&
+    node.name === 'Columns'
+  ) {
+    // 2–4 <Column>s of paragraphs are visual; anything richer stays source.
+    const columns = node.children as any[];
+    if (
+      node.attributes.length ||
+      columns.length < 2 ||
+      columns.length > 4 ||
+      columns.some(
+        (column) =>
+          column.type !== 'mdxJsxFlowElement' ||
+          column.name !== 'Column' ||
+          column.attributes.length ||
+          !column.children.every((child: any) => child.type === 'paragraph')
+      )
+    )
+      throw new Error('Preserve complex columns');
+    return {
+      type: 'KnowledgeColumns',
+      root: element(
+        'knowledge-columns',
+        columns.map((column) =>
+          element(
+            'knowledge-column',
+            (column.children.length
+              ? column.children
+              : [{ type: 'paragraph', children: [{ type: 'text', value: '' }] }]
+            ).map((child: any) =>
+              element(
+                'knowledge-paragraph',
+                inline(child.children, {}, definitions)
+              )
+            )
+          )
+        )
+      ),
+    };
+  }
+  if (
+    allowJsx &&
+    node.type === 'mdxJsxFlowElement' &&
     node.name === 'details'
   ) {
     // Only <details> with a plain <summary> line and paragraphs is visual;
@@ -783,6 +824,17 @@ function printBlock(
   if (block.type === 'KnowledgeSource') return String(root.props?.source ?? '');
   if (block.type === 'Code' && typeof root.props?.source === 'string')
     return root.props.source;
+  if (block.type === 'KnowledgeColumns') {
+    const columns = (root.children as any[]).map((column) => {
+      // Empty lines are dropped; mentions and other inline elements count.
+      const body = (column.children ?? [])
+        .map((node: any) => printKnowledge(paragraphNodes([node])).trim())
+        .filter(Boolean)
+        .join('\n\n');
+      return `<Column>\n\n${body ? `${body}\n\n` : ''}</Column>`;
+    });
+    return `<Columns>\n${columns.join('\n')}\n</Columns>`;
+  }
   if (block.type === 'KnowledgeToggle') {
     const [summary, ...paragraphs] = root.children as any[];
     const title = printKnowledge([

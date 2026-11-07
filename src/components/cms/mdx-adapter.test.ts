@@ -196,3 +196,50 @@ test('details with other content or attributes stay as MDX source', () => {
     expect(saveMdx(value, session)).toBe(source);
   }
 });
+
+test('columns of paragraphs become one editable block; edits print canonically', () => {
+  const source =
+    'Before\n\n<Columns>\n<Column>\n\nLeft **one**\n\nLeft two\n\n</Column>\n<Column>\n\nRight <Date value="2026-11-07" />\n\n</Column>\n</Columns>\n';
+  const { value, session } = loadMdx(source);
+  const block = Object.values(value).find(
+    (b) => b.type === 'KnowledgeColumns'
+  ) as any;
+  expect(block).toBeTruthy();
+  expect(saveMdx(value, session)).toBe(source);
+  const [left, right] = block.value[0].children;
+  expect(left.children).toHaveLength(2);
+  left.children[1].children = [{ text: 'Changed' }];
+  // An emptied line disappears; the mention survives.
+  right.children.push({
+    id: 'x',
+    type: 'knowledge-paragraph',
+    children: [{ text: '' }],
+  });
+  expect(saveMdx(value, session)).toBe(
+    'Before\n\n<Columns>\n<Column>\n\nLeft **one**\n\nChanged\n\n</Column>\n<Column>\n\nRight <Date value="2026-11-07" />\n\n</Column>\n</Columns>\n'
+  );
+  const empty = loadMdx(
+    '<Columns>\n<Column>\n\nA\n\n</Column>\n<Column>\n\n</Column>\n</Columns>\n'
+  );
+  const emptyBlock = Object.values(empty.value)[0] as any;
+  expect(emptyBlock.type).toBe('KnowledgeColumns');
+  expect(emptyBlock.value[0].children[1].children).toHaveLength(1);
+  emptyBlock.value[0].children[0].children[0].children = [{ text: 'B' }];
+  expect(saveMdx(empty.value, empty.session)).toBe(
+    '<Columns>\n<Column>\n\nB\n\n</Column>\n<Column>\n\n</Column>\n</Columns>\n'
+  );
+});
+
+test('columns with other content, attributes or counts stay as MDX source', () => {
+  for (const source of [
+    '<Columns>\n<Column>\n\n- list\n\n</Column>\n<Column>\n\nB\n\n</Column>\n</Columns>\n',
+    '<Columns gap="2">\n<Column>\n\nA\n\n</Column>\n<Column>\n\nB\n\n</Column>\n</Columns>\n',
+    '<Columns>\n<Column width="30%">\n\nA\n\n</Column>\n<Column>\n\nB\n\n</Column>\n</Columns>\n',
+    '<Columns>\n<Column>\n\nOnly one\n\n</Column>\n</Columns>\n',
+    '<Columns>\n<Column>\n\nA\n\n</Column>\n\nLoose\n\n</Columns>\n',
+  ]) {
+    const { value, session } = loadMdx(source);
+    expect(Object.values(value)[0].type, source).toBe('KnowledgeSource');
+    expect(saveMdx(value, session)).toBe(source);
+  }
+});

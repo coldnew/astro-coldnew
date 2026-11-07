@@ -7,6 +7,7 @@ import {
 import {
   ChevronRight,
   Code2,
+  Columns2,
   FileCode2,
   MessageSquare,
   MoreHorizontal,
@@ -335,6 +336,47 @@ export const KnowledgeToggle = new YooptaPlugin<{
     display: {
       title: '切換清單',
       icon: <ChevronRight size={18} aria-hidden="true" />,
+    },
+  },
+});
+/** <Columns><Column>: side by side here and on the Blog; stacked on phones. */
+export const KnowledgeColumns = new YooptaPlugin<{
+  'knowledge-columns': SlateElement;
+  'knowledge-column': SlateElement;
+  'knowledge-paragraph': SlateElement;
+}>({
+  type: 'KnowledgeColumns',
+  elements: {
+    'knowledge-columns': {
+      render: ({ attributes, children, element }) => (
+        <div
+          {...attributes}
+          className="cms-columns"
+          data-knowledge="columns"
+          style={{ ['--columns' as string]: element.children.length }}
+        >
+          {children}
+        </div>
+      ),
+      asRoot: true,
+      children: ['knowledge-column'],
+    },
+    'knowledge-column': {
+      render: ({ attributes, children }) => (
+        <div {...attributes} className="cms-column">
+          {children}
+        </div>
+      ),
+      children: ['knowledge-paragraph'],
+    },
+    'knowledge-paragraph': {
+      render: ({ attributes, children }) => <p {...attributes}>{children}</p>,
+    },
+  },
+  options: {
+    display: {
+      title: '分欄',
+      icon: <Columns2 size={18} aria-hidden="true" />,
     },
   },
 });

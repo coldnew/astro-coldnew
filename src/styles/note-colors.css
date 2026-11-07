@@ -88,3 +88,7 @@
 .note-pdf figcaption, .note-audio figcaption { margin-top: .35rem; color: var(--note-gray); font-size: .85rem; }
 .note-audio { margin: 1rem 0; }
 .note-audio audio { display: block; width: 100%; }
+.note-columns { display: grid; grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr)); gap: 1.5rem; margin: 1rem 0; }
+.note-column > :first-child { margin-top: 0; }
+.note-column > :last-child { margin-bottom: 0; }
+@media (max-width: 640px) { .note-columns { grid-template-columns: minmax(0, 1fr); gap: .5rem; } }

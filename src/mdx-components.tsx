@@ -11,6 +11,7 @@ import {
   CodeBlockTabsList,
   CodeBlockTabsTrigger,
 } from './components/CodeBlockTabs';
+import { Column, Columns } from './components/Columns';
 import { DatabaseSnapshot } from './components/DatabaseSnapshot';
 import { DateMention } from './components/DateMention';
 import { FinanceView } from './components/FinanceView';
@@ -82,6 +83,8 @@ const defaultMdxComponents: MDXComponents = {
   Date: DateMention,
   Audio: AudioPlayer,
   Bookmark,
+  Column,
+  Columns,
   File: FileCard,
   Pdf: PdfEmbed,
   DatabaseView: DatabaseSnapshot,

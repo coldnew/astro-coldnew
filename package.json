@@ -67,6 +67,7 @@
     "verify:toc": "npm run notes:build && node scripts/verify-notes-toc.mjs",
     "verify:bookmark": "npm run notes:build && node scripts/verify-notes-bookmark.mjs",
     "verify:files": "npm run notes:build && node scripts/verify-notes-files.mjs",
+    "verify:columns": "npm run notes:build && node scripts/verify-notes-columns.mjs",
     "verify:theme": "npm run notes:build && node scripts/verify-notes-theme.mjs",
     "verify:colors": "npm run notes:build && node scripts/verify-notes-colors.mjs",
     "verify:mentions": "npm run notes:build && node scripts/verify-notes-mentions.mjs",

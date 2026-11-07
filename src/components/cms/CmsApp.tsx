@@ -42,6 +42,7 @@ import { uniqueId } from './browser-utils';
 import { ChatView } from './ChatView';
 import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
 import { BackgroundMark, ColorMark } from './color-marks';
+import { handleColumnKeys } from './column-keys';
 import {
   COMPONENTS,
   componentByBlock,
@@ -73,6 +74,7 @@ import { imageProps } from './image-model';
 import {
   KnowledgeCallout,
   KnowledgeCode,
+  KnowledgeColumns,
   KnowledgeSource,
   KnowledgeToggle,
 } from './KnowledgePlugins';
@@ -153,6 +155,8 @@ import {
   ChevronRight,
   Code,
   Code2,
+  Columns2,
+  Columns3,
   ExternalLink,
   FileCode2,
   FilePlus,
@@ -338,6 +342,7 @@ const PLUGINS = [
     Table,
     KnowledgeCallout,
     KnowledgeToggle,
+    KnowledgeColumns,
     KnowledgeSource,
   ]),
   Link.extend({ elements: { link: { render: EditableLink } } }),
@@ -376,6 +381,10 @@ const KNOWLEDGE_SNIPPETS: Record<string, string> = {
   KnowledgeCallout: '> [!NOTE]\n> Write here.\n',
   KnowledgeToggle:
     '<details>\n<summary>切換標題</summary>\n\n內容\n\n</details>',
+  Columns2:
+    '<Columns>\n<Column>\n\n左欄\n\n</Column>\n<Column>\n\n右欄\n\n</Column>\n</Columns>',
+  Columns3:
+    '<Columns>\n<Column>\n\n第一欄\n\n</Column>\n<Column>\n\n第二欄\n\n</Column>\n<Column>\n\n第三欄\n\n</Column>\n</Columns>',
   Mermaid: '```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```',
   KnowledgeSource: '{/* Write MDX here */}',
 };
@@ -392,6 +401,18 @@ const SNIPPET_ITEMS: Record<string, Omit<SlashCommandItem, 'id'>> = {
     description: '可展開／收合的內容（<details>）',
     icon: <ChevronRight aria-hidden="true" size={18} />,
     keywords: ['toggle', 'details', 'collapse', '收合', '展開'],
+  },
+  Columns2: {
+    title: '兩欄',
+    description: '並排的兩欄文字（手機上堆疊）',
+    icon: <Columns2 aria-hidden="true" size={18} />,
+    keywords: ['columns', 'column', '2', 'side', '欄', '分欄', '並排'],
+  },
+  Columns3: {
+    title: '三欄',
+    description: '並排的三欄文字（手機上堆疊）',
+    icon: <Columns3 aria-hidden="true" size={18} />,
+    keywords: ['columns', 'column', '3', 'side', '欄', '分欄', '並排'],
   },
   Mermaid: {
     title: 'Mermaid',
@@ -3478,6 +3499,7 @@ export function CmsApp() {
       event.target.closest('input, textarea, select')
     )
       return;
+    if (handleColumnKeys(event, editor)) return;
     if (handleEditorDelete(event, editor)) return;
     if (event.key === 'Escape' && editor.path.selected?.length) {
       event.preventDefault();
