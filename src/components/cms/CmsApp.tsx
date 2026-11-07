@@ -5595,6 +5595,14 @@ export function CmsApp() {
                 version={allPosts}
                 onOpenRow={(row) => void selectPost(row.path)}
                 coverUrl={(cover, path) => noteImageUrl(cover, path)}
+                databases={allPosts
+                  .filter(
+                    (page) => page.frontmatter?.database && !page.deletedAt
+                  )
+                  .map((page) => ({ id: page.id, title: page.title }))}
+                templates={allPosts
+                  .filter((page) => page.template && !page.deletedAt)
+                  .map((page) => ({ id: page.id, title: page.title }))}
               />
             ) : null}
             {(() => {

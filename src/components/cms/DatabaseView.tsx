@@ -2,11 +2,14 @@ import { ArrowUpRight, Plus, Table2, X } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   applyView,
+  display,
   type Filter,
   groupRows,
   PROPERTY_TYPES,
   type Property,
   type PropertyType,
+  ROLLUP_FNS,
+  type RollupFn,
   type Row,
   type Schema,
   TITLE,
@@ -29,6 +32,8 @@ export type DatabaseRow = Row & {
   modifiedAt: string;
 };
 export type DatabaseData = {
+  /** Rows of related databases, by database ID. */
+  related?: Record<string, { id: string; title: string }[]>;
   database: {
     id: string;
     title: string;
@@ -70,11 +75,14 @@ export function CellEditor({
   value,
   label,
   onCommit,
+  choices = [],
 }: {
   property: Property;
   value: Value;
   label: string;
   onCommit: (value: Value) => void;
+  /** Rows a relation can link to. */
+  choices?: { id: string; title: string }[];
 }) {
   const listId = useId();
   const [draft, setDraft] = useState(
@@ -137,8 +145,56 @@ export function CellEditor({
           </datalist>
         </>
       );
-    case 'multi_select':
+    case 'rollup':
+      return <span className="cms-db-readonly">{display(value)}</span>;
     case 'relation': {
+      const list = Array.isArray(value) ? value : [];
+      const titleOf = (id: string) =>
+        choices.find((choice) => choice.id === id)?.title ?? id;
+      return (
+        <span className="cms-db-tags">
+          {list.map((item) => (
+            <span key={item} className="cms-db-tag">
+              {titleOf(item)}
+              <button
+                type="button"
+                aria-label={`移除 ${titleOf(item)}`}
+                onClick={() => {
+                  const next = list.filter((entry) => entry !== item);
+                  onCommit(next.length ? next : null);
+                }}
+              >
+                <X size={11} aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+          <input
+            aria-label={label}
+            list={listId}
+            value={draft}
+            placeholder={list.length ? '' : '—'}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={() => {
+              const typed = draft.trim();
+              setDraft('');
+              // Link by title; relations only point at existing rows.
+              const match = choices.find((choice) => choice.title === typed);
+              if (match && !list.includes(match.id))
+                onCommit([...list, match.id]);
+            }}
+            {...keys}
+          />
+          <datalist id={listId}>
+            {choices
+              .filter((choice) => !list.includes(choice.id))
+              .map((choice) => (
+                <option key={choice.id} value={choice.title} />
+              ))}
+          </datalist>
+        </span>
+      );
+    }
+    case 'multi_select': {
       const list = Array.isArray(value) ? value : [];
       return (
         <span className="cms-db-tags">
@@ -254,11 +310,17 @@ function PropertyHeader({
               })
             }
           >
-            {Object.entries(PROPERTY_TYPES).map(([type, label]) => (
-              <option key={type} value={type}>
-                {label}
-              </option>
-            ))}
+            {Object.entries(PROPERTY_TYPES)
+              .filter(
+                ([type]) =>
+                  type === property.type ||
+                  (type !== 'relation' && type !== 'rollup')
+              )
+              .map(([type, label]) => (
+                <option key={type} value={type}>
+                  {label}
+                </option>
+              ))}
           </select>
           <button
             type="button"
@@ -299,7 +361,10 @@ export function DatabaseTable({
   onOpenRow,
   onViewChange,
   newRowValues,
+  databases = [],
 }: {
+  /** Databases a relation can point to. */
+  databases?: { id: string; title: string }[];
   data: DatabaseData;
   view: View;
   rows: DatabaseRow[];
@@ -313,6 +378,31 @@ export function DatabaseTable({
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
   const [newType, setNewType] = useState<PropertyType>('text');
+  const [relationTarget, setRelationTarget] = useState('');
+  const [twoWay, setTwoWay] = useState(true);
+  const [rollupRelation, setRollupRelation] = useState('');
+  const [rollupTarget, setRollupTarget] = useState('');
+  const [rollupFn, setRollupFn] = useState<RollupFn>('count');
+  const [targetProperties, setTargetProperties] = useState<string[]>([]);
+  useEffect(() => {
+    // A rollup can read any property of the related database.
+    const database = data.schema.properties.find(
+      (property) => property.name === rollupRelation
+    )?.database;
+    if (!database) return setTargetProperties([]);
+    fetch(`/api/workspace/database?id=${encodeURIComponent(database)}`, {
+      cache: 'no-store',
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((other) =>
+        setTargetProperties(
+          (other?.schema.properties ?? []).map(
+            (property: Property) => property.name
+          )
+        )
+      )
+      .catch(() => setTargetProperties([]));
+  }, [rollupRelation, data.schema.properties]);
   const shown = data.schema.properties.filter(
     (property) => !(view.hidden ?? []).includes(property.name)
   );
@@ -373,7 +463,20 @@ export function DatabaseTable({
                     if (!newName.trim()) return;
                     void schemaAction({
                       type: 'add',
-                      property: { name: newName.trim(), type: newType },
+                      property: {
+                        name: newName.trim(),
+                        type: newType,
+                        ...(newType === 'relation'
+                          ? { database: relationTarget, twoWay }
+                          : {}),
+                        ...(newType === 'rollup'
+                          ? {
+                              relation: rollupRelation,
+                              target: rollupTarget,
+                              fn: rollupFn,
+                            }
+                          : {}),
+                      },
                     }).then(() => {
                       setAdding(false);
                       setNewName('');
@@ -399,7 +502,85 @@ export function DatabaseTable({
                       </option>
                     ))}
                   </select>
-                  <button type="submit">新增</button>
+                  {newType === 'relation' && (
+                    <>
+                      <select
+                        aria-label="關聯到資料庫"
+                        value={relationTarget}
+                        onChange={(event) =>
+                          setRelationTarget(event.target.value)
+                        }
+                      >
+                        <option value="">選擇資料庫…</option>
+                        {databases.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.title}
+                          </option>
+                        ))}
+                      </select>
+                      <label className="cms-db-check">
+                        <input
+                          type="checkbox"
+                          checked={twoWay}
+                          onChange={(event) => setTwoWay(event.target.checked)}
+                        />
+                        雙向（對方也顯示此關聯）
+                      </label>
+                    </>
+                  )}
+                  {newType === 'rollup' && (
+                    <>
+                      <select
+                        aria-label="彙總的關聯"
+                        value={rollupRelation}
+                        onChange={(event) => {
+                          setRollupRelation(event.target.value);
+                          setRollupTarget('');
+                        }}
+                      >
+                        <option value="">選擇關聯…</option>
+                        {data.schema.properties
+                          .filter((property) => property.type === 'relation')
+                          .map((property) => (
+                            <option key={property.name}>{property.name}</option>
+                          ))}
+                      </select>
+                      <select
+                        aria-label="彙總的屬性"
+                        value={rollupTarget}
+                        onChange={(event) =>
+                          setRollupTarget(event.target.value)
+                        }
+                      >
+                        <option value="">名稱</option>
+                        {targetProperties.map((name) => (
+                          <option key={name}>{name}</option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="彙總方式"
+                        value={rollupFn}
+                        onChange={(event) =>
+                          setRollupFn(event.target.value as RollupFn)
+                        }
+                      >
+                        {Object.entries(ROLLUP_FNS).map(([fn, label]) => (
+                          <option key={fn} value={fn}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={
+                      (newType === 'relation' && !relationTarget) ||
+                      (newType === 'rollup' && !rollupRelation)
+                    }
+                  >
+                    新增
+                  </button>
                 </form>
               )}
             </th>
@@ -431,6 +612,7 @@ export function DatabaseTable({
                 <td key={property.name} data-type={property.type}>
                   <CellEditor
                     property={property}
+                    choices={data.related?.[property.database ?? '']}
                     value={row.values[property.name] ?? null}
                     label={`${row.title}：${property.name}`}
                     onCommit={(value) => void commit(row, property.name, value)}
@@ -822,13 +1004,117 @@ function ViewSettings({
   );
 }
 
+/** Values and template new rows start with (`database.defaults`, `rowTemplate`). */
+function RowDefaults({
+  schema,
+  templates,
+  related,
+  onSave,
+}: {
+  schema: Schema;
+  templates: { id: string; title: string }[];
+  related: Record<string, { id: string; title: string }[]>;
+  onSave: (
+    defaults: Record<string, Value>,
+    rowTemplate: string
+  ) => Promise<unknown>;
+}) {
+  const [open, setOpen] = useState(false);
+  // Edits build on a local draft; reloads while a save is pending keep it.
+  const saved = {
+    defaults: schema.defaults ?? {},
+    rowTemplate: schema.rowTemplate ?? '',
+  };
+  const [draft, setDraft] = useState(saved);
+  const pending = useRef(0);
+  const savedKey = JSON.stringify(saved);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: compare by content
+  useEffect(() => {
+    if (!pending.current) setDraft(saved);
+  }, [savedKey]);
+  const save = (next: typeof draft) => {
+    setDraft(next);
+    pending.current++;
+    void onSave(next.defaults, next.rowTemplate).finally(() => {
+      pending.current--;
+    });
+  };
+  const defaults = draft.defaults;
+  const set = (name: string, value: Value) => {
+    const next = { ...defaults };
+    if (value === null) delete next[name];
+    else next[name] = value;
+    save({ ...draft, defaults: next });
+  };
+  return (
+    <div className="cms-db-settings">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        新列設定
+      </button>
+      {open && (
+        <div
+          className="cms-db-menu cms-db-panel"
+          role="group"
+          aria-label="新列設定"
+        >
+          <label>
+            新列範本
+            <select
+              aria-label="新列範本"
+              value={draft.rowTemplate}
+              onChange={(event) =>
+                save({ ...draft, rowTemplate: event.target.value })
+              }
+            >
+              <option value="">（空白）</option>
+              {templates.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="cms-db-hint">預設值</p>
+          <dl className="cms-db-defaults">
+            {schema.properties
+              .filter((property) => property.type !== 'rollup')
+              .map((property) => (
+                <div key={property.name}>
+                  <dt>{property.name}</dt>
+                  <dd>
+                    <CellEditor
+                      property={property}
+                      choices={related[property.database ?? '']}
+                      value={defaults[property.name] ?? null}
+                      label={`預設值：${property.name}`}
+                      onCommit={(value) => set(property.name, value)}
+                    />
+                  </dd>
+                </div>
+              ))}
+          </dl>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** A database page: its views over its child rows. */
 export function DatabaseView({
   databaseId,
   version,
   onOpenRow,
   coverUrl,
+  databases = [],
+  templates = [],
 }: {
+  /** Databases a relation can point to, and pages new rows can start from. */
+  databases?: { id: string; title: string }[];
+  templates?: { id: string; title: string }[];
   /** URL of a row's cover image (relative to the row page). */
   coverUrl?: (cover: string, path: string) => string | null;
   databaseId: string;
@@ -985,6 +1271,17 @@ export function DatabaseView({
           schema={data.schema}
           onChange={(next) => changeView(next).then(load)}
         />
+        <RowDefaults
+          schema={data.schema}
+          templates={templates}
+          related={data.related ?? {}}
+          onSave={(defaults, rowTemplate) =>
+            post('/api/workspace/database/schema', {
+              id: data.database.id,
+              action: { type: 'settings', defaults, rowTemplate },
+            }).then(load)
+          }
+        />
       </div>
       {view.type === 'board' ? (
         <BoardView {...layout} />
@@ -1023,6 +1320,7 @@ export function DatabaseView({
                 onReload={load}
                 onOpenRow={onOpenRow}
                 onViewChange={changeView}
+                databases={databases}
                 newRowValues={
                   group.key && view.groupBy
                     ? { [view.groupBy]: group.key }
@@ -1039,6 +1337,7 @@ export function DatabaseView({
           onReload={load}
           onOpenRow={onOpenRow}
           onViewChange={changeView}
+          databases={databases}
         />
       )}
       {error && (
@@ -1095,6 +1394,7 @@ export function RowProperties({
             <dd data-type={property.type}>
               <CellEditor
                 property={property}
+                choices={data.related?.[property.database ?? '']}
                 value={row.values[property.name] ?? null}
                 label={property.name}
                 onCommit={(value) =>
