@@ -1,6 +1,11 @@
 import { isPublicData } from '../../scripts/content-policy.mjs';
 import { SITE_TITLE } from '../consts';
 import legacySeries from '../data/legacy-series.json';
+import {
+  articleCategories,
+  seriesCategory,
+  taxonomyPath,
+} from './blog-taxonomy.mjs';
 
 export const BLOG_SERIES = [
   {
@@ -46,6 +51,7 @@ export type BlogArticle = {
   description: string;
   url: string;
   tags: string[];
+  categories: string[];
   date: string;
   series?: string;
   seriesOrder: number;
@@ -56,11 +62,12 @@ export type BlogSeries = {
   title: string;
   description: string;
   url: string;
+  category: string;
   articles: BlogArticle[];
 };
 export type BlogNavigationData = {
   author: { siteTitle: string; name: string; description: string };
-  stats: { posts: number; tags: number; series: number };
+  stats: { posts: number; tags: number; categories: number };
   currentSeries?: BlogSeries;
 };
 function list(value: string[] | string | undefined) {
@@ -83,6 +90,7 @@ export function publicBlogArticles(entries: BlogEntry[]): BlogArticle[] {
       description: entry.data.description || '',
       url: `/blog/${entry.id}/`,
       tags: list(entry.data.tags),
+      categories: articleCategories(entry.data),
       date: date && Number.isFinite(date.getTime()) ? date.toISOString() : '',
       series: entry.data.series,
       seriesOrder: entry.data.seriesOrder ?? Number.MAX_SAFE_INTEGER,
@@ -98,7 +106,11 @@ export function getSeries(entries: BlogEntry[]): BlogSeries[] {
   const articles = publicBlogArticles(entries);
   return BLOG_SERIES.map((series) => ({
     ...series,
-    url: `/series/${series.slug}/`,
+    category: seriesCategory(series.slug) ?? series.title,
+    url: taxonomyPath(
+      'categories',
+      seriesCategory(series.slug) ?? series.title
+    ),
     articles: articles
       .filter((post) => post.series === series.slug)
       .sort(
@@ -124,7 +136,7 @@ export function buildBlogNavigation(
     stats: {
       posts: articles.length,
       tags: new Set(articles.flatMap((post) => post.tags)).size,
-      series: series.length,
+      categories: new Set(articles.flatMap((post) => post.categories)).size,
     },
     currentSeries: currentId
       ? series.find((group) =>

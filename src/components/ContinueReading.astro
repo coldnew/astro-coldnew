@@ -11,7 +11,7 @@ const { previous, next, related, series } = Astro.props;
 ---
 {(previous || next || related.length>0) && <aside class="blog-continue-reading" aria-label="接續閱讀" data-pagefind-ignore>
   {(previous || next) && <section>
-    <h2>接續系列</h2>
+    <h2>接續閱讀</h2>
     {series && <p class="series-heading"><a href={series.url}>{series.title}</a></p>}
     <nav class="series-adjacent" aria-label="系列前後篇">
       {previous && <a class="previous" href={previous.url} rel="prev"><small>上一篇</small><span>{previous.seriesLabel}</span></a>}

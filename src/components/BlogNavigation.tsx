@@ -140,9 +140,9 @@ export function BlogNavigation({
               <strong>{navigation.stats.posts}</strong>
               <span>文章</span>
             </a>
-            <a href="/series/" data-stat="series">
-              <strong>{navigation.stats.series}</strong>
-              <span>系列</span>
+            <a href="/categories/" data-stat="categories">
+              <strong>{navigation.stats.categories}</strong>
+              <span>分類</span>
             </a>
             <a href="/tags/" data-stat="tags">
               <strong>{navigation.stats.tags}</strong>
@@ -164,7 +164,6 @@ export function BlogNavigation({
               ['文章分類', '/categories/'],
               ['文章標籤', '/tags/'],
               ['文章歸檔', '/archives/'],
-              ['系列文章', '/series/'],
               ['關於作者', '/about/'],
             ].map(([title, url]) => (
               <a
@@ -181,7 +180,7 @@ export function BlogNavigation({
               className="blog-nav-section blog-current-series"
               aria-label="目前系列"
             >
-              <h2>目前系列</h2>
+              <h2>閱讀順序</h2>
               <p className="blog-series-name">
                 {navigation.currentSeries.title}
               </p>
@@ -198,7 +197,7 @@ export function BlogNavigation({
                 ))}
               </ol>
               <a href={navigation.currentSeries.url} className="blog-nav-more">
-                查看完整系列 →
+                查看分類文章 →
               </a>
             </nav>
           )}
@@ -232,7 +231,6 @@ export function BlogNavigation({
           ['文章分類', '/categories/'],
           ['文章標籤', '/tags/'],
           ['文章歸檔', '/archives/'],
-          ['系列文章', '/series/'],
           ['關於作者', '/about/'],
         ]}
       />

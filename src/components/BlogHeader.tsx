@@ -6,7 +6,6 @@ export function BlogHeader({ pathname }: { pathname: string }) {
   const items = [
     ['首頁', '/'],
     ['分類', '/categories/'],
-    ['系列', '/series/'],
     ['歸檔', '/archives/'],
     ['標籤', '/tags/'],
   ];
@@ -25,7 +24,7 @@ export function BlogHeader({ pathname }: { pathname: string }) {
       <nav className="blog-mobile-explore" aria-label="文章導覽">
         {items
           .filter(([, href]) =>
-            ['/categories/', '/series/', '/archives/', '/tags/'].includes(href)
+            ['/categories/', '/archives/', '/tags/'].includes(href)
           )
           .map(([label, href]) => (
             <a

@@ -1,9 +1,10 @@
 ---
+import BlogArticleList from '../../components/BlogArticleList.astro';
 import FormattedDate from '../../components/FormattedDate.astro';
 import { SITE_TITLE } from '../../consts';
 import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
 import { getSeries } from '../../lib/blog-navigation';
-import { categoryTerms } from '../../lib/blog-taxonomy.mjs';
+import { articleCategories } from '../../lib/blog-taxonomy.mjs';
 import { getPublicPosts } from '../../lib/public-posts';
 
 export async function getStaticPaths() {
@@ -13,7 +14,7 @@ export async function getStaticPaths() {
   const categorySet = new Set<string>();
   posts.forEach((post) => {
     if (post.data.published !== false) {
-      for (const category of categoryTerms(post.data.category)) {
+      for (const category of articleCategories(post.data)) {
         categorySet.add(category);
       }
     }
@@ -30,7 +31,7 @@ const { category } = Astro.props;
 const posts = (await getPublicPosts())
   .filter((post) => {
     if (post.data.published === false) return false;
-    return categoryTerms(post.data.category).includes(category);
+    return articleCategories(post.data).includes(category);
   })
   .sort((a, b) => {
     const aTime = a.data.date ? new Date(a.data.date).getTime() : 0;
@@ -38,9 +39,14 @@ const posts = (await getPublicPosts())
     return bTime - aTime;
   });
 const categoryIds = new Set(posts.map((post) => post.id));
-const relatedSeries = getSeries(await getPublicPosts()).filter((group) =>
-  group.articles.some((post) => categoryIds.has(post.id))
+const relatedSeries = getSeries(await getPublicPosts()).filter(
+  (group) => group.category === category
 );
+const chapters = relatedSeries
+  .flatMap((group) => group.articles)
+  .filter((post) => categoryIds.has(post.id));
+const chapterIds = new Set(chapters.map((post) => post.id));
+const remaining = posts.filter((post) => !chapterIds.has(post.id));
 ---
 
 <SimpleBlogLayout
@@ -56,14 +62,14 @@ const relatedSeries = getSeries(await getPublicPosts()).filter((group) =>
       <p class="text-gray-600">共 {posts.length} 篇文章</p>
     </div>
 
-    {relatedSeries.length > 0 && <nav aria-label="分類系列" class="mb-8 rounded-lg border border-gray-200 p-4">
-      <h2 class="font-semibold mb-2">按順序閱讀</h2>
-      {relatedSeries.map(group => <p><a class="underline underline-offset-4" href={group.url}>{group.title}（{group.articles.length} 篇）→</a></p>)}
-    </nav>}
+    {chapters.length > 1 && <section aria-label="分類章節" class="mb-8">
+      <h2 class="font-semibold">依序閱讀</h2>
+      <BlogArticleList articles={chapters} ordered />
+    </section>}
 
-    {posts.length > 0 ? (
+    {(chapters.length > 1 ? remaining : posts).length > 0 ? (
       <div class="space-y-8">
-        {posts.map((post) => (
+        {(chapters.length > 1 ? remaining : posts).map((post) => (
           <article class="group">
             <h3 class="text-xl font-bold mb-2">
               <a
@@ -75,8 +81,8 @@ const relatedSeries = getSeries(await getPublicPosts()).filter((group) =>
             </h3>
             <div class="text-sm text-gray-500 mb-3 font-mono">
               <FormattedDate date={post.data.date} />
-              {categoryTerms(post.data.category).length > 0 && (
-                <span class="ml-3">· {categoryTerms(post.data.category)[0]}</span>
+              {articleCategories(post.data).length > 0 && (
+                <span class="ml-3">· {articleCategories(post.data)[0]}</span>
               )}
             </div>
             {post.data.description && (
@@ -97,7 +103,7 @@ const relatedSeries = getSeries(await getPublicPosts()).filter((group) =>
         ))}
       </div>
     ) : (
-      <p class="text-gray-600">此分類下尚無文章。</p>
+      !posts.length && <p class="text-gray-600">此分類下尚無文章。</p>
     )}
   </div>
 </SimpleBlogLayout>

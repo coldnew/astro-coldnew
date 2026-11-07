@@ -4,9 +4,8 @@ import BaseHead from '../components/BaseHead.astro';
 import { BlogFrame } from '../components/BlogFrame';
 import Pagination from '../components/Pagination.astro';
 import { articleDates, articleSummary } from '../lib/article-content';
-import { BLOG_SERIES } from '../lib/blog-navigation';
 import { getBlogNavigation } from '../lib/blog-source';
-import { categoryTerms, taxonomyPath } from '../lib/blog-taxonomy.mjs';
+import { articleCategories, taxonomyPath } from '../lib/blog-taxonomy.mjs';
 import '../styles/global.css';
 import '../styles/simple-blog.css';
 
@@ -49,9 +48,8 @@ const navigation = await getBlogNavigation();
                 const dates = articleDates(post.data);
                 const summary = articleSummary(post.data, post.body);
                 const isDraft = post.data.published === false;
-                const categories = categoryTerms(post.data.category);
+                const categories = articleCategories(post.data);
                 const cat = categories[0];
-                const series = BLOG_SERIES.find((group) => group.slug === post.data.series);
                 return (
                   <article class={`post post-type-normal${isDraft ? ' post-draft' : ''}`}>
                     <header class="post-header">
@@ -65,11 +63,11 @@ const navigation = await getBlogNavigation();
                           發表於 {dates.published?.slice(0, 10)}
                           {dates.modified && <span> · 更新於 {dates.modified.slice(0, 10)}</span>}
                         </span>
-                        {(series || cat) && (
+                        {cat && (
                           <span class="post-category">
-                            &nbsp;|&nbsp; {series ? '系列' : '分類於'}{' '}
-                            <a href={series ? `/series/${series.slug}/` : taxonomyPath('categories', cat ?? '未分類')}>
-                              {series?.title ?? cat}
+                            &nbsp;|&nbsp; 分類於{' '}
+                            <a href={taxonomyPath('categories', cat)}>
+                              {cat}
                             </a>
                           </span>
                         )}

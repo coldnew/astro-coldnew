@@ -1,16 +1,3 @@
 ---
-import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
-import { getSeries } from '../../lib/blog-navigation';
-import { getPublicPosts } from '../../lib/public-posts';
-
-const series = getSeries(await getPublicPosts());
+return Astro.redirect('/categories/', 301);
 ---
-<SimpleBlogLayout title="系列文章 - coldnew's blog" description="依閱讀順序瀏覽系列文章">
-  <h1 class="text-2xl font-semibold mb-4">系列文章</h1>
-  <div class="grid gap-6">
-    {series.map((group) => <section>
-      <h2><a class="underline underline-offset-4" href={group.url}>{group.title}</a> <small>（{group.articles.length} 篇）</small></h2>
-      <p>{group.description}</p>
-    </section>)}
-  </div>
-</SimpleBlogLayout>

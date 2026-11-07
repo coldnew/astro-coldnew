@@ -3,7 +3,7 @@ import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  categoryTerms,
+  articleCategories,
   legacySlug,
   taxonomyPath,
   taxonomyTerms,
@@ -50,7 +50,7 @@ export function planLegacyRedirects(publications, config = legacyConfig) {
     publications.flatMap((entry) => taxonomyTerms(entry.data.metadata.tags))
   );
   const categories = new Set(
-    publications.flatMap((entry) => categoryTerms(entry.data.metadata.category))
+    publications.flatMap((entry) => articleCategories(entry.data.metadata))
   );
   for (const [kind, terms] of [
     ['tags', tags],

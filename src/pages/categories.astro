@@ -1,7 +1,7 @@
 ---
 import { SITE_TITLE } from '../consts';
 import SimpleBlogLayout from '../layouts/SimpleBlogLayout.astro';
-import { categoryTerms, taxonomyPath } from '../lib/blog-taxonomy.mjs';
+import { articleCategories, taxonomyPath } from '../lib/blog-taxonomy.mjs';
 import { getPublicPosts } from '../lib/public-posts';
 
 const posts = await getPublicPosts();
@@ -10,7 +10,7 @@ const posts = await getPublicPosts();
 const categoryMap = new Map<string, number>();
 posts.forEach((post) => {
   if (post.data.published !== false) {
-    for (const category of categoryTerms(post.data.category)) {
+    for (const category of articleCategories(post.data)) {
       categoryMap.set(category, (categoryMap.get(category) || 0) + 1);
     }
   }

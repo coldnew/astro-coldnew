@@ -1,5 +1,6 @@
 ---
 import type { BlogArticle } from '../lib/blog-navigation';
+import FormattedDate from './FormattedDate.astro';
 
 type Props = { articles: BlogArticle[]; ordered?: boolean };
 const { articles, ordered = false } = Astro.props;
@@ -8,7 +9,7 @@ const List = ordered ? 'ol' : 'ul';
 <List class="blog-article-list">
   {articles.map((post) => <li>
     <a href={post.url}>{ordered ? post.seriesLabel : post.title}</a>
-    {post.date && <time datetime={post.date}>{post.date.slice(0,10)}</time>}
+    {post.date && <FormattedDate date={new Date(post.date)} />}
     {!ordered && post.description && post.description !== 'Generated from Org-mode' && <p>{post.description}</p>}
   </li>)}
 </List>

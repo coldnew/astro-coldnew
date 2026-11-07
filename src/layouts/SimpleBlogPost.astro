@@ -9,7 +9,7 @@ import {
   buildBlogNavigation,
   getContinueReading,
 } from '../lib/blog-navigation';
-import { categoryTerms, taxonomyPath } from '../lib/blog-taxonomy.mjs';
+import { articleCategories, taxonomyPath } from '../lib/blog-taxonomy.mjs';
 import { getPublicPosts } from '../lib/public-posts';
 import '../styles/global.css';
 
@@ -44,7 +44,7 @@ const navigation = buildBlogNavigation(publicPosts, postId);
 const reading = getContinueReading(publicPosts, postId);
 const pathname = Astro.url.pathname;
 
-const categories = categoryTerms(category);
+const categories = articleCategories(Astro.props);
 ---
 
 <html lang="zh-TW" class="light">
@@ -74,7 +74,6 @@ const categories = categoryTerms(category);
             (更新於 <FormattedDate date={updatedDate} />)
           </span>
         )}
-        {navigation.currentSeries && <span>系列：<a href={navigation.currentSeries.url} class="text-fd-primary hover:underline">{navigation.currentSeries.title}</a></span>}
         <span>分類：{categories.map((name, index) => <Fragment>{index > 0 && '、'}<a href={taxonomyPath('categories', name)} class="text-fd-primary hover:underline">{name}</a></Fragment>)}</span>
       </div>
       {tags && tags.length > 0 && (
