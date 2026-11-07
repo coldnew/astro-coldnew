@@ -1,0 +1,705 @@
+{
+  "groups": [
+    {
+      "category": "Android Things 學習筆記 (Raspberry Pi 3)",
+      "sources": [
+        {
+          "pageId": "legacy:Android-Things-學習筆記-GPIO-輸出控制",
+          "file": "Android-Things-學習筆記-GPIO-輸出控制.org"
+        },
+        {
+          "pageId": "legacy:Android-Things-學習筆記-RPI3-設定",
+          "file": "Android-Things-學習筆記-RPI3-設定.org"
+        },
+        {
+          "pageId": "legacy:Android-Things-學習筆記-前言",
+          "file": "Android-Things-學習筆記-前言.org"
+        }
+      ],
+      "slug": "android-things",
+      "title": "Android Things 學習筆記 (Raspberry Pi 3)",
+      "description": "依原始分類「Android Things 學習筆記 (Raspberry Pi 3)」整理的文章，按閱讀順序排列。"
+    },
+    {
+      "category": "演講筆記",
+      "sources": [
+        {
+          "pageId": "hexo-aacb8a72",
+          "file": "Clasp-Common-Lisp-using-LLVM-and-C++-for-Molecular-Metaprogramming-筆記.org"
+        }
+      ],
+      "slug": "tech-talk-note",
+      "title": "演講筆記",
+      "description": "依原始分類「演講筆記」整理的文章，按閱讀順序排列。"
+    },
+    {
+      "category": "DE2-115 開發紀錄",
+      "sources": [
+        {
+          "pageId": "hexo-7a67f04e",
+          "file": "DE2-115-學習筆記-硬體認識.org"
+        },
+        {
+          "pageId": "hexo-d70f742b",
+          "file": "DE2-115-開發紀錄-使用樣板建立專案.org"
+        },
+        {
+          "pageId": "hexo-ce6f7a0a",
+          "file": "DE2-115-開發紀錄-在-Linux-下使用-ModelSim.org"
+        },
+        {
+          "pageId": "hexo-4d1ad2ce",
+          "file": "DE2-115-開發紀錄-透過可程式邏輯控制-LED-閃爍.org"
+        }
+      ],
+      "slug": "de2-115",
+      "title": "DE2-115 開發紀錄",
+      "description": "依原始分類「DE2-115 開發紀錄」整理的文章，按閱讀順序排列。"
+    },
+    {
+      "category": "Librem 5 Dev-Kit 開發紀錄",
+      "sources": [
+        {
+          "pageId": "hexo-6e005042",
+          "file": "Librem-5-Dev-Kit-開發紀錄-:-為開發板加入腳座.org"
+        },
+        {
+          "pageId": "hexo-1124805e",
+          "file": "Librem-5-Dev-Kit-開發紀錄-:-硬體認識-核心板篇.org"
+        },
+        {
+          "pageId": "hexo-4c50d1c9",
+          "file": "Librem-5-Dev-Kit-開發紀錄-:-開箱文.org"
+        }
+      ],
+      "slug": "librem-5-dev-kit",
+      "title": "Librem 5 Dev-Kit 開發紀錄",
+      "description": "依原始分類「Librem 5 Dev-Kit 開發紀錄」整理的文章，按閱讀順序排列。"
+    },
+    {
+      "category": "程式練習",
+      "sources": [
+        {
+          "pageId": "hexo-e71fca4a",
+          "file": "Project-Euler-練習.org"
+        }
+      ],
+      "slug": "pratice",
+      "title": "程式練習",
+      "description": "依原始分類「程式練習」整理的文章，按閱讀順序排列。"
+    },
+    {
+      "category": "SPS IPC DRIVES 2017 紀錄",
+      "sources": [
+        {
+          "pageId": "hexo-5eec3a81",
+          "file": "SPS-IPC-DRIVES-2017-紀錄-工作篇.org"
+        }
+      ],
+      "slug": "sps-ipc-drives-2017-紀錄",
+      "title": "SPS IPC DRIVES 2017 紀錄",
+      "description": "依原始分類「SPS IPC DRIVES 2017 紀錄」整理的文章，按閱讀順序排列。"
+    },
+    {
+      "category": "STM32F746 Discovery 開發紀錄",
+      "sources": [
+        {
+          "pageId": "hexo-1864ad14",
+          "file": "STM32F746-Discovery-開發紀錄-:-ST-LINK-韌體更新.org"
+        }
+      ],
+      "slug": "stm32f746g-disco",
+      "title": "STM32F746 Discovery 開發紀錄",
+      "description": "依原始分類「STM32F746 Discovery 開發紀錄」整理的文章，按閱讀順序排列。"
+    },
+    {
+      "category": "TinyFPGA BX 開發紀錄",
+      "sources": [
+        {
+          "pageId": "hexo-ea2f6f83",
+          "file": "TinyFPGA-BX-開發紀錄-:-硬體認識.org"
+        },
+        {
+          "pageId": "hexo-68814ae4",
+          "file": "TinyFPGA-BX-開發紀錄-:-開箱文.org"
+        }
+      ],
+      "slug": "tinyfpga-bx",
+      "title": "TinyFPGA BX 開發紀錄",
+      "description": "依原始分類「TinyFPGA BX 開發紀錄」整理的文章，按閱讀順序排列。"
+    },
+    {
+      "category": "Ultra96 開發紀錄",
+      "sources": [
+        {
+          "pageId": "hexo-b969f0df",
+          "file": "Ultra96-開發紀錄-:-Hello-Cortex-A53.org"
+        },
+        {
+          "pageId": "hexo-4bc009ef",
+          "file": "Ultra96-開發紀錄-:-Vitis-無法建立-Platform-的處理方式.org"
+        },
+        {
+          "pageId": "hexo-a75bc6c4",
+          "file": "Ultra96-開發紀錄-:-快速開始.org"
+        },
+        {
+          "pageId": "hexo-f4865ec",
+          "file": "Ultra96-開發紀錄-:-硬體認識.org"
+        },
+        {
+          "pageId": "hexo-7c056878",
+          "file": "Ultra96-開發紀錄-:-讓-Vivado-有-Ultra96-的設定檔-2019.org"
+        },
+        {
+          "pageId": "hexo-b1903c9f",
+          "file": "Ultra96-開發紀錄-:-讓-Vivado-有-Ultra96-的設定檔.org"
+        },
+        {
+          "pageId": "hexo-b728d8e8",
+          "file": "Ultra96-開發紀錄-:-開箱文.org"
+        }
+      ],
+      "slug": "ultra96",
+      "title": "Ultra96 開發紀錄",
+      "description": "依原始分類「Ultra96 開發紀錄」整理的文章，按閱讀順序排列。"
+    },
+    {
+      "category": "UltraZed-EG PCIe Carrier Card 開發紀錄",
+      "sources": [
+        {
+          "pageId": "hexo-501bf2ae",
+          "file": "UltraZed-EG-PCIe-Carrier-Card-開發紀錄-:-Hello-Cortex-A53.org"
+        },
+        {
+          "pageId": "hexo-7006a3f7",
+          "file": "UltraZed-EG-PCIe-Carrier-Card-開發紀錄-:-Hello-Cortex-R5.org"
+        },
+        {
+          "pageId": "hexo-b394a9ce",
+          "file": "UltraZed-EG-PCIe-Carrier-Card-開發紀錄-:-使用-PetaLinux-建立系統.org"
+        },
+        {
+          "pageId": "hexo-d1be86fb",
+          "file": "UltraZed-EG-PCIe-Carrier-Card-開發紀錄-:-硬體認識.org"
+        },
+        {
+          "pageId": "hexo-2c97574c",
+          "file": "UltraZed-EG-PCIe-Carrier-Card-開發紀錄-:-讓-Vivado-有-UltraZed-EG-PCIe-Carrier-Card-的設定檔.org"
+        }
+      ],
+      "slug": "ultrazed-3eg-pciecc",
+      "title": "UltraZed-EG PCIe Carrier Card 開發紀錄",
+      "description": "依原始分類「UltraZed-EG PCIe Carrier Card 開發紀錄」整理的文章，按閱讀順序排列。"
+    },
+    {
+      "category": "i.MX6SoloX SabreSD 學習筆記",
+      "sources": [
+        {
+          "pageId": "hexo-9cbf4b94",
+          "file": "imx6sxsabresd-使用-yocto-製作開機-image.org"
+        }
+      ],
+      "slug": "imx6sx-sabresd",
+      "title": "i.MX6SoloX SabreSD 學習筆記",
+      "description": "依原始分類「i.MX6SoloX SabreSD 學習筆記」整理的文章，按閱讀順序排列。"
+    },
+    {
+      "category": "stm32-nucleo 開發紀錄",
+      "sources": [
+        {
+          "pageId": "hexo-3ae16470",
+          "file": "stm32-nucleo-開發紀錄:-如何用-mbed-線上-IDE-進行開發.org"
+        },
+        {
+          "pageId": "hexo-3250fe0b",
+          "file": "stm32-nucleo-開發紀錄:-硬體認識.org"
+        }
+      ],
+      "slug": "stm32-nucleo",
+      "title": "stm32-nucleo 開發紀錄",
+      "description": "依原始分類「stm32-nucleo 開發紀錄」整理的文章，按閱讀順序排列。"
+    },
+    {
+      "category": "webOS OSE 研究筆記",
+      "sources": [
+        {
+          "pageId": "hexo-d9eb5a84",
+          "file": "webOS-OSE-研究筆記-:-webOS-OSE-與-Qt5.org"
+        },
+        {
+          "pageId": "hexo-ecf86c20",
+          "file": "webOS-OSE-研究筆記-:-安裝-SDK.org"
+        },
+        {
+          "pageId": "hexo-eb8ad016",
+          "file": "webOS-OSE-研究筆記-:-建立-QEMUx86-模擬器.org"
+        },
+        {
+          "pageId": "hexo-9df34338",
+          "file": "webOS-OSE-研究筆記:為-Raspberry-Pi3-編譯-image.org"
+        },
+        {
+          "pageId": "hexo-6ea67721",
+          "file": "webOS-OSE-研究筆記:認識-webOS.org"
+        }
+      ],
+      "slug": "webos-ose",
+      "title": "webOS OSE 研究筆記",
+      "description": "依原始分類「webOS OSE 研究筆記」整理的文章，按閱讀順序排列。"
+    },
+    {
+      "category": "zybo board 開發記錄",
+      "sources": [
+        {
+          "pageId": "hexo-8d3a2531",
+          "file": "zybo-board-開發紀錄:-Xilinx-SDK-在-Linux-的一些注意事項.org"
+        },
+        {
+          "pageId": "hexo-c3e8558e",
+          "file": "zybo-board-開發紀錄:-使用-Yocto-建立系統.org"
+        },
+        {
+          "pageId": "hexo-49454c4d",
+          "file": "zybo-board-開發紀錄:-升級-Digilent-提供的設計檔.org"
+        },
+        {
+          "pageId": "hexo-d9dfdd56",
+          "file": "zybo-board-開發紀錄:-執行-Linux-作業系統.org"
+        },
+        {
+          "pageId": "hexo-cd57308",
+          "file": "zybo-board-開發紀錄:-讓-Vivado-有-Zybo-Board-的設定檔.org"
+        },
+        {
+          "pageId": "hexo-6c5717d7",
+          "file": "zybo-board-開發紀錄:-透過可程式邏輯控制-LED-閃爍.org"
+        },
+        {
+          "pageId": "hexo-dec85bd3",
+          "file": "zybo-board-開發記錄:-Zynq-與-LED-閃爍控制.org"
+        },
+        {
+          "pageId": "hexo-7004ff00",
+          "file": "zybo-board-開發記錄:-硬體認識.org"
+        }
+      ],
+      "slug": "zybo-board",
+      "title": "zybo board 開發記錄",
+      "description": "依原始分類「zybo board 開發記錄」整理的文章，按閱讀順序排列。"
+    },
+    {
+      "category": "灣區日報閱讀筆記",
+      "sources": [
+        {
+          "pageId": "hexo-7a59e714",
+          "file": "灣區日報閱讀筆記-2017-05-01-第-902-期.org"
+        }
+      ],
+      "slug": "wanqu-note",
+      "title": "灣區日報閱讀筆記",
+      "description": "依原始分類「灣區日報閱讀筆記」整理的文章，按閱讀順序排列。"
+    },
+    {
+      "category": "emacs 套件介紹",
+      "sources": [
+        {
+          "pageId": "hexo-e10a343",
+          "file": "用-insert-shebang-自動插入直譯器指令.org"
+        }
+      ],
+      "slug": "emacs-packages",
+      "title": "emacs 套件介紹",
+      "description": "依原始分類「emacs 套件介紹」整理的文章，按閱讀順序排列。"
+    }
+  ],
+  "changes": [
+    {
+      "path": "blog/clasp-common-lisp-using-llvm-and-c++-for-molecular-metaprogramming-筆記.mdx",
+      "pageId": "hexo-aacb8a72",
+      "values": {
+        "series": "tech-talk-note",
+        "seriesOrder": 1,
+        "seriesLabel": "Common Lisp using LLVM and C++ for Molecular Metaprogramming 筆記"
+      }
+    },
+    {
+      "path": "blog/de2-115-開發紀錄-硬體認識.mdx",
+      "pageId": "hexo-7a67f04e",
+      "values": {
+        "series": "de2-115",
+        "seriesOrder": 1,
+        "seriesLabel": "硬體認識"
+      }
+    },
+    {
+      "path": "blog/de2-115-開發紀錄-透過可程式邏輯控制-led-閃爍.mdx",
+      "pageId": "hexo-4d1ad2ce",
+      "values": {
+        "series": "de2-115",
+        "seriesOrder": 2,
+        "seriesLabel": "透過可程式邏輯控制 LED 閃爍"
+      }
+    },
+    {
+      "path": "blog/de2-115-開發紀錄-使用樣板建立專案.mdx",
+      "pageId": "hexo-d70f742b",
+      "values": {
+        "series": "de2-115",
+        "seriesOrder": 3,
+        "seriesLabel": "使用樣板建立專案"
+      }
+    },
+    {
+      "path": "blog/de2-115-開發紀錄-在-linux-下使用-modelsim.mdx",
+      "pageId": "hexo-ce6f7a0a",
+      "values": {
+        "series": "de2-115",
+        "seriesOrder": 4,
+        "seriesLabel": "在 Linux 下使用 ModelSim"
+      }
+    },
+    {
+      "path": "blog/librem-5-dev-kit-開發紀錄-開箱文.mdx",
+      "pageId": "hexo-4c50d1c9",
+      "values": {
+        "series": "librem-5-dev-kit",
+        "seriesOrder": 1,
+        "seriesLabel": "開箱文"
+      }
+    },
+    {
+      "path": "blog/librem-5-dev-kit-開發紀錄-硬體認識-核心板篇.mdx",
+      "pageId": "hexo-1124805e",
+      "values": {
+        "series": "librem-5-dev-kit",
+        "seriesOrder": 2,
+        "seriesLabel": "硬體認識 - 核心板篇"
+      }
+    },
+    {
+      "path": "blog/librem-5-dev-kit-開發紀錄-為開發板加入腳座.mdx",
+      "pageId": "hexo-6e005042",
+      "values": {
+        "series": "librem-5-dev-kit",
+        "seriesOrder": 3,
+        "seriesLabel": "為開發板加入腳座"
+      }
+    },
+    {
+      "path": "blog/project-euler-練習.mdx",
+      "pageId": "hexo-e71fca4a",
+      "values": {
+        "series": "pratice",
+        "seriesOrder": 1,
+        "seriesLabel": "Project Euler 練習"
+      }
+    },
+    {
+      "path": "blog/sps-ipc-drives-2017-紀錄-工作篇.mdx",
+      "pageId": "hexo-5eec3a81",
+      "values": {
+        "series": "sps-ipc-drives-2017-紀錄",
+        "seriesOrder": 1,
+        "seriesLabel": "工作篇"
+      }
+    },
+    {
+      "path": "blog/stm32f746-discovery-開發紀錄-st-link-v2-韌體更新.mdx",
+      "pageId": "hexo-1864ad14",
+      "values": {
+        "series": "stm32f746g-disco",
+        "seriesOrder": 1,
+        "seriesLabel": "ST-LINK/V2 韌體更新"
+      }
+    },
+    {
+      "path": "blog/tinyfpga-bx-開發紀錄-開箱文.mdx",
+      "pageId": "hexo-68814ae4",
+      "values": {
+        "series": "tinyfpga-bx",
+        "seriesOrder": 1,
+        "seriesLabel": "開箱文"
+      }
+    },
+    {
+      "path": "blog/tinyfpga-bx-開發紀錄-硬體認識.mdx",
+      "pageId": "hexo-ea2f6f83",
+      "values": {
+        "series": "tinyfpga-bx",
+        "seriesOrder": 2,
+        "seriesLabel": "硬體認識"
+      }
+    },
+    {
+      "path": "blog/ultra96-開發紀錄-開箱文.mdx",
+      "pageId": "hexo-b728d8e8",
+      "values": {
+        "series": "ultra96",
+        "seriesOrder": 1,
+        "seriesLabel": "開箱文"
+      }
+    },
+    {
+      "path": "blog/ultra96-開發紀錄-快速開始.mdx",
+      "pageId": "hexo-a75bc6c4",
+      "values": {
+        "series": "ultra96",
+        "seriesOrder": 2,
+        "seriesLabel": "快速開始"
+      }
+    },
+    {
+      "path": "blog/ultra96-開發紀錄-讓-vivado-有-ultra96-的設定檔.mdx",
+      "pageId": "hexo-b1903c9f",
+      "values": {
+        "series": "ultra96",
+        "seriesOrder": 3,
+        "seriesLabel": "讓 Vivado 有 Ultra96 的設定檔"
+      }
+    },
+    {
+      "path": "blog/ultra96-開發紀錄-讓-vivado-有-ultra96-的設定檔-(2019-以後版本).mdx",
+      "pageId": "hexo-7c056878",
+      "values": {
+        "series": "ultra96",
+        "seriesOrder": 4,
+        "seriesLabel": "讓 Vivado 有 Ultra96 的設定檔 (2019 以後版本)"
+      }
+    },
+    {
+      "path": "blog/ultra96-開發紀錄-硬體認識.mdx",
+      "pageId": "hexo-f4865ec",
+      "values": {
+        "series": "ultra96",
+        "seriesOrder": 5,
+        "seriesLabel": "硬體認識"
+      }
+    },
+    {
+      "path": "blog/ultra96-開發紀錄-vitis-無法建立-platform-的處理方式.mdx",
+      "pageId": "hexo-4bc009ef",
+      "values": {
+        "series": "ultra96",
+        "seriesOrder": 6,
+        "seriesLabel": "Vitis 無法建立 Platform 的處理方式"
+      }
+    },
+    {
+      "path": "blog/ultra96-開發紀錄-hello-cortex-a53.mdx",
+      "pageId": "hexo-b969f0df",
+      "values": {
+        "series": "ultra96",
+        "seriesOrder": 7,
+        "seriesLabel": "Hello Cortex-A53"
+      }
+    },
+    {
+      "path": "blog/ultrazed-eg-pcie-carrier-card-開發紀錄-硬體認識.mdx",
+      "pageId": "hexo-d1be86fb",
+      "values": {
+        "series": "ultrazed-3eg-pciecc",
+        "seriesOrder": 1,
+        "seriesLabel": "硬體認識"
+      }
+    },
+    {
+      "path": "blog/ultrazed-eg-pcie-carrier-card-開發紀錄-讓-vivado-有-ultrazed-eg-pcie-carrier-card-的設定檔.mdx",
+      "pageId": "hexo-2c97574c",
+      "values": {
+        "series": "ultrazed-3eg-pciecc",
+        "seriesOrder": 2,
+        "seriesLabel": "讓 Vivado 有 UltraZed-EG PCIe Carrier Card 的設定檔"
+      }
+    },
+    {
+      "path": "blog/ultrazed-eg-pcie-carrier-card-開發紀錄-hello-cortex-a53.mdx",
+      "pageId": "hexo-501bf2ae",
+      "values": {
+        "series": "ultrazed-3eg-pciecc",
+        "seriesOrder": 3,
+        "seriesLabel": "Hello Cortex-A53"
+      }
+    },
+    {
+      "path": "blog/ultrazed-eg-pcie-carrier-card-開發紀錄-hello-cortex-r5.mdx",
+      "pageId": "hexo-7006a3f7",
+      "values": {
+        "series": "ultrazed-3eg-pciecc",
+        "seriesOrder": 4,
+        "seriesLabel": "Hello Cortex-R5"
+      }
+    },
+    {
+      "path": "blog/ultrazed-eg-pcie-carrier-card-開發紀錄-使用-petalinux-建立系統.mdx",
+      "pageId": "hexo-b394a9ce",
+      "values": {
+        "series": "ultrazed-3eg-pciecc",
+        "seriesOrder": 5,
+        "seriesLabel": "使用 PetaLinux 建立系統"
+      }
+    },
+    {
+      "path": "blog/i.mx6solox-sabresd-學習筆記-使用-yocto-製作開機卡.mdx",
+      "pageId": "hexo-9cbf4b94",
+      "values": {
+        "series": "imx6sx-sabresd",
+        "seriesOrder": 1,
+        "seriesLabel": "使用 Yocto 製作開機卡"
+      }
+    },
+    {
+      "path": "blog/stm32-nucleo-開發紀錄-如何用-mbed-線上-ide-進行開發.mdx",
+      "pageId": "hexo-3ae16470",
+      "values": {
+        "series": "stm32-nucleo",
+        "seriesOrder": 1,
+        "seriesLabel": "如何用 mbed 線上 IDE 進行開發"
+      }
+    },
+    {
+      "path": "blog/stm32-nucleo-開發紀錄-硬體認識.mdx",
+      "pageId": "hexo-3250fe0b",
+      "values": {
+        "series": "stm32-nucleo",
+        "seriesOrder": 2,
+        "seriesLabel": "硬體認識"
+      }
+    },
+    {
+      "path": "blog/webos-ose-研究筆記-認識-webos.mdx",
+      "pageId": "hexo-6ea67721",
+      "values": {
+        "series": "webos-ose",
+        "seriesOrder": 1,
+        "seriesLabel": "認識 webOS"
+      }
+    },
+    {
+      "path": "blog/webos-ose-研究筆記-編譯-webos-ose-到-raspberry-pi-3.mdx",
+      "pageId": "hexo-9df34338",
+      "values": {
+        "series": "webos-ose",
+        "seriesOrder": 2,
+        "seriesLabel": "編譯 webOS OSE 到 Raspberry Pi 3"
+      }
+    },
+    {
+      "path": "blog/webos-ose-研究筆記-建立-qemux86-模擬器.mdx",
+      "pageId": "hexo-eb8ad016",
+      "values": {
+        "series": "webos-ose",
+        "seriesOrder": 3,
+        "seriesLabel": "建立 QEMUx86 模擬器"
+      }
+    },
+    {
+      "path": "blog/webos-ose-研究筆記-安裝-sdk.mdx",
+      "pageId": "hexo-ecf86c20",
+      "values": {
+        "series": "webos-ose",
+        "seriesOrder": 4,
+        "seriesLabel": "安裝 SDK"
+      }
+    },
+    {
+      "path": "blog/webos-ose-研究筆記-webos-ose-與-qt5.mdx",
+      "pageId": "hexo-d9eb5a84",
+      "values": {
+        "series": "webos-ose",
+        "seriesOrder": 5,
+        "seriesLabel": "webOS OSE 與 Qt5"
+      }
+    },
+    {
+      "path": "blog/zybo-board-開發記錄-硬體認識.mdx",
+      "pageId": "hexo-7004ff00",
+      "values": {
+        "series": "zybo-board",
+        "seriesOrder": 1,
+        "seriesLabel": "硬體認識"
+      }
+    },
+    {
+      "path": "blog/zybo-board-開發記錄-升級-digilent-提供的設計檔.mdx",
+      "pageId": "hexo-49454c4d",
+      "values": {
+        "series": "zybo-board",
+        "seriesOrder": 2,
+        "seriesLabel": "升級 Digilent 提供的設計檔"
+      }
+    },
+    {
+      "path": "blog/zybo-board-開發記錄-xilinx-sdk-在-linux-的一些注意事項.mdx",
+      "pageId": "hexo-8d3a2531",
+      "values": {
+        "series": "zybo-board",
+        "seriesOrder": 3,
+        "seriesLabel": "Xilinx SDK 在 Linux 的一些注意事項"
+      }
+    },
+    {
+      "path": "blog/zybo-board-開發記錄-讓-vivado-有-zybo-board-的設定檔.mdx",
+      "pageId": "hexo-cd57308",
+      "values": {
+        "series": "zybo-board",
+        "seriesOrder": 4,
+        "seriesLabel": "讓 Vivado 有 Zybo Board 的設定檔"
+      }
+    },
+    {
+      "path": "blog/zybo-board-開發記錄-透過可程式邏輯控制-led-閃爍.mdx",
+      "pageId": "hexo-6c5717d7",
+      "values": {
+        "series": "zybo-board",
+        "seriesOrder": 5,
+        "seriesLabel": "透過可程式邏輯控制 LED 閃爍"
+      }
+    },
+    {
+      "path": "blog/zybo-board-開發記錄-zynq-與-led-閃爍控制.mdx",
+      "pageId": "hexo-dec85bd3",
+      "values": {
+        "series": "zybo-board",
+        "seriesOrder": 6,
+        "seriesLabel": "Zynq 與 LED 閃爍控制"
+      }
+    },
+    {
+      "path": "blog/zybo-board-開發記錄-執行-linux-作業系統.mdx",
+      "pageId": "hexo-d9dfdd56",
+      "values": {
+        "series": "zybo-board",
+        "seriesOrder": 7,
+        "seriesLabel": "執行 Linux 作業系統"
+      }
+    },
+    {
+      "path": "blog/zybo-board-開發記錄-使用-yocto-建立系統.mdx",
+      "pageId": "hexo-c3e8558e",
+      "values": {
+        "series": "zybo-board",
+        "seriesOrder": 8,
+        "seriesLabel": "使用 Yocto 建立系統"
+      }
+    },
+    {
+      "path": "blog/灣區日報閱讀筆記-2017-05-01-第-902-期.mdx",
+      "pageId": "hexo-7a59e714",
+      "values": {
+        "series": "wanqu-note",
+        "seriesOrder": 1,
+        "seriesLabel": "2017/05/01 第 902 期"
+      }
+    },
+    {
+      "path": "blog/用-insert-shebang-自動插入直譯器指令.mdx",
+      "pageId": "hexo-e10a343",
+      "values": {
+        "series": "emacs-packages",
+        "seriesOrder": 5,
+        "seriesLabel": "用 insert-shebang 自動插入直譯器指令"
+      }
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { isPublicData } from '../../scripts/content-policy.mjs';
 import { SITE_TITLE } from '../consts';
+import legacySeries from '../data/legacy-series.json';
 
 export const BLOG_TOPICS = [
   {
@@ -43,6 +44,11 @@ export const BLOG_SERIES = [
     title: 'emacs 套件介紹',
     description: 'Emacs 套件的介紹與使用紀錄。',
   },
+  ...legacySeries
+    .filter(
+      (group) => !['android-things', 'emacs-packages'].includes(group.slug)
+    )
+    .map(({ slug, title, description }) => ({ slug, title, description })),
 ];
 export type BlogEntry = {
   id: string;
@@ -53,6 +59,7 @@ export type BlogEntry = {
     category?: string[] | string;
     date?: Date | string;
     published?: boolean;
+    draft?: boolean;
     deletedAt?: string;
     series?: string;
     seriesOrder?: number;

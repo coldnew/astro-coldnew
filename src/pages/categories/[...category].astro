@@ -38,10 +38,8 @@ const posts = (await getPublicPosts())
     return bTime - aTime;
   });
 const categoryIds = new Set(posts.map((post) => post.id));
-const relatedSeries = getSeries(await getPublicPosts()).filter(
-  (group) =>
-    group.articles.length > 1 &&
-    group.articles.every((post) => categoryIds.has(post.id))
+const relatedSeries = getSeries(await getPublicPosts()).filter((group) =>
+  group.articles.some((post) => categoryIds.has(post.id))
 );
 ---
 
