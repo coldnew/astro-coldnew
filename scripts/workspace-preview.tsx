@@ -24,12 +24,28 @@ import { CURRENCIES } from './finance-currencies.mjs';
 
 export async function renderWorkspacePreview(
   page: any,
-  { root, finance }: any,
+  { root, finance, snapshot }: any,
   assets: { css: string[]; script: string }
 ) {
   function workspaceReferences() {
     return (tree: any) => {
       const rewrite = (url: string) => {
+        if (snapshot) {
+          if (url.startsWith('page:')) {
+            const [id, fragment] = url.slice(5).split(/#(.*)/s);
+            return snapshot.links[id]
+              ? snapshot.links[id] + (fragment ? `#${fragment}` : '')
+              : '#unpublished-page';
+          }
+          if (url.startsWith('/blog/_assets/')) {
+            const [asset, fragment] = url
+              .slice('/blog/'.length)
+              .split(/#(.*)/s);
+            return `/api/workspace/publication-asset?snapshot=${snapshot.hash}&asset=${encodeURIComponent(asset)}${fragment ? `#${fragment}` : ''}`;
+          }
+          if (/^(?:[a-z]+:|\/|#)/i.test(url)) return url;
+          return '#missing-snapshot-asset';
+        }
         if (url.startsWith('page:')) {
           const [id, fragment] = url.slice(5).split(/#(.*)/s);
           return `/preview?page=${encodeURIComponent(id)}${fragment ? `#${fragment}` : ''}`;
@@ -56,10 +72,11 @@ export async function renderWorkspacePreview(
             typeof attribute.value === 'string'
           )
             attribute.value =
-              (attribute.name === 'avatar' &&
+              !snapshot &&
+              ((attribute.name === 'avatar' &&
                 attribute.value.startsWith('/blog/_twitter/')) ||
-              (attribute.name === 'image' &&
-                attribute.value.startsWith('/blog/_bookmarks/'))
+                (attribute.name === 'image' &&
+                  attribute.value.startsWith('/blog/_bookmarks/')))
                 ? `/api/workspace/assets?path=${encodeURIComponent(attribute.value.slice(6))}`
                 : rewrite(attribute.value);
       });
@@ -125,11 +142,21 @@ export async function renderWorkspacePreview(
         </head>
         <body>
           <main>
+            {snapshot && (
+              <p role="status">
+                固定公開快照內容預覽 · {snapshot.hash.slice(0, 10)} ·
+                尚未確認線上部署狀態
+              </p>
+            )}
             <h1>{page.frontmatter.title}</h1>
             <article className="prose max-w-none">
               <Content components={components} />
               <ExportedAnnotations
-                entries={publicAnnotations(page.frontmatter.annotations)}
+                entries={
+                  snapshot
+                    ? page.frontmatter.publicAnnotations
+                    : publicAnnotations(page.frontmatter.annotations)
+                }
               />
             </article>
           </main>

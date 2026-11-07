@@ -35,6 +35,8 @@ import {
   createPublicationStore,
   pageLinks,
   projectMetadata,
+  publishedAssetPath,
+  rewritePublishedAssets,
 } from './publication-store.mjs';
 import { toggleTaskLine } from './task-toggle.mjs';
 import { createTwitterService } from './twitter-service.mjs';
@@ -812,6 +814,71 @@ export function createWorkspaceApi({
               payload.publicationRevision
             );
         sendJson(res, 200, result);
+        return;
+      }
+      if (
+        url.pathname === '/preview/publication' &&
+        req.method === 'GET' &&
+        renderPreview
+      ) {
+        const hash = url.searchParams.get('snapshot');
+        const saved = await publications.snapshot({ snapshot: hash });
+        if (saved.pageId !== url.searchParams.get('page'))
+          throw new ContentError('Snapshot page does not match', 404);
+        const projected = rewritePublishedAssets(saved);
+        const manifest = await publications.manifest();
+        const links = Object.fromEntries(
+          Object.entries(manifest.entries).map(([id, entry]) => [
+            id,
+            `/preview/publication?page=${encodeURIComponent(id)}&snapshot=${entry.snapshot}`,
+          ])
+        );
+        res.setHeader('Cache-Control', 'no-store');
+        sendHtml(
+          res,
+          200,
+          await renderPreview(
+            {
+              path: saved.sourcePath,
+              markdown: projected.markdown,
+              frontmatter: projected.metadata,
+            },
+            { root: BLOG_DIR, snapshot: { hash, links } }
+          )
+        );
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/publication-asset' &&
+        req.method === 'GET'
+      ) {
+        const hash = url.searchParams.get('snapshot');
+        const saved = await publications.snapshot({ snapshot: hash });
+        const asset = saved.assets.find(
+          (item) => publishedAssetPath(item) === url.searchParams.get('asset')
+        );
+        if (!asset)
+          throw new ContentError('Snapshot attachment not found', 404);
+        const root = path.resolve(publicationsRoot);
+        const file = path.resolve(root, asset.blob);
+        if (
+          !file.startsWith(root + path.sep) ||
+          (await realpath(file)) !== file
+        )
+          throw new ContentError('Invalid snapshot attachment', 403);
+        const bytes = await readFile(file);
+        if (createHash('sha256').update(bytes).digest('hex') !== asset.digest)
+          throw new ContentError('Corrupt snapshot attachment', 409);
+        const extension = path.extname(file).toLowerCase();
+        res.setHeader(
+          'Content-Type',
+          MIME_TYPES[extension] || 'application/octet-stream'
+        );
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        if (!INLINE(extension))
+          res.setHeader('Content-Disposition', 'attachment');
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(bytes);
         return;
       }
       if (

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
-type Entry = {
+export type PublicationEntry = {
+  pageId: string;
   snapshot: string;
   exportPath: string;
   url: string;
@@ -8,8 +9,8 @@ type Entry = {
   metadata: Record<string, any>;
 };
 type State = {
-  publication: Entry | null;
-  previousPublication?: Entry | null;
+  publication: PublicationEntry | null;
+  previousPublication?: PublicationEntry | null;
   changed: boolean;
   /** Public parts that differ from the selected snapshot. */
   changes?: PublicChange[];
@@ -27,6 +28,10 @@ type Props = {
   description: string;
   blocked: boolean;
   canPublish?: boolean;
+  onPublicationState?: (value: {
+    path: string;
+    publication: PublicationEntry | null;
+  }) => void;
   summaryReviewRequired?: boolean;
   onReviewSummary?: () => void;
   onChanged: () => Promise<void>;
@@ -40,6 +45,7 @@ export function PublicationPanel({
   canPublish = true,
   summaryReviewRequired = false,
   onReviewSummary,
+  onPublicationState,
   onChanged,
 }: Props) {
   const [state, setState] = useState<State>({
@@ -103,8 +109,9 @@ export function PublicationPanel({
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || '無法讀取發布狀態');
     setState(result);
+    onPublicationState?.({ path, publication: result.publication });
     return result as State;
-  }, [path]);
+  }, [path, onPublicationState]);
   useEffect(() => {
     if (!revision) return;
     let current = true;
@@ -230,6 +237,18 @@ export function PublicationPanel({
             已檢查，沿用這份摘要
           </button>
         </section>
+      )}
+      {state.publication && (
+        <p>
+          <a
+            href={`/preview/publication?page=${encodeURIComponent(state.publication.pageId)}&snapshot=${state.publication.snapshot}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            預覽固定公開快照
+          </a>{' '}
+          · 線上部署狀態尚未確認
+        </p>
       )}
       {state.publication && (
         <p>

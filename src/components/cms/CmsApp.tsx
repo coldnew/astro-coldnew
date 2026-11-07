@@ -113,7 +113,7 @@ import { PageBacklinks } from './PageBacklinks';
 import { CoverPicker, IconPicker } from './PageDecor';
 import { PageNotesPanel } from './PageNotesPanel';
 import { type PageMove, PageTree } from './PageTree';
-import { PublicationPanel } from './PublicationPanel';
+import { type PublicationEntry, PublicationPanel } from './PublicationPanel';
 import {
   FileUploadContext,
   ImageUploadContext,
@@ -1015,6 +1015,10 @@ export function CmsApp() {
   const sidebarRef = useRef<HTMLElement>(null);
   const pageSettingsRef = useRef<HTMLDivElement>(null);
   const insightsRef = useRef<HTMLDivElement>(null);
+  const [publicationState, setPublicationState] = useState<{
+    path: string;
+    publication: PublicationEntry | null;
+  }>();
   const [insightsTab, setInsightsTab] = useState<'annotations' | 'summary'>(
     'annotations'
   );
@@ -6057,6 +6061,7 @@ export function CmsApp() {
                     summaryProvenance(markdown, form.aiSummary ?? '')
                   )
                 }
+                onPublicationState={setPublicationState}
                 canPublish={publishingEnabled}
                 blocked={
                   dirty ||
@@ -6196,6 +6201,18 @@ export function CmsApp() {
               disabled={Boolean(
                 form.locked || selectedPost?.deletedAt || conflict
               )}
+              publicAnnotations={
+                publicationState?.path === selectedPath
+                  ? (publicationState.publication?.metadata.publicAnnotations ??
+                    [])
+                  : []
+              }
+              publicationUrl={
+                publicationState?.path === selectedPath &&
+                publicationState.publication
+                  ? `/preview/publication?page=${encodeURIComponent(publicationState.publication.pageId)}&snapshot=${publicationState.publication.snapshot}`
+                  : undefined
+              }
               annotations={form.annotations ?? []}
               aiSummary={form.aiSummary ?? ''}
               summarySource={form.aiSummarySource}

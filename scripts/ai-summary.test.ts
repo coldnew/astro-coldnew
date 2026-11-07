@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 import { ExportedAnnotations } from '../src/components/ExportedAnnotations';
 import { articleSummary } from '../src/lib/article-content';
 import {
+  annotationPublicationState,
   publicAnnotations,
   summaryFreshness,
   summaryProvenance,
@@ -114,4 +115,35 @@ test('summary freshness tracks body and accepted text, not private annotations',
     frontmatter: { ...page.frontmatter, aiSummarySource: source },
   });
   expect(metadata).not.toHaveProperty('aiSummarySource');
+});
+
+test('annotation status distinguishes private choices from existing public snapshots', () => {
+  const published = [{ id: 'one', text: 'Public text' }];
+  expect(
+    annotationPublicationState({ id: 'two', text: 'Private' }, published)
+  ).toBe('私人，未選入快照');
+  expect(
+    annotationPublicationState(
+      { id: 'two', text: 'New', export: true },
+      published
+    )
+  ).toBe('待加入公開快照');
+  expect(
+    annotationPublicationState(
+      { id: 'one', text: 'Public text', export: true },
+      published
+    )
+  ).toBe('公開快照已含');
+  expect(
+    annotationPublicationState(
+      { id: 'one', text: 'Changed', export: true },
+      published
+    )
+  ).toBe('快照文字待更新');
+  expect(
+    annotationPublicationState(
+      { id: 'one', text: 'Public text', export: false },
+      published
+    )
+  ).toBe('待從快照移除');
 });

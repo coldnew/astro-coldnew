@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { summaryFreshness } from '../../lib/page-notes.mjs';
+import {
+  annotationPublicationState,
+  summaryFreshness,
+} from '../../lib/page-notes.mjs';
 import { uniqueId } from './browser-utils';
 import { AiRequestError, aiRequest } from './ServerSettings';
 import { useSummaryDraft } from './summary-drafts';
@@ -14,6 +17,8 @@ type Props = {
   markdown: string;
   blocked: boolean;
   disabled: boolean;
+  publicAnnotations: { id: string; text: string }[];
+  publicationUrl?: string;
   annotations: unknown[];
   aiSummary: string;
   summarySource?: unknown;
@@ -105,6 +110,41 @@ export function PageNotesPanel(props: Props) {
           <p>
             批注預設私人。勾選導出的項目會在更新公開版本後，顯示於文章末尾。
           </p>
+          <p>
+            私人批注{' '}
+            {
+              props.annotations.filter(
+                (entry) =>
+                  entry &&
+                  typeof entry === 'object' &&
+                  'export' in entry &&
+                  entry.export !== true
+              ).length
+            }{' '}
+            則 · 公開快照批注 {props.publicAnnotations.length}{' '}
+            則。線上部署狀態尚未確認。
+          </p>
+          {props.publicationUrl && (
+            <a href={props.publicationUrl} target="_blank" rel="noreferrer">
+              預覽固定公開快照
+            </a>
+          )}
+          {props.publicAnnotations
+            .filter(
+              (saved) =>
+                !props.annotations.some(
+                  (entry) =>
+                    entry &&
+                    typeof entry === 'object' &&
+                    'id' in entry &&
+                    entry.id === saved.id
+                )
+            )
+            .map((saved) => (
+              <p key={saved.id}>
+                已刪除批注仍在公開快照，待更新移除：{saved.text}
+              </p>
+            ))}
           {props.annotations.map((entry, index) => {
             if (
               !entry ||
@@ -125,6 +165,9 @@ export function PageNotesPanel(props: Props) {
                 aria-label={`批注：${note.text.trim().slice(0, 28) || '空白批注'}`}
               >
                 <legend>{note.text.trim().slice(0, 28) || '空白批注'}</legend>
+                <p className="cms-annotation-state">
+                  {annotationPublicationState(note, props.publicAnnotations)}
+                </p>
                 <label>
                   批注 {index + 1}
                   <textarea

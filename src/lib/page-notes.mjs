@@ -44,3 +44,16 @@ export function summaryFreshness(markdown, summary, source) {
     return 'unknown';
   return source.body === summaryFingerprint(markdown) ? 'current' : 'stale';
 }
+
+export function annotationPublicationState(entry, published = []) {
+  const saved = published.find((item) => item.id === entry.id);
+  const selected =
+    entry.export === true &&
+    typeof entry.text === 'string' &&
+    Boolean(entry.text.trim()) &&
+    typeof entry.id === 'string';
+  if (saved && !selected) return '待從快照移除';
+  if (saved && selected)
+    return saved.text === entry.text.trim() ? '公開快照已含' : '快照文字待更新';
+  return selected ? '待加入公開快照' : '私人，未選入快照';
+}
