@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
+import { articleSummaryDetails } from '../src/lib/article-content.ts';
 import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
 import { generatePageSummary } from './ai-summary.mjs';
@@ -29,7 +30,11 @@ import {
 } from './note-paths.mjs';
 import { backlinks, excerpt } from './page-backlinks.mjs';
 import { createPageIndex } from './page-index.mjs';
-import { createPublicationStore, pageLinks } from './publication-store.mjs';
+import {
+  createPublicationStore,
+  pageLinks,
+  projectMetadata,
+} from './publication-store.mjs';
 import { toggleTaskLine } from './task-toggle.mjs';
 import { createTwitterService } from './twitter-service.mjs';
 import { findTitleMentions, linkMention } from './unlinked-mentions.mjs';
@@ -543,6 +548,26 @@ export function createWorkspaceApi({
         if (!['GET', 'POST'].includes(req.method))
           throw new ContentError('Method not allowed', 405);
         sendJson(res, 200, await finance.handle(url, req.method, payload));
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/publication-preview' &&
+        req.method === 'POST'
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        const page = await store.read(payload.path);
+        if (page.revision !== payload.revision)
+          throw new ContentError('請先儲存最新文章再預覽發布內容', 409);
+        const state = await publications.status(page);
+        const metadata = projectMetadata(
+          page,
+          payload.settings ?? {},
+          state.publication?.metadata ?? {}
+        );
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(res, 200, {
+          summary: articleSummaryDetails(metadata, page.markdown),
+        });
         return;
       }
       if (url.pathname === '/api/cms/settings' && req.method === 'GET') {

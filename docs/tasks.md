@@ -1174,7 +1174,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ### 第一批：先修遺失與結果不透明
 
 - [x] AU01 P1 保留 AI 舊提案直到新結果成功。（U01；SYS12 的具體切片）驗收：人工修改提案後重新生成，429／逾時／斷線／取消皆保留原提案及已接受摘要；成功後清楚選擇採用新提案，不靜默覆寫人工修改；重複請求與遲到回覆不能混入另一頁，正文零改動。以 fake provider 重現本輪遺失案例，每小步 commit。
-- [ ] AU02 P1 在發布面板顯示「實際對外摘要」及來源。（U02；SYS08／AS04）驗收：共用 articleSummary 的 AI → excerpt → description → more → body 優先序，顯示來源與有效文字；description 被 AI 蓋過時明示，提供前往編輯／清空 AI 摘要的入口；RSS、列表與 metadata 預覽一致，正文仍不插入摘要。清空與 republish 有回歸，不改舊公開 URL、不自動重建快照。
+- [x] AU02 P1 在發布面板顯示「實際對外摘要」及來源。（U02；SYS08／AS04）驗收：共用 articleSummary 的 AI → excerpt → description → more → body 優先序，顯示來源與有效文字；description 被 AI 蓋過時明示，提供前往編輯／清空 AI 摘要的入口；RSS、列表與 metadata 預覽一致，正文仍不插入摘要。清空與 republish 有回歸，不改舊公開 URL、不自動重建快照。
 - [ ] AU03 P1 加入摘要來源與過期狀態。（U03；SYS11／SYS13）驗收：接受時記錄正文雜湊與必要的來源資訊，生成中仍檢查 revision；正文變更後標示需檢查，單改批注不誤判，改回同一正文可辨識；舊 aiSummary 無來源時標示未知，不能假稱已驗證。發布前可明確確認沿用或重新生成，不自動清除／付費呼叫；私有來源紀錄不進公開快照。（與 AU02 配合）
 - [ ] AU04 P1 修正長設定面板與手機操作。（U04；SYS16）驗收：先固定關閉／標題區與必要狀態，讓 3／20 則批注及長提案不把關閉鈕捲出畫面；批注、摘要與發布可獨立到達，不必每次穿過完整版面設定。390px／1440px、Tab／Escape、旋轉及可取得的實體手機虛擬鍵盤驗證；不只檢查 horizontal overflow，不遮擋輸入／接受／停止按鈕。可先交付 sticky header，再獨立 commit 調整面板結構。
 - [ ] AU05 P1 顯示每則批注的私人／待公開／快照已含／待移除狀態。（U05；SYS08／SYS09）驗收：依穩定 annotation ID 比對目前筆記與公開快照，顯示數量、文字差異及明確預覽入口；取消勾選不誤稱已從線上移除。私人工作版預覽與固定公開快照預覽明確分開，無部署證據時標示線上狀態未確認；私有批注只在私人介面可見。接現有發布服務，不另造一套快照系統。（依賴 AU02 的發布資訊整合）

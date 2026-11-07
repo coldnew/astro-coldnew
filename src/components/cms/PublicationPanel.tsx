@@ -52,6 +52,43 @@ export function PublicationPanel({
     seriesOrder: '',
     seriesLabel: '',
   });
+  const [effectiveSummary, setEffectiveSummary] = useState<{
+    text: string;
+    source: string;
+  }>();
+  const [previewError, setPreviewError] = useState('');
+  useEffect(() => {
+    if (!revision || blocked) return;
+    const abort = new AbortController();
+    const timer = setTimeout(() => {
+      fetch('/api/workspace/publication-preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path, revision, settings: fields }),
+        signal: abort.signal,
+      })
+        .then(async (response) => {
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || '無法預覽摘要');
+          if (!abort.signal.aborted) {
+            setEffectiveSummary(data.summary);
+            setPreviewError('');
+          }
+        })
+        .catch((cause) => {
+          if (!abort.signal.aborted) {
+            setEffectiveSummary(undefined);
+            setPreviewError(
+              cause instanceof Error ? cause.message : '無法預覽摘要'
+            );
+          }
+        });
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [path, revision, fields, blocked]);
   const [initialized, setInitialized] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -158,6 +195,28 @@ export function PublicationPanel({
         日常儲存只更新私人筆記。此處建立選定版本，供下次 Blog
         建置使用；不會直接部署。
       </p>
+      <section aria-label="實際對外摘要" className="cms-effective-summary">
+        <strong>實際對外摘要</strong>
+        {blocked ? (
+          <p>儲存完成後更新預覽。</p>
+        ) : effectiveSummary ? (
+          <>
+            <p>
+              來源：{effectiveSummary.source} · 用於
+              RSS、文章列表與網頁描述，正文不顯示。
+            </p>
+            <p>{effectiveSummary.text || '（沒有摘要）'}</p>
+            {effectiveSummary.source === 'AI 摘要' && (
+              <p>
+                下方「文章描述」目前不會被採用。清空 AI
+                摘要後才會依摘要優先序回退。
+              </p>
+            )}
+          </>
+        ) : (
+          <p role="status">{previewError || '讀取摘要預覽中…'}</p>
+        )}
+      </section>
       {state.publication && (
         <p>
           目前版本：<code>{state.publication.snapshot.slice(0, 10)}</code> ·{' '}
@@ -200,7 +259,7 @@ export function PublicationPanel({
                 {
                   {
                     title: '公開標題',
-                    description: '公開摘要',
+                    description: '文章描述（備用摘要）',
                     slug: 'Blog 網址',
                     date: '發表日期',
                     tags: 'Blog 標籤',

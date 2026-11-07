@@ -66,21 +66,39 @@ export type ArticleData = {
   updatedDate?: Date | string;
   updated?: Date | string;
 };
+export function articleSummaryDetails(
+  data: ArticleData,
+  body = '',
+  limit = 300
+) {
+  const description = data.description?.trim();
+  const boundary = excerptBeforeBoundary(body);
+  const candidates = [
+    ['AI 摘要', data.aiSummary?.trim()],
+    ['手動 excerpt', data.excerpt?.trim()],
+    ['文章描述', description !== 'Generated from Org-mode' ? description : ''],
+    ['摘要分界', boundary],
+    ['正文', body],
+  ] as const;
+  const [source, value] = candidates.find(
+    ([source, value]) =>
+      value !== undefined && (value !== '' || source === '摘要分界')
+  ) ?? ['正文', ''];
+  const result = plainText(value ?? '');
+  return {
+    source,
+    text:
+      Array.from(result).length > limit
+        ? `${Array.from(result).slice(0, limit).join('')}…`
+        : result,
+  };
+}
 export function articleSummary(
   data: ArticleData,
   body = '',
   limit = 300
 ): string {
-  const description = data.description?.trim();
-  const source =
-    data.aiSummary?.trim() ||
-    data.excerpt?.trim() ||
-    (description !== 'Generated from Org-mode' ? description : '') ||
-    (excerptBeforeBoundary(body) ?? body);
-  const result = plainText(source);
-  return result.length > limit
-    ? `${Array.from(result).slice(0, limit).join('')}…`
-    : result;
+  return articleSummaryDetails(data, body, limit).text;
 }
 export function articleDates(data: ArticleData) {
   const iso = (value?: Date | string) => {
