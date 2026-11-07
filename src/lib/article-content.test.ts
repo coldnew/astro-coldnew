@@ -25,3 +25,26 @@ test('publication and modification dates are distinct and normalized', () => {
     articleDates({ date: '2020-01-01', updatedDate: '2019-01-01' }).modified
   ).toBeUndefined();
 });
+
+test('automatic summaries stop at the first standalone excerpt boundary without truncating the article', () => {
+  const body =
+    '摘要的 **重點**與 [連結](https://example.com)。\r\n\r\n{/* more */}\r\n\r\n完整文章不應出現在摘要。\r\n\r\n{/* more */}\r\n\n後文';
+  expect(articleSummary({}, body)).toBe('摘要的 重點與 連結。');
+  expect(articleSummary({}, 'Intro\n\n<!-- more -->\n\nBody')).toBe('Intro');
+  expect(articleSummary({}, '{/* more */}\n\nBody')).toBe('');
+  expect(articleSummary({ description: '手動摘要' }, body)).toBe('手動摘要');
+  expect(articleSummary({ description: 'Generated from Org-mode' }, body)).toBe(
+    '摘要的 重點與 連結。'
+  );
+  expect(body).toContain('完整文章不應出現在摘要。');
+});
+
+test('comments inside code, inline expressions and unrelated MDX are not excerpt boundaries', () => {
+  expect(
+    articleSummary({}, 'Before\n\n```mdx\n{/* more */}\n```\n\nAfter')
+  ).toBe('Before After');
+  expect(articleSummary({}, 'Before {/* more */} after')).toBe('Before after');
+  expect(
+    articleSummary({}, 'Before\n\n{/* ordinary comment */}\n\nAfter')
+  ).toBe('Before After');
+});

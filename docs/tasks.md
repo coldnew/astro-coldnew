@@ -1135,3 +1135,9 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] HM08 完成範本＋首頁端到端交付。驗收：隔離 workspace 驗證 Git 還原、範本改版不改實例、刪來源附件仍可用、ID 重映射／重試、首頁失效恢復、Chromium／Firefox／390px；公開 Blog 首頁與 URL 不受工作區首頁設定影響，草稿及私人 widgets 不洩漏。更新使用文件與測試分組，每小步 commit，不自動部署。（隨 TP／HM 各批累積）
 
 建議首批：TP01–TP05＋HM01–HM03，先交付好用的單頁範本與可配置首頁；第二批接預設規則及普通頁面首頁；組合包、套件、動態 widget 與週期排程延後，避免為了接近 Notion 而先建一套大型自動化平台。
+
+## Yoopta 摘要分界插入與自動摘要
+
+- [x] EX01 共用辨識 MDX more 註解與舊 Markdown HTML more，摘要只取第一個頂層分界之前；保留手動 excerpt／description 的優先權、程式碼內範例與完整正文。相關摘要／adapter 測試通過。
+- [ ] EX02 加入 /摘要分界（more／excerpt／summary 搜尋）與區塊插入入口；呈現虛線標記及明確刪除，保留 MDX／Markdown 原語法，不要求操作原始碼 textarea。
+- [ ] EX03 在隔離 workspace 驗證插入／刪除／undo／儲存／重載／私人預覽全文、390px 與 Chromium／Firefox，更新服務及本地 Blog 預覽；每小步 commit，不修改真人筆記或公開快照，不自動部署 GitHub。

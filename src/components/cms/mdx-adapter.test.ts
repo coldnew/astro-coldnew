@@ -243,3 +243,14 @@ test('columns with other content, attributes or counts stay as MDX source', () =
     expect(saveMdx(value, session)).toBe(source);
   }
 });
+
+test('Markdown excerpt boundaries retain their original syntax as visual metadata', () => {
+  const source = 'Intro\n\n<!-- MORE -->\n\nBody\n';
+  const loaded = loadMdx(source, 'md');
+  expect(
+    Object.values(loaded.value).filter(
+      (block) => (block.value[0] as any).props?.kind === 'excerpt'
+    )
+  ).toHaveLength(1);
+  expect(saveMdx(loaded.value, loaded.session)).toBe(source);
+});

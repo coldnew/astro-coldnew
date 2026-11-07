@@ -1,9 +1,31 @@
 import remarkMdx from 'remark-mdx';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
+import { isExcerptBoundary } from './excerpt-boundary';
 
-type Node = { type: string; value?: string; children?: Node[] };
+type Node = {
+  type: string;
+  value?: string;
+  children?: Node[];
+  position?: { start: { offset?: number } };
+};
 const parser = unified().use(remarkParse).use(remarkMdx);
+const markdownParser = unified().use(remarkParse);
+
+/** The first top-level marker wins; examples inside code or JSX are not markers. */
+export function excerptBeforeBoundary(source: string): string | undefined {
+  const body = source.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '');
+  let tree: Node;
+  try {
+    tree = parser.parse(body) as Node;
+  } catch {
+    // Legacy Markdown HTML comments are intentionally invalid MDX.
+    tree = markdownParser.parse(body) as Node;
+  }
+  const marker = tree.children?.find(isExcerptBoundary);
+  const offset = marker?.position?.start.offset;
+  return offset === undefined ? undefined : body.slice(0, offset).trim();
+}
 function text(node: Node): string {
   if (
     [
@@ -52,7 +74,7 @@ export function articleSummary(
   const source =
     data.excerpt?.trim() ||
     (description !== 'Generated from Org-mode' ? description : '') ||
-    body;
+    (excerptBeforeBoundary(body) ?? body);
   const result = plainText(source);
   return result.length > limit
     ? `${Array.from(result).slice(0, limit).join('')}…`

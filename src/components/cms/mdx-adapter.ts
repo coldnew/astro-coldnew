@@ -5,6 +5,7 @@ import type {
 } from '@yoopta/editor';
 import type { PhrasingContent, RootContent } from 'mdast';
 import { isValidDay } from '../../lib/date-mention';
+import { isExcerptBoundary } from '../../lib/excerpt-boundary';
 import {
   ALERT_STYLES,
   listBullet,
@@ -623,10 +624,7 @@ function project(
       ),
     };
   }
-  if (
-    node.type === 'mdxFlowExpression' &&
-    /^\/\*\s*more\s*\*\/$/.test(node.value.trim())
-  )
+  if (isExcerptBoundary(node))
     return {
       type: 'KnowledgeSource',
       root: element('knowledge-source', [{ text: '' }], {
