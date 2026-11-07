@@ -14,8 +14,9 @@ export const FINANCE_SOURCE_FORMAT = 'notes-finance';
  * v4: scheduled transactions (bills) and their recorded occurrences.
  * v5: more currencies, base currency, exchange rates, cross-currency transfers.
  * v6: investments (trades, prices) and the `trade` transaction kind.
+ * v7: account reconciliations against statements.
  */
-export const FINANCE_SOURCE_VERSION = 6;
+export const FINANCE_SOURCE_VERSION = 7;
 export const TRADE_KINDS = ['buy', 'sell', 'dividend', 'split'];
 export const SCHEDULE_FREQUENCIES = ['day', 'week', 'month', 'year'];
 export const ACCOUNT_TYPES = [
@@ -141,6 +142,11 @@ const tables = {
     ['workspace', 'symbol', 'date', 'price', 'source'],
     'workspace,symbol,date',
   ],
+  reconciliations: [
+    'reconciliations',
+    ['id', 'workspace', 'accountId', 'date', 'balance', 'createdAt'],
+    'id',
+  ],
   rates: [
     'rates',
     ['workspace', 'base', 'currency', 'date', 'rate', 'source'],
@@ -217,6 +223,9 @@ export function upgradeFinanceSource(input) {
   // v5 → v6: no investments yet.
   if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 5)
     data = { ...data, version: 6, trades: [], prices: [] };
+  // v6 → v7: no reconciliations yet.
+  if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 6)
+    data = { ...data, version: 7, reconciliations: [] };
   return data;
 }
 function upgradeFromV1(data) {
@@ -639,6 +648,21 @@ export function validateFinanceSource(input) {
     seen.add(key);
   }
   seen.clear();
+  for (const row of data.reconciliations) {
+    const account = accounts.get(row.accountId);
+    if (
+      !uuid(row.id) ||
+      !account ||
+      account.workspace !== row.workspace ||
+      !day(row.date) ||
+      !integer(row.balance, 1e12) ||
+      !instant(row.createdAt) ||
+      seen.has(row.id)
+    )
+      fail('對帳紀錄無效／重複');
+    seen.add(row.id);
+  }
+  seen.clear();
   for (const row of data.watchlist) {
     const key = JSON.stringify([row.workspace, row.symbol]);
     if (
@@ -689,6 +713,7 @@ export function dumpFinanceSource(db) {
 export function importFinanceSource(db, value) {
   value = validateFinanceSource(value);
   for (const table of [
+    'reconciliations',
     'prices',
     'trades',
     'rates',

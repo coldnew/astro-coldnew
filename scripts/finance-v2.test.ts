@@ -814,3 +814,66 @@ it('investments: average cost, realized gain, dividends, splits, prices and net 
   expect(store.overview(W).accounts[0].balance).toBe(1097000);
   validateFinanceSource(await source());
 });
+
+it('reconciles an account against a statement and locks what was confirmed', async () => {
+  const bank = await newAccount('銀行', { opening: '1000' });
+  const a = spend(bank.id, { date: '2026-10-02', amount: '100' });
+  const b = spend(bank.id, { date: '2026-10-05', amount: '50' });
+  spend(bank.id, { date: '2026-10-20', amount: '30' });
+  spend(bank.id, { date: '2026-11-02', amount: '999' });
+  let summary = store.reconcileSummary(W, bank.id, '2026-10-31');
+  expect(summary.cleared).toBe(100000);
+  expect(summary.entries.map((e: { amount: number }) => e.amount)).toEqual([
+    10000, 5000, 3000,
+  ]);
+  store.setStatus(W, { ids: [a.id, b.id], status: 'cleared' });
+  summary = store.reconcileSummary(W, bank.id, '2026-10-31');
+  expect(summary.cleared).toBe(85000);
+  expect(() =>
+    store.finishReconcile(W, {
+      accountId: bank.id,
+      date: '2026-10-31',
+      balance: '820',
+    })
+  ).toThrow('不一致');
+  expect(
+    store.finishReconcile(W, {
+      accountId: bank.id,
+      date: '2026-10-31',
+      balance: '850',
+    })
+  ).toEqual({ reconciled: 2 });
+  summary = store.reconcileSummary(W, bank.id, '2026-10-31');
+  expect(summary.entries).toHaveLength(1);
+  expect(summary.history[0]).toMatchObject({
+    date: '2026-10-31',
+    balance: 85000,
+  });
+  // Confirmed amounts are locked; notes and categories are not.
+  const locked = store.entry(W, a.id);
+  expect(() =>
+    store.updateTransaction(W, {
+      id: a.id,
+      revision: locked.revision,
+      amount: '101',
+    })
+  ).toThrow('已核對的交易');
+  const noted = store.updateTransaction(W, {
+    id: a.id,
+    revision: locked.revision,
+    memo: '早餐',
+    amount: '100',
+    date: '2026-10-02',
+  });
+  expect(noted).toMatchObject({ memo: '早餐', status: 'reconciled' });
+  // Un-reconciling (back to cleared) allows the change.
+  expect(
+    store.updateTransaction(W, {
+      id: a.id,
+      revision: noted.revision,
+      status: 'cleared',
+      amount: '101',
+    }).amount
+  ).toBe(10100);
+  validateFinanceSource(await source());
+});

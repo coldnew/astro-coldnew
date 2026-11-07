@@ -9,7 +9,7 @@ import {
   TRANSACTION_STATUSES,
 } from './finance-source.mjs';
 
-export const FINANCE_SCHEMA_VERSION = 8;
+export const FINANCE_SCHEMA_VERSION = 9;
 /** Public daily rates (no key); terms ask for attribution in the UI. */
 export const RATE_SOURCE =
   // Tests point this at a local server.
@@ -207,6 +207,11 @@ export async function createFinanceStore(root) {
           PRAGMA user_version=8;
         `);
       if (indexedVersion < 8) rebuildTransactions = true;
+      if (indexedVersion < 9)
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS reconciliations (id TEXT PRIMARY KEY, workspace TEXT NOT NULL, accountId TEXT NOT NULL, date TEXT NOT NULL, balance INTEGER NOT NULL, createdAt TEXT NOT NULL);
+          PRAGMA user_version=9;
+        `);
     });
     if (rebuildTransactions) {
       // The `trade` kind: copy transactions to a table whose CHECK allows it.
@@ -696,6 +701,7 @@ export async function createFinanceStore(root) {
       if (current.deleted) fail('請先還原這筆紀錄再編輯', 409);
       if (current.kind === 'trade' || tradeOf(current.id))
         fail('這筆交易屬於投資紀錄，請在「投資」修改', 409);
+
       const scale = CURRENCIES[current.currency];
       const amountText = (minor) =>
         scale ? (minor / 10 ** scale).toFixed(scale) : String(minor);
@@ -735,6 +741,23 @@ export async function createFinanceStore(root) {
           ? current.pageId
           : text(payload.pageId, 2048, '筆記')
       );
+      // A reconciled transaction keeps what the statement confirmed.
+      const staysReconciled =
+        current.status === 'reconciled' &&
+        (payload.status === undefined || payload.status === 'reconciled');
+      if (
+        staysReconciled &&
+        (tx.kind !== current.kind ||
+          tx.date !== current.date ||
+          tx.amount !== current.amount ||
+          tx.accountId !== current.accountId ||
+          (tx.toAccountId ?? null) !== (current.toAccountId ?? null) ||
+          (tx.toAmount ?? null) !==
+            (current.toCurrency && current.toCurrency !== current.currency
+              ? current.toAmount
+              : null))
+      )
+        fail('已核對的交易不能改金額、帳戶、日期或類型；請先改回已結清', 409);
       db.prepare(
         'UPDATE transactions SET kind=?,date=?,payee=?,category=?,memo=?,pageId=?,status=?,tags=?,revision=revision+1,updatedAt=? WHERE id=?'
       ).run(
@@ -1654,6 +1677,73 @@ export async function createFinanceStore(root) {
     };
   }
 
+  // ---- Reconciliation against a statement ----
+  /**
+   * For an account up to a statement date: the cleared balance (opening +
+   * cleared and reconciled transactions), the transactions still open, and
+   * past reconciliations.
+   */
+  function reconcileSummary(workspace, accountId, on) {
+    const target = account(workspace, accountId);
+    const day = date(on);
+    const rows = db
+      .prepare(
+        `SELECT t.id,t.status,p.amount FROM transactions t JOIN postings p ON p.transactionId=t.id WHERE p.accountId=? AND t.deleted=0 AND t.date<=?`
+      )
+      .all(target.id, day);
+    let cleared = target.opening;
+    for (const row of rows)
+      if (row.status !== 'uncleared') cleared = safe(cleared + row.amount);
+    const open = db
+      .prepare(
+        `SELECT t.id FROM transactions t JOIN postings p ON p.transactionId=t.id WHERE p.accountId=? AND t.deleted=0 AND t.date<=? AND t.status!='reconciled' ORDER BY t.date,t.createdAt`
+      )
+      .all(target.id, day)
+      .map((row) => entry(workspace, row.id));
+    return {
+      account: target,
+      date: day,
+      cleared,
+      entries: open,
+      history: db
+        .prepare(
+          'SELECT * FROM reconciliations WHERE workspace=? AND accountId=? ORDER BY date DESC,createdAt DESC LIMIT 20'
+        )
+        .all(workspace, target.id),
+    };
+  }
+  /** Locks the cleared transactions once they match the statement balance. */
+  function finishReconcile(workspace, payload) {
+    return atomic(() => {
+      const target = account(
+        workspace,
+        text(payload.accountId ?? '', 80, '帳戶')
+      );
+      const day = date(payload.date);
+      const balance = moneyMinor(
+        String(payload.balance ?? ''),
+        target.currency,
+        true
+      );
+      const summary = reconcileSummary(workspace, target.id, day);
+      if (summary.cleared !== balance)
+        fail('已結清餘額與對帳單不一致，請再核對', 409);
+      const now = new Date().toISOString();
+      let count = 0;
+      for (const item of summary.entries)
+        if (item.status === 'cleared') {
+          db.prepare(
+            "UPDATE transactions SET status='reconciled',revision=revision+1,updatedAt=? WHERE id=?"
+          ).run(now, item.id);
+          count++;
+        }
+      db.prepare(
+        'INSERT INTO reconciliations(id,workspace,accountId,date,balance,createdAt) VALUES(?,?,?,?,?,?)'
+      ).run(randomUUID(), workspace, target.id, day, balance, now);
+      return { reconciled: count };
+    });
+  }
+
   // ---- Scheduled transactions (bills, salary, subscriptions) ----
   const addDays = (value, days) => {
     const at = new Date(`${value}T00:00:00Z`);
@@ -2195,6 +2285,9 @@ export async function createFinanceStore(root) {
     budgetReport: (...args) => atomic(() => budgetReport(...args), false),
     reports: (...args) => atomic(() => reports(...args), false),
     setBaseCurrency,
+    reconcileSummary: (...args) =>
+      atomic(() => reconcileSummary(...args), false),
+    finishReconcile,
     createTrade,
     deleteTrade,
     setPrice,

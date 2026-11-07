@@ -75,6 +75,14 @@ export function createFinanceApi(root, notes, workspaces) {
         return { budget: finance.setBudget(workspace, payload) };
       if (method === 'POST' && route === '/budgets/delete')
         return finance.deleteBudget(workspace, payload.id);
+      if (method === 'GET' && route === '/reconcile')
+        return finance.reconcileSummary(
+          workspace,
+          url.searchParams.get('accountId') ?? '',
+          url.searchParams.get('date') ?? ''
+        );
+      if (method === 'POST' && route === '/reconcile')
+        return finance.finishReconcile(workspace, payload);
       if (method === 'GET' && route === '/investments')
         return finance.investments(
           workspace,

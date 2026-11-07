@@ -277,3 +277,10 @@
 .fin-investments .fin-table-scroll { margin-bottom: 8px; }
 .fin-quick input[aria-label="代號"] { width: 150px; }
 .fin-quick input[aria-label="數量"], .fin-quick input[aria-label="成交價"], .fin-quick input[aria-label="手續費"], .fin-quick input[aria-label="股利金額"], .fin-quick input[aria-label="拆股比例"] { width: 110px; }
+.fin-reconcile-numbers { margin: 12px 0 8px; }
+.fin-reconcile-numbers strong { font-variant-numeric: tabular-nums; }
+.fin-reconcile-list { list-style: none; max-height: 320px; overflow: auto; margin: 0; padding: 0; border: 1px solid var(--fin-c-e7e6e2); border-radius: 8px; }
+.fin-reconcile-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; }
+.fin-reconcile-list li + li { border-top: 1px solid var(--fin-c-f1f1ee); }
+.fin-reconcile-list .fin-check { gap: 8px; color: var(--fin-text); }
+.fin-reconcile-list li > span { font-variant-numeric: tabular-nums; white-space: nowrap; }
