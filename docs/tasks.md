@@ -901,4 +901,6 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] M1 分類作為唯一文章群組入口，系列 metadata 僅保留章節順序；移除系列總覽及重複導覽。
 - [x] M2 分類頁直接呈現有序章節與前後篇，舊系列網址轉址到分類；保留既有明確章節的分類歸屬。
-- [ ] M3 驗證分類數量／順序／轉址／RWD／草稿排除，更新本地預覽並逐步 commit；不自動部署。
+- [x] M3 驗證分類數量／順序／轉址／RWD／草稿排除，更新本地預覽並逐步 commit；不自動部署。
+
+- M1–M3: Categories are the sole browsing groups. Removed series navigation/overview and redirected old series URLs to matching category URLs; series metadata remains only for chapter ordering and adjacent links. Category pages render ordered chapters once, with remaining posts listed separately; explicit groups without category inherit their existing group category for display, without rewriting MDX. Sidebar stats now count categories. Fixed chapter date styling and retained Taiwan calendar dates. Related unit tests (10), changed-file Biome, Astro check, full verify:release and all legacy chapter/redirect/category-count checks passed. Rebuilt preview on 4325 verifies Android chapter order once, no generated series links, redirects and 4 draft exclusions. No GitHub redeployment.
