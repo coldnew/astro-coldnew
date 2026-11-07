@@ -845,6 +845,8 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] F1 撤回原始 published:false 的四篇草稿，恢復 MDX 草稿狀態，移除舊輸出與搜尋結果。
 - [x] F2 批次發布只接受明確公開筆記，不再改寫 published；draft:true 禁止發布／輸出，加入回歸測試。
-- [ ] F3 重建並驗證草稿路由 404、索引／搜尋／RSS／標籤分類不存在草稿，恢復 4325 預覽，逐步提交。
+- [x] F3 重建並驗證草稿路由 404、索引／搜尋／RSS／標籤分類不存在草稿，恢復 4325 預覽，逐步提交。
 
 - 197：伺服器以 `fs.watch`（recursive）監看 workspace 資料夾，只回報 pages 內的 .md／.mdx、`chats/<id>.mdx` 與 `workspaces.json`；點開頭的檔案（暫存檔、`.paths.json`、`.deleted/`）、附件、history、finance 與設定都忽略。150 ms 合併成一批，頁面變更附上檔案 SHA-256（與 API 的 revision 相同，刪除為 null），只在有訂閱者時才監看。`GET /api/workspace/events` 以 SSE 推送（`retry: 3000`、25 秒 ping），關閉服務時先結束串流。前端 EventSource 收到後：頁面列表、工作區、對話清單即時更新；開啟中的頁面 revision 與自己相同就忽略（自己的儲存）；沒有未儲存修改時原地重新載入並保留捲動與模式，狀態顯示「已載入磁碟上的新版本」；有未儲存修改時絕不覆蓋，標記衝突並停止自動儲存，可按「重新載入磁碟版本」；開啟中的對話在閒置時重新載入。驗收：watcher（分類、合併、revision、只在訂閱時監看、真實檔案系統的暫存檔改名）與 SSE API（外部寫入、API 儲存的 revision 一致）單元測試，331 個單元測試通過；新增 verify:live 並接入 verify:notes，Chromium／Firefox 驗證外部修改原地更新（未換頁、網址不變）、新檔出現在頁面樹、自己的自動儲存不重載也不警告、未儲存時外部修改進入衝突且檔案不被覆寫、重新載入取得磁碟版本；測試伺服器收到 SIGTERM 正常結束。對話、草稿、返回／前進、CMS 回歸通過。
+
+- F1–F3: Restored and withdrew all four originally unpublished drafts (MCP, ghostty-config, DCP, RTK). Bulk publication now selects only explicitly published:true non-draft Blog notes and never changes visibility. draft:true is rejected during publication/export. Rebuilt public output contains 141 posts; four draft routes return 404 on the actual ZeroTier preview, with no draft titles in generated MDX, HTML/XML/JSON, RSS/taxonomy/index pages or Pagefind search. Added verify:public-drafts to verify:release. 333 tests, Astro check, lint, build (548 routes), publication/date verification and full release checks passed. Preview restarted on 0.0.0.0:4325. Historical 145-post records describe the earlier mistake and do not authorize future draft publication.

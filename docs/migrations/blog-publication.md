@@ -1,6 +1,6 @@
 # 舊站日期與完整 Blog 發布
 
-本次發布範圍是 `workspaceId: blog` 且未刪除的全部 **145 篇**筆記，包含已匯入的舊文章及本專案原有文章。個人工作區與垃圾桶不在範圍內。發布代表建立可追溯的公開快照，並建置靜態輸出；沒有執行 GitHub Pages 部署／推送。
+目前發布範圍是 `workspaceId: blog`、`published: true`、非草稿且未刪除的 **141 篇**文章。原有 4 篇草稿維持 `published: false`，不在發布範圍；個人工作區與垃圾桶也不在範圍內。發布代表建立可追溯的公開快照，並建置靜態輸出；沒有執行 GitHub Pages 部署／推送。
 
 ## 日期依據
 
@@ -44,3 +44,11 @@ rtk npm run verify:release
 舊主題的 post.swig 主日期使用 post.updated，雖然 HTML time 的 itemprop 寫 dateCreated；因此不能把舊頁的主要可見日期當成真正發表日。新版明確分開「發表於」及「更新於」，使用台北時區 YYYY-MM-DD，datetime／SEO／RSS 保留正確 ISO instant；歸檔年份也使用台北時區，避免建置主機時區影響日期。日期修正沒有改寫正文或將建立日期換成更新日期。重新建置與發布 32 篇快照，原有網址不變。
 
 修正驗證：330 個單元測試、UTC／America/Los_Angeles／Asia/Taipei 三種建置主機時區的日期測試、Astro check／lint 通過。以 TZ=UTC 完整重建後，145 篇 HTML 的可見發表日期與 114 篇舊站可見更新日期逐篇一致；Chromium／Firefox 日期、轉址及 RWD 通過。4325 實際預覽：Android Things 介紹為發表 2017-05-10／更新 2018-05-18，GPIO 為發表 2017-05-11／更新 2017-05-12。重跑發布為零修改。
+
+## 草稿撤回與發布規則修正
+
+先前誤把「全部 blog 文章」解讀為包含草稿，已撤回並恢復以下原始 published:false 文件：Connecting C++ Tools to AI Agents Using the Model Context Protocol (MCP) 筆記、ghostty-config: 方便配置 ghostty 的網站、在 opencode 內使用 dcp 動態管理上下文、在 opencode 內使用 rtk 減少系統命令 token 使用量。目前是 141 個公開快照，正文保留在本地私人 MDX；過去 145 篇的數字僅為錯誤批次的歷史紀錄，不代表可再次發布草稿。
+
+批次腳本只挑選明確 published:true 且非草稿的 Blog 文件，絕不改寫 published 權限，也不自動發表無此欄位／published:false 的新筆記。支援 draft:true 的公開過濾與發布拒絕；快照若帶 draft:true，靜態輸出直接失敗。修正後重跑只處理 141 篇、零 MDX 修改及零發布。明確的私人筆記單篇發布流程仍需使用者操作，不由批次遷移授權。
+
+新增 verify:public-drafts 並加入 release 檢查，確認四篇不在公開清單、generated MDX、實際路由、任何 HTML/XML/JSON、RSS／分類標籤／首頁、Pagefind 搜尋結果。333 個單元測試、Astro check／lint、完整建置、release 檢查與所有公開日期驗證通過後恢復 4325 預覽。未部署 GitHub Pages。
