@@ -1104,3 +1104,33 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] CASE04 線上核對 142 canonical URL、10 個舊大小寫入口、圖片／RWD／hydration 與 4 篇草稿排除，記錄部署與來源 commit。
 
 - CASE03–CASE04：部署 2215da5c／source bbfd48e1，Pages workflow 42358156598 success；直接驗證 staged Git tree 全部文章與附件，正式站 142 canonical＋10 舊大小寫入口全部 200，四篇草稿仍 404。詳見 docs/deployments/2026-11-07-case-paths.md。
+
+## Notion 式範本與可訂製工作區首頁（僅設計與任務）
+
+設計見 [templates-and-workspace-home.md](./templates-and-workspace-home.md)。既有 208／209／221 已提供一般、每日與資料庫列範本，不能重做或當成完全沒有。首頁目前固定，規劃「可配置 dashboard」及「指定普通 MDX 頁面」兩模式；沿用現有編輯器與資料庫，MDX／workspace JSON 可 Git 還原，所有新實例私人。與 SET04／245 及 SYS02–SYS05／SYS16／SYS19 共用規則。本次只建立文件與 task，不改真人資料、設定、runtime 或部署。
+
+### 範本：TP01–TP10
+
+- [ ] TP01 定義範本 schema／型別及相容遷移。驗收：保留 template／templateTitle／dailyTemplate 舊語法，區分 page／database-row／bundle，描述變數、來源 revision 與複製政策；未知 frontmatter／MDX 不丟失，範本不是可執行程式。（208／221 延伸）
+- [ ] TP02 抽出共用的 server 範本建立／套用服務。驗收：目的 workspace／parent、範本與目的 revision、欄位合併及私人預設一致；新 ID 不繼承公開位置／alias／垃圾桶／角色或歷史，輸入內容不變 JSX；普通頁、每日與列範本可逐步接入，不重複寫三套規則。（依賴 TP01）
+- [ ] TP03 實作附件與已知引用的安全實例化。驗收：圖片／封面／文件獨立保留，不因原範本刪除而斷鏈；校驗路徑／檔案與雜湊，不自動下載外站資料；未知元件附件提出警示，不在 code／expression 做盲目字串取代。（依賴 TP02）
+- [ ] TP04 統一範本選擇器、預覽與新增入口。驗收：搜尋／類型／來源工作區、目的地與變數表單，預設目前 workspace，跨 workspace 明確選取；新增、空白頁、指令面板與首頁快捷動作共用，取消零寫入，非空白頁不預設覆蓋、草稿與 undo 受保護。（依賴 TP02／TP03）
+- [ ] TP05 擴充型別變數與建立來源紀錄。驗收：文字／日期／選項及既有日期／星期／時間使用固定建立時間與明確時區；預覽、標題、MDX 跳脫一致，敏感參數不預設留存，template revision 變動需重新確認，既有實例不隨範本更新。（依賴 TP01／TP04）
+- [ ] TP06 統一 workspace／每日／資料庫的預設範本。驗收：目的地專用預設優先於工作區一般預設，使用穩定範本 ID；保留每天只建立一次與 schema defaults／rowTemplate 的既有行為，失效／刪除範本可修復，資料庫欄位與關聯不盲目跨庫套用。（209／221；依賴 TP02／TP05／HM01）
+- [ ] TP07 支援子頁／資料庫的組合包建立。驗收：先產生建立計畫與舊→新 ID 對照，再處理 parent、page:ID#heading、DatabaseView／relation／rowTemplate／附件；外部引用明示，未知語法保留，雙擊／中斷可恢復，不能留下半套卻顯示成功。（依賴 TP03／TP06，配合 SYS04）
+- [ ] TP08 提供少量可修改的內建範本與「從頁面建立範本」。驗收：研究、文章草稿、讀書／會議、每日筆記及個人工作台以普通私人 MDX 保存；使用者選擇才安裝／複製，能預覽會帶入哪些正文／metadata／附件，版本升級不覆寫使用者修改，不自動產生公開文章。（依賴 TP04／TP05）
+- [ ] TP09 設計範本可攜套件與乾跑匯入／匯出。驗收：版本化 manifest、MDX／附件／雜湊／相依清單，匯入先預覽、ID 重映射且私人；不執行來源 import／expression，不接受越界路徑／symlink 或無限制解壓，預設排除私人歷史／金鑰／發布綁定。重用既有匯入匯出原則，不承諾直接解析任意 Notion 線上頁。（依賴 TP07／TP08，對應 235–236）
+- [ ] TP10 評估可選的週期範本。驗收：先確認單人需求，再定義 timezone／DST／離線補跑／停用／去重／重試；如實作，使用持久排程與建立服務，不在打開首頁時偷偷補建，也不預設公開或呼叫 AI。（條件式後續；依賴 TP06／SYS05）
+
+### 工作區首頁：HM01–HM08
+
+- [ ] HM01 定義 workspace 設定 v2 與修訂保護。驗收：home mode／home pageId／區塊設定／預設範本 ID 可進 Git，v1 無損讀取與遷移、未知欄位保留；作用範圍／覆蓋規則與 SET04 一致，使用穩定 ID，不以檔名為鍵。（SET04／245）
+- [ ] HM02 將既有首頁拆成資料範圍明確的區塊。驗收：保留最近開啟／編輯與建立筆記，加入可選固定頁、每日筆記／收件匣／待辦／範本捷徑；共用已有索引／資料庫 API，預設只查目前 workspace，零資料時有可用入口，渲染不產生寫入或 AI 請求。（依賴 HM01）
+- [ ] HM03 加入 dashboard 自訂介面。驗收：排序／顯示／隱藏、固定頁及合理筆數，預覽／保存／恢復預設；工作區設定持久化、瀏覽器暫時偏好另存，revision 衝突不靜默覆蓋。未儲存草稿／衝突恢復留在不可被隱藏的 app shell。（依賴 HM02）
+- [ ] HM04 支援指定普通 MDX 頁面作工作區首頁。驗收：以 pageId 綁定，名稱／檔案改名不失效；閱讀首頁與「編輯首頁」共用原頁／Yoopta，只有一份正文，切換前保護未存修改；目前 workspace 範圍明確，既有公開快照不因指定首頁而更新。（依賴 HM01／SYS02）
+- [ ] HM05 串接首頁範本與建立引導。驗收：選範本→預覽變數／頁面／附件→建立私人首頁→明確指定；取消或建立失敗不留下錯誤 home 綁定，首頁範本可用現有 Columns／連結／DatabaseView，不新增另一套編輯格式。（依賴 TP04／TP05／HM04；組合包能力待 TP07）
+- [ ] HM06 完成首頁恢復、隔離與 RWD。驗收：首頁被刪除／移走／無法解析或範本失效時退回可操作 dashboard 並提供修復，不清空原設定、不循環跳頁；390px／虛擬鍵盤／鍵盤排序可操作，切 workspace 不串資料，自訂首頁不影響未存草稿恢復。（依賴 HM03／HM04，與 SYS16／SYS19 共用）
+- [ ] HM07 視需求增加受限 WorkspaceWidget。驗收：先復用 DatabaseView，再以 registry 提供最近筆記／待辦／範本建立等明確類型；唯讀查詢與點擊建立分開，沒有任意 SQL／JS／遠端腳本；private-only 元件不能直接流入 Blog／快照，不在渲染時自動寫入。（後續選用；依賴 HM04／TP04）
+- [ ] HM08 完成範本＋首頁端到端交付。驗收：隔離 workspace 驗證 Git 還原、範本改版不改實例、刪來源附件仍可用、ID 重映射／重試、首頁失效恢復、Chromium／Firefox／390px；公開 Blog 首頁與 URL 不受工作區首頁設定影響，草稿及私人 widgets 不洩漏。更新使用文件與測試分組，每小步 commit，不自動部署。（隨 TP／HM 各批累積）
+
+建議首批：TP01–TP05＋HM01–HM03，先交付好用的單頁範本與可配置首頁；第二批接預設規則及普通頁面首頁；組合包、套件、動態 widget 與週期排程延後，避免為了接近 Notion 而先建一套大型自動化平台。
