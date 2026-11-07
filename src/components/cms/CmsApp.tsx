@@ -39,7 +39,7 @@ import {
 import { BlockDeletionControls } from './BlockDeletionControls';
 import { withBlockHistory } from './block-history';
 import { uniqueId } from './browser-utils';
-import { ChatView } from './ChatView';
+import { ChatView, NEW_CHAT } from './ChatView';
 import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
 import { BackgroundMark, ColorMark } from './color-marks';
 import { handleColumnKeys } from './column-keys';
@@ -132,6 +132,7 @@ import { SidePeek } from './SidePeek';
 import type { SourceEditorHandle } from './source-editor';
 import { TasksView } from './TasksView';
 import { TemplateValue } from './TemplateValuePlugin';
+import { TrashView } from './TrashView';
 import {
   isMarkActive,
   linkInRange,
@@ -187,6 +188,7 @@ import {
   Play,
   Plus,
   Quote,
+  RotateCcw,
   Search,
   Sigma,
   Smile,
@@ -750,6 +752,10 @@ function getMarkdownStats(markdown: string) {
     minutes: Math.max(1, Math.ceil(words.length / 260)),
   };
 }
+
+/** A request error for people: without the "409: " status prefix. */
+const errorText = (err: unknown) =>
+  (err instanceof Error ? err.message : String(err)).replace(/^\d{3}: /, '');
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -1349,6 +1355,8 @@ export function CmsApp() {
           openLibraryRef.current('none');
         else if (!path && params.get('view') === 'tasks')
           openTasksRef.current('none');
+        else if (!path && params.get('view') === 'trash')
+          openTrashRef.current('none');
         else if (!path && params.get('view') === 'chat' && params.get('chat'))
           openChatRef.current(params.get('chat') ?? '', 'none');
       })
@@ -1435,9 +1443,9 @@ export function CmsApp() {
     media.addEventListener('change', follow);
     return () => media.removeEventListener('change', follow);
   }, [themePreference]);
-  const [view, setView] = useState<'notes' | 'library' | 'chat' | 'tasks'>(
-    'notes'
-  );
+  const [view, setView] = useState<
+    'notes' | 'library' | 'chat' | 'tasks' | 'trash'
+  >('notes');
   const [chatId, setChatId] = useState('');
   const [chatVersion, setChatVersion] = useState(0);
   const [captureOpen, setCaptureOpen] = useState(false);
@@ -1451,6 +1459,11 @@ export function CmsApp() {
   const [chats, setChats] = useState<
     { id: string; title: string; updatedAt: string; messages: number }[]
   >([]);
+  const [libraryTab, setLibraryTab] = useState<'chats'>();
+  // Chats that were opened but never used are not worth listing.
+  const visibleChats = chats.filter(
+    (chat) => chat.messages > 0 || chat.title.trim()
+  );
   const loadChats = useCallback(async () => {
     try {
       const data = await fetchJson<{ chats: typeof chats }>(
@@ -1810,6 +1823,10 @@ export function CmsApp() {
     }
     if (target.view === 'tasks') {
       openTasksRef.current('none');
+      return;
+    }
+    if (target.view === 'trash') {
+      openTrashRef.current('none');
       return;
     }
     if (target.view === 'chat' && target.chat) {
@@ -3028,7 +3045,7 @@ export function CmsApp() {
   };
 
   /** The Library replaces the note area, like Notion's full-page Library. */
-  const openLibrary = (how: 'push' | 'none' = 'push') => {
+  const openLibrary = (how: 'push' | 'none' = 'push', tab?: 'chats') => {
     if (savingRef.current || uploadingRef.current) return;
     if (
       how === 'push' &&
@@ -3040,6 +3057,7 @@ export function CmsApp() {
       return;
     switchWorkspace(workspaceId, { confirmed: true, history: 'none' });
     setView('library');
+    setLibraryTab(tab);
     writeEntry({ workspaceId, path: '', view: 'library' }, how);
     setSidebarOpen(false);
   };
@@ -3063,6 +3081,94 @@ export function CmsApp() {
   };
   const openTasksRef = useRef(openTasks);
   openTasksRef.current = openTasks;
+  /** The workspace's trash as a full-page view. */
+  const openTrash = (how: 'push' | 'none' = 'push') => {
+    if (savingRef.current || uploadingRef.current) return;
+    if (
+      how === 'push' &&
+      dirty &&
+      !window.confirm(
+        '尚有未儲存內容。草稿會保留在此裝置，之後開啟此頁可還原。確定開啟垃圾桶？'
+      )
+    )
+      return;
+    switchWorkspace(workspaceId, { confirmed: true, history: 'none' });
+    setView('trash');
+    writeEntry({ workspaceId, path: '', view: 'trash' }, how);
+    setSidebarOpen(false);
+  };
+  const openTrashRef = useRef(openTrash);
+  openTrashRef.current = openTrash;
+  /** Pages trashed together with `page` (its sub-pages at the time). */
+  const trashedWith = (page: PostSummary) =>
+    allPosts.filter((item) => item.frontmatter?.deletedWith === page.id).length;
+  const restorePage = async (page: PostSummary) => {
+    try {
+      const { post } = await fetchJson<{ post: PostDetail }>(
+        '/api/workspace/restore',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: page.path, revision: page.revision }),
+        }
+      );
+      if (page.path === selectedPath) {
+        revisionRef.current = post.revision;
+        loadForm(post);
+      }
+      const count = trashedWith(page);
+      await loadPosts();
+      setStatus(
+        `已還原「${page.title || '未命名筆記'}」${count ? `與 ${count} 個子頁面` : ''}`
+      );
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+  const purgePage = async (page: PostSummary) => {
+    const count = trashedWith(page);
+    if (
+      !window.confirm(
+        `永久刪除「${page.title || '未命名筆記'}」${count ? `與 ${count} 個子頁面` : ''}？\n\nMDX 檔案會被刪除，無法從垃圾桶還原（Git 歷史仍保留先前提交的版本）。`
+      )
+    )
+      return;
+    try {
+      await fetchJson('/api/workspace/purge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: page.path, revision: page.revision }),
+      });
+      await loadPosts();
+      // The open page no longer exists; show the trash it was in.
+      if (page.path === selectedPath) openTrash();
+      setStatus(`已永久刪除「${page.title || '未命名筆記'}」`);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+  const emptyTrash = async (count: number) => {
+    if (
+      !window.confirm(
+        `永久刪除垃圾桶中的 ${count} 個頁面？\n\nMDX 檔案會被刪除，無法還原（Git 歷史仍保留先前提交的版本）。`
+      )
+    )
+      return;
+    try {
+      const { purged } = await fetchJson<{ purged: number }>(
+        '/api/workspace/trash/empty',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ workspaceId }),
+        }
+      );
+      await loadPosts();
+      setStatus(`已永久刪除 ${purged} 個頁面`);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
   /** A chat also replaces the note area, like Notion AI's full-page chat. */
   const openChat = (id: string, how: 'push' | 'none' = 'push') => {
     if (savingRef.current || uploadingRef.current) return;
@@ -3082,24 +3188,16 @@ export function CmsApp() {
   };
   const openChatRef = useRef(openChat);
   openChatRef.current = openChat;
-  const newChat = async () => {
-    try {
-      const data = await fetchJson<{ chat: { id: string } }>(
-        '/api/workspace/chats',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: '{}',
-        }
-      );
-      await loadChats();
-      openChat(data.chat.id);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
-  };
+  /** Opens an empty chat; its file is written with the first message. */
+  const newChat = async () => openChat(NEW_CHAT);
   const deleteChat = async (id: string) => {
-    if (!window.confirm('刪除這個對話？檔案會移到 workspace/chats/.deleted/。'))
+    const title =
+      chats.find((chat) => chat.id === id)?.title.trim() || '未命名對話';
+    if (
+      !window.confirm(
+        `刪除對話「${title}」？檔案會移到 workspace/chats/.deleted/，需要時可以從那裡找回。`
+      )
+    )
       return;
     try {
       await fetchJson('/api/workspace/chat/delete', {
@@ -3108,7 +3206,8 @@ export function CmsApp() {
         body: JSON.stringify({ id }),
       });
       await loadChats();
-      if (view === 'chat' && chatId === id) openLibrary();
+      if (view === 'chat' && chatId === id) openChat(NEW_CHAT);
+      setStatus(`已刪除對話「${title}」`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -3362,13 +3461,44 @@ export function CmsApp() {
             workspaceId: target,
           })
       ),
-    onTrash: (pages: PostSummary[]) =>
-      eachPage(pages, (page) =>
-        postJson('trash', { path: page.path, revision: page.revision })
-      ),
+    onTrash: (pages: PostSummary[]) => {
+      // A sub-page goes to the trash with its selected parent.
+      const chosen = new Set(pages.map((page) => page.id));
+      const under = (page: PostSummary) => {
+        const seen = new Set<string>();
+        for (
+          let parent: string | undefined = page.parentId;
+          parent && !seen.has(parent);
+          parent = allPosts.find((item) => item.id === parent)?.parentId
+        ) {
+          if (chosen.has(parent)) return true;
+          seen.add(parent);
+        }
+        return false;
+      };
+      return eachPage(
+        pages.filter((page) => !under(page)),
+        (page) =>
+          postJson('trash', { path: page.path, revision: page.revision })
+      );
+    },
   };
   const pageByPath = (path: string) =>
     allPosts.find((post) => post.path === path);
+  /** Live pages below `page`, at any depth. */
+  const descendantsOf = (page: PostSummary) => {
+    const found: PostSummary[] = [];
+    const queue = [page.id];
+    while (queue.length) {
+      const id = queue.shift();
+      for (const item of allPosts)
+        if (item.parentId === id && !item.deletedAt && !found.includes(item)) {
+          found.push(item);
+          queue.push(item.id);
+        }
+    }
+    return found;
+  };
   const pageActions = {
     onNewChild: (path: string) => {
       const parent = pageByPath(path);
@@ -3418,8 +3548,13 @@ export function CmsApp() {
         setError('請等這一頁儲存完成，再移到垃圾桶。');
         return;
       }
+      const below = descendantsOf(page).length;
       if (
-        !window.confirm(`將「${page.title}」移到垃圾桶？之後可從垃圾桶還原。`)
+        !window.confirm(
+          below
+            ? `將「${page.title}」和底下 ${below} 個子頁面移到垃圾桶？之後可從垃圾桶一起還原。`
+            : `將「${page.title}」移到垃圾桶？之後可從垃圾桶還原。`
+        )
       )
         return;
       await fetchJson<{ post: PostDetail }>('/api/workspace/trash', {
@@ -3428,9 +3563,14 @@ export function CmsApp() {
         body: JSON.stringify({ path, revision: page.revision }),
       });
       await loadPosts();
-      if (path === selectedPath)
+      if (
+        path === selectedPath ||
+        descendantsOf(page).some((item) => item.path === selectedPath)
+      )
         switchWorkspace(workspaceId, { confirmed: true });
-      setStatus(`已將「${page.title}」移到垃圾桶`);
+      setStatus(
+        `已將「${page.title}」${below ? `與 ${below} 個子頁面` : ''}移到垃圾桶`
+      );
     },
   };
 
@@ -4690,9 +4830,20 @@ export function CmsApp() {
               onPick={(day) => void openDaily(day)}
             />
           )}
-          {showInSidebar('chats') && chats.length > 0 && (
+          {showInSidebar('chats') && visibleChats.length > 0 && (
             <ul className="cms-sidebar-chats" aria-label="最近的 AI 對話">
-              {chats.slice(0, 5).map((chat) => (
+              <li className="cms-sidebar-chats-heading">
+                <span>AI 對話</span>
+                {visibleChats.length > 5 && (
+                  <button
+                    type="button"
+                    onClick={() => openLibrary('push', 'chats')}
+                  >
+                    全部
+                  </button>
+                )}
+              </li>
+              {visibleChats.slice(0, 5).map((chat) => (
                 <li key={chat.id}>
                   <button
                     type="button"
@@ -4735,8 +4886,16 @@ export function CmsApp() {
                 <button
                   key={item}
                   type="button"
-                  className={filter === item ? 'active' : ''}
-                  onClick={() => setFilter(item)}
+                  className={
+                    (item === 'trash' ? view === 'trash' : filter === item)
+                      ? 'active'
+                      : ''
+                  }
+                  onClick={() => {
+                    // The trash is its own page, not a filter of the tree.
+                    if (item === 'trash') openTrash();
+                    else setFilter(item);
+                  }}
                 >
                   {item === 'favorites' ? (
                     <Star size={16} aria-hidden="true" />
@@ -4909,10 +5068,12 @@ export function CmsApp() {
                 ? '頁面庫'
                 : view === 'tasks'
                   ? '待辦'
-                  : view === 'chat'
-                    ? chats.find((chat) => chat.id === chatId)?.title ||
-                      'AI 對話'
-                    : '首頁')}
+                  : view === 'trash'
+                    ? '垃圾桶'
+                    : view === 'chat'
+                      ? chats.find((chat) => chat.id === chatId)?.title ||
+                        'AI 對話'
+                      : '首頁')}
           </span>
           {activeRef.current && (
             <DocumentOutline
@@ -5129,9 +5290,21 @@ export function CmsApp() {
               })
             }
             onOpen={(path) => void selectPost(path)}
-            chats={chats}
+            chats={visibleChats}
             onOpenChat={(id) => openChat(id)}
+            onDeleteChat={(id) => void deleteChat(id)}
+            initialTab={libraryTab}
             {...libraryActions}
+          />
+        )}
+        {view === 'trash' && !activeRef.current && !selectedPath && (
+          <TrashView
+            pages={allPosts.filter((page) => page.workspaceId === workspaceId)}
+            workspaceName={currentWorkspace?.name ?? workspaceId}
+            onOpen={(page) => void selectPost(page.path)}
+            onRestore={restorePage}
+            onPurge={(page) => purgePage(page)}
+            onEmpty={emptyTrash}
           />
         )}
         {view === 'tasks' && !activeRef.current && !selectedPath && (
@@ -5157,6 +5330,15 @@ export function CmsApp() {
             onChanged={() => void loadChats()}
             onPagesChanged={() => void loadPosts()}
             onOpenSettings={() => setServerSettingsOpen(true)}
+            onCreated={(id) => {
+              setChatId(id);
+              writeEntry(
+                { workspaceId, path: '', view: 'chat', chat: id },
+                'replace'
+              );
+              void loadChats();
+            }}
+            onDelete={(id) => void deleteChat(id)}
           />
         )}
         {view === 'notes' && !activeRef.current && !selectedPath && (
@@ -5809,13 +5991,34 @@ export function CmsApp() {
               </button>
             </div>
           </div>
+          {selectedPost?.deletedAt && (
+            <div className="cms-trash-banner" role="status">
+              <span>
+                這一頁在垃圾桶中
+                {trashedWith(selectedPost)
+                  ? `（含 ${trashedWith(selectedPost)} 個子頁面）`
+                  : ''}
+                ，還原後才能編輯。
+              </span>
+              <button
+                type="button"
+                onClick={() => void restorePage(selectedPost)}
+              >
+                <RotateCcw size={14} aria-hidden="true" /> 還原
+              </button>
+              <button
+                type="button"
+                className="danger"
+                onClick={() => void purgePage(selectedPost)}
+              >
+                <Trash2 size={14} aria-hidden="true" /> 永久刪除
+              </button>
+            </div>
+          )}
           <fieldset
             className="cms-document-fieldset"
             disabled={Boolean(selectedPost?.deletedAt)}
           >
-            {selectedPost?.deletedAt && (
-              <p>此頁面位於垃圾桶，還原後才能編輯。</p>
-            )}
             {!form.template &&
               !form.locked &&
               !markdown.trim() &&

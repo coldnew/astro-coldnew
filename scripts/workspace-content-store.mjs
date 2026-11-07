@@ -390,5 +390,6 @@ export function createWorkspaceContentStore(root, flat) {
     move: (payload) => withPage('move', payload),
     trash: (payload) => withPage('trash', payload),
     restore: (payload) => withPage('restore', payload),
+    purge: (payload) => withPage('purge', payload),
   };
 }

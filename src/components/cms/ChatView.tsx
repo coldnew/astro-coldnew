@@ -6,6 +6,7 @@ import {
   RotateCcw,
   Settings,
   Square,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -39,6 +40,9 @@ export type ChatRecord = {
 };
 type Page = { id: string; title: string; icon?: string; deletedAt?: string };
 
+/** A chat not written yet: the file is created with the first message. */
+export const NEW_CHAT = 'new';
+
 const SUGGESTIONS = [
   '整理我最近一週寫的筆記重點',
   '我的筆記裡有哪些還沒完成的待辦？',
@@ -56,8 +60,14 @@ export function ChatView({
   onChanged,
   onPagesChanged,
   onOpenSettings,
+  onCreated,
+  onDelete,
 }: {
+  /** NEW_CHAT until the first message is sent. */
   chatId: string;
+  /** The draft became a saved chat with this id. */
+  onCreated: (id: string) => void;
+  onDelete: (id: string) => void;
   /** Bumped when the chat file changed on disk. */
   version?: number;
   workspaceId: string;
@@ -84,13 +94,30 @@ export function ChatView({
   const sending = Boolean(pending);
 
   const load = useCallback(async () => {
+    if (chatId === NEW_CHAT) {
+      const at = new Date().toISOString();
+      setChat({
+        id: '',
+        title: '',
+        createdAt: at,
+        updatedAt: at,
+        messages: [],
+      });
+      setTitle('');
+      return;
+    }
     const data = await aiRequest<{ chat: ChatRecord }>(
       `chat?id=${encodeURIComponent(chatId)}`
     );
     setChat(data.chat);
     setTitle(data.chat.title);
   }, [chatId]);
+  const chatRef = useRef<ChatRecord | undefined>(undefined);
+  chatRef.current = chat;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load changes exactly when chatId does
   useEffect(() => {
+    // A draft that just became this chat is already on screen.
+    if (chatId !== NEW_CHAT && chatRef.current?.id === chatId) return;
     setChat(undefined);
     setError('');
     setPending('');
@@ -124,11 +151,24 @@ export function ChatView({
     setError('');
     setPending(retry ? '…' : value);
     if (!retry) setText('');
+    let id = chat.id;
+    // Reported once the send settles, so the URL change does not abort it.
+    let createdId = '';
     try {
+      if (!id) {
+        // The first message creates the chat file.
+        const created = await aiRequest<{ chat: ChatRecord }>('chats', {
+          title: title.trim(),
+        });
+        id = created.chat.id;
+        setChat(created.chat);
+        chatRef.current = created.chat;
+        createdId = id;
+      }
       const data = await aiRequest<{ chat: ChatRecord }>(
         'chat/send',
         {
-          id: chat.id,
+          id,
           text: value,
           retry,
           scope: scope === 'workspace' ? workspaceId : '',
@@ -149,12 +189,14 @@ export function ChatView({
       abort.current = null;
       setPending('');
       input.current?.focus();
+      if (createdId) onCreated(createdId);
     }
   };
   const stop = () => abort.current?.abort();
 
   const rename = async () => {
-    if (!chat || title.trim() === chat.title) return;
+    // A draft keeps its title until the first message creates the file.
+    if (!chat?.id || title.trim() === chat.title) return;
     try {
       const data = await aiRequest<{ chat: ChatRecord }>('chat/rename', {
         id: chat.id,
@@ -219,6 +261,17 @@ export function ChatView({
           <option value="all">全部工作區</option>
           <option value="workspace">只搜尋「{workspaceName}」</option>
         </select>
+        {chat?.id && (
+          <button
+            type="button"
+            className="cms-chat-delete"
+            aria-label="刪除對話"
+            title="刪除對話"
+            onClick={() => onDelete(chat.id)}
+          >
+            <Trash2 size={16} aria-hidden="true" />
+          </button>
+        )}
       </header>
       {aiReady && !aiReady.ready && (
         <p className="cms-chat-notice" role="status">

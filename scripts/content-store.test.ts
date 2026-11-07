@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -105,6 +106,47 @@ test('trash preserves body and restore stays private', async () => {
   expect(restored.frontmatter.published).toBe(false);
   expect(restored.id).toBe(post.id);
   expect(restored.markdown).toContain('keep me');
+});
+
+test('a page goes to the trash with its sub-pages and comes back with them', async () => {
+  const { root, store } = await setup();
+  const page = (name: string, parentId?: string) =>
+    store.save({
+      path: `${name}.mdx`,
+      frontmatter: { title: name, ...(parentId ? { parentId } : {}) },
+      markdown: name,
+    });
+  const top = await page('top');
+  const child = await page('child', top.id);
+  const grand = await page('grand', child.id);
+  const other = await page('other', top.id);
+  // Trashed on its own earlier: stays in the trash when top is restored.
+  await store.trash(await store.read(other.path));
+  const trashed = await store.trash(await store.read(top.path));
+  expect(trashed.trashed.sort()).toEqual([top.id, child.id, grand.id].sort());
+  const byPath = async (name: string) => store.read(`${name}.mdx`);
+  expect((await byPath('grand')).frontmatter).toMatchObject({
+    deletedWith: top.id,
+    parentId: child.id,
+  });
+  await store.restore(await byPath('top'));
+  for (const name of ['top', 'child', 'grand'])
+    expect((await byPath(name)).frontmatter.deletedAt).toBeUndefined();
+  expect((await byPath('grand')).frontmatter.deletedWith).toBeUndefined();
+  expect((await byPath('other')).frontmatter.deletedAt).toBeTruthy();
+
+  // Permanent deletion only from the trash, and with the trashed sub-pages.
+  await expect(store.purge(await byPath('top'))).rejects.toMatchObject({
+    status: 400,
+  });
+  await store.trash(await byPath('top'));
+  expect(await store.purge(await byPath('top'))).toHaveLength(3);
+  expect(readdirSync(root).filter((f) => f.endsWith('.mdx'))).toEqual([
+    'other.mdx',
+  ]);
+  // Its parent is gone: restoring brings it back at the top level.
+  const back = await store.restore(await byPath('other'));
+  expect(back.frontmatter.parentId).toBeUndefined();
 });
 
 test('moves only one file while preserving content, identity and exact sibling order', async () => {

@@ -348,29 +348,100 @@ export function createContentStore(root, { workspaceLayout } = {}) {
       markdown: post.markdown,
     });
   }
-  async function trash(payload, restore = false) {
+  /** Every page below `id` (children, grandchildren…), parents first. */
+  function descendants(pages, id) {
+    const found = [];
+    const seen = new Set([id]);
+    for (let at = 0, parents = [id]; at < parents.length; at++)
+      for (const page of pages)
+        if (page.parentId === parents[at] && !seen.has(page.id)) {
+          seen.add(page.id);
+          found.push(page);
+          parents.push(page.id);
+        }
+    return found;
+  }
+  /**
+   * Moves a page and the pages below it to the trash, like Notion. The
+   * sub-pages are marked `deletedWith` so restoring the page brings them
+   * back together; they keep their place under it. Returns the page with
+   * `trashed`: the ids of every page moved.
+   */
+  async function trash(payload) {
     const post = await read(payload.path);
     if (payload.revision !== post.revision)
-      throw new ContentError('Document changed on disk.', 409);
+      throw new ContentError('這一頁已在別處變更，請重新整理後再試。', 409);
+    if (post.frontmatter.deletedAt) return { ...post, trashed: [] };
+    const at = new Date().toISOString();
+    const below = descendants(await list(), post.id).filter(
+      (page) => !page.deletedAt
+    );
+    // Deepest first: a page is only saved while its parent still exists.
+    for (const page of [...below].reverse())
+      await saveInternal({
+        path: page.path,
+        revision: page.revision,
+        markdown: page.markdown,
+        frontmatter: { deletedAt: at, deletedWith: post.id, published: false },
+      });
+    const saved = await saveInternal({
+      path: post.path,
+      revision: post.revision,
+      markdown: post.markdown,
+      frontmatter: { deletedAt: at, deletedWith: null, published: false },
+    });
+    return { ...saved, trashed: [post.id, ...below.map((page) => page.id)] };
+  }
+  /** Restores a page and the sub-pages that were trashed with it. */
+  async function restore(payload) {
+    const post = await read(payload.path);
+    if (payload.revision !== post.revision)
+      throw new ContentError('這一頁已在別處變更，請重新整理後再試。', 409);
     const pages = await list();
-    if (
-      !restore &&
-      pages.some((page) => !page.deletedAt && page.parentId === post.id)
-    )
-      throw new ContentError('Move child pages before deleting this page');
     const parentExists = pages.some(
       (page) => page.id === post.frontmatter.parentId && !page.deletedAt
     );
-    return saveInternal({
+    const saved = await saveInternal({
       path: post.path,
       revision: post.revision,
       markdown: post.markdown,
       frontmatter: {
-        deletedAt: restore ? null : new Date().toISOString(),
-        published: false,
+        deletedAt: null,
+        deletedWith: null,
+        // A page whose parent is gone comes back at the top level.
         parentId: parentExists ? post.frontmatter.parentId : null,
       },
     });
+    // Parents first, for the same reason.
+    for (const page of descendants(pages, post.id))
+      if (page.deletedAt && page.frontmatter.deletedWith === post.id)
+        await saveInternal({
+          path: page.path,
+          revision: page.revision,
+          markdown: page.markdown,
+          frontmatter: { deletedAt: null, deletedWith: null },
+        });
+    return saved;
+  }
+  /**
+   * Deletes a trashed page's file for good, with the sub-pages trashed
+   * together with it. Git history keeps earlier versions; attachments stay.
+   */
+  async function purge(payload) {
+    const post = await read(payload.path);
+    if (payload.revision !== post.revision)
+      throw new ContentError('這一頁已在別處變更，請重新整理後再試。', 409);
+    if (!post.frontmatter.deletedAt)
+      throw new ContentError('只能永久刪除垃圾桶裡的頁面', 400);
+    const pages = await list();
+    const files = [
+      post,
+      ...pages.filter(
+        (page) => page.deletedAt && page.frontmatter.deletedWith === post.id
+      ),
+    ];
+    for (const page of files) await unlink(await resolve(page.path));
+    return files.map((page) => page.id);
   }
   async function transfer(payload) {
     const post = await read(payload.path);
@@ -414,6 +485,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
         return created;
       }),
     trash: (payload) => serial(() => trash(payload)),
-    restore: (payload) => serial(() => trash(payload, true)),
+    restore: (payload) => serial(() => restore(payload)),
+    purge: (payload) => serial(() => purge(payload)),
   };
 }

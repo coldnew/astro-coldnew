@@ -9,7 +9,7 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   LIBRARY_COLUMNS,
   type LibraryColumn,
@@ -89,6 +89,8 @@ export function Library<T extends LibraryPage>({
   sidebarSections,
   onOpen,
   onOpenChat,
+  onDeleteChat,
+  initialTab,
   onFavorite,
   onMove,
   onIcon,
@@ -102,6 +104,9 @@ export function Library<T extends LibraryPage>({
   sidebarSections: SidebarSection[];
   onOpen: (path: string) => void;
   onOpenChat?: (id: string) => void;
+  onDeleteChat?: (id: string) => void;
+  /** Open on this tab (e.g. from the sidebar's chat list). */
+  initialTab?: LibraryQuery['tab'];
   onFavorite: (pages: T[], favorite: boolean) => Promise<void>;
   onMove: (pages: T[], workspaceId: string) => Promise<void>;
   onIcon: (pages: T[], icon: string) => Promise<void>;
@@ -128,6 +133,10 @@ export function Library<T extends LibraryPage>({
     save({ query: { ...query, ...patch }, columns });
     setSelected(new Set());
   };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when asked for a tab
+  useEffect(() => {
+    if (initialTab && initialTab !== query.tab) setQuery({ tab: initialTab });
+  }, [initialTab]);
   const rows = useMemo(
     () => libraryRows(pages, visited, query),
     [pages, visited, query]
@@ -297,6 +306,17 @@ export function Library<T extends LibraryPage>({
                 <span>{chat.title || '未命名對話'}</span>
                 <small>{when(chat.updatedAt)}</small>
               </button>
+              {onDeleteChat && (
+                <button
+                  type="button"
+                  className="cms-library-chat-delete"
+                  aria-label={`刪除對話 ${chat.title || '未命名對話'}`}
+                  title="刪除對話"
+                  onClick={() => onDeleteChat(chat.id)}
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                </button>
+              )}
             </li>
           ))}
         </ul>

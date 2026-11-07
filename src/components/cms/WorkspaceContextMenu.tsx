@@ -218,7 +218,14 @@ export function WorkspaceContextMenu({
     close();
     Promise.resolve()
       .then(action)
-      .catch(() => setError('操作未完成，請使用鍵盤快捷鍵重試。'));
+      // Say what went wrong (e.g. the page changed elsewhere).
+      .catch((reason) =>
+        setError(
+          reason instanceof Error && reason.message
+            ? reason.message.replace(/^\d{3}: /, '')
+            : '操作未完成，請再試一次。'
+        )
+      );
   };
   const replaceControl = (text: string) => {
     const control = menu?.control;

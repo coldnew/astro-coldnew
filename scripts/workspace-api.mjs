@@ -964,7 +964,12 @@ export function createWorkspaceApi({
         return;
       }
       if (url.pathname === '/api/cms/chats' && req.method === 'POST') {
-        sendJson(res, 201, { chat: await chats.create() });
+        const payload = JSON.parse((await getRequestBody(req)) || '{}');
+        sendJson(res, 201, {
+          chat: await chats.create(
+            typeof payload.title === 'string' ? payload.title.trim() : ''
+          ),
+        });
         return;
       }
       if (url.pathname === '/api/cms/chat' && req.method === 'GET') {
@@ -1089,20 +1094,47 @@ export function createWorkspaceApi({
         return;
       }
 
-      if (
-        ['/api/cms/trash', '/api/cms/restore'].includes(url.pathname) &&
-        req.method === 'POST'
-      ) {
+      if (url.pathname === '/api/cms/trash' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
-        const post = url.pathname.endsWith('/restore')
-          ? await store.restore(payload)
-          : await store.trash(payload);
-        if (url.pathname.endsWith('/trash')) {
-          const state = await publications.status(post);
-          if (state.publication)
-            await publications.withdraw(post.id, state.publication.snapshot);
+        const { trashed, ...post } = await store.trash(payload);
+        // Pages in the trash are never public, including the sub-pages.
+        const pages = await store.list();
+        for (const id of trashed) {
+          const page = pages.find((item) => item.id === id);
+          const state = page && (await publications.status(page));
+          if (state?.publication)
+            await publications.withdraw(id, state.publication.snapshot);
         }
-        sendJson(res, 200, { post: detail(post) });
+        sendJson(res, 200, { post: detail(post), trashed: trashed.length });
+        return;
+      }
+      if (url.pathname === '/api/cms/restore' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, { post: detail(await store.restore(payload)) });
+        return;
+      }
+      if (url.pathname === '/api/cms/purge' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, { purged: (await store.purge(payload)).length });
+        return;
+      }
+      if (url.pathname === '/api/cms/trash/empty' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        await workspaces.require(payload.workspaceId);
+        // Each trashed page on its own (not the ones trashed with a parent,
+        // which go with it).
+        const roots = (await store.list()).filter(
+          (page) =>
+            page.deletedAt &&
+            page.workspaceId === payload.workspaceId &&
+            !page.frontmatter.deletedWith
+        );
+        let purged = 0;
+        for (const page of roots)
+          purged += (
+            await store.purge({ path: page.path, revision: page.revision })
+          ).length;
+        sendJson(res, 200, { purged });
         return;
       }
 
