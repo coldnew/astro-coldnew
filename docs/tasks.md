@@ -945,3 +945,42 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] CAT1 移除自動補入的未分類項目，無分類時省略文章分類欄位，列表／導覽／分類統計使用相同規則；既有系列分類繼承保留。
 - [x] CAT2 舊未分類／uncategorized 分類網址轉到分類總覽，保留 query/hash。10 個相關測試與 Chromium 實際文章／分類頁／舊網址驗證通過；本地預覽更新，未重新部署 GitHub。
+
+## AEO／SEO 改善計畫（僅規劃，尚未開始實作）
+
+目標：讓已公開的技術文章更容易被搜尋引擎找到、被答案引擎理解及正確引用；不承諾排名或 AI 引用。AEO 在此指答案引擎最佳化，沿用可索引、可信、可引用的 SEO 基礎。先處理公開輸出的正確性，再改善內容與量測，不以大量新增 schema、關鍵字或 AI 專用檔案代替內容品質。
+
+現況核對（2026-11-07，程式碼層級，非全站完成稽核）：`BaseHead.astro` 已有 canonical、description、Open Graph／Twitter 與 BlogPosting JSON-LD；`article-content.ts` 共用摘要／日期；Astro 已有 sitemap，另有 RSS。未在 `public/robots.txt` 找到檔案，需先確認實際部署行為；缺少 robots.txt 本身不等於禁止索引。文章透過公開快照輸出，既有草稿排除驗證必須保留。
+
+邊界：以下全部是待辦，本次不改 runtime、MDX、公開快照、爬蟲政策或部署。只處理明確發布的 Blog；私人工作區／草稿／垃圾桶／聊天／帳務不能流入摘要、JSON-LD、sitemap、RSS、機器可讀輸出或分析。儲存、公開與部署仍是不同操作。未來每個小步驟獨立 commit，需使用者另行要求才開始。
+
+### P0：公開索引與資料一致性
+
+- [ ] AS01 建立現況基線與 URL 清冊。從 publication manifest 區分文章 canonical、分頁、分類／標籤、舊 alias／系列轉址、404、私人路由；比對建置與正式站 HTTP 狀態、canonical、robots、sitemap、RSS、結構化資料、無 JS HTML。驗收：逐項記錄已有／缺漏／待確認與範例 URL，量測前不把可能問題寫成已知缺陷。
+- [ ] AS02 統一 canonical、轉址與 sitemap。核對大小寫、中文編碼、尾斜線、query/hash、舊 abbrlink／alias、系列合併與「未分類」轉址；sitemap 只列預期可索引且回應 200 的 canonical 頁，不列轉址、404、私人內容。區分 sitemap lastmod 與文章原始日期，只在實質公開內容更新時改時間。驗收：既有公開 URLs 不因 SEO 改名，保留片段／參數；針對 Pages 靜態 HTML／JS 轉址的限制記錄可行選項，不假設可設定伺服器 301。
+- [ ] AS03 設計索引與爬蟲政策矩陣。逐類決定文章、分類／標籤、分頁、站內搜尋、舊轉址與私人服務的 index/noindex／snippet 行為，核對 robots.txt、頁面 meta 與主機能力。搜尋抓取、AI 檢索與模型訓練分開決策，實作前重查各爬蟲官方規則。驗收：不誤擋公開文章／必要 CSS／JS；需讀到 noindex 的 URL 不被 robots 誤擋；私人資料靠不輸出與存取控制保護，不能把 robots 或 noindex 當安全邊界。
+
+### P1：文章語意、可信度與可引用性
+
+- [ ] AS04 補齊 metadata 品質與可選 MDX 欄位設計。稽核 title／description 重複、空值、模板殘留、摘要截斷、分享圖與語言；區分列表 excerpt 與搜尋 description 的需求，核對既有優先順序。設計可選的作者／原始來源／適用軟硬體版本／最後驗證日期等欄位，只有確有用途才增加。驗收：保留未知 frontmatter、Yoopta／MDX round-trip 與公開快照語意，不強制回寫舊文、不把 publish/deploy 時間當成內容更新時間；長度提供建議而非宣稱硬性排名門檻。
+- [ ] AS05 以現有 BlogPosting 為基礎檢查 JSON-LD。評估穩定的 Person／WebSite @id、作者頁 URL、inLanguage、真實日期、圖片與可見分類，以及實際需要的 BreadcrumbList；避免重複實體與不存在的欄位。驗收：資料與可見正文及 canonical 一致，安全跳脫 JSON，通過適用驗證工具；無分類不補假分類，無資料不捏造。FAQ／HowTo 不預設全站加入，也不承諾 rich result，實作時依當時官方支援及文章內容決定。
+- [ ] AS06 設計技術文章的答案導向寫作範本。依文章類型提供可選的「簡短結論、適用環境／版本、前提、步驟、預期結果、限制、參考來源」，概念說明與歷史活動文章不強套教學格式。優先以 3–5 篇有代表性的已公開文章提出修改建議供審閱，再決定擴大。驗收：結論忠於實測，指令有上下文，不產生假 FAQ／隱藏答案／關鍵字堆疊，不自動重寫歷史文章或捏造新日期。
+- [ ] AS07 稽核 MDX 元件的靜態語意。檢查 X 卡、圖片／ImageGrid、iframe／影片、附件／PDF、LinkButtons、程式碼與 MathML：無 JS 時有可讀文字、標題、說明、來源連結及必要替代內容；重要訊息不只藏在 iframe 或圖片。驗收：JS 開／關所得核心正文一致，區塊可被合理引用，標題 id 與錨點穩定，複製程式碼不被 token／行號污染；替代文字由作者確認，不為 AEO 注入不可見文字。
+- [ ] AS08 改善作者／分類入口與內部連結。核對 About 的作者識別、經驗與來源說明，分類頁的真實介紹、章節順序、前後篇與上下文相關連結；評估薄內容標籤頁是否值得索引。驗收：沿用現有分類與系列排序，不重建使用者已否決的「主題」系統、不顯示「未分類」，不用自動堆滿關鍵字的連結或批量 AI 分類文。
+
+### P2：體驗、量測與發布檢查
+
+- [ ] AS09 建立效能及 RWD 基線。抽樣首頁、長文、程式碼／圖片／X 卡密集文章，量測 LCP／INP／CLS，檢查 hydration 成本、字型、圖片尺寸／lazy loading 與嵌入內容。驗收：先記錄瓶頸與改善預算，再選有證據的改動；區分 Lighthouse 實驗室結果與真實使用者資料，沒有足夠樣本時不宣稱 Core Web Vitals 已通過。
+- [ ] AS10 規劃搜尋與 AI 引用量測。確認既有 Search Console／Bing Webmaster Tools 權限、sitemap 提交與索引基線；有權限且另獲授權後才設定帳號或送出資料。記錄搜尋曝光／點擊、索引與 canonical 異常，以及平台有提供時的 AI 引用與來源頁；建立少量固定問題作可重複人工觀察。驗收：區分平台範圍、點擊與引用，記錄日期／查詢／來源，不把單次 AI 回答或沒有 referrer 當作可靠歸因，不新增追蹤器或付費服務作為預設前提。
+- [ ] AS11 設計 SEO／AEO 發布回歸檢查。先重用 verify:release、verify:reading、verify:legacy-urls、verify:public-drafts，再補 metadata／JSON-LD／canonical／sitemap 的一致性，以及無 JS 正文與關鍵內部連結檢查。驗收：真實發布錯誤阻擋建置；內容寫作建議只提示。代表案例涵蓋無分類、缺更新日期、長 code、特殊 URL、舊轉址與草稿；同時核對生成檔與正式站，避免只測試 helper 而漏掉壓縮／部署問題。
+- [ ] AS12 評估可選機器可讀輸出，再決定是否值得導入。比較既有 HTML／RSS／sitemap 是否已滿足需求；`llms.txt` 或公開 Markdown endpoint 視為低優先實驗，記錄目標使用者、官方支援證據、維護成本與成效量測，不能當成 AI 索引必備。驗收：若採用，只從 active 公開快照產生並連回 canonical；不輸出私人路徑、草稿、附件機密或可執行 MDX；撤稿／修改同步且不建立另一份內容真相。
+
+建議順序：AS01 → AS02／AS03 → AS04／AS05 → AS06／AS07／AS08；AS09／AS10 在基線確認後進行，AS11 隨實作逐項擴充，AS12 最後視證據決定。完成後另行安排一次發布，不隨文件儲存自動上線。
+
+規劃參考（2026-11-07 查閱，開始實作前需重查）：
+
+- [Google：AI features 與網站](https://developers.google.com/search/docs/appearance/ai-features)：SEO 基礎同樣適用，沒有額外必備的 AI schema／檔案。
+- [Google：Article 結構化資料](https://developers.google.com/search/docs/appearance/structured-data/article)：核對文章作者、日期、圖片等真實資訊。
+- [Google：canonical 與重複網址](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls)：規劃一致的 canonical 訊號。
+- [Bing Webmaster Guidelines](https://www.bing.com/webmasters/help/webmaster-guidelines-30fba23a)：搜尋與 AI 可見性的內容品質／可發現性原則。
+- [Bing：AI Performance](https://www.bing.com/webmasters/help/ai-performance-9f8e7d6c)：可用於其支援範圍的引用量測，不代表所有 AI 平台。
