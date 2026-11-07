@@ -2283,3 +2283,12 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-unlinked-row { display: flex; align-items: flex-start; gap: 6px; }
 .cms-unlinked-row > button:first-child { flex: 1; min-width: 0; }
 .cms-backlinks .cms-unlinked-link { flex: 0 0 auto; padding: 2px 10px; border: 1px solid var(--cms-border-strong); border-radius: 5px; background: var(--cms-bg); color: var(--cms-accent); font-size: 12px; cursor: pointer; }
+
+/* Side peek: a linked page beside the current one (⌥-click). */
+.cms-side-peek { position: fixed; z-index: 60; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column; width: min(520px, 46vw); border-left: 1px solid var(--cms-border); background: var(--cms-bg); box-shadow: -8px 0 24px var(--cms-c-00000014); }
+.cms-side-peek header { display: flex; align-items: center; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--cms-border); }
+.cms-side-peek header strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.cms-side-peek header :is(button, a) { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 5px; background: transparent; color: var(--cms-text-muted); cursor: pointer; }
+.cms-side-peek header :is(button, a):hover { background: var(--cms-hover); color: var(--cms-text); }
+.cms-side-peek iframe { flex: 1; width: 100%; border: 0; }
+@media (max-width: 760px) { .cms-side-peek { width: 100vw; } }

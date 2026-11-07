@@ -45,7 +45,7 @@ import { BackgroundMark, ColorMark } from './color-marks';
 import { COMPONENTS, componentByBlock } from './component-registry';
 import { DateMention } from './DateMentionPlugin';
 import { DocumentOutline } from './DocumentOutline';
-import { EditableLink } from './EditableLink';
+import { EditableLink, PAGE_LINK_EVENT } from './EditableLink';
 import { EDIT_LINK_EVENT, EditorContextMenu } from './EditorContextMenu';
 import {
   beginEditorTextDrag,
@@ -113,6 +113,7 @@ import { QuickCapture } from './QuickCapture';
 import { QuickSwitcher } from './QuickSwitcher';
 import { breadcrumb, searchPages } from './quick-search';
 import { ServerSettings } from './ServerSettings';
+import { SidePeek } from './SidePeek';
 import type { SourceEditorHandle } from './source-editor';
 import { TasksView } from './TasksView';
 import { TemplateValue } from './TemplateValuePlugin';
@@ -1314,6 +1315,8 @@ export function CmsApp() {
   const [chatId, setChatId] = useState('');
   const [chatVersion, setChatVersion] = useState(0);
   const [captureOpen, setCaptureOpen] = useState(false);
+  /** Page shown in the side peek, by ID. */
+  const [peekId, setPeekId] = useState('');
   const [calendarMonth, setCalendarMonth] = useState(() =>
     dayString(new Date()).slice(0, 7)
   );
@@ -2911,6 +2914,20 @@ export function CmsApp() {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
+  const pageLinkRef = useRef<(id: string, peek: boolean) => void>(() => {});
+  pageLinkRef.current = (id, peek) => {
+    if (peek) setPeekId(id);
+    else openPageById(id);
+  };
+  useEffect(() => {
+    const onLink = (event: Event) => {
+      const { id, peek } = (event as CustomEvent<{ id: string; peek: boolean }>)
+        .detail;
+      pageLinkRef.current(id, peek);
+    };
+    window.addEventListener(PAGE_LINK_EVENT, onLink);
+    return () => window.removeEventListener(PAGE_LINK_EVENT, onLink);
+  }, []);
   const openDailyRef = useRef(openDaily);
   openDailyRef.current = openDaily;
   const openPageById = (id: string) => {
@@ -4307,6 +4324,24 @@ export function CmsApp() {
       </aside>
 
       <main className="cms-main">
+        {peekId &&
+          (() => {
+            const peek = allPosts.find((post) => post.id === peekId);
+            return peek ? (
+              <SidePeek
+                page={peek}
+                appUrl={notesUrl({
+                  workspaceId: peek.workspaceId,
+                  path: peek.path,
+                })}
+                onOpen={() => {
+                  setPeekId('');
+                  void selectPost(peek.path);
+                }}
+                onClose={() => setPeekId('')}
+              />
+            ) : null;
+          })()}
         {captureOpen && (
           <QuickCapture
             onClose={() => setCaptureOpen(false)}
