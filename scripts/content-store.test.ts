@@ -164,3 +164,24 @@ test('moves only one file while preserving content, identity and exact sibling o
     })
   ).rejects.toMatchObject({ status: 409 });
 });
+
+test('listing reuses unchanged files but always sees edits on disk', async () => {
+  const { root, store } = await setup();
+  await writeFile(path.join(root, 'a.mdx'), '---\ntitle: A\n---\nOne\n');
+  await writeFile(path.join(root, 'b.mdx'), '---\ntitle: B\n---\nTwo\n');
+  const first = await store.list();
+  expect(first.map((page) => page.title).sort()).toEqual(['A', 'B']);
+  // Callers get copies; changing one never leaks into the next listing.
+  first[0].title = 'mutated';
+  expect((await store.list()).map((page) => page.title).sort()).toEqual([
+    'A',
+    'B',
+  ]);
+  // Same size, written outside the app: still picked up.
+  await writeFile(path.join(root, 'a.mdx'), '---\ntitle: C\n---\nOne\n');
+  await rm(path.join(root, 'b.mdx'));
+  const next = await store.list();
+  expect(next.map((page) => [page.title, page.markdown])).toEqual([
+    ['C', 'One\n'],
+  ]);
+});

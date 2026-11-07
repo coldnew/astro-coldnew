@@ -118,9 +118,16 @@ export function createContentStore(root, { workspaceLayout } = {}) {
       previewUrl: `/blog/${routeId.toLowerCase()}/`,
     };
   }
+  /**
+   * Parsed summaries keyed by path and file identity (mtime, ctime, size,
+   * inode), so listing re-reads only files that changed. Disk stays the
+   * source: any edit, including one made outside the app, changes the key.
+   */
+  const listCache = new Map();
   async function list() {
     root = await realpath(root);
     const posts = [];
+    const seen = new Set();
     async function walk(dir, prefix = '') {
       for (const entry of await readdir(dir, { withFileTypes: true })) {
         if (entry.name.startsWith('.')) continue;
@@ -128,9 +135,17 @@ export function createContentStore(root, { workspaceLayout } = {}) {
         if (entry.isDirectory())
           await walk(path.join(dir, entry.name), `${value}/`);
         else if (entry.isFile() && /\.mdx?$/.test(value)) {
+          const info = await stat(path.join(root, value));
+          const key = `${info.mtimeMs}:${info.ctimeMs}:${info.size}:${info.ino}`;
+          seen.add(value);
+          const cached = listCache.get(value);
+          if (cached?.key === key) {
+            posts.push({ ...cached.post });
+            continue;
+          }
           const post = await read(value);
           const data = post.frontmatter;
-          posts.push({
+          const summary = {
             ...post,
             favorite: data.favorite === true,
             title: data.title || post.routeId,
@@ -147,14 +162,16 @@ export function createContentStore(root, { workspaceLayout } = {}) {
             // Private page decoration; never exported to the public blog.
             icon: typeof data.icon === 'string' ? data.icon : '',
             cover: typeof data.cover === 'string' ? data.cover : '',
-            modifiedAt: (
-              await stat(path.join(root, value))
-            ).mtime.toISOString(),
-          });
+            modifiedAt: info.mtime.toISOString(),
+          };
+          listCache.set(value, { key, post: summary });
+          posts.push({ ...summary });
         }
       }
     }
     await walk(root);
+    for (const value of listCache.keys())
+      if (!seen.has(value)) listCache.delete(value);
     return posts;
   }
   async function saveInternal(payload, transferring = false) {
