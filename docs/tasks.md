@@ -770,7 +770,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 197 監看 pages／chats／workspaces.json，以 SSE 推送；列表自動更新，開啟中且未修改的頁面自動重載，有未儲存修改時進入衝突流程。
 - [x] 198 伺服器端衍生索引（頁面、屬性、連結、標題錨點、待辦、日期提及），增量更新、可重建；提供查詢 API。
 - [x] 199 元件 registry：比對規則、props schema、編輯器、序列化、Blog 渲染、`/` 選單、AI 說明、附件擷取；先用 Callout 試行。
-- [ ] 200 cms.css 改為主題 tokens，支援深色模式（跟隨系統／手動），截圖驗收所有主要畫面。
+- [x] 200 cms.css 改為主題 tokens，支援深色模式（跟隨系統／手動），截圖驗收所有主要畫面。
 
 ### 階段 1：寫作手感
 - [ ] 201 文字顏色／背景色／底線：`<Mark color|bg>` 固定色名、`<u>`；右鍵與浮動工具列可設定，Blog 渲染。
@@ -868,3 +868,4 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] L3 核對全部舊分類系列、文章數與前後篇、RWD 及草稿排除，重建預覽並逐步 commit。
 
 - L1–L3: Read CATEGORIES directly from every original Org file and mapped all 16 original category groups, including singleton groups, to explicit series definitions. Added series/order/label to 43 MDX notes; existing explicit assignments and chapter order are preserved. Updated only already-public snapshots; total remains 141 and four drafts remain excluded. Visible series now total 17 including the existing Coding Agent series. Category pages link to all matching series. Verified every source mapping, series page, chapter adjacency, category link, mobile/desktop rendering, idempotent migration/publication, 352 tests, Astro check, lint and full verify:release. Live 4325 series pages for Ultra96/ZYBO/webOS/DE2-115 return 200. See docs/migrations/legacy-series.md and its source/changes JSON.
+- 200：以一次性遷移把 cms.css、finance.css、reading.css、video-embed.css 的 214 個顏色字面值改成 token（`--cms-*`、`--fin-*`、`--read-*`、`--video-*`）：淺色值就是原本的設計（淺色畫面不變），深色值依規則推導——中性色把亮度翻到 Notion 式深色範圍（頁面 #191919、文字約 #d2d2cf，文字用的中灰至少 L 0.52）、淡色底改為同色相的深色底、強調色提高亮度、黑色陰影加深、帶色半透明（focus ring）保留色相；原本已手調的 `.dark` 規則（reading.css 的 callout）保持原值。常用色有語意名稱（text、text-muted、border、accent、danger…）。`theme-tokens.test.ts` 確保這些檔案除了 token 區塊外沒有顏色字面值、每個 token 都有淺／深兩值。外觀選項「跟隨系統／淺色／深色」放在側欄、存在此瀏覽器；`<html class="dark" data-theme>` 由 head 內的小段 script 在首次繪製前設定（notes/index.html 與開發用 HTML 共用 `THEME_BOOT_SCRIPT`，有測試確保一致），跟隨系統時即時反應系統切換。編輯器主題（shadcn 變數）、Blog 共用的 reading.css 與 Yoopta 行內程式碼底色都改為跟隨；編輯器的語法上色改為一次產生 github-light／github-dark 兩組顏色。Blog 本身沒有 `.dark`，不受影響（建置與 reading／layout 驗證通過）。驗收：token 守門、主題解析與開機 script 單元測試，353 個單元測試通過；新增 verify:theme 並接入 verify:notes，Chromium／Firefox 以深色系統設定驗證首次繪製即為深色、筆記（含 callout、待辦、表格、程式碼、目錄、切換清單）／`/` 選單／頁面庫／AI 對話／390px 所有可見文字對比 ≥ 3:1（含語法上色層）、手動淺色優先於系統且重新整理後保留、切回跟隨系統後隨系統即時變化；已逐張檢視截圖。財務、影片（雙瀏覽器）、X 卡排版、圖片排版、頁面庫、對話、AI 狀態、CMS 淺色回歸通過。另修正：未命名對話在側欄顯示為「新對話」與按鈕同名，改為「未命名對話」。
