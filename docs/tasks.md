@@ -1209,7 +1209,7 @@ AU 修正交付記錄：實作沿用 MDX／既有 IndexedDB 草稿與發布服�
 
 2026-11-08：設計見 [annotations-v2.md](./annotations-v2.md)，可操作原型見 [annotations-v2.html](./prototypes/annotations-v2.html)。Notion／Google Docs／Hypothesis 的共同方向是從原文開始、保留引用、能回到原處；目前 AU 已修正表單機制問題，仍未交付這種情境批注。以下為新一輪正式實作待辦，全部未完成；本次只提交研究／設計／原型，不替換 runtime 或真人資料。單人、MDX 主儲存與選擇性靜態發布維持不變。
 
-- [ ] CA01 定義批注 v2 與相容讀取。驗收：穩定 annotation ID、page/text target、open/resolved 與 export 各自獨立，未知屬性／無法解析紀錄保留；舊 annotations 當整頁備忘顯示，不強制遷移或自動重發。明定 composer 草稿與正式 MDX 紀錄的邊界，空白／取消零永久寫入。
+- [x] CA01 定義批注 v2 與相容讀取。驗收：穩定 annotation ID、page/text target、open/resolved 與 export 各自獨立，未知屬性／無法解析紀錄保留；舊 annotations 當整頁備忘顯示，不強制遷移或自動重發。明定 composer 草稿與正式 MDX 紀錄的邊界，空白／取消零永久寫入。
 - [ ] CA02 先做 MDX ↔ editor 文字投影與定位 spike。驗收：單段段落／標題、行內 mark／連結、換行／跳脫、中文／emoji、重複引句、同範圍多則與交疊選取有可重現映射；定義位置單位與正規化，exact＋prefix/suffix＋來源 hash 支援唯一定位。證明 Yoopta 隨機 ID 不當永久鍵；不支持的 MDX／跨區塊須明示，不能猜第一個相似文字。（先於正式 UI 擴充；依賴 CA01）
 - [ ] CA03 交付最小選字批注流程。驗收：選字工具列、右鍵與確認不衝突的 Cmd/Ctrl+Shift+M；composer 顯示引用、儲存／取消，選取不因開面板丟失；沿用單份頁面儲存佇列、revision 與私人草稿保護。正文解析失敗或衝突時不旁路覆寫，按儲存不先假稱已落盤；重載後能找回原文。（依賴 CA02）
 - [ ] CA04 將常態表單改為閱讀卡片與雙向定位。驗收：已存卡片平常沒有 textarea，點編輯才出現；引用→原文、原文標記→卡片與鍵盤操作一致。新增整頁備忘是獨立明確入口；依正文位置閱讀並保持選中／捲動，不因保存任意重排，不用批注編號取代上下文。（依賴 CA03）
@@ -1221,3 +1221,5 @@ AU 修正交付記錄：實作沿用 MDX／既有 IndexedDB 草稿與發布服�
 - [ ] CA10 用真實操作驗收再取代舊入口。驗收：一個代表長文案例完成選字新增（選字後至儲存不超過三個主要操作）、一次點擊回原文、完成後找回、重載與外部改寫修復、批次公開選擇及無 JS 靜態閱讀；Chromium／Firefox、390px／實體手機與讀屏分別記錄，不以原型代稱。擴充既有隔離 fixture 與 verify:annotations，先交付單段閉環，再分批開跨區塊／程式碼／元件目標；每小步 Conventional Commit，不自動部署。（依賴 CA03–CA09）
 
 本次原型驗證：Chromium 1440×1000／390×844，選字新增、閱讀卡片無 textarea、完成／重新開啟、模擬引句失效／重新連結、失效選擇阻擋預覽、集中公開選擇與私人排除、整頁 composer 取消零新增、手機關閉鈕可見且無水平溢出。僅記憶體示意，未接正式編輯器、伺服器、MDX 或靜態建置。
+
+- CA01：新增 annotations 相容讀取／建立／局部修訂模型；舊筆記視為整頁備忘，不動原始未知欄位與公開選項；新批注拒絕空白、預設私人，resolve/reopen 不更動 export。未來版本／未知目標／重複 ID 保留但不猜測覆寫。4 項模型測試通過；正式 UI 仍待 CA03–CA04 接入。
