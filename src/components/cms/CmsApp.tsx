@@ -2454,12 +2454,43 @@ export function CmsApp() {
         KNOWLEDGE_SNIPPETS[item.id] ?? componentByBlock(item.id)?.snippet;
       if (snippet) {
         const block = Object.values(loadMdx(snippet).value)[0];
-        editor.toggleBlock(block.type, {
-          scope: 'block',
-          preserveContent: false,
-          focus: true,
-          elements: block.value[0] as any,
-        });
+        // The block where / was typed, never whatever Yoopta last focused.
+        const target = slashBlockRef.current
+          ? editor.getEditorValue()[slashBlockRef.current]
+          : undefined;
+        const slate = target ? editor.blockEditorsMap[target.id] : undefined;
+        const text = slate ? SlateNode.string(slate) : '';
+        const slash = text.lastIndexOf('/');
+        const empty = slash >= 0 ? !text.slice(0, slash).trim() : !text.trim();
+        if (target && slate && !empty) {
+          // Text before the command stays: drop only "/query" and add the
+          // new block after this one.
+          editor.batchOperations(() => {
+            if (slash >= 0) {
+              const end = SlateEditor.end(slate, []);
+              const start = SlateEditor.before(slate, end, {
+                distance: text.length - slash,
+                unit: 'offset',
+              });
+              if (start)
+                SlateTransforms.delete(slate, {
+                  at: { anchor: start, focus: end },
+                });
+            }
+            editor.insertBlock(block.type, {
+              at: target.meta.order + 1,
+              focus: true,
+              elements: block.value[0] as any,
+            });
+          });
+        } else
+          editor.toggleBlock(block.type, {
+            at: target?.meta.order,
+            scope: 'block',
+            preserveContent: false,
+            focus: true,
+            elements: block.value[0] as any,
+          });
         closeYooptaSlash();
         return;
       }

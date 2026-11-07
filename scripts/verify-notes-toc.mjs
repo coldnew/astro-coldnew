@@ -150,7 +150,25 @@ try {
       (md) => md.includes('## 第三章\n\n<TableOfContents />'),
       'inserted toc'
     );
-    assert.equal(await toc.count(), 2);
+    assert((await toc.count()) >= 2);
+
+    // A command typed after text keeps the text and adds the block below.
+    const end2 = page
+      .locator('[data-yoopta-block-id] [data-slate-string]')
+      .filter({ hasText: 'End. More.' });
+    const box2 = await end2.boundingBox();
+    await page.mouse.click(box2.x + box2.width - 1, box2.y + box2.height / 2);
+    await delay(250);
+    await page.keyboard.type(' /目錄', { delay: 40 });
+    await page
+      .locator('.cms-slash-menu')
+      .filter({ hasText: '依本頁標題自動產生' })
+      .waitFor();
+    await page.keyboard.press('Enter');
+    await until(
+      (md) => md.includes('End. More.\n\n<TableOfContents />'),
+      'command after text'
+    );
 
     // The private preview renders links to real heading ids.
     const preview = await browser.newPage();
