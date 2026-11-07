@@ -75,6 +75,32 @@ export function createFinanceApi(root, notes, workspaces) {
         return { budget: finance.setBudget(workspace, payload) };
       if (method === 'POST' && route === '/budgets/delete')
         return finance.deleteBudget(workspace, payload.id);
+      if (method === 'GET' && route === '/investments')
+        return finance.investments(
+          workspace,
+          url.searchParams.get('accountId') || ''
+        );
+      if (method === 'POST' && route === '/trades')
+        return { trade: finance.createTrade(workspace, payload) };
+      if (method === 'POST' && route === '/trades/delete')
+        return finance.deleteTrade(workspace, payload.id);
+      if (method === 'POST' && route === '/prices')
+        return finance.setPrice(workspace, payload);
+      if (method === 'POST' && route === '/prices/sync') {
+        // Held TWSE-style symbols join the watchlist, then the usual sync.
+        for (const item of finance.investments(workspace, '').holdings)
+          if (
+            item.currency === 'TWD' &&
+            /^[0-9][A-Z0-9]{3,5}$/.test(item.symbol)
+          )
+            try {
+              finance.addSymbol(workspace, item.symbol);
+            } catch {
+              // Full watchlist or an unsupported symbol: priced by hand.
+            }
+        const { syncTwse } = await import('./finance-market.mjs');
+        return syncTwse(finance, workspace);
+      }
       if (method === 'GET' && route === '/rates')
         return finance.rateList(workspace);
       if (method === 'POST' && route === '/settings')

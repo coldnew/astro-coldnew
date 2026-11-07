@@ -111,7 +111,8 @@ export function categoryTree(categories: Category[], kind: string) {
 
 export type Entry = {
   id: string;
-  kind: 'income' | 'expense' | 'transfer';
+  /** `trade`: the cash side of an investment buy or sell. */
+  kind: 'income' | 'expense' | 'transfer' | 'trade';
   date: string;
   payee: string;
   category: string;
@@ -129,12 +130,16 @@ export type Entry = {
   toAmount?: number | null;
   balance?: number | null;
   splits: { line: number; category: string; amount: number; memo: string }[];
+  postings?: { accountId: string; amount: number }[];
+  /** Owned by an investment record (buy/sell cash or a dividend). */
+  tradeId?: string | null;
   pageId: string;
   pagePath?: string | null;
   pageTitle?: string | null;
 };
 /** Signed amount from an account's point of view (or the transaction's). */
 export function signedAmount(entry: Entry, accountId?: string) {
+  if (entry.kind === 'trade') return entry.postings?.[0]?.amount ?? 0;
   if (entry.kind === 'income') return entry.amount;
   if (entry.kind === 'expense') return -entry.amount;
   if (accountId)
@@ -144,11 +149,13 @@ export function signedAmount(entry: Entry, accountId?: string) {
   return 0;
 }
 export const entryCategory = (entry: Entry) =>
-  entry.kind === 'transfer'
-    ? '轉帳'
-    : entry.splits.length
-      ? `分割（${entry.splits.length}）`
-      : entry.category;
+  entry.kind === 'trade'
+    ? '投資'
+    : entry.kind === 'transfer'
+      ? '轉帳'
+      : entry.splits.length
+        ? `分割（${entry.splits.length}）`
+        : entry.category;
 
 export type GroupBy = 'none' | 'date' | 'month' | 'category' | 'account';
 /** Rows grouped for the table, keeping their order; each group has totals. */
@@ -181,7 +188,8 @@ export function groupEntries(
 export function totals(entries: Entry[]) {
   const result: Record<string, { income: number; expense: number }> = {};
   for (const entry of entries) {
-    if (entry.kind === 'transfer' || entry.deleted) continue;
+    if ((entry.kind !== 'income' && entry.kind !== 'expense') || entry.deleted)
+      continue;
     result[entry.currency] ??= { income: 0, expense: 0 };
     result[entry.currency][entry.kind] += entry.amount;
   }

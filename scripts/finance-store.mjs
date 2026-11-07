@@ -9,7 +9,7 @@ import {
   TRANSACTION_STATUSES,
 } from './finance-source.mjs';
 
-export const FINANCE_SCHEMA_VERSION = 7;
+export const FINANCE_SCHEMA_VERSION = 8;
 /** Public daily rates (no key); terms ask for attribution in the UI. */
 export const RATE_SOURCE =
   // Tests point this at a local server.
@@ -127,6 +127,7 @@ export async function createFinanceStore(root) {
       if (count) await backupCurrent();
     }
     let rebuildAccounts = false;
+    let rebuildTransactions = false;
     atomic(() => {
       const indexedVersion = db
         .prepare('PRAGMA user_version')
@@ -199,7 +200,34 @@ export async function createFinanceStore(root) {
         `);
         rebuildAccounts = true;
       }
+      if (indexedVersion < 8)
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS trades (id TEXT PRIMARY KEY, workspace TEXT NOT NULL, accountId TEXT NOT NULL, symbol TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', date TEXT NOT NULL, kind TEXT NOT NULL, quantity TEXT NOT NULL, price TEXT NOT NULL, amount INTEGER NOT NULL, fee INTEGER NOT NULL, transactionId TEXT NOT NULL, memo TEXT NOT NULL DEFAULT '', createdAt TEXT NOT NULL);
+          CREATE TABLE IF NOT EXISTS prices (workspace TEXT NOT NULL, symbol TEXT NOT NULL, date TEXT NOT NULL, price TEXT NOT NULL, source TEXT NOT NULL DEFAULT '', PRIMARY KEY(workspace,symbol,date));
+          PRAGMA user_version=8;
+        `);
+      if (indexedVersion < 8) rebuildTransactions = true;
     });
+    if (rebuildTransactions) {
+      // The `trade` kind: copy transactions to a table whose CHECK allows it.
+      db.exec('PRAGMA foreign_keys=OFF');
+      try {
+        db.exec(`
+          BEGIN IMMEDIATE;
+          CREATE TABLE transactions_v8 (id TEXT PRIMARY KEY, workspace TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('income','expense','transfer','trade')), date TEXT NOT NULL, payee TEXT NOT NULL, category TEXT NOT NULL, memo TEXT NOT NULL, pageId TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, deleted INTEGER NOT NULL DEFAULT 0 CHECK(deleted IN (0,1)), requestHash TEXT NOT NULL, createdAt TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'uncleared', tags TEXT NOT NULL DEFAULT '', updatedAt TEXT NOT NULL DEFAULT '');
+          INSERT INTO transactions_v8 SELECT id,workspace,kind,date,payee,category,memo,pageId,revision,deleted,requestHash,createdAt,status,tags,updatedAt FROM transactions;
+          DROP TABLE transactions;
+          ALTER TABLE transactions_v8 RENAME TO transactions;
+          CREATE INDEX IF NOT EXISTS transactions_workspace_date ON transactions(workspace,date);
+          COMMIT;
+        `);
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      } finally {
+        db.exec('PRAGMA foreign_keys=ON');
+      }
+    }
     if (rebuildAccounts) {
       // More currencies: the old accounts table had a CHECK on three
       // currencies. SQLite cannot drop it, so the table is copied (rows
@@ -596,6 +624,7 @@ export async function createFinanceStore(root) {
       accountId: first.accountId,
       toAccountId: other?.accountId ?? null,
       amount: Math.abs(first.amount),
+      ...(tx.kind === 'trade' ? { direction: Math.sign(first.amount) } : {}),
       ...(other && other.currency !== first.currency
         ? { toAmount: other.amount }
         : {}),
@@ -665,6 +694,8 @@ export async function createFinanceStore(root) {
       )
         fail('紀錄已變更，請重新載入', 409);
       if (current.deleted) fail('請先還原這筆紀錄再編輯', 409);
+      if (current.kind === 'trade' || tradeOf(current.id))
+        fail('這筆交易屬於投資紀錄，請在「投資」修改', 409);
       const scale = CURRENCIES[current.currency];
       const amountText = (minor) =>
         scale ? (minor / 10 ** scale).toFixed(scale) : String(minor);
@@ -751,6 +782,8 @@ export async function createFinanceStore(root) {
       )
         fail('紀錄已變更，請重新載入', 409);
       if (typeof payload.deleted !== 'boolean') fail('刪除狀態無效');
+      if (row.kind === 'trade' || tradeOf(row.id))
+        fail('這筆交易屬於投資紀錄，請在「投資」刪除', 409);
       db.prepare(
         'UPDATE transactions SET deleted=?,revision=revision+1,updatedAt=? WHERE id=?'
       ).run(Number(payload.deleted), new Date().toISOString(), row.id);
@@ -777,6 +810,8 @@ export async function createFinanceStore(root) {
       amount: Math.abs(first.amount),
       toCurrency: other?.currency ?? null,
       toAmount: other ? other.amount : null,
+      // Set when an investment record owns this transaction.
+      tradeId: tradeOf(tx.id)?.id ?? null,
       splits: db
         .prepare(
           'SELECT line,category,amount,memo FROM splits WHERE transactionId=? ORDER BY line'
@@ -1221,7 +1256,7 @@ export async function createFinanceStore(root) {
     const payees = new Map();
     const rows = db
       .prepare(
-        `SELECT t.id,t.kind,t.date,t.payee,t.category,p.amount FROM transactions t JOIN postings p ON p.transactionId=t.id JOIN accounts a ON a.id=p.accountId WHERE t.workspace=? AND t.deleted=0 AND t.kind!='transfer' AND t.date>=? AND t.date<=? AND a.currency=?`
+        `SELECT t.id,t.kind,t.date,t.payee,t.category,p.amount FROM transactions t JOIN postings p ON p.transactionId=t.id JOIN accounts a ON a.id=p.accountId WHERE t.workspace=? AND t.deleted=0 AND t.kind IN ('income','expense') AND t.date>=? AND t.date<=? AND a.currency=?`
       )
       .all(workspace, start, end, unit);
     for (const row of rows) {
@@ -1277,6 +1312,9 @@ export async function createFinanceStore(root) {
     const netWorth = months.map((month) => {
       let assets = 0;
       let liabilities = 0;
+      // Holdings at their price on that month end.
+      for (const item of holdingsAt(workspace, lastDay(month)))
+        if (item.currency === unit) assets = safe(assets + item.value);
       for (const item of accounts) {
         const balance = safe(
           item.opening + balanceAt.get(item.id, lastDay(month)).total
@@ -1298,6 +1336,321 @@ export async function createFinanceStore(root) {
         .sort((a, b) => b.amount - a.amount)
         .slice(0, 50),
       netWorth,
+    };
+  }
+
+  // ---- Investments: trades, prices and holdings (average cost) ----
+  const tradeOf = (transactionId) =>
+    db.prepare('SELECT * FROM trades WHERE transactionId=?').get(transactionId);
+  /** "12.5" → 12500000n (fixed point with `places` decimals). */
+  const fixed = (value, places, name) => {
+    const textValue = String(value ?? '').trim();
+    if (!new RegExp(`^\\d{1,12}(\\.\\d{1,${places}})?$`).test(textValue))
+      fail(`${name}格式無效（最多 ${places} 位小數）`);
+    const [whole, part = ''] = textValue.split('.');
+    return (
+      BigInt(whole) * 10n ** BigInt(places) + BigInt(part.padEnd(places, '0'))
+    );
+  };
+  const fixedText = (value, places) => {
+    const text = value.toString().padStart(places + 1, '0');
+    const whole = text.slice(0, -places);
+    const part = text.slice(-places).replace(/0+$/, '');
+    return part ? `${whole}.${part}` : whole;
+  };
+  /** quantity × price in minor units of the account currency (half up). */
+  const tradeValue = (quantity, price, unit) => {
+    const scale = 10n ** BigInt(CURRENCIES[unit]);
+    const raw = quantity * price * scale; // 6 + 8 decimals
+    const denominator = 10n ** 14n;
+    return Number((raw + denominator / 2n) / denominator);
+  };
+  const symbolText = (value) => {
+    const textValue = String(value ?? '')
+      .trim()
+      .toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(textValue)) fail('代號格式無效');
+    return textValue;
+  };
+  /** The cash side of a buy or sell, as a `trade` transaction. */
+  function insertTrade(
+    workspace,
+    { id, accountId, date: day, payee, memo, amount }
+  ) {
+    const value = {
+      id,
+      kind: 'trade',
+      date: day,
+      payee,
+      category: '',
+      memo,
+      pageId: '',
+      accountId,
+      toAccountId: null,
+      amount: Math.abs(amount),
+      direction: Math.sign(amount),
+    };
+    const now = new Date().toISOString();
+    db.prepare(
+      "INSERT INTO transactions(id,workspace,kind,date,payee,category,memo,pageId,requestHash,createdAt,status,tags,updatedAt) VALUES(?,?,'trade',?,?,'',?,'',?,?,'uncleared','',?)"
+    ).run(id, workspace, day, payee, memo, digest(value), now, now);
+    db.prepare('INSERT INTO postings VALUES(?,?,?)').run(id, accountId, amount);
+  }
+  /**
+   * Holdings per account and symbol from its trades, in order: average
+   * cost, realized gain, dividends; valued at the latest price on or
+   * before `on` (prices, the TWSE watchlist, or the last trade).
+   */
+  function holdingsAt(workspace, on, accountId) {
+    const accounts = new Map(
+      db
+        .prepare('SELECT * FROM accounts WHERE workspace=?')
+        .all(workspace)
+        .map((row) => [row.id, row])
+    );
+    const rows = db
+      .prepare(
+        `SELECT * FROM trades WHERE workspace=? AND date<=?${accountId ? ' AND accountId=?' : ''} ORDER BY date,createdAt`
+      )
+      .all(...[workspace, on, ...(accountId ? [accountId] : [])]);
+    const positions = new Map();
+    for (const row of rows) {
+      const key = `${row.accountId}\n${row.symbol}`;
+      const position = positions.get(key) ?? {
+        accountId: row.accountId,
+        symbol: row.symbol,
+        name: '',
+        currency: accounts.get(row.accountId)?.currency ?? 'TWD',
+        quantity: 0n,
+        cost: 0,
+        realized: 0,
+        dividends: 0,
+        lastPrice: null,
+        lastDate: '',
+      };
+      if (row.name) position.name = row.name;
+      const quantity = fixed(row.quantity, 6, '數量');
+      if (row.kind === 'buy') {
+        position.quantity += quantity;
+        position.cost = safe(position.cost + row.amount + row.fee);
+      } else if (row.kind === 'sell') {
+        const share =
+          position.quantity > 0n
+            ? Number((BigInt(position.cost) * quantity) / position.quantity)
+            : 0;
+        position.realized = safe(
+          position.realized + row.amount - row.fee - share
+        );
+        position.cost = safe(position.cost - share);
+        position.quantity -= quantity;
+      } else if (row.kind === 'split') {
+        position.quantity = (position.quantity * quantity) / 1_000_000n;
+      } else position.dividends = safe(position.dividends + row.amount);
+      if (['buy', 'sell'].includes(row.kind)) {
+        position.lastPrice = row.price;
+        position.lastDate = row.date;
+      }
+      positions.set(key, position);
+    }
+    const priceRow = db.prepare(
+      'SELECT * FROM prices WHERE workspace=? AND symbol=? AND date<=? ORDER BY date DESC LIMIT 1'
+    );
+    const quote = db.prepare(
+      'SELECT * FROM watchlist WHERE workspace=? AND symbol=? AND priceMinor IS NOT NULL AND tradeDate<=?'
+    );
+    return [...positions.values()].map((position) => {
+      let price = position.lastPrice;
+      let priceDate = position.lastDate;
+      let source = '交易';
+      const saved = priceRow.get(workspace, position.symbol, on);
+      if (saved && saved.date >= priceDate) {
+        price = saved.price;
+        priceDate = saved.date;
+        source = saved.source;
+      }
+      const twse =
+        position.currency === 'TWD'
+          ? quote.get(workspace, position.symbol, on)
+          : null;
+      if (twse && twse.tradeDate >= priceDate) {
+        price = fixedText(BigInt(twse.priceMinor), 2);
+        priceDate = twse.tradeDate;
+        source = 'TWSE';
+      }
+      const value =
+        price === null
+          ? 0
+          : tradeValue(
+              position.quantity,
+              fixed(price, 8, '價格'),
+              position.currency
+            );
+      return {
+        accountId: position.accountId,
+        symbol: position.symbol,
+        name: position.name,
+        currency: position.currency,
+        quantity: fixedText(position.quantity, 6),
+        cost: position.cost,
+        average:
+          position.quantity > 0n
+            ? fixedText(
+                (BigInt(position.cost) * 10n ** 14n) /
+                  position.quantity /
+                  10n ** BigInt(CURRENCIES[position.currency]),
+                8
+              )
+            : '0',
+        price,
+        priceDate,
+        priceSource: source,
+        value,
+        unrealized: safe(value - position.cost),
+        realized: position.realized,
+        dividends: position.dividends,
+      };
+    });
+  }
+  /** Records a buy, sell, dividend or split (with its cash transaction). */
+  function createTrade(workspace, payload) {
+    return atomic(() => {
+      const id = uuid(payload.id);
+      if (db.prepare('SELECT 1 FROM trades WHERE id=?').get(id))
+        return db.prepare('SELECT * FROM trades WHERE id=?').get(id);
+      const target = account(
+        workspace,
+        text(payload.accountId ?? '', 80, '帳戶')
+      );
+      const kind = ['buy', 'sell', 'dividend', 'split'].includes(payload.kind)
+        ? payload.kind
+        : fail('投資類型無效');
+      const symbol = symbolText(payload.symbol);
+      const day = date(payload.date);
+      const name = text(payload.name ?? '', 100, '名稱');
+      const memo = text(payload.memo ?? '', 2000, '說明');
+      let quantity = '0';
+      let price = '0';
+      let amount = 0;
+      let fee = 0;
+      let transactionId = '';
+      if (kind === 'buy' || kind === 'sell') {
+        const q = fixed(payload.quantity, 6, '數量');
+        const p = fixed(payload.price, 8, '價格');
+        if (q <= 0n || p <= 0n) fail('數量與價格必須大於零');
+        quantity = fixedText(q, 6);
+        price = fixedText(p, 8);
+        amount = tradeValue(q, p, target.currency);
+        fee = payload.fee
+          ? moneyMinor(String(payload.fee), target.currency)
+          : 0;
+        if (kind === 'sell') {
+          const held = holdingsAt(workspace, day, target.id).find(
+            (item) => item.symbol === symbol
+          );
+          if (!held || fixed(held.quantity, 6, '數量') < q)
+            fail('賣出數量超過持有數量');
+        }
+        transactionId = randomUUID();
+        insertTrade(workspace, {
+          id: transactionId,
+          accountId: target.id,
+          date: day,
+          payee: name ? `${symbol} ${name}` : symbol,
+          memo: `${kind === 'buy' ? '買入' : '賣出'} ${quantity} @ ${price}${memo ? ` · ${memo}` : ''}`,
+          amount: kind === 'buy' ? -(amount + fee) : amount - fee,
+        });
+      } else if (kind === 'dividend') {
+        amount = moneyMinor(String(payload.amount ?? ''), target.currency);
+        if (amount <= 0) fail('股利金額必須大於零');
+        const tx = insertTransaction(workspace, {
+          id: randomUUID(),
+          kind: 'income',
+          accountId: target.id,
+          amount: String(payload.amount),
+          date: day,
+          payee: name ? `${symbol} ${name}` : symbol,
+          category: text(payload.category ?? '', 161, '分類') || '投資/股利',
+          memo,
+        });
+        transactionId = tx.id;
+      } else {
+        const ratio = fixed(payload.quantity, 6, '拆股比例');
+        if (ratio <= 0n) fail('拆股比例必須大於零');
+        quantity = fixedText(ratio, 6);
+      }
+      db.prepare(
+        'INSERT INTO trades(id,workspace,accountId,symbol,name,date,kind,quantity,price,amount,fee,transactionId,memo,createdAt) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+      ).run(
+        id,
+        workspace,
+        target.id,
+        symbol,
+        name,
+        day,
+        kind,
+        quantity,
+        price,
+        amount,
+        fee,
+        transactionId,
+        memo,
+        new Date().toISOString()
+      );
+      return db.prepare('SELECT * FROM trades WHERE id=?').get(id);
+    });
+  }
+  /** Removes a trade with the cash transaction it made. */
+  function deleteTrade(workspace, id) {
+    return atomic(() => {
+      const row =
+        db
+          .prepare('SELECT * FROM trades WHERE workspace=? AND id=?')
+          .get(workspace, uuid(id)) || fail('找不到這筆投資紀錄', 404);
+      db.prepare('DELETE FROM trades WHERE id=?').run(row.id);
+      if (row.transactionId) {
+        db.prepare('DELETE FROM splits WHERE transactionId=?').run(
+          row.transactionId
+        );
+        db.prepare('DELETE FROM postings WHERE transactionId=?').run(
+          row.transactionId
+        );
+        db.prepare('DELETE FROM schedule_posts WHERE transactionId=?').run(
+          row.transactionId
+        );
+        db.prepare('DELETE FROM transactions WHERE id=?').run(
+          row.transactionId
+        );
+      }
+      return { id: row.id };
+    });
+  }
+  function setPrice(workspace, payload) {
+    const symbol = symbolText(payload.symbol);
+    const day = date(payload.date ?? today());
+    const price = fixedText(fixed(payload.price, 8, '價格'), 8);
+    if (Number(price) <= 0) fail('價格必須大於零');
+    return atomic(() => {
+      db.prepare(
+        'INSERT INTO prices(workspace,symbol,date,price,source) VALUES(?,?,?,?,?) ON CONFLICT(workspace,symbol,date) DO UPDATE SET price=excluded.price,source=excluded.source'
+      ).run(
+        workspace,
+        symbol,
+        day,
+        price,
+        text(payload.source ?? '手動', 200, '來源')
+      );
+      return { symbol, date: day, price };
+    });
+  }
+  function investments(workspace, accountId) {
+    if (accountId) account(workspace, accountId);
+    return {
+      holdings: holdingsAt(workspace, '9999-12-31', accountId),
+      trades: db
+        .prepare(
+          `SELECT * FROM trades WHERE workspace=?${accountId ? ' AND accountId=?' : ''} ORDER BY date DESC,createdAt DESC LIMIT 500`
+        )
+        .all(...[workspace, ...(accountId ? [accountId] : [])]),
     };
   }
 
@@ -1619,6 +1972,14 @@ export async function createFinanceStore(root) {
       )
       .all(workspace);
     for (const row of accounts) safe(row.balance);
+    // Investment accounts: market value of what they hold, next to cash.
+    const held = new Map();
+    for (const item of holdingsAt(workspace, today()))
+      held.set(
+        item.accountId,
+        safe((held.get(item.accountId) ?? 0) + item.value)
+      );
+    for (const row of accounts) row.invested = held.get(row.id) ?? 0;
     const categories = db
       .prepare(
         'SELECT * FROM categories WHERE workspace=? ORDER BY kind,sort,name'
@@ -1627,7 +1988,7 @@ export async function createFinanceStore(root) {
       .map((row) => ({ ...row, path: categoryPath(row) }));
     const payees = db
       .prepare(
-        `SELECT payee, COUNT(*) AS uses, MAX(date) AS last FROM transactions WHERE workspace=? AND deleted=0 AND payee!='' GROUP BY payee ORDER BY last DESC LIMIT 500`
+        `SELECT payee, COUNT(*) AS uses, MAX(date) AS last FROM transactions WHERE workspace=? AND deleted=0 AND payee!='' AND kind!='trade' GROUP BY payee ORDER BY last DESC LIMIT 500`
       )
       .all(workspace)
       .map((row) => {
@@ -1662,7 +2023,12 @@ export async function createFinanceStore(root) {
     const missing = new Set();
     for (const row of accounts) {
       if (row.archived) continue;
-      const value = convert(row.balance, row.currency, base, rates);
+      const value = convert(
+        safe(row.balance + row.invested),
+        row.currency,
+        base,
+        rates
+      );
       if (value === null) {
         missing.add(row.currency);
         continue;
@@ -1709,7 +2075,7 @@ export async function createFinanceStore(root) {
     }));
     const totals = db
       .prepare(
-        `SELECT a.currency,t.kind,t.category,SUM(p.amount) AS amount FROM transactions t JOIN postings p ON p.transactionId=t.id JOIN accounts a ON a.id=p.accountId WHERE t.workspace=? AND t.date LIKE ? AND t.deleted=0 AND t.kind!='transfer' GROUP BY a.currency,t.kind,t.category`
+        `SELECT a.currency,t.kind,t.category,SUM(p.amount) AS amount FROM transactions t JOIN postings p ON p.transactionId=t.id JOIN accounts a ON a.id=p.accountId WHERE t.workspace=? AND t.date LIKE ? AND t.deleted=0 AND t.kind IN ('income','expense') GROUP BY a.currency,t.kind,t.category`
       )
       .all(workspace, `${month}-%`);
     for (const row of totals) safe(row.amount);
@@ -1829,6 +2195,10 @@ export async function createFinanceStore(root) {
     budgetReport: (...args) => atomic(() => budgetReport(...args), false),
     reports: (...args) => atomic(() => reports(...args), false),
     setBaseCurrency,
+    createTrade,
+    deleteTrade,
+    setPrice,
+    investments: (...args) => atomic(() => investments(...args), false),
     setRate,
     deleteRate,
     rateList: (...args) => atomic(() => rateList(...args), false),

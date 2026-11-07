@@ -272,3 +272,8 @@
 .fin-rates a { color: var(--fin-c-4d738d); }
 .fin-rates .fin-check select { margin-left: 6px; padding: 5px 8px; border: 1px solid var(--fin-c-deddd9); border-radius: 6px; background: var(--fin-bg); }
 .fin-table .fin-num small { display: block; color: var(--fin-text-muted); }
+.fin-investments .fin-metric-group { margin-bottom: 14px; }
+.fin-investments > h2 { margin: 22px 0 8px; font-size: 15px; }
+.fin-investments .fin-table-scroll { margin-bottom: 8px; }
+.fin-quick input[aria-label="代號"] { width: 150px; }
+.fin-quick input[aria-label="數量"], .fin-quick input[aria-label="成交價"], .fin-quick input[aria-label="手續費"], .fin-quick input[aria-label="股利金額"], .fin-quick input[aria-label="拆股比例"] { width: 110px; }

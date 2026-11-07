@@ -716,3 +716,101 @@ it('fetches rates for the base currency and stores their inverse', async () => {
     })
   ).rejects.toThrow('無法取得匯率');
 });
+
+it('investments: average cost, realized gain, dividends, splits, prices and net worth', async () => {
+  const broker = await newAccount('證券', {
+    type: 'investment',
+    opening: '20000',
+  });
+  const trade = (extra: Record<string, unknown>) =>
+    store.createTrade(W, {
+      id: randomUUID(),
+      accountId: broker.id,
+      symbol: '2330',
+      name: '台積電',
+      ...extra,
+    });
+  trade({
+    kind: 'buy',
+    date: '2026-01-05',
+    quantity: '10',
+    price: '600',
+    fee: '20',
+  });
+  trade({ kind: 'buy', date: '2026-02-05', quantity: '10', price: '700' });
+  expect(() =>
+    trade({ kind: 'sell', date: '2026-02-06', quantity: '25', price: '800' })
+  ).toThrow('賣出數量超過持有數量');
+  trade({
+    kind: 'sell',
+    date: '2026-03-05',
+    quantity: '5',
+    price: '800',
+    fee: '10',
+  });
+  const dividend = trade({
+    kind: 'dividend',
+    date: '2026-04-05',
+    amount: '50',
+  });
+  trade({ kind: 'split', date: '2026-05-01', quantity: '2' });
+  store.setPrice(W, { symbol: '2330', price: '360', date: '2026-05-02' });
+  const [holding] = store.investments(W, broker.id).holdings;
+  // cost 6020 + 7000 = 13020; selling 5 of 20 takes 3255; split doubles shares.
+  expect(holding).toMatchObject({
+    symbol: '2330',
+    name: '台積電',
+    quantity: '30',
+    cost: 976500,
+    average: '325.5',
+    price: '360',
+    priceSource: '手動',
+    value: 1080000,
+    unrealized: 103500,
+    realized: 400000 - 1000 - 325500,
+    dividends: 5000,
+  });
+  // Cash: 20000 - 6020 - 7000 + 3990 + 50; net worth adds the holdings.
+  const view = store.overview(W);
+  expect(view.accounts[0]).toMatchObject({
+    balance: 1102000,
+    invested: 1080000,
+  });
+  expect(view.total.assets).toBe(1102000 + 1080000);
+  // Trades are not income or expense; the dividend is income.
+  const report = store.reports(W, {
+    from: '2026-01',
+    to: '2026-05',
+    currency: 'TWD',
+  });
+  expect(
+    report.months.map((m: { income: number; expense: number }) => [
+      m.income,
+      m.expense,
+    ])
+  ).toEqual([
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [5000, 0],
+    [0, 0],
+  ]);
+  expect(report.netWorth.at(-1).net).toBe(1102000 + 1080000);
+  // Trade transactions are changed only through the trades.
+  const cash = store
+    .query(W, { accountId: broker.id })
+    .entries.find((e: { kind: string }) => e.kind === 'trade');
+  expect(() =>
+    store.updateTransaction(W, {
+      id: cash.id,
+      revision: cash.revision,
+      memo: 'x',
+    })
+  ).toThrow('請在「投資」修改');
+  expect(() =>
+    store.setDeleted(W, { id: cash.id, revision: cash.revision, deleted: true })
+  ).toThrow('請在「投資」刪除');
+  store.deleteTrade(W, dividend.id);
+  expect(store.overview(W).accounts[0].balance).toBe(1097000);
+  validateFinanceSource(await source());
+});

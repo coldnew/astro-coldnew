@@ -13,8 +13,10 @@ export const FINANCE_SOURCE_FORMAT = 'notes-finance';
  * v3: budgets.
  * v4: scheduled transactions (bills) and their recorded occurrences.
  * v5: more currencies, base currency, exchange rates, cross-currency transfers.
+ * v6: investments (trades, prices) and the `trade` transaction kind.
  */
-export const FINANCE_SOURCE_VERSION = 5;
+export const FINANCE_SOURCE_VERSION = 6;
+export const TRADE_KINDS = ['buy', 'sell', 'dividend', 'split'];
 export const SCHEDULE_FREQUENCIES = ['day', 'week', 'month', 'year'];
 export const ACCOUNT_TYPES = [
   'cash',
@@ -114,6 +116,31 @@ const tables = {
     'scheduleId,date',
   ],
   settings: ['settings', ['workspace', 'baseCurrency'], 'workspace'],
+  trades: [
+    'trades',
+    [
+      'id',
+      'workspace',
+      'accountId',
+      'symbol',
+      'name',
+      'date',
+      'kind',
+      'quantity',
+      'price',
+      'amount',
+      'fee',
+      'transactionId',
+      'memo',
+      'createdAt',
+    ],
+    'id',
+  ],
+  prices: [
+    'prices',
+    ['workspace', 'symbol', 'date', 'price', 'source'],
+    'workspace,symbol,date',
+  ],
   rates: [
     'rates',
     ['workspace', 'base', 'currency', 'date', 'rate', 'source'],
@@ -187,6 +214,9 @@ export function upgradeFinanceSource(input) {
   // v4 → v5: no settings or rates yet.
   if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 4)
     data = { ...data, version: 5, settings: [], rates: [] };
+  // v5 → v6: no investments yet.
+  if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 5)
+    data = { ...data, version: 6, trades: [], prices: [] };
   return data;
 }
 function upgradeFromV1(data) {
@@ -323,7 +353,8 @@ export function validateFinanceSource(input) {
     if (
       !uuid(row.id) ||
       !workspace(row.workspace) ||
-      !['income', 'expense', 'transfer'].includes(row.kind) ||
+      // `trade`: the cash side of buying or selling an investment.
+      !['income', 'expense', 'transfer', 'trade'].includes(row.kind) ||
       !day(row.date) ||
       !isText(row.payee, 200) ||
       !isText(row.category, 161) ||
@@ -391,6 +422,9 @@ export function validateFinanceSource(input) {
         tx.category !== ''
       )
         fail('轉帳分錄不平衡');
+    } else if (tx.kind === 'trade') {
+      if (postings.length !== 1 || tx.category !== '' || tx.splits.length)
+        fail('投資交易的分錄無效');
     } else if (
       postings.length !== 1 ||
       (tx.kind === 'income' ? postings[0].amount <= 0 : postings[0].amount >= 0)
@@ -420,6 +454,8 @@ export function validateFinanceSource(input) {
       accountId: first.accountId,
       toAccountId: other?.accountId ?? null,
       amount: Math.abs(first.amount),
+      // A trade's cash goes either way.
+      ...(tx.kind === 'trade' ? { direction: Math.sign(first.amount) } : {}),
       // Only cross-currency transfers hash what arrived.
       ...(other &&
       accounts.get(other.accountId).currency !==
@@ -549,6 +585,59 @@ export function validateFinanceSource(input) {
       fail('匯率資料無效／重複');
     seen.add(key);
   }
+  const decimal = (value, places) =>
+    typeof value === 'string' &&
+    new RegExp(`^\\d{1,12}(\\.\\d{1,${places}})?$`).test(value);
+  const symbol = (value) =>
+    typeof value === 'string' && /^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(value);
+  seen.clear();
+  for (const row of data.trades) {
+    const account = accounts.get(row.accountId);
+    const tx = row.transactionId ? transactions.get(row.transactionId) : null;
+    const positive = decimal(row.quantity, 6) && Number(row.quantity) > 0;
+    if (
+      !uuid(row.id) ||
+      !workspace(row.workspace) ||
+      !account ||
+      account.workspace !== row.workspace ||
+      !symbol(row.symbol) ||
+      !isText(row.name, 100) ||
+      !day(row.date) ||
+      !TRADE_KINDS.includes(row.kind) ||
+      !decimal(row.quantity, 6) ||
+      !decimal(row.price, 8) ||
+      !integer(row.amount, 1e12) ||
+      row.amount < 0 ||
+      !integer(row.fee, 1e12) ||
+      row.fee < 0 ||
+      !isText(row.memo, 2000) ||
+      !instant(row.createdAt) ||
+      seen.has(row.id) ||
+      // Buys and sells move cash through a `trade`; dividends are income.
+      (['buy', 'sell'].includes(row.kind)
+        ? !positive || !(Number(row.price) > 0) || !tx || tx.kind !== 'trade'
+        : row.kind === 'dividend'
+          ? row.amount <= 0 || !tx || tx.kind !== 'income'
+          : !positive || row.amount !== 0 || row.transactionId !== '')
+    )
+      fail('投資紀錄無效或缺少對應交易');
+    seen.add(row.id);
+  }
+  seen.clear();
+  for (const row of data.prices) {
+    const key = JSON.stringify([row.workspace, row.symbol, row.date]);
+    if (
+      !workspace(row.workspace) ||
+      !symbol(row.symbol) ||
+      !day(row.date) ||
+      !decimal(row.price, 8) ||
+      !(Number(row.price) > 0) ||
+      !isText(row.source, 200) ||
+      seen.has(key)
+    )
+      fail('價格資料無效／重複');
+    seen.add(key);
+  }
   seen.clear();
   for (const row of data.watchlist) {
     const key = JSON.stringify([row.workspace, row.symbol]);
@@ -600,6 +689,8 @@ export function dumpFinanceSource(db) {
 export function importFinanceSource(db, value) {
   value = validateFinanceSource(value);
   for (const table of [
+    'prices',
+    'trades',
     'rates',
     'settings',
     'schedule_posts',
