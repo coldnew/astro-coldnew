@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
 import { createChatAgent, safeMdx } from './chat-agent.mjs';
@@ -81,6 +82,8 @@ export function createWorkspaceApi({
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>筆記工作區</title>
+    <meta name="color-scheme" content="light dark">
+    <script>${THEME_BOOT_SCRIPT}</script>
     <script type="module">
       import RefreshRuntime from '/@react-refresh';
       RefreshRuntime.injectIntoGlobalHook(window);

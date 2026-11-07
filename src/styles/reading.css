@@ -1,3 +1,55 @@
+/* Theme tokens: light values are the original design; dark values were derived
+   from them (Notion-like dark: page #191919, text ≈ #d4d4d4). Use these tokens,
+   never raw colors, in this file (enforced by theme-tokens.test.ts). */
+:root {
+  color-scheme: light;
+  --read-c-0a0a0a: #0a0a0a;
+  --read-c-14532d: #14532d;
+  --read-c-172238: #172238;
+  --read-c-183021: #183021;
+  --read-c-1e3a8a: #1e3a8a;
+  --read-c-22c55e: #22c55e;
+  --read-c-332b17: #332b17;
+  --read-c-351b1b: #351b1b;
+  --read-c-3b82f6: #3b82f6;
+  --read-c-713f12: #713f12;
+  --read-c-7f1d1d: #7f1d1d;
+  --read-c-ca8a04: #ca8a04;
+  --read-c-dbeafe: #dbeafe;
+  --read-c-dcfce7: #dcfce7;
+  --read-c-ef4444: #ef4444;
+  --read-c-eff6ff: #eff6ff;
+  --read-c-f0fdf4: #f0fdf4;
+  --read-c-fee2e2: #fee2e2;
+  --read-c-fef2f2: #fef2f2;
+  --read-c-fef9c3: #fef9c3;
+  --read-c-fefce8: #fefce8;
+}
+:root.dark {
+  color-scheme: dark;
+  --read-c-0a0a0a: #f5f5f5;
+  --read-c-14532d: #94e5b4;
+  --read-c-172238: #172238;
+  --read-c-183021: #183021;
+  --read-c-1e3a8a: #5676d2;
+  --read-c-22c55e: #50d882;
+  --read-c-332b17: #332b17;
+  --read-c-351b1b: #351b1b;
+  --read-c-3b82f6: #699df0;
+  --read-c-713f12: #ebba8e;
+  --read-c-7f1d1d: #e69393;
+  --read-c-ca8a04: #f1b537;
+  --read-c-dbeafe: #dbeafe;
+  --read-c-dcfce7: #dcfce7;
+  --read-c-ef4444: #eb7070;
+  --read-c-eff6ff: #18293f;
+  --read-c-f0fdf4: #1c3a26;
+  --read-c-fee2e2: #fee2e2;
+  --read-c-fef2f2: #3c1b1b;
+  --read-c-fef9c3: #fef9c3;
+  --read-c-fefce8: #3d3a19;
+}
+
 /* Reading contract shared by static MDX, private preview and Yoopta. */
 :root {
   --reading-size: 16px;
@@ -14,28 +66,28 @@
 .prose p, .cms-editor .yoopta-editor [data-element-type='paragraph'] { margin: 0 0 var(--reading-paragraph-gap); line-height: var(--reading-line); }
 .cms-editor .yoopta-editor [data-yoopta-block-id] { margin-block: 0; }
 .note-callout, .cms-editor .note-callout {
-  --callout-accent: #3b82f6;
-  --callout-bg: #eff6ff;
-  --callout-ink: #1e3a8a;
+  --callout-accent: var(--read-c-3b82f6);
+  --callout-bg: var(--read-c-eff6ff);
+  --callout-ink: var(--read-c-1e3a8a);
   display: flex; align-items: flex-start; gap: 12px;
   position: relative; margin: 24px 0; padding: 16px;
   border: 0; border-left: 4px solid var(--callout-accent); border-radius: 8px;
   background: var(--callout-bg); color: var(--callout-ink);
 }
-.note-callout-warn, .cms-editor .note-callout-warn { --callout-accent: #ca8a04; --callout-bg: #fefce8; --callout-ink: #713f12; }
-.note-callout-error, .cms-editor .note-callout-error { --callout-accent: #ef4444; --callout-bg: #fef2f2; --callout-ink: #7f1d1d; }
-.note-callout-success, .cms-editor .note-callout-success { --callout-accent: #22c55e; --callout-bg: #f0fdf4; --callout-ink: #14532d; }
+.note-callout-warn, .cms-editor .note-callout-warn { --callout-accent: var(--read-c-ca8a04); --callout-bg: var(--read-c-fefce8); --callout-ink: var(--read-c-713f12); }
+.note-callout-error, .cms-editor .note-callout-error { --callout-accent: var(--read-c-ef4444); --callout-bg: var(--read-c-fef2f2); --callout-ink: var(--read-c-7f1d1d); }
+.note-callout-success, .cms-editor .note-callout-success { --callout-accent: var(--read-c-22c55e); --callout-bg: var(--read-c-f0fdf4); --callout-ink: var(--read-c-14532d); }
 .note-callout .note-callout-icon { display: inline-flex; flex: 0 0 22px; padding-top: 2px; color: var(--callout-accent); user-select: none; }
 .note-callout-content { min-width: 0; flex: 1; }
 .prose .note-callout-title, .note-callout .note-callout-title { margin: 0 0 8px; font-size: 14px; line-height: 24px; font-weight: 600; }
 .note-callout-body, .prose .note-callout-body p, .cms-editor .note-callout-body p { font-size: 14px; line-height: 24px; }
 .note-callout-body > :last-child { margin-bottom: 0; }
-.dark .note-callout { --callout-bg: #172238; --callout-ink: #dbeafe; }
-.dark .note-callout-warn { --callout-bg: #332b17; --callout-ink: #fef9c3; }
-.dark .note-callout-error { --callout-bg: #351b1b; --callout-ink: #fee2e2; }
-.dark .note-callout-success { --callout-bg: #183021; --callout-ink: #dcfce7; }
+.dark .note-callout { --callout-bg: var(--read-c-172238); --callout-ink: var(--read-c-dbeafe); }
+.dark .note-callout-warn { --callout-bg: var(--read-c-332b17); --callout-ink: var(--read-c-fef9c3); }
+.dark .note-callout-error { --callout-bg: var(--read-c-351b1b); --callout-ink: var(--read-c-fee2e2); }
+.dark .note-callout-success { --callout-bg: var(--read-c-183021); --callout-ink: var(--read-c-dcfce7); }
 
-.cms-editor .yoopta-editor { color: var(--color-fd-foreground, #0a0a0a); font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+.cms-editor .yoopta-editor { color: var(--color-fd-foreground, var(--read-c-0a0a0a)); font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
 /* Yoopta's content-visibility containment prevents adjacent reading margins
    from collapsing, doubling Callout gaps. Keep the editable flow uncontained. */
 .cms-editor .yoopta-editor .yoopta-block { content-visibility: visible !important; }

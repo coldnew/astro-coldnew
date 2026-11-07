@@ -98,6 +98,12 @@ import {
   type Mark,
   toggleMark,
 } from './text-format';
+import {
+  applyTheme as applyAppearance,
+  readThemePreference,
+  THEME_KEY,
+  type ThemePreference,
+} from './theme';
 import { KnowledgeVideo } from './VideoBlock';
 import { WorkspaceContextMenu } from './WorkspaceContextMenu';
 import { KnowledgeXPost, KnowledgeXPostGrid } from './XPostBlock';
@@ -1148,6 +1154,23 @@ export function CmsApp() {
   };
   const [quickOpen, setQuickOpen] = useState(false);
   /** Full-page view in the main area: a note/home, or the Library. */
+  const [themePreference, setThemePreference] = useState<ThemePreference>(
+    () => {
+      try {
+        return readThemePreference(localStorage.getItem(THEME_KEY));
+      } catch {
+        return 'system';
+      }
+    }
+  );
+  useEffect(() => {
+    applyAppearance(themePreference);
+    if (themePreference !== 'system') return;
+    const media = matchMedia('(prefers-color-scheme: dark)');
+    const follow = () => applyAppearance('system');
+    media.addEventListener('change', follow);
+    return () => media.removeEventListener('change', follow);
+  }, [themePreference]);
   const [view, setView] = useState<'notes' | 'library' | 'chat'>('notes');
   const [chatId, setChatId] = useState('');
   const [chatVersion, setChatVersion] = useState(0);
@@ -3522,6 +3545,26 @@ export function CmsApp() {
           >
             ⚙ 伺服器設定
           </button>
+          <label className="cms-theme-picker">
+            外觀
+            <select
+              aria-label="外觀"
+              value={themePreference}
+              onChange={(event) => {
+                const next = readThemePreference(event.target.value);
+                setThemePreference(next);
+                try {
+                  localStorage.setItem(THEME_KEY, next);
+                } catch {
+                  /* Appearance is a per-browser convenience. */
+                }
+              }}
+            >
+              <option value="system">跟隨系統</option>
+              <option value="light">淺色</option>
+              <option value="dark">深色</option>
+            </select>
+          </label>
           <button
             hidden={!publishingEnabled}
             type="button"

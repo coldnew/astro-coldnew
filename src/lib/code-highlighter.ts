@@ -17,7 +17,10 @@ export async function highlightCode(code: string, language: string, meta = '') {
   if (code.length > 100000 || (!grammar && !loader && lang !== 'text'))
     return null;
   highlighter ??= createHighlighterCore({
-    themes: [import('shiki/themes/github-light.mjs')],
+    themes: [
+      import('shiki/themes/github-light.mjs'),
+      import('shiki/themes/github-dark.mjs'),
+    ],
     langs: [],
     engine: createOnigurumaEngine(import('shiki/wasm')),
   });
@@ -30,13 +33,17 @@ export async function highlightCode(code: string, language: string, meta = '') {
       );
     await loaded.get(lang);
   }
-  return decorateCodeTokens(
-    engine.codeToTokens(code, {
-      lang,
-      theme: 'github-light',
-      includeExplanation: 'scopeName',
-    }).tokens,
-    semantic,
-    meta
-  );
+  // Both themes in one pass: `color` is light, htmlStyle['--shiki-dark'] dark.
+  const lines = engine.codeToTokens(code, {
+    lang,
+    themes: { light: 'github-light', dark: 'github-dark' },
+    defaultColor: 'light',
+    includeExplanation: 'scopeName',
+  }).tokens;
+  for (const line of lines)
+    for (const token of line)
+      token.color ??= (
+        token.htmlStyle as Record<string, string> | undefined
+      )?.color;
+  return decorateCodeTokens(lines, semantic, meta);
 }

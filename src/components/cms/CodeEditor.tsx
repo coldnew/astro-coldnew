@@ -220,6 +220,12 @@ export function CodeEditor({
                         key={token.offset}
                         style={{
                           color: token.color,
+                          // Used by the dark theme (cms.css).
+                          ['--code-dark' as string]: (
+                            token.htmlStyle as
+                              | Record<string, string>
+                              | undefined
+                          )?.['--shiki-dark'],
                           fontWeight:
                             (token.fontStyle ?? 0) & 2 ? 600 : undefined,
                         }}

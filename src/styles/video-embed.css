@@ -1,23 +1,53 @@
+/* Theme tokens: light values are the original design; dark values were derived
+   from them (Notion-like dark: page #191919, text ≈ #d4d4d4). Use these tokens,
+   never raw colors, in this file (enforced by theme-tokens.test.ts). */
+:root {
+  color-scheme: light;
+  --video-bg: #ffffff;
+  --video-surface-muted: #f1f1ef;
+  --video-text-faint-2: #9b9a97;
+  --video-text-muted: #787774;
+  --video-c-00000011: rgba(0, 0, 0, 0.067);
+  --video-c-00000022: rgba(0, 0, 0, 0.133);
+  --video-c-57554f: #57554f;
+  --video-c-deddd9: #deddd9;
+  --video-c-e5e5e2: #e5e5e2;
+  --video-c-f5f5f3: #f5f5f3;
+}
+:root.dark {
+  color-scheme: dark;
+  --video-bg: #191919;
+  --video-surface-muted: #282825;
+  --video-text-faint-2: #868583;
+  --video-text-muted: #959593;
+  --video-c-00000011: rgba(0, 0, 0, 0.147);
+  --video-c-00000022: rgba(0, 0, 0, 0.293);
+  --video-c-57554f: #b6b5b2;
+  --video-c-deddd9: #3b3a37;
+  --video-c-e5e5e2: #333330;
+  --video-c-f5f5f3: #242421;
+}
+
 .note-video { width: 100%; max-width: 640px; margin: 18px 0; }
-.note-video-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 200px; overflow: hidden; border-radius: 6px; background: #f5f5f3; }
+.note-video-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 200px; overflow: hidden; border-radius: 6px; background: var(--video-c-f5f5f3); }
 .note-video .note-video-frame iframe { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; margin: 0; }
-.note-video .note-video-caption { margin: 7px 0 0; color: #787774; font: 12px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
-.note-video .note-video-source { display: inline-block; margin-top: 6px; color: #787774; font: 11px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; text-decoration: none; }
+.note-video .note-video-caption { margin: 7px 0 0; color: var(--video-text-muted); font: 12px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; }
+.note-video .note-video-source { display: inline-block; margin-top: 6px; color: var(--video-text-muted); font: 11px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; text-decoration: none; }
 .note-video .note-video-source:hover { text-decoration: underline; }
-.note-video-empty { display: grid; place-items: center; min-height: 200px; height: 100%; padding: 24px; color: #9b9a97; font-size: 13px; }
+.note-video-empty { display: grid; place-items: center; min-height: 200px; height: 100%; padding: 24px; color: var(--video-text-faint-2); font-size: 13px; }
 .cms-video-block { position: relative; max-width: 640px; margin: 18px 0; }
 .cms-video-block .note-video { margin: 0; }
 .cms-video-player { position: relative; }
-.cms-video-shield { position: absolute; inset: 0 0 auto; width: 100%; aspect-ratio: 16 / 9; min-height: 200px; border: 0; border-radius: 6px; background: #0001; display: grid; place-items: center; cursor: pointer; }
-.cms-video-shield span { display: flex; align-items: center; gap: 7px; padding: 9px 13px; background: #fff; border-radius: 6px; color: #57554f; box-shadow: 0 2px 12px #0002; font-size: 12px; }
-.cms-video-toolbar { display: flex; align-items: center; gap: 4px; position: absolute; top: 8px; right: 8px; z-index: 2; padding: 3px; border: 1px solid #e5e5e2; border-radius: 5px; background: #fff; opacity: 0; }
+.cms-video-shield { position: absolute; inset: 0 0 auto; width: 100%; aspect-ratio: 16 / 9; min-height: 200px; border: 0; border-radius: 6px; background: var(--video-c-00000011); display: grid; place-items: center; cursor: pointer; }
+.cms-video-shield span { display: flex; align-items: center; gap: 7px; padding: 9px 13px; background: var(--video-bg); border-radius: 6px; color: var(--video-c-57554f); box-shadow: 0 2px 12px var(--video-c-00000022); font-size: 12px; }
+.cms-video-toolbar { display: flex; align-items: center; gap: 4px; position: absolute; top: 8px; right: 8px; z-index: 2; padding: 3px; border: 1px solid var(--video-c-e5e5e2); border-radius: 5px; background: var(--video-bg); opacity: 0; }
 .cms-video-block:hover .cms-video-toolbar, .cms-video-block:focus-within .cms-video-toolbar, .cms-video-block[data-interactive=true] .cms-video-toolbar { opacity: 1; }
-.cms-video-toolbar button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; background: transparent; border: 0; border-radius: 3px; color: #787774; cursor: pointer; }
-.cms-video-toolbar button:hover { background: #f1f1ef; }
-.cms-video-settings { margin: 8px 0 0; padding: 10px 12px; border: 1px solid #e5e5e2; border-radius: 5px; font-size: 12px; }
-.cms-video-settings summary { cursor: pointer; color: #787774; }
+.cms-video-toolbar button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; background: transparent; border: 0; border-radius: 3px; color: var(--video-text-muted); cursor: pointer; }
+.cms-video-toolbar button:hover { background: var(--video-surface-muted); }
+.cms-video-settings { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--video-c-e5e5e2); border-radius: 5px; font-size: 12px; }
+.cms-video-settings summary { cursor: pointer; color: var(--video-text-muted); }
 .cms-video-settings form { display: grid; gap: 10px; margin-top: 12px; }
 .cms-video-settings label { display: grid; gap: 4px; }
-.cms-video-settings input { width: 100%; padding: 7px 9px; border: 1px solid #deddd9; border-radius: 4px; background: #fff; font: inherit; }
-.cms-video-settings button { justify-self: start; padding: 5px 10px; border: 1px solid #deddd9; border-radius: 4px; background: #fff; font: inherit; cursor: pointer; }
+.cms-video-settings input { width: 100%; padding: 7px 9px; border: 1px solid var(--video-c-deddd9); border-radius: 4px; background: var(--video-bg); font: inherit; }
+.cms-video-settings button { justify-self: start; padding: 5px 10px; border: 1px solid var(--video-c-deddd9); border-radius: 4px; background: var(--video-bg); font: inherit; cursor: pointer; }
 @media (hover: none) { .cms-video-toolbar { opacity: 1; } }
