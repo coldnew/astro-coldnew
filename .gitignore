@@ -51,6 +51,8 @@ pnpm-debug.log*
 /workspace/finance/*
 !/workspace/finance/ledger.json
 !/workspace/finance/manifest.json
+# Receipts are finance sources like the ledger that names them.
+!/workspace/finance/receipts/
 /.generated/
 /dist-notes/
 

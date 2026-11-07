@@ -302,7 +302,7 @@ export function createFinanceApi(root, notes, workspaces) {
         payload.workspace,
         payload
       );
-      // The file goes when nothing refers to it (Git keeps its history).
+      // The file goes when nothing refers to it (Git keeps its history; see docs/data-inventory.md).
       if (!used && RECEIPT_FILE.test(payload.file))
         await rm(path.join(root, 'finance', 'receipts', payload.file), {
           force: true,
