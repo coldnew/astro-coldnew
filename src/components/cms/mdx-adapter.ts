@@ -103,6 +103,14 @@ function inline(
       return inline(node.children, { ...marks, [mark]: true }, definitions);
     const date = dateMention(node);
     if (date) return [date];
+    if (node.type === 'footnoteReference')
+      return [
+        element('footnote-ref', [{ text: '' }], {
+          nodeType: 'inlineVoid',
+          identifier: node.identifier,
+          label: node.label ?? node.identifier,
+        }),
+      ];
     const styled = styleMarks(node);
     if (styled)
       return inline(node.children, { ...marks, ...styled }, definitions);
@@ -210,6 +218,14 @@ function lineContent(nodes: any[]): PhrasingContent[] {
 }
 function phrasing(nodes: any[]): PhrasingContent[] {
   return nodes.flatMap((node): PhrasingContent[] => {
+    if (node.type === 'footnote-ref')
+      return [
+        {
+          type: 'footnoteReference',
+          identifier: String(node.props?.identifier ?? node.props?.label ?? ''),
+          label: String(node.props?.label ?? ''),
+        } as PhrasingContent,
+      ];
     if (node.type === 'date-mention')
       return [
         {
@@ -390,6 +406,23 @@ function project(
     !node.children.length
   )
     return { type: 'Paragraph', root: element('paragraph', [{ text: '' }]) };
+  // `[^1]: text` with one paragraph is an editable footnote block.
+  if (
+    node.type === 'footnoteDefinition' &&
+    node.children.length === 1 &&
+    node.children[0].type === 'paragraph'
+  )
+    return {
+      type: 'KnowledgeFootnote',
+      root: element(
+        'knowledge-footnote',
+        inline(node.children[0].children, {}, definitions),
+        {
+          identifier: node.identifier,
+          label: node.label ?? node.identifier,
+        }
+      ),
+    };
   // A line holding only a date is parsed as a flow element; it is still text.
   const lone =
     node.type === 'mdxJsxFlowElement' ? dateMention(node) : undefined;
@@ -748,6 +781,13 @@ function printBlock(
       .split('\n')
       .map((line) => `>${line ? ` ${line}` : ''}`)
       .join('\n')}`;
+  }
+  if (block.type === 'KnowledgeFootnote') {
+    const label = String(root.props?.label ?? root.props?.identifier ?? '1');
+    const body = printKnowledge([
+      { type: 'paragraph', children: lineContent(root.children) },
+    ]).trimEnd();
+    return `[^${label}]: ${body.replace(/\n/g, '\n    ')}`;
   }
   if (block.type === 'Paragraph')
     return printKnowledge([

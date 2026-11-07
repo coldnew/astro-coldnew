@@ -2217,3 +2217,9 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-font-choice button span { color: var(--cms-text); font-size: 20px; line-height: 1.2; }
 .cms-font-choice button[aria-checked="true"] { border-color: var(--cms-accent); color: var(--cms-accent); }
 @media (max-width: 640px) { .note-full-width :is(.cms-page-heading, .cms-document-fieldset) { width: auto; } }
+
+/* Footnotes: [^1] references and `[^1]: …` definition blocks. */
+.note-footnote-ref { margin: 0 1px; color: var(--cms-accent); font-size: .72em; cursor: help; }
+.note-footnote { display: flex; gap: 6px; padding: 2px 0; color: var(--cms-text-muted); font-size: 14px; line-height: 1.6; }
+.note-footnote-label { flex: 0 0 auto; min-width: 1.6em; color: var(--cms-text-faint); user-select: none; }
+.note-footnote-text { flex: 1; min-width: 0; }

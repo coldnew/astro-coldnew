@@ -48,6 +48,11 @@ import {
 } from './editor-deletion';
 import { KnowledgeFinance } from './FinanceBlock';
 import { FindBar } from './FindBar';
+import {
+  FootnoteReference,
+  KnowledgeFootnote,
+  nextFootnoteLabel,
+} from './FootnotePlugins';
 import { changedFrontmatter } from './frontmatter-changes';
 import { HistoryPanel } from './HistoryPanel';
 import { ImageBlock } from './ImageBlock';
@@ -156,6 +161,7 @@ import {
   SquarePen,
   Star,
   Strikethrough,
+  Superscript,
   Table2,
   Trash2,
   Type,
@@ -306,6 +312,8 @@ const PLUGINS = [
   ]),
   Link.extend({ elements: { link: { render: EditableLink } } }),
   DateMention,
+  FootnoteReference,
+  KnowledgeFootnote,
   CmsImage,
   KnowledgeXPost,
   KnowledgeXPostGrid,
@@ -381,6 +389,13 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
     ...SNIPPET_ITEMS[id],
     keywords: [id.toLowerCase(), ...SNIPPET_ITEMS[id].keywords],
   })),
+  {
+    id: 'Footnote',
+    title: '註腳',
+    description: '在游標處加入註腳，內容放在頁尾',
+    keywords: ['footnote', 'note', '腳註', '註解', '參考'],
+    icon: <Superscript aria-hidden="true" size={18} />,
+  },
   {
     id: 'SubPage',
     title: '子頁面',
@@ -2257,6 +2272,11 @@ export function CmsApp() {
         startSubPageRef.current(slashBlockRef.current);
         return;
       }
+      if (item.id === 'Footnote') {
+        closeYooptaSlash();
+        insertFootnoteRef.current(slashBlockRef.current);
+        return;
+      }
       if (item.id === 'Image' || item.id === 'Code') {
         const block = slashBlockRef.current
           ? editor.getEditorValue()[slashBlockRef.current]
@@ -2501,6 +2521,48 @@ export function CmsApp() {
       : choice.kind === 'emoji'
         ? insertEmoji(choice.entry.emoji)
         : insertPageLink(choice.page);
+
+  /**
+   * Replaces the typed `/註腳` with a reference `[^n]` and adds `[^n]: ` at
+   * the end of the page, where the caret moves to write the note.
+   */
+  const insertFootnote = (blockId: string | null) => {
+    if (!blockId) return;
+    const slate = editor.blockEditorsMap[blockId];
+    const caret = caretLeaf(blockId);
+    if (!slate || !caret) return;
+    const slash = caret.before.lastIndexOf('/');
+    const label = nextFootnoteLabel(editor);
+    SlateEditor.withoutNormalizing(slate, () => {
+      if (slash >= 0)
+        SlateTransforms.delete(slate, {
+          at: {
+            anchor: { path: caret.path, offset: slash },
+            focus: { path: caret.path, offset: caret.offset },
+          },
+        });
+      SlateTransforms.insertNodes(slate, [
+        editor.y.inline('footnote-ref', {
+          props: { nodeType: 'inlineVoid', identifier: label, label },
+          children: [editor.y.text('')],
+        }),
+        { text: '' },
+      ]);
+    });
+    const last = Math.max(
+      ...Object.values(editor.getEditorValue()).map((block) => block.meta.order)
+    );
+    editor.insertBlock('KnowledgeFootnote', {
+      at: last + 1,
+      focus: true,
+      elements: editor.y('knowledge-footnote', {
+        props: { identifier: label, label },
+        children: [editor.y.text('')],
+      }),
+    });
+  };
+  const insertFootnoteRef = useRef(insertFootnote);
+  insertFootnoteRef.current = insertFootnote;
 
   /** The non-empty text selection inside one block, as a Slate range. */
   const selectedTextRange = () => {

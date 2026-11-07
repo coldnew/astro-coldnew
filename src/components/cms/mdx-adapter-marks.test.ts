@@ -116,3 +116,29 @@ test('an edited list keeps its bullet marker; new lists use -', () => {
     expect(saveMdx(value, session)).toBe(`${marker} uno\n${marker} two\n`);
   }
 });
+
+test('footnote references and one-paragraph definitions are visual and round-trip', () => {
+  const source =
+    'Claim[^1] and another[^note].\n\n[^1]: First **source**.\n\n[^note]: Named note.\n';
+  const { value, session, list } = blocks(source);
+  expect(list.map((block) => block.type)).toEqual([
+    'Paragraph',
+    'KnowledgeFootnote',
+    'KnowledgeFootnote',
+  ]);
+  expect(
+    leaves(list[0]).filter((node) => node.type === 'footnote-ref')
+  ).toHaveLength(2);
+  expect(saveMdx(value, session)).toBe(source);
+  leaves(list[1])[0].text = 'Edited ';
+  expect(saveMdx(value, session)).toContain('[^1]: Edited **source**.');
+  leaves(list[0])[0].text = 'Changed';
+  expect(saveMdx(value, session)).toContain('Changed[^1] and another[^note].');
+});
+
+test('multi-paragraph footnotes stay source', () => {
+  const source = 'A[^1]\n\n[^1]: One.\n\n    Two.\n';
+  const { value, session, list } = blocks(source);
+  expect(list[1].type).toBe('KnowledgeSource');
+  expect(saveMdx(value, session)).toBe(source);
+});
