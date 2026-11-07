@@ -9,6 +9,7 @@ import {
   CodeBlockTabsList,
   CodeBlockTabsTrigger,
 } from './components/CodeBlockTabs';
+import { DateMention } from './components/DateMention';
 import { FinanceView } from './components/FinanceView';
 import { ImageGrid, ImageGridItem } from './components/ImageGrid';
 import { Installation } from './components/Installation';
@@ -72,6 +73,7 @@ const defaultMdxComponents: MDXComponents = {
   VideoEmbed,
   TableOfContents,
   Mark,
+  Date: DateMention,
   Card,
   Cards,
   CodeBlockTabs,

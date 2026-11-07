@@ -14,6 +14,7 @@ import { Bold, CodeMark, Italic, Strike, Underline } from '@yoopta/marks';
 import Paragraph from '@yoopta/paragraph';
 import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
+import { couldBeDate, dateOptions } from '../../lib/date-mention';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 import { AiAssistant, aiTextToMdx } from './AiAssistant';
 import {
@@ -31,6 +32,7 @@ import { ChatView } from './ChatView';
 import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
 import { BackgroundMark, ColorMark } from './color-marks';
 import { COMPONENTS, componentByBlock } from './component-registry';
+import { DateMention } from './DateMentionPlugin';
 import { DocumentOutline } from './DocumentOutline';
 import { EditableLink } from './EditableLink';
 import { EDIT_LINK_EVENT, EditorContextMenu } from './EditorContextMenu';
@@ -113,6 +115,7 @@ import '@yoopta/themes-shadcn/variables.css';
 import { FloatingToolbar } from '@yoopta/ui';
 import {
   Bold as BoldIcon,
+  CalendarDays,
   CheckSquare,
   ChevronDown,
   ChevronRight,
@@ -291,6 +294,7 @@ const PLUGINS = [
     KnowledgeSource,
   ]),
   Link.extend({ elements: { link: { render: EditableLink } } }),
+  DateMention,
   CmsImage,
   KnowledgeXPost,
   KnowledgeXPostGrid,
@@ -636,6 +640,10 @@ type WorkspaceChange = {
   revision?: string | null;
 };
 
+type LinkChoice =
+  | { kind: 'page'; page: PostSummary }
+  | { kind: 'date'; value: string; label: string };
+
 type SelectOptions = {
   /** push: new navigation, replace: same entry, none: already moved by popstate. */
   history?: 'push' | 'replace' | 'none';
@@ -842,6 +850,8 @@ export function CmsApp() {
     path: number[];
     start: number;
     query: string;
+    /** `[[` links to pages; `@` also offers dates. */
+    opener: 'link' | 'mention';
     selected: number;
     x: number;
     y: number;
@@ -951,6 +961,21 @@ export function CmsApp() {
       .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
     return [...recent, ...rest].slice(0, 8);
   }, [pageLinkQuery, allPosts, selectedPath, workspaceId, openedIds]);
+  const pageLinkOpener = pageLinkMenu?.opener;
+  /** What the picker offers: dates first for `@`, then pages. */
+  const linkChoices = useMemo((): LinkChoice[] => {
+    if (pageLinkQuery === undefined) return [];
+    const pages = pageLinkResults.map((page) => ({
+      kind: 'page' as const,
+      page,
+    }));
+    if (pageLinkOpener !== 'mention') return pages;
+    const dates = dateOptions(pageLinkQuery).map((date) => ({
+      kind: 'date' as const,
+      ...date,
+    }));
+    return [...dates, ...(pageLinkQuery.trim() ? pages : pages.slice(0, 5))];
+  }, [pageLinkQuery, pageLinkOpener, pageLinkResults]);
   const sourcePageLinks = useMemo(
     () =>
       allPosts
@@ -2278,6 +2303,21 @@ export function CmsApp() {
       setLinkMenu(null);
       return;
     }
+    // `@word` that matches no date or page is just text (e.g. a handle).
+    if (
+      trigger.opener === 'mention' &&
+      trigger.query.trim() &&
+      !couldBeDate(trigger.query) &&
+      !searchPages(
+        allPosts.filter((post) => !post.deletedAt),
+        trigger.query,
+        { limit: 1, titleOnly: true }
+      ).length
+    ) {
+      dismissedLink.current = key;
+      setLinkMenu(null);
+      return;
+    }
     const rect = window.getSelection()?.getRangeAt(0)?.getBoundingClientRect();
     const current = pageLinkMenu;
     setLinkMenu({
@@ -2285,6 +2325,7 @@ export function CmsApp() {
       path: caret.path,
       start: trigger.start,
       query: trigger.query,
+      opener: trigger.opener,
       selected: current?.query === trigger.query ? current.selected : 0,
       x:
         current?.x ??
@@ -2317,6 +2358,33 @@ export function CmsApp() {
       ]);
     });
   };
+
+  const insertDateMention = (value: string) => {
+    const menu = pageLinkMenuRef.current;
+    setLinkMenu(null);
+    if (!menu) return;
+    const slate = editor.blockEditorsMap[menu.blockId];
+    const caret = caretLeaf(menu.blockId);
+    if (!slate || !caret || caret.path.join() !== menu.path.join()) return;
+    SlateEditor.withoutNormalizing(slate, () => {
+      SlateTransforms.select(slate, {
+        anchor: { path: menu.path, offset: menu.start },
+        focus: { path: menu.path, offset: caret.offset },
+      });
+      SlateTransforms.delete(slate);
+      SlateTransforms.insertNodes(slate, [
+        editor.y.inline('date-mention', {
+          props: { value, nodeType: 'inlineVoid' },
+          children: [editor.y.text('')],
+        }),
+        { text: ' ' },
+      ]);
+    });
+  };
+  const chooseLink = (choice: LinkChoice) =>
+    choice.kind === 'date'
+      ? insertDateMention(choice.value)
+      : insertPageLink(choice.page);
 
   /** The non-empty text selection inside one block, as a Slate range. */
   const selectedTextRange = () => {
@@ -2764,7 +2832,7 @@ export function CmsApp() {
     }
 
     if (pageLinkMenu && !event.nativeEvent.isComposing) {
-      const count = pageLinkResults.length;
+      const count = linkChoices.length;
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         if (count)
@@ -2779,13 +2847,16 @@ export function CmsApp() {
         return;
       }
       if (event.key === 'Enter' || event.key === 'Tab') {
-        const choice = pageLinkResults[pageLinkMenu.selected];
+        const choice = linkChoices[pageLinkMenu.selected];
         if (choice) {
           event.preventDefault();
           event.stopPropagation();
-          insertPageLink(choice);
+          chooseLink(choice);
           return;
         }
+        // Nothing to choose: the key keeps its usual meaning.
+        setLinkMenu(null);
+        return;
       }
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -2839,7 +2910,7 @@ export function CmsApp() {
     // Editor changes arrive batched, so catch the second bracket per keystroke.
     if (
       !pageLinkMenu &&
-      (event.key === '[' || event.key === '【') &&
+      ['[', '【', '@', '＠'].includes(event.key) &&
       !event.metaKey &&
       !event.ctrlKey &&
       !event.altKey
@@ -4988,69 +5059,99 @@ export function CmsApp() {
                     </div>
                   </form>
                 )}
-                {pageLinkMenu && (
-                  <div
-                    className="cms-slash-menu cms-page-link-menu"
-                    role="listbox"
-                    aria-label="連結到頁面"
-                    style={{ left: pageLinkMenu.x, top: pageLinkMenu.y }}
-                    onMouseDown={(event) => event.preventDefault()}
-                  >
-                    <div className="cms-slash-search">
-                      連結到頁面
-                      {pageLinkMenu.query && `：${pageLinkMenu.query}`}
-                    </div>
-                    <div className="cms-slash-list">
-                      {pageLinkResults.map((post, index) => (
-                        <button
-                          key={post.id}
-                          type="button"
-                          role="option"
-                          aria-selected={index === pageLinkMenu.selected}
-                          className={
-                            index === pageLinkMenu.selected ? 'selected' : ''
-                          }
-                          onMouseEnter={() =>
-                            setLinkMenu({
-                              ...pageLinkMenu,
-                              selected: index,
-                            })
-                          }
-                          onClick={() => insertPageLink(post)}
-                        >
-                          <span className="cms-slash-icon">
-                            {post.icon ? (
-                              <span aria-hidden="true">{post.icon}</span>
+                {pageLinkMenu &&
+                  !(
+                    pageLinkMenu.opener === 'mention' &&
+                    pageLinkMenu.query.trim() &&
+                    !linkChoices.length
+                  ) && (
+                    <div
+                      className="cms-slash-menu cms-page-link-menu"
+                      role="listbox"
+                      aria-label={
+                        pageLinkMenu.opener === 'mention'
+                          ? '提及'
+                          : '連結到頁面'
+                      }
+                      style={{ left: pageLinkMenu.x, top: pageLinkMenu.y }}
+                      onMouseDown={(event) => event.preventDefault()}
+                    >
+                      <div className="cms-slash-search">
+                        {pageLinkMenu.opener === 'mention'
+                          ? '提及日期或頁面'
+                          : '連結到頁面'}
+                        {pageLinkMenu.query && `：${pageLinkMenu.query}`}
+                      </div>
+                      <div className="cms-slash-list">
+                        {linkChoices.map((choice, index) => (
+                          <button
+                            key={
+                              choice.kind === 'date'
+                                ? `date-${choice.value}`
+                                : choice.page.id
+                            }
+                            type="button"
+                            role="option"
+                            aria-selected={index === pageLinkMenu.selected}
+                            className={
+                              index === pageLinkMenu.selected ? 'selected' : ''
+                            }
+                            onMouseEnter={() =>
+                              setLinkMenu({
+                                ...pageLinkMenu,
+                                selected: index,
+                              })
+                            }
+                            onClick={() => chooseLink(choice)}
+                          >
+                            <span className="cms-slash-icon">
+                              {choice.kind === 'date' ? (
+                                <CalendarDays size={16} aria-hidden="true" />
+                              ) : choice.page.icon ? (
+                                <span aria-hidden="true">
+                                  {choice.page.icon}
+                                </span>
+                              ) : (
+                                <FileText size={16} aria-hidden="true" />
+                              )}
+                            </span>
+                            {choice.kind === 'date' ? (
+                              <span>
+                                <strong>{choice.label}</strong>
+                                <small>{choice.value}</small>
+                              </span>
                             ) : (
-                              <FileText size={16} aria-hidden="true" />
+                              <span>
+                                <strong>
+                                  {choice.page.title || '未命名筆記'}
+                                </strong>
+                                <small>
+                                  {[
+                                    choice.page.workspaceId !== workspaceId
+                                      ? workspaceLabel(choice.page.workspaceId)
+                                      : '',
+                                    ...breadcrumb(choice.page, allPosts),
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' / ') || '　'}
+                                </small>
+                              </span>
                             )}
-                          </span>
-                          <span>
-                            <strong>{post.title || '未命名筆記'}</strong>
-                            <small>
-                              {[
-                                post.workspaceId !== workspaceId
-                                  ? workspaceLabel(post.workspaceId)
-                                  : '',
-                                ...breadcrumb(post, allPosts),
-                              ]
-                                .filter(Boolean)
-                                .join(' / ') || '　'}
-                            </small>
-                          </span>
-                        </button>
-                      ))}
-                      {pageLinkResults.length === 0 && (
-                        <div className="cms-slash-empty">找不到符合的頁面</div>
-                      )}
+                          </button>
+                        ))}
+                        {linkChoices.length === 0 && (
+                          <div className="cms-slash-empty">
+                            找不到符合的頁面
+                          </div>
+                        )}
+                      </div>
+                      <div className="cms-slash-footer">
+                        <span>↑↓ 選擇</span>
+                        <span>↵ 插入連結</span>
+                        <span>Esc 保留文字</span>
+                      </div>
                     </div>
-                    <div className="cms-slash-footer">
-                      <span>↑↓ 選擇</span>
-                      <span>↵ 插入連結</span>
-                      <span>Esc 保留文字</span>
-                    </div>
-                  </div>
-                )}
+                  )}
                 {yooptaSlash.open && (
                   <div
                     className="cms-slash-menu"

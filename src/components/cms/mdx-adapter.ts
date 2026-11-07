@@ -4,6 +4,7 @@ import type {
   YooptaContentValue,
 } from '@yoopta/editor';
 import type { PhrasingContent, RootContent } from 'mdast';
+import { isValidDay } from '../../lib/date-mention';
 import {
   ALERT_STYLES,
   parseKnowledge,
@@ -96,6 +97,8 @@ function inline(
     ];
     if (mark)
       return inline(node.children, { ...marks, [mark]: true }, definitions);
+    const date = dateMention(node);
+    if (date) return [date];
     const styled = styleMarks(node);
     if (styled)
       return inline(node.children, { ...marks, ...styled }, definitions);
@@ -126,6 +129,27 @@ function inline(
         }),
       ];
     throw new Error(`Preserve inline ${node.type}`);
+  });
+}
+/** `<Date value="2026-11-09" />` with a real calendar day and nothing else. */
+function dateMention(node: any): SlateElement | undefined {
+  if (
+    (node.type !== 'mdxJsxTextElement' && node.type !== 'mdxJsxFlowElement') ||
+    node.name !== 'Date' ||
+    node.children?.length ||
+    node.attributes?.length !== 1
+  )
+    return;
+  const [attribute] = node.attributes;
+  if (
+    attribute.type !== 'mdxJsxAttribute' ||
+    attribute.name !== 'value' ||
+    !isValidDay(attribute.value)
+  )
+    return;
+  return element('date-mention', [{ text: '' }], {
+    nodeType: 'inlineVoid',
+    value: attribute.value,
   });
 }
 /**
@@ -165,8 +189,38 @@ const jsxText = (
     })),
     children: [child],
   }) as unknown as PhrasingContent;
+/**
+ * A paragraph or heading line. Spaces at its end mean nothing in Markdown
+ * (the space typed after an inserted link or date) and would otherwise be
+ * written as `&#x20;`.
+ */
+function lineContent(nodes: any[]): PhrasingContent[] {
+  const content = phrasing(nodes);
+  const last = content.at(-1);
+  if (last?.type === 'text') {
+    const value = last.value.replace(/[ \t]+$/, '');
+    if (value) content[content.length - 1] = { ...last, value };
+    else content.pop();
+  }
+  return content;
+}
 function phrasing(nodes: any[]): PhrasingContent[] {
   return nodes.flatMap((node): PhrasingContent[] => {
+    if (node.type === 'date-mention')
+      return [
+        {
+          type: 'mdxJsxTextElement',
+          name: 'Date',
+          attributes: [
+            {
+              type: 'mdxJsxAttribute',
+              name: 'value',
+              value: String(node.props?.value ?? ''),
+            },
+          ],
+          children: [],
+        } as unknown as PhrasingContent,
+      ];
     if (node.hardBreak && node.text === '\n') return [{ type: 'break' }];
     if (typeof node.text === 'string') {
       let result: PhrasingContent = {
@@ -332,6 +386,14 @@ function project(
     !node.children.length
   )
     return { type: 'Paragraph', root: element('paragraph', [{ text: '' }]) };
+  // A line holding only a date is parsed as a flow element; it is still text.
+  const lone =
+    node.type === 'mdxJsxFlowElement' ? dateMention(node) : undefined;
+  if (lone)
+    return {
+      type: 'Paragraph',
+      root: element('paragraph', [{ text: '' }, lone, { text: '' }]),
+    };
   if (node.type === 'paragraph')
     return {
       type: 'Paragraph',
@@ -685,7 +747,7 @@ function printBlock(
   }
   if (block.type === 'Paragraph')
     return printKnowledge([
-      { type: 'paragraph', children: phrasing(root.children) },
+      { type: 'paragraph', children: lineContent(root.children) },
     ]).trimEnd();
   const depth = headings.indexOf(block.type) + 1;
   if (depth)
@@ -693,7 +755,7 @@ function printBlock(
       {
         type: 'heading',
         depth: depth as 1 | 2 | 3,
-        children: phrasing(root.children),
+        children: lineContent(root.children),
       },
     ]).trimEnd();
   if (block.type === 'Blockquote')

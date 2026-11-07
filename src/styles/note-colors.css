@@ -57,3 +57,6 @@
 .note-bg-pink { background: var(--note-pink-bg); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 0 2px; }
 .note-color-red { color: var(--note-red); }
 .note-bg-red { background: var(--note-red-bg); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 0 2px; }
+/* Date mentions (`<Date value>`), editor and Blog. */
+.note-date { color: var(--note-gray); white-space: nowrap; }
+.note-date time { cursor: default; }

@@ -55,3 +55,56 @@ test('unknown colors, attributes and elements stay source', () => {
     expect(saveMdx(value, session)).toBe(source);
   }
 });
+
+test('date mentions are inline chips and round-trip, even alone on a line', () => {
+  const source =
+    '會議 <Date value="2026-11-09" />，帶筆電。\n\n<Date value="2026-11-10" />\n\n- [ ] 寄信 <Date value="2026-11-11" />\n';
+  const { value, session, list } = blocks(source);
+  expect(list.map((block) => block.type)).toEqual([
+    'Paragraph',
+    'Paragraph',
+    'TodoList',
+  ]);
+  const chip = (block: { value: unknown[] }) =>
+    leaves(block).find((node) => node.type === 'date-mention');
+  expect(chip(list[0])).toMatchObject({ props: { value: '2026-11-09' } });
+  expect(chip(list[1])).toMatchObject({ props: { value: '2026-11-10' } });
+  expect(saveMdx(value, session)).toBe(source);
+  // Editing the text around a date keeps the date.
+  leaves(list[0])[0].text = '改期 ';
+  expect(saveMdx(value, session)).toContain(
+    '改期 <Date value="2026-11-09" />，帶筆電。'
+  );
+});
+
+test('invalid dates and extra props stay source', () => {
+  for (const source of [
+    '<Date value="2026-02-30" />\n',
+    '會議 <Date value="明天" />\n',
+    '<Date value="2026-11-09" format="long" />\n',
+    '<Date value={day} />\n',
+  ]) {
+    const { list } = blocks(source);
+    expect(list[0].type, source).toBe('KnowledgeSource');
+  }
+});
+
+test('a space typed after a date or link at the end of a line is not written', () => {
+  const { value, session, list } = blocks('A\n\nB\n');
+  const paragraph = list[1].value[0] as { children: unknown[] };
+  paragraph.children = [
+    { text: 'See ' },
+    {
+      id: 'd',
+      type: 'date-mention',
+      props: { value: '2026-11-09', nodeType: 'inlineVoid' },
+      children: [{ text: '' }],
+    },
+    { text: ' ' },
+  ];
+  expect(saveMdx(value, session)).toBe(
+    'A\n\nSee <Date value="2026-11-09" />\n'
+  );
+  paragraph.children = [{ text: 'Trailing   ' }];
+  expect(saveMdx(value, session)).toBe('A\n\nTrailing\n');
+});
