@@ -84,7 +84,30 @@ export function remarkAnnotations(
             type: 'link',
             url: `#${id}`,
             data: { hProperties: { 'aria-label': `作者批注 ${number}` } },
-            children: [{ type: 'text', value: String(number) }],
+            // A compiler-owned literal keeps reference numbers out of heading
+            // slug text. It still renders ordinary static link text.
+            children: [
+              {
+                type: 'mdxTextExpression',
+                value: JSON.stringify(String(number)),
+                data: {
+                  estree: {
+                    type: 'Program',
+                    sourceType: 'module',
+                    body: [
+                      {
+                        type: 'ExpressionStatement',
+                        expression: {
+                          type: 'Literal',
+                          value: String(number),
+                          raw: JSON.stringify(String(number)),
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            ],
           },
         ],
       };

@@ -2,6 +2,7 @@ import { evaluate } from '@mdx-js/mdx';
 import { createElement, Fragment } from 'react';
 import * as runtime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
+import rehypeSlug from 'rehype-slug';
 import { describe, expect, it } from 'vitest';
 import { ExportedAnnotations } from '../../../src/components/ExportedAnnotations';
 import {
@@ -32,6 +33,7 @@ async function render(body: string, quotes: string[]) {
   const { default: Content } = await evaluate(body, {
     ...runtime,
     remarkPlugins: [[remarkAnnotations, { entries }]],
+    rehypePlugins: [rehypeSlug],
   });
   return {
     html: renderToStaticMarkup(
@@ -46,6 +48,13 @@ async function render(body: string, quotes: string[]) {
   };
 }
 describe('static annotation references', () => {
+  it('does not change existing heading fragment URLs', async () => {
+    const { html } = await render('## Stable heading\n\nBody', [
+      'Stable heading',
+    ]);
+    expect(html).toContain('<h2 id="stable-heading">');
+    expect(html).not.toContain('id="stable-heading1"');
+  });
   it('renders linked markers and backlinks with no script or quote metadata', async () => {
     const { html, entries } = await render(
       '## 標題\n\n這是 **中文😀重點** 以及結尾。',
