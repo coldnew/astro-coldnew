@@ -1,4 +1,7 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vitest';
+import { ExportedAnnotations } from '../src/components/ExportedAnnotations';
 import { articleSummary } from '../src/lib/article-content';
 import { publicAnnotations } from '../src/lib/page-notes.mjs';
 import { generatePageSummary } from './ai-summary.mjs';
@@ -79,4 +82,18 @@ test('summary refuses stale source before and after generation', async () => {
   await expect(
     generatePageSummary(store, generate, { path: 'one.mdx', revision: 'r1' })
   ).rejects.toThrow('文章已變更');
+});
+
+test('public annotations render as escaped text without executing MDX or HTML', () => {
+  expect(
+    renderToStaticMarkup(createElement(ExportedAnnotations, { entries: [] }))
+  ).toBe('');
+  const html = renderToStaticMarkup(
+    createElement(ExportedAnnotations, {
+      entries: publicAnnotations(page.frontmatter.annotations),
+    })
+  );
+  expect(html).toContain('&lt;script&gt;text&lt;/script&gt;');
+  expect(html).not.toContain('<script>');
+  expect(html).not.toContain('SECRET');
 });

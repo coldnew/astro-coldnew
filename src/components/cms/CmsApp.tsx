@@ -110,6 +110,7 @@ import {
 } from './notes-history';
 import { PageBacklinks } from './PageBacklinks';
 import { CoverPicker, IconPicker } from './PageDecor';
+import { PageNotesPanel } from './PageNotesPanel';
 import { type PageMove, PageTree } from './PageTree';
 import { PublicationPanel } from './PublicationPanel';
 import {
@@ -293,6 +294,8 @@ type YooptaSlashState = {
 };
 
 type FormState = {
+  annotations?: unknown[];
+  aiSummary?: string;
   workspaceId: string;
   title: string;
   description: string;
@@ -698,6 +701,8 @@ function getFormState(post: PostDetail): FormState {
     locked: data.locked === true,
     template: data.template === true,
     dailyTemplate: data.dailyTemplate === true,
+    annotations: Array.isArray(data.annotations) ? data.annotations : undefined,
+    aiSummary: typeof data.aiSummary === 'string' ? data.aiSummary : undefined,
   };
 }
 
@@ -714,6 +719,10 @@ function buildFrontmatter(form: FormState) {
     date: form.date,
   };
 
+  if (form.annotations !== undefined)
+    data.annotations = form.annotations.length ? form.annotations : null;
+  if (form.aiSummary !== undefined)
+    data.aiSummary = form.aiSummary.trim() || null;
   if (form.updatedDate) data.updatedDate = form.updatedDate;
   // Empty clears the field; an absent key (older draft) leaves the file alone.
   if (form.icon !== undefined) data.icon = form.icon || null;
@@ -5973,6 +5982,21 @@ export function CmsApp() {
               </section>
             </details>
 
+            <PageNotesPanel
+              key={selectedPath ?? 'new'}
+              path={selectedPath ?? undefined}
+              revision={revisionRef.current}
+              markdown={markdown}
+              blocked={
+                dirty || saving || Boolean(conflict) || Boolean(syntaxError)
+              }
+              disabled={Boolean(form.locked || selectedPost?.deletedAt)}
+              annotations={form.annotations ?? []}
+              aiSummary={form.aiSummary ?? ''}
+              onAnnotationsChange={(value) => updateForm('annotations', value)}
+              onSummaryChange={(value) => updateForm('aiSummary', value)}
+              onOpenSettings={() => setServerSettingsOpen(true)}
+            />
             {selectedPath && (publishingEnabled || selectedPost?.published) && (
               <PublicationPanel
                 key={selectedPath}

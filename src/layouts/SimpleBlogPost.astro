@@ -3,6 +3,7 @@ import type { CollectionEntry } from 'astro:content';
 import BaseHead from '../components/BaseHead.astro';
 import { BlogFrame } from '../components/BlogFrame';
 import ContinueReading from '../components/ContinueReading.astro';
+import { ExportedAnnotations } from '../components/ExportedAnnotations';
 import FormattedDate from '../components/FormattedDate.astro';
 import { articleDates, articleSummary } from '../lib/article-content';
 import {
@@ -89,6 +90,7 @@ const categories = articleCategories(Astro.props);
       )}
       <div class="prose max-w-none" data-pagefind-body>
         <slot />
+        <ExportedAnnotations entries={Astro.props.publicAnnotations} />
       </div>
       <ContinueReading {...reading} series={navigation.currentSeries} />
     </BlogFrame>

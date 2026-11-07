@@ -2478,3 +2478,13 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-excerpt-label::before, .cms-excerpt-label::after { content: ''; flex: 1; border-top: 1px dashed var(--cms-border); }
 .cms-excerpt-label span { flex-shrink: 0; }
 .cms-excerpt-boundary small { margin-top: 5px; text-align: center; }
+
+
+.cms-page-notes fieldset { display: grid; gap: 12px; min-width: 0; padding: 16px; border: 0; }
+.cms-page-notes fieldset > div { display: grid; gap: 8px; padding-block: 12px; border-block-start: 1px solid var(--cms-border-strong); }
+.cms-page-notes label { display: block; font-size: 13px; color: var(--cms-text); }
+.cms-page-notes textarea { display: block; box-sizing: border-box; width: 100%; min-height: 88px; margin-block-start: 6px; padding: 10px; resize: vertical; border: 1px solid var(--cms-border-strong); border-radius: 5px; color: var(--cms-text); background: var(--cms-bg); font: inherit; line-height: 1.6; }
+.cms-page-notes p { margin: 0; color: var(--cms-text-soft); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.cms-page-notes button { justify-self: start; max-width: 100%; padding: 6px 10px; border: 1px solid var(--cms-border-strong); border-radius: 5px; background: var(--cms-bg); color: var(--cms-text); }
+.cms-page-notes button:disabled { opacity: .5; }
+@media (max-width: 600px) { .cms-page-notes textarea { font-size: 16px; } }

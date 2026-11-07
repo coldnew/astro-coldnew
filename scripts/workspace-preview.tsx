@@ -15,9 +15,12 @@ import { remarkRegistryComponents } from '../astro/mdx/src/remark-registry-compo
 import { remarkVideoEmbeds } from '../astro/mdx/src/remark-video-embeds';
 import { readFinanceView } from '../src/components/cms/finance-model';
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme';
+import { ExportedAnnotations } from '../src/components/ExportedAnnotations';
 import { FinanceView } from '../src/components/FinanceView';
 import { parseKnowledge } from '../src/lib/knowledge-syntax';
+import { publicAnnotations } from '../src/lib/page-notes.mjs';
 import mdxComponents from '../src/mdx-components';
+import { CURRENCIES } from './finance-currencies.mjs';
 
 export async function renderWorkspacePreview(
   page: any,
@@ -82,7 +85,7 @@ export async function renderWorkspacePreview(
     FinanceView: ({ month = defaultMonth, currency = 'TWD' }: any) => (
       <FinanceView
         data={financeSnapshots.get(month)}
-        currency={['TWD', 'USD', 'JPY'].includes(currency) ? currency : 'TWD'}
+        currency={Object.hasOwn(CURRENCIES, currency) ? currency : 'TWD'}
       />
     ),
   };
@@ -125,6 +128,9 @@ export async function renderWorkspacePreview(
             <h1>{page.frontmatter.title}</h1>
             <article className="prose max-w-none">
               <Content components={components} />
+              <ExportedAnnotations
+                entries={publicAnnotations(page.frontmatter.annotations)}
+              />
             </article>
           </main>
           <script type="module" src={assets.script} />
