@@ -306,10 +306,87 @@ try {
       path: `agent-screenshots/blocks-turn-into-${name}.png`,
     });
     await page.keyboard.press('Escape');
+
+    // Excerpt markers are editable document structure, not a raw-code widget.
+    const excerptNote = (
+      await api('page', {
+        frontmatter: { title: `Excerpt ${name}`, workspaceId: workspace },
+        markdown: 'Summary intro.\n\nArticle body stays.\n',
+      })
+    ).post;
+    const excerptBody = async () =>
+      (await api(`page?path=${encodeURIComponent(excerptNote.path)}`)).post
+        .markdown;
+    const waitExcerpt = async (check) => {
+      for (let i = 0; ; i++) {
+        const source = await excerptBody();
+        if (check(source)) return source;
+        if (i > 100) throw Error(`Excerpt save not observed: ${source}`);
+        await delay(100);
+      }
+    };
+    await page.goto(
+      `${origin}/app?workspace=${workspace}&path=${encodeURIComponent(excerptNote.path)}`
+    );
+    const intro = page
+      .locator('[data-slate-string]')
+      .filter({ hasText: 'Summary intro.' })
+      .first();
+    await intro.waitFor();
+    const introBox = await intro.boundingBox();
+    await page.mouse.move(introBox.x + 20, introBox.y + introBox.height / 2);
+    await delay(300);
+    await page.getByRole('button', { name: '在下方新增區塊' }).click();
+    await page.locator('.cms-slash-menu').waitFor();
+    await page.keyboard.type('摘要', { delay: 40 });
+    await page
+      .locator('.cms-slash-menu')
+      .filter({ hasText: '摘要分界' })
+      .waitFor();
+    await page.keyboard.press('Enter');
+    const boundary = page.locator('[data-source-kind="excerpt"]');
+    await boundary.waitFor();
+    const inserted = await waitExcerpt((source) =>
+      source.includes('Summary intro.\n\n{/* more */}\n\nArticle body stays.')
+    );
+    assert.equal(await boundary.locator('textarea').count(), 0);
+    await boundary.hover();
+    await boundary.getByRole('button', { name: '刪除摘要分界' }).click();
+    await waitExcerpt((source) => !source.includes('{/* more */}'));
+    await page.keyboard.press('ControlOrMeta+z');
+    await boundary.waitFor();
+    await waitExcerpt((source) => source === inserted);
+    await page.reload();
+    await boundary.waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await boundary.scrollIntoViewIfNeeded();
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1
+      )
+    );
+    await boundary.screenshot({
+      path: `agent-screenshots/excerpt-${name}.png`,
+    });
+    const preview = await browser.newPage();
+    await preview.goto(
+      `${origin}/preview?page=${encodeURIComponent(excerptNote.id)}`
+    );
+    assert(
+      (await preview.locator('main').innerText()).includes('Summary intro.')
+    );
+    assert(
+      (await preview.locator('main').innerText()).includes(
+        'Article body stays.'
+      )
+    );
+    assert(!(await preview.locator('main').innerText()).includes('摘要分界'));
+    await preview.close();
+    assert.deepEqual(errors, []);
     await browser.close();
     browser = null;
     console.log(
-      `${name}: turn into (heading/todo/callout/text/code) with marks and links, ⌘/, inline and block Markdown shortcuts, ⌘D and ⌘⇧↑↓, /子頁面 create and cancel, toggle insert/edit/fold/convert, hover + and ⋮⋮ menu move passed.`
+      `${name}: block controls, shortcuts, child pages, toggles, excerpt insertion/delete/undo/save/reload/mobile and full preview passed.`
     );
   }
 } catch (error) {

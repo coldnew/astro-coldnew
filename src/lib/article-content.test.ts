@@ -26,7 +26,7 @@ test('publication and modification dates are distinct and normalized', () => {
   ).toBeUndefined();
 });
 
-test('automatic summaries stop at the first standalone excerpt boundary without truncating the article', () => {
+test('automatic summaries stop at the first standalone excerpt boundary and respect manual metadata', () => {
   const body =
     '摘要的 **重點**與 [連結](https://example.com)。\r\n\r\n{/* more */}\r\n\r\n完整文章不應出現在摘要。\r\n\r\n{/* more */}\r\n\n後文';
   expect(articleSummary({}, body)).toBe('摘要的 重點與 連結。');
@@ -36,7 +36,6 @@ test('automatic summaries stop at the first standalone excerpt boundary without 
   expect(articleSummary({ description: 'Generated from Org-mode' }, body)).toBe(
     '摘要的 重點與 連結。'
   );
-  expect(body).toContain('完整文章不應出現在摘要。');
 });
 
 test('comments inside code, inline expressions and unrelated MDX are not excerpt boundaries', () => {
