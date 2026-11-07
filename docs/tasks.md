@@ -775,7 +775,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ### 階段 1：寫作手感
 - [x] 201 文字顏色／背景色／底線：`<Mark color|bg>` 固定色名、`<u>`；右鍵與浮動工具列可設定，Blog 渲染。
 - [x] 202 `@` 提及頁面與日期（`<Date value>`，相對日期輸入時換算）。
-- [ ] 203 `:` emoji 補全，寫入 Unicode。
+- [x] 203 `:` emoji 補全，寫入 Unicode。
 - [ ] 204 頁內尋找／取代（⌘F／⌘⇧H），視覺與原始碼模式。
 - [ ] 205 區塊拖曳排序；多選後批次轉換、上色、複製為 Markdown、刪除。
 - [ ] 206 頁面設定：全寬、小字、字型、鎖定（frontmatter 私人欄位）。
@@ -877,3 +877,4 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] G2 完成 build／verify:release 與所有原始系列檢查，部署到 coldnew/coldnew.github.io master，commit 87763c50，Pages workflow success。
 - [x] G3 線上驗證 build-info／141 公開文章／17 系列／舊網址／4 草稿 404，並同步本地預覽。詳見 docs/deployments/2026-11-07.md；3 篇無目前來源的舊文章未額外匯入。
 - 202：輸入 `@`（或全形 `＠`）開啟「提及」選單：前面是開頭、空白或標點時才觸發，`me@example.com` 不會；先列日期（空白時為今天／明天／昨天，可輸入今天、明天、後天、週五、星期五、下週一、friday、next sunday、3天後、in 10 days、2027/1/3、12-25），再列符合標題的頁面。頁面插入既有的 `[標題](page:ID)`；日期插入行內、不可編輯的日期晶片，MDX 為 `<Date value="2026-11-09" />`（一律存絕對日期，以本機時區計算，深夜不會跑到隔天）。編輯器顯示「@今天／@明天／@11月9日」，Blog 與預覽以 `<time>` 顯示「2026年11月9日」。只有一個日期的行在 MDX 會被解析成區塊元素，adapter 仍當段落讀取，重新載入不會變成原始碼區塊；無效日期、多餘屬性或運算式維持原始碼。待辦中的日期即為 198 索引的到期日。輸入到目前為止已不可能是日期或頁面的 `@字`（例如帳號）會自動關閉選單並記住，不影響後續輸入；選單開著但沒有可選項時 Enter 照常換行。另修正：在行尾插入連結或日期後輸入的空白，原本會寫成 `&#x20;`，現在段落與標題行尾空白不寫出。驗收：觸發（email、全形、雙空白、長度）、日期解析（相對詞、週幾、下週、天數、各種日期格式、無效日期、部分輸入）、adapter（行內、單獨一行、待辦、無效值保留、行尾空白）單元測試；新增 verify:mentions 並接入 verify:notes，Chromium／Firefox 驗證 @ 選單順序、「明」縮小範圍、下週一、頁面提及、email 與無符合文字不插入、單獨一行的日期重新載入後仍是晶片、預覽的絕對日期。頁面連結、區塊、貼上、草稿、格式、清單、CMS 回歸通過。
+- 203：輸入 `:` 加名稱開啟 emoji 選單，選擇後以 Unicode 字元取代 `:名稱`（MDX 只有字元本身）。可用 GitHub shortcode（`:tada`、`:+1`）、英文名稱與標籤、繁體中文名稱與標籤（`:火箭`、`:笑`）搜尋；選單顯示中文名稱與 shortcode。資料來自 emojibase-data（MIT，含 zh-hant），只在第一次觸發時載入（兩個約 85 KB gzip 的獨立 chunk），不影響開啟速度；膚色選擇元件不列出。觸發規則：`:` 位於開頭或空白／標點後，名稱至少 2 個英數字或 1 個漢字、不含空白，所以 `10:30`、`https:`、`note:todo`、`:)` 不會開啟；載入後找不到的名稱自動關閉並記住，Esc 保留原文字。中文名稱透過輸入法 compositionend 同步（`【【` 後以輸入法輸入的頁面名稱也因此即時篩選）。驗收：觸發規則與搜尋（shortcode、英文、繁中、排除膚色）單元測試，369 個單元測試通過；新增 verify:emoji 並接入 verify:notes，Chromium（以 DevTools 協定模擬真實輸入法組字）／Firefox 驗證延遲載入、`:tada` 插入 🎉、`:火箭` 插入 🚀、時間／未知名稱／Esc 保持文字。頁面連結測試改為精確選取本工作區頁面（其他工作區的同名頁本來就會出現）；頁面連結、提及、區塊、清單、格式回歸通過。

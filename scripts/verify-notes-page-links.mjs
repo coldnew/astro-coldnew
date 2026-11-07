@@ -171,7 +171,8 @@ try {
     await page.keyboard.insertText(' 【【');
     await menu.waitFor();
     await page.keyboard.insertText('進階');
-    await menu.getByRole('option', { name: /Rust 進階/ }).click();
+    // Other workspaces' pages may match too; pick this workspace's page.
+    await menu.getByRole('option', { name: 'Rust 進階', exact: true }).click();
     await menu.waitFor({ state: 'detached' });
     saved = await until(source.id, (post) =>
       post.markdown.includes(`(page:${advanced.id})`)
