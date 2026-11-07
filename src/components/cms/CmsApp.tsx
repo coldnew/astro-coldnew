@@ -114,6 +114,7 @@ import { QuickSwitcher } from './QuickSwitcher';
 import { breadcrumb, searchPages } from './quick-search';
 import { ServerSettings } from './ServerSettings';
 import type { SourceEditorHandle } from './source-editor';
+import { TasksView } from './TasksView';
 import { TemplateValue } from './TemplateValuePlugin';
 import {
   isMarkActive,
@@ -159,6 +160,7 @@ import {
   Link2,
   List,
   ListOrdered,
+  ListTodo,
   MessageSquare,
   MessageSquarePlus,
   Minus,
@@ -1223,6 +1225,8 @@ export function CmsApp() {
           void selectPostRef.current(path, { history: 'replace' });
         else if (!path && params.get('view') === 'library')
           openLibraryRef.current('none');
+        else if (!path && params.get('view') === 'tasks')
+          openTasksRef.current('none');
         else if (!path && params.get('view') === 'chat' && params.get('chat'))
           openChatRef.current(params.get('chat') ?? '', 'none');
       })
@@ -1304,7 +1308,9 @@ export function CmsApp() {
     media.addEventListener('change', follow);
     return () => media.removeEventListener('change', follow);
   }, [themePreference]);
-  const [view, setView] = useState<'notes' | 'library' | 'chat'>('notes');
+  const [view, setView] = useState<'notes' | 'library' | 'chat' | 'tasks'>(
+    'notes'
+  );
   const [chatId, setChatId] = useState('');
   const [chatVersion, setChatVersion] = useState(0);
   const [captureOpen, setCaptureOpen] = useState(false);
@@ -1657,6 +1663,10 @@ export function CmsApp() {
     };
     if (target.view === 'library') {
       openLibraryRef.current('none');
+      return;
+    }
+    if (target.view === 'tasks') {
+      openTasksRef.current('none');
       return;
     }
     if (target.view === 'chat' && target.chat) {
@@ -2808,6 +2818,24 @@ export function CmsApp() {
   };
   const openLibraryRef = useRef(openLibrary);
   openLibraryRef.current = openLibrary;
+  /** All tasks across notes, as a full-page view. */
+  const openTasks = (how: 'push' | 'none' = 'push') => {
+    if (savingRef.current || uploadingRef.current) return;
+    if (
+      how === 'push' &&
+      dirty &&
+      !window.confirm(
+        '尚有未儲存內容。草稿會保留在此裝置，之後開啟此頁可還原。確定開啟待辦？'
+      )
+    )
+      return;
+    switchWorkspace(workspaceId, { confirmed: true, history: 'none' });
+    setView('tasks');
+    writeEntry({ workspaceId, path: '', view: 'tasks' }, how);
+    setSidebarOpen(false);
+  };
+  const openTasksRef = useRef(openTasks);
+  openTasksRef.current = openTasks;
   /** A chat also replaces the note area, like Notion AI's full-page chat. */
   const openChat = (id: string, how: 'push' | 'none' = 'push') => {
     if (savingRef.current || uploadingRef.current) return;
@@ -4130,6 +4158,14 @@ export function CmsApp() {
           <button
             className="cms-home-nav"
             type="button"
+            aria-current={view === 'tasks' ? 'page' : undefined}
+            onClick={() => openTasks()}
+          >
+            <ListTodo size={16} aria-hidden="true" /> 待辦
+          </button>
+          <button
+            className="cms-home-nav"
+            type="button"
             onClick={() => void newChat()}
           >
             <MessageSquarePlus size={16} aria-hidden="true" /> 新對話
@@ -4358,9 +4394,12 @@ export function CmsApp() {
             {form.title ||
               (view === 'library'
                 ? '頁面庫'
-                : view === 'chat'
-                  ? chats.find((chat) => chat.id === chatId)?.title || 'AI 對話'
-                  : '首頁')}
+                : view === 'tasks'
+                  ? '待辦'
+                  : view === 'chat'
+                    ? chats.find((chat) => chat.id === chatId)?.title ||
+                      'AI 對話'
+                    : '首頁')}
           </span>
           {activeRef.current && (
             <DocumentOutline
@@ -4580,6 +4619,18 @@ export function CmsApp() {
             chats={chats}
             onOpenChat={(id) => openChat(id)}
             {...libraryActions}
+          />
+        )}
+        {view === 'tasks' && !activeRef.current && !selectedPath && (
+          <TasksView
+            workspaceId={workspaceId}
+            workspaceName={currentWorkspace?.name ?? workspaceId}
+            version={allPosts}
+            onOpen={(task) =>
+              void selectPost(task.path, { reveal: task.text }).catch((err) =>
+                setError(err instanceof Error ? err.message : String(err))
+              )
+            }
           />
         )}
         {view === 'chat' && chatId && !activeRef.current && !selectedPath && (

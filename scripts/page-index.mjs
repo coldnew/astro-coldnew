@@ -144,6 +144,7 @@ export function createPageIndex({ list }) {
             pageId: page.id,
             title: page.title,
             path: page.path,
+            revision: page.revision,
             workspaceId: page.workspaceId,
           });
     }

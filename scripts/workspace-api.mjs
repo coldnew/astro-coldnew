@@ -20,6 +20,7 @@ import {
 import { backlinks } from './page-backlinks.mjs';
 import { createPageIndex } from './page-index.mjs';
 import { createPublicationStore, pageLinks } from './publication-store.mjs';
+import { toggleTaskLine } from './task-toggle.mjs';
 import { createTwitterService } from './twitter-service.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
 import { createWorkspaceRegistry } from './workspace-registry.mjs';
@@ -736,6 +737,26 @@ export function createWorkspaceApi({
           tasks: await pageIndex.tasks({
             workspaceId,
             includeDone: url.searchParams.get('done') === '1',
+          }),
+        });
+        return;
+      }
+      if (url.pathname === '/api/cms/index/task' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        const page = await store.read(payload.path);
+        if (payload.revision && payload.revision !== page.revision)
+          throw new ContentError('頁面已變更，請重新整理', 409);
+        sendJson(res, 200, {
+          post: await savePost({
+            path: page.path,
+            revision: page.revision,
+            frontmatter: {},
+            markdown: toggleTaskLine(
+              page.markdown,
+              Number(payload.line),
+              payload.checked === true,
+              String(payload.text ?? '')
+            ),
           }),
         });
         return;
