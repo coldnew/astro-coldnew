@@ -896,3 +896,9 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] T2 驗證主題輸出／連結不存在、分類系列及 RWD／草稿檢查通過，更新本地預覽並 commit；此次先供預覽，不自動部署。
 
 - T1–T2: Removed generated topic definitions, navigation payload, desktop/drawer/search links, about-page link and both topics routes. Categories, explicit series, archives and tags remain. Updated navigation regression checks to require topics URLs return 404 and category navigation still works. Related unit tests (5), changed-file Biome checks, Astro check and full verify:release passed; real 4325 preview shows topics 404 and category/series 200, drafts remain excluded. Local preview only; GitHub has not been redeployed for this review.
+
+## 分類整合章節順序
+
+- [ ] M1 分類作為唯一文章群組入口，系列 metadata 僅保留章節順序；移除系列總覽及重複導覽。
+- [ ] M2 分類頁直接呈現有序章節與前後篇，舊系列網址轉址到分類；保留既有明確章節的分類歸屬。
+- [ ] M3 驗證分類數量／順序／轉址／RWD／草稿排除，更新本地預覽並逐步 commit；不自動部署。
