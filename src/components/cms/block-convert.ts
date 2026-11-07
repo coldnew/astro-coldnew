@@ -1,3 +1,5 @@
+import type { YooEditor } from '@yoopta/editor';
+import { loadMdx } from './mdx-adapter';
 /**
  * "Turn into" for text blocks. The target block is built from its MDX syntax
  * through the normal adapter, then receives the original inline content, so
@@ -88,4 +90,36 @@ export function codeSource(text: string) {
   );
   const fence = '`'.repeat(longest + 1);
   return `${fence}text\n${text}\n${fence}`;
+}
+
+/** Rebuilds a text block as another type from its MDX syntax. */
+export function convertBlock(
+  editor: YooEditor,
+  blockId: string,
+  type: TurnInto
+) {
+  const block = editor.getEditorValue()[blockId];
+  if (!block || block.type === type) return;
+  const inline = inlineContent(block.value as never);
+  const source =
+    type === 'Code'
+      ? codeSource(plainText(inline))
+      : (TURN_INTO.find((item) => item.type === type)?.template ?? 'x');
+  // Void code blocks must be created by the editor itself to render live.
+  const element =
+    type === 'Code'
+      ? editor.y('code', {
+          props: { nodeType: 'void', kind: 'code', source },
+        })
+      : withInline(
+          Object.values(loadMdx(source).value)[0].value[0] as never,
+          inline
+        );
+  editor.toggleBlock(type, {
+    at: block.meta.order,
+    scope: 'block',
+    preserveContent: false,
+    focus: true,
+    elements: element as never,
+  });
 }

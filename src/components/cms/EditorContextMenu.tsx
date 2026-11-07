@@ -50,12 +50,9 @@ import {
 } from './BlockDeletionControls';
 import {
   CONVERTIBLE,
-  codeSource,
-  inlineContent,
-  plainText,
+  convertBlock,
   TURN_INTO,
   type TurnInto,
-  withInline,
 } from './block-convert';
 import { copyText } from './browser-utils';
 import {
@@ -63,7 +60,6 @@ import {
   deleteEditorImage,
   selectEditorBlock,
 } from './editor-deletion';
-import { loadMdx } from './mdx-adapter';
 import {
   type ColorMarkName,
   clearMarks,
@@ -238,33 +234,8 @@ export function EditorContextMenu({
     });
     return true;
   };
-  /** Rebuilds a text block as another type from its MDX syntax. */
-  const convert = (blockId: string, type: TurnInto) => {
-    const block = editor.getEditorValue()[blockId];
-    if (!block || block.type === type) return;
-    const inline = inlineContent(block.value as never);
-    const source =
-      type === 'Code'
-        ? codeSource(plainText(inline))
-        : (TURN_INTO.find((item) => item.type === type)?.template ?? 'x');
-    // Void code blocks must be created by the editor itself to render live.
-    const element =
-      type === 'Code'
-        ? editor.y('code', {
-            props: { nodeType: 'void', kind: 'code', source },
-          })
-        : withInline(
-            Object.values(loadMdx(source).value)[0].value[0] as never,
-            inline
-          );
-    editor.toggleBlock(type, {
-      at: block.meta.order,
-      scope: 'block',
-      preserveContent: false,
-      focus: true,
-      elements: element as never,
-    });
-  };
+  const convert = (blockId: string, type: TurnInto) =>
+    convertBlock(editor, blockId, type);
   const openRef = useRef(open);
   openRef.current = open;
   /** Opens at the current text selection, e.g. from ⌘K or the toolbar. */

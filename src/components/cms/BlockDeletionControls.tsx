@@ -1,14 +1,24 @@
 import { useYooptaEditor } from '@yoopta/editor';
-import { FloatingBlockActions, SelectionBox } from '@yoopta/ui';
-import { GripVertical, Plus, Trash2, X } from 'lucide-react';
-import { type MouseEvent, useEffect, useState } from 'react';
+import { DragHandle, FloatingBlockActions, SelectionBox } from '@yoopta/ui';
+import { Copy, GripVertical, Plus, Trash2, X } from 'lucide-react';
+import { type MouseEvent, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Editor } from 'slate';
+import { NOTE_COLOR_LABELS, NOTE_COLORS } from '../../lib/note-colors';
+import {
+  CONVERTIBLE,
+  convertBlock,
+  TURN_INTO,
+  type TurnInto,
+} from './block-convert';
+import { copyText } from './browser-utils';
 import {
   clearEditorBlockSelection,
   deleteEditorBlocks,
   handleEditorDelete,
   selectEditorBlock,
 } from './editor-deletion';
+import { setColor } from './text-format';
 
 /** Opens the block menu for `detail.blockId` at `detail.x/y`. */
 export const OPEN_BLOCK_MENU_EVENT = 'cms:open-block-menu';
@@ -16,9 +26,12 @@ export type BlockMenuRequest = { blockId: string; x: number; y: number };
 
 export function BlockDeletionControls({
   onAddBelow,
+  getSource,
 }: {
   /** Inserts a block after `blockId` and starts the slash menu there. */
   onAddBelow: (blockId: string) => void;
+  /** MDX of the given blocks, in document order. */
+  getSource?: (ids: string[]) => string;
 }) {
   const editor = useYooptaEditor();
   const [selectionRoot, setSelectionRoot] = useState<HTMLElement | null>(null);
@@ -29,7 +42,23 @@ export function BlockDeletionControls({
       ),
     [editor]
   );
-  const [selected, setSelected] = useState<string[]>([]);
+  const [current, setSelected] = useState<string[]>([]);
+  /**
+   * The editor clears its block selection when it loses focus, which using
+   * the bar's menus does. The ids are held from the first press on the bar
+   * until the user clicks anywhere else.
+   */
+  const [held, setHeld] = useState<string[] | null>(null);
+  const selected = held ?? current;
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!held) return;
+    const release = (event: PointerEvent) => {
+      if (!bar.current?.contains(event.target as Node)) setHeld(null);
+    };
+    document.addEventListener('pointerdown', release, true);
+    return () => document.removeEventListener('pointerdown', release, true);
+  }, [held]);
   useEffect(() => {
     const update = () =>
       setSelected(
@@ -88,35 +117,43 @@ export function BlockDeletionControls({
                   >
                     <Plus size={16} />
                   </FloatingBlockActions.Button>
-                  <FloatingBlockActions.Button
-                    title="區塊選單（也可按右鍵；Shift+點擊延伸選取）"
-                    aria-label="區塊選單"
-                    aria-haspopup="menu"
-                    data-block-target={blockId}
-                    onMouseDown={(event: MouseEvent<HTMLButtonElement>) =>
-                      event.preventDefault()
-                    }
-                    onClick={(event: MouseEvent<HTMLButtonElement>) => {
-                      // Shift+click extends the block selection instead.
-                      if (event.shiftKey) {
-                        selectEditorBlock(editor, blockId, true);
-                        return;
+                  {/* Click opens the block menu; dragging moves the block(s). */}
+                  <DragHandle blockId={blockId} asChild>
+                    <FloatingBlockActions.Button
+                      title="拖曳以移動；點擊開啟區塊選單（也可按右鍵；Shift+點擊延伸選取）"
+                      aria-label="區塊選單"
+                      aria-haspopup="menu"
+                      data-block-target={blockId}
+                      onMouseDown={(event: MouseEvent<HTMLButtonElement>) =>
+                        event.preventDefault()
                       }
-                      // Like Notion: the handle selects the block and opens its menu.
-                      selectEditorBlock(editor, blockId, false);
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      window.dispatchEvent(
-                        new CustomEvent<BlockMenuRequest>(
-                          OPEN_BLOCK_MENU_EVENT,
-                          {
-                            detail: { blockId, x: rect.right + 4, y: rect.top },
-                          }
-                        )
-                      );
-                    }}
-                  >
-                    <GripVertical size={16} />
-                  </FloatingBlockActions.Button>
+                      onClick={(event: MouseEvent<HTMLButtonElement>) => {
+                        // Shift+click extends the block selection instead.
+                        if (event.shiftKey) {
+                          selectEditorBlock(editor, blockId, true);
+                          return;
+                        }
+                        // Like Notion: the handle selects the block and opens its menu.
+                        selectEditorBlock(editor, blockId, false);
+                        const rect =
+                          event.currentTarget.getBoundingClientRect();
+                        window.dispatchEvent(
+                          new CustomEvent<BlockMenuRequest>(
+                            OPEN_BLOCK_MENU_EVENT,
+                            {
+                              detail: {
+                                blockId,
+                                x: rect.right + 4,
+                                y: rect.top,
+                              },
+                            }
+                          )
+                        );
+                      }}
+                    >
+                      <GripVertical size={16} />
+                    </FloatingBlockActions.Button>
+                  </DragHandle>
                 </>
               )
             }
@@ -127,20 +164,84 @@ export function BlockDeletionControls({
       {!!selected.length &&
         createPortal(
           <div
+            ref={bar}
             className="cms-block-selection-tools cms-workspace-surface"
             role="group"
             aria-label="已選取區塊"
+            onPointerDownCapture={() => {
+              if (current.length) setHeld(current);
+            }}
+            onMouseDown={(event) => {
+              // Buttons keep the editor focused; menus need focus to open.
+              if (!(event.target instanceof HTMLSelectElement))
+                event.preventDefault();
+            }}
             onKeyDown={(event) => {
               if (event.key === 'Escape') {
                 event.preventDefault();
+                setHeld(null);
                 clearEditorBlockSelection(editor);
               } else handleEditorDelete(event, editor);
             }}
           >
             <span>已選取 {selected.length} 個區塊</span>
+            {getSource && (
+              <button
+                type="button"
+                onClick={() => void copyText(getSource(selected))}
+              >
+                <Copy size={15} />
+                複製為 MDX
+              </button>
+            )}
+            <select
+              aria-label="轉換所選區塊"
+              value=""
+              onChange={(event) => {
+                const type = event.target.value as TurnInto;
+                if (!type) return;
+                for (const id of selected)
+                  if (CONVERTIBLE.has(editor.getEditorValue()[id]?.type ?? ''))
+                    convertBlock(editor, id, type);
+              }}
+            >
+              <option value="">轉換成…</option>
+              {TURN_INTO.filter((item) => item.type !== 'Code').map((item) => (
+                <option key={item.type} value={item.type}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="所選區塊的文字顏色"
+              value=""
+              onChange={(event) => {
+                const value = event.target.value;
+                if (!value) return;
+                const color = value === 'default' ? '' : value;
+                // Applies to all text of each block, like Notion's block color.
+                for (const id of selected) {
+                  const slate = editor.blockEditorsMap[id];
+                  if (slate)
+                    setColor(slate, Editor.range(slate, []), 'color', color);
+                }
+              }}
+            >
+              <option value="">文字顏色…</option>
+              <option value="default">預設</option>
+              {NOTE_COLORS.map((color) => (
+                <option key={color} value={color}>
+                  {NOTE_COLOR_LABELS[color]}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
-              onClick={() => deleteEditorBlocks(editor, selected)}
+              className="danger"
+              onClick={() => {
+                setHeld(null);
+                deleteEditorBlocks(editor, selected);
+              }}
             >
               <Trash2 size={15} />
               刪除所選區塊
@@ -148,7 +249,10 @@ export function BlockDeletionControls({
             <button
               type="button"
               aria-label="取消區塊選取"
-              onClick={() => clearEditorBlockSelection(editor)}
+              onClick={() => {
+                setHeld(null);
+                clearEditorBlockSelection(editor);
+              }}
             >
               <X size={15} />
             </button>
