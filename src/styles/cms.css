@@ -2183,3 +2183,4 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-context-colors button { display: grid; place-items: center; min-width: 0; height: 24px; padding: 0; border: 1px solid var(--cms-border); border-radius: 4px; background: transparent; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .cms-context-colors button[aria-checked="true"] { outline: 2px solid var(--cms-accent); outline-offset: 1px; }
 .cms-context-colors button:hover { border-color: var(--cms-text-faint); }
+.cms-emoji-choice { font-size: 18px; line-height: 1; }

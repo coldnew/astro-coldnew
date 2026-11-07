@@ -9,8 +9,25 @@ const AT = ['@', '＠'];
 export type LinkTrigger = {
   start: number;
   query: string;
-  opener: 'link' | 'mention';
+  opener: 'link' | 'mention' | 'emoji';
 };
+
+/**
+ * `:smile` / `:笑`: a colon starting a word, then a short name. Times
+ * (10:30), URLs (https:) and smileys (`:)`) never match.
+ */
+function emojiTrigger(text: string): LinkTrigger | null {
+  const start = text.lastIndexOf(':');
+  if (start < 0) return null;
+  const before = text[start - 1];
+  if (start > 0 && /[\p{L}\p{N}_:/]/u.test(before ?? '')) return null;
+  const query = text.slice(start + 1);
+  if (!/^[\p{L}\p{N}_+-]{1,30}$/u.test(query)) return null;
+  const cjk = /\p{Script=Han}/u.test(query);
+  return query.length >= (cjk ? 1 : 2)
+    ? { start, query, opener: 'emoji' }
+    : null;
+}
 
 export function findLinkTrigger(textBeforeCaret: string): LinkTrigger | null {
   let best: LinkTrigger | null = null;
@@ -33,6 +50,8 @@ export function findLinkTrigger(textBeforeCaret: string): LinkTrigger | null {
         opener: 'mention',
       };
   }
+  const emoji = emojiTrigger(textBeforeCaret);
+  if (emoji && (!best || emoji.start > best.start)) best = emoji;
   if (!best) return null;
   // Closing brackets or long text mean the user is not choosing a page.
   if (
@@ -49,8 +68,16 @@ export function findLinkTrigger(textBeforeCaret: string): LinkTrigger | null {
   return best;
 }
 
-/** Only a freshly typed opener opens the picker; old text stays inert. */
+/**
+ * Only a freshly typed opener opens the picker; old text stays inert. An
+ * emoji name opens once it is long enough (the opener alone matches nothing).
+ */
 export function opensLinkTrigger(textBeforeCaret: string) {
   const trigger = findLinkTrigger(textBeforeCaret);
-  return Boolean(trigger && trigger.query === '');
+  return Boolean(
+    trigger &&
+      (trigger.query === '' ||
+        (trigger.opener === 'emoji' &&
+          trigger.start + 1 + trigger.query.length === textBeforeCaret.length))
+  );
 }

@@ -53,3 +53,23 @@ it('opens only right after typing the opener', () => {
   expect(opensLinkTrigger('text [[a')).toBe(false);
   expect(opensLinkTrigger('[')).toBe(false);
 });
+
+it(': opens emoji search for names, not times, URLs or smileys', () => {
+  expect(findLinkTrigger('好棒 :tada')).toEqual({
+    start: 3,
+    query: 'tada',
+    opener: 'emoji',
+  });
+  expect(findLinkTrigger(':笑')).toMatchObject({
+    opener: 'emoji',
+    query: '笑',
+  });
+  expect(findLinkTrigger(':+1')).toMatchObject({ query: '+1' });
+  expect(findLinkTrigger('start :t')).toBeNull();
+  expect(findLinkTrigger('at 10:30')).toBeNull();
+  expect(findLinkTrigger('https://x')).toBeNull();
+  expect(findLinkTrigger('note:todo')).toBeNull();
+  expect(findLinkTrigger('ok :)')).toBeNull();
+  expect(findLinkTrigger(':smile done')).toBeNull();
+  expect(opensLinkTrigger('x :ta')).toBe(true);
+});

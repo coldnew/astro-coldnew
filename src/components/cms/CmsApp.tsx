@@ -15,6 +15,11 @@ import Paragraph from '@yoopta/paragraph';
 import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
 import { couldBeDate, dateOptions } from '../../lib/date-mention';
+import {
+  type EmojiEntry,
+  loadEmojiIndex,
+  searchEmoji,
+} from '../../lib/emoji-search';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 import { AiAssistant, aiTextToMdx } from './AiAssistant';
 import {
@@ -642,7 +647,8 @@ type WorkspaceChange = {
 
 type LinkChoice =
   | { kind: 'page'; page: PostSummary }
-  | { kind: 'date'; value: string; label: string };
+  | { kind: 'date'; value: string; label: string }
+  | { kind: 'emoji'; entry: EmojiEntry };
 
 type SelectOptions = {
   /** push: new navigation, replace: same entry, none: already moved by popstate. */
@@ -850,8 +856,8 @@ export function CmsApp() {
     path: number[];
     start: number;
     query: string;
-    /** `[[` links to pages; `@` also offers dates. */
-    opener: 'link' | 'mention';
+    /** `[[` links to pages; `@` also offers dates; `:` picks an emoji. */
+    opener: 'link' | 'mention' | 'emoji';
     selected: number;
     x: number;
     y: number;
@@ -962,9 +968,21 @@ export function CmsApp() {
     return [...recent, ...rest].slice(0, 8);
   }, [pageLinkQuery, allPosts, selectedPath, workspaceId, openedIds]);
   const pageLinkOpener = pageLinkMenu?.opener;
+  const [emojiIndex, setEmojiIndex] = useState<EmojiEntry[] | null>(null);
+  useEffect(() => {
+    if (pageLinkOpener === 'emoji' && !emojiIndex)
+      loadEmojiIndex()
+        .then(setEmojiIndex)
+        .catch(() => {});
+  }, [pageLinkOpener, emojiIndex]);
   /** What the picker offers: dates first for `@`, then pages. */
   const linkChoices = useMemo((): LinkChoice[] => {
     if (pageLinkQuery === undefined) return [];
+    if (pageLinkOpener === 'emoji')
+      return searchEmoji(emojiIndex ?? [], pageLinkQuery).map((entry) => ({
+        kind: 'emoji' as const,
+        entry,
+      }));
     const pages = pageLinkResults.map((page) => ({
       kind: 'page' as const,
       page,
@@ -975,7 +993,7 @@ export function CmsApp() {
       ...date,
     }));
     return [...dates, ...(pageLinkQuery.trim() ? pages : pages.slice(0, 5))];
-  }, [pageLinkQuery, pageLinkOpener, pageLinkResults]);
+  }, [pageLinkQuery, pageLinkOpener, pageLinkResults, emojiIndex]);
   const sourcePageLinks = useMemo(
     () =>
       allPosts
@@ -2303,6 +2321,16 @@ export function CmsApp() {
       setLinkMenu(null);
       return;
     }
+    // `:name` with no emoji, once the list has loaded, is just text.
+    if (
+      trigger.opener === 'emoji' &&
+      emojiIndex &&
+      !searchEmoji(emojiIndex, trigger.query, 1).length
+    ) {
+      dismissedLink.current = key;
+      setLinkMenu(null);
+      return;
+    }
     // `@word` that matches no date or page is just text (e.g. a handle).
     if (
       trigger.opener === 'mention' &&
@@ -2335,6 +2363,8 @@ export function CmsApp() {
         Math.min((rect?.bottom ?? 80) + 8, window.innerHeight - 360),
     });
   };
+  const syncPageLinkMenuRef = useRef(syncPageLinkMenu);
+  syncPageLinkMenuRef.current = syncPageLinkMenu;
   const insertPageLink = (target: PostSummary) => {
     const menu = pageLinkMenuRef.current;
     setLinkMenu(null);
@@ -2381,10 +2411,25 @@ export function CmsApp() {
       ]);
     });
   };
+  const insertEmoji = (emoji: string) => {
+    const menu = pageLinkMenuRef.current;
+    setLinkMenu(null);
+    if (!menu) return;
+    const slate = editor.blockEditorsMap[menu.blockId];
+    const caret = caretLeaf(menu.blockId);
+    if (!slate || !caret || caret.path.join() !== menu.path.join()) return;
+    SlateTransforms.select(slate, {
+      anchor: { path: menu.path, offset: menu.start },
+      focus: { path: menu.path, offset: caret.offset },
+    });
+    SlateTransforms.insertText(slate, emoji);
+  };
   const chooseLink = (choice: LinkChoice) =>
     choice.kind === 'date'
       ? insertDateMention(choice.value)
-      : insertPageLink(choice.page);
+      : choice.kind === 'emoji'
+        ? insertEmoji(choice.entry.emoji)
+        : insertPageLink(choice.page);
 
   /** The non-empty text selection inside one block, as a Slate range. */
   const selectedTextRange = () => {
@@ -2910,7 +2955,9 @@ export function CmsApp() {
     // Editor changes arrive batched, so catch the second bracket per keystroke.
     if (
       !pageLinkMenu &&
-      ['[', '【', '@', '＠'].includes(event.key) &&
+      (['[', '【', '@', '＠', ':'].includes(event.key) ||
+        // An emoji name opens the picker as it is typed.
+        /^[\p{L}\p{N}_+-]$/u.test(event.key)) &&
       !event.metaKey &&
       !event.ctrlKey &&
       !event.altKey
@@ -4811,6 +4858,10 @@ export function CmsApp() {
                 }
                 onKeyDownCapture={handleYooptaKeyDown}
                 onCompositionEnd={() => {
+                  // `:笑` arrives as an IME commit, not as key presses.
+                  requestAnimationFrame(() =>
+                    syncPageLinkMenuRef.current(true)
+                  );
                   if (yooptaSlash.open)
                     requestAnimationFrame(() => syncYooptaSlashSearch());
                 }}
@@ -5061,7 +5112,7 @@ export function CmsApp() {
                 )}
                 {pageLinkMenu &&
                   !(
-                    pageLinkMenu.opener === 'mention' &&
+                    pageLinkMenu.opener !== 'link' &&
                     pageLinkMenu.query.trim() &&
                     !linkChoices.length
                   ) && (
@@ -5069,17 +5120,23 @@ export function CmsApp() {
                       className="cms-slash-menu cms-page-link-menu"
                       role="listbox"
                       aria-label={
-                        pageLinkMenu.opener === 'mention'
-                          ? '提及'
-                          : '連結到頁面'
+                        {
+                          mention: '提及',
+                          emoji: 'Emoji',
+                          link: '連結到頁面',
+                        }[pageLinkMenu.opener]
                       }
                       style={{ left: pageLinkMenu.x, top: pageLinkMenu.y }}
                       onMouseDown={(event) => event.preventDefault()}
                     >
                       <div className="cms-slash-search">
-                        {pageLinkMenu.opener === 'mention'
-                          ? '提及日期或頁面'
-                          : '連結到頁面'}
+                        {
+                          {
+                            mention: '提及日期或頁面',
+                            emoji: 'Emoji',
+                            link: '連結到頁面',
+                          }[pageLinkMenu.opener]
+                        }
                         {pageLinkMenu.query && `：${pageLinkMenu.query}`}
                       </div>
                       <div className="cms-slash-list">
@@ -5088,7 +5145,9 @@ export function CmsApp() {
                             key={
                               choice.kind === 'date'
                                 ? `date-${choice.value}`
-                                : choice.page.id
+                                : choice.kind === 'emoji'
+                                  ? `emoji-${choice.entry.emoji}`
+                                  : choice.page.id
                             }
                             type="button"
                             role="option"
@@ -5107,6 +5166,10 @@ export function CmsApp() {
                             <span className="cms-slash-icon">
                               {choice.kind === 'date' ? (
                                 <CalendarDays size={16} aria-hidden="true" />
+                              ) : choice.kind === 'emoji' ? (
+                                <span className="cms-emoji-choice">
+                                  {choice.entry.emoji}
+                                </span>
                               ) : choice.page.icon ? (
                                 <span aria-hidden="true">
                                   {choice.page.icon}
@@ -5119,6 +5182,15 @@ export function CmsApp() {
                               <span>
                                 <strong>{choice.label}</strong>
                                 <small>{choice.value}</small>
+                              </span>
+                            ) : choice.kind === 'emoji' ? (
+                              <span>
+                                <strong>{choice.entry.label}</strong>
+                                <small>
+                                  {choice.entry.code
+                                    ? `:${choice.entry.code}:`
+                                    : '　'}
+                                </small>
                               </span>
                             ) : (
                               <span>
