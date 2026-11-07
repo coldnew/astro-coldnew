@@ -8,6 +8,7 @@ import { initializeWorkspace } from './init-workspace.mjs';
 import {
   blogSlug,
   createPublicationStore,
+  pageLinks,
   publishedAssetPath,
   rewritePublishedAssets,
 } from './publication-store.mjs';
@@ -273,4 +274,11 @@ test('explicit draft marker cannot be published until cleared', async () => {
     'Drafts cannot be published'
   );
   expect((await publications.active()).length).toBe(0);
+});
+
+test('a link to a heading depends on its page being published', () => {
+  expect(pageLinks('[a](page:x#setup) [b](page:x) [c](page:y#z)')).toEqual([
+    'x',
+    'y',
+  ]);
 });

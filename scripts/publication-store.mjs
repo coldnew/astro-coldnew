@@ -125,7 +125,7 @@ export function pageLinks(markdown) {
       (node.type === 'link' || node.type === 'definition') &&
       node.url.startsWith('page:')
     )
-      links.push(node.url.slice(5));
+      links.push(node.url.slice(5).split('#')[0]);
     for (const child of node.children || []) walk(child);
   };
   walk(parser.parse(markdown));

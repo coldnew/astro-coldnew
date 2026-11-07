@@ -8,7 +8,7 @@ const md = unified().use(remarkParse).use(remarkGfm);
 const mdx = unified().use(remarkParse).use(remarkGfm).use(remarkMdx);
 // Innermost readable unit that explains why a page is linked.
 const CONTEXT = new Set(['paragraph', 'heading', 'tableCell']);
-const PAGE = /^page:([^?#\s]+)$/;
+const PAGE = /^page:([^?#\s]+)(?:#[^\s]*)?$/;
 
 /**
  * `page:` links found by the Markdown/MDX parser, with the sentence around them.

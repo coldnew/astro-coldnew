@@ -26,8 +26,10 @@ export async function renderWorkspacePreview(
   function workspaceReferences() {
     return (tree: any) => {
       const rewrite = (url: string) => {
-        if (url.startsWith('page:'))
-          return `/preview?page=${encodeURIComponent(url.slice(5))}`;
+        if (url.startsWith('page:')) {
+          const [id, fragment] = url.slice(5).split(/#(.*)/s);
+          return `/preview?page=${encodeURIComponent(id)}${fragment ? `#${fragment}` : ''}`;
+        }
         if (/^(?:[a-z]+:|\/|#)/i.test(url)) return url;
         const [file, suffix = ''] = url.split(/(?=[?#])/);
         const relative = path.posix.normalize(

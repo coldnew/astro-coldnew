@@ -28,7 +28,7 @@ export function remarkPageLinks(options: { root?: string } = {}) {
           pages.set(data.id || `legacy:${route}`, {
             url: `/blog/${route
               .split('/')
-              .map(githubSlug)
+              .map((part) => githubSlug(part))
               .join('/')
               .replace(/\/index$/, '')}/`,
             public:
@@ -40,11 +40,13 @@ export function remarkPageLinks(options: { root?: string } = {}) {
     walk(root);
     visit(tree, 'link', (node) => {
       if (!node.url.startsWith('page:')) return;
-      const target = pages.get(node.url.slice(5));
+      // page:ID or page:ID#heading-slug
+      const [id, fragment] = node.url.slice(5).split(/#(.*)/s);
+      const target = pages.get(id);
       if (!target) throw new Error(`Unknown page link: ${node.url}`);
       if (!target.public && process.env.NODE_ENV !== 'development')
         throw new Error(`Public content links to private page: ${node.url}`);
-      node.url = target.url;
+      node.url = fragment ? `${target.url}#${fragment}` : target.url;
     });
   };
 }

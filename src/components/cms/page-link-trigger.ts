@@ -81,3 +81,20 @@ export function opensLinkTrigger(textBeforeCaret: string) {
           trigger.start + 1 + trigger.query.length === textBeforeCaret.length))
   );
 }
+
+/**
+ * `[[Page#heading`: the page part and the heading filter. `[[#heading`
+ * (empty page part) is a heading on the page being edited.
+ */
+export function headingQuery(query: string) {
+  const at = query.indexOf('#');
+  return at < 0
+    ? null
+    : { page: query.slice(0, at).trim(), heading: query.slice(at + 1).trim() };
+}
+
+/** Page and heading link targets: `page:ID#slug`, or `#slug` on this page. */
+export function splitPageLink(url: string) {
+  const match = /^page:([^?#\s]+)(?:#(.*))?$/.exec(url);
+  return match ? { id: match[1], fragment: match[2] ?? '' } : null;
+}

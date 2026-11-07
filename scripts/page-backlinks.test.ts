@@ -82,3 +82,9 @@ test('excerpt keeps the link text in view', () => {
   expect(short.length).toBeLessThanOrEqual(162);
   expect(short.startsWith('…') && short.endsWith('…')).toBe(true);
 });
+
+test('links to a heading count as links to the page', () => {
+  expect(
+    pageMentions('見 [安裝](page:rust#安裝-npm)。')?.map((m) => m.target)
+  ).toEqual(['rust']);
+});

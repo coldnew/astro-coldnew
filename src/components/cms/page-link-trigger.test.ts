@@ -73,3 +73,16 @@ it(': opens emoji search for names, not times, URLs or smileys', () => {
   expect(findLinkTrigger(':smile done')).toBeNull();
   expect(opensLinkTrigger('x :ta')).toBe(true);
 });
+
+it('splits [[Page#heading queries and page:ID#slug links', async () => {
+  const { headingQuery, splitPageLink } = await import('./page-link-trigger');
+  expect(headingQuery('Rust 筆記#安裝')).toEqual({
+    page: 'Rust 筆記',
+    heading: '安裝',
+  });
+  expect(headingQuery('#')).toEqual({ page: '', heading: '' });
+  expect(headingQuery('Rust')).toBeNull();
+  expect(splitPageLink('page:abc#x-1')).toEqual({ id: 'abc', fragment: 'x-1' });
+  expect(splitPageLink('page:abc')).toEqual({ id: 'abc', fragment: '' });
+  expect(splitPageLink('https://a')).toBeNull();
+});

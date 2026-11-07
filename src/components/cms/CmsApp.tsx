@@ -117,7 +117,11 @@ import {
   PagePathContext,
   type UploadedFile,
 } from './page-context';
-import { findLinkTrigger, opensLinkTrigger } from './page-link-trigger';
+import {
+  findLinkTrigger,
+  headingQuery,
+  opensLinkTrigger,
+} from './page-link-trigger';
 import { normalizePasted, pasteKind } from './paste-markdown';
 import { QuickCapture } from './QuickCapture';
 import { type QuickCommand, QuickSwitcher } from './QuickSwitcher';
@@ -764,8 +768,9 @@ type WorkspaceChange = {
 const visualEditorRoot = () =>
   document.querySelector<HTMLElement>('.cms-editor .yoopta-editor');
 
+type HeadingTarget = { text: string; slug: string; depth: number };
 type LinkChoice =
-  | { kind: 'page'; page: PostSummary }
+  | { kind: 'page'; page: PostSummary; heading?: HeadingTarget }
   | { kind: 'date'; value: string; label: string }
   | { kind: 'emoji'; entry: EmojiEntry };
 
@@ -774,6 +779,8 @@ type SelectOptions = {
   history?: 'push' | 'replace' | 'none';
   /** Scroll to and flash the first occurrence of this text after loading. */
   reveal?: string;
+  /** `reveal` is a heading's text: match only that heading. */
+  revealHeading?: boolean;
   confirmed?: boolean;
   mode?: Mode;
   scrollY?: number;
@@ -784,18 +791,22 @@ const VISITED_KEY = 'notes-last-visited';
 const SIDEBAR_KEY = 'notes-sidebar-hidden';
 
 /** Brings the first visible occurrence of `term` in the visual editor into view. */
-function revealInEditor(term: string) {
+function revealInEditor(term: string, heading = false) {
   const needle = term.normalize('NFKC').toLowerCase();
-  let frames = 0;
+  // The page may still be rendering (slower browsers, long pages).
+  const started = performance.now();
   const step = () => {
     for (const block of document.querySelectorAll<HTMLElement>(
       '[data-yoopta-block-id]'
     )) {
+      const text = (block.textContent ?? '').normalize('NFKC').toLowerCase();
+      // A heading target is the heading itself, never a link mentioning it
+      // (the previous page may still be on screen while the next loads).
       if (
-        !(block.textContent ?? '')
-          .normalize('NFKC')
-          .toLowerCase()
-          .includes(needle)
+        heading
+          ? !block.querySelector('h1, h2, h3, h4, h5, h6') ||
+            text.trim() !== needle.trim()
+          : !text.includes(needle)
       )
         continue;
       block.scrollIntoView({ block: 'center' });
@@ -803,7 +814,7 @@ function revealInEditor(term: string) {
       window.setTimeout(() => block.classList.remove('cms-search-hit'), 2000);
       return;
     }
-    if (frames++ < 60) requestAnimationFrame(step);
+    if (performance.now() - started < 3000) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
 }
@@ -1065,6 +1076,51 @@ export function CmsApp() {
   });
   const stats = useMemo(() => getMarkdownStats(markdown), [markdown]);
   const pageLinkQuery = pageLinkMenu?.query;
+  // `[[Page#heading`: the page whose headings are offered, if any.
+  const pageLinkOpenedBy = pageLinkMenu?.opener;
+  const headingSearch = useMemo(
+    () =>
+      pageLinkOpenedBy === 'link' && pageLinkQuery !== undefined
+        ? headingQuery(pageLinkQuery)
+        : null,
+    [pageLinkOpenedBy, pageLinkQuery]
+  );
+  const headingPage = useMemo(
+    () =>
+      headingSearch
+        ? headingSearch.page
+          ? searchPages(
+              allPosts.filter((post) => !post.deletedAt),
+              headingSearch.page,
+              { preferWorkspace: workspaceId, limit: 1, titleOnly: true }
+            )[0]?.page
+          : selectedPost
+        : undefined,
+    [headingSearch, allPosts, workspaceId, selectedPost]
+  );
+  const [pageHeadings, setPageHeadings] = useState<
+    Record<string, HeadingTarget[]>
+  >({});
+  const headingPageId = headingPage?.id;
+  const headingPageRevision = headingPage?.revision;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refetch when the page changes on disk
+  useEffect(() => {
+    if (!headingPageId) return;
+    let live = true;
+    fetch(`/api/workspace/index/page?id=${encodeURIComponent(headingPageId)}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((facts) => {
+        if (live && facts)
+          setPageHeadings((current) => ({
+            ...current,
+            [headingPageId]: facts.headings ?? [],
+          }));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [headingPageId, headingPageRevision]);
   const pageLinkResults = useMemo(() => {
     if (pageLinkQuery === undefined) return [];
     const candidates = allPosts.filter(
@@ -1102,6 +1158,18 @@ export function CmsApp() {
         kind: 'emoji' as const,
         entry,
       }));
+    if (headingSearch) {
+      if (!headingPage) return [];
+      const wanted = headingSearch.heading.toLowerCase();
+      return (pageHeadings[headingPage.id] ?? [])
+        .filter((heading) => heading.text.toLowerCase().includes(wanted))
+        .slice(0, 8)
+        .map((heading) => ({
+          kind: 'page' as const,
+          page: headingPage,
+          heading,
+        }));
+    }
     const pages = pageLinkResults.map((page) => ({
       kind: 'page' as const,
       page,
@@ -1112,7 +1180,15 @@ export function CmsApp() {
       ...date,
     }));
     return [...dates, ...(pageLinkQuery.trim() ? pages : pages.slice(0, 5))];
-  }, [pageLinkQuery, pageLinkOpener, pageLinkResults, emojiIndex]);
+  }, [
+    pageLinkQuery,
+    pageLinkOpener,
+    pageLinkResults,
+    emojiIndex,
+    headingSearch,
+    headingPage,
+    pageHeadings,
+  ]);
   const sourcePageLinks = useMemo(
     () =>
       allPosts
@@ -1307,9 +1383,14 @@ export function CmsApp() {
     }
   };
 
-  const revealMatch = (term: string, inMode: Mode, source: string) => {
+  const revealMatch = (
+    term: string,
+    inMode: Mode,
+    source: string,
+    heading = false
+  ) => {
     if (inMode === 'visual') {
-      revealInEditor(term);
+      revealInEditor(term, heading);
       return;
     }
     const offset = source
@@ -1604,7 +1685,13 @@ export function CmsApp() {
     setDraftOffer(null);
     setDraftNotice('');
     void offerDraft(post, request);
-    if (options.reveal) revealMatch(options.reveal, nextMode, post.markdown);
+    if (options.reveal)
+      revealMatch(
+        options.reveal,
+        nextMode,
+        post.markdown,
+        options.revealHeading
+      );
     else restoreScroll(options.history === 'none' ? (options.scrollY ?? 0) : 0);
     setStatus('所有變更已儲存');
   };
@@ -2635,14 +2722,26 @@ export function CmsApp() {
   };
   const syncPageLinkMenuRef = useRef(syncPageLinkMenu);
   syncPageLinkMenuRef.current = syncPageLinkMenu;
-  const insertPageLink = (target: PostSummary) => {
+  const insertPageLink = (target: PostSummary, heading?: HeadingTarget) => {
     const menu = pageLinkMenuRef.current;
     setLinkMenu(null);
     if (!menu) return;
     const slate = editor.blockEditorsMap[menu.blockId];
     const caret = caretLeaf(menu.blockId);
     if (!slate || !caret || caret.path.join() !== menu.path.join()) return;
-    const title = target.title.replace(/[[\]]/g, '') || '未命名筆記';
+    const pageTitle = target.title.replace(/[[\]]/g, '') || '未命名筆記';
+    // A heading on this page is a plain #fragment link.
+    const here = heading && target.path === selectedPath;
+    const title = heading
+      ? here
+        ? heading.text
+        : `${pageTitle} › ${heading.text}`
+      : pageTitle;
+    const url = heading
+      ? here
+        ? `#${heading.slug}`
+        : `page:${target.id}#${heading.slug}`
+      : `page:${target.id}`;
     SlateEditor.withoutNormalizing(slate, () => {
       SlateTransforms.select(slate, {
         anchor: { path: menu.path, offset: menu.start },
@@ -2651,7 +2750,7 @@ export function CmsApp() {
       SlateTransforms.delete(slate);
       SlateTransforms.insertNodes(slate, [
         editor.y.inline('link', {
-          props: { url: `page:${target.id}` },
+          props: { url },
           children: [editor.y.text(title)],
         }),
         { text: ' ' },
@@ -2699,7 +2798,7 @@ export function CmsApp() {
       ? insertDateMention(choice.value)
       : choice.kind === 'emoji'
         ? insertEmoji(choice.entry.emoji)
-        : insertPageLink(choice.page);
+        : insertPageLink(choice.page, choice.heading);
 
   /**
    * Replaces the typed `/註腳` with a reference `[^n]` and adds `[^n]: ` at
@@ -3031,16 +3130,49 @@ export function CmsApp() {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
-  const pageLinkRef = useRef<(id: string, peek: boolean) => void>(() => {});
-  pageLinkRef.current = (id, peek) => {
-    if (peek) setPeekId(id);
-    else openPageById(id);
+  const pageLinkRef = useRef<
+    (id: string, peek: boolean, fragment: string) => void
+  >(() => {});
+  pageLinkRef.current = (id, peek, fragment) => {
+    if (peek) {
+      setPeekId(id);
+      return;
+    }
+    const page = id
+      ? allPosts.find((item) => item.id === id && !item.deletedAt)
+      : selectedPost;
+    if (!page) {
+      setStatus('找不到這篇筆記，可能已刪除');
+      return;
+    }
+    if (!fragment) {
+      void selectPost(page.path);
+      return;
+    }
+    // Heading slugs come from the page index, which slugs like the Blog.
+    void fetch(`/api/workspace/index/page?id=${encodeURIComponent(page.id)}`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((facts) => {
+        const heading = (facts?.headings ?? []).find(
+          (item: HeadingTarget) => item.slug === fragment
+        );
+        if (page.path === selectedPath) {
+          if (heading) revealInEditor(heading.text, true);
+          else setStatus('找不到這個標題，可能已改名');
+        } else
+          void selectPost(
+            page.path,
+            heading ? { reveal: heading.text, revealHeading: true } : {}
+          );
+      })
+      .catch(() => void selectPost(page.path));
   };
   useEffect(() => {
     const onLink = (event: Event) => {
-      const { id, peek } = (event as CustomEvent<{ id: string; peek: boolean }>)
-        .detail;
-      pageLinkRef.current(id, peek);
+      const { id, peek, fragment } = (
+        event as CustomEvent<{ id: string; peek: boolean; fragment?: string }>
+      ).detail;
+      pageLinkRef.current(id, peek, fragment ?? '');
     };
     window.addEventListener(PAGE_LINK_EVENT, onLink);
     return () => window.removeEventListener(PAGE_LINK_EVENT, onLink);
@@ -6211,7 +6343,7 @@ export function CmsApp() {
                                 ? `date-${choice.value}`
                                 : choice.kind === 'emoji'
                                   ? `emoji-${choice.entry.emoji}`
-                                  : choice.page.id
+                                  : `${choice.page.id}#${choice.heading?.slug ?? ''}`
                             }
                             type="button"
                             role="option"
@@ -6254,6 +6386,13 @@ export function CmsApp() {
                                   {choice.entry.code
                                     ? `:${choice.entry.code}:`
                                     : '　'}
+                                </small>
+                              </span>
+                            ) : choice.heading ? (
+                              <span>
+                                <strong>{choice.heading.text}</strong>
+                                <small>
+                                  {`${choice.page.title || '未命名筆記'} · H${choice.heading.depth}`}
                                 </small>
                               </span>
                             ) : (
