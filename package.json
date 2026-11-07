@@ -72,6 +72,7 @@
     "verify:math": "npm run notes:build && node scripts/verify-notes-math.mjs",
     "verify:trash-chat": "npm run notes:build && node scripts/verify-notes-trash-chat.mjs",
     "verify:finance-app": "npm run notes:build && node scripts/verify-notes-finance-app.mjs",
+    "verify:finance-budget": "npm run notes:build && node scripts/verify-notes-finance-budget.mjs",
     "verify:theme": "npm run notes:build && node scripts/verify-notes-theme.mjs",
     "verify:colors": "npm run notes:build && node scripts/verify-notes-colors.mjs",
     "verify:mentions": "npm run notes:build && node scripts/verify-notes-mentions.mjs",
