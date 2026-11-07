@@ -112,6 +112,50 @@ try {
         .evaluateAll((links) => links.map((link) => link.getAttribute('href')))
     );
   }
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await load('/');
+    const mainNav = page.getByRole('navigation', {
+      name: width < 1024 ? '文章導覽' : 'Main navigation',
+      exact: true,
+    });
+    await mainNav.getByRole('link', { name: '分類', exact: true }).click();
+    await page.locator('astro-island:not([ssr])').first().waitFor();
+    await page
+      .locator('main a')
+      .filter({ hasText: 'Android Things 學習筆記 (Raspberry Pi 3)' })
+      .click();
+    await page
+      .getByRole('navigation', { name: '分類系列', exact: true })
+      .getByRole('link', { name: /Android Things/ })
+      .click();
+    const parts = await page.locator('.blog-article-list a').allTextContents();
+    assert.deepEqual(parts, [
+      '介紹',
+      'Raspberry Pi 3 安裝 OS',
+      'GPIO 的輸出控制',
+    ]);
+    await page.locator('.blog-article-list a').first().click();
+    await page.locator('astro-island:not([ssr])').first().waitFor();
+    assert.equal(await page.locator('main a[href^="/categories/"]').count(), 1);
+    const adjacent = page.getByRole('navigation', {
+      name: '系列前後篇',
+      exact: true,
+    });
+    assert.equal(await adjacent.locator('a[rel=prev]').count(), 0);
+    assert.equal(await adjacent.locator('a[rel=next]').count(), 1);
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1
+      )
+    );
+    await page.screenshot({
+      path: `agent-screenshots/android-category-${width}.png`,
+    });
+    console.log(
+      `Android Things discovery: home → category → ordered series → first/next article passed at ${width}px`
+    );
+  }
   await load('/series/coding-agent-cpp/');
   const parts = await page
     .locator('.blog-article-list a')

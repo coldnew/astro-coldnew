@@ -35,3 +35,9 @@ GitHub Pages 使用靜態檔案，不依賴 rewrite 或應用伺服器：每條 
 `rtk npm run verify:legacy-urls` 已加入 `verify:release`：檢查所有轉址的 HTTP 200／實體檔案、145 篇 canonical 路徑大小寫、114 篇歷史 metadata／短網址／原始 ALIAS、全部標籤／分類頁文章數；Chromium／Firefox 驗證根目錄／`.html`／`index.html`／分類映射／標籤轉址、query／hash 保留、頁面連結與 390／1440px。單元測試另外檢查路徑隔離、衝突拒絕、只為已發布文章建立 alias、重跑不覆蓋正文與多分類／特殊符號。
 
 研究依據：舊站 `_config.yml` 的 `permalink: :abbrlink/`、`filename_case: 0`、`category_map`，以及 Hexo 6.1 官方 [tag 模型](https://github.com/hexojs/hexo/blob/6.1.0/lib/models/tag.js)、[category 模型](https://github.com/hexojs/hexo/blob/6.1.0/lib/models/category.js)、[hexo-util slugize](https://github.com/hexojs/hexo-util/blob/2.7.0/lib/slugize.js)。
+
+## 分類與連載的可見入口
+
+分類資料與連載順序原本有保留，但主選單漏了分類、手機入口不明顯。現在桌面主選單、手機正文上方及導覽抽屜都提供分類／系列入口；Android Things 分類頁增加「按順序閱讀」，連到既有明確系列的三篇順序：介紹、Raspberry Pi 3 安裝 OS、GPIO 的輸出控制。文章頁同時顯示分類與系列，底部有前後篇。分類仍保留舊站的群組意義，不把所有分類自動轉成有指定順序的系列，也不更動草稿權限。
+
+驗證已加入 verify-navigation：390／1440px 都從首頁點分類、Android Things 分類、系列閱讀順序，再進入第一篇確認分類及下一篇；另保留完整 release、草稿不公開、標籤分類與舊網址檢查。
