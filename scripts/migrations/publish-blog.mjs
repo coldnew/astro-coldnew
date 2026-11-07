@@ -6,6 +6,7 @@ import { readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import matter from 'gray-matter';
+import { isPublicData } from '../content-policy.mjs';
 import { createContentStore } from '../content-store.mjs';
 import {
   assetFiles,
@@ -56,6 +57,15 @@ const equalDate = (left, right) =>
     new Date(left).toISOString() === new Date(right).toISOString());
 const digest = (raw) => createHash('sha256').update(raw).digest('hex');
 
+/** Bulk publication never grants public visibility to private notes or drafts. */
+export function isBulkPublishable(page) {
+  return (
+    page.workspaceId === 'blog' &&
+    page.frontmatter.published === true &&
+    isPublicData(page.frontmatter)
+  );
+}
+
 export async function publishBlog({
   apply = false,
   publish = false,
@@ -63,9 +73,8 @@ export async function publishBlog({
   root = publicationDir(),
 } = {}) {
   const notes = createContentStore(pagesDir());
-  const pages = (await notes.list()).filter(
-    (page) => page.workspaceId === 'blog' && !page.deletedAt
-  );
+  const allPages = await notes.list();
+  const pages = allPages.filter(isBulkPublishable);
   const migration = JSON.parse(
     await readFile('docs/migrations/legacy-articles.json', 'utf8')
   );
@@ -79,10 +88,7 @@ export async function publishBlog({
   );
   const publications = createPublicationStore(root, { notesRoot: pagesDir() });
   const before = await publications.manifest();
-  const ids = new Set([
-    ...pages.map((page) => page.id),
-    ...Object.keys(before.entries),
-  ]);
+  const ids = new Set(pages.map((page) => page.id));
   const slugs = new Map();
   const plan = [];
   // Complete read-only preflight before changing any note or publication.
@@ -148,7 +154,6 @@ export async function publishBlog({
         fallback: 'earliest Git author date; original frontmatter has no date',
       };
     }
-    if (page.frontmatter.published !== true) values.published = true;
     const next = patchMetadata(raw, values);
     const parsed = matter(next);
     assert.equal(
@@ -239,7 +244,8 @@ export async function publishBlog({
   }
   const report = {
     version: 1,
-    scope: 'all active blog workspace notes; personal excluded',
+    scope:
+      'explicitly public active blog notes only; drafts and personal excluded',
     total: plan.length,
     historicalSources: plan.filter(
       (entry) => entry.provenance && !entry.provenance.fallback

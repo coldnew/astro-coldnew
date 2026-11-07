@@ -1,6 +1,10 @@
 import matter from 'gray-matter';
 import { describe, expect, it } from 'vitest';
-import { historicalDate, patchMetadata } from './publish-blog.mjs';
+import {
+  historicalDate,
+  isBulkPublishable,
+  patchMetadata,
+} from './publish-blog.mjs';
 
 describe('historical publication metadata', () => {
   it('preserves Taipei instants across UTC day boundaries and omits absent updates', () => {
@@ -37,4 +41,19 @@ describe('historical publication metadata', () => {
       })
     ).toBe(result);
   });
+});
+
+it('bulk publication requires explicit public visibility and excludes all draft forms', () => {
+  const page = { workspaceId: 'blog', frontmatter: { published: true } };
+  expect(isBulkPublishable(page)).toBe(true);
+  for (const frontmatter of [
+    { published: false },
+    { published: 'false' },
+    {},
+    { published: true, draft: true },
+    { published: true, draft: 'true' },
+    { published: true, deletedAt: '2026-01-01' },
+  ])
+    expect(isBulkPublishable({ ...page, frontmatter })).toBe(false);
+  expect(isBulkPublishable({ ...page, workspaceId: 'personal' })).toBe(false);
 });

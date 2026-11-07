@@ -3,7 +3,11 @@ import path from 'node:path';
 
 export function isPublicData(data) {
   return (
-    data.published !== false && data.published !== 'false' && !data.deletedAt
+    data.draft !== true &&
+    data.draft !== 'true' &&
+    data.published !== false &&
+    data.published !== 'false' &&
+    !data.deletedAt
   );
 }
 

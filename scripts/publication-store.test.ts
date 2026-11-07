@@ -261,3 +261,16 @@ test('nested export slugs lowercase every path segment consistently with Astro',
     'stm32f746/st-link/v2-韌體更新'
   );
 });
+
+test('explicit draft marker cannot be published until cleared', async () => {
+  const { notes, publications } = await setup();
+  const draft = await notes.save({
+    path: 'draft.mdx',
+    frontmatter: { title: 'Draft', draft: true },
+    markdown: 'Unfinished',
+  });
+  await expect(publications.publish(draft)).rejects.toThrow(
+    'Drafts cannot be published'
+  );
+  expect((await publications.active()).length).toBe(0);
+});

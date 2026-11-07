@@ -10,11 +10,10 @@ import {
 } from '../publication-store.mjs';
 import { startStaticPreview } from '../static-preview.mjs';
 import { pagesDir, publicationDir } from '../workspace-paths.mjs';
+import { isBulkPublishable } from './publish-blog.mjs';
 
 const pages = await createContentStore(pagesDir()).list();
-const blog = pages.filter(
-  (page) => page.workspaceId === 'blog' && !page.deletedAt
-);
+const blog = pages.filter(isBulkPublishable);
 const pub = createPublicationStore(publicationDir(), { notesRoot: pagesDir() });
 const active = await pub.active();
 assert.deepEqual(

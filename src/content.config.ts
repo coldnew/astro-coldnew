@@ -47,6 +47,7 @@ const blog = defineCollection({
         seriesOrder: z.number().int().nonnegative().optional(),
         seriesLabel: z.string().optional(),
         published: frontmatterBoolean.default(true),
+        draft: frontmatterBoolean.optional(),
         excerpt: z.string().optional(),
       })
       .passthrough(),

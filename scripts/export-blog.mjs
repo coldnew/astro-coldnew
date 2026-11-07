@@ -30,6 +30,13 @@ export async function exportBlog({
   const assets = new Map();
   try {
     for (const entry of publications) {
+      if (
+        entry.data.metadata.draft === true ||
+        entry.data.metadata.draft === 'true'
+      )
+        throw new Error(
+          `Draft snapshot cannot be exported: ${entry.exportPath}`
+        );
       for (const target of pageLinks(entry.data.markdown))
         if (!ids.has(target))
           throw new Error(

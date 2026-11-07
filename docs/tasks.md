@@ -843,6 +843,6 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 ## 草稿發布修正
 
-- [ ] F1 撤回原始 published:false 的四篇草稿，恢復 MDX 草稿狀態，移除舊輸出與搜尋結果。
-- [ ] F2 批次發布只接受明確公開筆記，不再改寫 published；draft:true 禁止發布／輸出，加入回歸測試。
+- [x] F1 撤回原始 published:false 的四篇草稿，恢復 MDX 草稿狀態，移除舊輸出與搜尋結果。
+- [x] F2 批次發布只接受明確公開筆記，不再改寫 published；draft:true 禁止發布／輸出，加入回歸測試。
 - [ ] F3 重建並驗證草稿路由 404、索引／搜尋／RSS／標籤分類不存在草稿，恢復 4325 預覽，逐步提交。

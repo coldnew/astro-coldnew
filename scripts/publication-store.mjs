@@ -28,6 +28,7 @@ const extensions = new Set(
 );
 const fields = [
   'title',
+  'draft',
   'description',
   'date',
   'updatedDate',
@@ -337,6 +338,15 @@ export function createPublicationStore(root, { notesRoot }) {
       const latest = await notes.read(page.path);
       if (latest.revision !== page.revision)
         throw new ContentError('Note changed before publication.', 409);
+      if (
+        latest.frontmatter.draft === true ||
+        latest.frontmatter.draft === 'true' ||
+        settings.draft === true ||
+        settings.draft === 'true'
+      )
+        throw new ContentError(
+          'Drafts cannot be published. Clear draft status first.'
+        );
       if (latest.frontmatter.deletedAt)
         throw new ContentError('Restore the note before publishing.');
       const current = await manifest();
