@@ -75,6 +75,12 @@ export function createFinanceApi(root, notes, workspaces) {
         return { budget: finance.setBudget(workspace, payload) };
       if (method === 'POST' && route === '/budgets/delete')
         return finance.deleteBudget(workspace, payload.id);
+      if (method === 'GET' && route === '/reports')
+        return finance.reports(workspace, {
+          from: url.searchParams.get('from'),
+          to: url.searchParams.get('to'),
+          currency: url.searchParams.get('currency') || 'TWD',
+        });
       if (method === 'GET' && route === '/schedules')
         return {
           schedules: finance.schedules(workspace),

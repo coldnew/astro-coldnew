@@ -116,6 +116,22 @@ export const COMPONENTS: ComponentSpec[] = [
     snippet: '<Audio src="" />',
   },
   {
+    name: 'FinanceNetWorth',
+    block: 'KnowledgeFinanceNetWorth',
+    element: 'knowledge-finance-net-worth',
+    props: {
+      // How many months up to this one.
+      months: { type: 'number', default: '12' },
+      currency: { type: 'string', default: 'TWD' },
+    },
+    slash: {
+      title: '淨資產',
+      description: '資產、負債與淨資產的變化（私人，不會公開）',
+      keywords: ['net worth', 'finance', 'assets', '淨資產', '資產', '理財'],
+    },
+    snippet: '<FinanceNetWorth />',
+  },
+  {
     name: 'FinanceBudget',
     block: 'KnowledgeFinanceBudget',
     element: 'knowledge-finance-budget',

@@ -14,10 +14,12 @@ import {
   PiggyBank,
   RefreshCw,
   Table2,
+  TrendingUp,
 } from 'lucide-react';
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { AudioPlayer, FileCard, fileName, PdfEmbed } from '../Attachments';
 import { type BudgetReport, FinanceBudget } from '../FinanceBudget';
+import { type FinanceReport, NetWorthChart } from '../FinanceCharts';
 import { LinkButtons } from '../LinkButtons';
 import { TableOfContents } from '../TableOfContents';
 import {
@@ -398,8 +400,55 @@ function BudgetBlock({ props }: Parameters<Renderer>[0]) {
   );
 }
 
+/** Net worth over the last N months, from the note's workspace ledger. */
+function NetWorthBlock({ props }: Parameters<Renderer>[0]) {
+  const pagePath = useContext(PagePathContext);
+  const [report, setReport] = useState<FinanceReport>();
+  const [error, setError] = useState('');
+  const months = Math.min(Math.max(Number(props.months) || 12, 1), 120);
+  const currency = String(props.currency || 'TWD');
+  useEffect(() => {
+    if (!pagePath) return;
+    const now = new Date();
+    const at = (back: number) => {
+      const day = new Date(now.getFullYear(), now.getMonth() - back, 1);
+      return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}`;
+    };
+    let live = true;
+    fetch(
+      `/api/workspace/finance/reports?${new URLSearchParams({ path: pagePath, from: at(months - 1), to: at(0), currency })}`,
+      { cache: 'no-store' }
+    )
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || '淨資產暫時無法讀取');
+        if (live) setReport(data);
+      })
+      .catch((reason) => live && setError(reason.message));
+    return () => {
+      live = false;
+    };
+  }, [pagePath, months, currency]);
+  return (
+    <div className="finance-view">
+      <p className="fin-muted">
+        淨資產 · 近 {months} 個月 · {currency}（私人）
+      </p>
+      {error ? (
+        <p className="cms-error">{error}</p>
+      ) : (
+        report && <NetWorthChart report={report} />
+      )}
+    </div>
+  );
+}
+
 /** Editor renderers and icons for registry components. */
 const EDITORS: Record<string, { render: Renderer; icon: ReactNode }> = {
+  FinanceNetWorth: {
+    render: NetWorthBlock,
+    icon: <TrendingUp size={18} aria-hidden="true" />,
+  },
   FinanceBudget: {
     render: BudgetBlock,
     icon: <PiggyBank size={18} aria-hidden="true" />,

@@ -86,6 +86,11 @@ const defaultMdxComponents: MDXComponents = {
   Bookmark,
   // Private: never rendered with data outside the notes app.
   FinanceBudget: () => <FinanceBudget />,
+  FinanceNetWorth: () => (
+    <aside className="finance-view finance-private-placeholder">
+      私人淨資產：請在筆記工作區中開啟。此檢視不會公開到 Blog。
+    </aside>
+  ),
   Column,
   Columns,
   File: FileCard,

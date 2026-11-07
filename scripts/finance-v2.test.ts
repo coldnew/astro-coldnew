@@ -509,3 +509,90 @@ it('schedules: month-end dates, upcoming and overdue, record once, skip, link, r
   expect(store.entry(W, jan.id).payee).toBe('房租');
   validateFinanceSource(await source());
 });
+
+it('reports: cash flow by month, categories with sub-categories, payees and net worth', async () => {
+  const wallet = await newAccount('錢包', { opening: '1000' });
+  const card = await newAccount('卡', { type: 'credit', opening: '0' });
+  spend(wallet.id, {
+    date: '2026-09-05',
+    amount: '100',
+    category: '飲食/午餐',
+    payee: '麵店',
+  });
+  spend(card.id, {
+    date: '2026-10-05',
+    amount: '300',
+    category: '飲食/晚餐',
+    payee: '餐廳',
+  });
+  spend(wallet.id, { date: '2026-10-06', amount: '50', category: '交通' });
+  spend(wallet.id, {
+    date: '2026-10-07',
+    amount: '100',
+    category: undefined,
+    payee: '麵店',
+    splits: [
+      { category: '飲食/午餐', amount: '60' },
+      { category: '日用品', amount: '40' },
+    ],
+  });
+  store.createTransaction(W, {
+    id: randomUUID(),
+    kind: 'income',
+    accountId: wallet.id,
+    amount: '2000',
+    date: '2026-10-25',
+    category: '薪資',
+  });
+  store.createTransaction(W, {
+    id: randomUUID(),
+    kind: 'transfer',
+    accountId: wallet.id,
+    toAccountId: card.id,
+    amount: '300',
+    date: '2026-10-26',
+  });
+  const report = store.reports(W, {
+    from: '2026-09',
+    to: '2026-10',
+    currency: 'TWD',
+  });
+  expect(report.months).toEqual([
+    { month: '2026-09', income: 0, expense: 10000 },
+    { month: '2026-10', income: 200000, expense: 45000 },
+  ]);
+  expect(report.expense[0]).toEqual({
+    category: '飲食',
+    amount: 46000,
+    children: [
+      { category: '晚餐', amount: 30000 },
+      { category: '午餐', amount: 16000 },
+    ],
+  });
+  expect(report.expense.map((c: { category: string }) => c.category)).toEqual([
+    '飲食',
+    '交通',
+    '日用品',
+  ]);
+  expect(report.payees[0]).toMatchObject({
+    payee: '餐廳',
+    amount: 30000,
+    count: 1,
+  });
+  expect(
+    report.payees.find((p: { payee: string }) => p.payee === '麵店')
+  ).toMatchObject({ amount: 20000, count: 2 });
+  // Month-end net worth: the card is a liability; the transfer pays it off.
+  expect(report.netWorth).toEqual([
+    { month: '2026-09', assets: 90000, liabilities: 0, net: 90000 },
+    {
+      month: '2026-10',
+      assets: 90000 - 5000 - 10000 + 200000 - 30000,
+      liabilities: 0,
+      net: 245000,
+    },
+  ]);
+  expect(() => store.reports(W, { from: '2026-10', to: '2026-09' })).toThrow(
+    '開始月份不可晚於結束月份'
+  );
+});
