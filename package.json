@@ -76,6 +76,7 @@
     "verify:finance-bills": "npm run notes:build && node scripts/verify-notes-finance-bills.mjs",
     "verify:finance-reports": "npm run notes:build && node scripts/verify-notes-finance-reports.mjs",
     "verify:finance-currency": "npm run notes:build && node scripts/verify-notes-finance-currency.mjs",
+    "verify:finance-invest": "npm run notes:build && node scripts/verify-notes-finance-invest.mjs",
     "verify:theme": "npm run notes:build && node scripts/verify-notes-theme.mjs",
     "verify:colors": "npm run notes:build && node scripts/verify-notes-colors.mjs",
     "verify:mentions": "npm run notes:build && node scripts/verify-notes-mentions.mjs",

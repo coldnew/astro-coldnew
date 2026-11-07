@@ -1,0 +1,226 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium, firefox } from 'playwright';
+import { validateFinanceSource as validate } from './finance-source.mjs';
+
+const root = await realpath(
+  await mkdtemp(path.join(os.tmpdir(), 'notes-finance-invest-'))
+);
+let server, browser;
+try {
+  const pages = path.join(root, 'pages');
+  await mkdir(pages);
+  await writeFile(
+    path.join(pages, '.layout.json'),
+    JSON.stringify({ version: 1, layout: 'workspace-title' })
+  );
+  const finder = createServer();
+  await new Promise((r) => finder.listen(0, '127.0.0.1', r));
+  const port = finder.address().port;
+  await new Promise((r) => finder.close(r));
+  const origin = `http://127.0.0.1:${port}`;
+  server = spawn(
+    process.execPath,
+    ['--import', 'tsx', 'scripts/notes-server.ts'],
+    {
+      env: {
+        ...process.env,
+        WORKSPACE_DIR: root,
+        PUBLICATION_DIR: path.join(root, 'publications'),
+        NOTES_HOST: '127.0.0.1',
+        NOTES_PORT: String(port),
+      },
+      stdio: 'pipe',
+    }
+  );
+  let logs = '';
+  server.stderr.on('data', (c) => (logs += c));
+  for (let i = 0; ; i++) {
+    try {
+      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
+    } catch {}
+    if (i > 160) throw Error(logs);
+    await delay(100);
+  }
+  const api = async (route, body) => {
+    const response = await fetch(`${origin}/api/workspace/${route}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+    const data = await response.json();
+    assert(response.ok, JSON.stringify(data));
+    return data;
+  };
+  const BROWSERS = (process.env.TEST_BROWSER ?? 'chromium,firefox').split(',');
+  for (const engine of [chromium, firefox].filter((e) =>
+    BROWSERS.includes(e.name())
+  )) {
+    const name = engine.name();
+    const ws = name === 'chromium' ? 'personal' : 'blog';
+    const broker = randomUUID();
+    const response = await fetch(`${origin}/api/workspace/finance/accounts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        workspace: ws,
+        id: broker,
+        name: '證券戶',
+        currency: 'TWD',
+        type: 'investment',
+        opening: '20000',
+      }),
+    });
+    assert(response.ok);
+    browser = await engine.launch();
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 900 },
+    });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on(
+      'dialog',
+      (dialog) =>
+        void dialog.accept(
+          dialog.message().includes('今天的價格') ? '360' : undefined
+        )
+    );
+    await page.goto(
+      `${origin}/app?workspace=${ws}&view=finance&tab=investments`
+    );
+    const app = page.getByRole('region', { name: '理財' });
+    const form = app.getByRole('form', { name: '記錄投資' });
+    const record = async (kind, fields, done = true) => {
+      await form.getByLabel('投資類型').selectOption({ label: kind });
+      await form.getByLabel('代號').fill('2330');
+      await form.getByLabel('名稱').fill('台積電');
+      for (const [label, value] of Object.entries(fields))
+        await form.getByLabel(label).fill(value);
+      await form.getByRole('button', { name: '記錄' }).click();
+      if (done) {
+        await app
+          .getByRole('status')
+          .filter({ hasText: `已記錄${kind} 2330` })
+          .waitFor();
+        await app.getByRole('button', { name: '關閉訊息' }).click();
+      }
+    };
+    await record('買入', {
+      投資日期: '2026-01-05',
+      數量: '10',
+      成交價: '600',
+      手續費: '20',
+    });
+    await record('買入', { 投資日期: '2026-02-05', 數量: '10', 成交價: '700' });
+    await record(
+      '賣出',
+      { 投資日期: '2026-02-06', 數量: '25', 成交價: '800' },
+      false
+    );
+    await app
+      .getByRole('alert')
+      .filter({ hasText: '賣出數量超過持有數量' })
+      .waitFor();
+    await app.getByRole('button', { name: '關閉訊息' }).click();
+    await record('賣出', {
+      投資日期: '2026-03-05',
+      數量: '5',
+      成交價: '800',
+      手續費: '10',
+    });
+    await record('股利', { 投資日期: '2026-04-05', 股利金額: '50' });
+    await record('拆股', { 投資日期: '2026-05-01', 拆股比例: '2' });
+    const row = app.getByRole('row', { name: '持股 2330' });
+    await row.getByRole('button', { name: '更新價格 2330' }).click();
+    await app
+      .getByRole('status')
+      .filter({ hasText: '已更新 2330 價格' })
+      .waitFor();
+    // Intl puts a no-break space after the currency code.
+    const cells = (await row.locator('td').allInnerTexts()).map((text) =>
+      text.replace(/\s+/g, ' ').trim()
+    );
+    assert.equal(cells[2], '30');
+    assert.equal(cells[3], '325.5');
+    assert.match(cells[4], /^360/);
+    assert.equal(cells[5], 'TWD 10,800.00');
+    assert.match(cells[6], /TWD 1,035\.00\s*\+10\.6%/);
+    assert.equal(cells[7], 'TWD 785.00');
+    // The broker's cash and the holdings both count in net worth.
+    await app.getByRole('tab', { name: '總覽' }).click();
+    await app
+      .getByRole('group', { name: '總覽' })
+      .getByText('TWD 21,820.00')
+      .first()
+      .waitFor();
+    // Trade cash appears in the ledger but is changed only from 投資.
+    await app.getByRole('tab', { name: '交易' }).click();
+    await app.getByLabel('期間').selectOption('all');
+    const table = app.locator('table.fin-table');
+    await table.getByText('買入 10 @ 600', { exact: false }).waitFor();
+    assert.equal(
+      await table.getByRole('button', { name: /編輯 2330/ }).count(),
+      0
+    );
+    assert.equal(
+      (await table.getByText('投資', { exact: true }).count()) >= 3,
+      true
+    );
+    // Deleting the dividend removes its income too.
+    await app.getByRole('tab', { name: '投資' }).click();
+    await app
+      .getByRole('button', { name: '刪除投資紀錄 2330 2026-04-05' })
+      .click();
+    await app
+      .getByRole('status')
+      .filter({ hasText: '已刪除投資紀錄' })
+      .waitFor();
+    await row.locator('td').nth(7).getByText('TWD 735.00').waitFor();
+    const ledger = JSON.parse(
+      await readFile(path.join(root, 'finance', 'ledger.json'), 'utf8')
+    );
+    validate(ledger);
+    assert.equal(ledger.trades.filter((t) => t.workspace === ws).length, 4);
+
+    await page.setViewportSize({ width: 390, height: 800 });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1
+      ),
+      false
+    );
+    assert.deepEqual(errors, []);
+    await browser.close();
+    browser = null;
+    console.log(
+      `${name}: buys with fees, oversell refused, sell, dividend, split, manual price, average cost and gains, net worth with holdings, trade cash locked in the ledger, delete with its income and 390px passed.`
+    );
+  }
+} catch (error) {
+  const page = browser?.contexts()[0]?.pages()[0];
+  if (page) {
+    await mkdir('agent-screenshots', { recursive: true });
+    await page.screenshot({
+      path: 'agent-screenshots/finance-invest-failure.png',
+      fullPage: true,
+    });
+  }
+  throw error;
+} finally {
+  await browser?.close();
+  server?.kill('SIGTERM');
+  await rm(root, { recursive: true, force: true });
+}
