@@ -300,3 +300,11 @@
 .fin-receipts li { display: flex; align-items: center; gap: 6px; }
 .fin-receipts a { color: var(--fin-c-4d738d); }
 .fin-table td small + small { margin-top: 0; }
+.fin-rules { margin-top: 24px; }
+.fin-rules h2 { margin: 0 0 4px; font-size: 15px; }
+.fin-rules > p { margin: 0 0 8px; font-size: 13px; }
+.fin-rules > button { margin-top: 8px; }
+.fin-rules { margin-top: 24px; }
+.fin-rules h2 { margin: 0 0 4px; font-size: 15px; }
+.fin-rules > p { margin: 0 0 8px; font-size: 13px; }
+.fin-rules > button { margin-top: 8px; }

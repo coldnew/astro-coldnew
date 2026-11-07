@@ -134,6 +134,12 @@ export function createFinanceApi(root, notes, workspaces) {
           }),
         };
       }
+      if (method === 'POST' && route === '/rules')
+        return { rule: finance.createRule(workspace, payload) };
+      if (method === 'POST' && route === '/rules/delete')
+        return finance.deleteRule(workspace, payload.id);
+      if (method === 'POST' && route === '/rules/apply')
+        return finance.applyRules(workspace);
       if (method === 'GET' && route === '/imports')
         return { imports: finance.importList(workspace) };
       if (method === 'POST' && route === '/imports/undo')

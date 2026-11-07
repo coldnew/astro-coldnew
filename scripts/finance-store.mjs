@@ -9,7 +9,7 @@ import {
   TRANSACTION_STATUSES,
 } from './finance-source.mjs';
 
-export const FINANCE_SCHEMA_VERSION = 11;
+export const FINANCE_SCHEMA_VERSION = 12;
 /** Public daily rates (no key); terms ask for attribution in the UI. */
 export const RATE_SOURCE =
   // Tests point this at a local server.
@@ -222,6 +222,11 @@ export async function createFinanceStore(root) {
         db.exec(`
           CREATE TABLE IF NOT EXISTS receipts (transactionId TEXT NOT NULL, file TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, createdAt TEXT NOT NULL, PRIMARY KEY(transactionId,file));
           PRAGMA user_version=11;
+        `);
+      if (indexedVersion < 12)
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS rules (id TEXT PRIMARY KEY, workspace TEXT NOT NULL, keyword TEXT NOT NULL, kind TEXT NOT NULL DEFAULT '', category TEXT NOT NULL, createdAt TEXT NOT NULL);
+          PRAGMA user_version=12;
         `);
     });
     if (rebuildTransactions) {
@@ -1700,6 +1705,77 @@ export async function createFinanceStore(root) {
     };
   }
 
+  // ---- Categorization rules ----
+  const ruleList = (workspace) =>
+    db
+      .prepare('SELECT * FROM rules WHERE workspace=? ORDER BY createdAt')
+      .all(workspace);
+  /** The first rule whose keyword is in the payee or memo (case-insensitive). */
+  function ruleFor(rules, kind, payee, memo) {
+    const haystack = `${payee ?? ''}\n${memo ?? ''}`.toLowerCase();
+    return (
+      rules.find(
+        (rule) =>
+          (!rule.kind || rule.kind === kind) &&
+          haystack.includes(rule.keyword.toLowerCase())
+      )?.category ?? ''
+    );
+  }
+  function createRule(workspace, payload) {
+    const keyword = text(payload.keyword ?? '', 100, '關鍵字');
+    const category = text(payload.category ?? '', 161, '分類');
+    const kind = ['', 'income', 'expense'].includes(payload.kind ?? '')
+      ? (payload.kind ?? '')
+      : fail('類型無效');
+    if (!keyword || !category) fail('請填寫關鍵字與分類');
+    return atomic(() => {
+      const id = randomUUID();
+      db.prepare(
+        'INSERT INTO rules(id,workspace,keyword,kind,category,createdAt) VALUES(?,?,?,?,?,?)'
+      ).run(id, workspace, keyword, kind, category, new Date().toISOString());
+      return db.prepare('SELECT * FROM rules WHERE id=?').get(id);
+    });
+  }
+  function deleteRule(workspace, id) {
+    return atomic(() => {
+      const row =
+        db
+          .prepare('SELECT * FROM rules WHERE workspace=? AND id=?')
+          .get(workspace, uuid(id)) || fail('找不到這條規則', 404);
+      db.prepare('DELETE FROM rules WHERE id=?').run(row.id);
+      return { id: row.id };
+    });
+  }
+  /** Categorizes uncategorized income and expenses by the rules. */
+  function applyRules(workspace) {
+    return atomic(() => {
+      const rules = ruleList(workspace);
+      if (!rules.length) return { updated: 0 };
+      const rows = db
+        .prepare(
+          "SELECT * FROM transactions WHERE workspace=? AND deleted=0 AND kind IN ('income','expense') AND category IN ('','未分類') AND status!='reconciled'"
+        )
+        .all(workspace);
+      let updated = 0;
+      const now = new Date().toISOString();
+      for (const row of rows) {
+        if (
+          db.prepare('SELECT 1 FROM splits WHERE transactionId=?').get(row.id)
+        )
+          continue;
+        const category = ruleFor(rules, row.kind, row.payee, row.memo);
+        if (!category) continue;
+        db.prepare(
+          'UPDATE transactions SET category=?,revision=revision+1,updatedAt=? WHERE id=?'
+        ).run(category, now, row.id);
+        rehash(row.id);
+        ensureCategories(workspace, { kind: row.kind, category });
+        updated++;
+      }
+      return { updated };
+    });
+  }
+
   // ---- Receipts ----
   function addReceipt(workspace, { transactionId, file, name, size }) {
     return atomic(() => {
@@ -1795,6 +1871,7 @@ export async function createFinanceStore(root) {
       const bad = checked.find((row) => row.status === 'error');
       if (bad) fail(`第 ${bad.line} 列：${bad.error}，沒有匯入任何資料`);
       const fresh = checked.filter((row) => row.status === 'new');
+      const rules = ruleList(workspace);
       if (!fresh.length) fail('沒有新的交易可以匯入（都已存在）');
       if (fresh.length > 5000) fail('一次最多匯入 5000 筆');
       const id = randomUUID();
@@ -1815,7 +1892,10 @@ export async function createFinanceStore(root) {
           amount: String(row.amount),
           date: row.date,
           payee: row.payee ?? '',
-          category: row.category || '未分類',
+          category:
+            row.category ||
+            ruleFor(rules, row.kind, row.payee, row.memo) ||
+            '未分類',
           memo: row.memo ?? '',
           tags: row.tags ?? '',
         });
@@ -2330,6 +2410,7 @@ export async function createFinanceStore(root) {
       tags,
       baseCurrency: base,
       rates,
+      rules: ruleList(workspace),
       total: {
         assets,
         liabilities,
@@ -2484,6 +2565,9 @@ export async function createFinanceStore(root) {
     reconcileSummary: (...args) =>
       atomic(() => reconcileSummary(...args), false),
     previewImport: (...args) => atomic(() => previewImport(...args), false),
+    createRule,
+    deleteRule,
+    applyRules,
     addReceipt,
     removeReceipt,
     receiptIn,

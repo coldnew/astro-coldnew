@@ -877,3 +877,58 @@ it('reconciles an account against a statement and locks what was confirmed', asy
   ).toBe(10100);
   validateFinanceSource(await source());
 });
+
+it('rules categorize imports and existing uncategorized transactions', async () => {
+  const wallet = await newAccount('錢包');
+  store.createRule(W, { keyword: '全聯', category: '飲食/超市' });
+  store.createRule(W, {
+    keyword: '台電',
+    category: '帳單/電費',
+    kind: 'expense',
+  });
+  expect(() => store.createRule(W, { keyword: '', category: 'x' })).toThrow(
+    '請填寫關鍵字與分類'
+  );
+  const old = spend(wallet.id, { payee: '全聯 中山店', category: '未分類' });
+  const kept = spend(wallet.id, { payee: '全聯', category: '日用品' });
+  const refund = store.createTransaction(W, {
+    id: randomUUID(),
+    kind: 'income',
+    accountId: wallet.id,
+    amount: '10',
+    date: '2026-11-06',
+    payee: '台電退費',
+    category: '未分類',
+  });
+  expect(store.applyRules(W)).toEqual({ updated: 1 });
+  expect(store.entry(W, old.id).category).toBe('飲食/超市');
+  expect(store.entry(W, kept.id).category).toBe('日用品');
+  // Kind-specific rules leave the other kind alone.
+  expect(store.entry(W, refund.id).category).toBe('未分類');
+  expect(
+    store.overview(W).rules.map((r: { keyword: string }) => r.keyword)
+  ).toEqual(['全聯', '台電']);
+  const result = store.commitImport(W, {
+    accountId: wallet.id,
+    rows: [
+      {
+        line: 1,
+        date: '2026-11-07',
+        kind: 'expense',
+        amount: '1500',
+        payee: '台電公司',
+        category: '',
+        memo: '',
+        tags: '',
+        error: '',
+      },
+    ],
+  });
+  const imported = store.query(W, { text: '台電公司' }).entries[0];
+  expect(result.imported).toBe(1);
+  expect(imported.category).toBe('帳單/電費');
+  const [rule] = store.overview(W).rules;
+  store.deleteRule(W, rule.id);
+  expect(store.overview(W).rules).toHaveLength(1);
+  validateFinanceSource(await source());
+});

@@ -17,8 +17,9 @@ export const FINANCE_SOURCE_FORMAT = 'notes-finance';
  * v7: account reconciliations against statements.
  * v8: statement imports (each batch and the transactions it created).
  * v9: receipts attached to transactions (content-addressed files).
+ * v10: categorization rules (keyword → category).
  */
-export const FINANCE_SOURCE_VERSION = 9;
+export const FINANCE_SOURCE_VERSION = 10;
 export const RECEIPT_FILE = /^[a-f0-9]{64}\.(jpg|png|webp|gif|pdf)$/;
 export const TRADE_KINDS = ['buy', 'sell', 'dividend', 'split'];
 export const SCHEDULE_FREQUENCIES = ['day', 'week', 'month', 'year'];
@@ -165,6 +166,11 @@ const tables = {
     ['transactionId', 'file', 'name', 'size', 'createdAt'],
     'transactionId,file',
   ],
+  rules: [
+    'rules',
+    ['id', 'workspace', 'keyword', 'kind', 'category', 'createdAt'],
+    'id',
+  ],
   rates: [
     'rates',
     ['workspace', 'base', 'currency', 'date', 'rate', 'source'],
@@ -250,6 +256,9 @@ export function upgradeFinanceSource(input) {
   // v8 → v9: no receipts yet.
   if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 8)
     data = { ...data, version: 9, receipts: [] };
+  // v9 → v10: no rules yet.
+  if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 9)
+    data = { ...data, version: 10, rules: [] };
   return data;
 }
 function upgradeFromV1(data) {
@@ -730,6 +739,20 @@ export function validateFinanceSource(input) {
     seen.add(key);
   }
   seen.clear();
+  for (const row of data.rules) {
+    if (
+      !uuid(row.id) ||
+      !workspace(row.workspace) ||
+      !isText(row.keyword, 100, false) ||
+      !['', 'income', 'expense'].includes(row.kind) ||
+      !isText(row.category, 161, false) ||
+      !instant(row.createdAt) ||
+      seen.has(row.id)
+    )
+      fail('分類規則無效／重複');
+    seen.add(row.id);
+  }
+  seen.clear();
   for (const row of data.watchlist) {
     const key = JSON.stringify([row.workspace, row.symbol]);
     if (
@@ -780,6 +803,7 @@ export function dumpFinanceSource(db) {
 export function importFinanceSource(db, value) {
   value = validateFinanceSource(value);
   for (const table of [
+    'rules',
     'receipts',
     'import_rows',
     'imports',
