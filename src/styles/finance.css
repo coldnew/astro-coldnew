@@ -193,3 +193,16 @@
   .fin-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
   .fin-split input[aria-label$="備註"] { grid-column: 1 / -1; grid-row: 2; }
 }
+.fin-budget ul { list-style: none; margin: 0 0 12px; padding: 0; }
+.fin-budget li { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--fin-c-f1f1ee); }
+.fin-budget-head { display: flex; align-items: baseline; gap: 6px; }
+.fin-budget-head small { color: var(--fin-text-muted); font-size: 12px; }
+.fin-budget-head span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.fin-budget-bar { height: 8px; overflow: hidden; border-radius: 4px; background: var(--fin-surface-muted); }
+.fin-budget-bar span { display: block; height: 100%; border-radius: 4px; background: var(--fin-c-7e9b8d); }
+.fin-budget-bar.near span { background: var(--fin-c-4d738d); }
+.fin-budget-bar.over span { background: var(--fin-c-b34f46); }
+.fin-budget li > small { font-size: 12px; }
+.fin-budget .fin-category-actions { margin-top: 2px; }
+.fin-budget-unbudgeted { font-size: 13px; }
+.fin-budgets > .fin-category-actions { flex-wrap: wrap; margin-top: 8px; }

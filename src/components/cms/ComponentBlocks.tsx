@@ -11,11 +11,13 @@ import {
   ListTree,
   Music,
   Paperclip,
+  PiggyBank,
   RefreshCw,
   Table2,
 } from 'lucide-react';
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { AudioPlayer, FileCard, fileName, PdfEmbed } from '../Attachments';
+import { type BudgetReport, FinanceBudget } from '../FinanceBudget';
 import { LinkButtons } from '../LinkButtons';
 import { TableOfContents } from '../TableOfContents';
 import {
@@ -355,8 +357,53 @@ function attachmentBlock(kind: keyof typeof ATTACHMENT): Renderer {
   };
 }
 
+/** A month's budgets from the ledger of the note's workspace. */
+function BudgetBlock({ props }: Parameters<Renderer>[0]) {
+  const pagePath = useContext(PagePathContext);
+  const [report, setReport] = useState<BudgetReport>();
+  const [error, setError] = useState('');
+  const now = new Date();
+  const month =
+    String(props.month || '') ||
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const currency = String(props.currency || 'TWD');
+  useEffect(() => {
+    if (!pagePath) return;
+    let live = true;
+    fetch(
+      `/api/workspace/finance/budgets?${new URLSearchParams({ path: pagePath, month, currency })}`,
+      { cache: 'no-store' }
+    )
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || '預算暫時無法讀取');
+        if (live) setReport(data);
+      })
+      .catch((reason) => live && setError(reason.message));
+    return () => {
+      live = false;
+    };
+  }, [pagePath, month, currency]);
+  return (
+    <div className="finance-view">
+      <p className="fin-muted">
+        預算 · {month} · {currency}（私人）
+      </p>
+      {error ? (
+        <p className="cms-error">{error}</p>
+      ) : (
+        report && <FinanceBudget report={report} />
+      )}
+    </div>
+  );
+}
+
 /** Editor renderers and icons for registry components. */
 const EDITORS: Record<string, { render: Renderer; icon: ReactNode }> = {
+  FinanceBudget: {
+    render: BudgetBlock,
+    icon: <PiggyBank size={18} aria-hidden="true" />,
+  },
   LinkButtons: {
     render: LinkButtonsBlock,
     icon: <BookmarkIcon size={18} aria-hidden="true" />,

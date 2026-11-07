@@ -83,7 +83,7 @@ it('upgrades a v1 ledger: account types, used categories, statuses', async () =>
     createdAt: '2026-11-01T00:00:00.000Z',
   };
   const upgraded = upgradeFinanceSource({ ...v1, transactions: [tx] });
-  expect(upgraded.version).toBe(2);
+  expect(upgraded.version).toBe(3);
   expect(upgraded.accounts[0]).toMatchObject({ type: 'bank', archived: 0 });
   expect(upgraded.transactions[0]).toMatchObject({
     status: 'uncleared',
@@ -109,7 +109,7 @@ it('upgrades a v1 ledger: account types, used categories, statuses', async () =>
     type: 'bank',
   });
   await newAccount('銀行');
-  expect((await source()).version).toBe(2);
+  expect((await source()).version).toBe(3);
 });
 
 it('accounts: types, rename, archive, order and safe deletion', async () => {
@@ -324,4 +324,71 @@ it('categories used by transactions are created as rows', async () => {
       .categories.map((c: { path: string }) => c.path)
       .sort()
   ).toEqual(['旅遊', '旅遊/交通', '旅遊/住宿', '飲食'].sort());
+});
+
+it('budgets: defaults, month overrides, rollover, sub-categories, splits and unbudgeted spending', async () => {
+  const wallet = await newAccount('錢包', { opening: '100000' });
+  const at = (date: string, amount: string, category = '飲食', extra = {}) =>
+    spend(wallet.id, { date, amount, category, ...extra });
+  store.setBudget(W, {
+    category: '飲食',
+    amount: '5000',
+    rollover: true,
+    since: '2026-09',
+  });
+  store.setBudget(W, { category: '', amount: '20000' });
+  at('2026-09-10', '3000');
+  at('2026-10-10', '6000', '飲食/午餐');
+  at('2026-11-02', '600', '飲食/早餐');
+  at('2026-11-03', '1000', undefined, {
+    category: undefined,
+    splits: [
+      { category: '飲食', amount: '400' },
+      { category: '交通', amount: '600' },
+    ],
+  });
+  at('2026-11-04', '250', '娛樂');
+  // November only: a smaller amount.
+  store.setBudget(W, { category: '飲食', month: '2026-11', amount: '4000' });
+  const report = store.budgetReport(W, '2026-11', 'TWD');
+  const food = report.lines.find(
+    (line: { category: string }) => line.category === '飲食'
+  );
+  // carry = (5000 - 3000) + (5000 - 6000) = 1000; spent = 600 + 400.
+  expect(food).toMatchObject({
+    amount: 400000,
+    carry: 100000,
+    available: 500000,
+    spent: 100000,
+    remaining: 400000,
+    rollover: 1,
+    override: true,
+  });
+  const all = report.lines.find(
+    (line: { category: string }) => line.category === ''
+  );
+  expect(all).toMatchObject({ amount: 2000000, spent: 185000, carry: 0 });
+  expect(report.unbudgeted).toEqual([
+    { category: '交通', spent: 60000 },
+    { category: '娛樂', spent: 25000 },
+  ]);
+  // Before the budget began there is no line; editing keeps one row per key.
+  expect(
+    store
+      .budgetReport(W, '2026-08', 'TWD')
+      .lines.map((l: { category: string }) => l.category)
+  ).toEqual([]);
+  store.setBudget(W, { category: '飲食', amount: '5500', since: '2026-12' });
+  const after = store
+    .budgetReport(W, '2026-12', 'TWD')
+    .lines.find((line: { category: string }) => line.category === '飲食');
+  // Dec: 5500 + carry (2000 - 1000 + 4000 - 1000 = 4000).
+  expect(after).toMatchObject({ amount: 550000, carry: 400000 });
+  store.deleteBudget(W, food.id);
+  expect(
+    store
+      .budgetReport(W, '2026-11', 'TWD')
+      .lines.find((l: { category: string }) => l.category === '飲食')?.amount
+  ).toBe(500000);
+  validateFinanceSource(await source());
 });

@@ -116,6 +116,22 @@ export const COMPONENTS: ComponentSpec[] = [
     snippet: '<Audio src="" />',
   },
   {
+    name: 'FinanceBudget',
+    block: 'KnowledgeFinanceBudget',
+    element: 'knowledge-finance-budget',
+    props: {
+      // YYYY-MM; this month when empty.
+      month: { type: 'string' },
+      currency: { type: 'string', default: 'TWD' },
+    },
+    slash: {
+      title: '預算',
+      description: '這個月各分類的預算進度（私人，不會公開）',
+      keywords: ['budget', 'finance', 'money', '預算', '理財', '支出'],
+    },
+    snippet: '<FinanceBudget />',
+  },
+  {
     name: 'Bookmark',
     block: 'KnowledgeBookmark',
     element: 'knowledge-bookmark',

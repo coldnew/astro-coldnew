@@ -65,6 +65,16 @@ export function createFinanceApi(root, notes, workspaces) {
           })),
         };
       }
+      if (method === 'GET' && route === '/budgets')
+        return finance.budgetReport(
+          workspace,
+          financeMonth(url.searchParams.get('month')),
+          url.searchParams.get('currency') || 'TWD'
+        );
+      if (method === 'POST' && route === '/budgets')
+        return { budget: finance.setBudget(workspace, payload) };
+      if (method === 'POST' && route === '/budgets/delete')
+        return finance.deleteBudget(workspace, payload.id);
       if (method === 'POST' && route === '/accounts/update')
         return { account: finance.updateAccount(workspace, payload) };
       if (method === 'POST' && route === '/accounts/delete')

@@ -389,9 +389,10 @@ export function createPublicationStore(root, { notesRoot }) {
       const metadata = projectMetadata(page, settings, previousMetadata);
       if (!metadata.title) throw new ContentError('Blog title is required');
       const checkPrivate = (node) => {
-        if (node.name === 'FinanceView')
+        // Every Finance* block (view, budget, …) reads the private ledger.
+        if (typeof node.name === 'string' && /^Finance/.test(node.name))
           throw new ContentError(
-            'FinanceView 是私人財務檢視，請移除後再發布；公開資料快照尚未啟用。'
+            `${node.name} 是私人財務檢視，請移除後再發布；公開資料快照尚未啟用。`
           );
         for (const child of node.children || []) checkPrivate(child);
       };

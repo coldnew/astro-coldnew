@@ -7,8 +7,11 @@ const fail = (message) => {
   throw new ContentError(`財務來源：${message}`, 409);
 };
 export const FINANCE_SOURCE_FORMAT = 'notes-finance';
-/** v2: account types, categories, transaction status/tags and splits. */
-export const FINANCE_SOURCE_VERSION = 2;
+/**
+ * v2: account types, categories, transaction status/tags and splits.
+ * v3: budgets.
+ */
+export const FINANCE_SOURCE_VERSION = 3;
 export const ACCOUNT_TYPES = [
   'cash',
   'bank',
@@ -64,6 +67,20 @@ const tables = {
     'splits',
     ['transactionId', 'line', 'category', 'amount', 'memo'],
     'transactionId,line',
+  ],
+  budgets: [
+    'budgets',
+    [
+      'id',
+      'workspace',
+      'category',
+      'currency',
+      'month',
+      'amount',
+      'rollover',
+      'since',
+    ],
+    'id',
   ],
   postings: [
     'postings',
@@ -122,7 +139,14 @@ const exactKeys = (object, keys) =>
  * A v1 ledger read as v2: accounts are bank accounts, transactions are
  * uncleared without tags, and the categories already used become rows.
  */
-export function upgradeFinanceSource(data) {
+export function upgradeFinanceSource(input) {
+  let data = upgradeFromV1(input);
+  // v2 → v3: no budgets yet.
+  if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 2)
+    data = { ...data, version: 3, budgets: [] };
+  return data;
+}
+function upgradeFromV1(data) {
   if (
     !data ||
     typeof data !== 'object' ||
@@ -145,7 +169,7 @@ export function upgradeFinanceSource(data) {
   const { marketSync, watchlist, postings, accounts, transactions } = data;
   return {
     format: FINANCE_SOURCE_FORMAT,
-    version: FINANCE_SOURCE_VERSION,
+    version: 2,
     accounts: (accounts ?? []).map((row) => ({
       ...row,
       type: 'bank',
@@ -362,6 +386,30 @@ export function validateFinanceSource(input) {
       fail('交易內容與去重雜湊不一致，請還原完整紀錄');
   }
   seen.clear();
+  for (const row of data.budgets) {
+    const key = JSON.stringify([
+      row.workspace,
+      row.category,
+      row.currency,
+      row.month,
+      row.since,
+    ]);
+    if (
+      !uuid(row.id) ||
+      !workspace(row.workspace) ||
+      !isText(row.category, 161) ||
+      !['TWD', 'USD', 'JPY'].includes(row.currency) ||
+      !(row.month === '' || /^\d{4}-(0[1-9]|1[0-2])$/.test(row.month)) ||
+      !integer(row.amount, 1e12) ||
+      row.amount < 0 ||
+      ![0, 1].includes(row.rollover) ||
+      !/^\d{4}-(0[1-9]|1[0-2])$/.test(row.since) ||
+      seen.has(key)
+    )
+      fail('預算資料無效／重複');
+    seen.add(key);
+  }
+  seen.clear();
   for (const row of data.watchlist) {
     const key = JSON.stringify([row.workspace, row.symbol]);
     if (
@@ -412,6 +460,7 @@ export function dumpFinanceSource(db) {
 export function importFinanceSource(db, value) {
   value = validateFinanceSource(value);
   for (const table of [
+    'budgets',
     'splits',
     'postings',
     'transactions',
