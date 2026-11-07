@@ -5,7 +5,9 @@ import {
   isMarkActive,
   linkInRange,
   normalizeLinkTarget,
+  rangeColor,
   removeLink,
+  setColor,
   setLink,
   toggleMark,
 } from './text-format';
@@ -130,5 +132,57 @@ describe('links', () => {
     expect(normalizeLinkTarget('ftp:x')).toBeNull();
     expect(normalizeLinkTarget('not a url')).toBeNull();
     expect(normalizeLinkTarget('rust')).toBeNull();
+  });
+});
+
+describe('colors', () => {
+  it('sets, reads and removes text and background colors', () => {
+    const editor = make([{ text: 'Hello world' }]);
+    setColor(editor, range([0, 0], 0, 5), 'color', 'red');
+    setColor(editor, range([0, 0], 0, 5), 'bg', 'yellow');
+    expect(editor.children[0]).toMatchObject({
+      children: [
+        { text: 'Hello', color: 'red', bg: 'yellow' },
+        { text: ' world' },
+      ],
+    });
+    expect(rangeColor(editor, range([0, 0], 0, 5), 'color')).toBe('red');
+    // Mixed ranges report no single color.
+    expect(
+      rangeColor(
+        editor,
+        {
+          anchor: { path: [0, 0], offset: 0 },
+          focus: { path: [0, 1], offset: 3 },
+        },
+        'color'
+      )
+    ).toBe('');
+    setColor(editor, range([0, 0], 0, 5), 'color', '');
+    expect(
+      (editor.children[0] as never as { children: object[] }).children[0]
+    ).toEqual({
+      text: 'Hello',
+      bg: 'yellow',
+    });
+  });
+
+  it('clear formatting also removes underline and colors', () => {
+    const editor = make([
+      {
+        text: 'Hi',
+        underline: true,
+        color: 'red',
+        bg: 'gray',
+        bold: true,
+      } as never,
+    ]);
+    clearMarks(editor, range([0, 0], 0, 2));
+    expect(editor.children[0]).toMatchObject({ children: [{ text: 'Hi' }] });
+    expect(
+      Object.keys(
+        (editor.children[0] as never as { children: object[] }).children[0]
+      )
+    ).toEqual(['text']);
   });
 });

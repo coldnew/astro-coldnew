@@ -10,7 +10,7 @@ import Headings from '@yoopta/headings';
 import Image from '@yoopta/image';
 import Link from '@yoopta/link';
 import { BulletedList, NumberedList, TodoList } from '@yoopta/lists';
-import { Bold, CodeMark, Italic, Strike } from '@yoopta/marks';
+import { Bold, CodeMark, Italic, Strike, Underline } from '@yoopta/marks';
 import Paragraph from '@yoopta/paragraph';
 import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
@@ -29,6 +29,7 @@ import { withBlockHistory } from './block-history';
 import { uniqueId } from './browser-utils';
 import { ChatView } from './ChatView';
 import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
+import { BackgroundMark, ColorMark } from './color-marks';
 import { COMPONENTS, componentByBlock } from './component-registry';
 import { DocumentOutline } from './DocumentOutline';
 import { EditableLink } from './EditableLink';
@@ -149,6 +150,7 @@ import {
   Table2,
   Trash2,
   Type,
+  Underline as UnderlineIcon,
   Workflow,
   X,
 } from 'lucide-react';
@@ -306,7 +308,15 @@ const PLUGINS = [
   ...COMPONENT_PLUGINS,
 ].map(withBlockHistory);
 
-const MARKS = [Bold, Italic, Strike, CodeMark];
+const MARKS = [
+  Bold,
+  Italic,
+  Strike,
+  CodeMark,
+  Underline,
+  ColorMark,
+  BackgroundMark,
+];
 
 const KNOWLEDGE_SNIPPETS: Record<string, string> = {
   KnowledgeCallout: '> [!NOTE]\n> Write here.\n',
@@ -4885,6 +4895,11 @@ export function CmsApp() {
                                         'code',
                                         '行內程式碼',
                                         <Code key="c" size={15} />,
+                                      ],
+                                      [
+                                        'underline',
+                                        '底線',
+                                        <UnderlineIcon key="u" size={15} />,
                                       ],
                                     ] as [Mark, string, ReactNode][]
                                   ).map(([mark, label, icon]) => (

@@ -10,8 +10,11 @@ import {
 } from 'slate';
 
 /** Inline marks the MDX adapter can round-trip. */
-export const MARKS = ['bold', 'italic', 'strike', 'code'] as const;
+export const MARKS = ['bold', 'italic', 'strike', 'code', 'underline'] as const;
 export type Mark = (typeof MARKS)[number];
+/** Color marks hold a Notion color name instead of `true`. */
+export const COLOR_MARKS = ['color', 'bg'] as const;
+export type ColorMarkName = (typeof COLOR_MARKS)[number];
 
 type LinkNode = Element & { type: 'link'; props?: { url?: string | null } };
 const isLink = (node: unknown): node is LinkNode =>
@@ -59,9 +62,46 @@ export function toggleMark(editor: BaseEditor, range: Range, mark: Mark) {
     });
 }
 
+/** The color shared by the whole range, '' when none or mixed. */
+export function rangeColor(
+  editor: BaseEditor,
+  range: Range,
+  mark: ColorMarkName
+): string {
+  const values = new Set(
+    textsIn(editor, range).map(
+      ([node]) => (node as unknown as Record<string, unknown>)[mark] ?? ''
+    )
+  );
+  const [only] = values;
+  return values.size === 1 && typeof only === 'string' ? only : '';
+}
+
+/** Sets a text or background color name, or removes it with ''. */
+export function setColor(
+  editor: BaseEditor,
+  range: Range,
+  mark: ColorMarkName,
+  value: string
+) {
+  if (Range.isCollapsed(range)) return;
+  if (value)
+    Transforms.setNodes(editor, { [mark]: value } as Partial<Text>, {
+      at: range,
+      match: Text.isText,
+      split: true,
+    });
+  else
+    Transforms.unsetNodes(editor, mark, {
+      at: range,
+      match: Text.isText,
+      split: true,
+    });
+}
+
 export function clearMarks(editor: BaseEditor, range: Range) {
   if (Range.isCollapsed(range)) return;
-  Transforms.unsetNodes(editor, [...MARKS], {
+  Transforms.unsetNodes(editor, [...MARKS, ...COLOR_MARKS], {
     at: range,
     match: Text.isText,
     split: true,

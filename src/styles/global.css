@@ -2,6 +2,7 @@
 @import './image-grid.css';
 @import './video-embed.css';
 @import './toc-block.css';
+@import './note-colors.css';
 @import 'tailwindcss';
 @import './reading.css';
 @import './x-post.css';

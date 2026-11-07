@@ -187,6 +187,15 @@
   --input: 0 0% 22%;
   --ring: 210 75% 60%;
   --color-fd-foreground: var(--cms-text);
+  /* @yoopta/ui (floating toolbar, menus) uses a navy dark theme by default. */
+  --yoopta-ui-background: 0 0% 14.5%;
+  --yoopta-ui-foreground: 40 3% 88%;
+  --yoopta-ui-muted: 0 0% 18%;
+  --yoopta-ui-muted-foreground: 40 2% 62%;
+  --yoopta-ui-border: 0 0% 22%;
+  --yoopta-ui-accent: 0 0% 20%;
+  --yoopta-ui-accent-foreground: 40 3% 92%;
+  --yoopta-ui-ring: 210 75% 60%;
   --cms-accent: #4f97df;
   --cms-bg: #191919;
   --cms-border: #2f2f2d;
@@ -2170,3 +2179,7 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-editor .yoopta-mark-code { background-color: var(--cms-code-bg); }
 /* Syntax colors: github-light inline, github-dark from the token's variable. */
 :root.dark .cms-code-line > span { color: var(--code-dark, inherit) !important; }
+.cms-context-colors { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; padding: 2px 8px 6px; }
+.cms-context-colors button { display: grid; place-items: center; min-width: 0; height: 24px; padding: 0; border: 1px solid var(--cms-border); border-radius: 4px; background: transparent; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.cms-context-colors button[aria-checked="true"] { outline: 2px solid var(--cms-accent); outline-offset: 1px; }
+.cms-context-colors button:hover { border-color: var(--cms-text-faint); }

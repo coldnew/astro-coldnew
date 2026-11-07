@@ -10,6 +10,7 @@ import {
   printKnowledge as printSource,
   readAlert,
 } from '../../lib/knowledge-syntax';
+import { isNoteColor } from '../../lib/note-colors';
 import { escapeMdxEsm } from './ai-text';
 import { uniqueId } from './browser-utils';
 import {
@@ -40,6 +41,10 @@ type Leaf = {
   italic?: boolean;
   strike?: boolean;
   code?: boolean;
+  underline?: boolean;
+  /** Notion color names from `<Mark color bg>`. */
+  color?: string;
+  bg?: string;
 };
 type Inline = Leaf | SlateElement;
 type Original = {
@@ -91,6 +96,9 @@ function inline(
     ];
     if (mark)
       return inline(node.children, { ...marks, [mark]: true }, definitions);
+    const styled = styleMarks(node);
+    if (styled)
+      return inline(node.children, { ...marks, ...styled }, definitions);
     if (node.type === 'linkReference') {
       const definition = definitions.get(node.identifier.toUpperCase());
       if (!definition) throw new Error('Unresolved link reference');
@@ -120,6 +128,43 @@ function inline(
     throw new Error(`Preserve inline ${node.type}`);
   });
 }
+/**
+ * `<u>…</u>` and `<Mark color="red" bg="yellow">…</Mark>` with known color
+ * names only; anything else keeps the block as source.
+ */
+function styleMarks(node: any): Partial<Leaf> | undefined {
+  if (node.type !== 'mdxJsxTextElement') return;
+  const attributes: any[] = node.attributes ?? [];
+  if (node.name === 'u' && !attributes.length) return { underline: true };
+  if (node.name !== 'Mark' || !attributes.length) return;
+  const result: Partial<Leaf> = {};
+  for (const attribute of attributes) {
+    if (
+      attribute.type !== 'mdxJsxAttribute' ||
+      !['color', 'bg'].includes(attribute.name) ||
+      attribute.name in result ||
+      !isNoteColor(attribute.value)
+    )
+      return;
+    result[attribute.name as 'color' | 'bg'] = attribute.value;
+  }
+  return result;
+}
+const jsxText = (
+  name: string,
+  attributes: [string, string][],
+  child: PhrasingContent
+) =>
+  ({
+    type: 'mdxJsxTextElement',
+    name,
+    attributes: attributes.map(([attribute, value]) => ({
+      type: 'mdxJsxAttribute',
+      name: attribute,
+      value,
+    })),
+    children: [child],
+  }) as unknown as PhrasingContent;
 function phrasing(nodes: any[]): PhrasingContent[] {
   return nodes.flatMap((node): PhrasingContent[] => {
     if (node.hardBreak && node.text === '\n') return [{ type: 'break' }];
@@ -135,6 +180,11 @@ function phrasing(nodes: any[]): PhrasingContent[] {
       ] as const)
         if (node[mark])
           result = { type, children: [result] } as PhrasingContent;
+      if (node.underline) result = jsxText('u', [], result);
+      const colors = (['color', 'bg'] as const)
+        .filter((name) => isNoteColor(node[name]))
+        .map((name): [string, string] => [name, node[name]]);
+      if (colors.length) result = jsxText('Mark', colors, result);
       return [result];
     }
     if (

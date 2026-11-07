@@ -18,6 +18,7 @@ import {
   Sparkles,
   Strikethrough,
   Trash2,
+  Underline,
   Undo2,
 } from 'lucide-react';
 import {
@@ -36,6 +37,12 @@ import {
   Transforms as SlateTransforms,
 } from 'slate';
 import { ReactEditor } from 'slate-react';
+import {
+  markClass,
+  NOTE_COLOR_LABELS,
+  NOTE_COLORS,
+  type NoteColor,
+} from '../../lib/note-colors';
 import { captureBlockRange } from './ai-scope';
 import {
   type BlockMenuRequest,
@@ -58,12 +65,15 @@ import {
 } from './editor-deletion';
 import { loadMdx } from './mdx-adapter';
 import {
+  type ColorMarkName,
   clearMarks,
   isMarkActive,
   linkInRange,
   type Mark,
   normalizeLinkTarget,
+  rangeColor,
   removeLink,
+  setColor,
   setLink,
   toggleMark,
 } from './text-format';
@@ -79,6 +89,7 @@ const MARK_ITEMS: [Mark, string, string, typeof Bold][] = [
   ['italic', '斜體', `${MOD}I`, Italic],
   ['strike', '刪除線', `${MOD}${SHIFT}S`, Strikethrough],
   ['code', '行內程式碼', `${MOD}E`, Code],
+  ['underline', '底線', `${MOD}U`, Underline],
 ];
 const normalized = (value: string) => value.normalize('NFKC').toLowerCase();
 type LinkPage = { id: string; title: string; detail?: string };
@@ -591,6 +602,58 @@ export function EditorContextMenu({
                         );
                       })}
                     </div>
+                    {(
+                      [
+                        ['color', '文字顏色'],
+                        ['bg', '背景顏色'],
+                      ] as [ColorMarkName, string][]
+                    ).map(([mark, label]) => {
+                      const slate = editor.blockEditorsMap[menu.blockId];
+                      const current =
+                        slate && menu.range
+                          ? rangeColor(slate, menu.range, mark)
+                          : '';
+                      return (
+                        <div
+                          key={mark}
+                          className="cms-context-colors"
+                          role="group"
+                          aria-label={label}
+                        >
+                          {['', ...NOTE_COLORS].map((color) => {
+                            const name = color
+                              ? NOTE_COLOR_LABELS[color as NoteColor]
+                              : '預設';
+                            return (
+                              <button
+                                key={color || 'default'}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={current === color}
+                                aria-label={`${label}：${name}`}
+                                title={`${label}：${name}`}
+                                className={
+                                  mark === 'color'
+                                    ? markClass(color)
+                                    : markClass(undefined, color)
+                                }
+                                onClick={() =>
+                                  run(
+                                    () =>
+                                      format((slate, range) =>
+                                        setColor(slate, range, mark, color)
+                                      ),
+                                    false
+                                  )
+                                }
+                              >
+                                A
+                              </button>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
                     <button
                       role="menuitem"
                       type="button"
