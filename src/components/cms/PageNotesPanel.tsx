@@ -40,7 +40,6 @@ export function PageNotesPanel(props: Props) {
   const [deleted, setDeleted] = useState<{
     entry: unknown;
     index: number;
-    after: string;
   }>();
   const [summaryUndo, setSummaryUndo] = useState<{
     text: string;
@@ -118,8 +117,8 @@ export function PageNotesPanel(props: Props) {
                 (entry) =>
                   entry &&
                   typeof entry === 'object' &&
-                  'export' in entry &&
-                  entry.export !== true
+                  'text' in entry &&
+                  (!('export' in entry) || entry.export !== true)
               ).length
             }{' '}
             則 · 公開快照批注 {props.publicAnnotations.length}{' '}
@@ -198,7 +197,6 @@ export function PageNotesPanel(props: Props) {
                     setDeleted({
                       entry,
                       index,
-                      after: JSON.stringify(remaining),
                     });
                     props.onAnnotationsChange(remaining);
                     requestAnimationFrame(() =>
