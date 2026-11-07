@@ -2497,3 +2497,6 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-page-transactions li > span:last-child { font-variant-numeric: tabular-nums; }
 .cms-page-transactions .cms-amount-out { color: var(--cms-c-eb5757); }
 .cms-page-transactions a { color: var(--cms-text-muted); }
+.cms-embed { position: relative; }
+.cms-embed .note-embed { margin: 0; }
+.cms-embed:hover .cms-bookmark-refresh, .cms-embed .cms-bookmark-refresh:focus-visible { display: inline-flex; }

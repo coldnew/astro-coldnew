@@ -8,10 +8,12 @@ import {
 import {
   Bookmark as BookmarkIcon,
   CalendarClock,
+  Clapperboard,
   FileText,
   ListTree,
   Music,
   Paperclip,
+  Pencil,
   PiggyBank,
   RefreshCw,
   Table2,
@@ -20,7 +22,9 @@ import {
 } from 'lucide-react';
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { CURRENCIES } from '../../../scripts/finance-currencies.mjs';
+import { EMBED_PROVIDERS, embedFor } from '../../lib/embed-providers';
 import { AudioPlayer, FileCard, fileName, PdfEmbed } from '../Attachments';
+import { Embed } from '../Embed';
 import { type BudgetReport, FinanceBudget } from '../FinanceBudget';
 import { type FinanceReport, NetWorthChart } from '../FinanceCharts';
 import { LinkButtons } from '../LinkButtons';
@@ -571,8 +575,73 @@ function UpcomingBlock({ props }: Parameters<Renderer>[0]) {
   );
 }
 
+/** A provider embed: asks for the address, then shows the click-to-load frame. */
+function EmbedBlock({ props, update }: Parameters<Renderer>[0]) {
+  const url = String(props.url ?? '');
+  const [draft, setDraft] = useState(url);
+  const [error, setError] = useState('');
+  const field = useRef<HTMLInputElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when first shown
+  useEffect(() => {
+    if (url) return;
+    const timer = window.setTimeout(() => field.current?.focus(), 80);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!url || !embedFor(url))
+    return (
+      <form
+        className="cms-bookmark-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!embedFor(draft.trim()))
+            return setError(`這個網址不能嵌入。支援：${EMBED_PROVIDERS}`);
+          setError('');
+          update({ url: draft.trim() });
+        }}
+      >
+        <Clapperboard size={16} aria-hidden="true" />
+        <input
+          ref={field}
+          type="url"
+          aria-label="嵌入網址"
+          placeholder="貼上 YouTube、Vimeo、CodePen、Figma… 網址"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <button type="submit" disabled={!draft.trim()}>
+          嵌入
+        </button>
+        {(error || (url && !embedFor(url))) && (
+          <span className="cms-error" role="alert">
+            {error || `這個網址不能嵌入。支援：${EMBED_PROVIDERS}`}
+          </span>
+        )}
+      </form>
+    );
+  return (
+    <div className="cms-embed">
+      <Embed url={url} title={String(props.title ?? '')} />
+      <button
+        type="button"
+        className="cms-bookmark-refresh"
+        aria-label="更換嵌入網址"
+        onClick={() => {
+          setDraft(url);
+          update({ url: '' });
+        }}
+      >
+        <Pencil size={14} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 /** Editor renderers and icons for registry components. */
 const EDITORS: Record<string, { render: Renderer; icon: ReactNode }> = {
+  Embed: {
+    render: EmbedBlock,
+    icon: <Clapperboard size={18} aria-hidden="true" />,
+  },
   FinanceAccounts: {
     render: AccountsBlock,
     icon: <Wallet size={18} aria-hidden="true" />,

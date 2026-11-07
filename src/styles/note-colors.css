@@ -92,3 +92,6 @@
 .note-column > :first-child { margin-top: 0; }
 .note-column > :last-child { margin-bottom: 0; }
 @media (max-width: 640px) { .note-columns { grid-template-columns: minmax(0, 1fr); gap: .5rem; } }
+.note-embed { overflow: hidden; width: 100%; margin: 1rem 0; border: 1px solid var(--note-gray-bg); border-radius: 8px; }
+.note-embed iframe { display: block; width: 100%; height: 100%; border: 0; }
+.note-embed-unsupported { color: var(--note-gray); font-size: .9rem; }

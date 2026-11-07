@@ -14,6 +14,7 @@ import {
 import { Column, Columns } from './components/Columns';
 import { DatabaseSnapshot } from './components/DatabaseSnapshot';
 import { DateMention } from './components/DateMention';
+import { Embed } from './components/Embed';
 import { FinanceBudget } from './components/FinanceBudget';
 import { FinanceView } from './components/FinanceView';
 import { ImageGrid, ImageGridItem } from './components/ImageGrid';
@@ -84,6 +85,7 @@ const defaultMdxComponents: MDXComponents = {
   Date: DateMention,
   Audio: AudioPlayer,
   Bookmark,
+  Embed,
   // Private: never rendered with data outside the notes app.
   FinanceBudget: () => <FinanceBudget />,
   FinanceAccounts: () => (

@@ -174,6 +174,30 @@ export const COMPONENTS: ComponentSpec[] = [
     snippet: '<FinanceBudget />',
   },
   {
+    name: 'Embed',
+    block: 'KnowledgeEmbed',
+    element: 'knowledge-embed',
+    props: {
+      url: { type: 'url', required: true },
+      title: { type: 'string' },
+    },
+    slash: {
+      title: '嵌入網頁',
+      description: 'YouTube、Vimeo、CodePen、Figma、Spotify…（點擊才載入）',
+      keywords: [
+        'embed',
+        'iframe',
+        'youtube',
+        'vimeo',
+        'codepen',
+        'figma',
+        'spotify',
+        '嵌入',
+      ],
+    },
+    snippet: '<Embed url="" />',
+  },
+  {
     name: 'Bookmark',
     block: 'KnowledgeBookmark',
     element: 'knowledge-bookmark',
