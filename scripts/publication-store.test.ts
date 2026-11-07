@@ -282,3 +282,53 @@ test('a link to a heading depends on its page being published', () => {
     'y',
   ]);
 });
+
+test('private annotations stay out of exports and public metadata can be removed on republish', async () => {
+  const { notesRoot, publicationsRoot, output, notes, publications } =
+    await setup();
+  let note = await notes.save({
+    path: 'annotated.mdx',
+    frontmatter: {
+      title: 'Annotated',
+      aiSummary: 'Accepted summary',
+      annotations: [
+        { id: 'private', text: 'NEVER_EXPORT' },
+        {
+          id: 'public',
+          text: 'Author note',
+          export: true,
+          privateExtra: 'NEVER_EXPORT',
+        },
+      ],
+    },
+    markdown: 'Unchanged body',
+  });
+  const first = await publications.publish(note, { slug: 'annotations' });
+  await exportBlog({ root: publicationsRoot, notesRoot, output });
+  const file = path.join(output, 'blog/annotations.mdx');
+  const initial = await readFile(file, 'utf8');
+  expect(initial).toContain('Accepted summary');
+  expect(initial).toContain('Author note');
+  expect(initial).not.toContain('NEVER_EXPORT');
+  note = await notes.save({
+    ...note,
+    frontmatter: {
+      annotations: [
+        { id: 'private', text: 'changed private' },
+        { id: 'public', text: 'Author note', export: true },
+      ],
+    },
+  });
+  expect((await publications.status(note)).changed).toBe(false);
+  note = await notes.save({
+    ...note,
+    frontmatter: { aiSummary: null, annotations: null },
+  });
+  expect((await publications.status(note)).changed).toBe(true);
+  await publications.publish(note, {}, first.publication.snapshot);
+  await exportBlog({ root: publicationsRoot, notesRoot, output });
+  const cleared = await readFile(file, 'utf8');
+  expect(cleared).not.toContain('Accepted summary');
+  expect(cleared).not.toContain('Author note');
+  expect(cleared).toContain('Unchanged body');
+});
