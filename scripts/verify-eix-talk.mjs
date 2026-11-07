@@ -77,6 +77,46 @@ try {
   await page.locator('select[aria-label="網站外觀"]').selectOption('light');
   const light = await token.evaluate((n) => getComputedStyle(n).color);
   assert.notEqual(light, dark);
+  for (const theme of ['light', 'dark']) {
+    await page.locator('select[aria-label="網站外觀"]').selectOption(theme);
+    const contrasts = await page
+      .locator('[data-code-kind^="eix-"]')
+      .evaluateAll((nodes) => {
+        const luminance = (color) => {
+          const channels = color
+            .match(/[\d.]+/g)
+            .slice(0, 3)
+            .map(Number)
+            .map((n) => {
+              const v = n / 255;
+              return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+            });
+          return (
+            channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
+          );
+        };
+        return nodes.map((node) => {
+          let surface = node;
+          while (
+            surface.parentElement &&
+            getComputedStyle(surface).backgroundColor === 'rgba(0, 0, 0, 0)'
+          )
+            surface = surface.parentElement;
+          const a = luminance(getComputedStyle(node).color);
+          const b = luminance(getComputedStyle(surface).backgroundColor);
+          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        });
+      });
+    assert(
+      contrasts.every((ratio) => ratio >= 4.5),
+      `${theme}: minimum contrast ${Math.min(...contrasts)}`
+    );
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth
+      )
+    );
+  }
   console.log(
     'COSCUP links, desktop/mobile layout, theme persistence/system changes and eix dual colors OK'
   );

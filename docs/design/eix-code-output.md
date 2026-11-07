@@ -71,6 +71,6 @@ Homepage URL 第一階段維持可複製文字；若要可點選連結，另外�
 4. 驗證 390／1440px、深淺模式的前景＋背景實際對比，以及不靠顏色也可辨識的狀態。
 5. 再處理整站主題選擇、無閃白及其餘內容元件。未經另一次發布，不改公開快照；草稿與私人工作區仍不公開。
 
-本次為研究與方案，不變更文章、高亮 runtime、公開快照或 GitHub 部署。
+初次研究提交未變更文章與 runtime。2026-11-07 經使用者要求後已實作明確 eix fence、共用雙主題 token 與 Blog 外觀偏好，更新兩篇既有公開文章的本地快照；另恢復 COSCUP 2013 的左右資源按鈕，使用可在 Yoopta 編輯的 LinkButtons。三篇文章的原始網址保持不變，未部署 GitHub。驗證紀錄見 docs/tasks.md；ANSI 為條件式後續工作。
 
 參考：[Shiki 雙主題](https://shiki.style/guide/dual-themes)、[eix 上游](https://github.com/vaeth/eix)。

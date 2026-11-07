@@ -917,14 +917,16 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ## eix 與終端輸出雙主題研究
 
 - [x] EIX1 核對歷史 Org／HTML／高亮流程，確認顏色來自手動匯出的 HTML，並比較深淺背景。
-- [ ] EIX2 以明確 eix fence 加入共用語意高亮；保留純文字、空白與複製內容，避開程式語言彩虹括號規則。
-- [ ] EIX3 建立 blog light／dark 的背景、前景、狀態配色與偏好初始化，驗證編輯器／私人預覽／靜態輸出及 RWD 對比。
+- [x] EIX2 以明確 eix fence 加入共用語意高亮；保留純文字、空白與複製內容，避開程式語言彩虹括號規則。
+- [x] EIX3 建立 blog light／dark 的背景、前景、狀態配色與偏好初始化，驗證編輯器／私人預覽／靜態輸出及 RWD 對比。
 - [ ] EIX4 若有其他需要忠實保存顏色的終端紀錄，再評估獨立 ANSI 匯入與色盤，不從純文字猜回原始 ANSI。
 
 - EIX1: 原始 Org commit e5cc82a239fab5732e610c041a5f76ceb3ad5c9a 明確將 text 區塊設為 exports none，另附 begin_export html 的彩色 pre/font/span；舊部署 commit 7da0c9cec23cfe56ce7a7e23d3e6513e7013f3aa 保留實際輸出。並非 Emacs eix mode 或 CLJS 上色。本次只提交研究與方案，不更動文章、公開快照或部署。詳見 docs/design/eix-code-output.md。
 
 ## eix 高亮與 COSCUP 按鈕實作
 
-- [ ] EC1 加入明確 eix fence，共用雙主題語意 token，文字／複製保持不變。
-- [ ] EC2 依舊 COSCUP 2013 HTML 恢復左右連結按鈕，提供可重用 MDX 與 Yoopta 支援，手機堆疊。
-- [ ] EC3 Blog 加入系統／淺／深偏好與雙主題配色，驗證三種呈現、對比、RWD，更新本地預覽並 commit；不自動部署。
+- [x] EC1 加入明確 eix fence，共用雙主題語意 token，文字／複製保持不變。
+- [x] EC2 依舊 COSCUP 2013 HTML 恢復左右連結按鈕，提供可重用 MDX 與 Yoopta 支援，手機堆疊。
+- [x] EC3 Blog 加入系統／淺／深偏好與雙主題配色，驗證三種呈現、對比、RWD，更新本地預覽並 commit；不自動部署。
+
+- EC1–EC3（2026-11-07）：以明確 eix fence 處理 X11／Ultra96 Vitis 兩篇輸出；共用 token、保留原文，排除彩虹括號與 annotation。COSCUP 2013 舊部署 8b9ce9b9/index.html 使用 Bootstrap 左右欄，改為 LinkButtons，保留原連結；Yoopta 可修改兩側文字／網址，手機堆疊。Blog 頁尾增加系統／淺／深偏好，私人預覽跟隨 notes-theme 並使用主題背景。68 個相關單元測試、Astro check（0 errors）、notes／static build、Chromium 靜態驗證與獨立工作區 Yoopta 編輯／儲存／私人預覽驗證通過；四篇草稿未進入發布輸出。只更新三篇原有公開文章的本地快照與本機 4324／4325 預覽，未部署 GitHub。驗證腳本：scripts/verify-eix-talk.mjs、scripts/verify-notes-talk.mjs。
