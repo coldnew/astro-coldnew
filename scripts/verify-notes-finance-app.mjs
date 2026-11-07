@@ -1,0 +1,317 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium, firefox } from 'playwright';
+import { validateFinanceSource as validate } from './finance-source.mjs';
+
+const root = await realpath(
+  await mkdtemp(path.join(os.tmpdir(), 'notes-finance-app-'))
+);
+let server, browser;
+try {
+  const pages = path.join(root, 'pages');
+  await mkdir(pages);
+  await writeFile(
+    path.join(pages, '.layout.json'),
+    JSON.stringify({ version: 1, layout: 'workspace-title' })
+  );
+  const finder = createServer();
+  await new Promise((r) => finder.listen(0, '127.0.0.1', r));
+  const port = finder.address().port;
+  await new Promise((r) => finder.close(r));
+  const origin = `http://127.0.0.1:${port}`;
+  server = spawn(
+    process.execPath,
+    ['--import', 'tsx', 'scripts/notes-server.ts'],
+    {
+      env: {
+        ...process.env,
+        WORKSPACE_DIR: root,
+        PUBLICATION_DIR: path.join(root, 'publications'),
+        NOTES_HOST: '127.0.0.1',
+        NOTES_PORT: String(port),
+      },
+      stdio: 'pipe',
+    }
+  );
+  let logs = '';
+  server.stderr.on('data', (c) => (logs += c));
+  for (let i = 0; ; i++) {
+    try {
+      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
+    } catch {}
+    if (i > 160) throw Error(logs);
+    await delay(100);
+  }
+  const api = async (route, body) => {
+    const response = await fetch(`${origin}/api/workspace/${route}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+    const data = await response.json();
+    assert(response.ok, JSON.stringify(data));
+    return data;
+  };
+  const BROWSERS = (process.env.TEST_BROWSER ?? 'chromium,firefox').split(',');
+  const ledger = async () =>
+    JSON.parse(
+      await readFile(path.join(root, 'finance', 'ledger.json'), 'utf8')
+    );
+  for (const engine of [chromium, firefox].filter((e) =>
+    BROWSERS.includes(e.name())
+  )) {
+    const name = engine.name();
+    const ws = name === 'chromium' ? 'personal' : 'blog';
+    browser = await engine.launch();
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 900 },
+    });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    // Prompts: the category rename gets a new name; confirms are accepted.
+    page.on(
+      'dialog',
+      (dialog) =>
+        void dialog.accept(
+          dialog.message().startsWith('分類名稱')
+            ? '餐飲'
+            : dialog.defaultValue()
+        )
+    );
+    await page.goto(`${origin}/app?workspace=${ws}`);
+    await page.getByRole('button', { name: '理財', exact: true }).click();
+    const app = page.getByRole('region', { name: '理財' });
+    await app.getByText('還沒有帳戶').waitFor();
+    const tab = (label) =>
+      app.getByRole('tab', { name: label, exact: true }).click();
+
+    // Accounts of different types.
+    await tab('帳戶');
+    const addAccount = async (title, type, opening) => {
+      const form = app.getByRole('form', { name: '新增帳戶' });
+      await form.getByLabel('新帳戶名稱').fill(title);
+      await form.getByLabel('新帳戶類型').selectOption({ label: type });
+      await form.getByLabel('新帳戶期初餘額').fill(opening);
+      await form.getByRole('button', { name: '新增帳戶' }).click();
+      await app
+        .getByRole('status')
+        .filter({ hasText: `已建立帳戶「${title}」` })
+        .waitFor();
+    };
+    await addAccount('錢包', '現金', '1000');
+    await addAccount('信用卡', '信用卡', '-500');
+    await addAccount('銀行', '銀行', '0');
+    assert.deepEqual(
+      (await ledger()).accounts
+        .filter((a) => a.workspace === ws)
+        .map((a) => [a.name, a.type, a.opening])
+        .sort(),
+      [
+        ['信用卡', 'credit', -50000],
+        ['錢包', 'cash', 100000],
+        ['銀行', 'bank', 0],
+      ].sort()
+    );
+
+    // Quick entry; a known payee brings back its category and account.
+    await tab('總覽');
+    const quick = app.getByRole('form', { name: '記一筆' });
+    const record = async (fields) => {
+      if (fields.kind)
+        await quick.getByRole('radio', { name: fields.kind }).click();
+      await quick.getByLabel('金額').fill(fields.amount);
+      if (fields.payee !== undefined)
+        await quick.getByLabel('對象').fill(fields.payee);
+      if (fields.category !== undefined)
+        await quick.getByLabel('分類').fill(fields.category);
+      if (fields.account)
+        await quick
+          .getByLabel(fields.kind === '轉帳' ? '轉出帳戶' : '帳戶')
+          .selectOption({ label: fields.account });
+      if (fields.to)
+        await quick.getByLabel('轉入帳戶').selectOption({ label: fields.to });
+      if (fields.date) await quick.getByLabel('日期').fill(fields.date);
+      await quick.getByRole('button', { name: '記一筆' }).click();
+      await app.getByRole('status').filter({ hasText: '已記一筆' }).waitFor();
+      await app.getByRole('button', { name: '關閉訊息' }).click();
+    };
+    await record({
+      amount: '120',
+      payee: '麵店',
+      category: '飲食/午餐',
+      account: '錢包',
+    });
+    await quick.getByRole('radio', { name: '收入' }).click();
+    await quick.getByLabel('對象').fill('麵店');
+    assert.equal(await quick.getByLabel('分類').inputValue(), '飲食/午餐');
+    assert.equal(
+      await quick
+        .getByLabel('帳戶')
+        .evaluate((el) => el.selectedOptions[0].text),
+      '錢包'
+    );
+    assert.equal(
+      await quick
+        .getByRole('radio', { name: '支出' })
+        .getAttribute('aria-checked'),
+      'true'
+    );
+    await record({ amount: '80' });
+    await record({
+      kind: '收入',
+      amount: '50000',
+      payee: '公司',
+      category: '薪資',
+      account: '銀行',
+    });
+    await record({
+      kind: '轉帳',
+      amount: '1000',
+      payee: '',
+      account: '銀行',
+      to: '錢包',
+    });
+    const overview = await (
+      await fetch(`${origin}/api/workspace/finance/overview?workspace=${ws}`)
+    ).json();
+    assert.deepEqual(
+      Object.fromEntries(overview.accounts.map((a) => [a.name, a.balance])),
+      { 錢包: 180000, 信用卡: -50000, 銀行: 4900000 }
+    );
+    await app
+      .getByRole('group', { name: '總覽' })
+      .getByText('淨資產（TWD）')
+      .waitFor();
+    // ⌘K「記一筆」focuses the amount.
+    await page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+k' : 'Control+k'
+    );
+    await page.keyboard.type('記一筆', { delay: 30 });
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute('aria-label') === '金額'
+    );
+
+    // Transactions: filter, running balance, edit with splits.
+    await tab('交易');
+    const table = app.locator('table.fin-table');
+    await table.waitFor();
+    assert.equal(await table.locator('tbody tr:not(.fin-group)').count(), 4);
+    await app.getByLabel('分類篩選').selectOption('飲食');
+    await app.getByText('2 筆', { exact: false }).first().waitFor();
+    assert.equal(await table.locator('tbody tr:not(.fin-group)').count(), 2);
+    await app.getByLabel('分類篩選').selectOption('');
+    await app.getByLabel('帳戶篩選').selectOption({ label: '錢包' });
+    await table.getByRole('columnheader', { name: '餘額' }).waitFor();
+    await app.getByLabel('分組').selectOption('none');
+    const balancesShown = await table
+      .locator('tbody tr td:nth-child(7)')
+      .allInnerTexts();
+    // Newest first: after the transfer, after 80, after 120 (opening 1000).
+    assert.deepEqual(
+      balancesShown.map((t) => t.replace(/[^\d.,-]/g, '')),
+      ['1,800.00', '800.00', '880.00']
+    );
+    await app.getByLabel('帳戶篩選').selectOption('');
+    await table.getByRole('button', { name: '編輯 麵店' }).first().click();
+    const dialog = page.getByRole('dialog', { name: '編輯交易' });
+    await dialog.getByLabel(/金額/).first().fill('150');
+    await dialog.getByRole('button', { name: '分割' }).click();
+    await dialog.getByLabel('分割 1 金額').fill('100');
+    await dialog.getByLabel('分割 2 分類').fill('日用品');
+    await dialog.getByLabel('分割 2 金額').fill('50');
+    await dialog.getByRole('button', { name: '儲存' }).click();
+    await app.getByRole('status').filter({ hasText: '已儲存交易' }).waitFor();
+    const data = await ledger();
+    const edited = data.transactions.find(
+      (t) => t.workspace === ws && t.payee === '麵店' && t.category === ''
+    );
+    assert(edited, 'edited transaction is split');
+    assert.deepEqual(
+      data.splits
+        .filter((s) => s.transactionId === edited.id)
+        .map((s) => [s.category, s.amount]),
+      [
+        ['飲食/午餐', 10000],
+        ['日用品', 5000],
+      ]
+    );
+    // Status chip and delete/restore.
+    await table.getByRole('button', { name: '狀態：未結清' }).first().click();
+    await app.getByRole('status').filter({ hasText: '已標為已結清' }).waitFor();
+    await table.getByRole('button', { name: /^編輯 公司/ }).click();
+    await dialog.getByRole('button', { name: '刪除' }).click();
+    await app.getByRole('status').filter({ hasText: '已刪除交易' }).waitFor();
+    assert.equal(await table.getByText('公司').count(), 0);
+    await app.getByLabel('包含已刪除').check();
+    await table.getByRole('button', { name: '還原 公司' }).click();
+    await app.getByRole('status').filter({ hasText: '已還原' }).waitFor();
+
+    // Categories: the ones used exist; renaming rewrites transactions.
+    await tab('分類');
+    const tree = app.locator('.fin-category-tree');
+    await tree.getByText('午餐').waitFor();
+    await tree.getByText('日用品').waitFor();
+    await app.getByRole('button', { name: '改名 飲食', exact: true }).click();
+    await app
+      .getByRole('status')
+      .filter({ hasText: '已改名為「餐飲」' })
+      .waitFor();
+    assert((await ledger()).splits.some((s) => s.category === '餐飲/午餐'));
+    await page.goto(
+      `${origin}/app?workspace=${ws}&view=finance&tab=categories`
+    );
+    await app.locator('.fin-category-tree').getByText('餐飲').waitFor();
+    assert.equal(
+      await app
+        .getByRole('tab', { name: '分類', exact: true })
+        .getAttribute('aria-selected'),
+      'true'
+    );
+
+    // Phones: no sideways scrolling on the overview.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await tab('總覽');
+    await app.getByRole('form', { name: '記一筆' }).waitFor();
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1
+      ),
+      false
+    );
+    validate(await ledger());
+
+    assert.deepEqual(errors, []);
+    await browser.close();
+    browser = null;
+    console.log(
+      `${name}: finance app with accounts by type, quick entry remembering payees, ⌘K 記一筆, transfers, filters, running balances, split editing, status, delete/restore, category rename, URL tab and 390px passed.`
+    );
+  }
+} catch (error) {
+  const page = browser?.contexts()[0]?.pages()[0];
+  if (page) {
+    await mkdir('agent-screenshots', { recursive: true });
+    await page.screenshot({
+      path: 'agent-screenshots/finance-app-failure.png',
+      fullPage: true,
+    });
+  }
+  throw error;
+} finally {
+  await browser?.close();
+  server?.kill('SIGTERM');
+  await rm(root, { recursive: true, force: true });
+}
