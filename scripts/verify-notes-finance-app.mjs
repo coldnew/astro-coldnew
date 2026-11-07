@@ -254,7 +254,8 @@ try {
     await table.getByRole('button', { name: /^編輯 公司/ }).click();
     await dialog.getByRole('button', { name: '刪除' }).click();
     await app.getByRole('status').filter({ hasText: '已刪除交易' }).waitFor();
-    assert.equal(await table.getByText('公司').count(), 0);
+    // The table reloads right after the status appears.
+    await table.getByText('公司').waitFor({ state: 'detached' });
     await app.getByLabel('包含已刪除').check();
     await table.getByRole('button', { name: '還原 公司' }).click();
     await app.getByRole('status').filter({ hasText: '已還原' }).waitFor();
