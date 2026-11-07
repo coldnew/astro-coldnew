@@ -294,7 +294,7 @@ export function Library<T extends LibraryPage>({
             <li key={chat.id}>
               <button type="button" onClick={() => onOpenChat?.(chat.id)}>
                 <MessageSquare size={16} aria-hidden="true" />
-                <span>{chat.title || '新對話'}</span>
+                <span>{chat.title || '未命名對話'}</span>
                 <small>{when(chat.updatedAt)}</small>
               </button>
             </li>

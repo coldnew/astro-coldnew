@@ -3588,12 +3588,12 @@ export function CmsApp() {
                     onClick={() => openChat(chat.id)}
                   >
                     <MessageSquare size={14} aria-hidden="true" />
-                    <span>{chat.title || '新對話'}</span>
+                    <span>{chat.title || '未命名對話'}</span>
                   </button>
                   <button
                     type="button"
                     className="cms-sidebar-chat-delete"
-                    aria-label={`刪除對話 ${chat.title || '新對話'}`}
+                    aria-label={`刪除對話 ${chat.title || '未命名對話'}`}
                     title="刪除對話"
                     onClick={() => void deleteChat(chat.id)}
                   >
