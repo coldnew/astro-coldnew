@@ -100,7 +100,7 @@ try {
     viewport: { width: 1440, height: 1000 },
   });
   const openSettings = async () => {
-    if (!(await page.locator('.cms-page-settings').isVisible()))
+    if (!(await page.locator('#note-page-settings').isVisible()))
       await page.getByRole('button', { name: '頁面設定', exact: true }).click();
   };
   const publicationAction = async (name) => {
@@ -161,15 +161,15 @@ try {
     'Image preview does not rewrite MDX'
   );
   assert.equal(
-    await page.locator('.cms-page-settings').isVisible(),
+    await page.locator('#note-page-settings').isVisible(),
     false,
     'Document starts without management panels'
   );
   await page.getByRole('button', { name: '頁面設定', exact: true }).click();
-  await page.locator('.cms-page-settings').waitFor();
+  await page.locator('#note-page-settings').waitFor();
   await page.keyboard.press('Escape');
   assert.equal(
-    await page.locator('.cms-page-settings').isVisible(),
+    await page.locator('#note-page-settings').isVisible(),
     false,
     'Escape closes page settings'
   );

@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest';
-import { articleDates, articleSummary } from './article-content';
+import {
+  articleDates,
+  articleSummary,
+  articleSummaryDetails,
+} from './article-content';
 
 test('MDX summaries preserve inline code and links without code or JSX expressions', () => {
   expect(
@@ -46,4 +50,19 @@ test('comments inside code, inline expressions and unrelated MDX are not excerpt
   expect(
     articleSummary({}, 'Before\n\n{/* ordinary comment */}\n\nAfter')
   ).toBe('Before After');
+});
+
+test('public summary previews expose the same source and text as the RSS resolver', () => {
+  for (const [data, body, source] of [
+    [{ aiSummary: 'AI', excerpt: 'manual' }, 'body', 'AI 摘要'],
+    [{ aiSummary: ' ', excerpt: 'manual' }, 'body', '手動 excerpt'],
+    [{ description: 'description' }, 'body', '文章描述'],
+    [{}, 'Before\n\n{/* more */}\n\nAfter', '摘要分界'],
+    [{}, '{/* more */}\n\nAfter', '摘要分界'],
+    [{}, 'body', '正文'],
+  ] as const) {
+    const preview = articleSummaryDetails(data, body);
+    expect(preview.source).toBe(source);
+    expect(preview.text).toBe(articleSummary(data, body));
+  }
 });
