@@ -126,51 +126,54 @@ export function createContentStore(root, { workspaceLayout } = {}) {
   const listCache = new Map();
   async function list() {
     root = await realpath(root);
-    const posts = [];
-    const seen = new Set();
+    const files = [];
     async function walk(dir, prefix = '') {
       for (const entry of await readdir(dir, { withFileTypes: true })) {
         if (entry.name.startsWith('.')) continue;
         const value = `${prefix}${entry.name}`;
         if (entry.isDirectory())
           await walk(path.join(dir, entry.name), `${value}/`);
-        else if (entry.isFile() && /\.mdx?$/.test(value)) {
-          const info = await stat(path.join(root, value));
-          const key = `${info.mtimeMs}:${info.ctimeMs}:${info.size}:${info.ino}`;
-          seen.add(value);
-          const cached = listCache.get(value);
-          if (cached?.key === key) {
-            posts.push({ ...cached.post });
-            continue;
-          }
-          const post = await read(value);
-          const data = post.frontmatter;
-          const summary = {
-            ...post,
-            favorite: data.favorite === true,
-            template: data.template === true,
-            title: data.title || post.routeId,
-            description: data.description || '',
-            date: data.date ?? null,
-            updatedDate: data.updatedDate ?? data.updated ?? null,
-            published: isPublicData(data),
-            tags: data.tags || [],
-            category: data.category || '',
-            parentId: data.parentId || '',
-            order: data.order || 0,
-            position: data.position,
-            deletedAt: data.deletedAt || '',
-            // Private page decoration; never exported to the public blog.
-            icon: typeof data.icon === 'string' ? data.icon : '',
-            cover: typeof data.cover === 'string' ? data.cover : '',
-            modifiedAt: info.mtime.toISOString(),
-          };
-          listCache.set(value, { key, post: summary });
-          posts.push({ ...summary });
-        }
+        else if (entry.isFile() && /\.mdx?$/.test(value)) files.push(value);
       }
     }
+    async function summarize(value) {
+      const info = await stat(path.join(root, value));
+      const key = `${info.mtimeMs}:${info.ctimeMs}:${info.size}:${info.ino}`;
+      const cached = listCache.get(value);
+      if (cached?.key === key) return { ...cached.post };
+      const post = await read(value);
+      const data = post.frontmatter;
+      const summary = {
+        ...post,
+        favorite: data.favorite === true,
+        template: data.template === true,
+        title: data.title || post.routeId,
+        description: data.description || '',
+        date: data.date ?? null,
+        updatedDate: data.updatedDate ?? data.updated ?? null,
+        published: isPublicData(data),
+        tags: data.tags || [],
+        category: data.category || '',
+        parentId: data.parentId || '',
+        order: data.order || 0,
+        position: data.position,
+        deletedAt: data.deletedAt || '',
+        // Private page decoration; never exported to the public blog.
+        icon: typeof data.icon === 'string' ? data.icon : '',
+        cover: typeof data.cover === 'string' ? data.cover : '',
+        modifiedAt: info.mtime.toISOString(),
+      };
+      listCache.set(value, { key, post: summary });
+      return { ...summary };
+    }
     await walk(root);
+    // Concurrent stats (and reads of changed files), in bounded chunks.
+    const posts = [];
+    for (let at = 0; at < files.length; at += 256)
+      posts.push(
+        ...(await Promise.all(files.slice(at, at + 256).map(summarize)))
+      );
+    const seen = new Set(files);
     for (const value of listCache.keys())
       if (!seen.has(value)) listCache.delete(value);
     return posts;

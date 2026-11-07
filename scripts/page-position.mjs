@@ -6,8 +6,15 @@ export function pagePosition(page) {
   )
     return page.position;
   // Legacy pages have no position; derive a stable unique key without rewriting them.
-  return `8${Array.from(new TextEncoder().encode(page.id), (byte) => byte.toString(16).padStart(2, '0')).join('')}8`;
+  let key = LEGACY_KEYS.get(page.id);
+  if (key === undefined) {
+    key = `8${Array.from(new TextEncoder().encode(page.id), (byte) => byte.toString(16).padStart(2, '0')).join('')}8`;
+    LEGACY_KEYS.set(page.id, key);
+  }
+  return key;
 }
+// Sorting compares keys O(n log n) times; derive each once.
+const LEGACY_KEYS = new Map();
 export function comparePages(a, b) {
   const order = (a.order ?? 0) - (b.order ?? 0);
   if (order) return order;

@@ -145,9 +145,16 @@ export function searchPages<T extends SearchablePage>(
     .slice(0, limit);
 }
 
+const INDEXES = new WeakMap<SearchablePage[], Map<string, SearchablePage>>();
+
 /** Parent titles from the root down, for telling same-named pages apart. */
 export function breadcrumb(page: SearchablePage, pages: SearchablePage[]) {
-  const byId = new Map(pages.map((item) => [item.id, item]));
+  // Callers ask for every page of one list; index each list once.
+  let byId = INDEXES.get(pages);
+  if (!byId) {
+    byId = new Map(pages.map((item) => [item.id, item]));
+    INDEXES.set(pages, byId);
+  }
   const trail: string[] = [];
   const seen = new Set([page.id]);
   let parent = page.parentId ? byId.get(page.parentId) : undefined;

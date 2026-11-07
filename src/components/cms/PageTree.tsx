@@ -67,14 +67,14 @@ export function PageTree({
   const sourcePath = movePath || selectedPath;
   const source = allPages.find((page) => page.path === sourcePath);
   const active = allPages.filter((page) => !page.deletedAt);
+  const activeById = new Map(active.map((page) => [page.id, page]));
   function canMove(sourcePage: WorkspacePage, parentId: string) {
-    const byId = new Map(active.map((page) => [page.id, page]));
     const visited = new Set([sourcePage.id]);
     let parent = parentId;
     while (parent) {
       if (visited.has(parent)) return false;
       visited.add(parent);
-      parent = byId.get(parent)?.parentId || '';
+      parent = activeById.get(parent)?.parentId || '';
     }
     return true;
   }
