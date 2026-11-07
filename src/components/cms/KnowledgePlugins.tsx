@@ -215,7 +215,9 @@ function SourceEditor({
           <div className="cms-excerpt-label">
             <span>摘要分界</span>
           </div>
-          <small>未設定對外摘要或手動摘要時，取第一個分界前的文字；文章仍顯示全文。</small>
+          <small>
+            未設定對外摘要或手動摘要時，取第一個分界前的文字；文章仍顯示全文。
+          </small>
           <button
             type="button"
             className="cms-source-delete"

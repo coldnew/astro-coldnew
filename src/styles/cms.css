@@ -2524,9 +2524,10 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 @media (max-width: 600px) {
   .cms-topbar { flex-wrap: wrap; }
   .cms-topbar > span { flex: 1; }
-  .cms-topbar-actions { flex-basis: 100%; min-width: 0; justify-content: space-between; }
+  .cms-topbar::before { content: ''; flex-basis: 100%; order: 1; }
+  .cms-topbar-actions { order: 2; flex: 1 1 auto; margin-left: 0; min-width: 0; justify-content: space-between; }
   .cms-topbar :is(.cms-toolbar-actions, .cms-page-actions) button { min-width: 44px; min-height: 44px; }
   .cms-topbar .cms-tabs button.active { display: none; }
-  .cms-topbar .cms-page-actions { gap: 0; }
+  .cms-topbar .cms-page-actions { order: 2; gap: 0; }
   .cms-page-settings { inset-block-start: 98px; max-height: calc(100dvh - 112px); }
 }
