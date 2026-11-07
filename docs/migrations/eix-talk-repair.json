@@ -1,0 +1,19 @@
+{
+  "changes": [
+    {
+      "id": "legacy:COSCUP-2013-\"Org-Mode---emacs-下的瑞士軍刀\"-投影片",
+      "path": "blog/coscup-2013-org-mode-emacs-下的瑞士軍刀-投影片.mdx",
+      "kind": "talk-buttons"
+    },
+    {
+      "id": "hexo-4bc009ef",
+      "path": "blog/ultra96-開發紀錄-vitis-無法建立-platform-的處理方式.mdx",
+      "kind": "eix"
+    },
+    {
+      "id": "legacy:修正-emacs-在-x11-下不能使用中文輸入法的問題",
+      "path": "blog/修正-emacs-在x11下不能使用中文輸入法的問題.mdx",
+      "kind": "eix"
+    }
+  ]
+}
