@@ -110,9 +110,10 @@ import {
 import { findLinkTrigger, opensLinkTrigger } from './page-link-trigger';
 import { normalizePasted, pasteKind } from './paste-markdown';
 import { QuickCapture } from './QuickCapture';
-import { QuickSwitcher } from './QuickSwitcher';
+import { type QuickCommand, QuickSwitcher } from './QuickSwitcher';
 import { breadcrumb, searchPages } from './quick-search';
 import { ServerSettings } from './ServerSettings';
+import { ShortcutHelp } from './ShortcutHelp';
 import { SidePeek } from './SidePeek';
 import type { SourceEditorHandle } from './source-editor';
 import { TasksView } from './TasksView';
@@ -1315,6 +1316,7 @@ export function CmsApp() {
   const [chatId, setChatId] = useState('');
   const [chatVersion, setChatVersion] = useState(0);
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   /** Page shown in the side peek, by ID. */
   const [peekId, setPeekId] = useState('');
   const [calendarMonth, setCalendarMonth] = useState(() =>
@@ -1397,6 +1399,13 @@ export function CmsApp() {
     }
     if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
     const key = event.key.toLowerCase();
+    // ⌘? (⌘⇧/): the shortcut list.
+    if (event.key === '?' || (event.shiftKey && event.code === 'Slash')) {
+      event.preventDefault();
+      event.stopPropagation();
+      setShortcutsOpen(true);
+      return;
+    }
     // ⌘⇧D: today's daily note.
     if (key === 'd' && event.shiftKey) {
       event.preventDefault();
@@ -2928,6 +2937,110 @@ export function CmsApp() {
     window.addEventListener(PAGE_LINK_EVENT, onLink);
     return () => window.removeEventListener(PAGE_LINK_EVENT, onLink);
   }, []);
+  const pageOpen = Boolean(activeRef.current || selectedPath);
+  const quickCommands: QuickCommand[] = [
+    {
+      id: 'new-page',
+      label: '新增頁面',
+      keywords: ['new', 'page', '筆記'],
+      run: () => newPost(),
+    },
+    {
+      id: 'today',
+      label: '今天的每日筆記',
+      keywords: ['daily', 'today', '日記'],
+      shortcut: '⌘⇧D',
+      run: () => void openDaily(),
+    },
+    {
+      id: 'capture',
+      label: '快速記錄到收件匣',
+      keywords: ['inbox', 'capture', '收件匣'],
+      shortcut: '⌥⌘N',
+      run: () => setCaptureOpen(true),
+    },
+    {
+      id: 'chat',
+      label: '新對話（AI）',
+      keywords: ['ai', 'chat', '對話'],
+      run: () => void newChat(),
+    },
+    {
+      id: 'library',
+      label: '開啟頁面庫',
+      keywords: ['library', '全部'],
+      run: () => openLibrary(),
+    },
+    {
+      id: 'tasks',
+      label: '開啟待辦',
+      keywords: ['tasks', 'todo'],
+      run: () => openTasks(),
+    },
+    ...(pageOpen
+      ? [
+          {
+            id: 'find',
+            label: '在此頁尋找',
+            keywords: ['find', 'search', '取代'],
+            shortcut: '⌘F',
+            run: () => setFind({ query: '', replace: false }),
+          },
+          {
+            id: 'mode',
+            label: mode === 'visual' ? '切換到 MDX 原始碼' : '切換到視覺編輯',
+            keywords: ['source', 'mdx', 'markdown', 'visual', '原始碼'],
+            run: () =>
+              mode === 'visual'
+                ? setMode('markdown')
+                : syncYooptaFromMarkdown(),
+          },
+          {
+            id: 'width',
+            label: form.fullWidth ? '取消全寬' : '全寬',
+            keywords: ['width', 'full'],
+            run: () => updateForm('fullWidth', !form.fullWidth),
+          },
+          {
+            id: 'lock',
+            label: form.locked ? '解除鎖定此頁' : '鎖定此頁',
+            keywords: ['lock', 'readonly'],
+            run: () => updateForm('locked', !form.locked),
+          },
+        ]
+      : []),
+    {
+      id: 'theme',
+      label: document.documentElement.classList.contains('dark')
+        ? '切換到淺色'
+        : '切換到深色',
+      keywords: ['dark', 'light', 'theme', '外觀', '深色', '淺色'],
+      run: () => {
+        const next = document.documentElement.classList.contains('dark')
+          ? 'light'
+          : 'dark';
+        setThemePreference(next);
+        try {
+          localStorage.setItem(THEME_KEY, next);
+        } catch {
+          /* Appearance is a per-browser convenience. */
+        }
+      },
+    },
+    {
+      id: 'shortcuts',
+      label: '鍵盤快捷鍵',
+      keywords: ['shortcut', 'keyboard', 'help', '說明'],
+      shortcut: '⌘?',
+      run: () => setShortcutsOpen(true),
+    },
+    {
+      id: 'settings',
+      label: '伺服器設定',
+      keywords: ['settings', 'ai', '設定'],
+      run: () => setServerSettingsOpen(true),
+    },
+  ];
   const openDailyRef = useRef(openDaily);
   openDailyRef.current = openDaily;
   const openPageById = (id: string) => {
@@ -4342,6 +4455,9 @@ export function CmsApp() {
               />
             ) : null;
           })()}
+        {shortcutsOpen && (
+          <ShortcutHelp onClose={() => setShortcutsOpen(false)} />
+        )}
         {captureOpen && (
           <QuickCapture
             onClose={() => setCaptureOpen(false)}
@@ -4399,6 +4515,7 @@ export function CmsApp() {
                 .filter(([id]) => id !== workspaceId)
                 .flatMap(([, ids]) => ids),
             ]}
+            commands={quickCommands}
             onOpen={openFromSearch}
             onClose={() => setQuickOpen(false)}
           />

@@ -1,4 +1,4 @@
-import { FileText, Search, Star, X } from 'lucide-react';
+import { FileText, Search, Star, X, Zap } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   breadcrumb,
@@ -9,13 +9,35 @@ import {
 } from './quick-search';
 
 type Workspace = { id: string; name: string };
-type Section = { label: string; results: SearchResult[] };
+/** An action ⌘K can run, e.g. 「新增頁面」. */
+export type QuickCommand = {
+  id: string;
+  label: string;
+  keywords?: string[];
+  shortcut?: string;
+  run: () => void;
+};
+type Item =
+  | { kind: 'page'; result: SearchResult }
+  | { kind: 'command'; command: QuickCommand };
+type Section = { label: string; items: Item[] };
+
+export function matchCommands(commands: QuickCommand[], query: string) {
+  const q = query.trim().toLowerCase();
+  if (!q) return commands;
+  return commands.filter((command) =>
+    [command.label, ...(command.keywords ?? [])].some((text) =>
+      text.toLowerCase().includes(q)
+    )
+  );
+}
 
 export function QuickSwitcher({
   pages,
   workspaces,
   workspaceId,
   recentIds,
+  commands = [],
   onOpen,
   onClose,
 }: {
@@ -24,6 +46,7 @@ export function QuickSwitcher({
   workspaceId: string;
   /** Recently opened page IDs, newest first. */
   recentIds: string[];
+  commands?: QuickCommand[];
   /** `term` is the first keyword, used to jump to the matching paragraph. */
   onOpen: (page: SearchablePage, term?: string) => void;
   onClose: () => void;
@@ -53,16 +76,36 @@ export function QuickSwitcher({
     [pages, allWorkspaces, workspaceId]
   );
   const sections = useMemo<Section[]>(() => {
+    const asPages = (results: SearchResult[]) =>
+      results.map((result) => ({ kind: 'page' as const, result }));
+    const asCommands = (list: QuickCommand[]) =>
+      list.map((command) => ({ kind: 'command' as const, command }));
+    // `>` lists only actions, like a command palette.
+    if (query.trimStart().startsWith('>'))
+      return [
+        {
+          label: '動作',
+          items: asCommands(
+            matchCommands(commands, query.trimStart().slice(1))
+          ),
+        },
+      ];
     if (query.trim())
       return [
         {
-          label: '搜尋結果',
-          results: searchPages(scoped, query, {
-            includeCode,
-            preferWorkspace: workspaceId,
-          }),
+          label: '動作',
+          items: asCommands(matchCommands(commands, query).slice(0, 4)),
         },
-      ];
+        {
+          label: '搜尋結果',
+          items: asPages(
+            searchPages(scoped, query, {
+              includeCode,
+              preferWorkspace: workspaceId,
+            })
+          ),
+        },
+      ].filter((section) => section.items.length);
     const byId = new Map(scoped.map((page) => [page.id, page]));
     const recent = recentIds.flatMap((id) => {
       const page = byId.get(id);
@@ -75,11 +118,11 @@ export function QuickSwitcher({
       .slice(0, 8)
       .map((page) => ({ page, score: 0 }));
     return [
-      { label: '最近開啟', results: recent },
-      { label: '收藏', results: favorites },
-    ].filter((section) => section.results.length);
-  }, [query, scoped, includeCode, recentIds, workspaceId]);
-  const flat = sections.flatMap((section) => section.results);
+      { label: '最近開啟', items: asPages(recent) },
+      { label: '收藏', items: asPages(favorites) },
+    ].filter((section) => section.items.length);
+  }, [query, scoped, includeCode, recentIds, workspaceId, commands]);
+  const flat = sections.flatMap((section) => section.items);
   const current = Math.min(active, Math.max(flat.length - 1, 0));
 
   useEffect(() => {
@@ -90,8 +133,14 @@ export function QuickSwitcher({
 
   const workspaceName = (id: string) =>
     workspaces.find((workspace) => workspace.id === id)?.name ?? id;
-  const open = (result: SearchResult | undefined) => {
-    if (!result) return;
+  const open = (item: Item | undefined) => {
+    if (!item) return;
+    if (item.kind === 'command') {
+      onClose();
+      item.command.run();
+      return;
+    }
+    const { result } = item;
     onOpen(result.page, result.snippet ? searchTerms(query)[0] : undefined);
   };
   let index = -1;
@@ -175,9 +224,31 @@ export function QuickSwitcher({
             <div className="cms-quick-section" aria-hidden="true">
               {section.label}
             </div>
-            {section.results.map((result) => {
+            {section.items.map((item) => {
               index++;
               const position = index;
+              if (item.kind === 'command')
+                return (
+                  <button
+                    type="button"
+                    key={`command:${item.command.id}`}
+                    id={`${listId}-${position}`}
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={position === current}
+                    onMouseMove={() => setActive(position)}
+                    onClick={() => open(item)}
+                  >
+                    <Zap size={16} aria-hidden="true" />
+                    <span className="cms-quick-text">
+                      <strong>{item.command.label}</strong>
+                    </span>
+                    {item.command.shortcut && (
+                      <kbd>{item.command.shortcut}</kbd>
+                    )}
+                  </button>
+                );
+              const { result } = item;
               const trail = breadcrumb(result.page, pages);
               return (
                 <button
@@ -188,7 +259,7 @@ export function QuickSwitcher({
                   tabIndex={-1}
                   aria-selected={position === current}
                   onMouseMove={() => setActive(position)}
-                  onClick={() => open(result)}
+                  onClick={() => open(item)}
                 >
                   {result.page.icon ? (
                     <span className="cms-page-icon" aria-hidden="true">
@@ -234,6 +305,7 @@ export function QuickSwitcher({
         <span>↑↓ 選擇</span>
         <span>Enter 開啟</span>
         <span>Esc 關閉</span>
+        <span>輸入 &gt; 執行動作</span>
       </footer>
     </dialog>
   );
