@@ -5988,7 +5988,9 @@ export function CmsApp() {
             </details>
 
             <PageNotesPanel
-              key={selectedPath ?? 'new'}
+              key={`${form.workspaceId}:${selectedPost?.id ?? selectedPath ?? 'new'}`}
+              pageId={selectedPost?.id ?? selectedPath ?? 'new'}
+              workspaceId={form.workspaceId}
               path={selectedPath ?? undefined}
               revision={revisionRef.current}
               markdown={markdown}

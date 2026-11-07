@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { summaryFreshness } from '../../lib/page-notes.mjs';
 import { uniqueId } from './browser-utils';
 import { AiRequestError, aiRequest } from './ServerSettings';
+import { useSummaryDraft } from './summary-drafts';
 
 type Props = {
+  pageId: string;
+  workspaceId: string;
   path?: string;
   revision?: string;
   markdown: string;
@@ -17,8 +20,14 @@ type Props = {
   onOpenSettings: () => void;
 };
 export function PageNotesPanel(props: Props) {
-  const [draft, setDraft] = useState('');
-  const [replacement, setReplacement] = useState('');
+  const proposal = useSummaryDraft(
+    props.pageId,
+    props.workspaceId,
+    props.markdown
+  );
+  const { text: draft, replacement } = proposal;
+  const setDraft = proposal.setText;
+  const setReplacement = proposal.setReplacement;
   const [notice, setNotice] = useState('');
   const [settingsError, setSettingsError] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -26,9 +35,9 @@ export function PageNotesPanel(props: Props) {
   const abort = useRef<AbortController | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: changing the source invalidates the pending proposal.
   useEffect(() => {
-    setDraft('');
-    setReplacement('');
     abort.current?.abort();
+    if (abort.current)
+      setNotice('正文或頁面已變更，已停止產生；提案保留供檢查。');
     return () => abort.current?.abort();
   }, [props.path, props.markdown]);
   function update(index: number, patch: Record<string, unknown>) {
@@ -130,7 +139,7 @@ export function PageNotesPanel(props: Props) {
         </p>
         <button
           type="button"
-          disabled={props.blocked || busy || !props.path}
+          disabled={props.blocked || busy || !props.path || !proposal.ready}
           onClick={async () => {
             const controller = new AbortController();
             abort.current = controller;
@@ -146,8 +155,7 @@ export function PageNotesPanel(props: Props) {
                 controller.signal
               );
               if (!controller.signal.aborted) {
-                if (draft) setReplacement(result.text);
-                else setDraft(result.text);
+                proposal.generated(result.text);
               }
             } catch (cause) {
               if (!controller.signal.aborted) {
@@ -170,7 +178,10 @@ export function PageNotesPanel(props: Props) {
                 );
               }
             } finally {
-              if (abort.current === controller) setBusy(false);
+              if (abort.current === controller) {
+                setBusy(false);
+                abort.current = null;
+              }
             }
           }}
         >
@@ -200,6 +211,28 @@ export function PageNotesPanel(props: Props) {
           </p>
         )}
         {notice && <p role="status">{notice}</p>}
+        {proposal.recovered && (
+          <p role="status">已還原此裝置的摘要提案，尚未寫入文章。</p>
+        )}
+        {proposal.storageError && (
+          <p role="alert">提案無法暫存在此裝置，請保留本頁或先複製文字。</p>
+        )}
+        {proposal.offer && (
+          <section aria-label="還原摘要提案">
+            <p>這個裝置有另一個會話留下的提案。</p>
+            <button type="button" onClick={proposal.restore}>
+              還原提案
+            </button>
+            <button type="button" onClick={proposal.dismissOffer}>
+              暫不還原
+            </button>
+          </section>
+        )}
+        {proposal.stale && (
+          <p role="alert">
+            這份提案的正文來源已變更，只供檢視；請重新產生摘要。
+          </p>
+        )}
         {replacement && (
           <section aria-label="新摘要提案">
             <p>原提案仍保留。要改用這次的新結果嗎？</p>
@@ -207,8 +240,7 @@ export function PageNotesPanel(props: Props) {
             <button
               type="button"
               onClick={() => {
-                setDraft(replacement);
-                setReplacement('');
+                proposal.useReplacement();
               }}
             >
               以新結果取代提案
@@ -230,6 +262,7 @@ export function PageNotesPanel(props: Props) {
             </label>
             <button
               type="button"
+              disabled={proposal.stale || busy}
               onClick={() => {
                 props.onSummaryChange(draft.trim(), 'ai');
                 setDraft('');
