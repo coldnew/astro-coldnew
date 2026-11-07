@@ -782,7 +782,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 207 GFM 註腳的視覺編輯與預覽。
 
 ### 階段 2：組織與工作流
-- [ ] 208 範本：`template: true` 頁面，`<TemplateValue name>` 佔位，新頁可選範本。
+- [x] 208 範本：`template: true` 頁面，`<TemplateValue name>` 佔位，新頁可選範本。
 - [ ] 209 每日筆記：`daily/YYYY/YYYY-MM-DD.mdx`、⌘⇧D、側欄月曆、每日範本。
 - [ ] 210 快速記錄（⌘⇧N）附加到收件匣頁，可一鍵移成獨立頁。
 - [ ] 211 跨頁待辦檢視（逾期／今天／接下來／依頁面），勾選只改來源行。
@@ -882,3 +882,4 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 205：區塊左側的 ⋮⋮ 改為拖曳把手（@yoopta/ui 的 BlockDndContext／SortableBlock，dnd-kit）：拖曳移動區塊，已選取多個區塊時一起移動；單純點擊仍開啟區塊選單、Shift+點擊延伸選取。移動只改變區塊順序，MDX 依新順序寫出（原本格式不變）。已選取區塊的工具列新增「複製為 MDX」（依文件順序的原始 MDX）、「轉換成…」（文字、標題、清單、待辦、引言、Callout、切換清單；沿用右鍵的轉換並保留行內格式）與「文字顏色…」（整個區塊套用 `<Mark color>`），刪除按鈕維持紅色。修正：編輯器失去焦點時會清掉區塊選取，所以點工具列的按鈕或選單時選取就消失、動作無效；現在按鈕不搶焦點，按下工具列時保留選取直到點擊其他地方。另修正 `/` 選單快速輸入後立刻按 Enter 會依舊的搜尋字選到錯誤項目（例如「/目錄」選到 Callout），Enter 改以當下文字篩選。轉換邏輯移到 block-convert 共用。驗收：新增 verify:dnd 並接入 verify:notes，Chromium／Firefox 驗證拖曳 Charlie 到最上方後 MDX 順序與內容逐字正確、點擊開啟選單、Shift+點擊選取兩個區塊、複製為 MDX、批次顏色與轉成標題 2、390px。區塊、刪除（雙瀏覽器）、格式、清單、目錄、CMS 回歸與 371 個單元測試通過。
 - 206：「頁面設定」新增「版面」：全寬、小字、字型（預設／襯線／等寬，附 Ag 樣本）與鎖定頁面，分別存成 frontmatter `fullWidth: true`、`smallText: true`、`font: serif|mono`、`locked: true`；關閉時移除該鍵（只送出變更的欄位，其他 frontmatter 不動）。發布使用欄位白名單，這些私人設定不會進 Blog。全寬讓標題與內文使用整個主欄寬度，小字為 14px，字型套用到標題與內文。鎖定時編輯器為唯讀（contenteditable=false）、標題與原始碼編輯器唯讀，頁首顯示「此頁已鎖定」與「解除鎖定」。驗收：新增 verify:page-settings 並接入 verify:notes，Chromium／Firefox 驗證四項設定寫入 frontmatter 與實際寬度／字級／字型、鎖定時輸入不會存檔、標題唯讀、解除後可再編輯、關閉後鍵被移除且未知欄位 `custom: keep` 保留。frontmatter、圖示封面、草稿、深色主題、CMS 回歸與 371 個單元測試通過。
 - 207：GFM 註腳改為可視覺編輯。行內 `[^1]` 讀成不可編輯的上標參照（滑鼠停留顯示註腳內容），單一段落的 `[^1]: …` 讀成可編輯的註腳區塊（支援行內格式）；原本含註腳的段落會整段變成原始碼區塊，現在保持視覺編輯。多段落註腳仍保留原始碼。新增 `/註腳`（footnote、腳註）：在游標處插入下一個編號 `[^n]`，並在頁尾新增 `[^n]: ` 讓游標直接輸入內容。Blog 與預覽沿用 remark-gfm 的註腳輸出。驗收：adapter（參照與定義往返、編輯後輸出、多段落保留）單元測試，373 個單元測試通過；新增 verify:footnotes 並接入 verify:notes，Chromium／Firefox 驗證兩次 `/註腳` 的 MDX 逐字結果、停留提示、重新載入後無原始碼區塊、預覽 `[data-footnotes]`。提及、區塊、目錄回歸通過。
+- 208：範本就是一般頁面，在「頁面設定 › 版面」勾選「設為範本」存成 frontmatter `template: true`，頁面樹顯示「範本」標記、頁首說明欄位用法。範本內以 `/範本欄位：日期／星期／時間` 插入 `<TemplateValue name="date|weekday|time" />`（編輯器顯示為 `{日期}` 晶片，Blog 若誤發布顯示名稱）；可選 frontmatter `templateTitle: "會議 {date}"`。新的空白頁面在標題下方列出「從範本開始」：套用時以 MDX 解析找出欄位（程式碼中的文字不受影響），日期換成 `<Date value>` 提及、星期與時間換成文字，標題依 templateTitle（新頁預設標題視為空）、圖示與標籤在空白時沿用範本；新頁仍為私人，不帶 `template`／`templateTitle`。另修正：在清單項目中從 `/` 選單選擇指令時，Enter 會被清單再處理一次而多出空白項目。驗收：套用（日期／星期／時間、程式碼、未知欄位、無效 MDX）與標題 token 單元測試、adapter 欄位晶片往返，377 個單元測試通過；新增 verify:templates 並接入 verify:notes，Chromium／Firefox 驗證範本晶片與標記、`/星期` 插入、新頁套用範本後的 MDX（日期提及、星期、標題、圖示、標籤、私人、無範本鍵、無多餘清單項）。區塊、目錄、註腳、清單、影片、CMS 回歸通過。
