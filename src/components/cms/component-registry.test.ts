@@ -78,3 +78,24 @@ test('the editor keeps untouched components byte-for-byte and rewrites edited on
     'Intro\n\n<TableOfContents depth="2" />\n\n## A\n\n<TableOfContents depth={x} />\n'
   );
 });
+
+test('bookmark cards keep url first and omit empty fields', () => {
+  const bookmark = componentByName('Bookmark');
+  if (!bookmark) throw new Error('Bookmark is not registered');
+  expect(
+    writeComponent(
+      bookmark,
+      componentProps(bookmark, {
+        image: '/blog/_bookmarks/a.webp',
+        title: 'Example',
+        url: 'https://example.com/',
+        description: '',
+      })
+    )
+  ).toBe(
+    '<Bookmark url="https://example.com/" title="Example" image="/blog/_bookmarks/a.webp" />'
+  );
+  expect(
+    readComponent(node('<Bookmark url="javascript:alert(1)" />'))
+  ).toBeUndefined();
+});

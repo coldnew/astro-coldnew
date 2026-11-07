@@ -4,6 +4,7 @@ import path from 'node:path';
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
+import { createBookmarkService } from './bookmark-service.mjs';
 import { createChatAgent, safeMdx } from './chat-agent.mjs';
 import { createChatStore } from './chat-store.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
@@ -188,22 +189,28 @@ export function createWorkspaceApi({
 
   const store = createContentStore(BLOG_DIR);
   const ai = createAiService(path.dirname(BLOG_DIR));
-  /** Content-addressed X attachments (avatars, photos, posters, videos). */
-  const saveTwitterFile = async (bytes, extension = 'webp') => {
-    if (!['webp', 'mp4'].includes(extension))
-      throw new ContentError('Invalid X attachment type');
-    const directory = path.join(BLOG_DIR, '_twitter');
+  /** Content-addressed attachments: X media and bookmark images. */
+  const saveHashedFile = async (folder, bytes, extension) => {
+    const directory = path.join(BLOG_DIR, folder);
     await mkdir(directory, { recursive: true });
     if ((await realpath(directory)) !== directory)
-      throw new ContentError('Invalid avatar attachment directory');
+      throw new ContentError('Invalid attachment directory');
     const name = `${createHash('sha256').update(bytes).digest('hex')}.${extension}`;
     await writeFile(path.join(directory, name), bytes, { flag: 'wx' }).catch(
       (error) => {
         if (error.code !== 'EEXIST') throw error;
       }
     );
-    return `/blog/_twitter/${name}`;
+    return `/blog/${folder}/${name}`;
   };
+  const saveTwitterFile = async (bytes, extension = 'webp') => {
+    if (!['webp', 'mp4'].includes(extension))
+      throw new ContentError('Invalid X attachment type');
+    return saveHashedFile('_twitter', bytes, extension);
+  };
+  const bookmarks = createBookmarkService({
+    saveImage: (bytes) => saveHashedFile('_bookmarks', bytes, 'webp'),
+  });
   const twitter = createTwitterService({
     generate: ai.generate,
     saveAvatar: (bytes) => saveTwitterFile(bytes, 'webp'),
@@ -829,6 +836,11 @@ export function createWorkspaceApi({
                   : null;
         if (!result) throw new ContentError('Not found', 404);
         sendJson(res, 200, { post: result });
+        return;
+      }
+      if (url.pathname === '/api/cms/bookmark' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, { bookmark: await bookmarks.preview(payload.url) });
         return;
       }
       if (url.pathname === '/api/cms/inbox' && req.method === 'POST') {

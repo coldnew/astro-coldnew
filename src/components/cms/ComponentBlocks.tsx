@@ -5,8 +5,13 @@ import {
   type YooEditor,
   YooptaPlugin,
 } from '@yoopta/editor';
-import { ListTree, Table2 } from 'lucide-react';
-import { type ReactNode, useContext, useEffect, useState } from 'react';
+import {
+  Bookmark as BookmarkIcon,
+  ListTree,
+  RefreshCw,
+  Table2,
+} from 'lucide-react';
+import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { TableOfContents } from '../TableOfContents';
 import {
   COMPONENTS,
@@ -15,6 +20,7 @@ import {
   componentProps,
 } from './component-registry';
 import { DatabaseHost, DatabaseView } from './DatabaseView';
+import { noteImageUrl } from './page-context';
 
 type Renderer = (props: {
   props: ComponentProps;
@@ -114,8 +120,125 @@ function LinkedDatabase({ props, update }: Parameters<Renderer>[0]) {
   );
 }
 
+type BookmarkData = {
+  url: string;
+  title: string;
+  description: string;
+  site: string;
+  image?: string;
+};
+
+/** A link card: the server reads the page once and copies its image. */
+function BookmarkBlock({ props, update }: Parameters<Renderer>[0]) {
+  const url = String(props.url ?? '');
+  const [draft, setDraft] = useState(url);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const field = useRef<HTMLInputElement>(null);
+  // A new card asks for its address right away (after the editor has
+  // finished focusing the inserted block).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when first shown
+  useEffect(() => {
+    if (url) return;
+    const timer = window.setTimeout(() => field.current?.focus(), 80);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const fetchCard = async (target: string) => {
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch('/api/workspace/bookmark', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: target }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? '無法建立書籤');
+      const card = payload.bookmark as BookmarkData;
+      update({
+        url: card.url,
+        title: card.title,
+        description: card.description,
+        site: card.site,
+        image: card.image ?? '',
+      });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!url)
+    return (
+      <form
+        className="cms-bookmark-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (draft.trim()) void fetchCard(draft.trim());
+        }}
+      >
+        <BookmarkIcon size={16} aria-hidden="true" />
+        <input
+          ref={field}
+          type="url"
+          aria-label="書籤網址"
+          placeholder="貼上網址，按 Enter 建立書籤…"
+          value={draft}
+          disabled={busy}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <button type="submit" disabled={busy || !draft.trim()}>
+          {busy ? '讀取中…' : '建立書籤'}
+        </button>
+        {error && (
+          <span className="cms-error" role="alert">
+            {error}
+          </span>
+        )}
+      </form>
+    );
+  const image = props.image ? noteImageUrl(String(props.image), '') : null;
+  return (
+    <div className="cms-bookmark">
+      <a
+        className="note-bookmark"
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`書籤：${String(props.title || url)}`}
+      >
+        <span className="note-bookmark-text">
+          <strong>{String(props.title || url)}</strong>
+          {props.description && <span>{String(props.description)}</span>}
+          <small>{String(props.site || url)}</small>
+        </span>
+        {image && <img src={image} alt="" />}
+      </a>
+      <button
+        type="button"
+        className="cms-bookmark-refresh"
+        aria-label="重新讀取書籤"
+        title="重新讀取標題、摘要與圖片"
+        disabled={busy}
+        onClick={() => void fetchCard(url)}
+      >
+        <RefreshCw size={14} aria-hidden="true" />
+      </button>
+      {error && (
+        <span className="cms-error" role="alert">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** Editor renderers and icons for registry components. */
 const EDITORS: Record<string, { render: Renderer; icon: ReactNode }> = {
+  Bookmark: {
+    render: BookmarkBlock,
+    icon: <BookmarkIcon size={18} aria-hidden="true" />,
+  },
   DatabaseView: {
     render: LinkedDatabase,
     icon: <Table2 size={18} aria-hidden="true" />,

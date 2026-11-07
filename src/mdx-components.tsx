@@ -1,6 +1,7 @@
 import type { MDXComponents } from 'mdx/types';
 import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
 import { AutoTypeTable } from './components/AutoTypeTable';
+import { Bookmark } from './components/Bookmark';
 import { Callout } from './components/Callout';
 import { Card, Cards } from './components/Card';
 import {
@@ -76,6 +77,7 @@ const defaultMdxComponents: MDXComponents = {
   TableOfContents,
   Mark,
   Date: DateMention,
+  Bookmark,
   DatabaseView: DatabaseSnapshot,
   TemplateValue,
   Card,

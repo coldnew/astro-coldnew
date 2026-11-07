@@ -2426,3 +2426,10 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-db-defaults input:not([type="checkbox"]) { width: 100%; box-sizing: border-box; padding: 4px 6px; border: 0; background: transparent; color: var(--cms-text); font: inherit; font-size: 13px; }
 .cms-db-formula-error { color: var(--cms-danger); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cms-linked-db-picker { display: flex; align-items: center; gap: 8px; padding: 12px; border: 1px dashed var(--cms-border-strong); border-radius: 6px; color: var(--cms-text-muted); } .cms-linked-db-picker select { flex: 1; padding: 5px 8px; border: 1px solid var(--cms-border); border-radius: 5px; background: var(--cms-bg); color: var(--cms-text); font: inherit; }
+.cms-bookmark-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 6px; background: var(--cms-hover); color: var(--cms-text-muted); }
+.cms-bookmark-form input { flex: 1 1 220px; min-width: 0; padding: 4px 6px; border: 1px solid var(--cms-border); border-radius: 4px; background: var(--cms-bg); color: var(--cms-text); font: inherit; }
+.cms-bookmark-form button { padding: 4px 10px; border: 1px solid var(--cms-border); border-radius: 4px; background: var(--cms-bg); color: var(--cms-text); font: inherit; cursor: pointer; }
+.cms-bookmark { position: relative; }
+.cms-bookmark .note-bookmark { margin: 0; }
+.cms-bookmark-refresh { position: absolute; top: 6px; right: 6px; display: none; padding: 4px; border: 1px solid var(--cms-border); border-radius: 4px; background: var(--cms-bg); color: var(--cms-text-muted); cursor: pointer; }
+.cms-bookmark:hover .cms-bookmark-refresh, .cms-bookmark-refresh:focus-visible { display: inline-flex; }

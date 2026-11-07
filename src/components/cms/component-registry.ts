@@ -50,6 +50,26 @@ export const COMPONENTS: ComponentSpec[] = [
     snippet: '<TableOfContents />',
   },
   {
+    name: 'Bookmark',
+    block: 'KnowledgeBookmark',
+    element: 'knowledge-bookmark',
+    props: {
+      url: { type: 'url', required: true },
+      // Read from the page's Open Graph tags when the card is made.
+      title: { type: 'string' },
+      description: { type: 'string' },
+      site: { type: 'string' },
+      // A content-hashed copy in the notes, never the third-party URL.
+      image: { type: 'string' },
+    },
+    slash: {
+      title: '書籤',
+      description: '網址的預覽卡片（標題、摘要、圖片）',
+      keywords: ['bookmark', 'link', 'url', 'web', '書籤', '連結', '網址'],
+    },
+    snippet: '<Bookmark url="" />',
+  },
+  {
     name: 'DatabaseView',
     block: 'KnowledgeDatabaseView',
     element: 'knowledge-database-view',
