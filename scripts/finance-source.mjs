@@ -10,8 +10,10 @@ export const FINANCE_SOURCE_FORMAT = 'notes-finance';
 /**
  * v2: account types, categories, transaction status/tags and splits.
  * v3: budgets.
+ * v4: scheduled transactions (bills) and their recorded occurrences.
  */
-export const FINANCE_SOURCE_VERSION = 3;
+export const FINANCE_SOURCE_VERSION = 4;
+export const SCHEDULE_FREQUENCIES = ['day', 'week', 'month', 'year'];
 export const ACCOUNT_TYPES = [
   'cash',
   'bank',
@@ -82,6 +84,33 @@ const tables = {
     ],
     'id',
   ],
+  schedules: [
+    'schedules',
+    [
+      'id',
+      'workspace',
+      'kind',
+      'payee',
+      'category',
+      'memo',
+      'tags',
+      'accountId',
+      'toAccountId',
+      'amount',
+      'frequency',
+      'interval',
+      'startDate',
+      'endDate',
+      'autoPost',
+      'active',
+    ],
+    'id',
+  ],
+  schedulePosts: [
+    'schedule_posts',
+    ['scheduleId', 'date', 'transactionId'],
+    'scheduleId,date',
+  ],
   postings: [
     'postings',
     ['transactionId', 'accountId', 'amount'],
@@ -144,6 +173,9 @@ export function upgradeFinanceSource(input) {
   // v2 → v3: no budgets yet.
   if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 2)
     data = { ...data, version: 3, budgets: [] };
+  // v3 → v4: no schedules yet.
+  if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 3)
+    data = { ...data, version: 4, schedules: [], schedulePosts: [] };
   return data;
 }
 function upgradeFromV1(data) {
@@ -409,6 +441,58 @@ export function validateFinanceSource(input) {
       fail('預算資料無效／重複');
     seen.add(key);
   }
+  const schedules = new Map();
+  for (const row of data.schedules) {
+    const from = accounts.get(row.accountId);
+    const to = row.toAccountId === null ? null : accounts.get(row.toAccountId);
+    if (
+      !uuid(row.id) ||
+      !workspace(row.workspace) ||
+      !['income', 'expense', 'transfer'].includes(row.kind) ||
+      !isText(row.payee, 200) ||
+      !isText(row.category, 161) ||
+      !isText(row.memo, 2000) ||
+      !isText(row.tags, 1000) ||
+      !from ||
+      from.workspace !== row.workspace ||
+      (row.kind === 'transfer'
+        ? !to ||
+          to.id === from.id ||
+          to.currency !== from.currency ||
+          to.workspace !== row.workspace
+        : row.toAccountId !== null) ||
+      !integer(row.amount, 1e12) ||
+      row.amount <= 0 ||
+      !SCHEDULE_FREQUENCIES.includes(row.frequency) ||
+      !integer(row.interval, 999) ||
+      row.interval < 1 ||
+      !day(row.startDate) ||
+      !(
+        row.endDate === '' ||
+        (day(row.endDate) && row.endDate >= row.startDate)
+      ) ||
+      ![0, 1].includes(row.autoPost) ||
+      ![0, 1].includes(row.active) ||
+      schedules.has(row.id)
+    )
+      fail('排程資料無效／重複');
+    schedules.set(row.id, row);
+  }
+  seen.clear();
+  for (const row of data.schedulePosts) {
+    const schedule = schedules.get(row.scheduleId);
+    const key = JSON.stringify([row.scheduleId, row.date]);
+    const tx = row.transactionId ? transactions.get(row.transactionId) : null;
+    if (
+      !schedule ||
+      !day(row.date) ||
+      typeof row.transactionId !== 'string' ||
+      (row.transactionId && (!tx || tx.workspace !== schedule.workspace)) ||
+      seen.has(key)
+    )
+      fail('排程入帳紀錄無效／重複');
+    seen.add(key);
+  }
   seen.clear();
   for (const row of data.watchlist) {
     const key = JSON.stringify([row.workspace, row.symbol]);
@@ -460,6 +544,8 @@ export function dumpFinanceSource(db) {
 export function importFinanceSource(db, value) {
   value = validateFinanceSource(value);
   for (const table of [
+    'schedule_posts',
+    'schedules',
     'budgets',
     'splits',
     'postings',

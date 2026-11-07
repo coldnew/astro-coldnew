@@ -75,6 +75,27 @@ export function createFinanceApi(root, notes, workspaces) {
         return { budget: finance.setBudget(workspace, payload) };
       if (method === 'POST' && route === '/budgets/delete')
         return finance.deleteBudget(workspace, payload.id);
+      if (method === 'GET' && route === '/schedules')
+        return {
+          schedules: finance.schedules(workspace),
+          upcoming: finance.upcoming(workspace, {
+            days: Number(url.searchParams.get('days')) || 30,
+          }),
+        };
+      if (method === 'POST' && route === '/schedules')
+        return { schedule: finance.createSchedule(workspace, payload) };
+      if (method === 'POST' && route === '/schedules/update')
+        return { schedule: finance.updateSchedule(workspace, payload) };
+      if (method === 'POST' && route === '/schedules/delete')
+        return finance.deleteSchedule(workspace, payload.id);
+      if (method === 'POST' && route === '/schedules/post')
+        return { entry: finance.postOccurrence(workspace, payload) };
+      if (method === 'POST' && route === '/schedules/settle')
+        return finance.settleOccurrence(workspace, payload);
+      if (method === 'POST' && route === '/schedules/reopen')
+        return finance.reopenOccurrence(workspace, payload);
+      if (method === 'POST' && route === '/schedules/run')
+        return finance.runSchedules(workspace);
       if (method === 'POST' && route === '/accounts/update')
         return { account: finance.updateAccount(workspace, payload) };
       if (method === 'POST' && route === '/accounts/delete')

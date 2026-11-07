@@ -48,12 +48,14 @@ export type FinanceTab =
   | 'overview'
   | 'transactions'
   | 'budgets'
+  | 'bills'
   | 'accounts'
   | 'categories';
 const TABS: [FinanceTab, string][] = [
   ['overview', '總覽'],
   ['transactions', '交易'],
   ['budgets', '預算'],
+  ['bills', '帳單'],
   ['accounts', '帳戶'],
   ['categories', '分類'],
 ];
@@ -216,6 +218,7 @@ export function FinanceApp({
             setAccountFilter(id);
             onTab('transactions');
           }}
+          onShowBills={() => onTab('bills')}
         />
       )}
       {tab === 'transactions' && (
@@ -236,6 +239,7 @@ export function FinanceApp({
         />
       )}
       {tab === 'budgets' && <BudgetsTab {...shared} />}
+      {tab === 'bills' && <BillsTab {...shared} />}
       {tab === 'categories' && <CategoriesTab {...shared} />}
     </section>
   );
@@ -463,11 +467,13 @@ function OverviewTab(
   props: Shared & {
     focusEntry: number;
     onShowAccount: (id: string) => void;
+    onShowBills: () => void;
     onOpenPage: (path: string) => void;
   }
 ) {
   const { overview, call, version, onShowAccount } = props;
   const [month, setMonth] = useState<Entry[]>([]);
+  const [due, setDue] = useState<Occurrence[]>([]);
   const [recent, setRecent] = useState<Entry[]>([]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: version means reload
   useEffect(() => {
@@ -481,6 +487,9 @@ function OverviewTab(
       .catch(() => {});
     call<{ entries: Entry[] }>('/transactions', undefined, { limit: '8' })
       .then((data) => setRecent(data.entries))
+      .catch(() => {});
+    call<{ upcoming: Occurrence[] }>('/schedules', undefined, { days: '7' })
+      .then((data) => setDue(data.upcoming))
       .catch(() => {});
   }, [call, version]);
   const open = overview.accounts.filter((item) => !item.archived);
@@ -534,6 +543,43 @@ function OverviewTab(
           );
         })}
       </div>
+      {due.length > 0 && (
+        <section className="fin-due-summary" aria-labelledby="fin-due-title">
+          <div className="fin-section-head">
+            <h2 id="fin-due-title">即將到期</h2>
+            <button type="button" onClick={props.onShowBills}>
+              看全部帳單
+            </button>
+          </div>
+          <ul className="fin-recent">
+            {due.slice(0, 6).map((item) => (
+              <li key={`${item.scheduleId}-${item.date}`}>
+                <span>
+                  <strong
+                    className={item.status === 'overdue' ? 'fin-out' : ''}
+                  >
+                    {item.payee || item.category || '轉帳'}
+                  </strong>
+                  <small>
+                    {item.date}
+                    {item.status === 'overdue'
+                      ? ' · 已逾期'
+                      : item.status === 'due'
+                        ? ' · 今天'
+                        : ''}
+                  </small>
+                </span>
+                <span>
+                  {money(
+                    item.kind === 'expense' ? -item.amount : item.amount,
+                    item.currency
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="fin-columns">
         <section aria-labelledby="fin-accounts-title">
           <h2 id="fin-accounts-title">帳戶</h2>
@@ -2058,6 +2104,605 @@ function BudgetsTab({ overview, call, version, onSaved, onError }: Shared) {
           ))}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+type Schedule = {
+  id: string;
+  kind: Entry['kind'];
+  payee: string;
+  category: string;
+  memo: string;
+  tags: string;
+  accountId: string;
+  toAccountId: string | null;
+  amount: number;
+  currency: string;
+  frequency: 'day' | 'week' | 'month' | 'year';
+  interval: number;
+  startDate: string;
+  endDate: string;
+  autoPost: number;
+  active: number;
+  next: string | null;
+  recorded: number;
+};
+type Occurrence = {
+  scheduleId: string;
+  date: string;
+  status: 'overdue' | 'due' | 'upcoming';
+  kind: Entry['kind'];
+  payee: string;
+  category: string;
+  accountId: string;
+  toAccountId: string | null;
+  amount: number;
+  currency: string;
+  autoPost: number;
+};
+const FREQUENCIES: [Schedule['frequency'], string][] = [
+  ['day', '天'],
+  ['week', '週'],
+  ['month', '個月'],
+  ['year', '年'],
+];
+export const frequencyLabel = (frequency: string, interval: number) => {
+  const unit = FREQUENCIES.find(([key]) => key === frequency)?.[1] ?? frequency;
+  if (interval === 1)
+    return (
+      { day: '每天', week: '每週', month: '每月', year: '每年' }[frequency] ??
+      unit
+    );
+  return `每 ${interval} ${unit}`;
+};
+
+/** Bills and other repeating transactions: what is due, and the rules. */
+function BillsTab({ overview, call, version, onSaved, onError }: Shared) {
+  const [data, setData] = useState<{
+    schedules: Schedule[];
+    upcoming: Occurrence[];
+  }>();
+  const [local, setLocal] = useState(0);
+  const [linking, setLinking] = useState<Occurrence | null>(null);
+  const [candidates, setCandidates] = useState<Entry[]>([]);
+  const [editing, setEditing] = useState<Schedule | 'new' | null>(null);
+  const ran = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: version and local mean reload
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      // Opening the tab records auto-post bills that came due.
+      if (!ran.current) {
+        ran.current = true;
+        const { posted } = await call<{ posted: number }>('/schedules/run', {});
+        if (posted && live) onSaved(`已自動記錄 ${posted} 筆到期的排程`);
+      }
+      const next = await call<{
+        schedules: Schedule[];
+        upcoming: Occurrence[];
+      }>('/schedules', undefined, { days: '30' });
+      if (live) setData(next);
+    })().catch((reason) => live && onError(message(reason)));
+    return () => {
+      live = false;
+    };
+  }, [call, version, local]);
+  const reload = (text: string) => {
+    setLocal((n) => n + 1);
+    onSaved(text);
+  };
+  const act = async (
+    route: string,
+    payload: Record<string, unknown>,
+    text: string
+  ) => {
+    try {
+      await call(route, payload);
+      reload(text);
+    } catch (reason) {
+      onError(message(reason));
+    }
+  };
+  const accountName = (id: string | null) =>
+    overview.accounts.find((item) => item.id === id)?.name ?? '';
+  const startLink = async (item: Occurrence) => {
+    setLinking(item);
+    const day = new Date(`${item.date}T00:00:00`);
+    const from = dayText(
+      new Date(day.getFullYear(), day.getMonth(), day.getDate() - 20)
+    );
+    const to = dayText(
+      new Date(day.getFullYear(), day.getMonth(), day.getDate() + 20)
+    );
+    try {
+      const result = await call<{ entries: Entry[] }>(
+        '/transactions',
+        undefined,
+        {
+          accountId: item.accountId,
+          from,
+          to,
+          kind: item.kind,
+          limit: '100',
+        }
+      );
+      // Same amount first.
+      setCandidates(
+        result.entries.sort(
+          (a, b) =>
+            Number(b.amount === item.amount) - Number(a.amount === item.amount)
+        )
+      );
+    } catch (reason) {
+      onError(message(reason));
+    }
+  };
+  if (!data) return <p className="fin-muted">載入中…</p>;
+  const groups: [Occurrence['status'], string][] = [
+    ['overdue', '已逾期'],
+    ['due', '今天到期'],
+    ['upcoming', '未來 30 天'],
+  ];
+  return (
+    <div className="fin-bills">
+      <div className="fin-section-head">
+        <h2>即將到期</h2>
+        <button
+          type="button"
+          className="fin-primary"
+          onClick={() => setEditing('new')}
+        >
+          <Plus size={15} aria-hidden="true" /> 新增帳單／排程
+        </button>
+      </div>
+      {data.upcoming.length === 0 ? (
+        <p className="fin-empty">
+          {data.schedules.length
+            ? '未來 30 天沒有到期的帳單。'
+            : '還沒有排程。房租、訂閱、薪資等固定收支可以設成排程，到期時一鍵記錄。'}
+        </p>
+      ) : (
+        groups.map(([status, label]) => {
+          const items = data.upcoming.filter((item) => item.status === status);
+          if (!items.length) return null;
+          return (
+            <section
+              key={status}
+              aria-label={label}
+              className={`fin-due ${status}`}
+            >
+              <h3>{label}</h3>
+              <ul>
+                {items.map((item) => (
+                  <li
+                    key={`${item.scheduleId}-${item.date}`}
+                    aria-label={`${item.date} ${item.payee}`}
+                  >
+                    <span className="fin-due-date">{item.date}</span>
+                    <span className="fin-due-main">
+                      <strong>{item.payee || item.category || '轉帳'}</strong>
+                      <small>
+                        {item.kind === 'transfer'
+                          ? `${accountName(item.accountId)} → ${accountName(item.toAccountId)}`
+                          : `${item.category} · ${accountName(item.accountId)}`}
+                      </small>
+                    </span>
+                    <span
+                      className={
+                        item.kind === 'income'
+                          ? 'fin-in'
+                          : item.kind === 'expense'
+                            ? 'fin-out'
+                            : ''
+                      }
+                    >
+                      {money(
+                        item.kind === 'expense' ? -item.amount : item.amount,
+                        item.currency
+                      )}
+                    </span>
+                    <span className="fin-category-actions">
+                      <button
+                        type="button"
+                        className="fin-primary"
+                        onClick={() =>
+                          void act(
+                            '/schedules/post',
+                            { scheduleId: item.scheduleId, date: item.date },
+                            `已記錄「${item.payee || item.category}」${item.date}`
+                          )
+                        }
+                      >
+                        記錄
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void startLink(item)}
+                      >
+                        已付款…
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void act(
+                            '/schedules/settle',
+                            { scheduleId: item.scheduleId, date: item.date },
+                            `已略過 ${item.date}`
+                          )
+                        }
+                      >
+                        略過
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })
+      )}
+      {linking && (
+        <div className="fin-dialog-backdrop">
+          <div
+            className="fin-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="選擇已付款的交易"
+          >
+            <header>
+              <h2>
+                {linking.payee || linking.category} {linking.date}{' '}
+                用哪一筆付的？
+              </h2>
+              <button
+                type="button"
+                aria-label="關閉"
+                onClick={() => setLinking(null)}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </header>
+            {candidates.length ? (
+              <ul className="fin-recent">
+                {candidates.map((entry) => (
+                  <li key={entry.id}>
+                    <span>
+                      <strong>{entry.payee || entryCategory(entry)}</strong>
+                      <small>
+                        {entry.date} · {entryCategory(entry)}
+                      </small>
+                    </span>
+                    <span>{money(entry.amount, entry.currency)}</span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const item = linking;
+                        setLinking(null);
+                        await act(
+                          '/schedules/settle',
+                          {
+                            scheduleId: item.scheduleId,
+                            date: item.date,
+                            transactionId: entry.id,
+                          },
+                          `已對應到 ${entry.date} 的交易`
+                        );
+                      }}
+                    >
+                      選這筆
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="fin-muted">
+                前後 20 天內沒有同帳戶、同類型的交易。
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+      <h2>排程</h2>
+      {data.schedules.length ? (
+        <ul className="fin-account-rows">
+          {data.schedules.map((row) => (
+            <li key={row.id} className={row.active ? '' : 'fin-paused'}>
+              <span className="fin-account-main">
+                <span>
+                  <strong>{row.payee || row.category || '轉帳'}</strong>
+                  <small>
+                    {frequencyLabel(row.frequency, row.interval)} ·{' '}
+                    {accountName(row.accountId)}
+                    {row.next ? ` · 下次 ${row.next}` : ' · 已結束'}
+                    {row.autoPost ? ' · 自動記錄' : ''}
+                    {row.active ? '' : ' · 已暫停'}
+                  </small>
+                </span>
+                <span
+                  className={
+                    row.kind === 'expense'
+                      ? 'fin-out'
+                      : row.kind === 'income'
+                        ? 'fin-in'
+                        : ''
+                  }
+                >
+                  {money(
+                    row.kind === 'expense' ? -row.amount : row.amount,
+                    row.currency
+                  )}
+                </span>
+              </span>
+              <button
+                type="button"
+                aria-label={`編輯排程 ${row.payee}`}
+                onClick={() => setEditing(row)}
+              >
+                <Pencil size={14} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void act(
+                    '/schedules/update',
+                    { id: row.id, active: !row.active },
+                    row.active ? '已暫停排程' : '已恢復排程'
+                  )
+                }
+              >
+                {row.active ? '暫停' : '恢復'}
+              </button>
+              <button
+                type="button"
+                className="fin-danger"
+                aria-label={`刪除排程 ${row.payee}`}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      `刪除排程「${row.payee || row.category}」？已記錄的交易會保留。`
+                    )
+                  )
+                    void act('/schedules/delete', { id: row.id }, '已刪除排程');
+                }}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="fin-muted">還沒有排程。</p>
+      )}
+      {editing && (
+        <ScheduleEditor
+          schedule={editing === 'new' ? null : editing}
+          overview={overview}
+          onClose={() => setEditing(null)}
+          onSave={async (payload) => {
+            try {
+              if (editing === 'new')
+                await call('/schedules', { id: uniqueId(), ...payload });
+              else
+                await call('/schedules/update', { id: editing.id, ...payload });
+              setEditing(null);
+              reload(editing === 'new' ? '已新增排程' : '已更新排程');
+            } catch (reason) {
+              onError(message(reason));
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ScheduleEditor({
+  schedule,
+  overview,
+  onClose,
+  onSave,
+}: {
+  schedule: Schedule | null;
+  overview: Overview;
+  onClose: () => void;
+  onSave: (payload: Record<string, unknown>) => Promise<void>;
+}) {
+  const open = overview.accounts.filter((item) => !item.archived);
+  const [form, setForm] = useState({
+    kind: schedule?.kind ?? ('expense' as Entry['kind']),
+    payee: schedule?.payee ?? '',
+    category: schedule?.category ?? '',
+    accountId: schedule?.accountId ?? open[0]?.id ?? '',
+    toAccountId: schedule?.toAccountId ?? '',
+    amount: schedule ? amountText(schedule.amount, schedule.currency) : '',
+    frequency: schedule?.frequency ?? ('month' as Schedule['frequency']),
+    interval: String(schedule?.interval ?? 1),
+    startDate: schedule?.startDate ?? dayText(new Date()),
+    endDate: schedule?.endDate ?? '',
+    autoPost: Boolean(schedule?.autoPost),
+    memo: schedule?.memo ?? '',
+  });
+  const set = (patch: Partial<typeof form>) => setForm({ ...form, ...patch });
+  const currency =
+    overview.accounts.find((item) => item.id === form.accountId)?.currency ??
+    'TWD';
+  return (
+    <div className="fin-dialog-backdrop">
+      <form
+        className="fin-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label={schedule ? '編輯排程' : '新增排程'}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void onSave({
+            ...form,
+            amount: cleanAmount(form.amount, currency),
+            interval: Number(form.interval),
+            toAccountId: form.kind === 'transfer' ? form.toAccountId : null,
+            category: form.kind === 'transfer' ? '' : form.category,
+          });
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose();
+        }}
+      >
+        <header>
+          <h2>{schedule ? '編輯排程' : '新增帳單／排程'}</h2>
+          <button type="button" aria-label="關閉" onClick={onClose}>
+            <X size={16} aria-hidden="true" />
+          </button>
+        </header>
+        <div className="fin-dialog-grid">
+          <label>
+            類型
+            <select
+              value={form.kind}
+              onChange={(event) =>
+                set({ kind: event.target.value as Entry['kind'] })
+              }
+            >
+              <option value="expense">支出</option>
+              <option value="income">收入</option>
+              <option value="transfer">轉帳</option>
+            </select>
+          </label>
+          <label>
+            對象
+            <input
+              value={form.payee}
+              onChange={(event) => set({ payee: event.target.value })}
+              placeholder="房東、Netflix、公司…"
+            />
+          </label>
+          <label>
+            金額（{currency}）
+            <input
+              inputMode="decimal"
+              value={form.amount}
+              onChange={(event) => set({ amount: event.target.value })}
+            />
+          </label>
+          {form.kind !== 'transfer' && (
+            <label>
+              分類
+              <input
+                list={`fin-categories-${form.kind}`}
+                value={form.category}
+                onChange={(event) => set({ category: event.target.value })}
+              />
+            </label>
+          )}
+          <label>
+            {form.kind === 'transfer' ? '轉出帳戶' : '帳戶'}
+            <select
+              value={form.accountId}
+              onChange={(event) => set({ accountId: event.target.value })}
+            >
+              {open.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {form.kind === 'transfer' && (
+            <label>
+              轉入帳戶
+              <select
+                value={form.toAccountId}
+                onChange={(event) => set({ toAccountId: event.target.value })}
+              >
+                <option value="">選擇…</option>
+                {open
+                  .filter(
+                    (item) =>
+                      item.id !== form.accountId && item.currency === currency
+                  )
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+          <label>
+            每
+            <span className="fin-inline">
+              <input
+                aria-label="間隔"
+                inputMode="numeric"
+                value={form.interval}
+                onChange={(event) => set({ interval: event.target.value })}
+              />
+              <select
+                aria-label="週期"
+                value={form.frequency}
+                onChange={(event) =>
+                  set({
+                    frequency: event.target.value as Schedule['frequency'],
+                  })
+                }
+              >
+                {FREQUENCIES.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </span>
+          </label>
+          <label>
+            第一期
+            <input
+              type="date"
+              value={form.startDate}
+              onChange={(event) => set({ startDate: event.target.value })}
+            />
+          </label>
+          <label>
+            結束（可留白）
+            <input
+              type="date"
+              value={form.endDate}
+              onChange={(event) => set({ endDate: event.target.value })}
+            />
+          </label>
+          <label className="fin-check fin-wide">
+            <input
+              type="checkbox"
+              checked={form.autoPost}
+              onChange={(event) => set({ autoPost: event.target.checked })}
+            />
+            到期時自動記錄（開啟理財時）
+          </label>
+          <label className="fin-wide">
+            備註
+            <input
+              value={form.memo}
+              onChange={(event) => set({ memo: event.target.value })}
+            />
+          </label>
+        </div>
+        <datalist id={`fin-categories-${form.kind}`}>
+          {overview.categories
+            .filter((item) => item.kind === form.kind)
+            .map((item) => (
+              <option key={item.id} value={item.path} />
+            ))}
+        </datalist>
+        <footer>
+          <span />
+          <button type="button" onClick={onClose}>
+            取消
+          </button>
+          <button type="submit" className="fin-primary">
+            儲存
+          </button>
+        </footer>
+      </form>
     </div>
   );
 }

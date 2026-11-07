@@ -206,3 +206,21 @@
 .fin-budget .fin-category-actions { margin-top: 2px; }
 .fin-budget-unbudgeted { font-size: 13px; }
 .fin-budgets > .fin-category-actions { flex-wrap: wrap; margin-top: 8px; }
+.fin-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+.fin-section-head h2 { margin: 0; font-size: 15px; }
+.fin-bills > h2 { margin: 24px 0 8px; font-size: 15px; }
+.fin-due { margin-bottom: 14px; }
+.fin-due h3 { margin: 0 0 4px; color: var(--fin-text-muted); font-size: 13px; font-weight: 500; }
+.fin-due.overdue h3 { color: var(--fin-c-b34f46); }
+.fin-due ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--fin-c-e7e6e2); border-radius: 8px; }
+.fin-due li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 10px; }
+.fin-due li + li { border-top: 1px solid var(--fin-c-f1f1ee); }
+.fin-due-date { width: 92px; color: var(--fin-text-muted); font-variant-numeric: tabular-nums; }
+.fin-due-main { display: flex; flex: 1 1 180px; flex-direction: column; min-width: 0; }
+.fin-due-main small { color: var(--fin-text-muted); font-size: 12px; }
+.fin-due li > span:nth-child(3) { font-variant-numeric: tabular-nums; }
+.fin-due-summary { margin-bottom: 20px; }
+.fin-recent li > button { margin-left: 8px; }
+.fin-paused { opacity: .6; }
+.fin-inline { display: flex; gap: 6px; }
+.fin-inline input { width: 64px; }

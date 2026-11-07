@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import {
+  FINANCE_SOURCE_VERSION,
   upgradeFinanceSource,
   validateFinanceSource,
 } from './finance-source.mjs';
@@ -83,7 +84,7 @@ it('upgrades a v1 ledger: account types, used categories, statuses', async () =>
     createdAt: '2026-11-01T00:00:00.000Z',
   };
   const upgraded = upgradeFinanceSource({ ...v1, transactions: [tx] });
-  expect(upgraded.version).toBe(3);
+  expect(upgraded.version).toBe(FINANCE_SOURCE_VERSION);
   expect(upgraded.accounts[0]).toMatchObject({ type: 'bank', archived: 0 });
   expect(upgraded.transactions[0]).toMatchObject({
     status: 'uncleared',
@@ -109,7 +110,7 @@ it('upgrades a v1 ledger: account types, used categories, statuses', async () =>
     type: 'bank',
   });
   await newAccount('銀行');
-  expect((await source()).version).toBe(3);
+  expect((await source()).version).toBe(FINANCE_SOURCE_VERSION);
 });
 
 it('accounts: types, rename, archive, order and safe deletion', async () => {
@@ -390,5 +391,121 @@ it('budgets: defaults, month overrides, rollover, sub-categories, splits and unb
       .budgetReport(W, '2026-11', 'TWD')
       .lines.find((l: { category: string }) => l.category === '飲食')?.amount
   ).toBe(500000);
+  validateFinanceSource(await source());
+});
+
+it('schedules: month-end dates, upcoming and overdue, record once, skip, link, reopen, auto-post', async () => {
+  const wallet = await newAccount('錢包', { opening: '100000' });
+  const bank = await newAccount('銀行', { opening: '0' });
+  const rent = store.createSchedule(W, {
+    id: randomUUID(),
+    kind: 'expense',
+    payee: '房租',
+    category: '居住',
+    accountId: wallet.id,
+    amount: '15000',
+    frequency: 'month',
+    interval: 1,
+    startDate: '2026-01-31',
+  });
+  // The 31st falls on each month's last day.
+  const list = store.upcoming(W, { days: 60, on: '2026-03-15' });
+  expect(
+    list
+      .filter((i: { scheduleId: string }) => i.scheduleId === rent.id)
+      .map((i: { date: string; status: string }) => [i.date, i.status])
+  ).toEqual([
+    ['2026-01-31', 'overdue'],
+    ['2026-02-28', 'overdue'],
+    ['2026-03-31', 'upcoming'],
+    ['2026-04-30', 'upcoming'],
+  ]);
+  // Record January (dated on its due day), never twice.
+  const jan = store.postOccurrence(
+    W,
+    { scheduleId: rent.id, date: '2026-01-31' },
+    '2026-03-15'
+  );
+  expect(jan).toMatchObject({
+    date: '2026-01-31',
+    amount: 1500000,
+    payee: '房租',
+    category: '居住',
+  });
+  expect(() =>
+    store.postOccurrence(
+      W,
+      { scheduleId: rent.id, date: '2026-01-31' },
+      '2026-03-15'
+    )
+  ).toThrow('已經記錄或略過');
+  expect(() =>
+    store.postOccurrence(
+      W,
+      { scheduleId: rent.id, date: '2026-02-27' },
+      '2026-03-15'
+    )
+  ).toThrow('不是排程的到期日');
+  // February was paid by a transaction recorded by hand: link it, no duplicate.
+  const manual = spend(wallet.id, {
+    date: '2026-03-01',
+    amount: '15000',
+    category: '居住',
+    payee: '房東',
+  });
+  store.settleOccurrence(W, {
+    scheduleId: rent.id,
+    date: '2026-02-28',
+    transactionId: manual.id,
+  });
+  expect(() =>
+    store.settleOccurrence(W, {
+      scheduleId: rent.id,
+      date: '2026-03-31',
+      transactionId: manual.id,
+    })
+  ).toThrow('已經對應到另一期');
+  // Skip March, then reopen it.
+  store.settleOccurrence(W, { scheduleId: rent.id, date: '2026-03-31' });
+  expect(store.upcoming(W, { days: 20, on: '2026-03-15' }).length).toBe(0);
+  store.reopenOccurrence(W, { scheduleId: rent.id, date: '2026-03-31' });
+  expect(
+    store
+      .upcoming(W, { days: 20, on: '2026-03-15' })
+      .map((i: { date: string }) => i.date)
+  ).toEqual(['2026-03-31']);
+  // An auto-post salary every two weeks into the bank, ending in March.
+  const salary = store.createSchedule(W, {
+    id: randomUUID(),
+    kind: 'income',
+    payee: '公司',
+    category: '薪資',
+    accountId: bank.id,
+    amount: '30000',
+    frequency: 'week',
+    interval: 2,
+    startDate: '2026-03-02',
+    endDate: '2026-03-31',
+    autoPost: true,
+  });
+  expect(store.runSchedules(W, '2026-03-20')).toEqual({ posted: 2 });
+  expect(store.runSchedules(W, '2026-03-20')).toEqual({ posted: 0 });
+  expect(
+    store
+      .query(W, { accountId: bank.id })
+      .entries.map((e: { date: string }) => e.date)
+  ).toEqual(['2026-03-16', '2026-03-02']);
+  const listed = store
+    .schedules(W)
+    .find((row: { id: string }) => row.id === salary.id);
+  expect(listed).toMatchObject({ next: '2026-03-30', recorded: 2 });
+  store.updateSchedule(W, { id: salary.id, active: false });
+  expect(
+    store
+      .upcoming(W, { days: 30, on: '2026-03-20' })
+      .some((i: { scheduleId: string }) => i.scheduleId === salary.id)
+  ).toBe(false);
+  store.deleteSchedule(W, rent.id);
+  expect(store.entry(W, jan.id).payee).toBe('房租');
   validateFinanceSource(await source());
 });
