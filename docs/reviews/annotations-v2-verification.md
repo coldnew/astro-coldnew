@@ -13,7 +13,7 @@
 | CA05 整理與修復 | 同上：完成／重開、外部改寫後待定位、明確重新連結；定位模型不猜歧義 | 通過 |
 | CA06 輔助欄 | 同上：目錄／批注／AI 互斥切換、390px、20 則清單；摘要獨立元件 | 自動化通過；實機鍵盤／讀屏仍未驗收 |
 | CA07 公開選擇 | `verify:summary`：集中勾選／取消、未知欄位保留、發布與部署分離 | Chromium／Firefox 通過 |
-| CA08 靜態註解 | `remark-annotations.test.ts`、`public-annotations.test.ts`、`publication-store.test.ts`；雙瀏覽器停用 JS，註解與返回連結、原文刪除拒絕新快照、舊快照不變 | 通過；不輸出私人批注與定位前後文，章節 URL 不變 |
+| CA08 靜態註解 | `remark-annotations.test.ts`、`public-annotations.test.ts`、`publication-store.test.ts`、`verify:annotation-static` 正式 Astro 建置；雙瀏覽器停用 JS，註解與返回連結、原文刪除拒絕新快照、舊快照不變 | 通過；不輸出私人批注與定位前後文，章節 URL 不變 |
 | CA09 保存保護 | `verify:annotations`：503 保留與重試、同則外部更新不覆蓋、刪除 Undo 保持原紀錄 | 通過；沒有將正文歷史宣稱為 metadata 歷史 |
 | CA10 交付 | 隔離工作區、假 AI provider、正式 notes build、長文與固定快照；不改真人筆記／部署 | 自動化通過；實機 gate 仍開放 |
 
@@ -23,7 +23,11 @@
 
 原先批注面板直接掛在含 `container-type` 的正文容器裡。固定定位不能只由 CSS 宣告推定正確；長文截圖顯示欄首可能被捲出畫面。面板改以 portal 掛到 body，驗證長文返回後旁欄 y=0、高度等於 viewport；邊框改用 root 主題變數，避免依賴正文繼承的變數。
 
-觸控模擬另檢查展開後高度增加、關閉可觸達且至少 44×44px。這抓到 header 的 36px 規則蓋過手機樣式，已針對 header 修正。這些測試仍不代表真實虛擬鍵盤或讀屏驗收。
+觸控模擬另檢查展開後高度增加、關閉可觸達且至少 44×44px。這抓到 header 的 36px 規則蓋過手機樣式，已針對 header 修正。Chromium／Firefox 實測通過。這些測試仍不代表真實虛擬鍵盤或讀屏驗收。
+
+畫面記錄：[桌面](./assets/annotations-v2-runtime-desktop.png)、[手機寬度](./assets/annotations-v2-runtime-mobile.png)。
+
+`rtk npm run verify:annotation-static` 使用臨時工作區、公開快照、generated content、Astro cache 與 dist，跑真正的 Astro pipeline。案例包含標題文字與中文 emoji 段落的批注，核對章節 URL、註解／返回連結與產物私人資料排除，並以停用 JS 的 Chromium 390px 閱讀實際 HTML。完成後移除臨時產物，不替換真人 Blog 的 dist，也不部署。
 
 ## AU04-H：實體手機驗收步驟
 

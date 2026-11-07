@@ -102,7 +102,8 @@
     "verify:legacy-articles": "node --import tsx scripts/migrations/verify-legacy-mdx.ts && node scripts/migrations/verify-legacy-browser.mjs",
     "verify:public-drafts": "node scripts/verify-public-drafts.mjs",
     "verify:annotations": "npm run notes:build && node scripts/verify-notes-annotations.mjs && TEST_BROWSER=firefox node scripts/verify-notes-annotations.mjs",
-    "verify:summary": "npm run notes:build && node scripts/verify-notes-summary.mjs && TEST_BROWSER=firefox node scripts/verify-notes-summary.mjs"
+    "verify:summary": "npm run notes:build && node scripts/verify-notes-summary.mjs && TEST_BROWSER=firefox node scripts/verify-notes-summary.mjs",
+    "verify:annotation-static": "node --import tsx scripts/verify-annotations-static.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",

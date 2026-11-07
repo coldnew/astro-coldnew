@@ -1242,3 +1242,5 @@ AU 修正交付記錄：實作沿用 MDX／既有 IndexedDB 草稿與發布服�
 CA10 自動化最後補驗：80 個章節的長文＋20 則卡片，從文末一次回到原文；單段視覺／source 選取都通過，跨區塊快捷鍵明確拒絕而不沿用舊選區。2026-11-08 最終 Chromium／Firefox 情境批注與摘要回歸通過。全域 lint 的既有阻擋為未修改的 scripts/verify-notes-templates.mjs:159 排版；此次修改檔的 Biome 檢查通過，不混入無關格式修改。
 
 - CA06／CA10 追加驗收：長文截圖與觸控模擬抓到固定欄受正文容器影響，以及 header 36px 規則覆蓋手機觸控尺寸。正式 AnnotationPanel 改用 body portal、改用 root 主題邊框、手機 header 至少 44×44px；進入編輯／還原草稿時聚焦輸入框。Chromium／Firefox 完整情境回歸加上固定 y=0／viewport 高度、touch tap 展開與關閉斷言通過；主題 token tests、Astro check 通過。逐項證據與實機操作流程見 [annotations-v2-verification.md](./reviews/annotations-v2-verification.md)。AU04-H／AU09-H 未取得實機證據，仍不勾選 CA06／CA10。
+
+- CA08 發布產物補驗：新增 `rtk npm run verify:annotation-static`，從臨時 MDX／快照實際執行 Astro 靜態建置，驗證段落與標題批注、固定章節網址、產物私人資料排除、390px 停用 JS 的正反向連結。隔離 generated content／cache／dist，完成後清除，真人 dist 不變。實測通過，補足原有編譯器與固定快照預覽之外的正式 build 證據。
