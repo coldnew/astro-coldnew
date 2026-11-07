@@ -14,6 +14,7 @@ import { Bold, CodeMark, Italic, Strike, Underline } from '@yoopta/marks';
 import Paragraph from '@yoopta/paragraph';
 import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
+import { createPortal } from 'react-dom';
 import { couldBeDate, dateOptions, dayString } from '../../lib/date-mention';
 import {
   type EmojiEntry,
@@ -30,6 +31,7 @@ import {
   templateTitle,
 } from '../../lib/templates';
 import { AiAssistant, aiTextToMdx } from './AiAssistant';
+import { AnnotationPanel } from './AnnotationPanel';
 import {
   AI_EDITABLE_TYPES,
   type AiTarget,
@@ -149,6 +151,7 @@ import {
   THEME_KEY,
   type ThemePreference,
 } from './theme';
+import { useContextAnnotations } from './use-context-annotations';
 import { KnowledgeVideo } from './VideoBlock';
 import { WorkspaceContextMenu } from './WorkspaceContextMenu';
 import { KnowledgeXPost, KnowledgeXPostGrid } from './XPostBlock';
@@ -1021,15 +1024,17 @@ export function CmsApp() {
   const sidebarRef = useRef<HTMLElement>(null);
   const pageSettingsRef = useRef<HTMLDivElement>(null);
   const insightsRef = useRef<HTMLDivElement>(null);
+  const annotationTriggerRef = useRef<HTMLButtonElement>(null);
   const [publicationState, setPublicationState] = useState<{
     path: string;
     publication: PublicationEntry | null;
   }>();
-  const [insightsTab, setInsightsTab] = useState<'annotations' | 'summary'>(
-    'annotations'
-  );
   const openInsights = (tab: 'annotations' | 'summary') => {
-    setInsightsTab(tab);
+    if (tab === 'annotations') {
+      annotationController.show();
+      return;
+    }
+    annotationController.close();
     setAiOpen(false);
     insightsRef.current?.showPopover();
     requestAnimationFrame(() => {
@@ -1133,6 +1138,25 @@ export function CmsApp() {
     [allPosts, workspaceId]
   );
   const selectedPost = allPosts.find((post) => post.path === selectedPath);
+  const annotationController = useContextAnnotations({
+    editor,
+    session: mdxSession,
+    markdown,
+    values: form.annotations,
+    mode,
+    pageId: selectedPost?.id ?? draftPageRef.current ?? 'new',
+    workspaceId: form.workspaceId,
+    disabled: Boolean(
+      form.locked || selectedPost?.deletedAt || conflict || syntaxError
+    ),
+    fallback: (blocks) => yooptaMarkdown.serialize(editor, blocks),
+    onActivate: () => {
+      setAiOpen(false);
+      insightsRef.current?.hidePopover();
+      pageSettingsRef.current?.hidePopover();
+    },
+  });
+
   const recentlyOpened = (openedIds[workspaceId] ?? []).flatMap((id) => {
     const page = posts.find((post) => post.id === id && !post.deletedAt);
     return page ? [page] : [];
@@ -4573,6 +4597,7 @@ export function CmsApp() {
       ),
     });
     setAiSession((value) => value + 1);
+    annotationController.close();
     setAiOpen(true);
   };
   const openSelectionAi = () => {
@@ -5083,7 +5108,9 @@ export function CmsApp() {
         )}
       </aside>
 
-      <main className="cms-main">
+      <main
+        className={`cms-main${annotationController.open ? ' annotations-open' : ''}`}
+      >
         {peekId &&
           (() => {
             const peek = allPosts.find((post) => post.id === peekId);
@@ -5253,6 +5280,7 @@ export function CmsApp() {
                 onClick={() => {
                   setAiTarget(null);
                   setAiSession((value) => value + 1);
+                  annotationController.close();
                   setAiOpen(!aiOpen);
                 }}
               >
@@ -5355,11 +5383,15 @@ export function CmsApp() {
             </div>
             <button
               type="button"
-              aria-label="批注與對外摘要"
-              title={`批注與對外摘要 · ${summaryState === 'empty' ? '未設定摘要' : summaryState === 'current' ? '摘要已確認' : '摘要待檢查'}`}
-              popoverTarget="note-insights"
-              popoverTargetAction="show"
-              onClick={() => setInsightsTab('annotations')}
+              ref={annotationTriggerRef}
+              aria-label="批注"
+              title="個人批注"
+              aria-expanded={annotationController.open}
+              onClick={() =>
+                annotationController.open
+                  ? annotationController.close()
+                  : annotationController.show()
+              }
             >
               <MessageSquare size={16} aria-hidden="true" />
               <span className="cms-insights-count">
@@ -5633,6 +5665,72 @@ export function CmsApp() {
             {error}
           </p>
         )}
+        {(activeRef.current || selectedPath) && (
+          <AnnotationPanel
+            key={`annotations:${form.workspaceId}:${selectedPost?.id ?? draftPageRef.current}`}
+            open={annotationController.open}
+            pageId={selectedPost?.id ?? draftPageRef.current ?? 'new'}
+            workspaceId={form.workspaceId}
+            markdown={markdown}
+            format={mdxSession.current?.format ?? 'mdx'}
+            values={form.annotations ?? []}
+            savedValues={
+              Array.isArray(selectedPost?.frontmatter?.annotations)
+                ? selectedPost.frontmatter.annotations
+                : []
+            }
+            disabled={Boolean(
+              form.locked || selectedPost?.deletedAt || conflict
+            )}
+            saving={saving}
+            saveError={error || undefined}
+            request={annotationController.request}
+            activeId={annotationController.activeId}
+            onChange={(value) => updateForm('annotations', value)}
+            onLocate={annotationController.locate}
+            onReanchor={annotationController.beginReanchor}
+            onClose={() => {
+              annotationController.close();
+              annotationTriggerRef.current?.focus();
+            }}
+            onSummary={() => openInsights('summary')}
+          />
+        )}
+        {annotationController.message && (
+          <p className="cms-annotation-message" role="status">
+            {annotationController.message}
+          </p>
+        )}
+        {annotationController.selection &&
+          createPortal(
+            <button
+              type="button"
+              className="cms-annotation-adder"
+              style={{
+                left: Math.max(
+                  8,
+                  Math.min(
+                    annotationController.selection.rect.left,
+                    window.innerWidth - 210
+                  )
+                ),
+                top: Math.max(
+                  8,
+                  Math.min(
+                    annotationController.selection.rect.bottom + 8,
+                    window.innerHeight - 54
+                  )
+                ),
+              }}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => annotationController.start()}
+            >
+              {annotationController.reanchor
+                ? '連結到這段原文'
+                : '＋ 批注選取內容'}
+            </button>,
+            document.body
+          )}
         {aiOpen && activeRef.current && (
           <AiAssistant
             key={`${selectedPath}:${aiSession}`}
@@ -6174,14 +6272,14 @@ export function CmsApp() {
             id="note-insights"
             popover="auto"
             role="dialog"
-            aria-label="批注與對外摘要"
+            aria-label="對外摘要"
             className="cms-page-settings cms-insights"
           >
             <div className="cms-settings-heading">
-              <strong>批注與對外摘要</strong>
+              <strong>對外摘要</strong>
               <button
                 type="button"
-                aria-label="關閉批注與摘要"
+                aria-label="關閉對外摘要"
                 popoverTarget="note-insights"
                 popoverTargetAction="hide"
               >
@@ -6190,8 +6288,9 @@ export function CmsApp() {
             </div>
             <PageNotesPanel
               key={`${form.workspaceId}:${selectedPost?.id ?? selectedPath ?? 'new'}`}
-              activeTab={insightsTab}
-              onTabChange={setInsightsTab}
+              summaryOnly
+              activeTab="summary"
+              onTabChange={() => undefined}
               pageId={selectedPost?.id ?? selectedPath ?? 'new'}
               workspaceId={form.workspaceId}
               path={selectedPath ?? undefined}
@@ -6572,6 +6671,9 @@ export function CmsApp() {
                         editor={editor}
                         pages={sourcePageLinks}
                         onAi={openScopedAi}
+                        onAnnotate={(scope) =>
+                          annotationController.start(scope)
+                        }
                         getBlockSource={(id) => {
                           const block = editor.getEditorValue()[id];
                           if (!block || !mdxSession.current)
@@ -6606,6 +6708,31 @@ export function CmsApp() {
                                       beginEditorTextDrag(event, editor)
                                     }
                                   >
+                                    {annotationController.markers.get(blockId)
+                                      ?.length ? (
+                                      <button
+                                        type="button"
+                                        className="cms-annotation-badge"
+                                        aria-label={`查看此段 ${annotationController.markers.get(blockId)?.length} 則批注`}
+                                        onMouseDown={(event) =>
+                                          event.stopPropagation()
+                                        }
+                                        onClick={() =>
+                                          annotationController.locate(
+                                            annotationController.markers.get(
+                                              blockId
+                                            )?.[0] ?? ''
+                                          )
+                                        }
+                                      >
+                                        ◌{' '}
+                                        {
+                                          annotationController.markers.get(
+                                            blockId
+                                          )?.length
+                                        }
+                                      </button>
+                                    ) : null}
                                     {children}
                                   </div>
                                 </SortableBlock>

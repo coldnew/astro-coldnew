@@ -1,3 +1,5 @@
+/** @typedef {{type:'text',quote:{exact:string,prefix:string,suffix:string},position:{start:number,end:number},sourceHash:string,occurrences:number}} AnnotationTextTarget */
+/** @typedef {{state:'linked',blockIndex:number,start:number,end:number,localStart:number,localEnd:number,context:boolean}|{state:'page'|'missing'|'ambiguous'|'unsupported'}} AnnotationLocation */
 import { decodeString } from 'micromark-util-decode-string';
 import remarkGfm from 'remark-gfm';
 import remarkMdx from 'remark-mdx';
@@ -187,6 +189,7 @@ function candidates(projection, quote) {
   }
   return found;
 }
+/** @returns {AnnotationTextTarget} */
 export function createTextTarget(projection, start, end) {
   if (
     !projection.valid ||
@@ -289,6 +292,7 @@ export function targetFromEditorRange(
     block.start + selected.at(-1) + 1
   );
 }
+/** @returns {AnnotationLocation} */
 export function resolveAnnotationTarget(projection, target) {
   if (target === undefined || target?.type === 'page') return { state: 'page' };
   if (
@@ -321,4 +325,31 @@ export function resolveAnnotationTarget(projection, target) {
   if (contextual.length !== 1)
     return { state: found.length > 1 ? 'ambiguous' : 'missing' };
   return { state: 'linked', ...contextual[0] };
+}
+
+/** Map a resolved normalized range back to an editor's unformatted UTF-16 string. */
+export function editorOffsetsForTarget(projection, target, text) {
+  const resolved = resolveAnnotationTarget(projection, target);
+  if (resolved.state !== 'linked') return undefined;
+  const block = projection.blocks[resolved.blockIndex];
+  let offset = 0;
+  const units = normalizeUnits(
+    chars(text).map((char) => {
+      const start = offset;
+      offset += char.length;
+      return {
+        char,
+        sourceStart: start,
+        sourceEnd: offset,
+        start: {},
+        end: {},
+      };
+    })
+  );
+  if (units.map((unit) => unit.char).join('') !== block.text) return undefined;
+  return {
+    start: units[resolved.localStart].sourceStart,
+    end: units[resolved.localEnd - 1].sourceEnd,
+    blockIndex: resolved.blockIndex,
+  };
 }

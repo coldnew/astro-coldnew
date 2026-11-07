@@ -9,6 +9,7 @@ import { AiRequestError, aiRequest } from './ServerSettings';
 import { useSummaryDraft } from './summary-drafts';
 
 type Props = {
+  summaryOnly?: boolean;
   activeTab: 'annotations' | 'summary';
   onTabChange: (tab: 'annotations' | 'summary') => void;
   pageId: string;
@@ -68,7 +69,10 @@ export function PageNotesPanel(props: Props) {
   return (
     <section className="cms-page-notes" aria-label="個人批注與 AI 摘要">
       <div role="tablist" aria-label="文件輔助內容">
-        {(['annotations', 'summary'] as const).map((tab) => (
+        {(props.summaryOnly
+          ? (['summary'] as const)
+          : (['annotations', 'summary'] as const)
+        ).map((tab) => (
           <button
             type="button"
             key={tab}

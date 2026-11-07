@@ -1207,7 +1207,7 @@ AU 修正交付記錄：實作沿用 MDX／既有 IndexedDB 草稿與發布服�
 
 ## 情境批注 v2：參考真實產品重新設計
 
-2026-11-08：設計見 [annotations-v2.md](./annotations-v2.md)，可操作原型見 [annotations-v2.html](./prototypes/annotations-v2.html)。Notion／Google Docs／Hypothesis 的共同方向是從原文開始、保留引用、能回到原處；目前 AU 已修正表單機制問題，仍未交付這種情境批注。以下為新一輪正式實作待辦，全部未完成；本次只提交研究／設計／原型，不替換 runtime 或真人資料。單人、MDX 主儲存與選擇性靜態發布維持不變。
+2026-11-08：設計見 [annotations-v2.md](./annotations-v2.md)，可操作原型見 [annotations-v2.html](./prototypes/annotations-v2.html)。Notion／Google Docs／Hypothesis 的共同方向是從原文開始、保留引用、能回到原處；目前 AU 已修正表單機制問題，仍未交付這種情境批注。以下為新一輪正式實作待辦；CA01–CA05 已開始接上正式 runtime，驗證記錄依各小步更新，不修改真人資料。單人、MDX 主儲存與選擇性靜態發布維持不變。
 
 - [x] CA01 定義批注 v2 與相容讀取。驗收：穩定 annotation ID、page/text target、open/resolved 與 export 各自獨立，未知屬性／無法解析紀錄保留；舊 annotations 當整頁備忘顯示，不強制遷移或自動重發。明定 composer 草稿與正式 MDX 紀錄的邊界，空白／取消零永久寫入。
 - [x] CA02 先做 MDX ↔ editor 文字投影與定位 spike。驗收：單段段落／標題、行內 mark／連結、換行／跳脫、中文／emoji、重複引句、同範圍多則與交疊選取有可重現映射；定義位置單位與正規化，exact＋prefix/suffix＋來源 hash 支援唯一定位。證明 Yoopta 隨機 ID 不當永久鍵；不支持的 MDX／跨區塊須明示，不能猜第一個相似文字。（先於正式 UI 擴充；依賴 CA01）
@@ -1225,3 +1225,7 @@ AU 修正交付記錄：實作沿用 MDX／既有 IndexedDB 草稿與發布服�
 - CA01：新增 annotations 相容讀取／建立／局部修訂模型；舊筆記視為整頁備忘，不動原始未知欄位與公開選項；新批注拒絕空白、預設私人，resolve/reopen 不更動 export。未來版本／未知目標／重複 ID 保留但不猜測覆寫。4 項模型測試通過；正式 UI 仍待 CA03–CA04 接入。
 
 - CA02：實作只讀 AST 文字投影、Unicode code point 範圍、MDX UTF-16／editor UTF-16 橋接、引文＋上下文定位與歧義狀態；新增 saveMdx 目前輸出的暫時 span map，不持久化 Yoopta 隨機 ID、不修改未知 MDX。9 項投影案例與 adapter 重載／前段編輯的整合驗證通過，相關 69 tests 通過；此為定位層，選字 UI 與正式高亮仍在 CA03–CA05。
+
+- CA03–CA05 第一批閉環：正式 Yoopta 選字浮動按鈕、自製右鍵與 Ctrl+Shift+M 建立引用草稿；私人預設、明確儲存／取消、伺服器確認後顯示已儲存。閱讀卡片不含 textarea，支援完成／重新開啟、外部正文改寫後待定位／明確重新連結、整頁備忘、IndexedDB＋同分頁同步草稿復原。CSS Highlights 不改寫正文，區塊按鈕提供相容入口。Chromium／Firefox 隔離實測通過，包括 20 則卡片、390px 無水平溢出、重載復原；MDX 正文與未知 frontmatter 保持。仍待 source 模式、儲存失敗／衝突與完整雙向定位驗證，因此 CA03–CA05 暫不整項打勾。
+
+- 回歸拆分：`verify:annotations` 驗證情境批注；`verify:summary` 保留原 AI 摘要的重試／取消／重載／來源檢查／Undo／固定公開快照附件驗證，Chromium／Firefox 通過。相關模型／投影／adapter／scope 共 83 tests 通過；Astro check 0 errors／0 warnings（17 既有 hints）。公開 AST 註解、集中選擇與單一輔助欄仍在 CA06–CA08，不宣稱已完成。

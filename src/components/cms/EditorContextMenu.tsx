@@ -113,12 +113,18 @@ export function EditorContextMenu({
   children,
   getBlockSource,
   onAi,
+  onAnnotate,
   pages = [],
 }: {
   editor: YooEditor;
   children: ReactNode;
   pages?: LinkPage[];
   getBlockSource: (id: string) => string;
+  onAnnotate?: (scope: {
+    blockId: string;
+    selectedText: string;
+    range?: SlateRange;
+  }) => void;
   onAi: (scope: {
     blockId: string;
     selectedText: string;
@@ -806,6 +812,16 @@ export function EditorContextMenu({
                     </button>
                   );
                 })}
+                {onAnnotate && (
+                  <button
+                    role="menuitem"
+                    type="button"
+                    onClick={() => run(() => onAnnotate(menu))}
+                  >
+                    個人批注
+                    <span>{menu.selectedText ? '選取文字' : '目前區塊'}</span>
+                  </button>
+                )}
                 <button
                   role="menuitem"
                   type="button"
