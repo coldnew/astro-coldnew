@@ -2471,3 +2471,10 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-trash-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; padding: 10px 14px; border-radius: 6px; background: var(--cms-c-fbf3db); color: var(--cms-c-6b5a1e); font-size: 14px; }
 .cms-trash-banner span { flex: 1 1 240px; }
 @media (max-width: 640px) { .cms-trash { padding: 24px 16px 48px; } .cms-trash-list li { flex-wrap: wrap; } .cms-trash-list .cms-trash-open { flex-basis: 100%; } }
+
+/* A document metadata boundary, never a code textarea or a published rule. */
+.cms-knowledge-source.cms-excerpt-boundary { margin: 18px 0; padding: 8px 28px 8px 0; border: 0; background: transparent; }
+.cms-excerpt-label { display: flex; align-items: center; gap: 10px; color: var(--cms-text-soft); font-size: 12px; }
+.cms-excerpt-label::before, .cms-excerpt-label::after { content: ''; flex: 1; border-top: 1px dashed var(--cms-border); }
+.cms-excerpt-label span { flex-shrink: 0; }
+.cms-excerpt-boundary small { margin-top: 5px; text-align: center; }

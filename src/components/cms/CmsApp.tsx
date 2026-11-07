@@ -20,6 +20,7 @@ import {
   loadEmojiIndex,
   searchEmoji,
 } from '../../lib/emoji-search';
+import { excerptBoundary } from '../../lib/excerpt-boundary';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 import {
   instantiateTemplate,
@@ -387,6 +388,7 @@ const MARKS = [
 ];
 
 const KNOWLEDGE_SNIPPETS: Record<string, string> = {
+  ExcerptBoundary: '{/* more */}',
   KnowledgeCallout: '> [!NOTE]\n> Write here.\n',
   KnowledgeToggle:
     '<details>\n<summary>切換標題</summary>\n\n內容\n\n</details>',
@@ -400,6 +402,12 @@ const KNOWLEDGE_SNIPPETS: Record<string, string> = {
 };
 
 const SNIPPET_ITEMS: Record<string, Omit<SlashCommandItem, 'id'>> = {
+  ExcerptBoundary: {
+    title: '摘要分界',
+    description: '未填手動摘要時，以第一個分界前的文字作摘要；文章保留全文。',
+    icon: <Minus aria-hidden="true" size={18} />,
+    keywords: ['more', 'excerpt', 'summary', '摘要', '分界'],
+  },
   KnowledgeCallout: {
     title: 'Callout',
     description: '醒目的提示、重點或警告。',
@@ -2607,9 +2615,18 @@ export function CmsApp() {
 
       // Snippets and registry components insert the block their MDX loads as.
       const snippet =
-        KNOWLEDGE_SNIPPETS[item.id] ?? componentByBlock(item.id)?.snippet;
+        item.id === 'ExcerptBoundary'
+          ? excerptBoundary(selectedPath?.endsWith('.md') ? 'md' : 'mdx')
+          : (KNOWLEDGE_SNIPPETS[item.id] ?? componentByBlock(item.id)?.snippet);
       if (snippet) {
-        const block = Object.values(loadMdx(snippet).value)[0];
+        const block = Object.values(
+          loadMdx(
+            snippet,
+            item.id === 'ExcerptBoundary' && selectedPath?.endsWith('.md')
+              ? 'md'
+              : 'mdx'
+          ).value
+        )[0];
         // The block where / was typed, never whatever Yoopta last focused.
         const target = slashBlockRef.current
           ? editor.getEditorValue()[slashBlockRef.current]
@@ -2659,7 +2676,7 @@ export function CmsApp() {
       closeYooptaSlash();
       setStatus(`Inserted ${item.title}`);
     },
-    [closeYooptaSlash, editor]
+    [closeYooptaSlash, editor, selectedPath]
   );
 
   /** Text before the caret in the focused leaf, if the caret is in plain prose. */
@@ -6361,7 +6378,19 @@ export function CmsApp() {
                           type="button"
                           onClick={() => {
                             const block = Object.values(
-                              loadMdx(source).value
+                              loadMdx(
+                                type === 'ExcerptBoundary'
+                                  ? excerptBoundary(
+                                      selectedPath?.endsWith('.md')
+                                        ? 'md'
+                                        : 'mdx'
+                                    )
+                                  : source,
+                                type === 'ExcerptBoundary' &&
+                                  selectedPath?.endsWith('.md')
+                                  ? 'md'
+                                  : 'mdx'
+                              ).value
                             )[0];
                             editor.insertBlock(block.type, {
                               focus: true,

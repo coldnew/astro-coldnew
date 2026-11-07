@@ -1140,5 +1140,5 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ## Yoopta 摘要分界插入與自動摘要
 
 - [x] EX01 共用辨識 MDX more 註解與舊 Markdown HTML more，摘要只取第一個頂層分界之前；保留手動 excerpt／description 的優先權、程式碼內範例與完整正文。相關摘要／adapter 測試通過。
-- [ ] EX02 加入 /摘要分界（more／excerpt／summary 搜尋）與區塊插入入口；呈現虛線標記及明確刪除，保留 MDX／Markdown 原語法，不要求操作原始碼 textarea。
+- [x] EX02 加入 /摘要分界（more／excerpt／summary 搜尋）與區塊插入入口；呈現虛線標記及明確刪除，保留 MDX／Markdown 原語法，不要求操作原始碼 textarea。
 - [ ] EX03 在隔離 workspace 驗證插入／刪除／undo／儲存／重載／私人預覽全文、390px 與 Chromium／Firefox，更新服務及本地 Blog 預覽；每小步 commit，不修改真人筆記或公開快照，不自動部署 GitHub。

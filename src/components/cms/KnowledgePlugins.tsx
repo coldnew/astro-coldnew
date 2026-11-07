@@ -203,6 +203,32 @@ function SourceEditor({
   const editor = useYooptaEditor();
   const props = element.props ?? {};
   const source = String(props.source ?? '');
+  if (props.kind === 'excerpt')
+    return (
+      <div
+        {...attributes}
+        data-knowledge="source"
+        data-source-kind="excerpt"
+        className="cms-knowledge-source cms-excerpt-boundary"
+      >
+        <div contentEditable={false}>
+          <div className="cms-excerpt-label">
+            <span>摘要分界</span>
+          </div>
+          <small>未填手動摘要時，取第一個分界前的文字；文章仍顯示全文。</small>
+          <button
+            type="button"
+            className="cms-source-delete"
+            aria-label="刪除摘要分界"
+            title="刪除摘要分界"
+            onClick={() => deleteEditorBlocks(editor, [blockId])}
+          >
+            <Trash2 size={15} aria-hidden="true" />
+          </button>
+        </div>
+        {children}
+      </div>
+    );
   let code:
     | { value: string; lang?: string | null; meta?: string | null }
     | undefined;
