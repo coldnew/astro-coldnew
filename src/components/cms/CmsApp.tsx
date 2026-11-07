@@ -3146,6 +3146,8 @@ export function CmsApp() {
             : slashItemsFor(live)[0];
         if (item) {
           event.preventDefault();
+          // Lists would otherwise also start a new item on this Enter.
+          event.stopPropagation();
           applyYooptaSlashItem(item);
         }
         return;
