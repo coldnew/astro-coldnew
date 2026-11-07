@@ -2200,3 +2200,20 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 ::highlight(note-find) { background-color: var(--note-yellow-bg); color: inherit; }
 ::highlight(note-find-current) { background-color: var(--note-orange-bg); text-decoration: underline 2px var(--note-orange); }
 @media (max-width: 640px) { .cms-find { left: 8px; right: 8px; top: 48px; } .cms-find input { width: 100%; min-width: 0; } .cms-find-fields { flex: 1; } }
+
+/* Page layout settings (frontmatter, private to the notes app). */
+.note-full-width :is(.cms-page-heading, .cms-document-fieldset) { width: calc(100% - 112px); }
+.note-full-width .cms-editor .yoopta-editor { max-width: none; }
+.note-small-text .cms-editor .yoopta-editor { font-size: 14px; }
+.note-font-serif :is(.cms-editor .yoopta-editor, .cms-note-title), .cms-font-choice .note-font-serif span { font-family: 'Noto Serif TC', 'Songti TC', 'Source Han Serif TC', Georgia, serif; }
+.note-font-mono :is(.cms-editor .yoopta-editor, .cms-note-title), .cms-font-choice .note-font-mono span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.cms-locked-notice { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; background: var(--cms-surface-muted); color: var(--cms-text-muted); font-size: 13px; }
+.cms-locked-notice button { border: 1px solid var(--cms-border-strong); border-radius: 5px; padding: 2px 10px; background: var(--cms-bg); color: var(--cms-text); font: inherit; cursor: pointer; }
+.cms-layout-settings { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 6px 16px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--cms-border); border-radius: 6px; }
+.cms-layout-settings legend { padding: 0 4px; color: var(--cms-text-muted); font-size: 12px; }
+.cms-layout-settings label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.cms-font-choice { grid-column: 1 / -1; display: flex; gap: 8px; }
+.cms-font-choice button { display: grid; justify-items: center; gap: 2px; min-width: 64px; padding: 6px 10px; border: 1px solid var(--cms-border); border-radius: 6px; background: transparent; color: var(--cms-text-muted); font: inherit; font-size: 12px; cursor: pointer; }
+.cms-font-choice button span { color: var(--cms-text); font-size: 20px; line-height: 1.2; }
+.cms-font-choice button[aria-checked="true"] { border-color: var(--cms-accent); color: var(--cms-accent); }
+@media (max-width: 640px) { .note-full-width :is(.cms-page-heading, .cms-document-fieldset) { width: auto; } }

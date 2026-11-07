@@ -260,6 +260,11 @@ type FormState = {
   /** Optional so drafts saved before these fields existed never clear them. */
   icon?: string;
   cover?: string;
+  /** Private page layout (frontmatter `fullWidth`, `smallText`, `font`, `locked`). */
+  fullWidth?: boolean;
+  smallText?: boolean;
+  font?: '' | 'serif' | 'mono';
+  locked?: boolean;
 };
 
 type Mode = 'visual' | 'markdown';
@@ -580,6 +585,10 @@ function getFormState(post: PostDetail): FormState {
     slug: post.path.replace(/\.(md|mdx)$/i, ''),
     icon: typeof data.icon === 'string' ? data.icon : '',
     cover: typeof data.cover === 'string' ? data.cover : '',
+    fullWidth: data.fullWidth === true,
+    smallText: data.smallText === true,
+    font: data.font === 'serif' || data.font === 'mono' ? data.font : '',
+    locked: data.locked === true,
   };
 }
 
@@ -600,6 +609,11 @@ function buildFrontmatter(form: FormState) {
   // Empty clears the field; an absent key (older draft) leaves the file alone.
   if (form.icon !== undefined) data.icon = form.icon || null;
   if (form.cover !== undefined) data.cover = form.cover || null;
+  // Layout flags are written only when on; turning one off removes the key.
+  if (form.fullWidth !== undefined) data.fullWidth = form.fullWidth || null;
+  if (form.smallText !== undefined) data.smallText = form.smallText || null;
+  if (form.font !== undefined) data.font = form.font || null;
+  if (form.locked !== undefined) data.locked = form.locked || null;
 
   const tags = splitList(form.tags);
   if (tags.length > 0) data.tags = tags;
@@ -1215,6 +1229,11 @@ export function CmsApp() {
     if (offset >= 0) setSourceJump({ offset });
   };
   const [quickOpen, setQuickOpen] = useState(false);
+  // A locked page keeps its content read-only until it is unlocked.
+  const pageLocked = Boolean(form.locked);
+  useEffect(() => {
+    editor.readOnly = pageLocked;
+  }, [editor, pageLocked]);
   /** In-page find (⌘F) and replace (⌘⇧H) for the visual editor. */
   const [find, setFind] = useState<{ query: string; replace: boolean } | null>(
     null
@@ -4420,7 +4439,19 @@ export function CmsApp() {
             }
           />
         )}
-        <div hidden={!activeRef.current && !selectedPath}>
+        <div
+          hidden={!activeRef.current && !selectedPath}
+          className={
+            [
+              form.fullWidth ? 'note-full-width' : '',
+              form.smallText ? 'note-small-text' : '',
+              form.font ? `note-font-${form.font}` : '',
+              form.locked ? 'note-locked' : '',
+            ]
+              .filter(Boolean)
+              .join(' ') || undefined
+          }
+        >
           {error && (
             <div className="cms-error">
               {error}
@@ -4533,6 +4564,7 @@ export function CmsApp() {
               aria-label="筆記標題"
               value={form.title}
               placeholder="未命名筆記"
+              readOnly={form.locked}
               onChange={(event) => updateForm('title', event.target.value)}
             />
           </div>
@@ -4555,6 +4587,64 @@ export function CmsApp() {
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
+            <fieldset className="cms-layout-settings">
+              <legend>版面</legend>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.fullWidth)}
+                  onChange={(event) =>
+                    updateForm('fullWidth', event.target.checked)
+                  }
+                />
+                全寬
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.smallText)}
+                  onChange={(event) =>
+                    updateForm('smallText', event.target.checked)
+                  }
+                />
+                小字
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.locked)}
+                  onChange={(event) =>
+                    updateForm('locked', event.target.checked)
+                  }
+                />
+                鎖定頁面
+              </label>
+              <div
+                className="cms-font-choice"
+                role="radiogroup"
+                aria-label="字型"
+              >
+                {(
+                  [
+                    ['', '預設', 'Ag'],
+                    ['serif', '襯線', 'Ag'],
+                    ['mono', '等寬', 'Ag'],
+                  ] as const
+                ).map(([value, label, sample]) => (
+                  <button
+                    key={value || 'default'}
+                    type="button"
+                    role="radio"
+                    aria-checked={(form.font ?? '') === value}
+                    className={value ? `note-font-${value}` : ''}
+                    onClick={() => updateForm('font', value)}
+                  >
+                    <span aria-hidden="true">{sample}</span>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
             <section className="cms-stats-bar" aria-label="Post stats">
               <strong>
                 私人工作版本
@@ -4794,6 +4884,17 @@ export function CmsApp() {
           >
             {selectedPost?.deletedAt && (
               <p>此頁面位於垃圾桶，還原後才能編輯。</p>
+            )}
+            {form.locked && !selectedPost?.deletedAt && (
+              <p className="cms-locked-notice" role="status">
+                此頁已鎖定，避免不小心修改。
+                <button
+                  type="button"
+                  onClick={() => updateForm('locked', false)}
+                >
+                  解除鎖定
+                </button>
+              </p>
             )}
             {draftNotice && dirty && (
               <p className="cms-draft-notice" role="status">
@@ -5429,7 +5530,7 @@ export function CmsApp() {
                       ref={textareaRef}
                       value={markdown}
                       format={selectedPath.endsWith('.md') ? 'md' : 'mdx'}
-                      readOnly={Boolean(selectedPost?.deletedAt)}
+                      readOnly={Boolean(selectedPost?.deletedAt || form.locked)}
                       onChange={updateMarkdown}
                       onSave={() => void savePost()}
                       pageLinks={sourcePageLinks}
