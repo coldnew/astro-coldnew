@@ -7,6 +7,7 @@ export type WorkspacePage = TreePage & {
   deletedAt: string;
   revision: string;
   icon?: string;
+  template?: boolean;
 };
 export type PageMove = {
   path: string;
@@ -245,6 +246,7 @@ export function PageTree({
               <FileText size={16} strokeWidth={1.5} aria-hidden="true" />
             )}
             <span>{page.title}</span>
+            {page.template && <small className="cms-tree-badge">範本</small>}
           </button>
           {onAddChild && !page.deletedAt && (
             <span className="cms-tree-actions">

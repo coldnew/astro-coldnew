@@ -142,3 +142,19 @@ test('multi-paragraph footnotes stay source', () => {
   expect(list[1].type).toBe('KnowledgeSource');
   expect(saveMdx(value, session)).toBe(source);
 });
+
+test('template placeholders are chips that round-trip', () => {
+  const source =
+    '# 會議 <TemplateValue name="date" />\n\n<TemplateValue name="time" />\n\n<TemplateValue name="bad" />\n';
+  const { value, session, list } = blocks(source);
+  expect(list.map((block) => block.type)).toEqual([
+    'HeadingOne',
+    'Paragraph',
+    'KnowledgeSource',
+  ]);
+  expect(saveMdx(value, session)).toBe(source);
+  leaves(list[0])[0].text = 'Meeting ';
+  expect(saveMdx(value, session)).toContain(
+    '# Meeting <TemplateValue name="date" />'
+  );
+});

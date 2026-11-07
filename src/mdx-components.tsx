@@ -23,6 +23,7 @@ import {
   TabsList,
   TabsTrigger,
 } from './components/Tabs';
+import { TemplateValue } from './components/TemplateValue';
 import { VideoEmbed } from './components/VideoEmbed';
 import { Wrapper } from './components/Wrapper';
 import { XPostCard } from './components/XPostCard';
@@ -74,6 +75,7 @@ const defaultMdxComponents: MDXComponents = {
   TableOfContents,
   Mark,
   Date: DateMention,
+  TemplateValue,
   Card,
   Cards,
   CodeBlockTabs,

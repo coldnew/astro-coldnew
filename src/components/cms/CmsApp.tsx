@@ -21,6 +21,12 @@ import {
   searchEmoji,
 } from '../../lib/emoji-search';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
+import {
+  instantiateTemplate,
+  TEMPLATE_VALUES,
+  type TemplateValueName,
+  templateTitle,
+} from '../../lib/templates';
 import { AiAssistant, aiTextToMdx } from './AiAssistant';
 import {
   AI_EDITABLE_TYPES,
@@ -106,6 +112,7 @@ import { QuickSwitcher } from './QuickSwitcher';
 import { breadcrumb, searchPages } from './quick-search';
 import { ServerSettings } from './ServerSettings';
 import type { SourceEditorHandle } from './source-editor';
+import { TemplateValue } from './TemplateValuePlugin';
 import {
   isMarkActive,
   linkInRange,
@@ -126,6 +133,7 @@ import '@yoopta/themes-shadcn/variables.css';
 import { BlockDndContext, FloatingToolbar, SortableBlock } from '@yoopta/ui';
 import {
   Bold as BoldIcon,
+  Braces,
   CalendarDays,
   CheckSquare,
   ChevronDown,
@@ -210,6 +218,8 @@ type PostSummary = {
   revision: string;
   position?: string;
   favorite?: boolean;
+  /** frontmatter `template: true`: a page others can start from. */
+  template?: boolean;
   icon?: string;
   cover?: string;
   modifiedAt: string;
@@ -271,6 +281,7 @@ type FormState = {
   smallText?: boolean;
   font?: '' | 'serif' | 'mono';
   locked?: boolean;
+  template?: boolean;
 };
 
 type Mode = 'visual' | 'markdown';
@@ -312,6 +323,7 @@ const PLUGINS = [
   ]),
   Link.extend({ elements: { link: { render: EditableLink } } }),
   DateMention,
+  TemplateValue,
   FootnoteReference,
   KnowledgeFootnote,
   CmsImage,
@@ -389,6 +401,15 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
     ...SNIPPET_ITEMS[id],
     keywords: [id.toLowerCase(), ...SNIPPET_ITEMS[id].keywords],
   })),
+  ...(Object.entries(TEMPLATE_VALUES) as [TemplateValueName, string][]).map(
+    ([name, label]) => ({
+      id: `TemplateValue:${name}`,
+      title: `範本欄位：${label}`,
+      description: '套用範本時自動填入',
+      keywords: ['template', '範本', name, label],
+      icon: <Braces aria-hidden="true" size={18} />,
+    })
+  ),
   {
     id: 'Footnote',
     title: '註腳',
@@ -604,6 +625,7 @@ function getFormState(post: PostDetail): FormState {
     smallText: data.smallText === true,
     font: data.font === 'serif' || data.font === 'mono' ? data.font : '',
     locked: data.locked === true,
+    template: data.template === true,
   };
 }
 
@@ -629,6 +651,7 @@ function buildFrontmatter(form: FormState) {
   if (form.smallText !== undefined) data.smallText = form.smallText || null;
   if (form.font !== undefined) data.font = form.font || null;
   if (form.locked !== undefined) data.locked = form.locked || null;
+  if (form.template !== undefined) data.template = form.template || null;
 
   const tags = splitList(form.tags);
   if (tags.length > 0) data.tags = tags;
@@ -2272,6 +2295,20 @@ export function CmsApp() {
         startSubPageRef.current(slashBlockRef.current);
         return;
       }
+      if (item.id.startsWith('TemplateValue:')) {
+        closeYooptaSlash();
+        insertAtSlashRef.current(
+          slashBlockRef.current,
+          editor.y.inline('template-value', {
+            props: {
+              nodeType: 'inlineVoid',
+              name: item.id.slice('TemplateValue:'.length),
+            },
+            children: [editor.y.text('')],
+          })
+        );
+        return;
+      }
       if (item.id === 'Footnote') {
         closeYooptaSlash();
         insertFootnoteRef.current(slashBlockRef.current);
@@ -2561,6 +2598,61 @@ export function CmsApp() {
       }),
     });
   };
+  /** Replaces the typed `/query` with an inline element. */
+  const insertAtSlash = (blockId: string | null, node: unknown) => {
+    if (!blockId) return;
+    const slate = editor.blockEditorsMap[blockId];
+    const caret = caretLeaf(blockId);
+    if (!slate || !caret) return;
+    const slash = caret.before.lastIndexOf('/');
+    SlateEditor.withoutNormalizing(slate, () => {
+      if (slash >= 0)
+        SlateTransforms.delete(slate, {
+          at: {
+            anchor: { path: caret.path, offset: slash },
+            focus: { path: caret.path, offset: caret.offset },
+          },
+        });
+      SlateTransforms.insertNodes(slate, [node as never, { text: '' }]);
+    });
+  };
+  /**
+   * Fills the current, still empty page from a template: body with its
+   * placeholders filled in, plus title, icon and tags where empty.
+   */
+  const applyTemplate = async (template: PostSummary) => {
+    try {
+      const { post } = await fetchJson<{ post: PostDetail }>(
+        `/api/workspace/page?path=${encodeURIComponent(template.path)}`
+      );
+      const now = new Date();
+      const body = instantiateTemplate(post.markdown, now);
+      const pattern = post.frontmatter.templateTitle;
+      setForm((current) => ({
+        ...current,
+        // The new-page placeholder title counts as empty.
+        title:
+          (current.title.trim() !== '未命名筆記' && current.title.trim()) ||
+          (typeof pattern === 'string'
+            ? templateTitle(pattern, now)
+            : current.title),
+        icon:
+          current.icon ||
+          (typeof post.frontmatter.icon === 'string'
+            ? post.frontmatter.icon
+            : ''),
+        tags: current.tags || joinList(post.frontmatter.tags),
+      }));
+      setMarkdown(body);
+      loadIntoEditor(body, selectedPath);
+      setDirty(true);
+      setStatus(`已套用範本「${template.title}」`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  const insertAtSlashRef = useRef(insertAtSlash);
+  insertAtSlashRef.current = insertAtSlash;
   const insertFootnoteRef = useRef(insertFootnote);
   insertFootnoteRef.current = insertFootnote;
 
@@ -4676,6 +4768,16 @@ export function CmsApp() {
               <label>
                 <input
                   type="checkbox"
+                  checked={Boolean(form.template)}
+                  onChange={(event) =>
+                    updateForm('template', event.target.checked)
+                  }
+                />
+                設為範本
+              </label>
+              <label>
+                <input
+                  type="checkbox"
                   checked={Boolean(form.locked)}
                   onChange={(event) =>
                     updateForm('locked', event.target.checked)
@@ -4948,6 +5050,41 @@ export function CmsApp() {
           >
             {selectedPost?.deletedAt && (
               <p>此頁面位於垃圾桶，還原後才能編輯。</p>
+            )}
+            {!form.template &&
+              !form.locked &&
+              !markdown.trim() &&
+              allPosts.some((page) => page.template && !page.deletedAt) && (
+                <div
+                  className="cms-template-picker"
+                  role="group"
+                  aria-label="從範本開始"
+                >
+                  <span>從範本開始：</span>
+                  {allPosts
+                    .filter((page) => page.template && !page.deletedAt)
+                    .map((page) => (
+                      <button
+                        key={page.id}
+                        type="button"
+                        onClick={() => void applyTemplate(page)}
+                      >
+                        {page.icon ? (
+                          <span aria-hidden="true">{page.icon}</span>
+                        ) : (
+                          <FileText size={14} aria-hidden="true" />
+                        )}
+                        {page.title || '未命名範本'}
+                      </button>
+                    ))}
+                </div>
+              )}
+            {form.template && (
+              <p className="cms-template-notice" role="status">
+                這是範本。空白頁面可以從它開始；
+                <code>{'<TemplateValue name="date" />'}</code>
+                等欄位（輸入「/範本」插入）會在套用時填入。
+              </p>
             )}
             {form.locked && !selectedPost?.deletedAt && (
               <p className="cms-locked-notice" role="status">

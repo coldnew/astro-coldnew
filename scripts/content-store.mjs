@@ -148,6 +148,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
           const summary = {
             ...post,
             favorite: data.favorite === true,
+            template: data.template === true,
             title: data.title || post.routeId,
             description: data.description || '',
             date: data.date ?? null,

@@ -13,6 +13,7 @@ import {
   readAlert,
 } from '../../lib/knowledge-syntax';
 import { isNoteColor } from '../../lib/note-colors';
+import { isTemplateValueName } from '../../lib/templates';
 import { escapeMdxEsm } from './ai-text';
 import { uniqueId } from './browser-utils';
 import {
@@ -101,7 +102,7 @@ function inline(
     ];
     if (mark)
       return inline(node.children, { ...marks, [mark]: true }, definitions);
-    const date = dateMention(node);
+    const date = dateMention(node) ?? templatePlaceholder(node);
     if (date) return [date];
     if (node.type === 'footnoteReference')
       return [
@@ -164,6 +165,27 @@ function dateMention(node: any): SlateElement | undefined {
     value: attribute.value,
   });
 }
+/** `<TemplateValue name="date" />` in a template page. */
+function templatePlaceholder(node: any): SlateElement | undefined {
+  if (
+    (node.type !== 'mdxJsxTextElement' && node.type !== 'mdxJsxFlowElement') ||
+    node.name !== 'TemplateValue' ||
+    node.children?.length ||
+    node.attributes?.length !== 1
+  )
+    return;
+  const [attribute] = node.attributes;
+  if (
+    attribute.type !== 'mdxJsxAttribute' ||
+    attribute.name !== 'name' ||
+    !isTemplateValueName(attribute.value)
+  )
+    return;
+  return element('template-value', [{ text: '' }], {
+    nodeType: 'inlineVoid',
+    name: attribute.value,
+  });
+}
 /**
  * `<u>…</u>` and `<Mark color="red" bg="yellow">…</Mark>` with known color
  * names only; anything else keeps the block as source.
@@ -218,6 +240,21 @@ function lineContent(nodes: any[]): PhrasingContent[] {
 }
 function phrasing(nodes: any[]): PhrasingContent[] {
   return nodes.flatMap((node): PhrasingContent[] => {
+    if (node.type === 'template-value')
+      return [
+        {
+          type: 'mdxJsxTextElement',
+          name: 'TemplateValue',
+          attributes: [
+            {
+              type: 'mdxJsxAttribute',
+              name: 'name',
+              value: String(node.props?.name ?? ''),
+            },
+          ],
+          children: [],
+        } as unknown as PhrasingContent,
+      ];
     if (node.type === 'footnote-ref')
       return [
         {
@@ -425,7 +462,9 @@ function project(
     };
   // A line holding only a date is parsed as a flow element; it is still text.
   const lone =
-    node.type === 'mdxJsxFlowElement' ? dateMention(node) : undefined;
+    node.type === 'mdxJsxFlowElement'
+      ? (dateMention(node) ?? templatePlaceholder(node))
+      : undefined;
   if (lone)
     return {
       type: 'Paragraph',

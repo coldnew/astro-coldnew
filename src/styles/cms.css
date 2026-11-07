@@ -2223,3 +2223,12 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .note-footnote { display: flex; gap: 6px; padding: 2px 0; color: var(--cms-text-muted); font-size: 14px; line-height: 1.6; }
 .note-footnote-label { flex: 0 0 auto; min-width: 1.6em; color: var(--cms-text-faint); user-select: none; }
 .note-footnote-text { flex: 1; min-width: 0; }
+
+/* Templates: placeholder chips, the notice on template pages and the picker on empty pages. */
+.note-template-value { padding: 0 4px; border-radius: 4px; background: var(--cms-surface-muted); color: var(--cms-accent); font-size: .92em; }
+.cms-template-notice { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--cms-accent); border-radius: 4px; background: var(--cms-surface-muted); color: var(--cms-text-muted); font-size: 13px; }
+.cms-template-notice code { font-size: 12px; }
+.cms-template-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; color: var(--cms-text-faint); font-size: 13px; }
+.cms-template-picker button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--cms-border); border-radius: 6px; background: var(--cms-bg); color: var(--cms-text); font: inherit; cursor: pointer; }
+.cms-template-picker button:hover { background: var(--cms-hover); }
+.cms-tree-badge { margin-left: auto; padding: 0 5px; border-radius: 4px; background: var(--cms-surface-muted); color: var(--cms-text-faint); font-size: 10px; }
