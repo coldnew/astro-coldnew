@@ -67,8 +67,10 @@ server.listen(port, host, () =>
   )
 );
 for (const signal of ['SIGINT', 'SIGTERM'] as const)
-  process.on(signal, () =>
+  process.on(signal, () => {
+    // Event streams never end on their own; close them so the server can.
+    api.closeEvents();
     server.close(() => {
       void api.close().finally(() => process.exit(0));
-    })
-  );
+    });
+  });

@@ -19,6 +19,7 @@ import { createPublicationStore, pageLinks } from './publication-store.mjs';
 import { createTwitterService } from './twitter-service.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
 import { createWorkspaceRegistry } from './workspace-registry.mjs';
+import { createWorkspaceWatcher } from './workspace-watcher.mjs';
 
 /**
  * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string> }} options
@@ -202,6 +203,16 @@ export function createWorkspaceApi({
   // AI chats are private MDX files next to pages/, never part of the blog.
   const chats = createChatStore(path.join(path.dirname(BLOG_DIR), 'chats'));
   const agent = createChatAgent({ complete: ai.complete, notes: store, chats });
+  // Edits from Git, other editors or other tabs reach open windows over SSE.
+  const watcher = createWorkspaceWatcher(path.dirname(BLOG_DIR), {
+    pages: path.basename(BLOG_DIR),
+  });
+  const streams = new Set();
+  const closeEvents = () => {
+    for (const stream of streams) stream.end();
+    streams.clear();
+    watcher.close();
+  };
   const finance = createFinanceApi(path.dirname(BLOG_DIR), store, workspaces);
   const publications = createPublicationStore(publicationsRoot, {
     notesRoot: BLOG_DIR,
@@ -656,6 +667,26 @@ export function createWorkspaceApi({
         return;
       }
 
+      if (url.pathname === '/api/cms/events' && req.method === 'GET') {
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-store',
+          Connection: 'keep-alive',
+          'X-Accel-Buffering': 'no',
+        });
+        res.write('retry: 3000\n\n');
+        const unsubscribe = watcher.subscribe((changes) =>
+          res.write(`event: change\ndata: ${JSON.stringify(changes)}\n\n`)
+        );
+        const ping = setInterval(() => res.write(': ping\n\n'), 25000);
+        streams.add(res);
+        res.on('close', () => {
+          clearInterval(ping);
+          unsubscribe();
+          streams.delete(res);
+        });
+        return;
+      }
       if (url.pathname === '/api/cms/chats' && req.method === 'GET') {
         res.setHeader('Cache-Control', 'no-store');
         sendJson(res, 200, { chats: await chats.list() });
@@ -839,7 +870,11 @@ export function createWorkspaceApi({
     publications,
     workspaces,
     finance,
-    close: () => finance.close(),
+    closeEvents,
+    close: () => {
+      closeEvents();
+      return finance.close();
+    },
     html: getCmsHtml,
   };
 }
