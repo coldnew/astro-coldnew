@@ -2,6 +2,7 @@ import matter from 'gray-matter';
 import { expect, test } from 'vitest';
 import {
   applyView,
+  chartBars,
   coerce,
   groupRows,
   type Row,
@@ -220,4 +221,18 @@ test('renaming a key keeps the others and their order', () => {
   expect(
     Object.keys(renameKey({ a: 1, b: 2, c: 3 }, 'b', 'x') as object)
   ).toEqual(['a', 'x', 'c']);
+});
+
+test('chart bars count rows or sum a number per group', () => {
+  expect(chartBars(rows, schema, '狀態')).toEqual([
+    { label: '想讀', value: 0 },
+    { label: '閱讀中', value: 1 },
+    { label: '讀完', value: 1 },
+    { label: '', value: 1 },
+  ]);
+  expect(chartBars(rows, schema, '標籤', '評分')).toEqual([
+    { label: '技術', value: 8 },
+    { label: '小說', value: 3 },
+    { label: '', value: 0 },
+  ]);
 });

@@ -16,8 +16,10 @@ import {
 import {
   BoardView,
   CalendarView,
+  ChartView,
   GalleryView,
   ListView,
+  TimelineView,
 } from './DatabaseLayouts';
 
 export type DatabaseRow = Row & {
@@ -545,7 +547,64 @@ function ViewSettings({
         <option value="list">清單</option>
         <option value="gallery">圖庫</option>
         <option value="calendar">日曆</option>
+        <option value="timeline">時間軸</option>
+        <option value="chart">圖表</option>
       </select>
+      {view.type === 'timeline' && (
+        <>
+          <select
+            aria-label="開始日期"
+            value={view.date ?? ''}
+            onChange={(event) =>
+              onChange({ ...view, date: event.target.value })
+            }
+          >
+            {schema.properties
+              .filter((property) => property.type === 'date')
+              .map((property) => (
+                <option key={property.name}>{property.name}</option>
+              ))}
+          </select>
+          <select
+            aria-label="結束日期"
+            value={view.end ?? ''}
+            onChange={(event) => {
+              const next = { ...view };
+              if (event.target.value) next.end = event.target.value;
+              else delete next.end;
+              onChange(next);
+            }}
+          >
+            <option value="">（單日）</option>
+            {schema.properties
+              .filter((property) => property.type === 'date')
+              .map((property) => (
+                <option key={property.name}>{property.name}</option>
+              ))}
+          </select>
+        </>
+      )}
+      {view.type === 'chart' && (
+        <select
+          aria-label="圖表數值"
+          value={view.sum ?? ''}
+          onChange={(event) => {
+            const next = { ...view };
+            if (event.target.value) next.sum = event.target.value;
+            else delete next.sum;
+            onChange(next);
+          }}
+        >
+          <option value="">筆數</option>
+          {schema.properties
+            .filter((property) => property.type === 'number')
+            .map((property) => (
+              <option key={property.name} value={property.name}>
+                加總 {property.name}
+              </option>
+            ))}
+        </select>
+      )}
       {view.type === 'calendar' && (
         <select
           aria-label="日曆依據"
@@ -578,7 +637,11 @@ function ViewSettings({
         aria-expanded={open === 'group'}
         onClick={() => toggle('group')}
       >
-        {view.type === 'board' ? '欄位依據' : '分組'}
+        {view.type === 'board'
+          ? '欄位依據'
+          : view.type === 'chart'
+            ? '圖表分組'
+            : '分組'}
         {view.groupBy ? `：${view.groupBy}` : ''}
       </button>
       {open === 'filter' && (
@@ -936,6 +999,10 @@ export function DatabaseView({
         />
       ) : view.type === 'calendar' ? (
         <CalendarView {...layout} />
+      ) : view.type === 'timeline' ? (
+        <TimelineView {...layout} />
+      ) : view.type === 'chart' ? (
+        <ChartView {...layout} />
       ) : groups ? (
         groups
           .filter((group) => group.key || group.rows.length)

@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { type DragEvent, useState } from 'react';
 import {
+  chartBars,
   display,
   groupRows,
   type Property,
@@ -344,5 +345,163 @@ export function CalendarView({
         </p>
       )}
     </div>
+  );
+}
+
+const DAY_MS = 86400000;
+const toDate = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+const addDays = (day: string, count: number) => {
+  const date = toDate(day);
+  date.setDate(date.getDate() + count);
+  return dayString(date);
+};
+const daysBetween = (a: string, b: string) =>
+  Math.round((toDate(b).getTime() - toDate(a).getTime()) / DAY_MS);
+
+/** Rows as bars from their start date to their end date (or one day). */
+export function TimelineView({ schema, view, rows, onOpenRow }: Props) {
+  const start =
+    schema.properties.find((p) => p.name === view.date && p.type === 'date') ??
+    schema.properties.find((p) => p.type === 'date');
+  const end = schema.properties.find(
+    (p) => p.name === view.end && p.type === 'date' && p.name !== start?.name
+  );
+  const today = dayString(new Date());
+  // Six weeks from the Sunday a week before today.
+  const [from, setFrom] = useState(() =>
+    addDays(today, -toDate(today).getDay() - 7)
+  );
+  if (!start) return <p className="cms-db-hint">時間軸需要一個日期屬性。</p>;
+  const days = 42;
+  const dated = rows.filter(
+    (row) => typeof row.values[start.name] === 'string'
+  );
+  const undated = rows.length - dated.length;
+  return (
+    <div className="cms-db-timeline">
+      <div className="cms-db-calendar-head">
+        <button
+          type="button"
+          aria-label="往前"
+          onClick={() => setFrom(addDays(from, -28))}
+        >
+          <ChevronLeft size={16} aria-hidden="true" />
+        </button>
+        <strong>
+          {from} – {addDays(from, days - 1)}
+        </strong>
+        <button
+          type="button"
+          aria-label="往後"
+          onClick={() => setFrom(addDays(from, 28))}
+        >
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setFrom(addDays(today, -toDate(today).getDay() - 7))}
+        >
+          今天
+        </button>
+      </div>
+      <div
+        className="cms-db-timeline-grid"
+        style={{ ['--days' as string]: days }}
+      >
+        <div className="cms-db-timeline-scale" aria-hidden="true">
+          {Array.from({ length: days }, (_, index) => {
+            const day = addDays(from, index);
+            return (
+              <span key={day} className={day === today ? 'today' : ''}>
+                {Number(day.slice(8)) === 1 || index === 0
+                  ? `${Number(day.slice(5, 7))}/`
+                  : ''}
+                {Number(day.slice(8))}
+              </span>
+            );
+          })}
+        </div>
+        {dated.map((row) => {
+          const first = String(row.values[start.name]);
+          const lastValue = end ? row.values[end.name] : null;
+          const last =
+            typeof lastValue === 'string' && lastValue >= first
+              ? lastValue
+              : first;
+          const offset = daysBetween(from, first);
+          const length = daysBetween(first, last) + 1;
+          const left = Math.max(offset, 0);
+          const right = Math.min(offset + length, days);
+          return (
+            <div key={row.id} className="cms-db-timeline-row">
+              {right > left ? (
+                <button
+                  type="button"
+                  className="cms-db-bar-item"
+                  style={{ gridColumn: `${left + 1} / ${right + 1}` }}
+                  title={`${first}${last !== first ? ` – ${last}` : ''}`}
+                  onClick={() => onOpenRow(row)}
+                >
+                  {row.title || '未命名'}
+                </button>
+              ) : (
+                <span
+                  className="cms-db-out"
+                  style={{
+                    gridColumn: offset < 0 ? '1 / 2' : `${days} / ${days + 1}`,
+                  }}
+                >
+                  {offset < 0 ? '←' : '→'} {row.title}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {undated > 0 && (
+        <p className="cms-db-hint">
+          {undated} 筆沒有{start.name}。
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Bars per value of the grouping property: row counts or a number's sum. */
+export function ChartView({ schema, view, rows }: Props) {
+  const group =
+    schema.properties.find((p) => p.name === view.groupBy) ??
+    schema.properties.find((p) =>
+      ['status', 'select', 'multi_select'].includes(p.type)
+    );
+  if (!group) return <p className="cms-db-hint">圖表需要一個分組屬性。</p>;
+  const sum = schema.properties.find(
+    (p) => p.name === view.sum && p.type === 'number'
+  );
+  const bars = chartBars(rows as never, schema, group.name, sum?.name);
+  const max = Math.max(1, ...bars.map((bar) => bar.value));
+  return (
+    <figure
+      className="cms-db-chart"
+      aria-label={`依${group.name}${sum ? `加總${sum.name}` : '的筆數'}`}
+    >
+      <figcaption>
+        依「{group.name}」{sum ? `加總「${sum.name}」` : '計算筆數'}
+      </figcaption>
+      {bars.map((bar) => (
+        <div key={bar.label || 'none'} className="cms-db-chart-row">
+          <span>{bar.label || `沒有${group.name}`}</span>
+          <span className="cms-db-chart-track">
+            <span style={{ width: `${(bar.value / max) * 100}%` }} />
+          </span>
+          <output>
+            {Number.isInteger(bar.value) ? bar.value : bar.value.toFixed(2)}
+          </output>
+        </div>
+      ))}
+    </figure>
   );
 }

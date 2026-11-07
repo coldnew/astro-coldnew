@@ -25,7 +25,14 @@ export type Property = {
   /** Related database (page ID) for relation. */
   database?: string;
 };
-export type ViewType = 'table' | 'board' | 'calendar' | 'list' | 'gallery';
+export type ViewType =
+  | 'table'
+  | 'board'
+  | 'calendar'
+  | 'list'
+  | 'gallery'
+  | 'timeline'
+  | 'chart';
 export type Filter = {
   property: string;
   op:
@@ -49,6 +56,10 @@ export type View = {
   match?: 'all' | 'any';
   groupBy?: string;
   date?: string;
+  /** Timeline: the property where a row's span ends (optional). */
+  end?: string;
+  /** Chart: bars per value of `groupBy`, counting rows or summing `sum`. */
+  sum?: string;
   hidden?: string[];
 };
 export type Schema = { properties: Property[]; views: View[] };
@@ -95,7 +106,15 @@ export function readSchema(raw: unknown): Schema | null {
     const view = item as View;
     if (
       typeof view.name !== 'string' ||
-      !['table', 'board', 'calendar', 'list', 'gallery'].includes(view.type)
+      ![
+        'table',
+        'board',
+        'calendar',
+        'list',
+        'gallery',
+        'timeline',
+        'chart',
+      ].includes(view.type)
     )
       continue;
     views.push(view);
@@ -295,4 +314,24 @@ export function renameKey(raw: unknown, from: string, to: string) {
       value,
     ])
   );
+}
+
+/** Chart bars: one per group of `groupBy`, counting rows or summing `sum`. */
+export function chartBars(
+  rows: Row[],
+  schema: Schema,
+  groupBy: string,
+  sum?: string
+) {
+  return groupRows(rows, schema, groupBy)
+    .filter((group) => group.key || group.rows.length)
+    .map((group) => ({
+      label: group.key,
+      value: sum
+        ? group.rows.reduce((total, row) => {
+            const value = row.values[sum];
+            return total + (typeof value === 'number' ? value : 0);
+          }, 0)
+        : group.rows.length,
+    }));
 }
