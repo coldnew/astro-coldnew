@@ -75,6 +75,43 @@ export function createFinanceApi(root, notes, workspaces) {
         return { budget: finance.setBudget(workspace, payload) };
       if (method === 'POST' && route === '/budgets/delete')
         return finance.deleteBudget(workspace, payload.id);
+      if (
+        method === 'POST' &&
+        (route === '/import/preview' || route === '/import/commit')
+      ) {
+        const { buildImportRows, guessMapping, parseCsvText } = await import(
+          './finance-import.mjs'
+        );
+        const records = parseCsvText(payload.csv);
+        if (records.length < 2)
+          throw new ContentError('檔案沒有資料列（第一列需要是欄位名稱）', 400);
+        if (records.length > 5001)
+          throw new ContentError('一次最多匯入 5000 列', 400);
+        const [header, ...body] = records;
+        const mapping = payload.mapping ?? guessMapping(header);
+        const rows = buildImportRows(body, mapping, {
+          dateFormat: payload.dateFormat || 'auto',
+          sign: payload.sign || 'income-positive',
+        });
+        if (route === '/import/commit')
+          return finance.commitImport(workspace, {
+            accountId: payload.accountId,
+            rows,
+            fileName: payload.fileName ?? '',
+          });
+        return {
+          header,
+          mapping,
+          rows: finance.previewImport(workspace, {
+            accountId: payload.accountId,
+            rows,
+          }),
+        };
+      }
+      if (method === 'GET' && route === '/imports')
+        return { imports: finance.importList(workspace) };
+      if (method === 'POST' && route === '/imports/undo')
+        return finance.undoImport(workspace, payload.id);
       if (method === 'GET' && route === '/reconcile')
         return finance.reconcileSummary(
           workspace,

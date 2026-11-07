@@ -15,8 +15,9 @@ export const FINANCE_SOURCE_FORMAT = 'notes-finance';
  * v5: more currencies, base currency, exchange rates, cross-currency transfers.
  * v6: investments (trades, prices) and the `trade` transaction kind.
  * v7: account reconciliations against statements.
+ * v8: statement imports (each batch and the transactions it created).
  */
-export const FINANCE_SOURCE_VERSION = 7;
+export const FINANCE_SOURCE_VERSION = 8;
 export const TRADE_KINDS = ['buy', 'sell', 'dividend', 'split'];
 export const SCHEDULE_FREQUENCIES = ['day', 'week', 'month', 'year'];
 export const ACCOUNT_TYPES = [
@@ -147,6 +148,16 @@ const tables = {
     ['id', 'workspace', 'accountId', 'date', 'balance', 'createdAt'],
     'id',
   ],
+  imports: [
+    'imports',
+    ['id', 'workspace', 'accountId', 'fileName', 'createdAt'],
+    'id',
+  ],
+  importRows: [
+    'import_rows',
+    ['importId', 'transactionId'],
+    'importId,transactionId',
+  ],
   rates: [
     'rates',
     ['workspace', 'base', 'currency', 'date', 'rate', 'source'],
@@ -226,6 +237,9 @@ export function upgradeFinanceSource(input) {
   // v6 → v7: no reconciliations yet.
   if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 6)
     data = { ...data, version: 7, reconciliations: [] };
+  // v7 → v8: no imports yet.
+  if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 7)
+    data = { ...data, version: 8, imports: [], importRows: [] };
   return data;
 }
 function upgradeFromV1(data) {
@@ -662,6 +676,33 @@ export function validateFinanceSource(input) {
       fail('對帳紀錄無效／重複');
     seen.add(row.id);
   }
+  const imports = new Map();
+  for (const row of data.imports) {
+    const account = accounts.get(row.accountId);
+    if (
+      !uuid(row.id) ||
+      !account ||
+      account.workspace !== row.workspace ||
+      !isText(row.fileName, 200) ||
+      !instant(row.createdAt) ||
+      imports.has(row.id)
+    )
+      fail('匯入紀錄無效／重複');
+    imports.set(row.id, row);
+  }
+  seen.clear();
+  for (const row of data.importRows) {
+    const batch = imports.get(row.importId);
+    const tx = transactions.get(row.transactionId);
+    if (
+      !batch ||
+      !tx ||
+      tx.workspace !== batch.workspace ||
+      seen.has(row.transactionId)
+    )
+      fail('匯入明細無效／重複');
+    seen.add(row.transactionId);
+  }
   seen.clear();
   for (const row of data.watchlist) {
     const key = JSON.stringify([row.workspace, row.symbol]);
@@ -713,6 +754,8 @@ export function dumpFinanceSource(db) {
 export function importFinanceSource(db, value) {
   value = validateFinanceSource(value);
   for (const table of [
+    'import_rows',
+    'imports',
     'reconciliations',
     'prices',
     'trades',
