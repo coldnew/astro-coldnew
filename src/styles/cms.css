@@ -2305,3 +2305,48 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-shortcut-groups dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 13px; }
 .cms-shortcut-groups dd { margin: 0; color: var(--cms-text-soft); text-align: right; }
 .cms-shortcut-groups kbd { padding: 1px 6px; border: 1px solid var(--cms-border-strong); border-radius: 4px; background: var(--cms-surface-muted); font-family: inherit; font-size: 12px; white-space: nowrap; }
+
+/* Databases: views over child pages, values in frontmatter. */
+.cms-db { margin: 0 0 24px; }
+.cms-db-views { display: flex; gap: 2px; margin-bottom: 8px; border-bottom: 1px solid var(--cms-border); }
+.cms-db-views button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--cms-text-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.cms-db-views button[aria-selected="true"] { border-bottom-color: var(--cms-text); color: var(--cms-text); }
+.cms-db-table-wrap { overflow-x: auto; }
+.cms-db-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.cms-db-table :is(th, td) { position: relative; min-width: 120px; padding: 0; border: 1px solid var(--cms-border); text-align: left; vertical-align: middle; }
+.cms-db-table thead th { color: var(--cms-text-muted); font-weight: 500; }
+.cms-db-table .cms-db-title-col { min-width: 220px; }
+.cms-db-table .cms-db-add-col { min-width: 40px; width: 40px; }
+.cms-db-table :is(th, td):first-child { border-left: 0; }
+.cms-db-table :is(th, td):last-child { border-right: 0; }
+.cms-db-header, .cms-db-add-col > button { width: 100%; padding: 7px 8px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cms-db-header:hover, .cms-db-add-col > button:hover { background: var(--cms-hover); }
+.cms-db-table td input:not([type="checkbox"]), .cms-db-table th[scope="row"] input, .cms-row-properties input:not([type="checkbox"]) { width: 100%; box-sizing: border-box; padding: 7px 8px; border: 0; background: transparent; color: var(--cms-text); font: inherit; }
+.cms-db-table td input:focus, .cms-db-table th input:focus, .cms-row-properties input:focus { outline: 2px solid var(--cms-c-2383e259); outline-offset: -2px; background: var(--cms-bg); }
+.cms-db-table td input[type="checkbox"] { margin: 8px; }
+.cms-db-title-cell { display: flex; align-items: center; }
+.cms-db-title-cell input { flex: 1; font-weight: 500; }
+.cms-db-open { display: none; align-items: center; gap: 2px; margin-right: 4px; padding: 2px 6px; border: 1px solid var(--cms-border); border-radius: 4px; background: var(--cms-bg); color: var(--cms-text-muted); font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; }
+.cms-db-table tr:hover .cms-db-open, .cms-db-open:focus-visible { display: inline-flex; }
+@media (hover: none) { .cms-db-open { display: inline-flex; } }
+.cms-db-choice.filled { font-weight: 500; color: var(--cms-text); }
+.cms-db-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 6px; }
+.cms-db-tags input { flex: 1; min-width: 60px; padding: 4px 2px !important; }
+.cms-db-tag { display: inline-flex; align-items: center; gap: 2px; padding: 1px 6px; border-radius: 4px; background: var(--note-blue-bg); color: var(--cms-text); font-size: 12px; }
+.cms-db-tag button { display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: var(--cms-text-muted); cursor: pointer; }
+.cms-db-menu { position: absolute; z-index: 30; top: 100%; left: 0; display: grid; gap: 6px; min-width: 200px; padding: 8px; border: 1px solid var(--cms-border); border-radius: 8px; background: var(--cms-bg); box-shadow: 0 8px 24px var(--cms-c-00000022); }
+.cms-db-add-col .cms-db-menu { left: auto; right: 0; }
+.cms-db-menu :is(input, select) { padding: 5px 8px; border: 1px solid var(--cms-border-strong); border-radius: 5px; background: var(--cms-bg); color: var(--cms-text); font: inherit; font-size: 13px; }
+.cms-db-menu button { padding: 5px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--cms-text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.cms-db-menu button:hover { background: var(--cms-hover); }
+.cms-db-menu button.danger { color: var(--cms-danger); }
+.cms-db-new-row, .cms-db-show-hidden { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--cms-text-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.cms-db-new-row:hover, .cms-db-show-hidden:hover { background: var(--cms-hover); }
+.cms-db-count { margin-left: 8px; color: var(--cms-text-faint); font-size: 12px; }
+.cms-row-properties { margin: 0 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--cms-border); }
+.cms-row-properties dl { margin: 0; }
+.cms-row-properties dl > div { display: grid; grid-template-columns: 140px 1fr; align-items: center; min-height: 34px; }
+.cms-row-properties dt { color: var(--cms-text-muted); font-size: 14px; }
+.cms-row-properties dd { margin: 0; border-radius: 4px; }
+.cms-row-properties dd:hover { background: var(--cms-hover); }
+.cms-row-source { margin: 6px 0 0; color: var(--cms-text-faint); font-size: 12px; }

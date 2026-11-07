@@ -43,6 +43,7 @@ import { ChatView } from './ChatView';
 import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
 import { BackgroundMark, ColorMark } from './color-marks';
 import { COMPONENTS, componentByBlock } from './component-registry';
+import { DatabaseView, RowProperties } from './DatabaseView';
 import { DateMention } from './DateMentionPlugin';
 import { DocumentOutline } from './DocumentOutline';
 import { EditableLink, PAGE_LINK_EVENT } from './EditableLink';
@@ -421,6 +422,13 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
       icon: <Braces aria-hidden="true" size={18} />,
     })
   ),
+  {
+    id: 'Database',
+    title: '資料庫',
+    description: '在此頁下建立表格資料庫，並在這裡插入連結',
+    keywords: ['database', 'table', 'db', '表格', '資料庫'],
+    icon: <Table2 aria-hidden="true" size={18} />,
+  },
   {
     id: 'Footnote',
     title: '註腳',
@@ -2379,6 +2387,11 @@ export function CmsApp() {
         );
         return;
       }
+      if (item.id === 'Database') {
+        closeYooptaSlash();
+        void createDatabaseRef.current(slashBlockRef.current);
+        return;
+      }
       if (item.id === 'Footnote') {
         closeYooptaSlash();
         insertFootnoteRef.current(slashBlockRef.current);
@@ -2791,6 +2804,42 @@ export function CmsApp() {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
+  /**
+   * A new database page. From `/資料庫` it is a child of this page and a
+   * link replaces the command; from ⌘K it opens at the workspace root.
+   */
+  const createDatabase = async (slashBlock: string | null) => {
+    try {
+      const { post } = await fetchJson<{ post: PostDetail }>(
+        '/api/workspace/database',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            workspaceId,
+            title: '未命名資料庫',
+            ...(slashBlock && selectedPost
+              ? { parentId: selectedPost.id }
+              : {}),
+          }),
+        }
+      );
+      await loadPosts();
+      if (slashBlock)
+        insertAtSlash(
+          slashBlock,
+          editor.y.inline('link', {
+            props: { url: `page:${post.id}` },
+            children: [editor.y.text('未命名資料庫')],
+          })
+        );
+      else await selectPost(post.path);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  const createDatabaseRef = useRef(createDatabase);
+  createDatabaseRef.current = createDatabase;
   const insertAtSlashRef = useRef(insertAtSlash);
   insertAtSlashRef.current = insertAtSlash;
   const insertFootnoteRef = useRef(insertFootnote);
@@ -2976,6 +3025,12 @@ export function CmsApp() {
       label: '開啟待辦',
       keywords: ['tasks', 'todo'],
       run: () => openTasks(),
+    },
+    {
+      id: 'database',
+      label: '新增資料庫',
+      keywords: ['database', 'table', '表格'],
+      run: () => void createDatabase(null),
     },
     ...(pageOpen
       ? [
@@ -5534,6 +5589,32 @@ export function CmsApp() {
                 </button>
               </div>
             )}
+            {selectedPost?.frontmatter?.database ? (
+              <DatabaseView
+                databaseId={selectedPost.id}
+                version={allPosts}
+                onOpenRow={(row) => void selectPost(row.path)}
+              />
+            ) : null}
+            {(() => {
+              const parent = selectedPost?.parentId
+                ? allPosts.find((page) => page.id === selectedPost.parentId)
+                : undefined;
+              return parent?.frontmatter?.database && selectedPost ? (
+                <RowProperties
+                  databaseId={parent.id}
+                  pageId={selectedPost.id}
+                  version={allPosts}
+                  revision={() => revisionRef.current}
+                  beforeWrite={async () => {
+                    if (dirty) await saveRef.current();
+                  }}
+                  onSaved={(next) => {
+                    revisionRef.current = next;
+                  }}
+                />
+              ) : null;
+            })()}
             <section className="cms-editor-panel">
               <div className="cms-editor-header" hidden={mode !== 'markdown'}>
                 <div className="cms-editor-tools" hidden={mode !== 'markdown'}>
