@@ -161,6 +161,8 @@ export function BlogNavigation({
             <h2>探索</h2>
             {[
               ['最新文章', '/'],
+              ['文章分類', '/categories/'],
+              ['文章標籤', '/tags/'],
               ['文章歸檔', '/archives/'],
               ['主題', '/topics/'],
               ['系列文章', '/series/'],
@@ -244,6 +246,8 @@ export function BlogNavigation({
         }}
         links={[
           ['最新文章', '/'],
+          ['文章分類', '/categories/'],
+          ['文章標籤', '/tags/'],
           ['文章歸檔', '/archives/'],
           ['主題', '/topics/'],
           ['系列文章', '/series/'],

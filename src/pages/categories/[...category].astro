@@ -2,6 +2,7 @@
 import FormattedDate from '../../components/FormattedDate.astro';
 import { SITE_TITLE } from '../../consts';
 import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
+import { getSeries } from '../../lib/blog-navigation';
 import { categoryTerms } from '../../lib/blog-taxonomy.mjs';
 import { getPublicPosts } from '../../lib/public-posts';
 
@@ -36,6 +37,12 @@ const posts = (await getPublicPosts())
     const bTime = b.data.date ? new Date(b.data.date).getTime() : 0;
     return bTime - aTime;
   });
+const categoryIds = new Set(posts.map((post) => post.id));
+const relatedSeries = getSeries(await getPublicPosts()).filter(
+  (group) =>
+    group.articles.length > 1 &&
+    group.articles.every((post) => categoryIds.has(post.id))
+);
 ---
 
 <SimpleBlogLayout
@@ -50,6 +57,11 @@ const posts = (await getPublicPosts())
       <h2 class="text-2xl font-bold mt-4 mb-2">{category}</h2>
       <p class="text-gray-600">共 {posts.length} 篇文章</p>
     </div>
+
+    {relatedSeries.length > 0 && <nav aria-label="分類系列" class="mb-8 rounded-lg border border-gray-200 p-4">
+      <h2 class="font-semibold mb-2">按順序閱讀</h2>
+      {relatedSeries.map(group => <p><a class="underline underline-offset-4" href={group.url}>{group.title}（{group.articles.length} 篇）→</a></p>)}
+    </nav>}
 
     {posts.length > 0 ? (
       <div class="space-y-8">

@@ -5,6 +5,8 @@ import { requestBlogSearch } from './BlogNavigation';
 export function BlogHeader({ pathname }: { pathname: string }) {
   const items = [
     ['首頁', '/'],
+    ['分類', '/categories/'],
+    ['系列', '/series/'],
     ['主題', '/topics/'],
     ['歸檔', '/archives/'],
     ['標籤', '/tags/'],
@@ -21,6 +23,21 @@ export function BlogHeader({ pathname }: { pathname: string }) {
           <Search size={18} aria-hidden="true" />
         </button>
       </header>
+      <nav className="blog-mobile-explore" aria-label="文章導覽">
+        {items
+          .filter(([, href]) =>
+            ['/categories/', '/series/', '/archives/', '/tags/'].includes(href)
+          )
+          .map(([label, href]) => (
+            <a
+              key={href}
+              href={href}
+              aria-current={pathname.startsWith(href) ? 'page' : undefined}
+            >
+              {label}
+            </a>
+          ))}
+      </nav>
       <header className="hidden bg-fd-background lg:block blog-classic-header">
         <div className="mx-auto max-w-[800px] px-5 pb-8 pt-10">
           <div className="flex items-start justify-between gap-8">
@@ -46,7 +63,12 @@ export function BlogHeader({ pathname }: { pathname: string }) {
                 <a
                   key={href}
                   href={href}
-                  aria-current={pathname === href ? 'page' : undefined}
+                  aria-current={
+                    pathname === href ||
+                    (href !== '/' && pathname.startsWith(href))
+                      ? 'page'
+                      : undefined
+                  }
                   className="border-b border-transparent py-1 hover:border-fd-foreground"
                 >
                   {label}
