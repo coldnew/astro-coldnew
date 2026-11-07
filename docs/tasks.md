@@ -769,7 +769,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ### 階段 0：基礎
 - [x] 197 監看 pages／chats／workspaces.json，以 SSE 推送；列表自動更新，開啟中且未修改的頁面自動重載，有未儲存修改時進入衝突流程。
 - [x] 198 伺服器端衍生索引（頁面、屬性、連結、標題錨點、待辦、日期提及），增量更新、可重建；提供查詢 API。
-- [ ] 199 元件 registry：比對規則、props schema、編輯器、序列化、Blog 渲染、`/` 選單、AI 說明、附件擷取；先用 Callout 試行。
+- [x] 199 元件 registry：比對規則、props schema、編輯器、序列化、Blog 渲染、`/` 選單、AI 說明、附件擷取；先用 Callout 試行。
 - [ ] 200 cms.css 改為主題 tokens，支援深色模式（跟隨系統／手動），截圖驗收所有主要畫面。
 
 ### 階段 1：寫作手感
@@ -806,7 +806,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] 225 書籤卡 `<Bookmark>`：伺服器抓 Open Graph，圖片內容雜湊存本機。
 - [ ] 226 檔案／PDF／音訊區塊與任意檔案拖放上傳，發布擷取附件。
 - [ ] 227 多欄 `<Columns><Column>`：拖到旁邊建立，手機堆疊。
-- [ ] 228 `<TableOfContents />` 與標題連結 `page:ID#slug`。
+- [ ] 228 `<TableOfContents />`（已於 199 完成）與標題連結 `page:ID#slug`。
 - [ ] 229 數學：先稽核 85 個含 `$` 的 MDX，決定 remark-math 或 ```math／`<Math>`；Blog KaTeX 靜態輸出。
 - [ ] 230 `<Embed url>` 白名單 provider，點擊才載入。
 - [ ] 231 區塊引用 `<Include page heading />`：唯讀嵌入、循環偵測、發布時展開。
@@ -857,3 +857,4 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] C1 恢復桌面／手機主導覽與抽屜的分類／系列入口，避免分類只能從文章內找到。
 - [ ] C2 分類頁連結到已明確設定的系列（包含 Android Things 三篇），保留分類與系列的差異、不自動公開草稿。
 - [ ] C3 驗證 Android Things 分類、系列順序、跨篇導覽及 RWD，更新 4325 預覽並 commit。
+- 199：`component-registry.ts` 是自閉合 MDX 元件的單一清單：JSX 名稱、Yoopta 區塊／元素、props schema（string／url／number／boolean、預設值、必填）、`/` 選單文字、原始碼 snippet、發布附件。只讀取字面值 props；未知 props、運算式、展開、重複屬性、子內容或格式不符時一律交給既有的原始碼區塊保存。MDX adapter 依 registry 建立區塊，未修改時逐字寫回原始碼（含原本的空白），修改後以 schema 順序寫成標準形式並省略預設值、屬性做 HTML entity 跳脫。編輯器以 `ComponentBlocks.tsx` 的通用外掛產生區塊；`/` 選單、原始碼補全與片段、原子區塊刪除清單都從 registry 取得；Blog 與私人預覽以 `remark-registry-components` 在建置時補資料（不改原始碼）。第一個元件 `<TableOfContents title depth />`：編輯器即時列出目前標題、點擊捲動而不換頁；Blog／預覽連到實際標題 id（與 rehype-slug 及 Astro `rehypeHeadingIds` 實測一致，重複標題加序號）；深色模式與 390px。附件擷取欄位已定義，第一個需要附件的元件（225 書籤）時接上發布快照。過程中修正 `/` 選單：輸入法確認的文字或選單開啟前快速輸入的字不會進搜尋，且確認候選字的 Enter 可能誤選項目；改為選單開啟時跟隨編輯器變更並在開啟後補同步一次，組字中的按鍵交給輸入法。`mdast-util-to-string`、`unist-util-visit` 原本只是間接依賴，改為直接宣告。驗收：registry（唯一性、保留鍵、只讀字面值、標準輸出與跳脫、adapter 逐字往返與修改後重寫）與 Blog 渲染（rehype-slug／Astro id 一致、未知 props 不動）單元測試，345 個單元測試通過；新增 verify:toc 並接入 verify:notes，Chromium／Firefox 驗證即時標題、depth、點擊捲動不換頁、編輯他處時元件逐字保留、新標題即時出現、以「/目錄」中文搜尋插入、預覽連結對應實際 id、390px 無溢出。區塊、格式、頁面連結、原始碼（雙瀏覽器）、貼上與 CMS 回歸通過；`npm run build` 548 頁成功。
