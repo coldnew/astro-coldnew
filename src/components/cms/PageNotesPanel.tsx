@@ -240,7 +240,7 @@ export function PageNotesPanel(props: Props) {
             <button
               type="button"
               onClick={() => {
-                proposal.useReplacement();
+                proposal.adoptReplacement();
               }}
             >
               以新結果取代提案

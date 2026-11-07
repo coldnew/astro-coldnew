@@ -116,7 +116,7 @@ export function useSummaryDraft(
           ? { ...value, replacement: text, replacementSource: fingerprint }
           : { ...value, text, source: fingerprint }
       ),
-    useReplacement: () =>
+    adoptReplacement: () =>
       setProposal((value) => ({
         text: value.replacement,
         source: value.replacementSource,
