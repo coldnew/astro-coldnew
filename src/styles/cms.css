@@ -2184,3 +2184,17 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-context-colors button[aria-checked="true"] { outline: 2px solid var(--cms-accent); outline-offset: 1px; }
 .cms-context-colors button:hover { border-color: var(--cms-text-faint); }
 .cms-emoji-choice { font-size: 18px; line-height: 1; }
+
+/* In-page find (⌘F): a bar under the toolbar; matches use the Highlight API. */
+.cms-find { position: fixed; top: 52px; right: 24px; z-index: 70; display: flex; gap: 4px; align-items: flex-start; padding: 6px; border: 1px solid var(--cms-border); border-radius: 8px; background: var(--cms-bg); box-shadow: 0 6px 20px var(--cms-c-00000022); }
+.cms-find-fields { display: grid; gap: 4px; }
+.cms-find-row { display: flex; gap: 4px; align-items: center; }
+.cms-find input { width: 220px; height: 28px; padding: 0 8px; border: 1px solid var(--cms-border-strong); border-radius: 5px; background: var(--cms-bg); color: var(--cms-text); font: inherit; font-size: 13px; }
+.cms-find input:focus { outline: 2px solid var(--cms-c-2383e259); border-color: var(--cms-accent); }
+.cms-find button { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: 5px; background: transparent; color: var(--cms-text-muted); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.cms-find button:hover:not(:disabled) { background: var(--cms-hover); color: var(--cms-text); }
+.cms-find button:disabled { opacity: .4; cursor: default; }
+.cms-find-count { min-width: 56px; color: var(--cms-text-faint); font-size: 12px; text-align: right; }
+::highlight(note-find) { background-color: var(--note-yellow-bg); color: inherit; }
+::highlight(note-find-current) { background-color: var(--note-orange-bg); text-decoration: underline 2px var(--note-orange); }
+@media (max-width: 640px) { .cms-find { left: 8px; right: 8px; top: 48px; } .cms-find input { width: 100%; min-width: 0; } .cms-find-fields { flex: 1; } }

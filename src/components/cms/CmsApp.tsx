@@ -47,6 +47,7 @@ import {
   handleEditorDelete,
 } from './editor-deletion';
 import { KnowledgeFinance } from './FinanceBlock';
+import { FindBar } from './FindBar';
 import { changedFrontmatter } from './frontmatter-changes';
 import { HistoryPanel } from './HistoryPanel';
 import { ImageBlock } from './ImageBlock';
@@ -645,6 +646,10 @@ type WorkspaceChange = {
   revision?: string | null;
 };
 
+/** The visual editor's DOM, for in-page find. */
+const visualEditorRoot = () =>
+  document.querySelector<HTMLElement>('.cms-editor .yoopta-editor');
+
 type LinkChoice =
   | { kind: 'page'; page: PostSummary }
   | { kind: 'date'; value: string; label: string }
@@ -1206,6 +1211,10 @@ export function CmsApp() {
     if (offset >= 0) setSourceJump({ offset });
   };
   const [quickOpen, setQuickOpen] = useState(false);
+  /** In-page find (⌘F) and replace (⌘⇧H) for the visual editor. */
+  const [find, setFind] = useState<{ query: string; replace: boolean } | null>(
+    null
+  );
   /** Full-page view in the main area: a note/home, or the Library. */
   const [themePreference, setThemePreference] = useState<ThemePreference>(
     () => {
@@ -1271,6 +1280,45 @@ export function CmsApp() {
       setError(err instanceof Error ? err.message : String(err))
     );
   };
+  const findShortcutRef = useRef<(event: globalThis.KeyboardEvent) => void>(
+    () => {}
+  );
+  findShortcutRef.current = (event) => {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    const replace = event.shiftKey
+      ? key === 'h'
+      : key === 'h' && event.ctrlKey && !event.metaKey;
+    if (!(replace || (key === 'f' && !event.shiftKey))) return;
+    // The source editor has its own search; dialogs keep the browser's.
+    if (
+      mode !== 'visual' ||
+      !selectedPath ||
+      document.querySelector('dialog[open]')
+    )
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    const selection = window.getSelection();
+    const selected =
+      selection &&
+      !selection.isCollapsed &&
+      selection.anchorNode?.parentElement?.closest('[data-yoopta-block-id]')
+        ? selection.toString().slice(0, 200)
+        : '';
+    setFind((current) => ({
+      query: selected || current?.query || '',
+      replace: replace || Boolean(current?.replace),
+    }));
+  };
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) =>
+      findShortcutRef.current(event);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new page or mode closes the find bar
+  useEffect(() => setFind(null), [selectedPath, mode]);
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey)
@@ -5109,6 +5157,17 @@ export function CmsApp() {
                       </button>
                     </div>
                   </form>
+                )}
+                {find && (
+                  <FindBar
+                    // A new query from ⌘F restarts the bar.
+                    key={find.query}
+                    editor={editor}
+                    root={visualEditorRoot}
+                    initialQuery={find.query}
+                    replaceOpen={find.replace}
+                    onClose={() => setFind(null)}
+                  />
                 )}
                 {pageLinkMenu &&
                   !(
