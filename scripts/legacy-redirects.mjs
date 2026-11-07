@@ -17,6 +17,12 @@ export const legacyConfig = JSON.parse(
     'utf8'
   )
 );
+const additionalAliases = JSON.parse(
+  await readFile(
+    new URL('../src/data/additional-legacy-aliases.json', import.meta.url),
+    'utf8'
+  )
+);
 export function redirectFile(url) {
   assert(
     typeof url === 'string' && url.startsWith('/') && !url.startsWith('//'),
@@ -83,6 +89,10 @@ export function planLegacyRedirects(publications, config = legacyConfig) {
     add(`/${old.abbrlink}/`, entry.url, 'abbrlink');
     for (const alias of old.aliases)
       add(`/${alias.replace(/^\/+/, '')}`, entry.url, 'article');
+  }
+  for (const old of additionalAliases) {
+    const entry = byId.get(old.pageId);
+    if (entry) add(old.alias, entry.url, 'abbrlink');
   }
   for (const term of tags)
     add(
