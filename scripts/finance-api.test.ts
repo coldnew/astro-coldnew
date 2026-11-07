@@ -163,3 +163,48 @@ it('rejects financial operations through a trashed source note', async () => {
     ).status
   ).toBe(409);
 });
+
+it('the finance app works on a workspace without a note', async () => {
+  const account = randomUUID();
+  expect(
+    (
+      await request('finance/accounts', {
+        workspace: 'personal',
+        id: account,
+        name: '錢包',
+        currency: 'TWD',
+        type: 'cash',
+      })
+    ).data.account
+  ).toMatchObject({ type: 'cash' });
+  const created = await request('finance/transactions', {
+    workspace: 'personal',
+    id: randomUUID(),
+    accountId: account,
+    amount: '80',
+    kind: 'expense',
+    date: '2026-11-07',
+    category: '飲食',
+    payee: '麵店',
+  });
+  expect(created.data.entry).toMatchObject({ pageId: '', amount: 8000 });
+  const edited = await request('finance/transactions/update', {
+    workspace: 'personal',
+    id: created.data.entry.id,
+    revision: 1,
+    amount: '90',
+  });
+  expect(edited.data.entry.amount).toBe(9000);
+  const list = await request('finance/transactions?workspace=personal&text=麵');
+  expect(list.data.entries).toHaveLength(1);
+  const overview = await request('finance/overview?workspace=personal');
+  expect(overview.data.accounts[0]).toMatchObject({
+    name: '錢包',
+    balance: -9000,
+  });
+  expect(overview.data.payees[0]).toMatchObject({ payee: '麵店' });
+  // Other workspaces cannot be named into.
+  expect(
+    (await request('finance/overview?workspace=nope')).status
+  ).toBeGreaterThanOrEqual(400);
+});

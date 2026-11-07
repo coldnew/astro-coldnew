@@ -13,12 +13,20 @@ export function createFinanceApi(root, notes, workspaces) {
     async handle(url, method, payload) {
       const pagePath =
         method === 'GET' ? url.searchParams.get('path') : payload.path;
-      const page = await notes.read(pagePath);
-      if (page.frontmatter.deletedAt)
-        throw new ContentError('請先還原筆記再使用財務資料', 409);
-      await workspaces.require(page.workspaceId);
+      const workspaceParam =
+        method === 'GET'
+          ? url.searchParams.get('workspace')
+          : payload.workspace;
+      // A note decides its workspace; the finance app names one directly.
+      let page = null;
+      if (pagePath || !workspaceParam) {
+        page = await notes.read(pagePath);
+        if (page.frontmatter.deletedAt)
+          throw new ContentError('請先還原筆記再使用財務資料', 409);
+      }
+      const workspace = page ? page.workspaceId : String(workspaceParam);
+      await workspaces.require(workspace);
       const finance = await store();
-      const workspace = page.workspaceId;
       const route = url.pathname.replace('/api/cms/finance', '');
       if (method === 'GET' && route === '') {
         const month = financeMonth(url.searchParams.get('month'));
@@ -37,11 +45,45 @@ export function createFinanceApi(root, notes, workspaces) {
       }
       if (method === 'GET' && route === '/export')
         return finance.exportData(workspace);
+      if (method === 'GET' && route === '/overview')
+        return finance.overview(workspace);
+      if (method === 'GET' && route === '/transactions') {
+        const filters = Object.fromEntries(url.searchParams);
+        delete filters.path;
+        delete filters.workspace;
+        filters.deleted = filters.deleted === '1';
+        const result = finance.query(workspace, filters);
+        const pages = new Map(
+          (await notes.list()).filter((p) => !p.deletedAt).map((p) => [p.id, p])
+        );
+        return {
+          ...result,
+          entries: result.entries.map((entry) => ({
+            ...entry,
+            pagePath: pages.get(entry.pageId)?.path ?? null,
+            pageTitle: pages.get(entry.pageId)?.frontmatter?.title ?? null,
+          })),
+        };
+      }
+      if (method === 'POST' && route === '/accounts/update')
+        return { account: finance.updateAccount(workspace, payload) };
+      if (method === 'POST' && route === '/accounts/delete')
+        return finance.deleteAccount(workspace, payload.id);
+      if (method === 'POST' && route === '/categories')
+        return { category: finance.createCategory(workspace, payload) };
+      if (method === 'POST' && route === '/categories/update')
+        return { category: finance.updateCategory(workspace, payload) };
+      if (method === 'POST' && route === '/categories/delete')
+        return finance.deleteCategory(workspace, payload);
+      if (method === 'POST' && route === '/transactions/update')
+        return { entry: finance.updateTransaction(workspace, payload) };
+      if (method === 'POST' && route === '/transactions/status')
+        return finance.setStatus(workspace, payload);
       if (method === 'POST' && route === '/accounts')
         return { account: finance.createAccount(workspace, payload) };
       if (method === 'POST' && route === '/transactions')
         return {
-          entry: finance.createTransaction(workspace, payload, page.id),
+          entry: finance.createTransaction(workspace, payload, page?.id ?? ''),
         };
       if (method === 'POST' && route === '/transaction-state')
         return { entry: finance.setDeleted(workspace, payload) };

@@ -7,10 +7,36 @@ const fail = (message) => {
   throw new ContentError(`財務來源：${message}`, 409);
 };
 export const FINANCE_SOURCE_FORMAT = 'notes-finance';
+/** v2: account types, categories, transaction status/tags and splits. */
+export const FINANCE_SOURCE_VERSION = 2;
+export const ACCOUNT_TYPES = [
+  'cash',
+  'bank',
+  'credit',
+  'savings',
+  'investment',
+  'loan',
+  'asset',
+];
+export const TRANSACTION_STATUSES = ['uncleared', 'cleared', 'reconciled'];
 const tables = {
   accounts: [
     'accounts',
-    ['id', 'workspace', 'name', 'currency', 'opening'],
+    [
+      'id',
+      'workspace',
+      'name',
+      'currency',
+      'opening',
+      'type',
+      'archived',
+      'sort',
+    ],
+    'id',
+  ],
+  categories: [
+    'categories',
+    ['id', 'workspace', 'kind', 'name', 'parentId', 'icon', 'sort', 'archived'],
     'id',
   ],
   transactions: [
@@ -28,8 +54,16 @@ const tables = {
       'deleted',
       'requestHash',
       'createdAt',
+      'status',
+      'tags',
+      'updatedAt',
     ],
     'id',
+  ],
+  splits: [
+    'splits',
+    ['transactionId', 'line', 'category', 'amount', 'memo'],
+    'transactionId,line',
   ],
   postings: [
     'postings',
@@ -84,11 +118,71 @@ const exactKeys = (object, keys) =>
   Object.keys(object).length === keys.length &&
   keys.every((key) => Object.hasOwn(object, key));
 
-export function validateFinanceSource(data) {
+/**
+ * A v1 ledger read as v2: accounts are bank accounts, transactions are
+ * uncleared without tags, and the categories already used become rows.
+ */
+export function upgradeFinanceSource(data) {
+  if (
+    !data ||
+    typeof data !== 'object' ||
+    data.format !== FINANCE_SOURCE_FORMAT ||
+    data.version !== 1
+  )
+    return data;
+  const used = new Map();
+  for (const row of Array.isArray(data.transactions) ? data.transactions : [])
+    if (row?.kind !== 'transfer' && typeof row?.category === 'string') {
+      const key = JSON.stringify([row.workspace, row.kind, row.category]);
+      if (row.category && !used.has(key))
+        used.set(key, [row.workspace, row.kind, row.category]);
+    }
+  const id = (parts) => {
+    // Stable ids, so upgrading the same file twice gives the same result.
+    const hex = createHash('sha256').update(parts).digest('hex');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+  };
+  const { marketSync, watchlist, postings, accounts, transactions } = data;
+  return {
+    format: FINANCE_SOURCE_FORMAT,
+    version: FINANCE_SOURCE_VERSION,
+    accounts: (accounts ?? []).map((row) => ({
+      ...row,
+      type: 'bank',
+      archived: 0,
+      sort: 0,
+    })),
+    categories: [...used.values()]
+      .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
+      .map(([workspace, kind, name]) => ({
+        id: id(JSON.stringify(['category', workspace, kind, name])),
+        workspace,
+        kind,
+        name,
+        parentId: null,
+        icon: '',
+        sort: 0,
+        archived: 0,
+      })),
+    transactions: (transactions ?? []).map((row) => ({
+      ...row,
+      status: 'uncleared',
+      tags: '',
+      updatedAt: row?.createdAt,
+    })),
+    splits: [],
+    postings,
+    watchlist,
+    marketSync,
+  };
+}
+
+export function validateFinanceSource(input) {
+  const data = upgradeFinanceSource(input);
   if (
     !exactKeys(data, ['format', 'version', ...Object.keys(tables)]) ||
     data.format !== FINANCE_SOURCE_FORMAT ||
-    data.version !== 1
+    data.version !== FINANCE_SOURCE_VERSION
   )
     fail('格式／版本不支援，請勿覆蓋檔案');
   for (const [key, [, columns]] of Object.entries(tables)) {
@@ -110,12 +204,53 @@ export function validateFinanceSource(data) {
       !isText(row.name, 80, false) ||
       !['TWD', 'USD', 'JPY'].includes(row.currency) ||
       !integer(row.opening, 1e12) ||
+      !ACCOUNT_TYPES.includes(row.type) ||
+      ![0, 1].includes(row.archived) ||
+      !integer(row.sort, 1e9) ||
       accounts.has(row.id) ||
       names.has(key)
     )
       fail('帳戶資料無效／重複');
     accounts.set(row.id, row);
     names.add(key);
+  }
+  const categories = new Map();
+  names.clear();
+  for (const row of data.categories) {
+    const key = JSON.stringify([
+      row.workspace,
+      row.kind,
+      row.parentId,
+      row.name,
+    ]);
+    if (
+      !uuid(row.id) ||
+      !workspace(row.workspace) ||
+      !['income', 'expense'].includes(row.kind) ||
+      !isText(row.name, 80, false) ||
+      row.name.includes('/') ||
+      !(row.parentId === null || uuid(row.parentId)) ||
+      !isText(row.icon, 16) ||
+      !integer(row.sort, 1e9) ||
+      ![0, 1].includes(row.archived) ||
+      categories.has(row.id) ||
+      names.has(key)
+    )
+      fail('分類資料無效／重複');
+    categories.set(row.id, row);
+    names.add(key);
+  }
+  for (const row of categories.values()) {
+    if (row.parentId === null) continue;
+    const parent = categories.get(row.parentId);
+    // One level of sub-categories, same workspace and kind.
+    if (
+      !parent ||
+      parent.parentId !== null ||
+      parent.workspace !== row.workspace ||
+      parent.kind !== row.kind
+    )
+      fail('子分類的上層分類無效');
   }
   for (const row of data.transactions) {
     if (
@@ -124,9 +259,12 @@ export function validateFinanceSource(data) {
       !['income', 'expense', 'transfer'].includes(row.kind) ||
       !day(row.date) ||
       !isText(row.payee, 200) ||
-      !isText(row.category, 80, row.kind === 'transfer') ||
+      !isText(row.category, 161) ||
       !isText(row.memo, 2000) ||
-      !isText(row.pageId, 2048, false) ||
+      !isText(row.pageId, 2048) ||
+      !TRANSACTION_STATUSES.includes(row.status) ||
+      !isText(row.tags, 1000) ||
+      !instant(row.updatedAt) ||
       !integer(row.revision) ||
       row.revision < 1 ||
       ![0, 1].includes(row.deleted) ||
@@ -136,7 +274,22 @@ export function validateFinanceSource(data) {
       transactions.has(row.id)
     )
       fail('交易資料無效／重複');
-    transactions.set(row.id, { ...row, postings: [] });
+    transactions.set(row.id, { ...row, postings: [], splits: [] });
+  }
+  for (const row of data.splits) {
+    const tx = transactions.get(row.transactionId);
+    if (
+      !tx ||
+      tx.kind === 'transfer' ||
+      !integer(row.line, 999) ||
+      row.line !== tx.splits.length ||
+      !isText(row.category, 161, false) ||
+      !integer(row.amount, 1e12) ||
+      row.amount <= 0 ||
+      !isText(row.memo, 2000)
+    )
+      fail('分割資料無效或與交易不符');
+    tx.splits.push(row);
   }
   for (const row of data.postings) {
     const tx = transactions.get(row.transactionId),
@@ -170,6 +323,15 @@ export function validateFinanceSource(data) {
       (tx.kind === 'income' ? postings[0].amount <= 0 : postings[0].amount >= 0)
     )
       fail('收支分錄數目／方向無效');
+    else if (
+      tx.splits.length
+        ? tx.splits.length < 2 ||
+          tx.category !== '' ||
+          tx.splits.reduce((sum, split) => sum + split.amount, 0) !==
+            Math.abs(postings[0].amount)
+        : !tx.category
+    )
+      fail('收支需要分類；分割的金額合計必須等於交易金額');
     const first =
       tx.kind === 'transfer' ? postings.find((p) => p.amount < 0) : postings[0];
     const other =
@@ -185,6 +347,16 @@ export function validateFinanceSource(data) {
       accountId: first.accountId,
       toAccountId: other?.accountId ?? null,
       amount: Math.abs(first.amount),
+      // Only split transactions hash their lines (v1 records had none).
+      ...(tx.splits.length
+        ? {
+            splits: tx.splits.map(({ category, amount, memo }) => ({
+              category,
+              amount,
+              memo,
+            })),
+          }
+        : {}),
     };
     if (sourceDigest(JSON.stringify(record)) !== tx.requestHash)
       fail('交易內容與去重雜湊不一致，請還原完整紀錄');
@@ -227,7 +399,10 @@ export function validateFinanceSource(data) {
   return data;
 }
 export function dumpFinanceSource(db) {
-  const value = { format: FINANCE_SOURCE_FORMAT, version: 1 };
+  const value = {
+    format: FINANCE_SOURCE_FORMAT,
+    version: FINANCE_SOURCE_VERSION,
+  };
   for (const [key, [table, columns, order]] of Object.entries(tables))
     value[key] = db
       .prepare(`SELECT ${columns.join(',')} FROM ${table} ORDER BY ${order}`)
@@ -235,10 +410,12 @@ export function dumpFinanceSource(db) {
   return validateFinanceSource(value);
 }
 export function importFinanceSource(db, value) {
-  validateFinanceSource(value);
+  value = validateFinanceSource(value);
   for (const table of [
+    'splits',
     'postings',
     'transactions',
+    'categories',
     'accounts',
     'watchlist',
     'market_sync',

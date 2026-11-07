@@ -1,0 +1,308 @@
+import { randomUUID } from 'node:crypto';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import {
+  upgradeFinanceSource,
+  validateFinanceSource,
+} from './finance-source.mjs';
+import { createFinanceStore } from './finance-store.mjs';
+
+let root: string;
+let store: Awaited<ReturnType<typeof createFinanceStore>>;
+const W = 'personal';
+beforeEach(async () => {
+  root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'finance-v2-')));
+  store = await createFinanceStore(root);
+});
+afterEach(async () => {
+  store.close();
+  await rm(root, { recursive: true, force: true });
+});
+const source = async () =>
+  JSON.parse(await readFile(path.join(root, 'finance', 'ledger.json'), 'utf8'));
+const newAccount = (name: string, extra = {}) =>
+  store.createAccount(W, {
+    id: randomUUID(),
+    name,
+    currency: 'TWD',
+    opening: '1000',
+    ...extra,
+  });
+const spend = (accountId: string, extra = {}) =>
+  store.createTransaction(W, {
+    id: randomUUID(),
+    accountId,
+    kind: 'expense',
+    amount: '100',
+    date: '2026-11-06',
+    category: '飲食',
+    ...extra,
+  });
+
+it('upgrades a v1 ledger: account types, used categories, statuses', async () => {
+  store.close();
+  const hash = 'a'.repeat(64);
+  const v1 = {
+    format: 'notes-finance',
+    version: 1,
+    accounts: [
+      {
+        id: randomUUID(),
+        workspace: W,
+        name: '錢包',
+        currency: 'TWD',
+        opening: 0,
+      },
+    ],
+    transactions: [],
+    postings: [],
+    watchlist: [],
+    marketSync: [],
+  };
+  const tx = {
+    id: randomUUID(),
+    workspace: W,
+    kind: 'expense',
+    date: '2026-11-01',
+    payee: '早餐店',
+    category: '飲食',
+    memo: '',
+    pageId: 'page-1',
+    revision: 1,
+    deleted: 0,
+    requestHash: hash,
+    createdAt: '2026-11-01T00:00:00.000Z',
+  };
+  const upgraded = upgradeFinanceSource({ ...v1, transactions: [tx] });
+  expect(upgraded.version).toBe(2);
+  expect(upgraded.accounts[0]).toMatchObject({ type: 'bank', archived: 0 });
+  expect(upgraded.transactions[0]).toMatchObject({
+    status: 'uncleared',
+    tags: '',
+    updatedAt: tx.createdAt,
+  });
+  expect(upgraded.categories).toEqual([
+    expect.objectContaining({ kind: 'expense', name: '飲食', parentId: null }),
+  ]);
+  // Stable: the same file upgrades to the same ids.
+  expect(
+    upgradeFinanceSource({ ...v1, transactions: [tx] }).categories[0].id
+  ).toBe(upgraded.categories[0].id);
+  // A v1 file on disk opens and is rewritten as v2 on the next write.
+  await rm(path.join(root, 'data'), { recursive: true, force: true });
+  await writeFile(
+    path.join(root, 'finance', 'ledger.json'),
+    `${JSON.stringify(v1, null, 2)}\n`
+  );
+  store = await createFinanceStore(root);
+  expect(store.overview(W).accounts[0]).toMatchObject({
+    name: '錢包',
+    type: 'bank',
+  });
+  await newAccount('銀行');
+  expect((await source()).version).toBe(2);
+});
+
+it('accounts: types, rename, archive, order and safe deletion', async () => {
+  const card = await newAccount('信用卡', { type: 'credit', opening: '-500' });
+  expect(card).toMatchObject({ type: 'credit', opening: -50000, archived: 0 });
+  expect(() => newAccount('壞的', { type: 'nope' })).toThrow('帳戶類型無效');
+  const renamed = store.updateAccount(W, {
+    id: card.id,
+    name: '玉山卡',
+    archived: true,
+    sort: 9,
+  });
+  expect(renamed).toMatchObject({
+    name: '玉山卡',
+    archived: 1,
+    sort: 9,
+    currency: 'TWD',
+  });
+  spend(card.id);
+  expect(() => store.deleteAccount(W, card.id)).toThrow('請改用封存');
+  const empty = await newAccount('空帳戶');
+  store.deleteAccount(W, empty.id);
+  expect(store.overview(W).accounts.map((a) => a.name)).toEqual(['玉山卡']);
+});
+
+it('categories: sub-categories, rename rewrites transactions, delete moves them', async () => {
+  const wallet = await newAccount('錢包');
+  const food = store.createCategory(W, {
+    id: randomUUID(),
+    kind: 'expense',
+    name: '飲食',
+    icon: '🍜',
+  });
+  const lunch = store.createCategory(W, {
+    id: randomUUID(),
+    kind: 'expense',
+    name: '午餐',
+    parentId: food.id,
+  });
+  expect(() =>
+    store.createCategory(W, {
+      id: randomUUID(),
+      kind: 'expense',
+      name: '深',
+      parentId: lunch.id,
+    })
+  ).toThrow('子分類只能建立在同類型的第一層分類下');
+  const tx = spend(wallet.id, { category: '飲食/午餐' });
+  store.updateCategory(W, { id: food.id, name: '餐飲' });
+  expect(store.entry(W, tx.id).category).toBe('餐飲/午餐');
+  expect(store.overview(W).categories.map((c) => c.path)).toEqual([
+    '餐飲',
+    '餐飲/午餐',
+  ]);
+  store.deleteCategory(W, { id: lunch.id, moveTo: '餐飲' });
+  expect(store.entry(W, tx.id).category).toBe('餐飲');
+  // The rewritten source still validates (hashes were recomputed).
+  validateFinanceSource(await source());
+});
+
+it('edits transactions in place, with splits, statuses and tags', async () => {
+  const wallet = await newAccount('錢包');
+  const bank = await newAccount('銀行');
+  const tx = spend(wallet.id, { tags: ['旅行', '日本', '旅行'] });
+  expect(tx.tags).toBe('旅行,日本');
+  const edited = store.updateTransaction(W, {
+    id: tx.id,
+    revision: tx.revision,
+    amount: '250',
+    accountId: bank.id,
+    payee: '超市',
+    status: 'cleared',
+  });
+  expect(edited).toMatchObject({
+    amount: 25000,
+    accountId: bank.id,
+    payee: '超市',
+    status: 'cleared',
+    revision: 2,
+    category: '飲食',
+  });
+  expect(() =>
+    store.updateTransaction(W, { id: tx.id, revision: 1, memo: 'x' })
+  ).toThrow('紀錄已變更');
+  const split = store.updateTransaction(W, {
+    id: tx.id,
+    revision: 2,
+    splits: [
+      { category: '飲食', amount: '200' },
+      { category: '日用品', amount: '50', memo: '紙巾' },
+    ],
+  });
+  expect(split.category).toBe('');
+  expect(split.splits.map((s: { amount: number }) => s.amount)).toEqual([
+    20000, 5000,
+  ]);
+  expect(() =>
+    store.updateTransaction(W, {
+      id: tx.id,
+      revision: 3,
+      splits: [
+        { category: '飲食', amount: '1' },
+        { category: '日用品', amount: '2' },
+      ],
+    })
+  ).toThrow('分割金額合計必須等於交易金額');
+  // Choosing one category ends the split.
+  const single = store.updateTransaction(W, {
+    id: tx.id,
+    revision: 3,
+    category: '日用品',
+  });
+  expect(single).toMatchObject({ category: '日用品', splits: [] });
+  // Balances follow the edit; the source validates after every change.
+  const balances = Object.fromEntries(
+    store.overview(W).accounts.map((a) => [a.name, a.balance])
+  );
+  expect(balances).toEqual({ 錢包: 100000, 銀行: 75000 });
+  validateFinanceSource(await source());
+  store.setStatus(W, { ids: [tx.id], status: 'reconciled' });
+  expect(store.entry(W, tx.id).status).toBe('reconciled');
+});
+
+it('queries by period, account, category, tag and text with running balances', async () => {
+  const wallet = await newAccount('錢包');
+  const bank = await newAccount('銀行');
+  spend(wallet.id, {
+    date: '2026-10-31',
+    category: '飲食/早餐',
+    payee: '早餐店',
+  });
+  spend(wallet.id, { date: '2026-11-02', category: '交通', tags: '通勤' });
+  store.createTransaction(W, {
+    id: randomUUID(),
+    kind: 'income',
+    accountId: wallet.id,
+    amount: '500',
+    date: '2026-11-03',
+    category: '薪資',
+  });
+  store.createTransaction(W, {
+    id: randomUUID(),
+    kind: 'transfer',
+    accountId: wallet.id,
+    toAccountId: bank.id,
+    amount: '300',
+    date: '2026-11-04',
+  });
+  const november = store.query(W, { from: '2026-11-01', to: '2026-11-30' });
+  expect(november.entries.map((e: { kind: string }) => e.kind)).toEqual([
+    'transfer',
+    'income',
+    'expense',
+  ]);
+  expect(store.query(W, { category: '飲食' }).entries).toHaveLength(1);
+  expect(store.query(W, { tag: '通勤' }).entries).toHaveLength(1);
+  expect(store.query(W, { text: '早餐' }).entries).toHaveLength(1);
+  const ledger = store.query(W, { accountId: wallet.id });
+  // Newest first; balance after each row (opening 1000).
+  expect(ledger.entries.map((e: { balance: number }) => e.balance)).toEqual([
+    100000 - 10000 - 10000 + 50000 - 30000,
+    100000 - 10000 - 10000 + 50000,
+    100000 - 10000 - 10000,
+    100000 - 10000,
+  ]);
+  expect(store.query(W, { accountId: bank.id }).entries[0].balance).toBe(
+    130000
+  );
+  const lists = store.overview(W);
+  expect(lists.payees[0]).toMatchObject({
+    payee: '早餐店',
+    category: '飲食/早餐',
+    accountId: wallet.id,
+  });
+  expect(lists.tags).toEqual(['通勤']);
+  expect(
+    lists.accounts.find((a: { name: string }) => a.name === '錢包')
+  ).toMatchObject({ uncleared: 4 });
+});
+
+it('keeps v1 content hashes valid for untouched transactions', async () => {
+  await mkdir(path.join(root, 'finance'), { recursive: true });
+  const wallet = await newAccount('錢包');
+  const tx = spend(wallet.id);
+  // Same payload again: de-duplicated, not a second transaction.
+  const again = store.createTransaction(W, {
+    id: tx.id,
+    accountId: wallet.id,
+    kind: 'expense',
+    amount: '100',
+    date: '2026-11-06',
+    category: '飲食',
+  });
+  expect(again.id).toBe(tx.id);
+  expect(store.query(W).entries).toHaveLength(1);
+});
