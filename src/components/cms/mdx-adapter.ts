@@ -926,6 +926,22 @@ export function saveMdx(
       });
     }
   }
+  // Empty new paragraphs at the very end (the editor keeps one to type
+  // into) have no Markdown form; writing them only adds blank lines.
+  while (units.length) {
+    const last = units[units.length - 1];
+    const root = last.block.value[0] as SlateElement | undefined;
+    if (
+      last.raw === undefined &&
+      !last.original &&
+      last.block.type === 'Paragraph' &&
+      !(root?.children ?? []).some(
+        (child: any) => child.type || String(child.text ?? '').trim()
+      )
+    )
+      units.pop();
+    else break;
+  }
   for (const unit of units) {
     const { block, original } = unit;
     const raw =

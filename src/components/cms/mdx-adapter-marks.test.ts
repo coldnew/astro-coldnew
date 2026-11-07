@@ -158,3 +158,16 @@ test('template placeholders are chips that round-trip', () => {
     '# Meeting <TemplateValue name="date" />'
   );
 });
+
+test('new empty paragraphs at the end are not written as blank lines', () => {
+  const { value, session, list } = blocks('Keep.\n\nGone.\n');
+  const next = { [list[0].id]: list[0] } as Record<string, unknown>;
+  next.empty = {
+    id: 'empty',
+    type: 'Paragraph',
+    meta: { order: 1, depth: 0 },
+    value: [{ id: 'p', type: 'paragraph', children: [{ text: '' }] }],
+  };
+  expect(saveMdx(next as never, session)).toBe('Keep.\n');
+  expect(saveMdx(value, session)).toBe('Keep.\n\nGone.\n');
+});
