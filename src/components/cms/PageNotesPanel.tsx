@@ -3,6 +3,7 @@ import {
   annotationPublicationState,
   summaryFreshness,
 } from '../../lib/page-notes.mjs';
+import { needsAiSettings } from './ai-status';
 import { uniqueId } from './browser-utils';
 import { AiRequestError, aiRequest } from './ServerSettings';
 import { useSummaryDraft } from './summary-drafts';
@@ -213,7 +214,13 @@ export function PageNotesPanel(props: Props) {
           {deleted && (
             <div role="status">
               <p>已刪除批注。</p>
-              {JSON.stringify(props.annotations) === deleted.after ? (
+              {!props.annotations.some(
+                (entry) =>
+                  entry &&
+                  typeof entry === 'object' &&
+                  'id' in entry &&
+                  entry.id === (deleted.entry as { id?: string }).id
+              ) ? (
                 <button
                   id="annotation-undo"
                   type="button"
@@ -235,23 +242,27 @@ export function PageNotesPanel(props: Props) {
                   復原刪除批注
                 </button>
               ) : (
-                <p>批注已有後續變更，請使用版本紀錄檢查，避免覆蓋新內容。</p>
+                <p>同一批注已存在，為避免重複加入，不能再次復原。</p>
               )}
             </div>
           )}
           <button
             type="button"
-            onClick={() =>
+            onClick={() => {
+              const id = uniqueId();
               props.onAnnotationsChange([
                 ...props.annotations,
                 {
-                  id: uniqueId(),
+                  id,
                   text: '',
                   export: false,
                   createdAt: new Date().toISOString(),
                 },
-              ])
-            }
+              ]);
+              requestAnimationFrame(() =>
+                document.getElementById(`annotation-text-${id}`)?.focus()
+              );
+            }}
           >
             新增批注
           </button>
@@ -315,13 +326,7 @@ export function PageNotesPanel(props: Props) {
                 if (!controller.signal.aborted) {
                   const configuration =
                     cause instanceof AiRequestError &&
-                    [
-                      'disabled',
-                      'missing_model',
-                      'missing_api_key',
-                      'auth_failed',
-                      'invalid_endpoint',
-                    ].includes(cause.code ?? '');
+                    needsAiSettings(cause.code);
                   setSettingsError(configuration);
                   setError(
                     cause instanceof TypeError
@@ -365,7 +370,7 @@ export function PageNotesPanel(props: Props) {
             </p>
           )}
           {notice && <p role="status">{notice}</p>}
-          {proposal.recovered && (
+          {proposal.recovered && (draft || replacement) && (
             <p role="status">已還原此裝置的摘要提案，尚未寫入文章。</p>
           )}
           {proposal.storageError && (

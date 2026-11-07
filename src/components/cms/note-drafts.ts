@@ -17,6 +17,7 @@ export type NoteDraft = {
 };
 
 export type DraftStore = {
+  isPersistent?: () => boolean;
   put(draft: NoteDraft): Promise<void>;
   delete(key: string): Promise<void>;
   list(): Promise<NoteDraft[]>;
@@ -90,6 +91,7 @@ export function obsoleteDrafts(
 export function memoryDraftStore(): DraftStore {
   const items = new Map<string, NoteDraft>();
   return {
+    isPersistent: () => false,
     async put(draft) {
       items.set(draft.key, structuredClone(draft));
     },
@@ -130,11 +132,18 @@ export function browserDraftStore(): DraftStore {
     });
   };
   const fallback = memoryDraftStore();
+  let persistent = true;
   return {
+    isPersistent: () => persistent,
     async put(draft) {
-      await run('readwrite', (store) => store.put(draft)).catch(() =>
-        fallback.put(draft)
-      );
+      await run('readwrite', (store) => store.put(draft))
+        .then(() => {
+          persistent = true;
+        })
+        .catch(() => {
+          persistent = false;
+          return fallback.put(draft);
+        });
     },
     async delete(key) {
       await Promise.all([
@@ -145,7 +154,10 @@ export function browserDraftStore(): DraftStore {
     async list() {
       const stored = await run<NoteDraft[]>('readonly', (store) =>
         store.getAll()
-      ).catch(() => []);
+      ).catch(() => {
+        persistent = false;
+        return [];
+      });
       return [...stored, ...(await fallback.list())];
     },
   };

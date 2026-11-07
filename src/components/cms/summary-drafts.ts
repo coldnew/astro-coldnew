@@ -82,7 +82,9 @@ export function useSummaryDraft(
               updatedAt: new Date().toISOString(),
             })
           : store.delete(key);
-      void operation.catch(() => setStorageError(true));
+      void operation
+        .then(() => setStorageError(store.isPersistent?.() === false))
+        .catch(() => setStorageError(true));
     };
     const timer = setTimeout(flush, 200);
     addEventListener('pagehide', flush);

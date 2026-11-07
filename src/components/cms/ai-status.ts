@@ -47,6 +47,14 @@ const SETTINGS_FAILURES = new Set([
   'invalid_response',
 ]);
 
+export function needsAiSettings(code?: string) {
+  return Boolean(
+    code &&
+      (SETTINGS_FAILURES.has(code) ||
+        ['disabled', 'missing_model', 'missing_credentials'].includes(code))
+  );
+}
+
 const FAILURES: Record<string, [string, string]> = {
   auth_failed: ['認證失敗', '服務拒絕目前的 API 金鑰或權限。'],
   model_unavailable: [
@@ -114,7 +122,7 @@ export function describeAiStatus(settings: AiPublicSettings): AiStatus {
     '最近一次請求失敗',
     '請檢查伺服器設定後重試。',
   ];
-  const needsSettings = SETTINGS_FAILURES.has(code);
+  const needsSettings = needsAiSettings(code);
   return {
     ready: !needsSettings,
     tone: needsSettings ? 'error' : 'warning',
