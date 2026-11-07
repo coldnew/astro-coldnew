@@ -9,6 +9,7 @@ import {
   readSchema,
   readValues,
   renameKey,
+  rollup,
 } from './database-model';
 
 const schema = readSchema({
@@ -235,4 +236,44 @@ test('chart bars count rows or sum a number per group', () => {
     { label: '小說', value: 3 },
     { label: '', value: 0 },
   ]);
+});
+
+test('relations, rollups, defaults and row templates in the schema', () => {
+  const s = readSchema({
+    properties: [
+      { name: '專案', type: 'relation', database: 'db2', reverse: '任務' },
+      {
+        name: '工時',
+        type: 'rollup',
+        relation: '專案',
+        target: '時數',
+        fn: 'sum',
+      },
+      { name: '壞彙總', type: 'rollup', fn: 'nope' },
+      { name: '狀態', type: 'status', options: ['開始'] },
+    ],
+    defaults: { 狀態: '開始', 不存在: 'x', 專案: [] },
+    rowTemplate: 'tpl',
+  });
+  expect(s?.properties[0]).toEqual({
+    name: '專案',
+    type: 'relation',
+    database: 'db2',
+    reverse: '任務',
+  });
+  expect(s?.properties[1]).toMatchObject({
+    relation: '專案',
+    target: '時數',
+    fn: 'sum',
+  });
+  expect(s?.properties[2].fn).toBe('count');
+  expect(s?.defaults).toEqual({ 狀態: '開始' });
+  expect(s?.rowTemplate).toBe('tpl');
+  expect(coerce(s?.properties[1] as never, 5)).toBeNull();
+  expect(rollup('count', [1, null, 3])).toBe(3);
+  expect(rollup('sum', [1, null, 3])).toBe(4);
+  expect(rollup('avg', [1, 2])).toBe(1.5);
+  expect(rollup('min', [4, 2])).toBe(2);
+  expect(rollup('max', [])).toBeNull();
+  expect(rollup('show', ['a', ['b', 'c'], null])).toEqual(['a', 'b', 'c']);
 });

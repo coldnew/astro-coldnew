@@ -147,3 +147,145 @@ test('rename and delete rewrite every row and the views', async () => {
   });
   await expect(db.get('missing')).rejects.toMatchObject({ status: 404 });
 });
+
+test('two-way relations stay in sync and rollups are computed on read', async () => {
+  const { db, store } = await setup();
+  const projects = await db.create({ workspaceId: 'personal', title: '專案' });
+  const tasks = await db.create({ workspaceId: 'personal', title: '任務' });
+  await db.changeSchema(projects.id, {
+    type: 'add',
+    property: { name: '預算', type: 'number' },
+  });
+  const web = await db.addRow(projects.id, {
+    title: '網站',
+    values: { 預算: 100 },
+  });
+  const app = await db.addRow(projects.id, {
+    title: 'App',
+    values: { 預算: 50 },
+  });
+  await db.changeSchema(tasks.id, {
+    type: 'add',
+    property: {
+      name: '所屬專案',
+      type: 'relation',
+      database: projects.id,
+      twoWay: true,
+    },
+  });
+  // The project database got a property linking back, named after the task database.
+  let projectData = await db.get(projects.id);
+  expect(projectData.schema.properties.at(-1)).toEqual({
+    name: '任務',
+    type: 'relation',
+    database: tasks.id,
+    reverse: '所屬專案',
+  });
+  const task = await db.addRow(tasks.id, { title: '設計' });
+  await db.setCell({
+    path: task.path,
+    revision: task.revision,
+    property: '所屬專案',
+    value: [web.id, app.id, 'unknown'],
+  });
+  projectData = await db.get(projects.id);
+  expect(projectData.rows.find((r) => r.title === '網站')?.values.任務).toEqual(
+    [task.id]
+  );
+  expect(projectData.rows.find((r) => r.title === 'App')?.values.任務).toEqual([
+    task.id,
+  ]);
+  // Rollups over the relation.
+  await db.changeSchema(tasks.id, {
+    type: 'add',
+    property: {
+      name: '總預算',
+      type: 'rollup',
+      relation: '所屬專案',
+      target: '預算',
+      fn: 'sum',
+    },
+  });
+  await db.changeSchema(tasks.id, {
+    type: 'add',
+    property: {
+      name: '專案名稱',
+      type: 'rollup',
+      relation: '所屬專案',
+      target: '名稱',
+      fn: 'show',
+    },
+  });
+  let taskData = await db.get(tasks.id);
+  expect(taskData.rows[0].values).toMatchObject({
+    所屬專案: [web.id, app.id],
+    總預算: 150,
+    專案名稱: ['網站', 'App'],
+  });
+  expect(taskData.related[projects.id].map((r) => r.title).sort()).toEqual([
+    'App',
+    '網站',
+  ]);
+  await expect(
+    db.setCell({
+      path: task.path,
+      revision: taskData.rows[0].revision,
+      property: '總預算',
+      value: 1,
+    })
+  ).rejects.toMatchObject({ status: 400 });
+  // Unlinking removes the back link; renaming keeps the pair and rollups pointing right.
+  await db.setCell({
+    path: task.path,
+    revision: taskData.rows[0].revision,
+    property: '所屬專案',
+    value: [web.id],
+  });
+  projectData = await db.get(projects.id);
+  expect(
+    projectData.rows.find((r) => r.title === 'App')?.values.任務
+  ).toBeNull();
+  await db.changeSchema(tasks.id, {
+    type: 'rename',
+    from: '所屬專案',
+    to: '專案',
+  });
+  taskData = await db.get(tasks.id);
+  expect(
+    taskData.schema.properties.find((p) => p.name === '總預算')?.relation
+  ).toBe('專案');
+  expect(taskData.rows[0].values.總預算).toBe(100);
+  expect(
+    (await db.get(projects.id)).schema.properties.find((p) => p.name === '任務')
+      ?.reverse
+  ).toBe('專案');
+  void store;
+});
+
+test('new rows start from defaults and the row template', async () => {
+  const { db, store } = await setup();
+  const template = await store.save({
+    path: 'tpl.mdx',
+    frontmatter: { title: '會議範本', workspaceId: 'personal', template: true },
+    markdown: '## 議程\n\n- [ ] \n',
+  });
+  const page = await db.create({ workspaceId: 'personal', title: '會議' });
+  await db.changeSchema(page.id, {
+    type: 'settings',
+    defaults: { 狀態: '未開始', 不存在: 1 },
+    rowTemplate: template.id,
+  });
+  const row = await db.addRow(page.id, {
+    title: '週會',
+    values: { 日期: '2026-11-09' },
+  });
+  expect(row.frontmatter.properties).toEqual({
+    狀態: '未開始',
+    日期: '2026-11-09',
+  });
+  expect(row.markdown).toBe('## 議程\n\n- [ ] \n');
+  const overridden = await db.addRow(page.id, { values: { 狀態: '完成' } });
+  expect(overridden.frontmatter.properties).toEqual({ 狀態: '完成' });
+  await db.changeSchema(page.id, { type: 'settings' });
+  expect((await db.get(page.id)).schema).not.toHaveProperty('defaults');
+});

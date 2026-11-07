@@ -15,6 +15,7 @@ export const PROPERTY_TYPES = {
   url: '網址',
   email: '電子郵件',
   relation: '關聯',
+  rollup: '彙總',
 } as const;
 export type PropertyType = keyof typeof PROPERTY_TYPES;
 export type Property = {
@@ -24,7 +25,22 @@ export type Property = {
   options?: string[];
   /** Related database (page ID) for relation. */
   database?: string;
+  /** Relation: the property in the related database that links back. */
+  reverse?: string;
+  /** Rollup: which relation to follow, which property to read, and how. */
+  relation?: string;
+  target?: string;
+  fn?: RollupFn;
 };
+export const ROLLUP_FNS = {
+  count: '筆數',
+  sum: '加總',
+  avg: '平均',
+  min: '最小',
+  max: '最大',
+  show: '列出',
+} as const;
+export type RollupFn = keyof typeof ROLLUP_FNS;
 export type ViewType =
   | 'table'
   | 'board'
@@ -62,7 +78,14 @@ export type View = {
   sum?: string;
   hidden?: string[];
 };
-export type Schema = { properties: Property[]; views: View[] };
+export type Schema = {
+  properties: Property[];
+  views: View[];
+  /** Values a new row starts with. */
+  defaults?: Record<string, Value>;
+  /** Template page whose body new rows start from. */
+  rowTemplate?: string;
+};
 export type Value = string | number | boolean | string[] | null;
 
 /** The column every row has: its page title. */
@@ -96,8 +119,19 @@ export function readSchema(raw: unknown): Schema | null {
             typeof option === 'string' && option !== ''
         )
         .filter((option, index, list) => list.indexOf(option) === index);
-    if (type === 'relation' && typeof database === 'string')
-      property.database = database;
+    const extra = item as Record<string, unknown>;
+    if (type === 'relation') {
+      if (typeof database === 'string') property.database = database;
+      if (typeof extra.reverse === 'string') property.reverse = extra.reverse;
+    }
+    if (type === 'rollup') {
+      if (typeof extra.relation === 'string')
+        property.relation = extra.relation;
+      if (typeof extra.target === 'string') property.target = extra.target;
+      property.fn = Object.hasOwn(ROLLUP_FNS, String(extra.fn))
+        ? (extra.fn as RollupFn)
+        : 'count';
+    }
     properties.push(property);
   }
   const views: View[] = [];
@@ -120,7 +154,22 @@ export function readSchema(raw: unknown): Schema | null {
     views.push(view);
   }
   if (!views.length) views.push({ name: '表格', type: 'table' });
-  return { properties, views };
+  const schema: Schema = { properties, views };
+  const more = raw as { defaults?: unknown; rowTemplate?: unknown };
+  if (more.defaults && typeof more.defaults === 'object') {
+    const defaults: Record<string, Value> = {};
+    for (const property of properties) {
+      const value = coerce(
+        property,
+        (more.defaults as Record<string, unknown>)[property.name]
+      );
+      if (value !== null) defaults[property.name] = value;
+    }
+    if (Object.keys(defaults).length) schema.defaults = defaults;
+  }
+  if (typeof more.rowTemplate === 'string' && more.rowTemplate)
+    schema.rowTemplate = more.rowTemplate;
+  return schema;
 }
 
 /** A new database's schema. */
@@ -142,6 +191,9 @@ export function defaultSchema(): Schema {
 export function coerce(property: Property, value: unknown): Value {
   if (value === null || value === undefined || value === '') return null;
   switch (property.type) {
+    case 'rollup':
+      // Computed when read; never stored.
+      return null;
     case 'number': {
       const number =
         typeof value === 'number' ? value : Number(String(value).trim());
@@ -334,4 +386,27 @@ export function chartBars(
           }, 0)
         : group.rows.length,
     }));
+}
+
+/** A rollup over the related rows' values of `target`. */
+export function rollup(fn: RollupFn, values: Value[]): Value {
+  if (fn === 'count') return values.length;
+  if (fn === 'show') {
+    const list = values.flatMap((value) =>
+      Array.isArray(value) ? value : value === null ? [] : [display(value)]
+    );
+    return list.length ? list : null;
+  }
+  const numbers = values.filter(
+    (value): value is number => typeof value === 'number'
+  );
+  if (!numbers.length) return null;
+  if (fn === 'sum') return numbers.reduce((a, b) => a + b, 0);
+  if (fn === 'avg')
+    return (
+      Math.round((numbers.reduce((a, b) => a + b, 0) / numbers.length) * 100) /
+      100
+    );
+  if (fn === 'min') return Math.min(...numbers);
+  return Math.max(...numbers);
 }
