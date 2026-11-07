@@ -9,6 +9,7 @@ import { visit } from 'unist-util-visit';
 import { rehypeCodeFigure } from '../astro/mdx/src/rehype-code-figure';
 import { rehypeMermaid } from '../astro/mdx/src/rehype-mermaid';
 import { rehypeShiki } from '../astro/mdx/src/rehype-shiki';
+import { remarkAnnotations } from '../astro/mdx/src/remark-annotations';
 import { remarkKnowledgeAlerts } from '../astro/mdx/src/remark-knowledge-alerts';
 import { remarkMath } from '../astro/mdx/src/remark-math';
 import { remarkRegistryComponents } from '../astro/mdx/src/remark-registry-components';
@@ -119,6 +120,10 @@ export async function renderWorkspacePreview(
     baseUrl: pathToFileURL(path.join(root, page.path)),
     format: page.path.endsWith('.md') ? 'md' : 'mdx',
     remarkPlugins: [
+      [
+        remarkAnnotations,
+        { entries: snapshot ? page.frontmatter.publicAnnotations : [] },
+      ],
       remarkGfm,
       remarkKnowledgeAlerts,
       remarkVideoEmbeds,

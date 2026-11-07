@@ -51,7 +51,19 @@ const blog = defineCollection({
         excerpt: z.string().optional(),
         aiSummary: z.string().optional(),
         publicAnnotations: z
-          .array(z.object({ id: z.string(), text: z.string() }))
+          .array(
+            z.object({
+              id: z.string(),
+              text: z.string(),
+              anchor: z
+                .object({
+                  start: z.number().int().nonnegative(),
+                  end: z.number().int().positive(),
+                  quoteHash: z.string(),
+                })
+                .optional(),
+            })
+          )
           .optional(),
       })
       .passthrough(),

@@ -16,6 +16,7 @@ import { rehypeCodeToJsx } from './astro/mdx/src/rehype-code-to-jsx.ts';
 import { rehypeMermaid } from './astro/mdx/src/rehype-mermaid.ts';
 import { rehypeShiki } from './astro/mdx/src/rehype-shiki.ts';
 import { remarkAbsoluteAssetPaths } from './astro/mdx/src/remark-absolute-asset-paths.ts';
+import { remarkAnnotations } from './astro/mdx/src/remark-annotations.ts';
 import { remarkKnowledgeAlerts } from './astro/mdx/src/remark-knowledge-alerts.ts';
 import { remarkMath } from './astro/mdx/src/remark-math.ts';
 import { remarkPageLinks } from './astro/mdx/src/remark-page-links.ts';
@@ -60,6 +61,7 @@ function rehypeClassToClassName() {
 
 const mdxOptions = {
   remarkPlugins: [
+    remarkAnnotations,
     remarkKnowledgeAlerts,
     remarkVideoEmbeds,
     remarkRegistryComponents,

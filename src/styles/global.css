@@ -407,3 +407,8 @@ button {
 .exported-annotations { margin-block-start: 3rem; padding-block-start: 1.25rem; border-block-start: 1px solid currentColor; overflow-wrap: anywhere; }
 .exported-annotations h2 { font-size: 1rem; }
 .exported-annotations li p { font-size: .9em; }
+.annotation-reference { margin-inline: .15em; font-size: .7em; scroll-margin-block: 6rem; }
+.annotation-reference a { padding: .15em; text-decoration: none; }
+.exported-annotations li { scroll-margin-block: 6rem; }
+.exported-annotations li:target { outline: 2px solid currentColor; outline-offset: .4rem; }
+.annotation-reference:target { outline: 2px solid currentColor; outline-offset: .2rem; }

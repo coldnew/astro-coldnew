@@ -14,7 +14,7 @@ import remarkMdx from 'remark-mdx';
 import remarkParse from 'remark-parse';
 import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
-import { publicAnnotations } from '../src/lib/page-notes.mjs';
+import { projectPublicAnnotations } from '../src/lib/public-annotations.mjs';
 import { ATTACHMENT_EXTENSIONS } from './attachment-types.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 
@@ -221,7 +221,11 @@ export function projectMetadata(page, settings = {}, previousMetadata = {}) {
   metadata.title = String(
     metadata.title || page.frontmatter.title || ''
   ).trim();
-  const annotations = publicAnnotations(page.frontmatter.annotations);
+  const annotations = projectPublicAnnotations(
+    page.frontmatter.annotations,
+    page.markdown,
+    page.path?.endsWith('.md') ? 'md' : 'mdx'
+  );
   if (annotations.length) metadata.publicAnnotations = annotations;
   const summary = page.frontmatter.aiSummary;
   if (typeof summary === 'string' && summary.trim())

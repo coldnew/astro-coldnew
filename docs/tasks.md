@@ -1229,3 +1229,5 @@ AU 修正交付記錄：實作沿用 MDX／既有 IndexedDB 草稿與發布服�
 - CA03–CA05 第一批閉環：正式 Yoopta 選字浮動按鈕、自製右鍵與 Ctrl+Shift+M 建立引用草稿；私人預設、明確儲存／取消、伺服器確認後顯示已儲存。閱讀卡片不含 textarea，支援完成／重新開啟、外部正文改寫後待定位／明確重新連結、整頁備忘、IndexedDB＋同分頁同步草稿復原。CSS Highlights 不改寫正文，區塊按鈕提供相容入口。Chromium／Firefox 隔離實測通過，包括 20 則卡片、390px 無水平溢出、重載復原；MDX 正文與未知 frontmatter 保持。仍待 source 模式、儲存失敗／衝突與完整雙向定位驗證，因此 CA03–CA05 暫不整項打勾。
 
 - 回歸拆分：`verify:annotations` 驗證情境批注；`verify:summary` 保留原 AI 摘要的重試／取消／重載／來源檢查／Undo／固定公開快照附件驗證，Chromium／Firefox 通過。相關模型／投影／adapter／scope 共 83 tests 通過；Astro check 0 errors／0 warnings（17 既有 hints）。公開 AST 註解、集中選擇與單一輔助欄仍在 CA06–CA08，不宣稱已完成。
+
+- CA08 第一批：公開批注投影只輸出 ID／文字／已驗證位置與引句 hash，私人批注與 prefix／suffix／來源 hash 不進快照。選定但失去原文的批注阻止建立新快照，原快照保持。共用 remark 在公開 AST 插入原生註解連結，文末補充能返回原文，連結文字不產生巢狀 anchor；舊快照不需遷移。4 項靜態 SSR 案例＋3 項邊界案例＋11 項 publication-store 測試通過；靜態 build 通過。仍待集中發布選擇與無 JS 瀏覽器整合驗收，CA08 不整項打勾。

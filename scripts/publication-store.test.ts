@@ -2,6 +2,10 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
+import {
+  createTextTarget,
+  projectAnnotationText,
+} from '../src/lib/annotation-projection.mjs';
 import { createContentStore } from './content-store.mjs';
 import { exportBlog } from './export-blog.mjs';
 import { initializeWorkspace } from './init-workspace.mjs';
@@ -14,6 +18,46 @@ import {
 } from './publication-store.mjs';
 
 const roots: string[] = [];
+test('contextual export validates references without leaking private quote metadata', async () => {
+  const { notesRoot, publicationsRoot, output, notes, publications } =
+    await setup();
+  const markdown = 'One **quotation** and tail.';
+  const target = createTextTarget(projectAnnotationText(markdown), 4, 13);
+  let note = await notes.save({
+    path: 'contextual.mdx',
+    frontmatter: {
+      title: 'Context',
+      annotations: [
+        {
+          id: 'public',
+          text: 'Public thought',
+          export: true,
+          target,
+          privateExtra: 'NEVER_EXPORT',
+        },
+        { id: 'private', text: 'SECRET_THOUGHT' },
+      ],
+    },
+    markdown,
+  });
+  const published = await publications.publish(note, { slug: 'contextual' });
+  await exportBlog({ root: publicationsRoot, notesRoot, output });
+  const exported = await readFile(
+    path.join(output, 'blog/contextual.mdx'),
+    'utf8'
+  );
+  expect(exported).toContain('quoteHash:');
+  expect(exported).not.toMatch(
+    /NEVER_EXPORT|SECRET_THOUGHT|prefix:|suffix:|sourceHash:/
+  );
+  note = await notes.save({ ...note, markdown: 'Quotation removed.' });
+  await expect(
+    publications.publish(note, {}, published.publication.snapshot)
+  ).rejects.toThrow('待定位');
+  expect((await publications.active())[0].snapshot).toBe(
+    published.publication.snapshot
+  );
+});
 async function setup() {
   const root = await mkdtemp(path.join(os.tmpdir(), 'notes-publish-'));
   roots.push(root);
