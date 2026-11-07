@@ -23,7 +23,7 @@ export function BlogThemeSelect() {
   }, []);
   return (
     <label className="blog-theme-select">
-      外觀{' '}
+      <span>外觀</span>
       <select
         aria-label="網站外觀"
         value={preference}

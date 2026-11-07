@@ -9,8 +9,16 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1000 },
   });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
   const talk = '/blog/coscup-2013-org-mode---emacs-下的瑞士軍刀-投影片/';
   await page.goto(new URL(talk, server.origin).href);
+  await page.locator('astro-island:not([ssr])').first().waitFor();
+  assert.deepEqual(
+    errors,
+    [],
+    'Article hydration must survive HTML compression'
+  );
   const buttons = page.locator('.note-link-buttons a');
   assert.equal(await buttons.count(), 2);
   assert.equal(await buttons.nth(0).innerText(), '投影片線上看');
