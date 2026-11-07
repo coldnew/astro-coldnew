@@ -323,3 +323,27 @@ it('serializes separate store instances during a title rename and publication-st
     (await peer.list()).filter((page) => page.id === note.id)
   ).toHaveLength(1);
 });
+it('creates many pages under one listing with distinct title paths', async () => {
+  const parent = await create('資料庫');
+  await create('Row');
+  const rows = await store.createMany([
+    { frontmatter: { title: 'Row', parentId: parent.id }, markdown: '' },
+    { frontmatter: { title: 'Row', parentId: parent.id }, markdown: '' },
+    { frontmatter: { title: '其他', parentId: parent.id }, markdown: '' },
+  ]);
+  expect(rows.map((row) => row.path)).toEqual([
+    'personal/row-2.mdx',
+    'personal/row-3.mdx',
+    'personal/其他.mdx',
+  ]);
+  expect(rows.every((row) => row.frontmatter.parentId === parent.id)).toBe(
+    true
+  );
+  expect((await store.list()).length).toBe(5);
+  await expect(
+    store.createMany([{ path: 'personal/x.mdx', frontmatter: { title: 'x' } }])
+  ).rejects.toThrow('createMany only creates pages');
+  await expect(
+    store.createMany([{ frontmatter: { title: 'x', parentId: 'missing' } }])
+  ).rejects.toThrow('Parent page does not exist');
+});

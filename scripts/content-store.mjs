@@ -178,7 +178,9 @@ export function createContentStore(root, { workspaceLayout } = {}) {
       if (!seen.has(value)) listCache.delete(value);
     return posts;
   }
-  async function saveInternal(payload, transferring = false) {
+  /** `known`: a listing taken once by a batch, instead of one per save. */
+  async function saveInternal(payload, transferring = false, known) {
+    const pages = known ? async () => known : list;
     const value =
       payload.path ||
       `${slugify(payload.frontmatter?.title || 'untitled')}.mdx`;
@@ -204,7 +206,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
     data.workspaceId ??=
       previous?.workspaceId ??
       (data.parentId
-        ? (await list()).find((page) => page.id === data.parentId)?.workspaceId
+        ? (await pages()).find((page) => page.id === data.parentId)?.workspaceId
         : undefined) ??
       'personal';
     if (
@@ -233,7 +235,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
     )
       throw new ContentError('Invalid page position');
     if (data.parentId) {
-      const posts = await list();
+      const posts = await pages();
       const byId = new Map(
         posts.filter((post) => !post.deletedAt).map((post) => [post.id, post])
       );
@@ -399,6 +401,18 @@ export function createContentStore(root, { workspaceLayout } = {}) {
     transfer: (payload) => serial(() => transfer(payload)),
     move: (payload) => serial(() => move(payload)),
     save: (payload) => serial(() => saveInternal(payload)),
+    /** New pages in one go (e.g. CSV rows): the workspace is listed once. */
+    createMany: (payloads) =>
+      serial(async () => {
+        const known = await list();
+        const created = [];
+        for (const payload of payloads) {
+          if (payload.revision)
+            throw new ContentError('createMany only creates pages');
+          created.push(await saveInternal(payload, false, known));
+        }
+        return created;
+      }),
     trash: (payload) => serial(() => trash(payload)),
     restore: (payload) => serial(() => trash(payload, true)),
   };

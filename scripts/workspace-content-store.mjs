@@ -336,6 +336,42 @@ export function createWorkspaceContentStore(root, flat) {
         : flat.save({ path: moved.path, revision: moved.revision, markdown });
     });
   }
+  /** New pages under one listing; titles get distinct paths in order. */
+  async function createMany(payloads) {
+    const pages = await listInternal();
+    const occupied = new Map();
+    for (const page of pages)
+      occupied.set(
+        page.path.normalize('NFC').toLocaleLowerCase('en-US'),
+        page.id
+      );
+    for (const [key, value] of Object.entries(
+      (await pathRedirects(root)).redirects
+    ))
+      occupied.set(key.normalize('NFC').toLocaleLowerCase('en-US'), value.id);
+    const planned = [];
+    for (const payload of payloads) {
+      if (payload.revision || payload.path)
+        throw new ContentError('createMany only creates pages');
+      const parent = payload.frontmatter?.parentId
+        ? pages.find((page) => page.id === payload.frontmatter.parentId)
+        : undefined;
+      const workspace =
+        payload.frontmatter?.workspaceId ?? parent?.workspaceId ?? 'personal';
+      const title = payload.frontmatter?.title;
+      if (typeof title !== 'string' || !title.trim())
+        throw new ContentError('Title is required');
+      const target = chooseTitlePath(workspace, title, '.mdx', occupied);
+      occupied.set(target.normalize('NFC').toLocaleLowerCase('en-US'), '');
+      await safeFile(target);
+      planned.push({
+        ...payload,
+        path: target,
+        markdown: await portableMarkdown(payload.markdown, target),
+      });
+    }
+    return flat.createMany(planned);
+  }
   const withPage = (method, payload) =>
     serial(async () => {
       const page = await readInternal(payload.path);
@@ -349,6 +385,7 @@ export function createWorkspaceContentStore(root, flat) {
     read: (value) => serial(() => readInternal(value)),
     list: () => serial(() => listInternal()),
     save: (payload) => serial(() => save(payload)),
+    createMany: (payloads) => serial(() => createMany(payloads)),
     transfer: (payload) => serial(() => transfer(payload)),
     move: (payload) => withPage('move', payload),
     trash: (payload) => withPage('trash', payload),
