@@ -1052,3 +1052,22 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] PG06 決定非 HTML 輸出是否需要格式化。驗收：RSS／純文字／複製結果預設保留來源，先列真正不相容需求與樣本，再決定是否需要匯出時插實體空格；不能以 SEO／AEO 名義假設必須更改原文。（依賴 PG01）
 - [ ] PG07 僅在確認需求後評估 build-time pangu fallback。驗收：若 PG02／PG06 證明需要，再評估鎖版 Node 純文字引擎＋AST；保護程式碼、URL、未知 MDX、錨點及 hydration，測冪等性與標點副作用。未確認必要性前不安裝、不實作；不支援 CSS 的環境可維持原可讀文字，禁止 runtime polyfill。（條件式工作，依賴 PG02／PG06）
 - [ ] PG08 零 JS 與全流程回歸。驗收：停用 JS 仍有視覺間距；停用 CSS／讀 textContent 則保留原文字，不把沒有 U+0020 判為失敗；390／1440px、深淺主題、跨 inline／換行／既有空格／code 與瀏覽器對照，無新增 spacing bundle／外部請求／hydration error。MDX、快照來源、URLs 與草稿排除不變；逐小步 commit，另獲指示才部署。（依賴 PG04／PG05）
+
+## 發布到 GitHub Pages 的完整流程（僅建立任務）
+
+設計見 [publication-delivery.md](./publication-delivery.md)。使用者按文章發布／更新公開版本後，應能依已設定目標自動部署 GitHub Pages，追蹤真實上線位置與版本。普通儲存仍只存筆記；開啟自動部署後，發布動作即觸發既定部署，不需每篇再要求一次手動 push。現有 pageId／exportPath／url 固定機制應沿用並補強，不能把工作區檔名當公開網址身分。本輪任務細化 SYS08–SYS10／SET08／129，不建立平行發布系統；這次未實作自動部署。
+
+- [ ] PUB01 稽核既有快照／網址／部署狀態並設計相容資料版本。驗收：列出 manifest、withdrawn、receipt、job 各自責任；目前 142 篇公開位置可按 pageId 對照，不重算舊 slug，記錄已有能力及缺口，定義舊版本遷移／復原。（SYS08 前置）
+- [ ] PUB02 增加 GitHub Pages 部署設定及純檢查。驗收：repo Git URL、branch、網站 origin／base path、siteId、認證參照、自動部署選項及 revision 可保存；檢查 remote 格式／認證／權限／Pages 設定，準確區分設定有效與真的已部署。儲存／測試設定不 push、不改 DNS、不洩漏秘密。（SET08；依賴 PUB01／SET02／SET06）
+- [ ] PUB03 補齊穩定發布位置綁定與路徑遷移測試。驗收：以 siteId＋pageId 找來源及既有 route，改標題／檔名／資料夾／workspace 不自動變 URL；複製新 ID 預設私人，撤稿重發保留路徑，所有權碰撞與 alias 不被搶占；保留現有 exportPath，來源不見不依檔名猜測。（依賴 PUB01）
+- [ ] PUB04 實作持久部署意圖與可恢復 outbox。驗收：建立公開快照後一定可找到對應部署意圖，斷電／重啟可補排；明確分開 desired snapshot、已排工作與 live snapshot，失敗不能標成上線，不改變私人預設與 draft 拒絕政策。（依賴 PUB01–PUB03）
+- [ ] PUB05 加入序列部署 worker、去重與重試。驗收：按實際目標鎖定工作，固定 manifest／快照／設定版本，短時間發布合併規則明確；關閉頁面仍執行、服務重啟能恢復，舊工作不覆蓋新版，設定變更不把既有工作推去新 repo。（依賴 PUB04）
+- [ ] PUB06 隔離建置與版本化 artifact。驗收：只取選定公開快照及附件與固定程式／鎖檔，保留 artifact digest／manifest digest／build-info，復用發布驗證；不夾帶私人筆記、金鑰或工作樹未發布修改，建置失敗零推送。（SYS10；依賴 PUB05）
+- [ ] PUB07 安全同步、Git commit／push 與 Pages 追蹤。驗收：專用 checkout、已確認輸出所有權與刪除範圍，保護 repo／CNAME；驗證 remote 與分支，不用任意 shell／來源 git add -A／force push；分開 push 成功與 workflow 結果，遠端分歧有明確恢復。（依賴 PUB02／PUB06）
+- [ ] PUB08 寫入部署收據並核對每篇線上版本。驗收：記錄 repo／branch／網站設定快照、commit、workflow、artifact、pageId→snapshot→實際 URL、verifiedAt；核對線上 build-info 及必要頁面／附件後才標上線。CDN 舊版、超時、外部變更與遲到結果不錯報成功；紀錄可保存並重建，無 secrets。（依賴 PUB07）
+- [ ] PUB09 更新文章發布 UI 與全站部署狀態。驗收：明示目前內容／公開快照／實際線上版本、固定文章網址、排隊／建置／推送／等待 Pages／核對／失敗狀態及錯誤／重試入口；一次發布在啟用的模式下自動完成。未設定目標時明示僅本機快照或阻擋無法履行的上線動作，不能讓使用者誤以為已公開上網。（SYS08／SYS10；依賴 PUB04／PUB08）
+- [ ] PUB10 補齊撤稿、回復舊公開版本與公開網址變更流程。驗收：撤稿／回復自動排部署，完成前保留正確 live 狀態；改 URL 是獨立明確操作，附 alias／轉址預覽，兼顧 query/hash、canonical、RSS、sitemap；改 repo／網站網址是目標遷移，不重寫歷史收據或假稱舊站已撤除。（SYS09；依賴 PUB03／PUB08／PUB09）
+- [ ] PUB11 隔離故障與端到端回歸。驗收：bare Git／假 GitHub API 驗證重啟、認證失敗、遠端更新、建置失敗、push 後 workflow 失敗、CDN 延遲、去重與遲到工作；文章改名／複製／撤稿重發、私密與 4 篇歷史草稿排除均正確，不用正式 repo 跑一般自動測試。（SYS19；隨 PUB03–PUB10 累積）
+- [ ] PUB12 完成設定引導、操作文件與真實 GitHub 驗收。驗收：使用者能設定目標並啟用自動模式，在獨立獲准目標完成從 UI 發布到正式 URL 的全流程，記錄 build-info、commit／workflow 及 receipt；平常寫筆記不觸發公開，附停用／失敗重試／恢復步驟，每小步獨立 commit。（依賴 PUB09–PUB11）
+
+- 2026-11-07 手動部署補齊：已依使用者指示將〈Blog 系統的重寫與思考〉的 active 公開快照與圖片部署，公開文章 142 篇，四篇歷史草稿仍排除；部署 commit 4dca570d、source f58a2253、Pages workflow 42357440195 success，線上 build-info 已核對。本次不代表 PUB 自動流程完成，詳見 docs/deployments/2026-11-07-new-article.md。
