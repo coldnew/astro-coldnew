@@ -69,6 +69,11 @@ export async function publishBlog({
   const migration = JSON.parse(
     await readFile('docs/migrations/legacy-articles.json', 'utf8')
   );
+  const publishedDates = new Map(
+    JSON.parse(
+      await readFile('docs/migrations/legacy-published-dates.json', 'utf8')
+    ).entries.map((entry) => [entry.pageId, entry])
+  );
   const byId = new Map(
     migration.articles.map((entry) => [entry.pageId, entry])
   );
@@ -98,13 +103,33 @@ export async function publishBlog({
       );
       const date = historicalDate(original, 'DATE');
       assert(date, `Missing creation date: ${source.source}`);
-      const updated = historicalDate(original, 'UPDATED');
+      const rendered = publishedDates.get(page.id);
+      if (rendered) {
+        assert.equal(
+          rendered.sourceSha256,
+          source.sourceSha256,
+          `Rendered/source mismatch: ${source.source}`
+        );
+        assert.equal(
+          rendered.published,
+          date,
+          `Published date mismatch: ${source.source}`
+        );
+      }
+      const updated = rendered?.modified ?? historicalDate(original, 'UPDATED');
       if (!equalDate(page.frontmatter.date, date)) values.date = date;
       if (!equalDate(page.frontmatter.updated, updated))
         values.updated = updated ?? null;
       if (Object.hasOwn(page.frontmatter, 'updatedDate'))
         values.updatedDate = null;
-      provenance = { source: source.source, date, updated: updated ?? null };
+      provenance = {
+        source: source.source,
+        date,
+        updated: updated ?? null,
+        ...(rendered
+          ? { publishedHtml: rendered.url, htmlSha256: rendered.htmlSha256 }
+          : {}),
+      };
     } else if (!page.frontmatter.date) {
       const originalPath = `src/content/blog/${page.id.replace(/^legacy:/, '')}.mdx`;
       const dates = execFileSync(
@@ -233,7 +258,7 @@ export async function publishBlog({
     await writeFile(
       publish
         ? 'docs/migrations/blog-publication-result.json'
-        : 'docs/migrations/blog-publication.json',
+        : 'docs/migrations/blog-date-repair.json',
       `${JSON.stringify(report, null, 2)}\n`
     );
   console.log(

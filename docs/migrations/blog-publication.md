@@ -5,7 +5,7 @@
 ## 日期依據
 
 - 114 篇有舊站來源：直接讀取 `coldnew.github.io/source/_posts` 的 `#+DATE`／`#+UPDATED`，並以匯入紀錄的 SHA-256 確認來源未變。時間按 `Asia/Taipei`（UTC+08:00）換成完整 ISO instant，不使用檔案 mtime 或本次遷移時間。
-- 其中 32 篇原本沒有 `UPDATED`，保留沒有更新日期的狀態；建立與更新時間相同時，前台維持既有規則，只顯示建立日期。
+- 其中 32 篇原始檔沒有 `UPDATED`，後續已從舊站 HTML 的 `article:modified_time` 恢復實際更新時間；建立與更新時間相同時，前台維持既有規則，只顯示建立日期。
 - 原有日期大部分已正確。GPIO 文章的日期曾被編輯表單截成只有日期，本次恢復到完整時間；7 篇校正更新日期欄位，清除會蓋過正確 `updated` 的 `updatedDate`。
 - 沒有舊站來源的文章保留原有日期。唯一沒有日期的 MCP 筆記，使用原始 `src/content/blog/Connecting-C++-Tools-to-AI-Agents-Using-the-Model-Context-Protocol.mdx` 最早 Git author date：`2026-08-12T12:00:57+08:00`。這是 Git 首次收錄時間，不聲稱為作者精確撰寫時間，也不以遷移 commit 當更新日期。
 
@@ -18,7 +18,7 @@ rtk proxy node scripts/migrations/publish-blog.mjs
 rtk proxy node scripts/migrations/publish-blog.mjs --apply
 rtk proxy node scripts/migrations/publish-blog.mjs --apply --publish
 rtk npm run build
-rtk proxy node scripts/migrations/verify-blog-publication.mjs
+rtk proxy node --import tsx scripts/migrations/verify-blog-publication.mjs
 rtk npm run verify:release
 ```
 
@@ -36,3 +36,9 @@ rtk npm run verify:release
 ## 驗證
 
 `verify-blog-publication.mjs` 核對全部 145 篇的工作區、公開快照與靜態 HTML 日期，114 篇舊日期依據、829 份附件、沒有個人筆記被發布；Chromium／Firefox 檢查建立／更新日期、舊轉址、斜線標籤與 390／1440px。另執行單元測試、Astro check、lint、靜態建置與完整 release 驗證。
+
+## 2026-11-07 舊站可見日期修正
+
+先前僅核對原始檔，未包含 Hexo 為缺少 UPDATED 的 32 篇文章產生的更新日期。已逐篇讀取全部 114 個線上舊頁的 `article:published_time`、`article:modified_time` 與可見日期；發表日完全相符，32 個更新日期需要補回。證據紀錄為 `legacy-published-dates.json`（URL、HTML SHA-256、原始檔 SHA-256 及時間），修正計畫為 `blog-date-repair.json`。原始 `blog-publication.json` 保留作為第一輪遷移紀錄，不再視為最新更新日期依據。
+
+舊主題的 post.swig 主日期使用 post.updated，雖然 HTML time 的 itemprop 寫 dateCreated；因此不能把舊頁的主要可見日期當成真正發表日。新版明確分開「發表於」及「更新於」，使用台北時區 YYYY-MM-DD，datetime／SEO／RSS 保留正確 ISO instant；歸檔年份也使用台北時區，避免建置主機時區影響日期。日期修正沒有改寫正文或將建立日期換成更新日期。重新建置與發布 32 篇快照，原有網址不變。

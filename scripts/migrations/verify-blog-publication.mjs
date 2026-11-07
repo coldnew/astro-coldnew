@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium, firefox } from 'playwright';
+import { blogCalendarDate } from '../../src/lib/blog-date.ts';
 import { createContentStore } from '../content-store.mjs';
 import {
   createPublicationStore,
@@ -23,6 +24,11 @@ assert.deepEqual(
 const audit = JSON.parse(
   await readFile('docs/migrations/blog-publication.json', 'utf8')
 );
+const publishedDates = new Map(
+  JSON.parse(
+    await readFile('docs/migrations/legacy-published-dates.json', 'utf8')
+  ).entries.map((entry) => [entry.pageId, entry])
+);
 const canonical = (value) =>
   value == null ? null : new Date(value).toISOString();
 const assets = new Set();
@@ -42,13 +48,35 @@ for (const entry of active) {
   if (original) {
     assert.equal(canonical(note.date), canonical(original.date));
     if (!original.fallback)
-      assert.equal(canonical(note.updatedDate), original.updated);
+      assert.equal(
+        canonical(note.updatedDate),
+        publishedDates.get(entry.pageId)?.modified ?? original.updated
+      );
   }
   const html = await readFile(
     path.join('dist', decodeURIComponent(entry.url), 'index.html'),
     'utf8'
   );
   assert(html.includes('datePublished'), entry.url);
+  const displayed = [
+    ...html.matchAll(/<time[^>]*datetime="([^"]+)"[^>]*>([\s\S]*?)<\/time>/g),
+  ].map((match) => match[2].replace(/<[^>]*>/g, '').trim());
+  assert.equal(
+    displayed[0],
+    blogCalendarDate(note.date),
+    `Visible published date: ${entry.url}`
+  );
+  const legacy = publishedDates.get(entry.pageId);
+  if (legacy) {
+    const visibleUpdated =
+      legacy.modified > legacy.published ? displayed[1] : displayed[0];
+    assert.equal(
+      visibleUpdated,
+      legacy.visible,
+      `Visible legacy updated date: ${entry.url}`
+    );
+  }
+
   assert(
     html.includes(canonical(note.date)),
     `Published date missing in HTML: ${entry.url}`
