@@ -48,6 +48,7 @@ const SUGGESTIONS = [
 /** Notion-style chat with an agent that reads the notes and proposes edits. */
 export function ChatView({
   chatId,
+  version = 0,
   workspaceId,
   workspaceName,
   pages,
@@ -57,6 +58,8 @@ export function ChatView({
   onOpenSettings,
 }: {
   chatId: string;
+  /** Bumped when the chat file changed on disk. */
+  version?: number;
   workspaceId: string;
   workspaceName: string;
   pages: Page[];
@@ -102,6 +105,10 @@ export function ChatView({
       .catch(() => {});
     return () => controller.abort();
   }, []);
+  useEffect(() => {
+    // Our own sends also change the file; reload only when idle.
+    if (version && !abort.current) load().catch(() => {});
+  }, [version, load]);
   const messageCount = chat?.messages.length ?? 0;
   useEffect(() => {
     if (messageCount || pending)

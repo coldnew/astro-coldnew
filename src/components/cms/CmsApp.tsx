@@ -600,6 +600,14 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   return payload as T;
 }
 
+type WorkspaceChange = {
+  type: 'page' | 'chat' | 'workspaces';
+  path?: string;
+  id?: string;
+  /** File hash after the change; null when the file is gone. */
+  revision?: string | null;
+};
+
 type SelectOptions = {
   /** push: new navigation, replace: same entry, none: already moved by popstate. */
   history?: 'push' | 'replace' | 'none';
@@ -1130,6 +1138,7 @@ export function CmsApp() {
   /** Full-page view in the main area: a note/home, or the Library. */
   const [view, setView] = useState<'notes' | 'library' | 'chat'>('notes');
   const [chatId, setChatId] = useState('');
+  const [chatVersion, setChatVersion] = useState(0);
   const [chats, setChats] = useState<
     { id: string; title: string; updatedAt: string; messages: number }[]
   >([]);
@@ -1302,6 +1311,63 @@ export function CmsApp() {
   };
 
   selectPostRef.current = selectPost;
+
+  /**
+   * Files changed on disk (git pull, another editor, another tab). Lists
+   * refresh; the open page reloads when it has no unsaved edits, otherwise
+   * the edits stay and the page is marked as a conflict.
+   */
+  const externalChangeRef = useRef<(changes: WorkspaceChange[]) => void>(
+    () => {}
+  );
+  externalChangeRef.current = (changes) => {
+    if (changes.some((change) => change.type !== 'chat'))
+      void loadPosts().catch(() => {});
+    if (changes.some((change) => change.type === 'chat')) {
+      void loadChats();
+      if (changes.some((change) => change.id === chatId))
+        setChatVersion((current) => current + 1);
+    }
+    const open = changes.find(
+      (change) => change.type === 'page' && change.path === selectedPath
+    );
+    if (!open || !selectedPath || savingRef.current) return;
+    if (open.revision === revisionRef.current) return; // Our own save.
+    if (open.revision === null) {
+      setStatus('此頁已在磁碟上移動或刪除');
+      return;
+    }
+    if (dirty || uploadingRef.current) {
+      setConflict(true);
+      setError(
+        '此頁已在其他地方修改（例如 git pull 或其他編輯器）。你的修改尚未儲存，可以重新載入磁碟版本，或先複製目前內容。'
+      );
+      return;
+    }
+    const scrollY = window.scrollY;
+    void selectPost(selectedPath, {
+      history: 'none',
+      confirmed: true,
+      mode,
+      scrollY,
+    })
+      .then(() => setStatus('已載入磁碟上的新版本'))
+      .catch((err) =>
+        setError(err instanceof Error ? err.message : String(err))
+      );
+  };
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return;
+    const source = new EventSource('/api/workspace/events');
+    source.addEventListener('change', (event) => {
+      try {
+        externalChangeRef.current(JSON.parse((event as MessageEvent).data));
+      } catch {
+        /* A malformed event is ignored; the next one carries full state. */
+      }
+    });
+    return () => source.close();
+  }, []);
 
   const popRef = useRef<(event: PopStateEvent) => void>(() => {});
   popRef.current = (event) => {
@@ -3884,6 +3950,7 @@ export function CmsApp() {
         {view === 'chat' && chatId && !activeRef.current && !selectedPath && (
           <ChatView
             chatId={chatId}
+            version={chatVersion}
             workspaceId={workspaceId}
             workspaceName={currentWorkspace?.name ?? workspaceId}
             pages={allPosts}
