@@ -791,8 +791,8 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 214 ⌘K 指令動作與 ⌘? 快捷鍵說明（⌘/ 已是「轉換成」）。
 
 ### 階段 3：資料庫
-- [ ] 215 頁面屬性面板：編輯 frontmatter 屬性與型別驗證，保留未知欄位。
-- [ ] 216 建立資料庫（schema 於資料庫頁 frontmatter、列為子頁 `properties`）與表格檢視：新增列、儲存格編輯、屬性增改刪（批次改寫＋檢查點）。
+- [x] 215 頁面屬性面板：編輯 frontmatter 屬性與型別驗證，保留未知欄位。
+- [x] 216 建立資料庫（schema 於資料庫頁 frontmatter、列為子頁 `properties`）與表格檢視：新增列、儲存格編輯、屬性增改刪（批次改寫＋檢查點）。
 - [ ] 217 檢視：篩選（AND／OR）、排序、分組、多檢視分頁，存於資料庫頁。
 - [ ] 218 看板檢視，拖曳卡片改值。
 - [ ] 219 日曆、清單、圖庫檢視。
@@ -904,3 +904,4 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] M3 驗證分類數量／順序／轉址／RWD／草稿排除，更新本地預覽並逐步 commit；不自動部署。
 
 - M1–M3: Categories are the sole browsing groups. Removed series navigation/overview and redirected old series URLs to matching category URLs; series metadata remains only for chapter ordering and adjacent links. Category pages render ordered chapters once, with remaining posts listed separately; explicit groups without category inherit their existing group category for display, without rewriting MDX. Sidebar stats now count categories. Fixed chapter date styling and retained Taiwan calendar dates. Related unit tests (10), changed-file Biome, Astro check, full verify:release and all legacy chapter/redirect/category-count checks passed. Rebuilt preview on 4325 verifies Android chapter order once, no generated series links, redirects and 4 draft exclusions. No GitHub redeployment.
+- 215–216：資料庫。資料庫是一般頁面，frontmatter `database:` 存 schema（`properties` 為 `{name, type, options?}` 清單、`views` 為檢視設定）；每一列是它的子頁面，值存在列頁 frontmatter `properties:`，以屬性名為鍵（Git diff 好讀，每列都能有正文）。屬性型別：文字、數字、單選、多選、狀態、日期、核取方塊、網址、電子郵件、關聯（關聯的編輯介面於 221）。共用的 `database-model.ts`：schema 讀取（略過無效、重複與保留名「名稱」）、依型別轉值（YAML 手寫的日期會變成 Date 物件，一律轉回 `YYYY-MM-DD`）、篩選（全部／任一）、排序（空值固定在最後）、分組。伺服器 `databases.mjs`：讀取資料庫與列、新增資料庫與列、單一儲存格寫入（伺服器驗證與轉型；清空即移除該鍵；輸入新的選項會自動加進 schema）、屬性新增／改名／刪除／改型別、檢視設定；同一資料庫的 schema 變更串行，改名與刪除逐列以 revision 改寫（先改列再改 schema），每列照常留版本檢查點，檢視中的排序／篩選／分組／隱藏一併更新。介面：`/資料庫` 在目前頁面下建立子資料庫並插入連結，⌘K「新增資料庫」建立在工作區最上層；資料庫頁在標題下顯示檢視分頁與表格：儲存格直接編輯（Enter 或離開即存，Esc 取消；單選／狀態可選或直接輸入新選項；多選以標籤加減；日期選擇器；核取方塊），標題欄可改列標題、滑過出現「開啟」；欄位標題選單可改名、改型別、在此檢視隱藏、刪除（確認後）；最後一欄新增屬性；下方「新增」一列與筆數；隱藏的屬性可一鍵顯示。列頁面在標題下顯示「屬性」面板，修改前會先存下正文的未儲存修改並更新 revision，正文與屬性不會互相衝突。驗收：模型（schema、轉值、篩選全部／任一、排序、分組、改名）與伺服器（建立、列、儲存格寫入與 YAML、新選項、標題、過期 revision、改名／刪除改寫所有列與檢視、新增重複、改型別）單元測試，399 個單元測試通過；新增 verify:database 並接入 verify:notes，Chromium／Firefox 驗證 `/資料庫` 建立子資料庫與連結、表格預設欄、新增列、標題／狀態／多選／日期／數字儲存格寫入 MDX、新選項進 schema、屬性新增／改名（列檔案同步）／隱藏／刪除、列頁屬性面板與正文同時修改不衝突、返回後表格更新。即時更新、frontmatter、區塊、範本、CMS 回歸通過。
