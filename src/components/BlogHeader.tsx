@@ -7,7 +7,6 @@ export function BlogHeader({ pathname }: { pathname: string }) {
     ['首頁', '/'],
     ['分類', '/categories/'],
     ['系列', '/series/'],
-    ['主題', '/topics/'],
     ['歸檔', '/archives/'],
     ['標籤', '/tags/'],
   ];

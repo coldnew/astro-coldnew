@@ -164,7 +164,6 @@ export function BlogNavigation({
               ['文章分類', '/categories/'],
               ['文章標籤', '/tags/'],
               ['文章歸檔', '/archives/'],
-              ['主題', '/topics/'],
               ['系列文章', '/series/'],
               ['關於作者', '/about/'],
             ].map(([title, url]) => (
@@ -176,22 +175,6 @@ export function BlogNavigation({
                 {title}
               </a>
             ))}
-          </nav>
-          <nav className="blog-nav-section" aria-label="主題">
-            <h2>主題</h2>
-            {navigation.topics.map((topic) => (
-              <a
-                key={topic.slug}
-                href={topic.url}
-                aria-current={active(topic.url) ? 'page' : undefined}
-              >
-                <span>{topic.title}</span>
-                <small>{topic.count}</small>
-              </a>
-            ))}
-            <a href="/tags/" className="blog-nav-more">
-              所有標籤 →
-            </a>
           </nav>
           {navigation.currentSeries && (
             <nav
@@ -249,7 +232,6 @@ export function BlogNavigation({
           ['文章分類', '/categories/'],
           ['文章標籤', '/tags/'],
           ['文章歸檔', '/archives/'],
-          ['主題', '/topics/'],
           ['系列文章', '/series/'],
           ['關於作者', '/about/'],
         ]}

@@ -4,14 +4,13 @@ import {
   buildBlogNavigation,
   getContinueReading,
   getSeries,
-  getTopicArticles,
 } from './blog-navigation';
 
 const post = (id: string, data: BlogEntry['data'] = {}): BlogEntry => ({
   id,
   data: { title: id, date: '2025-01-01', ...data },
 });
-test('navigation uses all public articles, deduplicates tags and overlapping topics', () => {
+test('navigation uses all public articles and deduplicates tags', () => {
   const entries = [
     post('a', { tags: ['clojure', 'clojurescript', 'clojure'] }),
     post('b', { tags: 'emacs; linux' }),
@@ -20,8 +19,6 @@ test('navigation uses all public articles, deduplicates tags and overlapping top
   ];
   const nav = buildBlogNavigation(entries);
   expect(nav.stats).toMatchObject({ posts: 2, tags: 4 });
-  expect(nav.topics.find((topic) => topic.slug === 'clojure')?.count).toBe(1);
-  expect(getTopicArticles(entries, 'clojure').map((p) => p.id)).toEqual(['a']);
   expect(nav.currentSeries).toBeUndefined();
 });
 test('series are explicit and ordered independently from dates and categories', () => {

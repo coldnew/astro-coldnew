@@ -2,32 +2,6 @@ import { isPublicData } from '../../scripts/content-policy.mjs';
 import { SITE_TITLE } from '../consts';
 import legacySeries from '../data/legacy-series.json';
 
-export const BLOG_TOPICS = [
-  {
-    slug: 'emacs',
-    title: 'Emacs',
-    tags: ['emacs'],
-    description: '編輯器設定、套件與日常工作流程。',
-  },
-  {
-    slug: 'clojure',
-    title: 'Clojure / ClojureScript',
-    tags: ['clojure', 'clojurescript'],
-    description: 'Clojure 與 ClojureScript 的程式開發筆記。',
-  },
-  {
-    slug: 'ai-tools',
-    title: 'AI 與開發工具',
-    tags: ['opencode', 'agent', 'llm', 'gateway', 'claude'],
-    description: 'Coding Agent、模型與開發工具的實作經驗。',
-  },
-  {
-    slug: 'linux',
-    title: 'Linux',
-    tags: ['linux'],
-    description: 'Linux 系統與工具的使用筆記。',
-  },
-];
 export const BLOG_SERIES = [
   {
     slug: 'coding-agent-cpp',
@@ -87,13 +61,6 @@ export type BlogSeries = {
 export type BlogNavigationData = {
   author: { siteTitle: string; name: string; description: string };
   stats: { posts: number; tags: number; series: number };
-  topics: {
-    slug: string;
-    title: string;
-    url: string;
-    count: number;
-    description: string;
-  }[];
   currentSeries?: BlogSeries;
 };
 function list(value: string[] | string | undefined) {
@@ -127,14 +94,6 @@ export function publicBlogArticles(entries: BlogEntry[]): BlogArticle[] {
 function newest(a: BlogArticle, b: BlogArticle) {
   return b.date.localeCompare(a.date) || a.id.localeCompare(b.id);
 }
-export function getTopicArticles(entries: BlogEntry[], slug: string) {
-  const topic = BLOG_TOPICS.find((item) => item.slug === slug);
-  return topic
-    ? publicBlogArticles(entries)
-        .filter((post) => post.tags.some((tag) => topic.tags.includes(tag)))
-        .sort(newest)
-    : [];
-}
 export function getSeries(entries: BlogEntry[]): BlogSeries[] {
   const articles = publicBlogArticles(entries);
   return BLOG_SERIES.map((series) => ({
@@ -167,13 +126,6 @@ export function buildBlogNavigation(
       tags: new Set(articles.flatMap((post) => post.tags)).size,
       series: series.length,
     },
-    topics: BLOG_TOPICS.map((topic) => ({
-      slug: topic.slug,
-      title: topic.title,
-      description: topic.description,
-      url: `/topics/${topic.slug}/`,
-      count: getTopicArticles(entries, topic.slug).length,
-    })).filter((topic) => topic.count > 0),
     currentSeries: currentId
       ? series.find((group) =>
           group.articles.some((post) => post.id === currentId)
