@@ -1,0 +1,266 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium, firefox } from 'playwright';
+
+const root = await realpath(
+  await mkdtemp(path.join(os.tmpdir(), 'notes-trash-chat-'))
+);
+let server, browser;
+try {
+  const pages = path.join(root, 'pages');
+  await mkdir(pages);
+  await writeFile(
+    path.join(pages, '.layout.json'),
+    JSON.stringify({ version: 1, layout: 'workspace-title' })
+  );
+  const finder = createServer();
+  await new Promise((r) => finder.listen(0, '127.0.0.1', r));
+  const port = finder.address().port;
+  await new Promise((r) => finder.close(r));
+  const origin = `http://127.0.0.1:${port}`;
+  server = spawn(
+    process.execPath,
+    ['--import', 'tsx', 'scripts/notes-server.ts'],
+    {
+      env: {
+        ...process.env,
+        WORKSPACE_DIR: root,
+        PUBLICATION_DIR: path.join(root, 'publications'),
+        NOTES_HOST: '127.0.0.1',
+        NOTES_PORT: String(port),
+      },
+      stdio: 'pipe',
+    }
+  );
+  let logs = '';
+  server.stderr.on('data', (c) => (logs += c));
+  for (let i = 0; ; i++) {
+    try {
+      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
+    } catch {}
+    if (i > 160) throw Error(logs);
+    await delay(100);
+  }
+  const api = async (route, body) => {
+    const response = await fetch(`${origin}/api/workspace/${route}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+    const data = await response.json();
+    assert(response.ok, JSON.stringify(data));
+    return data;
+  };
+  const BROWSERS = (process.env.TEST_BROWSER ?? 'chromium,firefox').split(',');
+  const chatFiles = async (dir = '') => {
+    try {
+      return (await readdir(path.join(root, 'chats', dir))).filter((f) =>
+        f.endsWith('.mdx')
+      );
+    } catch {
+      return [];
+    }
+  };
+  for (const engine of [chromium, firefox].filter((e) =>
+    BROWSERS.includes(e.name())
+  )) {
+    const name = engine.name();
+    browser = await engine.launch();
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 900 },
+    });
+    const errors = [];
+    const dialogs = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('dialog', (dialog) => {
+      dialogs.push(dialog.message());
+      void dialog.accept();
+    });
+    await page.goto(`${origin}/app?workspace=blog`);
+    const sidebarChats = page.getByRole('list', { name: '最近的 AI 對話' });
+
+    // 新對話 writes nothing until the first message.
+    const before = (await chatFiles()).length;
+    await page.getByRole('button', { name: '新對話' }).first().click();
+    await page.waitForURL((url) => url.searchParams.get('chat') === 'new');
+    const box = page.getByPlaceholder('詢問你的筆記，或請 AI 幫忙整理…');
+    await box.waitFor();
+    await delay(500);
+    assert.equal((await chatFiles()).length, before, 'no file for a draft');
+    await box.fill(`Question from ${name}`);
+    await box.press('Enter');
+    await page.waitForURL((url) =>
+      /^[a-f0-9-]{36}$/.test(url.searchParams.get('chat') ?? '')
+    );
+    const chatId = new URL(page.url()).searchParams.get('chat');
+    assert.equal((await chatFiles()).length, before + 1);
+    await sidebarChats
+      .getByRole('button', { name: `Question from ${name}`, exact: true })
+      .waitFor();
+
+    // Delete it from the chat header.
+    await page.getByRole('button', { name: '刪除對話', exact: true }).click();
+    await page.waitForURL((url) => url.searchParams.get('chat') === 'new');
+    assert.match(
+      dialogs.at(-1),
+      new RegExp(`刪除對話「Question from ${name}」`)
+    );
+    assert.equal(
+      await sidebarChats
+        .getByRole('button', { name: `Question from ${name}`, exact: true })
+        .count(),
+      0
+    );
+    assert((await chatFiles('.deleted')).includes(`${chatId}.mdx`));
+    // An unused chat file (from before) is not listed.
+    await api('chats', {});
+    await page.reload();
+    await page.getByPlaceholder('詢問你的筆記，或請 AI 幫忙整理…').waitFor();
+    assert.equal(
+      await sidebarChats
+        .getByRole('button', { name: '未命名對話', exact: true })
+        .count(),
+      0
+    );
+
+    // A page with sub-pages goes to the trash with them…
+    const parent = (
+      await api('page', {
+        frontmatter: { title: `Parent ${name}`, workspaceId: 'blog' },
+        markdown: 'P\n',
+      })
+    ).post;
+    const child = (
+      await api('page', {
+        frontmatter: {
+          title: `Child ${name}`,
+          workspaceId: 'blog',
+          parentId: parent.id,
+        },
+        markdown: 'C\n',
+      })
+    ).post;
+    const grand = (
+      await api('page', {
+        frontmatter: {
+          title: `Grand ${name}`,
+          workspaceId: 'blog',
+          parentId: child.id,
+        },
+        markdown: 'G\n',
+      })
+    ).post;
+    const lone = (
+      await api('page', {
+        frontmatter: { title: `Lone ${name}`, workspaceId: 'blog' },
+        markdown: 'L\n',
+      })
+    ).post;
+    await page.reload();
+    const tree = page.locator('.cms-sidebar');
+    await tree
+      .getByText(`Parent ${name}`, { exact: true })
+      .first()
+      .click({ button: 'right' });
+    await page.getByRole('menuitem', { name: '移到垃圾桶' }).click();
+    await page.waitForFunction(
+      (title) =>
+        ![...document.querySelectorAll('.cms-sidebar *')].some(
+          (el) => el.textContent === title
+        ),
+      `Parent ${name}`
+    );
+    assert.match(dialogs.at(-1), /和底下 2 個子頁面移到垃圾桶/);
+    for (const item of [parent, child, grand])
+      assert.match(
+        await readFile(path.join(pages, item.path), 'utf8'),
+        /deletedAt:/
+      );
+    assert.equal(await page.locator('.cms-error').count(), 0);
+
+    // …and the trash page shows it once, restores it with them,
+    await tree.getByRole('button', { name: '垃圾桶' }).click();
+    const trash = page.getByRole('list', { name: '垃圾桶中的頁面' });
+    const row = trash.locator('li', { hasText: `Parent ${name}` });
+    await row.getByText('含 2 個子頁面').waitFor();
+    assert.equal(
+      await trash.locator('li', { hasText: `Child ${name}` }).count(),
+      0
+    );
+    await row.getByRole('button', { name: `還原 Parent ${name}` }).click();
+    await row.waitFor({ state: 'detached' });
+    for (const item of [parent, child, grand])
+      assert.doesNotMatch(
+        await readFile(path.join(pages, item.path), 'utf8'),
+        /deletedAt:|deletedWith:/
+      );
+
+    // opens a trashed page with restore / delete actions,
+    await api('trash', { path: lone.path, revision: lone.revision });
+    await page.reload();
+    await trash
+      .locator('li', { hasText: `Lone ${name}` })
+      .locator('.cms-trash-open')
+      .click();
+    const banner = page.locator('.cms-trash-banner');
+    await banner.getByText('這一頁在垃圾桶中').waitFor();
+    await banner.getByRole('button', { name: '永久刪除' }).click();
+    await page.getByRole('heading', { name: '垃圾桶' }).waitFor();
+    assert.match(dialogs.at(-1), /永久刪除「Lone/);
+    await assert.rejects(readFile(path.join(pages, lone.path)));
+
+    // and empties the rest for good.
+    const fresh = (await api(`page?path=${encodeURIComponent(parent.path)}`))
+      .post;
+    await api('trash', { path: fresh.path, revision: fresh.revision });
+    await page.reload();
+    await trash.locator('li', { hasText: `Parent ${name}` }).waitFor();
+    await page.getByRole('button', { name: '清空垃圾桶' }).click();
+    await page.getByText('垃圾桶是空的。').waitFor();
+    for (const item of [parent, child, grand])
+      await assert.rejects(readFile(path.join(pages, item.path)));
+
+    // Phones: no sideways scrolling on the trash page.
+    await page.setViewportSize({ width: 390, height: 800 });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1
+      ),
+      false
+    );
+
+    assert.deepEqual(errors, []);
+    await browser.close();
+    browser = null;
+    console.log(
+      `${name}: draft chats write no file, first message saves it, delete from the chat header, unused chats hidden; pages trashed with sub-pages, trash page restore, trashed-page banner, permanent delete and empty trash passed.`
+    );
+  }
+} catch (error) {
+  const page = browser?.contexts()[0]?.pages()[0];
+  if (page) {
+    await mkdir('agent-screenshots', { recursive: true });
+    await page.screenshot({
+      path: 'agent-screenshots/trash-chat-failure.png',
+      fullPage: true,
+    });
+  }
+  throw error;
+} finally {
+  await browser?.close();
+  server?.kill('SIGTERM');
+  await rm(root, { recursive: true, force: true });
+}

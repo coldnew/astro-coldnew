@@ -163,14 +163,19 @@ try {
     await chat.getByText('今天想從筆記裡找什麼？').waitFor();
     const url = new URL(page.url());
     assert.equal(url.searchParams.get('view'), 'chat');
-    const chatId = url.searchParams.get('chat');
-    assert.match(chatId, /^[a-f0-9-]{36}$/);
+    // A draft: no file until the first message.
+    assert.equal(url.searchParams.get('chat'), 'new');
+    let chatId = '';
     const composer = chat.getByRole('textbox', { name: '詢問 AI' });
 
     // The agent searches, reads, and answers with a citation and a source chip.
     await composer.fill('我寫過牛肉湯嗎？');
     await composer.press('Enter');
     await chat.getByText('要早上排隊').waitFor();
+    await page.waitForURL((next) =>
+      /^[a-f0-9-]{36}$/.test(next.searchParams.get('chat') ?? '')
+    );
+    chatId = new URL(page.url()).searchParams.get('chat');
     assert.equal(await composer.inputValue(), '');
     assert.equal(
       await chat.locator('.cms-chat-markdown strong').first().textContent(),
@@ -279,7 +284,7 @@ try {
     const library = page.getByRole('region', { name: '頁面庫' });
     await library.getByRole('tab', { name: 'AI 對話', exact: true }).click();
     await library
-      .getByRole('button', { name: new RegExp(`牛肉湯對話 ${name}`) })
+      .getByRole('button', { name: new RegExp(`^牛肉湯對話 ${name}`) })
       .click();
     await chat.getByText('要早上排隊').waitFor();
     await page.goBack();
