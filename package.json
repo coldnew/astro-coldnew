@@ -65,6 +65,7 @@
     "verify:chat": "npm run notes:build && node scripts/verify-notes-chat.mjs",
     "verify:live": "npm run notes:build && node scripts/verify-notes-live.mjs",
     "verify:toc": "npm run notes:build && node scripts/verify-notes-toc.mjs",
+    "verify:bookmark": "npm run notes:build && node scripts/verify-notes-bookmark.mjs",
     "verify:theme": "npm run notes:build && node scripts/verify-notes-theme.mjs",
     "verify:colors": "npm run notes:build && node scripts/verify-notes-colors.mjs",
     "verify:mentions": "npm run notes:build && node scripts/verify-notes-mentions.mjs",
