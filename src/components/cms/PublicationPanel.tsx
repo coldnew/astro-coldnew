@@ -32,6 +32,7 @@ type Props = {
     path: string;
     publication: PublicationEntry | null;
   }) => void;
+  onEditSummary: () => void;
   summaryReviewRequired?: boolean;
   onReviewSummary?: () => void;
   onChanged: () => Promise<void>;
@@ -44,6 +45,7 @@ export function PublicationPanel({
   blocked,
   canPublish = true,
   summaryReviewRequired = false,
+  onEditSummary,
   onReviewSummary,
   onPublicationState,
   onChanged,
@@ -65,8 +67,11 @@ export function PublicationPanel({
   const [effectiveSummary, setEffectiveSummary] = useState<{
     text: string;
     source: string;
+    key: string;
   }>();
   const [previewError, setPreviewError] = useState('');
+  const previewKey = JSON.stringify({ path, revision, settings: fields });
+  const previewReady = effectiveSummary?.key === previewKey && !previewError;
   useEffect(() => {
     if (!revision || blocked) return;
     const abort = new AbortController();
@@ -74,14 +79,14 @@ export function PublicationPanel({
       fetch('/api/workspace/publication-preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path, revision, settings: fields }),
+        body: previewKey,
         signal: abort.signal,
       })
         .then(async (response) => {
           const data = await response.json();
           if (!response.ok) throw new Error(data.error || '無法預覽摘要');
           if (!abort.signal.aborted) {
-            setEffectiveSummary(data.summary);
+            setEffectiveSummary({ ...data.summary, key: previewKey });
             setPreviewError('');
           }
         })
@@ -98,7 +103,7 @@ export function PublicationPanel({
       clearTimeout(timer);
       abort.abort();
     };
-  }, [path, revision, fields, blocked]);
+  }, [previewKey, revision, blocked]);
   const [initialized, setInitialized] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -208,9 +213,12 @@ export function PublicationPanel({
       </p>
       <section aria-label="實際對外摘要" className="cms-effective-summary">
         <strong>實際對外摘要</strong>
+        <button type="button" onClick={onEditSummary}>
+          編輯對外摘要
+        </button>
         {blocked ? (
           <p>儲存完成後更新預覽。</p>
-        ) : effectiveSummary ? (
+        ) : previewReady && effectiveSummary ? (
           <>
             <p>
               來源：{effectiveSummary.source} · 用於
@@ -327,7 +335,7 @@ export function PublicationPanel({
           {canPublish && (
             <button
               type="button"
-              disabled={blocked || summaryReviewRequired}
+              disabled={blocked || summaryReviewRequired || !previewReady}
               onClick={() => act('publish')}
             >
               {state.publication ? '更新 Blog 發布版本' : '建立 Blog 發布版本'}

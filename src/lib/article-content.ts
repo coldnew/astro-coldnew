@@ -72,18 +72,16 @@ export function articleSummaryDetails(
   limit = 300
 ) {
   const description = data.description?.trim();
-  const boundary = excerptBeforeBoundary(body);
   const candidates = [
     ['AI 摘要', data.aiSummary?.trim()],
     ['手動 excerpt', data.excerpt?.trim()],
     ['文章描述', description !== 'Generated from Org-mode' ? description : ''],
-    ['摘要分界', boundary],
-    ['正文', body],
   ] as const;
-  const [source, value] = candidates.find(
-    ([source, value]) =>
-      value !== undefined && (value !== '' || source === '摘要分界')
-  ) ?? ['正文', ''];
+  const selected = candidates.find(([, value]) => Boolean(value));
+  const boundary = selected ? undefined : excerptBeforeBoundary(body);
+  const [source, value] =
+    selected ??
+    (boundary !== undefined ? ['摘要分界', boundary] : ['正文', body]);
   const result = plainText(value ?? '');
   return {
     source,

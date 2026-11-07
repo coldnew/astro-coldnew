@@ -28,7 +28,7 @@ export function summaryFingerprint(value) {
 export function summaryProvenance(markdown, summary, kind = 'reviewed') {
   return {
     body: summaryFingerprint(markdown),
-    summary: summaryFingerprint(summary),
+    summary: summaryFingerprint(summary.trim()),
     kind,
     reviewedAt: new Date().toISOString(),
   };
@@ -39,7 +39,7 @@ export function summaryFreshness(markdown, summary, source) {
     !source ||
     typeof source !== 'object' ||
     typeof source.body !== 'string' ||
-    source.summary !== summaryFingerprint(summary)
+    source.summary !== summaryFingerprint(summary.trim())
   )
     return 'unknown';
   return source.body === summaryFingerprint(markdown) ? 'current' : 'stale';

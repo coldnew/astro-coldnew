@@ -106,6 +106,13 @@ test('public annotations render as escaped text without executing MDX or HTML', 
 test('summary freshness tracks body and accepted text, not private annotations', () => {
   const source = summaryProvenance('body', 'summary');
   expect(summaryFreshness('body', 'summary', source)).toBe('current');
+  expect(
+    summaryFreshness(
+      'body',
+      ' summary ',
+      summaryProvenance('body', ' summary ')
+    )
+  ).toBe('current');
   expect(summaryFreshness('edited', 'summary', source)).toBe('stale');
   expect(summaryFreshness('body', 'manual edit', source)).toBe('unknown');
   expect(summaryFreshness('body', 'summary', undefined)).toBe('unknown');

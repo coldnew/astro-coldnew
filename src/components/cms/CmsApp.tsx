@@ -920,6 +920,11 @@ export function CmsApp() {
   const [workspaceDirectories, setWorkspaceDirectories] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [markdown, setMarkdown] = useState('');
+  const summaryState = useMemo(
+    () =>
+      summaryFreshness(markdown, form.aiSummary ?? '', form.aiSummarySource),
+    [markdown, form.aiSummary, form.aiSummarySource]
+  );
   const [serverSettingsOpen, setServerSettingsOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiTarget, setAiTarget] = useState<AiTarget | null>(null);
@@ -5350,7 +5355,7 @@ export function CmsApp() {
             <button
               type="button"
               aria-label="批注與對外摘要"
-              title="批注與對外摘要"
+              title={`批注與對外摘要 · ${summaryState === 'empty' ? '未設定摘要' : summaryState === 'current' ? '摘要已確認' : '摘要待檢查'}`}
               popoverTarget="note-insights"
               popoverTargetAction="show"
               onClick={() => setInsightsTab('annotations')}
@@ -6048,12 +6053,7 @@ export function CmsApp() {
                 title={form.title}
                 description={form.description}
                 summaryReviewRequired={
-                  Boolean(form.aiSummary?.trim()) &&
-                  summaryFreshness(
-                    markdown,
-                    form.aiSummary ?? '',
-                    form.aiSummarySource
-                  ) !== 'current'
+                  summaryState !== 'empty' && summaryState !== 'current'
                 }
                 onReviewSummary={() =>
                   updateForm(
@@ -6061,6 +6061,7 @@ export function CmsApp() {
                     summaryProvenance(markdown, form.aiSummary ?? '')
                   )
                 }
+                onEditSummary={() => openInsights('summary')}
                 onPublicationState={setPublicationState}
                 canPublish={publishingEnabled}
                 blocked={
