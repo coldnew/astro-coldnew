@@ -145,10 +145,20 @@ try {
         .getByRole('dialog', { name: '對外摘要', exact: true })
         .isVisible())
     ) {
-      await page.getByRole('button', { name: '批注', exact: true }).click();
+      if (await page.locator('.cms-annotation-rail').count())
+        await page
+          .getByRole('button', { name: '關閉批注', exact: true })
+          .click();
+      if (
+        !(await page
+          .getByRole('dialog', { name: '頁面設定', exact: true })
+          .isVisible())
+      )
+        await page.getByRole('button', { name: '發布', exact: true }).click();
       await page
-        .locator('.cms-annotation-rail')
+        .getByRole('dialog', { name: '頁面設定', exact: true })
         .getByRole('button', { name: '編輯對外摘要', exact: true })
+        .first()
         .click();
     }
   };
@@ -457,10 +467,11 @@ try {
   await savedProposal(page, '主分頁草稿');
   const other = await page.context().newPage();
   await other.goto(`${origin}/app?workspace=blog&path=annotations.mdx`);
-  await other.getByRole('button', { name: '批注', exact: true }).click();
+  await other.getByRole('button', { name: '發布', exact: true }).click();
   await other
-    .locator('.cms-annotation-rail')
+    .getByRole('dialog', { name: '頁面設定', exact: true })
     .getByRole('button', { name: '編輯對外摘要', exact: true })
+    .first()
     .click();
   await other.getByRole('tab', { name: '對外摘要', exact: true }).click();
   await other.getByRole('button', { name: '還原提案', exact: true }).click();

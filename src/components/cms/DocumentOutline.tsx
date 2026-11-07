@@ -52,10 +52,18 @@ export function DocumentOutline({
   markdown,
   mode,
   onSourceJump,
+  open: controlledOpen,
+  onOpenChange,
+  suppressed = false,
+  tools,
 }: {
   markdown: string;
   mode: string;
   onSourceJump: (offset: number) => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  suppressed?: boolean;
+  tools?: React.ReactNode;
 }) {
   const navId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -63,7 +71,15 @@ export function DocumentOutline({
   const focusOnOpen = useRef(false);
   const headings = useMemo(() => documentHeadings(markdown), [markdown]);
   const [active, setActive] = useState('');
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = controlledOpen ?? localOpen;
+  const setOpen = useCallback(
+    (value: boolean) => {
+      setLocalOpen(value);
+      onOpenChange?.(value);
+    },
+    [onOpenChange]
+  );
   const elementFor = useCallback(
     (heading: OutlineHeading) => {
       const matches = headings.filter(
@@ -220,7 +236,7 @@ export function DocumentOutline({
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('focusin', blur);
     };
-  }, [open]);
+  }, [open, setOpen]);
   const base = Math.min(...headings.map((heading) => heading.depth), 6);
   return (
     <div className="cms-outline" data-open={open}>
@@ -249,62 +265,65 @@ export function DocumentOutline({
             '本頁目錄'}
         </span>
       </button>
-      {createPortal(
-        <nav
-          id={navId}
-          ref={nav}
-          aria-label="文件目錄"
-          className="cms-outline-nav cms-workspace-surface"
-          data-open={open}
-        >
-          <header>
-            <strong>本頁目錄</strong>
-            <button
-              type="button"
-              aria-label="關閉文件目錄"
-              onClick={() => {
-                setOpen(false);
-                trigger.current?.focus({ preventScroll: true });
-              }}
-            >
-              <X size={15} />
-            </button>
-          </header>
-          {!headings.length && (
-            <p>尚無章節標題。輸入 # 或新增標題區塊以建立文件結構。</p>
-          )}
-          {headings.map((heading) => (
-            <button
-              type="button"
-              key={heading.id}
-              data-level={heading.depth - base}
-              style={{
-                paddingInlineStart: Math.max(0, heading.depth - base) * 12 + 10,
-              }}
-              aria-current={active === heading.id ? 'location' : undefined}
-              onClick={() => {
-                const element =
-                  mode === 'visual' ? elementFor(heading) : undefined;
-                if (element)
-                  element.scrollIntoView({
-                    block: 'start',
-                    behavior: window.matchMedia(
-                      '(prefers-reduced-motion: reduce)'
-                    ).matches
-                      ? 'auto'
-                      : 'smooth',
-                  });
-                else onSourceJump(heading.offset);
-                setActive(heading.id);
-                setOpen(false);
-              }}
-            >
-              {heading.label}
-            </button>
-          ))}
-        </nav>,
-        document.body
-      )}
+      {!suppressed &&
+        createPortal(
+          <nav
+            id={navId}
+            ref={nav}
+            aria-label="文件目錄"
+            className="cms-outline-nav cms-workspace-surface"
+            data-open={open}
+          >
+            {tools}
+            <header>
+              <strong>本頁目錄</strong>
+              <button
+                type="button"
+                aria-label="關閉文件目錄"
+                onClick={() => {
+                  setOpen(false);
+                  trigger.current?.focus({ preventScroll: true });
+                }}
+              >
+                <X size={15} />
+              </button>
+            </header>
+            {!headings.length && (
+              <p>尚無章節標題。輸入 # 或新增標題區塊以建立文件結構。</p>
+            )}
+            {headings.map((heading) => (
+              <button
+                type="button"
+                key={heading.id}
+                data-level={heading.depth - base}
+                style={{
+                  paddingInlineStart:
+                    Math.max(0, heading.depth - base) * 12 + 10,
+                }}
+                aria-current={active === heading.id ? 'location' : undefined}
+                onClick={() => {
+                  const element =
+                    mode === 'visual' ? elementFor(heading) : undefined;
+                  if (element)
+                    element.scrollIntoView({
+                      block: 'start',
+                      behavior: window.matchMedia(
+                        '(prefers-reduced-motion: reduce)'
+                      ).matches
+                        ? 'auto'
+                        : 'smooth',
+                    });
+                  else onSourceJump(heading.offset);
+                  setActive(heading.id);
+                  setOpen(false);
+                }}
+              >
+                {heading.label}
+              </button>
+            ))}
+          </nav>,
+          document.body
+        )}
     </div>
   );
 }

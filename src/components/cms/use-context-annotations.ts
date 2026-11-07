@@ -65,13 +65,15 @@ export function useContextAnnotations(options: Options) {
             current.fallback,
             scope
           )
-        : (selection ??
-          captureAnnotationSelection(
+        : (captureAnnotationSelection(
             current.editor,
             current.session.current,
             current.mode,
             current.fallback
-          ));
+          ) ??
+          (document.activeElement?.closest('.cms-annotation-adder')
+            ? selection
+            : undefined));
       if (!captured)
         throw new Error(
           '請先在同一段落或標題內選取文字；整篇想法可新增整頁備忘'
@@ -307,6 +309,8 @@ export function useContextAnnotations(options: Options) {
     close: () => {
       setOpen(false);
       setSelection(undefined);
+      setMessage('');
+      setReanchor(undefined);
     },
     beginReanchor: (id: string) => {
       setReanchor(id);

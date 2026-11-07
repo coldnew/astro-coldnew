@@ -102,6 +102,7 @@ type Menu = {
   blockId: string;
   selectedText: string;
   range?: SlateRange;
+  selectionUnsupported?: boolean;
   imageId?: string;
   /** Showing the link editor instead of the action list. */
   link?: boolean;
@@ -124,6 +125,7 @@ export function EditorContextMenu({
     blockId: string;
     selectedText: string;
     range?: SlateRange;
+    selectionUnsupported?: boolean;
   }) => void;
   onAi: (scope: {
     blockId: string;
@@ -233,6 +235,12 @@ export function EditorContextMenu({
       y,
       blockId,
       selectedText,
+      selectionUnsupported: Boolean(
+        selection &&
+          !selection.isCollapsed &&
+          selection.toString() &&
+          !selectedText
+      ),
       range,
       imageId: target.closest<HTMLElement>('[data-image-id]')?.dataset.imageId,
       link: link && Boolean(range && selectedText),

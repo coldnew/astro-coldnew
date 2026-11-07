@@ -109,17 +109,18 @@ try {
     .locator('[data-slate-string]')
     .filter({ hasText: '中文重點' })
     .first();
-  await leaf.click();
-  await leaf.evaluate((el) => {
-    const node = el.firstChild;
-    const r = document.createRange();
-    r.setStart(node, 0);
-    r.setEnd(node, node.textContent.length);
-    const s = getSelection();
-    s.removeAllRanges();
-    s.addRange(r);
-    document.dispatchEvent(new Event('selectionchange'));
-  });
+  const selectLeaf = async (locator) => {
+    await locator.scrollIntoViewIfNeeded();
+    const box = await locator.boundingBox();
+    assert(box);
+    await page.mouse.move(box.x + 1, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width - 1, box.y + box.height / 2, {
+      steps: 8,
+    });
+    await page.mouse.up();
+  };
+  await selectLeaf(leaf);
   await page
     .getByRole('button', { name: '＋ 批注選取內容', exact: true })
     .click();
@@ -137,6 +138,7 @@ try {
   assert.equal(saved.frontmatter.annotations[0].target.quote.exact, '中文重點');
   assert.equal(saved.frontmatter.annotations[0].export, false);
   assert.equal(saved.markdown, source);
+  assert.equal(saved.frontmatter.custom, 'keep');
   await page
     .getByRole('article', { name: '關於：中文重點', exact: true })
     .getByText('已儲存', { exact: true })
@@ -147,6 +149,41 @@ try {
   await page
     .getByRole('article', { name: '關於：中文重點', exact: true })
     .waitFor();
+  await page
+    .getByRole('button', { name: '中文重點', exact: true })
+    .press('Enter');
+  await page.locator('.cms-annotation-card.active').waitFor();
+  await page.getByRole('button', { name: '關閉批注', exact: true }).click();
+  await page
+    .getByRole('button', { name: '查看此段 1 則批注', exact: true })
+    .click();
+  await page.locator('.cms-annotation-card.active').waitFor();
+  await page
+    .getByRole('button', { name: '關閉批注', exact: true })
+    .press('Escape');
+  assert(
+    await page
+      .getByRole('button', { name: '批注', exact: true })
+      .evaluate((el) => el === document.activeElement)
+  );
+  await page.getByRole('button', { name: '批注', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: '文件輔助工具' })
+    .getByRole('button', { name: 'AI 寫作', exact: true })
+    .click();
+  assert.equal(await page.locator('.cms-annotation-rail').count(), 0);
+  await page
+    .getByRole('navigation', { name: '文件輔助工具' })
+    .getByRole('button', { name: '目錄', exact: true })
+    .click();
+  assert.equal(await page.locator('.notes-ai-panel').count(), 0);
+  await page
+    .getByRole('navigation', { name: '文件目錄', exact: true })
+    .waitFor();
+  await page
+    .getByRole('navigation', { name: '文件輔助工具' })
+    .getByRole('button', { name: '批注', exact: true })
+    .click();
   await page
     .getByRole('article', { name: '關於：中文重點', exact: true })
     .getByRole('button', { name: '完成批注', exact: true })
@@ -165,15 +202,7 @@ try {
   await page.getByRole('button', { name: '關閉批注', exact: true }).click();
   // Keyboard and custom context menu retain the same selected quote.
   for (const entry of ['keyboard', 'context']) {
-    await leaf.click();
-    await leaf.evaluate((el) => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      const selection = getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      document.dispatchEvent(new Event('selectionchange'));
-    });
+    await selectLeaf(leaf);
     await page
       .getByRole('button', { name: '＋ 批注選取內容', exact: true })
       .waitFor();
@@ -188,6 +217,48 @@ try {
   }
   const current = (await api('page?path=context.mdx')).post;
   assert.equal(current.frontmatter.annotations.length, 1);
+  await leaf.click();
+  await page.evaluate(() => {
+    const first = [...document.querySelectorAll('[data-slate-string]')].find(
+      (el) => el.textContent === '中文重點'
+    );
+    const last = [...document.querySelectorAll('[data-slate-string]')].find(
+      (el) => el.textContent.includes('另一段不需要被改寫')
+    );
+    const range = document.createRange();
+    range.setStart(first.firstChild, 0);
+    range.setEnd(last.firstChild, last.firstChild.textContent.length);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  await page.keyboard.press('Control+Shift+M');
+  await page
+    .getByText('請先在同一段落或標題內選取文字；整篇想法可新增整頁備忘', {
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(await page.getByLabel('批注想法', { exact: true }).count(), 0);
+  await page.getByRole('button', { name: '關閉批注', exact: true }).click();
+  await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
+  const sourceEditor = page.getByLabel('MDX 原始碼', { exact: true });
+  await sourceEditor.focus();
+  await sourceEditor.press('Control+Home');
+  await sourceEditor.press('ArrowRight');
+  await sourceEditor.press('ArrowRight');
+  await sourceEditor.press('ArrowRight');
+  await sourceEditor.press('Shift+End');
+  await page
+    .getByRole('button', { name: '＋ 批注選取內容', exact: true })
+    .click();
+  assert.equal(
+    await page.locator('.cms-annotation-composer blockquote').innerText(),
+    '原文'
+  );
+  await page.getByLabel('批注想法', { exact: true }).fill('來源碼引用取消');
+  await page.getByRole('button', { name: '取消', exact: true }).click();
+  await page.getByRole('button', { name: '關閉批注', exact: true }).click();
+  await page.getByRole('button', { name: '視覺編輯', exact: true }).click();
   await api('page', {
     path: current.path,
     revision: current.revision,
@@ -208,15 +279,7 @@ try {
     .locator('[data-slate-string]')
     .filter({ hasText: '改寫過的重點' })
     .first();
-  await replacement.click();
-  await replacement.evaluate((el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const selection = getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
-    document.dispatchEvent(new Event('selectionchange'));
-  });
+  await selectLeaf(replacement);
   await page
     .getByRole('button', { name: '連結到這段原文', exact: true })
     .click();
@@ -254,6 +317,90 @@ try {
     '重載後的私人草稿。'
   );
   await page.getByRole('button', { name: '取消', exact: true }).click();
+  const beforeFailure = (await api('page?path=context.mdx')).post;
+  // A failed metadata write must retain the composer and allow a truthful retry.
+  await page
+    .getByRole('button', { name: '＋ 新增整頁備忘', exact: true })
+    .click();
+  await page
+    .getByLabel('批注想法', { exact: true })
+    .fill('儲存失敗後仍在的想法');
+  const rejectSave = async (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Fixture unavailable' }),
+        })
+      : route.continue();
+  await page.route('**/api/workspace/page', rejectSave);
+  await page.getByRole('button', { name: '儲存批注', exact: true }).click();
+  await page
+    .getByText('批注尚未存到檔案，草稿已保留。請修復儲存問題後重試。', {
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(
+    (await api('page?path=context.mdx')).post.frontmatter.annotations.length,
+    1
+  );
+  assert.equal(
+    await page.getByLabel('批注想法', { exact: true }).inputValue(),
+    '儲存失敗後仍在的想法'
+  );
+  await page.unroute('**/api/workspace/page', rejectSave);
+  await page.getByRole('button', { name: '儲存批注', exact: true }).click();
+  const retried = await until((p) => p.frontmatter.annotations.length === 2);
+  const memo = page.getByRole('article', { name: '整頁備忘', exact: true });
+  await memo.getByText('已儲存', { exact: true }).waitFor();
+  await memo.getByLabel('批注操作', { exact: true }).click();
+  await memo.getByRole('button', { name: '刪除', exact: true }).click();
+  await until((p) => p.frontmatter.annotations.length === 1);
+  await page.getByRole('button', { name: '復原刪除批注', exact: true }).click();
+  await until((p) => p.frontmatter.annotations.length === 2);
+  assert.deepEqual(
+    (await api('page?path=context.mdx')).post.frontmatter.annotations[1],
+    retried.frontmatter.annotations[1]
+  );
+  // Remove only the fixture memo; subsequent 20-card checks keep their original count.
+  const afterUndo = (await api('page?path=context.mdx')).post;
+  await api('page', {
+    path: afterUndo.path,
+    revision: afterUndo.revision,
+    markdown: afterUndo.markdown,
+    frontmatter: { annotations: beforeFailure.frontmatter.annotations },
+  });
+  await page.reload();
+  await page.getByRole('button', { name: '批注', exact: true }).click();
+  const firstCard = page.getByRole('article', {
+    name: '關於：改寫過的重點',
+    exact: true,
+  });
+  await firstCard.getByLabel('批注操作', { exact: true }).click();
+  await firstCard.getByRole('button', { name: '編輯', exact: true }).click();
+  await page.getByLabel('批注想法', { exact: true }).fill('尚未送出的編輯想法');
+  const beforeExternal = (await api('page?path=context.mdx')).post;
+  await api('page', {
+    path: beforeExternal.path,
+    revision: beforeExternal.revision,
+    markdown: beforeExternal.markdown,
+    frontmatter: {
+      annotations: beforeExternal.frontmatter.annotations.map((entry) => ({
+        ...entry,
+        text: '另一分頁已更新的想法',
+      })),
+    },
+  });
+  await firstCard.getByText('另一分頁已更新的想法', { exact: true }).waitFor();
+  await page.getByRole('button', { name: '儲存批注', exact: true }).click();
+  await page
+    .getByText('這則批注已有其他修改，請先檢查；草稿已保留。', { exact: true })
+    .waitFor();
+  assert.equal(
+    (await api('page?path=context.mdx')).post.frontmatter.annotations[0].text,
+    '另一分頁已更新的想法'
+  );
+  await page.getByRole('button', { name: '取消', exact: true }).click();
   const withNotes = (await api('page?path=context.mdx')).post;
   await api('page', {
     path: withNotes.path,
@@ -269,13 +416,28 @@ try {
         })),
       ],
     },
-    markdown: withNotes.markdown,
+    markdown:
+      withNotes.markdown +
+      Array.from(
+        { length: 80 },
+        (_, i) =>
+          `\n\n## 延伸章節 ${i + 1}\n\n這是長文閱讀與批注定位的驗證段落 ${i + 1}。`
+      ).join(''),
   });
   await page.getByRole('button', { name: '未完成', exact: true }).click();
   await page.waitForFunction(
     () => document.querySelectorAll('.cms-annotation-card').length === 20
   );
   assert.equal(await page.locator('.cms-annotation-list textarea').count(), 0);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.getByRole('button', { name: '改寫過的重點', exact: true }).click();
+  await page.waitForFunction(() => {
+    const leaf = [...document.querySelectorAll('[data-slate-string]')].find(
+      (el) => el.textContent === '改寫過的重點'
+    );
+    const rect = leaf?.getBoundingClientRect();
+    return rect && rect.top > 0 && rect.bottom < innerHeight;
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   assert(
     await page.evaluate(
@@ -286,8 +448,78 @@ try {
     path: `agent-screenshots/context-${browserName}.png`,
   });
   assert.deepEqual(errors, []);
+  const repaired = (await api('page?path=context.mdx')).post;
+  const publicPage = (
+    await api('page', {
+      path: 'public-context.mdx',
+      markdown: repaired.markdown,
+      frontmatter: {
+        title: 'Static annotation fixture',
+        workspaceId: 'blog',
+        annotations: [
+          { ...repaired.frontmatter.annotations[0], export: true },
+          { id: 'never', text: 'PRIVATE_CONTEXT_SECRET', export: false },
+        ],
+      },
+    })
+  ).post;
+  const publication = (
+    await api('publish', {
+      path: publicPage.path,
+      revision: publicPage.revision,
+    })
+  ).publication;
+  const publicUrl = `${origin}/preview/publication?page=${publicPage.id}&snapshot=${publication.snapshot}`;
+  const html = await (await fetch(publicUrl)).text();
+  assert(
+    !/PRIVATE_CONTEXT_SECRET|quoteHash|sourceHash|&quot;prefix&quot;/.test(html)
+  );
+  const readerContext = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 390, height: 844 },
+  });
+  const reader = await readerContext.newPage();
+  await reader.goto(publicUrl);
+  await reader.locator('.annotation-reference a').click();
+  assert.equal(
+    await reader.locator('.exported-annotations li:target').count(),
+    1
+  );
+  await reader.getByRole('link', { name: '返回批注原文', exact: true }).click();
+  assert.equal(await reader.locator('.annotation-reference:target').count(), 1);
+  assert(
+    await reader.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth
+    )
+  );
+  await reader.screenshot({
+    path: `agent-screenshots/context-static-${browserName}.png`,
+  });
+  const changedPublic = (
+    await api('page', {
+      path: publicPage.path,
+      revision: publicPage.revision,
+      frontmatter: {},
+      markdown: '原文已移除。',
+    })
+  ).post;
+  const refused = await fetch(`${origin}/api/workspace/publish`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      path: changedPublic.path,
+      revision: changedPublic.revision,
+      publicationRevision: publication.snapshot,
+    }),
+  });
+  assert(!refused.ok);
+  assert((await refused.text()).includes('待定位'));
+  assert(
+    (await (await fetch(publicUrl)).text()).includes('annotation-reference')
+  );
+  await readerContext.close();
   console.log(
-    `${browserName}: contextual selection, MDX preservation, reload, resolve/reopen, unanchored repair, private composer drafts and 20-card mobile passed`
+    `${browserName}: contextual mouse/keyboard/source selection, shared tools, retry/conflict/undo, 20-card mobile and no-JS public references passed`
   );
 } catch (cause) {
   const failed = browser?.contexts()[0]?.pages()[0];

@@ -25,6 +25,7 @@ export type AnnotationScope = {
   blockId: string;
   selectedText: string;
   range?: SlateRange;
+  selectionUnsupported?: boolean;
 };
 export type AnnotationSelection = {
   target: AnnotationTarget;
@@ -38,6 +39,10 @@ export function captureAnnotationSelection(
   fallback: (value: ReturnType<YooEditor['getEditorValue']>) => string,
   scope?: AnnotationScope
 ): AnnotationSelection | undefined {
+  if (scope?.selectionUnsupported)
+    throw new Error(
+      '跨區塊選取尚未支援文字批注，請在同一段落或標題內選取；也可新增整頁備忘'
+    );
   if (mode === 'markdown') {
     const source = sourceEditorFor(document.activeElement);
     if (!source || source.selectionStart === source.selectionEnd) return;

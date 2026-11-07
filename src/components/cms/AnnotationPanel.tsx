@@ -51,7 +51,7 @@ type Props = {
   onLocate: (id: string) => void;
   onReanchor: (id: string) => void;
   onClose: () => void;
-  onSummary: () => void;
+  tools?: React.ReactNode;
 };
 const recordKey = (value: unknown) =>
   JSON.stringify(value, (_, item) =>
@@ -92,6 +92,7 @@ export function AnnotationPanel(props: Props) {
   // A synchronous per-tab recovery copy covers reload before IDB commits.
   const setDraft = useCallback(
     (next: Composer | null) => {
+      setError('');
       try {
         if (next?.text) sessionStorage.setItem(journal, JSON.stringify(next));
         else sessionStorage.removeItem(journal);
@@ -107,6 +108,31 @@ export function AnnotationPanel(props: Props) {
   const input = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLElement>(null);
   const seen = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!props.open) return;
+    const viewport = window.visualViewport;
+    const update = () => {
+      const element = panel.current;
+      if (!element || !window.matchMedia('(max-width:767px)').matches) return;
+      element.style.setProperty(
+        '--annotation-viewport-height',
+        `${viewport?.height ?? innerHeight}px`
+      );
+      element.style.setProperty(
+        '--annotation-viewport-bottom',
+        `${Math.max(0, innerHeight - ((viewport?.height ?? innerHeight) + (viewport?.offsetTop ?? 0)))}px`
+      );
+    };
+    update();
+    viewport?.addEventListener('resize', update);
+    viewport?.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    return () => {
+      viewport?.removeEventListener('resize', update);
+      viewport?.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [props.open]);
   useEffect(() => {
     let current = true;
     store
@@ -252,15 +278,27 @@ export function AnnotationPanel(props: Props) {
   }, [props.open, props.activeId, notes]);
   const location = (note: ReturnType<typeof readAnnotations>[number]) =>
     resolveAnnotationTarget(projection, note.target);
-  const visible = notes.filter(
-    (note) =>
-      !note.supported ||
-      (filter === 'unanchored'
-        ? ['missing', 'ambiguous', 'unsupported'].includes(location(note).state)
-        : filter === 'resolved'
-          ? note.resolved
-          : !note.resolved)
-  );
+  const visible = notes
+    .filter(
+      (note) =>
+        !note.supported ||
+        (filter === 'unanchored'
+          ? ['missing', 'ambiguous', 'unsupported'].includes(
+              location(note).state
+            )
+          : filter === 'resolved'
+            ? note.resolved
+            : !note.resolved)
+    )
+    .sort((a, b) => {
+      const first = location(a),
+        second = location(b);
+      const firstPosition =
+        first.state === 'linked' ? first.start : Number.POSITIVE_INFINITY;
+      const secondPosition =
+        second.state === 'linked' ? second.start : Number.POSITIVE_INFINITY;
+      return firstPosition - secondPosition || a.index - b.index;
+    });
   function commit() {
     if (!draft || props.disabled || props.saving || !projection.valid) return;
     try {
@@ -316,6 +354,7 @@ export function AnnotationPanel(props: Props) {
       }}
       aria-label="個人批注"
     >
+      {props.tools}
       <header>
         <strong>
           個人批注{' '}
@@ -417,9 +456,13 @@ export function AnnotationPanel(props: Props) {
             <div>
               <button
                 type="button"
-                onClick={() =>
-                  draft.attempted ? props.onClose() : setDraft(null)
-                }
+                onClick={() => {
+                  if (draft.attempted) props.onClose();
+                  else {
+                    setDraft(null);
+                    setNotice('');
+                  }
+                }}
               >
                 {draft.attempted ? '保留草稿並關閉' : '取消'}
               </button>
@@ -502,7 +545,14 @@ export function AnnotationPanel(props: Props) {
                 </button>
                 <details>
                   <summary aria-label="批注操作">⋯</summary>
-                  <div>
+                  <div
+                    onClickCapture={(event) => {
+                      if ((event.target as Element).closest('button')) {
+                        const menu = event.currentTarget.closest('details');
+                        if (menu) menu.open = false;
+                      }
+                    }}
+                  >
                     <button
                       type="button"
                       disabled={props.disabled}
@@ -638,9 +688,6 @@ export function AnnotationPanel(props: Props) {
           }}
         >
           ＋ 新增整頁備忘
-        </button>
-        <button type="button" onClick={props.onSummary}>
-          編輯對外摘要
         </button>
       </footer>
     </aside>

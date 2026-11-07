@@ -5,6 +5,8 @@
   color-scheme: light;
   --cms-code-bg: #f2f2f2;
   --cms-accent: #2383e2;
+  --cms-annotation-highlight: #fff0b6;
+  --cms-annotation-active: #ffdc77;
   --cms-bg: #ffffff;
   --cms-border: #e9e9e7;
   --cms-border-cool: #d8dee4;
@@ -197,6 +199,8 @@
   --yoopta-ui-accent-foreground: 40 3% 92%;
   --yoopta-ui-ring: 210 75% 60%;
   --cms-accent: #4f97df;
+  --cms-annotation-highlight: #61531e;
+  --cms-annotation-active: #87732d;
   --cms-bg: #191919;
   --cms-border: #2f2f2d;
   --cms-border-cool: #282b2f;
@@ -2533,9 +2537,9 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 }
 
 /* Contextual annotations decorate the editor; these marks never enter MDX. */
-::highlight(personal-annotations) { background: #fff0b6; color: inherit; }
-::highlight(personal-annotation-active) { background: #ffdc77; color: inherit; }
-.cms-annotation-adder { position: fixed; z-index: 180; padding: 8px 12px; min-height: 40px; border: 1px solid var(--cms-border-strong); border-radius: 6px; background: var(--cms-bg); color: var(--cms-text); box-shadow: 0 4px 18px #0002; }
+::highlight(personal-annotations) { background: var(--cms-annotation-highlight); color: inherit; }
+::highlight(personal-annotation-active) { background: var(--cms-annotation-active); color: inherit; }
+.cms-annotation-adder { position: fixed; z-index: 180; padding: 8px 12px; min-height: 40px; border: 1px solid var(--cms-border-strong); border-radius: 6px; background: var(--cms-bg); color: var(--cms-text); box-shadow: 0 4px 18px var(--cms-c-00000022); }
 .cms-annotation-message { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 150; max-width: calc(100vw - 32px); border: 1px solid var(--cms-border-strong); padding: 10px 14px; border-radius: 6px; background: var(--cms-bg); color: var(--cms-text); font-size: 12px; }
 .cms-block-interaction { position: relative; }
 .cms-annotation-badge { position: absolute; right: -30px; top: 2px; min-width: 28px; min-height: 28px; border: 0; border-radius: 4px; color: var(--cms-text-soft); background: var(--cms-surface-muted); font: 11px system-ui; cursor: pointer; }
@@ -2553,18 +2557,18 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-annotation-list { min-height: 0; overflow: auto; flex: 1; padding: 0 12px 16px; font-size: 13px; }
 .cms-annotation-list > [role=status], .cms-annotation-list > [role=alert] { font-size: 12px; overflow-wrap: anywhere; }
 .cms-annotation-card { margin-block: 10px; padding: 13px; border: 1px solid var(--note-line); border-radius: 7px; background: var(--cms-bg); }
-.cms-annotation-card.active { border-color: #d1af3d; box-shadow: 0 0 0 2px #e7c95826; }
+.cms-annotation-card.active { border-color: var(--cms-warning); box-shadow: 0 0 0 2px var(--cms-annotation-highlight); }
 .cms-annotation-meta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--cms-text-soft); }
 .cms-annotation-meta > span { flex: 1; }
 .cms-annotation-meta > button { border: 0; padding: 2px 5px; }
 .cms-annotation-meta details { position: relative; }
 .cms-annotation-meta summary { cursor: pointer; list-style: none; font-size: 18px; padding-inline: 5px; }
-.cms-annotation-meta details > div { position: absolute; right: 0; z-index: 4; width: 160px; border: 1px solid var(--note-line); border-radius: 5px; background: var(--cms-bg); padding: 4px; box-shadow: 0 4px 20px #0002; }
+.cms-annotation-meta details > div { position: absolute; right: 0; z-index: 4; width: 160px; border: 1px solid var(--note-line); border-radius: 5px; background: var(--cms-bg); padding: 4px; box-shadow: 0 4px 20px var(--cms-c-00000022); }
 .cms-annotation-meta details button { display: block; width: 100%; text-align: left; border: 0; font-size: 12px; }
 .cms-annotation-card .cms-annotation-quote, .cms-annotation-composer blockquote { display: block; width: 100%; margin: 12px 0; border: 0; border-left: 3px solid var(--note-line); border-radius: 0; padding: 0 0 0 10px; font-size: 12px; text-align: left; color: var(--cms-text-soft); overflow-wrap: anywhere; }
 .cms-annotation-card > p { margin-block: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cms-annotation-save-state { color: var(--cms-text-soft); font-size: 10px; }
-.cms-annotation-unanchored { padding: 8px; background: #f6bc3020; border-radius: 4px; font-size: 12px; }
+.cms-annotation-unanchored { padding: 8px; background: var(--cms-c-fbf3db); border-radius: 4px; font-size: 12px; }
 .cms-annotation-unanchored button { margin-top: 6px; }
 .cms-annotation-composer { padding: 12px; border: 1px solid var(--cms-accent); border-radius: 7px; margin-block: 10px; }
 .cms-annotation-composer textarea { display: block; width: 100%; min-height: 100px; border: 0; background: transparent; color: inherit; font: inherit; line-height: 1.7; padding: 10px 0; resize: vertical; }
@@ -2574,5 +2578,26 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-annotation-rail footer button { font-size: 12px; text-align: left; }
 body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 @media (min-width: 1280px) { .cms-main.annotations-open { padding-right: 340px; } .cms-main.annotations-open :is(.cms-page-heading,.cms-document-fieldset) { width: min(800px, calc(100% - 64px)); } }
-@media (min-width: 768px) and (max-width: 1279px) { .cms-annotation-rail { inset: 60px 12px 12px auto; width: 350px; border: 1px solid var(--note-line); border-radius: 10px; box-shadow: 0 8px 30px #0002; } }
-@media (max-width: 767px) { .cms-annotation-rail { inset: auto 8px 8px; width: auto; height: 58dvh; max-height: calc(100dvh - 16px); border: 1px solid var(--note-line); border-radius: 12px; z-index: 130; box-shadow: 0 -4px 24px #0002; } .cms-annotation-rail.expanded { height: 88dvh; } .cms-annotation-rail .cms-annotation-expand { display: inline-block; } .cms-annotation-rail :is(button,summary) { min-height: 44px; } .cms-annotation-composer textarea { font-size: 16px; } .cms-annotation-badge { right: -20px; } }
+@media (min-width: 768px) and (max-width: 1279px) { .cms-annotation-rail { inset: 60px 12px 12px auto; width: 350px; border: 1px solid var(--note-line); border-radius: 10px; box-shadow: 0 8px 30px var(--cms-c-00000022); } }
+@media (max-width: 767px) { .cms-annotation-rail { inset: auto 8px 8px; width: auto; height: 58dvh; max-height: calc(100dvh - 16px); border: 1px solid var(--note-line); border-radius: 12px; z-index: 130; box-shadow: 0 -4px 24px var(--cms-c-00000022); } .cms-annotation-rail.expanded { height: 88dvh; } .cms-annotation-rail .cms-annotation-expand { display: inline-block; } .cms-annotation-rail :is(button,summary) { min-height: 44px; } .cms-annotation-composer textarea { font-size: 16px; } .cms-annotation-badge { right: -20px; } }
+
+/* One switchable document tool surface; compact passive outline stays small. */
+.cms-document-tools { display: flex; gap: 4px; padding: 8px 12px; flex-shrink: 0; border-bottom: 1px solid var(--note-line); }
+.cms-document-tools button { flex: 1; border: 0; border-radius: 5px; background: transparent; color: var(--cms-text-soft); padding: 8px 5px; font: inherit; font-size: 12px; cursor: pointer; }
+.cms-document-tools button[aria-pressed=true] { background: var(--cms-surface-muted); color: var(--cms-text); font-weight: 500; }
+.cms-outline-nav[data-open=false] > .cms-document-tools { display: none; }
+.cms-public-annotation-choice { border-block-end: 1px solid var(--note-line); padding-block: 12px; overflow-wrap: anywhere; }
+.cms-public-annotation-choice label { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.cms-public-annotation-choice blockquote { margin: 8px 0; padding-inline-start: 10px; border-inline-start: 2px solid var(--note-line); color: var(--cms-text-soft); }
+@media (min-width:1280px) {
+ .cms-outline-nav[data-open=true] { inset: 0 0 0 auto; width: 340px; height: 100dvh; max-height: 100dvh; padding: 0; border-left: 1px solid var(--note-line); background: var(--cms-bg); z-index: 60; }
+ .cms-outline-nav[data-open=true] header { padding: 12px 16px; }
+ .cms-outline-nav[data-open=true] header button { display: inline-flex; }
+ .cms-main.outline-open { padding-right: 340px; }
+}
+@media (max-width:767px) {
+ .cms-document-tools button { min-height: 44px; }
+ .cms-outline-nav[data-open=true] { inset: auto 8px 8px; width: auto; height: 58dvh; max-height: calc(100dvh - 16px); padding: 0 12px 12px; z-index: 130; }
+}
+
+@media (max-width:767px) { .cms-annotation-rail { bottom: calc(8px + var(--annotation-viewport-bottom, 0px)); max-height: calc(var(--annotation-viewport-height, 100dvh) - 16px); } }

@@ -56,6 +56,7 @@ import {
 import { DatabaseHost, DatabaseView, RowProperties } from './DatabaseView';
 import { DateMention } from './DateMentionPlugin';
 import { DocumentOutline } from './DocumentOutline';
+import { type DocumentTool, DocumentTools } from './DocumentTools';
 import { EditableLink, PAGE_LINK_EVENT } from './EditableLink';
 import { EDIT_LINK_EVENT, EditorContextMenu } from './EditorContextMenu';
 import {
@@ -113,9 +114,9 @@ import {
 } from './notes-history';
 import { PageBacklinks } from './PageBacklinks';
 import { CoverPicker, IconPicker } from './PageDecor';
-import { PageNotesPanel } from './PageNotesPanel';
 import { type PageMove, PageTree } from './PageTree';
-import { type PublicationEntry, PublicationPanel } from './PublicationPanel';
+import { PublicationPanel } from './PublicationPanel';
+import { PublicSummaryPanel } from './PublicSummaryPanel';
 import {
   FileUploadContext,
   ImageUploadContext,
@@ -931,6 +932,7 @@ export function CmsApp() {
   );
   const [serverSettingsOpen, setServerSettingsOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState(false);
   const [aiTarget, setAiTarget] = useState<AiTarget | null>(null);
   const [aiSession, setAiSession] = useState(0);
   const aiPageRef = useRef(selectedPath);
@@ -1025,10 +1027,6 @@ export function CmsApp() {
   const pageSettingsRef = useRef<HTMLDivElement>(null);
   const insightsRef = useRef<HTMLDivElement>(null);
   const annotationTriggerRef = useRef<HTMLButtonElement>(null);
-  const [publicationState, setPublicationState] = useState<{
-    path: string;
-    publication: PublicationEntry | null;
-  }>();
   const openInsights = (tab: 'annotations' | 'summary') => {
     if (tab === 'annotations') {
       annotationController.show();
@@ -1152,10 +1150,22 @@ export function CmsApp() {
     fallback: (blocks) => yooptaMarkdown.serialize(editor, blocks),
     onActivate: () => {
       setAiOpen(false);
+      setOutlineOpen(false);
       insightsRef.current?.hidePopover();
       pageSettingsRef.current?.hidePopover();
     },
   });
+  const selectDocumentTool = (tool: DocumentTool) => {
+    if (tool === 'annotations') annotationController.show();
+    else {
+      annotationController.close();
+      setAiOpen(tool === 'ai');
+      setOutlineOpen(tool === 'outline');
+    }
+  };
+  useEffect(() => {
+    if (aiOpen) setOutlineOpen(false);
+  }, [aiOpen]);
 
   const recentlyOpened = (openedIds[workspaceId] ?? []).flatMap((id) => {
     const page = posts.find((post) => post.id === id && !post.deletedAt);
@@ -5109,7 +5119,7 @@ export function CmsApp() {
       </aside>
 
       <main
-        className={`cms-main${annotationController.open ? ' annotations-open' : ''}`}
+        className={`cms-main${annotationController.open ? ' annotations-open' : ''}${outlineOpen ? ' outline-open' : ''}`}
       >
         {peekId &&
           (() => {
@@ -5233,6 +5243,18 @@ export function CmsApp() {
           </span>
           {activeRef.current && (
             <DocumentOutline
+              open={outlineOpen}
+              suppressed={annotationController.open || aiOpen}
+              onOpenChange={(open) => {
+                setOutlineOpen(open);
+                if (open) {
+                  annotationController.close();
+                  setAiOpen(false);
+                }
+              }}
+              tools={
+                <DocumentTools active="outline" onSelect={selectDocumentTool} />
+              }
               markdown={markdown}
               mode={mode}
               onSourceJump={(offset) => {
@@ -5667,6 +5689,12 @@ export function CmsApp() {
         )}
         {(activeRef.current || selectedPath) && (
           <AnnotationPanel
+            tools={
+              <DocumentTools
+                active="annotations"
+                onSelect={selectDocumentTool}
+              />
+            }
             key={`annotations:${form.workspaceId}:${selectedPost?.id ?? draftPageRef.current}`}
             open={annotationController.open}
             pageId={selectedPost?.id ?? draftPageRef.current ?? 'new'}
@@ -5680,20 +5708,24 @@ export function CmsApp() {
                 : []
             }
             disabled={Boolean(
-              form.locked || selectedPost?.deletedAt || conflict
+              form.locked || selectedPost?.deletedAt || conflict || syntaxError
             )}
             saving={saving}
             saveError={error || undefined}
             request={annotationController.request}
             activeId={annotationController.activeId}
-            onChange={(value) => updateForm('annotations', value)}
+            onChange={(value) => {
+              updateForm('annotations', value);
+              // An explicit annotation save/action retries the shared queue.
+              // Revision conflicts still require the normal conflict workflow.
+              if (!conflict) setError('');
+            }}
             onLocate={annotationController.locate}
             onReanchor={annotationController.beginReanchor}
             onClose={() => {
               annotationController.close();
               annotationTriggerRef.current?.focus();
             }}
-            onSummary={() => openInsights('summary')}
           />
         )}
         {annotationController.message && (
@@ -5733,6 +5765,7 @@ export function CmsApp() {
           )}
         {aiOpen && activeRef.current && (
           <AiAssistant
+            tools={<DocumentTools active="ai" onSelect={selectDocumentTool} />}
             key={`${selectedPath}:${aiSession}`}
             context={aiContext}
             workspaceId={workspaceId}
@@ -6144,6 +6177,9 @@ export function CmsApp() {
             <button type="button" onClick={() => openInsights('annotations')}>
               開啟個人批注
             </button>
+            <button type="button" onClick={() => openInsights('summary')}>
+              編輯對外摘要
+            </button>
             {selectedPath && (publishingEnabled || selectedPost?.published) && (
               <PublicationPanel
                 key={selectedPath}
@@ -6172,7 +6208,6 @@ export function CmsApp() {
                   )
                 }
                 onEditSummary={() => openInsights('summary')}
-                onPublicationState={setPublicationState}
                 canPublish={publishingEnabled}
                 blocked={
                   dirty ||
@@ -6297,11 +6332,8 @@ export function CmsApp() {
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
-            <PageNotesPanel
+            <PublicSummaryPanel
               key={`${form.workspaceId}:${selectedPost?.id ?? selectedPath ?? 'new'}`}
-              summaryOnly
-              activeTab="summary"
-              onTabChange={() => undefined}
               pageId={selectedPost?.id ?? selectedPath ?? 'new'}
               workspaceId={form.workspaceId}
               path={selectedPath ?? undefined}
@@ -6313,22 +6345,8 @@ export function CmsApp() {
               disabled={Boolean(
                 form.locked || selectedPost?.deletedAt || conflict
               )}
-              publicAnnotations={
-                publicationState?.path === selectedPath
-                  ? (publicationState.publication?.metadata.publicAnnotations ??
-                    [])
-                  : []
-              }
-              publicationUrl={
-                publicationState?.path === selectedPath &&
-                publicationState.publication
-                  ? `/preview/publication?page=${encodeURIComponent(publicationState.publication.pageId)}&snapshot=${publicationState.publication.snapshot}`
-                  : undefined
-              }
-              annotations={form.annotations ?? []}
               aiSummary={form.aiSummary ?? ''}
               summarySource={form.aiSummarySource}
-              onAnnotationsChange={(value) => updateForm('annotations', value)}
               onSummaryChange={(value, kind = 'manual') => {
                 setForm((current) => ({
                   ...current,

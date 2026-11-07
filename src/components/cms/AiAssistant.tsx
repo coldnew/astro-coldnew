@@ -45,6 +45,7 @@ export function AiAssistant({
   target,
   notes = [],
   workspaceId = 'personal',
+  tools,
 }: {
   context: string;
   notes?: AiNoteOption[];
@@ -71,6 +72,7 @@ export function AiAssistant({
   onClose: () => void;
   onSettings: () => void;
   onPublicSummary?: () => void;
+  tools?: React.ReactNode;
 }) {
   const [action, setAction] = useState<'writing' | 'twitter'>(
     selectedPostUrl ? 'twitter' : 'writing'
@@ -268,6 +270,7 @@ export function AiAssistant({
       }
       aria-label="AI 助手"
     >
+      {tools}
       <header>
         <strong>✦ AI 助手</strong>
         <div className="notes-ai-header-actions">
