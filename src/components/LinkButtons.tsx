@@ -1,4 +1,3 @@
-import '../styles/link-buttons.css';
 type Props = {
   leftHref?: string;
   leftLabel?: string;

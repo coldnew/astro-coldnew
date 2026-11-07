@@ -12,6 +12,7 @@ import { rehypeShiki } from '../astro/mdx/src/rehype-shiki';
 import { remarkKnowledgeAlerts } from '../astro/mdx/src/remark-knowledge-alerts';
 import { remarkRegistryComponents } from '../astro/mdx/src/remark-registry-components';
 import { remarkVideoEmbeds } from '../astro/mdx/src/remark-video-embeds';
+import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme';
 import { readFinanceView } from '../src/components/cms/finance-model';
 import { FinanceView } from '../src/components/FinanceView';
 import { parseKnowledge } from '../src/lib/knowledge-syntax';
@@ -104,12 +105,14 @@ export async function renderWorkspacePreview(
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <meta name="robots" content="noindex,nofollow" />
           <title>{page.frontmatter.title || '筆記預覽'}</title>
+          {/* biome-ignore lint/security/noDangerouslySetInnerHtml: trusted static theme bootstrap, never document content. */}
+          <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
           {assets.css.map((href) => (
             <link key={href} rel="stylesheet" href={href} />
           ))}
           <style>
             {
-              'body{margin:0;padding:24px;background:white}main{max-width:800px;margin:auto}img,video,iframe{max-width:100%}pre{overflow:auto}a{overflow-wrap:anywhere}'
+              'body{margin:0;padding:24px;background:var(--color-fd-background);color:var(--color-fd-foreground)}main{max-width:800px;margin:auto}img,video,iframe{max-width:100%}pre{overflow:auto}a{overflow-wrap:anywhere}'
             }
           </style>
         </head>
