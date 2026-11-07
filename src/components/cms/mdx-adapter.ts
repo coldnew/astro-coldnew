@@ -906,7 +906,8 @@ export function saveMdx(
   fallback: (value: YooptaContentValue) => string = () => {
     throw new Error('Unsupported new block');
   },
-  validate = true
+  validate = true,
+  onSpan?: (blockId: string, start: number, end: number) => void
 ) {
   const blocks = Object.values(value).sort(
     (a, b) => a.meta.order - b.meta.order
@@ -1008,12 +1009,27 @@ export function saveMdx(
       !/\n[\t \r]*\n$/.test(output + prefix)
     )
       prefix = `\n\n${prefix}`;
+    const sourceStart = output.length + prefix.length;
     output += prefix + raw;
+    onSpan?.(block.id, sourceStart, sourceStart + raw.length);
     previousOrder = unit.lastOrder ?? original?.order ?? -2;
   }
   output += session.trailing;
   if (validate) parseKnowledge(output, session.format); // Invalid local source never replaces the last valid document.
   return output;
+}
+
+/** Current serialization spans are ephemeral; annotation persistence uses quote selectors. */
+export function serializeMdxWithSpans(
+  value: YooptaContentValue,
+  session: MdxSession,
+  fallback?: (value: YooptaContentValue) => string
+) {
+  const spans = new Map<string, { start: number; end: number }>();
+  const markdown = saveMdx(value, session, fallback, true, (id, start, end) => {
+    spans.set(id, { start, end });
+  });
+  return { markdown, spans };
 }
 
 export function replaceCodeBody(source: string, body: string) {

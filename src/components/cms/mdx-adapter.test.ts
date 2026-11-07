@@ -2,7 +2,17 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import matter from 'gray-matter';
 import { describe, expect, test } from 'vitest';
-import { loadMdx, replaceCodeBody, saveMdx } from './mdx-adapter';
+import {
+  projectAnnotationText,
+  resolveAnnotationTarget,
+  targetFromEditorRange,
+} from '../../lib/annotation-projection.mjs';
+import {
+  loadMdx,
+  replaceCodeBody,
+  saveMdx,
+  serializeMdxWithSpans,
+} from './mdx-adapter';
 
 const mixed =
   'import X from "./x";\r\n\r\n## Heading\r\nText with **bold** and [page](page:abc).\r\n\r\n<X data={items.map(x => x)} />\r\n\r\n{/* keep comment */}\r\n\r\n```cpp title="main.cpp"\r\nint main() { return 0; }\r\n```\r\n';
@@ -253,4 +263,35 @@ test('Markdown excerpt boundaries retain their original syntax as visual metadat
     )
   ).toHaveLength(1);
   expect(saveMdx(loaded.value, loaded.session)).toBe(source);
+});
+
+test('annotation bridges use current source spans after edits and survive regenerated editor IDs', () => {
+  const source =
+    'Before.\n\nImportant **claim** remains.\n\n<Unknown preserve={value} />\n';
+  const loaded = loadMdx(source);
+  const blocks = Object.values(loaded.value);
+  (blocks[0].value[0] as any).children[0].text =
+    'A longer changed paragraph before the target.';
+  const serialized = serializeMdxWithSpans(loaded.value, loaded.session);
+  expect(serialized.markdown).toContain('<Unknown preserve={value} />');
+  const paragraph = blocks[1];
+  const span = serialized.spans.get(paragraph.id);
+  if (!span) throw new Error('Missing source span');
+  const projection = projectAnnotationText(serialized.markdown);
+  const target = targetFromEditorRange(projection, {
+    sourceStart: span.start,
+    sourceEnd: span.end,
+    text: 'Important claim remains.',
+    start: 10,
+    end: 15,
+  });
+  expect(target.quote.exact).toBe('claim');
+  const reloaded = loadMdx(serialized.markdown);
+  expect(Object.keys(reloaded.value)).not.toContain(paragraph.id);
+  expect(
+    resolveAnnotationTarget(
+      projectAnnotationText(saveMdx(reloaded.value, reloaded.session)),
+      target
+    ).state
+  ).toBe('linked');
 });
