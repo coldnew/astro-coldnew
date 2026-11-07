@@ -934,3 +934,9 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] EC3 Blog 加入系統／淺／深偏好與雙主題配色，驗證三種呈現、對比、RWD，更新本地預覽並 commit；不自動部署。
 
 - EC1–EC3（2026-11-07）：以明確 eix fence 處理 X11／Ultra96 Vitis 兩篇輸出；共用 token、保留原文，排除彩虹括號與 annotation。COSCUP 2013 舊部署 8b9ce9b9/index.html 使用 Bootstrap 左右欄，改為 LinkButtons，保留原連結；Yoopta 可修改兩側文字／網址，手機堆疊。Blog 頁尾增加系統／淺／深偏好，私人預覽跟隨 notes-theme 並使用主題背景。68 個相關單元測試、Astro check（0 errors）、notes／static build、Chromium 靜態驗證與獨立工作區 Yoopta 編輯／儲存／私人預覽驗證通過；四篇草稿未進入發布輸出。只更新三篇原有公開文章的本地快照與本機 4324／4325 預覽，未部署 GitHub。驗證腳本：scripts/verify-eix-talk.mjs、scripts/verify-notes-talk.mjs。
+
+## COSCUP／eix／外觀修正部署
+
+- [x] DEP1 乾淨 worktree 建置、完整 verify:release 與 COSCUP／eix 回歸。
+- [x] DEP2 推送 coldnew/coldnew.github.io master（40aca2e2），Pages workflow success。
+- [x] DEP3 線上核對 source 0a617066、141 篇公開快照、按鈕 RWD／外觀／eix、四篇草稿 404；同步本機預覽。詳見 docs/deployments/2026-11-07-talk-theme.md。
