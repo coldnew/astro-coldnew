@@ -15,6 +15,7 @@ import {
   validWorkspaceId,
 } from './note-paths.mjs';
 import { backlinks } from './page-backlinks.mjs';
+import { createPageIndex } from './page-index.mjs';
 import { createPublicationStore, pageLinks } from './publication-store.mjs';
 import { createTwitterService } from './twitter-service.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
@@ -208,6 +209,8 @@ export function createWorkspaceApi({
     pages: path.basename(BLOG_DIR),
   });
   const streams = new Set();
+  // Derived from MDX on demand; only pages whose revision changed are parsed.
+  const pageIndex = createPageIndex({ list: () => store.list() });
   const closeEvents = () => {
     for (const stream of streams) stream.end();
     streams.clear();
@@ -685,6 +688,23 @@ export function createWorkspaceApi({
           unsubscribe();
           streams.delete(res);
         });
+        return;
+      }
+      if (url.pathname === '/api/cms/index/tasks' && req.method === 'GET') {
+        const workspaceId = url.searchParams.get('workspace') ?? '';
+        if (workspaceId) await workspaces.require(workspaceId);
+        sendJson(res, 200, {
+          tasks: await pageIndex.tasks({
+            workspaceId,
+            includeDone: url.searchParams.get('done') === '1',
+          }),
+        });
+        return;
+      }
+      if (url.pathname === '/api/cms/index/page' && req.method === 'GET') {
+        const facts = await pageIndex.page(url.searchParams.get('id') ?? '');
+        if (!facts) throw new ContentError('Document not found', 404);
+        sendJson(res, 200, facts);
         return;
       }
       if (url.pathname === '/api/cms/chats' && req.method === 'GET') {

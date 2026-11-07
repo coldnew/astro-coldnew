@@ -768,7 +768,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 ### 階段 0：基礎
 - [x] 197 監看 pages／chats／workspaces.json，以 SSE 推送；列表自動更新，開啟中且未修改的頁面自動重載，有未儲存修改時進入衝突流程。
-- [ ] 198 伺服器端衍生索引（頁面、屬性、連結、標題錨點、待辦、日期提及），增量更新、可重建；提供查詢 API。
+- [x] 198 伺服器端衍生索引（頁面、屬性、連結、標題錨點、待辦、日期提及），增量更新、可重建；提供查詢 API。
 - [ ] 199 元件 registry：比對規則、props schema、編輯器、序列化、Blog 渲染、`/` 選單、AI 說明、附件擷取；先用 Callout 試行。
 - [ ] 200 cms.css 改為主題 tokens，支援深色模式（跟隨系統／手動），截圖驗收所有主要畫面。
 
@@ -850,3 +850,4 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 197：伺服器以 `fs.watch`（recursive）監看 workspace 資料夾，只回報 pages 內的 .md／.mdx、`chats/<id>.mdx` 與 `workspaces.json`；點開頭的檔案（暫存檔、`.paths.json`、`.deleted/`）、附件、history、finance 與設定都忽略。150 ms 合併成一批，頁面變更附上檔案 SHA-256（與 API 的 revision 相同，刪除為 null），只在有訂閱者時才監看。`GET /api/workspace/events` 以 SSE 推送（`retry: 3000`、25 秒 ping），關閉服務時先結束串流。前端 EventSource 收到後：頁面列表、工作區、對話清單即時更新；開啟中的頁面 revision 與自己相同就忽略（自己的儲存）；沒有未儲存修改時原地重新載入並保留捲動與模式，狀態顯示「已載入磁碟上的新版本」；有未儲存修改時絕不覆蓋，標記衝突並停止自動儲存，可按「重新載入磁碟版本」；開啟中的對話在閒置時重新載入。驗收：watcher（分類、合併、revision、只在訂閱時監看、真實檔案系統的暫存檔改名）與 SSE API（外部寫入、API 儲存的 revision 一致）單元測試，331 個單元測試通過；新增 verify:live 並接入 verify:notes，Chromium／Firefox 驗證外部修改原地更新（未換頁、網址不變）、新檔出現在頁面樹、自己的自動儲存不重載也不警告、未儲存時外部修改進入衝突且檔案不被覆寫、重新載入取得磁碟版本；測試伺服器收到 SIGTERM 正常結束。對話、草稿、返回／前進、CMS 回歸通過。
 
 - F1–F3: Restored and withdrew all four originally unpublished drafts (MCP, ghostty-config, DCP, RTK). Bulk publication now selects only explicitly published:true non-draft Blog notes and never changes visibility. draft:true is rejected during publication/export. Rebuilt public output contains 141 posts; four draft routes return 404 on the actual ZeroTier preview, with no draft titles in generated MDX, HTML/XML/JSON, RSS/taxonomy/index pages or Pagefind search. Added verify:public-drafts to verify:release. 333 tests, Astro check, lint, build (548 routes), publication/date verification and full release checks passed. Preview restarted on 0.0.0.0:4325. Historical 145-post records describe the earlier mistake and do not authorize future draft publication.
+- 198：兩層、都可丟棄的衍生資料。(1) content store 的列表以檔案身分（mtime、ctime、大小、inode）快取每頁摘要，只重讀有變動的檔案；回傳副本，外部編輯、同大小覆寫與刪除都會反映。實際 148 頁：冷 49 ms、熱 5 ms（每次即時更新都會重新列出，這是 197 的必要配套）。(2) `page-index.mjs` 依 revision 快取每頁事實：`page:` 連結（含參考式定義）、標題與 Blog 相同的 github-slugger slug（重複標題加序號）、GFM 待辦（勾選狀態、本頁正文行號、項目內第一個 `<Date value>` 為到期日，子清單各自成項）、日期提及；程式碼區塊與無效 MDX 不產生猜測（`parsed: false`）。實際 148 頁全部可解析，冷 336 ms、熱 7 ms。API：`GET /api/workspace/index/tasks?workspace=&done=1`（未完成優先、依到期日排序，排除垃圾桶）與 `GET /api/workspace/index/page?id=`，供 202／211／212／228 使用。驗收：content store 快取（副本、外部同大小修改、刪除）、抽取（連結、標題、待辦、日期、程式碼不算、無效 MDX）、索引（只重算變動頁、範圍、排序）與 API（磁碟修改即時反映、404）單元測試。
