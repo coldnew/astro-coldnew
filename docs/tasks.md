@@ -783,7 +783,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 ### 階段 2：組織與工作流
 - [x] 208 範本：`template: true` 頁面，`<TemplateValue name>` 佔位，新頁可選範本。
-- [ ] 209 每日筆記：`daily/YYYY/YYYY-MM-DD.mdx`、⌘⇧D、側欄月曆、每日範本。
+- [x] 209 每日筆記：`daily/YYYY/YYYY-MM-DD.mdx`、⌘⇧D、側欄月曆、每日範本。
 - [ ] 210 快速記錄（⌘⇧N）附加到收件匣頁，可一鍵移成獨立頁。
 - [ ] 211 跨頁待辦檢視（逾期／今天／接下來／依頁面），勾選只改來源行。
 - [ ] 212 未連結提及，一鍵轉為 `page:ID` 連結。
@@ -883,3 +883,4 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - 206：「頁面設定」新增「版面」：全寬、小字、字型（預設／襯線／等寬，附 Ag 樣本）與鎖定頁面，分別存成 frontmatter `fullWidth: true`、`smallText: true`、`font: serif|mono`、`locked: true`；關閉時移除該鍵（只送出變更的欄位，其他 frontmatter 不動）。發布使用欄位白名單，這些私人設定不會進 Blog。全寬讓標題與內文使用整個主欄寬度，小字為 14px，字型套用到標題與內文。鎖定時編輯器為唯讀（contenteditable=false）、標題與原始碼編輯器唯讀，頁首顯示「此頁已鎖定」與「解除鎖定」。驗收：新增 verify:page-settings 並接入 verify:notes，Chromium／Firefox 驗證四項設定寫入 frontmatter 與實際寬度／字級／字型、鎖定時輸入不會存檔、標題唯讀、解除後可再編輯、關閉後鍵被移除且未知欄位 `custom: keep` 保留。frontmatter、圖示封面、草稿、深色主題、CMS 回歸與 371 個單元測試通過。
 - 207：GFM 註腳改為可視覺編輯。行內 `[^1]` 讀成不可編輯的上標參照（滑鼠停留顯示註腳內容），單一段落的 `[^1]: …` 讀成可編輯的註腳區塊（支援行內格式）；原本含註腳的段落會整段變成原始碼區塊，現在保持視覺編輯。多段落註腳仍保留原始碼。新增 `/註腳`（footnote、腳註）：在游標處插入下一個編號 `[^n]`，並在頁尾新增 `[^n]: ` 讓游標直接輸入內容。Blog 與預覽沿用 remark-gfm 的註腳輸出。驗收：adapter（參照與定義往返、編輯後輸出、多段落保留）單元測試，373 個單元測試通過；新增 verify:footnotes 並接入 verify:notes，Chromium／Firefox 驗證兩次 `/註腳` 的 MDX 逐字結果、停留提示、重新載入後無原始碼區塊、預覽 `[data-footnotes]`。提及、區塊、目錄回歸通過。
 - 208：範本就是一般頁面，在「頁面設定 › 版面」勾選「設為範本」存成 frontmatter `template: true`，頁面樹顯示「範本」標記、頁首說明欄位用法。範本內以 `/範本欄位：日期／星期／時間` 插入 `<TemplateValue name="date|weekday|time" />`（編輯器顯示為 `{日期}` 晶片，Blog 若誤發布顯示名稱）；可選 frontmatter `templateTitle: "會議 {date}"`。新的空白頁面在標題下方列出「從範本開始」：套用時以 MDX 解析找出欄位（程式碼中的文字不受影響），日期換成 `<Date value>` 提及、星期與時間換成文字，標題依 templateTitle（新頁預設標題視為空）、圖示與標籤在空白時沿用範本；新頁仍為私人，不帶 `template`／`templateTitle`。另修正：在清單項目中從 `/` 選單選擇指令時，Enter 會被清單再處理一次而多出空白項目。驗收：套用（日期／星期／時間、程式碼、未知欄位、無效 MDX）與標題 token 單元測試、adapter 欄位晶片往返，377 個單元測試通過；新增 verify:templates 並接入 verify:notes，Chromium／Firefox 驗證範本晶片與標記、`/星期` 插入、新頁套用範本後的 MDX（日期提及、星期、標題、圖示、標籤、私人、無範本鍵、無多餘清單項）。區塊、目錄、註腳、清單、影片、CMS 回歸通過。
+- 209：每日筆記是以日期為標題的一般頁面（frontmatter `daily: 2026-11-07`），放在每個工作區唯一的「📅 每日筆記」頁（`dailyRoot: true`）底下，頁面樹自然依日分組；工作區採標題檔名，所以檔案為 `<工作區>/2026-11-07.mdx`（與路線圖原訂的 `daily/年/` 資料夾不同，沿用既有路徑規則）。側欄「今天」與 ⌘⇧D 開啟今天的筆記，沒有就建立；同一天的請求在伺服器端串行，只會建立一份。範本勾選「用於每日筆記」（`dailyTemplate: true`）後，新的一天會以它建立並依那天日期填入欄位（以中午計算星期，不受時區影響）。側欄新增可隱藏的月曆：有筆記的日子顯示圓點、今天紅底、目前開啟的日子外框，點日期即開啟或建立，可切換月份。API：`POST /api/workspace/daily`、`GET /api/workspace/daily/month`。驗收：建立一次、同時請求、範本、工作區分開、無效日期與月份單元測試，月曆格線與換月測試，381 個單元測試通過；新增 verify:daily 並接入 verify:notes，Chromium／Firefox 驗證「今天」依範本建立、⌘⇧D 不重複、月曆標記與點選明天建立在同一父頁、MDX 內容。頁面庫、即時更新、範本回歸通過。
