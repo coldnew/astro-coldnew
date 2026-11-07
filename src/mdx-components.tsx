@@ -1,5 +1,6 @@
 import type { MDXComponents } from 'mdx/types';
 import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
+import { AudioPlayer, FileCard, PdfEmbed } from './components/Attachments';
 import { AutoTypeTable } from './components/AutoTypeTable';
 import { Bookmark } from './components/Bookmark';
 import { Callout } from './components/Callout';
@@ -79,7 +80,10 @@ const defaultMdxComponents: MDXComponents = {
   TableOfContents,
   Mark,
   Date: DateMention,
+  Audio: AudioPlayer,
   Bookmark,
+  File: FileCard,
+  Pdf: PdfEmbed,
   DatabaseView: DatabaseSnapshot,
   TemplateValue,
   Card,

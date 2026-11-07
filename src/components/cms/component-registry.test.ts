@@ -99,3 +99,20 @@ test('bookmark cards keep url first and omit empty fields', () => {
     readComponent(node('<Bookmark url="javascript:alert(1)" />'))
   ).toBeUndefined();
 });
+
+test('url props accept page-relative paths and http(s), not other schemes', () => {
+  for (const src of [
+    '中文筆記/報告.pdf',
+    './a.mp3',
+    '/blog/_x/a.pdf',
+    'https://a.b/c.pdf',
+  ])
+    expect(readComponent(node(`<File src="${src}" />`))?.props.src).toBe(src);
+  for (const src of [
+    'javascript:alert(1)',
+    'data:text/html,x',
+    '//evil.com/a',
+    ' x',
+  ])
+    expect(readComponent(node(`<File src="${src}" />`)), src).toBeUndefined();
+});

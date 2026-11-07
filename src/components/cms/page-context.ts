@@ -6,6 +6,17 @@ export const ImageUploadContext = createContext<
 >(null);
 
 /** Resolve preview URLs without changing the saved MDX or attachment paths. */
+export type UploadedFile = {
+  url: string;
+  name: string;
+  size: number;
+  kind: 'pdf' | 'audio' | 'image' | 'file';
+};
+/** Uploads any attachment into the open page's folder. */
+export const FileUploadContext = createContext<
+  ((file: File) => Promise<UploadedFile>) | null
+>(null);
+
 export function noteImageUrl(
   reference: string,
   pagePath: string

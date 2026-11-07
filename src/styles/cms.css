@@ -2433,3 +2433,5 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-bookmark .note-bookmark { margin: 0; }
 .cms-bookmark-refresh { position: absolute; top: 6px; right: 6px; display: none; padding: 4px; border: 1px solid var(--cms-border); border-radius: 4px; background: var(--cms-bg); color: var(--cms-text-muted); cursor: pointer; }
 .cms-bookmark:hover .cms-bookmark-refresh, .cms-bookmark-refresh:focus-visible { display: inline-flex; }
+.cms-attachment-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 6px; background: var(--cms-hover); color: var(--cms-text-muted); }
+.cms-attachment-empty button { padding: 4px 10px; border: 1px solid var(--cms-border); border-radius: 4px; background: var(--cms-bg); color: var(--cms-text); font: inherit; cursor: pointer; }

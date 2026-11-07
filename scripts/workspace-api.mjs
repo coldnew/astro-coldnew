@@ -4,6 +4,12 @@ import path from 'node:path';
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
+import {
+  ATTACHMENT_EXTENSIONS,
+  attachmentKind,
+  INLINE,
+  MIME_TYPES,
+} from './attachment-types.mjs';
 import { createBookmarkService } from './bookmark-service.mjs';
 import { createChatAgent, safeMdx } from './chat-agent.mjs';
 import { createChatStore } from './chat-store.mjs';
@@ -65,6 +71,8 @@ export function createWorkspaceApi({
   ]);
   const SUPPORTED_IMAGE_EXTENSIONS = new Set(SUPPORTED_IMAGE_TYPES.values());
   const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
+  // Attachments are versioned with the notes; keep the repository small.
+  const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
   function sendJson(res, status, payload) {
     res.statusCode = status;
@@ -173,12 +181,12 @@ export function createWorkspaceApi({
       .replace(/^-|-$/g, '');
   }
 
-  function sanitizeAssetFileName(value, fallbackExt) {
+  function sanitizeAssetFileName(value, fallbackExt, fallbackName = 'image') {
     const parsed = path.parse(value || '');
     const base =
-      slugifyFileName(parsed.name || 'image')
+      slugifyFileName(parsed.name || fallbackName)
         .replace(/\.+/g, '-')
-        .slice(0, 80) || 'image';
+        .slice(0, 80) || fallbackName;
     const ext = parsed.ext.toLowerCase() || fallbackExt;
     return `${base}${ext}`;
   }
@@ -408,6 +416,51 @@ export function createWorkspaceApi({
 
     return {
       fileName,
+      url: `${markdownPrefix}${fileName}`,
+      path: path.relative(BLOG_DIR, fullPath).split(path.sep).join('/'),
+    };
+  }
+
+  /** Any attachment, sent as the raw request body, into the page's folder. */
+  async function uploadFile(req, payload) {
+    if (store.workspaceLayout && payload.postPath)
+      payload = {
+        ...payload,
+        postPath: (await store.read(payload.postPath)).path,
+      };
+    const extension = path.extname(String(payload.name ?? '')).toLowerCase();
+    if (!ATTACHMENT_EXTENSIONS.has(extension))
+      throw new ContentError(
+        `不支援的檔案類型${extension ? `（${extension}）` : ''}`,
+        415
+      );
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > MAX_FILE_BYTES)
+        throw new ContentError(
+          `檔案超過 ${MAX_FILE_BYTES / 1024 / 1024} MB 上限`,
+          413
+        );
+      chunks.push(chunk);
+    }
+    if (!size) throw new ContentError('檔案是空的', 400);
+    const { assetDir, markdownPrefix } = getAssetLocation(payload);
+    if (!assetDir.startsWith(`${BLOG_DIR}${path.sep}`))
+      throw new ContentError('Upload path escapes blog content directory');
+    await mkdir(assetDir, { recursive: true });
+    const fileName = await getUniqueAssetPath(
+      assetDir,
+      sanitizeAssetFileName(payload.name, extension, 'file')
+    );
+    const fullPath = path.join(assetDir, fileName);
+    await writeFile(fullPath, Buffer.concat(chunks), { flag: 'wx' });
+    return {
+      fileName,
+      name: String(payload.name),
+      size,
+      kind: attachmentKind(extension),
       url: `${markdownPrefix}${fileName}`,
       path: path.relative(BLOG_DIR, fullPath).split(path.sep).join('/'),
     };
@@ -697,22 +750,18 @@ export function createWorkspaceApi({
           /\.mdx?$/.test(target)
         )
           throw new ContentError('Invalid attachment', 403);
-        const mime = {
-          '.png': 'image/png',
-          '.jpg': 'image/jpeg',
-          '.jpeg': 'image/jpeg',
-          '.gif': 'image/gif',
-          '.svg': 'image/svg+xml',
-          '.webp': 'image/webp',
-          '.avif': 'image/avif',
-          '.mp4': 'video/mp4',
-          '.webm': 'video/webm',
-          '.pdf': 'application/pdf',
-        };
+        const extension = path.extname(target).toLowerCase();
         res.setHeader(
           'Content-Type',
-          mime[path.extname(target).toLowerCase()] || 'application/octet-stream'
+          MIME_TYPES[extension] || 'application/octet-stream'
         );
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        // Documents, archives and code download instead of opening here.
+        if (!INLINE(extension))
+          res.setHeader(
+            'Content-Disposition',
+            `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(target))}`
+          );
         const bytes = await readFile(target);
         // Video players (Safari in particular) need byte ranges to play and seek.
         res.setHeader('Accept-Ranges', 'bytes');
@@ -1063,6 +1112,12 @@ export function createWorkspaceApi({
         return;
       }
 
+      if (url.pathname === '/api/cms/upload/file' && req.method === 'POST') {
+        sendJson(res, 200, {
+          file: await uploadFile(req, Object.fromEntries(url.searchParams)),
+        });
+        return;
+      }
       if (url.pathname === '/api/cms/upload' && req.method === 'POST') {
         const body = await getRequestBody(req);
         const payload = body ? JSON.parse(body) : {};

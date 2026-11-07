@@ -7,11 +7,15 @@ import {
 } from '@yoopta/editor';
 import {
   Bookmark as BookmarkIcon,
+  FileText,
   ListTree,
+  Music,
+  Paperclip,
   RefreshCw,
   Table2,
 } from 'lucide-react';
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { AudioPlayer, FileCard, fileName, PdfEmbed } from '../Attachments';
 import { LinkButtons } from '../LinkButtons';
 import { TableOfContents } from '../TableOfContents';
 import {
@@ -21,7 +25,11 @@ import {
   componentProps,
 } from './component-registry';
 import { DatabaseHost, DatabaseView } from './DatabaseView';
-import { noteImageUrl } from './page-context';
+import {
+  FileUploadContext,
+  noteImageUrl,
+  PagePathContext,
+} from './page-context';
 
 type Renderer = (props: {
   props: ComponentProps;
@@ -265,11 +273,105 @@ function BookmarkBlock({ props, update }: Parameters<Renderer>[0]) {
   );
 }
 
+const ATTACHMENT = {
+  File: { accept: '', label: '檔案', icon: Paperclip },
+  Pdf: { accept: '.pdf,application/pdf', label: 'PDF', icon: FileText },
+  Audio: { accept: 'audio/*', label: '音訊', icon: Music },
+} as const;
+
+/** File, PDF and audio blocks: upload when empty, then show the file. */
+function attachmentBlock(kind: keyof typeof ATTACHMENT): Renderer {
+  return function Attachment({ props, update }) {
+    const upload = useContext(FileUploadContext);
+    const pagePath = useContext(PagePathContext);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const input = useRef<HTMLInputElement>(null);
+    const { accept, label, icon: Icon } = ATTACHMENT[kind];
+    const src = String(props.src ?? '');
+    const choose = async (file: File) => {
+      if (!upload) return;
+      setBusy(true);
+      setError('');
+      try {
+        const saved = await upload(file);
+        update(
+          kind === 'File'
+            ? { src: saved.url, name: saved.name, size: String(saved.size) }
+            : { src: saved.url }
+        );
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : String(reason));
+      } finally {
+        setBusy(false);
+      }
+    };
+    if (!src)
+      return (
+        <div className="cms-attachment-empty">
+          <Icon size={16} aria-hidden="true" />
+          <button
+            type="button"
+            disabled={busy || !upload}
+            onClick={() => input.current?.click()}
+          >
+            {busy ? '上傳中…' : `選擇${label}`}
+          </button>
+          <input
+            ref={input}
+            type="file"
+            accept={accept || undefined}
+            aria-label={`上傳${label}`}
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void choose(file);
+            }}
+          />
+          {error && (
+            <span className="cms-error" role="alert">
+              {error}
+            </span>
+          )}
+        </div>
+      );
+    const url = noteImageUrl(src, pagePath) ?? '';
+    if (kind === 'Pdf')
+      return (
+        <PdfEmbed src={url} title={String(props.title || fileName(src))} />
+      );
+    if (kind === 'Audio')
+      return (
+        <AudioPlayer src={url} title={String(props.title || fileName(src))} />
+      );
+    return (
+      <FileCard
+        src={url}
+        name={String(props.name || fileName(src))}
+        size={String(props.size ?? '')}
+      />
+    );
+  };
+}
+
 /** Editor renderers and icons for registry components. */
 const EDITORS: Record<string, { render: Renderer; icon: ReactNode }> = {
   LinkButtons: {
     render: LinkButtonsBlock,
     icon: <BookmarkIcon size={18} aria-hidden="true" />,
+  },
+  File: {
+    render: attachmentBlock('File'),
+    icon: <Paperclip size={18} aria-hidden="true" />,
+  },
+  Pdf: {
+    render: attachmentBlock('Pdf'),
+    icon: <FileText size={18} aria-hidden="true" />,
+  },
+  Audio: {
+    render: attachmentBlock('Audio'),
+    icon: <Music size={18} aria-hidden="true" />,
   },
   Bookmark: {
     render: BookmarkBlock,

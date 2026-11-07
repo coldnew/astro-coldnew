@@ -257,6 +257,14 @@ try {
   await pasteAt.click();
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
+  // Yoopta moves the caret into the new block after Enter, asynchronously.
+  await page.waitForFunction(() => {
+    const node = window.getSelection()?.anchorNode;
+    const element = node instanceof Element ? node : node?.parentElement;
+    return !element
+      ?.closest('[data-yoopta-block-id]')
+      ?.textContent?.replace(/\uFEFF/g, '');
+  });
   await page.keyboard.type('/image');
   await page.locator('.cms-slash-menu').waitFor();
   await page

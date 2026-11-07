@@ -14,6 +14,7 @@ import remarkMdx from 'remark-mdx';
 import remarkParse from 'remark-parse';
 import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
+import { ATTACHMENT_EXTENSIONS } from './attachment-types.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 
 const parser = unified()
@@ -21,11 +22,7 @@ const parser = unified()
   .use(remarkGfm)
   .use(remarkMdx)
   .use(remarkStringify);
-const extensions = new Set(
-  '.png .jpg .jpeg .gif .svg .webp .avif .ico .mp4 .webm .ogv .mov .mp3 .wav .oga .m4a .pdf .zip .tar .gz .fzz .woff .woff2 .ttf .otf .eot .py .sh .pcd .ini .patch .h .bin'.split(
-    ' '
-  )
-);
+const extensions = ATTACHMENT_EXTENSIONS;
 const fields = [
   'title',
   'draft',

@@ -1,0 +1,55 @@
+/**
+ * Attachment file types: what pages may reference, upload and publish, and
+ * how each is served. Notes themselves (.md, .mdx) are never attachments.
+ */
+export const MIME_TYPES = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.ico': 'image/x-icon',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.ogv': 'video/ogg',
+  '.mov': 'video/quicktime',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.oga': 'audio/ogg',
+  '.ogg': 'audio/ogg',
+  '.opus': 'audio/ogg',
+  '.m4a': 'audio/mp4',
+  '.aac': 'audio/aac',
+  '.flac': 'audio/flac',
+  '.pdf': 'application/pdf',
+  '.txt': 'text/plain; charset=utf-8',
+  '.csv': 'text/csv; charset=utf-8',
+  '.json': 'application/json',
+};
+
+const OTHER =
+  '.zip .tar .gz .tgz .bz2 .xz .7z .rar .fzz .woff .woff2 .ttf .otf .eot .py .sh .pcd .ini .patch .h .c .bin .doc .docx .xls .xlsx .ppt .pptx .odt .ods .odp .rtf .epub .key .numbers .pages'.split(
+    ' '
+  );
+
+export const ATTACHMENT_EXTENSIONS = new Set([
+  ...Object.keys(MIME_TYPES),
+  ...OTHER,
+]);
+
+/** Which block a file becomes when dropped on a page. */
+export function attachmentKind(extension) {
+  const type = MIME_TYPES[extension.toLowerCase()] ?? '';
+  if (type === 'application/pdf') return 'pdf';
+  if (type.startsWith('audio/')) return 'audio';
+  if (type.startsWith('image/') && extension !== '.svg') return 'image';
+  return 'file';
+}
+
+/** Shown in the browser (images, media, PDF); everything else downloads. */
+export const INLINE = (extension) =>
+  /^(?:image|video|audio)\/|^application\/pdf$/.test(
+    MIME_TYPES[extension.toLowerCase()] ?? ''
+  );

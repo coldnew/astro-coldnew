@@ -68,6 +68,54 @@ export const COMPONENTS: ComponentSpec[] = [
     snippet: '<TableOfContents />',
   },
   {
+    name: 'File',
+    block: 'KnowledgeFile',
+    element: 'knowledge-file',
+    props: {
+      // Relative to the page, like images.
+      src: { type: 'url', required: true },
+      name: { type: 'string' },
+      // Bytes.
+      size: { type: 'number' },
+    },
+    slash: {
+      title: '檔案',
+      description: '上傳任意檔案（最大 50 MB）',
+      keywords: ['file', 'attachment', 'upload', 'download', '檔案', '附件'],
+    },
+    snippet: '<File src="" />',
+  },
+  {
+    name: 'Pdf',
+    block: 'KnowledgePdf',
+    element: 'knowledge-pdf',
+    props: {
+      src: { type: 'url', required: true },
+      title: { type: 'string' },
+    },
+    slash: {
+      title: 'PDF',
+      description: '上傳並在頁面中閱讀 PDF',
+      keywords: ['pdf', 'document', 'embed', '文件'],
+    },
+    snippet: '<Pdf src="" />',
+  },
+  {
+    name: 'Audio',
+    block: 'KnowledgeAudio',
+    element: 'knowledge-audio',
+    props: {
+      src: { type: 'url', required: true },
+      title: { type: 'string' },
+    },
+    slash: {
+      title: '音訊',
+      description: '上傳並播放音訊（MP3、M4A、WAV…）',
+      keywords: ['audio', 'sound', 'music', 'podcast', 'mp3', '音訊', '聲音'],
+    },
+    snippet: '<Audio src="" />',
+  },
+  {
     name: 'Bookmark',
     block: 'KnowledgeBookmark',
     element: 'knowledge-bookmark',
@@ -117,7 +165,15 @@ function valid(spec: PropSpec, value: string | boolean) {
   if (spec.type === 'number')
     return value === '' || Number.isFinite(Number(value));
   if (spec.type === 'url')
-    return value === '' || /^(https?:\/\/|\.{0,2}\/|[\w-]+\.)/.test(value);
+    // http(s), or a path (relative to the page or /blog/…) with no scheme;
+    // never javascript:, data: and the like.
+    return (
+      value === '' ||
+      /^https?:\/\//i.test(value) ||
+      (!/^[a-z][a-z\d+.-]*:/i.test(value) &&
+        !/^\/\//.test(value) &&
+        !/^\s/.test(value))
+    );
   return true;
 }
 

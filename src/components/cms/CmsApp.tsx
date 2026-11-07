@@ -42,7 +42,12 @@ import { uniqueId } from './browser-utils';
 import { ChatView } from './ChatView';
 import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
 import { BackgroundMark, ColorMark } from './color-marks';
-import { COMPONENTS, componentByBlock } from './component-registry';
+import {
+  COMPONENTS,
+  componentByBlock,
+  componentByName,
+  writeComponent,
+} from './component-registry';
 import { DatabaseHost, DatabaseView, RowProperties } from './DatabaseView';
 import { DateMention } from './DateMentionPlugin';
 import { DocumentOutline } from './DocumentOutline';
@@ -104,9 +109,11 @@ import { CoverPicker, IconPicker } from './PageDecor';
 import { type PageMove, PageTree } from './PageTree';
 import { PublicationPanel } from './PublicationPanel';
 import {
+  FileUploadContext,
   ImageUploadContext,
   noteImageUrl,
   PagePathContext,
+  type UploadedFile,
 } from './page-context';
 import { findLinkTrigger, opensLinkTrigger } from './page-link-trigger';
 import { normalizePasted, pasteKind } from './paste-markdown';
@@ -3720,6 +3727,68 @@ export function CmsApp() {
     return payload.image;
   };
 
+  /** Any attachment, sent as raw bytes, into this page's folder. */
+  const uploadFile = async (file: File) => {
+    // Same limit as the server; checked first so large files fail fast.
+    if (file.size > 50 * 1024 * 1024)
+      throw new Error(`「${file.name}」超過 50 MB 上限`);
+    const query = new URLSearchParams({
+      postPath: selectedPath,
+      title: form.title,
+      workspaceId: form.workspaceId,
+      name: file.name,
+    });
+    const payload = await fetchJson<{ file: UploadedFile }>(
+      `/api/workspace/upload/file?${query}`,
+      { method: 'POST', body: file }
+    );
+    return payload.file;
+  };
+  /** Dropped or pasted files that are not images become File/Pdf/Audio blocks. */
+  const handleAttachmentFiles = async (files: File[], at: number) => {
+    if (!files.length || !activeRef.current || selectedPost?.deletedAt) return;
+    if (mode !== 'visual') {
+      setError('請在視覺模式中拖放檔案');
+      return;
+    }
+    setError('');
+    setStatus(`正在上傳 ${files.length} 個檔案…`);
+    try {
+      const uploaded: UploadedFile[] = [];
+      for (const file of files) uploaded.push(await uploadFile(file));
+      editor.batchOperations(() => {
+        for (const [index, file] of uploaded.entries()) {
+          const spec = componentByName(
+            file.kind === 'pdf'
+              ? 'Pdf'
+              : file.kind === 'audio'
+                ? 'Audio'
+                : 'File'
+          );
+          if (!spec) continue;
+          const block = Object.values(
+            loadMdx(
+              writeComponent(
+                spec,
+                spec.name === 'File'
+                  ? { src: file.url, name: file.name, size: String(file.size) }
+                  : { src: file.url }
+              )
+            ).value
+          )[0];
+          editor.insertBlock(block.type, {
+            at: at + index,
+            elements: block.value[0] as any,
+          });
+        }
+      });
+      setStatus('檔案已插入，正在儲存…');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setStatus('檔案上傳失敗');
+    }
+  };
+
   const replaceImageFile = async (file: File) => {
     if (uploadingRef.current) throw new Error('請等待目前圖片上傳完成');
     uploadingRef.current = true;
@@ -3814,10 +3883,13 @@ export function CmsApp() {
 
   const handleEditorDrop = (event: DragEvent<HTMLElement>) => {
     const images = getImageFiles(event.dataTransfer.files);
+    const others = Array.from(event.dataTransfer.files).filter(
+      (file) => !file.type.startsWith('image/')
+    );
     if (!images.length && !event.dataTransfer.types.includes('Files')) return;
     event.preventDefault();
     event.stopPropagation();
-    if (!images.length) return;
+    if (!images.length && !others.length) return;
     if (mode === 'visual') {
       const target =
         event.target instanceof Element
@@ -3829,7 +3901,16 @@ export function CmsApp() {
         ? block.meta.order + 1
         : Object.keys(editor.getEditorValue()).length;
     }
-    handleImageFiles(images);
+    const at =
+      imageInsertAtRef.current ?? Object.keys(editor.getEditorValue()).length;
+    void (async () => {
+      if (images.length) {
+        setDraggingImage(false);
+        await handleImageFiles(images);
+      }
+      await handleAttachmentFiles(others, at + images.length);
+      setDraggingImage(false);
+    })();
   };
 
   /** Pasted Markdown becomes real blocks or formatting, as in Notion. */
@@ -3931,6 +4012,20 @@ export function CmsApp() {
 
   const handleEditorPaste = (event: ClipboardEvent<HTMLElement>) => {
     const images = getImageFiles(event.clipboardData.files);
+    const others = Array.from(event.clipboardData.files).filter(
+      (file) => !file.type.startsWith('image/')
+    );
+    if (others.length && !images.length) {
+      event.preventDefault();
+      event.stopPropagation();
+      void handleAttachmentFiles(
+        others,
+        typeof editor.path.current === 'number'
+          ? editor.path.current + 1
+          : Object.keys(editor.getEditorValue()).length
+      );
+      return;
+    }
     if (images.length === 0) {
       pasteMarkdown(event);
       return;
@@ -5838,167 +5933,175 @@ export function CmsApp() {
                     )}
                   </div>
                 </details>
-                <ImageUploadContext.Provider value={replaceImageFile}>
-                  <PagePathContext.Provider
-                    value={
-                      selectedPath ||
-                      `${workspaceDirectories ? `${form.workspaceId}/` : ''}${form.slug}.mdx`
-                    }
-                  >
-                    <EditorContextMenu
-                      key={`${selectedPath}:${mode}`}
-                      editor={editor}
-                      pages={sourcePageLinks}
-                      onAi={openScopedAi}
-                      getBlockSource={(id) => {
-                        const block = editor.getEditorValue()[id];
-                        if (!block || !mdxSession.current)
-                          throw new Error('Block unavailable');
-                        return saveMdx(
-                          { [id]: block },
-                          mdxSession.current,
-                          (blocks) => yooptaMarkdown.serialize(editor, blocks)
-                        ).trim();
-                      }}
+                <FileUploadContext.Provider value={uploadFile}>
+                  <ImageUploadContext.Provider value={replaceImageFile}>
+                    <PagePathContext.Provider
+                      value={
+                        selectedPath ||
+                        `${workspaceDirectories ? `${form.workspaceId}/` : ''}${form.slug}.mdx`
+                      }
                     >
-                      {/* Linked database views inside the page use the app's data. */}
-                      <DatabaseHost.Provider value={databaseHost}>
-                        {/* Drag a block (or the selected blocks) by its ⋮⋮ handle. */}
-                        <BlockDndContext editor={editor} enableMultiDrag>
-                          <YooptaEditor
-                            editor={editor}
-                            // Yoopta focuses the body whenever this turns true (e.g. opening a page),
-                            // which stole focus from the title; like Notion, nothing is focused on open.
-                            autoFocus={false}
-                            renderBlock={({
-                              children,
-                              blockId,
-                            }: {
-                              children: ReactNode;
-                              blockId: string;
-                            }) => (
-                              <SortableBlock id={blockId} useDragHandle>
-                                <div
-                                  className="cms-block-interaction"
-                                  onMouseDown={(event) =>
-                                    beginEditorTextDrag(event, editor)
-                                  }
-                                >
-                                  {children}
-                                </div>
-                              </SortableBlock>
-                            )}
-                            placeholder="輸入文字，或按 / 新增區塊…"
-                            onChange={onEditorChange}
-                            // Room to click below the last block without pushing backlinks off-screen.
-                            style={{
-                              width: '100%',
-                              minHeight: 'min(560px, 30dvh)',
-                            }}
-                          >
-                            <FloatingToolbar>
-                              {() => {
-                                const current = selectedTextRange();
-                                const on = (mark: Mark) =>
-                                  Boolean(
-                                    current &&
-                                      isMarkActive(
-                                        current.slate,
-                                        current.range,
-                                        mark
-                                      )
-                                  );
-                                return (
-                                  <FloatingToolbar.Content
-                                    className="cms-format-toolbar"
-                                    onMouseDown={(event: MouseEvent) =>
-                                      event.preventDefault()
+                      <EditorContextMenu
+                        key={`${selectedPath}:${mode}`}
+                        editor={editor}
+                        pages={sourcePageLinks}
+                        onAi={openScopedAi}
+                        getBlockSource={(id) => {
+                          const block = editor.getEditorValue()[id];
+                          if (!block || !mdxSession.current)
+                            throw new Error('Block unavailable');
+                          return saveMdx(
+                            { [id]: block },
+                            mdxSession.current,
+                            (blocks) => yooptaMarkdown.serialize(editor, blocks)
+                          ).trim();
+                        }}
+                      >
+                        {/* Linked database views inside the page use the app's data. */}
+                        <DatabaseHost.Provider value={databaseHost}>
+                          {/* Drag a block (or the selected blocks) by its ⋮⋮ handle. */}
+                          <BlockDndContext editor={editor} enableMultiDrag>
+                            <YooptaEditor
+                              editor={editor}
+                              // Yoopta focuses the body whenever this turns true (e.g. opening a page),
+                              // which stole focus from the title; like Notion, nothing is focused on open.
+                              autoFocus={false}
+                              renderBlock={({
+                                children,
+                                blockId,
+                              }: {
+                                children: ReactNode;
+                                blockId: string;
+                              }) => (
+                                <SortableBlock id={blockId} useDragHandle>
+                                  <div
+                                    className="cms-block-interaction"
+                                    onMouseDown={(event) =>
+                                      beginEditorTextDrag(event, editor)
                                     }
                                   >
-                                    <FloatingToolbar.Group>
-                                      {(
-                                        [
+                                    {children}
+                                  </div>
+                                </SortableBlock>
+                              )}
+                              placeholder="輸入文字，或按 / 新增區塊…"
+                              onChange={onEditorChange}
+                              // Room to click below the last block without pushing backlinks off-screen.
+                              style={{
+                                width: '100%',
+                                minHeight: 'min(560px, 30dvh)',
+                              }}
+                            >
+                              <FloatingToolbar>
+                                {() => {
+                                  const current = selectedTextRange();
+                                  const on = (mark: Mark) =>
+                                    Boolean(
+                                      current &&
+                                        isMarkActive(
+                                          current.slate,
+                                          current.range,
+                                          mark
+                                        )
+                                    );
+                                  return (
+                                    <FloatingToolbar.Content
+                                      className="cms-format-toolbar"
+                                      onMouseDown={(event: MouseEvent) =>
+                                        event.preventDefault()
+                                      }
+                                    >
+                                      <FloatingToolbar.Group>
+                                        {(
                                           [
-                                            'bold',
-                                            '粗體',
-                                            <BoldIcon key="b" size={15} />,
-                                          ],
-                                          [
-                                            'italic',
-                                            '斜體',
-                                            <ItalicIcon key="i" size={15} />,
-                                          ],
-                                          [
-                                            'strike',
-                                            '刪除線',
-                                            <Strikethrough key="s" size={15} />,
-                                          ],
-                                          [
-                                            'code',
-                                            '行內程式碼',
-                                            <Code key="c" size={15} />,
-                                          ],
-                                          [
-                                            'underline',
-                                            '底線',
-                                            <UnderlineIcon key="u" size={15} />,
-                                          ],
-                                        ] as [Mark, string, ReactNode][]
-                                      ).map(([mark, label, icon]) => (
+                                            [
+                                              'bold',
+                                              '粗體',
+                                              <BoldIcon key="b" size={15} />,
+                                            ],
+                                            [
+                                              'italic',
+                                              '斜體',
+                                              <ItalicIcon key="i" size={15} />,
+                                            ],
+                                            [
+                                              'strike',
+                                              '刪除線',
+                                              <Strikethrough
+                                                key="s"
+                                                size={15}
+                                              />,
+                                            ],
+                                            [
+                                              'code',
+                                              '行內程式碼',
+                                              <Code key="c" size={15} />,
+                                            ],
+                                            [
+                                              'underline',
+                                              '底線',
+                                              <UnderlineIcon
+                                                key="u"
+                                                size={15}
+                                              />,
+                                            ],
+                                          ] as [Mark, string, ReactNode][]
+                                        ).map(([mark, label, icon]) => (
+                                          <FloatingToolbar.Button
+                                            key={mark}
+                                            active={on(mark)}
+                                            aria-label={label}
+                                            aria-pressed={on(mark)}
+                                            title={label}
+                                            onClick={() =>
+                                              toggleSelectionMark(mark)
+                                            }
+                                          >
+                                            {icon}
+                                          </FloatingToolbar.Button>
+                                        ))}
                                         <FloatingToolbar.Button
-                                          key={mark}
-                                          active={on(mark)}
-                                          aria-label={label}
-                                          aria-pressed={on(mark)}
-                                          title={label}
+                                          active={Boolean(
+                                            current &&
+                                              linkInRange(
+                                                current.slate,
+                                                current.range
+                                              )
+                                          )}
+                                          aria-label="設定連結"
+                                          title="連結（⌘K）"
                                           onClick={() =>
-                                            toggleSelectionMark(mark)
+                                            window.dispatchEvent(
+                                              new Event(EDIT_LINK_EVENT)
+                                            )
                                           }
                                         >
-                                          {icon}
+                                          <Link2 size={15} />
                                         </FloatingToolbar.Button>
-                                      ))}
+                                      </FloatingToolbar.Group>
+                                      <FloatingToolbar.Separator />
                                       <FloatingToolbar.Button
-                                        active={Boolean(
-                                          current &&
-                                            linkInRange(
-                                              current.slate,
-                                              current.range
-                                            )
-                                        )}
-                                        aria-label="設定連結"
-                                        title="連結（⌘K）"
-                                        onClick={() =>
-                                          window.dispatchEvent(
-                                            new Event(EDIT_LINK_EVENT)
-                                          )
-                                        }
+                                        onClick={openSelectionAi}
+                                        aria-label="AI 處理選取文字"
                                       >
-                                        <Link2 size={15} />
+                                        ✦ AI 助手
                                       </FloatingToolbar.Button>
-                                    </FloatingToolbar.Group>
-                                    <FloatingToolbar.Separator />
-                                    <FloatingToolbar.Button
-                                      onClick={openSelectionAi}
-                                      aria-label="AI 處理選取文字"
-                                    >
-                                      ✦ AI 助手
-                                    </FloatingToolbar.Button>
-                                  </FloatingToolbar.Content>
-                                );
-                              }}
-                            </FloatingToolbar>
-                            <BlockDeletionControls
-                              onAddBelow={addBlockBelow}
-                              getSource={blocksSource}
-                              onMoveToPage={moveBlocksToPage}
-                            />
-                          </YooptaEditor>
-                        </BlockDndContext>
-                      </DatabaseHost.Provider>
-                    </EditorContextMenu>
-                  </PagePathContext.Provider>
-                </ImageUploadContext.Provider>
+                                    </FloatingToolbar.Content>
+                                  );
+                                }}
+                              </FloatingToolbar>
+                              <BlockDeletionControls
+                                onAddBelow={addBlockBelow}
+                                getSource={blocksSource}
+                                onMoveToPage={moveBlocksToPage}
+                              />
+                            </YooptaEditor>
+                          </BlockDndContext>
+                        </DatabaseHost.Provider>
+                      </EditorContextMenu>
+                    </PagePathContext.Provider>
+                  </ImageUploadContext.Provider>
+                </FileUploadContext.Provider>
                 {subPage && (
                   <form
                     className="cms-slash-menu cms-subpage-form"
