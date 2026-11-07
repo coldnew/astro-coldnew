@@ -289,3 +289,81 @@ test('new rows start from defaults and the row template', async () => {
   await db.changeSchema(page.id, { type: 'settings' });
   expect((await db.get(page.id)).schema).not.toHaveProperty('defaults');
 });
+
+test('formulas are computed on read, can use rollups, and report errors per row', async () => {
+  const { db } = await setup();
+  const page = await db.create({ workspaceId: 'personal', title: '訂單' });
+  await db.changeSchema(page.id, {
+    type: 'add',
+    property: { name: '價格', type: 'number' },
+  });
+  await db.changeSchema(page.id, {
+    type: 'add',
+    property: { name: '數量', type: 'number' },
+  });
+  await db.changeSchema(page.id, {
+    type: 'add',
+    property: {
+      name: '小計',
+      type: 'formula',
+      expression: 'prop("價格") * prop("數量")',
+    },
+  });
+  await db.changeSchema(page.id, {
+    type: 'add',
+    property: {
+      name: '說明',
+      type: 'formula',
+      expression: 'concat(prop("名稱"), "：", prop("小計"))',
+    },
+  });
+  await db.changeSchema(page.id, {
+    type: 'add',
+    property: {
+      name: '單價',
+      type: 'formula',
+      expression: 'prop("價格") / prop("數量")',
+    },
+  });
+  const row = await db.addRow(page.id, {
+    title: '咖啡',
+    values: { 價格: 120, 數量: 3 },
+  });
+  await db.addRow(page.id, { title: '贈品', values: { 價格: 10, 數量: 0 } });
+  const data = await db.get(page.id);
+  const coffee = data.rows.find((r) => r.title === '咖啡');
+  const gift = data.rows.find((r) => r.title === '贈品');
+  expect(coffee?.values).toMatchObject({
+    小計: 360,
+    說明: '咖啡：360',
+    單價: 40,
+  });
+  expect(coffee).not.toHaveProperty('errors');
+  expect(gift?.values.單價).toBeNull();
+  expect(gift?.errors).toEqual({ 單價: '不能除以 0' });
+  await expect(
+    db.changeSchema(page.id, {
+      type: 'add',
+      property: { name: '壞', type: 'formula', expression: '1 +' },
+    })
+  ).rejects.toMatchObject({
+    status: 400,
+    message: '公式錯誤：第 4 個字元：公式在這裡意外結束',
+  });
+  await db.changeSchema(page.id, {
+    type: 'update',
+    name: '小計',
+    expression: 'prop("價格") * prop("數量") * 2',
+  });
+  expect(
+    (await db.get(page.id)).rows.find((r) => r.title === '咖啡')?.values.小計
+  ).toBe(720);
+  await expect(
+    db.setCell({
+      path: row.path,
+      revision: row.revision,
+      property: '小計',
+      value: 1,
+    })
+  ).rejects.toMatchObject({ status: 400 });
+});

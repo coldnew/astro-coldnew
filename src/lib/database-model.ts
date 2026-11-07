@@ -16,6 +16,7 @@ export const PROPERTY_TYPES = {
   email: '電子郵件',
   relation: '關聯',
   rollup: '彙總',
+  formula: '公式',
 } as const;
 export type PropertyType = keyof typeof PROPERTY_TYPES;
 export type Property = {
@@ -31,6 +32,8 @@ export type Property = {
   relation?: string;
   target?: string;
   fn?: RollupFn;
+  /** Formula: the expression, e.g. `prop("價格") * prop("數量")`. */
+  expression?: string;
 };
 export const ROLLUP_FNS = {
   count: '筆數',
@@ -124,6 +127,9 @@ export function readSchema(raw: unknown): Schema | null {
       if (typeof database === 'string') property.database = database;
       if (typeof extra.reverse === 'string') property.reverse = extra.reverse;
     }
+    if (type === 'formula')
+      property.expression =
+        typeof extra.expression === 'string' ? extra.expression : '';
     if (type === 'rollup') {
       if (typeof extra.relation === 'string')
         property.relation = extra.relation;
@@ -192,6 +198,7 @@ export function coerce(property: Property, value: unknown): Value {
   if (value === null || value === undefined || value === '') return null;
   switch (property.type) {
     case 'rollup':
+    case 'formula':
       // Computed when read; never stored.
       return null;
     case 'number': {

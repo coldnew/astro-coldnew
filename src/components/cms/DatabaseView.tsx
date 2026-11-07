@@ -26,6 +26,8 @@ import {
 } from './DatabaseLayouts';
 
 export type DatabaseRow = Row & {
+  /** Formula problems, by property. */
+  errors?: Record<string, string>;
   path: string;
   revision: string;
   icon?: string;
@@ -76,7 +78,10 @@ export function CellEditor({
   label,
   onCommit,
   choices = [],
+  error,
 }: {
+  /** A computed value's problem (formulas). */
+  error?: string;
   property: Property;
   value: Value;
   label: string;
@@ -146,7 +151,19 @@ export function CellEditor({
         </>
       );
     case 'rollup':
-      return <span className="cms-db-readonly">{display(value)}</span>;
+    case 'formula':
+      return error ? (
+        <span
+          className="cms-db-readonly cms-db-formula-error"
+          title={error}
+          role="img"
+          aria-label={`${label}：${error}`}
+        >
+          ⚠ {error}
+        </span>
+      ) : (
+        <span className="cms-db-readonly">{display(value)}</span>
+      );
     case 'relation': {
       const list = Array.isArray(value) ? value : [];
       const titleOf = (id: string) =>
@@ -258,7 +275,7 @@ function PropertyHeader({
   onAction,
 }: {
   property: Property;
-  onAction: (action: Record<string, unknown>) => Promise<void>;
+  onAction: (action: Record<string, unknown>) => Promise<unknown>;
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(property.name);
@@ -314,7 +331,9 @@ function PropertyHeader({
               .filter(
                 ([type]) =>
                   type === property.type ||
-                  (type !== 'relation' && type !== 'rollup')
+                  (type !== 'relation' &&
+                    type !== 'rollup' &&
+                    type !== 'formula')
               )
               .map(([type, label]) => (
                 <option key={type} value={type}>
@@ -322,6 +341,20 @@ function PropertyHeader({
                 </option>
               ))}
           </select>
+          {property.type === 'formula' && (
+            <input
+              aria-label="公式內容"
+              defaultValue={property.expression ?? ''}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing)
+                  void onAction({
+                    type: 'update',
+                    name: property.name,
+                    expression: event.currentTarget.value,
+                  });
+              }}
+            />
+          )}
           <button
             type="button"
             onClick={() =>
@@ -383,6 +416,7 @@ export function DatabaseTable({
   const [rollupRelation, setRollupRelation] = useState('');
   const [rollupTarget, setRollupTarget] = useState('');
   const [rollupFn, setRollupFn] = useState<RollupFn>('count');
+  const [formula, setFormula] = useState('');
   const [targetProperties, setTargetProperties] = useState<string[]>([]);
   useEffect(() => {
     // A rollup can read any property of the related database.
@@ -406,12 +440,15 @@ export function DatabaseTable({
   const shown = data.schema.properties.filter(
     (property) => !(view.hidden ?? []).includes(property.name)
   );
+  /** Runs a change and reloads; resolves to whether it worked. */
   const run = async (task: () => Promise<unknown>) => {
     setError('');
     try {
       await task();
+      return true;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
+      return false;
     } finally {
       await onReload();
     }
@@ -469,6 +506,9 @@ export function DatabaseTable({
                         ...(newType === 'relation'
                           ? { database: relationTarget, twoWay }
                           : {}),
+                        ...(newType === 'formula'
+                          ? { expression: formula }
+                          : {}),
                         ...(newType === 'rollup'
                           ? {
                               relation: rollupRelation,
@@ -477,9 +517,12 @@ export function DatabaseTable({
                             }
                           : {}),
                       },
-                    }).then(() => {
+                    }).then((ok) => {
+                      // A refused property keeps the form, so it can be fixed.
+                      if (!ok) return;
                       setAdding(false);
                       setNewName('');
+                      setFormula('');
                     });
                   }}
                 >
@@ -527,6 +570,14 @@ export function DatabaseTable({
                         雙向（對方也顯示此關聯）
                       </label>
                     </>
+                  )}
+                  {newType === 'formula' && (
+                    <input
+                      aria-label="公式"
+                      placeholder='prop("價格") * prop("數量")'
+                      value={formula}
+                      onChange={(event) => setFormula(event.target.value)}
+                    />
                   )}
                   {newType === 'rollup' && (
                     <>
@@ -613,6 +664,7 @@ export function DatabaseTable({
                   <CellEditor
                     property={property}
                     choices={data.related?.[property.database ?? '']}
+                    error={row.errors?.[property.name]}
                     value={row.values[property.name] ?? null}
                     label={`${row.title}：${property.name}`}
                     onCommit={(value) => void commit(row, property.name, value)}

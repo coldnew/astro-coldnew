@@ -8,6 +8,7 @@ import {
   rollup,
   TITLE,
 } from '../src/lib/database-model.ts';
+import { parseFormula, runFormula } from '../src/lib/formula.ts';
 import { instantiateTemplate } from '../src/lib/templates.ts';
 import { ContentError } from './content-errors.mjs';
 
@@ -53,6 +54,17 @@ function dropFromViews(views, name) {
     if (next.hidden) next.hidden = next.hidden.filter((h) => h !== name);
     return next;
   });
+}
+
+/** A formula that parses, or a 400 naming the position of the problem. */
+function checkFormula(expression) {
+  const text = String(expression ?? '').trim();
+  try {
+    parseFormula(text);
+  } catch (error) {
+    throw new ContentError(`公式錯誤：${error.message}`, 400);
+  }
+  return text;
 }
 
 /**
@@ -124,7 +136,25 @@ export function createDatabases({ store, save }) {
           );
         values[property.name] = rollup(property.fn ?? 'count', picked);
       }
-      return values;
+      // Formulas last, in schema order, so they can read rollups.
+      const errors = {};
+      const today = new Date().toISOString().slice(0, 10);
+      for (const property of schema.properties) {
+        if (property.type !== 'formula') continue;
+        const result = runFormula(
+          property.expression ?? '',
+          (name) =>
+            name === TITLE
+              ? row.title
+              : Object.hasOwn(values, name)
+                ? values[name]
+                : null,
+          today
+        );
+        values[property.name] = result.value;
+        if (result.error) errors[property.name] = result.error;
+      }
+      return Object.keys(errors).length ? { values, errors } : { values };
     };
     return {
       related: Object.fromEntries(
@@ -152,7 +182,7 @@ export function createDatabases({ store, save }) {
         order: row.order,
         position: row.position,
         modifiedAt: row.modifiedAt,
-        values: valuesOf(row),
+        ...valuesOf(row),
       })),
     };
   }
@@ -235,8 +265,8 @@ export function createDatabases({ store, save }) {
         });
       const property = schema.properties.find((item) => item.name === name);
       if (!property) throw new ContentError('沒有這個屬性', 404);
-      if (property.type === 'rollup')
-        throw new ContentError('彙總是計算值，不能直接修改', 400);
+      if (property.type === 'rollup' || property.type === 'formula')
+        throw new ContentError('彙總與公式是計算值，不能直接修改', 400);
       let coerced = coerce(property, value);
       let before = [];
       if (property.type === 'relation') {
@@ -336,6 +366,9 @@ export function createDatabases({ store, save }) {
             property.reverse = reverse;
           }
         }
+        if (type === 'formula') {
+          property.expression = checkFormula(action.property.expression);
+        }
         if (type === 'rollup') {
           property.relation = String(action.property.relation ?? '');
           property.target = String(action.property.target ?? TITLE);
@@ -406,6 +439,11 @@ export function createDatabases({ store, save }) {
         }
         if (Array.isArray(action.options))
           property.options = action.options.map(String);
+        if (
+          typeof action.expression === 'string' &&
+          property.type === 'formula'
+        )
+          property.expression = checkFormula(action.expression);
         if (CHOICE_TYPES.has(property.type)) property.options ??= [];
         else delete property.options;
         return writeSchema(page, schema);
