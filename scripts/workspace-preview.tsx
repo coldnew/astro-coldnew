@@ -38,9 +38,8 @@ export async function renderWorkspacePreview(
               : '#unpublished-page';
           }
           if (url.startsWith('/blog/_assets/')) {
-            const [asset, fragment] = url
-              .slice('/blog/'.length)
-              .split(/#(.*)/s);
+            const asset = url.slice('/blog/'.length).split(/[?#]/)[0];
+            const fragment = url.split('#')[1];
             return `/api/workspace/publication-asset?snapshot=${snapshot.hash}&asset=${encodeURIComponent(asset)}${fragment ? `#${fragment}` : ''}`;
           }
           if (/^(?:[a-z]+:|\/|#)/i.test(url)) return url;
@@ -66,7 +65,7 @@ export async function renderWorkspacePreview(
       visit(tree, ['mdxJsxFlowElement', 'mdxJsxTextElement'], (node: any) => {
         for (const attribute of node.attributes)
           if (
-            ['src', 'href', 'poster', 'avatar', 'image'].includes(
+            ['src', 'href', 'poster', 'avatar', 'image', 'video'].includes(
               attribute.name
             ) &&
             typeof attribute.value === 'string'
@@ -79,6 +78,15 @@ export async function renderWorkspacePreview(
                   attribute.value.startsWith('/blog/_bookmarks/')))
                 ? `/api/workspace/assets?path=${encodeURIComponent(attribute.value.slice(6))}`
                 : rewrite(attribute.value);
+          else if (
+            attribute.name === 'photos' &&
+            typeof attribute.value === 'string'
+          )
+            attribute.value = attribute.value
+              .split(/\s+/)
+              .filter(Boolean)
+              .map(rewrite)
+              .join(' ');
       });
     };
   }

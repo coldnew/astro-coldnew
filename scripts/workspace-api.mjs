@@ -859,7 +859,7 @@ export function createWorkspaceApi({
         );
         if (!asset)
           throw new ContentError('Snapshot attachment not found', 404);
-        const root = path.resolve(publicationsRoot);
+        const root = await realpath(publicationsRoot);
         const file = path.resolve(root, asset.blob);
         if (
           !file.startsWith(root + path.sep) ||
@@ -877,6 +877,29 @@ export function createWorkspaceApi({
         res.setHeader('X-Content-Type-Options', 'nosniff');
         if (!INLINE(extension))
           res.setHeader('Content-Disposition', 'attachment');
+        res.setHeader('Accept-Ranges', 'bytes');
+        const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+        if (range && (range[1] || range[2])) {
+          const size = bytes.length;
+          const start = range[1]
+            ? Number(range[1])
+            : Math.max(0, size - Number(range[2]));
+          const end =
+            range[1] && range[2]
+              ? Math.min(Number(range[2]), size - 1)
+              : size - 1;
+          if (start >= size || start > end) {
+            res.statusCode = 416;
+            res.setHeader('Content-Range', `bytes */${size}`);
+            res.end();
+            return;
+          }
+          res.statusCode = 206;
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
+          res.setHeader('Content-Length', end - start + 1);
+          res.end(bytes.subarray(start, end + 1));
+          return;
+        }
         res.setHeader('Cache-Control', 'no-store');
         res.end(bytes);
         return;
