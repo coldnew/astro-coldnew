@@ -2279,3 +2279,7 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-tasks-group time.late { color: var(--cms-danger); }
 .cms-tasks-group li button { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border: 0; border-radius: 4px; background: var(--cms-surface-muted); color: var(--cms-text-muted); font: inherit; font-size: 12px; cursor: pointer; }
 @media (max-width: 640px) { .cms-tasks { padding: 20px 16px 48px; } }
+.cms-unlinked { margin-bottom: 8px; }
+.cms-unlinked-row { display: flex; align-items: flex-start; gap: 6px; }
+.cms-unlinked-row > button:first-child { flex: 1; min-width: 0; }
+.cms-backlinks .cms-unlinked-link { flex: 0 0 auto; padding: 2px 10px; border: 1px solid var(--cms-border-strong); border-radius: 5px; background: var(--cms-bg); color: var(--cms-accent); font-size: 12px; cursor: pointer; }

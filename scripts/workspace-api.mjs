@@ -17,11 +17,12 @@ import {
   titleFileName,
   validWorkspaceId,
 } from './note-paths.mjs';
-import { backlinks } from './page-backlinks.mjs';
+import { backlinks, excerpt } from './page-backlinks.mjs';
 import { createPageIndex } from './page-index.mjs';
 import { createPublicationStore, pageLinks } from './publication-store.mjs';
 import { toggleTaskLine } from './task-toggle.mjs';
 import { createTwitterService } from './twitter-service.mjs';
+import { findTitleMentions, linkMention } from './unlinked-mentions.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
 import { createWorkspaceRegistry } from './workspace-registry.mjs';
 import { createWorkspaceWatcher } from './workspace-watcher.mjs';
@@ -528,6 +529,62 @@ export function createWorkspaceApi({
         });
         await followRename(saved, String(page.frontmatter.title ?? ''));
         sendJson(res, 200, { post: detail(saved) });
+        return;
+      }
+      if (url.pathname === '/api/cms/mentions' && req.method === 'GET') {
+        // Pages that name this page without linking to it.
+        const target = await store.read(url.searchParams.get('path'));
+        const linked = new Set(await pageIndex.linksTo(target.id));
+        const title = String(target.frontmatter.title ?? '').trim();
+        const mentions = [];
+        if (title && title !== '未命名筆記')
+          for (const page of await store.list()) {
+            if (page.deletedAt || page.id === target.id || linked.has(page.id))
+              continue;
+            const format = page.path.endsWith('.md') ? 'md' : 'mdx';
+            const [first] = findTitleMentions(page.markdown, title, format);
+            if (!first) continue;
+            const line = page.markdown.lastIndexOf('\n', first.offset) + 1;
+            const end = page.markdown.indexOf('\n', first.offset);
+            mentions.push({
+              id: page.id,
+              title: page.title,
+              path: page.path,
+              revision: page.revision,
+              workspaceId: page.workspaceId,
+              offset: first.offset,
+              text: first.text,
+              excerpt: excerpt(
+                page.markdown.slice(line, end < 0 ? undefined : end).trim(),
+                first.text
+              ),
+            });
+          }
+        sendJson(res, 200, {
+          targetId: target.id,
+          mentions: mentions.slice(0, 50),
+        });
+        return;
+      }
+      if (url.pathname === '/api/cms/mentions/link' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        const page = await store.read(payload.path);
+        if (payload.revision !== page.revision)
+          throw new ContentError('頁面已變更，請重新整理', 409);
+        sendJson(res, 200, {
+          post: await savePost({
+            path: page.path,
+            revision: page.revision,
+            frontmatter: {},
+            markdown: linkMention(
+              page.markdown,
+              Number(payload.offset),
+              String(payload.text ?? ''),
+              String(payload.targetId ?? ''),
+              page.path.endsWith('.md') ? 'md' : 'mdx'
+            ),
+          }),
+        });
         return;
       }
       if (url.pathname === '/api/cms/backlinks' && req.method === 'GET') {
