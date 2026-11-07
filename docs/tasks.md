@@ -1240,3 +1240,5 @@ AU 修正交付記錄：實作沿用 MDX／既有 IndexedDB 草稿與發布服�
 - 全套 Vitest：103 files／498 tests 通過；Astro check 0 errors／0 warnings（17 既有 hints），notes build、static build 通過。新高亮使用成對 light／dark 主題變數，未部署 GitHub、未修改真人筆記／快照。驗證入口維持 `verify:annotations` 與 `verify:summary`，實體裝置驗證不得以這些結果代稱。
 
 CA10 自動化最後補驗：80 個章節的長文＋20 則卡片，從文末一次回到原文；單段視覺／source 選取都通過，跨區塊快捷鍵明確拒絕而不沿用舊選區。2026-11-08 最終 Chromium／Firefox 情境批注與摘要回歸通過。全域 lint 的既有阻擋為未修改的 scripts/verify-notes-templates.mjs:159 排版；此次修改檔的 Biome 檢查通過，不混入無關格式修改。
+
+- CA06／CA10 追加驗收：長文截圖與觸控模擬抓到固定欄受正文容器影響，以及 header 36px 規則覆蓋手機觸控尺寸。正式 AnnotationPanel 改用 body portal、改用 root 主題邊框、手機 header 至少 44×44px；進入編輯／還原草稿時聚焦輸入框。Chromium／Firefox 完整情境回歸加上固定 y=0／viewport 高度、touch tap 展開與關閉斷言通過；主題 token tests、Astro check 通過。逐項證據與實機操作流程見 [annotations-v2-verification.md](./reviews/annotations-v2-verification.md)。AU04-H／AU09-H 未取得實機證據，仍不勾選 CA06／CA10。

@@ -438,6 +438,16 @@ try {
     const rect = leaf?.getBoundingClientRect();
     return rect && rect.top > 0 && rect.bottom < innerHeight;
   });
+  await page.screenshot({
+    path: `agent-screenshots/context-desktop-${browserName}.png`,
+  });
+  const desktopRail = await page.locator('.cms-annotation-rail').boundingBox();
+  assert.equal(
+    desktopRail.y,
+    0,
+    'Annotation rail stays fixed to the viewport after long-document navigation'
+  );
+  assert.equal(desktopRail.height, 1000);
   await page.setViewportSize({ width: 390, height: 844 });
   assert(
     await page.evaluate(
@@ -447,6 +457,36 @@ try {
   await page.screenshot({
     path: `agent-screenshots/context-${browserName}.png`,
   });
+  const touchContext = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
+  const touchPage = await touchContext.newPage();
+  await touchPage.goto(`${origin}/app?workspace=personal&path=context.mdx`);
+  await touchPage.getByRole('button', { name: '批注', exact: true }).tap();
+  const collapsed = await touchPage
+    .locator('.cms-annotation-rail')
+    .boundingBox();
+  await touchPage.getByRole('button', { name: '展開', exact: true }).tap();
+  const expanded = await touchPage
+    .locator('.cms-annotation-rail')
+    .boundingBox();
+  assert(expanded.height > collapsed.height);
+  const close = touchPage.getByRole('button', {
+    name: '關閉批注',
+    exact: true,
+  });
+  const closeBox = await close.boundingBox();
+  assert(
+    closeBox.width >= 44 &&
+      closeBox.height >= 44 &&
+      closeBox.y >= 0 &&
+      closeBox.y + closeBox.height <= 844,
+    `Close target must be visible and at least 44px: ${JSON.stringify(closeBox)}`
+  );
+  await close.tap();
+  assert.equal(await touchPage.locator('.cms-annotation-rail').count(), 0);
+  await touchContext.close();
   assert.deepEqual(errors, []);
   const repaired = (await api('page?path=context.mdx')).post;
   const publicPage = (

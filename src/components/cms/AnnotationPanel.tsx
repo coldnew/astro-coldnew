@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   createTextTarget,
   projectAnnotationText,
@@ -108,6 +109,12 @@ export function AnnotationPanel(props: Props) {
   const input = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLElement>(null);
   const seen = useRef<number | undefined>(undefined);
+  const composingId = draft && !draft.submitted ? draft.id : undefined;
+  useEffect(() => {
+    if (!props.open || !composingId) return;
+    const frame = requestAnimationFrame(() => input.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [props.open, composingId]);
   useEffect(() => {
     if (!props.open) return;
     const viewport = window.visualViewport;
@@ -341,7 +348,7 @@ export function AnnotationPanel(props: Props) {
     }
   }
   if (!props.open) return null;
-  return (
+  return createPortal(
     <aside
       ref={panel}
       className={`cms-annotation-rail${expanded ? ' expanded' : ''}`}
@@ -690,6 +697,7 @@ export function AnnotationPanel(props: Props) {
           ＋ 新增整頁備忘
         </button>
       </footer>
-    </aside>
+    </aside>,
+    document.body
   );
 }
