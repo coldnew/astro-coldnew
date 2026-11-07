@@ -8,6 +8,7 @@ import { createChatAgent, safeMdx } from './chat-agent.mjs';
 import { createChatStore } from './chat-store.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createDailyNotes } from './daily-notes.mjs';
+import { createDatabases } from './databases.mjs';
 import { createFinanceApi } from './finance-api.mjs';
 import { createInbox } from './inbox.mjs';
 import { retitleLinks } from './link-titles.mjs';
@@ -217,6 +218,10 @@ export function createWorkspaceApi({
   });
   const streams = new Set();
   const inbox = createInbox({ store, save: (payload) => savePost(payload) });
+  const databases = createDatabases({
+    store,
+    save: (payload) => savePost(payload),
+  });
   const daily = createDailyNotes({
     store,
     save: (payload) => savePost(payload),
@@ -756,6 +761,39 @@ export function createWorkspaceApi({
           unsubscribe();
           streams.delete(res);
         });
+        return;
+      }
+      if (url.pathname === '/api/cms/database' && req.method === 'GET') {
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(
+          res,
+          200,
+          await databases.get(url.searchParams.get('id') ?? '')
+        );
+        return;
+      }
+      if (url.pathname === '/api/cms/database' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        await workspaces.require(payload.workspaceId);
+        sendJson(res, 201, { post: await databases.create(payload) });
+        return;
+      }
+      if (
+        url.pathname.startsWith('/api/cms/database/') &&
+        req.method === 'POST'
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        const action = url.pathname.slice('/api/cms/database/'.length);
+        const result =
+          action === 'row'
+            ? await databases.addRow(payload.id, payload)
+            : action === 'cell'
+              ? await databases.setCell(payload)
+              : action === 'schema'
+                ? await databases.changeSchema(payload.id, payload.action ?? {})
+                : null;
+        if (!result) throw new ContentError('Not found', 404);
+        sendJson(res, 200, { post: result });
         return;
       }
       if (url.pathname === '/api/cms/inbox' && req.method === 'POST') {
