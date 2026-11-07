@@ -79,6 +79,7 @@
     "verify:finance-invest": "npm run notes:build && node scripts/verify-notes-finance-invest.mjs",
     "verify:finance-reconcile": "npm run notes:build && node scripts/verify-notes-finance-reconcile.mjs",
     "verify:finance-import": "npm run notes:build && node scripts/verify-notes-finance-import.mjs",
+    "verify:finance-notes": "npm run notes:build && node scripts/verify-notes-finance-notes.mjs",
     "verify:theme": "npm run notes:build && node scripts/verify-notes-theme.mjs",
     "verify:colors": "npm run notes:build && node scripts/verify-notes-colors.mjs",
     "verify:mentions": "npm run notes:build && node scripts/verify-notes-mentions.mjs",
