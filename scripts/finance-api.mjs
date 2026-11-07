@@ -309,6 +309,43 @@ export function createFinanceApi(root, notes, workspaces) {
         });
       return { ok: true };
     },
+    /**
+     * Daily TWSE close sync for workspaces with a watchlist: once per
+     * weekday after the market closes (14:30 Taipei). Only the public
+     * full-market file is downloaded; nothing about the ledger is sent.
+     */
+    async autoSync({ now = new Date(), fetchImpl = fetch } = {}) {
+      const taipei = new Date(now.getTime() + 8 * 3600 * 1000);
+      const day = taipei.toISOString().slice(0, 10);
+      const minutes = taipei.getUTCHours() * 60 + taipei.getUTCMinutes();
+      const weekday = taipei.getUTCDay();
+      if (weekday === 0 || weekday === 6 || minutes < 14 * 60 + 30)
+        return { synced: [] };
+      const finance = await store();
+      const { syncTwse } = await import('./finance-market.mjs');
+      const synced = [];
+      for (const row of finance.syncCandidates()) {
+        const last = row.succeededAt
+          ? new Date(new Date(row.succeededAt).getTime() + 8 * 3600 * 1000)
+              .toISOString()
+              .slice(0, 10)
+          : '';
+        // Once a day; a failed attempt waits an hour before retrying.
+        if (last === day) continue;
+        if (
+          row.attemptedAt &&
+          now.getTime() - Date.parse(row.attemptedAt) < 3600_000
+        )
+          continue;
+        try {
+          await syncTwse(finance, row.workspace, fetchImpl);
+          synced.push(row.workspace);
+        } catch {
+          // Recorded in market_sync by syncTwse; the panel shows it.
+        }
+      }
+      return { synced };
+    },
     async snapshot(page, month) {
       return (await store()).snapshot(page.workspaceId, month);
     },

@@ -2538,12 +2538,36 @@ export async function createFinanceStore(root) {
             workspace,
             quote.symbol
           );
+      // Each close also joins the price history (month-end net worth).
+      if (!error)
+        for (const quote of quotes)
+          db.prepare(
+            'INSERT INTO prices(workspace,symbol,date,price,source) VALUES(?,?,?,?,?) ON CONFLICT(workspace,symbol,date) DO UPDATE SET price=excluded.price,source=excluded.source'
+          ).run(
+            workspace,
+            quote.symbol,
+            quote.tradeDate,
+            fixedText(BigInt(quote.priceMinor), 2),
+            'TWSE'
+          );
       db.prepare(
         `INSERT INTO market_sync VALUES(?,?,?,?) ON CONFLICT(workspace) DO UPDATE SET attemptedAt=excluded.attemptedAt,error=excluded.error,succeededAt=COALESCE(excluded.succeededAt,market_sync.succeededAt)`
       ).run(workspace, now, error, error ? null : now);
     });
   }
+  /** Workspaces with an active watchlist and when they last synced. */
+  const syncCandidates = () =>
+    atomic(
+      () =>
+        db
+          .prepare(
+            'SELECT w.workspace, s.succeededAt, s.attemptedAt FROM (SELECT DISTINCT workspace FROM watchlist WHERE active=1) w LEFT JOIN market_sync s ON s.workspace=w.workspace'
+          )
+          .all(),
+      false
+    );
   return {
+    syncCandidates,
     createAccount,
     updateAccount,
     deleteAccount,

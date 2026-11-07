@@ -268,3 +268,68 @@ it('attaches receipts to transactions, serves them per workspace and removes unu
   const { readdir } = await import('node:fs/promises');
   expect(await readdir(path.join(root, 'finance', 'receipts'))).toEqual([]);
 });
+
+it('syncs watchlists automatically once per weekday after the close', async () => {
+  const workspace = 'personal';
+  await note('watch.mdx');
+  expect(
+    (await request('finance/watchlist', { path: 'watch.mdx', symbol: '2330' }))
+      .status
+  ).toBe(200);
+  const calls: string[] = [];
+  const fake = (async (url: string) => {
+    calls.push(String(url));
+    return new Response(
+      JSON.stringify([
+        {
+          Code: '2330',
+          Name: '台積電',
+          Date: '1151106',
+          ClosingPrice: '1,050.00',
+        },
+      ]),
+      { headers: { 'content-type': 'application/json' } }
+    );
+  }) as never;
+  // Saturday, and a weekday morning: nothing.
+  expect(
+    await api.finance.autoSync({
+      now: new Date('2026-11-07T08:00:00Z'),
+      fetchImpl: fake,
+    })
+  ).toEqual({ synced: [] });
+  expect(
+    await api.finance.autoSync({
+      now: new Date('2026-11-06T02:00:00Z'),
+      fetchImpl: fake,
+    })
+  ).toEqual({ synced: [] });
+  // Friday 15:00 in Taipei: synced, and the close joins the price history.
+  expect(
+    await api.finance.autoSync({
+      now: new Date('2026-11-06T07:00:00Z'),
+      fetchImpl: fake,
+    })
+  ).toEqual({ synced: [workspace] });
+  expect(calls).toHaveLength(1);
+  const { readFile } = await import('node:fs/promises');
+  const ledger = JSON.parse(
+    await readFile(path.join(root, 'finance', 'ledger.json'), 'utf8')
+  );
+  expect(ledger.prices).toEqual([
+    {
+      workspace,
+      symbol: '2330',
+      date: '2026-11-06',
+      price: '1050',
+      source: 'TWSE',
+    },
+  ]);
+  // Only once that day.
+  expect(
+    await api.finance.autoSync({
+      now: new Date('2026-11-06T08:00:00Z'),
+      fetchImpl: fake,
+    })
+  ).toEqual({ synced: [] });
+});
