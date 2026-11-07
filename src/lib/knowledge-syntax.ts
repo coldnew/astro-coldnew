@@ -24,7 +24,18 @@ const processor = unified()
   .use(remarkParse)
   .use(remarkGfm)
   .use(remarkMdx)
-  .use(remarkStringify);
+  .use(remarkStringify, { bullet: '-' });
+/** List markers other than the default `-`, so edits keep a list's own style. */
+const bulletPrinters = {
+  '*': unified()
+    .use(remarkGfm)
+    .use(remarkMdx)
+    .use(remarkStringify, { bullet: '*' }),
+  '+': unified()
+    .use(remarkGfm)
+    .use(remarkMdx)
+    .use(remarkStringify, { bullet: '+' }),
+};
 const markdownParser = unified().use(remarkParse).use(remarkGfm);
 export function parseKnowledge(
   source: string,
@@ -32,8 +43,19 @@ export function parseKnowledge(
 ): Root {
   return (format === 'md' ? markdownParser : processor).parse(source);
 }
-export function printKnowledge(children: RootContent[]): string {
-  return processor.stringify({ type: 'root', children });
+export function printKnowledge(
+  children: RootContent[],
+  { bullet = '-' }: { bullet?: '-' | '*' | '+' } = {}
+): string {
+  const printer = bullet === '-' ? processor : bulletPrinters[bullet];
+  return printer.stringify({ type: 'root', children });
+}
+/** The marker an existing bullet list uses, so a rewrite keeps it. */
+export function listBullet(source: string): '-' | '*' | '+' | undefined {
+  const marker = /^[ \t]*([-*+])[ \t]/m.exec(source)?.[1];
+  return marker === '-' || marker === '*' || marker === '+'
+    ? marker
+    : undefined;
 }
 export function readAlert(node: Blockquote) {
   const first = node.children[0];

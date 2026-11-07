@@ -108,3 +108,11 @@ test('a space typed after a date or link at the end of a line is not written', (
   paragraph.children = [{ text: 'Trailing   ' }];
   expect(saveMdx(value, session)).toBe('A\n\nTrailing\n');
 });
+
+test('an edited list keeps its bullet marker; new lists use -', () => {
+  for (const marker of ['-', '*', '+']) {
+    const { value, session, list } = blocks(`${marker} one\n${marker} two\n`);
+    leaves(list[0])[0].text = 'uno';
+    expect(saveMdx(value, session)).toBe(`${marker} uno\n${marker} two\n`);
+  }
+});

@@ -7,6 +7,7 @@ import type { PhrasingContent, RootContent } from 'mdast';
 import { isValidDay } from '../../lib/date-mention';
 import {
   ALERT_STYLES,
+  listBullet,
   parseKnowledge,
   printKnowledge as printSource,
   readAlert,
@@ -33,8 +34,11 @@ import { readVideoEmbed, writeVideoEmbed } from './video-model';
 import { readXPostGrid } from './x-post-grid-model';
 import { readXPostCard } from './x-post-model';
 
-function printKnowledge(nodes: RootContent[]) {
-  return escapeMdxEsm(printSource(nodes));
+function printKnowledge(
+  nodes: RootContent[],
+  options?: Parameters<typeof printSource>[1]
+) {
+  return escapeMdxEsm(printSource(nodes, options));
 }
 type Leaf = {
   text: string;
@@ -831,7 +835,10 @@ export function saveMdx(
         : undefined;
       units.push({
         block: first,
-        raw: printKnowledge(listNodes(cluster, phrasing)).trimEnd(),
+        // An edited list keeps the bullet marker it was written with.
+        raw: printKnowledge(listNodes(cluster, phrasing), {
+          bullet: group ? listBullet(group.raw) : undefined,
+        }).trimEnd(),
         original: original && {
           ...original,
           prefix: group?.prefix ?? original.prefix,
