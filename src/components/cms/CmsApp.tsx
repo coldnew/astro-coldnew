@@ -14,7 +14,7 @@ import { Bold, CodeMark, Italic, Strike, Underline } from '@yoopta/marks';
 import Paragraph from '@yoopta/paragraph';
 import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
-import { couldBeDate, dateOptions } from '../../lib/date-mention';
+import { couldBeDate, dateOptions, dayString } from '../../lib/date-mention';
 import {
   type EmojiEntry,
   loadEmojiIndex,
@@ -73,6 +73,7 @@ import {
 import { Library } from './Library';
 import { recordVisit } from './library-model';
 import { MdxSourceEditor } from './MdxSourceEditor';
+import { MiniCalendar } from './MiniCalendar';
 import { blockShortcut, inlineShortcut } from './markdown-shortcuts';
 import { loadMdx, type MdxSession, saveMdx } from './mdx-adapter';
 import {
@@ -220,6 +221,8 @@ type PostSummary = {
   favorite?: boolean;
   /** frontmatter `template: true`: a page others can start from. */
   template?: boolean;
+  /** The page's full frontmatter as listed by the server. */
+  frontmatter?: Record<string, unknown>;
   icon?: string;
   cover?: string;
   modifiedAt: string;
@@ -282,6 +285,8 @@ type FormState = {
   font?: '' | 'serif' | 'mono';
   locked?: boolean;
   template?: boolean;
+  /** A template that new daily notes start from. */
+  dailyTemplate?: boolean;
 };
 
 type Mode = 'visual' | 'markdown';
@@ -626,6 +631,7 @@ function getFormState(post: PostDetail): FormState {
     font: data.font === 'serif' || data.font === 'mono' ? data.font : '',
     locked: data.locked === true,
     template: data.template === true,
+    dailyTemplate: data.dailyTemplate === true,
   };
 }
 
@@ -652,6 +658,8 @@ function buildFrontmatter(form: FormState) {
   if (form.font !== undefined) data.font = form.font || null;
   if (form.locked !== undefined) data.locked = form.locked || null;
   if (form.template !== undefined) data.template = form.template || null;
+  if (form.dailyTemplate !== undefined)
+    data.dailyTemplate = (form.template && form.dailyTemplate) || null;
 
   const tags = splitList(form.tags);
   if (tags.length > 0) data.tags = tags;
@@ -1297,6 +1305,10 @@ export function CmsApp() {
   const [view, setView] = useState<'notes' | 'library' | 'chat'>('notes');
   const [chatId, setChatId] = useState('');
   const [chatVersion, setChatVersion] = useState(0);
+  const [calendarMonth, setCalendarMonth] = useState(() =>
+    dayString(new Date()).slice(0, 7)
+  );
+  const [dailyDays, setDailyDays] = useState<Set<string>>(new Set());
   const [chats, setChats] = useState<
     { id: string; title: string; updatedAt: string; messages: number }[]
   >([]);
@@ -1314,6 +1326,20 @@ export function CmsApp() {
   useEffect(() => {
     void loadChats();
   }, [loadChats]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: posts changing may add a day
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(
+      `/api/workspace/daily/month?workspace=${encodeURIComponent(workspaceId)}&month=${calendarMonth}`,
+      { signal: controller.signal, cache: 'no-store' }
+    )
+      .then((response) => (response.ok ? response.json() : { days: [] }))
+      .then((data: { days: { day: string }[] }) =>
+        setDailyDays(new Set(data.days.map((item) => item.day)))
+      )
+      .catch(() => {});
+    return () => controller.abort();
+  }, [workspaceId, calendarMonth, allPosts]);
   const [visited, setVisited] = useState<Record<string, string>>(() => {
     try {
       return JSON.parse(localStorage.getItem(VISITED_KEY) ?? '{}');
@@ -1347,6 +1373,13 @@ export function CmsApp() {
   findShortcutRef.current = (event) => {
     if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
     const key = event.key.toLowerCase();
+    // ⌘⇧D: today's daily note.
+    if (key === 'd' && event.shiftKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      void openDailyRef.current();
+      return;
+    }
     const replace = event.shiftKey
       ? key === 'h'
       : key === 'h' && event.ctrlKey && !event.metaKey;
@@ -2740,6 +2773,33 @@ export function CmsApp() {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
+  /** Opens (creating if needed) the daily note for `day` in this workspace. */
+  const openDaily = async (day = dayString(new Date())) => {
+    if (savingRef.current || uploadingRef.current) return;
+    if (
+      dirty &&
+      !window.confirm(
+        '尚有未儲存內容。草稿會保留在此裝置，之後開啟此頁可還原。確定開啟每日筆記？'
+      )
+    )
+      return;
+    try {
+      const { post } = await fetchJson<{ post: PostSummary }>(
+        '/api/workspace/daily',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ workspaceId, day }),
+        }
+      );
+      await loadPosts();
+      await selectPost(post.path, { confirmed: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  const openDailyRef = useRef(openDaily);
+  openDailyRef.current = openDaily;
   const openPageById = (id: string) => {
     const page = allPosts.find((item) => item.id === id && !item.deletedAt);
     if (page) void selectPost(page.path);
@@ -3989,6 +4049,27 @@ export function CmsApp() {
           >
             <MessageSquarePlus size={16} aria-hidden="true" /> 新對話
           </button>
+          <button
+            className="cms-home-nav"
+            type="button"
+            title="今天的每日筆記（⌘⇧D）"
+            onClick={() => void openDaily()}
+          >
+            <CalendarDays size={16} aria-hidden="true" /> 今天
+          </button>
+          {showInSidebar('calendar') && (
+            <MiniCalendar
+              month={calendarMonth}
+              days={dailyDays}
+              selected={
+                typeof selectedPost?.frontmatter?.daily === 'string'
+                  ? selectedPost.frontmatter.daily
+                  : undefined
+              }
+              onMonth={setCalendarMonth}
+              onPick={(day) => void openDaily(day)}
+            />
+          )}
           {showInSidebar('chats') && chats.length > 0 && (
             <ul className="cms-sidebar-chats" aria-label="最近的 AI 對話">
               {chats.slice(0, 5).map((chat) => (
@@ -4367,6 +4448,7 @@ export function CmsApp() {
             sidebarSections={[
               ['home', '工作區首頁'],
               ['chats', '最近的 AI 對話'],
+              ['calendar', '每日筆記日曆'],
               ['filters', '全部筆記／收藏／垃圾桶'],
               ['tree', '頁面樹'],
             ].map(([key, label]) => ({
@@ -4775,6 +4857,18 @@ export function CmsApp() {
                 />
                 設為範本
               </label>
+              {form.template && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.dailyTemplate)}
+                    onChange={(event) =>
+                      updateForm('dailyTemplate', event.target.checked)
+                    }
+                  />
+                  用於每日筆記
+                </label>
+              )}
               <label>
                 <input
                   type="checkbox"

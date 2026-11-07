@@ -7,6 +7,7 @@ import { createAiService } from './ai-service.mjs';
 import { createChatAgent, safeMdx } from './chat-agent.mjs';
 import { createChatStore } from './chat-store.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
+import { createDailyNotes } from './daily-notes.mjs';
 import { createFinanceApi } from './finance-api.mjs';
 import { retitleLinks } from './link-titles.mjs';
 import { createNoteHistory } from './note-history.mjs';
@@ -212,6 +213,10 @@ export function createWorkspaceApi({
     pages: path.basename(BLOG_DIR),
   });
   const streams = new Set();
+  const daily = createDailyNotes({
+    store,
+    save: (payload) => savePost(payload),
+  });
   // Derived from MDX on demand; only pages whose revision changed are parsed.
   const pageIndex = createPageIndex({ list: () => store.list() });
   const closeEvents = () => {
@@ -690,6 +695,27 @@ export function createWorkspaceApi({
           clearInterval(ping);
           unsubscribe();
           streams.delete(res);
+        });
+        return;
+      }
+      if (url.pathname === '/api/cms/daily' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        await workspaces.require(payload.workspaceId);
+        const { page, created } = await daily.open(
+          payload.workspaceId,
+          String(payload.day ?? '')
+        );
+        sendJson(res, created ? 201 : 200, { post: detail(page), created });
+        return;
+      }
+      if (url.pathname === '/api/cms/daily/month' && req.method === 'GET') {
+        const workspaceId = url.searchParams.get('workspace') ?? '';
+        await workspaces.require(workspaceId);
+        sendJson(res, 200, {
+          days: await daily.month(
+            workspaceId,
+            url.searchParams.get('month') ?? ''
+          ),
         });
         return;
       }

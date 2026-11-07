@@ -2232,3 +2232,17 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-template-picker button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--cms-border); border-radius: 6px; background: var(--cms-bg); color: var(--cms-text); font: inherit; cursor: pointer; }
 .cms-template-picker button:hover { background: var(--cms-hover); }
 .cms-tree-badge { margin-left: auto; padding: 0 5px; border-radius: 4px; background: var(--cms-surface-muted); color: var(--cms-text-faint); font-size: 10px; }
+
+/* Daily notes: the sidebar month calendar. */
+.cms-mini-calendar { margin: 4px 8px 8px; font-size: 12px; color: var(--cms-text-muted); }
+.cms-mini-calendar-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.cms-mini-calendar-head span { color: var(--cms-text); font-weight: 600; }
+.cms-mini-calendar-head button { display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 4px; background: transparent; color: var(--cms-text-muted); cursor: pointer; }
+.cms-mini-calendar-head button:hover { background: var(--cms-hover); }
+.cms-mini-calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; text-align: center; }
+.cms-mini-calendar-grid .weekday { padding: 2px 0; color: var(--cms-text-faint); font-size: 10px; }
+.cms-mini-calendar-grid button { position: relative; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--cms-text-soft); font: inherit; cursor: pointer; }
+.cms-mini-calendar-grid button:hover { background: var(--cms-hover); }
+.cms-mini-calendar-grid button.has-note::after { content: ''; position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--cms-accent); }
+.cms-mini-calendar-grid button[aria-current="date"] { color: var(--cms-bg); background: var(--cms-c-eb5757); font-weight: 600; }
+.cms-mini-calendar-grid button[aria-pressed="true"] { outline: 2px solid var(--cms-accent); outline-offset: -2px; }

@@ -1,0 +1,86 @@
+import { isValidDay } from '../src/lib/date-mention.ts';
+import { instantiateTemplate } from '../src/lib/templates.ts';
+import { ContentError } from './content-errors.mjs';
+
+const ROOT_TITLE = '每日筆記';
+
+/**
+ * Daily notes are ordinary pages titled by their day, with frontmatter
+ * `daily: YYYY-MM-DD`, under one 「每日筆記」 page per workspace (marked
+ * `dailyRoot: true`). A template page with `dailyTemplate: true` fills new
+ * days. Requests for the same day are serialized so it is created once.
+ */
+export function createDailyNotes({ store, save }) {
+  const pending = new Map();
+  async function open(workspaceId, day) {
+    if (!isValidDay(day)) throw new ContentError('Invalid day', 400);
+    const key = `${workspaceId}:${day}`;
+    if (!pending.has(key))
+      pending.set(
+        key,
+        create(workspaceId, day).finally(() => pending.delete(key))
+      );
+    return pending.get(key);
+  }
+  async function create(workspaceId, day) {
+    const pages = (await store.list()).filter(
+      (page) => !page.deletedAt && page.workspaceId === workspaceId
+    );
+    const existing = pages.find((page) => page.frontmatter.daily === day);
+    if (existing) return { page: existing, created: false };
+    let root = pages.find((page) => page.frontmatter.dailyRoot === true);
+    if (!root)
+      root = await save({
+        frontmatter: {
+          title: ROOT_TITLE,
+          workspaceId,
+          dailyRoot: true,
+          icon: '📅',
+        },
+        markdown: '',
+      });
+    const template = pages.find(
+      (page) =>
+        page.frontmatter.template === true &&
+        page.frontmatter.dailyTemplate === true
+    );
+    // Noon keeps the weekday right whatever the server's time zone.
+    const [y, m, d] = day.split('-').map(Number);
+    const markdown = template
+      ? instantiateTemplate(template.markdown, new Date(y, m - 1, d, 12))
+      : '';
+    const page = await save({
+      frontmatter: {
+        title: day,
+        workspaceId,
+        daily: day,
+        parentId: root.id,
+        ...(typeof template?.frontmatter.icon === 'string'
+          ? { icon: template.frontmatter.icon }
+          : {}),
+      },
+      markdown,
+    });
+    return { page, created: true };
+  }
+  /** Days with a daily note in a month (`2026-11`). */
+  async function month(workspaceId, value) {
+    if (!/^\d{4}-\d{2}$/.test(value))
+      throw new ContentError('Invalid month', 400);
+    return (await store.list())
+      .filter(
+        (page) =>
+          !page.deletedAt &&
+          page.workspaceId === workspaceId &&
+          typeof page.frontmatter.daily === 'string' &&
+          page.frontmatter.daily.startsWith(`${value}-`)
+      )
+      .map((page) => ({
+        day: page.frontmatter.daily,
+        path: page.path,
+        id: page.id,
+      }))
+      .sort((a, b) => a.day.localeCompare(b.day));
+  }
+  return { open, month };
+}
