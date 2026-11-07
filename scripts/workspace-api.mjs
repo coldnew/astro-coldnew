@@ -8,6 +8,7 @@ import { createChatAgent, safeMdx } from './chat-agent.mjs';
 import { createChatStore } from './chat-store.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createDailyNotes } from './daily-notes.mjs';
+import { snapshotDatabaseViews } from './database-snapshot.mjs';
 import { createDatabases } from './databases.mjs';
 import { createFinanceApi } from './finance-api.mjs';
 import { createInbox } from './inbox.mjs';
@@ -650,14 +651,25 @@ export function createWorkspaceApi({
         const pageId = url.searchParams.get('page');
         const summary = (await store.list()).find((page) => page.id === pageId);
         if (!summary) throw new ContentError('Page not found', 404);
+        const previewed = await store.read(summary.path);
         sendHtml(
           res,
           200,
-          await renderPreview(await store.read(summary.path), {
-            store,
-            root: BLOG_DIR,
-            finance,
-          })
+          // The private preview shows every row of linked database views.
+          await renderPreview(
+            {
+              ...previewed,
+              markdown: await snapshotDatabaseViews(previewed.markdown, {
+                store,
+                include: () => true,
+              }),
+            },
+            {
+              store,
+              root: BLOG_DIR,
+              finance,
+            }
+          )
         );
         return;
       }

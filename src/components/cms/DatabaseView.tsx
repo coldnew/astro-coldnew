@@ -1,5 +1,12 @@
 import { ArrowUpRight, Plus, Table2, X } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import {
   applyView,
   display,
@@ -46,6 +53,15 @@ export type DatabaseData = {
   schema: Schema;
   rows: DatabaseRow[];
 };
+
+/** What a database view embedded in a page needs from the app. */
+export const DatabaseHost = createContext<{
+  version: unknown;
+  onOpenRow: (row: { path: string }) => void;
+  coverUrl: (cover: string, path: string) => string | null;
+  databases: { id: string; title: string }[];
+  templates: { id: string; title: string }[];
+} | null>(null);
 
 async function post<T>(url: string, body: unknown): Promise<T> {
   const response = await fetch(url, {
@@ -1163,7 +1179,12 @@ export function DatabaseView({
   coverUrl,
   databases = [],
   templates = [],
+  initialView,
+  onViewSelect,
 }: {
+  /** Start on the view with this name (linked views). */
+  initialView?: string;
+  onViewSelect?: (name: string) => void;
   /** Databases a relation can point to, and pages new rows can start from. */
   databases?: { id: string; title: string }[];
   templates?: { id: string; title: string }[];
@@ -1190,6 +1211,16 @@ export function DatabaseView({
   useEffect(() => {
     load().catch((reason) => setError(reason.message));
   }, [load, version]);
+  // A linked view opens on its saved view once the data first arrives.
+  const appliedView = useRef(false);
+  useEffect(() => {
+    if (appliedView.current || !data || !initialView) return;
+    appliedView.current = true;
+    const index = data.schema.views.findIndex(
+      (view) => view.name === initialView
+    );
+    if (index >= 0) setViewIndex(index);
+  }, [data, initialView]);
   if (error && !data) return <p className="cms-error">{error}</p>;
   if (!data) return null;
   const view =
@@ -1271,7 +1302,10 @@ export function DatabaseView({
               role="tab"
               aria-selected={position === index}
               title="雙擊改名"
-              onClick={() => setViewIndex(position)}
+              onClick={() => {
+                setViewIndex(position);
+                onViewSelect?.(item.name);
+              }}
               onDoubleClick={() => {
                 const name = window.prompt('檢視名稱', item.name)?.trim();
                 if (name)

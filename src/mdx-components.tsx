@@ -9,6 +9,7 @@ import {
   CodeBlockTabsList,
   CodeBlockTabsTrigger,
 } from './components/CodeBlockTabs';
+import { DatabaseSnapshot } from './components/DatabaseSnapshot';
 import { DateMention } from './components/DateMention';
 import { FinanceView } from './components/FinanceView';
 import { ImageGrid, ImageGridItem } from './components/ImageGrid';
@@ -75,6 +76,7 @@ const defaultMdxComponents: MDXComponents = {
   TableOfContents,
   Mark,
   Date: DateMention,
+  DatabaseView: DatabaseSnapshot,
   TemplateValue,
   Card,
   Cards,

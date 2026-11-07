@@ -23,11 +23,11 @@ type Node =
   | { kind: 'binary'; op: string; left: Node; right: Node };
 
 export class FormulaError extends Error {
-  constructor(
-    message: string,
-    readonly at: number
-  ) {
+  /** Zero-based position in the formula. */
+  at: number;
+  constructor(message: string, at: number) {
     super(`第 ${at + 1} 個字元：${message}`);
+    this.at = at;
   }
 }
 

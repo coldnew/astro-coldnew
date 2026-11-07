@@ -2421,3 +2421,4 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-db-defaults dd { margin: 0; border: 1px solid var(--cms-border); border-radius: 4px; }
 .cms-db-defaults input:not([type="checkbox"]) { width: 100%; box-sizing: border-box; padding: 4px 6px; border: 0; background: transparent; color: var(--cms-text); font: inherit; font-size: 13px; }
 .cms-db-formula-error { color: var(--cms-danger); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cms-linked-db-picker { display: flex; align-items: center; gap: 8px; padding: 12px; border: 1px dashed var(--cms-border-strong); border-radius: 6px; color: var(--cms-text-muted); } .cms-linked-db-picker select { flex: 1; padding: 5px 8px; border: 1px solid var(--cms-border); border-radius: 5px; background: var(--cms-bg); color: var(--cms-text); font: inherit; }

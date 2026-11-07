@@ -49,6 +49,23 @@ export const COMPONENTS: ComponentSpec[] = [
     },
     snippet: '<TableOfContents />',
   },
+  {
+    name: 'DatabaseView',
+    block: 'KnowledgeDatabaseView',
+    element: 'knowledge-database-view',
+    props: {
+      // The database page's ID.
+      database: { type: 'string', required: true },
+      // A view by name; the first view when empty.
+      view: { type: 'string' },
+    },
+    slash: {
+      title: '資料庫檢視',
+      description: '在此頁顯示一個資料庫（可選檢視）',
+      keywords: ['database', 'linked', 'view', '資料庫', '連結'],
+    },
+    snippet: '<DatabaseView database="" />',
+  },
 ];
 
 const byName = new Map(COMPONENTS.map((spec) => [spec.name, spec]));

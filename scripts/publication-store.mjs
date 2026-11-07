@@ -398,13 +398,22 @@ export function createPublicationStore(root, { notesRoot }) {
       const assets = await captureAssets(page, notesRoot, root);
       const publishedAt = new Date().toISOString();
       metadata.date ??= publishedAt;
+      // Linked database views become static tables of published rows only.
+      // Loaded lazily: it needs TypeScript sources, and export-blog runs this
+      // module under plain node.
+      const { snapshotDatabaseViews } = await import('./database-snapshot.mjs');
+      const markdown = await snapshotDatabaseViews(page.markdown, {
+        store: notes,
+        include: (id) => Boolean(current.entries[id]),
+        rowUrl: (id) => current.entries[id]?.url ?? '',
+      });
       const saved = {
         version: 1,
         pageId: page.id,
         noteRevision: page.revision,
         sourcePath: page.path,
         metadata,
-        markdown: page.markdown,
+        markdown,
         assets,
         publishedAt,
       };
