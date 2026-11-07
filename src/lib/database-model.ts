@@ -1,0 +1,298 @@
+/**
+ * Databases in MDX: a page whose frontmatter holds `database.properties`
+ * (the schema) and `database.views`; each row is a child page whose
+ * frontmatter `properties` maps property names to values. Everything here
+ * is pure so the server, the editor and tests share one meaning.
+ */
+export const PROPERTY_TYPES = {
+  text: '文字',
+  number: '數字',
+  select: '單選',
+  multi_select: '多選',
+  status: '狀態',
+  date: '日期',
+  checkbox: '核取方塊',
+  url: '網址',
+  email: '電子郵件',
+  relation: '關聯',
+} as const;
+export type PropertyType = keyof typeof PROPERTY_TYPES;
+export type Property = {
+  name: string;
+  type: PropertyType;
+  /** Choices for select, multi_select and status. */
+  options?: string[];
+  /** Related database (page ID) for relation. */
+  database?: string;
+};
+export type ViewType = 'table' | 'board' | 'calendar' | 'list' | 'gallery';
+export type Filter = {
+  property: string;
+  op:
+    | 'is'
+    | 'is_not'
+    | 'contains'
+    | 'empty'
+    | 'not_empty'
+    | 'before'
+    | 'after'
+    | 'checked'
+    | 'unchecked';
+  value?: string;
+};
+export type View = {
+  name: string;
+  type: ViewType;
+  sort?: { property: string; direction: 'asc' | 'desc' }[];
+  filter?: Filter[];
+  /** `all`: every filter must match (default); `any`: one is enough. */
+  match?: 'all' | 'any';
+  groupBy?: string;
+  date?: string;
+  hidden?: string[];
+};
+export type Schema = { properties: Property[]; views: View[] };
+export type Value = string | number | boolean | string[] | null;
+
+/** The column every row has: its page title. */
+export const TITLE = '名稱';
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const isPropertyType = (value: unknown): value is PropertyType =>
+  typeof value === 'string' && Object.hasOwn(PROPERTY_TYPES, value);
+
+/** A `database` frontmatter value as a schema, dropping anything invalid. */
+export function readSchema(raw: unknown): Schema | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const data = raw as { properties?: unknown; views?: unknown };
+  const seen = new Set<string>([TITLE]);
+  const properties: Property[] = [];
+  for (const item of Array.isArray(data.properties) ? data.properties : []) {
+    if (!item || typeof item !== 'object') continue;
+    const { name, type, options, database } = item as Record<string, unknown>;
+    if (
+      typeof name !== 'string' ||
+      !name.trim() ||
+      seen.has(name) ||
+      !isPropertyType(type)
+    )
+      continue;
+    seen.add(name);
+    const property: Property = { name, type };
+    if (['select', 'multi_select', 'status'].includes(type))
+      property.options = (Array.isArray(options) ? options : [])
+        .filter(
+          (option): option is string =>
+            typeof option === 'string' && option !== ''
+        )
+        .filter((option, index, list) => list.indexOf(option) === index);
+    if (type === 'relation' && typeof database === 'string')
+      property.database = database;
+    properties.push(property);
+  }
+  const views: View[] = [];
+  for (const item of Array.isArray(data.views) ? data.views : []) {
+    if (!item || typeof item !== 'object') continue;
+    const view = item as View;
+    if (
+      typeof view.name !== 'string' ||
+      !['table', 'board', 'calendar', 'list', 'gallery'].includes(view.type)
+    )
+      continue;
+    views.push(view);
+  }
+  if (!views.length) views.push({ name: '表格', type: 'table' });
+  return { properties, views };
+}
+
+/** A new database's schema. */
+export function defaultSchema(): Schema {
+  return {
+    properties: [
+      { name: '狀態', type: 'status', options: ['未開始', '進行中', '完成'] },
+      { name: '標籤', type: 'multi_select', options: [] },
+      { name: '日期', type: 'date' },
+    ],
+    views: [{ name: '表格', type: 'table' }],
+  };
+}
+
+/**
+ * A value as the type wants it, or null when it cannot be one. Dates
+ * written by hand in YAML arrive as Date objects and become `YYYY-MM-DD`.
+ */
+export function coerce(property: Property, value: unknown): Value {
+  if (value === null || value === undefined || value === '') return null;
+  switch (property.type) {
+    case 'number': {
+      const number =
+        typeof value === 'number' ? value : Number(String(value).trim());
+      return Number.isFinite(number) ? number : null;
+    }
+    case 'checkbox':
+      return value === true || value === 'true';
+    case 'date': {
+      if (value instanceof Date && !Number.isNaN(value.getTime()))
+        return value.toISOString().slice(0, 10);
+      const text = String(value).trim().slice(0, 10);
+      return DAY.test(text) ? text : null;
+    }
+    case 'multi_select':
+    case 'relation': {
+      const list = (Array.isArray(value) ? value : String(value).split(','))
+        .map((item) => String(item).trim())
+        .filter(Boolean);
+      return list.length ? [...new Set(list)] : null;
+    }
+    case 'select':
+    case 'status':
+    case 'text':
+    case 'url':
+    case 'email':
+      return String(value).trim() || null;
+  }
+}
+
+/** The row's `properties`, coerced to the schema; unknown keys are kept as-is. */
+export function readValues(
+  schema: Schema,
+  raw: unknown
+): Record<string, Value> {
+  const data =
+    raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const values: Record<string, Value> = {};
+  for (const property of schema.properties)
+    values[property.name] = coerce(property, data[property.name]);
+  return values;
+}
+
+/** Plain text of a value, for search, sorting and the table. */
+export function display(value: Value) {
+  if (value === null) return '';
+  if (Array.isArray(value)) return value.join(', ');
+  if (typeof value === 'boolean') return value ? '✓' : '';
+  return String(value);
+}
+
+export type Row = {
+  id: string;
+  title: string;
+  values: Record<string, Value>;
+};
+
+const cellValue = (row: Row, name: string): Value =>
+  name === TITLE ? row.title : (row.values[name] ?? null);
+
+function matches(row: Row, filter: Filter, schema: Schema) {
+  const value = cellValue(row, filter.property);
+  const text = display(value).toLowerCase();
+  const wanted = String(filter.value ?? '').toLowerCase();
+  const list = Array.isArray(value)
+    ? value.map((item) => item.toLowerCase())
+    : null;
+  switch (filter.op) {
+    case 'empty':
+      return value === null || value === '' || value === false;
+    case 'not_empty':
+      return !(value === null || value === '' || value === false);
+    case 'checked':
+      return value === true;
+    case 'unchecked':
+      return value !== true;
+    case 'is':
+      return list ? list.includes(wanted) : text === wanted;
+    case 'is_not':
+      return list ? !list.includes(wanted) : text !== wanted;
+    case 'contains':
+      return text.includes(wanted);
+    case 'before':
+    case 'after': {
+      const property = schema.properties.find(
+        (item) => item.name === filter.property
+      );
+      if (property?.type === 'number') {
+        const a = Number(value);
+        const b = Number(filter.value);
+        return value !== null && (filter.op === 'before' ? a < b : a > b);
+      }
+      return (
+        Boolean(text) &&
+        (filter.op === 'before' ? text < wanted : text > wanted)
+      );
+    }
+  }
+}
+
+function compare(a: Value, b: Value) {
+  // Empty values sort last whatever the direction.
+  if (a === null || a === '') return b === null || b === '' ? 0 : 1;
+  if (b === null || b === '') return -1;
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  if (typeof a === 'boolean' && typeof b === 'boolean')
+    return Number(b) - Number(a);
+  return display(a).localeCompare(display(b), 'zh-Hant', { numeric: true });
+}
+
+/** Rows a view shows, filtered and sorted. */
+export function applyView(rows: Row[], view: View, schema: Schema) {
+  const filters = view.filter ?? [];
+  const kept = filters.length
+    ? rows.filter((row) =>
+        view.match === 'any'
+          ? filters.some((filter) => matches(row, filter, schema))
+          : filters.every((filter) => matches(row, filter, schema))
+      )
+    : [...rows];
+  const sorts = view.sort ?? [];
+  if (!sorts.length) return kept;
+  return kept.sort((a, b) => {
+    for (const { property, direction } of sorts) {
+      const x = cellValue(a, property);
+      const y = cellValue(b, property);
+      const empty = (v: Value) => v === null || v === '';
+      if (empty(x) || empty(y)) {
+        const order = compare(x, y);
+        if (order) return order;
+        continue;
+      }
+      const order = compare(x, y) * (direction === 'desc' ? -1 : 1);
+      if (order) return order;
+    }
+    return 0;
+  });
+}
+
+/** Rows grouped by a select/status (or any) property, in option order. */
+export function groupRows(rows: Row[], schema: Schema, property: string) {
+  const definition = schema.properties.find((item) => item.name === property);
+  const keys = [...(definition?.options ?? [])];
+  const groups = new Map<string, Row[]>(keys.map((key) => [key, []]));
+  const none: Row[] = [];
+  for (const row of rows) {
+    const value = cellValue(row, property);
+    const list = Array.isArray(value)
+      ? value
+      : value === null || value === ''
+        ? []
+        : [display(value)];
+    if (!list.length) none.push(row);
+    for (const key of list) {
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)?.push(row);
+    }
+  }
+  return [
+    ...[...groups].map(([key, items]) => ({ key, rows: items })),
+    { key: '', rows: none },
+  ];
+}
+
+/** Rename a property in a row's `properties`, keeping key order. */
+export function renameKey(raw: unknown, from: string, to: string) {
+  if (!raw || typeof raw !== 'object') return raw;
+  return Object.fromEntries(
+    Object.entries(raw as Record<string, unknown>).map(([key, value]) => [
+      key === from ? to : key,
+      value,
+    ])
+  );
+}
