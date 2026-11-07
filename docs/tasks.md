@@ -1076,5 +1076,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] CASE01 比對全部 142 篇正式網址與部署 Git tree，確認 10 篇 canonical URL 因 macOS case-insensitive checkout／git index 保留舊大小寫而 404；本機 exists 檢查無法抓到此問題。
 - [x] CASE02 部署以 exact artifact paths 重建暫存 Git index，驗證 Git tree 後使用 index lock 原子替換，不使用 git add -A 偵測大小寫；保留舊 case-only 文章網址為含正確 canonical 的相容 HTML，移除不在產物的其他舊檔。補上 ignorecase、連續部署冪等、相容入口與失敗不損壞 index 的隔離 Git 測試，靜態檢查也核對實際目錄項目的大小寫。
-- [ ] CASE03 乾淨 worktree 建置、完整 release 驗證、部署 tree 核對全部文章／資產後推送 GitHub Pages。
-- [ ] CASE04 線上核對 142 canonical URL、10 個舊大小寫入口、圖片／RWD／hydration 與 4 篇草稿排除，記錄部署與來源 commit。
+- [x] CASE03 乾淨 worktree 建置、完整 release 驗證、部署 tree 核對全部文章／資產後推送 GitHub Pages。
+- [x] CASE04 線上核對 142 canonical URL、10 個舊大小寫入口、圖片／RWD／hydration 與 4 篇草稿排除，記錄部署與來源 commit。
+
+- CASE03–CASE04：部署 2215da5c／source bbfd48e1，Pages workflow 42358156598 success；直接驗證 staged Git tree 全部文章與附件，正式站 142 canonical＋10 舊大小寫入口全部 200，四篇草稿仍 404。詳見 docs/deployments/2026-11-07-case-paths.md。
