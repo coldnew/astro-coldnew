@@ -10,10 +10,11 @@ import { rehypeCodeFigure } from '../astro/mdx/src/rehype-code-figure';
 import { rehypeMermaid } from '../astro/mdx/src/rehype-mermaid';
 import { rehypeShiki } from '../astro/mdx/src/rehype-shiki';
 import { remarkKnowledgeAlerts } from '../astro/mdx/src/remark-knowledge-alerts';
+import { remarkMath } from '../astro/mdx/src/remark-math';
 import { remarkRegistryComponents } from '../astro/mdx/src/remark-registry-components';
 import { remarkVideoEmbeds } from '../astro/mdx/src/remark-video-embeds';
-import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme';
 import { readFinanceView } from '../src/components/cms/finance-model';
+import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme';
 import { FinanceView } from '../src/components/FinanceView';
 import { parseKnowledge } from '../src/lib/knowledge-syntax';
 import mdxComponents from '../src/mdx-components';
@@ -94,6 +95,7 @@ export async function renderWorkspacePreview(
       remarkKnowledgeAlerts,
       remarkVideoEmbeds,
       remarkRegistryComponents,
+      remarkMath,
       workspaceReferences,
     ],
     rehypePlugins: [rehypeSlug, rehypeMermaid, rehypeShiki, rehypeCodeFigure],

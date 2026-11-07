@@ -188,6 +188,7 @@ import {
   Plus,
   Quote,
   Search,
+  Sigma,
   Smile,
   SquarePen,
   Star,
@@ -390,6 +391,7 @@ const KNOWLEDGE_SNIPPETS: Record<string, string> = {
   Columns3:
     '<Columns>\n<Column>\n\n第一欄\n\n</Column>\n<Column>\n\n第二欄\n\n</Column>\n<Column>\n\n第三欄\n\n</Column>\n</Columns>',
   Mermaid: '```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```',
+  MathBlock: '```math\nE = mc^2\n```',
   KnowledgeSource: '{/* Write MDX here */}',
 };
 
@@ -417,6 +419,12 @@ const SNIPPET_ITEMS: Record<string, Omit<SlashCommandItem, 'id'>> = {
     description: '並排的三欄文字（手機上堆疊）',
     icon: <Columns3 aria-hidden="true" size={18} />,
     keywords: ['columns', 'column', '3', 'side', '欄', '分欄', '並排'],
+  },
+  MathBlock: {
+    title: '公式',
+    description: 'LaTeX 數學公式（KaTeX）；行內公式用 $$…$$',
+    icon: <Sigma aria-hidden="true" size={18} />,
+    keywords: ['math', 'latex', 'katex', 'equation', 'formula', '公式', '數學'],
   },
   Mermaid: {
     title: 'Mermaid',

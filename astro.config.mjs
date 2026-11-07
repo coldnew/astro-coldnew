@@ -17,6 +17,7 @@ import { rehypeMermaid } from './astro/mdx/src/rehype-mermaid.ts';
 import { rehypeShiki } from './astro/mdx/src/rehype-shiki.ts';
 import { remarkAbsoluteAssetPaths } from './astro/mdx/src/remark-absolute-asset-paths.ts';
 import { remarkKnowledgeAlerts } from './astro/mdx/src/remark-knowledge-alerts.ts';
+import { remarkMath } from './astro/mdx/src/remark-math.ts';
 import { remarkPageLinks } from './astro/mdx/src/remark-page-links.ts';
 import { remarkRegistryComponents } from './astro/mdx/src/remark-registry-components.ts';
 import { remarkVideoEmbeds } from './astro/mdx/src/remark-video-embeds.ts';
@@ -62,6 +63,7 @@ const mdxOptions = {
     remarkKnowledgeAlerts,
     remarkVideoEmbeds,
     remarkRegistryComponents,
+    remarkMath,
     [remarkPageLinks, { root: `${generatedContentDir()}/blog` }],
     remarkAbsoluteAssetPaths,
   ],
