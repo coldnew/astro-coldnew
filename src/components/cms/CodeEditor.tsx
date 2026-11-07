@@ -11,6 +11,7 @@ import { replaceCodeBody } from './mdx-adapter';
 
 const languages = {
   tree: '目錄樹',
+  eix: 'eix 套件輸出',
   console: '終端機',
   qml: 'QML',
   verilog: 'Verilog',

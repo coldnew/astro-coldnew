@@ -102,6 +102,7 @@ export function decorateCodeTokens(
   const stack: { char: string; depth: number }[] = [];
   const brackets = ![
     'text',
+    'eix',
     'tree',
     'mail',
     'markdown',
@@ -122,6 +123,55 @@ export function decorateCodeTokens(
       const [light, dark] = colors[color];
       ranges.push({ start, end, kind, light, dark, bold });
     };
+    if (language === 'eix') {
+      const header = /^(\s*)(\[[^\]\n]+\]|\*)\s+([\w+.-]+\/[\w+.-]+)/.exec(
+        text
+      );
+      if (header) {
+        add(
+          header[1].length,
+          header[1].length + header[2].length,
+          'eix-status',
+          'green',
+          true
+        );
+        const start = text.indexOf(
+          header[3],
+          header[1].length + header[2].length
+        );
+        add(start, start + header[3].length, 'eix-package', 'green', true);
+      }
+      const field =
+        /^(\s*)(Available versions|Installed versions|Homepage|Description):/.exec(
+          text
+        );
+      if (field) {
+        add(field[1].length, field[0].length, 'eix-field', 'cyan', true);
+        if (field[2].endsWith('versions')) {
+          const offset = field[0].length,
+            value = text.slice(offset);
+          for (const match of value.matchAll(
+            /\b\d+(?:\.\d+)*(?:[-_][a-z0-9]+)*/gi
+          ))
+            add(
+              offset + match.index,
+              offset + match.index + match[0].length,
+              'eix-version',
+              'blue',
+              true
+            );
+          for (const match of value.matchAll(/\{[^}]*\}|\([^)]*\)/g)) {
+            const date = /^\(\d{1,2}(?:[:時])/.test(match[0]);
+            add(
+              offset + match.index,
+              offset + match.index + match[0].length,
+              date ? 'eix-date' : 'eix-flags',
+              date ? 'yellow' : 'violet'
+            );
+          }
+        }
+      }
+    }
     if (language === 'tree') {
       const start = /^[\s│├└─]*/.exec(text)?.[0].length ?? 0;
       for (const kind of ['blue', 'green', 'red'] as const)
@@ -181,7 +231,7 @@ export function decorateCodeTokens(
         }
       }
     }
-    if (language !== 'text' && language !== 'tree')
+    if (!['text', 'tree', 'eix'].includes(language))
       for (const match of text.matchAll(
         /\b(FIXME|FIX|BUG|HACK|NOTE|TODO|DONE):/g
       ))

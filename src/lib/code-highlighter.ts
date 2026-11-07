@@ -11,7 +11,7 @@ let highlighter: ReturnType<typeof createHighlighterCore> | undefined;
 const loaded = new Map<string, Promise<void>>();
 export async function highlightCode(code: string, language: string, meta = '') {
   const semantic = normalizeCodeLanguage(language || 'text');
-  const lang = semantic === 'tree' ? 'text' : semantic;
+  const lang = ['tree', 'eix'].includes(semantic) ? 'text' : semantic;
   const grammar = customGrammar(lang);
   const loader = languageLoaders[lang as keyof typeof languageLoaders];
   if (code.length > 100000 || (!grammar && !loader && lang !== 'text'))

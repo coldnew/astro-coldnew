@@ -112,7 +112,7 @@ export function rehypeShiki(options: RehypeShikiOptions = {}) {
           try {
             highlighted = await codeToHast(source, {
               ...shikiOptions,
-              lang: lang === 'tree' ? 'text' : lang,
+              lang: ['tree', 'eix'].includes(lang) ? 'text' : lang,
               includeExplanation: 'scopeName',
               transformers: [codeTransformer(lang, meta)],
             });
