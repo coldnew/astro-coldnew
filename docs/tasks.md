@@ -1039,3 +1039,16 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] SET07 接入資料維護設定。驗收：顯示來源／快取區分、備份範圍及最近結果；索引重建、孤立附件報告與復原先預覽影響，不直接刪來源；一般匯出預設排除金鑰，清除瀏覽器偏好不連帶清除未恢復草稿。（與 SYS01／SYS05 合併，依賴 SET06）
 - [ ] SET08 分開 Blog 設定與部署操作。驗收：作者／網站 metadata 預設與部署目標先稽核再開放編輯，顯示待建置／待部署；保存設定不發布文章、不變更既有 URL、不 push；與 AS04／AS05 及 SYS08–SYS10 共用規則。（依賴 SET04）
 - [ ] SET09 評估具名 AI provider／模型 profile 與能力診斷。驗收：先確認實際多模型需求；若採用，profile 各自保存憑證、預設模型及測試 revision，不跨 profile 洩漏金鑰，錯誤提示與現有 AI 狀態共用。不能把新增 provider 數量當作改善可用性的替代。（延後；依賴 SET01–SET03）
+
+## 盤古之白：建置時中西文間距（僅規劃）
+
+設計見 [pangu-spacing.md](./pangu-spacing.md)。硬性需求：發布 HTML 自身具有中英文邊界空格，這項功能不需要讀者端 JavaScript。初步建議建置時 AST 轉換，評估 pangu.js 的 Node 純文字規則；字體調整與 CSS text-autospace 只屬視覺排版選項，不能替代真正 HTML 空格。保留原始 MDX／frontmatter／快照、既有 URLs 與錨點。本次只建 task，不安裝套件、不實作、不部署。
+
+- [ ] PG01 定義間距政策與樣本矩陣。驗收：中文／英文／數字、標點、單位、既有空格、Unicode、跨 inline 元素、code／URL 與逐字引文的規則可審閱；確認哪些屬呈現文字，哪些必須原樣保留，不將一般 letter-spacing 當作中西文邊界處理。
+- [ ] PG02 評估並鎖定 build-time 文字引擎。驗收：比較 pangu.js 的選定 release／純規則候選與 CSS／字體取捨，確認 API、授權、Node 相容、冪等性、標點副作用、Unicode 及 bundle 邊界；不引入 browser 自動 spacing、AI 判斷或模型下載，不直接處理整份 Markdown。（依賴 PG01）
+- [ ] PG03 接入 MDX 靜態編譯並保護非 prose。驗收：段落／清單／表格／註腳有空格，粗體／連結／code 外側邊界正確；pre／code 內容、Shiki／eix、Mermaid、MathML／TeX、JSX／expression、URL／路徑／id 與未知 MDX 不被改寫，不以全域 HTML regex 實作。（依賴 PG02）
+- [ ] PG04 補齊已知元件的可見文字。驗收：Callout、圖說、圖片並排、LinkButtons、X／書籤卡等依白名單及引文政策處理，敘述 props 與 href／src／識別值分開；元件渲染後的文字不能因 AST 看不到而漏掉，未知 props 不處理。（依賴 PG03）
+- [ ] PG05 保持標題、TOC、metadata 與搜尋的一致性。驗收：公開標題／列表／摘要／RSS／OG／JSON-LD／搜尋顯示文字依同政策處理；既有 slug／heading ID／page: 片段／canonical 不變，重複標題仍正確；SSR 與 hydration 使用相同已排版 props，pangu 不被帶進 client bundle。（依賴 PG03／PG04；對應 AS04／AS07）
+- [ ] PG06 私人預覽與編輯體驗對齊。驗收：私人預覽共用呈現規則，Yoopta 不在輸入時改寫正文，中文 IME／游標／選取／undo 不受影響；若使用 text-autospace 作視覺增強，需驗證瀏覽器支援、code 排除及已存在空格不重複增距，並說明它不改複製文字。（依賴 PG03／PG04）
+- [ ] PG07 驗證真正的零 runtime 靜態輸出。驗收：停用 JS／CSS 仍能從生成 HTML／textContent 看到必要 U+0020；prose 複製有空格、code 複製逐字不變；無 spacing 腳本、DOM observer、模型請求與 hydration error，重建及重複轉換不累積空格。（依賴 PG05）
+- [ ] PG08 代表文章全流程與發布前回歸。驗收：中英混排、長文、特殊元件／code、繁體字、深淺主題、390／1440px 與 Chromium／Firefox；既有連結／錨點／MDX／快照來源雜湊不變，草稿排除通過。記錄產物與 bundle 檢查結果，每小步 commit；另獲發布指示後才部署。（依賴 PG06／PG07）
