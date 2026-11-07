@@ -851,3 +851,9 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - F1–F3: Restored and withdrew all four originally unpublished drafts (MCP, ghostty-config, DCP, RTK). Bulk publication now selects only explicitly published:true non-draft Blog notes and never changes visibility. draft:true is rejected during publication/export. Rebuilt public output contains 141 posts; four draft routes return 404 on the actual ZeroTier preview, with no draft titles in generated MDX, HTML/XML/JSON, RSS/taxonomy/index pages or Pagefind search. Added verify:public-drafts to verify:release. 333 tests, Astro check, lint, build (548 routes), publication/date verification and full release checks passed. Preview restarted on 0.0.0.0:4325. Historical 145-post records describe the earlier mistake and do not authorize future draft publication.
 - 198：兩層、都可丟棄的衍生資料。(1) content store 的列表以檔案身分（mtime、ctime、大小、inode）快取每頁摘要，只重讀有變動的檔案；回傳副本，外部編輯、同大小覆寫與刪除都會反映。實際 148 頁：冷 49 ms、熱 5 ms（每次即時更新都會重新列出，這是 197 的必要配套）。(2) `page-index.mjs` 依 revision 快取每頁事實：`page:` 連結（含參考式定義）、標題與 Blog 相同的 github-slugger slug（重複標題加序號）、GFM 待辦（勾選狀態、本頁正文行號、項目內第一個 `<Date value>` 為到期日，子清單各自成項）、日期提及；程式碼區塊與無效 MDX 不產生猜測（`parsed: false`）。實際 148 頁全部可解析，冷 336 ms、熱 7 ms。API：`GET /api/workspace/index/tasks?workspace=&done=1`（未完成優先、依到期日排序，排除垃圾桶）與 `GET /api/workspace/index/page?id=`，供 202／211／212／228 使用。驗收：content store 快取（副本、外部同大小修改、刪除）、抽取（連結、標題、待辦、日期、程式碼不算、無效 MDX）、索引（只重算變動頁、範圍、排序）與 API（磁碟修改即時反映、404）單元測試。
+
+## 分類與系列入口修正
+
+- [ ] C1 恢復桌面／手機主導覽與抽屜的分類／系列入口，避免分類只能從文章內找到。
+- [ ] C2 分類頁連結到已明確設定的系列（包含 Android Things 三篇），保留分類與系列的差異、不自動公開草稿。
+- [ ] C3 驗證 Android Things 分類、系列順序、跨篇導覽及 RWD，更新 4325 預覽並 commit。
