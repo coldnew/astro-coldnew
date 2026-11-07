@@ -3,6 +3,7 @@ import type { BlogNavigationData } from '../lib/blog-navigation';
 import { Toc, type TocItem } from './ArticleToc';
 import { BlogHeader } from './BlogHeader';
 import { BlogNavigation } from './BlogNavigation';
+import { BlogThemeSelect } from './BlogThemeSelect';
 import '../styles/blog-navigation.css';
 
 type Props = {
@@ -49,6 +50,8 @@ export function BlogFrame({
       </main>
       <footer className="blog-page-footer">
         <span>{`© 2012–${new Date().getFullYear()} Yen-Chin, Lee`}</span>
+        <span aria-hidden="true">·</span>
+        <BlogThemeSelect />
         <span aria-hidden="true">·</span>
         <a href="/rss.xml">RSS</a>
         <span aria-hidden="true">·</span>
