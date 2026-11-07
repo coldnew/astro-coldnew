@@ -66,6 +66,7 @@
     "verify:live": "npm run notes:build && node scripts/verify-notes-live.mjs",
     "verify:toc": "npm run notes:build && node scripts/verify-notes-toc.mjs",
     "verify:bookmark": "npm run notes:build && node scripts/verify-notes-bookmark.mjs",
+    "verify:embed": "npm run notes:build && node scripts/verify-notes-embed.mjs",
     "verify:files": "npm run notes:build && node scripts/verify-notes-files.mjs",
     "verify:columns": "npm run notes:build && node scripts/verify-notes-columns.mjs",
     "verify:heading-links": "npm run notes:build && node scripts/verify-notes-heading-links.mjs",
