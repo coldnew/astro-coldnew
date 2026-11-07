@@ -161,7 +161,48 @@ try {
     await day('15').getByRole('button', { name: '未命名' }).waitFor();
     await table.getByText(/筆沒有日期/).waitFor();
 
-    await page.screenshot({ path: `agent-screenshots/db-calendar-${name}.png` });
+    await page.screenshot({
+      path: `agent-screenshots/db-calendar-${name}.png`,
+    });
+
+    // Timeline: bars for dated rows from start to end (or one day).
+    await table.getByLabel('版面').selectOption('timeline');
+    const bar = table.locator('.cms-db-bar-item', { hasText: 'Alpha' });
+    // The window starts on the Sunday a week before today; page back if
+    // the 10th is earlier than that (late in the month).
+    await table.locator('.cms-db-timeline-grid').waitFor();
+    const start = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() - now.getDay() - 7
+    );
+    if (new Date(now.getFullYear(), now.getMonth(), 10) < start)
+      await table.getByRole('button', { name: '往前' }).click();
+    await bar.waitFor();
+    assert.equal(await bar.getAttribute('title'), `${month}-10`);
+    await page.screenshot({
+      path: `agent-screenshots/db-timeline-${name}.png`,
+    });
+
+    // Chart: rows per status, then a sum of a number property.
+    await table.getByLabel('版面').selectOption('chart');
+    const chart = table.getByRole('figure');
+    await chart.getByText('計算筆數').waitFor();
+    const bars = async () =>
+      chart
+        .locator('.cms-db-chart-row')
+        .evaluateAll((list) =>
+          list.map(
+            (row) =>
+              `${row.children[0].textContent}=${row.children[2].textContent}`
+          )
+        );
+    for (let i = 0; !(await bars()).includes('進行中=2'); i++) {
+      if (i > 50) throw Error((await bars()).join());
+      await delay(100);
+    }
+    assert((await bars()).includes('完成=1'));
+    await page.screenshot({ path: `agent-screenshots/db-chart-${name}.png` });
 
     // List and gallery show the same rows.
     await table.getByLabel('版面').selectOption('list');
