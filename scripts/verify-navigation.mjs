@@ -52,8 +52,6 @@ try {
     '/archives/',
     '/categories/',
     '/tags/',
-    '/topics/',
-    '/topics/clojure/',
     '/series/',
     '/about/',
     omni,
@@ -275,21 +273,20 @@ try {
   await opener.click();
   await page
     .getByRole('dialog', { name: '網站導覽', exact: true })
-    .getByRole('navigation', { name: '主題', exact: true })
-    .getByRole('link', { name: /Clojure/ })
+    .getByRole('navigation', { name: '探索', exact: true })
+    .getByRole('link', { name: '文章分類', exact: true })
     .click();
-  await page.waitForURL('**/topics/clojure/');
+  await page.waitForURL('**/categories/');
   await page.locator('astro-island:not([ssr])').first().waitFor();
-  await page.getByRole('button', { name: 'Open sidebar', exact: true }).click();
+  assert.equal(await page.locator('a[href^="/topics/"]').count(), 0);
   assert.equal(
-    await page
-      .getByRole('dialog', { name: '網站導覽', exact: true })
-      .getByRole('navigation', { name: '主題', exact: true })
-      .locator('a[aria-current="page"]')
-      .getAttribute('href'),
-    '/topics/clojure/'
+    (await page.request.get(`${preview.origin}/topics/`)).status(),
+    404
   );
-  await page.keyboard.press('Escape');
+  assert.equal(
+    (await page.request.get(`${preview.origin}/topics/clojure/`)).status(),
+    404
+  );
   assert.deepEqual(errors, [], 'Navigation generated browser errors');
   console.log(
     `Mobile focus, overlay dismissal, search and ${verified.size} internal links OK`

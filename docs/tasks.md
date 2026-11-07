@@ -893,4 +893,6 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ## 移除自動主題頁
 
 - [x] T1 移除主題登記、導覽與 /topics/ 頁面，保留分類、系列、歸檔及標籤。
-- [ ] T2 驗證主題輸出／連結不存在、分類系列及 RWD／草稿檢查通過，更新本地預覽並 commit；此次先供預覽，不自動部署。
+- [x] T2 驗證主題輸出／連結不存在、分類系列及 RWD／草稿檢查通過，更新本地預覽並 commit；此次先供預覽，不自動部署。
+
+- T1–T2: Removed generated topic definitions, navigation payload, desktop/drawer/search links, about-page link and both topics routes. Categories, explicit series, archives and tags remain. Updated navigation regression checks to require topics URLs return 404 and category navigation still works. Related unit tests (5), changed-file Biome checks, Astro check and full verify:release passed; real 4325 preview shows topics 404 and category/series 200, drafts remain excluded. Local preview only; GitHub has not been redeployed for this review.
