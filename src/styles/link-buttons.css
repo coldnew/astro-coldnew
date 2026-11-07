@@ -1,0 +1,6 @@
+.note-link-buttons { display:flex;justify-content:space-between;align-items:stretch;gap:1rem;margin:1.5rem 0; }
+.note-link-buttons a { display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:.65rem 1.1rem;border:1px solid var(--color-fd-border,#c9cdd2);border-radius:.5rem;background:var(--color-fd-card,#f1f3f5);color:var(--color-fd-foreground,#202124);font:inherit;font-weight:500;text-decoration:none;overflow-wrap:anywhere; }
+.note-link-buttons a:hover { background:var(--color-fd-secondary,#e7ebef);text-decoration:none; }
+.note-link-buttons a:focus-visible { outline:2px solid var(--color-fd-ring,#527da8);outline-offset:3px; }
+@media(max-width:36rem) { .note-link-buttons { flex-direction:column; } }
+:root.dark .note-link-buttons a { background:var(--color-fd-card,#24292e);color:var(--color-fd-foreground,#e6edf3);border-color:var(--color-fd-border,#48515b); }

@@ -15,6 +15,7 @@ import { DateMention } from './components/DateMention';
 import { FinanceView } from './components/FinanceView';
 import { ImageGrid, ImageGridItem } from './components/ImageGrid';
 import { Installation } from './components/Installation';
+import { LinkButtons } from './components/LinkButtons';
 import { Mark } from './components/Mark';
 import { NoteImage } from './components/NoteImage';
 import { TableOfContents } from './components/TableOfContents';
@@ -70,6 +71,7 @@ function Link(props: AnchorHTMLAttributes<HTMLAnchorElement>) {
 
 const defaultMdxComponents: MDXComponents = {
   // Custom components
+  LinkButtons,
   XPostCard,
   XPostGrid,
   FinanceView,

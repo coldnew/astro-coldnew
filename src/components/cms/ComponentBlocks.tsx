@@ -12,6 +12,7 @@ import {
   Table2,
 } from 'lucide-react';
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { LinkButtons } from '../LinkButtons';
 import { TableOfContents } from '../TableOfContents';
 import {
   COMPONENTS,
@@ -78,6 +79,37 @@ function TocBlock({ props, editor }: Parameters<Renderer>[0]) {
           ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
       }}
     />
+  );
+}
+
+function LinkButtonsBlock({ props, update }: Parameters<Renderer>[0]) {
+  return (
+    <div>
+      <LinkButtons
+        leftLabel={String(props.leftLabel)}
+        leftHref={String(props.leftHref)}
+        rightLabel={String(props.rightLabel)}
+        rightHref={String(props.rightHref)}
+      />
+      <details>
+        <summary>編輯按鈕連結</summary>
+        {(['leftLabel', 'leftHref', 'rightLabel', 'rightHref'] as const).map(
+          (key, index) => (
+            <label key={key} style={{ display: 'block' }}>
+              {['左側文字', '左側網址', '右側文字', '右側網址'][index]}
+              <input
+                aria-label={
+                  ['左側文字', '左側網址', '右側文字', '右側網址'][index]
+                }
+                key={String(props[key] ?? '')}
+                defaultValue={String(props[key] ?? '')}
+                onBlur={(event) => update({ [key]: event.target.value })}
+              />
+            </label>
+          )
+        )}
+      </details>
+    </div>
   );
 }
 
@@ -235,6 +267,10 @@ function BookmarkBlock({ props, update }: Parameters<Renderer>[0]) {
 
 /** Editor renderers and icons for registry components. */
 const EDITORS: Record<string, { render: Renderer; icon: ReactNode }> = {
+  LinkButtons: {
+    render: LinkButtonsBlock,
+    icon: <BookmarkIcon size={18} aria-hidden="true" />,
+  },
   Bookmark: {
     render: BookmarkBlock,
     icon: <BookmarkIcon size={18} aria-hidden="true" />,

@@ -34,6 +34,24 @@ export type ComponentProps = Record<string, string | boolean>;
 
 export const COMPONENTS: ComponentSpec[] = [
   {
+    name: 'LinkButtons',
+    block: 'KnowledgeLinkButtons',
+    element: 'knowledge-link-buttons',
+    props: {
+      leftLabel: { type: 'string', required: true },
+      leftHref: { type: 'url', required: true },
+      rightLabel: { type: 'string', required: true },
+      rightHref: { type: 'url', required: true },
+    },
+    slash: {
+      title: '雙連結按鈕',
+      description: '左右並排的資源連結，手機自動堆疊',
+      keywords: ['buttons', 'links', 'actions', '按鈕', '資源'],
+    },
+    snippet:
+      '<LinkButtons leftLabel="投影片線上看" leftHref="https://example.com/slides" rightLabel="範例程式" rightHref="https://github.com/" />',
+  },
+  {
     name: 'TableOfContents',
     block: 'KnowledgeTableOfContents',
     element: 'knowledge-toc',
