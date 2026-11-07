@@ -49,6 +49,10 @@ const blog = defineCollection({
         published: frontmatterBoolean.default(true),
         draft: frontmatterBoolean.optional(),
         excerpt: z.string().optional(),
+        aiSummary: z.string().optional(),
+        publicAnnotations: z
+          .array(z.object({ id: z.string(), text: z.string() }))
+          .optional(),
       })
       .passthrough(),
 });

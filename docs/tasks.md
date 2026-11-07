@@ -1146,3 +1146,14 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] EX03 在隔離 workspace 驗證插入／刪除／undo／儲存／重載／私人預覽全文、390px 與 Chromium／Firefox，更新服務及本地 Blog 預覽；每小步 commit，不修改真人筆記或公開快照，不自動部署 GitHub。
 
 - EX01–EX03：60 個摘要／MDX adapter 測試、Astro check（0 errors／0 warnings）、notes／static build、閱讀 metadata／TOC／build provenance 與四篇草稿排除通過；Chromium／Firefox 既有區塊回歸及摘要分界插入／刪除／單次 undo／重載／390px／私人預覽全文通過。沿用 verify-notes-blocks，不另增一套驗證伺服器。4324 服務與 4325 本地靜態預覽已更新；未改寫真人筆記或公開快照，未 push／部署 GitHub。
+
+
+## 個人批注與 AI 摘要（2026-11-07）
+
+- [x] AN01：MDX frontmatter 儲存多則頁面批注；預設私人，逐則選擇導出。發布只投影白名單文字，不含私人批注或額外欄位。
+- [x] AN02：AI 摘要為獨立 metadata，RSS／列表／SEO 優先採用，文章正文不插入摘要。清除後恢復原摘要規則。
+- [x] AN03：摘要 API 僅讀已儲存正文；生成前後檢查 revision，不讀批注、不自動寫入。使用者接受提案後儲存。
+- [ ] AN04：編輯介面、公開批注渲染、瀏覽器與建置驗證。
+- [x] AN05：盤點工作區 155 篇、舊內容 38 篇與產出 142 篇，文章 `.md` 均為 0。保留 README／設計文件的 Markdown；既有讀取 `.md` 為相容能力，新文件仍產生 `.mdx`。
+
+驗證：摘要優先序、私人資料投影、移除公開批注／摘要、AI 來源隔離與過期結果測試；相關 18 tests 通過。

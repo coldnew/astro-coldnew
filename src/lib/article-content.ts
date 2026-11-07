@@ -59,6 +59,7 @@ export function plainText(source: string): string {
   }
 }
 export type ArticleData = {
+  aiSummary?: string;
   excerpt?: string;
   description?: string;
   date?: Date | string;
@@ -72,6 +73,7 @@ export function articleSummary(
 ): string {
   const description = data.description?.trim();
   const source =
+    data.aiSummary?.trim() ||
     data.excerpt?.trim() ||
     (description !== 'Generated from Org-mode' ? description : '') ||
     (excerptBeforeBoundary(body) ?? body);

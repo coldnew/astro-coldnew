@@ -1,0 +1,82 @@
+import { expect, test, vi } from 'vitest';
+import { articleSummary } from '../src/lib/article-content';
+import { publicAnnotations } from '../src/lib/page-notes.mjs';
+import { generatePageSummary } from './ai-summary.mjs';
+import { projectMetadata } from './publication-store.mjs';
+
+const page = {
+  id: 'one',
+  revision: 'r1',
+  markdown: '# 正文',
+  frontmatter: {
+    title: 'Title',
+    annotations: [
+      { id: 'private', text: 'SECRET' },
+      {
+        id: 'public',
+        text: '<script>text</script>',
+        export: true,
+        secret: 'hidden',
+      },
+      { id: 'invalid', text: 'hidden', export: 'true' },
+    ],
+    aiSummary: '摘要',
+  },
+};
+test('publication projects only opted-in annotation text and current summary', () => {
+  const metadata = projectMetadata(page);
+  expect(metadata.publicAnnotations).toEqual([
+    { id: 'public', text: '<script>text</script>' },
+  ]);
+  expect(JSON.stringify(metadata)).not.toContain('SECRET');
+  expect(JSON.stringify(metadata)).not.toContain('hidden');
+  expect(metadata.aiSummary).toBe('摘要');
+  const cleared = projectMetadata(
+    { ...page, frontmatter: { title: 'Title' } },
+    {},
+    metadata
+  );
+  expect(cleared).not.toHaveProperty('publicAnnotations');
+  expect(cleared).not.toHaveProperty('aiSummary');
+  expect(publicAnnotations(null)).toEqual([]);
+});
+test('accepted AI summary precedes manual excerpt; clearing falls back', () => {
+  expect(articleSummary({ aiSummary: 'AI', excerpt: 'Manual' }, 'Body')).toBe(
+    'AI'
+  );
+  expect(articleSummary({ aiSummary: ' ', excerpt: 'Manual' }, 'Body')).toBe(
+    'Manual'
+  );
+});
+test('AI summary reads only saved body, returns a proposal, and never writes', async () => {
+  const store = { read: vi.fn().mockResolvedValue(page), save: vi.fn() };
+  const generate = vi.fn().mockResolvedValue({ text: '提案' });
+  expect(
+    await generatePageSummary(store, generate, {
+      path: 'one.mdx',
+      revision: 'r1',
+    })
+  ).toEqual({ text: '提案', revision: 'r1' });
+  expect(generate.mock.calls[0][0].context).toBe('# 正文');
+  expect(JSON.stringify(generate.mock.calls)).not.toContain('SECRET');
+  expect(store.save).not.toHaveBeenCalled();
+});
+test('summary refuses stale source before and after generation', async () => {
+  const generate = vi.fn().mockResolvedValue({ text: '提案' });
+  await expect(
+    generatePageSummary({ read: async () => page }, generate, {
+      path: 'one.mdx',
+      revision: 'old',
+    })
+  ).rejects.toThrow('文章已變更');
+  expect(generate).not.toHaveBeenCalled();
+  const store = {
+    read: vi
+      .fn()
+      .mockResolvedValueOnce(page)
+      .mockResolvedValueOnce({ ...page, revision: 'r2' }),
+  };
+  await expect(
+    generatePageSummary(store, generate, { path: 'one.mdx', revision: 'r1' })
+  ).rejects.toThrow('文章已變更');
+});

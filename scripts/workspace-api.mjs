@@ -4,6 +4,7 @@ import path from 'node:path';
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
+import { generatePageSummary } from './ai-summary.mjs';
 import {
   ATTACHMENT_EXTENSIONS,
   attachmentKind,
@@ -516,6 +517,27 @@ export function createWorkspaceApi({
           200,
           await ai.save(JSON.parse(await getRequestBody(req)))
         );
+        return;
+      }
+      if (url.pathname === '/api/cms/ai/summary' && req.method === 'POST') {
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        res.on('close', cancel);
+        res.setHeader('Cache-Control', 'no-store');
+        try {
+          sendJson(
+            res,
+            200,
+            await generatePageSummary(
+              store,
+              (payload, signal) => ai.generate(payload, signal),
+              JSON.parse(await getRequestBody(req)),
+              controller.signal
+            )
+          );
+        } finally {
+          res.off('close', cancel);
+        }
         return;
       }
       if (
