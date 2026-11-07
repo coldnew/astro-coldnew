@@ -1231,3 +1231,5 @@ AU 修正交付記錄：實作沿用 MDX／既有 IndexedDB 草稿與發布服�
 - 回歸拆分：`verify:annotations` 驗證情境批注；`verify:summary` 保留原 AI 摘要的重試／取消／重載／來源檢查／Undo／固定公開快照附件驗證，Chromium／Firefox 通過。相關模型／投影／adapter／scope 共 83 tests 通過；Astro check 0 errors／0 warnings（17 既有 hints）。公開 AST 註解、集中選擇與單一輔助欄仍在 CA06–CA08，不宣稱已完成。
 
 - CA08 第一批：公開批注投影只輸出 ID／文字／已驗證位置與引句 hash，私人批注與 prefix／suffix／來源 hash 不進快照。選定但失去原文的批注阻止建立新快照，原快照保持。共用 remark 在公開 AST 插入原生註解連結，文末補充能返回原文，連結文字不產生巢狀 anchor；舊快照不需遷移。4 項靜態 SSR 案例＋3 項邊界案例＋11 項 publication-store 測試通過；靜態 build 通過。仍待集中發布選擇與無 JS 瀏覽器整合驗收，CA08 不整項打勾。
+
+- CA07：發布區加入集中批注清單，對照引文／內容、私人與公開選擇及既有快照差異；不支援或待定位的選定項目明示修復，伺服器亦阻止錯誤公開。集中選擇沿用頁面儲存與未知屬性保存，與建立快照／部署分離。Chromium 實測勾選／取消、未知批注欄位保留與既有摘要／固定快照回歸通過；Firefox 接續驗證。

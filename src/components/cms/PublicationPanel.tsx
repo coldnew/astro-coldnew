@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AnnotationPublicationReview } from './AnnotationPublicationReview';
 
 export type PublicationEntry = {
   pageId: string;
@@ -36,6 +37,10 @@ type Props = {
   summaryReviewRequired?: boolean;
   onReviewSummary?: () => void;
   onChanged: () => Promise<void>;
+  annotations?: unknown[];
+  markdown?: string;
+  annotationDisabled?: boolean;
+  onAnnotationsChange?: (values: unknown[]) => void;
 };
 export function PublicationPanel({
   path,
@@ -49,6 +54,10 @@ export function PublicationPanel({
   onReviewSummary,
   onPublicationState,
   onChanged,
+  annotations = [],
+  markdown = '',
+  annotationDisabled = false,
+  onAnnotationsChange,
 }: Props) {
   const [state, setState] = useState<State>({
     publication: null,
@@ -236,6 +245,15 @@ export function PublicationPanel({
           <p role="status">{previewError || '讀取摘要預覽中…'}</p>
         )}
       </section>
+      {onAnnotationsChange && (
+        <AnnotationPublicationReview
+          values={annotations}
+          markdown={markdown}
+          published={state.publication?.metadata.publicAnnotations}
+          disabled={annotationDisabled || busy}
+          onChange={onAnnotationsChange}
+        />
+      )}
       {summaryReviewRequired && (
         <section aria-label="檢查摘要來源">
           <p>

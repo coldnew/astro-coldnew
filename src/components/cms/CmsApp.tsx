@@ -6142,7 +6142,7 @@ export function CmsApp() {
             </details>
 
             <button type="button" onClick={() => openInsights('annotations')}>
-              個人批注與 AI 摘要
+              開啟個人批注
             </button>
             {selectedPath && (publishingEnabled || selectedPost?.published) && (
               <PublicationPanel
@@ -6151,6 +6151,17 @@ export function CmsApp() {
                 revision={revisionRef.current || ''}
                 title={form.title}
                 description={form.description}
+                markdown={markdown}
+                annotations={form.annotations}
+                annotationDisabled={Boolean(
+                  form.locked ||
+                    conflict ||
+                    syntaxError ||
+                    selectedPost?.deletedAt
+                )}
+                onAnnotationsChange={(values) =>
+                  updateForm('annotations', values)
+                }
                 summaryReviewRequired={
                   summaryState !== 'empty' && summaryState !== 'current'
                 }

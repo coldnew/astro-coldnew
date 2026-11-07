@@ -277,6 +277,31 @@ try {
   assert.equal((await read()).markdown, source);
   assert(!JSON.stringify(requests).includes('PRIVATE_SECRET'));
   await publishPanel();
+  const review = page.getByRole('region', {
+    name: '公開批注檢查',
+    exact: true,
+  });
+  await review.getByText('檢查與選擇批注', { exact: true }).click();
+  const privateChoice = review.getByRole('checkbox', {
+    name: '公開註解：PRIVATE_SECRET',
+    exact: true,
+  });
+  await privateChoice.check();
+  await until(
+    (p) =>
+      p.frontmatter.annotations.find((entry) => entry.id === 'legacy-note')
+        .export === true
+  );
+  assert.equal(
+    (await read()).frontmatter.annotations[0].custom,
+    'keep annotation field'
+  );
+  await privateChoice.uncheck();
+  await until(
+    (p) =>
+      p.frontmatter.annotations.find((entry) => entry.id === 'legacy-note')
+        .export === false
+  );
   await page
     .getByRole('region', { name: '實際對外摘要', exact: true })
     .getByText(reply, { exact: true })
