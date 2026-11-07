@@ -6,12 +6,21 @@ import {
   createPublicationStore,
   publishedAssetPath,
 } from './publication-store.mjs';
+import { staticFiles } from './stage-static-output.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
 
 const publications = await createPublicationStore(publicationDir(), {
   notesRoot: pagesDir(),
 }).active();
 const publicIds = new Set(publications.map((entry) => entry.pageId));
+const exactOutput = new Set(
+  (await staticFiles(path.resolve('dist'))).map((file) => file.normalize('NFC'))
+);
+for (const publication of publications) {
+  const route = `${decodeURIComponent(publication.url).replace(/^\//, '')}index.html`;
+  if (!exactOutput.has(route))
+    throw new Error(`Published route missing with exact case: ${route}`);
+}
 const root = path.resolve('src/content/blog');
 const posts = await createContentStore(root).list();
 const privatePosts = posts.filter(

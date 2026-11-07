@@ -1071,3 +1071,10 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] PUB12 完成設定引導、操作文件與真實 GitHub 驗收。驗收：使用者能設定目標並啟用自動模式，在獨立獲准目標完成從 UI 發布到正式 URL 的全流程，記錄 build-info、commit／workflow 及 receipt；平常寫筆記不觸發公開，附停用／失敗重試／恢復步驟，每小步獨立 commit。（依賴 PUB09–PUB11）
 
 - 2026-11-07 手動部署補齊：已依使用者指示將〈Blog 系統的重寫與思考〉的 active 公開快照與圖片部署，公開文章 142 篇，四篇歷史草稿仍排除；部署 commit 4dca570d、source f58a2253、Pages workflow 42357440195 success，線上 build-info 已核對。本次不代表 PUB 自動流程完成，詳見 docs/deployments/2026-11-07-new-article.md。
+
+## GitHub Pages 大小寫路徑 404 修復
+
+- [x] CASE01 比對全部 142 篇正式網址與部署 Git tree，確認 10 篇 canonical URL 因 macOS case-insensitive checkout／git index 保留舊大小寫而 404；本機 exists 檢查無法抓到此問題。
+- [x] CASE02 部署以 exact artifact paths 重建暫存 Git index，驗證 Git tree 後使用 index lock 原子替換，不使用 git add -A 偵測大小寫；保留舊 case-only 文章網址為含正確 canonical 的相容 HTML，移除不在產物的其他舊檔。補上 ignorecase、連續部署冪等、相容入口與失敗不損壞 index 的隔離 Git 測試，靜態檢查也核對實際目錄項目的大小寫。
+- [ ] CASE03 乾淨 worktree 建置、完整 release 驗證、部署 tree 核對全部文章／資產後推送 GitHub Pages。
+- [ ] CASE04 線上核對 142 canonical URL、10 個舊大小寫入口、圖片／RWD／hydration 與 4 篇草稿排除，記錄部署與來源 commit。

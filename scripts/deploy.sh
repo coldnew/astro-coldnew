@@ -35,6 +35,10 @@ if [[ "$actual_remote" != "$EXPECTED_REMOTE" ]]; then
 fi
 
 echo "Syncing exact static output to deploy repo..."
+if [[ -n "$(git -C "$TARGET_DIR" status --porcelain)" ]]; then
+  echo "Error: deploy checkout has local changes; preserve them before deploying." >&2
+  exit 1
+fi
 rsync -avr --delete --exclude '.git/' "$DIST_DIR/" "$TARGET_DIR/"
 
 echo "Verifying referenced _astro assets exist after sync..."
@@ -52,13 +56,10 @@ while IFS= read -r asset; do
 done < "$referenced_assets_file"
 rm -f "$referenced_assets_file"
 
-if [[ -z "$(git -C "$TARGET_DIR" status --porcelain)" ]]; then
-  echo "No deploy changes detected."
-  exit 0
-fi
-
 echo "Committing deploy changes..."
-git -C "$TARGET_DIR" add -A
+# A case-insensitive checkout can conceal path changes from git status/add.
+# Stage exact artifact paths and verify the Git tree before committing.
+node scripts/stage-static-output.mjs "$DIST_DIR" "$TARGET_DIR"
 if git -C "$TARGET_DIR" diff --cached --quiet; then
   echo "No staged changes after sync."
   exit 0
@@ -69,8 +70,7 @@ source_commit_short="$(git -C "$ROOT_DIR" rev-parse --short HEAD)"
 source_subject="$(git -C "$ROOT_DIR" log -1 --pretty=%s)"
 deployed_at="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 
-# Remove unpublished sections if they exist in the deploy repo.
-git -C "$TARGET_DIR" rm -rf --ignore-unmatch "drafts" "frameworks" "fumadocs"
+# The rebuilt index contains only the artifact and explicit compatibility URLs.
 
 git -C "$TARGET_DIR" commit \
   -m "chore: deploy site (${source_commit_short})" \
