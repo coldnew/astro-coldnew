@@ -865,4 +865,6 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] L1 逐篇讀取原始 CATEGORIES 並產生可追溯的系列對照，確認分類未遺失。
 - [x] L2 補上 MDX 的明確 series／順序欄位與系列登記，只更新既有公開快照，保留草稿及既有順序。
-- [ ] L3 核對全部舊分類系列、文章數與前後篇、RWD 及草稿排除，重建預覽並逐步 commit。
+- [x] L3 核對全部舊分類系列、文章數與前後篇、RWD 及草稿排除，重建預覽並逐步 commit。
+
+- L1–L3: Read CATEGORIES directly from every original Org file and mapped all 16 original category groups, including singleton groups, to explicit series definitions. Added series/order/label to 43 MDX notes; existing explicit assignments and chapter order are preserved. Updated only already-public snapshots; total remains 141 and four drafts remain excluded. Visible series now total 17 including the existing Coding Agent series. Category pages link to all matching series. Verified every source mapping, series page, chapter adjacency, category link, mobile/desktop rendering, idempotent migration/publication, 352 tests, Astro check, lint and full verify:release. Live 4325 series pages for Ultra96/ZYBO/webOS/DE2-115 return 200. See docs/migrations/legacy-series.md and its source/changes JSON.

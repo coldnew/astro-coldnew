@@ -114,12 +114,12 @@ for (const group of registry) {
 if (apply) {
   await writeFile(
     'src/data/legacy-series.json',
-    JSON.stringify(registry, null, 2) + '\n'
+    `${JSON.stringify(registry, null, 2)}\n`
   );
   if (changes.length)
     await writeFile(
       'docs/migrations/legacy-series.json',
-      JSON.stringify({ groups: registry, changes }, null, 2) + '\n'
+      `${JSON.stringify({ groups: registry, changes }, null, 2)}\n`
     );
 }
 console.log(
