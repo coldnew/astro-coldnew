@@ -1,6 +1,8 @@
 /** Pure helpers for the finance app (no React, no network). */
 
-export const DECIMALS: Record<string, number> = { TWD: 2, USD: 2, JPY: 0 };
+import { CURRENCIES } from '../../../scripts/finance-currencies.mjs';
+
+export const DECIMALS: Record<string, number> = CURRENCIES;
 
 export const ACCOUNT_TYPES = [
   ['cash', '現金'],
@@ -122,6 +124,9 @@ export type Entry = {
   toAccountId: string | null;
   currency: string;
   amount: number;
+  /** Cross-currency transfers: what arrived, in the other account's currency. */
+  toCurrency?: string | null;
+  toAmount?: number | null;
   balance?: number | null;
   splits: { line: number; category: string; amount: number; memo: string }[];
   pageId: string;
@@ -133,7 +138,9 @@ export function signedAmount(entry: Entry, accountId?: string) {
   if (entry.kind === 'income') return entry.amount;
   if (entry.kind === 'expense') return -entry.amount;
   if (accountId)
-    return entry.toAccountId === accountId ? entry.amount : -entry.amount;
+    return entry.toAccountId === accountId
+      ? (entry.toAmount ?? entry.amount)
+      : -entry.amount;
   return 0;
 }
 export const entryCategory = (entry: Entry) =>

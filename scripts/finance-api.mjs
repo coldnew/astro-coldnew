@@ -75,6 +75,20 @@ export function createFinanceApi(root, notes, workspaces) {
         return { budget: finance.setBudget(workspace, payload) };
       if (method === 'POST' && route === '/budgets/delete')
         return finance.deleteBudget(workspace, payload.id);
+      if (method === 'GET' && route === '/rates')
+        return finance.rateList(workspace);
+      if (method === 'POST' && route === '/settings')
+        return finance.setBaseCurrency(workspace, payload.baseCurrency);
+      if (method === 'POST' && route === '/rates')
+        return finance.setRate(workspace, payload);
+      if (method === 'POST' && route === '/rates/delete')
+        return finance.deleteRate(workspace, payload);
+      if (method === 'POST' && route === '/rates/fetch')
+        return finance.fetchRates(workspace, {
+          currencies: Array.isArray(payload.currencies)
+            ? payload.currencies
+            : [],
+        });
       if (method === 'GET' && route === '/reports')
         return finance.reports(workspace, {
           from: url.searchParams.get('from'),

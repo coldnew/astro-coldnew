@@ -1,3 +1,4 @@
+import { CURRENCIES } from '../../../scripts/finance-currencies.mjs';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 export function readFinanceView(node: any) {
   if (
@@ -18,7 +19,7 @@ export function readFinanceView(node: any) {
     props[attr.name] = attr.value;
   }
   if (props.month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(props.month)) return;
-  if (props.currency && !['TWD', 'USD', 'JPY'].includes(props.currency)) return;
+  if (props.currency && !Object.hasOwn(CURRENCIES, props.currency)) return;
   return props;
 }
 export function setFinanceView(source: string, patch: Record<string, string>) {

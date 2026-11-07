@@ -15,6 +15,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { CURRENCY_LIST } from '../../../scripts/finance-currencies.mjs';
 import {
   type BudgetLine,
   type BudgetReport,
@@ -92,6 +93,14 @@ type Overview = {
   categories: Category[];
   payees: Payee[];
   tags: string[];
+  baseCurrency: string;
+  rates: Record<string, { rate: string; date: string; source: string }>;
+  total: {
+    assets: number;
+    liabilities: number;
+    net: number;
+    missing: string[];
+  };
 };
 
 /** Finance API calls for one workspace; errors carry the server message. */
@@ -278,6 +287,7 @@ function QuickEntry({
   const [category, setCategory] = useState('');
   const [accountId, setAccountId] = useState(open[0]?.id ?? '');
   const [toAccountId, setToAccountId] = useState('');
+  const [toAmount, setToAmount] = useState('');
   const [date, setDate] = useState(dayText(new Date()));
   const [tags, setTags] = useState('');
   const [memo, setMemo] = useState('');
@@ -314,6 +324,12 @@ function QuickEntry({
     if (!account) return onError('請先在「帳戶」建立帳戶');
     if (!value || Number(value) <= 0) return onError('請輸入大於零的金額');
     if (kind === 'transfer' && !toAccountId) return onError('請選擇轉入帳戶');
+    const target = open.find((item) => item.id === toAccountId);
+    const crossing =
+      kind === 'transfer' && target && target.currency !== currency;
+    const arrived = crossing ? cleanAmount(toAmount, target.currency) : '';
+    if (crossing && !arrived)
+      return onError(`請輸入轉入的 ${target.currency} 金額`);
     setBusy(true);
     try {
       await call('/transactions', {
@@ -324,6 +340,7 @@ function QuickEntry({
         category: kind === 'transfer' ? '' : category,
         accountId,
         toAccountId: kind === 'transfer' ? toAccountId : undefined,
+        toAmount: crossing ? arrived : undefined,
         date,
         tags,
         memo,
@@ -332,6 +349,7 @@ function QuickEntry({
         `已記一筆：${payee || (kind === 'transfer' ? '轉帳' : category || '未分類')} ${money(Math.round(Number(value) * 10 ** (currency === 'JPY' ? 0 : 2)), currency)}`
       );
       setAmount('');
+      setToAmount('');
       setPayee('');
       setMemo('');
       setTags('');
@@ -413,16 +431,28 @@ function QuickEntry({
         >
           <option value="">轉入帳戶…</option>
           {open
-            .filter(
-              (item) => item.id !== accountId && item.currency === currency
-            )
+            .filter((item) => item.id !== accountId)
             .map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}
+                {item.currency !== currency ? `（${item.currency}）` : ''}
               </option>
             ))}
         </select>
       )}
+      {kind === 'transfer' &&
+        (() => {
+          const target = open.find((item) => item.id === toAccountId);
+          return target && target.currency !== currency ? (
+            <input
+              aria-label="轉入金額"
+              inputMode="decimal"
+              placeholder={`轉入金額（${target.currency}）`}
+              value={toAmount}
+              onChange={(event) => setToAmount(event.target.value)}
+            />
+          ) : null;
+        })()}
       <input
         aria-label="日期"
         type="date"
@@ -514,6 +544,17 @@ function OverviewTab(
         <p className="fin-empty">
           還沒有帳戶。先到「帳戶」建立現金、銀行或信用卡帳戶，就能開始記帳。
         </p>
+      )}
+      {currencies.length > 1 && (
+        <div className="fin-total" role="group" aria-label="合計淨資產">
+          合計淨資產（{overview.baseCurrency}）
+          <strong>{money(overview.total.net, overview.baseCurrency)}</strong>
+          {overview.total.missing.length > 0 && (
+            <small className="fin-out">
+              未計入 {overview.total.missing.join('、')}（請在「帳戶」設定匯率）
+            </small>
+          )}
+        </div>
       )}
       <div className="fin-metrics" role="group" aria-label="總覽">
         {currencies.map((currency) => {
@@ -993,6 +1034,13 @@ function TransactionsTab(
                     entry,
                     accountFilter || undefined
                   );
+                  // The filtered account's side of a cross-currency transfer.
+                  const shownCurrency =
+                    accountFilter &&
+                    entry.toAccountId === accountFilter &&
+                    entry.toCurrency
+                      ? entry.toCurrency
+                      : entry.currency;
                   return (
                     <tr
                       key={entry.id}
@@ -1054,14 +1102,21 @@ function TransactionsTab(
                           entry.kind === 'transfer' && !accountFilter
                             ? entry.amount
                             : amount,
-                          entry.currency
+                          shownCurrency
                         )}
+                        {entry.toCurrency &&
+                          entry.toCurrency !== entry.currency &&
+                          !accountFilter && (
+                            <small>
+                              → {money(entry.toAmount ?? 0, entry.toCurrency)}
+                            </small>
+                          )}
                       </td>
                       {accountFilter && (
                         <td className="fin-num">
                           {entry.balance == null
                             ? ''
-                            : money(entry.balance, entry.currency)}
+                            : money(entry.balance, shownCurrency)}
                         </td>
                       )}
                       <td>
@@ -1165,6 +1220,10 @@ function TransactionEditor({
     accountId: entry.accountId,
     toAccountId: entry.toAccountId ?? '',
     amount: amountText(entry.amount, entry.currency),
+    toAmount:
+      entry.toCurrency && entry.toAmount != null
+        ? amountText(entry.toAmount, entry.toCurrency)
+        : '',
   });
   const [splits, setSplits] = useState(
     entry.splits.map((split) => ({
@@ -1193,6 +1252,16 @@ function TransactionEditor({
         ...form,
         amount,
         toAccountId: form.kind === 'transfer' ? form.toAccountId : null,
+        toAmount: (() => {
+          const target = overview.accounts.find(
+            (item) => item.id === form.toAccountId
+          );
+          return form.kind === 'transfer' &&
+            target &&
+            target.currency !== currency
+            ? cleanAmount(form.toAmount, target.currency)
+            : undefined;
+        })(),
         category:
           form.kind === 'transfer' || splits.length ? '' : form.category,
         splits:
@@ -1292,18 +1361,34 @@ function TransactionEditor({
               >
                 <option value="">選擇…</option>
                 {overview.accounts
-                  .filter(
-                    (item) =>
-                      item.id !== form.accountId && item.currency === currency
-                  )
+                  .filter((item) => item.id !== form.accountId)
                   .map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
+                      {item.currency !== currency ? `（${item.currency}）` : ''}
                     </option>
                   ))}
               </select>
             </label>
           )}
+          {form.kind === 'transfer' &&
+            overview.accounts.find((item) => item.id === form.toAccountId)
+              ?.currency !== currency &&
+            form.toAccountId && (
+              <label>
+                轉入金額（
+                {
+                  overview.accounts.find((item) => item.id === form.toAccountId)
+                    ?.currency
+                }
+                ）
+                <input
+                  inputMode="decimal"
+                  value={form.toAmount}
+                  onChange={(event) => set({ toAmount: event.target.value })}
+                />
+              </label>
+            )}
           <label>
             對象
             <input
@@ -1674,8 +1759,10 @@ function AccountsTab({
             setForm({ ...form, currency: event.target.value })
           }
         >
-          {['TWD', 'USD', 'JPY'].map((value) => (
-            <option key={value}>{value}</option>
+          {CURRENCY_LIST.map(([code, , name]) => (
+            <option key={code} value={code}>
+              {code} {name}
+            </option>
           ))}
         </select>
         <input
@@ -1709,6 +1796,12 @@ function AccountsTab({
           <ul className="fin-account-rows">{group.accounts.map(row)}</ul>
         </section>
       ))}
+      <RatesSection
+        overview={overview}
+        call={call}
+        onSaved={onSaved}
+        onError={onError}
+      />
       {archived.length > 0 && (
         <details className="fin-archived">
           <summary>已封存（{archived.length}）</summary>
@@ -2941,5 +3034,151 @@ function ReportsTab({ overview, call, version, onError }: Shared) {
         </>
       )}
     </div>
+  );
+}
+
+type RateRow = {
+  base: string;
+  currency: string;
+  date: string;
+  rate: string;
+  source: string;
+};
+/** The base currency, and rates for the other currencies accounts use. */
+function RatesSection({
+  overview,
+  call,
+  onSaved,
+  onError,
+}: Pick<Shared, 'overview' | 'call' | 'onSaved' | 'onError'>) {
+  const base = overview.baseCurrency;
+  const used = [
+    ...new Set(overview.accounts.map((item) => item.currency)),
+  ].filter((code) => code !== base);
+  const [rows, setRows] = useState<RateRow[]>([]);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [local, setLocal] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: local and base mean reload
+  useEffect(() => {
+    call<{ rates: RateRow[] }>('/rates')
+      .then((data) => setRows(data.rates))
+      .catch((reason) => onError(message(reason)));
+  }, [call, local, base]);
+  const run = async (
+    route: string,
+    payload: Record<string, unknown>,
+    text: string
+  ) => {
+    try {
+      await call(route, payload);
+      setLocal((n) => n + 1);
+      onSaved(text);
+    } catch (reason) {
+      onError(message(reason));
+    }
+  };
+  return (
+    <section className="fin-rates" aria-label="主幣別與匯率">
+      <h2>主幣別與匯率</h2>
+      <p className="fin-muted">
+        合計淨資產以主幣別計算。匯率表示 1 單位外幣等於多少{base}。
+      </p>
+      <label className="fin-check">
+        主幣別
+        <select
+          aria-label="主幣別"
+          value={base}
+          onChange={(event) =>
+            void run(
+              '/settings',
+              { baseCurrency: event.target.value },
+              `主幣別改為 ${event.target.value}`
+            )
+          }
+        >
+          {CURRENCY_LIST.map(([code, , name]) => (
+            <option key={code} value={code}>
+              {code} {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {used.length > 0 ? (
+        <>
+          <ul className="fin-account-rows">
+            {used.map((code) => {
+              const latest = rows.find((row) => row.currency === code);
+              return (
+                <li key={code}>
+                  <span className="fin-account-main">
+                    <span>
+                      <strong>
+                        1 {code} = {latest ? latest.rate : '—'} {base}
+                      </strong>
+                      <small>
+                        {latest
+                          ? `${latest.date} · ${latest.source}`
+                          : '尚未設定匯率，這個幣別不會計入合計'}
+                      </small>
+                    </span>
+                  </span>
+                  <input
+                    aria-label={`${code} 匯率`}
+                    inputMode="decimal"
+                    placeholder="今日匯率"
+                    value={draft[code] ?? ''}
+                    onChange={(event) =>
+                      setDraft({ ...draft, [code]: event.target.value })
+                    }
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void run(
+                        '/rates',
+                        { currency: code, rate: draft[code] ?? '' },
+                        `已設定 ${code} 匯率`
+                      ).then(() => setDraft({ ...draft, [code]: '' }))
+                    }
+                  >
+                    設定
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <button
+            type="button"
+            onClick={() =>
+              void (async () => {
+                try {
+                  const result = await call<{ saved: number }>('/rates/fetch', {
+                    currencies: used,
+                  });
+                  setLocal((n) => n + 1);
+                  onSaved(`已取得 ${result.saved} 個幣別的今日匯率`);
+                } catch (reason) {
+                  onError(message(reason));
+                }
+              })()
+            }
+          >
+            取得今日匯率
+          </button>{' '}
+          <small className="fin-muted">
+            <a
+              href="https://www.exchangerate-api.com"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Rates By Exchange Rate API
+            </a>
+            （每日更新，只傳送主幣別代碼）
+          </small>
+        </>
+      ) : (
+        <p className="fin-muted">帳戶都是{base}，不需要匯率。</p>
+      )}
+    </section>
   );
 }

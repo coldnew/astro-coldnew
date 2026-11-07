@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ContentError } from './content-store.mjs';
+import { CURRENCIES } from './finance-currencies.mjs';
 
 const fail = (message) => {
   throw new ContentError(`財務來源：${message}`, 409);
@@ -11,8 +12,9 @@ export const FINANCE_SOURCE_FORMAT = 'notes-finance';
  * v2: account types, categories, transaction status/tags and splits.
  * v3: budgets.
  * v4: scheduled transactions (bills) and their recorded occurrences.
+ * v5: more currencies, base currency, exchange rates, cross-currency transfers.
  */
-export const FINANCE_SOURCE_VERSION = 4;
+export const FINANCE_SOURCE_VERSION = 5;
 export const SCHEDULE_FREQUENCIES = ['day', 'week', 'month', 'year'];
 export const ACCOUNT_TYPES = [
   'cash',
@@ -111,6 +113,12 @@ const tables = {
     ['scheduleId', 'date', 'transactionId'],
     'scheduleId,date',
   ],
+  settings: ['settings', ['workspace', 'baseCurrency'], 'workspace'],
+  rates: [
+    'rates',
+    ['workspace', 'base', 'currency', 'date', 'rate', 'source'],
+    'workspace,base,currency,date',
+  ],
   postings: [
     'postings',
     ['transactionId', 'accountId', 'amount'],
@@ -176,6 +184,9 @@ export function upgradeFinanceSource(input) {
   // v3 → v4: no schedules yet.
   if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 3)
     data = { ...data, version: 4, schedules: [], schedulePosts: [] };
+  // v4 → v5: no settings or rates yet.
+  if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 4)
+    data = { ...data, version: 5, settings: [], rates: [] };
   return data;
 }
 function upgradeFromV1(data) {
@@ -258,7 +269,7 @@ export function validateFinanceSource(input) {
       !uuid(row.id) ||
       !workspace(row.workspace) ||
       !isText(row.name, 80, false) ||
-      !['TWD', 'USD', 'JPY'].includes(row.currency) ||
+      !Object.hasOwn(CURRENCIES, row.currency) ||
       !integer(row.opening, 1e12) ||
       !ACCOUNT_TYPES.includes(row.type) ||
       ![0, 1].includes(row.archived) ||
@@ -366,14 +377,20 @@ export function validateFinanceSource(input) {
   for (const tx of transactions.values()) {
     const postings = tx.postings;
     if (tx.kind === 'transfer') {
+      const sameCurrency =
+        postings.length === 2 &&
+        accounts.get(postings[0].accountId).currency ===
+          accounts.get(postings[1].accountId).currency;
+      // Same currency: the two sides balance. Across currencies each side
+      // is in its own currency (out negative, in positive).
       if (
         postings.length !== 2 ||
-        postings[0].amount + postings[1].amount !== 0 ||
-        accounts.get(postings[0].accountId).currency !==
-          accounts.get(postings[1].accountId).currency ||
+        (sameCurrency
+          ? postings[0].amount + postings[1].amount !== 0
+          : Math.sign(postings[0].amount) === Math.sign(postings[1].amount)) ||
         tx.category !== ''
       )
-        fail('轉帳分錄不平衡或幣別不同');
+        fail('轉帳分錄不平衡');
     } else if (
       postings.length !== 1 ||
       (tx.kind === 'income' ? postings[0].amount <= 0 : postings[0].amount >= 0)
@@ -403,6 +420,12 @@ export function validateFinanceSource(input) {
       accountId: first.accountId,
       toAccountId: other?.accountId ?? null,
       amount: Math.abs(first.amount),
+      // Only cross-currency transfers hash what arrived.
+      ...(other &&
+      accounts.get(other.accountId).currency !==
+        accounts.get(first.accountId).currency
+        ? { toAmount: other.amount }
+        : {}),
       // Only split transactions hash their lines (v1 records had none).
       ...(tx.splits.length
         ? {
@@ -430,7 +453,7 @@ export function validateFinanceSource(input) {
       !uuid(row.id) ||
       !workspace(row.workspace) ||
       !isText(row.category, 161) ||
-      !['TWD', 'USD', 'JPY'].includes(row.currency) ||
+      !Object.hasOwn(CURRENCIES, row.currency) ||
       !(row.month === '' || /^\d{4}-(0[1-9]|1[0-2])$/.test(row.month)) ||
       !integer(row.amount, 1e12) ||
       row.amount < 0 ||
@@ -494,6 +517,39 @@ export function validateFinanceSource(input) {
     seen.add(key);
   }
   seen.clear();
+  for (const row of data.settings) {
+    if (
+      !workspace(row.workspace) ||
+      !Object.hasOwn(CURRENCIES, row.baseCurrency) ||
+      seen.has(row.workspace)
+    )
+      fail('理財設定無效／重複');
+    seen.add(row.workspace);
+  }
+  seen.clear();
+  for (const row of data.rates) {
+    const key = JSON.stringify([
+      row.workspace,
+      row.base,
+      row.currency,
+      row.date,
+    ]);
+    if (
+      !workspace(row.workspace) ||
+      !Object.hasOwn(CURRENCIES, row.base) ||
+      !Object.hasOwn(CURRENCIES, row.currency) ||
+      row.base === row.currency ||
+      !day(row.date) ||
+      typeof row.rate !== 'string' ||
+      !/^\d{1,9}(\.\d{1,8})?$/.test(row.rate) ||
+      !(Number(row.rate) > 0) ||
+      !isText(row.source, 200) ||
+      seen.has(key)
+    )
+      fail('匯率資料無效／重複');
+    seen.add(key);
+  }
+  seen.clear();
   for (const row of data.watchlist) {
     const key = JSON.stringify([row.workspace, row.symbol]);
     if (
@@ -544,6 +600,8 @@ export function dumpFinanceSource(db) {
 export function importFinanceSource(db, value) {
   value = validateFinanceSource(value);
   for (const table of [
+    'rates',
+    'settings',
     'schedule_posts',
     'schedules',
     'budgets',

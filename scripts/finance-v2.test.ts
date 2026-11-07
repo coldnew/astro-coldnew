@@ -596,3 +596,123 @@ it('reports: cash flow by month, categories with sub-categories, payees and net 
     '開始月份不可晚於結束月份'
   );
 });
+
+it('currencies: more ISO currencies, cross-currency transfers, base currency and converted net worth', async () => {
+  const twd = await newAccount('台幣', { opening: '30000' });
+  const usd = store.createAccount(W, {
+    id: randomUUID(),
+    name: '美金',
+    currency: 'USD',
+    opening: '100',
+  });
+  const yen = store.createAccount(W, {
+    id: randomUUID(),
+    name: '日圓',
+    currency: 'JPY',
+    opening: '10000',
+  });
+  const eur = store.createAccount(W, {
+    id: randomUUID(),
+    name: '歐元',
+    currency: 'EUR',
+    opening: '50',
+  });
+  expect(() =>
+    store.createAccount(W, { id: randomUUID(), name: '壞', currency: 'XYZ' })
+  ).toThrow('不支援的幣別');
+  // TWD 3,150 out, USD 100 in.
+  const move = store.createTransaction(W, {
+    id: randomUUID(),
+    kind: 'transfer',
+    accountId: twd.id,
+    toAccountId: usd.id,
+    amount: '3150',
+    toAmount: '100',
+    date: '2026-11-05',
+  });
+  expect(move).toMatchObject({
+    amount: 315000,
+    currency: 'TWD',
+    toAmount: 10000,
+    toCurrency: 'USD',
+  });
+  expect(() =>
+    store.createTransaction(W, {
+      id: randomUUID(),
+      kind: 'transfer',
+      accountId: twd.id,
+      toAccountId: usd.id,
+      amount: '1',
+      date: '2026-11-05',
+    })
+  ).toThrow('金額請使用正確的小數字串');
+  const edited = store.updateTransaction(W, {
+    id: move.id,
+    revision: 1,
+    toAmount: '101',
+  });
+  expect(edited.toAmount).toBe(10100);
+  // Rates into TWD; JPY has none yet.
+  store.setRate(W, { currency: 'USD', rate: '31.5', date: '2026-11-01' });
+  store.setRate(W, { currency: 'USD', rate: '32', date: '2099-01-01' });
+  store.setRate(W, { currency: 'EUR', rate: '34.25', date: '2026-11-01' });
+  expect(() => store.setRate(W, { currency: 'TWD', rate: '1' })).toThrow(
+    '主幣別不需要匯率'
+  );
+  expect(() => store.setRate(W, { currency: 'USD', rate: '-1' })).toThrow(
+    '匯率請輸入'
+  );
+  const view = store.overview(W);
+  expect(view.baseCurrency).toBe('TWD');
+  // TWD 26,850 + USD 201 × 31.5 + EUR 50 × 34.25 (future rate ignored).
+  expect(view.total).toEqual({
+    assets:
+      2685000 + Math.round(201 * 31.5 * 100) + Math.round(50 * 34.25 * 100),
+    liabilities: 0,
+    net: 2685000 + Math.round(201 * 31.5 * 100) + Math.round(50 * 34.25 * 100),
+    missing: ['JPY'],
+  });
+  void yen;
+  void eur;
+  store.setBaseCurrency(W, 'USD');
+  expect(store.overview(W).total.missing.sort()).toEqual(['EUR', 'JPY', 'TWD']);
+  validateFinanceSource(await source());
+});
+
+it('fetches rates for the base currency and stores their inverse', async () => {
+  const requests: string[] = [];
+  const fake = async (url: string) => {
+    requests.push(url);
+    return new Response(
+      JSON.stringify({
+        result: 'success',
+        base_code: 'TWD',
+        rates: { TWD: 1, USD: 0.03125, JPY: 4.8 },
+      }),
+      { headers: { 'content-type': 'application/json' } }
+    );
+  };
+  const result = await store.fetchRates(W, {
+    fetchImpl: fake as never,
+    currencies: ['USD', 'JPY', 'TWD'],
+  });
+  expect(result).toEqual({ saved: 2, currencies: ['USD', 'JPY'] });
+  expect(requests).toEqual(['https://open.er-api.com/v6/latest/TWD']);
+  const rates = store
+    .rateList(W)
+    .rates.map((r: { currency: string; rate: string; source: string }) => [
+      r.currency,
+      r.rate,
+      r.source,
+    ]);
+  expect(rates).toEqual([
+    ['JPY', '0.20833333', 'ExchangeRate-API'],
+    ['USD', '32', 'ExchangeRate-API'],
+  ]);
+  await expect(
+    store.fetchRates(W, {
+      fetchImpl: (async () => new Response('{}', { status: 500 })) as never,
+      currencies: ['USD'],
+    })
+  ).rejects.toThrow('無法取得匯率');
+});

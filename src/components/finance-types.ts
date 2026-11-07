@@ -1,3 +1,5 @@
+import { CURRENCIES } from '../../scripts/finance-currencies.mjs';
+
 export type FinanceAccount = {
   id: string;
   name: string;
@@ -56,4 +58,4 @@ export const financeAmount = (minor: number, currency: string) =>
     style: 'currency',
     currencyDisplay: 'code',
     currency,
-  }).format(minor / (currency === 'JPY' ? 1 : 100));
+  }).format(minor / 10 ** (CURRENCIES[currency] ?? 2));

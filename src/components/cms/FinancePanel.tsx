@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CURRENCY_LIST } from '../../../scripts/finance-currencies.mjs';
 import { FinanceView } from '../FinanceView';
 import {
   type FinanceData,
@@ -178,7 +179,7 @@ export function FinancePanel({
             disabled={readOnly}
             onChange={(event) => onViewChange({ currency: event.target.value })}
           >
-            {['TWD', 'USD', 'JPY'].map((unit) => (
+            {CURRENCY_LIST.map(([code]) => code).map((unit) => (
               <option key={unit}>{unit}</option>
             ))}
           </select>
@@ -252,7 +253,7 @@ export function FinancePanel({
                         value={accountCurrency}
                         onChange={(e) => setAccountCurrency(e.target.value)}
                       >
-                        {['TWD', 'USD', 'JPY'].map((c) => (
+                        {CURRENCY_LIST.map(([code]) => code).map((c) => (
                           <option key={c}>{c}</option>
                         ))}
                       </select>

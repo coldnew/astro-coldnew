@@ -1,3 +1,5 @@
+import { CURRENCIES } from '../../scripts/finance-currencies.mjs';
+
 /**
  * Budget progress for one month. Presentational only: the data comes from
  * the private notes server, so static Blog output never reads the ledger.
@@ -22,7 +24,7 @@ export type BudgetReport = {
   unbudgeted: { category: string; spent: number }[];
 };
 
-const DECIMALS: Record<string, number> = { TWD: 2, USD: 2, JPY: 0 };
+const DECIMALS: Record<string, number> = CURRENCIES;
 const money = (minor: number, currency: string) =>
   new Intl.NumberFormat('zh-TW', {
     style: 'currency',

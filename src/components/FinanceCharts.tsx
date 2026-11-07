@@ -23,7 +23,9 @@ export type CategoryTotal = {
   children: { category: string; amount: number }[];
 };
 
-const DECIMALS: Record<string, number> = { TWD: 2, USD: 2, JPY: 0 };
+import { CURRENCIES } from '../../scripts/finance-currencies.mjs';
+
+const DECIMALS: Record<string, number> = CURRENCIES;
 export const chartMoney = (minor: number, currency: string, compact = false) =>
   new Intl.NumberFormat('zh-TW', {
     style: compact ? 'decimal' : 'currency',

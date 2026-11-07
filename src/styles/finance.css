@@ -265,3 +265,10 @@
 .fin-chart polyline.liabilities { stroke: var(--fin-c-b34f46); }
 .fin-zero { stroke: var(--fin-c-deddd9); stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
 @media (max-width: 760px) { .fin-networth-numbers { grid-template-columns: minmax(0, 1fr); } }
+.fin-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin: 0 0 12px; color: var(--fin-text-muted); }
+.fin-total strong { color: var(--fin-text); font-size: 22px; font-variant-numeric: tabular-nums; }
+.fin-rates { margin: 8px 0 20px; }
+.fin-rates li input { width: 110px; padding: 5px 8px; border: 1px solid var(--fin-c-deddd9); border-radius: 6px; background: var(--fin-bg); }
+.fin-rates a { color: var(--fin-c-4d738d); }
+.fin-rates .fin-check select { margin-left: 6px; padding: 5px 8px; border: 1px solid var(--fin-c-deddd9); border-radius: 6px; background: var(--fin-bg); }
+.fin-table .fin-num small { display: block; color: var(--fin-text-muted); }
