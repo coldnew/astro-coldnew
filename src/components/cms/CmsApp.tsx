@@ -409,7 +409,7 @@ const KNOWLEDGE_SNIPPETS: Record<string, string> = {
 const SNIPPET_ITEMS: Record<string, Omit<SlashCommandItem, 'id'>> = {
   ExcerptBoundary: {
     title: '摘要分界',
-    description: '未填手動摘要時，以第一個分界前的文字作摘要；文章保留全文。',
+    description: '未設定對外摘要或手動摘要時，以第一個分界前的文字作摘要；文章保留全文。',
     icon: <Minus aria-hidden="true" size={18} />,
     keywords: ['more', 'excerpt', 'summary', '摘要', '分界'],
   },
