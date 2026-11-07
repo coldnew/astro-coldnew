@@ -481,6 +481,18 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
   },
 ];
 
+function slashItemsFor(query: string) {
+  const search = query.trim().toLowerCase();
+  if (!search) return YOOPTA_SLASH_ITEMS;
+  return YOOPTA_SLASH_ITEMS.filter((item) =>
+    [item.title, item.description, item.id, ...item.keywords]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(search)
+  );
+}
+
 const OK_SNIPPETS = [
   { label: '財務資料', value: '<FinanceView />\n' },
   ...COMPONENTS.map((spec) => ({
@@ -1075,18 +1087,10 @@ export function CmsApp() {
         return getPostTime(b, 'updated') - getPostTime(a, 'updated');
       });
   }, [filter, posts, query, sort]);
-  const filteredYooptaSlashItems = useMemo(() => {
-    const search = yooptaSlash.search.trim().toLowerCase();
-    if (!search) return YOOPTA_SLASH_ITEMS;
-
-    return YOOPTA_SLASH_ITEMS.filter((item) =>
-      [item.title, item.description, item.id, ...item.keywords]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-        .includes(search)
-    );
-  }, [yooptaSlash.search]);
+  const filteredYooptaSlashItems = useMemo(
+    () => slashItemsFor(yooptaSlash.search),
+    [yooptaSlash.search]
+  );
 
   const loadPosts = useCallback(async () => {
     const [payload, definitions] = await Promise.all([
@@ -3043,7 +3047,22 @@ export function CmsApp() {
       }
 
       if (event.key === 'Enter') {
-        const item = filteredYooptaSlashItems[yooptaSlash.selected];
+        // The last keystroke may not have reached the menu yet: filter by the
+        // text as it is now, keeping the highlighted item when nothing changed.
+        const block = slashBlockRef.current
+          ? document.querySelector(
+              `[data-yoopta-block-id="${slashBlockRef.current}"]`
+            )
+          : null;
+        const text = block?.textContent ?? '';
+        const live =
+          text.lastIndexOf('/') >= 0
+            ? text.slice(text.lastIndexOf('/') + 1).trimStart()
+            : yooptaSlash.search;
+        const item =
+          live === yooptaSlash.search
+            ? filteredYooptaSlashItems[yooptaSlash.selected]
+            : slashItemsFor(live)[0];
         if (item) {
           event.preventDefault();
           applyYooptaSlashItem(item);
