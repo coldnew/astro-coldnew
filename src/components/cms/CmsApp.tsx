@@ -6193,7 +6193,9 @@ export function CmsApp() {
               blocked={
                 dirty || saving || Boolean(conflict) || Boolean(syntaxError)
               }
-              disabled={Boolean(form.locked || selectedPost?.deletedAt)}
+              disabled={Boolean(
+                form.locked || selectedPost?.deletedAt || conflict
+              )}
               annotations={form.annotations ?? []}
               aiSummary={form.aiSummary ?? ''}
               summarySource={form.aiSummarySource}
@@ -6205,6 +6207,14 @@ export function CmsApp() {
                   aiSummarySource: value.trim()
                     ? summaryProvenance(markdown, value, kind)
                     : null,
+                }));
+                setDirty(true);
+              }}
+              onRestoreSummary={(value, source) => {
+                setForm((current) => ({
+                  ...current,
+                  aiSummary: value,
+                  aiSummarySource: source ?? null,
                 }));
                 setDirty(true);
               }}

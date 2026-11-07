@@ -19,6 +19,7 @@ type Props = {
   summarySource?: unknown;
   onAnnotationsChange: (value: unknown[]) => void;
   onSummaryChange: (value: string, kind?: string) => void;
+  onRestoreSummary: (value: string, source: unknown) => void;
   onOpenSettings: () => void;
 };
 export function PageNotesPanel(props: Props) {
@@ -30,6 +31,16 @@ export function PageNotesPanel(props: Props) {
   const { text: draft, replacement } = proposal;
   const setDraft = proposal.setText;
   const setReplacement = proposal.setReplacement;
+  const [deleted, setDeleted] = useState<{
+    entry: unknown;
+    index: number;
+    after: string;
+  }>();
+  const [summaryUndo, setSummaryUndo] = useState<{
+    text: string;
+    source: unknown;
+    after: string;
+  }>();
   const [notice, setNotice] = useState('');
   const [settingsError, setSettingsError] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -108,10 +119,16 @@ export function PageNotesPanel(props: Props) {
               export?: boolean;
             };
             return (
-              <div key={note.id ?? index}>
+              <fieldset
+                key={note.id ?? index}
+                className="cms-annotation"
+                aria-label={`批注：${note.text.trim().slice(0, 28) || '空白批注'}`}
+              >
+                <legend>{note.text.trim().slice(0, 28) || '空白批注'}</legend>
                 <label>
                   批注 {index + 1}
                   <textarea
+                    id={`annotation-text-${note.id ?? index}`}
                     aria-label={`批注 ${index + 1}`}
                     value={note.text}
                     onChange={(e) => update(index, { text: e.target.value })}
@@ -120,6 +137,7 @@ export function PageNotesPanel(props: Props) {
                 <label>
                   <input
                     type="checkbox"
+                    aria-label={`導出批注 ${index + 1} 到靜態文章`}
                     checked={note.export === true}
                     onChange={(e) =>
                       update(index, { export: e.target.checked })
@@ -129,17 +147,55 @@ export function PageNotesPanel(props: Props) {
                 </label>
                 <button
                   type="button"
-                  onClick={() =>
-                    props.onAnnotationsChange(
-                      props.annotations.filter((_, i) => i !== index)
-                    )
-                  }
+                  onClick={() => {
+                    const remaining = props.annotations.filter(
+                      (_, i) => i !== index
+                    );
+                    setDeleted({
+                      entry,
+                      index,
+                      after: JSON.stringify(remaining),
+                    });
+                    props.onAnnotationsChange(remaining);
+                    requestAnimationFrame(() =>
+                      document.getElementById('annotation-undo')?.focus()
+                    );
+                  }}
                 >
                   刪除批注 {index + 1}
                 </button>
-              </div>
+              </fieldset>
             );
           })}
+          {deleted && (
+            <div role="status">
+              <p>已刪除批注。</p>
+              {JSON.stringify(props.annotations) === deleted.after ? (
+                <button
+                  id="annotation-undo"
+                  type="button"
+                  onClick={() => {
+                    const restored = [...props.annotations];
+                    restored.splice(deleted.index, 0, deleted.entry);
+                    props.onAnnotationsChange(restored);
+                    const entry = deleted.entry as { id?: string };
+                    setDeleted(undefined);
+                    requestAnimationFrame(() =>
+                      document
+                        .getElementById(
+                          `annotation-text-${entry.id ?? deleted.index}`
+                        )
+                        ?.focus()
+                    );
+                  }}
+                >
+                  復原刪除批注
+                </button>
+              ) : (
+                <p>批注已有後續變更，請使用版本紀錄檢查，避免覆蓋新內容。</p>
+              )}
+            </div>
+          )}
           <button
             type="button"
             onClick={() =>
@@ -305,6 +361,17 @@ export function PageNotesPanel(props: Props) {
               </button>
             </section>
           )}
+          {summaryUndo && props.aiSummary === summaryUndo.after && (
+            <button
+              type="button"
+              onClick={() => {
+                props.onRestoreSummary(summaryUndo.text, summaryUndo.source);
+                setSummaryUndo(undefined);
+              }}
+            >
+              復原接受摘要
+            </button>
+          )}
           {draft && (
             <div>
               <label>
@@ -319,6 +386,11 @@ export function PageNotesPanel(props: Props) {
                 type="button"
                 disabled={proposal.stale || busy}
                 onClick={() => {
+                  setSummaryUndo({
+                    text: props.aiSummary,
+                    source: props.summarySource,
+                    after: draft.trim(),
+                  });
                   props.onSummaryChange(draft.trim(), 'ai');
                   setDraft('');
                 }}

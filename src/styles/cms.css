@@ -2515,3 +2515,8 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .notes-ai-public-summary { padding: 12px 18px; border-bottom: 1px solid var(--cms-border-strong); font-size: 12px; }
 .notes-ai-public-summary p { margin: 6px 0 0; color: var(--cms-text-soft); }
 .cms-effective-summary { padding-block: 12px; border-bottom: 1px solid var(--note-line); }
+
+.cms-page-notes .cms-annotation { margin: 0; padding: 12px; border: 1px solid var(--note-line); border-radius: 6px; }
+.cms-annotation legend { max-width: 100%; overflow-wrap: anywhere; font-size: 12px; color: var(--cms-text-soft); padding-inline: 4px; }
+.cms-annotation label:has(input[type=checkbox]) { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.cms-page-notes [role=tabpanel] > div { display: grid; gap: 8px; }
