@@ -1040,15 +1040,15 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] SET08 分開 Blog 設定與部署操作。驗收：作者／網站 metadata 預設與部署目標先稽核再開放編輯，顯示待建置／待部署；保存設定不發布文章、不變更既有 URL、不 push；與 AS04／AS05 及 SYS08–SYS10 共用規則。（依賴 SET04）
 - [ ] SET09 評估具名 AI provider／模型 profile 與能力診斷。驗收：先確認實際多模型需求；若採用，profile 各自保存憑證、預設模型及測試 revision，不跨 profile 洩漏金鑰，錯誤提示與現有 AI 狀態共用。不能把新增 provider 數量當作改善可用性的替代。（延後；依賴 SET01–SET03）
 
-## 盤古之白：建置時中西文間距（僅規劃）
+## 盤古之白：原生 CSS 間距優先（僅規劃，取代先前 build-time 預設）
 
-設計見 [pangu-spacing.md](./pangu-spacing.md)。硬性需求：發布 HTML 自身具有中英文邊界空格，這項功能不需要讀者端 JavaScript。初步建議建置時 AST 轉換，評估 pangu.js 的 Node 純文字規則；字體調整與 CSS text-autospace 只屬視覺排版選項，不能替代真正 HTML 空格。保留原始 MDX／frontmatter／快照、既有 URLs 與錨點。本次只建 task，不安裝套件、不實作、不部署。
+研究見 [pangu-spacing.md](./pangu-spacing.md)。2026-11-07 重新核對需求：必要的是發布文章有良好中西文間距且不依賴前端 JS，並非一定要改 HTML 文字或在停用 CSS 時仍有 U+0020。停用 JS 的 Chromium 147／Firefox 148 已觀察到 text-autospace: normal 的排版效果；本站目前 computed value 為 no-autospace。修正 PG 任務如下，原先全面導入 pangu／AST／metadata 格式化的方案不再作為預設；不修改歷史原文或移除既有空格。本次仍只有研究與規劃，未安裝套件、未修改 CSS／runtime、未部署。
 
-- [ ] PG01 定義間距政策與樣本矩陣。驗收：中文／英文／數字、標點、單位、既有空格、Unicode、跨 inline 元素、code／URL 與逐字引文的規則可審閱；確認哪些屬呈現文字，哪些必須原樣保留，不將一般 letter-spacing 當作中西文邊界處理。
-- [ ] PG02 評估並鎖定 build-time 文字引擎。驗收：比較 pangu.js 的選定 release／純規則候選與 CSS／字體取捨，確認 API、授權、Node 相容、冪等性、標點副作用、Unicode 及 bundle 邊界；不引入 browser 自動 spacing、AI 判斷或模型下載，不直接處理整份 Markdown。（依賴 PG01）
-- [ ] PG03 接入 MDX 靜態編譯並保護非 prose。驗收：段落／清單／表格／註腳有空格，粗體／連結／code 外側邊界正確；pre／code 內容、Shiki／eix、Mermaid、MathML／TeX、JSX／expression、URL／路徑／id 與未知 MDX 不被改寫，不以全域 HTML regex 實作。（依賴 PG02）
-- [ ] PG04 補齊已知元件的可見文字。驗收：Callout、圖說、圖片並排、LinkButtons、X／書籤卡等依白名單及引文政策處理，敘述 props 與 href／src／識別值分開；元件渲染後的文字不能因 AST 看不到而漏掉，未知 props 不處理。（依賴 PG03）
-- [ ] PG05 保持標題、TOC、metadata 與搜尋的一致性。驗收：公開標題／列表／摘要／RSS／OG／JSON-LD／搜尋顯示文字依同政策處理；既有 slug／heading ID／page: 片段／canonical 不變，重複標題仍正確；SSR 與 hydration 使用相同已排版 props，pangu 不被帶進 client bundle。（依賴 PG03／PG04；對應 AS04／AS07）
-- [ ] PG06 私人預覽與編輯體驗對齊。驗收：私人預覽共用呈現規則，Yoopta 不在輸入時改寫正文，中文 IME／游標／選取／undo 不受影響；若使用 text-autospace 作視覺增強，需驗證瀏覽器支援、code 排除及已存在空格不重複增距，並說明它不改複製文字。（依賴 PG03／PG04）
-- [ ] PG07 驗證真正的零 runtime 靜態輸出。驗收：停用 JS／CSS 仍能從生成 HTML／textContent 看到必要 U+0020；prose 複製有空格、code 複製逐字不變；無 spacing 腳本、DOM observer、模型請求與 hydration error，重建及重複轉換不累積空格。（依賴 PG05）
-- [ ] PG08 代表文章全流程與發布前回歸。驗收：中英混排、長文、特殊元件／code、繁體字、深淺主題、390／1440px 與 Chromium／Firefox；既有連結／錨點／MDX／快照來源雜湊不變，草稿排除通過。記錄產物與 bundle 檢查結果，每小步 commit；另獲發布指示後才部署。（依賴 PG06／PG07）
+- [ ] PG01 確認視覺間距、複製文字與相容性政策。驗收：明確區分網站閱讀、剪貼簿、RSS／純文字匯出與舊瀏覽器需求；預設不要求實體空格，保留作者既有空格，規則涵蓋中英／數字／標點／Unicode／inline 邊界。
+- [ ] PG02 核對支援矩陣與排版基線。驗收：以 normal／no-autospace／已有實體空格及不同 fallback 字體做真實量測；保留 Chromium／Firefox 結果，補驗可取得的 WebKit／Safari／iOS；不以 CSS.supports 單獨宣稱有效，也不假設瀏覽器預設為 normal。（依賴 PG01）
+- [ ] PG03 在公開文章加入明確的靜態 CSS 排版範圍。驗收：正文／標題有適當中西文間距、無 JS 即生效；不修改 MDX、HTML textContent、metadata、網址或 heading ID，不引入 pangu／observer／模型，既有空格不被回寫或再插字元。（依賴 PG02）
+- [ ] PG04 保護技術區域並驗證 MDX 元件。驗收：pre／code、eix、Mermaid、MathML、URL 顯示與逐字引用按政策處理，inline code 內部與複製結果不變；粗體／連結／Callout／圖說／X 卡／LinkButtons 的邊界與 padding 經實際驗證，不靠全域 letter-spacing。（依賴 PG03）
+- [ ] PG05 私人預覽與 Yoopta 閱讀效果對齊。驗收：共享適當的顯示政策，中文 IME／游標／選取／undo 不受影響；textarea 與 code overlay 都明確處理 autospace，不能造成游標錯位或高亮層與原文寬度不同，不偷偷插入文字。（依賴 PG04）
+- [ ] PG06 決定非 HTML 輸出是否需要格式化。驗收：RSS／純文字／複製結果預設保留來源，先列真正不相容需求與樣本，再決定是否需要匯出時插實體空格；不能以 SEO／AEO 名義假設必須更改原文。（依賴 PG01）
+- [ ] PG07 僅在確認需求後評估 build-time pangu fallback。驗收：若 PG02／PG06 證明需要，再評估鎖版 Node 純文字引擎＋AST；保護程式碼、URL、未知 MDX、錨點及 hydration，測冪等性與標點副作用。未確認必要性前不安裝、不實作；不支援 CSS 的環境可維持原可讀文字，禁止 runtime polyfill。（條件式工作，依賴 PG02／PG06）
+- [ ] PG08 零 JS 與全流程回歸。驗收：停用 JS 仍有視覺間距；停用 CSS／讀 textContent 則保留原文字，不把沒有 U+0020 判為失敗；390／1440px、深淺主題、跨 inline／換行／既有空格／code 與瀏覽器對照，無新增 spacing bundle／外部請求／hydration error。MDX、快照來源、URLs 與草稿排除不變；逐小步 commit，另獲指示才部署。（依賴 PG04／PG05）

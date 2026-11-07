@@ -1,59 +1,57 @@
-# 盤古之白：建置時的中西文間距
+# 盤古之白：以原生排版為優先
 
-2026-11-07，僅研究與規劃，尚未安裝套件或實作。
+2026-11-07，僅研究與規劃，未安裝套件或修改網站／編輯器 CSS。此版取代先前以 build-time pangu 為預設的建議，執行任務仍為 tasks.md 的 PG01–PG08。
 
-## 需求與建議決策
+## 修正後的結論
 
-發布文章應自動在中文與英文之間加入空格，例如 `使用Notion整理MDX筆記` → `使用 Notion 整理 MDX 筆記`。中西文數字邊界亦納入規則評估，例如 `支援3種模式` → `支援 3 種模式`。產出的 HTML 自身具有空格；停用 JavaScript、停用 CSS 或改用系統字體後，文字仍保留合理分隔。這項排版不新增讀者端 JavaScript，不能依賴載入後掃描 DOM。
+如果目標是「中英文閱讀時有適當間距，而且發布頁不需要 JavaScript」，就不必要求 HTML 中真的插入 U+0020。CSS `text-autospace: normal` 已是符合這個需求的候選主方案：以靜態 CSS 控制排版，不修改正文、MDX、DOM textContent、標題錨點或選取文字。
 
-建議採「建置時 AST 文字轉換＋受控的間距規則」。評估 pangu.js 的 Node 純文字功能為候選核心，但不是直接把整份 MDX 交給它處理。最終選型須通過語料測試與套件評估；不預設自製大量 regex，也不盲目採用最新版的所有額外功能。
+先前把「零前端 JS」延伸成「停用 CSS 後 HTML 仍必須含實體空格」是過度推導，並非使用者已確定的需求。後者只在需要純文字匯出／RSS／複製結果也有空格，或需要支援不相容閱讀器時，才值得作為獨立要求。
 
-原始 MDX、frontmatter、公開快照內容、檔名、page ID、slug、連結與標題錨點不因排版回寫。這是呈現層衍生結果，不是批次修訂歷史文章。設定開關如有需要，依 SET04 定義為閱讀／產出偏好，不能因調整間距自動儲存或部署。
+因此建議：先驗證並規劃 CSS 原生間距，不導入 pangu 為預設依賴；保留原本手動空格，不批次增加或移除。若閱讀效果已足夠，也不必為了「盤古之白」名稱再多加一層處理。
 
-## 字體、CSS 與 pangu.js 的差別
+## 字體、視覺間距與實體空格
 
-| 選項 | 能做到什麼 | 是否產生文字空格 | 適用判斷 |
+| 方案 | 文字內容是否改變 | 零前端 JS | 本專案定位 |
 | --- | --- | --- | --- |
-| 字體字寬／OpenType GPOS | 支援的字體與 shaping 環境可調整 glyph 定位／字距 | 不會將 U+0020 插入 HTML | 可改善視覺，但依賴字體、fallback 與排版環境；本專案不以換字體作為可靠的自動分隔方案 |
-| CSS text-autospace | 由瀏覽器處理中西文視覺間距，不需 JS | 不改底層文字，純文字複製也不因此多空格 | 可作編輯器的漸進增強；必須實測支援及已存在空格的行為，不能當作靜態文字正規化的唯一保障 |
-| 建置時 pangu 純文字處理 | 在 Node 執行文字規則，再輸出有空格的 HTML | 可以 | 優先評估；需要 AST 邊界、排除規則、版本鎖定及副作用測試 |
-| 瀏覽器 pangu／MutationObserver | 載入後修改 DOM | 可以，但依賴 runtime | 不採用；不符合此次要求，也可能造成閃動、選取及 hydration 問題 |
+| 字體字形留白／字寬／GPOS | 不改 | 是 | 可能已看起來有距離，但依字體、fallback 與邊界而異；不以換字體作為唯一保證，也不假設看到的空隙已是完整中西文間距 |
+| CSS text-autospace: normal | 不改，由排版引擎產生間距 | 是 | 優先驗證及採用的方向，發布時隨靜態 CSS 產出即可 |
+| 建置時 AST＋pangu | 改變輸出文字，可能連複製／搜尋字串一起改變 | 是 | 特定文字匯出或舊環境相容需求的條件式選項，不是視覺排版的必要前提 |
+| 瀏覽器 pangu／MutationObserver | 載入後改 DOM | 否 | 不採用，不符合需求 |
 
-字體方案的限制是本專案的工程判斷，並非宣稱任何字體都無法做上下文定位。OpenType 有 contextual positioning，但它不等於在來源文字加入空格。CSS 是另一個可行的零 JS 排版方案；之所以優先建置轉換，是為了同時保障最終 HTML、文字擷取與不同閱讀環境。
+OpenType 可以調整 glyph 定位，但不是文字分隔字元。CSS 規範則明確將這項間距視為排版，要求不影響底層文字與純文字複製。實體空格與原生間距的寬度及換行行為可能不同，不能只看 HTML 有沒有空格來判定閱讀品質。
 
-## 整合位置與重要邊界
+## 官方相容性與實際測試
 
-現有 `astro.config.mjs` 的 MDX remark／rehype 管線、`astro/mdx/src/integration.ts`、`scripts/workspace-preview.tsx` 是候選整合點；文章標題／列表／TOC／metadata 與 React 元件 props 則可能不經同一條正文管線，必須各自盤點，不能加一個文字節點 visitor 就宣稱全站完成。
+MDN browser-compat-data 查閱結果：基本屬性自 Chrome 140、Firefox 145、Safari 18.4 支援，但預設值均註記為 `no-autospace`，不能因規範 initial value 為 normal 就依賴瀏覽器預設。細項 keyword 的支援也不同，所以先選 `normal`，不以 `auto`、`replace` 或完整 ideograph-* 組合為必要條件。這是查閱當時資料，實作前仍需重查。
 
-1. 先用 fixture 定義可轉換的可見文字，再決定 remark／rehype 與元件資料投影的位置；間距政策共用，解析與 DOM 邊界仍由各載體負責。
-2. 不使用整份 Markdown／MDX／HTML 的 regex 取代。pangu 官方也不建議把 Markdown 文件直接交給文字 spacing API；標記、程式碼與屬性可能被破壞。
-3. 一般段落、標題、清單、表格儲存格、註腳、連結標籤，以及已知元件的敘述文字可處理。金額、單位、標點、全形字與特殊符號先訂規則，不能順便改寫程式或資料。
-4. 程式碼區塊、行內 code 的內容、eix／ANSI／終端逐字輸出、Mermaid、TeX／MathML、script／style、JSX／ESM／expression、URL／email／檔案路徑、DOM id、href／src、schema 識別值及不支援 MDX 都必須保護。對行內 code，可在外側 prose 補空格，但 code 本身與複製結果不變。
-5. 必須處理 inline 元素兩側邊界，例如 `使用**React**開發`、`閱讀[MDX](url)文件`、`安裝` 後接 inline code 再接中文；不能只對各 text node 個別轉換，也不能跨段落／表格格子硬插空格。已有空格、換行、NBSP、全形空格與換行規則要明確處理。
-6. heading 的原始文字決定既有 slug／id；呈現標題與 TOC 標籤可以加空格，href／錨點不能改。先核對 heading IDs 外掛的先後次序，再測重複標題與 `page:ID#heading`。不藉這次排版重新產生 URL。
-7. X 卡、書籤、圖說、LinkButtons、Callout 等元件不一定在 AST 中展開；敘述 props 需白名單，外部逐字引文／識別文字要定義保留政策，動態 expression 不執行。預設不能遍歷所有 string props，避免改到網址或原始資料。
-8. 公開標題／列表／摘要／RSS／OG／JSON-LD／搜尋資料的顯示文字應一致；identifier、數值及 canonical 不變。只使用 active 公開快照，不產生新的發布內容或讀取私人工作區補資料。
-9. 轉換要可重複執行而不累積空格，也不能任意把半形標點改成全形。評估的 pangu 版本若帶額外標點、AI 或 browser 功能，必須確認能隔離；不下載模型、不呼叫 AI、不啟用 DOM 自動處理。
-10. SSR 與 hydration 必須使用同一份已排版資料。不能最後全域改 HTML、卻讓 React 用未排版 props 接管，重現 hydration mismatch。也不能因 client import 共用 helper，把 Node 的 pangu 引擎打進讀者端 bundle。
+以本機 Playwright 在獨立測試頁、停用頁面 JavaScript、32px Arial＋系統 CJK fallback 測得：
 
-## 編輯器與預覽
+| 引擎 | 無空格字串，no-autospace 寬度 | 同字串，normal 寬度 | 原文／selection | 結果 |
+| --- | --- | --- | --- | --- |
+| Chromium 147.0.7727.15 | 350.34px | 366.34px | 都是 `中文English中文123中文` | 無 JS 即產生間距 |
+| Firefox 148.0.2 | 350.38px | 366.38px | 同上 | 無 JS 即產生間距 |
 
-第一批優先保證正式靜態文章；私人預覽應共用呈現規則。Yoopta 輸入時不偷偷插字，不破壞中文 IME、游標位置、選取或 undo。可先評估 CSS text-autospace 作為非破壞式顯示增強，但須測試與實際空格、code 排除及字體 fallback 的互動；此做法與發布 HTML 真正插入空格是不同層次，文件應說明。
+- 跨 `<strong>` 的 `中文<strong>English</strong>中文`，normal 比 no-autospace 寬 8px，兩個引擎均可觀察到間距。
+- 已有實體空格的 `中文 English 中文 123 中文`，normal 與 no-autospace 寬度相同：Chromium 385.91px、Firefox 385.92px；這組樣本沒有疊加第二層間距。不能籠統宣稱「CSS＋空格一定雙倍」；但原有空格可能比原生間距更寬，因此也不承諾兩種來源外觀完全一樣。
+- Chromium 不接受本次測試的 `ideograph-alpha ideograph-numeric` 組合；Firefox 雖 CSS.supports 回 true，該組合在本次樣本沒有觀察到增距。CSS.supports 不能替代實際排版量測，`normal` 在兩者有實際效果。
+- 本機 Blog 的 `.prose` 在兩引擎實際 computed value 為 no-autospace，現有樣式也未設定此屬性。現在看到的字形空隙不能直接歸因為已啟用原生自動間距。
+- WebKit 執行檔未安裝，沒有完成本機 WebKit／真實 Safari／iOS 測試，不把官方相容資料當成本站已驗收。測試只檢查 textContent 與 selection string，沒有實際讀取系統剪貼簿；複製語意另依規範說明。
+- 本次量測只涵蓋代表樣本，並非已完成 code、MathML、IME、所有 MDX 元件或換行驗收。測試截圖與原始結果置於忽略的 agent-screenshots/autospace-*，未改寫使用者筆記。
 
-若未來需要「整理來源空格」，另做使用者明確觸發、有差異預覽與單次 undo 的格式化功能；不是這批自動回寫 MDX 的理由。
+## 下一步的實作方向（尚未執行）
 
-## 驗收樣本
+在 Blog 正文、標題及必要的閱讀元件定義靜態 CSS 政策，私人預覽與 Yoopta 以相同閱讀目標驗證。技術區域明確停用 autospace，至少涵蓋 pre／code、終端輸出、Mermaid、MathML 與編輯器 textarea／高亮 overlay，避免畫面和游標位置不一致。跨元素邊界是否增距也受 inline formatting context、邊框／padding 影響，要用真正元件測試，不能只測純 span。
 
-- 中英／數字緊貼、已正確空格、純中文、純英文、emoji、繁體罕用字與不同標點；重跑不增加間距。
-- 粗體／斜體／連結／註腳／行內 code 跨節點邊界；code、網址、TeX 與未知 MDX 逐字保留。
-- 標題與 TOC 顯示一致，既有 slug、heading ID、query/hash、引用與舊連結不變。
-- 圖說／元件文字、公開摘要／RSS／OG／JSON-LD／搜尋文字按既定政策一致。
-- 停用 JS 與 CSS 後讀取產出 HTML，正文確有 U+0020；複製 prose 有分隔，複製 code 不變。
-- Chromium／Firefox、390／1440px、深淺主題與 fallback 字體；必要時用可取得的 WebKit 補驗。頁面 hydration 無錯誤，不增加 spacing runtime／MutationObserver／模型下載／外部請求。
-- MDX、frontmatter、公開快照來源及附件雜湊不變，四篇草稿仍排除；沒有為此新增發布、改文章日期或部署。
+不修改原始 MDX、公開快照、程式碼、URL、metadata、slug、heading ID 或 TOC href。因文字未變，不需為 spacing 另做 metadata 轉換、全文搜尋索引重建、SSR props 改寫或 hydration 補丁；仍須驗證既有流程沒有受 CSS 影響。
+
+不相容瀏覽器可先退化為原本的可讀文字，不加入 runtime polyfill。只有確認需要支援特定舊閱讀器，或使用者明確要求複製／RSS／純文字匯出包含實體空格，才啟動有邊界的建置／匯出轉換；pangu 僅處理可見純文字，不能直接跑整份 Markdown／MDX。保留原空格也不代表要主動把所有文章重新整理一次。
+
+SEO／AEO 不在此新增「一定要有 U+0020」的驗收條件；目前研究沒有證據支持把這種格式化視為搜尋排名或 AI 引用的必要條件。
 
 ## 參考資料
 
-- [CSS Text 4：text-autospace](https://www.w3.org/TR/css-text-4/#text-autospace-property)：視覺間距與底層文字／複製語意的差別。
-- [OpenType GPOS](https://learn.microsoft.com/en-us/typography/opentype/spec/gpos)：字形定位能力，不是來源文字正規化。
-- [pangu.js 官方文件](https://github.com/vinta/pangu.js#nodejs)：Node 純文字使用方式，以及不直接處理 Markdown 的限制。查閱時 README 使用 spaceText；實作時須以選定 release 的 API、授權與測試為準，不沿用舊 API 假設。
+- [CSS Text 4：text-autospace](https://www.w3.org/TR/css-text-4/#text-autospace-property)：normal、中西文間距、已有空格、底層文字與複製語意。
+- [MDN 相容資料原始檔](https://github.com/mdn/browser-compat-data/blob/main/css/properties/text-autospace.json)：各瀏覽器版本、初始值差異與細項支援。
+- [OpenType GPOS](https://learn.microsoft.com/en-us/typography/opentype/spec/gpos)：字形定位能力。
+- [pangu.js 官方文件](https://github.com/vinta/pangu.js#nodejs)：若未來需要建置時實體空格，應遵守其不直接處理 Markdown 的限制。
