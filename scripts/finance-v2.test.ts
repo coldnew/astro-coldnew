@@ -306,3 +306,22 @@ it('keeps v1 content hashes valid for untouched transactions', async () => {
   expect(again.id).toBe(tx.id);
   expect(store.query(W).entries).toHaveLength(1);
 });
+
+it('categories used by transactions are created as rows', async () => {
+  const wallet = await newAccount('錢包');
+  spend(wallet.id, { category: '旅遊/住宿' });
+  spend(wallet.id, {
+    category: undefined,
+    amount: '30',
+    splits: [
+      { category: '飲食', amount: '10' },
+      { category: '旅遊/交通', amount: '20' },
+    ],
+  });
+  expect(
+    store
+      .overview(W)
+      .categories.map((c: { path: string }) => c.path)
+      .sort()
+  ).toEqual(['旅遊', '旅遊/交通', '旅遊/住宿', '飲食'].sort());
+});

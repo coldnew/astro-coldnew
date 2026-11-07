@@ -464,6 +464,39 @@ export async function createFinanceStore(root) {
       ...(splits ? { splits } : {}),
     };
   }
+  /** Categories a transaction uses exist as rows ("父/子" makes both). */
+  function ensureCategories(workspace, tx) {
+    if (tx.kind === 'transfer') return;
+    const paths = tx.splits
+      ? tx.splits.map((split) => split.category)
+      : [tx.category];
+    for (const path of paths) {
+      if (!path || path === '未分類') continue;
+      const [top, sub] = path.split('/');
+      if (!top || path.split('/').length > 2) continue;
+      const find = (name, parentId) =>
+        db
+          .prepare(
+            'SELECT * FROM categories WHERE workspace=? AND kind=? AND parentId IS ? AND name=?'
+          )
+          .get(workspace, tx.kind, parentId, name);
+      const add = (name, parentId) => {
+        const sort =
+          db
+            .prepare(
+              'SELECT MAX(sort) AS sort FROM categories WHERE workspace=? AND kind=?'
+            )
+            .get(workspace, tx.kind).sort ?? 0;
+        db.prepare(
+          "INSERT INTO categories(id,workspace,kind,name,parentId,icon,sort,archived) VALUES(?,?,?,?,?,'',?,0)"
+        ).run(randomUUID(), workspace, tx.kind, name, parentId, sort + 1);
+        return find(name, parentId);
+      };
+      const parent = find(top.trim(), null) ?? add(top.trim(), null);
+      if (sub?.trim() && !find(sub.trim(), parent.id))
+        add(sub.trim(), parent.id);
+    }
+  }
   /** Postings and split lines for a record, replacing any existing ones. */
   function writeLines(tx) {
     db.prepare('DELETE FROM splits WHERE transactionId=?').run(tx.id);
@@ -549,6 +582,7 @@ export async function createFinanceStore(root) {
         now
       );
       writeLines(tx);
+      ensureCategories(workspace, tx);
       return entry(workspace, id);
     });
   }
@@ -611,6 +645,7 @@ export async function createFinanceStore(root) {
         current.id
       );
       writeLines(tx);
+      ensureCategories(workspace, tx);
       rehash(current.id);
       return entry(workspace, current.id);
     });

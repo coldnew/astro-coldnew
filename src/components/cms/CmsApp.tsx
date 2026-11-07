@@ -59,6 +59,7 @@ import {
   clearEditorBlockSelection,
   handleEditorDelete,
 } from './editor-deletion';
+import { FINANCE_TABS, FinanceApp, type FinanceTab } from './FinanceApp';
 import { KnowledgeFinance } from './FinanceBlock';
 import { FindBar } from './FindBar';
 import {
@@ -200,6 +201,7 @@ import {
   Trash2,
   Type,
   Underline as UnderlineIcon,
+  Wallet,
   Workflow,
   X,
 } from 'lucide-react';
@@ -1357,6 +1359,11 @@ export function CmsApp() {
           openTasksRef.current('none');
         else if (!path && params.get('view') === 'trash')
           openTrashRef.current('none');
+        else if (!path && params.get('view') === 'finance')
+          openFinanceRef.current(
+            'none',
+            (params.get('tab') as FinanceTab | null) ?? undefined
+          );
         else if (!path && params.get('view') === 'chat' && params.get('chat'))
           openChatRef.current(params.get('chat') ?? '', 'none');
       })
@@ -1444,8 +1451,11 @@ export function CmsApp() {
     return () => media.removeEventListener('change', follow);
   }, [themePreference]);
   const [view, setView] = useState<
-    'notes' | 'library' | 'chat' | 'tasks' | 'trash'
+    'notes' | 'library' | 'chat' | 'tasks' | 'trash' | 'finance'
   >('notes');
+  const [financeTab, setFinanceTab] = useState<FinanceTab>('overview');
+  // Bumped by ⌘K「記一筆」to focus the finance quick entry.
+  const [financeEntry, setFinanceEntry] = useState(0);
   const [chatId, setChatId] = useState('');
   const [chatVersion, setChatVersion] = useState(0);
   const [captureOpen, setCaptureOpen] = useState(false);
@@ -1829,6 +1839,10 @@ export function CmsApp() {
       openTrashRef.current('none');
       return;
     }
+    if (target.view === 'finance') {
+      openFinanceRef.current('none', target.tab as FinanceTab | undefined);
+      return;
+    }
     if (target.view === 'chat' && target.chat) {
       openChatRef.current(target.chat, 'none');
       return;
@@ -1854,12 +1868,14 @@ export function CmsApp() {
     const params = new URLSearchParams(window.location.search);
     const view = params.get('path') ? '' : (params.get('view') ?? '');
     const chat = view === 'chat' ? (params.get('chat') ?? '') : '';
-    // Keep a full-page view (Library, chat) in the URL for the initial load.
+    const tab = view === 'finance' ? (params.get('tab') ?? '') : '';
+    // Keep a full-page view (Library, chat, finance tab) in the URL for the initial load.
     const entry: NotesEntry = {
       workspaceId: params.get('workspace') || initialWorkspace.current,
       path: params.get('path') ?? '',
       ...(view ? { view } : {}),
       ...(chat ? { chat } : {}),
+      ...(tab ? { tab } : {}),
     };
     displayedEntryRef.current = entry;
     if (!entry.path)
@@ -3099,6 +3115,26 @@ export function CmsApp() {
   };
   const openTrashRef = useRef(openTrash);
   openTrashRef.current = openTrash;
+  /** The workspace's finance app (accounts, transactions, categories). */
+  const openFinance = (how: 'push' | 'none' = 'push', tab?: FinanceTab) => {
+    if (savingRef.current || uploadingRef.current) return;
+    if (
+      how === 'push' &&
+      dirty &&
+      !window.confirm(
+        '尚有未儲存內容。草稿會保留在此裝置，之後開啟此頁可還原。確定開啟理財？'
+      )
+    )
+      return;
+    const next = tab && FINANCE_TABS.includes(tab) ? tab : 'overview';
+    switchWorkspace(workspaceId, { confirmed: true, history: 'none' });
+    setView('finance');
+    setFinanceTab(next);
+    writeEntry({ workspaceId, path: '', view: 'finance', tab: next }, how);
+    setSidebarOpen(false);
+  };
+  const openFinanceRef = useRef(openFinance);
+  openFinanceRef.current = openFinance;
   /** Pages trashed together with `page` (its sub-pages at the time). */
   const trashedWith = (page: PostSummary) =>
     allPosts.filter((item) => item.frontmatter?.deletedWith === page.id).length;
@@ -3305,6 +3341,21 @@ export function CmsApp() {
       keywords: ['inbox', 'capture', '收件匣'],
       shortcut: '⌥⌘N',
       run: () => setCaptureOpen(true),
+    },
+    {
+      id: 'finance-entry',
+      label: '記一筆（理財）',
+      keywords: ['finance', 'money', 'expense', '記帳', '支出', '收入', '花費'],
+      run: () => {
+        openFinance('push', 'overview');
+        setFinanceEntry((n) => n + 1);
+      },
+    },
+    {
+      id: 'finance',
+      label: '開啟理財',
+      keywords: ['finance', 'money', 'budget', '理財', '帳戶', '記帳'],
+      run: () => openFinance(),
     },
     {
       id: 'chat',
@@ -4797,6 +4848,14 @@ export function CmsApp() {
           <button
             className="cms-home-nav"
             type="button"
+            aria-current={view === 'finance' ? 'page' : undefined}
+            onClick={() => openFinance()}
+          >
+            <Wallet size={16} aria-hidden="true" /> 理財
+          </button>
+          <button
+            className="cms-home-nav"
+            type="button"
             onClick={() => void newChat()}
           >
             <MessageSquarePlus size={16} aria-hidden="true" /> 新對話
@@ -5070,10 +5129,12 @@ export function CmsApp() {
                   ? '待辦'
                   : view === 'trash'
                     ? '垃圾桶'
-                    : view === 'chat'
-                      ? chats.find((chat) => chat.id === chatId)?.title ||
-                        'AI 對話'
-                      : '首頁')}
+                    : view === 'finance'
+                      ? '理財'
+                      : view === 'chat'
+                        ? chats.find((chat) => chat.id === chatId)?.title ||
+                          'AI 對話'
+                        : '首頁')}
           </span>
           {activeRef.current && (
             <DocumentOutline
@@ -5295,6 +5356,22 @@ export function CmsApp() {
             onDeleteChat={(id) => void deleteChat(id)}
             initialTab={libraryTab}
             {...libraryActions}
+          />
+        )}
+        {view === 'finance' && !activeRef.current && !selectedPath && (
+          <FinanceApp
+            workspaceId={workspaceId}
+            workspaceName={currentWorkspace?.name ?? workspaceId}
+            tab={financeTab}
+            focusEntry={financeEntry}
+            onTab={(tab) => {
+              setFinanceTab(tab);
+              writeEntry(
+                { workspaceId, path: '', view: 'finance', tab },
+                'replace'
+              );
+            }}
+            onOpenPage={(path) => void selectPost(path)}
           />
         )}
         {view === 'trash' && !activeRef.current && !selectedPath && (

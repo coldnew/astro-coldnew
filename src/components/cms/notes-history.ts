@@ -8,6 +8,8 @@ export type NotesEntry = {
   view?: string;
   /** The open chat when view is `chat`. */
   chat?: string;
+  /** The open tab when view is `finance`. */
+  tab?: string;
 };
 
 export type NotesHistoryState = NotesEntry & {
@@ -16,12 +18,13 @@ export type NotesHistoryState = NotesEntry & {
   scrollY?: number;
 };
 
-export function notesUrl({ workspaceId, path, view, chat }: NotesEntry) {
+export function notesUrl({ workspaceId, path, view, chat, tab }: NotesEntry) {
   const params = new URLSearchParams({ workspace: workspaceId });
   if (path) params.set('path', path);
   else if (view) {
     params.set('view', view);
     if (view === 'chat' && chat) params.set('chat', chat);
+    if (view === 'finance' && tab) params.set('tab', tab);
   }
   return `/app?${params.toString().replaceAll('+', '%20')}`;
 }
@@ -51,13 +54,20 @@ export function readNotesEntry(
   const path = params.get('path') ?? '';
   const view = path ? '' : (params.get('view') ?? '');
   const chat = view === 'chat' ? (params.get('chat') ?? '') : '';
+  const tab = view === 'finance' ? (params.get('tab') ?? '') : '';
   const workspaceId =
     params.get('workspace') ||
     (saved.path === path ? saved.workspaceId : undefined) ||
     fallbackWorkspace;
   const sameEntry = saved.path === path && saved.workspaceId === workspaceId;
   return notesState(
-    { workspaceId, path, ...(view ? { view } : {}), ...(chat ? { chat } : {}) },
+    {
+      workspaceId,
+      path,
+      ...(view ? { view } : {}),
+      ...(chat ? { chat } : {}),
+      ...(tab ? { tab } : {}),
+    },
     sameEntry
       ? {
           mode:
@@ -75,7 +85,8 @@ export function sameNotesEntry(a: NotesEntry, b: NotesEntry) {
     a.workspaceId === b.workspaceId &&
     a.path === b.path &&
     (a.view ?? '') === (b.view ?? '') &&
-    (a.chat ?? '') === (b.chat ?? '')
+    (a.chat ?? '') === (b.chat ?? '') &&
+    (a.tab ?? '') === (b.tab ?? '')
   );
 }
 
