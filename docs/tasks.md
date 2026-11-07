@@ -837,4 +837,6 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] D1 核對舊站 HTML 發表／更新 metadata 與主題日期欄位，保留來源證據，不能只比對原始檔。
 - [x] D2 恢復舊站實際更新日期，固定台北時區 YYYY-MM-DD，保留真實發表日期與正文，避免遷移腳本覆蓋還原資料。
-- [ ] D3 全篇核對日期、跨時區測試、重建並驗證 4325 預覽，逐步提交。
+- [x] D3 全篇核對日期、跨時區測試、重建並驗證 4325 預覽，逐步提交。
+
+- D1–D3: Audited all 114 original published HTML pages. Creation timestamps already matched; restored 32 missing Hexo-generated modified timestamps from article:modified_time, preserving the actual creation dates and note bodies. Legacy HTML metadata and hashes are recorded in docs/migrations/legacy-published-dates.json; repair plan in blog-date-repair.json. Dates now display YYYY-MM-DD in Asia/Taipei, and archive years use the same timezone. 330 tests, cross-host timezone tests, Astro check, lint, all 145 rendered publication dates, all 114 legacy visible modified dates, Chromium/Firefox RWD and verify:release passed. Re-publication is idempotent. Preview on 4325 shows the repaired dates; no GitHub Pages deployment.
