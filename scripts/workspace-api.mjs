@@ -3,6 +3,7 @@ import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { articleSummaryDetails } from '../src/lib/article-content.ts';
+import { summaryFreshness } from '../src/lib/page-notes.mjs';
 import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
 import { generatePageSummary } from './ai-summary.mjs';
@@ -788,6 +789,21 @@ export function createWorkspaceApi({
           throw new ContentError(
             'Move this page to the Blog workspace before publishing'
           );
+        if (
+          !url.pathname.endsWith('/unpublish') &&
+          typeof page.frontmatter.aiSummary === 'string' &&
+          page.frontmatter.aiSummary.trim() &&
+          summaryFreshness(
+            page.markdown,
+            page.frontmatter.aiSummary,
+            page.frontmatter.aiSummarySource
+          ) !== 'current'
+        ) {
+          throw new ContentError(
+            '摘要來源未知或正文已變更，請先檢查並確認沿用摘要。',
+            409
+          );
+        }
         const result = url.pathname.endsWith('/unpublish')
           ? await publications.withdraw(page.id, payload.publicationRevision)
           : await publications.publish(

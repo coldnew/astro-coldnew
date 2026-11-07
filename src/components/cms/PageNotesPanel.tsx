@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { summaryFreshness } from '../../lib/page-notes.mjs';
 import { uniqueId } from './browser-utils';
 import { AiRequestError, aiRequest } from './ServerSettings';
 
@@ -10,8 +11,9 @@ type Props = {
   disabled: boolean;
   annotations: unknown[];
   aiSummary: string;
+  summarySource?: unknown;
   onAnnotationsChange: (value: unknown[]) => void;
-  onSummaryChange: (value: string) => void;
+  onSummaryChange: (value: string, kind?: string) => void;
   onOpenSettings: () => void;
 };
 export function PageNotesPanel(props: Props) {
@@ -97,6 +99,23 @@ export function PageNotesPanel(props: Props) {
         >
           新增批注
         </button>
+        {props.aiSummary.trim() && (
+          <p role="status">
+            {summaryFreshness(
+              props.markdown,
+              props.aiSummary,
+              props.summarySource
+            ) === 'current'
+              ? '摘要已對照目前正文'
+              : summaryFreshness(
+                    props.markdown,
+                    props.aiSummary,
+                    props.summarySource
+                  ) === 'stale'
+                ? '正文已變更，摘要可能過期，發布前請檢查。'
+                : '摘要來源未知，發布前請檢查。'}
+          </p>
+        )}
         <label>
           AI 摘要
           <textarea
@@ -212,7 +231,7 @@ export function PageNotesPanel(props: Props) {
             <button
               type="button"
               onClick={() => {
-                props.onSummaryChange(draft.trim());
+                props.onSummaryChange(draft.trim(), 'ai');
                 setDraft('');
               }}
             >

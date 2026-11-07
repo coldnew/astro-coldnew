@@ -22,6 +22,7 @@ import {
 } from '../../lib/emoji-search';
 import { excerptBoundary } from '../../lib/excerpt-boundary';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
+import { summaryFreshness, summaryProvenance } from '../../lib/page-notes.mjs';
 import {
   instantiateTemplate,
   TEMPLATE_VALUES,
@@ -296,6 +297,7 @@ type YooptaSlashState = {
 type FormState = {
   annotations?: unknown[];
   aiSummary?: string;
+  aiSummarySource?: unknown;
   workspaceId: string;
   title: string;
   description: string;
@@ -703,6 +705,7 @@ function getFormState(post: PostDetail): FormState {
     dailyTemplate: data.dailyTemplate === true,
     annotations: Array.isArray(data.annotations) ? data.annotations : undefined,
     aiSummary: typeof data.aiSummary === 'string' ? data.aiSummary : undefined,
+    aiSummarySource: data.aiSummarySource,
   };
 }
 
@@ -721,6 +724,8 @@ function buildFrontmatter(form: FormState) {
 
   if (form.annotations !== undefined)
     data.annotations = form.annotations.length ? form.annotations : null;
+  if (form.aiSummarySource !== undefined)
+    data.aiSummarySource = form.aiSummarySource;
   if (form.aiSummary !== undefined)
     data.aiSummary = form.aiSummary.trim() || null;
   if (form.updatedDate) data.updatedDate = form.updatedDate;
@@ -5993,8 +5998,18 @@ export function CmsApp() {
               disabled={Boolean(form.locked || selectedPost?.deletedAt)}
               annotations={form.annotations ?? []}
               aiSummary={form.aiSummary ?? ''}
+              summarySource={form.aiSummarySource}
               onAnnotationsChange={(value) => updateForm('annotations', value)}
-              onSummaryChange={(value) => updateForm('aiSummary', value)}
+              onSummaryChange={(value, kind = 'manual') => {
+                setForm((current) => ({
+                  ...current,
+                  aiSummary: value,
+                  aiSummarySource: value.trim()
+                    ? summaryProvenance(markdown, value, kind)
+                    : null,
+                }));
+                setDirty(true);
+              }}
               onOpenSettings={() => setServerSettingsOpen(true)}
             />
             {selectedPath && (publishingEnabled || selectedPost?.published) && (
@@ -6004,6 +6019,20 @@ export function CmsApp() {
                 revision={revisionRef.current || ''}
                 title={form.title}
                 description={form.description}
+                summaryReviewRequired={
+                  Boolean(form.aiSummary?.trim()) &&
+                  summaryFreshness(
+                    markdown,
+                    form.aiSummary ?? '',
+                    form.aiSummarySource
+                  ) !== 'current'
+                }
+                onReviewSummary={() =>
+                  updateForm(
+                    'aiSummarySource',
+                    summaryProvenance(markdown, form.aiSummary ?? '')
+                  )
+                }
                 canPublish={publishingEnabled}
                 blocked={
                   dirty ||

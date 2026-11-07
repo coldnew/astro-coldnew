@@ -3,7 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vitest';
 import { ExportedAnnotations } from '../src/components/ExportedAnnotations';
 import { articleSummary } from '../src/lib/article-content';
-import { publicAnnotations } from '../src/lib/page-notes.mjs';
+import {
+  publicAnnotations,
+  summaryFreshness,
+  summaryProvenance,
+} from '../src/lib/page-notes.mjs';
 import { generatePageSummary } from './ai-summary.mjs';
 import { projectMetadata } from './publication-store.mjs';
 
@@ -96,4 +100,18 @@ test('public annotations render as escaped text without executing MDX or HTML', 
   expect(html).toContain('&lt;script&gt;text&lt;/script&gt;');
   expect(html).not.toContain('<script>');
   expect(html).not.toContain('SECRET');
+});
+
+test('summary freshness tracks body and accepted text, not private annotations', () => {
+  const source = summaryProvenance('body', 'summary');
+  expect(summaryFreshness('body', 'summary', source)).toBe('current');
+  expect(summaryFreshness('edited', 'summary', source)).toBe('stale');
+  expect(summaryFreshness('body', 'manual edit', source)).toBe('unknown');
+  expect(summaryFreshness('body', 'summary', undefined)).toBe('unknown');
+  expect(summaryFreshness('body', '', source)).toBe('empty');
+  const metadata = projectMetadata({
+    ...page,
+    frontmatter: { ...page.frontmatter, aiSummarySource: source },
+  });
+  expect(metadata).not.toHaveProperty('aiSummarySource');
 });

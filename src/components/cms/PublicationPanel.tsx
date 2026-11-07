@@ -27,6 +27,8 @@ type Props = {
   description: string;
   blocked: boolean;
   canPublish?: boolean;
+  summaryReviewRequired?: boolean;
+  onReviewSummary?: () => void;
   onChanged: () => Promise<void>;
 };
 export function PublicationPanel({
@@ -36,6 +38,8 @@ export function PublicationPanel({
   description,
   blocked,
   canPublish = true,
+  summaryReviewRequired = false,
+  onReviewSummary,
   onChanged,
 }: Props) {
   const [state, setState] = useState<State>({
@@ -217,6 +221,16 @@ export function PublicationPanel({
           <p role="status">{previewError || '讀取摘要預覽中…'}</p>
         )}
       </section>
+      {summaryReviewRequired && (
+        <section aria-label="檢查摘要來源">
+          <p>
+            摘要來源未知或正文已變更。請檢查並確認沿用，或到摘要區重新產生。
+          </p>
+          <button type="button" disabled={blocked} onClick={onReviewSummary}>
+            已檢查，沿用這份摘要
+          </button>
+        </section>
+      )}
       {state.publication && (
         <p>
           目前版本：<code>{state.publication.snapshot.slice(0, 10)}</code> ·{' '}
@@ -294,7 +308,7 @@ export function PublicationPanel({
           {canPublish && (
             <button
               type="button"
-              disabled={blocked}
+              disabled={blocked || summaryReviewRequired}
               onClick={() => act('publish')}
             >
               {state.publication ? '更新 Blog 發布版本' : '建立 Blog 發布版本'}
