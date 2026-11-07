@@ -1,0 +1,49 @@
+import { safeMdx } from './chat-agent.mjs';
+import { ContentError } from './content-errors.mjs';
+
+const pad = (value) => String(value).padStart(2, '0');
+const stamp = (date) =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+
+/**
+ * Quick capture: text is appended to the workspace's 「收件匣」 page
+ * (frontmatter `inbox: true`) under a time heading. Appends are serialized
+ * and retried once if the page changed on disk meanwhile.
+ */
+export function createInbox({ store, save, now = () => new Date() }) {
+  let queue = Promise.resolve();
+  function add(workspaceId, text) {
+    const body = safeMdx(String(text ?? '').slice(0, 20000));
+    if (!body) return Promise.reject(new ContentError('沒有內容', 400));
+    const run = queue.then(() => append(workspaceId, body));
+    queue = run.catch(() => {});
+    return run;
+  }
+  async function append(workspaceId, body, retry = true) {
+    const inbox = (await store.list()).find(
+      (page) =>
+        !page.deletedAt &&
+        page.workspaceId === workspaceId &&
+        page.frontmatter.inbox === true
+    );
+    const entry = `### ${stamp(now())}\n\n${body}\n`;
+    if (!inbox)
+      return save({
+        frontmatter: { title: '收件匣', workspaceId, inbox: true, icon: '📥' },
+        markdown: entry,
+      });
+    try {
+      return await save({
+        path: inbox.path,
+        revision: inbox.revision,
+        frontmatter: {},
+        markdown: `${inbox.markdown.trimEnd()}${inbox.markdown.trim() ? '\n\n' : ''}${entry}`,
+      });
+    } catch (error) {
+      if (retry && error?.status === 409)
+        return append(workspaceId, body, false);
+      throw error;
+    }
+  }
+  return { add };
+}

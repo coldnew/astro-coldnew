@@ -1,6 +1,6 @@
 import { useYooptaEditor } from '@yoopta/editor';
 import { DragHandle, FloatingBlockActions, SelectionBox } from '@yoopta/ui';
-import { Copy, GripVertical, Plus, Trash2, X } from 'lucide-react';
+import { Copy, FilePlus, GripVertical, Plus, Trash2, X } from 'lucide-react';
 import { type MouseEvent, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Editor } from 'slate';
@@ -27,11 +27,14 @@ export type BlockMenuRequest = { blockId: string; x: number; y: number };
 export function BlockDeletionControls({
   onAddBelow,
   getSource,
+  onMoveToPage,
 }: {
   /** Inserts a block after `blockId` and starts the slash menu there. */
   onAddBelow: (blockId: string) => void;
   /** MDX of the given blocks, in document order. */
   getSource?: (ids: string[]) => string;
+  /** Moves the blocks into a new child page, leaving a link behind. */
+  onMoveToPage?: (ids: string[]) => Promise<void>;
 }) {
   const editor = useYooptaEditor();
   const [selectionRoot, setSelectionRoot] = useState<HTMLElement | null>(null);
@@ -192,6 +195,19 @@ export function BlockDeletionControls({
               >
                 <Copy size={15} />
                 複製為 MDX
+              </button>
+            )}
+            {onMoveToPage && (
+              <button
+                type="button"
+                onClick={() => {
+                  const ids = selected;
+                  setHeld(null);
+                  void onMoveToPage(ids);
+                }}
+              >
+                <FilePlus size={15} />
+                移成新頁面
               </button>
             )}
             <select

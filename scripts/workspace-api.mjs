@@ -9,6 +9,7 @@ import { createChatStore } from './chat-store.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createDailyNotes } from './daily-notes.mjs';
 import { createFinanceApi } from './finance-api.mjs';
+import { createInbox } from './inbox.mjs';
 import { retitleLinks } from './link-titles.mjs';
 import { createNoteHistory } from './note-history.mjs';
 import {
@@ -213,6 +214,7 @@ export function createWorkspaceApi({
     pages: path.basename(BLOG_DIR),
   });
   const streams = new Set();
+  const inbox = createInbox({ store, save: (payload) => savePost(payload) });
   const daily = createDailyNotes({
     store,
     save: (payload) => savePost(payload),
@@ -695,6 +697,14 @@ export function createWorkspaceApi({
           clearInterval(ping);
           unsubscribe();
           streams.delete(res);
+        });
+        return;
+      }
+      if (url.pathname === '/api/cms/inbox' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        await workspaces.require(payload.workspaceId);
+        sendJson(res, 200, {
+          post: await inbox.add(payload.workspaceId, payload.text),
         });
         return;
       }

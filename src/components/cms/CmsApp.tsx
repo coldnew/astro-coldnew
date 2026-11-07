@@ -109,6 +109,7 @@ import {
 } from './page-context';
 import { findLinkTrigger, opensLinkTrigger } from './page-link-trigger';
 import { normalizePasted, pasteKind } from './paste-markdown';
+import { QuickCapture } from './QuickCapture';
 import { QuickSwitcher } from './QuickSwitcher';
 import { breadcrumb, searchPages } from './quick-search';
 import { ServerSettings } from './ServerSettings';
@@ -152,6 +153,7 @@ import {
   History,
   Home,
   ImageIcon,
+  Inbox as InboxIcon,
   Italic as ItalicIcon,
   Library as LibraryIcon,
   Link2,
@@ -1305,6 +1307,7 @@ export function CmsApp() {
   const [view, setView] = useState<'notes' | 'library' | 'chat'>('notes');
   const [chatId, setChatId] = useState('');
   const [chatVersion, setChatVersion] = useState(0);
+  const [captureOpen, setCaptureOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(() =>
     dayString(new Date()).slice(0, 7)
   );
@@ -1371,6 +1374,18 @@ export function CmsApp() {
     () => {}
   );
   findShortcutRef.current = (event) => {
+    // ⌥⌘N (Ctrl+Alt+N): quick capture. ⌘⇧N belongs to the browser.
+    if (
+      (event.metaKey || event.ctrlKey) &&
+      event.altKey &&
+      !event.shiftKey &&
+      event.code === 'KeyN'
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      setCaptureOpen(true);
+      return;
+    }
     if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
     const key = event.key.toLowerCase();
     // ⌘⇧D: today's daily note.
@@ -2680,6 +2695,76 @@ export function CmsApp() {
       loadIntoEditor(body, selectedPath);
       setDirty(true);
       setStatus(`已套用範本「${template.title}」`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  /** MDX of some blocks, in document order. */
+  const blocksSource = (ids: string[]) => {
+    const value = editor.getEditorValue();
+    if (!mdxSession.current) return '';
+    const blocks = Object.fromEntries(
+      ids.flatMap((id) => (value[id] ? [[id, value[id]]] : []))
+    );
+    return saveMdx(blocks, mdxSession.current, (subset) =>
+      yooptaMarkdown.serialize(editor, subset)
+    ).trim();
+  };
+  /**
+   * Like Notion's "Turn into page": the blocks become a new child page and
+   * a link to it takes their place. Nothing is removed until the page is saved.
+   */
+  const moveBlocksToPage = async (ids: string[]) => {
+    const value = editor.getEditorValue();
+    const blocks = ids
+      .map((id) => value[id])
+      .filter(Boolean)
+      .sort((a, b) => a.meta.order - b.meta.order);
+    if (!blocks.length) return;
+    const markdown = blocksSource(blocks.map((block) => block.id));
+    const firstLine =
+      document
+        .querySelector(`[data-yoopta-block-id="${blocks[0].id}"]`)
+        ?.textContent?.trim()
+        .split('\n')[0]
+        ?.slice(0, 60) || '新頁面';
+    try {
+      const { post } = await fetchJson<{ post: PostDetail }>(
+        '/api/workspace/page',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            frontmatter: {
+              title: firstLine,
+              workspaceId,
+              ...(selectedPost ? { parentId: selectedPost.id } : {}),
+            },
+            markdown: `${markdown}\n`,
+          }),
+        }
+      );
+      const at = blocks[0].meta.order;
+      // One step: the blocks go and the link takes their place.
+      editor.batchOperations(() => {
+        for (const block of [...blocks].reverse())
+          editor.deleteBlock({ blockId: block.id, focus: false });
+        editor.insertBlock('Paragraph', {
+          at,
+          focus: false,
+          elements: editor.y('paragraph', {
+            children: [
+              editor.y.inline('link', {
+                props: { url: `page:${post.id}` },
+                children: [editor.y.text(post.frontmatter.title as string)],
+              }),
+            ],
+          }),
+        });
+      });
+      editor.setPath({ current: null, selected: null });
+      await loadPosts();
+      setStatus(`已移到新頁面「${post.frontmatter.title}」`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -4057,6 +4142,14 @@ export function CmsApp() {
           >
             <CalendarDays size={16} aria-hidden="true" /> 今天
           </button>
+          <button
+            className="cms-home-nav"
+            type="button"
+            title="快速記錄到收件匣（⌥⌘N）"
+            onClick={() => setCaptureOpen(true)}
+          >
+            <InboxIcon size={16} aria-hidden="true" /> 快速記錄
+          </button>
           {showInSidebar('calendar') && (
             <MiniCalendar
               month={calendarMonth}
@@ -4178,6 +4271,20 @@ export function CmsApp() {
       </aside>
 
       <main className="cms-main">
+        {captureOpen && (
+          <QuickCapture
+            onClose={() => setCaptureOpen(false)}
+            onSave={async (text) => {
+              await fetchJson('/api/workspace/inbox', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ workspaceId, text }),
+              });
+              await loadPosts();
+              setStatus('已加入收件匣');
+            }}
+          />
+        )}
         {serverSettingsOpen && (
           <ServerSettings onClose={() => setServerSettingsOpen(false)} />
         )}
@@ -5539,21 +5646,8 @@ export function CmsApp() {
                           </FloatingToolbar>
                           <BlockDeletionControls
                             onAddBelow={addBlockBelow}
-                            getSource={(ids) => {
-                              const value = editor.getEditorValue();
-                              if (!mdxSession.current) return '';
-                              const blocks = Object.fromEntries(
-                                ids.flatMap((id) =>
-                                  value[id] ? [[id, value[id]]] : []
-                                )
-                              );
-                              return saveMdx(
-                                blocks,
-                                mdxSession.current,
-                                (subset) =>
-                                  yooptaMarkdown.serialize(editor, subset)
-                              ).trim();
-                            }}
+                            getSource={blocksSource}
+                            onMoveToPage={moveBlocksToPage}
                           />
                         </YooptaEditor>
                       </BlockDndContext>
