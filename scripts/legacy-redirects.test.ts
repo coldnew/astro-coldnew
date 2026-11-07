@@ -112,7 +112,7 @@ describe('exact legacy URLs', () => {
 describe('blog taxonomy', () => {
   it('normalizes and deduplicates terms, handles absent categories and special characters', () => {
     expect(taxonomyTerms([' linux ', 'linux', ''])).toEqual(['linux']);
-    expect(categoryTerms(undefined)).toEqual(['未分類']);
+    expect(categoryTerms(undefined)).toEqual([]);
     expect(categoryTerms(['硬體', 'Linux'])).toEqual(['硬體', 'Linux']);
     expect(taxonomyPath('tags', 'c/c++')).toBe('/tags/c/c++/');
     expect(taxonomyPath('categories', '研究/筆記')).toBe(

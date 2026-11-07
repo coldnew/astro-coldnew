@@ -12,8 +12,7 @@ export function taxonomyTerms(value) {
 }
 /** @param {string | string[] | null | undefined} value */
 export function categoryTerms(value) {
-  const terms = taxonomyTerms(value);
-  return terms.length ? terms : ['未分類'];
+  return taxonomyTerms(value);
 }
 /** @param {'tags' | 'categories'} kind @param {string} name */
 export function taxonomyPath(kind, name) {

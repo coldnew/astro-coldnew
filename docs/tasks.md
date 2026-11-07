@@ -940,3 +940,8 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] DEP1 乾淨 worktree 建置、完整 verify:release 與 COSCUP／eix 回歸。
 - [x] DEP2 推送 coldnew/coldnew.github.io master（40aca2e2），Pages workflow success。
 - [x] DEP3 線上核對 source 0a617066、141 篇公開快照、按鈕 RWD／外觀／eix、四篇草稿 404；同步本機預覽。詳見 docs/deployments/2026-11-07-talk-theme.md。
+
+## 省略沒有分類的文章標籤
+
+- [x] CAT1 移除自動補入的未分類項目，無分類時省略文章分類欄位，列表／導覽／分類統計使用相同規則；既有系列分類繼承保留。
+- [x] CAT2 舊未分類／uncategorized 分類網址轉到分類總覽，保留 query/hash。10 個相關測試與 Chromium 實際文章／分類頁／舊網址驗證通過；本地預覽更新，未重新部署 GitHub。

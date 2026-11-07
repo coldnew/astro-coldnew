@@ -111,6 +111,16 @@ export function planLegacyRedirects(publications, config = legacyConfig) {
       'category'
     );
   }
+  // Retired fallback category URLs remain usable without a visible fake category.
+  if (publications.length && !categories.has('未分類')) {
+    add('/categories/未分類/', '/categories/', 'category');
+    if (config.defaultCategory)
+      add(
+        `/categories/${legacySlug(config.defaultCategory)}/`,
+        '/categories/',
+        'category'
+      );
+  }
   return { redirects: [...redirects.values()], ambiguities };
 }
 const escapeHtml = (value) =>

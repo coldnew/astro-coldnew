@@ -73,7 +73,7 @@ const categories = articleCategories(Astro.props);
             (更新於 <FormattedDate date={updatedDate} />)
           </span>
         )}
-        <span>分類：{categories.map((name, index) => <Fragment>{index > 0 && '、'}<a href={taxonomyPath('categories', name)} class="text-fd-primary hover:underline">{name}</a></Fragment>)}</span>
+        {categories.length > 0 && <span>分類：{categories.map((name, index) => <Fragment>{index > 0 && '、'}<a href={taxonomyPath('categories', name)} class="text-fd-primary hover:underline">{name}</a></Fragment>)}</span>}
       </div>
       {tags && tags.length > 0 && (
         <div class="mb-8 flex flex-wrap gap-2">
