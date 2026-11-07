@@ -1,4 +1,6 @@
+import { parseCsv, toCsv, unguard } from '../src/lib/csv.ts';
 import {
+  applyView,
   coerce,
   defaultSchema,
   PROPERTY_TYPES,
@@ -67,12 +69,38 @@ function checkFormula(expression) {
   return text;
 }
 
+/** Imported CSV cells: Notion-style Yes/No checkboxes, guarded formulas. */
+const TRUE = /^(true|yes|y|1|✓|✔|v|x|是)$/i;
+const FALSE = /^(false|no|n|0|否)?$/i;
+const NUMBER = /^-?\d+(\.\d+)?$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_IMPORT_ROWS = 10000;
+
+/** A property type for a new column, from its non-empty values. */
+function inferType(values) {
+  const filled = values.filter(Boolean);
+  if (!filled.length) return 'text';
+  if (filled.every((value) => NUMBER.test(value))) return 'number';
+  if (filled.every((value) => DAY.test(value))) return 'date';
+  if (values.every((value) => TRUE.test(value) || FALSE.test(value)))
+    return 'checkbox';
+  return 'text';
+}
+
 /**
  * Database pages and their rows. Every write goes through `save` (revision
  * checked, checkpointed); schema changes for one database are serialized,
  * and renames/deletes rewrite each row's `properties` in turn.
  */
-export function createDatabases({ store, save }) {
+export function createDatabases({
+  store,
+  save,
+  saveMany = async (payloads) => {
+    const saved = [];
+    for (const payload of payloads) saved.push(await save(payload));
+    return saved;
+  },
+}) {
   const queues = new Map();
   const serial = (id, fn) => {
     const run = (queues.get(id) ?? Promise.resolve()).then(fn);
@@ -471,5 +499,160 @@ export function createDatabases({ store, save }) {
       throw new ContentError('不支援的動作', 400);
     });
   }
-  return { get, create, addRow, setCell, changeSchema };
+  /** The rows of a view (or every row) as CSV; relations by title. */
+  async function exportCsv(id, viewName) {
+    const data = await get(id);
+    const view = data.schema.views.find((item) => item.name === viewName);
+    const rows = view ? applyView(data.rows, view, data.schema) : data.rows;
+    const properties = data.schema.properties.filter(
+      (property) => !view?.hidden?.includes(property.name)
+    );
+    const titles = new Map(
+      Object.values(data.related)
+        .flat()
+        .map((row) => [row.id, row.title])
+    );
+    const text = (property, value) => {
+      if (value === null || value === undefined) return '';
+      if (property.type === 'checkbox') return value ? 'Yes' : 'No';
+      if (property.type === 'relation' && Array.isArray(value))
+        return value.map((linked) => titles.get(linked) ?? linked).join(', ');
+      if (typeof value === 'number') return value;
+      return Array.isArray(value) ? value.join(', ') : String(value);
+    };
+    return {
+      title: data.database.title,
+      csv: toCsv(
+        [TITLE, ...properties.map((property) => property.name)],
+        rows.map((row) => [
+          row.title,
+          ...properties.map((property) =>
+            text(property, row.values[property.name])
+          ),
+        ])
+      ),
+    };
+  }
+  /**
+   * New rows from CSV. The title column is 名稱/Name/Title (else the first);
+   * other columns match properties by name, and unknown ones become new
+   * properties with a type inferred from their values. Computed columns are
+   * skipped. Relations match related rows by title.
+   */
+  function importCsv(id, csv) {
+    return serial(id, async () => {
+      const { page, schema } = await load(id);
+      const [header = [], ...records] = parseCsv(String(csv ?? ''));
+      const names = header.map((name) => name.trim());
+      if (!names.some(Boolean)) throw new ContentError('CSV 沒有標題列', 400);
+      if (records.length > MAX_IMPORT_ROWS)
+        throw new ContentError(
+          `一次最多匯入 ${MAX_IMPORT_ROWS} 列（這個檔案有 ${records.length} 列）`,
+          400
+        );
+      let titleAt = names.findIndex((name) =>
+        [TITLE, 'name', 'title'].includes(name.toLowerCase())
+      );
+      if (titleAt < 0) titleAt = 0;
+      const created = [];
+      const skipped = [];
+      const columns = [];
+      names.forEach((name, at) => {
+        if (at === titleAt || !name) return;
+        let property = schema.properties.find((item) => item.name === name);
+        if (property?.type === 'rollup' || property?.type === 'formula') {
+          skipped.push(name);
+          return;
+        }
+        if (columns.some((column) => column.property.name === name)) return;
+        if (!property) {
+          property = {
+            name,
+            type: inferType(records.map((record) => (record[at] ?? '').trim())),
+          };
+          schema.properties.push(property);
+          created.push(name);
+        }
+        columns.push({ at, property });
+      });
+      const related = {};
+      for (const { property } of columns)
+        if (property.type === 'relation' && !related[property.database])
+          related[property.database] = await relatedRows(property.database);
+      const value = (property, raw) => {
+        const cell = unguard(raw.trim());
+        if (property.type === 'checkbox') return TRUE.test(cell);
+        if (property.type !== 'relation') return coerce(property, cell);
+        const targets = related[property.database] ?? [];
+        const linked = cell
+          .split(',')
+          .map((item) => item.trim())
+          .map(
+            (item) =>
+              targets.find((row) => row.title === item || row.id === item)?.id
+          )
+          .filter(Boolean);
+        return linked.length ? [...new Set(linked)] : null;
+      };
+      const payloads = records.map((record) => {
+        const properties = {};
+        for (const { at, property } of columns) {
+          const coerced = value(property, record[at] ?? '');
+          if (coerced === null || coerced === false) continue;
+          properties[property.name] = coerced;
+          if (CHOICE_TYPES.has(property.type))
+            for (const option of Array.isArray(coerced) ? coerced : [coerced])
+              if (!property.options?.includes(option))
+                property.options = [...(property.options ?? []), option];
+        }
+        return {
+          frontmatter: {
+            title: unguard((record[titleAt] ?? '').trim()) || '未命名',
+            workspaceId: page.workspaceId,
+            parentId: page.id,
+            ...(Object.keys(properties).length ? { properties } : {}),
+          },
+          markdown: '',
+        };
+      });
+      const rows = payloads.length ? await saveMany(payloads) : [];
+      const reverse = new Map();
+      rows.forEach((row, index) => {
+        const properties = payloads[index].frontmatter.properties ?? {};
+        for (const { property } of columns)
+          if (property.type === 'relation' && property.reverse)
+            for (const target of properties[property.name] ?? []) {
+              const key = `${property.reverse}\n${target}`;
+              reverse.set(key, [...(reverse.get(key) ?? []), row.id]);
+            }
+      });
+      if (created.length || columns.some(({ property }) => property.options))
+        await writeSchema(page, schema);
+      for (const [key, rowIds] of reverse) {
+        const [name, targetId] = key.split('\n');
+        const target = (await store.list()).find(
+          (item) => item.id === targetId
+        );
+        if (!target) continue;
+        const properties = { ...(target.frontmatter.properties ?? {}) };
+        const list = Array.isArray(properties[name]) ? properties[name] : [];
+        properties[name] = [...new Set([...list, ...rowIds])];
+        await save({
+          path: target.path,
+          revision: target.revision,
+          frontmatter: { properties },
+        });
+      }
+      return { added: rows.length, created, skipped };
+    });
+  }
+  return {
+    get,
+    create,
+    addRow,
+    setCell,
+    changeSchema,
+    exportCsv,
+    importCsv,
+  };
 }

@@ -2352,6 +2352,10 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-row-source { margin: 6px 0 0; color: var(--cms-text-faint); font-size: 12px; }
 .cms-db-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--cms-border); margin-bottom: 8px; }
 .cms-db-bar .cms-db-views { margin-bottom: 0; border-bottom: 0; }
+.cms-db-csv { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-bottom: 4px; font-size: 13px; }
+.cms-db-csv > a, .cms-db-csv > button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px; border: 0; border-radius: 4px; background: transparent; color: var(--cms-text-muted); font: inherit; text-decoration: none; cursor: pointer; }
+.cms-db-csv > a:hover, .cms-db-csv > button:hover { background: var(--cms-hover); }
+.cms-db-csv > [role='status'] { color: var(--cms-text-muted); font-size: 12px; }
 .cms-db-settings { position: relative; display: flex; gap: 2px; padding-bottom: 4px; }
 .cms-db-settings > button { padding: 4px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--cms-text-muted); font: inherit; font-size: 13px; cursor: pointer; }
 .cms-db-settings > button:hover, .cms-db-settings > button[aria-expanded="true"] { background: var(--cms-hover); color: var(--cms-text); }

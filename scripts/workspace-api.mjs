@@ -222,6 +222,14 @@ export function createWorkspaceApi({
   const databases = createDatabases({
     store,
     save: (payload) => savePost(payload),
+    // New rows only: nothing to checkpoint and no old titles to follow.
+    saveMany: async (payloads) => {
+      for (const workspaceId of new Set(
+        payloads.map((payload) => payload.frontmatter.workspaceId)
+      ))
+        await workspaces.require(workspaceId);
+      return (await store.createMany(payloads)).map(detail);
+    },
   });
   const daily = createDailyNotes({
     store,
@@ -784,6 +792,19 @@ export function createWorkspaceApi({
         );
         return;
       }
+      if (url.pathname === '/api/cms/database/csv' && req.method === 'GET') {
+        const { title, csv } = await databases.exportCsv(
+          url.searchParams.get('id') ?? '',
+          url.searchParams.get('view') ?? ''
+        );
+        res.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`${title}.csv`)}`,
+        });
+        res.end(csv);
+        return;
+      }
       if (url.pathname === '/api/cms/database' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
@@ -803,7 +824,9 @@ export function createWorkspaceApi({
               ? await databases.setCell(payload)
               : action === 'schema'
                 ? await databases.changeSchema(payload.id, payload.action ?? {})
-                : null;
+                : action === 'import'
+                  ? await databases.importCsv(payload.id, payload.csv)
+                  : null;
         if (!result) throw new ContentError('Not found', 404);
         sendJson(res, 200, { post: result });
         return;

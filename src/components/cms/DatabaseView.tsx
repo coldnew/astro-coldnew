@@ -1,4 +1,4 @@
-import { ArrowUpRight, Plus, Table2, X } from 'lucide-react';
+import { ArrowUpRight, Download, Plus, Table2, Upload, X } from 'lucide-react';
 import {
   createContext,
   useCallback,
@@ -402,6 +402,89 @@ function PropertyHeader({
 }
 
 /** The table view of a database page. */
+const ROW_PAGE = 100;
+
+/** Export the current view as CSV; import a CSV file as new rows. */
+function CsvTools({
+  databaseId,
+  view,
+  onImported,
+}: {
+  databaseId: string;
+  view: string;
+  onImported: () => Promise<void>;
+}) {
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  const importFile = async (chosen: File) => {
+    setBusy(true);
+    setError('');
+    setStatus(`正在匯入 ${chosen.name}…`);
+    try {
+      const { post: result } = await post<{
+        post: { added: number; created: string[]; skipped: string[] };
+      }>('/api/workspace/database/import', {
+        id: databaseId,
+        csv: await chosen.text(),
+      });
+      setStatus(
+        [
+          `已匯入 ${result.added} 列`,
+          result.created.length && `新增屬性：${result.created.join('、')}`,
+          result.skipped.length && `略過計算欄位：${result.skipped.join('、')}`,
+        ]
+          .filter(Boolean)
+          .join('；')
+      );
+      await onImported();
+    } catch (reason) {
+      setStatus('');
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="cms-db-csv">
+      <a
+        href={`/api/workspace/database/csv?id=${encodeURIComponent(databaseId)}&view=${encodeURIComponent(view)}`}
+        download
+        title="匯出目前檢視（篩選、排序與顯示的屬性）"
+      >
+        <Download size={14} aria-hidden="true" /> 匯出 CSV
+      </a>
+      <button
+        type="button"
+        disabled={busy}
+        title="每一列成為一個新頁面；未知欄位會新增為屬性"
+        onClick={() => file.current?.click()}
+      >
+        <Upload size={14} aria-hidden="true" /> 匯入 CSV
+      </button>
+      <input
+        ref={file}
+        type="file"
+        accept=".csv,text/csv"
+        aria-label="選擇 CSV 檔案"
+        hidden
+        onChange={(event) => {
+          const chosen = event.target.files?.[0];
+          event.target.value = '';
+          if (chosen) void importFile(chosen);
+        }}
+      />
+      {status && <span role="status">{status}</span>}
+      {error && (
+        <span className="cms-error" role="alert">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function DatabaseTable({
   data,
   view,
@@ -424,6 +507,8 @@ export function DatabaseTable({
   onViewChange: (view: View) => Promise<void>;
 }) {
   const [error, setError] = useState('');
+  // Large tables render a page at a time, like Notion's "load more".
+  const [limit, setLimit] = useState(ROW_PAGE);
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
   const [newType, setNewType] = useState<PropertyType>('text');
@@ -654,7 +739,7 @@ export function DatabaseTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {rows.slice(0, limit).map((row) => (
             <tr key={row.id}>
               <th scope="row" className="cms-db-title-col">
                 <span className="cms-db-title-cell">
@@ -692,16 +777,28 @@ export function DatabaseTable({
           ))}
         </tbody>
       </table>
+      {rows.length > limit && (
+        <button
+          type="button"
+          className="cms-db-show-hidden"
+          onClick={() => setLimit((current) => current + ROW_PAGE)}
+        >
+          再顯示 {Math.min(ROW_PAGE, rows.length - limit)} 筆（還有{' '}
+          {rows.length - limit} 筆）
+        </button>
+      )}
       <button
         type="button"
         className="cms-db-new-row"
         onClick={() =>
-          void run(() =>
-            post('/api/workspace/database/row', {
+          void run(() => {
+            // The new row comes last; keep it on screen.
+            setLimit((current) => Math.max(current, rows.length + 1));
+            return post('/api/workspace/database/row', {
               id: data.database.id,
               values: newRowValues ?? {},
-            })
-          )
+            });
+          })
         }
       >
         <Plus size={14} aria-hidden="true" /> 新增
@@ -1367,6 +1464,11 @@ export function DatabaseView({
               action: { type: 'settings', defaults, rowTemplate },
             }).then(load)
           }
+        />
+        <CsvTools
+          databaseId={data.database.id}
+          view={view.name}
+          onImported={load}
         />
       </div>
       {view.type === 'board' ? (

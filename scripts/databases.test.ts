@@ -21,7 +21,21 @@ async function setup() {
     store.save(
       payload.path ? payload : { ...payload, path: `page-${++count}.mdx` }
     );
-  return { root, store, db: createDatabases({ store, save }) };
+  return {
+    root,
+    store,
+    db: createDatabases({
+      store,
+      save,
+      saveMany: (payloads: Record<string, unknown>[]) =>
+        store.createMany(
+          payloads.map((payload) => ({
+            ...payload,
+            path: `page-${++count}.mdx`,
+          }))
+        ),
+    }),
+  };
 }
 
 test('create a database, add rows and set cells as MDX frontmatter', async () => {
@@ -367,3 +381,98 @@ test('formulas are computed on read, can use rollups, and report errors per row'
     })
   ).rejects.toMatchObject({ status: 400 });
 });
+
+test('CSV export of a view and import with new and matched columns', async () => {
+  const { db } = await setup();
+  const projects = await db.create({ workspaceId: 'personal', title: '專案' });
+  const alpha = await db.addRow(projects.id, { title: 'Alpha' });
+  const page = await db.create({ workspaceId: 'personal', title: '任務' });
+  await db.changeSchema(page.id, {
+    type: 'add',
+    property: { name: '專案', type: 'relation', database: projects.id },
+  });
+  await db.changeSchema(page.id, {
+    type: 'add',
+    property: { name: '倍數', type: 'formula', expression: 'prop("分數") * 2' },
+  });
+  const result = await db.importCsv(
+    page.id,
+    [
+      '分數,Name,狀態,完成,專案,倍數,備註',
+      '3,"寫, 文件",進行中,Yes,Alpha,99,\'=1+1',
+      '-1,測試,新狀態,No,Missing,,',
+      ',,,,,,',
+    ].join('\n')
+  );
+  expect(result).toEqual({
+    added: 2,
+    created: ['分數', '完成', '備註'],
+    skipped: ['倍數'],
+  });
+  const data = await db.get(page.id);
+  const types = Object.fromEntries(
+    data.schema.properties.map((p) => [p.name, p.type])
+  );
+  expect(types).toMatchObject({
+    分數: 'number',
+    完成: 'checkbox',
+    備註: 'text',
+  });
+  expect(
+    data.schema.properties.find((p) => p.name === '狀態')?.options
+  ).toContain('新狀態');
+  const byTitle = Object.fromEntries(data.rows.map((r) => [r.title, r.values]));
+  expect(byTitle['寫, 文件']).toMatchObject({
+    分數: 3,
+    完成: true,
+    專案: [alpha.id],
+    倍數: 6,
+    備註: '=1+1',
+  });
+  expect(byTitle.測試).toMatchObject({ 分數: -1, 完成: null, 專案: null });
+
+  await db.changeSchema(page.id, {
+    type: 'views',
+    views: [
+      {
+        name: '高分',
+        type: 'table',
+        filter: [{ property: '分數', op: 'after', value: '0' }],
+        hidden: ['備註'],
+      },
+    ],
+  });
+  const { title, csv } = await db.exportCsv(page.id, '高分');
+  expect(title).toBe('任務');
+  expect(csv.split('\r\n')).toEqual([
+    '﻿名稱,狀態,標籤,日期,專案,倍數,分數,完成',
+    '"寫, 文件",進行中,,,Alpha,6,3,Yes',
+    '',
+  ]);
+  await expect(db.importCsv(page.id, '')).rejects.toThrow('CSV 沒有標題列');
+});
+
+test('5,000 rows: database query stays under 100 ms once listed', async () => {
+  const { root, db } = await setup();
+  const page = await db.create({ workspaceId: 'personal', title: '大表' });
+  const lines = ['名稱,數字,狀態,日期'];
+  for (let i = 0; i < 5000; i++)
+    lines.push(
+      `列 ${i},${i},${i % 2 ? '進行中' : '完成'},2026-11-0${(i % 9) + 1}`
+    );
+  const started = performance.now();
+  expect((await db.importCsv(page.id, lines.join('\n'))).added).toBe(5000);
+  const imported = performance.now() - started;
+  await db.get(page.id);
+  const times: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    const at = performance.now();
+    const data = await db.get(page.id);
+    times.push(performance.now() - at);
+    expect(data.rows).toHaveLength(5000);
+  }
+  console.log(
+    `import ${Math.round(imported)} ms, get ${times.map(Math.round).join('/')} ms (${root})`
+  );
+  expect(Math.min(...times)).toBeLessThan(100);
+}, 120_000);
