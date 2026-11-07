@@ -2361,3 +2361,41 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-db-group { margin-bottom: 16px; }
 .cms-db-group h3 { display: flex; align-items: center; gap: 6px; margin: 12px 0 4px; font-size: 14px; }
 .cms-db-group h3 small { color: var(--cms-text-faint); font-weight: 400; }
+.cms-db-settings > select { padding: 3px 6px; border: 1px solid var(--cms-border); border-radius: 4px; background: var(--cms-bg); color: var(--cms-text-muted); font: inherit; font-size: 13px; }
+.cms-db-hint { color: var(--cms-text-faint); font-size: 13px; }
+.cms-db-card { padding: 8px 10px; border: 1px solid var(--cms-border); border-radius: 6px; background: var(--cms-bg); box-shadow: 0 1px 2px var(--cms-c-0000000a); }
+.cms-db-card > button { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: var(--cms-text); font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
+.cms-db-card-values { margin: 6px 0 0; font-size: 12px; }
+.cms-db-card-values > div { display: flex; gap: 6px; }
+.cms-db-card-values dt { color: var(--cms-text-faint); }
+.cms-db-card-values dd { margin: 0; color: var(--cms-text-soft); overflow-wrap: anywhere; }
+.cms-db-board { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+.cms-db-column { display: flex; flex-direction: column; gap: 6px; flex: 0 0 240px; padding: 8px; border-radius: 8px; background: var(--cms-surface-muted); }
+.cms-db-column.over { outline: 2px dashed var(--cms-accent); }
+.cms-db-column h3 { display: flex; gap: 6px; align-items: center; margin: 0 0 2px; font-size: 13px; }
+.cms-db-column h3 small { color: var(--cms-text-faint); font-weight: 400; }
+.cms-db-column .cms-db-card { cursor: grab; }
+.cms-db-list ul { list-style: none; margin: 0; padding: 0; }
+.cms-db-list li { display: flex; align-items: baseline; gap: 12px; padding: 6px 4px; border-bottom: 1px solid var(--cms-border); }
+.cms-db-list li > button { border: 0; background: transparent; color: var(--cms-text); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.cms-db-list-values { color: var(--cms-text-muted); font-size: 13px; }
+.cms-db-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.cms-db-gallery .cms-db-card { padding: 0 0 10px; overflow: hidden; }
+.cms-db-gallery .cms-db-card > :not(.cms-db-cover) { margin-left: 10px; margin-right: 10px; width: auto; }
+.cms-db-cover { display: grid; place-items: center; height: 120px; margin-bottom: 8px; background: var(--cms-surface-muted); font-size: 40px; }
+.cms-db-cover img { width: 100%; height: 100%; object-fit: cover; }
+.cms-db-gallery-add { min-height: 120px; border: 1px dashed var(--cms-border-strong); border-radius: 6px; background: transparent; color: var(--cms-text-muted); font: inherit; cursor: pointer; }
+.cms-db-calendar-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.cms-db-calendar-head button { display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; color: var(--cms-text-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.cms-db-calendar-head button:hover { background: var(--cms-hover); }
+.cms-db-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-left: 1px solid var(--cms-border); border-top: 1px solid var(--cms-border); }
+.cms-db-calendar-grid .weekday { padding: 4px; border-right: 1px solid var(--cms-border); border-bottom: 1px solid var(--cms-border); color: var(--cms-text-faint); font-size: 12px; text-align: center; }
+.cms-db-day { display: flex; flex-direction: column; gap: 2px; min-height: 92px; padding: 4px; border-right: 1px solid var(--cms-border); border-bottom: 1px solid var(--cms-border); overflow: hidden; }
+.cms-db-day.blank { background: var(--cms-surface-muted); }
+.cms-db-day header { display: flex; justify-content: space-between; color: var(--cms-text-muted); font-size: 12px; }
+.cms-db-day.today header span { padding: 0 5px; border-radius: 9px; background: var(--cms-c-eb5757); color: var(--cms-bg); }
+.cms-db-day header button { visibility: hidden; border: 0; background: transparent; color: var(--cms-text-muted); cursor: pointer; }
+.cms-db-day:hover header button, .cms-db-day header button:focus-visible { visibility: visible; }
+@media (hover: none) { .cms-db-day header button { visibility: visible; } }
+.cms-db-event { overflow: hidden; padding: 2px 4px; border: 0; border-radius: 3px; background: var(--note-blue-bg); color: var(--cms-text); font: inherit; font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+@media (max-width: 640px) { .cms-db-day { min-height: 64px; } .cms-db-event { font-size: 11px; } }

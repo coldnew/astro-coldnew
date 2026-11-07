@@ -13,6 +13,12 @@ import {
   type Value,
   type View,
 } from '../../lib/database-model';
+import {
+  BoardView,
+  CalendarView,
+  GalleryView,
+  ListView,
+} from './DatabaseLayouts';
 
 export type DatabaseRow = Row & {
   path: string;
@@ -527,6 +533,32 @@ function ViewSettings({
   };
   return (
     <div className="cms-db-settings">
+      <select
+        aria-label="版面"
+        value={view.type}
+        onChange={(event) =>
+          onChange({ ...view, type: event.target.value as View['type'] })
+        }
+      >
+        <option value="table">表格</option>
+        <option value="board">看板</option>
+        <option value="list">清單</option>
+        <option value="gallery">圖庫</option>
+        <option value="calendar">日曆</option>
+      </select>
+      {view.type === 'calendar' && (
+        <select
+          aria-label="日曆依據"
+          value={view.date ?? ''}
+          onChange={(event) => onChange({ ...view, date: event.target.value })}
+        >
+          {schema.properties
+            .filter((property) => property.type === 'date')
+            .map((property) => (
+              <option key={property.name}>{property.name}</option>
+            ))}
+        </select>
+      )}
       <button
         type="button"
         aria-expanded={open === 'filter'}
@@ -546,7 +578,8 @@ function ViewSettings({
         aria-expanded={open === 'group'}
         onClick={() => toggle('group')}
       >
-        分組{view.groupBy ? `：${view.groupBy}` : ''}
+        {view.type === 'board' ? '欄位依據' : '分組'}
+        {view.groupBy ? `：${view.groupBy}` : ''}
       </button>
       {open === 'filter' && (
         <div
@@ -731,7 +764,10 @@ export function DatabaseView({
   databaseId,
   version,
   onOpenRow,
+  coverUrl,
 }: {
+  /** URL of a row's cover image (relative to the row page). */
+  coverUrl?: (cover: string, path: string) => string | null;
   databaseId: string;
   /** Changes when pages change, so the table follows edits elsewhere. */
   version: unknown;
@@ -780,9 +816,48 @@ export function DatabaseView({
     await load().catch(() => {});
   };
   const shown = applyView(data.rows, view, data.schema) as DatabaseRow[];
-  const groups = view.groupBy
-    ? groupRows(shown, data.schema, view.groupBy)
-    : null;
+  const groups =
+    view.type === 'table' && view.groupBy
+      ? groupRows(shown, data.schema, view.groupBy)
+      : null;
+  const setValue = (
+    row: { path: string; revision: string },
+    property: string,
+    value: Value
+  ) =>
+    void (async () => {
+      setError('');
+      try {
+        await saveCell(row, property, value);
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : String(reason));
+      }
+      await load().catch(() => {});
+    })();
+  const addRow = (values: Record<string, Value>) =>
+    void (async () => {
+      setError('');
+      try {
+        await post('/api/workspace/database/row', {
+          id: data.database.id,
+          values,
+        });
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : String(reason));
+      }
+      await load().catch(() => {});
+    })();
+  const layout = {
+    schema: data.schema,
+    view,
+    rows: shown,
+    onOpenRow: (row: { id: string }) => {
+      const full = data.rows.find((item) => item.id === row.id);
+      if (full) onOpenRow(full);
+    },
+    onSetValue: setValue,
+    onAddRow: addRow,
+  };
   return (
     <section className="cms-db" aria-label={`資料庫：${data.database.title}`}>
       <div className="cms-db-bar">
@@ -848,7 +923,20 @@ export function DatabaseView({
           onChange={(next) => changeView(next).then(load)}
         />
       </div>
-      {groups ? (
+      {view.type === 'board' ? (
+        <BoardView {...layout} />
+      ) : view.type === 'list' ? (
+        <ListView {...layout} />
+      ) : view.type === 'gallery' ? (
+        <GalleryView
+          {...layout}
+          coverUrl={(row) =>
+            row.cover && coverUrl ? coverUrl(row.cover, row.path) : null
+          }
+        />
+      ) : view.type === 'calendar' ? (
+        <CalendarView {...layout} />
+      ) : groups ? (
         groups
           .filter((group) => group.key || group.rows.length)
           .map((group) => (

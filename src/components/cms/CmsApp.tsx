@@ -5594,6 +5594,7 @@ export function CmsApp() {
                 databaseId={selectedPost.id}
                 version={allPosts}
                 onOpenRow={(row) => void selectPost(row.path)}
+                coverUrl={(cover, path) => noteImageUrl(cover, path)}
               />
             ) : null}
             {(() => {

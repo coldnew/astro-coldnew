@@ -92,6 +92,7 @@ export function createDatabases({ store, save }) {
         path: row.path,
         revision: row.revision,
         icon: row.icon,
+        cover: row.cover,
         order: row.order,
         position: row.position,
         modifiedAt: row.modifiedAt,
