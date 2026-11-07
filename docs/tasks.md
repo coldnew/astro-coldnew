@@ -1027,7 +1027,8 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 ### A：儲存、復原與資料控制
 
-- [ ] SYS01 盤點並文件化來源／衍生資料／敏感設定及 Git、備份範圍。驗收：MDX、附件、聊天、workspace registry、財務 JSON、公開快照、歷史與 SQLite 都有保存／重建／遺失處理規則，並核對實際路徑。（234／124 前置）
+- [x] SYS01 盤點並文件化來源／衍生資料／敏感設定及 Git、備份範圍。驗收：MDX、附件、聊天、workspace registry、財務 JSON、公開快照、歷史與 SQLite 都有保存／重建／遺失處理規則，並核對實際路徑。（234／124 前置）
+  - 完成：新增 [data-inventory.md](./data-inventory.md)，逐一列出伺服器、衍生輸出與瀏覽器端每個儲存位置的分類（來源／衍生／執行期／敏感）、Git 追蹤狀態（以 git check-ignore 實測）、寫入方式與缺檔／損毀行為，並訂出成對還原與「私人不等於不進 Git」等規則。修正：收據 `workspace/finance/receipts/` 原本被 .gitignore 排除，與 ledger 及程式註解不一致，改為追蹤。其餘發現（history 無備份、chats/.deleted 不清空、圖片上傳非原子、部分 JSON 損毀拋原始錯誤）列入 SYS04／SYS05。
 - [ ] SYS02 統一儲存狀態與重試。驗收：伺服器確認 revision 才顯示已儲存；斷線、失敗、切頁／重整與重連不丟草稿，明示僅存在本機的內容；不把發布成功混入儲存狀態。（233／121；依賴 SYS01）
 - [ ] SYS03 完成外部變更與多分頁衝突處理。驗收：base／local／remote 三方比較，支援接受遠端、保留本地另存與手動合併；未知 MDX 不自動破壞，過期寫入不能覆蓋新 revision。（233；依賴 SYS02）
 - [ ] SYS04 稽核跨檔案操作的一致性及可恢復性。驗收：移動／改名、屬性改名、雙向關聯、附件與快照更新的中途失敗、重啟、磁碟寫入失敗都有可辨識結果；依操作選用既有日誌、恢復或明確部分完成報告，避免盲目重試與靜默遺失。（既有 store 補強；依賴 SYS01）

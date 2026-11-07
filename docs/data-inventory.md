@@ -1,0 +1,70 @@
+# 資料清冊：來源、衍生與敏感資料
+
+盤點日期：2026-11-07（SYS01）。依據為當時程式碼；路徑規則見 `scripts/workspace-paths.mjs`。之後新增儲存位置時必須同步更新本表，SYS05 的備份／復原演練以本表為範圍。
+
+- **W** = `WORKSPACE_DIR`（預設 `workspace/`），頁面在 `W/pages`。
+- **P** = `PUBLICATION_DIR`（預設 `publications/blog`）。
+- 分類：**來源**＝遺失就無法重建；**衍生**＝可由來源重建；**執行期**＝中斷恢復用的暫存狀態。
+- 「Git」欄依 `.gitignore` 實測（`git check-ignore`）。
+
+## 伺服器端
+
+| 位置 | 內容 | 分類 | Git | 寫入方式 | 缺檔／損毀時 |
+|---|---|---|---|---|---|
+| `W/pages/<ws>/**/*.mdx` | 頁面正文與 frontmatter（id、parentId、position、資料庫 schema 與列的 `properties`、垃圾桶 `deletedAt`／`deletedWith`） | 來源 | 追蹤 | `content-store.mjs`：`wx` 暫存檔、比對 sha256 revision、rename／link；同頁序列化 | 單頁解析失敗只影響該頁 |
+| `W/pages/<ws>/<頁面>/` | 頁面附件（圖片 12 MB、檔案 50 MB） | 來源 | 追蹤 | `workspace-api.mjs` `uploadFile` 用 `wx`；`uploadImage` 直接寫入唯一檔名（非原子，見待辦） | 頁面顯示破圖 |
+| `W/pages/_twitter/`、`W/pages/_bookmarks/` | 以 sha256 命名的 X 媒體與書籤圖 | 來源（原站可能已消失） | 追蹤 | `saveHashedFile`：`wx`，已存在就略過 | 頁面顯示破圖 |
+| `W/pages/.layout.json` | 版面格式版本 | 來源 | 追蹤 | `atomicNoteJson` | 缺檔＝舊平面版面；損毀＝409 要求自 Git 還原 |
+| `W/pages/.paths.json` | 舊路徑 → 頁面 id 轉址 | 來源 | 追蹤 | `atomicNoteJson` | 缺檔＝空；損毀＝409。須與 `.layout.json` 一起還原 |
+| `W/pages/meta.json`（及資料夾內 `meta.json`） | 手寫發布規則 | 來源 | 追蹤 | 程式不寫 | 損毀會拋錯 |
+| `W/pages/.legacy-import.json` | 一次性匯入標記 | 來源（小） | 追蹤 | `init-workspace.mjs` | 缺檔時匯入只補不存在的檔案 |
+| `W/pages/.move.json` | 移動／改名日誌 | 執行期 | 忽略 | `atomicNoteJson` | 每次操作前 `recover()` 完成或回復；無法完成時未提交的目標複製到 `W/backups/note-move-*` |
+| `W/workspaces.json` | 工作區清單與發布設定 | 來源 | 追蹤 | `atomicJson`（`wx`＋rename） | 缺檔＝內建 personal／blog；損毀會拋出原始錯誤 |
+| `W/chats/*.mdx` | AI 對話（可能含送給模型的筆記內容） | 來源 | 追蹤 | `chat-store.mjs`：`wx`＋rename | — |
+| `W/chats/.deleted/` | 已刪除對話 | 來源（可捨棄） | 忽略 | rename 移入 | 目前沒有清空機制 |
+| `W/history/<hash>/<時間>-<id>.mdx` | 頁面版本檢查點（儲存前完整 MDX；預設 10 分鐘一份，每頁保留 100 份） | 來源（無法重建） | 忽略 | `note-history.mjs`：`wx`＋rename | 缺檔＝無歷史 |
+| `W/finance/ledger.json`、`manifest.json` | 財務來源（v10） | 來源，私人財務 | 追蹤 | `finance-source.mjs`：0600 暫存檔、fsync、rename、fsync 目錄，在 SQLite 交易提交前寫入 | 缺檔或損毀時拒絕讀寫，要求自 Git 還原，不從索引反寫 |
+| `W/finance/receipts/<sha256>.*` | 收據影像／PDF | 來源，私人財務 | 追蹤（本次修正；原本被忽略） | `finance-api.mjs`：`wx`＋rename；無交易引用時刪除 | 交易顯示收據遺失 |
+| `W/data/finance.sqlite`（含 `-wal`／`-shm`） | 財務查詢索引（schema 12） | 衍生 | 忽略 | 來源 digest 改變時自動重建；`npm run finance:rebuild` | 刪除後下次開啟重建；schema 比程式新則 409 |
+| `W/server-settings.json` | AI 端點、模型、**API 金鑰**、系統提示 | 敏感設定 | 忽略 | `ai-service.mjs`：0600、`wx`＋rename、revision 檢查 | 缺檔＝預設；損毀會拋錯 |
+| `W/backups/` | 財務 SQLite 備份、版面遷移前副本、移動恢復副本 | 執行期備份 | 忽略 | 各工具建立 | 不參與執行 |
+| `P/manifest.json` | 公開頁面 → 快照、撤稿清單 | 來源 | 追蹤 | `atomicJson` | 缺檔＝空；損毀會拋錯 |
+| `P/snapshots/<sha256>.json`、`P/assets/<sha256>.*` | 不可變公開快照與附件 | 來源 | 追蹤 | `wx`、內容定址，讀取時驗證 digest | 對應文章無法匯出 |
+
+## 衍生輸出（可刪除重建）
+
+| 位置 | 重建方式 |
+|---|---|
+| `.generated/content` | `npm run blog:export`（dev／build 會自動執行），由 P 產生 |
+| `dist-notes/` | `npm run notes:build` |
+| `dist/` | `npm run build` |
+| `cache/` | 舊 org → MDX 轉換輸出 |
+| 記憶體快取：頁面索引、書籤 metadata、X 貼文 LRU、發布 digest | 重新啟動即重建；目前沒有磁碟上的搜尋索引 |
+
+## 瀏覽器端
+
+| 儲存 | 鍵 | 內容 | 遺失影響 |
+|---|---|---|---|
+| IndexedDB `notes-drafts`（store `drafts`） | `頁面|分頁 session` | **尚未存到伺服器的草稿**，是這些文字唯一的副本 | 未儲存內容遺失；瀏覽器拒絕儲存時只存在記憶體 |
+| sessionStorage | `notes-draft-session`、`cms-recovery` | 分頁 session id、重整恢復資訊 | 只影響本分頁恢復 |
+| localStorage | `notes-workspace`、`notes-recently-opened`、`notes-last-visited`、`notes-sidebar-hidden`、`notes-theme`、`notes-library-prefs`、`cms-collapsed-pages` | 偏好與導覽狀態 | 回到預設，無資料損失 |
+
+Blog 公開站另有 `blog-theme`、`docs-sidebar-collapsed`，與筆記資料無關。
+
+## 規則
+
+1. **Git 是主要的版本與異地備份。** 追蹤所有「來源」，但不追蹤衍生資料、執行期狀態與敏感設定。`server-settings.json` 永遠不進 Git；匯出設定時遮蔽金鑰。
+2. **私人不等於不進 Git。** 財務 ledger、收據與私人頁面都進本機 Git；是否推送到遠端由使用者決定（SYS06），推送前要提醒其中含私人財務與筆記。
+3. **版本歷史與聊天垃圾桶不進 Git。** `W/history/` 是 Git 之外的細粒度檢查點，數量大且與 Git 歷史重複；由 SYS05 的完整備份涵蓋，遺失只失去檢查點，不失去目前內容。
+4. **衍生資料可直接刪除。** 復原時不需要備份 `finance.sqlite`、`.generated/`、`dist-notes/`；啟動或對應命令會重建。
+5. **成對還原。** `.layout.json` 與 `.paths.json` 一起還原；`ledger.json` 與 `receipts/` 一起還原；`P/manifest.json` 與 `P/snapshots/`、`P/assets/` 一起還原。
+6. **未儲存草稿只在瀏覽器。** 它不在任何伺服器備份範圍內；SYS02 需要讓這個狀態對使用者可見。
+
+## 盤點發現（待後續任務處理）
+
+- `W/history/` 無法重建但不進 Git，也沒有備份命令：SYS05 建立完整備份時納入。
+- `W/chats/.deleted/` 沒有清空機制：與垃圾桶一致處理（可在 SYS04 一併設計）。
+- 圖片上傳不是原子寫入，中斷可能留下半個檔案：SYS04。
+- `workspaces.json`、`server-settings.json`、`P/manifest.json`、`meta.json` 損毀時拋出原始錯誤，而不是可行動的 409 訊息：SYS04（設定檔另見 SET02）。
+- 除財務外沒有通用的備份／還原命令：SYS05。
+- 已修正：`W/finance/receipts/` 原本被 `.gitignore` 排除，與程式註解「Git 保留歷史」不符，現已納入追蹤。
