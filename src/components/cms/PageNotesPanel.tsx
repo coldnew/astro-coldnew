@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { uniqueId } from './browser-utils';
-import { aiRequest } from './ServerSettings';
+import { AiRequestError, aiRequest } from './ServerSettings';
 
 type Props = {
   path?: string;
@@ -16,12 +16,16 @@ type Props = {
 };
 export function PageNotesPanel(props: Props) {
   const [draft, setDraft] = useState('');
+  const [replacement, setReplacement] = useState('');
+  const [notice, setNotice] = useState('');
+  const [settingsError, setSettingsError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const abort = useRef<AbortController | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: changing the source invalidates the pending proposal.
   useEffect(() => {
     setDraft('');
+    setReplacement('');
     abort.current?.abort();
     return () => abort.current?.abort();
   }, [props.path, props.markdown]);
@@ -113,19 +117,39 @@ export function PageNotesPanel(props: Props) {
             abort.current = controller;
             setBusy(true);
             setError('');
-            setDraft('');
+            setNotice('');
+            setReplacement('');
+            setSettingsError(false);
             try {
               const result = await aiRequest<{ text: string }>(
                 'ai/summary',
                 { path: props.path, revision: props.revision },
                 controller.signal
               );
-              if (!controller.signal.aborted) setDraft(result.text);
+              if (!controller.signal.aborted) {
+                if (draft) setReplacement(result.text);
+                else setDraft(result.text);
+              }
             } catch (cause) {
-              if (!controller.signal.aborted)
+              if (!controller.signal.aborted) {
+                const configuration =
+                  cause instanceof AiRequestError &&
+                  [
+                    'disabled',
+                    'missing_model',
+                    'missing_api_key',
+                    'auth_failed',
+                    'invalid_endpoint',
+                  ].includes(cause.code ?? '');
+                setSettingsError(configuration);
                 setError(
-                  cause instanceof Error ? cause.message : '無法產生摘要'
+                  cause instanceof TypeError
+                    ? '無法連線到筆記伺服器，請確認服務與網路後再試。原提案已保留。'
+                    : cause instanceof Error
+                      ? cause.message
+                      : '無法產生摘要，原提案已保留。'
                 );
+              }
             } finally {
               if (abort.current === controller) setBusy(false);
             }
@@ -135,17 +159,45 @@ export function PageNotesPanel(props: Props) {
         </button>
         {props.blocked && <p>請先儲存文章並排除衝突，再產生摘要。</p>}
         {busy && (
-          <button type="button" onClick={() => abort.current?.abort()}>
+          <button
+            type="button"
+            onClick={() => {
+              abort.current?.abort();
+              setNotice('已停止，原提案與已接受摘要未變。');
+            }}
+          >
             停止
           </button>
         )}
         {error && (
           <p role="alert">
             {error}{' '}
-            <button type="button" onClick={props.onOpenSettings}>
-              AI 設定
-            </button>
+            {settingsError && (
+              <button type="button" onClick={props.onOpenSettings}>
+                AI 設定
+              </button>
+            )}
+            {!settingsError && <span> 可使用「產生 AI 摘要」重試。</span>}
           </p>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        {replacement && (
+          <section aria-label="新摘要提案">
+            <p>原提案仍保留。要改用這次的新結果嗎？</p>
+            <p>{replacement}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setDraft(replacement);
+                setReplacement('');
+              }}
+            >
+              以新結果取代提案
+            </button>
+            <button type="button" onClick={() => setReplacement('')}>
+              保留原提案
+            </button>
+          </section>
         )}
         {draft && (
           <div>
