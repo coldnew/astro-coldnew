@@ -2032,29 +2032,47 @@ export function CmsApp() {
     setYooptaSlash((current) => ({ ...current, open: false, search: '' }));
   }, []);
 
-  const syncYooptaSlashSearch = useCallback(() => {
-    const selection = window.getSelection();
-    const anchorNode = selection?.anchorNode;
-    const anchorElement =
-      anchorNode instanceof HTMLElement
-        ? anchorNode
-        : anchorNode?.parentElement;
-    const block = anchorElement?.closest('[data-yoopta-block-id]');
-    slashBlockRef.current = block?.getAttribute('data-yoopta-block-id') ?? null;
-    const text = block?.textContent ?? '';
-    const slashIndex = text.lastIndexOf('/');
+  /** `soft`: right after opening, a missing slash may not be committed yet. */
+  const syncYooptaSlashSearch = useCallback(
+    (soft = false) => {
+      const selection = window.getSelection();
+      const anchorNode = selection?.anchorNode;
+      const anchorElement =
+        anchorNode instanceof HTMLElement
+          ? anchorNode
+          : anchorNode?.parentElement;
+      const block = anchorElement?.closest('[data-yoopta-block-id]');
+      slashBlockRef.current =
+        block?.getAttribute('data-yoopta-block-id') ?? null;
+      const text = block?.textContent ?? '';
+      const slashIndex = text.lastIndexOf('/');
 
-    if (slashIndex < 0) {
-      closeYooptaSlash();
-      return;
-    }
+      if (slashIndex < 0) {
+        if (!soft) closeYooptaSlash();
+        return;
+      }
 
-    setYooptaSlash((current) => ({
-      ...current,
-      search: text.slice(slashIndex + 1).trimStart(),
-      selected: 0,
-    }));
-  }, [closeYooptaSlash]);
+      setYooptaSlash((current) => ({
+        ...current,
+        search: text.slice(slashIndex + 1).trimStart(),
+        selected: 0,
+      }));
+    },
+    [closeYooptaSlash]
+  );
+
+  // IME commits and pasted text change the query without a usable keydown.
+  useEffect(() => {
+    if (!yooptaSlash.open) return;
+    const sync = () => requestAnimationFrame(() => syncYooptaSlashSearch());
+    // Catch up with text typed while the menu was opening.
+    const first = requestAnimationFrame(() => syncYooptaSlashSearch(true));
+    editor.on('change', sync);
+    return () => {
+      cancelAnimationFrame(first);
+      editor.off('change', sync);
+    };
+  }, [editor, yooptaSlash.open, syncYooptaSlashSearch]);
 
   const openYooptaSlash = useCallback((target: HTMLElement) => {
     slashBlockRef.current =
@@ -2798,6 +2816,8 @@ export function CmsApp() {
     }
 
     if (yooptaSlash.open) {
+      // Keys that confirm an IME candidate belong to the IME, not the menu.
+      if (event.nativeEvent.isComposing || event.keyCode === 229) return;
       if (event.key === 'ArrowDown') {
         event.preventDefault();
         setYooptaSlash((current) => ({
@@ -2838,7 +2858,7 @@ export function CmsApp() {
         return;
       }
 
-      requestAnimationFrame(syncYooptaSlashSearch);
+      requestAnimationFrame(() => syncYooptaSlashSearch());
       return;
     }
 
@@ -4666,6 +4686,10 @@ export function CmsApp() {
                   mode === 'visual' ? 'cms-editor visible' : 'cms-editor'
                 }
                 onKeyDownCapture={handleYooptaKeyDown}
+                onCompositionEnd={() => {
+                  if (yooptaSlash.open)
+                    requestAnimationFrame(() => syncYooptaSlashSearch());
+                }}
                 onMouseDownCapture={(event) => {
                   // Upstream rectangle selection also starts on right-click.
                   if (event.button !== 0) {
