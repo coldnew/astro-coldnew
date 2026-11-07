@@ -27,7 +27,7 @@ for (const group of registry) {
     'utf8'
   );
   assert(
-    categoryHtml.includes(`/series/${group.slug}/`),
+    categoryHtml.includes(group.title) || categoryHtml.includes(group.category),
     `Category missing series: ${group.category}`
   );
   const html = await readFile(
@@ -36,7 +36,11 @@ for (const group of registry) {
   );
   for (let i = 0; i < found.articles.length; i++) {
     const article = found.articles[i];
-    assert(html.includes(article.seriesLabel), article.url);
+    // Series URLs are now static redirects to the category.
+    assert(
+      html.includes(encodeURI(found.url)) || html.includes(found.url),
+      found.url
+    );
     const reading = getContinueReading(entries, article.id);
     assert.equal(reading.previous?.id, found.articles[i - 1]?.id);
     assert.equal(reading.next?.id, found.articles[i + 1]?.id);
@@ -44,7 +48,7 @@ for (const group of registry) {
       path.join('dist', article.url, 'index.html'),
       'utf8'
     );
-    assert(articleHtml.includes(`/series/${group.slug}/`), article.url);
+    assert(!articleHtml.includes(`href="/series/${group.slug}/"`), article.url);
   }
 }
 const preview = await startStaticPreview();
@@ -63,8 +67,10 @@ try {
     const group = series.find((group) => group.slug === slug);
     assert(group);
     await page.goto(preview.origin + group.url);
+    await page.waitForURL('**/categories/**');
     assert.equal(
-      await page.locator('.blog-article-list a').count(),
+      (await page.locator('.blog-article-list a').count()) +
+        (await page.locator('main article.group').count()),
       group.articles.length
     );
     for (const width of [390, 1440]) {
@@ -77,10 +83,8 @@ try {
     }
   }
   await page.goto(`${preview.origin}/series/`);
-  assert.equal(
-    await page.locator('main a[href^="/series/"]').count(),
-    series.length
-  );
+  await page.waitForURL('**/categories/');
+  assert.equal(await page.locator('a[href^="/series/"]').count(), 0);
   await page.screenshot({
     path: 'agent-screenshots/recovered-legacy-series.png',
     fullPage: true,

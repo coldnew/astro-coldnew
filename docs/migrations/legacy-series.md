@@ -38,3 +38,9 @@ rtk proxy node --import tsx scripts/migrations/verify-legacy-series.ts
 ```
 
 第二次執行為零 MDX 修改與零發布。驗證遍歷所有原始分類、公開文章系列欄位、系列頁、每篇前後篇順序；瀏覽器檢查 Ultra96、ZYBO、DE2-115、webOS OSE、Librem 5、TinyFPGA、i.MX6 的文章數及 390／1440px。另執行完整 release 檢查與草稿排除。
+
+## 分類整合閱讀順序
+
+依使用者回饋，取消獨立系列總覽，分類成為唯一文章群組頁。series／seriesOrder 只作章節順序與前後篇資料，分類頁直接列出有序章節，同篇不再重複出現在第二份列表；其他文章維持分類列表。原本已指定閱讀群組但沒有 category 的章節，顯示上繼承該既有群組的分類，明確 category 則優先，MDX metadata 不因此重寫。
+
+主選單、抽屜統計與快捷搜尋移除系列入口；章節側欄與前後篇導覽回到分類頁，文章不再同時顯示兩個實質相同的群組連結。舊 /series/ 轉址 /categories/，每個 /series/<slug>/ 轉址對應分類，既有文章 URL、章節順序及草稿狀態不變。此次僅更新本地預覽，不自動部署 GitHub。

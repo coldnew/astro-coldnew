@@ -52,7 +52,6 @@ try {
     '/archives/',
     '/categories/',
     '/tags/',
-    '/series/',
     '/about/',
     omni,
   ]) {
@@ -123,10 +122,6 @@ try {
       .locator('main a')
       .filter({ hasText: 'Android Things 學習筆記 (Raspberry Pi 3)' })
       .click();
-    await page
-      .getByRole('navigation', { name: '分類系列', exact: true })
-      .getByRole('link', { name: /Android Things/ })
-      .click();
     const parts = await page.locator('.blog-article-list a').allTextContents();
     assert.deepEqual(parts, [
       '介紹',
@@ -135,7 +130,11 @@ try {
     ]);
     await page.locator('.blog-article-list a').first().click();
     await page.locator('astro-island:not([ssr])').first().waitFor();
-    assert.equal(await page.locator('main a[href^="/categories/"]').count(), 1);
+    const categoryLinks = await page
+      .locator('main a[href^="/categories/"]')
+      .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+    assert(categoryLinks.length > 0);
+    assert.equal(new Set(categoryLinks).size, 1);
     const adjacent = page.getByRole('navigation', {
       name: '系列前後篇',
       exact: true,
@@ -154,7 +153,9 @@ try {
       `Android Things discovery: home → category → ordered series → first/next article passed at ${width}px`
     );
   }
-  await load('/series/coding-agent-cpp/');
+  await page.goto(`${preview.origin}/series/coding-agent-cpp/`);
+  await page.waitForURL('**/categories/**');
+  await page.locator('astro-island:not([ssr])').first().waitFor();
   const parts = await page
     .locator('.blog-article-list a')
     .evaluateAll((links) =>
@@ -279,6 +280,7 @@ try {
   await page.waitForURL('**/categories/');
   await page.locator('astro-island:not([ssr])').first().waitFor();
   assert.equal(await page.locator('a[href^="/topics/"]').count(), 0);
+  assert.equal(await page.locator('a[href^="/series/"]').count(), 0);
   assert.equal(
     (await page.request.get(`${preview.origin}/topics/`)).status(),
     404

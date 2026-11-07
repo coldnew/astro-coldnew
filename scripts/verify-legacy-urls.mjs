@@ -3,7 +3,7 @@ import { access, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium, firefox } from 'playwright';
 import {
-  categoryTerms,
+  articleCategories,
   taxonomyPath,
   taxonomyTerms,
 } from '../src/lib/blog-taxonomy.mjs';
@@ -54,7 +54,7 @@ try {
   for (const pub of publications) {
     for (const [kind, terms] of [
       ['tags', taxonomyTerms(pub.data.metadata.tags)],
-      ['categories', categoryTerms(pub.data.metadata.category)],
+      ['categories', articleCategories(pub.data.metadata)],
     ]) {
       for (const term of terms)
         counts[kind].set(term, (counts[kind].get(term) ?? 0) + 1);
@@ -66,8 +66,13 @@ try {
       assert.equal(response.status, 200, `${kind}: ${term}`);
       const html = await response.text();
       const articles = [...html.matchAll(/<article class="group">/g)];
+      const ordered =
+        /<ol[^>]*class="[^"]*blog-article-list[^"]*"[^>]*>([\s\S]*?)<\/ol>/.exec(
+          html
+        )?.[1] ?? '';
+      const chapters = [...ordered.matchAll(/<li(?:\s|>)/g)].length;
       assert.equal(
-        articles.length,
+        articles.length + chapters,
         count,
         `${kind} ${term}: filtered article count`
       );
@@ -180,7 +185,7 @@ function countsSize(kind) {
     publications.flatMap((pub) =>
       kind === 'tags'
         ? taxonomyTerms(pub.data.metadata.tags)
-        : categoryTerms(pub.data.metadata.category)
+        : articleCategories(pub.data.metadata)
     )
   ).size;
 }

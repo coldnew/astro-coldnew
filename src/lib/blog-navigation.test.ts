@@ -66,3 +66,18 @@ test('continue reading respects series boundaries and ranks distinct related pos
   expect(result.related.map((p) => p.id)).toEqual(['near', 'far']);
   expect(getContinueReading(entries, 'private').related).toEqual([]);
 });
+
+test('ordered groups link to categories and retain public chapter metadata', () => {
+  const entries = [
+    post('intro', { series: 'android-things', seriesOrder: 1 }),
+    post('next', { series: 'android-things', seriesOrder: 2 }),
+    post('draft', { series: 'android-things', published: false }),
+  ];
+  const group = getSeries(entries)[0];
+  expect(group.category).toBe('Android Things 學習筆記 (Raspberry Pi 3)');
+  expect(group.url).toContain('/categories/');
+  expect(group.url).not.toContain('/series/');
+  expect(group.articles).toHaveLength(2);
+  expect(buildBlogNavigation(entries).stats.categories).toBe(1);
+  expect(getContinueReading(entries, 'intro').next?.id).toBe('next');
+});
