@@ -1,0 +1,148 @@
+/**
+ * One entry per self-closing MDX component (`<Name prop="…" />`). The MDX
+ * adapter, editor plugin, `/` menu, source completions, Blog build and
+ * publication snapshot all read this list, so adding a block is one entry
+ * plus an editor renderer and a Blog component.
+ *
+ * Only literal string/boolean props are read. Anything else (expressions,
+ * spread, unknown props, children) is left to the adapter's raw-source
+ * block, so unknown MDX is never rewritten.
+ */
+export type PropSpec = {
+  type: 'string' | 'url' | 'number' | 'boolean';
+  /** Written even when empty. */
+  required?: boolean;
+  /** Omitted from the source when the value equals this. */
+  default?: string;
+};
+
+export type ComponentSpec = {
+  /** JSX name in MDX. */
+  name: string;
+  /** Yoopta block type and root element type. */
+  block: string;
+  element: string;
+  props: Record<string, PropSpec>;
+  slash: { title: string; description: string; keywords: string[] };
+  /** Inserted by the source editor's completion and snippet menu. */
+  snippet: string;
+  /** Attachment paths a publication snapshot must copy. */
+  assets?: (props: ComponentProps) => string[];
+};
+
+export type ComponentProps = Record<string, string | boolean>;
+
+export const COMPONENTS: ComponentSpec[] = [
+  {
+    name: 'TableOfContents',
+    block: 'KnowledgeTableOfContents',
+    element: 'knowledge-toc',
+    props: {
+      title: { type: 'string', default: '目錄' },
+      // Deepest heading level listed (2–4).
+      depth: { type: 'number', default: '3' },
+    },
+    slash: {
+      title: '目錄',
+      description: '依本頁標題自動產生',
+      keywords: ['toc', 'table of contents', 'outline', 'contents', '目錄'],
+    },
+    snippet: '<TableOfContents />',
+  },
+];
+
+const byName = new Map(COMPONENTS.map((spec) => [spec.name, spec]));
+const byBlock = new Map(COMPONENTS.map((spec) => [spec.block, spec]));
+export const componentByName = (name: string) => byName.get(name);
+export const componentByBlock = (block: string) => byBlock.get(block);
+
+function valid(spec: PropSpec, value: string | boolean) {
+  if (spec.type === 'boolean') return typeof value === 'boolean';
+  if (typeof value !== 'string') return false;
+  if (spec.type === 'number')
+    return value === '' || Number.isFinite(Number(value));
+  if (spec.type === 'url')
+    return value === '' || /^(https?:\/\/|\.{0,2}\/|[\w-]+\.)/.test(value);
+  return true;
+}
+
+type JsxNode = {
+  type: string;
+  name?: string | null;
+  attributes?: { type: string; name?: string; value?: unknown }[];
+  children?: unknown[];
+};
+
+/** Props of a registered component node, or undefined to keep it as source. */
+export function readComponent(
+  node: JsxNode
+): { spec: ComponentSpec; props: ComponentProps } | undefined {
+  if (node.type !== 'mdxJsxFlowElement' || !node.name) return;
+  const spec = byName.get(node.name);
+  if (!spec || node.children?.length) return;
+  const props: ComponentProps = {};
+  for (const attribute of node.attributes ?? []) {
+    if (attribute.type !== 'mdxJsxAttribute' || !attribute.name) return;
+    const prop = spec.props[attribute.name];
+    if (!prop || attribute.name in props) return;
+    const value =
+      attribute.value === null || attribute.value === undefined
+        ? true
+        : attribute.value;
+    if (typeof value !== 'string' && value !== true) return;
+    if (!valid(prop, value)) return;
+    props[attribute.name] = value;
+  }
+  for (const [name, prop] of Object.entries(spec.props))
+    if (prop.required && !(name in props)) return;
+  return { spec, props };
+}
+
+const quote = (value: string) =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/\n/g, '&#10;');
+
+/** Canonical source: props in schema order, defaults and empty optionals left out. */
+export function writeComponent(spec: ComponentSpec, props: ComponentProps) {
+  const parts = [spec.name];
+  for (const [name, prop] of Object.entries(spec.props)) {
+    const value = props[name];
+    if (prop.type === 'boolean') {
+      if (value === true) parts.push(name);
+      continue;
+    }
+    const text = typeof value === 'string' ? value : '';
+    if (!prop.required && (text === '' || text === prop.default)) continue;
+    parts.push(`${name}="${quote(text)}"`);
+  }
+  return `<${parts.join(' ')} />`;
+}
+
+/** Only the schema's props, with defaults filled in, for editors and renderers. */
+export function componentProps(
+  spec: ComponentSpec,
+  props: Record<string, unknown>
+): ComponentProps {
+  const result: ComponentProps = {};
+  for (const [name, prop] of Object.entries(spec.props)) {
+    const value = props[name];
+    if (prop.type === 'boolean') result[name] = value === true;
+    else
+      result[name] = typeof value === 'string' ? value : (prop.default ?? '');
+  }
+  return result;
+}
+
+/** Same meaning, so an untouched block can be written back byte-for-byte. */
+export function sameProps(
+  spec: ComponentSpec,
+  a: Record<string, unknown>,
+  b: Record<string, unknown>
+) {
+  const left = componentProps(spec, a);
+  const right = componentProps(spec, b);
+  return Object.keys(spec.props).every((name) => left[name] === right[name]);
+}

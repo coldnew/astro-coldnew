@@ -13,6 +13,7 @@ import { FinanceView } from './components/FinanceView';
 import { ImageGrid, ImageGridItem } from './components/ImageGrid';
 import { Installation } from './components/Installation';
 import { NoteImage } from './components/NoteImage';
+import { TableOfContents } from './components/TableOfContents';
 import {
   Tab,
   Tabs,
@@ -68,6 +69,7 @@ const defaultMdxComponents: MDXComponents = {
   XPostGrid,
   FinanceView,
   VideoEmbed,
+  TableOfContents,
   Card,
   Cards,
   CodeBlockTabs,

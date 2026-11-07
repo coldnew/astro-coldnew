@@ -114,6 +114,7 @@
     "hast-util-from-html": "^2.0.3",
     "html-to-jsx-transform": "^1.2.1",
     "lucide-react": "^1.8.0",
+    "mdast-util-to-string": "^4.0.0",
     "mermaid": "^11.14.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
@@ -136,7 +137,8 @@
     "typescript": "^5.9.3",
     "unified": "^11.0.5",
     "uniorg-parse": "^3.2.0",
-    "uniorg-rehype": "^2.2.0"
+    "uniorg-rehype": "^2.2.0",
+    "unist-util-visit": "^5.2.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.12",

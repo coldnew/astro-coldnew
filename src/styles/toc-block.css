@@ -1,0 +1,11 @@
+/* <TableOfContents />: shared by the Blog, private preview and editor. */
+.toc-block { margin: 1.25rem 0; padding: .75rem 1rem; border-left: 3px solid #e3e2e0; }
+.toc-block-title { margin: 0 0 .35rem; font-size: .8rem; font-weight: 600; letter-spacing: .02em; color: #787774; }
+.toc-block ol { list-style: none; margin: 0; padding: 0; }
+.toc-block li { margin: 0; padding-top: .15rem; padding-bottom: .15rem; line-height: 1.45; }
+.toc-block a { color: inherit; text-decoration: none; border-bottom: 1px solid rgba(55, 53, 47, .25); overflow-wrap: anywhere; }
+.toc-block a:hover { border-bottom-color: currentColor; }
+.toc-block-empty { margin: 0; color: #91918e; font-size: .9rem; }
+.dark .toc-block { border-left-color: #3f3f46; }
+.dark .toc-block-title, .dark .toc-block-empty { color: #a1a1aa; }
+.dark .toc-block a { border-bottom-color: rgba(255, 255, 255, .25); }

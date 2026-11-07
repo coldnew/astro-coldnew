@@ -12,6 +12,13 @@ import {
 } from '../../lib/knowledge-syntax';
 import { escapeMdxEsm } from './ai-text';
 import { uniqueId } from './browser-utils';
+import {
+  componentByBlock,
+  componentProps,
+  readComponent,
+  sameProps,
+  writeComponent,
+} from './component-registry';
 import { readFinanceView } from './finance-model';
 import {
   readImage,
@@ -189,6 +196,18 @@ function project(
   allowJsx: boolean,
   definitions: Definitions
 ): { type: string; root: SlateElement } {
+  const component = allowJsx ? readComponent(node) : undefined;
+  if (component)
+    return {
+      type: component.spec.block,
+      root: element(component.spec.element, [{ text: '' }], {
+        ...component.props,
+        nodeType: 'void',
+        // Untouched blocks are written back exactly as they were.
+        source: raw,
+        sourceProps: component.props,
+      }),
+    };
   const finance = allowJsx ? readFinanceView(node) : undefined;
   if (finance)
     return {
@@ -555,6 +574,17 @@ function printBlock(
 ): string {
   const root = block.value[0] as SlateElement;
   if (!root) throw new Error('Block has no content');
+  const component = componentByBlock(block.type);
+  if (component) {
+    const props = root.props ?? {};
+    if (
+      typeof props.source === 'string' &&
+      props.sourceProps &&
+      sameProps(component, props, props.sourceProps)
+    )
+      return props.source;
+    return writeComponent(component, componentProps(component, props));
+  }
   if (block.type === 'FinanceView')
     return String(root.props?.source ?? '<FinanceView />');
   if (block.type === 'VideoEmbed') return writeVideoEmbed(root.props as any);

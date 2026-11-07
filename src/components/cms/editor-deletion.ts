@@ -2,6 +2,7 @@ import type { YooEditor } from '@yoopta/editor';
 import { Editor, Node, type Point, Range, Transforms } from 'slate';
 import { ReactEditor } from 'slate-react';
 import { uniqueId } from './browser-utils';
+import { COMPONENTS } from './component-registry';
 
 export const ATOMIC_BLOCKS = new Set([
   'Image',
@@ -14,6 +15,7 @@ export const ATOMIC_BLOCKS = new Set([
   'FinanceView',
   'Divider',
   'Table',
+  ...COMPONENTS.map((spec) => spec.block),
 ]);
 const isReadOnly = (editor: YooEditor) =>
   editor.readOnly || Boolean(editor.refElement?.closest('fieldset[disabled]'));

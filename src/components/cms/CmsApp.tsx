@@ -28,6 +28,8 @@ import { BlockDeletionControls } from './BlockDeletionControls';
 import { withBlockHistory } from './block-history';
 import { uniqueId } from './browser-utils';
 import { ChatView } from './ChatView';
+import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
+import { COMPONENTS, componentByBlock } from './component-registry';
 import { DocumentOutline } from './DocumentOutline';
 import { EditableLink } from './EditableLink';
 import { EDIT_LINK_EVENT, EditorContextMenu } from './EditorContextMenu';
@@ -295,6 +297,7 @@ const PLUGINS = [
   }),
   KnowledgeCode,
   ImageGallery,
+  ...COMPONENT_PLUGINS,
 ].map(withBlockHistory);
 
 const MARKS = [Bold, Italic, Strike, CodeMark];
@@ -431,6 +434,11 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
     keywords: ['video', 'youtube', 'iframe', 'embed', '影片'],
     icon: <Play aria-hidden="true" size={18} />,
   },
+  ...COMPONENTS.map((spec) => ({
+    id: spec.block,
+    ...spec.slash,
+    icon: componentIcon(spec),
+  })),
   {
     id: 'Divider',
     title: '分隔線',
@@ -449,6 +457,10 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
 
 const OK_SNIPPETS = [
   { label: '財務資料', value: '<FinanceView />\n' },
+  ...COMPONENTS.map((spec) => ({
+    label: spec.slash.title,
+    value: `${spec.snippet}\n`,
+  })),
   { label: '影片', value: '<VideoEmbed url="" title="YouTube 影片" />\n' },
   {
     label: 'Note',
@@ -2132,10 +2144,11 @@ export function CmsApp() {
         return;
       }
 
-      if (KNOWLEDGE_SNIPPETS[item.id]) {
-        const block = Object.values(
-          loadMdx(KNOWLEDGE_SNIPPETS[item.id]).value
-        )[0];
+      // Snippets and registry components insert the block their MDX loads as.
+      const snippet =
+        KNOWLEDGE_SNIPPETS[item.id] ?? componentByBlock(item.id)?.snippet;
+      if (snippet) {
+        const block = Object.values(loadMdx(snippet).value)[0];
         editor.toggleBlock(block.type, {
           scope: 'block',
           preserveContent: false,

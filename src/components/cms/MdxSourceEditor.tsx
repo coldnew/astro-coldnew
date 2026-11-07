@@ -27,9 +27,17 @@ import {
   useRef,
 } from 'react';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
+import { COMPONENTS } from './component-registry';
 import { registerSourceEditor, type SourceEditorHandle } from './source-editor';
 
 const completions = [
+  ...COMPONENTS.map((spec) =>
+    snippetCompletion(spec.snippet, {
+      label: spec.name,
+      type: 'class',
+      detail: spec.slash.description,
+    })
+  ),
   snippetCompletion('<FinanceView />', {
     label: 'FinanceView',
     type: 'class',
