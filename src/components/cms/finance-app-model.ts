@@ -133,6 +133,7 @@ export type Entry = {
   postings?: { accountId: string; amount: number }[];
   /** Owned by an investment record (buy/sell cash or a dividend). */
   tradeId?: string | null;
+  receipts?: { file: string; name: string; size: number; createdAt: string }[];
   pageId: string;
   pagePath?: string | null;
   pageTitle?: string | null;

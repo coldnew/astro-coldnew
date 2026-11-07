@@ -9,7 +9,7 @@ import {
   TRANSACTION_STATUSES,
 } from './finance-source.mjs';
 
-export const FINANCE_SCHEMA_VERSION = 10;
+export const FINANCE_SCHEMA_VERSION = 11;
 /** Public daily rates (no key); terms ask for attribution in the UI. */
 export const RATE_SOURCE =
   // Tests point this at a local server.
@@ -217,6 +217,11 @@ export async function createFinanceStore(root) {
           CREATE TABLE IF NOT EXISTS imports (id TEXT PRIMARY KEY, workspace TEXT NOT NULL, accountId TEXT NOT NULL, fileName TEXT NOT NULL, createdAt TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS import_rows (importId TEXT NOT NULL, transactionId TEXT NOT NULL, PRIMARY KEY(importId,transactionId));
           PRAGMA user_version=10;
+        `);
+      if (indexedVersion < 11)
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS receipts (transactionId TEXT NOT NULL, file TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, createdAt TEXT NOT NULL, PRIMARY KEY(transactionId,file));
+          PRAGMA user_version=11;
         `);
     });
     if (rebuildTransactions) {
@@ -841,6 +846,11 @@ export async function createFinanceStore(root) {
       toAmount: other ? other.amount : null,
       // Set when an investment record owns this transaction.
       tradeId: tradeOf(tx.id)?.id ?? null,
+      receipts: db
+        .prepare(
+          'SELECT file,name,size,createdAt FROM receipts WHERE transactionId=? ORDER BY createdAt'
+        )
+        .all(tx.id),
       splits: db
         .prepare(
           'SELECT line,category,amount,memo FROM splits WHERE transactionId=? ORDER BY line'
@@ -892,6 +902,10 @@ export async function createFinanceStore(root) {
     if (filters.tag) {
       where.push("(','||t.tags||',') LIKE ?");
       args.push(`%,${text(filters.tag, 40, '標籤')},%`);
+    }
+    if (filters.pageId) {
+      where.push('t.pageId=?');
+      args.push(text(filters.pageId, 2048, '筆記'));
     }
     if (filters.payee) {
       where.push('t.payee=?');
@@ -1637,6 +1651,9 @@ export async function createFinanceStore(root) {
           .get(workspace, uuid(id)) || fail('找不到這筆投資紀錄', 404);
       db.prepare('DELETE FROM trades WHERE id=?').run(row.id);
       if (row.transactionId) {
+        db.prepare('DELETE FROM receipts WHERE transactionId=?').run(
+          row.transactionId
+        );
         db.prepare('DELETE FROM splits WHERE transactionId=?').run(
           row.transactionId
         );
@@ -1682,6 +1699,50 @@ export async function createFinanceStore(root) {
         .all(...[workspace, ...(accountId ? [accountId] : [])]),
     };
   }
+
+  // ---- Receipts ----
+  function addReceipt(workspace, { transactionId, file, name, size }) {
+    return atomic(() => {
+      const tx = transaction(workspace, transactionId);
+      db.prepare(
+        'INSERT INTO receipts(transactionId,file,name,size,createdAt) VALUES(?,?,?,?,?) ON CONFLICT(transactionId,file) DO UPDATE SET name=excluded.name'
+      ).run(
+        tx.id,
+        file,
+        text(name, 200, '檔名') || file,
+        size,
+        new Date().toISOString()
+      );
+      return entry(workspace, tx.id);
+    });
+  }
+  /** Removes a receipt; says whether its file is still used elsewhere. */
+  function removeReceipt(workspace, { transactionId, file }) {
+    return atomic(() => {
+      const tx = transaction(workspace, transactionId);
+      db.prepare('DELETE FROM receipts WHERE transactionId=? AND file=?').run(
+        tx.id,
+        file
+      );
+      const used = Boolean(
+        db.prepare('SELECT 1 FROM receipts WHERE file=?').get(file)
+      );
+      return { used };
+    });
+  }
+  /** Whether a receipt file belongs to this workspace. */
+  const receiptIn = (workspace, file) =>
+    atomic(
+      () =>
+        Boolean(
+          db
+            .prepare(
+              'SELECT 1 FROM receipts r JOIN transactions t ON t.id=r.transactionId WHERE t.workspace=? AND r.file=?'
+            )
+            .get(workspace, file)
+        ),
+      false
+    );
 
   // ---- Statement imports ----
   /**
@@ -1795,6 +1856,7 @@ export async function createFinanceStore(root) {
       }
       for (const txId of ids) {
         db.prepare('DELETE FROM import_rows WHERE transactionId=?').run(txId);
+        db.prepare('DELETE FROM receipts WHERE transactionId=?').run(txId);
         db.prepare('DELETE FROM splits WHERE transactionId=?').run(txId);
         db.prepare('DELETE FROM postings WHERE transactionId=?').run(txId);
         db.prepare('DELETE FROM transactions WHERE id=?').run(txId);
@@ -2422,6 +2484,9 @@ export async function createFinanceStore(root) {
     reconcileSummary: (...args) =>
       atomic(() => reconcileSummary(...args), false),
     previewImport: (...args) => atomic(() => previewImport(...args), false),
+    addReceipt,
+    removeReceipt,
+    receiptIn,
     commitImport,
     undoImport,
     importList: (...args) => atomic(() => importList(...args), false),

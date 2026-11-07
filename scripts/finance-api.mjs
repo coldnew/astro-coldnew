@@ -1,5 +1,25 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { ContentError } from './content-store.mjs';
+import { RECEIPT_FILE } from './finance-source.mjs';
 import { createFinanceStore, financeMonth } from './finance-store.mjs';
+
+const RECEIPT_TYPES = {
+  '.jpg': 'jpg',
+  '.jpeg': 'jpg',
+  '.png': 'png',
+  '.webp': 'webp',
+  '.gif': 'gif',
+  '.pdf': 'pdf',
+};
+const RECEIPT_MIME = {
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  pdf: 'application/pdf',
+};
 
 /** Private, page-scoped API. The MDX page decides workspace membership. */
 export function createFinanceApi(root, notes, workspaces) {
@@ -51,6 +71,12 @@ export function createFinanceApi(root, notes, workspaces) {
         const filters = Object.fromEntries(url.searchParams);
         delete filters.path;
         delete filters.workspace;
+        // A note's own transactions ("相關收支").
+        if (filters.linked === '1') {
+          if (!page) throw new ContentError('需要筆記路徑', 400);
+          filters.pageId = page.id;
+        }
+        delete filters.linked;
         filters.deleted = filters.deleted === '1';
         const result = finance.query(workspace, filters);
         const pages = new Map(
@@ -220,6 +246,62 @@ export function createFinanceApi(root, notes, workspaces) {
         return syncTwse(finance, workspace);
       }
       throw new ContentError('Not found', 404);
+    },
+    /** Saves a receipt (image or PDF) for a transaction, content-addressed. */
+    async uploadReceipt(url, bytes) {
+      const workspace = url.searchParams.get('workspace') ?? '';
+      await workspaces.require(workspace);
+      const finance = await store();
+      const name =
+        String(url.searchParams.get('name') ?? '')
+          .trim()
+          .slice(0, 200) || '收據';
+      const extension = RECEIPT_TYPES[path.extname(name).toLowerCase()];
+      if (!extension)
+        throw new ContentError('收據只接受 JPG、PNG、WebP、GIF 或 PDF', 415);
+      if (!bytes.length) throw new ContentError('檔案是空的', 400);
+      const file = `${createHash('sha256').update(bytes).digest('hex')}.${extension}`;
+      const folder = path.join(root, 'finance', 'receipts');
+      await mkdir(folder, { recursive: true });
+      const target = path.join(folder, file);
+      const temporary = `${target}.${randomUUID()}.tmp`;
+      await writeFile(temporary, bytes, { flag: 'wx' });
+      await rename(temporary, target);
+      return {
+        entry: finance.addReceipt(workspace, {
+          transactionId: url.searchParams.get('transactionId') ?? '',
+          file,
+          name,
+          size: bytes.length,
+        }),
+      };
+    },
+    async readReceipt(url) {
+      const workspace = url.searchParams.get('workspace') ?? '';
+      await workspaces.require(workspace);
+      const file = url.searchParams.get('file') ?? '';
+      if (
+        !RECEIPT_FILE.test(file) ||
+        !(await store()).receiptIn(workspace, file)
+      )
+        throw new ContentError('找不到這張收據', 404);
+      return {
+        bytes: await readFile(path.join(root, 'finance', 'receipts', file)),
+        type: RECEIPT_MIME[file.split('.').pop()],
+      };
+    },
+    async removeReceipt(payload) {
+      await workspaces.require(payload.workspace);
+      const { used } = (await store()).removeReceipt(
+        payload.workspace,
+        payload
+      );
+      // The file goes when nothing refers to it (Git keeps its history).
+      if (!used && RECEIPT_FILE.test(payload.file))
+        await rm(path.join(root, 'finance', 'receipts', payload.file), {
+          force: true,
+        });
+      return { ok: true };
     },
     async snapshot(page, month) {
       return (await store()).snapshot(page.workspaceId, month);

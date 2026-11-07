@@ -116,6 +116,32 @@ export const COMPONENTS: ComponentSpec[] = [
     snippet: '<Audio src="" />',
   },
   {
+    name: 'FinanceAccounts',
+    block: 'KnowledgeFinanceAccounts',
+    element: 'knowledge-finance-accounts',
+    props: {},
+    slash: {
+      title: '帳戶餘額',
+      description: '這個工作區所有帳戶的餘額（私人，不會公開）',
+      keywords: ['accounts', 'balance', 'finance', '帳戶', '餘額', '理財'],
+    },
+    snippet: '<FinanceAccounts />',
+  },
+  {
+    name: 'FinanceUpcoming',
+    block: 'KnowledgeFinanceUpcoming',
+    element: 'knowledge-finance-upcoming',
+    props: {
+      days: { type: 'number', default: '14' },
+    },
+    slash: {
+      title: '即將到期的帳單',
+      description: '逾期與接下來幾天要付的帳單（私人，不會公開）',
+      keywords: ['bills', 'upcoming', 'finance', '帳單', '到期', '理財'],
+    },
+    snippet: '<FinanceUpcoming />',
+  },
+  {
     name: 'FinanceNetWorth',
     block: 'KnowledgeFinanceNetWorth',
     element: 'knowledge-finance-net-worth',

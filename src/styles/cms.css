@@ -2488,3 +2488,12 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 .cms-page-notes button { justify-self: start; max-width: 100%; padding: 6px 10px; border: 1px solid var(--cms-border-strong); border-radius: 5px; background: var(--cms-bg); color: var(--cms-text); }
 .cms-page-notes button:disabled { opacity: .5; }
 @media (max-width: 600px) { .cms-page-notes textarea { font-size: 16px; } }
+.cms-page-transactions { margin: 16px 0 0; color: var(--cms-text-muted); font-size: 13px; }
+.cms-page-transactions summary { cursor: pointer; }
+.cms-page-transactions summary small { margin-left: 8px; color: var(--cms-text-faint); }
+.cms-page-transactions ul { list-style: none; margin: 8px 0; padding: 0; }
+.cms-page-transactions li { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--cms-border-soft); color: var(--cms-text); }
+.cms-page-transactions li small { color: var(--cms-text-faint); }
+.cms-page-transactions li > span:last-child { font-variant-numeric: tabular-nums; }
+.cms-page-transactions .cms-amount-out { color: var(--cms-c-eb5757); }
+.cms-page-transactions a { color: var(--cms-text-muted); }

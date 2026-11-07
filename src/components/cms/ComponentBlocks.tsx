@@ -7,6 +7,7 @@ import {
 } from '@yoopta/editor';
 import {
   Bookmark as BookmarkIcon,
+  CalendarClock,
   FileText,
   ListTree,
   Music,
@@ -15,8 +16,10 @@ import {
   RefreshCw,
   Table2,
   TrendingUp,
+  Wallet,
 } from 'lucide-react';
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { CURRENCIES } from '../../../scripts/finance-currencies.mjs';
 import { AudioPlayer, FileCard, fileName, PdfEmbed } from '../Attachments';
 import { type BudgetReport, FinanceBudget } from '../FinanceBudget';
 import { type FinanceReport, NetWorthChart } from '../FinanceCharts';
@@ -443,8 +446,141 @@ function NetWorthBlock({ props }: Parameters<Renderer>[0]) {
   );
 }
 
+/** JSON from the finance API through the note's own path. */
+function useNoteFinance<T>(route: string, params: Record<string, string>) {
+  const pagePath = useContext(PagePathContext);
+  const [data, setData] = useState<T>();
+  const [error, setError] = useState('');
+  const key = JSON.stringify(params);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: params by value
+  useEffect(() => {
+    if (!pagePath) return;
+    let live = true;
+    fetch(
+      `/api/workspace/finance${route}?${new URLSearchParams({ path: pagePath, ...params })}`,
+      { cache: 'no-store' }
+    )
+      .then(async (response) => {
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || '理財資料暫時無法讀取');
+        if (live) setData(body);
+      })
+      .catch((reason) => live && setError(reason.message));
+    return () => {
+      live = false;
+    };
+  }, [pagePath, route, key]);
+  return { data, error };
+}
+const blockMoney = (minor: number, currency: string) =>
+  new Intl.NumberFormat('zh-TW', {
+    style: 'currency',
+    currencyDisplay: 'code',
+    currency,
+  }).format(minor / 10 ** (CURRENCIES[currency] ?? 2));
+
+/** Every account's balance in the note's workspace. */
+function AccountsBlock() {
+  const { data, error } = useNoteFinance<{
+    accounts: {
+      id: string;
+      name: string;
+      currency: string;
+      balance: number;
+      invested?: number;
+      archived: number;
+    }[];
+    baseCurrency: string;
+    total: { net: number; missing: string[] };
+  }>('/overview', {});
+  return (
+    <div className="finance-view">
+      <p className="fin-muted">帳戶餘額（私人）</p>
+      {error ? (
+        <p className="cms-error">{error}</p>
+      ) : (
+        data && (
+          <ul className="fin-block-list" aria-label="帳戶餘額">
+            {data.accounts
+              .filter((item) => !item.archived)
+              .map((item) => (
+                <li key={item.id}>
+                  <span>{item.name}</span>
+                  <span>
+                    {blockMoney(
+                      item.balance + (item.invested ?? 0),
+                      item.currency
+                    )}
+                  </span>
+                </li>
+              ))}
+            <li className="fin-block-total">
+              <span>淨資產（{data.baseCurrency}）</span>
+              <span>{blockMoney(data.total.net, data.baseCurrency)}</span>
+            </li>
+          </ul>
+        )
+      )}
+    </div>
+  );
+}
+
+/** Bills overdue or due within N days. */
+function UpcomingBlock({ props }: Parameters<Renderer>[0]) {
+  const days = String(Math.min(Math.max(Number(props.days) || 14, 1), 366));
+  const { data, error } = useNoteFinance<{
+    upcoming: {
+      scheduleId: string;
+      date: string;
+      status: string;
+      kind: string;
+      payee: string;
+      category: string;
+      amount: number;
+      currency: string;
+    }[];
+  }>('/schedules', { days });
+  return (
+    <div className="finance-view">
+      <p className="fin-muted">即將到期的帳單 · {days} 天內（私人）</p>
+      {error ? (
+        <p className="cms-error">{error}</p>
+      ) : data && !data.upcoming.length ? (
+        <p className="fin-muted">沒有到期的帳單。</p>
+      ) : (
+        data && (
+          <ul className="fin-block-list" aria-label="即將到期的帳單">
+            {data.upcoming.map((item) => (
+              <li key={`${item.scheduleId}-${item.date}`}>
+                <span className={item.status === 'overdue' ? 'fin-out' : ''}>
+                  {item.date} {item.payee || item.category}
+                  {item.status === 'overdue' ? '（逾期）' : ''}
+                </span>
+                <span>
+                  {blockMoney(
+                    item.kind === 'expense' ? -item.amount : item.amount,
+                    item.currency
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+    </div>
+  );
+}
+
 /** Editor renderers and icons for registry components. */
 const EDITORS: Record<string, { render: Renderer; icon: ReactNode }> = {
+  FinanceAccounts: {
+    render: AccountsBlock,
+    icon: <Wallet size={18} aria-hidden="true" />,
+  },
+  FinanceUpcoming: {
+    render: UpcomingBlock,
+    icon: <CalendarClock size={18} aria-hidden="true" />,
+  },
   FinanceNetWorth: {
     render: NetWorthBlock,
     icon: <TrendingUp size={18} aria-hidden="true" />,

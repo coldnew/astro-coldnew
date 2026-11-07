@@ -194,7 +194,14 @@ export function FinanceApp({
         )}
       </section>
     );
-  const shared = { overview, call, onSaved: saved, onError: setError, version };
+  const shared = {
+    overview,
+    call,
+    onSaved: saved,
+    onError: setError,
+    version,
+    workspace: workspaceId,
+  };
   return (
     <section className="fin-app" aria-label="理財">
       <header className="fin-app-header">
@@ -271,6 +278,7 @@ export function FinanceApp({
 }
 
 type Shared = {
+  workspace: string;
   overview: Overview;
   call: ReturnType<typeof useFinance>;
   onSaved: (status: string) => void;
@@ -703,7 +711,15 @@ function TransactionsTab(
     onOpenPage: (path: string) => void;
   }
 ) {
-  const { overview, call, version, onSaved, onError, accountFilter } = props;
+  const {
+    overview,
+    call,
+    version,
+    onSaved,
+    onError,
+    accountFilter,
+    workspace,
+  } = props;
   const [period, setPeriod] = useState<Period>('month');
   const [custom, setCustom] = useState({ from: '', to: '' });
   const [category, setCategory] = useState('');
@@ -1147,6 +1163,9 @@ function TransactionsTab(
                       <td>{entry.date}</td>
                       <td>
                         <strong>{entry.payee || '—'}</strong>
+                        {entry.receipts?.length ? (
+                          <small>📎 {entry.receipts.length} 張收據</small>
+                        ) : null}
                         {entry.memo && <small>{entry.memo}</small>}
                         {entry.tags && (
                           <small className="fin-tags">
@@ -1270,6 +1289,7 @@ function TransactionsTab(
       {editing && (
         <TransactionEditor
           entry={editing}
+          workspace={workspace}
           overview={overview}
           call={call}
           onClose={() => setEditing(null)}
@@ -1287,6 +1307,7 @@ function TransactionsTab(
 /** Every field of one transaction, including splits, deletion and status. */
 function TransactionEditor({
   entry,
+  workspace,
   overview,
   call,
   onClose,
@@ -1294,6 +1315,7 @@ function TransactionEditor({
   onError,
 }: {
   entry: Entry;
+  workspace: string;
   overview: Overview;
   call: ReturnType<typeof useFinance>;
   onClose: () => void;
@@ -1337,10 +1359,18 @@ function TransactionEditor({
     if (!amount) return onError('金額格式不正確');
     setBusy(true);
     try {
+      const linked = pageTitle.trim()
+        ? pages.find((page) => page.title === pageTitle.trim())
+        : null;
+      if (pageTitle.trim() && !linked) {
+        setBusy(false);
+        return onError(`找不到標題為「${pageTitle.trim()}」的筆記`);
+      }
       await call('/transactions/update', {
         id: entry.id,
         revision: entry.revision,
         ...form,
+        pageId: linked?.id ?? '',
         amount,
         toAccountId: form.kind === 'transfer' ? form.toAccountId : null,
         toAmount: (() => {
@@ -1369,6 +1399,37 @@ function TransactionEditor({
     } finally {
       setBusy(false);
     }
+  };
+  // Notes this transaction can be linked to, by title.
+  const [pages, setPages] = useState<{ id: string; title: string }[]>([]);
+  const [pageTitle, setPageTitle] = useState(entry.pageTitle ?? '');
+  const [receipts, setReceipts] = useState(entry.receipts ?? []);
+  useEffect(() => {
+    fetch('/api/workspace/pages', { cache: 'no-store' })
+      .then((response) => response.json())
+      .then((data) =>
+        setPages(
+          (data.posts ?? [])
+            .filter(
+              (page: { workspaceId: string; deletedAt?: string }) =>
+                page.workspaceId === workspace && !page.deletedAt
+            )
+            .map((page: { id: string; title: string }) => ({
+              id: page.id,
+              title: page.title,
+            }))
+        )
+      )
+      .catch(() => {});
+  }, [workspace]);
+  const uploadReceipt = async (file: File) => {
+    const response = await fetch(
+      `/api/workspace/finance/receipts/upload?${new URLSearchParams({ workspace, transactionId: entry.id, name: file.name })}`,
+      { method: 'POST', body: file }
+    );
+    const data = await response.json();
+    if (!response.ok) return onError(data.error || '收據上傳失敗');
+    setReceipts(data.entry.receipts);
   };
   const remove = async () => {
     try {
@@ -1526,6 +1587,69 @@ function TransactionEditor({
             />
           </label>
         </div>
+        <div className="fin-dialog-grid">
+          <label className="fin-wide">
+            關聯筆記
+            <input
+              list="fin-pages"
+              placeholder="輸入筆記標題（留白＝不關聯）"
+              value={pageTitle}
+              onChange={(event) => setPageTitle(event.target.value)}
+            />
+          </label>
+        </div>
+        <datalist id="fin-pages">
+          {pages.map((page) => (
+            <option key={page.id} value={page.title} />
+          ))}
+        </datalist>
+        <fieldset className="fin-receipts">
+          <legend>收據</legend>
+          {receipts.length > 0 && (
+            <ul>
+              {receipts.map((receipt) => (
+                <li key={receipt.file}>
+                  <a
+                    href={`/api/workspace/finance/receipt?${new URLSearchParams({ workspace, file: receipt.file })}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {receipt.name}
+                  </a>
+                  <button
+                    type="button"
+                    aria-label={`移除收據 ${receipt.name}`}
+                    onClick={async () => {
+                      try {
+                        await call('/receipts/delete', {
+                          transactionId: entry.id,
+                          file: receipt.file,
+                        });
+                        setReceipts(
+                          receipts.filter((item) => item.file !== receipt.file)
+                        );
+                      } catch (reason) {
+                        onError(message(reason));
+                      }
+                    }}
+                  >
+                    <X size={13} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+            aria-label="上傳收據"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void uploadReceipt(file);
+            }}
+          />
+        </fieldset>
         {form.kind !== 'transfer' && (
           <fieldset className="fin-splits">
             <legend>分割到多個分類</legend>

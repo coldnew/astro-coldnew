@@ -496,6 +496,46 @@ export function createWorkspaceApi({
     }
 
     try {
+      if (
+        url.pathname === '/api/cms/finance/receipts/upload' &&
+        req.method === 'POST'
+      ) {
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > 10 * 1024 * 1024)
+            throw new ContentError('收據檔案超過 10 MB', 413);
+          chunks.push(chunk);
+        }
+        sendJson(
+          res,
+          200,
+          await finance.uploadReceipt(url, Buffer.concat(chunks))
+        );
+        return;
+      }
+      if (url.pathname === '/api/cms/finance/receipt' && req.method === 'GET') {
+        const { bytes, type } = await finance.readReceipt(url);
+        res.writeHead(200, {
+          'Content-Type': type,
+          'Cache-Control': 'private, max-age=31536000, immutable',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(bytes);
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/finance/receipts/delete' &&
+        req.method === 'POST'
+      ) {
+        sendJson(
+          res,
+          200,
+          await finance.removeReceipt(JSON.parse(await getRequestBody(req)))
+        );
+        return;
+      }
       if (/^\/api\/cms\/finance(?:\/|$)/.test(url.pathname)) {
         res.setHeader('Cache-Control', 'no-store');
         const payload =

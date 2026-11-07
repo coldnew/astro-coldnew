@@ -208,3 +208,63 @@ it('the finance app works on a workspace without a note', async () => {
     (await request('finance/overview?workspace=nope')).status
   ).toBeGreaterThanOrEqual(400);
 });
+
+it('attaches receipts to transactions, serves them per workspace and removes unused files', async () => {
+  const account = randomUUID();
+  await request('finance/accounts', {
+    workspace: 'personal',
+    id: account,
+    name: '錢包',
+    currency: 'TWD',
+  });
+  const created = await request('finance/transactions', {
+    workspace: 'personal',
+    id: randomUUID(),
+    accountId: account,
+    amount: '80',
+    kind: 'expense',
+    date: '2026-11-07',
+    category: '飲食',
+  });
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+  const upload = await fetch(
+    `${origin}/api/workspace/finance/receipts/upload?${new URLSearchParams({ workspace: 'personal', transactionId: created.data.entry.id, name: '發票.png' })}`,
+    { method: 'POST', body: png }
+  );
+  const uploaded = await upload.json();
+  expect(upload.status).toBe(200);
+  const [receipt] = uploaded.entry.receipts;
+  expect(receipt).toMatchObject({ name: '發票.png', size: png.length });
+  expect(receipt.file).toMatch(/^[a-f0-9]{64}\.png$/);
+  const served = await fetch(
+    `${origin}/api/workspace/finance/receipt?workspace=personal&file=${receipt.file}`
+  );
+  expect(served.headers.get('content-type')).toBe('image/png');
+  expect(Buffer.from(await served.arrayBuffer()).equals(png)).toBe(true);
+  expect(
+    (
+      await fetch(
+        `${origin}/api/workspace/finance/receipt?workspace=blog&file=${receipt.file}`
+      )
+    ).status
+  ).toBe(404);
+  const bad = await fetch(
+    `${origin}/api/workspace/finance/receipts/upload?${new URLSearchParams({ workspace: 'personal', transactionId: created.data.entry.id, name: 'x.exe' })}`,
+    { method: 'POST', body: png }
+  );
+  expect(bad.status).toBe(415);
+  await request('finance/receipts/delete', {
+    workspace: 'personal',
+    transactionId: created.data.entry.id,
+    file: receipt.file,
+  });
+  expect(
+    (
+      await fetch(
+        `${origin}/api/workspace/finance/receipt?workspace=personal&file=${receipt.file}`
+      )
+    ).status
+  ).toBe(404);
+  const { readdir } = await import('node:fs/promises');
+  expect(await readdir(path.join(root, 'finance', 'receipts'))).toEqual([]);
+});

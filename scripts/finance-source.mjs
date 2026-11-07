@@ -16,8 +16,10 @@ export const FINANCE_SOURCE_FORMAT = 'notes-finance';
  * v6: investments (trades, prices) and the `trade` transaction kind.
  * v7: account reconciliations against statements.
  * v8: statement imports (each batch and the transactions it created).
+ * v9: receipts attached to transactions (content-addressed files).
  */
-export const FINANCE_SOURCE_VERSION = 8;
+export const FINANCE_SOURCE_VERSION = 9;
+export const RECEIPT_FILE = /^[a-f0-9]{64}\.(jpg|png|webp|gif|pdf)$/;
 export const TRADE_KINDS = ['buy', 'sell', 'dividend', 'split'];
 export const SCHEDULE_FREQUENCIES = ['day', 'week', 'month', 'year'];
 export const ACCOUNT_TYPES = [
@@ -158,6 +160,11 @@ const tables = {
     ['importId', 'transactionId'],
     'importId,transactionId',
   ],
+  receipts: [
+    'receipts',
+    ['transactionId', 'file', 'name', 'size', 'createdAt'],
+    'transactionId,file',
+  ],
   rates: [
     'rates',
     ['workspace', 'base', 'currency', 'date', 'rate', 'source'],
@@ -240,6 +247,9 @@ export function upgradeFinanceSource(input) {
   // v7 → v8: no imports yet.
   if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 7)
     data = { ...data, version: 8, imports: [], importRows: [] };
+  // v8 → v9: no receipts yet.
+  if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 8)
+    data = { ...data, version: 9, receipts: [] };
   return data;
 }
 function upgradeFromV1(data) {
@@ -704,6 +714,22 @@ export function validateFinanceSource(input) {
     seen.add(row.transactionId);
   }
   seen.clear();
+  for (const row of data.receipts) {
+    const key = JSON.stringify([row.transactionId, row.file]);
+    if (
+      !transactions.has(row.transactionId) ||
+      typeof row.file !== 'string' ||
+      !RECEIPT_FILE.test(row.file) ||
+      !isText(row.name, 200, false) ||
+      !integer(row.size, 50 * 1024 * 1024) ||
+      row.size <= 0 ||
+      !instant(row.createdAt) ||
+      seen.has(key)
+    )
+      fail('收據紀錄無效／重複');
+    seen.add(key);
+  }
+  seen.clear();
   for (const row of data.watchlist) {
     const key = JSON.stringify([row.workspace, row.symbol]);
     if (
@@ -754,6 +780,7 @@ export function dumpFinanceSource(db) {
 export function importFinanceSource(db, value) {
   value = validateFinanceSource(value);
   for (const table of [
+    'receipts',
     'import_rows',
     'imports',
     'reconciliations',

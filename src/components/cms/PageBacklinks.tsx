@@ -1,5 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { PageTransactions } from './PageTransactions';
 
 type Unlinked = {
   id: string;
@@ -106,89 +107,100 @@ export function PageBacklinks({
     return () => controller.abort();
   }, [path, refreshKey]);
 
-  if (!state || state.path !== path) return null;
+  // The note's own transactions show with its backlinks (or alone).
+  const finance = (
+    <PageTransactions
+      path={path}
+      refreshKey={refreshKey}
+      workspaceId={workspaceId}
+    />
+  );
+  if (!state || state.path !== path) return finance;
   const count = state.backlinks.reduce(
     (total, item) => total + item.mentions.length,
     0
   );
   const plain = unlinked?.path === path ? unlinked.mentions : [];
-  if (!count && !state.unreadable && !plain.length) return null;
+  if (!count && !state.unreadable && !plain.length) return finance;
   return (
-    <section className="cms-backlinks" aria-label="反向連結">
-      {plain.length > 0 && (
-        <details className="cms-unlinked">
-          <summary>{plain.length} 個未連結的提及</summary>
-          <ul>
-            {plain.map((mention) => (
-              <li key={mention.id}>
-                <strong>
-                  {mention.title}
-                  {mention.workspaceId !== workspaceId && (
-                    <small> · {workspaceName(mention.workspaceId)}</small>
-                  )}
-                </strong>
-                <div className="cms-unlinked-row">
-                  <button
-                    type="button"
-                    aria-label={`開啟 ${mention.title}：${mention.excerpt}`}
-                    onClick={() => onOpen(mention.path, mention.text)}
-                  >
-                    <span>{mention.excerpt}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="cms-unlinked-link"
-                    disabled={linking === mention.id}
-                    aria-label={`在 ${mention.title} 中連結到此頁`}
-                    onClick={() => void link(mention)}
-                  >
-                    連結
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-          {failure && <p role="alert">{failure}</p>}
-        </details>
-      )}
-      {(count > 0 || state.unreadable > 0) && (
-        <details>
-          <summary>
-            {count} 個反向連結
-            {state.backlinks.length > 1 &&
-              `，來自 ${state.backlinks.length} 頁`}
-          </summary>
-          <ul>
-            {state.backlinks.map((source) => (
-              <li key={source.id}>
-                <strong>
-                  {source.title}
-                  {source.workspaceId !== workspaceId && (
-                    <small> · {workspaceName(source.workspaceId)}</small>
-                  )}
-                </strong>
-                {source.mentions.map((mention) => (
-                  <button
-                    type="button"
-                    key={mention.offset}
-                    aria-label={`開啟 ${source.title} 的引用：${mention.excerpt}`}
-                    onClick={() => onOpen(source.path, mention.text)}
-                  >
-                    <span>{mention.excerpt}</span>
-                    <ArrowUpRight size={14} aria-hidden="true" />
-                  </button>
-                ))}
-              </li>
-            ))}
-          </ul>
-          {state.unreadable > 0 && (
-            <p>
-              另有 {state.unreadable} 頁含有此頁的連結，但 MDX
-              無法解析，未列出引用位置。
-            </p>
-          )}
-        </details>
-      )}
-    </section>
+    <>
+      <section className="cms-backlinks" aria-label="反向連結">
+        {plain.length > 0 && (
+          <details className="cms-unlinked">
+            <summary>{plain.length} 個未連結的提及</summary>
+            <ul>
+              {plain.map((mention) => (
+                <li key={mention.id}>
+                  <strong>
+                    {mention.title}
+                    {mention.workspaceId !== workspaceId && (
+                      <small> · {workspaceName(mention.workspaceId)}</small>
+                    )}
+                  </strong>
+                  <div className="cms-unlinked-row">
+                    <button
+                      type="button"
+                      aria-label={`開啟 ${mention.title}：${mention.excerpt}`}
+                      onClick={() => onOpen(mention.path, mention.text)}
+                    >
+                      <span>{mention.excerpt}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="cms-unlinked-link"
+                      disabled={linking === mention.id}
+                      aria-label={`在 ${mention.title} 中連結到此頁`}
+                      onClick={() => void link(mention)}
+                    >
+                      連結
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {failure && <p role="alert">{failure}</p>}
+          </details>
+        )}
+        {(count > 0 || state.unreadable > 0) && (
+          <details>
+            <summary>
+              {count} 個反向連結
+              {state.backlinks.length > 1 &&
+                `，來自 ${state.backlinks.length} 頁`}
+            </summary>
+            <ul>
+              {state.backlinks.map((source) => (
+                <li key={source.id}>
+                  <strong>
+                    {source.title}
+                    {source.workspaceId !== workspaceId && (
+                      <small> · {workspaceName(source.workspaceId)}</small>
+                    )}
+                  </strong>
+                  {source.mentions.map((mention) => (
+                    <button
+                      type="button"
+                      key={mention.offset}
+                      aria-label={`開啟 ${source.title} 的引用：${mention.excerpt}`}
+                      onClick={() => onOpen(source.path, mention.text)}
+                    >
+                      <span>{mention.excerpt}</span>
+                      <ArrowUpRight size={14} aria-hidden="true" />
+                    </button>
+                  ))}
+                </li>
+              ))}
+            </ul>
+            {state.unreadable > 0 && (
+              <p>
+                另有 {state.unreadable} 頁含有此頁的連結，但 MDX
+                無法解析，未列出引用位置。
+              </p>
+            )}
+          </details>
+        )}
+      </section>
+      {finance}
+    </>
   );
 }
