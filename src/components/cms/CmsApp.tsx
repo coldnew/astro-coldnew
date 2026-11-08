@@ -1009,6 +1009,7 @@ export function CmsApp() {
   const [error, setError] = useState('');
   const [saveError, setSaveError] = useState('');
   const pendingNoteSaveRef = useRef<unknown>(undefined);
+  const retainDraftOnWriteRef = useRef(false);
   const recoveryCopyRef = useRef<unknown>(undefined);
   const [recoveryCopy, setRecoveryCopy] = useState<unknown>(undefined);
   const [recoveryNotice, setRecoveryNotice] = useState('');
@@ -1827,7 +1828,11 @@ export function CmsApp() {
     displayedEntryRef.current = next;
   };
 
-  const selectPost = async (path: string, options: SelectOptions = {}) => {
+  const selectPost = async (
+    path: string,
+    options: SelectOptions = {},
+    providedPost?: PostDetail
+  ) => {
     if (savingRef.current || uploadingRef.current) return false;
     if (
       !options.confirmed &&
@@ -1846,16 +1851,19 @@ export function CmsApp() {
     selectionLoadingRef.current = request;
     setStatus('正在開啟筆記…');
     try {
-      const payload = await fetchJson<{ post: PostDetail }>(
-        `/api/workspace/page?path=${encodeURIComponent(path)}`,
-        { signal: AbortSignal.timeout(30000) }
-      );
+      const payload = providedPost
+        ? { post: providedPost }
+        : await fetchJson<{ post: PostDetail }>(
+            `/api/workspace/page?path=${encodeURIComponent(path)}`,
+            { signal: AbortSignal.timeout(30000) }
+          );
 
       if (request !== selectionRequestRef.current) return false;
       if (dirtyRef.current || pendingNoteSaveRef.current !== undefined)
         void writeDraftRef.current(latestMarkdownRef.current());
       pendingNoteSaveRef.current = undefined;
       restoredDraftsRef.current = [];
+      retainDraftOnWriteRef.current = false;
       updateRecoveryCopy(undefined);
       setRecoveryNotice('');
       editorDocumentRef.current++;
@@ -1875,11 +1883,18 @@ export function CmsApp() {
       setPreviewUrl(post.previewUrl);
       setRecentUploads([]);
       setDirty(false);
+      dirtyRef.current = false;
+      currentRef.current = {
+        markdown: post.markdown,
+        form: getFormState(post),
+        selectedPath: post.path,
+      };
 
       const loaded = loadIntoEditor(post.markdown, post.path);
       const nextMode =
         loaded && options.mode !== 'markdown' ? 'visual' : 'markdown';
       setMode(nextMode);
+      modeRef.current = nextMode;
       writeEntry(
         { workspaceId: post.workspaceId, path: post.path },
         options.history,
@@ -2105,6 +2120,97 @@ export function CmsApp() {
         busy: false,
         error: `無法讀取比較版本：${errorText(error)}`,
       });
+    }
+  };
+
+  const acceptDiskVersion = async () => {
+    if (
+      savingRef.current ||
+      uploadingRef.current ||
+      selectionLoadingRef.current
+    )
+      return;
+    if (
+      !window.confirm(
+        '採用磁碟版本？目前內容與待確認請求會保留為需手動還原的本機草稿，不會自動套回。'
+      )
+    )
+      return;
+    const selection = selectionRequestRef.current;
+    const id = draftPageRef.current;
+    const latest = latestMarkdownRef.current();
+    const signature = draftSignature(latest, currentRef.current.form);
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      if (!id || id.startsWith('new:'))
+        throw new Error('新筆記尚未確認身分，請先確認儲存或另存私人副本。');
+      retainDraftOnWriteRef.current = true;
+      await retainDraftBeforeSave(writeDraftRef.current(latest));
+      if (drafts.isPersistent?.() !== true)
+        throw new Error(
+          '無法將原內容持久保存至本機，請先另存私人副本或複製備份。'
+        );
+      const { post } = await fetchJson<{ post: PostDetail }>(
+        `/api/workspace/page?id=${encodeURIComponent(id)}`,
+        { signal: AbortSignal.timeout(30000) }
+      );
+      if (post.id !== id) throw new Error('筆記身分不符，原內容仍保留。');
+      if (post.frontmatter.deletedAt)
+        throw new Error('筆記已在垃圾桶，請先還原，或另存目前的本地內容。');
+      const matches = (await drafts.list()).filter(
+        (draft) => draft.key === draftKey(id, draftSessionId)
+      );
+      const source = matches[0];
+      if (
+        !source ||
+        matches.length !== 1 ||
+        draftSignature(source.markdown, source.form) !== signature
+      )
+        throw new Error('草稿已變更，請重新檢查後再採用磁碟版本。');
+      const stillCurrent = () =>
+        selection === selectionRequestRef.current &&
+        !uploadingRef.current &&
+        draftSignature(latestMarkdownRef.current(), currentRef.current.form) ===
+          signature;
+      if (!stillCurrent())
+        throw new Error('讀取期間又有修改，已保留最新內容；請再確認一次。');
+      const archiveSession = `retained:${uniqueId()}`;
+      const retained = {
+        ...source,
+        key: draftKey(source.page, archiveSession),
+        session: archiveSession,
+        retained: true,
+        version: uniqueId(),
+        updatedAt: new Date().toISOString(),
+      };
+      if (!(await drafts.archiveIf(source, retained)))
+        throw new Error('草稿保留未完成，未切換版本；請重試。');
+      if (!stillCurrent())
+        throw new Error('保留期間又有修改，已保留最新內容；請再確認一次。');
+      // Use the version we just read; a second GET could silently choose a different one.
+      savingRef.current = false;
+      dirtyRef.current = false;
+      setDirty(false);
+      pendingNoteSaveRef.current = undefined;
+      const loaded = await selectPost(
+        post.path,
+        { confirmed: true, history: 'replace', mode: modeRef.current },
+        post
+      );
+      if (!loaded)
+        throw new Error('磁碟版本尚未載入，本機保留草稿仍可手動還原。');
+      conflictReviewRequestRef.current++;
+      setConflictReview(null);
+      setStatus('已採用磁碟版本；本地內容保留為需手動還原的草稿');
+    } catch (error) {
+      retainDraftOnWriteRef.current = false;
+      setError(`無法採用磁碟版本：${errorText(error)}`);
+      void writeDraftRef.current(latestMarkdownRef.current());
+    } finally {
+      retainDraftOnWriteRef.current = false;
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
@@ -2589,6 +2695,7 @@ export function CmsApp() {
       for (const draft of await drafts.list()) {
         const receipt = draft.pendingSave;
         if (
+          !draft.retained &&
           !hasUnconfirmedRecoveryCopy(draft.recoveryCopy) &&
           (draft.page === pending.page ||
             (isPendingNoteSave(receipt) &&
@@ -2607,7 +2714,7 @@ export function CmsApp() {
             (draft) =>
               draft.key === ancestor.key && draft.version === ancestor.version
           );
-          if (source) await drafts.deleteIf(source);
+          if (source && !source.retained) await drafts.deleteIf(source);
         }
         restoredDraftsRef.current = [];
       }
@@ -2691,6 +2798,7 @@ export function CmsApp() {
       workspaceId: current.form.workspaceId || workspaceIdRef.current,
       path: identity?.path ?? current.selectedPath,
       baseRevision: identity?.revision ?? revisionRef.current,
+      ...(retainDraftOnWriteRef.current ? { retained: true } : {}),
       ...(baseSnapshotRef.current !== undefined
         ? { base: structuredClone(baseSnapshotRef.current) }
         : {}),
@@ -2787,6 +2895,7 @@ export function CmsApp() {
     } else if (decision.action === 'offer') setDraftOffer(decision);
   };
   const applyDraft = (draft: NoteDraft, asked: boolean) => {
+    retainDraftOnWriteRef.current = false;
     setDraftOffer(null);
     updateRecoveryCopy(draft.recoveryCopy);
     setRecoveryNotice(
@@ -6664,20 +6773,8 @@ export function CmsApp() {
                   </button>
                   <button
                     type="button"
-                    onClick={async () => {
-                      if (
-                        !window.confirm(
-                          '重新載入磁碟版本？目前的內容會保留為此裝置的草稿，重新開啟此頁時可選擇還原。'
-                        )
-                      )
-                        return;
-                      await writeDraftRef.current(latestMarkdownRef.current());
-                      sessionStorage.removeItem('cms-recovery');
-                      setDirty(false);
-                      // Reset dirty for the explicit conflict resolution before loading.
-                      activeRef.current = false;
-                      window.location.href = `/app?path=${encodeURIComponent(selectedPath)}`;
-                    }}
+                    disabled={saving}
+                    onClick={() => void acceptDiskVersion()}
                   >
                     重新載入磁碟版本
                   </button>
@@ -6711,6 +6808,18 @@ export function CmsApp() {
                   }}
                   actions={
                     <section aria-label="私人復原筆記">
+                      <button
+                        type="button"
+                        disabled={
+                          saving ||
+                          conflictReview.busy ||
+                          !conflictReview.remote ||
+                          Boolean(conflictReview.remote.frontmatter.deletedAt)
+                        }
+                        onClick={() => void acceptDiskVersion()}
+                      >
+                        採用磁碟版本
+                      </button>
                       {isNoteRecoveryCopy(recoveryCopy) &&
                       recoveryCopy.confirmed ? (
                         <>
@@ -7317,6 +7426,8 @@ export function CmsApp() {
                   此頁有{' '}
                   {new Date(draftOffer.draft.updatedAt).toLocaleString('zh-TW')}{' '}
                   的本機草稿尚未存入伺服器。
+                  {draftOffer.draft.retained &&
+                    ' 這是採用磁碟版本前保留的內容，只有選擇還原才會載入。'}
                   {draftOffer.stale &&
                     ' 伺服器版本在草稿之後已變更，還原後儲存會先要求處理衝突。'}
                   {draftOffer.others > 0 &&
@@ -7330,9 +7441,20 @@ export function CmsApp() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    void drafts.delete(draftOffer.draft.key);
-                    setDraftOffer(null);
+                  onClick={async () => {
+                    if (
+                      draftOffer.draft.retained &&
+                      !window.confirm(
+                        '確定捨棄這份保留的本地草稿與待確認請求？已另存的私人筆記不會被刪除。'
+                      )
+                    )
+                      return;
+                    if (await drafts.deleteIf(draftOffer.draft))
+                      setDraftOffer(null);
+                    else
+                      setError(
+                        '草稿已在其他地方更新，未捨棄；請重新讀取後檢查。'
+                      );
                   }}
                 >
                   捨棄草稿

@@ -122,7 +122,11 @@ try {
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    page.on('dialog', (dialog) => void dialog.accept());
+    let acceptDialogs = true;
+    page.on(
+      'dialog',
+      (dialog) => void (acceptDialogs ? dialog.accept() : dialog.dismiss())
+    );
     await page.goto(
       `${origin}/app?workspace=personal&path=${encodeURIComponent(original.path)}`
     );
@@ -429,11 +433,189 @@ try {
       recovered.frontmatter.title
     );
     await page.unroute('**/api/workspace/save', copySave);
+
+    // Adopt disk without replaying the failed original request, keeping an independent backup.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page
+      .getByRole('button', { name: remote.frontmatter.title, exact: true })
+      .click();
+    await page.getByRole('button', { name: '比較版本', exact: true }).click();
+    await review
+      .getByRole('region', { name: '本地內容正文', exact: true })
+      .getByText('Newer words after copy sent.', { exact: false })
+      .waitFor();
+    await review
+      .getByRole('region', { name: '磁碟版本正文', exact: true })
+      .getByText('Second remote version.', { exact: false })
+      .waitFor();
+    const adopt = review.getByRole('button', {
+      name: '採用磁碟版本',
+      exact: true,
+    });
+    const originalRequestId = (await draftRecords()).find(
+      (draft) => draft.page === original.id && !draft.retained
+    ).pendingSave.requestId;
+    const beforeAdoptionWrites = writes;
+    acceptDialogs = false;
+    await adopt.click();
+    acceptDialogs = true;
+    assert(
+      (
+        await review
+          .getByRole('region', { name: '本地內容正文', exact: true })
+          .textContent()
+      ).includes('Newer words after copy sent.')
+    );
+    assert.equal(
+      (await draftRecords()).filter(
+        (draft) => draft.page === original.id && draft.retained
+      ).length,
+      0
+    );
+
+    const rejectRead = (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Fixture disk read unavailable' }),
+      });
+    await page.route('**/api/workspace/page?id=*', rejectRead);
+    await adopt.click();
+    await page
+      .getByText('無法採用磁碟版本：Fixture disk read unavailable', {
+        exact: true,
+      })
+      .waitFor();
+    await page.unroute('**/api/workspace/page?id=*', rejectRead);
+    assert(
+      (
+        await review
+          .getByRole('region', { name: '本地內容正文', exact: true })
+          .textContent()
+      ).includes('Newer words after copy sent.')
+    );
+
+    let releaseAdoption, adoptionStarted;
+    const adoptionGate = new Promise((resolve) => {
+      releaseAdoption = resolve;
+    });
+    const adopting = new Promise((resolve) => {
+      adoptionStarted = resolve;
+    });
+    const slowAdoption = async (route) => {
+      const response = await route.fetch();
+      adoptionStarted();
+      await adoptionGate;
+      await route.fulfill({ response });
+    };
+    await page.route('**/api/workspace/page?id=*', slowAdoption);
+    await adopt.click();
+    await adopting;
+    await page
+      .locator('[data-slate-string]')
+      .filter({ hasText: 'Newer words after copy sent.' })
+      .click();
+    await page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
+    );
+    await page.keyboard.type(' Edit during adoption.');
+    await review
+      .getByRole('region', { name: '本地內容正文', exact: true })
+      .getByText('Edit during adoption.', { exact: false })
+      .waitFor();
+    releaseAdoption();
+    await page
+      .getByText(
+        /無法採用磁碟版本：(?:草稿已變更|讀取期間又有修改|保留期間又有修改)/
+      )
+      .waitFor();
+    await page.unroute('**/api/workspace/page?id=*', slowAdoption);
+    for (let attempt = 0; ; attempt++) {
+      if (
+        (await draftRecords()).some(
+          (draft) =>
+            draft.page === original.id &&
+            !draft.retained &&
+            draft.markdown.includes('Edit during adoption.')
+        )
+      )
+        break;
+      if (attempt > 80)
+        throw new Error('Latest adoption edit was not retained');
+      await delay(50);
+    }
+    await adopt.click();
+    await page.locator('.cms-save-status[data-state="saved"]').waitFor();
+    await page
+      .locator('.cms-draft-offer')
+      .getByText('這是採用磁碟版本前保留的內容', { exact: false })
+      .waitFor();
+    assert.equal(await review.count(), 0);
+    assert.equal(
+      writes,
+      beforeAdoptionWrites,
+      'adopting disk must not POST the original failed request'
+    );
+    assert.equal(
+      (await api(`page?id=${original.id}`)).post.revision,
+      remote.revision
+    );
+    const retained = (await draftRecords()).find(
+      (draft) =>
+        draft.page === original.id &&
+        draft.retained &&
+        draft.markdown.includes('Edit during adoption.')
+    );
+    assert(retained);
+    assert(retained.session.startsWith('retained:'));
+    assert.equal(retained.pendingSave.requestId, originalRequestId);
+    assert.equal(retained.recoveryCopy.confirmed.id, recovered.id);
+
+    await page.reload();
+    await page.getByLabel('筆記標題', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
+    assert((await source.textContent()).includes('Second remote version.'));
+    assert(!(await source.textContent()).includes('Edit during adoption.'));
+    await page.locator('.cms-draft-offer').waitFor();
+    await delay(1100);
+    assert.equal(writes, beforeAdoptionWrites);
+    assert((await source.textContent()).includes('Second remote version.'));
+
+    // Continuing to edit the adopted version must not overwrite the retained local slot.
+    await source.fill(
+      `${remote.markdown}\nEditing the accepted disk version.\n`
+    );
+    for (let attempt = 0; ; attempt++) {
+      if (
+        (await api(`page?id=${original.id}`)).post.markdown.includes(
+          'Editing the accepted disk version.'
+        )
+      )
+        break;
+      if (attempt > 80) throw new Error('Accepted disk edit did not save');
+      await delay(100);
+    }
+    await page.locator('.cms-save-status[data-state="saved"]').waitFor();
+    assert.deepEqual(
+      (await draftRecords()).find((draft) => draft.key === retained.key),
+      retained
+    );
+    const acceptedEdit = (await api(`page?id=${original.id}`)).post;
+    await page.getByRole('button', { name: '還原草稿', exact: true }).click();
+    await page.getByRole('button', { name: '比較版本', exact: true }).click();
+    await review
+      .getByRole('region', { name: '本地內容正文', exact: true })
+      .getByText('Edit during adoption.', { exact: false })
+      .waitFor();
+    assert.equal(
+      (await api(`page?id=${original.id}`)).post.revision,
+      acceptedEdit.revision
+    );
     assert.deepEqual(errors, []);
     await browser.close();
     browser = undefined;
     console.log(
-      `${engine.name()}: read-only comparison, renamed/duplicate/missing identity, mobile, stale reads and reload-safe private recovery copies with newer edits preserved passed.`
+      `${engine.name()}: comparison, private copies, adoption cancel/failure/races, pending-request isolation, reload and independently retained local recovery passed.`
     );
   }
 } catch (error) {

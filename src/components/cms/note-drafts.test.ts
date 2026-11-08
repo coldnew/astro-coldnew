@@ -28,6 +28,20 @@ const page = {
 };
 
 describe('decideDraft', () => {
+  it('offers retained drafts without auto-restoring or cleaning even a pending own request', () => {
+    const retained = draft({
+      retained: true,
+      pendingSave: { opaque: true },
+      baseRevision: page.revision,
+      markdown: page.markdown,
+      form: page.form,
+    });
+    expect(decideDraft([retained], page, 's1').action).toBe('offer');
+    expect(obsoleteDrafts([retained], page)).toEqual([]);
+    const identical = { ...retained, pendingSave: undefined };
+    expect(decideDraft([identical], page, 's1').action).toBe('offer');
+    expect(obsoleteDrafts([identical], page)).toEqual([]);
+  });
   it('restores silently only for the same tab and server version', () => {
     expect(decideDraft([draft({})], page, 's1')).toMatchObject({
       action: 'restore',
@@ -73,6 +87,34 @@ describe('decideDraft', () => {
 });
 
 describe('storage helpers', () => {
+  it('archives only the expected record into an independent slot without overwriting edits', async () => {
+    const store = memoryDraftStore();
+    const original = draft({});
+    const retained = draft({ session: 'retained:backup', retained: true });
+    await store.put(original);
+    await store.put({ ...original, markdown: 'newer' });
+    expect(await store.archiveIf(original, retained)).toBe(false);
+    const latest = (await store.list())[0];
+    expect(
+      await store.archiveIf(latest, { ...retained, markdown: latest.markdown })
+    ).toBe(true);
+    expect((await store.list()).map((draft) => draft.session)).toEqual([
+      'retained:backup',
+    ]);
+    await store.put({ ...original, markdown: 'editing disk version' });
+    expect((await store.list()).find((draft) => draft.retained)?.markdown).toBe(
+      'newer'
+    );
+    expect(
+      await store.archiveIf(
+        { ...original, markdown: 'editing disk version' },
+        retained
+      )
+    ).toBe(false);
+    expect(
+      (await store.list()).find((draft) => draft.session === 's1')?.markdown
+    ).toBe('editing disk version');
+  });
   it('never retires an unconfirmed request just because its text is on disk', () => {
     const pending = draft({ markdown: 'saved', pendingSave: { version: 99 } });
     expect(obsoleteDrafts([pending], page)).toEqual([]);

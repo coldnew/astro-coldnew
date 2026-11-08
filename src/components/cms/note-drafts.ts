@@ -24,6 +24,8 @@ export type NoteDraft = {
   pendingSave?: unknown;
   /** Independent private-copy request; never replaces the original save receipt. */
   recoveryCopy?: unknown;
+  /** Explicitly kept after adopting disk: offer recovery, never restore automatically. */
+  retained?: boolean;
 };
 
 export type DraftStore = {
@@ -31,6 +33,7 @@ export type DraftStore = {
   put(draft: NoteDraft): Promise<void>;
   delete(key: string): Promise<void>;
   deleteIf(draft: NoteDraft): Promise<boolean>;
+  archiveIf(draft: NoteDraft, next: NoteDraft): Promise<boolean>;
   list(): Promise<NoteDraft[]>;
 };
 
@@ -77,7 +80,8 @@ export function decideDraft(
     .filter(
       (draft) =>
         draft.page === page.id &&
-        (draft.pendingSave !== undefined ||
+        (draft.retained ||
+          draft.pendingSave !== undefined ||
           hasUnconfirmedRecoveryCopy(draft.recoveryCopy) ||
           !sameContent(draft, page))
     )
@@ -86,6 +90,7 @@ export function decideDraft(
   const own = relevant.find((draft) => draft.session === session);
   if (
     own &&
+    !own.retained &&
     (own.pendingSave !== undefined ||
       hasUnconfirmedRecoveryCopy(own.recoveryCopy) ||
       own.baseRevision === page.revision)
@@ -108,6 +113,7 @@ export function obsoleteDrafts(
   return drafts.filter(
     (draft) =>
       draft.page === page.id &&
+      !draft.retained &&
       draft.pendingSave === undefined &&
       !hasUnconfirmedRecoveryCopy(draft.recoveryCopy) &&
       sameContent(draft, page)
@@ -128,6 +134,24 @@ export function memoryDraftStore(): DraftStore {
       if (JSON.stringify(items.get(draft.key)) !== JSON.stringify(draft))
         return false;
       return items.delete(draft.key);
+    },
+    async archiveIf(draft, next) {
+      if (
+        next.key === draft.key ||
+        next.page !== draft.page ||
+        next.session === draft.session ||
+        next.key !== draftKey(next.page, next.session) ||
+        !next.retained
+      )
+        throw new Error(
+          'Draft archive must have a separate key on the same page'
+        );
+      if (JSON.stringify(items.get(draft.key)) !== JSON.stringify(draft))
+        return false;
+      if (items.has(next.key)) return false;
+      items.set(next.key, structuredClone(next));
+      items.delete(draft.key);
+      return true;
     },
     async list() {
       return [...items.values()].map((draft) => structuredClone(draft));
@@ -204,6 +228,44 @@ export function browserDraftStore(): DraftStore {
         )
         .catch(() => false);
       return (await fallback.deleteIf(draft)) || removed;
+    },
+    async archiveIf(draft, next) {
+      if (
+        next.key === draft.key ||
+        next.page !== draft.page ||
+        next.session === draft.session ||
+        next.key !== draftKey(next.page, next.session) ||
+        !next.retained
+      )
+        throw new Error(
+          'Draft archive must have a separate key on the same page'
+        );
+      const replaced = await database()
+        .then(
+          (db) =>
+            new Promise<boolean>((resolve, reject) => {
+              const transaction = db.transaction('drafts', 'readwrite');
+              const store = transaction.objectStore('drafts');
+              const request = store.get(draft.key);
+              let changed = false;
+              request.onsuccess = () => {
+                if (JSON.stringify(request.result) === JSON.stringify(draft)) {
+                  const target = store.get(next.key);
+                  target.onsuccess = () => {
+                    if (target.result !== undefined) return;
+                    store.put(next);
+                    store.delete(draft.key);
+                    changed = true;
+                  };
+                }
+              };
+              transaction.oncomplete = () => resolve(changed);
+              transaction.onerror = () => reject(transaction.error);
+              transaction.onabort = () => reject(transaction.error);
+            })
+        )
+        .catch(() => false);
+      return (await fallback.archiveIf(draft, next)) || replaced;
     },
     async list() {
       const stored = await run<NoteDraft[]>('readonly', (store) =>
