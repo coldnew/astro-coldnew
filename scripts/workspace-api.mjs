@@ -38,6 +38,7 @@ import {
   publishedAssetPath,
   rewritePublishedAssets,
 } from './publication-store.mjs';
+import { createReliableNoteSave } from './reliable-note-save.mjs';
 import { toggleTaskLine } from './task-toggle.mjs';
 import { createTrashOperations } from './trash-operations.mjs';
 import { createTrashRecovery } from './trash-recovery.mjs';
@@ -317,6 +318,11 @@ export function createWorkspaceApi({
         ? { error: '回收操作尚未全部完成，請檢查逐項結果後重試。' }
         : {}),
     });
+  const reliableSave = createReliableNoteSave({
+    directory: path.join(path.dirname(BLOG_DIR), 'operations', 'saves'),
+    store,
+    save: (payload) => savePost(payload),
+  });
   const detail = (post) => ({
     ...post,
     previewUrl: `/preview?page=${encodeURIComponent(post.id)}`,
@@ -1323,6 +1329,13 @@ export function createWorkspaceApi({
           return;
         }
         sendJson(res, 200, { post: await readPost(postPath) });
+        return;
+      }
+
+      if (url.pathname === '/api/cms/save' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        const result = await reliableSave.execute(payload);
+        sendJson(res, 200, { ...result, post: detail(result.post) });
         return;
       }
 

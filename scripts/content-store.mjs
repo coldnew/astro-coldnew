@@ -207,7 +207,18 @@ export function createContentStore(root, { workspaceLayout } = {}) {
     // Clearing fields is explicit; unknown fields survive edits.
     for (const [key, field] of Object.entries(data))
       if (field === '' || field == null) delete data[key];
-    data.id = previous?.id || randomUUID();
+    if (!previous && payload.createId !== undefined) {
+      if (
+        typeof payload.createId !== 'string' ||
+        !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(
+          payload.createId
+        )
+      )
+        throw new ContentError('Invalid creation identity');
+      if ((await list()).some((page) => page.id === payload.createId))
+        throw new ContentError('Creation identity already exists', 409);
+    }
+    data.id = previous?.id || payload.createId || randomUUID();
     data.workspaceId ??=
       previous?.workspaceId ??
       (data.parentId
@@ -261,6 +272,15 @@ export function createContentStore(root, { workspaceLayout } = {}) {
       payload.markdown ?? previous?.markdown ?? '',
       data
     );
+    // Internal save receipts are persisted before bytes can change on disk.
+    const confirmation = {
+      id: data.id,
+      path: value,
+      revision: revision(raw),
+      workspaceId: data.workspaceId,
+    };
+    if (typeof payload.prepareWrite === 'function')
+      await payload.prepareWrite(confirmation);
     await mkdir(path.dirname(full), { recursive: true });
     const temp = path.join(
       path.dirname(full),
@@ -284,6 +304,8 @@ export function createContentStore(root, { workspaceLayout } = {}) {
           throw error;
         }
       }
+      if (typeof payload.commitWrite === 'function')
+        await payload.commitWrite(confirmation);
     } finally {
       await unlink(temp).catch(() => {});
     }

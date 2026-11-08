@@ -18,6 +18,7 @@
 | `W/pages/.paths.json` | 舊路徑 → 頁面 id 轉址 | 來源 | 追蹤 | `atomicNoteJson` | 缺檔＝空；損毀＝409。須與 `.layout.json` 一起還原 |
 | `W/pages/meta.json`（及資料夾內 `meta.json`） | 手寫發布規則 | 來源 | 追蹤 | 程式不寫 | 損毀會拋錯 |
 | `W/pages/.legacy-import.json` | 一次性匯入標記 | 來源（小） | 追蹤 | `init-workspace.mjs` | 缺檔時匯入只補不存在的檔案 |
+| `W/operations/saves/<uuid>.json` | 儲存請求確認紀錄（請求雜湊、頁面 ID、預期／完成 revision 與階段，不含正文或 frontmatter 內容） | 執行期，私人 | 忽略 | 0600 暫存檔＋fsync／rename／目錄 fsync；實際寫入前準備確認 | 由 MDX 核對既有請求；損毀或結果不確定時拒絕盲目重送，已刪除的確認結果不自動重建；此紀錄不是文件備份 |
 | `W/operations/trash/<uuid>.json` | 回收／永久刪除操作意圖與完成階段（只有 ID、路徑、標題、版本與狀態，不含正文） | 執行期，私人 | 忽略 | 0600 暫存檔、fsync、rename；先記錄再變更檔案 | 缺檔只失去未完成操作的追蹤，不重建或自動重做刪除；格式不相容顯示錯誤；讀取對照 MDX／公開 manifest，重試前核對版本 |
 | `W/pages/.move.json` | 移動／改名日誌 | 執行期 | 忽略 | `atomicNoteJson` | 每次操作前 `recover()` 完成或回復；無法完成時未提交的目標複製到 `W/backups/note-move-*` |
 | `W/workspaces.json` | 工作區清單與發布設定 | 來源 | 追蹤 | `atomicJson`（`wx`＋rename） | 缺檔＝內建 personal／blog；損毀會拋出原始錯誤 |

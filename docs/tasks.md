@@ -1310,3 +1310,7 @@ TR05 評估依據：目前垃圾桶搜尋僅比對群組根頁標題；頁面設
 - 已確認的 POST 與其後頁面清單更新分開處理：先解除寫入鎖定，再刷新清單；清單失敗不再誤報儲存失敗，提供只重讀清單的按鈕，不重送 POST。清單只接受最後一次讀取結果，過期回應不能覆蓋較新清單。儲存錯誤與其他操作錯誤分開追蹤，失敗後保留草稿。
 - 驗收：新增 `rtk npm run verify:save-state` 並接入 verify:notes；Chromium／Firefox 驗證清單一直等待時寫入鎖定已解除、清單 503 後儲存仍是 saved、只刷新不多送 POST、200 缺 revision 仍保留草稿、儲存途中新增文字保留且以明確快捷鍵重試成功、IndexedDB 被拒絕時只顯示記憶體警示、390px 無橫向溢出及未知 frontmatter 保留。既有 verify-notes-drafts／verify-notes-live 雙瀏覽器回歸通過；534 tests／111 files、Astro check 0 errors／0 warnings（17 hints）、notes build 與此次修改檔 Biome 通過。全部使用隔離文件與瀏覽器資料。
 - SYS02 尚待：有界儲存逾時、待重連及明確的可見重試入口；回應遺失時核對是否已寫入，避免盲目重送建立出第二篇新筆記。SYS03 的三方比較／保留本地另存／手動合併仍需獨立完成。此批不宣稱整項完成，不部署 GitHub。
+
+- SYS02 第二小步：新增獨立 `/api/workspace/save` 安全儲存 API 與私人確認紀錄，編輯器尚未切換。每次請求使用固定 UUID 與輸入雜湊，準備寫檔前保存頁面 ID／預期 revision，寫入後保存完成階段；同一請求重送先依穩定 ID 核對 MDX，不再建立第二篇。相同識別碼換內容、外部修改、移到其他工作區或已永久刪除時拒絕重送舊寫入。紀錄只有 ID／hash／階段，不含正文／frontmatter 內容，0600、fsync／rename 且不進 Git／公開檔案根目錄；文件仍是 MDX，檔名仍跟隨標題。
+- 第二步驗收：9 項獨立服務測試涵蓋平面／工作區版面、重建服務後重試、並行重試、同名獨立新筆記、不同輸入拒絕、更新確認遺失、外部變更保護、已寫檔後回應失敗、寫檔前已知失敗、改名後找回及永久刪除不復活。HTTP 案例驗證新 API 重送回 replayed 與相同 ID，仍只有一個 MDX，preview URL 正確；Chromium／Firefox 原有儲存狀態／草稿保護回歸通過。543 tests／112 files、Astro check 0 errors／0 warnings（17 hints）與此次修改檔 Biome 通過。
+- 下一小步：前端採用新 API，把尚待確認的原請求與 UUID 納入私人草稿，逾時／重整後先核對同一請求再處理後續編輯，加入明確的重試／待重連 UI。準備後即中斷且找不到檔案的結果不猜測重建，須提供人工檢查／另存的處理；SYS02 保持未完成。

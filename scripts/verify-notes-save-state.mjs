@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import os from 'node:os';
@@ -74,6 +75,27 @@ try {
     return data;
   };
 
+  // The reliable save API can be retried before the editor adopts it.
+  const reliableRequest = {
+    requestId: randomUUID(),
+    frontmatter: { title: 'Reliable API fixture', workspaceId: 'personal' },
+    markdown: 'Reliable API body',
+  };
+  const reliableFirst = await api('save', reliableRequest);
+  const reliableReplay = await api('save', reliableRequest);
+  assert.equal(reliableReplay.requestId, reliableRequest.requestId);
+  assert.equal(reliableReplay.replayed, true);
+  assert.equal(reliableReplay.post.id, reliableFirst.post.id);
+  assert.equal(
+    reliableReplay.post.previewUrl,
+    `/preview?page=${encodeURIComponent(reliableFirst.post.id)}`
+  );
+  assert.equal(
+    (await api('pages')).posts.filter(
+      (post) => post.id === reliableFirst.post.id
+    ).length,
+    1
+  );
   const until = async (read, predicate, label) => {
     for (let i = 0; i < 80; i++) {
       const result = await read();

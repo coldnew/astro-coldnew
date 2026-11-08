@@ -1,0 +1,230 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, open, readFile, realpath, rename, rm } from 'node:fs/promises';
+import path from 'node:path';
+import { ContentError } from './content-errors.mjs';
+
+const queues = new Map();
+const validId = (id) =>
+  typeof id === 'string' &&
+  /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id);
+const canonical = (value) =>
+  Array.isArray(value)
+    ? value.map(canonical)
+    : value && typeof value === 'object'
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort()
+            .filter((key) => value[key] !== undefined)
+            .map((key) => [key, canonical(value[key])])
+        )
+      : value;
+
+/** Durable receipts contain identity and hashes, never note bodies or API credentials. */
+export function createReliableNoteSave({ directory, store, save }) {
+  const root = path.resolve(directory);
+  const file = (id) => path.join(root, `${id}.json`);
+  async function read(id) {
+    try {
+      if ((await realpath(file(id))) !== file(id))
+        throw new ContentError('儲存紀錄路徑無效。', 409);
+      const record = JSON.parse(await readFile(file(id), 'utf8'));
+      if (
+        record.version !== 1 ||
+        record.id !== id ||
+        typeof record.documentId !== 'string' ||
+        !record.documentId.trim() ||
+        typeof record.creating !== 'boolean' ||
+        (record.creating && !validId(record.documentId)) ||
+        (record.expectedRevision !== undefined &&
+          !/^[a-f0-9]{64}$/.test(record.expectedRevision)) ||
+        (record.resultRevision !== undefined &&
+          !/^[a-f0-9]{64}$/.test(record.resultRevision)) ||
+        typeof record.digest !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(record.digest) ||
+        typeof record.workspaceId !== 'string' ||
+        ![
+          'intent',
+          'prepared',
+          'committed',
+          'completed',
+          'not-applied',
+        ].includes(record.state)
+      )
+        throw new ContentError('儲存紀錄格式不相容，請先檢查紀錄。', 409);
+      return record;
+    } catch (error) {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }
+  }
+  async function write(record) {
+    await mkdir(root, { recursive: true, mode: 0o700 });
+    if ((await realpath(root)) !== root)
+      throw new ContentError('儲存紀錄路徑無效。', 409);
+    const temp = path.join(root, `.${randomUUID()}.tmp`);
+    try {
+      const handle = await open(temp, 'wx', 0o600);
+      try {
+        await handle.writeFile(`${JSON.stringify(record, null, 2)}\n`);
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      await rename(temp, file(record.id));
+      const dir = await open(root, 'r');
+      try {
+        await dir.sync();
+      } finally {
+        await dir.close();
+      }
+    } finally {
+      await rm(temp, { force: true });
+    }
+  }
+  async function current(record) {
+    const page = (await store.list()).find(
+      (page) => page.id === record.documentId
+    );
+    if (!page) return null;
+    if (page.workspaceId !== record.workspaceId)
+      throw new ContentError('此筆記已移動到其他工作區，請重新開啟檢查。', 409);
+    return store.read(page.path);
+  }
+  async function run(payload) {
+    if (
+      !validId(payload?.requestId) ||
+      typeof payload.markdown !== 'string' ||
+      !payload.frontmatter ||
+      typeof payload.frontmatter !== 'object' ||
+      Array.isArray(payload.frontmatter)
+    )
+      throw new ContentError('無效的儲存請求。');
+    const input = {
+      path: payload.path,
+      revision: payload.revision,
+      frontmatter: payload.frontmatter,
+      markdown: payload.markdown,
+    };
+    const digest = createHash('sha256')
+      .update(JSON.stringify(canonical(input)))
+      .digest('hex');
+    let record = await read(payload.requestId);
+    if (record && record.digest !== digest)
+      throw new ContentError(
+        '同一儲存識別碼不能用來送出不同內容，原稿仍保留。',
+        409
+      );
+    if (!record) {
+      const previous = payload.revision ? await store.read(payload.path) : null;
+      const parent = payload.frontmatter.parentId
+        ? (await store.list()).find(
+            (page) => page.id === payload.frontmatter.parentId
+          )
+        : null;
+      const workspaceId =
+        payload.frontmatter.workspaceId ??
+        previous?.workspaceId ??
+        parent?.workspaceId ??
+        'personal';
+      if (
+        typeof workspaceId !== 'string' ||
+        !/^[a-z0-9-]{1,80}$/.test(workspaceId)
+      )
+        throw new ContentError('無效的工作區。');
+      record = {
+        version: 1,
+        id: payload.requestId,
+        digest,
+        workspaceId,
+        documentId: previous?.id ?? randomUUID(),
+        creating: !payload.revision,
+        baseRevision: payload.revision,
+        state: 'intent',
+        startedAt: new Date().toISOString(),
+      };
+      await write(record);
+    } else {
+      const post = await current(record);
+      if (
+        post &&
+        record.expectedRevision &&
+        post.revision === (record.resultRevision ?? record.expectedRevision)
+      ) {
+        if (post.frontmatter.deletedAt)
+          throw new ContentError('此筆記已移到垃圾桶，未重送原寫入。', 409);
+        await write({
+          ...record,
+          state: 'completed',
+          resultRevision: post.revision,
+        });
+        return { requestId: record.id, post, replayed: true };
+      }
+      if (['prepared', 'committed', 'completed'].includes(record.state))
+        throw new ContentError(
+          '先前儲存的結果已變更或無法確認，未重送舊寫入。請重新開啟檢查，本機草稿仍保留。',
+          409
+        );
+      if (record.creating && post)
+        throw new ContentError('建立的筆記已存在，請重新開啟檢查。', 409);
+      if (!record.creating && (!post || post.revision !== record.baseRevision))
+        throw new ContentError('筆記已在別處變更，未重送舊寫入。', 409);
+    }
+    const intent = record;
+    let committed = false;
+    let prepared = false;
+    try {
+      const post = await save({
+        ...input,
+        ...(record.creating ? { createId: record.documentId } : {}),
+        prepareWrite: async (candidate) => {
+          if (
+            candidate.id !== record.documentId ||
+            candidate.workspaceId !== record.workspaceId
+          )
+            throw new ContentError('儲存目標身分已變更。', 409);
+          record = {
+            ...intent,
+            state: 'prepared',
+            expectedRevision: candidate.revision,
+          };
+          await write(record);
+          prepared = true;
+        },
+        commitWrite: async (candidate) => {
+          committed = true;
+          record = {
+            ...record,
+            state: 'committed',
+            expectedRevision: candidate.revision,
+          };
+          await write(record);
+        },
+      });
+      if (!prepared || !committed || post.id !== record.documentId)
+        throw new ContentError('伺服器未確認完整儲存結果。', 409);
+      await write({
+        ...record,
+        state: 'completed',
+        resultRevision: post.revision,
+      });
+      return { requestId: record.id, post, replayed: false };
+    } catch (error) {
+      if (!committed) await write({ ...record, state: 'not-applied' });
+      throw error;
+    }
+  }
+  async function execute(payload) {
+    if (!validId(payload?.requestId))
+      throw new ContentError('無效的儲存識別碼。');
+    const key = `${root}/${payload.requestId}`;
+    const previous = queues.get(key) ?? Promise.resolve();
+    const next = previous.catch(() => {}).then(() => run(payload));
+    queues.set(key, next);
+    try {
+      return await next;
+    } finally {
+      if (queues.get(key) === next) queues.delete(key);
+    }
+  }
+  return { execute };
+}
