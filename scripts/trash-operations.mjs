@@ -204,7 +204,7 @@ export function createTrashOperations({ store, publications }) {
     }
   }
   /** @param {{workspaceId:string,targets?:TrashTarget[]}} payload @returns {Promise<import('../src/lib/trash-results').EmptyTrashResult>} */
-  async function empty({ workspaceId, targets }) {
+  async function empty({ workspaceId, targets }, performPurge = purge) {
     const candidates =
       targets === undefined
         ? trashRoots(
@@ -249,7 +249,7 @@ export function createTrashOperations({ store, publications }) {
         });
         continue;
       }
-      const result = await purge(target, workspaceId);
+      const result = await performPurge(target, workspaceId);
       results.push(result);
       for (const id of result.purgedIds) removed.add(id);
     }
