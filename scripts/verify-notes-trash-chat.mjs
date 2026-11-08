@@ -227,12 +227,68 @@ try {
     const fresh = (await api(`page?path=${encodeURIComponent(parent.path)}`))
       .post;
     await api('trash', { path: fresh.path, revision: fresh.revision });
+    const orphan = (
+      await api('page', {
+        frontmatter: {
+          title: `Orphan ${name}`,
+          workspaceId: 'blog',
+          deletedAt: '2026-11-08T00:00:00.000Z',
+          deletedWith: 'missing-owner',
+        },
+        markdown: 'orphan body',
+      })
+    ).post;
+    const cross = (
+      await api('page', {
+        frontmatter: {
+          title: `Other workspace ${name}`,
+          workspaceId: 'personal',
+          deletedAt: '2026-11-08T00:00:00.000Z',
+          deletedWith: parent.id,
+        },
+        markdown: 'preserve other workspace',
+      })
+    ).post;
+    // Malformed old group pointers must not hide files or fail midway.
+    const cycleA = (
+      await api('page', {
+        frontmatter: {
+          title: `Cycle A ${name}`,
+          workspaceId: 'blog',
+          deletedAt: '2026-11-08T00:00:00.000Z',
+        },
+        markdown: 'cycle a',
+      })
+    ).post;
+    const cycleB = (
+      await api('page', {
+        frontmatter: {
+          title: `Cycle B ${name}`,
+          workspaceId: 'blog',
+          deletedAt: '2026-11-08T00:00:00.000Z',
+          deletedWith: cycleA.id,
+        },
+        markdown: 'cycle b',
+      })
+    ).post;
+    await api('page', {
+      path: cycleA.path,
+      revision: cycleA.revision,
+      frontmatter: { deletedWith: cycleB.id },
+    });
     await page.reload();
     await trash.locator('li', { hasText: `Parent ${name}` }).waitFor();
+    await trash.locator('li', { hasText: `Orphan ${name}` }).waitFor();
+    await trash.locator('li', { hasText: `Cycle A ${name}` }).waitFor();
+    await trash.locator('li', { hasText: `Cycle B ${name}` }).waitFor();
     await page.getByRole('button', { name: '清空垃圾桶' }).click();
     await page.getByText('垃圾桶是空的。').waitFor();
-    for (const item of [parent, child, grand])
+    for (const item of [parent, child, grand, orphan, cycleA, cycleB])
       await assert.rejects(readFile(path.join(pages, item.path)));
+    assert.equal(
+      (await api(`page?path=${encodeURIComponent(cross.path)}`)).post.markdown,
+      'preserve other workspace'
+    );
 
     // Phones: no sideways scrolling on the trash page.
     await page.setViewportSize({ width: 390, height: 800 });

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { articleSummaryDetails } from '../src/lib/article-content.ts';
 import { summaryFreshness } from '../src/lib/page-notes.mjs';
+import { trashRoots } from '../src/lib/trash-pages.mjs';
 import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
 import { generatePageSummary } from './ai-summary.mjs';
@@ -1316,17 +1317,22 @@ export function createWorkspaceApi({
         await workspaces.require(payload.workspaceId);
         // Each trashed page on its own (not the ones trashed with a parent,
         // which go with it).
-        const roots = (await store.list()).filter(
-          (page) =>
-            page.deletedAt &&
-            page.workspaceId === payload.workspaceId &&
-            !page.frontmatter.deletedWith
+        const roots = trashRoots(
+          (await store.list()).filter(
+            (page) => page.workspaceId === payload.workspaceId
+          )
         );
         let purged = 0;
-        for (const page of roots)
-          purged += (
-            await store.purge({ path: page.path, revision: page.revision })
-          ).length;
+        const removed = new Set();
+        for (const page of roots) {
+          if (removed.has(page.id)) continue;
+          const ids = await store.purge({
+            path: page.path,
+            revision: page.revision,
+          });
+          for (const id of ids) removed.add(id);
+          purged += ids.length;
+        }
         sendJson(res, 200, { purged });
         return;
       }

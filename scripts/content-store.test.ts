@@ -149,6 +149,50 @@ test('a page goes to the trash with its sub-pages and comes back with them', asy
   expect(back.frontmatter.parentId).toBeUndefined();
 });
 
+test('purging a deletion group cannot remove another workspace or a live page', async () => {
+  const { store } = await setup();
+  const root = await store.save({
+    path: 'root.mdx',
+    frontmatter: { title: 'Root', workspaceId: 'personal' },
+    markdown: 'root',
+  });
+  const deleted = await store.trash(root);
+  const local = await store.save({
+    path: 'local.mdx',
+    frontmatter: {
+      title: 'Local',
+      workspaceId: 'personal',
+      deletedAt: '2026-11-08',
+      deletedWith: root.id,
+    },
+    markdown: 'local',
+  });
+  const cross = await store.save({
+    path: 'cross.mdx',
+    frontmatter: {
+      title: 'Cross',
+      workspaceId: 'blog',
+      deletedAt: '2026-11-08',
+      deletedWith: root.id,
+    },
+    markdown: 'cross',
+  });
+  const live = await store.save({
+    path: 'live.mdx',
+    frontmatter: {
+      title: 'Live',
+      workspaceId: 'personal',
+      deletedWith: root.id,
+    },
+    markdown: 'live',
+  });
+  expect((await store.purge(deleted)).sort()).toEqual(
+    [root.id, local.id].sort()
+  );
+  expect((await store.read(cross.path)).markdown).toBe('cross');
+  expect((await store.read(live.path)).markdown).toBe('live');
+});
+
 test('moves only one file while preserving content, identity and exact sibling order', async () => {
   const { root, store } = await setup();
   const create = (name: string) =>

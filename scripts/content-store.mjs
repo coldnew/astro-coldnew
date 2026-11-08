@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { trashedWith } from '../src/lib/trash-pages.mjs';
 import { ContentError } from './content-errors.mjs';
 import { stringifyNote } from './note-paths.mjs';
 import { createWorkspaceContentStore } from './workspace-content-store.mjs';
@@ -434,12 +435,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
     if (!post.frontmatter.deletedAt)
       throw new ContentError('只能永久刪除垃圾桶裡的頁面', 400);
     const pages = await list();
-    const files = [
-      post,
-      ...pages.filter(
-        (page) => page.deletedAt && page.frontmatter.deletedWith === post.id
-      ),
-    ];
+    const files = [post, ...trashedWith(pages, post)];
     for (const page of files) await unlink(await resolve(page.path));
     return files.map((page) => page.id);
   }

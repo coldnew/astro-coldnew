@@ -1,5 +1,6 @@
 import { FileText, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { trashedWith, trashRoots } from '../../lib/trash-pages.mjs';
 
 export type TrashPage = {
   id: string;
@@ -47,11 +48,10 @@ export function TrashView<T extends TrashPage>({
   const [busy, setBusy] = useState('');
   const trashed = pages.filter((page) => page.deletedAt);
   // Sub-pages trashed with their parent are listed under it, not alone.
-  const roots = trashed
-    .filter((page) => !page.frontmatter?.deletedWith)
-    .sort((a, b) => (b.deletedAt ?? '').localeCompare(a.deletedAt ?? ''));
-  const below = (page: T) =>
-    trashed.filter((item) => item.frontmatter?.deletedWith === page.id).length;
+  const roots = trashRoots(pages).sort((a, b) =>
+    (b.deletedAt ?? '').localeCompare(a.deletedAt ?? '')
+  );
+  const below = (page: T) => trashedWith(pages, page).length;
   const needle = search.trim().normalize('NFKC').toLowerCase();
   const shown = roots.filter((page) =>
     (page.title || '未命名筆記')
