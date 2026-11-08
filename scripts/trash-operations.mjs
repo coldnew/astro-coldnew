@@ -103,7 +103,8 @@ export function createTrashOperations({ store, publications }) {
       localIds: local.map((page) => page.id),
       ...(localError ? { localError: failure(localError) } : {}),
       publicationWithdrawal,
-      ok: !localError && publicationWithdrawal.ok,
+      ok:
+        !localError && Boolean(current?.deletedAt) && publicationWithdrawal.ok,
     };
   }
   /** @param {TrashTarget} target @param {string} [workspaceId] @returns {Promise<import('../src/lib/trash-results').PurgeResult>} */

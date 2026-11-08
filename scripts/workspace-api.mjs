@@ -4,7 +4,6 @@ import path from 'node:path';
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { articleSummaryDetails } from '../src/lib/article-content.ts';
 import { summaryFreshness } from '../src/lib/page-notes.mjs';
-import { trashRoots } from '../src/lib/trash-pages.mjs';
 import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
 import { generatePageSummary } from './ai-summary.mjs';
@@ -40,6 +39,7 @@ import {
   rewritePublishedAssets,
 } from './publication-store.mjs';
 import { toggleTaskLine } from './task-toggle.mjs';
+import { createTrashOperations } from './trash-operations.mjs';
 import { createTwitterService } from './twitter-service.mjs';
 import { findTitleMentions, linkMention } from './unlinked-mentions.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
@@ -271,6 +271,15 @@ export function createWorkspaceApi({
   const publications = createPublicationStore(publicationsRoot, {
     notesRoot: BLOG_DIR,
   });
+  const trashOperations = createTrashOperations({ store, publications });
+  const sendTrashResult = (res, result) =>
+    sendJson(res, result.ok ? 200 : 409, {
+      kind: 'trash-operation-v1',
+      ...result,
+      ...(!result.ok
+        ? { error: '回收操作尚未全部完成，請檢查逐項結果後重試。' }
+        : {}),
+    });
   const detail = (post) => ({
     ...post,
     previewUrl: `/preview?page=${encodeURIComponent(post.id)}`,
@@ -1290,14 +1299,8 @@ export function createWorkspaceApi({
 
       if (url.pathname === '/api/cms/trash' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
-        const { trashed, ...post } = await store.trash(payload);
-        // Pages in the trash are never public, including the sub-pages.
-        const publicationState = await publications.manifest();
-        for (const id of trashed) {
-          const entry = publicationState.entries[id];
-          if (entry) await publications.withdraw(id, entry.snapshot);
-        }
-        sendJson(res, 200, { post: detail(post), trashed: trashed.length });
+        const result = await trashOperations.move(payload);
+        sendTrashResult(res, { ...result, post: detail(result.post) });
         return;
       }
       if (url.pathname === '/api/cms/restore' && req.method === 'POST') {
@@ -1307,31 +1310,18 @@ export function createWorkspaceApi({
       }
       if (url.pathname === '/api/cms/purge' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
-        sendJson(res, 200, { purged: (await store.purge(payload)).length });
+        const result = await trashOperations.purge(payload);
+        sendTrashResult(res, {
+          ok: result.ok,
+          purged: result.purgedIds.length,
+          results: [result],
+        });
         return;
       }
       if (url.pathname === '/api/cms/trash/empty' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
-        // Each trashed page on its own (not the ones trashed with a parent,
-        // which go with it).
-        const roots = trashRoots(
-          (await store.list()).filter(
-            (page) => page.workspaceId === payload.workspaceId
-          )
-        );
-        let purged = 0;
-        const removed = new Set();
-        for (const page of roots) {
-          if (removed.has(page.id)) continue;
-          const ids = await store.purge({
-            path: page.path,
-            revision: page.revision,
-          });
-          for (const id of ids) removed.add(id);
-          purged += ids.length;
-        }
-        sendJson(res, 200, { purged });
+        sendTrashResult(res, await trashOperations.empty(payload));
         return;
       }
 

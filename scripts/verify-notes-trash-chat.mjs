@@ -68,6 +68,56 @@ try {
     assert(response.ok, JSON.stringify(data));
     return data;
   };
+  // The HTTP batch contract reports partial results without dropping later work.
+  const batchWorkspace = (
+    await api('workspaces', { name: 'Trash batch contract' })
+  ).workspace.id;
+  const batchCreate = async (title) => {
+    const post = (
+      await api('page', {
+        frontmatter: { title, workspaceId: batchWorkspace },
+        markdown: title,
+      })
+    ).post;
+    return (await api('trash', post)).post;
+  };
+  const batchFirst = await batchCreate('Batch first');
+  const batchStale = await batchCreate('Batch stale');
+  const batchLast = await batchCreate('Batch last');
+  const freshStale = (
+    await api('page', {
+      path: batchStale.path,
+      revision: batchStale.revision,
+      frontmatter: {},
+      markdown: 'Changed after review',
+    })
+  ).post;
+  const batchUnreviewed = await batchCreate('Batch unreviewed');
+  const partialResponse = await fetch(`${origin}/api/workspace/trash/empty`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      workspaceId: batchWorkspace,
+      targets: [batchFirst, batchStale, batchLast],
+    }),
+  });
+  const partial = await partialResponse.json();
+  assert.equal(partialResponse.status, 409);
+  assert.equal(partial.kind, 'trash-operation-v1');
+  assert.equal(partial.purged, 2);
+  assert.deepEqual(
+    partial.results.map((item) => item.ok),
+    [true, false, true]
+  );
+  await api('trash/empty', {
+    workspaceId: batchWorkspace,
+    targets: [freshStale],
+  });
+  assert.equal(
+    (await api(`page?path=${encodeURIComponent(batchUnreviewed.path)}`)).post
+      .id,
+    batchUnreviewed.id
+  );
   const BROWSERS = (process.env.TEST_BROWSER ?? 'chromium,firefox').split(',');
   const chatFiles = async (dir = '') => {
     try {
