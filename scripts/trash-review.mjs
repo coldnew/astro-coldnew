@@ -41,7 +41,41 @@ export function createTrashReview({ store, publications }) {
         throw new ContentError('無效的回收確認目標。');
       if (seen.has(target.id)) throw new ContentError('確認清單含重複頁面。');
       seen.add(target.id);
-      const post = await store.read(target.path);
+      let post;
+      try {
+        post = await store.read(target.path);
+      } catch (error) {
+        const scope = workspaceId ?? target.workspaceId;
+        if (
+          kind !== 'purge' ||
+          error.status !== 404 ||
+          typeof scope !== 'string'
+        )
+          throw error;
+        if (manifest.entries[target.id])
+          throw new ContentError(
+            '檔案已不存在，但仍有選定公開快照；請先檢查發布紀錄。',
+            409
+          );
+        const missingTarget = {
+          id: target.id,
+          path: target.path,
+          revision: target.revision,
+          title: typeof target.title === 'string' ? target.title : target.path,
+          workspaceId: scope,
+        };
+        groups.push({
+          target: missingTarget,
+          pages: [],
+          missing: true,
+          revision: createHash('sha256')
+            .update(
+              JSON.stringify({ kind, target: missingTarget, missing: true })
+            )
+            .digest('hex'),
+        });
+        continue;
+      }
       if (
         post.id !== target.id ||
         post.revision !== target.revision ||

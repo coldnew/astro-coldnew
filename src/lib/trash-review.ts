@@ -9,6 +9,7 @@ export type TrashReviewGroup = {
   target: TrashTarget & { workspaceId: string };
   pages: TrashReviewPage[];
   revision: string;
+  missing?: boolean;
 };
 export type TrashReview = {
   kind: 'move' | 'purge';

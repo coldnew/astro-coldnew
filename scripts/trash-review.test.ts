@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  realpath,
+  rm,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
@@ -121,4 +128,37 @@ test('purge keeps every file when reviewed child revisions become stale', async 
   expect(result.ok).toBe(false);
   expect((await f.store.read(parent.path)).id).toBe(parent.id);
   expect((await f.store.read(child.path)).id).toBe(child.id);
+});
+
+test('an already missing purge target can finish review without rebuilding or withdrawing an unreviewed publication', async () => {
+  const f = await setup();
+  const parent = await f.store.trash(f.parent);
+  await unlink(path.join(f.root, 'pages', parent.path));
+  const review = await f.review.prepare({
+    kind: 'purge',
+    targets: [parent],
+    workspaceId: 'personal',
+  });
+  expect(review.groups[0].missing).toBe(true);
+  await f.review.guard(
+    'purge',
+    reviewedTrashTarget(review.groups[0]),
+    'personal'
+  );
+  expect(
+    (
+      await f.operations.purge(
+        reviewedTrashTarget(review.groups[0]),
+        'personal'
+      )
+    ).state
+  ).toBe('absent');
+  f.entries[parent.id] = { snapshot: 'selected after deletion' };
+  await expect(
+    f.review.prepare({
+      kind: 'purge',
+      targets: [parent],
+      workspaceId: 'personal',
+    })
+  ).rejects.toThrow('仍有選定公開快照');
 });

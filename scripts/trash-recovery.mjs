@@ -9,7 +9,11 @@ import {
   rm,
 } from 'node:fs/promises';
 import path from 'node:path';
-import { trashedWith, trashRoots } from '../src/lib/trash-pages.mjs';
+import {
+  matchesTrashGroup,
+  trashedWith,
+  trashRoots,
+} from '../src/lib/trash-pages.mjs';
 import { ContentError } from './content-errors.mjs';
 
 const ref = (page) => ({
@@ -137,6 +141,11 @@ export function createTrashRecovery({
       kind === 'move'
         ? moveGroup(pages, page)
         : [page, ...trashedWith(pages, page)];
+    if (
+      target.review !== undefined &&
+      !matchesTrashGroup(group, target.review.pages)
+    )
+      throw new ContentError('確認後子頁已變更，請重新檢查。', 409);
     const record = {
       version: 1,
       id: randomUUID(),
