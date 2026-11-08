@@ -318,6 +318,16 @@ try {
       'newer durable draft'
     );
     assert.equal(await status.getAttribute('data-state'), 'saving');
+    await page.getByRole('button', { name: '垃圾桶', exact: true }).click();
+    await page
+      .getByText('正在儲存或上傳，請稍候再開啟垃圾桶。', { exact: true })
+      .waitFor();
+    assert(
+      (await source.textContent()).includes(
+        'Newest edit must stay recoverable.'
+      )
+    );
+    assert(!new URL(page.url()).searchParams.has('view'));
     releaseFirst();
     await page
       .getByText('503: Fixture second save unavailable', { exact: true })

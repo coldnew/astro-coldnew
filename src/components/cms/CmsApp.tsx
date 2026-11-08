@@ -3257,7 +3257,10 @@ export function CmsApp() {
     how: 'push' | 'none' = 'push',
     nextWorkspace = workspaceId
   ) => {
-    if (savingRef.current || uploadingRef.current) return;
+    if (savingRef.current || uploadingRef.current) {
+      setError('正在儲存或上傳，請稍候再開啟垃圾桶。');
+      return;
+    }
     if (
       how === 'push' &&
       dirty &&
