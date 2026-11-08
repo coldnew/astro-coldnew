@@ -145,6 +145,7 @@ import { breadcrumb, searchPages } from './quick-search';
 import { ServerSettings } from './ServerSettings';
 import { ShortcutHelp } from './ShortcutHelp';
 import { SidePeek } from './SidePeek';
+import { assertSaveConfirmation, noteSaveState } from './save-state';
 import type { SourceEditorHandle } from './source-editor';
 import { TasksView } from './TasksView';
 import { TemplateValue } from './TemplateValuePlugin';
@@ -983,11 +984,15 @@ export function CmsApp() {
   const [markdownView, setMarkdownView] = useState<MarkdownView>('split');
   const [status, setStatus] = useState('Loading posts...');
   const [error, setError] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [refreshError, setRefreshError] = useState('');
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
   const revisionRef = useRef<string | undefined>(undefined);
   const savingRef = useRef(false);
+  const saveAttemptRef = useRef(0);
+  const catalogRequestRef = useRef(0);
   const currentRef = useRef({ markdown, form, selectedPath });
   currentRef.current = { markdown, form, selectedPath };
   const dirtyRef = useRef(dirty);
@@ -1393,12 +1398,14 @@ export function CmsApp() {
   );
 
   const loadPosts = useCallback(async () => {
+    const request = ++catalogRequestRef.current;
     const [payload, definitions] = await Promise.all([
       fetchJson<{ posts: PostSummary[] }>('/api/workspace/pages'),
       fetchJson<{ workspaces: Workspace[]; noteLayout?: string }>(
         '/api/workspace/workspaces'
       ),
     ]);
+    if (request !== catalogRequestRef.current) return;
     setPosts(payload.posts);
     setWorkspaces(definitions.workspaces);
     setWorkspaceDirectories(definitions.noteLayout === 'workspace');
@@ -1771,6 +1778,8 @@ export function CmsApp() {
     const request = ++selectionRequestRef.current;
     activeRef.current = true;
     setError('');
+    setSaveError('');
+    setRefreshError('');
     setStatus('Loading post...');
     const payload = await fetchJson<{ post: PostDetail }>(
       `/api/workspace/page?path=${encodeURIComponent(path)}`
@@ -2011,6 +2020,8 @@ export function CmsApp() {
     activeRef.current = false;
     revisionRef.current = undefined;
     setView('notes');
+    setSaveError('');
+    setRefreshError('');
     setWorkspaceId(next);
     localStorage.setItem('notes-workspace', next);
     setSelectedPath('');
@@ -2148,6 +2159,8 @@ export function CmsApp() {
     });
     writeEntry({ workspaceId, path: '' });
     restoreScroll(0);
+    setSaveError('');
+    setRefreshError('');
     setStatus('New note');
   };
 
@@ -2162,9 +2175,15 @@ export function CmsApp() {
     )
       return;
     const snapshot = currentRef.current;
+    const pageId = draftPageRef.current;
+    const attempt = ++saveAttemptRef.current;
+    const selection = selectionRequestRef.current;
+    let confirmed = false;
     savingRef.current = true;
     setSaving(true);
     setError('');
+    setSaveError('');
+    setRefreshError('');
     setStatus('儲存中…');
     try {
       const path =
@@ -2191,6 +2210,10 @@ export function CmsApp() {
           }),
         }
       );
+      assertSaveConfirmation(payload.post, {
+        id: snapshot.selectedPath ? pageId || selectedPost?.id : undefined,
+        workspaceId: snapshot.form.workspaceId,
+      });
       revisionRef.current = payload.post.revision;
       savedFormRef.current = snapshot.form;
       setSelectedPath(payload.post.path);
@@ -2221,16 +2244,31 @@ export function CmsApp() {
       setPreviewUrl(
         `${payload.post.previewUrl}${payload.post.previewUrl.includes('?') ? '&' : '?'}revision=${payload.post.revision}`
       );
-      await loadPosts();
+      confirmed = true;
       setStatus('筆記已儲存');
     } catch (err) {
       if (err instanceof Error && err.message.startsWith('409:'))
         setConflict(true);
-      setError(err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      setSaveError(message);
+      setError(message);
       setStatus('儲存失敗，內容仍保留在編輯器');
     } finally {
       savingRef.current = false;
       setSaving(false);
+    }
+    if (confirmed) {
+      try {
+        await loadPosts();
+      } catch {
+        if (
+          attempt === saveAttemptRef.current &&
+          selection === selectionRequestRef.current
+        )
+          setRefreshError(
+            '上一筆儲存已確認，但頁面清單更新失敗。可以只重新整理清單。'
+          );
+      }
     }
   };
 
@@ -2243,7 +2281,7 @@ export function CmsApp() {
       !pendingSave ||
       saving ||
       conflict ||
-      error ||
+      saveError ||
       !activeRef.current
     )
       return;
@@ -2251,7 +2289,7 @@ export function CmsApp() {
       void saveRef.current();
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [dirty, pendingSave, saving, conflict, error]);
+  }, [dirty, pendingSave, saving, conflict, saveError]);
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -2285,7 +2323,7 @@ export function CmsApp() {
       .put(draft)
       .then(() => {
         storedDraftRef.current = draftSignature(draft.markdown, current.form);
-        setLocalDraft('stored');
+        setLocalDraft(drafts.isPersistent?.() === false ? 'failed' : 'stored');
       })
       .catch(() => setLocalDraft('failed'));
   };
@@ -2393,6 +2431,8 @@ export function CmsApp() {
     setRecentUploads([]);
     setConflict(false);
     setError('');
+    setSaveError('');
+    setRefreshError('');
     void drafts.delete(draft.key);
     applyDraft({ ...draft, baseRevision: undefined }, true);
   };
@@ -4936,6 +4976,16 @@ export function CmsApp() {
     }
   }
 
+  const saveState = noteSaveState({
+    dirty,
+    saving,
+    conflict,
+    invalid: Boolean(syntaxError),
+    revision: revisionRef.current,
+    failed: Boolean(saveError),
+    local: localDraft,
+    draftMatches: storedDraftRef.current === draftSignature(markdown, form),
+  });
   return (
     <div
       className={`cms-shell${sidebarOpen ? ' sidebar-open' : ''}`}
@@ -5438,20 +5488,31 @@ export function CmsApp() {
             className="cms-topbar-actions"
             hidden={!activeRef.current && !selectedPath}
           >
-            <div className="cms-save-status" role="status">
-              <span>
-                {saving
-                  ? '儲存中…'
-                  : dirty
-                    ? localDraft === 'stored' &&
-                      storedDraftRef.current === draftSignature(markdown, form)
-                      ? '尚未儲存 · 已暫存在此裝置'
-                      : localDraft === 'failed'
-                        ? '尚未儲存 · 無法暫存在此裝置'
-                        : '尚未儲存'
-                    : status}
-              </span>
+            <div
+              className="cms-save-status"
+              role="status"
+              data-state={saveState.phase}
+            >
+              {saveState.text}
             </div>
+            {!dirty &&
+              !saving &&
+              status &&
+              ![
+                '筆記已儲存',
+                '所有變更已儲存',
+                '儲存中…',
+                '編輯中',
+                'Loaded into Yoopta',
+                'MDX kept in source mode',
+                'Loading post...',
+                'Ready',
+                'New note',
+              ].includes(status) && (
+                <span className="cms-operation-status" role="status">
+                  {status}
+                </span>
+              )}
             <div className="cms-toolbar-actions">
               <button
                 type="button"
@@ -6066,6 +6127,30 @@ export function CmsApp() {
               .join(' ') || undefined
           }
         >
+          {dirty && localDraft === 'failed' && (
+            <div className="cms-save-notice" role="status">
+              目前修改只在此分頁的記憶體中；關閉或重新整理可能遺失。請先儲存到伺服器，或複製內容備份。
+            </div>
+          )}
+          {refreshError && (
+            <div className="cms-save-notice" role="status">
+              {refreshError}
+              <button
+                type="button"
+                onClick={() =>
+                  void loadPosts()
+                    .then(() => setRefreshError(''))
+                    .catch(() =>
+                      setRefreshError(
+                        '頁面清單仍無法更新；已確認的筆記儲存不受影響。'
+                      )
+                    )
+                }
+              >
+                重新整理清單
+              </button>
+            </div>
+          )}
           {error && (
             <div className="cms-error">
               {error}

@@ -103,7 +103,10 @@ try {
     // 1. A clean page follows an edit made outside the app (e.g. git pull).
     await external('Changed by git pull.');
     await body.filter({ hasText: 'Changed by git pull.' }).waitFor();
-    await status.getByText('已載入磁碟上的新版本').waitFor();
+    await page
+      .locator('.cms-operation-status')
+      .getByText('已載入磁碟上的新版本')
+      .waitFor();
     assert.equal(await page.evaluate(() => window.__live), 1);
     assert.equal(
       new URL(page.url()).searchParams.get('path'),
@@ -132,7 +135,11 @@ try {
     }
     await delay(800);
     assert.equal(await page.locator('.cms-error').count(), 0);
-    assert.notEqual(await status.textContent(), '已載入磁碟上的新版本');
+    assert.equal(
+      await page.getByText('已載入磁碟上的新版本', { exact: true }).count(),
+      0
+    );
+    assert.equal(await status.getAttribute('data-state'), 'saved');
     await page.keyboard.type(' Still typing.');
     await body.filter({ hasText: 'Mine. Still typing.' }).waitFor();
     for (
