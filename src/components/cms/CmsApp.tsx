@@ -148,6 +148,7 @@ import type { SourceEditorHandle } from './source-editor';
 import { TasksView } from './TasksView';
 import { TemplateValue } from './TemplateValuePlugin';
 import { MoveResults, PurgeResults } from './TrashOperationResults';
+import { TrashRecoveryPanel } from './TrashRecoveryPanel';
 import { type TrashActionResult, TrashView } from './TrashView';
 import {
   isMarkActive,
@@ -5690,22 +5691,33 @@ export function CmsApp() {
           />
         )}
         {view === 'trash' && !activeRef.current && !selectedPath && (
-          <TrashView
-            key={workspaceId}
-            report={
-              purgeReport?.workspaceId === workspaceId
-                ? purgeReport.report
-                : undefined
-            }
-            onReport={(report) => setPurgeReport({ workspaceId, report })}
-            pages={allPosts.filter((page) => page.workspaceId === workspaceId)}
-            workspaceName={currentWorkspace?.name ?? workspaceId}
-            onOpen={(page) => void selectPost(page.path)}
-            onRestore={restorePage}
-            onPurge={(page) => purgePage(page)}
-            onEmpty={emptyTrash}
-            onRetry={(targets) => emptyTrash(targets.length, targets, true)}
-          />
+          <>
+            <TrashView
+              key={workspaceId}
+              report={
+                purgeReport?.workspaceId === workspaceId
+                  ? purgeReport.report
+                  : undefined
+              }
+              onReport={(report) => setPurgeReport({ workspaceId, report })}
+              pages={allPosts.filter(
+                (page) => page.workspaceId === workspaceId
+              )}
+              workspaceName={currentWorkspace?.name ?? workspaceId}
+              onOpen={(page) => void selectPost(page.path)}
+              onRestore={restorePage}
+              onPurge={(page) => purgePage(page)}
+              onEmpty={emptyTrash}
+              onRetry={(targets) => emptyTrash(targets.length, targets, true)}
+            />
+            <TrashRecoveryPanel
+              key={`recovery-${workspaceId}`}
+              workspaceId={workspaceId}
+              version={allPosts}
+              onChanged={loadPosts}
+              onOpen={(path) => void selectPost(path)}
+            />
+          </>
         )}
         {view === 'tasks' && !activeRef.current && !selectedPath && (
           <TasksView

@@ -40,6 +40,7 @@ import {
 } from './publication-store.mjs';
 import { toggleTaskLine } from './task-toggle.mjs';
 import { createTrashOperations } from './trash-operations.mjs';
+import { createTrashRecovery } from './trash-recovery.mjs';
 import { createTwitterService } from './twitter-service.mjs';
 import { findTitleMentions, linkMention } from './unlinked-mentions.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
@@ -271,7 +272,12 @@ export function createWorkspaceApi({
   const publications = createPublicationStore(publicationsRoot, {
     notesRoot: BLOG_DIR,
   });
-  const trashOperations = createTrashOperations({ store, publications });
+  const trashOperations = createTrashRecovery({
+    directory: path.join(path.dirname(BLOG_DIR), 'operations', 'trash'),
+    store,
+    publications,
+    operations: createTrashOperations({ store, publications }),
+  });
   const sendTrashResult = (res, result) =>
     sendJson(res, result.ok ? 200 : 409, {
       kind: 'trash-operation-v1',
@@ -1294,6 +1300,28 @@ export function createWorkspaceApi({
         const payload = body ? JSON.parse(body) : {};
         sendJson(res, 200, { post: await savePost(payload) });
         // Content watchers update public previews without reloading the workspace.
+        return;
+      }
+
+      if (url.pathname === '/api/cms/trash/recovery' && req.method === 'GET') {
+        const workspaceId = url.searchParams.get('workspace');
+        await workspaces.require(workspaceId);
+        sendJson(res, 200, { items: await trashOperations.list(workspaceId) });
+        return;
+      }
+      if (
+        [
+          '/api/cms/trash/recovery/retry',
+          '/api/cms/trash/recovery/dismiss',
+        ].includes(url.pathname) &&
+        req.method === 'POST'
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        await workspaces.require(payload.workspaceId);
+        const result = url.pathname.endsWith('/retry')
+          ? await trashOperations.retry(payload)
+          : await trashOperations.dismiss(payload);
+        sendJson(res, result.ok ? 200 : 409, result);
         return;
       }
 

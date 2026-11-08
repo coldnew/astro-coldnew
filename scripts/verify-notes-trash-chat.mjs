@@ -24,6 +24,19 @@ const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-trash-chat-'))
 );
 let server, browser;
+const terminateServer = async () => {
+  if (!server) return;
+  const exited =
+    server.exitCode === null
+      ? new Promise((resolve) => server.once('exit', resolve))
+      : Promise.resolve();
+  try {
+    process.kill(-server.pid, 'SIGTERM');
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
+  await exited;
+};
 try {
   const pages = path.join(root, 'pages');
   await mkdir(pages);
@@ -36,29 +49,47 @@ try {
   const port = finder.address().port;
   await new Promise((r) => finder.close(r));
   const origin = `http://127.0.0.1:${port}`;
-  server = spawn(
-    process.execPath,
-    ['--import', 'tsx', 'scripts/notes-server.ts'],
-    {
-      env: {
-        ...process.env,
-        WORKSPACE_DIR: root,
-        PUBLICATION_DIR: path.join(root, 'publications'),
-        NOTES_HOST: '127.0.0.1',
-        NOTES_PORT: String(port),
-      },
-      stdio: 'pipe',
+  const stopServer = async () => {
+    await terminateServer();
+    for (let i = 0; ; i++) {
+      try {
+        await fetch(`${origin}/api/workspace/pages`, {
+          signal: AbortSignal.timeout(1000),
+        });
+      } catch {
+        break;
+      }
+      if (i > 40) throw Error('Old server is still responding after stop');
+      await delay(50);
     }
-  );
-  let logs = '';
-  server.stderr.on('data', (c) => (logs += c));
-  for (let i = 0; ; i++) {
-    try {
-      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
-    } catch {}
-    if (i > 160) throw Error(logs);
-    await delay(100);
-  }
+  };
+  const startServer = async () => {
+    server = spawn(
+      'rtk',
+      ['proxy', process.execPath, '--import', 'tsx', 'scripts/notes-server.ts'],
+      {
+        env: {
+          ...process.env,
+          WORKSPACE_DIR: root,
+          PUBLICATION_DIR: path.join(root, 'publications'),
+          NOTES_HOST: '127.0.0.1',
+          NOTES_PORT: String(port),
+        },
+        stdio: 'pipe',
+        detached: true,
+      }
+    );
+    let logs = '';
+    server.stderr.on('data', (c) => (logs += c));
+    for (let i = 0; ; i++) {
+      try {
+        if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
+      } catch {}
+      if (i > 160) throw Error(logs);
+      await delay(100);
+    }
+  };
+  await startServer();
   const api = async (route, body) => {
     const response = await fetch(`${origin}/api/workspace/${route}`, {
       method: body ? 'POST' : 'GET',
@@ -673,18 +704,66 @@ try {
     } finally {
       await chmod(path.join(root, 'publications'), 0o755);
     }
-    const moveReport = page.getByRole('region', {
-      name: '移入垃圾桶逐項結果',
+    await stopServer();
+    await startServer();
+    await page.goto(`${origin}/app?workspace=blog&view=trash`);
+    const recoveryPanel = page.getByRole('region', {
+      name: '待處理回收操作',
       exact: true,
     });
-    await moveReport
-      .getByRole('button', {
-        name: `重試 Withdrawal recovery ${name}`,
-        exact: true,
-      })
-      .click();
-    await moveReport
-      .getByText('公開快照：已撤回選定版本', { exact: true })
+    const continueButton = recoveryPanel.getByRole('button', {
+      name: `繼續處理 Withdrawal recovery ${name}`,
+      exact: true,
+    });
+    await continueButton.waitFor();
+    assert(
+      JSON.parse(
+        await readFile(path.join(root, 'publications/manifest.json'), 'utf8')
+      ).entries[recovery.id],
+      'Restart must not automatically withdraw'
+    );
+    const journalFiles = await readdir(path.join(root, 'operations/trash'));
+    assert(journalFiles.length > 0);
+    assert.equal(
+      (await fetch(`${origin}/operations/trash/${journalFiles[0]}`)).status,
+      404
+    );
+    await page.setViewportSize({ width: 390, height: 800 });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1
+      ),
+      false
+    );
+    confirmNext = false;
+    await continueButton.focus();
+    await page.keyboard.press('Enter');
+    assert(
+      JSON.parse(
+        await readFile(path.join(root, 'publications/manifest.json'), 'utf8')
+      ).entries[recovery.id],
+      'Cancel must not withdraw'
+    );
+    const rejectRecovery = (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Recovery fixture unavailable' }),
+      });
+    await page.route('**/api/workspace/trash/recovery/retry', rejectRecovery);
+    await continueButton.click();
+    await recoveryPanel
+      .getByRole('alert')
+      .filter({ hasText: 'Recovery fixture unavailable' })
+      .waitFor();
+    await page.unroute('**/api/workspace/trash/recovery/retry', rejectRecovery);
+    await continueButton.click();
+    await recoveryPanel
+      .getByRole('status')
+      .filter({ hasText: '這筆操作已完成。線上站點仍需部署。' })
+      .waitFor();
+    await recoveryPanel
+      .getByText('沒有待處理操作。', { exact: true })
       .waitFor();
     assert.equal(
       JSON.parse(
@@ -692,10 +771,6 @@ try {
       ).entries[recovery.id],
       undefined
     );
-    await page
-      .getByRole('region', { name: '移到垃圾桶的結果', exact: true })
-      .getByRole('button', { name: '查看垃圾桶', exact: true })
-      .click();
 
     // Phones: no sideways scrolling on the trash page.
     await page.setViewportSize({ width: 390, height: 800 });
@@ -729,6 +804,6 @@ try {
   throw error;
 } finally {
   await browser?.close();
-  server?.kill('SIGTERM');
+  await terminateServer();
   await rm(root, { recursive: true, force: true });
 }

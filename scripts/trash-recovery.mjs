@@ -52,6 +52,12 @@ export function createTrashRecovery({
         await handle.close();
       }
       await rename(temp, path.join(root, `${record.id}.json`));
+      const directoryHandle = await open(root, 'r');
+      try {
+        await directoryHandle.sync();
+      } finally {
+        await directoryHandle.close();
+      }
     } finally {
       await rm(temp, { force: true });
     }
@@ -67,6 +73,11 @@ export function createTrashRecovery({
       record.id !== id ||
       !['move', 'purge'].includes(record.kind) ||
       typeof record.workspaceId !== 'string' ||
+      typeof record.startedAt !== 'string' ||
+      !Number.isFinite(Date.parse(record.startedAt)) ||
+      (record.localIds !== undefined &&
+        (!Array.isArray(record.localIds) ||
+          record.localIds.some((id) => typeof id !== 'string'))) ||
       !Array.isArray(record.targets) ||
       !record.targets.length ||
       record.targets.some(
@@ -74,7 +85,8 @@ export function createTrashRecovery({
           !item ||
           typeof item.id !== 'string' ||
           typeof item.path !== 'string' ||
-          typeof item.revision !== 'string'
+          typeof item.revision !== 'string' ||
+          (item.title !== undefined && typeof item.title !== 'string')
       ) ||
       !record.targets.some((item) => item.id === record.rootId) ||
       !['running', 'incomplete', 'completed', 'dismissed'].includes(
@@ -135,8 +147,13 @@ export function createTrashRecovery({
       startedAt: new Date().toISOString(),
       state: 'running',
     };
-    await write(record); // A failed intent write prevents the destructive operation.
     inFlight.add(record.id);
+    try {
+      await write(record);
+    } catch (error) {
+      inFlight.delete(record.id);
+      throw error;
+    } // A failed intent write prevents the destructive operation.
     try {
       const result =
         kind === 'move'

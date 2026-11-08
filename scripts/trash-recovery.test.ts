@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import {
   mkdir,
   mkdtemp,
@@ -5,12 +6,14 @@ import {
   readFile,
   realpath,
   rm,
+  stat,
   symlink,
   unlink,
   writeFile,
 } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test } from 'vitest';
 import { ContentError } from './content-errors.mjs';
 import { createContentStore } from './content-store.mjs';
@@ -86,6 +89,8 @@ test('unfinished withdrawal survives service recreation, is read-only until conf
     )
   );
   expect(contents.join('')).not.toContain('PRIVATE BODY');
+  for (const file of await readdir(f.directory))
+    expect((await stat(path.join(f.directory, file))).mode & 0o777).toBe(0o600);
   await recovery.list('personal');
   expect(f.entries[page.id]).toBeDefined();
   expect(await recovery.list('other')).toEqual([]);
@@ -196,4 +201,65 @@ test('invalid journal versions are visible errors and never mutate note files', 
   );
   await expect(f.restart().list('personal')).rejects.toThrow('格式不相容');
   expect((await f.store.read(page.path)).frontmatter.deletedAt).toBeFalsy();
+});
+
+test('an actual killed writer leaves durable running intent and requires explicit recovery', async () => {
+  const f = await setup();
+  const page = await f.create('Killed writer');
+  const code = `
+    import { createContentStore } from ${JSON.stringify(new URL('./content-store.mjs', import.meta.url).href)};
+    import { createTrashOperations } from ${JSON.stringify(new URL('./trash-operations.mjs', import.meta.url).href)};
+    import { createTrashRecovery } from ${JSON.stringify(new URL('./trash-recovery.mjs', import.meta.url).href)};
+    const store = createContentStore(${JSON.stringify(path.join(f.root, 'pages'))});
+    const publications = { manifest: async () => ({ entries: {} }) };
+    const operations = createTrashOperations({ store, publications });
+    operations.move = async () => { console.log(JSON.stringify({ pid: process.pid })); setInterval(() => {}, 1000); await new Promise(() => {}); };
+    const recovery = createTrashRecovery({ directory: ${JSON.stringify(f.directory)}, store, publications, operations });
+    await recovery.move(await store.read(${JSON.stringify(page.path)}));
+  `;
+  const child = spawn(
+    'rtk',
+    ['proxy', process.execPath, '--input-type=module', '-e', code],
+    {
+      cwd: fileURLToPath(new URL('..', import.meta.url)),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }
+  );
+  let writerPid: number | undefined;
+  try {
+    writerPid = await new Promise<number>((resolve, reject) => {
+      let output = '';
+      const timer = setTimeout(
+        () => reject(new Error('Writer did not reach persisted intent')),
+        3000
+      );
+      child.stdout.on('data', (chunk) => {
+        output += chunk;
+        if (output.includes('\n')) {
+          clearTimeout(timer);
+          resolve(JSON.parse(output.split('\n')[0]).pid);
+        }
+      });
+      child.once('error', (error) => {
+        clearTimeout(timer);
+        reject(error);
+      });
+    });
+    const exited = new Promise((resolve) => child.once('exit', resolve));
+    process.kill(writerPid, 'SIGKILL');
+    writerPid = undefined;
+    await exited;
+    const [file] = await readdir(f.directory);
+    expect(
+      JSON.parse(await readFile(path.join(f.directory, file), 'utf8')).state
+    ).toBe('running');
+    const [pending] = await f.restart().list('personal');
+    expect(pending.canRetry).toBe(true);
+    expect((await f.store.read(page.path)).frontmatter.deletedAt).toBeFalsy();
+    expect((await f.restart().retry(pending)).ok).toBe(true);
+    expect((await f.store.read(page.path)).frontmatter.deletedAt).toBeTruthy();
+  } finally {
+    if (writerPid) process.kill(writerPid, 'SIGKILL');
+    if (child.exitCode === null) child.kill('SIGTERM');
+  }
 });
