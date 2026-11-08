@@ -104,6 +104,10 @@ import {
   TodoListItem,
 } from './NumberedListItem';
 import {
+  isNoteConflictSnapshot,
+  type NoteConflictSnapshot,
+} from './note-conflicts';
+import {
   browserDraftStore,
   decideDraft,
   draftKey,
@@ -707,7 +711,9 @@ function slugify(value: string) {
     .replace(/^-|-$/g, '');
 }
 
-function getFormState(post: PostDetail): FormState {
+function getFormState(
+  post: Pick<PostDetail, 'frontmatter' | 'workspaceId' | 'path'>
+): FormState {
   const data = post.frontmatter;
   return {
     workspaceId: post.workspaceId ?? 'blog',
@@ -1027,9 +1033,16 @@ export function CmsApp() {
   const editorDocumentRef = useRef(0);
   /** The form as last read from or written to the file; saves send only changes. */
   const savedFormRef = useRef<FormState | null>(null);
+  const baseSnapshotRef = useRef<unknown>(undefined);
+  const snapshotOf = (post: PostDetail): NoteConflictSnapshot => ({
+    revision: post.revision,
+    markdown: post.markdown,
+    frontmatter: structuredClone(post.frontmatter),
+  });
   const loadForm = (post: PostDetail) => {
     const loaded = getFormState(post);
     savedFormRef.current = loaded;
+    baseSnapshotRef.current = snapshotOf(post);
     setForm(loaded);
   };
   const drafts = useMemo(() => browserDraftStore(), []);
@@ -2099,6 +2112,7 @@ export function CmsApp() {
     pendingNoteSaveRef.current = undefined;
     restoredDraftsRef.current = [];
     sessionStorage.removeItem('cms-recovery');
+    baseSnapshotRef.current = undefined;
     selectionRequestRef.current++;
     activeRef.current = false;
     revisionRef.current = undefined;
@@ -2216,6 +2230,7 @@ export function CmsApp() {
     revisionRef.current = undefined;
     draftPageRef.current = `new:${uniqueId()}`;
     savedFormRef.current = null;
+    baseSnapshotRef.current = undefined;
     setDraftOffer(null);
     setDraftNotice('');
     sessionStorage.removeItem('cms-recovery');
@@ -2337,6 +2352,7 @@ export function CmsApp() {
       const oldKey = draftKey(pageId, draftSessionId);
       revisionRef.current = payload.post.revision;
       savedFormRef.current = pending.form as unknown as FormState;
+      baseSnapshotRef.current = snapshotOf(payload.post);
       pendingNoteSaveRef.current = undefined;
       draftPageRef.current = payload.post.id;
       setSelectedPath(payload.post.path);
@@ -2490,6 +2506,9 @@ export function CmsApp() {
       workspaceId: current.form.workspaceId || workspaceIdRef.current,
       path: identity?.path ?? current.selectedPath,
       baseRevision: identity?.revision ?? revisionRef.current,
+      ...(baseSnapshotRef.current !== undefined
+        ? { base: structuredClone(baseSnapshotRef.current) }
+        : {}),
       ...(pendingNoteSaveRef.current !== undefined
         ? { pendingSave: structuredClone(pendingNoteSaveRef.current) }
         : {}),
@@ -2581,6 +2600,16 @@ export function CmsApp() {
   };
   const applyDraft = (draft: NoteDraft, asked: boolean) => {
     setDraftOffer(null);
+    baseSnapshotRef.current = draft.base;
+    if (
+      isNoteConflictSnapshot(draft.base) &&
+      draft.base.revision === draft.baseRevision
+    )
+      savedFormRef.current = getFormState({
+        frontmatter: draft.base.frontmatter,
+        workspaceId: draft.workspaceId,
+        path: draft.path,
+      });
     const ancestors = Array.isArray(draft.restoredFrom)
       ? draft.restoredFrom.filter(
           (item) =>

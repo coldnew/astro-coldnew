@@ -396,6 +396,7 @@ try {
       await route.continue();
     };
     await page.route('**/api/workspace/page?*', slowRead);
+    const navigationBase = await read();
     await source.fill('Local draft before navigating.\n');
     await otherButton.click();
     await navigationStarted;
@@ -426,6 +427,18 @@ try {
         ),
       'last edit retained before page replacement'
     );
+    const navigationDraft = (await draftRecords()).find(
+      (draft) => draft.page === note.id
+    );
+    assert.deepEqual(
+      navigationDraft.base,
+      {
+        revision: navigationBase.revision,
+        markdown: navigationBase.markdown,
+        frontmatter: navigationBase.frontmatter,
+      },
+      'the draft keeps the actual original source rather than its new local text'
+    );
     assert.equal(
       (await api(`page?path=${encodeURIComponent(other.path)}`)).post.markdown,
       other.markdown
@@ -440,6 +453,8 @@ try {
       'restored navigation draft saved'
     );
     await page.locator('.cms-save-status[data-state="saved"]').waitFor();
+
+    assert((await read()).frontmatter.custom.keep === 'unknown');
 
     // A failed page read leaves the source document and its URL intact.
     source = await openSource();

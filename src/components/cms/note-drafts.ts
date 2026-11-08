@@ -11,6 +11,8 @@ export type NoteDraft = {
   path: string;
   /** Server revision the edits started from; undefined for new notes. */
   baseRevision?: string;
+  /** Raw original source for three-way review; unknown future shapes stay intact. */
+  base?: unknown;
   markdown: string;
   form: Record<string, unknown>;
   updatedAt: string;
