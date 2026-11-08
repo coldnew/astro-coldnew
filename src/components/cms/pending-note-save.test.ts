@@ -7,7 +7,7 @@ import {
 } from './pending-note-save';
 
 const pending: PendingNoteSave = {
-  version: 1,
+  version: 2,
   requestId: 'bfc3b15e-1049-4069-967a-3f7abb26124f',
   page: 'p',
   documentId: 'p',
@@ -38,7 +38,7 @@ test('pending requests are versioned and unsupported records are never accepted 
   for (const value of [
     null,
     {},
-    { ...pending, version: 2 },
+    { ...pending, version: 1 },
     { ...pending, requestId: '../escape' },
     { ...pending, input: {} },
   ])
@@ -56,6 +56,7 @@ test('replays exactly the same immutable request and requires its own confirmati
   vi.stubGlobal('fetch', fetch);
   await sendPendingNoteSave(pending);
   await sendPendingNoteSave(pending);
+  expect(fetch.mock.calls[0][0]).toBe('/api/workspace/save');
   expect(fetch.mock.calls[0][1]?.body).toBe(fetch.mock.calls[1][1]?.body);
   expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
     requestId: pending.requestId,

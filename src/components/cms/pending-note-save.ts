@@ -1,7 +1,7 @@
 import { assertSaveConfirmation } from './save-state';
 
 export type PendingNoteSave = {
-  version: 1;
+  version: 2;
   requestId: string;
   page: string;
   documentId?: string;
@@ -22,7 +22,7 @@ export function isPendingNoteSave(value: unknown): value is PendingNoteSave {
   if (!record(value) || !record(value.input) || !record(value.form))
     return false;
   return (
-    value.version === 1 &&
+    value.version === 2 &&
     typeof value.requestId === 'string' &&
     /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(
       value.requestId
@@ -67,7 +67,7 @@ export async function sendPendingNoteSave<T>(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch('/api/workspace/page', {
+    const response = await fetch('/api/workspace/save', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ requestId: pending.requestId, ...pending.input }),
