@@ -1324,6 +1324,19 @@ export function createWorkspaceApi({
       }
 
       if (url.pathname === '/api/cms/post' && req.method === 'GET') {
+        const id = url.searchParams.get('id');
+        if (id) {
+          const matches = (await store.list()).filter((post) => post.id === id);
+          if (!matches.length)
+            throw new ContentError('找不到這篇筆記，可能已永久刪除。', 404);
+          if (matches.length !== 1)
+            throw new ContentError('筆記識別碼重複，請先檢查檔案。', 409);
+          const post = await readPost(matches[0].path);
+          if (post.id !== id)
+            throw new ContentError('筆記位置已變更，請重新讀取。', 409);
+          sendJson(res, 200, { post });
+          return;
+        }
         const postPath = url.searchParams.get('path');
         if (!postPath) {
           sendJson(res, 400, { error: 'Missing path query parameter' });

@@ -48,6 +48,17 @@ const field = (values: Record<string, unknown>, key: string): ConflictValue =>
     ? { present: true, value: values[key] }
     : { present: false };
 
+/** Apply only explicit editor changes; absent/unsupported fields stay in the source. */
+export function projectConflictFrontmatter(
+  source: Record<string, unknown>,
+  changes: Record<string, unknown>
+) {
+  const next = structuredClone({ ...source, ...changes });
+  for (const [key, value] of Object.entries(changes))
+    if (value === '' || value == null) delete next[key];
+  return next;
+}
+
 export function isNoteConflictSnapshot(
   value: unknown
 ): value is NoteConflictSnapshot {

@@ -98,6 +98,7 @@ import { MdxSourceEditor } from './MdxSourceEditor';
 import { MiniCalendar } from './MiniCalendar';
 import { blockShortcut, inlineShortcut } from './markdown-shortcuts';
 import { loadMdx, type MdxSession, saveMdx } from './mdx-adapter';
+import { NoteConflictReview } from './NoteConflictReview';
 import {
   BulletedListItem,
   NumberedListItem,
@@ -106,6 +107,7 @@ import {
 import {
   isNoteConflictSnapshot,
   type NoteConflictSnapshot,
+  projectConflictFrontmatter,
 } from './note-conflicts';
 import {
   browserDraftStore,
@@ -1014,6 +1016,18 @@ export function CmsApp() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
+  const [conflictReview, setConflictReview] = useState<{
+    id: string;
+    remote?: PostDetail;
+    busy: boolean;
+    error: string;
+  } | null>(null);
+  const conflictReviewRequestRef = useRef(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A different document invalidates an in-flight comparison.
+  useEffect(() => {
+    conflictReviewRequestRef.current++;
+    setConflictReview(null);
+  }, [selectedPath, workspaceId]);
   const revisionRef = useRef<string | undefined>(undefined);
   const savingRef = useRef(false);
   const saveAttemptRef = useRef(0);
@@ -1908,6 +1922,42 @@ export function CmsApp() {
   };
 
   selectPostRef.current = selectPost;
+
+  const readConflictVersion = async () => {
+    if (savingRef.current || uploadingRef.current) return;
+    const id = draftPageRef.current;
+    const request = ++conflictReviewRequestRef.current;
+    const selection = selectionRequestRef.current;
+    setConflictReview({ id, busy: true, error: '' });
+    try {
+      if (!id || id.startsWith('new:'))
+        throw new Error(
+          '這篇新筆記尚未取得檔案識別碼，請先重試確認儲存，或複製內容備份。'
+        );
+      const { post } = await fetchJson<{ post: PostDetail }>(
+        `/api/workspace/page?id=${encodeURIComponent(id)}`,
+        { signal: AbortSignal.timeout(30000) }
+      );
+      if (post.id !== id) throw new Error('筆記身分不符，未載入比較。');
+      if (
+        request !== conflictReviewRequestRef.current ||
+        selection !== selectionRequestRef.current
+      )
+        return;
+      setConflictReview({ id, remote: post, busy: false, error: '' });
+    } catch (error) {
+      if (
+        request !== conflictReviewRequestRef.current ||
+        selection !== selectionRequestRef.current
+      )
+        return;
+      setConflictReview({
+        id,
+        busy: false,
+        error: `無法讀取比較版本：${errorText(error)}`,
+      });
+    }
+  };
 
   /**
    * Files changed on disk (git pull, another editor, another tab). Lists
@@ -5708,7 +5758,9 @@ export function CmsApp() {
           {activeRef.current && (
             <DocumentOutline
               open={outlineOpen}
-              suppressed={annotationController.open || aiOpen}
+              suppressed={
+                annotationController.open || aiOpen || Boolean(conflictReview)
+              }
               onOpenChange={(open) => {
                 setOutlineOpen(open);
                 if (open) {
@@ -6412,6 +6464,9 @@ export function CmsApp() {
               >
                 重試儲存
               </button>
+              <button type="button" onClick={() => void readConflictVersion()}>
+                比較版本
+              </button>
               <button
                 type="button"
                 onClick={() =>
@@ -6447,28 +6502,75 @@ export function CmsApp() {
             <div className="cms-error">
               {error}
               {conflict && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (
-                      !window.confirm(
-                        '重新載入磁碟版本？目前的內容會保留為此裝置的草稿，重新開啟此頁時可選擇還原。'
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void readConflictVersion()}
+                  >
+                    比較版本
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (
+                        !window.confirm(
+                          '重新載入磁碟版本？目前的內容會保留為此裝置的草稿，重新開啟此頁時可選擇還原。'
+                        )
                       )
-                    )
-                      return;
-                    await writeDraftRef.current(latestMarkdownRef.current());
-                    sessionStorage.removeItem('cms-recovery');
-                    setDirty(false);
-                    // Reset dirty for the explicit conflict resolution before loading.
-                    activeRef.current = false;
-                    window.location.href = `/app?path=${encodeURIComponent(selectedPath)}`;
-                  }}
-                >
-                  重新載入磁碟版本
-                </button>
+                        return;
+                      await writeDraftRef.current(latestMarkdownRef.current());
+                      sessionStorage.removeItem('cms-recovery');
+                      setDirty(false);
+                      // Reset dirty for the explicit conflict resolution before loading.
+                      activeRef.current = false;
+                      window.location.href = `/app?path=${encodeURIComponent(selectedPath)}`;
+                    }}
+                  >
+                    重新載入磁碟版本
+                  </button>
+                </>
               )}
             </div>
           )}
+
+          {conflictReview &&
+            (() => {
+              const base =
+                isNoteConflictSnapshot(baseSnapshotRef.current) &&
+                baseSnapshotRef.current.revision === revisionRef.current
+                  ? baseSnapshotRef.current
+                  : undefined;
+              const local: NoteConflictSnapshot = {
+                revision: revisionRef.current ?? '',
+                markdown,
+                frontmatter: projectConflictFrontmatter(
+                  base?.frontmatter ?? selectedPost?.frontmatter ?? {},
+                  changedFrontmatter(
+                    buildFrontmatter(form),
+                    savedFormRef.current
+                      ? buildFrontmatter(savedFormRef.current)
+                      : null
+                  )
+                ),
+              };
+              return (
+                <NoteConflictReview
+                  base={base}
+                  local={local}
+                  remote={
+                    conflictReview.remote && snapshotOf(conflictReview.remote)
+                  }
+                  path={conflictReview.remote?.path}
+                  busy={conflictReview.busy}
+                  error={conflictReview.error}
+                  onRefresh={() => void readConflictVersion()}
+                  onClose={() => {
+                    conflictReviewRequestRef.current++;
+                    setConflictReview(null);
+                  }}
+                />
+              );
+            })()}
 
           {syntaxError && (
             <div className="cms-error" role="alert">

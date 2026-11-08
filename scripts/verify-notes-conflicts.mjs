@@ -1,0 +1,300 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium, firefox } from 'playwright';
+
+const root = await realpath(
+  await mkdtemp(path.join(os.tmpdir(), 'notes-conflicts-'))
+);
+let server, browser;
+const terminateServer = async () => {
+  if (!server) return;
+  const exited =
+    server.exitCode === null
+      ? new Promise((resolve) => server.once('exit', resolve))
+      : Promise.resolve();
+  try {
+    process.kill(-server.pid, 'SIGTERM');
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
+  await exited;
+};
+try {
+  const pages = path.join(root, 'pages');
+  await mkdir(pages);
+  await writeFile(
+    path.join(pages, '.layout.json'),
+    JSON.stringify({ version: 1, layout: 'workspace-title' })
+  );
+  const finder = createServer();
+  await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
+  const port = finder.address().port;
+  await new Promise((resolve) => finder.close(resolve));
+  const origin = `http://127.0.0.1:${port}`;
+  server = spawn(
+    'rtk',
+    ['proxy', process.execPath, '--import', 'tsx', 'scripts/notes-server.ts'],
+    {
+      env: {
+        ...process.env,
+        WORKSPACE_DIR: root,
+        PUBLICATION_DIR: path.join(root, 'publications'),
+        NOTES_HOST: '127.0.0.1',
+        NOTES_PORT: String(port),
+      },
+      stdio: 'pipe',
+      detached: true,
+    }
+  );
+  let logs = '';
+  server.stderr.on('data', (chunk) => {
+    logs += chunk;
+  });
+  for (let attempt = 0; ; attempt++) {
+    try {
+      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
+    } catch {}
+    if (attempt > 160) throw new Error(logs);
+    await delay(100);
+  }
+  const api = async (route, body, expected = 200) => {
+    const response = await fetch(`${origin}/api/workspace/${route}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+    const data = await response.json();
+    assert.equal(response.status, expected, JSON.stringify(data));
+    return data;
+  };
+
+  for (const engine of [chromium, firefox].filter((engine) =>
+    (process.env.TEST_BROWSER ?? 'chromium,firefox')
+      .split(',')
+      .includes(engine.name())
+  )) {
+    const baseBody =
+      '# 原始標題\n\n<Unknown value={{ keep: "中文🙂" }} />\n\nBase body.\n';
+    const original = (
+      await api('page', {
+        frontmatter: {
+          title: `Conflict ${engine.name()}`,
+          workspaceId: 'personal',
+          description: 'Original description',
+          custom: { keep: ['中文', 'English'] },
+        },
+        markdown: baseBody,
+      })
+    ).post;
+    const other = (
+      await api('page', {
+        frontmatter: {
+          title: `Other ${engine.name()}`,
+          workspaceId: 'personal',
+        },
+        markdown: 'Other document.\n',
+      })
+    ).post;
+    assert.equal(
+      (await api(`page?id=${original.id}`)).post.revision,
+      original.revision
+    );
+    browser = await engine.launch();
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 900 },
+    });
+    page.setDefaultTimeout(10000);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('dialog', (dialog) => void dialog.accept());
+    await page.goto(
+      `${origin}/app?workspace=personal&path=${encodeURIComponent(original.path)}`
+    );
+    await page.getByLabel('筆記標題', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
+    const source = page.getByLabel('MDX 原始碼', { exact: true });
+    const localBody = `${baseBody}\nLocal words must remain.\n`;
+    await source.fill(localBody);
+    const remoteBody = `${baseBody}\nRemote words.\n`;
+    let remote = (
+      await api('page', {
+        path: original.path,
+        revision: original.revision,
+        frontmatter: { description: 'Remote description' },
+        markdown: remoteBody,
+      })
+    ).post;
+    await page.locator('.cms-save-status[data-state="conflict"]').waitFor();
+    let writes = 0;
+    page.on('request', (request) => {
+      if (request.method() === 'POST') writes++;
+    });
+    await page.getByRole('button', { name: '比較版本', exact: true }).click();
+    const review = page.getByRole('region', { name: '版本比較', exact: true });
+    await review
+      .getByRole('region', { name: '磁碟版本正文', exact: true })
+      .getByText('Remote words.', { exact: false })
+      .waitFor();
+    assert.equal(
+      await review
+        .getByRole('region', { name: '原始基準正文', exact: true })
+        .textContent(),
+      baseBody
+    );
+    assert.equal(
+      await review
+        .getByRole('region', { name: '本地內容正文', exact: true })
+        .textContent(),
+      localBody
+    );
+    await review
+      .getByRole('region', { name: '屬性 description', exact: true })
+      .getByText('Remote description', { exact: false })
+      .waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth + 1
+      ),
+      false
+    );
+    await mkdir('agent-screenshots', { recursive: true });
+    await page.screenshot({
+      path: `agent-screenshots/conflicts-${engine.name()}-mobile.png`,
+      fullPage: true,
+    });
+    assert.equal(
+      await review
+        .getByRole('region', { name: '本地內容正文', exact: true })
+        .getAttribute('tabindex'),
+      '0'
+    );
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // A fresh read follows stable identity after a title/path change.
+    remote = (
+      await api('page', {
+        path: remote.path,
+        revision: remote.revision,
+        frontmatter: { title: `${original.frontmatter.title} renamed` },
+        markdown: `${remoteBody}\nSecond remote version.\n`,
+      })
+    ).post;
+    assert.notEqual(remote.path, original.path);
+    await review
+      .getByRole('button', { name: '重新讀取磁碟版本', exact: true })
+      .click();
+    await review
+      .getByRole('region', { name: '磁碟版本正文', exact: true })
+      .getByText('Second remote version.', { exact: false })
+      .waitFor();
+    assert((await review.textContent()).includes(remote.path));
+    assert((await source.textContent()).includes('Local words must remain.'));
+
+    // Duplicate IDs and removed source files produce actionable read errors, never an arbitrary match.
+    const rawRemote = await readFile(path.join(pages, remote.path), 'utf8');
+    const duplicate = path.join(
+      pages,
+      'personal',
+      `duplicate-${engine.name()}.mdx`
+    );
+    await writeFile(duplicate, rawRemote);
+    const duplicateError = (await api(`page?id=${original.id}`, undefined, 409))
+      .error;
+    assert.match(duplicateError, /ID|識別碼/);
+    await review
+      .getByRole('button', { name: '重新讀取磁碟版本', exact: true })
+      .click();
+    await review
+      .getByRole('alert')
+      .getByText(duplicateError, { exact: false })
+      .waitFor();
+    await rm(duplicate);
+    await rm(path.join(pages, remote.path));
+    await api(`page?id=${original.id}`, undefined, 404);
+    await review
+      .getByRole('button', { name: '重新讀取磁碟版本', exact: true })
+      .click();
+    await review
+      .getByRole('alert')
+      .getByText('找不到這篇筆記', { exact: false })
+      .waitFor();
+    assert((await source.textContent()).includes('Local words must remain.'));
+    await writeFile(path.join(pages, remote.path), rawRemote);
+
+    // A delayed comparison cannot reappear after navigating to another document.
+    let release, started;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const reading = new Promise((resolve) => {
+      started = resolve;
+    });
+    await page.route('**/api/workspace/page?id=*', async (route) => {
+      const response = await route.fetch();
+      started();
+      await gate;
+      await route.fulfill({ response });
+    });
+    await review
+      .getByRole('button', { name: '重新讀取磁碟版本', exact: true })
+      .click();
+    await reading;
+    await page
+      .getByRole('button', { name: other.frontmatter.title, exact: true })
+      .click();
+    await page.waitForFunction(
+      (title) =>
+        document.querySelector('[aria-label="筆記標題"]')?.value === title,
+      other.frontmatter.title
+    );
+    release();
+    await delay(300);
+    assert.equal(await review.count(), 0);
+    assert.equal(
+      writes,
+      0,
+      'comparison and navigation must never POST note content'
+    );
+    assert.equal(
+      (await api(`page?id=${original.id}`)).post.revision,
+      remote.revision
+    );
+    assert.deepEqual(
+      (await api(`page?id=${original.id}`)).post.frontmatter.custom,
+      original.frontmatter.custom
+    );
+    assert.deepEqual(errors, []);
+    await browser.close();
+    browser = undefined;
+    console.log(
+      `${engine.name()}: three-way raw MDX and metadata, renamed identity, duplicate/missing errors, mobile layout, stale read isolation and zero writes passed.`
+    );
+  }
+} catch (error) {
+  const page = browser?.contexts()[0]?.pages()[0];
+  if (page) {
+    await mkdir('agent-screenshots', { recursive: true });
+    await page.screenshot({
+      path: 'agent-screenshots/conflicts-failure.png',
+      fullPage: true,
+    });
+  }
+  throw error;
+} finally {
+  await browser?.close();
+  await terminateServer();
+  await rm(root, { recursive: true, force: true });
+}

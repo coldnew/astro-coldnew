@@ -1,0 +1,16 @@
+.cms-conflict-review { margin: 16px 24px; padding: 16px; border: 1px solid var(--cms-border); border-radius: 8px; background: var(--cms-bg); color: var(--cms-text); min-width: 0; }
+.cms-conflict-review header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.cms-conflict-review header > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.cms-conflict-review h2 { margin: 0; font-size: 18px; }
+.cms-conflict-review h3 { margin: 12px 0 6px; font-size: 14px; overflow-wrap: anywhere; }
+.cms-conflict-review p, .cms-conflict-review dt, .cms-conflict-review summary { font-size: 13px; line-height: 1.6; }
+.cms-conflict-review button { min-height: 44px; padding: 6px 10px; border: 1px solid var(--cms-border); border-radius: 5px; background: var(--cms-bg); color: var(--cms-text); cursor: pointer; }
+.cms-conflict-review button:disabled { opacity: .5; cursor: wait; }
+.cms-conflict-sources { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.cms-conflict-sources > div { min-width: 0; }
+.cms-conflict-sources pre { margin: 0; max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.6; padding: 10px; background: var(--cms-code-bg); border: 1px solid var(--cms-border); border-radius: 4px; }
+.cms-conflict-sources dd { margin: 4px 0 0; }
+.cms-conflict-review summary { cursor: pointer; padding-block: 12px; }
+.cms-conflict-path { overflow-wrap: anywhere; }
+@media (max-width: 800px) { .cms-conflict-sources { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .cms-conflict-review { margin-inline: 12px; padding: 12px; } }

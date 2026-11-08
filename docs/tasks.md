@@ -1334,3 +1334,6 @@ TR05 評估依據：目前垃圾桶搜尋僅比對群組根頁標題；頁面設
 
 - SYS03 第二步：新增不改寫來源的三方比較模型，區分單方修改、雙方相同修改、競爭修改與缺少原始基準；未知 frontmatter 逐欄保留，物件 key 順序不誤判、陣列順序仍有意義，未設定與 null 分開。新草稿保存開始編輯時的正文／完整 frontmatter／revision；確認儲存後以實際伺服器結果更新基準，復原時沿用原基準的表單值計算後續變更。舊草稿沒有基準不猜測，未知未來基準格式原樣保存、不拿來比較。
 - 第二步驗收：新增 4 項比較模型測試（未知 MDX、中文／emoji、metadata 差異與缺基準），554 tests／114 files 通過。Chromium／Firefox verify:save-state 直接核對慢速切頁前的 IndexedDB 草稿，基準等於實際原磁碟正文／revision／未知自訂屬性，而非本地新文字；復原後仍保存未知屬性。既有 drafts 的重載、關閉分頁／瀏覽器重開、舊基準衝突與新筆記復原雙瀏覽器回歸通過；Astro check 0 errors／0 warnings（18 hints）、notes build 通過。這批只交付比較資料與模型，正式比較介面／另存／人工合併仍待 SYS03 後續小步。
+
+- SYS03 第三步（唯讀比較）：正式衝突／待確認儲存入口加入「比較版本」，並列原始基準、本地原始碼與讀取當下的磁碟版本；逐欄呈現 metadata 差異，缺少基準明示不推斷。比較時收起目錄以免遮擋面板，窄版改為單欄；正文可鍵盤聚焦捲動，長檔名與原始碼不撐寬版面。GET page 新增可選 id 查詢，改名後仍讀相同身分；ID 重複／來源遺失／位置中途換身分拒絕讀取，不挑任意檔案。原 path 查詢保留相容。
+- 第三步驗收：新增 `rtk npm run verify:conflicts` 並接入 verify:notes。Chromium／Firefox 隔離實測未知 MDX／中文 emoji 原文、完整三欄基準與 metadata、改名後依 ID 更新比較、重複 ID 409／來源缺失 404 的錯誤、本地文字保留、切頁後延遲比較不得回填，並斷言比較／切頁零 POST、磁碟 revision／未知屬性不變；390px 無水平溢出並檢視截圖。555 tests／114 files、既有 live 雙瀏覽器、Astro check 0 errors／0 warnings（18 hints）、notes build 通過。未知元件仍以原始碼保留，不宣稱能執行未註冊元件；另存及合併尚待下一小步，SYS03 不勾選。

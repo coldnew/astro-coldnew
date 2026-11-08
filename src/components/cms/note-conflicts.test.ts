@@ -3,6 +3,7 @@ import {
   compareNoteConflict,
   isNoteConflictSnapshot,
   type NoteConflictSnapshot,
+  projectConflictFrontmatter,
 } from './note-conflicts';
 
 const snapshot = (
@@ -11,6 +12,18 @@ const snapshot = (
 ): NoteConflictSnapshot => ({ revision: 'revision', markdown, frontmatter });
 
 describe('note conflict comparison', () => {
+  it('projects only explicit changes, retaining untouched unknown metadata', () => {
+    const source = {
+      custom: { keep: '中文' },
+      nullable: null,
+      tags: ['old'],
+      title: 'old',
+    };
+    expect(
+      projectConflictFrontmatter(source, { title: 'new', tags: null })
+    ).toEqual({ custom: { keep: '中文' }, nullable: null, title: 'new' });
+    expect(source.tags).toEqual(['old']);
+  });
   it('distinguishes independent and competing raw source edits', () => {
     const base = snapshot('<Unknown value={1} />\n中文🙂');
     expect(compareNoteConflict(base, base, base).markdown).toBe('unchanged');
