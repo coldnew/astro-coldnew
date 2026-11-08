@@ -203,3 +203,21 @@ test('conflicting duplicate references fail before any deletion and missing file
   expect(missing.purged).toBe(0);
   expect(missing.results[0].state).toBe('absent');
 });
+
+test('moving a legacy cross-workspace child reference to trash keeps the foreign page live', async () => {
+  const { root, store, create, operations } = await setup();
+  const parent = await create('owner');
+  const foreign = await create('foreign child', undefined, 'blog');
+  const file = path.join(root, foreign.path);
+  await writeFile(
+    file,
+    (await readFile(file, 'utf8')).replace(
+      'workspaceId: blog',
+      `workspaceId: blog\nparentId: ${parent.id}`
+    )
+  );
+  expect((await store.read(foreign.path)).parentId).toBe(parent.id);
+  await operations.move(parent);
+  expect((await store.read(foreign.path)).frontmatter.deletedAt).toBeFalsy();
+  expect((await store.read(parent.path)).frontmatter.deletedAt).toBeTruthy();
+});

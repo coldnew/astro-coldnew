@@ -375,7 +375,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
     if (post.frontmatter.deletedAt) return { ...post, trashed: [] };
     const at = new Date().toISOString();
     const below = descendants(await list(), post.id).filter(
-      (page) => !page.deletedAt
+      (page) => !page.deletedAt && page.workspaceId === post.workspaceId
     );
     // Deepest first: a page is only saved while its parent still exists.
     for (const page of [...below].reverse())
