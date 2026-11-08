@@ -75,7 +75,7 @@ export function createTrashRecovery({
     if (
       record.version !== 1 ||
       record.id !== id ||
-      !['move', 'purge'].includes(record.kind) ||
+      !['move', 'purge', 'restore'].includes(record.kind) ||
       typeof record.workspaceId !== 'string' ||
       typeof record.startedAt !== 'string' ||
       !Number.isFinite(Date.parse(record.startedAt)) ||
@@ -90,6 +90,8 @@ export function createTrashRecovery({
           typeof item.id !== 'string' ||
           typeof item.path !== 'string' ||
           typeof item.revision !== 'string' ||
+          (item.expectedRevision !== undefined &&
+            !/^[a-f0-9]{64}$/.test(item.expectedRevision)) ||
           (item.title !== undefined && typeof item.title !== 'string')
       ) ||
       !record.targets.some((item) => item.id === record.rootId) ||
@@ -191,6 +193,7 @@ export function createTrashRecovery({
     }
   }
   async function inspect(record, pages, manifest) {
+    if (record.kind === 'restore') return inspectRestore(record, pages);
     const ids = new Set(record.targets.map((item) => item.id));
     const current = pages.filter((item) => ids.has(item.id));
     const foreign = current.some(
@@ -284,6 +287,167 @@ export function createTrashRecovery({
       }),
     };
   }
+  function inspectRestore(record, pages) {
+    const results = record.targets.map((target) => {
+      const matches = pages.filter((page) => page.id === target.id);
+      const page = matches.length === 1 ? matches[0] : undefined;
+      const state =
+        matches.length > 1
+          ? 'changed'
+          : !page
+            ? 'missing'
+            : page.workspaceId !== record.workspaceId
+              ? 'moved'
+              : !page.deletedAt && page.revision === target.expectedRevision
+                ? 'restored'
+                : page.deletedAt && page.revision === target.revision
+                  ? 'pending'
+                  : 'changed';
+      return {
+        id: target.id,
+        title: page?.title ?? target.title,
+        path: page?.path ?? target.path,
+        state,
+      };
+    });
+    const complete = results.every((page) => page.state === 'restored');
+    const blocked = results.some(
+      (page) => !['restored', 'pending'].includes(page.state)
+    );
+    const ids = new Set(record.targets.map((target) => target.id));
+    return {
+      id: record.id,
+      kind: 'restore',
+      workspaceId: record.workspaceId,
+      title:
+        record.targets.find((target) => target.id === record.rootId)?.title ??
+        '未命名筆記',
+      startedAt: record.startedAt,
+      revision: digest({
+        record,
+        pages: pages
+          .filter((page) => ids.has(page.id))
+          .map((page) => ({
+            ...ref(page),
+            workspaceId: page.workspaceId,
+            deletedAt: page.deletedAt,
+          }))
+          .sort((a, b) => a.id.localeCompare(b.id)),
+      }),
+      complete,
+      busy: inFlight.has(record.id),
+      canRetry: !complete && !blocked && !inFlight.has(record.id),
+      message: blocked
+        ? '原範圍內有頁面已修改、遺失、移動或 ID 重複；請逐頁檢查，不會覆寫或重建來源。'
+        : complete
+          ? '還原已完成。'
+          : (record.lastError ?? '還原尚未全部完成，請檢查後繼續。'),
+      local: {
+        total: results.length,
+        missing: results.filter((page) => page.state === 'missing').length,
+        trashed: results.filter(
+          (page) =>
+            ['pending', 'changed'].includes(page.state) &&
+            pages.some((now) => now.id === page.id && now.deletedAt)
+        ).length,
+        live: results.filter((page) =>
+          pages.some((now) => now.id === page.id && !now.deletedAt)
+        ).length,
+      },
+      publications: 0,
+      pages: results,
+    };
+  }
+  async function runRestore(record) {
+    let lastError;
+    try {
+      for (;;) {
+        const pages = await store.list();
+        const status = inspectRestore(record, pages);
+        if (status.complete) break;
+        if (
+          status.pages.some(
+            (page) => !['restored', 'pending'].includes(page.state)
+          )
+        )
+          throw new ContentError(status.message, 409);
+        const pendingIds = new Set(
+          status.pages
+            .filter((page) => page.state === 'pending')
+            .map((page) => page.id)
+        );
+        const pending = pages.filter((page) => pendingIds.has(page.id));
+        const next =
+          pending.find((page) => page.id === record.rootId) ??
+          pending.find((page) => !pendingIds.has(page.parentId)) ??
+          pending[0];
+        await store.restoreOne({
+          ...ref(next),
+          workspaceId: record.workspaceId,
+          prepareWrite: async (candidate) => {
+            if (
+              candidate.id !== next.id ||
+              candidate.workspaceId !== record.workspaceId
+            )
+              throw new ContentError('還原目標身分已變更。', 409);
+            const target = record.targets.find((item) => item.id === next.id);
+            target.expectedRevision = candidate.revision;
+            await write(record);
+          },
+        });
+      }
+    } catch (error) {
+      lastError = safeError(error);
+    }
+    const pages = await store.list();
+    const item = inspectRestore(record, pages);
+    record.state = item.complete ? 'completed' : 'incomplete';
+    record.lastError = item.complete ? undefined : lastError;
+    record.updatedAt = new Date().toISOString();
+    await write(record);
+    const rootPage = pages.find((page) => page.id === record.rootId);
+    return {
+      kind: 'restore-operation-v1',
+      ok: item.complete,
+      operationId: record.id,
+      restored: item.pages.filter((page) => page.state === 'restored').length,
+      total: record.targets.length,
+      results: item.pages,
+      message: item.complete
+        ? `已還原「${item.title}」${record.targets.length > 1 ? `與 ${record.targets.length - 1} 個子頁面` : ''}`
+        : `已確認還原 ${item.pages.filter((page) => page.state === 'restored').length}／${record.targets.length} 頁；${lastError ?? item.message} 可在待處理操作中檢查。`,
+      ...(rootPage ? { post: await store.read(rootPage.path) } : {}),
+    };
+  }
+  async function restore(target) {
+    const detail = await store.read(target.path);
+    if (
+      detail.revision !== target.revision ||
+      (target.id && detail.id !== target.id) ||
+      (target.workspaceId && detail.workspaceId !== target.workspaceId) ||
+      !detail.frontmatter.deletedAt
+    )
+      throw new ContentError('還原來源已變更，請重新整理後再試。', 409);
+    const pages = await store.list();
+    const page = { ...detail, deletedAt: detail.frontmatter.deletedAt };
+    const record = {
+      version: 1,
+      id: randomUUID(),
+      kind: 'restore',
+      rootId: page.id,
+      workspaceId: page.workspaceId,
+      targets: [page, ...trashedWith(pages, page)].map(ref),
+      startedAt: new Date().toISOString(),
+      state: 'running',
+    };
+    inFlight.add(record.id);
+    try {
+      await write(record);
+      return await runRestore(record);
+    } finally {
+      inFlight.delete(record.id);
+    }
+  }
   async function facts() {
     const [pages, manifest] = await Promise.all([
       store.list(),
@@ -337,6 +501,10 @@ export function createTrashRecovery({
   }
   async function retry(payload) {
     const { record, item, pages } = await checked(payload);
+    // checked() reads asynchronously; another retry may acquire this operation
+    // between its final check and this continuation. Check and acquire together.
+    if (inFlight.has(record.id))
+      throw new ContentError('這筆操作仍在執行，請稍候再檢查。', 409);
     if (!item.canRetry)
       throw new ContentError(
         item.complete ? '目前狀態已完成，請重新整理。' : item.message,
@@ -344,6 +512,7 @@ export function createTrashRecovery({
       );
     inFlight.add(record.id);
     try {
+      if (record.kind === 'restore') return await runRestore(record);
       const ids = new Set(record.targets.map((item) => item.id));
       const current = pages.filter((page) => ids.has(page.id));
       const rootPage = current.find((page) => page.id === record.rootId);
@@ -422,6 +591,7 @@ export function createTrashRecovery({
   };
   return {
     move,
+    restore,
     purge,
     empty: (payload) => operations.empty(payload, purge),
     list,

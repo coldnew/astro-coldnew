@@ -1402,7 +1402,11 @@ export function createWorkspaceApi({
       }
       if (url.pathname === '/api/cms/restore' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
-        sendJson(res, 200, { post: detail(await store.restore(payload)) });
+        const result = await trashOperations.restore(payload);
+        sendJson(res, result.ok ? 200 : 409, {
+          ...result,
+          ...(result.post ? { post: detail(result.post) } : {}),
+        });
         return;
       }
       if (url.pathname === '/api/cms/purge' && req.method === 'POST') {

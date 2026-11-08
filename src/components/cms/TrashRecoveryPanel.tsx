@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 type RecoveryItem = {
   id: string;
   workspaceId: string;
-  kind: 'move' | 'purge';
+  kind: 'move' | 'purge' | 'restore';
   title: string;
   startedAt: string;
   revision: string;
@@ -16,7 +16,14 @@ type RecoveryItem = {
     id: string;
     title: string;
     path: string;
-    state: 'missing' | 'moved' | 'trashed' | 'live';
+    state:
+      | 'missing'
+      | 'moved'
+      | 'trashed'
+      | 'live'
+      | 'restored'
+      | 'pending'
+      | 'changed';
   }[];
 };
 const states = {
@@ -24,7 +31,11 @@ const states = {
   moved: '已移至其他工作區',
   trashed: '在垃圾桶',
   live: '在工作區',
+  restored: '已確認還原',
+  pending: '尚在垃圾桶',
+  changed: '版本已變更，需檢查',
 };
+const kinds = { move: '移入垃圾桶', purge: '永久刪除', restore: '還原' };
 
 export function TrashRecoveryPanel({
   workspaceId,
@@ -81,7 +92,7 @@ export function TrashRecoveryPanel({
     const question =
       action === 'dismiss'
         ? `隱藏「${item.title}」的待處理紀錄？只變更紀錄，不會還原、刪除或撤回文件。`
-        : `繼續「${item.title}」的${item.kind === 'move' ? '移入垃圾桶' : '永久刪除'}操作？\n\n原範圍 ${item.local.total} 頁：${item.local.trashed} 頁在垃圾桶、${item.local.live} 頁在工作區、${item.local.missing} 頁已不存在；${item.publications} 個選定快照待撤回。\n附件保留；線上站點仍需部署。\n\n${item.pages.map((page) => `${page.title}（${states[page.state]}）`).join('\n')}`;
+        : `繼續「${item.title}」的${kinds[item.kind]}操作？\n\n原範圍 ${item.local.total} 頁：${item.local.trashed} 頁在垃圾桶、${item.local.live} 頁在工作區、${item.local.missing} 頁已不存在。\n${item.kind === 'restore' ? '只還原未變動的原範圍；已確認還原的頁面不再寫入，不發布文件。' : `${item.publications} 個選定快照待撤回；附件保留，線上站點仍需部署。`}\n\n${item.pages.map((page) => `${page.title}（${states[page.state]}）`).join('\n')}`;
     if (!window.confirm(question)) return;
     busyRef.current = true;
     setBusy(item.id);
@@ -124,7 +135,7 @@ export function TrashRecoveryPanel({
     <section className="cms-trash-results" aria-label="待處理回收操作">
       <h2>待處理操作</h2>
       <p>
-        重新整理或重開服務後仍保留。以下是目前磁碟與選定快照狀態，不會自動繼續操作；線上站點仍需部署。
+        重新整理或重開服務後仍保留。以下是目前磁碟與選定快照狀態，不會自動繼續操作；還原保持私人，公開站點的變更仍需部署。
       </p>
       <button
         type="button"
@@ -143,13 +154,14 @@ export function TrashRecoveryPanel({
           <li key={item.id}>
             <strong>{item.title}</strong>
             <p>
-              {item.kind === 'move' ? '移入垃圾桶' : '永久刪除'} ·{' '}
+              {kinds[item.kind]} ·{' '}
               {new Date(item.startedAt).toLocaleString('zh-TW')}
             </p>
             <p>
               本機：{item.local.trashed} 頁在垃圾桶、{item.local.live}{' '}
-              頁在工作區、{item.local.missing} 頁已不存在；公開快照：
-              {item.publications} 個待撤回。
+              頁在工作區、{item.local.missing} 頁已不存在。
+              {item.kind !== 'restore' &&
+                `公開快照：${item.publications} 個待撤回。`}
             </p>
             <p>{item.message}</p>
             <details>
@@ -160,7 +172,7 @@ export function TrashRecoveryPanel({
                     <span>
                       {page.title} · {states[page.state]}
                     </span>
-                    {['live', 'trashed'].includes(page.state) && (
+                    {!['missing', 'moved'].includes(page.state) && (
                       <button
                         type="button"
                         disabled={Boolean(busy)}

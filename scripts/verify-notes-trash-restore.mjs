@@ -1,0 +1,291 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { chmod, mkdir, mkdtemp, realpath, rename, rm } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium, firefox } from 'playwright';
+
+const root = await realpath(
+  await mkdtemp(path.join(os.tmpdir(), 'notes-restore-'))
+);
+const pages = path.join(root, 'pages');
+let server, browser;
+const locked = new Set();
+const stop = async () => {
+  if (!server || server.exitCode !== null) return;
+  const exited = new Promise((resolve) => server.once('exit', resolve));
+  process.kill(-server.pid, 'SIGTERM');
+  await exited;
+};
+try {
+  await mkdir(pages);
+  const finder = createServer();
+  await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
+  const port = finder.address().port;
+  await new Promise((resolve) => finder.close(resolve));
+  const origin = `http://127.0.0.1:${port}`;
+  const start = async () => {
+    server = spawn(
+      'rtk',
+      ['proxy', process.execPath, '--import', 'tsx', 'scripts/notes-server.ts'],
+      {
+        env: {
+          ...process.env,
+          WORKSPACE_DIR: root,
+          PUBLICATION_DIR: path.join(root, 'publications'),
+          NOTES_HOST: '127.0.0.1',
+          NOTES_PORT: String(port),
+          NOTES_FINANCE_AUTOSYNC: '0',
+        },
+        stdio: 'pipe',
+        detached: true,
+      }
+    );
+    let logs = '';
+    server.stderr.on('data', (chunk) => {
+      logs += chunk;
+    });
+    for (let attempt = 0; ; attempt++) {
+      try {
+        if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
+      } catch {}
+      if (attempt > 160) throw new Error(logs);
+      await delay(100);
+    }
+  };
+  await start();
+  const api = async (route, body) => {
+    const response = await fetch(`${origin}/api/workspace/${route}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+    const data = await response.json();
+    assert(response.ok, JSON.stringify(data));
+    return data;
+  };
+  const create = async (title, parentId) =>
+    (
+      await api('page', {
+        frontmatter: {
+          title,
+          workspaceId: 'personal',
+          ...(parentId ? { parentId } : {}),
+          custom: { keep: ['中文', '🙂'] },
+        },
+        markdown: '<Unknown value="keep" />\n\nPRIVATE RESTORE BODY\n',
+      })
+    ).post;
+  const read = async (id) =>
+    (await api(`page?id=${encodeURIComponent(id)}`)).post;
+  for (const engine of [chromium, firefox].filter((engine) =>
+    (process.env.TEST_BROWSER ?? 'chromium,firefox')
+      .split(',')
+      .includes(engine.name())
+  )) {
+    browser = await engine.launch();
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 900 },
+    });
+    page.setDefaultTimeout(10000);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('dialog', (dialog) => void dialog.accept());
+    const parent = await create(`Restore parent ${engine.name()}`);
+    const child = await create(`Restore child ${engine.name()}`, parent.id);
+    const grand = await create(`Restore grand ${engine.name()}`, child.id);
+    await api('trash', parent);
+    // An actual unwritable child directory permits the root write, then fails
+    // the next file replacement. No mocked HTTP result or production fixture.
+    const faultDirectory = path.join(pages, `locked-${engine.name()}`);
+    await mkdir(faultDirectory);
+    const childFile = path.join(faultDirectory, 'child.mdx');
+    await rename(path.join(pages, child.path), childFile);
+    await chmod(faultDirectory, 0o500);
+    locked.add(faultDirectory);
+    await page.goto(`${origin}/app?workspace=personal&view=trash`);
+    await page
+      .getByRole('button', {
+        name: `還原 ${parent.frontmatter.title}`,
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole('alert')
+      .filter({ hasText: '已確認還原 1／3 頁' })
+      .waitFor()
+      .catch(async (error) => {
+        throw new Error(
+          `${error.message}\n${await page.locator('main').innerText()}\n${JSON.stringify(await api('trash/recovery?workspace=personal'))}`
+        );
+      });
+    const perPage = page.getByRole('list', { name: '逐頁還原結果' });
+    await perPage
+      .getByText(`${parent.frontmatter.title} · 已確認還原`, { exact: true })
+      .waitFor();
+    await perPage
+      .getByText(`${child.frontmatter.title} · 尚在垃圾桶`, { exact: true })
+      .waitFor();
+    const confirmedParent = await read(parent.id);
+    assert(!confirmedParent.frontmatter.deletedAt);
+    assert((await read(child.id)).frontmatter.deletedAt);
+    assert((await read(grand.id)).frontmatter.deletedAt);
+    const journal = (await api('trash/recovery?workspace=personal')).items.find(
+      (item) => item.kind === 'restore'
+    );
+    assert(journal.canRetry);
+    assert.equal(
+      journal.pages.filter((item) => item.state === 'restored').length,
+      1
+    );
+    await chmod(faultDirectory, 0o700);
+    locked.delete(faultDirectory);
+    await stop();
+    await start();
+    await page.reload();
+    const recovery = page.getByRole('region', { name: '待處理回收操作' });
+    const entry = recovery
+      .locator(':scope > ul > li')
+      .filter({ hasText: parent.frontmatter.title });
+    await entry
+      .getByRole('button', {
+        name: `繼續處理 ${parent.frontmatter.title}`,
+        exact: true,
+      })
+      .waitFor();
+    assert(
+      (await read(child.id)).frontmatter.deletedAt,
+      'reload must not resume automatically'
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1
+      )
+    );
+    await mkdir('agent-screenshots', { recursive: true });
+    await page.screenshot({
+      path: `agent-screenshots/trash-restore-${engine.name()}-390.png`,
+      fullPage: true,
+    });
+    await entry
+      .getByRole('button', {
+        name: `繼續處理 ${parent.frontmatter.title}`,
+        exact: true,
+      })
+      .click();
+    await entry.waitFor({ state: 'detached' });
+    assert.equal(
+      (await read(parent.id)).revision,
+      confirmedParent.revision,
+      'do not rewrite completed root'
+    );
+    for (const note of [child, grand]) {
+      const actual = await read(note.id);
+      assert(!actual.frontmatter.deletedAt);
+      assert.equal(actual.frontmatter.published, false);
+      assert.equal(actual.markdown, note.markdown);
+      assert.deepEqual(actual.frontmatter.custom, note.frontmatter.custom);
+    }
+    assert.equal((await read(child.id)).frontmatter.parentId, parent.id);
+    assert.equal((await read(grand.id)).frontmatter.parentId, child.id);
+
+    // Success followed by a failed list refresh must not be called a failed
+    // restoration or invite a blind second write.
+    const refreshNote = await create(`Refresh failure ${engine.name()}`);
+    await api('trash', refreshNote);
+    await page.reload();
+    await page
+      .getByRole('button', {
+        name: `還原 ${refreshNote.frontmatter.title}`,
+        exact: true,
+      })
+      .waitFor();
+    const rejectList = (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Fixture list unavailable' }),
+      });
+    await page.route('**/api/workspace/pages', rejectList);
+    await page
+      .getByRole('button', {
+        name: `還原 ${refreshNote.frontmatter.title}`,
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole('status')
+      .filter({ hasText: '還原結果已回覆，但清單更新失敗' })
+      .waitFor();
+    assert(!(await read(refreshNote.id)).frontmatter.deletedAt);
+    await page.unroute('**/api/workspace/pages', rejectList);
+    await page.reload();
+
+    // A lost acknowledgement uses the real 30s browser timer. The server has
+    // already restored the page; the UI reports uncertainty, never retries it.
+    const timeoutNote = await create(
+      `Lost restore acknowledgement ${engine.name()}`
+    );
+    await api('trash', timeoutNote);
+    await page.reload();
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    let writes = 0;
+    const holdAck = async (route) => {
+      writes++;
+      const response = await route.fetch();
+      await gate;
+      await route.fulfill({ response }).catch(() => {});
+    };
+    await page.route('**/api/workspace/restore', holdAck);
+    const started = Date.now();
+    await page
+      .getByRole('button', {
+        name: `還原 ${timeoutNote.frontmatter.title}`,
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole('region', { name: '垃圾桶', exact: true })
+      .getByRole('alert')
+      .filter({ hasText: '完成狀態尚未確認' })
+      .waitFor({ timeout: 40000 });
+    assert(Date.now() - started >= 29000, 'real timeout');
+    assert.equal(writes, 1);
+    const restoredTimeout = await read(timeoutNote.id);
+    assert(!restoredTimeout.frontmatter.deletedAt);
+    release();
+    await page.unroute('**/api/workspace/restore', holdAck);
+    await page.reload();
+    assert.equal(
+      await page
+        .getByRole('button', {
+          name: `還原 ${timeoutNote.frontmatter.title}`,
+          exact: true,
+        })
+        .count(),
+      0
+    );
+    assert.equal(
+      (await read(timeoutNote.id)).revision,
+      restoredTimeout.revision
+    );
+    assert.equal(writes, 1);
+    assert.deepEqual(errors, []);
+    console.log(
+      `${engine.name()}: actual partial disk failure, persisted per-page restore after server restart, no automatic retry, 390px, refresh failure and real 30s lost acknowledgement passed.`
+    );
+    await browser.close();
+    browser = undefined;
+  }
+} finally {
+  await browser?.close();
+  await stop();
+  for (const directory of locked) await chmod(directory, 0o700);
+  await rm(root, { recursive: true, force: true });
+}

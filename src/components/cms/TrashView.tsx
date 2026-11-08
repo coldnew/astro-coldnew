@@ -4,6 +4,7 @@ import { trashedWith, trashRoots } from '../../lib/trash-pages.mjs';
 import {
   type EmptyTrashResult,
   mergeEmptyTrashResults,
+  type RestoreResult,
   type TrashTarget,
 } from '../../lib/trash-results';
 import { PurgeResults } from './TrashOperationResults';
@@ -22,6 +23,7 @@ export type TrashActionResult = {
   ok: boolean;
   message: string;
   report?: EmptyTrashResult;
+  restoreReport?: RestoreResult;
 };
 
 const when = (value?: string) =>
@@ -174,9 +176,35 @@ export function TrashView<T extends TrashPage>({
           className={feedback.ok ? 'cms-trash-feedback' : 'cms-error'}
         >
           {feedback.message}
-          {!feedback.ok &&
-            ' 未完成的項目仍保留；請重試，若版本已變更請重新整理。'}
+          {!feedback.ok && ' 請先重新檢查目前狀態；確認未完成的項目後再重試。'}
         </p>
+      )}
+      {feedback?.restoreReport && (
+        <details className="cms-trash-results" open={!feedback.ok}>
+          <summary>
+            還原結果：{feedback.restoreReport.restored}／
+            {feedback.restoreReport.total} 頁已確認
+          </summary>
+          <ul aria-label="逐頁還原結果">
+            {feedback.restoreReport.results.map((page) => (
+              <li key={page.id}>
+                {page.title} ·{' '}
+                {
+                  {
+                    restored: '已確認還原',
+                    pending: '尚在垃圾桶',
+                    changed: '版本已變更，需檢查',
+                    moved: '已移至其他工作區',
+                    missing: '來源不存在，不重建',
+                  }[page.state]
+                }
+              </li>
+            ))}
+          </ul>
+          {!feedback.ok && (
+            <p>請在下方「待處理操作」檢查並繼續，已完成的頁面不會再次寫入。</p>
+          )}
+        </details>
       )}
       {report && (
         <PurgeResults

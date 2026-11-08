@@ -1,7 +1,8 @@
 /** A partial-result envelope is useful even when the HTTP status is not success. */
 export async function requestTrash<T>(
   route: string,
-  body: unknown
+  body: unknown,
+  kind = 'trash-operation-v1'
 ): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000);
@@ -13,7 +14,7 @@ export async function requestTrash<T>(
       signal: controller.signal,
     });
     const payload = await response.json();
-    if (payload.kind !== 'trash-operation-v1')
+    if (payload.kind !== kind)
       throw new Error(
         `${response.status}: ${payload.error ?? '伺服器回收介面版本不同，請重新整理後再試。'}`
       );

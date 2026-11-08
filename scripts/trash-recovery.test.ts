@@ -203,9 +203,204 @@ test('invalid journal versions are visible errors and never mutate note files', 
   expect((await f.store.read(page.path)).frontmatter.deletedAt).toBeFalsy();
 });
 
-test('an actual killed writer leaves durable running intent and requires explicit recovery', async () => {
+test('partial restoration survives restart and only restores the remaining original pages', async () => {
+  const f = await setup();
+  const parent = await f.create('restore parent');
+  const child = await f.create('restore child', parent.id);
+  const grand = await f.create('restore grand', child.id);
+  const deleted = await f.store.trash(parent);
+  let attempts = 0;
+  const interruptedStore = {
+    ...f.store,
+    async restoreOne(payload: unknown) {
+      if (++attempts === 2) throw new ContentError('Fixture disk full', 507);
+      return f.store.restoreOne(payload);
+    },
+  };
+  const recovery = createTrashRecovery({
+    directory: f.directory,
+    store: interruptedStore,
+    publications: f.publications,
+    operations: f.operations,
+  });
+  const result = await recovery.restore(deleted);
+  expect(result.ok).toBe(false);
+  expect(result.restored).toBe(1);
+  expect(result.total).toBe(3);
+  expect(result.message).toContain('Fixture disk full');
+  const savedParent = await f.store.read(parent.path);
+  const [pending] = await f.restart().list('personal');
+  expect(pending.kind).toBe('restore');
+  expect(pending.canRetry).toBe(true);
+  expect(
+    pending.pages.map((page: { state: string }) => page.state).sort()
+  ).toEqual(['pending', 'pending', 'restored']);
+  await f.restart().list('personal');
+  expect((await f.store.read(child.path)).frontmatter.deletedAt).toBeTruthy();
+  const unrelated = await f.store.trash(await f.create('unrelated'));
+  const success = await f.restart().retry(pending);
+  expect(success.ok).toBe(true);
+  expect(success.restored).toBe(3);
+  expect((await f.store.read(parent.path)).revision).toBe(savedParent.revision);
+  const restoredChild = await f.store.read(child.path);
+  const restoredGrand = await f.store.read(grand.path);
+  expect(restoredChild.frontmatter).toMatchObject({
+    parentId: parent.id,
+    published: false,
+  });
+  expect(restoredGrand.frontmatter).toMatchObject({
+    parentId: child.id,
+    published: false,
+  });
+  expect(restoredGrand.frontmatter.deletedAt).toBeUndefined();
+  expect(restoredGrand.markdown).toBe('PRIVATE BODY MUST NOT ENTER JOURNAL');
+  expect((await f.store.read(unrelated.path)).revision).toBe(
+    unrelated.revision
+  );
+  expect(await f.restart().list('personal')).toEqual([]);
+  const journals = await Promise.all(
+    (await readdir(f.directory)).map((file) =>
+      readFile(path.join(f.directory, file), 'utf8')
+    )
+  );
+  expect(journals.join('')).not.toContain('PRIVATE BODY');
+});
+
+test.each([
+  'pending',
+  'restored',
+  'missing',
+  'moved',
+  'duplicate',
+])('restoration refuses %s sources changed after interruption', async (kind) => {
+  const f = await setup();
+  const parent = await f.create('guard parent');
+  const child = await f.create('guard child', parent.id);
+  const deleted = await f.store.trash(parent);
+  const interrupted = createTrashRecovery({
+    directory: f.directory,
+    store: {
+      ...f.store,
+      async restoreOne(payload: { id: string }) {
+        if (payload.id === child.id) throw new Error('Interrupted');
+        return f.store.restoreOne(payload);
+      },
+    },
+    publications: f.publications,
+    operations: f.operations,
+  });
+  await interrupted.restore(deleted);
+  const [original] = await f.restart().list('personal');
+  const changed = await f.store.read(
+    kind === 'restored' ? parent.path : child.path
+  );
+  if (kind === 'missing') await unlink(path.join(f.root, 'pages', child.path));
+  else if (kind === 'duplicate')
+    await writeFile(
+      path.join(f.root, 'pages', 'duplicate.mdx'),
+      await readFile(path.join(f.root, 'pages', child.path))
+    );
+  else if (kind === 'moved') {
+    const file = path.join(f.root, 'pages', child.path);
+    await writeFile(
+      file,
+      (await readFile(file, 'utf8'))
+        .replace('workspaceId: personal', 'workspaceId: blog')
+        .replace(/^parentId:.*\n/m, '')
+    );
+  } else
+    await f.store.save({
+      ...changed,
+      frontmatter: {},
+      markdown: 'External edit must remain',
+    });
+  const before = await f.store.list();
+  await expect(f.restart().retry(original)).rejects.toThrow('已變更');
+  const [pending] = await f.restart().list('personal');
+  expect(pending.canRetry).toBe(false);
+  await expect(f.restart().retry(pending)).rejects.toThrow('不會覆寫或重建');
+  expect(await f.store.list()).toEqual(before);
+});
+
+test('unavailable restore journal prevents any restoration', async () => {
+  const f = await setup();
+  const page = await f.store.trash(await f.create('journal guard'));
+  await symlink(path.join(f.root, 'pages'), f.directory);
+  await expect(f.restart().restore(page)).rejects.toThrow('路徑無效');
+  expect((await f.store.read(page.path)).revision).toBe(page.revision);
+});
+
+test('concurrent retries acquire one restore operation and never replace its receipt', async () => {
+  const f = await setup();
+  const parent = await f.create('concurrent parent');
+  const child = await f.create('concurrent child', parent.id);
+  const deleted = await f.store.trash(parent);
+  const interrupted = createTrashRecovery({
+    directory: f.directory,
+    store: {
+      ...f.store,
+      async restoreOne(payload: { id: string }) {
+        if (payload.id === child.id) throw new Error('Interrupted');
+        return f.store.restoreOne(payload);
+      },
+    },
+    publications: f.publications,
+    operations: f.operations,
+  });
+  await interrupted.restore(deleted);
+  const [pending] = await f.restart().list('personal');
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let entered: () => void = () => {};
+  const ready = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  let calls = 0;
+  const recovery = createTrashRecovery({
+    directory: f.directory,
+    store: {
+      ...f.store,
+      async restoreOne(payload: unknown) {
+        calls++;
+        entered();
+        await gate;
+        return f.store.restoreOne(payload);
+      },
+    },
+    publications: f.publications,
+    operations: f.operations,
+  });
+  const outcomes = Promise.allSettled([
+    recovery.retry(pending),
+    recovery.retry(pending),
+  ]);
+  await ready;
+  release();
+  const results = await outcomes;
+  expect(
+    results.filter((result) => result.status === 'fulfilled')
+  ).toHaveLength(1);
+  expect(results.filter((result) => result.status === 'rejected')).toHaveLength(
+    1
+  );
+  expect(calls).toBe(1);
+  expect(await f.restart().list('personal')).toEqual([]);
+  expect(
+    (await f.store.read(child.path)).frontmatter.deletedAt
+  ).toBeUndefined();
+});
+
+test.each([
+  'move',
+  'restore',
+])('an actual killed %s writer leaves durable intent and requires explicit recovery', async (kind) => {
   const f = await setup();
   const page = await f.create('Killed writer');
+  const nested =
+    kind === 'restore' ? await f.create('Pending child', page.id) : undefined;
+  if (kind === 'restore') await f.store.trash(page);
   const code = `
     import { createContentStore } from ${JSON.stringify(new URL('./content-store.mjs', import.meta.url).href)};
     import { createTrashOperations } from ${JSON.stringify(new URL('./trash-operations.mjs', import.meta.url).href)};
@@ -213,9 +408,13 @@ test('an actual killed writer leaves durable running intent and requires explici
     const store = createContentStore(${JSON.stringify(path.join(f.root, 'pages'))});
     const publications = { manifest: async () => ({ entries: {} }) };
     const operations = createTrashOperations({ store, publications });
-    operations.move = async () => { console.log(JSON.stringify({ pid: process.pid })); setInterval(() => {}, 1000); await new Promise(() => {}); };
+    const pause = async () => { console.log(JSON.stringify({ pid: process.pid })); setInterval(() => {}, 1000); await new Promise(() => {}); };
+    if (${JSON.stringify(kind)} === 'restore') {
+      const original = store.restoreOne;
+      store.restoreOne = async (payload) => { await original(payload); await pause(); };
+    } else operations.move = pause;
     const recovery = createTrashRecovery({ directory: ${JSON.stringify(f.directory)}, store, publications, operations });
-    await recovery.move(await store.read(${JSON.stringify(page.path)}));
+    await recovery[${JSON.stringify(kind)}](await store.read(${JSON.stringify(page.path)}));
   `;
   const child = spawn(
     'rtk',
@@ -256,8 +455,25 @@ test('an actual killed writer leaves durable running intent and requires explici
     const [pending] = await f.restart().list('personal');
     expect(pending.canRetry).toBe(true);
     expect((await f.store.read(page.path)).frontmatter.deletedAt).toBeFalsy();
+    const acknowledged = (await f.store.read(page.path)).revision;
+    if (nested) {
+      expect(
+        (await f.store.read(nested.path)).frontmatter.deletedAt
+      ).toBeTruthy();
+      expect(
+        pending.pages.find((item: { id: string }) => item.id === page.id)?.state
+      ).toBe('restored');
+    }
     expect((await f.restart().retry(pending)).ok).toBe(true);
-    expect((await f.store.read(page.path)).frontmatter.deletedAt).toBeTruthy();
+    if (nested) {
+      expect(
+        (await f.store.read(nested.path)).frontmatter.deletedAt
+      ).toBeUndefined();
+      expect((await f.store.read(page.path)).revision).toBe(acknowledged);
+    } else
+      expect(
+        (await f.store.read(page.path)).frontmatter.deletedAt
+      ).toBeTruthy();
   } finally {
     if (writerPid) process.kill(writerPid, 'SIGKILL');
     if (child.exitCode === null) child.kill('SIGTERM');

@@ -424,10 +424,16 @@ export function createContentStore(root, { workspaceLayout } = {}) {
     return { ...saved, trashed: [post.id, ...below.map((page) => page.id)] };
   }
   /** Restores a page and the sub-pages that were trashed with it. */
-  async function restore(payload) {
+  async function restore(payload, single = false) {
     const post = await read(payload.path);
-    if (payload.revision !== post.revision)
+    if (
+      payload.revision !== post.revision ||
+      (payload.id && payload.id !== post.id) ||
+      (payload.workspaceId && payload.workspaceId !== post.workspaceId)
+    )
       throw new ContentError('這一頁已在別處變更，請重新整理後再試。', 409);
+    if (!post.frontmatter.deletedAt)
+      throw new ContentError('只能還原垃圾桶裡的頁面。', 409);
     const pages = await list();
     const liveIds = new Set(
       pages
@@ -441,6 +447,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
       path: post.path,
       revision: post.revision,
       markdown: post.markdown,
+      ...(single ? { prepareWrite: payload.prepareWrite } : {}),
       frontmatter: {
         deletedAt: null,
         deletedWith: null,
@@ -449,6 +456,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
         parentId: parentExists ? post.frontmatter.parentId : null,
       },
     });
+    if (single) return saved;
     liveIds.add(post.id);
     // Use the same group as the trash list and purge. A moved/detached child
     // still belongs to this deletion; hierarchy alone is not the group identity.
@@ -537,6 +545,8 @@ export function createContentStore(root, { workspaceLayout } = {}) {
       }),
     trash: (payload) => serial(() => trash(payload)),
     restore: (payload) => serial(() => restore(payload)),
+    // Internal journaled restoration writes exactly one reviewed page.
+    restoreOne: (payload) => serial(() => restore(payload, true)),
     purge: (payload) => serial(() => purge(payload)),
   };
 }

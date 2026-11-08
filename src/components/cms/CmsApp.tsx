@@ -33,6 +33,7 @@ import {
 import { trashedWith as groupedTrashPages } from '../../lib/trash-pages.mjs';
 import type {
   EmptyTrashResult,
+  RestoreResult,
   TrashMoveItem,
   TrashMoveResult,
   TrashTarget,
@@ -4185,23 +4186,30 @@ export function CmsApp() {
   const restorePage = async (page: PostSummary): Promise<TrashActionResult> => {
     setError('');
     try {
-      const { post } = await fetchJson<{ post: PostDetail }>(
-        '/api/workspace/restore',
+      const result = await requestTrash<RestoreResult & { post?: PostDetail }>(
+        'restore',
         {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ path: page.path, revision: page.revision }),
-        }
+          id: page.id,
+          path: page.path,
+          revision: page.revision,
+          workspaceId: page.workspaceId,
+        },
+        'restore-operation-v1'
       );
-      if (page.path === selectedPath) {
+      const post = result.post;
+      if (post && page.path === selectedPath) {
         revisionRef.current = post.revision;
         loadForm(post);
       }
-      const count = trashedWith(page);
-      await loadPosts();
-      const message = `已還原「${page.title || '未命名筆記'}」${count ? `與 ${count} 個子頁面` : ''}`;
+      let refreshError = '';
+      try {
+        await loadPosts();
+      } catch (error) {
+        refreshError = `；還原結果已回覆，但清單更新失敗：${errorText(error)}。請重新檢查，勿直接重送還原。`;
+      }
+      const message = result.message + refreshError;
       setStatus(message);
-      return { ok: true, message };
+      return { ok: result.ok, message, restoreReport: result };
     } catch (err) {
       const message = errorText(err);
       setError(message);

@@ -36,6 +36,20 @@ export type EmptyTrashResult = {
   purged: number;
   results: PurgeResult[];
 };
+export type RestoreResult = {
+  kind: 'restore-operation-v1';
+  ok: boolean;
+  operationId: string;
+  restored: number;
+  total: number;
+  message: string;
+  results: {
+    id: string;
+    title: string;
+    path: string;
+    state: 'restored' | 'pending' | 'missing' | 'moved' | 'changed';
+  }[];
+};
 export type TrashMoveResult = {
   ok: boolean;
   post: {
