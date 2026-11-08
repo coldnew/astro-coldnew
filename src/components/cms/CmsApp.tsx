@@ -1904,6 +1904,9 @@ export function CmsApp() {
   const externalChangeRef = useRef<(changes: WorkspaceChange[]) => void>(
     () => {}
   );
+  const [deferredPageChanges, setDeferredPageChanges] = useState<
+    WorkspaceChange[]
+  >([]);
   externalChangeRef.current = (changes) => {
     if (changes.some((change) => change.type !== 'chat'))
       void loadPosts().catch(() => {});
@@ -1912,10 +1915,20 @@ export function CmsApp() {
       if (changes.some((change) => change.id === chatId))
         setChatVersion((current) => current + 1);
     }
+    if (savingRef.current) {
+      const pages = changes.filter((change) => change.type === 'page');
+      if (pages.length)
+        setDeferredPageChanges((previous) => [
+          ...new Map(
+            [...previous, ...pages].map((change) => [change.path, change])
+          ).values(),
+        ]);
+      return;
+    }
     const open = changes.find(
       (change) => change.type === 'page' && change.path === selectedPath
     );
-    if (!open || !selectedPath || savingRef.current) return;
+    if (!open || !selectedPath) return;
     if (open.revision === revisionRef.current) return; // Our own save.
     if (open.revision === null) {
       setStatus('此頁已在磁碟上移動或刪除');
@@ -1949,6 +1962,11 @@ export function CmsApp() {
         setError(err instanceof Error ? err.message : String(err))
       );
   };
+  useEffect(() => {
+    if (saving || savingRef.current || !deferredPageChanges.length) return;
+    setDeferredPageChanges([]);
+    externalChangeRef.current(deferredPageChanges);
+  }, [saving, deferredPageChanges]);
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
     const source = new EventSource('/api/workspace/events');
