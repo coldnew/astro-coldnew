@@ -110,7 +110,7 @@ export function Library<T extends LibraryPage>({
   onFavorite: (pages: T[], favorite: boolean) => Promise<void>;
   onMove: (pages: T[], workspaceId: string) => Promise<void>;
   onIcon: (pages: T[], icon: string) => Promise<void>;
-  onTrash: (pages: T[]) => Promise<void>;
+  onTrash: (pages: T[]) => Promise<boolean>;
   onSidebarChange: (key: string, visible: boolean) => void;
 }) {
   const [{ query, columns }, setPrefs] = useState(readPrefs);
@@ -145,11 +145,11 @@ export function Library<T extends LibraryPage>({
   const chosen = rows.filter((row) => selected.has(row.id));
   const workspaceName = (id: string) =>
     workspaces.find((workspace) => workspace.id === id)?.name ?? id;
-  const run = async (label: string, action: () => Promise<void>) => {
+  const run = async (label: string, action: () => Promise<unknown>) => {
     setBusy(label);
     setMessage('');
     try {
-      await action();
+      if ((await action()) === false) return;
       setMessage(`${label}：已處理 ${chosen.length} 頁`);
       setSelected(new Set());
     } catch (error) {
@@ -375,14 +375,7 @@ export function Library<T extends LibraryPage>({
                 type="button"
                 className="danger"
                 disabled={Boolean(busy)}
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      `將 ${chosen.length} 頁移到垃圾桶？可從垃圾桶還原。`
-                    )
-                  )
-                    void run('移到垃圾桶', () => onTrash(chosen));
-                }}
+                onClick={() => void run('移到垃圾桶', () => onTrash(chosen))}
               >
                 <Trash2 size={15} aria-hidden="true" /> 移到垃圾桶
               </button>

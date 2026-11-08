@@ -104,7 +104,14 @@ try {
     });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    page.on('dialog', (dialog) => void dialog.accept());
+    let confirmNext = true;
+    page.on('dialog', (dialog) => {
+      if (confirmNext) void dialog.accept();
+      else {
+        confirmNext = true;
+        void dialog.dismiss();
+      }
+    });
     await page.goto(`${origin}/app?workspace=${home}`);
     await page.getByRole('button', { name: '頁面庫', exact: true }).click();
     const library = page.getByRole('region', { name: '頁面庫' });
@@ -206,6 +213,19 @@ try {
     // The bar closes once the action has finished writing.
     await bulk.waitFor({ state: 'detached' });
     await library.getByRole('checkbox', { name: `選取 Alpha ${name}` }).check();
+    confirmNext = false;
+    await bulk.getByRole('button', { name: '移到垃圾桶' }).click();
+    assert(!(await detail(alpha)).frontmatter.deletedAt);
+    assert(
+      await library
+        .getByRole('checkbox', { name: `選取 Alpha ${name}` })
+        .isChecked()
+    );
+    assert(
+      !(await library
+        .getByText('移到垃圾桶：已處理 1 頁', { exact: true })
+        .count())
+    );
     await bulk.getByRole('button', { name: '移到垃圾桶' }).click();
     await until(
       async () => Boolean((await detail(alpha)).frontmatter.deletedAt),

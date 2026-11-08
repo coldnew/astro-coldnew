@@ -312,6 +312,88 @@ try {
         await readFile(path.join(pages, item.path), 'utf8'),
         /deletedAt:|deletedWith:/
       );
+    // Settings uses the same subtree confirmation and cancellation contract.
+    await tree
+      .getByRole('button', { name: `Parent ${name}`, exact: true })
+      .click();
+    await page.getByRole('button', { name: '頁面設定', exact: true }).click();
+    const settings = page.getByRole('dialog', {
+      name: '頁面設定',
+      exact: true,
+    });
+    confirmNext = false;
+    await settings
+      .getByRole('button', { name: '移至垃圾桶', exact: true })
+      .click();
+    assert.match(dialogs.at(-1), /和底下 2 個子頁面移到垃圾桶/);
+    assert(
+      !(await api(`page?path=${encodeURIComponent(parent.path)}`)).post
+        .frontmatter.deletedAt
+    );
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
+    const sourceControl = page.getByLabel('MDX 原始碼', { exact: true });
+    let releasePending;
+    const pendingGate = new Promise((resolve) => {
+      releasePending = resolve;
+    });
+    const holdPending = async (route) => {
+      if (route.request().method() === 'POST') await pendingGate;
+      await route.continue().catch(() => {});
+    };
+    await page.route('**/api/workspace/page', holdPending);
+    await sourceControl.fill('Unsaved trash guard\n');
+    await page.getByRole('button', { name: '頁面設定', exact: true }).click();
+    assert(
+      await settings
+        .getByRole('button', { name: '移至垃圾桶', exact: true })
+        .isDisabled()
+    );
+    await page.keyboard.press('Escape');
+    const beforeGuardDialogs = dialogs.length;
+    await tree
+      .getByRole('button', { name: `Parent ${name}`, exact: true })
+      .click({ button: 'right' });
+    await page
+      .getByRole('menuitem', { name: '移到垃圾桶', exact: true })
+      .click();
+    await page
+      .getByRole('alert')
+      .filter({ hasText: '請等目前頁面儲存完成' })
+      .waitFor();
+    assert.equal(dialogs.length, beforeGuardDialogs);
+    assert(
+      !(await api(`page?path=${encodeURIComponent(parent.path)}`)).post
+        .frontmatter.deletedAt
+    );
+    await sourceControl.fill('P\n');
+    releasePending();
+    await page.unroute('**/api/workspace/page', holdPending);
+    await page.waitForFunction(() =>
+      document.querySelector('.cms-save-status')?.textContent.includes('已儲存')
+    );
+    await tree
+      .getByRole('button', { name: `Parent ${name}`, exact: true })
+      .click({ button: 'right' });
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: '頁面設定', exact: true }).click();
+    await settings
+      .getByRole('button', { name: '移至垃圾桶', exact: true })
+      .click();
+    const resultNotice = page.getByRole('region', {
+      name: '移到垃圾桶的結果',
+      exact: true,
+    });
+    await resultNotice
+      .getByText('已將 3 個頁面移到垃圾桶', { exact: true })
+      .waitFor();
+    await resultNotice
+      .getByRole('button', { name: '查看垃圾桶', exact: true })
+      .click();
+    await row
+      .getByRole('button', { name: `還原 Parent ${name}`, exact: true })
+      .click();
+    await row.waitFor({ state: 'detached' });
 
     // opens a trashed page with restore / delete actions,
     await api('trash', { path: lone.path, revision: lone.revision });

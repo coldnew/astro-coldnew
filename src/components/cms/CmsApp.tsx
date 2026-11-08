@@ -129,6 +129,7 @@ import {
   headingQuery,
   opensLinkTrigger,
 } from './page-link-trigger';
+import { planPageTrash } from './page-trash-plan';
 import { normalizePasted, pasteKind } from './paste-markdown';
 import { QuickCapture } from './QuickCapture';
 import { type QuickCommand, QuickSwitcher } from './QuickSwitcher';
@@ -1003,6 +1004,10 @@ export function CmsApp() {
     others: number;
   } | null>(null);
   const [draftNotice, setDraftNotice] = useState('');
+  const [trashNotice, setTrashNotice] = useState<{
+    message: string;
+    workspaces: string[];
+  }>();
   const [localDraft, setLocalDraft] = useState<'idle' | 'stored' | 'failed'>(
     'idle'
   );
@@ -3188,7 +3193,10 @@ export function CmsApp() {
   const openTasksRef = useRef(openTasks);
   openTasksRef.current = openTasks;
   /** The workspace's trash as a full-page view. */
-  const openTrash = (how: 'push' | 'none' = 'push') => {
+  const openTrash = (
+    how: 'push' | 'none' = 'push',
+    nextWorkspace = workspaceId
+  ) => {
     if (savingRef.current || uploadingRef.current) return;
     if (
       how === 'push' &&
@@ -3198,9 +3206,9 @@ export function CmsApp() {
       )
     )
       return;
-    switchWorkspace(workspaceId, { confirmed: true, history: 'none' });
+    switchWorkspace(nextWorkspace, { confirmed: true, history: 'none' });
     setView('trash');
-    writeEntry({ workspaceId, path: '', view: 'trash' }, how);
+    writeEntry({ workspaceId: nextWorkspace, path: '', view: 'trash' }, how);
     setSidebarOpen(false);
   };
   const openTrashRef = useRef(openTrash);
@@ -3604,6 +3612,37 @@ export function CmsApp() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
+  const trashSelectedPages = async (pages: PostSummary[]) => {
+    const plan = planPageTrash(allPosts, pages);
+    if (!plan.roots.length) return false;
+    const includesCurrent = plan.affected.some(
+      (page) => page.path === selectedPath
+    );
+    if (includesCurrent && (dirty || savingRef.current || uploadingRef.current))
+      throw new Error('請等目前頁面儲存完成，再移到垃圾桶。');
+    const below = plan.affected.length - plan.roots.length;
+    const question =
+      plan.roots.length === 1
+        ? below
+          ? `將「${plan.roots[0].title}」和底下 ${below} 個子頁面移到垃圾桶？之後可從垃圾桶一起還原。`
+          : `將「${plan.roots[0].title}」移到垃圾桶？之後可從垃圾桶還原。`
+        : `將 ${plan.roots.length} 個頁面${below ? `及 ${below} 個子頁面` : ''}（共 ${plan.affected.length} 頁）移到垃圾桶？之後可從垃圾桶還原。`;
+    if (!window.confirm(question)) return false;
+    pageSettingsRef.current?.hidePopover();
+    setError('');
+    setTrashNotice(undefined);
+    await eachPage(plan.roots, (page) =>
+      postJson('trash', { path: page.path, revision: page.revision })
+    );
+    if (includesCurrent) switchWorkspace(workspaceId, { confirmed: true });
+    const message = `已將 ${plan.affected.length} 個頁面移到垃圾桶`;
+    setStatus(message);
+    setTrashNotice({
+      message,
+      workspaces: [...new Set(plan.affected.map((page) => page.workspaceId))],
+    });
+    return true;
+  };
   const libraryActions = {
     onFavorite: (pages: PostSummary[], favorite: boolean) =>
       eachPage(pages, (page) =>
@@ -3631,44 +3670,10 @@ export function CmsApp() {
             workspaceId: target,
           })
       ),
-    onTrash: (pages: PostSummary[]) => {
-      // A sub-page goes to the trash with its selected parent.
-      const chosen = new Set(pages.map((page) => page.id));
-      const under = (page: PostSummary) => {
-        const seen = new Set<string>();
-        for (
-          let parent: string | undefined = page.parentId;
-          parent && !seen.has(parent);
-          parent = allPosts.find((item) => item.id === parent)?.parentId
-        ) {
-          if (chosen.has(parent)) return true;
-          seen.add(parent);
-        }
-        return false;
-      };
-      return eachPage(
-        pages.filter((page) => !under(page)),
-        (page) =>
-          postJson('trash', { path: page.path, revision: page.revision })
-      );
-    },
+    onTrash: trashSelectedPages,
   };
   const pageByPath = (path: string) =>
     allPosts.find((post) => post.path === path);
-  /** Live pages below `page`, at any depth. */
-  const descendantsOf = (page: PostSummary) => {
-    const found: PostSummary[] = [];
-    const queue = [page.id];
-    while (queue.length) {
-      const id = queue.shift();
-      for (const item of allPosts)
-        if (item.parentId === id && !item.deletedAt && !found.includes(item)) {
-          found.push(item);
-          queue.push(item.id);
-        }
-    }
-    return found;
-  };
   const pageActions = {
     onNewChild: (path: string) => {
       const parent = pageByPath(path);
@@ -3713,34 +3718,7 @@ export function CmsApp() {
     },
     onTrash: async (path: string) => {
       const page = pageByPath(path);
-      if (!page) return;
-      if (path === selectedPath && (dirty || savingRef.current)) {
-        setError('請等這一頁儲存完成，再移到垃圾桶。');
-        return;
-      }
-      const below = descendantsOf(page).length;
-      if (
-        !window.confirm(
-          below
-            ? `將「${page.title}」和底下 ${below} 個子頁面移到垃圾桶？之後可從垃圾桶一起還原。`
-            : `將「${page.title}」移到垃圾桶？之後可從垃圾桶還原。`
-        )
-      )
-        return;
-      await fetchJson<{ post: PostDetail }>('/api/workspace/trash', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path, revision: page.revision }),
-      });
-      await loadPosts();
-      if (
-        path === selectedPath ||
-        descendantsOf(page).some((item) => item.path === selectedPath)
-      )
-        switchWorkspace(workspaceId, { confirmed: true });
-      setStatus(
-        `已將「${page.title}」${below ? `與 ${below} 個子頁面` : ''}移到垃圾桶`
-      );
+      if (page) await trashSelectedPages([page]);
     },
   };
 
@@ -5469,6 +5447,29 @@ export function CmsApp() {
             </button>
           </div>
         </div>
+        {trashNotice && view !== 'trash' && (
+          <section className="cms-trash-notice" aria-label="移到垃圾桶的結果">
+            <p role="status">{trashNotice.message}</p>
+            {trashNotice.workspaces.map((id) => (
+              <button
+                type="button"
+                key={id}
+                onClick={() => openTrash('push', id)}
+              >
+                {trashNotice.workspaces.length === 1
+                  ? '查看垃圾桶'
+                  : `查看 ${workspaces.find((workspace) => workspace.id === id)?.name ?? id} 垃圾桶`}
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-label="關閉刪除提示"
+              onClick={() => setTrashNotice(undefined)}
+            >
+              ×
+            </button>
+          </section>
+        )}
         {sidebarOpen && (
           <button
             className="cms-sidebar-backdrop"
@@ -6288,33 +6289,13 @@ export function CmsApp() {
                   type="button"
                   disabled={dirty || saving}
                   onClick={async () => {
-                    const action = selectedPost?.deletedAt
-                      ? 'restore'
-                      : 'trash';
                     try {
-                      const payload = await fetchJson<{ post: PostDetail }>(
-                        `/api/workspace/${action}`,
-                        {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            path: selectedPath,
-                            revision: revisionRef.current,
-                          }),
-                        }
-                      );
-                      revisionRef.current = payload.post.revision;
-                      loadForm(payload.post);
-                      await loadPosts();
-                      setStatus(
-                        action === 'restore'
-                          ? '已還原為私人筆記'
-                          : '已移至垃圾桶'
-                      );
+                      if (selectedPost?.deletedAt)
+                        await restorePage(selectedPost);
+                      else if (selectedPost)
+                        await trashSelectedPages([selectedPost]);
                     } catch (err) {
-                      setError(
-                        err instanceof Error ? err.message : String(err)
-                      );
+                      setError(errorText(err));
                     }
                   }}
                 >

@@ -2603,3 +2603,7 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 @media (max-width:767px) { .cms-annotation-rail { bottom: calc(8px + var(--annotation-viewport-bottom, 0px)); max-height: calc(var(--annotation-viewport-height, 100dvh) - 16px); } }
 
 @media (max-width:767px) { .cms-annotation-rail > header button { min-width: 44px; min-height: 44px; } }
+
+.cms-trash-notice { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 12px 24px; padding: 10px 14px; border: 1px solid var(--cms-border); border-radius: 6px; background: var(--cms-bg); font-size: 13px; }
+.cms-trash-notice p { margin: 0; flex: 1; }
+.cms-trash-notice button { min-height: 44px; border: 0; background: transparent; color: var(--cms-text); cursor: pointer; }
