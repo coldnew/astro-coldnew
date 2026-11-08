@@ -123,10 +123,11 @@ try {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     let acceptDialogs = true;
-    page.on(
-      'dialog',
-      (dialog) => void (acceptDialogs ? dialog.accept() : dialog.dismiss())
-    );
+    let dialogCount = 0;
+    page.on('dialog', (dialog) => {
+      dialogCount++;
+      void (acceptDialogs ? dialog.accept() : dialog.dismiss());
+    });
     await page.goto(
       `${origin}/app?workspace=personal&path=${encodeURIComponent(original.path)}`
     );
@@ -611,11 +612,293 @@ try {
       (await api(`page?id=${original.id}`)).post.revision,
       acceptedEdit.revision
     );
+
+    // Manual merge proposals remain independent and recover across reload before applying.
+    const beforeMergeWrites = writes;
+    await review.getByRole('button', { name: '手動合併', exact: true }).click();
+    const merger = page.getByRole('region', { name: '人工合併', exact: true });
+    const mergeSource = merger.getByLabel('MDX 原始碼', { exact: true });
+    let combinedBody = `${acceptedEdit.markdown}\nLocal words must remain.\nNewer words after copy sent. Edit during adoption.\nCombined final.\n`;
+    const combinedMetadata = {
+      ...acceptedEdit.frontmatter,
+      custom: { keep: ['中文', 'English', 'merged'] },
+      tags: ['local', 'remote'],
+      newEmpty: '',
+      newNull: null,
+    };
+    delete combinedMetadata.description;
+    await mergeSource.fill(combinedBody);
+    await merger.getByText('進階：合併屬性（JSON）', { exact: true }).click();
+    await merger
+      .getByLabel('合併屬性 JSON', { exact: true })
+      .fill(JSON.stringify(combinedMetadata, null, 2));
+    for (let attempt = 0; ; attempt++) {
+      if (
+        (await draftRecords()).some(
+          (draft) =>
+            !draft.retained &&
+            draft.mergeDraft?.markdown === combinedBody &&
+            JSON.parse(draft.mergeDraft.metadataText).newEmpty === ''
+        )
+      )
+        break;
+      if (attempt > 80) throw new Error('Merge proposal was not persisted');
+      await delay(50);
+    }
+    await merger.getByText('合併提案已暫存在此裝置', { exact: true }).waitFor();
+    assert.equal(writes, beforeMergeWrites);
+    assert.equal(
+      (await api(`page?id=${original.id}`)).post.revision,
+      acceptedEdit.revision
+    );
+    await page.reload();
+    await merger.waitFor();
+    assert((await mergeSource.textContent()).includes('Combined final.'));
+    await merger.getByText('進階：合併屬性（JSON）', { exact: true }).click();
+    const metadataEditor = merger.getByLabel('合併屬性 JSON', { exact: true });
+    assert.deepEqual(
+      JSON.parse(await metadataEditor.inputValue()),
+      combinedMetadata
+    );
+    const sourceProposal = (await draftRecords()).find(
+      (draft) => !draft.retained && draft.mergeDraft
+    ).mergeDraft;
+    await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
+    await page
+      .locator('.cms-source-host')
+      .getByLabel('MDX 原始碼', { exact: true })
+      .fill(`${sourceProposal.sourceMarkdown}\nChanged source during merge.\n`);
+    const beforeSourceChangeDialog = dialogCount;
+    await merger
+      .getByRole('button', { name: '確認合併並儲存', exact: true })
+      .click();
+    await merger
+      .getByRole('alert')
+      .getByText('原編輯器內容已變更', { exact: false })
+      .waitFor();
+    assert.equal(dialogCount, beforeSourceChangeDialog);
+    assert.equal(writes, beforeMergeWrites);
+    await merger
+      .getByRole('button', { name: '更新比較基準並保留提案', exact: true })
+      .click();
+    await merger.getByRole('alert').waitFor({ state: 'detached' });
+    assert((await mergeSource.textContent()).includes('Combined final.'));
+    combinedBody += '\nChanged source during merge.\n';
+    await mergeSource.fill(combinedBody);
+    await metadataEditor.fill('{broken');
+    await merger
+      .getByRole('alert')
+      .getByText('不是有效的 JSON', { exact: false })
+      .waitFor();
+    assert.equal(
+      await merger
+        .getByRole('button', { name: '確認合併並儲存', exact: true })
+        .isEnabled(),
+      false
+    );
+    await metadataEditor.fill(
+      JSON.stringify({ ...combinedMetadata, id: 'other' })
+    );
+    await merger
+      .getByRole('alert')
+      .getByText('須沿用磁碟版本', { exact: false })
+      .waitFor();
+    await metadataEditor.fill(JSON.stringify(combinedMetadata, null, 2));
+    acceptDialogs = false;
+    await merger
+      .getByRole('button', { name: '確認合併並儲存', exact: true })
+      .click();
+    acceptDialogs = true;
+    assert.equal(writes, beforeMergeWrites);
+    const beforeShortcutDialog = dialogCount;
+    acceptDialogs = false;
+    await metadataEditor.focus();
+    await page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+s' : 'Control+s'
+    );
+    acceptDialogs = true;
+    assert.equal(dialogCount, beforeShortcutDialog + 1);
+    assert.equal(writes, beforeMergeWrites);
+    await mergeSource.fill('<Callout>\nMissing close');
+    await merger
+      .getByRole('button', { name: '確認合併並儲存', exact: true })
+      .click();
+    await merger
+      .getByRole('alert')
+      .getByText('合併尚未送出', { exact: false })
+      .waitFor();
+    assert.equal(
+      (await api(`page?id=${original.id}`)).post.revision,
+      acceptedEdit.revision
+    );
+    assert.equal(writes, beforeMergeWrites);
+    await mergeSource.fill(combinedBody);
+
+    const updatedRemote = (
+      await api('page', {
+        path: acceptedEdit.path,
+        revision: acceptedEdit.revision,
+        frontmatter: {
+          custom: { keep: ['中文', 'English'], remoteAdded: true },
+        },
+        markdown: `${acceptedEdit.markdown}\nExternal during merge.\n`,
+      })
+    ).post;
+    await merger
+      .getByRole('button', { name: '確認合併並儲存', exact: true })
+      .click();
+    await merger
+      .getByRole('alert')
+      .getByText('磁碟版本已更新', { exact: false })
+      .waitFor();
+    assert((await mergeSource.textContent()).includes('Combined final.'));
+    assert.deepEqual(
+      JSON.parse(await metadataEditor.inputValue()),
+      combinedMetadata
+    );
+    assert.equal(
+      (await api(`page?id=${original.id}`)).post.revision,
+      updatedRemote.revision
+    );
+    assert.equal(writes, beforeMergeWrites);
+    await merger
+      .getByRole('button', { name: '更新比較基準並保留提案', exact: true })
+      .click();
+    await merger
+      .getByText(updatedRemote.revision.slice(0, 12), { exact: true })
+      .waitFor();
+    assert((await mergeSource.textContent()).includes('Combined final.'));
+    assert.deepEqual(
+      JSON.parse(await metadataEditor.inputValue()),
+      combinedMetadata
+    );
+    combinedBody += '\nExternal during merge.\n';
+    combinedMetadata.custom.remoteAdded = true;
+    await mergeSource.fill(combinedBody);
+    await metadataEditor.fill(JSON.stringify(combinedMetadata, null, 2));
+    await merger.getByText('合併提案已暫存在此裝置', { exact: true }).waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth + 1
+      ),
+      false
+    );
+    await page.screenshot({
+      path: `agent-screenshots/merge-${engine.name()}-mobile.png`,
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const mergeRequests = [];
+    let loseMergeAcknowledgement = true;
+    let mergeResponseLost = false;
+    let mergeResponseStatus;
+    const mergeSave = async (route) => {
+      mergeRequests.push(route.request().postDataJSON());
+      if (loseMergeAcknowledgement) {
+        loseMergeAcknowledgement = false;
+        mergeResponseStatus = (await route.fetch()).status();
+        await route.abort('failed');
+        mergeResponseLost = true;
+      } else await route.continue();
+    };
+    await page.route('**/api/workspace/save', mergeSave);
+    await merger
+      .getByRole('button', { name: '確認合併並儲存', exact: true })
+      .click();
+    const saveFailure = page.getByRole('alert', {
+      name: '待確認儲存',
+      exact: true,
+    });
+    await merger.waitFor({ state: 'detached' });
+    for (let attempt = 0; !mergeResponseLost; attempt++) {
+      if (attempt > 80)
+        throw new Error(
+          'Merged save did not reach the acknowledgement boundary'
+        );
+      await delay(100);
+    }
+    assert.equal(mergeResponseStatus, 200);
+    await saveFailure
+      .getByRole('button', { name: '重試儲存', exact: true })
+      .waitFor();
+    assert.equal(await merger.count(), 0);
+    assert.equal(mergeRequests.length, 1);
+    assert.notEqual(mergeRequests[0].requestId, originalRequestId);
+    assert.equal(mergeRequests[0].revision, updatedRemote.revision);
+    const committedMerge = (await api(`page?id=${original.id}`)).post;
+    assert.equal(committedMerge.markdown, combinedBody);
+    assert.deepEqual(
+      committedMerge.frontmatter.custom,
+      combinedMetadata.custom
+    );
+    assert.deepEqual(committedMerge.frontmatter.tags, combinedMetadata.tags);
+    assert.equal(committedMerge.frontmatter.newNull, null);
+    assert.equal(committedMerge.frontmatter.newEmpty, '');
+    assert.equal(committedMerge.frontmatter.customNull, null);
+    assert.equal(committedMerge.frontmatter.customEmpty, '');
+    assert.equal(
+      Object.hasOwn(committedMerge.frontmatter, 'description'),
+      false
+    );
+    assert.deepEqual(
+      committedMerge.frontmatter.alias,
+      original.frontmatter.alias
+    );
+    const mergedSource = page.getByLabel('MDX 原始碼', { exact: true });
+    await mergedSource.fill(`${combinedBody}\nNewer after merged submit.\n`);
+    for (let attempt = 0; ; attempt++) {
+      if (
+        (await draftRecords()).some(
+          (draft) =>
+            !draft.retained &&
+            draft.pendingSave?.requestId === mergeRequests[0].requestId &&
+            draft.markdown.includes('Newer after merged submit.')
+        )
+      )
+        break;
+      if (attempt > 80)
+        throw new Error('Newer merged source draft was not persisted');
+      await delay(50);
+    }
+    await page.reload();
+    await saveFailure
+      .getByRole('button', { name: '重試儲存', exact: true })
+      .click();
+    for (let attempt = 0; ; attempt++) {
+      if (
+        (await api(`page?id=${original.id}`)).post.markdown.includes(
+          'Newer after merged submit.'
+        )
+      )
+        break;
+      if (attempt > 80)
+        throw new Error('Retry did not save newer merged source');
+      await delay(100);
+    }
+    await page.locator('.cms-save-status[data-state="saved"]').waitFor();
+    assert.equal(mergeRequests.length, 3);
+    assert.deepEqual(mergeRequests[1], mergeRequests[0]);
+    assert.notEqual(mergeRequests[2].requestId, mergeRequests[0].requestId);
+    const finalMerge = (await api(`page?id=${original.id}`)).post;
+    assert.deepEqual(finalMerge.frontmatter.custom, combinedMetadata.custom);
+    assert.equal(finalMerge.frontmatter.newNull, null);
+    assert.equal(finalMerge.frontmatter.newEmpty, '');
+    const mergeBackup = (await draftRecords()).find(
+      (draft) =>
+        draft.page === original.id &&
+        draft.retained &&
+        draft.mergeDraft?.markdown === combinedBody
+    );
+    assert(mergeBackup);
+    assert.equal(mergeBackup.pendingSave.requestId, originalRequestId);
+    assert(mergeBackup.markdown.includes('Edit during adoption.'));
+    await page.unroute('**/api/workspace/save', mergeSave);
     assert.deepEqual(errors, []);
     await browser.close();
     browser = undefined;
     console.log(
-      `${engine.name()}: comparison, private copies, adoption cancel/failure/races, pending-request isolation, reload and independently retained local recovery passed.`
+      `${engine.name()}: comparison, copies, disk adoption and manual merge proposals, reload, stale revisions, protected metadata and lost acknowledgement recovery passed.`
     );
   }
 } catch (error) {

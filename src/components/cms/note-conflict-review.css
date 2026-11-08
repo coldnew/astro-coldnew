@@ -14,3 +14,10 @@
 .cms-conflict-path { overflow-wrap: anywhere; }
 @media (max-width: 800px) { .cms-conflict-sources { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .cms-conflict-review { margin-inline: 12px; padding: 12px; } }
+.cms-merge-source { height: 440px; min-width: 0; border: 1px solid var(--cms-border); }
+.cms-merge-editor textarea { box-sizing: border-box; width: 100%; resize: vertical; background: var(--cms-bg); color: var(--cms-text); border: 1px solid var(--cms-border); border-radius: 4px; font-family: monospace; font-size: 13px; padding: 10px; }
+.cms-merge-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.cms-merge-references { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cms-merge-references > div { min-width: 0; }
+.cms-merge-references pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; font-size: 12px; }
+@media (max-width: 800px) { .cms-merge-references { grid-template-columns: minmax(0, 1fr); } .cms-merge-source { height: 360px; } }

@@ -51,11 +51,13 @@ const field = (values: Record<string, unknown>, key: string): ConflictValue =>
 /** Apply only explicit editor changes; absent/unsupported fields stay in the source. */
 export function projectConflictFrontmatter(
   source: Record<string, unknown>,
-  changes: Record<string, unknown>
+  changes: Record<string, unknown>,
+  preserveEmptyFields: string[] = []
 ) {
   const next = structuredClone({ ...source, ...changes });
   for (const [key, value] of Object.entries(changes))
-    if (value === '' || value == null) delete next[key];
+    if ((value === '' || value == null) && !preserveEmptyFields.includes(key))
+      delete next[key];
   return next;
 }
 

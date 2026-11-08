@@ -23,6 +23,13 @@ describe('note conflict comparison', () => {
       projectConflictFrontmatter(source, { title: 'new', tags: null })
     ).toEqual({ custom: { keep: '中文' }, nullable: null, title: 'new' });
     expect(source.tags).toEqual(['old']);
+    expect(
+      projectConflictFrontmatter(
+        source,
+        { customNull: null, customEmpty: '' },
+        ['customNull', 'customEmpty']
+      )
+    ).toMatchObject({ customNull: null, customEmpty: '' });
   });
   it('distinguishes independent and competing raw source edits', () => {
     const base = snapshot('<Unknown value={1} />\n中文🙂');

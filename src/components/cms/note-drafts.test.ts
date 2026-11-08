@@ -28,6 +28,15 @@ const page = {
 };
 
 describe('decideDraft', () => {
+  it('does not retire an unapplied future merge just because the source matches disk', () => {
+    const proposal = draft({
+      markdown: page.markdown,
+      form: page.form,
+      mergeDraft: { version: 9, opaque: 'keep' },
+    });
+    expect(decideDraft([proposal], page, 's1').action).toBe('restore');
+    expect(obsoleteDrafts([proposal], page)).toEqual([]);
+  });
   it('offers retained drafts without auto-restoring or cleaning even a pending own request', () => {
     const retained = draft({
       retained: true,

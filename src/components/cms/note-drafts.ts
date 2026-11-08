@@ -24,6 +24,8 @@ export type NoteDraft = {
   pendingSave?: unknown;
   /** Independent private-copy request; never replaces the original save receipt. */
   recoveryCopy?: unknown;
+  /** Unapplied manual merge, including future formats which must remain recoverable. */
+  mergeDraft?: unknown;
   /** Explicitly kept after adopting disk: offer recovery, never restore automatically. */
   retained?: boolean;
 };
@@ -81,6 +83,7 @@ export function decideDraft(
       (draft) =>
         draft.page === page.id &&
         (draft.retained ||
+          draft.mergeDraft !== undefined ||
           draft.pendingSave !== undefined ||
           hasUnconfirmedRecoveryCopy(draft.recoveryCopy) ||
           !sameContent(draft, page))
@@ -91,7 +94,8 @@ export function decideDraft(
   if (
     own &&
     !own.retained &&
-    (own.pendingSave !== undefined ||
+    (own.mergeDraft !== undefined ||
+      own.pendingSave !== undefined ||
       hasUnconfirmedRecoveryCopy(own.recoveryCopy) ||
       own.baseRevision === page.revision)
   )
@@ -114,6 +118,7 @@ export function obsoleteDrafts(
     (draft) =>
       draft.page === page.id &&
       !draft.retained &&
+      draft.mergeDraft === undefined &&
       draft.pendingSave === undefined &&
       !hasUnconfirmedRecoveryCopy(draft.recoveryCopy) &&
       sameContent(draft, page)

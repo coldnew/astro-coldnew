@@ -13,6 +13,36 @@ const protectedFields = new Set([
   'alias',
 ]);
 
+export type NoteMergeDraft = {
+  version: 1;
+  editId: string;
+  pageId: string;
+  sourceRevision: string;
+  sourceMarkdown: string;
+  sourceForm: Record<string, unknown>;
+  reviewed: NoteConflictSnapshot;
+  markdown: string;
+  metadataText: string;
+};
+
+export function isNoteMergeDraft(value: unknown): value is NoteMergeDraft {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const data = value as Record<string, unknown>;
+  return (
+    data.version === 1 &&
+    ['editId', 'pageId', 'sourceRevision'].every(
+      (key) => typeof data[key] === 'string' && Boolean(data[key])
+    ) &&
+    typeof data.sourceMarkdown === 'string' &&
+    Boolean(data.sourceForm) &&
+    typeof data.sourceForm === 'object' &&
+    !Array.isArray(data.sourceForm) &&
+    isNoteConflictSnapshot(data.reviewed) &&
+    typeof data.markdown === 'string' &&
+    typeof data.metadataText === 'string'
+  );
+}
+
 /** Compile an explicitly edited target, never an automatic merge or a forced overwrite. */
 export function compileNoteMerge(
   reviewed: NoteConflictSnapshot,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NoteConflictSnapshot } from './note-conflicts';
-import { compileNoteMerge } from './note-merge';
+import { compileNoteMerge, isNoteMergeDraft } from './note-merge';
 
 const remote: NoteConflictSnapshot = {
   revision: 'reviewed-revision',
@@ -20,6 +20,27 @@ const target = (patch: Record<string, unknown> = {}) =>
   JSON.stringify({ ...remote.frontmatter, ...patch });
 
 describe('explicit note merge compilation', () => {
+  it('only resumes supported proposal snapshots, retaining unknown formats for manual handling', () => {
+    const proposal = {
+      version: 1,
+      editId: 'edit',
+      pageId: 'page',
+      sourceRevision: 'source',
+      sourceMarkdown: 'local',
+      sourceForm: { title: 'Note' },
+      reviewed: remote,
+      markdown: 'merged',
+      metadataText: target(),
+    };
+    expect(isNoteMergeDraft(proposal)).toBe(true);
+    for (const value of [
+      { ...proposal, version: 9 },
+      { ...proposal, reviewed: {} },
+      { ...proposal, sourceForm: [] },
+      { ...proposal, editId: '' },
+    ])
+      expect(isNoteMergeDraft(value)).toBe(false);
+  });
   it('keeps raw MDX and unchanged unknown metadata without serializing the source again', () => {
     const before = structuredClone(remote);
     const body = `export const value = { one: 1 };\n\n${remote.markdown}\nLocal and remote combined.\n`;
