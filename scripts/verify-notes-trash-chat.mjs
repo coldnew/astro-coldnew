@@ -19,6 +19,10 @@ import {
   createTextTarget,
   projectAnnotationText,
 } from '../src/lib/annotation-projection.mjs';
+import {
+  installTrashConfirmation,
+  runTrashConfirmation,
+} from './helpers/trash-confirmation.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-trash-chat-'))
@@ -172,6 +176,14 @@ try {
     const errors = [];
     const dialogs = [];
     let confirmNext = true;
+    let manualReview = false;
+    await installTrashConfirmation(page, (message) => {
+      if (manualReview) return null;
+      dialogs.push(message);
+      const accepted = confirmNext;
+      confirmNext = true;
+      return accepted;
+    });
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('dialog', (dialog) => {
       dialogs.push(dialog.message());
@@ -404,9 +416,9 @@ try {
       exact: true,
     });
     confirmNext = false;
-    await settings
-      .getByRole('button', { name: '移至垃圾桶', exact: true })
-      .click();
+    await runTrashConfirmation(page, () =>
+      settings.getByRole('button', { name: '移至垃圾桶', exact: true }).click()
+    );
     assert.match(dialogs.at(-1), /和底下 2 個子頁面移到垃圾桶/);
     assert(
       !(await api(`page?path=${encodeURIComponent(parent.path)}`)).post
@@ -459,9 +471,9 @@ try {
       .click({ button: 'right' });
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: '頁面設定', exact: true }).click();
-    await settings
-      .getByRole('button', { name: '移至垃圾桶', exact: true })
-      .click();
+    await runTrashConfirmation(page, () =>
+      settings.getByRole('button', { name: '移至垃圾桶', exact: true }).click()
+    );
     const resultNotice = page.getByRole('region', {
       name: '移到垃圾桶的結果',
       exact: true,
@@ -487,10 +499,14 @@ try {
     const banner = page.locator('.cms-trash-banner');
     await banner.getByText('這一頁在垃圾桶中').waitFor();
     confirmNext = false;
-    await banner.getByRole('button', { name: '永久刪除' }).click();
+    await runTrashConfirmation(page, () =>
+      banner.getByRole('button', { name: '永久刪除' }).click()
+    );
     assert.match(dialogs.at(-1), /未提交至 Git 的內容沒有 Git 備份/);
     assert(await readFile(path.join(pages, lone.path), 'utf8'));
-    await banner.getByRole('button', { name: '永久刪除' }).click();
+    await runTrashConfirmation(page, () =>
+      banner.getByRole('button', { name: '永久刪除' }).click()
+    );
     await page.getByRole('heading', { name: '垃圾桶' }).waitFor();
     assert.match(dialogs.at(-1), /永久刪除「Lone/);
     await assert.rejects(readFile(path.join(pages, lone.path)));
@@ -556,7 +572,9 @@ try {
     await searchTrash.fill(`Orphan ${name}`);
     assert.equal(await trash.locator('li').count(), 1);
     confirmNext = false;
-    await page.getByRole('button', { name: '清空垃圾桶' }).click();
+    await runTrashConfirmation(page, () =>
+      page.getByRole('button', { name: '清空垃圾桶' }).click()
+    );
     assert(await readFile(path.join(pages, orphan.path), 'utf8'));
     const rejectEmpty = (route) =>
       route.fulfill({
@@ -565,14 +583,18 @@ try {
         body: JSON.stringify({ error: 'Fixture empty unavailable' }),
       });
     await page.route('**/api/workspace/trash/empty', rejectEmpty);
-    await page.getByRole('button', { name: '清空垃圾桶' }).click();
+    await runTrashConfirmation(page, () =>
+      page.getByRole('button', { name: '清空垃圾桶' }).click()
+    );
     await feedback
       .getByRole('alert')
       .filter({ hasText: 'Fixture empty unavailable' })
       .waitFor();
     assert(await readFile(path.join(pages, orphan.path), 'utf8'));
     await page.unroute('**/api/workspace/trash/empty', rejectEmpty);
-    await page.getByRole('button', { name: '清空垃圾桶' }).click();
+    await runTrashConfirmation(page, () =>
+      page.getByRole('button', { name: '清空垃圾桶' }).click()
+    );
     await page.getByText('垃圾桶是空的。').waitFor();
     assert.match(dialogs.at(-1), /垃圾桶中的 6 個頁面/);
     await feedback
@@ -785,6 +807,170 @@ try {
       'purge',
       (await api(`page?path=${encodeURIComponent(recovery.path)}`)).post
     );
+    // Inspect the actual HTML dialog manually, including a long subtree on a phone.
+    manualReview = true;
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const reviewParent = (
+      await api('page', {
+        frontmatter: { title: `Review parent ${name}`, workspaceId: 'blog' },
+        markdown: 'Review parent body',
+      })
+    ).post;
+    const reviewChildren = [];
+    for (let i = 0; i < 32; i++)
+      reviewChildren.push(
+        (
+          await api('page', {
+            frontmatter: {
+              title: `Review child ${i} ${'長標題'.repeat(8)}`,
+              workspaceId: 'blog',
+              parentId: reviewParent.id,
+              date: '2026-11-08',
+              description: 'Review fixture',
+            },
+            markdown: `Child body ${i}`,
+          })
+        ).post
+      );
+    await api('publish', {
+      path: reviewChildren[0].path,
+      revision: reviewChildren[0].revision,
+    });
+    await page.goto(`${origin}/app?workspace=blog`);
+    const reviewParentButton = page
+      .locator('.cms-sidebar')
+      .getByRole('button', { name: `Review parent ${name}`, exact: true });
+    const openReview = async () => {
+      await reviewParentButton.click({ button: 'right' });
+      await page
+        .getByRole('menuitem', { name: '移到垃圾桶', exact: true })
+        .click();
+      await page
+        .getByRole('dialog', { name: '確認移到垃圾桶', exact: true })
+        .waitFor();
+    };
+    await openReview();
+    const confirmation = page.getByRole('dialog', {
+      name: '確認移到垃圾桶',
+      exact: true,
+    });
+    await confirmation
+      .getByText('共 33 頁，1 個選定公開快照將撤回。線上站點仍需部署。', {
+        exact: true,
+      })
+      .waitFor();
+    assert.equal(await confirmation.locator('li').count(), 33);
+    await confirmation
+      .getByText('原位置：Blog / 工作區頂層', { exact: true })
+      .waitFor();
+    await confirmation
+      .getByText(`原位置：Blog / Review parent ${name}`, { exact: true })
+      .first()
+      .waitFor();
+    assert(
+      await confirmation
+        .getByRole('button', { name: '取消', exact: true })
+        .evaluate((button) => button === document.activeElement)
+    );
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press('Tab');
+      assert(
+        await confirmation.evaluate((dialog) =>
+          dialog.contains(document.activeElement)
+        )
+      );
+    }
+    await page.keyboard.press('Escape');
+    await confirmation.waitFor({ state: 'detached' });
+    await page.waitForFunction(
+      (path) =>
+        document.querySelector(
+          `[data-page-path="${CSS.escape(path)}"] .cms-tree-page`
+        ) === document.activeElement,
+      reviewParent.path
+    );
+    for (const item of [reviewParent, ...reviewChildren])
+      assert.equal(
+        (await api(`page?path=${encodeURIComponent(item.path)}`)).post.revision,
+        item.revision,
+        'Cancel writes no page'
+      );
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page
+      .getByRole('button', { name: '開啟筆記側欄', exact: true })
+      .click();
+    await openReview();
+    const bounds = await confirmation.boundingBox();
+    assert(
+      bounds.x >= 0 &&
+        bounds.x + bounds.width <= 391 &&
+        bounds.y >= 0 &&
+        bounds.y + bounds.height <= 801
+    );
+    await confirmation
+      .getByText(reviewChildren.at(-1).frontmatter.title, { exact: true })
+      .scrollIntoViewIfNeeded();
+    assert(
+      await confirmation
+        .getByRole('button', { name: '確認移到垃圾桶', exact: true })
+        .isVisible()
+    );
+    const confirmBounds = await confirmation
+      .getByRole('button', { name: '確認移到垃圾桶', exact: true })
+      .boundingBox();
+    assert(
+      confirmBounds.y >= 0 && confirmBounds.y + confirmBounds.height <= 801
+    );
+    await mkdir('agent-screenshots', { recursive: true });
+    await page.screenshot({
+      path: `agent-screenshots/trash-confirmation-${name}-mobile.png`,
+    });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 1
+      ),
+      false
+    );
+    await api('page', {
+      path: reviewChildren[0].path,
+      revision: reviewChildren[0].revision,
+      frontmatter: {},
+      markdown: 'Changed while confirmation open',
+    });
+    await confirmation
+      .getByRole('button', { name: '確認移到垃圾桶', exact: true })
+      .click();
+    await confirmation.waitFor({ state: 'detached' });
+    await page
+      .getByRole('region', { name: '移入垃圾桶逐項結果', exact: true })
+      .getByText('確認後子頁或公開快照已變更，請重新檢查受影響頁面。', {
+        exact: false,
+      })
+      .waitFor();
+    assert(
+      !(await api(`page?path=${encodeURIComponent(reviewParent.path)}`)).post
+        .frontmatter.deletedAt
+    );
+    await openReview();
+    await confirmation
+      .getByRole('button', { name: '確認移到垃圾桶', exact: true })
+      .click();
+    await page
+      .getByRole('region', { name: '移到垃圾桶的結果', exact: true })
+      .getByText('已將 33 個頁面移到垃圾桶', { exact: true })
+      .waitFor();
+    assert.equal(
+      JSON.parse(
+        await readFile(path.join(root, 'publications/manifest.json'), 'utf8')
+      ).entries[reviewChildren[0].id],
+      undefined
+    );
+    await api(
+      'purge',
+      (await api(`page?path=${encodeURIComponent(reviewParent.path)}`)).post
+    );
+    manualReview = false;
+
     assert.deepEqual(errors, []);
     await browser.close();
     browser = null;

@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
+import { installTrashConfirmation } from './helpers/trash-confirmation.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-tree-'))
@@ -98,6 +99,7 @@ try {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('dialog', (dialog) => void dialog.accept());
+    await installTrashConfirmation(page);
     await page.goto(`${origin}/app?workspace=${workspace}`);
     const tree = page.getByRole('navigation', { name: '筆記頁面' });
     const row = (title) =>
@@ -129,6 +131,9 @@ try {
         .click();
       await menu.waitFor();
     };
+    await page.waitForFunction(
+      () => !document.querySelector('#notes-workspace')?.disabled
+    );
     await openMenu('Parent page');
     await menu.getByRole('menuitem', { name: '重新命名' }).click();
     await page.waitForFunction(

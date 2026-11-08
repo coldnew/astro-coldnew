@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
+import { installTrashConfirmation } from './helpers/trash-confirmation.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-library-'))
@@ -105,6 +106,11 @@ try {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     let confirmNext = true;
+    await installTrashConfirmation(page, () => {
+      const accepted = confirmNext;
+      confirmNext = true;
+      return accepted;
+    });
     page.on('dialog', (dialog) => {
       if (confirmNext) void dialog.accept();
       else {

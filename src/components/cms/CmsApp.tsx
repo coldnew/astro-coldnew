@@ -37,6 +37,7 @@ import type {
   TrashTarget,
 } from '../../lib/trash-results';
 import { mergeEmptyTrashResults } from '../../lib/trash-results';
+import { reviewedTrashTarget } from '../../lib/trash-review';
 import { AiAssistant, aiTextToMdx } from './AiAssistant';
 import { AnnotationPanel } from './AnnotationPanel';
 import {
@@ -147,6 +148,7 @@ import { SidePeek } from './SidePeek';
 import type { SourceEditorHandle } from './source-editor';
 import { TasksView } from './TasksView';
 import { TemplateValue } from './TemplateValuePlugin';
+import { useTrashConfirmation } from './TrashConfirmation';
 import { MoveResults, PurgeResults } from './TrashOperationResults';
 import { TrashRecoveryPanel } from './TrashRecoveryPanel';
 import { type TrashActionResult, TrashView } from './TrashView';
@@ -1014,6 +1016,7 @@ export function CmsApp() {
     others: number;
   } | null>(null);
   const [draftNotice, setDraftNotice] = useState('');
+  const trashConfirmation = useTrashConfirmation(workspaces);
   const [trashNotice, setTrashNotice] = useState<{
     message: string;
     workspaces: string[];
@@ -3282,21 +3285,19 @@ export function CmsApp() {
   const purgePage = async (
     page: PostSummary
   ): Promise<TrashActionResult | undefined> => {
-    const count = trashedWith(page);
-    if (
-      !window.confirm(
-        `永久刪除「${page.title || '未命名筆記'}」${count ? `與 ${count} 個子頁面` : ''}？\n\nMDX 檔案會被刪除，無法從垃圾桶還原。未提交至 Git 的內容沒有 Git 備份。`
-      )
-    )
-      return;
     setError('');
     try {
-      const report = await requestTrash<EmptyTrashResult>('purge', {
-        id: page.id,
-        title: page.title,
-        path: page.path,
-        revision: page.revision,
+      const review = await trashConfirmation.confirm({
+        kind: 'purge',
+        targets: [page],
+        workspaceId: page.workspaceId,
+        description: `永久刪除「${page.title || '未命名筆記'}」？`,
       });
+      if (!review) return;
+      const report = await requestTrash<EmptyTrashResult>(
+        'purge',
+        reviewedTrashTarget(review.groups[0])
+      );
       setPurgeReport({ workspaceId: page.workspaceId, report });
       let refreshError = '';
       try {
@@ -3326,12 +3327,6 @@ export function CmsApp() {
     targets: TrashTarget[],
     retry = false
   ): Promise<TrashActionResult | undefined> => {
-    if (
-      !window.confirm(
-        `${retry ? '重試指定的未完成項目（使用清單中的最新版本）' : `永久刪除垃圾桶中的 ${count} 個頁面`}？\n\nMDX 檔案會被刪除，無法從垃圾桶還原。未提交至 Git 的內容沒有 Git 備份。`
-      )
-    )
-      return;
     setError('');
     try {
       const reviewed = targets.map((target) => {
@@ -3348,9 +3343,18 @@ export function CmsApp() {
             }
           : target;
       });
+      const review = await trashConfirmation.confirm({
+        kind: 'purge',
+        targets: reviewed,
+        workspaceId,
+        description: retry
+          ? '重試指定的未完成項目（使用清單中的最新版本）？'
+          : `永久刪除垃圾桶中的 ${count} 個頁面？`,
+      });
+      if (!review) return;
       const report = await requestTrash<EmptyTrashResult>('trash/empty', {
         workspaceId,
-        targets: reviewed,
+        targets: review.groups.map(reviewedTrashTarget),
       });
       let refreshError = '';
       try {
@@ -3744,13 +3748,27 @@ export function CmsApp() {
       setError('請等目前頁面儲存完成，再重試。');
       return;
     }
-    if (
-      !window.confirm(
-        `重試 ${targets.length} 個未完成群組？使用目前清單版本，已完成項目不會重做。`
+    try {
+      const review = await trashConfirmation.confirm({
+        kind: 'move',
+        targets,
+        description: `重試 ${targets.length} 個未完成群組？使用目前清單版本，已完成項目不會重做。`,
+      });
+      if (
+        review?.groups.some((group) =>
+          group.pages.some((page) => page.path === selectedPath)
+        ) &&
+        (dirty || savingRef.current || uploadingRef.current)
       )
-    )
-      return;
-    await executeTrash(targets, trashNotice?.items);
+        throw new Error('請等目前頁面儲存完成，再移到垃圾桶。');
+      if (review)
+        await executeTrash(
+          review.groups.map(reviewedTrashTarget),
+          trashNotice?.items
+        );
+    } catch (error) {
+      setError(errorText(error));
+    }
   };
   const trashSelectedPages = async (pages: PostSummary[]) => {
     if (trashBusyRef.current) return false;
@@ -3768,12 +3786,26 @@ export function CmsApp() {
           ? `將「${plan.roots[0].title}」和底下 ${below} 個子頁面移到垃圾桶？之後可從垃圾桶一起還原。`
           : `將「${plan.roots[0].title}」移到垃圾桶？之後可從垃圾桶還原。`
         : `將 ${plan.roots.length} 個頁面${below ? `及 ${below} 個子頁面` : ''}（共 ${plan.affected.length} 頁）移到垃圾桶？之後可從垃圾桶還原。`;
-    if (!window.confirm(question)) return false;
+    const review = await trashConfirmation.confirm({
+      kind: 'move',
+      targets: plan.roots,
+      description: question,
+    });
+    if (!review) return false;
+    const reviewedIncludesCurrent = review.groups.some((group) =>
+      group.pages.some((page) => page.path === selectedPath)
+    );
+    if (
+      reviewedIncludesCurrent &&
+      (dirty || savingRef.current || uploadingRef.current)
+    )
+      throw new Error('請等目前頁面儲存完成，再移到垃圾桶。');
     pageSettingsRef.current?.hidePopover();
     setError('');
     setTrashNotice(undefined);
-    const ok = await executeTrash(plan.roots);
-    if (includesCurrent) switchWorkspace(workspaceId, { confirmed: true });
+    const ok = await executeTrash(review.groups.map(reviewedTrashTarget));
+    if (reviewedIncludesCurrent)
+      switchWorkspace(workspaceId, { confirmed: true });
     return ok;
   };
   const libraryActions = {
@@ -5580,6 +5612,7 @@ export function CmsApp() {
             </button>
           </div>
         </div>
+        {trashConfirmation.dialog}
         {trashNotice && (
           <section className="cms-trash-notice" aria-label="移到垃圾桶的結果">
             <p role="status">{trashNotice.message}</p>

@@ -2616,3 +2616,20 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 .cms-trash-results p { margin-block: 6px; }
 .cms-trash-results button { min-height: 44px; }
 .cms-trash-results [data-result="failed"] > strong { text-decoration: underline dotted; text-underline-offset: 4px; }
+
+.cms-trash-confirm { width: min(620px, calc(100vw - 24px)); max-height: min(760px, calc(100dvh - 24px)); padding: 0; border: 1px solid var(--cms-border); border-radius: 10px; background: var(--cms-bg); color: var(--cms-text); box-shadow: 0 18px 60px var(--cms-c-00000033); }
+.cms-trash-confirm::backdrop { background: var(--cms-c-00000044); }
+.cms-trash-confirm[open], .cms-trash-confirm form { display: flex; flex-direction: column; min-height: 0; }
+.cms-trash-confirm form { width: 100%; max-height: min(758px, calc(100dvh - 26px)); }
+.cms-trash-confirm header, .cms-trash-confirm footer, .cms-trash-confirm-note { padding: 16px 20px; margin: 0; flex-shrink: 0; }
+.cms-trash-confirm header h2 { margin: 0 0 8px; font-size: 18px; }
+.cms-trash-confirm p { font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+.cms-trash-confirm-pages { overflow: auto; min-height: 60px; padding: 0 20px; border-block: 1px solid var(--cms-border); }
+.cms-trash-confirm-pages summary { cursor: pointer; padding-block: 14px; font-size: 14px; overflow-wrap: anywhere; }
+.cms-trash-confirm-pages ul { list-style: none; margin: 0; padding: 0 0 12px; }
+.cms-trash-confirm-pages li { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--cms-border); font-size: 13px; overflow-wrap: anywhere; }
+.cms-trash-confirm-pages small { color: var(--cms-text-muted); }
+.cms-trash-confirm footer { display: flex; justify-content: flex-end; gap: 10px; }
+.cms-trash-confirm button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--cms-border); border-radius: 5px; background: var(--cms-bg); color: var(--cms-text); cursor: pointer; }
+.cms-trash-confirm button.danger { color: var(--cms-danger); }
+@media (max-width: 600px) { .cms-trash-confirm header, .cms-trash-confirm footer, .cms-trash-confirm-note { padding: 12px; } .cms-trash-confirm-pages { padding-inline: 12px; } }
