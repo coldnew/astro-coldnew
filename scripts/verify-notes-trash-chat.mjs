@@ -82,6 +82,7 @@ try {
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });
+    page.setDefaultTimeout(8000);
     const errors = [];
     const dialogs = [];
     page.on('pageerror', (e) => errors.push(e.message));

@@ -32,6 +32,9 @@ type Menu = {
   value?: string;
   pageUrl: string;
   container: HTMLElement;
+  anchor: Element;
+  anchorLeft: number;
+  anchorTop: number;
 };
 export function WorkspaceContextMenu({
   onNew,
@@ -117,6 +120,7 @@ export function WorkspaceContextMenu({
         : undefined;
       const pagePath =
         target.closest<HTMLElement>('[data-page-path]')?.dataset.pagePath;
+      const anchorRect = target.getBoundingClientRect();
       setError('');
       setMenu({
         x: event.clientX,
@@ -130,6 +134,9 @@ export function WorkspaceContextMenu({
         pagePath,
         value: input?.value,
         pageUrl: location.href,
+        anchor: target,
+        anchorLeft: anchorRect.left,
+        anchorTop: anchorRect.top,
         container:
           target.closest<HTMLElement>('dialog[open], [popover]') ??
           document.body,
@@ -201,12 +208,25 @@ export function WorkspaceContextMenu({
       if (!panel.current?.contains(event.target as Node)) setMenu(null);
     };
     const resize = () => setMenu(null);
+    const scroll = (event: Event) => {
+      if (panel.current?.contains(event.target as Node)) return;
+      // A trusted right-click may first scroll the sidebar into view. Its
+      // queued scroll event arrives after contextmenu; only dismiss when
+      // the anchor actually moves, rather than discarding the new menu.
+      const rect = menu.anchor.getBoundingClientRect();
+      if (
+        !menu.anchor.isConnected ||
+        Math.abs(rect.left - menu.anchorLeft) > 1 ||
+        Math.abs(rect.top - menu.anchorTop) > 1
+      )
+        setMenu(null);
+    };
     document.addEventListener('pointerdown', close, true);
-    document.addEventListener('scroll', close, true);
+    document.addEventListener('scroll', scroll, true);
     window.addEventListener('resize', resize);
     return () => {
       document.removeEventListener('pointerdown', close, true);
-      document.removeEventListener('scroll', close, true);
+      document.removeEventListener('scroll', scroll, true);
       window.removeEventListener('resize', resize);
     };
   }, [menu]);
