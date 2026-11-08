@@ -6,6 +6,7 @@ import {
   realpath,
   rm,
   stat,
+  symlink,
   writeFile,
 } from 'node:fs/promises';
 import os from 'node:os';
@@ -227,4 +228,31 @@ test('renamed title paths retain their identity and replay without recreating th
   expect(replay.post.path).toBe(changed.post.path);
   expect(replay.replayed).toBe(true);
   expect(await f.store.list()).toHaveLength(1);
+});
+
+test('configured workspace aliases resolve while internal operation-directory symlinks stay rejected', async () => {
+  const f = await setup();
+  const alias = path.join(f.root, 'workspace-alias');
+  await symlink(f.root, alias);
+  const service = createReliableNoteSave({
+    directory: path.join(alias, 'operations/saves'),
+    baseDirectory: alias,
+    store: f.store,
+    save: (payload) => f.store.save(payload),
+  });
+  expect((await service.execute(f.request())).post.id).toBeTruthy();
+  const other = await setup();
+  const outside = path.join(other.root, 'outside');
+  await mkdir(outside);
+  await symlink(outside, path.join(other.root, 'operations'));
+  const rejected = createReliableNoteSave({
+    directory: other.directory,
+    baseDirectory: other.root,
+    store: other.store,
+    save: (payload) => other.store.save(payload),
+  });
+  await expect(rejected.execute(other.request())).rejects.toMatchObject({
+    status: 409,
+  });
+  expect(await other.store.list()).toHaveLength(0);
 });

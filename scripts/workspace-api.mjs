@@ -320,6 +320,7 @@ export function createWorkspaceApi({
     });
   const reliableSave = createReliableNoteSave({
     directory: path.join(path.dirname(BLOG_DIR), 'operations', 'saves'),
+    baseDirectory: path.dirname(BLOG_DIR),
     store,
     save: (payload) => savePost(payload),
   });

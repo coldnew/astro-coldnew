@@ -20,8 +20,39 @@ const canonical = (value) =>
       : value;
 
 /** Durable receipts contain identity and hashes, never note bodies or API credentials. */
-export function createReliableNoteSave({ directory, store, save }) {
-  const root = path.resolve(directory);
+export function createReliableNoteSave({
+  directory,
+  baseDirectory = path.dirname(directory),
+  store,
+  save,
+}) {
+  const configuredBase = path.resolve(baseDirectory);
+  const relative = path.relative(configuredBase, path.resolve(directory));
+  if (relative.startsWith('..') || path.isAbsolute(relative))
+    throw new ContentError('儲存紀錄必須位於工作區內。', 409);
+  let root = path.resolve(directory);
+  let location;
+  const locate = () => {
+    location ??= (async () => {
+      await mkdir(configuredBase, { recursive: true, mode: 0o700 });
+      const base = await realpath(configuredBase);
+      root = path.join(base, relative);
+      let current = base;
+      for (const segment of relative.split(path.sep).filter(Boolean)) {
+        current = path.join(current, segment);
+        try {
+          if ((await realpath(current)) !== current)
+            throw new ContentError('儲存紀錄路徑無效。', 409);
+        } catch (error) {
+          if (error.code !== 'ENOENT') throw error;
+        }
+      }
+    })().catch((error) => {
+      location = undefined;
+      throw error;
+    });
+    return location;
+  };
   const file = (id) => path.join(root, `${id}.json`);
   async function read(id) {
     try {
@@ -216,6 +247,7 @@ export function createReliableNoteSave({ directory, store, save }) {
   async function execute(payload) {
     if (!validId(payload?.requestId))
       throw new ContentError('無效的儲存識別碼。');
+    await locate();
     const key = `${root}/${payload.requestId}`;
     const previous = queues.get(key) ?? Promise.resolve();
     const next = previous.catch(() => {}).then(() => run(payload));
