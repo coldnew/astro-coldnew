@@ -85,10 +85,15 @@ try {
     page.setDefaultTimeout(8000);
     const errors = [];
     const dialogs = [];
+    let confirmNext = true;
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('dialog', (dialog) => {
       dialogs.push(dialog.message());
-      void dialog.accept();
+      if (confirmNext) void dialog.accept();
+      else {
+        confirmNext = true;
+        void dialog.dismiss();
+      }
     });
     await page.goto(`${origin}/app?workspace=blog`);
     const sidebarChats = page.getByRole('list', { name: '最近的 AI 對話' });
@@ -201,8 +206,43 @@ try {
       await trash.locator('li', { hasText: `Child ${name}` }).count(),
       0
     );
+    const rejectRestore = async (route) => {
+      await delay(600);
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Fixture restore unavailable' }),
+      });
+    };
+    await page.route('**/api/workspace/restore', rejectRestore);
+    await row
+      .getByRole('button', { name: `還原 Parent ${name}`, exact: true })
+      .click();
+    const feedback = page.getByRole('region', { name: '垃圾桶', exact: true });
+    await feedback
+      .getByRole('status')
+      .filter({ hasText: '正在處理' })
+      .waitFor();
+    assert(
+      await row
+        .getByRole('button', { name: `還原 Parent ${name}`, exact: true })
+        .isDisabled()
+    );
+    await feedback
+      .getByRole('alert')
+      .filter({ hasText: 'Fixture restore unavailable' })
+      .waitFor();
+    assert(
+      (await api(`page?path=${encodeURIComponent(parent.path)}`)).post
+        .frontmatter.deletedAt
+    );
+    await page.unroute('**/api/workspace/restore', rejectRestore);
     await row.getByRole('button', { name: `還原 Parent ${name}` }).click();
     await row.waitFor({ state: 'detached' });
+    await feedback
+      .getByRole('status')
+      .filter({ hasText: `已還原「Parent ${name}」與 2 個子頁面` })
+      .waitFor();
     for (const item of [parent, child, grand])
       assert.doesNotMatch(
         await readFile(path.join(pages, item.path), 'utf8'),
@@ -218,6 +258,10 @@ try {
       .click();
     const banner = page.locator('.cms-trash-banner');
     await banner.getByText('這一頁在垃圾桶中').waitFor();
+    confirmNext = false;
+    await banner.getByRole('button', { name: '永久刪除' }).click();
+    assert.match(dialogs.at(-1), /未提交至 Git 的內容沒有 Git 備份/);
+    assert(await readFile(path.join(pages, lone.path), 'utf8'));
     await banner.getByRole('button', { name: '永久刪除' }).click();
     await page.getByRole('heading', { name: '垃圾桶' }).waitFor();
     assert.match(dialogs.at(-1), /永久刪除「Lone/);
@@ -281,8 +325,29 @@ try {
     await trash.locator('li', { hasText: `Orphan ${name}` }).waitFor();
     await trash.locator('li', { hasText: `Cycle A ${name}` }).waitFor();
     await trash.locator('li', { hasText: `Cycle B ${name}` }).waitFor();
+    confirmNext = false;
+    await page.getByRole('button', { name: '清空垃圾桶' }).click();
+    assert(await readFile(path.join(pages, orphan.path), 'utf8'));
+    const rejectEmpty = (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Fixture empty unavailable' }),
+      });
+    await page.route('**/api/workspace/trash/empty', rejectEmpty);
+    await page.getByRole('button', { name: '清空垃圾桶' }).click();
+    await feedback
+      .getByRole('alert')
+      .filter({ hasText: 'Fixture empty unavailable' })
+      .waitFor();
+    assert(await readFile(path.join(pages, orphan.path), 'utf8'));
+    await page.unroute('**/api/workspace/trash/empty', rejectEmpty);
     await page.getByRole('button', { name: '清空垃圾桶' }).click();
     await page.getByText('垃圾桶是空的。').waitFor();
+    await feedback
+      .getByRole('status')
+      .filter({ hasText: '已永久刪除 6 個頁面' })
+      .waitFor();
     for (const item of [parent, child, grand, orphan, cycleA, cycleB])
       await assert.rejects(readFile(path.join(pages, item.path)));
     assert.equal(

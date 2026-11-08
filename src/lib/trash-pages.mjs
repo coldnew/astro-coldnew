@@ -1,4 +1,8 @@
-/** A stale/missing deletion-group owner must not make a file disappear. */
+/** A stale/missing deletion-group owner must not make a file disappear.
+ * @template {{id:string,workspaceId?:string,deletedAt?:string,frontmatter?:Record<string,unknown>}} T
+ * @param {T[]} pages
+ * @returns {T[]}
+ */
 export function trashRoots(pages) {
   const trashed = pages.filter((page) => page.deletedAt);
   const owners = new Map(
@@ -12,7 +16,12 @@ export function trashRoots(pages) {
   });
 }
 
-/** Deletion groups never include live pages or another workspace's files. */
+/** Deletion groups never include live pages or another workspace's files.
+ * @template {{id:string,workspaceId?:string,deletedAt?:string,frontmatter?:Record<string,unknown>}} T
+ * @param {T[]} pages
+ * @param {{id:string,workspaceId?:string}} page
+ * @returns {T[]}
+ */
 export function trashedWith(pages, page) {
   return pages.filter(
     (item) =>

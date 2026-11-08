@@ -139,7 +139,7 @@ import { SidePeek } from './SidePeek';
 import type { SourceEditorHandle } from './source-editor';
 import { TasksView } from './TasksView';
 import { TemplateValue } from './TemplateValuePlugin';
-import { TrashView } from './TrashView';
+import { type TrashActionResult, TrashView } from './TrashView';
 import {
   isMarkActive,
   linkInRange,
@@ -3228,7 +3228,8 @@ export function CmsApp() {
   /** Pages trashed together with `page` (its sub-pages at the time). */
   const trashedWith = (page: PostSummary) =>
     allPosts.filter((item) => item.frontmatter?.deletedWith === page.id).length;
-  const restorePage = async (page: PostSummary) => {
+  const restorePage = async (page: PostSummary): Promise<TrashActionResult> => {
+    setError('');
     try {
       const { post } = await fetchJson<{ post: PostDetail }>(
         '/api/workspace/restore',
@@ -3244,21 +3245,26 @@ export function CmsApp() {
       }
       const count = trashedWith(page);
       await loadPosts();
-      setStatus(
-        `已還原「${page.title || '未命名筆記'}」${count ? `與 ${count} 個子頁面` : ''}`
-      );
+      const message = `已還原「${page.title || '未命名筆記'}」${count ? `與 ${count} 個子頁面` : ''}`;
+      setStatus(message);
+      return { ok: true, message };
     } catch (err) {
-      setError(errorText(err));
+      const message = errorText(err);
+      setError(message);
+      return { ok: false, message };
     }
   };
-  const purgePage = async (page: PostSummary) => {
+  const purgePage = async (
+    page: PostSummary
+  ): Promise<TrashActionResult | undefined> => {
     const count = trashedWith(page);
     if (
       !window.confirm(
-        `永久刪除「${page.title || '未命名筆記'}」${count ? `與 ${count} 個子頁面` : ''}？\n\nMDX 檔案會被刪除，無法從垃圾桶還原（Git 歷史仍保留先前提交的版本）。`
+        `永久刪除「${page.title || '未命名筆記'}」${count ? `與 ${count} 個子頁面` : ''}？\n\nMDX 檔案會被刪除，無法從垃圾桶還原。未提交至 Git 的內容沒有 Git 備份。`
       )
     )
       return;
+    setError('');
     try {
       await fetchJson('/api/workspace/purge', {
         method: 'POST',
@@ -3268,18 +3274,25 @@ export function CmsApp() {
       await loadPosts();
       // The open page no longer exists; show the trash it was in.
       if (page.path === selectedPath) openTrash();
-      setStatus(`已永久刪除「${page.title || '未命名筆記'}」`);
+      const message = `已永久刪除「${page.title || '未命名筆記'}」`;
+      setStatus(message);
+      return { ok: true, message };
     } catch (err) {
-      setError(errorText(err));
+      const message = errorText(err);
+      setError(message);
+      return { ok: false, message };
     }
   };
-  const emptyTrash = async (count: number) => {
+  const emptyTrash = async (
+    count: number
+  ): Promise<TrashActionResult | undefined> => {
     if (
       !window.confirm(
-        `永久刪除垃圾桶中的 ${count} 個頁面？\n\nMDX 檔案會被刪除，無法還原（Git 歷史仍保留先前提交的版本）。`
+        `永久刪除垃圾桶中的 ${count} 個頁面？\n\nMDX 檔案會被刪除，無法從垃圾桶還原。未提交至 Git 的內容沒有 Git 備份。`
       )
     )
       return;
+    setError('');
     try {
       const { purged } = await fetchJson<{ purged: number }>(
         '/api/workspace/trash/empty',
@@ -3290,9 +3303,13 @@ export function CmsApp() {
         }
       );
       await loadPosts();
-      setStatus(`已永久刪除 ${purged} 個頁面`);
+      const message = `已永久刪除 ${purged} 個頁面`;
+      setStatus(message);
+      return { ok: true, message };
     } catch (err) {
-      setError(errorText(err));
+      const message = errorText(err);
+      setError(message);
+      return { ok: false, message };
     }
   };
   /** A chat also replaces the note area, like Notion AI's full-page chat. */

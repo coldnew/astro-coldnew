@@ -12,6 +12,7 @@ export type TrashPage = {
   deletedAt?: string;
   frontmatter?: Record<string, unknown>;
 };
+export type TrashActionResult = { ok: boolean; message: string };
 
 const when = (value?: string) =>
   value
@@ -40,12 +41,13 @@ export function TrashView<T extends TrashPage>({
   pages: T[];
   workspaceName: string;
   onOpen: (page: T) => void;
-  onRestore: (page: T) => Promise<void>;
-  onPurge: (page: T, below: number) => Promise<void>;
-  onEmpty: (count: number) => Promise<void>;
+  onRestore: (page: T) => Promise<TrashActionResult | undefined>;
+  onPurge: (page: T, below: number) => Promise<TrashActionResult | undefined>;
+  onEmpty: (count: number) => Promise<TrashActionResult | undefined>;
 }) {
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState('');
+  const [feedback, setFeedback] = useState<TrashActionResult>();
   const trashed = pages.filter((page) => page.deletedAt);
   // Sub-pages trashed with their parent are listed under it, not alone.
   const roots = trashRoots(pages).sort((a, b) =>
@@ -61,10 +63,20 @@ export function TrashView<T extends TrashPage>({
   );
   const parentTitle = (page: T) =>
     pages.find((item) => item.id === page.parentId)?.title;
-  const run = async (key: string, action: () => Promise<void>) => {
+  const run = async (
+    key: string,
+    action: () => Promise<TrashActionResult | undefined>
+  ) => {
     setBusy(key);
+    setFeedback(undefined);
     try {
-      await action();
+      setFeedback(await action());
+    } catch (error) {
+      setFeedback({
+        ok: false,
+        message:
+          error instanceof Error ? error.message : '操作未完成，請重試。',
+      });
     } finally {
       setBusy('');
     }
@@ -79,7 +91,8 @@ export function TrashView<T extends TrashPage>({
         <p>
           「{workspaceName}
           」中移到垃圾桶的頁面。還原會連同一起刪除的子頁面放回原處；
-          永久刪除會移除 MDX 檔案（Git 歷史仍保留先前的版本）。
+          永久刪除會移除 MDX 檔案，附件仍保留。未提交至 Git 的內容沒有 Git
+          備份。
         </p>
         <div className="cms-trash-tools">
           <label className="cms-trash-search">
@@ -102,6 +115,17 @@ export function TrashView<T extends TrashPage>({
           </button>
         </div>
       </header>
+      {busy && <p role="status">正在處理，請稍候…</p>}
+      {feedback && (
+        <p
+          role={feedback.ok ? 'status' : 'alert'}
+          className={feedback.ok ? 'cms-trash-feedback' : 'cms-error'}
+        >
+          {feedback.message}
+          {!feedback.ok &&
+            ' 未完成的項目仍保留；請重試，若版本已變更請重新整理。'}
+        </p>
+      )}
       {shown.length ? (
         <ul className="cms-trash-list" aria-label="垃圾桶中的頁面">
           {shown.map((page) => {
@@ -112,6 +136,7 @@ export function TrashView<T extends TrashPage>({
                 <button
                   type="button"
                   className="cms-trash-open"
+                  disabled={Boolean(busy)}
                   onClick={() => onOpen(page)}
                 >
                   <span className="cms-trash-icon" aria-hidden="true">
