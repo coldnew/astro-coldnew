@@ -41,6 +41,7 @@ import {
 import { toggleTaskLine } from './task-toggle.mjs';
 import { createTrashOperations } from './trash-operations.mjs';
 import { createTrashRecovery } from './trash-recovery.mjs';
+import { createTrashReview } from './trash-review.mjs';
 import { createTwitterService } from './twitter-service.mjs';
 import { findTitleMentions, linkMention } from './unlinked-mentions.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
@@ -272,12 +273,42 @@ export function createWorkspaceApi({
   const publications = createPublicationStore(publicationsRoot, {
     notesRoot: BLOG_DIR,
   });
-  const trashOperations = createTrashRecovery({
+  const rawTrashOperations = createTrashOperations({ store, publications });
+  const trashReview = createTrashReview({ store, publications });
+  const trackedTrashOperations = createTrashRecovery({
     directory: path.join(path.dirname(BLOG_DIR), 'operations', 'trash'),
     store,
     publications,
-    operations: createTrashOperations({ store, publications }),
+    operations: rawTrashOperations,
   });
+  const reviewedPurge = async (target, workspaceId) => {
+    try {
+      await trashReview.guard('purge', target, workspaceId);
+      return await trackedTrashOperations.purge(target, workspaceId);
+    } catch (error) {
+      return {
+        ...target,
+        ok: false,
+        state: 'failed',
+        message:
+          error instanceof ContentError
+            ? error.message
+            : '無法核對確認內容，請重試。',
+        status: error.status ?? 500,
+        purgedIds: [],
+        retryTargets: [target],
+      };
+    }
+  };
+  const trashOperations = {
+    ...trackedTrashOperations,
+    move: async (target) => {
+      await trashReview.guard('move', target);
+      return trackedTrashOperations.move(target);
+    },
+    purge: reviewedPurge,
+    empty: (payload) => rawTrashOperations.empty(payload, reviewedPurge),
+  };
   const sendTrashResult = (res, result) =>
     sendJson(res, result.ok ? 200 : 409, {
       kind: 'trash-operation-v1',
@@ -1303,6 +1334,14 @@ export function createWorkspaceApi({
         return;
       }
 
+      if (url.pathname === '/api/cms/trash/review' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        const review = await trashReview.prepare(payload);
+        for (const group of review.groups)
+          await workspaces.require(group.target.workspaceId);
+        sendJson(res, 200, { review });
+        return;
+      }
       if (url.pathname === '/api/cms/trash/recovery' && req.method === 'GET') {
         const workspaceId = url.searchParams.get('workspace');
         await workspaces.require(workspaceId);

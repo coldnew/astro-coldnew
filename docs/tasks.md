@@ -1298,3 +1298,5 @@ TR05 評估依據：目前垃圾桶搜尋僅比對群組根頁標題；頁面設
 
 - TR09 正式完成：垃圾桶加入「待處理操作」，可展開原始頁面、確認繼續或只隱藏紀錄。回收／永久刪除 API 在變更前寫入私人 `workspace/operations/trash/<uuid>.json`，0600 暫存檔＋fsync／rename／目錄 fsync；完成階段分開記錄。讀取只核對 MDX／公開 manifest，不自動重做。復原 token 同時檢查工作區頁面版本及選定快照；已還原、移動、修改或新增子頁時要求人工檢查，不擴張原操作。紀錄沒有正文或金鑰、不進 Git，也不能由靜態檔案路由存取，資料清冊已更新。
 - TR09 驗收：全套 523 tests 通過後，追加真實子程序 SIGKILL 案例與 0600 權限斷言，7 項 recovery tests／7 項 operations tests 通過；Astro check 0 errors／0 warnings（17 hints），notes build、此次修改檔 Biome 通過。Chromium／Firefox 實際停止並確認舊暫存 HTTP 服務不再回應，再以相同磁碟重開；待處理快照不自動撤回、取消零寫入、503 錯誤在清單重載後保留、確認後完成撤回、390px 清單與鍵盤取消通過。另驗證私人操作 JSON HTTP 404。真人筆記／公開快照沒有變更，沒有部署 GitHub。
+
+- TR10 第一小步：新增唯讀 trash/review API，從伺服器取得原始位置、實際子頁及選定快照；回收／永久刪除可攜帶整組版本，API 與實際檔案寫入前均檢查，撤回快照亦核對選定版本。5 項新測試涵蓋不回傳正文、子頁修改／新增、快照換版、API 檢查後才新增子頁及刪除前子檔變更；19 項相關 tests 與 Astro check 通過。原 root revision API 保持相容；正式共用確認 UI 與瀏覽器驗收待下一步，TR10 保持未勾選。

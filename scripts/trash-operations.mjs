@@ -37,7 +37,7 @@ export function createTrashOperations({ store, publications }) {
       throw new ContentError('這一頁已在別處變更，請重新整理後再試。', 409);
     return page;
   }
-  async function withdraw(ids) {
+  async function withdraw(ids, expected) {
     const withdrawn = [],
       failed = [];
     let manifest;
@@ -61,6 +61,21 @@ export function createTrashOperations({ store, publications }) {
     }
     for (const id of ids) {
       const entry = manifest.entries[id];
+      if (
+        expected !== undefined &&
+        (!Array.isArray(expected) ||
+          !expected.some(
+            (item) =>
+              item.id === id && item.snapshot === (entry?.snapshot ?? null)
+          ))
+      ) {
+        failed.push({
+          id,
+          status: 409,
+          message: '確認後公開快照已變更，請重新檢查。',
+        });
+        continue;
+      }
       if (!entry) continue;
       try {
         await publications.withdraw(id, entry.snapshot);
@@ -79,6 +94,7 @@ export function createTrashOperations({ store, publications }) {
       saved = await store.trash({
         path: original.path,
         revision: original.revision,
+        expectedGroup: target.review?.pages,
       });
     } catch (error) {
       localError = error;
@@ -93,7 +109,10 @@ export function createTrashOperations({ store, publications }) {
           page.frontmatter?.deletedWith === original.id)
     );
     if (localError && !local.length) throw localError;
-    const publicationWithdrawal = await withdraw(local.map((page) => page.id));
+    const publicationWithdrawal = await withdraw(
+      local.map((page) => page.id),
+      target.review?.snapshots
+    );
     const post = saved ?? (await store.read(current?.path ?? original.path));
     const { trashed: _newlyTrashed, ...detail } = post;
     return {
@@ -142,7 +161,10 @@ export function createTrashOperations({ store, publications }) {
         retryTargets: [],
       };
     const group = [page, ...trashedWith(await store.list(), page)];
-    const publicationWithdrawal = await withdraw(group.map((item) => item.id));
+    const publicationWithdrawal = await withdraw(
+      group.map((item) => item.id),
+      target.review?.snapshots
+    );
     if (!publicationWithdrawal.ok)
       return {
         ...reference(page),
@@ -157,6 +179,7 @@ export function createTrashOperations({ store, publications }) {
       const purgedIds = await store.purge({
         path: page.path,
         revision: page.revision,
+        expectedGroup: target.review?.pages,
       });
       return {
         ...reference(page),

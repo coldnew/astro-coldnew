@@ -3,6 +3,11 @@ export type TrashTarget = {
   path: string;
   revision: string;
   title?: string;
+  review?: {
+    revision: string;
+    pages: { id: string; revision: string }[];
+    snapshots: { id: string; snapshot: string | null }[];
+  };
 };
 export type TrashFailure = { status: number; message: string };
 export type PublicationWithdrawal = {

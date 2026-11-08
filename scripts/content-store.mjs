@@ -1,5 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { trashedWith } from '../src/lib/trash-pages.mjs';
+import {
+  liveTrashDescendants,
+  matchesTrashGroup,
+  trashedWith,
+} from '../src/lib/trash-pages.mjs';
 import { ContentError } from './content-errors.mjs';
 import { stringifyNote } from './note-paths.mjs';
 import { createWorkspaceContentStore } from './workspace-content-store.mjs';
@@ -374,10 +378,16 @@ export function createContentStore(root, { workspaceLayout } = {}) {
       throw new ContentError('這一頁已在別處變更，請重新整理後再試。', 409);
     if (post.frontmatter.deletedAt) return { ...post, trashed: [] };
     const at = new Date().toISOString();
-    const below = descendants(
-      (await list()).filter((page) => page.workspaceId === post.workspaceId),
-      post.id
-    ).filter((page) => !page.deletedAt);
+    const pages = await list();
+    const below = liveTrashDescendants(pages, post);
+    if (
+      payload.expectedGroup !== undefined &&
+      !matchesTrashGroup(
+        [post, ...below, ...trashedWith(pages, post)],
+        payload.expectedGroup
+      )
+    )
+      throw new ContentError('確認後子頁已變更，請重新檢查。', 409);
     // Deepest first: a page is only saved while its parent still exists.
     for (const page of [...below].reverse())
       await saveInternal({
@@ -437,6 +447,11 @@ export function createContentStore(root, { workspaceLayout } = {}) {
       throw new ContentError('只能永久刪除垃圾桶裡的頁面', 400);
     const pages = await list();
     const files = [post, ...trashedWith(pages, post)];
+    if (
+      payload.expectedGroup !== undefined &&
+      !matchesTrashGroup(files, payload.expectedGroup)
+    )
+      throw new ContentError('確認後子頁已變更，請重新檢查。', 409);
     for (const page of files) await unlink(await resolve(page.path));
     return files.map((page) => page.id);
   }
