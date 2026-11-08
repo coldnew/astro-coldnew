@@ -1,0 +1,115 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import {
+  isPendingNoteSave,
+  matchesPendingSave,
+  type PendingNoteSave,
+  sendPendingNoteSave,
+} from './pending-note-save';
+
+const pending: PendingNoteSave = {
+  version: 1,
+  requestId: 'bfc3b15e-1049-4069-967a-3f7abb26124f',
+  page: 'p',
+  documentId: 'p',
+  form: { title: 'Title', workspaceId: 'personal' },
+  input: {
+    path: 'personal/title.mdx',
+    revision: 'old',
+    markdown: 'original',
+    frontmatter: { title: 'Title' },
+  },
+};
+const post = {
+  id: 'p',
+  path: 'personal/title.mdx',
+  revision: 'a'.repeat(64),
+  markdown: 'original',
+  workspaceId: 'personal',
+  frontmatter: {},
+  previewUrl: '/preview',
+};
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+test('pending requests are versioned and unsupported records are never accepted for replay', () => {
+  expect(isPendingNoteSave(pending)).toBe(true);
+  for (const value of [
+    null,
+    {},
+    { ...pending, version: 2 },
+    { ...pending, requestId: '../escape' },
+    { ...pending, input: {} },
+  ])
+    expect(isPendingNoteSave(value)).toBe(false);
+  expect(
+    matchesPendingSave('original', structuredClone(pending.form), pending)
+  ).toBe(true);
+  expect(matchesPendingSave('newer', pending.form, pending)).toBe(false);
+});
+test('replays exactly the same immutable request and requires its own confirmation', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(
+    async () =>
+      new Response(JSON.stringify({ requestId: pending.requestId, post }))
+  );
+  vi.stubGlobal('fetch', fetch);
+  await sendPendingNoteSave(pending);
+  await sendPendingNoteSave(pending);
+  expect(fetch.mock.calls[0][1]?.body).toBe(fetch.mock.calls[1][1]?.body);
+  expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
+    requestId: pending.requestId,
+    ...pending.input,
+  });
+  fetch.mockImplementation(
+    async () => new Response(JSON.stringify({ requestId: 'different', post }))
+  );
+  await expect(sendPendingNoteSave(pending)).rejects.toThrow('識別碼');
+});
+test('timeouts are unknown outcomes, and replay keeps the request identity', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      (_, options) =>
+        new Promise((_, reject) =>
+          options.signal.addEventListener('abort', () =>
+            reject(new Error('aborted'))
+          )
+        )
+    )
+  );
+  const result = expect(sendPendingNoteSave(pending, 30)).rejects.toThrow(
+    '伺服器可能已寫入'
+  );
+  await vi.advanceTimersByTimeAsync(31);
+  await result;
+  expect(pending.requestId).toBe('bfc3b15e-1049-4069-967a-3f7abb26124f');
+});
+test('HTTP conflicts and malformed success responses retain actionable errors', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ error: 'Changed elsewhere' }), {
+          status: 409,
+        })
+    )
+  );
+  await expect(sendPendingNoteSave(pending)).rejects.toMatchObject({
+    status: 409,
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            requestId: pending.requestId,
+            post: { ...post, revision: '' },
+          })
+        )
+    )
+  );
+  await expect(sendPendingNoteSave(pending)).rejects.toThrow('有效的儲存確認');
+});

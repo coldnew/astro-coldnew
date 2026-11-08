@@ -14,12 +14,15 @@ export type NoteDraft = {
   markdown: string;
   form: Record<string, unknown>;
   updatedAt: string;
+  /** Original immutable request awaiting acknowledgement, possibly from a future version. */
+  pendingSave?: unknown;
 };
 
 export type DraftStore = {
   isPersistent?: () => boolean;
   put(draft: NoteDraft): Promise<void>;
   delete(key: string): Promise<void>;
+  deleteIf(draft: NoteDraft): Promise<boolean>;
   list(): Promise<NoteDraft[]>;
 };
 
@@ -63,11 +66,18 @@ export function decideDraft(
   session: string
 ): DraftDecision {
   const relevant = drafts
-    .filter((draft) => draft.page === page.id && !sameContent(draft, page))
+    .filter(
+      (draft) =>
+        draft.page === page.id &&
+        (draft.pendingSave !== undefined || !sameContent(draft, page))
+    )
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   if (!relevant.length) return { action: 'none' };
   const own = relevant.find((draft) => draft.session === session);
-  if (own && own.baseRevision === page.revision)
+  if (
+    own &&
+    (own.pendingSave !== undefined || own.baseRevision === page.revision)
+  )
     return { action: 'restore', draft: own };
   const draft = own ?? relevant[0];
   return {
@@ -84,7 +94,10 @@ export function obsoleteDrafts(
   page: { id: string; markdown: string; form: Record<string, unknown> }
 ) {
   return drafts.filter(
-    (draft) => draft.page === page.id && sameContent(draft, page)
+    (draft) =>
+      draft.page === page.id &&
+      draft.pendingSave === undefined &&
+      sameContent(draft, page)
   );
 }
 
@@ -97,6 +110,11 @@ export function memoryDraftStore(): DraftStore {
     },
     async delete(key) {
       items.delete(key);
+    },
+    async deleteIf(draft) {
+      if (JSON.stringify(items.get(draft.key)) !== JSON.stringify(draft))
+        return false;
+      return items.delete(draft.key);
     },
     async list() {
       return [...items.values()].map((draft) => structuredClone(draft));
@@ -150,6 +168,29 @@ export function browserDraftStore(): DraftStore {
         run('readwrite', (store) => store.delete(key)).catch(() => {}),
         fallback.delete(key),
       ]);
+    },
+    async deleteIf(draft) {
+      const removed = await database()
+        .then(
+          (db) =>
+            new Promise<boolean>((resolve, reject) => {
+              const transaction = db.transaction('drafts', 'readwrite');
+              const store = transaction.objectStore('drafts');
+              const request = store.get(draft.key);
+              let deleted = false;
+              request.onsuccess = () => {
+                if (JSON.stringify(request.result) === JSON.stringify(draft)) {
+                  store.delete(draft.key);
+                  deleted = true;
+                }
+              };
+              transaction.oncomplete = () => resolve(deleted);
+              transaction.onerror = () => reject(transaction.error);
+              transaction.onabort = () => reject(transaction.error);
+            })
+        )
+        .catch(() => false);
+      return (await fallback.deleteIf(draft)) || removed;
     },
     async list() {
       const stored = await run<NoteDraft[]>('readonly', (store) =>

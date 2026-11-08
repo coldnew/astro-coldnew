@@ -73,6 +73,28 @@ describe('decideDraft', () => {
 });
 
 describe('storage helpers', () => {
+  it('never retires an unconfirmed request just because its text is on disk', () => {
+    const pending = draft({ markdown: 'saved', pendingSave: { version: 99 } });
+    expect(obsoleteDrafts([pending], page)).toEqual([]);
+    expect(
+      decideDraft([pending], { ...page, revision: 'newer' }, 's1')
+    ).toMatchObject({
+      action: 'restore',
+      draft: { pendingSave: { version: 99 } },
+    });
+  });
+
+  it('retires only unchanged draft records and preserves newer edits in the same session', async () => {
+    const store = memoryDraftStore();
+    const original = draft({});
+    await store.put(original);
+    await store.put({ ...original, markdown: 'newer' });
+    expect(await store.deleteIf(original)).toBe(false);
+    const [latest] = await store.list();
+    expect(latest.markdown).toBe('newer');
+    expect(await store.deleteIf(latest)).toBe(true);
+    expect(await store.list()).toEqual([]);
+  });
   it('keeps one draft per page and session', async () => {
     const store = memoryDraftStore();
     await store.put(draft({ markdown: 'one' }));

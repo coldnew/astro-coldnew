@@ -1342,7 +1342,10 @@ export function createWorkspaceApi({
       if (url.pathname === '/api/cms/post' && req.method === 'POST') {
         const body = await getRequestBody(req);
         const payload = body ? JSON.parse(body) : {};
-        sendJson(res, 200, { post: await savePost(payload) });
+        if (payload.requestId !== undefined) {
+          const result = await reliableSave.execute(payload);
+          sendJson(res, 200, { ...result, post: detail(result.post) });
+        } else sendJson(res, 200, { post: await savePost(payload) });
         // Content watchers update public previews without reloading the workspace.
         return;
       }

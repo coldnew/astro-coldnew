@@ -1,0 +1,110 @@
+import { assertSaveConfirmation } from './save-state';
+
+export type PendingNoteSave = {
+  version: 1;
+  requestId: string;
+  page: string;
+  documentId?: string;
+  form: Record<string, unknown>;
+  input: {
+    path?: string;
+    revision?: string;
+    markdown: string;
+    frontmatter: Record<string, unknown>;
+  };
+};
+
+const record = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+/** Unknown future receipts stay in the draft; they are never guessed or resent. */
+export function isPendingNoteSave(value: unknown): value is PendingNoteSave {
+  if (!record(value) || !record(value.input) || !record(value.form))
+    return false;
+  return (
+    value.version === 1 &&
+    typeof value.requestId === 'string' &&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(
+      value.requestId
+    ) &&
+    typeof value.page === 'string' &&
+    Boolean(value.page) &&
+    (value.documentId === undefined || typeof value.documentId === 'string') &&
+    typeof value.form.workspaceId === 'string' &&
+    (value.input.path === undefined || typeof value.input.path === 'string') &&
+    (value.input.revision === undefined ||
+      typeof value.input.revision === 'string') &&
+    typeof value.input.markdown === 'string' &&
+    record(value.input.frontmatter)
+  );
+}
+
+export function matchesPendingSave(
+  markdown: string,
+  form: unknown,
+  pending: PendingNoteSave
+) {
+  return (
+    markdown === pending.input.markdown &&
+    JSON.stringify(form) === JSON.stringify(pending.form)
+  );
+}
+
+export class NoteSaveError extends Error {
+  constructor(
+    message: string,
+    readonly status = 0
+  ) {
+    super(message);
+  }
+}
+
+/** Timeout stops waiting, not the server write; every retry keeps its original UUID. */
+export async function sendPendingNoteSave<T>(
+  pending: PendingNoteSave,
+  timeoutMs = 30000
+): Promise<{ requestId: string; post: T }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch('/api/workspace/page', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requestId: pending.requestId, ...pending.input }),
+      signal: controller.signal,
+    });
+    const payload = await response.json();
+    if (!response.ok)
+      throw new NoteSaveError(
+        `${response.status}: ${payload.error ?? '儲存未完成，原請求與草稿仍保留。'}`,
+        response.status
+      );
+    try {
+      assertSaveConfirmation(payload.post, {
+        id: pending.documentId,
+        workspaceId: String(pending.form.workspaceId),
+      });
+    } catch (error) {
+      throw new NoteSaveError(
+        error instanceof Error ? error.message : '儲存確認無效，草稿仍保留。'
+      );
+    }
+    // Check the post first so malformed save confirmations retain the same actionable error.
+    if (payload.requestId !== pending.requestId)
+      throw new NoteSaveError(
+        '伺服器未確認這次儲存識別碼；完成狀態尚未確認，草稿仍保留。'
+      );
+    return payload as { requestId: string; post: T };
+  } catch (error) {
+    if (controller.signal.aborted)
+      throw new NoteSaveError(
+        '儲存等待逾時，伺服器可能已寫入；請用原請求重試確認，草稿仍保留。'
+      );
+    if (error instanceof NoteSaveError) throw error;
+    throw new NoteSaveError(
+      '無法連線到筆記服務，完成狀態尚未確認；原請求與草稿仍保留。'
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
