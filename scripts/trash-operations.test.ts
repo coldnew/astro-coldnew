@@ -218,7 +218,16 @@ test('moving a legacy cross-workspace child reference to trash keeps the foreign
     })
   );
   expect((await store.read(foreign.path)).frontmatter.parentId).toBe(parent.id);
+  const bridged = await create('legacy bridged grandchild');
+  await writeFile(
+    path.join(root, bridged.path),
+    stringifyNote(bridged.markdown, {
+      ...bridged.frontmatter,
+      parentId: foreign.id,
+    })
+  );
   await operations.move(parent);
+  expect((await store.read(bridged.path)).frontmatter.deletedAt).toBeFalsy();
   expect((await store.read(foreign.path)).frontmatter.deletedAt).toBeFalsy();
   expect((await store.read(parent.path)).frontmatter.deletedAt).toBeTruthy();
 });

@@ -374,9 +374,10 @@ export function createContentStore(root, { workspaceLayout } = {}) {
       throw new ContentError('這一頁已在別處變更，請重新整理後再試。', 409);
     if (post.frontmatter.deletedAt) return { ...post, trashed: [] };
     const at = new Date().toISOString();
-    const below = descendants(await list(), post.id).filter(
-      (page) => !page.deletedAt && page.workspaceId === post.workspaceId
-    );
+    const below = descendants(
+      (await list()).filter((page) => page.workspaceId === post.workspaceId),
+      post.id
+    ).filter((page) => !page.deletedAt);
     // Deepest first: a page is only saved while its parent still exists.
     for (const page of [...below].reverse())
       await saveInternal({
