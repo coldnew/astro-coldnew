@@ -14,10 +14,10 @@
 | CA06 輔助欄 | 同上：目錄／批注／AI 互斥切換、390px、20 則清單；摘要獨立元件 | 自動化通過；實機鍵盤／讀屏仍未驗收 |
 | CA07 公開選擇 | `verify:summary`：集中勾選／取消、未知欄位保留、發布與部署分離 | Chromium／Firefox 通過 |
 | CA08 靜態註解 | `remark-annotations.test.ts`、`public-annotations.test.ts`、`publication-store.test.ts`、`verify:annotation-static` 正式 Astro 建置；雙瀏覽器停用 JS，註解與返回連結、原文刪除拒絕新快照、舊快照不變 | 通過；不輸出私人批注與定位前後文，章節 URL 不變 |
-| CA09 保存保護 | `verify:annotations`：503 保留與重試、同則外部更新不覆蓋、刪除 Undo 保持原紀錄 | 通過；沒有將正文歷史宣稱為 metadata 歷史 |
+| CA09 保存保護 | `verify:annotations`：503 保留與重試、IndexedDB 不可用時儲存中重載仍保留編輯、同則外部更新不覆蓋、刪除 Undo 保持原紀錄 | 通過；沒有將正文歷史宣稱為 metadata 歷史 |
 | CA10 交付 | 隔離工作區、假 AI provider、正式 notes build、長文與固定快照；不改真人筆記／部署 | 自動化通過；實機 gate 仍開放 |
 
-全套單元測試已通過 103 files／498 tests，Astro check 為 0 errors／0 warnings。全域 lint 的既有阻擋是未修改的 `scripts/verify-notes-templates.mjs:159` 排版；本次修改檔另跑 Biome。測試腳本使用臨時工作區，不需真實 AI 金鑰。
+全套單元測試已通過 104 files／502 tests，Astro check 為 0 errors／0 warnings。全域 lint 的既有阻擋是未修改的 `scripts/verify-notes-templates.mjs:159` 排版；本次修改檔另跑 Biome。測試腳本使用臨時工作區，不需真實 AI 金鑰。
 
 ## 本輪追加的版面檢查
 
@@ -53,3 +53,9 @@
 | 尚未提供讀屏環境 | AU09-H | 未驗證；不可用 DOM label／焦點斷言代替 |
 
 以上兩項仍阻止 CA06／CA10 整項完成；不得因自動化通過而自動勾選。
+
+## 儲存確認前重載的追加回歸
+
+`verify:annotations` 新增獨立瀏覽器 context，讓 `notes-drafts` 的 IndexedDB 開啟失敗，攔住既有批注編輯的 POST 後重載。這模擬持久草稿不可用、但同步會話草稿仍存在的環境。修正前讀取舊檔後會刪除尚未確認的編輯；修正後還原可編輯內容，解除攔截可用原 ID 儲存，不新增第二筆。
+
+確認保存改為比對本次 submittedRecord，不再只比對目前表單與磁碟是否相同；base 保留編輯時的原始記錄。重試接受原始記錄或自己排入佇列的記錄，拒絕他次修改／刪除／意外 ID 相同。4 項保存狀態測試並涵蓋舊版已提交草稿與再次修改文字／目標的情形。跨會話手動還原使用相同確認邏輯；無法證明舊版草稿的原始版本時保留內容，不猜測覆寫。

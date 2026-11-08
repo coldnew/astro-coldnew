@@ -144,6 +144,96 @@ try {
     .getByText('已儲存', { exact: true })
     .waitFor();
   assert.equal(await page.locator('.cms-annotation-list textarea').count(), 0);
+  // A browser may deny IndexedDB while still allowing the per-tab journal.
+  // Reload an unconfirmed edit: the old disk record is not its acknowledgement.
+  const recoveryContext = await browser.newContext();
+  await recoveryContext.addInitScript(() => {
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (name, ...args) {
+      if (name === 'notes-drafts')
+        throw new DOMException('Fixture storage denied', 'SecurityError');
+      return open.call(this, name, ...args);
+    };
+  });
+  const recoveryPage = await recoveryContext.newPage();
+  recoveryPage.setDefaultTimeout(8000);
+  recoveryPage.on('pageerror', (error) => errors.push(error.message));
+  recoveryPage.on('dialog', (dialog) => dialog.accept());
+  let releaseSave;
+  const saveGate = new Promise((resolve) => {
+    releaseSave = resolve;
+  });
+  const holdSave = async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await saveGate;
+    await route.abort().catch(() => {});
+  };
+  try {
+    await recoveryPage.goto(
+      `${origin}/app?workspace=personal&path=context.mdx`
+    );
+    await recoveryPage
+      .getByRole('button', { name: '批注', exact: true })
+      .click();
+    const recoveryCard = recoveryPage.getByRole('article', {
+      name: '關於：中文重點',
+      exact: true,
+    });
+    await recoveryCard.getByLabel('批注操作', { exact: true }).click();
+    await recoveryCard
+      .getByRole('button', { name: '編輯', exact: true })
+      .click();
+    await recoveryPage
+      .getByLabel('批注想法', { exact: true })
+      .fill('重載前尚未確認的編輯');
+    await recoveryPage.route('**/api/workspace/page', holdSave);
+    const sending = recoveryPage.waitForRequest(
+      (request) =>
+        request.method() === 'POST' &&
+        new URL(request.url()).pathname === '/api/workspace/page'
+    );
+    await recoveryPage
+      .getByRole('button', { name: '儲存批注', exact: true })
+      .click();
+    await sending;
+    assert.equal(
+      (await api('page?path=context.mdx')).post.frontmatter.annotations[0].text,
+      '這裡需要補上來源。'
+    );
+    await recoveryPage.reload();
+    await recoveryPage
+      .getByRole('button', { name: '批注', exact: true })
+      .click();
+    await recoveryPage.getByLabel('批注想法', { exact: true }).waitFor();
+    assert.equal(
+      await recoveryPage.getByLabel('批注想法', { exact: true }).inputValue(),
+      '重載前尚未確認的編輯'
+    );
+    await recoveryPage.unroute('**/api/workspace/page', holdSave);
+    releaseSave();
+    await recoveryPage
+      .getByRole('button', { name: '儲存批注', exact: true })
+      .click();
+    const recovered = await until(
+      (p) => p.frontmatter.annotations[0].text === '重載前尚未確認的編輯'
+    );
+    assert.equal(recovered.frontmatter.annotations.length, 1);
+    assert.equal(
+      recovered.frontmatter.annotations[0].id,
+      saved.frontmatter.annotations[0].id
+    );
+    await recoveryCard.getByText('已儲存', { exact: true }).waitFor();
+  } finally {
+    releaseSave();
+    await recoveryContext.close();
+  }
+  const afterRecovery = (await api('page?path=context.mdx')).post;
+  await api('page', {
+    path: afterRecovery.path,
+    revision: afterRecovery.revision,
+    markdown: source,
+    frontmatter: { annotations: saved.frontmatter.annotations },
+  });
   await page.reload();
   await page.getByRole('button', { name: '批注', exact: true }).click();
   await page
@@ -559,7 +649,7 @@ try {
   );
   await readerContext.close();
   console.log(
-    `${browserName}: contextual mouse/keyboard/source selection, shared tools, retry/conflict/undo, 20-card mobile and no-JS public references passed`
+    `${browserName}: contextual selection, reload without IndexedDB, retry/conflict/undo, shared tools, 20-card mobile and no-JS public references passed`
   );
 } catch (cause) {
   const failed = browser?.contexts()[0]?.pages()[0];

@@ -10,6 +10,11 @@ import {
   readAnnotations,
   reviseAnnotation,
 } from '../../lib/annotations.mjs';
+import {
+  annotationDraftCanApply,
+  annotationDraftSaved,
+  annotationRecordKey as recordKey,
+} from './annotation-drafts';
 import type { AnnotationTarget } from './annotation-editor';
 import { uniqueId } from './browser-utils';
 import {
@@ -32,6 +37,7 @@ type Composer = {
   text: string;
   target: AnnotationTarget;
   base?: string;
+  submittedRecord?: string;
   submitted?: boolean;
   attempted?: boolean;
 };
@@ -54,16 +60,6 @@ type Props = {
   onClose: () => void;
   tools?: React.ReactNode;
 };
-const recordKey = (value: unknown) =>
-  JSON.stringify(value, (_, item) =>
-    item && typeof item === 'object' && !Array.isArray(item)
-      ? Object.fromEntries(
-          Object.keys(item)
-            .sort()
-            .map((key) => [key, item[key]])
-        )
-      : item
-  );
 export function AnnotationPanel(props: Props) {
   const notes = useMemo(() => readAnnotations(props.values), [props.values]);
   const projection = useMemo(
@@ -109,6 +105,17 @@ export function AnnotationPanel(props: Props) {
   const input = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLElement>(null);
   const seen = useRef<number | undefined>(undefined);
+  const savedValues = useRef(props.savedValues);
+  savedValues.current = props.savedValues;
+  const restoreDraft = useCallback(
+    (restored: Composer) => {
+      const confirmed = annotationDraftSaved(restored, savedValues.current);
+      setDraft({ ...restored, submitted: confirmed });
+      if (restored.attempted && !confirmed)
+        setNotice('上次批注儲存尚未確認，想法已還原；請檢查後重新儲存。');
+    },
+    [setDraft]
+  );
   const composingId = draft && !draft.submitted ? draft.id : undefined;
   useEffect(() => {
     if (!props.open || !composingId) return;
@@ -166,8 +173,8 @@ export function AnnotationPanel(props: Props) {
         } catch {
           /* IndexedDB remains the durable fallback. */
         }
-        if (recovery) setDraft(recovery);
-        else if (own) setDraft(own.form as Composer);
+        const restored = recovery ?? (own?.form as Composer | undefined);
+        if (restored) restoreDraft(restored);
         else setOffer(found[0]);
         setReady(true);
       })
@@ -180,7 +187,7 @@ export function AnnotationPanel(props: Props) {
     return () => {
       current = false;
     };
-  }, [store, page, session, journal, setDraft]);
+  }, [store, page, session, journal, restoreDraft]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: schedule writes on draft changes, flush the latest value on pagehide.
   useEffect(() => {
     const flush = () => {
@@ -256,7 +263,7 @@ export function AnnotationPanel(props: Props) {
         'id' in value &&
         value.id === draft.id
     );
-    if (local && saved && recordKey(local) === recordKey(saved)) {
+    if (local && saved && annotationDraftSaved(draft, [saved])) {
       setDraft(null);
       setNotice('批注已儲存');
     } else if (props.saveError && !props.saving) {
@@ -317,7 +324,7 @@ export function AnnotationPanel(props: Props) {
         target = createTextTarget(projection, current.start, current.end);
       }
       const current = notes.find((note) => note.id === draft.id);
-      if (draft.base && (!current || recordKey(current.raw) !== draft.base))
+      if (!annotationDraftCanApply(draft, current?.raw))
         throw new Error('這則批注已有其他修改，請先檢查；草稿已保留。');
       const next = current
         ? reviseAnnotation(props.values, draft.id, { text: draft.text, target })
@@ -331,7 +338,7 @@ export function AnnotationPanel(props: Props) {
         target,
         submitted: true,
         attempted: true,
-        base: recordKey(
+        submittedRecord: recordKey(
           next.find(
             (entry: unknown) =>
               entry &&
@@ -405,7 +412,7 @@ export function AnnotationPanel(props: Props) {
             <button
               type="button"
               onClick={() => {
-                setDraft(offer.form as Composer);
+                restoreDraft(offer.form as Composer);
                 setOffer(undefined);
               }}
             >
