@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import {
+  chmod,
   mkdir,
   mkdtemp,
   readdir,
@@ -554,6 +555,148 @@ try {
       'preserve other workspace'
     );
 
+    // A revision conflict is shown beside successes; retry only the reviewed failure.
+    const partialWs = (await api('workspaces', { name: `Partial ${name}` }))
+      .workspace.id;
+    const makeDeleted = async (title) => {
+      const post = (
+        await api('page', {
+          frontmatter: { title, workspaceId: partialWs },
+          markdown: title,
+        })
+      ).post;
+      return (await api('trash', post)).post;
+    };
+    const uiFirst = await makeDeleted('UI first');
+    const uiStale = await makeDeleted('UI stale');
+    await page.goto(`${origin}/app?workspace=${partialWs}&view=trash`);
+    await page
+      .getByRole('button', { name: '永久刪除 UI stale', exact: true })
+      .waitFor();
+    let unreviewed;
+    let initialTargets;
+    const conflict = async (route) => {
+      initialTargets = route.request().postDataJSON().targets;
+      await api('page', {
+        path: uiStale.path,
+        revision: uiStale.revision,
+        frontmatter: {},
+        markdown: 'New revision after confirmation',
+      });
+      unreviewed = await makeDeleted('UI unreviewed');
+      await route.continue();
+    };
+    await page.route('**/api/workspace/trash/empty', conflict, { times: 1 });
+    await page.getByRole('button', { name: '清空垃圾桶', exact: true }).click();
+    const report = page.getByRole('region', {
+      name: '永久刪除逐項結果',
+      exact: true,
+    });
+    await report.locator('[data-result="failed"]').waitFor();
+    assert.deepEqual(
+      new Set(initialTargets.map((item) => item.id)),
+      new Set([uiFirst.id, uiStale.id])
+    );
+    assert.equal(await report.locator('[data-result="success"]').count(), 1);
+    await assert.rejects(readFile(path.join(pages, uiFirst.path)));
+    assert(await readFile(path.join(pages, unreviewed.path), 'utf8'));
+    let retryTargets;
+    const captureRetry = async (route) => {
+      retryTargets = route.request().postDataJSON().targets;
+      await route.continue();
+    };
+    await page.route('**/api/workspace/trash/empty', captureRetry, {
+      times: 1,
+    });
+    await report
+      .getByRole('button', { name: '重試 UI stale', exact: true })
+      .click();
+    await report
+      .getByText('累計刪除 2 個頁面；0 個群組未完成。附件保留。', {
+        exact: true,
+      })
+      .waitFor();
+    assert.deepEqual(
+      retryTargets.map((item) => item.id),
+      [uiStale.id]
+    );
+    assert.equal(await report.locator('[data-result="success"]').count(), 2);
+    assert(await readFile(path.join(pages, unreviewed.path), 'utf8'));
+    await page
+      .getByRole('button', { name: '永久刪除 UI unreviewed', exact: true })
+      .waitFor();
+
+    // Real disk permission failure: local trash succeeds but withdrawal needs retry.
+    const recovery = (
+      await api('page', {
+        frontmatter: {
+          title: `Withdrawal recovery ${name}`,
+          workspaceId: 'blog',
+          date: '2026-11-08',
+          description: 'Recovery fixture',
+        },
+        markdown: 'Public recovery fixture',
+      })
+    ).post;
+    await api('publish', { path: recovery.path, revision: recovery.revision });
+    await page.goto(`${origin}/app?workspace=blog`);
+    const recoveryButton = page.locator('.cms-sidebar').getByRole('button', {
+      name: `Withdrawal recovery ${name}`,
+      exact: true,
+    });
+    await recoveryButton.waitFor();
+    await chmod(path.join(root, 'publications'), 0o555);
+    try {
+      await recoveryButton.click({ button: 'right' });
+      await page
+        .getByRole('menuitem', { name: '移到垃圾桶', exact: true })
+        .click();
+      const moveReport = page.getByRole('region', {
+        name: '移入垃圾桶逐項結果',
+        exact: true,
+      });
+      await moveReport
+        .getByText('公開快照：撤回未完成', { exact: true })
+        .waitFor();
+      await moveReport
+        .getByText('本機：已移到垃圾桶', { exact: true })
+        .waitFor();
+      assert(
+        (await api(`page?path=${encodeURIComponent(recovery.path)}`)).post
+          .frontmatter.deletedAt
+      );
+      assert(
+        JSON.parse(
+          await readFile(path.join(root, 'publications/manifest.json'), 'utf8')
+        ).entries[recovery.id]
+      );
+    } finally {
+      await chmod(path.join(root, 'publications'), 0o755);
+    }
+    const moveReport = page.getByRole('region', {
+      name: '移入垃圾桶逐項結果',
+      exact: true,
+    });
+    await moveReport
+      .getByRole('button', {
+        name: `重試 Withdrawal recovery ${name}`,
+        exact: true,
+      })
+      .click();
+    await moveReport
+      .getByText('公開快照：已撤回選定版本', { exact: true })
+      .waitFor();
+    assert.equal(
+      JSON.parse(
+        await readFile(path.join(root, 'publications/manifest.json'), 'utf8')
+      ).entries[recovery.id],
+      undefined
+    );
+    await page
+      .getByRole('region', { name: '移到垃圾桶的結果', exact: true })
+      .getByRole('button', { name: '查看垃圾桶', exact: true })
+      .click();
+
     // Phones: no sideways scrolling on the trash page.
     await page.setViewportSize({ width: 390, height: 800 });
     assert.equal(
@@ -563,6 +706,10 @@ try {
       false
     );
 
+    await api(
+      'purge',
+      (await api(`page?path=${encodeURIComponent(recovery.path)}`)).post
+    );
     assert.deepEqual(errors, []);
     await browser.close();
     browser = null;

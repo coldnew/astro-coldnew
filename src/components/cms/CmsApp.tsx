@@ -30,6 +30,13 @@ import {
   type TemplateValueName,
   templateTitle,
 } from '../../lib/templates';
+import type {
+  EmptyTrashResult,
+  TrashMoveItem,
+  TrashMoveResult,
+  TrashTarget,
+} from '../../lib/trash-results';
+import { mergeEmptyTrashResults } from '../../lib/trash-results';
 import { AiAssistant, aiTextToMdx } from './AiAssistant';
 import { AnnotationPanel } from './AnnotationPanel';
 import {
@@ -140,6 +147,7 @@ import { SidePeek } from './SidePeek';
 import type { SourceEditorHandle } from './source-editor';
 import { TasksView } from './TasksView';
 import { TemplateValue } from './TemplateValuePlugin';
+import { MoveResults, PurgeResults } from './TrashOperationResults';
 import { type TrashActionResult, TrashView } from './TrashView';
 import {
   isMarkActive,
@@ -153,6 +161,7 @@ import {
   THEME_KEY,
   type ThemePreference,
 } from './theme';
+import { requestTrash } from './trash-client';
 import { useContextAnnotations } from './use-context-annotations';
 import { KnowledgeVideo } from './VideoBlock';
 import { WorkspaceContextMenu } from './WorkspaceContextMenu';
@@ -1007,7 +1016,14 @@ export function CmsApp() {
   const [trashNotice, setTrashNotice] = useState<{
     message: string;
     workspaces: string[];
+    items: TrashMoveItem[];
   }>();
+  const [purgeReport, setPurgeReport] = useState<{
+    workspaceId: string;
+    report: EmptyTrashResult;
+  }>();
+  const [trashBusy, setTrashBusy] = useState(false);
+  const trashBusyRef = useRef(false);
   const [localDraft, setLocalDraft] = useState<'idle' | 'stored' | 'failed'>(
     'idle'
   );
@@ -3274,17 +3290,30 @@ export function CmsApp() {
       return;
     setError('');
     try {
-      await fetchJson('/api/workspace/purge', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: page.path, revision: page.revision }),
+      const report = await requestTrash<EmptyTrashResult>('purge', {
+        id: page.id,
+        title: page.title,
+        path: page.path,
+        revision: page.revision,
       });
-      await loadPosts();
-      // The open page no longer exists; show the trash it was in.
-      if (page.path === selectedPath) openTrash();
-      const message = `已永久刪除「${page.title || '未命名筆記'}」`;
+      setPurgeReport({ workspaceId: page.workspaceId, report });
+      let refreshError = '';
+      try {
+        await loadPosts();
+      } catch (error) {
+        refreshError = `；清單更新失敗：${errorText(error)}`;
+      }
+      if (
+        page.path === selectedPath &&
+        report.results.some(
+          (item) =>
+            item.purgedIds.includes(page.id) || (item.id === page.id && item.ok)
+        )
+      )
+        openTrash();
+      const message = `${report.ok ? '已永久刪除' : '部分操作未完成，已永久刪除'} ${report.purged} 個頁面${refreshError}`;
       setStatus(message);
-      return { ok: true, message };
+      return { ok: report.ok, message, report };
     } catch (err) {
       const message = errorText(err);
       setError(message);
@@ -3292,28 +3321,45 @@ export function CmsApp() {
     }
   };
   const emptyTrash = async (
-    count: number
+    count: number,
+    targets: TrashTarget[],
+    retry = false
   ): Promise<TrashActionResult | undefined> => {
     if (
       !window.confirm(
-        `永久刪除垃圾桶中的 ${count} 個頁面？\n\nMDX 檔案會被刪除，無法從垃圾桶還原。未提交至 Git 的內容沒有 Git 備份。`
+        `${retry ? '重試指定的未完成項目（使用清單中的最新版本）' : `永久刪除垃圾桶中的 ${count} 個頁面`}？\n\nMDX 檔案會被刪除，無法從垃圾桶還原。未提交至 Git 的內容沒有 Git 備份。`
       )
     )
       return;
     setError('');
     try {
-      const { purged } = await fetchJson<{ purged: number }>(
-        '/api/workspace/trash/empty',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ workspaceId }),
-        }
-      );
-      await loadPosts();
-      const message = `已永久刪除 ${purged} 個頁面`;
+      const reviewed = targets.map((target) => {
+        if (!retry) return target;
+        const current = allPosts.find(
+          (page) => page.id === target.id && page.workspaceId === workspaceId
+        );
+        return current
+          ? {
+              id: current.id,
+              path: current.path,
+              revision: current.revision,
+              title: current.title,
+            }
+          : target;
+      });
+      const report = await requestTrash<EmptyTrashResult>('trash/empty', {
+        workspaceId,
+        targets: reviewed,
+      });
+      let refreshError = '';
+      try {
+        await loadPosts();
+      } catch (error) {
+        refreshError = `；清單更新失敗：${errorText(error)}`;
+      }
+      const message = `${report.ok ? '已永久刪除' : '部分操作未完成，已永久刪除'} ${report.purged} 個頁面${refreshError}`;
       setStatus(message);
-      return { ok: true, message };
+      return { ok: report.ok, message, report };
     } catch (err) {
       const message = errorText(err);
       setError(message);
@@ -3612,7 +3658,101 @@ export function CmsApp() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
+  const executeTrash = async (
+    targets: (TrashTarget & { workspaceId: string })[],
+    previous: TrashMoveItem[] = []
+  ) => {
+    if (trashBusyRef.current) return false;
+    trashBusyRef.current = true;
+    setTrashBusy(true);
+    const items = new Map(previous.map((item) => [item.id, item]));
+    let processed = 0;
+    const publishResults = () =>
+      setTrashNotice({
+        message:
+          processed < targets.length
+            ? `正在處理 ${processed} / ${targets.length} 個群組…`
+            : [...items.values()].every((item) => item.ok)
+              ? `已將 ${new Set([...items.values()].flatMap((item) => item.localIds)).size} 個頁面移到垃圾桶`
+              : '部分操作未完成，請查看逐項結果',
+        workspaces: [
+          ...new Set([...items.values()].map((item) => item.workspaceId)),
+        ],
+        items: [...items.values()],
+      });
+    try {
+      for (const target of targets) {
+        try {
+          const result = await requestTrash<TrashMoveResult>('trash', target);
+          items.set(target.id, {
+            ...target,
+            revision: result.post.revision,
+            path: result.post.path,
+            ok: result.ok,
+            localComplete: result.localComplete,
+            localIds: result.localIds,
+            publicationWithdrawal: result.publicationWithdrawal,
+            message:
+              result.localError?.message ??
+              result.publicationWithdrawal.failed
+                .map((item) => item.message)
+                .join('；'),
+          });
+        } catch (error) {
+          items.set(target.id, {
+            ...target,
+            ok: false,
+            localComplete: false,
+            localIds: [],
+            message: errorText(error),
+          });
+        }
+        processed++;
+        publishResults();
+      }
+      try {
+        await loadPosts();
+      } catch (error) {
+        setError(`操作結果已保留，清單更新失敗：${errorText(error)}`);
+      }
+      return [...items.values()].every((item) => item.ok);
+    } finally {
+      trashBusyRef.current = false;
+      setTrashBusy(false);
+    }
+  };
+  const retryTrash = async (items: TrashMoveItem[]) => {
+    const targets = items.map(
+      (item) =>
+        allPosts.find(
+          (page) => page.id === item.id && page.workspaceId === item.workspaceId
+        ) ?? item
+    );
+    const liveTargets = allPosts.filter((page) =>
+      targets.some((target) => target.id === page.id)
+    );
+    const affectsCurrent =
+      targets.some((page) => page.path === selectedPath) ||
+      planPageTrash(allPosts, liveTargets).affected.some(
+        (page) => page.path === selectedPath
+      );
+    if (
+      affectsCurrent &&
+      (dirty || savingRef.current || uploadingRef.current)
+    ) {
+      setError('請等目前頁面儲存完成，再重試。');
+      return;
+    }
+    if (
+      !window.confirm(
+        `重試 ${targets.length} 個未完成群組？使用目前清單版本，已完成項目不會重做。`
+      )
+    )
+      return;
+    await executeTrash(targets, trashNotice?.items);
+  };
   const trashSelectedPages = async (pages: PostSummary[]) => {
+    if (trashBusyRef.current) return false;
     const plan = planPageTrash(allPosts, pages);
     if (!plan.roots.length) return false;
     const includesCurrent = plan.affected.some(
@@ -3631,17 +3771,9 @@ export function CmsApp() {
     pageSettingsRef.current?.hidePopover();
     setError('');
     setTrashNotice(undefined);
-    await eachPage(plan.roots, (page) =>
-      postJson('trash', { path: page.path, revision: page.revision })
-    );
+    const ok = await executeTrash(plan.roots);
     if (includesCurrent) switchWorkspace(workspaceId, { confirmed: true });
-    const message = `已將 ${plan.affected.length} 個頁面移到垃圾桶`;
-    setStatus(message);
-    setTrashNotice({
-      message,
-      workspaces: [...new Set(plan.affected.map((page) => page.workspaceId))],
-    });
-    return true;
+    return ok;
   };
   const libraryActions = {
     onFavorite: (pages: PostSummary[], favorite: boolean) =>
@@ -5447,9 +5579,14 @@ export function CmsApp() {
             </button>
           </div>
         </div>
-        {trashNotice && view !== 'trash' && (
+        {trashNotice && (
           <section className="cms-trash-notice" aria-label="移到垃圾桶的結果">
             <p role="status">{trashNotice.message}</p>
+            <MoveResults
+              items={trashNotice.items}
+              busy={trashBusy}
+              onRetry={(items) => void retryTrash(items)}
+            />
             {trashNotice.workspaces.map((id) => (
               <button
                 type="button"
@@ -5469,6 +5606,26 @@ export function CmsApp() {
               ×
             </button>
           </section>
+        )}
+        {purgeReport?.workspaceId === workspaceId && view !== 'trash' && (
+          <PurgeResults
+            report={purgeReport.report}
+            busy={trashBusy}
+            onRetry={(targets) => {
+              void emptyTrash(targets.length, targets, true).then((result) => {
+                if (result?.report) {
+                  const next = result.report;
+                  setPurgeReport((previous) => ({
+                    workspaceId,
+                    report:
+                      previous?.workspaceId === workspaceId
+                        ? mergeEmptyTrashResults(previous.report, next)
+                        : next,
+                  }));
+                }
+              });
+            }}
+          />
         )}
         {sidebarOpen && (
           <button
@@ -5534,12 +5691,20 @@ export function CmsApp() {
         )}
         {view === 'trash' && !activeRef.current && !selectedPath && (
           <TrashView
+            key={workspaceId}
+            report={
+              purgeReport?.workspaceId === workspaceId
+                ? purgeReport.report
+                : undefined
+            }
+            onReport={(report) => setPurgeReport({ workspaceId, report })}
             pages={allPosts.filter((page) => page.workspaceId === workspaceId)}
             workspaceName={currentWorkspace?.name ?? workspaceId}
             onOpen={(page) => void selectPost(page.path)}
             onRestore={restorePage}
             onPurge={(page) => purgePage(page)}
             onEmpty={emptyTrash}
+            onRetry={(targets) => emptyTrash(targets.length, targets, true)}
           />
         )}
         {view === 'tasks' && !activeRef.current && !selectedPath && (

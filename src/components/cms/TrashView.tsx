@@ -1,6 +1,12 @@
 import { FileText, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { trashedWith, trashRoots } from '../../lib/trash-pages.mjs';
+import {
+  type EmptyTrashResult,
+  mergeEmptyTrashResults,
+  type TrashTarget,
+} from '../../lib/trash-results';
+import { PurgeResults } from './TrashOperationResults';
 
 export type TrashPage = {
   id: string;
@@ -12,7 +18,11 @@ export type TrashPage = {
   deletedAt?: string;
   frontmatter?: Record<string, unknown>;
 };
-export type TrashActionResult = { ok: boolean; message: string };
+export type TrashActionResult = {
+  ok: boolean;
+  message: string;
+  report?: EmptyTrashResult;
+};
 
 const when = (value?: string) =>
   value
@@ -36,14 +46,23 @@ export function TrashView<T extends TrashPage>({
   onRestore,
   onPurge,
   onEmpty,
+  onRetry,
+  report,
+  onReport,
 }: {
+  report?: EmptyTrashResult;
+  onReport: (report: EmptyTrashResult) => void;
   /** Every page of the workspace; only trashed ones are shown. */
   pages: T[];
   workspaceName: string;
   onOpen: (page: T) => void;
   onRestore: (page: T) => Promise<TrashActionResult | undefined>;
   onPurge: (page: T, below: number) => Promise<TrashActionResult | undefined>;
-  onEmpty: (count: number) => Promise<TrashActionResult | undefined>;
+  onEmpty: (
+    count: number,
+    targets: TrashTarget[]
+  ) => Promise<TrashActionResult | undefined>;
+  onRetry: (targets: TrashTarget[]) => Promise<TrashActionResult | undefined>;
 }) {
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState('');
@@ -73,12 +92,18 @@ export function TrashView<T extends TrashPage>({
     pages.find((item) => item.id === page.parentId)?.title;
   const run = async (
     key: string,
-    action: () => Promise<TrashActionResult | undefined>
+    action: () => Promise<TrashActionResult | undefined>,
+    retry = false
   ) => {
     setBusy(key);
     setFeedback(undefined);
     try {
-      setFeedback(await action());
+      const result = await action();
+      setFeedback(result);
+      if (result?.report) {
+        const next = result.report;
+        onReport(retry && report ? mergeEmptyTrashResults(report, next) : next);
+      }
     } catch (error) {
       setFeedback({
         ok: false,
@@ -117,7 +142,19 @@ export function TrashView<T extends TrashPage>({
             type="button"
             className="danger"
             disabled={!roots.length || Boolean(busy)}
-            onClick={() => void run('empty', () => onEmpty(trashed.length))}
+            onClick={() =>
+              void run('empty', () =>
+                onEmpty(
+                  trashed.length,
+                  roots.map(({ id, path, revision, title }) => ({
+                    id,
+                    path,
+                    revision,
+                    title,
+                  }))
+                )
+              )
+            }
           >
             清空垃圾桶
           </button>
@@ -140,6 +177,13 @@ export function TrashView<T extends TrashPage>({
           {!feedback.ok &&
             ' 未完成的項目仍保留；請重試，若版本已變更請重新整理。'}
         </p>
+      )}
+      {report && (
+        <PurgeResults
+          report={report}
+          busy={Boolean(busy)}
+          onRetry={(targets) => void run('retry', () => onRetry(targets), true)}
+        />
       )}
       {shown.length ? (
         <ul className="cms-trash-list" aria-label="垃圾桶中的頁面">

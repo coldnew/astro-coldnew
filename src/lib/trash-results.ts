@@ -47,3 +47,77 @@ export type TrashMoveResult = {
   localError?: TrashFailure;
   publicationWithdrawal: PublicationWithdrawal;
 };
+export type TrashMoveItem = TrashTarget & {
+  workspaceId: string;
+  ok: boolean;
+  localComplete: boolean;
+  localIds: string[];
+  message: string;
+  publicationWithdrawal?: PublicationWithdrawal;
+};
+
+/** Keep earlier successes and attach recovered child results to their original group. */
+export function mergeEmptyTrashResults(
+  previous: EmptyTrashResult,
+  next: EmptyTrashResult
+): EmptyTrashResult {
+  const consumed = new Set<string>();
+  const results = previous.results.map((item): PurgeResult => {
+    if (item.ok) return item;
+    const targets = new Set(item.retryTargets.map((target) => target.id));
+    const updates = next.results.filter((result) => targets.has(result.id));
+    if (!updates.length) return item;
+    for (const update of updates) consumed.add(update.id);
+    const updatedIds = new Set(updates.map((update) => update.id));
+    const untouched = item.retryTargets.filter(
+      (target) => !updatedIds.has(target.id)
+    );
+    const retryTargets = [
+      ...new Map(
+        [...untouched, ...updates.flatMap((update) => update.retryTargets)].map(
+          (target) => [target.id, target]
+        )
+      ).values(),
+    ];
+    const purgedIds = [
+      ...new Set([
+        ...item.purgedIds,
+        ...updates.flatMap((update) => update.purgedIds),
+      ]),
+    ];
+    const ok = !untouched.length && updates.every((update) => update.ok);
+    const latest = updates
+      .filter((update) => update.publicationWithdrawal)
+      .map((update) => update.publicationWithdrawal as PublicationWithdrawal);
+    return {
+      ...item,
+      ok,
+      state: ok ? (purgedIds.length ? 'deleted' : 'absent') : 'partial',
+      message: ok
+        ? `此群組已完成，累計刪除 ${purgedIds.length} 個頁面。`
+        : (updates.find((update) => !update.ok)?.message ?? item.message),
+      purgedIds,
+      retryTargets,
+      ...(latest.length
+        ? {
+            publicationWithdrawal: {
+              ok: latest.every((value) => value.ok),
+              withdrawn: [
+                ...new Set([
+                  ...(item.publicationWithdrawal?.withdrawn ?? []),
+                  ...latest.flatMap((value) => value.withdrawn),
+                ]),
+              ],
+              failed: latest.flatMap((value) => value.failed),
+            },
+          }
+        : {}),
+    };
+  });
+  results.push(...next.results.filter((item) => !consumed.has(item.id)));
+  return {
+    ok: results.every((item) => item.ok),
+    purged: new Set(results.flatMap((item) => item.purgedIds)).size,
+    results,
+  };
+}
