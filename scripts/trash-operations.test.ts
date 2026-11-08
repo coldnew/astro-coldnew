@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { ContentError } from './content-errors.mjs';
 import { createContentStore } from './content-store.mjs';
+import { stringifyNote } from './note-paths.mjs';
 import { createTrashOperations } from './trash-operations.mjs';
 
 const roots: string[] = [];
@@ -211,12 +212,12 @@ test('moving a legacy cross-workspace child reference to trash keeps the foreign
   const file = path.join(root, foreign.path);
   await writeFile(
     file,
-    (await readFile(file, 'utf8')).replace(
-      'workspaceId: blog',
-      `workspaceId: blog\nparentId: ${parent.id}`
-    )
+    stringifyNote(foreign.markdown, {
+      ...foreign.frontmatter,
+      parentId: parent.id,
+    })
   );
-  expect((await store.read(foreign.path)).parentId).toBe(parent.id);
+  expect((await store.read(foreign.path)).frontmatter.parentId).toBe(parent.id);
   await operations.move(parent);
   expect((await store.read(foreign.path)).frontmatter.deletedAt).toBeFalsy();
   expect((await store.read(parent.path)).frontmatter.deletedAt).toBeTruthy();
