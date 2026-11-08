@@ -1292,12 +1292,10 @@ export function createWorkspaceApi({
         const payload = JSON.parse(await getRequestBody(req));
         const { trashed, ...post } = await store.trash(payload);
         // Pages in the trash are never public, including the sub-pages.
-        const pages = await store.list();
+        const publicationState = await publications.manifest();
         for (const id of trashed) {
-          const page = pages.find((item) => item.id === id);
-          const state = page && (await publications.status(page));
-          if (state?.publication)
-            await publications.withdraw(id, state.publication.snapshot);
+          const entry = publicationState.entries[id];
+          if (entry) await publications.withdraw(id, entry.snapshot);
         }
         sendJson(res, 200, { post: detail(post), trashed: trashed.length });
         return;

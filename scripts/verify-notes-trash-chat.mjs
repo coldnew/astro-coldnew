@@ -14,6 +14,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
+import {
+  createTextTarget,
+  projectAnnotationText,
+} from '../src/lib/annotation-projection.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-trash-chat-'))
@@ -143,6 +147,52 @@ try {
     );
 
     // A page with sub-pages goes to the trash with them…
+    const quotedBody = 'Public quotation.';
+    let publishedPage = (
+      await api('page', {
+        frontmatter: {
+          title: `Publication trash ${name}`,
+          workspaceId: 'blog',
+          annotations: [
+            {
+              id: 'quote',
+              text: 'Public author note',
+              export: true,
+              target: createTextTarget(projectAnnotationText(quotedBody), 0, 6),
+            },
+          ],
+        },
+        markdown: quotedBody,
+      })
+    ).post;
+    await api('publish', {
+      path: publishedPage.path,
+      revision: publishedPage.revision,
+    });
+    publishedPage = (
+      await api('page', {
+        path: publishedPage.path,
+        revision: publishedPage.revision,
+        frontmatter: {},
+        markdown: 'Quotation removed.',
+      })
+    ).post;
+    const unpublished = await api('trash', {
+      path: publishedPage.path,
+      revision: publishedPage.revision,
+    });
+    const manifest = JSON.parse(
+      await readFile(path.join(root, 'publications/manifest.json'), 'utf8')
+    );
+    assert.equal(
+      manifest.entries[publishedPage.id],
+      undefined,
+      'Trash withdrawal must not validate newer draft annotations'
+    );
+    await api('purge', {
+      path: unpublished.post.path,
+      revision: unpublished.post.revision,
+    });
     const parent = (
       await api('page', {
         frontmatter: { title: `Parent ${name}`, workspaceId: 'blog' },
