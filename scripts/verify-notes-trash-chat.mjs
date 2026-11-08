@@ -252,6 +252,20 @@ try {
     const trash = page.getByRole('list', { name: '垃圾桶中的頁面' });
     const row = trash.locator('li', { hasText: `Parent ${name}` });
     await row.getByText('含 2 個子頁面').waitFor();
+    const searchTrash = page.getByRole('searchbox', { name: '搜尋垃圾桶' });
+    await searchTrash.fill(`  GRAND ${name.toUpperCase()}  `);
+    await row
+      .getByText(`符合的子頁面：Grand ${name}`, { exact: true })
+      .waitFor();
+    await page
+      .getByText(
+        '找到 1 個回收群組；還原或永久刪除會處理整個群組。清空垃圾桶仍會刪除全部 3 個頁面。',
+        { exact: true }
+      )
+      .waitFor();
+    await searchTrash.fill('missing search fixture');
+    await page.getByText('沒有符合的頁面。', { exact: true }).waitFor();
+    await searchTrash.fill('');
     assert.equal(
       await trash.locator('li', { hasText: `Child ${name}` }).count(),
       0
@@ -375,6 +389,8 @@ try {
     await trash.locator('li', { hasText: `Orphan ${name}` }).waitFor();
     await trash.locator('li', { hasText: `Cycle A ${name}` }).waitFor();
     await trash.locator('li', { hasText: `Cycle B ${name}` }).waitFor();
+    await searchTrash.fill(`Orphan ${name}`);
+    assert.equal(await trash.locator('li').count(), 1);
     confirmNext = false;
     await page.getByRole('button', { name: '清空垃圾桶' }).click();
     assert(await readFile(path.join(pages, orphan.path), 'utf8'));
@@ -394,6 +410,7 @@ try {
     await page.unroute('**/api/workspace/trash/empty', rejectEmpty);
     await page.getByRole('button', { name: '清空垃圾桶' }).click();
     await page.getByText('垃圾桶是空的。').waitFor();
+    assert.match(dialogs.at(-1), /垃圾桶中的 6 個頁面/);
     await feedback
       .getByRole('status')
       .filter({ hasText: '已永久刪除 6 個頁面' })

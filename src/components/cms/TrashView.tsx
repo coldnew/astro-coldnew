@@ -55,11 +55,19 @@ export function TrashView<T extends TrashPage>({
   );
   const below = (page: T) => trashedWith(pages, page).length;
   const needle = search.trim().normalize('NFKC').toLowerCase();
-  const shown = roots.filter((page) =>
+  const matches = (page: T) =>
     (page.title || '未命名筆記')
       .normalize('NFKC')
       .toLowerCase()
-      .includes(needle)
+      .includes(needle);
+  const matchingChildren = new Map(
+    roots.map((page) => [
+      page.id,
+      needle ? trashedWith(pages, page).filter(matches) : [],
+    ])
+  );
+  const shown = roots.filter(
+    (page) => matches(page) || matchingChildren.get(page.id)?.length
   );
   const parentTitle = (page: T) =>
     pages.find((item) => item.id === page.parentId)?.title;
@@ -114,6 +122,13 @@ export function TrashView<T extends TrashPage>({
             清空垃圾桶
           </button>
         </div>
+        {needle && (
+          <p role="status">
+            找到 {shown.length}{' '}
+            個回收群組；還原或永久刪除會處理整個群組。清空垃圾桶仍會刪除全部{' '}
+            {trashed.length} 個頁面。
+          </p>
+        )}
       </header>
       {busy && <p role="status">正在處理，請稍候…</p>}
       {feedback && (
@@ -153,6 +168,15 @@ export function TrashView<T extends TrashPage>({
                         .filter(Boolean)
                         .join(' · ')}
                     </small>
+                    {Boolean(matchingChildren.get(page.id)?.length) && (
+                      <small>
+                        符合的子頁面：
+                        {matchingChildren
+                          .get(page.id)
+                          ?.map((child) => child.title || '未命名筆記')
+                          .join('、')}
+                      </small>
+                    )}
                   </span>
                 </button>
                 <button
