@@ -30,6 +30,7 @@ import {
   type TemplateValueName,
   templateTitle,
 } from '../../lib/templates';
+import { trashedWith as groupedTrashPages } from '../../lib/trash-pages.mjs';
 import type {
   EmptyTrashResult,
   TrashMoveItem,
@@ -4180,7 +4181,7 @@ export function CmsApp() {
   openFinanceRef.current = openFinance;
   /** Pages trashed together with `page` (its sub-pages at the time). */
   const trashedWith = (page: PostSummary) =>
-    allPosts.filter((item) => item.frontmatter?.deletedWith === page.id).length;
+    groupedTrashPages(allPosts, page).length;
   const restorePage = async (page: PostSummary): Promise<TrashActionResult> => {
     setError('');
     try {

@@ -406,6 +406,48 @@ try {
         await readFile(path.join(pages, item.path), 'utf8'),
         /deletedAt:|deletedWith:/
       );
+    // Group membership survives hierarchy edits: the displayed count must
+    // match the pages actually restored, even when a child is now detached.
+    const detachedRoot = (
+      await api('page', {
+        frontmatter: { title: `Detached group ${name}`, workspaceId: 'blog' },
+        markdown: 'group root',
+      })
+    ).post;
+    await api('trash', detachedRoot);
+    const detachedChild = (
+      await api('page', {
+        frontmatter: {
+          title: `Detached child ${name}`,
+          workspaceId: 'blog',
+          deletedAt: '2026-11-08',
+          deletedWith: detachedRoot.id,
+          custom: { preserved: true },
+        },
+        markdown: '<Unknown>detached source</Unknown>',
+      })
+    ).post;
+    await page.reload();
+    const detachedRow = trash.locator('li', {
+      hasText: `Detached group ${name}`,
+    });
+    await detachedRow.getByText('含 1 個子頁面', { exact: false }).waitFor();
+    await detachedRow
+      .getByRole('button', {
+        name: `還原 Detached group ${name}`,
+        exact: true,
+      })
+      .click();
+    await detachedRow.waitFor({ state: 'detached' });
+    const recoveredChild = (
+      await api(`page?path=${encodeURIComponent(detachedChild.path)}`)
+    ).post;
+    assert.equal(recoveredChild.frontmatter.deletedAt, undefined);
+    assert.equal(recoveredChild.frontmatter.deletedWith, undefined);
+    assert.equal(recoveredChild.frontmatter.published, false);
+    assert.deepEqual(recoveredChild.frontmatter.custom, { preserved: true });
+    assert.equal(recoveredChild.markdown, detachedChild.markdown);
+
     // Settings uses the same subtree confirmation and cancellation contract.
     await tree
       .getByRole('button', { name: `Parent ${name}`, exact: true })

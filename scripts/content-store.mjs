@@ -385,19 +385,6 @@ export function createContentStore(root, { workspaceLayout } = {}) {
       markdown: post.markdown,
     });
   }
-  /** Every page below `id` (children, grandchildren…), parents first. */
-  function descendants(pages, id) {
-    const found = [];
-    const seen = new Set([id]);
-    for (let at = 0, parents = [id]; at < parents.length; at++)
-      for (const page of pages)
-        if (page.parentId === parents[at] && !seen.has(page.id)) {
-          seen.add(page.id);
-          found.push(page);
-          parents.push(page.id);
-        }
-    return found;
-  }
   /**
    * Moves a page and the pages below it to the trash, like Notion. The
    * sub-pages are marked `deletedWith` so restoring the page brings them
@@ -442,9 +429,14 @@ export function createContentStore(root, { workspaceLayout } = {}) {
     if (payload.revision !== post.revision)
       throw new ContentError('這一頁已在別處變更，請重新整理後再試。', 409);
     const pages = await list();
-    const parentExists = pages.some(
-      (page) => page.id === post.frontmatter.parentId && !page.deletedAt
+    const liveIds = new Set(
+      pages
+        .filter(
+          (page) => page.workspaceId === post.workspaceId && !page.deletedAt
+        )
+        .map((page) => page.id)
     );
+    const parentExists = liveIds.has(post.frontmatter.parentId);
     const saved = await saveInternal({
       path: post.path,
       revision: post.revision,
@@ -452,19 +444,34 @@ export function createContentStore(root, { workspaceLayout } = {}) {
       frontmatter: {
         deletedAt: null,
         deletedWith: null,
+        published: false,
         // A page whose parent is gone comes back at the top level.
         parentId: parentExists ? post.frontmatter.parentId : null,
       },
     });
-    // Parents first, for the same reason.
-    for (const page of descendants(pages, post.id))
-      if (page.deletedAt && page.frontmatter.deletedWith === post.id)
-        await saveInternal({
-          path: page.path,
-          revision: page.revision,
-          markdown: page.markdown,
-          frontmatter: { deletedAt: null, deletedWith: null },
-        });
+    liveIds.add(post.id);
+    // Use the same group as the trash list and purge. A moved/detached child
+    // still belongs to this deletion; hierarchy alone is not the group identity.
+    const pending = trashedWith(pages, post);
+    while (pending.length) {
+      const pendingIds = new Set(pending.map((page) => page.id));
+      const ready = pending.findIndex((page) => !pendingIds.has(page.parentId));
+      // Old cyclic/missing parents cannot hide a recovered page. Break the
+      // cycle at one root, then restore its descendants with their hierarchy.
+      const [page] = pending.splice(ready < 0 ? 0 : ready, 1);
+      await saveInternal({
+        path: page.path,
+        revision: page.revision,
+        markdown: page.markdown,
+        frontmatter: {
+          deletedAt: null,
+          deletedWith: null,
+          published: false,
+          parentId: liveIds.has(page.parentId) ? page.parentId : null,
+        },
+      });
+      liveIds.add(page.id);
+    }
     return saved;
   }
   /**

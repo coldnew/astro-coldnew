@@ -174,6 +174,84 @@ test('a page goes to the trash with its sub-pages and comes back with them', asy
   expect(back.frontmatter.parentId).toBeUndefined();
 });
 
+test('restoring uses the deletion group even after hierarchy changes', async () => {
+  const { store } = await setup();
+  const top = await store.save({
+    path: 'top.mdx',
+    frontmatter: { title: 'Top', workspaceId: 'personal' },
+    markdown: '<Unknown>keep source</Unknown>',
+  });
+  const deleted = await store.trash(top);
+  const grouped = await store.save({
+    path: 'detached.mdx',
+    frontmatter: {
+      title: 'Detached',
+      workspaceId: 'personal',
+      deletedAt: '2026-11-08',
+      deletedWith: top.id,
+      custom: { keep: true },
+    },
+    markdown: 'detached body',
+  });
+  const foreign = await store.save({
+    path: 'foreign.mdx',
+    frontmatter: {
+      title: 'Foreign',
+      workspaceId: 'blog',
+      deletedAt: '2026-11-08',
+      deletedWith: top.id,
+    },
+    markdown: 'foreign body',
+  });
+  await store.restore(deleted);
+  const restored = await store.read(grouped.path);
+  expect(restored.frontmatter.deletedAt).toBeUndefined();
+  expect(restored.frontmatter.deletedWith).toBeUndefined();
+  expect(restored.frontmatter.published).toBe(false);
+  expect(restored.frontmatter.custom).toEqual({ keep: true });
+  expect(restored.markdown).toBe(grouped.markdown);
+  expect((await store.read(foreign.path)).revision).toBe(foreign.revision);
+});
+
+test.each([
+  'missing',
+  'cycle',
+])('restores old %s hierarchy without leaving a hidden group', async (kind) => {
+  const { root, store } = await setup();
+  const create = (name: string, parentId?: string) =>
+    store.save({
+      path: `${name}.mdx`,
+      frontmatter: {
+        title: name,
+        workspaceId: 'personal',
+        ...(parentId ? { parentId } : {}),
+      },
+      markdown: name,
+    });
+  const top = await create('top');
+  const child = await create('child', top.id);
+  const grand = await create('grand', child.id);
+  const deleted = await store.trash(top);
+  const filename = path.join(root, child.path);
+  const raw = await readFile(filename, 'utf8');
+  await writeFile(
+    filename,
+    raw.replace(
+      `parentId: ${top.id}`,
+      `parentId: ${kind === 'cycle' ? grand.id : 'missing-parent'}`
+    )
+  );
+  await store.restore(deleted);
+  const recoveredChild = await store.read(child.path);
+  const recoveredGrand = await store.read(grand.path);
+  expect(recoveredChild.frontmatter.deletedAt).toBeUndefined();
+  expect(recoveredGrand.frontmatter.deletedAt).toBeUndefined();
+  expect(recoveredChild.frontmatter.parentId).toBeUndefined();
+  expect(recoveredGrand.frontmatter.parentId).toBe(child.id);
+  expect(recoveredChild.markdown).toBe(child.markdown);
+  expect(recoveredGrand.markdown).toBe(grand.markdown);
+});
+
 test('purging a deletion group cannot remove another workspace or a live page', async () => {
   const { store } = await setup();
   const root = await store.save({
