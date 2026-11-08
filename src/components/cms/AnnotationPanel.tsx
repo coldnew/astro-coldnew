@@ -326,12 +326,21 @@ export function AnnotationPanel(props: Props) {
       const current = notes.find((note) => note.id === draft.id);
       if (!annotationDraftCanApply(draft, current?.raw))
         throw new Error('這則批注已有其他修改，請先檢查；草稿已保留。');
-      const next = current
-        ? reviseAnnotation(props.values, draft.id, { text: draft.text, target })
-        : [
-            ...props.values,
-            createAnnotation({ id: draft.id, text: draft.text, target }),
-          ];
+      // Retrying unchanged content must keep the original submitted timestamp/record.
+      const unchanged =
+        current?.text === draft.text &&
+        JSON.stringify(current.target) === JSON.stringify(target);
+      const next = unchanged
+        ? props.values
+        : current
+          ? reviseAnnotation(props.values, draft.id, {
+              text: draft.text,
+              target,
+            })
+          : [
+              ...props.values,
+              createAnnotation({ id: draft.id, text: draft.text, target }),
+            ];
       props.onChange(next);
       setDraft({
         ...draft,

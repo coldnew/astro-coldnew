@@ -186,11 +186,13 @@ try {
     await recoveryPage
       .getByLabel('批注想法', { exact: true })
       .fill('重載前尚未確認的編輯');
-    await recoveryPage.route('**/api/workspace/page', holdSave);
+    await recoveryPage.route('**/api/workspace/{page,save}', holdSave);
     const sending = recoveryPage.waitForRequest(
       (request) =>
         request.method() === 'POST' &&
-        new URL(request.url()).pathname === '/api/workspace/page'
+        ['/api/workspace/page', '/api/workspace/save'].includes(
+          new URL(request.url()).pathname
+        )
     );
     await recoveryPage
       .getByRole('button', { name: '儲存批注', exact: true })
@@ -209,7 +211,7 @@ try {
       await recoveryPage.getByLabel('批注想法', { exact: true }).inputValue(),
       '重載前尚未確認的編輯'
     );
-    await recoveryPage.unroute('**/api/workspace/page', holdSave);
+    await recoveryPage.unroute('**/api/workspace/{page,save}', holdSave);
     releaseSave();
     await recoveryPage
       .getByRole('button', { name: '儲存批注', exact: true })
@@ -423,7 +425,7 @@ try {
           body: JSON.stringify({ error: 'Fixture unavailable' }),
         })
       : route.continue();
-  await page.route('**/api/workspace/page', rejectSave);
+  await page.route('**/api/workspace/{page,save}', rejectSave);
   await page.getByRole('button', { name: '儲存批注', exact: true }).click();
   await page
     .getByText('批注尚未存到檔案，草稿已保留。請修復儲存問題後重試。', {
@@ -438,11 +440,12 @@ try {
     await page.getByLabel('批注想法', { exact: true }).inputValue(),
     '儲存失敗後仍在的想法'
   );
-  await page.unroute('**/api/workspace/page', rejectSave);
+  await page.unroute('**/api/workspace/{page,save}', rejectSave);
   await page.getByRole('button', { name: '儲存批注', exact: true }).click();
-  const retried = await until((p) => p.frontmatter.annotations.length === 2);
+  await until((p) => p.frontmatter.annotations.length === 2);
   const memo = page.getByRole('article', { name: '整頁備忘', exact: true });
   await memo.getByText('已儲存', { exact: true }).waitFor();
+  const retried = (await api('page?path=context.mdx')).post;
   await memo.getByLabel('批注操作', { exact: true }).click();
   await memo.getByRole('button', { name: '刪除', exact: true }).click();
   await until((p) => p.frontmatter.annotations.length === 1);

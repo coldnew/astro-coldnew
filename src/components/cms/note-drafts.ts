@@ -14,6 +14,8 @@ export type NoteDraft = {
   markdown: string;
   form: Record<string, unknown>;
   updatedAt: string;
+  version?: string;
+  restoredFrom?: { key: string; version: string }[];
   /** Original immutable request awaiting acknowledgement, possibly from a future version. */
   pendingSave?: unknown;
 };

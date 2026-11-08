@@ -50,7 +50,7 @@ import {
 } from './ai-scope';
 import { BlockDeletionControls } from './BlockDeletionControls';
 import { withBlockHistory } from './block-history';
-import { uniqueId } from './browser-utils';
+import { copyText, uniqueId } from './browser-utils';
 import { ChatView, NEW_CHAT } from './ChatView';
 import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
 import { BackgroundMark, ColorMark } from './color-marks';
@@ -139,13 +139,20 @@ import {
 } from './page-link-trigger';
 import { planPageTrash } from './page-trash-plan';
 import { normalizePasted, pasteKind } from './paste-markdown';
+import {
+  isPendingNoteSave,
+  matchesPendingSave,
+  NoteSaveError,
+  type PendingNoteSave,
+  sendPendingNoteSave,
+} from './pending-note-save';
 import { QuickCapture } from './QuickCapture';
 import { type QuickCommand, QuickSwitcher } from './QuickSwitcher';
 import { breadcrumb, searchPages } from './quick-search';
 import { ServerSettings } from './ServerSettings';
 import { ShortcutHelp } from './ShortcutHelp';
 import { SidePeek } from './SidePeek';
-import { assertSaveConfirmation, noteSaveState } from './save-state';
+import { noteSaveState } from './save-state';
 import type { SourceEditorHandle } from './source-editor';
 import { TasksView } from './TasksView';
 import { TemplateValue } from './TemplateValuePlugin';
@@ -985,6 +992,18 @@ export function CmsApp() {
   const [status, setStatus] = useState('Loading posts...');
   const [error, setError] = useState('');
   const [saveError, setSaveError] = useState('');
+  const pendingNoteSaveRef = useRef<unknown>(undefined);
+  const restoredDraftsRef = useRef<{ key: string; version: string }[]>([]);
+  const [networkOnline, setNetworkOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const changed = () => setNetworkOnline(navigator.onLine);
+    window.addEventListener('online', changed);
+    window.addEventListener('offline', changed);
+    return () => {
+      window.removeEventListener('online', changed);
+      window.removeEventListener('offline', changed);
+    };
+  }, []);
   const [refreshError, setRefreshError] = useState('');
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -1004,6 +1023,8 @@ export function CmsApp() {
   workspaceIdRef.current = workspaceId;
   const activeRef = useRef(false);
   const selectionRequestRef = useRef(0);
+  const selectionLoadingRef = useRef(0);
+  const editorDocumentRef = useRef(0);
   /** The form as last read from or written to the file; saves send only changes. */
   const savedFormRef = useRef<FormState | null>(null);
   const loadForm = (post: PostDetail) => {
@@ -1456,8 +1477,8 @@ export function CmsApp() {
   };
 
   const selectPostRef = useRef<
-    (path: string, options?: SelectOptions) => Promise<void>
-  >(async () => {});
+    (path: string, options?: SelectOptions) => Promise<boolean>
+  >(async () => false);
   useEffect(() => {
     loadPosts()
       .then(() => {
@@ -1765,7 +1786,7 @@ export function CmsApp() {
   };
 
   const selectPost = async (path: string, options: SelectOptions = {}) => {
-    if (savingRef.current || uploadingRef.current) return;
+    if (savingRef.current || uploadingRef.current) return false;
     if (
       !options.confirmed &&
       dirty &&
@@ -1773,73 +1794,104 @@ export function CmsApp() {
         '尚有未儲存內容。草稿會保留在此裝置，之後開啟此頁可還原。確定開啟另一頁？'
       )
     )
-      return;
+      return false;
+    if (dirtyRef.current || pendingNoteSaveRef.current !== undefined)
+      void writeDraftRef.current(latestMarkdownRef.current());
     sessionStorage.removeItem('cms-recovery');
     const request = ++selectionRequestRef.current;
     activeRef.current = true;
     setError('');
-    setSaveError('');
-    setRefreshError('');
-    setStatus('Loading post...');
-    const payload = await fetchJson<{ post: PostDetail }>(
-      `/api/workspace/page?path=${encodeURIComponent(path)}`
-    );
-
-    if (request !== selectionRequestRef.current) return;
-    const post = payload.post;
-    setWorkspaceId(post.workspaceId);
-    localStorage.setItem('notes-workspace', post.workspaceId);
-    revisionRef.current = post.revision;
-    setConflict(false);
-    setSelectedPath(post.path);
-    loadForm(post);
-    visualInvalid.current = false;
-    setSyntaxError('');
-    setMarkdown(post.markdown);
-
-    setPreviewUrl(post.previewUrl);
-    setRecentUploads([]);
-    setDirty(false);
-
-    const loaded = loadIntoEditor(post.markdown, post.path);
-    const nextMode =
-      loaded && options.mode !== 'markdown' ? 'visual' : 'markdown';
-    setMode(nextMode);
-    writeEntry(
-      { workspaceId: post.workspaceId, path: post.path },
-      options.history,
-      { mode: nextMode, scrollY: options.scrollY }
-    );
+    selectionLoadingRef.current = request;
+    setStatus('正在開啟筆記…');
     try {
-      const opened = rememberOpened(
-        parseOpened(localStorage.getItem(OPENED_KEY)),
-        post.workspaceId,
-        post.id
+      const payload = await fetchJson<{ post: PostDetail }>(
+        `/api/workspace/page?path=${encodeURIComponent(path)}`,
+        { signal: AbortSignal.timeout(30000) }
       );
-      localStorage.setItem(OPENED_KEY, JSON.stringify(opened));
-      setVisited((current) => {
-        const next = recordVisit(current, post.id, new Date().toISOString());
-        localStorage.setItem(VISITED_KEY, JSON.stringify(next));
-        return next;
-      });
-      setOpenedIds(opened);
-    } catch {
-      /* Recent pages are a convenience only. */
+
+      if (request !== selectionRequestRef.current) return false;
+      if (dirtyRef.current || pendingNoteSaveRef.current !== undefined)
+        void writeDraftRef.current(latestMarkdownRef.current());
+      pendingNoteSaveRef.current = undefined;
+      restoredDraftsRef.current = [];
+      editorDocumentRef.current++;
+      setSaveError('');
+      setRefreshError('');
+      const post = payload.post;
+      setWorkspaceId(post.workspaceId);
+      localStorage.setItem('notes-workspace', post.workspaceId);
+      revisionRef.current = post.revision;
+      setConflict(false);
+      setSelectedPath(post.path);
+      loadForm(post);
+      visualInvalid.current = false;
+      setSyntaxError('');
+      setMarkdown(post.markdown);
+
+      setPreviewUrl(post.previewUrl);
+      setRecentUploads([]);
+      setDirty(false);
+
+      const loaded = loadIntoEditor(post.markdown, post.path);
+      const nextMode =
+        loaded && options.mode !== 'markdown' ? 'visual' : 'markdown';
+      setMode(nextMode);
+      writeEntry(
+        { workspaceId: post.workspaceId, path: post.path },
+        options.history,
+        { mode: nextMode, scrollY: options.scrollY }
+      );
+      try {
+        const opened = rememberOpened(
+          parseOpened(localStorage.getItem(OPENED_KEY)),
+          post.workspaceId,
+          post.id
+        );
+        localStorage.setItem(OPENED_KEY, JSON.stringify(opened));
+        setVisited((current) => {
+          const next = recordVisit(current, post.id, new Date().toISOString());
+          localStorage.setItem(VISITED_KEY, JSON.stringify(next));
+          return next;
+        });
+        setOpenedIds(opened);
+      } catch {
+        /* Recent pages are a convenience only. */
+      }
+      draftPageRef.current = post.id;
+      setView('notes');
+      setDraftOffer(null);
+      setDraftNotice('');
+      void offerDraft(post, request);
+      if (options.reveal)
+        revealMatch(
+          options.reveal,
+          nextMode,
+          post.markdown,
+          options.revealHeading
+        );
+      else
+        restoreScroll(options.history === 'none' ? (options.scrollY ?? 0) : 0);
+      setStatus('所有變更已儲存');
+      return true;
+    } catch (error) {
+      if (request === selectionRequestRef.current) {
+        setError(
+          `無法開啟筆記，原內容與草稿仍保留：${error instanceof Error ? error.message : String(error)}`
+        );
+        setStatus('無法開啟筆記');
+        const shown = displayedEntryRef.current;
+        if (shown)
+          window.history.replaceState(
+            notesState(shown, { mode }),
+            '',
+            notesUrl(shown)
+          );
+      }
+      return false;
+    } finally {
+      if (selectionLoadingRef.current === request)
+        selectionLoadingRef.current = 0;
     }
-    draftPageRef.current = post.id;
-    setView('notes');
-    setDraftOffer(null);
-    setDraftNotice('');
-    void offerDraft(post, request);
-    if (options.reveal)
-      revealMatch(
-        options.reveal,
-        nextMode,
-        post.markdown,
-        options.revealHeading
-      );
-    else restoreScroll(options.history === 'none' ? (options.scrollY ?? 0) : 0);
-    setStatus('所有變更已儲存');
   };
 
   selectPostRef.current = selectPost;
@@ -1869,6 +1921,13 @@ export function CmsApp() {
       setStatus('此頁已在磁碟上移動或刪除');
       return;
     }
+    if (pendingNoteSaveRef.current !== undefined) {
+      setSaveError(
+        (current) =>
+          current || '磁碟版本已變更，請先確認上一筆儲存結果；本機修改仍保留。'
+      );
+      return;
+    }
     if (dirty || uploadingRef.current) {
       setConflict(true);
       setError(
@@ -1883,7 +1942,9 @@ export function CmsApp() {
       mode,
       scrollY,
     })
-      .then(() => setStatus('已載入磁碟上的新版本'))
+      .then((loaded) => {
+        if (loaded) setStatus('已載入磁碟上的新版本');
+      })
       .catch((err) =>
         setError(err instanceof Error ? err.message : String(err))
       );
@@ -2015,6 +2076,10 @@ export function CmsApp() {
       )
     )
       return;
+    if (dirtyRef.current || pendingNoteSaveRef.current !== undefined)
+      void writeDraftRef.current(latestMarkdownRef.current());
+    pendingNoteSaveRef.current = undefined;
+    restoredDraftsRef.current = [];
     sessionStorage.removeItem('cms-recovery');
     selectionRequestRef.current++;
     activeRef.current = false;
@@ -2125,6 +2190,11 @@ export function CmsApp() {
       return;
     selectionRequestRef.current++;
     activeRef.current = true;
+    if (dirtyRef.current || pendingNoteSaveRef.current !== undefined)
+      void writeDraftRef.current(latestMarkdownRef.current());
+    pendingNoteSaveRef.current = undefined;
+    restoredDraftsRef.current = [];
+    editorDocumentRef.current++;
     revisionRef.current = undefined;
     draftPageRef.current = `new:${uniqueId()}`;
     savedFormRef.current = null;
@@ -2165,17 +2235,20 @@ export function CmsApp() {
   };
 
   const savePost = async () => {
+    const existing = pendingNoteSaveRef.current;
     if (
-      !canSave ||
-      visualInvalid.current ||
+      (!existing && (!canSave || visualInvalid.current)) ||
       savingRef.current ||
+      selectionLoadingRef.current !== 0 ||
       conflict ||
       !activeRef.current ||
       selectedPost?.deletedAt
     )
       return;
     const snapshot = currentRef.current;
-    const pageId = draftPageRef.current;
+    const pageId =
+      draftPageRef.current || selectedPost?.id || `new:${uniqueId()}`;
+    draftPageRef.current = pageId;
     const attempt = ++saveAttemptRef.current;
     const selection = selectionRequestRef.current;
     let confirmed = false;
@@ -2186,73 +2259,154 @@ export function CmsApp() {
     setRefreshError('');
     setStatus('儲存中…');
     try {
-      const path =
-        snapshot.selectedPath ||
-        (workspaceDirectories
-          ? undefined
-          : `${slugify(snapshot.form.slug || snapshot.form.title)}.mdx`);
-      const payload = await fetchJson<{ post: PostDetail }>(
-        '/api/workspace/page',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            path,
-            revision: revisionRef.current,
-            // Untouched fields keep the file's own formatting.
-            frontmatter: changedFrontmatter(
+      if (
+        existing !== undefined &&
+        (!isPendingNoteSave(existing) || existing.page !== pageId)
+      )
+        throw new Error(
+          '待確認儲存紀錄格式不相容，未送出內容。草稿仍保留，可先複製目前內容備份。'
+        );
+      const pending: PendingNoteSave = existing ?? {
+        version: 2,
+        requestId: uniqueId(),
+        page: pageId,
+        documentId: snapshot.selectedPath ? pageId : undefined,
+        form: structuredClone(snapshot.form) as unknown as Record<
+          string,
+          unknown
+        >,
+        input: {
+          path:
+            snapshot.selectedPath ||
+            (workspaceDirectories
+              ? undefined
+              : `${slugify(snapshot.form.slug || snapshot.form.title)}.mdx`),
+          revision: revisionRef.current,
+          frontmatter: structuredClone(
+            changedFrontmatter(
               buildFrontmatter(snapshot.form),
               savedFormRef.current && snapshot.selectedPath
                 ? buildFrontmatter(savedFormRef.current)
                 : null
-            ),
-            markdown: snapshot.markdown,
+            )
+          ),
+          markdown: snapshot.markdown,
+        },
+      };
+      pendingNoteSaveRef.current = pending;
+      // Persist the UUID and original request before the server can commit it.
+      let draftTimeout: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          writeDraft(),
+          new Promise<never>((_, reject) => {
+            draftTimeout = setTimeout(
+              () =>
+                reject(
+                  new NoteSaveError(
+                    '本機草稿保存逾時，這次尚未送出；請先複製目前內容備份。',
+                    -1
+                  )
+                ),
+              5000
+            );
           }),
-        }
-      );
-      assertSaveConfirmation(payload.post, {
-        id: snapshot.selectedPath ? pageId || selectedPost?.id : undefined,
-        workspaceId: snapshot.form.workspaceId,
-      });
+        ]);
+      } finally {
+        clearTimeout(draftTimeout);
+      }
+      const payload = await sendPendingNoteSave<PostDetail>(pending);
+      const oldKey = draftKey(pageId, draftSessionId);
       revisionRef.current = payload.post.revision;
-      savedFormRef.current = snapshot.form;
-      setSelectedPath(payload.post.path);
-      const savedDraft = draftKey(draftPageRef.current, draftSessionId);
+      savedFormRef.current = pending.form as unknown as FormState;
+      pendingNoteSaveRef.current = undefined;
       draftPageRef.current = payload.post.id;
-      // Only rewrite the URL while this page is still the one on screen.
-      if (currentRef.current.selectedPath === snapshot.selectedPath)
-        writeEntry(
-          { workspaceId: payload.post.workspaceId, path: payload.post.path },
-          'replace',
-          { mode }
-        );
-      if (
-        currentRef.current.markdown === snapshot.markdown &&
-        currentRef.current.form === snapshot.form
-      ) {
+      setSelectedPath(payload.post.path);
+      // Account for editor text not yet reported through Yoopta onChange.
+      const latest = latestMarkdownRef.current();
+      if (latest !== currentRef.current.markdown) setMarkdown(latest);
+      currentRef.current = {
+        ...currentRef.current,
+        markdown: latest,
+        selectedPath: payload.post.path,
+      };
+      writeEntry(
+        { workspaceId: payload.post.workspaceId, path: payload.post.path },
+        'replace',
+        { mode }
+      );
+      const exact = matchesPendingSave(
+        latest,
+        currentRef.current.form,
+        pending
+      );
+      if (exact) {
         setDirty(false);
         sessionStorage.removeItem('cms-recovery');
-        // Only a confirmed save of exactly this text retires the local draft.
-        void drafts.delete(savedDraft);
         setLocalDraft('idle');
       } else {
-        // Keep newer edits, now based on the saved revision.
-        if (savedDraft !== draftKey(payload.post.id, draftSessionId))
-          void drafts.delete(savedDraft);
-        writeDraft();
+        setDirty(true);
+        await writeDraft(latest, {
+          page: payload.post.id,
+          path: payload.post.path,
+          revision: payload.post.revision,
+        });
+        // Move an unsaved new note's newer draft only after its new copy is durable.
+        if (
+          oldKey !== draftKey(payload.post.id, draftSessionId) &&
+          drafts.isPersistent?.() !== false
+        ) {
+          const oldDraft = (await drafts.list()).find(
+            (draft) => draft.key === oldKey
+          );
+          if (
+            oldDraft &&
+            isPendingNoteSave(oldDraft.pendingSave) &&
+            oldDraft.pendingSave.requestId === pending.requestId
+          )
+            await drafts.deleteIf(oldDraft);
+        }
+      }
+      // Retire only unchanged snapshots covered by this exact acknowledgement.
+      for (const draft of await drafts.list()) {
+        const receipt = draft.pendingSave;
+        if (
+          (draft.page === pending.page ||
+            (isPendingNoteSave(receipt) &&
+              receipt.requestId === pending.requestId)) &&
+          (receipt === undefined ||
+            (isPendingNoteSave(receipt) &&
+              receipt.requestId === pending.requestId)) &&
+          matchesPendingSave(draft.markdown, draft.form, pending)
+        )
+          await drafts.deleteIf(draft);
+      }
+      if (exact || drafts.isPersistent?.() !== false) {
+        const records = await drafts.list();
+        for (const ancestor of restoredDraftsRef.current) {
+          const source = records.find(
+            (draft) =>
+              draft.key === ancestor.key && draft.version === ancestor.version
+          );
+          if (source) await drafts.deleteIf(source);
+        }
+        restoredDraftsRef.current = [];
       }
       setPreviewUrl(
         `${payload.post.previewUrl}${payload.post.previewUrl.includes('?') ? '&' : '?'}revision=${payload.post.revision}`
       );
       confirmed = true;
       setStatus('筆記已儲存');
-    } catch (err) {
-      if (err instanceof Error && err.message.startsWith('409:'))
+    } catch (error) {
+      if (error instanceof NoteSaveError && error.status === 409)
         setConflict(true);
-      const message = err instanceof Error ? err.message : String(err);
+      if (error instanceof NoteSaveError && error.status === -1)
+        setLocalDraft('failed');
+      const message = error instanceof Error ? error.message : String(error);
       setSaveError(message);
       setError(message);
-      setStatus('儲存失敗，內容仍保留在編輯器');
+      setStatus('儲存結果尚未確認，草稿仍保留');
+      void writeDraft();
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -2301,8 +2455,11 @@ export function CmsApp() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty, saving]);
 
-  const writeDraft = (latestMarkdown?: string) => {
-    const page = draftPageRef.current;
+  const writeDraft = (
+    latestMarkdown?: string,
+    identity?: { page: string; path: string; revision: string }
+  ) => {
+    const page = identity?.page ?? draftPageRef.current;
     if (!page || !activeRef.current) return;
     const current = {
       ...currentRef.current,
@@ -2313,15 +2470,23 @@ export function CmsApp() {
       page,
       session: draftSessionId,
       workspaceId: current.form.workspaceId || workspaceIdRef.current,
-      path: current.selectedPath,
-      baseRevision: revisionRef.current,
+      path: identity?.path ?? current.selectedPath,
+      baseRevision: identity?.revision ?? revisionRef.current,
+      ...(pendingNoteSaveRef.current !== undefined
+        ? { pendingSave: structuredClone(pendingNoteSaveRef.current) }
+        : {}),
       markdown: current.markdown,
       form: current.form as unknown as Record<string, unknown>,
       updatedAt: new Date().toISOString(),
+      version: uniqueId(),
+      ...(restoredDraftsRef.current.length
+        ? { restoredFrom: structuredClone(restoredDraftsRef.current) }
+        : {}),
     };
     return drafts
       .put(draft)
       .then(() => {
+        if (!activeRef.current || draftPageRef.current !== page) return;
         storedDraftRef.current = draftSignature(draft.markdown, current.form);
         setLocalDraft(drafts.isPersistent?.() === false ? 'failed' : 'stored');
       })
@@ -2382,15 +2547,52 @@ export function CmsApp() {
       markdown: post.markdown,
       form: getFormState(post) as unknown as Record<string, unknown>,
     };
-    for (const old of obsoleteDrafts(all, saved)) void drafts.delete(old.key);
+    for (const old of obsoleteDrafts(all, saved)) void drafts.deleteIf(old);
     if (request !== selectionRequestRef.current) return;
     const decision = decideDraft(all, saved, draftSessionId);
-    if (decision.action === 'restore') applyDraft(decision.draft, false);
-    else if (decision.action === 'offer') setDraftOffer(decision);
+    if (decision.action === 'restore') {
+      if (!dirtyRef.current && !savingRef.current)
+        applyDraft(decision.draft, false);
+      else
+        setDraftOffer({
+          draft: decision.draft,
+          stale: decision.draft.baseRevision !== post.revision,
+          others: 0,
+        });
+    } else if (decision.action === 'offer') setDraftOffer(decision);
   };
   const applyDraft = (draft: NoteDraft, asked: boolean) => {
     setDraftOffer(null);
-    if (draft.session !== draftSessionId) void drafts.delete(draft.key);
+    const ancestors = Array.isArray(draft.restoredFrom)
+      ? draft.restoredFrom.filter(
+          (item) =>
+            item &&
+            typeof item.key === 'string' &&
+            typeof item.version === 'string'
+        )
+      : [];
+    restoredDraftsRef.current = [
+      ...new Map(
+        [
+          ...ancestors,
+          ...(draft.session !== draftSessionId &&
+          typeof draft.version === 'string'
+            ? [{ key: draft.key, version: draft.version }]
+            : []),
+        ].map((item) => [item.key, item])
+      ).values(),
+    ];
+    pendingNoteSaveRef.current = draft.pendingSave;
+    if (draft.pendingSave !== undefined) {
+      const valid =
+        isPendingNoteSave(draft.pendingSave) &&
+        draft.pendingSave.page === draft.page;
+      setSaveError(
+        valid
+          ? '有一筆儲存尚未確認；請先重試核對原請求，後續修改仍保留。'
+          : '待確認儲存紀錄格式不相容，草稿仍保留；請先複製目前內容備份。'
+      );
+    }
     // Keep the draft's base so a changed server version surfaces as a conflict.
     if (draft.baseRevision) revisionRef.current = draft.baseRevision;
     setForm(draft.form as unknown as FormState);
@@ -2423,6 +2625,7 @@ export function CmsApp() {
     if (dirty && !window.confirm('尚有未儲存內容。確定開啟另一份草稿？'))
       return;
     selectionRequestRef.current++;
+    editorDocumentRef.current++;
     revisionRef.current = undefined;
     draftPageRef.current = draft.page;
     savedFormRef.current = null;
@@ -2433,7 +2636,6 @@ export function CmsApp() {
     setError('');
     setSaveError('');
     setRefreshError('');
-    void drafts.delete(draft.key);
     applyDraft({ ...draft, baseRevision: undefined }, true);
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: Re-read when returning to a workspace home.
@@ -3889,7 +4091,9 @@ export function CmsApp() {
         newPost({ parentId: parent.id, workspaceId: parent.workspaceId });
     },
     onRename: async (path: string) => {
-      if (path !== selectedPath) await selectPost(path);
+      if (savingRef.current || uploadingRef.current)
+        throw new Error('請等目前儲存或上傳完成，再重新命名。');
+      if (path !== selectedPath && !(await selectPost(path))) return;
       requestAnimationFrame(() => {
         titleRef.current?.focus();
         titleRef.current?.select();
@@ -5001,7 +5205,7 @@ export function CmsApp() {
         onNew={newPost}
         onHome={() => switchWorkspace(workspaceId)}
         onSettings={() => setServerSettingsOpen(true)}
-        onOpenPage={selectPost}
+        onOpenPage={(path) => selectPost(path).then(() => {})}
         pageActions={pageActions}
       />
       <aside
@@ -5321,7 +5525,7 @@ export function CmsApp() {
             manual={sort === 'manual'}
             onSelect={(path) => {
               setSidebarOpen(false);
-              return selectPost(path);
+              return selectPost(path).then(() => {});
             }}
             onAddChild={(path) => {
               setSidebarOpen(false);
@@ -6010,7 +6214,11 @@ export function CmsApp() {
               updateForm('annotations', value);
               // An explicit annotation save/action retries the shared queue.
               // Revision conflicts still require the normal conflict workflow.
-              if (!conflict) setError('');
+              if (!conflict) {
+                setError('');
+                if (saveError && pendingNoteSaveRef.current !== undefined)
+                  requestAnimationFrame(() => void saveRef.current());
+              }
             }}
             onLocate={annotationController.locate}
             onReanchor={annotationController.beginReanchor}
@@ -6135,6 +6343,40 @@ export function CmsApp() {
               目前修改只在此分頁的記憶體中；關閉或重新整理可能遺失。請先儲存到伺服器，或複製內容備份。
             </div>
           )}
+          {saveError && !conflict && (
+            <div
+              className="cms-save-notice"
+              role="alert"
+              aria-label="待確認儲存"
+            >
+              <strong>待確認儲存</strong>
+              <span>{saveError}</span>
+              <span>
+                {networkOnline
+                  ? '可重試與伺服器核對原請求，再儲存後續修改。'
+                  : '目前離線；連線恢復後可重試確認。'}
+              </span>
+              <button
+                type="button"
+                disabled={
+                  saving || !isPendingNoteSave(pendingNoteSaveRef.current)
+                }
+                onClick={() => void saveRef.current()}
+              >
+                重試儲存
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void copyText(latestMarkdownRef.current()).catch(() =>
+                    setSaveError('無法複製，請開啟原始碼自行備份；草稿仍保留。')
+                  )
+                }
+              >
+                複製目前內容
+              </button>
+            </div>
+          )}
           {refreshError && (
             <div className="cms-save-notice" role="status">
               {refreshError}
@@ -6154,19 +6396,20 @@ export function CmsApp() {
               </button>
             </div>
           )}
-          {error && (
+          {error && (conflict || error !== saveError) && (
             <div className="cms-error">
               {error}
               {conflict && (
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     if (
                       !window.confirm(
                         '重新載入磁碟版本？目前的內容會保留為此裝置的草稿，重新開啟此頁時可選擇還原。'
                       )
                     )
                       return;
+                    await writeDraftRef.current(latestMarkdownRef.current());
                     sessionStorage.removeItem('cms-recovery');
                     setDirty(false);
                     // Reset dirty for the explicit conflict resolution before loading.
@@ -7448,7 +7691,7 @@ export function CmsApp() {
                     onPasteCapture={handleEditorPaste}
                   >
                     <MdxSourceEditor
-                      key={selectedPath || 'new-note'}
+                      key={editorDocumentRef.current}
                       ref={textareaRef}
                       value={markdown}
                       format={selectedPath.endsWith('.md') ? 'md' : 'mdx'}

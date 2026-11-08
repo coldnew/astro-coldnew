@@ -95,7 +95,7 @@ try {
     // Simulates a lost connection: saves fail, nothing reaches the server.
     let offline = false;
     const offlineRoutes = async (page) =>
-      page.route('**/api/workspace/page', (route) =>
+      page.route('**/api/workspace/{page,save}', (route) =>
         offline && route.request().method() === 'POST'
           ? route.abort('internetdisconnected')
           : route.continue()

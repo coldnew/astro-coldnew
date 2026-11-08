@@ -110,9 +110,10 @@ try {
       .includes(engine.name())
   )) {
     browser = await engine.launch();
-    const page = await browser.newPage({
+    const sharedContext = await browser.newContext({
       viewport: { width: 1280, height: 900 },
     });
+    const page = await sharedContext.newPage();
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -165,7 +166,9 @@ try {
     page.on('request', (request) => {
       if (
         request.method() === 'POST' &&
-        new URL(request.url()).pathname === '/api/workspace/page'
+        ['/api/workspace/page', '/api/workspace/save'].includes(
+          new URL(request.url()).pathname
+        )
       )
         posts++;
     });
@@ -234,7 +237,7 @@ try {
             body: JSON.stringify({ post: { ...prior, revision: '' } }),
           })
         : route.continue();
-    await page.route('**/api/workspace/page', malformed);
+    await page.route('**/api/workspace/{page,save}', malformed);
     await source.fill('Keep draft after malformed acknowledgement.\n');
     await page
       .getByText(
@@ -253,7 +256,7 @@ try {
         ),
       'retained draft'
     );
-    await page.unroute('**/api/workspace/page', malformed);
+    await page.unroute('**/api/workspace/{page,save}', malformed);
     // Explicitly retire this test draft before the next independent scenario.
     await page.evaluate(
       (id) =>
@@ -300,7 +303,7 @@ try {
         });
       else await route.continue();
     };
-    await page.route('**/api/workspace/page', holdSave);
+    await page.route('**/api/workspace/{page,save}', holdSave);
     await source.fill('First submitted version.\n');
     await until(
       read,
@@ -356,7 +359,475 @@ try {
       (drafts) => !drafts.some((draft) => draft.page === note.id),
       'confirmed draft retirement'
     );
-    await page.unroute('**/api/workspace/page', holdSave);
+    await page.unroute('**/api/workspace/{page,save}', holdSave);
+
+    // A slow page read must not save the old editor into the newly selected page.
+    const other = (
+      await api('page', {
+        frontmatter: {
+          title: `Navigation ${engine.name()}`,
+          workspaceId: 'personal',
+        },
+        markdown: 'Other document stays unchanged.\n',
+      })
+    ).post;
+    source = await openSource();
+    const otherButton = page.getByRole('button', {
+      name: other.frontmatter.title,
+      exact: true,
+    });
+    await otherButton.waitFor();
+    let releaseNavigation;
+    const navigationGate = new Promise((resolve) => {
+      releaseNavigation = resolve;
+    });
+    let startedNavigation;
+    const navigationStarted = new Promise((resolve) => {
+      startedNavigation = resolve;
+    });
+    const slowRead = async (route) => {
+      if (
+        route.request().method() === 'GET' &&
+        new URL(route.request().url()).searchParams.get('path') === other.path
+      ) {
+        startedNavigation();
+        await navigationGate;
+      }
+      await route.continue();
+    };
+    await page.route('**/api/workspace/page?*', slowRead);
+    await source.fill('Local draft before navigating.\n');
+    await otherButton.click();
+    await navigationStarted;
+    await source.fill('Latest draft typed while the other page loads.\n');
+    const beforeNavigationSave = posts;
+    await page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+s' : 'Control+s'
+    );
+    await delay(1200);
+    assert.equal(
+      posts,
+      beforeNavigationSave,
+      'a page read pauses writes from the old editor'
+    );
+    releaseNavigation();
+    await until(
+      () => page.getByLabel('筆記標題', { exact: true }).inputValue(),
+      (value) => value === other.frontmatter.title,
+      'target page loaded'
+    );
+    await until(
+      draftRecords,
+      (drafts) =>
+        drafts.some(
+          (draft) =>
+            draft.page === note.id &&
+            draft.markdown.includes('Latest draft typed')
+        ),
+      'last edit retained before page replacement'
+    );
+    assert.equal(
+      (await api(`page?path=${encodeURIComponent(other.path)}`)).post.markdown,
+      other.markdown
+    );
+    await page.unroute('**/api/workspace/page?*', slowRead);
+    await page
+      .getByRole('button', { name: note.frontmatter.title, exact: true })
+      .click();
+    await until(
+      read,
+      (post) => post.markdown.includes('Latest draft typed'),
+      'restored navigation draft saved'
+    );
+    await page.locator('.cms-save-status[data-state="saved"]').waitFor();
+
+    // A failed page read leaves the source document and its URL intact.
+    source = await openSource();
+    const failedRead = (route) =>
+      route.request().method() === 'GET' &&
+      new URL(route.request().url()).searchParams.get('path') === other.path
+        ? route.fulfill({
+            status: 503,
+            contentType: 'application/json',
+            body: JSON.stringify({ error: 'Fixture navigation unavailable' }),
+          })
+        : route.continue();
+    await page.route('**/api/workspace/page?*', failedRead);
+    await page
+      .getByRole('button', { name: other.frontmatter.title, exact: true })
+      .click();
+    await page
+      .getByText(
+        '無法開啟筆記，原內容與草稿仍保留：503: Fixture navigation unavailable',
+        { exact: true }
+      )
+      .waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('path'), note.path);
+    assert((await source.textContent()).includes('Latest draft typed'));
+    await page.unroute('**/api/workspace/page?*', failedRead);
+
+    // Lost acknowledgements replay the original request after reload, before newer edits.
+    source = await openSource();
+    const lostRequests = [];
+    let dropAcknowledgement = true;
+    const loseAck = async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      lostRequests.push(route.request().postDataJSON());
+      if (dropAcknowledgement) {
+        dropAcknowledgement = false;
+        await route.fetch();
+        await route.abort('failed');
+      } else await route.continue();
+    };
+    await page.route('**/api/workspace/{page,save}', loseAck);
+    await source.fill('Committed with lost acknowledgement.\n');
+    const failurePanel = page.getByRole('alert', {
+      name: '待確認儲存',
+      exact: true,
+    });
+    await failurePanel
+      .getByRole('button', { name: '重試儲存', exact: true })
+      .waitFor();
+    await until(
+      read,
+      (post) => post.markdown.includes('Committed with lost'),
+      'lost acknowledgement committed'
+    );
+    await source.fill('Newer edit after lost acknowledgement.\n');
+    await until(
+      draftRecords,
+      (drafts) =>
+        drafts.some(
+          (draft) =>
+            draft.page === note.id &&
+            draft.markdown.includes('Newer edit') &&
+            draft.pendingSave?.requestId === lostRequests[0].requestId
+        ),
+      'durable immutable pending request'
+    );
+    await page.reload();
+    await failurePanel
+      .getByRole('button', { name: '重試儲存', exact: true })
+      .waitFor();
+    await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
+    source = page.getByLabel('MDX 原始碼', { exact: true });
+    assert((await source.textContent()).includes('Newer edit'));
+    await delay(1100);
+    assert.equal(
+      lostRequests.length,
+      1,
+      'reload must wait for explicit confirmation'
+    );
+    assert.equal(
+      await page
+        .getByRole('button', { name: '重新載入磁碟版本', exact: true })
+        .count(),
+      0,
+      'own unconfirmed write is not automatically treated as an external conflict'
+    );
+    await failurePanel
+      .getByRole('button', { name: '重試儲存', exact: true })
+      .click();
+    await until(
+      read,
+      (post) => post.markdown.includes('Newer edit after'),
+      'newer edit follows recovered acknowledgement'
+    );
+    await page.locator('.cms-save-status[data-state="saved"]').waitFor();
+    assert.equal(lostRequests[0].requestId, lostRequests[1].requestId);
+    assert.equal(lostRequests[0].markdown, lostRequests[1].markdown);
+    assert.notEqual(lostRequests[2].requestId, lostRequests[0].requestId);
+    await page.unroute('**/api/workspace/{page,save}', loseAck);
+
+    // A new note survives reload after creation without a second file or a second identity.
+    await page.goto(`${origin}/app?workspace=personal`);
+    const newRequests = [];
+    let created;
+    let loseCreation = true;
+    const loseCreateAck = async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      newRequests.push(route.request().postDataJSON());
+      if (loseCreation) {
+        loseCreation = false;
+        const response = await route.fetch();
+        created = (await response.json()).post;
+        await route.abort('failed');
+      } else await route.continue();
+    };
+    await page.route('**/api/workspace/{page,save}', loseCreateAck);
+    await page.getByRole('button', { name: '建立筆記', exact: true }).click();
+    const newTitle = `Lost create ${engine.name()}`;
+    await page.getByLabel('筆記標題', { exact: true }).fill(newTitle);
+    await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
+    await page
+      .getByLabel('MDX 原始碼', { exact: true })
+      .fill('Created once, acknowledgement lost.\n');
+    await failurePanel
+      .getByRole('button', { name: '重試儲存', exact: true })
+      .waitFor();
+    assert(created?.id);
+    await page.reload();
+    const unsavedNew = page.getByRole('region', {
+      name: '未儲存的新筆記',
+      exact: true,
+    });
+    await unsavedNew.getByText(newTitle, { exact: true }).waitFor();
+    await unsavedNew
+      .getByRole('button', { name: '繼續編輯', exact: true })
+      .click();
+    await failurePanel
+      .getByRole('button', { name: '重試儲存', exact: true })
+      .waitFor();
+    await delay(1100);
+    assert.equal(newRequests.length, 1);
+    await failurePanel
+      .getByRole('button', { name: '重試儲存', exact: true })
+      .click();
+    await page.locator('.cms-save-status[data-state="saved"]').waitFor();
+    assert.equal(newRequests[0].requestId, newRequests[1].requestId);
+    const matches = (await api('pages')).posts.filter(
+      (post) => post.title === newTitle
+    );
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0].id, created.id);
+    assert.equal(new URL(page.url()).searchParams.get('path'), created.path);
+    await page.unroute('**/api/workspace/{page,save}', loseCreateAck);
+    await page.goto(`${origin}/app?workspace=personal`);
+    await page
+      .getByRole('heading', { name: '個人筆記', exact: true })
+      .waitFor();
+    assert.equal(
+      await page
+        .getByRole('region', { name: '未儲存的新筆記', exact: true })
+        .count(),
+      0
+    );
+
+    // The first save changes the file path, not the editor instance or caret.
+    await page.goto(`${origin}/app?workspace=personal`);
+    let releaseCreation;
+    const creationGate = new Promise((resolve) => {
+      releaseCreation = resolve;
+    });
+    let firstCreation = true;
+    let editingCreated;
+    const holdCreation = async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      if (firstCreation) {
+        firstCreation = false;
+        const response = await route.fetch();
+        editingCreated = (await response.json()).post;
+        await creationGate;
+        await route.fulfill({ response });
+      } else await route.continue();
+    };
+    await page.route('**/api/workspace/{page,save}', holdCreation);
+    await page.getByRole('button', { name: '建立筆記', exact: true }).click();
+    await page
+      .getByLabel('筆記標題', { exact: true })
+      .fill(`Caret create ${engine.name()}`);
+    await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
+    const creatingSource = page.getByLabel('MDX 原始碼', { exact: true });
+    await creatingSource.fill('Original new-note text.\n');
+    await until(
+      async () => editingCreated,
+      Boolean,
+      'new file created before acknowledgement'
+    );
+    await creatingSource.fill(
+      'Newer text while the first creation is in flight.\n'
+    );
+    await page.evaluate(() => {
+      window.__originalSourceElement = document.querySelector(
+        '[aria-label="MDX 原始碼"]'
+      );
+    });
+    releaseCreation();
+    await until(
+      async () =>
+        (await api(`page?path=${encodeURIComponent(editingCreated.path)}`))
+          .post,
+      (post) => post.markdown.includes('Newer text'),
+      'new note latest edit'
+    );
+    await page.locator('.cms-save-status[data-state="saved"]').waitFor();
+    assert(
+      await page.evaluate(
+        () =>
+          window.__originalSourceElement ===
+          document.querySelector('[aria-label="MDX 原始碼"]')
+      ),
+      'a new file path must not remount the source editor'
+    );
+    assert(
+      await creatingSource.evaluate(
+        (element) => element === document.activeElement
+      )
+    );
+    await page.unroute('**/api/workspace/{page,save}', holdCreation);
+
+    // The browser timeout releases the writer without discarding its original nonce.
+    source = await openSource();
+    await page.clock.install();
+    const timedRequests = [];
+    let releaseResponse;
+    const responseGate = new Promise((resolve) => {
+      releaseResponse = resolve;
+    });
+    let holdResponse = true;
+    const delayedResponse = async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      timedRequests.push(route.request().postDataJSON());
+      if (holdResponse) {
+        holdResponse = false;
+        const response = await route.fetch();
+        await responseGate;
+        await route.fulfill({ response }).catch(() => {});
+      } else await route.continue();
+    };
+    await page.route('**/api/workspace/{page,save}', delayedResponse);
+    await source.fill('Timeout after server commit.\n');
+    await until(
+      read,
+      (post) => post.markdown.includes('Timeout after server'),
+      'timed request committed'
+    );
+    await page.clock.fastForward(31000);
+    await failurePanel
+      .getByText(
+        '儲存等待逾時，伺服器可能已寫入；請用原請求重試確認，草稿仍保留。',
+        { exact: true }
+      )
+      .waitFor();
+    assert.equal(
+      await page.getByLabel('切換工作區', { exact: true }).isEnabled(),
+      true
+    );
+    releaseResponse();
+    await page.setViewportSize({ width: 390, height: 800 });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth + 1
+      ),
+      false
+    );
+    await failurePanel
+      .getByRole('button', { name: '重試儲存', exact: true })
+      .click();
+    await page.locator('.cms-save-status[data-state="saved"]').waitFor();
+    assert.equal(timedRequests[0].requestId, timedRequests[1].requestId);
+    await page.unroute('**/api/workspace/{page,save}', delayedResponse);
+    await page.clock.resume();
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // Reconnection is explicit and preserves the same pending request.
+    source = await openSource();
+    await page.context().setOffline(true);
+    await source.fill('Reconnect and confirm this version.\n');
+    await failurePanel
+      .getByText('目前離線；連線恢復後可重試確認。', { exact: true })
+      .waitFor();
+    const [offlineDraft] = (await draftRecords()).filter(
+      (draft) => draft.page === note.id
+    );
+    assert(offlineDraft.pendingSave?.requestId);
+    await page.context().setOffline(false);
+    await failurePanel
+      .getByText('可重試與伺服器核對原請求，再儲存後續修改。', { exact: true })
+      .waitFor();
+    const requestsBeforeRetry = posts;
+    await delay(1100);
+    assert.equal(
+      posts,
+      requestsBeforeRetry,
+      'reconnection must not send an unreviewed second request'
+    );
+    const nextSave = page.waitForRequest(
+      (request) =>
+        request.method() === 'POST' &&
+        ['/api/workspace/page', '/api/workspace/save'].includes(
+          new URL(request.url()).pathname
+        )
+    );
+    await failurePanel
+      .getByRole('button', { name: '重試儲存', exact: true })
+      .click();
+    assert.equal(
+      (await nextSave).postDataJSON().requestId,
+      offlineDraft.pendingSave.requestId
+    );
+    await until(
+      read,
+      (post) => post.markdown.includes('Reconnect and confirm'),
+      'reconnected save'
+    );
+    await page.locator('.cms-save-status[data-state="saved"]').waitFor();
+
+    // Restoring another session cannot retire that session's subsequent edits.
+    source = await openSource();
+    const rejectOrigin = (route) =>
+      route.request().method() === 'POST'
+        ? route.abort('internetdisconnected')
+        : route.continue();
+    await page.route('**/api/workspace/{page,save}', rejectOrigin);
+    await source.fill('Shared original draft before restoration.\n');
+    await failurePanel
+      .getByRole('button', { name: '重試儲存', exact: true })
+      .waitFor();
+    const originalDraft = (await draftRecords()).find(
+      (draft) => draft.page === note.id
+    );
+    assert(originalDraft.version);
+    const adopter = await page.context().newPage();
+    adopter.on('pageerror', (error) => errors.push(error.message));
+    adopter.on('dialog', (dialog) => void dialog.accept());
+    await openSource(adopter);
+    await adopter
+      .locator('.cms-draft-offer')
+      .getByRole('button', { name: '還原草稿', exact: true })
+      .click();
+    await adopter
+      .getByRole('alert', { name: '待確認儲存', exact: true })
+      .getByRole('button', { name: '重試儲存', exact: true })
+      .waitFor();
+    await source.fill(
+      'Original session wrote a newer draft after restoration.\n'
+    );
+    await until(
+      draftRecords,
+      (drafts) =>
+        drafts.some(
+          (draft) =>
+            draft.key === originalDraft.key &&
+            draft.version !== originalDraft.version &&
+            draft.markdown.includes('newer draft')
+        ),
+      'new original-session draft'
+    );
+    await adopter
+      .getByRole('alert', { name: '待確認儲存', exact: true })
+      .getByRole('button', { name: '重試儲存', exact: true })
+      .click();
+    await adopter.locator('.cms-save-status[data-state="saved"]').waitFor();
+    assert(
+      (await draftRecords()).some(
+        (draft) =>
+          draft.key === originalDraft.key &&
+          draft.markdown.includes('newer draft')
+      ),
+      'another tab acknowledgement must preserve the original tab newer draft'
+    );
+    await adopter.close();
+    await page.unroute('**/api/workspace/{page,save}', rejectOrigin);
+    await failurePanel
+      .getByRole('button', { name: '重試儲存', exact: true })
+      .click();
+    await until(
+      read,
+      (post) => post.markdown.includes('Original session wrote a newer'),
+      'original session newer draft saved'
+    );
+    await page.locator('.cms-save-status[data-state="saved"]').waitFor();
 
     // Memory fallback must never be labelled as durable device storage.
     const blocked = await browser.newContext();
@@ -380,7 +851,7 @@ try {
             body: JSON.stringify({ error: 'Fixture save unavailable' }),
           })
         : route.continue();
-    await volatile.route('**/api/workspace/page', failSave);
+    await volatile.route('**/api/workspace/{page,save}', failSave);
     const volatileSource = await openSource(volatile);
     const savedRevision = (await read()).revision;
     await volatileSource.fill('Volatile only draft.\n');
@@ -406,7 +877,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${engine.name()}: confirmed writes survive catalog errors, malformed acknowledgements retain drafts, newer edits survive in-flight saves, explicit retry and volatile-storage labels passed.`
+      `${engine.name()}: confirmed writes survive catalog errors, malformed acknowledgements retain drafts, newer edits survive in-flight saves, lost acknowledgements, reload-safe creation, timeout, reconnection, explicit retry and volatile-storage labels passed.`
     );
   }
 } catch (error) {

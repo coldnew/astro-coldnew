@@ -435,7 +435,7 @@ try {
       if (route.request().method() === 'POST') await pendingGate;
       await route.continue().catch(() => {});
     };
-    await page.route('**/api/workspace/page', holdPending);
+    await page.route('**/api/workspace/{page,save}', holdPending);
     await sourceControl.fill('Unsaved trash guard\n');
     await page.getByRole('button', { name: '頁面設定', exact: true }).click();
     assert(
@@ -462,7 +462,7 @@ try {
     );
     await sourceControl.fill('P\n');
     releasePending();
-    await page.unroute('**/api/workspace/page', holdPending);
+    await page.unroute('**/api/workspace/{page,save}', holdPending);
     await page.waitForFunction(() =>
       document.querySelector('.cms-save-status')?.textContent.includes('已儲存')
     );
