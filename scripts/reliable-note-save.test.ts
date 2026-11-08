@@ -108,6 +108,26 @@ test('parallel retries share one write, while independent same-title notes remai
   expect(independent.post.id).not.toBe(one.post.id);
   expect(await f.store.list()).toHaveLength(2);
 });
+test('nullable recovery metadata survives replay and its preservation policy is immutable', async () => {
+  const f = await setup();
+  const request = {
+    ...f.request(),
+    frontmatter: {
+      title: 'Recovery',
+      workspaceId: 'personal',
+      published: false,
+      customNull: null,
+    },
+    preserveEmptyFields: ['customNull'],
+  };
+  const first = await f.restart().execute(request);
+  expect(first.post.frontmatter.customNull).toBeNull();
+  expect((await f.restart().execute(request)).post.id).toBe(first.post.id);
+  await expect(
+    f.restart().execute({ ...request, preserveEmptyFields: [] })
+  ).rejects.toMatchObject({ status: 409 });
+  expect(f.writes()).toBe(1);
+});
 
 test('reusing an identity with different input is rejected rather than changing an existing note', async () => {
   const f = await setup();

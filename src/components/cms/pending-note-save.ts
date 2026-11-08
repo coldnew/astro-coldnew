@@ -11,6 +11,7 @@ export type PendingNoteSave = {
     revision?: string;
     markdown: string;
     frontmatter: Record<string, unknown>;
+    preserveEmptyFields?: string[];
   };
 };
 
@@ -35,6 +36,11 @@ export function isPendingNoteSave(value: unknown): value is PendingNoteSave {
     (value.input.revision === undefined ||
       typeof value.input.revision === 'string') &&
     typeof value.input.markdown === 'string' &&
+    (value.input.preserveEmptyFields === undefined ||
+      (Array.isArray(value.input.preserveEmptyFields) &&
+        value.input.preserveEmptyFields.every(
+          (key) => typeof key === 'string'
+        ))) &&
     record(value.input.frontmatter)
   );
 }
@@ -56,6 +62,32 @@ export class NoteSaveError extends Error {
     readonly status = 0
   ) {
     super(message);
+  }
+}
+
+export async function retainDraftBeforeSave(
+  write: Promise<void> | undefined,
+  timeoutMs = 5000
+) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      write,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(
+              new NoteSaveError(
+                '本機草稿保存逾時，這次尚未送出；請先複製目前內容備份。',
+                -1
+              )
+            ),
+          timeoutMs
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 

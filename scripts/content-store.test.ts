@@ -60,6 +60,31 @@ test('rejects stale revisions, duplicate creates and escaping paths', async () =
     status: 400,
   });
 });
+test('keeps untouched nullable metadata while explicit clearing remains distinct', async () => {
+  const { store } = await setup();
+  const first = await store.save({
+    path: 'nullable.mdx',
+    frontmatter: { title: 'Nullable', customNull: null, emptyCustom: '' },
+    preserveEmptyFields: ['customNull', 'emptyCustom'],
+    markdown: '<Unknown />',
+  });
+  expect(first.frontmatter.customNull).toBeNull();
+  expect(first.frontmatter.emptyCustom).toBe('');
+  const next = await store.save({
+    path: first.path,
+    revision: first.revision,
+    frontmatter: { title: 'Edited' },
+    markdown: first.markdown,
+  });
+  expect(next.frontmatter.customNull).toBeNull();
+  expect(next.frontmatter.emptyCustom).toBe('');
+  const cleared = await store.save({
+    path: next.path,
+    revision: next.revision,
+    frontmatter: { customNull: null },
+  });
+  expect(Object.hasOwn(cleared.frontmatter, 'customNull')).toBe(false);
+});
 test('serializes concurrent saves so only one revision wins', async () => {
   const { store } = await setup();
   const first = await store.save({

@@ -204,9 +204,19 @@ export function createContentStore(root, { workspaceLayout } = {}) {
     if (!previous && payload.revision)
       throw new ContentError('Document was removed on disk.', 409);
     const data = { ...previous?.frontmatter, ...payload.frontmatter };
+    if (
+      payload.preserveEmptyFields !== undefined &&
+      (!Array.isArray(payload.preserveEmptyFields) ||
+        !payload.preserveEmptyFields.every((key) => typeof key === 'string'))
+    )
+      throw new ContentError('Invalid null metadata fields');
+    const preserveEmpty = new Set(payload.preserveEmptyFields ?? []);
     // Clearing fields is explicit; unknown fields survive edits.
-    for (const [key, field] of Object.entries(data))
+    for (const [key, field] of Object.entries(data)) {
+      if (previous && !Object.hasOwn(payload.frontmatter ?? {}, key)) continue;
+      if ((field === null || field === '') && preserveEmpty.has(key)) continue;
       if (field === '' || field == null) delete data[key];
+    }
     if (!previous && payload.createId !== undefined) {
       if (
         typeof payload.createId !== 'string' ||

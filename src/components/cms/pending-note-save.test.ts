@@ -3,6 +3,7 @@ import {
   isPendingNoteSave,
   matchesPendingSave,
   type PendingNoteSave,
+  retainDraftBeforeSave,
   sendPendingNoteSave,
 } from './pending-note-save';
 
@@ -47,6 +48,16 @@ test('pending requests are versioned and unsupported records are never accepted 
     matchesPendingSave('original', structuredClone(pending.form), pending)
   ).toBe(true);
   expect(matchesPendingSave('newer', pending.form, pending)).toBe(false);
+});
+test('a hung local draft stops preparation with a bounded unsent outcome', async () => {
+  vi.useFakeTimers();
+  const result = expect(
+    retainDraftBeforeSave(new Promise(() => {}), 50)
+  ).rejects.toMatchObject({ status: -1 });
+  await vi.advanceTimersByTimeAsync(51);
+  await result;
+  await retainDraftBeforeSave(Promise.resolve(), 50);
+  expect(vi.getTimerCount()).toBe(0);
 });
 test('replays exactly the same immutable request and requires its own confirmation', async () => {
   const fetch = vi.fn<typeof globalThis.fetch>(

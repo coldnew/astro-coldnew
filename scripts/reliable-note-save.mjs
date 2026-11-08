@@ -130,11 +130,20 @@ export function createReliableNoteSave({
       Array.isArray(payload.frontmatter)
     )
       throw new ContentError('無效的儲存請求。');
+    if (
+      payload.preserveEmptyFields !== undefined &&
+      (!Array.isArray(payload.preserveEmptyFields) ||
+        !payload.preserveEmptyFields.every((key) => typeof key === 'string'))
+    )
+      throw new ContentError('無效的空值屬性設定。');
     const input = {
       path: payload.path,
       revision: payload.revision,
       frontmatter: payload.frontmatter,
       markdown: payload.markdown,
+      ...(payload.preserveEmptyFields !== undefined
+        ? { preserveEmptyFields: payload.preserveEmptyFields }
+        : {}),
     };
     const digest = createHash('sha256')
       .update(JSON.stringify(canonical(input)))
