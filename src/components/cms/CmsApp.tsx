@@ -118,6 +118,13 @@ import {
   obsoleteDrafts,
 } from './note-drafts';
 import {
+  hasUnconfirmedRecoveryCopy,
+  isNoteRecoveryCopy,
+  type NoteRecoveryCopy,
+  privateRecoveryFrontmatter,
+  recoveryMetadataMatches,
+} from './note-recovery';
+import {
   type NotesEntry,
   notesState,
   notesUrl,
@@ -150,6 +157,7 @@ import {
   matchesPendingSave,
   NoteSaveError,
   type PendingNoteSave,
+  retainDraftBeforeSave,
   sendPendingNoteSave,
 } from './pending-note-save';
 import { QuickCapture } from './QuickCapture';
@@ -1001,6 +1009,13 @@ export function CmsApp() {
   const [error, setError] = useState('');
   const [saveError, setSaveError] = useState('');
   const pendingNoteSaveRef = useRef<unknown>(undefined);
+  const recoveryCopyRef = useRef<unknown>(undefined);
+  const [recoveryCopy, setRecoveryCopy] = useState<unknown>(undefined);
+  const [recoveryNotice, setRecoveryNotice] = useState('');
+  const updateRecoveryCopy = (value: unknown) => {
+    recoveryCopyRef.current = value;
+    setRecoveryCopy(value);
+  };
   const restoredDraftsRef = useRef<{ key: string; version: string }[]>([]);
   const [networkOnline, setNetworkOnline] = useState(navigator.onLine);
   useEffect(() => {
@@ -1841,6 +1856,8 @@ export function CmsApp() {
         void writeDraftRef.current(latestMarkdownRef.current());
       pendingNoteSaveRef.current = undefined;
       restoredDraftsRef.current = [];
+      updateRecoveryCopy(undefined);
+      setRecoveryNotice('');
       editorDocumentRef.current++;
       setSaveError('');
       setRefreshError('');
@@ -1922,6 +1939,138 @@ export function CmsApp() {
   };
 
   selectPostRef.current = selectPost;
+
+  const localConflictSnapshot = (): NoteConflictSnapshot => {
+    const base =
+      isNoteConflictSnapshot(baseSnapshotRef.current) &&
+      baseSnapshotRef.current.revision === revisionRef.current
+        ? baseSnapshotRef.current
+        : undefined;
+    return {
+      revision: revisionRef.current ?? '',
+      markdown: latestMarkdownRef.current(),
+      frontmatter: projectConflictFrontmatter(
+        base?.frontmatter ?? selectedPost?.frontmatter ?? {},
+        changedFrontmatter(
+          buildFrontmatter(currentRef.current.form),
+          savedFormRef.current ? buildFrontmatter(savedFormRef.current) : null
+        )
+      ),
+    };
+  };
+
+  const recoverLocalCopy = async () => {
+    if (
+      savingRef.current ||
+      uploadingRef.current ||
+      selectionLoadingRef.current
+    )
+      return;
+    savingRef.current = true;
+    setSaving(true);
+    setRecoveryNotice('正在另存私人復原筆記…');
+    try {
+      const existing = recoveryCopyRef.current;
+      if (existing !== undefined && !isNoteRecoveryCopy(existing))
+        throw new Error(
+          '復原紀錄格式不相容；原內容仍保留，請先複製備份，不猜測重送。'
+        );
+      if (isNoteRecoveryCopy(existing) && existing.confirmed) {
+        setRecoveryNotice('這份私人復原筆記已確認，原筆記的衝突仍待處理。');
+        return;
+      }
+      const current = currentRef.current;
+      const local = localConflictSnapshot();
+      const requestId = uniqueId();
+      const title = `${current.form.title || '未命名筆記'}（本地復原${workspaceDirectories ? '' : ` ${requestId.slice(0, 8)}`}）`;
+      const parent = current.selectedPath.split('/').slice(0, -1).join('/');
+      const next: NoteRecoveryCopy = existing ?? {
+        version: 1,
+        pending: {
+          version: 2,
+          requestId,
+          page: `new:${requestId}`,
+          form: {
+            ...structuredClone(current.form),
+            title,
+            published: false,
+            parentId: '',
+          },
+          input: {
+            ...(workspaceDirectories
+              ? {}
+              : { path: `${parent ? `${parent}/` : ''}${slugify(title)}.mdx` }),
+            frontmatter: privateRecoveryFrontmatter(
+              local.frontmatter,
+              title,
+              current.form.workspaceId
+            ),
+            preserveEmptyFields: Object.keys(local.frontmatter).filter(
+              (key) =>
+                local.frontmatter[key] === null || local.frontmatter[key] === ''
+            ),
+            markdown: local.markdown,
+          },
+        },
+      };
+      updateRecoveryCopy(next);
+      await retainDraftBeforeSave(writeDraftRef.current(local.markdown));
+      const { post } = await sendPendingNoteSave<PostDetail>(next.pending);
+      if (
+        post.frontmatter.published !== false ||
+        post.id === draftPageRef.current ||
+        !recoveryMetadataMatches(
+          next.pending.input.frontmatter,
+          post.frontmatter
+        )
+      )
+        throw new Error(
+          '副本的屬性、私人狀態或識別碼不符，未確認另存；原內容仍保留，請檢查檔案。'
+        );
+      updateRecoveryCopy({
+        ...next,
+        confirmed: {
+          id: post.id,
+          path: post.path,
+          revision: post.revision,
+          title: String(post.frontmatter.title),
+        },
+      });
+      await writeDraftRef.current(latestMarkdownRef.current());
+      setRecoveryNotice(
+        '已確認另存送出時的內容為私人筆記。原筆記與目前編輯器的後續修改仍保留。'
+      );
+      setSaveError((message) =>
+        message.startsWith('私人另存尚未確認')
+          ? '私人復原筆記已確認；原筆記仍待比較與處理。'
+          : message
+      );
+      void loadPosts().catch(() => {});
+    } catch (error) {
+      if (error instanceof NoteSaveError && error.status === -1)
+        setLocalDraft('failed');
+      setRecoveryNotice(
+        `另存尚未完成確認：${errorText(error)} 原請求與目前內容仍保留，可重試同一筆另存。`
+      );
+      void writeDraftRef.current(latestMarkdownRef.current());
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
+  const openRecoveredCopy = async () => {
+    const record = recoveryCopyRef.current;
+    if (!isNoteRecoveryCopy(record) || !record.confirmed) return;
+    try {
+      const { post } = await fetchJson<{ post: PostDetail }>(
+        `/api/workspace/page?id=${encodeURIComponent(record.confirmed.id)}`
+      );
+      await selectPost(post.path);
+    } catch (error) {
+      setRecoveryNotice(`無法開啟復原筆記：${errorText(error)}`);
+    }
+  };
 
   const readConflictVersion = async () => {
     if (savingRef.current || uploadingRef.current) return;
@@ -2162,6 +2311,8 @@ export function CmsApp() {
     pendingNoteSaveRef.current = undefined;
     restoredDraftsRef.current = [];
     sessionStorage.removeItem('cms-recovery');
+    updateRecoveryCopy(undefined);
+    setRecoveryNotice('');
     baseSnapshotRef.current = undefined;
     selectionRequestRef.current++;
     activeRef.current = false;
@@ -2279,6 +2430,8 @@ export function CmsApp() {
     editorDocumentRef.current++;
     revisionRef.current = undefined;
     draftPageRef.current = `new:${uniqueId()}`;
+    updateRecoveryCopy(undefined);
+    setRecoveryNotice('');
     savedFormRef.current = null;
     baseSnapshotRef.current = undefined;
     setDraftOffer(null);
@@ -2378,26 +2531,7 @@ export function CmsApp() {
       };
       pendingNoteSaveRef.current = pending;
       // Persist the UUID and original request before the server can commit it.
-      let draftTimeout: ReturnType<typeof setTimeout> | undefined;
-      try {
-        await Promise.race([
-          writeDraft(),
-          new Promise<never>((_, reject) => {
-            draftTimeout = setTimeout(
-              () =>
-                reject(
-                  new NoteSaveError(
-                    '本機草稿保存逾時，這次尚未送出；請先複製目前內容備份。',
-                    -1
-                  )
-                ),
-              5000
-            );
-          }),
-        ]);
-      } finally {
-        clearTimeout(draftTimeout);
-      }
+      await retainDraftBeforeSave(writeDraft());
       const payload = await sendPendingNoteSave<PostDetail>(pending);
       const oldKey = draftKey(pageId, draftSessionId);
       revisionRef.current = payload.post.revision;
@@ -2455,6 +2589,7 @@ export function CmsApp() {
       for (const draft of await drafts.list()) {
         const receipt = draft.pendingSave;
         if (
+          !hasUnconfirmedRecoveryCopy(draft.recoveryCopy) &&
           (draft.page === pending.page ||
             (isPendingNoteSave(receipt) &&
               receipt.requestId === pending.requestId)) &&
@@ -2562,6 +2697,9 @@ export function CmsApp() {
       ...(pendingNoteSaveRef.current !== undefined
         ? { pendingSave: structuredClone(pendingNoteSaveRef.current) }
         : {}),
+      ...(recoveryCopyRef.current !== undefined
+        ? { recoveryCopy: structuredClone(recoveryCopyRef.current) }
+        : {}),
       markdown: current.markdown,
       form: current.form as unknown as Record<string, unknown>,
       updatedAt: new Date().toISOString(),
@@ -2650,6 +2788,16 @@ export function CmsApp() {
   };
   const applyDraft = (draft: NoteDraft, asked: boolean) => {
     setDraftOffer(null);
+    updateRecoveryCopy(draft.recoveryCopy);
+    setRecoveryNotice(
+      hasUnconfirmedRecoveryCopy(draft.recoveryCopy)
+        ? isNoteRecoveryCopy(draft.recoveryCopy)
+          ? '有一筆私人另存尚未確認，可在版本比較中重試同一筆另存。'
+          : '復原紀錄格式不相容，不能猜測重送；目前內容仍保留，請先複製備份。'
+        : ''
+    );
+    if (hasUnconfirmedRecoveryCopy(draft.recoveryCopy))
+      setSaveError('私人另存尚未確認；請開啟版本比較重試，原內容仍保留。');
     baseSnapshotRef.current = draft.base;
     if (
       isNoteConflictSnapshot(draft.base) &&
@@ -5759,11 +5907,16 @@ export function CmsApp() {
             <DocumentOutline
               open={outlineOpen}
               suppressed={
-                annotationController.open || aiOpen || Boolean(conflictReview)
+                annotationController.open ||
+                aiOpen ||
+                Boolean(conflictReview) ||
+                (!outlineOpen && (Boolean(saveError) || conflict))
               }
               onOpenChange={(open) => {
                 setOutlineOpen(open);
                 if (open) {
+                  conflictReviewRequestRef.current++;
+                  setConflictReview(null);
                   annotationController.close();
                   setAiOpen(false);
                 }
@@ -6540,19 +6693,7 @@ export function CmsApp() {
                 baseSnapshotRef.current.revision === revisionRef.current
                   ? baseSnapshotRef.current
                   : undefined;
-              const local: NoteConflictSnapshot = {
-                revision: revisionRef.current ?? '',
-                markdown,
-                frontmatter: projectConflictFrontmatter(
-                  base?.frontmatter ?? selectedPost?.frontmatter ?? {},
-                  changedFrontmatter(
-                    buildFrontmatter(form),
-                    savedFormRef.current
-                      ? buildFrontmatter(savedFormRef.current)
-                      : null
-                  )
-                ),
-              };
+              const local = localConflictSnapshot();
               return (
                 <NoteConflictReview
                   base={base}
@@ -6568,6 +6709,41 @@ export function CmsApp() {
                     conflictReviewRequestRef.current++;
                     setConflictReview(null);
                   }}
+                  actions={
+                    <section aria-label="私人復原筆記">
+                      {isNoteRecoveryCopy(recoveryCopy) &&
+                      recoveryCopy.confirmed ? (
+                        <>
+                          <p>
+                            已另存：{recoveryCopy.confirmed.title}
+                            。原筆記的衝突尚未解決。
+                          </p>
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => void openRecoveredCopy()}
+                          >
+                            開啟私人復原筆記
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={
+                            saving ||
+                            (recoveryCopy !== undefined &&
+                              !isNoteRecoveryCopy(recoveryCopy))
+                          }
+                          onClick={() => void recoverLocalCopy()}
+                        >
+                          {recoveryCopy === undefined
+                            ? '另存本地內容為私人筆記'
+                            : '重試另存私人筆記'}
+                        </button>
+                      )}
+                      {recoveryNotice && <p role="status">{recoveryNotice}</p>}
+                    </section>
+                  }
                 />
               );
             })()}

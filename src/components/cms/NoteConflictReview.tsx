@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
 import {
   type ConflictChange,
   type ConflictValue,
@@ -31,6 +31,7 @@ export function NoteConflictReview({
   path,
   onRefresh,
   onClose,
+  actions,
 }: {
   base?: NoteConflictSnapshot;
   local: NoteConflictSnapshot;
@@ -40,6 +41,7 @@ export function NoteConflictReview({
   path?: string;
   onRefresh: () => void;
   onClose: () => void;
+  actions?: ReactNode;
 }) {
   const heading = useId();
   const result = remote && compareNoteConflict(base, local, remote);
@@ -64,6 +66,7 @@ export function NoteConflictReview({
       <p>
         目前內容仍保留在編輯器。比較不會儲存或發布；磁碟欄顯示讀取當下的版本。
       </p>
+      {actions}
       {!base && (
         <p role="status">
           這份草稿沒有可用的原始基準，無法判定哪一方修改；仍可對照本地與磁碟內容。

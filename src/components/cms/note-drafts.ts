@@ -1,3 +1,5 @@
+import { hasUnconfirmedRecoveryCopy } from './note-recovery';
+
 /**
  * Unsaved note drafts kept on this device until the server confirms a save.
  * One record per page per tab session, so two tabs never overwrite each other.
@@ -20,6 +22,8 @@ export type NoteDraft = {
   restoredFrom?: { key: string; version: string }[];
   /** Original immutable request awaiting acknowledgement, possibly from a future version. */
   pendingSave?: unknown;
+  /** Independent private-copy request; never replaces the original save receipt. */
+  recoveryCopy?: unknown;
 };
 
 export type DraftStore = {
@@ -73,14 +77,18 @@ export function decideDraft(
     .filter(
       (draft) =>
         draft.page === page.id &&
-        (draft.pendingSave !== undefined || !sameContent(draft, page))
+        (draft.pendingSave !== undefined ||
+          hasUnconfirmedRecoveryCopy(draft.recoveryCopy) ||
+          !sameContent(draft, page))
     )
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   if (!relevant.length) return { action: 'none' };
   const own = relevant.find((draft) => draft.session === session);
   if (
     own &&
-    (own.pendingSave !== undefined || own.baseRevision === page.revision)
+    (own.pendingSave !== undefined ||
+      hasUnconfirmedRecoveryCopy(own.recoveryCopy) ||
+      own.baseRevision === page.revision)
   )
     return { action: 'restore', draft: own };
   const draft = own ?? relevant[0];
@@ -101,6 +109,7 @@ export function obsoleteDrafts(
     (draft) =>
       draft.page === page.id &&
       draft.pendingSave === undefined &&
+      !hasUnconfirmedRecoveryCopy(draft.recoveryCopy) &&
       sameContent(draft, page)
   );
 }

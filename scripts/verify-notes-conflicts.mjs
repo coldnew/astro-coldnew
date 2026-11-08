@@ -94,7 +94,11 @@ try {
           workspaceId: 'personal',
           description: 'Original description',
           custom: { keep: ['中文', 'English'] },
+          customNull: null,
+          customEmpty: '',
+          alias: ['/original-public-alias/'],
         },
+        preserveEmptyFields: ['customNull', 'customEmpty'],
         markdown: baseBody,
       })
     ).post;
@@ -137,6 +141,20 @@ try {
       })
     ).post;
     await page.locator('.cms-save-status[data-state="conflict"]').waitFor();
+    assert.equal(
+      await page
+        .getByRole('navigation', { name: '文件目錄', exact: true })
+        .count(),
+      0
+    );
+    await page.getByRole('button', { name: '文件目錄', exact: true }).click();
+    await page
+      .getByRole('navigation', { name: '文件目錄', exact: true })
+      .waitFor();
+    await page.keyboard.press('Escape');
+    await page
+      .getByRole('navigation', { name: '文件目錄', exact: true })
+      .waitFor({ state: 'detached' });
     let writes = 0;
     page.on('request', (request) => {
       if (request.method() === 'POST') writes++;
@@ -276,11 +294,146 @@ try {
       (await api(`page?id=${original.id}`)).post.frontmatter.custom,
       original.frontmatter.custom
     );
+
+    // A private local copy has a separate immutable receipt, including across reload.
+    await page.unroute('**/api/workspace/page?id=*');
+    await page.goto(
+      `${origin}/app?workspace=personal&path=${encodeURIComponent(remote.path)}`
+    );
+    await page.getByRole('button', { name: '還原草稿', exact: true }).click();
+    await page.locator('.cms-save-status[data-state="conflict"]').waitFor();
+    if (!(await source.isVisible()))
+      await page
+        .getByRole('button', { name: 'MDX 原始碼', exact: true })
+        .click();
+    await page.getByRole('button', { name: '比較版本', exact: true }).click();
+    await review
+      .getByRole('region', { name: '磁碟版本正文', exact: true })
+      .getByText('Second remote version.', { exact: false })
+      .waitFor();
+    const copies = [];
+    let loseCopyAcknowledgement = true;
+    const copySave = async (route) => {
+      copies.push(route.request().postDataJSON());
+      if (loseCopyAcknowledgement) {
+        loseCopyAcknowledgement = false;
+        await route.fetch();
+        await route.abort('failed');
+      } else await route.continue();
+    };
+    await page.route('**/api/workspace/save', copySave);
+    await review
+      .getByRole('button', { name: '另存本地內容為私人筆記', exact: true })
+      .click();
+    await review.getByText('另存尚未完成確認', { exact: false }).waitFor();
+    const findCopies = async () =>
+      (await api('pages')).posts.filter(
+        (post) => post.title === copies[0].frontmatter.title
+      );
+    const firstCopies = await findCopies();
+    assert.equal(firstCopies.length, 1);
+    const recovered = (await api(`page?id=${firstCopies[0].id}`)).post;
+    assert.equal(recovered.markdown, localBody);
+    assert.equal(recovered.frontmatter.published, false);
+    assert.equal(recovered.frontmatter.alias, undefined);
+    assert.equal(recovered.frontmatter.parentId, undefined);
+    assert.equal(recovered.frontmatter.customNull, null);
+    assert.equal(recovered.frontmatter.customEmpty, '');
+    assert.deepEqual(recovered.frontmatter.custom, original.frontmatter.custom);
+    await source.fill(`${localBody}\nNewer words after copy sent.\n`);
+    const draftRecords = () =>
+      page.evaluate(async () => {
+        const db = await new Promise((resolve) => {
+          const request = indexedDB.open('notes-drafts', 1);
+          request.onsuccess = () => resolve(request.result);
+        });
+        const drafts = await new Promise((resolve) => {
+          const request = db
+            .transaction('drafts')
+            .objectStore('drafts')
+            .getAll();
+          request.onsuccess = () => resolve(request.result);
+        });
+        db.close();
+        return drafts;
+      });
+    for (let attempt = 0; ; attempt++) {
+      if (
+        (await draftRecords()).some(
+          (draft) =>
+            draft.recoveryCopy?.pending &&
+            draft.markdown.includes('Newer words after copy sent.')
+        )
+      )
+        break;
+      if (attempt > 80)
+        throw new Error('Newer recovery draft was not persisted');
+      await delay(50);
+    }
+    assert(
+      (
+        await review
+          .getByRole('region', { name: '本地內容正文', exact: true })
+          .textContent()
+      ).includes('Newer words after copy sent.'),
+      'the current review must contain the latest source edit before reload'
+    );
+    await page.reload();
+    await page.getByRole('button', { name: '比較版本', exact: true }).waitFor();
+    await page.getByRole('button', { name: '比較版本', exact: true }).click();
+    assert(
+      (
+        await review
+          .getByRole('region', { name: '本地內容正文', exact: true })
+          .textContent()
+      ).includes('Newer words after copy sent.'),
+      'newer text must already be restored before retrying the copy'
+    );
+    await review
+      .getByRole('button', { name: '重試另存私人筆記', exact: true })
+      .click();
+    await review
+      .getByRole('button', { name: '開啟私人復原筆記', exact: true })
+      .waitFor();
+    assert.equal(copies.length, 2);
+    assert.deepEqual(copies[1], copies[0]);
+    assert.equal((await findCopies()).length, 1);
+    assert(
+      (
+        await review
+          .getByRole('region', { name: '本地內容正文', exact: true })
+          .textContent()
+      ).includes('Newer words after copy sent.')
+    );
+    assert.equal(
+      (await api(`page?id=${original.id}`)).post.revision,
+      remote.revision
+    );
+    assert.equal(
+      (await api(`page?id=${recovered.id}`)).post.markdown,
+      localBody
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth + 1
+      ),
+      false
+    );
+    await review
+      .getByRole('button', { name: '開啟私人復原筆記', exact: true })
+      .click();
+    await page.waitForFunction(
+      (title) =>
+        document.querySelector('[aria-label="筆記標題"]')?.value === title,
+      recovered.frontmatter.title
+    );
+    await page.unroute('**/api/workspace/save', copySave);
     assert.deepEqual(errors, []);
     await browser.close();
     browser = undefined;
     console.log(
-      `${engine.name()}: three-way raw MDX and metadata, renamed identity, duplicate/missing errors, mobile layout, stale read isolation and zero writes passed.`
+      `${engine.name()}: read-only comparison, renamed/duplicate/missing identity, mobile, stale reads and reload-safe private recovery copies with newer edits preserved passed.`
     );
   }
 } catch (error) {

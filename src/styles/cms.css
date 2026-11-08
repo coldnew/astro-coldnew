@@ -1764,7 +1764,7 @@ p.notes-ai-connection[data-tone=error] { border-left-color: var(--cms-c-d44c47);
 .cms-outline-nav p { color: var(--cms-text-faint); font-size: 12px; line-height: 1.7; padding: 0 8px; }
 .cms-editor [data-element-type^='heading-'] { scroll-margin-top: 76px; }
 @media (min-width: 1100px) {
- .cms-outline-toggle { display: none; }
+ .cms-outline-toggle { display: grid; }
  .cms-outline-nav { display: block; top: 84px; width: 140px; border: 0; border-left: 1px solid var(--cms-c-eeede9); border-radius: 0; box-shadow: none; padding: 0 0 0 8px; }
  .cms-outline-nav header button { display: none; }
 }
