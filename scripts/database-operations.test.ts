@@ -333,3 +333,90 @@ test('an unfinished temporary receipt is preserved while committed receipts rema
   await expect(tracker.pending(f.database.id)).rejects.toThrow();
   expect(await readFile(receipt, 'utf8')).toBe('{corrupt');
 });
+
+test('large interrupted journals remain inspectable with a low file descriptor limit', async () => {
+  const f = await setup();
+  const id = crypto.randomUUID();
+  const receipts = path.join(f.directory, id);
+  await mkdir(receipts, { recursive: true });
+  const reference = (page: typeof f.first) => ({
+    id: page.id,
+    path: page.path,
+    revision: page.revision,
+    workspaceId: page.workspaceId,
+  });
+  await writeFile(
+    path.join(f.directory, `${id}.json`),
+    JSON.stringify({
+      version: 1,
+      id,
+      databaseId: f.database.id,
+      label: 'Interrupted bulk import',
+      state: 'pending',
+      startedAt: new Date().toISOString(),
+      scope: [f.database, f.first, f.second].map(reference),
+      steps: [],
+    })
+  );
+  for (let offset = 0; offset < 768; offset += 32)
+    await Promise.all(
+      Array.from({ length: 32 }, (_, index) => {
+        const number = offset + index + 1;
+        return writeFile(
+          path.join(receipts, `${number}.json`),
+          JSON.stringify({
+            ...reference(f.first),
+            expectedRevision: f.first.revision,
+            confirmed: false,
+          })
+        );
+      })
+    );
+  await writeFile(
+    path.join(receipts, 'confirmed.json'),
+    JSON.stringify({ count: 400 })
+  );
+  const resultFile = path.join(f.root, 'result.json');
+  const script = path.join(f.root, 'reader.mjs');
+  await writeFile(
+    script,
+    `
+    import { writeFile } from 'node:fs/promises';
+    import { createDatabaseOperations } from ${JSON.stringify(new URL('./database-operations.mjs', import.meta.url).href)};
+    const tracker = createDatabaseOperations({ directory: ${JSON.stringify(f.directory)}, store: { list: async () => ${JSON.stringify(await f.store.list())} } });
+    const results = await Promise.all(Array.from({ length: 8 }, () => tracker.pending(${JSON.stringify(f.database.id)})));
+    if (results.some(result => JSON.stringify(result) !== JSON.stringify(results[0]))) throw new Error('Concurrent reports differ');
+    await writeFile(${JSON.stringify(resultFile)}, JSON.stringify(results[0]));
+  `
+  );
+  const before = await f.store.list();
+  const child = spawn(
+    'rtk',
+    [
+      'proxy',
+      'bash',
+      '-c',
+      'ulimit -n 128; exec rtk proxy "$1" "$2"',
+      'database-reader',
+      process.execPath,
+      script,
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] }
+  );
+  let stderr = '';
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk;
+  });
+  child.stdout.resume();
+  const code = await new Promise((resolve) => child.once('exit', resolve));
+  expect(code, stderr).toBe(0);
+  const [report] = JSON.parse(await readFile(resultFile, 'utf8'));
+  expect(report).toMatchObject({ id, confirmed: 400, prepared: 768 });
+  expect(report.targets).toContainEqual(
+    expect.objectContaining({ id: f.first.id, status: 'written' })
+  );
+  expect(report.targets).toContainEqual(
+    expect.objectContaining({ id: f.second.id, status: 'unchanged' })
+  );
+  expect(await f.store.list()).toEqual(before);
+}, 20000);

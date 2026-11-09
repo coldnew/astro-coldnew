@@ -9,6 +9,39 @@ import { withWriterLock } from './writer-lock.mjs';
 const queues = new Map();
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const REVISION = /^[0-9a-f]{64}$/;
+const MAX_READS = 16;
+const readWaiters = [];
+let activeReads = 0;
+// Linked database views and separate tabs can request recovery concurrently.
+// Bound JSON handles across all readers, rather than only within one request.
+async function readJson(file) {
+  if (activeReads >= MAX_READS)
+    await new Promise((resolve) => readWaiters.push(resolve));
+  else activeReads++;
+  try {
+    return JSON.parse(await readFile(file, 'utf8'));
+  } finally {
+    const next = readWaiters.shift();
+    if (next) next();
+    else activeReads--;
+  }
+}
+// A pending CSV import can have thousands of receipts. Keep open files bounded
+// on Node versions whose readFile implementation opens each file separately.
+async function readInBatches(items, read) {
+  const values = [];
+  for (let offset = 0; offset < items.length; offset += MAX_READS) {
+    const batch = await Promise.allSettled(
+      items
+        .slice(offset, offset + MAX_READS)
+        .map((item, index) => read(item, offset + index))
+    );
+    const failure = batch.find((result) => result.status === 'rejected');
+    if (failure) throw failure.reason;
+    values.push(...batch.map((result) => result.value));
+  }
+  return values;
+}
 const reference = (page) => ({
   id: page.id,
   path: page.path,
@@ -41,7 +74,7 @@ export function createDatabaseOperations({
         '資料庫操作紀錄不是獨立的一般檔案，請先保留來源並檢查',
         409
       );
-    const record = JSON.parse(await readFile(file, 'utf8'));
+    const record = await readJson(file);
     if (
       record.version !== 1 ||
       record.id !== id ||
@@ -82,7 +115,7 @@ export function createDatabaseOperations({
           const info = await lstat(file);
           if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1)
             throw new ContentError('資料庫確認收據不是獨立的一般檔案', 409);
-          confirmed = JSON.parse(await readFile(file, 'utf8')).count;
+          confirmed = (await readJson(file)).count;
           if (!Number.isSafeInteger(confirmed) || confirmed < 0)
             throw new ContentError('資料庫確認收據格式損壞', 409);
         } catch (error) {
@@ -96,29 +129,29 @@ export function createDatabaseOperations({
         if (error.code !== 'ENOENT') throw error;
         names = [];
       }
-      record.steps = await Promise.all(
+      record.steps = await readInBatches(
         names
           .filter((name) => name !== 'confirmed.json')
-          .sort((a, b) => Number(a.split('.')[0]) - Number(b.split('.')[0]))
-          .map(async (name, index) => {
-            if (name !== `${index + 1}.json`)
-              throw new ContentError('無法辨識的資料庫寫入收據', 409);
-            const file = path.join(directory, id, name);
-            const info = await lstat(file);
-            if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1)
-              throw new ContentError('資料庫寫入收據不是獨立的一般檔案', 409);
-            const step = JSON.parse(await readFile(file, 'utf8'));
-            if (
-              !step ||
-              typeof step.id !== 'string' ||
-              typeof step.path !== 'string' ||
-              typeof step.workspaceId !== 'string' ||
-              !REVISION.test(step.expectedRevision) ||
-              (step.revision !== null && !REVISION.test(step.revision))
-            )
-              throw new ContentError('資料庫寫入收據格式損壞', 409);
-            return step;
-          })
+          .sort((a, b) => Number(a.split('.')[0]) - Number(b.split('.')[0])),
+        async (name, index) => {
+          if (name !== `${index + 1}.json`)
+            throw new ContentError('無法辨識的資料庫寫入收據', 409);
+          const file = path.join(directory, id, name);
+          const info = await lstat(file);
+          if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1)
+            throw new ContentError('資料庫寫入收據不是獨立的一般檔案', 409);
+          const step = await readJson(file);
+          if (
+            !step ||
+            typeof step.id !== 'string' ||
+            typeof step.path !== 'string' ||
+            typeof step.workspaceId !== 'string' ||
+            !REVISION.test(step.expectedRevision) ||
+            (step.revision !== null && !REVISION.test(step.revision))
+          )
+            throw new ContentError('資料庫寫入收據格式損壞', 409);
+          return step;
+        }
       );
       if (confirmed > record.steps.length)
         throw new ContentError('資料庫確認收據缺少對應來源版本', 409);
@@ -136,18 +169,17 @@ export function createDatabaseOperations({
       if (error.code === 'ENOENT') return [];
       throw error;
     }
-    return Promise.all(
-      names
-        .filter((name) => name.endsWith('.json'))
-        .map(async (name) => {
-          if (!UUID.test(name.slice(0, -5)))
-            throw new ContentError(
-              '發現無法辨識的資料庫操作紀錄，請先保留並檢查',
-              409
-            );
-          return read(name.slice(0, -5));
-        })
-    );
+    const result = [];
+    // Do not multiply the per-record file limit across pending operations.
+    for (const name of names.filter((name) => name.endsWith('.json'))) {
+      if (!UUID.test(name.slice(0, -5)))
+        throw new ContentError(
+          '發現無法辨識的資料庫操作紀錄，請先保留並檢查',
+          409
+        );
+      result.push(await read(name.slice(0, -5)));
+    }
+    return result;
   }
   async function pending(databaseId) {
     const unresolved = (await records()).filter(
@@ -158,6 +190,11 @@ export function createDatabaseOperations({
     );
     if (!unresolved.length) return [];
     const pages = await store.list();
+    const currentPages = new Map();
+    for (const page of pages) {
+      const key = JSON.stringify([page.workspaceId, page.id]);
+      if (!currentPages.has(key)) currentPages.set(key, page);
+    }
     return unresolved.map((record) => {
       const targets = new Map(record.scope.map((item) => [item.id, item]));
       for (const step of record.steps) targets.set(step.id, step);
@@ -168,9 +205,8 @@ export function createDatabaseOperations({
         confirmed: record.steps.filter((step) => step.confirmed).length,
         prepared: record.steps.length,
         targets: [...targets.values()].map((target) => {
-          const current = pages.find(
-            (page) =>
-              page.id === target.id && page.workspaceId === target.workspaceId
+          const current = currentPages.get(
+            JSON.stringify([target.workspaceId, target.id])
           );
           const status = !current
             ? 'missing'

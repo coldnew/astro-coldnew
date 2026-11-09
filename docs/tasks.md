@@ -1606,3 +1606,12 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 後續更新失敗保留上次成功清單並明示這是舊結果。提供明確且唯讀的「重新讀取筆記清單」，沿原初始化流程恢復深層連結；不自動重送寫入或重建來源。
 - 新增 `rtk npm run verify:catalog` 並接入 verify:notes，隔離 Chromium／Firefox 於 390px 攔截首次 pages 讀取／workspace registry 讀取、延遲回應與後續檔案更新失敗，驗證讀取中／失敗不誤報為空、舊清單保留、無計時器盲目重試、明確重新讀取後開啟原深層連結、實際空工作區，以及整個恢復流程沒有 browser POST 等寫入。私人未知 MDX 與自訂欄位不變，僅測試刻意改動的合成來源更新。
 - notes build、Astro check 0 errors／0 warnings（18 hints）與修改檔 Biome 通過；workspace-paths Chromium／Firefox 的改名／移轉／附件／舊網址／RWD，以及 save-state 雙瀏覽器的確認版本、回應遺失、逾時、草稿保留與明確重試回歸通過。SYS04／SYS05 仍保留最後的跨操作驗收核對，不以首頁錯誤呈現修正取代恢復驗證。未操作真人來源、公開版本或部署。
+
+
+### SYS04／SYS05 大量收據讀取與未完成操作備份（2026-11-10）
+
+- 在實際 Node 24 子程序將檔案描述符上限設為 128，768 筆 pending 收據可重現 `EMFILE`：原本巢狀 `Promise.all` 令核對入口失效。現在操作清單逐份處理、逐次收據每批最多 16 筆；同批讀取全部 settled 才報錯，不繼續派送後續批次。另以 8 次並行請求重現僅限制單次讀取仍會超限，加入同程序共用的 16 個 JSON 讀取名額，名額在成功／失敗時都釋放。來源比對使用 ID／workspace 查表，避免大量來源逐次線性搜尋。
+- 新增低上限子程序回歸，8 次並行請求皆確認 400 次已確認／768 次已準備及來源狀態完整、來源未變。八項資料庫收據測試於 Node 24 全數通過；它與完整備份測試合計 19 項通過。
+- 備份新增真實資料庫操作往返：欄位改名第一列已寫、第二列收據已落盤但來源寫入失敗，完整備份保留操作清單、`1.json`／`2.json`／`confirmed.json`，排除 coordinator DB。空目錄還原後 pending 報告逐項相同、未知 MDX／自訂 metadata／ID／revision 與來源清冊一致；重新讀取不改寫，停止追蹤只動還原目錄紀錄，原工作區仍 pending。
+- 完整 689 tests／127 files 通過；原離線 CLI create／verify／restore／verify-restored 演練及 Chromium／Firefox 舊路徑／穩定連結／附件／固定公開快照／390px 讀取皆通過，歷史／垃圾桶／聊天／收據／公開與撤下狀態及衍生財務 SQLite 重建維持一致。資料庫刪除的真實磁碟失敗／重啟待核對／明確重試雙瀏覽器回歸通過。Astro check 0 errors／0 warnings（18 hints）；此批沒有前端變更，沿用上一批已驗證的 notes build。修改檔 Biome 與 diff whitespace 檢查通過。
+- 最後稽核找到具體未完成項目：`workspace-api.mjs` 的 `followRename` 在主頁改名後逐頁改寫舊標題連結文字，只有各頁 revision／checkpoint，沒有持久化原始範圍與重啟進度；非 409 錯誤會在主頁已寫入後拋出，而 reliable-save 重送可僅依主頁 revision 確認，未處理的連結更新不會再執行。穩定 `page:ID` 目的地仍有效，但連帶顯示文字的部分完成未被追蹤。這是 SYS04 需接續處理的實際缺口，SYS04／SYS05 保持未勾選，不把目前綠燈替代這項驗收。未操作真人來源、公開清單或部署。

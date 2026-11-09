@@ -17,6 +17,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { afterEach, expect, test } from 'vitest';
 import { createChatStore } from './chat-store.mjs';
 import { createContentStore } from './content-store.mjs';
+import { createDatabases } from './databases.mjs';
 import { createFinanceStore } from './finance-store.mjs';
 import { createNoteHistory } from './note-history.mjs';
 import { createPublicationStore } from './publication-store.mjs';
@@ -544,3 +545,111 @@ for (const action of ['create', 'restore']) {
     }
   }, 15000);
 }
+
+test('backup and blank restore preserve an interrupted database operation and its exact reconciliation results', async () => {
+  const f = await setup();
+  await put(
+    f.workspace,
+    'pages/.layout.json',
+    JSON.stringify({ version: 1, layout: 'workspace-title' })
+  );
+  const store = createContentStore(path.join(f.workspace, 'pages'));
+  const directory = path.join(f.workspace, 'operations/databases');
+  const db = createDatabases({
+    store,
+    save: (payload: Record<string, unknown>) => store.save(payload),
+  });
+  const database = await db.create({
+    title: 'Database',
+    workspaceId: 'personal',
+  });
+  const first = await db.addRow(database.id, {
+    title: 'First',
+    values: { 狀態: '進行中' },
+  });
+  const second = await db.addRow(database.id, {
+    title: 'Second',
+    values: { 狀態: '完成' },
+  });
+  await store.save({
+    path: first.path,
+    revision: first.revision,
+    markdown: '<Unknown value={items.map(x => x)} />\n\n中文🙂',
+    frontmatter: { custom: { keep: null } },
+  });
+  const interrupted = createDatabases({
+    store,
+    operationsDirectory: directory,
+    save: (payload: {
+      prepareWrite?: (confirmation: { id: string }) => Promise<void>;
+    }) =>
+      store.save({
+        ...payload,
+        prepareWrite: async (confirmation: { id: string }) => {
+          await payload.prepareWrite?.(confirmation);
+          if (confirmation.id === second.id)
+            throw new Error('Fixture disk write failure after receipt');
+        },
+      }),
+  });
+  await expect(
+    interrupted.changeSchema(database.id, {
+      type: 'rename',
+      from: '狀態',
+      to: '進度',
+    })
+  ).rejects.toMatchObject({ code: 'DATABASE_SCHEMA_PARTIAL' });
+  const beforeReport = (await interrupted.get(database.id)).recovery;
+  expect(beforeReport).toHaveLength(1);
+  expect(beforeReport[0]).toMatchObject({ confirmed: 1, prepared: 2 });
+  expect(beforeReport[0].targets).toContainEqual(
+    expect.objectContaining({ id: first.id, status: 'written' })
+  );
+  expect(beforeReport[0].targets).toContainEqual(
+    expect.objectContaining({ id: second.id, status: 'unchanged' })
+  );
+  const originalSources = await store.list();
+  const originalInventory = await inventoryWorkspace({
+    workspace: f.workspace,
+    publications: f.publications,
+  });
+  const result = await f.create();
+  const verified = await verifyWorkspaceBackup(f.backup);
+  const operationId = beforeReport[0].id;
+  const included = verified.manifest.files.map(
+    (file: { path: string }) => file.path
+  );
+  for (const suffix of [
+    `${operationId}.json`,
+    `${operationId}/1.json`,
+    `${operationId}/2.json`,
+    `${operationId}/confirmed.json`,
+  ])
+    expect(included).toContain(`workspace/operations/databases/${suffix}`);
+  expect(included.some((file: string) => file.includes('writer.sqlite'))).toBe(
+    false
+  );
+  expect(result).toBeTruthy();
+  const restored = await f.restore();
+  expect(
+    (await verifyRestoredWorkspace({ backup: f.backup, destination: f.output }))
+      .verified
+  ).toBe(true);
+  const restoredStore = createContentStore(
+    path.join(restored.workspace, 'pages')
+  );
+  const restoredDb = createDatabases({
+    store: restoredStore,
+    save: (payload: Record<string, unknown>) => restoredStore.save(payload),
+    operationsDirectory: path.join(restored.workspace, 'operations/databases'),
+  });
+  expect((await restoredDb.get(database.id)).recovery).toEqual(beforeReport);
+  expect(await restoredStore.list()).toEqual(originalSources);
+  expect(await inventoryWorkspace(restored)).toEqual(originalInventory);
+  // An explicit review is possible after the coordinator DB was excluded and rebuilt.
+  await restoredDb.reviewOperation(database.id, operationId);
+  expect((await restoredDb.get(database.id)).recovery).toEqual([]);
+  expect(await restoredStore.list()).toEqual(originalSources);
+  expect(await store.list()).toEqual(originalSources);
+  expect((await interrupted.get(database.id)).recovery).toEqual(beforeReport);
+});
