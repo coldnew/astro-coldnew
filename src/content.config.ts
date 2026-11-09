@@ -50,6 +50,7 @@ const blog = defineCollection({
         draft: frontmatterBoolean.optional(),
         excerpt: z.string().optional(),
         aiSummary: z.string().optional(),
+        notByAi: z.literal(true).optional(),
         publicAnnotations: z
           .array(
             z.object({

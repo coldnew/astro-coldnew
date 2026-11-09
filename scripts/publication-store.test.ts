@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
@@ -13,11 +20,98 @@ import {
   blogSlug,
   createPublicationStore,
   pageLinks,
+  projectMetadata,
   publishedAssetPath,
   rewritePublishedAssets,
 } from './publication-store.mjs';
 
 const roots: string[] = [];
+test('authorship requires an explicit boolean on this page, not a publish override or prior snapshot', () => {
+  for (const value of [undefined, null, false, 'true', 1, { version: 900 }]) {
+    const page = {
+      id: 'authorship',
+      path: 'authorship.mdx',
+      markdown: 'Human or AI is not inferred from the body.',
+      frontmatter: {
+        title: 'Authorship',
+        notByAi: value,
+        aiSummary: 'AI summary',
+      },
+    };
+    expect(
+      projectMetadata(page, { notByAi: true }, { notByAi: true })
+    ).not.toHaveProperty('notByAi');
+  }
+  expect(
+    projectMetadata(
+      {
+        id: 'yes',
+        path: 'yes.mdx',
+        markdown: 'Body',
+        frontmatter: { title: 'Yes', notByAi: true },
+      },
+      { notByAi: false }
+    )
+  ).toHaveProperty('notByAi', true);
+});
+
+test('authorship changes only enter a public snapshot on explicit republish, including removal after rename', async () => {
+  const { notesRoot, publicationsRoot, output, notes, publications } =
+    await setup();
+  let note = await notes.save({
+    path: 'authorship.mdx',
+    frontmatter: { title: 'Authorship', extra: { untouched: true } },
+    markdown: 'Unchanged body.\n\n<Unknown value={items.map(x => x)} />',
+  });
+  const first = await publications.publish(note, { slug: 'stable-authorship' });
+  expect(first.publication.metadata).not.toHaveProperty('notByAi');
+  note = await notes.save({ ...note, frontmatter: { notByAi: true } });
+  expect((await publications.status(note)).changes).toEqual(['metadata']);
+  await exportBlog({ root: publicationsRoot, notesRoot, output });
+  const file = path.join(output, 'blog/stable-authorship.mdx');
+  expect(await readFile(file, 'utf8')).not.toContain('notByAi:');
+  const second = await publications.publish(
+    note,
+    {},
+    first.publication.snapshot
+  );
+  expect(second.publication.metadata.notByAi).toBe(true);
+  await exportBlog({ root: publicationsRoot, notesRoot, output });
+  const confirmed = await readFile(file, 'utf8');
+  expect(confirmed).toContain('notByAi: true');
+  expect(confirmed).not.toContain('untouched');
+  const originalId = note.id;
+  const originalPath = note.path;
+  const originalMarkdown = note.markdown;
+  // save updates an existing path; an external rename must happen on disk
+  // before re-reading the stable ID and revision at its new location.
+  await rename(
+    path.join(notesRoot, originalPath),
+    path.join(notesRoot, 'renamed-authorship.mdx')
+  );
+  note = await notes.read('renamed-authorship.mdx');
+  expect(note.id).toBe(originalId);
+  await expect(notes.read(originalPath)).rejects.toMatchObject({ status: 404 });
+  note = await notes.save({ ...note, frontmatter: { notByAi: null } });
+  expect(note.markdown).toBe(originalMarkdown);
+  expect(note.frontmatter.extra).toEqual({ untouched: true });
+  expect(note.markdown).toContain('<Unknown value={items.map(x => x)} />');
+  expect((await publications.status(note)).changed).toBe(true);
+  await exportBlog({ root: publicationsRoot, notesRoot, output });
+  expect(await readFile(file, 'utf8')).toBe(confirmed);
+  const third = await publications.publish(
+    note,
+    {},
+    second.publication.snapshot
+  );
+  expect(third.publication.url).toBe(first.publication.url);
+  expect(third.publication.metadata).not.toHaveProperty('notByAi');
+  await exportBlog({ root: publicationsRoot, notesRoot, output });
+  expect(await readFile(file, 'utf8')).not.toContain('notByAi:');
+  expect(
+    (await publications.snapshot(second.publication)).metadata.notByAi
+  ).toBe(true);
+});
 test('contextual export validates references without leaking private quote metadata', async () => {
   const { notesRoot, publicationsRoot, output, notes, publications } =
     await setup();

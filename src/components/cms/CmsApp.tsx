@@ -351,6 +351,8 @@ type YooptaSlashState = {
 };
 
 type FormState = {
+  /** Preserve unknown declaration formats until the author explicitly changes them. */
+  notByAi?: unknown;
   annotations?: unknown[];
   aiSummary?: string;
   aiSummarySource?: unknown;
@@ -765,6 +767,7 @@ function getFormState(
     annotations: Array.isArray(data.annotations) ? data.annotations : undefined,
     aiSummary: typeof data.aiSummary === 'string' ? data.aiSummary : undefined,
     aiSummarySource: data.aiSummarySource,
+    notByAi: data.notByAi,
   };
 }
 
@@ -783,6 +786,7 @@ function buildFrontmatter(form: FormState) {
 
   if (form.annotations !== undefined)
     data.annotations = form.annotations.length ? form.annotations : null;
+  if (form.notByAi !== undefined) data.notByAi = form.notByAi;
   if (form.aiSummarySource !== undefined)
     data.aiSummarySource = form.aiSummarySource;
   if (form.aiSummary !== undefined)
@@ -8174,6 +8178,41 @@ export function CmsApp() {
               </fieldset>
             </details>
 
+            <fieldset
+              className="cms-authorship-settings"
+              disabled={Boolean(pageLocked || conflict)}
+              aria-describedby="note-authorship-help"
+            >
+              <legend>寫作宣告</legend>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={form.notByAi === true}
+                  onChange={(event) =>
+                    updateForm('notByAi', event.target.checked || null)
+                  }
+                />
+                本文符合 Not By AI 人工作品規則
+              </label>
+              <p id="note-authorship-help">
+                由作者確認至少 90% 內容由人創作，AI 未決定核心意義或創作方向。
+                儲存只更新私人筆記；重新發布後才更新公開版本的宣告。
+                <a
+                  href="https://notbyai.fyi/not-by-ai-90-rule"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  閱讀 Not By AI 規則
+                </a>
+              </p>
+              {form.notByAi != null && typeof form.notByAi !== 'boolean' && (
+                <p role="status">
+                  此文件使用尚未支援的宣告格式，已保留原值，不視為已確認。
+                  勾選後才會改用目前的宣告格式。
+                </p>
+              )}
+            </fieldset>
+
             <button type="button" onClick={() => openInsights('annotations')}>
               開啟個人批注
             </button>
@@ -8189,6 +8228,7 @@ export function CmsApp() {
                 description={form.description}
                 markdown={markdown}
                 annotations={form.annotations}
+                notByAi={form.notByAi}
                 annotationDisabled={Boolean(
                   form.locked ||
                     conflict ||

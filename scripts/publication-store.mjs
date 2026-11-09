@@ -230,6 +230,9 @@ export function projectMetadata(page, settings = {}, previousMetadata = {}) {
   const summary = page.frontmatter.aiSummary;
   if (typeof summary === 'string' && summary.trim())
     metadata.aiSummary = summary.trim();
+  // Authorship is an explicit per-page assertion, never inherited from an old
+  // snapshot or inferred from the editor, summary, or truthy unknown metadata.
+  if (page.frontmatter.notByAi === true) metadata.notByAi = true;
   metadata.id = page.id;
   metadata.published = true;
   return metadata;

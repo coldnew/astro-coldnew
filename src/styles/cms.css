@@ -2246,6 +2246,12 @@ body:has(.cms-cross-selection-colors) .cms-format-toolbar { display: none; }
 .cms-locked-notice button { border: 1px solid var(--cms-border-strong); border-radius: 5px; padding: 2px 10px; background: var(--cms-bg); color: var(--cms-text); font: inherit; cursor: pointer; }
 .cms-layout-settings { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 6px 16px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--cms-border); border-radius: 6px; }
 .cms-layout-settings legend { padding: 0 4px; color: var(--cms-text-muted); font-size: 12px; }
+.cms-authorship-settings { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--cms-border); border-radius: 6px; min-width: 0; }
+.cms-authorship-settings legend { padding: 0 4px; color: var(--cms-text-muted); font-size: 12px; }
+.cms-authorship-settings label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; cursor: pointer; }
+.cms-authorship-settings input { flex: 0 0 auto; width: 18px; height: 18px; }
+.cms-authorship-settings p { margin: 4px 0; font-size: 12px; line-height: 1.7; color: var(--cms-text-muted); overflow-wrap: anywhere; }
+.cms-authorship-settings a { color: var(--cms-text); text-decoration: underline; text-underline-offset: 3px; }
 .cms-layout-settings label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .cms-font-choice { grid-column: 1 / -1; display: flex; gap: 8px; }
 .cms-font-choice button { display: grid; justify-items: center; gap: 2px; min-width: 64px; padding: 6px 10px; border: 1px solid var(--cms-border); border-radius: 6px; background: transparent; color: var(--cms-text-muted); font: inherit; font-size: 12px; cursor: pointer; }

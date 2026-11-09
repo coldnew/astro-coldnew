@@ -38,6 +38,7 @@ type Props = {
   onReviewSummary?: () => void;
   onChanged: () => Promise<void>;
   annotations?: unknown[];
+  notByAi?: unknown;
   markdown?: string;
   annotationDisabled?: boolean;
   onAnnotationsChange?: (values: unknown[]) => void;
@@ -55,6 +56,7 @@ export function PublicationPanel({
   onPublicationState,
   onChanged,
   annotations = [],
+  notByAi,
   markdown = '',
   annotationDisabled = false,
   onAnnotationsChange,
@@ -205,21 +207,41 @@ export function PublicationPanel({
       <summary>
         Blog 發布{' '}
         <span>
-          {state.publication
-            ? state.changed
-              ? `筆記有未發布變更${
-                  state.changes?.length
-                    ? `（${state.changes.map((change) => CHANGE_LABELS[change]).join('、')}）`
-                    : ''
-                }`
-              : '已有發布版本'
-            : '未匯出'}
+          {!initialized
+            ? '讀取中'
+            : state.publication
+              ? state.changed
+                ? `筆記有未發布變更${
+                    state.changes?.length
+                      ? `（${state.changes.map((change) => CHANGE_LABELS[change]).join('、')}）`
+                      : ''
+                  }`
+                : '已有發布版本'
+              : '未匯出'}
         </span>
       </summary>
       <p>
         日常儲存只更新私人筆記。此處建立選定版本，供下次 Blog
         建置使用；不會直接部署。
       </p>
+      <section aria-label="人工作品宣告版本">
+        <strong>Not By AI 寫作宣告</strong>
+        <p>
+          私人工作版本：{notByAi === true ? '已由作者確認' : '未啟用'}。
+          {blocked && ' 尚有未儲存或待處理的變更。'}
+        </p>
+        <p>
+          目前公開快照：
+          {!initialized
+            ? '讀取中'
+            : state.publication
+              ? state.publication.metadata.notByAi === true
+                ? '含人工作品宣告'
+                : '未啟用宣告'
+              : '尚未發布'}
+          。公開快照只在明確發布時更新，不代表已部署上線。
+        </p>
+      </section>
       <section aria-label="實際對外摘要" className="cms-effective-summary">
         <strong>實際對外摘要</strong>
         <button type="button" onClick={onEditSummary}>
