@@ -1447,3 +1447,9 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 全套單元測試結果為 600 passed／1 failed（119 files）；失敗是本輪開始前已存在的未提交 `publication-store.test.ts` Not By AI 改名案例，以新 path 加舊 revision 呼叫一般 save，被正確拒絕為來源不存在。本次未變動該測試或相關產品功能，不宣稱全套通過。SYS03／121／233 維持未勾選，待最終整體需求與失敗 gate 分別處理；真人來源與公開快照未動、未部署。
 
 - 最終版 Astro check：0 errors／0 warnings（18 hints）。save-state 首輪 Chromium 通過，Firefox 在離線重試 UUID 比對失敗；檢查發現 verifier 以 page ID 取第一筆紀錄，可能取到保留版本，正在以目前 writer key 核對後重跑，尚不列為通過。
+
+### SYS03 最終回歸補驗（2026-11-09）
+
+- save-state 原先以 page ID 取第一份本機紀錄，保留版本存在時可能比對到別的 writer 的舊 UUID。改依目前 session 的完整 key，等待該 writer 的離線正文與 pending request 持久保存；同 UUID 的原斷言保持。跨分頁案例也依相同 key 取得原 writer。修正後 Chromium／Firefox 全流程通過，提交 `7548d45b`。
+- 最終版 conflicts、drafts、tab-ownership 的 Chromium／Firefox 均通過，加上本次 history／live／local-drafts／save-state，已補齊導航、多分頁及讀取競爭回歸。三方內容逐字比較、私人副本單一 UUID、採用遠端零原請求 POST、手動合併 revision／受保護 metadata、未知 MDX 及備份保留由 conflicts verifier 的具體斷言核對。
+- 導航修正已提交 `29187ae8`。全套單元測試的 Not By AI 未提交案例仍失敗，未把該項 gate 寫成通過；SYS03／121／233 最終勾選留待失敗 gate 與整體清單確認，其他待辦不縮減。
