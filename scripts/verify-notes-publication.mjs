@@ -396,6 +396,35 @@ try {
     'Published NoteImage preserves caption and width'
   );
   preview = await startStaticPreview({ root: blogOutput });
+  // The writing policy stays readable and linked without client hydration.
+  const noScript = await browser.newContext({ javaScriptEnabled: false });
+  const policy = await noScript.newPage();
+  for (const width of [1280, 390]) {
+    await policy.setViewportSize({ width, height: 844 });
+    await policy.goto(`${preview.origin}/writing-principles/`);
+    await policy
+      .getByRole('heading', { name: '寫作原則', exact: true })
+      .waitFor();
+    assert.equal(await policy.locator('main img').count(), 0);
+    assert.equal(
+      await policy
+        .getByRole('link', { name: 'Not By AI 90% Rule：完整創作規則' })
+        .getAttribute('href'),
+      'https://notbyai.fyi/not-by-ai-90-rule'
+    );
+    assert(
+      await policy.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1
+      )
+    );
+  }
+  await policy.goto(`${preview.origin}/blog/publication-fixture/`);
+  assert.equal(
+    await policy.locator('footer a[href="/writing-principles/"]').count(),
+    1
+  );
+  assert.equal(await policy.locator('img[src*="not-by-ai"]').count(), 0);
+  await noScript.close();
   const publicPage = await browser.newPage();
   await publicPage.goto(preview.origin);
   const search = await publicPage.evaluate(

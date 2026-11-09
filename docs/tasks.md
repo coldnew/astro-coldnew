@@ -1478,3 +1478,11 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 | 共用驗證 gate | 本次完整 601 tests／119 files，Astro check 0 errors／0 warnings（18 hints），notes build／修改檔 Biome，publication 隔離 Astro／RSS／Pagefind 建置均通過。上述七組 browser verifier 在此連續工作階段的最終版均通過。 |
 
 實體手機、讀屏與實際 BFCache 裝置驗收仍屬既有裝置待辦；模擬 persisted pagehide 的結果未冒稱為實機證據。沒有刪改真人筆記、變更公開選定快照或部署 GitHub。
+
+### NBA03 前置：寫作原則與官方授權核對（2026-11-09）
+
+- 新增靜態 `/writing-principles/` 頁與全站頁尾文字入口，說明逐篇宣告的範圍、AI 輔助與公開版本；未標示不代表 AI 撰寫，作者聲明不等同獨立驗證。不放全站 Writer 標章，也不替歷史文章判定資格。
+- 重新讀取官方 [使用指引](https://notbyai.fyi/help/badge-usage-guidelines)、[授權](https://notbyai.fyi/license)（頁面標示 2026-10-16 更新）與 [90% 規則](https://notbyai.fyi/not-by-ai-90-rule)。官方要求螢幕至少 42px 高、比例縮放、留白與原色；禁止 hotlink，個人非商業可免費使用，商業使用需有效資格。官方首頁可辨識 white／black Writer SVG 原圖位置。
+- 已詢問使用者本站屬個人非商業或商業用途及既有授權，尚待答覆；未代填下載表單、訂閱或接受商業授權，尚未下載／啟用正式標章。此缺少資訊只影響標章部分，不阻止其他待辦進度。
+- 擴充既有 publication verifier：隔離 Astro／RSS／Pagefind 建置後，停用 JS 的 1280／390px 原則頁可讀、官方規則連結正確、無水平溢出；文章頁尾有唯一原則入口且未宣稱全站合格。完整 publication 驗證通過，Astro check 0 errors／0 warnings（18 hints），修改檔 Biome／diff check 通過。
+- NBA03／NBA04 保持未勾選：官方資產仍待用途確認，逐篇文末標章、深淺版本、長文／無 JS／鍵盤與發布快照呈現仍須完成。本次不修改真人來源、公開快照或部署。

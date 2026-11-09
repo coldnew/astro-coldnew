@@ -55,6 +55,8 @@ export function BlogFrame({
         <span aria-hidden="true">·</span>
         <a href="/rss.xml">RSS</a>
         <span aria-hidden="true">·</span>
+        <a href="/writing-principles/">寫作原則</a>
+        <span aria-hidden="true">·</span>
         <span>Powered by Astro</span>
       </footer>
     </div>
