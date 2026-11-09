@@ -2718,3 +2718,6 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 .cms-db-recovery ul { max-height: 280px; overflow-y: auto; padding-inline-start: 20px; }
 .cms-db-recovery button { min-height: 44px; max-width: 100%; border: 1px solid var(--cms-border); border-radius: 4px; padding: 6px 8px; background: var(--cms-bg); color: var(--cms-text); font: inherit; overflow-wrap: anywhere; cursor: pointer; }
 .cms-db-recovery button:disabled { border-color: transparent; cursor: default; }
+
+.cms-catalog-error { margin-bottom: 20px; overflow-wrap: anywhere; }
+.cms-catalog-error button { min-height: 44px; border: 1px solid var(--cms-border); border-radius: 5px; padding: 8px 12px; background: var(--cms-bg); color: var(--cms-text); font: inherit; cursor: pointer; }

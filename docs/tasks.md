@@ -1598,3 +1598,11 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 隔離 production 瀏覽器驗證：Chromium／Firefox 真實唯讀目錄造成第二列寫入失敗，重啟可見 1 次已確認／2 次已準備、逐項來源狀態、390px 不溢出、沒有自動重送；明確完成刪除後停止追蹤不改來源。5,000 列 CSV 匯入約 75.6 秒（增加 fsync 收據成本），HTTP 查詢 50／54／46ms，兩瀏覽器表格與 CSV 匯入／匯出通過；不宣稱匯入加速。
 - 回歸另修正 relation／multi-select 草稿因重新讀取產生新陣列物件而被 effect 清空的競態：只在實際文字值改變時同步草稿。其他 schema 設定連續送出由同程序佇列處理。
 - 最終 relation 雙瀏覽器回歸、notes build、Astro check 0 errors／0 warnings（18 hints）與修改檔 Biome 通過。SYS04 仍保留最後稽核與初次清單讀失敗的首頁呈現，SYS05 仍待依賴核對；不因本批收據而勾選整項。未操作真人來源、公開清單或部署。
+
+
+### SYS04 清單未知狀態與空工作區的區分（2026-11-10）
+
+- 首次頁面／workspace registry 任一清單讀取失敗，首頁明示「尚未讀取到筆記清單，無法判斷工作區是否為空」，不再顯示沒有筆記。載入期間顯示讀取中；只有成對成功取得清單後才顯示真正的空工作區。
+- 後續更新失敗保留上次成功清單並明示這是舊結果。提供明確且唯讀的「重新讀取筆記清單」，沿原初始化流程恢復深層連結；不自動重送寫入或重建來源。
+- 新增 `rtk npm run verify:catalog` 並接入 verify:notes，隔離 Chromium／Firefox 於 390px 攔截首次 pages 讀取／workspace registry 讀取、延遲回應與後續檔案更新失敗，驗證讀取中／失敗不誤報為空、舊清單保留、無計時器盲目重試、明確重新讀取後開啟原深層連結、實際空工作區，以及整個恢復流程沒有 browser POST 等寫入。私人未知 MDX 與自訂欄位不變，僅測試刻意改動的合成來源更新。
+- notes build、Astro check 0 errors／0 warnings（18 hints）與修改檔 Biome 通過；workspace-paths Chromium／Firefox 的改名／移轉／附件／舊網址／RWD，以及 save-state 雙瀏覽器的確認版本、回應遺失、逾時、草稿保留與明確重試回歸通過。SYS04／SYS05 仍保留最後的跨操作驗收核對，不以首頁錯誤呈現修正取代恢復驗證。未操作真人來源、公開版本或部署。

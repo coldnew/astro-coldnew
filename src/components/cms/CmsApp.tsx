@@ -971,6 +971,12 @@ export function CmsApp() {
   const visualInvalid = useRef(false);
   const [syntaxError, setSyntaxError] = useState('');
   const [allPosts, setPosts] = useState<PostSummary[]>([]);
+  const [catalogStatus, setCatalogStatus] = useState<
+    'loading' | 'ready' | 'failed'
+  >('loading');
+  const [catalogHasSnapshot, setCatalogHasSnapshot] = useState(false);
+  const [catalogError, setCatalogError] = useState('');
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([
     { id: 'personal', name: '個人筆記', publication: null },
     { id: 'blog', name: 'Blog', publication: 'blog' },
@@ -1538,21 +1544,35 @@ export function CmsApp() {
 
   const loadPosts = useCallback(async () => {
     const request = ++catalogRequestRef.current;
-    const [payload, definitions] = await Promise.all([
-      fetchJson<{ posts: PostSummary[] }>('/api/workspace/pages'),
-      fetchJson<{ workspaces: Workspace[]; noteLayout?: string }>(
-        '/api/workspace/workspaces'
-      ),
-    ]);
-    if (request !== catalogRequestRef.current) return;
-    setPosts(payload.posts);
-    setWorkspaces(definitions.workspaces);
-    setWorkspaceDirectories(definitions.noteLayout === 'workspace');
-    setWorkspaceId((current) =>
-      definitions.workspaces.some((item) => item.id === current)
-        ? current
-        : 'personal'
-    );
+    setCatalogStatus('loading');
+    try {
+      const [payload, definitions] = await Promise.all([
+        fetchJson<{ posts: PostSummary[] }>('/api/workspace/pages'),
+        fetchJson<{ workspaces: Workspace[]; noteLayout?: string }>(
+          '/api/workspace/workspaces'
+        ),
+      ]);
+      if (request !== catalogRequestRef.current) return;
+      setPosts(payload.posts);
+      setWorkspaces(definitions.workspaces);
+      setWorkspaceDirectories(definitions.noteLayout === 'workspace');
+      setWorkspaceId((current) =>
+        definitions.workspaces.some((item) => item.id === current)
+          ? current
+          : 'personal'
+      );
+      setCatalogHasSnapshot(true);
+      setCatalogError('');
+      setCatalogStatus('ready');
+    } catch (reason) {
+      if (request === catalogRequestRef.current) {
+        setCatalogError(
+          reason instanceof Error ? reason.message : String(reason)
+        );
+        setCatalogStatus('failed');
+      }
+      throw reason;
+    }
   }, []);
 
   const movePage = async (move: PageMove): Promise<boolean> => {
@@ -1597,6 +1617,7 @@ export function CmsApp() {
   const selectPostRef = useRef<
     (path: string, options?: SelectOptions) => Promise<boolean>
   >(async () => false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: an explicit retry reruns initial deep-link selection after loading succeeds
   useEffect(() => {
     loadPosts()
       .then(() => {
@@ -1628,7 +1649,7 @@ export function CmsApp() {
         setError(err instanceof Error ? err.message : String(err));
         setStatus('Failed');
       });
-  }, [loadPosts]);
+  }, [loadPosts, catalogAttempt]);
 
   const loadIntoEditor = (
     body: string,
@@ -7372,11 +7393,37 @@ export function CmsApp() {
               </>
             )}
             <h2>最近編輯</h2>
-            {!posts.some((page) => !page.deletedAt) && (
-              <p>
-                這個工作區還沒有筆記。可建立新筆記，或從其他工作區移入頁面。
-              </p>
+            {catalogStatus === 'loading' && (
+              <p role="status">正在讀取筆記清單…</p>
             )}
+            {catalogStatus === 'failed' && (
+              <aside
+                className="cms-catalog-error"
+                aria-label="筆記清單讀取失敗"
+              >
+                <p role="alert">
+                  {catalogHasSnapshot
+                    ? '筆記清單更新失敗，目前顯示上次成功讀取的內容。'
+                    : '尚未讀取到筆記清單，無法判斷工作區是否為空。'}{' '}
+                  {catalogError}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError('');
+                    setCatalogAttempt((attempt) => attempt + 1);
+                  }}
+                >
+                  重新讀取筆記清單
+                </button>
+              </aside>
+            )}
+            {catalogStatus === 'ready' &&
+              !posts.some((page) => !page.deletedAt) && (
+                <p>
+                  這個工作區還沒有筆記。可建立新筆記，或從其他工作區移入頁面。
+                </p>
+              )}
             <div className="cms-recent-grid">
               {[...posts]
                 .filter((page) => !page.deletedAt)
