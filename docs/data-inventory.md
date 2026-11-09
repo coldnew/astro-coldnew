@@ -22,6 +22,7 @@
 | `W/pages/.legacy-import.json` | 一次性匯入標記 | 來源（小） | 追蹤 | `init-workspace.mjs` | 缺檔時匯入只補不存在的檔案 |
 | `W/operations/saves/<uuid>.json` | 儲存請求確認紀錄（請求雜湊、頁面 ID、預期／完成 revision 與階段，不含正文或 frontmatter 內容） | 執行期，私人 | 忽略 | 0600 暫存檔＋fsync／rename／目錄 fsync；實際寫入前準備確認 | 由 MDX 核對既有請求；損毀或結果不確定時拒絕盲目重送，已刪除的確認結果不自動重建；此紀錄不是文件備份 |
 | `W/operations/trash/<uuid>.json` | 回收／永久刪除操作意圖與完成階段（只有 ID、路徑、標題、版本與狀態，不含正文） | 執行期，私人 | 忽略 | 0600 暫存檔、fsync、rename；先記錄再變更檔案 | 缺檔只失去未完成操作的追蹤，不重建或自動重做刪除；格式不相容顯示錯誤；讀取對照 MDX／公開 manifest，重試前核對版本 |
+| `W/operations/databases/<uuid>.json` | 資料庫跨檔操作收據（操作類別／欄位名稱、來源範圍、寫入前與預期 revision，不含正文／欄位值） | 執行期，私人 | 忽略 | 0600 暫存＋fsync／rename／目錄 fsync；每次來源寫入前持久化；SQLite 僅協調 writer | 重開資料庫逐項核對目前版本，不自動重播；停止追蹤保留 reviewed 紀錄，不改來源；損毀明確報錯；完整離線備份保留 |
 | `W/pages/.move.json` | 移動／改名日誌 | 執行期 | 忽略 | 0600 暫存、fsync、rename、目錄 fsync | 復原先核對不同路徑、ID、revision、索引選擇；不一致保留原檔與意圖。未提交目標以原子建立的完整副本保存到 `W/backups/note-move-*`，確認後才移除暫置目標；清理失敗回 `NOTE_MOVE_INCOMPLETE` |
 | `W/pages/.workspace-writer.sqlite`（及 `-*`） | workspace-title 讀取／寫入／復原的空協調交易，不存筆記或索引 | 執行期 | 忽略 | 與發布共用 SQLite OS 鎖；每次 store 操作前取得、完成／失敗 close、SIGKILL 自動釋放 | 競爭回 `WORKSPACE_BUSY`／503，不能把活 writer 當中斷復原；缺失來源根目錄不自動重建。協調檔損毀／symlink／hardlink 拒絕操作，停全部 writer 後才可刪除重建；備份排除 |
 | `W/workspaces.json` | 工作區清單與發布設定 | 來源 | 追蹤 | `atomicJson`（0600 隱藏暫存、fsync、rename、目錄 fsync） | 缺檔＝內建 personal／blog；損毀會拋出原始錯誤 |

@@ -245,6 +245,11 @@ export function createWorkspaceApi({
   const inbox = createInbox({ store, save: (payload) => savePost(payload) });
   const databases = createDatabases({
     store,
+    operationsDirectory: path.join(
+      path.dirname(BLOG_DIR),
+      'operations',
+      'databases'
+    ),
     save: (payload) => savePost(payload),
     // New rows only: nothing to checkpoint and no old titles to follow.
     saveMany: async (payloads) => {
@@ -1110,7 +1115,12 @@ export function createWorkspaceApi({
                 ? await databases.changeSchema(payload.id, payload.action ?? {})
                 : action === 'import'
                   ? await databases.importCsv(payload.id, payload.csv)
-                  : null;
+                  : action === 'review'
+                    ? await databases.reviewOperation(
+                        payload.id,
+                        payload.operationId
+                      )
+                    : null;
         if (!result) throw new ContentError('Not found', 404);
         sendJson(res, 200, { post: result });
         return;

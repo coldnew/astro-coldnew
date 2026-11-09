@@ -14,7 +14,16 @@ import {
 import { parseFormula, runFormula } from '../src/lib/formula.ts';
 import { instantiateTemplate } from '../src/lib/templates.ts';
 import { ContentError } from './content-errors.mjs';
+import { createDatabaseOperations } from './database-operations.mjs';
 
+const SCHEMA_LABELS = {
+  add: '新增欄位',
+  rename: '欄位改名',
+  delete: '刪除欄位',
+  update: '更新欄位',
+  settings: '資料庫設定',
+  views: '變更檢視',
+};
 const CHOICE_TYPES = new Set(['select', 'multi_select', 'status']);
 const plain = (schema) => ({
   properties: schema.properties.map((property) => ({ ...property })),
@@ -95,13 +104,24 @@ function inferType(values) {
  */
 export function createDatabases({
   store,
-  save,
-  saveMany = async (payloads) => {
+  save: write,
+  operationsDirectory,
+  saveMany: writeMany = async (payloads) => {
     const saved = [];
-    for (const payload of payloads) saved.push(await save(payload));
+    for (const payload of payloads) saved.push(await write(payload));
     return saved;
   },
 }) {
+  const operations = operationsDirectory
+    ? createDatabaseOperations({ directory: operationsDirectory, store })
+    : null;
+  const save = (payload) =>
+    operations ? operations.save(write, payload) : write(payload);
+  const saveMany = operations
+    ? (payloads) => operations.saveMany(writeMany, payloads)
+    : writeMany;
+  const tracked = (id, label, operation, relatedId) =>
+    operations ? operations.run(id, label, operation, relatedId) : operation();
   const queues = new Map();
   const serial = (id, fn) => {
     const run = (queues.get(id) ?? Promise.resolve()).then(fn);
@@ -186,6 +206,7 @@ export function createDatabases({
       return Object.keys(errors).length ? { values, errors } : { values };
     };
     return {
+      recovery: operations ? await operations.pending(id) : [],
       related: Object.fromEntries(
         Object.entries(related).map(([key, list]) => [
           key,
@@ -861,10 +882,28 @@ export function createDatabases({
   return {
     get,
     create,
-    addRow,
-    setCell,
-    changeSchema,
+    addRow: (id, payload) =>
+      tracked(id, '新增資料列', () => addRow(id, payload)),
+    setCell: async (payload) => {
+      const row = await store.read(payload.path);
+      return tracked(
+        row.frontmatter.parentId,
+        `更新欄位：${payload.property}`,
+        () => setCell(payload)
+      );
+    },
+    changeSchema: (id, action) =>
+      tracked(
+        id,
+        `${SCHEMA_LABELS[action.type] ?? '變更結構'}：${action.from ?? action.name ?? action.property?.name ?? ''}${action.to ? ` → ${action.to}` : ''}`,
+        () => changeSchema(id, action),
+        action.property?.database
+      ),
+    reviewOperation: (id, operationId) => {
+      if (!operations) throw new ContentError('未設定操作紀錄目錄', 503);
+      return operations.review(id, operationId);
+    },
     exportCsv,
-    importCsv,
+    importCsv: (id, csv) => tracked(id, '匯入 CSV', () => importCsv(id, csv)),
   };
 }

@@ -22,7 +22,7 @@ const pages = path.join(root, 'pages');
 let server, browser;
 const locked = new Set();
 const stop = async () => {
-  if (!server || server.exitCode !== null) return;
+  if (!server || server.exitCode !== null || server.signalCode !== null) return;
   const exited = new Promise((resolve) => server.once('exit', resolve));
   process.kill(-server.pid, 'SIGTERM');
   await exited;
@@ -52,12 +52,20 @@ try {
       }
     );
     let logs = '';
+    let stdout = '';
+    server.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
     server.stderr.on('data', (chunk) => {
       logs += chunk;
     });
     for (let i = 0; ; i++) {
       try {
-        if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
+        if (
+          stdout.includes(`Notes server: ${origin} (workspace: ${pages})`) &&
+          (await fetch(`${origin}/api/workspace/pages`)).ok
+        )
+          break;
       } catch {}
       if (i > 160 || server.exitCode !== null) throw new Error(logs);
       await delay(100);
@@ -183,6 +191,36 @@ try {
     await start();
     await page.reload();
     await table.getByRole('button', { name: '狀態', exact: true }).waitFor();
+    const recovery = table.getByRole('complementary', {
+      name: '待核對的資料庫操作',
+    });
+    await recovery.waitFor();
+    await recovery.locator('summary').click();
+    await recovery
+      .getByText('目前符合最後預期版本', { exact: false })
+      .waitFor();
+    const [operation] = (await api(`database?id=${db.id}`)).recovery;
+    assert.equal(operation.confirmed, 1);
+    assert.equal(operation.prepared, 2);
+    assert.equal(
+      operation.targets.filter((target) => target.status === 'written').length,
+      1
+    );
+    assert.equal(
+      operation.targets.filter((target) => target.status === 'unchanged')
+        .length,
+      3
+    );
+    await page.screenshot({
+      path: `agent-screenshots/db-recovery-${name}-390.png`,
+      fullPage: true,
+    });
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      ),
+      'recovery panel must fit a 390px viewport'
+    );
     await delay(1100);
     assert.equal(
       schemaWrites,
@@ -216,6 +254,20 @@ try {
       assert.deepEqual(current.frontmatter.custom, { future: null });
       assert.equal(current.markdown, completed.markdown);
     }
+    // Review only hides the pending notice; it must not claim or perform repair.
+    const sourceBeforeReview = await Promise.all(
+      paths.map((p) => readFile(path.join(pages, p), 'utf8'))
+    );
+    await recovery.getByRole('button', { name: '已核對，停止追蹤' }).click();
+    await recovery.waitFor({ state: 'detached' });
+    assert.deepEqual((await api(`database?id=${db.id}`)).recovery, []);
+    assert.deepEqual(
+      await Promise.all(
+        paths.map((p) => readFile(path.join(pages, p), 'utf8'))
+      ),
+      sourceBeforeReview
+    );
+    assert.equal(schemaWrites, 2);
     assert.deepEqual(errors, []);
     await browser.close();
     browser = null;

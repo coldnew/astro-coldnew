@@ -2712,3 +2712,9 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
   .cms-topbar-actions { flex-wrap: wrap; }
   .cms-save-status { flex: 1 0 100%; order: 3; max-width: none; padding: 2px 4px 4px; white-space: normal; font-size: 11px; }
 }
+
+.cms-db-recovery { margin-block: 12px; padding: 12px; border: 1px solid var(--cms-border); border-radius: 6px; font-size: 14px; overflow-wrap: anywhere; }
+.cms-db-recovery summary { min-height: 44px; cursor: pointer; }
+.cms-db-recovery ul { max-height: 280px; overflow-y: auto; padding-inline-start: 20px; }
+.cms-db-recovery button { min-height: 44px; max-width: 100%; border: 1px solid var(--cms-border); border-radius: 4px; padding: 6px 8px; background: var(--cms-bg); color: var(--cms-text); font: inherit; overflow-wrap: anywhere; cursor: pointer; }
+.cms-db-recovery button:disabled { border-color: transparent; cursor: default; }

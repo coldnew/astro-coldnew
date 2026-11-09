@@ -1587,3 +1587,14 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 新增 4 個 workspace-lock tests：持鎖時 read／list／save／transfer 零來源變更、損毀保留及停止後明確重建、遺失根目錄不重建、hardlink 不修改其他空檔。原四個 SIGKILL 案例追加活 writer 日誌／來源 bytes 保持、跨程序讀取 503；kill 後核對實際 Node PID 已終止才驗證復原，不把 rtk wrapper 先退出誤當 writer 已釋放鎖。
 - workspace-paths Chromium／Firefox 追加真正外部程序持鎖：明確 POST 遭 503、重整顯示忙碌、來源與索引不變、瀏覽器零自動寫入；釋放後正常案例與壞日誌保護保持。workspace-backup、publication-recovery 雙瀏覽器回歸通過。完整 680 tests／126 files、Astro check 0 errors／0 warnings（18 hints）、修改檔 Biome 通過；沿用既有前端建置（本步僅改後端）。
 - 此鎖協調正常 workspace-title store 使用者；原始檔編輯、刻意使用舊平面 store 的低層工具與離線遷移仍需原有版本保護／離線規則。SYS04 schema 中斷尋回與初始清單失敗呈現仍待，SYS05 依賴最後核對不變。未操作真人內容、公開清單或部署。
+
+
+### SYS04 資料庫持久化寫入收據與重啟核對（2026-11-10）
+
+- 資料庫欄位變更、資料列／cell 與 CSV 寫入接上 `workspace/operations/databases` 收據：先持久化操作範圍與每次預期 revision，才允許改寫來源；整項 callback 完成後才標記 completed。來源已寫入、回應前硬中斷也能靠預期 hash 辨識，沒有舊值重播或自動回滾。
+- 同程序操作依目錄排隊，跨程序以既有 SQLite OS lock 協調；執行中的操作不能被另一個協調器停止追蹤。CSV 保留原有整批規劃／建立流程；逐次收據分檔及單一批次確認點避免逐列重寫不斷變大的日誌。
+- 資料庫頁新增待核對清單，重啟後列出符合預期、符合寫入前版本、其他變更及來源遺失；已準備次數不假冒整項進度。明確「已核對，停止追蹤」只保留 reviewed 稽核紀錄，完全不寫 MDX，不宣稱修復。成功操作亦保留 completed 紀錄；備份既有 operations 範圍包含這些檔案。新增 [database-recovery.md](./database-recovery.md) 說明人工核對與限制。
+- 七項收據測試涵蓋部分改名後重新建立服務、第一筆收據寫入失敗阻止來源改寫、他程序／協調器持鎖、版本已改變只讀報告、真正 SIGKILL 發生在來源 commit 後／確認前、預設與自訂 CSV batch writer、損壞收據與未完成暫存保留。完整 687 tests／127 files 通過。
+- 隔離 production 瀏覽器驗證：Chromium／Firefox 真實唯讀目錄造成第二列寫入失敗，重啟可見 1 次已確認／2 次已準備、逐項來源狀態、390px 不溢出、沒有自動重送；明確完成刪除後停止追蹤不改來源。5,000 列 CSV 匯入約 75.6 秒（增加 fsync 收據成本），HTTP 查詢 50／54／46ms，兩瀏覽器表格與 CSV 匯入／匯出通過；不宣稱匯入加速。
+- 回歸另修正 relation／multi-select 草稿因重新讀取產生新陣列物件而被 effect 清空的競態：只在實際文字值改變時同步草稿。其他 schema 設定連續送出由同程序佇列處理。
+- 最終 relation 雙瀏覽器回歸、notes build、Astro check 0 errors／0 warnings（18 hints）與修改檔 Biome 通過。SYS04 仍保留最後稽核與初次清單讀失敗的首頁呈現，SYS05 仍待依賴核對；不因本批收據而勾選整項。未操作真人來源、公開清單或部署。

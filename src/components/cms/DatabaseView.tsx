@@ -41,6 +41,18 @@ export type DatabaseRow = Row & {
   modifiedAt: string;
 };
 export type DatabaseData = {
+  recovery?: {
+    id: string;
+    label: string;
+    startedAt: string;
+    confirmed: number;
+    prepared: number;
+    targets: {
+      id: string;
+      path: string;
+      status: 'missing' | 'written' | 'unchanged' | 'changed';
+    }[];
+  }[];
   /** Rows of related databases, by database ID. */
   related?: Record<string, { id: string; title: string }[]>;
   database: {
@@ -109,12 +121,12 @@ export function CellEditor({
   showReconcile?: boolean;
 }) {
   const listId = useId();
-  const [draft, setDraft] = useState(
-    Array.isArray(value) ? '' : value === null ? '' : String(value)
-  );
+  const draftValue =
+    Array.isArray(value) || value === null ? '' : String(value);
+  const [draft, setDraft] = useState(draftValue);
   useEffect(() => {
-    setDraft(Array.isArray(value) ? '' : value === null ? '' : String(value));
-  }, [value]);
+    setDraft(draftValue);
+  }, [draftValue]);
   const commitText = () => {
     const next = draft.trim();
     if (next !== (value === null ? '' : String(value))) onCommit(next || null);
@@ -1405,6 +1417,74 @@ export function DatabaseView({
   };
   return (
     <section className="cms-db" aria-label={`資料庫：${data.database.title}`}>
+      {!!data.recovery?.length && (
+        <aside className="cms-db-recovery" aria-label="待核對的資料庫操作">
+          <p role="status">
+            有操作尚未確認全部完成。請先備份並核對下列來源；不要直接重送舊操作。執行中的操作也可能暫時列在這裡。
+          </p>
+          {data.recovery.map((operation) => (
+            <details key={operation.id}>
+              <summary>
+                {operation.label}（已確認 {operation.confirmed}／已準備{' '}
+                {operation.prepared} 次寫入）
+              </summary>
+              <p>
+                開始時間：{operation.startedAt}
+                。寫入次數不代表整項操作進度；未準備的來源仍須核對。
+              </p>
+              <ul>
+                {operation.targets.map((target) => (
+                  <li key={target.id}>
+                    <button
+                      type="button"
+                      disabled={!data.rows.some((row) => row.id === target.id)}
+                      onClick={() => {
+                        const row = data.rows.find(
+                          (row) => row.id === target.id
+                        );
+                        if (row) onOpenRow(row);
+                      }}
+                    >
+                      {target.path}
+                    </button>
+                    {'：'}
+                    {
+                      {
+                        written: '目前符合最後預期版本',
+                        unchanged: '目前符合寫入前版本',
+                        changed: '已有其他變更，請人工核對',
+                        missing: '目前找不到來源',
+                      }[target.status]
+                    }
+                  </li>
+                ))}
+              </ul>
+              <p>
+                雙向關聯可在核對目前值後使用「核對雙向關聯」。結構改名或刪除請逐一核對欄位、資料列與反向欄位；停止追蹤不會修復或回復資料。
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  if (
+                    !window.confirm(
+                      '已備份並核對這份紀錄涉及的來源？停止追蹤只保留稽核紀錄，不代表資料已修復。'
+                    )
+                  )
+                    return;
+                  void post('/api/workspace/database/review', {
+                    id: data.database.id,
+                    operationId: operation.id,
+                  })
+                    .then(load)
+                    .catch((reason) => setError(reason.message));
+                }}
+              >
+                已核對，停止追蹤
+              </button>
+            </details>
+          ))}
+        </aside>
+      )}
       <div className="cms-db-bar">
         <div className="cms-db-views" role="tablist" aria-label="檢視">
           {data.schema.views.map((item, position) => (
