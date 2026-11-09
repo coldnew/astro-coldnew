@@ -12,8 +12,9 @@
 | 位置 | 內容 | 分類 | Git | 寫入方式 | 缺檔／損毀時 |
 |---|---|---|---|---|---|
 | `W/pages/<ws>/**/*.mdx` | 頁面正文與 frontmatter（id、parentId、position、資料庫 schema 與列的 `properties`、垃圾桶 `deletedAt`／`deletedWith`） | 來源 | 追蹤 | `content-store.mjs`：`wx` 暫存檔、比對 sha256 revision、rename／link；同頁序列化 | 單頁解析失敗只影響該頁 |
-| `W/pages/<ws>/<頁面>/` | 頁面附件（圖片 12 MB、檔案 50 MB） | 來源 | 追蹤 | `workspace-api.mjs` `uploadFile` 用 `wx`；`uploadImage` 直接寫入唯一檔名（非原子，見待辦） | 頁面顯示破圖 |
-| `W/pages/_twitter/`、`W/pages/_bookmarks/` | 以 sha256 命名的 X 媒體與書籤圖 | 來源（原站可能已消失） | 追蹤 | `saveHashedFile`：`wx`，已存在就略過 | 頁面顯示破圖 |
+| `W/pages/<ws>/<頁面>/` | 頁面附件（圖片 12 MB、檔案 50 MB） | 來源 | 追蹤 | `attachment-write.mjs`：0600 隱藏暫存檔、完整寫入與 fsync、同目錄 link 原子建立且不覆蓋、fsync 目錄；併發撞名逐一重選 | 準備失敗無最終檔；建立後確認失敗回 503，完整檔保留並要求檢查；MDX 不由上傳修改 |
+| `W/pages/_twitter/`、`W/pages/_bookmarks/` | 以 sha256 命名的 X 媒體與書籤圖 | 來源（原站可能已消失） | 追蹤 | 同上原子建立；沿用既有檔前逐位元組核對，損毀／symlink 拒絕而不覆蓋 | 對應圖片遺失或損壞時需自備份復原 |
+| `W/pages/**/.<uuid>.tmp` | 附件中斷的隱藏暫存檔 | 執行期，非完成附件 | 忽略 | 正常退出清除，SIGKILL 可能殘留；不回傳 URL，附件 API 拒絕隱藏路徑 | 不會自動發布或搬為正式附件；備份不應將其冒充完成來源 |
 | `W/pages/.layout.json` | 版面格式版本 | 來源 | 追蹤 | `atomicNoteJson` | 缺檔＝舊平面版面；損毀＝409 要求自 Git 還原 |
 | `W/pages/.paths.json` | 舊路徑 → 頁面 id 轉址 | 來源 | 追蹤 | `atomicNoteJson` | 缺檔＝空；損毀＝409。須與 `.layout.json` 一起還原 |
 | `W/pages/meta.json`（及資料夾內 `meta.json`） | 手寫發布規則 | 來源 | 追蹤 | 程式不寫 | 損毀會拋錯 |
@@ -66,7 +67,7 @@ Blog 公開站另有 `blog-theme`、`docs-sidebar-collapsed`，與筆記資料�
 
 - `W/history/` 無法重建但不進 Git，也沒有備份命令：SYS05 建立完整備份時納入。
 - `W/chats/.deleted/` 沒有清空機制：與垃圾桶一致處理（可在 SYS04 一併設計）。
-- 圖片上傳不是原子寫入，中斷可能留下半個檔案：SYS04。
+- 2026-11-09：圖片／一般附件／X 與書籤圖已改為完整暫存後原子建立；併發、真實唯讀目錄與 SIGKILL 邊界已驗證。其他跨檔案一致性仍屬 SYS04。
 - `workspaces.json`、`server-settings.json`、`P/manifest.json`、`meta.json` 損毀時拋出原始錯誤，而不是可行動的 409 訊息：SYS04（設定檔另見 SET02）。
 - 除財務外沒有通用的備份／還原命令：SYS05。
 - 已修正：`W/finance/receipts/` 原本被 `.gitignore` 排除，與程式註解「Git 保留歷史」不符，現已納入追蹤。

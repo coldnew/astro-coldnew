@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { articleSummaryDetails } from '../src/lib/article-content.ts';
@@ -13,6 +13,7 @@ import {
   INLINE,
   MIME_TYPES,
 } from './attachment-types.mjs';
+import { writeAttachment } from './attachment-write.mjs';
 import { createBookmarkService } from './bookmark-service.mjs';
 import { createChatAgent, safeMdx } from './chat-agent.mjs';
 import { createChatStore } from './chat-store.mjs';
@@ -213,15 +214,10 @@ export function createWorkspaceApi({
   /** Content-addressed attachments: X media and bookmark images. */
   const saveHashedFile = async (folder, bytes, extension) => {
     const directory = path.join(BLOG_DIR, folder);
-    await mkdir(directory, { recursive: true });
-    if ((await realpath(directory)) !== directory)
-      throw new ContentError('Invalid attachment directory');
     const name = `${createHash('sha256').update(bytes).digest('hex')}.${extension}`;
-    await writeFile(path.join(directory, name), bytes, { flag: 'wx' }).catch(
-      (error) => {
-        if (error.code !== 'EEXIST') throw error;
-      }
-    );
+    await writeAttachment(BLOG_DIR, directory, name, bytes, {
+      deduplicate: true,
+    });
     return `/blog/${folder}/${name}`;
   };
   const saveTwitterFile = async (bytes, extension = 'webp') => {
@@ -389,28 +385,6 @@ export function createWorkspaceApi({
     };
   };
 
-  async function fileExists(filePath) {
-    try {
-      await stat(filePath);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  async function getUniqueAssetPath(directory, fileName) {
-    const parsed = path.parse(fileName);
-    let candidate = fileName;
-    let index = 2;
-
-    while (await fileExists(path.join(directory, candidate))) {
-      candidate = `${parsed.name}-${index}${parsed.ext}`;
-      index += 1;
-    }
-
-    return candidate;
-  }
-
   function getAssetLocation(payload) {
     const rawPostPath =
       typeof payload.postPath === 'string' && payload.postPath.length > 0
@@ -471,11 +445,14 @@ export function createWorkspaceApi({
       throw new Error('Upload path escapes blog content directory');
     }
 
-    await mkdir(assetDir, { recursive: true });
     const cleanName = sanitizeAssetFileName(payload.fileName, fallbackExt);
-    const fileName = await getUniqueAssetPath(assetDir, cleanName);
+    const fileName = await writeAttachment(
+      BLOG_DIR,
+      assetDir,
+      cleanName,
+      buffer
+    );
     const fullPath = path.join(assetDir, fileName);
-    await writeFile(fullPath, buffer);
 
     return {
       fileName,
@@ -512,13 +489,13 @@ export function createWorkspaceApi({
     const { assetDir, markdownPrefix } = getAssetLocation(payload);
     if (!assetDir.startsWith(`${BLOG_DIR}${path.sep}`))
       throw new ContentError('Upload path escapes blog content directory');
-    await mkdir(assetDir, { recursive: true });
-    const fileName = await getUniqueAssetPath(
+    const fileName = await writeAttachment(
+      BLOG_DIR,
       assetDir,
-      sanitizeAssetFileName(payload.name, extension, 'file')
+      sanitizeAssetFileName(payload.name, extension, 'file'),
+      Buffer.concat(chunks)
     );
     const fullPath = path.join(assetDir, fileName);
-    await writeFile(fullPath, Buffer.concat(chunks), { flag: 'wx' });
     return {
       fileName,
       name: String(payload.name),
@@ -993,6 +970,10 @@ export function createWorkspaceApi({
         const target = path.resolve(root, url.searchParams.get('path') || '');
         if (
           !target.startsWith(`${root}${path.sep}`) ||
+          path
+            .relative(root, target)
+            .split(path.sep)
+            .some((part) => part.startsWith('.')) ||
           (await realpath(target)) !== target ||
           /\.mdx?$/.test(target)
         )
