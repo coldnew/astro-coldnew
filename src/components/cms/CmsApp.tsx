@@ -6690,7 +6690,7 @@ export function CmsApp() {
           />
         )}
         {view === 'trash' && !activeRef.current && !selectedPath && (
-          <>
+          <div className="cms-trash-workspace">
             <TrashView
               key={workspaceId}
               report={
@@ -6716,7 +6716,7 @@ export function CmsApp() {
               onChanged={loadPosts}
               onOpen={(path) => void selectPost(path)}
             />
-          </>
+          </div>
         )}
         {view === 'tasks' && !activeRef.current && !selectedPath && (
           <TasksView

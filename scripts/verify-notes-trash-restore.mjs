@@ -165,11 +165,73 @@ try {
         () => document.documentElement.scrollWidth <= innerWidth + 1
       )
     );
+    assert(
+      await recovery.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const content = document
+          .querySelector('.cms-trash')
+          .getBoundingClientRect();
+        return (
+          bounds.left >= 16 &&
+          bounds.right <= innerWidth - 16 &&
+          Math.abs(bounds.left - content.left) < 1
+        );
+      }),
+      'recovery panel follows the trash content column'
+    );
+    const resume = entry.getByRole('button', {
+      name: `繼續處理 ${parent.frontmatter.title}`,
+      exact: true,
+    });
+    assert(
+      await resume.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return (
+          element.getBoundingClientRect().height >= 44 &&
+          style.fontFamily ===
+            getComputedStyle(element.closest('section')).fontFamily &&
+          style.borderRadius === '6px'
+        );
+      }),
+      'themed controls with touch targets'
+    );
+    await entry.locator('summary').focus();
+    await page.keyboard.press('Tab');
+    assert(
+      await resume.evaluate(
+        (element) =>
+          document.activeElement === element &&
+          getComputedStyle(element).outlineStyle === 'solid' &&
+          getComputedStyle(element).outlineWidth === '2px'
+      ),
+      'visible keyboard focus'
+    );
     await mkdir('agent-screenshots', { recursive: true });
     await page.screenshot({
       path: `agent-screenshots/trash-restore-${engine.name()}-390.png`,
       fullPage: true,
     });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.waitForFunction(() =>
+      document.documentElement.classList.contains('dark')
+    );
+    await page.mouse.move(0, 0);
+    assert(
+      await resume.evaluate(
+        (element) =>
+          getComputedStyle(element).backgroundColor ===
+          getComputedStyle(document.body).backgroundColor
+      ),
+      'dark theme control surface'
+    );
+    await page.screenshot({
+      path: `agent-screenshots/trash-restore-${engine.name()}-390-dark.png`,
+      fullPage: true,
+    });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.waitForFunction(
+      () => !document.documentElement.classList.contains('dark')
+    );
     await entry
       .getByRole('button', {
         name: `繼續處理 ${parent.frontmatter.title}`,
