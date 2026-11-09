@@ -176,6 +176,7 @@ try {
       .first();
     await image.waitFor();
     assert(await image.evaluate((img) => img.complete && img.naturalWidth > 0));
+    await page.locator('.cms-save-status[data-state="saved"]').waitFor();
     await page.reload();
     await title.waitFor();
     await page.waitForFunction(
@@ -192,8 +193,68 @@ try {
       );
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
+    // Hold a real creation acknowledgement after its file exists. A second
+    // creation must not look actionable while the first request still owns
+    // the save lock.
+    let releaseCreation, creationStarted, finishCreation;
+    const creationGate = new Promise((resolve) => {
+      releaseCreation = resolve;
+    });
+    const creationInFlight = new Promise((resolve) => {
+      creationStarted = resolve;
+    });
+    const creationFinished = new Promise((resolve) => {
+      finishCreation = resolve;
+    });
+    const holdCreation = async (route) => {
+      if (route.request().postDataJSON().path) {
+        await route.continue();
+        return;
+      }
+      const response = await route.fetch();
+      creationStarted();
+      await creationGate;
+      await route.fulfill({ response });
+      finishCreation();
+    };
+    await page.route('**/api/workspace/save', holdCreation);
     for (let count = 1; count <= 2; count++) {
+      await page.locator('.cms-save-status[data-state="saved"]').waitFor();
       await page.getByRole('button', { name: '新增筆記', exact: true }).click();
+      if (count === 1) {
+        await Promise.race([
+          creationInFlight,
+          delay(15000).then(() => {
+            throw new Error(
+              'New-note request never started; verify save acknowledgement before navigation'
+            );
+          }),
+        ]);
+        const createButton = page.getByRole('button', {
+          name: '新增筆記',
+          exact: true,
+        });
+        try {
+          assert(
+            await createButton.isDisabled(),
+            'new-note control must be disabled until the creation acknowledgement completes'
+          );
+          // Native activation of a disabled button cannot silently discard a
+          // second intent or reset the pending document identity.
+          await createButton.evaluate((element) => element.click());
+          assert.equal(
+            (await api('pages')).posts.filter(
+              (post) =>
+                post.workspaceId === workspace && post.title === '未命名筆記'
+            ).length,
+            1
+          );
+        } finally {
+          releaseCreation();
+          await creationFinished;
+          await page.unroute('**/api/workspace/save', holdCreation);
+        }
+      }
       await until(
         (posts) =>
           posts.filter(
@@ -201,6 +262,11 @@ try {
           ).length >= count
       );
       await page.locator('.cms-save-status[data-state="saved"]').waitFor();
+      assert(
+        await page
+          .getByRole('button', { name: '新增筆記', exact: true })
+          .isEnabled()
+      );
     }
     const newNotes = (await api('pages')).posts.filter(
       (p) => p.workspaceId === workspace && p.title === '未命名筆記'

@@ -6383,6 +6383,7 @@ export function CmsApp() {
             type="button"
             aria-label="新增筆記"
             title="新增筆記"
+            disabled={saving || uploadingImages > 0}
             onClick={() => {
               setSidebarOpen(false);
               newPost();
@@ -7289,7 +7290,11 @@ export function CmsApp() {
                 ? '在這裡撰寫與整理文章，準備好後再發布選定版本。草稿與子頁面不會自動公開。'
                 : '記錄想法、整理文件。這個工作區的筆記保持私人。'}
             </p>
-            <button type="button" onClick={() => newPost()}>
+            <button
+              type="button"
+              disabled={saving || uploadingImages > 0}
+              onClick={() => newPost()}
+            >
               建立筆記
             </button>
             {unsavedNew.some((draft) => draft.workspaceId === workspaceId) && (

@@ -1391,6 +1391,7 @@
 .cms-workspace-icon { display: grid; width: 23px; height: 23px; flex: 0 0 23px; place-items: center; background: var(--cms-c-e6e5e2); border-radius: 5px; color: var(--cms-c-55534e); font-size: 14px; font-weight: 600; }
 .cms-sidebar-header select { min-width: 0; width: 100%; border: 0; background: transparent; color: var(--note-ink); font: inherit; font-size: 14px; font-weight: 600; padding: 6px 0; cursor: pointer; }
 .cms-sidebar-header button { min-height: 30px; width: 30px; padding: 4px; border: 0; color: var(--cms-text-muted); background: transparent; }
+.cms-sidebar-header button:disabled, .cms-workspace-home > button:disabled { opacity: .45; cursor: default; }
 .cms-workspace-switcher { padding: 0 8px; color: var(--note-muted); font-size: 11px; }
 .cms-workspace-switcher summary { padding: 4px 0; cursor: pointer; }
 .cms-workspace-switcher form { display: grid; gap: 8px; padding: 8px 0; }

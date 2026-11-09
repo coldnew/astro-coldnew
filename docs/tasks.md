@@ -1509,3 +1509,11 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 修正前兩個新增模型案例失敗；修正後通過第一份成功／第二份衝突時原筆記 revision／MDX 不變、不同目標 bytes 保留、沒有目的 MDX／move journal、解除衝突後重開 store 重試只完成原範圍，以及真實唯讀目錄失敗零正式／暫存檔。HTTP 案例核對 409／識別碼／部分準備訊息與磁碟原文；共新增 3 tests。
 - 完整 614 tests／121 files、Astro check 0 errors／0 warnings（18 hints）、修改檔 Biome 通過。最終 workspace-paths Chromium／Firefox 回歸通過，涵蓋附件預覽、舊書籤與財務 ID 關聯。首輪驗證數次在第二篇同名空白筆記的建立步驟逾時，尚未定位；verifier 改用明確 saved phase，並在逾時附目前 URL／標題／儲存階段與 fixture 清單，沒有加入固定睡眠或宣稱修好了該產品競態。
 - SYS04 其他移動／改名、屬性改名、雙向關聯與快照失敗稽核仍待；SYS05／124／234 完整備份復原尚未完成。未操作真人來源、未更改公開快照或部署。
+
+### 新建筆記等待儲存確認（2026-11-09）
+
+- 接續工作區路徑 verifier 的同名空白筆記逾時：確認側欄新增按鈕沒有 disabled，但 `newPost()` 在 savingRef／uploadingRef 為 true 時直接返回，形成看似可操作卻無動作的窗口。新增真實 POST 已落盤、尚未返回確認的固定延遲案例；修正前 disabled assertion 失敗。
+- 側欄「新增筆記」與首頁「建立筆記」現在隨儲存／上傳狀態停用，並顯示停用外觀；確認後恢復。沒有自動排隊、重送原請求或以第二次建立掩蓋第一筆尚待確認的結果。
+- workspace-paths verifier 在重整前等待原儲存確認；只攔截沒有既有 path 的新建請求，等待啟動有明確上限，釋放回應後等 route 完成再移除攔截。早期診斷版曾在 Firefox 沒有新建請求時無限等 gate，已核對隔離伺服器資料與 live handle 後停止該診斷程序，清理對應 fixture；未停止真人服務。
+- 最終 workspace-paths Chromium／Firefox 通過：確認前停用且 native activation 不新增第二份、磁碟只有一份，確認後可正常建立第二篇同名筆記，既有 ID／附件／財務連結／RWD 驗證保持。完整 614 tests／121 files、Astro check 0 errors／0 warnings（18 hints）、最終 notes build 與修改檔 Biome 通過；save-state 的 Chromium／Firefox 完整回歸亦通過，涵蓋回應遺失、重整新建去重、逾時、重連與明確重試。
+- 已修復有確定重現的新增入口靜默返回；不以單一時序推論先前每次逾時都只有同一原因。SYS04／SYS05 與其他既有待辦範圍不變，未改真人來源或公開快照、未部署。
