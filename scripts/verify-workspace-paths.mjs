@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
+import { withWriterLock } from './writer-lock.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'workspace-paths-browser-'))
@@ -45,11 +46,20 @@ try {
       stdio: 'pipe',
     }
   );
-  let logs = '';
+  let logs = '',
+    startup = '';
   server.stderr.on('data', (c) => (logs += c));
+  server.stdout.on('data', (c) => {
+    startup = (startup + c).slice(-10000);
+  });
   for (let i = 0; ; i++) {
     try {
-      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
+      if (
+        startup.includes(`Notes server: ${origin} (workspace: ${pages})`) &&
+        server.exitCode === null &&
+        (await fetch(`${origin}/api/workspace/pages`)).ok
+      )
+        break;
     } catch {}
     if (i > 160) throw Error(logs);
     await delay(100);
@@ -346,6 +356,42 @@ try {
         recoveryWrites++;
     };
     page.on('request', countRecoveryWrites);
+    // The verifier holds the lock in a different process from the API server.
+    await withWriterLock(
+      pages,
+      async () => {
+        const rejected = await fetch(`${origin}/api/workspace/page`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            path: moved.path,
+            revision: moved.revision,
+            markdown: 'MUST NOT WRITE WHILE A PEER IS ACTIVE',
+          }),
+        });
+        assert.equal(rejected.status, 503);
+        assert.equal((await rejected.json()).code, 'WORKSPACE_BUSY');
+        await page.reload();
+        await page
+          .locator('.cms-error')
+          .filter({ hasText: '另一個程序正在更新筆記工作區' })
+          .first()
+          .waitFor({ timeout: 15000 });
+        assert.deepEqual(await readFile(protectedFile), protectedBytes);
+        assert.deepEqual(
+          await readFile(path.join(pages, '.paths.json')),
+          indexBefore
+        );
+        assert.equal(recoveryWrites, 0);
+      },
+      {
+        name: '.workspace-writer.sqlite',
+        label: '筆記工作區',
+        codePrefix: 'WORKSPACE',
+        busyStatus: 503,
+        createRoot: false,
+      }
+    );
     await writeFile(journal, invalid);
     await page.reload();
     const recoveryError = page

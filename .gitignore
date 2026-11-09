@@ -63,3 +63,7 @@ pnpm-debug.log*
 # Publication writer coordination is runtime-only; never a source backup.
 **/.publication-writer.sqlite
 **/.publication-writer.sqlite-*
+
+# Workspace recovery can mutate files, so reads share a crash-safe OS lock.
+**/.workspace-writer.sqlite
+**/.workspace-writer.sqlite-*

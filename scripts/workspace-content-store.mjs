@@ -17,6 +17,7 @@ import {
   pathRedirects,
 } from './note-paths.mjs';
 import { localReference, noteReferences } from './note-references.mjs';
+import { withWriterLock } from './writer-lock.mjs';
 
 const hash = (raw) => createHash('sha256').update(raw).digest('hex');
 const exists = async (file) => {
@@ -187,11 +188,21 @@ export function createWorkspaceContentStore(
     return { committed: Boolean(entry), backup };
   }
   const serial = (operation) => {
-    const result = (pendingRoots.get(root) || Promise.resolve()).then(
-      async () => {
-        await recover();
-        return operation();
-      }
+    const result = (pendingRoots.get(root) || Promise.resolve()).then(() =>
+      withWriterLock(
+        root,
+        async () => {
+          await recover();
+          return operation();
+        },
+        {
+          name: '.workspace-writer.sqlite',
+          label: '筆記工作區',
+          codePrefix: 'WORKSPACE',
+          busyStatus: 503,
+          createRoot: false,
+        }
+      )
     );
     pendingRoots.set(
       root,

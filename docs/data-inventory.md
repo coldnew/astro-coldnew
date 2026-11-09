@@ -23,6 +23,7 @@
 | `W/operations/saves/<uuid>.json` | 儲存請求確認紀錄（請求雜湊、頁面 ID、預期／完成 revision 與階段，不含正文或 frontmatter 內容） | 執行期，私人 | 忽略 | 0600 暫存檔＋fsync／rename／目錄 fsync；實際寫入前準備確認 | 由 MDX 核對既有請求；損毀或結果不確定時拒絕盲目重送，已刪除的確認結果不自動重建；此紀錄不是文件備份 |
 | `W/operations/trash/<uuid>.json` | 回收／永久刪除操作意圖與完成階段（只有 ID、路徑、標題、版本與狀態，不含正文） | 執行期，私人 | 忽略 | 0600 暫存檔、fsync、rename；先記錄再變更檔案 | 缺檔只失去未完成操作的追蹤，不重建或自動重做刪除；格式不相容顯示錯誤；讀取對照 MDX／公開 manifest，重試前核對版本 |
 | `W/pages/.move.json` | 移動／改名日誌 | 執行期 | 忽略 | 0600 暫存、fsync、rename、目錄 fsync | 復原先核對不同路徑、ID、revision、索引選擇；不一致保留原檔與意圖。未提交目標以原子建立的完整副本保存到 `W/backups/note-move-*`，確認後才移除暫置目標；清理失敗回 `NOTE_MOVE_INCOMPLETE` |
+| `W/pages/.workspace-writer.sqlite`（及 `-*`） | workspace-title 讀取／寫入／復原的空協調交易，不存筆記或索引 | 執行期 | 忽略 | 與發布共用 SQLite OS 鎖；每次 store 操作前取得、完成／失敗 close、SIGKILL 自動釋放 | 競爭回 `WORKSPACE_BUSY`／503，不能把活 writer 當中斷復原；缺失來源根目錄不自動重建。協調檔損毀／symlink／hardlink 拒絕操作，停全部 writer 後才可刪除重建；備份排除 |
 | `W/workspaces.json` | 工作區清單與發布設定 | 來源 | 追蹤 | `atomicJson`（0600 隱藏暫存、fsync、rename、目錄 fsync） | 缺檔＝內建 personal／blog；損毀會拋出原始錯誤 |
 | `W/chats/*.mdx` | AI 對話（可能含送給模型的筆記內容） | 來源 | 追蹤 | `chat-store.mjs`：`wx`＋rename | — |
 | `W/chats/.deleted/` | 已刪除對話 | 來源（可捨棄） | 忽略 | rename 移入 | 目前沒有清空機制 |
@@ -87,3 +88,5 @@ Blog 公開站另有 `blog-theme`、`docs-sidebar-collapsed`，與筆記資料�
 2026-11-09：資料庫屬性刪除先核對全列格式，使用起始 schema revision，部分失敗以 `DATABASE_SCHEMA_PARTIAL` 回報已確認列數；保留完整寫入，不自動續做。雙向欄位刪除保留 partner 的欄位與資料並轉單向，既有未解析關聯 ID 不因編輯其他連結而清除。實際 EACCES／重啟／明確再操作已在隔離目錄驗證；仍沒有這類 schema 操作的持久化日誌。
 
 2026-11-10：公開快照準備失敗回 `PUBLICATION_PREPARATION_FAILED`，清單切換／撤下未確認回 `PUBLICATION_WRITE_UNCONFIRMED`；重啟讀取 manifest，不掃描孤立檔案自動發布或重送。真實 EACCES 與清單切換前後 SIGKILL 已驗證，完整副本保留。後續已補 SQLite 跨程序寫入鎖，所有 publication store writer 在準備前取得；競爭回 `PUBLICATION_BUSY`／409，不排隊重送。手動編輯檔案的工具不遵守此鎖，bytes 檢查仍保留；程序中斷測試不等同斷電實測。
+
+2026-11-10：workspace-title store 連讀取也可能執行日誌復原，因此所有讀／寫都共用跨程序協調鎖；活 writer 期間不會由另一程序清理日誌或暫置目標。工作區與發布的協調檔都不存來源、不進備份；手動檔案編輯、舊平面 store 與離線遷移不由這個 workspace-title 鎖協調，仍需各自的版本檢查與離線前提。

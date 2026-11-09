@@ -55,7 +55,11 @@ async function setup() {
     index: path.join(root, '.paths.json'),
   };
 }
-async function interrupted(f, target = 'personal/renamed.mdx', override = {}) {
+async function interrupted(
+  f: Awaited<ReturnType<typeof setup>>,
+  target = 'personal/renamed.mdx',
+  override: Record<string, unknown> = {}
+) {
   if (target !== f.note.path)
     await copyFile(path.join(f.root, f.note.path), path.join(f.root, target));
   const move = {
@@ -171,7 +175,7 @@ test('rename preserves unknown redirect metadata and rejects an external index u
   let external = '';
   const racing = createWorkspaceContentStore(fresh.root, {
     ...fresh.flat,
-    save: async (payload) => {
+    save: async (payload: Record<string, unknown>) => {
       const result = await fresh.flat.save(payload);
       external = JSON.stringify({
         version: 1,
@@ -318,7 +322,7 @@ for (const action of ['rename', 'transfer']) {
           ...options,
           [phase]: async () => {
             await options[phase]?.();
-            await writeFile(marker, 'ready');
+            await atomicNoteJson(marker, { pid: process.pid });
             await new Promise(() => setInterval(() => {}, 1000));
           }
         } : options) });
@@ -361,8 +365,41 @@ for (const action of ['rename', 'transfer']) {
             );
           await delay(50);
         }
+        const liveJournal = await readFile(f.journal);
+        const liveSource = await readFile(path.join(f.root, f.note.path));
+        await expect(createContentStore(f.root).list()).rejects.toMatchObject({
+          code: 'WORKSPACE_BUSY',
+          status: 503,
+        });
+        expect(await readFile(f.journal)).toEqual(liveJournal);
+        expect(await readFile(path.join(f.root, f.note.path))).toEqual(
+          liveSource
+        );
+        const actualWriter = JSON.parse(await readFile(marker, 'utf8')).pid;
+        expect(Number.isSafeInteger(actualWriter) && actualWriter > 1).toBe(
+          true
+        );
         process.kill(-writerPid, 'SIGKILL');
         await exited;
+        // The rtk wrapper can exit before its Node child finishes dying.
+        // Observe the actual writer's termination before claiming crash recovery.
+        for (let attempt = 0; ; attempt++) {
+          try {
+            process.kill(actualWriter, 0);
+          } catch (cause) {
+            if (
+              cause &&
+              typeof cause === 'object' &&
+              'code' in cause &&
+              cause.code === 'ESRCH'
+            )
+              break;
+            throw cause;
+          }
+          if (attempt > 200)
+            throw new Error('Killed note writer is still alive');
+          await delay(10);
+        }
         const restarted = createContentStore(f.root);
         const page = await restarted.read(f.note.path);
         const committed = phase === 'afterCommit';

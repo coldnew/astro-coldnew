@@ -1579,3 +1579,11 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 新增 15 tests，除上述保護外涵蓋初始日誌確認遺失、真正唯讀日誌／備份目錄與恢復後再次讀取、索引切換前後確認失敗；改名與跨工作區移轉各在索引切換前／後真正 SIGKILL，重啟只採用索引選定的版本，未提交目的稿保存在 backups，未知 MDX／null／ID 與完整正文保留。
 - workspace-paths Chromium／Firefox 追加損壞日誌讀取／重整案例：顯示 409、原檔／索引／日誌 bytes 不變、零自動 POST，390px 錯誤可讀，僅明確移除合成壞紀錄後正常讀回。原附件移轉、舊書籤、財務連結回歸保持；workspace-backup 與 save-state 的雙瀏覽器完整回歸通過。完整 676 tests／125 files、Astro check 0 errors／0 warnings（18 hints）、修改檔 Biome 通過；沿用既有前端建置（僅後端變更）。
 - 尚未勾選 SYS04／SYS05：跨程序工作區讀寫與復原仍需協調，資料庫 schema 中斷尋回仍待。另觀察到初次清單讀失敗時首頁仍顯示空清單說明，後續需區分未知與確實為空；本步未冒稱已修復該呈現問題。未操作真人來源、公開快照或部署。
+
+### SYS04 工作區跨程序讀寫／復原協調（2026-11-10）
+
+- 追加實際跨程序斷言先重現四次失敗：writer 暫停於索引切換前／後時，另一程序的 store.list 竟執行復原與清理。現在 workspace-title 所有讀／寫操作在 recover 前取得同一 SQLite OS 鎖，因讀取也可能清理來源；競爭以 `WORKSPACE_BUSY`／503 拒絕，不進入日誌復原或建立新筆記，不自動排隊重送。
+- 將既有發布鎖抽成 `writer-lock.mjs` 共用，保留 publication 介面與錯誤碼；workspace 使用 `.workspace-writer.sqlite`，只有空交易，不保存來源／歷史。來源根目錄不存在不 mkdir 重建；協調檔不是獨立一般檔案、symlink／hardlink 或損毀皆拒絕，避免初始化其他檔案。Git ignore 與既有備份排除已核對，不可在 writer 運行中刪除鎖檔。
+- 新增 4 個 workspace-lock tests：持鎖時 read／list／save／transfer 零來源變更、損毀保留及停止後明確重建、遺失根目錄不重建、hardlink 不修改其他空檔。原四個 SIGKILL 案例追加活 writer 日誌／來源 bytes 保持、跨程序讀取 503；kill 後核對實際 Node PID 已終止才驗證復原，不把 rtk wrapper 先退出誤當 writer 已釋放鎖。
+- workspace-paths Chromium／Firefox 追加真正外部程序持鎖：明確 POST 遭 503、重整顯示忙碌、來源與索引不變、瀏覽器零自動寫入；釋放後正常案例與壞日誌保護保持。workspace-backup、publication-recovery 雙瀏覽器回歸通過。完整 680 tests／126 files、Astro check 0 errors／0 warnings（18 hints）、修改檔 Biome 通過；沿用既有前端建置（本步僅改後端）。
+- 此鎖協調正常 workspace-title store 使用者；原始檔編輯、刻意使用舊平面 store 的低層工具與離線遷移仍需原有版本保護／離線規則。SYS04 schema 中斷尋回與初始清單失敗呈現仍待，SYS05 依賴最後核對不變。未操作真人內容、公開清單或部署。
