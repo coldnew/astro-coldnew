@@ -71,11 +71,25 @@ try {
       if (result) return result;
       if (i > 140) {
         const tab = browser?.contexts()[0]?.pages()[0];
-        throw Error(`Workspace path save timeout: ${JSON.stringify({
-          url: tab?.url(),
-          ui: tab ? await tab.evaluate(() => ({title: document.querySelector('[aria-label="筆記標題"]')?.value, state: document.querySelector('.cms-save-status')?.outerHTML, errors: [...document.querySelectorAll('.cms-error')].map((node) => node.textContent)})) : undefined,
-          posts: posts.map((post) => ({ title: post.title, workspaceId: post.workspaceId })),
-        })}`);
+        throw Error(
+          `Workspace path save timeout: ${JSON.stringify({
+            url: tab?.url(),
+            ui: tab
+              ? await tab.evaluate(() => ({
+                  title: document.querySelector('[aria-label="筆記標題"]')
+                    ?.value,
+                  state: document.querySelector('.cms-save-status')?.outerHTML,
+                  errors: [...document.querySelectorAll('.cms-error')].map(
+                    (node) => node.textContent
+                  ),
+                }))
+              : undefined,
+            posts: posts.map((post) => ({
+              title: post.title,
+              workspaceId: post.workspaceId,
+            })),
+          })}`
+        );
       }
       await delay(100);
     }
