@@ -174,6 +174,10 @@ import {
 import { QuickCapture } from './QuickCapture';
 import { type QuickCommand, QuickSwitcher } from './QuickSwitcher';
 import { breadcrumb, searchPages } from './quick-search';
+import {
+  SelectionColorPicker,
+  type SelectionColorTarget,
+} from './SelectionColorPicker';
 import { ServerSettings } from './ServerSettings';
 import { ShortcutHelp } from './ShortcutHelp';
 import { SidePeek } from './SidePeek';
@@ -984,6 +988,8 @@ export function CmsApp() {
   );
   const [serverSettingsOpen, setServerSettingsOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [selectionColors, setSelectionColors] =
+    useState<SelectionColorTarget | null>(null);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [aiTarget, setAiTarget] = useState<AiTarget | null>(null);
   const [aiSession, setAiSession] = useState(0);
@@ -1665,6 +1671,8 @@ export function CmsApp() {
   const [quickOpen, setQuickOpen] = useState(false);
   // Fieldsets do not disable contenteditable; Yoopta also needs readOnly.
   const pageLocked = Boolean(form.locked || selectedPost?.deletedAt);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Mode or write-permission changes invalidate the remembered selection.
+  useEffect(() => setSelectionColors(null), [mode, pageLocked, conflict]);
   // Yoopta 6 exposes this on its editor, not as a React prop. Set it before
   // mounting its context; changing the key refreshes memoized Slate consumers.
   editor.readOnly = pageLocked;
@@ -1912,6 +1920,7 @@ export function CmsApp() {
     )
       void writeDraftRef.current(latestMarkdownRef.current());
     sessionStorage.removeItem('cms-recovery');
+    if (!options.refresh) setSelectionColors(null);
     const request = ++selectionRequestRef.current;
     const inputVersion = inputVersionRef.current;
     const beforeRefresh = draftSignature(
@@ -1980,6 +1989,7 @@ export function CmsApp() {
       updateRecoveryCopy(undefined);
       setRecoveryNotice('');
       editorDocumentRef.current++;
+      setSelectionColors(null);
       setSaveError('');
       setRefreshError('');
       const post = payload.post;
@@ -2844,6 +2854,7 @@ export function CmsApp() {
     updateRecoveryCopy(undefined);
     setRecoveryNotice('');
     baseSnapshotRef.current = undefined;
+    setSelectionColors(null);
     selectionRequestRef.current++;
     activeRef.current = false;
     revisionRef.current = undefined;
@@ -4459,8 +4470,32 @@ export function CmsApp() {
     )?.closest<HTMLElement>('[data-yoopta-block-id]')?.dataset.yooptaBlockId;
     const slate = blockId ? editor.blockEditorsMap[blockId] : undefined;
     const range = slate?.selection;
-    if (!slate || !range || SlateRange.isCollapsed(range)) return null;
-    return { slate, range };
+    if (!blockId || !slate || !range || SlateRange.isCollapsed(range))
+      return null;
+    return { blockId, slate, range };
+  };
+  const openSelectionColors = (anchor: HTMLElement) => {
+    const selected = selectedTextRange();
+    if (
+      !selected ||
+      editor.readOnly ||
+      conflict ||
+      modeRef.current !== 'visual'
+    )
+      return;
+    const text = SlateEditor.string(selected.slate, selected.range);
+    if (text !== window.getSelection()?.toString()) return;
+    const rect = anchor.getBoundingClientRect();
+    setSelectionColors({
+      ...selected,
+      slate: selected.slate as ReactEditor,
+      range: structuredClone(selected.range),
+      text,
+      children: JSON.stringify(selected.slate.children),
+      document: editorDocumentRef.current,
+      input: inputVersionRef.current,
+      anchor: { left: rect.left, bottom: rect.bottom },
+    });
   };
   const toggleSelectionMark = (mark: Mark) => {
     const current = selectedTextRange();
@@ -6985,6 +7020,26 @@ export function CmsApp() {
           </div>
         </div>
         {trashConfirmation.dialog}
+        {selectionColors &&
+          mode === 'visual' &&
+          !pageLocked &&
+          !conflict &&
+          selectionColors.document === editorDocumentRef.current &&
+          activeRef.current && (
+            <SelectionColorPicker
+              editor={editor}
+              target={selectionColors}
+              isCurrent={() =>
+                selectionColors.document === editorDocumentRef.current &&
+                activeRef.current &&
+                selectionColors.input === inputVersionRef.current &&
+                modeRef.current === 'visual' &&
+                !pageLocked &&
+                !conflict
+              }
+              onClose={() => setSelectionColors(null)}
+            />
+          )}
         {localDraftsOpen && (
           <LocalDraftsDialog
             store={drafts}
@@ -7373,6 +7428,7 @@ export function CmsApp() {
           </p>
         )}
         {annotationController.selection &&
+          !selectionColors &&
           createPortal(
             <button
               type="button"
@@ -8626,7 +8682,7 @@ export function CmsApp() {
                           {/* Drag a block (or the selected blocks) by its ⋮⋮ handle. */}
                           <BlockDndContext editor={editor} enableMultiDrag>
                             <YooptaEditor
-                              key={pageLocked ? 'readonly' : 'editable'}
+                              key={`${editorDocumentRef.current}:${pageLocked ? 'readonly' : 'editable'}`}
                               editor={editor}
                               // Yoopta focuses the body whenever this turns true (e.g. opening a page),
                               // which stole focus from the title; like Notion, nothing is focused on open.
@@ -8685,6 +8741,13 @@ export function CmsApp() {
                               <FloatingToolbar>
                                 {() => {
                                   const current = selectedTextRange();
+                                  const canColor = Boolean(
+                                    current &&
+                                      SlateEditor.string(
+                                        current.slate,
+                                        current.range
+                                      ) === window.getSelection()?.toString()
+                                  );
                                   const on = (mark: Mark) =>
                                     Boolean(
                                       current &&
@@ -8697,6 +8760,9 @@ export function CmsApp() {
                                   return (
                                     <FloatingToolbar.Content
                                       className="cms-format-toolbar"
+                                      hidden={
+                                        selectionColors !== null || pageLocked
+                                      }
                                       onMouseDown={(event: MouseEvent) =>
                                         event.preventDefault()
                                       }
@@ -8767,6 +8833,31 @@ export function CmsApp() {
                                           }
                                         >
                                           <Link2 size={15} />
+                                        </FloatingToolbar.Button>
+                                        <FloatingToolbar.Button
+                                          aria-label="文字顏色與背景"
+                                          title={
+                                            canColor
+                                              ? '文字顏色與背景'
+                                              : '請先在同一個文字區塊內選取內容'
+                                          }
+                                          disabled={
+                                            !canColor || pageLocked || conflict
+                                          }
+                                          onClick={(
+                                            event: MouseEvent<HTMLButtonElement>
+                                          ) =>
+                                            openSelectionColors(
+                                              event.currentTarget
+                                            )
+                                          }
+                                        >
+                                          <span
+                                            className="cms-color-trigger"
+                                            aria-hidden="true"
+                                          >
+                                            A
+                                          </span>
                                         </FloatingToolbar.Button>
                                       </FloatingToolbar.Group>
                                       <FloatingToolbar.Separator />

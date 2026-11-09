@@ -62,19 +62,19 @@ export function toggleMark(editor: BaseEditor, range: Range, mark: Mark) {
     });
 }
 
-/** The color shared by the whole range, '' when none or mixed. */
+/** The shared color, '' for the default, null for a mixed selection. */
 export function rangeColor(
   editor: BaseEditor,
   range: Range,
   mark: ColorMarkName
-): string {
+): string | null {
   const values = new Set(
     textsIn(editor, range).map(
       ([node]) => (node as unknown as Record<string, unknown>)[mark] ?? ''
     )
   );
   const [only] = values;
-  return values.size === 1 && typeof only === 'string' ? only : '';
+  return values.size > 1 ? null : typeof only === 'string' ? only : '';
 }
 
 /** Sets a text or background color name, or removes it with ''. */

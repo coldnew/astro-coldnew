@@ -157,8 +157,9 @@ describe('colors', () => {
         },
         'color'
       )
-    ).toBe('');
+    ).toBeNull();
     setColor(editor, range([0, 0], 0, 5), 'color', '');
+    expect(rangeColor(editor, range([0, 0], 0, 5), 'color')).toBe('');
     expect(
       (editor.children[0] as never as { children: object[] }).children[0]
     ).toEqual({
