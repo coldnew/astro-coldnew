@@ -3,6 +3,7 @@ import { summaryFingerprint } from '../../lib/page-notes.mjs';
 import {
   browserDraftStore,
   draftKey,
+  draftRecoverySession,
   draftSession,
   type NoteDraft,
 } from './note-drafts';
@@ -19,7 +20,8 @@ export function useSummaryDraft(
   markdown: string
 ) {
   const store = useMemo(browserDraftStore, []);
-  const session = useMemo(() => draftSession(sessionStorage), []);
+  const session = useMemo(() => draftSession(), []);
+  const predecessor = useMemo(() => draftRecoverySession(), []);
   const page = `summary:${workspaceId}:${pageId}`;
   const key = draftKey(page, session);
   const fingerprint = useMemo(() => summaryFingerprint(markdown), [markdown]);
@@ -47,7 +49,11 @@ export function useSummaryDraft(
               draft.page === page && typeof draft.form.text === 'string'
           )
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-        const own = matches.find((draft) => draft.session === session);
+        const own =
+          matches.find((draft) => draft.session === session) ??
+          matches.find(
+            (draft) => !draft.retained && draft.session === predecessor
+          );
         if (own) {
           setProposal(own.form as Proposal);
           setRecovered(true);
@@ -63,7 +69,7 @@ export function useSummaryDraft(
     return () => {
       current = false;
     };
-  }, [store, page, session]);
+  }, [store, page, session, predecessor]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: proposal changes schedule persistence; pagehide reads the latest value.
   useEffect(() => {
     const flush = () => {

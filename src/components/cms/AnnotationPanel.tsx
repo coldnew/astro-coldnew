@@ -82,7 +82,7 @@ export function AnnotationPanel(props: Props) {
     id: string;
   }>();
   const store = useMemo(browserDraftStore, []);
-  const session = useMemo(() => draftSession(sessionStorage), []);
+  const session = useMemo(() => draftSession(), []);
   const page = `annotation:${props.workspaceId}:${props.pageId}`;
   const key = draftKey(page, session);
   const journal = `notes-annotation-composer:${key}`;

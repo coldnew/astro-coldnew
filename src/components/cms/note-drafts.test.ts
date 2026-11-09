@@ -28,6 +28,29 @@ const page = {
 };
 
 describe('decideDraft', () => {
+  it('reads a predecessor without granting it the current writer slot', () => {
+    const previous = draft({ session: 'previous' });
+    expect(decideDraft([previous], page, 'writer', 'previous')).toMatchObject({
+      action: 'restore',
+      draft: { session: 'previous' },
+    });
+    const owned = draft({ session: 'writer', markdown: 'current writer' });
+    expect(
+      decideDraft([previous, owned], page, 'writer', 'previous')
+    ).toMatchObject({ action: 'restore', draft: { session: 'writer' } });
+    expect(
+      decideDraft([{ ...previous, retained: true }], page, 'writer', 'previous')
+        .action
+    ).toBe('offer');
+    expect(
+      decideDraft(
+        [{ ...previous, baseRevision: 'old' }],
+        page,
+        'writer',
+        'previous'
+      ).action
+    ).toBe('offer');
+  });
   it('does not retire an unapplied future merge just because the source matches disk', () => {
     const proposal = draft({
       markdown: page.markdown,
@@ -96,6 +119,31 @@ describe('decideDraft', () => {
 });
 
 describe('storage helpers', () => {
+  it('copies a reviewed predecessor into retained recovery without moving its active slot', async () => {
+    const store = memoryDraftStore();
+    const original = draft({ pendingSave: { version: 99 } });
+    const backup = draft({
+      session: 'retained:copy',
+      retained: true,
+      pendingSave: original.pendingSave,
+    });
+    await store.put(original);
+    expect(await store.archiveIf(original, backup, true)).toBe(true);
+    expect(
+      (await store.list()).find((item) => item.key === original.key)
+    ).toEqual(original);
+    await store.put({ ...original, markdown: 'newer original branch' });
+    expect(
+      await store.archiveIf(
+        original,
+        draft({ session: 'retained:stale', retained: true }),
+        true
+      )
+    ).toBe(false);
+    expect(
+      (await store.list()).find((item) => item.key === backup.key)
+    ).toEqual(backup);
+  });
   it('archives only the expected record into an independent slot without overwriting edits', async () => {
     const store = memoryDraftStore();
     const original = draft({});

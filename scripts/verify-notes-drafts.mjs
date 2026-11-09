@@ -150,9 +150,9 @@ try {
       }
       throw Error(`Draft never stored: ${text}`);
     };
-    const draftCount = (page, pageId) =>
+    const draftCount = (page, pageId, sessions) =>
       page.evaluate(
-        (id) =>
+        ({ id, sessions }) =>
           new Promise((resolve) => {
             const request = indexedDB.open('notes-drafts', 1);
             request.onupgradeneeded = () =>
@@ -164,11 +164,16 @@ try {
                 .getAll();
               all.onsuccess = () =>
                 resolve(
-                  all.result.filter((draft) => !id || draft.page === id).length
+                  all.result.filter(
+                    (draft) =>
+                      !draft.retained &&
+                      (!id || draft.page === id) &&
+                      (!sessions || sessions.includes(draft.session))
+                  ).length
                 );
             };
           }),
-        pageId
+        { id: pageId, sessions }
       );
 
     await launch();
@@ -198,6 +203,9 @@ try {
     await typeBody(page, '，再補一句');
     await draftHas(page, '離線新增的文字，再補一句');
     await stored(page);
+    const predecessorSession = await page.evaluate(() =>
+      sessionStorage.getItem('notes-draft-session')
+    );
     await page.reload();
     await page.getByText('已還原此分頁未儲存的內容').waitFor();
     await page
@@ -219,7 +227,19 @@ try {
     }
     await page.getByText('筆記已儲存').waitFor();
     await delay(500);
-    assert.equal(await draftCount(page), 0);
+    const acknowledgedSession = await page.evaluate(() =>
+      sessionStorage.getItem('notes-draft-session')
+    );
+    assert.equal(
+      await draftCount(page, note.id, [acknowledgedSession]),
+      0,
+      'the acknowledged writer retires its own draft'
+    );
+    if (predecessorSession !== acknowledgedSession)
+      assert(
+        (await draftCount(page, note.id, [predecessorSession])) > 0,
+        'an unproven predecessor namespace is not deleted by the new writer'
+      );
 
     // 3. Browser restart keeps a draft; a server change marks it stale.
     await page.goto(url(other));
@@ -299,7 +319,12 @@ try {
     await draftHas(first, '分頁一');
     await typeBody(second, ' 分頁二');
     await draftHas(second, '分頁二');
-    assert.equal(await draftCount(first, note.id), 2);
+    const activeSessions = await Promise.all(
+      [first, second].map((tab) =>
+        tab.evaluate(() => sessionStorage.getItem('notes-draft-session'))
+      )
+    );
+    assert.equal(await draftCount(first, note.id, activeSessions), 2);
 
     await page.setViewportSize({ width: 390, height: 844 });
     assert(

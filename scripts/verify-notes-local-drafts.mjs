@@ -440,10 +440,10 @@ try {
       .waitFor();
     const newerBody = `${recoverable.markdown}\n\nAfter lost acknowledgement`;
     await sourceEditor.fill(newerBody);
-    const session = await page.evaluate(() =>
+    let session = await page.evaluate(() =>
       sessionStorage.getItem('notes-draft-session')
     );
-    const ownKey = `${source.id}|${session}`;
+    let ownKey = `${source.id}|${session}`;
     const waitDraft = async (condition) => {
       const deadline = Date.now() + 10000;
       while (Date.now() < deadline) {
@@ -466,6 +466,10 @@ try {
     assert.deepEqual(beforeReload.mergeDraft, recoverable.mergeDraft);
     await page.reload();
     await dialog.waitFor();
+    session = await page.evaluate(() =>
+      sessionStorage.getItem('notes-draft-session')
+    );
+    ownKey = `${source.id}|${session}`;
     assert(
       (
         await dialog

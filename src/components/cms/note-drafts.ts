@@ -35,24 +35,18 @@ export type DraftStore = {
   put(draft: NoteDraft): Promise<void>;
   delete(key: string): Promise<void>;
   deleteIf(draft: NoteDraft): Promise<boolean>;
-  archiveIf(draft: NoteDraft, next: NoteDraft): Promise<boolean>;
+  /** keepSource makes a read-only predecessor backup without moving its active slot. */
+  archiveIf(
+    draft: NoteDraft,
+    next: NoteDraft,
+    keepSource?: boolean
+  ): Promise<boolean>;
   list(): Promise<NoteDraft[]>;
 };
 
 export const draftKey = (page: string, session: string) => `${page}|${session}`;
 
-/** Per-tab session ID; survives reloads of the same tab, not new tabs. */
-export function draftSession(storage: Pick<Storage, 'getItem' | 'setItem'>) {
-  try {
-    const existing = storage.getItem('notes-draft-session');
-    if (existing) return existing;
-    const created = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-    storage.setItem('notes-draft-session', created);
-    return created;
-  } catch {
-    return `${Date.now().toString(36)}-volatile`;
-  }
-}
+export { draftRecoverySession, draftSession } from './draft-session';
 
 export type DraftDecision =
   | { action: 'none' }
@@ -76,7 +70,8 @@ export function decideDraft(
     markdown: string;
     form: Record<string, unknown>;
   },
-  session: string
+  session: string,
+  recoverySession?: string
 ): DraftDecision {
   const relevant = drafts
     .filter(
@@ -90,7 +85,9 @@ export function decideDraft(
     )
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   if (!relevant.length) return { action: 'none' };
-  const own = relevant.find((draft) => draft.session === session);
+  const own =
+    relevant.find((draft) => draft.session === session) ??
+    relevant.find((draft) => draft.session === recoverySession);
   if (
     own &&
     !own.retained &&
@@ -140,7 +137,7 @@ export function memoryDraftStore(): DraftStore {
         return false;
       return items.delete(draft.key);
     },
-    async archiveIf(draft, next) {
+    async archiveIf(draft, next, keepSource = false) {
       if (
         next.key === draft.key ||
         next.page !== draft.page ||
@@ -155,7 +152,7 @@ export function memoryDraftStore(): DraftStore {
         return false;
       if (items.has(next.key)) return false;
       items.set(next.key, structuredClone(next));
-      items.delete(draft.key);
+      if (!keepSource) items.delete(draft.key);
       return true;
     },
     async list() {
@@ -234,7 +231,7 @@ export function browserDraftStore(): DraftStore {
         .catch(() => false);
       return (await fallback.deleteIf(draft)) || removed;
     },
-    async archiveIf(draft, next) {
+    async archiveIf(draft, next, keepSource = false) {
       if (
         next.key === draft.key ||
         next.page !== draft.page ||
@@ -259,7 +256,7 @@ export function browserDraftStore(): DraftStore {
                   target.onsuccess = () => {
                     if (target.result !== undefined) return;
                     store.put(next);
-                    store.delete(draft.key);
+                    if (!keepSource) store.delete(draft.key);
                     changed = true;
                   };
                 }
@@ -270,7 +267,7 @@ export function browserDraftStore(): DraftStore {
             })
         )
         .catch(() => false);
-      return (await fallback.archiveIf(draft, next)) || replaced;
+      return (await fallback.archiveIf(draft, next, keepSource)) || replaced;
     },
     async list() {
       const stored = await run<NoteDraft[]>('readonly', (store) =>

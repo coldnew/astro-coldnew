@@ -118,6 +118,7 @@ import {
   browserDraftStore,
   decideDraft,
   draftKey,
+  draftRecoverySession,
   draftSession,
   type NoteDraft,
   obsoleteDrafts,
@@ -1098,7 +1099,8 @@ export function CmsApp() {
     setForm(loaded);
   };
   const drafts = useMemo(() => browserDraftStore(), []);
-  const draftSessionId = useMemo(() => draftSession(sessionStorage), []);
+  const draftSessionId = useMemo(() => draftSession(), []);
+  const predecessorSession = useMemo(() => draftRecoverySession(), []);
   /** Draft identity of the open page: its ID, or `new:<id>` before the first save. */
   const draftPageRef = useRef('');
   const [draftOffer, setDraftOffer] = useState<{
@@ -3254,14 +3256,38 @@ export function CmsApp() {
     };
     for (const old of obsoleteDrafts(all, saved)) void drafts.deleteIf(old);
     if (request !== selectionRequestRef.current) return;
-    const decision = decideDraft(all, saved, draftSessionId);
+    const decision = decideDraft(
+      all,
+      saved,
+      draftSessionId,
+      predecessorSession
+    );
     if (decision.action === 'restore') {
-      if (!dirtyRef.current && !savingRef.current)
-        applyDraft(decision.draft, false);
+      let source = decision.draft;
+      if (source.session !== draftSessionId) {
+        const archiveSession = `retained:session:${uniqueId()}`;
+        const archive = {
+          ...structuredClone(source),
+          key: draftKey(source.page, archiveSession),
+          session: archiveSession,
+          retained: true,
+          version: uniqueId(),
+        };
+        if (!(await drafts.archiveIf(source, archive, true))) {
+          if (request === selectionRequestRef.current)
+            setDraftNotice(
+              '前一份草稿已變更，請從「本機草稿」重新選取；沒有套用舊內容。'
+            );
+          return;
+        }
+        source = archive;
+      }
+      if (request !== selectionRequestRef.current) return;
+      if (!dirtyRef.current && !savingRef.current) applyDraft(source, false);
       else
         setDraftOffer({
-          draft: decision.draft,
-          stale: decision.draft.baseRevision !== post.revision,
+          draft: source,
+          stale: source.baseRevision !== post.revision,
           others: 0,
         });
     } else if (decision.action === 'offer') setDraftOffer(decision);

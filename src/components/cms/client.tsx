@@ -9,11 +9,21 @@ import '../../styles/cms.css';
 import '../../styles/reading.css';
 import '../../styles/x-post.css';
 import { CmsApp } from './CmsApp';
+import { initializeDraftSession } from './draft-session';
 
 const root = document.getElementById('cms-root');
 
 if (root) {
-  createRoot(root).render(<CmsApp />);
+  root.setAttribute('role', 'status');
+  root.textContent = '正在準備本機草稿…';
+  void initializeDraftSession()
+    .then(() => {
+      root.removeAttribute('role');
+      createRoot(root).render(<CmsApp />);
+    })
+    .catch(() => {
+      root.textContent = '本機草稿初始化失敗，請重新整理；既有草稿未移除。';
+    });
 }
 
 if (import.meta.hot) import.meta.hot.send('cms:workspace');
