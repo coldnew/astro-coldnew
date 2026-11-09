@@ -1430,3 +1430,10 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 分頁前身草稿只自動接續一次；此分頁已有自己的接續後，不再因採用磁碟或完成儲存又暗中重放父分頁的舊 pending UUID。原草稿／備份保持可手動尋回，不刪其他活躍分頁紀錄。取消採用的 verifier 改為逐筆比較既有備份完全不變，不再假設 reload 之前一定沒有備份。
 - 驗證：verify:live 的 Chromium／Firefox 實測外部改名＋同名替身、history 長度不變、慢讀期間新輸入在編輯器與 IndexedDB 均保留、乾淨原文消失仍保存完整基準／未知屬性、一般儲存與 Cmd/Ctrl+S 不寫 page／save API、替身磁碟 bytes 不變。local-drafts、save-state、conflicts、tab-ownership 的 Chromium／Firefox 回歸通過；590 tests／117 files、Astro check 0 errors／0 warnings（18 hints）、notes build 與修改檔 Biome 通過。
 - SYS03／121／233 仍保持未完成：復原 URL 返回／前進及讀取期間草稿競爭尚待最後稽核，不用本步完成代替整項驗收。真人來源／公開快照不變，未部署 GitHub。
+
+
+### SYS03 最終稽核：載入期間的草稿競爭（2026-11-09）
+
+- 擴充 `verify:local-drafts`：在穩定 ID 來源 GET 尚未回應時，以另一寫入者更新已選草稿的正文與未知待確認請求，刻意保留相同 key／updatedAt。回應後必須拒絕載入舊快照，保留目前編輯器、完整較新草稿及既有磁碟狀態，且不送出 POST；接續獨立驗證取消延遲讀取。
+- `rtk npm run verify:local-drafts` 通過 notes build 與 Chromium／Firefox 完整驗證；`rtk proxy npx biome check --write scripts/verify-notes-local-drafts.mjs` 通過。此次只新增驗收，既有完整快照重查已滿足這個競爭案例，未修改產品程式、真人筆記或發布內容。
+- SYS03／121／233 仍未完成。直接檢查發現 `notes-history.ts` 的 entry／URL／比對未包含 `draft`，而 popstate 只按 path／view 路由；復原 URL 返回／前進仍需實作與雙瀏覽器驗證，不以本案例通過替代整項完成。

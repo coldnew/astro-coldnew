@@ -623,6 +623,53 @@ try {
       .filter({ hasText: '來源資料不完整' })
       .waitFor();
     await page.unroute('**/api/workspace/page?id=*', incompleteRead);
+    // Another tab can replace the selected record while its ID read is in
+    // flight. Recheck the complete snapshot after the response, even when
+    // timestamp and key are unchanged, before changing the current editor.
+    let releaseRace;
+    const raceGate = new Promise((resolve) => {
+      releaseRace = resolve;
+    });
+    let startRace;
+    const raceStarted = new Promise((resolve) => {
+      startRace = resolve;
+    });
+    const holdRace = async (route) => {
+      startRace();
+      await raceGate;
+      await route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Document not found' }),
+      });
+    };
+    await page.route('**/api/workspace/page?id=*', holdRace);
+    await dialog
+      .getByRole('button', { name: '載入這份草稿', exact: true })
+      .click();
+    await raceStarted;
+    const competingDraft = {
+      ...recoverable,
+      markdown:
+        'Concurrent tab body must not be replaced by the reviewed snapshot',
+      pendingSave: { version: 99, opaque: 'new concurrent request' },
+    };
+    await transact('put', [competingDraft]);
+    releaseRace();
+    await dialog
+      .getByRole('alert')
+      .filter({ hasText: '選定草稿已變更或移除' })
+      .waitFor();
+    assert((await sourceEditor.innerText()).includes(unbased.markdown));
+    assert.deepEqual(
+      (await transact('list')).find((record) => record.key === recoverable.key),
+      competingDraft,
+      'post-read snapshot check preserves the competing full record'
+    );
+    assert.equal(posts, beforeUnbasedPosts);
+    await page.unroute('**/api/workspace/page?id=*', holdRace);
+    // Restore the reviewed fixture to exercise cancellation independently.
+    await transact('put', [recoverable]);
     let releaseRead;
     const gate = new Promise((resolve) => {
       releaseRead = resolve;
