@@ -290,8 +290,14 @@ export function createDatabases({
             (item) => item.id
           )
         );
+        // Retain unresolved IDs already in the source when the user keeps
+        // them selected; editing another link must not silently erase them.
+        const previous = row.frontmatter.properties?.[name];
+        const existing = new Set(Array.isArray(previous) ? previous : []);
         coerced = Array.isArray(coerced)
-          ? coerced.filter((linked) => known.has(linked))
+          ? coerced.filter(
+              (linked) => known.has(linked) || existing.has(linked)
+            )
           : null;
         if (coerced && !coerced.length) coerced = null;
         if (partner) {
@@ -593,18 +599,75 @@ export function createDatabases({
         }
       }
       if (action.type === 'delete') {
-        if (!schema.properties.some((p) => p.name === action.name))
-          throw new ContentError('沒有這個屬性', 404);
-        await rewriteRows(rows, (properties) => {
-          const next = { ...properties };
-          delete next[action.name];
-          return next;
-        });
-        schema.properties = schema.properties.filter(
-          (p) => p.name !== action.name
-        );
-        schema.views = dropFromViews(schema.views, action.name);
-        return writeSchema((await load(id)).page, schema);
+        const property = schema.properties.find((p) => p.name === action.name);
+        if (!property) throw new ContentError('沒有這個屬性', 404);
+        for (const row of rows) {
+          const values = row.frontmatter.properties;
+          if (
+            values != null &&
+            (typeof values !== 'object' || Array.isArray(values))
+          )
+            throw new ContentError(
+              `「${row.title}」使用無法安全刪除的原始屬性格式，未寫入；請先備份並核對。`,
+              409
+            );
+        }
+        let partner;
+        let back;
+        if (property.type === 'relation' && property.reverse) {
+          partner = await load(property.database);
+          back = partner.schema.properties.find(
+            (item) => item.name === property.reverse
+          );
+          if (
+            partner.page.id === page.id ||
+            partner.page.workspaceId !== page.workspaceId ||
+            !back ||
+            back.type !== 'relation' ||
+            back.database !== id ||
+            back.reverse !== action.name
+          )
+            throw new ContentError(
+              '雙向關聯的反向定義不一致，未刪除；請先核對兩個資料庫。',
+              409
+            );
+        }
+        let confirmed = 0;
+        let stage = '資料列';
+        try {
+          await rewriteRows(
+            rows,
+            (properties) => {
+              const next = { ...properties };
+              delete next[action.name];
+              return next;
+            },
+            () => {
+              confirmed++;
+            }
+          );
+          // Deleting this column does not authorize deleting the partner's
+          // values. Keep that column as a usable one-way relation instead.
+          if (partner && back) {
+            stage = '反向關聯 schema';
+            delete back.reverse;
+            await writeSchema(partner.page, partner.schema);
+          }
+          schema.properties = schema.properties.filter(
+            (p) => p.name !== action.name
+          );
+          schema.views = dropFromViews(schema.views, action.name);
+          if (schema.defaults) delete schema.defaults[action.name];
+          stage = '主資料庫 schema';
+          return await writeSchema(page, schema);
+        } catch (cause) {
+          const error = new ContentError(
+            `屬性刪除尚未全部確認：已確認 ${confirmed} 列，目前階段為${stage}，該次寫入也可能已落盤。已完成內容會保留；請先備份並重讀原始屬性與兩側 schema，確認目前範圍後再操作，不要盲目重送。${cause instanceof Error ? cause.message : String(cause)}`,
+            cause?.status ?? 500
+          );
+          error.code = 'DATABASE_SCHEMA_PARTIAL';
+          throw error;
+        }
       }
       if (action.type === 'update') {
         const property = schema.properties.find((p) => p.name === action.name);

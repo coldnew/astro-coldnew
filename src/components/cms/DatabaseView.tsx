@@ -402,7 +402,7 @@ function PropertyHeader({
             onClick={() => {
               if (
                 window.confirm(
-                  `刪除屬性「${property.name}」？所有列的這個值都會移除（可從版本紀錄還原）。`
+                  `刪除屬性「${property.name}」？所有列的這個值都會移除（可從版本紀錄還原）。${property.type === 'relation' && property.reverse ? '另一側的欄位與值會保留，改為單向關聯。' : ''}`
                 )
               )
                 void onAction({ type: 'delete', name: property.name });

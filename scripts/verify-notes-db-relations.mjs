@@ -294,6 +294,71 @@ try {
     await page.screenshot({
       path: `agent-screenshots/db-relations-${name}.png`,
     });
+    // Delete only the selected column. The partner stays usable as one-way,
+    // and none of its existing row bytes are rewritten by this operation.
+    const inverseBeforeDelete = await Promise.all(
+      projectRows.map((row) => readFile(path.join(pages, row.path), 'utf8'))
+    );
+    let confirmation = '';
+    page.once('dialog', (dialog) => {
+      confirmation = dialog.message();
+      void dialog.accept();
+    });
+    await table.getByRole('button', { name: '所屬專案', exact: true }).click();
+    await table
+      .getByRole('group', { name: '屬性：所屬專案' })
+      .getByRole('button', { name: '刪除屬性', exact: true })
+      .click();
+    await table
+      .getByRole('button', { name: '所屬專案', exact: true })
+      .waitFor({ state: 'detached' });
+    assert.match(confirmation, /另一側的欄位與值會保留，改為單向關聯/);
+    const remaining = (
+      await api(`database?id=${projects.id}`)
+    ).schema.properties.find((property) => property.name === inverseName);
+    assert.equal(remaining.database, tasks.id);
+    assert.equal(remaining.reverse, undefined);
+    assert.deepEqual(
+      await Promise.all(
+        projectRows.map((row) => readFile(path.join(pages, row.path), 'utf8'))
+      ),
+      inverseBeforeDelete
+    );
+    await page.goto(
+      `${origin}/app?workspace=${home}&path=${encodeURIComponent(projects.path)}`
+    );
+    const oneWay = other.getByLabel(`網站：${inverseName}`, { exact: true });
+    await oneWay.waitFor();
+    assert.equal(
+      await other
+        .getByRole('button', {
+          name: `網站：${inverseName}：核對雙向關聯`,
+          exact: true,
+        })
+        .count(),
+      0
+    );
+    await other
+      .getByRole('row')
+      .filter({ has: page.getByLabel(`網站：${inverseName}`, { exact: true }) })
+      .getByRole('button', { name: '移除 設計', exact: true })
+      .click();
+    for (let attempt = 0; ; attempt++) {
+      const current = (await api(`page?id=${website.id}`)).post;
+      if (!current.frontmatter.properties[inverseName].includes(taskRow.id)) {
+        assert.deepEqual(current.frontmatter.properties[inverseName], [
+          'unrelated-link',
+        ]);
+        assert.deepEqual(current.frontmatter.properties.custom, {
+          keep: '中文🙂',
+        });
+        break;
+      }
+      if (attempt > 80)
+        throw new Error('Detached relation did not remain editable');
+      await delay(100);
+    }
+    assert.deepEqual(errors, []);
     await browser.close();
     browser = null;
     console.log(

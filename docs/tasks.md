@@ -1534,3 +1534,12 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 真實列的雙向關聯提供鍵盤可操作、至少 44px 的「核對」按鈕；明確使用目前顯示值與 revision，重整不自動修復或重放舊請求。預設值表單不提供此動作。
 - 新增 5 tests：新增／移除中斷後重建服務核對、反向 schema 缺失零寫入、不支援的值拒絕與未知資料保留、外部來源變更停止更新。完整 625 tests／121 files 通過；Astro check 0 errors／0 warnings（18 hints）。database 與 db-relations 的 Chromium／Firefox 通過，涵蓋重整零自動 POST、鍵盤明確修復、其他連結／metadata 保留、正向及已一致反向列 revision 不變、390px 44px 按鈕；已檢視窄螢幕截圖。
 - SYS04 仍未完成：這不是跨檔原子交易，也沒有持久化操作日誌；硬中斷須重讀並由使用者明確選定正向值核對，schema／刪除與其他動作仍待稽核。SYS05／124／234 完整備份復原範圍不變。未修改真人來源、公開快照或部署。
+
+### SYS04 資料庫屬性刪除的部分完成與反向保留（2026-11-09）
+
+- 稽核確認刪除和改名先前有相同的 schema 覆蓋缺口：列改完後以最新 revision 授權舊 schema。另有第二列寫入失敗只回原始錯誤、不支援的原始 properties 被展成 object，以及刪除雙向欄位後反向定義仍指向不存在欄位。六個新模型案例先在舊實作全部失敗，修正後通過。
+- 刪除先檢查全列原始格式與雙向定義，無法安全處理時整組拒絕且不寫入。逐列仍經 revision／檢查點，略過已無該 key 的列；主 schema 使用起始 revision，保留外部新欄位。成功同時移除 defaults／view 引用。中斷回 `DATABASE_SCHEMA_PARTIAL`，列出確認數量、目前階段、失敗寫入也可能已落盤與重讀核對步驟，不宣稱回滾。
+- 刪除雙向欄位只移除選定側的值；另一側欄位與值保留，schema 移除 reverse 後成為可編輯的單向關聯，確認視窗明示此結果。Browser 追加驗證發現編輯另一個關聯會清掉既有但目前找不到的 ID，新增第七個模型案例先重現再修正：既有且仍選取的 ID 保留，新加入的不存在目標仍拒絕，不順便清理未知資料。
+- 新增 `verify-notes-db-deletion.mjs` 並接入 `verify:database`／`verify:notes`。隔離目錄使用真實唯讀子目錄造成第二列 EACCES：Chromium／Firefox 核對第一列成功、其他列與 schema bytes 不變、HTTP 500／錯誤識別碼與明確部分完成提示；重啟／重整零自動續送，解除權限後明確操作成功且已完成列 revision 不變，未知 MDX／custom／null／標籤／父子／私人狀態保留。已檢視 390px 提示截圖。
+- database 與擴充後 db-relations 的 Chromium／Firefox 回歸通過，後者核對刪除確認文字、另一側列 bytes 完全不變、轉單向後可移除已知連結且保留其他未解析 ID。完整 632 tests／121 files、notes build、修改檔 Biome、Astro check 0 errors／0 warnings（18 hints）通過。
+- 這不是多檔交易或持久化日誌：已完成列不會因失敗而復原；兩側 schema 若已不一致須先備份並人工核對，不能盲目重送。SYS04 的其他 schema 動作、快照與硬中斷尋回，以及 SYS05／124／234 完整備份復原仍待完成。未操作真人內容、公開快照或部署。

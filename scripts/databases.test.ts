@@ -847,3 +847,253 @@ test('a source changed after its forward save prevents applying stale reverse up
     (await store.read(one.path)).frontmatter.properties?.Tasks
   ).toBeUndefined();
 });
+
+test('delete reports partial rows and explicit fresh retry preserves already completed rows', async () => {
+  const { store, db } = await setup();
+  const page = await db.create({ workspaceId: 'personal', title: 'Delete' });
+  const first = await db.addRow(page.id, {
+    title: 'first',
+    values: { 狀態: '完成' },
+  });
+  const second = await db.addRow(page.id, {
+    title: 'second',
+    values: { 狀態: '未開始' },
+  });
+  const failing = createDatabases({
+    store,
+    save: async (payload) => {
+      if (payload.path === second.path) throw new Error('Disk full');
+      return store.save(payload);
+    },
+  });
+  await expect(
+    failing.changeSchema(page.id, { type: 'delete', name: '狀態' })
+  ).rejects.toMatchObject({
+    code: 'DATABASE_SCHEMA_PARTIAL',
+    message: expect.stringContaining('已確認 1 列'),
+  });
+  const completed = await store.read(first.path);
+  expect(completed.frontmatter.properties?.狀態).toBeUndefined();
+  expect((await store.read(second.path)).frontmatter.properties.狀態).toBe(
+    '未開始'
+  );
+  expect((await store.read(page.path)).revision).toBe(page.revision);
+  const external = await store.save({
+    path: completed.path,
+    revision: completed.revision,
+    markdown: '保留新正文🙂',
+    frontmatter: { custom: { future: null } },
+  });
+  const restarted = createDatabases({
+    store,
+    save: (payload) => store.save(payload),
+  });
+  await restarted.changeSchema(page.id, { type: 'delete', name: '狀態' });
+  expect((await store.read(first.path)).revision).toBe(external.revision);
+  expect(
+    (await store.read(second.path)).frontmatter.properties?.狀態
+  ).toBeUndefined();
+  expect(
+    (await db.get(page.id)).schema.properties.some((p) => p.name === '狀態')
+  ).toBe(false);
+});
+
+test('delete cannot replace an external schema edit after row writes', async () => {
+  const { store, db } = await setup();
+  const page = await db.create({
+    workspaceId: 'personal',
+    title: 'Delete race',
+  });
+  const row = await db.addRow(page.id, {
+    title: 'row',
+    values: { 狀態: '完成' },
+  });
+  let externalRevision = '';
+  const racing = createDatabases({
+    store,
+    save: async (payload) => {
+      const saved = await store.save(payload);
+      if (payload.path === row.path) {
+        const external = await store.save({
+          path: page.path,
+          revision: page.revision,
+          frontmatter: {
+            database: {
+              ...page.frontmatter.database,
+              properties: [
+                ...page.frontmatter.database.properties,
+                { name: 'External', type: 'text' },
+              ],
+            },
+          },
+        });
+        externalRevision = external.revision;
+      }
+      return saved;
+    },
+  });
+  await expect(
+    racing.changeSchema(page.id, { type: 'delete', name: '狀態' })
+  ).rejects.toMatchObject({ status: 409, code: 'DATABASE_SCHEMA_PARTIAL' });
+  const current = await store.read(page.path);
+  expect(current.revision).toBe(externalRevision);
+  expect(
+    current.frontmatter.database.properties.some((p) => p.name === 'External')
+  ).toBe(true);
+});
+
+test('delete preflights opaque properties across all rows before writing', async () => {
+  const { root, store, db } = await setup();
+  const page = await db.create({
+    workspaceId: 'personal',
+    title: 'Opaque delete',
+  });
+  const first = await db.addRow(page.id, {
+    title: 'first',
+    values: { 狀態: '完成' },
+  });
+  const opaque = await db.addRow(page.id, { title: 'opaque' });
+  await store.save({
+    path: opaque.path,
+    revision: opaque.revision,
+    frontmatter: { properties: ['unsupported'] },
+  });
+  const raw = await readFile(path.join(root, opaque.path), 'utf8');
+  await expect(
+    db.changeSchema(page.id, { type: 'delete', name: '狀態' })
+  ).rejects.toMatchObject({ status: 409 });
+  expect((await store.read(first.path)).revision).toBe(first.revision);
+  expect((await store.read(page.path)).revision).toBe(page.revision);
+  expect(await readFile(path.join(root, opaque.path), 'utf8')).toBe(raw);
+});
+
+test('delete removes its default and detaches a two-way partner while preserving its rows', async () => {
+  const { store, db, projects, tasks, one, task } = await relationFixture();
+  await db.changeSchema(tasks.id, {
+    type: 'settings',
+    defaults: { Projects: [one.id], 狀態: '完成' },
+  });
+  await db.setCell({
+    path: task.path,
+    revision: task.revision,
+    property: 'Projects',
+    value: [one.id],
+  });
+  const inverse = await store.read(one.path);
+  await db.changeSchema(tasks.id, { type: 'delete', name: 'Projects' });
+  const data = await db.get(tasks.id);
+  expect(data.schema.defaults).toEqual({ 狀態: '完成' });
+  expect((await store.read(tasks.path)).frontmatter.database.defaults).toEqual({
+    狀態: '完成',
+  });
+  expect(data.schema.properties.some((p) => p.name === 'Projects')).toBe(false);
+  const back = (await db.get(projects.id)).schema.properties.find(
+    (p) => p.name === 'Tasks'
+  );
+  expect(back).toEqual({ name: 'Tasks', type: 'relation', database: tasks.id });
+  expect((await store.read(one.path)).revision).toBe(inverse.revision);
+  expect((await store.read(one.path)).frontmatter.properties.Tasks).toEqual([
+    task.id,
+  ]);
+  await db.setCell({
+    path: one.path,
+    revision: inverse.revision,
+    property: 'Tasks',
+    value: [],
+  });
+  expect(
+    (await store.read(one.path)).frontmatter.properties?.Tasks
+  ).toBeUndefined();
+});
+
+test('delete refuses a mismatched reverse definition before deleting any value', async () => {
+  const { store, db, projects, tasks, task, one } = await relationFixture();
+  await db.setCell({
+    path: task.path,
+    revision: task.revision,
+    property: 'Projects',
+    value: [one.id],
+  });
+  const source = await store.read(task.path);
+  const partner = await store.read(projects.path);
+  await store.save({
+    path: partner.path,
+    revision: partner.revision,
+    frontmatter: {
+      database: {
+        ...partner.frontmatter.database,
+        properties: partner.frontmatter.database.properties.filter(
+          (p) => p.name !== 'Tasks'
+        ),
+      },
+    },
+  });
+  await expect(
+    db.changeSchema(tasks.id, { type: 'delete', name: 'Projects' })
+  ).rejects.toMatchObject({ status: 409 });
+  expect((await store.read(task.path)).revision).toBe(source.revision);
+});
+
+test('delete reports a lost schema confirmation without claiming rollback', async () => {
+  const { store, db } = await setup();
+  const page = await db.create({
+    workspaceId: 'personal',
+    title: 'Lost confirmation',
+  });
+  const row = await db.addRow(page.id, {
+    title: 'row',
+    values: { 狀態: '完成' },
+  });
+  const uncertain = createDatabases({
+    store,
+    save: async (payload) => {
+      const saved = await store.save(payload);
+      if (payload.path === page.path)
+        throw new Error('Lost schema confirmation');
+      return saved;
+    },
+  });
+  await expect(
+    uncertain.changeSchema(page.id, { type: 'delete', name: '狀態' })
+  ).rejects.toMatchObject({
+    code: 'DATABASE_SCHEMA_PARTIAL',
+    message: expect.stringContaining('該次寫入也可能已落盤'),
+  });
+  expect(
+    (await store.read(row.path)).frontmatter.properties?.狀態
+  ).toBeUndefined();
+  expect(
+    (await db.get(page.id)).schema.properties.some((p) => p.name === '狀態')
+  ).toBe(false);
+});
+
+test('editing a relation preserves existing unresolved IDs but never introduces new unknown IDs', async () => {
+  const { store, db, projects, tasks, one, task } = await relationFixture();
+  await db.changeSchema(tasks.id, { type: 'delete', name: 'Projects' });
+  const initial = await store.read(one.path);
+  const current = await store.save({
+    path: initial.path,
+    revision: initial.revision,
+    frontmatter: {
+      properties: {
+        Tasks: [task.id, 'existing-unresolved'],
+        custom: { keep: null },
+      },
+    },
+  });
+  await db.setCell({
+    path: current.path,
+    revision: current.revision,
+    property: 'Tasks',
+    value: ['existing-unresolved', 'new-unknown'],
+  });
+  expect((await store.read(one.path)).frontmatter.properties).toEqual({
+    Tasks: ['existing-unresolved'],
+    custom: { keep: null },
+  });
+  expect(
+    (await db.get(projects.id)).schema.properties.find(
+      (p) => p.name === 'Tasks'
+    )?.reverse
+  ).toBeUndefined();
+});
