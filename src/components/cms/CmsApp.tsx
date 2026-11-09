@@ -866,6 +866,9 @@ type LinkChoice =
   | { kind: 'emoji'; entry: EmojiEntry };
 
 type SelectOptions = {
+  /** Automatic refresh must follow a stable identity, never a filename. */
+  expectedId?: string;
+  refresh?: boolean;
   offerDraft?: boolean;
   /** push: new navigation, replace: same entry, none: already moved by popstate. */
   history?: 'push' | 'replace' | 'none';
@@ -1053,6 +1056,7 @@ export function CmsApp() {
   }, []);
   const [refreshError, setRefreshError] = useState('');
   const [dirty, setDirty] = useState(false);
+  const inputVersionRef = useRef(0);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [conflictReview, setConflictReview] = useState<{
@@ -1118,7 +1122,7 @@ export function CmsApp() {
         id: string;
         path: string;
         baseRevision?: string;
-        reason: 'missing' | 'unbased' | 'moved' | 'trash';
+        reason: 'missing' | 'unbased' | 'moved' | 'trash' | 'unverified';
       }
     | undefined
   >(undefined);
@@ -1277,7 +1281,11 @@ export function CmsApp() {
     () => allPosts.filter((post) => post.workspaceId === workspaceId),
     [allPosts, workspaceId]
   );
-  const selectedPost = allPosts.find((post) => post.path === selectedPath);
+  const selectedPost = allPosts.find(
+    (post) =>
+      post.path === selectedPath &&
+      (!draftPageRef.current || post.id === draftPageRef.current)
+  );
   const annotationController = useContextAnnotations({
     editor,
     session: mdxSession,
@@ -1905,6 +1913,11 @@ export function CmsApp() {
       void writeDraftRef.current(latestMarkdownRef.current());
     sessionStorage.removeItem('cms-recovery');
     const request = ++selectionRequestRef.current;
+    const inputVersion = inputVersionRef.current;
+    const beforeRefresh = draftSignature(
+      latestMarkdownRef.current(),
+      currentRef.current.form
+    );
     activeRef.current = true;
     setError('');
     selectionLoadingRef.current = request;
@@ -1913,11 +1926,46 @@ export function CmsApp() {
       const payload = providedPost
         ? { post: providedPost }
         : await fetchJson<{ post: PostDetail }>(
-            `/api/workspace/page?path=${encodeURIComponent(path)}`,
+            `/api/workspace/page?${options.expectedId ? `id=${encodeURIComponent(options.expectedId)}` : `path=${encodeURIComponent(path)}`}`,
             { signal: AbortSignal.timeout(30000) }
           );
 
       if (request !== selectionRequestRef.current) return false;
+      if (
+        options.expectedId &&
+        (payload.post?.id !== options.expectedId ||
+          typeof payload.post.markdown !== 'string' ||
+          typeof payload.post.path !== 'string' ||
+          !/\.mdx?$/.test(payload.post.path) ||
+          typeof payload.post.previewUrl !== 'string' ||
+          !payload.post.frontmatter ||
+          typeof payload.post.frontmatter !== 'object' ||
+          Array.isArray(payload.post.frontmatter) ||
+          typeof payload.post.revision !== 'string' ||
+          !/^[a-f0-9]{64}$/.test(payload.post.revision) ||
+          payload.post.workspaceId !== currentRef.current.form.workspaceId ||
+          payload.post.frontmatter.deletedAt)
+      )
+        throw new Error('無法核對原筆記身分或所在工作區，不載入其他來源。');
+      if (
+        options.refresh &&
+        (inputVersion !== inputVersionRef.current ||
+          beforeRefresh !==
+            draftSignature(
+              latestMarkdownRef.current(),
+              currentRef.current.form
+            ) ||
+          dirtyRef.current ||
+          pendingNoteSaveRef.current !== undefined ||
+          mergeDraftRef.current !== undefined)
+      ) {
+        setConflict(true);
+        setError(
+          '讀取磁碟版本期間已有本機修改，未取代目前內容；請比較版本後再繼續。'
+        );
+        void writeDraftRef.current(latestMarkdownRef.current());
+        return false;
+      }
       if (
         dirtyRef.current ||
         pendingNoteSaveRef.current !== undefined ||
@@ -1993,12 +2041,52 @@ export function CmsApp() {
           post.markdown,
           options.revealHeading
         );
-      else
-        restoreScroll(options.history === 'none' ? (options.scrollY ?? 0) : 0);
+      else restoreScroll(options.scrollY ?? 0);
       setStatus('所有變更已儲存');
       return true;
     } catch (error) {
       if (request === selectionRequestRef.current) {
+        const expectedId = options.expectedId;
+        if (
+          options.refresh &&
+          expectedId &&
+          expectedId === draftPageRef.current
+        ) {
+          const localMarkdown = latestMarkdownRef.current();
+          const originalPath = currentRef.current.selectedPath;
+          updateRecoveryMode({
+            id: expectedId,
+            path: originalPath,
+            baseRevision: revisionRef.current,
+            reason: 'unverified',
+          });
+          setSelectedPath('');
+          currentRef.current = {
+            ...currentRef.current,
+            markdown: localMarkdown,
+            selectedPath: '',
+          };
+          setMarkdown(localMarkdown);
+          dirtyRef.current = true;
+          setDirty(true);
+          setPreviewUrl('');
+          setMode('markdown');
+          modeRef.current = 'markdown';
+          writeEntry(
+            { workspaceId: currentRef.current.form.workspaceId, path: '' },
+            'replace'
+          );
+          void writeDraftRef.current(localMarkdown)?.then(() => {
+            if (
+              request !== selectionRequestRef.current ||
+              !recoveryModeRef.current
+            )
+              return;
+            const url = new URL(window.location.href);
+            url.searchParams.set('draft', draftKey(expectedId, draftSessionId));
+            window.history.replaceState(window.history.state, '', url);
+          });
+        }
         setError(
           `無法開啟筆記，原內容與草稿仍保留：${error instanceof Error ? error.message : String(error)}`
         );
@@ -2578,12 +2666,8 @@ export function CmsApp() {
     const open = changes.find(
       (change) => change.type === 'page' && change.path === selectedPath
     );
-    if (!open || !selectedPath) return;
+    if (!open || !selectedPath || !draftPageRef.current) return;
     if (open.revision === revisionRef.current) return; // Our own save.
-    if (open.revision === null) {
-      setStatus('此頁已在磁碟上移動或刪除');
-      return;
-    }
     if (pendingNoteSaveRef.current !== undefined) {
       setSaveError(
         (current) =>
@@ -2600,7 +2684,9 @@ export function CmsApp() {
     }
     const scrollY = window.scrollY;
     void selectPost(selectedPath, {
-      history: 'none',
+      history: 'replace',
+      expectedId: draftPageRef.current,
+      refresh: true,
       confirmed: true,
       mode,
       scrollY,
@@ -3248,6 +3334,9 @@ export function CmsApp() {
       document.removeEventListener('visibilitychange', hidden);
     };
   }, []);
+  // A predecessor can seed this writer once. After that, this tab owns its
+  // continuation; clearing/adopting it must not silently replay the parent.
+  const consumedPredecessorPagesRef = useRef(new Set<string>());
   const offerDraft = async (post: PostDetail, request: number) => {
     const all = await drafts.list().catch(() => []);
     const saved = {
@@ -3262,7 +3351,9 @@ export function CmsApp() {
       all,
       saved,
       draftSessionId,
-      predecessorSession
+      consumedPredecessorPagesRef.current.has(post.id)
+        ? undefined
+        : predecessorSession
     );
     if (decision.action === 'restore') {
       let source = decision.draft;
@@ -3285,8 +3376,11 @@ export function CmsApp() {
         source = archive;
       }
       if (request !== selectionRequestRef.current) return;
-      if (!dirtyRef.current && !savingRef.current) applyDraft(source, false);
-      else
+      if (!dirtyRef.current && !savingRef.current) {
+        if (source.session !== draftSessionId)
+          consumedPredecessorPagesRef.current.add(post.id);
+        applyDraft(source, false);
+      } else
         setDraftOffer({
           draft: source,
           stale: source.baseRevision !== post.revision,
@@ -6170,6 +6264,15 @@ export function CmsApp() {
   return (
     <div
       className={`cms-shell${sidebarOpen ? ' sidebar-open' : ''}`}
+      onInputCapture={(event) => {
+        if (
+          event.target instanceof HTMLElement &&
+          event.target.closest(
+            '.cms-note-title, .cms-editor-panel, #note-page-settings, #note-insights'
+          )
+        )
+          inputVersionRef.current++;
+      }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') setSidebarOpen(false);
         handleShellKeyDown(event);
@@ -7385,6 +7488,8 @@ export function CmsApp() {
                       '草稿缺少原始版本基準，不會沿用目前磁碟版本盲目儲存。',
                     moved: '來源已移到其他工作區，不會將草稿寫到新位置。',
                     trash: '來源在垃圾桶，不會自動還原或覆寫。',
+                    unverified:
+                      '無法核對原筆記來源，已暫停寫回；可比較版本或另存私人筆記。',
                   }[recoveryMode.reason]
                 }
               </span>

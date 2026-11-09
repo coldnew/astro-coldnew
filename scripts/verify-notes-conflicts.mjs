@@ -457,6 +457,9 @@ try {
       (draft) => draft.page === original.id && !draft.retained
     ).pendingSave.requestId;
     const beforeAdoptionWrites = writes;
+    const retainedBeforeCancel = (await draftRecords()).filter(
+      (draft) => draft.page === original.id && draft.retained
+    );
     acceptDialogs = false;
     await adopt.click();
     acceptDialogs = true;
@@ -467,11 +470,12 @@ try {
           .textContent()
       ).includes('Newer words after copy sent.')
     );
-    assert.equal(
+    assert.deepEqual(
       (await draftRecords()).filter(
         (draft) => draft.page === original.id && draft.retained
-      ).length,
-      0
+      ),
+      retainedBeforeCancel,
+      'cancel preserves all existing backups without adding or changing one'
     );
 
     const rejectRead = (route) =>

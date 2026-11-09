@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import {
   mkdir,
   mkdtemp,
   readFile,
   realpath,
+  rename,
   rm,
   writeFile,
 } from 'node:fs/promises';
@@ -18,6 +20,27 @@ const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-live-'))
 );
 let server, browser;
+const hasStoredDraft = async ({ id, text, metadata = false }) => {
+  const db = await new Promise((resolve, reject) => {
+    const request = indexedDB.open('notes-drafts', 1);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const rows = await new Promise((resolve, reject) => {
+    const request = db.transaction('drafts').objectStore('drafts').getAll();
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return rows.some(
+    (row) =>
+      row.page === id &&
+      row.markdown.includes(text) &&
+      (!metadata ||
+        (row.base?.frontmatter.custom?.preserved === true &&
+          row.base?.revision === row.baseRevision))
+  );
+};
 const terminateServer = async () => {
   if (!server) return;
   const exited =
@@ -266,11 +289,131 @@ try {
     await page.getByRole('button', { name: '重新載入磁碟版本' }).click();
     await body.filter({ hasText: 'Changed while typing.' }).waitFor();
 
+    // Follow identity through an external rename, even if the old filename is
+    // immediately occupied by a different document. No navigation or write.
+    const originalRaw = await readFile(file, 'utf8');
+    const movedPath = `${home}/renamed-${name}.mdx`;
+    const movedFile = path.join(pages, movedPath);
+    const historyLength = await page.evaluate(() => history.length);
+    await rename(file, movedFile);
+    await writeFile(
+      file,
+      originalRaw
+        .replace(note.id, randomUUID())
+        .replace(`title: Live ${name}`, `title: Replacement ${name}`)
+        .replace('Changed while typing.', 'IMPOSTOR BODY')
+    );
+    await page.waitForURL((url) => url.searchParams.get('path') === movedPath);
+    await body.filter({ hasText: 'Changed while typing.' }).waitFor();
+    assert.equal(await page.evaluate(() => history.length), historyLength);
+    assert.equal(
+      await page
+        .getByRole('textbox', { name: '筆記標題', exact: true })
+        .inputValue(),
+      note.frontmatter.title
+    );
+
+    // An automatic read must not discard text entered while it was in flight.
+    let releaseRead, readStarted;
+    const readGate = new Promise((resolve) => {
+      releaseRead = resolve;
+    });
+    const reading = new Promise((resolve) => {
+      readStarted = resolve;
+    });
+    const holdRead = async (route) => {
+      const response = await route.fetch();
+      readStarted();
+      await readGate;
+      await route.fulfill({ response });
+    };
+    const sourceUrl = `**/api/workspace/page?id=${note.id}`;
+    await page.route(sourceUrl, holdRead, { times: 1 });
+    const movedRaw = await readFile(movedFile, 'utf8');
+    await writeFile(
+      movedFile,
+      movedRaw.replace('Changed while typing.', 'Remote during read.')
+    );
+    await reading;
+    await body.first().click();
+    await page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
+    );
+    await page.keyboard.type(' Keep new typing.');
+    await body.filter({ hasText: 'Keep new typing.' }).waitFor();
+    releaseRead();
+    await page
+      .locator('.cms-error')
+      .filter({
+        hasText:
+          '讀取磁碟版本期間已有本機修改，未取代目前內容；請比較版本後再繼續。',
+      })
+      .waitFor();
+    await body.filter({ hasText: 'Keep new typing.' }).waitFor();
+    assert.match(await readFile(movedFile, 'utf8'), /Remote during read/);
+    await page.waitForFunction(hasStoredDraft, {
+      id: note.id,
+      text: 'Keep new typing.',
+    });
+    assert(!(await readFile(movedFile, 'utf8')).includes('Keep new typing.'));
+
+    // Losing a clean source still needs a durable local recovery snapshot.
+    const missing = (
+      await api('page', {
+        frontmatter: {
+          title: `Identity loss ${name}`,
+          workspaceId: home,
+          custom: { preserved: true },
+          nullable: null,
+        },
+        markdown: 'ORIGINAL PRIVATE BODY\n',
+      })
+    ).post;
+    await page.goto(
+      `${origin}/app?workspace=${home}&path=${encodeURIComponent(missing.path)}`
+    );
+    await body.filter({ hasText: 'ORIGINAL PRIVATE BODY' }).waitFor();
+    const missingFile = path.join(pages, missing.path);
+    const missingRaw = await readFile(missingFile, 'utf8');
+    const replacement = missingRaw
+      .replace(missing.id, randomUUID())
+      .replace('ORIGINAL PRIVATE BODY', 'DIFFERENT PAGE BODY');
+    let unsafeWrites = 0;
+    page.on('request', (request) => {
+      if (
+        request.method() === 'POST' &&
+        /\/api\/workspace\/(?:page|save)(?:\?|$)/.test(request.url())
+      )
+        unsafeWrites++;
+    });
+    await writeFile(missingFile, replacement);
+    const recovery = page.getByRole('region', { name: '本機草稿復原模式' });
+    await recovery
+      .getByText('無法核對原筆記來源，已暫停寫回；可比較版本或另存私人筆記。', {
+        exact: true,
+      })
+      .waitFor();
+    await page
+      .locator('.cm-content')
+      .filter({ hasText: 'ORIGINAL PRIVATE BODY' })
+      .waitFor();
+    await page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+s' : 'Control+s'
+    );
+    await page.waitForFunction(hasStoredDraft, {
+      id: missing.id,
+      text: 'ORIGINAL PRIVATE BODY',
+      metadata: true,
+    });
+    assert.equal(unsafeWrites, 0);
+    assert.equal(await readFile(missingFile, 'utf8'), replacement);
+    assert(new URL(page.url()).searchParams.has('draft'));
+
     assert.deepEqual(errors, []);
     await browser.close();
     browser = null;
     console.log(
-      `${name}: clean reload, new files, own saves, deferred external changes during acknowledgement, and preservation of newer local edits passed.`
+      `${name}: clean reload, new files, own saves, deferred acknowledgement changes, identity-based external rename with a replacement file, in-flight typing retained in editor and IndexedDB, missing clean source recovery and zero replacement writes passed.`
     );
   }
 } catch (error) {
