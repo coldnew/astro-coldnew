@@ -742,8 +742,23 @@ try {
     await failurePanel
       .getByText('目前離線；連線恢復後可重試確認。', { exact: true })
       .waitFor();
-    const [offlineDraft] = (await draftRecords()).filter(
-      (draft) => draft.page === note.id
+    const offlineSession = await page.evaluate(() =>
+      sessionStorage.getItem('notes-draft-session')
+    );
+    const offlineKey = `${note.id}|${offlineSession}`;
+    await until(
+      draftRecords,
+      (drafts) =>
+        drafts.some(
+          (draft) =>
+            draft.key === offlineKey &&
+            draft.markdown.includes('Reconnect and confirm') &&
+            draft.pendingSave?.requestId
+        ),
+      'current writer offline request'
+    );
+    const offlineDraft = (await draftRecords()).find(
+      (draft) => draft.key === offlineKey
     );
     assert(offlineDraft.pendingSave?.requestId);
     await page.context().setOffline(false);
@@ -790,7 +805,7 @@ try {
       .getByRole('button', { name: '重試儲存', exact: true })
       .waitFor();
     const originalDraft = (await draftRecords()).find(
-      (draft) => draft.page === note.id
+      (draft) => draft.key === offlineKey
     );
     assert(originalDraft.version);
     const adopter = await page.context().newPage();
