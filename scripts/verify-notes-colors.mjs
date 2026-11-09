@@ -543,6 +543,277 @@ try {
       false
     );
 
+    // Native ranges spanning several Slate editors, including equal offsets.
+    const multiSource =
+      'Lead alpha before.\n\n## Heading **bold** [link](https://example.com)\n\n- first list\n- omega suffix.\n\n<Unknown value={items.map(x => x)} />\n\nTail untouched.\n';
+    const multi = (
+      await api('page', {
+        frontmatter: { title: `Cross colors ${name}`, workspaceId: home },
+        markdown: multiSource,
+      })
+    ).post;
+    const multiFile = path.join(pages, multi.path);
+    const multiBody = async () =>
+      (await readFile(multiFile, 'utf8')).replace(/^---\n[\s\S]*?\n---\n/, '');
+    const untilMulti = async (check) => {
+      for (let attempt = 0; ; attempt++) {
+        const mdx = await multiBody();
+        if (check(mdx)) return mdx;
+        if (attempt > 80) throw new Error(`Cross-color MDX: ${mdx}`);
+        await delay(100);
+      }
+    };
+    const nativeRange = async (first, from, last, to, backward = false) => {
+      await page.keyboard.press('ArrowRight');
+      await page.locator('.yoopta-editor [data-slate-string]').first().hover();
+      const points = await page.locator('.yoopta-editor').evaluate(
+        (root, { first, from, last, to }) => {
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT),
+            nodes = [];
+          for (let node = walker.nextNode(); node; node = walker.nextNode())
+            if (node.parentElement?.closest('[data-slate-string]'))
+              nodes.push(node);
+          const text = nodes.map((node) => node.textContent).join('');
+          const start = text.indexOf(first),
+            end = text.indexOf(last);
+          if (start < 0 || end < 0) throw new Error('Missing text endpoints');
+          const at = (offset, finish) => {
+            let count = 0;
+            for (const node of nodes) {
+              const length = node.textContent.length;
+              if (finish ? offset <= count + length : offset < count + length) {
+                const range = document.createRange();
+                range.setStart(node, offset - count);
+                range.collapse(true);
+                const rect = range.getBoundingClientRect();
+                return {
+                  x: rect.left + (finish ? -0.5 : 0.5),
+                  y: rect.top + rect.height / 2,
+                };
+              }
+              count += length;
+            }
+            throw new Error('Endpoint outside editor');
+          };
+          return { start: at(start + from, false), end: at(end + to, true) };
+        },
+        { first, from, last, to }
+      );
+      const a = backward ? points.end : points.start,
+        b = backward ? points.start : points.end;
+      await page.mouse.move(a.x, a.y);
+      await page.mouse.down();
+      await page.mouse.move(b.x, b.y, { steps: 30 });
+      await page.mouse.up();
+      await delay(250);
+      return page.evaluate(() => ({
+        text: window
+          .getSelection()
+          .getRangeAt(0)
+          .toString()
+          .replaceAll('\uFEFF', ''),
+        anchor: window.getSelection().anchorOffset,
+        focus: window.getSelection().focusOffset,
+      }));
+    };
+    const crossEntry = page.locator('.cms-cross-selection-colors');
+    await page.goto(
+      `${origin}/app?workspace=${home}&path=${encodeURIComponent(multi.path)}`
+    );
+    await page
+      .locator('[data-slate-string]')
+      .filter({ hasText: 'Lead alpha before.' })
+      .waitFor();
+    const firstSelection = await nativeRange(
+      'Lead alpha before.',
+      5,
+      'omega suffix.',
+      5
+    );
+    assert(firstSelection.text.startsWith('alpha before.'));
+    assert(
+      firstSelection.text.trimEnd().endsWith('omega'),
+      JSON.stringify(firstSelection)
+    );
+    assert.equal(
+      firstSelection.anchor,
+      firstSelection.focus,
+      'nonempty cross-node equal offsets are supported'
+    );
+    await crossEntry.click();
+    await palette
+      .getByRole('radio', { name: '文字顏色：紅色', exact: true })
+      .click();
+    const redMulti = await untilMulti(
+      (mdx) =>
+        mdx.includes('Lead <Mark color="red">alpha before.</Mark>') &&
+        mdx.includes('<Mark color="red">omega</Mark> suffix.')
+    );
+    assert(
+      redMulti.includes('**bold**') &&
+        redMulti.includes('](https://example.com)') &&
+        redMulti.includes('<Unknown value={items.map(x => x)} />')
+    );
+    await page.waitForFunction(
+      (text) =>
+        window
+          .getSelection()
+          ?.getRangeAt(0)
+          .toString()
+          .replaceAll('\uFEFF', '') === text,
+      firstSelection.text
+    );
+    await page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+z' : 'Control+z'
+    );
+    await untilMulti((mdx) => mdx === multiSource);
+    await page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+Shift+z' : 'Control+Shift+z'
+    );
+    await untilMulti((mdx) => mdx === redMulti);
+
+    const reverseSelection = await nativeRange(
+      'Lead alpha before.',
+      5,
+      'omega suffix.',
+      5,
+      true
+    );
+    assert.equal(reverseSelection.text, firstSelection.text);
+    await crossEntry.focus();
+    await page.keyboard.press('Enter');
+    await palette.waitFor();
+    assert.equal(
+      await palette
+        .getByRole('radio', { name: '文字顏色：紅色', exact: true })
+        .getAttribute('aria-checked'),
+      'true'
+    );
+    await palette
+      .getByRole('radio', { name: '背景顏色：黃色', exact: true })
+      .click();
+    await untilMulti(
+      (mdx) => mdx.includes('bg="yellow"') && mdx.includes('color="red"')
+    );
+    await page.waitForFunction(
+      (text) =>
+        window
+          .getSelection()
+          ?.getRangeAt(0)
+          .toString()
+          .replaceAll('\uFEFF', '') === text,
+      firstSelection.text
+    );
+    assert(
+      await page.evaluate(() => {
+        const selection = window.getSelection(),
+          range = selection.getRangeAt(0);
+        return (
+          selection.anchorNode !== range.startContainer ||
+          selection.anchorOffset !== range.startOffset
+        );
+      }),
+      'restore backward selection direction'
+    );
+    await page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+z' : 'Control+z'
+    );
+    await untilMulti((mdx) => mdx === redMulti);
+    await page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+z' : 'Control+z'
+    );
+    await untilMulti((mdx) => mdx === multiSource);
+
+    await openColors('alpha');
+    await palette
+      .getByRole('radio', { name: '文字顏色：紫色', exact: true })
+      .click();
+    const purpleMulti = await untilMulti((mdx) =>
+      mdx.includes('<Mark color="purple">alpha</Mark>')
+    );
+    await nativeRange('Lead alpha before.', 5, 'omega suffix.', 5);
+    await crossEntry.click();
+    await palette
+      .locator('h3')
+      .filter({ hasText: '文字顏色' })
+      .getByText('混合', { exact: true })
+      .waitFor();
+    await palette
+      .getByRole('radio', { name: '文字顏色：藍色', exact: true })
+      .click();
+    await untilMulti(
+      (mdx) =>
+        mdx.includes('Lead <Mark color="blue">alpha before.</Mark>') &&
+        mdx.includes('<Mark color="blue">omega</Mark> suffix.')
+    );
+    await page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+z' : 'Control+z'
+    );
+    await untilMulti((mdx) => mdx === purpleMulti);
+    await page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+z' : 'Control+z'
+    );
+    await untilMulti((mdx) => mdx === multiSource);
+
+    await page.getByRole('combobox', { name: '外觀' }).selectOption('dark');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await nativeRange('Lead alpha before.', 5, 'omega suffix.', 5, true);
+    await crossEntry.click();
+    assert(
+      await palette.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return (
+          rect.left >= 15 &&
+          rect.right <= innerWidth - 15 &&
+          rect.bottom <= innerHeight
+        );
+      })
+    );
+    await page.screenshot({
+      path: `agent-screenshots/cross-colors-${name}-390-dark.png`,
+    });
+    await palette
+      .getByRole('radio', { name: '背景顏色：粉紅色', exact: true })
+      .click();
+    await untilMulti((mdx) => mdx.includes('bg="pink"'));
+    await page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+z' : 'Control+z'
+    );
+    await untilMulti((mdx) => mdx === multiSource);
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    for (const [kind, atomic] of [
+      ['raw', '<Unknown value={items.map(x => x)} />'],
+      ['code', '```js\nconst keep = 1;\n```'],
+      ['image', '![placeholder](/missing-color-test.png)'],
+    ]) {
+      const markdown = `Lead alpha before.\n\n${atomic}\n\nTail untouched.\n`;
+      const blocked = (
+        await api('page', {
+          frontmatter: {
+            title: `Blocked colors ${kind} ${name}`,
+            workspaceId: home,
+          },
+          markdown,
+        })
+      ).post;
+      await page.goto(
+        `${origin}/app?workspace=${home}&path=${encodeURIComponent(blocked.path)}`
+      );
+      await page
+        .locator('[data-slate-string]')
+        .filter({ hasText: 'Lead alpha before.' })
+        .waitFor();
+      await nativeRange('Lead alpha before.', 5, 'Tail untouched.', 4);
+      await crossEntry.waitFor();
+      assert(await crossEntry.isDisabled());
+      assert.match(await crossEntry.getAttribute('title'), /無法調色/);
+      assert.equal(
+        (await api(`page?id=${blocked.id}`)).post.markdown,
+        markdown
+      );
+    }
+
     assert.deepEqual(errors, []);
     await browser.close();
     browser = null;

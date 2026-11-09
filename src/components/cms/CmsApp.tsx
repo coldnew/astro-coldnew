@@ -55,6 +55,7 @@ import { withBlockHistory } from './block-history';
 import { copyText, uniqueId } from './browser-utils';
 import { ChatView, NEW_CHAT } from './ChatView';
 import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
+import { CrossSelectionColorTrigger } from './CrossSelectionColorTrigger';
 import { BackgroundMark, ColorMark } from './color-marks';
 import { handleColumnKeys } from './column-keys';
 import {
@@ -182,6 +183,7 @@ import { ServerSettings } from './ServerSettings';
 import { ShortcutHelp } from './ShortcutHelp';
 import { SidePeek } from './SidePeek';
 import { noteSaveState } from './save-state';
+import { captureColorSelection } from './selection-colors';
 import type { SourceEditorHandle } from './source-editor';
 import { TasksView } from './TasksView';
 import { TemplateValue } from './TemplateValuePlugin';
@@ -4475,23 +4477,15 @@ export function CmsApp() {
     return { blockId, slate, range };
   };
   const openSelectionColors = (anchor: HTMLElement) => {
-    const selected = selectedTextRange();
-    if (
-      !selected ||
-      editor.readOnly ||
-      conflict ||
-      modeRef.current !== 'visual'
-    )
+    if (editor.readOnly || conflict || modeRef.current !== 'visual') return;
+    const selected = captureColorSelection(editor);
+    if (!selected.ok) {
+      setStatus(selected.reason);
       return;
-    const text = SlateEditor.string(selected.slate, selected.range);
-    if (text !== window.getSelection()?.toString()) return;
+    }
     const rect = anchor.getBoundingClientRect();
     setSelectionColors({
       ...selected,
-      slate: selected.slate as ReactEditor,
-      range: structuredClone(selected.range),
-      text,
-      children: JSON.stringify(selected.slate.children),
       document: editorDocumentRef.current,
       input: inputVersionRef.current,
       anchor: { left: rect.left, bottom: rect.bottom },
@@ -7020,6 +7014,18 @@ export function CmsApp() {
           </div>
         </div>
         {trashConfirmation.dialog}
+        <CrossSelectionColorTrigger
+          editor={editor}
+          enabled={
+            !selectionColors &&
+            mode === 'visual' &&
+            !pageLocked &&
+            !conflict &&
+            activeRef.current
+          }
+          version={editorDocumentRef.current}
+          onOpen={openSelectionColors}
+        />
         {selectionColors &&
           mode === 'visual' &&
           !pageLocked &&
@@ -8741,13 +8747,9 @@ export function CmsApp() {
                               <FloatingToolbar>
                                 {() => {
                                   const current = selectedTextRange();
-                                  const canColor = Boolean(
-                                    current &&
-                                      SlateEditor.string(
-                                        current.slate,
-                                        current.range
-                                      ) === window.getSelection()?.toString()
-                                  );
+                                  const colorSelection =
+                                    captureColorSelection(editor);
+                                  const canColor = colorSelection.ok;
                                   const on = (mark: Mark) =>
                                     Boolean(
                                       current &&
@@ -8839,7 +8841,7 @@ export function CmsApp() {
                                           title={
                                             canColor
                                               ? '文字顏色與背景'
-                                              : '請先在同一個文字區塊內選取內容'
+                                              : colorSelection.reason
                                           }
                                           disabled={
                                             !canColor || pageLocked || conflict

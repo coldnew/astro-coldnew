@@ -2,22 +2,21 @@ import type { YooEditor } from '@yoopta/editor';
 import { Check, X } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Editor, type Range, Transforms } from 'slate';
-import { ReactEditor } from 'slate-react';
 import {
   markClass,
   NOTE_COLOR_LABELS,
   NOTE_COLORS,
   type NoteColor,
 } from '../../lib/note-colors';
-import { type ColorMarkName, rangeColor, setColor } from './text-format';
+import {
+  applySelectionColor,
+  type ColorSelection,
+  restoreColorSelection,
+  selectionColorValue,
+} from './selection-colors';
+import type { ColorMarkName } from './text-format';
 
-export type SelectionColorTarget = {
-  blockId: string;
-  slate: ReactEditor;
-  range: Range;
-  text: string;
-  children: string;
+export type SelectionColorTarget = ColorSelection & {
   document: number;
   input: number;
   anchor: { left: number; bottom: number };
@@ -43,7 +42,7 @@ export function SelectionColorPicker({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const restoreRange = useRef(target.range);
+  const restoreParts = useRef(target.parts);
   const current = useRef(isCurrent);
   current.current = isCurrent;
   const close = useRef(onClose);
@@ -55,8 +54,8 @@ export function SelectionColorPicker({
     top: target.anchor.bottom + 6,
   });
   const [values] = useState(() => ({
-    color: rangeColor(target.slate, target.range, 'color'),
-    bg: rangeColor(target.slate, target.range, 'bg'),
+    color: selectionColorValue(target.parts, 'color'),
+    bg: selectionColorValue(target.parts, 'bg'),
   }));
   useEffect(() => {
     const element = dialog.current;
@@ -91,22 +90,14 @@ export function SelectionColorPicker({
       window.visualViewport?.removeEventListener('scroll', place);
       element?.close();
       requestAnimationFrame(() => {
-        if (
-          !current.current() ||
-          editor.readOnly ||
-          editor.blockEditorsMap[target.blockId] !== target.slate
-        )
-          return;
+        if (!current.current()) return;
         try {
-          ReactEditor.focus(target.slate);
-          Transforms.select(target.slate, restoreRange.current);
-          const range = ReactEditor.toDOMRange(
-            target.slate,
-            restoreRange.current
+          restoreColorSelection(
+            editor,
+            restoreParts.current,
+            target.backward,
+            () => current.current()
           );
-          const selection = window.getSelection();
-          selection?.removeAllRanges();
-          selection?.addRange(range);
         } catch {
           // A removed or replaced block must not receive the old selection.
         }
@@ -114,31 +105,24 @@ export function SelectionColorPicker({
     };
   }, [editor, target]);
   const apply = (mark: ColorMarkName, color: NoteColor | '') => {
-    if (
-      !current.current() ||
-      editor.readOnly ||
-      editor.blockEditorsMap[target.blockId] !== target.slate ||
-      JSON.stringify(target.slate.children) !== target.children
-    ) {
+    if (!current.current() || editor.readOnly) {
       setError('原文已變更，沒有套用顏色；請關閉後重新選取。');
       return;
     }
     try {
-      if (values[mark] !== color) {
-        const range = Editor.rangeRef(target.slate, target.range, {
-          affinity: 'inward',
-        });
-        try {
-          editor.withoutMergingHistory(() =>
-            setColor(target.slate, target.range, mark, color)
-          );
-        } finally {
-          restoreRange.current = range.unref() ?? target.range;
-        }
-      }
+      restoreParts.current = applySelectionColor(
+        editor,
+        target.parts,
+        mark,
+        color
+      );
       close.current();
-    } catch {
-      setError('選取範圍已失效，請關閉後重新選取文字。');
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : '選取範圍已失效，請關閉後重新選取文字。'
+      );
     }
   };
   const navigate = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -212,6 +196,9 @@ export function SelectionColorPicker({
       </header>
       <p className="cms-selection-colors-quote">
         <span className="cms-sr-only">選取文字：</span>
+        {target.parts.length > 1 && (
+          <span>{target.parts.length} 個文字區塊 · </span>
+        )}
         {target.text}
       </p>
       {(
