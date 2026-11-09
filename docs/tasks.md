@@ -505,7 +505,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 118 支援頁面與 workspace 的瀏覽器返回／前進，恢復模式與捲動位置，處理未儲存草稿及載入競態。
 - [x] 119 發布 changed 改以公開投影及附件內容判定；收藏／私人排序不誤報，保留 revision／snapshot CAS。
 - [x] 120 以每頁／會話區分的持久草稿取代單一 sessionStorage 復原，驗證關閉分頁及重開恢復。
-- [ ] 121 分開伺服器已儲存／本機暫存／待重連／衝突，提供儲存重試、衝突比較及另存恢復。
+- [x] 121 分開伺服器已儲存／本機暫存／待重連／衝突，提供儲存重試、衝突比較及另存恢復。
 - [x] 122 在 content store 的寫入序列中保存私人檢查點，處理連續 autosave 合併與附件版本。
 - [x] 123 提供私人歷史差異與還原為新版本介面，保留舊歷史與公開快照。
 - [ ] 124 完成正文／附件／workspace registry 備份與空白目錄復原演練，API 認證另行處理。
@@ -847,7 +847,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 ### 階段 5：Git 與資料安全
 - [ ] 232 Git 面板：每頁歷史／差異／從 commit 還原；變更清單與明確提交、push／pull。
-- [ ] 233 儲存狀態與衝突：已儲存／草稿／待重連／衝突，外部修改的三方比較與另存。
+- [x] 233 儲存狀態與衝突：已儲存／草稿／待重連／衝突，外部修改的三方比較與另存。
 - [ ] 234 備份與空白目錄復原演練。
 
 ### 階段 6：匯入匯出
@@ -1030,7 +1030,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] SYS01 盤點並文件化來源／衍生資料／敏感設定及 Git、備份範圍。驗收：MDX、附件、聊天、workspace registry、財務 JSON、公開快照、歷史與 SQLite 都有保存／重建／遺失處理規則，並核對實際路徑。（234／124 前置）
   - 完成：新增 [data-inventory.md](./data-inventory.md)，逐一列出伺服器、衍生輸出與瀏覽器端每個儲存位置的分類（來源／衍生／執行期／敏感）、Git 追蹤狀態（以 git check-ignore 實測）、寫入方式與缺檔／損毀行為，並訂出成對還原與「私人不等於不進 Git」等規則。修正：收據 `workspace/finance/receipts/` 原本被 .gitignore 排除，與 ledger 及程式註解不一致，改為追蹤。其餘發現（history 無備份、chats/.deleted 不清空、圖片上傳非原子、部分 JSON 損毀拋原始錯誤）列入 SYS04／SYS05。
 - [x] SYS02 統一儲存狀態與重試。驗收：伺服器確認 revision 才顯示已儲存；斷線、失敗、切頁／重整與重連不丟草稿，明示僅存在本機的內容；不把發布成功混入儲存狀態。（233／121；依賴 SYS01）
-- [ ] SYS03 完成外部變更與多分頁衝突處理。驗收：base／local／remote 三方比較，支援接受遠端、保留本地另存與手動合併；未知 MDX 不自動破壞，過期寫入不能覆蓋新 revision。（233；依賴 SYS02）
+- [x] SYS03 完成外部變更與多分頁衝突處理。驗收：base／local／remote 三方比較，支援接受遠端、保留本地另存與手動合併；未知 MDX 不自動破壞，過期寫入不能覆蓋新 revision。（233；依賴 SYS02）
 - [ ] SYS04 稽核跨檔案操作的一致性及可恢復性。驗收：移動／改名、屬性改名、雙向關聯、附件與快照更新的中途失敗、重啟、磁碟寫入失敗都有可辨識結果；依操作選用既有日誌、恢復或明確部分完成報告，避免盲目重試與靜默遺失。（既有 store 補強；依賴 SYS01）
 - [ ] SYS05 建立完整備份及空白目錄復原演練。驗收：在隔離目錄還原來源與必要歷史，刪除衍生 SQLite 後重建，核對頁面 ID／連結／附件／財務／聊天／公開狀態；記錄可接受損失範圍與復原步驟，不覆蓋真人工作區。（234／124；依賴 SYS01／SYS04）
 - [ ] SYS06 分兩步完成 Git 面板：先唯讀狀態／每頁歷史與差異，再加入選定檔案提交／還原／push／pull。驗收：還原走 revision 與檢查點，不連帶提交無關工作、金鑰或衍生 DB；pull 前保護未存草稿，衝突不自動覆蓋。（232；依賴 SYS03／SYS05）
@@ -1461,3 +1461,20 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 修正既有改名測試：先在臨時目錄實際 rename，再重讀新路徑並核對 ID／舊路徑 404，最後以原 API 移除宣告。保留 API 對不存在來源加舊 revision 的拒絕，沒有放寬寫入保護。
 - 新增 `verify:authorship` 並接入 `verify:notes`。Chromium／Firefox 通過鍵盤勾選、未知格式保留、正文與未知 custom／null／空字串不變、私人儲存零快照變更、明確發布／移除、重整、既有快照不可變、URL 穩定、鎖定／垃圾桶保護與 390px 深色畫面；已檢視截圖。完整 601 tests／119 files、Astro check 0 errors／0 warnings（18 hints）、notes build、修改檔 Biome 通過。既有 publication verifier 的隔離 Astro／RSS／Pagefind 建置與私人內容隔離通過。
 - NBA03／NBA04 仍待：官方 Writer 資產、用途條件、文末寫作原則與靜態長文／無 JS 驗收。本次未顯示官方標章、未改真人來源或公開快照、未部署。
+
+### SYS03／121／233 完成稽核（2026-11-09）
+
+先前保留的最後缺口已修正並驗證；Not By AI 改名測試的獨立 gate 也已修正，全套 601 tests 通過，因此依原需求結清這三項，其他系統／備份／AI／觸控待辦維持原範圍。
+
+| 原要求 | 已核對的實作與驗證證據 |
+| --- | --- |
+| 分離伺服器確認、本機暫存、待重連與衝突 | save-state 雙瀏覽器：revision 確認、清單失敗獨立、離線／逾時／重連明確重試、草稿持久化失敗標示、舊回應不清新輸入；目前 writer 的同 UUID 斷言通過。 |
+| base／local／remote 三方比較與未知 MDX | note-conflicts 模型與 conflicts 雙瀏覽器逐字核對三份正文及 metadata；未知 MDX／中文／emoji 保留，讀取失敗與 ID 不符不替換內容。 |
+| 明確採用遠端 | conflicts 雙瀏覽器核對取消、503、讀取期間新輸入、採用零原請求 POST、舊正文／UUID／副本紀錄原子保留、重整不自動重套舊草稿。 |
+| 保留本地另存與手動合併 | conflicts／local-drafts 雙瀏覽器核對獨立私人新 ID、同 UUID 不重複建立、回應遺失與後續輸入；合併提案重整保留、受保護 metadata 拒絕、明確移除與空值、套用前重讀 revision、舊提案與請求歸檔。 |
+| 過期寫入不能覆蓋新 revision | reliable-save／pending-note-save／note-merge 單元測試與 conflicts 雙瀏覽器核對 CAS、遠端新 revision 拒絕、同請求換輸入拒絕、原請求重試與後續輸入分離。 |
+| 多分頁與遺失／改名來源復原 | drafts／tab-ownership／live／local-drafts 雙瀏覽器核對真實 opener 副本、獨立 writer、重整／瀏覽器重啟、按 ID 改名、同路徑替身零寫入、遺失／垃圾桶／移工作區／缺基準停止寫回。 |
+| 復原導航與讀取競爭 | history／local-drafts 雙瀏覽器核對返回／前進、取消、保留 forward stack、重整零舊 path GET、清冊關閉取消讀取、同 key／時間而內容更新的草稿拒絕舊快照。 |
+| 共用驗證 gate | 本次完整 601 tests／119 files，Astro check 0 errors／0 warnings（18 hints），notes build／修改檔 Biome，publication 隔離 Astro／RSS／Pagefind 建置均通過。上述七組 browser verifier 在此連續工作階段的最終版均通過。 |
+
+實體手機、讀屏與實際 BFCache 裝置驗收仍屬既有裝置待辦；模擬 persisted pagehide 的結果未冒稱為實機證據。沒有刪改真人筆記、變更公開選定快照或部署 GitHub。
