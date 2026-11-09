@@ -183,8 +183,43 @@ try {
     await score.fill('5');
     await score.press('Enter');
     await waitFile(rowFile, (raw) => raw.includes('評分: 5'), 'score');
+    // A previously unsupported destination key is real source data. A
+    // rename must refuse it without changing either the row or the schema.
+    const latestRow = (await api(`page?id=${row.id}`)).post;
+    await api('page', {
+      path: latestRow.path,
+      revision: latestRow.revision,
+      frontmatter: {
+        properties: {
+          ...latestRow.frontmatter.properties,
+          分數: { opaque: 'keep 中文🙂' },
+        },
+      },
+    });
+    const rowBeforeCollision = await readFile(rowFile, 'utf8');
+    const schemaBeforeCollision = await readFile(dbFile, 'utf8');
     await table.getByRole('button', { name: '評分', exact: true }).click();
     const menu = table.getByRole('group', { name: '屬性：評分' });
+    await menu.getByRole('textbox', { name: '屬性名稱' }).fill('分數');
+    await menu.getByRole('textbox', { name: '屬性名稱' }).press('Enter');
+    await table
+      .getByRole('alert')
+      .filter({ hasText: '已有「分數」資料' })
+      .waitFor();
+    assert.equal(await readFile(rowFile, 'utf8'), rowBeforeCollision);
+    assert.equal(await readFile(dbFile, 'utf8'), schemaBeforeCollision);
+    const collided = (await api(`page?id=${row.id}`)).post;
+    const cleaned = { ...collided.frontmatter.properties };
+    delete cleaned.分數;
+    await api('page', {
+      path: collided.path,
+      revision: collided.revision,
+      frontmatter: { properties: cleaned },
+    });
+    // Reload the same source before making a new, explicit rename attempt.
+    await page.reload();
+    await table.waitFor();
+    await table.getByRole('button', { name: '評分', exact: true }).click();
     await menu.getByRole('textbox', { name: '屬性名稱' }).fill('分數');
     await menu.getByRole('textbox', { name: '屬性名稱' }).press('Enter');
     await waitFile(
@@ -240,6 +275,7 @@ try {
     assert.equal(await page.locator('.cms-error').count(), 0);
 
     assert.deepEqual(errors, []);
+    await page.locator('.cms-save-status[data-state="saved"]').waitFor();
     await page.goBack();
     await table.getByLabel('DDIA：狀態', { exact: true }).waitFor();
     assert.equal(

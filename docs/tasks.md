@@ -1517,3 +1517,12 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - workspace-paths verifier 在重整前等待原儲存確認；只攔截沒有既有 path 的新建請求，等待啟動有明確上限，釋放回應後等 route 完成再移除攔截。早期診斷版曾在 Firefox 沒有新建請求時無限等 gate，已核對隔離伺服器資料與 live handle 後停止該診斷程序，清理對應 fixture；未停止真人服務。
 - 最終 workspace-paths Chromium／Firefox 通過：確認前停用且 native activation 不新增第二份、磁碟只有一份，確認後可正常建立第二篇同名筆記，既有 ID／附件／財務連結／RWD 驗證保持。完整 614 tests／121 files、Astro check 0 errors／0 warnings（18 hints）、最終 notes build 與修改檔 Biome 通過；save-state 的 Chromium／Firefox 完整回歸亦通過，涵蓋回應遺失、重整新建去重、逾時、重連與明確重試。
 - 已修復有確定重現的新增入口靜默返回；不以單一時序推論先前每次逾時都只有同一原因。SYS04／SYS05 與其他既有待辦範圍不變，未改真人來源或公開快照、未部署。
+
+### SYS04 資料庫屬性改名的資料保留與版本檢查（2026-11-09）
+
+- 稽核發現改名會以 Object.fromEntries 合併同名 key，列中原有而 schema 不認識的目標 key 可能被覆蓋；另一缺口是列寫完後重新取得主 schema 的最新 revision，再用舊 schema 覆寫，會靜默刪除外部新欄位。三個新測試在修正前失敗，包含實際覆蓋外部 schema 的案例。
+- 改名前一次核對全部列：未知目標 key 或無法安全改名的原始屬性格式，整組拒絕且不寫任何列；雙向關聯先核對 partner 的反向定義。略過不需變動的列，避免順便改寫。最後寫回使用起始主 schema revision，外部變更會 CAS 拒絕。改名同時帶走 defaults，後續新增列不遺失原預設值。
+- 列／partner／主 schema 階段失敗回 `DATABASE_SCHEMA_PARTIAL`，列出已確認列數與目前階段，明示該次寫入也可能已落盤；保留完整資料，不宣稱回滾、不猜測重送。重建服務物件後若已有目的 key，仍拒絕覆蓋，須先備份與核對原始列及相關 schema。
+- 新增 6 個模型案例：全列未知 key 預檢零寫入、第二列失敗與重建後拒絕盲目重試、外部 schema 新欄位保留、預設值跟隨改名、不支援的列格式原樣保留、寫入成功後失去確認不假裝回滾。擴充 database verifier，以真實未知 key 從介面改名，確認拒絕訊息與列／schema bytes 全不變，明確清理後再試成功；Chromium／Firefox 通過。原 db-relations 雙瀏覽器回歸、Astro check 0 errors／0 warnings（18 hints）、修改檔 Biome 通過。
+- 全套首輪在 code-highlight 出現 Shiki `startIndex` 例外，次輪另有 twitter-service 圖片測試 10 秒逾時；兩個檔案獨立重跑 24 tests 通過。瀏覽器全部結束後，最終預設完整套件 620 tests／121 files 全數通過；保留先前間歇性例外／逾時紀錄，不宣稱本次修復了這兩項無關問題。
+- 這一步不是多檔原子交易或持久化復原日誌。硬中斷後的進度尋回、刪除／其他 schema 動作及雙向 cell 更新仍須接續 SYS04，整項保持未勾選；SYS05／124／234 範圍不變。未修改真人 MDX、公開快照或部署。

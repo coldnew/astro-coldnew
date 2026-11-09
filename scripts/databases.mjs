@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { parseCsv, toCsv, unguard } from '../src/lib/csv.ts';
 import {
   applyView,
@@ -341,16 +342,18 @@ export function createDatabases({
     });
   }
   /** Rewrites every row's `properties` with `change`, one revision-checked save each. */
-  async function rewriteRows(rows, change) {
+  async function rewriteRows(rows, change, onSaved = () => {}) {
     for (const row of rows) {
       const before = row.frontmatter.properties;
       if (!before || typeof before !== 'object') continue;
       const after = change(before);
+      if (isDeepStrictEqual(before, after)) continue;
       await save({
         path: row.path,
         revision: row.revision,
         frontmatter: { properties: Object.keys(after).length ? after : null },
       });
+      onSaved(row);
     }
   }
   function changeSchema(id, action) {
@@ -417,31 +420,83 @@ export function createDatabases({
         if (!property) throw new ContentError('沒有這個屬性', 404);
         if (!to || names.has(to))
           throw new ContentError('屬性名稱已存在或是空的', 400);
-        // Rows first: if one fails, the schema still names the old key.
-        await rewriteRows(rows, (properties) =>
-          renameKey(properties, action.from, to)
-        );
-        property.name = to;
-        for (const other of schema.properties)
-          if (other.type === 'rollup' && other.relation === action.from)
-            other.relation = to;
+        // Unknown row keys are source data too. Preflight the entire set,
+        // including rows without the old key, before the first write.
+        for (const row of rows) {
+          const values = row.frontmatter.properties;
+          if (
+            values != null &&
+            (typeof values !== 'object' || Array.isArray(values))
+          )
+            throw new ContentError(
+              `「${row.title}」使用無法安全改名的原始屬性格式，未寫入；請先備份並核對。`,
+              409
+            );
+          if (
+            row.frontmatter.properties &&
+            Object.hasOwn(row.frontmatter.properties, to)
+          )
+            throw new ContentError(
+              `「${row.title}」已有「${to}」資料，未改名；請先備份並核對原始屬性，不能猜測覆蓋或重試。`,
+              409
+            );
+        }
+        let partner;
+        let back;
         if (
           property.type === 'relation' &&
           property.reverse &&
           property.database !== id
         ) {
-          // The partner property points back by name.
-          const partner = await load(property.database).catch(() => null);
-          const back = partner?.schema.properties.find(
-            (p) => p.name === property.reverse
+          partner = await load(property.database);
+          back = partner.schema.properties.find(
+            (item) => item.name === property.reverse
           );
+          if (
+            !back ||
+            back.type !== 'relation' ||
+            back.database !== id ||
+            back.reverse !== action.from
+          )
+            throw new ContentError(
+              '雙向關聯的反向定義不一致，未改名；請先核對兩個資料庫。',
+              409
+            );
+        }
+        let confirmed = 0;
+        let stage = '資料列';
+        try {
+          await rewriteRows(
+            rows,
+            (properties) => renameKey(properties, action.from, to),
+            () => {
+              confirmed++;
+            }
+          );
+          property.name = to;
+          if (schema.defaults)
+            schema.defaults = renameKey(schema.defaults, action.from, to);
+          for (const other of schema.properties)
+            if (other.type === 'rollup' && other.relation === action.from)
+              other.relation = to;
           if (partner && back) {
+            stage = '反向關聯 schema';
             back.reverse = to;
             await writeSchema(partner.page, partner.schema);
           }
+          stage = '主資料庫 schema';
+          schema.views = renameInViews(schema.views, action.from, to);
+          // Keep the original revision. A fresh read must not authorize writing
+          // this older schema over an external edit made during row rewrites.
+          return await writeSchema(page, schema);
+        } catch (cause) {
+          const error = new ContentError(
+            `屬性改名尚未全部確認：已確認 ${confirmed} 列，目前階段為${stage}，該次寫入也可能已落盤。已完成內容會保留；請先備份並重讀原始屬性與兩側 schema，不要盲目重送。${cause instanceof Error ? cause.message : String(cause)}`,
+            cause?.status ?? 500
+          );
+          error.code = 'DATABASE_SCHEMA_PARTIAL';
+          throw error;
         }
-        schema.views = renameInViews(schema.views, action.from, to);
-        return writeSchema((await load(id)).page, schema);
       }
       if (action.type === 'delete') {
         if (!schema.properties.some((p) => p.name === action.name))

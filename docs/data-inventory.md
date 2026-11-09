@@ -69,6 +69,7 @@ Blog 公開站另有 `blog-theme`、`docs-sidebar-collapsed`，與筆記資料�
 - `W/chats/.deleted/` 沒有清空機制：與垃圾桶一致處理（可在 SYS04 一併設計）。
 - 2026-11-09：圖片／一般附件／X 與書籤圖已改為完整暫存後原子建立；併發、真實唯讀目錄與 SIGKILL 邊界已驗證。其他跨檔案一致性仍屬 SYS04。
 - 2026-11-09：跨工作區附件複製亦沿用原子建立，保留 MDX 的目的檔名；中途失敗不移動筆記或刪除完整副本，以 `ATTACHMENT_TRANSFER_INCOMPLETE` 回報已核對數量。重開後明確重試逐檔核對，來源變動或不同目標內容須人工處理，不靜默覆蓋。
+- 2026-11-09：資料庫屬性改名保留在 MDX 中，先檢查所有列的未知目的 key／原始格式，再逐列及逐 schema 寫入。部分完成以 `DATABASE_SCHEMA_PARTIAL` 回報並保留已寫內容，主 schema 以起始 revision 核對；目前沒有此操作的持久化日誌，硬中斷後仍須比對原始列與相關 schema，不可把它當成整組原子交易或盲目重試（SYS04 待續）。
 - `workspaces.json`、`server-settings.json`、`P/manifest.json`、`meta.json` 損毀時拋出原始錯誤，而不是可行動的 409 訊息：SYS04（設定檔另見 SET02）。
 - 除財務外沒有通用的備份／還原命令：SYS05。
 - 已修正：`W/finance/receipts/` 原本被 `.gitignore` 排除，與程式註解「Git 保留歷史」不符，現已納入追蹤。

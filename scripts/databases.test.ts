@@ -476,3 +476,204 @@ test('5,000 rows: database query stays under 100 ms once listed', async () => {
   );
   expect(Math.min(...times)).toBeLessThan(100);
 }, 120_000);
+
+test('rename preflights unknown destination keys before changing any row', async () => {
+  const { root, store, db } = await setup();
+  const page = await db.create({
+    workspaceId: 'personal',
+    title: 'Preserve unknown',
+  });
+  const first = await db.addRow(page.id, {
+    title: 'first',
+    values: { 狀態: '完成' },
+  });
+  const second = await db.addRow(page.id, {
+    title: 'second',
+    values: { 狀態: '未開始' },
+  });
+  await store.save({
+    path: second.path,
+    revision: second.revision,
+    frontmatter: { properties: { 狀態: '未開始', 新欄位: { opaque: true } } },
+  });
+  const before = await Promise.all(
+    [page, first, second].map((item) =>
+      readFile(path.join(root, item.path), 'utf8')
+    )
+  );
+  await expect(
+    db.changeSchema(page.id, { type: 'rename', from: '狀態', to: '新欄位' })
+  ).rejects.toMatchObject({ status: 409 });
+  expect(
+    await Promise.all(
+      [page, first, second].map((item) =>
+        readFile(path.join(root, item.path), 'utf8')
+      )
+    )
+  ).toEqual(before);
+});
+
+test('rename reports confirmed rows on failure and rejects guessing a retry over the resulting unknown key', async () => {
+  const { store, db } = await setup();
+  const page = await db.create({
+    workspaceId: 'personal',
+    title: 'Partial rename',
+  });
+  const first = await db.addRow(page.id, {
+    title: 'first',
+    values: { 狀態: '完成' },
+  });
+  const second = await db.addRow(page.id, {
+    title: 'second',
+    values: { 狀態: '未開始' },
+  });
+  const failing = createDatabases({
+    store,
+    save: async (payload) => {
+      if (payload.path === second.path)
+        throw new Error('Injected disk failure');
+      return store.save(payload);
+    },
+  });
+  await expect(
+    failing.changeSchema(page.id, { type: 'rename', from: '狀態', to: '進度' })
+  ).rejects.toMatchObject({
+    code: 'DATABASE_SCHEMA_PARTIAL',
+    message: expect.stringContaining('已確認 1 列'),
+  });
+  expect((await store.read(first.path)).frontmatter.properties).toMatchObject({
+    進度: '完成',
+  });
+  expect((await store.read(second.path)).frontmatter.properties).toMatchObject({
+    狀態: '未開始',
+  });
+  expect((await store.read(page.path)).revision).toBe(page.revision);
+  const restarted = createDatabases({
+    store,
+    save: (payload) => store.save(payload),
+  });
+  await expect(
+    restarted.changeSchema(page.id, {
+      type: 'rename',
+      from: '狀態',
+      to: '進度',
+    })
+  ).rejects.toMatchObject({ status: 409 });
+  expect((await store.read(first.path)).frontmatter.properties).toMatchObject({
+    進度: '完成',
+  });
+});
+
+test('rename cannot overwrite a newer database schema after row writes', async () => {
+  const { store, db } = await setup();
+  const page = await db.create({
+    workspaceId: 'personal',
+    title: 'Concurrent schema',
+  });
+  const row = await db.addRow(page.id, {
+    title: 'row',
+    values: { 狀態: '完成' },
+  });
+  let externalRevision = '';
+  const racing = createDatabases({
+    store,
+    save: async (payload) => {
+      const result = await store.save(payload);
+      if (payload.path === row.path) {
+        const external = await store.save({
+          path: page.path,
+          revision: page.revision,
+          frontmatter: {
+            database: {
+              ...page.frontmatter.database,
+              properties: [
+                ...page.frontmatter.database.properties,
+                { name: 'External', type: 'text' },
+              ],
+            },
+          },
+        });
+        externalRevision = external.revision;
+      }
+      return result;
+    },
+  });
+  await expect(
+    racing.changeSchema(page.id, { type: 'rename', from: '狀態', to: '進度' })
+  ).rejects.toMatchObject({ status: 409, code: 'DATABASE_SCHEMA_PARTIAL' });
+  const current = await store.read(page.path);
+  expect(current.revision).toBe(externalRevision);
+  expect(
+    current.frontmatter.database.properties.some(
+      (property) => property.name === 'External'
+    )
+  ).toBe(true);
+});
+
+test('rename preserves the default for new rows under its new property name', async () => {
+  const { db } = await setup();
+  const page = await db.create({ workspaceId: 'personal', title: 'Defaults' });
+  await db.changeSchema(page.id, {
+    type: 'settings',
+    defaults: { 狀態: '完成' },
+  });
+  await db.changeSchema(page.id, { type: 'rename', from: '狀態', to: '進度' });
+  expect((await db.get(page.id)).schema.defaults).toEqual({ 進度: '完成' });
+  const row = await db.addRow(page.id, { title: 'new' });
+  expect(row.frontmatter.properties).toEqual({ 進度: '完成' });
+});
+
+test('rename preserves opaque row property formats and rejects the whole change before writes', async () => {
+  const { root, store, db } = await setup();
+  const page = await db.create({ workspaceId: 'personal', title: 'Opaque' });
+  const first = await db.addRow(page.id, {
+    title: 'valid',
+    values: { 狀態: '完成' },
+  });
+  const row = await db.addRow(page.id, { title: 'opaque' });
+  await store.save({
+    path: row.path,
+    revision: row.revision,
+    frontmatter: { properties: ['future format'] },
+  });
+  const raw = await readFile(path.join(root, row.path), 'utf8');
+  await expect(
+    db.changeSchema(page.id, { type: 'rename', from: '狀態', to: '進度' })
+  ).rejects.toMatchObject({ status: 409 });
+  expect((await store.read(first.path)).revision).toBe(first.revision);
+  expect(await readFile(path.join(root, row.path), 'utf8')).toBe(raw);
+});
+
+test('rename never claims rollback when a failing save already wrote the current row', async () => {
+  const { store, db } = await setup();
+  const page = await db.create({
+    workspaceId: 'personal',
+    title: 'Lost row ack',
+  });
+  const row = await db.addRow(page.id, {
+    title: 'row',
+    values: { 狀態: '完成' },
+  });
+  const uncertain = createDatabases({
+    store,
+    save: async (payload) => {
+      const result = await store.save(payload);
+      if (payload.path === row.path) throw new Error('Lost row confirmation');
+      return result;
+    },
+  });
+  await expect(
+    uncertain.changeSchema(page.id, {
+      type: 'rename',
+      from: '狀態',
+      to: '進度',
+    })
+  ).rejects.toMatchObject({
+    code: 'DATABASE_SCHEMA_PARTIAL',
+    message: expect.stringContaining('該次寫入也可能已落盤'),
+  });
+  expect((await store.read(row.path)).frontmatter.properties).toEqual({
+    進度: '完成',
+  });
+  expect((await store.read(page.path)).revision).toBe(page.revision);
+});
