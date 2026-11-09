@@ -1494,3 +1494,10 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 新增 10 項檔案／HTTP 測試：12 個同名 writer、10 個混合圖片／檔案 HTTP 上傳逐檔核對、原文不變、真實唯讀目錄 EACCES、準備失敗清理、確認失敗保留、雜湊損壞／symlink、發布前／後真實子程序 SIGKILL 與重新寫入不覆蓋、暫存 HTTP 拒絕。完整 611 tests／121 files、Astro check 0 errors／0 warnings（18 hints）、修改檔 Biome 通過。files 與 image-layout 的 Chromium／Firefox 回歸通過，images 的 Chromium 獨立重跑通過。
 - images 首輪在並行驗證期間觀察到替代文字落入正文，尚未定位；獨立重跑未重現，不推論成因或宣稱本次修復了該 UI 競態。後續需沿圖片欄位焦點與 Slate 輸入隔離調查。
 - SYS04 仍有移動／改名、屬性／關聯、快照等跨檔案失敗稽核；SYS05／124／234 的完整備份及空白目錄復原演練尚未完成，不以附件原子寫入替代。未操作真人工作區、未變更公開快照、未部署。
+
+### 圖片設定浮層輸入隔離（2026-11-09）
+
+- 接續上次 images 異常，新增短筆記 fixture 穩定重現：圖片設定 popover 位於瀏覽器 top layer，但 DOM 仍在 Yoopta 編輯器內。下方欄位的 mousedown 向上傳遞，座標落在 editor bottom 之外，被 Yoopta 判成正文空白區點擊而新增並聚焦段落。修正前新驗證出現 3→4 區塊的 assertion failure；不再將先前失敗籠統歸因為並行負載。
+- 圖片設定與放大檢視在各自邊界停止 mousedown 傳遞，不 preventDefault，保留原生欄位聚焦、選字、表單套用與背景關閉。正文的事件處理與序列化沒有改動。
+- 新增 `verify:image-input`，接入 `verify:images`／`verify:notes`；核對桌面實際欄位位於 editor bottom 下方、點擊聚焦、全選與中文／emoji／Markdown 字元原樣輸入、未套用零 POST／revision 不變／區塊數不變，明確套用只改圖片屬性。以獨立 Markdown parser 核對合法 escape 後的 alt／title／URL，前後正文及未知 metadata 保留。另檢查放大背景關閉不寫入／新增區塊，關閉後可繼續正文輸入。
+- 完整 611 tests／121 files、Astro check 0 errors／0 warnings（18 hints）、notes build、修改檔 Biome 通過；既有 images Chromium 與 image-layout Chromium／Firefox 回歸通過。最終 image-input 的 Chromium／Firefox 在 1280／390px 全部通過；所有寫入只用隔離 fixture，未更動真人來源或發布快照、未部署。

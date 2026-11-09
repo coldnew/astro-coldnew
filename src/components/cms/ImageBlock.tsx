@@ -375,6 +375,12 @@ export function ImageBlock({
           aria-label="圖片設定"
           contentEditable={false}
           className="cms-image-options"
+          onMouseDown={(event) => {
+            // The top-layer popover can extend below the editor. Its inputs
+            // must not trigger Yoopta's blank-space paragraph insertion.
+            // Keep the default action so inputs still receive native focus.
+            event.stopPropagation();
+          }}
         >
           <div className="cms-settings-heading">
             <strong>圖片設定</strong>
@@ -536,6 +542,7 @@ export function ImageBlock({
         <dialog
           ref={viewer}
           className="cms-image-viewer"
+          onMouseDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             if (event.target === event.currentTarget) viewer.current?.close();
           }}
