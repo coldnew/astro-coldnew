@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
-  copyFile,
   link,
   mkdir,
+  open,
   readFile,
   realpath,
   unlink,
@@ -13,6 +13,7 @@ import { ContentError } from './content-errors.mjs';
 import {
   atomicNoteJson,
   chooseTitlePath,
+  pathRedirectState,
   pathRedirects,
 } from './note-paths.mjs';
 import { localReference, noteReferences } from './note-references.mjs';
@@ -30,7 +31,11 @@ const exists = async (file) => {
 // The workspace API and publication store can hold separate instances in one process.
 const pendingRoots = new Map();
 const canonical = (value) => /^[a-z0-9-]{1,80}\/[^/]+\.mdx?$/.test(value);
-export function createWorkspaceContentStore(root, flat) {
+export function createWorkspaceContentStore(
+  root,
+  flat,
+  { writeJson = atomicNoteJson } = {}
+) {
   root = path.resolve(root);
   const journal = path.join(root, '.move.json');
   const full = (value) => {
@@ -58,34 +63,93 @@ export function createWorkspaceContentStore(root, flat) {
     }
     return file;
   }
-  async function recover() {
-    let move;
+  async function removeSynced(file) {
+    await unlink(file);
+    const directory = await open(path.dirname(file), 'r');
     try {
-      move = JSON.parse(await readFile(journal, 'utf8'));
+      await directory.sync();
+    } finally {
+      await directory.close();
+    }
+  }
+  async function recover(expectedJournal) {
+    let move, raw;
+    try {
+      raw = await readFile(journal, 'utf8');
+      if (expectedJournal !== undefined && raw !== expectedJournal)
+        throw new ContentError(
+          '移動紀錄已被其他操作更換，停止清理並保留檔案',
+          409
+        );
+      move = JSON.parse(raw);
     } catch (error) {
       if (error.code === 'ENOENT') return;
-      throw new ContentError('筆記移動紀錄損壞，請還原來源', 409);
+      throw new ContentError(
+        '筆記移動紀錄損壞，請保留來源與 .move.json 後核對',
+        409
+      );
     }
     if (
-      move.version !== 1 ||
+      move?.version !== 1 ||
+      !move.id ||
       typeof move.id !== 'string' ||
-      typeof move.revision !== 'string'
+      typeof move.revision !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(move.revision) ||
+      !canonical(move.from) ||
+      !canonical(move.to) ||
+      move.from.normalize('NFC').toLocaleLowerCase('en-US') ===
+        move.to.normalize('NFC').toLocaleLowerCase('en-US')
     )
-      throw new ContentError('筆記移動紀錄無效', 409);
+      throw new ContentError(
+        '筆記移動紀錄無效，未刪除任何來源，請保留 .move.json 後核對',
+        409
+      );
     const from = await safeFile(move.from),
-      to = await safeFile(move.to),
-      redirects = await pathRedirects(root);
-    if (redirects.redirects[move.from]?.target === move.to) {
+      to = await safeFile(move.to);
+    const { value: redirects, raw: indexRaw } = await pathRedirectState(root);
+    const entry = redirects.redirects[move.from];
+    if (entry && (entry.id !== move.id || entry.target !== move.to))
+      throw new ContentError(
+        '移動紀錄與路徑索引不一致，已保留兩份筆記與紀錄',
+        409
+      );
+    const sourceExists = await exists(from),
+      targetExists = await exists(to);
+    if (!sourceExists && !targetExists)
+      throw new ContentError(
+        '移動來源與目的檔皆遺失，已保留復原紀錄，請先備份後核對',
+        409
+      );
+    if (sourceExists) {
+      const source = await flat.read(move.from);
+      if (source.id !== move.id || source.revision !== move.revision)
+        throw new ContentError(
+          '移動來源已變更或 ID 不符，請保留兩份筆記與紀錄後處理',
+          409
+        );
+    }
+    const unchanged = async () => {
+      if (
+        (await readFile(journal, 'utf8')) !== raw ||
+        (await pathRedirectState(root)).raw !== indexRaw
+      )
+        throw new ContentError(
+          '復原期間的移動紀錄或索引已變更，停止清理並保留來源',
+          409
+        );
+    };
+    let backup;
+    if (entry) {
       const target = await flat.read(move.to);
-      if (target.id !== move.id)
-        throw new ContentError('移動目的頁面 ID 不一致', 409);
-      if (await exists(from)) {
-        if (hash(await readFile(from, 'utf8')) !== move.revision)
-          throw new ContentError('移動來源已變更，請保留兩份筆記後處理', 409);
-        await unlink(from);
-      }
-    } else if (await exists(to)) {
-      if (!(await exists(from)))
+      if (target.id !== move.id || target.workspaceId !== move.to.split('/')[0])
+        throw new ContentError(
+          '移動目的頁面 ID 或工作區不一致，未清理來源',
+          409
+        );
+      await unchanged();
+      if (sourceExists) await removeSynced(from);
+    } else if (targetExists) {
+      if (!sourceExists)
         throw new ContentError(
           '移動來源遺失，已保留目的檔與復原紀錄，請確認後還原',
           409
@@ -93,16 +157,34 @@ export function createWorkspaceContentStore(root, flat) {
       const target = await flat.read(move.to);
       if (target.id !== move.id)
         throw new ContentError('移動目的頁面 ID 不一致', 409);
-      const folder = path.join(
+      const bytes = await readFile(to);
+      backup = path.join(
         path.dirname(root),
         'backups',
         `note-move-${randomUUID()}`
       );
-      await mkdir(folder, { recursive: true });
-      await copyFile(to, path.join(folder, path.basename(to)));
-      await unlink(to);
+      await writeAttachment(
+        path.dirname(root),
+        backup,
+        path.basename(to),
+        bytes,
+        { deduplicate: true }
+      );
+      const latest = await flat.read(move.to);
+      if (
+        latest.revision !== target.revision ||
+        !bytes.equals(await readFile(to))
+      )
+        throw new ContentError(
+          '移動目的檔在備份期間變更，已保留兩份筆記及備份，未刪除',
+          409
+        );
+      await unchanged();
+      await removeSynced(to);
     }
-    await unlink(journal);
+    await unchanged();
+    await removeSynced(journal);
+    return { committed: Boolean(entry), backup };
   }
   const serial = (operation) => {
     const result = (pendingRoots.get(root) || Promise.resolve()).then(
@@ -240,15 +322,27 @@ export function createWorkspaceContentStore(root, flat) {
     if (page.path === target) return operation(page.path, page.revision);
     const from = await safeFile(page.path),
       to = await safeFile(target);
-    const before = await pathRedirects(root);
-    await mkdir(path.dirname(to), { recursive: true });
-    await atomicNoteJson(journal, {
+    const { value: before, raw: beforeRaw } = await pathRedirectState(root);
+    const intent = {
       version: 1,
       id: page.id,
       from: page.path,
       to: target,
       revision: page.revision,
-    });
+    };
+    const expectedJournal = `${JSON.stringify(intent, null, 2)}\n`;
+    try {
+      await mkdir(path.dirname(to), { recursive: true });
+      await writeJson(journal, intent);
+    } catch (cause) {
+      const report = new ContentError(
+        `尚未建立移動目的檔，原筆記未變更；復原紀錄可能已建立，請重新讀取並檢查儲存空間／權限後再操作。${cause instanceof Error ? cause.message : String(cause)}`,
+        cause?.status ?? 503
+      );
+      report.code = 'NOTE_MOVE_INCOMPLETE';
+      report.cause = cause;
+      throw report;
+    }
     let created = false;
     try {
       await link(from, to);
@@ -257,27 +351,77 @@ export function createWorkspaceContentStore(root, flat) {
       const result = await operation(target, current.revision);
       if (hash(await readFile(from, 'utf8')) !== page.revision)
         throw new ContentError('Document changed on disk.', 409);
-      const redirects = { ...before.redirects };
+      const redirects = structuredClone(before.redirects);
       for (const entry of Object.values(redirects))
         if (entry.id === page.id) entry.target = target;
       delete redirects[target];
       redirects[page.path] = { id: page.id, target };
-      await atomicNoteJson(path.join(root, '.paths.json'), {
-        version: 1,
-        redirects,
-      });
-      await unlink(from);
-      await unlink(journal);
+      await writeJson(
+        path.join(root, '.paths.json'),
+        {
+          ...before,
+          redirects,
+        },
+        {
+          beforeCommit: async () => {
+            if ((await pathRedirectState(root)).raw !== beforeRaw)
+              throw new ContentError(
+                '筆記路徑索引已變更，未覆蓋外部資料；請重讀後再操作',
+                409
+              );
+          },
+        }
+      );
+      await removeSynced(from);
+      if ((await readFile(journal, 'utf8')) !== expectedJournal)
+        throw new ContentError(
+          '移動紀錄已變更，已保留目前目的檔與紀錄，請核對',
+          409
+        );
+      await removeSynced(journal);
       return result;
     } catch (error) {
       if (!created) {
-        await unlink(journal).catch(() => {});
-        if (error.code === 'EEXIST')
-          throw new ContentError('Document already exists', 409);
-        throw error;
+        try {
+          if ((await readFile(journal, 'utf8')) !== expectedJournal)
+            throw new ContentError('移動紀錄已被其他操作更換', 409);
+          await removeSynced(journal);
+        } catch (cause) {
+          const report = new ContentError(
+            `目的檔尚未建立，原筆記未變更；移動紀錄的清理未確認，請先保留並核對 .move.json。${cause instanceof Error ? cause.message : String(cause)}`,
+            cause?.status ?? 503
+          );
+          report.code = 'NOTE_MOVE_INCOMPLETE';
+          report.cause = cause;
+          throw report;
+        }
+        const report = new ContentError(
+          `目的檔尚未建立，原筆記未變更，請核對目標與權限再操作。${error instanceof Error ? error.message : String(error)}`,
+          error.code === 'EEXIST' ? 409 : (error?.status ?? 503)
+        );
+        report.code = 'NOTE_MOVE_INCOMPLETE';
+        report.cause = error;
+        throw report;
       }
-      await recover();
-      throw error;
+      let recovered;
+      try {
+        recovered = await recover(expectedJournal);
+      } catch (cause) {
+        const report = new ContentError(
+          `移動／改名未全部確認，已完成的檔案與完整副本會保留；請先備份並核對來源、目的位置及 .move.json，不要盲目重送。${cause instanceof Error ? cause.message : String(cause)}`,
+          cause?.status ?? 503
+        );
+        report.code = 'NOTE_MOVE_INCOMPLETE';
+        report.cause = cause;
+        throw report;
+      }
+      const report = new ContentError(
+        `移動／改名未獲完整確認。${!recovered ? '移動紀錄已不存在，可能已完成清理；請重新讀取目前路徑與目的版本核對。' : recovered.committed ? '目前索引已選定完整目的檔，請重讀目前版本核對。' : `已保留原路徑；目的草稿副本保留於 ${recovered.backup ?? '工作區 backups 目錄'}，請核對後再操作。`}${error instanceof Error ? error.message : String(error)}`,
+        error?.status ?? 503
+      );
+      report.code = 'NOTE_MOVE_INCOMPLETE';
+      report.cause = error;
+      throw report;
     }
   }
   async function save(payload) {

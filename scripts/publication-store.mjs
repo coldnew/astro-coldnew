@@ -1,13 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto';
-import {
-  mkdir,
-  open,
-  readFile,
-  realpath,
-  rename,
-  stat,
-  unlink,
-} from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { slug as githubSlug } from 'github-slugger';
 import remarkGfm from 'remark-gfm';
@@ -16,8 +8,12 @@ import remarkParse from 'remark-parse';
 import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
 import { projectPublicAnnotations } from '../src/lib/public-annotations.mjs';
+import { atomicJson } from './atomic-json.mjs';
 import { ATTACHMENT_EXTENSIONS } from './attachment-types.mjs';
 import { writeAttachment } from './attachment-write.mjs';
+
+export { atomicJson } from './atomic-json.mjs';
+
 import { ContentError, createContentStore } from './content-store.mjs';
 import { withPublicationLock } from './publication-lock.mjs';
 
@@ -115,49 +111,6 @@ export function rewritePublishedAssets(snapshot) {
       );
   }
   return { markdown: parser.stringify(tree), metadata };
-}
-/** Complete, synced JSON replaces the old file in a single rename. */
-export async function atomicJson(
-  file,
-  value,
-  { beforeCommit, afterCommit } = {}
-) {
-  await mkdir(path.dirname(file), { recursive: true });
-  const temp = path.join(
-    path.dirname(file),
-    `.${path.basename(file)}.${randomUUID()}.tmp`
-  );
-  let committed = false;
-  try {
-    const handle = await open(temp, 'wx', 0o600);
-    try {
-      await handle.writeFile(`${JSON.stringify(value, null, 2)}\n`);
-      await handle.sync();
-    } finally {
-      await handle.close();
-    }
-    await beforeCommit?.();
-    await rename(temp, file);
-    committed = true;
-    await afterCommit?.();
-    const directory = await open(path.dirname(file), 'r');
-    try {
-      await directory.sync();
-    } finally {
-      await directory.close();
-    }
-  } catch (cause) {
-    if (!committed) throw cause;
-    const error = new ContentError(
-      `「${path.basename(file)}」已切換為完整新檔，但持久化確認失敗；請先重新讀取核對，不要盲目重送。`,
-      503
-    );
-    error.code = 'ATOMIC_JSON_UNCONFIRMED';
-    error.cause = cause;
-    throw error;
-  } finally {
-    await unlink(temp).catch(() => {});
-  }
 }
 export function pageLinks(markdown) {
   const links = [];

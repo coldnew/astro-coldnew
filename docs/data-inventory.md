@@ -17,12 +17,12 @@
 | `W/pages/_twitter/`、`W/pages/_bookmarks/` | 以 sha256 命名的 X 媒體與書籤圖 | 來源（原站可能已消失） | 追蹤 | 同上原子建立；沿用既有檔前逐位元組核對，損毀／symlink 拒絕而不覆蓋 | 對應圖片遺失或損壞時需自備份復原 |
 | `W/pages/**/.<uuid>.tmp` | 附件中斷的隱藏暫存檔 | 執行期，非完成附件 | 忽略 | 正常退出清除，SIGKILL 可能殘留；不回傳 URL，附件 API 拒絕隱藏路徑 | 不會自動發布或搬為正式附件；備份不應將其冒充完成來源 |
 | `W/pages/.layout.json` | 版面格式版本 | 來源 | 追蹤 | `atomicNoteJson` | 缺檔＝舊平面版面；損毀＝409 要求自 Git 還原 |
-| `W/pages/.paths.json` | 舊路徑 → 頁面 id 轉址 | 來源 | 追蹤 | `atomicNoteJson` | 缺檔＝空；損毀＝409。須與 `.layout.json` 一起還原 |
+| `W/pages/.paths.json` | 舊路徑 → 頁面 id 轉址 | 來源 | 追蹤 | 共用 durable `atomicJson`；改名切換前比對起始 bytes，保留未知欄位 | 缺檔＝空；損毀＝409。須與 `.layout.json` 一起還原 |
 | `W/pages/meta.json`（及資料夾內 `meta.json`） | 手寫發布規則 | 來源 | 追蹤 | 程式不寫 | 損毀會拋錯 |
 | `W/pages/.legacy-import.json` | 一次性匯入標記 | 來源（小） | 追蹤 | `init-workspace.mjs` | 缺檔時匯入只補不存在的檔案 |
 | `W/operations/saves/<uuid>.json` | 儲存請求確認紀錄（請求雜湊、頁面 ID、預期／完成 revision 與階段，不含正文或 frontmatter 內容） | 執行期，私人 | 忽略 | 0600 暫存檔＋fsync／rename／目錄 fsync；實際寫入前準備確認 | 由 MDX 核對既有請求；損毀或結果不確定時拒絕盲目重送，已刪除的確認結果不自動重建；此紀錄不是文件備份 |
 | `W/operations/trash/<uuid>.json` | 回收／永久刪除操作意圖與完成階段（只有 ID、路徑、標題、版本與狀態，不含正文） | 執行期，私人 | 忽略 | 0600 暫存檔、fsync、rename；先記錄再變更檔案 | 缺檔只失去未完成操作的追蹤，不重建或自動重做刪除；格式不相容顯示錯誤；讀取對照 MDX／公開 manifest，重試前核對版本 |
-| `W/pages/.move.json` | 移動／改名日誌 | 執行期 | 忽略 | `atomicNoteJson` | 每次操作前 `recover()` 完成或回復；無法完成時未提交的目標複製到 `W/backups/note-move-*` |
+| `W/pages/.move.json` | 移動／改名日誌 | 執行期 | 忽略 | 0600 暫存、fsync、rename、目錄 fsync | 復原先核對不同路徑、ID、revision、索引選擇；不一致保留原檔與意圖。未提交目標以原子建立的完整副本保存到 `W/backups/note-move-*`，確認後才移除暫置目標；清理失敗回 `NOTE_MOVE_INCOMPLETE` |
 | `W/workspaces.json` | 工作區清單與發布設定 | 來源 | 追蹤 | `atomicJson`（0600 隱藏暫存、fsync、rename、目錄 fsync） | 缺檔＝內建 personal／blog；損毀會拋出原始錯誤 |
 | `W/chats/*.mdx` | AI 對話（可能含送給模型的筆記內容） | 來源 | 追蹤 | `chat-store.mjs`：`wx`＋rename | — |
 | `W/chats/.deleted/` | 已刪除對話 | 來源（可捨棄） | 忽略 | rename 移入 | 目前沒有清空機制 |

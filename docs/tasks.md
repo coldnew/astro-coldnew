@@ -1570,3 +1570,12 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 新增 `verify:workspace-backup` 並接入 `verify:notes`：合成服務建立資料後停止，真正呼叫 CLI create／verify／restore／verify-restored；確認還原沒有 SQLite／API 設定，重新啟動後從 JSON 重建財務索引。逐項核對 registry、來源清冊、歷史、垃圾桶、已刪對話、收據 bytes、財務關聯、選定及撤下快照；Chromium／Firefox 驗證舊路徑、穩定頁面連結、圖片、390px 與固定公開快照可讀、零 POST、原始／還原來源清冊一致。已檢視窄版截圖。
 - 初輪圖片 fixture 使用編輯器不接受的一般 `/blog/` 絕對路徑，導致載入失敗；改回既有相對附件語法，未放寬產品 URL 規則。另修正演練程序重複 SIGTERM 已退出程序的清理錯誤，僅移除辨識過的合成目錄；獨立核對的 CLI 分支亦經實際命令驗證。最終完整 661 tests／124 files、notes build、修改檔 Biome、Astro check 0 errors／0 warnings（18 hints）通過。追加還原後編輯不覆寫與大小寫路徑別名的保護斷言後，備份 10 tests 獨立重跑亦通過。
 - [workspace-backup.md](./workspace-backup.md) 記錄來源／排除範圍、未加密私人備份、瀏覽器未儲存草稿與設定不在範圍、離線復原點、失敗處理、新目錄啟動與可接受損失。124／234 依具體要求勾選；SYS05 的工具與演練完成，但保留 SYS04 依賴最後核對。未備份／還原真人來源、未更改公開版本或部署。
+
+### SYS04 移動日誌與索引復原保護（2026-11-10）
+
+- 六個初始新測試在舊實作全部失敗：同來源／目的路徑的損壞日誌可移除唯一原位檔案、錯誤索引 ID／來源 ID 仍授權刪除、兩檔皆遺失仍清掉意圖、未知索引 metadata 遺失、改名期間外部索引被舊資料覆蓋、未提交來源變更後仍清理目的檔。現在不一致一律停止並保留來源與紀錄，原始 v1 日誌可安全讀取。
+- 共用已驗證的 JSON 寫入到 `atomic-json.mjs`，保留 `publication-store.atomicJson`／`note-paths.atomicNoteJson` 的原介面，讓移動日誌、版面與索引同樣使用 0600 暫存、完整 fsync、rename 與目錄 fsync。改名切換前比對索引起始 bytes，保留未知 root／entry 欄位；刪除日誌前確認仍屬本次操作。
+- 未提交目的稿先用原子附件寫入完整備份，確認目標 revision／bytes 未變後才移除暫置檔；來源、索引或日誌變更停止清理。切換後核對目的 ID／工作區與原來源 revision，再移除舊來源。準備、確認與清理失敗回 `NOTE_MOVE_INCOMPLETE`，區分未建立目標、保留原路徑及備份、索引已選定目的檔或結果待重讀，不宣稱回滾全部內容。
+- 新增 15 tests，除上述保護外涵蓋初始日誌確認遺失、真正唯讀日誌／備份目錄與恢復後再次讀取、索引切換前後確認失敗；改名與跨工作區移轉各在索引切換前／後真正 SIGKILL，重啟只採用索引選定的版本，未提交目的稿保存在 backups，未知 MDX／null／ID 與完整正文保留。
+- workspace-paths Chromium／Firefox 追加損壞日誌讀取／重整案例：顯示 409、原檔／索引／日誌 bytes 不變、零自動 POST，390px 錯誤可讀，僅明確移除合成壞紀錄後正常讀回。原附件移轉、舊書籤、財務連結回歸保持；workspace-backup 與 save-state 的雙瀏覽器完整回歸通過。完整 676 tests／125 files、Astro check 0 errors／0 warnings（18 hints）、修改檔 Biome 通過；沿用既有前端建置（僅後端變更）。
+- 尚未勾選 SYS04／SYS05：跨程序工作區讀寫與復原仍需協調，資料庫 schema 中斷尋回仍待。另觀察到初次清單讀失敗時首頁仍顯示空清單說明，後續需區分未知與確實為空；本步未冒稱已修復該呈現問題。未操作真人來源、公開快照或部署。

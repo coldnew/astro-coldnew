@@ -322,6 +322,64 @@ try {
     await page.screenshot({
       path: `agent-screenshots/workspace-paths-${engine.name()}.png`,
     });
+    // A damaged recovery record must never turn a read/reload into deleting
+    // the only note or automatically creating another page.
+    const protectedFile = path.join(pages, moved.path);
+    const protectedBytes = await readFile(protectedFile);
+    const indexBefore = await readFile(path.join(pages, '.paths.json'));
+    const journal = path.join(pages, '.move.json');
+    const invalid = JSON.stringify({
+      version: 1,
+      id: moved.id,
+      from: moved.path,
+      to: moved.path,
+      revision: moved.revision,
+    });
+    let recoveryWrites = 0;
+    const countRecoveryWrites = (request) => {
+      if (
+        request.method() === 'POST' &&
+        /\/api\/workspace\/(save|page|transfer|publish|unpublish)$/.test(
+          new URL(request.url()).pathname
+        )
+      )
+        recoveryWrites++;
+    };
+    page.on('request', countRecoveryWrites);
+    await writeFile(journal, invalid);
+    await page.reload();
+    const recoveryError = page
+      .locator('.cms-error')
+      .filter({ hasText: '筆記移動紀錄無效' })
+      .first();
+    await recoveryError.waitFor({ timeout: 15000 });
+    assert.deepEqual(await readFile(protectedFile), protectedBytes);
+    assert.deepEqual(
+      await readFile(path.join(pages, '.paths.json')),
+      indexBefore
+    );
+    assert.equal(await readFile(journal, 'utf8'), invalid);
+    assert.equal(recoveryWrites, 0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await recoveryError.scrollIntoViewIfNeeded();
+    assert(
+      await recoveryError.evaluate(
+        (element) => element.getBoundingClientRect().width <= innerWidth
+      )
+    );
+    await page.screenshot({
+      path: `agent-screenshots/note-move-recovery-${engine.name()}-390.png`,
+    });
+    await rm(journal);
+    await page.reload();
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[aria-label="筆記標題"]')?.value ===
+        'Updated Personal Note'
+    );
+    assert.equal(recoveryWrites, 0);
+    assert.deepEqual(await readFile(protectedFile), protectedBytes);
+    page.off('request', countRecoveryWrites);
     assert.deepEqual(errors, []);
     console.log(
       `${engine.name()}: workspace directories, title autosave rename, duplicates, old bookmarks, attachment transfer/preview, stable financial references and RWD passed.`

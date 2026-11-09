@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import matter from 'gray-matter';
@@ -27,26 +26,11 @@ export function titleFileName(value) {
 }
 export const validWorkspaceId = (value) =>
   typeof value === 'string' && /^[a-z0-9-]{1,80}$/.test(value);
-export async function atomicNoteJson(file, value) {
-  await mkdir(path.dirname(file), { recursive: true });
-  const temporary = path.join(
-    path.dirname(file),
-    `.${path.basename(file)}.${randomUUID()}.tmp`
-  );
+export { atomicJson as atomicNoteJson } from './atomic-json.mjs';
+export async function pathRedirectState(root) {
   try {
-    await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, {
-      flag: 'wx',
-    });
-    await rename(temporary, file);
-  } finally {
-    await unlink(temporary).catch(() => {});
-  }
-}
-export async function pathRedirects(root) {
-  try {
-    const value = JSON.parse(
-      await readFile(path.join(root, '.paths.json'), 'utf8')
-    );
+    const raw = await readFile(path.join(root, '.paths.json'), 'utf8');
+    const value = JSON.parse(raw);
     if (
       value.version !== 1 ||
       !value.redirects ||
@@ -63,11 +47,15 @@ export async function pathRedirects(root) {
       )
         throw Error('Invalid redirects');
     }
-    return value;
+    return { value, raw };
   } catch (error) {
-    if (error.code === 'ENOENT') return { version: 1, redirects: {} };
+    if (error.code === 'ENOENT')
+      return { value: { version: 1, redirects: {} }, raw: null };
     throw new ContentError('筆記路徑索引損壞，請從 Git 還原 .paths.json', 409);
   }
+}
+export async function pathRedirects(root) {
+  return (await pathRedirectState(root)).value;
 }
 export function chooseTitlePath(workspaceId, title, extension, occupied, id) {
   if (!validWorkspaceId(workspaceId))
