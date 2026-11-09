@@ -4,6 +4,8 @@ export type NotesMode = 'visual' | 'markdown';
 export type NotesEntry = {
   workspaceId: string;
   path: string;
+  /** Local recovery record; never interpreted as a writable source path. */
+  draft?: string;
   /** A full-page view other than a note, e.g. the Library or a chat. */
   view?: string;
   /** The open chat when view is `chat`. */
@@ -18,7 +20,14 @@ export type NotesHistoryState = NotesEntry & {
   scrollY?: number;
 };
 
-export function notesUrl({ workspaceId, path, view, chat, tab }: NotesEntry) {
+export function notesUrl({
+  workspaceId,
+  path,
+  draft,
+  view,
+  chat,
+  tab,
+}: NotesEntry) {
   const params = new URLSearchParams({ workspace: workspaceId });
   if (path) params.set('path', path);
   else if (view) {
@@ -26,6 +35,7 @@ export function notesUrl({ workspaceId, path, view, chat, tab }: NotesEntry) {
     if (view === 'chat' && chat) params.set('chat', chat);
     if (view === 'finance' && tab) params.set('tab', tab);
   }
+  if (draft) params.set('draft', draft);
   return `/app?${params.toString().replaceAll('+', '%20')}`;
 }
 
@@ -52,6 +62,7 @@ export function readNotesEntry(
       ? (state as Partial<NotesHistoryState>)
       : {};
   const path = params.get('path') ?? '';
+  const draft = params.get('draft') || undefined;
   const view = path ? '' : (params.get('view') ?? '');
   const chat = view === 'chat' ? (params.get('chat') ?? '') : '';
   const tab = view === 'finance' ? (params.get('tab') ?? '') : '';
@@ -59,11 +70,15 @@ export function readNotesEntry(
     params.get('workspace') ||
     (saved.path === path ? saved.workspaceId : undefined) ||
     fallbackWorkspace;
-  const sameEntry = saved.path === path && saved.workspaceId === workspaceId;
+  const sameEntry =
+    saved.path === path &&
+    saved.workspaceId === workspaceId &&
+    (saved.draft ?? '') === (draft ?? '');
   return notesState(
     {
       workspaceId,
       path,
+      ...(draft ? { draft } : {}),
       ...(view ? { view } : {}),
       ...(chat ? { chat } : {}),
       ...(tab ? { tab } : {}),
@@ -84,6 +99,7 @@ export function sameNotesEntry(a: NotesEntry, b: NotesEntry) {
   return (
     a.workspaceId === b.workspaceId &&
     a.path === b.path &&
+    (a.draft ?? '') === (b.draft ?? '') &&
     (a.view ?? '') === (b.view ?? '') &&
     (a.chat ?? '') === (b.chat ?? '') &&
     (a.tab ?? '') === (b.tab ?? '')

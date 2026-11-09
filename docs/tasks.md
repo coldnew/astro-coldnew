@@ -1437,3 +1437,13 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 擴充 `verify:local-drafts`：在穩定 ID 來源 GET 尚未回應時，以另一寫入者更新已選草稿的正文與未知待確認請求，刻意保留相同 key／updatedAt。回應後必須拒絕載入舊快照，保留目前編輯器、完整較新草稿及既有磁碟狀態，且不送出 POST；接續獨立驗證取消延遲讀取。
 - `rtk npm run verify:local-drafts` 通過 notes build 與 Chromium／Firefox 完整驗證；`rtk proxy npx biome check --write scripts/verify-notes-local-drafts.mjs` 通過。此次只新增驗收，既有完整快照重查已滿足這個競爭案例，未修改產品程式、真人筆記或發布內容。
 - SYS03／121／233 仍未完成。直接檢查發現 `notes-history.ts` 的 entry／URL／比對未包含 `draft`，而 popstate 只按 path／view 路由；復原 URL 返回／前進仍需實作與雙瀏覽器驗證，不以本案例通過替代整項完成。
+
+
+### SYS03 復原導航（2026-11-09）
+
+- 修正前新增瀏覽器案例重現：從已確認的私人副本返回時，復原草稿清冊未開啟。`NotesEntry`／URL／身分比較現在包含本機 draft key；返回或前進至復原紀錄時先開清冊並預選最新版本，明確載入後依 ID 核對來源，不將舊 path 當可寫來源。確認載入取代既有 history entry，保留前進紀錄；取消離開保留復原 URL 及編輯內容，導航離開時關閉清冊並取消其未完成讀取。
+- 重整含舊 path 的缺基準復原 URL 也先核對本機版本，不先用 path 讀取筆記。外部來源失效時建立的復原 URL 同步更新 displayed history 身分，避免後續導航漏掉 draft key。
+- `verify-notes-local-drafts` Chromium／Firefox 完整通過：返回預選後續編輯內容、明確載入與快捷鍵零 POST、取消前進保留內容、再次開啟副本後返回／前進有效、清冊開啟中前進會關閉清冊、缺基準草稿重整零 path GET，原 pending／合併／私人副本紀錄持續保留。`verify-notes-history` 兩瀏覽器的 1440／390px 原有導航回歸、`verify-notes-live` 兩瀏覽器通過；history 模型 7 tests、notes build 與修改檔 Biome 通過。
+- 全套單元測試結果為 600 passed／1 failed（119 files）；失敗是本輪開始前已存在的未提交 `publication-store.test.ts` Not By AI 改名案例，以新 path 加舊 revision 呼叫一般 save，被正確拒絕為來源不存在。本次未變動該測試或相關產品功能，不宣稱全套通過。SYS03／121／233 維持未勾選，待最終整體需求與失敗 gate 分別處理；真人來源與公開快照未動、未部署。
+
+- 最終版 Astro check：0 errors／0 warnings（18 hints）。save-state 首輪 Chromium 通過，Firefox 在離線重試 UUID 比對失敗；檢查發現 verifier 以 page ID 取第一筆紀錄，可能取到保留版本，正在以目前 writer key 核對後重跑，尚不列為通過。

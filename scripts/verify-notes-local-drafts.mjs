@@ -539,6 +539,67 @@ try {
       'opening the copy keeps newer orphan edits'
     );
 
+    // Recovery is a distinct history entry. Returning requires explicit local
+    // review and must preserve the forward entry and immutable copy request.
+    const beforeHistoryPosts = posts;
+    await page.goBack();
+    await dialog.waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('draft'), ownKey);
+    assert(
+      (
+        await dialog
+          .getByRole('region', { name: '草稿 MDX 原始碼' })
+          .innerText()
+      ).includes('After lost acknowledgement')
+    );
+    await dialog
+      .getByRole('button', { name: '載入這份草稿', exact: true })
+      .click();
+    await dialog.waitFor({ state: 'detached' });
+    await recovery.waitFor();
+    assert(
+      (await sourceEditor.innerText()).includes('After lost acknowledgement')
+    );
+    await page.keyboard.press('ControlOrMeta+s');
+    await delay(1100);
+    assert.equal(posts, beforeHistoryPosts);
+    confirm = false;
+    await page.goForward();
+    await recovery.waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('draft'), ownKey);
+    assert(
+      (await sourceEditor.innerText()).includes('After lost acknowledgement')
+    );
+    assert.equal(posts, beforeHistoryPosts);
+    // Refusing navigation intentionally creates a new current entry, so open
+    // the confirmed copy again before exercising both traversal directions.
+    confirm = true;
+    await recovery
+      .getByRole('button', { name: '開啟私人復原筆記', exact: true })
+      .click();
+    await recovery.waitFor({ state: 'detached' });
+    await page.goBack();
+    await dialog.waitFor();
+    await dialog
+      .getByRole('button', { name: '載入這份草稿', exact: true })
+      .click();
+    await dialog.waitFor({ state: 'detached' });
+    await recovery.waitFor();
+    await page.goForward();
+    await recovery.waitFor({ state: 'detached' });
+    assert.equal(new URL(page.url()).searchParams.get('path'), copy.path);
+    assert.equal(new URL(page.url()).searchParams.get('draft'), null);
+    assert.equal(posts, beforeHistoryPosts);
+
+    // A browser traversal while the review is open closes it and never
+    // leaves a stale modal/action on top of the newly selected note.
+    await page.goBack();
+    await dialog.waitFor();
+    await page.goForward();
+    await dialog.waitFor({ state: 'detached' });
+    assert.equal(new URL(page.url()).searchParams.get('path'), copy.path);
+    assert.equal(posts, beforeHistoryPosts);
+
     // Missing baselines cannot inherit the live revision and blindly autosave.
     const unbased = {
       ...recoverable,
@@ -584,6 +645,33 @@ try {
       (await api(`page?id=${moved.id}`)).post.revision,
       moved.revision
     );
+
+    // An unbased recovery URL includes its former source path as context.
+    // Reload must review the draft first, never open that path as a note.
+    assert(new URL(page.url()).searchParams.get('draft'));
+    let reloadPathReads = 0;
+    const countPathRead = (request) => {
+      const url = new URL(request.url());
+      if (
+        url.pathname === '/api/workspace/page' &&
+        url.searchParams.has('path')
+      )
+        reloadPathReads++;
+    };
+    page.on('request', countPathRead);
+    await page.reload();
+    await dialog.waitFor();
+    await dialog.getByRole('region', { name: '草稿 MDX 原始碼' }).waitFor();
+    assert.equal(reloadPathReads, 0);
+    await dialog
+      .getByRole('button', { name: '載入這份草稿', exact: true })
+      .click();
+    await dialog.waitFor({ state: 'detached' });
+    await recovery
+      .getByText('草稿缺少原始版本基準', { exact: false })
+      .waitFor();
+    page.off('request', countPathRead);
+    assert.equal(posts, beforeUnbasedPosts);
 
     // Read errors preserve the current editor; closing a delayed read cannot
     // navigate later into the missing-source recovery mode.

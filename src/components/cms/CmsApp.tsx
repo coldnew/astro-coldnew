@@ -1599,6 +1599,11 @@ export function CmsApp() {
         setStatus('Ready');
         const params = new URLSearchParams(window.location.search);
         const path = params.get('path');
+        if (params.get('draft')) {
+          setRequestedDraftKey(params.get('draft') ?? undefined);
+          setLocalDraftsOpen(true);
+          return;
+        }
         if (path && !sessionStorage.getItem('cms-recovery'))
           void selectPostRef.current(path, { history: 'replace' });
         else if (!path && params.get('view') === 'library')
@@ -2094,9 +2099,14 @@ export function CmsApp() {
               !recoveryModeRef.current
             )
               return;
-            const url = new URL(window.location.href);
-            url.searchParams.set('draft', draftKey(expectedId, draftSessionId));
-            window.history.replaceState(window.history.state, '', url);
+            writeEntry(
+              {
+                workspaceId: currentRef.current.form.workspaceId,
+                path: '',
+                draft: draftKey(expectedId, draftSessionId),
+              },
+              'replace'
+            );
           });
         }
         setError(
@@ -2763,12 +2773,23 @@ export function CmsApp() {
       stay();
       return;
     }
+    setLocalDraftsOpen(false);
+    setRequestedDraftKey(undefined);
     const options: SelectOptions = {
       history: 'none',
       confirmed: true,
       mode: target.mode,
       scrollY: target.scrollY,
     };
+    if (target.draft) {
+      // As on reload, review the latest local record before resuming. Never
+      // open the old source path (it may now belong to another page ID).
+      switchWorkspace(target.workspaceId, options);
+      writeEntry(target, 'none');
+      setRequestedDraftKey(target.draft);
+      setLocalDraftsOpen(true);
+      return;
+    }
     if (target.view === 'library') {
       openLibraryRef.current('none');
       return;
@@ -2807,18 +2828,11 @@ export function CmsApp() {
     });
   };
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const view = params.get('path') ? '' : (params.get('view') ?? '');
-    const chat = view === 'chat' ? (params.get('chat') ?? '') : '';
-    const tab = view === 'finance' ? (params.get('tab') ?? '') : '';
-    // Keep a full-page view (Library, chat, finance tab) in the URL for the initial load.
-    const entry: NotesEntry = {
-      workspaceId: params.get('workspace') || initialWorkspace.current,
-      path: params.get('path') ?? '',
-      ...(view ? { view } : {}),
-      ...(chat ? { chat } : {}),
-      ...(tab ? { tab } : {}),
-    };
+    const entry = readNotesEntry(
+      window.location.search,
+      window.history.state,
+      initialWorkspace.current
+    );
     displayedEntryRef.current = entry;
     if (!entry.path)
       window.history.replaceState(notesState(entry), '', notesUrl(entry));
@@ -3551,6 +3565,9 @@ export function CmsApp() {
       )
     )
       return false;
+    // Resuming an entry reached with Back/Forward replaces that entry so the
+    // forward stack survives the explicit review.
+    const resumeHistory = displayedEntryRef.current?.draft ? 'replace' : 'push';
     const selection = selectionRequestRef.current;
     const signature = draftSignature(
       latestMarkdownRef.current(),
@@ -3633,7 +3650,12 @@ export function CmsApp() {
       if (
         !(await selectPost(
           post.path,
-          { confirmed: true, offerDraft: false, mode: 'markdown' },
+          {
+            confirmed: true,
+            offerDraft: false,
+            mode: 'markdown',
+            history: resumeHistory,
+          },
           post
         ))
       )
@@ -3687,16 +3709,21 @@ export function CmsApp() {
       workspaceIdRef.current = draft.workspaceId;
       localStorage.setItem('notes-workspace', draft.workspaceId);
       setView('notes');
-      writeEntry({ workspaceId: draft.workspaceId, path: '' });
+      writeEntry({ workspaceId: draft.workspaceId, path: '' }, resumeHistory);
     }
     // Persist into this tab's mutable slot; other sessions stay separate.
     await retainDraftBeforeSave(
       writeDraftRef.current(latestMarkdownRef.current())
     );
     if (!signal.aborted && recoveryModeRef.current) {
-      const url = new URL(window.location.href);
-      url.searchParams.set('draft', draftKey(draft.page, draftSessionId));
-      window.history.replaceState(window.history.state, '', url);
+      writeEntry(
+        {
+          workspaceId: draft.workspaceId,
+          path: currentRef.current.selectedPath,
+          draft: draftKey(draft.page, draftSessionId),
+        },
+        'replace'
+      );
     }
     return true;
   };
@@ -7048,6 +7075,7 @@ export function CmsApp() {
           )}
         {localDraftsOpen && (
           <LocalDraftsDialog
+            key={requestedDraftKey ?? 'inventory'}
             store={drafts}
             pages={allPosts}
             workspaceId={workspaceId}

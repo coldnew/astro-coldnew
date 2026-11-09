@@ -59,6 +59,34 @@ describe('notes history', () => {
     ).toBe(true);
   });
 
+  it('keeps recovery draft identity separate from home and source paths', () => {
+    const entry = { workspaceId: 'personal', path: '', draft: 'id|session' };
+    expect(notesUrl(entry)).toBe('/app?workspace=personal&draft=id%7Csession');
+    expect(
+      readNotesEntry(
+        '?workspace=personal&draft=id%7Csession',
+        notesState(entry),
+        'blog'
+      )
+    ).toEqual({ notes: 1, ...entry });
+    expect(sameNotesEntry(entry, { workspaceId: 'personal', path: '' })).toBe(
+      false
+    );
+    expect(sameNotesEntry(entry, { ...entry, draft: 'another' })).toBe(false);
+    expect(
+      readNotesEntry(
+        '?workspace=personal&draft=another',
+        notesState(entry, { mode: 'markdown', scrollY: 90 }),
+        'blog'
+      )
+    ).toEqual({ notes: 1, ...entry, draft: 'another' });
+    const unbased = { ...entry, path: 'old.mdx' };
+    expect(readNotesEntry(notesUrl(unbased).slice(4), null, 'blog')).toEqual({
+      notes: 1,
+      ...unbased,
+    });
+  });
+
   it('keeps a bounded recently opened list per workspace', () => {
     let opened = {};
     for (const id of ['1', '2', '3', '2', '4', '5', '6', '7', '8', '9'])
