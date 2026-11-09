@@ -59,3 +59,7 @@ pnpm-debug.log*
 # Interrupted note moves and atomic write temporaries are runtime recovery state.
 /workspace/pages/.move.json
 /workspace/pages/**/.*.tmp
+
+# Publication writer coordination is runtime-only; never a source backup.
+**/.publication-writer.sqlite
+**/.publication-writer.sqlite-*

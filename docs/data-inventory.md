@@ -31,9 +31,10 @@
 | `W/data/finance.sqlite`（含 `-wal`／`-shm`） | 財務查詢索引（schema 12） | 衍生 | 忽略 | 來源 digest 改變時自動重建；`npm run finance:rebuild` | 刪除後下次開啟重建；schema 比程式新則 409 |
 | `W/server-settings.json` | AI 端點、模型、**API 金鑰**、系統提示 | 敏感設定 | 忽略 | `ai-service.mjs`：0600、`wx`＋rename、revision 檢查 | 缺檔＝預設；損毀會拋錯 |
 | `W/backups/` | 財務 SQLite 備份、版面遷移前副本、移動恢復副本 | 執行期備份 | 忽略 | 各工具建立 | 不參與執行 |
-| `P/manifest.json` | 公開頁面 → 快照、撤稿清單 | 來源 | 追蹤 | 0600 隱藏暫存、fsync、rename、目錄 fsync；同程序同路徑共用佇列，切換前核對起始 bytes | 缺檔＝空；JSON／版本／entry 不相容回 `PUBLICATION_MANIFEST_INVALID`，保留原文並要求備份核對 |
+| `P/manifest.json` | 公開頁面 → 快照、撤稿清單 | 來源 | 追蹤 | 0600 隱藏暫存、fsync、rename、目錄 fsync；同程序佇列＋SQLite 跨程序寫入鎖，切換前核對起始 bytes | 缺檔＝空；JSON／版本／entry 不相容回 `PUBLICATION_MANIFEST_INVALID`，保留原文並要求備份核對 |
 | `P/snapshots/<sha256>.json`、`P/assets/<sha256>.*` | 不可變公開快照與附件 | 來源 | 追蹤 | 完整暫存、fsync、link 原子建立；既有檔逐位元組核對，拒絕損毀／symlink，不覆蓋 | 完整快照準備後才切換 manifest；未選入的快照／附件不自動公開 |
 | `P/**/.*.tmp` | JSON／不可變檔寫入暫存 | 執行期 | 忽略 | 正常失敗清除；SIGKILL 可殘留隱藏準備檔 | 不被 manifest 指定、不由 export 掃描選入；不是已完成來源，備份應排除 |
+| `P/.publication-writer.sqlite`（及 `-*`） | 發布 writer 的空 SQLite 協調交易，不含正文、清單或歷史 | 執行期 | 忽略 | SQLite `BEGIN IMMEDIATE`／OS 鎖；完成／失敗 close，SIGKILL 後 OS 釋放 | 缺檔可重建，備份排除；損毀停止寫入但不影響唯讀清單。只有停止全部 writer 後才能移除，不可在寫入中刪除鎖檔 |
 
 ## 衍生輸出（可刪除重建）
 
@@ -81,4 +82,4 @@ Blog 公開站另有 `blog-theme`、`docs-sidebar-collapsed`，與筆記資料�
 
 2026-11-09：資料庫屬性刪除先核對全列格式，使用起始 schema revision，部分失敗以 `DATABASE_SCHEMA_PARTIAL` 回報已確認列數；保留完整寫入，不自動續做。雙向欄位刪除保留 partner 的欄位與資料並轉單向，既有未解析關聯 ID 不因編輯其他連結而清除。實際 EACCES／重啟／明確再操作已在隔離目錄驗證；仍沒有這類 schema 操作的持久化日誌。
 
-2026-11-10：公開快照準備失敗回 `PUBLICATION_PREPARATION_FAILED`，清單切換／撤下未確認回 `PUBLICATION_WRITE_UNCONFIRMED`；重啟讀取 manifest，不掃描孤立檔案自動發布或重送。真實 EACCES 與清單切換前後 SIGKILL 已驗證，完整副本保留。切換前 bytes 檢查不等於跨程序檔案鎖；同時執行多個 server／migration writer 的窄競爭仍需處理，勿把它當成多檔交易或斷電實測。
+2026-11-10：公開快照準備失敗回 `PUBLICATION_PREPARATION_FAILED`，清單切換／撤下未確認回 `PUBLICATION_WRITE_UNCONFIRMED`；重啟讀取 manifest，不掃描孤立檔案自動發布或重送。真實 EACCES 與清單切換前後 SIGKILL 已驗證，完整副本保留。後續已補 SQLite 跨程序寫入鎖，所有 publication store writer 在準備前取得；競爭回 `PUBLICATION_BUSY`／409，不排隊重送。手動編輯檔案的工具不遵守此鎖，bytes 檢查仍保留；程序中斷測試不等同斷電實測。

@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
+import { withPublicationLock } from './publication-lock.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-publication-recovery-'))
@@ -144,6 +145,31 @@ try {
     await page.goto(
       `${origin}/app?workspace=blog&path=${encodeURIComponent(changed.path)}`
     );
+    // This verifier is a different process from the notes server. A held
+    // OS lock must reject the API writer before it prepares any snapshot.
+    await withPublicationLock(publications, async () => {
+      await openPanel();
+      const result = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          response.url().endsWith('/api/workspace/publish')
+      );
+      await panel
+        .getByRole('button', { name: '更新 Blog 發布版本', exact: true })
+        .click();
+      const busy = await result;
+      assert.equal(busy.status(), 409);
+      assert.equal((await busy.json()).code, 'PUBLICATION_BUSY');
+      await panel
+        .getByRole('alert')
+        .filter({ hasText: '另一個程序正在更新公開快照' })
+        .waitFor();
+      assert.equal(await readFile(manifest, 'utf8'), original);
+      assert.equal(
+        await readFile(path.join(pages, changed.path), 'utf8'),
+        noteBytes
+      );
+    });
     for (const [directory, code, message] of [
       [
         path.join(publications, 'snapshots'),
@@ -192,13 +218,13 @@ try {
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.reload();
     }
-    assert.equal(writes, 2);
+    assert.equal(writes, 3);
     await stop();
     await start();
     await page.reload();
     await openPanel();
     await delay(1100);
-    assert.equal(writes, 2, 'restart and reload must not replay publication');
+    assert.equal(writes, 3, 'restart and reload must not replay publication');
     assert.equal(await readFile(manifest, 'utf8'), original);
     assert.match(
       await panel
@@ -239,7 +265,7 @@ try {
           ?.includes(hash),
       selected.snapshot
     );
-    assert.equal(writes, 3);
+    assert.equal(writes, 4);
     // Withdrawal uses the same atomic manifest boundary and does not touch the note.
     await chmod(publications, 0o500);
     locked.add(publications);

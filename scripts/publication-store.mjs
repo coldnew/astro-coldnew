@@ -19,6 +19,7 @@ import { projectPublicAnnotations } from '../src/lib/public-annotations.mjs';
 import { ATTACHMENT_EXTENSIONS } from './attachment-types.mjs';
 import { writeAttachment } from './attachment-write.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
+import { withPublicationLock } from './publication-lock.mjs';
 
 const parser = unified()
   .use(remarkParse)
@@ -289,7 +290,8 @@ const canonical = (value) =>
       : item
   );
 // Multiple store instances in this process must not overwrite one another's
-// manifest. External writers are additionally checked immediately before rename.
+// manifest. SQLite coordinates other processes; raw bytes also detect external
+// edits made outside the publication service immediately before rename.
 const publicationQueues = new Map();
 export function createPublicationStore(
   root,
@@ -298,7 +300,9 @@ export function createPublicationStore(
   root = path.resolve(root);
   const notes = createContentStore(notesRoot);
   const serial = (fn) => {
-    const result = (publicationQueues.get(root) ?? Promise.resolve()).then(fn);
+    const result = (publicationQueues.get(root) ?? Promise.resolve()).then(() =>
+      withPublicationLock(root, fn)
+    );
     const settled = result.catch(() => {});
     publicationQueues.set(root, settled);
     settled.then(() => {

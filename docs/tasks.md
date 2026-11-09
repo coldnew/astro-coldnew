@@ -1552,3 +1552,11 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 新增 13 tests：損毀附件／symlink／損毀孤立快照拒絕、切換前後失敗、未知 manifest 格式與版本、獨立 store 並行、外部清單修改與明確重新操作、真實唯讀 snapshot／manifest 目錄、發布／撤下落盤後失去確認，以及真正 SIGKILL 在清單切換前／後；重開與匯出只採用完整已選版本，附件雜湊及原筆記 revision 保持，明確發布才採用新內容。
 - 新增 `verify:publication-recovery` 並接入 `verify:notes`。Chromium／Firefox 使用真實 EACCES 驗證發布準備／清單切換／撤下，HTTP 識別碼與 390px 提示、重啟重整零重送、原文逐位元組不變、URL 穩定、明確重試成功；已檢視窄螢幕截圖。原 publication 隔離 Astro／RSS／Pagefind 建置、私人依賴排除與撤稿重發回歸通過。完整 645 tests／122 files、notes build、修改檔 Biome、Astro check 0 errors／0 warnings（18 hints）通過。
 - 限制：程序中斷驗證不等同斷電實測；切換前 bytes 比對不是跨程序檔案鎖，兩個 server／migration 同時寫入仍有窄競爭。隱藏暫存及未選入完整快照不自動重播或清理。SYS04 尚有其餘 schema 動作與日誌恢復稽核，SYS05／124／234 完整備份復原仍待，不勾選整項。未修改真人來源、公開選定版本或部署。
+
+### SYS04 公開快照跨程序寫入鎖（2026-11-10）
+
+- 接續上次稽核的窄競爭：同程序佇列與切換前 bytes 比對無法阻止兩個程序同時通過檢查。publication store 現在於準備前以 SQLite 空交易取得 OS 寫入鎖，涵蓋發布與撤下；競爭回 `PUBLICATION_BUSY`／409，明示未開始寫入、先重讀再明確操作，不在背景排隊或重送。保留原 bytes 檢查以偵測手動外部編輯。
+- 新增 `P/.publication-writer.sqlite` 僅作執行期協調，不存來源／正文／歷史，不參與公開輸出或備份，Git ignore 已實測。正常完成／例外 close，程序 SIGKILL 由 OS 釋放，不依 PID 檔或猜測 stale lock。只讀 status／export 不需 SQLite 鎖。損毀或 symlink 鎖檔拒絕寫入，清楚要求停止全部 writer 後處理；初次目錄不可寫回 `PUBLICATION_LOCK_UNAVAILABLE`／503。
+- 新增 6 個 lock tests，涵蓋同路徑與目錄 alias 的持鎖競爭、未呼叫被拒 writer、例外原樣傳遞與鎖釋放、損毀／唯讀查詢／停止後重建、symlink 目標不變、真實唯讀目錄。原清單切換前後 SIGKILL 測試追加跨程序競爭：子程序持鎖時父程序發布遭 409，kill 後明確發布正常且完整舊／新版本符合切換階段。
+- publication-recovery 的 Chromium／Firefox 追加真正外部程序持鎖與 API 409 驗證，清單與正文 bytes 不變，釋放後既有 EACCES／重啟零重送／明確發布撤下仍通過；原 publication 的隔離 Astro／RSS／Pagefind 建置與私人內容排除回歸通過。完整 651 tests／123 files、修改檔 Biome、Astro check 0 errors／0 warnings（18 hints）通過；沿用本次已通過的 notes build（後續僅改後端）。
+- 此鎖協調使用 publication store 的服務／遷移程序；手動編輯或自行覆寫檔案不受鎖約束，不可在 writer 執行中刪除協調檔。SYS04 其餘 schema 日誌與跨檔操作、SYS05 完整備份復原仍待；不以此鎖取代來源備份或宣稱斷電測試。未變更真人內容／清單或部署。

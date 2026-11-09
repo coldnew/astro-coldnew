@@ -365,6 +365,9 @@ for (const phase of ['beforeCommit', 'afterCommit']) {
           throw new Error(errors || 'Writer did not reach manifest boundary');
         await delay(50);
       }
+      await expect(
+        publications.publish(changed, {}, first.publication.snapshot)
+      ).rejects.toMatchObject({ code: 'PUBLICATION_BUSY', status: 409 });
       process.kill(-writerPid, 'SIGKILL');
       await exited;
       const restarted = createPublicationStore(publicationsRoot, { notesRoot });
@@ -397,12 +400,10 @@ for (const phase of ['beforeCommit', 'afterCommit']) {
       expect((await notes.read(note.path)).revision).toBe(changed.revision);
       // Only an explicit publish changes the pre-commit result. No orphan scan
       // or automatic replay is involved in reopening this store.
-      if (phase === 'beforeCommit') {
-        await restarted.publish(changed, {}, first.publication.snapshot);
-        expect((await restarted.active())[0].data.markdown).toBe(
-          changed.markdown
-        );
-      }
+      await restarted.publish(changed, {}, selected[0].snapshot);
+      expect((await restarted.active())[0].data.markdown).toBe(
+        changed.markdown
+      );
     } finally {
       if (child.exitCode === null && child.signalCode === null) {
         process.kill(-writerPid, 'SIGKILL');
