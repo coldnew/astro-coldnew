@@ -4,6 +4,7 @@
 
 - **W** = `WORKSPACE_DIR`（預設 `workspace/`），頁面在 `W/pages`。
 - **P** = `PUBLICATION_DIR`（預設 `publications/blog`）。
+- **B** = 使用者指定、位於 W／P 外且原本不存在的離線備份目錄。
 - 分類：**來源**＝遺失就無法重建；**衍生**＝可由來源重建；**執行期**＝中斷恢復用的暫存狀態。
 - 「Git」欄依 `.gitignore` 實測（`git check-ignore`）。
 
@@ -35,6 +36,9 @@
 | `P/snapshots/<sha256>.json`、`P/assets/<sha256>.*` | 不可變公開快照與附件 | 來源 | 追蹤 | 完整暫存、fsync、link 原子建立；既有檔逐位元組核對，拒絕損毀／symlink，不覆蓋 | 完整快照準備後才切換 manifest；未選入的快照／附件不自動公開 |
 | `P/**/.*.tmp` | JSON／不可變檔寫入暫存 | 執行期 | 忽略 | 正常失敗清除；SIGKILL 可殘留隱藏準備檔 | 不被 manifest 指定、不由 export 掃描選入；不是已完成來源，備份應排除 |
 | `P/.publication-writer.sqlite`（及 `-*`） | 發布 writer 的空 SQLite 協調交易，不含正文、清單或歷史 | 執行期 | 忽略 | SQLite `BEGIN IMMEDIATE`／OS 鎖；完成／失敗 close，SIGKILL 後 OS 釋放 | 缺檔可重建，備份排除；損毀停止寫入但不影響唯讀清單。只有停止全部 writer 後才能移除，不可在寫入中刪除鎖檔 |
+| `B/workspace/`、`B/publications/` | 離線備份來源，含歷史／已刪對話／操作恢復與原備份副本 | 備份，私人 | 放在 repo 外 | 排他建立目錄與檔案、逐檔 SHA-256／大小／修改時間、fsync | 不修改原來源；中斷副本保留，沒有完成清冊不能當作成功 |
+| `B/backup.json` | 版本化範圍、時間、來源清冊與雜湊 | 備份清冊，私人 | 同上 | 檔案全數核對、再次比對來源後才 atomicJson 寫入 | `workspace:backup verify` 檢查缺檔／損毀／額外檔／symlink／路徑；不修復原本損毀的來源 |
+| 新還原目錄的 `restore.json` | 備份清冊 digest、確認檔數與時間，不含正文 | 還原確認 | 同上 | 新目錄全部寫入及 fsync 後最後寫入 | `verify-restored` 可獨立核對；沒有有效標記不可啟動半套還原 |
 
 ## 衍生輸出（可刪除重建）
 
@@ -67,13 +71,13 @@ Blog 公開站另有 `blog-theme`、`docs-sidebar-collapsed`，與筆記資料�
 
 ## 盤點發現（待後續任務處理）
 
-- `W/history/` 無法重建但不進 Git，也沒有備份命令：SYS05 建立完整備份時納入。
+- 已修正：`W/history/` 雖不進 Git，已由 `workspace:backup` 完整保存；還原以穩定頁面 ID 讀取同一份私人歷史。
 - `W/chats/.deleted/` 沒有清空機制：與垃圾桶一致處理（可在 SYS04 一併設計）。
 - 2026-11-09：圖片／一般附件／X 與書籤圖已改為完整暫存後原子建立；併發、真實唯讀目錄與 SIGKILL 邊界已驗證。其他跨檔案一致性仍屬 SYS04。
 - 2026-11-09：跨工作區附件複製亦沿用原子建立，保留 MDX 的目的檔名；中途失敗不移動筆記或刪除完整副本，以 `ATTACHMENT_TRANSFER_INCOMPLETE` 回報已核對數量。重開後明確重試逐檔核對，來源變動或不同目標內容須人工處理，不靜默覆蓋。
 - 2026-11-09：資料庫屬性改名保留在 MDX 中，先檢查所有列的未知目的 key／原始格式，再逐列及逐 schema 寫入。部分完成以 `DATABASE_SCHEMA_PARTIAL` 回報並保留已寫內容，主 schema 以起始 revision 核對；目前沒有此操作的持久化日誌，硬中斷後仍須比對原始列與相關 schema，不可把它當成整組原子交易或盲目重試（SYS04 待續）。
 - `workspaces.json`、`server-settings.json`、`meta.json` 損毀時拋出原始錯誤，而不是可行動的 409 訊息：SYS04（設定檔另見 SET02）。
-- 除財務外沒有通用的備份／還原命令：SYS05。
+- 已提供 `workspace:backup create／verify／restore／verify-restored`，範圍與復原步驟見 [workspace-backup.md](./workspace-backup.md)。服務與外部 writer 須先停止，`--offline` 是操作前提的明確聲明；不是線上跨檔交易。
 - 已修正：`W/finance/receipts/` 原本被 `.gitignore` 排除，與程式註解「Git 保留歷史」不符，現已納入追蹤。
 
 2026-11-08（TR09）：回收操作紀錄位於 `W/operations/trash/`，在公開根目錄之外；恢復時與工作區來源及公開快照一同保存可延續未完成操作追蹤。這些紀錄不是頁面／快照的備份；完成或隱藏紀錄亦不代表線上站點已更新。

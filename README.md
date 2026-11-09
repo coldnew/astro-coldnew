@@ -25,6 +25,8 @@ rtk npm run notes
 
 `workspace/pages/` 的筆記／附件、`workspace/workspaces.json` 與 `workspace/finance/` 的完整財務來源可進 Git。SQLite 是可重建索引；金鑰設定、資料庫、暫存與備份仍被忽略。程式不會自動 commit／push，只有實際提交的版本受到 Git 保護。公開快照有獨立歷史，不能取代私人來源。詳見 [儲存與復原](docs/finance-storage.md)。
 
+完整離線備份使用 `rtk npm run workspace:backup -- create --to /secure-backups/new-backup --offline`；先停止服務與其他 writer，目的地須不存在。工具納入歷史、對話、恢復紀錄與公開快照，排除 API 設定及衍生索引，並能驗證與還原到全新目錄。操作與隔離演練見 [工作區備份與還原](docs/workspace-backup.md)。
+
 ## 透過 ZeroTier 查看
 
 ```sh

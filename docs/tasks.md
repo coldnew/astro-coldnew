@@ -508,7 +508,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] 121 分開伺服器已儲存／本機暫存／待重連／衝突，提供儲存重試、衝突比較及另存恢復。
 - [x] 122 在 content store 的寫入序列中保存私人檢查點，處理連續 autosave 合併與附件版本。
 - [x] 123 提供私人歷史差異與還原為新版本介面，保留舊歷史與公開快照。
-- [ ] 124 完成正文／附件／workspace registry 備份與空白目錄復原演練，API 認證另行處理。
+- [x] 124 完成正文／附件／workspace registry 備份與空白目錄復原演練，API 認證另行處理。
 - [x] 125 建立 Cmd/Ctrl+K 快速切換、最近開啟、有命中片段及標題優先排序的搜尋，支援手機入口。
 - [ ] 126 提供收件匣與不中斷目前頁面的快速記錄，再逐步加入少量可修改的技術筆記範本。
 - [x] 127 支援游標位置的頁面搜尋／連結，使用 AST 擷取引用上下文並於文末顯示反向連結。
@@ -848,7 +848,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ### 階段 5：Git 與資料安全
 - [ ] 232 Git 面板：每頁歷史／差異／從 commit 還原；變更清單與明確提交、push／pull。
 - [x] 233 儲存狀態與衝突：已儲存／草稿／待重連／衝突，外部修改的三方比較與另存。
-- [ ] 234 備份與空白目錄復原演練。
+- [x] 234 備份與空白目錄復原演練。
 
 ### 階段 6：匯入匯出
 - [ ] 235 Notion 匯出 zip 匯入（頁面、資料庫 CSV、附件、內部連結），乾跑預覽與轉換報告，全部私人。
@@ -1033,6 +1033,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] SYS03 完成外部變更與多分頁衝突處理。驗收：base／local／remote 三方比較，支援接受遠端、保留本地另存與手動合併；未知 MDX 不自動破壞，過期寫入不能覆蓋新 revision。（233；依賴 SYS02）
 - [ ] SYS04 稽核跨檔案操作的一致性及可恢復性。驗收：移動／改名、屬性改名、雙向關聯、附件與快照更新的中途失敗、重啟、磁碟寫入失敗都有可辨識結果；依操作選用既有日誌、恢復或明確部分完成報告，避免盲目重試與靜默遺失。（既有 store 補強；依賴 SYS01）
 - [ ] SYS05 建立完整備份及空白目錄復原演練。驗收：在隔離目錄還原來源與必要歷史，刪除衍生 SQLite 後重建，核對頁面 ID／連結／附件／財務／聊天／公開狀態；記錄可接受損失範圍與復原步驟，不覆蓋真人工作區。（234／124；依賴 SYS01／SYS04）
+  - 工具、離線演練與 124／234 的具體驗收已於 2026-11-10 完成，見下方紀錄及 [workspace-backup.md](./workspace-backup.md)。SYS04 依賴尚未結清，SYS05 保留至該稽核完成後最後核對，不把備份當成跨檔一致性的替代。
 - [ ] SYS06 分兩步完成 Git 面板：先唯讀狀態／每頁歷史與差異，再加入選定檔案提交／還原／push／pull。驗收：還原走 revision 與檢查點，不連帶提交無關工作、金鑰或衍生 DB；pull 前保護未存草稿，衝突不自動覆蓋。（232；依賴 SYS03／SYS05）
 - [ ] SYS07 制定單人遠端存取方案並實測。驗收：localhost／ZeroTier／其他 host 的信任邊界、擁有者驗證、Origin／Host、傳輸與敏感設定存取有明確決策；以隔離環境驗證選定方案，不引入多人帳號或 RBAC，也不在規劃階段改動現有連線。（遠端使用基礎；依賴 SYS01）
 
@@ -1560,3 +1561,12 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 新增 6 個 lock tests，涵蓋同路徑與目錄 alias 的持鎖競爭、未呼叫被拒 writer、例外原樣傳遞與鎖釋放、損毀／唯讀查詢／停止後重建、symlink 目標不變、真實唯讀目錄。原清單切換前後 SIGKILL 測試追加跨程序競爭：子程序持鎖時父程序發布遭 409，kill 後明確發布正常且完整舊／新版本符合切換階段。
 - publication-recovery 的 Chromium／Firefox 追加真正外部程序持鎖與 API 409 驗證，清單與正文 bytes 不變，釋放後既有 EACCES／重啟零重送／明確發布撤下仍通過；原 publication 的隔離 Astro／RSS／Pagefind 建置與私人內容排除回歸通過。完整 651 tests／123 files、修改檔 Biome、Astro check 0 errors／0 warnings（18 hints）通過；沿用本次已通過的 notes build（後續僅改後端）。
 - 此鎖協調使用 publication store 的服務／遷移程序；手動編輯或自行覆寫檔案不受鎖約束，不可在 writer 執行中刪除協調檔。SYS04 其餘 schema 日誌與跨檔操作、SYS05 完整備份復原仍待；不以此鎖取代來源備份或宣稱斷電測試。未變更真人內容／清單或部署。
+
+### SYS05／124／234 離線完整備份與空白目錄復原（2026-11-10）
+
+- 新增 `workspace:backup create／verify／restore／verify-restored`。來源為既有 W／P，正文、未知 MDX／frontmatter、附件、registry、私人歷史、聊天及已刪對話、財務 JSON／收據、公開／撤下／孤立完整快照、操作紀錄與原有恢復副本一併保存。排除已分類的敏感設定、衍生索引、writer 鎖及暫存；未知來源位置拒絕，不靜默略過。
+- 離線是明確前提：停止所有 writer 後以 `--offline` 執行，不冒稱自動偵測任意外部 editor 或提供線上快照。逐檔大小／SHA-256／毫秒修改時間，複製後核對並重新盤點來源，全部完成及 fsync 才寫入 `backup.json`。只用全新且與來源不重疊的目錄；半成品保留而不標成功。還原全新目錄與 0600 檔案，完成後寫 `restore.json`，可獨立唯讀核對，內容不符或有後續編輯不覆寫。
+- 新增 10 tests：完整來源與 ID／舊路徑／父子／未知 MDX／歷史／聊天／垃圾桶／公開撤下狀態、財務與收據重建；離線聲明、已有目的地、缺失 publication root 的重疊保護、未知來源與 symlink 拒絕、來源變動、缺完成清冊、損毀與額外檔、越界／敏感／重複路徑／未知版本；真實唯讀還原的部分完成與新目錄再試；真正 SIGKILL 中斷 create／restore 後沒有完成標記、原來源不變、可從完整來源／備份另建復原。
+- 新增 `verify:workspace-backup` 並接入 `verify:notes`：合成服務建立資料後停止，真正呼叫 CLI create／verify／restore／verify-restored；確認還原沒有 SQLite／API 設定，重新啟動後從 JSON 重建財務索引。逐項核對 registry、來源清冊、歷史、垃圾桶、已刪對話、收據 bytes、財務關聯、選定及撤下快照；Chromium／Firefox 驗證舊路徑、穩定頁面連結、圖片、390px 與固定公開快照可讀、零 POST、原始／還原來源清冊一致。已檢視窄版截圖。
+- 初輪圖片 fixture 使用編輯器不接受的一般 `/blog/` 絕對路徑，導致載入失敗；改回既有相對附件語法，未放寬產品 URL 規則。另修正演練程序重複 SIGTERM 已退出程序的清理錯誤，僅移除辨識過的合成目錄；獨立核對的 CLI 分支亦經實際命令驗證。最終完整 661 tests／124 files、notes build、修改檔 Biome、Astro check 0 errors／0 warnings（18 hints）通過。追加還原後編輯不覆寫與大小寫路徑別名的保護斷言後，備份 10 tests 獨立重跑亦通過。
+- [workspace-backup.md](./workspace-backup.md) 記錄來源／排除範圍、未加密私人備份、瀏覽器未儲存草稿與設定不在範圍、離線復原點、失敗處理、新目錄啟動與可接受損失。124／234 依具體要求勾選；SYS05 的工具與演練完成，但保留 SYS04 依賴最後核對。未備份／還原真人來源、未更改公開版本或部署。
