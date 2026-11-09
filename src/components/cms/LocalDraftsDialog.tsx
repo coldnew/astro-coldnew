@@ -23,6 +23,8 @@ export function LocalDraftsDialog({
   activeKey,
   prepare,
   fallbackFocus,
+  requestedKey,
+  onResume,
   onClose,
 }: {
   store: DraftStore;
@@ -32,6 +34,8 @@ export function LocalDraftsDialog({
   activeKey?: string;
   prepare: () => Promise<void>;
   fallbackFocus: () => void;
+  requestedKey?: string;
+  onResume: (draft: NoteDraft, signal: AbortSignal) => Promise<boolean>;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -41,6 +45,9 @@ export function LocalDraftsDialog({
   const focusFallback = useRef(fallbackFocus);
   focusFallback.current = fallbackFocus;
   const generation = useRef(0);
+  const action = useRef<AbortController | undefined>(undefined);
+  const requested = useRef(requestedKey);
+  requested.current = requestedKey;
   const rowIds = useRef(new WeakMap<NoteDraft, string>());
   const rowId = (draft: NoteDraft) => {
     let id = rowIds.current.get(draft);
@@ -72,7 +79,13 @@ export function LocalDraftsDialog({
           );
       }
       const all = await store.list();
-      if (ticket === generation.current) setDrafts(all);
+      if (ticket === generation.current) {
+        setDrafts(all);
+        setSelected(
+          (current) =>
+            current ?? all.find((draft) => draft.key === requested.current)
+        );
+      }
     } catch (error) {
       if (ticket === generation.current)
         setError(error instanceof Error ? error.message : '無法讀取本機草稿。');
@@ -87,6 +100,7 @@ export function LocalDraftsDialog({
     void load();
     return () => {
       generation.current++;
+      action.current?.abort();
       dialog.current?.close();
       if (
         previous instanceof HTMLElement &&
@@ -158,6 +172,31 @@ export function LocalDraftsDialog({
       setBusy(false);
     }
   };
+  const resume = async () => {
+    if (!selected || busy || action.current || selected.key === activeKey)
+      return;
+    const controller = new AbortController();
+    action.current = controller;
+    setBusy(true);
+    setError('');
+    try {
+      if (
+        (await onResume(selected, controller.signal)) &&
+        !controller.signal.aborted
+      )
+        onClose();
+    } catch (error) {
+      if (!controller.signal.aborted)
+        setError(
+          error instanceof Error
+            ? error.message
+            : '無法載入草稿，原資料仍保留。'
+        );
+    } finally {
+      if (action.current === controller) action.current = undefined;
+      setBusy(false);
+    }
+  };
   return createPortal(
     <dialog
       ref={dialog}
@@ -204,11 +243,13 @@ export function LocalDraftsDialog({
           aria-label="搜尋本機草稿"
           placeholder="搜尋標題、路徑或正文"
           value={query}
+          disabled={busy}
           onChange={(event) => setQuery(event.target.value)}
         />
         <select
           aria-label="草稿所屬工作區"
           value={scope}
+          disabled={busy}
           onChange={(event) => {
             setScope(event.target.value);
             setSelected(undefined);
@@ -250,6 +291,7 @@ export function LocalDraftsDialog({
               <li key={rowId(draft)}>
                 <button
                   type="button"
+                  disabled={busy}
                   aria-pressed={
                     selected !== undefined && sameDraftSnapshot(draft, selected)
                   }
@@ -315,6 +357,15 @@ export function LocalDraftsDialog({
                 </pre>
               </details>
               <div className="cms-local-drafts-actions">
+                <button
+                  type="button"
+                  disabled={
+                    busy || loading || changed || selected.key === activeKey
+                  }
+                  onClick={() => void resume()}
+                >
+                  {busy ? '正在核對來源…' : '載入這份草稿'}
+                </button>
                 <button type="button" onClick={exportDraft}>
                   下載完整草稿備份
                 </button>

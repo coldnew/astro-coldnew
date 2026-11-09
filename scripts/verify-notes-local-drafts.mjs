@@ -78,9 +78,13 @@ try {
       await api('page', {
         frontmatter: {
           title: `Source ${engine.name()}`,
+          custom: { keep: ['中文', '🙂'] },
+          customNull: null,
+          customEmpty: '',
           workspaceId: 'personal',
         },
         markdown: 'disk source',
+        preserveEmptyFields: ['customNull', 'customEmpty'],
       })
     ).post;
     const moved = (
@@ -354,6 +358,444 @@ try {
     assert.deepEqual(errors, []);
     console.log(
       `${engine.name()}: missing source entry, identity-based renamed/replaced source labels, all sessions, opaque JSON download, stale deletion CAS, cancellation, workspace scope, native modal keyboard and 390px dark layout passed with zero POST.`
+    );
+
+    // Explicit recovery never replays the old source write, even with unknown
+    // pending/merge formats. A private copy has its own immutable request.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const recoverable = {
+      ...draft,
+      key: `${source.id}|recover-source`,
+      session: 'recover-source',
+      form: { title: 'Recoverable local', workspaceId: 'personal' },
+      base: {
+        revision: source.revision,
+        markdown: source.markdown,
+        frontmatter: source.frontmatter,
+      },
+      recoveryCopy: undefined,
+    };
+    await transact('put', [recoverable]);
+    await page.goto(`${origin}/app?workspace=personal`);
+    await entry.click();
+    await list
+      .getByRole('button')
+      .filter({ hasText: 'Recoverable local' })
+      .filter({ hasText: 'recover-source' })
+      .click();
+    confirm = true;
+    await dialog
+      .getByRole('button', { name: '載入這份草稿', exact: true })
+      .click();
+    await dialog.waitFor({ state: 'detached' });
+    const recovery = page.getByRole('region', { name: '本機草稿復原模式' });
+    await recovery
+      .getByText('來源檔案不存在，不會重建舊路徑。', { exact: true })
+      .waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1
+      )
+    );
+    assert(
+      await recovery
+        .getByRole('button', { name: '另存為私人筆記', exact: true })
+        .evaluate((element) => element.getBoundingClientRect().height >= 44)
+    );
+    await page.screenshot({
+      path: `agent-screenshots/orphan-recovery-${engine.name()}-390-dark.png`,
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const sourceEditor = page.getByLabel('MDX 原始碼', { exact: true });
+    assert((await sourceEditor.innerText()).includes('PRIVATE LOCAL BODY'));
+    await page.keyboard.press('ControlOrMeta+s');
+    await delay(1100);
+    assert.equal(
+      posts,
+      0,
+      'restoring and Cmd/Ctrl+S cannot write the missing source'
+    );
+    const copyRequests = [];
+    const beforeCopyIds = new Set(
+      (await api('pages')).posts.map((post) => post.id)
+    );
+    const loseCopyAck = async (route) => {
+      copyRequests.push(route.request().postDataJSON());
+      await route.fetch();
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Lost copy acknowledgement' }),
+      });
+    };
+    await page.route('**/api/workspace/save', loseCopyAck);
+    await recovery
+      .getByRole('button', { name: '另存為私人筆記', exact: true })
+      .click();
+    await recovery
+      .getByRole('status')
+      .filter({ hasText: '另存尚未完成確認' })
+      .waitFor();
+    const newerBody = `${recoverable.markdown}\n\nAfter lost acknowledgement`;
+    await sourceEditor.fill(newerBody);
+    const session = await page.evaluate(() =>
+      sessionStorage.getItem('notes-draft-session')
+    );
+    const ownKey = `${source.id}|${session}`;
+    const waitDraft = async (condition) => {
+      const deadline = Date.now() + 10000;
+      while (Date.now() < deadline) {
+        const current = (await transact('list')).find(
+          (record) => record.key === ownKey
+        );
+        if (current && condition(current)) return current;
+        await delay(50);
+      }
+      throw new Error('Current recovery draft was not persisted');
+    };
+    const beforeReload = await waitDraft(
+      (record) =>
+        record.markdown === newerBody &&
+        record.recoveryCopy?.pending?.requestId === copyRequests[0].requestId
+    );
+    assert.equal(beforeReload.path, source.path);
+    assert.equal(beforeReload.baseRevision, source.revision);
+    assert.deepEqual(beforeReload.pendingSave, recoverable.pendingSave);
+    assert.deepEqual(beforeReload.mergeDraft, recoverable.mergeDraft);
+    await page.reload();
+    await dialog.waitFor();
+    assert(
+      (
+        await dialog
+          .getByRole('region', { name: '草稿 MDX 原始碼' })
+          .innerText()
+      ).includes('After lost acknowledgement')
+    );
+    await dialog
+      .getByRole('button', { name: '載入這份草稿', exact: true })
+      .click();
+    await dialog.waitFor({ state: 'detached' });
+    await recovery.waitFor();
+    await page.unroute('**/api/workspace/save', loseCopyAck);
+    const captureRetry = async (route) => {
+      copyRequests.push(route.request().postDataJSON());
+      await route.continue();
+    };
+    await page.route('**/api/workspace/save', captureRetry);
+    await recovery
+      .getByRole('button', { name: '重試同一筆私人另存', exact: true })
+      .click();
+    await recovery
+      .getByRole('status')
+      .filter({ hasText: '已確認另存送出時的內容' })
+      .waitFor();
+    assert.equal(copyRequests.length, 2);
+    assert.deepEqual(
+      copyRequests[1],
+      copyRequests[0],
+      'same UUID and immutable copy input after reload'
+    );
+    const currentRecord = await waitDraft(
+      (record) => record.recoveryCopy?.confirmed
+    );
+    const copy = (
+      await api(
+        `page?id=${encodeURIComponent(currentRecord.recoveryCopy.confirmed.id)}`
+      )
+    ).post;
+    assert.equal(copy.markdown, recoverable.markdown);
+    assert.equal(copy.frontmatter.published, false);
+    assert.deepEqual(copy.frontmatter.custom, source.frontmatter.custom);
+    assert.equal(copy.frontmatter.customNull, null);
+    assert.equal(copy.frontmatter.customEmpty, '');
+    assert(
+      (await sourceEditor.innerText()).includes('After lost acknowledgement')
+    );
+    assert.equal(
+      await readFile(path.join(pages, source.path), 'utf8'),
+      replacement
+    );
+    const copies = (await api('pages')).posts.filter(
+      (post) => !beforeCopyIds.has(post.id)
+    );
+    assert.equal(copies.length, 1);
+    assert.equal(copies[0].id, copy.id);
+    await page.unroute('**/api/workspace/save', captureRetry);
+    await recovery
+      .getByRole('button', { name: '開啟私人復原筆記', exact: true })
+      .click();
+    await recovery.waitFor({ state: 'detached' });
+    assert.equal(new URL(page.url()).searchParams.get('path'), copy.path);
+    assert(
+      (await transact('list')).some(
+        (record) => record.key === ownKey && record.markdown === newerBody
+      ),
+      'opening the copy keeps newer orphan edits'
+    );
+
+    // Missing baselines cannot inherit the live revision and blindly autosave.
+    const unbased = {
+      ...recoverable,
+      page: moved.id,
+      key: `${moved.id}|unbased`,
+      session: 'unbased',
+      path: moved.path,
+      base: undefined,
+      baseRevision: undefined,
+      pendingSave: undefined,
+      mergeDraft: undefined,
+      recoveryCopy: undefined,
+      form: { title: 'Unbased legacy', workspaceId: 'personal' },
+      markdown: 'Legacy local draft must remain',
+    };
+    await transact('put', [unbased]);
+    await page.goto(`${origin}/app?workspace=personal`);
+    await entry.click();
+    await list
+      .getByRole('button')
+      .filter({ hasText: 'Unbased legacy' })
+      .click();
+    const beforeUnbasedPosts = posts;
+    await dialog
+      .getByRole('button', { name: '載入這份草稿', exact: true })
+      .click();
+    await dialog.waitFor({ state: 'detached' });
+    await recovery
+      .getByText('草稿缺少原始版本基準', { exact: false })
+      .waitFor();
+    assert.equal(
+      new URL(page.url()).searchParams.get('path'),
+      `personal/external-renamed-${engine.name()}.mdx`
+    );
+    await page.keyboard.press('ControlOrMeta+s');
+    await delay(1100);
+    assert.equal(posts, beforeUnbasedPosts);
+    const unbasedOwn = (await transact('list')).find(
+      (record) => record.key === `${moved.id}|${session}`
+    );
+    assert.equal(unbasedOwn.baseRevision, undefined);
+    assert.equal(
+      (await api(`page?id=${moved.id}`)).post.revision,
+      moved.revision
+    );
+
+    // Read errors preserve the current editor; closing a delayed read cannot
+    // navigate later into the missing-source recovery mode.
+    await entry.click();
+    await list
+      .getByRole('button')
+      .filter({ hasText: 'Recoverable local' })
+      .filter({ hasText: 'recover-source' })
+      .click();
+    const rejectRead = (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Source read unavailable' }),
+      });
+    await page.route('**/api/workspace/page?id=*', rejectRead);
+    await dialog
+      .getByRole('button', { name: '載入這份草稿', exact: true })
+      .click();
+    await dialog
+      .getByRole('alert')
+      .filter({ hasText: 'Source read unavailable' })
+      .waitFor();
+    await page.unroute('**/api/workspace/page?id=*', rejectRead);
+    const incompleteRead = (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ post: { id: source.id, markdown: 123 } }),
+      });
+    await page.route('**/api/workspace/page?id=*', incompleteRead);
+    await dialog
+      .getByRole('button', { name: '載入這份草稿', exact: true })
+      .click();
+    await dialog
+      .getByRole('alert')
+      .filter({ hasText: '來源資料不完整' })
+      .waitFor();
+    await page.unroute('**/api/workspace/page?id=*', incompleteRead);
+    let releaseRead;
+    const gate = new Promise((resolve) => {
+      releaseRead = resolve;
+    });
+    let readStarted;
+    const started = new Promise((resolve) => {
+      readStarted = resolve;
+    });
+    const holdRead = async (route) => {
+      readStarted();
+      await gate;
+      await route
+        .fulfill({
+          status: 404,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Document not found' }),
+        })
+        .catch(() => {});
+    };
+    await page.route('**/api/workspace/page?id=*', holdRead);
+    await dialog
+      .getByRole('button', { name: '載入這份草稿', exact: true })
+      .click();
+    await started;
+    await dialog
+      .getByRole('button', { name: '關閉本機草稿', exact: true })
+      .click();
+    releaseRead();
+    await page.unroute('**/api/workspace/page?id=*', holdRead);
+    await delay(150);
+    assert((await sourceEditor.innerText()).includes(unbased.markdown));
+    await recovery
+      .getByText('草稿缺少原始版本基準', { exact: false })
+      .waitFor();
+    assert.equal(posts, beforeUnbasedPosts);
+    assert.deepEqual(errors, []);
+    for (const kind of ['moved', 'trash']) {
+      const original = (
+        await api('page', {
+          frontmatter: {
+            title: `Guard ${kind} ${engine.name()}`,
+            workspaceId: 'personal',
+          },
+          markdown: 'Original guarded source',
+        })
+      ).post;
+      const latest =
+        kind === 'trash'
+          ? (await api('trash', original)).post
+          : (
+              await api('transfer', {
+                path: original.path,
+                revision: original.revision,
+                workspaceId: 'blog',
+              })
+            ).post;
+      const guarded = {
+        ...recoverable,
+        key: `${original.id}|guard-${kind}`,
+        page: original.id,
+        session: `guard-${kind}`,
+        path: original.path,
+        baseRevision: original.revision,
+        base: {
+          revision: original.revision,
+          markdown: original.markdown,
+          frontmatter: original.frontmatter,
+        },
+        form: { title: `Guarded ${kind}`, workspaceId: 'personal' },
+        pendingSave: undefined,
+        mergeDraft: undefined,
+        markdown: 'Local guarded content',
+      };
+      await transact('put', [guarded]);
+      await page.goto(`${origin}/app?workspace=personal`);
+      await entry.click();
+      await list
+        .getByRole('button')
+        .filter({ hasText: `Guarded ${kind}` })
+        .click();
+      const before = posts;
+      await dialog
+        .getByRole('button', { name: '載入這份草稿', exact: true })
+        .click();
+      await dialog.waitFor({ state: 'detached' });
+      await recovery
+        .getByText(
+          kind === 'trash'
+            ? '來源在垃圾桶，不會自動還原或覆寫。'
+            : '來源已移到其他工作區，不會將草稿寫到新位置。',
+          { exact: true }
+        )
+        .waitFor();
+      await page.keyboard.press('ControlOrMeta+s');
+      await delay(1000);
+      assert.equal(posts, before);
+      assert.equal(
+        (await api(`page?id=${original.id}`)).post.revision,
+        latest.revision
+      );
+    }
+
+    // A valid baseline can resume the same ID after an external rename. Normal
+    // saving is restored only for that explicitly selected, based version.
+    const based = {
+      ...unbased,
+      key: `${moved.id}|based`,
+      session: 'based',
+      baseRevision: moved.revision,
+      base: {
+        revision: moved.revision,
+        markdown: moved.markdown,
+        frontmatter: moved.frontmatter,
+      },
+      form: { title: moved.frontmatter.title, workspaceId: 'personal' },
+      markdown: 'Based draft saved to the same identity after rename',
+    };
+    await transact('put', [based]);
+    await page.goto(`${origin}/app?workspace=personal`);
+    await entry.click();
+    await list
+      .getByRole('button')
+      .filter({ hasText: moved.frontmatter.title })
+      .filter({ hasText: 'based' })
+      .click();
+    await dialog
+      .getByRole('button', { name: '載入這份草稿', exact: true })
+      .click();
+    await dialog.waitFor({ state: 'detached' });
+    const saveDeadline = Date.now() + 10000;
+    let saved;
+    while (Date.now() < saveDeadline) {
+      saved = (await api(`page?id=${moved.id}`)).post;
+      if (saved.markdown === based.markdown) break;
+      await delay(100);
+    }
+    assert.equal(saved.markdown, based.markdown);
+    assert.equal(saved.id, moved.id);
+    assert(
+      (await transact('list')).some(
+        (record) =>
+          record.key === based.key && record.markdown === based.markdown
+      ),
+      'retained source record remains'
+    );
+    const stale = {
+      ...based,
+      key: `${moved.id}|stale`,
+      session: 'stale',
+      form: { title: 'Known stale baseline', workspaceId: 'personal' },
+      markdown: 'Do not overwrite current disk',
+    };
+    await transact('put', [stale]);
+    await page.goto(`${origin}/app?workspace=personal`);
+    await entry.click();
+    await list
+      .getByRole('button')
+      .filter({ hasText: 'Known stale baseline' })
+      .click();
+    const beforeStale = posts;
+    await dialog
+      .getByRole('button', { name: '載入這份草稿', exact: true })
+      .click();
+    await dialog.waitFor({ state: 'detached' });
+    await page
+      .locator('.cms-error')
+      .getByRole('button', { name: '比較版本', exact: true })
+      .waitFor();
+    await delay(1100);
+    assert.equal(posts, beforeStale);
+    assert.equal(
+      (await api(`page?id=${moved.id}`)).post.revision,
+      saved.revision
+    );
+    assert.deepEqual(errors, []);
+    console.log(
+      `${engine.name()}: explicit missing-source recovery, original opaque requests retained, no old-path write, lost private-copy acknowledgement with newer edits and reload reuses one immutable request, unknown/null metadata, renamed unbased source guarded, 503 and aborted reads preserve the editor passed.`
     );
     await browser.close();
     browser = undefined;
