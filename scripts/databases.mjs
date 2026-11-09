@@ -256,35 +256,19 @@ export function createDatabases({
       markdown: template ? instantiateTemplate(template.markdown) : '',
     });
   }
-  /** Adds or removes `rowId` in the `reverse` relation of the given rows. */
-  async function syncReverse(reverse, rowId, add, remove) {
-    for (const targetId of [...add, ...remove]) {
-      const target = (await store.list()).find((item) => item.id === targetId);
-      if (!target) continue;
-      const properties = { ...(target.frontmatter.properties ?? {}) };
-      const list = new Set(
-        Array.isArray(properties[reverse]) ? properties[reverse] : []
-      );
-      if (add.includes(targetId)) list.add(rowId);
-      else list.delete(rowId);
-      if (list.size) properties[reverse] = [...list];
-      else delete properties[reverse];
-      await save({
-        path: target.path,
-        revision: target.revision,
-        frontmatter: {
-          properties: Object.keys(properties).length ? properties : null,
-        },
-      });
-    }
-  }
-  /** One cell; new select options are added to the schema. */
+  /** One cell; explicit same-value writes can reconcile an interrupted inverse update. */
   async function setCell({ path, revision, property: name, value }) {
-    const row = await store.read(path);
-    if (revision && revision !== row.revision)
-      throw new ContentError('這一列已變更，請重新整理', 409);
-    const databaseId = row.frontmatter.parentId;
+    const entry = await store.read(path);
+    const databaseId = entry.frontmatter.parentId;
     return serial(databaseId, async () => {
+      const row = await store.read(entry.path);
+      if (
+        row.id !== entry.id ||
+        row.workspaceId !== entry.workspaceId ||
+        row.frontmatter.parentId !== databaseId ||
+        (revision && revision !== row.revision)
+      )
+        throw new ContentError('這一列已變更，請重新整理', 409);
       const { page, schema } = await load(databaseId);
       if (name === TITLE)
         return save({
@@ -297,18 +281,72 @@ export function createDatabases({
       if (property.type === 'rollup' || property.type === 'formula')
         throw new ContentError('彙總與公式是計算值，不能直接修改', 400);
       let coerced = coerce(property, value);
-      let before = [];
+      let partner;
+      const reverseUpdates = [];
       if (property.type === 'relation') {
-        // Only rows of the related database can be linked.
+        partner = property.reverse ? await load(property.database) : undefined;
         const known = new Set(
-          (await relatedRows(property.database)).map((item) => item.id)
+          (partner?.rows ?? (await relatedRows(property.database))).map(
+            (item) => item.id
+          )
         );
         coerced = Array.isArray(coerced)
           ? coerced.filter((linked) => known.has(linked))
           : null;
         if (coerced && !coerced.length) coerced = null;
-        const old = row.frontmatter.properties?.[name];
-        before = Array.isArray(old) ? old : [];
+        if (partner) {
+          const back = partner.schema.properties.find(
+            (item) => item.name === property.reverse
+          );
+          if (
+            partner.page.id === page.id ||
+            partner.page.workspaceId !== page.workspaceId ||
+            !back ||
+            back.type !== 'relation' ||
+            back.database !== page.id ||
+            back.reverse !== name
+          )
+            throw new ContentError(
+              '雙向關聯定義或工作區不一致，未寫入；請先核對兩側資料庫。',
+              409
+            );
+          const validProperties = (raw) =>
+            raw == null || (typeof raw === 'object' && !Array.isArray(raw));
+          if (!validProperties(row.frontmatter.properties))
+            throw new ContentError(
+              '來源列的原始屬性格式無法安全更新，未寫入。',
+              409
+            );
+          const desired = new Set(coerced ?? []);
+          const ids = new Set();
+          for (const target of partner.rows) {
+            if (ids.has(target.id))
+              throw new ContentError('關聯目標 ID 重複，未寫入。', 409);
+            ids.add(target.id);
+            const raw = target.frontmatter.properties;
+            const inverse = raw?.[property.reverse];
+            if (
+              !validProperties(raw) ||
+              (inverse != null &&
+                (!Array.isArray(inverse) ||
+                  inverse.some((id) => typeof id !== 'string')))
+            )
+              throw new ContentError(
+                `「${target.title}」的反向關聯格式無法安全核對，未寫入。`,
+                409
+              );
+            const current = inverse ?? [];
+            const wanted = desired.has(target.id);
+            if (current.includes(row.id) === wanted) continue;
+            const next = wanted
+              ? [...current, row.id]
+              : current.filter((id) => id !== row.id);
+            const properties = { ...(raw ?? {}) };
+            if (next.length) properties[property.reverse] = next;
+            else delete properties[property.reverse];
+            reverseUpdates.push({ target, properties });
+          }
+        }
       }
       if (CHOICE_TYPES.has(property.type) && coerced !== null) {
         const added = (Array.isArray(coerced) ? coerced : [coerced]).filter(
@@ -322,23 +360,79 @@ export function createDatabases({
       const properties = { ...(row.frontmatter.properties ?? {}) };
       if (coerced === null) delete properties[name];
       else properties[name] = coerced;
-      const saved = await save({
-        path: row.path,
-        revision: row.revision,
-        frontmatter: {
-          properties: Object.keys(properties).length ? properties : null,
-        },
-      });
-      if (property.type === 'relation' && property.reverse) {
-        const after = Array.isArray(coerced) ? coerced : [];
-        await syncReverse(
-          property.reverse,
-          row.id,
-          after.filter((linked) => !before.includes(linked)),
-          before.filter((linked) => !after.includes(linked))
+      const checkContext = async (source) => {
+        if (!partner) return;
+        const [latest, main, other] = await Promise.all([
+          store.read(source.path),
+          store.read(page.path),
+          store.read(partner.page.path),
+        ]);
+        if (
+          latest.id !== row.id ||
+          latest.revision !== source.revision ||
+          latest.workspaceId !== row.workspaceId ||
+          latest.frontmatter.parentId !== databaseId ||
+          main.id !== page.id ||
+          main.revision !== page.revision ||
+          other.id !== partner.page.id ||
+          other.revision !== partner.page.revision
+        )
+          throw new ContentError(
+            '來源列或關聯定義已變更，停止後續寫入；請重新讀取後再核對。',
+            409
+          );
+      };
+      let attempted = false;
+      let confirmed = 0;
+      let stage = '正向列';
+      try {
+        await checkContext(row);
+        let saved = row;
+        if (!isDeepStrictEqual(properties, row.frontmatter.properties ?? {})) {
+          attempted = true;
+          saved = await save({
+            path: row.path,
+            revision: row.revision,
+            frontmatter: {
+              properties: Object.keys(properties).length ? properties : null,
+            },
+          });
+        }
+        for (const update of reverseUpdates) {
+          stage = `反向列「${update.target.title}」`;
+          await checkContext(saved);
+          const target = await store.read(update.target.path);
+          if (
+            target.id !== update.target.id ||
+            target.revision !== update.target.revision ||
+            target.frontmatter.parentId !== partner.page.id ||
+            target.workspaceId !== partner.page.workspaceId
+          )
+            throw new ContentError('反向列已變更，未覆蓋較新版本。', 409);
+          attempted = true;
+          await save({
+            path: target.path,
+            revision: target.revision,
+            frontmatter: {
+              properties: Object.keys(update.properties).length
+                ? update.properties
+                : null,
+            },
+          });
+          confirmed++;
+        }
+        stage = '完成核對';
+        await checkContext(saved);
+        return saved;
+      } catch (cause) {
+        if (!partner || !attempted) throw cause;
+        const error = new ContentError(
+          `雙向關聯尚未全部確認：目前階段為${stage}，已確認 ${confirmed} 份反向列；失敗的寫入也可能已落盤，已完成內容會保留。請重新讀取後，使用「核對雙向關聯」依目前正向值核對，不要盲目重送舊值。${cause instanceof Error ? cause.message : String(cause)}`,
+          cause?.status ?? 500
         );
+        error.code = 'DATABASE_RELATION_PARTIAL';
+        throw error;
       }
-      return saved;
     });
   }
   /** Rewrites every row's `properties` with `change`, one revision-checked save each. */

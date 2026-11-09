@@ -127,13 +127,114 @@ try {
     const titleCell = table.getByLabel('未命名：名稱');
     await titleCell.fill('設計');
     await titleCell.press('Enter');
-    const relation = table.getByLabel('設計：所屬專案');
+    const relation = table.getByLabel('設計：所屬專案', { exact: true });
     await relation.fill('網站');
     await relation.press('Enter');
     await table.locator('.cms-db-tag', { hasText: '網站' }).waitFor();
     await relation.fill('App');
     await relation.press('Enter');
     await table.locator('.cms-db-tag', { hasText: 'App' }).waitFor();
+
+    // Reconstruct an interrupted inverse update without changing the forward
+    // choice. Reload must not silently repair it; the explicit action does.
+    const taskRow = (await api('pages')).posts.find(
+      (row) => row.parentId === tasks.id && row.title === '設計'
+    );
+    const projectRows = (await api('pages')).posts.filter(
+      (row) => row.parentId === projects.id
+    );
+    const website = projectRows.find((row) => row.title === '網站');
+    const app = projectRows.find((row) => row.title === 'App');
+    const inverseName = `任務 ${name}`;
+    for (let attempt = 0; ; attempt++) {
+      const current = (await api(`page?id=${website.id}`)).post;
+      if (current.frontmatter.properties?.[inverseName]?.includes(taskRow.id))
+        break;
+      if (attempt > 100)
+        throw new Error('Initial reverse update was not confirmed');
+      await delay(50);
+    }
+    const target = (await api(`page?id=${website.id}`)).post;
+    await api('page', {
+      path: target.path,
+      revision: target.revision,
+      frontmatter: {
+        properties: {
+          ...target.frontmatter.properties,
+          [inverseName]: ['unrelated-link'],
+          custom: { keep: '中文🙂' },
+        },
+      },
+    });
+    const missing = (await api(`page?id=${website.id}`)).post;
+    const forwardBefore = (await api(`page?id=${taskRow.id}`)).post;
+    const appBefore = (await api(`page?id=${app.id}`)).post;
+    let repairPosts = 0;
+    const captureRepair = (request) => {
+      if (
+        request.method() === 'POST' &&
+        new URL(request.url()).pathname === '/api/workspace/database/cell'
+      )
+        repairPosts++;
+    };
+    page.on('request', captureRepair);
+    await page.reload();
+    const reconcile = table.getByRole('button', {
+      name: '設計：所屬專案：核對雙向關聯',
+      exact: true,
+    });
+    await reconcile.waitFor();
+    await delay(1100);
+    assert.equal(repairPosts, 0, 'reload never guesses a repair write');
+    assert.equal(
+      (await api(`page?id=${website.id}`)).post.revision,
+      missing.revision
+    );
+    await reconcile.focus();
+    await page.keyboard.press('Enter');
+    for (let attempt = 0; ; attempt++) {
+      const repaired = (await api(`page?id=${website.id}`)).post;
+      if (
+        repaired.frontmatter.properties?.[inverseName]?.includes(taskRow.id)
+      ) {
+        assert.deepEqual(repaired.frontmatter.properties[inverseName], [
+          'unrelated-link',
+          taskRow.id,
+        ]);
+        assert.deepEqual(repaired.frontmatter.properties.custom, {
+          keep: '中文🙂',
+        });
+        break;
+      }
+      if (attempt > 100)
+        throw new Error('Explicit inverse reconciliation did not complete');
+      await delay(50);
+    }
+    assert.equal(repairPosts, 1);
+    page.off('request', captureRepair);
+    assert.equal(
+      (await api(`page?id=${taskRow.id}`)).post.revision,
+      forwardBefore.revision
+    );
+    assert.equal(
+      (await api(`page?id=${app.id}`)).post.revision,
+      appBefore.revision,
+      'already correct inverse rows are not rewritten'
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await reconcile.scrollIntoViewIfNeeded();
+    assert(
+      await reconcile.evaluate(
+        (element) =>
+          element.getBoundingClientRect().height >= 44 &&
+          element.getBoundingClientRect().width >= 44
+      )
+    );
+    await mkdir('agent-screenshots', { recursive: true });
+    await page.screenshot({
+      path: `agent-screenshots/db-reconcile-${name}-390.png`,
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
 
     // A rollup: the total budget of the linked projects.
     await table.getByRole('button', { name: '新增屬性' }).click();

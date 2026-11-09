@@ -677,3 +677,173 @@ test('rename never claims rollback when a failing save already wrote the current
   });
   expect((await store.read(page.path)).revision).toBe(page.revision);
 });
+
+async function relationFixture() {
+  const fixture = await setup();
+  const projects = await fixture.db.create({
+    workspaceId: 'personal',
+    title: 'Projects',
+  });
+  const tasks = await fixture.db.create({
+    workspaceId: 'personal',
+    title: 'Tasks',
+  });
+  await fixture.db.changeSchema(tasks.id, {
+    type: 'add',
+    property: {
+      name: 'Projects',
+      type: 'relation',
+      database: projects.id,
+      twoWay: true,
+    },
+  });
+  const one = await fixture.db.addRow(projects.id, { title: 'one' });
+  const two = await fixture.db.addRow(projects.id, { title: 'two' });
+  const task = await fixture.db.addRow(tasks.id, { title: 'task' });
+  return { ...fixture, projects, tasks, one, two, task };
+}
+
+for (const remove of [false, true]) {
+  test(`explicit same-value reconciliation repairs ${remove ? 'removal' : 'addition'} after a reverse write fails and the service is reconstructed`, async () => {
+    const { store, db, one, two, task } = await relationFixture();
+    if (remove)
+      await db.setCell({
+        path: task.path,
+        revision: task.revision,
+        property: 'Projects',
+        value: [one.id, two.id],
+      });
+    const current = await store.read(task.path);
+    const failing = createDatabases({
+      store,
+      save: async (payload) => {
+        if (payload.path === two.path) throw new Error('Reverse disk failure');
+        return store.save(payload);
+      },
+    });
+    const value = remove ? null : [one.id, two.id];
+    await expect(
+      failing.setCell({
+        path: task.path,
+        revision: current.revision,
+        property: 'Projects',
+        value,
+      })
+    ).rejects.toMatchObject({ code: 'DATABASE_RELATION_PARTIAL' });
+    const forward = await store.read(task.path);
+    expect(forward.frontmatter.properties?.Projects ?? null).toEqual(value);
+    const restarted = createDatabases({
+      store,
+      save: (payload) => store.save(payload),
+    });
+    await restarted.setCell({
+      path: task.path,
+      revision: forward.revision,
+      property: 'Projects',
+      value,
+    });
+    for (const target of [one, two])
+      expect(
+        (await store.read(target.path)).frontmatter.properties?.Tasks ?? null
+      ).toEqual(remove ? null : [task.id]);
+    expect((await store.read(task.path)).revision).toBe(forward.revision);
+  });
+}
+
+test('relation updates preflight the reverse schema and opaque reverse values before writing the source', async () => {
+  const { store, db, projects, one, task } = await relationFixture();
+  const partner = await store.read(projects.path);
+  await store.save({
+    path: partner.path,
+    revision: partner.revision,
+    frontmatter: {
+      database: {
+        ...partner.frontmatter.database,
+        properties: partner.frontmatter.database.properties.filter(
+          (property) => property.name !== 'Tasks'
+        ),
+      },
+    },
+  });
+  await expect(
+    db.setCell({
+      path: task.path,
+      revision: task.revision,
+      property: 'Projects',
+      value: [one.id],
+    })
+  ).rejects.toMatchObject({ status: 409 });
+  expect((await store.read(task.path)).revision).toBe(task.revision);
+});
+
+test('relation reconciliation preserves other inverse links and refuses unsupported inverse values', async () => {
+  const { store, db, one, task } = await relationFixture();
+  const opaque = await store.save({
+    path: one.path,
+    revision: one.revision,
+    frontmatter: { properties: { Tasks: { future: true } } },
+  });
+  await expect(
+    db.setCell({
+      path: task.path,
+      revision: task.revision,
+      property: 'Projects',
+      value: [one.id],
+    })
+  ).rejects.toMatchObject({ status: 409 });
+  expect((await store.read(task.path)).revision).toBe(task.revision);
+  expect((await store.read(one.path)).revision).toBe(opaque.revision);
+  await store.save({
+    path: one.path,
+    revision: opaque.revision,
+    frontmatter: {
+      properties: { Tasks: ['other-link'], custom: { keep: null } },
+    },
+  });
+  await db.setCell({
+    path: task.path,
+    revision: task.revision,
+    property: 'Projects',
+    value: [one.id],
+  });
+  expect((await store.read(one.path)).frontmatter.properties).toEqual({
+    Tasks: ['other-link', task.id],
+    custom: { keep: null },
+  });
+});
+
+test('a source changed after its forward save prevents applying stale reverse updates', async () => {
+  const { store, one, task } = await relationFixture();
+  let latestRevision = '';
+  const racing = createDatabases({
+    store,
+    save: async (payload) => {
+      const saved = await store.save(payload);
+      if (payload.path === task.path) {
+        const latest = await store.save({
+          path: task.path,
+          revision: saved.revision,
+          frontmatter: { properties: null },
+          markdown: 'New source edit must survive.',
+        });
+        latestRevision = latest.revision;
+      }
+      return saved;
+    },
+  });
+  await expect(
+    racing.setCell({
+      path: task.path,
+      revision: task.revision,
+      property: 'Projects',
+      value: [one.id],
+    })
+  ).rejects.toMatchObject({ status: 409, code: 'DATABASE_RELATION_PARTIAL' });
+  expect((await store.read(task.path)).revision).toBe(latestRevision);
+  expect((await store.read(task.path)).markdown).toBe(
+    'New source edit must survive.'
+  );
+  expect(
+    (await store.read(one.path)).frontmatter.properties?.Tasks
+  ).toBeUndefined();
+});

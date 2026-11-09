@@ -95,6 +95,7 @@ export function CellEditor({
   onCommit,
   choices = [],
   error,
+  showReconcile = false,
 }: {
   /** A computed value's problem (formulas). */
   error?: string;
@@ -104,6 +105,8 @@ export function CellEditor({
   onCommit: (value: Value) => void;
   /** Rows a relation can link to. */
   choices?: { id: string; title: string }[];
+  /** Real row cells may explicitly verify inverse links; default-value forms may not. */
+  showReconcile?: boolean;
 }) {
   const listId = useId();
   const [draft, setDraft] = useState(
@@ -224,6 +227,18 @@ export function CellEditor({
                 <option key={choice.id} value={choice.title} />
               ))}
           </datalist>
+          {showReconcile && property.reverse && (
+            <button
+              type="button"
+              className="cms-db-reconcile"
+              aria-label={`${label}：核對雙向關聯`}
+              title="依目前這一列的值核對雙向關聯"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onCommit(value)}
+            >
+              核對
+            </button>
+          )}
         </span>
       );
     }
@@ -768,6 +783,7 @@ export function DatabaseTable({
                     error={row.errors?.[property.name]}
                     value={row.values[property.name] ?? null}
                     label={`${row.title}：${property.name}`}
+                    showReconcile
                     onCommit={(value) => void commit(row, property.name, value)}
                   />
                 </td>
@@ -1585,6 +1601,7 @@ export function RowProperties({
                 choices={data.related?.[property.database ?? '']}
                 value={row.values[property.name] ?? null}
                 label={property.name}
+                showReconcile
                 onCommit={(value) =>
                   void (async () => {
                     setError('');

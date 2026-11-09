@@ -2374,6 +2374,7 @@ body:has(.cms-cross-selection-colors) .cms-format-toolbar { display: none; }
 .cms-db-choice.filled { font-weight: 500; color: var(--cms-text); }
 .cms-db-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 6px; }
 .cms-db-tags input { flex: 1; min-width: 60px; padding: 4px 2px !important; }
+.cms-db-tags .cms-db-reconcile { min-width: 44px; min-height: 44px; padding: 4px 8px; border: 1px solid var(--cms-border); border-radius: 4px; background: var(--cms-bg); color: var(--cms-text-muted); font: inherit; cursor: pointer; }
 .cms-db-tag { display: inline-flex; align-items: center; gap: 2px; padding: 1px 6px; border-radius: 4px; background: var(--note-blue-bg); color: var(--cms-text); font-size: 12px; }
 .cms-db-tag button { display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: var(--cms-text-muted); cursor: pointer; }
 .cms-db-menu { position: absolute; z-index: 30; top: 100%; left: 0; display: grid; gap: 6px; min-width: 200px; padding: 8px; border: 1px solid var(--cms-border); border-radius: 8px; background: var(--cms-bg); box-shadow: 0 8px 24px var(--cms-c-00000022); }

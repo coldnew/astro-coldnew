@@ -75,3 +75,5 @@ Blog 公開站另有 `blog-theme`、`docs-sidebar-collapsed`，與筆記資料�
 - 已修正：`W/finance/receipts/` 原本被 `.gitignore` 排除，與程式註解「Git 保留歷史」不符，現已納入追蹤。
 
 2026-11-08（TR09）：回收操作紀錄位於 `W/operations/trash/`，在公開根目錄之外；恢復時與工作區來源及公開快照一同保存可延續未完成操作追蹤。這些紀錄不是頁面／快照的備份；完成或隱藏紀錄亦不代表線上站點已更新。
+
+2026-11-09：雙向關聯 cell 以目前正向值核對各反向列，逐次 revision 檢查並保留無關資料；部分失敗回 `DATABASE_RELATION_PARTIAL`。重開後須明確按「核對」，不自動重送；沒有持久化操作日誌或整組回滾，仍屬 SYS04 待續。
