@@ -17,13 +17,18 @@ const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
-async function setup() {
+async function setup(workspaceLayout = false) {
   const root = await realpath(
     await mkdtemp(path.join(os.tmpdir(), 'attachment-api-'))
   );
   cleanups.push(() => rm(root, { recursive: true, force: true }));
   const pages = path.join(root, 'pages');
   await mkdir(pages);
+  if (workspaceLayout)
+    await writeFile(
+      path.join(pages, '.layout.json'),
+      JSON.stringify({ version: 1, layout: 'workspace-title' })
+    );
   const api = createWorkspaceApi({
     root: pages,
     publicationsRoot: path.join(root, 'publications'),
@@ -103,4 +108,45 @@ test('hidden interrupted staging bytes cannot be downloaded as completed attachm
   );
   expect(response.status).toBe(403);
   expect(await response.text()).not.toContain('partial bytes');
+});
+
+test('transfer API identifies partial preparation and leaves the source page and conflicting attachment intact', async () => {
+  const { origin, pages } = await setup(true);
+  const created = await fetch(`${origin}/api/workspace/page`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      frontmatter: { title: 'Transfer API', workspaceId: 'personal' },
+      markdown: '![one](assets/one.svg)\n\n![two](assets/two.svg)',
+    }),
+  });
+  expect(created.status).toBe(200);
+  const { post } = await created.json();
+  const original = await readFile(path.join(pages, post.path));
+  await mkdir(path.join(pages, 'personal/assets'));
+  await mkdir(path.join(pages, 'blog/assets'), { recursive: true });
+  await writeFile(path.join(pages, 'personal/assets/one.svg'), 'one');
+  await writeFile(path.join(pages, 'personal/assets/two.svg'), 'two');
+  await writeFile(path.join(pages, 'blog/assets/two.svg'), 'other');
+  const response = await fetch(`${origin}/api/workspace/transfer`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      path: post.path,
+      revision: post.revision,
+      workspaceId: 'blog',
+    }),
+  });
+  expect(response.status).toBe(409);
+  expect(await response.json()).toMatchObject({
+    code: 'ATTACHMENT_TRANSFER_INCOMPLETE',
+    error: expect.stringContaining('已核對 1 份'),
+  });
+  expect(await readFile(path.join(pages, post.path))).toEqual(original);
+  expect(await readFile(path.join(pages, 'blog/assets/one.svg'), 'utf8')).toBe(
+    'one'
+  );
+  expect(await readFile(path.join(pages, 'blog/assets/two.svg'), 'utf8')).toBe(
+    'other'
+  );
 });

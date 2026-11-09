@@ -1501,3 +1501,11 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 圖片設定與放大檢視在各自邊界停止 mousedown 傳遞，不 preventDefault，保留原生欄位聚焦、選字、表單套用與背景關閉。正文的事件處理與序列化沒有改動。
 - 新增 `verify:image-input`，接入 `verify:images`／`verify:notes`；核對桌面實際欄位位於 editor bottom 下方、點擊聚焦、全選與中文／emoji／Markdown 字元原樣輸入、未套用零 POST／revision 不變／區塊數不變，明確套用只改圖片屬性。以獨立 Markdown parser 核對合法 escape 後的 alt／title／URL，前後正文及未知 metadata 保留。另檢查放大背景關閉不寫入／新增區塊，關閉後可繼續正文輸入。
 - 完整 611 tests／121 files、Astro check 0 errors／0 warnings（18 hints）、notes build、修改檔 Biome 通過；既有 images Chromium 與 image-layout Chromium／Firefox 回歸通過。最終 image-input 的 Chromium／Firefox 在 1280／390px 全部通過；所有寫入只用隔離 fixture，未更動真人來源或發布快照、未部署。
+
+### SYS04 工作區移轉的附件準備（2026-11-09）
+
+- 移轉附件原本先檢查存在、再直接 copyFile，且第二份失敗時不說明第一份已複製的結果。現在沿用共用原子附件寫入：使用 MDX 所指的確切目的檔名，只有相同位元組可沿用，不改名、不覆蓋不同內容，也不因重試刪掉完整副本。來源在複製期間變動會拒絕繼續。
+- 此階段失敗回傳 `ATTACHMENT_TRANSFER_INCOMPLETE`，明示本次尚未移動原工作區的筆記、已核對的目標附件數與完整副本保留／重試前處理原因的步驟。沒有假裝整組回滾；只有附件全部準備成功後才進入既有頁面與路徑索引移轉日誌。
+- 修正前兩個新增模型案例失敗；修正後通過第一份成功／第二份衝突時原筆記 revision／MDX 不變、不同目標 bytes 保留、沒有目的 MDX／move journal、解除衝突後重開 store 重試只完成原範圍，以及真實唯讀目錄失敗零正式／暫存檔。HTTP 案例核對 409／識別碼／部分準備訊息與磁碟原文；共新增 3 tests。
+- 完整 614 tests／121 files、Astro check 0 errors／0 warnings（18 hints）、修改檔 Biome 通過。最終 workspace-paths Chromium／Firefox 回歸通過，涵蓋附件預覽、舊書籤與財務 ID 關聯。首輪驗證數次在第二篇同名空白筆記的建立步驟逾時，尚未定位；verifier 改用明確 saved phase，並在逾時附目前 URL／標題／儲存階段與 fixture 清單，沒有加入固定睡眠或宣稱修好了該產品競態。
+- SYS04 其他移動／改名、屬性改名、雙向關聯與快照失敗稽核仍待；SYS05／124／234 完整備份復原尚未完成。未操作真人來源、未更改公開快照或部署。

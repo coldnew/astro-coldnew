@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import {
+  chmod,
   mkdir,
   mkdtemp,
   readFile,
@@ -165,6 +166,89 @@ it('keeps page icon and cover, and copies the cover on workspace transfer', asyn
   });
   expect(cleared.frontmatter).not.toHaveProperty('icon');
   expect(cleared.frontmatter).not.toHaveProperty('cover');
+});
+
+it('reports partial attachment preparation, preserves the source, and resumes with verified copies after restart', async () => {
+  const body =
+    '![first](assets/first.svg)\n\n![second](assets/second.svg)\n\nUnknown **body** 中文🙂.';
+  const note = await create('Transfer failure', 'personal', body);
+  await mkdir(path.join(root, 'personal/assets'));
+  await mkdir(path.join(root, 'blog/assets'), { recursive: true });
+  await writeFile(
+    path.join(root, 'personal/assets/first.svg'),
+    '<svg>first</svg>'
+  );
+  await writeFile(
+    path.join(root, 'personal/assets/second.svg'),
+    '<svg>second</svg>'
+  );
+  // Fail on the second target with a real filesystem conflict after the first
+  // complete copy. Do not simulate a transaction by deleting completed copies.
+  await writeFile(
+    path.join(root, 'blog/assets/second.svg'),
+    'different target'
+  );
+  const payload = {
+    path: note.path,
+    revision: note.revision,
+    workspaceId: 'blog',
+  };
+  await expect(store.transfer(payload)).rejects.toMatchObject({
+    status: 409,
+    code: 'ATTACHMENT_TRANSFER_INCOMPLETE',
+    message: expect.stringContaining('原工作區'),
+  });
+  expect((await store.read(note.path)).revision).toBe(note.revision);
+  expect((await store.read(note.path)).markdown).toBe(body);
+  expect(await readFile(path.join(root, 'blog/assets/first.svg'), 'utf8')).toBe(
+    '<svg>first</svg>'
+  );
+  expect(
+    await readFile(path.join(root, 'blog/assets/second.svg'), 'utf8')
+  ).toBe('different target');
+  expect(fs.existsSync(path.join(root, 'blog/transfer-failure.mdx'))).toBe(
+    false
+  );
+  expect(fs.existsSync(path.join(root, '.move.json'))).toBe(false);
+  await fs.promises.unlink(path.join(root, 'blog/assets/second.svg'));
+  const restarted = createContentStore(root);
+  const moved = await restarted.transfer(payload);
+  expect(moved.id).toBe(note.id);
+  expect(moved.markdown).toBe(body);
+  expect(moved.workspaceId).toBe('blog');
+  expect(
+    await readFile(path.join(root, 'blog/assets/second.svg'), 'utf8')
+  ).toBe('<svg>second</svg>');
+  expect((await restarted.read(note.path)).id).toBe(note.id);
+});
+
+it('keeps source and target bytes unchanged when attachment preparation hits an actual read-only directory', async () => {
+  const note = await create(
+    'Read only copy',
+    'personal',
+    '![image](assets/image.svg)'
+  );
+  await mkdir(path.join(root, 'personal/assets'));
+  await writeFile(
+    path.join(root, 'personal/assets/image.svg'),
+    '<svg>source</svg>'
+  );
+  const destination = path.join(root, 'blog/assets');
+  await mkdir(destination, { recursive: true });
+  await chmod(destination, 0o555);
+  try {
+    await expect(
+      store.transfer({
+        path: note.path,
+        revision: note.revision,
+        workspaceId: 'blog',
+      })
+    ).rejects.toMatchObject({ code: 'ATTACHMENT_TRANSFER_INCOMPLETE' });
+    expect((await store.read(note.path)).revision).toBe(note.revision);
+    expect(await fs.promises.readdir(destination)).toEqual([]);
+  } finally {
+    await chmod(destination, 0o755);
+  }
 });
 it('refuses stale edits, conflicting attachments and symlink destinations', async () => {
   const first = await create('Title');

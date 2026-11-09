@@ -71,7 +71,7 @@ export async function writeAttachment(
             !(await readFile(target)).equals(bytes)
           )
             throw new ContentError(
-              'Existing content-addressed attachment is damaged; preserve it and restore from backup before retrying.',
+              '目標附件已存在不同內容或無法安全核對，未覆蓋；請保留檔案後檢查。',
               409
             );
           published = candidate;

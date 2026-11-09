@@ -69,7 +69,14 @@ try {
       const posts = (await api('pages')).posts;
       const result = predicate(posts);
       if (result) return result;
-      if (i > 140) throw Error('Workspace path save timeout');
+      if (i > 140) {
+        const tab = browser?.contexts()[0]?.pages()[0];
+        throw Error(`Workspace path save timeout: ${JSON.stringify({
+          url: tab?.url(),
+          ui: tab ? await tab.evaluate(() => ({title: document.querySelector('[aria-label="筆記標題"]')?.value, state: document.querySelector('.cms-save-status')?.outerHTML, errors: [...document.querySelectorAll('.cms-error')].map((node) => node.textContent)})) : undefined,
+          posts: posts.map((post) => ({ title: post.title, workspaceId: post.workspaceId })),
+        })}`);
+      }
       await delay(100);
     }
   };
@@ -179,7 +186,7 @@ try {
             (p) => p.workspaceId === workspace && p.title === '未命名筆記'
           ).length >= count
       );
-      await page.getByText('筆記已儲存', { exact: true }).waitFor();
+      await page.locator('.cms-save-status[data-state="saved"]').waitFor();
     }
     const newNotes = (await api('pages')).posts.filter(
       (p) => p.workspaceId === workspace && p.title === '未命名筆記'

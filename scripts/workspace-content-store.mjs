@@ -8,6 +8,7 @@ import {
   unlink,
 } from 'node:fs/promises';
 import path from 'node:path';
+import { writeAttachment } from './attachment-write.mjs';
 import { ContentError } from './content-errors.mjs';
 import {
   atomicNoteJson,
@@ -188,32 +189,53 @@ export function createWorkspaceContentStore(root, flat) {
       references.push(page.frontmatter.heroImage);
     if (typeof page.frontmatter.cover === 'string')
       references.push(page.frontmatter.cover);
-    for (const value of references) {
-      const reference = localReference(value, page.path);
-      if (
-        !reference ||
-        !path.posix.extname(reference.target) ||
-        /\.mdx?$/.test(reference.target) ||
-        value.startsWith('/blog/')
-      )
-        continue;
-      if (!reference.target.startsWith(`${page.workspaceId}/`))
-        throw new ContentError('附件不屬於目前工作區，請先整理附件位置', 409);
-      const source = await safeFile(reference.target),
-        relative = reference.target.slice(page.workspaceId.length + 1),
-        target = await safeFile(`${workspace}/${relative}`);
-      if (!(await exists(source)))
-        throw new ContentError(`Missing attachment: ${value}`);
-      await mkdir(path.dirname(target), { recursive: true });
-      if (await exists(target)) {
-        if (hash(await readFile(source)) !== hash(await readFile(target)))
+    const verified = new Set();
+    try {
+      for (const value of references) {
+        const reference = localReference(value, page.path);
+        if (
+          !reference ||
+          !path.posix.extname(reference.target) ||
+          /\.mdx?$/.test(reference.target) ||
+          value.startsWith('/blog/')
+        )
+          continue;
+        if (!reference.target.startsWith(`${page.workspaceId}/`))
+          throw new ContentError('附件不屬於目前工作區，請先整理附件位置', 409);
+        const source = await safeFile(reference.target),
+          relative = reference.target.slice(page.workspaceId.length + 1),
+          target = await safeFile(`${workspace}/${relative}`);
+        if (!(await exists(source)))
+          throw new ContentError(`Missing attachment: ${value}`);
+        const bytes = await readFile(source);
+        // Exact destination names are part of the MDX references. Reuse only
+        // identical bytes; never silently rename or replace a peer's file.
+        await writeAttachment(
+          root,
+          path.dirname(target),
+          path.basename(target),
+          bytes,
+          {
+            deduplicate: true,
+          }
+        );
+        verified.add(relative);
+        if (!bytes.equals(await readFile(source)))
           throw new ContentError(
-            `目標工作區有不同內容的同名附件：${value}`,
+            '來源附件在複製期間已變更，請核對後再轉移',
             409
           );
-      } else await copyFile(source, target);
+      }
+    } catch (cause) {
+      const error = new ContentError(
+        `附件準備未完成，本次尚未移動原工作區的筆記。已核對 ${verified.size} 份目標附件，完整副本會保留；請處理原因後再重試，重試會重新核對內容。${cause instanceof Error ? cause.message : String(cause)}`,
+        cause?.status ?? 500
+      );
+      error.code = 'ATTACHMENT_TRANSFER_INCOMPLETE';
+      throw error;
     }
   }
+
   async function relocate(page, target, operation) {
     if (page.path === target) return operation(page.path, page.revision);
     const from = await safeFile(page.path),
