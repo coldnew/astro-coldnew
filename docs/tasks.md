@@ -1543,3 +1543,12 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 新增 `verify-notes-db-deletion.mjs` 並接入 `verify:database`／`verify:notes`。隔離目錄使用真實唯讀子目錄造成第二列 EACCES：Chromium／Firefox 核對第一列成功、其他列與 schema bytes 不變、HTTP 500／錯誤識別碼與明確部分完成提示；重啟／重整零自動續送，解除權限後明確操作成功且已完成列 revision 不變，未知 MDX／custom／null／標籤／父子／私人狀態保留。已檢視 390px 提示截圖。
 - database 與擴充後 db-relations 的 Chromium／Firefox 回歸通過，後者核對刪除確認文字、另一側列 bytes 完全不變、轉單向後可移除已知連結且保留其他未解析 ID。完整 632 tests／121 files、notes build、修改檔 Biome、Astro check 0 errors／0 warnings（18 hints）通過。
 - 這不是多檔交易或持久化日誌：已完成列不會因失敗而復原；兩側 schema 若已不一致須先備份並人工核對，不能盲目重送。SYS04 的其他 schema 動作、快照與硬中斷尋回，以及 SYS05／124／234 完整備份復原仍待完成。未操作真人內容、公開快照或部署。
+
+### SYS04 公開快照準備與清單切換的中斷驗證（2026-11-10）
+
+- 快照與公開附件先前直接 `wx` 寫入最終雜湊檔名，遇到 EEXIST 便沿用，既有不完整檔案／symlink 可能被選入 manifest。六個初始新測試在修正前全部失敗；現在共用附件的完整暫存、fsync、link 原子建立與逐位元組重用檢查，不覆蓋損毀檔案。先完成附件與快照，再切換公開清單。
+- 共用 `atomicJson` 改為 0600 隱藏暫存、完整 fsync、rename、目錄 fsync，正常失敗清理暫存；切換後失去確認以 `ATOMIC_JSON_UNCONFIRMED` 明示可能完成。公開服務分別回 `PUBLICATION_PREPARATION_FAILED`／`PUBLICATION_WRITE_UNCONFIRMED`，保留副本並要求重讀狀態，不宣稱回滾或已上線。撤下沿用相同清單切換。
+- 同程序、同 publication 路徑的多 store 共用佇列，避免互蓋；清單切換前核對起始 bytes，偵測準備期間外部變更，保留未知 root 欄位。損毀 JSON、不支援版本及不完整 entry 回 `PUBLICATION_MANIFEST_INVALID`／409，原 bytes 保留。只讀檢查現有 142 個 active／4 個 withdrawn entry 相容，未更改真人清單。
+- 新增 13 tests：損毀附件／symlink／損毀孤立快照拒絕、切換前後失敗、未知 manifest 格式與版本、獨立 store 並行、外部清單修改與明確重新操作、真實唯讀 snapshot／manifest 目錄、發布／撤下落盤後失去確認，以及真正 SIGKILL 在清單切換前／後；重開與匯出只採用完整已選版本，附件雜湊及原筆記 revision 保持，明確發布才採用新內容。
+- 新增 `verify:publication-recovery` 並接入 `verify:notes`。Chromium／Firefox 使用真實 EACCES 驗證發布準備／清單切換／撤下，HTTP 識別碼與 390px 提示、重啟重整零重送、原文逐位元組不變、URL 穩定、明確重試成功；已檢視窄螢幕截圖。原 publication 隔離 Astro／RSS／Pagefind 建置、私人依賴排除與撤稿重發回歸通過。完整 645 tests／122 files、notes build、修改檔 Biome、Astro check 0 errors／0 warnings（18 hints）通過。
+- 限制：程序中斷驗證不等同斷電實測；切換前 bytes 比對不是跨程序檔案鎖，兩個 server／migration 同時寫入仍有窄競爭。隱藏暫存及未選入完整快照不自動重播或清理。SYS04 尚有其餘 schema 動作與日誌恢復稽核，SYS05／124／234 完整備份復原仍待，不勾選整項。未修改真人來源、公開選定版本或部署。

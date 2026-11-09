@@ -1,11 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
   mkdir,
+  open,
   readFile,
   realpath,
   rename,
   stat,
-  writeFile,
+  unlink,
 } from 'node:fs/promises';
 import path from 'node:path';
 import { slug as githubSlug } from 'github-slugger';
@@ -16,6 +17,7 @@ import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
 import { projectPublicAnnotations } from '../src/lib/public-annotations.mjs';
 import { ATTACHMENT_EXTENSIONS } from './attachment-types.mjs';
+import { writeAttachment } from './attachment-write.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 
 const parser = unified()
@@ -113,11 +115,48 @@ export function rewritePublishedAssets(snapshot) {
   }
   return { markdown: parser.stringify(tree), metadata };
 }
-export async function atomicJson(file, value) {
+/** Complete, synced JSON replaces the old file in a single rename. */
+export async function atomicJson(
+  file,
+  value,
+  { beforeCommit, afterCommit } = {}
+) {
   await mkdir(path.dirname(file), { recursive: true });
-  const temp = `${file}.${randomUUID()}.tmp`;
-  await writeFile(temp, `${JSON.stringify(value, null, 2)}\n`, { flag: 'wx' });
-  await rename(temp, file);
+  const temp = path.join(
+    path.dirname(file),
+    `.${path.basename(file)}.${randomUUID()}.tmp`
+  );
+  let committed = false;
+  try {
+    const handle = await open(temp, 'wx', 0o600);
+    try {
+      await handle.writeFile(`${JSON.stringify(value, null, 2)}\n`);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await beforeCommit?.();
+    await rename(temp, file);
+    committed = true;
+    await afterCommit?.();
+    const directory = await open(path.dirname(file), 'r');
+    try {
+      await directory.sync();
+    } finally {
+      await directory.close();
+    }
+  } catch (cause) {
+    if (!committed) throw cause;
+    const error = new ContentError(
+      `「${path.basename(file)}」已切換為完整新檔，但持久化確認失敗；請先重新讀取核對，不要盲目重送。`,
+      503
+    );
+    error.code = 'ATOMIC_JSON_UNCONFIRMED';
+    error.cause = cause;
+    throw error;
+  } finally {
+    await unlink(temp).catch(() => {});
+  }
 }
 export function pageLinks(markdown) {
   const links = [];
@@ -197,11 +236,13 @@ export async function captureAssets(page, notesRoot, root) {
     const bytes = await readFile(file);
     const hash = digest(bytes);
     const blob = `assets/${hash}${path.extname(file).toLowerCase()}`;
-    await mkdir(path.join(root, 'assets'), { recursive: true });
-    await writeFile(path.join(root, blob), bytes, { flag: 'wx' }).catch(
-      (error) => {
-        if (error.code !== 'EEXIST') throw error;
-      }
+    await mkdir(root, { recursive: true });
+    await writeAttachment(
+      root,
+      path.join(root, 'assets'),
+      path.basename(blob),
+      bytes,
+      { deduplicate: true }
     );
     assets.push({ path: relative, blob, digest: hash });
   }
@@ -247,13 +288,23 @@ const canonical = (value) =>
         )
       : item
   );
-export function createPublicationStore(root, { notesRoot }) {
+// Multiple store instances in this process must not overwrite one another's
+// manifest. External writers are additionally checked immediately before rename.
+const publicationQueues = new Map();
+export function createPublicationStore(
+  root,
+  { notesRoot, writeManifest = atomicJson }
+) {
   root = path.resolve(root);
   const notes = createContentStore(notesRoot);
-  let queue = Promise.resolve();
   const serial = (fn) => {
-    const result = queue.then(fn);
-    queue = result.catch(() => {});
+    const result = (publicationQueues.get(root) ?? Promise.resolve()).then(fn);
+    const settled = result.catch(() => {});
+    publicationQueues.set(root, settled);
+    settled.then(() => {
+      if (publicationQueues.get(root) === settled)
+        publicationQueues.delete(root);
+    });
     return result;
   };
   const manifestFile = path.join(root, 'manifest.json');
@@ -295,13 +346,78 @@ export function createPublicationStore(root, { notesRoot }) {
     }
     return changes;
   }
-  async function manifest() {
+  async function readManifest() {
+    let raw;
     try {
-      return JSON.parse(await readFile(manifestFile, 'utf8'));
+      raw = await readFile(manifestFile, 'utf8');
     } catch (error) {
-      if (error.code === 'ENOENT') return { version: 1, entries: {} };
+      if (error.code === 'ENOENT')
+        return { state: { version: 1, entries: {} }, raw: null };
       throw error;
     }
+    try {
+      const state = JSON.parse(raw);
+      const object = (value) =>
+        value && typeof value === 'object' && !Array.isArray(value);
+      const entries = (value) =>
+        object(value) &&
+        Object.entries(value).every(
+          ([id, entry]) =>
+            object(entry) &&
+            entry.pageId === id &&
+            typeof entry.sourcePath === 'string' &&
+            typeof entry.exportPath === 'string' &&
+            typeof entry.url === 'string' &&
+            typeof entry.publishedAt === 'string' &&
+            /^[a-f0-9]{64}$/.test(entry.snapshot)
+        );
+      if (
+        !object(state) ||
+        state.version !== 1 ||
+        !entries(state.entries) ||
+        (state.withdrawn != null && !entries(state.withdrawn))
+      )
+        throw new Error('Unsupported publication manifest');
+      return { state, raw };
+    } catch {
+      const error = new ContentError(
+        '公開快照清單損毀或版本不支援，未寫入；請先備份 manifest.json 與快照／附件，再核對或還原。',
+        409
+      );
+      error.code = 'PUBLICATION_MANIFEST_INVALID';
+      throw error;
+    }
+  }
+  async function manifest() {
+    return (await readManifest()).state;
+  }
+  async function commitManifest(state, original) {
+    await writeManifest(manifestFile, state, {
+      beforeCommit: async () => {
+        if ((await readManifest()).raw !== original) {
+          const error = new ContentError(
+            '公開快照清單已變更，本次未切換；請重新讀取目前狀態再操作。',
+            409
+          );
+          error.code = 'PUBLICATION_MANIFEST_CHANGED';
+          throw error;
+        }
+      },
+    });
+  }
+  function writeError(cause, stage, attempted) {
+    if (cause?.code === 'PUBLICATION_MANIFEST_CHANGED') return cause;
+    const error = new ContentError(
+      attempted
+        ? `公開快照清單的切換結果尚未全部確認（${stage}）；可能已切換為完整新版本，已寫入的快照與附件會保留。請重新讀取發布狀態後核對，不要盲目重送；本機快照不代表已部署上線。${cause instanceof Error ? cause.message : String(cause)}`
+        : `公開快照準備失敗（${stage}），本次尚未切換公開清單；已完成的完整檔案會保留。請先檢查原因與目前發布狀態，再決定是否重試。${cause instanceof Error ? cause.message : String(cause)}`,
+      cause?.status ?? 503
+    );
+    error.code = attempted
+      ? 'PUBLICATION_WRITE_UNCONFIRMED'
+      : 'PUBLICATION_PREPARATION_FAILED';
+    error.cause = cause;
+    return error;
   }
   async function snapshot(entry) {
     if (!/^[a-f0-9]{64}$/.test(entry.snapshot))
@@ -363,7 +479,7 @@ export function createPublicationStore(root, { notesRoot }) {
         );
       if (latest.frontmatter.deletedAt)
         throw new ContentError('Restore the note before publishing.');
-      const current = await manifest();
+      const { state: current, raw: originalManifest } = await readManifest();
       const previous = current.entries[page.id] ?? current.withdrawn?.[page.id];
       checkExpected(current.entries[page.id], expected);
       const exportPath =
@@ -410,65 +526,83 @@ export function createPublicationStore(root, { notesRoot }) {
         for (const child of node.children || []) checkPrivate(child);
       };
       checkPrivate(parser.parse(page.markdown));
-      const assets = await captureAssets(page, notesRoot, root);
-      const publishedAt = new Date().toISOString();
-      metadata.date ??= publishedAt;
-      // Linked database views become static tables of published rows only.
-      // Loaded lazily: it needs TypeScript sources, and export-blog runs this
-      // module under plain node.
-      const { snapshotDatabaseViews } = await import('./database-snapshot.mjs');
-      const markdown = await snapshotDatabaseViews(page.markdown, {
-        store: notes,
-        include: (id) => Boolean(current.entries[id]),
-        rowUrl: (id) => current.entries[id]?.url ?? '',
-      });
-      const saved = {
-        version: 1,
-        pageId: page.id,
-        noteRevision: page.revision,
-        sourcePath: page.path,
-        metadata,
-        markdown,
-        assets,
-        publishedAt,
-      };
-      const raw = `${JSON.stringify(saved, null, 2)}\n`;
-      const hash = digest(raw);
-      await mkdir(path.join(root, 'snapshots'), { recursive: true });
-      await writeFile(path.join(root, 'snapshots', `${hash}.json`), raw, {
-        flag: 'wx',
-      }).catch((error) => {
-        if (error.code !== 'EEXIST') throw error;
-      });
-      if ((await notes.read(page.path)).revision !== page.revision)
-        throw new ContentError(
-          'Note changed while preparing publication.',
-          409
+      let stage = '附件準備';
+      let attempted = false;
+      try {
+        const assets = await captureAssets(page, notesRoot, root);
+        const publishedAt = new Date().toISOString();
+        metadata.date ??= publishedAt;
+        // Linked database views become static tables of published rows only.
+        // Loaded lazily: it needs TypeScript sources, and export-blog runs this
+        // module under plain node.
+        const { snapshotDatabaseViews } = await import(
+          './database-snapshot.mjs'
         );
-      const entry = {
-        pageId: page.id,
-        sourcePath: page.path,
-        exportPath,
-        snapshot: hash,
-        publishedAt,
-        url: `/blog/${slug}/`,
-      };
-      current.entries[page.id] = entry;
-      if (current.withdrawn) delete current.withdrawn[page.id];
-      await atomicJson(manifestFile, current);
-      return status(page);
+        const markdown = await snapshotDatabaseViews(page.markdown, {
+          store: notes,
+          include: (id) => Boolean(current.entries[id]),
+          rowUrl: (id) => current.entries[id]?.url ?? '',
+        });
+        const saved = {
+          version: 1,
+          pageId: page.id,
+          noteRevision: page.revision,
+          sourcePath: page.path,
+          metadata,
+          markdown,
+          assets,
+          publishedAt,
+        };
+        const raw = `${JSON.stringify(saved, null, 2)}\n`;
+        const hash = digest(raw);
+        stage = '快照準備';
+        await mkdir(root, { recursive: true });
+        await writeAttachment(
+          root,
+          path.join(root, 'snapshots'),
+          `${hash}.json`,
+          Buffer.from(raw),
+          { deduplicate: true }
+        );
+        if ((await notes.read(page.path)).revision !== page.revision)
+          throw new ContentError(
+            'Note changed while preparing publication.',
+            409
+          );
+        const entry = {
+          pageId: page.id,
+          sourcePath: page.path,
+          exportPath,
+          snapshot: hash,
+          publishedAt,
+          url: `/blog/${slug}/`,
+        };
+        current.entries[page.id] = entry;
+        if (current.withdrawn) delete current.withdrawn[page.id];
+        stage = '清單切換';
+        attempted = true;
+        await commitManifest(current, originalManifest);
+        stage = '狀態確認';
+        return await status(page);
+      } catch (cause) {
+        throw writeError(cause, stage, attempted);
+      }
     });
   }
   async function withdraw(pageId, expected) {
     return serial(async () => {
-      const current = await manifest();
+      const { state: current, raw: originalManifest } = await readManifest();
       checkExpected(current.entries[pageId], expected);
       if (current.entries[pageId]) {
         current.withdrawn ??= {};
         current.withdrawn[pageId] = current.entries[pageId];
       }
       delete current.entries[pageId];
-      await atomicJson(manifestFile, current);
+      try {
+        await commitManifest(current, originalManifest);
+      } catch (cause) {
+        throw writeError(cause, '撤下本機公開快照', true);
+      }
       return { publication: null, changed: false };
     });
   }

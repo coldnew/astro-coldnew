@@ -22,7 +22,7 @@
 | `W/operations/saves/<uuid>.json` | 儲存請求確認紀錄（請求雜湊、頁面 ID、預期／完成 revision 與階段，不含正文或 frontmatter 內容） | 執行期，私人 | 忽略 | 0600 暫存檔＋fsync／rename／目錄 fsync；實際寫入前準備確認 | 由 MDX 核對既有請求；損毀或結果不確定時拒絕盲目重送，已刪除的確認結果不自動重建；此紀錄不是文件備份 |
 | `W/operations/trash/<uuid>.json` | 回收／永久刪除操作意圖與完成階段（只有 ID、路徑、標題、版本與狀態，不含正文） | 執行期，私人 | 忽略 | 0600 暫存檔、fsync、rename；先記錄再變更檔案 | 缺檔只失去未完成操作的追蹤，不重建或自動重做刪除；格式不相容顯示錯誤；讀取對照 MDX／公開 manifest，重試前核對版本 |
 | `W/pages/.move.json` | 移動／改名日誌 | 執行期 | 忽略 | `atomicNoteJson` | 每次操作前 `recover()` 完成或回復；無法完成時未提交的目標複製到 `W/backups/note-move-*` |
-| `W/workspaces.json` | 工作區清單與發布設定 | 來源 | 追蹤 | `atomicJson`（`wx`＋rename） | 缺檔＝內建 personal／blog；損毀會拋出原始錯誤 |
+| `W/workspaces.json` | 工作區清單與發布設定 | 來源 | 追蹤 | `atomicJson`（0600 隱藏暫存、fsync、rename、目錄 fsync） | 缺檔＝內建 personal／blog；損毀會拋出原始錯誤 |
 | `W/chats/*.mdx` | AI 對話（可能含送給模型的筆記內容） | 來源 | 追蹤 | `chat-store.mjs`：`wx`＋rename | — |
 | `W/chats/.deleted/` | 已刪除對話 | 來源（可捨棄） | 忽略 | rename 移入 | 目前沒有清空機制 |
 | `W/history/<hash>/<時間>-<id>.mdx` | 頁面版本檢查點（儲存前完整 MDX；預設 10 分鐘一份，每頁保留 100 份） | 來源（無法重建） | 忽略 | `note-history.mjs`：`wx`＋rename | 缺檔＝無歷史 |
@@ -31,8 +31,9 @@
 | `W/data/finance.sqlite`（含 `-wal`／`-shm`） | 財務查詢索引（schema 12） | 衍生 | 忽略 | 來源 digest 改變時自動重建；`npm run finance:rebuild` | 刪除後下次開啟重建；schema 比程式新則 409 |
 | `W/server-settings.json` | AI 端點、模型、**API 金鑰**、系統提示 | 敏感設定 | 忽略 | `ai-service.mjs`：0600、`wx`＋rename、revision 檢查 | 缺檔＝預設；損毀會拋錯 |
 | `W/backups/` | 財務 SQLite 備份、版面遷移前副本、移動恢復副本 | 執行期備份 | 忽略 | 各工具建立 | 不參與執行 |
-| `P/manifest.json` | 公開頁面 → 快照、撤稿清單 | 來源 | 追蹤 | `atomicJson` | 缺檔＝空；損毀會拋錯 |
-| `P/snapshots/<sha256>.json`、`P/assets/<sha256>.*` | 不可變公開快照與附件 | 來源 | 追蹤 | `wx`、內容定址，讀取時驗證 digest | 對應文章無法匯出 |
+| `P/manifest.json` | 公開頁面 → 快照、撤稿清單 | 來源 | 追蹤 | 0600 隱藏暫存、fsync、rename、目錄 fsync；同程序同路徑共用佇列，切換前核對起始 bytes | 缺檔＝空；JSON／版本／entry 不相容回 `PUBLICATION_MANIFEST_INVALID`，保留原文並要求備份核對 |
+| `P/snapshots/<sha256>.json`、`P/assets/<sha256>.*` | 不可變公開快照與附件 | 來源 | 追蹤 | 完整暫存、fsync、link 原子建立；既有檔逐位元組核對，拒絕損毀／symlink，不覆蓋 | 完整快照準備後才切換 manifest；未選入的快照／附件不自動公開 |
+| `P/**/.*.tmp` | JSON／不可變檔寫入暫存 | 執行期 | 忽略 | 正常失敗清除；SIGKILL 可殘留隱藏準備檔 | 不被 manifest 指定、不由 export 掃描選入；不是已完成來源，備份應排除 |
 
 ## 衍生輸出（可刪除重建）
 
@@ -70,7 +71,7 @@ Blog 公開站另有 `blog-theme`、`docs-sidebar-collapsed`，與筆記資料�
 - 2026-11-09：圖片／一般附件／X 與書籤圖已改為完整暫存後原子建立；併發、真實唯讀目錄與 SIGKILL 邊界已驗證。其他跨檔案一致性仍屬 SYS04。
 - 2026-11-09：跨工作區附件複製亦沿用原子建立，保留 MDX 的目的檔名；中途失敗不移動筆記或刪除完整副本，以 `ATTACHMENT_TRANSFER_INCOMPLETE` 回報已核對數量。重開後明確重試逐檔核對，來源變動或不同目標內容須人工處理，不靜默覆蓋。
 - 2026-11-09：資料庫屬性改名保留在 MDX 中，先檢查所有列的未知目的 key／原始格式，再逐列及逐 schema 寫入。部分完成以 `DATABASE_SCHEMA_PARTIAL` 回報並保留已寫內容，主 schema 以起始 revision 核對；目前沒有此操作的持久化日誌，硬中斷後仍須比對原始列與相關 schema，不可把它當成整組原子交易或盲目重試（SYS04 待續）。
-- `workspaces.json`、`server-settings.json`、`P/manifest.json`、`meta.json` 損毀時拋出原始錯誤，而不是可行動的 409 訊息：SYS04（設定檔另見 SET02）。
+- `workspaces.json`、`server-settings.json`、`meta.json` 損毀時拋出原始錯誤，而不是可行動的 409 訊息：SYS04（設定檔另見 SET02）。
 - 除財務外沒有通用的備份／還原命令：SYS05。
 - 已修正：`W/finance/receipts/` 原本被 `.gitignore` 排除，與程式註解「Git 保留歷史」不符，現已納入追蹤。
 
@@ -79,3 +80,5 @@ Blog 公開站另有 `blog-theme`、`docs-sidebar-collapsed`，與筆記資料�
 2026-11-09：雙向關聯 cell 以目前正向值核對各反向列，逐次 revision 檢查並保留無關資料；部分失敗回 `DATABASE_RELATION_PARTIAL`。重開後須明確按「核對」，不自動重送；沒有持久化操作日誌或整組回滾，仍屬 SYS04 待續。
 
 2026-11-09：資料庫屬性刪除先核對全列格式，使用起始 schema revision，部分失敗以 `DATABASE_SCHEMA_PARTIAL` 回報已確認列數；保留完整寫入，不自動續做。雙向欄位刪除保留 partner 的欄位與資料並轉單向，既有未解析關聯 ID 不因編輯其他連結而清除。實際 EACCES／重啟／明確再操作已在隔離目錄驗證；仍沒有這類 schema 操作的持久化日誌。
+
+2026-11-10：公開快照準備失敗回 `PUBLICATION_PREPARATION_FAILED`，清單切換／撤下未確認回 `PUBLICATION_WRITE_UNCONFIRMED`；重啟讀取 manifest，不掃描孤立檔案自動發布或重送。真實 EACCES 與清單切換前後 SIGKILL 已驗證，完整副本保留。切換前 bytes 檢查不等於跨程序檔案鎖；同時執行多個 server／migration writer 的窄競爭仍需處理，勿把它當成多檔交易或斷電實測。
