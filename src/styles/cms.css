@@ -2454,6 +2454,7 @@ body:has(.notes-ai-panel[data-drawer='true']) .cms-outline-nav { visibility: hid
 @media (max-width: 640px) { .cms-columns { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
 
 /* Trash: a full page with restore and permanent deletion. */
+.cms-readonly-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .cms-trash-workspace { max-width: 860px; min-width: 0; margin: 0 auto; padding: 48px 48px 64px; }
 .cms-trash-workspace .cms-trash { max-width: none; margin: 0; padding: 0 0 20px; }
 .cms-trash { max-width: 860px; margin: 0 auto; padding: 48px 48px 64px; }

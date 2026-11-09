@@ -540,6 +540,74 @@ try {
       .click();
     const banner = page.locator('.cms-trash-banner');
     await banner.getByText('這一頁在垃圾桶中').waitFor();
+    await page.waitForFunction(
+      () =>
+        document.querySelector('.cms-editor .yoopta-editor') &&
+        !document.querySelector('.cms-editor [contenteditable="true"]')
+    );
+    assert(
+      await page
+        .getByRole('textbox', { name: '筆記標題', exact: true })
+        .evaluate((element) => element.readOnly),
+      'trashed page title must be read-only, not accept unsaveable edits'
+    );
+    assert(
+      await page
+        .getByRole('button', { name: '新增圖示', exact: true })
+        .isDisabled()
+    );
+    assert(
+      await page
+        .getByRole('button', { name: '新增封面', exact: true })
+        .isDisabled()
+    );
+    const beforeReadOnly = await readFile(path.join(pages, lone.path), 'utf8');
+    await page.getByRole('textbox', { name: '筆記標題', exact: true }).focus();
+    await page.keyboard.type('Must not edit trash');
+    assert.equal(
+      await page
+        .getByRole('textbox', { name: '筆記標題', exact: true })
+        .inputValue(),
+      `Lone ${name}`
+    );
+    await page.getByRole('button', { name: '頁面資訊', exact: true }).click();
+    const readonlySettings = page.getByRole('dialog', {
+      name: '頁面設定',
+      exact: true,
+    });
+    assert(
+      await readonlySettings
+        .getByRole('checkbox', { name: '全寬', exact: true })
+        .isDisabled()
+    );
+    await readonlySettings
+      .locator('summary')
+      .filter({ hasText: '筆記屬性' })
+      .click();
+    assert(
+      await readonlySettings
+        .getByLabel('筆記摘要', { exact: true })
+        .isDisabled()
+    );
+    assert(
+      await readonlySettings
+        .getByLabel('移動到工作區', { exact: true })
+        .isDisabled()
+    );
+    await readonlySettings
+      .locator('summary')
+      .filter({ hasText: '頁面連結' })
+      .click();
+    assert(
+      await readonlySettings
+        .getByLabel('插入頁面連結', { exact: true })
+        .isDisabled()
+    );
+    await page.keyboard.press('Escape');
+    assert.equal(
+      await readFile(path.join(pages, lone.path), 'utf8'),
+      beforeReadOnly
+    );
     confirmNext = false;
     await runTrashConfirmation(page, () =>
       banner.getByRole('button', { name: '永久刪除' }).click()

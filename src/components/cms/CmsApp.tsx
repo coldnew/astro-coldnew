@@ -1143,6 +1143,8 @@ export function CmsApp() {
   }>();
   const [trashBusy, setTrashBusy] = useState(false);
   const trashBusyRef = useRef(false);
+  const restoreBusyRef = useRef(false);
+  const [restoreBusy, setRestoreBusy] = useState(false);
   const [localDraft, setLocalDraft] = useState<'idle' | 'stored' | 'failed'>(
     'idle'
   );
@@ -1653,11 +1655,11 @@ export function CmsApp() {
     if (offset >= 0) setSourceJump({ offset });
   };
   const [quickOpen, setQuickOpen] = useState(false);
-  // A locked page keeps its content read-only until it is unlocked.
-  const pageLocked = Boolean(form.locked);
-  useEffect(() => {
-    editor.readOnly = pageLocked;
-  }, [editor, pageLocked]);
+  // Fieldsets do not disable contenteditable; Yoopta also needs readOnly.
+  const pageLocked = Boolean(form.locked || selectedPost?.deletedAt);
+  // Yoopta 6 exposes this on its editor, not as a React prop. Set it before
+  // mounting its context; changing the key refreshes memoized Slate consumers.
+  editor.readOnly = pageLocked;
   /** In-page find (⌘F) and replace (⌘⇧H) for the visual editor. */
   const [find, setFind] = useState<{ query: string; replace: boolean } | null>(
     null
@@ -3631,6 +3633,7 @@ export function CmsApp() {
     key: K,
     value: FormState[K]
   ) => {
+    if (selectedPost?.deletedAt) return;
     setForm((current) => ({ ...current, [key]: value }));
     setDirty(true);
   };
@@ -4455,6 +4458,10 @@ export function CmsApp() {
   const trashedWith = (page: PostSummary) =>
     groupedTrashPages(allPosts, page).length;
   const restorePage = async (page: PostSummary): Promise<TrashActionResult> => {
+    if (restoreBusyRef.current)
+      return { ok: false, message: '正在還原，請稍候再檢查。' };
+    restoreBusyRef.current = true;
+    setRestoreBusy(true);
     setError('');
     try {
       const result = await requestTrash<RestoreResult & { post?: PostDetail }>(
@@ -4468,7 +4475,11 @@ export function CmsApp() {
         'restore-operation-v1'
       );
       const post = result.post;
-      if (post && page.path === selectedPath) {
+      if (
+        post &&
+        page.path === currentRef.current.selectedPath &&
+        page.id === draftPageRef.current
+      ) {
         revisionRef.current = post.revision;
         loadForm(post);
       }
@@ -4485,6 +4496,9 @@ export function CmsApp() {
       const message = errorText(err);
       setError(message);
       return { ok: false, message };
+    } finally {
+      restoreBusyRef.current = false;
+      setRestoreBusy(false);
     }
   };
   const purgePage = async (
@@ -6742,7 +6756,12 @@ export function CmsApp() {
               {selectedPath && (
                 <button
                   type="button"
-                  disabled={dirty || saving || conflict}
+                  disabled={
+                    dirty ||
+                    saving ||
+                    conflict ||
+                    Boolean(selectedPost?.deletedAt)
+                  }
                   aria-label={selectedPost?.favorite ? '取消收藏' : '收藏'}
                   title={selectedPost?.favorite ? '取消收藏' : '收藏'}
                   onClick={async () => {
@@ -7655,6 +7674,7 @@ export function CmsApp() {
               <button
                 type="button"
                 className="cms-cover-change"
+                disabled={Boolean(selectedPost?.deletedAt)}
                 onClick={() => setDecorPicker('cover')}
               >
                 更換封面
@@ -7666,6 +7686,7 @@ export function CmsApp() {
               <button
                 type="button"
                 className="cms-page-icon-large"
+                disabled={Boolean(selectedPost?.deletedAt)}
                 aria-label={`更換頁面圖示（目前 ${form.icon}）`}
                 onClick={() => setDecorPicker('icon')}
               >
@@ -7674,12 +7695,20 @@ export function CmsApp() {
             )}
             <div className="cms-page-affordances">
               {!form.icon && (
-                <button type="button" onClick={() => setDecorPicker('icon')}>
+                <button
+                  type="button"
+                  disabled={Boolean(selectedPost?.deletedAt)}
+                  onClick={() => setDecorPicker('icon')}
+                >
                   <Smile size={14} aria-hidden="true" /> 新增圖示
                 </button>
               )}
               {!form.cover && (
-                <button type="button" onClick={() => setDecorPicker('cover')}>
+                <button
+                  type="button"
+                  disabled={Boolean(selectedPost?.deletedAt)}
+                  onClick={() => setDecorPicker('cover')}
+                >
                   <ImageIcon size={14} aria-hidden="true" /> 新增封面
                 </button>
               )}
@@ -7687,7 +7716,7 @@ export function CmsApp() {
                 <MoreHorizontal size={14} aria-hidden="true" /> 頁面資訊
               </button>
             </div>
-            {decorPicker === 'icon' && (
+            {decorPicker === 'icon' && !selectedPost?.deletedAt && (
               <IconPicker
                 value={form.icon ?? ''}
                 onPick={(icon) => {
@@ -7697,7 +7726,7 @@ export function CmsApp() {
                 onClose={() => setDecorPicker(null)}
               />
             )}
-            {decorPicker === 'cover' && (
+            {decorPicker === 'cover' && !selectedPost?.deletedAt && (
               <CoverPicker
                 value={form.cover ?? ''}
                 canUpload={Boolean(selectedPath)}
@@ -7720,7 +7749,7 @@ export function CmsApp() {
               aria-label="筆記標題"
               value={form.title}
               placeholder="未命名筆記"
-              readOnly={form.locked}
+              readOnly={Boolean(form.locked || selectedPost?.deletedAt)}
               onChange={(event) => updateForm('title', event.target.value)}
             />
           </div>
@@ -7743,7 +7772,10 @@ export function CmsApp() {
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
-            <fieldset className="cms-layout-settings">
+            <fieldset
+              className="cms-layout-settings"
+              disabled={Boolean(selectedPost?.deletedAt)}
+            >
               <legend>版面</legend>
               <label>
                 <input
@@ -7839,7 +7871,10 @@ export function CmsApp() {
 
             <details className="cms-metadata">
               <summary>筆記屬性</summary>
-              <section className="cms-form">
+              <fieldset
+                className="cms-form cms-readonly-fields"
+                disabled={Boolean(selectedPost?.deletedAt)}
+              >
                 <label className="wide">
                   <span>標題</span>
                   <input
@@ -7941,7 +7976,7 @@ export function CmsApp() {
                     <option key={category} value={category} />
                   ))}
                 </datalist>
-              </section>
+              </fieldset>
             </details>
 
             <button type="button" onClick={() => openInsights('annotations')}>
@@ -7997,6 +8032,7 @@ export function CmsApp() {
                   <span>插入頁面連結</span>
                   <select
                     aria-label="插入頁面連結"
+                    disabled={Boolean(selectedPost?.deletedAt)}
                     value=""
                     onChange={(event) => {
                       const page = allPosts.find(
@@ -8039,7 +8075,7 @@ export function CmsApp() {
               {selectedPath && (
                 <button
                   type="button"
-                  disabled={dirty || saving}
+                  disabled={dirty || saving || restoreBusy}
                   onClick={async () => {
                     try {
                       if (selectedPost?.deletedAt)
@@ -8129,13 +8165,16 @@ export function CmsApp() {
               </span>
               <button
                 type="button"
+                disabled={restoreBusy}
                 onClick={() => void restorePage(selectedPost)}
               >
-                <RotateCcw size={14} aria-hidden="true" /> 還原
+                <RotateCcw size={14} aria-hidden="true" />
+                {restoreBusy ? '正在還原…' : '還原'}
               </button>
               <button
                 type="button"
                 className="danger"
+                disabled={restoreBusy}
                 onClick={() => void purgePage(selectedPost)}
               >
                 <Trash2 size={14} aria-hidden="true" /> 永久刪除
@@ -8482,6 +8521,7 @@ export function CmsApp() {
                           {/* Drag a block (or the selected blocks) by its ⋮⋮ handle. */}
                           <BlockDndContext editor={editor} enableMultiDrag>
                             <YooptaEditor
+                              key={pageLocked ? 'readonly' : 'editable'}
                               editor={editor}
                               // Yoopta focuses the body whenever this turns true (e.g. opening a page),
                               // which stole focus from the title; like Notion, nothing is focused on open.

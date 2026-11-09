@@ -254,11 +254,83 @@ try {
     assert.equal((await read(child.id)).frontmatter.parentId, parent.id);
     assert.equal((await read(grand.id)).frontmatter.parentId, child.id);
 
+    // A slow restore is single-flight, and its acknowledgement must not load
+    // the old page's metadata into a different document opened in the meantime.
+    const slowNote = await create(`Slow restore ${engine.name()}`);
+    const nextNote = await create(`Next document ${engine.name()}`);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await api('trash', slowNote);
+    await page.goto(
+      `${origin}/app?workspace=personal&path=${encodeURIComponent(slowNote.path)}`
+    );
+    const banner = page.locator('.cms-trash-banner');
+    await banner.waitFor();
+    let releaseRestore;
+    const restoreGate = new Promise((resolve) => {
+      releaseRestore = resolve;
+    });
+    let restoreWrites = 0;
+    const delayRestore = async (route) => {
+      restoreWrites++;
+      await restoreGate;
+      const response = await route.fetch();
+      await route.fulfill({ response });
+    };
+    await page.route('**/api/workspace/restore', delayRestore);
+    await banner.getByRole('button', { name: '還原', exact: true }).click();
+    await banner
+      .getByRole('button', { name: '正在還原…', exact: true })
+      .waitFor();
+    assert(
+      await banner
+        .getByRole('button', { name: '正在還原…', exact: true })
+        .isDisabled()
+    );
+    assert(
+      await banner
+        .getByRole('button', { name: '永久刪除', exact: true })
+        .isDisabled()
+    );
+    await page
+      .getByRole('navigation', { name: '筆記頁面' })
+      .getByRole('button', { name: nextNote.frontmatter.title, exact: true })
+      .click();
+    await page.waitForFunction(
+      (title) =>
+        document.querySelector('[aria-label="筆記標題"]')?.value === title,
+      nextNote.frontmatter.title
+    );
+    const refreshed = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/workspace/pages') &&
+        response.status() === 200
+    );
+    releaseRestore();
+    await refreshed;
+    await page.getByRole('status').filter({ hasText: '已還原' }).waitFor();
+    assert.equal(
+      await page
+        .getByRole('textbox', { name: '筆記標題', exact: true })
+        .inputValue(),
+      nextNote.frontmatter.title
+    );
+    assert.equal(restoreWrites, 1);
+    assert.equal((await read(nextNote.id)).revision, nextNote.revision);
+    await page.unroute('**/api/workspace/restore', delayRestore);
+    await page.goto(
+      `${origin}/app?workspace=personal&path=${encodeURIComponent(slowNote.path)}`
+    );
+    await page.waitForFunction(() => {
+      const title = document.querySelector('[aria-label="筆記標題"]');
+      return title && !title.readOnly;
+    });
+    assert.equal(await page.locator('.cms-trash-banner').count(), 0);
+
     // Success followed by a failed list refresh must not be called a failed
     // restoration or invite a blind second write.
     const refreshNote = await create(`Refresh failure ${engine.name()}`);
     await api('trash', refreshNote);
-    await page.reload();
+    await page.goto(`${origin}/app?workspace=personal&view=trash`);
     await page
       .getByRole('button', {
         name: `還原 ${refreshNote.frontmatter.title}`,
