@@ -95,6 +95,7 @@ import {
   KnowledgeToggle,
 } from './KnowledgePlugins';
 import { Library } from './Library';
+import { LocalDraftsDialog } from './LocalDraftsDialog';
 import { recordVisit } from './library-model';
 import { MdxSourceEditor } from './MdxSourceEditor';
 import { MiniCalendar } from './MiniCalendar';
@@ -1104,6 +1105,7 @@ export function CmsApp() {
     others: number;
   } | null>(null);
   const [draftNotice, setDraftNotice] = useState('');
+  const [localDraftsOpen, setLocalDraftsOpen] = useState(false);
   const trashConfirmation = useTrashConfirmation(workspaces);
   const [trashNotice, setTrashNotice] = useState<{
     message: string;
@@ -6057,6 +6059,13 @@ export function CmsApp() {
           <button
             className="cms-home-nav"
             type="button"
+            onClick={() => setLocalDraftsOpen(true)}
+          >
+            <FileText size={16} aria-hidden="true" /> 本機草稿
+          </button>
+          <button
+            className="cms-home-nav"
+            type="button"
             aria-current={view === 'finance' ? 'page' : undefined}
             onClick={() => openFinance()}
           >
@@ -6579,6 +6588,31 @@ export function CmsApp() {
           </div>
         </div>
         {trashConfirmation.dialog}
+        {localDraftsOpen && (
+          <LocalDraftsDialog
+            store={drafts}
+            pages={allPosts}
+            workspaceId={workspaceId}
+            workspaces={workspaces}
+            activeKey={
+              activeRef.current && draftPageRef.current
+                ? draftKey(draftPageRef.current, draftSessionId)
+                : undefined
+            }
+            prepare={async () => {
+              if (
+                dirtyRef.current ||
+                pendingNoteSaveRef.current !== undefined ||
+                mergeDraftRef.current !== undefined
+              )
+                await retainDraftBeforeSave(
+                  writeDraftRef.current(latestMarkdownRef.current())
+                );
+            }}
+            fallbackFocus={() => sidebarToggleRef.current?.focus()}
+            onClose={() => setLocalDraftsOpen(false)}
+          />
+        )}
         {trashNotice && (
           <section className="cms-trash-notice" aria-label="移到垃圾桶的結果">
             <p role="status">{trashNotice.message}</p>
