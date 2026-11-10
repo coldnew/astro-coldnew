@@ -1731,3 +1731,11 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - [x] DEV03 新增 `verify:dev-cache` 真實 Astro／Firefox 回歸：臨時專案開著 dev 同時 build，原優化模組仍回 200 JavaScript、dev metadata bytes 不變；合成筆記的新增、可靠儲存、清單及預覽在 build 前後與設定重啟後均可用，不再依賴已關閉 runner。實際 ZeroTier 4321 的 Firefox 另確認既有筆記可開啟、編輯區可見且零 runtime error，只讀核對真人內容。731 tests／131 files、Astro check 0 errors／0 warnings（18 hints）、修改檔 Biome 通過；原 astro.config 的既有 useTemplate info 不屬本次變更。
 
 本次只優先修復編輯器。整體長期目標依使用者要求保持暫停，沒有接續 Git 遠端功能、部署或修改真人文章。
+
+## GitHub repository 卡片（2026-11-10）
+
+- [ ] GHC01 公開 repo 網址解析與伺服器擷取。只呼叫 GitHub 官方 repository API，不需要 AI 或私人 token；保存描述、星數、fork、主要語言、授權、封存狀態與擷取時間，作者 avatar 下載成雜湊附件。限時／限量，404／rate limit／圖片失敗有明確回覆，不將 issue／profile URL 當 repo。
+- [ ] GHC02 共用 `<GitHubCard />` 與 Yoopta 區塊。沿用元件 registry，支援 `/github` 插入、網址擷取、明確更新／更換、左右中對齊與緊湊／寬版；MDX 保存快照，未知屬性／運算式仍保留原始碼。連結可操作，唯讀及來源變動後的舊擷取不得覆寫筆記。
+- [ ] GHC03 驗證編輯、重載、MDX 往返、發布快照與無 JS 靜態呈現。Chromium／Firefox 驗證 390px 深淺色、鍵盤、錯誤及慢速回覆；avatar 納入發布附件，讀者不呼叫 GitHub API／遠端 avatar。實際公開 repo 只做讀取煙霧測試，所有寫入在臨時工作區，不發布真人文章。
+
+參考官方 [Get a repository](https://docs.github.com/en/rest/repos/repos#get-a-repository)：公開資源可免驗證讀取。此卡片以插入／更新時的資料快照呈現，星數不宣稱是即時數據；不將 AI 推測當作 GitHub 原始資訊。本次功能獨立進行，其他長期目標維持暫停。
