@@ -455,6 +455,8 @@ test('pull completion requires the pinned branch, exact index and checked-out by
 test.each([
   'before',
   'after',
+  'mixed',
+  'before-journal',
 ])('pull recovers a stopped worker %s checkout', async (when) => {
   const f = await setup();
   const next = await advanceRemote(f);
@@ -484,9 +486,13 @@ test.each([
       await runWorkspaceTransition(${JSON.stringify(pages)}, {
         id: record.plan.id, token: record.token, workerGroup: group,
       }, async () => {
+        if (${JSON.stringify(when)} === 'before-journal')
+          process.kill(-group, 'SIGKILL');
         await writeFile(journal, JSON.stringify({ ...record, state: 'applying', workerGroup: group }));
-        if (${JSON.stringify(when)} === 'after')
+        if (${JSON.stringify(when)} !== 'before')
           execFileSync('rtk', ['proxy', 'git', 'merge', '--ff-only', ${JSON.stringify(next)}]);
+        if (${JSON.stringify(when)} === 'mixed')
+          await writeFile('remote-only.mdx', 'Partial contents');
         process.kill(-group, 'SIGKILL');
       }, async () => false);
     } catch (error) {
@@ -502,8 +508,23 @@ test.each([
     worker.once('close', (_, signal) => resolve(signal));
   });
   expect(signal).toBe('SIGKILL');
-  await expect(f.api().applyRemotePull(plan)).rejects.toThrow(/未重送/);
+  if (when === 'before-journal')
+    await expect(f.api().cancelRemotePlan(plan)).rejects.toMatchObject({
+      code: 'WORKSPACE_TRANSITION_PENDING',
+    });
+  else await expect(f.api().applyRemotePull(plan)).rejects.toThrow(/未重送/);
   const before = await f.git('rev-parse', 'HEAD');
+  if (when === 'mixed') {
+    const marker = path.join(pages, '.workspace-transition.json');
+    const evidence = await readFile(marker);
+    await expect(f.api().recoverRemotePull(plan)).rejects.toThrow();
+    expect(await readFile(marker)).toEqual(evidence);
+    expect(await f.git('rev-parse', 'HEAD')).toBe(before);
+    expect(await readFile(path.join(f.root, 'remote-only.mdx'), 'utf8')).toBe(
+      'Partial contents'
+    );
+    return;
+  }
   const result = await f.api().recoverRemotePull(plan);
   expect(result.state).toBe(when === 'after' ? 'succeeded' : 'failed');
   expect(await f.git('rev-parse', 'HEAD')).toBe(before);

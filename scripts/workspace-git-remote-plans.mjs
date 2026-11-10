@@ -12,6 +12,7 @@ import { createWorkspaceGitRemotePush } from './workspace-git-remote-push.mjs';
 import {
   recoverWorkspaceTransition,
   runWorkspaceTransition,
+  withWorkspaceSource,
 } from './workspace-transition.mjs';
 import { withWriterLock } from './writer-lock.mjs';
 
@@ -348,8 +349,16 @@ export function createWorkspaceGitRemotePlans({
         if (!['prepared', 'cancelled'].includes(record.state))
           throw fail('此工作已開始，不能取消紀錄；請先核對執行結果。');
         if (record.state !== 'cancelled') {
-          record.state = 'cancelled';
-          await atomicJson(path.join(ctx.base, `${id}.json`), record);
+          const cancel = async () => {
+            record.state = 'cancelled';
+            await atomicJson(path.join(ctx.base, `${id}.json`), record);
+          };
+          if (record.plan.operation === 'pull')
+            await withWorkspaceSource(
+              path.join(ctx.roots[0].directory, 'pages'),
+              cancel
+            );
+          else await cancel();
         }
         return view(record);
       },
