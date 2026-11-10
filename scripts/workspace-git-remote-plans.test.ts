@@ -699,6 +699,25 @@ test('HTTP preview, recovery listing, stale rejection and cancellation use isola
       'succeeded'
     );
     expect((await request('plans')).data.plans[0].state).toBe('succeeded');
+    expect((await request('pull', fetchPlan.data)).status).toBe(409);
+    await rm(path.join(f.root, 'private-draft.txt'));
+    const pull = await request('prepare', { operation: 'pull' });
+    expect(pull.status).toBe(200);
+    const confirmation = { id: pull.data.id, token: pull.data.token };
+    expect((await request('pull')).status).toBe(404);
+    expect(
+      (await request('pull', { ...confirmation, token: '0'.repeat(64) })).status
+    ).toBe(409);
+    expect((await f.git('rev-parse', 'HEAD')).trim()).toBe(pull.data.head);
+    expect(await request('pull', confirmation)).toMatchObject({
+      status: 200,
+      data: { state: 'succeeded', result: { commit: next } },
+    });
+    expect(await request('recover-pull', confirmation)).toMatchObject({
+      status: 200,
+      data: { state: 'succeeded', result: { commit: next } },
+    });
+    expect((await f.git('rev-parse', 'HEAD')).trim()).toBe(next);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

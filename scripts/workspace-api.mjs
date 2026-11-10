@@ -1425,6 +1425,28 @@ export function createWorkspaceApi({
         return;
       }
       if (
+        url.pathname === '/api/cms/git/remote/pull' &&
+        req.method === 'POST'
+      ) {
+        sendJson(
+          res,
+          200,
+          await git.applyRemotePull(JSON.parse(await getRequestBody(req)))
+        );
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/git/remote/recover-pull' &&
+        req.method === 'POST'
+      ) {
+        sendJson(
+          res,
+          200,
+          await git.recoverRemotePull(JSON.parse(await getRequestBody(req)))
+        );
+        return;
+      }
+      if (
         url.pathname === '/api/cms/git/remote/review-push' &&
         req.method === 'POST'
       ) {
