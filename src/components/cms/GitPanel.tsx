@@ -61,6 +61,9 @@ export function GitPanel({
   revision,
   locked = false,
   onRestored,
+  beforePull,
+  afterPull,
+  pullBlocked,
   onClose,
 }: {
   pagePath?: string;
@@ -68,6 +71,9 @@ export function GitPanel({
   unsaved: boolean;
   revision?: string;
   locked?: boolean;
+  beforePull?: () => void;
+  afterPull?: () => Promise<void>;
+  pullBlocked?: boolean;
   onRestored?: (
     page: { id: string; path: string; revision: string },
     expectedRevision: string
@@ -203,6 +209,9 @@ export function GitPanel({
           />
           <GitRemoteControls
             operation="pull"
+            beforePull={beforePull}
+            afterPull={afterPull}
+            pullBlocked={pullBlocked}
             onChanged={() => setRefresh((value) => value + 1)}
           />
           <GitRemoteControls

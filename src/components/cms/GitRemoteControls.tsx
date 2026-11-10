@@ -65,6 +65,8 @@ const labels = {
     description: '比較目前分支與已取得的上游版本，列出整個 repository 的變更。',
     preview: '檢視拉取變更',
     prepared: '拉取變更預覽',
+    confirm: '確認快轉到候選版本',
+    recover: '核對這次拉取結果',
     success: '已拉取版本',
     failed: '拉取未完成',
     result: '拉取版本',
@@ -86,9 +88,15 @@ const labels = {
 export function GitRemoteControls({
   operation,
   onChanged,
+  beforePull,
+  afterPull,
+  pullBlocked = false,
 }: {
   operation: keyof typeof labels;
   onChanged: () => void;
+  beforePull?: () => void;
+  afterPull?: () => Promise<void>;
+  pullBlocked?: boolean;
 }) {
   const text = labels[operation];
   const [plans, setPlans] = useState<Plan[]>();
@@ -119,6 +127,7 @@ export function GitRemoteControls({
     setError('');
     setMessage('');
     try {
+      if (route === 'pull') beforePull?.();
       const result = await request<Plan>(
         route,
         plan
@@ -138,9 +147,11 @@ export function GitRemoteControls({
         result.message ??
           (route === 'prepare'
             ? '預覽已準備，尚未連線。'
-            : route === 'check'
-              ? '預覽仍與本機版本相符。'
-              : '已取消預覽。')
+            : route === 'pull' || route === 'recover-pull'
+              ? '已核對拉取結果。'
+              : route === 'check'
+                ? '預覽仍與本機版本相符。'
+                : '已取消預覽。')
       );
       if (
         route === operation ||
@@ -148,6 +159,8 @@ export function GitRemoteControls({
         route === 'review-push'
       )
         onChanged();
+      if (operation === 'pull' && result.state === 'succeeded')
+        await afterPull?.();
     } catch (reason) {
       setError(
         `${reason instanceof Error ? reason.message : '工作結果尚待核對。'} 請重讀遠端工作紀錄；不會自動重送。`
@@ -160,6 +173,9 @@ export function GitRemoteControls({
     <section className="cms-git-fetch" aria-label={text.region}>
       <h3>{text.title}</h3>
       <p>{text.description}</p>
+      {operation === 'pull' && pullBlocked && (
+        <p>請先儲存草稿並確認待處理的儲存結果，再執行快轉。</p>
+      )}
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
       {busy && (
@@ -259,15 +275,25 @@ export function GitRemoteControls({
           <div className="cms-git-fetch-actions">
             {plan.state === 'prepared' && (
               <>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(operation === 'pull' ? 'check' : operation, plan)
-                  }
-                >
-                  {'confirm' in text ? text.confirm : '重新核對預覽'}
-                </button>
+                {operation === 'pull' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void run('check', plan)}
+                  >
+                    重新核對預覽
+                  </button>
+                )}
+                {(operation !== 'pull' ||
+                  (beforePull && plan.pull?.to !== plan.head)) && (
+                  <button
+                    type="button"
+                    disabled={busy || (operation === 'pull' && pullBlocked)}
+                    onClick={() => void run(operation, plan)}
+                  >
+                    {text.confirm}
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={busy}
@@ -277,16 +303,16 @@ export function GitRemoteControls({
                 </button>
               </>
             )}
-            {'recover' in text &&
-              ['applying', 'needs-review'].includes(plan.state) && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void run(`recover-${operation}`, plan)}
-                >
-                  {text.recover}
-                </button>
-              )}
+            {(['applying', 'needs-review'].includes(plan.state) ||
+              (operation === 'pull' && plan.state === 'prepared' && error)) && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void run(`recover-${operation}`, plan)}
+              >
+                {text.recover}
+              </button>
+            )}
             {operation === 'push' && plan.state === 'needs-review' && (
               <button
                 type="button"

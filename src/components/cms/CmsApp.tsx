@@ -6773,6 +6773,49 @@ export function CmsApp() {
             revision={revisionRef.current}
             locked={pageLocked}
             unsaved={dirty || saving || conflict}
+            pullBlocked={
+              dirty ||
+              saving ||
+              conflict ||
+              uploadingImages > 0 ||
+              pendingNoteSaveRef.current !== undefined ||
+              mergeDraftRef.current !== undefined
+            }
+            beforePull={() => {
+              if (
+                dirtyRef.current ||
+                savingRef.current ||
+                uploadingRef.current ||
+                conflict ||
+                pendingNoteSaveRef.current !== undefined ||
+                mergeDraftRef.current !== undefined
+              )
+                throw new Error('請先儲存草稿並確認待處理的儲存結果。');
+            }}
+            afterPull={async () => {
+              await loadPosts();
+              if (
+                !selectedPath ||
+                !selectedPost?.id ||
+                draftPageRef.current !== selectedPost.id
+              )
+                return;
+              if (
+                dirtyRef.current ||
+                savingRef.current ||
+                uploadingRef.current ||
+                pendingNoteSaveRef.current !== undefined ||
+                mergeDraftRef.current !== undefined
+              )
+                return;
+              const loaded = await selectPost(selectedPath, {
+                history: 'replace',
+                confirmed: true,
+                refresh: true,
+                expectedId: selectedPost.id,
+              });
+              if (loaded) setStatus('已載入拉取後的筆記版本');
+            }}
             onRestored={async (page, expectedRevision) => {
               const canLoad = () =>
                 !dirtyRef.current &&
