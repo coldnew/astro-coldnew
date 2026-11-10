@@ -22,6 +22,7 @@ import { createDailyNotes } from './daily-notes.mjs';
 import { snapshotDatabaseViews } from './database-snapshot.mjs';
 import { createDatabases } from './databases.mjs';
 import { createFinanceApi } from './finance-api.mjs';
+import { createGitNoteRestore } from './git-note-restore.mjs';
 import { createInbox } from './inbox.mjs';
 import { createLinkRenameOperations } from './link-rename-operations.mjs';
 import { createNoteHistory } from './note-history.mjs';
@@ -362,6 +363,13 @@ export function createWorkspaceApi({
       ...(result.linkRenamePending ? { linkRenamePending: true } : {}),
     };
   };
+  const gitRestore = createGitNoteRestore({
+    git,
+    store,
+    notesRoot: BLOG_DIR,
+    checkpoint,
+    save: (payload) => reliableSave.execute(payload),
+  });
 
   function getAssetLocation(payload) {
     const rawPostPath =
@@ -1322,6 +1330,27 @@ export function createWorkspaceApi({
       if (url.pathname === '/api/cms/git/prepare' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
         sendJson(res, 200, await git.prepareCommit(payload.paths));
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/git/restore/prepare' &&
+        req.method === 'POST'
+      ) {
+        sendJson(
+          res,
+          200,
+          await gitRestore.prepare(JSON.parse(await getRequestBody(req)))
+        );
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/git/restore/apply' &&
+        req.method === 'POST'
+      ) {
+        const result = await gitRestore.apply(
+          JSON.parse(await getRequestBody(req))
+        );
+        sendJson(res, 200, { ...result, post: detail(result.post) });
         return;
       }
       if (url.pathname === '/api/cms/git/apply' && req.method === 'POST') {

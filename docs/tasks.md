@@ -1662,7 +1662,7 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - [x] GIT02 明確選定來源檔案提交，先展示精確範圍與差異，禁止夾帶其他 staged 工作；提交前再驗證版本及來源範圍。提交不等同發布／部署。
 - [ ] GIT03 從選定 commit 還原單篇，走目前 revision、檢查點、穩定 ID 與既有保存流程，保留未知 MDX；先保護未存草稿，不用 git checkout 覆蓋來源。衝突不自動解決。
 - [x] GIT03A 有界讀取單篇歷史來源：核對目前穩定 ID、可見歷史鏈與當時路徑，只接受一般 blob 及有效 UTF-8，YAML 明確解析，不執行歷史 MDX／JavaScript frontmatter；不改 HEAD／index／來源。
-- [ ] GIT03B 還原預覽與可靠保存：先列出將變更的正文／標題與保留的目前屬性；目前 ID、工作區、階層、公開快照、未知 frontmatter 不由歷史版本覆寫。先強制檢查點，再以 revision 與 requestId 走既有保存／改名流程。明示舊文無 ID 的歷史鏈證據；相對附件位置需核對與映射，不能讓搬移過的正文默默指向錯圖。
+- [x] GIT03B 還原預覽與可靠保存：先列出將變更的正文／標題與保留的目前屬性；目前 ID、工作區、階層、公開快照、未知 frontmatter 不由歷史版本覆寫。先強制檢查點，再以 revision 與 requestId 走既有保存／改名流程。明示舊文無 ID 的歷史鏈證據；相對附件位置需核對與映射，不能讓搬移過的正文默默指向錯圖。
 - [ ] GIT03C 介面與失敗驗收：僅目前筆記可還原；未存／儲存中／衝突／唯讀時停止，精確預覽後才確認；過期來源、失敗或結果未確認保留草稿及重讀入口。隔離雙瀏覽器驗證改名歷史、checkpoint 可復原、未知 MDX、附件、重載與 390px；不改真實筆記與遠端。
 - [ ] GIT04 明確 push／pull 與遠端狀態。pull 前保護草稿與工作樹，禁止自動覆寫、reset 或合併衝突；顯示失敗／待確認及重讀入口。只用隔離 bare repo 驗證，不推送真人遠端。
 - SYS06／232 在四步及整合驗收完成前保持未勾選。GitNexus 工具目前未提供，已讀探索 skill，依原始碼、Git 命令與隔離 repo 驗證資料流。
@@ -1709,3 +1709,10 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 
 - 共用 `noteReferences` 現在核對及原位改寫 `video`／`image` 與空白分隔的 `photos`，保留屬性引號、照片間空白及未知 MDX 運算式。避免工作區搬移與還原漏掉 X 卡的媒體；既有 src／href／poster／avatar 不變。
 - `localReference` 保留完整 `?query#fragment`，不再因 split 只取前兩段而截斷 anchor。新增兩個模型案例；完整 728 tests／131 files 通過（含進行中的還原核心），notes build、Astro check 0 errors／0 warnings（18 hints）與修改檔 Biome 通過。還原 API／介面仍在獨立驗收，未勾選 GIT03。
+
+### GIT03B 完成：確認計畫、檢查點與可靠還原（2026-11-10）
+
+- 新增 `git-note-restore` 與 prepare／apply API。預覽保存在目前程序，最多 32 份、有效 10 分鐘；重啟後需重新檢視，不自動保存／恢復尚未確認的計畫。確認重新核對目前 revision／ID、歷史來源與附件 hash；同一計畫開始後不重送歷史覆寫。
+- 只將預覽中的標題與正文送入既有 reliableSave／savePost／改名流程；目前 ID、工作區、階層、未知屬性與公開選定快照不取歷史 metadata。先強制保留目前內容的檢查點，失敗則不儲存；可靠儲存收據沿用 requestId。回覆遺失時保留收據及目前磁碟結果，要求重讀，不猜測回滾。
+- 依歷史當時的筆記路徑，以原始 source span 改寫明確媒體參照；頁面連結在預覽就轉成穩定 ID（含已改名的別名），附件映射成工作區根路徑並逐份核對。單檔 50 MiB、合計 100 MiB、最多 200 個；遺失／symlink／hardlink／變動拒絕，不假裝恢復了歷史附件 bytes。未知運算式原樣保留，介面明示動態路徑需人工核對。
+- 8 個還原模型案例通過：改名歷史、原始元件、預覽與實際正文一致、未知 metadata／ID／HEAD／index 保留、真正檢查點與真實 EACCES、來源／附件過期、鎖定／垃圾桶、linked 檔案拒絕、重啟、雙擊與寫入後回覆遺失。最終完整 731 tests／131 files 通過；Astro check 0 errors／0 warnings（18 hints）、notes build 與修改檔 Biome 通過。GIT03C 介面與最終整合仍在驗收，GIT03／SYS06 保持待辦。

@@ -469,6 +469,14 @@ export function createWorkspaceGit({
     return {
       id: commitId,
       path: record.path,
+      notePath: record.path.startsWith('src/content/blog/')
+        ? record.path.slice('src/content/blog/'.length)
+        : slash(
+            path.relative(
+              path.join(ctx.roots[0].directory, 'pages'),
+              path.join(ctx.root, record.path)
+            )
+          ),
       sourceHash: createHash('sha256').update(raw).digest('hex'),
       title: typeof metadata.title === 'string' ? metadata.title : null,
       markdown: header ? raw.slice(header[0].length) : raw,
