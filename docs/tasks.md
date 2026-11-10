@@ -1615,3 +1615,9 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 備份新增真實資料庫操作往返：欄位改名第一列已寫、第二列收據已落盤但來源寫入失敗，完整備份保留操作清單、`1.json`／`2.json`／`confirmed.json`，排除 coordinator DB。空目錄還原後 pending 報告逐項相同、未知 MDX／自訂 metadata／ID／revision 與來源清冊一致；重新讀取不改寫，停止追蹤只動還原目錄紀錄，原工作區仍 pending。
 - 完整 689 tests／127 files 通過；原離線 CLI create／verify／restore／verify-restored 演練及 Chromium／Firefox 舊路徑／穩定連結／附件／固定公開快照／390px 讀取皆通過，歷史／垃圾桶／聊天／收據／公開與撤下狀態及衍生財務 SQLite 重建維持一致。資料庫刪除的真實磁碟失敗／重啟待核對／明確重試雙瀏覽器回歸通過。Astro check 0 errors／0 warnings（18 hints）；此批沒有前端變更，沿用上一批已驗證的 notes build。修改檔 Biome 與 diff whitespace 檢查通過。
 - 最後稽核找到具體未完成項目：`workspace-api.mjs` 的 `followRename` 在主頁改名後逐頁改寫舊標題連結文字，只有各頁 revision／checkpoint，沒有持久化原始範圍與重啟進度；非 409 錯誤會在主頁已寫入後拋出，而 reliable-save 重送可僅依主頁 revision 確認，未處理的連結更新不會再執行。穩定 `page:ID` 目的地仍有效，但連帶顯示文字的部分完成未被追蹤。這是 SYS04 需接續處理的實際缺口，SYS04／SYS05 保持未勾選，不把目前綠燈替代這項驗收。未操作真人來源、公開清單或部署。
+
+
+### SYS04 共用跨檔案寫入收據（2026-11-10）
+
+- 將資料庫已驗證的持久化收據抽至 `file-operation-receipts.mjs`，由呼叫者指定來源範圍、擁有者欄位及錯誤識別；資料庫包裝保留既有 `databaseId` 格式、目錄、API 與核對行為，不遷移或改寫歷史紀錄。沿用寫入前落盤、預期版本、跨程序鎖、16 個共用讀取名額與明確停止追蹤。
+- 原資料庫收據 8 tests 通過，含低描述符上限、多請求、真正 SIGKILL、部分成功與版本變更；資料庫刪除 Chromium／Firefox 實際磁碟失敗及重啟核對回歸通過。此步提供後續連結改名所需的共同機制，不宣稱新增多檔原子交易，不勾選 SYS04／SYS05。
