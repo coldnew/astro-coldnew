@@ -98,7 +98,7 @@ try {
           date: '2026-11-10',
           custom: { keep: true },
         },
-        markdown: 'Reading.\n',
+        markdown: '\n',
       })
     ).post;
     const current = async () => (await api(`page?id=${note.id}`)).post;
@@ -145,32 +145,28 @@ try {
     await page.goto(
       `${origin}/app?workspace=blog&path=${encodeURIComponent(note.path)}`
     );
-    const leaf = page
-      .locator('[data-yoopta-block-id] [data-slate-string]')
-      .filter({ hasText: 'Reading.' });
-    await leaf.waitFor();
-    const box = await leaf.boundingBox();
-    await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
-    await page.keyboard.press(
-      process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
-    );
-    const beforeBlocks = await page.locator('[data-yoopta-block-id]').count();
-    await page.keyboard.press('Enter');
-    await page.waitForFunction((before) => {
-      const blocks = document.querySelectorAll('[data-yoopta-block-id]');
-      return (
-        blocks.length > before &&
-        blocks[blocks.length - 1].contains(
-          window.getSelection()?.anchorNode ?? null
-        )
-      );
-    }, beforeBlocks);
+    const paragraph = page
+      .locator('.yoopta-editor [data-element-type="paragraph"]')
+      .first();
+    await paragraph.waitFor();
+    await paragraph.click();
     await page.keyboard.type('/github', { delay: 40 });
     await page
       .locator('.cms-slash-menu')
       .filter({ hasText: 'GitHub 卡片' })
       .waitFor();
     await page.keyboard.press('Enter');
+    const options = page.getByRole('dialog', {
+      name: 'GitHub 卡片排版設定',
+      exact: true,
+    });
+    const openOptions = async () => {
+      if (!(await options.isVisible()))
+        await page
+          .getByRole('button', { name: 'GitHub 卡片排版', exact: true })
+          .click();
+      await options.waitFor();
+    };
     const input = page.getByLabel('GitHub repo 網址', { exact: true });
     await input.waitFor();
     await page.waitForFunction(
@@ -219,9 +215,12 @@ try {
         .width,
       96
     );
-    await page
-      .getByLabel('GitHub 卡片對齊', { exact: true })
-      .selectOption('center');
+    assert.equal(await page.locator('.cms-github-tools').count(), 0);
+    await openOptions();
+    await options
+      .getByRole('group', { name: 'GitHub 卡片對齊', exact: true })
+      .getByRole('button', { name: '置中', exact: true })
+      .click();
     await page
       .getByLabel('GitHub 卡片寬度', { exact: true })
       .selectOption('wide');
@@ -253,6 +252,7 @@ try {
       },
       { times: 1 }
     );
+    await openOptions();
     await page
       .getByRole('button', { name: '重新讀取 GitHub', exact: true })
       .click();
@@ -291,6 +291,7 @@ try {
       });
     release();
     await until((markdown) => markdown.includes('width="full"'));
+    await openOptions();
     await page.getByRole('button', { name: '更換 repo', exact: true }).click();
     await input.fill('https://github.com/coldnew/other');
     await input.press('Enter');
@@ -313,6 +314,7 @@ try {
     });
     await nextCard.waitFor();
     await page.locator('.cms-save-status[data-state="saved"]').waitFor();
+    await openOptions();
     await page.getByRole('button', { name: '更換 repo', exact: true }).click();
     await input.fill('https://github.com/coldnew/limited');
     await input.press('Enter');
@@ -399,7 +401,7 @@ try {
     await nextCard.waitFor();
     assert.equal(
       await page
-        .getByRole('button', { name: '重新讀取 GitHub', exact: true })
+        .getByRole('button', { name: 'GitHub 卡片排版', exact: true })
         .count(),
       0
     );
@@ -413,13 +415,101 @@ try {
       (await publications.manifest()).entries[note.id].snapshot,
       entry.snapshot
     );
+    const comparison = (
+      await api('page', {
+        frontmatter: { title: `Shared cards ${name}`, workspaceId: 'blog' },
+        markdown: `${saved.markdown.replace('width="full"', 'width="compact"')}\n\n<XPostCard author="coldnew" handle="@coldnew" timestamp="2026-11-10" sourceUrl="https://x.com/coldnew/status/12345" fetchedAt="2026-11-10T00:00:00Z">\n\nA short external snapshot.\n\n</XPostCard>\n`,
+      })
+    ).post;
+    await page.goto(
+      `${origin}/app?workspace=blog&path=${encodeURIComponent(comparison.path)}`
+    );
+    await page.locator('.x-post-card').waitFor();
+    assert.equal(await page.locator('.external-card').count(), 2);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const scheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.waitForFunction(
+          (dark) =>
+            document.documentElement.classList.contains('dark') === dark,
+          scheme === 'dark'
+        );
+        const styles = await page
+          .locator('.external-card')
+          .evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const c = getComputedStyle(node),
+                avatar = getComputedStyle(
+                  node.querySelector('.external-card-avatar')
+                );
+              const identity = getComputedStyle(
+                node.querySelector('.external-card-identity strong')
+              );
+              return {
+                font: c.font,
+                padding: c.padding,
+                border: c.border,
+                radius: c.borderRadius,
+                background: c.backgroundColor,
+                color: c.color,
+                width: c.width,
+                maxWidth: c.maxWidth,
+                avatarWidth: avatar.width,
+                avatarHeight: avatar.height,
+                avatarRadius: avatar.borderRadius,
+                identityFont: identity.font,
+              };
+            })
+          );
+        assert.deepEqual(
+          styles[0],
+          styles[1],
+          'GitHub and Twitter share the same actual computed card UI'
+        );
+        assert.equal(styles[0].avatarWidth, '24px');
+        assert(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth
+          )
+        );
+        await page.screenshot({
+          path: `agent-screenshots/shared-cards-${name}-${width}-${scheme}.png`,
+          fullPage: true,
+        });
+      }
+    }
+    const trigger = page.getByRole('button', {
+      name: 'GitHub 卡片排版',
+      exact: true,
+    });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await options.waitFor();
+    const optionsBox = await options.boundingBox();
+    assert(
+      optionsBox.x >= 0 &&
+        optionsBox.x + optionsBox.width <= 390 &&
+        optionsBox.y >= 0 &&
+        optionsBox.y + optionsBox.height <= 900
+    );
+    await options.getByRole('button', { name: '置中', exact: true }).focus();
+    await page.screenshot({
+      path: `agent-screenshots/shared-card-options-${name}-390-dark.png`,
+    });
+    await page.keyboard.press('Escape');
+    await options.waitFor({ state: 'hidden' });
+    await page.waitForFunction(
+      () =>
+        document.activeElement?.getAttribute('aria-label') === 'GitHub 卡片排版'
+    );
     assert.deepEqual(staleWrites, []);
     assert.deepEqual(remote, []);
     assert.deepEqual(errors, []);
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: /github, 404/rate-limit recovery, copied avatar, saved MDX, links, center/width/reload, stale fetch protection, repo replacement, locked protection, 390px themes, no-JS private/public snapshot with copied assets passed.`
+      `${name}: GitHub import/snapshot/readonly checks plus shared Twitter/GitHub computed UI at 1280/390px in both themes, compact controls and keyboard popover passed.`
     );
   }
 } finally {

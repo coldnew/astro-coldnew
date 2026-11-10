@@ -1734,7 +1734,7 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 
 ## GitHub repository 卡片（2026-11-10）
 
-- [ ] GHC04 依使用者回饋抽出 Twitter／GitHub 共用卡片外框、字級、頭像、間距、寬度與深淺色，以及同一個右上角排版 popover。移除 GitHub 常駐工具列；更新／更換放進選單。以雙卡並列比較、390px 與無 JS 預覽驗證，保留原有 MDX 與 Twitter 操作。
+- [x] GHC04 依使用者回饋抽出 Twitter／GitHub 共用卡片外框、字級、頭像、間距、寬度與深淺色，以及同一個右上角排版 popover。移除 GitHub 常駐工具列；更新／更換放進選單。以雙卡並列比較、390px 與無 JS 預覽驗證，保留原有 MDX 與 Twitter 操作。
 
 GHC04 實作階段：新增 `ExternalCard`／header／body／footer 與 `external-card.css`，兩種卡片共用原 Twitter 的 440／640px、13px 正文、24px 圓頭像、邊框、間距與深淺配色；移除 GitHub 獨立視覺規格。`CardOptions` 同時供 Twitter／GitHub 使用，右上角原有設定入口保留，GitHub 更新／更換移入 popover，只有更換時才顯示網址表單。742 tests／133 files、Astro check 0 errors／0 warnings（18 hints）與 notes build 通過，瀏覽器比對仍在接續。
 
@@ -1753,3 +1753,5 @@ GHC02：加入共享 React／MDX 卡片、registry、Yoopta renderer、`/github`
 GHC03：新增 `verify:github` 並接入 `verify:notes`，附 [操作與 MDX 說明](./github-cards.md)。Chromium／Firefox 均驗證 `/github` 與新段落實際焦點、404／rate limit 後保留與重試、本機 96px WebP、卡片連結、置中／寬度／存檔重載、更換 repo、未完成舊擷取遇新來源重載不回寫、鎖定不顯示修改入口、390px 深淺色及圖片載入。私人與公開快照停用 JS 後仍可讀且頭像成功，發布附件清單確實包含 `_github`；後續私人修改不替換選定快照。已檢視窄版截圖，工具列使用主題 token，不用預設灰色控制樣式。
 
 驗收時先等待編輯器確認儲存，再重載測試；只看到磁碟 bytes 不代表瀏覽器已收到確認，不能把正確保留的未確認草稿誤判成卡片載入錯誤。最終完整 742 tests／133 files、Astro check 0 errors／0 warnings（18 hints）、notes build 與修改檔 Biome 通過。既有書籤雙瀏覽器回歸通過；Twitter 回歸的固定外點座標因先前 RWD 底部面板已落在邊框內，改依實際 bounds 選外點並證明不屬於面板後，完整 Twitter／TOC 回歸通過，未放寬關閉條件。所有驗證寫入使用臨時工作區，未發布真人文章；其他長期待辦仍維持暫停。
+
+GHC04 最終驗收：Chromium／Firefox 實測兩種卡片於 1280px／390px、light／dark 的 computed style（外框、間距、字級、頭像與寬度）一致；設定選單具鍵盤操作、Escape 關閉與焦點還原，手機不溢出。GitHub 匯入、更換、儲存重載、唯讀及無 JS 公開快照通過；完整 Twitter、雙瀏覽器 X 排版與書籤回歸通過。742 tests／133 files、Astro check 0 errors／0 warnings（18 hints）、notes build 與修改檔 Biome 通過。4321／4324 服務已更新；驗證使用暫存筆記，未發布或推送。
