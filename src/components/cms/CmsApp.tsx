@@ -97,6 +97,7 @@ import {
   KnowledgeToggle,
 } from './KnowledgePlugins';
 import { Library } from './Library';
+import { LinkRenameRecoveryPanel } from './LinkRenameRecoveryPanel';
 import { LocalDraftsDialog } from './LocalDraftsDialog';
 import { recordVisit } from './library-model';
 import { MdxSourceEditor } from './MdxSourceEditor';
@@ -7301,6 +7302,16 @@ export function CmsApp() {
               void loadChats();
             }}
             onDelete={(id) => void deleteChat(id)}
+          />
+        )}
+        {view === 'notes' && (
+          <LinkRenameRecoveryPanel
+            key={workspaceId}
+            workspaceId={workspaceId}
+            version={allPosts}
+            onOpen={(path) => {
+              void selectPost(path);
+            }}
           />
         )}
         {view === 'notes' && !activeRef.current && !selectedPath && (

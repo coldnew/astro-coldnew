@@ -23,7 +23,7 @@ import { snapshotDatabaseViews } from './database-snapshot.mjs';
 import { createDatabases } from './databases.mjs';
 import { createFinanceApi } from './finance-api.mjs';
 import { createInbox } from './inbox.mjs';
-import { retitleLinks } from './link-titles.mjs';
+import { createLinkRenameOperations } from './link-rename-operations.mjs';
 import { createNoteHistory } from './note-history.mjs';
 import {
   stringifyNote,
@@ -339,54 +339,22 @@ export function createWorkspaceApi({
   const readPost = async (value) => detail(await store.read(value));
   // Parsed page links by page id and revision; rebuilt lazily after edits.
   const backlinkCache = new Map();
-  /**
-   * After a rename, links whose text is still the old title follow it, like
-   * Notion mentions. Each page is saved with its own revision; a page edited
-   * meanwhile is skipped rather than overwritten.
-   */
-  const followRename = async (saved, oldTitle) => {
-    const newTitle = String(saved.frontmatter.title ?? '');
-    if (!oldTitle || !newTitle || oldTitle === newTitle) return 0;
-    let updated = 0;
-    for (const page of await store.list()) {
-      if (page.id === saved.id || page.deletedAt) continue;
-      const next = retitleLinks(
-        page.markdown,
-        page.path.endsWith('.md') ? 'md' : 'mdx',
-        saved.id,
-        oldTitle,
-        newTitle
-      );
-      if (next === null) continue;
-      try {
-        await checkpoint(page);
-        await store.save({
-          path: page.path,
-          revision: page.revision,
-          frontmatter: {},
-          markdown: next,
-        });
-        updated++;
-      } catch (error) {
-        if (error?.status !== 409) throw error;
-      }
-    }
-    return updated;
-  };
+  const linkRenames = createLinkRenameOperations({
+    directory: path.join(path.dirname(BLOG_DIR), 'operations', 'link-renames'),
+    store,
+    checkpoint,
+  });
   const savePost = async (payload) => {
     const previous = payload.revision ? await store.read(payload.path) : null;
     await workspaces.require(
       payload.frontmatter?.workspaceId ?? previous?.workspaceId ?? 'personal'
     );
     if (previous) await checkpoint(previous);
-    const saved = await store.save(payload);
-    const oldTitle =
-      typeof previous?.frontmatter.title === 'string'
-        ? previous.frontmatter.title
-        : '';
+    const result = await linkRenames.save(payload, previous);
     return {
-      ...detail(saved),
-      retitledLinks: await followRename(saved, oldTitle),
+      ...detail(result.post),
+      retitledLinks: result.retitledLinks,
+      ...(result.linkRenamePending ? { linkRenamePending: true } : {}),
     };
   };
 
@@ -721,14 +689,16 @@ export function createWorkspaceApi({
           typeof version.frontmatter.title === 'string'
             ? version.frontmatter.title
             : page.frontmatter.title;
-        const saved = await store.save({
-          path: page.path,
-          revision: page.revision,
-          frontmatter: { title },
-          markdown: version.markdown,
-        });
-        await followRename(saved, String(page.frontmatter.title ?? ''));
-        sendJson(res, 200, { post: detail(saved) });
+        const result = await linkRenames.save(
+          {
+            path: page.path,
+            revision: page.revision,
+            frontmatter: { title },
+            markdown: version.markdown,
+          },
+          page
+        );
+        sendJson(res, 200, { post: detail(result.post) });
         return;
       }
       if (url.pathname === '/api/cms/mentions' && req.method === 'GET') {
@@ -1337,6 +1307,35 @@ export function createWorkspaceApi({
         return;
       }
 
+      if (url.pathname === '/api/cms/link-renames' && req.method === 'GET') {
+        const workspaceId = url.searchParams.get('workspace');
+        await workspaces.require(workspaceId);
+        sendJson(res, 200, { items: await linkRenames.list(workspaceId) });
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/link-renames/review' &&
+        req.method === 'POST'
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        await workspaces.require(payload.workspaceId);
+        const pending = await linkRenames.list(payload.workspaceId);
+        if (
+          !pending.some(
+            (item) => item.id === payload.id && item.ownerId === payload.pageId
+          )
+        )
+          throw new ContentError(
+            '待核對紀錄已變更或不屬於此工作區，請重新讀取。',
+            409
+          );
+        sendJson(
+          res,
+          200,
+          await linkRenames.review(payload.pageId, payload.id)
+        );
+        return;
+      }
       if (url.pathname === '/api/cms/save' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
         const result = await reliableSave.execute(payload);

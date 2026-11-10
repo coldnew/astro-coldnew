@@ -19,6 +19,7 @@ import { createChatStore } from './chat-store.mjs';
 import { createContentStore } from './content-store.mjs';
 import { createDatabases } from './databases.mjs';
 import { createFinanceStore } from './finance-store.mjs';
+import { createLinkRenameOperations } from './link-rename-operations.mjs';
 import { createNoteHistory } from './note-history.mjs';
 import { createPublicationStore } from './publication-store.mjs';
 import {
@@ -546,7 +547,7 @@ for (const action of ['create', 'restore']) {
   }, 15000);
 }
 
-test('backup and blank restore preserve an interrupted database operation and its exact reconciliation results', async () => {
+test('backup and blank restore preserve interrupted database and link rename reconciliation results', async () => {
   const f = await setup();
   await put(
     f.workspace,
@@ -608,6 +609,35 @@ test('backup and blank restore preserve an interrupted database operation and it
   expect(beforeReport[0].targets).toContainEqual(
     expect.objectContaining({ id: second.id, status: 'unchanged' })
   );
+  const main = await store.save({
+    frontmatter: { title: 'Rename old', workspaceId: 'personal' },
+    markdown: 'Unchanged main.',
+  });
+  for (const title of ['Reference A', 'Reference B'])
+    await store.save({
+      frontmatter: { title, workspaceId: 'personal' },
+      markdown: `[Rename old](page:${main.id})\n\n<Unknown value={items.map(x => x)} />`,
+    });
+  let checked = 0;
+  const linkRenames = createLinkRenameOperations({
+    directory: path.join(f.workspace, 'operations/link-renames'),
+    store,
+    checkpoint: async () => {
+      if (++checked === 2) throw new Error('Interrupted secondary link write');
+    },
+  });
+  expect(
+    await linkRenames.save(
+      {
+        path: main.path,
+        revision: main.revision,
+        frontmatter: { title: 'Rename new' },
+      },
+      main
+    )
+  ).toMatchObject({ linkRenamePending: true });
+  const linkReport = await linkRenames.list('personal');
+  expect(linkReport).toHaveLength(1);
   const originalSources = await store.list();
   const originalInventory = await inventoryWorkspace({
     workspace: f.workspace,
@@ -629,6 +659,13 @@ test('backup and blank restore preserve an interrupted database operation and it
   expect(included.some((file: string) => file.includes('writer.sqlite'))).toBe(
     false
   );
+  for (const suffix of [
+    `${linkReport[0].id}.json`,
+    `${linkReport[0].id}/1.json`,
+    `${linkReport[0].id}/2.json`,
+    `${linkReport[0].id}/confirmed.json`,
+  ])
+    expect(included).toContain(`workspace/operations/link-renames/${suffix}`);
   expect(result).toBeTruthy();
   const restored = await f.restore();
   expect(
@@ -644,6 +681,12 @@ test('backup and blank restore preserve an interrupted database operation and it
     operationsDirectory: path.join(restored.workspace, 'operations/databases'),
   });
   expect((await restoredDb.get(database.id)).recovery).toEqual(beforeReport);
+  const restoredLinks = createLinkRenameOperations({
+    directory: path.join(restored.workspace, 'operations/link-renames'),
+    store: restoredStore,
+    checkpoint: async () => {},
+  });
+  expect(await restoredLinks.list('personal')).toEqual(linkReport);
   expect(await restoredStore.list()).toEqual(originalSources);
   expect(await inventoryWorkspace(restored)).toEqual(originalInventory);
   // An explicit review is possible after the coordinator DB was excluded and rebuilt.
@@ -652,4 +695,8 @@ test('backup and blank restore preserve an interrupted database operation and it
   expect(await restoredStore.list()).toEqual(originalSources);
   expect(await store.list()).toEqual(originalSources);
   expect((await interrupted.get(database.id)).recovery).toEqual(beforeReport);
+  await restoredLinks.review(main.id, linkReport[0].id);
+  expect(await restoredLinks.list('personal')).toEqual([]);
+  expect(await linkRenames.list('personal')).toEqual(linkReport);
+  expect(await restoredStore.list()).toEqual(originalSources);
 });

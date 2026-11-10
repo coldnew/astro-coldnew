@@ -2721,3 +2721,6 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 
 .cms-catalog-error { margin-bottom: 20px; overflow-wrap: anywhere; }
 .cms-catalog-error button { min-height: 44px; border: 1px solid var(--cms-border); border-radius: 5px; padding: 8px 12px; background: var(--cms-bg); color: var(--cms-text); font: inherit; cursor: pointer; }
+
+.cms-link-recovery { width: min(900px, calc(100% - 32px)); margin: 16px auto; box-sizing: border-box; }
+.cms-link-recovery h2 { margin-block: 0 8px; font-size: 16px; }
