@@ -9,7 +9,7 @@ const mdx = unified().use(remarkParse).use(remarkGfm).use(remarkMdx);
 export function localReference(value, notePath) {
   if (typeof value !== 'string' || /^(?:[a-z]+:|\/\/|#)/i.test(value))
     return null;
-  const [file, suffix = ''] = value.split(/(?=[?#])/);
+  const [, file, suffix] = /^([^?#]*)([\s\S]*)$/.exec(value);
   let decoded;
   try {
     decoded = decodeURIComponent(file);
@@ -40,9 +40,14 @@ export function noteReferences(
 ) {
   const references = [],
     patches = [];
-  const replace = (value, start, end, quote) => {
-    references.push(value);
-    const next = rewrite(value);
+  const replace = (value, start, end, quote, list = false) => {
+    references.push(...(list ? (value.match(/\S+/g) ?? []) : [value]));
+    const next = list
+      ? value.replace(/\S+/g, (url) => {
+          const replacement = rewrite(url);
+          return typeof replacement === 'string' ? replacement : url;
+        })
+      : rewrite(value);
     if (next === value || typeof next !== 'string') return;
     const escaped = quote
       ? next
@@ -99,7 +104,15 @@ export function noteReferences(
     }
     for (const attribute of node.attributes || [])
       if (
-        ['src', 'href', 'poster', 'avatar'].includes(attribute.name) &&
+        [
+          'src',
+          'href',
+          'poster',
+          'avatar',
+          'video',
+          'image',
+          'photos',
+        ].includes(attribute.name) &&
         typeof attribute.value === 'string' &&
         attribute.position
       ) {
@@ -112,7 +125,8 @@ export function noteReferences(
             attribute.value,
             start + at,
             start + raw.length - 1,
-            match[1]
+            match[1],
+            attribute.name === 'photos'
           );
         }
       }

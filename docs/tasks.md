@@ -1704,3 +1704,8 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 嚴格 UTF-8 解碼、保留正文換行與未知元件；明確解析 YAML，拒絕其他 frontmatter 語言、symlink／刪除版本與非一般檔案。不呼叫 checkout，不寫來源或 Git index／HEAD。尚未接上還原 API／按鈕，GIT03 不提前勾選。
 - 10 個 Git 讀取模型測試通過，新增 3 案涵蓋改名路徑及不變量、換身分／JavaScript header／symlink 拒絕、無 ID 舊文／合法 replacement 字元／真正損壞 UTF-8。測試中的 CRLF 明確關閉 Git text 正規化後核對已存 blob 的原始內容，不將工作樹與 Git 正規化版本混為一談。
 - 完整 721 tests／130 files 通過，Astro check 0 errors／0 warnings（18 hints），修改檔 Biome 通過。這一步只交付有界讀取核心；目前服務尚未出現還原按鈕，不宣稱 GIT03B／GIT03C 完成。
+
+### GIT03B 前置：媒體參照與完整 URL 後綴（2026-11-10）
+
+- 共用 `noteReferences` 現在核對及原位改寫 `video`／`image` 與空白分隔的 `photos`，保留屬性引號、照片間空白及未知 MDX 運算式。避免工作區搬移與還原漏掉 X 卡的媒體；既有 src／href／poster／avatar 不變。
+- `localReference` 保留完整 `?query#fragment`，不再因 split 只取前兩段而截斷 anchor。新增兩個模型案例；完整 728 tests／131 files 通過（含進行中的還原核心），notes build、Astro check 0 errors／0 warnings（18 hints）與修改檔 Biome 通過。還原 API／介面仍在獨立驗收，未勾選 GIT03。
