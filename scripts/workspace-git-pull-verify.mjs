@@ -25,7 +25,24 @@ export async function verifyWorkspaceGitPull(command, ctx, plan) {
     (await run(['rev-parse', '--verify', 'HEAD'])).trim() === pull.to &&
     (await run(['rev-parse', '--verify', 'HEAD^{tree}'])).trim() ===
       pull.toTree;
-  if (!(await onCandidate())) return false;
+  const gitDir =
+    ctx.gitDir ?? (await run(['rev-parse', '--absolute-git-dir'])).trim();
+  const cleanOperation = async () => {
+    for (const name of [
+      'index.lock',
+      'HEAD.lock',
+      'MERGE_HEAD',
+      'CHERRY_PICK_HEAD',
+      'REVERT_HEAD',
+      'rebase-apply',
+      'rebase-merge',
+      'sequencer',
+    ]) {
+      if (await statIfPresent(path.join(gitDir, name))) return false;
+    }
+    return true;
+  };
+  if (!(await onCandidate()) || !(await cleanOperation())) return false;
   const flags = await run(['ls-files', '-v', '-z']);
   if (flags.split('\0').some((row) => row && row[0] !== 'H')) return false;
   if (
@@ -41,6 +58,31 @@ export async function verifyWorkspaceGitPull(command, ctx, plan) {
     ])
   )
     return false;
+
+  const fold = (value) => value.normalize('NFC').toLowerCase();
+  const destinations = new Map(
+    pull.changes
+      .filter((change) => change.after)
+      .map(({ path }) => [fold(path), path])
+  );
+  for (const change of pull.changes) {
+    const removed = change.original ?? (!change.after ? change.path : null);
+    if (!removed || destinations.get(fold(removed)) === removed) continue;
+    const old = await statIfPresent(path.join(ctx.root, removed));
+    if (!old) continue;
+    if (
+      old.isDirectory() &&
+      [...destinations.keys()].some((value) =>
+        value.startsWith(`${fold(removed)}/`)
+      )
+    )
+      continue;
+    const renamed = destinations.get(fold(removed));
+    if (!renamed || !old.isFile()) return false;
+    const target = await statIfPresent(path.join(ctx.root, renamed));
+    if (!target || target.dev !== old.dev || target.ino !== old.ino)
+      return false;
+  }
 
   for (const change of pull.changes) {
     if (!change.after) continue;
@@ -75,5 +117,5 @@ export async function verifyWorkspaceGitPull(command, ctx, plan) {
     ])
   )
     return false;
-  return onCandidate();
+  return (await onCandidate()) && (await cleanOperation());
 }

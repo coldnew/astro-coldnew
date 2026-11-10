@@ -408,6 +408,37 @@ test('pull previews a renamed note and new attachment without writing source, re
   expect(await readFile(original)).toEqual(note);
 });
 
+test('pull completion refuses an ignored file recreated at a deleted path', async () => {
+  const f = await setup();
+  await advanceRemote(f, async (peer) => {
+    await rm(path.join(peer, 'workspace/pages/note.mdx'));
+  });
+  await f.git('fetch', 'fixture', f.branch);
+  const plan = await f.api().prepareRemote('pull');
+  await f.api().applyRemotePull(plan);
+  const verify = () =>
+    verifyWorkspaceGitPull(
+      (_root: string, args: string[]) => f.git(...args),
+      { root: f.root },
+      plan
+    );
+  expect(await verify()).toBe(true);
+  const indexLock = path.join(f.root, '.git/index.lock');
+  await writeFile(indexLock, 'Interrupted index lock');
+  expect(await verify()).toBe(false);
+  await rm(indexLock);
+  await writeFile(
+    path.join(f.root, '.git/info/exclude'),
+    '/workspace/pages/note.mdx\n'
+  );
+  await writeFile(
+    path.join(f.workspace, 'pages/note.mdx'),
+    'Unexpected remainder'
+  );
+  expect(await f.git('status', '--porcelain')).toBe('');
+  expect(await verify()).toBe(false);
+});
+
 test('pull completion requires the pinned branch, exact index and checked-out bytes', async () => {
   const f = await setup();
   await advanceRemote(f, async (peer) => {
