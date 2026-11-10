@@ -450,17 +450,41 @@ test('HTTP note reads stay protected across a killed switch while Git control ro
     );
     return { status: response.status, data: await response.json() };
   };
+  const upload = async () => {
+    const response = await fetch(
+      `http://127.0.0.1:${address.port}/api/workspace/upload`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          postPath: f.note.path,
+          fileName: 'transition.png',
+          mimeType: 'image/png',
+          data: 'aW1hZ2U=',
+        }),
+      }
+    );
+    return { status: response.status, data: await response.json() };
+  };
   const task = await worker(f, 'hang');
   try {
     await task.waitReady();
     const live = await get(`page?path=${encodeURIComponent(f.note.path)}`);
     expect(live.status).toBe(503);
     expect(live.data.code).toBe('WORKSPACE_BUSY');
+    expect(await upload()).toMatchObject({
+      status: 503,
+      data: { code: 'WORKSPACE_BUSY' },
+    });
     expect((await get('git/status')).status).toBe(200);
     await task.stop();
     const pending = await get('pages');
     expect(pending.status).toBe(409);
     expect(pending.data.code).toBe('WORKSPACE_TRANSITION_PENDING');
+    expect(await upload()).toMatchObject({
+      status: 409,
+      data: { code: 'WORKSPACE_TRANSITION_PENDING' },
+    });
     expect((await get('git/remote/plans')).status).toBe(200);
     await recoverWorkspaceTransition(
       f.root,
@@ -472,6 +496,11 @@ test('HTTP note reads stay protected across a killed switch while Git control ro
     expect(post.status).toBe(200);
     expect(post.data.post.id).toBe(f.note.id);
     expect(post.data.post.markdown).toContain('Transition body');
+    const attached = await upload();
+    expect(attached.status).toBe(200);
+    expect(
+      await readFile(path.join(f.root, attached.data.image.path), 'utf8')
+    ).toBe('image');
   } finally {
     await task.stop();
     await api.close();

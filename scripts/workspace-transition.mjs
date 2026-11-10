@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { constants } from 'node:fs';
 import { open, realpath, unlink } from 'node:fs/promises';
 import path from 'node:path';
@@ -10,6 +11,7 @@ const NAME = '.workspace-transition.json';
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const HASH = /^[a-f0-9]{64}$/;
 const pendingSources = new Map();
+const sourceScope = new AsyncLocalStorage();
 const configuration = {
   name: '.workspace-writer.sqlite',
   label: '筆記工作區',
@@ -93,6 +95,8 @@ export async function assertWorkspaceReadable(root) {
 }
 export async function withWorkspaceSource(root, operation) {
   const key = path.resolve(root);
+  const parent = sourceScope.getStore();
+  if (parent?.active && parent.key === key) return operation();
   const previous = pendingSources.get(key) ?? Promise.resolve();
   const next = previous
     .catch(() => {})
@@ -101,7 +105,12 @@ export async function withWorkspaceSource(root, operation) {
         root,
         async () => {
           await assertWorkspaceReadable(root);
-          return operation();
+          const scope = { key, active: true };
+          try {
+            return await sourceScope.run(scope, operation);
+          } finally {
+            scope.active = false;
+          }
         },
         configuration
       )

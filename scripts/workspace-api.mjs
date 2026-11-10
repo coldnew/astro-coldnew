@@ -65,6 +65,7 @@ export function createWorkspaceApi({
   renderPreview,
 } = {}) {
   const BLOG_DIR = path.resolve(root);
+  const withSource = (operation) => withWorkspaceSource(BLOG_DIR, operation);
   const git = createWorkspaceGit({
     workspace: path.dirname(BLOG_DIR),
     publications: publicationsRoot,
@@ -223,9 +224,9 @@ export function createWorkspaceApi({
   const saveHashedFile = async (folder, bytes, extension) => {
     const directory = path.join(BLOG_DIR, folder);
     const name = `${createHash('sha256').update(bytes).digest('hex')}.${extension}`;
-    await writeAttachment(BLOG_DIR, directory, name, bytes, {
-      deduplicate: true,
-    });
+    await withSource(() =>
+      writeAttachment(BLOG_DIR, directory, name, bytes, { deduplicate: true })
+    );
     return `/blog/${folder}/${name}`;
   };
   const saveTwitterFile = async (bytes, extension = 'webp') => {
@@ -455,11 +456,6 @@ export function createWorkspaceApi({
 
   /** Any attachment, sent as the raw request body, into the page's folder. */
   async function uploadFile(req, payload) {
-    if (store.workspaceLayout && payload.postPath)
-      payload = {
-        ...payload,
-        postPath: (await store.read(payload.postPath)).path,
-      };
     const extension = path.extname(String(payload.name ?? '')).toLowerCase();
     if (!ATTACHMENT_EXTENSIONS.has(extension))
       throw new ContentError(
@@ -478,24 +474,31 @@ export function createWorkspaceApi({
       chunks.push(chunk);
     }
     if (!size) throw new ContentError('檔案是空的', 400);
-    const { assetDir, markdownPrefix } = getAssetLocation(payload);
-    if (!assetDir.startsWith(`${BLOG_DIR}${path.sep}`))
-      throw new ContentError('Upload path escapes blog content directory');
-    const fileName = await writeAttachment(
-      BLOG_DIR,
-      assetDir,
-      sanitizeAssetFileName(payload.name, extension, 'file'),
-      Buffer.concat(chunks)
-    );
-    const fullPath = path.join(assetDir, fileName);
-    return {
-      fileName,
-      name: String(payload.name),
-      size,
-      kind: attachmentKind(extension),
-      url: `${markdownPrefix}${fileName}`,
-      path: path.relative(BLOG_DIR, fullPath).split(path.sep).join('/'),
-    };
+    return withSource(async () => {
+      if (store.workspaceLayout && payload.postPath)
+        payload = {
+          ...payload,
+          postPath: (await store.read(payload.postPath)).path,
+        };
+      const { assetDir, markdownPrefix } = getAssetLocation(payload);
+      if (!assetDir.startsWith(`${BLOG_DIR}${path.sep}`))
+        throw new ContentError('Upload path escapes blog content directory');
+      const fileName = await writeAttachment(
+        BLOG_DIR,
+        assetDir,
+        sanitizeAssetFileName(payload.name, extension, 'file'),
+        Buffer.concat(chunks)
+      );
+      const fullPath = path.join(assetDir, fileName);
+      return {
+        fileName,
+        name: String(payload.name),
+        size,
+        kind: attachmentKind(extension),
+        url: `${markdownPrefix}${fileName}`,
+        path: path.relative(BLOG_DIR, fullPath).split(path.sep).join('/'),
+      };
+    });
   }
 
   const handle = async (req, res, next) => {
@@ -603,11 +606,8 @@ export function createWorkspaceApi({
       }
       if (url.pathname === '/api/cms/settings' && req.method === 'POST') {
         res.setHeader('Cache-Control', 'no-store');
-        sendJson(
-          res,
-          200,
-          await ai.save(JSON.parse(await getRequestBody(req)))
-        );
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, await withSource(() => ai.save(payload)));
         return;
       }
       if (url.pathname === '/api/cms/ai/summary' && req.method === 'POST') {
@@ -1634,7 +1634,9 @@ export function createWorkspaceApi({
       if (url.pathname === '/api/cms/upload' && req.method === 'POST') {
         const body = await getRequestBody(req);
         const payload = body ? JSON.parse(body) : {};
-        sendJson(res, 200, { image: await uploadImage(payload) });
+        sendJson(res, 200, {
+          image: await withSource(() => uploadImage(payload)),
+        });
         return;
       }
 
