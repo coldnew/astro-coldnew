@@ -249,7 +249,14 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: 'dark' });
     await confirm.scrollIntoViewIfNeeded();
-    assert((await confirm.boundingBox()).height >= 44);
+    // Firefox may report 43.999999px for a 44px control after scrolling.
+    assert(
+      await confirm.evaluate(
+        (element) =>
+          Number.parseFloat(getComputedStyle(element).minHeight) >= 44
+      )
+    );
+    assert((await confirm.boundingBox()).height >= 44 - 0.001);
     assert(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth
