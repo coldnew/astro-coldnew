@@ -1661,6 +1661,9 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - [x] GIT01 唯讀來源狀態與每頁 Git 歷史／差異。範圍限工作區來源與同 repo 的公開快照，排除設定／金鑰／衍生 DB／程式碼；保留 staged 與工作樹區別，支援未追蹤／刪除／改名、中文路徑、尚無 commit 與非 Git 工作區，未知 MDX 只以文字呈現。操作須有界且不修改 Git index／來源；390px 與鍵盤可用。
 - [x] GIT02 明確選定來源檔案提交，先展示精確範圍與差異，禁止夾帶其他 staged 工作；提交前再驗證版本及來源範圍。提交不等同發布／部署。
 - [ ] GIT03 從選定 commit 還原單篇，走目前 revision、檢查點、穩定 ID 與既有保存流程，保留未知 MDX；先保護未存草稿，不用 git checkout 覆蓋來源。衝突不自動解決。
+- [x] GIT03A 有界讀取單篇歷史來源：核對目前穩定 ID、可見歷史鏈與當時路徑，只接受一般 blob 及有效 UTF-8，YAML 明確解析，不執行歷史 MDX／JavaScript frontmatter；不改 HEAD／index／來源。
+- [ ] GIT03B 還原預覽與可靠保存：先列出將變更的正文／標題與保留的目前屬性；目前 ID、工作區、階層、公開快照、未知 frontmatter 不由歷史版本覆寫。先強制檢查點，再以 revision 與 requestId 走既有保存／改名流程。明示舊文無 ID 的歷史鏈證據；相對附件位置需核對與映射，不能讓搬移過的正文默默指向錯圖。
+- [ ] GIT03C 介面與失敗驗收：僅目前筆記可還原；未存／儲存中／衝突／唯讀時停止，精確預覽後才確認；過期來源、失敗或結果未確認保留草稿及重讀入口。隔離雙瀏覽器驗證改名歷史、checkpoint 可復原、未知 MDX、附件、重載與 390px；不改真實筆記與遠端。
 - [ ] GIT04 明確 push／pull 與遠端狀態。pull 前保護草稿與工作樹，禁止自動覆寫、reset 或合併衝突；顯示失敗／待確認及重讀入口。只用隔離 bare repo 驗證，不推送真人遠端。
 - SYS06／232 在四步及整合驗收完成前保持未勾選。GitNexus 工具目前未提供，已讀探索 skill，依原始碼、Git 命令與隔離 repo 驗證資料流。
 
@@ -1694,3 +1697,10 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - Git 面板加入逐檔勾選、固定版本的完整差異與提交訊息；未存／儲存中／衝突時禁止建立新提交。改名配對擴充清單會明示，不暗中夾帶其他 staged 工作。成功提示保留到重讀完成，避免短暫消失或重複 live region。
 - 待核對介面顯示候選 commit 與目前 HEAD；明確收尾或確認保留現況，不自動恢復或重送。長變更列表有高度與捲動限制；390px 深色欄位、長路徑、按鈕及鍵盤確認可用，已檢視截圖。
 - 新增 verify:git-commit 並接入 verify:notes。Chromium／Firefox 都通過精確預覽、過期來源拒絕、真實 refs EACCES、重啟零自動 POST、取消後重建提交、未選 staged 程式碼保留、未知 MDX 不變與可見成功。既有 Git 唯讀及儲存狀態完整雙瀏覽器回歸通過；完整 718 tests／130 files、Astro check 0 errors／0 warnings（18 hints）、notes build 與修改檔 Biome 通過。只操作合成 repo，未提交真人筆記、推送或部署。GIT03／GIT04／SYS06／232 仍未完成。
+
+### GIT03A：歷史筆記的原始正文讀取（2026-11-10）
+
+- 新增 `noteVersion` 工作介面，輸入目前路徑／穩定 ID 與完整 commit ID；先證明屬於最近 30 筆單篇歷史，再依歷史當時路徑讀一般 blob。歷史 ID 不同拒絕；舊文沒有 ID 只回明確 legacyIdentity，保留給後續確認，不猜換目前筆記身分。
+- 嚴格 UTF-8 解碼、保留正文換行與未知元件；明確解析 YAML，拒絕其他 frontmatter 語言、symlink／刪除版本與非一般檔案。不呼叫 checkout，不寫來源或 Git index／HEAD。尚未接上還原 API／按鈕，GIT03 不提前勾選。
+- 10 個 Git 讀取模型測試通過，新增 3 案涵蓋改名路徑及不變量、換身分／JavaScript header／symlink 拒絕、無 ID 舊文／合法 replacement 字元／真正損壞 UTF-8。測試中的 CRLF 明確關閉 Git text 正規化後核對已存 blob 的原始內容，不將工作樹與 Git 正規化版本混為一談。
+- 完整 721 tests／130 files 通過，Astro check 0 errors／0 warnings（18 hints），修改檔 Biome 通過。這一步只交付有界讀取核心；目前服務尚未出現還原按鈕，不宣稱 GIT03B／GIT03C 完成。

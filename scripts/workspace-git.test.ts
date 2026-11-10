@@ -101,6 +101,91 @@ test('source-only status separates staged and working changes and never mutates 
   expect(await readFile(path.join(f.root, '.git/index'))).toEqual(beforeIndex);
 });
 
+test('historical note source follows rename, preserves raw MDX and does not change Git or disk', async () => {
+  const f = await setup();
+  const old = (await f.git('rev-parse', 'HEAD')).trim();
+  const renamed = 'workspace/pages/personal/新標題.mdx';
+  await f.git('mv', '--', f.file, renamed);
+  await f.git('commit', '-qm', 'Rename');
+  const index = await readFile(path.join(f.root, '.git/index'));
+  const head = (await f.git('rev-parse', 'HEAD')).trim();
+  const source = await readFile(path.join(f.root, renamed));
+  expect(
+    await f.reader.noteVersion('personal/新標題.mdx', 'stable', old)
+  ).toMatchObject({
+    id: old,
+    path: f.file,
+    title: '中文',
+    legacyIdentity: false,
+    markdown: '\n<Unknown value={items.map(x => x)} />\n',
+  });
+  expect(await readFile(path.join(f.root, renamed))).toEqual(source);
+  expect(await readFile(path.join(f.root, '.git/index'))).toEqual(index);
+  expect((await f.git('rev-parse', 'HEAD')).trim()).toBe(head);
+  await expect(
+    f.reader.noteVersion('personal/新標題.mdx', 'other', old)
+  ).rejects.toThrow(/身分/);
+  await expect(
+    f.reader.noteVersion('personal/新標題.mdx', 'stable', '--all')
+  ).rejects.toThrow(/版本/);
+});
+
+test('historical identity changes, executable frontmatter and symlink versions are refused', async () => {
+  const f = await setup();
+  const old = (await f.git('rev-parse', 'HEAD')).trim();
+  await f.put(f.file, '---\nid: replacement\ntitle: 新筆記\n---\nnew\n');
+  await f.git('add', '--', f.file);
+  await f.git('commit', '-qm', 'Reuse path');
+  await expect(
+    f.reader.noteVersion('personal/中文筆記.mdx', 'replacement', old)
+  ).rejects.toThrow(/ID/);
+  await f.put(f.file, '---js\nthrow new Error("must not run")\n---\nbody\n');
+  await f.git('add', '--', f.file);
+  await f.git('commit', '-qm', 'Unsupported header');
+  const executable = (await f.git('rev-parse', 'HEAD')).trim();
+  await rm(path.join(f.root, f.file));
+  await symlink('elsewhere.mdx', path.join(f.root, f.file));
+  await f.git('add', '--', f.file);
+  await f.git('commit', '-qm', 'Link');
+  const linked = (await f.git('rev-parse', 'HEAD')).trim();
+  await rm(path.join(f.root, f.file));
+  await f.put(f.file, '---\nid: replacement\n---\ncurrent\n');
+  await expect(
+    f.reader.noteVersion('personal/中文筆記.mdx', 'replacement', executable)
+  ).rejects.toThrow(/YAML/);
+  await expect(
+    f.reader.noteVersion('personal/中文筆記.mdx', 'replacement', linked)
+  ).rejects.toThrow(/一般筆記/);
+});
+
+test('legacy history without ID is explicit and invalid UTF-8 is never silently replaced', async () => {
+  const f = await setup();
+  // Keep literal CRLF in this historical blob regardless of user Git defaults.
+  await f.put('.gitattributes', '*.mdx -text\n');
+  await f.put(
+    f.file,
+    '---\ntitle: Legacy\ncustom: keep\n---\n\n� valid character\r\n<Custom />\r\n'
+  );
+  await f.git('add', '--', f.file);
+  await f.git('commit', '-qm', 'Legacy');
+  const old = (await f.git('rev-parse', 'HEAD')).trim();
+  await writeFile(path.join(f.root, f.file), Buffer.from([0xff, 0xfe, 0x61]));
+  await f.git('add', '--', f.file);
+  await f.git('commit', '-qm', 'Invalid bytes');
+  const invalid = (await f.git('rev-parse', 'HEAD')).trim();
+  await f.put(f.file, '---\nid: stable\n---\ncurrent\n');
+  expect(
+    await f.reader.noteVersion('personal/中文筆記.mdx', 'stable', old)
+  ).toMatchObject({
+    legacyIdentity: true,
+    title: 'Legacy',
+    markdown: '\n� valid character\r\n<Custom />\r\n',
+  });
+  await expect(
+    f.reader.noteVersion('personal/中文筆記.mdx', 'stable', invalid)
+  ).rejects.toThrow();
+});
+
 test('history follows committed Chinese renames, preserves subject as text and supports deleted paths', async () => {
   const f = await setup();
   const renamed = 'workspace/pages/personal/new title.mdx';

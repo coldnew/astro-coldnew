@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
 import path from 'node:path';
@@ -92,7 +93,18 @@ export function createWorkspaceGit({
                 stderr: Buffer.concat(errors).toString('utf8'),
               })
             );
-          else resolve(Buffer.concat(output).toString('utf8'));
+          else {
+            try {
+              const bytes = Buffer.concat(output);
+              resolve(
+                options.utf8Fatal
+                  ? new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+                  : bytes.toString('utf8')
+              );
+            } catch (error) {
+              reject(error);
+            }
+          }
         });
         child.stdin.on('error', () => {});
         child.stdin.end(options.input ?? '');
@@ -404,6 +416,65 @@ export function createWorkspaceGit({
     }
     return value;
   }
+  /** Read one proven historical note, never checkout or execute its content. */
+  async function noteVersion(relativePath, pageId, commitId) {
+    if (typeof pageId !== 'string' || !pageId)
+      throw problem('還原歷史需要目前筆記的穩定 ID。');
+    const value = await pagePath(relativePath, pageId);
+    if (typeof commitId !== 'string' || !/^[a-f0-9]{40,64}$/.test(commitId))
+      throw problem('無效的提交版本。');
+    const record = (await history(value)).commits.find(
+      (item) => item.id === commitId
+    );
+    if (!record || !/\.mdx?$/.test(record.path))
+      throw problem('此提交不在目前筆記的可還原歷史內。');
+    const ctx = await context();
+    const tree = await command(ctx.root, [
+      'ls-tree',
+      '-z',
+      commitId,
+      '--',
+      record.path,
+    ]);
+    const entry = /^(100644|100755) blob [a-f0-9]{40,64}\t([^\0]+)\0$/.exec(
+      tree
+    );
+    if (!entry || entry[2] !== record.path)
+      throw problem('此版本不是可還原的一般筆記檔案。');
+    const raw = await command(
+      ctx.root,
+      ['show', `${commitId}:${record.path}`],
+      false,
+      { utf8Fatal: true }
+    );
+    if (raw.includes('\0'))
+      throw problem('此歷史內容不是可安全還原的 UTF-8 筆記。');
+    const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(raw);
+    let metadata = {};
+    if (header) {
+      try {
+        metadata = matter.engines.yaml.parse(header[1]);
+      } catch {
+        throw problem(
+          '此版本的 YAML 無法安全讀取，未執行其他 frontmatter 語言。'
+        );
+      }
+      if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata))
+        throw problem('此版本的筆記屬性不是 YAML 物件。');
+    } else if (raw.startsWith('---')) {
+      throw problem('此版本沒有可安全辨識的 YAML 分界。');
+    }
+    if (metadata.id !== undefined && metadata.id !== pageId)
+      throw problem('歷史版本的筆記 ID 不同，未將其他筆記還原到目前筆記。');
+    return {
+      id: commitId,
+      path: record.path,
+      sourceHash: createHash('sha256').update(raw).digest('hex'),
+      title: typeof metadata.title === 'string' ? metadata.title : null,
+      markdown: header ? raw.slice(header[0].length) : raw,
+      legacyIdentity: metadata.id === undefined,
+    };
+  }
   const commits = createWorkspaceGitCommits({
     context,
     command,
@@ -412,7 +483,15 @@ export function createWorkspaceGit({
     ...commitHooks,
     workerGroup,
   });
-  const api = { status, diff, history, commitDiff, pagePath, ...commits };
+  const api = {
+    status,
+    diff,
+    history,
+    commitDiff,
+    pagePath,
+    noteVersion,
+    ...commits,
+  };
   if (!workerGroup && !Object.keys(commitHooks).length) {
     for (const action of Object.keys(api))
       api[action] = (...args) =>

@@ -11,6 +11,7 @@ const ACTIONS = new Set([
   'history',
   'commitDiff',
   'pagePath',
+  'noteVersion',
   'pendingCommits',
   'prepareCommit',
   'applyCommit',
