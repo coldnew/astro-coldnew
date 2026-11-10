@@ -12,8 +12,10 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
+import matter from 'gray-matter';
 import { atomicJson } from './atomic-json.mjs';
 import { ContentError } from './content-errors.mjs';
+import { gitProcessGroupActive } from './git-commit-worker.mjs';
 import { withWriterLock } from './writer-lock.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -98,7 +100,18 @@ export function createWorkspaceGitCommits({
   safePath,
   afterRef,
   beforeRef,
+  workerGroup,
 }) {
+  async function stopped(record) {
+    if (!record.workerGroup || record.workerGroup === workerGroup) return;
+    if (!Number.isSafeInteger(record.workerGroup) || record.workerGroup <= 1)
+      throw fail('Git 工作群組無法辨識，請人工核對。');
+    if (!(await gitProcessGroupActive(record.workerGroup))) return;
+    throw fail(
+      '先前的 Git 工作群組仍存在，未收尾或釋放鎖；請等待並重新讀取狀態。',
+      'WORKSPACE_GIT_COMMIT_BUSY'
+    );
+  }
   async function cleanLog(ctx, id) {
     const file = path.join(ctx.base, id, 'ref-transaction', 'logs', 'HEAD');
     try {
@@ -238,6 +251,16 @@ export function createWorkspaceGitCommits({
         'WORKSPACE_GIT_RECORD_INVALID'
       );
     await run(ctx, ['check-ref-format', record.ref]);
+    if (
+      record.state !== 'prepared' &&
+      (!OID.test(record.commit ?? '') ||
+        !HASH.test(record.messageHash ?? '') ||
+        !HASH.test(record.newIndexHash ?? ''))
+    )
+      throw fail(
+        'Git 提交紀錄缺少可核對的版本，已保留，未修改 Git。',
+        'WORKSPACE_GIT_RECORD_INVALID'
+      );
     if (record.commit && !OID.test(record.commit))
       throw fail('Git 提交紀錄損壞，請人工核對。');
     if (record.commit && verify) {
@@ -270,6 +293,80 @@ export function createWorkspaceGitCommits({
     await idle(ctx);
     const start = await tip(ctx),
       indexHash = byteHash(await optionalBytes(ctx.index));
+    // The editor renames files before Git staging. Pair only a proven same-ID
+    // deleted HEAD path; never pull an unrelated live file into the selection.
+    const selected = new Set(paths);
+    const pagesRoot = path.join(ctx.roots[0].directory, 'pages');
+    const prefix = path.relative(ctx.root, pagesRoot).split(path.sep).join('/');
+    const noteId = (raw) => {
+      const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(raw);
+      if (!header) return null;
+      try {
+        const id = matter.engines.yaml.parse(header[1])?.id;
+        return typeof id === 'string' ? id : null;
+      } catch {
+        return null;
+      }
+    };
+    if (
+      start.head &&
+      paths.some(
+        (value) => value.startsWith(`${prefix}/`) && /\.mdx?$/.test(value)
+      )
+    ) {
+      const index = await source(ctx, `${prefix}/.paths.json`);
+      if (index.data) {
+        const redirects = JSON.parse(index.data.toString('utf8'));
+        if (
+          redirects.version !== 1 ||
+          !redirects.redirects ||
+          typeof redirects.redirects !== 'object' ||
+          Array.isArray(redirects.redirects)
+        )
+          throw fail('筆記路徑索引無法驗證，請先核對來源。');
+        for (const value of paths.filter(
+          (value) => value.startsWith(`${prefix}/`) && /\.mdx?$/.test(value)
+        )) {
+          const captured = await source(ctx, value);
+          if (!captured.data) continue;
+          const id = noteId(captured.data.toString('utf8'));
+          if (!id) continue;
+          const relative = value.slice(prefix.length + 1);
+          for (const [old, entry] of Object.entries(redirects.redirects)) {
+            if (
+              !entry ||
+              entry.id !== id ||
+              entry.target !== relative ||
+              old === relative
+            )
+              continue;
+            const oldPath = `${prefix}/${old}`;
+            if (selected.has(oldPath)) continue;
+            const previous = await source(ctx, oldPath);
+            const tracked = await run(ctx, [
+              'ls-tree',
+              '-z',
+              start.head,
+              '--',
+              oldPath,
+            ]);
+            if (!tracked) continue;
+            const oldBody = await run(ctx, [
+              'show',
+              `${start.head}:${oldPath}`,
+            ]);
+            if (noteId(oldBody) !== id) continue;
+            if (previous.data !== null)
+              throw fail(
+                '改名的原路徑已有其他來源；請明確選取並核對兩個路徑，不猜測覆寫。'
+              );
+            selected.add(oldPath);
+          }
+        }
+      }
+    }
+    if (selected.size > 100)
+      throw fail('含改名來源的範圍超過 100 個檔案，請分批準備。');
     const id = randomUUID(),
       folder = path.join(ctx.base, id),
       candidate = path.join(folder, 'tree.index');
@@ -277,7 +374,7 @@ export function createWorkspaceGitCommits({
     await directory(folder);
     const files = [];
     let total = 0;
-    for (const value of paths.sort()) {
+    for (const value of [...selected].sort()) {
       const captured = await source(ctx, value);
       total += captured.data?.length ?? 0;
       if (total > MAX_TOTAL)
@@ -397,6 +494,11 @@ export function createWorkspaceGitCommits({
           );
         }
         await idle(ctx);
+        if (workerGroup) {
+          record.workerGroup = workerGroup;
+          record.workerPid = process.pid;
+          await atomicJson(path.join(ctx.base, `${id}.json`), record);
+        }
         if (
           JSON.stringify(await tip(ctx)) !==
             JSON.stringify({ ref: record.ref, head: record.head }) ||
@@ -601,6 +703,7 @@ export function createWorkspaceGitCommits({
           return { id, commit: record.commit, state: record.state };
         if (record.state !== 'applying')
           throw fail('這份準備尚未開始提交，沒有待恢復的寫入。');
+        await stopped(record);
         const current = await state(ctx, record);
         const headLockPath = path.join(ctx.gitDir, 'HEAD.lock');
         const headInfo = await lstat(headLockPath).catch((error) => {
@@ -702,6 +805,7 @@ export function createWorkspaceGitCommits({
         const record = await read(ctx, id, true);
         if (record.token !== token || record.state !== 'applying')
           throw fail('待核對要求已變更，未停止追蹤。');
+        await stopped(record);
         const current = await state(ctx, record);
         if (
           current.head !== expectedHead ||

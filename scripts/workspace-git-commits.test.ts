@@ -1,10 +1,19 @@
 import { execFile, spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { afterEach, expect, test } from 'vitest';
+import { createContentStore } from './content-store.mjs';
+import { gitProcessGroupActive } from './git-commit-worker.mjs';
 import { createWorkspaceGit } from './workspace-git.mjs';
 
 const execute = promisify(execFile);
@@ -15,7 +24,9 @@ afterEach(async () => {
   );
 });
 async function setup(initial = true, commitHooks = {}) {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'notes-git-commit-'));
+  const root = await realpath(
+    await mkdtemp(path.join(os.tmpdir(), 'notes-git-commit-'))
+  );
   roots.push(root);
   const workspace = path.join(root, 'workspace'),
     publications = path.join(root, 'publications');
@@ -188,6 +199,51 @@ test('selected rename pairs commit both paths and retain unrelated staging', asy
   expect(await f.git('show', 'HEAD:code.ts')).toBe('Original code');
 });
 
+test('an editor rename automatically reviews the same-ID deleted path without committing unrelated path metadata', async () => {
+  const f = await setup(false);
+  await rm(path.join(f.root, f.file));
+  await f.put(
+    'workspace/pages/.layout.json',
+    '{"version":1,"layout":"workspace-title"}'
+  );
+  const store = createContentStore(path.join(f.workspace, 'pages'));
+  await f.put('workspace/pages/.paths.json', '{"version":1,"redirects":{}}');
+  const before = await store.save({
+    frontmatter: { title: 'Old note', workspaceId: 'personal' },
+    markdown: '<Unknown value={items.map(x => x)} />',
+  });
+  await f.git('add', 'workspace/pages');
+  await f.git('commit', '-qm', 'Seed note');
+  const moved = await store.save({
+    path: before.path,
+    revision: before.revision,
+    frontmatter: { title: 'New note' },
+  });
+  const oldPath = `workspace/pages/${before.path}`,
+    nextPath = `workspace/pages/${moved.path}`;
+  const currentPaths = await readFile(
+    path.join(f.workspace, 'pages/.paths.json')
+  );
+  const originalPaths = await f.git('show', 'HEAD:workspace/pages/.paths.json');
+  const plan = await f.reader.prepareCommit([nextPath]);
+  expect(plan.files.map((file: { path: string }) => file.path)).toEqual(
+    [nextPath, oldPath].sort()
+  );
+  await f.reader.applyCommit({
+    id: plan.id,
+    token: plan.token,
+    message: 'Rename editor note',
+  });
+  expect(await f.git('ls-tree', '--name-only', 'HEAD', '--', oldPath)).toBe('');
+  expect(await f.git('show', `HEAD:${nextPath}`)).toContain(before.id);
+  expect(await f.git('show', 'HEAD:workspace/pages/.paths.json')).toBe(
+    originalPaths
+  );
+  expect(await readFile(path.join(f.workspace, 'pages/.paths.json'))).toEqual(
+    currentPaths
+  );
+});
+
 test('a ref switch interrupted before index acknowledgement is reconciled explicitly without another commit', async () => {
   const f = await setup(true, {
     afterRef: async () => {
@@ -253,6 +309,109 @@ test('a failure before ref switch can be cancelled without changing HEAD or inde
   ).toMatchObject({ state: 'cancelled' });
   expect(await f.git('rev-parse', 'HEAD')).toBe(head);
   expect(await readFile(path.join(f.root, '.git/index'))).toEqual(index);
+});
+
+test('recovery waits for an actual live work group, not just the API parent or a receipt', async () => {
+  const f = await setup(true, {
+    afterRef: async () => {
+      throw new Error('Interrupted');
+    },
+  });
+  await f.put(f.file, 'Group protected');
+  const plan = await f.reader.prepareCommit([f.file]);
+  await expect(
+    f.reader.applyCommit({
+      id: plan.id,
+      token: plan.token,
+      message: 'Group scope',
+    })
+  ).rejects.toThrow();
+  const worker = spawn(
+    'rtk',
+    ['proxy', process.execPath, '-e', 'setInterval(()=>{},1000)'],
+    { detached: true, stdio: 'ignore' }
+  );
+  worker.once('error', () => {});
+  if (!worker.pid) throw new Error('Worker did not start');
+  const group = worker.pid;
+  const exited = new Promise<void>((resolve) =>
+    worker.once('close', () => resolve())
+  );
+  const file = path.join(
+    f.root,
+    '.git/notes-workspace-operations',
+    `${plan.id}.json`
+  );
+  const record = JSON.parse(await readFile(file, 'utf8'));
+  record.workerGroup = group;
+  await writeFile(file, JSON.stringify(record));
+  const restarted = createWorkspaceGit({
+    workspace: f.workspace,
+    publications: f.publications,
+  });
+  const head = await f.git('rev-parse', 'HEAD'),
+    index = await readFile(path.join(f.root, '.git/index'));
+  try {
+    await expect(
+      restarted.recoverCommit({ id: plan.id, token: plan.token })
+    ).rejects.toMatchObject({ code: 'WORKSPACE_GIT_COMMIT_BUSY' });
+    expect(await f.git('rev-parse', 'HEAD')).toBe(head);
+    expect(await readFile(path.join(f.root, '.git/index'))).toEqual(index);
+  } finally {
+    process.kill(-group, 'SIGKILL');
+    await exited;
+  }
+  for (let i = 0; await gitProcessGroupActive(group); i++) {
+    if (i > 200) throw new Error('Work group still alive');
+    await delay(10);
+  }
+  await restarted.recoverCommit({ id: plan.id, token: plan.token });
+  expect((await f.git('rev-list', '--count', 'HEAD')).trim()).toBe('2');
+});
+
+test('a timed-out Git filter is killed with its entire isolated worker group before reporting termination', async () => {
+  const f = await setup();
+  const marker = path.join(f.root, 'filter-ready.json');
+  const script = path.join(f.root, 'hang-filter.cjs');
+  await writeFile(
+    script,
+    `require('node:fs').writeFileSync(${JSON.stringify(marker)},JSON.stringify({pid:process.pid}));process.on('SIGTERM',()=>{});setTimeout(()=>process.exit(0),6000);setInterval(()=>{},1000);`
+  );
+  const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+  await f.git(
+    'config',
+    'filter.hang.clean',
+    `rtk proxy ${quote(process.execPath)} ${quote(script)}`
+  );
+  await f.git('config', 'filter.hang.required', 'true');
+  await f.put('.gitattributes', 'workspace/pages/*.mdx filter=hang\n');
+  await f.put(f.file, 'Filter input');
+  const index = await readFile(path.join(f.root, '.git/index')),
+    head = await f.git('rev-parse', 'HEAD');
+  const reader = createWorkspaceGit({
+    workspace: f.workspace,
+    publications: f.publications,
+    gitTimeoutMs: 1500,
+  });
+  const start = Date.now();
+  await expect(reader.prepareCommit([f.file])).rejects.toThrow(/尚未確認/);
+  expect(Date.now() - start).toBeLessThan(5500);
+  const { pid } = JSON.parse(await readFile(marker, 'utf8'));
+  for (let i = 0; ; i++) {
+    try {
+      process.kill(pid, 0);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ESRCH') break;
+      throw error;
+    }
+    if (i > 200) throw new Error('Timed-out filter still alive');
+    await delay(10);
+  }
+  expect(await readFile(path.join(f.root, '.git/index'))).toEqual(index);
+  expect(await f.git('rev-parse', 'HEAD')).toBe(head);
+  expect(await readFile(path.join(f.root, f.file), 'utf8')).toBe(
+    'Filter input'
+  );
 });
 
 test('manual review after a later ref change only releases owned locks and never rewrites the external HEAD or index', async () => {

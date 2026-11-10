@@ -1680,3 +1680,9 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 明確套用先核對版本，再建立 commit。使用原 HEAD 的 compare-and-swap 更新分支，保留未選的 index entry；selected index 只更新為同一候選版本。Git 正常工作樹鎖與本次操作 OS 鎖協調；來源始終不覆寫。初期嘗試在單一 update-ref transaction 同時 symref-verify HEAD 與更新目前分支，實際 Git 2.54 會拒絕隱含重複 HEAD 更新，已改為鎖定原 HEAD、隔離 administrative HEAD 執行共同分支 CAS，並維持真正 HEAD reflog。
 - Git metadata 內保存 prepared／applying／committed／cancelled／reviewed 收據。HEAD 已切換、index 尚未確認的中斷可在重啟後明確收尾，不建立第二筆 commit；HEAD／index 已有其他操作則拒絕套用舊 index。人工停止追蹤核對目前版本後，只釋放本次擁有的鎖與保留 reviewed 紀錄，不改 HEAD／index／來源，不自動回滾。
 - 新增 11 個模型案例：精確 scope、保留其他 staged 工作、相同要求不重複提交、來源／index／HEAD 過期、unborn／二進位／刪除／改名、敏感路徑與 merge 拒絕、ref 切換前後失敗、真正 SIGKILL 後收尾與鎖釋放，以及外部 ref 變更後人工核對。完整 715 tests／130 files、Astro check 0 errors／0 warnings（18 hints）及 notes build 通過。GIT02 的介面與真實磁碟失敗／雙瀏覽器驗收仍在接續，暫不勾選整步。
+
+### GIT02B：未暫存改名與工作程序生命週期（2026-11-10）
+
+- 核對 `.paths.json`、新檔及 HEAD 舊檔的相同筆記 ID，將已消失的改名前路徑刪除明確列入確認；不暗中加入整份路徑索引或其他變更。
+- Git 工作移入獨立、持鎖且有時限的程序群組；Git／clean filter 超時停止整組，API 停止不能推論子程序已停止。收據記錄群組，收尾與人工停止追蹤先查作業系統實際程序狀態；仍活動或無法辨識時不釋放鎖。
+- 14 個提交核心案例加 7 個唯讀案例通過，包含實際掛起的 clean filter 被整組停止及舊 writer 存活時拒絕恢復。完整 718 tests／130 files、Astro check 0 errors／0 warnings（18 hints）及修改檔 Biome 通過。介面雙瀏覽器已通過隔離選檔／真實 refs EACCES／重啟演練，待儲存回歸收尾後另提交介面。

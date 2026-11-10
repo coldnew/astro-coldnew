@@ -1,9 +1,10 @@
-import { execFile } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { constants } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import matter from 'gray-matter';
 import { ContentError } from './content-errors.mjs';
+import { runGitCommitWorker } from './git-commit-worker.mjs';
 import { isWorkspaceSourcePath } from './workspace-backup.mjs';
 import { createWorkspaceGitCommits } from './workspace-git-commits.mjs';
 
@@ -21,6 +22,8 @@ export function createWorkspaceGit({
   workspace,
   publications,
   commitHooks = {},
+  workerGroup,
+  gitTimeoutMs = 10000,
 }) {
   async function command(cwd, args, allowMissing = false, options = {}) {
     const env = Object.fromEntries(
@@ -28,7 +31,7 @@ export function createWorkspaceGit({
     );
     try {
       const stdout = await new Promise((resolve, reject) => {
-        const child = execFile(
+        const child = spawn(
           'rtk',
           [
             'proxy',
@@ -47,17 +50,50 @@ export function createWorkspaceGit({
               GIT_TERMINAL_PROMPT: '0',
               ...options.env,
             },
-            timeout: 10000,
-            maxBuffer: LIMIT,
-            encoding: 'utf8',
-          },
-          (error, stdout, stderr) => {
-            if (error) {
-              error.stderr = stderr;
-              reject(error);
-            } else resolve(stdout);
+            detached: !workerGroup,
+            stdio: ['pipe', 'pipe', 'pipe'],
           }
         );
+        const output = [],
+          errors = [];
+        let outputSize = 0,
+          errorSize = 0,
+          failure;
+        const stop = (message) => {
+          failure = Object.assign(new Error(message), { killed: true });
+          try {
+            if (workerGroup || child.pid)
+              process.kill(-(workerGroup ?? child.pid), 'SIGKILL');
+          } catch {}
+        };
+        const timer = setTimeout(
+          () => stop('Git command timed out'),
+          gitTimeoutMs
+        );
+        child.stdout.on('data', (chunk) => {
+          outputSize += chunk.length;
+          if (outputSize > LIMIT) stop('Git output limit');
+          else output.push(chunk);
+        });
+        child.stderr.on('data', (chunk) => {
+          errorSize += chunk.length;
+          if (errorSize > LIMIT) stop('Git output limit');
+          else errors.push(chunk);
+        });
+        child.once('error', (error) => {
+          failure = error;
+        });
+        child.once('close', (code) => {
+          clearTimeout(timer);
+          if (failure || code !== 0)
+            reject(
+              Object.assign(failure ?? new Error('Git command failed'), {
+                code,
+                stderr: Buffer.concat(errors).toString('utf8'),
+              })
+            );
+          else resolve(Buffer.concat(output).toString('utf8'));
+        });
         child.stdin.on('error', () => {});
         child.stdin.end(options.input ?? '');
       });
@@ -374,6 +410,19 @@ export function createWorkspaceGit({
     eligible,
     safePath,
     ...commitHooks,
+    workerGroup,
   });
-  return { status, diff, history, commitDiff, pagePath, ...commits };
+  const api = { status, diff, history, commitDiff, pagePath, ...commits };
+  if (!workerGroup && !Object.keys(commitHooks).length) {
+    for (const action of Object.keys(api))
+      api[action] = (...args) =>
+        runGitCommitWorker({
+          workspace,
+          publications,
+          action,
+          args,
+          gitTimeoutMs,
+        });
+  }
+  return api;
 }
