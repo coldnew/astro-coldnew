@@ -247,7 +247,9 @@ export function createWorkspaceApi({
   });
   const workspaces = createWorkspaceRegistry(path.dirname(BLOG_DIR));
   // AI chats are private MDX files next to pages/, never part of the blog.
-  const chats = createChatStore(path.join(path.dirname(BLOG_DIR), 'chats'));
+  const chats = createChatStore(path.join(path.dirname(BLOG_DIR), 'chats'), {
+    withSource,
+  });
   const agent = createChatAgent({ complete: ai.complete, notes: store, chats });
   // Edits from Git, other editors or other tabs reach open windows over SSE.
   const watcher = createWorkspaceWatcher(path.dirname(BLOG_DIR), {
@@ -545,12 +547,16 @@ export function createWorkspaceApi({
         sendJson(
           res,
           200,
-          await finance.uploadReceipt(url, Buffer.concat(chunks))
+          await withSource(() =>
+            finance.uploadReceipt(url, Buffer.concat(chunks))
+          )
         );
         return;
       }
       if (url.pathname === '/api/cms/finance/receipt' && req.method === 'GET') {
-        const { bytes, type } = await finance.readReceipt(url);
+        const { bytes, type } = await withSource(() =>
+          finance.readReceipt(url)
+        );
         res.writeHead(200, {
           'Content-Type': type,
           'Cache-Control': 'private, max-age=31536000, immutable',
@@ -563,10 +569,11 @@ export function createWorkspaceApi({
         url.pathname === '/api/cms/finance/receipts/delete' &&
         req.method === 'POST'
       ) {
+        const payload = JSON.parse(await getRequestBody(req));
         sendJson(
           res,
           200,
-          await finance.removeReceipt(JSON.parse(await getRequestBody(req)))
+          await withSource(() => finance.removeReceipt(payload))
         );
         return;
       }
@@ -576,7 +583,11 @@ export function createWorkspaceApi({
           req.method === 'POST' ? JSON.parse(await getRequestBody(req)) : {};
         if (!['GET', 'POST'].includes(req.method))
           throw new ContentError('Method not allowed', 405);
-        sendJson(res, 200, await finance.handle(url, req.method, payload));
+        sendJson(
+          res,
+          200,
+          await withSource(() => finance.handle(url, req.method, payload))
+        );
         return;
       }
       if (
@@ -671,7 +682,7 @@ export function createWorkspaceApi({
       if (url.pathname === '/api/cms/workspaces' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
         sendJson(res, 201, {
-          workspace: await workspaces.create(payload.name),
+          workspace: await withSource(() => workspaces.create(payload.name)),
         });
         return;
       }
@@ -1661,7 +1672,9 @@ export function createWorkspaceApi({
     store,
     publications,
     workspaces,
-    finance,
+    finance: {
+      autoSync: (options = {}) => withSource(() => finance.autoSync(options)),
+    },
     closeEvents,
     close: () => {
       closeEvents();

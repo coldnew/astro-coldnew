@@ -485,6 +485,21 @@ test('HTTP note reads stay protected across a killed switch while Git control ro
       status: 409,
       data: { code: 'WORKSPACE_TRANSITION_PENDING' },
     });
+    expect(await get('finance?workspace=personal')).toMatchObject({
+      status: 409,
+      data: { code: 'WORKSPACE_TRANSITION_PENDING' },
+    });
+    await expect(api.finance.autoSync()).rejects.toMatchObject({
+      code: 'WORKSPACE_TRANSITION_PENDING',
+    });
+    const chat = await fetch(
+      `http://127.0.0.1:${address.port}/api/workspace/chats`,
+      { method: 'POST', body: JSON.stringify({ title: 'Blocked' }) }
+    );
+    expect(chat.status).toBe(409);
+    expect(await chat.json()).toMatchObject({
+      code: 'WORKSPACE_TRANSITION_PENDING',
+    });
     expect((await get('git/remote/plans')).status).toBe(200);
     await recoverWorkspaceTransition(
       f.root,

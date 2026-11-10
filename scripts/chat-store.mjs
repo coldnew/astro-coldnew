@@ -115,10 +115,13 @@ export function parseChat(raw) {
   };
 }
 
-export function createChatStore(root, { now = () => new Date() } = {}) {
+export function createChatStore(
+  root,
+  { now = () => new Date(), withSource = (operation) => operation() } = {}
+) {
   let queue = Promise.resolve();
   const serial = (fn) => {
-    const result = queue.then(fn);
+    const result = queue.then(() => withSource(fn));
     queue = result.catch(() => {});
     return result;
   };
@@ -203,6 +206,6 @@ export function createChatStore(root, { now = () => new Date() } = {}) {
         throw error;
       }
     });
-  const purge = (id) => rm(file(id), { force: true });
+  const purge = (id) => serial(() => rm(file(id), { force: true }));
   return { list, read, create, update, rename: rename_, remove, purge };
 }
