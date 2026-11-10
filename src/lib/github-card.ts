@@ -42,6 +42,7 @@ export type GitHubCardData = {
 export function githubAvatar(value: string) {
   if (/^\/blog\/(?:_github|_assets)\/[a-f0-9]{64}\.webp$/.test(value))
     return value;
+  if (!value.startsWith('/') || value.startsWith('//')) return undefined;
   try {
     const url = new URL(value, 'https://notes.invalid');
     if (

@@ -56,6 +56,7 @@ test('unsafe or remote avatars are omitted and local snapshot preview images rem
     'https://avatars.githubusercontent.com/u/1',
     '//evil.test/x',
     'javascript:alert(1)',
+    `https://notes.invalid/api/workspace/assets?path=_github%2F${hash}.webp`,
     '/api/workspace/assets?path=../secret',
   ])
     expect(githubAvatar(value)).toBeUndefined();
