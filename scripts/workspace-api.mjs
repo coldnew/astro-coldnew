@@ -1372,7 +1372,7 @@ export function createWorkspaceApi({
         req.method === 'POST'
       ) {
         const payload = JSON.parse(await getRequestBody(req));
-        sendJson(res, 200, await git.prepareRemote(payload.operation));
+        sendJson(res, 200, await git.prepareRemote(payload.operation, payload));
         return;
       }
       if (
@@ -1429,6 +1429,27 @@ export function createWorkspaceApi({
           await git.recoverRemotePush(JSON.parse(await getRequestBody(req)))
         );
         return;
+      }
+      if (
+        req.method === 'POST' &&
+        url.pathname.startsWith('/api/cms/git/remote/')
+      ) {
+        const action = url.pathname.slice('/api/cms/git/remote/'.length);
+        const handlers = new Map([
+          ['setup-preview', git.prepareRemoteSetup],
+          ['setup', git.applyRemoteSetup],
+          ['upstream-preview', git.prepareRemoteUpstream],
+          ['upstream', git.applyRemoteUpstream],
+          ['create-branch', git.applyRemoteCreateBranch],
+        ]);
+        const handler = handlers.get(action);
+        if (handler) {
+          const payload = JSON.parse(await getRequestBody(req));
+          if (!payload || typeof payload !== 'object' || Array.isArray(payload))
+            throw new ContentError('無效的 Git 設定要求。', 400);
+          sendJson(res, 200, await handler(payload));
+          return;
+        }
       }
       if (
         url.pathname === '/api/cms/git/remote/pull' &&

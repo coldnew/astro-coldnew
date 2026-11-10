@@ -923,10 +923,45 @@ test('HTTP preview, recovery listing, stale rejection and cancellation use isola
       data: { state: 'succeeded', result: { commit: next } },
     });
     expect((await f.git('rev-parse', 'HEAD')).trim()).toBe(next);
+    const registration = await request('setup-preview', {
+      name: 'first',
+      url: f.remote,
+    });
+    expect(registration.status).toBe(200);
+    expect((await f.git('remote')).split('\n')).not.toContain('first');
+    expect((await request('setup', registration.data)).data.configured).toBe(
+      true
+    );
+    const creation = await request('prepare', {
+      operation: 'create-branch',
+      remote: 'first',
+      branch: 'first-note',
+    });
+    expect(creation.status).toBe(200);
+    expect((await request('create-branch', creation.data)).data.state).toBe(
+      'succeeded'
+    );
+    const selection = { remote: 'first', branch: 'first-note' };
+    const selected = await request('prepare', {
+      operation: 'fetch',
+      selection,
+    });
+    expect(selected.status).toBe(200);
+    expect((await request('fetch', selected.data)).data.state).toBe(
+      'succeeded'
+    );
+    const upstream = await request('upstream-preview', selection);
+    expect(upstream.status).toBe(200);
+    expect((await request('upstream', upstream.data)).data.configured).toBe(
+      true
+    );
+    expect(
+      (await f.git('rev-parse', '--abbrev-ref', '@{upstream}')).trim()
+    ).toBe('first/first-note');
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
-});
+}, 25000);
 
 test('a second insteadOf rewrite cannot change the destination behind a frozen preview', async () => {
   const f = await setup();
