@@ -46,6 +46,7 @@ import { createTrashRecovery } from './trash-recovery.mjs';
 import { createTrashReview } from './trash-review.mjs';
 import { createTwitterService } from './twitter-service.mjs';
 import { findTitleMentions, linkMention } from './unlinked-mentions.mjs';
+import { createWorkspaceGit } from './workspace-git.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
 import { createWorkspaceRegistry } from './workspace-registry.mjs';
 import { createWorkspaceWatcher } from './workspace-watcher.mjs';
@@ -61,6 +62,10 @@ export function createWorkspaceApi({
   renderPreview,
 } = {}) {
   const BLOG_DIR = path.resolve(root);
+  const git = createWorkspaceGit({
+    workspace: path.dirname(BLOG_DIR),
+    publications: publicationsRoot,
+  });
   // Private checkpoints next to pages/, ignored by Git and the public build.
   const history = createNoteHistory(
     path.join(path.dirname(BLOG_DIR), 'history'),
@@ -1307,6 +1312,40 @@ export function createWorkspaceApi({
         return;
       }
 
+      if (url.pathname === '/api/cms/git/status' && req.method === 'GET') {
+        sendJson(res, 200, await git.status());
+        return;
+      }
+      if (url.pathname === '/api/cms/git/file' && req.method === 'GET') {
+        const value = url.searchParams.get('file');
+        sendJson(res, 200, {
+          ...(await git.diff(value)),
+          ...(await git.history(value)),
+        });
+        return;
+      }
+      if (url.pathname === '/api/cms/git/commit' && req.method === 'GET') {
+        sendJson(
+          res,
+          200,
+          await git.commitDiff(
+            url.searchParams.get('file'),
+            url.searchParams.get('id')
+          )
+        );
+        return;
+      }
+      if (url.pathname === '/api/cms/git/page' && req.method === 'GET') {
+        const value = await git.pagePath(
+          url.searchParams.get('path'),
+          url.searchParams.get('id')
+        );
+        sendJson(res, 200, {
+          ...(await git.diff(value)),
+          ...(await git.history(value)),
+        });
+        return;
+      }
       if (url.pathname === '/api/cms/link-renames' && req.method === 'GET') {
         const workspaceId = url.searchParams.get('workspace');
         await workspaces.require(workspaceId);

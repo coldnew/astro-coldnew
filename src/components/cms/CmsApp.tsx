@@ -85,6 +85,7 @@ import {
   nextFootnoteLabel,
 } from './FootnotePlugins';
 import { changedFrontmatter } from './frontmatter-changes';
+import { GitPanel } from './GitPanel';
 import { HistoryPanel } from './HistoryPanel';
 import { ImageBlock } from './ImageBlock';
 import { ImageGallery } from './ImageGallery';
@@ -1000,6 +1001,7 @@ export function CmsApp() {
     [markdown, form.aiSummary, form.aiSummarySource]
   );
   const [serverSettingsOpen, setServerSettingsOpen] = useState(false);
+  const [gitOpen, setGitOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [selectionColors, setSelectionColors] =
     useState<SelectionColorTarget | null>(null);
@@ -6448,6 +6450,16 @@ export function CmsApp() {
             type="button"
             className="cms-home-nav"
             onClick={() => {
+              setGitOpen(true);
+              setSidebarOpen(false);
+            }}
+          >
+            Git 版本與變更
+          </button>
+          <button
+            type="button"
+            className="cms-home-nav"
+            onClick={() => {
               setServerSettingsOpen(true);
               setSidebarOpen(false);
             }}
@@ -6752,6 +6764,14 @@ export function CmsApp() {
         )}
         {serverSettingsOpen && (
           <ServerSettings onClose={() => setServerSettingsOpen(false)} />
+        )}
+        {gitOpen && (
+          <GitPanel
+            pagePath={selectedPath || undefined}
+            pageId={selectedPost?.id}
+            unsaved={dirty || saving || conflict}
+            onClose={() => setGitOpen(false)}
+          />
         )}
         {historyOpen && selectedPath && (
           <HistoryPanel

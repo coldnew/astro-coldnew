@@ -79,6 +79,15 @@ function covered(value, directory = false) {
     );
   return false;
 }
+/** Shared source classification for the Git panel; this does not scan or write files. */
+export function isWorkspaceSourcePath(space, relativePath) {
+  if (!['workspace', 'publications'].includes(space)) return false;
+  try {
+    return covered(`${space}/${relativePath}`);
+  } catch {
+    return false;
+  }
+}
 async function optionalInfo(file) {
   try {
     return await lstat(file);

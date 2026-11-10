@@ -1649,8 +1649,19 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 
 ### SYS06 執行拆分（2026-11-10）
 
-- [ ] GIT01 唯讀來源狀態與每頁 Git 歷史／差異。範圍限工作區來源與同 repo 的公開快照，排除設定／金鑰／衍生 DB／程式碼；保留 staged 與工作樹區別，支援未追蹤／刪除／改名、中文路徑、尚無 commit 與非 Git 工作區，未知 MDX 只以文字呈現。操作須有界且不修改 Git index／來源；390px 與鍵盤可用。
+- [x] GIT01 唯讀來源狀態與每頁 Git 歷史／差異。範圍限工作區來源與同 repo 的公開快照，排除設定／金鑰／衍生 DB／程式碼；保留 staged 與工作樹區別，支援未追蹤／刪除／改名、中文路徑、尚無 commit 與非 Git 工作區，未知 MDX 只以文字呈現。操作須有界且不修改 Git index／來源；390px 與鍵盤可用。
 - [ ] GIT02 明確選定來源檔案提交，先展示精確範圍與差異，禁止夾帶其他 staged 工作；提交前再驗證版本及來源範圍。提交不等同發布／部署。
 - [ ] GIT03 從選定 commit 還原單篇，走目前 revision、檢查點、穩定 ID 與既有保存流程，保留未知 MDX；先保護未存草稿，不用 git checkout 覆蓋來源。衝突不自動解決。
 - [ ] GIT04 明確 push／pull 與遠端狀態。pull 前保護草稿與工作樹，禁止自動覆寫、reset 或合併衝突；顯示失敗／待確認及重讀入口。只用隔離 bare repo 驗證，不推送真人遠端。
 - SYS06／232 在四步及整合驗收完成前保持未勾選。GitNexus 工具目前未提供，已讀探索 skill，依原始碼、Git 命令與隔離 repo 驗證資料流。
+
+
+### GIT01：唯讀 Git 來源面板（2026-11-10）
+
+- 側欄新增「Git 版本與變更」，顯示來源變更、暫存區／工作樹差異、未追蹤文字與目前筆記最近 30 筆提交；點選提交讀取當次差異。沿完整備份同一來源分類，設定／金鑰／data／SQLite／暫存／程式碼不混入；公開快照只納入同 repo。非 Git／unborn、另 repo 或不可讀的公開目錄有明確狀態，不初始化或寫入 Git。
+- 讀取有 10 秒／512 KiB 上限，使用 argv、literal pathspec、GIT_OPTIONAL_LOCKS=0，停用 pager／fsmonitor／外部 diff／textconv／signature 顯示。路徑檢查拒絕越界、symlink／hardlink；未追蹤二進位不展示內容，文字使用有界讀取。Git 頁面核對 YAML ID，不走可能寫入的 store 復原流程，不評估 JavaScript frontmatter 或 MDX。
+- `--follow` 每筆保存歷史路徑，可讀中文改名前的提交；舊 src/content/blog 來源只接受已證明的目前筆記歷史鏈，不成為任意檔案入口。遇其他歷史範圍明示停止，既有允許歷史仍可讀。未提交的改名與穩定筆記 ID 不混稱 Git rename 已成立。新增 [workspace-git.md](./workspace-git.md) 記錄範圍、上限與階段。
+- 新增 7 個模型案例：來源分類、staged 與 worktree、index／status 不變、中文改名及刪除、舊提交差異與無關 commit 拒絕、unborn、非 Git／外 repo、越界／連結／二進位／過大內容、ID／JavaScript frontmatter、舊文章遷移與不相關歷史停止。完整 704 tests／129 files、Astro check 0 errors／0 warnings（18 hints）、notes build 與修改檔 Biome 通過。首輪抓到 macOS /var 與 /private/var 別名誤判及固定遮罩色值，已修正後重跑，不修改驗收來放過失敗。
+- 新增 verify:git 並接入 verify:notes。隔離 Chromium／Firefox 驗證來源排除、雙層差異、中文改名與舊提交、未知 MDX／HTML 只是文字、390px 深淺色、44px／Escape、讀取失敗與明確重新讀取；瀏覽器零寫入要求，index／HEAD／來源 bytes 完全不變。已檢視窄版深色截圖。GIT02–GIT04／SYS06／232 仍未完成；目前沒有提交／還原／push／pull 控制，不代替後續操作驗收，未修改真人內容或遠端。
+
+- GIT01 補充核對：status 的 Git pathspec 也直接限制在工作區／同 repo 快照根目錄，不先掃描無關程式碼再過濾。最後來源範圍調整後 7 個模型案例重跑；儲存狀態完整 Chromium／Firefox 回歸通過，沒有改變確認版本、草稿保留或明確重試。

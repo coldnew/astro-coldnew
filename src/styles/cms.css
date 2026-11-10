@@ -2724,3 +2724,21 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 
 .cms-link-recovery { width: min(900px, calc(100% - 32px)); margin: 16px auto; box-sizing: border-box; }
 .cms-link-recovery h2 { margin-block: 0 8px; font-size: 16px; }
+.cms-git-panel { width: min(1100px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 20px; box-sizing: border-box; border: 1px solid var(--cms-border); border-radius: 10px; background: var(--cms-bg); color: var(--cms-text); overflow: auto; }
+.cms-git-panel::backdrop { background: var(--cms-c-00000044); }
+.cms-git-panel header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.cms-git-panel h2 { margin: 0; font-size: 20px; }
+.cms-git-panel :is(h3, h4, p) { overflow-wrap: anywhere; }
+.cms-git-panel button { min-height: 44px; max-width: 100%; padding: 8px 10px; border: 1px solid var(--cms-border); border-radius: 5px; background: var(--cms-bg); color: inherit; font: inherit; cursor: pointer; overflow-wrap: anywhere; text-align: start; }
+.cms-git-panel button[aria-pressed=true] { background: var(--cms-hover); outline: 1px solid var(--cms-text-muted); }
+.cms-git-columns { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); gap: 20px; margin-top: 16px; }
+.cms-git-columns > * { min-width: 0; }
+.cms-git-panel ul { list-style: none; padding: 0; }
+.cms-git-panel li { margin-block: 6px; }
+.cms-git-panel li button { width: 100%; }
+.cms-git-panel small { display: block; font-size: 11px; color: var(--cms-text-muted); margin-top: 4px; }
+.cms-git-panel pre { max-height: 360px; max-width: 100%; padding: 12px; overflow: auto; background: var(--cms-hover); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+@media (max-width: 700px) {
+  .cms-git-panel { padding: 14px; }
+  .cms-git-columns { grid-template-columns: minmax(0, 1fr); }
+}

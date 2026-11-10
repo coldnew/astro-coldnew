@@ -1,0 +1,354 @@
+import { execFile } from 'node:child_process';
+import { constants } from 'node:fs';
+import { lstat, open, realpath } from 'node:fs/promises';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import matter from 'gray-matter';
+import { ContentError } from './content-errors.mjs';
+import { isWorkspaceSourcePath } from './workspace-backup.mjs';
+
+const execute = promisify(execFile);
+const LIMIT = 512 * 1024;
+const within = (root, file) =>
+  file === root || file.startsWith(`${root}${path.sep}`);
+const slash = (value) => value.split(path.sep).join('/');
+function problem(message) {
+  const error = new ContentError(message, 409);
+  error.code = 'WORKSPACE_GIT_UNAVAILABLE';
+  return error;
+}
+/** All commands are read-only, have explicit argv and disable optional index writes. */
+export function createWorkspaceGit({ workspace, publications }) {
+  async function command(cwd, args, allowMissing = false) {
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_'))
+    );
+    try {
+      const { stdout } = await execute(
+        'rtk',
+        [
+          'proxy',
+          'git',
+          '--no-pager',
+          '--literal-pathspecs',
+          '-c',
+          'core.fsmonitor=false',
+          ...args,
+        ],
+        {
+          cwd,
+          env: { ...env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' },
+          timeout: 10000,
+          maxBuffer: LIMIT,
+          encoding: 'utf8',
+        }
+      );
+      return stdout;
+    } catch (cause) {
+      if (allowMissing && cause.code === 1 && !cause.stderr?.trim())
+        return null;
+      // Do not expose config, remote URLs or arbitrary command stderr to the UI.
+      throw problem(
+        cause.killed || cause.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
+          ? 'Git 讀取超過時間或大小上限，請縮小範圍後重新讀取。'
+          : '無法讀取 Git 資料，請確認 Git 可用、工作區屬於可信任的 repository，再重新讀取。'
+      );
+    }
+  }
+  async function context() {
+    let local;
+    try {
+      local = await realpath(workspace);
+    } catch {
+      throw problem('工作區來源目錄不存在，未初始化 Git。');
+    }
+    let root;
+    try {
+      root = await realpath(
+        (await command(local, ['rev-parse', '--show-toplevel'])).trim()
+      );
+    } catch {
+      throw problem(
+        '此工作區尚未位於可讀取的 Git repository，未初始化或修改任何檔案。'
+      );
+    }
+    const roots = [{ space: 'workspace', directory: local }];
+    let publicationIncluded = false;
+    try {
+      const directory = await realpath(publications);
+      const publicationRepo = await realpath(
+        (await command(directory, ['rev-parse', '--show-toplevel'])).trim()
+      );
+      if (publicationRepo === root && within(root, directory)) {
+        roots.push({ space: 'publications', directory });
+        publicationIncluded = true;
+      }
+    } catch {
+      /* Separate or absent publication repository is not silently included. */
+    }
+    return { root, roots, publicationIncluded };
+  }
+  function eligible(ctx, value) {
+    if (
+      typeof value !== 'string' ||
+      !value ||
+      value.includes('\\') ||
+      value.split('/').some((part) => !part || part === '.' || part === '..') ||
+      [...value].some(
+        (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127
+      )
+    )
+      return false;
+    const file = path.resolve(ctx.root, value);
+    return (
+      within(ctx.root, file) &&
+      ctx.roots.some(
+        ({ space, directory }) =>
+          within(directory, file) &&
+          isWorkspaceSourcePath(space, slash(path.relative(directory, file)))
+      )
+    );
+  }
+  async function safePath(ctx, value) {
+    if (!eligible(ctx, value))
+      throw problem('此路徑不在允許的筆記來源範圍內。');
+    const file = path.resolve(ctx.root, value);
+    // Check each existing component. Never inspect a symlink target, including
+    // a source subdirectory redirected outside the configured workspace.
+    let current = ctx.root;
+    for (const part of value.split('/')) {
+      current = path.join(current, part);
+      try {
+        const info = await lstat(current);
+        if (
+          info.isSymbolicLink() ||
+          (current !== file && !info.isDirectory()) ||
+          (current === file && (!info.isFile() || info.nlink !== 1))
+        )
+          throw problem('Git 檢視只支援一般來源檔案，不讀取連結或特殊檔案。');
+      } catch (error) {
+        if (error.code === 'ENOENT') break;
+        throw error;
+      }
+    }
+    return file;
+  }
+  async function hasHead(ctx) {
+    return (
+      (await command(
+        ctx.root,
+        ['rev-parse', '--verify', '--quiet', 'HEAD'],
+        true
+      )) !== null
+    );
+  }
+  async function status() {
+    const ctx = await context();
+    const raw = await command(ctx.root, [
+      'status',
+      '--porcelain=v1',
+      '-z',
+      '--untracked-files=all',
+      '--',
+      ...ctx.roots.map(
+        ({ directory }) => slash(path.relative(ctx.root, directory)) || '.'
+      ),
+    ]);
+    const tokens = raw.split('\0'),
+      files = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i];
+      if (!token) continue;
+      const index = token[0],
+        worktree = token[1],
+        file = token.slice(3);
+      const original =
+        index === 'R' || index === 'C' || worktree === 'R' || worktree === 'C'
+          ? tokens[++i]
+          : undefined;
+      if (!eligible(ctx, file)) continue;
+      files.push({
+        path: file,
+        index,
+        worktree,
+        ...(original && eligible(ctx, original) ? { original } : {}),
+      });
+    }
+    const branch =
+      (
+        await command(
+          ctx.root,
+          ['symbolic-ref', '--quiet', '--short', 'HEAD'],
+          true
+        )
+      )?.trim() ?? '';
+    return {
+      branch,
+      hasHead: await hasHead(ctx),
+      publicationIncluded: ctx.publicationIncluded,
+      files,
+    };
+  }
+  async function diff(value) {
+    const ctx = await context();
+    const file = await safePath(ctx, value);
+    const base = [
+      'diff',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--no-color',
+      '--src-prefix=a/',
+      '--dst-prefix=b/',
+    ];
+    const staged = await command(ctx.root, [...base, '--cached', '--', value]);
+    const working = await command(ctx.root, [...base, '--', value]);
+    const tracked = Boolean(
+      (await command(ctx.root, ['ls-files', '-z', '--', value])).trim()
+    );
+    let untracked = null;
+    if (!tracked) {
+      try {
+        const info = await lstat(file);
+        if (info.size > LIMIT) throw problem('未追蹤來源超過文字預覽上限。');
+        const handle = await open(
+          file,
+          constants.O_RDONLY | constants.O_NOFOLLOW
+        );
+        let bytes;
+        try {
+          const actual = await handle.stat();
+          if (
+            !actual.isFile() ||
+            actual.nlink !== 1 ||
+            actual.ino !== info.ino ||
+            actual.dev !== info.dev
+          )
+            throw problem('來源已變更或不是獨立的一般檔案，請重新讀取。');
+          const chunks = [];
+          let size = 0;
+          for await (const chunk of handle.createReadStream({
+            autoClose: false,
+          })) {
+            size += chunk.length;
+            if (size > LIMIT) throw problem('未追蹤來源超過文字預覽上限。');
+            chunks.push(chunk);
+          }
+          bytes = Buffer.concat(chunks);
+        } finally {
+          await handle.close();
+        }
+        untracked = bytes.includes(0)
+          ? '（二進位附件，不顯示內容）'
+          : bytes.toString('utf8');
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+    }
+    return { path: value, staged, working, untracked };
+  }
+  async function history(value) {
+    const ctx = await context();
+    await safePath(ctx, value);
+    if (!(await hasHead(ctx))) return { path: value, commits: [] };
+    const raw = await command(ctx.root, [
+      'log',
+      '--no-show-signature',
+      '--follow',
+      '-n',
+      '30',
+      '-z',
+      '--name-only',
+      '--format=%H%x00%aI%x00%an%x00%s',
+      '--',
+      value,
+    ]);
+    const fields = raw.split('\0');
+    const commits = [];
+    let notice;
+    for (let i = 0; i + 3 < fields.length; ) {
+      const [id, date, author, subject] = fields.slice(i, i + 4);
+      if (!/^[a-f0-9]{40,64}$/.test(id))
+        throw problem('無法辨識 Git 歷史回應。');
+      i += 4;
+      const names = [];
+      while (i < fields.length && !/^[a-f0-9]{40,64}$/.test(fields[i])) {
+        const name = fields[i++].replace(/^\n/, '');
+        if (name) names.push(name);
+      }
+      const historicalPath = names.find(
+        (name) =>
+          eligible(ctx, name) ||
+          (name.startsWith('src/content/blog/') &&
+            isWorkspaceSourcePath(
+              'workspace',
+              `pages/${name.slice('src/content/blog/'.length)}`
+            ))
+      );
+      if (!historicalPath) {
+        notice =
+          '更早的歷史路徑不在允許的筆記來源範圍內，已停止讀取；未顯示不相關檔案內容。';
+        break;
+      }
+      commits.push({ id, date, author, subject, path: historicalPath });
+    }
+    return { path: value, commits, ...(notice ? { notice } : {}) };
+  }
+  async function commitDiff(value, id) {
+    if (typeof id !== 'string' || !/^[a-f0-9]{40,64}$/.test(id))
+      throw problem('無效的提交版本。');
+    // Only commits proven to belong to this file's bounded history are accepted.
+    const record = (await history(value)).commits.find(
+      (commit) => commit.id === id
+    );
+    if (!record) throw problem('此提交不在目前顯示的單篇歷史內，請重新讀取。');
+    const ctx = await context();
+    return {
+      id,
+      path: record.path,
+      diff: await command(ctx.root, [
+        'show',
+        '--no-show-signature',
+        '--format=',
+        '--no-ext-diff',
+        '--no-textconv',
+        '--no-color',
+        id,
+        '--',
+        record.path,
+      ]),
+    };
+  }
+  async function pagePath(relativePath, id) {
+    if (typeof relativePath !== 'string' || !relativePath)
+      throw problem('請指定目前筆記的來源路徑。');
+    const ctx = await context();
+    const pageRoot = path.join(ctx.roots[0].directory, 'pages');
+    const file = path.resolve(pageRoot, relativePath);
+    if (!within(pageRoot, file)) throw problem('無效的筆記路徑。');
+    const value = slash(path.relative(ctx.root, file));
+    const safe = await safePath(ctx, value);
+    if (id) {
+      const handle = await open(
+        safe,
+        constants.O_RDONLY | constants.O_NOFOLLOW
+      );
+      try {
+        const info = await handle.stat();
+        if (!info.isFile() || info.nlink !== 1 || info.size > LIMIT)
+          throw problem('筆記來源無法安全核對或超過讀取上限。');
+        const bytes = Buffer.alloc(Math.min(LIMIT + 1, info.size + 1));
+        const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
+        const raw = bytes.subarray(0, bytesRead).toString('utf8');
+        // Parse YAML explicitly. Never invoke gray-matter's JavaScript engine,
+        // evaluate MDX, or call the store's recovery-on-read path from Git.
+        const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(raw);
+        if (!header || matter.engines.yaml.parse(header[1])?.id !== id)
+          throw problem('筆記身分或路徑已變更，請重新讀取目前筆記。');
+      } finally {
+        await handle.close();
+      }
+    }
+    return value;
+  }
+  return { status, diff, history, commitDiff, pagePath };
+}
