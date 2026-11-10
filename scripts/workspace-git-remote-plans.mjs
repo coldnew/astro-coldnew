@@ -771,6 +771,74 @@ export function createWorkspaceGitRemotePlans({
       return { name: preview.name, url: preview.url, configured: true };
     });
   }
+  async function upstreamCandidate(ctx, { remote, branch }) {
+    if (
+      typeof remote !== 'string' ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(remote) ||
+      typeof branch !== 'string' ||
+      !branch ||
+      branch.length > 255
+    )
+      throw fail('請指定 Git 遠端與分支。');
+    const ref = (
+      await command(ctx.root, ['symbolic-ref', '--quiet', 'HEAD'], true)
+    )?.trim();
+    if (!ref?.startsWith('refs/heads/')) throw fail('請先切換到本機分支。');
+    const target = `refs/remotes/${remote}/${branch}`;
+    await command(ctx.root, ['check-ref-format', target]);
+    if (!(await command(ctx.root, ['remote'])).split('\n').includes(remote))
+      throw fail('指定的 Git 遠端不存在。');
+    const oid = (
+      await command(
+        ctx.root,
+        ['rev-parse', '--verify', '--quiet', `${target}^{commit}`],
+        true,
+        {
+          env: { GIT_NO_REPLACE_OBJECTS: '1', GIT_NO_LAZY_FETCH: '1' },
+        }
+      )
+    )?.trim();
+    if (!OID.test(oid ?? '')) throw fail('此分支尚無本機遠端記錄。');
+    const current = (
+      await command(ctx.root, [
+        'for-each-ref',
+        '--format=%(upstream)',
+        '--',
+        ref,
+      ])
+    ).trim();
+    const config = await command(ctx.root, ['config', '--null', '--list']);
+    const preview = {
+      root: ctx.root,
+      ref,
+      remote,
+      branch,
+      target,
+      oid,
+      current,
+    };
+    return { ...preview, token: hash(JSON.stringify([preview, config])) };
+  }
+  async function prepareRemoteUpstream(input) {
+    return upstreamCandidate(await session(), input);
+  }
+  async function applyRemoteUpstream(input) {
+    if (!HASH.test(input.token ?? '')) throw fail('無效的上游設定確認。');
+    const ctx = await session();
+    await directory(ctx);
+    return locked(ctx, async () => {
+      const preview = await upstreamCandidate(ctx, input);
+      if (preview.token !== input.token)
+        throw fail('上游或 Git 設定已變更，請重新預覽。');
+      await command(ctx.root, [
+        'branch',
+        `--set-upstream-to=${preview.target}`,
+        '--',
+        preview.ref.slice('refs/heads/'.length),
+      ]);
+      return { ...preview, configured: true };
+    });
+  }
   return {
     prepareRemote,
     checkRemotePlan,
@@ -780,6 +848,8 @@ export function createWorkspaceGitRemotePlans({
     recoverRemotePull,
     prepareRemoteSetup,
     applyRemoteSetup,
+    prepareRemoteUpstream,
+    applyRemoteUpstream,
     prepareRemoteCleanup,
     applyRemoteCleanup,
     ...fetch,

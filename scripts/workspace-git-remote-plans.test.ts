@@ -194,6 +194,31 @@ test('remote setup is a local confirmation and never contacts or overwrites a re
   );
 });
 
+test('upstream selection pins the local and remote tracking branches without contacting the remote', async () => {
+  const f = await setup();
+  await advanceRemote(f);
+  await f.git('fetch', 'fixture', 'other');
+  const input = { remote: 'fixture', branch: 'other' };
+  const head = await f.git('rev-parse', 'HEAD');
+  const preview = await f.api().prepareRemoteUpstream(input);
+  expect(preview.target).toBe('refs/remotes/fixture/other');
+  expect(preview.current).toBe(`refs/remotes/fixture/${f.branch}`);
+  await f.git('config', 'notes.fixture', 'changed');
+  await expect(f.api().applyRemoteUpstream(preview)).rejects.toThrow(/已變更/);
+  await rm(f.remote, { recursive: true });
+  const fresh = await f.api().prepareRemoteUpstream(input);
+  expect(await f.api().applyRemoteUpstream(fresh)).toMatchObject({
+    configured: true,
+  });
+  expect((await f.git('rev-parse', '--abbrev-ref', '@{upstream}')).trim()).toBe(
+    'fixture/other'
+  );
+  expect(await f.git('rev-parse', 'HEAD')).toBe(head);
+  await expect(
+    f.api().prepareRemoteUpstream({ ...input, branch: 'missing' })
+  ).rejects.toThrow(/尚無/);
+});
+
 test('journal capacity blocks new previews without blocking terminal cleanup', async () => {
   const f = await setup();
   const plan = await f.api().prepareRemote('fetch');
