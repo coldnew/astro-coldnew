@@ -328,10 +328,25 @@ export function createWorkspaceGitRemotePlans({
       ...captured,
     };
     const record = { plan, token: token(plan), state: 'prepared' };
-    if (Buffer.byteLength(JSON.stringify(record)) > 1000 * 1024)
+    const size = Buffer.byteLength(JSON.stringify(record, null, 2)) + 1;
+    if (size > 1000 * 1024)
       throw fail('完整預覽超過工作紀錄大小上限，未建立部分清單。');
-    await atomicJson(path.join(ctx.base, `${plan.id}.json`), record);
-    return view(record);
+    return locked(ctx, async () => {
+      const names = (await readdir(ctx.base)).filter(isRecordName);
+      // Leave space for the final receipts and the worker's 4 MiB response.
+      let total = size + (names.length + 1) * 512;
+      if (names.length >= 900)
+        throw fail('遠端工作紀錄已達上限，請先清理已結案的紀錄。');
+      for (const name of names) {
+        const stat = await lstat(path.join(ctx.base, name));
+        if (!stat.isFile()) throw fail('遠端工作紀錄無法核對。');
+        total += stat.size;
+        if (total > 3 * 1024 * 1024)
+          throw fail('遠端工作紀錄空間不足，請先清理已結案的紀錄。');
+      }
+      await atomicJson(path.join(ctx.base, `${plan.id}.json`), record);
+      return view(record);
+    });
   }
   async function checkRemotePlan({ id, token: expectedToken }) {
     if (!HASH.test(expectedToken ?? '')) throw fail('無效的遠端操作確認。');
@@ -377,6 +392,8 @@ export function createWorkspaceGitRemotePlans({
       }
     );
   }
+  const isRecordName = (name) =>
+    name.endsWith('.json') && UUID.test(name.slice(0, -5));
   async function allRecords(ctx) {
     let names;
     try {
@@ -394,9 +411,7 @@ export function createWorkspaceGitRemotePlans({
     }
     if (names.length > 1000) throw fail('遠端工作紀錄過多，請先核對。');
     const result = [];
-    for (const name of names.filter(
-      (name) => UUID.test(name.slice(0, -5)) && name.endsWith('.json')
-    )) {
+    for (const name of names.filter(isRecordName)) {
       const record = await read(ctx, name.slice(0, -5));
       result.push(record);
     }

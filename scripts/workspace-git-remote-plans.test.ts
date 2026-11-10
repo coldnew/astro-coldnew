@@ -163,6 +163,28 @@ test('cleanup removes only the selected terminal journal and matching evidence r
   ]);
 });
 
+test('journal capacity blocks new previews without blocking terminal cleanup', async () => {
+  const f = await setup();
+  const plan = await f.api().prepareRemote('fetch');
+  await f.api().cancelRemotePlan(plan);
+  const folder = path.join(f.root, '.git/notes-remote-operations');
+  const placeholder = path.join(
+    folder,
+    '00000000-0000-0000-0000-000000000000.json'
+  );
+  await writeFile(placeholder, Buffer.alloc(3 * 1024 * 1024));
+  await expect(f.api().prepareRemote('fetch')).rejects.toThrow(/空間不足/);
+  const cleanup = await f.api().prepareRemoteCleanup(plan);
+  expect(await f.api().applyRemoteCleanup(cleanup)).toEqual({
+    id: plan.id,
+    removed: true,
+  });
+  await rm(placeholder);
+  expect(await f.api().prepareRemote('fetch')).toMatchObject({
+    state: 'prepared',
+  });
+});
+
 test('terminal transport failure is persisted and cannot be silently retried', async () => {
   const f = await setup();
   const plan = await f.api().prepareRemote('fetch');
