@@ -27,7 +27,7 @@ const hash = (value) => createHash('sha256').update(value).digest('hex');
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const OID = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/;
 const HASH = /^[a-f0-9]{64}$/;
-const operations = new Set(['fetch', 'push', 'pull']);
+const operations = new Set(['fetch', 'push', 'pull', 'create-branch']);
 function fail(message, code = 'WORKSPACE_GIT_REMOTE_STALE') {
   const error = new ContentError(message, 409);
   error.code = code;
@@ -103,7 +103,7 @@ export function createWorkspaceGitRemotePlans({
     )
       throw fail('Git 遠端工作目錄不是獨立的一般目錄。');
   }
-  async function snapshot(ctx, operation) {
+  async function snapshot(ctx, operation, input) {
     const inspection =
       operation === 'pull'
         ? { env: { GIT_NO_REPLACE_OBJECTS: '1', GIT_NO_LAZY_FETCH: '1' } }
@@ -119,11 +119,26 @@ export function createWorkspaceGitRemotePlans({
       '--',
       ref,
     ]);
-    const [actualRef, head, upstream, remote, targetRef] = raw
+    let [actualRef, head, upstream, remote, targetRef] = raw
       .trimEnd()
       .split('\0');
     if (actualRef !== ref || !OID.test(head ?? ''))
       throw fail('目前分支尚無可同步的提交。');
+    if (operation === 'create-branch') {
+      remote = input?.remote;
+      const branch =
+        input?.branch ?? input?.targetRef?.slice('refs/heads/'.length);
+      if (
+        typeof remote !== 'string' ||
+        !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(remote) ||
+        typeof branch !== 'string' ||
+        !branch ||
+        branch.length > 255
+      )
+        throw fail('請明確指定建立分支的遠端與名稱。');
+      targetRef = `refs/heads/${branch}`;
+      upstream = `refs/remotes/${remote}/${branch}`;
+    }
     if (
       !upstream ||
       !remote ||
@@ -143,7 +158,7 @@ export function createWorkspaceGitRemotePlans({
       await command(ctx.root, [
         'remote',
         'get-url',
-        ...(operation === 'push' ? ['--push'] : []),
+        ...(['push', 'create-branch'].includes(operation) ? ['--push'] : []),
         '--all',
         '--',
         remote,
@@ -308,12 +323,12 @@ export function createWorkspaceGitRemotePlans({
       throw fail('遠端工作紀錄與預覽不符，未開始操作。');
     return record;
   }
-  async function prepareRemote(operation) {
+  async function prepareRemote(operation, input) {
     if (!operations.has(operation)) throw fail('不支援的 Git 遠端操作。');
     const ctx = await session();
-    const captured = await snapshot(ctx, operation);
+    const captured = await snapshot(ctx, operation, input);
     if (
-      JSON.stringify(await snapshot(ctx, operation)) !==
+      JSON.stringify(await snapshot(ctx, operation, input)) !==
       JSON.stringify(captured)
     )
       throw fail('Git 版本或設定在準備中變更，請重新準備。');
@@ -353,7 +368,7 @@ export function createWorkspaceGitRemotePlans({
     const ctx = await session();
     const record = await read(ctx, id, expectedToken);
     if (record.state !== 'prepared') throw fail('此遠端操作預覽已取消。');
-    const current = await snapshot(ctx, record.plan.operation);
+    const current = await snapshot(ctx, record.plan.operation, record.plan);
     for (const [key, value] of Object.entries(current))
       if (JSON.stringify(record.plan[key]) !== JSON.stringify(value))
         throw fail(
@@ -429,7 +444,9 @@ export function createWorkspaceGitRemotePlans({
       await command(ctx.root, [
         'remote',
         'get-url',
-        ...(plan.operation === 'push' ? ['--push'] : []),
+        ...(['push', 'create-branch'].includes(plan.operation)
+          ? ['--push']
+          : []),
         '--all',
         '--',
         plan.remote,

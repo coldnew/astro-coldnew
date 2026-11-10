@@ -25,6 +25,7 @@ const ACTIONS = new Set([
   'applyRemoteFetch',
   'recoverRemoteFetch',
   'applyRemotePush',
+  'applyRemoteCreateBranch',
   'applyRemotePull',
   'recoverRemotePull',
   'prepareRemoteSetup',

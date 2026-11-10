@@ -130,12 +130,12 @@ export function createWorkspaceGitRemotePush({
     await write(ctx, record);
     return view(record);
   }
-  async function applyRemotePush({ id, token }) {
+  async function applyPush({ id, token }, operation) {
     const ctx = await session();
     await directory(ctx);
     return locked(ctx, async () => {
       const record = await read(ctx, id, token);
-      if (record.plan.operation !== 'push')
+      if (record.plan.operation !== operation)
         throw fail('此確認不是推送，未開始操作。');
       if (record.state === 'succeeded') return view(record);
       if (record.state !== 'prepared')
@@ -146,7 +146,7 @@ export function createWorkspaceGitRemotePush({
       for (const previous of await allRecords(ctx))
         if (
           previous.state === 'applying' ||
-          (previous.plan.operation === 'push' &&
+          (['push', 'create-branch'].includes(previous.plan.operation) &&
             previous.state === 'needs-review')
         )
           throw fail(
@@ -164,13 +164,18 @@ export function createWorkspaceGitRemotePush({
       record.remoteBefore = remoteBefore;
       await write(ctx, record);
       if (
-        !remoteBefore ||
-        !(await ancestor(ctx, remoteBefore, record.plan.head))
+        operation === 'create-branch'
+          ? remoteBefore !== null
+          : !remoteBefore ||
+            !(await ancestor(ctx, remoteBefore, record.plan.head))
       ) {
         record.state = 'failed';
-        record.message = remoteBefore
-          ? '遠端版本不是本次提交的已知祖先；拒絕非快轉推送，請先取得並整理遠端版本。'
-          : '指定遠端分支不存在；本次不會猜測建立或重建分支。';
+        record.message =
+          operation === 'create-branch'
+            ? '指定遠端分支已存在，未建立或更新。'
+            : remoteBefore
+              ? '遠端版本不是本次提交的已知祖先；拒絕非快轉推送，請先取得並整理遠端版本。'
+              : '指定遠端分支不存在；本次不會猜測建立或重建分支。';
         await write(ctx, record);
         return view(record);
       }
@@ -204,7 +209,7 @@ export function createWorkspaceGitRemotePush({
             // CAS an already proven raw fast-forward. A deletion or update
             // after observation must not turn this into branch creation or
             // a different update. Never use an implicit lease or '+' refspec.
-            `--force-with-lease=${record.plan.targetRef}:${remoteBefore}`,
+            `--force-with-lease=${record.plan.targetRef}:${remoteBefore ?? ''}`,
             '--recurse-submodules=no',
             '--no-verify',
             '--',
@@ -226,7 +231,8 @@ export function createWorkspaceGitRemotePush({
     await directory(ctx);
     return locked(ctx, async () => {
       const record = await read(ctx, id, token);
-      if (record.plan.operation !== 'push') throw fail('此工作不是推送。');
+      if (!['push', 'create-branch'].includes(record.plan.operation))
+        throw fail('此工作不是推送。');
       if (
         ['succeeded', 'failed', 'cancelled', 'reviewed'].includes(record.state)
       )
@@ -262,7 +268,8 @@ export function createWorkspaceGitRemotePush({
     await directory(ctx);
     return locked(ctx, async () => {
       const record = await read(ctx, id, token);
-      if (record.plan.operation !== 'push') throw fail('此工作不是推送。');
+      if (!['push', 'create-branch'].includes(record.plan.operation))
+        throw fail('此工作不是推送。');
       if (record.state === 'reviewed') return view(record);
       if (record.state !== 'needs-review')
         throw fail('只有已停止且結果待確認的推送可以結束追蹤。');
@@ -283,5 +290,10 @@ export function createWorkspaceGitRemotePush({
       return view(record);
     });
   }
-  return { applyRemotePush, recoverRemotePush, reviewRemotePush };
+  return {
+    applyRemotePush: (input) => applyPush(input, 'push'),
+    applyRemoteCreateBranch: (input) => applyPush(input, 'create-branch'),
+    recoverRemotePush,
+    reviewRemotePush,
+  };
 }

@@ -1831,6 +1831,7 @@ GIT04c-push：fetch／push 共用 GitRemoteControls，推送預覽顯示固定�
 - [ ] GIT06 工作區 Git remote／上游設定與首次推送。驗收：明確選擇 repo／remote／分支，空遠端或新分支必須顯示「建立分支」的獨立預覽；既有分支被刪除不能自動猜測重建。秘密留在 Git credential 設施，不複製到 MDX／可索引設定；初始 repo／上游設定和真正傳送分開，隔離 bare repo 驗證，不替真人 repo 初始化或改 remote。
   - [x] 遠端登記 worker 提供本機設定預覽與確認，拒絕含憑證或重寫的 URL、已存在的遠端名稱及過期預覽。隔離 repo 驗證登記不連線、不改既有上游。
   - [x] 上游設定 worker 預覽目前本機分支、原上游及選取的 tracking ref，確認時拒絕過期設定。隔離測試在移除遠端後仍可完成本機設定。
+  - [x] 建立遠端分支有獨立預覽與確認，固定提交與分支，遠端須仍不存在才可建立。隔離 bare repo 驗證首次建立、重名與競態拒絕，以及一般推送不重建刪除分支。
 
 GIT04d1 共用程序檢查拆分：將完整 process group 觀測抽到 process-group.mjs，保留 git-commit-worker 原 gitProcessGroupActive 匯出與呼叫介面，供來源切換 worker 共用；新增 currentProcessGroup 以核對 descriptor 確實屬於目前程序。已依 refactoring skill 搜尋所有呼叫處；GitNexus 工具未提供，使用原始碼與真實群組測試驗證。既有 Git commit／fetch／push 的真實中斷測試及第一輪完整 783 tests／137 files 通過；來源切換／SSE 與最終驗收接續 GIT04d1，整體 pull 尚未實作。
 

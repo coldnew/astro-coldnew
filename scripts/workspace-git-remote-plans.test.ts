@@ -194,6 +194,58 @@ test('remote setup is a local confirmation and never contacts or overwrites a re
   );
 });
 
+test('explicit branch creation pushes the frozen commit and refuses existing branches', async () => {
+  const f = await setup();
+  const empty = path.join(f.root, 'first.git');
+  await f.git('init', '--bare', '-q', empty);
+  await f.git('remote', 'add', 'first', empty);
+  await f.git('branch', '--unset-upstream');
+  const input = { remote: 'first', branch: 'notes/first' };
+  const plan = await f.api().prepareRemote('create-branch', input);
+  expect(plan.targetRef).toBe('refs/heads/notes/first');
+  await expect(f.git('--git-dir', empty, 'show-ref')).rejects.toThrow();
+  await expect(f.api().applyRemotePush(plan)).rejects.toThrow(/不是推送/);
+  expect(await f.api().applyRemoteCreateBranch(plan)).toMatchObject({
+    state: 'succeeded',
+    result: { commit: plan.head },
+  });
+  expect(
+    (await f.git('--git-dir', empty, 'rev-parse', plan.targetRef)).trim()
+  ).toBe(plan.head);
+  const duplicate = await f.api().prepareRemote('create-branch', input);
+  expect(await f.api().applyRemoteCreateBranch(duplicate)).toMatchObject({
+    state: 'failed',
+    message: expect.stringContaining('已存在'),
+  });
+  await expect(
+    f.git('config', '--get', `branch.${f.branch}.remote`)
+  ).rejects.toThrow();
+});
+
+test('branch creation cannot overwrite a branch created after remote observation', async () => {
+  const f = await setup();
+  const old = (await f.git('rev-parse', 'HEAD')).trim();
+  await f.git('commit', '--allow-empty', '-qm', 'Local next');
+  const target = 'refs/heads/new-notes';
+  const git = createWorkspaceGit({
+    workspace: f.workspace,
+    publications: path.join(f.root, 'publications'),
+    remoteHooks: {
+      beforePush: () => f.git('--git-dir', f.remote, 'update-ref', target, old),
+    },
+  });
+  const plan = await git.prepareRemote('create-branch', {
+    remote: 'fixture',
+    branch: 'new-notes',
+  });
+  expect(await git.applyRemoteCreateBranch(plan)).toMatchObject({
+    state: 'failed',
+  });
+  expect((await f.git('--git-dir', f.remote, 'rev-parse', target)).trim()).toBe(
+    old
+  );
+});
+
 test('upstream selection pins the local and remote tracking branches without contacting the remote', async () => {
   const f = await setup();
   await advanceRemote(f);
