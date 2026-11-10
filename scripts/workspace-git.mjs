@@ -8,6 +8,7 @@ import { ContentError } from './content-errors.mjs';
 import { runGitCommitWorker } from './git-commit-worker.mjs';
 import { isWorkspaceSourcePath } from './workspace-backup.mjs';
 import { createWorkspaceGitCommits } from './workspace-git-commits.mjs';
+import { createWorkspaceGitRemoteStatus } from './workspace-git-remote.mjs';
 
 const LIMIT = 512 * 1024;
 const within = (root, file) =>
@@ -208,6 +209,7 @@ export function createWorkspaceGit({
       )) !== null
     );
   }
+  const remoteStatus = createWorkspaceGitRemoteStatus({ command });
   async function status() {
     const ctx = await context();
     const raw = await command(ctx.root, [
@@ -253,6 +255,7 @@ export function createWorkspaceGit({
       hasHead: await hasHead(ctx),
       publicationIncluded: ctx.publicationIncluded,
       files,
+      remote: await remoteStatus(ctx),
     };
   }
   async function diff(value) {

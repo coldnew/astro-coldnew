@@ -224,6 +224,103 @@ test('unborn repositories report untracked text and no history without creating 
   expect((await f.reader.diff(f.file)).untracked).toContain('<Unknown');
 });
 
+test('remote status distinguishes unborn, detached, unconfigured and missing upstream without revealing URLs', async () => {
+  const f = await setup(false);
+  expect((await f.reader.status()).remote).toMatchObject({
+    state: 'unborn',
+    ahead: null,
+    behind: null,
+  });
+  await f.git('add', '.');
+  await f.git('commit', '-qm', 'First');
+  expect((await f.reader.status()).remote.state).toBe('unconfigured');
+  const branch = (await f.git('branch', '--show-current')).trim();
+  await f.git(
+    'remote',
+    'add',
+    'origin',
+    'https://secret:credential@example.invalid/private.git'
+  );
+  await f.git('config', `branch.${branch}.remote`, 'origin');
+  await f.git('config', `branch.${branch}.merge`, 'refs/heads/main');
+  const status = await f.reader.status();
+  expect(status.remote).toMatchObject({
+    state: 'missing',
+    remote: 'origin',
+    ahead: null,
+    behind: null,
+    observation: 'local-tracking',
+    scope: 'repository',
+  });
+  expect(JSON.stringify(status)).not.toMatch(
+    /secret|credential|example.invalid/
+  );
+  await f.git('checkout', '--detach', '-q');
+  expect((await f.reader.status()).remote.state).toBe('detached');
+});
+
+test('remote counts cover all repository commits, remain local observations, and never fetch or write', async () => {
+  const f = await setup();
+  const remote = await mkdtemp(path.join(os.tmpdir(), 'workspace-git-bare-'));
+  roots.push(remote);
+  await f.git('init', '--bare', '-q', remote);
+  await f.git('remote', 'add', 'origin', remote);
+  const branch = (await f.git('branch', '--show-current')).trim();
+  await f.git('push', '-u', 'origin', branch);
+  expect((await f.reader.status()).remote).toMatchObject({
+    state: 'current',
+    ahead: 0,
+    behind: 0,
+    remote: 'origin',
+  });
+  const shared = (await f.git('rev-parse', 'HEAD')).trim();
+  // A commit outside note roots must still count: push transfers repository history.
+  await f.put('code.ts', 'local code commit');
+  await f.git('add', 'code.ts');
+  await f.git('commit', '-qm', 'Local code');
+  expect((await f.reader.status()).remote).toMatchObject({
+    state: 'ahead',
+    ahead: 1,
+    behind: 0,
+  });
+  const peer = await mkdtemp(path.join(os.tmpdir(), 'workspace-git-peer-'));
+  roots.push(peer);
+  const peerGit = async (...args: string[]) =>
+    (await execute('rtk', ['proxy', 'git', ...args], { cwd: peer })).stdout;
+  await peerGit('clone', '-q', '--branch', branch, remote, '.');
+  await peerGit('config', 'user.name', 'Peer');
+  await peerGit('config', 'user.email', 'peer@example.invalid');
+  await writeFile(path.join(peer, 'remote.mdx'), 'Remote only');
+  await peerGit('add', '.');
+  await peerGit('commit', '-qm', 'Remote note');
+  await peerGit('push', 'origin', branch);
+  // Opening status cannot discover an unfetched remote change.
+  expect((await f.reader.status()).remote.state).toBe('ahead');
+  await f.git('fetch', 'origin');
+  const index = await readFile(path.join(f.root, '.git/index'));
+  const refs = await f.git('show-ref');
+  const config = await readFile(path.join(f.root, '.git/config'));
+  const fetchHead = await readFile(path.join(f.root, '.git/FETCH_HEAD'));
+  expect((await f.reader.status()).remote).toMatchObject({
+    state: 'diverged',
+    ahead: 1,
+    behind: 1,
+  });
+  expect(await f.git('show-ref')).toBe(refs);
+  expect(await readFile(path.join(f.root, '.git/index'))).toEqual(index);
+  expect(await readFile(path.join(f.root, '.git/config'))).toEqual(config);
+  expect(await readFile(path.join(f.root, '.git/FETCH_HEAD'))).toEqual(
+    fetchHead
+  );
+  // Move only this synthetic branch back to its common ancestor.
+  await f.git('update-ref', `refs/heads/${branch}`, shared);
+  expect((await f.reader.status()).remote).toMatchObject({
+    state: 'behind',
+    ahead: 0,
+    behind: 1,
+  });
+});
+
 test('legacy article history stays readable after source migration, while unrelated older paths are bounded', async () => {
   const f = await setup();
   await f.put('src/content/blog/old.mdx', 'Legacy article body');
