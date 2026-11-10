@@ -275,6 +275,23 @@ try {
       writes.filter((url) => url.endsWith('/remote/pull')).length,
       0
     );
+    await resultRecord.getByRole('button', { name: '預覽清理紀錄' }).click();
+    const cleanup = resultRecord.getByRole('region', { name: '清理預覽' });
+    await cleanup.getByText(/refs\/notes-remote\//).waitFor();
+    assert.equal(
+      writes.filter((url) => url.endsWith('/remote/cleanup')).length,
+      0
+    );
+    await cleanup.getByRole('button', { name: '取消清理' }).click();
+    await cleanup.waitFor({ state: 'hidden' });
+    await resultRecord.getByRole('button', { name: '預覽清理紀錄' }).click();
+    await cleanup.getByRole('button', { name: '確認清理這筆紀錄' }).click();
+    await resultRecord.waitFor({ state: 'hidden' });
+    assert.equal(
+      writes.filter((url) => url.endsWith('/remote/cleanup')).length,
+      1
+    );
+    assert.equal((await git('rev-parse', tracking)).trim(), next);
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' });
     assert.deepEqual(errors, []);

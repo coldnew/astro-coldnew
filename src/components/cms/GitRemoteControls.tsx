@@ -29,6 +29,12 @@ type Plan = {
   };
   result?: { commit: string; trackingApplied: boolean };
 };
+type Cleanup = {
+  id: string;
+  token: string;
+  evidence: { ref: string; oid: string } | null;
+};
+const removable = ['succeeded', 'failed', 'cancelled', 'reviewed'];
 async function request<T>(route: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api/workspace/git/remote/${route}`, {
     cache: 'no-store',
@@ -104,12 +110,14 @@ export function GitRemoteControls({
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [refresh, setRefresh] = useState(0);
+  const [cleanup, setCleanup] = useState<Cleanup>();
   useEffect(() => {
     void refresh;
     let active = true;
     setPlans(undefined);
+    setCleanup(undefined);
     setError('');
-    request<{ plans: Plan[] }>('plans')
+    request<{ plans: Plan[] }>('plans?includeCancelled=1')
       .then((value) => {
         if (active)
           setPlans(value.plans.filter((plan) => plan.operation === operation));
@@ -164,6 +172,31 @@ export function GitRemoteControls({
     } catch (reason) {
       setError(
         `${reason instanceof Error ? reason.message : '工作結果尚待核對。'} 請重讀遠端工作紀錄；不會自動重送。`
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  const cleanRecord = async (id: string, preview?: Cleanup) => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      if (!preview) {
+        setCleanup(await request<Cleanup>('cleanup-preview', { id }));
+      } else {
+        await request('cleanup', { id, token: preview.token });
+        setPlans((current) => current?.filter((plan) => plan.id !== id));
+        setCleanup(undefined);
+        setMessage('已清理這筆遠端工作紀錄。');
+      }
+    } catch (reason) {
+      setCleanup(undefined);
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : '無法確認清理結果，請重讀工作紀錄。'
       );
     } finally {
       setBusy(false);
@@ -226,7 +259,9 @@ export function GitRemoteControls({
                   ? '已結束追蹤（結果未確認）'
                   : plan.state === 'failed'
                     ? text.failed
-                    : '遠端工作待核對'}
+                    : plan.state === 'cancelled'
+                      ? '已取消預覽'
+                      : '遠端工作待核對'}
           </h4>
           <p>
             位置：<code>{plan.target}</code>
@@ -313,6 +348,15 @@ export function GitRemoteControls({
                 {text.recover}
               </button>
             )}
+            {removable.includes(plan.state) && cleanup?.id !== plan.id && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void cleanRecord(plan.id)}
+              >
+                預覽清理紀錄
+              </button>
+            )}
             {operation === 'push' && plan.state === 'needs-review' && (
               <button
                 type="button"
@@ -323,6 +367,35 @@ export function GitRemoteControls({
               </button>
             )}
           </div>
+          {cleanup?.id === plan.id && (
+            <section aria-label="清理預覽">
+              <p>
+                將移除工作紀錄 <code>{plan.id}</code>。
+              </p>
+              {cleanup.evidence && (
+                <p>
+                  證據 ref：<code>{cleanup.evidence.ref}</code> ·{' '}
+                  <code>{cleanup.evidence.oid}</code>
+                </p>
+              )}
+              <div className="cms-git-fetch-actions">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void cleanRecord(plan.id, cleanup)}
+                >
+                  確認清理這筆紀錄
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setCleanup(undefined)}
+                >
+                  取消清理
+                </button>
+              </div>
+            </section>
+          )}
         </section>
       ))}
     </section>

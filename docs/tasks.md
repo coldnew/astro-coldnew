@@ -1811,6 +1811,7 @@ GIT04c-fetch：Git 面板加入「預覽取得遠端記錄」→ 顯示實際位
 
 - [ ] GIT05 遠端工作紀錄與獨立證據 ref 的明確清理。驗收：只清理已核對終態、指定 UUID 的自有紀錄與 refs/notes-remote/ 證據；預覽清單後才刪除，不碰私人來源、使用者 branch／tag／tracking ref；applying／needs-review／仍存活群組的證據必須保留。避免紀錄累積達讀取上限。
   - [x] Worker 支援指定 UUID 清理預覽與憑證。只刪除已核對終態紀錄及與 fetch 結果相符的自有證據 ref。隔離 repo 驗證過期憑證、待核對工作與不符證據皆拒絕，分支與 tracking ref 保留。
+  - [x] HTTP 與 Git 面板接入清理預覽、確認及取消，可清理已取消紀錄。Chromium／Firefox 驗證未確認時不刪除，確認只清理指定工作，保留 tracking ref。
 
 Git 還原最終 Chromium／Firefox 回歸通過。Firefox 捲動後的 44px bounding box 實測可能為 43.999999px，fetch／restore verifier 同時核對 computed min-height ≥44px 與 bounding box（僅容許 0.001px 浮點誤差）；未改產品控制高度或放寬可見尺寸要求。
 

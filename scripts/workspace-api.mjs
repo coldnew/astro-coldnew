@@ -1360,7 +1360,11 @@ export function createWorkspaceApi({
         url.pathname === '/api/cms/git/remote/plans' &&
         req.method === 'GET'
       ) {
-        sendJson(res, 200, { plans: await git.remotePlans() });
+        sendJson(res, 200, {
+          plans: await git.remotePlans({
+            includeCancelled: url.searchParams.get('includeCancelled') === '1',
+          }),
+        });
         return;
       }
       if (
@@ -1456,6 +1460,23 @@ export function createWorkspaceApi({
           res,
           200,
           await git.reviewRemotePush(JSON.parse(await getRequestBody(req)))
+        );
+        return;
+      }
+      if (
+        req.method === 'POST' &&
+        [
+          '/api/cms/git/remote/cleanup-preview',
+          '/api/cms/git/remote/cleanup',
+        ].includes(url.pathname)
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(
+          res,
+          200,
+          await (url.pathname.endsWith('/cleanup-preview')
+            ? git.prepareRemoteCleanup(payload)
+            : git.applyRemoteCleanup(payload))
         );
         return;
       }

@@ -402,10 +402,10 @@ export function createWorkspaceGitRemotePlans({
     }
     return result;
   }
-  async function remotePlans() {
+  async function remotePlans({ includeCancelled = false } = {}) {
     const ctx = await session();
     return (await allRecords(ctx))
-      .filter((record) => record.state !== 'cancelled')
+      .filter((record) => includeCancelled || record.state !== 'cancelled')
       .map(view)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
