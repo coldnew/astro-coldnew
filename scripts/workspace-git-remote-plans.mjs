@@ -1,6 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { lstat, mkdir, open, readdir, realpath } from 'node:fs/promises';
+import {
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  realpath,
+  unlink,
+} from 'node:fs/promises';
 import path from 'node:path';
 import { atomicJson } from './atomic-json.mjs';
 import { ContentError } from './content-errors.mjs';
@@ -628,6 +635,64 @@ export function createWorkspaceGitRemotePlans({
       return view(record);
     });
   }
+  async function cleanupCandidate(ctx, id) {
+    const record = await read(ctx, id);
+    if (
+      !['succeeded', 'failed', 'cancelled', 'reviewed'].includes(
+        record.state
+      ) ||
+      (record.workerGroup && (await processGroupActive(record.workerGroup)))
+    )
+      throw fail('遠端工作仍在執行或待核對，不能清理。');
+    const ref = `refs/notes-remote/${id}`;
+    if (await command(ctx.root, ['symbolic-ref', '--quiet', ref], true))
+      throw fail('證據 ref 指向其他 ref，不能清理。');
+    const oid = (
+      await command(ctx.root, ['rev-parse', '--verify', '--quiet', ref], true, {
+        env: { GIT_NO_REPLACE_OBJECTS: '1', GIT_NO_LAZY_FETCH: '1' },
+      })
+    )?.trim();
+    if (
+      oid &&
+      (record.plan.operation !== 'fetch' || oid !== record.result?.commit)
+    )
+      throw fail('證據 ref 與工作紀錄不符，不能清理。');
+    const preview = {
+      id,
+      state: record.state,
+      operation: record.plan.operation,
+      evidence: oid ? { ref, oid } : null,
+    };
+    return { ...preview, token: hash(JSON.stringify([record, preview])) };
+  }
+  async function prepareRemoteCleanup({ id }) {
+    const ctx = await session();
+    await directory(ctx);
+    return locked(ctx, () => cleanupCandidate(ctx, id));
+  }
+  async function applyRemoteCleanup({ id, token: expectedToken }) {
+    const ctx = await session();
+    await directory(ctx);
+    return locked(ctx, async () => {
+      const preview = await cleanupCandidate(ctx, id);
+      if (preview.token !== expectedToken)
+        throw fail('清理預覽已變更，請重新核對。');
+      if (preview.evidence) {
+        const { ref, oid } = preview.evidence;
+        await command(ctx.root, [
+          '-c',
+          'core.hooksPath=/dev/null',
+          'update-ref',
+          '--no-deref',
+          '-d',
+          ref,
+          oid,
+        ]);
+      }
+      await unlink(path.join(ctx.base, `${id}.json`));
+      return { id, removed: true };
+    });
+  }
   return {
     prepareRemote,
     checkRemotePlan,
@@ -635,6 +700,8 @@ export function createWorkspaceGitRemotePlans({
     remotePlans,
     applyRemotePull,
     recoverRemotePull,
+    prepareRemoteCleanup,
+    applyRemoteCleanup,
     ...fetch,
     ...push,
   };

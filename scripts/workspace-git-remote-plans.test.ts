@@ -129,6 +129,40 @@ test('explicit fetch isolates one branch, overrides tag/prune/refmap config and 
   expect((await f.api().recoverRemoteFetch(plan)).state).toBe('succeeded');
 });
 
+test('cleanup removes only the selected terminal journal and matching evidence ref', async () => {
+  const f = await setup();
+  const next = await advanceRemote(f);
+  const plan = await f.api().prepareRemote('fetch');
+  await expect(f.api().prepareRemoteCleanup(plan)).rejects.toThrow(/待核對/);
+  await f.api().applyRemoteFetch(plan);
+  const evidence = `refs/notes-remote/${plan.id}`;
+  const preview = await f.api().prepareRemoteCleanup(plan);
+  expect(preview).toMatchObject({
+    state: 'succeeded',
+    evidence: { ref: evidence, oid: next },
+  });
+  const head = (await f.git('rev-parse', 'HEAD')).trim();
+  await f.git('update-ref', evidence, head);
+  await expect(f.api().applyRemoteCleanup(preview)).rejects.toThrow(/證據 ref/);
+  await f.git('update-ref', evidence, next);
+  const keep = await f.api().prepareRemote('push');
+  await expect(
+    f.api().applyRemoteCleanup({ ...preview, token: '0'.repeat(64) })
+  ).rejects.toThrow(/預覽已變更/);
+  expect(await f.api().applyRemoteCleanup(preview)).toEqual({
+    id: plan.id,
+    removed: true,
+  });
+  await expect(f.git('show-ref', '--verify', evidence)).rejects.toThrow();
+  expect(
+    (await f.git('rev-parse', `refs/remotes/fixture/${f.branch}`)).trim()
+  ).toBe(next);
+  expect((await f.git('rev-parse', 'HEAD')).trim()).toBe(head);
+  expect((await f.api().remotePlans()).map((record) => record.id)).toEqual([
+    keep.id,
+  ]);
+});
+
 test('terminal transport failure is persisted and cannot be silently retried', async () => {
   const f = await setup();
   const plan = await f.api().prepareRemote('fetch');
