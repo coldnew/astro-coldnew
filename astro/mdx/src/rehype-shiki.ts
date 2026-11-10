@@ -93,12 +93,6 @@ export function rehypeShiki(options: RehypeShikiOptions = {}) {
             meta += ` ${legacyTree.meta}`;
             lang = 'tree';
           }
-          const grammar = customGrammar(lang);
-          if (grammar) await getSingletonHighlighter({ langs: [grammar] });
-          if (lang === 'newlisp')
-            await getSingletonHighlighter({
-              langs: [newlispGrammar(lispGrammars[0])],
-            });
           const shikiOptions = {
             themes: options.themes ?? {
               light: 'github-light',
@@ -109,22 +103,26 @@ export function rehypeShiki(options: RehypeShikiOptions = {}) {
           };
           let highlighted: Root;
 
+          const title = getTitle(meta);
           try {
+            const grammar = customGrammar(lang);
+            if (grammar) await getSingletonHighlighter({ langs: [grammar] });
+            if (lang === 'newlisp')
+              await getSingletonHighlighter({
+                langs: [newlispGrammar(lispGrammars[0])],
+              });
             highlighted = await codeToHast(source, {
               ...shikiOptions,
               lang: ['tree', 'eix'].includes(lang) ? 'text' : lang,
               includeExplanation: 'scopeName',
               transformers: [codeTransformer(lang, meta)],
             });
-          } catch (error) {
-            if (error instanceof Error && error.message.includes('Language')) {
-              highlighted = await codeToHast(source, {
-                ...shikiOptions,
-                lang: 'text',
-              });
-            } else {
-              throw error;
-            }
+          } catch {
+            // The original HAST remains escaped, copyable and complete.
+            // Without scope data, semantic decorations could color strings
+            // and comments as if they were source code.
+            if (title) node.properties.title = title;
+            return;
           }
           const pre = highlighted.children.find(
             (child): child is Element =>
@@ -135,7 +133,6 @@ export function rehypeShiki(options: RehypeShikiOptions = {}) {
             return;
           }
 
-          const title = getTitle(meta);
           if (title) {
             pre.properties = {
               ...pre.properties,
