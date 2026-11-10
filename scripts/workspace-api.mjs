@@ -23,6 +23,7 @@ import { snapshotDatabaseViews } from './database-snapshot.mjs';
 import { createDatabases } from './databases.mjs';
 import { createFinanceApi } from './finance-api.mjs';
 import { createGitNoteRestore } from './git-note-restore.mjs';
+import { createGitHubService } from './github-service.mjs';
 import { createInbox } from './inbox.mjs';
 import { createLinkRenameOperations } from './link-rename-operations.mjs';
 import { createNoteHistory } from './note-history.mjs';
@@ -233,6 +234,9 @@ export function createWorkspaceApi({
   };
   const bookmarks = createBookmarkService({
     saveImage: (bytes) => saveHashedFile('_bookmarks', bytes, 'webp'),
+  });
+  const github = createGitHubService({
+    saveAvatar: (bytes) => saveHashedFile('_github', bytes, 'webp'),
   });
   const twitter = createTwitterService({
     generate: ai.generate,
@@ -1111,6 +1115,11 @@ export function createWorkspaceApi({
       if (url.pathname === '/api/cms/bookmark' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
         sendJson(res, 200, { bookmark: await bookmarks.preview(payload.url) });
+        return;
+      }
+      if (url.pathname === '/api/cms/github' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, await github.preview(payload.url));
         return;
       }
       if (url.pathname === '/api/cms/inbox' && req.method === 'POST') {
