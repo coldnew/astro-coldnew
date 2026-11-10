@@ -1,5 +1,12 @@
 import { BookMarked, GitFork, Star } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { githubAvatar, githubRepository } from '../lib/github-card';
+import {
+  ExternalCard,
+  ExternalCardBody,
+  ExternalCardFooter,
+  ExternalCardHeader,
+} from './ExternalCard';
 
 export type GitHubCardProps = {
   url?: string;
@@ -13,6 +20,7 @@ export type GitHubCardProps = {
   archived?: boolean;
   align?: string;
   width?: string;
+  controls?: ReactNode;
 };
 const metric = (value?: string) =>
   value !== undefined &&
@@ -37,6 +45,7 @@ export function GitHubCard({
   archived,
   align = 'left',
   width = 'compact',
+  controls,
 }: GitHubCardProps) {
   let repo: ReturnType<typeof githubRepository>;
   try {
@@ -52,33 +61,61 @@ export function GitHubCard({
       ? new Date(fetchedAt).toISOString().slice(0, 10)
       : '';
   return (
-    <article
+    <ExternalCard
       className="github-card not-prose"
-      data-align={['left', 'center', 'right'].includes(align) ? align : 'left'}
-      data-width={
-        ['compact', 'wide', 'full'].includes(width) ? width : 'compact'
-      }
+      align={align}
+      width={width}
       aria-label={`GitHub repository ${repo.owner}/${repo.repo}`}
     >
-      <header>
-        {picture ? (
-          <img
-            src={picture}
-            alt=""
-            width={32}
-            height={32}
-            loading="lazy"
-            decoding="async"
-          />
-        ) : (
-          <BookMarked size={24} aria-hidden="true" />
-        )}
-        <a href={repo.url} target="_blank" rel="noopener noreferrer">
-          <span>{repo.owner} /</span> <strong>{repo.repo}</strong>
+      <ExternalCardHeader>
+        <a
+          className="external-card-avatar-link"
+          href={`https://github.com/${repo.owner}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`${repo.owner} 的 GitHub 個人頁`}
+        >
+          {picture ? (
+            <img
+              className="external-card-avatar"
+              src={picture}
+              alt={`${repo.owner} 頭像`}
+              width={24}
+              height={24}
+              loading="lazy"
+              decoding="async"
+            />
+          ) : (
+            <span className="external-card-avatar" aria-hidden="true">
+              {repo.owner[0]}
+            </span>
+          )}
         </a>
-        {archived && <small className="github-card-archived">Archived</small>}
-      </header>
-      {description && <p className="github-card-description">{description}</p>}
+        <a
+          className="external-card-identity"
+          href={repo.url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <strong>{repo.repo}</strong>
+          <span>{repo.owner}</span>
+        </a>
+        {controls}
+        <a
+          className="external-card-mark"
+          href={repo.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="在 GitHub 開啟 repository"
+        >
+          <BookMarked size={17} aria-hidden="true" />
+        </a>
+      </ExternalCardHeader>
+      <ExternalCardBody>
+        {description && (
+          <p className="github-card-description">{description}</p>
+        )}
+      </ExternalCardBody>
       <div className="github-card-stats">
         {language && <span>{language}</span>}
         {starCount !== null && (
@@ -104,16 +141,14 @@ export function GitHubCard({
           </a>
         )}
         {license && <span>{license}</span>}
+        {archived && <span className="github-card-archived">Archived</span>}
       </div>
-      <footer>
-        GitHub
-        {fetched && (
-          <>
-            {' '}
-            · <time dateTime={fetchedAt}>資料擷取於 {fetched}</time>
-          </>
-        )}
-      </footer>
-    </article>
+      <ExternalCardFooter>
+        {fetched && <time dateTime={fetchedAt}>資料擷取於 {fetched}</time>}
+        <a href={repo.url} target="_blank" rel="noopener noreferrer">
+          在 GitHub 查看 <span aria-hidden="true">↗</span>
+        </a>
+      </ExternalCardFooter>
+    </ExternalCard>
   );
 }

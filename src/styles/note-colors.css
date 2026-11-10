@@ -71,25 +71,6 @@
 .note-database thead th { color: var(--note-gray); font-weight: 500; }
 .note-database-note { color: var(--note-gray); font-size: .9rem; }
 .note-bookmark { display: flex; overflow: hidden; margin: 1rem 0; border: 1px solid var(--note-gray-bg); border-radius: 6px; color: inherit; text-decoration: none; }
-.github-card { box-sizing: border-box; width: 100%; max-width: 420px; margin: 1rem 0; padding: 14px 16px; border: 1px solid var(--note-gray-bg); border-radius: 8px; color: inherit; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
-.github-card[data-width="wide"] { max-width: 560px; }
-.github-card[data-width="full"] { max-width: 100%; }
-.github-card[data-align="center"] { margin-inline: auto; }
-.github-card[data-align="right"] { margin-left: auto; }
-.github-card header { display: flex; gap: 10px; align-items: center; }
-.github-card header > :is(img, svg) { flex: 0 0 auto; margin: 0; border-radius: 6px; }
-.github-card header img { width: 32px; height: 32px; object-fit: cover; }
-.github-card a { color: inherit; text-decoration: none; }
-.github-card a:hover { text-decoration: underline; }
-.github-card a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-.github-card header a { min-width: 0; }
-.github-card header a span { color: var(--note-gray); }
-.github-card-description { margin: 10px 0; font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.github-card-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 8px; font-size: 12px; }
-.github-card-stats a { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; }
-.github-card footer { margin-top: 8px; color: var(--note-gray); font-size: 11px; }
-.github-card-archived { margin-left: auto; padding: 1px 5px; border: 1px solid var(--note-gray-bg); border-radius: 12px; font-size: 10px; }
-@media (max-width: 480px) { .github-card { padding: 12px; } .github-card-stats a { min-height: 44px; } }
 .note-bookmark:hover { background: var(--note-gray-bg); }
 .note-bookmark-text { display: flex; flex: 1 1 auto; flex-direction: column; gap: .25rem; min-width: 0; padding: .75rem 1rem; }
 .note-bookmark-text > * { overflow: hidden; text-overflow: ellipsis; }

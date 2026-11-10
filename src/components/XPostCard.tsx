@@ -1,4 +1,10 @@
 import { Children, cloneElement, isValidElement, type ReactNode } from 'react';
+import {
+  ExternalCard,
+  ExternalCardBody,
+  ExternalCardFooter,
+  ExternalCardHeader,
+} from './ExternalCard';
 import type { XPostLayout } from './x-post-layout';
 import { postLinks, type XPostLink } from './x-post-links';
 import { postLocalImage, postPhotos, postVideo } from './x-post-media';
@@ -172,15 +178,15 @@ export function XPostCard({
         }).format(new Date(timestamp))
       : timestamp;
   return (
-    <article
+    <ExternalCard
       className="x-post-card"
-      data-align={align}
-      data-width={width}
+      align={align}
+      width={width}
       aria-label={`X 貼文：${author}`}
     >
-      <header className="x-post-card-header">
+      <ExternalCardHeader className="x-post-card-header">
         <a
-          className="x-post-card-avatar-link"
+          className="external-card-avatar-link x-post-card-avatar-link"
           href={profile}
           target="_blank"
           rel="noopener noreferrer"
@@ -188,7 +194,7 @@ export function XPostCard({
         >
           {image ? (
             <img
-              className="x-post-card-avatar"
+              className="external-card-avatar x-post-card-avatar"
               src={image}
               alt={`${author} 頭像`}
               width="24"
@@ -197,13 +203,16 @@ export function XPostCard({
               decoding="async"
             />
           ) : (
-            <span className="x-post-card-avatar" aria-hidden="true">
+            <span
+              className="external-card-avatar x-post-card-avatar"
+              aria-hidden="true"
+            >
               {Array.from(author)[0]}
             </span>
           )}
         </a>
         <a
-          className="x-post-card-author"
+          className="external-card-identity x-post-card-author"
           href={profile}
           target="_blank"
           rel="noopener noreferrer"
@@ -213,7 +222,7 @@ export function XPostCard({
         </a>
         {controls}
         <a
-          className="x-post-card-mark"
+          className="external-card-mark x-post-card-mark"
           href={href}
           target="_blank"
           rel="noopener noreferrer"
@@ -221,14 +230,14 @@ export function XPostCard({
         >
           𝕏
         </a>
-      </header>
-      <div className="x-post-card-body">
+      </ExternalCardHeader>
+      <ExternalCardBody className="x-post-card-body">
         {text !== undefined ? (
           <PostBody text={text} links={links} />
         ) : (
           linkChildren(children)
         )}
-      </div>
+      </ExternalCardBody>
       <PostMedia
         author={author}
         photos={postPhotos(photos)}
@@ -241,7 +250,7 @@ export function XPostCard({
         }
         animated={animated === true || animated === 'true'}
       />
-      <footer className="x-post-card-footer">
+      <ExternalCardFooter className="x-post-card-footer">
         {date && (
           <a href={href} target="_blank" rel="noopener noreferrer">
             <time dateTime={timestamp}>{date}</time>
@@ -263,7 +272,7 @@ export function XPostCard({
             原文快照
           </span>
         )}
-      </footer>
-    </article>
+      </ExternalCardFooter>
+    </ExternalCard>
   );
 }

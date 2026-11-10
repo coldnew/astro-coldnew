@@ -2474,18 +2474,14 @@ body:has(.cms-cross-selection-colors) .cms-format-toolbar { display: none; }
 .cms-bookmark-form button { padding: 4px 10px; border: 1px solid var(--cms-border); border-radius: 4px; background: var(--cms-bg); color: var(--cms-text); font: inherit; cursor: pointer; }
 .cms-bookmark { position: relative; }
 .cms-bookmark .note-bookmark { margin: 0; }
-.cms-github .github-card { margin-block: 0; }
-.cms-github-form, .cms-github-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 8px; }
+.cms-github-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 8px; }
 .cms-github-form label { flex: 1 1 220px; min-width: 0; }
 .cms-github-form input { display: block; box-sizing: border-box; width: 100%; min-height: 44px; }
-.cms-github-tools { font-size: 12px; color: var(--cms-text-muted); }
-.cms-github-tools label { display: inline-flex; align-items: center; gap: 4px; }
-.cms-github :is(button, select) { min-height: 44px; max-width: 100%; }
-.cms-github :is(button, input, select) { border: 1px solid var(--cms-border); border-radius: 6px; padding: 6px 8px; background: var(--cms-bg); color: var(--cms-text); font: inherit; }
-.cms-github button { font-size: 12px; cursor: pointer; }
-.cms-github button:hover:not(:disabled) { background: var(--cms-sidebar); }
-.cms-github :is(button, input, select):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.cms-github :is(button, input, select):disabled { opacity: .55; cursor: default; }
+.cms-github-form :is(button, input, select) { border: 1px solid var(--cms-border); border-radius: 6px; padding: 6px 8px; background: var(--cms-bg); color: var(--cms-text); font: inherit; }
+.cms-github-form button { font-size: 12px; cursor: pointer; }
+.cms-github-form button:hover:not(:disabled) { background: var(--cms-sidebar); }
+.cms-github-form :is(button, input, select):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.cms-github-form :is(button, input, select):disabled { opacity: .55; cursor: default; }
 .cms-bookmark-refresh { position: absolute; top: 6px; right: 6px; display: none; padding: 4px; border: 1px solid var(--cms-border); border-radius: 4px; background: var(--cms-bg); color: var(--cms-text-muted); cursor: pointer; }
 .cms-bookmark:hover .cms-bookmark-refresh, .cms-bookmark-refresh:focus-visible { display: inline-flex; }
 .cms-attachment-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 6px; background: var(--cms-hover); color: var(--cms-text-muted); }

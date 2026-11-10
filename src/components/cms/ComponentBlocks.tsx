@@ -32,6 +32,7 @@ import { type FinanceReport, NetWorthChart } from '../FinanceCharts';
 import { GitHubCard } from '../GitHubCard';
 import { LinkButtons } from '../LinkButtons';
 import { TableOfContents } from '../TableOfContents';
+import { CardOptions } from './CardOptions';
 import {
   COMPONENTS,
   type ComponentProps,
@@ -269,6 +270,38 @@ function GitHubBlock({
       {url && (
         <GitHubCard
           {...props}
+          controls={
+            !editor.readOnly && !editing ? (
+              <CardOptions
+                label="GitHub 卡片排版"
+                dialogLabel="GitHub 卡片排版設定"
+                alignLabel="GitHub 卡片對齊"
+                widthLabel="GitHub 卡片寬度"
+                align={String(props.align || 'left')}
+                width={String(props.width || 'compact')}
+                disabled={busy}
+                onChange={(patch) => update(patch)}
+              >
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void fetchCard(url)}
+                >
+                  {busy ? '讀取中…' : '重新讀取 GitHub'}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setDraft(url);
+                    setEditing(true);
+                  }}
+                >
+                  更換 repo
+                </button>
+              </CardOptions>
+            ) : undefined
+          }
           avatar={
             props.avatar
               ? noteImageUrl(String(props.avatar), pagePath) || undefined
@@ -276,91 +309,44 @@ function GitHubBlock({
           }
         />
       )}
-      {!editor.readOnly &&
-        (editing ? (
-          <form
-            className="cms-github-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void fetchCard(draft);
-            }}
-          >
-            <label>
-              GitHub repo 網址
-              <input
-                ref={field}
-                aria-label="GitHub repo 網址"
-                type="url"
-                placeholder="https://github.com/owner/repository"
-                value={draft}
-                disabled={busy}
-                onChange={(event) => setDraft(event.target.value)}
-              />
-            </label>
-            <button type="submit" disabled={busy || !draft.trim()}>
-              {busy ? '讀取中…' : '建立 GitHub 卡片'}
-            </button>
-            {url && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setEditing(false);
-                  setDraft(url);
-                  setError('');
-                }}
-              >
-                取消更換
-              </button>
-            )}
-          </form>
-        ) : (
-          <div className="cms-github-tools">
-            <button
-              type="button"
+      {!editor.readOnly && editing && (
+        <form
+          className="cms-github-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void fetchCard(draft);
+          }}
+        >
+          <label>
+            GitHub repo 網址
+            <input
+              ref={field}
+              aria-label="GitHub repo 網址"
+              type="url"
+              placeholder="https://github.com/owner/repository"
+              value={draft}
               disabled={busy}
-              onClick={() => void fetchCard(url)}
-            >
-              重新讀取 GitHub
-            </button>
+              onChange={(event) => setDraft(event.target.value)}
+            />
+          </label>
+          <button type="submit" disabled={busy || !draft.trim()}>
+            {busy ? '讀取中…' : '建立 GitHub 卡片'}
+          </button>
+          {url && (
             <button
               type="button"
               disabled={busy}
               onClick={() => {
+                setEditing(false);
                 setDraft(url);
-                setEditing(true);
+                setError('');
               }}
             >
-              更換 repo
+              取消更換
             </button>
-            <label>
-              對齊
-              <select
-                aria-label="GitHub 卡片對齊"
-                value={String(props.align || 'left')}
-                disabled={busy}
-                onChange={(event) => update({ align: event.target.value })}
-              >
-                <option value="left">靠左</option>
-                <option value="center">置中</option>
-                <option value="right">靠右</option>
-              </select>
-            </label>
-            <label>
-              寬度
-              <select
-                aria-label="GitHub 卡片寬度"
-                value={String(props.width || 'compact')}
-                disabled={busy}
-                onChange={(event) => update({ width: event.target.value })}
-              >
-                <option value="compact">緊湊</option>
-                <option value="wide">寬版</option>
-                <option value="full">全寬</option>
-              </select>
-            </label>
-          </div>
-        ))}
+          )}
+        </form>
+      )}
       {error && <p role="alert">{error}</p>}
     </div>
   );
