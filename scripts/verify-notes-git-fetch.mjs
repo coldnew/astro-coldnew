@@ -294,6 +294,141 @@ try {
   await assert.rejects(readFile(path.join(root, '.git/FETCH_HEAD')), {
     code: 'ENOENT',
   });
+  // Use the same isolated repository to verify a real checkout and cross-tab drafts.
+  const renamed = 'workspace/pages/拉取後的新路徑.mdx';
+  await git(
+    'restore',
+    '--source=HEAD',
+    '--staged',
+    '--worktree',
+    '--',
+    current
+  );
+  await git('mv', '--', current, renamed);
+  await writeFile(
+    path.join(root, renamed),
+    raw.replace('BASE_BODY', 'PULLED_BODY')
+  );
+  await git('add', '--', renamed);
+  const candidateTree = (await git('write-tree')).trim();
+  const candidate = (
+    await git(
+      'commit-tree',
+      candidateTree,
+      '-p',
+      beforeHead.trim(),
+      '-m',
+      'Rename from upstream'
+    )
+  ).trim();
+  await git(
+    'restore',
+    '--source=HEAD',
+    '--staged',
+    '--worktree',
+    '--',
+    current,
+    renamed
+  );
+  const untracked = (
+    await git('ls-files', '--others', '--exclude-standard', '-z')
+  )
+    .split('\0')
+    .filter(Boolean);
+  await writeFile(
+    path.join(root, '.git/info/exclude'),
+    [
+      ...untracked.map((file) => `/${file}`),
+      '/workspace/pages/.workspace-writer.sqlite*',
+      '/workspace/pages/.workspace-transition.json',
+      '/workspace/history/',
+      '/workspace/operations/',
+      '',
+    ].join('\n')
+  );
+  await git('update-ref', tracking, candidate);
+  for (const engine of [chromium, firefox]) {
+    await git('reset', '--hard', beforeHead.trim());
+    browser = await engine.launch();
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 844 },
+    });
+    const clean = await context.newPage();
+    const draft = await context.newPage();
+    const currentPath = path.basename(current);
+    const newPath = path.basename(renamed);
+    const editorUrl = `${origin}/app?workspace=personal&path=${encodeURIComponent(currentPath)}`;
+    const title = (page) =>
+      page.getByRole('textbox', { name: '筆記標題', exact: true });
+    await draft.route('**/api/workspace/**', (route) =>
+      route.request().method() === 'GET' ? route.continue() : route.abort()
+    );
+    await draft.goto(editorUrl);
+    await title(draft).waitFor();
+    await title(draft).fill('Keep this cross-tab draft');
+    await draft.waitForFunction(async (id) => {
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('notes-drafts', 1);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      try {
+        if (!db.objectStoreNames.contains('drafts')) return false;
+        const rows = await new Promise((resolve, reject) => {
+          const request = db
+            .transaction('drafts')
+            .objectStore('drafts')
+            .getAll();
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        return rows.some(
+          (row) =>
+            row.page === id && row.form.title === 'Keep this cross-tab draft'
+        );
+      } finally {
+        db.close();
+      }
+    }, post.id);
+    await clean.goto(editorUrl);
+    await title(clean).waitFor();
+    await clean
+      .getByRole('button', { name: 'Git 版本與變更', exact: true })
+      .click();
+    const pull = clean.getByRole('region', { name: '拉取 Git 版本預覽' });
+    const prepared = clean.waitForResponse((response) =>
+      response.url().endsWith('/remote/prepare')
+    );
+    await pull.getByRole('button', { name: '檢視拉取變更' }).click();
+    const previewResponse = await prepared;
+    const plan = await previewResponse.json();
+    assert(previewResponse.ok(), JSON.stringify(plan));
+    const record = pull.getByRole('region', {
+      name: `遠端工作 ${plan.id}`,
+      exact: true,
+    });
+    await record.getByText(/個檔案變更/).click();
+    await record.getByText(renamed, { exact: true }).waitFor();
+    await pull.getByRole('button', { name: '確認快轉到候選版本' }).click();
+    await record.getByRole('heading', { name: '已拉取版本' }).waitFor();
+    await clean.waitForURL((url) => url.searchParams.get('path') === newPath);
+    assert.equal(await title(clean).inputValue(), 'Git fixture');
+    await clean
+      .locator('[data-slate-string]')
+      .filter({ hasText: 'PULLED_BODY' })
+      .waitFor();
+    assert.equal(await title(draft).inputValue(), 'Keep this cross-tab draft');
+    assert.equal((await git('rev-parse', 'HEAD')).trim(), candidate);
+    assert.match(
+      await readFile(path.join(root, renamed), 'utf8'),
+      /PULLED_BODY/
+    );
+    await browser.close();
+    browser = null;
+    console.log(
+      `${engine.name()}: real pull reloads a renamed note by ID and preserves another tab's draft.`
+    );
+  }
 } finally {
   await browser?.close();
   if (server && server.exitCode === null && server.signalCode === null) {
