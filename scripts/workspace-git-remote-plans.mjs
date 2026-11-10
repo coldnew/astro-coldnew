@@ -4,6 +4,7 @@ import { lstat, mkdir, open, readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { atomicJson } from './atomic-json.mjs';
 import { ContentError } from './content-errors.mjs';
+import { createWorkspaceGitPullPreview } from './workspace-git-pull-preview.mjs';
 import { createWorkspaceGitRemoteFetch } from './workspace-git-remote-fetch.mjs';
 import { createWorkspaceGitRemotePush } from './workspace-git-remote-push.mjs';
 import { withWriterLock } from './writer-lock.mjs';
@@ -65,6 +66,7 @@ export function createWorkspaceGitRemotePlans({
   beforePush,
   afterPush,
 }) {
+  const pullPreview = createWorkspaceGitPullPreview({ command, fail });
   async function session() {
     const ctx = await context();
     const gitDir = await realpath(
@@ -87,6 +89,10 @@ export function createWorkspaceGitRemotePlans({
       throw fail('Git 遠端工作目錄不是獨立的一般目錄。');
   }
   async function snapshot(ctx, operation) {
+    const inspection =
+      operation === 'pull'
+        ? { env: { GIT_NO_REPLACE_OBJECTS: '1', GIT_NO_LAZY_FETCH: '1' } }
+        : {};
     const ref = (
       await command(ctx.root, ['symbolic-ref', '--quiet', 'HEAD'], true)
     )?.trim();
@@ -141,7 +147,8 @@ export function createWorkspaceGitRemotePlans({
         await command(
           ctx.root,
           ['rev-parse', '--verify', '--quiet', `${upstream}^{commit}`],
-          true
+          true,
+          inspection
         )
       )?.trim() ?? null;
     if (tracking !== null && !OID.test(tracking))
@@ -150,13 +157,19 @@ export function createWorkspaceGitRemotePlans({
       throw fail('尚無上游本機記錄，請先明確取得遠端版本。');
     const counts = tracking
       ? (
-          await command(ctx.root, [
-            'rev-list',
-            '--left-right',
-            '--count',
-            `${head}...${tracking}`,
-            '--',
-          ])
+          await command(
+            ctx.root,
+            [
+              ...(operation === 'pull' ? ['-c', 'core.commitGraph=false'] : []),
+              'rev-list',
+              '--left-right',
+              '--count',
+              `${head}...${tracking}`,
+              '--',
+            ],
+            false,
+            inspection
+          )
         ).trim()
       : null;
     if (counts !== null && !/^\d+\s+\d+$/.test(counts))
@@ -196,7 +209,7 @@ export function createWorkspaceGitRemotePlans({
     }
     if ((await command(ctx.root, ['ls-files', '--unmerged'])).trim())
       throw fail('Git index 有未解決的衝突。');
-    return {
+    const captured = {
       ref,
       head,
       upstream,
@@ -213,6 +226,12 @@ export function createWorkspaceGitRemotePlans({
       indexHash: hash(
         await bytes(path.join(ctx.gitDir, 'index'), 50 * 1024 * 1024)
       ),
+    };
+    return {
+      ...captured,
+      ...(operation === 'pull'
+        ? { pull: await pullPreview(ctx, captured) }
+        : {}),
     };
   }
   const token = (plan) => hash(JSON.stringify(plan));
@@ -294,6 +313,8 @@ export function createWorkspaceGitRemotePlans({
       ...captured,
     };
     const record = { plan, token: token(plan), state: 'prepared' };
+    if (Buffer.byteLength(JSON.stringify(record)) > 1000 * 1024)
+      throw fail('完整預覽超過工作紀錄大小上限，未建立部分清單。');
     await atomicJson(path.join(ctx.base, `${plan.id}.json`), record);
     return view(record);
   }
@@ -304,7 +325,7 @@ export function createWorkspaceGitRemotePlans({
     if (record.state !== 'prepared') throw fail('此遠端操作預覽已取消。');
     const current = await snapshot(ctx, record.plan.operation);
     for (const [key, value] of Object.entries(current))
-      if (record.plan[key] !== value)
+      if (JSON.stringify(record.plan[key]) !== JSON.stringify(value))
         throw fail(
           'Git 版本、工作樹或遠端設定已變更，請重新準備；未開始操作。'
         );

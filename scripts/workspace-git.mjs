@@ -30,6 +30,13 @@ export function createWorkspaceGit({
   gitTimeoutMs = 10000,
 }) {
   async function command(cwd, args, allowMissing = false, options = {}) {
+    const outputLimit = options.maxOutputBytes ?? LIMIT;
+    if (
+      !Number.isSafeInteger(outputLimit) ||
+      outputLimit < 1 ||
+      outputLimit > 16 * 1024 * 1024
+    )
+      throw problem('Git 讀取大小上限無效。');
     const env = Object.fromEntries(
       Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_'))
     );
@@ -76,7 +83,7 @@ export function createWorkspaceGit({
         );
         child.stdout.on('data', (chunk) => {
           outputSize += chunk.length;
-          if (outputSize > LIMIT) stop('Git output limit');
+          if (outputSize > outputLimit) stop('Git output limit');
           else output.push(chunk);
         });
         child.stderr.on('data', (chunk) => {
@@ -100,9 +107,11 @@ export function createWorkspaceGit({
             try {
               const bytes = Buffer.concat(output);
               resolve(
-                options.utf8Fatal
-                  ? new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-                  : bytes.toString('utf8')
+                options.bytes
+                  ? bytes
+                  : options.utf8Fatal
+                    ? new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+                    : bytes.toString('utf8')
               );
             } catch (error) {
               reject(error);

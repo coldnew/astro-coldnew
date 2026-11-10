@@ -3,6 +3,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  rename,
   rm,
   symlink,
   writeFile,
@@ -50,7 +51,10 @@ async function setup() {
   return { root, workspace, remote, branch, git, api };
 }
 
-async function advanceRemote(f: Awaited<ReturnType<typeof setup>>) {
+async function advanceRemote(
+  f: Awaited<ReturnType<typeof setup>>,
+  change?: (peer: string) => Promise<void>
+) {
   const peer = await mkdtemp(path.join(os.tmpdir(), 'git-fetch-peer-'));
   roots.push(peer);
   const git = async (...args: string[]) =>
@@ -62,6 +66,7 @@ async function advanceRemote(f: Awaited<ReturnType<typeof setup>>) {
     path.join(peer, 'remote-only.mdx'),
     '<Unknown from="remote" />'
   );
+  await change?.(peer);
   await git('add', '.');
   await git('commit', '-qm', 'Remote next');
   await git('push', 'origin', f.branch);
@@ -356,6 +361,88 @@ test('changed HEAD, worktree or effective remote settings invalidates an existin
     'https://other.invalid/repo.git'
   );
   await expect(f.api().prepareRemote('push')).rejects.toThrow(/多個位置/);
+});
+
+test('pull previews a renamed note and new attachment without writing source, refs or index', async () => {
+  const f = await setup();
+  const original = path.join(f.workspace, 'pages/note.mdx');
+  const note = await readFile(original);
+  const next = await advanceRemote(f, async (peer) => {
+    await rename(
+      path.join(peer, 'workspace/pages/note.mdx'),
+      path.join(peer, 'workspace/pages/新標題.mdx')
+    );
+    await writeFile(
+      path.join(peer, 'workspace/pages/picture.bin'),
+      Buffer.from([0, 255])
+    );
+  });
+  await f.git('fetch', 'fixture', f.branch);
+  const refs = await f.git('show-ref');
+  const index = await readFile(path.join(f.root, '.git/index'));
+  const fetchHead = await readFile(path.join(f.root, '.git/FETCH_HEAD'));
+  await rm(f.remote, { recursive: true });
+  const plan = await f.api().prepareRemote('pull');
+  expect(plan.pull).toMatchObject({
+    to: next,
+    changes: expect.arrayContaining([
+      expect.objectContaining({
+        path: 'workspace/pages/新標題.mdx',
+        original: 'workspace/pages/note.mdx',
+        beforeNote: expect.objectContaining({ id: 'stable' }),
+        afterNote: expect.objectContaining({ id: 'stable' }),
+      }),
+      expect.objectContaining({ path: 'workspace/pages/picture.bin' }),
+    ]),
+  });
+  expect(await f.api().checkRemotePlan(plan)).toEqual(plan);
+  expect(await f.git('show-ref')).toBe(refs);
+  expect(await readFile(path.join(f.root, '.git/index'))).toEqual(index);
+  expect(await readFile(path.join(f.root, '.git/FETCH_HEAD'))).toEqual(
+    fetchHead
+  );
+  expect(await readFile(original)).toEqual(note);
+});
+
+test('pull rejects ignored files at incoming paths and detects changed or duplicate ignored notes', async () => {
+  const f = await setup();
+  await writeFile(
+    path.join(f.root, '.git/info/exclude'),
+    '/remote-only.mdx\n/workspace/pages/local.mdx\n'
+  );
+  await advanceRemote(f);
+  await f.git('fetch', 'fixture', f.branch);
+  const collision = path.join(f.root, 'remote-only.mdx');
+  await writeFile(collision, 'Local only');
+  await expect(f.api().prepareRemote('pull')).rejects.toThrow(/覆蓋本機內容/);
+  expect(await readFile(collision, 'utf8')).toBe('Local only');
+  await rm(collision);
+  const local = path.join(f.workspace, 'pages/local.mdx');
+  await writeFile(local, '---\nid: stable\n---\nLocal');
+  await expect(f.api().prepareRemote('pull')).rejects.toThrow(
+    /ignored 筆記衝突/
+  );
+  await writeFile(local, '---\nid: private\n---\nLocal');
+  const plan = await f.api().prepareRemote('pull');
+  await writeFile(local, '---\nid: private\n---\nEdited');
+  await expect(f.api().checkRemotePlan(plan)).rejects.toThrow(/變更/);
+});
+
+test.each([
+  ['pages/.WORKSPACE-TRANSITION.JSON', '{}', /保留的工作區/],
+  ['pages/unsafe.mdx', '---js\n({ id: "unsafe" })\n---\n', /未執行其他語言/],
+])('pull rejects unsafe candidate %s', async (relative, body, error) => {
+  const f = await setup();
+  await advanceRemote(f, async (peer) => {
+    await writeFile(path.join(peer, 'workspace', relative), body);
+  });
+  await f.git('fetch', 'fixture', f.branch);
+  await expect(f.api().prepareRemote('pull')).rejects.toThrow(error);
+  await expect(
+    readFile(path.join(f.workspace, relative))
+  ).rejects.toMatchObject({
+    code: 'ENOENT',
+  });
 });
 
 test('pull protects unrelated staged and untracked files; no automatic stash, merge or cleanup', async () => {
