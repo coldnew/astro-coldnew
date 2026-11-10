@@ -124,10 +124,20 @@ export function createWorkspaceGitRemotePlans({
       .split('\0');
     if (actualRef !== ref || !OID.test(head ?? ''))
       throw fail('目前分支尚無可同步的提交。');
-    if (operation === 'create-branch') {
-      remote = input?.remote;
+    const selection =
+      operation === 'create-branch'
+        ? input
+        : operation === 'fetch'
+          ? input?.selection
+          : undefined;
+    let selected;
+    if (selection !== undefined || operation === 'create-branch') {
+      remote = selection?.remote;
       const branch =
-        input?.branch ?? input?.targetRef?.slice('refs/heads/'.length);
+        selection?.branch ??
+        (typeof selection?.targetRef === 'string'
+          ? selection.targetRef.slice('refs/heads/'.length)
+          : undefined);
       if (
         typeof remote !== 'string' ||
         !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(remote) ||
@@ -135,9 +145,24 @@ export function createWorkspaceGitRemotePlans({
         !branch ||
         branch.length > 255
       )
-        throw fail('請明確指定建立分支的遠端與名稱。');
+        throw fail('請明確指定遠端與分支名稱。');
       targetRef = `refs/heads/${branch}`;
       upstream = `refs/remotes/${remote}/${branch}`;
+      if (operation === 'fetch') {
+        const mappings = (
+          await command(
+            ctx.root,
+            ['config', '--get-all', `remote.${remote}.fetch`],
+            true
+          )
+        )?.trim();
+        if (
+          mappings !== `+refs/heads/*:refs/remotes/${remote}/*` &&
+          mappings !== `refs/heads/*:refs/remotes/${remote}/*`
+        )
+          throw fail('此遠端的追蹤規則不是標準映射，請先在 Git 中核對。');
+        selected = { remote, branch };
+      }
     }
     if (
       !upstream ||
@@ -240,6 +265,7 @@ export function createWorkspaceGitRemotePlans({
     if ((await command(ctx.root, ['ls-files', '--unmerged'])).trim())
       throw fail('Git index 有未解決的衝突。');
     const captured = {
+      ...(selected ? { selection: selected } : {}),
       ref,
       head,
       upstream,

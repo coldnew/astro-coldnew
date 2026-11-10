@@ -249,12 +249,22 @@ test('branch creation cannot overwrite a branch created after remote observation
 test('upstream selection pins the local and remote tracking branches without contacting the remote', async () => {
   const f = await setup();
   await advanceRemote(f);
-  await f.git('fetch', 'fixture', 'other');
+  await f.git('branch', '--unset-upstream');
   const input = { remote: 'fixture', branch: 'other' };
+  await expect(f.api().prepareRemote('fetch')).rejects.toThrow(/上游/);
+  const fetchPlan = await f.api().prepareRemote('fetch', { selection: input });
+  expect(fetchPlan.selection).toEqual(input);
+  expect(await f.api().applyRemoteFetch(fetchPlan)).toMatchObject({
+    state: 'succeeded',
+    result: { trackingApplied: true },
+  });
+  await expect(
+    f.git('rev-parse', '--abbrev-ref', '@{upstream}')
+  ).rejects.toThrow();
   const head = await f.git('rev-parse', 'HEAD');
   const preview = await f.api().prepareRemoteUpstream(input);
   expect(preview.target).toBe('refs/remotes/fixture/other');
-  expect(preview.current).toBe(`refs/remotes/fixture/${f.branch}`);
+  expect(preview.current).toBe('');
   await f.git('config', 'notes.fixture', 'changed');
   await expect(f.api().applyRemoteUpstream(preview)).rejects.toThrow(/已變更/);
   await rm(f.remote, { recursive: true });
