@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { GitCommitControls, type PendingGitCommit } from './GitCommitControls';
 
 type FileStatus = {
   path: string;
@@ -7,6 +8,7 @@ type FileStatus = {
   original?: string;
 };
 type Status = {
+  pending?: PendingGitCommit[];
   branch: string;
   hasHead: boolean;
   publicationIncluded: boolean;
@@ -69,6 +71,8 @@ export function GitPanel({
   const [commit, setCommit] = useState('');
   const [commitDiff, setCommitDiff] = useState<string>();
   const [commitError, setCommitError] = useState('');
+  const [commitPaths, setCommitPaths] = useState<string[]>([]);
+  const [commitResult, setCommitResult] = useState('');
   useEffect(() => {
     const previous = document.activeElement;
     dialog.current?.showModal();
@@ -150,6 +154,7 @@ export function GitPanel({
       {unsaved && (
         <p role="status">編輯器有未儲存或待確認的內容，此處不包含該份草稿。</p>
       )}
+      {commitResult && <p role="status">{commitResult}</p>}
       <button type="button" onClick={() => setRefresh((value) => value + 1)}>
         重新讀取 Git 狀態
       </button>
@@ -184,6 +189,25 @@ export function GitPanel({
               <ul>
                 {status.files.map((file) => (
                   <li key={file.path}>
+                    <label className="cms-git-select">
+                      <input
+                        type="checkbox"
+                        aria-label={`提交 ${file.path}`}
+                        checked={commitPaths.includes(file.path)}
+                        onChange={(event) => {
+                          const pair = [
+                            file.path,
+                            ...(file.original ? [file.original] : []),
+                          ];
+                          setCommitPaths((current) =>
+                            event.target.checked
+                              ? [...new Set([...current, ...pair])]
+                              : current.filter((value) => !pair.includes(value))
+                          );
+                        }}
+                      />
+                      加入本次提交
+                    </label>
                     <button
                       type="button"
                       aria-pressed={detail?.path === file.path}
@@ -261,6 +285,17 @@ export function GitPanel({
                 )
               )}
             </section>
+            <GitCommitControls
+              onActivity={() => setCommitResult('')}
+              paths={commitPaths}
+              unsaved={unsaved}
+              pending={status.pending ?? []}
+              onChanged={(result) => {
+                if (result) setCommitResult(result);
+                setCommitPaths([]);
+                setRefresh((value) => value + 1);
+              }}
+            />
           </div>
         </>
       )}
