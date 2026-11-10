@@ -1672,9 +1672,9 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
       - [x] GIT04b2-fetch 明確 fetch 的協調鎖、持久 applying／終態、完整 process group 核對；開始前／取得後 kill、僅剩子程序時拒絕恢復，恢復不得重新連線。
       - [x] GIT04b2-push 將推送接入工作生命週期，加入遠端實際版本與回應遺失核對；不得把本機證據當成遠端已接受。
       - [ ] GIT04b2-pull 將取得後的本機快轉／索引與內容重載接入可恢復工作階段；依 GIT04d 驗收，不能只因 fetch／push 完成就結案。
-  - [ ] GIT04c 明確取得遠端記錄與 push：無強制推送，驗證 ref、失敗及遠端已接受但回應遺失的結果；隔離 bare repo。
+  - [x] GIT04c 明確取得遠端記錄與 push：無強制推送，驗證 ref、失敗及遠端已接受但回應遺失的結果；隔離 bare repo。
     - [x] GIT04c-fetch 面板預覽／確認／取消／重讀／結果恢復；開面板與重載零自動 POST，雙瀏覽器／390px／深淺色／回應遺失驗收。
-    - [ ] GIT04c-push 推送固定 HEAD 至明確遠端 ref，非快轉拒絕、遠端失敗及回應遺失恢復，雙瀏覽器驗收。
+    - [x] GIT04c-push 推送固定 HEAD 至明確遠端 ref，非快轉拒絕、遠端失敗及回應遺失恢復，雙瀏覽器驗收。
   - [ ] GIT04d pull 快轉與筆記重新載入：保護草稿與整個工作樹／index，拒絕分歧與衝突，不自動 stash／reset／rebase；MDX 來源與索引一致，驗收整合後再結案 SYS06／232。
 - SYS06／232 在四步及整合驗收完成前保持未勾選。GitNexus 工具目前未提供，已讀探索 skill，依原始碼、Git 命令與隔離 repo 驗證資料流。
 
@@ -1799,3 +1799,11 @@ GIT04b2-push：加入固定 OID／明確 push URL／目標 ref 的單次推送�
 只有連線證明遠端包含固定提交才記 succeeded；本機 HEAD、tracking 或 CLI 返回不替代遠端證據。失敗／待確認持久保留，恢復先核對整個舊群組停止，再僅觀察遠端，絕不再次 push。未知遠端版本可先明確 fetch 再核對；待確認推送阻擋新推送。原位置不可用／設定改變可明確 acknowledge 結束追蹤，寫 reviewed 並保留未知結果與證據，不代表成功、不刪紀錄，活群組不得釋放。
 
 核心驗收：16 個隔離 bare repo 案例通過，涵蓋不同 pushurl 且 fetch cache 分歧／缺失、只傳單一 ref、不帶額外 tag／branch、保留未提交 MDX／index／HEAD／fetch tracking、真實遠端拒絕、並行更新與刪除、replace／graft 偽造祖先、核對中設定改變、遠端接受後暫時不可讀、明確結束未知追蹤。真實 sender 在傳送前／後 SIGKILL 與僅剩子程序的案例，透過真 Git wrapper 計數證明恢復未再呼叫 push。完整 776 tests／136 files、Astro check 0 errors／0 warnings（18 hints）、notes build 與修改檔 Biome 通過。面板最終驗收接續 GIT04c-push；GIT04b2-pull／GIT04d／SYS06／232 未完成。
+
+GIT04c-push：fetch／push 共用 GitRemoteControls，推送預覽顯示固定提交、實際位置、目標分支與整個 repo 歷史範圍（含私人筆記與清單外程式碼），與儲存／Blog 公開／部署分開。新增明確確認、紀錄重讀、連線核對與結束未知追蹤。開面板與重載只有 GET，不重送推送。新增 verify:git-push 並接入 verify:notes。
+
+最終 Chromium／Firefox 驗收通過：預覽／取消不推送、固定提交真實傳送、未提交正文／index／HEAD 不變、持久成功紀錄與 reload 零 POST、390px 深淺色／44px／Escape。Firefox 以真實 remote post-receive hook 暫停在已接受階段，fresh ps 證明工作群組存活後 SIGKILL，丟失回應只送一次，面板重讀 applying 並明確連線核對成功。另以真正不可用目的建立未確認工作，兩個瀏覽器都能連線核對失敗後明確結束追蹤，保留「結果未確認」而非成功；已檢視手機深色截圖。fetch／Git 唯讀／選檔提交／歷史還原完整雙瀏覽器回歸通過。
+
+完成檢查：776 tests／136 files、Astro check 0 errors／0 warnings（18 hints）、notes build、修改檔 Biome 與 diff --check 通過。4321／4324 的 app／remote plans API 均回 200；原服務已更新。全部傳輸只操作隔離 bare repo，未推送真人 repo、提交真人筆記、改公開快照或部署。GIT04b2-pull／GIT04d／GIT05／SYS06／232 及其他既有 task 仍未完成。
+
+- [ ] GIT06 工作區 Git remote／上游設定與首次推送。驗收：明確選擇 repo／remote／分支，空遠端或新分支必須顯示「建立分支」的獨立預覽；既有分支被刪除不能自動猜測重建。秘密留在 Git credential 設施，不複製到 MDX／可索引設定；初始 repo／上游設定和真正傳送分開，隔離 bare repo 驗證，不替真人 repo 初始化或改 remote。

@@ -29,7 +29,42 @@ async function request<T>(route: string, body?: unknown): Promise<T> {
   return result;
 }
 
-export function GitFetchControls({ onChanged }: { onChanged: () => void }) {
+const labels = {
+  fetch: {
+    region: '取得 Git 遠端記錄',
+    title: '取得遠端記錄',
+    description:
+      '只取得指定上游，更新本機版本記錄。筆記、目前分支與未儲存草稿保持原樣。',
+    preview: '預覽取得遠端記錄',
+    prepared: '取得遠端記錄預覽',
+    confirm: '確認取得遠端記錄',
+    success: '已取得遠端記錄',
+    failed: '取得未完成',
+    recover: '核對這次取得結果',
+    result: '取得版本',
+  },
+  push: {
+    region: '推送 Git 提交',
+    title: '推送提交',
+    description:
+      '將固定提交推送至明確遠端分支。範圍是整個 repository 的提交歷史，包含清單外已提交的程式碼與私人筆記；未提交內容不會傳送。這不是 Blog 部署。',
+    preview: '預覽推送提交',
+    prepared: '推送提交預覽',
+    confirm: '確認推送這個提交',
+    success: '已確認遠端接受提交',
+    failed: '推送未完成',
+    recover: '連線核對推送結果',
+    result: '推送提交',
+  },
+};
+export function GitRemoteControls({
+  operation,
+  onChanged,
+}: {
+  operation: 'fetch' | 'push';
+  onChanged: () => void;
+}) {
+  const text = labels[operation];
   const [plans, setPlans] = useState<Plan[]>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -43,7 +78,7 @@ export function GitFetchControls({ onChanged }: { onChanged: () => void }) {
     request<{ plans: Plan[] }>('plans')
       .then((value) => {
         if (active)
-          setPlans(value.plans.filter((plan) => plan.operation === 'fetch'));
+          setPlans(value.plans.filter((plan) => plan.operation === operation));
       })
       .catch((reason) => {
         if (active) setError(reason.message);
@@ -51,7 +86,7 @@ export function GitFetchControls({ onChanged }: { onChanged: () => void }) {
     return () => {
       active = false;
     };
-  }, [refresh]);
+  }, [refresh, operation]);
   const run = async (route: string, plan?: Plan) => {
     if (busy) return;
     setBusy(true);
@@ -60,7 +95,13 @@ export function GitFetchControls({ onChanged }: { onChanged: () => void }) {
     try {
       const result = await request<Plan>(
         route,
-        plan ? { id: plan.id, token: plan.token } : { operation: 'fetch' }
+        plan
+          ? {
+              id: plan.id,
+              token: plan.token,
+              ...(route === 'review-push' ? { acknowledge: true } : {}),
+            }
+          : { operation }
       );
       setPlans((current) =>
         route === 'cancel'
@@ -71,7 +112,12 @@ export function GitFetchControls({ onChanged }: { onChanged: () => void }) {
         result.message ??
           (route === 'prepare' ? '預覽已準備，尚未連線。' : '已取消預覽。')
       );
-      if (route === 'fetch' || route === 'recover-fetch') onChanged();
+      if (
+        route === operation ||
+        route === `recover-${operation}` ||
+        route === 'review-push'
+      )
+        onChanged();
     } catch (reason) {
       setError(
         `${reason instanceof Error ? reason.message : '工作結果尚待核對。'} 請重讀遠端工作紀錄；不會自動重送。`
@@ -81,11 +127,9 @@ export function GitFetchControls({ onChanged }: { onChanged: () => void }) {
     }
   };
   return (
-    <section className="cms-git-fetch" aria-label="取得 Git 遠端記錄">
-      <h3>取得遠端記錄</h3>
-      <p>
-        只取得指定上游，更新本機版本記錄。筆記、目前分支與未儲存草稿保持原樣。
-      </p>
+    <section className="cms-git-fetch" aria-label={text.region}>
+      <h3>{text.title}</h3>
+      <p>{text.description}</p>
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
       {busy && (
@@ -99,11 +143,15 @@ export function GitFetchControls({ onChanged }: { onChanged: () => void }) {
           disabled={
             busy ||
             !plans ||
-            plans.some((plan) => ['prepared', 'applying'].includes(plan.state))
+            plans.some(
+              (plan) =>
+                ['prepared', 'applying'].includes(plan.state) ||
+                (operation === 'push' && plan.state === 'needs-review')
+            )
           }
           onClick={() => void run('prepare')}
         >
-          預覽取得遠端記錄
+          {text.preview}
         </button>
         <button
           type="button"
@@ -125,18 +173,21 @@ export function GitFetchControls({ onChanged }: { onChanged: () => void }) {
         >
           <h4>
             {plan.state === 'prepared'
-              ? '取得遠端記錄預覽'
+              ? text.prepared
               : plan.state === 'succeeded'
-                ? '已取得遠端記錄'
-                : plan.state === 'failed'
-                  ? '取得未完成'
-                  : '遠端工作待核對'}
+                ? text.success
+                : plan.state === 'reviewed'
+                  ? '已結束追蹤（結果未確認）'
+                  : plan.state === 'failed'
+                    ? text.failed
+                    : '遠端工作待核對'}
           </h4>
           <p>
             位置：<code>{plan.target}</code>
           </p>
           <p>
-            指定上游：<code>{plan.targetRef}</code>
+            {operation === 'push' ? '推送分支' : '指定上游'}：
+            <code>{plan.targetRef}</code>
           </p>
           <p>
             本機分支：<code>{plan.ref}</code> · {plan.head.slice(0, 10)}
@@ -145,7 +196,7 @@ export function GitFetchControls({ onChanged }: { onChanged: () => void }) {
           {plan.message && <p>{plan.message}</p>}
           {plan.result && (
             <p>
-              取得版本：<code>{plan.result.commit.slice(0, 10)}</code>
+              {text.result}：<code>{plan.result.commit.slice(0, 10)}</code>
             </p>
           )}
           <div className="cms-git-fetch-actions">
@@ -154,9 +205,9 @@ export function GitFetchControls({ onChanged }: { onChanged: () => void }) {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void run('fetch', plan)}
+                  onClick={() => void run(operation, plan)}
                 >
-                  確認取得遠端記錄
+                  {text.confirm}
                 </button>
                 <button
                   type="button"
@@ -171,9 +222,18 @@ export function GitFetchControls({ onChanged }: { onChanged: () => void }) {
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void run('recover-fetch', plan)}
+                onClick={() => void run(`recover-${operation}`, plan)}
               >
-                核對這次取得結果
+                {text.recover}
+              </button>
+            )}
+            {operation === 'push' && plan.state === 'needs-review' && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void run('review-push', plan)}
+              >
+                結束追蹤並保留未確認紀錄
               </button>
             )}
           </div>

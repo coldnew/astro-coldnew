@@ -8,7 +8,7 @@ Git 同步以整個 repository 為範圍。面板只列出允許的筆記來源�
 
 ## 遠端操作預覽
 
-`workspace-git-remote-plans.mjs` 提供 prepare／check／cancel／list；`workspace-git-remote-fetch.mjs` 提供明確 fetch 與核對結果。開啟面板不會自動建立預覽。API 使用 `/api/workspace/git/remote/prepare`、`check`、`cancel`、`fetch`、`recover-fetch`，以及 GET `plans`；dev API 亦沿用 `/api/cms` 對應路由。push／pull 尚無執行入口。
+`workspace-git-remote-plans.mjs` 提供 prepare／check／cancel／list；fetch 與 push 分別提供明確執行與結果核對。開啟面板不會自動建立預覽。API 使用 `/api/workspace/git/remote/prepare`、`check`、`cancel`、`fetch`、`recover-fetch`、`push`、`recover-push`、`review-push`，以及 GET `plans`；dev API 亦沿用 `/api/cms` 對應路由。pull 尚無執行入口。
 
 每份預覽固定以下資料：
 
@@ -22,7 +22,7 @@ Git 同步以整個 repository 為範圍。面板只列出允許的筆記來源�
 
 `check` 重新核對原預覽；分支、HEAD、上游、設定、index 或全 repo 變更狀態不同時拒絕。工作樹雜湊反映 Git 變更清單，不承諾凍結未提交內容的每個 byte；push 的來源會是固定 HEAD，不包含未提交草稿。pull 必須整個 repo 的 index／工作樹乾淨，包括未追蹤檔案；不自動 stash、清除、reset、rebase 或合併。ignored 衍生資料遵循 Git 規則。
 
-缺少 tracking object 時只能準備 fetch。push 拒絕已知落後，pull 拒絕本機獨有提交；雙方分歧需要使用者在 Git 中解決。多個傳輸位置、helper 傳輸、分離 HEAD、未設定遠端上游、本機分支上游與未完成的 Git 操作目前均拒絕準備。
+pull 需要 tracking object 且拒絕本機獨有提交；雙方分歧需要使用者在 Git 中解決。push 的實際位置可能與 fetch URL 不同，因此不使用 fetch tracking cache 的領先／落後直接判定能否推送；確認執行時會連線檢查真正目的分支。多個傳輸位置、helper 傳輸、分離 HEAD、未設定遠端上游、本機分支上游與未完成的 Git 操作目前均拒絕準備。
 
 ## 明確取得遠端記錄
 
@@ -36,13 +36,29 @@ Git 面板提供「預覽取得遠端記錄」，先呈現實際位置、指定�
 
 fetch 不修改筆記、HEAD 或 index，可在有草稿／未提交內容時執行；它不代表已拉取內容或已推送。Git 的行為依據：[git-fetch 的 refspec、空 refmap 與範圍控制](https://git-scm.com/docs/git-fetch)。
 
+## 明確推送與遠端證據
+
+fetch／push 共用 `GitRemoteControls` 的預覽、取消、紀錄重讀及結果呈現。推送預覽指出固定提交、真正 push URL 與遠端分支，並明確說明傳送整個 repository 的已提交歷史（包含私人筆記與清單外程式碼）；不會自動儲存草稿、建立提交、公開筆記或部署 Blog。
+
+`applyRemotePush` 在協調鎖內重驗預覽，持久記錄 `applying`／`observing` 與 worker group，再連線讀取指定遠端分支。目的版本必須是本機已知、且為固定提交的原始祖先；停用 replace object、commit-graph cache 與 lazy fetch，存在舊 info/grafts 時不採用其祖先關係。缺少遠端分支不猜測重建。只有驗證通過後才記錄 `sending` 並推送固定 OID 至單一 ref。
+
+不使用 `--force` 或 `+` refspec；以帶明確舊 OID 的 lease 僅做遠端 CAS。因為該舊 OID 已先證明是新提交的原始祖先，CAS 相符只可能執行已證明的快轉；遠端在觀察後更新或刪除，lease 會拒絕，不會改為重建或覆寫分支。禁止無明確版本的 lease。另停用 mirror、follow-tags 與 submodule 遞迴，不受 config 的 wildcard push refspec 擴大範圍。
+
+命令返回後再次連線讀取遠端，只有遠端指向固定提交或有本機可證明包含該提交的歷史時才記成功。CLI 返回成功、HEAD 或本機 tracking object 都不是遠端成功證據。若遠端新增版本尚不在本機，保留 `needs-review`，可明確 fetch 後再核對；不會隱式下載或合併。不會以推送目的覆寫 fetch tracking cache，兩個位置不同時尤其必須分開看待；因此上方本機上游比較需要另行 fetch 才更新。
+
+回應遺失或 sender 中斷後，`recoverRemotePush` 先核對整個原 worker group 已停止，再明確連線觀察遠端，完全不執行 Git push。遠端拒絕／仍為舊版本／已知不含本次提交會顯示未完成，未知歷史、無法連線與設定改變則保留待確認。重讀紀錄只用 GET、不連線遠端；成功重複確認只回傳原結果，不重送。未核對的 applying 工作會阻擋新工作，待確認推送會阻擋另一份推送，仍允許明確 fetch 取得核對資料。
+
+若原目的長期不可用或設定已變更，可按「結束追蹤並保留未確認紀錄」。`reviewRemotePush` 要求明確 acknowledge、原群組停止且工作為 needs-review；只寫 reviewed 與時間，不連線、不刪證據、不宣稱成功。這讓使用者保留不確定性並繼續工作，而不是手動刪除 journal 才能解除阻擋。
+
+推送規則依據：[git-push 的明確 refspec、快轉檢查與選項](https://git-scm.com/docs/git-push)。
+
 ## 後續執行階段（尚未完成）
 
 預覽不代表取得遠端的新證據，也不代表操作成功。GIT04b–d 還需要：
 
-1. fetch 已接入協調鎖、持久 applying／結果與 worker 群組；push／pull 需接同一工作生命週期，並處理遠端結果與本機內容切換。
-2. push 使用固定 OID 與目標 ref、不使用 force；明確驗證遠端實際版本，處理遠端已接受但回應遺失，不自動重送。
+1. fetch／push 已接入協調鎖、持久 applying／結果與 worker 群組；pull 需接同一工作生命週期，處理本機內容切換。
+2. push 已固定 OID／ref 並以遠端證據核對；新分支建立／首次 remote 設定仍需額外的明確設計，不能把已刪除分支自動重建。
 3. fetch 已限定指定上游且排除擴大範圍的設定；需補紀錄／證據 ref 清理，保留尚待核對工作的證據。
 4. pull 前保護所有瀏覽器草稿與整個 repo 的 index／工作樹，只接受快轉，完成後從 MDX 重讀索引與筆記，保留選取文件身分。
-5. fetch 的面板預覽、確認、重讀、恢復已接入；push／pull 待接入同樣清楚的流程。重載或開面板不自動 POST。
+5. fetch／push 的面板預覽、確認、重讀、恢復已接入；pull 待接入同樣清楚的流程。重載或開面板不自動 POST。
 6. 以隔離 bare repo、真實失敗與程序中斷，以及 Chromium／Firefox 驗證全部流程；不操作真人遠端。
