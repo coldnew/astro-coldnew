@@ -2742,6 +2742,7 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 .cms-git-select input { width: 18px; height: 18px; }
 .cms-git-commit { grid-column: 1 / -1; padding: 14px; border: 1px solid var(--cms-border); border-radius: 6px; min-width: 0; }
 .cms-git-commit li { overflow-wrap: anywhere; }
+.cms-git-restore { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--cms-border); overflow-wrap: anywhere; }
 .cms-git-commit textarea { display: block; box-sizing: border-box; width: 100%; min-height: 88px; margin: 8px 0; padding: 8px; background: var(--cms-bg); color: var(--cms-text); border: 1px solid var(--cms-border); font: inherit; }
 .cms-git-panel pre { max-height: 360px; max-width: 100%; padding: 12px; overflow: auto; background: var(--cms-hover); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 @media (max-width: 700px) {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { GitCommitControls, type PendingGitCommit } from './GitCommitControls';
+import { GitRestoreControls } from './GitRestoreControls';
 
 type FileStatus = {
   path: string;
@@ -54,11 +55,20 @@ export function GitPanel({
   pagePath,
   pageId,
   unsaved,
+  revision,
+  locked = false,
+  onRestored,
   onClose,
 }: {
   pagePath?: string;
   pageId?: string;
   unsaved: boolean;
+  revision?: string;
+  locked?: boolean;
+  onRestored?: (
+    page: { id: string; path: string; revision: string },
+    expectedRevision: string
+  ) => Promise<void>;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -73,6 +83,8 @@ export function GitPanel({
   const [commitError, setCommitError] = useState('');
   const [commitPaths, setCommitPaths] = useState<string[]>([]);
   const [commitResult, setCommitResult] = useState('');
+  const [restoring, setRestoring] = useState(false);
+  const [restoreError, setRestoreError] = useState('');
   useEffect(() => {
     const previous = document.activeElement;
     dialog.current?.showModal();
@@ -139,11 +151,19 @@ export function GitPanel({
       ref={dialog}
       className="cms-git-panel"
       aria-labelledby="git-panel-title"
-      onCancel={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!restoring) onClose();
+      }}
     >
       <header>
         <h2 id="git-panel-title">Git 版本與變更</h2>
-        <button type="button" onClick={onClose} aria-label="關閉 Git 面板">
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={restoring}
+          aria-label="關閉 Git 面板"
+        >
           關閉
         </button>
       </header>
@@ -155,7 +175,12 @@ export function GitPanel({
         <p role="status">編輯器有未儲存或待確認的內容，此處不包含該份草稿。</p>
       )}
       {commitResult && <p role="status">{commitResult}</p>}
-      <button type="button" onClick={() => setRefresh((value) => value + 1)}>
+      {restoreError && <p role="alert">{restoreError}</p>}
+      <button
+        type="button"
+        disabled={restoring}
+        onClick={() => setRefresh((value) => value + 1)}
+      >
         重新讀取 Git 狀態
       </button>
       {error ? (
@@ -176,6 +201,7 @@ export function GitPanel({
               {pagePath && (
                 <button
                   type="button"
+                  disabled={restoring}
                   aria-pressed={!selected}
                   onClick={() => setSelected('')}
                 >
@@ -192,6 +218,7 @@ export function GitPanel({
                     <label className="cms-git-select">
                       <input
                         type="checkbox"
+                        disabled={restoring}
                         aria-label={`提交 ${file.path}`}
                         checked={commitPaths.includes(file.path)}
                         onChange={(event) => {
@@ -210,6 +237,7 @@ export function GitPanel({
                     </label>
                     <button
                       type="button"
+                      disabled={restoring}
                       aria-pressed={detail?.path === file.path}
                       onClick={() => setSelected(file.path)}
                     >
@@ -259,6 +287,7 @@ export function GitPanel({
                         <li key={item.id}>
                           <button
                             type="button"
+                            disabled={restoring}
                             aria-pressed={commit === item.id}
                             onClick={() => setCommit(item.id)}
                           >
@@ -281,6 +310,24 @@ export function GitPanel({
                         )}
                       </section>
                     )}
+                    {commit &&
+                      !selected &&
+                      pagePath &&
+                      pageId &&
+                      revision &&
+                      onRestored && (
+                        <GitRestoreControls
+                          key={`${pagePath}:${commit}`}
+                          pagePath={pagePath}
+                          pageId={pageId}
+                          revision={revision}
+                          commitId={commit}
+                          unavailable={unsaved || locked}
+                          onBusy={setRestoring}
+                          onError={setRestoreError}
+                          onRestored={onRestored}
+                        />
+                      )}
                   </>
                 )
               )}
@@ -288,7 +335,7 @@ export function GitPanel({
             <GitCommitControls
               onActivity={() => setCommitResult('')}
               paths={commitPaths}
-              unsaved={unsaved}
+              unsaved={unsaved || restoring}
               pending={status.pending ?? []}
               onChanged={(result) => {
                 if (result) setCommitResult(result);

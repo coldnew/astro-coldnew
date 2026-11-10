@@ -6769,7 +6769,38 @@ export function CmsApp() {
           <GitPanel
             pagePath={selectedPath || undefined}
             pageId={selectedPost?.id}
+            revision={revisionRef.current}
+            locked={pageLocked}
             unsaved={dirty || saving || conflict}
+            onRestored={async (page, expectedRevision) => {
+              const canLoad = () =>
+                !dirtyRef.current &&
+                !savingRef.current &&
+                draftPageRef.current === page.id &&
+                (revisionRef.current === expectedRevision ||
+                  revisionRef.current === page.revision);
+              if (!canLoad())
+                throw new Error(
+                  '磁碟還原已確認，但編輯狀態已改變；保留目前草稿，請自行核對。'
+                );
+              await loadPosts();
+              if (!canLoad())
+                throw new Error(
+                  '磁碟還原已確認；目前有新草稿，未替換編輯內容。'
+                );
+              const loaded = await selectPost(page.path, {
+                history: 'replace',
+                confirmed: true,
+                refresh: true,
+                expectedId: page.id,
+              });
+              if (!loaded)
+                throw new Error(
+                  '磁碟還原已確認，但編輯內容尚未重新載入；目前草稿保留，請核對。'
+                );
+              setGitOpen(false);
+              setStatus('已還原 Git 版本；原內容保留於版本紀錄');
+            }}
             onClose={() => setGitOpen(false)}
           />
         )}
