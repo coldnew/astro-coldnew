@@ -26,7 +26,7 @@ rtk proxy env WORKSPACE_DIR=/data/notes PUBLICATION_DIR=/data/publications rtk n
 | `workspace/chats/` | 對話及 `.deleted/` 中的已刪對話 |
 | `workspace/finance/` | ledger、manifest、收據及其他現存來源 |
 | `workspace/workspaces.json` | 工作區 ID、名稱與發布設定 |
-| `workspace/operations/` | 儲存與垃圾桶的恢復紀錄，和相同版本的來源一起保存 |
+| `workspace/operations/` | 儲存、垃圾桶、資料庫及改名連結的恢復紀錄與逐次收據，和相同版本的來源一起保存 |
 | `workspace/backups/` | 原有遷移與移動恢復副本，避免遺失只存在副本中的內容 |
 | `publications/` | manifest、所有不可變快照與附件，包括撤下及未選入的完整版本 |
 
