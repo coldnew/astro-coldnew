@@ -1665,7 +1665,7 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - [x] GIT03B 還原預覽與可靠保存：先列出將變更的正文／標題與保留的目前屬性；目前 ID、工作區、階層、公開快照、未知 frontmatter 不由歷史版本覆寫。先強制檢查點，再以 revision 與 requestId 走既有保存／改名流程。明示舊文無 ID 的歷史鏈證據；相對附件位置需核對與映射，不能讓搬移過的正文默默指向錯圖。
 - [x] GIT03C 介面與失敗驗收：僅目前筆記可還原；未存／儲存中／衝突／唯讀時停止，精確預覽後才確認；過期來源、失敗或結果未確認保留草稿及重讀入口。隔離雙瀏覽器驗證改名歷史、checkpoint 可復原、未知 MDX、附件、重載與 390px；不改真實筆記與遠端。
 - [ ] GIT04 明確 push／pull 與遠端狀態。pull 前保護草稿與工作樹，禁止自動覆寫、reset 或合併衝突；顯示失敗／待確認及重讀入口。只用隔離 bare repo 驗證，不推送真人遠端。
-  - [ ] GIT04a 上游狀態：本機記錄比較、領先／落後／分歧、缺失／未設定／分離 HEAD；清楚標示不連線與整個 repository 範圍。隔離 bare repo 與雙瀏覽器驗收。
+  - [x] GIT04a 上游狀態：本機記錄比較、領先／落後／分歧、缺失／未設定／分離 HEAD；清楚標示不連線與整個 repository 範圍。隔離 bare repo 與雙瀏覽器驗收。
   - [ ] GIT04b 遠端操作預覽與持久工作紀錄：明確指定分支、上游與完整 repo 範圍；過期預覽拒絕，程序與回應中斷可核對，禁止自動重送。
   - [ ] GIT04c 明確取得遠端記錄與 push：無強制推送，驗證 ref、失敗及遠端已接受但回應遺失的結果；隔離 bare repo。
   - [ ] GIT04d pull 快轉與筆記重新載入：保護草稿與整個工作樹／index，拒絕分歧與衝突，不自動 stash／reset／rebase；MDX 來源與索引一致，驗收整合後再結案 SYS06／232。
@@ -1761,3 +1761,5 @@ GHC03：新增 `verify:github` 並接入 `verify:notes`，附 [操作與 MDX 說
 GHC04 最終驗收：Chromium／Firefox 實測兩種卡片於 1280px／390px、light／dark 的 computed style（外框、間距、字級、頭像與寬度）一致；設定選單具鍵盤操作、Escape 關閉與焦點還原，手機不溢出。GitHub 匯入、更換、儲存重載、唯讀及無 JS 公開快照通過；完整 Twitter、雙瀏覽器 X 排版與書籤回歸通過。742 tests／133 files、Astro check 0 errors／0 warnings（18 hints）、notes build 與修改檔 Biome 通過。4321／4324 服務已更新；驗證使用暫存筆記，未發布或推送。
 
 GIT04a 來源層：加入唯讀上游本機記錄比較；隔離 bare repo 證明 current／ahead／behind／diverged、缺失／未設定／unborn／detached，以及不自動 fetch、不暴露 remote URL、不改 refs／index／config／來源。提交數包含整個 repo（含程式碼）。讀取中 HEAD／分支／上游版本變動會拒絕混合結果。完整 744 tests／133 files 通過；最後新增的競態案例連同真實 Git fixture 共 15 tests／2 files 通過。Astro check 0 errors／0 warnings（18 hints）、notes build 與修改檔 Biome 通過。
+
+GIT04a UI 驗收：Git 面板加入上游版本區，顯示本機獨有／上游記錄獨有數量與整個 repo 範圍；不宣稱已連線或已同步。Chromium／Firefox 真實隔離 bare repo 驗證狀態呈現、既有差異／中文改名歷史、錯誤後重讀、390px 深淺色與 Escape，零寫入要求；HEAD／refs／index／config／來源 bytes 不變且 FETCH_HEAD 未建立。已檢視手機深色截圖；4321 Git status API 與 4324 app 均回 200。GIT04b–d／SYS06／232 仍未完成，未操作真人遠端、部署或提交筆記。

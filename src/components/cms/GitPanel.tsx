@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { GitCommitControls, type PendingGitCommit } from './GitCommitControls';
+import { type GitRemoteSnapshot, GitRemoteStatus } from './GitRemoteStatus';
 import { GitRestoreControls } from './GitRestoreControls';
 
 type FileStatus = {
@@ -9,6 +10,7 @@ type FileStatus = {
   original?: string;
 };
 type Status = {
+  remote?: GitRemoteSnapshot;
   pending?: PendingGitCommit[];
   branch: string;
   hasHead: boolean;
@@ -193,6 +195,7 @@ export function GitPanel({
             分支：{status.branch || '分離 HEAD'} ·{' '}
             {status.hasHead ? '已有提交' : '尚無提交'}
           </p>
+          {status.remote && <GitRemoteStatus snapshot={status.remote} />}
           {!status.publicationIncluded && (
             <p>公開快照未納入本次檢視（目錄尚不可讀或使用另一個 repo）。</p>
           )}

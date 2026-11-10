@@ -83,6 +83,15 @@ try {
   const current = 'workspace/pages/中文 renamed.mdx';
   await git('mv', '--', original, current);
   await git('commit', '-qm', 'Rename fixture');
+  const bare = path.join(root, 'isolated-remote.git');
+  await git('init', '--bare', '-q', bare);
+  await git('remote', 'add', 'fixture', bare);
+  await git(
+    'push',
+    '-u',
+    'fixture',
+    (await git('branch', '--show-current')).trim()
+  );
   const raw = await readFile(path.join(root, current), 'utf8');
   await writeFile(
     path.join(root, current),
@@ -105,6 +114,8 @@ try {
   const beforeIndex = await readFile(path.join(root, '.git/index'));
   const beforeSource = await readFile(path.join(root, current));
   const beforeHead = await git('rev-parse', 'HEAD');
+  const beforeRefs = await git('show-ref');
+  const beforeConfig = await readFile(path.join(root, '.git/config'));
   for (const engine of [chromium, firefox].filter((engine) =>
     (process.env.TEST_BROWSER ?? 'chromium,firefox')
       .split(',')
@@ -137,6 +148,12 @@ try {
     await open.click();
     const dialog = page.getByRole('dialog', { name: 'Git 版本與變更' });
     await dialog.getByRole('heading', { name: current, exact: true }).waitFor();
+    const upstream = dialog.getByRole('region', { name: 'Git 上游狀態' });
+    await upstream.getByText('目前提交與上游的本機記錄相同。').waitFor();
+    await upstream.getByText(/本機獨有 0 個提交/).waitFor();
+    assert((await upstream.textContent()).includes('不會連線檢查遠端'));
+    assert((await upstream.textContent()).includes('整個 repository'));
+    assert(!(await upstream.textContent()).includes(bare));
     await dialog.getByText('+STAGED_BODY', { exact: false }).waitFor();
     await dialog.getByText('+WORKING_BODY', { exact: false }).waitFor();
     assert(!(await dialog.textContent()).includes('server-settings'));
@@ -180,6 +197,9 @@ try {
       )
     );
     await mkdir('agent-screenshots', { recursive: true });
+    await dialog.evaluate((element) => {
+      element.scrollTop = 0;
+    });
     await page.screenshot({ path: `agent-screenshots/git-${name}-390.png` });
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.waitForFunction(() =>
@@ -220,6 +240,14 @@ try {
   );
   assert.equal(forbidden.status, 409);
   assert.equal(await git('rev-parse', 'HEAD'), beforeHead);
+  assert.equal(await git('show-ref'), beforeRefs);
+  assert.deepEqual(
+    await readFile(path.join(root, '.git/config')),
+    beforeConfig
+  );
+  await assert.rejects(readFile(path.join(root, '.git/FETCH_HEAD')), {
+    code: 'ENOENT',
+  });
   assert.deepEqual(await readFile(path.join(root, '.git/index')), beforeIndex);
   assert.deepEqual(await readFile(path.join(root, current)), beforeSource);
 } finally {
