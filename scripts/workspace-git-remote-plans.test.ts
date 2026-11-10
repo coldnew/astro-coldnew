@@ -452,6 +452,66 @@ test('pull completion requires the pinned branch, exact index and checked-out by
   expect(await verify()).toBe(false);
 });
 
+test.each([
+  'before',
+  'after',
+])('pull recovers a stopped worker %s checkout', async (when) => {
+  const f = await setup();
+  const next = await advanceRemote(f);
+  await f.git('fetch', 'fixture', f.branch);
+  const plan = await f.api().prepareRemote('pull');
+  const pages = path.join(f.workspace, 'pages');
+  const journal = path.join(
+    f.root,
+    '.git/notes-remote-operations',
+    `${plan.id}.json`
+  );
+  const worker = spawn(
+    'rtk',
+    [
+      'proxy',
+      process.execPath,
+      '--input-type=module',
+      '-e',
+      `
+    import { readFile, writeFile } from 'node:fs/promises';
+    import { execFileSync } from 'node:child_process';
+    import { runWorkspaceTransition } from ${JSON.stringify(new URL('./workspace-transition.mjs', import.meta.url).href)};
+    const journal = ${JSON.stringify(journal)};
+    const record = JSON.parse(await readFile(journal, 'utf8'));
+    const group = Number(execFileSync('rtk', ['proxy', 'ps', '-o', 'pgid=', '-p', String(process.pid)]));
+    try {
+      await runWorkspaceTransition(${JSON.stringify(pages)}, {
+        id: record.plan.id, token: record.token, workerGroup: group,
+      }, async () => {
+        await writeFile(journal, JSON.stringify({ ...record, state: 'applying', workerGroup: group }));
+        if (${JSON.stringify(when)} === 'after')
+          execFileSync('rtk', ['proxy', 'git', 'merge', '--ff-only', ${JSON.stringify(next)}]);
+        process.kill(-group, 'SIGKILL');
+      }, async () => false);
+    } catch (error) {
+      console.error(error);
+      process.exitCode = 1;
+    }
+  `,
+    ],
+    { cwd: f.root, detached: true, stdio: 'ignore' }
+  );
+  const signal = await new Promise((resolve, reject) => {
+    worker.once('error', reject);
+    worker.once('close', (_, signal) => resolve(signal));
+  });
+  expect(signal).toBe('SIGKILL');
+  await expect(f.api().applyRemotePull(plan)).rejects.toThrow(/未重送/);
+  const before = await f.git('rev-parse', 'HEAD');
+  const result = await f.api().recoverRemotePull(plan);
+  expect(result.state).toBe(when === 'after' ? 'succeeded' : 'failed');
+  expect(await f.git('rev-parse', 'HEAD')).toBe(before);
+  await expect(
+    readFile(path.join(pages, '.workspace-transition.json'))
+  ).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
 test('pull rejects ignored files at incoming paths and detects changed or duplicate ignored notes', async () => {
   const f = await setup();
   await writeFile(

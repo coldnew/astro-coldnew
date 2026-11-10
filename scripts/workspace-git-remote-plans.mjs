@@ -4,11 +4,15 @@ import { lstat, mkdir, open, readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { atomicJson } from './atomic-json.mjs';
 import { ContentError } from './content-errors.mjs';
+import { processGroupActive } from './process-group.mjs';
 import { createWorkspaceGitPullPreview } from './workspace-git-pull-preview.mjs';
 import { verifyWorkspaceGitPull } from './workspace-git-pull-verify.mjs';
 import { createWorkspaceGitRemoteFetch } from './workspace-git-remote-fetch.mjs';
 import { createWorkspaceGitRemotePush } from './workspace-git-remote-push.mjs';
-import { runWorkspaceTransition } from './workspace-transition.mjs';
+import {
+  recoverWorkspaceTransition,
+  runWorkspaceTransition,
+} from './workspace-transition.mjs';
 import { withWriterLock } from './writer-lock.mjs';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -566,12 +570,59 @@ export function createWorkspaceGitRemotePlans({
       return view(record);
     });
   }
+  async function recoverRemotePull({ id, token: expectedToken }) {
+    if (!workerGroup || !HASH.test(expectedToken ?? ''))
+      throw fail('核對拉取需要有效的獨立工作程序與確認。');
+    const ctx = await session();
+    await directory(ctx);
+    return locked(ctx, async () => {
+      const record = await read(ctx, id, expectedToken);
+      const plan = record.plan;
+      if (plan.operation !== 'pull' || !plan.pull)
+        throw fail('此紀錄不是拉取預覽。');
+      if (['succeeded', 'failed'].includes(record.state)) return view(record);
+      if (!['prepared', 'applying'].includes(record.state))
+        throw fail('此拉取紀錄無法核對。');
+      let applied = false;
+      await recoverWorkspaceTransition(
+        path.join(ctx.roots[0].directory, 'pages'),
+        { id, token: expectedToken, workerGroup },
+        async (marker) => {
+          if (record.state === 'prepared' && !marker) return false;
+          if (
+            record.state === 'applying' &&
+            (!record.workerGroup ||
+              (marker && marker.workerGroup !== record.workerGroup) ||
+              (!marker && (await processGroupActive(record.workerGroup))))
+          )
+            return false;
+          if (record.state === 'applying') {
+            applied = await verifyWorkspaceGitPull(command, ctx, plan);
+            if (applied) return true;
+          }
+          const current = await snapshot(ctx, 'pull');
+          return Object.entries(current).every(
+            ([key, value]) =>
+              JSON.stringify(plan[key]) === JSON.stringify(value)
+          );
+        },
+        { allowMissing: record.state === 'applying' }
+      );
+      record.state = applied ? 'succeeded' : 'failed';
+      if (applied)
+        record.result = { commit: plan.pull.to, trackingApplied: false };
+      else record.message = '已核對原本分支與工作樹，這次拉取未完成。';
+      await write(ctx, record);
+      return view(record);
+    });
+  }
   return {
     prepareRemote,
     checkRemotePlan,
     cancelRemotePlan,
     remotePlans,
     applyRemotePull,
+    recoverRemotePull,
     ...fetch,
     ...push,
   };

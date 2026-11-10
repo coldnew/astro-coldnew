@@ -184,7 +184,12 @@ export async function runWorkspaceTransition(
   );
 }
 /** Recovery never reruns apply; a separate worker must verify the stopped owner. */
-export async function recoverWorkspaceTransition(root, descriptor, verify) {
+export async function recoverWorkspaceTransition(
+  root,
+  descriptor,
+  verify,
+  { allowMissing = false } = {}
+) {
   identity(descriptor);
   if ((await currentProcessGroup()) !== descriptor.workerGroup)
     throw problem(
@@ -198,6 +203,11 @@ export async function recoverWorkspaceTransition(root, descriptor, verify) {
     async () => {
       const canonical = await realpath(root);
       const record = await readMarker(canonical);
+      if (!record && allowMissing) {
+        if ((await verify(null)) !== true)
+          throw problem('來源／Git／index 的完整狀態尚未證明。');
+        return { id: descriptor.id, recovered: true };
+      }
       if (
         !record ||
         record.id !== descriptor.id ||

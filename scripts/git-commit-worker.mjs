@@ -26,6 +26,7 @@ const ACTIONS = new Set([
   'recoverRemoteFetch',
   'applyRemotePush',
   'applyRemotePull',
+  'recoverRemotePull',
   'recoverRemotePush',
   'reviewRemotePush',
 ]);
