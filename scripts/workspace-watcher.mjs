@@ -35,48 +35,82 @@ export function createWorkspaceWatcher(
     delay = 150,
     watchImpl = watch,
     onError = console.error,
+    readBatch = (operation) => operation(),
   } = {}
 ) {
   const listeners = new Set();
   const pending = new Map();
   let watcher;
   let timer;
+  let flushing = false;
+  let generation = 0;
+  const schedule = (wait = delay) => {
+    if (!listeners.size || !pending.size) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => void flush(), wait);
+  };
 
   async function flush() {
     timer = undefined;
-    const changes = [...pending.values()];
-    pending.clear();
-    const batch = await Promise.all(
-      changes.map(async (change) => {
-        if (change.type !== 'page') return change;
-        try {
-          const raw = await readFile(
-            path.join(root, pages, change.path),
-            'utf8'
-          );
-          return { ...change, revision: hash(raw) };
-        } catch (error) {
-          if (error.code === 'ENOENT') return { ...change, revision: null };
-          throw error;
-        }
-      })
-    ).catch((error) => {
-      onError(error);
-      return [];
-    });
-    if (batch.length) for (const listener of listeners) listener(batch);
+    if (flushing || !listeners.size) {
+      schedule();
+      return;
+    }
+    flushing = true;
+    const version = generation;
+    const entries = [...pending.entries()];
+    const forget = () => {
+      for (const [key, change] of entries)
+        if (pending.get(key) === change) pending.delete(key);
+    };
+    let retry = delay;
+    try {
+      const batch = await readBatch(() =>
+        Promise.all(
+          entries.map(async ([, change]) => {
+            if (change.type !== 'page') return change;
+            try {
+              const raw = await readFile(
+                path.join(root, pages, change.path),
+                'utf8'
+              );
+              return { ...change, revision: hash(raw) };
+            } catch (error) {
+              if (error.code === 'ENOENT') return { ...change, revision: null };
+              throw error;
+            }
+          })
+        )
+      );
+      if (version !== generation || !listeners.size) return;
+      forget();
+      if (batch.length) for (const listener of listeners) listener(batch);
+    } catch (error) {
+      if (version !== generation) return;
+      if (/^WORKSPACE_(?:BUSY|TRANSITION_)/.test(error?.code ?? '')) {
+        retry = Math.max(delay, 100);
+      } else {
+        forget();
+        onError(error);
+      }
+    } finally {
+      flushing = false;
+      schedule(retry);
+    }
   }
   function record(_event, name) {
-    if (!name) return;
+    if (!name || !listeners.size) return;
     const change = classifyChange(String(name), pages);
     if (!change) return;
     pending.set(JSON.stringify(change), change);
-    clearTimeout(timer);
-    timer = setTimeout(() => void flush(), delay);
+    schedule();
   }
   function start() {
     try {
-      watcher = watchImpl(root, { recursive: true }, record);
+      const version = generation;
+      watcher = watchImpl(root, { recursive: true }, (event, name) => {
+        if (version === generation) record(event, name);
+      });
       watcher.on?.('error', onError);
     } catch (error) {
       // Live updates are a convenience; the app still works without them.
@@ -84,6 +118,7 @@ export function createWorkspaceWatcher(
     }
   }
   function stop() {
+    generation++;
     watcher?.close();
     watcher = undefined;
     clearTimeout(timer);

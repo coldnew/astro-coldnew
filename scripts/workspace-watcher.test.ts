@@ -7,7 +7,7 @@ import {
   createWorkspaceWatcher,
 } from './workspace-watcher.mjs';
 
-const cleanups: (() => Promise<unknown> | void)[] = [];
+const cleanups: (() => unknown)[] = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
@@ -96,4 +96,45 @@ test('reports real file system edits', async () => {
     /^[a-f0-9]{64}$/
   );
   expect(seen.every((c) => !String(c.path).includes('.tmp'))).toBe(true);
+});
+
+test('a stopped watcher cannot deliver an in-flight read into a new subscription', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'watcher-generation-'));
+  cleanups.push(() => rm(root, { recursive: true, force: true }));
+  await mkdir(path.join(root, 'pages'));
+  const file = path.join(root, 'pages/note.mdx');
+  await writeFile(file, 'A');
+  const callbacks: ((event: string, name: string) => void)[] = [];
+  let release = () => {};
+  const paused = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let reads = 0;
+  const watcher = createWorkspaceWatcher(root, {
+    delay: 10,
+    readBatch: async (operation) => {
+      if (++reads === 1) await paused;
+      return operation();
+    },
+    watchImpl: ((_root: string, _options: object, callback: never) => {
+      callbacks.push(callback);
+      return { close() {} };
+    }) as never,
+  });
+  cleanups.push(() => watcher.close());
+  const old: unknown[][] = [],
+    current: { path?: string; revision?: string }[][] = [];
+  const off = watcher.subscribe((batch) => old.push(batch));
+  callbacks[0]('change', 'pages/note.mdx');
+  await expect.poll(() => reads).toBe(1);
+  off();
+  watcher.subscribe((batch) => current.push(batch));
+  await writeFile(file, 'B');
+  callbacks[1]('change', 'pages/note.mdx');
+  callbacks[0]('change', 'pages/ghost.mdx');
+  release();
+  await expect.poll(() => current.length).toBe(1);
+  expect(old).toEqual([]);
+  expect(current[0]).toHaveLength(1);
+  expect(current[0][0].path).toBe('note.mdx');
 });

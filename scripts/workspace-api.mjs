@@ -51,6 +51,7 @@ import { findTitleMentions, linkMention } from './unlinked-mentions.mjs';
 import { createWorkspaceGit } from './workspace-git.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
 import { createWorkspaceRegistry } from './workspace-registry.mjs';
+import { withWorkspaceSource } from './workspace-transition.mjs';
 import { createWorkspaceWatcher } from './workspace-watcher.mjs';
 
 /**
@@ -250,6 +251,7 @@ export function createWorkspaceApi({
   // Edits from Git, other editors or other tabs reach open windows over SSE.
   const watcher = createWorkspaceWatcher(path.dirname(BLOG_DIR), {
     pages: path.basename(BLOG_DIR),
+    readBatch: (operation) => withWorkspaceSource(BLOG_DIR, operation),
   });
   const streams = new Set();
   const inbox = createInbox({ store, save: (payload) => savePost(payload) });

@@ -17,7 +17,7 @@ import {
   pathRedirects,
 } from './note-paths.mjs';
 import { localReference, noteReferences } from './note-references.mjs';
-import { withWriterLock } from './writer-lock.mjs';
+import { withWorkspaceSource } from './workspace-transition.mjs';
 
 const hash = (raw) => createHash('sha256').update(raw).digest('hex');
 const exists = async (file) => {
@@ -29,8 +29,6 @@ const exists = async (file) => {
     throw error;
   }
 };
-// The workspace API and publication store can hold separate instances in one process.
-const pendingRoots = new Map();
 const canonical = (value) => /^[a-z0-9-]{1,80}\/[^/]+\.mdx?$/.test(value);
 export function createWorkspaceContentStore(
   root,
@@ -187,32 +185,12 @@ export function createWorkspaceContentStore(
     await removeSynced(journal);
     return { committed: Boolean(entry), backup };
   }
-  const serial = (operation) => {
-    const result = (pendingRoots.get(root) || Promise.resolve()).then(() =>
-      withWriterLock(
-        root,
-        async () => {
-          await recover();
-          return operation();
-        },
-        {
-          name: '.workspace-writer.sqlite',
-          label: '筆記工作區',
-          codePrefix: 'WORKSPACE',
-          busyStatus: 503,
-          createRoot: false,
-        }
-      )
-    );
-    pendingRoots.set(
-      root,
-      result.then(
-        () => undefined,
-        () => undefined
-      )
-    );
-    return result;
-  };
+  // Every local store instance and the SSE reader share the same source queue.
+  const serial = (operation) =>
+    withWorkspaceSource(root, async () => {
+      await recover();
+      return operation();
+    });
   async function readInternal(value) {
     await safeFile(value);
     const redirects = await pathRedirects(root),

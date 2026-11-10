@@ -52,6 +52,18 @@ fetch／push 共用 `GitRemoteControls` 的預覽、取消、紀錄重讀及結�
 
 推送規則依據：[git-push 的明確 refspec、快轉檢查與選項](https://git-scm.com/docs/git-push)。
 
+## pull 的來源切換保護（第一步）
+
+`workspace-transition.mjs` 先建立工作區目錄模式筆記的來源保護，尚未執行 Git checkout／快轉，也沒有網頁 pull 執行入口。它沿用 `.workspace-writer.sqlite` 的 OS 鎖，另以 `.workspace-transition.json` 原子持久化工作 ID、token、canonical root、開始時間與真正 worker group；不存筆記正文或憑證。標記與暫存檔不納入 Git。
+
+`runWorkspaceTransition` 要求目前程序屬於宣告的獨立群組，先寫標記，再執行來源切換；擁有者的獨立驗證函式必須明確證明完成，才會重新核對相同標記並解除保護。失敗、例外或程序中斷都留下標記。未知版本／欄位、損壞、超大、symlink 或 hardlink 紀錄都不會被忽略或刪除。
+
+正常筆記 store 在任何自動改名恢復前先檢查標記。程序存活時由 OS 鎖阻擋；父程序停止後即使鎖已釋放，持久標記仍阻擋讀取、儲存與改名，避免把半完成的檔案狀態當成正常來源。`recoverWorkspaceTransition` 不重跑原 apply，只允許另一個已核對群組在原完整群組停止後明確驗證來源；驗證未通過，標記繼續保留。不能因逾時、父 PID 消失或 SQLite 鎖釋放，就推定切換已完成。
+
+SSE 原始碼讀取與所有本機 workspace store 實例共用來源排程，普通讀寫不會互相製造不必要的 busy 錯誤。切換中或待核對時，watcher 保留事件批次並延後讀取，解除保護後才傳送完整來源的 revision；關閉／重開訂閱也不會送出舊批次。Git 狀態與工作紀錄路由不需要讀筆記 store，因此來源待核對時仍可供後續恢復介面使用。
+
+這只是 GIT04d1：其他直接寫入（附件、財務、聊天、設定等）、legacy flat store 的完整 API 協調、Git 候選路徑／ignored 碰撞／保留 runtime 檔案、HEAD／index／工作樹的真正快轉證據，以及瀏覽器草稿和穩定 ID 重載，仍在 GIT04d2–d4。未完成這些整合前不會開放會改動工作樹的 pull 按鈕。
+
 ## 後續執行階段（尚未完成）
 
 預覽不代表取得遠端的新證據，也不代表操作成功。GIT04b–d 還需要：

@@ -1676,7 +1676,7 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
     - [x] GIT04c-fetch 面板預覽／確認／取消／重讀／結果恢復；開面板與重載零自動 POST，雙瀏覽器／390px／深淺色／回應遺失驗收。
     - [x] GIT04c-push 推送固定 HEAD 至明確遠端 ref，非快轉拒絕、遠端失敗及回應遺失恢復，雙瀏覽器驗收。
   - [ ] GIT04d pull 快轉與筆記重新載入：保護草稿與整個工作樹／index，拒絕分歧與衝突，不自動 stash／reset／rebase；MDX 來源與索引一致，驗收整合後再結案 SYS06／232。
-    - [ ] GIT04d1 筆記來源切換保護：沿用跨程序 writer lock，加上持久待核對標記；讀取前不得執行改名恢復，SSE 批次等待核對完成；真實 SIGKILL／存活子程序／HTTP 驗收。
+    - [x] GIT04d1 工作區目錄模式的筆記來源切換保護：沿用跨程序 writer lock，加上持久待核對標記；讀取前不得執行改名恢復，SSE 批次等待核對完成；真實 SIGKILL／存活子程序／HTTP 驗收。
     - [ ] GIT04d2 固定候選版本與完整路徑預覽：raw fast-forward 證據、來源／附件／改名／刪除／ignored 本機碰撞／保留 runtime 檔案，拒絕未知或不安全的來源狀態，不執行 MDX 或可執行 frontmatter。
     - [ ] GIT04d3 整個 repo 的伺服器寫入協調與可恢復快轉：涵蓋附件／財務／聊天／設定等其他寫入，不只筆記 store；記錄每階段，核對 HEAD／index／檔案，衝突不自動 stash／reset／rebase 或重送 checkout。
     - [ ] GIT04d4 面板與草稿：保留本機／其他分頁草稿與待確認儲存，拉取期間避免舊來源覆寫，成功按穩定 ID 重讀改名後筆記；刪除／移工作區保留恢復入口，完整雙瀏覽器驗收後結案 GIT04／SYS06／232。
@@ -1813,3 +1813,11 @@ GIT04c-push：fetch／push 共用 GitRemoteControls，推送預覽顯示固定�
 - [ ] GIT06 工作區 Git remote／上游設定與首次推送。驗收：明確選擇 repo／remote／分支，空遠端或新分支必須顯示「建立分支」的獨立預覽；既有分支被刪除不能自動猜測重建。秘密留在 Git credential 設施，不複製到 MDX／可索引設定；初始 repo／上游設定和真正傳送分開，隔離 bare repo 驗證，不替真人 repo 初始化或改 remote。
 
 GIT04d1 共用程序檢查拆分：將完整 process group 觀測抽到 process-group.mjs，保留 git-commit-worker 原 gitProcessGroupActive 匯出與呼叫介面，供來源切換 worker 共用；新增 currentProcessGroup 以核對 descriptor 確實屬於目前程序。已依 refactoring skill 搜尋所有呼叫處；GitNexus 工具未提供，使用原始碼與真實群組測試驗證。既有 Git commit／fetch／push 的真實中斷測試及第一輪完整 783 tests／137 files 通過；來源切換／SSE 與最終驗收接續 GIT04d1，整體 pull 尚未實作。
+
+GIT04d1：新增持久來源切換 barrier，沿用既有 .workspace-writer.sqlite，開始前驗證目前真正的獨立 process group，原子寫入 .workspace-transition.json 後才執行擁有者 callback。完成驗證必須明確通過且同一標記未改變，才能解除；例外／核對失敗／SIGKILL 均保留標記。復原不重跑 apply，必須由不同群組證明舊完整群組停止並驗證來源。未知版本／欄位、壞 JSON、超大／symlink／hardlink 紀錄拒絕使用且保留原檔；runtime 標記與暫存檔不納入 Git。
+
+workspace store 在自動改名恢復前檢查 barrier，因此鎖釋放也不會讓半完成來源觸發 .move 恢復。SSE raw-source 讀取共用來源排程與鎖，待核對時保留事件批次，解除後才發送完整 revision；停止／重開訂閱不投遞舊批次。排程移至共同來源層，使一般 store 與 watcher 的同程序讀寫排隊，不新增互搶 SQLite 的 busy 錯誤；跨程序仍以真實 OS 鎖協調。
+
+驗收：8 個真實程序／來源／HTTP 案例，加上 watcher 的正常與世代測試；涵蓋成功、核對失敗、父程序 SIGKILL、僅剩子程序、錯 token／重送拒絕、不重跑 apply、未知 MDX／metadata 原樣、壞 move journal 不被觸發、通知保留、正常排程，以及 HTTP 忙碌 503 → 持久待核對 409 → 明確核對後穩定 ID 重讀 200，Git 控制路由全程可讀。最終 785 tests／137 files、Astro check 0 errors／0 warnings（18 hints）、notes build、修改檔 Biome 與 diff --check 通過。
+
+Chromium／Firefox 的 live-source／改名／載入中輸入保留（含 IndexedDB）以及完整 save-state（回應遺失、重載、安全建立、離線重連、明確重試）回歸通過。4321／4324 服務更新後 pages API 皆回 200。只操作合成來源／程序／repo，真人工作區未建立切換標記、未 pull／push／部署。這是來源層基礎；附件／財務／聊天等其他 API、legacy flat store、真正 Git 快轉、ignored／runtime 碰撞與瀏覽器草稿整合仍待 GIT04d2–d4，GIT04／SYS06／232 不結案。[設計與範圍](./workspace-git-sync.md)。

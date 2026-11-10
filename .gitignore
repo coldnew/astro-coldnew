@@ -67,3 +67,5 @@ pnpm-debug.log*
 # Workspace recovery can mutate files, so reads share a crash-safe OS lock.
 **/.workspace-writer.sqlite
 **/.workspace-writer.sqlite-*
+**/.workspace-transition.json
+**/..workspace-transition.json.*.tmp
