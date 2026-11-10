@@ -1665,3 +1665,11 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 新增 verify:git 並接入 verify:notes。隔離 Chromium／Firefox 驗證來源排除、雙層差異、中文改名與舊提交、未知 MDX／HTML 只是文字、390px 深淺色、44px／Escape、讀取失敗與明確重新讀取；瀏覽器零寫入要求，index／HEAD／來源 bytes 完全不變。已檢視窄版深色截圖。GIT02–GIT04／SYS06／232 仍未完成；目前沒有提交／還原／push／pull 控制，不代替後續操作驗收，未修改真人內容或遠端。
 
 - GIT01 補充核對：status 的 Git pathspec 也直接限制在工作區／同 repo 快照根目錄，不先掃描無關程式碼再過濾。最後來源範圍調整後 7 個模型案例重跑；儲存狀態完整 Chromium／Firefox 回歸通過，沒有改變確認版本、草稿保留或明確重試。
+
+
+### GIT02A：固定選定版本與可核對的提交核心（2026-11-10）
+
+- 準備階段以目前 HEAD 為底，僅套入選定磁碟內容經 Git 規則建立的 blob；固定候選 tree、來源 hash／mode、HEAD／分支及 index hash。暫存版本與磁碟不同時，明確以選定磁碟版本為準。準備會建立私有 Git 物件／候選 index，但不切換 HEAD、不改目前 index 或來源。
+- 明確套用先核對版本，再建立 commit。使用原 HEAD 的 compare-and-swap 更新分支，保留未選的 index entry；selected index 只更新為同一候選版本。Git 正常工作樹鎖與本次操作 OS 鎖協調；來源始終不覆寫。初期嘗試在單一 update-ref transaction 同時 symref-verify HEAD 與更新目前分支，實際 Git 2.54 會拒絕隱含重複 HEAD 更新，已改為鎖定原 HEAD、隔離 administrative HEAD 執行共同分支 CAS，並維持真正 HEAD reflog。
+- Git metadata 內保存 prepared／applying／committed／cancelled／reviewed 收據。HEAD 已切換、index 尚未確認的中斷可在重啟後明確收尾，不建立第二筆 commit；HEAD／index 已有其他操作則拒絕套用舊 index。人工停止追蹤核對目前版本後，只釋放本次擁有的鎖與保留 reviewed 紀錄，不改 HEAD／index／來源，不自動回滾。
+- 新增 11 個模型案例：精確 scope、保留其他 staged 工作、相同要求不重複提交、來源／index／HEAD 過期、unborn／二進位／刪除／改名、敏感路徑與 merge 拒絕、ref 切換前後失敗、真正 SIGKILL 後收尾與鎖釋放，以及外部 ref 變更後人工核對。完整 715 tests／130 files、Astro check 0 errors／0 warnings（18 hints）及 notes build 通過。GIT02 的介面與真實磁碟失敗／雙瀏覽器驗收仍在接續，暫不勾選整步。

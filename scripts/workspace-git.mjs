@@ -2,12 +2,11 @@ import { execFile } from 'node:child_process';
 import { constants } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import matter from 'gray-matter';
 import { ContentError } from './content-errors.mjs';
 import { isWorkspaceSourcePath } from './workspace-backup.mjs';
+import { createWorkspaceGitCommits } from './workspace-git-commits.mjs';
 
-const execute = promisify(execFile);
 const LIMIT = 512 * 1024;
 const within = (root, file) =>
   file === root || file.startsWith(`${root}${path.sep}`);
@@ -17,32 +16,51 @@ function problem(message) {
   error.code = 'WORKSPACE_GIT_UNAVAILABLE';
   return error;
 }
-/** All commands are read-only, have explicit argv and disable optional index writes. */
-export function createWorkspaceGit({ workspace, publications }) {
-  async function command(cwd, args, allowMissing = false) {
+/** Bounded argv runner. Read APIs stay read-only; planned mutations are isolated below. */
+export function createWorkspaceGit({
+  workspace,
+  publications,
+  commitHooks = {},
+}) {
+  async function command(cwd, args, allowMissing = false, options = {}) {
     const env = Object.fromEntries(
       Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_'))
     );
     try {
-      const { stdout } = await execute(
-        'rtk',
-        [
-          'proxy',
-          'git',
-          '--no-pager',
-          '--literal-pathspecs',
-          '-c',
-          'core.fsmonitor=false',
-          ...args,
-        ],
-        {
-          cwd,
-          env: { ...env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' },
-          timeout: 10000,
-          maxBuffer: LIMIT,
-          encoding: 'utf8',
-        }
-      );
+      const stdout = await new Promise((resolve, reject) => {
+        const child = execFile(
+          'rtk',
+          [
+            'proxy',
+            'git',
+            '--no-pager',
+            '--literal-pathspecs',
+            '-c',
+            'core.fsmonitor=false',
+            ...args,
+          ],
+          {
+            cwd,
+            env: {
+              ...env,
+              GIT_OPTIONAL_LOCKS: '0',
+              GIT_TERMINAL_PROMPT: '0',
+              ...options.env,
+            },
+            timeout: 10000,
+            maxBuffer: LIMIT,
+            encoding: 'utf8',
+          },
+          (error, stdout, stderr) => {
+            if (error) {
+              error.stderr = stderr;
+              reject(error);
+            } else resolve(stdout);
+          }
+        );
+        child.stdin.on('error', () => {});
+        child.stdin.end(options.input ?? '');
+      });
       return stdout;
     } catch (cause) {
       if (allowMissing && cause.code === 1 && !cause.stderr?.trim())
@@ -350,5 +368,12 @@ export function createWorkspaceGit({ workspace, publications }) {
     }
     return value;
   }
-  return { status, diff, history, commitDiff, pagePath };
+  const commits = createWorkspaceGitCommits({
+    context,
+    command,
+    eligible,
+    safePath,
+    ...commitHooks,
+  });
+  return { status, diff, history, commitDiff, pagePath, ...commits };
 }

@@ -1313,7 +1313,39 @@ export function createWorkspaceApi({
       }
 
       if (url.pathname === '/api/cms/git/status' && req.method === 'GET') {
-        sendJson(res, 200, await git.status());
+        sendJson(res, 200, {
+          ...(await git.status()),
+          pending: await git.pendingCommits(),
+        });
+        return;
+      }
+      if (url.pathname === '/api/cms/git/prepare' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, await git.prepareCommit(payload.paths));
+        return;
+      }
+      if (url.pathname === '/api/cms/git/apply' && req.method === 'POST') {
+        sendJson(
+          res,
+          200,
+          await git.applyCommit(JSON.parse(await getRequestBody(req)))
+        );
+        return;
+      }
+      if (url.pathname === '/api/cms/git/recover' && req.method === 'POST') {
+        sendJson(
+          res,
+          200,
+          await git.recoverCommit(JSON.parse(await getRequestBody(req)))
+        );
+        return;
+      }
+      if (url.pathname === '/api/cms/git/dismiss' && req.method === 'POST') {
+        sendJson(
+          res,
+          200,
+          await git.dismissCommit(JSON.parse(await getRequestBody(req)))
+        );
         return;
       }
       if (url.pathname === '/api/cms/git/file' && req.method === 'GET') {
