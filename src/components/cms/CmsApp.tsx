@@ -5491,8 +5491,9 @@ export function CmsApp() {
     // Inputs inside blocks (e.g. a linked database's cells) keep their keys.
     if (
       event.target instanceof Element &&
-      event.target.closest('.cms-component-block') &&
-      event.target.closest('input, textarea, select')
+      (event.target.closest('.cms-card-options-panel') ||
+        (event.target.closest('.cms-component-block') &&
+          event.target.closest('input, textarea, select, form')))
     )
       return;
     if (handleColumnKeys(event, editor)) return;

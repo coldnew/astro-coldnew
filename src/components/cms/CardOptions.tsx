@@ -58,6 +58,7 @@ export function CardOptions({
         role="dialog"
         aria-label={dialogLabel}
         className="cms-card-options-panel cms-x-post-layout-panel cms-workspace-surface"
+        onKeyDown={(event) => event.stopPropagation()}
       >
         <strong>卡片排版</strong>
         <span>對齊</span>

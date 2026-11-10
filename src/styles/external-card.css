@@ -1,8 +1,8 @@
 .external-card { --card-bg: #fff; --card-text: #0f1419; --card-border: #e1e5e8; --card-muted: #536471; --card-avatar-bg: #eff3f4; --card-link: #1d9bf0; box-sizing: border-box; width: 100%; max-width: 440px; margin: 12px 0; padding: 10px 12px; border: 1px solid var(--card-border); border-radius: 7px; background: var(--card-bg); color: var(--card-text); font: 13px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; overflow-wrap: anywhere; text-align: start; }
 .dark .external-card { --card-bg: #15202b; --card-text: #e7e9ea; --card-border: #38444d; --card-muted: #8b98a5; --card-avatar-bg: #273340; }
 .external-card .external-card-header { display: flex; align-items: center; gap: 7px; margin: 0 0 7px; padding: 0; border: 0; }
-.external-card a { color: var(--card-link); text-decoration: none; }
-.external-card a:hover { text-decoration: underline; }
+.external-card a, .external-card .external-card-body a { color: var(--card-link); text-decoration: none; }
+.external-card a:hover, .external-card .external-card-body a:hover { text-decoration: underline; }
 .external-card a:focus-visible { outline: 2px solid var(--card-link); outline-offset: 3px; border-radius: 3px; }
 .external-card .external-card-avatar-link { flex: 0 0 24px; align-self: flex-start; }
 .external-card .external-card-avatar { display: grid; place-items: center; width: 24px; height: 24px; max-width: none; margin: 0; border: 0; border-radius: 50%; background: var(--card-avatar-bg); object-fit: cover; font-size: 12px; font-weight: 600; color: var(--card-muted); }

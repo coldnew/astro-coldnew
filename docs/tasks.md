@@ -1738,6 +1738,8 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 
 GHC04 實作階段：新增 `ExternalCard`／header／body／footer 與 `external-card.css`，兩種卡片共用原 Twitter 的 440／640px、13px 正文、24px 圓頭像、邊框、間距與深淺配色；移除 GitHub 獨立視覺規格。`CardOptions` 同時供 Twitter／GitHub 使用，右上角原有設定入口保留，GitHub 更新／更換移入 popover，只有更換時才顯示網址表單。742 tests／133 files、Astro check 0 errors／0 warnings（18 hints）與 notes build 通過，瀏覽器比對仍在接續。
 
+GHC04 回歸修正：Firefox 更換 repo 時先關閉 popover 並保持觸發鈕掛載，再聚焦網址欄；表單與共用選單保有自己的鍵盤事件，避免 Enter 被 Yoopta 當成正文操作。共用卡片正文連結保留原 Twitter 的選擇器優先序，避免讀取樣式覆蓋藍色連結。最終 742 tests／133 files、Astro check 0 errors／0 warnings（18 hints）、notes build 與修改檔 Biome 通過；Chromium／Firefox 的 GitHub／共用 UI 演練及完整 Twitter 匯入與靜態卡片回歸均通過。
+
 - [x] GHC01 公開 repo 網址解析與伺服器擷取。只呼叫 GitHub 官方 repository API，不需要 AI 或私人 token；保存描述、星數、fork、主要語言、授權、封存狀態與擷取時間，作者 avatar 下載成雜湊附件。限時／限量，404／rate limit／圖片失敗有明確回覆，不將 issue／profile URL 當 repo。
 - [x] GHC02 共用 `<GitHubCard />` 與 Yoopta 區塊。沿用元件 registry，支援 `/github` 插入、網址擷取、明確更新／更換、左右中對齊與緊湊／寬版；MDX 保存快照，未知屬性／運算式仍保留原始碼。連結可操作，唯讀及來源變動後的舊擷取不得覆寫筆記。
 - [x] GHC03 驗證編輯、重載、MDX 往返、發布快照與無 JS 靜態呈現。Chromium／Firefox 驗證 390px 深淺色、鍵盤、錯誤及慢速回覆；avatar 納入發布附件，讀者不呼叫 GitHub API／遠端 avatar。實際公開 repo 只做讀取煙霧測試，所有寫入在臨時工作區，不發布真人文章。

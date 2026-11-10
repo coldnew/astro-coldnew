@@ -271,7 +271,7 @@ function GitHubBlock({
         <GitHubCard
           {...props}
           controls={
-            !editor.readOnly && !editing ? (
+            !editor.readOnly ? (
               <CardOptions
                 label="GitHub 卡片排版"
                 dialogLabel="GitHub 卡片排版設定"
@@ -292,7 +292,10 @@ function GitHubBlock({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => {
+                  onClick={(event) => {
+                    event.currentTarget
+                      .closest<HTMLElement>('[popover]')
+                      ?.hidePopover();
                     setDraft(url);
                     setEditing(true);
                   }}
@@ -312,6 +315,7 @@ function GitHubBlock({
       {!editor.readOnly && editing && (
         <form
           className="cms-github-form"
+          onKeyDown={(event) => event.stopPropagation()}
           onSubmit={(event) => {
             event.preventDefault();
             void fetchCard(draft);
