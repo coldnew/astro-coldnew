@@ -1669,7 +1669,11 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
   - [ ] GIT04b 遠端操作預覽與持久工作紀錄：明確指定分支、上游與完整 repo 範圍；過期預覽拒絕，程序與回應中斷可核對，禁止自動重送。
     - [x] GIT04b1 預覽服務：固定 HEAD／上游／實際傳輸位置／有效設定／全 repo index 與變更狀態，JSON 原子持久化；可列出、重驗與取消。僅使用隔離 bare repo，不包含網路執行。
     - [ ] GIT04b2 接入網路操作協調鎖、持久 applying／結果與 worker 核對；回應遺失可重讀，無自動重送。UI 確認與結果恢復接續 GIT04c–d。
+      - [x] GIT04b2-fetch 明確 fetch 的協調鎖、持久 applying／終態、完整 process group 核對；開始前／取得後 kill、僅剩子程序時拒絕恢復，恢復不得重新連線。
+      - [ ] GIT04b2-push 將推送接入工作生命週期，加入遠端實際版本與回應遺失核對；不得把本機證據當成遠端已接受。
   - [ ] GIT04c 明確取得遠端記錄與 push：無強制推送，驗證 ref、失敗及遠端已接受但回應遺失的結果；隔離 bare repo。
+    - [ ] GIT04c-fetch 面板預覽／確認／取消／重讀／結果恢復；開面板與重載零自動 POST，雙瀏覽器／390px／深淺色／回應遺失驗收。
+    - [ ] GIT04c-push 推送固定 HEAD 至明確遠端 ref，非快轉拒絕、遠端失敗及回應遺失恢復，雙瀏覽器驗收。
   - [ ] GIT04d pull 快轉與筆記重新載入：保護草稿與整個工作樹／index，拒絕分歧與衝突，不自動 stash／reset／rebase；MDX 來源與索引一致，驗收整合後再結案 SYS06／232。
 - SYS06／232 在四步及整合驗收完成前保持未勾選。GitNexus 工具目前未提供，已讀探索 skill，依原始碼、Git 命令與隔離 repo 驗證資料流。
 
@@ -1776,3 +1780,7 @@ GIT04b1 實作與驗收：新增持久預覽服務及 prepare／check／cancel�
 - [ ] QA02 將 5000 列資料庫的效能證據與整套並行測試負載區分；保留 100ms 實際產品目標，以可重現的量測驗收，避免測試僅因其他建置爭用 CPU 產生偶發失敗。
 
 GIT04b1 服務回歸：Chromium／Firefox 的 Git 面板演練（來源差異、中文改名歷史、錯誤後重讀、390px、Escape）再次通過，瀏覽器零寫入請求。兩個服務更新後，4321／4324 的 remote/plans 唯讀 API 均回 200。所有 prepare／check／cancel 驗證只使用合成 repo，未替真人 repo 建立預覽、推送或部署。
+
+GIT04b2-fetch：加入明確 applyRemoteFetch／recoverRemoteFetch，沿用持久工作紀錄與 OS writer lock，開始前重驗預覽並先持久 applying／worker group。指定分支先取到獨立 refs/notes-remote/<id>，停用 tags／prune／submodule／FETCH_HEAD／maintenance／config refmap，實際地址拒絕二次 insteadOf 改寫。完整 commit 證據確認後以 no-deref CAS 更新 refs/remotes 範圍；tracking symref／並行修改保留原樣並標 needs-review。終態可重讀，成功重複確認不重新連線，失敗不重送；有舊 applying 工作時拒絕新工作，已開始不能取消預覽抹除紀錄。
+
+核心驗收：13 個真實隔離 bare repo／HTTP 案例通過，含額外分支與 tags／prune 設定、HEAD／index／未知 MDX／既有 ref 保留、失敗終態、開始前與取得後 SIGKILL、父程序退出而子程序仍存活的完整群組核對。移除實際 remote 後恢復仍可由本機證據成功（或在開始前中斷時標失敗），證明不會重新連線。UI 驗收與最終完整檢查接續 GIT04c-fetch；push／pull 及總 GIT04b2／c／d 仍未結案。

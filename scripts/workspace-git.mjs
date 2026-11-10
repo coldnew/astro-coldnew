@@ -25,6 +25,7 @@ export function createWorkspaceGit({
   workspace,
   publications,
   commitHooks = {},
+  remoteHooks = {},
   workerGroup,
   gitTimeoutMs = 10000,
 }) {
@@ -71,7 +72,7 @@ export function createWorkspaceGit({
         };
         const timer = setTimeout(
           () => stop('Git command timed out'),
-          gitTimeoutMs
+          options.timeoutMs ?? gitTimeoutMs
         );
         child.stdout.on('data', (chunk) => {
           outputSize += chunk.length;
@@ -503,9 +504,18 @@ export function createWorkspaceGit({
     pagePath,
     noteVersion,
     ...commits,
-    ...createWorkspaceGitRemotePlans({ context, command }),
+    ...createWorkspaceGitRemotePlans({
+      context,
+      command,
+      workerGroup,
+      ...remoteHooks,
+    }),
   };
-  if (!workerGroup && !Object.keys(commitHooks).length) {
+  if (
+    !workerGroup &&
+    !Object.keys(commitHooks).length &&
+    !Object.keys(remoteHooks).length
+  ) {
     for (const action of Object.keys(api))
       api[action] = (...args) =>
         runGitCommitWorker({

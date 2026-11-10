@@ -4,6 +4,7 @@ import { lstat, mkdir, open, readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { atomicJson } from './atomic-json.mjs';
 import { ContentError } from './content-errors.mjs';
+import { createWorkspaceGitRemoteFetch } from './workspace-git-remote-fetch.mjs';
 import { withWriterLock } from './writer-lock.mjs';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -53,8 +54,14 @@ function destination(value) {
   return value.replace(/^[^/@:]+@(?=[^/:]+:)/, '');
 }
 
-/** Persistent local previews only. Nothing here connects, fetches or pushes. */
-export function createWorkspaceGitRemotePlans({ context, command }) {
+/** Previews never connect. Only explicit applyRemoteFetch starts a transfer. */
+export function createWorkspaceGitRemotePlans({
+  context,
+  command,
+  workerGroup,
+  beforeFetch,
+  afterFetch,
+}) {
   async function session() {
     const ctx = await context();
     const gitDir = await realpath(
@@ -105,6 +112,8 @@ export function createWorkspaceGitRemotePlans({ context, command }) {
       );
     if (!targetRef?.startsWith('refs/heads/'))
       throw fail('上游不是明確的遠端分支，未準備操作。');
+    if (!upstream.startsWith('refs/remotes/'))
+      throw fail('上游記錄不在遠端 tracking 範圍，未準備操作。');
     await command(ctx.root, ['check-ref-format', targetRef]);
     const urls = (
       await command(ctx.root, [
@@ -116,7 +125,7 @@ export function createWorkspaceGitRemotePlans({ context, command }) {
         remote,
       ])
     )
-      .trimEnd()
+      .replace(/\n$/, '')
       .split('\n');
     if (urls.length !== 1)
       throw fail('遠端具有多個位置，無法用單一預覽確認，請在 Git 中操作。');
@@ -210,6 +219,8 @@ export function createWorkspaceGitRemotePlans({ context, command }) {
     ...record.plan,
     token: record.token,
     state: record.state,
+    ...(record.message ? { message: record.message } : {}),
+    ...(record.result ? { result: record.result } : {}),
   });
   async function read(ctx, id, expectedToken) {
     if (
@@ -231,7 +242,21 @@ export function createWorkspaceGitRemotePlans({ context, command }) {
       record.plan.id !== id ||
       record.plan.root !== ctx.root ||
       !operations.has(record.plan.operation) ||
-      !['prepared', 'cancelled'].includes(record.state) ||
+      ![
+        'prepared',
+        'cancelled',
+        'applying',
+        'succeeded',
+        'failed',
+        'needs-review',
+      ].includes(record.state) ||
+      (record.workerGroup !== undefined &&
+        record.workerGroup !== null &&
+        (!Number.isSafeInteger(record.workerGroup) ||
+          record.workerGroup <= 1)) ||
+      (record.result &&
+        (!OID.test(record.result.commit ?? '') ||
+          typeof record.result.trackingApplied !== 'boolean')) ||
       !HASH.test(record.token ?? '') ||
       (expectedToken !== undefined && record.token !== expectedToken) ||
       record.token !== token(record.plan)
@@ -283,6 +308,8 @@ export function createWorkspaceGitRemotePlans({ context, command }) {
       ctx.base,
       async () => {
         const record = await read(ctx, id, expectedToken);
+        if (!['prepared', 'cancelled'].includes(record.state))
+          throw fail('此工作已開始，不能取消紀錄；請先核對執行結果。');
         if (record.state !== 'cancelled') {
           record.state = 'cancelled';
           await atomicJson(path.join(ctx.base, `${id}.json`), record);
@@ -296,8 +323,7 @@ export function createWorkspaceGitRemotePlans({ context, command }) {
       }
     );
   }
-  async function remotePlans() {
-    const ctx = await session();
+  async function allRecords(ctx) {
     let names;
     try {
       const info = await lstat(ctx.base);
@@ -318,9 +344,78 @@ export function createWorkspaceGitRemotePlans({ context, command }) {
       (name) => UUID.test(name.slice(0, -5)) && name.endsWith('.json')
     )) {
       const record = await read(ctx, name.slice(0, -5));
-      if (record.state === 'prepared') result.push(view(record));
+      result.push(record);
     }
-    return result.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return result;
   }
-  return { prepareRemote, checkRemotePlan, cancelRemotePlan, remotePlans };
+  async function remotePlans() {
+    const ctx = await session();
+    return (await allRecords(ctx))
+      .filter((record) => record.state !== 'cancelled')
+      .map(view)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+  async function transport(ctx, plan) {
+    const urls = (
+      await command(ctx.root, ['remote', 'get-url', '--all', '--', plan.remote])
+    )
+      .replace(/\n$/, '')
+      .split('\n');
+    if (
+      urls.length !== 1 ||
+      hash(JSON.stringify(urls)) !== plan.endpointsHash ||
+      hash(await command(ctx.root, ['config', '--null', '--list'])) !==
+        plan.configHash
+    )
+      throw fail('遠端傳輸設定已變更，未開始操作。');
+    const url = urls[0];
+    const endpoint =
+      /^[a-z][a-z0-9+.-]*:\/\//i.test(url) || /^[^/]+:/.test(url)
+        ? url
+        : path.resolve(ctx.root, url);
+    // get-url expands insteadOf once. Refuse a second rewrite so the argv URL
+    // cannot silently resolve to a different destination from the preview.
+    const actual = (
+      await command(ctx.root, ['ls-remote', '--get-url', '--', endpoint])
+    ).replace(/\n$/, '');
+    if (actual !== endpoint)
+      throw fail('遠端網址有連鎖改寫，無法使用此預覽；請先整理 Git 設定。');
+    return endpoint;
+  }
+  const locked = (ctx, operation) =>
+    withWriterLock(ctx.base, operation, {
+      name: '.writer.sqlite',
+      label: 'Git 遠端工作紀錄',
+      codePrefix: 'WORKSPACE_GIT_REMOTE',
+    });
+  const write = async (ctx, record) => {
+    record.updatedAt = new Date().toISOString();
+    await atomicJson(path.join(ctx.base, `${record.plan.id}.json`), record);
+  };
+  const fetch = createWorkspaceGitRemoteFetch({
+    session,
+    directory,
+    read: async (ctx, id, token) => {
+      if (!HASH.test(token ?? '')) throw fail('無效的遠端操作確認。');
+      return read(ctx, id, token);
+    },
+    write,
+    view,
+    locked,
+    checkRemotePlan,
+    command,
+    transport,
+    allRecords,
+    fail,
+    workerGroup,
+    beforeFetch,
+    afterFetch,
+  });
+  return {
+    prepareRemote,
+    checkRemotePlan,
+    cancelRemotePlan,
+    remotePlans,
+    ...fetch,
+  };
 }

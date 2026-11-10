@@ -1368,6 +1368,28 @@ export function createWorkspaceApi({
         return;
       }
       if (
+        url.pathname === '/api/cms/git/remote/fetch' &&
+        req.method === 'POST'
+      ) {
+        sendJson(
+          res,
+          200,
+          await git.applyRemoteFetch(JSON.parse(await getRequestBody(req)))
+        );
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/git/remote/recover-fetch' &&
+        req.method === 'POST'
+      ) {
+        sendJson(
+          res,
+          200,
+          await git.recoverRemoteFetch(JSON.parse(await getRequestBody(req)))
+        );
+        return;
+      }
+      if (
         url.pathname === '/api/cms/git/remote/cancel' &&
         req.method === 'POST'
       ) {

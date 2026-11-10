@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import {
   mkdir,
   mkdtemp,
@@ -10,6 +10,7 @@ import {
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { afterEach, expect, test } from 'vitest';
 import { createWorkspaceApi } from './workspace-api.mjs';
@@ -48,6 +49,229 @@ async function setup() {
   const api = () => createWorkspaceGit({ workspace, publications });
   return { root, workspace, remote, branch, git, api };
 }
+
+async function advanceRemote(f: Awaited<ReturnType<typeof setup>>) {
+  const peer = await mkdtemp(path.join(os.tmpdir(), 'git-fetch-peer-'));
+  roots.push(peer);
+  const git = async (...args: string[]) =>
+    (await execute('rtk', ['proxy', 'git', ...args], { cwd: peer })).stdout;
+  await git('clone', '-q', '--branch', f.branch, f.remote, '.');
+  await git('config', 'user.name', 'Peer');
+  await git('config', 'user.email', 'peer@example.invalid');
+  await writeFile(
+    path.join(peer, 'remote-only.mdx'),
+    '<Unknown from="remote" />'
+  );
+  await git('add', '.');
+  await git('commit', '-qm', 'Remote next');
+  await git('push', 'origin', f.branch);
+  await git('branch', 'other');
+  await git('tag', 'remote-only');
+  await git('push', 'origin', 'other', 'refs/tags/remote-only');
+  return (await git('rev-parse', 'HEAD')).trim();
+}
+
+test('explicit fetch isolates one branch, overrides tag/prune/refmap config and preserves HEAD, index, notes and FETCH_HEAD', async () => {
+  const f = await setup();
+  const next = await advanceRemote(f);
+  const head = (await f.git('rev-parse', 'HEAD')).trim();
+  await f.git('config', 'fetch.prune', 'true');
+  await f.git('config', 'fetch.pruneTags', 'true');
+  await f.git('config', 'remote.fixture.tagOpt', '--tags');
+  await f.git('update-ref', 'refs/remotes/fixture/stale', head);
+  await f.git('tag', 'local-only');
+  const index = await readFile(path.join(f.root, '.git/index'));
+  const note = await readFile(path.join(f.workspace, 'pages/note.mdx'));
+  const plan = await f.api().prepareRemote('fetch');
+  const result = await f.api().applyRemoteFetch(plan);
+  expect(result).toMatchObject({
+    state: 'succeeded',
+    result: { commit: next, trackingApplied: true },
+  });
+  expect(
+    (await f.git('rev-parse', `refs/remotes/fixture/${f.branch}`)).trim()
+  ).toBe(next);
+  expect(
+    (await f.git('rev-parse', `refs/notes-remote/${plan.id}`)).trim()
+  ).toBe(next);
+  expect((await f.git('rev-parse', 'refs/remotes/fixture/stale')).trim()).toBe(
+    head
+  );
+  expect((await f.git('tag', '--list')).trim()).toBe('local-only');
+  expect(
+    await f
+      .git('show-ref', '--verify', '--quiet', 'refs/remotes/fixture/other')
+      .then(
+        () => true,
+        () => false
+      )
+  ).toBe(false);
+  expect((await f.git('rev-parse', 'HEAD')).trim()).toBe(head);
+  expect(await readFile(path.join(f.root, '.git/index'))).toEqual(index);
+  expect(await readFile(path.join(f.workspace, 'pages/note.mdx'))).toEqual(
+    note
+  );
+  await expect(
+    readFile(path.join(f.root, '.git/FETCH_HEAD'))
+  ).rejects.toMatchObject({ code: 'ENOENT' });
+  // A repeated confirmation returns persisted success, without a second fetch.
+  await rm(f.remote, { recursive: true });
+  expect((await f.api().applyRemoteFetch(plan)).state).toBe('succeeded');
+  expect((await f.api().recoverRemoteFetch(plan)).state).toBe('succeeded');
+});
+
+test('terminal transport failure is persisted and cannot be silently retried', async () => {
+  const f = await setup();
+  const plan = await f.api().prepareRemote('fetch');
+  await rm(f.remote, { recursive: true });
+  expect(await f.api().applyRemoteFetch(plan)).toMatchObject({
+    state: 'failed',
+  });
+  expect((await f.api().remotePlans())[0].state).toBe('failed');
+  await expect(f.api().applyRemoteFetch(plan)).rejects.toThrow(/未重送/);
+  expect((await f.api().recoverRemoteFetch(plan)).state).toBe('failed');
+  await expect(f.api().cancelRemotePlan(plan)).rejects.toThrow(/已開始/);
+});
+
+test('tracking changes after transfer are preserved and require explicit review', async () => {
+  const f = await setup();
+  const next = await advanceRemote(f);
+  const plan = await f.api().prepareRemote('fetch');
+  await f.git('branch', 'other-local');
+  const direct = createWorkspaceGit({
+    workspace: f.workspace,
+    publications: path.join(f.root, 'publications'),
+    remoteHooks: {
+      afterFetch: async () => {
+        // A tracking symref must never let update-ref dereference a local branch.
+        await f.git('symbolic-ref', plan.upstream, 'refs/heads/other-local');
+      },
+    },
+  });
+  expect(await direct.applyRemoteFetch(plan)).toMatchObject({
+    state: 'needs-review',
+    result: { commit: next, trackingApplied: false },
+  });
+  expect((await f.git('rev-parse', 'other-local')).trim()).toBe(plan.head);
+  expect((await f.git('symbolic-ref', plan.upstream)).trim()).toBe(
+    'refs/heads/other-local'
+  );
+});
+
+test.each([
+  'beforeFetch',
+  'afterFetch',
+  'orphanAfterFetch',
+])('a killed %s worker is recovered from local ref evidence without reconnecting or resending', async (hook) => {
+  const f = await setup();
+  const next = await advanceRemote(f);
+  const plan = await f.api().prepareRemote('fetch');
+  const marker = path.join(f.root, '.git/after-fetch.marker');
+  const script = path.join(f.root, '.git/fetch-harness.mjs');
+  await writeFile(
+    script,
+    `
+import { createWorkspaceGit } from ${JSON.stringify(new URL('./workspace-git.mjs', import.meta.url).href)};
+import { writeFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
+let input = ''; for await (const chunk of process.stdin) input += chunk;
+const args = JSON.parse(input);
+const api = createWorkspaceGit({ workspace: args.workspace, publications: args.publications, workerGroup: args.group,
+  remoteHooks: { [args.hook === 'orphanAfterFetch' ? 'afterFetch' : args.hook]: async () => {
+    if (args.hook === 'orphanAfterFetch') spawn('rtk', ['proxy', process.execPath, '-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+    await writeFile(args.marker, JSON.stringify({ pid: process.pid })); await new Promise(() => setInterval(() => {}, 1000)); } } });
+await api.applyRemoteFetch(args.plan);
+`
+  );
+  const child = spawn(
+    'rtk',
+    ['proxy', process.execPath, '--import', 'tsx', script],
+    { detached: true, stdio: ['pipe', 'pipe', 'pipe'] }
+  );
+  let logs = '';
+  child.stderr.on('data', (chunk) => {
+    logs += chunk;
+  });
+  child.stdout.on('data', () => {});
+  if (!child.pid) throw new Error('Missing worker');
+  const exited = new Promise<void>((resolve) =>
+    child.once('close', () => resolve())
+  );
+  child.stdin.end(
+    JSON.stringify({
+      workspace: f.workspace,
+      publications: path.join(f.root, 'publications'),
+      group: child.pid,
+      marker,
+      plan,
+      hook,
+    })
+  );
+  let orphanLive = false;
+  try {
+    for (let i = 0; ; i++) {
+      if (
+        await readFile(marker, 'utf8').then(
+          () => true,
+          () => false
+        )
+      )
+        break;
+      if (child.exitCode !== null || child.signalCode !== null || i > 150)
+        throw new Error(logs || 'Worker did not reach transfer checkpoint');
+      await delay(50);
+    }
+    const persisted = JSON.parse(
+      await readFile(
+        path.join(f.root, '.git/notes-remote-operations', `${plan.id}.json`),
+        'utf8'
+      )
+    );
+    expect(persisted.state).toBe('applying');
+    expect(persisted.workerGroup).toBe(child.pid);
+    expect((await f.api().remotePlans())[0].state).toBe('applying');
+    await expect(f.api().recoverRemoteFetch(plan)).rejects.toThrow(
+      /另一個程序|仍在執行/
+    );
+    if (hook === 'orphanAfterFetch') {
+      const { pid } = JSON.parse(await readFile(marker, 'utf8'));
+      orphanLive = true;
+      process.kill(pid, 'SIGKILL');
+      await exited;
+      await expect(f.api().recoverRemoteFetch(plan)).rejects.toThrow(
+        /工作群組仍在執行/
+      );
+    }
+    process.kill(-child.pid, 'SIGKILL');
+    orphanLive = false;
+    await exited;
+    const another = await f.api().prepareRemote('fetch');
+    await expect(f.api().applyRemoteFetch(another)).rejects.toThrow(
+      /先前遠端工作尚未核對/
+    );
+    // Remote is gone: a recovery that accidentally reconnects cannot succeed.
+    await rm(f.remote, { recursive: true });
+    await expect(f.api().applyRemoteFetch(plan)).rejects.toThrow(/未重送/);
+    const recovered = await f.api().recoverRemoteFetch(plan);
+    expect(recovered).toMatchObject(
+      hook !== 'beforeFetch'
+        ? {
+            state: 'succeeded',
+            result: { commit: next, trackingApplied: true },
+          }
+        : { state: 'failed' }
+    );
+    expect((await f.git('rev-parse', 'HEAD')).trim()).toBe(plan.head);
+    expect((await f.git('rev-parse', plan.upstream)).trim()).toBe(
+      hook !== 'beforeFetch' ? next : plan.tracking
+    );
+  } finally {
+    if (orphanLive || (child.exitCode === null && child.signalCode === null)) {
+      process.kill(-child.pid, 'SIGKILL');
+      await exited;
+    }
+  }
+}, 20000);
 
 test('preview survives worker recreation, pins whole repo and cancels without changing Git or contacting remote', async () => {
   const f = await setup();
@@ -238,7 +462,39 @@ test('HTTP preview, recovery listing, stale rejection and cancellation use isola
     expect((await request('cancel', plan)).data.state).toBe('cancelled');
     expect((await request('plans')).data.plans).toEqual([]);
     expect((await request('apply', plan)).status).toBe(404);
+    const next = await advanceRemote(f);
+    const fetchPlan = await request('prepare', { operation: 'fetch' });
+    expect(fetchPlan.status).toBe(200);
+    const fetched = await request('fetch', fetchPlan.data);
+    expect(fetched.status).toBe(200);
+    expect(fetched.data).toMatchObject({
+      state: 'succeeded',
+      result: { commit: next, trackingApplied: true },
+    });
+    expect((await request('recover-fetch', fetchPlan.data)).data.state).toBe(
+      'succeeded'
+    );
+    expect((await request('plans')).data.plans[0].state).toBe('succeeded');
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
+});
+
+test('a second insteadOf rewrite cannot change the destination behind a frozen preview', async () => {
+  const f = await setup();
+  await f.git('remote', 'set-url', 'fixture', 'https://first.invalid/repo');
+  await f.git(
+    'config',
+    'url.https://second.invalid/.insteadOf',
+    'https://first.invalid/'
+  );
+  await f.git(
+    'config',
+    'url.https://third.invalid/.insteadOf',
+    'https://second.invalid/'
+  );
+  const plan = await f.api().prepareRemote('fetch');
+  expect(plan.target).toBe('https://second.invalid/repo');
+  await expect(f.api().applyRemoteFetch(plan)).rejects.toThrow(/連鎖改寫/);
+  expect((await f.api().remotePlans())[0].state).toBe('prepared');
 });

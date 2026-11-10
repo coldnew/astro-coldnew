@@ -21,6 +21,8 @@ const ACTIONS = new Set([
   'checkRemotePlan',
   'cancelRemotePlan',
   'remotePlans',
+  'applyRemoteFetch',
+  'recoverRemoteFetch',
 ]);
 const file = fileURLToPath(import.meta.url);
 const execute = promisify(execFile);
