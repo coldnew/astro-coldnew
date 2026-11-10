@@ -500,6 +500,13 @@ test('HTTP note reads stay protected across a killed switch while Git control ro
     expect(await chat.json()).toMatchObject({
       code: 'WORKSPACE_TRANSITION_PENDING',
     });
+    const flat = createContentStore(f.root, { workspaceLayout: false });
+    await expect(flat.read(f.note.path)).rejects.toMatchObject({
+      code: 'WORKSPACE_TRANSITION_PENDING',
+    });
+    await expect(flat.save({ markdown: 'Blocked' })).rejects.toMatchObject({
+      code: 'WORKSPACE_TRANSITION_PENDING',
+    });
     expect((await get('git/remote/plans')).status).toBe(200);
     await recoverWorkspaceTransition(
       f.root,

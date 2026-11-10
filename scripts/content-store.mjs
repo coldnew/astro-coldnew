@@ -7,6 +7,7 @@ import {
 import { ContentError } from './content-errors.mjs';
 import { stringifyNote } from './note-paths.mjs';
 import { createWorkspaceContentStore } from './workspace-content-store.mjs';
+import { withWorkspaceSource } from './workspace-transition.mjs';
 
 export { ContentError } from './content-errors.mjs';
 
@@ -66,12 +67,8 @@ export function createContentStore(root, { workspaceLayout } = {}) {
       root,
       createContentStore(root, { workspaceLayout: false })
     );
-  let writes = Promise.resolve();
-  const serial = (operation) => {
-    const result = writes.then(operation);
-    writes = result.catch(() => {});
-    return result;
-  };
+  const sourceRoot = root;
+  const serial = (operation) => withWorkspaceSource(sourceRoot, operation);
   async function resolve(value) {
     root = await realpath(root);
     if (
@@ -526,8 +523,8 @@ export function createContentStore(root, { workspaceLayout } = {}) {
     );
   }
   return {
-    read,
-    list,
+    read: (value) => serial(() => read(value)),
+    list: () => serial(list),
     transfer: (payload) => serial(() => transfer(payload)),
     move: (payload) => serial(() => move(payload)),
     save: (payload) => serial(() => saveInternal(payload)),
