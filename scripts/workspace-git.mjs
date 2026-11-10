@@ -9,6 +9,7 @@ import { runGitCommitWorker } from './git-commit-worker.mjs';
 import { isWorkspaceSourcePath } from './workspace-backup.mjs';
 import { createWorkspaceGitCommits } from './workspace-git-commits.mjs';
 import { createWorkspaceGitRemoteStatus } from './workspace-git-remote.mjs';
+import { createWorkspaceGitRemotePlans } from './workspace-git-remote-plans.mjs';
 
 const LIMIT = 512 * 1024;
 const within = (root, file) =>
@@ -502,6 +503,7 @@ export function createWorkspaceGit({
     pagePath,
     noteVersion,
     ...commits,
+    ...createWorkspaceGitRemotePlans({ context, command }),
   };
   if (!workerGroup && !Object.keys(commitHooks).length) {
     for (const action of Object.keys(api))

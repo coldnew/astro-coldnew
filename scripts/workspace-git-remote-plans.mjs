@@ -1,0 +1,326 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { constants } from 'node:fs';
+import { lstat, mkdir, open, readdir, realpath } from 'node:fs/promises';
+import path from 'node:path';
+import { atomicJson } from './atomic-json.mjs';
+import { ContentError } from './content-errors.mjs';
+import { withWriterLock } from './writer-lock.mjs';
+
+const hash = (value) => createHash('sha256').update(value).digest('hex');
+const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+const OID = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/;
+const HASH = /^[a-f0-9]{64}$/;
+const operations = new Set(['fetch', 'push', 'pull']);
+function fail(message, code = 'WORKSPACE_GIT_REMOTE_STALE') {
+  const error = new ContentError(message, 409);
+  error.code = code;
+  return error;
+}
+async function bytes(file, limit = 1024 * 1024) {
+  const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    const info = await handle.stat();
+    if (!info.isFile() || info.nlink !== 1 || info.size > limit)
+      throw fail('Git 遠端工作紀錄不是可讀取的一般檔案或超過上限。');
+    const buffer = Buffer.alloc(info.size + 1);
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+    if (bytesRead !== info.size) throw fail('Git 遠端工作紀錄在讀取中改變。');
+    return buffer.subarray(0, bytesRead);
+  } finally {
+    await handle.close();
+  }
+}
+function destination(value) {
+  if (
+    !value ||
+    [...value].some(
+      (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127
+    )
+  )
+    throw fail('遠端位置無法明確辨識，請先檢查 Git 設定。');
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
+    const url = new URL(value);
+    if (!['https:', 'http:', 'ssh:', 'git:', 'file:'].includes(url.protocol))
+      throw fail('此遠端傳輸方式尚不支援，請在 Git 中操作。');
+    url.username = '';
+    url.password = '';
+    url.search = '';
+    url.hash = '';
+    return url.toString();
+  }
+  if (value.includes('::'))
+    throw fail('此遠端 helper 尚不支援，請在 Git 中操作。');
+  return value.replace(/^[^/@:]+@(?=[^/:]+:)/, '');
+}
+
+/** Persistent local previews only. Nothing here connects, fetches or pushes. */
+export function createWorkspaceGitRemotePlans({ context, command }) {
+  async function session() {
+    const ctx = await context();
+    const gitDir = await realpath(
+      (await command(ctx.root, ['rev-parse', '--absolute-git-dir'])).trim()
+    );
+    return {
+      ...ctx,
+      gitDir,
+      base: path.join(gitDir, 'notes-remote-operations'),
+    };
+  }
+  async function directory(ctx) {
+    await mkdir(ctx.base, { recursive: true, mode: 0o700 });
+    const info = await lstat(ctx.base);
+    if (
+      !info.isDirectory() ||
+      info.isSymbolicLink() ||
+      (await realpath(ctx.base)) !== ctx.base
+    )
+      throw fail('Git 遠端工作目錄不是獨立的一般目錄。');
+  }
+  async function snapshot(ctx, operation) {
+    const ref = (
+      await command(ctx.root, ['symbolic-ref', '--quiet', 'HEAD'], true)
+    )?.trim();
+    if (!ref?.startsWith('refs/heads/'))
+      throw fail('目前是分離 HEAD，請先切換到分支。');
+    const raw = await command(ctx.root, [
+      'for-each-ref',
+      '--format=%(refname)%00%(objectname)%00%(upstream)%00%(upstream:remotename)%00%(upstream:remoteref)',
+      '--',
+      ref,
+    ]);
+    const [actualRef, head, upstream, remote, targetRef] = raw
+      .trimEnd()
+      .split('\0');
+    if (actualRef !== ref || !OID.test(head ?? ''))
+      throw fail('目前分支尚無可同步的提交。');
+    if (
+      !upstream ||
+      !remote ||
+      remote === '.' ||
+      remote.startsWith('-') ||
+      /\s/.test(remote)
+    )
+      throw fail(
+        '請先為目前分支設定明確的遠端上游；本機分支上游不進行遠端同步。'
+      );
+    if (!targetRef?.startsWith('refs/heads/'))
+      throw fail('上游不是明確的遠端分支，未準備操作。');
+    await command(ctx.root, ['check-ref-format', targetRef]);
+    const urls = (
+      await command(ctx.root, [
+        'remote',
+        'get-url',
+        ...(operation === 'push' ? ['--push'] : []),
+        '--all',
+        '--',
+        remote,
+      ])
+    )
+      .trimEnd()
+      .split('\n');
+    if (urls.length !== 1)
+      throw fail('遠端具有多個位置，無法用單一預覽確認，請在 Git 中操作。');
+    const target = destination(urls[0]);
+    const configHash = hash(
+      await command(ctx.root, ['config', '--null', '--list'])
+    );
+    const tracking =
+      (
+        await command(
+          ctx.root,
+          ['rev-parse', '--verify', '--quiet', `${upstream}^{commit}`],
+          true
+        )
+      )?.trim() ?? null;
+    if (tracking !== null && !OID.test(tracking))
+      throw fail('上游版本無法辨識。');
+    if (operation !== 'fetch' && !tracking)
+      throw fail('尚無上游本機記錄，請先明確取得遠端版本。');
+    const counts = tracking
+      ? (
+          await command(ctx.root, [
+            'rev-list',
+            '--left-right',
+            '--count',
+            `${head}...${tracking}`,
+            '--',
+          ])
+        ).trim()
+      : null;
+    if (counts !== null && !/^\d+\s+\d+$/.test(counts))
+      throw fail('版本數量無法核對。');
+    const [ahead, behind] = counts
+      ? counts.split(/\s+/).map(Number)
+      : [null, null];
+    const status = await command(ctx.root, [
+      'status',
+      '--porcelain=v1',
+      '-z',
+      '--untracked-files=all',
+    ]);
+    if (operation === 'pull' && status)
+      throw fail(
+        '整個 repository 有未提交或未追蹤內容；請先儲存並提交或自行整理，再準備拉取。'
+      );
+    if (operation === 'pull' && ahead)
+      throw fail('本機有獨有提交，未準備快轉拉取；不自動合併或覆寫。');
+    if (operation === 'push' && behind)
+      throw fail('上游記錄有本機缺少的提交，未準備推送；不強制覆寫。');
+    for (const name of [
+      'MERGE_HEAD',
+      'CHERRY_PICK_HEAD',
+      'REVERT_HEAD',
+      'rebase-apply',
+      'rebase-merge',
+      'sequencer',
+      'index.lock',
+      'HEAD.lock',
+    ]) {
+      try {
+        await lstat(path.join(ctx.gitDir, name));
+      } catch (error) {
+        if (error.code === 'ENOENT') continue;
+        throw error;
+      }
+      throw fail('Git 有尚未完成的操作或鎖，請先核對。');
+    }
+    if ((await command(ctx.root, ['ls-files', '--unmerged'])).trim())
+      throw fail('Git index 有未解決的衝突。');
+    return {
+      ref,
+      head,
+      upstream,
+      remote,
+      targetRef,
+      target,
+      endpointsHash: hash(JSON.stringify(urls)),
+      configHash,
+      tracking,
+      ahead,
+      behind,
+      worktreeHash: hash(status),
+      dirty: Boolean(status),
+      indexHash: hash(
+        await bytes(path.join(ctx.gitDir, 'index'), 50 * 1024 * 1024)
+      ),
+    };
+  }
+  const token = (plan) => hash(JSON.stringify(plan));
+  const view = (record) => ({
+    ...record.plan,
+    token: record.token,
+    state: record.state,
+  });
+  async function read(ctx, id, expectedToken) {
+    if (
+      !UUID.test(id ?? '') ||
+      (expectedToken !== undefined && !HASH.test(expectedToken))
+    )
+      throw fail('無效的遠端操作確認。');
+    await directory(ctx);
+    let record;
+    try {
+      record = JSON.parse(
+        (await bytes(path.join(ctx.base, `${id}.json`))).toString('utf8')
+      );
+    } catch {
+      throw fail('遠端工作紀錄無法讀取，已保留原檔供核對。');
+    }
+    if (
+      record?.plan?.version !== 1 ||
+      record.plan.id !== id ||
+      record.plan.root !== ctx.root ||
+      !operations.has(record.plan.operation) ||
+      !['prepared', 'cancelled'].includes(record.state) ||
+      !HASH.test(record.token ?? '') ||
+      (expectedToken !== undefined && record.token !== expectedToken) ||
+      record.token !== token(record.plan)
+    )
+      throw fail('遠端工作紀錄與預覽不符，未開始操作。');
+    return record;
+  }
+  async function prepareRemote(operation) {
+    if (!operations.has(operation)) throw fail('不支援的 Git 遠端操作。');
+    const ctx = await session();
+    const captured = await snapshot(ctx, operation);
+    if (
+      JSON.stringify(await snapshot(ctx, operation)) !==
+      JSON.stringify(captured)
+    )
+      throw fail('Git 版本或設定在準備中變更，請重新準備。');
+    await directory(ctx);
+    const plan = {
+      version: 1,
+      id: randomUUID(),
+      root: ctx.root,
+      operation,
+      scope: 'repository',
+      createdAt: new Date().toISOString(),
+      ...captured,
+    };
+    const record = { plan, token: token(plan), state: 'prepared' };
+    await atomicJson(path.join(ctx.base, `${plan.id}.json`), record);
+    return view(record);
+  }
+  async function checkRemotePlan({ id, token: expectedToken }) {
+    if (!HASH.test(expectedToken ?? '')) throw fail('無效的遠端操作確認。');
+    const ctx = await session();
+    const record = await read(ctx, id, expectedToken);
+    if (record.state !== 'prepared') throw fail('此遠端操作預覽已取消。');
+    const current = await snapshot(ctx, record.plan.operation);
+    for (const [key, value] of Object.entries(current))
+      if (record.plan[key] !== value)
+        throw fail(
+          'Git 版本、工作樹或遠端設定已變更，請重新準備；未開始操作。'
+        );
+    return view(record);
+  }
+  async function cancelRemotePlan({ id, token: expectedToken }) {
+    if (!HASH.test(expectedToken ?? '')) throw fail('無效的遠端操作確認。');
+    const ctx = await session();
+    await directory(ctx);
+    return withWriterLock(
+      ctx.base,
+      async () => {
+        const record = await read(ctx, id, expectedToken);
+        if (record.state !== 'cancelled') {
+          record.state = 'cancelled';
+          await atomicJson(path.join(ctx.base, `${id}.json`), record);
+        }
+        return view(record);
+      },
+      {
+        name: '.writer.sqlite',
+        label: 'Git 遠端工作紀錄',
+        codePrefix: 'WORKSPACE_GIT_REMOTE',
+      }
+    );
+  }
+  async function remotePlans() {
+    const ctx = await session();
+    let names;
+    try {
+      const info = await lstat(ctx.base);
+      if (
+        !info.isDirectory() ||
+        info.isSymbolicLink() ||
+        (await realpath(ctx.base)) !== ctx.base
+      )
+        throw fail('Git 遠端工作目錄無法核對。');
+      names = await readdir(ctx.base);
+    } catch (error) {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    }
+    if (names.length > 1000) throw fail('遠端工作紀錄過多，請先核對。');
+    const result = [];
+    for (const name of names.filter(
+      (name) => UUID.test(name.slice(0, -5)) && name.endsWith('.json')
+    )) {
+      const record = await read(ctx, name.slice(0, -5));
+      if (record.state === 'prepared') result.push(view(record));
+    }
+    return result.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+  return { prepareRemote, checkRemotePlan, cancelRemotePlan, remotePlans };
+}

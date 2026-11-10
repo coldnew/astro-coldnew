@@ -1342,6 +1342,43 @@ export function createWorkspaceApi({
         return;
       }
       if (
+        url.pathname === '/api/cms/git/remote/plans' &&
+        req.method === 'GET'
+      ) {
+        sendJson(res, 200, { plans: await git.remotePlans() });
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/git/remote/prepare' &&
+        req.method === 'POST'
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, await git.prepareRemote(payload.operation));
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/git/remote/check' &&
+        req.method === 'POST'
+      ) {
+        sendJson(
+          res,
+          200,
+          await git.checkRemotePlan(JSON.parse(await getRequestBody(req)))
+        );
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/git/remote/cancel' &&
+        req.method === 'POST'
+      ) {
+        sendJson(
+          res,
+          200,
+          await git.cancelRemotePlan(JSON.parse(await getRequestBody(req)))
+        );
+        return;
+      }
+      if (
         url.pathname === '/api/cms/git/restore/prepare' &&
         req.method === 'POST'
       ) {

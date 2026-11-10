@@ -17,6 +17,10 @@ const ACTIONS = new Set([
   'applyCommit',
   'recoverCommit',
   'dismissCommit',
+  'prepareRemote',
+  'checkRemotePlan',
+  'cancelRemotePlan',
+  'remotePlans',
 ]);
 const file = fileURLToPath(import.meta.url);
 const execute = promisify(execFile);

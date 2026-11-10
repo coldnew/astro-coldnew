@@ -1667,6 +1667,8 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - [ ] GIT04 明確 push／pull 與遠端狀態。pull 前保護草稿與工作樹，禁止自動覆寫、reset 或合併衝突；顯示失敗／待確認及重讀入口。只用隔離 bare repo 驗證，不推送真人遠端。
   - [x] GIT04a 上游狀態：本機記錄比較、領先／落後／分歧、缺失／未設定／分離 HEAD；清楚標示不連線與整個 repository 範圍。隔離 bare repo 與雙瀏覽器驗收。
   - [ ] GIT04b 遠端操作預覽與持久工作紀錄：明確指定分支、上游與完整 repo 範圍；過期預覽拒絕，程序與回應中斷可核對，禁止自動重送。
+    - [x] GIT04b1 預覽服務：固定 HEAD／上游／實際傳輸位置／有效設定／全 repo index 與變更狀態，JSON 原子持久化；可列出、重驗與取消。僅使用隔離 bare repo，不包含網路執行。
+    - [ ] GIT04b2 接入網路操作協調鎖、持久 applying／結果與 worker 核對；回應遺失可重讀，無自動重送。UI 確認與結果恢復接續 GIT04c–d。
   - [ ] GIT04c 明確取得遠端記錄與 push：無強制推送，驗證 ref、失敗及遠端已接受但回應遺失的結果；隔離 bare repo。
   - [ ] GIT04d pull 快轉與筆記重新載入：保護草稿與整個工作樹／index，拒絕分歧與衝突，不自動 stash／reset／rebase；MDX 來源與索引一致，驗收整合後再結案 SYS06／232。
 - SYS06／232 在四步及整合驗收完成前保持未勾選。GitNexus 工具目前未提供，已讀探索 skill，依原始碼、Git 命令與隔離 repo 驗證資料流。
@@ -1763,3 +1765,14 @@ GHC04 最終驗收：Chromium／Firefox 實測兩種卡片於 1280px／390px、l
 GIT04a 來源層：加入唯讀上游本機記錄比較；隔離 bare repo 證明 current／ahead／behind／diverged、缺失／未設定／unborn／detached，以及不自動 fetch、不暴露 remote URL、不改 refs／index／config／來源。提交數包含整個 repo（含程式碼）。讀取中 HEAD／分支／上游版本變動會拒絕混合結果。完整 744 tests／133 files 通過；最後新增的競態案例連同真實 Git fixture 共 15 tests／2 files 通過。Astro check 0 errors／0 warnings（18 hints）、notes build 與修改檔 Biome 通過。
 
 GIT04a UI 驗收：Git 面板加入上游版本區，顯示本機獨有／上游記錄獨有數量與整個 repo 範圍；不宣稱已連線或已同步。Chromium／Firefox 真實隔離 bare repo 驗證狀態呈現、既有差異／中文改名歷史、錯誤後重讀、390px 深淺色與 Escape，零寫入要求；HEAD／refs／index／config／來源 bytes 不變且 FETCH_HEAD 未建立。已檢視手機深色截圖；4321 Git status API 與 4324 app 均回 200。GIT04b–d／SYS06／232 仍未完成，未操作真人遠端、部署或提交筆記。
+
+GIT04b1 實作與驗收：新增持久預覽服務及 prepare／check／cancel／plans API，透過既有隔離 worker 操作，只寫 `<git-dir>/notes-remote-operations`；不執行網路操作或改 HEAD／refs／index／筆記。固定有效設定與解析後傳輸位置的雜湊，push 正確讀取 pushurl；可閱讀目的位置去除 URL userinfo／query／fragment，紀錄不存憑證。預覽在兩次來源比對後原子寫入，可於 worker 重啟後列出與重驗，取消具協調鎖且可重複。pull 檢查整個 repo（包括清單外未追蹤／已 staged 程式碼），拒絕本機獨有提交；缺少上游記錄只能準備 fetch，多位置／helper／分離 HEAD／未完成 Git 操作拒絕。隔離 bare repo 的 6 個測試涵蓋 worker 重建、過期 HEAD／index／狀態／設定、pushurl 與憑證排除、保留來源、損壞／symlink 紀錄、真實 HTTP 重讀與取消，apply 仍為 404。
+
+驗收：完整 753 tests／135 files、Astro check 0 errors／0 warnings（18 hints）、notes build 與修改檔 Biome 通過。第一輪並行建置與檢查時，既有資料庫 100ms benchmark（100.16ms）與 Shiki scope tokenization 曾失敗；28 個針對性測試及停止其他建置後的完整重跑通過，未改門檻或吞掉錯誤。GIT04b2／c／d 仍未完成，服務層預覽尚未接面板確認流程。[遠端同步設計與後續 gate](./workspace-git-sync.md)。
+
+### 本輪發現的驗證穩定性
+
+- [ ] QA01 語法上色在高負載時曾於 Shiki scopeName 的 startIndex 讀取失敗；需重現並設計保留原始碼的降級，避免編輯器／靜態建置失敗，不取消既有字串／註解語意保護。
+- [ ] QA02 將 5000 列資料庫的效能證據與整套並行測試負載區分；保留 100ms 實際產品目標，以可重現的量測驗收，避免測試僅因其他建置爭用 CPU 產生偶發失敗。
+
+GIT04b1 服務回歸：Chromium／Firefox 的 Git 面板演練（來源差異、中文改名歷史、錯誤後重讀、390px、Escape）再次通過，瀏覽器零寫入請求。兩個服務更新後，4321／4324 的 remote/plans 唯讀 API 均回 200。所有 prepare／check／cancel 驗證只使用合成 repo，未替真人 repo 建立預覽、推送或部署。
