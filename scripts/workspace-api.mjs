@@ -1485,9 +1485,8 @@ export function createWorkspaceApi({
         url.pathname === '/api/cms/git/restore/apply' &&
         req.method === 'POST'
       ) {
-        const result = await gitRestore.apply(
-          JSON.parse(await getRequestBody(req))
-        );
+        const payload = JSON.parse(await getRequestBody(req));
+        const result = await withSource(() => gitRestore.apply(payload));
         sendJson(res, 200, { ...result, post: detail(result.post) });
         return;
       }
@@ -1616,21 +1615,21 @@ export function createWorkspaceApi({
         const payload = JSON.parse(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
         const result = url.pathname.endsWith('/retry')
-          ? await trashOperations.retry(payload)
-          : await trashOperations.dismiss(payload);
+          ? await withSource(() => trashOperations.retry(payload))
+          : await withSource(() => trashOperations.dismiss(payload));
         sendJson(res, result.ok ? 200 : 409, result);
         return;
       }
 
       if (url.pathname === '/api/cms/trash' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
-        const result = await trashOperations.move(payload);
+        const result = await withSource(() => trashOperations.move(payload));
         sendTrashResult(res, { ...result, post: detail(result.post) });
         return;
       }
       if (url.pathname === '/api/cms/restore' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
-        const result = await trashOperations.restore(payload);
+        const result = await withSource(() => trashOperations.restore(payload));
         sendJson(res, result.ok ? 200 : 409, {
           ...result,
           ...(result.post ? { post: detail(result.post) } : {}),
@@ -1639,7 +1638,7 @@ export function createWorkspaceApi({
       }
       if (url.pathname === '/api/cms/purge' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
-        const result = await trashOperations.purge(payload);
+        const result = await withSource(() => trashOperations.purge(payload));
         sendTrashResult(res, {
           ok: result.ok,
           purged: result.purgedIds.length,
@@ -1650,7 +1649,10 @@ export function createWorkspaceApi({
       if (url.pathname === '/api/cms/trash/empty' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
-        sendTrashResult(res, await trashOperations.empty(payload));
+        sendTrashResult(
+          res,
+          await withSource(() => trashOperations.empty(payload))
+        );
         return;
       }
 
