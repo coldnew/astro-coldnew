@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 
 /** Shared reading surface for saved external content, independent of its provider. */
 export function ExternalCard({
@@ -20,9 +20,80 @@ export function ExternalCard({
 }
 export function ExternalCardHeader({
   className = '',
-  ...props
-}: HTMLAttributes<HTMLElement>) {
-  return <header {...props} className={`external-card-header ${className}`} />;
+  avatarClassName = '',
+  name,
+  subtitle,
+  avatarAlt = name,
+  avatar,
+  profileUrl,
+  profileLabel,
+  identityUrl = profileUrl,
+  sourceUrl,
+  sourceLabel,
+  mark,
+  controls,
+}: {
+  className?: string;
+  avatarClassName?: string;
+  name: string;
+  subtitle: string;
+  avatarAlt?: string;
+  avatar?: string;
+  profileUrl?: string;
+  profileLabel: string;
+  identityUrl?: string;
+  sourceUrl?: string;
+  sourceLabel: string;
+  mark: ReactNode;
+  controls?: ReactNode;
+}) {
+  const avatarClass = `external-card-avatar ${avatarClassName}`;
+  return (
+    <header className={`external-card-header ${className}`}>
+      <a
+        className="external-card-avatar-link"
+        href={profileUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={profileLabel}
+      >
+        {avatar ? (
+          <img
+            className={avatarClass}
+            src={avatar}
+            alt={`${avatarAlt} 頭像`}
+            width={24}
+            height={24}
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <span className={avatarClass} aria-hidden="true">
+            {Array.from(avatarAlt)[0]}
+          </span>
+        )}
+      </a>
+      <a
+        className="external-card-identity"
+        href={identityUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <strong>{name}</strong>
+        <span>{subtitle}</span>
+      </a>
+      {controls}
+      <a
+        className="external-card-mark"
+        href={sourceUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={sourceLabel}
+      >
+        {mark}
+      </a>
+    </header>
+  );
 }
 export function ExternalCardBody({
   className = '',

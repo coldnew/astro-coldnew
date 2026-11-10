@@ -21,6 +21,6 @@
 .external-card[data-width="full"] { max-width: none; }
 @media (max-width:640px) { .external-card { padding: 10px; margin-block: 10px; font-size: 13px; } }
 .github-card-description { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.github-card-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 7px; color: var(--card-muted); font-size: 11px; }
-.github-card-stats a { display: inline-flex; align-items: center; gap: 4px; color: inherit; }
 .github-card-archived { border: 1px solid var(--card-border); border-radius: 10px; padding: 0 5px; font-size: 10px; }
+.external-card .external-card-footer > a { display: inline-flex; align-items: center; gap: 4px; }
+.external-card .external-card-mark > svg { display: block; }

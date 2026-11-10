@@ -67,56 +67,25 @@ export function GitHubCard({
       width={width}
       aria-label={`GitHub repository ${repo.owner}/${repo.repo}`}
     >
-      <ExternalCardHeader>
-        <a
-          className="external-card-avatar-link"
-          href={`https://github.com/${repo.owner}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`${repo.owner} 的 GitHub 個人頁`}
-        >
-          {picture ? (
-            <img
-              className="external-card-avatar"
-              src={picture}
-              alt={`${repo.owner} 頭像`}
-              width={24}
-              height={24}
-              loading="lazy"
-              decoding="async"
-            />
-          ) : (
-            <span className="external-card-avatar" aria-hidden="true">
-              {repo.owner[0]}
-            </span>
-          )}
-        </a>
-        <a
-          className="external-card-identity"
-          href={repo.url}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <strong>{repo.repo}</strong>
-          <span>{repo.owner}</span>
-        </a>
-        {controls}
-        <a
-          className="external-card-mark"
-          href={repo.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="在 GitHub 開啟 repository"
-        >
-          <BookMarked size={17} aria-hidden="true" />
-        </a>
-      </ExternalCardHeader>
-      <ExternalCardBody>
-        {description && (
+      <ExternalCardHeader
+        name={repo.repo}
+        subtitle={repo.owner}
+        avatar={picture}
+        avatarAlt={repo.owner}
+        profileUrl={`https://github.com/${repo.owner}`}
+        profileLabel={`${repo.owner} 的 GitHub 個人頁`}
+        identityUrl={repo.url}
+        sourceUrl={repo.url}
+        sourceLabel="在 GitHub 開啟 repository"
+        mark={<BookMarked size={17} aria-hidden="true" />}
+        controls={controls}
+      />
+      {description && (
+        <ExternalCardBody>
           <p className="github-card-description">{description}</p>
-        )}
-      </ExternalCardBody>
-      <div className="github-card-stats">
+        </ExternalCardBody>
+      )}
+      <ExternalCardFooter title={fetched ? `資料擷取於 ${fetched}` : undefined}>
         {language && <span>{language}</span>}
         {starCount !== null && (
           <a
@@ -142,9 +111,6 @@ export function GitHubCard({
         )}
         {license && <span>{license}</span>}
         {archived && <span className="github-card-archived">Archived</span>}
-      </div>
-      <ExternalCardFooter>
-        {fetched && <time dateTime={fetchedAt}>資料擷取於 {fetched}</time>}
         <a href={repo.url} target="_blank" rel="noopener noreferrer">
           在 GitHub 查看 <span aria-hidden="true">↗</span>
         </a>

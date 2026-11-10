@@ -184,53 +184,19 @@ export function XPostCard({
       width={width}
       aria-label={`X 貼文：${author}`}
     >
-      <ExternalCardHeader className="x-post-card-header">
-        <a
-          className="external-card-avatar-link x-post-card-avatar-link"
-          href={profile}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`${author} 的 X 個人頁`}
-        >
-          {image ? (
-            <img
-              className="external-card-avatar x-post-card-avatar"
-              src={image}
-              alt={`${author} 頭像`}
-              width="24"
-              height="24"
-              loading="lazy"
-              decoding="async"
-            />
-          ) : (
-            <span
-              className="external-card-avatar x-post-card-avatar"
-              aria-hidden="true"
-            >
-              {Array.from(author)[0]}
-            </span>
-          )}
-        </a>
-        <a
-          className="external-card-identity x-post-card-author"
-          href={profile}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <strong>{author}</strong>
-          <span>{handle}</span>
-        </a>
-        {controls}
-        <a
-          className="external-card-mark x-post-card-mark"
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="在 X 開啟原始貼文"
-        >
-          𝕏
-        </a>
-      </ExternalCardHeader>
+      <ExternalCardHeader
+        className="x-post-card-header"
+        avatarClassName="x-post-card-avatar"
+        name={author}
+        subtitle={handle}
+        avatar={image}
+        profileUrl={profile}
+        profileLabel={`${author} 的 X 個人頁`}
+        sourceUrl={href}
+        sourceLabel="在 X 開啟原始貼文"
+        mark="𝕏"
+        controls={controls}
+      />
       <ExternalCardBody className="x-post-card-body">
         {text !== undefined ? (
           <PostBody text={text} links={links} />
