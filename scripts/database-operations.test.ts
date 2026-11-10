@@ -51,6 +51,100 @@ async function setup() {
   return { root, pages, directory, store, save, db, database, first, second };
 }
 
+test('adding a two-way relation rejects a foreign workspace before either schema changes', async () => {
+  const f = await setup();
+  const foreign = await f.db.create({
+    workspaceId: 'foreign',
+    title: 'Other workspace',
+  });
+  const tracker = createDatabases({
+    store: f.store,
+    save: f.save,
+    operationsDirectory: f.directory,
+  });
+  const before = await f.store.list();
+  await expect(
+    tracker.changeSchema(f.database.id, {
+      type: 'add',
+      property: {
+        name: 'Foreign',
+        type: 'relation',
+        database: foreign.id,
+        twoWay: true,
+      },
+    })
+  ).rejects.toThrow(/工作區/);
+  expect(await f.store.list()).toEqual(before);
+  await tracker.changeSchema(f.database.id, {
+    type: 'add',
+    property: {
+      name: 'Foreign',
+      type: 'relation',
+      database: foreign.id,
+      twoWay: false,
+    },
+  });
+  expect((await f.store.read(foreign.path)).revision).toBe(foreign.revision);
+  expect(
+    (await f.store.read(f.database.path)).frontmatter.database.properties
+  ).toContainEqual({ name: 'Foreign', type: 'relation', database: foreign.id });
+});
+
+test('a partial two-way relation creation retains both original schemas for explicit restart review', async () => {
+  const f = await setup();
+  const partner = await f.db.create({
+    workspaceId: 'personal',
+    title: 'Partner',
+  });
+  const tracker = createDatabases({
+    store: f.store,
+    operationsDirectory: f.directory,
+    save: (payload: Record<string, unknown>) => {
+      if (payload.path === f.database.path)
+        throw new Error('primary schema disk failure');
+      return f.save(payload);
+    },
+  });
+  await expect(
+    tracker.changeSchema(f.database.id, {
+      type: 'add',
+      property: {
+        name: 'Partner',
+        type: 'relation',
+        database: partner.id,
+        twoWay: true,
+      },
+    })
+  ).rejects.toMatchObject({ code: 'DATABASE_OPERATION_PARTIAL' });
+  const changed = await f.store.read(partner.path);
+  expect(changed.frontmatter.database.properties).toContainEqual({
+    name: 'DB',
+    type: 'relation',
+    database: f.database.id,
+    reverse: 'Partner',
+  });
+  expect((await f.store.read(f.database.path)).revision).toBe(
+    f.database.revision
+  );
+  const before = await f.store.list();
+  const restarted = createDatabases({
+    store: f.store,
+    save: f.save,
+    operationsDirectory: f.directory,
+  });
+  const [report] = (await restarted.get(f.database.id)).recovery;
+  expect(report).toMatchObject({ confirmed: 1, prepared: 1 });
+  expect(report.targets).toContainEqual(
+    expect.objectContaining({ id: partner.id, status: 'written' })
+  );
+  expect(report.targets).toContainEqual(
+    expect.objectContaining({ id: f.database.id, status: 'unchanged' })
+  );
+  expect(await f.store.list()).toEqual(before);
+  await restarted.reviewOperation(f.database.id, report.id);
+  expect(await f.store.list()).toEqual(before);
+});
+
 test('restart exposes partial rename scope and confirms receipts without rewriting sources', async () => {
   const f = await setup();
   let writes = 0;

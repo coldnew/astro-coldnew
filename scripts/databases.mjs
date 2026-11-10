@@ -500,6 +500,11 @@ export function createDatabases({
           const other = target === id ? { page, schema } : await load(target);
           property.database = target;
           if (action.property.twoWay && target !== id) {
+            if (other.page.workspaceId !== page.workspaceId)
+              throw new ContentError(
+                '跨工作區僅支援單向關聯；未寫入任一資料庫，請取消雙向選項後再操作。',
+                409
+              );
             // The related database gets a property linking back.
             const taken = new Set([
               TITLE,

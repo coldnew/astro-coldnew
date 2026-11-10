@@ -40,6 +40,7 @@ export type DatabaseRow = Row & {
   icon?: string;
   modifiedAt: string;
 };
+type DatabaseOption = { id: string; title: string; workspaceId?: string };
 export type DatabaseData = {
   recovery?: {
     id: string;
@@ -71,7 +72,7 @@ export const DatabaseHost = createContext<{
   version: unknown;
   onOpenRow: (row: { path: string }) => void;
   coverUrl: (cover: string, path: string) => string | null;
-  databases: { id: string; title: string }[];
+  databases: DatabaseOption[];
   templates: { id: string; title: string }[];
 } | null>(null);
 
@@ -523,7 +524,7 @@ export function DatabaseTable({
   databases = [],
 }: {
   /** Databases a relation can point to. */
-  databases?: { id: string; title: string }[];
+  databases?: DatabaseOption[];
   data: DatabaseData;
   view: View;
   rows: DatabaseRow[];
@@ -541,6 +542,12 @@ export function DatabaseTable({
   const [newType, setNewType] = useState<PropertyType>('text');
   const [relationTarget, setRelationTarget] = useState('');
   const [twoWay, setTwoWay] = useState(true);
+  const targetWorkspace = databases.find(
+    (item) => item.id === relationTarget
+  )?.workspaceId;
+  const crossWorkspaceRelation = Boolean(
+    targetWorkspace && targetWorkspace !== data.database.workspaceId
+  );
   const [rollupRelation, setRollupRelation] = useState('');
   const [rollupTarget, setRollupTarget] = useState('');
   const [rollupFn, setRollupFn] = useState<RollupFn>('count');
@@ -632,7 +639,10 @@ export function DatabaseTable({
                         name: newName.trim(),
                         type: newType,
                         ...(newType === 'relation'
-                          ? { database: relationTarget, twoWay }
+                          ? {
+                              database: relationTarget,
+                              twoWay: twoWay && !crossWorkspaceRelation,
+                            }
                           : {}),
                         ...(newType === 'formula'
                           ? { expression: formula }
@@ -692,11 +702,17 @@ export function DatabaseTable({
                       <label className="cms-db-check">
                         <input
                           type="checkbox"
-                          checked={twoWay}
+                          checked={twoWay && !crossWorkspaceRelation}
+                          disabled={crossWorkspaceRelation}
                           onChange={(event) => setTwoWay(event.target.checked)}
                         />
                         雙向（對方也顯示此關聯）
                       </label>
+                      {crossWorkspaceRelation && (
+                        <small>
+                          跨工作區僅支援單向關聯，不修改對方的資料庫。
+                        </small>
+                      )}
                     </>
                   )}
                   {newType === 'formula' && (
@@ -1311,7 +1327,7 @@ export function DatabaseView({
   initialView?: string;
   onViewSelect?: (name: string) => void;
   /** Databases a relation can point to, and pages new rows can start from. */
-  databases?: { id: string; title: string }[];
+  databases?: DatabaseOption[];
   templates?: { id: string; title: string }[];
   /** URL of a row's cover image (relative to the row page). */
   coverUrl?: (cover: string, path: string) => string | null;

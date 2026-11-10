@@ -5024,7 +5024,11 @@ export function CmsApp() {
     coverUrl: (cover: string, path: string) => noteImageUrl(cover, path),
     databases: allPosts
       .filter((page) => page.frontmatter?.database && !page.deletedAt)
-      .map((page) => ({ id: page.id, title: page.title })),
+      .map((page) => ({
+        id: page.id,
+        title: page.title,
+        workspaceId: page.workspaceId,
+      })),
     templates: allPosts
       .filter((page) => page.template && !page.deletedAt)
       .map((page) => ({ id: page.id, title: page.title })),
@@ -8585,7 +8589,11 @@ export function CmsApp() {
                   .filter(
                     (page) => page.frontmatter?.database && !page.deletedAt
                   )
-                  .map((page) => ({ id: page.id, title: page.title }))}
+                  .map((page) => ({
+                    id: page.id,
+                    title: page.title,
+                    workspaceId: page.workspaceId,
+                  }))}
                 templates={allPosts
                   .filter((page) => page.template && !page.deletedAt)
                   .map((page) => ({ id: page.id, title: page.title }))}

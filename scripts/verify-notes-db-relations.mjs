@@ -90,6 +90,15 @@ try {
     const tasks = (
       await api('database', { workspaceId: home, title: `任務 ${name}` })
     ).post;
+    const foreignWorkspace = (
+      await api('workspaces', { name: `Foreign ${name}` })
+    ).workspace.id;
+    const foreign = (
+      await api('database', {
+        workspaceId: foreignWorkspace,
+        title: `外部 ${name}`,
+      })
+    ).post;
     await api('page', {
       frontmatter: {
         title: `任務範本 ${name}`,
@@ -116,9 +125,48 @@ try {
     const add = table.getByRole('form', { name: '新增屬性' });
     await add.getByLabel('新屬性名稱').fill('所屬專案');
     await add.getByLabel('新屬性類型').selectOption('relation');
+    await add.getByLabel('關聯到資料庫').selectOption(foreign.id);
+    const twoWay = add.getByRole('checkbox', {
+      name: '雙向（對方也顯示此關聯）',
+    });
+    assert(await twoWay.isDisabled());
+    assert(!(await twoWay.isChecked()));
+    await add
+      .getByText('跨工作區僅支援單向關聯，不修改對方的資料庫。')
+      .waitFor();
+    const beforeForeign = (await api(`page?id=${foreign.id}`)).post;
+    const beforeTasks = (await api(`page?id=${tasks.id}`)).post;
+    const rejected = await fetch(`${origin}/api/workspace/database/schema`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: tasks.id,
+        action: {
+          type: 'add',
+          property: {
+            name: 'Rejected foreign',
+            type: 'relation',
+            database: foreign.id,
+            twoWay: true,
+          },
+        },
+      }),
+    });
+    assert.equal(rejected.status, 409);
+    assert.match((await rejected.json()).error, /跨工作區/);
+    assert.equal(
+      (await api(`page?id=${foreign.id}`)).post.revision,
+      beforeForeign.revision
+    );
+    assert.equal(
+      (await api(`page?id=${tasks.id}`)).post.revision,
+      beforeTasks.revision
+    );
     await add
       .getByLabel('關聯到資料庫')
       .selectOption({ label: `專案 ${name}` });
+    assert(!(await twoWay.isDisabled()));
+    assert(await twoWay.isChecked());
     await add.getByRole('button', { name: '新增' }).click();
     await table.getByRole('columnheader', { name: '所屬專案' }).waitFor();
 
