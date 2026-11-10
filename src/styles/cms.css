@@ -2740,6 +2740,9 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 .cms-git-panel button { min-height: 44px; max-width: 100%; padding: 8px 10px; border: 1px solid var(--cms-border); border-radius: 5px; background: var(--cms-bg); color: inherit; font: inherit; cursor: pointer; overflow-wrap: anywhere; text-align: start; }
 .cms-git-panel button[aria-pressed=true] { background: var(--cms-hover); outline: 1px solid var(--cms-text-muted); }
 .cms-git-fetch { margin-block: 18px; }
+.cms-git-remote-fields { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
+.cms-git-remote-fields label { display: grid; flex: 1 1 180px; min-width: 0; gap: 4px; }
+.cms-git-remote-fields input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--cms-border); border-radius: 5px; background: var(--cms-bg); color: inherit; font: inherit; }
 .cms-git-fetch-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .cms-git-fetch-record { margin-block: 12px; padding: 12px; border: 1px solid var(--cms-border); border-radius: 6px; }
 .cms-git-fetch-record details { margin-block: 8px; overflow-wrap: anywhere; }

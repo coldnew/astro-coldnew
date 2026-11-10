@@ -389,6 +389,7 @@ try {
       '/workspace/pages/.workspace-transition.json',
       '/workspace/history/',
       '/workspace/operations/',
+      '/isolated-remote.git/',
       '',
     ].join('\n')
   );
@@ -518,6 +519,119 @@ try {
       );
       await recovery.close();
     }
+    await git('reset', '--hard', candidate);
+    const setupPage = await browser.newPage();
+    await setupPage.goto(
+      `${origin}/app?workspace=personal&path=${encodeURIComponent(newPath)}`
+    );
+    await title(setupPage).waitFor();
+    await setupPage
+      .getByRole('button', { name: 'Git 版本與變更', exact: true })
+      .click();
+    await setupPage.setViewportSize({ width: 390, height: 844 });
+    const confirm = async (button, action) => {
+      const pending = setupPage.waitForResponse((response) =>
+        response.url().endsWith(`/remote/${action}`)
+      );
+      await button.click();
+      const response = await pending;
+      const result = await response.json();
+      assert(response.ok(), JSON.stringify(result));
+      return result;
+    };
+    const remoteName = `onboard-${engine.name()}`;
+    const firstBranch = `first-${engine.name()}`;
+    await setupPage.getByText('遠端與上游設定', { exact: true }).click();
+    const registration = setupPage.getByRole('region', {
+      name: '登記遠端',
+      exact: true,
+    });
+    await registration
+      .getByRole('textbox', { name: '遠端名稱' })
+      .fill(remoteName);
+    await registration.getByRole('textbox', { name: '遠端位置' }).fill(bare);
+    await confirm(
+      registration.getByRole('button', { name: '預覽登記遠端' }),
+      'setup-preview'
+    );
+    assert(!(await git('remote')).split('\n').includes(remoteName));
+    await confirm(
+      registration.getByRole('button', { name: '確認登記遠端' }),
+      'setup'
+    );
+    const creation = setupPage.getByRole('region', {
+      name: '建立 Git 遠端分支',
+    });
+    await creation.getByRole('textbox', { name: '遠端名稱' }).fill(remoteName);
+    await creation.getByRole('textbox', { name: '遠端分支' }).fill(firstBranch);
+    const first = await confirm(
+      creation.getByRole('button', { name: '預覽建立分支' }),
+      'prepare'
+    );
+    await assert.rejects(git('--git-dir', bare, 'rev-parse', first.targetRef));
+    const creationRecord = creation.getByRole('region', {
+      name: `遠端工作 ${first.id}`,
+      exact: true,
+    });
+    assert.equal(
+      (
+        await confirm(
+          creationRecord.getByRole('button', { name: '確認建立遠端分支' }),
+          'create-branch'
+        )
+      ).state,
+      'succeeded'
+    );
+    const fetchBranch = setupPage.getByRole('region', {
+      name: '取得 Git 遠端記錄',
+    });
+    await fetchBranch.getByText('指定遠端與分支', { exact: true }).click();
+    await fetchBranch
+      .getByRole('textbox', { name: '遠端名稱' })
+      .fill(remoteName);
+    await fetchBranch
+      .getByRole('textbox', { name: '遠端分支' })
+      .fill(firstBranch);
+    const selected = await confirm(
+      fetchBranch.getByRole('button', { name: '預覽取得遠端記錄' }),
+      'prepare'
+    );
+    const fetchRecord = fetchBranch.getByRole('region', {
+      name: `遠端工作 ${selected.id}`,
+      exact: true,
+    });
+    assert.equal(
+      (
+        await confirm(
+          fetchRecord.getByRole('button', { name: '確認取得遠端記錄' }),
+          'fetch'
+        )
+      ).state,
+      'succeeded'
+    );
+    await setupPage.getByText('遠端與上游設定', { exact: true }).click();
+    const upstream = setupPage.getByRole('region', {
+      name: '設定上游',
+      exact: true,
+    });
+    await upstream.getByRole('textbox', { name: '遠端名稱' }).fill(remoteName);
+    await upstream.getByRole('textbox', { name: '遠端分支' }).fill(firstBranch);
+    await confirm(
+      upstream.getByRole('button', { name: '預覽設定上游' }),
+      'upstream-preview'
+    );
+    await confirm(
+      upstream.getByRole('button', { name: '確認設定上游' }),
+      'upstream'
+    );
+    assert.equal(
+      (await git('rev-parse', '--abbrev-ref', '@{upstream}')).trim(),
+      `${remoteName}/${firstBranch}`
+    );
+    await git('branch', `--set-upstream-to=fixture/${branch}`);
+    console.log(
+      `${engine.name()}: remote registration, first branch, selected fetch and upstream confirmation passed at 390px.`
+    );
     await browser.close();
     browser = null;
     console.log(

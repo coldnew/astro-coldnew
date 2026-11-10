@@ -35,7 +35,10 @@ type Cleanup = {
   evidence: { ref: string; oid: string } | null;
 };
 const removable = ['succeeded', 'failed', 'cancelled', 'reviewed'];
-async function request<T>(route: string, body?: unknown): Promise<T> {
+export async function requestRemote<T>(
+  route: string,
+  body?: unknown
+): Promise<T> {
   const response = await fetch(`/api/workspace/git/remote/${route}`, {
     cache: 'no-store',
     ...(body === undefined
@@ -77,6 +80,19 @@ const labels = {
     failed: '拉取未完成',
     result: '拉取版本',
   },
+  'create-branch': {
+    region: '建立 Git 遠端分支',
+    title: '建立遠端分支',
+    description:
+      '將目前固定提交與其歷史傳送到指定的新分支。範圍包含已提交的私人筆記。',
+    preview: '預覽建立分支',
+    prepared: '建立分支預覽',
+    confirm: '確認建立遠端分支',
+    success: '已確認遠端分支',
+    failed: '建立分支未完成',
+    recover: '連線核對建立結果',
+    result: '推送提交',
+  },
   push: {
     region: '推送 Git 提交',
     title: '推送提交',
@@ -105,6 +121,12 @@ export function GitRemoteControls({
   pullBlocked?: boolean;
 }) {
   const text = labels[operation];
+  const pushes = operation === 'push' || operation === 'create-branch';
+  const [remote, setRemote] = useState('');
+  const [branch, setBranch] = useState('');
+  const explicit =
+    operation === 'create-branch' ||
+    (operation === 'fetch' && Boolean(remote || branch));
   const [plans, setPlans] = useState<Plan[]>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -117,7 +139,7 @@ export function GitRemoteControls({
     setPlans(undefined);
     setCleanup(undefined);
     setError('');
-    request<{ plans: Plan[] }>('plans?includeCancelled=1')
+    requestRemote<{ plans: Plan[] }>('plans?includeCancelled=1')
       .then((value) => {
         if (active)
           setPlans(value.plans.filter((plan) => plan.operation === operation));
@@ -136,7 +158,7 @@ export function GitRemoteControls({
     setMessage('');
     try {
       if (route === 'pull') beforePull?.();
-      const result = await request<Plan>(
+      const result = await requestRemote<Plan>(
         route,
         plan
           ? {
@@ -144,7 +166,19 @@ export function GitRemoteControls({
               token: plan.token,
               ...(route === 'review-push' ? { acknowledge: true } : {}),
             }
-          : { operation }
+          : operation === 'create-branch'
+            ? { operation, remote: remote.trim(), branch: branch.trim() }
+            : {
+                operation,
+                ...(explicit
+                  ? {
+                      selection: {
+                        remote: remote.trim(),
+                        branch: branch.trim(),
+                      },
+                    }
+                  : {}),
+              }
       );
       setPlans((current) =>
         route === 'cancel'
@@ -155,14 +189,20 @@ export function GitRemoteControls({
         result.message ??
           (route === 'prepare'
             ? '預覽已準備，尚未連線。'
-            : route === 'pull' || route === 'recover-pull'
-              ? '已核對拉取結果。'
+            : [
+                  'pull',
+                  'recover-pull',
+                  'create-branch',
+                  'recover-push',
+                ].includes(route)
+              ? '已核對遠端工作結果。'
               : route === 'check'
                 ? '預覽仍與本機版本相符。'
                 : '已取消預覽。')
       );
       if (
         route === operation ||
+        route === 'recover-push' ||
         route === `recover-${operation}` ||
         route === 'review-push'
       )
@@ -184,9 +224,9 @@ export function GitRemoteControls({
     setMessage('');
     try {
       if (!preview) {
-        setCleanup(await request<Cleanup>('cleanup-preview', { id }));
+        setCleanup(await requestRemote<Cleanup>('cleanup-preview', { id }));
       } else {
-        await request('cleanup', { id, token: preview.token });
+        await requestRemote('cleanup', { id, token: preview.token });
         setPlans((current) => current?.filter((plan) => plan.id !== id));
         setCleanup(undefined);
         setMessage('已清理這筆遠端工作紀錄。');
@@ -209,6 +249,27 @@ export function GitRemoteControls({
       {operation === 'pull' && pullBlocked && (
         <p>請先儲存草稿並確認待處理的儲存結果，再執行快轉。</p>
       )}
+      {(operation === 'fetch' || operation === 'create-branch') && (
+        <details open={operation === 'create-branch' ? true : undefined}>
+          <summary>指定遠端與分支</summary>
+          <div className="cms-git-remote-fields">
+            <label>
+              遠端名稱
+              <input
+                value={remote}
+                onChange={(event) => setRemote(event.target.value)}
+              />
+            </label>
+            <label>
+              遠端分支
+              <input
+                value={branch}
+                onChange={(event) => setBranch(event.target.value)}
+              />
+            </label>
+          </div>
+        </details>
+      )}
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
       {busy && (
@@ -222,10 +283,11 @@ export function GitRemoteControls({
           disabled={
             busy ||
             !plans ||
+            (explicit && (!remote.trim() || !branch.trim())) ||
             plans.some(
               (plan) =>
                 ['prepared', 'applying'].includes(plan.state) ||
-                (operation === 'push' && plan.state === 'needs-review')
+                (pushes && plan.state === 'needs-review')
             )
           }
           onClick={() => void run('prepare')}
@@ -267,8 +329,7 @@ export function GitRemoteControls({
             位置：<code>{plan.target}</code>
           </p>
           <p>
-            {operation === 'push' ? '推送分支' : '指定上游'}：
-            <code>{plan.targetRef}</code>
+            {pushes ? '推送分支' : '指定上游'}：<code>{plan.targetRef}</code>
           </p>
           <p>
             本機分支：<code>{plan.ref}</code> · {plan.head.slice(0, 10)}
@@ -343,7 +404,12 @@ export function GitRemoteControls({
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void run(`recover-${operation}`, plan)}
+                onClick={() =>
+                  void run(
+                    pushes ? 'recover-push' : `recover-${operation}`,
+                    plan
+                  )
+                }
               >
                 {text.recover}
               </button>
@@ -357,7 +423,7 @@ export function GitRemoteControls({
                 預覽清理紀錄
               </button>
             )}
-            {operation === 'push' && plan.state === 'needs-review' && (
+            {pushes && plan.state === 'needs-review' && (
               <button
                 type="button"
                 disabled={busy}

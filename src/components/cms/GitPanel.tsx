@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { GitCommitControls, type PendingGitCommit } from './GitCommitControls';
 import { GitRemoteControls } from './GitRemoteControls';
+import { GitRemoteSetup } from './GitRemoteSetup';
 import { type GitRemoteSnapshot, GitRemoteStatus } from './GitRemoteStatus';
 import { GitRestoreControls } from './GitRestoreControls';
 
@@ -203,6 +204,7 @@ export function GitPanel({
             {status.hasHead ? '已有提交' : '尚無提交'}
           </p>
           {status.remote && <GitRemoteStatus snapshot={status.remote} />}
+          <GitRemoteSetup onChanged={() => setRefresh((value) => value + 1)} />
           <GitRemoteControls
             operation="fetch"
             onChanged={() => setRefresh((value) => value + 1)}
@@ -216,6 +218,10 @@ export function GitPanel({
           />
           <GitRemoteControls
             operation="push"
+            onChanged={() => setRefresh((value) => value + 1)}
+          />
+          <GitRemoteControls
+            operation="create-branch"
             onChanged={() => setRefresh((value) => value + 1)}
           />
           {!status.publicationIncluded && (
