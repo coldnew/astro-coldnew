@@ -708,6 +708,69 @@ export function createWorkspaceGitRemotePlans({
       return { id, removed: true };
     });
   }
+  async function remoteSetupCandidate(ctx, { name, url }) {
+    if (
+      typeof name !== 'string' ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(name)
+    )
+      throw fail('請輸入有效的 Git 遠端名稱。');
+    if (
+      typeof url !== 'string' ||
+      url.length > 2048 ||
+      [...url].some(
+        (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127
+      )
+    )
+      throw fail('請輸入有效的遠端位置。');
+    if (!path.isAbsolute(url) || url.startsWith('//')) {
+      let parsed;
+      try {
+        parsed = new URL(url);
+      } catch {
+        throw fail('遠端位置須為 HTTPS、SSH 網址或本機絕對路徑。');
+      }
+      if (
+        !['https:', 'ssh:'].includes(parsed.protocol) ||
+        !parsed.hostname ||
+        parsed.password ||
+        (parsed.protocol === 'https:' && parsed.username) ||
+        parsed.search ||
+        parsed.hash
+      )
+        throw fail('遠端網址不得包含密碼、HTTPS 使用者資訊、查詢參數或片段。');
+      url = parsed.href;
+    }
+    const remotes = (await command(ctx.root, ['remote'])).trim().split('\n');
+    if (remotes.includes(name)) throw fail('此遠端名稱已存在，未變更設定。');
+    const actual = (
+      await command(ctx.root, ['ls-remote', '--get-url', '--', url])
+    ).replace(/\n$/, '');
+    if (actual !== url) throw fail('遠端位置會被 Git 設定改寫，請先核對。');
+    const preview = { root: ctx.root, name, url };
+    const config = await command(ctx.root, ['config', '--null', '--list']);
+    return { ...preview, token: hash(JSON.stringify([preview, config])) };
+  }
+  async function prepareRemoteSetup(input) {
+    return remoteSetupCandidate(await session(), input);
+  }
+  async function applyRemoteSetup(input) {
+    if (!HASH.test(input.token ?? '')) throw fail('無效的遠端設定確認。');
+    const ctx = await session();
+    await directory(ctx);
+    return locked(ctx, async () => {
+      const preview = await remoteSetupCandidate(ctx, input);
+      if (preview.token !== input.token)
+        throw fail('Git 遠端設定已變更，請重新預覽。');
+      await command(ctx.root, [
+        'remote',
+        'add',
+        '--',
+        preview.name,
+        preview.url,
+      ]);
+      return { name: preview.name, url: preview.url, configured: true };
+    });
+  }
   return {
     prepareRemote,
     checkRemotePlan,
@@ -715,6 +778,8 @@ export function createWorkspaceGitRemotePlans({
     remotePlans,
     applyRemotePull,
     recoverRemotePull,
+    prepareRemoteSetup,
+    applyRemoteSetup,
     prepareRemoteCleanup,
     applyRemoteCleanup,
     ...fetch,

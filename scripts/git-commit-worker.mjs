@@ -27,6 +27,8 @@ const ACTIONS = new Set([
   'applyRemotePush',
   'applyRemotePull',
   'recoverRemotePull',
+  'prepareRemoteSetup',
+  'applyRemoteSetup',
   'prepareRemoteCleanup',
   'applyRemoteCleanup',
   'recoverRemotePush',

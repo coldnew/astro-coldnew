@@ -163,6 +163,37 @@ test('cleanup removes only the selected terminal journal and matching evidence r
   ]);
 });
 
+test('remote setup is a local confirmation and never contacts or overwrites a remote', async () => {
+  const f = await setup();
+  const url = path.join(f.root, 'unreachable.git');
+  const input = { name: 'first', url };
+  const config = await readFile(path.join(f.root, '.git/config'));
+  const preview = await f.api().prepareRemoteSetup(input);
+  expect(await readFile(path.join(f.root, '.git/config'))).toEqual(config);
+  await expect(
+    f.api().prepareRemoteSetup({
+      name: 'secret',
+      url: 'https://user:password@example.invalid/repo',
+    })
+  ).rejects.toThrow(/密碼/);
+  await f.git('config', 'notes.fixture', 'changed');
+  await expect(f.api().applyRemoteSetup(preview)).rejects.toThrow(/已變更/);
+  const fresh = await f.api().prepareRemoteSetup(input);
+  expect(await f.api().applyRemoteSetup(fresh)).toEqual({
+    ...input,
+    configured: true,
+  });
+  expect((await f.git('remote', 'get-url', 'first')).trim()).toBe(url);
+  expect((await f.git('config', '--get', 'remote.first.fetch')).trim()).toBe(
+    '+refs/heads/*:refs/remotes/first/*'
+  );
+  await expect(f.api().applyRemoteSetup(fresh)).rejects.toThrow(/已存在/);
+  await expect(readFile(url)).rejects.toMatchObject({ code: 'ENOENT' });
+  expect((await f.git('rev-parse', '--abbrev-ref', '@{upstream}')).trim()).toBe(
+    `fixture/${f.branch}`
+  );
+});
+
 test('journal capacity blocks new previews without blocking terminal cleanup', async () => {
   const f = await setup();
   const plan = await f.api().prepareRemote('fetch');
