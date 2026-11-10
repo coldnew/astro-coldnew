@@ -140,7 +140,13 @@ async function clear(root, expected) {
   }
 }
 /** The owner must prove its entire filesystem transition before the marker clears. */
-export async function runWorkspaceTransition(root, descriptor, apply, verify) {
+export async function runWorkspaceTransition(
+  root,
+  descriptor,
+  apply,
+  verify,
+  preflight = undefined
+) {
   identity(descriptor);
   if (
     (await currentProcessGroup()) !== descriptor.workerGroup ||
@@ -158,6 +164,7 @@ export async function runWorkspaceTransition(root, descriptor, apply, verify) {
       const canonical = await realpath(root);
       if (await readMarker(canonical))
         throw problem('先前工作區切換尚未核對，未重送。');
+      await preflight?.();
       const record = Object.freeze({
         version: 1,
         root: canonical,

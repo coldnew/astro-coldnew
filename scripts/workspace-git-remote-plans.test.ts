@@ -41,7 +41,10 @@ async function setup() {
     path.join(workspace, 'pages/note.mdx'),
     '---\nid: stable\n---\n<Unknown value={local} />\n'
   );
-  await writeFile(path.join(root, '.gitignore'), '/bare repo.git/\n');
+  await writeFile(
+    path.join(root, '.gitignore'),
+    '/bare repo.git/\n.workspace-writer.sqlite*\n.workspace-transition.json\n'
+  );
   await git('add', '.');
   await git('commit', '-qm', 'Initial');
   await git('init', '--bare', '-q', remote);
@@ -422,7 +425,20 @@ test('pull completion requires the pinned branch, exact index and checked-out by
       plan
     );
   expect(await verify()).toBe(false);
-  await f.git('merge', '--ff-only', plan.pull.to);
+  await writeFile(path.join(f.root, 'local-only'), 'Do not overwrite');
+  await expect(f.api().applyRemotePull(plan)).rejects.toThrow(/未提交|未追蹤/);
+  await expect(
+    readFile(path.join(f.workspace, 'pages/.workspace-transition.json'))
+  ).rejects.toMatchObject({ code: 'ENOENT' });
+  await rm(path.join(f.root, 'local-only'));
+  const confirmation = { id: plan.id, token: plan.token };
+  expect(await f.api().applyRemotePull(confirmation)).toMatchObject({
+    state: 'succeeded',
+    result: { commit: plan.pull.to },
+  });
+  expect(await f.api().applyRemotePull(confirmation)).toMatchObject({
+    state: 'succeeded',
+  });
   expect(await verify()).toBe(true);
   const note = path.join(f.workspace, 'pages/note.mdx');
   const incoming = await readFile(note);
@@ -466,7 +482,11 @@ test.each([
 ])('pull rejects unsafe candidate %s', async (relative, body, error) => {
   const f = await setup();
   await advanceRemote(f, async (peer) => {
-    await writeFile(path.join(peer, 'workspace', relative), body);
+    const file = path.join('workspace', relative);
+    await writeFile(path.join(peer, file), body);
+    await execute('rtk', ['proxy', 'git', 'add', '-f', '--', file], {
+      cwd: peer,
+    });
   });
   await f.git('fetch', 'fixture', f.branch);
   await expect(f.api().prepareRemote('pull')).rejects.toThrow(error);

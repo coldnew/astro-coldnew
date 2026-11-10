@@ -5,8 +5,10 @@ import path from 'node:path';
 import { atomicJson } from './atomic-json.mjs';
 import { ContentError } from './content-errors.mjs';
 import { createWorkspaceGitPullPreview } from './workspace-git-pull-preview.mjs';
+import { verifyWorkspaceGitPull } from './workspace-git-pull-verify.mjs';
 import { createWorkspaceGitRemoteFetch } from './workspace-git-remote-fetch.mjs';
 import { createWorkspaceGitRemotePush } from './workspace-git-remote-push.mjs';
+import { runWorkspaceTransition } from './workspace-transition.mjs';
 import { withWriterLock } from './writer-lock.mjs';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -468,11 +470,108 @@ export function createWorkspaceGitRemotePlans({
     beforePush,
     afterPush,
   });
+  async function applyRemotePull({ id, token: expectedToken }) {
+    if (!workerGroup || !HASH.test(expectedToken ?? ''))
+      throw fail('拉取需要有效的獨立工作程序與確認。');
+    const ctx = await session();
+    await directory(ctx);
+    return locked(ctx, async () => {
+      const record = await read(ctx, id, expectedToken);
+      const plan = record.plan;
+      if (plan.operation !== 'pull' || !plan.pull)
+        throw fail('此紀錄不是拉取預覽。');
+      if (record.state === 'succeeded') return view(record);
+      if (record.state !== 'prepared')
+        throw fail('拉取已開始或已取消，未重送快轉。');
+      if (plan.head === plan.pull.to) throw fail('目前分支已是候選版本。');
+      const root = path.join(ctx.roots[0].directory, 'pages');
+      const raw = {
+        env: { GIT_NO_REPLACE_OBJECTS: '1', GIT_NO_LAZY_FETCH: '1' },
+      };
+      await runWorkspaceTransition(
+        root,
+        { id, token: expectedToken, workerGroup },
+        async () => {
+          record.state = 'applying';
+          record.workerGroup = workerGroup;
+          await write(ctx, record);
+          await command(
+            ctx.root,
+            [
+              '-c',
+              'core.hooksPath=/dev/null',
+              '-c',
+              'submodule.recurse=false',
+              '-c',
+              'merge.autostash=false',
+              '-c',
+              'core.autocrlf=false',
+              'merge',
+              '--ff-only',
+              '--no-overwrite-ignore',
+              plan.pull.to,
+            ],
+            false,
+            raw
+          );
+        },
+        () => verifyWorkspaceGitPull(command, ctx, plan),
+        async () => {
+          await checkRemotePlan({ id, token: expectedToken });
+          const paths = [
+            ...new Set(
+              plan.pull.changes.flatMap((change) => [
+                change.path,
+                ...(change.original ? [change.original] : []),
+              ])
+            ),
+          ];
+          if (!paths.length) return;
+          for (const source of [[], [`--source=${plan.pull.to}`]]) {
+            const values = (
+              await command(
+                ctx.root,
+                [
+                  'check-attr',
+                  ...source,
+                  '-z',
+                  '--stdin',
+                  'filter',
+                  'working-tree-encoding',
+                  'ident',
+                  'eol',
+                ],
+                false,
+                {
+                  ...raw,
+                  input: `${paths.join('\0')}\0`,
+                  maxOutputBytes: 16 * 1024 * 1024,
+                }
+              )
+            ).split('\0');
+            if (
+              values.length !== paths.length * 12 + 1 ||
+              values.some(
+                (value, index) =>
+                  index % 3 === 2 && !['unspecified', 'unset'].includes(value)
+              )
+            )
+              throw fail('候選路徑使用 checkout 轉換，無法核對原始檔案。');
+          }
+        }
+      );
+      record.state = 'succeeded';
+      record.result = { commit: plan.pull.to, trackingApplied: false };
+      await write(ctx, record);
+      return view(record);
+    });
+  }
   return {
     prepareRemote,
     checkRemotePlan,
     cancelRemotePlan,
     remotePlans,
+    applyRemotePull,
     ...fetch,
     ...push,
   };
