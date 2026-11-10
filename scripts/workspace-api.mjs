@@ -1390,6 +1390,39 @@ export function createWorkspaceApi({
         return;
       }
       if (
+        url.pathname === '/api/cms/git/remote/push' &&
+        req.method === 'POST'
+      ) {
+        sendJson(
+          res,
+          200,
+          await git.applyRemotePush(JSON.parse(await getRequestBody(req)))
+        );
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/git/remote/recover-push' &&
+        req.method === 'POST'
+      ) {
+        sendJson(
+          res,
+          200,
+          await git.recoverRemotePush(JSON.parse(await getRequestBody(req)))
+        );
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/git/remote/review-push' &&
+        req.method === 'POST'
+      ) {
+        sendJson(
+          res,
+          200,
+          await git.reviewRemotePush(JSON.parse(await getRequestBody(req)))
+        );
+        return;
+      }
+      if (
         url.pathname === '/api/cms/git/remote/cancel' &&
         req.method === 'POST'
       ) {

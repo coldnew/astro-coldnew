@@ -1670,7 +1670,8 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
     - [x] GIT04b1 預覽服務：固定 HEAD／上游／實際傳輸位置／有效設定／全 repo index 與變更狀態，JSON 原子持久化；可列出、重驗與取消。僅使用隔離 bare repo，不包含網路執行。
     - [ ] GIT04b2 接入網路操作協調鎖、持久 applying／結果與 worker 核對；回應遺失可重讀，無自動重送。UI 確認與結果恢復接續 GIT04c–d。
       - [x] GIT04b2-fetch 明確 fetch 的協調鎖、持久 applying／終態、完整 process group 核對；開始前／取得後 kill、僅剩子程序時拒絕恢復，恢復不得重新連線。
-      - [ ] GIT04b2-push 將推送接入工作生命週期，加入遠端實際版本與回應遺失核對；不得把本機證據當成遠端已接受。
+      - [x] GIT04b2-push 將推送接入工作生命週期，加入遠端實際版本與回應遺失核對；不得把本機證據當成遠端已接受。
+      - [ ] GIT04b2-pull 將取得後的本機快轉／索引與內容重載接入可恢復工作階段；依 GIT04d 驗收，不能只因 fetch／push 完成就結案。
   - [ ] GIT04c 明確取得遠端記錄與 push：無強制推送，驗證 ref、失敗及遠端已接受但回應遺失的結果；隔離 bare repo。
     - [x] GIT04c-fetch 面板預覽／確認／取消／重讀／結果恢復；開面板與重載零自動 POST，雙瀏覽器／390px／深淺色／回應遺失驗收。
     - [ ] GIT04c-push 推送固定 HEAD 至明確遠端 ref，非快轉拒絕、遠端失敗及回應遺失恢復，雙瀏覽器驗收。
@@ -1792,3 +1793,9 @@ GIT04c-fetch：Git 面板加入「預覽取得遠端記錄」→ 顯示實際位
 - [ ] GIT05 遠端工作紀錄與獨立證據 ref 的明確清理。驗收：只清理已核對終態、指定 UUID 的自有紀錄與 refs/notes-remote/ 證據；預覽清單後才刪除，不碰私人來源、使用者 branch／tag／tracking ref；applying／needs-review／仍存活群組的證據必須保留。避免紀錄累積達讀取上限。
 
 Git 還原最終 Chromium／Firefox 回歸通過。Firefox 捲動後的 44px bounding box 實測可能為 43.999999px，fetch／restore verifier 同時核對 computed min-height ≥44px 與 bounding box（僅容許 0.001px 浮點誤差）；未改產品控制高度或放寬可見尺寸要求。
+
+GIT04b2-push：加入固定 OID／明確 push URL／目標 ref 的單次推送與遠端核對工作。紀錄先持久 applying／observing／sending 與 worker group，再啟動傳輸；真正目的分支必須是本次提交的原始祖先（停用 replace、commit-graph cache／lazy fetch，舊 grafts 不採用）。不使用 --force 或 +refspec；精確舊 OID lease 僅作已證明快轉的 CAS，遠端在觀察後更新／刪除均拒絕，不會將刪除競賽改為重建分支。實際傳送前及核對結果前重驗傳輸設定；停用 mirror／follow-tags／submodule 遞迴。預覽不再用 fetch tracking 的缺失／落後判定 push：兩個 URL 可不同，必須依實際推送位置判斷，取代早期 GIT04b1 的 cache gate。
+
+只有連線證明遠端包含固定提交才記 succeeded；本機 HEAD、tracking 或 CLI 返回不替代遠端證據。失敗／待確認持久保留，恢復先核對整個舊群組停止，再僅觀察遠端，絕不再次 push。未知遠端版本可先明確 fetch 再核對；待確認推送阻擋新推送。原位置不可用／設定改變可明確 acknowledge 結束追蹤，寫 reviewed 並保留未知結果與證據，不代表成功、不刪紀錄，活群組不得釋放。
+
+核心驗收：16 個隔離 bare repo 案例通過，涵蓋不同 pushurl 且 fetch cache 分歧／缺失、只傳單一 ref、不帶額外 tag／branch、保留未提交 MDX／index／HEAD／fetch tracking、真實遠端拒絕、並行更新與刪除、replace／graft 偽造祖先、核對中設定改變、遠端接受後暫時不可讀、明確結束未知追蹤。真實 sender 在傳送前／後 SIGKILL 與僅剩子程序的案例，透過真 Git wrapper 計數證明恢復未再呼叫 push。完整 776 tests／136 files、Astro check 0 errors／0 warnings（18 hints）、notes build 與修改檔 Biome 通過。面板最終驗收接續 GIT04c-push；GIT04b2-pull／GIT04d／SYS06／232 未完成。

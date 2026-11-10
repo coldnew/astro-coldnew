@@ -5,6 +5,7 @@ import path from 'node:path';
 import { atomicJson } from './atomic-json.mjs';
 import { ContentError } from './content-errors.mjs';
 import { createWorkspaceGitRemoteFetch } from './workspace-git-remote-fetch.mjs';
+import { createWorkspaceGitRemotePush } from './workspace-git-remote-push.mjs';
 import { withWriterLock } from './writer-lock.mjs';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -54,13 +55,15 @@ function destination(value) {
   return value.replace(/^[^/@:]+@(?=[^/:]+:)/, '');
 }
 
-/** Previews never connect. Only explicit applyRemoteFetch starts a transfer. */
+/** Previews never connect. Explicit fetch/push actions own their transfers. */
 export function createWorkspaceGitRemotePlans({
   context,
   command,
   workerGroup,
   beforeFetch,
   afterFetch,
+  beforePush,
+  afterPush,
 }) {
   async function session() {
     const ctx = await context();
@@ -143,7 +146,7 @@ export function createWorkspaceGitRemotePlans({
       )?.trim() ?? null;
     if (tracking !== null && !OID.test(tracking))
       throw fail('上游版本無法辨識。');
-    if (operation !== 'fetch' && !tracking)
+    if (operation === 'pull' && !tracking)
       throw fail('尚無上游本機記錄，請先明確取得遠端版本。');
     const counts = tracking
       ? (
@@ -173,8 +176,6 @@ export function createWorkspaceGitRemotePlans({
       );
     if (operation === 'pull' && ahead)
       throw fail('本機有獨有提交，未準備快轉拉取；不自動合併或覆寫。');
-    if (operation === 'push' && behind)
-      throw fail('上游記錄有本機缺少的提交，未準備推送；不強制覆寫。');
     for (const name of [
       'MERGE_HEAD',
       'CHERRY_PICK_HEAD',
@@ -249,6 +250,7 @@ export function createWorkspaceGitRemotePlans({
         'succeeded',
         'failed',
         'needs-review',
+        'reviewed',
       ].includes(record.state) ||
       (record.workerGroup !== undefined &&
         record.workerGroup !== null &&
@@ -257,6 +259,14 @@ export function createWorkspaceGitRemotePlans({
       (record.result &&
         (!OID.test(record.result.commit ?? '') ||
           typeof record.result.trackingApplied !== 'boolean')) ||
+      (record.remoteBefore !== undefined &&
+        record.remoteBefore !== null &&
+        !OID.test(record.remoteBefore)) ||
+      (record.phase !== undefined &&
+        !['observing', 'sending'].includes(record.phase)) ||
+      (record.result?.remoteCommit !== undefined &&
+        record.result.remoteCommit !== null &&
+        !OID.test(record.result.remoteCommit)) ||
       !HASH.test(record.token ?? '') ||
       (expectedToken !== undefined && record.token !== expectedToken) ||
       record.token !== token(record.plan)
@@ -357,7 +367,14 @@ export function createWorkspaceGitRemotePlans({
   }
   async function transport(ctx, plan) {
     const urls = (
-      await command(ctx.root, ['remote', 'get-url', '--all', '--', plan.remote])
+      await command(ctx.root, [
+        'remote',
+        'get-url',
+        ...(plan.operation === 'push' ? ['--push'] : []),
+        '--all',
+        '--',
+        plan.remote,
+      ])
     )
       .replace(/\n$/, '')
       .split('\n');
@@ -411,11 +428,31 @@ export function createWorkspaceGitRemotePlans({
     beforeFetch,
     afterFetch,
   });
+  const push = createWorkspaceGitRemotePush({
+    session,
+    directory,
+    read: async (ctx, id, token) => {
+      if (!HASH.test(token ?? '')) throw fail('無效的遠端操作確認。');
+      return read(ctx, id, token);
+    },
+    write,
+    view,
+    locked,
+    checkRemotePlan,
+    command,
+    transport,
+    allRecords,
+    fail,
+    workerGroup,
+    beforePush,
+    afterPush,
+  });
   return {
     prepareRemote,
     checkRemotePlan,
     cancelRemotePlan,
     remotePlans,
     ...fetch,
+    ...push,
   };
 }

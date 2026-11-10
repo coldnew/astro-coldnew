@@ -374,7 +374,7 @@ test('pull protects unrelated staged and untracked files; no automatic stash, me
   expect(await f.git('stash', 'list')).toBe('');
 });
 
-test('fetch preview needs no network or existing tracking object, while push cannot guess a missing destination version', async () => {
+test('fetch and push previews stay local without a tracking object; pull requires a known version', async () => {
   const f = await setup();
   await f.git('update-ref', '-d', `refs/remotes/fixture/${f.branch}`);
   await f.git(
@@ -389,7 +389,11 @@ test('fetch preview needs no network or existing tracking object, while push can
     behind: null,
     target: 'https://unreachable.invalid/private.git',
   });
-  await expect(f.api().prepareRemote('push')).rejects.toThrow(/先明確取得/);
+  expect(await f.api().prepareRemote('push')).toMatchObject({
+    tracking: null,
+    operation: 'push',
+  });
+  await expect(f.api().prepareRemote('pull')).rejects.toThrow(/先明確取得/);
   await expect(f.api().prepareRemote('reset')).rejects.toThrow(/不支援/);
 });
 
