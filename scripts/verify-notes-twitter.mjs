@@ -272,7 +272,18 @@ try {
   );
   await page.keyboard.press('Escape');
   await toggle.click();
-  await page.mouse.click(8, 400);
+  const outlineBox = await toc.boundingBox();
+  assert(outlineBox);
+  const outsideOutline = { x: 8, y: Math.max(1, outlineBox.y - 16) };
+  assert(
+    await toc.evaluate(
+      (nav, point) =>
+        !nav.contains(document.elementFromPoint(point.x, point.y)),
+      outsideOutline
+    ),
+    'dismissal click must actually be outside the responsive outline'
+  );
+  await page.mouse.click(outsideOutline.x, outsideOutline.y);
   await toc.waitFor({ state: 'hidden' });
   await toggle.click();
   await page.getByRole('button', { name: 'AI 助手', exact: true }).focus();
