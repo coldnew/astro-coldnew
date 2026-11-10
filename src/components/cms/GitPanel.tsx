@@ -202,6 +202,10 @@ export function GitPanel({
             onChanged={() => setRefresh((value) => value + 1)}
           />
           <GitRemoteControls
+            operation="pull"
+            onChanged={() => setRefresh((value) => value + 1)}
+          />
+          <GitRemoteControls
             operation="push"
             onChanged={() => setRefresh((value) => value + 1)}
           />

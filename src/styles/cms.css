@@ -2742,6 +2742,8 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 .cms-git-fetch { margin-block: 18px; }
 .cms-git-fetch-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .cms-git-fetch-record { margin-block: 12px; padding: 12px; border: 1px solid var(--cms-border); border-radius: 6px; }
+.cms-git-fetch-record details { margin-block: 8px; overflow-wrap: anywhere; }
+.cms-git-fetch-record summary { cursor: pointer; }
 .cms-git-fetch-record h4 { margin-top: 0; }
 .cms-git-columns { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); gap: 20px; margin-top: 16px; }
 .cms-git-columns > * { min-width: 0; }

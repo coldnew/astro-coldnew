@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
 
+const pullActions = {
+  add: '新增',
+  modify: '修改',
+  delete: '刪除',
+  rename: '改名',
+  type: '變更類型',
+};
+
 type Plan = {
   id: string;
   token: string;
@@ -11,6 +19,14 @@ type Plan = {
   head: string;
   dirty: boolean;
   message?: string;
+  pull?: {
+    to: string;
+    changes: {
+      action: keyof typeof pullActions;
+      path: string;
+      original?: string;
+    }[];
+  };
   result?: { commit: string; trackingApplied: boolean };
 };
 async function request<T>(route: string, body?: unknown): Promise<T> {
@@ -43,6 +59,16 @@ const labels = {
     recover: '核對這次取得結果',
     result: '取得版本',
   },
+  pull: {
+    region: '拉取 Git 版本預覽',
+    title: '拉取版本預覽',
+    description: '比較目前分支與已取得的上游版本，列出整個 repository 的變更。',
+    preview: '檢視拉取變更',
+    prepared: '拉取變更預覽',
+    success: '已拉取版本',
+    failed: '拉取未完成',
+    result: '拉取版本',
+  },
   push: {
     region: '推送 Git 提交',
     title: '推送提交',
@@ -61,7 +87,7 @@ export function GitRemoteControls({
   operation,
   onChanged,
 }: {
-  operation: 'fetch' | 'push';
+  operation: keyof typeof labels;
   onChanged: () => void;
 }) {
   const text = labels[operation];
@@ -110,7 +136,11 @@ export function GitRemoteControls({
       );
       setMessage(
         result.message ??
-          (route === 'prepare' ? '預覽已準備，尚未連線。' : '已取消預覽。')
+          (route === 'prepare'
+            ? '預覽已準備，尚未連線。'
+            : route === 'check'
+              ? '預覽仍與本機版本相符。'
+              : '已取消預覽。')
       );
       if (
         route === operation ||
@@ -199,15 +229,44 @@ export function GitRemoteControls({
               {text.result}：<code>{plan.result.commit.slice(0, 10)}</code>
             </p>
           )}
+          {plan.pull && (
+            <>
+              <p>
+                候選版本：<code>{plan.pull.to.slice(0, 10)}</code>
+              </p>
+              {plan.pull.changes.length === 0 ? (
+                <p>沒有檔案變更。</p>
+              ) : (
+                <details>
+                  <summary>{plan.pull.changes.length} 個檔案變更</summary>
+                  <ul>
+                    {plan.pull.changes.map((change) => (
+                      <li key={change.path}>
+                        {pullActions[change.action]}{' '}
+                        {change.original && (
+                          <>
+                            <code>{change.original}</code> →{' '}
+                          </>
+                        )}
+                        <code>{change.path}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </>
+          )}
           <div className="cms-git-fetch-actions">
             {plan.state === 'prepared' && (
               <>
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void run(operation, plan)}
+                  onClick={() =>
+                    void run(operation === 'pull' ? 'check' : operation, plan)
+                  }
                 >
-                  {text.confirm}
+                  {'confirm' in text ? text.confirm : '重新核對預覽'}
                 </button>
                 <button
                   type="button"
@@ -218,15 +277,16 @@ export function GitRemoteControls({
                 </button>
               </>
             )}
-            {['applying', 'needs-review'].includes(plan.state) && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void run(`recover-${operation}`, plan)}
-              >
-                {text.recover}
-              </button>
-            )}
+            {'recover' in text &&
+              ['applying', 'needs-review'].includes(plan.state) && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void run(`recover-${operation}`, plan)}
+                >
+                  {text.recover}
+                </button>
+              )}
             {operation === 'push' && plan.state === 'needs-review' && (
               <button
                 type="button"

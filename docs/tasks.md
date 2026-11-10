@@ -1678,6 +1678,7 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
   - [ ] GIT04d pull 快轉與筆記重新載入：保護草稿與整個工作樹／index，拒絕分歧與衝突，不自動 stash／reset／rebase；MDX 來源與索引一致，驗收整合後再結案 SYS06／232。
     - [x] GIT04d1 工作區目錄模式的筆記來源切換保護：沿用跨程序 writer lock，加上持久待核對標記；讀取前不得執行改名恢復，SSE 批次等待核對完成；真實 SIGKILL／存活子程序／HTTP 驗收。
     - [x] GIT04d2 固定候選版本與完整路徑預覽：raw fast-forward 證據、來源／附件／改名／刪除／ignored 本機碰撞／保留 runtime 檔案，拒絕未知或不安全的來源狀態，不執行 MDX 或可執行 frontmatter。
+    - [x] GIT04d2 UI：在 Git 面板顯示候選版本與完整路徑清單，提供重新核對與取消。Chromium／Firefox 驗證有未提交內容時顯示拒絕原因，且未送出拉取請求。
     - [ ] GIT04d3 整個 repo 的伺服器寫入協調與可恢復快轉：涵蓋附件／財務／聊天／設定等其他寫入，不只筆記 store；記錄每階段，核對 HEAD／index／檔案，衝突不自動 stash／reset／rebase 或重送 checkout。
     - [ ] GIT04d4 面板與草稿：保留本機／其他分頁草稿與待確認儲存，拉取期間避免舊來源覆寫，成功按穩定 ID 重讀改名後筆記；刪除／移工作區保留恢復入口，完整雙瀏覽器驗收後結案 GIT04／SYS06／232。
 - SYS06／232 在四步及整合驗收完成前保持未勾選。GitNexus 工具目前未提供，已讀探索 skill，依原始碼、Git 命令與隔離 repo 驗證資料流。

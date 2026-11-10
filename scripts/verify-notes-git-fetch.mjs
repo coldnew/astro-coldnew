@@ -265,6 +265,16 @@ try {
         path: `agent-screenshots/git-fetch-${name}-390-${theme}.png`,
       });
     }
+    const pull = dialog.getByRole('region', { name: '拉取 Git 版本預覽' });
+    await pull.getByRole('button', { name: '檢視拉取變更' }).click();
+    await pull
+      .getByRole('alert')
+      .filter({ hasText: '未提交或未追蹤' })
+      .waitFor();
+    assert.equal(
+      writes.filter((url) => url.endsWith('/remote/pull')).length,
+      0
+    );
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' });
     assert.deepEqual(errors, []);
