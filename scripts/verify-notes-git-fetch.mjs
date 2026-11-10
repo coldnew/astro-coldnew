@@ -321,6 +321,35 @@ try {
       'Rename from upstream'
     )
   ).trim();
+  const commitCandidate = async (label) =>
+    (
+      await git(
+        'commit-tree',
+        (await git('write-tree')).trim(),
+        '-p',
+        candidate,
+        '-m',
+        label
+      )
+    ).trim();
+  await git('rm', '-f', '--', renamed);
+  const deleted = await commitCandidate('Delete the note upstream');
+  await git(
+    'restore',
+    `--source=${candidate}`,
+    '--staged',
+    '--worktree',
+    '--',
+    renamed
+  );
+  const transferred = 'workspace/pages/transferred-note.mdx';
+  await git('mv', '--', renamed, transferred);
+  await writeFile(
+    path.join(root, transferred),
+    raw.replace('workspaceId: personal', 'workspaceId: blog')
+  );
+  await git('add', '--', transferred);
+  const moved = await commitCandidate('Move note to Blog workspace');
   await git(
     'restore',
     '--source=HEAD',
@@ -328,7 +357,7 @@ try {
     '--worktree',
     '--',
     current,
-    renamed
+    transferred
   );
   const untracked = (
     await git('ls-files', '--others', '--exclude-standard', '-z')
@@ -346,9 +375,9 @@ try {
       '',
     ].join('\n')
   );
-  await git('update-ref', tracking, candidate);
   for (const engine of [chromium, firefox]) {
     await git('reset', '--hard', beforeHead.trim());
+    await git('update-ref', tracking, candidate);
     browser = await engine.launch();
     const context = await browser.newContext({
       viewport: { width: 1280, height: 844 },
@@ -423,6 +452,55 @@ try {
       await readFile(path.join(root, renamed), 'utf8'),
       /PULLED_BODY/
     );
+    for (const [label, target] of [
+      ['deleted', deleted],
+      ['transferred', moved],
+    ]) {
+      await git('reset', '--hard', candidate);
+      await git('update-ref', tracking, target);
+      const recovery = await browser.newPage();
+      await recovery.goto(
+        `${origin}/app?workspace=personal&path=${encodeURIComponent(newPath)}`
+      );
+      await recovery
+        .locator('[data-slate-string]')
+        .filter({ hasText: 'PULLED_BODY' })
+        .waitFor();
+      await recovery
+        .getByRole('button', { name: 'Git 版本與變更', exact: true })
+        .click();
+      const section = recovery.getByRole('region', {
+        name: '拉取 Git 版本預覽',
+      });
+      const response = recovery.waitForResponse((res) =>
+        res.url().endsWith('/remote/prepare')
+      );
+      await section.getByRole('button', { name: '檢視拉取變更' }).click();
+      const preview = await response;
+      const result = await preview.json();
+      assert(preview.ok(), JSON.stringify(result));
+      const job = section.getByRole('region', {
+        name: `遠端工作 ${result.id}`,
+        exact: true,
+      });
+      await job.getByRole('button', { name: '確認快轉到候選版本' }).click();
+      await job.getByRole('heading', { name: '已拉取版本' }).waitFor();
+      await recovery.keyboard.press('Escape');
+      await recovery
+        .getByRole('button', { name: '另存為私人筆記', exact: true })
+        .waitFor();
+      await recovery.waitForURL((url) =>
+        Boolean(url.searchParams.get('draft'))
+      );
+      assert.equal((await git('rev-parse', 'HEAD')).trim(), target);
+      await assert.rejects(readFile(path.join(root, renamed)), {
+        code: 'ENOENT',
+      });
+      console.log(
+        `${engine.name()}: ${label} note has a durable recovery entry after pull.`
+      );
+      await recovery.close();
+    }
     await browser.close();
     browser = null;
     console.log(
