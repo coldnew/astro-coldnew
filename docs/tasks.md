@@ -1676,6 +1676,10 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
     - [x] GIT04c-fetch 面板預覽／確認／取消／重讀／結果恢復；開面板與重載零自動 POST，雙瀏覽器／390px／深淺色／回應遺失驗收。
     - [x] GIT04c-push 推送固定 HEAD 至明確遠端 ref，非快轉拒絕、遠端失敗及回應遺失恢復，雙瀏覽器驗收。
   - [ ] GIT04d pull 快轉與筆記重新載入：保護草稿與整個工作樹／index，拒絕分歧與衝突，不自動 stash／reset／rebase；MDX 來源與索引一致，驗收整合後再結案 SYS06／232。
+    - [ ] GIT04d1 筆記來源切換保護：沿用跨程序 writer lock，加上持久待核對標記；讀取前不得執行改名恢復，SSE 批次等待核對完成；真實 SIGKILL／存活子程序／HTTP 驗收。
+    - [ ] GIT04d2 固定候選版本與完整路徑預覽：raw fast-forward 證據、來源／附件／改名／刪除／ignored 本機碰撞／保留 runtime 檔案，拒絕未知或不安全的來源狀態，不執行 MDX 或可執行 frontmatter。
+    - [ ] GIT04d3 整個 repo 的伺服器寫入協調與可恢復快轉：涵蓋附件／財務／聊天／設定等其他寫入，不只筆記 store；記錄每階段，核對 HEAD／index／檔案，衝突不自動 stash／reset／rebase 或重送 checkout。
+    - [ ] GIT04d4 面板與草稿：保留本機／其他分頁草稿與待確認儲存，拉取期間避免舊來源覆寫，成功按穩定 ID 重讀改名後筆記；刪除／移工作區保留恢復入口，完整雙瀏覽器驗收後結案 GIT04／SYS06／232。
 - SYS06／232 在四步及整合驗收完成前保持未勾選。GitNexus 工具目前未提供，已讀探索 skill，依原始碼、Git 命令與隔離 repo 驗證資料流。
 
 
@@ -1807,3 +1811,5 @@ GIT04c-push：fetch／push 共用 GitRemoteControls，推送預覽顯示固定�
 完成檢查：776 tests／136 files、Astro check 0 errors／0 warnings（18 hints）、notes build、修改檔 Biome 與 diff --check 通過。4321／4324 的 app／remote plans API 均回 200；原服務已更新。全部傳輸只操作隔離 bare repo，未推送真人 repo、提交真人筆記、改公開快照或部署。GIT04b2-pull／GIT04d／GIT05／SYS06／232 及其他既有 task 仍未完成。
 
 - [ ] GIT06 工作區 Git remote／上游設定與首次推送。驗收：明確選擇 repo／remote／分支，空遠端或新分支必須顯示「建立分支」的獨立預覽；既有分支被刪除不能自動猜測重建。秘密留在 Git credential 設施，不複製到 MDX／可索引設定；初始 repo／上游設定和真正傳送分開，隔離 bare repo 驗證，不替真人 repo 初始化或改 remote。
+
+GIT04d1 共用程序檢查拆分：將完整 process group 觀測抽到 process-group.mjs，保留 git-commit-worker 原 gitProcessGroupActive 匯出與呼叫介面，供來源切換 worker 共用；新增 currentProcessGroup 以核對 descriptor 確實屬於目前程序。已依 refactoring skill 搜尋所有呼叫處；GitNexus 工具未提供，使用原始碼與真實群組測試驗證。既有 Git commit／fetch／push 的真實中斷測試及第一輪完整 783 tests／137 files 通過；來源切換／SSE 與最終驗收接續 GIT04d1，整體 pull 尚未實作。

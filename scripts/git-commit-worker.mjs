@@ -1,9 +1,10 @@
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import { ContentError } from './content-errors.mjs';
 import { createWorkspaceGit } from './workspace-git.mjs';
+
+export { processGroupActive as gitProcessGroupActive } from './process-group.mjs';
 
 const ACTIONS = new Set([
   'status',
@@ -28,25 +29,6 @@ const ACTIONS = new Set([
   'reviewRemotePush',
 ]);
 const file = fileURLToPath(import.meta.url);
-const execute = promisify(execFile);
-export async function gitProcessGroupActive(group) {
-  if (!Number.isSafeInteger(group) || group <= 1)
-    throw new ContentError('無法辨識 Git 工作群組。', 409);
-  const { stdout } = await execute(
-    'rtk',
-    ['proxy', 'ps', '-axo', 'pgid=,stat='],
-    { timeout: 5000, maxBuffer: 512 * 1024 }
-  );
-  const lines = stdout.trim().split('\n');
-  if (!stdout.trim())
-    throw new ContentError('無法核對 Git 工作程序，未釋放鎖。', 409);
-  for (const line of lines) {
-    const matched = /^\s*(\d+)\s+(\S+)\s*$/.exec(line);
-    if (!matched) throw new ContentError('無法辨識程序狀態，未釋放鎖。', 409);
-    if (Number(matched[1]) === group && !/^[ZX]/.test(matched[2])) return true;
-  }
-  return false;
-}
 
 /** One isolated process group owns every mutating Git operation and its children. */
 export function runGitCommitWorker({
