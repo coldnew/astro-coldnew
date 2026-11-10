@@ -1,11 +1,20 @@
-import { createWorkspaceApi } from './workspace-api.mjs';
-import { renderWorkspacePreview } from './workspace-preview.tsx';
+import { randomUUID } from 'node:crypto';
+import { register } from 'tsx/esm/api';
 
 export function cmsDevServer() {
+  let dispose;
   return {
     name: 'cms-dev-server',
     apply: 'serve',
-    configureServer(server) {
+    async configureServer(server) {
+      // Astro closes its config module runner after loading the configuration.
+      // Request-time imports (SQLite, finance, MDX) need a live Node runtime.
+      const runtime = register({ namespace: `workspace-${randomUUID()}` });
+      const [{ createWorkspaceApi }, { renderWorkspacePreview }] =
+        await Promise.all([
+          runtime.import('./workspace-api.mjs', import.meta.url),
+          runtime.import('./workspace-preview.tsx', import.meta.url),
+        ]);
       const workspaces = new WeakSet();
       server.ws.on('cms:workspace', (_data, client) => {
         const socket = client.socket;
@@ -32,6 +41,12 @@ export function cmsDevServer() {
           }),
       });
       server.middlewares.use(api.handle);
+      dispose = async () => {
+        api.closeEvents();
+        await api.close();
+        await runtime.unregister();
+      };
     },
+    closeBundle: () => dispose?.(),
   };
 }

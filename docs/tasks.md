@@ -1723,3 +1723,11 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 - 確認成功後重新載入使用既有 refresh／expectedId 保護；載入前與載入期間都不能強制取代新草稿。重新讀取失敗不顯示整體成功；磁碟可能已完成，明示核對，不重送歷史覆寫。
 - 新增 verify:git-restore 並接入 verify:notes。Chromium／Firefox 在合成的已發布文章驗證：改名歷史、實際磁碟過期拒絕、鍵盤確認、檢查點、unknown MDX／目前屬性／穩定 ID 保留、圖片映射、公開 manifest bytes 不變、HEAD／index 不變、真正寫入後回覆遺失、重載零自動 POST、鎖定及保留未存原始碼。390px 深色不溢出且按鈕至少 44px，已檢視截圖。
 - 最終 731 tests／131 files、Astro check 0 errors／0 warnings（18 hints）、notes build 與修改檔 Biome 通過。Git 唯讀、選檔提交及儲存狀態完整雙瀏覽器回歸通過。4324 服務更新後 /app 與五個 JS／CSS 資產均回 200。未還原真人筆記、改公開快照或推送；GIT04／SYS06／232 仍待完成。
+
+## 開發編輯器中斷修復（2026-11-10）
+
+- [x] DEV01 修復 4321 Yoopta 模組的 504／空 MIME：實際請求舊 `@yoopta_themes-shadcn.js?v=087cb40e` 回 Outdated Optimize Dep，執行中的 dev 與磁碟 metadata 版本不同。依 Astro 的 dev／build／sync 指令隔離 Vite cache，避免建置碰到運行中的依賴目錄；明確預編譯 themes-shadcn，重啟 4321 後新模組回 200 JavaScript。不刪筆記、不把瀏覽器清除資料當成修復。
+- [x] DEV02 修復 `500: Vite module runner has been closed`：config 載入器結束後，API 的延遲模組載入（例如 SQLite writer lock）仍綁在已關閉的 runner。cms-dev-server 改用具獨立 namespace 的 Node／TSX runtime 載入 API 與預覽，共用同一 runtime；Vite 關閉時清理 API／事件串流與 loader，保留財務及發布的延遲載入能力。
+- [x] DEV03 新增 `verify:dev-cache` 真實 Astro／Firefox 回歸：臨時專案開著 dev 同時 build，原優化模組仍回 200 JavaScript、dev metadata bytes 不變；合成筆記的新增、可靠儲存、清單及預覽在 build 前後與設定重啟後均可用，不再依賴已關閉 runner。實際 ZeroTier 4321 的 Firefox 另確認既有筆記可開啟、編輯區可見且零 runtime error，只讀核對真人內容。731 tests／131 files、Astro check 0 errors／0 warnings（18 hints）、修改檔 Biome 通過；原 astro.config 的既有 useTemplate info 不屬本次變更。
+
+本次只優先修復編輯器。整體長期目標依使用者要求保持暫停，沒有接續 Git 遠端功能、部署或修改真人文章。

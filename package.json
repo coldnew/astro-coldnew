@@ -61,6 +61,7 @@
     "verify:tab-ownership": "npm run notes:build && node scripts/verify-notes-tab-ownership.mjs",
     "verify:git-commit": "npm run notes:build && node scripts/verify-notes-git-commit.mjs",
     "verify:git-restore": "npm run notes:build && node scripts/verify-notes-git-restore.mjs",
+    "verify:dev-cache": "node scripts/verify-dev-cache.mjs",
     "verify:git": "npm run notes:build && node scripts/verify-notes-git.mjs",
     "verify:catalog": "npm run notes:build && node scripts/verify-notes-catalog.mjs",
     "verify:save-state": "npm run notes:build && node scripts/verify-notes-save-state.mjs",

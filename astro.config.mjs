@@ -26,6 +26,7 @@ import { cmsDevServer } from './scripts/cms-dev-server.mjs';
 import { writeLegacyRedirects } from './scripts/legacy-redirects.mjs';
 import { copyPublishedAssets } from './scripts/published-assets.mjs';
 import { generatedContentDir } from './scripts/workspace-paths.mjs';
+import { workspaceViteCache } from './scripts/workspace-vite-cache.mjs';
 import { languages } from './src/shiki/index.ts';
 
 // Convert class to className for React compatibility
@@ -104,6 +105,7 @@ export default defineConfig({
     },
   },
   integrations: [
+    workspaceViteCache(),
     {
       name: 'published-snapshot-assets',
       hooks: {
@@ -171,7 +173,7 @@ export default defineConfig({
   vite: {
     plugins: [tailwindcss(), cmsDevServer()],
     optimizeDeps: {
-      include: ['mermaid'],
+      include: ['mermaid', '@yoopta/themes-shadcn'],
     },
     ssr: {
       noExternal: ['tslib'],
