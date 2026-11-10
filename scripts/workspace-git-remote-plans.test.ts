@@ -16,6 +16,7 @@ import { promisify } from 'node:util';
 import { afterEach, expect, test } from 'vitest';
 import { createWorkspaceApi } from './workspace-api.mjs';
 import { createWorkspaceGit } from './workspace-git.mjs';
+import { verifyWorkspaceGitPull } from './workspace-git-pull-verify.mjs';
 
 const execute = promisify(execFile);
 const roots: string[] = [];
@@ -402,6 +403,37 @@ test('pull previews a renamed note and new attachment without writing source, re
     fetchHead
   );
   expect(await readFile(original)).toEqual(note);
+});
+
+test('pull completion requires the pinned branch, exact index and checked-out bytes', async () => {
+  const f = await setup();
+  await advanceRemote(f, async (peer) => {
+    await writeFile(
+      path.join(peer, 'workspace/pages/note.mdx'),
+      '---\nid: stable\n---\nIncoming\n'
+    );
+  });
+  await f.git('fetch', 'fixture', f.branch);
+  const plan = await f.api().prepareRemote('pull');
+  const verify = () =>
+    verifyWorkspaceGitPull(
+      (_root: string, args: string[]) => f.git(...args),
+      { root: f.root },
+      plan
+    );
+  expect(await verify()).toBe(false);
+  await f.git('merge', '--ff-only', plan.pull.to);
+  expect(await verify()).toBe(true);
+  const note = path.join(f.workspace, 'pages/note.mdx');
+  const incoming = await readFile(note);
+  await writeFile(note, 'Unexpected contents');
+  expect(await verify()).toBe(false);
+  await f.git('add', '--', 'workspace/pages/note.mdx');
+  await writeFile(note, incoming);
+  expect(await verify()).toBe(false);
+  await f.git('add', '--', 'workspace/pages/note.mdx');
+  await f.git('update-index', '--assume-unchanged', 'workspace/pages/note.mdx');
+  expect(await verify()).toBe(false);
 });
 
 test('pull rejects ignored files at incoming paths and detects changed or duplicate ignored notes', async () => {
