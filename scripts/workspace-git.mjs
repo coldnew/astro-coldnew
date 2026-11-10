@@ -10,6 +10,7 @@ import { isWorkspaceSourcePath } from './workspace-backup.mjs';
 import { createWorkspaceGitCommits } from './workspace-git-commits.mjs';
 import { createWorkspaceGitRemoteStatus } from './workspace-git-remote.mjs';
 import { createWorkspaceGitRemotePlans } from './workspace-git-remote-plans.mjs';
+import { withWorkspaceSource } from './workspace-transition.mjs';
 
 const LIMIT = 512 * 1024;
 const within = (root, file) =>
@@ -513,10 +514,23 @@ export function createWorkspaceGit({
     pagePath,
     noteVersion,
     ...commits,
+    applyCommit: (...args) =>
+      withWorkspaceSource(path.join(workspace, 'pages'), () =>
+        commits.applyCommit(...args)
+      ),
+    recoverCommit: (...args) =>
+      withWorkspaceSource(path.join(workspace, 'pages'), () =>
+        commits.recoverCommit(...args)
+      ),
+    dismissCommit: (...args) =>
+      withWorkspaceSource(path.join(workspace, 'pages'), () =>
+        commits.dismissCommit(...args)
+      ),
     ...createWorkspaceGitRemotePlans({
       context,
       command,
       workerGroup,
+      pendingCommits: commits.pendingCommits,
       ...remoteHooks,
     }),
   };

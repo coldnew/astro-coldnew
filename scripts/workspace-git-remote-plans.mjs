@@ -68,6 +68,7 @@ export function createWorkspaceGitRemotePlans({
   context,
   command,
   workerGroup,
+  pendingCommits,
   beforeFetch,
   afterFetch,
   beforePush,
@@ -530,6 +531,8 @@ export function createWorkspaceGitRemotePlans({
         },
         () => verifyWorkspaceGitPull(command, ctx, plan),
         async () => {
+          if ((await pendingCommits()).length)
+            throw fail('有尚未核對的 Git 提交，請先確認提交結果再拉取。');
           await checkRemotePlan({ id, token: expectedToken });
           const paths = [
             ...new Set(

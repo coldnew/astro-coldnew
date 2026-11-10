@@ -811,44 +811,46 @@ export function createWorkspaceApi({
         req.method === 'POST'
       ) {
         const payload = JSON.parse(await getRequestBody(req));
-        const page = await store.read(payload.path);
-        if (
-          !url.pathname.endsWith('/unpublish') &&
-          page.revision !== payload.revision
-        )
-          throw new ContentError(
-            'Note changed. Reload before publishing.',
-            409
-          );
-        if (
-          !url.pathname.endsWith('/unpublish') &&
-          (await workspaces.require(page.workspaceId)).publication !== 'blog'
-        )
-          throw new ContentError(
-            'Move this page to the Blog workspace before publishing'
-          );
-        if (
-          !url.pathname.endsWith('/unpublish') &&
-          typeof page.frontmatter.aiSummary === 'string' &&
-          page.frontmatter.aiSummary.trim() &&
-          summaryFreshness(
-            page.markdown,
-            page.frontmatter.aiSummary,
-            page.frontmatter.aiSummarySource
-          ) !== 'current'
-        ) {
-          throw new ContentError(
-            '摘要來源未知或正文已變更，請先檢查並確認沿用摘要。',
-            409
-          );
-        }
-        const result = url.pathname.endsWith('/unpublish')
-          ? await publications.withdraw(page.id, payload.publicationRevision)
-          : await publications.publish(
-              page,
-              payload.settings || {},
-              payload.publicationRevision
+        const result = await withSource(async () => {
+          const page = await store.read(payload.path);
+          if (
+            !url.pathname.endsWith('/unpublish') &&
+            page.revision !== payload.revision
+          )
+            throw new ContentError(
+              'Note changed. Reload before publishing.',
+              409
             );
+          if (
+            !url.pathname.endsWith('/unpublish') &&
+            (await workspaces.require(page.workspaceId)).publication !== 'blog'
+          )
+            throw new ContentError(
+              'Move this page to the Blog workspace before publishing'
+            );
+          if (
+            !url.pathname.endsWith('/unpublish') &&
+            typeof page.frontmatter.aiSummary === 'string' &&
+            page.frontmatter.aiSummary.trim() &&
+            summaryFreshness(
+              page.markdown,
+              page.frontmatter.aiSummary,
+              page.frontmatter.aiSummarySource
+            ) !== 'current'
+          ) {
+            throw new ContentError(
+              '摘要來源未知或正文已變更，請先檢查並確認沿用摘要。',
+              409
+            );
+          }
+          return url.pathname.endsWith('/unpublish')
+            ? await publications.withdraw(page.id, payload.publicationRevision)
+            : await publications.publish(
+                page,
+                payload.settings || {},
+                payload.publicationRevision
+              );
+        });
         sendJson(res, 200, result);
         return;
       }

@@ -507,6 +507,14 @@ test('HTTP note reads stay protected across a killed switch while Git control ro
     await expect(flat.save({ markdown: 'Blocked' })).rejects.toMatchObject({
       code: 'WORKSPACE_TRANSITION_PENDING',
     });
+    const commit = await fetch(
+      `http://127.0.0.1:${address.port}/api/workspace/git/apply`,
+      { method: 'POST', body: JSON.stringify({ message: 'Blocked' }) }
+    );
+    expect(commit.status).toBe(409);
+    expect(await commit.json()).toMatchObject({
+      code: 'WORKSPACE_TRANSITION_PENDING',
+    });
     expect((await get('git/remote/plans')).status).toBe(200);
     await recoverWorkspaceTransition(
       f.root,
