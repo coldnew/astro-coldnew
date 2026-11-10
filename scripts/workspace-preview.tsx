@@ -74,7 +74,7 @@ export async function renderWorkspacePreview(
             attribute.value =
               !snapshot &&
               ((attribute.name === 'avatar' &&
-                attribute.value.startsWith('/blog/_twitter/')) ||
+                /^\/blog\/_(?:twitter|github)\//.test(attribute.value)) ||
                 (attribute.name === 'image' &&
                   attribute.value.startsWith('/blog/_bookmarks/')))
                 ? `/api/workspace/assets?path=${encodeURIComponent(attribute.value.slice(6))}`

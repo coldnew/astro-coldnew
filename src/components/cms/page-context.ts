@@ -23,7 +23,7 @@ export function noteImageUrl(
 ): string | null {
   if (!reference.trim()) return null;
   if (
-    /^\/blog\/_(?:twitter\/[a-f0-9]{64}\.(?:webp|mp4)|bookmarks\/[a-f0-9]{64}\.webp)$/.test(
+    /^\/blog\/_(?:twitter\/[a-f0-9]{64}\.(?:webp|mp4)|(?:bookmarks|github)\/[a-f0-9]{64}\.webp)$/.test(
       reference
     )
   )

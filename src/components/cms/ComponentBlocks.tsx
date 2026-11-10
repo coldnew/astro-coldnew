@@ -6,6 +6,7 @@ import {
   YooptaPlugin,
 } from '@yoopta/editor';
 import {
+  BookMarked,
   Bookmark as BookmarkIcon,
   CalendarClock,
   Clapperboard,
@@ -23,16 +24,19 @@ import {
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { CURRENCIES } from '../../../scripts/finance-currencies.mjs';
 import { EMBED_PROVIDERS, embedFor } from '../../lib/embed-providers';
+import { type GitHubCardData, githubRepository } from '../../lib/github-card';
 import { AudioPlayer, FileCard, fileName, PdfEmbed } from '../Attachments';
 import { Embed } from '../Embed';
 import { type BudgetReport, FinanceBudget } from '../FinanceBudget';
 import { type FinanceReport, NetWorthChart } from '../FinanceCharts';
+import { GitHubCard } from '../GitHubCard';
 import { LinkButtons } from '../LinkButtons';
 import { TableOfContents } from '../TableOfContents';
 import {
   COMPONENTS,
   type ComponentProps,
   type ComponentSpec,
+  componentByName,
   componentProps,
 } from './component-registry';
 import { DatabaseHost, DatabaseView } from './DatabaseView';
@@ -168,6 +172,197 @@ function LinkedDatabase({ props, update }: Parameters<Renderer>[0]) {
       initialView={String(props.view || '') || undefined}
       onViewSelect={(name) => update({ view: name })}
     />
+  );
+}
+
+function GitHubBlock({
+  props,
+  update,
+  editor,
+  blockId,
+}: Parameters<Renderer>[0]) {
+  const url = String(props.url || '');
+  const pagePath = useContext(PagePathContext);
+  const [draft, setDraft] = useState(url);
+  const [editing, setEditing] = useState(!url);
+  const field = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const controller = useRef<AbortController | null>(null);
+  const active = useRef(false);
+  const latest = useRef({ pagePath, props });
+  latest.current = { pagePath, props };
+  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    if (!editing || editor.readOnly) return;
+    const timer = window.setTimeout(() => field.current?.focus(), 80);
+    return () => window.clearTimeout(timer);
+  }, [editing, editor]);
+  const fetchCard = async (target: string) => {
+    if (editor.readOnly || active.current) return;
+    try {
+      githubRepository(target);
+    } catch (reason) {
+      setError((reason as Error).message);
+      return;
+    }
+    const version = JSON.stringify(props),
+      originalPage = pagePath;
+    const abort = new AbortController();
+    controller.current = abort;
+    active.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch('/api/workspace/github', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: target }),
+        signal: AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]),
+      });
+      const result = (await response.json()) as {
+        card: GitHubCardData;
+        warning?: string;
+        error?: string;
+      };
+      if (!response.ok)
+        throw new Error(result.error || '無法擷取 GitHub repo。');
+      const spec = componentByName('GitHubCard');
+      const root = editor.getEditorValue()[blockId]?.value[0] as
+        | SlateElement
+        | undefined;
+      if (abort.signal.aborted) return;
+      if (
+        editor.readOnly ||
+        latest.current.pagePath !== originalPage ||
+        JSON.stringify(latest.current.props) !== version ||
+        !spec ||
+        !root ||
+        root.type !== spec.element ||
+        JSON.stringify(componentProps(spec, root.props ?? {})) !== version
+      )
+        throw new Error('筆記或卡片已變更，未套用舊擷取，請重新讀取。');
+      if (
+        githubRepository(result.card.url).url.toLowerCase() !==
+        githubRepository(target).url.toLowerCase()
+      )
+        throw new Error('GitHub repo 身分未能確認。');
+      update({
+        ...result.card,
+        avatar:
+          result.card.avatar ||
+          (result.card.url === url ? String(props.avatar || '') : ''),
+      });
+      setDraft(result.card.url);
+      setEditing(false);
+      setError(result.warning || '');
+    } catch (reason) {
+      if (!abort.signal.aborted)
+        setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      active.current = false;
+      if (!abort.signal.aborted) setBusy(false);
+    }
+  };
+  return (
+    <div className="cms-github">
+      {url && (
+        <GitHubCard
+          {...props}
+          avatar={
+            props.avatar
+              ? noteImageUrl(String(props.avatar), pagePath) || undefined
+              : undefined
+          }
+        />
+      )}
+      {!editor.readOnly &&
+        (editing ? (
+          <form
+            className="cms-github-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void fetchCard(draft);
+            }}
+          >
+            <label>
+              GitHub repo 網址
+              <input
+                ref={field}
+                aria-label="GitHub repo 網址"
+                type="url"
+                placeholder="https://github.com/owner/repository"
+                value={draft}
+                disabled={busy}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+            </label>
+            <button type="submit" disabled={busy || !draft.trim()}>
+              {busy ? '讀取中…' : '建立 GitHub 卡片'}
+            </button>
+            {url && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setEditing(false);
+                  setDraft(url);
+                  setError('');
+                }}
+              >
+                取消更換
+              </button>
+            )}
+          </form>
+        ) : (
+          <div className="cms-github-tools">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void fetchCard(url)}
+            >
+              重新讀取 GitHub
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setDraft(url);
+                setEditing(true);
+              }}
+            >
+              更換 repo
+            </button>
+            <label>
+              對齊
+              <select
+                aria-label="GitHub 卡片對齊"
+                value={String(props.align || 'left')}
+                disabled={busy}
+                onChange={(event) => update({ align: event.target.value })}
+              >
+                <option value="left">靠左</option>
+                <option value="center">置中</option>
+                <option value="right">靠右</option>
+              </select>
+            </label>
+            <label>
+              寬度
+              <select
+                aria-label="GitHub 卡片寬度"
+                value={String(props.width || 'compact')}
+                disabled={busy}
+                onChange={(event) => update({ width: event.target.value })}
+              >
+                <option value="compact">緊湊</option>
+                <option value="wide">寬版</option>
+                <option value="full">全寬</option>
+              </select>
+            </label>
+          </div>
+        ))}
+      {error && <p role="alert">{error}</p>}
+    </div>
   );
 }
 
@@ -638,6 +833,10 @@ function EmbedBlock({ props, update }: Parameters<Renderer>[0]) {
 
 /** Editor renderers and icons for registry components. */
 const EDITORS: Record<string, { render: Renderer; icon: ReactNode }> = {
+  GitHubCard: {
+    render: GitHubBlock,
+    icon: <BookMarked size={18} aria-hidden="true" />,
+  },
   Embed: {
     render: EmbedBlock,
     icon: <Clapperboard size={18} aria-hidden="true" />,

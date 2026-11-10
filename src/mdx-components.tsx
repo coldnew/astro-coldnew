@@ -17,6 +17,7 @@ import { DateMention } from './components/DateMention';
 import { Embed } from './components/Embed';
 import { FinanceBudget } from './components/FinanceBudget';
 import { FinanceView } from './components/FinanceView';
+import { GitHubCard } from './components/GitHubCard';
 import { ImageGrid, ImageGridItem } from './components/ImageGrid';
 import { Installation } from './components/Installation';
 import { LinkButtons } from './components/LinkButtons';
@@ -85,6 +86,7 @@ const defaultMdxComponents: MDXComponents = {
   Date: DateMention,
   Audio: AudioPlayer,
   Bookmark,
+  GitHubCard,
   Embed,
   // Private: never rendered with data outside the notes app.
   FinanceBudget: () => <FinanceBudget />,

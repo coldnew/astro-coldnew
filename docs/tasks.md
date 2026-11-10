@@ -1735,9 +1735,11 @@ EC03 交付（2026-11-09）：以 DOM Range 的兩端分別映射各 Slate 區�
 ## GitHub repository 卡片（2026-11-10）
 
 - [x] GHC01 公開 repo 網址解析與伺服器擷取。只呼叫 GitHub 官方 repository API，不需要 AI 或私人 token；保存描述、星數、fork、主要語言、授權、封存狀態與擷取時間，作者 avatar 下載成雜湊附件。限時／限量，404／rate limit／圖片失敗有明確回覆，不將 issue／profile URL 當 repo。
-- [ ] GHC02 共用 `<GitHubCard />` 與 Yoopta 區塊。沿用元件 registry，支援 `/github` 插入、網址擷取、明確更新／更換、左右中對齊與緊湊／寬版；MDX 保存快照，未知屬性／運算式仍保留原始碼。連結可操作，唯讀及來源變動後的舊擷取不得覆寫筆記。
+- [x] GHC02 共用 `<GitHubCard />` 與 Yoopta 區塊。沿用元件 registry，支援 `/github` 插入、網址擷取、明確更新／更換、左右中對齊與緊湊／寬版；MDX 保存快照，未知屬性／運算式仍保留原始碼。連結可操作，唯讀及來源變動後的舊擷取不得覆寫筆記。
 - [ ] GHC03 驗證編輯、重載、MDX 往返、發布快照與無 JS 靜態呈現。Chromium／Firefox 驗證 390px 深淺色、鍵盤、錯誤及慢速回覆；avatar 納入發布附件，讀者不呼叫 GitHub API／遠端 avatar。實際公開 repo 只做讀取煙霧測試，所有寫入在臨時工作區，不發布真人文章。
 
 參考官方 [Get a repository](https://docs.github.com/en/rest/repos/repos#get-a-repository)：公開資源可免驗證讀取。此卡片以插入／更新時的資料快照呈現，星數不宣稱是即時數據；不將 AI 推測當作 GitHub 原始資訊。本次功能獨立進行，其他長期目標維持暫停。
 
 GHC01：新增 `/api/workspace/github` 與服務，限公開 repo 根網址、官方 API 與 GitHub avatar host，拒絕憑證、port、其他網址及重新導向。10 秒時限、512 KiB metadata／5 MiB avatar 與像素上限；頭像縮成最多 96px WebP，以 SHA-256 存入 `_github`。圖片失敗仍提供文字資料與明確警告，404／rate limit 不修改來源。8 個服務案例通過；另實際只讀擷取 `withastro/astro` 的 metadata 與 878-byte avatar，無 token、未寫真人筆記。共用靜態元件與編輯器仍在後續驗收。
+
+GHC02：加入共享 React／MDX 卡片、registry、Yoopta renderer、`/github`、來源補全與私有／公開預覽附件對應。預設 420px、可改 560px／全寬與左右中對齊；描述、星數、fork、語言、授權與封存標記共用靜態呈現，repo／stars／forks 都是連結。更新只替換同一筆記與同一區塊仍相符的快照，切頁／卸載取消舊擷取，唯讀不顯示修改入口；失敗更換保留舊卡片。3 個新模型案例驗證 MDX 原樣往返／未知語法、公開 registry 的純 SSR、轉義與本機頭像限制；17 個相關案例、完整 742 tests／133 files、Astro check 0 errors／0 warnings（18 hints）與 notes build 通過。Chromium 第一輪插入至公開快照通過，最終雙瀏覽器與 RWD 驗收接續 GHC03。
