@@ -2769,3 +2769,14 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 }
 .cms-deploy-status pre { max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 .cms-publication-settings > summary { cursor: pointer; margin-block: 4px; }
+
+.notes-model-picker { display: grid; gap: 7px; margin-top: -8px; }
+.notes-model-picker-bar { display: flex; gap: 8px; }
+.notes-model-picker-bar input { flex: 1; min-width: 0; }
+.notes-model-picker-bar button { flex: none; }
+.notes-model-picker ul { list-style: none; margin: 0; padding: 4px; max-height: 260px; overflow: auto; border: 1px solid var(--cms-c-deddd9); border-radius: 5px; }
+.notes-settings-content .notes-model-picker li button { display: flex; width: 100%; justify-content: space-between; align-items: baseline; gap: 12px; border: 0; border-radius: 4px; padding: 7px 8px; text-align: left; min-height: 36px; }
+.notes-settings-content .notes-model-picker li button:hover, .notes-settings-content .notes-model-picker li button:focus-visible { background: var(--cms-sidebar); outline: none; }
+.notes-settings-content .notes-model-picker li button[aria-pressed=true] { background: var(--cms-c-ebebe8); font-weight: 600; }
+.notes-model-picker li button span { overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+.notes-model-picker li button small { flex: none; }

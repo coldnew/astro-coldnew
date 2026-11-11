@@ -776,6 +776,19 @@ export function createWorkspaceApi({
         }
         return;
       }
+      if (url.pathname === '/api/cms/ai/models' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        res.on('close', cancel);
+        res.setHeader('Cache-Control', 'no-store');
+        try {
+          sendJson(res, 200, await ai.listModels(payload, controller.signal));
+        } finally {
+          res.off('close', cancel);
+        }
+        return;
+      }
       if (url.pathname === '/api/cms/workspaces' && req.method === 'GET') {
         sendJson(res, 200, {
           workspaces: await workspaces.list(),

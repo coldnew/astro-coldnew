@@ -392,10 +392,105 @@ export function createAiService(
     else record(null);
     return message;
   }
+  /**
+   * Models the provider offers, for picking instead of typing. Uses the
+   * endpoint being edited; the key is the one just typed, else the saved key
+   * only for the same origin it was saved for, so a saved key is never sent
+   * to a different host. The key never reaches the browser.
+   */
+  async function listModels(payload = {}, signal) {
+    const current = await read();
+    const endpoint = text(
+      payload.endpoint ?? current.endpoint,
+      2048,
+      'API 網址'
+    );
+    let url;
+    try {
+      url = new URL(endpoint);
+    } catch {
+      throw new ContentError('API 網址無效');
+    }
+    if (
+      !['http:', 'https:'].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.hash ||
+      url.search
+    )
+      throw new ContentError('請使用不含帳密、查詢參數的 HTTP(S) API 網址');
+    if (!/\/chat\/completions\/?$/.test(url.pathname))
+      throw new ContentError(
+        '無法從這個網址找到模型清單；請使用以 /chat/completions 結尾的網址'
+      );
+    url.pathname = url.pathname.replace(/\/chat\/completions\/?$/, '/models');
+    const typed = text(payload.apiKey ?? '', 4096, '金鑰');
+    let sameOrigin = false;
+    try {
+      sameOrigin = new URL(current.endpoint).origin === url.origin;
+    } catch {}
+    const apiKey =
+      typed || (!payload.clearApiKey && sameOrigin ? current.apiKey : '');
+    if (/[\r\n]/.test(apiKey)) throw new ContentError('金鑰不得包含換行');
+    const timeout = AbortSignal.timeout(
+      Math.max(5, current.timeoutSeconds || 30) * 1000
+    );
+    let data;
+    try {
+      const response = await fetchImpl(url.href, {
+        method: 'GET',
+        redirect: 'error',
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw upstreamError(response.status);
+      }
+      const raw = await response.text();
+      if (raw.length > 16 * 1024 * 1024)
+        throw aiError('模型清單過大', 502, 'invalid_response');
+      data = JSON.parse(raw);
+    } catch (error) {
+      if (error?.code && error.status) throw error;
+      if (signal?.aborted) throw aiError('已取消', 499, 'cancelled');
+      if (timeout.aborted)
+        throw aiError('讀取模型清單逾時，請確認網址與服務狀態', 504, 'timeout');
+      if (error instanceof SyntaxError)
+        throw aiError('服務回傳的模型清單無法解析', 502, 'invalid_response');
+      throw aiError(
+        '無法連線到 AI 服務，請確認網址、連接埠與服務是否啟動',
+        502,
+        'network_error'
+      );
+    }
+    const list = Array.isArray(data?.data) ? data.data : null;
+    if (!list)
+      throw aiError(
+        '服務沒有提供 OpenAI 相容的模型清單',
+        502,
+        'invalid_response'
+      );
+    const seen = new Set();
+    const models = [];
+    for (const item of list) {
+      const id = typeof item?.id === 'string' ? item.id.trim() : '';
+      if (!id || id.length > 200 || seen.has(id)) continue;
+      seen.add(id);
+      models.push({
+        id,
+        ownedBy:
+          typeof item.owned_by === 'string' ? item.owned_by.slice(0, 100) : '',
+      });
+    }
+    models.sort((a, b) => a.id.localeCompare(b.id));
+    return { models, usedSavedKey: !typed && Boolean(apiKey) };
+  }
   return {
     settings: async () => publicSettings(await read()),
     save,
     generate,
     complete,
+    listModels,
   };
 }

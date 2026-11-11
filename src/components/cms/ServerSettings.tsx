@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { type AiPublicSettings, describeAiStatus } from './ai-status';
+import { type ModelOption, ModelPicker } from './ModelPicker';
 
 type Settings = AiPublicSettings & {
   systemPrompt: string;
@@ -67,17 +68,53 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
   const [changed, setChanged] = useState(false);
   const [message, setMessage] = useState('');
   const controller = useRef<AbortController | null>(null);
+  const [models, setModels] = useState<ModelOption[] | null>(null);
+  const [modelsLoading, setModelsLoading] = useState(false);
+  const [modelsError, setModelsError] = useState('');
+  const modelsRequest = useRef<AbortController | null>(null);
+  // Lists models for the endpoint and key being edited, not only saved ones.
+  const loadModels = (current: Settings | undefined = settings) => {
+    if (!current?.endpoint) return;
+    modelsRequest.current?.abort();
+    const abort = new AbortController();
+    modelsRequest.current = abort;
+    setModelsLoading(true);
+    setModelsError('');
+    aiRequest<{ models: ModelOption[] }>(
+      'ai/models',
+      { endpoint: current.endpoint, apiKey: key, clearApiKey: clear },
+      abort.signal
+    )
+      .then((result) => {
+        if (!abort.signal.aborted) setModels(result.models);
+      })
+      .catch((error) => {
+        if (!abort.signal.aborted) {
+          setModels(null);
+          setModelsError(error.message);
+        }
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setModelsLoading(false);
+      });
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load once on open.
   useEffect(() => {
     dialog.current?.showModal();
     const abort = new AbortController();
     aiRequest<Settings>('settings', undefined, abort.signal)
-      .then(setSettings)
+      .then((loaded) => {
+        setSettings(loaded);
+        // Saved settings already name a provider: offer its models at once.
+        if (loaded.endpoint) loadModels(loaded);
+      })
       .catch((error) => {
         if (!abort.signal.aborted) setMessage(error.message);
       });
     return () => {
       abort.abort();
       controller.current?.abort();
+      modelsRequest.current?.abort();
     };
   }, []);
   const update = (patch: Partial<Settings>) => {
@@ -184,10 +221,18 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
                   <input
                     required={settings.enabled}
                     value={settings.model}
-                    placeholder="服務提供的模型 ID"
+                    placeholder="從下方清單選擇，或輸入服務提供的模型 ID"
                     onChange={(event) => update({ model: event.target.value })}
                   />
                 </label>
+                <ModelPicker
+                  value={settings.model}
+                  models={models}
+                  loading={modelsLoading}
+                  error={modelsError}
+                  onPick={(id) => update({ model: id })}
+                  onReload={() => loadModels()}
+                />
                 <label>
                   API 金鑰
                   <input

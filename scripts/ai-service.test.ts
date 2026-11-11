@@ -357,3 +357,63 @@ test('an empty reply cut off by the length limit says so instead of blaming text
     ai.generate({ instruction: '摘要', context: '筆記' })
   ).rejects.toMatchObject({ code: 'response_too_long' });
 });
+
+test('model list comes from the endpoint being edited, and a saved key only goes to its own origin', async () => {
+  const calls: { url: string; auth?: string }[] = [];
+  const { ai } = await fixture(async (url: unknown, init: RequestInit) => {
+    calls.push({
+      url: String(url),
+      auth: (init.headers as Record<string, string>)?.Authorization,
+    });
+    return new Response(
+      JSON.stringify({
+        data: [
+          { id: 'zeta', owned_by: 'x' },
+          { id: 'auto/best-chat', owned_by: 'combo' },
+          { id: 'zeta' },
+          { id: '' },
+        ],
+      })
+    );
+  });
+  // fixture saved apiKey 'secret-marker' for the default endpoint.
+  const saved = (await ai.settings()).endpoint;
+  const listed = await ai.listModels({});
+  expect(listed.models.map((m: { id: string }) => m.id)).toEqual([
+    'auto/best-chat',
+    'zeta',
+  ]);
+  expect(listed.usedSavedKey).toBe(true);
+  expect(calls[0].url).toBe(saved.replace(/\/chat\/completions$/, '/models'));
+  expect(calls[0].auth).toBe('Bearer secret-marker');
+
+  // A different host never receives the saved key.
+  await ai.listModels({
+    endpoint: 'http://10.0.0.9:20128/v1/chat/completions',
+  });
+  expect(calls[1]).toEqual({
+    url: 'http://10.0.0.9:20128/v1/models',
+    auth: undefined,
+  });
+  // A key typed for that host is used.
+  await ai.listModels({
+    endpoint: 'http://10.0.0.9:20128/v1/chat/completions',
+    apiKey: 'typed-key',
+  });
+  expect(calls[2].auth).toBe('Bearer typed-key');
+  // Clearing the key means none is sent, even to the saved origin.
+  await ai.listModels({ clearApiKey: true });
+  expect(calls[3].auth).toBeUndefined();
+});
+
+test('model list errors are explained without upstream details', async () => {
+  const { ai } = await fixture(
+    async () => new Response('secret upstream detail', { status: 401 })
+  );
+  const failure = await ai.listModels({}).catch((error: unknown) => error);
+  expect(failure).toMatchObject({ code: 'auth_failed' });
+  expect(String((failure as Error).message)).not.toContain('secret upstream');
+  await expect(
+    ai.listModels({ endpoint: 'http://127.0.0.1:1/v1/embeddings' })
+  ).rejects.toThrow('/chat/completions');
+});
