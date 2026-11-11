@@ -2767,3 +2767,5 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
   .cms-git-columns { grid-template-columns: minmax(0, 1fr); }
   .cms-git-columns > nav { max-height: 35dvh; }
 }
+.cms-deploy-status pre { max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.cms-publication-settings > summary { cursor: pointer; margin-block: 4px; }

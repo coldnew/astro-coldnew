@@ -1865,3 +1865,11 @@ Chromium／Firefox 的 live-source／改名／載入中輸入保留（含 Indexe
 - [ ] MB02 非重疊變更的安全三方自動合併（Auto-rebase）。驗收：當遠端新 `revision` 抵達而本機有未存修改時，若具備完整 `baseSnapshot` 且 `base／local／remote` 屬於不重疊的段落或獨立 frontmatter 欄位，且未知 MDX／受保護欄位未衝突，支援安全的自動三方合併並更新 `baseSnapshot`／`revision`；只要同一區段重疊、語法無法解析或基準不完整，立即退回既有明確衝突檢視，絕不猜測或靜默丟字。
 - [ ] MB03 原地同步時的編輯器游標與焦點保留。驗收：瀏覽器 B 在乾淨狀態（或經 MB02 安全自動合併）套用遠端新版本時，保留目前聚焦的區塊／CodeMirror 游標位置與捲動高度，不因遠端更新而跳離目前閱讀或準備輸入的位置。
 - [ ] MB04 雙瀏覽器（Chromium＋Firefox）同頁同步端到端驗收。驗收：新增 `verify:multi-browser` 同時啟動兩個獨立瀏覽器連線至同一篇 Blog 筆記，驗證：(1) A 編輯落盤後 B 即時原地同步正文與標題／metadata；(2) 同頁在線／正在輸入提示；(3) A、B 同時改不同段落與同段落時的自動合併與衝突保護；(4) 斷線重連與改名後的跨瀏覽器跟隨。
+- [x] PV04 修正 QA01 回歸：無文法語言（如 `org`）的程式碼區塊不再退成無捲動外框的裸 `<pre>`。先以純文字經 Shiki 產生一般程式碼區塊，純文字也失敗才保留原始 HAST；`在-emacs-下使用-mu4e-收發郵件` 390px 不再溢出（941px → 390px），verify:release 通過。
+
+## 發布即上線（2026-11-11）
+
+- [x] PUB-A 按「發布到網站／發布更新／從網站撤下」後自動上線到 coldnew.github.io。`scripts/blog-deploy.mjs` 在背景執行既有 `scripts/deploy.sh`（建置 → verify:release → 同步 → commit → push），build-info 帶本次 deployId，網站實際提供該 deployId 才記為已上線；每篇顯示已上線／上線中／有更新尚未上線／上線失敗／未公開，失敗附部署紀錄與「重新上線」。多次發布合併成一次後續部署；伺服器中斷後重做（deploy.sh 可重複執行）；失敗不自動重試。狀態為執行期資料（`.generated/blog-deploy/`，不進 Git）。
+- 安全：只有使用 repo 本身 `workspace/pages` 與 `publications/blog` 的伺服器才有部署器；deploy.sh 拒絕非預設的 WORKSPACE_DIR／PUBLICATION_DIR／GENERATED_CONTENT_DIR／BLOG_OUT_DIR，部署子程序也不繼承這些變數。起因：開發中一次 verify-notes-authorship 以暫存工作區啟動的伺服器觸發了部署（含測試頁），在建置階段失敗並被手動中止，未推送；另修正伺服器啟動時在無請求下自行部署、以及狀態寫入競爭使失敗工作被重跑的問題。7 個部署器／閘門測試。
+- 首次實際部署 2026-11-11 02:06 UTC（deploy 670361c8，ref commit 9cadfd40）：STM32 Nucleo 與「可以快速學習 git 的網站」更新已上線，線上確認圖片、點擊放大與 mu4e 390px。
+- 後續：發布產生的快照仍需另外提交到來源 repo（Git 面板）；PUB 其餘項目（部署目標設定頁、每篇線上版本收據）照原規劃。

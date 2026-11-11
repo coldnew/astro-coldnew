@@ -143,6 +143,8 @@ export default defineConfig({
               commit,
               dirty,
               builtAt: new Date().toISOString(),
+              // Set by the notes app's deploy job to confirm the live build.
+              deployId: process.env.BLOG_DEPLOY_ID || undefined,
             }) + '\n'
           );
         },

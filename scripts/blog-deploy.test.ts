@@ -1,0 +1,157 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, expect, test } from 'vitest';
+import { createBlogDeployer } from './blog-deploy.mjs';
+
+const roots: string[] = [];
+afterEach(async () => {
+  await Promise.all(
+    roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))
+  );
+});
+
+async function setup({ exit = 0, serve = true } = {}) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'blog-deploy-'));
+  roots.push(root);
+  const script = path.join(root, 'deploy.mjs');
+  // Fake deploy: prints the real script's stage lines and records its id.
+  await writeFile(
+    script,
+    `import { appendFileSync } from 'node:fs';
+console.log('Building site...');
+console.log('Syncing exact static output to deploy repo...');
+console.log('Committing deploy changes...');
+appendFileSync(${JSON.stringify(path.join(root, 'runs'))}, process.env.BLOG_DEPLOY_ID + '\\n');
+process.exit(Number(process.env.FAKE_EXIT));`
+  );
+  const entries: Record<string, { snapshot: string }> = {
+    a: { snapshot: 'a1' },
+  };
+  const runs = async () =>
+    (await readFile(path.join(root, 'runs'), 'utf8').catch(() => ''))
+      .split('\n')
+      .filter(Boolean);
+  const deployer = createBlogDeployer({
+    root,
+    stateDir: path.join(root, 'state'),
+    manifest: async () => ({ entries }),
+    command: [process.execPath, [script]],
+    env: { ...process.env, FAKE_EXIT: String(exit) },
+    siteUrl: 'https://example.invalid',
+    livePollMs: 5,
+    liveTimeoutMs: 200,
+    fetchImpl: (async () => {
+      const ids = await runs();
+      return new Response(
+        JSON.stringify({ deployId: serve ? ids.at(-1) : 'old' }),
+        { status: 200 }
+      );
+    }) as typeof fetch,
+  });
+  return { root, deployer, entries, runs };
+}
+
+test('starting a server never deploys without a publish request', async () => {
+  const f = await setup();
+  await f.deployer.resume();
+  await f.deployer.idle();
+  expect(await f.runs()).toHaveLength(0);
+  expect(await f.deployer.status('a')).toMatchObject({
+    pending: false,
+    job: null,
+  });
+});
+
+test('publishing deploys and marks the article live only after the site serves this build', async () => {
+  const f = await setup();
+  expect((await f.deployer.status('a')).page).toBe('unknown');
+  await f.deployer.request();
+  await f.deployer.idle();
+  const status = await f.deployer.status('a');
+  expect(status).toMatchObject({
+    page: 'live',
+    pending: false,
+    job: { state: 'succeeded', stage: 'live' },
+  });
+  expect(await f.runs()).toHaveLength(1);
+
+  // A newer publish of the same article is pending until deployed again.
+  f.entries.a = { snapshot: 'a2' };
+  expect((await f.deployer.status('a')).page).toBe('pending');
+  await f.deployer.request();
+  await f.deployer.idle();
+  expect((await f.deployer.status('a')).page).toBe('live');
+  // Withdrawn articles are not live after the next deploy.
+  delete f.entries.a;
+  await f.deployer.request();
+  await f.deployer.idle();
+  expect((await f.deployer.status('a')).page).toBe('private');
+});
+
+test('a failed deploy is reported with its log and is not retried until asked', async () => {
+  const f = await setup({ exit: 3 });
+  await f.deployer.request();
+  await f.deployer.idle();
+  const status = await f.deployer.status('a');
+  expect(status.page).toBe('unknown');
+  expect(status.job).toMatchObject({ state: 'failed', stage: 'committing' });
+  expect(status.job?.error).toContain('3');
+  expect(status.job?.log).toContain('Committing deploy changes...');
+  await f.deployer.resume();
+  await f.deployer.idle();
+  expect(await f.runs()).toHaveLength(1);
+  await f.deployer.retry();
+  await f.deployer.idle();
+  expect(await f.runs()).toHaveLength(2);
+});
+
+test('a pushed build the site never serves is not called live', async () => {
+  const f = await setup({ serve: false });
+  await f.deployer.request();
+  await f.deployer.idle();
+  expect(await f.deployer.status('a')).toMatchObject({
+    page: 'unknown',
+    job: { state: 'failed', stage: 'waiting-live' },
+  });
+});
+
+test('requests during a deploy are coalesced into one follow-up deploy', async () => {
+  const f = await setup();
+  await Promise.all([
+    f.deployer.request(),
+    f.deployer.request(),
+    f.deployer.request(),
+  ]);
+  await f.deployer.idle();
+  await f.deployer.idle();
+  expect((await f.runs()).length).toBeLessThanOrEqual(2);
+  expect((await f.deployer.status('a')).page).toBe('live');
+});
+
+test('a deploy left running by a stopped server is redone on resume', async () => {
+  const f = await setup();
+  await mkdir(path.join(f.root, 'state'));
+  await writeFile(
+    path.join(f.root, 'state', 'state.json'),
+    JSON.stringify({
+      version: 1,
+      requested: 1,
+      job: {
+        id: 'old',
+        state: 'running',
+        stage: 'building',
+        request: 1,
+        entries: {},
+        pid: 999_999_999,
+        childPid: 999_999_998,
+      },
+      live: null,
+    })
+  );
+  expect((await f.deployer.status('a')).job?.state).toBe('interrupted');
+  await f.deployer.resume();
+  await f.deployer.idle();
+  expect(await f.runs()).toHaveLength(1);
+  expect((await f.deployer.status('a')).page).toBe('live');
+});

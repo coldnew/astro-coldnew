@@ -17,6 +17,7 @@ const api = createWorkspaceApi({
   root: pagesDir(),
   publicationsRoot: publicationDir(),
   serveRoot: true,
+  deploy: true,
   htmlProvider: () => readFile(path.join(root, 'notes/index.html'), 'utf8'),
   renderPreview: (page: any, context: any) =>
     renderWorkspacePreview(page, context, {

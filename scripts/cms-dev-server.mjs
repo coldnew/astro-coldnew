@@ -33,6 +33,7 @@ export function cmsDevServer() {
         };
       });
       const api = createWorkspaceApi({
+        deploy: true,
         htmlProvider: () => server.transformIndexHtml('/cms', api.html()),
         renderPreview: (page, context) =>
           renderWorkspacePreview(page, context, {

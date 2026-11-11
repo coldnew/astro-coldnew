@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { articleSummaryDetails } from '../src/lib/article-content.ts';
 import { summaryFreshness } from '../src/lib/page-notes.mjs';
@@ -14,6 +15,7 @@ import {
   MIME_TYPES,
 } from './attachment-types.mjs';
 import { writeAttachment } from './attachment-write.mjs';
+import { createBlogDeployer } from './blog-deploy.mjs';
 import { createBookmarkService } from './bookmark-service.mjs';
 import { createChatAgent, safeMdx } from './chat-agent.mjs';
 import { createChatStore } from './chat-store.mjs';
@@ -55,7 +57,7 @@ import { withWorkspaceSource } from './workspace-transition.mjs';
 import { createWorkspaceWatcher } from './workspace-watcher.mjs';
 
 /**
- * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string> }} options
+ * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean }} options
  */
 export function createWorkspaceApi({
   root = pagesDir(),
@@ -63,6 +65,8 @@ export function createWorkspaceApi({
   htmlProvider,
   serveRoot = false,
   renderPreview,
+  // Servers pass true so publishing deploys the site; tests never deploy.
+  deploy = false,
 } = {}) {
   const BLOG_DIR = path.resolve(root);
   const withSource = (operation) => withWorkspaceSource(BLOG_DIR, operation);
@@ -290,6 +294,20 @@ export function createWorkspaceApi({
   const publications = createPublicationStore(publicationsRoot, {
     notesRoot: BLOG_DIR,
   });
+  // Only a server on the repository's own workspace and publications may
+  // deploy; test and verification servers use temporary directories.
+  const repoRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+  const deployer =
+    deploy &&
+    path.resolve(BLOG_DIR) === path.join(repoRoot, 'workspace', 'pages') &&
+    path.resolve(publicationsRoot) ===
+      path.join(repoRoot, 'publications', 'blog')
+      ? createBlogDeployer({
+          root: repoRoot,
+          manifest: () => publications.manifest(),
+        })
+      : null;
+  deployer?.resume().catch(() => {});
   const rawTrashOperations = createTrashOperations({ store, publications });
   const trashReview = createTrashReview({ store, publications });
   const trackedTrashOperations = createTrashRecovery({
@@ -851,8 +869,25 @@ export function createWorkspaceApi({
                 payload.publicationRevision
               );
         });
-        sendJson(res, 200, result);
+        // Publishing means public: put this manifest on the site.
+        const deployment = deployer ? await deployer.request() : null;
+        sendJson(res, 200, { ...result, deployment });
         return;
+      }
+      if (url.pathname === '/api/cms/deploy' && deployer) {
+        res.setHeader('Cache-Control', 'no-store');
+        if (req.method === 'GET') {
+          sendJson(
+            res,
+            200,
+            await deployer.status(url.searchParams.get('page') ?? undefined)
+          );
+          return;
+        }
+        if (req.method === 'POST') {
+          sendJson(res, 200, await deployer.retry());
+          return;
+        }
       }
       if (
         url.pathname === '/preview/publication' &&

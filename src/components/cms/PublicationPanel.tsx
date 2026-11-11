@@ -17,6 +17,37 @@ type State = {
   changes?: PublicChange[];
 };
 type PublicChange = 'markdown' | 'metadata' | 'assets';
+type Deployment = {
+  page?: 'live' | 'deploying' | 'pending' | 'failed' | 'unknown' | 'private';
+  pending: boolean;
+  siteUrl: string;
+  job: null | {
+    state: 'running' | 'succeeded' | 'failed' | 'interrupted';
+    stage?: string;
+    startedAt?: string;
+    finishedAt?: string;
+    error?: string;
+    log?: string[];
+  };
+  live: null | { at: string };
+};
+const STAGE_LABELS: Record<string, string> = {
+  building: '建置網站',
+  verifying: '檢查發布內容',
+  syncing: '整理輸出',
+  committing: '建立部署版本',
+  pushing: '推送到 GitHub',
+  'waiting-live': '等待 GitHub Pages 上線',
+  live: '已上線',
+};
+const PAGE_LABELS: Record<NonNullable<Deployment['page']>, string> = {
+  live: '已上線',
+  deploying: '上線中',
+  pending: '有更新尚未上線',
+  failed: '上線失敗',
+  unknown: '線上狀態待確認',
+  private: '未公開',
+};
 const CHANGE_LABELS: Record<PublicChange, string> = {
   markdown: '正文',
   metadata: '公開屬性',
@@ -160,6 +191,45 @@ export function PublicationPanel({
       current = false;
     };
   }, [refresh, revision, initialized, title, description]);
+  const [deployment, setDeployment] = useState<Deployment | null>(null);
+  const pageId = (state.publication ?? state.previousPublication)?.pageId;
+  const loadDeployment = useCallback(async () => {
+    const response = await fetch(
+      `/api/workspace/deploy${pageId ? `?page=${encodeURIComponent(pageId)}` : ''}`
+    );
+    if (response.status === 404) return null;
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || '無法讀取上線狀態');
+    setDeployment(result);
+    return result as Deployment;
+  }, [pageId]);
+  useEffect(() => {
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () =>
+      loadDeployment()
+        .catch(() => null)
+        .then((result) => {
+          if (stop) return;
+          // Poll while a deploy is running; otherwise refresh occasionally.
+          timer = setTimeout(
+            tick,
+            result?.job?.state === 'running' ? 3000 : 30000
+          );
+        });
+    tick();
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  }, [loadDeployment]);
+  const retryDeploy = async () => {
+    setError('');
+    const response = await fetch('/api/workspace/deploy', { method: 'POST' });
+    const result = await response.json();
+    if (!response.ok) setError(result.error || '無法重新上線');
+    else await loadDeployment();
+  };
   const act = async (action: 'publish' | 'unpublish') => {
     setBusy(true);
     setError('');
@@ -187,6 +257,7 @@ export function PublicationPanel({
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || '發布失敗');
       await refresh();
+      await loadDeployment();
       await onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -209,21 +280,77 @@ export function PublicationPanel({
         <span>
           {!initialized
             ? '讀取中'
-            : state.publication
-              ? state.changed
-                ? `筆記有未發布變更${
-                    state.changes?.length
-                      ? `（${state.changes.map((change) => CHANGE_LABELS[change]).join('、')}）`
-                      : ''
-                  }`
-                : '已有發布版本'
-              : '未匯出'}
+            : [
+                deployment?.job?.state === 'running'
+                  ? '上線中'
+                  : deployment?.page
+                    ? PAGE_LABELS[deployment.page]
+                    : state.publication
+                      ? '已發布'
+                      : '未公開',
+                state.publication && state.changed
+                  ? `筆記有未發布修改${
+                      state.changes?.length
+                        ? `（${state.changes.map((change) => CHANGE_LABELS[change]).join('、')}）`
+                        : ''
+                    }`
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
         </span>
       </summary>
       <p>
-        日常儲存只更新私人筆記。此處建立選定版本，供下次 Blog
-        建置使用；不會直接部署。
+        儲存只更新私人筆記。按「發布」後會自動建置並上線到{' '}
+        {deployment?.siteUrl?.replace(/^https?:\/\//, '') ?? '網站'}
+        ，約需數分鐘。
       </p>
+      {deployment && (
+        <section aria-label="網站上線狀態" className="cms-deploy-status">
+          <p role="status">
+            {deployment.job?.state === 'running'
+              ? `上線中：${STAGE_LABELS[deployment.job.stage ?? ''] ?? '處理中'}…`
+              : deployment.page
+                ? PAGE_LABELS[deployment.page]
+                : ''}
+            {deployment.page === 'live' && entry && (
+              <>
+                {' · '}
+                <a
+                  href={`${deployment.siteUrl}${entry.url}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  開啟線上文章
+                </a>
+              </>
+            )}
+            {deployment.live && deployment.job?.state !== 'running' && (
+              <>
+                {' · 網站最後上線 '}
+                {new Date(deployment.live.at).toLocaleString('zh-TW')}
+              </>
+            )}
+          </p>
+          {(deployment.job?.state === 'failed' ||
+            deployment.job?.state === 'interrupted') && (
+            <>
+              <p role="alert" className="cms-error">
+                {deployment.job.error || '上線中斷，網站仍是先前的版本。'}
+              </p>
+              {deployment.job.log?.length ? (
+                <details>
+                  <summary>部署紀錄</summary>
+                  <pre>{deployment.job.log.join('\n')}</pre>
+                </details>
+              ) : null}
+              <button type="button" onClick={retryDeploy}>
+                重新上線
+              </button>
+            </>
+          )}
+        </section>
+      )}
       <section aria-label="人工作品宣告版本">
         <strong>Not By AI 寫作宣告</strong>
         <p>
@@ -235,11 +362,11 @@ export function PublicationPanel({
           {!initialized
             ? '讀取中'
             : state.publication
-              ? state.publication.metadata.notByAi === true
+              ? state.publication.metadata.notByAi !== false
                 ? '含人工作品宣告'
                 : '未啟用宣告'
               : '尚未發布'}
-          。公開快照只在明確發布時更新，不代表已部署上線。
+          。只在發布時更新。
         </p>
       </section>
       <section aria-label="實際對外摘要" className="cms-effective-summary">
@@ -294,8 +421,7 @@ export function PublicationPanel({
             rel="noreferrer"
           >
             預覽固定公開快照
-          </a>{' '}
-          · 線上部署狀態尚未確認
+          </a>
         </p>
       )}
       {state.publication && (
@@ -315,62 +441,66 @@ export function PublicationPanel({
           後可更新，或在此撤下。
         </p>
       )}
-      {blocked && canPublish && <p>先儲存並修復筆記內容，再建立發布版本。</p>}
+      {blocked && canPublish && <p>先儲存並修復筆記內容，再發布。</p>}
       {error && (
         <p role="alert" className="cms-error">
           {error}
         </p>
       )}
       <fieldset disabled={busy || !initialized} className="cms-form">
-        {canPublish &&
-          (
-            [
-              'title',
-              'description',
-              'slug',
-              'date',
-              'tags',
-              'series',
-              'seriesOrder',
-              'seriesLabel',
-            ] as const
-          ).map((field) => (
-            <label key={field}>
-              <span>
-                {
+        {canPublish && (
+          <details className="cms-publication-settings">
+            <summary>發布設定（標題、日期、標籤、系列）</summary>
+            {(
+              [
+                'title',
+                'description',
+                'slug',
+                'date',
+                'tags',
+                'series',
+                'seriesOrder',
+                'seriesLabel',
+              ] as const
+            ).map((field) => (
+              <label key={field}>
+                <span>
                   {
-                    title: '公開標題',
-                    description: '文章描述（備用摘要）',
-                    slug: 'Blog 網址',
-                    date: '發表日期',
-                    tags: 'Blog 標籤',
-                    series: '系列 ID',
-                    seriesOrder: '系列順序',
-                    seriesLabel: '系列短標題',
-                  }[field]
-                }
-              </span>
-              <input
-                aria-label={`Blog ${field}`}
-                type={
-                  field === 'date'
-                    ? 'date'
-                    : field === 'seriesOrder'
-                      ? 'number'
-                      : 'text'
-                }
-                min={field === 'seriesOrder' ? 0 : undefined}
-                disabled={field === 'slug' && Boolean(entry)}
-                value={fields[field]}
-                onChange={(event) =>
-                  setFields((current) => ({
-                    ...current,
-                    [field]: event.target.value,
-                  }))
-                }
-              />
-            </label>
-          ))}
+                    {
+                      title: '公開標題',
+                      description: '文章描述（備用摘要）',
+                      slug: 'Blog 網址',
+                      date: '發表日期',
+                      tags: 'Blog 標籤',
+                      series: '系列 ID',
+                      seriesOrder: '系列順序',
+                      seriesLabel: '系列短標題',
+                    }[field]
+                  }
+                </span>
+                <input
+                  aria-label={`Blog ${field}`}
+                  type={
+                    field === 'date'
+                      ? 'date'
+                      : field === 'seriesOrder'
+                        ? 'number'
+                        : 'text'
+                  }
+                  min={field === 'seriesOrder' ? 0 : undefined}
+                  disabled={field === 'slug' && Boolean(entry)}
+                  value={fields[field]}
+                  onChange={(event) =>
+                    setFields((current) => ({
+                      ...current,
+                      [field]: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+            ))}
+          </details>
+        )}
         <div className="cms-publication-actions">
           {canPublish && (
             <button
@@ -378,12 +508,12 @@ export function PublicationPanel({
               disabled={blocked || summaryReviewRequired || !previewReady}
               onClick={() => act('publish')}
             >
-              {state.publication ? '更新 Blog 發布版本' : '建立 Blog 發布版本'}
+              {busy ? '發布中…' : state.publication ? '發布更新' : '發布到網站'}
             </button>
           )}
           {state.publication && (
             <button type="button" onClick={() => act('unpublish')}>
-              從下次 Blog 匯出撤下
+              從網站撤下
             </button>
           )}
         </div>

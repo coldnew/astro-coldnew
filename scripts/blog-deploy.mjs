@@ -1,0 +1,357 @@
+// Publishing = live on the site. After a publish/withdraw, a background job
+// runs scripts/deploy.sh (build → release checks → sync → commit → push to
+// GitHub Pages) and then waits until the site serves this job's build-info.
+// Only then are the job's article versions recorded as live.
+//
+// State is runtime data (never in Git): <stateDir>/state.json. One process at
+// a time runs deploys (<stateDir>/lock); others only record requests.
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const STAGES = [
+  [/^Building site/, 'building'],
+  [/^> .*verify|^Verif/i, 'verifying'],
+  [/^Syncing exact static output/, 'syncing'],
+  [/^Committing deploy changes/, 'committing'],
+  [/^To |push/i, 'pushing'],
+];
+const LOG_LINES = 40;
+
+function alive(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 1) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+export function createBlogDeployer({
+  root,
+  stateDir = path.join(root, '.generated', 'blog-deploy'),
+  manifest,
+  siteUrl = process.env.BLOG_SITE_URL || 'https://coldnew.github.io',
+  command = ['bash', [path.join(root, 'scripts/deploy.sh')]],
+  fetchImpl = fetch,
+  liveTimeoutMs = 20 * 60_000,
+  livePollMs = 15_000,
+  env = process.env,
+}) {
+  const stateFile = path.join(stateDir, 'state.json');
+  const lockFile = path.join(stateDir, 'lock');
+  let worker = null;
+  let child = null;
+
+  async function read() {
+    try {
+      const state = JSON.parse(await readFile(stateFile, 'utf8'));
+      if (state?.version === 1) return state;
+    } catch (error) {
+      if (error.code !== 'ENOENT' && !(error instanceof SyntaxError))
+        throw error;
+    }
+    return { version: 1, requested: 0, job: null, live: null };
+  }
+  async function write(state) {
+    await mkdir(stateDir, { recursive: true });
+    const temp = `${stateFile}.${process.pid}.${randomUUID()}.tmp`;
+    await writeFile(temp, `${JSON.stringify(state, null, 2)}\n`, {
+      mode: 0o600,
+    });
+    await rename(temp, stateFile);
+  }
+  // Read-modify-write steps run one at a time, so a late stage update can
+  // never overwrite a job's final state with an older copy.
+  let queue = Promise.resolve();
+  function update(change) {
+    const next = queue.then(async () => {
+      const state = await read();
+      change(state);
+      await write(state);
+      return state;
+    });
+    queue = next.catch(() => {});
+    return next;
+  }
+
+  async function lock() {
+    await mkdir(stateDir, { recursive: true });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const handle = await open(lockFile, 'wx', 0o600);
+        await handle.writeFile(JSON.stringify({ pid: process.pid }));
+        await handle.close();
+        return true;
+      } catch (error) {
+        if (error.code !== 'EEXIST') throw error;
+        let owner = null;
+        try {
+          owner = JSON.parse(await readFile(lockFile, 'utf8'));
+        } catch {}
+        if (owner && alive(owner.pid)) return false;
+        await rm(lockFile, { force: true });
+      }
+    }
+    return false;
+  }
+  const unlock = () => rm(lockFile, { force: true });
+
+  async function liveEntries() {
+    const data = await manifest();
+    return Object.fromEntries(
+      Object.entries(data.entries ?? {}).map(([id, entry]) => [
+        id,
+        entry.snapshot,
+      ])
+    );
+  }
+
+  function runDeploy(job) {
+    return new Promise((resolve) => {
+      const [bin, args] = command;
+      const log = [];
+      const onData = (chunk) => {
+        for (const line of String(chunk).split(/\r?\n/)) {
+          if (!line.trim()) continue;
+          log.push(line);
+          if (log.length > LOG_LINES) log.shift();
+          const stage = STAGES.find(([pattern]) => pattern.test(line))?.[1];
+          if (stage && stage !== job.stage) {
+            job.stage = stage;
+            update((state) => {
+              if (state.job?.id === job.id) state.job.stage = stage;
+            }).catch(() => {});
+          }
+        }
+      };
+      child = spawn(bin, args, {
+        cwd: root,
+        env: {
+          ...Object.fromEntries(
+            Object.entries(env).filter(
+              ([key]) =>
+                ![
+                  'WORKSPACE_DIR',
+                  'PUBLICATION_DIR',
+                  'GENERATED_CONTENT_DIR',
+                  'BLOG_OUT_DIR',
+                ].includes(key)
+            )
+          ),
+          // Servers may start with a minimal PATH; deploy.sh needs rg/rsync.
+          PATH: [env.PATH, '/opt/homebrew/bin', '/usr/local/bin']
+            .filter(Boolean)
+            .join(':'),
+          BLOG_DEPLOY_ID: job.id,
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      update((state) => {
+        if (state.job?.id === job.id) state.job.childPid = child.pid;
+      }).catch(() => {});
+      child.stdout.on('data', onData);
+      child.stderr.on('data', onData);
+      child.on('error', (error) => {
+        log.push(String(error.message));
+        resolve({ code: -1, log });
+      });
+      child.on('close', (code) => {
+        child = null;
+        resolve({ code, log });
+      });
+    });
+  }
+
+  async function waitLive(id) {
+    const until = Date.now() + liveTimeoutMs;
+    while (Date.now() < until) {
+      try {
+        const response = await fetchImpl(
+          `${siteUrl.replace(/\/$/, '')}/build-info.json?deploy=${id}`,
+          { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } }
+        );
+        if (response.ok && (await response.json()).deployId === id) return true;
+      } catch {}
+      await delay(livePollMs);
+    }
+    return false;
+  }
+
+  async function runOnce() {
+    const id = randomUUID();
+    const entries = await liveEntries();
+    let requested = 0;
+    const job = { id, stage: 'building' };
+    await update((state) => {
+      requested = state.requested;
+      state.job = {
+        id,
+        state: 'running',
+        stage: 'building',
+        request: requested,
+        entries,
+        startedAt: new Date().toISOString(),
+        pid: process.pid,
+      };
+    });
+    const { code, log } = await runDeploy(job);
+    if (code !== 0) {
+      await update((state) => {
+        state.job = {
+          ...state.job,
+          state: 'failed',
+          stage: job.stage,
+          finishedAt: new Date().toISOString(),
+          error: `部署指令失敗（代碼 ${code}）`,
+          log,
+        };
+      });
+      return false;
+    }
+    await update((state) => {
+      state.job = { ...state.job, stage: 'waiting-live', log };
+    });
+    const live = await waitLive(id);
+    await update((state) => {
+      state.job = {
+        ...state.job,
+        state: live ? 'succeeded' : 'failed',
+        stage: live ? 'live' : 'waiting-live',
+        finishedAt: new Date().toISOString(),
+        ...(live
+          ? {}
+          : {
+              error:
+                '已推送到 GitHub，但網站在時限內仍未提供這次的版本；GitHub Pages 可能仍在建置。可稍後重試確認。',
+            }),
+      };
+      if (live)
+        state.live = {
+          deployId: id,
+          entries,
+          at: state.job.finishedAt,
+        };
+    });
+    return live;
+  }
+
+  async function loop() {
+    if (!(await lock())) return;
+    try {
+      // A job left running by a stopped process is redone: deploy.sh is
+      // idempotent (rebuild, exact sync, commit only when changed).
+      const stale = await read();
+      if (stale.job?.state === 'running' && stale.job.pid !== process.pid) {
+        while (alive(stale.job.childPid)) await delay(2000);
+        await update((state) => {
+          state.requested = Math.max(
+            state.requested,
+            (state.job?.request ?? 0) + 1
+          );
+        });
+      }
+      for (;;) {
+        const state = await read();
+        const done = state.job?.state === 'succeeded' ? state.job.request : 0;
+        const attempted = state.job?.request ?? 0;
+        if (state.requested <= done) break;
+        // A failed job is retried only by a new request.
+        if (state.job?.state === 'failed' && state.requested <= attempted)
+          break;
+        await runOnce();
+      }
+    } finally {
+      await unlock();
+    }
+  }
+
+  function kick() {
+    if (!worker)
+      worker = loop()
+        .catch((error) =>
+          update((state) => {
+            if (state.job)
+              state.job = {
+                ...state.job,
+                state: 'failed',
+                error: String(error?.message ?? error),
+              };
+          }).catch(() => {})
+        )
+        .finally(() => {
+          worker = null;
+        });
+    return worker;
+  }
+
+  /** Ask for the current manifest to go live. Cheap; never waits for the deploy. */
+  async function request() {
+    await update((state) => {
+      state.requested += 1;
+    });
+    kick();
+    return status();
+  }
+
+  /** Overall job plus each article's live state for the current manifest. */
+  async function status(pageId) {
+    const state = await read();
+    const job = state.job;
+    const running =
+      job?.state === 'running' && (job.pid === process.pid || alive(job.pid));
+    const pending =
+      state.requested > (job?.state === 'succeeded' ? job.request : 0);
+    const view = {
+      job: job && {
+        id: job.id,
+        state: running
+          ? 'running'
+          : job.state === 'running'
+            ? 'interrupted'
+            : job.state,
+        stage: job.stage,
+        startedAt: job.startedAt,
+        finishedAt: job.finishedAt,
+        error: job.error,
+        log: job.state === 'failed' ? job.log : undefined,
+      },
+      live: state.live && { at: state.live.at, deployId: state.live.deployId },
+      pending,
+      siteUrl,
+    };
+    if (pageId === undefined) return view;
+    const current = (await manifest()).entries?.[pageId]?.snapshot ?? null;
+    const online = state.live
+      ? (state.live.entries[pageId] ?? null)
+      : undefined;
+    let page;
+    if (online === undefined) page = current ? 'unknown' : 'private';
+    else if (online === current) page = current ? 'live' : 'private';
+    else if (running && (job.entries?.[pageId] ?? null) === current)
+      page = 'deploying';
+    else if (job?.state === 'failed' || view.job?.state === 'interrupted')
+      page = 'failed';
+    else page = 'pending';
+    return { ...view, page, online, current };
+  }
+
+  return {
+    request,
+    status,
+    retry: request,
+    /** Resume a deploy a stopped server left unfinished. */
+    resume: async () => {
+      const state = await read();
+      if (
+        state.job?.state === 'running' ||
+        state.requested > (state.job?.request ?? 0)
+      )
+        kick();
+    },
+    idle: () => worker ?? Promise.resolve(),
+  };
+}

@@ -9,6 +9,22 @@ EXPECTED_REMOTE="git@github.com:coldnew/coldnew.github.io.git"
 
 cd "$ROOT_DIR"
 
+# Only the real workspace and publications may go to the public site. Test
+# and verification servers point these at temporary directories.
+for var in WORKSPACE_DIR PUBLICATION_DIR GENERATED_CONTENT_DIR BLOG_OUT_DIR; do
+  value="${!var:-}"
+  [[ -z "$value" ]] && continue
+  case "$var:$(cd "$value" 2>/dev/null && pwd -P)" in
+    "WORKSPACE_DIR:$(pwd -P)/workspace" | "PUBLICATION_DIR:$(pwd -P)/publications/blog" | \
+      "GENERATED_CONTENT_DIR:$(pwd -P)/.generated/content" | "BLOG_OUT_DIR:$(pwd -P)/dist") ;;
+    *) echo "Error: refusing to deploy with $var=$value (not the real site content)" >&2; exit 1 ;;
+  esac
+done
+
+for tool in rg rsync npm git node; do
+  command -v "$tool" >/dev/null || { echo "Error: $tool not found in PATH" >&2; exit 1; }
+done
+
 echo "Building site..."
 npm run build
 npm run verify:release
