@@ -1913,7 +1913,7 @@ MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 H
 - [x] WT04 工作區藍圖單元測試與雙瀏覽器驗收。驗收：驗證符號鍵重映射完整性、跨工作區隔離、私人預設、未知 MDX 保留，並以 Chromium／Firefox 驗證從藍圖建立工作區與匯出自訂藍圖。
 
 ### 階段 C：LeetCode 工作區深化（每日一題與本機程式碼執行）
-- [ ] LC07 LeetCode 每日一題（Daily Coding Challenge）自動擷取服務與一鍵匯入。驗收：擴充 `scripts/leetcode-service.mjs`，實作 `fetchDailyProblem()` 呼叫 LeetCode 官方 GraphQL `activeDailyCodingChallengeQuestion` 擷取今日挑戰題（包含日期、題號、標題、難度、題目 Markdown 與模板代碼）；新增端點 `GET /api/workspace/leetcode/daily`；在 `LeetCodeImportDialog.tsx` 加入「📅 載入今日每日一題」快速按鈕；在 LeetCode 首頁統計卡片呈現今日挑戰題捷徑。
+- [x] LC07 LeetCode 每日一題（Daily Coding Challenge）自動擷取服務與一鍵匯入。驗收：擴充 `scripts/leetcode-service.mjs`，實作 `fetchDailyProblem()` 呼叫 LeetCode 官方 GraphQL `activeDailyCodingChallengeQuestion` 擷取今日挑戰題（包含日期、題號、標題、難度、題目 Markdown 與模板代碼）；新增端點 `GET /api/workspace/leetcode/daily`；在 `LeetCodeImportDialog.tsx` 加入「📅 載入今日每日一題」快速按鈕；在 LeetCode 首頁統計卡片呈現今日挑戰題捷徑。
 - [ ] LC08 離線／本機程式碼快速測試執行器（Local Code Runner）。驗收：新增安全本機程式碼評測端點 `POST /api/workspace/leetcode/run`，支援 JavaScript／TypeScript（及系統可用的 Python3），具備執行超時中斷（2000ms）、stdout／stderr 捕獲與輸出格式化；在 `<TestCaseRunner />` 卡片提供「▶ 執行測試案例」按鈕，將程式碼連同測試案例輸入執行，即時在介面顯示預期與實際輸出的 Diff、執行時間（ms）與通過／失敗狀態。
 - [ ] LC09 演算法經典解題思維範本庫與 Patterns 標籤整合。驗收：在 `LEETCODE_BLUEPRINT` 擴充常用演算法 Patterns 列範本與標籤（Two Pointers 雙指針、Sliding Window 滑動窗口、Binary Search 二分搜尋、Monotonic Stack 單調棧、Backtracking 回溯法、Dynamic Programming 動態規劃），在題目筆記中提供結構化思維模板（解題思路、邊界條件、時空複雜度分析）。
 
@@ -1941,6 +1941,7 @@ MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 H
 - LC05：完成艾賓浩斯複習排程與刷題統計首頁。新增 `src/lib/leetcode-spaced-repetition.ts` 實作間隔複習排程運算（Level 0–6：1, 2, 4, 7, 15, 30, 60 天；需重刷歸零重排；已掌握 60 天間隔）與進度彙總函式；建立 `LeetCodeStats.tsx` 視覺進度卡片（題庫總數、今日待複習、掌握率百分比、各難度 Easy/Medium/Hard 比例徽章、各狀態分佈）；註冊至 `mdx-components.tsx` 與編輯器；在 LeetCode 藍圖自訂首頁（`leetcode-home`）頂部嵌入 `<LeetCodeStats database="$key:problems-db" />`，並經由符號重映射自動對齊題庫資料庫。新增 7 個單元測試通過，Astro check 與 Biome check 0 errors 通過。
 - WT03：完成現有工作區結構匯出為自訂藍圖。在側欄工作區操作選單與快捷指令（⌘K `export-blueprint`）提供「📦 匯出此工作區為藍圖…」按鈕；建立 `ExportBlueprintDialog.tsx` 彈窗，支援填寫自訂藍圖 ID、名稱、描述、分類標籤與版本號，提供「包含首頁」、「包含範本頁」勾選選項；呼叫 `POST /api/workspace/blueprints/export`（由 WT01 實作之 `exportWorkspace` 引擎），將實際工作區結構（首頁、資料庫 schema／views、列範本）逆向抽取為符號鍵藍圖，排除個人筆記內容與發布狀態；完成後提供結構清單摘要預覽、一鍵複製 JSON 與下載 `.json` 藍圖檔案。新增 2 個元件測試通過，Astro check 與 Biome check 0 errors 通過。
 - WT04 & LC06：完成工作區藍圖與 LeetCode 刷題工作區之單元測試、跨平台捆綁與雙瀏覽器端到端驗收。新增 `scripts/verify-notes-leetcode.mjs`（並註冊至 `npm run verify:notes-leetcode` 及全套驗收腳本），在暫存隔離環境中啟動 mock LeetCode GraphQL 伺服器與 notes API 伺服器；以 Chromium 與 Firefox 驗證：從 LeetCode 藍圖建立工作區、首頁資料庫檢視與 `<LeetCodeStats />` 統計卡片渲染、透過 GraphQL 自動擷取題目與建立資料庫列（驗證題號、難度、狀態、程式碼模板、私人屬性與列範本繼承）、`<CodeBlockTabs />` 最佳解與多語言分頁切換、`<TestCaseRunner />` 離線測試範例比對、看板檢視卡片分組與拖拉狀態、工作區結構匯出為自訂藍圖驗證、390px 手機排版無橫向溢出、以及無 JavaScript 靜態私人預覽渲染。新增 11 個藍圖引擎與隔離保護單元測試，全部 933 個 Vitest 測試、Biome check、Astro check 與生產環境捆綁建置全部無錯誤通過。
+- LC07：完成 LeetCode 每日一題（Daily Coding Challenge）自動擷取服務與一鍵匯入。在 `scripts/leetcode-service.mjs` 實作 `fetchDailyProblem()` 與 `activeDailyCodingChallengeQuestion` 官方 GraphQL 查詢；在後端新增 `GET /api/workspace/leetcode/daily` 端點；在 `LeetCodeImportDialog.tsx` 加入「📅 載入今日每日一題」快速載入按鈕，點擊自動擷取當日挑戰題並帶入網址與預覽卡片；新增 2 個單元測試通過，Biome check 與 Astro check 0 errors 通過。
 
 
 ## AI 直接讀寫工作區 MDX（2026-11-11，僅建立任務）

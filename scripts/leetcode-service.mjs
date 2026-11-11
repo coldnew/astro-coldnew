@@ -29,6 +29,32 @@ query questionData($titleSlug: String!) {
 }
 `;
 
+const DAILY_QUESTION_QUERY = `
+query questionOfToday {
+  activeDailyCodingChallengeQuestion {
+    date
+    link
+    question {
+      questionId
+      questionFrontendId
+      title
+      titleSlug
+      difficulty
+      topicTags {
+        name
+        slug
+      }
+      content
+      codeSnippets {
+        lang
+        langSlug
+        code
+      }
+    }
+  }
+}
+`;
+
 /**
  * Extracts a normalized LeetCode titleSlug from a URL or raw slug string.
  *
@@ -164,7 +190,81 @@ export function createLeetCodeService({
     };
   }
 
+  async function fetchDailyProblem() {
+    const signal = AbortSignal.timeout(timeoutMs);
+
+    let response;
+    try {
+      response = await fetchImpl(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'blog-leetcode-importer',
+        },
+        body: JSON.stringify({
+          query: DAILY_QUESTION_QUERY,
+        }),
+        signal,
+      });
+    } catch (err) {
+      if (err.name === 'AbortError' || err.name === 'TimeoutError') {
+        throw new ContentError('連線至 LeetCode 逾時，請稍後重試。', 504);
+      }
+      throw new ContentError(
+        '無法連線到 LeetCode，請檢查網路連線或稍後重試。',
+        502
+      );
+    }
+
+    if (!response.ok) {
+      try {
+        await response.body?.cancel?.();
+      } catch {}
+      if (response.status === 429 || response.status === 403) {
+        throw new ContentError('LeetCode 存取受到頻率限制，請稍候重試。', 429);
+      }
+      throw new ContentError(`LeetCode 回應錯誤 (${response.status})。`, 502);
+    }
+
+    let payload;
+    try {
+      payload = await response.json();
+    } catch {
+      throw new ContentError('無法解析 LeetCode 回傳資料。', 502);
+    }
+
+    const daily = payload?.data?.activeDailyCodingChallengeQuestion;
+    const question = daily?.question;
+    if (!daily || !question) {
+      throw new ContentError('找不到今日 LeetCode 每日一題資料。', 404);
+    }
+
+    const markdown = await htmlToMarkdown(question.content || '');
+
+    return {
+      date: daily.date || new Date().toISOString().slice(0, 10),
+      link: daily.link
+        ? `https://leetcode.com${daily.link}`
+        : `https://leetcode.com/problems/${question.titleSlug}/`,
+      question: {
+        lcId: String(question.questionFrontendId || question.questionId || ''),
+        title: question.title || '',
+        titleSlug: question.titleSlug,
+        difficulty: question.difficulty || 'Medium',
+        tags: (question.topicTags || []).map((tag) => tag.name),
+        markdown,
+        codeSnippets: (question.codeSnippets || []).map((snippet) => ({
+          lang: snippet.lang,
+          langSlug: snippet.langSlug,
+          code: snippet.code,
+        })),
+        url: `https://leetcode.com/problems/${question.titleSlug}/`,
+      },
+    };
+  }
+
   return {
     fetchQuestion,
+    fetchDailyProblem,
   };
 }

@@ -1442,6 +1442,15 @@ export function createWorkspaceApi({
         sendJson(res, 200, await github.preview(payload.url));
         return;
       }
+      if (
+        (url.pathname === '/api/cms/leetcode/daily' ||
+          url.pathname === '/api/workspace/leetcode/daily') &&
+        (req.method === 'GET' || req.method === 'POST')
+      ) {
+        const daily = await leetcode.fetchDailyProblem();
+        sendJson(res, 200, daily);
+        return;
+      }
       if (url.pathname === '/api/cms/leetcode' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
         sendJson(res, 200, {

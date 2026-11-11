@@ -166,4 +166,68 @@ describe('createLeetCodeService', () => {
       message: '無法連線到 LeetCode，請檢查網路連線或稍後重試。',
     });
   });
+
+  it('fetches and formats daily problem successfully', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: {
+          activeDailyCodingChallengeQuestion: {
+            date: '2026-11-11',
+            link: '/problems/longest-substring-without-repeating-characters/',
+            question: {
+              questionId: '3',
+              questionFrontendId: '3',
+              title: 'Longest Substring Without Repeating Characters',
+              titleSlug: 'longest-substring-without-repeating-characters',
+              difficulty: 'Medium',
+              topicTags: [{ name: 'Hash Table', slug: 'hash-table' }],
+              content: '<p>Given a string s...</p>',
+              codeSnippets: [
+                {
+                  lang: 'Python3',
+                  langSlug: 'python3',
+                  code: 'class Solution: pass',
+                },
+              ],
+            },
+          },
+        },
+      }),
+    });
+
+    const service = createLeetCodeService({ fetchImpl: mockFetch });
+    const daily = await service.fetchDailyProblem();
+
+    expect(daily.date).toBe('2026-11-11');
+    expect(daily.link).toBe(
+      'https://leetcode.com/problems/longest-substring-without-repeating-characters/'
+    );
+    expect(daily.question.lcId).toBe('3');
+    expect(daily.question.title).toBe(
+      'Longest Substring Without Repeating Characters'
+    );
+    expect(daily.question.difficulty).toBe('Medium');
+    expect(daily.question.tags).toEqual(['Hash Table']);
+    expect(daily.question.codeSnippets).toHaveLength(1);
+  });
+
+  it('handles missing daily problem with 404', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: {
+          activeDailyCodingChallengeQuestion: null,
+        },
+      }),
+    });
+
+    const service = createLeetCodeService({ fetchImpl: mockFetch });
+    await expect(service.fetchDailyProblem()).rejects.toMatchObject({
+      status: 404,
+      message: '找不到今日 LeetCode 每日一題資料。',
+    });
+  });
 });

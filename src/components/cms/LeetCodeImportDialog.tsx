@@ -1,4 +1,4 @@
-import { ExternalLink, X } from 'lucide-react';
+import { Calendar, ExternalLink, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -42,6 +42,7 @@ export function LeetCodeImportDialog({
   const [preferredLang, setPreferredLang] = useState('C++');
   const [preview, setPreview] = useState<QuestionPreview | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  const [loadingDaily, setLoadingDaily] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -92,6 +93,27 @@ export function LeetCodeImportDialog({
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setPreviewing(false);
+    }
+  };
+
+  const handleFetchDaily = async () => {
+    setLoadingDaily(true);
+    setError('');
+    try {
+      const res = await fetch('/api/workspace/leetcode/daily');
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || '無法擷取今日每日一題');
+      }
+      const data = await res.json();
+      if (data.question) {
+        setInput(data.question.url || data.link || data.question.titleSlug);
+        setPreview(data.question);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingDaily(false);
     }
   };
 
@@ -167,9 +189,20 @@ export function LeetCodeImportDialog({
 
       <form onSubmit={handleImport} className="cms-blueprint-body">
         <div className="cms-blueprint-section">
-          <label htmlFor="lc-url-input" className="cms-blueprint-label">
-            題目網址或代稱（Title Slug / URL）
-          </label>
+          <div className="cms-leetcode-label-row">
+            <label htmlFor="lc-url-input" className="cms-blueprint-label">
+              題目網址或代稱（Title Slug / URL）
+            </label>
+            <button
+              type="button"
+              className="cms-leetcode-daily-btn"
+              disabled={submitting || previewing || loadingDaily}
+              onClick={handleFetchDaily}
+            >
+              <Calendar size={13} aria-hidden="true" />
+              {loadingDaily ? '載入中…' : '📅 載入今日每日一題'}
+            </button>
+          </div>
           <div className="cms-leetcode-input-row">
             <input
               id="lc-url-input"
