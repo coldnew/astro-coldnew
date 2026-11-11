@@ -289,6 +289,18 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
                   開啟後，AI 可在對話範圍內直接修改、新增筆記（MDX
                   檔），不再先提出建議；每次修改都會留下版本，可在對話中還原。不會發布或上線。
                 </small>
+                {settings.allowEdits && (
+                  <label className="notes-setting-toggle">
+                    <input
+                      type="checkbox"
+                      checked={settings.commitEdits === true}
+                      onChange={(event) =>
+                        update({ commitEdits: event.target.checked })
+                      }
+                    />
+                    每次 AI 修改後自動提交到工作區 Git（ai: 標題）
+                  </label>
+                )}
                 <label>
                   請求逾時（秒）
                   <input

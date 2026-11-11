@@ -285,8 +285,16 @@ export const EDIT_TOOLS = [
  * @param {(payload: object) => Promise<object>} options.save  Normal save.
  * @param {(page: object) => Promise<string|null>} options.checkpoint
  *   Forced checkpoint of the current text; returns its version id.
+ * @param {{ writing?: Function, done?: Function }} [options.activity]
+ *   Told which page an answer is changing, and when the answer ends.
  */
-export function createNoteTools({ root, store, save, checkpoint }) {
+export function createNoteTools({
+  root,
+  store,
+  save,
+  checkpoint,
+  activity = {},
+}) {
   const format = (page) => (page.path.endsWith('.md') ? 'md' : 'mdx');
   const find = (context, id) =>
     context.pages.find((page) => page.id === String(id ?? ''));
@@ -371,8 +379,10 @@ export function createNoteTools({ root, store, save, checkpoint }) {
   async function write(context, page, payload, change) {
     if (context.changes.length >= MAX_WRITES)
       return { error: `一次回答最多修改 ${MAX_WRITES} 次` };
+    if (page) activity.writing?.(context.turnId, page.id);
     const before = page ? await checkpoint(page) : null;
     const saved = await save(payload);
+    if (!page) activity.writing?.(context.turnId, saved.id);
     const record = {
       id: randomUUID(),
       kind: change.kind,
@@ -508,5 +518,11 @@ export function createNoteTools({ root, store, save, checkpoint }) {
     return { error: `未知工具 ${name}` };
   }
 
-  return { run };
+  /** The answer ended: open editors stop showing the AI as active. */
+  function finish(context) {
+    if (context.changes.length || context.allowEdits)
+      return activity.done?.(context.turnId, context.changes);
+  }
+
+  return { run, finish };
 }

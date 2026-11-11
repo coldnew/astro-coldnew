@@ -24,7 +24,7 @@ import { chromium, firefox } from 'playwright';
 const model = createHttpServer((req, res) => {
   let body = '';
   req.on('data', (chunk) => (body += chunk));
-  req.on('end', () => {
+  req.on('end', async () => {
     const { messages } = JSON.parse(body);
     const lastUser = messages.findLast((m) => m.role === 'user').content;
     const tools = messages
@@ -51,10 +51,13 @@ const model = createHttpServer((req, res) => {
         revision: tools[0].revision,
         edits: [{ old_text: '第一段原文。', new_text: `第一段${word}。` }],
       });
-    else
+    else {
+      // A slow answer leaves time to see the AI marked on the open page.
+      if (word === '慢改') await delay(2500);
       message = tools[1].ok
         ? { content: `已修改 [${tools[0].title}](page:${id})。` }
         : { content: `失敗：${tools[1].error}` };
+    }
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ choices: [{ message }] }));
   });
@@ -187,6 +190,19 @@ try {
     await text('第一段原文。').waitFor();
     assert((await readFile(file, 'utf8')).includes('第一段原文。'));
 
+    // While an answer is changing the page, the editor says so.
+    await ask(`慢改 ${note.id}`);
+    const presence = editor.locator('.cms-page-presence[data-ai]');
+    await presence.filter({ hasText: 'AI 正在修改此頁' }).waitFor();
+    await text('第一段慢改。').waitFor();
+    await presence.waitFor({ state: 'detached' });
+    await chat
+      .getByRole('group', { name: `AI 修改：AI 編輯 ${name}` })
+      .nth(1)
+      .getByRole('button', { name: '還原' })
+      .click();
+    await text('第一段原文。').waitFor();
+
     // An editor with unsaved text is never overwritten by the AI. Place the
     // caret first, then freeze its timers so the text stays unsaved.
     await text('第二段。').click();
@@ -224,7 +240,7 @@ try {
     await ask(`再改 ${note.id}`);
     await chat
       .getByRole('group', { name: `AI 修改：AI 編輯 ${name}` })
-      .nth(1)
+      .nth(2)
       .waitFor();
     await editor
       .locator('.cms-error')
@@ -268,7 +284,7 @@ try {
     await browser.close();
   }
   console.log(
-    'AI direct edit passed in Chromium and Firefox: open editor reloads in place, change card, undo restores, unsaved editor text kept, 390px.'
+    'AI direct edit passed in Chromium and Firefox: open editor reloads in place and shows 「AI 正在修改此頁」 during the answer, change card, undo restores, unsaved editor text kept, 390px.'
   );
 } finally {
   await Promise.all(browsers.map((browser) => browser.close()));

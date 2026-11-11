@@ -2800,6 +2800,7 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 .cms-diagram-form button { justify-self: start; }
 
 .cms-page-presence { color: var(--cms-text-muted); font-size: 11px; overflow-wrap: anywhere; }
+.cms-page-presence[data-ai] { color: var(--cms-accent); font-weight: 600; }
 
 .cms-blueprint-dialog { width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--cms-border); border-radius: 12px; background: var(--cms-bg); color: var(--cms-text); box-shadow: 0 20px 60px var(--cms-c-00000033); }
 .cms-blueprint-dialog::backdrop { background: var(--cms-c-00000044); }

@@ -292,8 +292,29 @@ export function createWorkspaceApi({
       save: async (payload) =>
         (await withSource(() => reliableSave.execute(payload))).post,
       checkpoint: aiCheckpoint,
+      activity: {
+        writing: (turnId, pageId) => presence.aiWriting(turnId, pageId),
+        done: async (turnId, changes) => {
+          presence.aiDone(turnId);
+          return commitAiChanges(changes, 'ai');
+        },
+      },
     }),
   });
+  /** With 「AI 修改後自動提交」 on, commits the notes an answer changed. */
+  async function commitAiChanges(changes, verb) {
+    if (!changes.length || (await ai.settings()).commitEdits !== true) return;
+    const ids = new Set(changes.map((change) => change.pageId));
+    const notes = (await store.list()).filter((page) => ids.has(page.id));
+    const titles = [
+      ...new Set(changes.map((change) => change.title).filter(Boolean)),
+    ];
+    return commitWorkspace(
+      notes,
+      `${verb}: ${titles.slice(0, 3).join('、')}${titles.length > 3 ? ` 等 ${titles.length} 篇` : ''}`,
+      { failure: 'AI 已修改筆記，但未能自動提交到工作區 Git' }
+    );
+  }
   // Edits from Git, other editors or other tabs reach open windows over SSE.
   const watcher = createWorkspaceWatcher(path.dirname(BLOG_DIR), {
     pages: path.basename(BLOG_DIR),
@@ -356,19 +377,31 @@ export function createWorkspaceApi({
    * these paths, so other staged or unsaved work is never included. A
    * failure never undoes the publish; it is reported to the panel.
    */
-  async function commitPublication(page, verb, title) {
+  const commitPublication = (page, verb, title) =>
+    commitWorkspace(
+      page ? [page] : [],
+      `${verb}: ${title || page?.path || 'Blog'}`,
+      {
+        publications: true,
+        failure: '已發布，但未能自動提交到工作區 Git',
+      }
+    );
+  /**
+   * Commits the given notes (file and attachment folder) and, for a
+   * publish, the publication snapshot to the workspace repository.
+   */
+  async function commitWorkspace(
+    notes,
+    message,
+    { publications: withPublications = false, failure }
+  ) {
     const workspaceRoot = path.dirname(BLOG_DIR);
     const scope = [
       path.relative(workspaceRoot, publicationsRoot),
-      ...(page
-        ? [
-            path.join(path.basename(BLOG_DIR), page.path),
-            path.join(
-              path.basename(BLOG_DIR),
-              page.path.replace(/\.mdx?$/, '')
-            ),
-          ]
-        : []),
+      ...notes.flatMap((page) => [
+        path.join(path.basename(BLOG_DIR), page.path),
+        path.join(path.basename(BLOG_DIR), page.path.replace(/\.mdx?$/, '')),
+      ]),
     ].map((value) => value.split(path.sep).join('/'));
     let raw;
     try {
@@ -402,7 +435,8 @@ export function createWorkspaceApi({
       .map((entry) => entry.slice(3))
       .filter((value) =>
         value.startsWith(`${publicationScope}/`)
-          ? /^(manifest\.json|(snapshots|assets)\/[^/]+)$/.test(
+          ? withPublications &&
+            /^(manifest\.json|(snapshots|assets)\/[^/]+)$/.test(
               value.slice(publicationScope.length + 1)
             )
           : noteScope.some(
@@ -420,13 +454,13 @@ export function createWorkspaceApi({
       const result = await git.applyCommit({
         id: plan.id,
         token: plan.token,
-        message: `${verb}: ${title || page?.path || 'Blog'}`,
+        message,
       });
       return { state: 'committed', commit: result.commit, files: paths.length };
     } catch (cause) {
       return {
         state: 'failed',
-        message: `已發布，但未能自動提交到工作區 Git：${cause?.message ?? cause}`,
+        message: `${failure}：${cause?.message ?? cause}`,
       };
     }
   }
@@ -1601,11 +1635,11 @@ export function createWorkspaceApi({
               })
             );
           }
-          sendJson(res, 200, {
-            chat: await agent.settleChange(payload.id, payload.changeId, {
-              status: 'reverted',
-            }),
+          const chat = await agent.settleChange(payload.id, payload.changeId, {
+            status: 'reverted',
           });
+          await commitAiChanges([change], 'ai-revert');
+          sendJson(res, 200, { chat });
           return;
         }
         if (action === 'dismiss') {

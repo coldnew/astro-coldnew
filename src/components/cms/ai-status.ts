@@ -17,6 +17,8 @@ export type AiPublicSettings = {
   check?: AiCheck;
   /** The chat AI may change notes directly. */
   allowEdits?: boolean;
+  /** Each answer's note changes are committed to the workspace Git repo. */
+  commitEdits?: boolean;
 };
 
 export type AiStatus = {

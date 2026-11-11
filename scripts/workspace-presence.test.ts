@@ -159,3 +159,36 @@ test('HTTP heartbeat streams metadata for a known note and rejects cross-origin 
     await rm(root, { recursive: true, force: true });
   }
 }, 10000);
+
+test('the AI state is server-only, shown while an answer writes and cleared after', () => {
+  vi.useFakeTimers();
+  const presence = createWorkspacePresence({ ttlMs: 1000, sweepMs: 100 });
+  try {
+    const events: { sessions: { state: string }[] }[] = [];
+    presence.subscribe('page', (event) => events.push(event));
+    // Browsers cannot claim it.
+    expect(() =>
+      presence.heartbeat({
+        sessionId: randomUUID(),
+        pageId: 'page',
+        state: 'ai',
+        sequence: 1,
+      })
+    ).toThrow();
+    presence.aiWriting('turn', 'page');
+    expect(events.at(-1)?.sessions).toEqual([
+      { sessionId: 'ai:turn', state: 'ai' },
+    ]);
+    const count = events.length;
+    presence.aiWriting('turn', 'page');
+    expect(events).toHaveLength(count);
+    presence.aiDone('turn');
+    expect(events.at(-1)?.sessions).toEqual([]);
+    // Without aiDone it still expires.
+    presence.aiWriting('lost', 'page');
+    vi.advanceTimersByTime(1200);
+    expect(events.at(-1)?.sessions).toEqual([]);
+  } finally {
+    presence.close();
+  }
+});

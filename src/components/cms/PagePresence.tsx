@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { uniqueId } from './browser-utils';
 
-type Peer = { sessionId: string; state: 'viewing' | 'editing' };
+type Peer = { sessionId: string; state: 'viewing' | 'editing' | 'ai' };
 type Snapshot = { pageId: string; sessions: Peer[] };
 
 export function PagePresence({
@@ -73,7 +73,7 @@ export function PagePresence({
           value.sessions.every(
             (peer) =>
               typeof peer.sessionId === 'string' &&
-              ['viewing', 'editing'].includes(peer.state)
+              ['viewing', 'editing', 'ai'].includes(peer.state)
           )
         ) {
           setSnapshot(value);
@@ -123,12 +123,21 @@ export function PagePresence({
     (peer) => peer.sessionId !== sessionId
   );
   if (!peers.length) return null;
-  const editors = peers.filter((peer) => peer.state === 'editing').length;
+  const ai = peers.some((peer) => peer.state === 'ai');
+  const windows = peers.filter((peer) => peer.state !== 'ai');
+  const editors = windows.filter((peer) => peer.state === 'editing').length;
   return (
-    <span className="cms-page-presence" role="status">
-      {editors
-        ? `${editors} 個其他視窗正在編輯`
-        : `${peers.length} 個其他視窗正在檢視`}
+    <span className="cms-page-presence" role="status" data-ai={ai || undefined}>
+      {[
+        ai && 'AI 正在修改此頁',
+        editors
+          ? `${editors} 個其他視窗正在編輯`
+          : windows.length
+            ? `${windows.length} 個其他視窗正在檢視`
+            : '',
+      ]
+        .filter(Boolean)
+        .join('・')}
     </span>
   );
 }

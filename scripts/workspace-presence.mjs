@@ -99,6 +99,33 @@ export function createWorkspacePresence({
         notify([previous?.pageId, input.pageId].filter(Boolean));
       return { accepted: true };
     },
+    /**
+     * The chat AI is changing `pageId` during answer `turnId`. Server-side
+     * only: browsers cannot claim this state. Refreshed on each write and
+     * cleared by `aiDone`, or expires like any other session.
+     */
+    aiWriting(turnId, pageId) {
+      if (closed || !pageIdValid(pageId)) return;
+      const key = `ai:${turnId}:${pageId}`;
+      const previous = sessions.get(key);
+      sessions.set(key, {
+        sessionId: `ai:${turnId}`,
+        pageId,
+        state: 'ai',
+        sequence: 0,
+        seenAt: now(),
+      });
+      if (!previous) notify([pageId]);
+    },
+    aiDone(turnId) {
+      const pages = [];
+      for (const [key, session] of sessions)
+        if (key.startsWith(`ai:${turnId}:`)) {
+          sessions.delete(key);
+          pages.push(session.pageId);
+        }
+      notify(pages);
+    },
     subscribe(pageId, callback) {
       if (closed) throw new ContentError('工作區狀態服務已關閉。', 503);
       if (!pageIdValid(pageId)) throw new ContentError('無效的筆記 ID。');

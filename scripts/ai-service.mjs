@@ -13,6 +13,8 @@ const defaults = {
   timeoutSeconds: 60,
   // Lets the chat AI change note files directly instead of only proposing.
   allowEdits: false,
+  // Commits each answer's note changes to the workspace Git repository.
+  commitEdits: false,
 };
 const revision = (value) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -168,6 +170,10 @@ export function createAiService(
           typeof payload.allowEdits === 'boolean'
             ? payload.allowEdits
             : current.allowEdits === true,
+        commitEdits:
+          typeof payload.commitEdits === 'boolean'
+            ? payload.commitEdits
+            : current.commitEdits === true,
       };
       await mkdir(root, { recursive: true });
       const temp = `${file}.${randomUUID()}.tmp`;

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   mkdir,
   mkdtemp,
@@ -430,4 +431,62 @@ test('undoing a created note moves it to the trash', async () => {
     (item: { id: string }) => item.id === change.pageId
   );
   expect(page?.deletedAt ?? page?.frontmatter?.deletedAt).toBeTruthy();
+});
+
+test('with auto-commit on, each answer commits the notes it changed as ai:', async () => {
+  let target = '';
+  const { root, request } = await setup(
+    [
+      () => call('c1', 'read_note', { id: target }),
+      (body) =>
+        call('c2', 'edit_note', {
+          id: target,
+          revision: lastTool(body).revision,
+          edits: [{ old_text: '原本', new_text: '改過' }],
+        }),
+      { content: '好了' },
+    ],
+    { allowEdits: true, commitEdits: true }
+  );
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.name', 'AI test');
+  git('config', 'user.email', 'ai@example.invalid');
+  git('config', 'commit.gpgsign', 'false');
+  const note = (
+    await request('page', {
+      frontmatter: { title: '提交測試', workspaceId: 'personal' },
+      markdown: '原本的內容\n',
+    })
+  ).data.post;
+  await request('page', {
+    frontmatter: { title: '不相關', workspaceId: 'personal' },
+    markdown: '別碰\n',
+  });
+  target = note.id;
+  git('add', '-A', 'pages');
+  git('commit', '-qm', 'Initial');
+  // An unrelated local change must stay out of the AI's commit.
+  const other = (await request('pages')).data.posts.find(
+    (page: { title: string }) => page.title === '不相關'
+  );
+  await request('page', {
+    path: other.path,
+    revision: other.revision,
+    frontmatter: {},
+    markdown: '使用者自己的修改\n',
+  });
+  const { id } = (await request('chats', {})).data.chat;
+  const sent = await request('chat/send', { id, text: '改' });
+  expect(sent.data.chat.messages[1].content).toBe('好了');
+  expect(git('log', '-1', '--format=%s')).toBe('ai: 提交測試\n');
+  expect(git('show', '--name-only', '--format=', 'HEAD').trim()).toBe(
+    `pages/${note.path}`
+  );
+  expect(git('status', '--porcelain', '--', 'pages')).toContain(other.path);
+
+  const [change] = sent.data.chat.messages[1].changes;
+  await request('chat/revert', { id, changeId: change.id });
+  expect(git('log', '-1', '--format=%s')).toBe('ai-revert: 提交測試\n');
 });

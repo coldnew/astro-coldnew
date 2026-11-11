@@ -359,6 +359,7 @@ export function createChatAgent({
       };
     });
     const context = {
+      turnId: randomUUID(),
       scope,
       allowEdits,
       pages: [],
@@ -370,6 +371,7 @@ export function createChatAgent({
     try {
       result = await answer(chat, context, signal);
     } catch (error) {
+      await noteTools?.finish?.(context);
       // Notes already changed in this turn stay listed, so they can be undone.
       const changes = context.changes.length
         ? { changes: context.changes }
@@ -406,6 +408,10 @@ export function createChatAgent({
       }));
       return chat;
     }
+    const commit = await noteTools?.finish?.(context);
+    // The edits stand; only the automatic Git commit did not happen.
+    if (commit?.state === 'failed' || commit?.state === 'skipped')
+      result.content = `${result.content}\n\n（${commit.message}）`.trim();
     return chats.update(chatId, (current) => ({
       ...current,
       messages: [
