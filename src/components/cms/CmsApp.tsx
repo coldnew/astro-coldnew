@@ -242,6 +242,7 @@ import {
   FilePlus,
   FileText,
   FolderPlus,
+  GalleryHorizontal,
   GitBranch,
   Globe,
   Heading1,
@@ -707,6 +708,24 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
     description: '上傳或顯示圖片',
     keywords: ['image', 'photo', 'picture', 'media', '照片'],
     icon: <ImageIcon aria-hidden="true" size={18} />,
+  },
+  {
+    id: 'ImageCarousel',
+    title: '圖片輪播',
+    description: '選擇多張圖片，一次顯示一張',
+    keywords: [
+      'image',
+      'carousel',
+      'slider',
+      'slideshow',
+      'gallery',
+      'photos',
+      '圖片',
+      '輪播',
+      '相簿',
+      '幻燈片',
+    ],
+    icon: <GalleryHorizontal aria-hidden="true" size={18} />,
   },
   {
     id: 'VideoEmbed',
@@ -4135,6 +4154,33 @@ export function CmsApp() {
       if (item.id === 'Footnote') {
         closeYooptaSlash();
         insertFootnoteRef.current(slashBlockRef.current);
+        return;
+      }
+      if (item.id === 'ImageCarousel') {
+        // Pick several images; they upload into one carousel right here.
+        const block = slashBlockRef.current
+          ? editor.getEditorValue()[slashBlockRef.current]
+          : undefined;
+        const slate = block ? editor.blockEditorsMap[block.id] : undefined;
+        const text = slate ? SlateNode.string(slate) : '';
+        const slash = text.lastIndexOf('/');
+        if (slate && slash >= 0) {
+          const end = SlateEditor.end(slate, []);
+          const start = SlateEditor.before(slate, end, {
+            distance: text.length - slash,
+            unit: 'offset',
+          });
+          if (start)
+            SlateTransforms.delete(slate, {
+              at: { anchor: start, focus: end },
+            });
+        }
+        const empty = !text.slice(0, Math.max(slash, 0)).trim();
+        closeYooptaSlash();
+        imageInsertAtRef.current = block
+          ? block.meta.order + (empty ? 0 : 1)
+          : undefined;
+        imageInputRef.current?.click();
         return;
       }
       if (item.id === 'Image' || item.id === 'Code') {

@@ -178,11 +178,52 @@ try {
     assert(markdown.includes('<ImageCarousel>'));
     assert(!markdown.includes('photo-2'));
 
+    // 「/輪播」 picks several images and makes a carousel where it was typed.
+    // Caret at the end of 開頭.
+    await page
+      .locator('[data-slate-string]')
+      .filter({ hasText: '開頭' })
+      .click();
+    await page.evaluate(() => {
+      const node = [...document.querySelectorAll('[data-slate-string]')].find(
+        (item) => item.textContent === '開頭'
+      )?.firstChild;
+      if (node) window.getSelection()?.setBaseAndExtent(node, 2, node, 2);
+    });
+    await delay(200);
+    await page.keyboard.press('Enter');
+    await delay(200);
+    await page.keyboard.type('/輪播', { delay: 40 });
+    await page
+      .locator('.cms-slash-menu')
+      .filter({ hasText: '圖片輪播' })
+      .waitFor();
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.keyboard.press('Enter'),
+    ]);
+    assert(chooser.isMultiple());
+    await chooser.setFiles(
+      pngs.slice(0, 2).map((buffer, index) => ({
+        name: `slash-${index + 1}.png`,
+        mimeType: 'image/png',
+        buffer,
+      }))
+    );
+    await block.filter({ hasText: '輪播・2 張圖片' }).nth(1).waitFor();
+    markdown = await disk(
+      (text) => (text.match(/<ImageCarousel>/g) ?? []).length === 2
+    );
+    assert(!markdown.includes('/輪播'));
+    // It lands right after 開頭, before the first carousel.
+    assert(markdown.indexOf('slash-1') < markdown.indexOf('photo-1'));
+    assert(markdown.indexOf('開頭') < markdown.indexOf('slash-1'));
+
     assert.deepEqual(errors, []);
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: several uploaded images become one carousel; preview arrows, dots, keys and 390px work; one image can be removed.`
+      `${name}: several uploaded images become one carousel; preview arrows, dots, keys and 390px work; one image can be removed; 「/輪播」 inserts one from the picker.`
     );
   }
 } finally {
