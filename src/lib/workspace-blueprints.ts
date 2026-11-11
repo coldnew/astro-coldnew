@@ -243,6 +243,8 @@ export const LEETCODE_BLUEPRINT: WorkspaceBlueprint = {
 
 歡迎使用 LeetCode 刷題工作台。本工作區整合題目自動擷取、多語言解題記錄與艾賓浩斯間隔複習。
 
+<LeetCodeStats database="$key:problems-db" />
+
 ## 📌 今日待複習題目
 
 <DatabaseView database="$key:problems-db" view="今日待複習" />

@@ -137,6 +137,9 @@ describe('planBlueprint', () => {
 
     // Check that markdown has remapped DB id
     expect(pageItem?.markdown).toContain(
+      `<LeetCodeStats database="${dbItem?.id}" />`
+    );
+    expect(pageItem?.markdown).toContain(
       `<DatabaseView database="${dbItem?.id}" view="今日待複習" />`
     );
     expect(pageItem?.markdown).toContain(

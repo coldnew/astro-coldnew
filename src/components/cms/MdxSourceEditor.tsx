@@ -68,6 +68,11 @@ const completions = [
     type: 'class',
     detail: 'LeetCode 離線測試案例驗證與比對工具',
   }),
+  snippetCompletion('<LeetCodeStats database="" />', {
+    label: 'LeetCodeStats',
+    type: 'class',
+    detail: 'LeetCode 刷題統計與進度看板',
+  }),
   snippetCompletion(
     // biome-ignore lint/suspicious/noTemplateCurlyInString: CodeMirror snippet placeholders are literal syntax.
     '<Callout type="${info}" title="${標題}">\n\n${內容}\n\n</Callout>',

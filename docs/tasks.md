@@ -1918,7 +1918,7 @@ MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 H
 - [x] LC02 LeetCode 題庫資料庫檢視與刷題狀態管理。驗收：透過 `leetcode` 藍圖自動配置題庫資料庫與三個預設檢視：「全部題目（Table）」、「刷題狀態看板（Board：未開始／練習中／已掌握／需重刷）」、「今日待複習（Filtered Table）」；支援依難度、分類標籤（Array, DP, Tree...）、語言與下次複習日期篩選排序。
 - [x] LC03 程式碼編輯體驗與多語言對照。驗收：支援在筆記中嵌入 CodeBlockTabs（或多語言切換區塊），讓同一題能對照不同語言寫法或不同解法（如 Brute Force vs Optimal）；整合 CodeMirror 程式碼高亮與縮排。
 - [x] LC04 離線測試案例與執行驗證。驗收：在筆記中定義測試範例輸入與預期輸出（JSON/文字格），提供輕量驗證工具（或本機執行器 runner / test case 比較介面），離線也能比對程式碼輸出是否符合預期。
-- [ ] LC05 艾賓浩斯複習排程與刷題統計首頁。驗收：以 `leetcode` 藍圖的自訂首頁（`leetcode-home`）結合統計與待複習 `<DatabaseView />`，呈現總刷題數、各難度解題比例（Easy/Medium/Hard 進度）、今日待複習題目清單（依間隔複習演算法推算下次複習日）；點擊直接進入題目練習。
+- [x] LC05 艾賓浩斯複習排程與刷題統計首頁。驗收：以 `leetcode` 藍圖的自訂首頁（`leetcode-home`）結合統計與待複習 `<DatabaseView />`，呈現總刷題數、各難度解題比例（Easy/Medium/Hard 進度）、今日待複習題目清單（依間隔複習演算法推算下次複習日）；點擊直接進入題目練習。
 - [ ] LC06 端到端瀏覽器驗收與測試。驗收：新增 `verify:notes-leetcode`，以雙瀏覽器（Chromium/Firefox）驗證以 `leetcode` 藍圖建立工作區、題目自動擷取建立資料庫列、狀態切換、資料庫篩選、複習排程推算、390px 手機檢視與無 JS 靜態呈現。
 
 - WT01：完成 `src/lib/workspace-blueprints.ts`（純 TypeScript 型別定義、驗證器、AST 符號鍵重映射、Plan 預覽產生器）與 `scripts/workspace-blueprints.mjs`（儲存層服務、原子實例化 apply、工作區結構匯出 exportWorkspace）。實作符號鍵（`$key:...`）重映射至 UUID，自動更新 `database.rowTemplate`、`parentId`、`<DatabaseView database="..." />` 與 `[Title](page:...)`；所有產生頁面強制 `published: false`。`workspaces.json` 支援 `home` 與 `defaultTemplates`，新增 `update` 方法。提供 `blank`、`leetcode`、`knowledge-base` 三款內建藍圖。新增 8 個單元測試與 flat／workspace-title 佈局驗證通過。
@@ -1928,6 +1928,7 @@ MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 H
 - LC02：完成 LeetCode 題庫資料庫檢視與刷題狀態管理。在 `LEETCODE_BLUEPRINT` 配置 8 大欄位（`題號`、`難度`、`狀態`、`分類`、`語言`、`網址`、`上次練習`、`下次複習`）與三大預設檢視：「全部題目（Table，依題號遞增）」、「刷題狀態看板（Board，依狀態分組看板）」、「今日待複習（Filtered Table，排除未開始，依下次複習日期遞增）」。自訂首頁對齊三大檢視嵌入。修正 `cms.css` 主題 token（`--cms-surface-muted`、`--cms-bg`）並新增 7 個資料庫檢視運算單元測試（包含題號數值排序、狀態看板分組、待複習過濾、多條件難度／分類／語言篩選）通過。Astro check 與 Biome check 0 errors 通過。
 - LC03：完成程式碼編輯體驗與多語言對照。重構 `CodeBlockTabs` 支援 React Context 狀態切換與無 JS 靜態渲染，新增斜線選單「多語言程式碼分頁」與 CodeMirror 補全 snippet；在 `problem-solution-tpl` 與 `leetcode-importer.mjs` 中自動填入最佳解（Preferred Language）與替代語言（如 Python3/C++/Rust）分頁；CodeMirror 支援多語言語法高亮與 Tab 縮排。新增 2 個測試（元件渲染與匯入多語言分頁驗證）通過，Astro check 與 Biome check 0 errors 通過。
 - LC04：完成離線測試案例與執行驗證。新增 `src/lib/leetcode-testcases.ts`（支援題目 Markdown 範例提取與 JSON／文字格智能比較）、`TestCaseRunner.tsx` 互動式測試案例卡片（支援輸入／預期輸出複製、實際輸出比對、通過／不符狀態徽章、新增自訂邊界測試案例），並註冊至 `mdx-components.tsx`、編輯器斜線選單與 CodeMirror 補全；`leetcode-importer.mjs` 匯入題目時自動解析並填入 `<TestCaseRunner data='...' />`。新增 8 個單元測試通過，Astro check 與 Biome check 0 errors 通過。
+- LC05：完成艾賓浩斯複習排程與刷題統計首頁。新增 `src/lib/leetcode-spaced-repetition.ts` 實作間隔複習排程運算（Level 0–6：1, 2, 4, 7, 15, 30, 60 天；需重刷歸零重排；已掌握 60 天間隔）與進度彙總函式；建立 `LeetCodeStats.tsx` 視覺進度卡片（題庫總數、今日待複習、掌握率百分比、各難度 Easy/Medium/Hard 比例徽章、各狀態分佈）；註冊至 `mdx-components.tsx` 與編輯器；在 LeetCode 藍圖自訂首頁（`leetcode-home`）頂部嵌入 `<LeetCodeStats database="$key:problems-db" />`，並經由符號重映射自動對齊題庫資料庫。新增 7 個單元測試通過，Astro check 與 Biome check 0 errors 通過。
 
 
 ## AI 直接讀寫工作區 MDX（2026-11-11，僅建立任務）

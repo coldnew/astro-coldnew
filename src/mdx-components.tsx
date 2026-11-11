@@ -21,6 +21,7 @@ import { FinanceView } from './components/FinanceView';
 import { GitHubCard } from './components/GitHubCard';
 import { ImageGrid, ImageGridItem } from './components/ImageGrid';
 import { Installation } from './components/Installation';
+import { LeetCodeStats } from './components/LeetCodeStats';
 import { LinkButtons } from './components/LinkButtons';
 import { Mark } from './components/Mark';
 import { NoteImage } from './components/NoteImage';
@@ -122,6 +123,7 @@ const defaultMdxComponents: MDXComponents = {
   CodeBlockTab,
   DocsCategory,
   Installation,
+  LeetCodeStats,
   NoteImage,
   Diagram,
   ImageGrid,

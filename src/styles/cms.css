@@ -2876,3 +2876,25 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 @media (max-width: 640px) {
   .cms-testcase-fields { grid-template-columns: 1fr; }
 }
+
+.cms-lc-stats { margin: 16px 0 24px; padding: 14px 16px; border: 1px solid var(--cms-border); border-radius: 8px; background: var(--cms-surface-muted); }
+.cms-lc-stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.cms-lc-stat-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--cms-border); border-radius: 6px; background: var(--cms-bg); }
+.cms-lc-stat-card.highlight-due { border-color: var(--cms-warning); }
+.cms-lc-stat-icon { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; background: var(--cms-hover); color: var(--cms-text-muted); flex: none; }
+.cms-lc-stat-icon.total { color: var(--cms-accent); }
+.cms-lc-stat-icon.due { color: var(--cms-warning); }
+.cms-lc-stat-icon.mastered { color: var(--cms-success); }
+.cms-lc-stat-icon.practicing { color: var(--cms-danger); }
+.cms-lc-stat-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cms-lc-stat-label { font-size: 11px; color: var(--cms-text-muted); white-space: nowrap; }
+.cms-lc-stat-value { font-size: 17px; font-weight: 700; color: var(--cms-text); line-height: 1.2; }
+.cms-lc-stat-value.due { color: var(--cms-warning); }
+.cms-lc-breakdown-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--cms-border); font-size: 12px; }
+.cms-lc-diff-pills, .cms-lc-status-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.cms-lc-diff-pill { padding: 2px 8px; border-radius: 12px; font-size: 11px; background: var(--cms-bg); border: 1px solid var(--cms-border); }
+.cms-lc-diff-pill.easy { border-color: var(--cms-success); color: var(--cms-success); }
+.cms-lc-diff-pill.medium { border-color: var(--cms-warning); color: var(--cms-warning); }
+.cms-lc-diff-pill.hard { border-color: var(--cms-danger); color: var(--cms-danger); }
+.cms-lc-status-pill { padding: 2px 8px; border-radius: 4px; background: var(--cms-bg); color: var(--cms-text-muted); font-size: 11px; }
+.cms-lc-status-pill.replay { color: var(--cms-danger); border: 1px solid var(--cms-danger); }
