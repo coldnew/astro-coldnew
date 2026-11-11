@@ -295,3 +295,122 @@ test('annotation bridges use current source spans after edits and survive regene
     ).state
   ).toBe('linked');
 });
+
+describe('blank lines', () => {
+  const blank = (id: string, order: number) => ({
+    id,
+    type: 'Paragraph',
+    meta: { order, depth: 0 },
+    value: [{ id: `${id}-p`, type: 'paragraph', children: [{ text: '' }] }],
+  });
+  /** Inserts `count` empty lines after the block at `after`. */
+  const withBlanks = (source: string, after: number, count: number) => {
+    const { value, session } = loadMdx(source);
+    const blocks = Object.values(value).sort(
+      (a, b) => a.meta.order - b.meta.order
+    );
+    const next: Record<string, any> = {};
+    let order = 0;
+    blocks.forEach((block, index) => {
+      if (index === after)
+        for (let i = 0; i < count; i++) {
+          const id = `blank-${i}`;
+          next[id] = blank(id, order++);
+        }
+      next[block.id] = { ...block, meta: { ...block.meta, order: order++ } };
+    });
+    if (after >= blocks.length)
+      for (let i = 0; i < count; i++)
+        next[`end-${i}`] = blank(`end-${i}`, order++);
+    return saveMdx(next as any, session);
+  };
+  const lines = (source: string) =>
+    Object.values(loadMdx(source).value)
+      .sort((a, b) => a.meta.order - b.meta.order)
+      .map((block) =>
+        block.type === 'Paragraph'
+          ? (block.value[0] as any).children.map((c: any) => c.text).join('')
+          : block.type
+      );
+
+  test.each([1, 2, 3])('%i empty line(s) between paragraphs survive', (n) => {
+    const saved = withBlanks('One\n\nTwo\n', 1, n);
+    expect(saved).toBe(`One\n\n${'<br />\n\n'.repeat(n)}Two\n`);
+    expect(lines(saved)).toEqual(['One', ...Array(n).fill(''), 'Two']);
+    // Saving again changes nothing.
+    const again = loadMdx(saved);
+    expect(saveMdx(again.value, again.session)).toBe(saved);
+  });
+
+  test('an empty first line survives; trailing empty lines are dropped', () => {
+    expect(lines(withBlanks('One\n', 0, 1))).toEqual(['', 'One']);
+    expect(withBlanks('One\n', 1, 2)).toBe('One\n');
+  });
+
+  test('.md notes have no <br /> form', () => {
+    const { value, session } = loadMdx('One\n\nTwo\n', 'md');
+    const [one, two] = Object.values(value).sort(
+      (a, b) => a.meta.order - b.meta.order
+    );
+    const saved = saveMdx(
+      {
+        [one.id]: one,
+        b: blank('b', 1),
+        [two.id]: { ...two, meta: { ...two.meta, order: 2 } },
+      } as any,
+      session
+    );
+    expect(saved).not.toContain('<br');
+  });
+
+  test.each([
+    [
+      'callout',
+      '> [!NOTE]\n> A\n>\n> <br />\n>\n> <br />\n>\n> B\n',
+      'KnowledgeCallout',
+    ],
+    [
+      'jsx callout',
+      '<Callout type="info" title="">\n\nA\n\n<br />\n\nB\n\n</Callout>\n',
+      'KnowledgeCallout',
+    ],
+    [
+      'toggle',
+      '<details>\n<summary>T</summary>\n\nA\n\n<br />\n\nB\n\n</details>\n',
+      'KnowledgeToggle',
+    ],
+    [
+      'columns',
+      '<Columns>\n<Column>\n\nA\n\n<br />\n\nB\n\n</Column>\n<Column>\n\nC\n\n</Column>\n</Columns>\n',
+      'KnowledgeColumns',
+    ],
+  ])('empty lines inside a %s stay editable and survive', (_, source, type) => {
+    const { value, session } = loadMdx(source);
+    const [block] = Object.values(value);
+    expect(block.type).toBe(type);
+    const root = block.value[0] as any;
+    const texts = (nodes: any[]) =>
+      nodes.map((n) => n.children.map((c: any) => c.text ?? '').join(''));
+    const body =
+      type === 'KnowledgeColumns'
+        ? texts(root.children[0].children)
+        : texts(root.children).slice(type === 'KnowledgeToggle' ? 1 : 0);
+    expect(body).toContain('');
+    expect(body.at(0)).toBe('A');
+    expect(body.at(-1)).toBe('B');
+    // Edit the block so it is written again, not copied from the source.
+    const edited = structuredClone(block) as any;
+    const lines =
+      type === 'KnowledgeColumns'
+        ? edited.value[0].children[0].children
+        : edited.value[0].children;
+    lines.at(-1).children = [{ text: 'B2' }];
+    lines.push({
+      id: 'x',
+      type: 'knowledge-paragraph',
+      children: [{ text: '' }],
+    });
+    const saved = saveMdx({ [block.id]: edited }, session);
+    expect(saved.replace('B2', 'B')).toBe(source);
+  });
+});

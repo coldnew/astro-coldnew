@@ -330,6 +330,47 @@ function phrasing(nodes: any[]): PhrasingContent[] {
     throw new Error(`Unsupported inline element: ${node.type}`);
   });
 }
+const EMPTY_PARAGRAPH = {
+  type: 'paragraph',
+  children: [{ type: 'text', value: '' }],
+};
+/** A lone `<br />` is an empty line inside callouts, toggles and columns. */
+function withBlankLines(children: any[]) {
+  return children.map((node) =>
+    node.type === 'mdxJsxFlowElement' &&
+    node.name === 'br' &&
+    !node.attributes.length &&
+    !node.children.length
+      ? EMPTY_PARAGRAPH
+      : node
+  );
+}
+function isEmptyLine(node: any) {
+  return !(node?.children ?? []).some(
+    (child: any) => child.type || String(child.text ?? '') !== ''
+  );
+}
+/**
+ * Lines inside a container. In MDX an empty line is written as `<br />` so
+ * it survives; empty lines at the end are dropped. Markdown has no form for
+ * them, so they are left out there.
+ */
+function bodyNodes(nodes: any[], format: 'md' | 'mdx'): RootContent[] {
+  const lines = [...nodes];
+  while (lines.length && isEmptyLine(lines.at(-1))) lines.pop();
+  return lines
+    .filter((node) => format === 'mdx' || !isEmptyLine(node))
+    .map((node) =>
+      isEmptyLine(node)
+        ? ({
+            type: 'mdxJsxFlowElement',
+            name: 'br',
+            attributes: [],
+            children: [],
+          } as any)
+        : { type: 'paragraph', children: phrasing(node.children) }
+    );
+}
 function paragraphNodes(nodes: any[]): RootContent[] {
   return nodes.map((node) => ({
     type: 'paragraph',
@@ -341,6 +382,7 @@ function callout(
   props: Record<string, unknown>,
   definitions: Definitions
 ) {
+  children = withBlankLines(children);
   if (!children.every((node) => node.type === 'paragraph'))
     throw new Error('Preserve nested callout');
   return element(
@@ -551,7 +593,11 @@ function project(
     node.name === 'Columns'
   ) {
     // 2–4 <Column>s of paragraphs are visual; anything richer stays source.
-    const columns = node.children as any[];
+    const columns = (node.children as any[]).map((column) =>
+      column.type === 'mdxJsxFlowElement'
+        ? { ...column, children: withBlankLines(column.children) }
+        : column
+    );
     if (
       node.attributes.length ||
       columns.length < 2 ||
@@ -603,7 +649,8 @@ function project(
       )
     )
       throw new Error('Preserve unknown details props');
-    const [first, ...body] = node.children as any[];
+    const [first, ...rest] = node.children as any[];
+    const body = withBlankLines(rest);
     const summary =
       first?.type === 'paragraph' &&
       first.children.length === 1 &&
@@ -845,9 +892,9 @@ function printBlock(
     return root.props.source;
   if (block.type === 'KnowledgeColumns') {
     const columns = (root.children as any[]).map((column) => {
-      // Empty lines are dropped; mentions and other inline elements count.
-      const body = (column.children ?? [])
-        .map((node: any) => printKnowledge(paragraphNodes([node])).trim())
+      // Mentions and other inline elements count as content.
+      const body = bodyNodes(column.children ?? [], format)
+        .map((node) => printKnowledge([node]).trim())
         .filter(Boolean)
         .join('\n\n');
       return `<Column>\n\n${body ? `${body}\n\n` : ''}</Column>`;
@@ -861,20 +908,12 @@ function printBlock(
     ])
       .trim()
       .replace(/\s*\n\s*/g, ' ');
-    const body = printKnowledge(
-      paragraphNodes(
-        paragraphs.filter((node) =>
-          (node.children ?? []).some(
-            (child: any) => child.type === 'link' || child.text?.trim()
-          )
-        )
-      )
-    ).trimEnd();
+    const body = printKnowledge(bodyNodes(paragraphs, format)).trimEnd();
     const open = root.props?.open ? ' open' : '';
     return `<details${open}>\n<summary>${title}</summary>\n\n${body ? `${body}\n\n` : ''}</details>`;
   }
   if (block.type === 'KnowledgeCallout') {
-    const body = printKnowledge(paragraphNodes(root.children)).trimEnd();
+    const body = printKnowledge(bodyNodes(root.children, format)).trimEnd();
     const props = root.props ?? {};
     if (props.syntax === 'jsx') {
       // JSX attribute strings need HTML entities, not JavaScript string escapes.
@@ -899,6 +938,16 @@ function printBlock(
     ]).trimEnd();
     return `[^${label}]: ${body.replace(/\n/g, '\n    ')}`;
   }
+  // An empty line has no Markdown form; MDX keeps it as `<br />`, which
+  // reads back as an empty line.
+  if (
+    block.type === 'Paragraph' &&
+    format === 'mdx' &&
+    !(root.children ?? []).some(
+      (child: any) => child.type || String(child.text ?? '') !== ''
+    )
+  )
+    return '<br />';
   if (block.type === 'Paragraph')
     return printKnowledge([
       { type: 'paragraph', children: lineContent(root.children) },

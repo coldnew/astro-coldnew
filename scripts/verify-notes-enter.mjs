@@ -128,6 +128,22 @@ try {
     await page.keyboard.type('第四行');
     let text = await disk((t) => t.includes('第四行'));
     assert(text.indexOf('第一行') < text.indexOf('第四行'));
+    // The two empty lines between them are kept and come back on reload.
+    assert.match(text, /第一行\n\n<br \/>\n\n<br \/>\n\n第四行/);
+    await page.reload();
+    await page.locator('[data-slate-string]').first().waitFor();
+    const paragraphs = () =>
+      page.evaluate(() =>
+        [
+          ...document.querySelectorAll('.yoopta-editor [data-yoopta-block-id]'),
+        ].map((el) => el.innerText.replace(/[\uFEFF\n]/g, '').trim())
+      );
+    assert.deepEqual((await paragraphs()).slice(0, 4), [
+      '第一行',
+      '',
+      '',
+      '第四行',
+    ]);
 
     // Callout: Enter adds a line inside; Enter on the empty last line leaves.
     disk = await open('提示', '> [!NOTE]\n> 提示一\n\n結尾\n');
@@ -138,6 +154,17 @@ try {
     await page.keyboard.type('提示之後');
     text = await disk((t) => t.includes('提示之後'));
     assert.match(text, /> 提示一\n>\s*\n?> 提示二\n\n提示之後\n\n結尾/);
+    // An empty line in the middle of the callout is kept as `> <br />`.
+    await caretAfter('提示一');
+    await press('Enter');
+    text = await disk((t) => t.includes('<br />'));
+    assert.match(text, /> 提示一\n>\n> <br \/>\n>\n> 提示二\n/);
+    await page.reload();
+    // Still a visual callout, not raw MDX source.
+    await page
+      .locator('[data-slate-string]')
+      .filter({ hasText: '提示二' })
+      .waitFor();
 
     // Toggle: Enter in the title starts the body instead of a second title.
     disk = await open(
@@ -162,7 +189,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: Enter on empty lines adds lines; callout and toggle add lines inside and leave on an empty last line; toggle title Enter starts the body.`
+      `${name}: Enter on empty lines adds lines; callout and toggle add lines inside and leave on an empty last line; toggle title Enter starts the body; empty lines (also inside a callout) survive reload.`
     );
   }
 } finally {
