@@ -25,8 +25,8 @@ describe('summarizeBlueprint', () => {
     expect(summary.databases[0].title).toBe('LeetCode 題庫');
     expect(summary.databases[0].views).toEqual([
       '全部題目',
-      '刷題看板',
-      '待複習',
+      '刷題狀態看板',
+      '今日待複習',
     ]);
     expect(summary.templatesCount).toBe(1);
     expect(summary.templates[0].title).toBe('LeetCode 解題範本');

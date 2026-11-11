@@ -166,16 +166,21 @@ export const LEETCODE_BLUEPRINT: WorkspaceBlueprint = {
         { name: '下次複習', type: 'date' },
       ],
       views: [
-        { name: '全部題目', type: 'table' },
         {
-          name: '刷題看板',
+          name: '全部題目',
+          type: 'table',
+          sort: [{ property: '題號', direction: 'asc' }],
+        },
+        {
+          name: '刷題狀態看板',
           type: 'board',
           groupBy: '狀態',
         },
         {
-          name: '待複習',
+          name: '今日待複習',
           type: 'table',
           filter: [{ property: '狀態', op: 'is_not', value: '未開始' }],
+          sort: [{ property: '下次複習', direction: 'asc' }],
         },
       ],
     },
@@ -223,7 +228,11 @@ export const LEETCODE_BLUEPRINT: WorkspaceBlueprint = {
 
 ## 📌 今日待複習題目
 
-<DatabaseView database="$key:problems-db" view="待複習" />
+<DatabaseView database="$key:problems-db" view="今日待複習" />
+
+## 📊 刷題狀態看板
+
+<DatabaseView database="$key:problems-db" view="刷題狀態看板" />
 
 ## 📚 全部題庫
 

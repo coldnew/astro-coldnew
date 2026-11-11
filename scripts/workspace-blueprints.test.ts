@@ -137,7 +137,10 @@ describe('planBlueprint', () => {
 
     // Check that markdown has remapped DB id
     expect(pageItem?.markdown).toContain(
-      `<DatabaseView database="${dbItem?.id}" view="待複習" />`
+      `<DatabaseView database="${dbItem?.id}" view="今日待複習" />`
+    );
+    expect(pageItem?.markdown).toContain(
+      `<DatabaseView database="${dbItem?.id}" view="刷題狀態看板" />`
     );
 
     // Ensure strictly private by default

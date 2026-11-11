@@ -2801,7 +2801,7 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 .cms-blueprint-body { padding: 16px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
 .cms-blueprint-label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 14px; }
 .cms-blueprint-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
-.cms-blueprint-card { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--cms-border); border-radius: 8px; background: var(--cms-surface); text-align: left; cursor: pointer; color: inherit; transition: border-color 0.15s, background-color 0.15s; }
+.cms-blueprint-card { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--cms-border); border-radius: 8px; background: var(--cms-bg); text-align: left; cursor: pointer; color: inherit; transition: border-color 0.15s, background-color 0.15s; }
 .cms-blueprint-card:hover:not(:disabled) { background: var(--cms-hover); border-color: var(--cms-border-strong); }
 .cms-blueprint-card[aria-pressed="true"] { border-color: var(--cms-accent); background: var(--cms-hover); outline: 2px solid var(--cms-accent); outline-offset: -1px; }
 .cms-blueprint-card-icon { font-size: 24px; line-height: 1; margin-bottom: 4px; }
@@ -2809,7 +2809,7 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 .cms-blueprint-card-desc { font-size: 12px; color: var(--cms-text-muted); line-height: 1.4; }
 .cms-blueprint-input { width: 100%; box-sizing: border-box; min-height: 40px; padding: 8px 12px; border: 1px solid var(--cms-border); border-radius: 6px; background: var(--cms-bg); color: inherit; font: inherit; }
 .cms-blueprint-input:focus { outline: 2px solid var(--cms-accent); border-color: var(--cms-accent); }
-.cms-blueprint-preview { padding: 12px 14px; border: 1px solid var(--cms-border); border-radius: 8px; background: var(--cms-surface); font-size: 13px; line-height: 1.5; }
+.cms-blueprint-preview { padding: 12px 14px; border: 1px solid var(--cms-border); border-radius: 8px; background: var(--cms-surface-muted); font-size: 13px; line-height: 1.5; }
 .cms-blueprint-preview ul { margin: 6px 0 0 18px; padding: 0; }
 .cms-blueprint-preview li { margin: 2px 0; }
 .cms-blueprint-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 8px; border-top: 1px solid var(--cms-border); }
@@ -2824,11 +2824,11 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 .cms-leetcode-dialog { max-width: 600px; }
 .cms-leetcode-input-row { display: flex; gap: 8px; }
 .cms-leetcode-input-row input { flex: 1; }
-.cms-leetcode-preview-btn { flex: none; min-height: 40px; padding: 8px 14px; border: 1px solid var(--cms-border); border-radius: 6px; background: var(--cms-surface); color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
+.cms-leetcode-preview-btn { flex: none; min-height: 40px; padding: 8px 14px; border: 1px solid var(--cms-border); border-radius: 6px; background: var(--cms-surface-muted); color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
 .cms-leetcode-preview-btn:hover:not(:disabled) { background: var(--cms-hover); }
 .cms-leetcode-options-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .cms-leetcode-option { display: flex; flex-direction: column; }
-.cms-leetcode-preview-card { padding: 12px 14px; border: 1px solid var(--cms-border); border-radius: 8px; background: var(--cms-surface); display: flex; flex-direction: column; gap: 8px; }
+.cms-leetcode-preview-card { padding: 12px 14px; border: 1px solid var(--cms-border); border-radius: 8px; background: var(--cms-surface-muted); display: flex; flex-direction: column; gap: 8px; }
 .cms-leetcode-preview-header { display: flex; align-items: center; gap: 8px; }
 .cms-leetcode-preview-id { font-weight: 700; color: var(--cms-text-muted); }
 .cms-leetcode-preview-title { font-size: 15px; }
