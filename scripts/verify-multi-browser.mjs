@@ -72,7 +72,12 @@ try {
   const note = (
     await api('page', {
       frontmatter: { title: 'Shared browser fixture', workspaceId: 'blog' },
-      markdown: 'First paragraph.\n\nSecond paragraph.\n',
+      // Long enough to scroll, so a remote reload can be checked for keeping
+      // the reader's place.
+      markdown: `First paragraph.\n\nSecond paragraph.\n\n${Array.from(
+        { length: 40 },
+        (_, index) => `Filler paragraph ${index + 1}.\n\n`
+      ).join('')}Reading target.\n`,
     })
   ).post;
   const errors = [];
@@ -84,6 +89,10 @@ try {
       viewport: { width: 1280, height: 900 },
     });
     page.setDefaultTimeout(20000);
+    // Pages on a LAN address are not a secure context: no randomUUID.
+    await page.addInitScript(() => {
+      delete Crypto.prototype.randomUUID;
+    });
     page.on('pageerror', (error) =>
       errors.push(`${engine.name()}: ${error.message}`)
     );
@@ -125,8 +134,121 @@ try {
   );
   const savedNote = (await api(`page?id=${note.id}`)).post;
   note.path = savedNote.path;
+
+  // MB03: a clean remote reload keeps B's caret, focus and reading place.
+  // Put the caret after "Reading" the way a click there would.
+  const caret = (page, selector) =>
+    page.evaluate((selector) => {
+      const element = [...document.querySelectorAll(selector)].find(
+        (item) => item.textContent === 'Reading target.'
+      );
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const node = walker.nextNode();
+      window.getSelection()?.setBaseAndExtent(node, 7, node, 7);
+    }, selector);
+  await text(b, 'Reading target.').click();
+  await caret(b, '[data-slate-string]');
+  await delay(100);
+  await b.evaluate(() => window.scrollBy(0, -120));
+  const place = (page) =>
+    page.evaluate(() => {
+      const selection = window.getSelection();
+      const node = selection?.anchorNode;
+      const element = node instanceof Element ? node : node?.parentElement;
+      const target = [...document.querySelectorAll('[data-slate-string]')]
+        .find((leaf) => leaf.textContent === 'Reading target.')
+        ?.getBoundingClientRect().top;
+      return {
+        text: node?.textContent,
+        offset: selection?.anchorOffset,
+        focused: Boolean(element && document.activeElement?.contains(element)),
+        top: Math.round(target ?? -1),
+      };
+    });
+  const before = await place(b);
+  assert.deepEqual(
+    { text: before.text, offset: before.offset, focused: before.focused },
+    { text: 'Reading target.', offset: 7, focused: true }
+  );
   await append(a, ' Saved from Chromium.');
   await text(b, 'Saved from Chromium.').waitFor();
+  await delay(600);
+  const after = await place(b);
+  assert.equal(after.text, 'Reading target.', JSON.stringify(after));
+  assert.equal(after.offset, 7, JSON.stringify(after));
+  assert(after.focused, JSON.stringify(after));
+  assert(
+    Math.abs(after.top - before.top) <= 4,
+    JSON.stringify({ before, after })
+  );
+  await b.keyboard.type('X');
+  await text(b, 'ReadingX target.').waitFor();
+  await b.keyboard.press('Backspace');
+  await text(b, 'Reading target.').waitFor();
+  await b.locator('.cms-save-status[data-state="saved"]').waitFor();
+  await text(a, 'Reading target.').waitFor();
+
+  // The same in the MDX source editor.
+  const sourceButton = (page, name) =>
+    page.getByRole('button', { name, exact: true }).first();
+  await sourceButton(b, 'MDX 原始碼').click();
+  await b.locator('.cm-content').waitFor();
+  // CodeMirror renders only the lines on screen; scroll to the last one.
+  await b.evaluate(() => {
+    const scroller = document.querySelector('.cm-scroller');
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    window.scrollTo(0, document.documentElement.scrollHeight);
+  });
+  const line = b.locator('.cm-line').filter({ hasText: 'Reading target.' });
+  await line.click();
+  await caret(b, '.cm-line');
+  await delay(100);
+  const sourcePlace = () =>
+    b.evaluate(() => {
+      const selection = window.getSelection();
+      const node = selection?.anchorNode;
+      const element = node instanceof Element ? node : node?.parentElement;
+      return {
+        text: element?.closest('.cm-line')?.textContent,
+        offset: selection?.anchorOffset,
+        focused: document.activeElement?.classList.contains('cm-content'),
+        top: Math.round(
+          [...document.querySelectorAll('.cm-line')]
+            .find((item) => item.textContent === 'Reading target.')
+            ?.getBoundingClientRect().top ?? -1
+        ),
+      };
+    });
+  const sourceBefore = await sourcePlace();
+  assert.equal(sourceBefore.offset, 7, JSON.stringify(sourceBefore));
+  const sourceLength = () =>
+    b.evaluate(() =>
+      Number(document.querySelector('.cms-mdx-source')?.dataset.documentLength)
+    );
+  const lengthBefore = await sourceLength();
+  await append(a, ' Source refresh.');
+  // The changed first line is off screen, so CodeMirror may not render it.
+  await b.waitForFunction(
+    (length) =>
+      Number(
+        document.querySelector('.cms-mdx-source')?.dataset.documentLength
+      ) > length,
+    lengthBefore
+  );
+  await delay(600);
+  const sourceAfter = await sourcePlace();
+  assert.deepEqual(
+    { ...sourceAfter, top: undefined },
+    { ...sourceBefore, top: undefined },
+    JSON.stringify({ sourceBefore, sourceAfter })
+  );
+  assert(
+    Math.abs(sourceAfter.top - sourceBefore.top) <= 4,
+    JSON.stringify({ sourceBefore, sourceAfter })
+  );
+  await sourceButton(b, '視覺編輯').click();
+  await text(b, 'Source refresh.').waitFor();
+  await a.locator('.cms-save-status[data-state="saved"]').waitFor();
   await a.locator('.cms-save-status[data-state="saved"]').waitFor();
   assert.equal(
     await b.evaluate(() => window.__multiBrowserMarker),
@@ -204,7 +326,7 @@ try {
   await a.waitForFunction(() => !document.querySelector('.cms-page-presence'));
   assert.deepEqual(errors, []);
   console.log(
-    'Chromium + Firefox simultaneously: title/body live sync, same-paragraph conflict preserves local input and disk, stable-ID rename, presence, reconnect and closing a peer passed.'
+    'Chromium + Firefox simultaneously (without crypto.randomUUID): title/body live sync, caret/focus/scroll kept on remote reload in visual and MDX source, same-paragraph conflict preserves local input and disk, stable-ID rename, presence, reconnect and closing a peer passed.'
   );
 } finally {
   await Promise.all(browsers.map((browser) => browser.close()));

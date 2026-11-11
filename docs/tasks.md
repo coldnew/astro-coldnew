@@ -1868,14 +1868,14 @@ Chromium／Firefox 的 live-source／改名／載入中輸入保留（含 Indexe
 - [x] MB04a 新增同時執行 Chromium／Firefox 的隔離測試與 `verify:multi-browser` 指令。先驗證既有落盤同步、標題、同段衝突、改名跟隨，保留未存內容。
 - [x] MB01a 記憶體 presence session、heartbeat、到期清除與 SSE。只傳送 pageId／sessionId／狀態，測試時間與清理。
 - [x] MB01b 編輯器顯示其他視窗檢視／編輯提示，切頁及關閉時清理，雙瀏覽器驗收。
-- [ ] MB03a 遠端重讀保留游標／焦點／捲動，讀取中輸入仍受保護。
+- [x] MB03a 遠端重讀保留游標／焦點／捲動，讀取中輸入仍受保護。
 - [ ] MB02a 保守三方合併判定與純函式測試，覆蓋未知 MDX／frontmatter／重疊變更。
 - [ ] MB02b 接入來源事件、更新基準與 revision，保留 undo 與草稿。
 - [ ] MB04b 擴充同時雙瀏覽器驗證 presence、合併、衝突、重連與改名，再核對 MB01–MB04 完成條件。
 
 續作時先執行 `rtk git status --short`、`rtk git log -8 --oneline` 並讀本節。每步完成後更新此處與獨立 commit。測試只用暫存工作區，禁止觸發真人發布；使用 Node 24。若有執行中的驗證，記錄 session／log 路徑並先輪詢原 handle，避免重複執行。
 
-目前下一步為 MB03a。MB04a 已以兩個同時連線的獨立 Chromium／Firefox 驗證標題／正文 SSE 同步、同段衝突保留兩端內容、依穩定 ID 跟隨改名，尚未開始 presence 或自動合併。
+目前下一步為 MB02a（MB03a 已完成，見下）。MB04a 已以兩個同時連線的獨立 Chromium／Firefox 驗證標題／正文 SSE 同步、同段衝突保留兩端內容、依穩定 ID 跟隨改名，尚未開始 presence 或自動合併。
 
 基線命令為 `rtk npm run verify:multi-browser`（需已建置 dist-notes）。測試的暫存工作區使用 workspace-title 版面，修改標題後以 ID 取得新路徑。衝突案例使用 Playwright clock 暫停 Firefox 的 debounce timer，讓 Chromium 儲存時 Firefox 確實保持未存修改，避免誤測成失敗儲存的待確認狀態。最後一次命令 exit 0，log 在 `/tmp/blog-multi-browser-baseline.log`，沒有待輪詢程序。
 
@@ -1885,7 +1885,9 @@ MB01b 已完成 `PagePresence.tsx`。每分頁使用獨立 UUID，15 秒 heartbe
 
 MB01b 驗收：`verify:multi-browser` 同時執行 Chromium／Firefox，驗證互相檢視、未存修改提示、改名跟隨、離線／重連和關閉視窗移除提示；既有落盤同步與衝突保護仍通過。notes build、Astro check（0 errors／0 warnings，18 hints）、presence 單元與 HTTP 測試通過。log 為 `/tmp/blog-presence-ui-browser.log`、`/tmp/blog-presence-ui-types.log`。驗證均已終止，沒有待輪詢程序。MB01 完成，MB02–MB04 仍未結案。
 
-下一步 MB03a：先核對 visual editor 的區塊／selection 與 CodeMirror selection／scroll 保存介面，遠端乾淨重讀保留游標、焦點和閱讀位置，讀取中輸入仍受原有 guard 保護。成功後擴充 `verify:multi-browser` 再提交。
+MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 HTTP 讀取前）由 `refresh-view.ts` 記下目前編輯器的狀態，載入後逐 frame 還原（最多 16 次），使用者按鍵／點擊／滾輪／觸控即停止，切頁或讀取中有輸入也停止。視覺編輯：依不含 ID 的區塊內容比對新舊區塊（`refresh-position.ts` 的 `refreshedBlocks`），以行差異對應游標位置（`refreshedOffset`），還原 Slate 選取與焦點、區塊內 input／textarea 選取，並以畫面上第一個可見區塊的位置保持閱讀位置。MDX 原始碼：CodeMirror handle 新增 `captureView／restoreView`，保留多重選取、焦點與捲動。只記錄顯示中的編輯器：原始碼編輯器在視覺模式仍掛載，起初誤把它當成目前編輯器，導致視覺游標未還原，已修正。讀取中輸入仍由原有 guard 轉為衝突。
+
+另修正：`PagePresence` 使用 `crypto.randomUUID()`，以區網 IP 的 HTTP（非安全環境）開啟時整個編輯器當掉；改用 `browser-utils` 的 `uniqueId()`。`verify:multi-browser` 現在移除 `crypto.randomUUID` 來模擬非安全環境，並新增 40 段長筆記，驗證兩種編輯器在對方存檔後游標仍在「Reading」之後、焦點不變、目標段落位置差距 ≤4px，之後仍可直接輸入。單元測試 825 通過，Astro check 0 errors，log 為 `/tmp/blog-mb03a-browser.log`。
 
 - [x] MB01 同頁在線與編輯狀態提示（Presence）。驗收：透過輕量工作區 session heartbeat／SSE 廣播目前開啟同一 `pageId` 的其他視窗／瀏覽器狀態（唯讀檢視中／正在輸入未存修改）；不傳送未儲存正文或建立第二套資料庫，斷線逾時自動清除，避免兩個瀏覽器在不知情下同時改寫同一篇。
 - [ ] MB02 非重疊變更的安全三方自動合併（Auto-rebase）。驗收：當遠端新 `revision` 抵達而本機有未存修改時，若具備完整 `baseSnapshot` 且 `base／local／remote` 屬於不重疊的段落或獨立 frontmatter 欄位，且未知 MDX／受保護欄位未衝突，支援安全的自動三方合併並更新 `baseSnapshot`／`revision`；只要同一區段重疊、語法無法解析或基準不完整，立即退回既有明確衝突檢視，絕不猜測或靜默丟字。

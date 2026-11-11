@@ -28,6 +28,7 @@ import {
 } from 'react';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 import { COMPONENTS } from './component-registry';
+import { refreshedOffset } from './refresh-position';
 import { registerSourceEditor, type SourceEditorHandle } from './source-editor';
 
 const completions = [
@@ -161,6 +162,41 @@ export const MdxSourceEditor = forwardRef<
     const editable = useRef(new Compartment());
     const handle = useRef<SourceEditorHandle>({
       type: 'mdx',
+      captureView() {
+        const editor = view.current;
+        if (!editor) return;
+        return {
+          value: sourceText(editor.state),
+          ranges: editor.state.selection.ranges.map(({ anchor, head }) => ({
+            anchor: sourceOffset(editor.state, anchor),
+            head: sourceOffset(editor.state, head),
+          })),
+          mainIndex: editor.state.selection.mainIndex,
+          focused: editor.hasFocus,
+          scrollTop: editor.scrollDOM.scrollTop,
+          scrollLeft: editor.scrollDOM.scrollLeft,
+        };
+      },
+      restoreView(snapshot) {
+        const editor = view.current;
+        if (!editor) return;
+        const current = sourceText(editor.state);
+        const offset = (value: number) =>
+          current
+            .slice(0, refreshedOffset(snapshot.value, current, value))
+            .replace(/\r\n/g, '\n').length;
+        editor.dispatch({
+          selection: EditorSelection.create(
+            snapshot.ranges.map(({ anchor, head }) =>
+              EditorSelection.range(offset(anchor), offset(head))
+            ),
+            snapshot.mainIndex
+          ),
+        });
+        if (snapshot.focused) editor.contentDOM.focus({ preventScroll: true });
+        editor.scrollDOM.scrollTop = snapshot.scrollTop;
+        editor.scrollDOM.scrollLeft = snapshot.scrollLeft;
+      },
       get value() {
         return view.current ? sourceText(view.current.state) : '';
       },

@@ -179,6 +179,7 @@ import {
 import { QuickCapture } from './QuickCapture';
 import { type QuickCommand, QuickSwitcher } from './QuickSwitcher';
 import { breadcrumb, searchPages } from './quick-search';
+import { captureRefreshView } from './refresh-view';
 import {
   SelectionColorPicker,
   type SelectionColorTarget,
@@ -1110,6 +1111,8 @@ export function CmsApp() {
   const activeRef = useRef(false);
   const selectionRequestRef = useRef(0);
   const selectionLoadingRef = useRef(0);
+  const cancelRefreshViewRef = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => cancelRefreshViewRef.current?.(), []);
   const editorDocumentRef = useRef(0);
   /** The form as last read from or written to the file; saves send only changes. */
   const savedFormRef = useRef<FormState | null>(null);
@@ -1958,6 +1961,7 @@ export function CmsApp() {
       void writeDraftRef.current(latestMarkdownRef.current());
     sessionStorage.removeItem('cms-recovery');
     if (!options.refresh) setSelectionColors(null);
+    cancelRefreshViewRef.current?.();
     const request = ++selectionRequestRef.current;
     const inputVersion = inputVersionRef.current;
     const beforeRefresh = draftSignature(
@@ -2018,6 +2022,14 @@ export function CmsApp() {
         mergeDraftRef.current !== undefined
       )
         void writeDraftRef.current(latestMarkdownRef.current());
+      const restoreView =
+        options.refresh && !options.reveal
+          ? captureRefreshView(
+              editor,
+              () => textareaRef.current,
+              modeRef.current === 'markdown'
+            )
+          : undefined;
       pendingNoteSaveRef.current = undefined;
       updateRecoveryMode(undefined);
       updateMergeDraft(undefined);
@@ -2088,7 +2100,15 @@ export function CmsApp() {
           post.markdown,
           options.revealHeading
         );
-      else restoreScroll(options.scrollY ?? 0);
+      else if (restoreView) {
+        cancelRefreshViewRef.current = restoreView(
+          () =>
+            request === selectionRequestRef.current &&
+            inputVersion === inputVersionRef.current &&
+            !dirtyRef.current &&
+            pendingNoteSaveRef.current === undefined
+        );
+      } else restoreScroll(options.scrollY ?? 0);
       setStatus('所有變更已儲存');
       return true;
     } catch (error) {

@@ -1,5 +1,15 @@
+export type SourceEditorView = {
+  value: string;
+  ranges: { anchor: number; head: number }[];
+  mainIndex: number;
+  focused: boolean;
+  scrollTop: number;
+  scrollLeft: number;
+};
 export type SourceEditorHandle = {
   type: 'mdx';
+  captureView?: () => SourceEditorView | undefined;
+  restoreView?: (snapshot: SourceEditorView) => void;
   readonly value: string;
   readonly selectionStart: number;
   readonly selectionEnd: number;
