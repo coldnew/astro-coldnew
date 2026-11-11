@@ -1,7 +1,9 @@
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { articleSummaryDetails } from '../src/lib/article-content.ts';
 import { summaryFreshness } from '../src/lib/page-notes.mjs';
@@ -57,7 +59,7 @@ import { withWorkspaceSource } from './workspace-transition.mjs';
 import { createWorkspaceWatcher } from './workspace-watcher.mjs';
 
 /**
- * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean }} options
+ * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean }} options
  */
 export function createWorkspaceApi({
   root = pagesDir(),
@@ -67,6 +69,9 @@ export function createWorkspaceApi({
   renderPreview,
   // Servers pass true so publishing deploys the site; tests never deploy.
   deploy = false,
+  // Commit each publish to the workspace repository. Defaults to on only for
+  // the real workspace (same gate as deploying); tests opt in explicitly.
+  commitOnPublish,
 } = {}) {
   const BLOG_DIR = path.resolve(root);
   const withSource = (operation) => withWorkspaceSource(BLOG_DIR, operation);
@@ -308,6 +313,87 @@ export function createWorkspaceApi({
         })
       : null;
   deployer?.resume().catch(() => {});
+  const autoCommit = commitOnPublish ?? Boolean(deployer);
+  /**
+   * One workspace commit per publish: the published note, its attachment
+   * folder and the publication files it changed. Built from HEAD plus only
+   * these paths, so other staged or unsaved work is never included. A
+   * failure never undoes the publish; it is reported to the panel.
+   */
+  async function commitPublication(page, verb, title) {
+    const workspaceRoot = path.dirname(BLOG_DIR);
+    const scope = [
+      path.relative(workspaceRoot, publicationsRoot),
+      ...(page
+        ? [
+            path.join(path.basename(BLOG_DIR), page.path),
+            path.join(
+              path.basename(BLOG_DIR),
+              page.path.replace(/\.mdx?$/, '')
+            ),
+          ]
+        : []),
+    ].map((value) => value.split(path.sep).join('/'));
+    let raw;
+    try {
+      raw = (
+        await promisify(execFile)(
+          'git',
+          [
+            'status',
+            '--porcelain=v1',
+            '-z',
+            '--untracked-files=all',
+            '--no-renames',
+            '--',
+            ...scope,
+          ],
+          { cwd: workspaceRoot, maxBuffer: 16 * 1024 * 1024 }
+        )
+      ).stdout;
+    } catch {
+      return {
+        state: 'unavailable',
+        message: '工作區不是 Git repository，未自動提交。',
+      };
+    }
+    // Only publish content: never lock databases or temporary writes, even
+    // when a repository lacks the ignore rules for them.
+    const [publicationScope, ...noteScope] = scope;
+    const paths = raw
+      .split('\0')
+      .filter(Boolean)
+      .map((entry) => entry.slice(3))
+      .filter((value) =>
+        value.startsWith(`${publicationScope}/`)
+          ? /^(manifest\.json|(snapshots|assets)\/[^/]+)$/.test(
+              value.slice(publicationScope.length + 1)
+            )
+          : noteScope.some(
+              (prefix) => value === prefix || value.startsWith(`${prefix}/`)
+            ) && !/(^|\/)\.[^/]*\.(tmp|sqlite(-\w+)?)$/.test(value)
+      );
+    if (!paths.length) return { state: 'unchanged' };
+    if (paths.length > 100)
+      return {
+        state: 'skipped',
+        message: `這次變更 ${paths.length} 個檔案，超過自動提交上限；請在 Git 面板分批提交。`,
+      };
+    try {
+      const plan = await git.prepareCommit(paths);
+      const result = await git.applyCommit({
+        id: plan.id,
+        token: plan.token,
+        message: `${verb}: ${title || page?.path || 'Blog'}`,
+      });
+      return { state: 'committed', commit: result.commit, files: paths.length };
+    } catch (cause) {
+      return {
+        state: 'failed',
+        message: `已發布，但未能自動提交到工作區 Git：${cause?.message ?? cause}`,
+      };
+    }
+  }
   const rawTrashOperations = createTrashOperations({ store, publications });
   const trashReview = createTrashReview({ store, publications });
   const trackedTrashOperations = createTrashRecovery({
@@ -869,9 +955,19 @@ export function createWorkspaceApi({
                 payload.publicationRevision
               );
         });
+        const unpublish = url.pathname.endsWith('/unpublish');
+        const published = await store.read(payload.path).catch(() => null);
+        const commit = autoCommit
+          ? await commitPublication(
+              unpublish ? null : published,
+              unpublish ? 'unpublish' : 'publish',
+              result?.publication?.metadata?.title ??
+                published?.frontmatter?.title
+            )
+          : null;
         // Publishing means public: put this manifest on the site.
         const deployment = deployer ? await deployer.request() : null;
-        sendJson(res, 200, { ...result, deployment });
+        sendJson(res, 200, { ...result, deployment, commit });
         return;
       }
       if (url.pathname === '/api/cms/deploy' && deployer) {

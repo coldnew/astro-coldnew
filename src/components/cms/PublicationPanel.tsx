@@ -192,6 +192,7 @@ export function PublicationPanel({
     };
   }, [refresh, revision, initialized, title, description]);
   const [deployment, setDeployment] = useState<Deployment | null>(null);
+  const [commitNote, setCommitNote] = useState('');
   const pageId = (state.publication ?? state.previousPublication)?.pageId;
   const loadDeployment = useCallback(async () => {
     const response = await fetch(
@@ -256,6 +257,11 @@ export function PublicationPanel({
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || '發布失敗');
+      setCommitNote(
+        result.commit?.state === 'committed'
+          ? `已提交到工作區 Git（${String(result.commit.commit).slice(0, 7)}）`
+          : result.commit?.message || ''
+      );
       await refresh();
       await loadDeployment();
       await onChanged();
@@ -305,6 +311,7 @@ export function PublicationPanel({
         {deployment?.siteUrl?.replace(/^https?:\/\//, '') ?? '網站'}
         ，約需數分鐘。
       </p>
+      {commitNote && <p role="status">{commitNote}</p>}
       {deployment && (
         <section aria-label="網站上線狀態" className="cms-deploy-status">
           <p role="status">
