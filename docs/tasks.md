@@ -1992,6 +1992,15 @@ AIW04 完成（2026-11-11）：AI 寫入某頁時，presence 以伺服器專用�
 
 - [x] IC01 一次上傳多張圖片時改用輪播（Carousel）版面。視覺編輯器一次選取或拖入兩張以上圖片時，插入單一「圖片輪播」區塊（編輯器內以橫向排列顯示每張圖，可個別編輯、右鍵「刪除這張圖片」，最後一張刪除時移除整個輪播）；原始碼模式插入 `<ImageCarousel>` 包住的圖片；`.md` 筆記仍插入個別圖片。MDX 為 `<ImageCarousel>` 內只放圖片（Markdown 圖片或 `<NoteImage>`），其他內容保留為原始碼。公開 Blog 與私人預覽一次顯示一張：無 JavaScript 時可滑動（scroll-snap），有 JavaScript 時加上左右箭頭、圓點與鍵盤左右鍵，手機 390px 不溢出。AI 直接編輯允許使用此元件。驗收：image-model 往返單元測試；新增 `verify:carousel`，Chromium／Firefox 驗證上傳三張成為輪播、MDX 內容、預覽箭頭／圓點／鍵盤、一次只見一張、390px 與刪除單張。
 
+## 資料庫多列範本與範本選擇器（Database Multi-Templates，2026-11-11）
+
+需求：為資料庫擴充多列範本支援，突破現有單一 `rowTemplate` 限制。支援在資料庫定義多個列範本（名稱、圖示、預設屬性值、動態標題插值 `{date}`、Markdown 內文骨架、預設範本標記）；前端 `DatabaseView` 的「新增」按鈕升級為 Split Button（`[ + 新增 ▾ ]`），直接點擊套用預設範本，點擊下拉選單可選不同範本、空白列或開啟範本管理彈窗；向後相容既有 `rowTemplate`。
+
+- [ ] DMT01 資料庫 Schema 與後端 API 支援多列範本。在 `src/lib/database-model.ts` 定義 `DatabaseRowTemplate`，並於 `readSchema` 支援解析與驗證 `templates: DatabaseRowTemplate[]`；在 `scripts/databases.mjs` 的 `addRow(id, payload)` 支援傳入 `templateId`，自動依範本合併預設屬性值、評估 `templateTitle` 動態標題與 `instantiateTemplate` 正文；向後相容 `schema.rowTemplate`。
+- [ ] DMT02 前端 DatabaseView 分離按鈕（Split Button）與範本下拉選單。在 `src/components/cms/DatabaseView.tsx` 將單一 `+ 新增` 改造為 Split Button（`[ + 新增 ▾ ]`），提供鍵盤無障礙選單，列出所有可用列範本、空白列與管理範本入口。
+- [ ] DMT03 資料庫範本管理彈窗（`DatabaseTemplateDialog.tsx`）。提供視覺化介面新增、編輯、刪除資料庫列範本，設定預設範本（Default Template），支援配置範本標題模式（如 `[會議] {date}`）、預設欄位值與正文 Markdown。
+- [ ] DMT04 單元測試、元件測試與雙瀏覽器端到端驗收。新增 `scripts/databases.test.ts` 多範本單元測試；新增元件測試；新增 `scripts/verify-notes-db-templates.mjs`，以 Chromium 與 Firefox 驗證下拉選擇範本新增列、動態標題與屬性填入、設定預設範本與 390px 排版。
+
 ## Yoopta 編輯器與 Notion 的差距（2026-11-11）
 
 盤點目前已有：`/` 選單、`[[` 頁面連結、`@` 提及日期與頁面、`:` emoji、Markdown 快捷（標題、清單、待辦、引言、`---`、```` ``` ````、`**粗體**`）、轉換成…（⌘/）、複製區塊（⌘D）、上下移動（⌘⇧↑↓）、拖曳與 Shift 多選、尋找與取代、批注、目錄、兩欄／三欄、提示框種類、摺疊、表格、頁面圖示與封面、⌥ 點擊側邊預覽、行內文字顏色與背景、點最後區塊下方新增一行（29a85b65）、Enter 離開提示框／摺疊（ED01）、圖片輪播（IC01）。以下是 Notion 有而這裡沒有或不完整的部分，依日常使用影響排序。每項都要：MDX 往返不遺失、公開 Blog 與預覽一致、Chromium／Firefox 瀏覽器驗收、390px 無溢出、只用暫存工作區。
