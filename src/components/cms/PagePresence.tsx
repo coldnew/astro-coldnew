@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { uniqueId } from './browser-utils';
 
 type Peer = { sessionId: string; state: 'viewing' | 'editing' };
 type Snapshot = { pageId: string; sessions: Peer[] };
@@ -10,7 +11,7 @@ export function PagePresence({
   pageId?: string;
   editing: boolean;
 }) {
-  const [sessionId] = useState(() => crypto.randomUUID());
+  const [sessionId] = useState(() => uniqueId());
   const sequence = useRef(0);
   const editingRef = useRef(editing);
   editingRef.current = editing;
