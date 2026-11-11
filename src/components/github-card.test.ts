@@ -40,6 +40,11 @@ test('the shared public MDX registry renders escaped static HTML, copied avatar 
   );
   expect(html).toContain('github-card');
   expect(html).toContain('data-align="center"');
+  expect(html).toContain(
+    '<span class="github-card-owner">coldnew</span><span class="github-card-slash">/</span><strong class="github-card-repo">example</strong>'
+  );
+  expect(html).toContain('github-card-language-color');
+  expect(html).toContain('#dea584');
   expect(html).toContain('1.2K');
   expect(html).toContain('0 forks');
   expect(html).toContain('/stargazers');

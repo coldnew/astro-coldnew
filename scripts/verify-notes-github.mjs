@@ -435,39 +435,40 @@ try {
             document.documentElement.classList.contains('dark') === dark,
           scheme === 'dark'
         );
-        const styles = await page
-          .locator('.external-card')
-          .evaluateAll((nodes) =>
-            nodes.map((node) => {
-              const c = getComputedStyle(node),
-                avatar = getComputedStyle(
-                  node.querySelector('.external-card-avatar')
-                );
-              const identity = getComputedStyle(
-                node.querySelector('.external-card-identity strong')
-              );
-              return {
-                font: c.font,
-                padding: c.padding,
-                border: c.border,
-                radius: c.borderRadius,
-                background: c.backgroundColor,
-                color: c.color,
-                width: c.width,
-                maxWidth: c.maxWidth,
-                avatarWidth: avatar.width,
-                avatarHeight: avatar.height,
-                avatarRadius: avatar.borderRadius,
-                identityFont: identity.font,
-              };
-            })
+        const styles = await page.evaluate(() => {
+          const gh = document.querySelector('.github-card');
+          const tw = document.querySelector('.x-post-card');
+          const ghStyle = getComputedStyle(gh);
+          const twStyle = getComputedStyle(tw);
+          const ghAvatar = getComputedStyle(
+            gh.querySelector('.github-card-avatar')
           );
-        assert.deepEqual(
-          styles[0],
-          styles[1],
-          'GitHub and Twitter share the same actual computed card UI'
-        );
-        assert.equal(styles[0].avatarWidth, '24px');
+          const ghTitle = gh.querySelector('.github-card-title');
+          return {
+            ghMaxWidth: ghStyle.maxWidth,
+            twMaxWidth: twStyle.maxWidth,
+            ghBg: ghStyle.backgroundColor,
+            twBg: twStyle.backgroundColor,
+            ghRadius: ghStyle.borderRadius,
+            ghAvatarRadius: ghAvatar.borderRadius,
+            ghTitleText: ghTitle?.textContent,
+            hasLangColor: Boolean(
+              gh.querySelector('.github-card-language-color')
+            ),
+          };
+        });
+        assert.equal(styles.ghMaxWidth, styles.twMaxWidth);
+        assert.equal(styles.ghRadius, '6px');
+        assert.equal(styles.ghAvatarRadius, '4px');
+        assert.equal(styles.ghTitleText, 'coldnew/other');
+        assert.equal(styles.hasLangColor, true);
+        if (scheme === 'dark') {
+          assert.notEqual(
+            styles.ghBg,
+            styles.twBg,
+            'GitHub dark card uses GitHub Primer dark background (#0d1117), not Twitter dark blue'
+          );
+        }
         assert(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth

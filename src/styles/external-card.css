@@ -14,13 +14,34 @@
 .external-card-body > :last-child { margin-bottom: 0 !important; }
 .external-card .external-card-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 7px 0 0; padding: 0; border: 0; font: 10px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; color: var(--card-muted); }
 .external-card .external-card-header a, .external-card .external-card-footer a { text-decoration: none; }
-.external-card .external-card-footer > a { color: inherit; }
+.external-card .external-card-footer > a { display: inline-flex; align-items: center; gap: 4px; color: inherit; }
+.external-card .external-card-mark > svg { display: block; }
 .external-card[data-align="center"] { margin-inline: auto; }
 .external-card[data-align="right"] { margin-inline-start: auto; margin-inline-end: 0; }
 .external-card[data-width="wide"] { max-width: 640px; }
 .external-card[data-width="full"] { max-width: none; }
 @media (max-width:640px) { .external-card { padding: 10px; margin-block: 10px; font-size: 13px; } }
-.github-card-description { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.github-card-archived { border: 1px solid var(--card-border); border-radius: 10px; padding: 0 5px; font-size: 10px; }
-.external-card .external-card-footer > a { display: inline-flex; align-items: center; gap: 4px; }
-.external-card .external-card-mark > svg { display: block; }
+
+/* GitHub Primer repository card */
+.external-card.github-card { --card-bg: #ffffff; --card-text: #1f2328; --card-border: #d0d7de; --card-muted: #59636e; --card-link: #0969da; --gh-badge-border: #d0d7de; --gh-badge-text: #59636e; --gh-archived-border: #d4a72c66; --gh-archived-text: #9a6700; --gh-archived-bg: #fff8c5; padding: 16px; border-radius: 6px; font: 14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif; }
+.dark .external-card.github-card { --card-bg: #0d1117; --card-text: #f0f6fc; --card-border: #30363d; --card-muted: #8b949e; --card-link: #4493f8; --gh-badge-border: #30363d; --gh-badge-text: #8b949e; --gh-archived-border: #bb800966; --gh-archived-text: #d29922; --gh-archived-bg: #bb800926; }
+.github-card .github-card-header { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.github-card .github-card-repo-icon { flex: 0 0 auto; color: var(--card-muted); }
+.github-card .github-card-avatar-link { flex: 0 0 20px; display: inline-flex; align-items: center; }
+.github-card .github-card-avatar { display: block; width: 20px; height: 20px; max-width: none; margin: 0; border: 0; border-radius: 4px; box-shadow: 0 0 0 1px #1f232826; object-fit: cover; }
+.dark .github-card .github-card-avatar { box-shadow: 0 0 0 1px #f0f6fc1a; }
+.github-card .github-card-title { min-width: 0; color: var(--card-link); font-size: 14px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.github-card .github-card-owner { font-weight: 400; }
+.github-card .github-card-slash { margin: 0 2px; color: var(--card-muted); font-weight: 400; }
+.github-card .github-card-repo { font-weight: 600; }
+.github-card .github-card-badge { flex: 0 0 auto; margin-right: auto; border: 1px solid var(--gh-badge-border); border-radius: 2em; padding: 0 7px; color: var(--gh-badge-text); font-size: 12px; font-weight: 500; line-height: 18px; }
+.github-card .github-card-archived { border-color: var(--gh-archived-border); background: var(--gh-archived-bg); color: var(--gh-archived-text); }
+.github-card .github-card-mark { flex: 0 0 auto; color: var(--card-muted); display: inline-flex; align-items: center; }
+.github-card .github-card-mark:hover { color: var(--card-text); text-decoration: none; }
+.github-card .github-card-description { margin: 8px 0 0; color: var(--card-muted); font-size: 12px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.github-card .github-card-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 12px 0 0; padding: 0; border: 0; color: var(--card-muted); font-size: 12px; line-height: 1.4; }
+.github-card .github-card-footer > :is(a, span) { display: inline-flex; align-items: center; gap: 4px; color: var(--card-muted); text-decoration: none; }
+.github-card .github-card-footer > a:hover { color: var(--card-link); text-decoration: none; }
+.github-card .github-card-language-color { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #1f23281a; flex: 0 0 12px; }
+.dark .github-card .github-card-language-color { border-color: #f0f6fc1a; }
+@media (max-width:640px) { .external-card.github-card { padding: 12px; } }
