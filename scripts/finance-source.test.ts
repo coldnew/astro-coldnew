@@ -299,12 +299,18 @@ it('serializes independent processes without losing source records', async () =>
   );
 });
 
-it('keeps sources in a real Git clone, excludes secrets/caches, and reindexes git restore', async () => {
+it('keeps sources in the workspace own Git repository, excludes secrets/caches, and reindexes git restore', async () => {
   const { execFileSync } = await import('node:child_process');
   const repo = path.join(root, 'repository'),
     workspace = path.join(repo, 'workspace');
   await fs.promises.mkdir(path.join(workspace, 'pages'), { recursive: true });
+  // The code repository ignores the whole workspace; the workspace is its
+  // own repository with its own ignore rules.
   await cp(path.resolve('.gitignore'), path.join(repo, '.gitignore'));
+  await cp(
+    path.resolve('workspace/.gitignore'),
+    path.join(workspace, '.gitignore')
+  );
   const note =
     '---\nid: stable-note-id\nworkspaceId: personal\n---\n\n# Personal note\n\n<FinanceView />\n';
   await writeFile(path.join(workspace, 'pages/personal.mdx'), note);
@@ -339,7 +345,7 @@ it('keeps sources in a real Git clone, excludes secrets/caches, and reindexes gi
   );
   const git = (...args: string[]) =>
     execFileSync('git', args, {
-      cwd: repo,
+      cwd: workspace,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -347,12 +353,26 @@ it('keeps sources in a real Git clone, excludes secrets/caches, and reindexes gi
   git('config', 'user.name', 'Storage test');
   git('config', 'user.email', 'storage@example.invalid');
   git('config', 'commit.gpgsign', 'false');
-  git('add', '.gitignore', 'workspace');
+  execFileSync('git', ['init', '--quiet'], { cwd: repo });
+  expect(
+    execFileSync(
+      'git',
+      [
+        'check-ignore',
+        'workspace/pages/personal.mdx',
+        'workspace/finance/ledger.json',
+      ],
+      { cwd: repo, encoding: 'utf8' }
+    )
+      .trim()
+      .split('\n')
+  ).toHaveLength(2);
+  git('add', '-A');
   const files = git('ls-files').trim().split('\n');
-  expect(files).toContain('workspace/pages/personal.mdx');
-  expect(files).toContain('workspace/workspaces.json');
-  expect(files).toContain('workspace/finance/ledger.json');
-  expect(files).toContain('workspace/finance/manifest.json');
+  expect(files).toContain('pages/personal.mdx');
+  expect(files).toContain('workspaces.json');
+  expect(files).toContain('finance/ledger.json');
+  expect(files).toContain('finance/manifest.json');
   expect(
     files.some((file) => /sqlite|server-settings|backups|\.tmp$/.test(file))
   ).toBe(false);
@@ -366,23 +386,23 @@ it('keeps sources in a real Git clone, excludes secrets/caches, and reindexes gi
     id: randomUUID(),
     name: 'Uncommitted cash',
   });
-  git('restore', 'workspace/finance/ledger.json');
+  git('restore', 'finance/ledger.json');
   expect(original.snapshot('personal', '2026-11').accounts).toHaveLength(1);
   expect(
     await readFile(path.join(workspace, 'finance/ledger.json'), 'utf8')
   ).toBe(before);
   const clone = path.join(root, 'git-clone');
-  git('clone', '--quiet', repo, clone);
-  expect(fs.existsSync(path.join(clone, 'workspace/data'))).toBe(false);
-  const restored = await open(path.join(clone, 'workspace'));
+  git('clone', '--quiet', workspace, clone);
+  expect(fs.existsSync(path.join(clone, 'data'))).toBe(false);
+  const restored = await open(clone);
   const { exportedAt: originalTime, ...expected } =
     original.exportData('personal');
   const { exportedAt: restoredTime, ...actual } =
     restored.exportData('personal');
   expect(actual).toEqual(expected);
-  expect(
-    await readFile(path.join(clone, 'workspace/pages/personal.mdx'), 'utf8')
-  ).toBe(note);
+  expect(await readFile(path.join(clone, 'pages/personal.mdx'), 'utf8')).toBe(
+    note
+  );
 });
 
 it('repairs externally modified cache rows from the source without exporting the cache edits', async () => {

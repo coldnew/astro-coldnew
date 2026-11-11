@@ -39,20 +39,9 @@ pnpm-debug.log*
 # generated MDX from org files
 /cache/
 
-# Workspace sources are Git-versioned; secrets, caches and backups are excluded.
-/workspace/*
-!/workspace/pages/
-!/workspace/finance/
-!/workspace/workspaces.json
-# AI chats are MDX like pages; deleted chats and partial writes stay local.
-!/workspace/chats/
-/workspace/chats/.deleted/
-/workspace/chats/*.tmp
-/workspace/finance/*
-!/workspace/finance/ledger.json
-!/workspace/finance/manifest.json
-# Receipts are finance sources like the ledger that names them.
-!/workspace/finance/receipts/
+# The notes workspace is private content with its own Git repository
+# (workspace/.git); this repository holds source code only.
+/workspace/
 /.generated/
 /dist-notes/
 
