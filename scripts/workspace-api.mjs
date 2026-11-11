@@ -43,6 +43,7 @@ import {
   titleFileName,
   validWorkspaceId,
 } from './note-paths.mjs';
+import { applyNotionImport, planNotionImport } from './notion-importer.mjs';
 import { backlinks, excerpt } from './page-backlinks.mjs';
 import { createPageIndex } from './page-index.mjs';
 import {
@@ -173,6 +174,37 @@ export function createWorkspaceApi({
       req.on('end', () => resolve(body));
       req.on('error', reject);
     });
+  }
+
+  async function parseZipUpload(req) {
+    const contentType = req.headers['content-type'] || '';
+    if (contentType.includes('application/json')) {
+      const payload = JSON.parse(await getRequestBody(req));
+      if (!payload.zipBase64) {
+        throw new ContentError('缺少 zipBase64 欄位', 400);
+      }
+      return {
+        zipBuffer: Buffer.from(payload.zipBase64, 'base64'),
+        options: payload.options || {},
+      };
+    }
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > 100 * 1024 * 1024) {
+        req.destroy();
+        throw new ContentError('ZIP 檔案超過 100 MB 上限', 413);
+      }
+      chunks.push(chunk);
+    }
+    if (size === 0) {
+      throw new ContentError('檔案是空的', 400);
+    }
+    return {
+      zipBuffer: Buffer.concat(chunks),
+      options: {},
+    };
   }
 
   function normalizePostPath(value) {
@@ -913,6 +945,33 @@ export function createWorkspaceApi({
             blueprints.exportWorkspace(payload)
           ),
         });
+        return;
+      }
+      if (
+        (url.pathname === '/api/cms/notion/plan' ||
+          url.pathname === '/api/workspace/notion/plan') &&
+        req.method === 'POST'
+      ) {
+        const { zipBuffer } = await parseZipUpload(req);
+        const plan = await planNotionImport(zipBuffer);
+        sendJson(res, 200, { plan });
+        return;
+      }
+      if (
+        (url.pathname === '/api/cms/notion/apply' ||
+          url.pathname === '/api/workspace/notion/apply') &&
+        req.method === 'POST'
+      ) {
+        const { zipBuffer, options } = await parseZipUpload(req);
+        const queryOptions = Object.fromEntries(url.searchParams);
+        const result = await withSource(() =>
+          applyNotionImport(store, databases, zipBuffer, {
+            targetDirectory: BLOG_DIR,
+            ...options,
+            ...queryOptions,
+          })
+        );
+        sendJson(res, 200, { result });
         return;
       }
       if (url.pathname === '/api/cms/transfer' && req.method === 'POST') {

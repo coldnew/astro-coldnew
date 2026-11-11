@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -16,6 +17,7 @@ import {
   stripNotionId,
   unpackZip,
 } from './notion-importer.mjs';
+import { createWorkspaceApi } from './workspace-api.mjs';
 
 /**
  * Creates a valid in-memory ZIP buffer with Deflate compression for testing.
@@ -335,6 +337,73 @@ describe('applyNotionImport', () => {
       expect(coreRow?.frontmatter.properties?.Status).toBe('Done');
       expect(coreRow?.markdown).toBe('Detailed core build notes.\n');
     } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Notion Importer HTTP API', () => {
+  it('serves POST /api/workspace/notion/plan and /api/workspace/notion/apply', async () => {
+    const tempDir = await mkdtemp(path.join(tmpdir(), 'notion-api-test-'));
+    const pages = path.join(tempDir, 'pages');
+    await mkdir(pages, { recursive: true });
+
+    const api = createWorkspaceApi({
+      root: pages,
+      publicationsRoot: path.join(tempDir, 'publications'),
+    });
+
+    const server = createServer((req, res) => {
+      void api.handle(req, res, () => {
+        res.statusCode = 404;
+        res.end();
+      });
+    });
+
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve)
+    );
+    const address = server.address();
+    if (!address || typeof address === 'string')
+      throw new Error('Missing port');
+    const baseUrl = `http://127.0.0.1:${address.port}`;
+
+    const zipBuf = createZipArchive([
+      {
+        path: 'Guide 3a2c58f0b7df4b9e9b048d08cb504780.md',
+        content: '# User Guide\n\nWelcome.',
+      },
+      {
+        path: 'Roadmap 4f5e6a7b8c9d0e1f2a3b4c5d6e7f8a9b.csv',
+        content: 'Name,Phase\nMVP,Q1\nScale,Q2',
+      },
+    ]);
+
+    try {
+      // 1. Plan endpoint with JSON base64 payload
+      const planRes = await fetch(`${baseUrl}/api/workspace/notion/plan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ zipBase64: zipBuf.toString('base64') }),
+      });
+      expect(planRes.status).toBe(200);
+      const planData = await planRes.json();
+      expect(planData.plan.valid).toBe(true);
+      expect(planData.plan.summary.totalPages).toBe(1);
+      expect(planData.plan.summary.totalDatabases).toBe(1);
+
+      // 2. Apply endpoint
+      const applyRes = await fetch(`${baseUrl}/api/workspace/notion/apply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ zipBase64: zipBuf.toString('base64') }),
+      });
+      expect(applyRes.status).toBe(200);
+      const applyData = await applyRes.json();
+      expect(applyData.result.success).toBe(true);
+      expect(applyData.result.importedDatabasesCount).toBe(1);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
       await rm(tempDir, { recursive: true, force: true });
     }
   });
