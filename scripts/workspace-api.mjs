@@ -33,6 +33,7 @@ import { createGitNoteRestore } from './git-note-restore.mjs';
 import { createGitHubService } from './github-service.mjs';
 import { createInbox } from './inbox.mjs';
 import { createLeetCodeImporter } from './leetcode-importer.mjs';
+import { runCodeAgainstCases } from './leetcode-runner.mjs';
 import { createLeetCodeService } from './leetcode-service.mjs';
 import { createLinkRenameOperations } from './link-rename-operations.mjs';
 import { createNoteHistory } from './note-history.mjs';
@@ -1474,6 +1475,17 @@ export function createWorkspaceApi({
           targetDatabase: detail(result.targetDatabase),
           alreadyExisted: result.alreadyExisted,
         });
+        return;
+      }
+      if (url.pathname === '/api/cms/leetcode/run' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        const runResult = await runCodeAgainstCases({
+          lang: payload.lang || 'javascript',
+          code: payload.code || '',
+          cases: payload.cases || [],
+          timeoutMs: payload.timeoutMs || 2000,
+        });
+        sendJson(res, 200, runResult);
         return;
       }
       if (url.pathname === '/api/cms/inbox' && req.method === 'POST') {

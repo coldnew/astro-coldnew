@@ -1,4 +1,14 @@
-import { Check, Copy, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  Code2,
+  Copy,
+  Play,
+  Plus,
+  RotateCcw,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useId, useState } from 'react';
 import { compareOutputs, type TestCase } from '../lib/leetcode-testcases';
 
@@ -64,6 +74,64 @@ export function TestCaseRunner({
   const [testCases, setTestCases] = useState<TestCase[]>(parsedFromData);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  const [showRunner, setShowRunner] = useState(false);
+  const [runnerLang, setRunnerLang] = useState('javascript');
+  const [runnerCode, setRunnerCode] = useState('');
+  const [running, setRunning] = useState(false);
+  const [runnerError, setRunnerError] = useState('');
+  const [totalTimeMs, setTotalTimeMs] = useState<number | null>(null);
+
+  const handleRunCode = async () => {
+    if (!runnerCode.trim()) {
+      setRunnerError('請先輸入或貼上解題程式碼');
+      return;
+    }
+    setRunning(true);
+    setRunnerError('');
+    setTotalTimeMs(null);
+
+    try {
+      const res = await fetch('/api/workspace/leetcode/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          lang: runnerLang,
+          code: runnerCode,
+          cases: testCases.map((c) => ({
+            id: c.id,
+            input: c.input,
+            expected: c.expected,
+          })),
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || '評測失敗');
+      }
+
+      const data = await res.json();
+      if (Array.isArray(data.results)) {
+        setTestCases((prev) =>
+          prev.map((c) => {
+            const found = data.results.find((r: any) => r.id === c.id);
+            if (found) {
+              return { ...c, actual: found.actual || '' };
+            }
+            return c;
+          })
+        );
+      }
+      if (typeof data.totalTimeMs === 'number') {
+        setTotalTimeMs(data.totalTimeMs);
+      }
+    } catch (err) {
+      setRunnerError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRunning(false);
+    }
+  };
+
   const updateActual = (id: string, actual: string) => {
     setTestCases((prev) =>
       prev.map((c) => (c.id === id ? { ...c, actual } : c))
@@ -90,6 +158,7 @@ export function TestCaseRunner({
 
   const resetAll = () => {
     setTestCases((prev) => prev.map((c) => ({ ...c, actual: '' })));
+    setTotalTimeMs(null);
   };
 
   const copyToClipboard = async (text: string, id: string) => {
@@ -134,6 +203,15 @@ export function TestCaseRunner({
           )}
         </div>
         <div className="cms-testcase-actions">
+          <button
+            type="button"
+            className={`cms-testcase-btn ${showRunner ? 'active' : ''}`}
+            onClick={() => setShowRunner(!showRunner)}
+            title="切換本機程式碼評測執行器"
+          >
+            <Play size={13} aria-hidden="true" />
+            {showRunner ? '收合評測' : '執行測試'}
+          </button>
           {executedCount > 0 && (
             <button
               type="button"
@@ -154,6 +232,67 @@ export function TestCaseRunner({
           </button>
         </div>
       </div>
+
+      {showRunner && (
+        <div
+          className="cms-testcase-runner-panel"
+          data-testid="code-runner-panel"
+        >
+          <div className="cms-testcase-runner-toolbar">
+            <div className="cms-testcase-runner-lang">
+              <Code2 size={14} aria-hidden="true" />
+              <select
+                value={runnerLang}
+                onChange={(e) => setRunnerLang(e.target.value)}
+                disabled={running}
+                aria-label="選擇解題程式語言"
+              >
+                <option value="javascript">JavaScript</option>
+                <option value="typescript">TypeScript</option>
+                <option value="python3">Python 3</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              className="cms-testcase-execute-btn"
+              disabled={running || !runnerCode.trim()}
+              onClick={handleRunCode}
+            >
+              <Play size={13} aria-hidden="true" />
+              {running ? '執行評測中…' : '執行評測'}
+            </button>
+            {totalTimeMs !== null && (
+              <span className="cms-testcase-time-pill">
+                耗時 {totalTimeMs} ms
+              </span>
+            )}
+          </div>
+
+          <textarea
+            className="cms-testcase-code-input"
+            value={runnerCode}
+            onChange={(e) => {
+              setRunnerCode(e.target.value);
+              setRunnerError('');
+            }}
+            placeholder={
+              runnerLang === 'python3'
+                ? '# 請貼上 Python 3 解題程式碼（例如 class Solution 或 def 函式）\nclass Solution:\n    def twoSum(self, nums, target):\n        ...'
+                : '// 請貼上 JavaScript / TypeScript 解題程式碼\nfunction twoSum(nums, target) {\n    // 實作解法\n}'
+            }
+            rows={5}
+            disabled={running}
+            aria-label="解題程式碼輸入框"
+          />
+
+          {runnerError && (
+            <div className="cms-testcase-error-box" role="alert">
+              <AlertCircle size={14} aria-hidden="true" />
+              <span>{runnerError}</span>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="cms-testcase-list">
         {testCases.map((tc) => {

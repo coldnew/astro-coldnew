@@ -54,4 +54,9 @@ describe('TestCaseRunner', () => {
     expect(html).toContain('nums = [3,3], target = 6');
     expect(html).toContain('待比對');
   });
+
+  it('renders code runner trigger button', () => {
+    const html = renderToStaticMarkup(<TestCaseRunner />);
+    expect(html).toContain('執行測試');
+  });
 });
