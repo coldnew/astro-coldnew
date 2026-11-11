@@ -1949,3 +1949,7 @@ AIW01–03、05 完成（2026-11-11，commit bba6cc21 與本次驗收）：`scri
 低優先（AIW05 完成後再評估）：
 
 - [ ] AIW06（低優先）筆記 MCP server，讓本機外部代理（Claude Code、Claude Desktop 等）讀寫筆記。只作為 notes server API 的薄轉接層（`/api/workspace/page` 等），不直接碰檔案，因此沿用相同的路徑隔離、revision 檢查、版本檢查點、MDX 驗證、受保護欄位與 SSE 衝突保護；工具定義與 AIW01／AIW02 共用。預設只聽 127.0.0.1 或 stdio，需要明確啟用與存取權杖，不暴露 AI 金鑰，不能發布或上線。驗收：MCP 工具與內建 AI 工具結果一致的測試，外部代理寫入時開啟中的編輯器行為與 AIW04 相同。
+
+## 右鍵把 GitHub 網址轉成卡片（2026-11-11）
+
+- [x] GHC01 選取 GitHub repository 網址（或在指向 repo 的連結上）按右鍵，選單出現「轉成 GitHub 卡片」。選取的純文字網址走區塊選單，編輯器內的連結走連結選單（兩者共用 `github-convert.ts`）；只有 repository 根網址才出現，個人頁、issue、檔案網址不出現。先以 `/api/workspace/github` 讀取描述、星數、fork、語言與授權再插入；讀取失敗仍建立只有網址的卡片並說明原因，可在卡片上重新讀取。段落只有該網址時整段換成卡片；網址在句子中時保留原句、卡片插在下方，不刪任何文字。可用 ⌘Z 復原。驗收：github-convert 單元測試；新增 `verify:github-convert`，Chromium／Firefox 驗證整段取代、句中插入、連結轉換與讀取失敗提示、行內程式碼的純文字網址、個人頁不顯示選項與復原；既有 verify-notes-github 與右鍵選單 verify-notes-context 雙瀏覽器回歸通過。

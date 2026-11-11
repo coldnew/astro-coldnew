@@ -8,6 +8,7 @@ import {
   CopyPlus,
   CornerDownLeft,
   FileText,
+  FolderGit2,
   Italic,
   Link2,
   Link2Off,
@@ -61,6 +62,11 @@ import {
   selectEditorBlock,
 } from './editor-deletion';
 import {
+  fetchGitHubCard,
+  githubCandidate,
+  insertGitHubCard,
+} from './github-convert';
+import {
   type ColorMarkName,
   clearMarks,
   isMarkActive,
@@ -94,7 +100,12 @@ type LinkPage = { id: string; title: string; detail?: string };
  * rendered link element (`detail.anchor`), optionally removing it instead.
  */
 export const EDIT_LINK_EVENT = 'cms:edit-link';
-export type LinkRequest = { anchor: HTMLAnchorElement; remove?: boolean };
+export type LinkRequest = {
+  anchor: HTMLAnchorElement;
+  remove?: boolean;
+  /** Turn the link to a GitHub repository into a GitHub card. */
+  githubCard?: boolean;
+};
 
 type Menu = {
   x: number;
@@ -248,6 +259,19 @@ export function EditorContextMenu({
     });
     return true;
   };
+  /** Replaces a selected GitHub repository URL with a GitHub card. */
+  const toGitHubCard = async (
+    blockId: string,
+    range: SlateRange | undefined,
+    url: string
+  ) => {
+    const { props, warning } = await fetchGitHubCard(url);
+    if (!editor.getEditorValue()[blockId])
+      throw new Error('段落已變更，請重新選取網址');
+    insertGitHubCard(editor, blockId, range, props);
+    if (warning)
+      setError(`已建立 GitHub 卡片，但未能讀取 repo 資料：${warning}`);
+  };
   const convert = (blockId: string, type: TurnInto) =>
     convertBlock(editor, blockId, type);
   const openRef = useRef(open);
@@ -297,11 +321,38 @@ export function EditorContextMenu({
       link: true,
     });
   };
+  /** A rendered link to a repository becomes a card in its paragraph. */
+  const convertLink = async (anchor: HTMLAnchorElement) => {
+    const url = githubCandidate('', anchor.getAttribute('href') ?? '');
+    const block = anchor.closest<HTMLElement>('[data-yoopta-block-id]');
+    const blockId = block?.dataset.yooptaBlockId;
+    const slate = blockId ? editor.blockEditorsMap[blockId] : undefined;
+    if (!url || !blockId || !slate) throw new Error('找不到這個連結');
+    const range = SlateEditor.range(
+      slate,
+      ReactEditor.findPath(
+        slate as ReactEditor,
+        ReactEditor.toSlateNode(slate as ReactEditor, anchor)
+      )
+    );
+    setError('');
+    await toGitHubCard(blockId, range, url);
+  };
+  const convertLinkRef = useRef(convertLink);
+  convertLinkRef.current = convertLink;
   const openForLinkRef = useRef(openForLink);
   openForLinkRef.current = openForLink;
   useEffect(() => {
     const edit = (event: Event) => {
       const detail = (event as CustomEvent<LinkRequest | undefined>).detail;
+      if (detail?.anchor && detail.githubCard) {
+        convertLinkRef
+          .current(detail.anchor)
+          .catch((reason) =>
+            setError(reason instanceof Error ? reason.message : String(reason))
+          );
+        return;
+      }
       if (detail?.anchor)
         try {
           openForLinkRef.current(detail.anchor, Boolean(detail.remove));
@@ -687,6 +738,29 @@ export function EditorContextMenu({
                   </>
                 )}
                 <div className="cms-context-label">區塊操作</div>
+                {githubCandidate(menu.selectedText, linkInput) && (
+                  <button
+                    role="menuitem"
+                    type="button"
+                    onClick={() => {
+                      const url = githubCandidate(menu.selectedText, linkInput);
+                      if (!url) return;
+                      close(false);
+                      setError('');
+                      toGitHubCard(menu.blockId, menu.range, url).catch(
+                        (reason) =>
+                          setError(
+                            reason instanceof Error
+                              ? reason.message
+                              : String(reason)
+                          )
+                      );
+                    }}
+                  >
+                    <FolderGit2 size={16} />
+                    轉成 GitHub 卡片
+                  </button>
+                )}
                 {menu.selectedText && (
                   <button
                     role="menuitem"

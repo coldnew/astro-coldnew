@@ -3,6 +3,7 @@ import {
   CopyPlus,
   ExternalLink,
   FilePlus,
+  FolderGit2,
   Home,
   Link2,
   Link2Off,
@@ -15,6 +16,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { copyText } from './browser-utils';
 import { EDIT_LINK_EVENT, type LinkRequest } from './EditorContextMenu';
+import { githubCandidate } from './github-convert';
 import { type SourceEditorHandle, sourceEditorFor } from './source-editor';
 
 type TextControl = HTMLInputElement | HTMLTextAreaElement | SourceEditorHandle;
@@ -466,6 +468,27 @@ export function WorkspaceContextMenu({
                       <Link2Off size={16} />
                       移除連結
                     </button>
+                    {githubCandidate('', menu.href ?? '') && (
+                      <button
+                        role="menuitem"
+                        type="button"
+                        onClick={() => {
+                          const anchor = menu.editorLink;
+                          close();
+                          window.dispatchEvent(
+                            new CustomEvent<LinkRequest>(EDIT_LINK_EVENT, {
+                              detail: {
+                                anchor: anchor as HTMLAnchorElement,
+                                githubCard: true,
+                              },
+                            })
+                          );
+                        }}
+                      >
+                        <FolderGit2 size={16} />
+                        轉成 GitHub 卡片
+                      </button>
+                    )}
                   </>
                 )}
                 {/^(https?:)/.test(menu.href) && (
