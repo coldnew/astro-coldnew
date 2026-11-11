@@ -321,3 +321,39 @@ test('upstream failures are classified and the last result follows the settings 
   expect(changed.check).toBeNull();
   expect(settings.revision).not.toBe(changed.revision);
 });
+
+test('a reasoning model that needs room before answering passes the connection test', async () => {
+  // Like gpt-oss: hidden reasoning first; a small budget ends with no text.
+  const budgets: number[] = [];
+  const { ai } = await fixture(async (_url: unknown, init: RequestInit) => {
+    const budget = JSON.parse(String(init.body)).max_completion_tokens;
+    budgets.push(budget);
+    return new Response(
+      JSON.stringify({
+        choices: [
+          budget < 100
+            ? { message: { content: '' }, finish_reason: 'length' }
+            : { message: { content: 'OK' }, finish_reason: 'stop' },
+        ],
+      })
+    );
+  });
+  await expect(ai.generate({}, undefined, true)).resolves.toMatchObject({
+    text: 'OK',
+  });
+  expect(budgets[0]).toBeGreaterThanOrEqual(1024);
+});
+
+test('an empty reply cut off by the length limit says so instead of blaming text support', async () => {
+  const { ai } = await fixture(
+    async () =>
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: '' }, finish_reason: 'length' }],
+        })
+      )
+  );
+  await expect(
+    ai.generate({ instruction: '摘要', context: '筆記' })
+  ).rejects.toMatchObject({ code: 'response_too_long' });
+});

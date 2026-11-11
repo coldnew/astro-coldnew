@@ -220,7 +220,9 @@ export function createAiService(
     const data = await callProvider(
       settings,
       {
-        max_completion_tokens: test ? 32 : 4096,
+        // Reasoning models spend hidden tokens before any text; a tiny test
+        // budget made working connections look broken.
+        max_completion_tokens: test ? 1024 : 4096,
         messages: [
           { role: 'system', content: settings.systemPrompt },
           ...(messages.length
@@ -249,6 +251,15 @@ export function createAiService(
   function replyText(data, record) {
     const result = data.choices?.[0]?.message?.content;
     try {
+      if (
+        (typeof result !== 'string' || !result.trim()) &&
+        data.choices?.[0]?.finish_reason === 'length'
+      )
+        throw aiError(
+          'AI 在產生文字前用完回覆長度（推理模型常見），請縮小要求或改用回覆較快的模型',
+          502,
+          'response_too_long'
+        );
       if (typeof result !== 'string' || !result.trim())
         throw aiError(
           'AI 未回傳文字，請確認模型支援文字回覆',
