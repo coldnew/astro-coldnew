@@ -11,6 +11,7 @@ import {
 import { useContext, useEffect, useRef, useState } from 'react';
 import { deleteEditorImage } from './editor-deletion';
 import {
+  ImageBlockFilesContext,
   ImageUploadContext,
   noteImageUrl,
   PagePathContext,
@@ -29,6 +30,7 @@ export function ImageBlock({
   const props = element.props ?? {};
   const pagePath = useContext(PagePathContext);
   const upload = useContext(ImageUploadContext);
+  const uploadMany = useContext(ImageBlockFilesContext);
   const src = noteImageUrl(String(props.src || ''), pagePath);
   const block = useRef<HTMLDivElement>(null);
   const figure = useRef<HTMLElement>(null);
@@ -38,6 +40,12 @@ export function ImageBlock({
   const options = useRef<HTMLDivElement>(null);
   const menuId = `image-options-${blockId}-${element.id}`;
   const advanced = !pagePath.endsWith('.md');
+  // An empty standalone image (from /image) may take several files at once.
+  const many =
+    Boolean(uploadMany) &&
+    advanced &&
+    !props.src &&
+    editor.getEditorValue()[blockId]?.type === 'Image';
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -242,7 +250,7 @@ export function ImageBlock({
                   disabled={busy}
                   onClick={() => fileInput.current?.click()}
                 >
-                  {busy ? '上傳中…' : '上傳圖片'}
+                  {busy ? '上傳中…' : many ? '上傳圖片（可多選）' : '上傳圖片'}
                 </button>
                 {props.src && (
                   <button
@@ -355,10 +363,12 @@ export function ImageBlock({
             type="file"
             accept="image/*"
             aria-label="替換圖片檔案"
+            multiple={many}
             onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void replace(file);
+              const files = [...(event.target.files ?? [])];
               event.currentTarget.value = '';
+              if (many && files.length > 1) uploadMany?.(blockId, files);
+              else if (files[0]) void replace(files[0]);
             }}
           />
           {error && (

@@ -219,11 +219,50 @@ try {
     assert(markdown.indexOf('slash-1') < markdown.indexOf('photo-1'));
     assert(markdown.indexOf('開頭') < markdown.indexOf('slash-1'));
 
+    // 「/圖片」 gives an empty image; choosing several files there makes it
+    // a carousel instead.
+    await page.evaluate(() => {
+      const node = [...document.querySelectorAll('[data-slate-string]')].find(
+        (item) => item.textContent === '開頭'
+      )?.firstChild;
+      if (node) window.getSelection()?.setBaseAndExtent(node, 2, node, 2);
+    });
+    await delay(200);
+    await page.keyboard.press('Enter');
+    await delay(200);
+    await page.keyboard.type('/圖片', { delay: 40 });
+    await page
+      .locator('.cms-slash-menu')
+      .filter({ hasText: '上傳或顯示圖片' })
+      .waitFor();
+    await page.keyboard.press('Enter');
+    const pick = page.getByRole('button', { name: '上傳圖片（可多選）' });
+    const [many] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      pick.click(),
+    ]);
+    assert(many.isMultiple());
+    await many.setFiles(
+      pngs.map((buffer, index) => ({
+        name: `block-${index + 1}.png`,
+        mimeType: 'image/png',
+        buffer,
+      }))
+    );
+    await block.filter({ hasText: '輪播・3 張圖片' }).waitFor();
+    await pick.waitFor({ state: 'detached' });
+    markdown = await disk(
+      (text) => (text.match(/<ImageCarousel>/g) ?? []).length === 3
+    );
+    assert(markdown.indexOf('開頭') < markdown.indexOf('block-1'));
+    assert(markdown.indexOf('block-3') < markdown.indexOf('slash-1'));
+    assert(!/!\[[^\]]*\]\(\)/.test(markdown), 'no empty image is left');
+
     assert.deepEqual(errors, []);
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: several uploaded images become one carousel; preview arrows, dots, keys and 390px work; one image can be removed; 「/輪播」 inserts one from the picker.`
+      `${name}: several uploaded images become one carousel; preview arrows, dots, keys and 390px work; one image can be removed; 「/輪播」 inserts one from the picker; several files in a /圖片 block become a carousel.`
     );
   }
 } finally {

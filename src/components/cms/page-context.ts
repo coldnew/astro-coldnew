@@ -5,6 +5,11 @@ export const ImageUploadContext = createContext<
   ((file: File) => Promise<{ url: string; fileName: string }>) | null
 >(null);
 
+/** Fills an empty image block with several images, which become a carousel. */
+export const ImageBlockFilesContext = createContext<
+  ((blockId: string, files: File[]) => void) | null
+>(null);
+
 /** Resolve preview URLs without changing the saved MDX or attachment paths. */
 export type UploadedFile = {
   url: string;

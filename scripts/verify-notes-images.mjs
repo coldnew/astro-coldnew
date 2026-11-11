@@ -276,8 +276,10 @@ try {
     .filter({ hasText: '新增圖片' });
   await placeholder.waitFor();
   const newChooser = page.waitForEvent('filechooser');
+  // An empty image takes several files (they become a carousel); one is
+  // still a plain image.
   await placeholder
-    .getByRole('button', { name: '上傳圖片', exact: true })
+    .getByRole('button', { name: '上傳圖片（可多選）', exact: true })
     .click();
   await (await newChooser).setFiles({
     name: 'slash.svg',
