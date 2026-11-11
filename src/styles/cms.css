@@ -2780,3 +2780,10 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 .notes-settings-content .notes-model-picker li button[aria-pressed=true] { background: var(--cms-c-ebebe8); font-weight: 600; }
 .notes-model-picker li button span { overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
 .notes-model-picker li button small { flex: none; }
+
+.cms-diagram { position: relative; }
+.cms-diagram > .cms-bookmark-refresh { position: absolute; top: 8px; right: 8px; }
+.cms-diagram-form { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--cms-c-deddd9); border-radius: 8px; }
+.cms-diagram-form label { display: grid; gap: 4px; font-size: 13px; }
+.cms-diagram-form input { width: 100%; box-sizing: border-box; border: 1px solid var(--cms-c-deddd9); border-radius: 5px; padding: 7px 9px; background: var(--cms-bg); color: inherit; font: inherit; }
+.cms-diagram-form button { justify-self: start; }

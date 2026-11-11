@@ -1,3 +1,5 @@
+import { openFrameViewer } from './frame-viewer';
+
 // Click-to-zoom for article images, shared by the published blog and the
 // private preview so both behave the same. Mirrors the editor's viewer.
 
@@ -67,6 +69,28 @@ export function initImageZoom() {
   if ((window as { __imageZoom?: boolean }).__imageZoom) return;
   (window as { __imageZoom?: boolean }).__imageZoom = true;
   document.addEventListener('click', (event) => {
+    // Interactive diagrams open in the overlay; modifier clicks keep the
+    // browser's own new-tab behavior.
+    const diagram =
+      event.target instanceof Element
+        ? event.target.closest<HTMLAnchorElement>('a[data-diagram]')
+        : null;
+    if (
+      diagram &&
+      event.button === 0 &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey &&
+      openFrameViewer(
+        diagram.href,
+        diagram.querySelector('img')?.alt ?? '',
+        diagram
+      )
+    ) {
+      event.preventDefault();
+      return;
+    }
     const image = zoomable(event.target);
     if (!image) return;
     event.preventDefault();

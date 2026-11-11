@@ -390,6 +390,30 @@ test('published X cards carry their copied photos, video and poster', async () =
   expect(published).toMatch(/poster="\/blog\/_assets\/[a-f0-9]{64}\.webp"/);
 });
 
+test('published diagrams carry their interactive page and both preview images', async () => {
+  const { notesRoot, publications, notes } = await setup();
+  await mkdir(path.join(notesRoot, '圖'));
+  await writeFile(path.join(notesRoot, '圖', 'flow.html'), '<p>flow</p>');
+  await writeFile(path.join(notesRoot, '圖', 'light.png'), 'light');
+  await writeFile(path.join(notesRoot, '圖', 'dark.png'), 'dark');
+  const note = await notes.save({
+    path: 'diagram.mdx',
+    frontmatter: { title: 'Diagram' },
+    markdown:
+      '<Diagram src="圖/flow.html" image="圖/light.png" darkImage="圖/dark.png" alt="flow" />\n',
+  });
+  await publications.publish(note);
+  const [entry] = await publications.active();
+  expect(entry.data.assets.map((asset: any) => asset.path).sort()).toEqual([
+    '圖/dark.png',
+    '圖/flow.html',
+    '圖/light.png',
+  ]);
+  const published = rewritePublishedAssets(entry.data).markdown;
+  expect(published).toMatch(/src="\/blog\/_assets\/[a-f0-9]{64}\.html"/);
+  expect(published).toMatch(/image="\/blog\/_assets\/[a-f0-9]{64}\.png"/);
+  expect(published).toMatch(/darkImage="\/blog\/_assets\/[a-f0-9]{64}\.png"/);
+});
 test('nested export slugs lowercase every path segment consistently with Astro', () => {
   expect(blogSlug('如何升級/降級-HTC-One-X-的-HBOOT.mdx')).toBe(
     '如何升級/降級-htc-one-x-的-hboot'

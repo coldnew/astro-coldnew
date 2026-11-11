@@ -27,6 +27,8 @@ export const MIME_TYPES = {
   '.txt': 'text/plain; charset=utf-8',
   '.csv': 'text/csv; charset=utf-8',
   '.json': 'application/json',
+  // Interactive pages (e.g. diagrams); always served sandboxed, see below.
+  '.html': 'text/html; charset=utf-8',
 };
 
 const OTHER =
@@ -50,6 +52,15 @@ export function attachmentKind(extension) {
 
 /** Shown in the browser (images, media, PDF); everything else downloads. */
 export const INLINE = (extension) =>
-  /^(?:image|video|audio)\/|^application\/pdf$/.test(
+  /^(?:image|video|audio)\/|^application\/pdf$|^text\/html/.test(
     MIME_TYPES[extension.toLowerCase()] ?? ''
   );
+
+/**
+ * HTML attachments run their scripts with an opaque origin, never as the
+ * notes app or the blog: they cannot call the app's API with its origin or
+ * read the page around them. Matches the overlay iframe's sandbox.
+ */
+export const HTML_SANDBOX_CSP =
+  'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox';
+export const sandboxed = (extension) => extension.toLowerCase() === '.html';

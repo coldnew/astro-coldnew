@@ -14,6 +14,7 @@ import {
 import { Column, Columns } from './components/Columns';
 import { DatabaseSnapshot } from './components/DatabaseSnapshot';
 import { DateMention } from './components/DateMention';
+import { Diagram } from './components/Diagram';
 import { Embed } from './components/Embed';
 import { FinanceBudget } from './components/FinanceBudget';
 import { FinanceView } from './components/FinanceView';
@@ -120,6 +121,7 @@ const defaultMdxComponents: MDXComponents = {
   DocsCategory,
   Installation,
   NoteImage,
+  Diagram,
   ImageGrid,
   ImageGridItem,
   Callout,

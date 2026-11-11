@@ -13,6 +13,17 @@ const manifest = JSON.parse(
 const preview = manifest['notes/preview.ts'];
 if (!preview)
   throw new Error('Run npm run notes:build before starting the notes server');
+// CSS of the entry and of every chunk it imports: Vite moves styles shared
+// with the editor (e.g. diagrams) into a shared chunk.
+const previewCss: string[] = [];
+const collectCss = (key: string, seen = new Set<string>()) => {
+  if (seen.has(key) || !manifest[key]) return;
+  seen.add(key);
+  for (const file of manifest[key].css ?? [])
+    if (!previewCss.includes(file)) previewCss.push(file);
+  for (const child of manifest[key].imports ?? []) collectCss(child, seen);
+};
+collectCss('notes/preview.ts');
 const api = createWorkspaceApi({
   root: pagesDir(),
   publicationsRoot: publicationDir(),
@@ -21,7 +32,7 @@ const api = createWorkspaceApi({
   htmlProvider: () => readFile(path.join(root, 'notes/index.html'), 'utf8'),
   renderPreview: (page: any, context: any) =>
     renderWorkspacePreview(page, context, {
-      css: (preview.css || []).map((file: string) => `/${file}`),
+      css: previewCss.map((file) => `/${file}`),
       script: `/${preview.file}`,
     }),
 });

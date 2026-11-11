@@ -23,6 +23,7 @@ const ASSET = /^\/blog\/_assets\/([a-f0-9]{64}\.[a-z0-9]{1,8})$/;
 const TYPES = {
   '.avif': 'image/avif',
   '.gif': 'image/gif',
+  '.html': 'text/html; charset=utf-8',
   '.jpeg': 'image/jpeg',
   '.jpg': 'image/jpeg',
   '.mp4': 'video/mp4',
@@ -53,6 +54,11 @@ export async function servePublishedAssets(req, res, next) {
   res.setHeader('Content-Length', info.size);
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (path.extname(name) === '.html')
+    res.setHeader(
+      'Content-Security-Policy',
+      'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox'
+    );
   if (req.method === 'HEAD') return res.end();
   createReadStream(file).on('error', next).pipe(res);
 }

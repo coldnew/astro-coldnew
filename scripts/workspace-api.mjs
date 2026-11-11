@@ -13,8 +13,10 @@ import { generatePageSummary } from './ai-summary.mjs';
 import {
   ATTACHMENT_EXTENSIONS,
   attachmentKind,
+  HTML_SANDBOX_CSP,
   INLINE,
   MIME_TYPES,
+  sandboxed,
 } from './attachment-types.mjs';
 import { writeAttachment } from './attachment-write.mjs';
 import { createBlogDeployer } from './blog-deploy.mjs';
@@ -1057,6 +1059,8 @@ export function createWorkspaceApi({
           MIME_TYPES[extension] || 'application/octet-stream'
         );
         res.setHeader('X-Content-Type-Options', 'nosniff');
+        if (sandboxed(extension))
+          res.setHeader('Content-Security-Policy', HTML_SANDBOX_CSP);
         if (!INLINE(extension))
           res.setHeader('Content-Disposition', 'attachment');
         res.setHeader('Accept-Ranges', 'bytes');
@@ -1142,6 +1146,8 @@ export function createWorkspaceApi({
           MIME_TYPES[extension] || 'application/octet-stream'
         );
         res.setHeader('X-Content-Type-Options', 'nosniff');
+        if (sandboxed(extension))
+          res.setHeader('Content-Security-Policy', HTML_SANDBOX_CSP);
         // Documents, archives and code download instead of opening here.
         if (!INLINE(extension))
           res.setHeader(

@@ -1,0 +1,105 @@
+/* Interactive diagrams (src/components/Diagram.tsx): a picture that opens
+   the interactive version in an overlay (src/scripts/frame-viewer.ts). */
+.note-diagram {
+  margin: 1.5em 0;
+}
+.note-diagram > a {
+  position: relative;
+  display: block;
+  cursor: zoom-in;
+  text-decoration: none;
+}
+.note-diagram img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  margin: 0;
+}
+.note-diagram .note-diagram-dark,
+.dark .note-diagram .note-diagram-light {
+  display: none;
+}
+.dark .note-diagram .note-diagram-dark {
+  display: block;
+}
+.note-diagram-hint {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgb(22 22 21 / 0.72);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.note-diagram > a:hover .note-diagram-hint,
+.note-diagram > a:focus-visible .note-diagram-hint {
+  opacity: 1;
+}
+.note-diagram figcaption {
+  margin-top: 8px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--color-fd-muted-foreground);
+}
+.article-frame-viewer {
+  margin: auto;
+  width: 96vw;
+  height: 92dvh;
+  max-width: 96vw;
+  max-height: 92dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--color-fd-background, #fff);
+}
+.article-frame-viewer::backdrop {
+  background: rgb(22 22 21 / 0.87);
+}
+.article-frame-viewer[open] {
+  display: flex;
+  flex-direction: column;
+}
+.article-frame-viewer-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 6px 14px;
+  border-bottom: 1px solid var(--color-fd-border, #e5e5e5);
+  font-size: 13px;
+  color: var(--color-fd-foreground, #111);
+}
+.article-frame-viewer-bar span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.article-frame-viewer-bar a {
+  flex: none;
+  color: var(--color-fd-primary, #2563eb);
+}
+.article-frame-viewer-bar button {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.article-frame-viewer iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: #fff;
+}

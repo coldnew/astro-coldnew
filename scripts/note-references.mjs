@@ -111,6 +111,7 @@ export function noteReferences(
           'avatar',
           'video',
           'image',
+          'darkImage',
           'photos',
         ].includes(attribute.name) &&
         typeof attribute.value === 'string' &&

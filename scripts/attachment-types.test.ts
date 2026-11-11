@@ -3,7 +3,9 @@ import { formatBytes, safeSrc } from '../src/components/Attachments';
 import {
   ATTACHMENT_EXTENSIONS,
   attachmentKind,
+  HTML_SANDBOX_CSP,
   INLINE,
+  sandboxed,
 } from './attachment-types.mjs';
 
 test('attachment kinds, inline types and what is never an attachment', () => {
@@ -14,8 +16,15 @@ test('attachment kinds, inline types and what is never an attachment', () => {
   expect(attachmentKind('.zip')).toBe('file');
   expect(INLINE('.pdf')).toBe(true);
   expect(INLINE('.docx')).toBe(false);
-  expect(INLINE('.html')).toBe(false);
-  for (const note of ['.md', '.mdx', '.html', '.exe', ''])
+  // HTML pages (interactive diagrams) are attachments shown inline, and are
+  // always served sandboxed: scripts run, but never with the app's origin.
+  expect(ATTACHMENT_EXTENSIONS.has('.html')).toBe(true);
+  expect(INLINE('.html')).toBe(true);
+  expect(sandboxed('.HTML')).toBe(true);
+  expect(sandboxed('.png')).toBe(false);
+  expect(HTML_SANDBOX_CSP).toMatch(/^sandbox /);
+  expect(HTML_SANDBOX_CSP).not.toContain('allow-same-origin');
+  for (const note of ['.md', '.mdx', '.htm', '.exe', ''])
     expect(ATTACHMENT_EXTENSIONS.has(note)).toBe(false);
 });
 

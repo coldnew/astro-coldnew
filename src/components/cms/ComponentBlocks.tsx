@@ -13,6 +13,7 @@ import {
   FileText,
   ListTree,
   Music,
+  Network,
   Paperclip,
   Pencil,
   PiggyBank,
@@ -25,7 +26,9 @@ import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { CURRENCIES } from '../../../scripts/finance-currencies.mjs';
 import { EMBED_PROVIDERS, embedFor } from '../../lib/embed-providers';
 import { type GitHubCardData, githubRepository } from '../../lib/github-card';
+import { openFrameViewer } from '../../scripts/frame-viewer';
 import { AudioPlayer, FileCard, fileName, PdfEmbed } from '../Attachments';
+import { Diagram } from '../Diagram';
 import { Embed } from '../Embed';
 import { type BudgetReport, FinanceBudget } from '../FinanceBudget';
 import { type FinanceReport, NetWorthChart } from '../FinanceCharts';
@@ -821,11 +824,102 @@ function EmbedBlock({ props, update }: Parameters<Renderer>[0]) {
   );
 }
 
+const DIAGRAM_FIELDS = [
+  ['src', '互動版 HTML（相對於本頁）'],
+  ['image', '預覽圖（淺色）'],
+  ['darkImage', '預覽圖（深色，選填）'],
+  ['alt', '替代文字'],
+  ['caption', '圖說（選填）'],
+] as const;
+function DiagramBlock({ props, update }: Parameters<Renderer>[0]) {
+  const pagePath = useContext(PagePathContext);
+  const value = (key: string) => String(props[key] ?? '');
+  const [editing, setEditing] = useState(!value('src') || !value('image'));
+  const [draft, setDraft] = useState(() =>
+    Object.fromEntries(DIAGRAM_FIELDS.map(([key]) => [key, value(key)]))
+  );
+  const resolve = (reference: string) =>
+    reference ? (noteImageUrl(reference, pagePath) ?? reference) : '';
+  if (editing)
+    return (
+      <form
+        className="cms-diagram-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!draft.src.trim() || !draft.image.trim()) return;
+          update(
+            Object.fromEntries(
+              Object.entries(draft).map(([key, text]) => [key, text.trim()])
+            )
+          );
+          setEditing(false);
+        }}
+      >
+        <Network size={16} aria-hidden="true" />
+        {DIAGRAM_FIELDS.map(([key, label]) => (
+          <label key={key}>
+            <span>{label}</span>
+            <input
+              aria-label={label}
+              value={draft[key]}
+              required={key === 'src' || key === 'image'}
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  [key]: event.target.value,
+                }))
+              }
+            />
+          </label>
+        ))}
+        <button type="submit">完成</button>
+      </form>
+    );
+  const href = resolve(value('src'));
+  return (
+    <div
+      className="cms-diagram"
+      onClickCapture={(event) => {
+        const link = (event.target as Element).closest('a[data-diagram]');
+        if (!link || event.metaKey || event.ctrlKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        openFrameViewer(href, value('alt'), link as HTMLElement);
+      }}
+    >
+      <Diagram
+        src={href}
+        image={resolve(value('image'))}
+        darkImage={resolve(value('darkImage')) || undefined}
+        alt={value('alt')}
+        caption={value('caption') || undefined}
+      />
+      <button
+        type="button"
+        className="cms-bookmark-refresh"
+        aria-label="編輯互動圖"
+        onClick={() => {
+          setDraft(
+            Object.fromEntries(DIAGRAM_FIELDS.map(([key]) => [key, value(key)]))
+          );
+          setEditing(true);
+        }}
+      >
+        <Pencil size={14} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 /** Editor renderers and icons for registry components. */
 const EDITORS: Record<string, { render: Renderer; icon: ReactNode }> = {
   GitHubCard: {
     render: GitHubBlock,
     icon: <BookMarked size={18} aria-hidden="true" />,
+  },
+  Diagram: {
+    render: DiagramBlock,
+    icon: <Network size={18} aria-hidden="true" />,
   },
   Embed: {
     render: EmbedBlock,

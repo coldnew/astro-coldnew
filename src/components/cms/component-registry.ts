@@ -174,6 +174,36 @@ export const COMPONENTS: ComponentSpec[] = [
     snippet: '<FinanceBudget />',
   },
   {
+    name: 'Diagram',
+    block: 'KnowledgeDiagram',
+    element: 'knowledge-diagram',
+    props: {
+      // Relative to the page, like images: the interactive HTML version.
+      src: { type: 'url', required: true },
+      // Preview pictures; darkImage shows in dark mode when present.
+      image: { type: 'url', required: true },
+      darkImage: { type: 'url' },
+      alt: { type: 'string' },
+      caption: { type: 'string' },
+    },
+    slash: {
+      title: '互動圖',
+      description: '流程圖等互動頁面的預覽圖，點擊在頁面內開啟',
+      keywords: [
+        'diagram',
+        'figure',
+        'interactive',
+        'html',
+        '互動',
+        '流程圖',
+        '圖表',
+      ],
+    },
+    snippet: '<Diagram src="" image="" alt="" />',
+    assets: (props) =>
+      [props.src, props.image, props.darkImage].filter(Boolean).map(String),
+  },
+  {
     name: 'Embed',
     block: 'KnowledgeEmbed',
     element: 'knowledge-embed',

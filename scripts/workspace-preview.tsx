@@ -67,9 +67,15 @@ export async function renderWorkspacePreview(
       visit(tree, ['mdxJsxFlowElement', 'mdxJsxTextElement'], (node: any) => {
         for (const attribute of node.attributes)
           if (
-            ['src', 'href', 'poster', 'avatar', 'image', 'video'].includes(
-              attribute.name
-            ) &&
+            [
+              'src',
+              'href',
+              'poster',
+              'avatar',
+              'image',
+              'video',
+              'darkImage',
+            ].includes(attribute.name) &&
             typeof attribute.value === 'string'
           )
             attribute.value =
