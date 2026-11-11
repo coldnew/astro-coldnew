@@ -1866,7 +1866,7 @@ Chromium／Firefox 的 live-source／改名／載入中輸入保留（含 Indexe
 執行順序為 MB04 基線 → MB01 → MB03 → MB02 → MB04 完整驗收。另一位 agent 已完成 QA02、預覽／圖片放大、發布上線與提交、AI 模型選擇與圖表 overlay，接手時先核對 Git log，避免重做。
 
 - [x] MB04a 新增同時執行 Chromium／Firefox 的隔離測試與 `verify:multi-browser` 指令。先驗證既有落盤同步、標題、同段衝突、改名跟隨，保留未存內容。
-- [ ] MB01a 記憶體 presence session、heartbeat、到期清除與 SSE。只傳送 pageId／sessionId／狀態，測試時間與清理。
+- [x] MB01a 記憶體 presence session、heartbeat、到期清除與 SSE。只傳送 pageId／sessionId／狀態，測試時間與清理。
 - [ ] MB01b 編輯器顯示其他視窗檢視／編輯提示，切頁及關閉時清理，雙瀏覽器驗收。
 - [ ] MB03a 遠端重讀保留游標／焦點／捲動，讀取中輸入仍受保護。
 - [ ] MB02a 保守三方合併判定與純函式測試，覆蓋未知 MDX／frontmatter／重疊變更。
@@ -1875,9 +1875,13 @@ Chromium／Firefox 的 live-source／改名／載入中輸入保留（含 Indexe
 
 續作時先執行 `rtk git status --short`、`rtk git log -8 --oneline` 並讀本節。每步完成後更新此處與獨立 commit。測試只用暫存工作區，禁止觸發真人發布；使用 Node 24。若有執行中的驗證，記錄 session／log 路徑並先輪詢原 handle，避免重複執行。
 
-目前下一步為 MB01a。MB04a 已以兩個同時連線的獨立 Chromium／Firefox 驗證標題／正文 SSE 同步、同段衝突保留兩端內容、依穩定 ID 跟隨改名，尚未開始 presence 或自動合併。
+目前下一步為 MB01b。MB04a 已以兩個同時連線的獨立 Chromium／Firefox 驗證標題／正文 SSE 同步、同段衝突保留兩端內容、依穩定 ID 跟隨改名，尚未開始 presence 或自動合併。
 
 基線命令為 `rtk npm run verify:multi-browser`（需已建置 dist-notes）。測試的暫存工作區使用 workspace-title 版面，修改標題後以 ID 取得新路徑。衝突案例使用 Playwright clock 暫停 Firefox 的 debounce timer，讓 Chromium 儲存時 Firefox 確實保持未存修改，避免誤測成失敗儲存的待確認狀態。最後一次命令 exit 0，log 在 `/tmp/blog-multi-browser-baseline.log`，沒有待輪詢程序。
+
+MB01a 已完成 `scripts/workspace-presence.mjs` 與 API。POST `/api/workspace/presence` 接受 `{sessionId(UUID), pageId, state(viewing|editing), sequence}`，GET `/api/workspace/presence/events?pageId=...` 立即發送 `presence` SSE 快照。heartbeat 建議每 15 秒一次，45 秒未更新到期，每 5 秒清除；最多 200 sessions／訂閱。僅記憶體保存，API 實例關閉即清除，已刪除／未知筆記拒絕。sequence 增加可阻止遲到的切頁／狀態更新，重複 heartbeat 不重送未變更快照。未接編輯器 UI。
+
+下一步 MB01b：以每分頁 session ID 接入 heartbeat／SSE，依 dirty 狀態顯示其他視窗正在檢視或編輯；切頁更新 sequence，斷線提示與生命週期清理；擴充 `verify:multi-browser`。MB01／MB04 父任務仍未結案。驗證命令 `rtk npm run test:run -- scripts/workspace-presence.test.ts scripts/workspace-watcher.test.ts scripts/workspace-transition.test.ts`，另已重跑最新 HTTP presence 測試。
 
 - [ ] MB01 同頁在線與編輯狀態提示（Presence）。驗收：透過輕量工作區 session heartbeat／SSE 廣播目前開啟同一 `pageId` 的其他視窗／瀏覽器狀態（唯讀檢視中／正在輸入未存修改）；不傳送未儲存正文或建立第二套資料庫，斷線逾時自動清除，避免兩個瀏覽器在不知情下同時改寫同一篇。
 - [ ] MB02 非重疊變更的安全三方自動合併（Auto-rebase）。驗收：當遠端新 `revision` 抵達而本機有未存修改時，若具備完整 `baseSnapshot` 且 `base／local／remote` 屬於不重疊的段落或獨立 frontmatter 欄位，且未知 MDX／受保護欄位未衝突，支援安全的自動三方合併並更新 `baseSnapshot`／`revision`；只要同一區段重疊、語法無法解析或基準不完整，立即退回既有明確衝突檢視，絕不猜測或靜默丟字。

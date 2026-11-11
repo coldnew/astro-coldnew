@@ -56,6 +56,7 @@ import { createTwitterService } from './twitter-service.mjs';
 import { findTitleMentions, linkMention } from './unlinked-mentions.mjs';
 import { createWorkspaceGit } from './workspace-git.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
+import { createWorkspacePresence } from './workspace-presence.mjs';
 import { createWorkspaceRegistry } from './workspace-registry.mjs';
 import { withWorkspaceSource } from './workspace-transition.mjs';
 import { createWorkspaceWatcher } from './workspace-watcher.mjs';
@@ -292,7 +293,9 @@ export function createWorkspaceApi({
   });
   // Derived from MDX on demand; only pages whose revision changed are parsed.
   const pageIndex = createPageIndex({ list: () => store.list() });
+  const presence = createWorkspacePresence();
   const closeEvents = () => {
+    presence.close();
     for (const stream of streams) stream.end();
     streams.clear();
     watcher.close();
@@ -1211,6 +1214,46 @@ export function createWorkspaceApi({
         return;
       }
 
+      if (url.pathname === '/api/cms/presence' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        const pages = await store.list();
+        if (
+          !pages.some((page) => page.id === payload?.pageId && !page.deletedAt)
+        )
+          throw new ContentError('找不到這篇筆記。', 404);
+        sendJson(res, 200, presence.heartbeat(payload));
+        return;
+      }
+      if (url.pathname === '/api/cms/presence/events' && req.method === 'GET') {
+        const pageId = url.searchParams.get('pageId');
+        if (
+          !(await store.list()).some(
+            (page) => page.id === pageId && !page.deletedAt
+          )
+        )
+          throw new ContentError('找不到這篇筆記。', 404);
+        let initial;
+        const unsubscribe = presence.subscribe(pageId, (snapshot) => {
+          const event = `event: presence\ndata: ${JSON.stringify(snapshot)}\n\n`;
+          if (res.headersSent) res.write(event);
+          else initial = event;
+        });
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-store',
+          Connection: 'keep-alive',
+          'X-Accel-Buffering': 'no',
+        });
+        res.write(`retry: 3000\n\n${initial}`);
+        const ping = setInterval(() => res.write(': ping\n\n'), 25000);
+        streams.add(res);
+        res.on('close', () => {
+          clearInterval(ping);
+          unsubscribe();
+          streams.delete(res);
+        });
+        return;
+      }
       if (url.pathname === '/api/cms/events' && req.method === 'GET') {
         res.writeHead(200, {
           'Content-Type': 'text/event-stream; charset=utf-8',

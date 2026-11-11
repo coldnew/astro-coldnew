@@ -1,0 +1,133 @@
+import { ContentError } from './content-errors.mjs';
+
+const states = new Set(['viewing', 'editing']);
+const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+const pageIdValid = (value) =>
+  typeof value === 'string' &&
+  value.length > 0 &&
+  value.length <= 200 &&
+  ![...value].some(
+    (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127
+  );
+
+/** Ephemeral metadata only. Each API instance owns its sessions and timer. */
+export function createWorkspacePresence({
+  now = Date.now,
+  ttlMs = 45000,
+  sweepMs = 5000,
+  capacity = 200,
+} = {}) {
+  if (
+    !Number.isFinite(ttlMs) ||
+    ttlMs <= 0 ||
+    !Number.isFinite(sweepMs) ||
+    sweepMs <= 0 ||
+    !Number.isSafeInteger(capacity) ||
+    capacity < 1
+  )
+    throw new Error('Invalid presence limits');
+  const sessions = new Map();
+  const listeners = new Map();
+  let closed = false;
+  let subscribers = 0;
+  const snapshot = (pageId) => ({
+    pageId,
+    sessions: [...sessions.values()]
+      .filter((session) => session.pageId === pageId)
+      .map(({ sessionId, state }) => ({ sessionId, state })),
+  });
+  const notify = (pageIds) => {
+    for (const pageId of new Set(pageIds)) {
+      for (const callback of listeners.get(pageId) ?? []) {
+        try {
+          callback(snapshot(pageId));
+        } catch {
+          // A disconnected subscriber cannot reject another session's heartbeat.
+        }
+      }
+    }
+  };
+  const sweep = () => {
+    const expired = [];
+    for (const [id, session] of sessions) {
+      if (now() - session.seenAt >= ttlMs) {
+        expired.push(session.pageId);
+        sessions.delete(id);
+      }
+    }
+    notify(expired);
+  };
+  const timer = setInterval(sweep, sweepMs);
+  timer.unref?.();
+  return {
+    heartbeat(input) {
+      if (closed) throw new ContentError('工作區狀態服務已關閉。', 503);
+      if (
+        !input ||
+        typeof input !== 'object' ||
+        Array.isArray(input) ||
+        Object.keys(input).some(
+          (key) => !['sessionId', 'pageId', 'state', 'sequence'].includes(key)
+        ) ||
+        !uuid.test(input.sessionId ?? '') ||
+        !pageIdValid(input.pageId) ||
+        !states.has(input.state) ||
+        !Number.isSafeInteger(input.sequence) ||
+        input.sequence < 0
+      )
+        throw new ContentError('無效的同頁狀態要求。');
+      sweep();
+      const previous = sessions.get(input.sessionId);
+      if (
+        previous &&
+        (input.sequence < previous.sequence ||
+          (input.sequence === previous.sequence &&
+            (input.pageId !== previous.pageId ||
+              input.state !== previous.state)))
+      )
+        return { accepted: false };
+      if (!previous && sessions.size >= capacity)
+        throw new ContentError('同頁狀態連線已達上限。', 429);
+      sessions.set(input.sessionId, { ...input, seenAt: now() });
+      if (
+        !previous ||
+        previous.pageId !== input.pageId ||
+        previous.state !== input.state
+      )
+        notify([previous?.pageId, input.pageId].filter(Boolean));
+      return { accepted: true };
+    },
+    subscribe(pageId, callback) {
+      if (closed) throw new ContentError('工作區狀態服務已關閉。', 503);
+      if (!pageIdValid(pageId)) throw new ContentError('無效的筆記 ID。');
+      if (subscribers >= capacity)
+        throw new ContentError('同頁狀態連線已達上限。', 429);
+      sweep();
+      if (!listeners.has(pageId)) listeners.set(pageId, new Set());
+      const group = listeners.get(pageId);
+      group.add(callback);
+      subscribers++;
+      let active = true;
+      const unsubscribe = () => {
+        if (!active) return;
+        active = false;
+        subscribers--;
+        group.delete(callback);
+        if (!group.size) listeners.delete(pageId);
+      };
+      try {
+        callback(snapshot(pageId));
+      } catch (error) {
+        unsubscribe();
+        throw error;
+      }
+      return unsubscribe;
+    },
+    close() {
+      closed = true;
+      clearInterval(timer);
+      sessions.clear();
+      listeners.clear();
+    },
+  };
+}
