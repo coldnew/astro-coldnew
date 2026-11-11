@@ -277,3 +277,40 @@ test('relations, rollups, defaults and row templates in the schema', () => {
   expect(rollup('max', [])).toBeNull();
   expect(rollup('show', ['a', ['b', 'c'], null])).toEqual(['a', 'b', 'c']);
 });
+
+test('multi-templates in schema parsing and validation', () => {
+  const s = readSchema({
+    properties: [
+      { name: '狀態', type: 'status', options: ['未開始', '進行中', '完成'] },
+    ],
+    views: [{ name: '全部', type: 'table' }],
+    templates: [
+      {
+        id: 'bug-tpl',
+        name: '🐛 Bug 回報',
+        icon: '🐛',
+        templateTitle: '[Bug] {date} -',
+        isDefault: true,
+        properties: { 狀態: '進行中' },
+        markdown: '## 錯誤重現步驟\n\n1. ...',
+      },
+      {
+        name: '✨ 功能需求',
+        markdown: '## 需求背景\n\n...',
+      },
+    ],
+  });
+
+  expect(s?.templates).toHaveLength(2);
+  expect(s?.templates?.[0]).toEqual({
+    id: 'bug-tpl',
+    name: '🐛 Bug 回報',
+    icon: '🐛',
+    templateTitle: '[Bug] {date} -',
+    isDefault: true,
+    properties: { 狀態: '進行中' },
+    markdown: '## 錯誤重現步驟\n\n1. ...',
+  });
+  expect(s?.templates?.[1].name).toBe('✨ 功能需求');
+  expect(s?.templates?.[1].id).toBeDefined();
+});

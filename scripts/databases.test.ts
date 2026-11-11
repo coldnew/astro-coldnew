@@ -310,6 +310,48 @@ test('new rows start from defaults and the row template', async () => {
   expect((await db.get(page.id)).schema).not.toHaveProperty('defaults');
 });
 
+test('new rows can use multi-templates with dynamic title, default values and specific templateId', async () => {
+  const { db } = await setup();
+  const page = await db.create({ workspaceId: 'personal', title: '專案任務' });
+  await db.changeSchema(page.id, {
+    type: 'settings',
+    templates: [
+      {
+        id: 'bug-tpl',
+        name: '🐛 Bug 回報',
+        icon: '🐛',
+        templateTitle: '[Bug] {date} -',
+        isDefault: true,
+        properties: { 狀態: '進行中' },
+        markdown: '## 錯誤行為\n\n- 重現步驟\n',
+      },
+      {
+        id: 'feat-tpl',
+        name: '✨ 功能需求',
+        icon: '✨',
+        templateTitle: '[Feature] {date} -',
+        properties: { 狀態: '未開始' },
+        markdown: '## 需求規格\n\n- 使用情境\n',
+      },
+    ],
+  });
+
+  // 1. Without templateId -> uses isDefault (bug-tpl)
+  const defaultRow = await db.addRow(page.id, { values: {} });
+  expect(defaultRow.frontmatter.title).toMatch(/^\[Bug\] \d{4}-\d{2}-\d{2} -$/);
+  expect(defaultRow.frontmatter.properties?.狀態).toBe('進行中');
+  expect(defaultRow.markdown).toBe('## 錯誤行為\n\n- 重現步驟\n');
+
+  // 2. With specific templateId -> uses feat-tpl
+  const featRow = await db.addRow(page.id, {
+    templateId: 'feat-tpl',
+    title: '支援多範本',
+  });
+  expect(featRow.frontmatter.title).toBe('支援多範本');
+  expect(featRow.frontmatter.properties?.狀態).toBe('未開始');
+  expect(featRow.markdown).toBe('## 需求規格\n\n- 使用情境\n');
+});
+
 test('formulas are computed on read, can use rollups, and report errors per row', async () => {
   const { db } = await setup();
   const page = await db.create({ workspaceId: 'personal', title: '訂單' });

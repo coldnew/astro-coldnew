@@ -81,6 +81,16 @@ export type View = {
   sum?: string;
   hidden?: string[];
 };
+export type DatabaseRowTemplate = {
+  id: string;
+  name: string;
+  icon?: string;
+  templateTitle?: string;
+  isDefault?: boolean;
+  properties?: Record<string, Value>;
+  markdown?: string;
+};
+
 export type Schema = {
   properties: Property[];
   views: View[];
@@ -88,6 +98,8 @@ export type Schema = {
   defaults?: Record<string, Value>;
   /** Template page whose body new rows start from. */
   rowTemplate?: string;
+  /** Multi-templates for rows. */
+  templates?: DatabaseRowTemplate[];
 };
 export type Value = string | number | boolean | string[] | null;
 
@@ -161,7 +173,11 @@ export function readSchema(raw: unknown): Schema | null {
   }
   if (!views.length) views.push({ name: '表格', type: 'table' });
   const schema: Schema = { properties, views };
-  const more = raw as { defaults?: unknown; rowTemplate?: unknown };
+  const more = raw as {
+    defaults?: unknown;
+    rowTemplate?: unknown;
+    templates?: unknown;
+  };
   if (more.defaults && typeof more.defaults === 'object') {
     const defaults: Record<string, Value> = {};
     for (const property of properties) {
@@ -172,6 +188,50 @@ export function readSchema(raw: unknown): Schema | null {
       if (value !== null) defaults[property.name] = value;
     }
     if (Object.keys(defaults).length) schema.defaults = defaults;
+  }
+  if (Array.isArray(more.templates)) {
+    const templates: DatabaseRowTemplate[] = [];
+    for (const item of more.templates) {
+      if (!item || typeof item !== 'object') continue;
+      const {
+        id,
+        name,
+        icon,
+        templateTitle,
+        isDefault,
+        properties: tProps,
+        markdown,
+      } = item as Record<string, unknown>;
+      if (typeof name !== 'string' || !name.trim()) continue;
+      const validProps: Record<string, Value> = {};
+      if (tProps && typeof tProps === 'object') {
+        for (const property of properties) {
+          const val = coerce(
+            property,
+            (tProps as Record<string, unknown>)[property.name]
+          );
+          if (val !== null) validProps[property.name] = val;
+        }
+      }
+      templates.push({
+        id:
+          typeof id === 'string' && id.trim()
+            ? id.trim()
+            : (globalThis.crypto?.randomUUID?.() ??
+              Math.random().toString(36).slice(2, 10)),
+        name: name.trim(),
+        ...(typeof icon === 'string' && icon.trim()
+          ? { icon: icon.trim() }
+          : {}),
+        ...(typeof templateTitle === 'string' && templateTitle.trim()
+          ? { templateTitle: templateTitle.trim() }
+          : {}),
+        ...(typeof isDefault === 'boolean' ? { isDefault } : {}),
+        ...(Object.keys(validProps).length ? { properties: validProps } : {}),
+        ...(typeof markdown === 'string' ? { markdown } : {}),
+      });
+    }
+    if (templates.length) schema.templates = templates;
   }
   if (typeof more.rowTemplate === 'string' && more.rowTemplate)
     schema.rowTemplate = more.rowTemplate;

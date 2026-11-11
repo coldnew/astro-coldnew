@@ -12,7 +12,7 @@ import {
   TITLE,
 } from '../src/lib/database-model.ts';
 import { parseFormula, runFormula } from '../src/lib/formula.ts';
-import { instantiateTemplate } from '../src/lib/templates.ts';
+import { instantiateTemplate, templateTitle } from '../src/lib/templates.ts';
 import { ContentError } from './content-errors.mjs';
 import { createDatabaseOperations } from './database-operations.mjs';
 
@@ -32,6 +32,9 @@ const plain = (schema) => ({
     ? { defaults: { ...schema.defaults } }
     : {}),
   ...(schema.rowTemplate ? { rowTemplate: schema.rowTemplate } : {}),
+  ...(schema.templates
+    ? { templates: schema.templates.map((t) => ({ ...t })) }
+    : {}),
 });
 
 /** Views refer to properties by name; keep them in step with renames and deletes. */
@@ -254,14 +257,61 @@ export function createDatabases({
       frontmatter: { database: plain(schema) },
     });
   }
-  async function addRow(id, { title = '', values = {} } = {}) {
+  async function addRow(id, { title = '', values = {}, templateId } = {}) {
     const { page, schema } = await load(id);
     values = { ...(schema.defaults ?? {}), ...values };
-    const template = schema.rowTemplate
-      ? (await store.list()).find(
-          (item) => item.id === schema.rowTemplate && !item.deletedAt
-        )
-      : undefined;
+
+    let matchedTemplate = null;
+    let templateMarkdown = '';
+
+    if (templateId) {
+      const inSchema = schema.templates?.find((t) => t.id === templateId);
+      if (inSchema) {
+        matchedTemplate = inSchema;
+      } else {
+        const pageItem = (await store.list()).find(
+          (item) => item.id === templateId && !item.deletedAt
+        );
+        if (pageItem) {
+          matchedTemplate = {
+            id: pageItem.id,
+            name: pageItem.title,
+            templateTitle: pageItem.frontmatter?.templateTitle,
+            markdown: pageItem.markdown,
+            properties: pageItem.frontmatter?.properties,
+          };
+        }
+      }
+    } else if (schema.templates?.length) {
+      matchedTemplate =
+        schema.templates.find((t) => t.isDefault) ?? schema.templates[0];
+    } else if (schema.rowTemplate) {
+      const pageItem = (await store.list()).find(
+        (item) => item.id === schema.rowTemplate && !item.deletedAt
+      );
+      if (pageItem) {
+        matchedTemplate = {
+          id: pageItem.id,
+          name: pageItem.title,
+          templateTitle: pageItem.frontmatter?.templateTitle,
+          markdown: pageItem.markdown,
+          properties: pageItem.frontmatter?.properties,
+        };
+      }
+    }
+
+    if (matchedTemplate) {
+      if (matchedTemplate.properties) {
+        values = { ...matchedTemplate.properties, ...values };
+      }
+      if (matchedTemplate.templateTitle && !title) {
+        title = templateTitle(matchedTemplate.templateTitle, new Date());
+      }
+      if (matchedTemplate.markdown) {
+        templateMarkdown = instantiateTemplate(matchedTemplate.markdown);
+      }
+    }
+
     const properties = {};
     for (const property of schema.properties) {
       const value = coerce(property, values[property.name]);
@@ -274,7 +324,7 @@ export function createDatabases({
         parentId: page.id,
         ...(Object.keys(properties).length ? { properties } : {}),
       },
-      markdown: template ? instantiateTemplate(template.markdown) : '',
+      markdown: templateMarkdown,
     });
   }
   /** One cell; explicit same-value writes can reconcile an interrupted inverse update. */
@@ -719,11 +769,14 @@ export function createDatabases({
           ...plain(schema),
           defaults: action.defaults,
           rowTemplate: action.rowTemplate,
+          templates: action.templates ?? schema.templates,
         });
         if (next?.defaults) schema.defaults = next.defaults;
         else delete schema.defaults;
         if (next?.rowTemplate) schema.rowTemplate = next.rowTemplate;
         else delete schema.rowTemplate;
+        if (next?.templates) schema.templates = next.templates;
+        else if (action.templates !== undefined) delete schema.templates;
         return writeSchema(page, schema);
       }
       if (action.type === 'views') {
