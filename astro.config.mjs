@@ -24,7 +24,10 @@ import { remarkRegistryComponents } from './astro/mdx/src/remark-registry-compon
 import { remarkVideoEmbeds } from './astro/mdx/src/remark-video-embeds.ts';
 import { cmsDevServer } from './scripts/cms-dev-server.mjs';
 import { writeLegacyRedirects } from './scripts/legacy-redirects.mjs';
-import { copyPublishedAssets } from './scripts/published-assets.mjs';
+import {
+  copyPublishedAssets,
+  servePublishedAssets,
+} from './scripts/published-assets.mjs';
 import { generatedContentDir } from './scripts/workspace-paths.mjs';
 import { workspaceViteCache } from './scripts/workspace-vite-cache.mjs';
 import { languages } from './src/shiki/index.ts';
@@ -109,6 +112,11 @@ export default defineConfig({
     {
       name: 'published-snapshot-assets',
       hooks: {
+        // Dev serves the same immutable files the build copies, so the
+        // published view on the dev server shows its images.
+        'astro:server:setup': ({ server }) => {
+          server.middlewares.use(servePublishedAssets);
+        },
         'astro:build:done': async ({ dir }) => {
           await copyPublishedAssets(dir);
           await writeLegacyRedirects(dir);
