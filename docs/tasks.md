@@ -1912,7 +1912,17 @@ MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 H
 - [x] WT03 現有工作區結構匯出為自訂藍圖（Save Workspace as Blueprint）。驗收：可將任一工作區的「結構層」（自訂首頁、資料庫 schema／views、`template: true` 列範本頁）逆向將實際 `pageId` 轉為符號鍵並匯出為可重用藍圖（自動排除一般私人資料列、歷史與發布狀態），並可於新工作區再次套用。
 - [x] WT04 工作區藍圖單元測試與雙瀏覽器驗收。驗收：驗證符號鍵重映射完整性、跨工作區隔離、私人預設、未知 MDX 保留，並以 Chromium／Firefox 驗證從藍圖建立工作區與匯出自訂藍圖。
 
-### 階段 B：LeetCode 學習與刷題藍圖實作（基於 Workspace Blueprint）
+### 階段 C：LeetCode 工作區深化（每日一題與本機程式碼執行）
+- [ ] LC07 LeetCode 每日一題（Daily Coding Challenge）自動擷取服務與一鍵匯入。驗收：擴充 `scripts/leetcode-service.mjs`，實作 `fetchDailyProblem()` 呼叫 LeetCode 官方 GraphQL `activeDailyCodingChallengeQuestion` 擷取今日挑戰題（包含日期、題號、標題、難度、題目 Markdown 與模板代碼）；新增端點 `GET /api/workspace/leetcode/daily`；在 `LeetCodeImportDialog.tsx` 加入「📅 載入今日每日一題」快速按鈕；在 LeetCode 首頁統計卡片呈現今日挑戰題捷徑。
+- [ ] LC08 離線／本機程式碼快速測試執行器（Local Code Runner）。驗收：新增安全本機程式碼評測端點 `POST /api/workspace/leetcode/run`，支援 JavaScript／TypeScript（及系統可用的 Python3），具備執行超時中斷（2000ms）、stdout／stderr 捕獲與輸出格式化；在 `<TestCaseRunner />` 卡片提供「▶ 執行測試案例」按鈕，將程式碼連同測試案例輸入執行，即時在介面顯示預期與實際輸出的 Diff、執行時間（ms）與通過／失敗狀態。
+- [ ] LC09 演算法經典解題思維範本庫與 Patterns 標籤整合。驗收：在 `LEETCODE_BLUEPRINT` 擴充常用演算法 Patterns 列範本與標籤（Two Pointers 雙指針、Sliding Window 滑動窗口、Binary Search 二分搜尋、Monotonic Stack 單調棧、Backtracking 回溯法、Dynamic Programming 動態規劃），在題目筆記中提供結構化思維模板（解題思路、邊界條件、時空複雜度分析）。
+
+### 階段 D：豐富實用工作區藍圖（Workspace Blueprints 擴充）
+- [ ] WT05 讀書筆記與書單管理藍圖（Reading Notes & Bookshelf Blueprint - `reading-notes`）。驗收：在 `src/lib/workspace-blueprints.ts` 定義 `reading-notes` 藍圖：配置書籍資料庫（`books-db`，欄位包含：書名、作者、閱讀狀態、評分、分類標籤、閱讀進度、開始與完讀日期）、三組預設檢視（「目前在讀（Gallery／Grid）」、「閱讀狀態看板（Board）」、「年度書單（Table 依評分排序）」）、讀書筆記列範本（`book-note-tpl`，含目錄大綱、精華書摘、行動清單）、與年度閱讀首頁（`reading-home`）。
+- [ ] WT06 專案與 Sprint 任務追蹤藍圖（Project & Sprint Planner Blueprint - `project-planner`）。驗收：在 `src/lib/workspace-blueprints.ts` 定義 `project-planner` 藍圖：配置任務資料庫（`tasks-db`，欄位包含：任務名稱、狀態、優先級 P0–P3、指派者、截止日期、預估工時、所屬里程碑）、三組預設檢視（「Sprint 看板（Board 按狀態）」、「優先級矩陣（Board 按優先級）」、「全部任務（Table 按截止日期）」）、任務列範本（`task-detail-tpl`，含驗收標準、技術方案、相關連結）、與專案總覽首頁（`project-home`）。
+- [ ] WT07 單元測試與雙瀏覽器驗證。驗收：新增單元測試覆蓋每日一題擷取、本機程式碼執行超時與記憶體保護、新藍圖 Schema 驗證與符號鍵實例化；雙瀏覽器（Chromium／Firefox）驗證每日一題匯入、測試執行器即時執行、以及建立讀書與專案工作區。
+
+
 - [x] LC00 LeetCode 題目自動擷取服務與 API。驗收：新增 `scripts/leetcode-service.mjs` 與後端端點 `POST /api/workspace/leetcode`，輸入題目網址（如 `https://leetcode.com/problems/two-sum/`）或 slug（`two-sum`），透過官方公開 GraphQL API 自動擷取：題號（Frontend ID）、英文標題、難度（Easy/Medium/Hard）、分類 Tags、題目 HTML 轉純淨 Markdown 描述、各語言官方函式模板（Code Snippets: C++, Python3, Rust, Go, Java 等）；錯誤網址、404 或速率限制回覆友善錯誤。
 - [x] LC01 綁定藍圖列範本的一鍵匯入與 `/leetcode` 指令。驗收：實作藍圖宣告的 `leetcode-problem` importer 與斜線指令 `/leetcode`；擷取題目後自動在該工作區的「題庫資料庫（`problems-db`）」下套用 `problem-solution-tpl` 列範本建立子頁，填入 `properties`（`lcId`, `difficulty`, `tags`, `url`, `status: Practicing`）與標準 Markdown 正文（題目說明、解題思路、時間／空間複雜度、各語言程式碼模板）。
 - [x] LC02 LeetCode 題庫資料庫檢視與刷題狀態管理。驗收：透過 `leetcode` 藍圖自動配置題庫資料庫與三個預設檢視：「全部題目（Table）」、「刷題狀態看板（Board：未開始／練習中／已掌握／需重刷）」、「今日待複習（Filtered Table）」；支援依難度、分類標籤（Array, DP, Tree...）、語言與下次複習日期篩選排序。
