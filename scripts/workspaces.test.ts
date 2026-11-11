@@ -312,4 +312,11 @@ test('blueprints API supports listing, planning, applying and exporting blueprin
   // 5. Test LeetCode endpoint validation
   const lcInvalidRes = await request('leetcode', { url: 'not-valid-url!@#' });
   expect(lcInvalidRes.status).toBe(400);
+
+  // 6. Test LeetCode import endpoint validation
+  const lcImportInvalidRes = await request('leetcode/import', {
+    workspaceId: applyRes.data.workspace.id,
+    url: 'invalid-url!@#',
+  });
+  expect(lcImportInvalidRes.status).toBe(400);
 });

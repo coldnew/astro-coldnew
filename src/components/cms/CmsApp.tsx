@@ -98,6 +98,7 @@ import {
   KnowledgeSource,
   KnowledgeToggle,
 } from './KnowledgePlugins';
+import { LeetCodeImportDialog } from './LeetCodeImportDialog';
 import { Library } from './Library';
 import { LinkRenameRecoveryPanel } from './LinkRenameRecoveryPanel';
 import { LocalDraftsDialog } from './LocalDraftsDialog';
@@ -566,6 +567,13 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
     icon: <FilePlus aria-hidden="true" size={18} />,
   },
   {
+    id: 'LeetCode',
+    title: 'LeetCode 題目',
+    description: '從 LeetCode 網址/代稱擷取題目並匯入題庫',
+    keywords: ['leetcode', 'algorithm', 'problem', '刷題', '題目', '演算法'],
+    icon: <Code aria-hidden="true" size={18} />,
+  },
+  {
     id: 'Paragraph',
     title: '文字',
     description: '一般段落',
@@ -994,6 +1002,7 @@ export function CmsApp() {
       'personal'
   );
   const [newWorkspaceOpen, setNewWorkspaceOpen] = useState(false);
+  const [leetcodeImportOpen, setLeetCodeImportOpen] = useState(false);
   const [transferTarget, setTransferTarget] = useState('');
   const [selectedPath, setSelectedPath] = useState<string>('');
   const [workspaceDirectories, setWorkspaceDirectories] = useState(false);
@@ -3991,6 +4000,11 @@ export function CmsApp() {
         startSubPageRef.current(slashBlockRef.current);
         return;
       }
+      if (item.id === 'LeetCode') {
+        closeYooptaSlash();
+        setLeetCodeImportOpen(true);
+        return;
+      }
       if (item.id.startsWith('TemplateValue:')) {
         closeYooptaSlash();
         insertAtSlashRef.current(
@@ -4886,6 +4900,12 @@ export function CmsApp() {
       label: '新增頁面',
       keywords: ['new', 'page', '筆記'],
       run: () => newPost(),
+    },
+    {
+      id: 'leetcode-import',
+      label: '匯入 LeetCode 題目',
+      keywords: ['leetcode', 'algorithm', 'problem', '刷題', '題目', '演算法'],
+      run: () => setLeetCodeImportOpen(true),
     },
     {
       id: 'today',
@@ -6421,6 +6441,13 @@ export function CmsApp() {
           <button
             type="button"
             className="cms-add-workspace-btn"
+            onClick={() => setLeetCodeImportOpen(true)}
+          >
+            ⚡ 匯入 LeetCode 題目…
+          </button>
+          <button
+            type="button"
+            className="cms-add-workspace-btn"
             onClick={() => setNewWorkspaceOpen(true)}
           >
             ＋ 建立工作區…
@@ -7229,6 +7256,15 @@ export function CmsApp() {
           onCreated={async (newId) => {
             await loadPosts();
             switchWorkspace(newId);
+          }}
+        />
+        <LeetCodeImportDialog
+          isOpen={leetcodeImportOpen}
+          workspaceId={workspaceId}
+          onClose={() => setLeetCodeImportOpen(false)}
+          onImported={async (newPath) => {
+            await loadPosts();
+            openFromSearch({ path: newPath });
           }}
         />
         {trashNotice && (

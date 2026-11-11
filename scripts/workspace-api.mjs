@@ -31,6 +31,7 @@ import { createFinanceApi } from './finance-api.mjs';
 import { createGitNoteRestore } from './git-note-restore.mjs';
 import { createGitHubService } from './github-service.mjs';
 import { createInbox } from './inbox.mjs';
+import { createLeetCodeImporter } from './leetcode-importer.mjs';
 import { createLeetCodeService } from './leetcode-service.mjs';
 import { createLinkRenameOperations } from './link-rename-operations.mjs';
 import { createNoteHistory } from './note-history.mjs';
@@ -255,6 +256,10 @@ export function createWorkspaceApi({
     saveAvatar: (bytes) => saveHashedFile('_github', bytes, 'webp'),
   });
   const leetcode = createLeetCodeService();
+  const leetcodeImporter = createLeetCodeImporter({
+    store,
+    leetcode,
+  });
   const twitter = createTwitterService({
     generate: ai.generate,
     saveAvatar: (bytes) => saveTwitterFile(bytes, 'webp'),
@@ -1390,6 +1395,22 @@ export function createWorkspaceApi({
           question: await leetcode.fetchQuestion(
             payload.url || payload.slug || ''
           ),
+        });
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/leetcode/import' &&
+        req.method === 'POST'
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        const result = await withSource(() =>
+          leetcodeImporter.importQuestion(payload)
+        );
+        sendJson(res, 200, {
+          post: detail(result.post),
+          question: result.question,
+          targetDatabase: detail(result.targetDatabase),
+          alreadyExisted: result.alreadyExisted,
         });
         return;
       }
