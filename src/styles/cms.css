@@ -2839,3 +2839,40 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 @media (max-width: 640px) {
   .cms-leetcode-options-row { grid-template-columns: 1fr; }
 }
+
+.cms-testcase-container { margin: 16px 0; border: 1px solid var(--cms-border); border-radius: 8px; background: var(--cms-bg); overflow: hidden; }
+.cms-testcase-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--cms-surface-muted); border-bottom: 1px solid var(--cms-border); }
+.cms-testcase-title-row { display: flex; align-items: center; gap: 8px; }
+.cms-testcase-title { font-size: 13px; font-weight: 600; color: var(--cms-text); }
+.cms-testcase-summary-pill { font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
+.cms-testcase-summary-pill.all-passed { background: var(--cms-success); color: var(--cms-bg); }
+.cms-testcase-summary-pill.all-failed { background: var(--cms-danger); color: var(--cms-bg); }
+.cms-testcase-summary-pill.partial { background: var(--cms-warning); color: var(--cms-bg); }
+.cms-testcase-actions { display: flex; gap: 6px; }
+.cms-testcase-btn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid var(--cms-border); border-radius: 4px; background: var(--cms-bg); color: var(--cms-text-muted); font-size: 12px; cursor: pointer; }
+.cms-testcase-btn:hover { background: var(--cms-hover); color: var(--cms-text); }
+.cms-testcase-list { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.cms-testcase-card { border: 1px solid var(--cms-border); border-radius: 6px; padding: 10px 12px; background: var(--cms-surface-muted); display: flex; flex-direction: column; gap: 8px; }
+.cms-testcase-card.passed { border-color: var(--cms-success); }
+.cms-testcase-card.failed { border-color: var(--cms-danger); }
+.cms-testcase-card-header { display: flex; align-items: center; gap: 8px; }
+.cms-testcase-name { font-size: 12px; font-weight: 600; }
+.cms-testcase-status-badge { font-size: 11px; padding: 1px 6px; border-radius: 4px; font-weight: 600; margin-left: auto; }
+.cms-testcase-status-badge.pending { background: var(--cms-hover); color: var(--cms-text-faint); }
+.cms-testcase-status-badge.passed { background: var(--cms-success); color: var(--cms-bg); }
+.cms-testcase-status-badge.failed { background: var(--cms-danger); color: var(--cms-bg); }
+.cms-testcase-remove-btn { border: 0; background: transparent; color: var(--cms-text-faint); cursor: pointer; padding: 2px; border-radius: 3px; display: inline-flex; align-items: center; }
+.cms-testcase-remove-btn:hover { color: var(--cms-danger); }
+.cms-testcase-fields { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 10px; }
+.cms-testcase-field { display: flex; flex-direction: column; gap: 4px; }
+.cms-testcase-field-label { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--cms-text-muted); }
+.cms-testcase-copy-btn, .cms-testcase-clear-val-btn { border: 0; background: transparent; color: var(--cms-text-faint); cursor: pointer; padding: 1px; display: inline-flex; align-items: center; border-radius: 2px; }
+.cms-testcase-copy-btn:hover, .cms-testcase-clear-val-btn:hover { color: var(--cms-text); }
+.cms-testcase-code { margin: 0; padding: 6px 8px; border-radius: 4px; background: var(--cms-bg); border: 1px solid var(--cms-border); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; line-height: 1.4; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+.cms-testcase-input { padding: 6px 8px; border-radius: 4px; border: 1px solid var(--cms-border); background: var(--cms-bg); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; color: inherit; width: 100%; box-sizing: border-box; }
+.cms-testcase-input:focus { outline: 2px solid var(--cms-accent); border-color: var(--cms-accent); }
+.cms-testcase-input.passed { border-color: var(--cms-success); }
+.cms-testcase-input.failed { border-color: var(--cms-danger); }
+@media (max-width: 640px) {
+  .cms-testcase-fields { grid-template-columns: 1fr; }
+}

@@ -33,6 +33,7 @@ import {
   TabsTrigger,
 } from './components/Tabs';
 import { TemplateValue } from './components/TemplateValue';
+import { TestCaseRunner } from './components/TestCaseRunner';
 import { VideoEmbed } from './components/VideoEmbed';
 import { Wrapper } from './components/Wrapper';
 import { XPostCard } from './components/XPostCard';
@@ -112,6 +113,7 @@ const defaultMdxComponents: MDXComponents = {
   Pdf: PdfEmbed,
   DatabaseView: DatabaseSnapshot,
   TemplateValue,
+  TestCaseRunner,
   Card,
   Cards,
   CodeBlockTabs,

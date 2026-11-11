@@ -46,7 +46,7 @@ describe('createLeetCodeImporter', () => {
         difficulty: 'Easy',
         tags: ['Array', 'Hash Table'],
         markdown:
-          'Given an array of integers `nums` and an integer `target`...',
+          'Given an array of integers `nums` and an integer `target`...\n\n**Example 1:**\n\nInput: nums = [2,7,11,15], target = 9\nOutput: [0,1]\n',
         codeSnippets: [
           {
             lang: 'C++',
@@ -107,6 +107,8 @@ describe('createLeetCodeImporter', () => {
     );
     expect(result.post.markdown).toContain('vector<int> twoSum()');
     expect(result.post.markdown).toContain('def twoSum(self): pass');
+    expect(result.post.markdown).toContain('<TestCaseRunner data=');
+    expect(result.post.markdown).toContain('nums = [2,7,11,15], target = 9');
 
     // Verify it is a child of the problems database
     expect(result.post.frontmatter.parentId).toBe(result.targetDatabase.id);

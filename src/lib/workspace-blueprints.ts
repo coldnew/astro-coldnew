@@ -230,7 +230,7 @@ export const LEETCODE_BLUEPRINT: WorkspaceBlueprint = {
 
 ## 測試案例驗證
 
-- 範例 1：
+<TestCaseRunner />
 `,
     },
   ],

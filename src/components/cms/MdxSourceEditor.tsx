@@ -63,6 +63,11 @@ const completions = [
       detail: '多語言或多解法程式碼切換分頁',
     }
   ),
+  snippetCompletion('<TestCaseRunner />', {
+    label: 'TestCaseRunner',
+    type: 'class',
+    detail: 'LeetCode 離線測試案例驗證與比對工具',
+  }),
   snippetCompletion(
     // biome-ignore lint/suspicious/noTemplateCurlyInString: CodeMirror snippet placeholders are literal syntax.
     '<Callout type="${info}" title="${標題}">\n\n${內容}\n\n</Callout>',

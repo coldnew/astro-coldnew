@@ -1,4 +1,5 @@
 import { dayString } from '../src/lib/date-mention.js';
+import { extractTestCasesFromMarkdown } from '../src/lib/leetcode-testcases.ts';
 import { ContentError } from './content-errors.mjs';
 
 /**
@@ -125,6 +126,11 @@ export function createLeetCodeImporter({
       : 'python';
 
     // 6. Build markdown body
+    const testCases = extractTestCasesFromMarkdown(question.markdown);
+    const testCaseRunnerTag = testCases.length
+      ? `<TestCaseRunner data='${JSON.stringify(testCases).replace(/'/g, '&#39;')}' />`
+      : '<TestCaseRunner />';
+
     let markdown = '';
     if (tplPage?.markdown) {
       markdown = tplPage.markdown;
@@ -156,8 +162,20 @@ export function createLeetCodeImporter({
           altSnippet.code.trim()
         );
       }
+      // Replace or insert TestCaseRunner
+      if (markdown.includes('<TestCaseRunner')) {
+        markdown = markdown.replace(
+          /<TestCaseRunner\s*\/?>/,
+          testCaseRunnerTag
+        );
+      } else if (markdown.includes('## 測試案例驗證')) {
+        markdown = markdown.replace(
+          '## 測試案例驗證',
+          `## 測試案例驗證\n\n${testCaseRunnerTag}`
+        );
+      }
     } else {
-      markdown = `## 題目描述\n\n${question.markdown}\n\n## 解題思路\n\n- **核心概念**：\n- **邊界條件**：\n\n## 複雜度分析\n\n- 時間複雜度：$O(n)$\n- 空間複雜度：$O(1)$\n\n## 程式碼實作\n\n<CodeBlockTabs defaultValue="optimal">\n  <CodeBlockTabsList>\n    <CodeBlockTabsTrigger value="optimal">最佳解 (${snippet?.lang || 'C++'})</CodeBlockTabsTrigger>\n    ${altSnippet ? `<CodeBlockTabsTrigger value="alternative">其他語言 (${altSnippet.lang})</CodeBlockTabsTrigger>` : ''}\n  </CodeBlockTabsList>\n  <CodeBlockTab value="optimal">\n\n\`\`\`${langFence}\n${snippetCode}\n\`\`\`\n\n  </CodeBlockTab>\n  ${altSnippet ? `<CodeBlockTab value="alternative">\n\n\`\`\`${altFence}\n${altSnippet.code.trim()}\n\`\`\`\n\n  </CodeBlockTab>` : ''}\n</CodeBlockTabs>\n\n## 測試案例驗證\n\n- 範例 1：\n`;
+      markdown = `## 題目描述\n\n${question.markdown}\n\n## 解題思路\n\n- **核心概念**：\n- **邊界條件**：\n\n## 複雜度分析\n\n- 時間複雜度：$O(n)$\n- 空間複雜度：$O(1)$\n\n## 程式碼實作\n\n<CodeBlockTabs defaultValue="optimal">\n  <CodeBlockTabsList>\n    <CodeBlockTabsTrigger value="optimal">最佳解 (${snippet?.lang || 'C++'})</CodeBlockTabsTrigger>\n    ${altSnippet ? `<CodeBlockTabsTrigger value="alternative">其他語言 (${altSnippet.lang})</CodeBlockTabsTrigger>` : ''}\n  </CodeBlockTabsList>\n  <CodeBlockTab value="optimal">\n\n\`\`\`${langFence}\n${snippetCode}\n\`\`\`\n\n  </CodeBlockTab>\n  ${altSnippet ? `<CodeBlockTab value="alternative">\n\n\`\`\`${altFence}\n${altSnippet.code.trim()}\n\`\`\`\n\n  </CodeBlockTab>` : ''}\n</CodeBlockTabs>\n\n## 測試案例驗證\n\n${testCaseRunnerTag}\n`;
     }
 
     // 7. Calculate title
