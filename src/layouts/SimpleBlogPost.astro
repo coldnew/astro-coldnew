@@ -1,16 +1,15 @@
 ---
 import type { CollectionEntry } from 'astro:content';
+import { ArticleHeader } from '../components/ArticleHeader';
 import BaseHead from '../components/BaseHead.astro';
 import { BlogFrame } from '../components/BlogFrame';
 import ContinueReading from '../components/ContinueReading.astro';
 import { ExportedAnnotations } from '../components/ExportedAnnotations';
-import FormattedDate from '../components/FormattedDate.astro';
 import { articleDates, articleSummary } from '../lib/article-content';
 import {
   buildBlogNavigation,
   getContinueReading,
 } from '../lib/blog-navigation';
-import { articleCategories, taxonomyPath } from '../lib/blog-taxonomy.mjs';
 import { getPublicPosts } from '../lib/public-posts';
 import '../styles/global.css';
 
@@ -29,7 +28,6 @@ const {
   heroImage,
   toc = [],
   published = true,
-  tags,
 } = Astro.props;
 
 const dates = articleDates({
@@ -37,14 +35,12 @@ const dates = articleDates({
   updatedDate: frontmatterUpdatedDate,
   updated,
 });
-const updatedDate = dates.modified ? new Date(dates.modified) : undefined;
 const summary = articleSummary(Astro.props, Astro.props.body);
 const publicPosts = await getPublicPosts();
 const navigation = buildBlogNavigation(publicPosts, postId);
 const reading = getContinueReading(publicPosts, postId);
 const pathname = Astro.url.pathname;
 
-const categories = articleCategories(Astro.props);
 ---
 
 <html lang="zh-TW" class="light">
@@ -66,28 +62,7 @@ const categories = articleCategories(Astro.props);
           />
         </div>
       )}
-      <h1 data-pagefind-meta="title" class="mb-3 text-[1.75rem] font-semibold leading-tight">{title}</h1>
-      <div class="mb-6 flex flex-wrap gap-x-3 gap-y-1 text-sm text-fd-muted-foreground">
-        發表於 <FormattedDate date={date} />
-        {updatedDate && (
-          <span>
-            (更新於 <FormattedDate date={updatedDate} />)
-          </span>
-        )}
-        {categories.length > 0 && <span>分類：{categories.map((name, index) => <Fragment>{index > 0 && '、'}<a href={taxonomyPath('categories', name)} class="text-fd-primary hover:underline">{name}</a></Fragment>)}</span>}
-      </div>
-      {tags && tags.length > 0 && (
-        <div class="mb-8 flex flex-wrap gap-2">
-          {tags.map((tag: string) => (
-            <a
-              href={taxonomyPath('tags', tag)}
-              class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-fd-secondary text-fd-secondary-foreground hover:bg-fd-accent transition-colors"
-            >
-              #{tag}
-            </a>
-          ))}
-        </div>
-      )}
+      <ArticleHeader {...Astro.props} />
       <div class="prose max-w-none" data-pagefind-body>
         <slot />
         <ExportedAnnotations entries={Astro.props.publicAnnotations} />

@@ -1848,3 +1848,8 @@ workspace store 在自動改名恢復前檢查 barrier，因此鎖釋放也不�
 驗收：8 個真實程序／來源／HTTP 案例，加上 watcher 的正常與世代測試；涵蓋成功、核對失敗、父程序 SIGKILL、僅剩子程序、錯 token／重送拒絕、不重跑 apply、未知 MDX／metadata 原樣、壞 move journal 不被觸發、通知保留、正常排程，以及 HTTP 忙碌 503 → 持久待核對 409 → 明確核對後穩定 ID 重讀 200，Git 控制路由全程可讀。最終 785 tests／137 files、Astro check 0 errors／0 warnings（18 hints）、notes build、修改檔 Biome 與 diff --check 通過。
 
 Chromium／Firefox 的 live-source／改名／載入中輸入保留（含 IndexedDB）以及完整 save-state（回應遺失、重載、安全建立、離線重連、明確重試）回歸通過。4321／4324 服務更新後 pages API 皆回 200。只操作合成來源／程序／repo，真人工作區未建立切換標記、未 pull／push／部署。這是來源層基礎；附件／財務／聊天等其他 API、legacy flat store、真正 Git 快轉、ignored／runtime 碰撞與瀏覽器草稿整合仍待 GIT04d2–d4，GIT04／SYS06／232 不結案。[設計與範圍](./workspace-git-sync.md)。
+
+## 預覽與發布一致（2026-11-11）
+
+- [x] PV01 開發伺服器（4321）提供 `/blog/_assets/`。自 13aa93a8 起公開附件只在 production build 時複製，dev 的公開文章圖片全部 404；新增只接受 64 位 hex 檔名的唯讀 middleware，從同一個 generated 目錄提供，路徑穿越回 404。
+- [x] PV02 私人預覽只顯示內容，但呈現與公開文章一致。抽出共用 `ArticleHeader`（標題、發表／更新日期、分類、標籤），公開版面與預覽共用；預覽使用公開文章的 blog-frame／800px 閱讀欄與 padding、blog 主題，不含站台導覽、目錄與頁尾。即時預覽的標頭改用與發布相同的 `projectMetadata`（含已發布或撤稿版本的發布設定），例如發布時保存的日期不再與預覽不同。STM32 範例於 1280px／390px、深淺色比對：欄寬、字級、行高、顏色、標題與正文 HTML 一致；接續／延伸閱讀屬站台導覽，不在預覽中。803 tests、Astro check 0 errors 通過。

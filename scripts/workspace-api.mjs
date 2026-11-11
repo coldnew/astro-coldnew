@@ -951,6 +951,12 @@ export function createWorkspaceApi({
         const summary = (await store.list()).find((page) => page.id === pageId);
         if (!summary) throw new ContentError('Page not found', 404);
         const previewed = await store.read(summary.path);
+        // Header fields come from the metadata a publish now would store, so
+        // saved publish settings (date, title, tags…) show as they will go out.
+        const state = await publications.status(previewed);
+        const published = (state.publication ?? state.previousPublication)
+          ?.metadata;
+        const metadata = projectMetadata(previewed, {}, published ?? {});
         sendHtml(
           res,
           200,
@@ -958,6 +964,7 @@ export function createWorkspaceApi({
           await renderPreview(
             {
               ...previewed,
+              frontmatter: { ...previewed.frontmatter, ...metadata },
               markdown: await snapshotDatabaseViews(previewed.markdown, {
                 store,
                 include: () => true,

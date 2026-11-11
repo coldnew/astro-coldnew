@@ -14,10 +14,11 @@ import { remarkKnowledgeAlerts } from '../astro/mdx/src/remark-knowledge-alerts'
 import { remarkMath } from '../astro/mdx/src/remark-math';
 import { remarkRegistryComponents } from '../astro/mdx/src/remark-registry-components';
 import { remarkVideoEmbeds } from '../astro/mdx/src/remark-video-embeds';
+import { ArticleHeader } from '../src/components/ArticleHeader';
 import { readFinanceView } from '../src/components/cms/finance-model';
-import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme';
 import { ExportedAnnotations } from '../src/components/ExportedAnnotations';
 import { FinanceView } from '../src/components/FinanceView';
+import { BLOG_THEME_BOOT } from '../src/lib/blog-theme';
 import { parseKnowledge } from '../src/lib/knowledge-syntax';
 import { publicAnnotations } from '../src/lib/page-notes.mjs';
 import mdxComponents from '../src/mdx-components';
@@ -133,6 +134,27 @@ export async function renderWorkspacePreview(
     ],
     rehypePlugins: [rehypeSlug, rehypeMermaid, rehypeShiki, rehypeCodeFigure],
   });
+  const body = (
+    <>
+      {snapshot && (
+        <p role="status" className="mb-4 text-sm text-fd-muted-foreground">
+          固定公開快照內容預覽 · {snapshot.hash.slice(0, 10)} ·
+          尚未確認線上部署狀態
+        </p>
+      )}
+      <ArticleHeader {...page.frontmatter} />
+      <div className="prose max-w-none">
+        <Content components={components} />
+        <ExportedAnnotations
+          entries={
+            snapshot
+              ? page.frontmatter.publicAnnotations
+              : publicAnnotations(page.frontmatter.annotations)
+          }
+        />
+      </div>
+    </>
+  );
   return (
     '<!doctype html>' +
     renderToStaticMarkup(
@@ -143,36 +165,22 @@ export async function renderWorkspacePreview(
           <meta name="robots" content="noindex,nofollow" />
           <title>{page.frontmatter.title || '筆記預覽'}</title>
           {/* biome-ignore lint/security/noDangerouslySetInnerHtml: trusted static theme bootstrap, never document content. */}
-          <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+          <script dangerouslySetInnerHTML={{ __html: BLOG_THEME_BOOT }} />
           {assets.css.map((href) => (
             <link key={href} rel="stylesheet" href={href} />
           ))}
-          <style>
-            {
-              'body{margin:0;padding:24px;background:var(--color-fd-background);color:var(--color-fd-foreground)}main{max-width:800px;margin:auto}img,video,iframe{max-width:100%}pre{overflow:auto}a{overflow-wrap:anywhere}'
-            }
-          </style>
         </head>
         <body>
-          <main>
-            {snapshot && (
-              <p role="status">
-                固定公開快照內容預覽 · {snapshot.hash.slice(0, 10)} ·
-                尚未確認線上部署狀態
-              </p>
-            )}
-            <h1>{page.frontmatter.title}</h1>
-            <article className="prose max-w-none">
-              <Content components={components} />
-              <ExportedAnnotations
-                entries={
-                  snapshot
-                    ? page.frontmatter.publicAnnotations
-                    : publicAnnotations(page.frontmatter.annotations)
-                }
-              />
-            </article>
-          </main>
+          {/* Content only: the published article's wrappers and column, no site chrome. */}
+          <div className="blog-frame blog-frame-article">
+            <main className="docs-main">
+              <div className="docs-reading-layout mx-auto">
+                <div className="docs-article-column min-w-0 px-4 py-6 md:px-6 md:pt-8 xl:px-8 xl:pt-14">
+                  <article className="min-w-0 flex-1">{body}</article>
+                </div>
+              </div>
+            </main>
+          </div>
           <script type="module" src={assets.script} />
         </body>
       </html>
