@@ -1908,7 +1908,7 @@ MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 H
 
 ### 階段 A：可擴充工作區藍圖系統（Workspace Blueprints）
 - [x] WT01 工作區藍圖 Schema、Registry 與符號 ID 重映射引擎。驗收：新增 `scripts/workspace-blueprints.mjs`（及前端型別），定義 `WorkspaceBlueprint` 結構（`databases`、`templates`、`pages`、`home`、`importers`）；實作乾跑預覽（Plan）與原子實例化（Apply），將藍圖內的符號鍵（`$key:...`）重映射為新 UUID（涵蓋 `parentId`、`database.rowTemplate`、`<DatabaseView database="..." />`、`page:ID` 連結與 `workspaces.json` 的 `home.pageId`），所有生成頁面強制 `published: false`。
-- [ ] WT02 內建藍圖庫與「從藍圖建立工作區／套用藍圖」介面。驗收：提供 `blank`（空白）、`leetcode`（LeetCode 刷題與複習）、`knowledge-base`（技術研究與 RFC）三款內建藍圖；在新增工作區彈窗與工作區設定提供藍圖選擇器、包含項目預覽（將建立的資料庫、檢視、範本頁清單）與確認建立。
+- [x] WT02 內建藍圖庫與「從藍圖建立工作區／套用藍圖」介面。驗收：提供 `blank`（空白）、`leetcode`（LeetCode 刷題與複習）、`knowledge-base`（技術研究與 RFC）三款內建藍圖；在新增工作區彈窗與工作區設定提供藍圖選擇器、包含項目預覽（將建立的資料庫、檢視、範本頁清單）與確認建立。
 - [ ] WT03 現有工作區結構匯出為自訂藍圖（Save Workspace as Blueprint）。驗收：可將任一工作區的「結構層」（自訂首頁、資料庫 schema／views、`template: true` 列範本頁）逆向將實際 `pageId` 轉為符號鍵並匯出為可重用藍圖（自動排除一般私人資料列、歷史與發布狀態），並可於新工作區再次套用。
 - [ ] WT04 工作區藍圖單元測試與雙瀏覽器驗收。驗收：驗證符號鍵重映射完整性、跨工作區隔離、私人預設、未知 MDX 保留，並以 Chromium／Firefox 驗證從藍圖建立工作區與匯出自訂藍圖。
 
@@ -1922,5 +1922,6 @@ MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 H
 - [ ] LC06 端到端瀏覽器驗收與測試。驗收：新增 `verify:notes-leetcode`，以雙瀏覽器（Chromium/Firefox）驗證以 `leetcode` 藍圖建立工作區、題目自動擷取建立資料庫列、狀態切換、資料庫篩選、複習排程推算、390px 手機檢視與無 JS 靜態呈現。
 
 - WT01：完成 `src/lib/workspace-blueprints.ts`（純 TypeScript 型別定義、驗證器、AST 符號鍵重映射、Plan 預覽產生器）與 `scripts/workspace-blueprints.mjs`（儲存層服務、原子實例化 apply、工作區結構匯出 exportWorkspace）。實作符號鍵（`$key:...`）重映射至 UUID，自動更新 `database.rowTemplate`、`parentId`、`<DatabaseView database="..." />` 與 `[Title](page:...)`；所有產生頁面強制 `published: false`。`workspaces.json` 支援 `home` 與 `defaultTemplates`，新增 `update` 方法。提供 `blank`、`leetcode`、`knowledge-base` 三款內建藍圖。新增 8 個單元測試與 flat／workspace-title 佈局驗證通過。
+- WT02：完成 `NewWorkspaceDialog.tsx`、`new-workspace-model.ts` 與 `.cms-blueprint-*` 樣式。在側欄提供「＋ 建立工作區…」彈窗入口，支援選擇藍圖卡片（包含空白、LeetCode、知識庫）、即時呈現項目預覽（自訂首頁、資料庫、檢視清單、範本頁、擴充匯入器）；提供工作區名稱驗證（長度、重複名稱防護）；點擊確認後呼叫 `/api/workspace/blueprints/plan` 與 `apply` 自動完成建立與切換。新增 7 個 model 單元測試通過，Astro check 與 Biome check 0 errors 通過。
 - LC00：完成 `scripts/leetcode-service.mjs` 與後端端點 `POST /api/workspace/leetcode`（經由 `workspace-api.mjs` 自動映射至 `/api/cms/leetcode`）。支援解析各種 LeetCode 題庫網址（包含 leetcode.com、leetcode.cn、包含 /description、bare slug、3sum 等）；透過官方 GraphQL API 擷取 Frontend ID、英文標題、難度、Topic Tags、各語言 Code Snippets；使用 `unified + rehype-parse + rehype-remark + remark-gfm + remark-stringify` 將題目 HTML 轉為乾淨 Markdown；具備超時中斷、429 速率限制、404 不存在題目與 502 網路錯誤處理。新增 9 個單元測試通過。
 

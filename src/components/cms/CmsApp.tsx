@@ -106,6 +106,7 @@ import { MdxSourceEditor } from './MdxSourceEditor';
 import { MiniCalendar } from './MiniCalendar';
 import { blockShortcut, inlineShortcut } from './markdown-shortcuts';
 import { loadMdx, type MdxSession, saveMdx } from './mdx-adapter';
+import { NewWorkspaceDialog } from './NewWorkspaceDialog';
 import { NoteConflictReview } from './NoteConflictReview';
 import { NoteMergeEditor } from './NoteMergeEditor';
 import {
@@ -992,7 +993,7 @@ export function CmsApp() {
       localStorage.getItem('notes-workspace') ||
       'personal'
   );
-  const [workspaceName, setWorkspaceName] = useState('');
+  const [newWorkspaceOpen, setNewWorkspaceOpen] = useState(false);
   const [transferTarget, setTransferTarget] = useState('');
   const [selectedPath, setSelectedPath] = useState<string>('');
   const [workspaceDirectories, setWorkspaceDirectories] = useState(false);
@@ -2944,33 +2945,6 @@ export function CmsApp() {
     setSidebarOpen(false);
     writeEntry({ workspaceId: next, path: '' }, options.history);
     restoreScroll(options.history === 'none' ? (options.scrollY ?? 0) : 0);
-  };
-  const createWorkspace = async () => {
-    if (dirty || savingRef.current || uploadingRef.current) {
-      setError('請先完成儲存，再建立工作區。');
-      return;
-    }
-    savingRef.current = true;
-    setSaving(true);
-    try {
-      const result = await fetchJson<{ workspace: Workspace }>(
-        '/api/workspace/workspaces',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: workspaceName }),
-        }
-      );
-      await loadPosts();
-      setWorkspaceName('');
-      savingRef.current = false;
-      switchWorkspace(result.workspace.id);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
-    }
   };
   const transferWorkspace = async () => {
     if (
@@ -6444,28 +6418,13 @@ export function CmsApp() {
           </button>
         </div>
         <div className="cms-workspace-switcher">
-          {' '}
-          <details>
-            <summary>＋ 建立工作區</summary>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                void createWorkspace();
-              }}
-            >
-              <input
-                aria-label="新工作區名稱"
-                placeholder="例如：專案筆記"
-                maxLength={80}
-                required
-                value={workspaceName}
-                onChange={(event) => setWorkspaceName(event.target.value)}
-              />
-              <button type="submit" disabled={saving || dirty}>
-                建立工作區
-              </button>
-            </form>
-          </details>
+          <button
+            type="button"
+            className="cms-add-workspace-btn"
+            onClick={() => setNewWorkspaceOpen(true)}
+          >
+            ＋ 建立工作區…
+          </button>
         </div>
 
         <div className="cms-sidebar-controls">
@@ -7263,6 +7222,15 @@ export function CmsApp() {
             }}
           />
         )}
+        <NewWorkspaceDialog
+          isOpen={newWorkspaceOpen}
+          existingNames={workspaces.map((w) => w.name)}
+          onClose={() => setNewWorkspaceOpen(false)}
+          onCreated={async (newId) => {
+            await loadPosts();
+            switchWorkspace(newId);
+          }}
+        />
         {trashNotice && (
           <section className="cms-trash-notice" aria-label="移到垃圾桶的結果">
             <p role="status">{trashNotice.message}</p>
