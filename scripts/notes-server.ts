@@ -1,6 +1,7 @@
 import { mkdir, readFile, realpath } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
+import { isAllowedClient, parseAllowList } from './allowed-clients.mjs';
 import { createWorkspaceApi } from './workspace-api.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
 import { renderWorkspacePreview } from './workspace-preview';
@@ -71,11 +72,17 @@ const server = createServer((req, res) => {
     }
   });
 });
+// Only this machine and NOTES_ALLOW_FROM (e.g. a private VPN range) may
+// connect, whichever interfaces the server listens on.
+const allowList = parseAllowList(process.env.NOTES_ALLOW_FROM);
+server.on('connection', (socket) => {
+  if (!isAllowedClient(socket.remoteAddress, allowList)) socket.destroy();
+});
 const port = Number(process.env.NOTES_PORT || 4324);
 const host = process.env.NOTES_HOST || process.env.HOST || '127.0.0.1';
 server.listen(port, host, () =>
   console.log(
-    `Notes server: http://${host}:${(server.address() as any).port} (workspace: ${pagesDir()})`
+    `Notes server: http://${host}:${(server.address() as any).port} (workspace: ${pagesDir()}; clients: this machine${allowList.map((entry) => `, ${entry.label}`).join('')})`
   )
 );
 // Daily TWSE closes for watchlists, after the market closes (see autoSync).
