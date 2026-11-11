@@ -1,5 +1,6 @@
 // Global initialization for code blocks across all pages
 
+import { initCarousels } from './carousel';
 import { initCopyButtons } from './copy-button';
 import { initTabs } from './tabs';
 
@@ -64,6 +65,9 @@ function initCodeBlocks() {
 
   // Initialize custom tabs
   initTabs();
+
+  // Image carousels
+  initCarousels();
 
   // Initialize copy buttons
   initCopyButtons();

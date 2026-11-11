@@ -955,8 +955,9 @@ export function EditorContextMenu({
                   </button>
                 )}
                 {menu.imageId &&
-                  editor.getEditorValue()[menu.blockId]?.type ===
-                    'ImageGallery' && (
+                  ['ImageGallery', 'ImageCarousel'].includes(
+                    editor.getEditorValue()[menu.blockId]?.type ?? ''
+                  ) && (
                     <button
                       role="menuitem"
                       type="button"
@@ -987,7 +988,10 @@ export function EditorContextMenu({
                   {editor.getEditorValue()[menu.blockId]?.type ===
                   'ImageGallery'
                     ? '刪除整個圖片群組'
-                    : '刪除區塊'}
+                    : editor.getEditorValue()[menu.blockId]?.type ===
+                        'ImageCarousel'
+                      ? '刪除整個輪播'
+                      : '刪除區塊'}
                 </button>
               </>
             )}

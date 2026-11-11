@@ -27,8 +27,10 @@ import {
 import { readFinanceView } from './finance-model';
 import {
   readImage,
+  readImageCarousel,
   readImageGallery,
   writeImage,
+  writeImageCarousel,
   writeImageGallery,
 } from './image-model';
 import { LIST_TYPES, listNodes, projectList } from './list-adapter';
@@ -413,6 +415,17 @@ function project(
     return {
       type: 'Image',
       root: element('image', [{ text: '' }], { ...image, nodeType: 'void' }),
+    };
+  const carousel = readImageCarousel(node, allowJsx);
+  if (carousel)
+    return {
+      type: 'ImageCarousel',
+      root: element(
+        'image-carousel',
+        carousel.map((props) =>
+          element('image', [{ text: '' }], { ...props, nodeType: 'void' })
+        )
+      ),
     };
   const gallery = readImageGallery(node, raw, allowJsx);
   if (gallery)
@@ -819,6 +832,14 @@ function printBlock(
     return String(root.props?.source ?? '');
   if (block.type === 'Image') return writeImage(root.props ?? {}, format);
   if (block.type === 'ImageGallery') return writeImageGallery(root, format);
+  if (block.type === 'ImageCarousel')
+    return writeImageCarousel(
+      (root.children as any[]).map((image) => {
+        const { nodeType: _nodeType, ...props } = image.props ?? {};
+        return props;
+      }),
+      format
+    );
   if (block.type === 'KnowledgeSource') return String(root.props?.source ?? '');
   if (block.type === 'Code' && typeof root.props?.source === 'string')
     return root.props.source;

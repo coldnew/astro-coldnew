@@ -7,6 +7,7 @@ import { COMPONENTS } from './component-registry';
 export const ATOMIC_BLOCKS = new Set([
   'Image',
   'ImageGallery',
+  'ImageCarousel',
   'Code',
   'KnowledgeSource',
   'XPostCard',
@@ -213,6 +214,17 @@ export function deleteEditorImage(
   if (isReadOnly(editor)) return;
   const block = editor.getEditorValue()[blockId];
   if (!block) return;
+  if (block.type === 'ImageCarousel') {
+    const slate = editor.blockEditorsMap[blockId];
+    const root = slate?.children[0] as any;
+    const index = root?.children.findIndex(
+      (image: any) => image.id === imageId
+    );
+    if (index === undefined || index < 0) return;
+    if (root.children.length === 1) deleteEditorBlocks(editor, [blockId]);
+    else Transforms.removeNodes(slate, { at: [0, index] });
+    return;
+  }
   if (block.type !== 'ImageGallery') {
     if (block.type === 'Image') deleteEditorBlocks(editor, [blockId]);
     return;

@@ -53,6 +53,7 @@ export const AI_COMPONENTS = new Set([
   'CodeBlockTabsList',
   'CodeBlockTabsTrigger',
   'ImageGrid',
+  'ImageCarousel',
   'ImageGridItem',
   'Diagram',
 ]);

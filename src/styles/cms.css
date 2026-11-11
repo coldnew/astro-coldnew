@@ -2973,3 +2973,8 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
   .cms-side-footer button, .cms-workspace-menu [role='menuitem'] { min-height: 40px; }
   .cms-workspace-menu [role='menu'] { right: 0; }
 }
+.cms-image-carousel { margin: 20px 0; min-width: 0; }
+.cms-image-carousel-label { margin-bottom: 8px; color: var(--cms-text-muted); font-size: 12px; user-select: none; }
+.cms-image-carousel-track { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
+.cms-image-carousel-track > * { flex: 0 0 min(320px, 80%); min-width: 0; scroll-snap-align: start; }
+.cms-image-carousel-track .cms-image-block { margin: 0; }

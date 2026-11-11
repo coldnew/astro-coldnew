@@ -105,3 +105,36 @@ test('a literal HTML line break occupies whitespace rather than a source card an
   ]);
   expect(saveMdx(value, session)).toBe(source);
 });
+
+test('an image carousel loads as one block, saves its images in order and edits one image', () => {
+  const source =
+    'Before\n\n<ImageCarousel>\n\n![one](one.png)\n\n![two](two.png "t")\n\n</ImageCarousel>\n\nAfter\n';
+  const { value, session } = loadMdx(source);
+  const carousel = Object.values(value).find(
+    (block) => block.type === 'ImageCarousel'
+  );
+  expect(carousel).toBeDefined();
+  const images = (carousel?.value[0] as any).children;
+  expect(images.map((image: any) => image.props.src)).toEqual([
+    'one.png',
+    'two.png',
+  ]);
+  expect(saveMdx(value, session)).toBe(source);
+  images[1].props.caption = 'Second';
+  const saved = saveMdx(value, session);
+  expect(saved).toContain('<ImageCarousel>\n\n![one](one.png)\n\n<NoteImage');
+  expect(saved).toContain('caption="Second"');
+  const again = loadMdx(saved);
+  expect(
+    Object.values(again.value).find((block) => block.type === 'ImageCarousel')
+  ).toBeDefined();
+});
+
+test('a carousel with anything but images stays editable source', () => {
+  const { value } = loadMdx(
+    '<ImageCarousel>\n\ntext\n\n![one](one.png)\n\n</ImageCarousel>\n'
+  );
+  expect(
+    Object.values(value).some((block) => block.type === 'ImageCarousel')
+  ).toBe(false);
+});

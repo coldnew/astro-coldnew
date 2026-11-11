@@ -258,3 +258,30 @@ export function writeImageGallery(root: any, format: 'md' | 'mdx') {
       output.slice(0, patch.start) + patch.text + output.slice(patch.end);
   return output;
 }
+
+/** `<ImageCarousel>` holding nothing but images; anything else stays source. */
+export function readImageCarousel(node: any, allowJsx: boolean) {
+  if (
+    !allowJsx ||
+    node.type !== 'mdxJsxFlowElement' ||
+    node.name !== 'ImageCarousel' ||
+    node.attributes.length ||
+    !node.children.length
+  )
+    return null;
+  const images = node.children.map((child: any) => readImage(child, true));
+  return images.includes(null) ? null : (images as Record<string, any>[]);
+}
+
+export function writeImageCarousel(
+  images: Record<string, any>[],
+  format: 'md' | 'mdx'
+) {
+  if (format === 'md') throw new Error('Image carousel requires MDX');
+  if (!images.length) return '';
+  return [
+    '<ImageCarousel>',
+    ...images.map((image) => writeImage(image, format)),
+    '</ImageCarousel>',
+  ].join('\n\n');
+}

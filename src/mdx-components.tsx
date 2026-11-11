@@ -19,6 +19,7 @@ import { Embed } from './components/Embed';
 import { FinanceBudget } from './components/FinanceBudget';
 import { FinanceView } from './components/FinanceView';
 import { GitHubCard } from './components/GitHubCard';
+import { ImageCarousel } from './components/ImageCarousel';
 import { ImageGrid, ImageGridItem } from './components/ImageGrid';
 import { Installation } from './components/Installation';
 import { LeetCodeStats } from './components/LeetCodeStats';
@@ -126,6 +127,7 @@ const defaultMdxComponents: MDXComponents = {
   LeetCodeStats,
   NoteImage,
   Diagram,
+  ImageCarousel,
   ImageGrid,
   ImageGridItem,
   Callout,

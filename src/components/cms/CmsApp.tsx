@@ -92,6 +92,7 @@ import { changedFrontmatter } from './frontmatter-changes';
 import { GitPanel } from './GitPanel';
 import { HistoryPanel } from './HistoryPanel';
 import { ImageBlock } from './ImageBlock';
+import { ImageCarousel } from './ImageCarousel';
 import { ImageGallery } from './ImageGallery';
 import { imageProps } from './image-model';
 import {
@@ -457,6 +458,7 @@ const PLUGINS = [
   }),
   KnowledgeCode,
   ImageGallery,
+  ImageCarousel,
   ...COMPONENT_PLUGINS,
 ].map(withBlockHistory);
 
@@ -3962,6 +3964,15 @@ export function CmsApp() {
       .map((image) => `![${getImageAlt(image.fileName)}](${image.url})`)
       .join('\n\n');
     const firstAlt = getImageAlt(images[0]?.fileName ?? '');
+    if (images.length > 1 && !selectedPath.endsWith('.md')) {
+      const open = '<ImageCarousel>\n\n';
+      insertAtCursor(
+        `${open}${markdownImages}\n\n</ImageCarousel>\n`,
+        open.length + 2,
+        open.length + 2 + firstAlt.length
+      );
+      return;
+    }
     insertAtCursor(`${markdownImages}\n`, 2, 2 + firstAlt.length);
   };
 
@@ -5968,7 +5979,31 @@ export function CmsApp() {
     try {
       const uploaded: UploadedImage[] = [];
       for (const file of images) uploaded.push(await uploadImage(file));
-      if (visual) {
+      const carousel = uploaded.length > 1 && !selectedPath.endsWith('.md');
+      if (visual && carousel)
+        // Several images at once become one carousel, not a long column.
+        editor.insertBlock('ImageCarousel', {
+          at,
+          focus: false,
+          blockData: {
+            value: [
+              {
+                id: uniqueId(),
+                type: 'image-carousel',
+                children: uploaded.map((image) => ({
+                  id: uniqueId(),
+                  type: 'image',
+                  children: [{ text: '' }],
+                  props: {
+                    ...imageProps(image.url, getImageAlt(image.fileName)),
+                    nodeType: 'void',
+                  },
+                })),
+              },
+            ],
+          },
+        });
+      else if (visual) {
         editor.batchOperations(() => {
           for (const [index, image] of uploaded.entries())
             editor.insertBlock('Image', {

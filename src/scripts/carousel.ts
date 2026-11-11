@@ -1,0 +1,86 @@
+/** Arrows, dots and keys for `<ImageCarousel>`; safe to call repeatedly. */
+export function initCarousels(root: ParentNode = document) {
+  for (const carousel of root.querySelectorAll<HTMLElement>(
+    '[data-carousel]:not([data-carousel-ready])'
+  )) {
+    const track = carousel.querySelector<HTMLElement>('.note-carousel-track');
+    if (!track) continue;
+    carousel.setAttribute('data-carousel-ready', '');
+    const slides = () =>
+      [...track.children].filter(
+        (child): child is HTMLElement => child instanceof HTMLElement
+      );
+    const prev = carousel.querySelector<HTMLButtonElement>('.prev');
+    const next = carousel.querySelector<HTMLButtonElement>('.next');
+    const dots = carousel.querySelector<HTMLElement>('.note-carousel-dots');
+    const current = () => {
+      const center = track.scrollLeft + track.clientWidth / 2;
+      let best = 0;
+      slides().forEach((slide, index) => {
+        const middle = slide.offsetLeft + slide.offsetWidth / 2;
+        const bestSlide = slides()[best];
+        if (
+          Math.abs(middle - center) <
+          Math.abs(bestSlide.offsetLeft + bestSlide.offsetWidth / 2 - center)
+        )
+          best = index;
+      });
+      return best;
+    };
+    const go = (index: number) => {
+      const list = slides();
+      const target = list[Math.max(0, Math.min(list.length - 1, index))];
+      if (!target) return;
+      track.scrollTo({
+        left: target.offsetLeft - (track.clientWidth - target.offsetWidth) / 2,
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth',
+      });
+    };
+    const update = () => {
+      const list = slides();
+      const index = current();
+      carousel.dataset.index = String(index);
+      if (prev) prev.disabled = index === 0;
+      if (next) next.disabled = index === list.length - 1;
+      dots?.querySelectorAll('button').forEach((dot, i) => {
+        dot.setAttribute('aria-current', String(i === index));
+      });
+    };
+    const list = slides();
+    if (list.length > 1) {
+      if (prev) prev.hidden = false;
+      if (next) next.hidden = false;
+      if (dots) {
+        dots.hidden = false;
+        dots.replaceChildren(
+          ...list.map((_, index) => {
+            const dot = document.createElement('button');
+            dot.type = 'button';
+            dot.setAttribute(
+              'aria-label',
+              `第 ${index + 1} 張，共 ${list.length} 張`
+            );
+            dot.addEventListener('click', () => go(index));
+            return dot;
+          })
+        );
+      }
+    }
+    prev?.addEventListener('click', () => go(current() - 1));
+    next?.addEventListener('click', () => go(current() + 1));
+    track.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft') go(current() - 1);
+      else if (event.key === 'ArrowRight') go(current() + 1);
+      else return;
+      event.preventDefault();
+    });
+    let frame = 0;
+    track.addEventListener('scroll', () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
+    });
+    update();
+  }
+}

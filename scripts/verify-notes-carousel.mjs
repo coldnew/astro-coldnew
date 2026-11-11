@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium, firefox } from 'playwright';
+
+/**
+ * Uploading several images at once inserts one <ImageCarousel>; the preview
+ * shows one image at a time with working arrows and dots, and one image can
+ * be removed from the carousel. Temporary workspace only.
+ */
+const root = await realpath(
+  await mkdtemp(path.join(os.tmpdir(), 'notes-carousel-'))
+);
+let server, browser;
+try {
+  const pages = path.join(root, 'pages');
+  await mkdir(pages);
+  await writeFile(
+    path.join(pages, '.layout.json'),
+    JSON.stringify({ version: 1, layout: 'workspace-title' })
+  );
+  const finder = createServer();
+  await new Promise((r) => finder.listen(0, '127.0.0.1', r));
+  const port = finder.address().port;
+  await new Promise((r) => finder.close(r));
+  const origin = `http://127.0.0.1:${port}`;
+  server = spawn(
+    process.execPath,
+    ['--import', 'tsx', 'scripts/notes-server.ts'],
+    {
+      env: {
+        ...process.env,
+        WORKSPACE_DIR: root,
+        PUBLICATION_DIR: path.join(root, 'publications'),
+        NOTES_HOST: '127.0.0.1',
+        NOTES_PORT: String(port),
+        NOTES_FINANCE_AUTOSYNC: '0',
+      },
+      stdio: 'pipe',
+      detached: true,
+    }
+  );
+  let logs = '';
+  server.stderr.on('data', (c) => (logs += c));
+  for (let i = 0; ; i++) {
+    try {
+      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
+    } catch {}
+    if (i > 160 || server.exitCode !== null) throw Error(logs);
+    await delay(100);
+  }
+  const api = async (route, body) => {
+    const response = await fetch(`${origin}/api/workspace/${route}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+    const data = await response.json();
+    assert(response.ok, JSON.stringify(data));
+    return data;
+  };
+
+  for (const engine of [chromium, firefox].filter((e) =>
+    (process.env.TEST_BROWSER ?? 'chromium,firefox')
+      .split(',')
+      .includes(e.name())
+  )) {
+    const name = engine.name();
+    browser = await engine.launch();
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 900 },
+    });
+    page.setDefaultTimeout(20000);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    // Three different PNGs, drawn by the browser itself.
+    const pngs = [];
+    for (const color of ['#c33', '#3a3', '#33c']) {
+      await page.setContent(
+        `<div style="width:320px;height:200px;background:${color}"></div>`
+      );
+      pngs.push(await page.locator('div').screenshot());
+    }
+    const note = (
+      await api('page', {
+        frontmatter: { title: `輪播 ${name}`, workspaceId: 'blog' },
+        markdown: '開頭\n',
+      })
+    ).post;
+    const disk = async (check) => {
+      for (let i = 0; ; i++) {
+        const text = (await api(`page?id=${note.id}`)).post.markdown;
+        if (check(text)) return text;
+        if (i > 150) throw new Error(text);
+        await delay(100);
+      }
+    };
+    await page.goto(
+      `${origin}/app?workspace=blog&path=${encodeURIComponent(note.path)}`
+    );
+    await page
+      .locator('[data-slate-string]')
+      .filter({ hasText: '開頭' })
+      .click();
+    await page.locator('input.cms-file-input[accept="image/*"]').setInputFiles(
+      pngs.map((buffer, index) => ({
+        name: `photo-${index + 1}.png`,
+        mimeType: 'image/png',
+        buffer,
+      }))
+    );
+    const block = page.locator('.cms-image-carousel');
+    await block.filter({ hasText: '輪播・3 張圖片' }).waitFor();
+    assert.equal(await block.locator('.cms-image-block').count(), 3);
+    let markdown = await disk((text) => text.includes('</ImageCarousel>'));
+    assert.equal((markdown.match(/!\[/g) ?? []).length, 3);
+    assert(markdown.indexOf('開頭') < markdown.indexOf('<ImageCarousel>'));
+
+    // The preview shows one image at a time; arrows and dots move it.
+    const preview = await browser.newPage({
+      viewport: { width: 1000, height: 900 },
+    });
+    preview.on('pageerror', (error) => errors.push(error.message));
+    await preview.goto(`${origin}/preview?page=${encodeURIComponent(note.id)}`);
+    const carousel = preview.locator('[data-carousel-ready]');
+    await carousel.waitFor();
+    const index = () => carousel.getAttribute('data-index');
+    assert.equal(await index(), '0');
+    assert(await carousel.getByRole('button', { name: '上一張' }).isDisabled());
+    await carousel.getByRole('button', { name: '下一張' }).click();
+    await preview.waitForFunction(
+      () => document.querySelector('[data-carousel]')?.dataset.index === '1'
+    );
+    await carousel.getByRole('button', { name: '第 3 張，共 3 張' }).click();
+    await preview.waitForFunction(
+      () => document.querySelector('[data-carousel]')?.dataset.index === '2'
+    );
+    assert(await carousel.getByRole('button', { name: '下一張' }).isDisabled());
+    // Once the scroll settles exactly one image is in view.
+    await preview.waitForFunction(() => {
+      const images = [...document.querySelectorAll('[data-carousel] img')];
+      return (
+        images.filter((image) => {
+          const box = image.getBoundingClientRect();
+          const track = image
+            .closest('.note-carousel-track')
+            .getBoundingClientRect();
+          return box.left >= track.left - 1 && box.right <= track.right + 1;
+        }).length === 1
+      );
+    });
+    // Keyboard arrows work on the focused strip.
+    await carousel.locator('.note-carousel-track').focus();
+    await preview.keyboard.press('ArrowLeft');
+    await preview.waitForFunction(
+      () => document.querySelector('[data-carousel]')?.dataset.index === '1'
+    );
+    await preview.setViewportSize({ width: 390, height: 844 });
+    await preview.waitForFunction(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    );
+    await preview.close();
+
+    // Removing one image keeps the carousel with the other two.
+    const second = block
+      .locator('.cms-image-block')
+      .nth(1)
+      .locator('img')
+      .first();
+    await second.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: '刪除這張圖片' }).click();
+    await block.filter({ hasText: '輪播・2 張圖片' }).waitFor();
+    markdown = await disk((text) => (text.match(/!\[/g) ?? []).length === 2);
+    assert(markdown.includes('<ImageCarousel>'));
+    assert(!markdown.includes('photo-2'));
+
+    assert.deepEqual(errors, []);
+    await browser.close();
+    browser = undefined;
+    console.log(
+      `${name}: several uploaded images become one carousel; preview arrows, dots, keys and 390px work; one image can be removed.`
+    );
+  }
+} finally {
+  await browser?.close();
+  if (server && server.exitCode === null && server.signalCode === null) {
+    const stopped = new Promise((resolve) => server.once('close', resolve));
+    process.kill(-server.pid, 'SIGTERM');
+    await stopped;
+  }
+  await rm(root, { recursive: true, force: true });
+}

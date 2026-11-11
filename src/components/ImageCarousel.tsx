@@ -1,0 +1,39 @@
+import type { ReactNode } from 'react';
+
+/**
+ * Several images shown one at a time. Without JavaScript it is a
+ * swipeable, scroll-snapping strip; `initCarousels` adds the arrows, dots
+ * and keyboard keys. The images stay ordinary authored MDX.
+ */
+export function ImageCarousel({ children }: { children?: ReactNode }) {
+  return (
+    <div className="note-carousel" data-carousel="">
+      <div
+        className="note-carousel-track"
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="圖片輪播"
+        tabIndex={0}
+      >
+        {children}
+      </div>
+      <button
+        type="button"
+        className="note-carousel-arrow prev"
+        aria-label="上一張"
+        hidden
+      >
+        ‹
+      </button>
+      <button
+        type="button"
+        className="note-carousel-arrow next"
+        aria-label="下一張"
+        hidden
+      >
+        ›
+      </button>
+      <div className="note-carousel-dots" hidden />
+    </div>
+  );
+}
