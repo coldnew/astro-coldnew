@@ -1976,3 +1976,14 @@ AIW04 完成（2026-11-11）：AI 寫入某頁時，presence 以伺服器專用�
 - [x] ED01 編輯器 Enter 更順手：空白段落按 Enter 一律新增下一行；提示框（Callout）與摺疊（Toggle）內按 Enter 在框內新增一行，於最後一行空白時再按 Enter 會離開區塊、在下方新增一般段落並把游標移過去（同 Notion）；摺疊標題按 Enter 改為開始第一行內文，不再複製出第二個標題。實作 `container-keys.ts`（與 `column-keys.ts` 同一個 keydown 流程）。驗收：新增 `verify:enter`，Chromium／Firefox 驗證段落、提示框、摺疊標題與離開摺疊後的 MDX 內容。已知：連續空白段落存成 MDX 時會合併，重新開啟後不保留多餘空行。
 
 - [x] SB01 重新設計 /app 側欄：標題列（工作區、⋯ 工作區選單收納「建立工作區／匯入 LeetCode 題目／匯出藍圖」、新增筆記）、外框搜尋欄、兩組導覽（首頁／今天／快速記錄／新對話；頁面庫／待辦／理財／本機草稿）、可收合的「每日筆記」與「AI 對話」、「頁面」標題附排序選單與膠囊篩選，底部固定列放垃圾桶、Git、發布檢查、伺服器設定與外觀。手機抽屜關閉鈕不再蓋住新增鈕，頁面列的 ⋯／＋ 不再壓在標題上。所有按鈕名稱不變。驗收：theme、context、ai、library、git、trash-chat、tree、trash-restore、quick-search 瀏覽器回歸通過；verify-notes-publication 改用新的建立工作區對話框（選空白工作區），git 測試忽略同頁狀態心跳。
+
+## Notion 匯出 Zip 匯入（Notion Export Zip Importer，2026-11-11）
+
+需求：使用者將 Notion Workspace 或頁面匯出為「Markdown & CSV」格式的 `.zip` 檔案後，能直接上傳／選取並匯入至本機工作區。支援頁面階層樹、資料庫（CSV 轉為 CMS 資料庫，列 Markdown 轉為資料庫列頁面）、附件圖片遷移、內部頁面連結重定向為 `[標題](page:uuid)`，並強制所有匯入內容為私人（`published: false`），匯入前提供乾跑預覽報告（Pages、Databases、Attachments 統計），確認後原子套用。
+
+- [ ] NI01 核心解壓與解析引擎（`scripts/notion-importer.mjs`）。實作純 Node.js 原生 ZIP 解包器（支援 Store 與 Deflate 解壓，零外部 npm 依賴）、Notion 32 碼 Hex UUID 識別與乾淨標題抽取、目錄樹階層解析、Notion Database（CSV + row MD）辨識與欄位類型推斷（Title、Number、Select、Multi-select、Date、Checkbox、URL）。
+- [ ] NI02 內部連結重映射與附件遷移。掃描 Markdown 內部的 Notion 相對連結（`[Page](path/to/page%20hex.md)`）並重寫為 CMS 內部連結 `[Title](page:new-uuid)`；將 ZIP 內的圖片與附件安全解壓寫入工作區附件目錄，並將 Markdown 圖片參照改寫為本地附件路徑；所有匯入頁面強制標記 `published: false`。
+- [ ] NI03 乾跑預覽分析與原子套用（`planNotionImport` & `applyNotionImport`）。提供 `planNotionImport` 輸出預覽報告（頁面數、資料庫數、列數、附件數、解析警告），`applyNotionImport` 批次寫入資料庫定義、列資料與頁面，並返回匯入摘要。
+- [ ] NI04 後端 HTTP API 端點。在 `scripts/workspace-api.mjs` 新增 `POST /api/workspace/notion/plan` 與 `POST /api/workspace/notion/apply`，支援二進位 `.zip` 上傳串流與錯誤處理。
+- [ ] NI05 前端匯入介面與工作區整合。建立 `NotionImportDialog.tsx`（支援拖曳上傳、檔案大小檢查、進度條、乾跑結構樹與統計報告卡片、確認匯入按鈕），並在側欄工作區選單（`⋯`）與快捷指令面板（⌘K `import-notion`）提供入口。
+- [ ] NI06 單元測試與端到端驗收。建立 `scripts/notion-importer.test.ts` 驗證 ZIP 解析、階層保留、CSV 資料庫轉換、連結重寫、附件解壓與隱私隔離；建立 `scripts/verify-notes-notion.mjs` 透過雙瀏覽器（Chromium／Firefox）驗證完整上傳、預覽與匯入流程。
