@@ -59,6 +59,7 @@ import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
 import { CrossSelectionColorTrigger } from './CrossSelectionColorTrigger';
 import { BackgroundMark, ColorMark } from './color-marks';
 import { handleColumnKeys } from './column-keys';
+import { handleContainerKeys } from './container-keys';
 import {
   COMPONENTS,
   componentByBlock,
@@ -5604,6 +5605,7 @@ export function CmsApp() {
     )
       return;
     if (handleColumnKeys(event, editor)) return;
+    if (handleContainerKeys(event, editor)) return;
     if (handleEditorDelete(event, editor)) return;
     if (event.key === 'Escape' && editor.path.selected?.length) {
       event.preventDefault();

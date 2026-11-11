@@ -1956,3 +1956,5 @@ AIW04 完成（2026-11-11）：AI 寫入某頁時，presence 以伺服器專用�
 ## 右鍵把 GitHub 網址轉成卡片（2026-11-11）
 
 - [x] GHC01 選取 GitHub repository 網址（或在指向 repo 的連結上）按右鍵，選單出現「轉成 GitHub 卡片」。選取的純文字網址走區塊選單，編輯器內的連結走連結選單（兩者共用 `github-convert.ts`）；只有 repository 根網址才出現，個人頁、issue、檔案網址不出現。先以 `/api/workspace/github` 讀取描述、星數、fork、語言與授權再插入；讀取失敗仍建立只有網址的卡片並說明原因，可在卡片上重新讀取。段落只有該網址時整段換成卡片；網址在句子中時保留原句、卡片插在下方，不刪任何文字。可用 ⌘Z 復原。驗收：github-convert 單元測試；新增 `verify:github-convert`，Chromium／Firefox 驗證整段取代、句中插入、連結轉換與讀取失敗提示、行內程式碼的純文字網址、個人頁不顯示選項與復原；既有 verify-notes-github 與右鍵選單 verify-notes-context 雙瀏覽器回歸通過。
+
+- [x] ED01 編輯器 Enter 更順手：空白段落按 Enter 一律新增下一行；提示框（Callout）與摺疊（Toggle）內按 Enter 在框內新增一行，於最後一行空白時再按 Enter 會離開區塊、在下方新增一般段落並把游標移過去（同 Notion）；摺疊標題按 Enter 改為開始第一行內文，不再複製出第二個標題。實作 `container-keys.ts`（與 `column-keys.ts` 同一個 keydown 流程）。驗收：新增 `verify:enter`，Chromium／Firefox 驗證段落、提示框、摺疊標題與離開摺疊後的 MDX 內容。已知：連續空白段落存成 MDX 時會合併，重新開啟後不保留多餘空行。
