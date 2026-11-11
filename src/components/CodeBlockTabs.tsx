@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, type ReactNode, useContext, useState } from 'react';
 
 interface CodeBlockTabsProps {
   defaultValue: string;
@@ -19,16 +19,26 @@ interface CodeBlockTabProps {
   children: ReactNode;
 }
 
+type TabsContextType = {
+  activeValue: string;
+  setActiveValue: (value: string) => void;
+};
+
+const TabsContext = createContext<TabsContextType | null>(null);
+
 export function CodeBlockTabs({ defaultValue, children }: CodeBlockTabsProps) {
+  const [activeValue, setActiveValue] = useState(defaultValue);
   return (
-    <div
-      dir="ltr"
-      data-orientation="horizontal"
-      data-default-value={defaultValue}
-      className="bg-fd-card rounded-xl border shadow-sm my-4"
-    >
-      {children}
-    </div>
+    <TabsContext.Provider value={{ activeValue, setActiveValue }}>
+      <div
+        dir="ltr"
+        data-orientation="horizontal"
+        data-default-value={defaultValue}
+        className="bg-fd-card rounded-xl border shadow-sm my-4"
+      >
+        {children}
+      </div>
+    </TabsContext.Provider>
   );
 }
 
@@ -49,13 +59,20 @@ export function CodeBlockTabsTrigger({
   value,
   children,
 }: CodeBlockTabsTriggerProps) {
+  const context = useContext(TabsContext);
+  const isActive = context ? context.activeValue === value : undefined;
   return (
     <button
       type="button"
       role="tab"
       data-value={value}
+      aria-selected={isActive}
+      data-state={
+        isActive === undefined ? undefined : isActive ? 'active' : 'inactive'
+      }
+      onClick={() => context?.setActiveValue(value)}
       className="relative group inline-flex text-sm font-medium text-nowrap items-center transition-colors gap-2 px-2 py-1.5 hover:text-fd-accent-foreground data-[state=active]:text-fd-primary [&_svg]:size-3.5"
-      tabIndex={-1}
+      tabIndex={isActive ? 0 : -1}
       data-orientation="horizontal"
     >
       <div className="absolute inset-x-2 bottom-0 h-px group-data-[state=active]:bg-fd-primary" />
@@ -65,11 +82,17 @@ export function CodeBlockTabsTrigger({
 }
 
 export function CodeBlockTab({ value, children }: CodeBlockTabProps) {
+  const context = useContext(TabsContext);
+  const isHidden = context ? context.activeValue !== value : undefined;
   return (
     <div
       role="tabpanel"
       data-value={value}
       data-orientation="horizontal"
+      data-state={
+        isHidden === undefined ? undefined : isHidden ? 'inactive' : 'active'
+      }
+      hidden={isHidden}
       className="focus-visible:outline-none"
     >
       {children}

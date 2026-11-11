@@ -468,6 +468,26 @@ const KNOWLEDGE_SNIPPETS: Record<string, string> = {
     '<Columns>\n<Column>\n\n第一欄\n\n</Column>\n<Column>\n\n第二欄\n\n</Column>\n<Column>\n\n第三欄\n\n</Column>\n</Columns>',
   Mermaid: '```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```',
   MathBlock: '```math\nE = mc^2\n```',
+  CodeBlockTabs: `<CodeBlockTabs defaultValue="optimal">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="optimal">最佳解 (Optimal)</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="alternative">其他解法 (Alternative)</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="optimal">
+
+\`\`\`cpp
+// 最佳解法
+\`\`\`
+
+  </CodeBlockTab>
+  <CodeBlockTab value="alternative">
+
+\`\`\`python
+# 其他解法或不同語言實作
+\`\`\`
+
+  </CodeBlockTab>
+</CodeBlockTabs>`,
   KnowledgeSource: '{/* Write MDX here */}',
 };
 
@@ -508,6 +528,22 @@ const SNIPPET_ITEMS: Record<string, Omit<SlashCommandItem, 'id'>> = {
     description: 'LaTeX 數學公式（KaTeX）；行內公式用 $$…$$',
     icon: <Sigma aria-hidden="true" size={18} />,
     keywords: ['math', 'latex', 'katex', 'equation', 'formula', '公式', '數學'],
+  },
+  CodeBlockTabs: {
+    title: '多語言程式碼分頁',
+    description: '切換多種語言或不同解法（如最佳解 vs 暴力解）',
+    icon: <FileCode2 aria-hidden="true" size={18} />,
+    keywords: [
+      'code',
+      'tabs',
+      'snippets',
+      'language',
+      'solution',
+      '程式碼',
+      '分頁',
+      '語言',
+      '解法',
+    ],
   },
   Mermaid: {
     title: 'Mermaid',
@@ -710,6 +746,30 @@ const OK_SNIPPETS = [
   {
     label: 'HTML',
     value: '```html preview\n<div>Interactive preview</div>\n```\n',
+  },
+  {
+    label: '多語言程式碼分頁',
+    value: `<CodeBlockTabs defaultValue="optimal">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="optimal">最佳解 (Optimal)</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="alternative">其他解法 (Alternative)</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="optimal">
+
+\`\`\`cpp
+// 最佳解法
+\`\`\`
+
+  </CodeBlockTab>
+  <CodeBlockTab value="alternative">
+
+\`\`\`python
+# 其他解法或不同語言實作
+\`\`\`
+
+  </CodeBlockTab>
+</CodeBlockTabs>
+`,
   },
   {
     label: 'Tabs',

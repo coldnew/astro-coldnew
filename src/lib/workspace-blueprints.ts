@@ -207,9 +207,26 @@ export const LEETCODE_BLUEPRINT: WorkspaceBlueprint = {
 
 ## 程式碼實作
 
+<CodeBlockTabs defaultValue="optimal">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="optimal">最佳解 (Optimal)</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="alternative">其他解法 (Alternative)</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="optimal">
+
 \`\`\`cpp
 // 最佳解法
 \`\`\`
+
+  </CodeBlockTab>
+  <CodeBlockTab value="alternative">
+
+\`\`\`python
+# 其他解法或不同語言實作
+\`\`\`
+
+  </CodeBlockTab>
+</CodeBlockTabs>
 
 ## 測試案例驗證
 

@@ -56,6 +56,15 @@ const completions = [
   ),
   snippetCompletion(
     // biome-ignore lint/suspicious/noTemplateCurlyInString: CodeMirror snippet placeholders are literal syntax.
+    '<CodeBlockTabs defaultValue="${optimal}">\n  <CodeBlockTabsList>\n    <CodeBlockTabsTrigger value="${optimal}">最佳解 (Optimal)</CodeBlockTabsTrigger>\n    <CodeBlockTabsTrigger value="${alternative}">其他解法 (Alternative)</CodeBlockTabsTrigger>\n  </CodeBlockTabsList>\n  <CodeBlockTab value="${optimal}">\n\n```cpp\n// 最佳解法\n```\n\n  </CodeBlockTab>\n  <CodeBlockTab value="${alternative}">\n\n```python\n# 其他解法\n```\n\n  </CodeBlockTab>\n</CodeBlockTabs>',
+    {
+      label: 'CodeBlockTabs',
+      type: 'class',
+      detail: '多語言或多解法程式碼切換分頁',
+    }
+  ),
+  snippetCompletion(
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: CodeMirror snippet placeholders are literal syntax.
     '<Callout type="${info}" title="${標題}">\n\n${內容}\n\n</Callout>',
     { label: 'Callout', type: 'class', detail: '提示區塊' }
   ),

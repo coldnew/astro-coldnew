@@ -102,7 +102,11 @@ describe('createLeetCodeImporter', () => {
     expect(result.post.markdown).toContain(
       'Given an array of integers `nums` and an integer `target`...'
     );
+    expect(result.post.markdown).toContain(
+      '<CodeBlockTabs defaultValue="optimal">'
+    );
     expect(result.post.markdown).toContain('vector<int> twoSum()');
+    expect(result.post.markdown).toContain('def twoSum(self): pass');
 
     // Verify it is a child of the problems database
     expect(result.post.frontmatter.parentId).toBe(result.targetDatabase.id);

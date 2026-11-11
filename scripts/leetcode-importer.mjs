@@ -107,6 +107,23 @@ export function createLeetCodeImporter({
           : snippet.langSlug
       : 'cpp';
 
+    const altSnippet =
+      question.codeSnippets?.find(
+        (s) =>
+          s.langSlug !== snippet?.langSlug &&
+          (snippet?.langSlug === 'cpp'
+            ? s.langSlug === 'python3' || s.langSlug === 'rust'
+            : s.langSlug === 'cpp' || s.langSlug === 'python3')
+      ) || question.codeSnippets?.find((s) => s.langSlug !== snippet?.langSlug);
+
+    const altFence = altSnippet
+      ? altSnippet.langSlug === 'python3'
+        ? 'python'
+        : altSnippet.langSlug === 'cpp'
+          ? 'cpp'
+          : altSnippet.langSlug
+      : 'python';
+
     // 6. Build markdown body
     let markdown = '';
     if (tplPage?.markdown) {
@@ -116,12 +133,31 @@ export function createLeetCodeImporter({
         /<TemplateValue\s+name=["']content["']\s*\/>/g,
         question.markdown
       );
-      // Insert code snippet if there's a cpp/code fence with // 最佳解法
+      // Insert code snippet if there's a code fence with // 最佳解法
       if (markdown.includes('// 最佳解法') && snippet?.code) {
+        if (langFence !== 'cpp') {
+          markdown = markdown.replace(
+            /```cpp\s*\n\s*\/\/ 最佳解法/,
+            `\`\`\`${langFence}\n// 最佳解法`
+          );
+        }
         markdown = markdown.replace('// 最佳解法', snippet.code.trim());
       }
+      // Insert alternative snippet if present in template
+      if (markdown.includes('# 其他解法或不同語言實作') && altSnippet?.code) {
+        if (altFence !== 'python') {
+          markdown = markdown.replace(
+            /```python\s*\n\s*# 其他解法或不同語言實作/,
+            `\`\`\`${altFence}\n# 其他解法或不同語言實作`
+          );
+        }
+        markdown = markdown.replace(
+          '# 其他解法或不同語言實作',
+          altSnippet.code.trim()
+        );
+      }
     } else {
-      markdown = `## 題目描述\n\n${question.markdown}\n\n## 解題思路\n\n- **核心概念**：\n- **邊界條件**：\n\n## 複雜度分析\n\n- 時間複雜度：$O(n)$\n- 空間複雜度：$O(1)$\n\n## 程式碼實作\n\n\`\`\`${langFence}\n${snippetCode}\n\`\`\`\n\n## 測試案例驗證\n\n- 範例 1：\n`;
+      markdown = `## 題目描述\n\n${question.markdown}\n\n## 解題思路\n\n- **核心概念**：\n- **邊界條件**：\n\n## 複雜度分析\n\n- 時間複雜度：$O(n)$\n- 空間複雜度：$O(1)$\n\n## 程式碼實作\n\n<CodeBlockTabs defaultValue="optimal">\n  <CodeBlockTabsList>\n    <CodeBlockTabsTrigger value="optimal">最佳解 (${snippet?.lang || 'C++'})</CodeBlockTabsTrigger>\n    ${altSnippet ? `<CodeBlockTabsTrigger value="alternative">其他語言 (${altSnippet.lang})</CodeBlockTabsTrigger>` : ''}\n  </CodeBlockTabsList>\n  <CodeBlockTab value="optimal">\n\n\`\`\`${langFence}\n${snippetCode}\n\`\`\`\n\n  </CodeBlockTab>\n  ${altSnippet ? `<CodeBlockTab value="alternative">\n\n\`\`\`${altFence}\n${altSnippet.code.trim()}\n\`\`\`\n\n  </CodeBlockTab>` : ''}\n</CodeBlockTabs>\n\n## 測試案例驗證\n\n- 範例 1：\n`;
     }
 
     // 7. Calculate title
