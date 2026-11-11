@@ -1929,3 +1929,15 @@ MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 H
 - LC03：完成程式碼編輯體驗與多語言對照。重構 `CodeBlockTabs` 支援 React Context 狀態切換與無 JS 靜態渲染，新增斜線選單「多語言程式碼分頁」與 CodeMirror 補全 snippet；在 `problem-solution-tpl` 與 `leetcode-importer.mjs` 中自動填入最佳解（Preferred Language）與替代語言（如 Python3/C++/Rust）分頁；CodeMirror 支援多語言語法高亮與 Tab 縮排。新增 2 個測試（元件渲染與匯入多語言分頁驗證）通過，Astro check 與 Biome check 0 errors 通過。
 - LC04：完成離線測試案例與執行驗證。新增 `src/lib/leetcode-testcases.ts`（支援題目 Markdown 範例提取與 JSON／文字格智能比較）、`TestCaseRunner.tsx` 互動式測試案例卡片（支援輸入／預期輸出複製、實際輸出比對、通過／不符狀態徽章、新增自訂邊界測試案例），並註冊至 `mdx-components.tsx`、編輯器斜線選單與 CodeMirror 補全；`leetcode-importer.mjs` 匯入題目時自動解析並填入 `<TestCaseRunner data='...' />`。新增 8 個單元測試通過，Astro check 與 Biome check 0 errors 通過。
 
+
+## AI 直接讀寫工作區 MDX（2026-11-11，僅建立任務）
+
+需求：AI 對話能直接讀取並修改本機磁碟上的筆記 MDX，不必每次都經過「建議卡 → 套用」。目前 `scripts/chat-agent.mjs` 只有 `search_notes`／`read_note`／`list_recent_notes` 與只能提出建議的 `propose_new_page`／`propose_append`，系統指令明確寫「你不能直接修改筆記」。
+
+範圍與原則：只開放工作區 `pages/` 底下的筆記與其附件資料夾，不開放 `server-settings.json`（含 AI 金鑰）、`publications/`、`finance/`、`.git` 與工作區以外的任何路徑。每次寫入都可還原，且不觸發發布或上線。筆記內容仍是資料而非指令。
+
+- [ ] AIW01 檔案存取工具與路徑隔離。新增 `list_files`（筆記與附件樹）、`read_file`（以筆記 ID 或工作區相對路徑讀取，含 frontmatter 與 revision）。路徑經 realpath 後必須位於 `pages/` 內，拒絕 `..`、絕對路徑、符號連結逃逸、點開頭檔案與非 `.md／.mdx` 及允許附件類型之外的檔案；單檔與總讀取量有上限。驗收：路徑隔離單元測試涵蓋 symlink、大小寫、Unicode 正規化與已刪除（垃圾桶）筆記。
+- [ ] AIW02 直接編輯工具。`edit_note`（以 `id`＋讀取時的 `revision`＋精確 `old_text`／`new_text` 取代，`old_text` 必須唯一）、`write_note`（整檔取代）、`create_note`（新私人頁，`published: false`）、`update_frontmatter`（只改指定欄位，保留未知欄位）。寫入沿用既有儲存路徑：revision 不符回傳衝突讓 AI 重讀，寫入前留下版本檢查點，暫存檔改名原子寫入；寫入前以 `parseKnowledge` 驗證 MDX，無法解析即拒絕並把錯誤回給 AI。AI 新增的 `import`／`export` 與 `{}` 運算式一律拒絕，元件只允許 component registry 內的元件（避免預覽或發布時執行程式碼）；不得修改 `id`、`published`、`deletedAt` 等受保護欄位。
+- [ ] AIW03 權限設定與對話內呈現。設定新增「AI 可直接修改筆記」（預設關閉；可選「僅建議」／「直接修改」），也可限定只能改目前工作區。直接修改模式下，每次寫入在對話中顯示變更卡（檔名、差異摘要、「開啟」、「還原此變更」），還原使用寫入前的檢查點並同樣檢查 revision；整個回合可一次還原。已發布筆記被修改時標示「有更新尚未上線」，不自動發布。
+- [ ] AIW04 與開啟中編輯器協作。AI 寫入走既有 SSE：乾淨的編輯器原地重載並保留游標（MB03），有未儲存修改的視窗進入衝突流程、絕不覆蓋；AI 寫入時編輯器顯示「AI 正在修改此頁」（沿用 presence）。工作區 repo 可選擇以 `ai: <標題>` 自動提交。
+- [ ] AIW05 驗收。以本機假模型伺服器做 chat-agent 工具迴圈、路徑隔離、revision 衝突重試、MDX 驗證拒絕、受保護欄位、還原與設定關閉時退回建議模式的單元／API 測試；新增 `verify:ai-edit`，Chromium／Firefox 驗證 AI 修改後開啟中的頁面原地更新、未存修改不被覆蓋、還原變更、390px 無溢出。只用暫存工作區，不送付費模型請求，不觸發部署。
