@@ -59,13 +59,13 @@ import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
 import { CrossSelectionColorTrigger } from './CrossSelectionColorTrigger';
 import { BackgroundMark, ColorMark } from './color-marks';
 import { handleColumnKeys } from './column-keys';
-import { handleContainerKeys } from './container-keys';
 import {
   COMPONENTS,
   componentByBlock,
   componentByName,
   writeComponent,
 } from './component-registry';
+import { handleContainerKeys } from './container-keys';
 import { DatabaseHost, DatabaseView, RowProperties } from './DatabaseView';
 import { DateMention } from './DateMentionPlugin';
 import { DocumentOutline } from './DocumentOutline';
@@ -232,10 +232,13 @@ import {
   Code2,
   Columns2,
   Columns3,
+  Download,
   ExternalLink,
   FileCode2,
   FilePlus,
   FileText,
+  FolderPlus,
+  GitBranch,
   Globe,
   Heading1,
   Heading2,
@@ -260,16 +263,20 @@ import {
   Quote,
   RotateCcw,
   Search,
+  Settings,
+  ShieldCheck,
   Sigma,
   Smile,
   SquarePen,
   Star,
   Strikethrough,
+  SunMoon,
   Superscript,
   Table2,
   Trash2,
   Type,
   Underline as UnderlineIcon,
+  Upload,
   Wallet,
   Workflow,
   X,
@@ -6517,6 +6524,43 @@ export function CmsApp() {
               </option>
             ))}
           </select>
+          <details className="cms-workspace-menu">
+            <summary aria-label="工作區選項" title="工作區選項">
+              <MoreHorizontal size={18} aria-hidden="true" />
+            </summary>
+            <div role="menu" aria-label="工作區選項">
+              {(
+                [
+                  [FolderPlus, '建立工作區…', () => setNewWorkspaceOpen(true)],
+                  [
+                    Download,
+                    '匯入 LeetCode 題目…',
+                    () => setLeetCodeImportOpen(true),
+                  ],
+                  [
+                    Upload,
+                    '匯出此工作區為藍圖…',
+                    () => setExportBlueprintOpen(true),
+                  ],
+                ] as const
+              ).map(([Icon, label, run]) => (
+                <button
+                  key={label}
+                  type="button"
+                  role="menuitem"
+                  onClick={(event) => {
+                    event.currentTarget
+                      .closest('details')
+                      ?.removeAttribute('open');
+                    setSidebarOpen(false);
+                    run();
+                  }}
+                >
+                  <Icon size={15} aria-hidden="true" /> {label}
+                </button>
+              ))}
+            </div>
+          </details>
           <button
             type="button"
             aria-label="新增筆記"
@@ -6530,101 +6574,18 @@ export function CmsApp() {
             <SquarePen size={18} aria-hidden="true" />
           </button>
         </div>
-        <div className="cms-workspace-switcher">
-          <button
-            type="button"
-            className="cms-add-workspace-btn"
-            onClick={() => setLeetCodeImportOpen(true)}
-          >
-            ⚡ 匯入 LeetCode 題目…
-          </button>
-          <button
-            type="button"
-            className="cms-add-workspace-btn"
-            onClick={() => setNewWorkspaceOpen(true)}
-          >
-            ＋ 建立工作區…
-          </button>
-          <button
-            type="button"
-            className="cms-add-workspace-btn"
-            onClick={() => setExportBlueprintOpen(true)}
-          >
-            📦 匯出此工作區為藍圖…
-          </button>
-        </div>
 
-        <div className="cms-sidebar-controls">
-          <button
-            type="button"
-            className="cms-home-nav"
-            onClick={() => {
-              setGitOpen(true);
-              setSidebarOpen(false);
-            }}
-          >
-            Git 版本與變更
-          </button>
-          <button
-            type="button"
-            className="cms-home-nav"
-            onClick={() => {
-              setServerSettingsOpen(true);
-              setSidebarOpen(false);
-            }}
-          >
-            ⚙ 伺服器設定
-          </button>
-          <label className="cms-theme-picker">
-            外觀
-            <select
-              aria-label="外觀"
-              value={themePreference}
-              onChange={(event) => {
-                const next = readThemePreference(event.target.value);
-                setThemePreference(next);
-                try {
-                  localStorage.setItem(THEME_KEY, next);
-                } catch {
-                  /* Appearance is a per-browser convenience. */
-                }
-              }}
-            >
-              <option value="system">跟隨系統</option>
-              <option value="light">淺色</option>
-              <option value="dark">深色</option>
-            </select>
-          </label>
-          <button
-            hidden={!publishingEnabled}
-            type="button"
-            onClick={async () => {
-              try {
-                const report = await fetchJson<{
-                  publicCount: number;
-                  privateCount: number;
-                  issues: string[];
-                }>('/api/workspace/publication-check');
-                setError(report.issues.join('；'));
-                setStatus(
-                  `發布檢查：${report.publicCount} 公開、${report.privateCount} 私人／垃圾桶。${report.issues.length ? '請修正問題' : '檢查通過；尚未部署'}`
-                );
-              } catch (err) {
-                setError(err instanceof Error ? err.message : String(err));
-              }
-            }}
-          >
-            檢查下次發布內容
-          </button>
-          <label className="cms-search-field">
-            <Search size={16} aria-hidden="true" />
-            <input
-              aria-label="Search posts"
-              placeholder="搜尋"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </label>
+        <label className="cms-search-field">
+          <Search size={15} aria-hidden="true" />
+          <input
+            aria-label="Search posts"
+            placeholder="搜尋"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+
+        <nav className="cms-side-nav" aria-label="快速動作">
           {showInSidebar('home') && (
             <button
               className="cms-home-nav"
@@ -6634,6 +6595,32 @@ export function CmsApp() {
               <Home size={16} aria-hidden="true" /> 工作區首頁
             </button>
           )}
+          <button
+            className="cms-home-nav"
+            type="button"
+            title="今天的每日筆記（⌘⇧D）"
+            onClick={() => void openDaily()}
+          >
+            <CalendarDays size={16} aria-hidden="true" /> 今天
+          </button>
+          <button
+            className="cms-home-nav"
+            type="button"
+            title="快速記錄到收件匣（⌥⌘N）"
+            onClick={() => setCaptureOpen(true)}
+          >
+            <InboxIcon size={16} aria-hidden="true" /> 快速記錄
+          </button>
+          <button
+            className="cms-home-nav"
+            type="button"
+            onClick={() => void newChat()}
+          >
+            <MessageSquarePlus size={16} aria-hidden="true" /> 新對話
+          </button>
+        </nav>
+
+        <nav className="cms-side-nav" aria-label="工作區功能">
           <button
             className="cms-home-nav"
             type="button"
@@ -6653,6 +6640,14 @@ export function CmsApp() {
           <button
             className="cms-home-nav"
             type="button"
+            aria-current={view === 'finance' ? 'page' : undefined}
+            onClick={() => openFinance()}
+          >
+            <Wallet size={16} aria-hidden="true" /> 理財
+          </button>
+          <button
+            className="cms-home-nav"
+            type="button"
             onClick={() => {
               setRequestedDraftKey(
                 new URLSearchParams(window.location.search).get('draft') ??
@@ -6663,38 +6658,13 @@ export function CmsApp() {
           >
             <FileText size={16} aria-hidden="true" /> 本機草稿
           </button>
-          <button
-            className="cms-home-nav"
-            type="button"
-            aria-current={view === 'finance' ? 'page' : undefined}
-            onClick={() => openFinance()}
-          >
-            <Wallet size={16} aria-hidden="true" /> 理財
-          </button>
-          <button
-            className="cms-home-nav"
-            type="button"
-            onClick={() => void newChat()}
-          >
-            <MessageSquarePlus size={16} aria-hidden="true" /> 新對話
-          </button>
-          <button
-            className="cms-home-nav"
-            type="button"
-            title="今天的每日筆記（⌘⇧D）"
-            onClick={() => void openDaily()}
-          >
-            <CalendarDays size={16} aria-hidden="true" /> 今天
-          </button>
-          <button
-            className="cms-home-nav"
-            type="button"
-            title="快速記錄到收件匣（⌥⌘N）"
-            onClick={() => setCaptureOpen(true)}
-          >
-            <InboxIcon size={16} aria-hidden="true" /> 快速記錄
-          </button>
-          {showInSidebar('calendar') && (
+        </nav>
+
+        {showInSidebar('calendar') && (
+          <details className="cms-side-section" open>
+            <summary>
+              <ChevronRight size={12} aria-hidden="true" /> 每日筆記
+            </summary>
             <MiniCalendar
               month={calendarMonth}
               days={dailyDays}
@@ -6706,20 +6676,15 @@ export function CmsApp() {
               onMonth={setCalendarMonth}
               onPick={(day) => void openDaily(day)}
             />
-          )}
-          {showInSidebar('chats') && visibleChats.length > 0 && (
+          </details>
+        )}
+
+        {showInSidebar('chats') && visibleChats.length > 0 && (
+          <details className="cms-side-section" open>
+            <summary>
+              <ChevronRight size={12} aria-hidden="true" /> AI 對話
+            </summary>
             <ul className="cms-sidebar-chats" aria-label="最近的 AI 對話">
-              <li className="cms-sidebar-chats-heading">
-                <span>AI 對話</span>
-                {visibleChats.length > 5 && (
-                  <button
-                    type="button"
-                    onClick={() => openLibrary('push', 'chats')}
-                  >
-                    全部
-                  </button>
-                )}
-              </li>
               {visibleChats.slice(0, 5).map((chat) => (
                 <li key={chat.id}>
                   <button
@@ -6743,73 +6708,73 @@ export function CmsApp() {
                   </button>
                 </li>
               ))}
+              {visibleChats.length > 5 && (
+                <li>
+                  <button
+                    type="button"
+                    className="cms-side-more"
+                    onClick={() => openLibrary('push', 'chats')}
+                  >
+                    全部對話
+                  </button>
+                </li>
+              )}
             </ul>
-          )}
-          <div className="cms-segmented" hidden={!showInSidebar('filters')}>
-            {(
-              [
-                'all',
-                'favorites',
-                'published',
-                'drafts',
-                'trash',
-              ] as FilterMode[]
-            )
-              .filter(
-                (item) =>
-                  publishingEnabled || !['published', 'drafts'].includes(item)
-              )
-              .map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  className={
-                    (item === 'trash' ? view === 'trash' : filter === item)
-                      ? 'active'
-                      : ''
-                  }
-                  onClick={() => {
-                    // The trash is its own page, not a filter of the tree.
-                    if (item === 'trash') openTrash();
-                    else setFilter(item);
-                  }}
-                >
-                  {item === 'favorites' ? (
-                    <Star size={16} aria-hidden="true" />
-                  ) : item === 'trash' ? (
-                    <Trash2 size={16} aria-hidden="true" />
-                  ) : item === 'published' ? (
-                    <Globe size={16} aria-hidden="true" />
-                  ) : (
-                    <FileText size={16} aria-hidden="true" />
-                  )}
-                  {
-                    {
-                      all: '全部筆記',
-                      favorites: '收藏',
-                      published: 'Blog 已選用',
-                      drafts: '未匯出',
-                      trash: '垃圾桶',
-                    }[item]
-                  }
-                </button>
-              ))}
-          </div>
+          </details>
+        )}
+
+        <div className="cms-side-pages-head">
+          <span>頁面</span>
           <details className="cms-nav-options">
-            <summary>
-              檢視選項 <ChevronDown size={12} aria-hidden="true" />
-            </summary>{' '}
+            <summary aria-label="檢視選項" title="檢視選項">
+              <ChevronDown size={12} aria-hidden="true" />
+            </summary>
             <select
               aria-label="Sort posts"
               value={sort}
               onChange={(event) => setSort(event.target.value as SortMode)}
             >
               <option value="manual">頁面排列順序</option>
-              <option value="updated">Recently updated</option>
-              <option value="date">Newest date</option>
-              <option value="title">Title A-Z</option>
+              <option value="updated">最近更新</option>
+              <option value="date">日期（新到舊）</option>
+              <option value="title">標題 A–Z</option>
             </select>
           </details>
+        </div>
+        <div
+          className="cms-segmented"
+          role="group"
+          aria-label="篩選頁面"
+          hidden={!showInSidebar('filters')}
+        >
+          {(['all', 'favorites', 'published', 'drafts'] as FilterMode[])
+            .filter(
+              (item) =>
+                publishingEnabled || !['published', 'drafts'].includes(item)
+            )
+            .map((item) => (
+              <button
+                key={item}
+                type="button"
+                aria-pressed={view !== 'trash' && filter === item}
+                className={view !== 'trash' && filter === item ? 'active' : ''}
+                onClick={() => setFilter(item)}
+              >
+                {item === 'favorites' ? (
+                  <Star size={13} aria-hidden="true" />
+                ) : item === 'published' ? (
+                  <Globe size={13} aria-hidden="true" />
+                ) : null}
+                {
+                  {
+                    all: '全部筆記',
+                    favorites: '收藏',
+                    published: 'Blog 已選用',
+                    drafts: '未匯出',
+                  }[item as 'all']
+                }
+              </button>
+            ))}
         </div>
 
         {showInSidebar('tree') && (
@@ -6831,6 +6796,77 @@ export function CmsApp() {
             }}
           />
         )}
+        <footer className="cms-side-footer">
+          <button
+            type="button"
+            className={view === 'trash' ? 'active' : ''}
+            hidden={!showInSidebar('filters')}
+            onClick={() => openTrash()}
+          >
+            <Trash2 size={15} aria-hidden="true" /> 垃圾桶
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setGitOpen(true);
+              setSidebarOpen(false);
+            }}
+          >
+            <GitBranch size={15} aria-hidden="true" /> Git 版本與變更
+          </button>
+          <button
+            hidden={!publishingEnabled}
+            type="button"
+            onClick={async () => {
+              try {
+                const report = await fetchJson<{
+                  publicCount: number;
+                  privateCount: number;
+                  issues: string[];
+                }>('/api/workspace/publication-check');
+                setError(report.issues.join('；'));
+                setStatus(
+                  `發布檢查：${report.publicCount} 公開、${report.privateCount} 私人／垃圾桶。${report.issues.length ? '請修正問題' : '檢查通過；尚未部署'}`
+                );
+              } catch (err) {
+                setError(err instanceof Error ? err.message : String(err));
+              }
+            }}
+          >
+            <ShieldCheck size={15} aria-hidden="true" /> 檢查下次發布內容
+          </button>
+          <div className="cms-side-footer-row">
+            <button
+              type="button"
+              onClick={() => {
+                setServerSettingsOpen(true);
+                setSidebarOpen(false);
+              }}
+            >
+              <Settings size={15} aria-hidden="true" /> 伺服器設定
+            </button>
+            <label className="cms-theme-picker" title="外觀">
+              <SunMoon size={15} aria-hidden="true" />
+              <select
+                aria-label="外觀"
+                value={themePreference}
+                onChange={(event) => {
+                  const next = readThemePreference(event.target.value);
+                  setThemePreference(next);
+                  try {
+                    localStorage.setItem(THEME_KEY, next);
+                  } catch {
+                    /* Appearance is a per-browser convenience. */
+                  }
+                }}
+              >
+                <option value="system">跟隨系統</option>
+                <option value="light">淺色</option>
+                <option value="dark">深色</option>
+              </select>
+            </label>
+          </div>
+        </footer>
       </aside>
 
       <main

@@ -131,7 +131,11 @@ try {
       writes = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('request', (request) => {
-      if (request.method() !== 'GET') writes.push(request.url());
+      if (
+        request.method() !== 'GET' &&
+        !request.url().endsWith('/api/workspace/presence')
+      )
+        writes.push(request.url());
     });
     await page.goto(
       `${origin}/app?workspace=personal&path=${encodeURIComponent('中文 renamed.mdx')}`

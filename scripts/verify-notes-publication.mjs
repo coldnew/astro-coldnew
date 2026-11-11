@@ -207,9 +207,14 @@ try {
   );
   assert.equal(note.workspaceId, 'personal');
   const stableId = note.id;
-  await page.locator('.cms-workspace-switcher summary').click();
-  await page.getByLabel('新工作區名稱', { exact: true }).fill('研究專案');
-  await page.getByRole('button', { name: '建立工作區', exact: true }).click();
+  await page.locator('.cms-workspace-menu > summary').click();
+  await page
+    .getByRole('menuitem', { name: '建立工作區…', exact: true })
+    .click();
+  const create = page.getByRole('dialog', { name: '建立新工作區' });
+  await create.getByRole('button', { name: /空白工作區/ }).click();
+  await create.getByLabel('2. 設定工作區名稱').fill('研究專案');
+  await create.getByRole('button', { name: '確認建立工作區' }).click();
   await page
     .locator('.cms-workspace-home h1')
     .filter({ hasText: '研究專案' })
