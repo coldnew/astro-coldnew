@@ -504,6 +504,7 @@ export async function applyNotionImport(
   // 1. Process attachments
   const importedAttachments = [];
   const targetDir = options.targetDirectory || (await store.read('/')).path;
+  const workspaceId = options.workspaceId || 'blog';
 
   for (const att of plan.attachments) {
     const entry = entryMap.get(att.path);
@@ -579,9 +580,10 @@ export async function applyNotionImport(
     // Create database parent page
     const dbPagePayload = {
       id: db.cmsId,
-      path: `pages/${db.title}.mdx`,
+      createId: db.cmsId,
       frontmatter: {
         title: db.title,
+        workspaceId,
         date: localDay(),
         published: false, // ALWAYS private
         database: {
@@ -647,9 +649,10 @@ export async function applyNotionImport(
       const rowId = randomUUID();
       rowPayloads.push({
         id: rowId,
-        path: `pages/${db.title}/${title}.mdx`,
+        createId: rowId,
         frontmatter: {
           title,
+          workspaceId,
           date: localDay(),
           published: false, // ALWAYS private
           parentId: createdDbPage.id,
@@ -683,9 +686,10 @@ export async function applyNotionImport(
 
     pagePayloads.push({
       id: page.cmsId,
-      path: `pages/${page.title}.mdx`,
+      createId: page.cmsId,
       frontmatter: {
         title: page.title,
+        workspaceId,
         date: localDay(),
         published: false, // ALWAYS private
         ...(parentId ? { parentId } : {}),

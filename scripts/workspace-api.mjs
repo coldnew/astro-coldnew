@@ -967,6 +967,7 @@ export function createWorkspaceApi({
         const result = await withSource(() =>
           applyNotionImport(store, databases, zipBuffer, {
             targetDirectory: BLOG_DIR,
+            workspaceId: options.workspaceId || queryOptions.workspace || 'blog',
             ...options,
             ...queryOptions,
           })
