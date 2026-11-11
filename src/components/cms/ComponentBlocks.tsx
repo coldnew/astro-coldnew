@@ -884,7 +884,9 @@ function DiagramBlock({ props, update }: Parameters<Renderer>[0]) {
         if (!link || event.metaKey || event.ctrlKey) return;
         event.preventDefault();
         event.stopPropagation();
-        openFrameViewer(href, value('alt'), link as HTMLElement);
+        openFrameViewer(href, value('alt'), link as HTMLElement, {
+          backCloses: false,
+        });
       }}
     >
       <Diagram
