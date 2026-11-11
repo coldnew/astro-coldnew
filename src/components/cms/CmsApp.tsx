@@ -113,6 +113,7 @@ import { loadMdx, type MdxSession, saveMdx } from './mdx-adapter';
 import { NewWorkspaceDialog } from './NewWorkspaceDialog';
 import { NoteConflictReview } from './NoteConflictReview';
 import { NoteMergeEditor } from './NoteMergeEditor';
+import { NotionImportDialog } from './NotionImportDialog';
 import {
   BulletedListItem,
   NumberedListItem,
@@ -235,6 +236,7 @@ import {
   Columns3,
   Download,
   ExternalLink,
+  FileArchive,
   FileCode2,
   FilePlus,
   FileText,
@@ -1096,6 +1098,7 @@ export function CmsApp() {
   );
   const [newWorkspaceOpen, setNewWorkspaceOpen] = useState(false);
   const [exportBlueprintOpen, setExportBlueprintOpen] = useState(false);
+  const [notionImportOpen, setNotionImportOpen] = useState(false);
   const [leetcodeImportOpen, setLeetCodeImportOpen] = useState(false);
   const [transferTarget, setTransferTarget] = useState('');
   const [selectedPath, setSelectedPath] = useState<string>('');
@@ -5002,6 +5005,12 @@ export function CmsApp() {
       run: () => setLeetCodeImportOpen(true),
     },
     {
+      id: 'notion-import',
+      label: '匯入 Notion 匯出 Zip',
+      keywords: ['notion', 'import', 'zip', 'markdown', '匯入'],
+      run: () => setNotionImportOpen(true),
+    },
+    {
       id: 'export-blueprint',
       label: '匯出工作區為藍圖',
       keywords: ['blueprint', 'export', 'template', '藍圖', '匯出', '範本'],
@@ -6539,6 +6548,11 @@ export function CmsApp() {
                     () => setLeetCodeImportOpen(true),
                   ],
                   [
+                    FileArchive,
+                    '匯入 Notion 匯出 Zip…',
+                    () => setNotionImportOpen(true),
+                  ],
+                  [
                     Upload,
                     '匯出此工作區為藍圖…',
                     () => setExportBlueprintOpen(true),
@@ -7411,6 +7425,14 @@ export function CmsApp() {
             workspaces.find((w) => w.id === workspaceId)?.name || workspaceId
           }
           onClose={() => setExportBlueprintOpen(false)}
+        />
+        <NotionImportDialog
+          isOpen={notionImportOpen}
+          workspaceId={workspaceId}
+          onClose={() => setNotionImportOpen(false)}
+          onImported={async () => {
+            await loadPosts();
+          }}
         />
         {trashNotice && (
           <section className="cms-trash-notice" aria-label="移到垃圾桶的結果">
