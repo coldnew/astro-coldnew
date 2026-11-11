@@ -1798,7 +1798,9 @@ GIT04b1 實作與驗收：新增持久預覽服務及 prepare／check／cancel�
 
 - [x] QA01 語法上色在高負載時曾於 Shiki scopeName 的 startIndex 讀取失敗；需重現並設計保留原始碼的降級，避免編輯器／靜態建置失敗，不取消既有字串／註解語意保護。
   - 以故障注入重現 startIndex 例外。MDX 上色失敗時保留原始 HAST 與標題，其他區塊繼續上色；既有編輯器純文字降級與字串／註解保護測試通過。8 項相關測試及隔離輸出目錄的 Astro 靜態建置通過。
-- [ ] QA02 將 5000 列資料庫的效能證據與整套並行測試負載區分；保留 100ms 實際產品目標，以可重現的量測驗收，避免測試僅因其他建置爭用 CPU 產生偶發失敗。
+- [x] QA02 將 5000 列資料庫的效能證據與整套並行測試負載區分；保留 100ms 實際產品目標，以可重現的量測驗收，避免測試僅因其他建置爭用 CPU 產生偶發失敗。
+  - 抽出共用 5000 列 fixture（`scripts/database-perf-fixture.mjs`）。新增 `npm run perf:database` 單獨量測：暖機 3 次後取 20 次樣本（`PERF_SAMPLES`／`PERF_ROWS` 可調），以中位數 < 100ms 判定並輸出 min／median／p95、匯入時間、load average 與 CPU 數，`PERF_JSON` 可存結果；負載高於 CPU 數時警示結果可能受爭用影響。本機三次閒置量測中位數 22.8–23.5ms、p95 26–29.7ms。單元測試保留 5000 列完整性（筆數、唯一標題、末列值），速度只留 10 倍寬的演算法退化防護；803 tests／138 files 並行完整通過。
+- [x] QA03 Git 2.56 推送會依 url／pushurl 字串比對設定的 remote，順帶移動 `refs/remotes/<remote>/<branch>`，違反「推送不套用上游記錄、需另行取得」的設計，使不同 pushurl 的取得來源被誤標為已含本次提交；乾淨 HEAD 上「distinct pushurl」測試已穩定失敗。推送前快照 refs/remotes，並將各 remote 對應目標分支的原值持久存入工作紀錄（最多 64 個，讀取時驗證格式）；傳送後與恢復核對時，只把被移到本次提交的 tracking ref 以 CAS（`update-ref --no-deref`，不寫 reflog）還原或刪除，並行 fetch 寫入的其他值保留。新增同一 url 推送與傳送後中斷再恢復的回歸；17 個推送案例與完整 803 tests 通過。
 
 GIT04b1 服務回歸：Chromium／Firefox 的 Git 面板演練（來源差異、中文改名歷史、錯誤後重讀、390px、Escape）再次通過，瀏覽器零寫入請求。兩個服務更新後，4321／4324 的 remote/plans 唯讀 API 均回 200。所有 prepare／check／cancel 驗證只使用合成 repo，未替真人 repo 建立預覽、推送或部署。
 

@@ -3,6 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { createContentStore } from './content-store.mjs';
+import {
+  createLargeDatabase,
+  DATABASE_GET_TARGET_MS,
+  LARGE_DATABASE_ROWS,
+  sampleDatabaseGet,
+} from './database-perf-fixture.mjs';
 import { createDatabases } from './databases.mjs';
 
 const roots: string[] = [];
@@ -452,29 +458,23 @@ test('CSV export of a view and import with new and matched columns', async () =>
   await expect(db.importCsv(page.id, '')).rejects.toThrow('CSV 沒有標題列');
 });
 
-test('5,000 rows: database query stays under 100 ms once listed', async () => {
-  const { root, db } = await setup();
-  const page = await db.create({ workspaceId: 'personal', title: '大表' });
-  const lines = ['名稱,數字,狀態,日期'];
-  for (let i = 0; i < 5000; i++)
-    lines.push(
-      `列 ${i},${i},${i % 2 ? '進行中' : '完成'},2026-11-0${(i % 9) + 1}`
-    );
-  const started = performance.now();
-  expect((await db.importCsv(page.id, lines.join('\n'))).added).toBe(5000);
-  const imported = performance.now() - started;
-  await db.get(page.id);
-  const times: number[] = [];
-  for (let i = 0; i < 3; i++) {
-    const at = performance.now();
-    const data = await db.get(page.id);
-    times.push(performance.now() - at);
-    expect(data.rows).toHaveLength(5000);
-  }
-  console.log(
-    `import ${Math.round(imported)} ms, get ${times.map(Math.round).join('/')} ms (${root})`
-  );
-  expect(Math.min(...times)).toBeLessThan(100);
+// The 100 ms product target is measured alone by `npm run perf:database`
+// (QA02). Here the suite runs in parallel workers, so only a coarse guard
+// catches algorithmic regressions without failing on CPU contention.
+test('5,000 rows: database lists every row with a coarse speed guard', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'db-'));
+  roots.push(root);
+  const { db, pageId, added } = await createLargeDatabase({ root });
+  expect(added).toBe(LARGE_DATABASE_ROWS);
+  await db.get(pageId);
+  const times = await sampleDatabaseGet(db, pageId, 3, LARGE_DATABASE_ROWS);
+  const rows = (await db.get(pageId)).rows;
+  expect(new Set(rows.map((r) => r.title)).size).toBe(LARGE_DATABASE_ROWS);
+  expect(rows.find((r) => r.title === '列 4999')?.values).toMatchObject({
+    數字: 4999,
+    狀態: '進行中',
+  });
+  expect(Math.min(...times)).toBeLessThan(DATABASE_GET_TARGET_MS * 10);
 }, 120_000);
 
 test('rename preflights unknown destination keys before changing any row', async () => {
