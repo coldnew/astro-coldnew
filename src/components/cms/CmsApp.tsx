@@ -204,6 +204,7 @@ import { useTrashConfirmation } from './TrashConfirmation';
 import { MoveResults, PurgeResults } from './TrashOperationResults';
 import { TrashRecoveryPanel } from './TrashRecoveryPanel';
 import { type TrashActionResult, TrashView } from './TrashView';
+import { handleTailClick } from './tail-click';
 import {
   isMarkActive,
   linkInRange,
@@ -9221,203 +9222,221 @@ export function CmsApp() {
                           <DatabaseHost.Provider value={databaseHost}>
                             {/* Drag a block (or the selected blocks) by its ⋮⋮ handle. */}
                             <BlockDndContext editor={editor} enableMultiDrag>
-                              <YooptaEditor
-                                key={`${editorDocumentRef.current}:${pageLocked ? 'readonly' : 'editable'}`}
-                                editor={editor}
-                                // Yoopta focuses the body whenever this turns true (e.g. opening a page),
-                                // which stole focus from the title; like Notion, nothing is focused on open.
-                                autoFocus={false}
-                                renderBlock={({
-                                  children,
-                                  blockId,
-                                }: {
-                                  children: ReactNode;
-                                  blockId: string;
-                                }) => (
-                                  <SortableBlock id={blockId} useDragHandle>
-                                    <div
-                                      className="cms-block-interaction"
-                                      onMouseDown={(event) =>
-                                        beginEditorTextDrag(event, editor)
-                                      }
-                                    >
-                                      {annotationController.markers.get(blockId)
-                                        ?.length ? (
-                                        <button
-                                          type="button"
-                                          className="cms-annotation-badge"
-                                          aria-label={`查看此段 ${annotationController.markers.get(blockId)?.length} 則批注`}
-                                          onMouseDown={(event) =>
-                                            event.stopPropagation()
-                                          }
-                                          onClick={() =>
-                                            annotationController.locate(
-                                              annotationController.markers.get(
-                                                blockId
-                                              )?.[0] ?? ''
-                                            )
-                                          }
-                                        >
-                                          ◌{' '}
-                                          {
-                                            annotationController.markers.get(
-                                              blockId
-                                            )?.length
-                                          }
-                                        </button>
-                                      ) : null}
-                                      {children}
-                                    </div>
-                                  </SortableBlock>
-                                )}
-                                placeholder="輸入文字，或按 / 新增區塊…"
-                                onChange={onEditorChange}
-                                // Room to click below the last block without pushing backlinks off-screen.
-                                style={{
-                                  width: '100%',
-                                  minHeight: 'min(560px, 30dvh)',
-                                }}
+                              {/* Clicking below the last block starts a line there. */}
+                              <div
+                                className="cms-editor-surface"
+                                onMouseDown={(event) =>
+                                  handleTailClick(
+                                    event,
+                                    editor,
+                                    event.currentTarget
+                                  )
+                                }
                               >
-                                <FloatingToolbar>
-                                  {() => {
-                                    const current = selectedTextRange();
-                                    const colorSelection =
-                                      captureColorSelection(editor);
-                                    const canColor = colorSelection.ok;
-                                    const on = (mark: Mark) =>
-                                      Boolean(
-                                        current &&
-                                          isMarkActive(
-                                            current.slate,
-                                            current.range,
-                                            mark
-                                          )
-                                      );
-                                    return (
-                                      <FloatingToolbar.Content
-                                        className="cms-format-toolbar"
-                                        hidden={
-                                          selectionColors !== null || pageLocked
-                                        }
-                                        onMouseDown={(event: MouseEvent) =>
-                                          event.preventDefault()
+                                <YooptaEditor
+                                  key={`${editorDocumentRef.current}:${pageLocked ? 'readonly' : 'editable'}`}
+                                  editor={editor}
+                                  // Yoopta focuses the body whenever this turns true (e.g. opening a page),
+                                  // which stole focus from the title; like Notion, nothing is focused on open.
+                                  autoFocus={false}
+                                  renderBlock={({
+                                    children,
+                                    blockId,
+                                  }: {
+                                    children: ReactNode;
+                                    blockId: string;
+                                  }) => (
+                                    <SortableBlock id={blockId} useDragHandle>
+                                      <div
+                                        className="cms-block-interaction"
+                                        onMouseDown={(event) =>
+                                          beginEditorTextDrag(event, editor)
                                         }
                                       >
-                                        <FloatingToolbar.Group>
-                                          {(
-                                            [
+                                        {annotationController.markers.get(
+                                          blockId
+                                        )?.length ? (
+                                          <button
+                                            type="button"
+                                            className="cms-annotation-badge"
+                                            aria-label={`查看此段 ${annotationController.markers.get(blockId)?.length} 則批注`}
+                                            onMouseDown={(event) =>
+                                              event.stopPropagation()
+                                            }
+                                            onClick={() =>
+                                              annotationController.locate(
+                                                annotationController.markers.get(
+                                                  blockId
+                                                )?.[0] ?? ''
+                                              )
+                                            }
+                                          >
+                                            ◌{' '}
+                                            {
+                                              annotationController.markers.get(
+                                                blockId
+                                              )?.length
+                                            }
+                                          </button>
+                                        ) : null}
+                                        {children}
+                                      </div>
+                                    </SortableBlock>
+                                  )}
+                                  placeholder="輸入文字，或按 / 新增區塊…"
+                                  onChange={onEditorChange}
+                                  // Room to click below the last block without pushing backlinks off-screen.
+                                  style={{
+                                    width: '100%',
+                                    minHeight: 'min(560px, 30dvh)',
+                                    paddingBottom: 120,
+                                  }}
+                                >
+                                  <FloatingToolbar>
+                                    {() => {
+                                      const current = selectedTextRange();
+                                      const colorSelection =
+                                        captureColorSelection(editor);
+                                      const canColor = colorSelection.ok;
+                                      const on = (mark: Mark) =>
+                                        Boolean(
+                                          current &&
+                                            isMarkActive(
+                                              current.slate,
+                                              current.range,
+                                              mark
+                                            )
+                                        );
+                                      return (
+                                        <FloatingToolbar.Content
+                                          className="cms-format-toolbar"
+                                          hidden={
+                                            selectionColors !== null ||
+                                            pageLocked
+                                          }
+                                          onMouseDown={(event: MouseEvent) =>
+                                            event.preventDefault()
+                                          }
+                                        >
+                                          <FloatingToolbar.Group>
+                                            {(
                                               [
-                                                'bold',
-                                                '粗體',
-                                                <BoldIcon key="b" size={15} />,
-                                              ],
-                                              [
-                                                'italic',
-                                                '斜體',
-                                                <ItalicIcon
-                                                  key="i"
-                                                  size={15}
-                                                />,
-                                              ],
-                                              [
-                                                'strike',
-                                                '刪除線',
-                                                <Strikethrough
-                                                  key="s"
-                                                  size={15}
-                                                />,
-                                              ],
-                                              [
-                                                'code',
-                                                '行內程式碼',
-                                                <Code key="c" size={15} />,
-                                              ],
-                                              [
-                                                'underline',
-                                                '底線',
-                                                <UnderlineIcon
-                                                  key="u"
-                                                  size={15}
-                                                />,
-                                              ],
-                                            ] as [Mark, string, ReactNode][]
-                                          ).map(([mark, label, icon]) => (
+                                                [
+                                                  'bold',
+                                                  '粗體',
+                                                  <BoldIcon
+                                                    key="b"
+                                                    size={15}
+                                                  />,
+                                                ],
+                                                [
+                                                  'italic',
+                                                  '斜體',
+                                                  <ItalicIcon
+                                                    key="i"
+                                                    size={15}
+                                                  />,
+                                                ],
+                                                [
+                                                  'strike',
+                                                  '刪除線',
+                                                  <Strikethrough
+                                                    key="s"
+                                                    size={15}
+                                                  />,
+                                                ],
+                                                [
+                                                  'code',
+                                                  '行內程式碼',
+                                                  <Code key="c" size={15} />,
+                                                ],
+                                                [
+                                                  'underline',
+                                                  '底線',
+                                                  <UnderlineIcon
+                                                    key="u"
+                                                    size={15}
+                                                  />,
+                                                ],
+                                              ] as [Mark, string, ReactNode][]
+                                            ).map(([mark, label, icon]) => (
+                                              <FloatingToolbar.Button
+                                                key={mark}
+                                                active={on(mark)}
+                                                aria-label={label}
+                                                aria-pressed={on(mark)}
+                                                title={label}
+                                                onClick={() =>
+                                                  toggleSelectionMark(mark)
+                                                }
+                                              >
+                                                {icon}
+                                              </FloatingToolbar.Button>
+                                            ))}
                                             <FloatingToolbar.Button
-                                              key={mark}
-                                              active={on(mark)}
-                                              aria-label={label}
-                                              aria-pressed={on(mark)}
-                                              title={label}
+                                              active={Boolean(
+                                                current &&
+                                                  linkInRange(
+                                                    current.slate,
+                                                    current.range
+                                                  )
+                                              )}
+                                              aria-label="設定連結"
+                                              title="連結（⌘K）"
                                               onClick={() =>
-                                                toggleSelectionMark(mark)
+                                                window.dispatchEvent(
+                                                  new Event(EDIT_LINK_EVENT)
+                                                )
                                               }
                                             >
-                                              {icon}
+                                              <Link2 size={15} />
                                             </FloatingToolbar.Button>
-                                          ))}
-                                          <FloatingToolbar.Button
-                                            active={Boolean(
-                                              current &&
-                                                linkInRange(
-                                                  current.slate,
-                                                  current.range
+                                            <FloatingToolbar.Button
+                                              aria-label="文字顏色與背景"
+                                              title={
+                                                canColor
+                                                  ? '文字顏色與背景'
+                                                  : colorSelection.reason
+                                              }
+                                              disabled={
+                                                !canColor ||
+                                                pageLocked ||
+                                                conflict
+                                              }
+                                              onClick={(
+                                                event: MouseEvent<HTMLButtonElement>
+                                              ) =>
+                                                openSelectionColors(
+                                                  event.currentTarget
                                                 )
-                                            )}
-                                            aria-label="設定連結"
-                                            title="連結（⌘K）"
-                                            onClick={() =>
-                                              window.dispatchEvent(
-                                                new Event(EDIT_LINK_EVENT)
-                                              )
-                                            }
-                                          >
-                                            <Link2 size={15} />
-                                          </FloatingToolbar.Button>
-                                          <FloatingToolbar.Button
-                                            aria-label="文字顏色與背景"
-                                            title={
-                                              canColor
-                                                ? '文字顏色與背景'
-                                                : colorSelection.reason
-                                            }
-                                            disabled={
-                                              !canColor ||
-                                              pageLocked ||
-                                              conflict
-                                            }
-                                            onClick={(
-                                              event: MouseEvent<HTMLButtonElement>
-                                            ) =>
-                                              openSelectionColors(
-                                                event.currentTarget
-                                              )
-                                            }
-                                          >
-                                            <span
-                                              className="cms-color-trigger"
-                                              aria-hidden="true"
+                                              }
                                             >
-                                              A
-                                            </span>
+                                              <span
+                                                className="cms-color-trigger"
+                                                aria-hidden="true"
+                                              >
+                                                A
+                                              </span>
+                                            </FloatingToolbar.Button>
+                                          </FloatingToolbar.Group>
+                                          <FloatingToolbar.Separator />
+                                          <FloatingToolbar.Button
+                                            onClick={openSelectionAi}
+                                            aria-label="AI 處理選取文字"
+                                          >
+                                            ✦ AI 助手
                                           </FloatingToolbar.Button>
-                                        </FloatingToolbar.Group>
-                                        <FloatingToolbar.Separator />
-                                        <FloatingToolbar.Button
-                                          onClick={openSelectionAi}
-                                          aria-label="AI 處理選取文字"
-                                        >
-                                          ✦ AI 助手
-                                        </FloatingToolbar.Button>
-                                      </FloatingToolbar.Content>
-                                    );
-                                  }}
-                                </FloatingToolbar>
-                                <BlockDeletionControls
-                                  onAddBelow={addBlockBelow}
-                                  getSource={blocksSource}
-                                  onMoveToPage={moveBlocksToPage}
-                                />
-                              </YooptaEditor>
+                                        </FloatingToolbar.Content>
+                                      );
+                                    }}
+                                  </FloatingToolbar>
+                                  <BlockDeletionControls
+                                    onAddBelow={addBlockBelow}
+                                    getSource={blocksSource}
+                                    onMoveToPage={moveBlocksToPage}
+                                  />
+                                </YooptaEditor>
+                              </div>
                             </BlockDndContext>
                           </DatabaseHost.Provider>
                         </EditorContextMenu>
