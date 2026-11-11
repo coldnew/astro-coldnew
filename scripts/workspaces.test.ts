@@ -264,3 +264,52 @@ test('hierarchy stays inside a workspace and transfer rejects children, stale re
     ).status
   ).toBe(200);
 });
+
+test('blueprints API supports listing, planning, applying and exporting blueprints', async () => {
+  const { request } = await setup();
+
+  // 1. List built-in blueprints
+  const listRes = await request('blueprints');
+  expect(listRes.status).toBe(200);
+  expect(Array.isArray(listRes.data.blueprints)).toBe(true);
+  expect(
+    listRes.data.blueprints.some((b: { id: string }) => b.id === 'leetcode')
+  ).toBe(true);
+
+  // 2. Plan a blueprint instantiation
+  const planRes = await request('blueprints/plan', {
+    blueprintId: 'leetcode',
+    workspaceName: '刷題工作區',
+  });
+  expect(planRes.status).toBe(200);
+  expect(planRes.data.plan.workspaceName).toBe('刷題工作區');
+  expect(planRes.data.plan.items.length).toBe(3);
+
+  // 3. Apply the plan to create workspace and seed notes
+  const applyRes = await request('blueprints/apply', {
+    plan: planRes.data.plan,
+  });
+  expect(applyRes.status).toBe(201);
+  expect(applyRes.data.workspace.name).toBe('刷題工作區');
+  expect(applyRes.data.createdPages.length).toBe(3);
+  for (const page of applyRes.data.createdPages) {
+    expect(page.frontmatter.published).toBe(false);
+  }
+
+  // 4. Export the newly created workspace as a custom blueprint
+  const exportRes = await request('blueprints/export', {
+    workspaceId: applyRes.data.workspace.id,
+    name: '我的刷題範本',
+    icon: '💡',
+    description: '從刷題工作區匯出的自訂藍圖',
+  });
+  expect(exportRes.status).toBe(200);
+  expect(exportRes.data.blueprint.name).toBe('我的刷題範本');
+  expect(exportRes.data.blueprint.databases.length).toBe(1);
+  expect(exportRes.data.blueprint.templates.length).toBe(1);
+  expect(exportRes.data.blueprint.pages.length).toBe(1);
+
+  // 5. Test LeetCode endpoint validation
+  const lcInvalidRes = await request('leetcode', { url: 'not-valid-url!@#' });
+  expect(lcInvalidRes.status).toBe(400);
+});

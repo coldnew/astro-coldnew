@@ -29,7 +29,7 @@ export function createWorkspaceRegistry(root) {
     if (!workspace) throw new ContentError('Workspace not found', 404);
     return workspace;
   }
-  function create(name) {
+  function create(name, options = {}) {
     const operation = writes.then(async () => {
       if (typeof name !== 'string' || !name.trim() || name.trim().length > 80)
         throw new ContentError('Workspace name must contain 1–80 characters');
@@ -37,9 +37,13 @@ export function createWorkspaceRegistry(root) {
       if (workspaces.some((item) => item.name === name.trim()))
         throw new ContentError('Workspace name already exists', 409);
       const workspace = {
-        id: randomUUID(),
+        id: options.id || randomUUID(),
         name: name.trim(),
         publication: null,
+        ...(options.home ? { home: options.home } : {}),
+        ...(options.defaultTemplates
+          ? { defaultTemplates: options.defaultTemplates }
+          : {}),
       };
       await atomicJson(file, {
         version: 1,
@@ -50,5 +54,27 @@ export function createWorkspaceRegistry(root) {
     writes = operation.catch(() => {});
     return operation;
   }
-  return { list, require: requireWorkspace, create };
+  function update(id, updater) {
+    const operation = writes.then(async () => {
+      const workspaces = await list();
+      const index = workspaces.findIndex((item) => item.id === id);
+      if (index === -1) throw new ContentError('Workspace not found', 404);
+      const current = workspaces[index];
+      const patch = typeof updater === 'function' ? updater(current) : updater;
+      const updated = {
+        ...current,
+        ...patch,
+      };
+      const next = [...workspaces];
+      next[index] = updated;
+      await atomicJson(file, {
+        version: 1,
+        workspaces: next,
+      });
+      return updated;
+    });
+    writes = operation.catch(() => {});
+    return operation;
+  }
+  return { list, require: requireWorkspace, create, update };
 }

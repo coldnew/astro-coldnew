@@ -31,6 +31,7 @@ import { createFinanceApi } from './finance-api.mjs';
 import { createGitNoteRestore } from './git-note-restore.mjs';
 import { createGitHubService } from './github-service.mjs';
 import { createInbox } from './inbox.mjs';
+import { createLeetCodeService } from './leetcode-service.mjs';
 import { createLinkRenameOperations } from './link-rename-operations.mjs';
 import { createNoteHistory } from './note-history.mjs';
 import {
@@ -54,6 +55,7 @@ import { createTrashRecovery } from './trash-recovery.mjs';
 import { createTrashReview } from './trash-review.mjs';
 import { createTwitterService } from './twitter-service.mjs';
 import { findTitleMentions, linkMention } from './unlinked-mentions.mjs';
+import { createBlueprintService } from './workspace-blueprints.mjs';
 import { createWorkspaceGit } from './workspace-git.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
 import { createWorkspacePresence } from './workspace-presence.mjs';
@@ -252,12 +254,17 @@ export function createWorkspaceApi({
   const github = createGitHubService({
     saveAvatar: (bytes) => saveHashedFile('_github', bytes, 'webp'),
   });
+  const leetcode = createLeetCodeService();
   const twitter = createTwitterService({
     generate: ai.generate,
     saveAvatar: (bytes) => saveTwitterFile(bytes, 'webp'),
     saveMedia: saveTwitterFile,
   });
   const workspaces = createWorkspaceRegistry(path.dirname(BLOG_DIR));
+  const blueprints = createBlueprintService({
+    store,
+    workspaceRegistry: workspaces,
+  });
   // AI chats are private MDX files next to pages/, never part of the blog.
   const chats = createChatStore(path.join(path.dirname(BLOG_DIR), 'chats'), {
     withSource,
@@ -808,6 +815,46 @@ export function createWorkspaceApi({
         });
         return;
       }
+      if (url.pathname === '/api/cms/blueprints' && req.method === 'GET') {
+        sendJson(res, 200, {
+          blueprints: blueprints.list(),
+        });
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/blueprints/plan' &&
+        req.method === 'POST'
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, {
+          plan: blueprints.plan(payload),
+        });
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/blueprints/apply' &&
+        req.method === 'POST'
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        const result = await withSource(() => blueprints.apply(payload.plan));
+        sendJson(res, 201, {
+          workspace: result.workspace,
+          createdPages: result.createdPages.map(detail),
+        });
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/blueprints/export' &&
+        req.method === 'POST'
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, {
+          blueprint: await withSource(() =>
+            blueprints.exportWorkspace(payload)
+          ),
+        });
+        return;
+      }
       if (url.pathname === '/api/cms/transfer' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
@@ -1335,6 +1382,15 @@ export function createWorkspaceApi({
       if (url.pathname === '/api/cms/github' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
         sendJson(res, 200, await github.preview(payload.url));
+        return;
+      }
+      if (url.pathname === '/api/cms/leetcode' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, {
+          question: await leetcode.fetchQuestion(
+            payload.url || payload.slug || ''
+          ),
+        });
         return;
       }
       if (url.pathname === '/api/cms/inbox' && req.method === 'POST') {
