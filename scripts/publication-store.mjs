@@ -7,6 +7,7 @@ import remarkMdx from 'remark-mdx';
 import remarkParse from 'remark-parse';
 import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
+import { localDay } from '../src/lib/local-day.mjs';
 import { projectPublicAnnotations } from '../src/lib/public-annotations.mjs';
 import { atomicJson } from './atomic-json.mjs';
 import { ATTACHMENT_EXTENSIONS } from './attachment-types.mjs';
@@ -216,6 +217,26 @@ export async function captureAssets(page, notesRoot, root) {
 }
 /** Not By AI is the default: only a missing/null value or `true` declares it. */
 export const declaresNotByAi = (value) => value == null || value === true;
+/**
+ * The 「最後更新」 day a republish shows. A first publish has none. When the
+ * article text changed since the last publish and nobody set a new date by
+ * hand, it becomes today (local time); otherwise the date stays as it was.
+ */
+export function updatedDateFor(
+  metadata,
+  previousMetadata,
+  previousMarkdown,
+  markdown,
+  today = localDay()
+) {
+  const current = metadata.updatedDate ?? metadata.updated;
+  if (previousMarkdown === undefined || previousMarkdown === markdown)
+    return current;
+  const before = previousMetadata.updatedDate ?? previousMetadata.updated;
+  if (current != null && String(current) !== String(before ?? ''))
+    return current;
+  return today;
+}
 /** Public metadata a publish with these settings would store; mirrors the panel defaults. */
 export function projectMetadata(page, settings = {}, previousMetadata = {}) {
   const metadata = {};
@@ -517,6 +538,13 @@ export function createPublicationStore(
           include: (id) => Boolean(current.entries[id]),
           rowUrl: (id) => current.entries[id]?.url ?? '',
         });
+        const updatedDate = updatedDateFor(
+          metadata,
+          previousMetadata,
+          previous ? (await snapshot(previous)).markdown : undefined,
+          markdown
+        );
+        if (updatedDate) metadata.updatedDate = updatedDate;
         const saved = {
           version: 1,
           pageId: page.id,

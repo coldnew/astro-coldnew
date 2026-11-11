@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { articleSummaryDetails } from '../src/lib/article-content.ts';
+import { localDay } from '../src/lib/local-day.mjs';
 import { summaryFreshness } from '../src/lib/page-notes.mjs';
 import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
@@ -1697,7 +1698,7 @@ export function createWorkspaceApi({
               frontmatter: {
                 title: proposal.title,
                 workspaceId,
-                date: new Date().toISOString().slice(0, 10),
+                date: localDay(),
                 published: false,
               },
               markdown: `${safeMdx(proposal.markdown)}\n`,

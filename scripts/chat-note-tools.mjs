@@ -4,6 +4,7 @@ import path from 'node:path';
 import { COMPONENTS } from '../src/components/cms/component-registry.ts';
 import { lineDiff } from '../src/components/cms/line-diff.ts';
 import { parseKnowledge } from '../src/lib/knowledge-syntax.ts';
+import { localDay } from '../src/lib/local-day.mjs';
 import { ContentError } from './content-errors.mjs';
 
 /**
@@ -428,7 +429,7 @@ export function createNoteTools({
           frontmatter: {
             title,
             workspaceId: context.scope || 'personal',
-            date: new Date().toISOString().slice(0, 10),
+            date: localDay(),
             published: false,
           },
           markdown: `${markdown.trim()}\n`,

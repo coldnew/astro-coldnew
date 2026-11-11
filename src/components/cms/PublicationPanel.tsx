@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { localDay } from '../../lib/local-day.mjs';
 import { AnnotationPublicationReview } from './AnnotationPublicationReview';
 
 export type PublicationEntry = {
@@ -100,7 +101,7 @@ export function PublicationPanel({
     title,
     description,
     slug: '',
-    date: new Date().toISOString().slice(0, 10),
+    date: localDay(),
     tags: '',
     series: '',
     seriesOrder: '',

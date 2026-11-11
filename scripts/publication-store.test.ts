@@ -13,6 +13,7 @@ import {
   createTextTarget,
   projectAnnotationText,
 } from '../src/lib/annotation-projection.mjs';
+import { localDay } from '../src/lib/local-day.mjs';
 import { createContentStore } from './content-store.mjs';
 import { exportBlog } from './export-blog.mjs';
 import { initializeWorkspace } from './init-workspace.mjs';
@@ -23,6 +24,7 @@ import {
   projectMetadata,
   publishedAssetPath,
   rewritePublishedAssets,
+  updatedDateFor,
 } from './publication-store.mjs';
 
 const roots: string[] = [];
@@ -491,4 +493,66 @@ test('private annotations stay out of exports and public metadata can be removed
   expect(cleared).not.toContain('Accepted summary');
   expect(cleared).not.toContain('Author note');
   expect(cleared).toContain('Unchanged body');
+});
+
+test('updated date: none on first publish, today when the text changed, a hand-set date wins', () => {
+  const day = '2026-11-12';
+  expect(updatedDateFor({}, {}, undefined, 'a', day)).toBeUndefined();
+  expect(updatedDateFor({}, {}, 'a', 'a', day)).toBeUndefined();
+  expect(updatedDateFor({}, {}, 'a', 'b', day)).toBe(day);
+  // An inherited date moves forward when the text changes.
+  expect(
+    updatedDateFor(
+      { updatedDate: '2026-11-05' },
+      { updatedDate: '2026-11-05' },
+      'a',
+      'b',
+      day
+    )
+  ).toBe(day);
+  // A date the author just typed is kept.
+  expect(
+    updatedDateFor(
+      { updatedDate: '2026-11-10' },
+      { updatedDate: '2026-11-05' },
+      'a',
+      'b',
+      day
+    )
+  ).toBe('2026-11-10');
+  // Metadata-only republishes keep the old date.
+  expect(
+    updatedDateFor(
+      { updatedDate: '2026-11-05' },
+      { updatedDate: '2026-11-05' },
+      'a',
+      'a',
+      day
+    )
+  ).toBe('2026-11-05');
+});
+
+test('republishing changed text records today as the updated date', async () => {
+  const { notes, publications } = await setup();
+  let note = await notes.save({
+    path: 'updated.mdx',
+    frontmatter: { title: 'Updated', date: '2026-11-04' },
+    markdown: 'First draft.',
+  });
+  const first = await publications.publish(note, { slug: 'updated' });
+  expect(first.publication.metadata.date).toBe('2026-11-04');
+  expect(first.publication.metadata).not.toHaveProperty('updatedDate');
+  // Same text again: no updated date.
+  const same = await publications.publish(note, {}, first.publication.snapshot);
+  expect(same.publication.metadata).not.toHaveProperty('updatedDate');
+  note = await notes.save({ ...note, markdown: 'Second draft.' });
+  const second = await publications.publish(
+    note,
+    {},
+    same.publication.snapshot
+  );
+  expect(second.publication.metadata.date).toBe('2026-11-04');
+  expect(second.publication.metadata.updatedDate).toBe(localDay());
+  // The recorded date does not make the page look changed afterwards.
+  expect((await publications.status(note)).changed).toBe(false);
 });

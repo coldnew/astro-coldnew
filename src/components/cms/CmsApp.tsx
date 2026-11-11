@@ -24,6 +24,7 @@ import {
 } from '../../lib/emoji-search';
 import { excerptBoundary } from '../../lib/excerpt-boundary';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
+import { localDay } from '../../lib/local-day.mjs';
 import { summaryFreshness, summaryProvenance } from '../../lib/page-notes.mjs';
 import {
   instantiateTemplate,
@@ -406,7 +407,7 @@ const EMPTY_FORM: FormState = {
   workspaceId: 'personal',
   title: '',
   description: '',
-  date: new Date().toISOString().slice(0, 10),
+  date: localDay(),
   updatedDate: '',
   tags: '',
   category: '',
