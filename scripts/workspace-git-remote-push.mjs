@@ -2,6 +2,8 @@ import { lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { gitProcessGroupActive } from './git-commit-worker.mjs';
 
+const OID = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/;
+const TRACKING_LIMIT = 64;
 const RAW = { env: { GIT_NO_REPLACE_OBJECTS: '1', GIT_NO_LAZY_FETCH: '1' } };
 
 /** A frozen commit/ref is sent once. Recovery observes the remote; never resends. */
@@ -81,7 +83,63 @@ export function createWorkspaceGitRemotePush({
       )) !== null
     );
   }
-  async function verify(ctx, record, endpoint) {
+  // Git >= 2.56 opportunistically moves refs/remotes/* when the push URL
+  // equals a configured url/pushurl. A push never applies tracking here: the
+  // fetch source may differ, and upstream records come from an explicit fetch.
+  async function trackingRefs(ctx) {
+    const raw = await command(ctx.root, [
+      'for-each-ref',
+      '--format=%(refname)%00%(objectname)',
+      'refs/remotes/',
+    ]);
+    const refs = new Map();
+    for (const line of raw.split('\n')) {
+      const [name, oid] = line.split('\0');
+      if (name && OID.test(oid ?? '')) refs.set(name, oid);
+    }
+    return refs;
+  }
+  async function trackingCandidates(ctx, refs, targetRef) {
+    const branch = targetRef.replace(/^refs\/heads\//, '');
+    const names = (await command(ctx.root, ['remote']))
+      .split('\n')
+      .filter(Boolean);
+    if (names.length > TRACKING_LIMIT) return null;
+    return Object.fromEntries(
+      names.map((name) => {
+        const ref = `refs/remotes/${name}/${branch}`;
+        return [ref, refs.get(ref) ?? null];
+      })
+    );
+  }
+  async function restoreTracking(ctx, record, before) {
+    const saved =
+      before ?? new Map(Object.entries(record.trackingBefore ?? {}));
+    if (!before && !record.trackingBefore) return;
+    const now = await trackingRefs(ctx);
+    const names = new Set([...saved.keys(), ...(before ? now.keys() : [])]);
+    for (const ref of names) {
+      const old = saved.get(ref) ?? null;
+      if (now.get(ref) !== record.plan.head || old === record.plan.head)
+        continue;
+      // CAS from the pushed commit only; a concurrent fetch result stays.
+      await command(
+        ctx.root,
+        [
+          '-c',
+          'core.logAllRefUpdates=false',
+          'update-ref',
+          '--no-deref',
+          ...(old
+            ? [ref, old, record.plan.head]
+            : ['-d', ref, record.plan.head]),
+        ],
+        true
+      );
+    }
+  }
+  async function verify(ctx, record, endpoint, trackingBefore) {
+    await restoreTracking(ctx, record, trackingBefore);
     let remoteCommit;
     try {
       if ((await transport(ctx, record.plan)) !== endpoint)
@@ -181,6 +239,12 @@ export function createWorkspaceGitRemotePush({
       }
       if (remoteBefore === record.plan.head)
         return verify(ctx, record, endpoint);
+      const trackingBefore = await trackingRefs(ctx);
+      record.trackingBefore = await trackingCandidates(
+        ctx,
+        trackingBefore,
+        record.plan.targetRef
+      );
       record.phase = 'sending';
       await write(ctx, record);
       await beforePush?.(record);
@@ -220,10 +284,10 @@ export function createWorkspaceGitRemotePush({
           { timeoutMs: 90000, ...RAW }
         );
       } catch {
-        return verify(ctx, record, endpoint);
+        return verify(ctx, record, endpoint, trackingBefore);
       }
       await afterPush?.(record);
-      return verify(ctx, record, endpoint);
+      return verify(ctx, record, endpoint, trackingBefore);
     });
   }
   async function recoverRemotePush({ id, token }) {

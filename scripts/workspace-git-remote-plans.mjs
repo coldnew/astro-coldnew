@@ -339,6 +339,17 @@ export function createWorkspaceGitRemotePlans({
         !OID.test(record.remoteBefore)) ||
       (record.phase !== undefined &&
         !['observing', 'sending'].includes(record.phase)) ||
+      (record.trackingBefore !== undefined &&
+        record.trackingBefore !== null &&
+        (typeof record.trackingBefore !== 'object' ||
+          Array.isArray(record.trackingBefore) ||
+          Object.keys(record.trackingBefore).length > 64 ||
+          Object.entries(record.trackingBefore).some(
+            ([ref, oid]) =>
+              !ref.startsWith('refs/remotes/') ||
+              ref.includes('..') ||
+              (oid !== null && !OID.test(oid))
+          ))) ||
       (record.result?.remoteCommit !== undefined &&
         record.result.remoteCommit !== null &&
         !OID.test(record.result.remoteCommit)) ||

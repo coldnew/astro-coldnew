@@ -134,6 +134,41 @@ test('push honors a distinct pushurl, sends one frozen commit/ref and preserves 
   expect((await f.api().applyRemotePush(plan)).state).toBe('succeeded');
 });
 
+test('a push to the configured url leaves tracking for an explicit fetch, including after an interrupted sender', async () => {
+  const f = await setup();
+  const tracking = () =>
+    f
+      .git('rev-parse', `refs/remotes/fixture/${f.branch}`)
+      .then((s) => s.trim());
+  const head = await f.localCommit();
+  const plan = await f.api().prepareRemote('push');
+  expect(await f.api().applyRemotePush(plan)).toMatchObject({
+    state: 'succeeded',
+    result: { remoteCommit: head, trackingApplied: false },
+  });
+  // Git 2.56 moves the matching remote-tracking ref during push; it is put back.
+  expect(await tracking()).toBe(f.old);
+
+  await writeFile(path.join(f.root, 'code.ts'), 'second local change');
+  await f.git('commit', '-qam', 'Second local');
+  const next = (await f.git('rev-parse', 'HEAD')).trim();
+  const interrupted = await f.api().prepareRemote('push');
+  await expect(
+    f
+      .api({
+        afterPush: async () => {
+          throw new Error('sender stopped after transfer');
+        },
+      })
+      .applyRemotePush(interrupted)
+  ).rejects.toThrow('sender stopped');
+  expect(await f.api().recoverRemotePush(interrupted)).toMatchObject({
+    state: 'succeeded',
+    result: { remoteCommit: next, trackingApplied: false },
+  });
+  expect(await tracking()).toBe(f.old);
+});
+
 test('actual remote divergence is rejected even when local tracking still appears behind the frozen HEAD', async () => {
   const f = await setup();
   await f.localCommit();
