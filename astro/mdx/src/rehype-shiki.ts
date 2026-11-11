@@ -118,11 +118,19 @@ export function rehypeShiki(options: RehypeShikiOptions = {}) {
               transformers: [codeTransformer(lang, meta)],
             });
           } catch {
-            // The original HAST remains escaped, copyable and complete.
-            // Without scope data, semantic decorations could color strings
-            // and comments as if they were source code.
-            if (title) node.properties.title = title;
-            return;
+            // Plain text has no scopes, so no semantic decoration can color
+            // it as source code; it keeps the usual scrollable code figure
+            // (e.g. languages without a grammar such as `org`).
+            try {
+              highlighted = await codeToHast(source, {
+                ...shikiOptions,
+                lang: 'text',
+              });
+            } catch {
+              // The original HAST remains escaped, copyable and complete.
+              if (title) node.properties.title = title;
+              return;
+            }
           }
           const pre = highlighted.children.find(
             (child): child is Element =>
