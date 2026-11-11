@@ -1904,12 +1904,13 @@ MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 H
 
 ## LeetCode 學習與刷題專屬工作區（2026-11-11）
 
-提供專為刷題與演算法筆記設計的工作區，整合題目規格、多語言解答（C/C++、Python、Rust 等）、複雜度分析、測試案例與複習間隔（Spaced Repetition），檔案完全以本地 MDX 為唯一事實來源。
+提供專為刷題與演算法筆記設計的工作區，整合題目自動擷取（LeetCode API）、多語言解答（C/C++、Python、Rust 等）、複雜度分析、測試案例與複習間隔（Spaced Repetition），檔案完全以本地 MDX 為唯一事實來源。
 
-- [ ] LC01 LeetCode 工作區規格與專屬題目範本。驗收：新增 `leetcode` 工作區（`workspaces.json` 註冊），建立標準題目筆記範本（題號、英文/中文題目名稱、難度 Easy/Medium/Hard、Tag/分類、LeetCode 網址、題目說明、思路解法、時間/空間複雜度、程式碼實作與 Test cases）；新增題號 metadata（如 `lcId: 1`），支援 `/lc` 或範本快速建立。
+- [ ] LC00 LeetCode 題目自動擷取服務與 API。驗收：新增 `scripts/leetcode-service.mjs` 與後端端點 `POST /api/workspace/leetcode`，輸入題目網址（如 `https://leetcode.com/problems/two-sum/`）或 slug（`two-sum`），透過官方公開 GraphQL API 自動擷取：題號（Frontend ID）、英文標題、難度（Easy/Medium/Hard）、分類 Tags、題目 HTML 轉純淨 Markdown 描述、各語言官方函式模板（Code Snippets: C++, Python3, Rust, Go, Java 等）；錯誤網址、404 或速率限制回覆友善錯誤。
+- [ ] LC01 一鍵建立 LeetCode 題目筆記與範本。驗收：在 `leetcode` 工作區建立新筆記時，提供「輸入 LeetCode 網址/名稱快速匯入」彈窗與斜線指令 `/leetcode`；抓取成功後自動填入 frontmatter（`lcId`, `difficulty`, `tags`, `url`, `status: Practicing`）並產生標準 Markdown 正文（包含題目說明區塊、解題思路區塊、時間與空間複雜度分析、各語言程式碼模板），立刻進入解題狀態。
 - [ ] LC02 LeetCode 題目資料庫視圖與刷題狀態管理。驗收：建立 LeetCode 題庫總覽 DatabaseView，包含欄位：題號、標題、難度、分類標籤（Array, DP, Tree...）、解題狀態（未開始／練習中／已掌握／需重刷）、語言（C++, Python, Rust）、上次練習時間、下次複習日期（Spaced Repetition 遺忘曲線）；支援依難度、分類、狀態快速篩選與排序。
 - [ ] LC03 程式碼編輯體驗與多語言對照。驗收：支援在筆記中嵌入 CodeBlockTabs（或多語言切換區塊），讓同一題能對照不同語言寫法或不同解法（如 Brute Force vs Optimal）；整合 CodeMirror 程式碼高亮與縮排。
 - [ ] LC04 離線測試案例與執行驗證。驗收：在筆記中定義測試範例輸入與預期輸出（JSON/文字格），提供輕量驗證工具（或本機執行器 runner / test case 比較介面），離線也能比對程式碼輸出是否符合預期。
 - [ ] LC05 艾賓浩斯複習排程與刷題統計 Dashboard。驗收：LeetCode 專屬首頁 Dashboard，統計總刷題數、各難度解題比例（Easy/Medium/Hard 圓餅或進度條）、今日待複習題目清單（依間隔複習演算法推算）；點擊直接進入今日題目前往練習。
-- [ ] LC06 端到端瀏覽器驗收與測試。驗收：新增 `verify:notes-leetcode`，以雙瀏覽器（Chromium/Firefox）驗證工作區建立、題目新增、狀態切換、資料庫篩選、複習排程推算、390px 手機檢視與無 JS 靜態呈現。
+- [ ] LC06 端到端瀏覽器驗收與測試。驗收：新增 `verify:notes-leetcode`，以雙瀏覽器（Chromium/Firefox）驗證工作區建立、題目自動擷取建立、狀態切換、資料庫篩選、複習排程推算、390px 手機檢視與無 JS 靜態呈現。
 
