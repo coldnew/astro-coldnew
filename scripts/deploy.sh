@@ -15,7 +15,7 @@ for var in WORKSPACE_DIR PUBLICATION_DIR GENERATED_CONTENT_DIR BLOG_OUT_DIR; do
   value="${!var:-}"
   [[ -z "$value" ]] && continue
   case "$var:$(cd "$value" 2>/dev/null && pwd -P)" in
-    "WORKSPACE_DIR:$(pwd -P)/workspace" | "PUBLICATION_DIR:$(pwd -P)/publications/blog" | \
+    "WORKSPACE_DIR:$(pwd -P)/workspace" | "PUBLICATION_DIR:$(pwd -P)/workspace/publications/blog" | \
       "GENERATED_CONTENT_DIR:$(pwd -P)/.generated/content" | "BLOG_OUT_DIR:$(pwd -P)/dist") ;;
     *) echo "Error: refusing to deploy with $var=$value (not the real site content)" >&2; exit 1 ;;
   esac

@@ -39,9 +39,3 @@ jobs:
 
       - name: Verify standalone notes and publication isolation
         run: npm run verify:notes
-
-      - name: Build
-        run: npm run build
-
-      - name: Verify production output
-        run: npm run verify:release

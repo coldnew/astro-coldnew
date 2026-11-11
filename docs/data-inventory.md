@@ -1,6 +1,6 @@
 # 資料清冊：來源、衍生與敏感資料
 
-> 2026-11-11 更新：`workspace/` 已移出原始碼 repo（`.gitignore` 忽略整個目錄），改為獨立的私人 Git repo（`workspace/.git`，規則見 `workspace/.gitignore`）。下表的「Git 追蹤」對工作區來源而言指工作區 repo；`publications/blog/`（已公開內容）仍在原始碼 repo。原始碼 repo 先前推送的歷史仍含工作區內容，是否改寫歷史另行決定。
+> 2026-11-11 更新：`workspace/` 已移出原始碼 repo（`.gitignore` 忽略整個目錄），改為獨立的私人 Git repo（`workspace/.git`，規則見 `workspace/.gitignore`）。下表的「Git 追蹤」對工作區來源而言指工作區 repo；已公開快照、manifest 與附件移至 `workspace/publications/blog/`，同屬工作區 repo；原始碼 repo 的歷史已改寫移除 `workspace/` 與 `publications/`。GitHub CI 不再建置正式網站，`verify:release` 由每次部署（deploy.sh）在本機以真實內容執行。原始碼 repo 先前推送的歷史仍含工作區內容，是否改寫歷史另行決定。
 
 盤點日期：2026-11-07（SYS01）。依據為當時程式碼；路徑規則見 `scripts/workspace-paths.mjs`。之後新增儲存位置時必須同步更新本表，SYS05 的備份／復原演練以本表為範圍。
 

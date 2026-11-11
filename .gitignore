@@ -42,6 +42,8 @@ pnpm-debug.log*
 # The notes workspace is private content with its own Git repository
 # (workspace/.git); this repository holds source code only.
 /workspace/
+# Published snapshots live in the workspace repository too.
+/publications/
 /.generated/
 /dist-notes/
 

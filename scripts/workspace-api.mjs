@@ -301,7 +301,7 @@ export function createWorkspaceApi({
     deploy &&
     path.resolve(BLOG_DIR) === path.join(repoRoot, 'workspace', 'pages') &&
     path.resolve(publicationsRoot) ===
-      path.join(repoRoot, 'publications', 'blog')
+      path.join(repoRoot, 'workspace', 'publications', 'blog')
       ? createBlogDeployer({
           root: repoRoot,
           manifest: () => publications.manifest(),

@@ -8,6 +8,7 @@ import {
   createPublicationStore,
   projectMetadata,
 } from '../publication-store.mjs';
+import { publicationDir } from '../workspace-paths.mjs';
 import { patchMetadata } from './publish-blog.mjs';
 
 const apply = process.argv.includes('--apply');
@@ -53,7 +54,7 @@ const registry = [...groups.values()].map((group) => ({
 }));
 const notes = createContentStore('workspace/pages');
 const all = await notes.list();
-const publications = createPublicationStore('publications/blog', {
+const publications = createPublicationStore(publicationDir(), {
   notesRoot: 'workspace/pages',
 });
 const manifest = await publications.manifest();

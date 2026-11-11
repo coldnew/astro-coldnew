@@ -6,10 +6,11 @@ import {
   createPublicationStore,
   projectMetadata,
 } from '../publication-store.mjs';
+import { publicationDir } from '../workspace-paths.mjs';
 
 const apply = process.argv.includes('--apply');
 const notes = createContentStore('workspace/pages');
-const pubs = createPublicationStore('publications/blog', {
+const pubs = createPublicationStore(publicationDir(), {
   notesRoot: 'workspace/pages',
 });
 const all = await notes.list();

@@ -6,8 +6,9 @@ import registry from '../../src/data/legacy-series.json';
 import { getContinueReading, getSeries } from '../../src/lib/blog-navigation';
 import { blogSlug, createPublicationStore } from '../publication-store.mjs';
 import { startStaticPreview } from '../static-preview.mjs';
+import { publicationDir } from '../workspace-paths.mjs';
 
-const pubs = await createPublicationStore('publications/blog', {
+const pubs = await createPublicationStore(publicationDir(), {
   notesRoot: 'workspace/pages',
 }).active();
 const entries = pubs.map((entry) => ({
