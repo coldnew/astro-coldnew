@@ -150,6 +150,7 @@ import {
 } from './notes-history';
 import { PageBacklinks } from './PageBacklinks';
 import { CoverPicker, IconPicker } from './PageDecor';
+import { PagePresence } from './PagePresence';
 import { type PageMove, PageTree } from './PageTree';
 import { PublicationPanel } from './PublicationPanel';
 import { PublicSummaryPanel } from './PublicSummaryPanel';
@@ -6984,6 +6985,17 @@ export function CmsApp() {
             >
               {saveState.text}
             </div>
+            <PagePresence
+              pageId={
+                selectedPath &&
+                allPosts.some(
+                  (post) => post.id === draftPageRef.current && !post.deletedAt
+                )
+                  ? (draftPageRef.current ?? undefined)
+                  : undefined
+              }
+              editing={dirty || saving}
+            />
             {!dirty &&
               !saving &&
               status &&

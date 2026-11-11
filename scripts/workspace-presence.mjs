@@ -1,6 +1,6 @@
 import { ContentError } from './content-errors.mjs';
 
-const states = new Set(['viewing', 'editing']);
+const states = new Set(['viewing', 'editing', 'closed']);
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const pageIdValid = (value) =>
   typeof value === 'string' &&
@@ -33,7 +33,9 @@ export function createWorkspacePresence({
   const snapshot = (pageId) => ({
     pageId,
     sessions: [...sessions.values()]
-      .filter((session) => session.pageId === pageId)
+      .filter(
+        (session) => session.pageId === pageId && session.state !== 'closed'
+      )
       .map(({ sessionId, state }) => ({ sessionId, state })),
   });
   const notify = (pageIds) => {

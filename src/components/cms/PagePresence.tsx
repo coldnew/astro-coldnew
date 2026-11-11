@@ -1,0 +1,133 @@
+import { useEffect, useRef, useState } from 'react';
+
+type Peer = { sessionId: string; state: 'viewing' | 'editing' };
+type Snapshot = { pageId: string; sessions: Peer[] };
+
+export function PagePresence({
+  pageId,
+  editing,
+}: {
+  pageId?: string;
+  editing: boolean;
+}) {
+  const [sessionId] = useState(() => crypto.randomUUID());
+  const sequence = useRef(0);
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
+  const sendRef = useRef<(() => void) | undefined>(undefined);
+  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [connected, setConnected] = useState(false);
+  const [heartbeatOk, setHeartbeatOk] = useState(false);
+
+  useEffect(() => {
+    if (!pageId) return;
+    let active = true;
+    setSnapshot(undefined);
+    setConnected(false);
+    setHeartbeatOk(false);
+    const source = new EventSource(
+      `/api/workspace/presence/events?pageId=${encodeURIComponent(pageId)}`
+    );
+    const payload = (state: 'viewing' | 'editing' | 'closed') => ({
+      sessionId,
+      pageId,
+      state,
+      sequence: ++sequence.current,
+    });
+    let latestHeartbeat = 0;
+    const send = () => {
+      const input = payload(editingRef.current ? 'editing' : 'viewing');
+      latestHeartbeat = input.sequence;
+      void fetch('/api/workspace/presence', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+        signal: AbortSignal.timeout(8000),
+      })
+        .then((response) => {
+          if (active && latestHeartbeat === input.sequence)
+            setHeartbeatOk(response.ok);
+        })
+        .catch(() => {
+          if (active && latestHeartbeat === input.sequence)
+            setHeartbeatOk(false);
+        });
+    };
+    const closeSession = () => {
+      const body = JSON.stringify(payload('closed'));
+      void fetch('/api/workspace/presence', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        keepalive: true,
+      }).catch(() => {});
+    };
+    const receive = (event: MessageEvent) => {
+      try {
+        const value = JSON.parse(event.data) as Snapshot;
+        if (
+          active &&
+          value.pageId === pageId &&
+          Array.isArray(value.sessions) &&
+          value.sessions.every(
+            (peer) =>
+              typeof peer.sessionId === 'string' &&
+              ['viewing', 'editing'].includes(peer.state)
+          )
+        ) {
+          setSnapshot(value);
+          setConnected(true);
+        }
+      } catch {
+        // Reconnection supplies a complete snapshot.
+      }
+    };
+    source.addEventListener('presence', receive as EventListener);
+    source.onerror = () => {
+      if (active) setConnected(false);
+    };
+    source.onopen = send;
+    sendRef.current = send;
+    send();
+    const timer = window.setInterval(send, 15000);
+    window.addEventListener('online', send);
+    window.addEventListener('pageshow', send);
+    window.addEventListener('pagehide', closeSession);
+    return () => {
+      active = false;
+      sendRef.current = undefined;
+      window.clearInterval(timer);
+      window.removeEventListener('online', send);
+      window.removeEventListener('pageshow', send);
+      window.removeEventListener('pagehide', closeSession);
+      source.close();
+      closeSession();
+    };
+  }, [pageId, sessionId]);
+
+  useEffect(() => {
+    void editing;
+    void pageId;
+    sendRef.current?.();
+  }, [editing, pageId]);
+
+  if (!pageId) return null;
+  if (!connected || !heartbeatOk || snapshot?.pageId !== pageId)
+    return (
+      <span className="cms-page-presence" role="status">
+        同頁連線確認中
+      </span>
+    );
+  const peers = snapshot.sessions.filter(
+    (peer) => peer.sessionId !== sessionId
+  );
+  if (!peers.length) return null;
+  const editors = peers.filter((peer) => peer.state === 'editing').length;
+  return (
+    <span className="cms-page-presence" role="status">
+      {editors
+        ? `${editors} 個其他視窗正在編輯`
+        : `${peers.length} 個其他視窗正在檢視`}
+    </span>
+  );
+}

@@ -39,6 +39,12 @@ test('presence scopes events, rejects stale page changes and expires sessions', 
     expect((other.at(-1) as { sessions: unknown[] }).sessions).toHaveLength(1);
     vi.advanceTimersByTime(100);
     expect(other.at(-1)).toEqual({ pageId: 'other', sessions: [] });
+    presence.heartbeat({ ...input, sequence: 4 });
+    presence.heartbeat({ ...input, state: 'closed', sequence: 5 });
+    expect(first.at(-1)).toEqual({ pageId: 'first', sessions: [] });
+    expect(presence.heartbeat({ ...input, sequence: 4 })).toEqual({
+      accepted: false,
+    });
     stop();
     const count = first.length;
     presence.heartbeat({ ...input, sequence: 4 });

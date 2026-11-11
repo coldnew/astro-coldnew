@@ -100,6 +100,12 @@ try {
     clients.push(page);
   }
   const [a, b] = clients;
+  for (const client of clients)
+    await client
+      .locator('.cms-page-presence')
+      .filter({ hasText: '其他視窗正在檢視' })
+      .waitFor();
+
   const title = (page) =>
     page.getByRole('textbox', { name: '筆記標題', exact: true });
   const text = (page, value) =>
@@ -131,9 +137,16 @@ try {
   await b.clock.install();
   await b.clock.pauseAt(new Date());
   await b.route('**/api/workspace/**', (route) =>
-    route.request().method() === 'GET' ? route.continue() : route.abort()
+    route.request().method() === 'GET' ||
+    route.request().url().endsWith('/presence')
+      ? route.continue()
+      : route.abort()
   );
   await append(b, ' Firefox local draft.');
+  await a
+    .locator('.cms-page-presence')
+    .filter({ hasText: '其他視窗正在編輯' })
+    .waitFor();
   await append(a, ' Chromium remote change.');
   await a.keyboard.press(
     process.platform === 'darwin' ? 'Meta+s' : 'Control+s'
@@ -172,9 +185,26 @@ try {
     await a.evaluate(() => window.__multiBrowserMarker),
     'same-document'
   );
+  await a
+    .locator('.cms-page-presence')
+    .filter({ hasText: '其他視窗正在編輯' })
+    .waitFor();
+  await b.clock.resume();
+  await b.context().setOffline(true);
+  await b
+    .locator('.cms-page-presence')
+    .filter({ hasText: '同頁連線確認中' })
+    .waitFor();
+  await b.context().setOffline(false);
+  await b
+    .locator('.cms-page-presence')
+    .filter({ hasText: '其他視窗正在檢視' })
+    .waitFor();
+  await b.close();
+  await a.waitForFunction(() => !document.querySelector('.cms-page-presence'));
   assert.deepEqual(errors, []);
   console.log(
-    'Chromium + Firefox simultaneously: title/body live sync, same-paragraph conflict preserves local input and disk, stable-ID rename without navigation passed.'
+    'Chromium + Firefox simultaneously: title/body live sync, same-paragraph conflict preserves local input and disk, stable-ID rename, presence, reconnect and closing a peer passed.'
   );
 } finally {
   await Promise.all(browsers.map((browser) => browser.close()));

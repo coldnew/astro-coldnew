@@ -2787,3 +2787,5 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 .cms-diagram-form label { display: grid; gap: 4px; font-size: 13px; }
 .cms-diagram-form input { width: 100%; box-sizing: border-box; border: 1px solid var(--cms-c-deddd9); border-radius: 5px; padding: 7px 9px; background: var(--cms-bg); color: inherit; font: inherit; }
 .cms-diagram-form button { justify-self: start; }
+
+.cms-page-presence { color: var(--cms-text-muted); font-size: 11px; overflow-wrap: anywhere; }
