@@ -1981,9 +1981,11 @@ AIW04 完成（2026-11-11）：AI 寫入某頁時，presence 以伺服器專用�
 
 需求：使用者將 Notion Workspace 或頁面匯出為「Markdown & CSV」格式的 `.zip` 檔案後，能直接上傳／選取並匯入至本機工作區。支援頁面階層樹、資料庫（CSV 轉為 CMS 資料庫，列 Markdown 轉為資料庫列頁面）、附件圖片遷移、內部頁面連結重定向為 `[標題](page:uuid)`，並強制所有匯入內容為私人（`published: false`），匯入前提供乾跑預覽報告（Pages、Databases、Attachments 統計），確認後原子套用。
 
-- [ ] NI01 核心解壓與解析引擎（`scripts/notion-importer.mjs`）。實作純 Node.js 原生 ZIP 解包器（支援 Store 與 Deflate 解壓，零外部 npm 依賴）、Notion 32 碼 Hex UUID 識別與乾淨標題抽取、目錄樹階層解析、Notion Database（CSV + row MD）辨識與欄位類型推斷（Title、Number、Select、Multi-select、Date、Checkbox、URL）。
-- [ ] NI02 內部連結重映射與附件遷移。掃描 Markdown 內部的 Notion 相對連結（`[Page](path/to/page%20hex.md)`）並重寫為 CMS 內部連結 `[Title](page:new-uuid)`；將 ZIP 內的圖片與附件安全解壓寫入工作區附件目錄，並將 Markdown 圖片參照改寫為本地附件路徑；所有匯入頁面強制標記 `published: false`。
-- [ ] NI03 乾跑預覽分析與原子套用（`planNotionImport` & `applyNotionImport`）。提供 `planNotionImport` 輸出預覽報告（頁面數、資料庫數、列數、附件數、解析警告），`applyNotionImport` 批次寫入資料庫定義、列資料與頁面，並返回匯入摘要。
-- [ ] NI04 後端 HTTP API 端點。在 `scripts/workspace-api.mjs` 新增 `POST /api/workspace/notion/plan` 與 `POST /api/workspace/notion/apply`，支援二進位 `.zip` 上傳串流與錯誤處理。
-- [ ] NI05 前端匯入介面與工作區整合。建立 `NotionImportDialog.tsx`（支援拖曳上傳、檔案大小檢查、進度條、乾跑結構樹與統計報告卡片、確認匯入按鈕），並在側欄工作區選單（`⋯`）與快捷指令面板（⌘K `import-notion`）提供入口。
-- [ ] NI06 單元測試與端到端驗收。建立 `scripts/notion-importer.test.ts` 驗證 ZIP 解析、階層保留、CSV 資料庫轉換、連結重寫、附件解壓與隱私隔離；建立 `scripts/verify-notes-notion.mjs` 透過雙瀏覽器（Chromium／Firefox）驗證完整上傳、預覽與匯入流程。
+- [x] NI01 核心解壓與解析引擎（`scripts/notion-importer.mjs`）。實作純 Node.js 原生 ZIP 解包器（支援 Store 與 Deflate 解壓，零外部 npm 依賴）、Notion 32 碼 Hex UUID 識別與乾淨標題抽取、目錄樹階層解析、Notion Database（CSV + row MD）辨識與欄位類型推斷（Title、Number、Select、Multi-select、Date、Checkbox、URL）。
+- [x] NI02 內部連結重映射與附件遷移。掃描 Markdown 內部的 Notion 相對連結（`[Page](path/to/page%20hex.md)`）並重寫為 CMS 內部連結 `[Title](page:new-uuid)`；將 ZIP 內的圖片與附件安全解壓寫入工作區附件目錄，並將 Markdown 圖片參照改寫為本地附件路徑；所有匯入頁面強制標記 `published: false`。
+- [x] NI03 乾跑預覽分析與原子套用（`planNotionImport` & `applyNotionImport`）。提供 `planNotionImport` 輸出預覽報告（頁面數、資料庫數、列數、附件數、解析警告），`applyNotionImport` 批次寫入資料庫定義、列資料與頁面，並返回匯入摘要。
+- [x] NI04 後端 HTTP API 端點。在 `scripts/workspace-api.mjs` 新增 `POST /api/workspace/notion/plan` 與 `POST /api/workspace/notion/apply`，支援二進位 `.zip` 上傳串流與錯誤處理。
+- [x] NI05 前端匯入介面與工作區整合。建立 `NotionImportDialog.tsx`（支援拖曳上傳、檔案大小檢查、進度條、乾跑結構樹與統計報告卡片、確認匯入按鈕），並在側欄工作區選單（`⋯`）與快捷指令面板（⌘K `import-notion`）提供入口。
+- [x] NI06 單元測試與端到端驗收。建立 `scripts/notion-importer.test.ts` 驗證 ZIP 解析、階層保留、CSV 資料庫轉換、連結重寫、附件解壓與隱私隔離；建立 `scripts/verify-notes-notion.mjs` 透過雙瀏覽器（Chromium／Firefox）驗證完整上傳、預覽與匯入流程。
+
+- NI01–NI06：完成 Notion 匯出 Zip 匯入器與端到端驗證（2026-11-11）。實作純 Node.js 原生 ZIP 解包引擎（`scripts/notion-importer.mjs`），支援 Deflate 與 Store 解壓，安全防禦路徑穿越（Path Traversal）；精準抽取 Notion 32 碼 Hex UUID 與乾淨檔名／標題；自動識別 Notion 資料庫（CSV 檔案與對應資料夾內列 Markdown），推斷欄位類型（Title, Number, Select, Multi-select, Date, Checkbox, URL），建立 CMS 資料庫頁面與列頁面；清理 Notion 預置屬性標頭；雙向重映射內部 Notion 相對連結至 `[Title](page:uuid)`；抽取附件圖片至工作區 `_notion/` 附件目錄並更新 Markdown 圖片語法；所有頁面強制私人（`published: false`）。在後端提供 `POST /api/workspace/notion/plan` 與 `apply` 端點；在前端建立 `NotionImportDialog.tsx`，支援 ZIP 檔案選取、結構與資料庫統計報告預覽、確認匯入與完成反饋，並整合側欄工作區選項選單（`⋯`）與快捷指令（⌘K `import-notion`）。新增 15 個單元與元件測試通過；新增 `scripts/verify-notes-notion.mjs`，以 Chromium 與 Firefox 驗證 ZIP 上傳、預覽卡片統計、確認套用、資料庫檢視建立、列資料屬性解析、內部連結與圖片重寫、以及全部內容維持私人的端到端驗證通過。Astro check 與生產環境捆綁建置無錯誤通過。
