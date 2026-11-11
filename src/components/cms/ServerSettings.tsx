@@ -275,6 +275,20 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
                     }
                   />
                 </label>
+                <label className="notes-setting-toggle">
+                  <input
+                    type="checkbox"
+                    checked={settings.allowEdits === true}
+                    onChange={(event) =>
+                      update({ allowEdits: event.target.checked })
+                    }
+                  />
+                  允許 AI 對話直接修改筆記
+                </label>
+                <small className="notes-setting-hint">
+                  開啟後，AI 可在對話範圍內直接修改、新增筆記（MDX
+                  檔），不再先提出建議；每次修改都會留下版本，可在對話中還原。不會發布或上線。
+                </small>
                 <label>
                   請求逾時（秒）
                   <input

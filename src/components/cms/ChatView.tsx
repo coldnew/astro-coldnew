@@ -1,12 +1,14 @@
 import {
   ArrowUp,
   Check,
+  FilePen,
   FilePlus,
   FileText,
   RotateCcw,
   Settings,
   Square,
   Trash2,
+  Undo2,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -23,13 +25,30 @@ export type ChatProposal = {
   markdown: string;
   status: 'pending' | 'applied' | 'dismissed';
 };
+/** A note the AI changed directly; `reverted` after the user undid it. */
+export type ChatChange = {
+  id: string;
+  kind: 'edit' | 'create' | 'properties';
+  pageId: string;
+  title: string;
+  added?: number;
+  removed?: number;
+  fields?: string[];
+  status: 'applied' | 'reverted';
+};
 export type ChatMessage = {
   role: 'user' | 'assistant';
   at: string;
   content: string;
   sources?: string[];
   proposals?: ChatProposal[];
+  changes?: ChatChange[];
   error?: string;
+};
+const FIELD_NAMES: Record<string, string> = {
+  title: '標題',
+  description: '描述',
+  tags: '標籤',
 };
 export type ChatRecord = {
   id: string;
@@ -88,6 +107,7 @@ export function ChatView({
   const [error, setError] = useState('');
   const [busyProposal, setBusyProposal] = useState('');
   const [aiReady, setAiReady] = useState<ReturnType<typeof describeAiStatus>>();
+  const [allowEdits, setAllowEdits] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -128,7 +148,10 @@ export function ChatView({
   useEffect(() => {
     const controller = new AbortController();
     aiRequest<AiPublicSettings>('settings', undefined, controller.signal)
-      .then((settings) => setAiReady(describeAiStatus(settings)))
+      .then((settings) => {
+        setAiReady(describeAiStatus(settings));
+        setAllowEdits(settings.allowEdits === true);
+      })
       .catch(() => {});
     return () => controller.abort();
   }, []);
@@ -228,6 +251,24 @@ export function ChatView({
     }
   };
 
+  const revert = async (change: ChatChange) => {
+    if (!chat) return;
+    setBusyProposal(change.id);
+    setError('');
+    try {
+      const data = await aiRequest<{ chat: ChatRecord }>('chat/revert', {
+        id: chat.id,
+        changeId: change.id,
+      });
+      setChat(data.chat);
+      onPagesChanged();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusyProposal('');
+    }
+  };
+
   const pageTitle = (id: string) => {
     const page = pages.find((item) => item.id === id);
     return page ? `${page.icon ? `${page.icon} ` : ''}${page.title}` : '';
@@ -278,6 +319,16 @@ export function ChatView({
           AI {aiReady.label}：{aiReady.detail}
           <button type="button" onClick={onOpenSettings}>
             <Settings size={14} aria-hidden="true" /> AI 設定
+          </button>
+        </p>
+      )}
+      {allowEdits && aiReady?.ready && (
+        <p className="cms-chat-notice edits" role="note">
+          AI 可直接修改
+          {scope === 'workspace' ? `「${workspaceName}」` : '所有工作區'}
+          的筆記；每次修改都可在對話中還原。
+          <button type="button" onClick={onOpenSettings}>
+            <Settings size={14} aria-hidden="true" /> 設定
           </button>
         </p>
       )}
@@ -332,6 +383,55 @@ export function ChatView({
                 )}
               </div>
             ) : null}
+            {message.changes?.map((change) => (
+              <div
+                key={change.id}
+                className={`cms-chat-proposal cms-chat-change ${change.status}`}
+                role="group"
+                aria-label={`AI 修改：${change.title}`}
+              >
+                <div className="cms-chat-proposal-head">
+                  {change.kind === 'create' ? (
+                    <FilePlus size={14} aria-hidden="true" />
+                  ) : (
+                    <FilePen size={14} aria-hidden="true" />
+                  )}
+                  <strong>
+                    {change.kind === 'create'
+                      ? `新增頁面「${change.title}」`
+                      : change.kind === 'properties'
+                        ? `修改「${pageTitle(change.pageId) || change.title}」的${(change.fields ?? []).map((field) => FIELD_NAMES[field] ?? field).join('、')}`
+                        : `修改「${pageTitle(change.pageId) || change.title}」`}
+                  </strong>
+                  {change.kind === 'edit' && (
+                    <span className="cms-chat-change-size">
+                      <ins>+{change.added ?? 0}</ins>{' '}
+                      <del>−{change.removed ?? 0}</del> 行
+                    </span>
+                  )}
+                </div>
+                <p className="cms-chat-proposal-done">
+                  {change.status === 'reverted' ? '已還原' : '已修改'}
+                  {pageTitle(change.pageId) && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenPage(change.pageId)}
+                    >
+                      開啟
+                    </button>
+                  )}
+                  {change.status === 'applied' && (
+                    <button
+                      type="button"
+                      disabled={busyProposal === change.id}
+                      onClick={() => void revert(change)}
+                    >
+                      <Undo2 size={14} aria-hidden="true" /> 還原
+                    </button>
+                  )}
+                </p>
+              </div>
+            ))}
             {message.proposals?.map((proposal) => (
               <div
                 key={proposal.id}
@@ -395,7 +495,9 @@ export function ChatView({
               </article>
             )}
             <article className="cms-chat-message assistant" aria-busy="true">
-              <p className="cms-chat-thinking">正在搜尋與閱讀筆記…</p>
+              <p className="cms-chat-thinking">
+                {allowEdits ? '正在閱讀與修改筆記…' : '正在搜尋與閱讀筆記…'}
+              </p>
             </article>
           </>
         )}

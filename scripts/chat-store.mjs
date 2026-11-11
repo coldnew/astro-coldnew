@@ -54,6 +54,9 @@ export function serializeChat(chat) {
       message.proposals?.length
         ? `proposals="${quote(JSON.stringify(message.proposals))}"`
         : '',
+      message.changes?.length
+        ? `changes="${quote(JSON.stringify(message.changes))}"`
+        : '',
       message.error ? `error="${quote(message.error)}"` : '',
     ]
       .filter(Boolean)
@@ -89,12 +92,16 @@ export function parseChat(raw) {
             last.position.end.offset
           )
         : '';
-    let proposals = [];
-    try {
-      proposals = props.proposals ? JSON.parse(props.proposals) : [];
-    } catch {
-      proposals = [];
-    }
+    const list = (value) => {
+      try {
+        const parsed = value ? JSON.parse(value) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
+    const proposals = list(props.proposals);
+    const changes = list(props.changes);
     messages.push({
       role: props.role === 'assistant' ? 'assistant' : 'user',
       at: props.at ?? '',
@@ -103,6 +110,7 @@ export function parseChat(raw) {
         ? { sources: props.sources.split(/\s+/).filter(Boolean) }
         : {}),
       ...(proposals.length ? { proposals } : {}),
+      ...(changes.length ? { changes } : {}),
       ...(props.error ? { error: props.error } : {}),
     });
   }

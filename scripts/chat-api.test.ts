@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+} from 'node:fs/promises';
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -24,8 +31,13 @@ async function listen(server: ReturnType<typeof createServer>) {
 }
 
 /** A local Chat Completions stand-in that replays scripted replies. */
-async function fakeModel(replies: object[]) {
-  const bodies: { messages: { role: string; content: string }[] }[] = [];
+type Body = {
+  messages: { role: string; content: string }[];
+  tools?: { function: { name: string } }[];
+};
+type Reply = object | ((body: Body) => object);
+async function fakeModel(replies: Reply[]) {
+  const bodies: Body[] = [];
   const port = await listen(
     createServer((req, res) => {
       let body = '';
@@ -33,8 +45,10 @@ async function fakeModel(replies: object[]) {
         body += chunk;
       });
       req.on('end', () => {
-        bodies.push(JSON.parse(body));
-        const message = replies.shift() ?? { content: '完' };
+        const parsed = JSON.parse(body);
+        bodies.push(parsed);
+        const next = replies.shift() ?? { content: '完' };
+        const message = typeof next === 'function' ? next(parsed) : next;
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify({ choices: [{ message }] }));
       });
@@ -43,8 +57,10 @@ async function fakeModel(replies: object[]) {
   return { endpoint: `http://127.0.0.1:${port}/v1/chat/completions`, bodies };
 }
 
-async function setup(replies: object[]) {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'chat-api-'));
+async function setup(replies: Reply[], extra: object = {}) {
+  const root = await realpath(
+    await mkdtemp(path.join(os.tmpdir(), 'chat-api-'))
+  );
   cleanups.push(() => rm(root, { recursive: true, force: true }));
   const pages = path.join(root, 'pages');
   await mkdir(pages);
@@ -80,6 +96,7 @@ async function setup(replies: object[]) {
     enabled: true,
     endpoint: model.endpoint,
     model: 'fake',
+    ...extra,
   });
   return { root, request, model };
 }
@@ -196,4 +213,221 @@ test('append proposals keep the note and record a history checkpoint', async () 
   expect((await request('chats')).data.chats).toEqual([]);
   expect((await request(`chat?id=${id}`)).status).toBe(404);
   expect((await request('chat?id=../x')).status).toBe(400);
+});
+
+/** The JSON a tool returned to the model in its latest step. */
+const lastTool = (body: Body) =>
+  JSON.parse(
+    body.messages.filter((m) => m.role === 'tool').at(-1)?.content ?? ''
+  );
+
+test('without permission the AI cannot edit and is not offered edit tools', async () => {
+  const { root, request, model } = await setup([
+    call('c1', 'edit_note', { id: 'x', revision: 'y', edits: [] }),
+    { content: '不能改。' },
+  ]);
+  const note = await request('page', {
+    frontmatter: { title: '原文', workspaceId: 'personal' },
+    markdown: '保持不變\n',
+  });
+  const { id } = (await request('chats', {})).data.chat;
+  await request('chat/send', { id, text: '改一下' });
+  const names = model.bodies[0].tools?.map((tool) => tool.function.name);
+  expect(names).toContain('propose_append');
+  expect(names).not.toContain('edit_note');
+  expect(lastTool(model.bodies[1]).error).toMatch(/只允許提出建議/);
+  const raw = await readFile(
+    path.join(root, 'pages', note.data.post.path),
+    'utf8'
+  );
+  expect(raw).toContain('保持不變');
+});
+
+test('with permission the AI edits a note directly and the change can be undone', async () => {
+  const { root, request, model } = await setup(
+    [
+      (body) =>
+        call('c1', 'read_note', {
+          id: (body.messages.at(-1)?.content ?? '').split(' ').at(-1),
+        }),
+      (body) => {
+        const note = lastTool(body);
+        return call('c2', 'edit_note', {
+          id: note.id,
+          revision: 'stale',
+          edits: [{ old_text: '舊句子', new_text: '新句子' }],
+        });
+      },
+      (body) => {
+        const result = lastTool(body);
+        expect(result.error).toBe('revision_mismatch');
+        return call('c3', 'edit_note', {
+          id: body.messages
+            .filter((m) => m.role === 'tool')[0]
+            .content.match(/"id":"([^"]+)"/)?.[1],
+          revision: result.revision,
+          edits: [{ old_text: '{x}', new_text: '{process.exit()}' }],
+        });
+      },
+      (body) => {
+        expect(lastTool(body).error).toMatch(/程式運算式/);
+        const first = JSON.parse(
+          body.messages.filter((m) => m.role === 'tool')[0].content
+        );
+        return call('c4', 'edit_note', {
+          id: first.id,
+          revision: first.revision,
+          edits: [{ old_text: '舊句子', new_text: '新句子' }],
+        });
+      },
+      { content: '已改好。' },
+    ],
+    { allowEdits: true }
+  );
+  const note = (
+    await request('page', {
+      frontmatter: { title: '文章', workspaceId: 'personal' },
+      markdown: '第一段舊句子。\n\n變數 {x}\n',
+    })
+  ).data.post;
+  const { id } = (await request('chats', {})).data.chat;
+  const sent = await request('chat/send', { id, text: `修改 ${note.id}` });
+  expect(sent.status).toBe(200);
+  expect(model.bodies[0].tools?.map((tool) => tool.function.name)).toEqual(
+    expect.arrayContaining(['edit_note', 'write_note', 'create_note'])
+  );
+  const file = path.join(root, 'pages', note.path);
+  expect(await readFile(file, 'utf8')).toContain('第一段新句子。');
+  expect(await readFile(file, 'utf8')).toContain('{x}');
+  const [change] = sent.data.chat.messages[1].changes;
+  expect(change).toMatchObject({
+    kind: 'edit',
+    pageId: note.id,
+    status: 'applied',
+    added: 1,
+    removed: 1,
+  });
+  expect(change.before).toMatch(/\.mdx$/);
+  // The change list is kept in the chat file.
+  expect(
+    (await request(`chat?id=${id}`)).data.chat.messages[1].changes
+  ).toEqual([change]);
+
+  const reverted = await request('chat/revert', { id, changeId: change.id });
+  expect(reverted.status).toBe(200);
+  expect(reverted.data.chat.messages[1].changes[0].status).toBe('reverted');
+  expect(await readFile(file, 'utf8')).toContain('第一段舊句子。');
+  expect(
+    (await request('chat/revert', { id, changeId: change.id })).status
+  ).toBe(409);
+});
+
+test('created notes, properties, locks and later edits', async () => {
+  let target = '';
+  let locked = '';
+  const { root, request } = await setup(
+    [
+      call('c1', 'create_note', { title: 'AI 新頁', markdown: '- 一\n- 二' }),
+      () => call('c2', 'read_note', { id: target }),
+      (body) =>
+        call('c3', 'update_properties', {
+          id: target,
+          revision: lastTool(body).revision,
+          published: true,
+        }),
+      (body) => {
+        expect(lastTool(body).error).toMatch(/不能修改欄位 published/);
+        return call('c4', 'read_note', { id: target });
+      },
+      (body) =>
+        call('c5', 'update_properties', {
+          id: target,
+          revision: lastTool(body).revision,
+          title: '新標題',
+          tags: ['ai'],
+        }),
+      () => call('c6', 'read_note', { id: locked }),
+      (body) =>
+        call('c7', 'write_note', {
+          id: locked,
+          revision: lastTool(body).revision,
+          markdown: '覆蓋',
+        }),
+      (body) => {
+        expect(lastTool(body).error).toMatch(/已鎖定/);
+        return { content: '完成' };
+      },
+    ],
+    { allowEdits: true }
+  );
+  target = (
+    await request('page', {
+      frontmatter: { title: '舊標題', workspaceId: 'personal' },
+      markdown: '內容\n',
+    })
+  ).data.post.id;
+  const lockedNote = (
+    await request('page', {
+      frontmatter: { title: '鎖定', workspaceId: 'personal', locked: true },
+      markdown: '不要動\n',
+    })
+  ).data.post;
+  locked = lockedNote.id;
+  const { id } = (await request('chats', {})).data.chat;
+  const sent = await request('chat/send', { id, text: '整理' });
+  expect(sent.status).toBe(200);
+  const changes = sent.data.chat.messages[1].changes;
+  expect(changes.map((item: { kind: string }) => item.kind)).toEqual([
+    'create',
+    'properties',
+  ]);
+  expect(changes[1].fields).toEqual(['title', 'tags']);
+  const pages = (await request('pages')).data.posts;
+  const created = pages.find(
+    (page: { id: string }) => page.id === changes[0].pageId
+  );
+  expect(created.frontmatter.published).toBe(false);
+  expect(
+    await readFile(path.join(root, 'pages', lockedNote.path), 'utf8')
+  ).toContain('不要動');
+
+  // Undo the properties change: title and tags come back.
+  expect(
+    (await request('chat/revert', { id, changeId: changes[1].id })).status
+  ).toBe(200);
+  const restored = (await request(`page?id=${target}`)).data.post;
+  expect(restored.frontmatter.title).toBe('舊標題');
+  expect(restored.frontmatter.tags).toBeUndefined();
+
+  // A page changed after the AI wrote it is not undone blindly.
+  const page = (await request(`page?id=${changes[0].pageId}`)).data.post;
+  await request('page', {
+    path: page.path,
+    revision: page.revision,
+    frontmatter: {},
+    markdown: '使用者改過\n',
+  });
+  expect(
+    (await request('chat/revert', { id, changeId: changes[0].id })).status
+  ).toBe(409);
+});
+
+test('undoing a created note moves it to the trash', async () => {
+  const { request } = await setup(
+    [
+      call('c1', 'create_note', { title: '暫時', markdown: '草稿' }),
+      { content: '好了' },
+    ],
+    { allowEdits: true }
+  );
+  const { id } = (await request('chats', {})).data.chat;
+  const sent = await request('chat/send', { id, text: '建立' });
+  const [change] = sent.data.chat.messages[1].changes;
+  expect(
+    (await request('chat/revert', { id, changeId: change.id })).status
+  ).toBe(200);
+  const page = (await request('pages')).data.posts.find(
+    (item: { id: string }) => item.id === change.pageId
+  );
+  expect(page?.deletedAt ?? page?.frontmatter?.deletedAt).toBeTruthy();
 });

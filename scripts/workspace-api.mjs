@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +22,7 @@ import { writeAttachment } from './attachment-write.mjs';
 import { createBlogDeployer } from './blog-deploy.mjs';
 import { createBookmarkService } from './bookmark-service.mjs';
 import { createChatAgent, safeMdx } from './chat-agent.mjs';
+import { createNoteTools } from './chat-note-tools.mjs';
 import { createChatStore } from './chat-store.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createDailyNotes } from './daily-notes.mjs';
@@ -255,7 +256,9 @@ export function createWorkspaceApi({
   const github = createGitHubService({
     saveAvatar: (bytes) => saveHashedFile('_github', bytes, 'webp'),
   });
-  const leetcode = createLeetCodeService();
+  const leetcode = createLeetCodeService({
+    endpoint: process.env.LEETCODE_ENDPOINT || undefined,
+  });
   const leetcodeImporter = createLeetCodeImporter({
     store,
     leetcode,
@@ -274,7 +277,23 @@ export function createWorkspaceApi({
   const chats = createChatStore(path.join(path.dirname(BLOG_DIR), 'chats'), {
     withSource,
   });
-  const agent = createChatAgent({ complete: ai.complete, notes: store, chats });
+  // Forced checkpoint before an AI write; its id lets the chat undo exactly it.
+  const aiCheckpoint = async (page) =>
+    (await checkpoint(page, { force: true })) ??
+    (await history.list(page.id))[0]?.id ??
+    null;
+  const agent = createChatAgent({
+    complete: ai.complete,
+    notes: store,
+    chats,
+    noteTools: createNoteTools({
+      root: BLOG_DIR,
+      store,
+      save: async (payload) =>
+        (await withSource(() => reliableSave.execute(payload))).post,
+      checkpoint: aiCheckpoint,
+    }),
+  });
   // Edits from Git, other editors or other tabs reach open windows over SSE.
   const watcher = createWorkspaceWatcher(path.dirname(BLOG_DIR), {
     pages: path.basename(BLOG_DIR),
@@ -1521,18 +1540,72 @@ export function createWorkspaceApi({
           const controller = new AbortController();
           const cancel = () => controller.abort();
           res.on('close', cancel);
+          // The server setting decides; a request can only ask for less.
+          const allowEdits =
+            (await ai.settings()).allowEdits === true &&
+            payload.mode !== 'suggest';
           try {
             sendJson(res, 200, {
               chat: await agent.send(
                 payload.id,
                 payload.text,
-                { scope, retry: payload.retry === true },
+                { scope, retry: payload.retry === true, allowEdits },
                 controller.signal
               ),
             });
           } finally {
             res.off('close', cancel);
           }
+          return;
+        }
+        if (action === 'revert') {
+          const change = await agent.change(payload.id, payload.changeId);
+          if (change.status !== 'applied')
+            throw new ContentError('這項修改已還原', 409);
+          const page = (await store.list()).find(
+            (item) => item.id === change.pageId && !item.deletedAt
+          );
+          if (!page) throw new ContentError('找不到這篇筆記', 404);
+          if (page.revision !== change.revision)
+            throw new ContentError(
+              '這篇筆記在 AI 修改後又有變更，無法直接還原；請從「版本紀錄」選擇版本。',
+              409
+            );
+          if (change.kind === 'create') {
+            const result = await withSource(() =>
+              trashOperations.move({
+                id: page.id,
+                path: page.path,
+                revision: page.revision,
+              })
+            );
+            if (!result.ok)
+              throw new ContentError('無法移到垃圾桶，請稍後再試', 409);
+          } else {
+            if (!change.before)
+              throw new ContentError('找不到修改前的版本', 409);
+            const version = await history.read(page.id, change.before);
+            const frontmatter = {};
+            for (const key of change.kind === 'properties'
+              ? (change.fields ?? [])
+              : [])
+              frontmatter[key] = version.frontmatter[key] ?? null;
+            await checkpoint(page, { force: true });
+            await withSource(() =>
+              reliableSave.execute({
+                requestId: randomUUID(),
+                path: page.path,
+                revision: page.revision,
+                frontmatter,
+                markdown: version.markdown,
+              })
+            );
+          }
+          sendJson(res, 200, {
+            chat: await agent.settleChange(payload.id, payload.changeId, {
+              status: 'reverted',
+            }),
+          });
           return;
         }
         if (action === 'dismiss') {

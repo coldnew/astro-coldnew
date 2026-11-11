@@ -1668,6 +1668,7 @@
 .notes-settings-content input:not([type=checkbox]), .notes-settings-content textarea, .notes-ai-panel textarea, .notes-ai-panel select { width: 100%; box-sizing: border-box; border: 1px solid var(--cms-c-deddd9); background: var(--cms-bg); border-radius: 5px; padding: 9px 10px; color: inherit; font: inherit; }
 .notes-settings-content small { color: var(--cms-text-muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .notes-settings-content label.notes-setting-toggle { display: flex; align-items: center; gap: 9px; }
+.notes-settings-content small.notes-setting-hint { margin-top: -12px; }
 .notes-settings-content button, .notes-ai-panel button { border: 1px solid var(--cms-c-deddd9); border-radius: 5px; padding: 6px 12px; background: var(--cms-bg); color: inherit; cursor: pointer; font-size: 13px; }
 .notes-settings-content button:disabled, .notes-ai-panel button:disabled { opacity: .45; cursor: default; }
 .notes-ai-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -2168,6 +2169,7 @@ body:has(.cms-cross-selection-colors) .cms-format-toolbar { display: none; }
 .cms-chat-delete { display: inline-flex; flex: 0 0 auto; padding: 6px; border: 0; border-radius: 6px; background: transparent; color: var(--cms-text-faint); cursor: pointer; }
 .cms-chat-delete:hover, .cms-chat-delete:focus-visible { background: var(--cms-hover); color: var(--cms-c-eb5757); }
 .cms-chat-notice { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 0; padding: 8px 12px; border-radius: 6px; background: var(--cms-c-fbf3db); color: var(--cms-c-6b5a1e); font-size: 13px; }
+.cms-chat-notice.edits { background: var(--cms-c-f5fafd); color: var(--cms-text-muted); border: 1px solid var(--cms-c-d3e5ef); }
 .cms-chat-notice button { display: inline-flex; gap: 4px; align-items: center; margin-left: auto; padding: 3px 8px; border: 1px solid var(--cms-c-e3d9b5); border-radius: 6px; background: var(--cms-bg); font: inherit; cursor: pointer; }
 .cms-chat-log { flex: 1; padding: 16px 0 24px; }
 .cms-chat-empty { padding: 48px 0 24px; text-align: center; }
@@ -2202,6 +2204,13 @@ body:has(.cms-cross-selection-colors) .cms-format-toolbar { display: none; }
 .cms-chat-proposal-actions button:disabled { opacity: .5; cursor: default; }
 .cms-chat-proposal-done { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--cms-success); font-size: 13px; }
 .cms-chat-proposal.dismissed .cms-chat-proposal-done { color: var(--cms-text-faint); }
+.cms-chat-change.reverted { opacity: .7; background: var(--cms-c-fafaf9); border-color: var(--cms-border-soft); }
+.cms-chat-change.reverted .cms-chat-proposal-done { color: var(--cms-text-faint); }
+.cms-chat-change .cms-chat-proposal-head { flex-wrap: wrap; margin-bottom: 0; }
+.cms-chat-change .cms-chat-proposal-head strong { min-width: 0; overflow-wrap: anywhere; }
+.cms-chat-change-size { margin-left: auto; color: var(--cms-text-faint); font-size: 12px; white-space: nowrap; }
+.cms-chat-change-size ins { color: var(--cms-success); text-decoration: none; }
+.cms-chat-change-size del { color: var(--cms-danger); text-decoration: none; }
 .cms-chat-thinking { margin: 0; color: var(--cms-text-faint); animation: cms-chat-pulse 1.4s ease-in-out infinite; }
 @keyframes cms-chat-pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .cms-chat-thinking { animation: none; } }

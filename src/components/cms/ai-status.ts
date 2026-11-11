@@ -15,6 +15,8 @@ export type AiPublicSettings = {
   provider?: AiProvider;
   configuration?: AiConfiguration;
   check?: AiCheck;
+  /** The chat AI may change notes directly. */
+  allowEdits?: boolean;
 };
 
 export type AiStatus = {
