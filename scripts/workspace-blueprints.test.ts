@@ -8,7 +8,9 @@ import {
   createBlueprintService,
   KNOWLEDGE_BASE_BLUEPRINT,
   LEETCODE_BLUEPRINT,
+  PROJECT_PLANNER_BLUEPRINT,
   planBlueprint,
+  READING_BLUEPRINT,
   remapBlueprintMarkdown,
   validateBlueprint,
   type WorkspaceBlueprint,
@@ -19,6 +21,8 @@ describe('validateBlueprint', () => {
   it('validates all built-in blueprints', () => {
     expect(validateBlueprint(BLANK_BLUEPRINT)).toBeDefined();
     expect(validateBlueprint(LEETCODE_BLUEPRINT)).toBeDefined();
+    expect(validateBlueprint(READING_BLUEPRINT)).toBeDefined();
+    expect(validateBlueprint(PROJECT_PLANNER_BLUEPRINT)).toBeDefined();
     expect(validateBlueprint(KNOWLEDGE_BASE_BLUEPRINT)).toBeDefined();
   });
 
@@ -133,7 +137,7 @@ describe('planBlueprint', () => {
 
     expect(plan.workspaceName).toBe('我的刷題庫');
     expect(plan.workspaceId).toBeDefined();
-    expect(plan.items.length).toBe(3); // 1 database, 1 template, 1 page
+    expect(plan.items.length).toBe(4); // 1 database, 2 templates, 1 page
 
     const dbItem = plan.items.find((i) => i.kind === 'database');
     const tplItem = plan.items.find((i) => i.kind === 'template');
@@ -211,10 +215,12 @@ describe('createBlueprintService (integration)', () => {
 
     // Verify all pages are saved and queryable
     const pages = await store.list();
-    expect(pages.length).toBe(3);
+    expect(pages.length).toBe(4);
 
     const dbPage = pages.find((p) => p.frontmatter.database);
-    const tplPage = pages.find((p) => p.frontmatter.template);
+    const tplPage = pages.find(
+      (p) => p.frontmatter.title === 'LeetCode 解題範本'
+    );
     const homePage = pages.find((p) => p.id === result.workspace.home.pageId);
 
     expect(dbPage).toBeDefined();
@@ -271,7 +277,7 @@ describe('createBlueprintService (integration)', () => {
     expect(exported.name).toBe('Custom Algorithm Blueprint');
     expect(exported.icon).toBe('🧠');
     expect(exported.databases?.length).toBe(1);
-    expect(exported.templates?.length).toBe(1);
+    expect(exported.templates?.length).toBe(2);
     expect(exported.pages?.length).toBe(1);
 
     // Verify that the private row 'Two Sum' was NOT exported as a page!
@@ -295,7 +301,7 @@ describe('createBlueprintService (integration)', () => {
     const secondWsPages = allPages.filter(
       (p) => p.workspaceId === secondResult.workspace.id
     );
-    expect(secondWsPages.length).toBe(3); // db, tpl, home; zero rows
+    expect(secondWsPages.length).toBe(4); // db, 2 tpls, home; zero rows
   });
 
   it('works seamlessly in workspace-title layout mode', async () => {
@@ -326,7 +332,7 @@ describe('createBlueprintService (integration)', () => {
 
     expect(result.workspace.name).toBe('Algorithm Master');
     const pages = await wsStore.list();
-    expect(pages.length).toBe(3);
+    expect(pages.length).toBe(4);
     for (const p of pages) {
       expect(p.path.startsWith(`${result.workspace.id}/`)).toBe(true);
       expect(p.frontmatter.published).toBe(false);
@@ -356,9 +362,9 @@ describe('createBlueprintService (integration)', () => {
     const pagesA = allPages.filter((p) => p.workspaceId === resA.workspace.id);
     const pagesB = allPages.filter((p) => p.workspaceId === resB.workspace.id);
 
-    // Workspace A has 3 items (db, tpl, home)
-    expect(pagesA.length).toBe(3);
-    // Workspace B has 3 items (db, tpl, home)
+    // Workspace A has 4 items (db, 2 tpls, home)
+    expect(pagesA.length).toBe(4);
+    // Workspace B has 3 items (db, 1 tpl, home)
     expect(pagesB.length).toBe(3);
 
     // Ensure completely disjoint page IDs
@@ -397,5 +403,39 @@ describe('createBlueprintService (integration)', () => {
     );
     expect(pages.length).toBe(1);
     expect(pages[0].frontmatter.published).toBe(false);
+  });
+
+  it('instantiates Reading and Project Planner blueprints successfully', async () => {
+    const readingPlan = service.plan({
+      blueprint: READING_BLUEPRINT,
+      workspaceName: '我的閱讀書房',
+    });
+    const readingRes = await service.apply(readingPlan);
+    expect(readingRes.workspace.name).toBe('我的閱讀書房');
+    const readingDbs = readingRes.createdPages.filter(
+      (p) => p.frontmatter.database
+    );
+    expect(readingDbs.length).toBe(1);
+    expect(readingDbs[0].frontmatter.title).toBe('個人書庫');
+    const readingHome = readingRes.createdPages.find((p) =>
+      p.path.includes('reading-home')
+    );
+    expect(readingHome?.frontmatter.title).toBe('閱讀管理首頁');
+
+    const projectPlan = service.plan({
+      blueprint: PROJECT_PLANNER_BLUEPRINT,
+      workspaceName: 'Q4 專案進度追蹤',
+    });
+    const projectRes = await service.apply(projectPlan);
+    expect(projectRes.workspace.name).toBe('Q4 專案進度追蹤');
+    const projectDbs = projectRes.createdPages.filter(
+      (p) => p.frontmatter.database
+    );
+    expect(projectDbs.length).toBe(1);
+    expect(projectDbs[0].frontmatter.title).toBe('專案任務池');
+    const projectHome = projectRes.createdPages.find((p) =>
+      p.path.includes('project-home')
+    );
+    expect(projectHome?.frontmatter.title).toBe('專案管理總覽');
   });
 });

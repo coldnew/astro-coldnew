@@ -75,6 +75,29 @@ try {
           },
         ],
       },
+      activeDailyCodingChallengeQuestion: {
+        date: '2026-11-11',
+        link: '/problems/two-sum/',
+        question: {
+          questionId: '1',
+          questionFrontendId: '1',
+          title: 'Two Sum',
+          titleSlug: 'two-sum',
+          difficulty: 'Easy',
+          topicTags: [
+            { name: 'Array', slug: 'array' },
+            { name: 'Hash Table', slug: 'hash-table' },
+          ],
+          content: '<p>Given an array of integers...</p>',
+          codeSnippets: [
+            {
+              lang: 'Python3',
+              langSlug: 'python3',
+              code: 'class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        pass',
+            },
+          ],
+        },
+      },
     },
   };
 
@@ -179,19 +202,71 @@ try {
     const allPages = (await api('pages')).posts.filter(
       (p) => p.workspaceId === ws.id
     );
-    assert.equal(allPages.length, 3, 'Created 3 seed pages');
+    assert.equal(allPages.length, 4, 'Created 4 seed pages');
 
     const dbPage = allPages.find((p) => p.frontmatter?.database);
-    const tplPage = allPages.find((p) => p.frontmatter?.template);
+    const tplPage = allPages.find(
+      (p) => p.frontmatter?.title === 'LeetCode 解題範本'
+    );
+    const patternTpl = allPages.find(
+      (p) => p.frontmatter?.title === '演算法模式與思維模板'
+    );
     const homePage = allPages.find((p) => p.id === ws.home?.pageId);
 
     assert(dbPage, 'Database created');
     assert(tplPage, 'Row template created');
+    assert(patternTpl, 'Pattern template created');
     assert(homePage, 'Custom home dashboard created');
     assert.equal(dbPage.frontmatter.database.rowTemplate, tplPage.id);
     assert.equal(dbPage.frontmatter.published, false, 'DB is private');
     assert.equal(homePage.frontmatter.published, false, 'Home is private');
     assert.equal(tplPage.frontmatter.published, false, 'Template is private');
+    assert.equal(
+      patternTpl.frontmatter.published,
+      false,
+      'Pattern template is private'
+    );
+
+    // Verify Reading & Project Planner blueprints creation (WT05, WT06)
+    const readingPlan = await api('blueprints/plan', {
+      blueprintId: 'reading-notes',
+      workspaceName: `閱讀與書單管理 ${browserName}`,
+    });
+    const readingRes = await api('blueprints/apply', {
+      plan: readingPlan.plan,
+    });
+    assert(readingRes.workspace?.id, 'Reading notes workspace created');
+
+    const projectPlan = await api('blueprints/plan', {
+      blueprintId: 'project-planner',
+      workspaceName: `專案管理工作區 ${browserName}`,
+    });
+    const projectRes = await api('blueprints/apply', {
+      plan: projectPlan.plan,
+    });
+    assert(projectRes.workspace?.id, 'Project planner workspace created');
+
+    // Verify Daily Challenge API (LC07)
+    const dailyRes = await api('leetcode/daily');
+    assert(dailyRes.question, 'Daily challenge question returned');
+    assert.equal(dailyRes.question.lcId, '1');
+    assert.equal(dailyRes.date, '2026-11-11');
+
+    // Verify Local Code Runner API (LC08)
+    const runRes = await api('leetcode/run', {
+      lang: 'javascript',
+      code: 'function twoSum(nums, target) { return [0, 1]; }',
+      cases: [
+        {
+          id: 'case-1',
+          input: 'nums = [2,7,11,15], target = 9',
+          expected: '[0,1]',
+        },
+      ],
+    });
+    assert(runRes.results?.length === 1, 'Code runner returned test results');
+    assert.equal(runRes.results[0].passed, true, 'Case 1 passed');
+    assert.equal(runRes.results[0].actual, '[0,1]');
 
     // Step B: Import LeetCode Question via Service API (LC00, LC01)
     const importRes = await api('leetcode/import', {
@@ -344,7 +419,7 @@ try {
 
     assert.equal(exportedBp.name, `Custom Practice ${browserName}`);
     assert.equal(exportedBp.databases.length, 1);
-    assert.equal(exportedBp.templates.length, 1);
+    assert.equal(exportedBp.templates.length, 2);
     assert.equal(exportedBp.pages.length, 1);
     // Ensure the private problem row "Two Sum" is NOT exported as a structure page
     const exportedTitles = exportedBp.pages.map((p) => p.title);

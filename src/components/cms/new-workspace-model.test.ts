@@ -3,6 +3,8 @@ import {
   BLANK_BLUEPRINT,
   KNOWLEDGE_BASE_BLUEPRINT,
   LEETCODE_BLUEPRINT,
+  PROJECT_PLANNER_BLUEPRINT,
+  READING_BLUEPRINT,
 } from '../../lib/workspace-blueprints';
 import {
   summarizeBlueprint,
@@ -26,14 +28,29 @@ describe('summarizeBlueprint', () => {
     expect(summary.databases[0].views).toEqual([
       '全部題目',
       '刷題狀態看板',
+      '演算法分類看板',
       '今日待複習',
     ]);
-    expect(summary.templatesCount).toBe(1);
+    expect(summary.templatesCount).toBe(2);
     expect(summary.templates[0].title).toBe('LeetCode 解題範本');
     expect(summary.pagesCount).toBe(1);
     expect(summary.pages[0].title).toBe('LeetCode 刷題首頁');
     expect(summary.hasImporters).toBe(true);
     expect(summary.importers[0].id).toBe('leetcode-problem');
+  });
+
+  it('summarizes Reading and Project Planner blueprints', () => {
+    const reading = summarizeBlueprint(READING_BLUEPRINT);
+    expect(reading.name).toBe('讀書筆記與書單管理');
+    expect(reading.databasesCount).toBe(1);
+    expect(reading.databases[0].title).toBe('個人書庫');
+    expect(reading.templatesCount).toBe(1);
+
+    const project = summarizeBlueprint(PROJECT_PLANNER_BLUEPRINT);
+    expect(project.name).toBe('專案與 Sprint 任務追蹤');
+    expect(project.databasesCount).toBe(1);
+    expect(project.databases[0].title).toBe('專案任務池');
+    expect(project.templatesCount).toBe(1);
   });
 
   it('summarizes Knowledge Base blueprint', () => {

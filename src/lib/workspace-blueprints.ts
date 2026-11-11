@@ -161,13 +161,17 @@ export const LEETCODE_BLUEPRINT: WorkspaceBlueprint = {
             'Two Pointers',
             'Binary Search',
             'Sliding Window',
+            'Monotonic Stack',
+            'Backtracking',
             'Dynamic Programming',
+            'Greedy',
             'Tree',
             'Graph',
-            'Backtracking',
-            'Stack',
+            'Prefix Sum',
+            'Bit Manipulation',
             'Heap',
             'Trie',
+            'Design',
           ],
         },
         {
@@ -189,6 +193,11 @@ export const LEETCODE_BLUEPRINT: WorkspaceBlueprint = {
           name: '刷題狀態看板',
           type: 'board',
           groupBy: '狀態',
+        },
+        {
+          name: '演算法分類看板',
+          type: 'board',
+          groupBy: '分類',
         },
         {
           name: '今日待複習',
@@ -245,6 +254,56 @@ export const LEETCODE_BLUEPRINT: WorkspaceBlueprint = {
 ## 測試案例驗證
 
 <TestCaseRunner />
+`,
+    },
+    {
+      key: 'pattern-solution-tpl',
+      title: '演算法模式與思維模板',
+      templateTitle: 'Pattern: {title}',
+      icon: '🧩',
+      markdown: `## 🎯 模式核心思想 (Core Concept)
+
+- **適用特徵**：何時識別並使用此模式？
+- **時間複雜度優勢**：相較暴力解（Brute Force）如何優化？
+- **常見邊界陷阱**：例如空陣列、重複元素、指針越界、溢位。
+
+## 🛠️ 通用程式碼骨架 (Code Boilerplate)
+
+<CodeBlockTabs defaultValue="cpp">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="cpp">C++ 模板</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="python">Python 3 模板</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="ts">TypeScript 模板</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="cpp">
+
+\`\`\`cpp
+// 通用骨架範例
+\`\`\`
+
+  </CodeBlockTab>
+  <CodeBlockTab value="python">
+
+\`\`\`python
+# 通用骨架範例
+\`\`\`
+
+  </CodeBlockTab>
+  <CodeBlockTab value="ts">
+
+\`\`\`typescript
+// 通用骨架範例
+\`\`\`
+
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+## 📌 經典代表題目 (Representative Problems)
+
+- [ ] LC-1 Two Sum (Hash Table / Two Pointers)
+- [ ] LC-3 Longest Substring Without Repeating Characters (Sliding Window)
+- [ ] LC-11 Container With Most Water (Two Pointers)
+- [ ] LC-739 Daily Temperatures (Monotonic Stack)
 `,
     },
   ],
@@ -368,9 +427,264 @@ export const KNOWLEDGE_BASE_BLUEPRINT: WorkspaceBlueprint = {
   ],
 };
 
+export const READING_BLUEPRINT: WorkspaceBlueprint = {
+  id: 'reading-notes',
+  version: 1,
+  name: '讀書筆記與書單管理',
+  icon: '📖',
+  description: '個人閱讀書單、閱讀進度追蹤、精華書摘與個人實踐行動清單。',
+  home: {
+    mode: 'page',
+    pageKey: 'reading-home',
+  },
+  databases: [
+    {
+      key: 'books-db',
+      title: '個人書庫',
+      icon: '📚',
+      rowTemplateKey: 'book-note-tpl',
+      properties: [
+        { name: '書名', type: 'text' },
+        { name: '作者', type: 'text' },
+        {
+          name: '閱讀狀態',
+          type: 'status',
+          options: ['想讀', '在讀中', '已完讀', '已擱置'],
+        },
+        {
+          name: '評分',
+          type: 'select',
+          options: [
+            '★★★★★ (力推)',
+            '★★★★☆ (推薦)',
+            '★★★☆☆ (普普通通)',
+            '★★☆☆☆ (略過)',
+          ],
+        },
+        {
+          name: '分類',
+          type: 'multi_select',
+          options: [
+            '電腦科學',
+            '軟體架構',
+            '產品思維',
+            '商業經營',
+            '心理學',
+            '個人成長',
+            '科學科普',
+            '哲學歷史',
+          ],
+        },
+        { name: '目前進度', type: 'text' },
+        { name: '開始日期', type: 'date' },
+        { name: '完讀日期', type: 'date' },
+        { name: '封面網址', type: 'url' },
+      ],
+      views: [
+        {
+          name: '閱讀狀態看板',
+          type: 'board',
+          groupBy: '閱讀狀態',
+        },
+        {
+          name: '正在閱讀中',
+          type: 'table',
+          filter: [{ property: '閱讀狀態', op: 'is', value: '在讀中' }],
+        },
+        {
+          name: '已完讀推薦書單',
+          type: 'table',
+          filter: [{ property: '閱讀狀態', op: 'is', value: '已完讀' }],
+          sort: [{ property: '完讀日期', direction: 'desc' }],
+        },
+        {
+          name: '全部藏書',
+          type: 'table',
+        },
+      ],
+    },
+  ],
+  templates: [
+    {
+      key: 'book-note-tpl',
+      title: '精讀筆記範本',
+      templateTitle: '《{title}》讀書筆記',
+      icon: '📝',
+      markdown: `## 📖 書籍基本資訊
+
+- **作者**：
+- **核心一句話**：本書最想傳達的根本洞察是什麼？
+
+## 💡 精華書摘與關鍵概念
+
+> [!NOTE] 重點精華
+> 記錄對你最有啟發的章節或文字段落。
+
+## 🧠 個人觀點與心智模型
+
+- **對應既有知識**：這與我過去知道的哪些概念相通或衝突？
+- **新的思維模型**：
+
+## 🚀 行動與實踐清單
+
+- [ ] 將書中方法應用於本週專案
+- [ ] 撰寫公開總結與心得分享
+`,
+    },
+  ],
+  pages: [
+    {
+      key: 'reading-home',
+      title: '閱讀管理首頁',
+      icon: '📖',
+      markdown: `# 📖 個人閱讀工作台
+
+歡迎來到閱讀工作台。記錄每本書的閱讀旅程、深度書摘與實踐心得。
+
+## 📌 目前在讀中的書籍
+
+<DatabaseView database="$key:books-db" view="正在閱讀中" />
+
+## 📊 閱讀狀態進度看板
+
+<DatabaseView database="$key:books-db" view="閱讀狀態看板" />
+
+## 🏆 完讀推薦書單
+
+<DatabaseView database="$key:books-db" view="已完讀推薦書單" />
+`,
+    },
+  ],
+};
+
+export const PROJECT_PLANNER_BLUEPRINT: WorkspaceBlueprint = {
+  id: 'project-planner',
+  version: 1,
+  name: '專案與 Sprint 任務追蹤',
+  icon: '🚀',
+  description: '敏捷專案管理、Sprint 看板、優先級矩陣與任務追蹤。',
+  home: {
+    mode: 'page',
+    pageKey: 'project-home',
+  },
+  databases: [
+    {
+      key: 'tasks-db',
+      title: '專案任務池',
+      icon: '📋',
+      rowTemplateKey: 'task-detail-tpl',
+      properties: [
+        { name: '任務名稱', type: 'text' },
+        {
+          name: '狀態',
+          type: 'status',
+          options: [
+            '待辦 (Backlog)',
+            '進行中 (In Progress)',
+            '待審查 (In Review)',
+            '已完成 (Done)',
+          ],
+        },
+        {
+          name: '優先級',
+          type: 'select',
+          options: ['P0 (緊急阻塞)', 'P1 (高優先)', 'P2 (一般)', 'P3 (低優先)'],
+        },
+        {
+          name: '類型',
+          type: 'select',
+          options: [
+            'Feature 新功能',
+            'Bug 錯誤修復',
+            'Refactor 重構',
+            'Doc 文件',
+            'Research 研究',
+          ],
+        },
+        { name: '負責人', type: 'text' },
+        { name: '截止日期', type: 'date' },
+        { name: '預估工時 (h)', type: 'number' },
+      ],
+      views: [
+        {
+          name: 'Sprint 看板',
+          type: 'board',
+          groupBy: '狀態',
+        },
+        {
+          name: '優先級看板',
+          type: 'board',
+          groupBy: '優先級',
+        },
+        {
+          name: '未完成任務清單',
+          type: 'table',
+          filter: [{ property: '狀態', op: 'is_not', value: '已完成 (Done)' }],
+          sort: [{ property: '截止日期', direction: 'asc' }],
+        },
+        {
+          name: '全部任務',
+          type: 'table',
+        },
+      ],
+    },
+  ],
+  templates: [
+    {
+      key: 'task-detail-tpl',
+      title: '任務規格範本',
+      templateTitle: '[{type}] {title}',
+      icon: '📝',
+      markdown: `## 🎯 任務目標與驗收標準 (Acceptance Criteria)
+
+- **目標**：
+- **驗收標準**：
+  - [ ] 核心功能正常運作
+  - [ ] 單元測試通過
+  - [ ] 雙瀏覽器與手機排版驗證
+
+## 🛠️ 技術方案與實作細節
+
+- **變更範圍**：
+- **關鍵架構考量**：
+
+## 🔗 相關資源與 PR 連結
+
+- 相關 Issue / 討論：
+- 產物快照或測試報告：
+`,
+    },
+  ],
+  pages: [
+    {
+      key: 'project-home',
+      title: '專案管理總覽',
+      icon: '🚀',
+      markdown: `# 🚀 專案總覽與 Sprint 工作台
+
+追蹤專案進度、Sprint 看板與跨優先級任務規劃。
+
+## 📊 Sprint 進行狀態看板
+
+<DatabaseView database="$key:tasks-db" view="Sprint 看板" />
+
+## ⚡ 待處理高優先級任務
+
+<DatabaseView database="$key:tasks-db" view="未完成任務清單" />
+
+## 🎯 優先級矩陣
+
+<DatabaseView database="$key:tasks-db" view="優先級看板" />
+`,
+    },
+  ],
+};
+
 export const BUILTIN_BLUEPRINTS: WorkspaceBlueprint[] = [
   BLANK_BLUEPRINT,
   LEETCODE_BLUEPRINT,
+  READING_BLUEPRINT,
+  PROJECT_PLANNER_BLUEPRINT,
   KNOWLEDGE_BASE_BLUEPRINT,
 ];
 

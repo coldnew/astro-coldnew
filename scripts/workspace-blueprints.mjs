@@ -13,7 +13,9 @@ export {
   KNOWLEDGE_BASE_BLUEPRINT,
   LEETCODE_BLUEPRINT,
   listBuiltinBlueprints,
+  PROJECT_PLANNER_BLUEPRINT,
   planBlueprint,
+  READING_BLUEPRINT,
   remapBlueprintMarkdown,
   validateBlueprint,
 } from '../src/lib/workspace-blueprints.ts';
