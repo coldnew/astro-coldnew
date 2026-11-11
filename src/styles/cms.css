@@ -2898,3 +2898,11 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 .cms-lc-diff-pill.hard { border-color: var(--cms-danger); color: var(--cms-danger); }
 .cms-lc-status-pill { padding: 2px 8px; border-radius: 4px; background: var(--cms-bg); color: var(--cms-text-muted); font-size: 11px; }
 .cms-lc-status-pill.replay { color: var(--cms-danger); border: 1px solid var(--cms-danger); }
+
+.cms-blueprint-options-row { display: flex; gap: 12px; }
+.cms-export-success-panel { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--cms-success); border-radius: 8px; background: var(--cms-bg); }
+.cms-export-success-header { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--cms-success); }
+.cms-export-actions-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.cms-export-action-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid var(--cms-border); border-radius: 6px; background: var(--cms-surface-muted); color: var(--cms-text); font-size: 13px; font-weight: 500; cursor: pointer; }
+.cms-export-action-btn:hover { background: var(--cms-hover); }
+.cms-export-action-btn.primary { background: var(--cms-accent); border-color: var(--cms-accent); color: var(--cms-bg); font-weight: 600; }

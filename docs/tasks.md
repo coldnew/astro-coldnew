@@ -1909,7 +1909,7 @@ MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 H
 ### 階段 A：可擴充工作區藍圖系統（Workspace Blueprints）
 - [x] WT01 工作區藍圖 Schema、Registry 與符號 ID 重映射引擎。驗收：新增 `scripts/workspace-blueprints.mjs`（及前端型別），定義 `WorkspaceBlueprint` 結構（`databases`、`templates`、`pages`、`home`、`importers`）；實作乾跑預覽（Plan）與原子實例化（Apply），將藍圖內的符號鍵（`$key:...`）重映射為新 UUID（涵蓋 `parentId`、`database.rowTemplate`、`<DatabaseView database="..." />`、`page:ID` 連結與 `workspaces.json` 的 `home.pageId`），所有生成頁面強制 `published: false`。
 - [x] WT02 內建藍圖庫與「從藍圖建立工作區／套用藍圖」介面。驗收：提供 `blank`（空白）、`leetcode`（LeetCode 刷題與複習）、`knowledge-base`（技術研究與 RFC）三款內建藍圖；在新增工作區彈窗與工作區設定提供藍圖選擇器、包含項目預覽（將建立的資料庫、檢視、範本頁清單）與確認建立。
-- [ ] WT03 現有工作區結構匯出為自訂藍圖（Save Workspace as Blueprint）。驗收：可將任一工作區的「結構層」（自訂首頁、資料庫 schema／views、`template: true` 列範本頁）逆向將實際 `pageId` 轉為符號鍵並匯出為可重用藍圖（自動排除一般私人資料列、歷史與發布狀態），並可於新工作區再次套用。
+- [x] WT03 現有工作區結構匯出為自訂藍圖（Save Workspace as Blueprint）。驗收：可將任一工作區的「結構層」（自訂首頁、資料庫 schema／views、`template: true` 列範本頁）逆向將實際 `pageId` 轉為符號鍵並匯出為可重用藍圖（自動排除一般私人資料列、歷史與發布狀態），並可於新工作區再次套用。
 - [ ] WT04 工作區藍圖單元測試與雙瀏覽器驗收。驗收：驗證符號鍵重映射完整性、跨工作區隔離、私人預設、未知 MDX 保留，並以 Chromium／Firefox 驗證從藍圖建立工作區與匯出自訂藍圖。
 
 ### 階段 B：LeetCode 學習與刷題藍圖實作（基於 Workspace Blueprint）
@@ -1929,6 +1929,7 @@ MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 H
 - LC03：完成程式碼編輯體驗與多語言對照。重構 `CodeBlockTabs` 支援 React Context 狀態切換與無 JS 靜態渲染，新增斜線選單「多語言程式碼分頁」與 CodeMirror 補全 snippet；在 `problem-solution-tpl` 與 `leetcode-importer.mjs` 中自動填入最佳解（Preferred Language）與替代語言（如 Python3/C++/Rust）分頁；CodeMirror 支援多語言語法高亮與 Tab 縮排。新增 2 個測試（元件渲染與匯入多語言分頁驗證）通過，Astro check 與 Biome check 0 errors 通過。
 - LC04：完成離線測試案例與執行驗證。新增 `src/lib/leetcode-testcases.ts`（支援題目 Markdown 範例提取與 JSON／文字格智能比較）、`TestCaseRunner.tsx` 互動式測試案例卡片（支援輸入／預期輸出複製、實際輸出比對、通過／不符狀態徽章、新增自訂邊界測試案例），並註冊至 `mdx-components.tsx`、編輯器斜線選單與 CodeMirror 補全；`leetcode-importer.mjs` 匯入題目時自動解析並填入 `<TestCaseRunner data='...' />`。新增 8 個單元測試通過，Astro check 與 Biome check 0 errors 通過。
 - LC05：完成艾賓浩斯複習排程與刷題統計首頁。新增 `src/lib/leetcode-spaced-repetition.ts` 實作間隔複習排程運算（Level 0–6：1, 2, 4, 7, 15, 30, 60 天；需重刷歸零重排；已掌握 60 天間隔）與進度彙總函式；建立 `LeetCodeStats.tsx` 視覺進度卡片（題庫總數、今日待複習、掌握率百分比、各難度 Easy/Medium/Hard 比例徽章、各狀態分佈）；註冊至 `mdx-components.tsx` 與編輯器；在 LeetCode 藍圖自訂首頁（`leetcode-home`）頂部嵌入 `<LeetCodeStats database="$key:problems-db" />`，並經由符號重映射自動對齊題庫資料庫。新增 7 個單元測試通過，Astro check 與 Biome check 0 errors 通過。
+- WT03：完成現有工作區結構匯出為自訂藍圖。在側欄工作區操作選單與快捷指令（⌘K `export-blueprint`）提供「📦 匯出此工作區為藍圖…」按鈕；建立 `ExportBlueprintDialog.tsx` 彈窗，支援填寫自訂藍圖 ID、名稱、描述、分類標籤與版本號，提供「包含首頁」、「包含範本頁」勾選選項；呼叫 `POST /api/workspace/blueprints/export`（由 WT01 實作之 `exportWorkspace` 引擎），將實際工作區結構（首頁、資料庫 schema／views、列範本）逆向抽取為符號鍵藍圖，排除個人筆記內容與發布狀態；完成後提供結構清單摘要預覽、一鍵複製 JSON 與下載 `.json` 藍圖檔案。新增 2 個元件測試通過，Astro check 與 Biome check 0 errors 通過。
 
 
 ## AI 直接讀寫工作區 MDX（2026-11-11，僅建立任務）

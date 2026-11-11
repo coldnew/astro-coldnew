@@ -72,6 +72,7 @@ import { type DocumentTool, DocumentTools } from './DocumentTools';
 import { sameDraftSnapshot } from './draft-inventory';
 import { EditableLink, PAGE_LINK_EVENT } from './EditableLink';
 import { EDIT_LINK_EVENT, EditorContextMenu } from './EditorContextMenu';
+import { ExportBlueprintDialog } from './ExportBlueprintDialog';
 import {
   beginEditorTextDrag,
   clearEditorBlockSelection,
@@ -1085,6 +1086,7 @@ export function CmsApp() {
       'personal'
   );
   const [newWorkspaceOpen, setNewWorkspaceOpen] = useState(false);
+  const [exportBlueprintOpen, setExportBlueprintOpen] = useState(false);
   const [leetcodeImportOpen, setLeetCodeImportOpen] = useState(false);
   const [transferTarget, setTransferTarget] = useState('');
   const [selectedPath, setSelectedPath] = useState<string>('');
@@ -4991,6 +4993,12 @@ export function CmsApp() {
       run: () => setLeetCodeImportOpen(true),
     },
     {
+      id: 'export-blueprint',
+      label: '匯出工作區為藍圖',
+      keywords: ['blueprint', 'export', 'template', '藍圖', '匯出', '範本'],
+      run: () => setExportBlueprintOpen(true),
+    },
+    {
       id: 'today',
       label: '今天的每日筆記',
       keywords: ['daily', 'today', '日記'],
@@ -6535,6 +6543,13 @@ export function CmsApp() {
           >
             ＋ 建立工作區…
           </button>
+          <button
+            type="button"
+            className="cms-add-workspace-btn"
+            onClick={() => setExportBlueprintOpen(true)}
+          >
+            📦 匯出此工作區為藍圖…
+          </button>
         </div>
 
         <div className="cms-sidebar-controls">
@@ -7349,6 +7364,14 @@ export function CmsApp() {
             await loadPosts();
             openFromSearch({ path: newPath });
           }}
+        />
+        <ExportBlueprintDialog
+          isOpen={exportBlueprintOpen}
+          workspaceId={workspaceId}
+          workspaceName={
+            workspaces.find((w) => w.id === workspaceId)?.name || workspaceId
+          }
+          onClose={() => setExportBlueprintOpen(false)}
         />
         {trashNotice && (
           <section className="cms-trash-notice" aria-label="移到垃圾桶的結果">
