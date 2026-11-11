@@ -283,7 +283,7 @@ test('blueprints API supports listing, planning, applying and exporting blueprin
   });
   expect(planRes.status).toBe(200);
   expect(planRes.data.plan.workspaceName).toBe('刷題工作區');
-  expect(planRes.data.plan.items.length).toBe(3);
+  expect(planRes.data.plan.items.length).toBe(4);
 
   // 3. Apply the plan to create workspace and seed notes
   const applyRes = await request('blueprints/apply', {
@@ -291,7 +291,7 @@ test('blueprints API supports listing, planning, applying and exporting blueprin
   });
   expect(applyRes.status).toBe(201);
   expect(applyRes.data.workspace.name).toBe('刷題工作區');
-  expect(applyRes.data.createdPages.length).toBe(3);
+  expect(applyRes.data.createdPages.length).toBe(4);
   for (const page of applyRes.data.createdPages) {
     expect(page.frontmatter.published).toBe(false);
   }
@@ -306,7 +306,7 @@ test('blueprints API supports listing, planning, applying and exporting blueprin
   expect(exportRes.status).toBe(200);
   expect(exportRes.data.blueprint.name).toBe('我的刷題範本');
   expect(exportRes.data.blueprint.databases.length).toBe(1);
-  expect(exportRes.data.blueprint.templates.length).toBe(1);
+  expect(exportRes.data.blueprint.templates.length).toBe(2);
   expect(exportRes.data.blueprint.pages.length).toBe(1);
 
   // 5. Test LeetCode endpoint validation

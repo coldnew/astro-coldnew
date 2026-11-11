@@ -63,8 +63,8 @@ describe('LC02: LeetCode Database Views and Status Management', () => {
     ]);
   });
 
-  it('configures the three default views: 全部題目, 刷題狀態看板, 今日待複習', () => {
-    expect(problemsDbDef.views).toHaveLength(3);
+  it('configures default views: 全部題目, 刷題狀態看板, 演算法分類看板, 今日待複習', () => {
+    expect(problemsDbDef.views).toHaveLength(4);
 
     // 1. 全部題目 (Table, sorted by 題號)
     const allView = problemsDbDef.views.find((v) => v.name === '全部題目');
@@ -80,7 +80,15 @@ describe('LC02: LeetCode Database Views and Status Management', () => {
     expect(boardView?.type).toBe('board');
     expect(boardView?.groupBy).toBe('狀態');
 
-    // 3. 今日待複習 (Table, filtered by 狀態 is_not 未開始, sorted by 下次複習 asc)
+    // 3. 演算法分類看板 (Board, grouped by 分類)
+    const categoryView = problemsDbDef.views.find(
+      (v) => v.name === '演算法分類看板'
+    );
+    expect(categoryView).toBeDefined();
+    expect(categoryView?.type).toBe('board');
+    expect(categoryView?.groupBy).toBe('分類');
+
+    // 4. 今日待複習 (Table, filtered by 狀態 is_not 未開始, sorted by 下次複習 asc)
     const reviewView = problemsDbDef.views.find((v) => v.name === '今日待複習');
     expect(reviewView).toBeDefined();
     expect(reviewView?.type).toBe('table');
