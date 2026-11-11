@@ -2033,3 +2033,14 @@ AIW04 完成（2026-11-11）：AI 寫入某頁時，presence 以伺服器專用�
 - [ ] IP08 版面斷點。iPad 直向（768–834px）側欄預設收起為抽屜、橫向（1024–1366px）側欄可固定；頂列在直向時把次要圖示收進 ⋯ 避免擁擠；本頁目錄在寬度不足時收起；分割檢視（Split View、1/2、1/3 寬）與 Stage Manager 視窗縮放時版面正確。驗收：IP01 加入 507px、678px、834px、1024px、1366px 寬度截圖檢查。
 - [ ] IP09 檔案與相機。上傳圖片可從「照片」、相機與「檔案」選取（含 HEIC 轉為瀏覽器可顯示格式或保留原檔並產生預覽）；從其他 App 拖入圖片（iPad 拖放）可插入；多張選取走圖片輪播（IC01）。需實機確認 HEIC。
 - [ ] IP10 實機回歸清單。在 docs 記錄 iPad Safari 手動檢查步驟（開啟、輸入中文、`/` 插入、圖片上傳、拖曳排序、選取格式化、長按選單、外接鍵盤快捷、旋轉螢幕、分割檢視），每次 iPad 相關修改後照表確認並記錄結果。
+
+### iPad 研究補充（2026-11-12）
+
+以 Playwright WebKit（iPad 模擬）與程式碼檢查補充：點段落游標位置正確、畫面不跳動；但以下問題會讓平板編輯「感覺很怪」，另外筆記伺服器目前在區網／ZeroTier 上無任何驗證。優先順序：SEC01 → IP11、IP12 → IP02–IP05 → PWA01 → IP06（實機）。
+
+- [ ] SEC01（最優先）筆記伺服器存取保護。目前以 `NOTES_HOST=0.0.0.0` 執行，`http://192.168.100.65:4324` 與 ZeroTier `10.147.20.143:4324` 不需登入即可讀取所有筆記（含機密）並寫入；寫入只檢查瀏覽器 Origin，不帶 Origin 的請求可直接寫，也可使用 AI 對話消耗 gateway 額度（AI 金鑰本身不外洩，設定只回傳 `hasApiKey`）。來自 127.0.0.1 以外的連線一律需要存取權杖：首次在裝置上輸入權杖後以 HttpOnly、SameSite=Strict、Secure（HTTPS 時）的 cookie 記住，可在伺服器設定中撤銷全部裝置；權杖存於 `workspace/` 的 0600 檔案、不進 git、不顯示於畫面或日誌；未驗證時 API、附件、SSE、預覽全部回 401。本機 127.0.0.1 維持免登入（可設定也要求）。驗收：單元／API 測試（無 cookie 401、錯誤權杖、撤銷、SSE 與附件路徑、不帶 Origin 的寫入被拒）、瀏覽器登入流程、既有 verify 腳本在本機不受影響。
+- [ ] SEC02 非本機連線使用 HTTPS。提供在 Mac 上以 Caddy（或 Node 內建 TLS）提供 HTTPS 的設定與說明：自簽 CA（mkcert）並在 iPad 安裝描述檔，或使用 ZeroTier／Tailscale 的憑證；HTTP 只轉址到 HTTPS。service worker 與 PWA 需要安全環境，因此是 PWA01 的前提。驗收：iPad Safari 以 https 開啟無警告、cookie 帶 Secure。
+- [ ] IP11 長按讓給系統選字。編輯區內長按 650ms 會開我們的右鍵選單（`EditorContextMenu.tsx`），與 iPad 約 0.5 秒的原生選字／放大鏡衝突。觸控時文字上的長按交還系統（選字、Safari 編輯選單），區塊選單改由點 ⋮⋮ 或選取後工具列的「⋯」開啟；圖片、卡片等非文字區塊仍可長按開選單。驗收：WebKit 觸控模擬確認文字上長按不開自訂選單、⋮⋮ 點擊開選單，實機確認選字正常。
+- [ ] IP12 觸控的跨段落選取。Yoopta 每個區塊是獨立的 Slate 編輯器，iPad 選取把手無法拖到下一段；桌面版跨段選取靠滑鼠事件（`beginEditorTextDrag`），觸控沒有對應。提供觸控替代：選取後工具列「延伸到下一段／選取整段」與區塊多選模式（點 ⋮⋮ 進入、逐一點選區塊），多選後可複製、刪除、轉換、移動（與 NG07 共用）。驗收：WebKit 觸控模擬多選三段並刪除／複製為 Markdown，實機確認。
+- [ ] PWA01 主畫面 App（PWA）。加入 web app manifest（名稱、圖示 180／192／512、`display: standalone`、主題色淺色／深色）、`apple-touch-icon` 與 `apple-mobile-web-app-*` meta；安裝後全螢幕無 Safari 網址列，頂列避開瀏海與 Home 指示條（safe-area insets）。在 HTTPS 下註冊 service worker：只快取 UI 靜態檔（app shell），API 與筆記內容不快取（正本在 Mac，避免看到過期內容）；離線時顯示「無法連線到筆記伺服器」並保留本機草稿。加到主畫面可降低 Safari 7 天未造訪清除本機草稿的風險。驗收：Lighthouse／manifest 檢查、WebKit 確認 standalone 版面與 safe-area、離線提示、更新 UI 後 service worker 換新版本。
+- [ ] APP01（之後再評估）原生 iOS 小工具而非完整 App。不另做原生編輯器（需重做區塊、MDX 往返、元件與資料庫，維護兩套）。若需要，只做使用現有 `/api/workspace/*` 的小功能：分享延伸（把網頁、文字、照片存到快速記錄）、主畫面小工具（今天的每日筆記、待辦）。需 SEC01 權杖。另記錄：若平板編輯成為主要用途，根本限制在 Yoopta 每區塊獨立 contenteditable，評估改用整頁單一編輯器（如 ProseMirror／Tiptap）的成本與 MDX 相容性。
