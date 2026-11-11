@@ -27,8 +27,8 @@ export function NewWorkspaceDialog({
 
   const [blueprints, setBlueprints] =
     useState<WorkspaceBlueprint[]>(BUILTIN_BLUEPRINTS);
-  const [selectedId, setSelectedId] = useState<string>('leetcode');
-  const [name, setName] = useState<string>('LeetCode 刷題與複習');
+  const [selectedId, setSelectedId] = useState<string>('blank');
+  const [name, setName] = useState<string>('');
   const [error, setError] = useState<string>('');
   const [busy, setBusy] = useState<boolean>(false);
 
@@ -42,6 +42,9 @@ export function NewWorkspaceDialog({
         dialog.showModal();
         nameInputRef.current?.focus();
       }
+      // Every new workspace starts blank with no name.
+      setSelectedId('blank');
+      setName('');
       setError('');
       setBusy(false);
       // Fetch blueprints from API (falls back to builtin)
