@@ -412,3 +412,50 @@ button {
 .exported-annotations li { scroll-margin-block: 6rem; }
 .exported-annotations li:target { outline: 2px solid currentColor; outline-offset: .4rem; }
 .annotation-reference:target { outline: 2px solid currentColor; outline-offset: .2rem; }
+
+/* Click-to-zoom article images (src/scripts/image-zoom.ts). */
+.prose img[data-zoom] {
+  cursor: zoom-in;
+}
+.prose img[data-zoom]:focus-visible {
+  outline: 2px solid var(--color-fd-ring, var(--color-fd-primary));
+  outline-offset: 2px;
+}
+.article-image-viewer {
+  /* Preflight resets dialog margins; restore centering. */
+  margin: auto;
+  max-width: 95vw;
+  max-height: 95dvh;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+}
+.article-image-viewer::backdrop {
+  background: rgb(22 22 21 / 0.87);
+}
+.article-image-viewer > img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 90vw;
+  max-height: 85dvh;
+  object-fit: contain;
+  cursor: zoom-out;
+}
+.article-image-viewer > button {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.13);
+  color: #fff;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
