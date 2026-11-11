@@ -48,6 +48,8 @@ export function initTabs() {
           t.setAttribute('aria-selected', isActive.toString());
           t.setAttribute('data-state', isActive ? 'active' : 'inactive');
           t.setAttribute('tabindex', isActive ? '0' : '-1');
+          if (isActive) t.classList.add('active');
+          else t.classList.remove('active');
         });
 
         // Update panels

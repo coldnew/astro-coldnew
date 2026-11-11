@@ -35,6 +35,7 @@ pnpm-debug.log*
 # some test
 /test*
 /.ai*
+/.playwright-mcp/
 
 # generated MDX from org files
 /cache/

@@ -1,5 +1,19 @@
-import { randomUUID } from 'node:crypto';
 import type { Property, View } from './database-model';
+
+function generateUuid(): string {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID();
+  }
+  const bytes =
+    globalThis.crypto?.getRandomValues(new Uint8Array(16)) ??
+    new Uint8Array(16);
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, (byte) =>
+    byte.toString(16).padStart(2, '0')
+  ).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 export type BlueprintDatabase = {
   key: string;
@@ -490,7 +504,7 @@ export function planBlueprint(
   }
 ): BlueprintPlan {
   validateBlueprint(blueprint);
-  const generateId = options.generateId || randomUUID;
+  const generateId = options.generateId || generateUuid;
   const workspaceId = options.workspaceId || generateId();
   const workspaceName = options.workspaceName.trim();
   if (!workspaceName) throw new Error('Workspace name must not be empty');

@@ -1910,7 +1910,7 @@ MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 H
 - [x] WT01 工作區藍圖 Schema、Registry 與符號 ID 重映射引擎。驗收：新增 `scripts/workspace-blueprints.mjs`（及前端型別），定義 `WorkspaceBlueprint` 結構（`databases`、`templates`、`pages`、`home`、`importers`）；實作乾跑預覽（Plan）與原子實例化（Apply），將藍圖內的符號鍵（`$key:...`）重映射為新 UUID（涵蓋 `parentId`、`database.rowTemplate`、`<DatabaseView database="..." />`、`page:ID` 連結與 `workspaces.json` 的 `home.pageId`），所有生成頁面強制 `published: false`。
 - [x] WT02 內建藍圖庫與「從藍圖建立工作區／套用藍圖」介面。驗收：提供 `blank`（空白）、`leetcode`（LeetCode 刷題與複習）、`knowledge-base`（技術研究與 RFC）三款內建藍圖；在新增工作區彈窗與工作區設定提供藍圖選擇器、包含項目預覽（將建立的資料庫、檢視、範本頁清單）與確認建立。
 - [x] WT03 現有工作區結構匯出為自訂藍圖（Save Workspace as Blueprint）。驗收：可將任一工作區的「結構層」（自訂首頁、資料庫 schema／views、`template: true` 列範本頁）逆向將實際 `pageId` 轉為符號鍵並匯出為可重用藍圖（自動排除一般私人資料列、歷史與發布狀態），並可於新工作區再次套用。
-- [ ] WT04 工作區藍圖單元測試與雙瀏覽器驗收。驗收：驗證符號鍵重映射完整性、跨工作區隔離、私人預設、未知 MDX 保留，並以 Chromium／Firefox 驗證從藍圖建立工作區與匯出自訂藍圖。
+- [x] WT04 工作區藍圖單元測試與雙瀏覽器驗收。驗收：驗證符號鍵重映射完整性、跨工作區隔離、私人預設、未知 MDX 保留，並以 Chromium／Firefox 驗證從藍圖建立工作區與匯出自訂藍圖。
 
 ### 階段 B：LeetCode 學習與刷題藍圖實作（基於 Workspace Blueprint）
 - [x] LC00 LeetCode 題目自動擷取服務與 API。驗收：新增 `scripts/leetcode-service.mjs` 與後端端點 `POST /api/workspace/leetcode`，輸入題目網址（如 `https://leetcode.com/problems/two-sum/`）或 slug（`two-sum`），透過官方公開 GraphQL API 自動擷取：題號（Frontend ID）、英文標題、難度（Easy/Medium/Hard）、分類 Tags、題目 HTML 轉純淨 Markdown 描述、各語言官方函式模板（Code Snippets: C++, Python3, Rust, Go, Java 等）；錯誤網址、404 或速率限制回覆友善錯誤。
@@ -1919,7 +1919,7 @@ MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 H
 - [x] LC03 程式碼編輯體驗與多語言對照。驗收：支援在筆記中嵌入 CodeBlockTabs（或多語言切換區塊），讓同一題能對照不同語言寫法或不同解法（如 Brute Force vs Optimal）；整合 CodeMirror 程式碼高亮與縮排。
 - [x] LC04 離線測試案例與執行驗證。驗收：在筆記中定義測試範例輸入與預期輸出（JSON/文字格），提供輕量驗證工具（或本機執行器 runner / test case 比較介面），離線也能比對程式碼輸出是否符合預期。
 - [x] LC05 艾賓浩斯複習排程與刷題統計首頁。驗收：以 `leetcode` 藍圖的自訂首頁（`leetcode-home`）結合統計與待複習 `<DatabaseView />`，呈現總刷題數、各難度解題比例（Easy/Medium/Hard 進度）、今日待複習題目清單（依間隔複習演算法推算下次複習日）；點擊直接進入題目練習。
-- [ ] LC06 端到端瀏覽器驗收與測試。驗收：新增 `verify:notes-leetcode`，以雙瀏覽器（Chromium/Firefox）驗證以 `leetcode` 藍圖建立工作區、題目自動擷取建立資料庫列、狀態切換、資料庫篩選、複習排程推算、390px 手機檢視與無 JS 靜態呈現。
+- [x] LC06 端到端瀏覽器驗收與測試。驗收：新增 `verify:notes-leetcode`，以雙瀏覽器（Chromium/Firefox）驗證以 `leetcode` 藍圖建立工作區、題目自動擷取建立資料庫列、狀態切換、資料庫篩選、複習排程推算、390px 手機檢視與無 JS 靜態呈現。
 
 - WT01：完成 `src/lib/workspace-blueprints.ts`（純 TypeScript 型別定義、驗證器、AST 符號鍵重映射、Plan 預覽產生器）與 `scripts/workspace-blueprints.mjs`（儲存層服務、原子實例化 apply、工作區結構匯出 exportWorkspace）。實作符號鍵（`$key:...`）重映射至 UUID，自動更新 `database.rowTemplate`、`parentId`、`<DatabaseView database="..." />` 與 `[Title](page:...)`；所有產生頁面強制 `published: false`。`workspaces.json` 支援 `home` 與 `defaultTemplates`，新增 `update` 方法。提供 `blank`、`leetcode`、`knowledge-base` 三款內建藍圖。新增 8 個單元測試與 flat／workspace-title 佈局驗證通過。
 - WT02：完成 `NewWorkspaceDialog.tsx`、`new-workspace-model.ts` 與 `.cms-blueprint-*` 樣式。在側欄提供「＋ 建立工作區…」彈窗入口，支援選擇藍圖卡片（包含空白、LeetCode、知識庫）、即時呈現項目預覽（自訂首頁、資料庫、檢視清單、範本頁、擴充匯入器）；提供工作區名稱驗證（長度、重複名稱防護）；點擊確認後呼叫 `/api/workspace/blueprints/plan` 與 `apply` 自動完成建立與切換。新增 7 個 model 單元測試通過，Astro check 與 Biome check 0 errors 通過。
@@ -1930,6 +1930,7 @@ MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 H
 - LC04：完成離線測試案例與執行驗證。新增 `src/lib/leetcode-testcases.ts`（支援題目 Markdown 範例提取與 JSON／文字格智能比較）、`TestCaseRunner.tsx` 互動式測試案例卡片（支援輸入／預期輸出複製、實際輸出比對、通過／不符狀態徽章、新增自訂邊界測試案例），並註冊至 `mdx-components.tsx`、編輯器斜線選單與 CodeMirror 補全；`leetcode-importer.mjs` 匯入題目時自動解析並填入 `<TestCaseRunner data='...' />`。新增 8 個單元測試通過，Astro check 與 Biome check 0 errors 通過。
 - LC05：完成艾賓浩斯複習排程與刷題統計首頁。新增 `src/lib/leetcode-spaced-repetition.ts` 實作間隔複習排程運算（Level 0–6：1, 2, 4, 7, 15, 30, 60 天；需重刷歸零重排；已掌握 60 天間隔）與進度彙總函式；建立 `LeetCodeStats.tsx` 視覺進度卡片（題庫總數、今日待複習、掌握率百分比、各難度 Easy/Medium/Hard 比例徽章、各狀態分佈）；註冊至 `mdx-components.tsx` 與編輯器；在 LeetCode 藍圖自訂首頁（`leetcode-home`）頂部嵌入 `<LeetCodeStats database="$key:problems-db" />`，並經由符號重映射自動對齊題庫資料庫。新增 7 個單元測試通過，Astro check 與 Biome check 0 errors 通過。
 - WT03：完成現有工作區結構匯出為自訂藍圖。在側欄工作區操作選單與快捷指令（⌘K `export-blueprint`）提供「📦 匯出此工作區為藍圖…」按鈕；建立 `ExportBlueprintDialog.tsx` 彈窗，支援填寫自訂藍圖 ID、名稱、描述、分類標籤與版本號，提供「包含首頁」、「包含範本頁」勾選選項；呼叫 `POST /api/workspace/blueprints/export`（由 WT01 實作之 `exportWorkspace` 引擎），將實際工作區結構（首頁、資料庫 schema／views、列範本）逆向抽取為符號鍵藍圖，排除個人筆記內容與發布狀態；完成後提供結構清單摘要預覽、一鍵複製 JSON 與下載 `.json` 藍圖檔案。新增 2 個元件測試通過，Astro check 與 Biome check 0 errors 通過。
+- WT04 & LC06：完成工作區藍圖與 LeetCode 刷題工作區之單元測試、跨平台捆綁與雙瀏覽器端到端驗收。新增 `scripts/verify-notes-leetcode.mjs`（並註冊至 `npm run verify:notes-leetcode` 及全套驗收腳本），在暫存隔離環境中啟動 mock LeetCode GraphQL 伺服器與 notes API 伺服器；以 Chromium 與 Firefox 驗證：從 LeetCode 藍圖建立工作區、首頁資料庫檢視與 `<LeetCodeStats />` 統計卡片渲染、透過 GraphQL 自動擷取題目與建立資料庫列（驗證題號、難度、狀態、程式碼模板、私人屬性與列範本繼承）、`<CodeBlockTabs />` 最佳解與多語言分頁切換、`<TestCaseRunner />` 離線測試範例比對、看板檢視卡片分組與拖拉狀態、工作區結構匯出為自訂藍圖驗證、390px 手機排版無橫向溢出、以及無 JavaScript 靜態私人預覽渲染。新增 11 個藍圖引擎與隔離保護單元測試，全部 933 個 Vitest 測試、Biome check、Astro check 與生產環境捆綁建置全部無錯誤通過。
 
 
 ## AI 直接讀寫工作區 MDX（2026-11-11，僅建立任務）

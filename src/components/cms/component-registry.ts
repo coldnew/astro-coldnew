@@ -289,6 +289,34 @@ export const COMPONENTS: ComponentSpec[] = [
     },
     snippet: '<DatabaseView database="" />',
   },
+  {
+    name: 'LeetCodeStats',
+    block: 'KnowledgeLeetCodeStats',
+    element: 'knowledge-leetcode-stats',
+    props: {
+      database: { type: 'string', required: true },
+    },
+    slash: {
+      title: '刷題統計看板',
+      description: '呈現 LeetCode 題庫總數、解題比例與今日待複習',
+      keywords: ['leetcode', 'stats', 'algorithm', '刷題', '統計', '複習'],
+    },
+    snippet: '<LeetCodeStats database="" />',
+  },
+  {
+    name: 'TestCaseRunner',
+    block: 'KnowledgeTestCaseRunner',
+    element: 'knowledge-testcase-runner',
+    props: {
+      data: { type: 'string' },
+    },
+    slash: {
+      title: '測試案例驗證器',
+      description: '離線比對程式碼輸出與測試案例',
+      keywords: ['testcase', 'runner', 'leetcode', '測試', '範例'],
+    },
+    snippet: '<TestCaseRunner data="[]" />',
+  },
 ];
 
 const byName = new Map(COMPONENTS.map((spec) => [spec.name, spec]));

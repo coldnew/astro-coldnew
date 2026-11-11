@@ -103,6 +103,26 @@ Go to [Problems](page:$key:problems-db).
     );
     expect(remapped).toContain('[Problems](page:uuid-1234-5678)');
   });
+
+  it('preserves unknown MDX components, custom props, and HTML comments during remapping', () => {
+    const markdown = `
+# Special Note
+{/* Custom commentary */}
+<UnknownCustomWidget customProp="42" style={{ color: 'red' }}>
+  Content inside widget
+</UnknownCustomWidget>
+
+<DatabaseView database="$key:my-db" />
+<CustomChart src="./data.json" />
+`;
+    const keyMap = { 'my-db': 'uuid-db-999' };
+    const remapped = remapBlueprintMarkdown(markdown, keyMap);
+    expect(remapped).toContain('<DatabaseView database="uuid-db-999" />');
+    expect(remapped).toContain('{/* Custom commentary */}');
+    expect(remapped).toContain('<UnknownCustomWidget customProp="42"');
+    expect(remapped).toContain('Content inside widget');
+    expect(remapped).toContain('<CustomChart src="./data.json" />');
+  });
 });
 
 describe('planBlueprint', () => {
@@ -313,5 +333,69 @@ describe('createBlueprintService (integration)', () => {
     }
 
     await rm(wsRoot, { recursive: true, force: true }).catch(() => {});
+  });
+
+  it('maintains strict cross-workspace isolation across multiple workspaces', async () => {
+    // 1. Create Workspace A from LeetCode
+    const planA = service.plan({
+      blueprintId: 'leetcode',
+      workspaceName: 'Workspace Alpha',
+    });
+    const resA = await service.apply(planA);
+
+    // 2. Create Workspace B from Knowledge Base
+    const planB = service.plan({
+      blueprintId: 'knowledge-base',
+      workspaceName: 'Workspace Beta',
+    });
+    const resB = await service.apply(planB);
+
+    expect(resA.workspace.id).not.toBe(resB.workspace.id);
+
+    const allPages = await store.list();
+    const pagesA = allPages.filter((p) => p.workspaceId === resA.workspace.id);
+    const pagesB = allPages.filter((p) => p.workspaceId === resB.workspace.id);
+
+    // Workspace A has 3 items (db, tpl, home)
+    expect(pagesA.length).toBe(3);
+    // Workspace B has 3 items (db, tpl, home)
+    expect(pagesB.length).toBe(3);
+
+    // Ensure completely disjoint page IDs
+    const idsA = new Set(pagesA.map((p) => p.id));
+    for (const pageB of pagesB) {
+      expect(idsA.has(pageB.id)).toBe(false);
+      expect(pageB.workspaceId).toBe(resB.workspace.id);
+    }
+  });
+
+  it('guarantees published: false regardless of input or template states', async () => {
+    const maliciousBlueprint: WorkspaceBlueprint = {
+      id: 'leak-test',
+      version: 1,
+      name: 'Leak Test',
+      icon: '🔓',
+      description: 'Attempts to publish',
+      home: { mode: 'dashboard' },
+      pages: [
+        {
+          key: 'evil-page',
+          title: 'Evil Page',
+          markdown: 'Should not be published',
+        },
+      ],
+    };
+
+    const plan = service.plan({
+      blueprint: maliciousBlueprint,
+      workspaceName: 'Private Only Ws',
+    });
+    const res = await service.apply(plan);
+
+    const pages = (await store.list()).filter(
+      (p) => p.workspaceId === res.workspace.id
+    );
+    expect(pages.length).toBe(1);
+    expect(pages[0].frontmatter.published).toBe(false);
   });
 });

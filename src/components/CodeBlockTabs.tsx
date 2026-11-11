@@ -34,7 +34,7 @@ export function CodeBlockTabs({ defaultValue, children }: CodeBlockTabsProps) {
         dir="ltr"
         data-orientation="horizontal"
         data-default-value={defaultValue}
-        className="bg-fd-card rounded-xl border shadow-sm my-4"
+        className="cms-code-tabs bg-fd-card rounded-xl border shadow-sm my-4"
       >
         {children}
       </div>
@@ -71,7 +71,7 @@ export function CodeBlockTabsTrigger({
         isActive === undefined ? undefined : isActive ? 'active' : 'inactive'
       }
       onClick={() => context?.setActiveValue(value)}
-      className="relative group inline-flex text-sm font-medium text-nowrap items-center transition-colors gap-2 px-2 py-1.5 hover:text-fd-accent-foreground data-[state=active]:text-fd-primary [&_svg]:size-3.5"
+      className={`cms-code-tab relative group inline-flex text-sm font-medium text-nowrap items-center transition-colors gap-2 px-2 py-1.5 hover:text-fd-accent-foreground data-[state=active]:text-fd-primary [&_svg]:size-3.5 ${isActive ? 'active' : ''}`}
       tabIndex={isActive ? 0 : -1}
       data-orientation="horizontal"
     >

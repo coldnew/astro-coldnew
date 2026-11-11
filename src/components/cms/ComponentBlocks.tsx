@@ -6,9 +6,11 @@ import {
   YooptaPlugin,
 } from '@yoopta/editor';
 import {
+  Activity,
   BookMarked,
   Bookmark as BookmarkIcon,
   CalendarClock,
+  CheckSquare,
   Clapperboard,
   FileText,
   ListTree,
@@ -33,8 +35,10 @@ import { Embed } from '../Embed';
 import { type BudgetReport, FinanceBudget } from '../FinanceBudget';
 import { type FinanceReport, NetWorthChart } from '../FinanceCharts';
 import { GitHubCard } from '../GitHubCard';
+import { LeetCodeStats } from '../LeetCodeStats';
 import { LinkButtons } from '../LinkButtons';
 import { TableOfContents } from '../TableOfContents';
+import { TestCaseRunner } from '../TestCaseRunner';
 import { CardOptions } from './CardOptions';
 import {
   COMPONENTS,
@@ -177,6 +181,36 @@ function LinkedDatabase({ props, update }: Parameters<Renderer>[0]) {
       onViewSelect={(name) => update({ view: name })}
     />
   );
+}
+
+function LeetCodeStatsBlock({ props, update }: Parameters<Renderer>[0]) {
+  const host = useContext(DatabaseHost);
+  const id = String(props.database || '');
+  if (!host) return null;
+  if (!id) {
+    return (
+      <div className="cms-linked-db-picker">
+        <Activity size={16} aria-hidden="true" />
+        <select
+          aria-label="選擇刷題統計資料庫"
+          value=""
+          onChange={(event) => update({ database: event.target.value })}
+        >
+          <option value="">選擇題庫資料庫…</option>
+          {host.databases.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.title}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  }
+  return <LeetCodeStats database={id} />;
+}
+
+function TestCaseRunnerBlock({ props }: Parameters<Renderer>[0]) {
+  return <TestCaseRunner data={String(props.data || '')} />;
 }
 
 function GitHubBlock({
@@ -966,6 +1000,14 @@ const EDITORS: Record<string, { render: Renderer; icon: ReactNode }> = {
   DatabaseView: {
     render: LinkedDatabase,
     icon: <Table2 size={18} aria-hidden="true" />,
+  },
+  LeetCodeStats: {
+    render: LeetCodeStatsBlock,
+    icon: <Activity size={18} aria-hidden="true" />,
+  },
+  TestCaseRunner: {
+    render: TestCaseRunnerBlock,
+    icon: <CheckSquare size={18} aria-hidden="true" />,
   },
   TableOfContents: {
     render: TocBlock,
