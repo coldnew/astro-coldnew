@@ -1902,15 +1902,22 @@ MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 H
 - 首次實際部署 2026-11-11 02:06 UTC（deploy 670361c8，ref commit 9cadfd40）：STM32 Nucleo 與「可以快速學習 git 的網站」更新已上線，線上確認圖片、點擊放大與 mu4e 390px。
 - 後續：發布產生的快照仍需另外提交到來源 repo（Git 面板）；PUB 其餘項目（部署目標設定頁、每篇線上版本收據）照原規劃。
 
-## LeetCode 學習與刷題專屬工作區（2026-11-11）
+## 可擴充工作區藍圖與 LeetCode 刷題工作區（2026-11-11）
 
-提供專為刷題與演算法筆記設計的工作區，整合題目自動擷取（LeetCode API）、多語言解答（C/C++、Python、Rust 等）、複雜度分析、測試案例與複習間隔（Spaced Repetition），檔案完全以本地 MDX 為唯一事實來源。
+設計見 [docs/templates-and-workspace-home.md](./templates-and-workspace-home.md)。比照 Notion Template 機制，將「工作區設定（`workspaces.json`）＋資料庫根頁（`database` frontmatter）＋列範本（`template: true`）＋自訂首頁（`<DatabaseView />`）＋專屬匯入器」抽象為宣告式的 **Workspace Blueprint**，使工作區可一鍵從藍圖建立、自訂擴充或匯出分享，並以 **LeetCode 刷題與複習工作區** 作為第一個完整落地藍圖。
 
+### 階段 A：可擴充工作區藍圖系統（Workspace Blueprints）
+- [ ] WT01 工作區藍圖 Schema、Registry 與符號 ID 重映射引擎。驗收：新增 `scripts/workspace-blueprints.mjs`（及前端型別），定義 `WorkspaceBlueprint` 結構（`databases`、`templates`、`pages`、`home`、`importers`）；實作乾跑預覽（Plan）與原子實例化（Apply），將藍圖內的符號鍵（`$key:...`）重映射為新 UUID（涵蓋 `parentId`、`database.rowTemplate`、`<DatabaseView database="..." />`、`page:ID` 連結與 `workspaces.json` 的 `home.pageId`），所有生成頁面強制 `published: false`。
+- [ ] WT02 內建藍圖庫與「從藍圖建立工作區／套用藍圖」介面。驗收：提供 `blank`（空白）、`leetcode`（LeetCode 刷題與複習）、`knowledge-base`（技術研究與 RFC）三款內建藍圖；在新增工作區彈窗與工作區設定提供藍圖選擇器、包含項目預覽（將建立的資料庫、檢視、範本頁清單）與確認建立。
+- [ ] WT03 現有工作區結構匯出為自訂藍圖（Save Workspace as Blueprint）。驗收：可將任一工作區的「結構層」（自訂首頁、資料庫 schema／views、`template: true` 列範本頁）逆向將實際 `pageId` 轉為符號鍵並匯出為可重用藍圖（自動排除一般私人資料列、歷史與發布狀態），並可於新工作區再次套用。
+- [ ] WT04 工作區藍圖單元測試與雙瀏覽器驗收。驗收：驗證符號鍵重映射完整性、跨工作區隔離、私人預設、未知 MDX 保留，並以 Chromium／Firefox 驗證從藍圖建立工作區與匯出自訂藍圖。
+
+### 階段 B：LeetCode 學習與刷題藍圖實作（基於 Workspace Blueprint）
 - [ ] LC00 LeetCode 題目自動擷取服務與 API。驗收：新增 `scripts/leetcode-service.mjs` 與後端端點 `POST /api/workspace/leetcode`，輸入題目網址（如 `https://leetcode.com/problems/two-sum/`）或 slug（`two-sum`），透過官方公開 GraphQL API 自動擷取：題號（Frontend ID）、英文標題、難度（Easy/Medium/Hard）、分類 Tags、題目 HTML 轉純淨 Markdown 描述、各語言官方函式模板（Code Snippets: C++, Python3, Rust, Go, Java 等）；錯誤網址、404 或速率限制回覆友善錯誤。
-- [ ] LC01 一鍵建立 LeetCode 題目筆記與範本。驗收：在 `leetcode` 工作區建立新筆記時，提供「輸入 LeetCode 網址/名稱快速匯入」彈窗與斜線指令 `/leetcode`；抓取成功後自動填入 frontmatter（`lcId`, `difficulty`, `tags`, `url`, `status: Practicing`）並產生標準 Markdown 正文（包含題目說明區塊、解題思路區塊、時間與空間複雜度分析、各語言程式碼模板），立刻進入解題狀態。
-- [ ] LC02 LeetCode 題目資料庫視圖與刷題狀態管理。驗收：建立 LeetCode 題庫總覽 DatabaseView，包含欄位：題號、標題、難度、分類標籤（Array, DP, Tree...）、解題狀態（未開始／練習中／已掌握／需重刷）、語言（C++, Python, Rust）、上次練習時間、下次複習日期（Spaced Repetition 遺忘曲線）；支援依難度、分類、狀態快速篩選與排序。
+- [ ] LC01 綁定藍圖列範本的一鍵匯入與 `/leetcode` 指令。驗收：實作藍圖宣告的 `leetcode-problem` importer 與斜線指令 `/leetcode`；擷取題目後自動在該工作區的「題庫資料庫（`problems-db`）」下套用 `problem-solution-tpl` 列範本建立子頁，填入 `properties`（`lcId`, `difficulty`, `tags`, `url`, `status: Practicing`）與標準 Markdown 正文（題目說明、解題思路、時間／空間複雜度、各語言程式碼模板）。
+- [ ] LC02 LeetCode 題庫資料庫檢視與刷題狀態管理。驗收：透過 `leetcode` 藍圖自動配置題庫資料庫與三個預設檢視：「全部題目（Table）」、「刷題狀態看板（Board：未開始／練習中／已掌握／需重刷）」、「今日待複習（Filtered Table）」；支援依難度、分類標籤（Array, DP, Tree...）、語言與下次複習日期篩選排序。
 - [ ] LC03 程式碼編輯體驗與多語言對照。驗收：支援在筆記中嵌入 CodeBlockTabs（或多語言切換區塊），讓同一題能對照不同語言寫法或不同解法（如 Brute Force vs Optimal）；整合 CodeMirror 程式碼高亮與縮排。
 - [ ] LC04 離線測試案例與執行驗證。驗收：在筆記中定義測試範例輸入與預期輸出（JSON/文字格），提供輕量驗證工具（或本機執行器 runner / test case 比較介面），離線也能比對程式碼輸出是否符合預期。
-- [ ] LC05 艾賓浩斯複習排程與刷題統計 Dashboard。驗收：LeetCode 專屬首頁 Dashboard，統計總刷題數、各難度解題比例（Easy/Medium/Hard 圓餅或進度條）、今日待複習題目清單（依間隔複習演算法推算）；點擊直接進入今日題目前往練習。
-- [ ] LC06 端到端瀏覽器驗收與測試。驗收：新增 `verify:notes-leetcode`，以雙瀏覽器（Chromium/Firefox）驗證工作區建立、題目自動擷取建立、狀態切換、資料庫篩選、複習排程推算、390px 手機檢視與無 JS 靜態呈現。
+- [ ] LC05 艾賓浩斯複習排程與刷題統計首頁。驗收：以 `leetcode` 藍圖的自訂首頁（`leetcode-home`）結合統計與待複習 `<DatabaseView />`，呈現總刷題數、各難度解題比例（Easy/Medium/Hard 進度）、今日待複習題目清單（依間隔複習演算法推算下次複習日）；點擊直接進入題目練習。
+- [ ] LC06 端到端瀏覽器驗收與測試。驗收：新增 `verify:notes-leetcode`，以雙瀏覽器（Chromium/Firefox）驗證以 `leetcode` 藍圖建立工作區、題目自動擷取建立資料庫列、狀態切換、資料庫篩選、複習排程推算、390px 手機檢視與無 JS 靜態呈現。
 

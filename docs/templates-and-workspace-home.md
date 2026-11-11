@@ -90,6 +90,77 @@ templateConfig:
 - 第三批：TP07–TP09＋HM07–HM08。組合包、初始私人範本、可攜套件與選用動態 widgets。
 - TP10 週期範本屬條件式後續：先確認需求，再接持久排程；時區／夏令時間／離線補跑／重試去重／取消需定義。不默認啟用，第一版不做雲端範本商店、團隊權限或背景 AI 自動寫作。
 
+## 可擴充工作區藍圖（Workspace Blueprints，WT01–WT04）
+
+為了讓不同用途的工作區（例如「LeetCode 刷題與複習」、「技術研究／RFC」、「閱讀書單」）能像 Notion Template 一樣一鍵建立且可自由擴充，工作區範本不建立另一套儲存引擎，而是將「工作區設定（`workspaces.json`）＋資料庫根頁（`database` frontmatter）＋列範本（`template: true`）＋自訂首頁（`<DatabaseView />`）」組合成宣告式的 **Workspace Blueprint**：
+
+```ts
+export type WorkspaceBlueprint = {
+  id: string; // 例如 'blank' | 'leetcode' | 'knowledge-base'
+  version: 1;
+  name: string;
+  icon: string;
+  description: string;
+  home: {
+    mode: 'dashboard' | 'page';
+    pageKey?: string; // 對應 pages[].key，實例化後重寫為實際新 pageId
+    pinnedKey?: string[];
+  };
+  databases: Array<{
+    key: string; // 藍圖內部符號鍵，如 'problems-db'
+    title: string;
+    icon?: string;
+    rowTemplateKey?: string; // 對應 templates[].key，實例化後寫入 database.rowTemplate
+    properties: DatabasePropertySchema[]; // 沿用既有 scripts/databases.mjs 結構
+    views: DatabaseViewConfig[]; // 表格、看板、日曆、清單等檢視與預設 filter/sort
+    defaults?: Record<string, unknown>;
+  }>;
+  templates: Array<{
+    key: string; // 符號鍵，如 'problem-solution-tpl'
+    title: string;
+    templateTitle?: string;
+    icon?: string;
+    properties?: Record<string, unknown>;
+    markdown: string; // 支援 <TemplateValue name="date|weekday|time" />
+  }>;
+  pages: Array<{
+    key: string; // 符號鍵，如 'home-page'
+    title: string;
+    icon?: string;
+    parentKey?: string;
+    markdown: string; // 支援 <DatabaseView database="$key:problems-db" view="..." /> 與 [連結](page:$key:...)
+  }>;
+  importers?: Array<{
+    id: string; // 例如 'leetcode-problem'
+    label: string;
+    targetDatabaseKey: string; // 匯入時作為哪個資料庫的子頁（列）
+    rowTemplateKey?: string; // 匯入時套用的列範本並填入擷取欄位
+  }>;
+};
+```
+
+### 實例化與重映射流程（Instantiation Pipeline）
+
+1. **預覽（Dry-run Plan）**：選擇藍圖並輸入工作區名稱後，先計算預計新增的工作區 ID、資料庫頁、列範本頁、首頁與預設視圖清單，不直接寫入磁碟。
+2. **符號鍵重映射（Symbolic Key Remapping）**：確認建立時，為藍圖中每個 `databases[].key`、`templates[].key`、`pages[].key` 產生全新 UUID，建立 `Map<symbolicKey, newPageId>`，並以 AST／結構化替換重寫：
+   - 子頁與資料庫列的 `parentId`
+   - 資料庫 frontmatter 的 `database.rowTemplate`
+   - 頁面正文內的 `<DatabaseView database="$key:..." view="..." />`
+   - 頁面正文內的 `[標題](page:$key:...)` 連結
+   - `workspaces.json` 的 `home.pageId`、`home.pinned` 與 `defaultTemplates`
+3. **私人與檔案事實來源保證**：所有由藍圖產生的頁面、資料庫與列範本一律預設 `published: false`，直接寫入 `workspace/pages/<workspaceId>/` 下的標準 `.mdx` 檔。建立後即可自由增刪資料庫屬性、修改列範本或調整首頁，不鎖定結構。
+4. **匯出為自訂藍圖（Export as Blueprint）**：使用者可將現有工作區的「結構層」（首頁排版、資料庫 schema 與 views、`template: true` 列範本頁）匯出為自訂藍圖 JSON／組合包（自動排除一般私人資料列與發布狀態），並將真實 `pageId` 逆向轉為符號 `key`，實現可攜、可擴充的 Notion 式工作區範本生態。
+
+### 內建工作區藍圖規劃
+
+- **`blank`（空白工作區）**：僅含預設內建首頁與標準筆記結構。
+- **`leetcode`（LeetCode 刷題與複習工作區）**：
+  - **題庫資料庫（`problems-db`）**：內建 `lcId`（題號）、`difficulty`（Easy／Medium／Hard）、`status`（Todo／Practicing／Mastered／Review）、`tags`（多選演算法分類）、`languages`（C++／Python／Rust 等）、`url`（題目連結）、`lastPracticed`、`nextReviewDate`（間隔複習日期）、`timeComplexity`、`spaceComplexity` 屬性，以及「全部題目（Table）」、「刷題狀態看板（Board）」、「今日待複習（Filtered Table）」三個檢視。
+  - **解題筆記列範本（`problem-solution-tpl`）**：預設包含題目描述、解題思路、時間／空間複雜度、多語言程式碼區塊與測試案例段落。
+  - **工作區首頁（`leetcode-home`）**：嵌入待複習檢視、題庫總覽 `<DatabaseView />` 與「從 LeetCode 網址／題號快速匯入」入口（綁定 `leetcode-problem` importer）。
+- **`knowledge-base`（技術研究與讀書筆記工作區）**：
+  - 內建「研究主題／RFC 資料庫」與「閱讀清單資料庫」、RFC 範本頁及研究首頁。
+
 驗收重用 templates.test、verify-notes-templates、verify-notes-daily、資料庫與首頁相關 fixture；根據改動範圍補上未知 MDX、附件獨立性、ID 重映射、並發與恢復。只用隔離 workspace／來源，Chromium／Firefox 與 390px 觸控／鍵盤可操作；沒有功能變更時不跑建置。每個小步獨立 commit，功能完成不代表自動部署公開 Blog。
 
 ## 參考
