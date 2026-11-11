@@ -202,6 +202,8 @@ export async function captureAssets(page, notesRoot, root) {
   }
   return assets;
 }
+/** Not By AI is the default: only a missing/null value or `true` declares it. */
+export const declaresNotByAi = (value) => value == null || value === true;
 /** Public metadata a publish with these settings would store; mirrors the panel defaults. */
 export function projectMetadata(page, settings = {}, previousMetadata = {}) {
   const metadata = {};
@@ -225,9 +227,12 @@ export function projectMetadata(page, settings = {}, previousMetadata = {}) {
   const summary = page.frontmatter.aiSummary;
   if (typeof summary === 'string' && summary.trim())
     metadata.aiSummary = summary.trim();
-  // Authorship is an explicit per-page assertion, never inherited from an old
-  // snapshot or inferred from the editor, summary, or truthy unknown metadata.
-  if (page.frontmatter.notByAi === true) metadata.notByAi = true;
+  // Every post is the author's own writing by default; a page opts out with
+  // `notByAi: false`. Unknown formats are not read as a declaration. A missing
+  // field stays missing so older snapshots keep the default; the setting is
+  // never inherited from an old snapshot or a publish override.
+  if (!declaresNotByAi(page.frontmatter.notByAi)) metadata.notByAi = false;
+  else if (page.frontmatter.notByAi === true) metadata.notByAi = true;
   metadata.id = page.id;
   metadata.published = true;
   return metadata;

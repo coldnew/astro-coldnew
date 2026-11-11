@@ -15,6 +15,7 @@ import Paragraph from '@yoopta/paragraph';
 import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
 import { createPortal } from 'react-dom';
+import { declaresNotByAi } from '../../lib/authorship';
 import { couldBeDate, dateOptions, dayString } from '../../lib/date-mention';
 import {
   type EmojiEntry,
@@ -788,7 +789,7 @@ function buildFrontmatter(form: FormState) {
 
   if (form.annotations !== undefined)
     data.annotations = form.annotations.length ? form.annotations : null;
-  if (form.notByAi !== undefined) data.notByAi = form.notByAi;
+  if (form.notByAi !== undefined) data.notByAi = form.notByAi ?? null;
   if (form.aiSummarySource !== undefined)
     data.aiSummarySource = form.aiSummarySource;
   if (form.aiSummary !== undefined)
@@ -8349,15 +8350,17 @@ export function CmsApp() {
               <label>
                 <input
                   type="checkbox"
-                  checked={form.notByAi === true}
+                  checked={declaresNotByAi(form.notByAi)}
                   onChange={(event) =>
-                    updateForm('notByAi', event.target.checked || null)
+                    // Declared is the default (no field); opting out writes false.
+                    updateForm('notByAi', event.target.checked ? null : false)
                   }
                 />
                 本文符合 Not By AI 人工作品規則
               </label>
               <p id="note-authorship-help">
-                由作者確認至少 90% 內容由人創作，AI 未決定核心意義或創作方向。
+                預設所有文章皆為作者親自撰寫：至少 90% 內容由人創作，AI
+                未決定核心意義或創作方向。若某篇不符合，取消勾選即可排除。
                 儲存只更新私人筆記；重新發布後才更新公開版本的宣告。
                 <a
                   href="https://notbyai.fyi/not-by-ai-90-rule"
@@ -8390,7 +8393,7 @@ export function CmsApp() {
                 description={form.description}
                 markdown={markdown}
                 annotations={form.annotations}
-                notByAi={form.notByAi}
+                notByAi={declaresNotByAi(form.notByAi)}
                 annotationDisabled={Boolean(
                   form.locked ||
                     conflict ||

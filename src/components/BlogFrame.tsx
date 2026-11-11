@@ -51,6 +51,14 @@ export function BlogFrame({
       <footer className="blog-page-footer">
         <span>{`© 2012–${new Date().getFullYear()} Yen-Chin, Lee`}</span>
         <span aria-hidden="true">·</span>
+        <a
+          href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant"
+          target="_blank"
+          rel="license noopener noreferrer"
+        >
+          CC BY-NC-SA 4.0
+        </a>
+        <span aria-hidden="true">·</span>
         <BlogThemeSelect />
         <span aria-hidden="true">·</span>
         <a href="/rss.xml">RSS</a>

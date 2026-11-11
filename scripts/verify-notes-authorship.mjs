@@ -116,7 +116,13 @@ try {
     const declaration = page.getByRole('region', { name: '人工作品宣告版本' });
     const showPublication = async () => {
       if (!(await panel.evaluate((element) => element.open)))
-        await panel.locator('summary').click();
+        await panel.locator('> summary').click();
+      const settings = panel.locator('.cms-publication-settings');
+      if (
+        (await settings.count()) > 0 &&
+        !(await settings.evaluate((element) => element.open))
+      )
+        await settings.locator('> summary').click();
     };
     const publish = async () => {
       await showPublication();
@@ -125,7 +131,9 @@ try {
       )?.snapshot;
       await panel
         .getByRole('button', {
-          name: before ? '更新 Blog 發布版本' : '建立 Blog 發布版本',
+          name: before
+            ? /發布更新|更新 Blog 發布版本/
+            : /發布到網站|建立 Blog 發布版本/,
           exact: true,
         })
         .click();
@@ -155,10 +163,12 @@ try {
       .getByLabel('Blog slug', { exact: true })
       .fill(`authorship-${engine.name()}`);
     const first = await publish();
-    assert.equal(first.data.metadata.notByAi, undefined);
+    // Unknown formats are preserved but never read as a declaration.
+    assert.equal(first.data.metadata.notByAi, false);
     await checkbox.focus();
     await page.keyboard.press('Space');
-    await waitSaved((current) => current.frontmatter.notByAi === true);
+    // Declared is the default: re-checking removes the field instead of writing it.
+    await waitSaved((current) => current.frontmatter.notByAi === undefined);
     assert.equal(note.markdown, originalBody);
     assert.equal(
       (await publications.active()).find((entry) => entry.pageId === note.id)
@@ -172,13 +182,13 @@ try {
       .getByText('目前公開快照：未啟用宣告', { exact: false })
       .waitFor();
     const second = await publish();
-    assert.equal(second.data.metadata.notByAi, true);
+    assert.equal(second.data.metadata.notByAi, undefined);
     assert.equal(second.url, first.url);
     await declaration
       .getByText('目前公開快照：含人工作品宣告', { exact: false })
       .waitFor();
     await checkbox.uncheck();
-    await waitSaved((current) => current.frontmatter.notByAi === undefined);
+    await waitSaved((current) => current.frontmatter.notByAi === false);
     assert.deepEqual(note.frontmatter.custom, { keep: ['中文', '🙂'] });
     assert.equal(note.frontmatter.customNull, null);
     assert.equal(note.frontmatter.customEmpty, '');
@@ -195,9 +205,12 @@ try {
       .getByText('目前公開快照：含人工作品宣告', { exact: false })
       .waitFor();
     const third = await publish();
-    assert.equal(third.data.metadata.notByAi, undefined);
+    assert.equal(third.data.metadata.notByAi, false);
     assert.equal(third.url, first.url);
-    assert.equal((await publications.snapshot(second)).metadata.notByAi, true);
+    assert.equal(
+      (await publications.snapshot(second)).metadata.notByAi,
+      undefined
+    );
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: 'dark' });
     assert(
@@ -238,7 +251,7 @@ try {
     assert.equal((await read()).markdown, originalBody);
     assert.deepEqual(errors, []);
     console.log(
-      `${engine.name()}: explicit keyboard opt-in, opaque metadata preservation, private saves isolated from snapshots, explicit publication and removal, reload, stable URLs, locked/trash guards and 390px layout passed.`
+      `${engine.name()}: default declaration with keyboard opt-out, opaque metadata preservation, private saves isolated from snapshots, explicit publication and removal, reload, stable URLs, locked/trash guards and 390px layout passed.`
     );
     await browser.close();
     browser = undefined;

@@ -50,7 +50,8 @@ const blog = defineCollection({
         draft: frontmatterBoolean.optional(),
         excerpt: z.string().optional(),
         aiSummary: z.string().optional(),
-        notByAi: z.literal(true).optional(),
+        // Not By AI is the default; `false` opts a post out.
+        notByAi: z.boolean().optional(),
         publicAnnotations: z
           .array(
             z.object({

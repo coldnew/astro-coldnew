@@ -26,36 +26,34 @@ import {
 } from './publication-store.mjs';
 
 const roots: string[] = [];
-test('authorship requires an explicit boolean on this page, not a publish override or prior snapshot', () => {
-  for (const value of [undefined, null, false, 'true', 1, { version: 900 }]) {
-    const page = {
-      id: 'authorship',
-      path: 'authorship.mdx',
-      markdown: 'Human or AI is not inferred from the body.',
-      frontmatter: {
-        title: 'Authorship',
-        notByAi: value,
-        aiSummary: 'AI summary',
-      },
-    };
+test('Not By AI is the default; only this page can opt out, never a publish override or prior snapshot', () => {
+  const page = (value: unknown) => ({
+    id: 'authorship',
+    path: 'authorship.mdx',
+    markdown: 'Human or AI is not inferred from the body.',
+    frontmatter: {
+      title: 'Authorship',
+      notByAi: value,
+      aiSummary: 'AI summary',
+    },
+  });
+  // Missing/null keeps the default without writing the field.
+  for (const value of [undefined, null])
     expect(
-      projectMetadata(page, { notByAi: true }, { notByAi: true })
+      projectMetadata(page(value), { notByAi: false }, { notByAi: false })
     ).not.toHaveProperty('notByAi');
-  }
-  expect(
-    projectMetadata(
-      {
-        id: 'yes',
-        path: 'yes.mdx',
-        markdown: 'Body',
-        frontmatter: { title: 'Yes', notByAi: true },
-      },
-      { notByAi: false }
-    )
-  ).toHaveProperty('notByAi', true);
+  // An explicit opt-out and unknown formats are not a declaration.
+  for (const value of [false, 'true', 1, { version: 900 }])
+    expect(
+      projectMetadata(page(value), { notByAi: true }, { notByAi: true })
+    ).toHaveProperty('notByAi', false);
+  expect(projectMetadata(page(true), { notByAi: false })).toHaveProperty(
+    'notByAi',
+    true
+  );
 });
 
-test('authorship changes only enter a public snapshot on explicit republish, including removal after rename', async () => {
+test('authorship changes only enter a public snapshot on explicit republish, including opt-out after rename', async () => {
   const { notesRoot, publicationsRoot, output, notes, publications } =
     await setup();
   let note = await notes.save({
@@ -65,7 +63,7 @@ test('authorship changes only enter a public snapshot on explicit republish, inc
   });
   const first = await publications.publish(note, { slug: 'stable-authorship' });
   expect(first.publication.metadata).not.toHaveProperty('notByAi');
-  note = await notes.save({ ...note, frontmatter: { notByAi: true } });
+  note = await notes.save({ ...note, frontmatter: { notByAi: false } });
   expect((await publications.status(note)).changes).toEqual(['metadata']);
   await exportBlog({ root: publicationsRoot, notesRoot, output });
   const file = path.join(output, 'blog/stable-authorship.mdx');
@@ -75,11 +73,11 @@ test('authorship changes only enter a public snapshot on explicit republish, inc
     {},
     first.publication.snapshot
   );
-  expect(second.publication.metadata.notByAi).toBe(true);
+  expect(second.publication.metadata.notByAi).toBe(false);
   await exportBlog({ root: publicationsRoot, notesRoot, output });
-  const confirmed = await readFile(file, 'utf8');
-  expect(confirmed).toContain('notByAi: true');
-  expect(confirmed).not.toContain('untouched');
+  const optedOut = await readFile(file, 'utf8');
+  expect(optedOut).toContain('notByAi: false');
+  expect(optedOut).not.toContain('untouched');
   const originalId = note.id;
   const originalPath = note.path;
   const originalMarkdown = note.markdown;
@@ -98,7 +96,7 @@ test('authorship changes only enter a public snapshot on explicit republish, inc
   expect(note.markdown).toContain('<Unknown value={items.map(x => x)} />');
   expect((await publications.status(note)).changed).toBe(true);
   await exportBlog({ root: publicationsRoot, notesRoot, output });
-  expect(await readFile(file, 'utf8')).toBe(confirmed);
+  expect(await readFile(file, 'utf8')).toBe(optedOut);
   const third = await publications.publish(
     note,
     {},
@@ -110,7 +108,7 @@ test('authorship changes only enter a public snapshot on explicit republish, inc
   expect(await readFile(file, 'utf8')).not.toContain('notByAi:');
   expect(
     (await publications.snapshot(second.publication)).metadata.notByAi
-  ).toBe(true);
+  ).toBe(false);
 });
 test('contextual export validates references without leaking private quote metadata', async () => {
   const { notesRoot, publicationsRoot, output, notes, publications } =
