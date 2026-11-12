@@ -32,6 +32,7 @@
     "verify:github-convert": "node scripts/verify-notes-github-convert.mjs",
     "verify:enter": "node scripts/verify-notes-enter.mjs",
     "verify:enter-caret": "npm run notes:build && node scripts/verify-notes-enter-caret.mjs",
+    "verify:quote": "npm run notes:build && node scripts/verify-notes-quote.mjs",
     "verify:carousel": "node scripts/verify-notes-carousel.mjs",
     "verify:tail-click": "node scripts/verify-notes-tail-click.mjs",
     "verify:link": "npm run notes:build && node scripts/verify-notes-link.mjs",

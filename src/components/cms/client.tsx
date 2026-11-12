@@ -9,6 +9,7 @@ import { createRoot } from 'react-dom/client';
 import '../../styles/cms.css';
 import '../../styles/cms-touch.css';
 import '../../styles/cms-phone.css';
+import '../../styles/cms-blockquote.css';
 import '../../styles/cms-link-card.css';
 import '../../styles/reading.css';
 import '../../styles/x-post.css';

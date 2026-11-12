@@ -1,0 +1,19 @@
+/*
+ * Quotes in the editor look like the preview and the published blog
+ * (.prose blockquote in global.css): a 4px bar on the left, the muted
+ * text color and italics. Yoopta's theme marks them with Tailwind classes
+ * the notes app does not build, so only its indent showed.
+ */
+.yoopta-editor blockquote[data-element-type='blockquote'] {
+  /* The preview's space around a quote (my-4), so two quotes stay apart. */
+  margin: 16px 0;
+  padding: 0 0 0 16px;
+  border: 0;
+  border-left: 4px solid #171717;
+  color: #737373;
+  font-style: italic;
+}
+.dark .yoopta-editor blockquote[data-element-type='blockquote'] {
+  border-left-color: #48515b;
+  color: #afb8c1;
+}
