@@ -55,3 +55,16 @@
 .cms-x-post-empty button { min-height: 36px; padding: 6px 12px; border: 1px solid var(--cms-border, #e5e5e2); border-radius: 6px; background: var(--cms-bg, #fff); color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
 .cms-x-post-empty small { display: block; margin-top: 6px; color: var(--cms-muted, #787774); }
 @media (pointer: coarse) { .cms-x-post-empty :is(input[type="url"], button) { min-height: 40px; font-size: 16px; } }
+/* 連結: paste an address, keep it as a link or make it a card. */
+.cms-link-picker { margin: 4px 0; padding: 8px 10px; border: 1px dashed var(--cms-border, #e5e5e2); border-radius: 7px; }
+.cms-link-picker fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; color: var(--cms-muted, #787774); }
+.cms-link-picker input[type="url"] { flex: 1 1 240px; min-width: 0; box-sizing: border-box; min-height: 34px; padding: 6px 8px; border: 1px solid var(--cms-border, #e5e5e2); border-radius: 6px; background: var(--cms-bg, #fff); color: var(--cms-text, #37352f); font: inherit; }
+.cms-link-picker button { min-height: 34px; padding: 6px 12px; border: 1px solid var(--cms-border, #e5e5e2); border-radius: 6px; background: var(--cms-bg, #fff); color: var(--cms-text, #37352f); font: inherit; font-size: 12px; cursor: pointer; }
+.cms-link-picker button:disabled { opacity: .5; cursor: default; }
+.cms-link-picker label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--cms-text, #37352f); }
+.cms-link-picker small { display: block; margin-top: 6px; color: var(--cms-muted, #787774); }
+@media (pointer: coarse) { .cms-link-picker :is(input[type="url"], button) { min-height: 40px; font-size: 16px; } }
+/* Bookmark card → plain link, beside its refresh button. */
+.cms-bookmark-unlink { position: absolute; top: 6px; right: 36px; display: none; padding: 4px; border: 1px solid var(--cms-border); border-radius: 4px; background: var(--cms-bg); color: var(--cms-text-muted); cursor: pointer; }
+.cms-bookmark:hover .cms-bookmark-unlink, .cms-bookmark-unlink:focus-visible { display: inline-flex; }
+@media (pointer: coarse) { .cms-bookmark .cms-bookmark-refresh, .cms-bookmark .cms-bookmark-unlink { display: inline-flex; } }

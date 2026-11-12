@@ -1,0 +1,253 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { webkit } from 'playwright';
+
+/**
+ * `/連結` (also found as /link, /twitter, /github, /書籤) inserts one
+ * block: paste an address, then keep it as a link or make it the matching
+ * card (X post, GitHub repository, bookmark). Cards can turn back into a
+ * plain link. Every fetch is stubbed in the browser; nothing reaches X,
+ * GitHub, other sites or a model. Temporary workspace.
+ */
+const root = await realpath(
+  await mkdtemp(path.join(os.tmpdir(), 'notes-link-'))
+);
+let server, browser;
+try {
+  const pages = path.join(root, 'pages');
+  await mkdir(pages);
+  await writeFile(
+    path.join(pages, '.layout.json'),
+    JSON.stringify({ version: 1, layout: 'workspace-title' })
+  );
+  const finder = createServer();
+  await new Promise((r) => finder.listen(0, '127.0.0.1', r));
+  const port = finder.address().port;
+  await new Promise((r) => finder.close(r));
+  const origin = `http://127.0.0.1:${port}`;
+  server = spawn(
+    process.execPath,
+    ['--import', 'tsx', 'scripts/notes-server.ts'],
+    {
+      env: {
+        ...process.env,
+        WORKSPACE_DIR: root,
+        PUBLICATION_DIR: path.join(root, 'publications'),
+        NOTES_HOST: '127.0.0.1',
+        NOTES_PORT: String(port),
+        NOTES_FINANCE_AUTOSYNC: '0',
+      },
+      stdio: 'pipe',
+      detached: true,
+    }
+  );
+  let logs = '';
+  server.stderr.on('data', (c) => (logs += c));
+  for (let i = 0; ; i++) {
+    try {
+      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
+    } catch {}
+    if (i > 160 || server.exitCode !== null) throw Error(logs);
+    await delay(100);
+  }
+  const api = async (route, body) => {
+    const response = await fetch(`${origin}/api/workspace/${route}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+    const data = await response.json();
+    assert(response.ok, JSON.stringify(data));
+    return data;
+  };
+
+  const note = (
+    await api('page', {
+      frontmatter: { title: 'X slash', workspaceId: 'blog' },
+      markdown: '第一段。\n',
+    })
+  ).post;
+  const read = async () =>
+    (await api(`page?path=${encodeURIComponent(note.path)}`)).post;
+  const saved = async (predicate) => {
+    for (let i = 0; ; i++) {
+      const current = await read();
+      if (predicate(current.markdown)) return current;
+      if (i > 120)
+        throw new Error(`Save not observed: ${current.markdown.slice(-800)}`);
+      await delay(100);
+    }
+  };
+  browser = await webkit.launch();
+  const page = await browser.newPage({
+    viewport: { width: 1180, height: 820 },
+  });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const asked = [];
+  await page.route('**/api/workspace/ai/twitter', async (route) => {
+    asked.push(route.request().postDataJSON());
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        post: {
+          author: 'Pablo',
+          handle: '@pablo',
+          timestamp: '2026-11-10',
+          sourceUrl: 'https://x.com/pablo/status/777',
+          fetchedAt: '2026-11-12T00:00:00.000Z',
+          text: 'Hola mundo',
+          lang: 'es',
+          translation: '哈囉，世界',
+        },
+        summary: '',
+        summaryError: '',
+        translationError: '',
+      }),
+    });
+  });
+  await page.route('**/api/workspace/bookmark', async (route) => {
+    asked.push({ bookmark: route.request().postDataJSON().url });
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        bookmark: {
+          url: 'https://example.com/guide',
+          title: '範例指南',
+          description: '說明',
+          site: 'example.com',
+        },
+      }),
+    });
+  });
+  await page.goto(
+    `${origin}/app?workspace=blog&path=${encodeURIComponent(note.path)}`
+  );
+  await page
+    .locator('[data-slate-string]')
+    .filter({ hasText: '第一段。' })
+    .first()
+    .waitFor();
+  const caretAtEnd = async () => {
+    await delay(400);
+    const text = page
+      .locator('[data-slate-string]')
+      .filter({ hasText: '第一段。' })
+      .first();
+    const box = await text.boundingBox();
+    await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
+    await delay(150);
+  };
+  const field = page.getByRole('textbox', { name: '連結網址' });
+  /** Types /query at a new line after the first paragraph, opens 連結. */
+  const openLink = async (query) => {
+    await caretAtEnd();
+    await page.keyboard.press('Enter');
+    await delay(250);
+    await page.keyboard.type(`/${query}`, { delay: 40 });
+    const menu = page.locator('.cms-slash-menu');
+    await menu.filter({ hasText: '連結' }).waitFor();
+    // The separate GitHub, bookmark and X items are gone.
+    const names = (await menu.locator('button').allInnerTexts()).map(
+      (name) => name.trim().split('\n')[0]
+    );
+    assert(names.includes('連結'), `${query}: ${names.join(' | ')}`);
+    for (const gone of ['GitHub 卡片', '書籤', 'X 貼文'])
+      assert(!names.includes(gone), `${query}: ${gone} is still listed`);
+    await page.keyboard.press('Enter');
+    await field.waitFor();
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute('aria-label') === '連結網址'
+    );
+  };
+
+  // 1. /twitter: an X post becomes its card, translated.
+  await openLink('twitter');
+  assert(
+    !(await page.locator('.yoopta-editor').innerText()).includes('/twitter')
+  );
+  await field.fill('不是網址');
+  assert(
+    await page.getByRole('button', { name: '連結', exact: true }).isDisabled()
+  );
+  await field.fill('https://x.com/pablo/status/777?s=20&t=abc');
+  await page.getByRole('checkbox', { name: '翻譯成繁體中文' }).waitFor();
+  await page.getByRole('button', { name: 'X 貼文卡片' }).click();
+  const card = page.locator('.x-post-card').filter({ hasText: '哈囉，世界' });
+  await card.waitFor();
+  assert.deepEqual(asked[0], {
+    url: 'https://x.com/pablo/status/777',
+    summarize: false,
+    translate: true,
+  });
+  await saved((markdown) =>
+    markdown.includes('<XPostCard lang="es" translation="哈囉，世界"')
+  );
+
+  // 2. /github: kept as a plain link (no fetch), tracking removed.
+  await openLink('github');
+  await field.fill('https://github.com/joe/repo?utm_source=share');
+  await page.getByRole('button', { name: 'GitHub 卡片' }).waitFor();
+  await page.getByRole('button', { name: '連結', exact: true }).click();
+  await saved((markdown) =>
+    markdown.includes(
+      '[https://github.com/joe/repo](<https://github.com/joe/repo>)'
+    )
+  );
+  assert.equal(asked.length, 1);
+
+  // 3. /書籤 finds it too (keywords); any page becomes a bookmark card,
+  // which can turn back into a link titled like the page.
+  await openLink('bookmark');
+  await field.fill('https://example.com/guide?fbclid=abc');
+  await page.getByRole('button', { name: '書籤卡片' }).click();
+  await page.locator('.cms-bookmark').filter({ hasText: '範例指南' }).waitFor();
+  assert.deepEqual(asked.at(-1), { bookmark: 'https://example.com/guide' });
+  await saved((markdown) =>
+    markdown.includes('<Bookmark url="https://example.com/guide"')
+  );
+  await page.locator('.cms-bookmark').hover();
+  await page.getByRole('button', { name: '改成一般連結' }).click();
+  await saved(
+    (markdown) =>
+      markdown.includes('[範例指南](<https://example.com/guide>)') &&
+      !markdown.includes('<Bookmark')
+  );
+
+  // 4. The X card turns back into a plain link from its options.
+  await card.getByRole('button', { name: '貼文卡片排版' }).click();
+  await page.getByRole('button', { name: '改成一般連結' }).click();
+  const done = await saved(
+    (markdown) =>
+      markdown.includes(
+        '[https://x.com/pablo/status/777](<https://x.com/pablo/status/777>)'
+      ) && !markdown.includes('<XPostCard')
+  );
+  assert(done.markdown.startsWith('第一段。'), done.markdown);
+  assert(!/utm_|fbclid|[?&]s=20/.test(done.markdown), done.markdown);
+
+  // 5. After a reload the links are there and no empty 連結 block is left.
+  await page.reload();
+  await page
+    .locator('a[href="https://x.com/pablo/status/777"]')
+    .first()
+    .waitFor();
+  assert.equal(await page.locator('.cms-link-picker').count(), 0);
+  assert.deepEqual(errors, []);
+  console.log(
+    '連結 (/twitter, /github, /bookmark): an address becomes a link or its card (X post translated, bookmark), tracking removed; cards turn back into links; nothing unsaved is left after a reload.'
+  );
+} finally {
+  await browser?.close();
+  if (server && server.exitCode === null && server.signalCode === null) {
+    const stopped = new Promise((resolve) => server.once('close', resolve));
+    process.kill(-server.pid, 'SIGTERM');
+    await stopped;
+  }
+  await rm(root, { recursive: true, force: true });
+}

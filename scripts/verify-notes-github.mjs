@@ -63,7 +63,7 @@ try {
   for (let i = 0; ; i++) {
     try {
       if (
-        logs.includes(`Notes server: ${origin} (workspace: ${pages})`) &&
+        logs.includes(`Notes server: ${origin} (workspace: ${pages}`) &&
         (await fetch(`${origin}/api/workspace/pages`)).ok
       )
         break;
@@ -150,12 +150,20 @@ try {
       .first();
     await paragraph.waitFor();
     await paragraph.click();
+    // GitHub cards are made from 連結 (/github finds it).
     await page.keyboard.type('/github', { delay: 40 });
     await page
       .locator('.cms-slash-menu')
-      .filter({ hasText: 'GitHub 卡片' })
+      .filter({ hasText: '選擇顯示為連結或卡片' })
       .waitFor();
     await page.keyboard.press('Enter');
+    const link = page.getByLabel('連結網址', { exact: true });
+    await link.waitFor();
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute('aria-label') === '連結網址'
+    );
+    const asCard = () =>
+      page.getByRole('button', { name: 'GitHub 卡片', exact: true }).click();
     const options = page.getByRole('dialog', {
       name: 'GitHub 卡片排版設定',
       exact: true,
@@ -167,21 +175,16 @@ try {
           .click();
       await options.waitFor();
     };
+    // The card's own field, used later for 更換 repo.
     const input = page.getByLabel('GitHub repo 網址', { exact: true });
-    await input.waitFor();
-    await page.waitForFunction(
-      () =>
-        document.activeElement?.getAttribute('aria-label') ===
-        'GitHub repo 網址'
-    );
-    await input.fill('https://github.com/coldnew/missing');
-    await input.press('Enter');
+    await link.fill('https://github.com/coldnew/missing');
+    await asCard();
     await page
       .getByRole('alert')
       .filter({ hasText: '找不到公開 GitHub' })
       .waitFor();
-    await input.fill('https://github.com/coldnew/example');
-    await input.press('Enter');
+    await link.fill('https://github.com/coldnew/example');
+    await asCard();
     let saved = await until(
       (markdown) =>
         markdown.includes('stars="1234"') &&

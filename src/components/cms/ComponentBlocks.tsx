@@ -13,6 +13,7 @@ import {
   CheckSquare,
   Clapperboard,
   FileText,
+  Link2,
   ListTree,
   Music,
   Network,
@@ -48,6 +49,7 @@ import {
   componentProps,
 } from './component-registry';
 import { DatabaseHost, DatabaseView } from './DatabaseView';
+import { linkParagraph, replaceBlock } from './link-model';
 import {
   FileUploadContext,
   noteImageUrl,
@@ -339,6 +341,22 @@ function GitHubBlock({
                 >
                   更換 repo
                 </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    let label = url;
+                    try {
+                      const repo = githubRepository(url);
+                      label = `${repo.owner}/${repo.repo}`;
+                    } catch {
+                      /* The address itself. */
+                    }
+                    replaceBlock(blockId, linkParagraph(url, label));
+                  }}
+                >
+                  改成一般連結
+                </button>
               </CardOptions>
             ) : undefined
           }
@@ -402,7 +420,7 @@ type BookmarkData = {
 };
 
 /** A link card: the server reads the page once and copies its image. */
-function BookmarkBlock({ props, update }: Parameters<Renderer>[0]) {
+function BookmarkBlock({ props, update, blockId }: Parameters<Renderer>[0]) {
   const url = String(props.url ?? '');
   const [draft, setDraft] = useState(url);
   const [busy, setBusy] = useState(false);
@@ -496,6 +514,21 @@ function BookmarkBlock({ props, update }: Parameters<Renderer>[0]) {
         onClick={() => void fetchCard(url)}
       >
         <RefreshCw size={14} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="cms-bookmark-unlink"
+        aria-label="改成一般連結"
+        title="改成一般連結"
+        disabled={busy}
+        onClick={() =>
+          replaceBlock(
+            blockId,
+            linkParagraph(url, String(props.title || '') || url)
+          )
+        }
+      >
+        <Link2 size={14} aria-hidden="true" />
       </button>
       {error && (
         <span className="cms-error" role="alert">

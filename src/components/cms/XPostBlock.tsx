@@ -4,12 +4,13 @@ import {
   useYooptaEditor,
   YooptaPlugin,
 } from '@yoopta/editor';
-import { ImageDown, Languages, MessageSquare } from 'lucide-react';
+import { ImageDown, Languages, Link2, MessageSquare } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { XPostCard } from '../XPostCard';
 import { XPostGrid } from '../XPostGrid';
 import type { XPostLayout } from '../x-post-layout';
 import { CardOptions } from './CardOptions';
+import { linkParagraph, replaceBlock } from './link-model';
 import { xPostMediaUrls } from './page-context';
 import { aiRequest } from './ServerSettings';
 import { replaceGridCard } from './x-post-grid-model';
@@ -27,11 +28,14 @@ function EditableCard({
   post,
   onUpdate,
   onPair,
+  onUnlink,
 }: {
   source: string;
   post: XPostSnapshot;
   onUpdate: (source: string) => void;
   onPair?: () => void;
+  /** Turns the card back into a plain link to the post. */
+  onUnlink?: () => void;
 }) {
   const update = (patch: XPostLayout) =>
     onUpdate(setXPostLayout(source, patch).source);
@@ -163,6 +167,11 @@ function EditableCard({
               {translating.message && (
                 <small role="status">{translating.message}</small>
               )}
+              {onUnlink && (
+                <button type="button" onClick={onUnlink}>
+                  <Link2 size={14} aria-hidden="true" /> 改成一般連結
+                </button>
+              )}
               {onPair && (
                 <>
                   <button type="button" onClick={onPair}>
@@ -277,6 +286,11 @@ function XPostBlock({
       key={`${card.post?.sourceUrl}-${index === 0 ? 'first' : 'second'}`}
       {...card}
       onPair={grouped ? undefined : () => action('pair')}
+      onUnlink={
+        grouped || !card.post
+          ? undefined
+          : () => replaceBlock(blockId, linkParagraph(card.post.sourceUrl))
+      }
       onUpdate={(source) => {
         if (editor.readOnly) return;
         const next = grouped

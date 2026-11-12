@@ -879,6 +879,8 @@ function printBlock(
   if (block.type === 'VideoEmbed') return writeVideoEmbed(root.props as any);
   if (block.type === 'XPostCard' || block.type === 'XPostGrid')
     return String(root.props?.source ?? '');
+  // 連結 before an address is chosen: nothing to save yet.
+  if (block.type === 'LinkPicker') return '';
   if (block.type === 'Image') return writeImage(root.props ?? {}, format);
   if (block.type === 'ImageGallery') return writeImageGallery(root, format);
   if (block.type === 'ImageCarousel')

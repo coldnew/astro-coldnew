@@ -136,26 +136,29 @@ try {
     await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
     await page.keyboard.press('Enter');
     await delay(200);
-    await page.keyboard.type('/書籤', { delay: 40 });
+    // Bookmarks are made from 連結 (/bookmark and /書籤 find it).
+    await page.keyboard.type('/bookmark', { delay: 40 });
     await page
       .locator('.cms-slash-menu')
-      .filter({ hasText: '網址的預覽卡片' })
+      .filter({ hasText: '選擇顯示為連結或卡片' })
       .waitFor();
     await page.keyboard.press('Enter');
-    const input = page.getByLabel('書籤網址');
-    // The address field takes focus as soon as the card appears.
+    const input = page.getByLabel('連結網址');
+    // The address field takes focus as soon as the block appears.
     await page.waitForFunction(
-      () => document.activeElement?.getAttribute('aria-label') === '書籤網址'
+      () => document.activeElement?.getAttribute('aria-label') === '連結網址'
     );
+    const asCard = () =>
+      page.getByRole('button', { name: '書籤卡片', exact: true }).click();
 
     // A failing address keeps the form and says why.
     await page.keyboard.type(`${siteOrigin}/missing`);
-    await input.press('Enter');
+    await asCard();
     await page.getByRole('alert').filter({ hasText: '網站回應 404' }).waitFor();
     assert.equal(await input.inputValue(), `${siteOrigin}/missing`);
 
     await input.fill(`${siteOrigin}/article`);
-    await input.press('Enter');
+    await asCard();
     const text = await until(
       (md) => md.includes('<Bookmark url='),
       'bookmark saved'

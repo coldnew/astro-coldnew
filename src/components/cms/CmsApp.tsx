@@ -104,6 +104,7 @@ import {
 } from './KnowledgePlugins';
 import { LeetCodeImportDialog } from './LeetCodeImportDialog';
 import { Library } from './Library';
+import { KnowledgeLinkPicker } from './LinkPickerBlock';
 import { LinkRenameRecoveryPanel } from './LinkRenameRecoveryPanel';
 import { LocalDraftsDialog } from './LocalDraftsDialog';
 import { recordVisit } from './library-model';
@@ -453,6 +454,7 @@ const PLUGINS = [
   CmsImage,
   KnowledgeXPost,
   KnowledgeXPostGrid,
+  KnowledgeLinkPicker,
   KnowledgeFinance,
   KnowledgeVideo,
   BulletedList.extend({
@@ -733,11 +735,33 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
     icon: <GalleryHorizontal aria-hidden="true" size={18} />,
   },
   {
-    id: 'XPostCard',
-    title: 'X 貼文',
-    description: '貼上 X／Twitter 貼文網址，建立原文卡片（可翻譯）',
-    keywords: ['twitter', 'x', 'tweet', 'post', '推特', '推文', '貼文'],
-    icon: <MessageSquare aria-hidden="true" size={18} />,
+    // One entry for every pasted address: a link, or a card for an X post,
+    // a GitHub repository or any page (bookmark).
+    id: 'LinkPicker',
+    title: '連結',
+    description: '貼上網址，選擇顯示為連結或卡片（X 貼文、GitHub、書籤）',
+    keywords: [
+      'link',
+      'url',
+      'card',
+      'twitter',
+      'x',
+      'tweet',
+      'github',
+      'repo',
+      'repository',
+      'bookmark',
+      'web',
+      '連結',
+      '網址',
+      '卡片',
+      '推特',
+      '推文',
+      '貼文',
+      '程式庫',
+      '書籤',
+    ],
+    icon: <Link2 aria-hidden="true" size={18} />,
   },
   {
     id: 'VideoEmbed',
@@ -746,7 +770,10 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
     keywords: ['video', 'youtube', 'iframe', 'embed', '影片'],
     icon: <Play aria-hidden="true" size={18} />,
   },
-  ...COMPONENTS.map((spec) => ({
+  // GitHub cards and bookmarks are made from 連結.
+  ...COMPONENTS.filter(
+    (spec) => !['GitHubCard', 'Bookmark'].includes(spec.name)
+  ).map((spec) => ({
     id: spec.block,
     ...spec.slash,
     icon: componentIcon(spec),
@@ -4225,7 +4252,7 @@ export function CmsApp() {
       if (
         item.id === 'Image' ||
         item.id === 'Code' ||
-        item.id === 'XPostCard'
+        item.id === 'LinkPicker'
       ) {
         const block = slashBlockRef.current
           ? editor.getEditorValue()[slashBlockRef.current]
@@ -4240,8 +4267,8 @@ export function CmsApp() {
             ? editor.y('image', {
                 props: { ...imageProps(), nodeType: 'void' },
               })
-            : item.id === 'XPostCard'
-              ? editor.y('x-post', { props: { nodeType: 'void', source: '' } })
+            : item.id === 'LinkPicker'
+              ? editor.y('link-picker', { props: { nodeType: 'void' } })
               : editor.y('code', {
                   props: {
                     nodeType: 'void',
@@ -6357,6 +6384,11 @@ export function CmsApp() {
         }
         targets = [first, next];
         source = `<XPostGrid>\n\n${targets.map((block) => (block.value[0] as SlateElement).props?.source).join('\n\n')}\n\n</XPostGrid>`;
+      } else if (action === 'replace') {
+        // A card becoming a link, or a new link becoming its card.
+        const { source: next } = (event as CustomEvent).detail || {};
+        if (typeof next !== 'string' || !next.trim()) return;
+        source = next;
       } else if (action === 'split' && first.type === 'XPostGrid') {
         source = ((first.value[0] as SlateElement).props?.cards as any[])
           .map((card) => card.source)

@@ -33,7 +33,7 @@
     "verify:enter": "node scripts/verify-notes-enter.mjs",
     "verify:carousel": "node scripts/verify-notes-carousel.mjs",
     "verify:tail-click": "node scripts/verify-notes-tail-click.mjs",
-    "verify:x-slash": "npm run notes:build && node scripts/verify-notes-x-slash.mjs",
+    "verify:link": "npm run notes:build && node scripts/verify-notes-link.mjs",
     "verify:ipad": "node scripts/verify-notes-ipad.mjs",
     "verify:notes-leetcode": "npm run notes:build && node scripts/verify-notes-leetcode.mjs && TEST_BROWSER=firefox node scripts/verify-notes-leetcode.mjs",
     "verify:notes-notion": "npm run notes:build && node scripts/verify-notes-notion.mjs && TEST_BROWSER=firefox node scripts/verify-notes-notion.mjs",
