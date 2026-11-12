@@ -200,6 +200,7 @@ import { SidePeek } from './SidePeek';
 import { noteSaveState } from './save-state';
 import { captureColorSelection } from './selection-colors';
 import {
+  groupSlashItems,
   rankSlashItems,
   readSlashHistory,
   recentSlashItems,
@@ -1730,24 +1731,23 @@ export function CmsApp() {
       return {};
     }
   });
-  const recentYooptaSlashItems = useMemo(
+  // A bare / lists 最近使用, then sections; a query lists best matches.
+  const yooptaSlashEntries = useMemo(
     () =>
       yooptaSlash.search.trim()
-        ? []
-        : recentSlashItems(slashHistory, YOOPTA_SLASH_ITEMS),
+        ? slashItemsFor(yooptaSlash.search).map((item) => ({
+            item,
+            section: '區塊',
+          }))
+        : groupSlashItems(
+            YOOPTA_SLASH_ITEMS,
+            recentSlashItems(slashHistory, YOOPTA_SLASH_ITEMS)
+          ),
     [slashHistory, yooptaSlash.search]
   );
   const filteredYooptaSlashItems = useMemo(
-    () =>
-      recentYooptaSlashItems.length
-        ? [
-            ...recentYooptaSlashItems,
-            ...YOOPTA_SLASH_ITEMS.filter(
-              (item) => !recentYooptaSlashItems.includes(item)
-            ),
-          ]
-        : slashItemsFor(yooptaSlash.search),
-    [recentYooptaSlashItems, yooptaSlash.search]
+    () => yooptaSlashEntries.map((entry) => entry.item),
+    [yooptaSlashEntries]
   );
   // What Tab would add, shown in gray after the caret (/lin + "k").
   const slashGhost = yooptaSlash.open
@@ -9884,20 +9884,15 @@ export function CmsApp() {
                         </span>,
                         document.body
                       )}
-                    {!recentYooptaSlashItems.length && (
-                      <div className="cms-slash-group">區塊</div>
-                    )}
                     <div className="cms-slash-list">
-                      {filteredYooptaSlashItems.map((item, index) => [
-                        recentYooptaSlashItems.length && index === 0 ? (
-                          <div key="recent" className="cms-slash-group">
-                            最近使用
-                          </div>
-                        ) : null,
-                        recentYooptaSlashItems.length &&
-                        index === recentYooptaSlashItems.length ? (
-                          <div key="all" className="cms-slash-group">
-                            區塊
+                      {yooptaSlashEntries.map(({ item, section }, index) => [
+                        index === 0 ||
+                        section !== yooptaSlashEntries[index - 1].section ? (
+                          <div
+                            key={`section-${section}`}
+                            className="cms-slash-group"
+                          >
+                            {section}
                           </div>
                         ) : null,
                         <button

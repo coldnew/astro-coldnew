@@ -192,3 +192,99 @@ export function slashAlias<
   }
   return aliases.get(item.id) ?? '';
 }
+
+/**
+ * Sections of the bare / menu, in this order. Within one, items follow
+ * the table below (the common ones first: 文字 and headings before
+ * Callout), then the menu order.
+ */
+export const SLASH_GROUPS = [
+  '文字',
+  '清單',
+  '媒體',
+  '連結與卡片',
+  '版面與頁面',
+  '程式與公式',
+  '刷題',
+  '理財',
+  '範本',
+  '其他',
+] as const;
+export type SlashGroup = (typeof SLASH_GROUPS)[number];
+
+const GROUP_OF: Record<string, SlashGroup> = {
+  Paragraph: '文字',
+  HeadingOne: '文字',
+  HeadingTwo: '文字',
+  HeadingThree: '文字',
+  Blockquote: '文字',
+  KnowledgeCallout: '文字',
+  Divider: '文字',
+  Footnote: '文字',
+  ExcerptBoundary: '文字',
+  BulletedList: '清單',
+  NumberedList: '清單',
+  TodoList: '清單',
+  KnowledgeToggle: '清單',
+  Image: '媒體',
+  ImageCarousel: '媒體',
+  VideoEmbed: '媒體',
+  KnowledgeFile: '媒體',
+  KnowledgePdf: '媒體',
+  KnowledgeAudio: '媒體',
+  KnowledgeDiagram: '媒體',
+  LinkPicker: '連結與卡片',
+  KnowledgeEmbed: '連結與卡片',
+  KnowledgeLinkButtons: '連結與卡片',
+  Columns2: '版面與頁面',
+  Columns3: '版面與頁面',
+  Table: '版面與頁面',
+  KnowledgeTableOfContents: '版面與頁面',
+  SubPage: '版面與頁面',
+  Database: '版面與頁面',
+  KnowledgeDatabaseView: '版面與頁面',
+  Code: '程式與公式',
+  CodeBlockTabs: '程式與公式',
+  Mermaid: '程式與公式',
+  MathBlock: '程式與公式',
+  KnowledgeSource: '程式與公式',
+  LeetCode: '刷題',
+  LeetCodeStats: '刷題',
+  TestCaseRunner: '刷題',
+  KnowledgeLeetCodeStats: '刷題',
+  KnowledgeTestCaseRunner: '刷題',
+  FinanceView: '理財',
+};
+
+const ORDER = new Map(Object.keys(GROUP_OF).map((id, index) => [id, index]));
+
+export function slashGroup(id: string): SlashGroup {
+  if (id.startsWith('KnowledgeFinance')) return '理財';
+  if (id.startsWith('TemplateValue:')) return '範本';
+  return GROUP_OF[id] ?? '其他';
+}
+
+/** The bare / menu: recently used first, then every other item by section. */
+export function groupSlashItems<T extends { id: string }>(
+  items: readonly T[],
+  recent: readonly T[]
+): { item: T; section: string }[] {
+  const rest = items
+    .filter((item) => !recent.includes(item))
+    .map((item, index) => ({
+      item,
+      index,
+      group: slashGroup(item.id),
+      order: ORDER.get(item.id) ?? Number.MAX_SAFE_INTEGER,
+    }))
+    .sort(
+      (a, b) =>
+        SLASH_GROUPS.indexOf(a.group) - SLASH_GROUPS.indexOf(b.group) ||
+        a.order - b.order ||
+        a.index - b.index
+    );
+  return [
+    ...recent.map((item) => ({ item, section: '最近使用' })),
+    ...rest.map(({ item, group }) => ({ item, section: group })),
+  ];
+}

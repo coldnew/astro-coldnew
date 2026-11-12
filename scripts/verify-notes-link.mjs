@@ -302,11 +302,18 @@ try {
   await page.keyboard.type('/', { delay: 40 });
   const menu = page.locator('.cms-slash-menu');
   await menu.locator('.cms-slash-group', { hasText: '最近使用' }).waitFor();
-  const groups = await menu.locator('.cms-slash-group').allInnerTexts();
-  assert.deepEqual(
-    groups.map((group) => group.trim()),
-    ['最近使用', '區塊']
+  // Then the sections, in order, each listed once.
+  const groups = (await menu.locator('.cms-slash-group').allInnerTexts()).map(
+    (group) => group.trim()
   );
+  assert.deepEqual(groups.slice(0, 5), [
+    '最近使用',
+    '文字',
+    '清單',
+    '媒體',
+    '連結與卡片',
+  ]);
+  assert.equal(new Set(groups).size, groups.length, groups.join(' | '));
   const first = await menu.locator('button').first().innerText();
   assert.match(first, /^連結/);
   assert.match(await menu.locator('button.selected').innerText(), /^連結/);
@@ -332,6 +339,13 @@ try {
       !document
         .querySelector('.cms-slash-menu')
         ?.textContent?.includes('最近使用')
+  );
+  // A query lists best matches under one heading.
+  assert.deepEqual(
+    (await menu.locator('.cms-slash-group').allInnerTexts()).map((group) =>
+      group.trim()
+    ),
+    ['區塊']
   );
   await page.keyboard.press('Escape');
   await page.keyboard.press('ControlOrMeta+z');

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import {
+  groupSlashItems,
   rankSlashItems,
   readSlashHistory,
   recentSlashItems,
@@ -189,4 +190,37 @@ test('each item shows a name that brings it first when typed', () => {
   expect(slashAlias(menu[1], 'co', menu, aliases)).toBe('code');
   expect(slashAlias(menu[0], 'co', menu, aliases)).toBe('tabs');
   expect(slashAlias(menu[4], '網址', menu, aliases)).toBe('link');
+});
+
+test('the bare / menu: recent first, then sections in order', () => {
+  const menu = [
+    'FinanceView',
+    'KnowledgeCallout',
+    'Code',
+    'Paragraph',
+    'BulletedList',
+    'LinkPicker',
+    'KnowledgeFinanceBudget',
+    'TemplateValue:date',
+    'Image',
+    'SomethingNew',
+  ].map((id) => ({ id }));
+  const recent = [menu[5]];
+  expect(
+    groupSlashItems(menu, recent).map(
+      ({ item, section }) => `${section}:${item.id}`
+    )
+  ).toEqual([
+    '最近使用:LinkPicker',
+    // 文字 before Callout, though the menu lists Callout first.
+    '文字:Paragraph',
+    '文字:KnowledgeCallout',
+    '清單:BulletedList',
+    '媒體:Image',
+    '程式與公式:Code',
+    '理財:FinanceView',
+    '理財:KnowledgeFinanceBudget',
+    '範本:TemplateValue:date',
+    '其他:SomethingNew',
+  ]);
 });
