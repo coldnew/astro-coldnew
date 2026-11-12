@@ -47,6 +47,7 @@ const mime: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.wasm': 'application/wasm',
   '.html': 'text/html',
+  '.webmanifest': 'application/manifest+json',
 };
 const server = createServer((req, res) => {
   void api.handle(req, res, async () => {

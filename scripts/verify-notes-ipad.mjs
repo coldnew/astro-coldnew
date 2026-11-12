@@ -78,6 +78,33 @@ try {
       markdown: `第一段文字。\n\n> [!NOTE]\n> 提示內容\n\n${paragraphs.join('\n\n')}\n\n最後一段。\n`,
     })
   ).post;
+  // Home-screen app (PWA): manifest, icons and Safari's tags are served.
+  const manifestResponse = await fetch(`${origin}/manifest.webmanifest`);
+  assert.equal(manifestResponse.status, 200);
+  assert.match(
+    manifestResponse.headers.get('content-type'),
+    /application\/manifest\+json/
+  );
+  const manifest = await manifestResponse.json();
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.start_url, '/app');
+  for (const icon of [
+    ...manifest.icons.map((item) => item.src),
+    '/apple-touch-icon.png',
+  ]) {
+    const response = await fetch(`${origin}${icon}`);
+    assert.equal(response.status, 200, icon);
+    assert.equal(response.headers.get('content-type'), 'image/png', icon);
+  }
+  const html = await (await fetch(`${origin}/app`)).text();
+  for (const tag of [
+    'rel="manifest"',
+    'rel="apple-touch-icon"',
+    'name="apple-mobile-web-app-capable" content="yes"',
+    'name="apple-mobile-web-app-title"',
+  ])
+    assert(html.includes(tag), tag);
+
   const MIN_TARGET = 36;
   for (const device of ['iPad Pro 11', 'iPad Pro 11 landscape']) {
     browser = await webkit.launch();
@@ -274,7 +301,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${device}: no sideways scroll, controls ≥ ${MIN_TARGET}px, fields 16px, block controls clear of the sidebar, long press on text left to the system, ⋮⋮ opens the menu, / menu on screen.`
+      `${device}: no sideways scroll, controls ≥ ${MIN_TARGET}px, fields 16px, block controls clear of the sidebar, long press on text left to the system, ⋮⋮ opens the menu, / menu on screen; home-screen manifest and icons served.`
     );
   }
 } finally {
