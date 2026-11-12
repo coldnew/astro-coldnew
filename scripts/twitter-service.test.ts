@@ -4,14 +4,19 @@ import { loadMdx, saveMdx } from '../src/components/cms/mdx-adapter';
 import {
   findXPostUrl,
   normalizeXPostUrl,
+  readXPostCard,
   setXPostLayout,
+  setXPostTranslation,
   writeXPostCard,
 } from '../src/components/cms/x-post-model';
 import { postLinks } from '../src/components/x-post-links';
+import { parseKnowledge } from '../src/lib/knowledge-syntax';
 import {
   createTwitterService,
   expandPostLinks,
   parseXEmbed,
+  postLanguage,
+  translatePost,
 } from './twitter-service.mjs';
 
 const url = 'https://x.com/example/status/12345';
@@ -562,4 +567,102 @@ test('the link to a quoted post opens that post instead of t.co', () => {
     'https://github.com/seedds/nxnative',
     'https://x.com/joe/status/2110691656639152362',
   ]);
+});
+
+test('a translation is stored next to the original and survives MDX', () => {
+  const post = {
+    ...parseXEmbed(data, url, '2026-11-05T00:00:00.000Z'),
+    lang: 'en',
+    translation: '哈囉 & 世界\n第二 <行> {code}',
+  };
+  const card = writeXPostCard(post);
+  expect(card).toContain('lang="en"');
+  expect(card).toContain(
+    'translation="哈囉 &amp; 世界&#10;第二 &lt;行> {code}"'
+  );
+  const read = readXPostCard(parseKnowledge(card).children[0]);
+  expect(read?.translation).toBe(post.translation);
+  expect(read?.lang).toBe('en');
+  expect(read?.text).toBe(post.text);
+  const { value, session } = loadMdx(card, 'mdx');
+  expect(saveMdx(value, session)).toContain('translation="哈囉');
+  // Removing it leaves the original card byte-exact.
+  const plain = writeXPostCard({
+    ...post,
+    lang: undefined,
+    translation: undefined,
+  });
+  const removed = setXPostTranslation(card, {
+    lang: undefined,
+    translation: undefined,
+  });
+  expect(removed.post.translation).toBeUndefined();
+  expect(removed.source.replace(' lang="en"', '')).toBe(plain);
+  const added = setXPostTranslation(plain, { lang: 'ja', translation: '譯文' });
+  expect(added.source.replace(/ lang="ja" translation="譯文"/, '')).toBe(plain);
+  expect(() =>
+    setXPostTranslation(plain, { lang: 'bad lang', translation: 'x' })
+  ).toThrow();
+});
+
+test('translation asks for Taiwan Traditional Chinese and skips posts already in it', async () => {
+  const asked: any[] = [];
+  const generate = async (payload: any) => {
+    asked.push(payload);
+    return {
+      text: payload.context.includes('Hello')
+        ? ' 哈囉，世界 \r\n'
+        : '已是繁體 中文',
+    };
+  };
+  expect(
+    await translatePost(generate, { text: 'Hello, world', lang: 'en' })
+  ).toBe('哈囉，世界');
+  expect(asked[0].instruction).toContain('台灣');
+  expect(asked[0].instruction).toContain('原樣');
+  expect(asked[0].context).toContain('Hello, world');
+  // The model handing back the same text means no translation is needed.
+  expect(
+    await translatePost(generate, { text: '已是繁體中文', lang: 'zh' })
+  ).toBe('');
+  // Nothing to translate: no model call at all.
+  const before = asked.length;
+  expect(await translatePost(generate, { text: '', lang: 'en' })).toBe('');
+  expect(
+    await translatePost(generate, { text: '🎉 https://x', lang: undefined })
+  ).toBe('');
+  expect(asked.length).toBe(before);
+  expect(postLanguage('EN')).toBe('en');
+  expect(postLanguage('zxx')).toBeUndefined();
+  expect(postLanguage('qme')).toBeUndefined();
+  expect(postLanguage('und')).toBeUndefined();
+  expect(postLanguage('zh')).toBe('zh');
+});
+
+test('import translates only when asked, and a failed translation keeps the original', async () => {
+  let calls = 0;
+  const service = createTwitterService({
+    fetchImpl: async () => new Response(JSON.stringify(data)),
+    generate: async () => {
+      calls++;
+      return { text: '哈囉 & 世界' };
+    },
+  });
+  expect((await service.importPost({ url })).post.translation).toBeUndefined();
+  expect(calls).toBe(0);
+  const translated = await service.importPost({ url, translate: true });
+  expect(translated.post.translation).toBe('哈囉 & 世界');
+  expect(translated.post.text).toContain('Hello & 世界');
+  // The cached snapshot itself never carries a translation.
+  expect((await service.fetchPost(url)).translation).toBeUndefined();
+  const failing = createTwitterService({
+    fetchImpl: async () => new Response(JSON.stringify(data)),
+    generate: async () => {
+      throw new Error('private-provider-details');
+    },
+  });
+  const failed = await failing.importPost({ url, translate: true });
+  expect(failed.post.translation).toBeUndefined();
+  expect(failed.translationError).toBeTruthy();
+  expect(failed.translationError).not.toContain('private-provider');
 });

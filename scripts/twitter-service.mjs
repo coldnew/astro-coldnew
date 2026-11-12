@@ -197,6 +197,50 @@ export function expandPostLinks(post, metadata) {
   return post;
 }
 
+/** X's language code, or none for posts without words (links, emoji). */
+export function postLanguage(value) {
+  if (typeof value !== 'string') return;
+  const lang = value.trim().toLowerCase();
+  if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/.test(lang)) return;
+  // und: undetermined; zxx: no text; qxx: X's own codes (hashtags, media…).
+  if (['und', 'zxx'].includes(lang) || /^q[a-t][a-z]$/.test(lang)) return;
+  return lang;
+}
+
+const TRANSLATE_INSTRUCTION = [
+  '將這則公開 X 貼文翻譯成台灣慣用的繁體中文（zh-Hant-TW）。',
+  '若原文是簡體中文，轉成台灣繁體中文與用語；若已是繁體中文，原樣回傳。',
+  '忠實翻譯，不摘要、不補充、不加註解或引號。',
+  '保留原本的換行與段落。網址、連結文字（例如 github.com/…、pic.x.com/…）、@帳號、#標籤、程式碼、數字與專有名詞的原文拼寫保持原樣。',
+  '只回傳譯文。',
+].join('\n');
+
+/**
+ * A Traditional Chinese (Taiwan) reading of the post, or '' when the post
+ * is already in it (or has no words to translate).
+ */
+export async function translatePost(generate, post, signal) {
+  // Words outside links, @accounts and #tags; those stay as they are.
+  const words = post.text.replace(
+    /\S*(?:https?:\/\/|[a-z0-9-]+\.[a-z]{2,}\/)\S*|[@#][\p{L}\p{N}_]+/giu,
+    ''
+  );
+  if (!/\p{L}/u.test(words)) return '';
+  const result = await generate(
+    {
+      instruction: TRANSLATE_INSTRUCTION,
+      context: `語言：${post.lang || '未知'}\n原文：\n${post.text}`,
+    },
+    signal
+  );
+  const text = String(result?.text ?? '')
+    .replace(/\r\n?/g, '\n')
+    .trim();
+  if (!text || text.length > 50000) return '';
+  const same = (value) => value.replace(/\s+/g, '');
+  return same(text) === same(post.text) ? '' : text;
+}
+
 async function readLimited(response, limit) {
   const reader = response.body.getReader();
   const chunks = [];
@@ -473,7 +517,11 @@ export function createTwitterService({
           }
         if (metadata && saveMedia)
           Object.assign(post, await downloadMedia(metadata, combined, signal));
-        if (metadata) expandPostLinks(post, metadata);
+        if (metadata) {
+          expandPostLinks(post, metadata);
+          const lang = postLanguage(metadata.lang);
+          if (lang) post.lang = lang;
+        }
         if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
         // Media-only posts are valid once their media is attached.
         validateXPost(post);
@@ -492,10 +540,24 @@ export function createTwitterService({
     }
   }
   async function importPost(payload, signal) {
-    const post = await fetchPost(payload.url, signal);
+    // A copy, so the cached snapshot never carries a translation.
+    const post = { ...(await fetchPost(payload.url, signal)) };
     if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
     let summary = '',
-      summaryError = '';
+      summaryError = '',
+      translationError = '';
+    if (payload.translate === true) {
+      try {
+        const translation = await translatePost(generate, post, signal);
+        if (translation) post.translation = translation;
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        translationError =
+          error instanceof ContentError
+            ? error.message
+            : '翻譯暫時無法完成；仍可插入原文卡片';
+      }
+    }
     if (payload.summarize === true) {
       try {
         const result = await generate(
@@ -515,7 +577,7 @@ export function createTwitterService({
             : 'AI 整理暫時無法完成；仍可插入原文卡片';
       }
     }
-    return { post, summary, summaryError };
+    return { post, summary, summaryError, translationError };
   }
   return { fetchPost, importPost };
 }

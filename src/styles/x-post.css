@@ -32,3 +32,16 @@
 .x-post-card-photos:not([data-count="1"]) img { aspect-ratio: 1; }
 .x-post-card-video { display: block; width: 100%; max-height: 480px; border-radius: 10px; background: #000; object-fit: contain; }
 .x-post-card-photos + .x-post-card-video { margin-top: 6px; }
+/* Translation first; the original is one click away, as on X. */
+.x-post-card-translated { position: relative; }
+.x-post-card-original-toggle { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.x-post-card-original, .x-post-card-show-translation { display: none; }
+.x-post-card-original-toggle:checked ~ .x-post-card-translation, .x-post-card-original-toggle:checked ~ .x-post-card-translation-note .x-post-card-show-original { display: none; }
+.x-post-card-original-toggle:checked ~ .x-post-card-original { display: block; }
+.x-post-card-original-toggle:checked ~ .x-post-card-translation-note .x-post-card-show-translation { display: inline; }
+.x-post-card-translation > p:first-child, .x-post-card-original > p:first-child { margin-top: 0; }
+.x-post-card-translation-note { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 6px 0 0; color: var(--card-muted); font-size: 12px; white-space: normal; }
+.x-post-card-translation-note label { color: var(--card-link); cursor: pointer; }
+.x-post-card-translation-note label:hover { text-decoration: underline; }
+.x-post-card-original-toggle:focus-visible ~ .x-post-card-translation-note label { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }
+@media (pointer: coarse) { .x-post-card-translation-note label { display: inline-flex; align-items: center; min-height: 32px; } }

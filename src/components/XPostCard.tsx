@@ -1,4 +1,10 @@
-import { Children, cloneElement, isValidElement, type ReactNode } from 'react';
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  type ReactNode,
+  useId,
+} from 'react';
 import {
   ExternalCard,
   ExternalCardBody,
@@ -73,6 +79,112 @@ function linkChildren(children: ReactNode): ReactNode {
     return cloneElement(child, {}, linkChildren(child.props.children));
   });
 }
+/** Links in the original as [label, address], whichever form it came in. */
+function originalLinks(
+  text: string | undefined,
+  links: XPostLink[] | undefined,
+  children: ReactNode
+): [string, string][] {
+  if (text !== undefined)
+    return postLinks(text, links).map((link) => [
+      text.slice(link.start, link.end),
+      link.url,
+    ]);
+  const found: [string, string][] = [];
+  const label = (node: ReactNode): string =>
+    Children.toArray(node)
+      .map((child) =>
+        typeof child === 'string' || typeof child === 'number'
+          ? String(child)
+          : isValidElement<{ children?: ReactNode }>(child)
+            ? label(child.props.children)
+            : ''
+      )
+      .join('');
+  const walk = (node: ReactNode) =>
+    Children.forEach(node, (child) => {
+      if (!isValidElement<{ children?: ReactNode; href?: string }>(child))
+        return;
+      if (typeof child.props.href === 'string')
+        found.push([label(child.props.children), child.props.href]);
+      else walk(child.props.children);
+    });
+  walk(children);
+  return found;
+}
+/**
+ * The translation keeps link texts such as `github.com/user/rep…` as they
+ * are, so each one links to the same address as in the original.
+ */
+export function translationLinks(
+  translation: string,
+  original: [string, string][]
+): XPostLink[] {
+  const links: XPostLink[] = [];
+  let from = 0;
+  for (const [label, url] of original) {
+    if (!label.trim()) continue;
+    const start = translation.indexOf(label, from);
+    if (start < 0) continue;
+    links.push({ start, end: start + label.length, url });
+    from = start + label.length;
+  }
+  return links;
+}
+function languageName(lang: string | undefined) {
+  if (!lang || lang === 'zh' || lang.startsWith('zh-')) return '中文';
+  try {
+    return (
+      new Intl.DisplayNames(['zh-TW'], { type: 'language' }).of(lang) || lang
+    );
+  } catch {
+    return lang;
+  }
+}
+/**
+ * Shows the Traditional Chinese translation first; the original is one
+ * click away, as on X. A checkbox and CSS swap them, so it works without
+ * scripts in the published blog too.
+ */
+function TranslatedBody({
+  lang,
+  translation,
+  links,
+  original,
+}: {
+  lang?: string;
+  translation: string;
+  links: XPostLink[];
+  original: ReactNode;
+}) {
+  const id = useId();
+  const from = languageName(lang);
+  return (
+    <div className="x-post-card-translated">
+      <input
+        id={id}
+        type="checkbox"
+        className="x-post-card-original-toggle"
+        aria-label="顯示原文"
+      />
+      <div className="x-post-card-translation" lang="zh-Hant-TW">
+        <PostBody text={translation} links={links} />
+      </div>
+      <div className="x-post-card-original" lang={lang}>
+        {original}
+      </div>
+      <p className="x-post-card-translation-note">
+        <span className="x-post-card-translation-from">
+          {from === '中文' ? '已轉為繁體中文' : `翻譯自${from}`}
+        </span>
+        <label htmlFor={id}>
+          <span className="x-post-card-show-original">顯示原文</span>
+          <span className="x-post-card-show-translation">顯示翻譯</span>
+        </label>
+      </p>
+    </div>
+  );
+}
 /** Copied photos and video from the post; nothing loads from X itself. */
 function PostMedia({
   author,
@@ -133,6 +245,8 @@ export function XPostCard({
   avatar,
   text,
   links,
+  lang,
+  translation,
   children,
   align = 'left',
   width = 'compact',
@@ -158,6 +272,8 @@ export function XPostCard({
   avatar?: string;
   text?: string;
   links?: XPostLink[];
+  lang?: string;
+  translation?: string;
   children?: ReactNode;
 }) {
   const href = /^https:\/\/(?:x|twitter)\.com\/[A-Za-z0-9_/]+/.test(sourceUrl)
@@ -198,11 +314,27 @@ export function XPostCard({
         controls={controls}
       />
       <ExternalCardBody className="x-post-card-body">
-        {text !== undefined ? (
-          <PostBody text={text} links={links} />
-        ) : (
-          linkChildren(children)
-        )}
+        {(() => {
+          const original =
+            text !== undefined ? (
+              <PostBody text={text} links={links} />
+            ) : (
+              linkChildren(children)
+            );
+          return translation?.trim() ? (
+            <TranslatedBody
+              lang={lang}
+              translation={translation}
+              links={translationLinks(
+                translation,
+                originalLinks(text, links, children)
+              )}
+              original={original}
+            />
+          ) : (
+            original
+          );
+        })()}
       </ExternalCardBody>
       <PostMedia
         author={author}

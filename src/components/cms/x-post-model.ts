@@ -22,6 +22,10 @@ export type XPostSnapshot = XPostLayout & {
   /** Animated GIFs play muted and looping. */
   animated?: boolean;
   links?: XPostLink[];
+  /** The post's language as X reports it, such as "en", "ja" or "zh". */
+  lang?: string;
+  /** Traditional Chinese (Taiwan) reading of the post; the original stays. */
+  translation?: string;
   author: string;
   handle: string;
   timestamp: string;
@@ -31,6 +35,7 @@ export type XPostSnapshot = XPostLayout & {
 };
 const LOCAL_IMAGE = /^\/blog\/_twitter\/[a-f0-9]{64}\.webp$/;
 const LOCAL_VIDEO = /^\/blog\/_twitter\/[a-f0-9]{64}\.mp4$/;
+const X_POST_LANG = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
 export function normalizeXPostUrl(value: unknown) {
   if (typeof value !== 'string' || value.length > 2048)
     throw new Error('請提供 X／Twitter 貼文網址');
@@ -130,6 +135,16 @@ export function validateXPost(value: unknown): XPostSnapshot {
     (!Array.isArray(post.links) || post.links.length > 1000)
   )
     throw new Error('貼文連結格式無效');
+  if (
+    post.lang !== undefined &&
+    (typeof post.lang !== 'string' || !X_POST_LANG.test(post.lang))
+  )
+    throw new Error('貼文語言格式無效');
+  if (
+    post.translation !== undefined &&
+    (typeof post.translation !== 'string' || post.translation.length > 50000)
+  )
+    throw new Error('貼文翻譯格式無效');
   if (post.align !== undefined && !X_POST_ALIGNMENTS.includes(post.align))
     throw new Error('貼文對齊格式無效');
   if (post.width !== undefined && !X_POST_WIDTHS.includes(post.width))
@@ -146,6 +161,8 @@ export function validateXPost(value: unknown): XPostSnapshot {
       : {}),
     ...(post.video && post.animated ? { animated: true } : {}),
     ...(post.links ? { links: postLinks(post.text, post.links) } : {}),
+    ...(post.lang ? { lang: post.lang } : {}),
+    ...(post.translation?.trim() ? { translation: post.translation } : {}),
     author: post.author,
     handle: post.handle,
     timestamp: post.timestamp,
@@ -180,7 +197,11 @@ export function writeXPostCard(value: XPostSnapshot) {
     post.animated ? ' animated="true"' : '',
   ].join('');
   if (!body.trim()) body = '';
-  return `<XPostCard${post.align ? ` align="${post.align}"` : ''}${post.width ? ` width="${post.width}"` : ''}${post.avatar ? ` avatar="${quote(post.avatar)}"` : ''}${media} author="${quote(post.author)}" handle="${quote(post.handle)}" timestamp="${quote(post.timestamp)}" sourceUrl="${quote(post.sourceUrl)}" fetchedAt="${quote(post.fetchedAt)}">${body ? `\n\n${body}\n\n` : '\n'}</XPostCard>`;
+  const translated = [
+    post.lang ? ` lang="${post.lang}"` : '',
+    post.translation ? ` translation="${quote(post.translation)}"` : '',
+  ].join('');
+  return `<XPostCard${post.align ? ` align="${post.align}"` : ''}${post.width ? ` width="${post.width}"` : ''}${post.avatar ? ` avatar="${quote(post.avatar)}"` : ''}${media}${translated} author="${quote(post.author)}" handle="${quote(post.handle)}" timestamp="${quote(post.timestamp)}" sourceUrl="${quote(post.sourceUrl)}" fetchedAt="${quote(post.fetchedAt)}">${body ? `\n\n${body}\n\n` : '\n'}</XPostCard>`;
 }
 export function readXPostCard(node: any): XPostSnapshot | undefined {
   if (node.type !== 'mdxJsxFlowElement' || node.name !== 'XPostCard') return;
@@ -197,6 +218,8 @@ export function readXPostCard(node: any): XPostSnapshot | undefined {
         'poster',
         'videoAspect',
         'animated',
+        'lang',
+        'translation',
         'author',
         'handle',
         'timestamp',
@@ -321,6 +344,51 @@ export function setXPostMedia(
     const attribute = node.attributes.find((item: any) => item.name === key);
     const value = values[key];
     const text = value === undefined ? '' : `${key}="${quote(value)}"`;
+    if (attribute)
+      changes.push({
+        start: attribute.position.start.offset - (text ? 0 : 1),
+        end: attribute.position.end.offset,
+        value: text,
+      });
+    else if (text) added.push(text);
+  }
+  if (added.length) {
+    const at = node.position.start.offset + '<XPostCard'.length;
+    changes.push({ start: at, end: at, value: ` ${added.join(' ')}` });
+  }
+  let next = source;
+  for (const change of changes.sort((a, b) => b.start - a.start))
+    next = next.slice(0, change.start) + change.value + next.slice(change.end);
+  const post = readXPostCard(parseKnowledge(next).children[0]);
+  if (!post) throw new Error('貼文來源無效');
+  return { source: next, post };
+}
+
+/**
+ * Adds, replaces or removes a card's Traditional Chinese translation. Only
+ * the `lang` and `translation` attributes change; the original stays
+ * byte-exact.
+ */
+export function setXPostTranslation(
+  source: string,
+  value: Pick<XPostSnapshot, 'lang' | 'translation'>
+) {
+  const tree = parseKnowledge(source);
+  if (tree.children.length !== 1) throw new Error('貼文來源已變更');
+  const node = tree.children[0] as any;
+  const current = readXPostCard(node);
+  if (!current) throw new Error('貼文來源無效');
+  validateXPost({ ...current, ...value });
+  const values: Record<string, string | undefined> = {
+    lang: value.lang ?? current.lang,
+    translation: value.translation?.trim() ? value.translation : undefined,
+  };
+  const changes: { start: number; end: number; value: string }[] = [];
+  const added: string[] = [];
+  for (const key of ['lang', 'translation']) {
+    const attribute = node.attributes.find((item: any) => item.name === key);
+    const text =
+      values[key] === undefined ? '' : `${key}="${quote(values[key])}"`;
     if (attribute)
       changes.push({
         start: attribute.position.start.offset - (text ? 0 : 1),

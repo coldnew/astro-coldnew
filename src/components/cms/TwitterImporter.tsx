@@ -22,19 +22,22 @@ export function TwitterImporter({
 }) {
   const [url, setUrl] = useState(initialUrl);
   const [summarize, setSummarize] = useState(ready);
+  // Posts not in Traditional Chinese get a translation; the original stays.
+  const [translate, setTranslate] = useState(ready);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<{
     post: XPostSnapshot;
     summary: string;
     summaryError: string;
+    translationError?: string;
   }>();
   const [original, setOriginal] = useState('');
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const automatic = useRef(false);
   const requestPost = useCallback(
-    async (includeSummary: boolean) => {
+    async (includeSummary: boolean, includeTranslation = translate) => {
       if (locked) return;
       try {
         normalizeXPostUrl(url);
@@ -53,7 +56,16 @@ export function TwitterImporter({
           post: XPostSnapshot;
           summary: string;
           summaryError: string;
-        }>('ai/twitter', { url, summarize: includeSummary }, abort.signal);
+          translationError?: string;
+        }>(
+          'ai/twitter',
+          {
+            url,
+            summarize: includeSummary,
+            translate: includeTranslation && ready,
+          },
+          abort.signal
+        );
         if (!abort.signal.aborted) setResult(data);
       } catch (error) {
         if (!abort.signal.aborted) setError((error as Error).message);
@@ -61,7 +73,7 @@ export function TwitterImporter({
         if (!abort.signal.aborted) setBusy(false);
       }
     },
-    [url, version, locked]
+    [url, version, locked, translate, ready]
   );
   useEffect(() => {
     if (autoFetch && initialUrl && !automatic.current) {
@@ -104,6 +116,15 @@ export function TwitterImporter({
             />
             同時請 AI 整理重點{!ready && '（需先啟用 AI）'}
           </label>
+          <label className="notes-twitter-summary">
+            <input
+              type="checkbox"
+              checked={translate && ready}
+              disabled={!ready}
+              onChange={(event) => setTranslate(event.target.checked)}
+            />
+            翻譯成繁體中文（保留原文）{!ready && '（需先啟用 AI）'}
+          </label>
           <button type="submit">{busy ? '擷取貼文中…' : '擷取貼文'}</button>
         </fieldset>
       </form>
@@ -123,6 +144,9 @@ export function TwitterImporter({
       {result && (
         <div className="notes-twitter-preview">
           <XPostCard {...result.post} {...xPostMediaUrls(result.post)} />
+          {result.translationError && (
+            <p role="alert">{result.translationError}</p>
+          )}
           {result.summaryError && <p role="alert">{result.summaryError}</p>}
           <label>
             AI 整理（可編輯）

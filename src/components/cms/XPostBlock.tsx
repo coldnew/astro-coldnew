@@ -4,7 +4,7 @@ import {
   useYooptaEditor,
   YooptaPlugin,
 } from '@yoopta/editor';
-import { ImageDown, MessageSquare } from 'lucide-react';
+import { ImageDown, Languages, MessageSquare } from 'lucide-react';
 import { useState } from 'react';
 import { XPostCard } from '../XPostCard';
 import { XPostGrid } from '../XPostGrid';
@@ -16,6 +16,7 @@ import { replaceGridCard } from './x-post-grid-model';
 import {
   setXPostLayout,
   setXPostMedia,
+  setXPostTranslation,
   type XPostSnapshot,
 } from './x-post-model';
 
@@ -36,6 +37,47 @@ function EditableCard({
     busy: false,
     message: '',
   });
+  const [translating, setTranslating] = useState<{
+    busy: boolean;
+    message: string;
+  }>({ busy: false, message: '' });
+  /** Asks AI for a Traditional Chinese reading; the original stays as is. */
+  const translate = async () => {
+    setTranslating({ busy: true, message: '翻譯中…' });
+    try {
+      const result = await aiRequest<{
+        post: XPostSnapshot;
+        translationError?: string;
+      }>('ai/twitter', {
+        url: post.sourceUrl,
+        summarize: false,
+        translate: true,
+      });
+      if (result.translationError) {
+        setTranslating({ busy: false, message: result.translationError });
+        return;
+      }
+      if (!result.post.translation) {
+        setTranslating({
+          busy: false,
+          message: '這則貼文已是繁體中文，不需要翻譯。',
+        });
+        return;
+      }
+      onUpdate(
+        setXPostTranslation(source, {
+          lang: result.post.lang,
+          translation: result.post.translation,
+        }).source
+      );
+      setTranslating({ busy: false, message: '已加入繁體中文翻譯' });
+    } catch (error) {
+      setTranslating({
+        busy: false,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
   /** Re-reads the post from X and attaches its photos and video to this card. */
   const refetchMedia = async () => {
     setMedia({ busy: true, message: '擷取中…' });
@@ -93,6 +135,32 @@ function EditableCard({
                 <ImageDown size={14} aria-hidden="true" /> 重新擷取圖片與影片
               </button>
               {media.message && <small role="status">{media.message}</small>}
+              <button
+                type="button"
+                disabled={translating.busy}
+                onClick={() => void translate()}
+              >
+                <Languages size={14} aria-hidden="true" />{' '}
+                {post.translation ? '重新翻譯' : '翻譯成繁體中文'}
+              </button>
+              {post.translation && (
+                <button
+                  type="button"
+                  disabled={translating.busy}
+                  onClick={() => {
+                    onUpdate(
+                      setXPostTranslation(source, { translation: undefined })
+                        .source
+                    );
+                    setTranslating({ busy: false, message: '已移除翻譯' });
+                  }}
+                >
+                  移除翻譯
+                </button>
+              )}
+              {translating.message && (
+                <small role="status">{translating.message}</small>
+              )}
               {onPair && (
                 <>
                   <button type="button" onClick={onPair}>
