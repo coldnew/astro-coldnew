@@ -304,6 +304,75 @@ try {
       `${device}: no sideways scroll, controls ≥ ${MIN_TARGET}px, fields 16px, block controls clear of the sidebar, long press on text left to the system, ⋮⋮ opens the menu, / menu on screen; home-screen manifest and icons served.`
     );
   }
+  // Split View / Stage Manager widths: the layout adapts without sideways
+  // scrolling, tiny controls or zooming fields.
+  for (const width of [507, 678, 1024]) {
+    browser = await webkit.launch();
+    const context = await browser.newContext({
+      ...devices['iPad Pro 11'],
+      viewport: { width, height: 834 },
+    });
+    const page = await context.newPage();
+    await page.goto(
+      `${origin}/app?workspace=blog&path=${encodeURIComponent(note.path)}`
+    );
+    await page
+      .locator('[data-slate-string]')
+      .filter({ hasText: '第一段文字。' })
+      .first()
+      .waitFor();
+    await delay(500);
+    const result = await page.evaluate((min) => {
+      const shown = (el) => {
+        const box = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return (
+          box.width > 0 &&
+          box.height > 0 &&
+          box.bottom > 0 &&
+          box.top < innerHeight &&
+          style.visibility !== 'hidden' &&
+          style.opacity !== '0' &&
+          !el.closest('details:not([open]) > :not(summary)')
+        );
+      };
+      return {
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        small: [
+          ...document.querySelectorAll(
+            'button, summary, select, [role="button"]'
+          ),
+        ]
+          .filter(shown)
+          .filter((el) => {
+            const box = el.getBoundingClientRect();
+            return Math.min(box.width, box.height) < min;
+          })
+          .map((el) =>
+            (el.getAttribute('aria-label') || el.textContent).trim()
+          ),
+        zooming: [...document.querySelectorAll('input, select, textarea')]
+          .filter(shown)
+          .filter(
+            (el) => !['checkbox', 'radio', 'range', 'color'].includes(el.type)
+          )
+          .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16)
+          .map((el) => el.getAttribute('aria-label') || el.tagName),
+      };
+    }, MIN_TARGET);
+    assert.equal(result.overflow, 0, `${width}px: sideways scrolling`);
+    assert.deepEqual(
+      result.small,
+      [],
+      `${width}px: controls under ${MIN_TARGET}px`
+    );
+    assert.deepEqual(result.zooming, [], `${width}px: zooming fields`);
+    await browser.close();
+    browser = undefined;
+  }
+  console.log(
+    'Split View widths 507, 678 and 1024px: no sideways scroll, controls and fields sized for touch.'
+  );
 } finally {
   await browser?.close();
   if (server && server.exitCode === null && server.signalCode === null) {
