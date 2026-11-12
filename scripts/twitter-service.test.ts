@@ -476,7 +476,13 @@ test('t.co links show the original address as X does; the photo link goes when t
           display_url: 'github.com/jhaizhou-ops/d…',
         },
       ],
-      media: [{ url: 'https://t.co/F1SA1i5JWu' }],
+      media: [
+        {
+          url: 'https://t.co/F1SA1i5JWu',
+          display_url: 'pic.x.com/F1SA1i5JWu',
+          expanded_url: 'https://x.com/joe/status/12345/photo/1',
+        },
+      ],
     },
   };
   const withPhoto = expandPostLinks(
@@ -500,15 +506,18 @@ test('t.co links show the original address as X does; the photo link goes when t
     },
   ]);
   expect(withPhoto.text).not.toContain('t.co');
-  // Without the photo saved, its link stays so readers can still open it.
+  // Without the photo saved, its link stays (as X shows it) so readers can
+  // still open the photo.
   const noPhoto = expandPostLinks(
     parseXEmbed(embed, 'https://x.com/joe/status/12345'),
     metadata
   );
   expect(noPhoto.text).toBe(
-    '開源了 github.com/jhaizhou-ops/d… 看 #iOS pic.twitter.com/F1SA1i5JWu'
+    '開源了 github.com/jhaizhou-ops/d… 看 #iOS pic.x.com/F1SA1i5JWu'
   );
-  expect(noPhoto.links?.at(-1)?.url).toBe('https://t.co/F1SA1i5JWu');
+  expect(noPhoto.links?.at(-1)?.url).toBe(
+    'https://x.com/joe/status/12345/photo/1'
+  );
   // Through MDX the card keeps the readable label and original address.
   const mdx = saveMdx(
     loadMdx(writeXPostCard(withPhoto), 'mdx').value,
@@ -518,4 +527,39 @@ test('t.co links show the original address as X does; the photo link goes when t
     '[github.com/jhaizhou-ops/d…](<https://github.com/jhaizhou-ops/d2r-mobile>)'
   );
   expect(mdx).not.toContain('t.co');
+});
+
+test('the link to a quoted post opens that post instead of t.co', () => {
+  const post = expandPostLinks(
+    parseXEmbed(
+      {
+        author_name: 'D',
+        author_url: 'https://x.com/d',
+        html: '<blockquote class="twitter-tweet"><p>一個腳本出 IPA<a href="https://t.co/iOlZRQt1Bm">https://t.co/iOlZRQt1Bm</a> <a href="https://t.co/RrbDKVgJeV">https://t.co/RrbDKVgJeV</a></p>— D <a href="https://x.com/d/status/12345">March 21, 2006</a></blockquote>',
+      },
+      'https://x.com/d/status/12345'
+    ),
+    {
+      entities: {
+        urls: [
+          {
+            url: 'https://t.co/iOlZRQt1Bm',
+            expanded_url: 'https://github.com/seedds/nxnative',
+            display_url: 'github.com/seedds/nxnative',
+          },
+        ],
+      },
+      quoted_tweet: {
+        id_str: '2110691656639152362',
+        user: { screen_name: 'joe' },
+      },
+    }
+  );
+  expect(post.text).toBe(
+    '一個腳本出 IPAgithub.com/seedds/nxnative x.com/joe/status/2110691656639152362'
+  );
+  expect(post.links?.map((link) => link.url)).toEqual([
+    'https://github.com/seedds/nxnative',
+    'https://x.com/joe/status/2110691656639152362',
+  ]);
 });

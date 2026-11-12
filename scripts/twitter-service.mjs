@@ -113,29 +113,64 @@ export function parseXEmbed(
  * X's embed only has t.co short links. With the post's metadata, show each
  * link as X does: its display text (`github.com/user/rep…`) pointing to the
  * original address. The trailing `pic.x.com/…` link is dropped when the
- * photo or video itself is part of the card, as on X.
+ * photo or video itself is part of the card, as on X; otherwise it reads
+ * `pic.x.com/…` and opens the photo on X.
  */
 export function expandPostLinks(post, metadata) {
-  const urls = new Map();
-  for (const item of metadata?.entities?.urls || []) {
+  const entry = (item) => {
     const url = safePostLink(item?.url);
     const target = safePostLink(item?.expanded_url);
-    if (url && target)
-      urls.set(url, {
+    if (!url || !target) return;
+    return [
+      url,
+      {
         label:
           typeof item.display_url === 'string' && item.display_url.trim()
             ? item.display_url
             : target,
         url: target,
-      });
-  }
-  const media = new Set(
-    [...(metadata?.entities?.media || []), ...(metadata?.mediaDetails || [])]
-      .map((item) => safePostLink(item?.url))
-      .filter(Boolean)
+      },
+    ];
+  };
+  const urls = new Map(
+    (metadata?.entities?.urls || []).map(entry).filter(Boolean)
   );
+  const mediaItems = [
+    ...(metadata?.entities?.media || []),
+    ...(metadata?.mediaDetails || []),
+  ];
+  const media = new Set(
+    mediaItems.map((item) => safePostLink(item?.url)).filter(Boolean)
+  );
+  // Media not saved with the card keeps a link to it, shown as on X.
+  for (const [url, value] of mediaItems.map(entry).filter(Boolean))
+    if (!urls.has(url)) urls.set(url, value);
+  // A quoted post is the one t.co link the metadata does not list; the
+  // card cannot embed it, so it links to that post.
+  const quote = metadata?.quoted_tweet;
+  const quoteHandle = quote?.user?.screen_name;
+  const unknown = [
+    ...new Set(
+      (post.links || [])
+        .map((link) => safePostLink(link.url))
+        .filter(
+          (url) =>
+            url?.startsWith('https://t.co/') &&
+            !urls.has(url) &&
+            !media.has(url)
+        )
+    ),
+  ];
+  if (
+    unknown.length === 1 &&
+    /^\d{1,25}$/.test(quote?.id_str || '') &&
+    /^[A-Za-z0-9_]{1,15}$/.test(quoteHandle || '')
+  ) {
+    const path = `x.com/${quoteHandle}/status/${quote.id_str}`;
+    urls.set(unknown[0], { label: path, url: `https://${path}` });
+  }
   const hasMedia = Boolean(post.photos?.length || post.video);
-  if (!urls.size && !(hasMedia && media.size)) return post;
+  if (!urls.size && !media.size) return post;
   let text = '';
   let at = 0;
   const links = [];
