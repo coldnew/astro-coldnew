@@ -1,3 +1,4 @@
+import { cleanUrl } from '../../lib/clean-url';
 /**
  * One entry per self-closing MDX component (`<Name prop="…" />`). The MDX
  * adapter, editor plugin, `/` menu, source completions, Blog build and
@@ -390,7 +391,9 @@ export function writeComponent(spec: ComponentSpec, props: ComponentProps) {
       if (value === true) parts.push(name);
       continue;
     }
-    const text = typeof value === 'string' ? value : '';
+    const raw = typeof value === 'string' ? value : '';
+    // Addresses lose link tracking (utm_*, ?si=, ?s=20…) when written.
+    const text = prop.type === 'url' ? cleanUrl(raw) : raw;
     if (!prop.required && (text === '' || text === prop.default)) continue;
     parts.push(`${name}="${quote(text)}"`);
   }

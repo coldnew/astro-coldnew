@@ -4,6 +4,7 @@ import type {
   YooptaContentValue,
 } from '@yoopta/editor';
 import type { PhrasingContent, RootContent } from 'mdast';
+import { cleanUrl, cleanUrlsInText } from '../../lib/clean-url';
 import { isValidDay } from '../../lib/date-mention';
 import { isExcerptBoundary } from '../../lib/excerpt-boundary';
 import {
@@ -285,7 +286,8 @@ function phrasing(nodes: any[]): PhrasingContent[] {
     if (typeof node.text === 'string') {
       let result: PhrasingContent = {
         type: node.code ? 'inlineCode' : 'text',
-        value: node.text,
+        // New or edited text drops link tracking; code stays as written.
+        value: node.code ? node.text : cleanUrlsInText(node.text),
       };
       for (const [mark, type] of [
         ['bold', 'strong'],
@@ -322,7 +324,7 @@ function phrasing(nodes: any[]): PhrasingContent[] {
       return [
         {
           type: 'link',
-          url: node.props?.url ?? '',
+          url: cleanUrl(node.props?.url ?? ''),
           title: node.props?.title ?? null,
           children: phrasing(node.children),
         },

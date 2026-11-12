@@ -1,3 +1,5 @@
+import { cleanUrl } from '../lib/clean-url';
+
 export type XPostLink = { start: number; end: number; url: string };
 
 export function safePostLink(value: unknown): string | undefined {
@@ -9,7 +11,8 @@ export function safePostLink(value: unknown): string | undefined {
       !url.username &&
       !url.password
     )
-      return url.href;
+      // Tracking added by X or the shared site (?s=20, ref_src, utm_*…).
+      return cleanUrl(url.href);
   } catch {
     /* Untrusted embed links remain plain text. */
   }

@@ -1,3 +1,4 @@
+import { cleanUrl } from '../../lib/clean-url';
 import { LEGACY_VIDEO_ATTRIBUTES, youtubeVideo } from '../../lib/video-embed';
 import type { VideoEmbedProps } from '../VideoEmbed';
 
@@ -51,5 +52,5 @@ export function writeVideoEmbed(props: VideoEmbedProps) {
       .replace(/</g, '&lt;')
       .replace(/\r/g, '&#13;')
       .replace(/\n/g, '&#10;');
-  return `<VideoEmbed url="${quote(props.url)}" title="${quote(props.title || 'YouTube 影片')}"${props.caption ? ` caption="${quote(props.caption)}"` : ''} />`;
+  return `<VideoEmbed url="${quote(cleanUrl(props.url))}" title="${quote(props.title || 'YouTube 影片')}"${props.caption ? ` caption="${quote(props.caption)}"` : ''} />`;
 }

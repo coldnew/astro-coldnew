@@ -414,3 +414,22 @@ describe('blank lines', () => {
     expect(saved.replace('B2', 'B')).toBe(source);
   });
 });
+
+test('new or edited links drop tracking; untouched text and code keep it', () => {
+  const source =
+    'Read [this](https://example.com/a?id=1&utm_source=x) and https://x.com/joe/status/1?s=20.\n\n`curl https://example.com/?utm_source=keep`\n\nOld https://example.com/?fbclid=untouched\n';
+  const loaded = loadMdx(source);
+  // Unchanged blocks are written back byte-for-byte.
+  expect(saveMdx(loaded.value, loaded.session)).toBe(source);
+  // A block written anew (as after an edit or paste) loses the tracking.
+  const fresh = loadMdx(source);
+  fresh.session.originals.clear();
+  const written = saveMdx(fresh.value, fresh.session);
+  expect(written).toContain('[this](https://example.com/a?id=1)');
+  expect(written).toContain(
+    '[https://x.com/joe/status/1](https://x.com/joe/status/1).'
+  );
+  expect(written).toContain('`curl https://example.com/?utm_source=keep`');
+  expect(written).not.toContain('fbclid');
+  expect(written).not.toContain('s=20');
+});

@@ -692,3 +692,20 @@ test('import translates only when asked, and a failed translation keeps the orig
   expect(failed.translationError).toBeTruthy();
   expect(failed.translationError).not.toContain('private-provider');
 });
+
+test('links in a fetched post lose X and site tracking', () => {
+  const post = parseXEmbed(
+    {
+      author_name: 'Joe',
+      author_url: 'https://x.com/joe',
+      html: '<blockquote class="twitter-tweet"><p>看 <a href="https://x.com/hashtag/iOS?src=hash&amp;ref_src=twsrc%5Etfw">#iOS</a> 和 <a href="https://example.com/a?id=1&amp;utm_source=twitter">example.com/a</a></p>— Joe <a href="https://x.com/joe/status/12345?ref_src=twsrc%5Etfw">March 21, 2006</a></blockquote>',
+    },
+    'https://x.com/joe/status/12345?s=20&t=abc'
+  );
+  expect(post.sourceUrl).toBe('https://x.com/joe/status/12345');
+  expect(post.links?.map((link) => link.url)).toEqual([
+    'https://x.com/hashtag/iOS',
+    'https://example.com/a?id=1',
+  ]);
+  expect(writeXPostCard(post)).not.toMatch(/ref_src|utm_|[?&]s=20/);
+});
