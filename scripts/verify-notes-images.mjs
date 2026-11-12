@@ -162,6 +162,9 @@ try {
   await saved((markdown) => !markdown.includes('width='));
   await page.getByRole('button', { name: '重做', exact: true }).click();
   await saved((markdown) => /width="7[45]"/.test(markdown));
+  // The page confirms its save before the reload; otherwise it rightly asks
+  // to retry the unconfirmed save, and later edits wait for that.
+  await page.getByText('筆記已儲存', { exact: true }).first().waitFor();
   await page.reload();
   await image.locator('.cms-image-open img').waitFor();
   assert.equal(
@@ -368,6 +371,7 @@ try {
       galleryChanged.includes('**Second label**'),
     'Column labels survive'
   );
+  await page.getByText('筆記已儲存', { exact: true }).first().waitFor();
   await page.reload();
   await page.locator('.cms-image-gallery').waitFor();
   assert.equal(
@@ -388,6 +392,10 @@ try {
   );
   const componentSource =
     '<ImageGrid columns={2}>\n\n<ImageGridItem title="First label">\n\n![first](assets/圖片.svg "preserve")\n\n</ImageGridItem>\n\n<ImageGridItem title="Second label">\n\n![second](assets/圖片.svg)\n\n</ImageGridItem>\n\n</ImageGrid>\n';
+  // The page confirms its own last save before the note is changed behind
+  // its back and reloaded; otherwise it rightly asks to retry that save
+  // first, and later edits wait.
+  await page.getByText('筆記已儲存', { exact: true }).first().waitFor();
   const currentGallery = await readGallery();
   const updateComponent = await fetch(`${origin}/api/workspace/page`, {
     method: 'POST',

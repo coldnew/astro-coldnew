@@ -215,10 +215,10 @@ try {
       viewport: { width: 390, height: 844 },
     });
     await preview.goto(origin + grouped.previewUrl);
-    const figure = preview.locator('article > figure').first();
+    const figure = preview.locator('article .prose > figure').first();
     await figure.locator('img').evaluate((e) => e.decode());
     const frame = await figure.boundingBox(),
-      outer = await preview.locator('main > article').boundingBox();
+      outer = await preview.locator('article .prose').first().boundingBox();
     assert(Math.abs(frame.width - outer.width * 0.75) < 2);
     assert(Math.abs(frame.x - outer.x - (outer.width - frame.width) / 2) < 2);
     assert(
