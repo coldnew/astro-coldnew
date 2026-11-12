@@ -813,6 +813,32 @@ const YOOPTA_SLASH_ALIASES = slashAliases(YOOPTA_SLASH_ITEMS);
  * and put the caret at its start, so the very next key goes there. A
  * frame-based check follows in case the line was not ready.
  */
+/**
+ * Chromium puts the caret inside a link when clicking at the end of a line
+ * that ends with one; Enter there adds line breaks inside the paragraph
+ * instead of a new line. At the very end of a link, Enter first steps out
+ * of it, as typing would.
+ */
+function leaveLinkEnd(editor: YooEditor) {
+  const order = editor.path.current;
+  const block =
+    typeof order === 'number'
+      ? Object.values(editor.getEditorValue()).find(
+          (item) => item.meta.order === order
+        )
+      : undefined;
+  const slate = block ? editor.blockEditorsMap[block.id] : undefined;
+  const selection = slate?.selection;
+  if (!slate || !selection || !SlateRange.isCollapsed(selection)) return;
+  const link = SlateEditor.above(slate, {
+    at: selection.anchor,
+    match: (node) => (node as { type?: string }).type === 'link',
+  });
+  if (!link || !SlateEditor.isEnd(slate, selection.anchor, link[1])) return;
+  const after = SlateEditor.after(slate, link[1]);
+  if (after) SlateTransforms.select(slate, after);
+}
+
 /** The line the caret was just moved into, per editor (see below). */
 const followed = new WeakMap<YooEditor, { id: string; at: number }>();
 /**
@@ -6100,8 +6126,10 @@ export function CmsApp() {
       !event.altKey &&
       !event.nativeEvent.isComposing &&
       !yooptaSlash.open
-    )
+    ) {
+      leaveLinkEnd(editor);
       followNewLine(editor);
+    }
     if (event.key === 'Escape' && editor.path.selected?.length) {
       event.preventDefault();
       event.stopPropagation();

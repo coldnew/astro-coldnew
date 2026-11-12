@@ -141,18 +141,18 @@ try {
     );
 
     // Block Markdown pasted on an empty line becomes blocks, replacing it.
-    // Click plain text (not the trailing link, which opens its own editor).
-    await page
-      .locator('[data-yoopta-block-id]')
-      .first()
-      .locator('[data-slate-string]')
-      .first()
-      .click();
-    await delay(200);
-    await page.keyboard.press(
-      process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
-    );
+    // A click just right of the first line's end (it ends with a link; in
+    // Chromium the caret lands inside the link), then Enter: a new line.
+    const first = page.locator('[data-yoopta-block-id]').first();
+    const end = await first.locator('[data-slate-string]').last().boundingBox();
+    await page.mouse.click(end.x + end.width + 3, end.y + end.height / 2);
+    await delay(300);
+    // The link's hover card may be open; it never takes the keys.
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Enter');
+    await page.waitForFunction(
+      () => document.querySelectorAll('[data-yoopta-block-id]').length === 2
+    );
     await delay(300);
     const before = await blocks();
     const emptyLine = page.locator('[data-yoopta-block-id]').nth(1);
