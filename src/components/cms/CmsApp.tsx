@@ -199,7 +199,7 @@ import { ShortcutHelp } from './ShortcutHelp';
 import { SidePeek } from './SidePeek';
 import { noteSaveState } from './save-state';
 import { captureColorSelection } from './selection-colors';
-import { slashCompletion } from './slash-complete';
+import { rankSlashItems, slashCompletion } from './slash-complete';
 import type { SourceEditorHandle } from './source-editor';
 import { TasksView } from './TasksView';
 import { TemplateValue } from './TemplateValuePlugin';
@@ -659,21 +659,21 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
     id: 'HeadingOne',
     title: '標題 1',
     description: '大型章節標題',
-    keywords: ['heading', 'h1', 'title', '標題'],
+    keywords: ['h1', 'heading', 'title', '標題'],
     icon: <Heading1 aria-hidden="true" size={18} />,
   },
   {
     id: 'HeadingTwo',
     title: '標題 2',
     description: '中型章節標題',
-    keywords: ['heading', 'h2', 'section', '標題'],
+    keywords: ['h2', 'heading', 'section', '標題'],
     icon: <Heading2 aria-hidden="true" size={18} />,
   },
   {
     id: 'HeadingThree',
     title: '標題 3',
     description: '小型章節標題',
-    keywords: ['heading', 'h3', 'subsection', '標題'],
+    keywords: ['h3', 'heading', 'subsection', '標題'],
     icon: <Heading3 aria-hidden="true" size={18} />,
   },
   {
@@ -796,16 +796,9 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
   },
 ];
 
+/** Best matches first (see rankSlashItems). */
 function slashItemsFor(query: string) {
-  const search = query.trim().toLowerCase();
-  if (!search) return YOOPTA_SLASH_ITEMS;
-  return YOOPTA_SLASH_ITEMS.filter((item) =>
-    [item.title, item.description, item.id, ...item.keywords]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase()
-      .includes(search)
-  );
+  return rankSlashItems(query, YOOPTA_SLASH_ITEMS);
 }
 
 const OK_SNIPPETS = [

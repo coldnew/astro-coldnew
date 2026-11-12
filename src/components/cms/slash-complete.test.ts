@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { slashCompletion } from './slash-complete';
+import { rankSlashItems, slashCompletion } from './slash-complete';
 
 const items = [
   { id: 'LinkPicker', title: '連結', keywords: ['link', 'url', 'github'] },
@@ -29,4 +29,72 @@ test('falls back to the next matching item, or nothing', () => {
   expect(slashCompletion('link', items, 1)?.text).toBe('linked');
   expect(slashCompletion('zzz', items)).toBeNull();
   expect(slashCompletion('', items)).toBeNull();
+});
+
+test('ranks name starts, then keyword starts, then contains, then description', () => {
+  const menu = [
+    {
+      id: 'Bulleted',
+      title: '項目清單',
+      keywords: ['list', 'bullet'],
+      description: '以圓點列出項目',
+    },
+    {
+      id: 'Callout',
+      title: 'Callout',
+      keywords: ['note', 'tip'],
+      description: '醒目的提示',
+    },
+    {
+      id: 'Link',
+      title: '連結',
+      keywords: ['link', 'url'],
+      description: '貼上網址',
+    },
+    {
+      id: 'Toc',
+      title: '目錄',
+      keywords: ['toc', 'outline'],
+      description: '依本頁標題自動產生',
+    },
+    {
+      id: 'Linked',
+      title: '資料庫檢視',
+      keywords: ['database', 'linked'],
+      description: '在此頁顯示',
+    },
+  ];
+  const ids = (query: string) =>
+    rankSlashItems(query, menu).map((item) => item.id);
+  // Keyword starts, closest first (link and list tie: the shorter name
+  // 連結 first; then linked), before a keyword that only contains it
+  // (out-li-ne).
+  expect(ids('li')).toEqual(['Link', 'Bulleted', 'Linked', 'Toc']);
+  expect(ids('lin')).toEqual(['Link', 'Linked', 'Toc']);
+  // An exact name comes first.
+  expect(ids('link')).toEqual(['Link', 'Linked']);
+  expect(ids('linked')).toEqual(['Linked']);
+  // A name start beats a keyword start further up the menu.
+  expect(ids('call')).toEqual(['Callout']);
+  // 目錄 starts with 目, 項目清單 contains it, 醒目 is only in a description.
+  expect(ids('目')).toEqual(['Toc', 'Bulleted', 'Callout']);
+  // Only the description mentions 標題: last, but still listed.
+  expect(ids('標題')).toEqual(['Toc']);
+  expect(ids('ote')).toEqual(['Callout']);
+  // Equally close: the item listing that name earlier, then the plainer
+  // block (shorter name).
+  expect(
+    rankSlashItems('h', [
+      { id: 'Divider', title: '分隔線', keywords: ['divider', 'hr'] },
+      { id: 'H1', title: '標題 1', keywords: ['h1', 'heading'] },
+    ]).map((item) => item.id)
+  ).toEqual(['H1', 'Divider']);
+  expect(
+    rankSlashItems('code', [
+      { id: 'Tabs', title: '多語言程式碼分頁', keywords: ['code', 'tabs'] },
+      { id: 'Code', title: '程式碼', keywords: ['code', 'pre'] },
+    ]).map((item) => item.id)
+  ).toEqual(['Code', 'Tabs']);
+  expect(ids('')).toEqual(menu.map((item) => item.id));
+  expect(ids('zzz')).toEqual([]);
 });
