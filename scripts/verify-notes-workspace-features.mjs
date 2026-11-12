@@ -139,7 +139,12 @@ try {
       t.trim()
     );
 
-  // 1. Off by default: no 刷題 or 理財 commands, a hint when searched.
+  const financeNav = page
+    .locator('.cms-side-nav button')
+    .filter({ hasText: /^\s*理財\s*$/ });
+  // 1. Off by default: no 刷題 or 理財 commands, a hint when searched,
+  // and no 理財 in the sidebar.
+  assert.equal(await financeNav.count(), 0);
   await open('leetcode');
   assert.deepEqual(
     (await titles()).filter((t) => /LeetCode|刷題|測試案例/.test(t)),
@@ -215,6 +220,15 @@ try {
   await workspaceMenu
     .getByRole('menuitem', { name: /匯入 LeetCode/ })
     .waitFor();
+  await page.locator('.cms-workspace-menu > summary').click();
+  // 理財 is still off: no sidebar entry. Turning it on adds it.
+  assert.equal(await financeNav.count(), 0);
+  await page.locator('.cms-workspace-menu > summary').click();
+  await workspaceMenu.getByRole('menuitem', { name: '工作區設定…' }).click();
+  await dialog.getByRole('checkbox', { name: /理財/ }).check();
+  await dialog.getByRole('status').filter({ hasText: '設定已儲存' }).waitFor();
+  await dialog.getByRole('button', { name: '關閉工作區設定' }).click();
+  await financeNav.waitFor();
   assert((await read()).markdown.includes(runner));
   assert.deepEqual(errors, []);
   console.log(

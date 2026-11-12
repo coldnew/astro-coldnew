@@ -74,6 +74,8 @@ try {
   )) {
     const name = engine.name();
     const ws = name === 'chromium' ? 'personal' : 'blog';
+    // 理財 is a workspace feature pack; this workspace turns it on.
+    await api('workspaces/settings', { id: ws, features: ['finance'] });
     browser = await engine.launch();
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },

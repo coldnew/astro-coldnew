@@ -5309,21 +5309,34 @@ export function CmsApp() {
       shortcut: '⌥⌘N',
       run: () => setCaptureOpen(true),
     },
-    {
-      id: 'finance-entry',
-      label: '記一筆（理財）',
-      keywords: ['finance', 'money', 'expense', '記帳', '支出', '收入', '花費'],
-      run: () => {
-        openFinance('push', 'overview');
-        setFinanceEntry((n) => n + 1);
-      },
-    },
-    {
-      id: 'finance',
-      label: '開啟理財',
-      keywords: ['finance', 'money', 'budget', '理財', '帳戶', '記帳'],
-      run: () => openFinance(),
-    },
+    // 理財 is a workspace feature pack (⋯ › 工作區設定… › 功能).
+    ...(workspaceFeatureIds.includes('finance')
+      ? [
+          {
+            id: 'finance-entry',
+            label: '記一筆（理財）',
+            keywords: [
+              'finance',
+              'money',
+              'expense',
+              '記帳',
+              '支出',
+              '收入',
+              '花費',
+            ],
+            run: () => {
+              openFinance('push', 'overview');
+              setFinanceEntry((n) => n + 1);
+            },
+          },
+          {
+            id: 'finance',
+            label: '開啟理財',
+            keywords: ['finance', 'money', 'budget', '理財', '帳戶', '記帳'],
+            run: () => openFinance(),
+          },
+        ]
+      : []),
     {
       id: 'chat',
       label: '新對話（AI）',
@@ -7014,14 +7027,16 @@ export function CmsApp() {
           >
             <ListTodo size={16} aria-hidden="true" /> 待辦
           </button>
-          <button
-            className="cms-home-nav"
-            type="button"
-            aria-current={view === 'finance' ? 'page' : undefined}
-            onClick={() => openFinance()}
-          >
-            <Wallet size={16} aria-hidden="true" /> 理財
-          </button>
+          {workspaceFeatureIds.includes('finance') && (
+            <button
+              className="cms-home-nav"
+              type="button"
+              aria-current={view === 'finance' ? 'page' : undefined}
+              onClick={() => openFinance()}
+            >
+              <Wallet size={16} aria-hidden="true" /> 理財
+            </button>
+          )}
           <button
             className="cms-home-nav"
             type="button"
