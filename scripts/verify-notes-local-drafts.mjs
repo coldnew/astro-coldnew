@@ -117,7 +117,9 @@ try {
     page.on('request', (request) => {
       if (
         request.method() === 'POST' &&
-        request.url().includes('/api/workspace/')
+        request.url().includes('/api/workspace/') &&
+        // Who is viewing a page: in memory only, never a write to notes.
+        !request.url().includes('/api/workspace/presence')
       )
         posts++;
     });

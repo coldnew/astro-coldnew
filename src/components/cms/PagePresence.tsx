@@ -22,6 +22,16 @@ export function PagePresence({
   const sendRef = useRef<(() => void) | undefined>(undefined);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [connected, setConnected] = useState(false);
+  // "Connecting" only after a noticeable wait: shown for the few dozen
+  // milliseconds a normal open takes, it made the top bar wrap and the note
+  // jump on a phone.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!pageId) return;
+    const timer = window.setTimeout(() => setSlow(true), 1500);
+    return () => window.clearTimeout(timer);
+  }, [pageId]);
   const [heartbeatOk, setHeartbeatOk] = useState(false);
 
   useEffect(() => {
@@ -122,7 +132,7 @@ export function PagePresence({
 
   if (!pageId) return null;
   if (!connected || !heartbeatOk || snapshot?.pageId !== pageId)
-    return (
+    return !slow ? null : (
       <span className="cms-page-presence" role="status">
         同頁連線確認中
       </span>
