@@ -3,8 +3,8 @@
   "type": "module",
   "version": "0.0.1",
   "scripts": {
-    "dev": "node scripts/export-blog.mjs && astro dev",
-    "dev:search": "npm run build && astro dev",
+    "dev": "node scripts/export-blog.mjs && node scripts/astro-dev.mjs",
+    "dev:search": "npm run build && node scripts/astro-dev.mjs",
     "build": "node scripts/export-blog.mjs && node scripts/publication-check.mjs && astro build",
     "deploy": "bash ./scripts/deploy.sh",
     "preview": "astro preview",
