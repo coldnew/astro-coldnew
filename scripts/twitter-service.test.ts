@@ -14,6 +14,7 @@ import { parseKnowledge } from '../src/lib/knowledge-syntax';
 import {
   createTwitterService,
   expandPostLinks,
+  isSimplifiedChinese,
   parseXEmbed,
   postLanguage,
   translatePost,
@@ -612,7 +613,9 @@ test('translation asks for Taiwan Traditional Chinese and skips posts already in
     return {
       text: payload.context.includes('Hello')
         ? ' 哈囉，世界 \r\n'
-        : '已是繁體 中文',
+        : payload.context.includes('Same')
+          ? 'Same  text'
+          : '这个软件支持代码',
     };
   };
   expect(
@@ -622,16 +625,39 @@ test('translation asks for Taiwan Traditional Chinese and skips posts already in
   expect(asked[0].instruction).toContain('原樣');
   expect(asked[0].context).toContain('Hello, world');
   // The model handing back the same text means no translation is needed.
+  expect(await translatePost(generate, { text: 'Same text', lang: 'en' })).toBe(
+    ''
+  );
+  // A model answering in Simplified is converted to Taiwan Traditional.
+  expect(await translatePost(generate, { text: 'Bonjour', lang: 'fr' })).toBe(
+    '這個軟體支援程式碼'
+  );
+  const before = asked.length;
+  // Chinese never goes to the model: Simplified converts with Taiwan
+  // wording, Traditional (even with 台) stays as it is.
   expect(
-    await translatePost(generate, { text: '已是繁體中文', lang: 'zh' })
+    await translatePost(generate, {
+      text: '自备游戏和密钥，游戏代码直接在 Apple 芯片上运行',
+      lang: 'zh',
+    })
+  ).toBe('自備遊戲和金鑰，遊戲程式碼直接在 Apple 晶片上執行');
+  expect(
+    await translatePost(generate, {
+      text: '台南牛肉湯，一個人就可以煮',
+      lang: 'zh',
+    })
   ).toBe('');
   // Nothing to translate: no model call at all.
-  const before = asked.length;
   expect(await translatePost(generate, { text: '', lang: 'en' })).toBe('');
   expect(
-    await translatePost(generate, { text: '🎉 https://x', lang: undefined })
+    await translatePost(generate, {
+      text: '🎉 https://x.com/a github.com/b/c #tag',
+      lang: 'en',
+    })
   ).toBe('');
   expect(asked.length).toBe(before);
+  expect(isSimplifiedChinese('台湾的游戏')).toBe(true);
+  expect(isSimplifiedChinese('臺灣的遊戲 台南')).toBe(false);
   expect(postLanguage('EN')).toBe('en');
   expect(postLanguage('zxx')).toBeUndefined();
   expect(postLanguage('qme')).toBeUndefined();

@@ -184,6 +184,7 @@
     "mdast-util-to-string": "^4.0.0",
     "mermaid": "^11.14.0",
     "micromark-util-decode-string": "2.0.1",
+    "opencc-js": "^1.4.2",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "rehype-autolink-headings": "^7.1.0",

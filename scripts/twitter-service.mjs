@@ -1,4 +1,5 @@
 import { fromHtml } from 'hast-util-from-html';
+import * as OpenCC from 'opencc-js';
 import sharp from 'sharp';
 import {
   normalizeXPostUrl,
@@ -207,6 +208,34 @@ export function postLanguage(value) {
   return lang;
 }
 
+let converters;
+const opencc = () =>
+  (converters ??= {
+    taiwan: OpenCC.Converter({ from: 'cn', to: 'twp' }),
+    toTraditional: OpenCC.Converter({ from: 'cn', to: 'tw' }),
+    toSimplified: OpenCC.Converter({ from: 'tw', to: 'cn' }),
+  });
+const changedCharacters = (text, convert) => {
+  const after = [...convert(text)];
+  return [...text].filter((character, index) => character !== after[index])
+    .length;
+};
+/**
+ * Simplified Chinese has more characters that change to Traditional than
+ * back (Traditional text also has a few shared ones such as 台).
+ */
+export function isSimplifiedChinese(text) {
+  const { toTraditional, toSimplified } = opencc();
+  return (
+    changedCharacters(text, toTraditional) >
+    changedCharacters(text, toSimplified)
+  );
+}
+/** Simplified to Taiwan Traditional, with Taiwan wording (程式碼, 支援…). */
+export function toTaiwanChinese(text) {
+  return opencc().taiwan(text);
+}
+
 const TRANSLATE_INSTRUCTION = [
   '將這則公開 X 貼文翻譯成台灣慣用的繁體中文（zh-Hant-TW）。',
   '若原文是簡體中文，轉成台灣繁體中文與用語；若已是繁體中文，原樣回傳。',
@@ -226,6 +255,10 @@ export async function translatePost(generate, post, signal) {
     ''
   );
   if (!/\p{L}/u.test(words)) return '';
+  // Chinese needs no model: Simplified converts to Taiwan Traditional and
+  // Traditional stays as it is.
+  if (post.lang === 'zh' || post.lang?.startsWith('zh-'))
+    return isSimplifiedChinese(post.text) ? toTaiwanChinese(post.text) : '';
   const result = await generate(
     {
       instruction: TRANSLATE_INSTRUCTION,
@@ -233,9 +266,10 @@ export async function translatePost(generate, post, signal) {
     },
     signal
   );
-  const text = String(result?.text ?? '')
+  let text = String(result?.text ?? '')
     .replace(/\r\n?/g, '\n')
     .trim();
+  if (isSimplifiedChinese(text)) text = toTaiwanChinese(text);
   if (!text || text.length > 50000) return '';
   const same = (value) => value.replace(/\s+/g, '');
   return same(text) === same(post.text) ? '' : text;
