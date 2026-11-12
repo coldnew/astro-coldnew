@@ -2053,3 +2053,19 @@ AIW04 完成（2026-11-11）：AI 寫入某頁時，presence 以伺服器專用�
   完成（2026-11-12）：`notes/public/`（建置時複製到 dist-notes 根目錄）新增 `manifest.webmanifest`（筆記工作區／筆記、`start_url: /app`、`display: standalone`）、原創筆記圖示（SVG 與 180／192／512、maskable 512 PNG），`notes/index.html` 加入 manifest、apple-touch-icon、`apple-mobile-web-app-capable`、標題與淺／深色 theme-color；伺服器以 `application/manifest+json` 提供 manifest。狀態列採 `default`（不覆蓋內容），因此不需 safe-area 位移。verify:ipad 檢查 manifest、圖示與 meta。iPad 上：Safari 開啟 `http://10.147.20.143:4324/app` → 分享 → 加入主畫面。service worker 留在 PWA01b（需 HTTPS）。
 - [ ] PWA01b（需 SEC02）在 HTTPS 下註冊 service worker：只快取 UI 靜態檔（app shell），API 與筆記內容不快取（正本在 Mac，避免看到過期內容）；離線時顯示「無法連線到筆記伺服器」並保留本機草稿。加到主畫面可降低 Safari 7 天未造訪清除本機草稿的風險。驗收：Lighthouse／manifest 檢查、WebKit 確認 standalone 版面與 safe-area、離線提示、更新 UI 後 service worker 換新版本。
 - [ ] APP01（之後再評估）原生 iOS 小工具而非完整 App。不另做原生編輯器（需重做區塊、MDX 往返、元件與資料庫，維護兩套）。若需要，只做使用現有 `/api/workspace/*` 的小功能：分享延伸（把網頁、文字、照片存到快速記錄）、主畫面小工具（今天的每日筆記、待辦）。需 SEC01 權杖。另記錄：若平板編輯成為主要用途，根本限制在 Yoopta 每區塊獨立 contenteditable，評估改用整頁單一編輯器（如 ProseMirror／Tiptap）的成本與 MDX 相容性。
+
+## 可維護性與可擴充性重構（2026-11-12）
+
+現況量測（2026-11-12）：`src/components/cms/CmsApp.tsx` 10,389 行（91 個 `useState`、69 個 `useRef`、34 個 `useEffect`，編輯器、儲存、草稿、導覽、選單全在同一個元件）；`scripts/workspace-api.mjs` 2,308 行，95 個路由寫在同一個 `handle` 函式；119 支 `verify-*.mjs` 中有 109 支各自複製「建立暫存工作區、啟動 notes server、等待、清理」的程式碼，失敗或中斷時會留下 server 程序（單日清掉 180 個以上）；新增一個 `/` 區塊要改約 6 個地方（指令清單、插入處理、外掛清單、MDX 轉換、分類表、功能包對應）；`src/styles/cms.css` 3,064 行、多數規則單行；Yoopta 的修補（游標、Enter、焦點）散在 `CmsApp.tsx` 各處。
+
+原則：每一步都不改變行為（先重構、後加功能），每步獨立提交、可單獨還原；重構前後跑同一批檢查並比對；只用暫存工作區，不觸發部署、不呼叫付費模型；一次只動一個區域，會改到 `CmsApp.tsx` 的任務不可同時進行。
+
+順序依「風險低、能保護後續步驟」排列：
+
+- [ ] RF01 共用測試工具與一鍵檢查。新增 `scripts/lib/notes-harness.mjs`：建立暫存工作區、啟動 notes server（自動選埠、等待就緒）、`api()`、等待存檔（`saved`）、等待頁面顯示「筆記已儲存」、把游標放到某行結尾、開啟 `/` 選單等共用動作；不論成功、失敗、Ctrl-C 或例外都要關閉 server 與瀏覽器並刪除暫存工作區。先把 10 支以上的檢查改用它（行為不變），再新增 `scripts/verify-all.mjs`：只 build 一次、依序執行指定或全部檢查、輸出通過／失敗摘要與失敗位置、結束碼反映結果。驗收：改寫的檢查結果與改寫前相同；執行後（含故意失敗與中途中斷）沒有殘留的 `notes-server.ts` 程序；`docs/` 寫一頁「如何寫檢查」。
+- [ ] RF02 API 路由分檔。把 `workspace-api.mjs` 的路由改成路由表：`scripts/api/<區域>.mjs` 各自匯出 `{ method, path, handler }`，由一個小型 router 依序比對；網址、狀態碼、回應內容、跨來源寫入檢查與錯誤處理完全不變。分批搬：先搬卡片快取、工作區與藍圖、書籤／GitHub／X，再搬其餘。驗收：全部單元測試、相關 `verify:*` 與搬移前一致；`workspace-api.mjs` 只剩組裝與共用服務。
+- [ ] RF03 `/` 指令註冊表。一個區塊一份定義（id、名稱、說明、關鍵字、分類、所屬功能包、圖示、插入方式），指令清單、分類、功能包過濾、短名、插入處理都從註冊表產生；新增區塊只要加一個檔案並註冊。驗收：選單內容、排序、Tab 補完、最近使用、工作區功能過濾與重構前完全相同（以 `verify:link`、`verify:blocks`、`verify:commands`、`verify:workspace-features` 與單元測試比對）；`docs/` 寫一頁「如何新增區塊」。（會改 `CmsApp.tsx`，需在 RF01 完成後單獨進行。）
+- [ ] RF04 拆分 `CmsApp.tsx`。依序抽成獨立 hook／模組，每次只抽一塊並各自提交：（a）`/` 選單狀態與鍵盤處理、（b）Yoopta 修補（Enter 後游標、離開連結結尾、焦點）集中到 `yoopta-fixes.ts`、（c）儲存、待確認儲存與本機草稿、（d）導覽與瀏覽紀錄、（e）圖片與附件上傳、（f）工作區與功能設定。驗收：每一步後全部單元測試與對應 `verify:*` 通過；`CmsApp.tsx` 降到 4,000 行以下；不新增全域狀態。（需在 RF03 之後。）
+- [ ] RF05 樣式整理。把 `cms.css` 依區域拆檔（外框與側欄、頂端列、編輯器、選單、設定、資料庫、手機與觸控），顏色與間距只用既有變數；今天新增的 `cms-link-card.css`（已混入選單、設定、工作區功能的規則）依內容歸位。驗收：`verify:theme`、`verify:ipad`、`verify:cms` 通過，淺色／深色與 390、820、1280 寬度截圖前後一致。
+- [ ] RF06 理財模組拆分。`FinanceApp.tsx`（4,508 行）依分頁拆成元件，`finance-store.mjs`（2,653 行）依帳戶、交易、預算、報表拆檔。驗收：全部 `verify:finance-*` 通過。（低優先，與筆記編輯器無關，可獨立進行。）
+- [ ] RF07 架構說明。`docs/architecture.md`：資料流（MDX 檔 ↔ mdx-adapter ↔ Yoopta ↔ 存檔 API）、目錄職責、功能包機制、如何新增區塊／卡片／API／檢查；RF01–RF04 完成後依實際結構撰寫。
