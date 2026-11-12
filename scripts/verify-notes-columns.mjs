@@ -119,6 +119,8 @@ try {
         ?.closest('[data-yoopta-block-id]')
         ?.textContent?.replace(/\uFEFF/g, '');
     });
+    // People never type within 50 ms of the caret reaching the new line.
+    await delay(50);
     await page.keyboard.type('/兩欄', { delay: 40 });
     await page
       .locator('.cms-slash-menu')

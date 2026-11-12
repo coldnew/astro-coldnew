@@ -3,6 +3,7 @@ import Divider from '@yoopta/divider';
 import YooptaEditor, {
   createYooptaEditor,
   type SlateElement,
+  type YooEditor,
   type YooptaContentValue,
 } from '@yoopta/editor';
 import { markdown as yooptaMarkdown } from '@yoopta/exports';
@@ -14,7 +15,7 @@ import { Bold, CodeMark, Italic, Strike, Underline } from '@yoopta/marks';
 import Paragraph from '@yoopta/paragraph';
 import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { declaresNotByAi } from '../../lib/authorship';
 import { couldBeDate, dateOptions, dayString } from '../../lib/date-mention';
 import {
@@ -803,6 +804,180 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
 
 /** The name shown beside each item: typing it brings that item first. */
 const YOOPTA_SLASH_ALIASES = slashAliases(YOOPTA_SLASH_ITEMS);
+
+/**
+ * Enter makes a new line, but Yoopta only renders and focuses it a moment
+ * later: keys typed before then land on the old line (in every browser),
+ * and in Chromium the late focus can fail outright. Right after Yoopta has
+ * handled the Enter (still in the same event), render the new line at once
+ * and put the caret at its start, so the very next key goes there. A
+ * frame-based check follows in case the line was not ready.
+ */
+/** The line the caret was just moved into, per editor (see below). */
+const followed = new WeakMap<YooEditor, { id: string; at: number }>();
+/**
+ * Yoopta focuses the new line itself a moment after Enter, at its start.
+ * When the caret was already moved there (and keys may have been typed),
+ * that late call would pull the caret back to the start: skip it.
+ */
+function skipLateFocus(editor: YooEditor) {
+  if ((editor as { __followsNewLine?: boolean }).__followsNewLine) return;
+  (editor as { __followsNewLine?: boolean }).__followsNewLine = true;
+  const original = editor.focusBlock.bind(editor);
+  editor.focusBlock = ((id: string, options?: Record<string, unknown>) => {
+    const last = followed.get(editor);
+    if (last && last.id === id && performance.now() - last.at < 500) {
+      const element = document.querySelector(
+        `[data-yoopta-block-id="${CSS.escape(id)}"]`
+      );
+      const node = window.getSelection()?.anchorNode;
+      const caret =
+        node?.nodeType === 1 ? (node as Element) : node?.parentElement;
+      if (element?.contains(caret ?? null)) return;
+    }
+    return original(id, options as never);
+  }) as typeof editor.focusBlock;
+}
+
+/** Plain text blocks; toggles, callouts and columns handle Enter themselves. */
+const FOLLOWS_ENTER = new Set([
+  'Paragraph',
+  'HeadingOne',
+  'HeadingTwo',
+  'HeadingThree',
+  'BulletedList',
+  'NumberedList',
+  'TodoList',
+  'Blockquote',
+]);
+
+function followNewLine(editor: YooEditor) {
+  const from = editor.path.current;
+  const current =
+    typeof from === 'number'
+      ? Object.values(editor.getEditorValue()).find(
+          (item) => item.meta.order === from
+        )
+      : undefined;
+  if (!current || !FOLLOWS_ENTER.has(current.type)) return;
+  // A line inside a toggle, callout or column is not a top-level line.
+  const node = window.getSelection()?.anchorNode;
+  const caretElement =
+    node?.nodeType === 1 ? (node as Element) : node?.parentElement;
+  if (
+    caretElement?.closest(
+      '[data-knowledge="toggle"], [data-knowledge="callout"], [data-knowledge="columns"]'
+    )
+  )
+    return;
+  skipLateFocus(editor);
+  const before = new Set(Object.keys(editor.getEditorValue()));
+  const added = () => {
+    const blocks = Object.values(editor.getEditorValue()).filter(
+      (block) => !before.has(block.id)
+    );
+    // Only a single line added right after the current one (a new
+    // paragraph, a split line, a new list item).
+    return blocks.length === 1 &&
+      typeof from === 'number' &&
+      blocks[0].meta.order === from + 1
+      ? blocks[0]
+      : undefined;
+  };
+  const follow = () => {
+    const block = added();
+    if (!block) return true;
+    const element = document.querySelector(
+      `[data-yoopta-block-id="${CSS.escape(block.id)}"]`
+    );
+    if (!element) return false;
+    const node = window.getSelection()?.anchorNode;
+    const caret =
+      node?.nodeType === 1 ? (node as Element) : node?.parentElement;
+    if (!element.contains(caret ?? null)) {
+      // Not Yoopta's focusBlock: a frame later it copies the editor's caret
+      // onto the page, which pulls it back before a key typed in between.
+      // Slate draws the caret itself when it renders.
+      const slate = editor.blockEditorsMap[block.id];
+      if (!slate) return true;
+      try {
+        // The old line (the first half of a split) keeps its own caret and
+        // would put the page's caret back there when it re-renders.
+        const previous = Object.values(editor.getEditorValue()).find(
+          (item) => item.meta.order === from
+        );
+        const old = previous ? editor.blockEditorsMap[previous.id] : undefined;
+        if (old?.selection) SlateTransforms.deselect(old);
+        SlateTransforms.select(slate, SlateEditor.start(slate, []));
+        ReactEditor.focus(slate as ReactEditor);
+        editor.setPath({ current: block.meta.order });
+        // Render now, and put the page's caret in the new line, before the
+        // next key arrives (Chromium otherwise types where it was).
+        flushSync(() => {});
+        if (slate.selection) {
+          const range = ReactEditor.toDOMRange(
+            slate as ReactEditor,
+            slate.selection
+          );
+          // That change sends "selection changed" notices; Slate would read
+          // them late, after a key typed in between, and move the caret
+          // back. They only repeat what Slate already has (keys typed
+          // meanwhile update Slate directly): drop them for a moment.
+          const drop = (event: Event) => event.stopImmediatePropagation();
+          window.addEventListener('selectionchange', drop, { capture: true });
+          setTimeout(
+            () =>
+              window.removeEventListener('selectionchange', drop, {
+                capture: true,
+              }),
+            50
+          );
+          const selection = window.getSelection();
+          selection?.removeAllRanges();
+          selection?.addRange(range);
+        }
+      } catch {
+        return false;
+      }
+    }
+    // The caret is in the new line now: Yoopta's own late focus of it is
+    // no longer needed.
+    followed.set(editor, { id: block.id, at: performance.now() });
+    return true;
+  };
+  // Enter becomes a new line either on the key press (checked once the
+  // editor has handled it) or, in some browsers, on the "insert paragraph"
+  // input that follows it: check right after each, before the next key.
+  let done = false;
+  const attempt = () => {
+    if (done || !added()) return;
+    done = true;
+    try {
+      flushSync(() => {});
+    } catch {
+      /* Already rendering: the frame check below takes over. */
+    }
+    if (follow()) return;
+    let tries = 0;
+    const retry = () => {
+      if (!follow() && tries++ < 10) requestAnimationFrame(retry);
+    };
+    requestAnimationFrame(retry);
+  };
+  const onInput = () => queueMicrotask(attempt);
+  // The key press itself, once the editor (deeper in the page) has handled
+  // it: a document listener in the bubble phase runs after it.
+  document.addEventListener('keydown', onInput, { once: true });
+  document.addEventListener('beforeinput', onInput);
+  document.addEventListener('input', onInput);
+  queueMicrotask(attempt);
+  setTimeout(() => {
+    document.removeEventListener('keydown', onInput);
+    document.removeEventListener('beforeinput', onInput);
+    document.removeEventListener('input', onInput);
+    attempt();
+  }, 0);
+}
 
 /** Best matches first (see rankSlashItems). */
 function slashItemsFor(
@@ -5917,6 +6092,16 @@ export function CmsApp() {
     if (handleColumnKeys(event, editor)) return;
     if (handleContainerKeys(event, editor)) return;
     if (handleEditorDelete(event, editor)) return;
+    if (
+      event.key === 'Enter' &&
+      !event.shiftKey &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.nativeEvent.isComposing &&
+      !yooptaSlash.open
+    )
+      followNewLine(editor);
     if (event.key === 'Escape' && editor.path.selected?.length) {
       event.preventDefault();
       event.stopPropagation();

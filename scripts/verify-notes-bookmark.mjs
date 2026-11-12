@@ -136,10 +136,7 @@ try {
     await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
     await page.keyboard.press('Enter');
     // The caret is on the new, empty line before anything is typed ("/"
-    // right after "Reading." would stay a plain slash). Chromium keeps the
-    // caret on the old last line after Enter, so the test clicks the new
-    // one, as a user would.
-    await page.locator('.yoopta-editor [data-yoopta-block-id]').last().click();
+    // right after "Reading." would stay a plain slash).
     await page.waitForFunction(() => {
       const node = window.getSelection()?.anchorNode;
       const element = node?.nodeType === 1 ? node : node?.parentElement;
