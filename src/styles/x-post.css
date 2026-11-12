@@ -40,7 +40,9 @@
 .x-post-card-original-toggle:checked ~ .x-post-card-original { display: block; }
 .x-post-card-original-toggle:checked ~ .x-post-card-translation-note .x-post-card-show-translation { display: inline; }
 .x-post-card-translation > p:first-child, .x-post-card-original > p:first-child { margin-top: 0; }
-.x-post-card-translation-note { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 6px 0 0; color: var(--card-muted); font-size: 12px; white-space: normal; }
+.x-post-card-translation-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin: -2px 0 6px; color: var(--card-muted); font-size: 12px; line-height: 1.6; white-space: normal; }
+.x-post-card-translation-icon { flex: none; }
+.x-post-card-translation-note label { margin-left: 2px; }
 .x-post-card-translation-note label { color: var(--card-link); cursor: pointer; }
 .x-post-card-translation-note label:hover { text-decoration: underline; }
 .x-post-card-original-toggle:focus-visible ~ .x-post-card-translation-note label { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }

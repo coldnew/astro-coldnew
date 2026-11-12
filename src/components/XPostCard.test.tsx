@@ -19,14 +19,17 @@ test('a translated card shows the translation first, the original one click away
       translation="今天開源了 github.com/joe/d…"
     />
   );
+  const note = html.indexOf('x-post-card-translation-note');
   const translation = html.indexOf('x-post-card-translation"');
   const original = html.indexOf('x-post-card-original"');
-  expect(translation).toBeGreaterThan(-1);
+  // As on X: 譯自… · 顯示原文 above the text, then the translation.
+  expect(note).toBeGreaterThan(-1);
+  expect(translation).toBeGreaterThan(note);
   expect(original).toBeGreaterThan(translation);
   expect(html).toContain('lang="zh-Hant-TW"');
   expect(html).toContain('今天開源了');
   expect(html).toContain('Open sourced');
-  expect(html).toContain('翻譯自英文');
+  expect(html).toContain('譯自英語');
   expect(html).toContain('顯示原文');
   // The checkbox and its label are tied together, so it works without scripts.
   const id = /<input id="([^"]+)" type="checkbox"/.exec(html)?.[1];
@@ -44,8 +47,15 @@ test('a card from MDX children carries its links into the translation', () => {
       </p>
     </XPostCard>
   );
-  expect(html).toContain('已轉為繁體中文');
+  expect(html).toContain('譯自簡體中文');
   expect(html.match(/href="https:\/\/github\.com\/joe\/d2r"/g)?.length).toBe(2);
+});
+
+test('the language reads as X words it', () => {
+  const html = renderToStaticMarkup(
+    <XPostCard {...base} lang="es" text="Hola" translation="哈囉" />
+  );
+  expect(html).toContain('譯自西班牙語');
 });
 
 test('without a translation the card is unchanged', () => {

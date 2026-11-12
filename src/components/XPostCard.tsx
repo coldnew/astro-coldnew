@@ -131,12 +131,14 @@ export function translationLinks(
   }
   return links;
 }
+/** As X words it: 西班牙語, 英語, 日語; Chinese posts are Simplified. */
 function languageName(lang: string | undefined) {
-  if (!lang || lang === 'zh' || lang.startsWith('zh-')) return '中文';
+  if (!lang) return '其他語言';
+  if (lang === 'zh' || lang.startsWith('zh-')) return '簡體中文';
   try {
-    return (
-      new Intl.DisplayNames(['zh-TW'], { type: 'language' }).of(lang) || lang
-    );
+    const name =
+      new Intl.DisplayNames(['zh-TW'], { type: 'language' }).of(lang) || lang;
+    return name.replace(/文$/, '語');
   } catch {
     return lang;
   }
@@ -167,21 +169,36 @@ function TranslatedBody({
         className="x-post-card-original-toggle"
         aria-label="顯示原文"
       />
+      {/* Above the text, as on X: 譯自西班牙語 · 顯示原文. */}
+      <p className="x-post-card-translation-note">
+        <svg
+          className="x-post-card-translation-icon"
+          viewBox="0 0 24 24"
+          width="14"
+          height="14"
+          aria-hidden="true"
+        >
+          <path
+            d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <span className="x-post-card-translation-from">{`譯自${from}`}</span>
+        <label htmlFor={id}>
+          <span className="x-post-card-show-original">顯示原文</span>
+          <span className="x-post-card-show-translation">顯示翻譯</span>
+        </label>
+      </p>
       <div className="x-post-card-translation" lang="zh-Hant-TW">
         <PostBody text={translation} links={links} />
       </div>
       <div className="x-post-card-original" lang={lang}>
         {original}
       </div>
-      <p className="x-post-card-translation-note">
-        <span className="x-post-card-translation-from">
-          {from === '中文' ? '已轉為繁體中文' : `翻譯自${from}`}
-        </span>
-        <label htmlFor={id}>
-          <span className="x-post-card-show-original">顯示原文</span>
-          <span className="x-post-card-show-translation">顯示翻譯</span>
-        </label>
-      </p>
     </div>
   );
 }
