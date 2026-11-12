@@ -241,7 +241,6 @@ import { BlockDndContext, FloatingToolbar, SortableBlock } from '@yoopta/ui';
 import {
   Bold as BoldIcon,
   Braces,
-  Brain,
   CalendarDays,
   CheckSquare,
   ChevronDown,
@@ -524,8 +523,6 @@ const KNOWLEDGE_SNIPPETS: Record<string, string> = {
   </CodeBlockTab>
 </CodeBlockTabs>`,
   KnowledgeSource: '{/* Write MDX here */}',
-  TestCaseRunner: '<TestCaseRunner />',
-  LeetCodeStats: '<LeetCodeStats database="" />',
 };
 
 const SNIPPET_ITEMS: Record<string, Omit<SlashCommandItem, 'id'>> = {
@@ -593,18 +590,6 @@ const SNIPPET_ITEMS: Record<string, Omit<SlashCommandItem, 'id'>> = {
     description: '保留自訂 MDX 語法與元件。',
     icon: <FileCode2 aria-hidden="true" size={18} />,
     keywords: ['mdx', 'source', '原始碼'],
-  },
-  TestCaseRunner: {
-    title: '測試案例驗證 (TestCaseRunner)',
-    description: '定義與比對輸入與預期輸出，提供離線測試驗證',
-    icon: <CheckSquare aria-hidden="true" size={18} />,
-    keywords: ['test', 'cases', 'runner', 'assert', '測試', '驗證', '案例'],
-  },
-  LeetCodeStats: {
-    title: '刷題統計看板 (LeetCodeStats)',
-    description: '呈現總刷題數、難度分佈與今日待複習統計',
-    icon: <Brain aria-hidden="true" size={18} />,
-    keywords: ['leetcode', 'stats', 'progress', '統計', '進度', '刷題'],
   },
 };
 

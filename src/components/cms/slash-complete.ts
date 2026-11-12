@@ -249,8 +249,6 @@ const GROUP_OF: Record<string, SlashGroup> = {
   MathBlock: '程式與公式',
   KnowledgeSource: '程式與公式',
   LeetCode: '刷題',
-  LeetCodeStats: '刷題',
-  TestCaseRunner: '刷題',
   KnowledgeLeetCodeStats: '刷題',
   KnowledgeTestCaseRunner: '刷題',
   FinanceView: '理財',
