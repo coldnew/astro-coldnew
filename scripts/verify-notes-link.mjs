@@ -189,6 +189,31 @@ try {
     markdown.includes('<XPostCard lang="es" translation="哈囉，世界"')
   );
 
+  // Tab completes the typed name: /lin → /link, and Enter inserts it.
+  await caretAtEnd();
+  await page.keyboard.press('Enter');
+  await delay(250);
+  await page.keyboard.type('/lin', { delay: 40 });
+  await page.locator('.cms-slash-menu').filter({ hasText: '連結' }).waitFor();
+  await page.keyboard.press('Tab');
+  await page.waitForFunction(() =>
+    document.querySelector('.yoopta-editor')?.textContent?.includes('/link')
+  );
+  // 連結 stays highlighted, so Enter would insert it.
+  assert.match(
+    await page.locator('.cms-slash-menu button.selected').innerText(),
+    /^連結/
+  );
+  // Tab again changes nothing: /link already names 連結.
+  await page.keyboard.press('Tab');
+  await delay(150);
+  assert(
+    !(await page.locator('.yoopta-editor').innerText()).includes('/linkk')
+  );
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+z');
+  await delay(200);
+
   // 2. /github: kept as a plain link (no fetch), tracking removed.
   await openLink('github');
   await field.fill('https://github.com/joe/repo?utm_source=share');

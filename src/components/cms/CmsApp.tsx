@@ -199,6 +199,7 @@ import { ShortcutHelp } from './ShortcutHelp';
 import { SidePeek } from './SidePeek';
 import { noteSaveState } from './save-state';
 import { captureColorSelection } from './selection-colors';
+import { slashCompletion } from './slash-complete';
 import type { SourceEditorHandle } from './source-editor';
 import { TasksView } from './TasksView';
 import { TemplateValue } from './TemplateValuePlugin';
@@ -5936,6 +5937,41 @@ export function CmsApp() {
         return;
       }
 
+      if (event.key === 'Tab' && !event.shiftKey) {
+        // Tab completes the typed name, as in a shell: /lin → /link.
+        // It never indents or leaves the note while the menu is open.
+        event.preventDefault();
+        event.stopPropagation();
+        const slate = slashBlockRef.current
+          ? editor.blockEditorsMap[slashBlockRef.current]
+          : undefined;
+        const text = slate ? SlateNode.string(slate) : '';
+        const slash = text.lastIndexOf('/');
+        if (!slate || slash < 0 || !slate.selection) return;
+        const live = text.slice(slash + 1);
+        const completion = slashCompletion(
+          live,
+          live === yooptaSlash.search
+            ? filteredYooptaSlashItems
+            : slashItemsFor(live),
+          live === yooptaSlash.search ? yooptaSlash.selected : 0
+        );
+        if (!completion) return;
+        SlateTransforms.insertText(
+          slate,
+          completion.text.slice(live.trim().length)
+        );
+        const search = completion.text;
+        const selected = Math.max(
+          0,
+          slashItemsFor(search).findIndex(
+            (item) => item.id === completion.item.id
+          )
+        );
+        setYooptaSlash((current) => ({ ...current, search, selected }));
+        return;
+      }
+
       if (event.key === 'Escape') {
         event.preventDefault();
         closeYooptaSlash();
@@ -9737,6 +9773,7 @@ export function CmsApp() {
                     </div>
                     <div className="cms-slash-footer">
                       <span>↑↓ 選擇</span>
+                      <span>Tab 補完</span>
                       <span>↵ 插入</span>
                       <span>Esc 關閉</span>
                     </div>
