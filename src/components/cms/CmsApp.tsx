@@ -9045,7 +9045,12 @@ export function CmsApp() {
                 />
               ) : null;
             })()}
-            <section className="cms-editor-panel">
+            {/* Source mode is only the starting state until a page loads; an
+                empty source pane must not flash before the visual editor. */}
+            <section
+              className="cms-editor-panel"
+              hidden={mode === 'markdown' && !selectedPath && !markdown}
+            >
               <div className="cms-editor-header" hidden={mode !== 'markdown'}>
                 <div className="cms-editor-tools" hidden={mode !== 'markdown'}>
                   {mode === 'markdown' && (

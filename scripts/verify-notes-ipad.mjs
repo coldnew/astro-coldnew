@@ -373,6 +373,55 @@ try {
   console.log(
     'Split View widths 507, 678 and 1024px: no sideways scroll, controls and fields sized for touch.'
   );
+  // Opening a page goes straight to the visual editor; the MDX source pane
+  // never shows while the page loads (a slow network makes that visible).
+  browser = await webkit.launch();
+  {
+    const page = await browser.newPage({ ...devices['iPad Pro 11'] });
+    await page.route('**/api/workspace/**', async (route) => {
+      if (route.request().method() === 'GET') await delay(600);
+      await route.continue();
+    });
+    await page.addInitScript(() => {
+      window.__sourceShown = false;
+      const check = () => {
+        const source = document.querySelector('.cms-markdown.visible');
+        const box = source?.getBoundingClientRect();
+        if (box && box.width > 0 && box.height > 0) window.__sourceShown = true;
+        requestAnimationFrame(check);
+      };
+      requestAnimationFrame(check);
+    });
+    for (const open of ['link', 'home']) {
+      if (open === 'link')
+        await page.goto(
+          `${origin}/app?workspace=blog&path=${encodeURIComponent(note.path)}`
+        );
+      else {
+        await page.goto(`${origin}/app?workspace=blog`);
+        await page
+          .getByText('iPad 編輯', { exact: true })
+          .filter({ visible: true })
+          .first()
+          .click();
+      }
+      await page
+        .locator('[data-slate-string]')
+        .filter({ hasText: '第一段文字。' })
+        .first()
+        .waitFor();
+      assert.equal(
+        await page.evaluate(() => window.__sourceShown),
+        false,
+        `opening from ${open}: the MDX source pane showed before the editor`
+      );
+    }
+  }
+  await browser.close();
+  browser = undefined;
+  console.log(
+    'Opening a page (by link or from home, on a slow network) shows the visual editor, never the MDX source first.'
+  );
 } finally {
   await browser?.close();
   if (server && server.exitCode === null && server.signalCode === null) {
