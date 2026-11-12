@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { type AiPublicSettings, describeAiStatus } from './ai-status';
+import { CardCacheSettings } from './CardCacheSettings';
 import { type ModelOption, ModelPicker } from './ModelPicker';
 
 type Settings = AiPublicSettings & {
@@ -61,6 +62,7 @@ export async function aiRequest<T>(
 }
 export function ServerSettings({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [page, setPage] = useState<'ai' | 'cards'>('ai');
   const [settings, setSettings] = useState<Settings>();
   const [key, setKey] = useState('');
   const [clear, setClear] = useState(false);
@@ -136,7 +138,22 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
       <div className="notes-settings-layout">
         <nav aria-label="設定分類">
           <strong>設定</strong>
-          <span aria-current="page">AI 助手</span>
+          {(
+            [
+              ['ai', 'AI 助手'],
+              ['cards', '卡片快取'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className="notes-settings-tab"
+              aria-current={page === id ? 'page' : undefined}
+              onClick={() => setPage(id)}
+            >
+              {label}
+            </button>
+          ))}
           <small>
             這台筆記伺服器
             <br />
@@ -145,7 +162,9 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
         </nav>
         <section className="notes-settings-content">
           <header>
-            <h1 id="server-settings-title">AI 助手</h1>
+            <h1 id="server-settings-title">
+              {page === 'ai' ? 'AI 助手' : '卡片快取'}
+            </h1>
             <button
               type="button"
               aria-label="關閉伺服器設定"
@@ -158,220 +177,236 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
               ✕
             </button>
           </header>
-          <p>
-            連接你的模型服務，協助整理與撰寫私人筆記。只在你按下產生時傳送指定內容。
-          </p>
-          {settings && (
-            <form
-              onSubmit={async (event) => {
-                event.preventDefault();
-                setBusy(true);
-                setMessage('');
-                try {
-                  setSettings(
-                    await aiRequest<Settings>('settings', {
-                      ...settings,
-                      apiKey: key,
-                      clearApiKey: clear,
-                    })
-                  );
-                  setKey('');
-                  setClear(false);
-                  setChanged(false);
-                  setMessage('設定已儲存');
-                } catch (error) {
-                  setMessage(
-                    error instanceof Error ? error.message : String(error)
-                  );
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              <fieldset disabled={busy}>
-                <label className="notes-setting-toggle">
-                  <input
-                    type="checkbox"
-                    checked={settings.enabled}
-                    onChange={(event) =>
-                      update({ enabled: event.target.checked })
-                    }
-                  />
-                  啟用 AI 助手
-                </label>
-                <label>
-                  Chat Completions API 網址
-                  <input
-                    type="url"
-                    aria-label="Chat Completions API 網址"
-                    required
-                    value={settings.endpoint}
-                    onChange={(event) =>
-                      update({ endpoint: event.target.value })
-                    }
-                  />
-                  <small>
-                    填入完整端點，例如
-                    https://api.openai.com/v1/chat/completions，或本機相容服務的
-                    /v1/chat/completions。
-                  </small>
-                </label>
-                <label>
-                  模型名稱
-                  <input
-                    required={settings.enabled}
-                    value={settings.model}
-                    placeholder="從下方清單選擇，或輸入服務提供的模型 ID"
-                    onChange={(event) => update({ model: event.target.value })}
-                  />
-                </label>
-                <ModelPicker
-                  value={settings.model}
-                  models={models}
-                  loading={modelsLoading}
-                  error={modelsError}
-                  onPick={(id) => update({ model: id })}
-                  onReload={() => loadModels()}
-                />
-                <label>
-                  API 金鑰
-                  <input
-                    type="password"
-                    aria-label="API 金鑰"
-                    autoComplete="new-password"
-                    value={key}
-                    placeholder={
-                      settings.hasApiKey ? '已儲存；留白保留原金鑰' : ''
-                    }
-                    onChange={(event) => {
-                      setKey(event.target.value);
+          {page === 'cards' ? (
+            <CardCacheSettings />
+          ) : (
+            <>
+              <p>
+                連接你的模型服務，協助整理與撰寫私人筆記。只在你按下產生時傳送指定內容。
+              </p>
+              {settings && (
+                <form
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    setBusy(true);
+                    setMessage('');
+                    try {
+                      setSettings(
+                        await aiRequest<Settings>('settings', {
+                          ...settings,
+                          apiKey: key,
+                          clearApiKey: clear,
+                        })
+                      );
+                      setKey('');
                       setClear(false);
-                      setChanged(true);
-                    }}
-                  />
-                  <small>{KEY_HINTS[draftProvider(settings.endpoint)]}</small>
-                </label>
-                {settings.hasApiKey && (
-                  <label className="notes-setting-toggle">
-                    <input
-                      type="checkbox"
-                      checked={clear}
-                      onChange={(event) => {
-                        setClear(event.target.checked);
-                        setChanged(true);
-                        if (event.target.checked) setKey('');
-                      }}
+                      setChanged(false);
+                      setMessage('設定已儲存');
+                    } catch (error) {
+                      setMessage(
+                        error instanceof Error ? error.message : String(error)
+                      );
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  <fieldset disabled={busy}>
+                    <label className="notes-setting-toggle">
+                      <input
+                        type="checkbox"
+                        checked={settings.enabled}
+                        onChange={(event) =>
+                          update({ enabled: event.target.checked })
+                        }
+                      />
+                      啟用 AI 助手
+                    </label>
+                    <label>
+                      Chat Completions API 網址
+                      <input
+                        type="url"
+                        aria-label="Chat Completions API 網址"
+                        required
+                        value={settings.endpoint}
+                        onChange={(event) =>
+                          update({ endpoint: event.target.value })
+                        }
+                      />
+                      <small>
+                        填入完整端點，例如
+                        https://api.openai.com/v1/chat/completions，或本機相容服務的
+                        /v1/chat/completions。
+                      </small>
+                    </label>
+                    <label>
+                      模型名稱
+                      <input
+                        required={settings.enabled}
+                        value={settings.model}
+                        placeholder="從下方清單選擇，或輸入服務提供的模型 ID"
+                        onChange={(event) =>
+                          update({ model: event.target.value })
+                        }
+                      />
+                    </label>
+                    <ModelPicker
+                      value={settings.model}
+                      models={models}
+                      loading={modelsLoading}
+                      error={modelsError}
+                      onPick={(id) => update({ model: id })}
+                      onReload={() => loadModels()}
                     />
-                    清除已儲存金鑰
-                  </label>
-                )}
-                <label>
-                  助手指令
-                  <textarea
-                    rows={4}
-                    value={settings.systemPrompt}
-                    onChange={(event) =>
-                      update({ systemPrompt: event.target.value })
-                    }
-                  />
-                </label>
-                <label className="notes-setting-toggle">
-                  <input
-                    type="checkbox"
-                    checked={settings.allowEdits === true}
-                    onChange={(event) =>
-                      update({ allowEdits: event.target.checked })
-                    }
-                  />
-                  允許 AI 對話直接修改筆記
-                </label>
-                <small className="notes-setting-hint">
-                  開啟後，AI 可在對話範圍內直接修改、新增筆記（MDX
-                  檔），不再先提出建議；每次修改都會留下版本，可在對話中還原。不會發布或上線。
-                </small>
-                {settings.allowEdits && (
-                  <label className="notes-setting-toggle">
-                    <input
-                      type="checkbox"
-                      checked={settings.commitEdits === true}
-                      onChange={(event) =>
-                        update({ commitEdits: event.target.checked })
-                      }
-                    />
-                    每次 AI 修改後自動提交到工作區 Git（ai: 標題）
-                  </label>
-                )}
-                <label>
-                  請求逾時（秒）
-                  <input
-                    type="number"
-                    min={5}
-                    max={180}
-                    required
-                    value={settings.timeoutSeconds}
-                    onChange={(event) =>
-                      update({ timeoutSeconds: Number(event.target.value) })
-                    }
-                  />
-                </label>
-                {!changed && (
-                  <p
-                    className="notes-ai-connection"
-                    data-tone={describeAiStatus(settings).tone}
-                  >
-                    連線狀態：
-                    <strong>{describeAiStatus(settings).label}</strong>{' '}
-                    {describeAiStatus(settings).detail}
-                  </p>
-                )}
-                <div className="notes-ai-actions">
-                  <button type="submit">{busy ? '處理中…' : '儲存設定'}</button>
-                  <button
-                    type="button"
-                    disabled={
-                      changed ||
-                      (settings.configuration ?? 'configured') !== 'configured'
-                    }
-                    onClick={async () => {
-                      setBusy(true);
-                      setMessage('測試連線中…');
-                      controller.current = new AbortController();
-                      try {
-                        await aiRequest(
-                          'ai/test',
-                          {},
-                          controller.current.signal
-                        );
-                        setMessage('連線成功，模型已回覆');
-                      } catch (error) {
-                        setMessage(
-                          error instanceof Error ? error.message : String(error)
-                        );
-                      } finally {
-                        // Reload the recorded result for this settings revision.
-                        await aiRequest<Settings>('settings')
-                          .then((latest) =>
-                            setSettings((current) =>
-                              current?.revision === latest.revision
-                                ? { ...current, check: latest.check }
-                                : current
-                            )
-                          )
-                          .catch(() => {});
-                        setBusy(false);
-                      }
-                    }}
-                  >
-                    測試已儲存的連線
-                  </button>
-                </div>
-              </fieldset>
-            </form>
+                    <label>
+                      API 金鑰
+                      <input
+                        type="password"
+                        aria-label="API 金鑰"
+                        autoComplete="new-password"
+                        value={key}
+                        placeholder={
+                          settings.hasApiKey ? '已儲存；留白保留原金鑰' : ''
+                        }
+                        onChange={(event) => {
+                          setKey(event.target.value);
+                          setClear(false);
+                          setChanged(true);
+                        }}
+                      />
+                      <small>
+                        {KEY_HINTS[draftProvider(settings.endpoint)]}
+                      </small>
+                    </label>
+                    {settings.hasApiKey && (
+                      <label className="notes-setting-toggle">
+                        <input
+                          type="checkbox"
+                          checked={clear}
+                          onChange={(event) => {
+                            setClear(event.target.checked);
+                            setChanged(true);
+                            if (event.target.checked) setKey('');
+                          }}
+                        />
+                        清除已儲存金鑰
+                      </label>
+                    )}
+                    <label>
+                      助手指令
+                      <textarea
+                        rows={4}
+                        value={settings.systemPrompt}
+                        onChange={(event) =>
+                          update({ systemPrompt: event.target.value })
+                        }
+                      />
+                    </label>
+                    <label className="notes-setting-toggle">
+                      <input
+                        type="checkbox"
+                        checked={settings.allowEdits === true}
+                        onChange={(event) =>
+                          update({ allowEdits: event.target.checked })
+                        }
+                      />
+                      允許 AI 對話直接修改筆記
+                    </label>
+                    <small className="notes-setting-hint">
+                      開啟後，AI 可在對話範圍內直接修改、新增筆記（MDX
+                      檔），不再先提出建議；每次修改都會留下版本，可在對話中還原。不會發布或上線。
+                    </small>
+                    {settings.allowEdits && (
+                      <label className="notes-setting-toggle">
+                        <input
+                          type="checkbox"
+                          checked={settings.commitEdits === true}
+                          onChange={(event) =>
+                            update({ commitEdits: event.target.checked })
+                          }
+                        />
+                        每次 AI 修改後自動提交到工作區 Git（ai: 標題）
+                      </label>
+                    )}
+                    <label>
+                      請求逾時（秒）
+                      <input
+                        type="number"
+                        min={5}
+                        max={180}
+                        required
+                        value={settings.timeoutSeconds}
+                        onChange={(event) =>
+                          update({ timeoutSeconds: Number(event.target.value) })
+                        }
+                      />
+                    </label>
+                    {!changed && (
+                      <p
+                        className="notes-ai-connection"
+                        data-tone={describeAiStatus(settings).tone}
+                      >
+                        連線狀態：
+                        <strong>{describeAiStatus(settings).label}</strong>{' '}
+                        {describeAiStatus(settings).detail}
+                      </p>
+                    )}
+                    <div className="notes-ai-actions">
+                      <button type="submit">
+                        {busy ? '處理中…' : '儲存設定'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={
+                          changed ||
+                          (settings.configuration ?? 'configured') !==
+                            'configured'
+                        }
+                        onClick={async () => {
+                          setBusy(true);
+                          setMessage('測試連線中…');
+                          controller.current = new AbortController();
+                          try {
+                            await aiRequest(
+                              'ai/test',
+                              {},
+                              controller.current.signal
+                            );
+                            setMessage('連線成功，模型已回覆');
+                          } catch (error) {
+                            setMessage(
+                              error instanceof Error
+                                ? error.message
+                                : String(error)
+                            );
+                          } finally {
+                            // Reload the recorded result for this settings revision.
+                            await aiRequest<Settings>('settings')
+                              .then((latest) =>
+                                setSettings((current) =>
+                                  current?.revision === latest.revision
+                                    ? { ...current, check: latest.check }
+                                    : current
+                                )
+                              )
+                              .catch(() => {});
+                            setBusy(false);
+                          }
+                        }}
+                      >
+                        測試已儲存的連線
+                      </button>
+                    </div>
+                  </fieldset>
+                </form>
+              )}
+              <p role="status">{message || (!settings ? '載入設定中…' : '')}</p>
+              <footer>
+                金鑰僅儲存在伺服器的私人 JSON 檔；設定與 AI 草稿不會加入公開
+                Blog。
+              </footer>
+            </>
           )}
-          <p role="status">{message || (!settings ? '載入設定中…' : '')}</p>
-          <footer>
-            金鑰僅儲存在伺服器的私人 JSON 檔；設定與 AI 草稿不會加入公開 Blog。
-          </footer>
         </section>
       </div>
     </dialog>

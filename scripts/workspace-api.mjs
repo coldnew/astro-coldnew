@@ -22,6 +22,7 @@ import {
 import { writeAttachment } from './attachment-write.mjs';
 import { createBlogDeployer } from './blog-deploy.mjs';
 import { createBookmarkService } from './bookmark-service.mjs';
+import { createCardCache } from './card-cache.mjs';
 import { createChatAgent, safeMdx } from './chat-agent.mjs';
 import { createNoteTools } from './chat-note-tools.mjs';
 import { createChatStore } from './chat-store.mjs';
@@ -287,6 +288,16 @@ export function createWorkspaceApi({
   const bookmarks = createBookmarkService({
     saveImage: (bytes) => saveHashedFile('_bookmarks', bytes, 'webp'),
   });
+  // Card files no note has used for the grace period are removed (daily).
+  const cardCache = createCardCache({
+    root: path.dirname(BLOG_DIR),
+    pagesDir: BLOG_DIR,
+    withSource,
+  });
+  const stopCardCache =
+    process.env.NOTES_CARD_CACHE_SWEEP === '0'
+      ? () => {}
+      : cardCache.schedule();
   const github = createGitHubService({
     saveAvatar: (bytes) => saveHashedFile('_github', bytes, 'webp'),
   });
@@ -381,6 +392,7 @@ export function createWorkspaceApi({
   const pageIndex = createPageIndex({ list: () => store.list() });
   const presence = createWorkspacePresence();
   const closeEvents = () => {
+    stopCardCache();
     presence.close();
     for (const stream of streams) stream.end();
     streams.clear();
@@ -967,7 +979,8 @@ export function createWorkspaceApi({
         const result = await withSource(() =>
           applyNotionImport(store, databases, zipBuffer, {
             targetDirectory: BLOG_DIR,
-            workspaceId: options.workspaceId || queryOptions.workspace || 'blog',
+            workspaceId:
+              options.workspaceId || queryOptions.workspace || 'blog',
             ...options,
             ...queryOptions,
           })
@@ -1502,6 +1515,22 @@ export function createWorkspaceApi({
       if (url.pathname === '/api/cms/github' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
         sendJson(res, 200, await github.preview(payload.url));
+        return;
+      }
+      if (url.pathname === '/api/cms/card-cache' && req.method === 'GET') {
+        sendJson(res, 200, await cardCache.report());
+        return;
+      }
+      if (url.pathname === '/api/cms/card-cache' && req.method === 'POST') {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, await cardCache.configure(payload));
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/card-cache/sweep' &&
+        req.method === 'POST'
+      ) {
+        sendJson(res, 200, await cardCache.sweep());
         return;
       }
       if (

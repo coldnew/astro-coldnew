@@ -23,3 +23,14 @@
 .cms-slash-list > button:has(.cms-slash-alias) { grid-template-columns: 38px minmax(0, 1fr) auto; }
 .cms-slash-alias { justify-self: end; align-self: center; padding: 1px 6px; border: 1px solid var(--cms-border, #e9e9e7); border-radius: 4px; color: var(--cms-text-muted, #787774); font: 11px/16px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
 .cms-slash-list > button.selected .cms-slash-alias { color: var(--cms-text, #37352f); }
+
+/* Settings: page switch in the side nav, and the 卡片快取 page. */
+.notes-settings-layout nav .notes-settings-tab { padding: 7px 10px; border: 0; border-radius: 5px; background: transparent; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.notes-settings-layout nav .notes-settings-tab[aria-current='page'] { background: var(--cms-c-ebebe8, #ebebe8); }
+.notes-settings-layout nav .notes-settings-tab:hover { background: var(--cms-c-ebebe8, #ebebe8); }
+.notes-card-cache { display: grid; gap: 14px; margin: 0; padding: 0; border: 0; }
+.notes-card-cache-summary { margin: 0; }
+.notes-card-cache-list ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; max-height: 220px; overflow: auto; }
+.notes-card-cache-list li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 8px; border: 1px solid var(--cms-border, #e9e9e7); border-radius: 6px; font-size: 12px; }
+.notes-card-cache-list li small { color: var(--cms-text-muted, #787774); white-space: nowrap; }
+@media (pointer: coarse) { .notes-settings-layout nav .notes-settings-tab { min-height: 40px; } }
