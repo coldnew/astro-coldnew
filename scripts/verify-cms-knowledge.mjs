@@ -563,9 +563,12 @@ try {
     );
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#note-page-settings').isVisible(), false);
+    // Phones get two rows (breadcrumb; every action with the save status
+    // between them), wider screens one.
     assert(
-      (await page.locator('.cms-topbar').boundingBox()).height <= 52,
-      `${width}px single top bar`
+      (await page.locator('.cms-topbar').boundingBox()).height <=
+        (width <= 600 ? 96 : 52),
+      `${width}px top bar rows`
     );
   }
   await page.setViewportSize({ width: 390, height: 500 });
@@ -615,8 +618,23 @@ try {
     .locator('[data-element-type="paragraph"]')
     .filter({ hasText: 'Original bold paragraph.' })
     .first();
-  await insertAt.click();
-  await page.keyboard.press('End');
+  // "/" opens the menu at the start of a line (right after "." it stays a
+  // plain slash): a click at the end of the line, Enter, then "/".
+  const lineEnd = await insertAt
+    .locator('[data-slate-string]')
+    .last()
+    .boundingBox();
+  await page.mouse.click(
+    lineEnd.x + lineEnd.width - 1,
+    lineEnd.y + lineEnd.height / 2
+  );
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => {
+    const node = window.getSelection()?.anchorNode;
+    const element = node?.nodeType === 1 ? node : node?.parentElement;
+    const block = element?.closest('[data-yoopta-block-id]');
+    return Boolean(block) && !block.textContent.replace(/\ufeff/g, '').trim();
+  });
   await page.keyboard.type('/');
   await page.locator('.cms-slash-menu').waitFor();
   const slashRows = page.locator('.cms-slash-list button');

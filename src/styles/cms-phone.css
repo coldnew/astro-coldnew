@@ -1,0 +1,59 @@
+/*
+ * Phones (≤ 600 px): two top-bar rows instead of three. Row 1 is the
+ * sidebar, breadcrumb, outline and search; row 2 holds every action, with
+ * the save status (尚未儲存 / 筆記已儲存) between them, filling the space
+ * left instead of taking a row of its own.
+ */
+@media (max-width: 600px) {
+  /* The actions and the page's own buttons share row 2. */
+  /* Starts from nothing but never narrower than its three buttons, so it
+     sits on row 2 beside the page's buttons and grows into the rest. */
+  .cms-topbar-actions { flex: 1 1 0; min-width: 132px; flex-wrap: nowrap; }
+  .cms-topbar .cms-page-actions { flex-shrink: 0; }
+  .cms-topbar-actions > .cms-toolbar-actions { order: 1; }
+  .cms-topbar-actions > .cms-save-status {
+    order: 2;
+    /* Its whole text (it says whether the note is saved): narrower
+       phones show the dot below instead. */
+    flex: 0 0 auto;
+    margin-inline-start: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 0 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: end;
+    font-size: 11px;
+  }
+  .cms-topbar-actions > .cms-page-presence {
+    order: 3;
+    /* Who else is viewing: whatever room is left (it gives way first). */
+    flex: 0 1000 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+/* Narrower phones: seven touch-size buttons leave no room for the text,
+   so the status is a colored dot (its text stays the tooltip and for
+   screen readers). */
+@media (max-width: 389px) {
+  .cms-topbar-actions > .cms-save-status {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    margin-inline: 4px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 0;
+    background: #2e9e5b;
+  }
+  .cms-topbar-actions > .cms-save-status:is([data-state='dirty'], [data-state='saving']) { background: #c9a227; }
+  .cms-topbar-actions > .cms-save-status:is([data-state='failed'], [data-state='conflict'], [data-state='invalid']) { background: #c4554d; }
+}
+@media (max-width: 359px) {
+  .cms-topbar :is(.cms-toolbar-actions, .cms-page-actions) button { min-width: 40px; }
+  .cms-topbar-actions { min-width: 120px; }
+}

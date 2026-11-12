@@ -7765,6 +7765,7 @@ export function CmsApp() {
               className="cms-save-status"
               role="status"
               data-state={saveState.phase}
+              title={saveState.text}
             >
               {saveState.text}
             </div>
