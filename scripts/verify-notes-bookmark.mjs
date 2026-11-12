@@ -135,6 +135,20 @@ try {
     const box = await leaf.boundingBox();
     await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
     await page.keyboard.press('Enter');
+    // The caret is on the new, empty line before anything is typed ("/"
+    // right after "Reading." would stay a plain slash). Chromium keeps the
+    // caret on the old last line after Enter, so the test clicks the new
+    // one, as a user would.
+    await page.locator('.yoopta-editor [data-yoopta-block-id]').last().click();
+    await page.waitForFunction(() => {
+      const node = window.getSelection()?.anchorNode;
+      const element = node?.nodeType === 1 ? node : node?.parentElement;
+      const block = element?.closest('[data-yoopta-block-id]');
+      return (
+        Boolean(block) &&
+        !block.textContent.replace(/[\u200b\ufeff]/g, '').trim()
+      );
+    });
     await delay(200);
     // Bookmarks are made from 連結 (/bookmark and /書籤 find it).
     await page.keyboard.type('/bookmark', { delay: 40 });

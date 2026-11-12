@@ -166,6 +166,24 @@ try {
     );
   };
 
+  // "/" inside a word or address stays a plain slash; after a space it
+  // opens the menu.
+  await caretAtEnd();
+  await page.keyboard.press('Enter');
+  await delay(250);
+  await page.keyboard.type('and/or https://x.com/a', { delay: 40 });
+  await delay(300);
+  assert.equal(await page.locator('.cms-slash-menu').count(), 0);
+  await page.keyboard.type(' /', { delay: 40 });
+  await page.locator('.cms-slash-menu').waitFor();
+  await page.keyboard.press('Escape');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ControlOrMeta+z');
+  await page.waitForFunction(
+    () =>
+      !document.querySelector('.yoopta-editor')?.textContent?.includes('and/or')
+  );
+  await delay(200);
+
   // A fresh browser has nothing under 最近使用 yet.
   await caretAtEnd();
   await page.keyboard.press('Enter');

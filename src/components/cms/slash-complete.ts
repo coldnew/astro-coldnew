@@ -292,3 +292,18 @@ export function slashFeature(id: string): 'leetcode' | 'finance' | null {
   const group = slashGroup(id);
   return group === '刷題' ? 'leetcode' : group === '理財' ? 'finance' : null;
 }
+
+/**
+ * Whether a typed "/" opens the menu, from the text before it in the
+ * block: at the start of a line, after a space, or after a Chinese
+ * character or full-width punctuation (Chinese has no spaces: 「這裡/」).
+ * Right after an English letter, digit or symbol it stays a plain slash,
+ * so and/or, 1/2, https:// and src/lib type as written.
+ */
+export function slashOpensAfter(before: string) {
+  const previous = [...before].pop();
+  if (!previous || /\s/u.test(previous)) return true;
+  return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}　-〿＀-￯]/u.test(
+    previous
+  );
+}

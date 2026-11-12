@@ -9,6 +9,7 @@ import {
   slashAliases,
   slashCompletion,
   slashFeature,
+  slashOpensAfter,
 } from './slash-complete';
 
 const items = [
@@ -233,4 +234,29 @@ test('刷題 and 理財 items belong to their feature packs', () => {
   expect(slashFeature('KnowledgeFinanceBudget')).toBe('finance');
   expect(slashFeature('Paragraph')).toBeNull();
   expect(slashFeature('LinkPicker')).toBeNull();
+});
+
+test('/ opens the menu at line start, after a space or Chinese, not inside words', () => {
+  for (const before of [
+    '',
+    '第一段 ',
+    'hello ',
+    '這裡',
+    '說明：',
+    '「好」',
+    ' ',
+    '日本語',
+  ])
+    expect(slashOpensAfter(before)).toBe(true);
+  for (const before of [
+    'and',
+    '1',
+    'https:',
+    'https:/',
+    'src',
+    'a.b',
+    'x)',
+    'é',
+  ])
+    expect(slashOpensAfter(before)).toBe(false);
 });

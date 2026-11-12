@@ -211,6 +211,7 @@ import {
   slashAliases,
   slashCompletion,
   slashFeature,
+  slashOpensAfter,
 } from './slash-complete';
 import type { SourceEditorHandle } from './source-editor';
 import { TasksView } from './TasksView';
@@ -6145,10 +6146,49 @@ export function CmsApp() {
       event.key === '/' &&
       !event.metaKey &&
       !event.ctrlKey &&
-      !event.altKey
+      !event.altKey &&
+      slashOpensAfter(textBeforeCaret())
     ) {
       openYooptaSlash(target);
     }
+  };
+
+  /**
+   * The block's text before the caret, for whether "/" opens the menu.
+   * Read from the editor's model, which already has the new line right
+   * after Enter; the page's own caret can lag a frame behind.
+   */
+  const textBeforeCaret = () => {
+    const order = editor.path.current;
+    const block =
+      typeof order === 'number'
+        ? Object.values(editor.getEditorValue()).find(
+            (item) => item.meta.order === order
+          )
+        : undefined;
+    const slate = block ? editor.blockEditorsMap[block.id] : undefined;
+    if (slate?.selection)
+      try {
+        return SlateEditor.string(slate, {
+          anchor: SlateEditor.start(slate, []),
+          focus: slate.selection.anchor,
+        });
+      } catch {
+        /* Fall back to the page's caret below. */
+      }
+    const selection = window.getSelection();
+    if (!selection?.rangeCount) return '';
+    const caret = selection.getRangeAt(0);
+    const node = caret.startContainer;
+    const element =
+      node.nodeType === 1 ? (node as Element) : node.parentElement;
+    const host = element?.closest('[data-yoopta-block-id]');
+    if (!host) return '';
+    const before = document.createRange();
+    before.setStart(host, 0);
+    before.setEnd(caret.startContainer, caret.startOffset);
+    // Slate's zero-width placeholders are not text.
+    return before.toString().replace(/[\u200b\ufeff]/g, '');
   };
 
   const onEditorChange = (value: YooptaContentValue) => {
