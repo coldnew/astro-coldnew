@@ -236,6 +236,31 @@ describe('createBlueprintService (integration)', () => {
     );
   });
 
+  it('a blueprint turns on its features; export keeps them', async () => {
+    const plan = service.plan({
+      blueprintId: 'leetcode',
+      workspaceName: 'LeetCode features',
+    });
+    expect(plan.features).toEqual(['leetcode']);
+    const { workspace } = await service.apply(plan);
+    expect(workspace.features).toEqual(['leetcode']);
+    // A feature turned on by hand is kept in the exported blueprint.
+    await registry.update(workspace.id, { features: ['leetcode', 'finance'] });
+    const exported = await service.exportWorkspace({
+      workspaceId: workspace.id,
+      name: 'Exported',
+    });
+    expect(exported.features).toEqual(['leetcode', 'finance']);
+    // Blank workspaces start with no feature packs.
+    const blank = await service.apply(
+      service.plan({ blueprintId: 'blank', workspaceName: 'Plain' })
+    );
+    expect(blank.workspace.features).toBeUndefined();
+    expect(() =>
+      validateBlueprint({ ...BLANK_BLUEPRINT, features: ['nope'] as never })
+    ).toThrow('known feature ids');
+  });
+
   it('exports workspace structure into a reusable blueprint without row data', async () => {
     // 1. Create a workspace from LeetCode blueprint
     const plan = service.plan({

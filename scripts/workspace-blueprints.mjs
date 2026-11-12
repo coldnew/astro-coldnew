@@ -4,6 +4,7 @@ import {
   planBlueprint,
   validateBlueprint,
 } from '../src/lib/workspace-blueprints.ts';
+import { workspaceFeatures } from '../src/lib/workspace-features.ts';
 import { ContentError } from './content-errors.mjs';
 
 export {
@@ -71,16 +72,22 @@ export function createBlueprintService({ store, workspaceRegistry }) {
     );
 
     if (existing) {
-      workspace = await workspaceRegistry.update(existing.id, {
+      workspace = await workspaceRegistry.update(existing.id, (current) => ({
         name: plan.workspaceName,
         home: plan.home,
         defaultTemplates: plan.defaultTemplates,
-      });
+        // A blueprint adds its features; it never turns one off.
+        features: workspaceFeatures([
+          ...(current.features ?? []),
+          ...(plan.features ?? []),
+        ]),
+      }));
     } else {
       workspace = await workspaceRegistry.create(plan.workspaceName, {
         id: plan.workspaceId,
         home: plan.home,
         defaultTemplates: plan.defaultTemplates,
+        features: workspaceFeatures(plan.features),
       });
     }
 
@@ -263,6 +270,9 @@ export function createBlueprintService({ store, workspaceRegistry }) {
       databases,
       templates,
       pages: blueprintPages,
+      ...(workspaceFeatures(workspace.features).length
+        ? { features: workspaceFeatures(workspace.features) }
+        : {}),
     };
 
     return validateBlueprint(exported);

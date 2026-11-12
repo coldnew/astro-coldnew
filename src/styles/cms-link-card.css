@@ -34,3 +34,9 @@
 .notes-card-cache-list li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 8px; border: 1px solid var(--cms-border, #e9e9e7); border-radius: 6px; font-size: 12px; }
 .notes-card-cache-list li small { color: var(--cms-text-muted, #787774); white-space: nowrap; }
 @media (pointer: coarse) { .notes-settings-layout nav .notes-settings-tab { min-height: 40px; } }
+
+/* / menu: a search that only matches a pack that is off here. */
+.cms-slash-hidden { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 4px 8px 6px; padding: 8px 10px; border: 1px dashed var(--cms-border, #e9e9e7); border-radius: 6px; color: var(--cms-text-muted, #787774); font-size: 12px; }
+.cms-slash-hidden button { padding: 3px 8px; border: 1px solid var(--cms-border, #e9e9e7); border-radius: 5px; background: var(--cms-bg, #fff); color: var(--cms-text, #37352f); font: inherit; cursor: pointer; }
+.notes-workspace-feature-hint { display: block; color: var(--cms-text-muted, #787774); font-size: 12px; }
+.cms-slash-list .cms-slash-hidden button { display: inline-flex; width: auto; min-height: 0; grid-template-columns: none; padding: 3px 10px; white-space: nowrap; }

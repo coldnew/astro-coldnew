@@ -8,6 +8,7 @@ import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { articleSummaryDetails } from '../src/lib/article-content.ts';
 import { localDay } from '../src/lib/local-day.mjs';
 import { summaryFreshness } from '../src/lib/page-notes.mjs';
+import { workspaceFeatures } from '../src/lib/workspace-features.ts';
 import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
 import { generatePageSummary } from './ai-summary.mjs';
@@ -916,6 +917,24 @@ export function createWorkspaceApi({
         const payload = JSON.parse(await getRequestBody(req));
         sendJson(res, 201, {
           workspace: await withSource(() => workspaces.create(payload.name)),
+        });
+        return;
+      }
+      // A workspace's own settings: which feature packs it offers.
+      if (
+        url.pathname === '/api/cms/workspaces/settings' &&
+        req.method === 'POST'
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        if (!Array.isArray(payload.features))
+          throw new ContentError('features must be a list');
+        const features = workspaceFeatures(payload.features);
+        if (features.length !== new Set(payload.features).size)
+          throw new ContentError('Unknown workspace feature');
+        sendJson(res, 200, {
+          workspace: await withSource(() =>
+            workspaces.update(String(payload.id), { features })
+          ),
         });
         return;
       }

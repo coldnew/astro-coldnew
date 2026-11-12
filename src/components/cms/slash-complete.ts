@@ -286,3 +286,9 @@ export function groupSlashItems<T extends { id: string }>(
     ...rest.map(({ item, group }) => ({ item, section: group })),
   ];
 }
+
+/** The feature pack a / item belongs to; core blocks have none. */
+export function slashFeature(id: string): 'leetcode' | 'finance' | null {
+  const group = slashGroup(id);
+  return group === '刷題' ? 'leetcode' : group === '理財' ? 'finance' : null;
+}

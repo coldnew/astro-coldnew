@@ -42,6 +42,7 @@ import type {
 } from '../../lib/trash-results';
 import { mergeEmptyTrashResults } from '../../lib/trash-results';
 import { reviewedTrashTarget } from '../../lib/trash-review';
+import { featureLabel, workspaceFeatures } from '../../lib/workspace-features';
 import { AiAssistant, aiTextToMdx } from './AiAssistant';
 import { AnnotationPanel } from './AnnotationPanel';
 import {
@@ -209,6 +210,7 @@ import {
   slashAlias,
   slashAliases,
   slashCompletion,
+  slashFeature,
 } from './slash-complete';
 import type { SourceEditorHandle } from './source-editor';
 import { TasksView } from './TasksView';
@@ -234,6 +236,7 @@ import { requestTrash } from './trash-client';
 import { useContextAnnotations } from './use-context-annotations';
 import { KnowledgeVideo } from './VideoBlock';
 import { WorkspaceContextMenu } from './WorkspaceContextMenu';
+import { WorkspaceSettings } from './WorkspaceSettings';
 import { KnowledgeXPost, KnowledgeXPostGrid } from './XPostBlock';
 import { writeXPostCard, type XPostSnapshot } from './x-post-model';
 import '@yoopta/themes-shadcn/variables.css';
@@ -352,7 +355,13 @@ type PostSummary = {
   previewUrl: string;
 };
 
-type Workspace = { id: string; name: string; publication: 'blog' | null };
+type Workspace = {
+  id: string;
+  name: string;
+  publication: 'blog' | null;
+  /** Feature packs this workspace offers (its own settings). */
+  features?: string[];
+};
 
 type PostDetail = {
   workspaceId: string;
@@ -795,8 +804,11 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
 const YOOPTA_SLASH_ALIASES = slashAliases(YOOPTA_SLASH_ITEMS);
 
 /** Best matches first (see rankSlashItems). */
-function slashItemsFor(query: string) {
-  return rankSlashItems(query, YOOPTA_SLASH_ITEMS);
+function slashItemsFor(
+  query: string,
+  items: readonly SlashCommandItem[] = YOOPTA_SLASH_ITEMS
+) {
+  return rankSlashItems(query, items);
 }
 
 const OK_SNIPPETS = [
@@ -1716,19 +1728,54 @@ export function CmsApp() {
       return {};
     }
   });
+  // Feature packs this workspace turned on; their commands appear here.
+  const workspaceFeatureIds = useMemo(
+    () =>
+      workspaceFeatures(
+        workspaces.find((item) => item.id === workspaceId)?.features
+      ),
+    [workspaces, workspaceId]
+  );
+  const [availableSlashItems, hiddenSlashItems] = useMemo(() => {
+    const on = (item: SlashCommandItem) => {
+      const feature = slashFeature(item.id);
+      return !feature || workspaceFeatureIds.includes(feature);
+    };
+    return [
+      YOOPTA_SLASH_ITEMS.filter(on),
+      YOOPTA_SLASH_ITEMS.filter((item) => !on(item)),
+    ];
+  }, [workspaceFeatureIds]);
+  // A search that only matches commands of packs that are off says so.
+  const hiddenSlashFeatures = useMemo(
+    () =>
+      yooptaSlash.search.trim()
+        ? [
+            ...new Set(
+              slashItemsFor(yooptaSlash.search, hiddenSlashItems)
+                .map((item) => slashFeature(item.id))
+                .filter(Boolean) as string[]
+            ),
+          ]
+        : [],
+    [hiddenSlashItems, yooptaSlash.search]
+  );
+  const [workspaceSettingsOpen, setWorkspaceSettingsOpen] = useState(false);
   // A bare / lists 最近使用, then sections; a query lists best matches.
   const yooptaSlashEntries = useMemo(
     () =>
       yooptaSlash.search.trim()
-        ? slashItemsFor(yooptaSlash.search).map((item) => ({
-            item,
-            section: '區塊',
-          }))
+        ? slashItemsFor(yooptaSlash.search, availableSlashItems).map(
+            (item) => ({
+              item,
+              section: '區塊',
+            })
+          )
         : groupSlashItems(
-            YOOPTA_SLASH_ITEMS,
-            recentSlashItems(slashHistory, YOOPTA_SLASH_ITEMS)
+            availableSlashItems,
+            recentSlashItems(slashHistory, availableSlashItems)
           ),
-    [slashHistory, yooptaSlash.search]
+    [slashHistory, yooptaSlash.search, availableSlashItems]
   );
   const filteredYooptaSlashItems = useMemo(
     () => yooptaSlashEntries.map((entry) => entry.item),
@@ -6026,7 +6073,7 @@ export function CmsApp() {
         const item =
           live === yooptaSlash.search
             ? filteredYooptaSlashItems[yooptaSlash.selected]
-            : slashItemsFor(live)[0];
+            : slashItemsFor(live, availableSlashItems)[0];
         if (item) {
           event.preventDefault();
           // Lists would otherwise also start a new item on this Enter.
@@ -6052,7 +6099,7 @@ export function CmsApp() {
           live,
           live === yooptaSlash.search
             ? filteredYooptaSlashItems
-            : slashItemsFor(live),
+            : slashItemsFor(live, availableSlashItems),
           live === yooptaSlash.search ? yooptaSlash.selected : 0
         );
         if (!completion) return;
@@ -6063,7 +6110,7 @@ export function CmsApp() {
         const search = completion.text;
         const selected = Math.max(
           0,
-          slashItemsFor(search).findIndex(
+          slashItemsFor(search, availableSlashItems).findIndex(
             (item) => item.id === completion.item.id
           )
         );
@@ -6847,12 +6894,21 @@ export function CmsApp() {
             <div role="menu" aria-label="工作區選項">
               {(
                 [
-                  [FolderPlus, '建立工作區…', () => setNewWorkspaceOpen(true)],
                   [
-                    Download,
-                    '匯入 LeetCode 題目…',
-                    () => setLeetCodeImportOpen(true),
+                    Settings,
+                    '工作區設定…',
+                    () => setWorkspaceSettingsOpen(true),
                   ],
+                  [FolderPlus, '建立工作區…', () => setNewWorkspaceOpen(true)],
+                  ...(workspaceFeatureIds.includes('leetcode')
+                    ? ([
+                        [
+                          Download,
+                          '匯入 LeetCode 題目…',
+                          () => setLeetCodeImportOpen(true),
+                        ],
+                      ] as const)
+                    : []),
                   [
                     FileArchive,
                     '匯入 Notion 匯出 Zip…',
@@ -7706,6 +7762,22 @@ export function CmsApp() {
             }}
           />
         )}
+        {workspaceSettingsOpen &&
+          workspaces.some((item) => item.id === workspaceId) && (
+            <WorkspaceSettings
+              workspace={
+                workspaces.find((item) => item.id === workspaceId) as Workspace
+              }
+              onSaved={(updated) =>
+                setWorkspaces((current) =>
+                  current.map((item) =>
+                    item.id === updated.id ? { ...item, ...updated } : item
+                  )
+                )
+              }
+              onClose={() => setWorkspaceSettingsOpen(false)}
+            />
+          )}
         <NewWorkspaceDialog
           isOpen={newWorkspaceOpen}
           existingNames={workspaces.map((w) => w.name)}
@@ -9916,6 +9988,22 @@ export function CmsApp() {
                       {filteredYooptaSlashItems.length === 0 && (
                         <div className="cms-slash-empty">找不到符合的區塊</div>
                       )}
+                      {hiddenSlashFeatures.map((feature) => (
+                        <div key={feature} className="cms-slash-hidden">
+                          <span>
+                            「{featureLabel(feature)}」功能未在此工作區開啟
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              closeYooptaSlash();
+                              setWorkspaceSettingsOpen(true);
+                            }}
+                          >
+                            工作區設定…
+                          </button>
+                        </div>
+                      ))}
                     </div>
                     <div className="cms-slash-footer">
                       <span>↑↓ 選擇</span>

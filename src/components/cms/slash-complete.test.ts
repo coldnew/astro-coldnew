@@ -8,6 +8,7 @@ import {
   slashAlias,
   slashAliases,
   slashCompletion,
+  slashFeature,
 } from './slash-complete';
 
 const items = [
@@ -223,4 +224,13 @@ test('the bare / menu: recent first, then sections in order', () => {
     '範本:TemplateValue:date',
     '其他:SomethingNew',
   ]);
+});
+
+test('刷題 and 理財 items belong to their feature packs', () => {
+  expect(slashFeature('LeetCode')).toBe('leetcode');
+  expect(slashFeature('KnowledgeTestCaseRunner')).toBe('leetcode');
+  expect(slashFeature('FinanceView')).toBe('finance');
+  expect(slashFeature('KnowledgeFinanceBudget')).toBe('finance');
+  expect(slashFeature('Paragraph')).toBeNull();
+  expect(slashFeature('LinkPicker')).toBeNull();
 });

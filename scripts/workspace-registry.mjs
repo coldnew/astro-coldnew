@@ -44,6 +44,7 @@ export function createWorkspaceRegistry(root) {
         ...(options.defaultTemplates
           ? { defaultTemplates: options.defaultTemplates }
           : {}),
+        ...(options.features?.length ? { features: options.features } : {}),
       };
       await atomicJson(file, {
         version: 1,

@@ -1,4 +1,5 @@
 import type { Property, View } from './database-model';
+import { type WorkspaceFeature, workspaceFeatures } from './workspace-features';
 
 function generateUuid(): string {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
@@ -64,6 +65,8 @@ export type WorkspaceBlueprint = {
   templates?: BlueprintTemplate[];
   pages?: BlueprintPage[];
   importers?: BlueprintImporter[];
+  /** Feature packs the new workspace starts with (its / commands). */
+  features?: WorkspaceFeature[];
 };
 
 export type PlannedItem = {
@@ -104,6 +107,7 @@ export type BlueprintPlan = {
   defaultTemplates: {
     database?: Record<string, string>;
   };
+  features: WorkspaceFeature[];
 };
 
 /**
@@ -130,6 +134,7 @@ export const LEETCODE_BLUEPRINT: WorkspaceBlueprint = {
   id: 'leetcode',
   version: 1,
   name: 'LeetCode 刷題與複習',
+  features: ['leetcode'],
   icon: '🎯',
   description:
     '專為演算法練習設計，包含題庫資料庫、狀態看板、解題範本與間隔複習。',
@@ -776,6 +781,13 @@ export function validateBlueprint(raw: unknown): WorkspaceBlueprint {
     throw new Error(`Home references undefined pageKey: "${bp.home.pageKey}"`);
   }
 
+  if (
+    bp.features !== undefined &&
+    (!Array.isArray(bp.features) ||
+      workspaceFeatures(bp.features).length !== bp.features.length)
+  )
+    throw new Error('Blueprint features must be known feature ids');
+
   for (const imp of bp.importers || []) {
     if (!dbKeys.has(imp.targetDatabaseKey)) {
       throw new Error(
@@ -954,5 +966,6 @@ export function planBlueprint(
         ? { database: defaultDatabaseTemplates }
         : {}),
     },
+    features: workspaceFeatures(blueprint.features),
   };
 }
