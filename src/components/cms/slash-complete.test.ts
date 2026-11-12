@@ -1,5 +1,11 @@
 import { expect, test } from 'vitest';
-import { rankSlashItems, slashCompletion } from './slash-complete';
+import {
+  rankSlashItems,
+  readSlashHistory,
+  recentSlashItems,
+  recordSlashUse,
+  slashCompletion,
+} from './slash-complete';
 
 const items = [
   { id: 'LinkPicker', title: '連結', keywords: ['link', 'url', 'github'] },
@@ -97,4 +103,54 @@ test('ranks name starts, then keyword starts, then contains, then description', 
   ).toEqual(['Code', 'Tabs']);
   expect(ids('')).toEqual(menu.map((item) => item.id));
   expect(ids('zzz')).toEqual([]);
+});
+
+test('recently used items: often and lately used first, a use halves in two weeks', () => {
+  const day = 24 * 60 * 60 * 1000;
+  const now = 100 * day;
+  const menu = [
+    'Paragraph',
+    'Heading',
+    'Code',
+    'Image',
+    'LinkPicker',
+    'Table',
+  ].map((id) => ({ id }));
+  let history = {};
+  for (let i = 0; i < 3; i++)
+    history = recordSlashUse(history, 'Code', now - 30 * day);
+  history = recordSlashUse(history, 'LinkPicker', now - day);
+  history = recordSlashUse(history, 'LinkPicker', now - day);
+  history = recordSlashUse(history, 'Image', now);
+  history = recordSlashUse(history, 'Removed', now);
+  const ids = recentSlashItems(history, menu, 5, now).map((item) => item.id);
+  // 3 uses a month ago (≈0.7 now) count less than 2 uses yesterday (≈1.9)
+  // or 1 use now (1); items no longer offered are left out.
+  expect(ids).toEqual(['LinkPicker', 'Image', 'Code']);
+  expect(
+    recentSlashItems(history, menu, 2, now).map((item) => item.id)
+  ).toEqual(['LinkPicker', 'Image']);
+  expect(recentSlashItems({}, menu)).toEqual([]);
+});
+
+test('the history keeps 30 items and survives bad storage', () => {
+  let history = {};
+  for (let i = 0; i < 40; i++)
+    history = recordSlashUse(history, `item-${i}`, i);
+  expect(Object.keys(history)).toHaveLength(30);
+  expect(readSlashHistory({ getItem: () => 'not json' })).toEqual({});
+  expect(readSlashHistory({ getItem: () => '[1,2]' })).toEqual({});
+  expect(
+    readSlashHistory({
+      getItem: () =>
+        JSON.stringify({ Code: { count: 2, last: 5 }, Bad: { count: 'x' } }),
+    })
+  ).toEqual({ Code: { count: 2, last: 5 } });
+  expect(
+    readSlashHistory({
+      getItem: () => {
+        throw new Error('blocked');
+      },
+    })
+  ).toEqual({});
 });

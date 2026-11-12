@@ -166,6 +166,23 @@ try {
     );
   };
 
+  // A fresh browser has nothing under 最近使用 yet.
+  await caretAtEnd();
+  await page.keyboard.press('Enter');
+  await delay(250);
+  await page.keyboard.type('/', { delay: 40 });
+  await page.locator('.cms-slash-menu').waitFor();
+  assert.equal(
+    await page
+      .locator('.cms-slash-group')
+      .filter({ hasText: '最近使用' })
+      .count(),
+    0
+  );
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+z');
+  await delay(200);
+
   // 1. /twitter: an X post becomes its card, translated.
   await openLink('twitter');
   assert(
@@ -276,6 +293,39 @@ try {
   );
   assert(done.markdown.startsWith('第一段。'), done.markdown);
   assert(!/utm_|fbclid|[?&]s=20/.test(done.markdown), done.markdown);
+
+  // The bare / menu now starts with 最近使用: 連結 (used three times),
+  // highlighted, then all blocks.
+  await caretAtEnd();
+  await page.keyboard.press('Enter');
+  await delay(250);
+  await page.keyboard.type('/', { delay: 40 });
+  const menu = page.locator('.cms-slash-menu');
+  await menu.locator('.cms-slash-group', { hasText: '最近使用' }).waitFor();
+  const groups = await menu.locator('.cms-slash-group').allInnerTexts();
+  assert.deepEqual(
+    groups.map((group) => group.trim()),
+    ['最近使用', '區塊']
+  );
+  const first = await menu.locator('button').first().innerText();
+  assert.match(first, /^連結/);
+  assert.match(await menu.locator('button.selected').innerText(), /^連結/);
+  // Typing filters as before; the recent group is only for a bare /.
+  await page.keyboard.type('im', { delay: 40 });
+  await menu.filter({ hasText: '圖片' }).waitFor();
+  await page.waitForFunction(
+    () =>
+      !document
+        .querySelector('.cms-slash-menu')
+        ?.textContent?.includes('最近使用')
+  );
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+z');
+  await delay(200);
+  const stored = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('notes-slash-recent') || '{}')
+  );
+  assert(stored.LinkPicker?.count >= 3, JSON.stringify(stored));
 
   // 5. After a reload the links are there and no empty 連結 block is left.
   assert.deepEqual(errors, []);

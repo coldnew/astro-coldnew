@@ -89,3 +89,64 @@ export function rankSlashItems<
     )
     .map((entry) => entry.item);
 }
+
+/** How often and when each / item was used, kept in this browser only. */
+export type SlashHistory = Record<string, { count: number; last: number }>;
+
+const HALF_LIFE_DAYS = 14;
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Adds one use of an item; the history keeps the 30 most relevant. */
+export function recordSlashUse(
+  history: SlashHistory,
+  id: string,
+  now = Date.now()
+): SlashHistory {
+  const next = {
+    ...history,
+    [id]: { count: (history[id]?.count ?? 0) + 1, last: now },
+  };
+  const kept = Object.entries(next)
+    .sort((a, b) => frecency(b[1], now) - frecency(a[1], now))
+    .slice(0, 30);
+  return Object.fromEntries(kept);
+}
+
+/** Uses count half as much every two weeks since the last one. */
+function frecency(use: { count: number; last: number }, now: number) {
+  return (
+    use.count * 0.5 ** (Math.max(0, now - use.last) / DAY / HALF_LIFE_DAYS)
+  );
+}
+
+/** The most used items lately, best first, among those still offered. */
+export function recentSlashItems<T extends { id: string }>(
+  history: SlashHistory,
+  items: readonly T[],
+  limit = 5,
+  now = Date.now()
+): T[] {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  return Object.entries(history)
+    .filter(([id, use]) => byId.has(id) && use.count > 0)
+    .sort((a, b) => frecency(b[1], now) - frecency(a[1], now))
+    .slice(0, limit)
+    .map(([id]) => byId.get(id) as T);
+}
+
+/** Reads the history, or an empty one when storage is unavailable. */
+export function readSlashHistory(
+  storage: Pick<Storage, 'getItem'> | undefined
+) {
+  try {
+    const value = JSON.parse(storage?.getItem('notes-slash-recent') ?? '{}');
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+    const history: SlashHistory = {};
+    for (const [id, use] of Object.entries(value as Record<string, any>))
+      if (Number.isFinite(use?.count) && Number.isFinite(use?.last))
+        history[id] = { count: Number(use.count), last: Number(use.last) };
+    return history;
+  } catch {
+    return {};
+  }
+}

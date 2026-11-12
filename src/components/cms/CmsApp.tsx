@@ -199,7 +199,14 @@ import { ShortcutHelp } from './ShortcutHelp';
 import { SidePeek } from './SidePeek';
 import { noteSaveState } from './save-state';
 import { captureColorSelection } from './selection-colors';
-import { rankSlashItems, slashCompletion } from './slash-complete';
+import {
+  rankSlashItems,
+  readSlashHistory,
+  recentSlashItems,
+  recordSlashUse,
+  type SlashHistory,
+  slashCompletion,
+} from './slash-complete';
 import type { SourceEditorHandle } from './source-editor';
 import { TasksView } from './TasksView';
 import { TemplateValue } from './TemplateValuePlugin';
@@ -1710,9 +1717,32 @@ export function CmsApp() {
         return getPostTime(b, 'updated') - getPostTime(a, 'updated');
       });
   }, [filter, posts, query, sort]);
+  // Items used most lately, at the top of the bare / menu (this browser).
+  const [slashHistory, setSlashHistory] = useState<SlashHistory>(() => {
+    try {
+      return readSlashHistory(window.localStorage);
+    } catch {
+      return {};
+    }
+  });
+  const recentYooptaSlashItems = useMemo(
+    () =>
+      yooptaSlash.search.trim()
+        ? []
+        : recentSlashItems(slashHistory, YOOPTA_SLASH_ITEMS),
+    [slashHistory, yooptaSlash.search]
+  );
   const filteredYooptaSlashItems = useMemo(
-    () => slashItemsFor(yooptaSlash.search),
-    [yooptaSlash.search]
+    () =>
+      recentYooptaSlashItems.length
+        ? [
+            ...recentYooptaSlashItems,
+            ...YOOPTA_SLASH_ITEMS.filter(
+              (item) => !recentYooptaSlashItems.includes(item)
+            ),
+          ]
+        : slashItemsFor(yooptaSlash.search),
+    [recentYooptaSlashItems, yooptaSlash.search]
   );
   // What Tab would add, shown in gray after the caret (/lin + "k").
   const slashGhost = yooptaSlash.open
@@ -4257,6 +4287,18 @@ export function CmsApp() {
 
   const applyYooptaSlashItem = useCallback(
     (item: SlashCommandItem) => {
+      setSlashHistory((history) => {
+        const next = recordSlashUse(history, item.id);
+        try {
+          window.localStorage.setItem(
+            'notes-slash-recent',
+            JSON.stringify(next)
+          );
+        } catch {
+          /* Private mode or blocked storage: this visit only. */
+        }
+        return next;
+      });
       if (item.id === 'SubPage') {
         startSubPageRef.current(slashBlockRef.current);
         return;
@@ -9837,9 +9879,22 @@ export function CmsApp() {
                         </span>,
                         document.body
                       )}
-                    <div className="cms-slash-group">區塊</div>
+                    {!recentYooptaSlashItems.length && (
+                      <div className="cms-slash-group">區塊</div>
+                    )}
                     <div className="cms-slash-list">
-                      {filteredYooptaSlashItems.map((item, index) => (
+                      {filteredYooptaSlashItems.map((item, index) => [
+                        recentYooptaSlashItems.length && index === 0 ? (
+                          <div key="recent" className="cms-slash-group">
+                            最近使用
+                          </div>
+                        ) : null,
+                        recentYooptaSlashItems.length &&
+                        index === recentYooptaSlashItems.length ? (
+                          <div key="all" className="cms-slash-group">
+                            區塊
+                          </div>
+                        ) : null,
                         <button
                           key={item.id}
                           type="button"
@@ -9859,8 +9914,8 @@ export function CmsApp() {
                             <strong>{item.title}</strong>
                             <small>{item.description}</small>
                           </span>
-                        </button>
-                      ))}
+                        </button>,
+                      ])}
                       {filteredYooptaSlashItems.length === 0 && (
                         <div className="cms-slash-empty">找不到符合的區塊</div>
                       )}
