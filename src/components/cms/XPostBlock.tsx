@@ -5,7 +5,7 @@ import {
   YooptaPlugin,
 } from '@yoopta/editor';
 import { ImageDown, Languages, MessageSquare } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { XPostCard } from '../XPostCard';
 import { XPostGrid } from '../XPostGrid';
 import type { XPostLayout } from '../x-post-layout';
@@ -14,9 +14,11 @@ import { xPostMediaUrls } from './page-context';
 import { aiRequest } from './ServerSettings';
 import { replaceGridCard } from './x-post-grid-model';
 import {
+  normalizeXPostUrl,
   setXPostLayout,
   setXPostMedia,
   setXPostTranslation,
+  writeXPostCard,
   type XPostSnapshot,
 } from './x-post-model';
 
@@ -173,9 +175,86 @@ function EditableCard({
           }
         />
       ) : (
-        <p>請從 AI 助手匯入 X／Twitter 貼文。</p>
+        <EmptyXPost onUpdate={onUpdate} />
       )}
     </>
+  );
+}
+/** A new card from `/X 貼文`: paste the post's address, as with GitHub. */
+function EmptyXPost({ onUpdate }: { onUpdate: (source: string) => void }) {
+  const editor = useYooptaEditor();
+  const [url, setUrl] = useState('');
+  const [translate, setTranslate] = useState(true);
+  const [state, setState] = useState({ busy: false, message: '' });
+  const field = useRef<HTMLInputElement>(null);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    if (editor.readOnly) return;
+    const timer = window.setTimeout(() => field.current?.focus(), 80);
+    return () => window.clearTimeout(timer);
+  }, [editor]);
+  const fetchPost = async () => {
+    try {
+      normalizeXPostUrl(url);
+    } catch (error) {
+      setState({ busy: false, message: (error as Error).message });
+      return;
+    }
+    const abort = new AbortController();
+    controller.current = abort;
+    setState({ busy: true, message: '擷取貼文中…' });
+    try {
+      const result = await aiRequest<{
+        post: XPostSnapshot;
+        translationError?: string;
+      }>('ai/twitter', { url, summarize: false, translate }, abort.signal);
+      if (abort.signal.aborted) return;
+      onUpdate(writeXPostCard(result.post));
+      if (result.translationError)
+        setState({ busy: false, message: result.translationError });
+    } catch (error) {
+      if (!abort.signal.aborted)
+        setState({
+          busy: false,
+          message: error instanceof Error ? error.message : String(error),
+        });
+    }
+  };
+  return (
+    <form
+      className="cms-x-post-empty"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void fetchPost();
+      }}
+    >
+      <fieldset disabled={state.busy || editor.readOnly}>
+        <input
+          ref={field}
+          type="url"
+          required
+          aria-label="X／Twitter 貼文網址"
+          placeholder="貼上 X／Twitter 貼文網址：https://x.com/user/status/…"
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+          onKeyDown={(event) => event.stopPropagation()}
+          onPaste={(event) => event.stopPropagation()}
+        />
+        <label>
+          <input
+            type="checkbox"
+            checked={translate}
+            onChange={(event) => setTranslate(event.target.checked)}
+          />
+          翻譯成繁體中文
+        </label>
+        <button type="submit">{state.busy ? '擷取中…' : '建立卡片'}</button>
+      </fieldset>
+      {state.message && (
+        <small role={state.busy ? 'status' : 'alert'}>{state.message}</small>
+      )}
+    </form>
   );
 }
 function XPostBlock({

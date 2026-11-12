@@ -733,6 +733,13 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
     icon: <GalleryHorizontal aria-hidden="true" size={18} />,
   },
   {
+    id: 'XPostCard',
+    title: 'X 貼文',
+    description: '貼上 X／Twitter 貼文網址，建立原文卡片（可翻譯）',
+    keywords: ['twitter', 'x', 'tweet', 'post', '推特', '推文', '貼文'],
+    icon: <MessageSquare aria-hidden="true" size={18} />,
+  },
+  {
     id: 'VideoEmbed',
     title: '嵌入影片',
     description: 'YouTube 影片',
@@ -4215,7 +4222,11 @@ export function CmsApp() {
         imageInputRef.current?.click();
         return;
       }
-      if (item.id === 'Image' || item.id === 'Code') {
+      if (
+        item.id === 'Image' ||
+        item.id === 'Code' ||
+        item.id === 'XPostCard'
+      ) {
         const block = slashBlockRef.current
           ? editor.getEditorValue()[slashBlockRef.current]
           : undefined;
@@ -4229,13 +4240,15 @@ export function CmsApp() {
             ? editor.y('image', {
                 props: { ...imageProps(), nodeType: 'void' },
               })
-            : editor.y('code', {
-                props: {
-                  nodeType: 'void',
-                  kind: 'code',
-                  source: '```text\n\n```',
-                },
-              });
+            : item.id === 'XPostCard'
+              ? editor.y('x-post', { props: { nodeType: 'void', source: '' } })
+              : editor.y('code', {
+                  props: {
+                    nodeType: 'void',
+                    kind: 'code',
+                    source: '```text\n\n```',
+                  },
+                });
         editor.batchOperations(() => {
           if (slate && slash >= 0) {
             const end = SlateEditor.end(slate, []);

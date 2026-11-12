@@ -47,3 +47,11 @@
 .x-post-card-translation-note label:hover { text-decoration: underline; }
 .x-post-card-original-toggle:focus-visible ~ .x-post-card-translation-note label { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }
 @media (pointer: coarse) { .x-post-card-translation-note label { display: inline-flex; align-items: center; min-height: 32px; } }
+/* A new X post card from the slash menu: paste the post's address. */
+.cms-x-post-empty { margin: 4px 0; padding: 10px 12px; border: 1px dashed var(--cms-border, #e5e5e2); border-radius: 7px; }
+.cms-x-post-empty fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; }
+.cms-x-post-empty input[type="url"] { flex: 1 1 260px; min-width: 0; box-sizing: border-box; min-height: 36px; padding: 6px 8px; border: 1px solid var(--cms-border, #e5e5e2); border-radius: 6px; background: var(--cms-bg, #fff); color: var(--cms-text, #37352f); font: inherit; }
+.cms-x-post-empty label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.cms-x-post-empty button { min-height: 36px; padding: 6px 12px; border: 1px solid var(--cms-border, #e5e5e2); border-radius: 6px; background: var(--cms-bg, #fff); color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.cms-x-post-empty small { display: block; margin-top: 6px; color: var(--cms-muted, #787774); }
+@media (pointer: coarse) { .cms-x-post-empty :is(input[type="url"], button) { min-height: 40px; font-size: 16px; } }
