@@ -34,6 +34,7 @@
     "verify:carousel": "node scripts/verify-notes-carousel.mjs",
     "verify:tail-click": "node scripts/verify-notes-tail-click.mjs",
     "verify:link": "npm run notes:build && node scripts/verify-notes-link.mjs",
+    "verify:link-card": "npm run notes:build && node scripts/verify-notes-link-card.mjs",
     "verify:ipad": "node scripts/verify-notes-ipad.mjs",
     "verify:notes-leetcode": "npm run notes:build && node scripts/verify-notes-leetcode.mjs && TEST_BROWSER=firefox node scripts/verify-notes-leetcode.mjs",
     "verify:notes-notion": "npm run notes:build && node scripts/verify-notes-notion.mjs && TEST_BROWSER=firefox node scripts/verify-notes-notion.mjs",

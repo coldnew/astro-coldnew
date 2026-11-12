@@ -1,4 +1,20 @@
-import type { PluginElementRenderProps } from '@yoopta/editor';
+import { type PluginElementRenderProps, useYooptaEditor } from '@yoopta/editor';
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  PanelRight,
+  Pencil,
+  Unlink,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Editor, Transforms } from 'slate';
+import { ReactEditor } from 'slate-react';
+import { cleanUrl } from '../../lib/clean-url';
+import { copyText } from './browser-utils';
+import { menuStyle, placeMenu } from './menu-placement';
+import { normalizeLinkTarget, removeLink } from './text-format';
 
 /**
  * `detail: { id, fragment, peek }`: open a `page:` link (or a `#heading` on
@@ -6,12 +22,47 @@ import type { PluginElementRenderProps } from '@yoopta/editor';
  */
 export const PAGE_LINK_EVENT = 'cms:page-link';
 
-/** Keep linked text selectable in Slate; a plain click edits the note. */
+const HOVER_OPEN_MS = 350;
+const HOVER_CLOSE_MS = 250;
+const CARD_SIZE = { width: 320, height: 84 };
+
+function openPageLink(url: string, peek: boolean) {
+  const [id, fragment = ''] = url.replace(/^page:/, '').split(/#(.*)/s);
+  window.dispatchEvent(
+    new CustomEvent(PAGE_LINK_EVENT, {
+      detail: { id, fragment, peek: peek && Boolean(id) },
+    })
+  );
+}
+
+/** What the card shows for the address: a readable host and path. */
+function shownAddress(url: string) {
+  if (url.startsWith('page:')) return '筆記頁面';
+  if (url.startsWith('#'))
+    return `本頁標題 ${decodeURIComponent(url.slice(1))}`;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'mailto:' || parsed.protocol === 'tel:')
+      return decodeURIComponent(parsed.pathname);
+    return decodeURI(
+      `${parsed.host}${parsed.pathname === '/' ? '' : parsed.pathname}${parsed.search}${parsed.hash}`
+    );
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * Keep linked text selectable in Slate; a plain click edits the note.
+ * Hovering (or tapping, on touch screens) shows a small card, as in
+ * Notion: open in a new tab, copy, edit the address, or remove the link.
+ */
 export function EditableLink({
   attributes,
   children,
   element,
 }: PluginElementRenderProps) {
+  const editor = useYooptaEditor();
   const url = typeof element.props?.url === 'string' ? element.props.url : '';
   let safe = false;
   try {
@@ -23,39 +74,263 @@ export function EditableLink({
   } catch {
     /* Invalid URLs remain editable text. */
   }
+  const anchor = useRef<HTMLAnchorElement | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const [card, setCard] = useState<ReturnType<typeof placeMenu> | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const place = () => {
+    const box = anchor.current?.getBoundingClientRect();
+    if (box) setCard(placeMenu(box, CARD_SIZE));
+  };
+  const show = (delay: number) => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(place, delay);
+  };
+  const hide = () => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      setCard(null);
+      setEditing(null);
+      setCopied(false);
+      setError('');
+    }, HOVER_CLOSE_MS);
+  };
+  const close = () => {
+    window.clearTimeout(timer.current);
+    setCard(null);
+    setEditing(null);
+    setError('');
+  };
+  // The card follows the link when the page scrolls, and Escape closes it.
+  useEffect(() => {
+    if (!card) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', place, true);
+    };
+  });
+
+  /** The Slate editor and path of this link, for edits from the card. */
+  const target = () => {
+    const blockId = anchor.current
+      ?.closest('[data-yoopta-block-id]')
+      ?.getAttribute('data-yoopta-block-id');
+    const slate = blockId ? editor.blockEditorsMap[blockId] : undefined;
+    if (!slate) return null;
+    try {
+      return {
+        slate,
+        path: ReactEditor.findPath(slate as ReactEditor, element),
+      };
+    } catch {
+      return null;
+    }
+  };
+  const save = () => {
+    const next = normalizeLinkTarget(editing ?? '');
+    if (!next) {
+      setError('請輸入有效的網址');
+      return;
+    }
+    const found = target();
+    if (!found) return;
+    Transforms.setNodes(
+      found.slate,
+      { props: { ...element.props, url: cleanUrl(next) } } as never,
+      { at: found.path }
+    );
+    close();
+  };
+  const unlink = () => {
+    const found = target();
+    if (!found) return;
+    removeLink(found.slate, Editor.range(found.slate, found.path));
+    close();
+  };
+
+  const page = url.startsWith('page:') || url.startsWith('#');
+  const keep = (event: { preventDefault: () => void }) =>
+    // Buttons in the card never take the caret out of the note.
+    event.preventDefault();
+  const popup =
+    card && safe
+      ? createPortal(
+          <div
+            className="cms-link-card"
+            role="dialog"
+            aria-label="連結"
+            style={{ ...menuStyle(card), maxHeight: undefined }}
+            onMouseEnter={() => window.clearTimeout(timer.current)}
+            onMouseLeave={() => (editing === null ? hide() : undefined)}
+          >
+            {editing === null ? (
+              <>
+                <span className="cms-link-card-address" title={url}>
+                  {shownAddress(url)}
+                </span>
+                <div className="cms-link-card-actions">
+                  {page ? (
+                    <>
+                      <button
+                        type="button"
+                        onMouseDown={keep}
+                        onClick={() => {
+                          close();
+                          openPageLink(url, false);
+                        }}
+                      >
+                        <ExternalLink size={14} aria-hidden="true" /> 開啟頁面
+                      </button>
+                      {url.startsWith('page:') && (
+                        <button
+                          type="button"
+                          onMouseDown={keep}
+                          onClick={() => {
+                            close();
+                            openPageLink(url, true);
+                          }}
+                        >
+                          <PanelRight size={14} aria-hidden="true" /> 側邊預覽
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <a
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={close}
+                    >
+                      <ExternalLink size={14} aria-hidden="true" /> 開啟
+                    </a>
+                  )}
+                  {!page && (
+                    <button
+                      type="button"
+                      aria-label="複製連結"
+                      title="複製連結"
+                      onMouseDown={keep}
+                      onClick={() =>
+                        void copyText(url).then(() => setCopied(true))
+                      }
+                    >
+                      {copied ? (
+                        <Check size={14} aria-hidden="true" />
+                      ) : (
+                        <Copy size={14} aria-hidden="true" />
+                      )}
+                    </button>
+                  )}
+                  {!editor.readOnly && (
+                    <>
+                      <button
+                        type="button"
+                        aria-label="編輯連結"
+                        title="編輯連結"
+                        onMouseDown={keep}
+                        onClick={() => setEditing(url)}
+                      >
+                        <Pencil size={14} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="移除連結"
+                        title="移除連結"
+                        onMouseDown={keep}
+                        onClick={unlink}
+                      >
+                        <Unlink size={14} aria-hidden="true" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </>
+            ) : (
+              <form
+                className="cms-link-card-edit"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  save();
+                }}
+              >
+                <input
+                  // biome-ignore lint/a11y/noAutofocus: the field is what was asked for
+                  autoFocus
+                  type="text"
+                  inputMode="url"
+                  aria-label="連結網址"
+                  value={editing}
+                  onChange={(event) => {
+                    setEditing(event.target.value);
+                    setError('');
+                  }}
+                  onKeyDown={(event) => {
+                    event.stopPropagation();
+                    if (event.key === 'Escape') close();
+                  }}
+                />
+                <button type="submit">儲存</button>
+                {error && <small role="alert">{error}</small>}
+              </form>
+            )}
+          </div>,
+          document.body
+        )
+      : null;
+
   return (
-    <a
-      {...attributes}
-      data-element-type="link"
-      href={safe ? url : undefined}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={
-        url.startsWith('page:')
-          ? '⌘／Ctrl 點擊開啟頁面，⌥／Alt 點擊在側邊預覽'
-          : url.startsWith('#')
-            ? '⌘／Ctrl 點擊捲動到這個標題'
-            : url
-      }
-      onClick={(event) => {
-        // page: links open inside the app; ⌥-click peeks at the side.
-        if (
-          (url.startsWith('page:') || url.startsWith('#')) &&
-          (event.metaKey || event.ctrlKey || event.altKey)
-        ) {
-          event.preventDefault();
-          const [id, fragment = ''] = url.replace(/^page:/, '').split(/#(.*)/s);
-          window.dispatchEvent(
-            new CustomEvent(PAGE_LINK_EVENT, {
-              detail: { id, fragment, peek: event.altKey && Boolean(id) },
-            })
-          );
-          return;
+    <>
+      <a
+        {...attributes}
+        ref={(node) => {
+          anchor.current = node;
+          const ref = (attributes as { ref?: unknown }).ref;
+          if (typeof ref === 'function') ref(node);
+          else if (ref && typeof ref === 'object')
+            (ref as { current: unknown }).current = node;
+        }}
+        data-element-type="link"
+        href={safe ? url : undefined}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={
+          url.startsWith('page:')
+            ? '⌘／Ctrl 點擊開啟頁面，⌥／Alt 點擊在側邊預覽'
+            : url.startsWith('#')
+              ? '⌘／Ctrl 點擊捲動到這個標題'
+              : undefined
         }
-        if (!event.metaKey && !event.ctrlKey) event.preventDefault();
-      }}
-    >
-      {children}
-    </a>
+        onMouseEnter={() => show(HOVER_OPEN_MS)}
+        onMouseLeave={() => (editing === null ? hide() : undefined)}
+        onClick={(event) => {
+          // page: links open inside the app; ⌥-click peeks at the side.
+          if (
+            (url.startsWith('page:') || url.startsWith('#')) &&
+            (event.metaKey || event.ctrlKey || event.altKey)
+          ) {
+            event.preventDefault();
+            openPageLink(url, event.altKey);
+            return;
+          }
+          if (!event.metaKey && !event.ctrlKey) {
+            event.preventDefault();
+            // A tap on a touch screen has no hover: show the card now.
+            show(0);
+          }
+        }}
+      >
+        {children}
+      </a>
+      {popup}
+    </>
   );
 }
