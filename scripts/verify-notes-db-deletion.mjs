@@ -62,7 +62,7 @@ try {
     for (let i = 0; ; i++) {
       try {
         if (
-          stdout.includes(`Notes server: ${origin} (workspace: ${pages})`) &&
+          stdout.includes(`Notes server: ${origin} (workspace: ${pages}`) &&
           (await fetch(`${origin}/api/workspace/pages`)).ok
         )
           break;

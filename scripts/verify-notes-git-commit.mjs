@@ -16,6 +16,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { chromium, firefox } from 'playwright';
 
+/** Who is viewing a page: in memory only, never a write to notes. */
+const isPresence = (request) =>
+  new URL(request.url()).pathname === '/api/workspace/presence';
+
 const execute = promisify(execFile);
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-git-commit-browser-'))
@@ -65,7 +69,7 @@ try {
     for (let i = 0; ; i++) {
       try {
         if (
-          output.includes(`Notes server: ${origin} (workspace: ${pages})`) &&
+          output.includes(`Notes server: ${origin} (workspace: ${pages}`) &&
           (await fetch(`${origin}/api/workspace/pages`)).ok
         )
           break;
@@ -131,7 +135,7 @@ try {
       writes = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('request', (request) => {
-      if (request.method() !== 'GET')
+      if (request.method() !== 'GET' && !isPresence(request))
         writes.push(new URL(request.url()).pathname);
     });
     await page.goto(

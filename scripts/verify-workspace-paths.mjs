@@ -55,7 +55,7 @@ try {
   for (let i = 0; ; i++) {
     try {
       if (
-        startup.includes(`Notes server: ${origin} (workspace: ${pages})`) &&
+        startup.includes(`Notes server: ${origin} (workspace: ${pages}`) &&
         server.exitCode === null &&
         (await fetch(`${origin}/api/workspace/pages`)).ok
       )

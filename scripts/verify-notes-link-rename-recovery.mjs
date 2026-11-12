@@ -15,6 +15,10 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
 
+/** Who is viewing a page: in memory only, never a write to notes. */
+const isPresence = (request) =>
+  new URL(request.url()).pathname === '/api/workspace/presence';
+
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-link-rename-'))
 );
@@ -62,7 +66,7 @@ try {
     for (let i = 0; ; i++) {
       try {
         if (
-          stdout.includes(`Notes server: ${origin} (workspace: ${pages})`) &&
+          stdout.includes(`Notes server: ${origin} (workspace: ${pages}`) &&
           (await fetch(`${origin}/api/workspace/pages`)).ok
         )
           return;
@@ -122,7 +126,8 @@ try {
       writes = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('request', (request) => {
-      if (request.method() === 'POST') writes.push(request.url());
+      if (request.method() === 'POST' && !isPresence(request))
+        writes.push(request.url());
     });
     page.on('dialog', (dialog) => void dialog.accept());
     const url = `${origin}/app?workspace=personal&path=${encodeURIComponent(main.path)}`;

@@ -14,6 +14,10 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
 
+/** Who is viewing a page: in memory only, never a write to notes. */
+const isPresence = (request) =>
+  new URL(request.url()).pathname === '/api/workspace/presence';
+
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-conflicts-'))
 );
@@ -162,7 +166,7 @@ try {
       .waitFor({ state: 'detached' });
     let writes = 0;
     page.on('request', (request) => {
-      if (request.method() === 'POST') writes++;
+      if (request.method() === 'POST' && !isPresence(request)) writes++;
     });
     await page.getByRole('button', { name: '比較版本', exact: true }).click();
     const review = page.getByRole('region', { name: '版本比較', exact: true });
