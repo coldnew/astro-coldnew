@@ -97,18 +97,35 @@ try {
   await first.waitFor();
   const menu = page.locator('.cms-slash-menu');
   const open = async (query) => {
-    await delay(300);
-    const box = await page
-      .locator('[data-slate-string]')
-      .filter({ hasText: '第一段。' })
-      .first()
-      .boundingBox();
-    await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
-    await page.keyboard.press('Enter');
-    await delay(250);
-    await page.keyboard.type(`/${query}`, { delay: 40 });
-    await menu.waitFor();
-    await delay(400);
+    for (let attempt = 0; ; attempt++) {
+      await delay(300);
+      const box = await page
+        .locator('[data-slate-string]')
+        .filter({ hasText: '第一段。' })
+        .first()
+        .boundingBox();
+      await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
+      // The caret is in the paragraph before anything is typed.
+      await page.waitForFunction(() => {
+        const node = window.getSelection()?.anchorNode;
+        const element = node?.nodeType === 1 ? node : node?.parentElement;
+        return Boolean(element?.closest('[data-yoopta-block-id]'));
+      });
+      await page.keyboard.press('Enter');
+      await delay(250);
+      await page.keyboard.type(`/${query}`, { delay: 40 });
+      try {
+        await menu.waitFor({ timeout: 4000 });
+        await delay(400);
+        return;
+      } catch (error) {
+        if (attempt >= 2) throw error;
+        // The keys went elsewhere: undo them and try again.
+        await page.keyboard.press('Escape');
+        for (let i = 0; i < query.length + 2; i++)
+          await page.keyboard.press('ControlOrMeta+z');
+      }
+    }
   };
   const close = async () => {
     await page.keyboard.press('Escape');
