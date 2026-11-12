@@ -195,6 +195,26 @@ try {
   await delay(250);
   await page.keyboard.type('/lin', { delay: 40 });
   await page.locator('.cms-slash-menu').filter({ hasText: '連結' }).waitFor();
+  // Before Tab, what it would add shows in gray after the caret and in
+  // the menu; nothing is typed yet.
+  const ghost = page.locator('.cms-slash-inline-ghost');
+  await ghost.waitFor();
+  assert.equal(await ghost.innerText(), 'k');
+  assert.equal(await page.locator('.cms-slash-ghost').innerText(), 'k');
+  const caret = await page.evaluate(() => {
+    const rect = window.getSelection().getRangeAt(0).getClientRects()[0];
+    return { right: rect.right, top: rect.top };
+  });
+  const ghostBox = await ghost.boundingBox();
+  assert(
+    Math.abs(ghostBox.x - caret.right) <= 2,
+    JSON.stringify({ ghostBox, caret })
+  );
+  assert(
+    Math.abs(ghostBox.y - caret.top) <= 4,
+    JSON.stringify({ ghostBox, caret })
+  );
+  assert(!(await page.locator('.yoopta-editor').innerText()).includes('/link'));
   await page.keyboard.press('Tab');
   await page.waitForFunction(() =>
     document.querySelector('.yoopta-editor')?.textContent?.includes('/link')
@@ -204,6 +224,7 @@ try {
     await page.locator('.cms-slash-menu button.selected').innerText(),
     /^連結/
   );
+  await ghost.waitFor({ state: 'detached' });
   // Tab again changes nothing: /link already names 連結.
   await page.keyboard.press('Tab');
   await delay(150);
@@ -257,13 +278,18 @@ try {
   assert(!/utm_|fbclid|[?&]s=20/.test(done.markdown), done.markdown);
 
   // 5. After a reload the links are there and no empty 連結 block is left.
+  assert.deepEqual(errors, []);
   await page.reload();
   await page
     .locator('a[href="https://x.com/pablo/status/777"]')
     .first()
     .waitFor();
   assert.equal(await page.locator('.cms-link-picker').count(), 0);
-  assert.deepEqual(errors, []);
+  // WebKit reports requests the reload itself cancelled; nothing else.
+  assert.deepEqual(
+    errors.filter((error) => !/due to access control checks/.test(error)),
+    []
+  );
   console.log(
     '連結 (/twitter, /github, /bookmark): an address becomes a link or its card (X post translated, bookmark), tracking removed; cards turn back into links; nothing unsaved is left after a reload.'
   );

@@ -300,6 +300,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -1720,6 +1721,79 @@ export function CmsApp() {
     () => slashItemsFor(yooptaSlash.search),
     [yooptaSlash.search]
   );
+  // What Tab would add, shown in gray after the caret (/lin + "k").
+  const slashGhost = yooptaSlash.open
+    ? slashCompletion(
+        yooptaSlash.search,
+        filteredYooptaSlashItems,
+        yooptaSlash.selected
+      )?.text.slice(yooptaSlash.search.trim().length) || ''
+    : '';
+  const [ghostPlace, setGhostPlace] = useState<{
+    left: number;
+    top: number;
+    height: number;
+    font: {
+      fontFamily: string;
+      fontSize: string;
+      fontWeight: string;
+      fontStyle: string;
+      letterSpacing: string;
+    };
+    color: string;
+  } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: placed again whenever the query or highlight changes
+  useLayoutEffect(() => {
+    if (!slashGhost) {
+      setGhostPlace(null);
+      return;
+    }
+    const place = () => {
+      const selection = window.getSelection();
+      const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+      const node = range?.startContainer;
+      const element = node?.nodeType === 1 ? node : node?.parentElement;
+      // Only right after the typed query, never while an IME composes.
+      if (
+        !range?.collapsed ||
+        !(element instanceof Element) ||
+        !element.closest('.yoopta-editor') ||
+        !(range.startContainer.textContent ?? '')
+          .slice(0, range.startOffset)
+          .endsWith(yooptaSlash.search)
+      ) {
+        setGhostPlace(null);
+        return;
+      }
+      const rect = range.getClientRects()[0] ?? range.getBoundingClientRect();
+      if (!rect || (!rect.height && !rect.top)) {
+        setGhostPlace(null);
+        return;
+      }
+      const style = getComputedStyle(element);
+      setGhostPlace({
+        left: rect.right,
+        top: rect.top,
+        height: rect.height,
+        // Safari leaves the font shorthand empty; copy its parts.
+        font: {
+          fontFamily: style.fontFamily,
+          fontSize: style.fontSize,
+          fontWeight: style.fontWeight,
+          fontStyle: style.fontStyle,
+          letterSpacing: style.letterSpacing,
+        },
+        color: style.color,
+      });
+    };
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [slashGhost, yooptaSlash.search, yooptaSlash.selected]);
 
   const loadPosts = useCallback(async () => {
     const request = ++catalogRequestRef.current;
@@ -9742,7 +9816,34 @@ export function CmsApp() {
                   >
                     <div className="cms-slash-search">
                       /{yooptaSlash.search}
+                      {slashGhost && (
+                        <span className="cms-slash-ghost" aria-hidden="true">
+                          {slashGhost}
+                        </span>
+                      )}
+                      {slashGhost && (
+                        <kbd className="cms-slash-tab-hint">Tab</kbd>
+                      )}
                     </div>
+                    {slashGhost &&
+                      ghostPlace &&
+                      createPortal(
+                        <span
+                          className="cms-slash-inline-ghost"
+                          aria-hidden="true"
+                          style={{
+                            left: ghostPlace.left,
+                            top: ghostPlace.top,
+                            height: ghostPlace.height,
+                            ...ghostPlace.font,
+                            lineHeight: `${ghostPlace.height}px`,
+                            color: ghostPlace.color,
+                          }}
+                        >
+                          {slashGhost}
+                        </span>,
+                        document.body
+                      )}
                     <div className="cms-slash-group">區塊</div>
                     <div className="cms-slash-list">
                       {filteredYooptaSlashItems.map((item, index) => (

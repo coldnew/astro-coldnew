@@ -14,3 +14,8 @@
   .cms-link-card-actions :is(a, button), .cms-link-card-edit :is(input, button) { min-height: 40px; }
   .cms-link-card-edit input { font-size: 16px; }
 }
+
+/* / menu: what Tab would add, in gray after the caret and in the menu. */
+.cms-slash-inline-ghost { position: fixed; z-index: 55; white-space: pre; opacity: .38; pointer-events: none; user-select: none; }
+.cms-slash-ghost { opacity: .4; }
+.cms-slash-tab-hint { margin-left: 8px; padding: 0 5px; border: 1px solid var(--cms-border, #e9e9e7); border-radius: 4px; color: var(--cms-text-muted, #787774); font: 10px/16px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
