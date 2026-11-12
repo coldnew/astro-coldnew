@@ -310,6 +310,20 @@ try {
   const first = await menu.locator('button').first().innerText();
   assert.match(first, /^連結/);
   assert.match(await menu.locator('button.selected').innerText(), /^連結/);
+  // Each item shows its name to type; for 連結 that is /link.
+  assert.equal(
+    await menu.locator('button.selected .cms-slash-alias').innerText(),
+    '/link'
+  );
+  // While typing, it shows the matching name: /gi → /github.
+  await page.keyboard.type('gi', { delay: 40 });
+  await page.waitForFunction(
+    () =>
+      document.querySelector('.cms-slash-menu button.selected .cms-slash-alias')
+        ?.textContent === '/github'
+  );
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
   // Typing filters as before; the recent group is only for a bare /.
   await page.keyboard.type('im', { delay: 40 });
   await menu.filter({ hasText: '圖片' }).waitFor();

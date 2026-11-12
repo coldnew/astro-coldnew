@@ -150,3 +150,45 @@ export function readSlashHistory(
     return {};
   }
 }
+
+/**
+ * For every item, a name that brings it first in the / menu when typed,
+ * to show beside it: its first keyword that does (short English names
+ * first: 連結 → link, 標題 1 → h1). Items no keyword leads to get none.
+ */
+export function slashAliases<
+  T extends SlashNames & { id: string; description?: string },
+>(items: readonly T[]): Map<string, string> {
+  const aliases = new Map<string, string>();
+  for (const item of items) {
+    const keywords = item.keywords ?? [];
+    const english = keywords.filter((name) =>
+      /^[a-z][a-z0-9-]{0,11}$/i.test(name)
+    );
+    const others = keywords.filter((name) => !english.includes(name));
+    const alias = [...english, ...others].find(
+      (name) => rankSlashItems(name, items)[0]?.id === item.id
+    );
+    if (alias) aliases.set(item.id, alias);
+  }
+  return aliases;
+}
+
+/**
+ * The name to show beside an item while a query is typed: the keyword
+ * that matches it when that keyword leads to this item (what Tab
+ * completes to), or else the item's own alias.
+ */
+export function slashAlias<
+  T extends SlashNames & { id: string; description?: string },
+>(item: T, query: string, items: readonly T[], aliases: Map<string, string>) {
+  const typed = query.trim().toLowerCase();
+  if (typed) {
+    const match = (item.keywords ?? [])
+      .filter((name) => name.toLowerCase().startsWith(typed))
+      .sort((a, b) => a.length - b.length)
+      .find((name) => rankSlashItems(name, items)[0]?.id === item.id);
+    if (match) return match;
+  }
+  return aliases.get(item.id) ?? '';
+}

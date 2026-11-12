@@ -205,6 +205,8 @@ import {
   recentSlashItems,
   recordSlashUse,
   type SlashHistory,
+  slashAlias,
+  slashAliases,
   slashCompletion,
 } from './slash-complete';
 import type { SourceEditorHandle } from './source-editor';
@@ -802,6 +804,9 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
     icon: <Table2 aria-hidden="true" size={18} />,
   },
 ];
+
+/** The name shown beside each item: typing it brings that item first. */
+const YOOPTA_SLASH_ALIASES = slashAliases(YOOPTA_SLASH_ITEMS);
 
 /** Best matches first (see rankSlashItems). */
 function slashItemsFor(query: string) {
@@ -9914,6 +9919,18 @@ export function CmsApp() {
                             <strong>{item.title}</strong>
                             <small>{item.description}</small>
                           </span>
+                          {(() => {
+                            // The name to type it directly next time.
+                            const alias = slashAlias(
+                              item,
+                              yooptaSlash.search,
+                              YOOPTA_SLASH_ITEMS,
+                              YOOPTA_SLASH_ALIASES
+                            );
+                            return alias ? (
+                              <kbd className="cms-slash-alias">/{alias}</kbd>
+                            ) : null;
+                          })()}
                         </button>,
                       ])}
                       {filteredYooptaSlashItems.length === 0 && (

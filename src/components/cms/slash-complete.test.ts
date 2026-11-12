@@ -4,6 +4,8 @@ import {
   readSlashHistory,
   recentSlashItems,
   recordSlashUse,
+  slashAlias,
+  slashAliases,
   slashCompletion,
 } from './slash-complete';
 
@@ -153,4 +155,38 @@ test('the history keeps 30 items and survives bad storage', () => {
       },
     })
   ).toEqual({});
+});
+
+test('each item shows a name that brings it first when typed', () => {
+  const menu = [
+    {
+      id: 'Tabs',
+      title: '多語言程式碼分頁',
+      keywords: ['code', 'tabs', '分頁'],
+    },
+    { id: 'Code', title: '程式碼', keywords: ['code', 'pre'] },
+    { id: 'Image', title: '圖片', keywords: ['image', 'photo'] },
+    { id: 'Carousel', title: '圖片輪播', keywords: ['image', 'carousel'] },
+    { id: 'Link', title: '連結', keywords: ['link', 'url', 'github', '連結'] },
+    { id: 'Date', title: '範本欄位：日期', keywords: ['template'] },
+    { id: 'Time', title: '範本欄位：時間', keywords: ['template'] },
+  ];
+  const aliases = slashAliases(menu);
+  // /code brings 程式碼 first, so the code tabs show /tabs instead.
+  expect(aliases.get('Code')).toBe('code');
+  expect(aliases.get('Tabs')).toBe('tabs');
+  expect(aliases.get('Image')).toBe('image');
+  expect(aliases.get('Carousel')).toBe('carousel');
+  expect(aliases.get('Link')).toBe('link');
+  // Only one of two items can own /template; the other shows nothing.
+  expect([aliases.get('Date'), aliases.get('Time')]).toEqual([
+    'template',
+    undefined,
+  ]);
+  // While typing: the matching keyword when it leads to the item.
+  expect(slashAlias(menu[4], 'gi', menu, aliases)).toBe('github');
+  expect(slashAlias(menu[4], '連', menu, aliases)).toBe('連結');
+  expect(slashAlias(menu[1], 'co', menu, aliases)).toBe('code');
+  expect(slashAlias(menu[0], 'co', menu, aliases)).toBe('tabs');
+  expect(slashAlias(menu[4], '網址', menu, aliases)).toBe('link');
 });
