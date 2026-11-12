@@ -9565,11 +9565,17 @@ export function CmsApp() {
                 />
               ) : null;
             })()}
-            {/* Source mode is only the starting state until a page loads; an
-                empty source pane must not flash before the visual editor. */}
+            {/* Source mode is only the starting state until a note is open;
+                an empty source pane must not flash before the visual editor.
+                A new, still empty note can use source mode. */}
             <section
               className="cms-editor-panel"
-              hidden={mode === 'markdown' && !selectedPath && !markdown}
+              hidden={
+                mode === 'markdown' &&
+                (!activeRef.current || selectionLoadingRef.current !== 0) &&
+                !selectedPath &&
+                !markdown
+              }
             >
               <div className="cms-editor-header" hidden={mode !== 'markdown'}>
                 <div className="cms-editor-tools" hidden={mode !== 'markdown'}>

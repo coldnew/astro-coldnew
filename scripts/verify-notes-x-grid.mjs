@@ -118,6 +118,9 @@ try {
     const edited = (await saved((b) => b.includes('align="right"'))).markdown;
     assert.equal(edited.replace(' align="right"', ''), paired);
     await page.keyboard.press('Escape');
+    // The page confirms its save before the reload; a reload while a save
+    // is unconfirmed rightly asks to retry it (and hides the outline).
+    await page.getByText('筆記已儲存', { exact: true }).first().waitFor();
     const beforeReload = await read();
     await page.reload();
     await group.waitFor();
@@ -148,7 +151,8 @@ try {
           name: '文件目錄',
           exact: true,
         });
-        assert(await nav.isVisible());
+        // A resize can take a frame to lay the outline out.
+        await nav.waitFor({ state: 'visible', timeout: 5000 });
         const n = await nav.boundingBox(),
           doc = await page.locator('.cms-document-fieldset').boundingBox();
         assert(n.x >= doc.x + doc.width, `${width}: outline overlaps document`);
@@ -206,6 +210,10 @@ try {
     await page.keyboard.press('ControlOrMeta+z');
     await saved((b) => b === edited);
     assert.notEqual((await read()).revision, revision);
+    // The page has confirmed its own last save (undo) before the note is
+    // changed behind its back; otherwise the reload rightly finds a local
+    // change and a newer version: a conflict.
+    await page.getByText('筆記已儲存', { exact: true }).first().waitFor();
     const separated = source.replace(
       `${cardSource('First')}\n\n${cardSource('Second')}`,
       `${cardSource('First')}\n\nKeep this commentary.\n\n${cardSource('Second')}`
@@ -220,13 +228,29 @@ try {
       })
     ).post;
     await page.reload();
-    await page
-      .getByRole('button', { name: '貼文卡片排版', exact: true })
-      .first()
-      .click();
-    await page
-      .getByRole('button', { name: '與下一張貼文並排', exact: true })
-      .click();
+    // The editor focuses its first line after loading, which closes an
+    // options panel opened at the same moment: let it settle, and reopen
+    // the panel if it closed anyway.
+    // The button in the panel that is open (the other card's closed panel
+    // has one too).
+    const pairButton = page
+      .locator('.cms-card-options-panel:popover-open')
+      .getByRole('button', { name: '與下一張貼文並排', exact: true });
+    await page.locator('.x-post-card').first().waitFor();
+    await delay(700);
+    for (let attempt = 0; ; attempt++) {
+      await page
+        .getByRole('button', { name: '貼文卡片排版', exact: true })
+        .first()
+        .click();
+      try {
+        await pairButton.waitFor({ state: 'visible', timeout: 2000 });
+        break;
+      } catch (error) {
+        if (attempt >= 2) throw error;
+      }
+    }
+    await pairButton.click();
     await page
       .getByText(
         '下一個區塊不是貼文卡片。請先將兩張卡片移到一起，再選擇並排。',
