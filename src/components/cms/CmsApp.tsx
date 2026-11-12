@@ -111,6 +111,7 @@ import { MdxSourceEditor } from './MdxSourceEditor';
 import { MiniCalendar } from './MiniCalendar';
 import { blockShortcut, inlineShortcut } from './markdown-shortcuts';
 import { loadMdx, type MdxSession, saveMdx } from './mdx-adapter';
+import { type MenuPlacement, menuStyle, placeMenu } from './menu-placement';
 import { NewWorkspaceDialog } from './NewWorkspaceDialog';
 import { NoteConflictReview } from './NoteConflictReview';
 import { NoteMergeEditor } from './NoteMergeEditor';
@@ -366,13 +367,15 @@ type SlashCommandItem = {
   keywords: string[];
 };
 
+/** Natural sizes of the caret menus; they scroll when given less room. */
+const SLASH_MENU_SIZE = { width: 320, height: 420 };
+const LINK_MENU_SIZE = { width: 320, height: 360 };
+
 type YooptaSlashState = {
   open: boolean;
   search: string;
   selected: number;
-  x: number;
-  y: number;
-};
+} & MenuPlacement;
 
 type FormState = {
   /** Preserve unknown declaration formats until the author explicitly changes them. */
@@ -1349,17 +1352,18 @@ export function CmsApp() {
   const [filter, setFilter] = useState<FilterMode>('all');
   const [sort, setSort] = useState<SortMode>('manual');
   const slashBlockRef = useRef<string | null>(null);
-  const [pageLinkMenu, setPageLinkMenu] = useState<{
-    blockId: string;
-    path: number[];
-    start: number;
-    query: string;
-    /** `[[` links to pages; `@` also offers dates; `:` picks an emoji. */
-    opener: 'link' | 'mention' | 'emoji';
-    selected: number;
-    x: number;
-    y: number;
-  } | null>(null);
+  const [pageLinkMenu, setPageLinkMenu] = useState<
+    | ({
+        blockId: string;
+        path: number[];
+        start: number;
+        query: string;
+        /** `[[` links to pages; `@` also offers dates; `:` picks an emoji. */
+        opener: 'link' | 'mention' | 'emoji';
+        selected: number;
+      } & MenuPlacement)
+    | null
+  >(null);
   const [decorPicker, setDecorPicker] = useState<'icon' | 'cover' | null>(null);
   const [subPage, setSubPage] = useState<{
     blockId: string;
@@ -1385,6 +1389,8 @@ export function CmsApp() {
     selected: 0,
     x: 0,
     y: 0,
+    above: false,
+    maxHeight: 0,
   });
 
   useEffect(() => {
@@ -4093,6 +4099,7 @@ export function CmsApp() {
     };
   }, [editor, yooptaSlash.open, syncYooptaSlashSearch]);
 
+  const slashAnchorRef = useRef<DOMRect | null>(null);
   const openYooptaSlash = useCallback((target: HTMLElement) => {
     slashBlockRef.current =
       target.closest<HTMLElement>('[data-yoopta-block-id]')?.dataset
@@ -4109,19 +4116,42 @@ export function CmsApp() {
         rangeRect && (rangeRect.width > 0 || rangeRect.height > 0)
           ? rangeRect
           : fallbackRect;
-      const menuWidth = 320;
-
+      slashAnchorRef.current = rect;
       setYooptaSlash({
         open: true,
         search: '',
         selected: 0,
-        x: Math.max(12, Math.min(rect.left, window.innerWidth - menuWidth)),
-        y: Math.min(rect.bottom + 8, window.innerHeight - 420),
+        ...placeMenu(rect, SLASH_MENU_SIZE),
       });
       // Firefox may commit the slash after this frame; do not close the
       // freshly opened menu by reading the pre-input DOM here.
     });
   }, []);
+
+  // The on-screen keyboard opening (or the page scrolling under it) moves
+  // the visible area; keep the open menu next to the caret and on screen.
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!yooptaSlash.open || !view) return;
+    const place = () => {
+      const selection = window.getSelection();
+      const rect =
+        selection?.rangeCount && selection.getRangeAt(0).getClientRects()[0];
+      const anchor = rect || slashAnchorRef.current;
+      if (!anchor) return;
+      setYooptaSlash((current) =>
+        current.open
+          ? { ...current, ...placeMenu(anchor, SLASH_MENU_SIZE) }
+          : current
+      );
+    };
+    view.addEventListener('resize', place);
+    view.addEventListener('scroll', place);
+    return () => {
+      view.removeEventListener('resize', place);
+      view.removeEventListener('scroll', place);
+    };
+  }, [yooptaSlash.open]);
 
   const applyYooptaSlashItem = useCallback(
     (item: SlashCommandItem) => {
@@ -4394,12 +4424,15 @@ export function CmsApp() {
       query: trigger.query,
       opener: trigger.opener,
       selected: current?.query === trigger.query ? current.selected : 0,
-      x:
-        current?.x ??
-        Math.max(12, Math.min(rect?.left ?? 12, window.innerWidth - 332)),
-      y:
-        current?.y ??
-        Math.min((rect?.bottom ?? 80) + 8, window.innerHeight - 360),
+      // Stays where it opened while the query is typed.
+      ...(current
+        ? {
+            x: current.x,
+            y: current.y,
+            above: current.above,
+            maxHeight: current.maxHeight,
+          }
+        : placeMenu(rect ?? { top: 72, bottom: 80, left: 12 }, LINK_MENU_SIZE)),
     });
   };
   const syncPageLinkMenuRef = useRef(syncPageLinkMenu);
@@ -9510,7 +9543,7 @@ export function CmsApp() {
                           link: '連結到頁面',
                         }[pageLinkMenu.opener]
                       }
-                      style={{ left: pageLinkMenu.x, top: pageLinkMenu.y }}
+                      style={menuStyle(pageLinkMenu)}
                       onMouseDown={(event) => event.preventDefault()}
                     >
                       <div className="cms-slash-search">
@@ -9618,7 +9651,7 @@ export function CmsApp() {
                 {yooptaSlash.open && (
                   <div
                     className="cms-slash-menu"
-                    style={{ left: yooptaSlash.x, top: yooptaSlash.y }}
+                    style={menuStyle(yooptaSlash)}
                     onMouseDown={(event) => event.preventDefault()}
                   >
                     <div className="cms-slash-search">

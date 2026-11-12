@@ -1,0 +1,65 @@
+/*
+ * Touch screens (iPad, phones): fingers need bigger targets than a mouse,
+ * and Safari zooms into any field whose text is under 16px and never zooms
+ * back out. Desktop with a mouse or trackpad is unchanged.
+ */
+@media (pointer: coarse) {
+  /* Fields: 16px so focusing them does not zoom the page. */
+  /* Headline-sized fields (the note title, chat title, icon) keep their
+     larger size. */
+  .cms-page :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea):not(.cms-note-title, .cms-chat-header input, .cms-db-template-icon-input) {
+    font-size: 16px;
+  }
+
+  /* Top bar and page heading. */
+  .cms-topbar :is(button, summary, a[href]),
+  .cms-topbar-actions :is(button, summary),
+  .cms-page-actions :is(button, summary) {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .cms-page-affordances button { min-height: 36px; }
+
+  /* Sidebar rows and controls, also when it is pinned in landscape. */
+  .cms-sidebar :is(input, select) { min-height: 40px; }
+  .cms-sidebar :is(.cms-home-nav, .cms-side-footer button, .cms-tree-page, .cms-tree-toggle, .cms-workspace-menu [role='menuitem'], .cms-sidebar-chat) { min-height: 40px; }
+  .cms-sidebar :is(.cms-sidebar-header button, .cms-sidebar-header summary, .cms-nav-options > summary, .cms-side-section > summary) { min-width: 40px; min-height: 40px; }
+  /* Safari keeps a native menulist at its own height; the header has its
+     own chevron, so drop the native look. */
+  .cms-sidebar-header select { -webkit-appearance: none; appearance: none; min-height: 40px; }
+  .cms-segmented button { min-height: 36px; }
+  .cms-tree-actions button { min-width: 36px; min-height: 36px; }
+  .cms-mini-calendar-head button { min-width: 36px; min-height: 36px; }
+  .cms-mini-calendar-grid button { min-height: 36px; }
+  .cms-theme-picker select { -webkit-appearance: none; appearance: none; align-self: stretch; min-height: 40px; }
+
+  /* Block controls beside the text, with room for them on the left. */
+  /* Yoopta offsets the bar by its width before its buttons render, so the
+     width must be fixed (two 36px buttons and padding). */
+  .cms-block-floating-actions { width: 84px !important; }
+  .cms-block-floating-actions .yoopta-ui-floating-action-button {
+    min-width: 36px;
+    width: 36px;
+    min-height: 36px;
+    height: 36px;
+  }
+  .cms-callout-settings > summary,
+  .cms-block-tools > summary { min-width: 36px; min-height: 36px; }
+  .cms-block-tools button { min-height: 36px; }
+}
+
+/* Pinned sidebar on a landscape tablet: room for the larger calendar. */
+@media (pointer: coarse) and (min-width: 1024px) {
+  .cms-shell { grid-template-columns: 296px minmax(0, 1fr); }
+}
+
+/* Caret menus (/, @, [[, :) get a max-height from their placement next to
+   the caret (above it when the keyboard is close); the list scrolls. */
+.cms-slash-menu { display: flex; flex-direction: column; }
+.cms-slash-menu > .cms-slash-list { flex: 0 1 auto; min-height: 0; }
+
+/* Room on the left for the block controls; phones hide them (≤ 640px). */
+@media (pointer: coarse) and (min-width: 641px) {
+  .cms-editor .yoopta-editor,
+  .cms-page-heading { padding-left: 40px; }
+}

@@ -120,6 +120,20 @@ type Menu = {
   /** "Turn into" choices expanded. */
   turnInto?: boolean;
 };
+/**
+ * Whether a long press here belongs to the system: text a finger can select
+ * (inside an editable block, not a card or image), on screens that show the
+ * ⋮⋮ block handle. Phones hide the handle (no room beside the text), so
+ * there the long press still opens the block menu.
+ */
+export function leaveLongPressToSystem(target: Element) {
+  const editable = target.closest('[contenteditable]');
+  return (
+    editable?.getAttribute('contenteditable') === 'true' &&
+    window.matchMedia('(min-width: 641px)').matches
+  );
+}
+
 export function EditorContextMenu({
   editor,
   children,
@@ -441,6 +455,9 @@ export function EditorContextMenu({
         )
           return;
         const target = event.target;
+        // A long press on text belongs to the system (select a word, the
+        // loupe, Safari's edit menu); the block menu is on ⋮⋮ instead.
+        if (leaveLongPressToSystem(target)) return;
         const { clientX: x, clientY: y } = event;
         touch.current = {
           x,

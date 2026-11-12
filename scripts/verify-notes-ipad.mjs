@@ -1,0 +1,288 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { devices, webkit } from 'playwright';
+
+/**
+ * The editor on an iPad (Playwright WebKit with the iPad Pro 11 profile,
+ * portrait and landscape): no sideways scrolling, finger-sized controls,
+ * fields that do not make Safari zoom, block controls beside the text and
+ * clear of the sidebar, a long press on text left to the system while ⋮⋮
+ * opens the block menu, and a / menu that fits on screen.
+ * Mobile WebKit here has no on-screen keyboard, native selection or
+ * scrolling gestures; those are checked on a real iPad. Temporary workspace.
+ */
+const root = await realpath(
+  await mkdtemp(path.join(os.tmpdir(), 'notes-ipad-'))
+);
+let server, browser;
+try {
+  const pages = path.join(root, 'pages');
+  await mkdir(pages);
+  await writeFile(
+    path.join(pages, '.layout.json'),
+    JSON.stringify({ version: 1, layout: 'workspace-title' })
+  );
+  const finder = createServer();
+  await new Promise((r) => finder.listen(0, '127.0.0.1', r));
+  const port = finder.address().port;
+  await new Promise((r) => finder.close(r));
+  const origin = `http://127.0.0.1:${port}`;
+  server = spawn(
+    process.execPath,
+    ['--import', 'tsx', 'scripts/notes-server.ts'],
+    {
+      env: {
+        ...process.env,
+        WORKSPACE_DIR: root,
+        PUBLICATION_DIR: path.join(root, 'publications'),
+        NOTES_HOST: '127.0.0.1',
+        NOTES_PORT: String(port),
+        NOTES_FINANCE_AUTOSYNC: '0',
+      },
+      stdio: 'pipe',
+      detached: true,
+    }
+  );
+  let logs = '';
+  server.stderr.on('data', (c) => (logs += c));
+  for (let i = 0; ; i++) {
+    try {
+      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
+    } catch {}
+    if (i > 160 || server.exitCode !== null) throw Error(logs);
+    await delay(100);
+  }
+  const api = async (route, body) => {
+    const response = await fetch(`${origin}/api/workspace/${route}`, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+    const data = await response.json();
+    assert(response.ok, JSON.stringify(data));
+    return data;
+  };
+
+  const paragraphs = Array.from(
+    { length: 12 },
+    (_, i) => `第 ${i + 1} 段文字。`
+  );
+  const note = (
+    await api('page', {
+      frontmatter: { title: 'iPad 編輯', workspaceId: 'blog' },
+      markdown: `第一段文字。\n\n> [!NOTE]\n> 提示內容\n\n${paragraphs.join('\n\n')}\n\n最後一段。\n`,
+    })
+  ).post;
+  const MIN_TARGET = 36;
+  for (const device of ['iPad Pro 11', 'iPad Pro 11 landscape']) {
+    browser = await webkit.launch();
+    const context = await browser.newContext({ ...devices[device] });
+    const page = await context.newPage();
+    page.setDefaultTimeout(20000);
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(
+      `${origin}/app?workspace=blog&path=${encodeURIComponent(note.path)}`
+    );
+    const text = (value) =>
+      page.locator('[data-slate-string]').filter({ hasText: value }).first();
+    await text('第一段文字。').waitFor();
+    await delay(500);
+
+    // Tapping text puts the caret there and shows the block controls.
+    await text('第一段文字。').tap();
+    const handle = page.getByRole('button', { name: '區塊選單' });
+    await handle.waitFor();
+    assert.equal(
+      await page.evaluate(() => getSelection().anchorNode?.textContent),
+      '第一段文字。'
+    );
+
+    const report = await page.evaluate((min) => {
+      const shown = (el) => {
+        const box = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return (
+          box.width > 0 &&
+          box.height > 0 &&
+          box.bottom > 0 &&
+          box.top < innerHeight &&
+          style.visibility !== 'hidden' &&
+          style.opacity !== '0' &&
+          // WebKit gives boxes to content of closed <details>.
+          !el.parentElement?.closest('details:not([open]) > :not(summary)') &&
+          !el.closest('details:not([open]) > :not(summary)')
+        );
+      };
+      const label = (el) =>
+        (el.getAttribute('aria-label') || el.textContent || el.tagName)
+          .trim()
+          .slice(0, 24);
+      const small = [
+        ...document.querySelectorAll(
+          'button, summary, select, a[href], [role="button"], [role="menuitem"]'
+        ),
+      ]
+        .filter(shown)
+        // Links inside the note's own text are text, not controls.
+        .filter(
+          (el) =>
+            !el.closest(
+              '[data-slate-editor] [data-slate-node="text"], [data-slate-string]'
+            )
+        )
+        .map((el) => {
+          const box = el.getBoundingClientRect();
+          return [label(el), Math.round(box.width), Math.round(box.height)];
+        })
+        .filter(([, w, h]) => Math.min(w, h) < min);
+      const zoomingFields = [
+        ...document.querySelectorAll('input, select, textarea'),
+      ]
+        .filter(shown)
+        .filter(
+          (el) => !['checkbox', 'radio', 'range', 'color'].includes(el.type)
+        )
+        .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16)
+        .map(label);
+      const sidebar = document.querySelector('.cms-sidebar');
+      const sidebarRight =
+        sidebar && getComputedStyle(sidebar).display !== 'none'
+          ? sidebar.getBoundingClientRect().right
+          : 0;
+      const controls = document
+        .querySelector('.cms-block-floating-actions')
+        ?.getBoundingClientRect();
+      const title = document.querySelector('.cms-note-title');
+      const first = [...document.querySelectorAll('[data-slate-string]')]
+        .find((item) => item.textContent === '第一段文字。')
+        ?.getBoundingClientRect();
+      return {
+        titleSize: parseFloat(getComputedStyle(title).fontSize),
+        titleOffset: Math.round(
+          title.getBoundingClientRect().left - first.left
+        ),
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        small,
+        zoomingFields,
+        controlsLeft: controls ? Math.round(controls.left) : null,
+        sidebarRight: Math.round(sidebarRight),
+      };
+    }, MIN_TARGET);
+    assert.equal(report.overflow, 0, `${device}: no sideways scrolling`);
+    // The note title keeps its headline size and lines up with the text.
+    assert(report.titleSize >= 24, `${device}: title is ${report.titleSize}px`);
+    assert(
+      Math.abs(report.titleOffset) <= 2,
+      `${device}: title is ${report.titleOffset}px off the text`
+    );
+    assert.deepEqual(
+      report.small,
+      [],
+      `${device}: controls under ${MIN_TARGET}px`
+    );
+    assert.deepEqual(
+      report.zoomingFields,
+      [],
+      `${device}: fields under 16px make Safari zoom`
+    );
+    assert(
+      report.controlsLeft >= report.sidebarRight,
+      `${device}: block controls (${report.controlsLeft}) overlap the sidebar (${report.sidebarRight})`
+    );
+
+    // A long press on text is left to the system (word selection), not our
+    // menu. Mobile WebKit here has no long-press gesture, so send the
+    // touch pointer events the app listens to.
+    const longPress = async (locator) => {
+      const box = await locator.boundingBox();
+      await page.evaluate(
+        ({ x, y }) => {
+          const target = document.elementFromPoint(x, y);
+          const init = {
+            bubbles: true,
+            pointerType: 'touch',
+            isPrimary: true,
+            clientX: x,
+            clientY: y,
+          };
+          target.dispatchEvent(new PointerEvent('pointerdown', init));
+          window.__pressTarget = target;
+        },
+        { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      );
+      await delay(900);
+      await page.evaluate(() =>
+        window.__pressTarget.dispatchEvent(
+          new PointerEvent('pointerup', {
+            bubbles: true,
+            pointerType: 'touch',
+            isPrimary: true,
+          })
+        )
+      );
+    };
+    const menu = page.locator('.cms-context-menu');
+    await longPress(text('第一段文字。'));
+    await delay(300);
+    assert.equal(
+      await menu.count(),
+      0,
+      `${device}: long press on text opened our menu`
+    );
+    // A long press on a non-text part of a block still opens it.
+    await longPress(page.locator('.cms-callout-icon').first());
+    await menu.first().waitFor();
+    await page.keyboard.press('Escape');
+    await menu.first().waitFor({ state: 'detached' });
+    // Tapping ⋮⋮ opens the block menu.
+    await text('第一段文字。').tap();
+    await handle.tap();
+    await menu.first().waitFor();
+    await page.keyboard.press('Escape');
+    await menu.first().waitFor({ state: 'detached' });
+
+    // The / menu fits on screen, even for the last line of the page.
+    await text('最後一段。').tap();
+    await page.evaluate(() => {
+      const node = [...document.querySelectorAll('[data-slate-string]')].find(
+        (item) => item.textContent === '最後一段。'
+      ).firstChild;
+      getSelection().setBaseAndExtent(node, node.length, node, node.length);
+    });
+    await delay(200);
+    await page.keyboard.press('Enter');
+    await delay(200);
+    await page.keyboard.type('/');
+    const slash = page.locator('.cms-slash-menu');
+    await slash.waitFor();
+    await delay(300);
+    const box = await slash.boundingBox();
+    const viewport = page.viewportSize();
+    assert(
+      box.y >= 0 && box.y + box.height <= viewport.height + 1,
+      `${device}: / menu ${JSON.stringify(box)} outside ${JSON.stringify(viewport)}`
+    );
+    await page.keyboard.press('Escape');
+
+    assert.deepEqual(errors, []);
+    await browser.close();
+    browser = undefined;
+    console.log(
+      `${device}: no sideways scroll, controls ≥ ${MIN_TARGET}px, fields 16px, block controls clear of the sidebar, long press on text left to the system, ⋮⋮ opens the menu, / menu on screen.`
+    );
+  }
+} finally {
+  await browser?.close();
+  if (server && server.exitCode === null && server.signalCode === null) {
+    const stopped = new Promise((resolve) => server.once('close', resolve));
+    process.kill(-server.pid, 'SIGTERM');
+    await stopped;
+  }
+  await rm(root, { recursive: true, force: true });
+}
