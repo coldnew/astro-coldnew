@@ -8,7 +8,11 @@ import {
   writeXPostCard,
 } from '../src/components/cms/x-post-model';
 import { postLinks } from '../src/components/x-post-links';
-import { createTwitterService, parseXEmbed } from './twitter-service.mjs';
+import {
+  createTwitterService,
+  expandPostLinks,
+  parseXEmbed,
+} from './twitter-service.mjs';
 
 const url = 'https://x.com/example/status/12345';
 const data = {
@@ -455,4 +459,63 @@ test('media failures never fail the import', async () => {
   expect(post.photos).toBeUndefined();
   expect(post.video).toBeUndefined();
   expect(post.text).toContain('Hello');
+});
+
+test('t.co links show the original address as X does; the photo link goes when the photo is shown', () => {
+  const embed = {
+    author_name: 'Joe',
+    author_url: 'https://x.com/joe',
+    html: '<blockquote class="twitter-tweet"><p>開源了 <a href="https://t.co/gOkqJZeQFi">https://t.co/gOkqJZeQFi</a> 看 <a href="https://twitter.com/hashtag/iOS">#iOS</a> <a href="https://t.co/F1SA1i5JWu">pic.twitter.com/F1SA1i5JWu</a></p>— Joe <a href="https://x.com/joe/status/12345">March 21, 2006</a></blockquote>',
+  };
+  const metadata = {
+    entities: {
+      urls: [
+        {
+          url: 'https://t.co/gOkqJZeQFi',
+          expanded_url: 'https://github.com/jhaizhou-ops/d2r-mobile',
+          display_url: 'github.com/jhaizhou-ops/d…',
+        },
+      ],
+      media: [{ url: 'https://t.co/F1SA1i5JWu' }],
+    },
+  };
+  const withPhoto = expandPostLinks(
+    {
+      ...parseXEmbed(embed, 'https://x.com/joe/status/12345'),
+      photos: [`/blog/_twitter/${'a'.repeat(64)}.webp`],
+    },
+    metadata
+  );
+  expect(withPhoto.text).toBe('開源了 github.com/jhaizhou-ops/d… 看 #iOS');
+  expect(withPhoto.links).toEqual([
+    {
+      start: 4,
+      end: 4 + 'github.com/jhaizhou-ops/d…'.length,
+      url: 'https://github.com/jhaizhou-ops/d2r-mobile',
+    },
+    {
+      start: withPhoto.text.indexOf('#iOS'),
+      end: withPhoto.text.length,
+      url: 'https://twitter.com/hashtag/iOS',
+    },
+  ]);
+  expect(withPhoto.text).not.toContain('t.co');
+  // Without the photo saved, its link stays so readers can still open it.
+  const noPhoto = expandPostLinks(
+    parseXEmbed(embed, 'https://x.com/joe/status/12345'),
+    metadata
+  );
+  expect(noPhoto.text).toBe(
+    '開源了 github.com/jhaizhou-ops/d… 看 #iOS pic.twitter.com/F1SA1i5JWu'
+  );
+  expect(noPhoto.links?.at(-1)?.url).toBe('https://t.co/F1SA1i5JWu');
+  // Through MDX the card keeps the readable label and original address.
+  const mdx = saveMdx(
+    loadMdx(writeXPostCard(withPhoto), 'mdx').value,
+    loadMdx(writeXPostCard(withPhoto), 'mdx').session
+  );
+  expect(mdx).toContain(
+    '[github.com/jhaizhou-ops/d…](<https://github.com/jhaizhou-ops/d2r-mobile>)'
+  );
+  expect(mdx).not.toContain('t.co');
 });

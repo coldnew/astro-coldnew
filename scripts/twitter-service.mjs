@@ -109,6 +109,59 @@ export function parseXEmbed(
     fetchedAt,
   });
 }
+/**
+ * X's embed only has t.co short links. With the post's metadata, show each
+ * link as X does: its display text (`github.com/user/rep…`) pointing to the
+ * original address. The trailing `pic.x.com/…` link is dropped when the
+ * photo or video itself is part of the card, as on X.
+ */
+export function expandPostLinks(post, metadata) {
+  const urls = new Map();
+  for (const item of metadata?.entities?.urls || []) {
+    const url = safePostLink(item?.url);
+    const target = safePostLink(item?.expanded_url);
+    if (url && target)
+      urls.set(url, {
+        label:
+          typeof item.display_url === 'string' && item.display_url.trim()
+            ? item.display_url
+            : target,
+        url: target,
+      });
+  }
+  const media = new Set(
+    [...(metadata?.entities?.media || []), ...(metadata?.mediaDetails || [])]
+      .map((item) => safePostLink(item?.url))
+      .filter(Boolean)
+  );
+  const hasMedia = Boolean(post.photos?.length || post.video);
+  if (!urls.size && !(hasMedia && media.size)) return post;
+  let text = '';
+  let at = 0;
+  const links = [];
+  for (const link of [...(post.links || [])].sort(
+    (a, b) => a.start - b.start
+  )) {
+    if (link.start < at) continue;
+    text += post.text.slice(at, link.start);
+    at = link.end;
+    const url = safePostLink(link.url);
+    if (hasMedia && media.has(url)) {
+      text = text.replace(/[ \t]+$/, '');
+      continue;
+    }
+    const expanded = urls.get(url);
+    const start = text.length;
+    text += expanded ? expanded.label : post.text.slice(link.start, link.end);
+    links.push({ start, end: text.length, url: expanded?.url ?? link.url });
+  }
+  text += post.text.slice(at);
+  const trimmed = text.trimEnd();
+  post.text = trimmed;
+  post.links = links.filter((link) => link.end <= trimmed.length);
+  return post;
+}
+
 async function readLimited(response, limit) {
   const reader = response.body.getReader();
   const chunks = [];
@@ -385,6 +438,7 @@ export function createTwitterService({
           }
         if (metadata && saveMedia)
           Object.assign(post, await downloadMedia(metadata, combined, signal));
+        if (metadata) expandPostLinks(post, metadata);
         if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
         // Media-only posts are valid once their media is attached.
         validateXPost(post);
