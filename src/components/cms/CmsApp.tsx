@@ -239,6 +239,7 @@ import { useContextAnnotations } from './use-context-annotations';
 import { KnowledgeVideo } from './VideoBlock';
 import { WorkspaceContextMenu } from './WorkspaceContextMenu';
 import { WorkspaceSettings } from './WorkspaceSettings';
+import { subscribeWorkspaceEvents } from './workspace-events';
 import { KnowledgeXPost, KnowledgeXPostGrid } from './XPostBlock';
 import { writeXPostCard, type XPostSnapshot } from './x-post-model';
 import '@yoopta/themes-shadcn/variables.css';
@@ -3282,18 +3283,13 @@ export function CmsApp() {
     setDeferredPageChanges([]);
     externalChangeRef.current(deferredPageChanges);
   }, [saving, deferredPageChanges]);
-  useEffect(() => {
-    if (typeof EventSource === 'undefined') return;
-    const source = new EventSource('/api/workspace/events');
-    source.addEventListener('change', (event) => {
-      try {
-        externalChangeRef.current(JSON.parse((event as MessageEvent).data));
-      } catch {
-        /* A malformed event is ignored; the next one carries full state. */
-      }
-    });
-    return () => source.close();
-  }, []);
+  useEffect(
+    () =>
+      subscribeWorkspaceEvents('change', (changes) =>
+        externalChangeRef.current(changes as never)
+      ),
+    []
+  );
 
   const popRef = useRef<(event: PopStateEvent) => void>(() => {});
   popRef.current = (event) => {

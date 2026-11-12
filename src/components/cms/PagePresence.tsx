@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { uniqueId } from './browser-utils';
+import {
+  subscribeWorkspaceEvents,
+  workspaceStreamId,
+} from './workspace-events';
 
 type Peer = { sessionId: string; state: 'viewing' | 'editing' | 'ai' };
 type Snapshot = { pageId: string; sessions: Peer[] };
@@ -26,14 +30,15 @@ export function PagePresence({
     setSnapshot(undefined);
     setConnected(false);
     setHeartbeatOk(false);
-    const source = new EventSource(
-      `/api/workspace/presence/events?pageId=${encodeURIComponent(pageId)}`
-    );
+    // Presence arrives on the tab's shared event stream (see
+    // workspace-events): each heartbeat names the stream, and the server
+    // sends this page's presence through it.
     const payload = (state: 'viewing' | 'editing' | 'closed') => ({
       sessionId,
       pageId,
       state,
       sequence: ++sequence.current,
+      streamId: workspaceStreamId(),
     });
     let latestHeartbeat = 0;
     const send = () => {
@@ -63,9 +68,9 @@ export function PagePresence({
         keepalive: true,
       }).catch(() => {});
     };
-    const receive = (event: MessageEvent) => {
+    const receive = (data: unknown) => {
       try {
-        const value = JSON.parse(event.data) as Snapshot;
+        const value = data as Snapshot;
         if (
           active &&
           value.pageId === pageId &&
@@ -83,11 +88,12 @@ export function PagePresence({
         // Reconnection supplies a complete snapshot.
       }
     };
-    source.addEventListener('presence', receive as EventListener);
-    source.onerror = () => {
+    const stopPresence = subscribeWorkspaceEvents('presence', receive);
+    const stopError = subscribeWorkspaceEvents('error', () => {
       if (active) setConnected(false);
-    };
-    source.onopen = send;
+    });
+    // A (re)connected stream: subscribe it to this page.
+    const stopHello = subscribeWorkspaceEvents('hello', send);
     sendRef.current = send;
     send();
     const timer = window.setInterval(send, 15000);
@@ -101,7 +107,9 @@ export function PagePresence({
       window.removeEventListener('online', send);
       window.removeEventListener('pageshow', send);
       window.removeEventListener('pagehide', closeSession);
-      source.close();
+      stopPresence();
+      stopError();
+      stopHello();
       closeSession();
     };
   }, [pageId, sessionId]);

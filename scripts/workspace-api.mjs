@@ -367,6 +367,12 @@ export function createWorkspaceApi({
     readBatch: (operation) => withWorkspaceSource(BLOG_DIR, operation),
   });
   const streams = new Set();
+  /**
+   * One event stream per tab carries both file changes and, for the page
+   * the tab shows, who else is viewing it: browsers allow only 6 HTTP/1.1
+   * connections per server, so two streams per tab made a third tab hang.
+   */
+  const eventStreams = new Map();
   const inbox = createInbox({ store, save: (payload) => savePost(payload) });
   const databases = createDatabases({
     store,
@@ -1420,7 +1426,35 @@ export function createWorkspaceApi({
           !pages.some((page) => page.id === payload?.pageId && !page.deletedAt)
         )
           throw new ContentError('找不到這篇筆記。', 404);
-        sendJson(res, 200, presence.heartbeat(payload));
+        const { streamId, ...beat } = payload;
+        const result = presence.heartbeat(beat);
+        // Presence for this page travels on the tab's own event stream.
+        const stream =
+          typeof streamId === 'string' ? eventStreams.get(streamId) : undefined;
+        if (stream) {
+          const closing = beat.state === 'closed';
+          if (
+            closing
+              ? stream.pageId === beat.pageId
+              : stream.pageId !== beat.pageId
+          ) {
+            stream.unsubscribe?.();
+            stream.unsubscribe = undefined;
+            stream.pageId = null;
+          }
+          if (!closing && !stream.unsubscribe)
+            try {
+              stream.unsubscribe = presence.subscribe(beat.pageId, (snapshot) =>
+                stream.res.write(
+                  `event: presence\ndata: ${JSON.stringify(snapshot)}\n\n`
+                )
+              );
+              stream.pageId = beat.pageId;
+            } catch {
+              // Too many watchers: the heartbeat still counts; no live list.
+            }
+        }
+        sendJson(res, 200, result);
         return;
       }
       if (url.pathname === '/api/cms/presence/events' && req.method === 'GET') {
@@ -1460,7 +1494,12 @@ export function createWorkspaceApi({
           Connection: 'keep-alive',
           'X-Accel-Buffering': 'no',
         });
-        res.write('retry: 3000\n\n');
+        const streamId = randomUUID();
+        const stream = { res, pageId: null, unsubscribe: undefined };
+        eventStreams.set(streamId, stream);
+        res.write(
+          `retry: 3000\n\nevent: hello\ndata: ${JSON.stringify({ streamId })}\n\n`
+        );
         const unsubscribe = watcher.subscribe((changes) =>
           res.write(`event: change\ndata: ${JSON.stringify(changes)}\n\n`)
         );
@@ -1469,6 +1508,8 @@ export function createWorkspaceApi({
         res.on('close', () => {
           clearInterval(ping);
           unsubscribe();
+          stream.unsubscribe?.();
+          eventStreams.delete(streamId);
           streams.delete(res);
         });
         return;
