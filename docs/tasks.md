@@ -1,5 +1,15 @@
 # 本機筆記工作區與靜態 Blog
 
+## AI 存取 Blog 原始碼樹與直接編輯 MDX（2026-11-14）
+
+目標：AI 能探索整個 Blog 原始碼樹，依實際檔案理解文章、附件、元件、內容 schema 與渲染設定，並在編輯模式直接修改磁碟上的 MDX。不能只取得目前編輯器正文、公開搜尋索引或工作區筆記摘要。本節擴充既有 AI 對話與工具，不另建一套助手。
+
+現況依據：`scripts/chat-agent.mjs:97` 已有直接編輯模式；`scripts/chat-note-tools.mjs:214` 的 `list_files`／`read_file` 目前只列範圍內筆記與讀取文字附件，工具根目錄定義在 `scripts/chat-note-tools.mjs:285`，尚非 Blog repository。
+
+- [ ] AIST01 原始碼樹探索與讀取。以伺服器實際 Blog repository 為根目錄，加入目錄列舉、路徑／全文搜尋、分段讀取工具；涵蓋 `src/content/blog` 的公開與私人 MDX／Markdown、附件，以及 `src/components`、`src/lib`、`src/content.config.ts`、Astro／MDX 設定與專案文件。回傳相對路徑、行號、revision、分頁／截斷資訊，讓 AI 能繼續讀完大型檔案；二進位附件提供 metadata 與可用的預覽方式。介面明確區分「目前工作區」與「Blog 原始碼樹」，既有局部選取操作不自動擴大範圍。不將整個 repository 一次塞入模型；排除 `.git`、相依套件、建置產物、快取、環境變數／金鑰與其他工作區的聊天、財務等私人資料；明列排除範圍。所有路徑經 realpath 邊界檢查，拒絕 traversal 與指向 repo 外的 symlink。驗收：假模型可找到並完整讀取未開啟的私人文章、追查其元件／schema，來源引用可定位檔案與行號；分頁、同名檔案、二進位與排除路徑均有測試。
+- [ ] AIST02 直接編輯實體 MDX。沿用既有閱讀／編輯模式與修改紀錄；編輯模式可針對 `src/content/blog` 的實體 MDX／Markdown 做精確替換、建立私人 MDX 與修改 frontmatter，不只產生聊天文字或編輯器草稿。修改前讀取完整來源與 revision，保留未知 frontmatter、未修改文字、import／export、JSX、運算式與既有附件引用；以原始 MDX 局部修改，不把既有合法 MDX 全部跳脫或經有損 Markdown 轉換。儲存沿用 revision 檢查、原子寫入、版本檢查點與還原，外部修改或未儲存編輯器草稿衝突時保留雙方並回報，不靜默覆蓋。既有檔名、ID 與公開網址保持穩定；新檔預設 `published: false`。程式碼／設定檔先提供讀取脈絡，寫入範圍清楚限於內容；選擇公開與部署維持獨立操作。驗收：假模型實際修改未開啟文章，重讀磁碟及重開編輯器一致；未知 metadata／進階 MDX／附件引用保留，409 衝突、還原、新檔私人預設與唯讀模式拒絕寫入均通過。
+- [ ] AIST03 整合與回歸驗收。以隔離 repository／暫存工作區及本機假模型驗證「搜尋整棵樹 → 讀取相關來源 → 修改指定 MDX → 顯示修改檔案與 diff → 還原」完整流程；涵蓋目前工作區與 Blog 範圍切換、跨文章修改的逐檔結果及部分失敗、不支援工具的模型明確顯示能力限制。執行相關單元測試、AI 對話瀏覽器檢查、Astro check、lint、production build 與靜態私密內容檢查；確認原始碼工具／寫入 API 不進入公開靜態產物，私人來源不因 AI 操作而公開。不呼叫付費模型、不部署；記錄實際驗證結果與已知限制。
+
 以 MDX 為主要內容格式，保留既有 Markdown 相容性；Org-mode 不再納入開發、轉換或雙向編輯規劃。單人、本機優先，部署產物維持純靜態，不部署寫入 API。
 
 ## 架構與原則
