@@ -862,7 +862,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] 241 可選語意搜尋（本機衍生向量索引），與關鍵字混合排序。
 
 ### 階段 8：行動與平台
-- [ ] 242 PWA：安裝、離線閱讀、草稿同步、分享到收件匣。
+- [ ] 242 PWA：安裝、離線閱讀、草稿同步、分享到收件匣（離線閱讀／編輯拆分見 OFF01–OFF03）。
 - [ ] 243 觸控編輯與 390px 全流程驗收。
 - [ ] 244 效能預算與量測（大頁面、大工作區）。
 - [ ] 245 集中設定頁與首次使用引導（範例頁、範本）。
@@ -1055,7 +1055,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] SYS15 改善既有搜尋結果與定位。驗收：標題／正文／heading、工作區／類型篩選、摘要與跳到命中位置涵蓋代表案例；記錄準確性與延遲基線。語意搜尋僅在關鍵字基線不足時另行啟動，索引可重建。（241 的前置評估）
 - [ ] SYS16 完成 390px 觸控核心流程。驗收：虛擬鍵盤下快速記錄、文字／區塊選取、刪除／移動、附件、AI 與發布預覽都可操作，底部控制不遮擋輸入；Chrome／Firefox 按可支援環境驗證，並以可取得的真實行動裝置補驗。（243；依賴 SYS02／SYS11）
 - [ ] SYS17 訂定效能預算並依量測改善。驗收：記錄冷啟動、長文輸入、大頁解析、千頁導航／搜尋、大資料庫檢視與資產載入基線，再選瓶頸逐項改善；避免每次輸入解析全工作區，不先假設必須重寫編輯器。（244；與 AS09 共用公開頁面數據）
-- [ ] SYS18 分階段規劃 PWA：先安裝與明確的離線閱讀，再做離線草稿同步。驗收：service worker 不誤快取 API／金鑰，版本升級與登出／本地清除策略明確；離線編輯須通過重連衝突、附件待傳與多裝置情境後才開放。（242；依賴 SYS03／SYS05／SYS07／SYS16）
+- [ ] SYS18 分階段規劃 PWA：先安裝與明確的離線閱讀，再做離線草稿同步；Notion 式離線副本的範圍、儲存與同步方式依 OFF01–OFF03。驗收：service worker 不誤快取 API／金鑰，版本升級與登出／本地清除策略明確；離線編輯須通過重連衝突、附件待傳與多裝置情境後才開放。（242；依賴 SYS03／SYS05／SYS07／SYS16）
 
 ### E：讓後續變更容易驗證與維護
 
@@ -2053,7 +2053,13 @@ AIW04 完成（2026-11-11）：AI 寫入某頁時，presence 以伺服器專用�
 - [ ] IP12 觸控的跨段落選取。Yoopta 每個區塊是獨立的 Slate 編輯器，iPad 選取把手無法拖到下一段；桌面版跨段選取靠滑鼠事件（`beginEditorTextDrag`），觸控沒有對應。提供觸控替代：選取後工具列「延伸到下一段／選取整段」與區塊多選模式（點 ⋮⋮ 進入、逐一點選區塊），多選後可複製、刪除、轉換、移動（與 NG07 共用）。驗收：WebKit 觸控模擬多選三段並刪除／複製為 Markdown，實機確認。
 - [x] PWA01 主畫面 App（PWA，HTTP 下即可做）。加入 web app manifest（名稱、圖示 180／192／512、`display: standalone`、主題色淺色／深色）、`apple-touch-icon` 與 `apple-mobile-web-app-*` meta；安裝後全螢幕無 Safari 網址列，頂列避開瀏海與 Home 指示條（safe-area insets）。驗收：manifest 檢查、WebKit 確認 standalone 版面與 safe-area，實機確認從主畫面開啟為全螢幕。
   完成（2026-11-12）：`notes/public/`（建置時複製到 dist-notes 根目錄）新增 `manifest.webmanifest`（筆記工作區／筆記、`start_url: /app`、`display: standalone`）、原創筆記圖示（SVG 與 180／192／512、maskable 512 PNG），`notes/index.html` 加入 manifest、apple-touch-icon、`apple-mobile-web-app-capable`、標題與淺／深色 theme-color；伺服器以 `application/manifest+json` 提供 manifest。狀態列採 `default`（不覆蓋內容），因此不需 safe-area 位移。verify:ipad 檢查 manifest、圖示與 meta。iPad 上：Safari 開啟 `http://10.147.20.143:4324/app` → 分享 → 加入主畫面。service worker 留在 PWA01b（需 HTTPS）。
-- [ ] PWA01b（需 SEC02）在 HTTPS 下註冊 service worker：只快取 UI 靜態檔（app shell），API 與筆記內容不快取（正本在 Mac，避免看到過期內容）；離線時顯示「無法連線到筆記伺服器」並保留本機草稿。加到主畫面可降低 Safari 7 天未造訪清除本機草稿的風險。驗收：Lighthouse／manifest 檢查、WebKit 確認 standalone 版面與 safe-area、離線提示、更新 UI 後 service worker 換新版本。
+- [ ] PWA01b（需 SEC02）在 HTTPS 下註冊 service worker：此階段只快取 UI 靜態檔（app shell），不攔截或快取 API、金鑰與筆記內容；離線時顯示「無法連線到筆記伺服器」並保留本機草稿。之後若實作 OFF01，使用者明確選取的離線副本另存 IndexedDB，不擴大 service worker 快取。加到主畫面可降低 Safari 7 天未造訪清除本機草稿的風險。驗收：Lighthouse／manifest 檢查、WebKit 確認 standalone 版面與 safe-area、離線提示、更新 UI 後 service worker 換新版本，並確認 API／筆記回應未進入 Cache Storage。
+
+### 離線工作區（Notion 式；選擇性、分階段）
+
+- [ ] OFF01 選擇性離線閱讀：使用者逐頁或按資料夾明確指定「供此裝置離線使用」，只下載已選頁面的 MDX／必要顯示資料及引用附件到 IndexedDB；不自動複製整個工作區，不把內容放進 service worker／Cache Storage。離線時只能瀏覽及搜尋已下載頁面；標示最後同步時間／revision、離線可用範圍與儲存用量。提供更新、取消離線、清除所選或全部副本；容量不足或瀏覽器清除資料時明確提示，不宣稱本機副本是備份。初版限定單一裝置、手動選取與前景下載，不做背景跨裝置同步。驗收：離線後已選頁面與附件可讀、未選頁面清楚顯示不可用；搜尋範圍正確；Cache Storage 無 API／筆記內容；測試取消下載、配額不足、資料被瀏覽器清除及舊 revision 提示。（需 SEC02／PWA01b）
+- [ ] OFF02 離線編輯與重連同步：只允許編輯已完整下載的離線頁面，沿用現有 IndexedDB 草稿、base revision、重試及三方衝突流程（SYS02／SYS03），不另建平行草稿資料庫。明確標示「僅此裝置／待同步」；重連後比較 base／本機／遠端，遠端有變更時保留雙方並要求使用者選擇或手動合併，禁止 last-write-wins 或靜默覆蓋。同步前不得把本機草稿標成已儲存或已發布。驗收：離線重整／重開後草稿仍在；同頁另一裝置修改、刪除或改名後重連皆不丟內容，衝突可恢復；同步成功才更新 revision。（依賴 OFF01／SYS02／SYS03／SYS07）
+- [ ] OFF03 離線附件佇列與可靠性：離線新增的圖片／附件以本機待傳項目保存，顯示進度、失敗與重試；重連上傳須可安全重試且不產生重複附件，部分失敗時保留正文與佇列，附件未完成不得發布為完整版本。訂出多分頁／多裝置、配額、清除本機資料、登出、service worker 更新與失敗復原策略。驗收：斷線、重啟、重試、部分失敗、同時遠端修改及儲存空間不足演練通過；明確說明離線資料只在此裝置、瀏覽器可能清除，且提供清除入口。（依賴 OFF02／SYS04／SYS05）
 - [ ] APP01（之後再評估）原生 iOS 小工具而非完整 App。不另做原生編輯器（需重做區塊、MDX 往返、元件與資料庫，維護兩套）。若需要，只做使用現有 `/api/workspace/*` 的小功能：分享延伸（把網頁、文字、照片存到快速記錄）、主畫面小工具（今天的每日筆記、待辦）。需 SEC01 權杖。另記錄：若平板編輯成為主要用途，根本限制在 Yoopta 每區塊獨立 contenteditable，評估改用整頁單一編輯器（如 ProseMirror／Tiptap）的成本與 MDX 相容性。
 
 ## 可維護性與可擴充性重構（2026-11-12）
