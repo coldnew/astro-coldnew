@@ -25,7 +25,6 @@ pnpm-debug.log*
 
 # some refs
 /ref/
-.gitnexus
 /agent-screenshots/
 /.agent-screenshots/
 /.emdash*/
