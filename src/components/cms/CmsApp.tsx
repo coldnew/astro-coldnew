@@ -113,7 +113,12 @@ import { recordVisit } from './library-model';
 import { MdxSourceEditor } from './MdxSourceEditor';
 import { MiniCalendar } from './MiniCalendar';
 import { blockShortcut, inlineShortcut } from './markdown-shortcuts';
-import { loadMdx, type MdxSession, saveMdx } from './mdx-adapter';
+import {
+  hasExcerptBoundaryBlock,
+  loadMdx,
+  type MdxSession,
+  saveMdx,
+} from './mdx-adapter';
 import { type MenuPlacement, menuStyle, placeMenu } from './menu-placement';
 import { NewWorkspaceDialog } from './NewWorkspaceDialog';
 import { NoteConflictReview } from './NoteConflictReview';
@@ -1373,6 +1378,7 @@ export function CmsApp() {
   const [workspaceDirectories, setWorkspaceDirectories] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [markdown, setMarkdown] = useState('');
+  const [excerptBoundaryPresent, setExcerptBoundaryPresent] = useState(false);
   const summaryState = useMemo(
     () =>
       summaryFreshness(markdown, form.aiSummary ?? '', form.aiSummarySource),
@@ -1942,13 +1948,16 @@ export function CmsApp() {
   const [availableSlashItems, hiddenSlashItems] = useMemo(() => {
     const on = (item: SlashCommandItem) => {
       const feature = slashFeature(item.id);
-      return !feature || workspaceFeatureIds.includes(feature);
+      return (
+        (!feature || workspaceFeatureIds.includes(feature)) &&
+        (item.id !== 'ExcerptBoundary' || !excerptBoundaryPresent)
+      );
     };
     return [
       YOOPTA_SLASH_ITEMS.filter(on),
       YOOPTA_SLASH_ITEMS.filter((item) => !on(item)),
     ];
-  }, [workspaceFeatureIds]);
+  }, [excerptBoundaryPresent, workspaceFeatureIds]);
   // A search that only matches commands of packs that are off says so.
   const hiddenSlashFeatures = useMemo(
     () =>
@@ -2178,6 +2187,7 @@ export function CmsApp() {
         body,
         sourcePath.endsWith('.md') ? 'md' : 'mdx'
       );
+      setExcerptBoundaryPresent(hasExcerptBoundaryBlock(value));
       mdxSession.current = session;
       visualInvalid.current = false;
       setSyntaxError('');
@@ -4522,6 +4532,13 @@ export function CmsApp() {
 
   const applyYooptaSlashItem = useCallback(
     (item: SlashCommandItem) => {
+      if (
+        item.id === 'ExcerptBoundary' &&
+        hasExcerptBoundaryBlock(editor.getEditorValue())
+      ) {
+        closeYooptaSlash();
+        return;
+      }
       setSlashHistory((history) => {
         const next = recordSlashUse(history, item.id);
         try {
@@ -6403,6 +6420,7 @@ export function CmsApp() {
   const onEditorChange = (value: YooptaContentValue) => {
     if (mode !== 'visual' || syncingEditor.current || !mdxSession.current)
       return;
+    setExcerptBoundaryPresent(hasExcerptBoundaryBlock(value));
     syncPageLinkMenu(true);
     try {
       const next = saveMdx(
@@ -9717,12 +9735,21 @@ export function CmsApp() {
                     <button type="button" onClick={() => editor.redo()}>
                       重做
                     </button>
-                    {Object.entries(KNOWLEDGE_SNIPPETS).map(
-                      ([type, source]) => (
+                    {Object.entries(KNOWLEDGE_SNIPPETS)
+                      .filter(
+                        ([type]) =>
+                          type !== 'ExcerptBoundary' || !excerptBoundaryPresent
+                      )
+                      .map(([type, source]) => (
                         <button
                           key={type}
                           type="button"
                           onClick={() => {
+                            if (
+                              type === 'ExcerptBoundary' &&
+                              hasExcerptBoundaryBlock(editor.getEditorValue())
+                            )
+                              return;
                             const block = Object.values(
                               loadMdx(
                                 type === 'ExcerptBoundary'
@@ -9746,8 +9773,7 @@ export function CmsApp() {
                         >
                           {SNIPPET_ITEMS[type]?.title ?? 'MDX 區塊'}
                         </button>
-                      )
-                    )}
+                      ))}
                   </div>
                 </details>
                 <FileUploadContext.Provider value={uploadFile}>

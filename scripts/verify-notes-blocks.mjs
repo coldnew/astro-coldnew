@@ -350,6 +350,34 @@ try {
       source.includes('Summary intro.\n\n{/* more */}\n\nArticle body stays.')
     );
     assert.equal(await boundary.locator('textarea').count(), 0);
+    const blockTools = page.locator('.cms-block-tools');
+    await blockTools.evaluate((element) => {
+      element.open = true;
+    });
+    assert.equal(
+      await blockTools
+        .locator('.cms-knowledge-insert button')
+        .filter({ hasText: '摘要分界' })
+        .count(),
+      0
+    );
+    await blockTools.evaluate((element) => {
+      element.open = false;
+    });
+    const body = page
+      .locator('[data-slate-string]')
+      .filter({ hasText: 'Article body stays.' })
+      .first();
+    const bodyBox = await body.boundingBox();
+    await page.mouse.move(bodyBox.x + 20, bodyBox.y + bodyBox.height / 2);
+    await delay(300);
+    await page.getByRole('button', { name: '在下方新增區塊' }).click();
+    const slashMenu = page.locator('.cms-slash-menu');
+    await slashMenu.waitFor();
+    assert.equal(await slashMenu.getByText('摘要分界').count(), 0);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Backspace');
+    await waitExcerpt((source) => source === inserted);
     await boundary.hover();
     await boundary.getByRole('button', { name: '刪除摘要分界' }).click();
     await waitExcerpt((source) => !source.includes('{/* more */}'));

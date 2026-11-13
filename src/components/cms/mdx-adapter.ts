@@ -90,6 +90,14 @@ function element(
   };
 }
 type Definitions = Map<string, any>;
+export function hasExcerptBoundaryBlock(value: YooptaContentValue) {
+  return Object.values(value).some((block) =>
+    block.value.some(
+      (node) =>
+        (node as { props?: Record<string, unknown> }).props?.kind === 'excerpt'
+    )
+  );
+}
 function inline(
   nodes: any[],
   marks: Partial<Leaf> = {},

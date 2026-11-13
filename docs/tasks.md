@@ -1154,8 +1154,9 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [x] EX01 共用辨識 MDX more 註解與舊 Markdown HTML more，摘要只取第一個頂層分界之前；保留手動 excerpt／description 的優先權、程式碼內範例與完整正文。相關摘要／adapter 測試通過。
 - [x] EX02 加入 /摘要分界（more／excerpt／summary 搜尋）與區塊插入入口；呈現虛線標記及明確刪除，保留 MDX／Markdown 原語法，不要求操作原始碼 textarea。
 - [x] EX03 在隔離 workspace 驗證插入／刪除／undo／儲存／重載／私人預覽全文、390px 與 Chromium／Firefox，更新服務及本地 Blog 預覽；每小步 commit，不修改真人筆記或公開快照，不自動部署 GitHub。
-
+- [x] EX04 `/more` 摘要分界在視覺編輯器中只能插入一次：已有頂層分界時隱藏 `/摘要`、`/more`、`/excerpt` 共用指令與區塊插入入口，並在插入處再次檢查；保留既有／原始碼中的重複分界，不靜默改寫 MDX，摘要仍只取第一個頂層分界。驗收：adapter 保留與辨識測試、article-content 第一分界測試、Chromium／Firefox 編輯器驗證通過。
 - EX01–EX03：60 個摘要／MDX adapter 測試、Astro check（0 errors／0 warnings）、notes／static build、閱讀 metadata／TOC／build provenance 與四篇草稿排除通過；Chromium／Firefox 既有區塊回歸及摘要分界插入／刪除／單次 undo／重載／390px／私人預覽全文通過。沿用 verify-notes-blocks，不另增一套驗證伺服器。4324 服務與 4325 本地靜態預覽已更新；未改寫真人筆記或公開快照，未 push／部署 GitHub。
+- EX04：73 個摘要／MDX adapter tests 通過；verify:blocks 的 Chromium／Firefox 插入、入口隱藏、刪除／undo／重載／390px 與預覽全文通過；Astro check 0 errors／0 warnings（18 hints）。完整 verify:notes 未執行。
 
 
 ## 個人批注與 AI 摘要（2026-11-07）

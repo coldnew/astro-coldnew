@@ -8,6 +8,7 @@ import {
   targetFromEditorRange,
 } from '../../lib/annotation-projection.mjs';
 import {
+  hasExcerptBoundaryBlock,
   loadMdx,
   replaceCodeBody,
   saveMdx,
@@ -40,6 +41,21 @@ test('excerpt boundary is compact metadata and survives unrelated paragraph edit
   expect(
     blocks.filter((block) => (block.value[0] as any).props?.kind === 'excerpt')
   ).toHaveLength(1);
+});
+test('excerpt insertion is considered occupied only by top-level excerpt blocks', () => {
+  const code = loadMdx('```mdx\n{/* more */}\n```');
+  expect(hasExcerptBoundaryBlock(code.value)).toBe(false);
+
+  const duplicate = loadMdx('Intro\n\n{/* more */}\n\nBody\n\n{/* more */}\n');
+  expect(hasExcerptBoundaryBlock(duplicate.value)).toBe(true);
+  expect(
+    Object.values(duplicate.value).filter((block) =>
+      block.value.some((node) => (node as any).props?.kind === 'excerpt')
+    )
+  ).toHaveLength(2);
+  expect(saveMdx(duplicate.value, duplicate.session)).toBe(
+    'Intro\n\n{/* more */}\n\nBody\n\n{/* more */}\n'
+  );
 });
 test('no-op and local edits preserve source, code meta and CRLF outside edited block', () => {
   const { value, session } = loadMdx(mixed);
