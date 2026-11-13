@@ -449,6 +449,7 @@ button {
   top: 50%;
   transform: translateY(-50%);
   z-index: 1;
+  display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
@@ -469,6 +470,7 @@ button {
 .article-image-viewer-prev:hover,
 .article-image-viewer-next:hover { background: rgb(0 0 0 / 0.65); }
 .article-image-viewer-thumbs {
+  display: flex;
   justify-content: center;
   gap: 8px;
   margin-top: 12px;
