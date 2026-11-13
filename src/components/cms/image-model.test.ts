@@ -130,6 +130,53 @@ test('an image carousel loads as one block, saves its images in order and edits 
   ).toBeDefined();
 });
 
+test('carousel variants round-trip while legacy and unknown variants stay safe', () => {
+  for (const variant of ['coverflow', 'thumbnails']) {
+    const source = `<ImageCarousel variant="${variant}">\n\n![one](one.png)\n\n![two](two.png)\n\n</ImageCarousel>\n`;
+    const loaded = loadMdx(source);
+    const block = Object.values(loaded.value).find(
+      (candidate) => candidate.type === 'ImageCarousel'
+    );
+    expect((block?.value[0] as any)?.props?.variant).toBe(variant);
+    expect(saveMdx(loaded.value, loaded.session)).toBe(source);
+
+    const images = (block?.value[0] as any).children;
+    images[1].props.alt = 'second image';
+    const saved = saveMdx(loaded.value, loaded.session);
+    expect(saved).toContain(`<ImageCarousel variant="${variant}">`);
+    expect(saved.indexOf('one.png')).toBeLessThan(saved.indexOf('two.png'));
+    expect(saved).toContain('![second image](two.png)');
+    expect(
+      (
+        Object.values(loadMdx(saved).value).find(
+          (candidate) => candidate.type === 'ImageCarousel'
+        )?.value[0] as any
+      )?.props?.variant
+    ).toBe(variant);
+  }
+
+  const legacy = loadMdx(
+    '<ImageCarousel>\n\n![one](one.png)\n\n</ImageCarousel>\n'
+  );
+  const legacyBlock = Object.values(legacy.value).find(
+    (candidate) => candidate.type === 'ImageCarousel'
+  );
+  expect((legacyBlock?.value[0] as any)?.props?.variant).toBe('basic');
+  expect(saveMdx(legacy.value, legacy.session)).toBe(
+    '<ImageCarousel>\n\n![one](one.png)\n\n</ImageCarousel>\n'
+  );
+
+  const unsupported =
+    '<ImageCarousel variant="unknown">\n\n![one](one.png)\n\n</ImageCarousel>\n';
+  const unknown = loadMdx(unsupported);
+  expect(
+    Object.values(unknown.value).some(
+      (candidate) => candidate.type === 'ImageCarousel'
+    )
+  ).toBe(false);
+  expect(saveMdx(unknown.value, unknown.session)).toBe(unsupported);
+});
+
 test('a carousel with anything but images stays editable source', () => {
   const { value } = loadMdx(
     '<ImageCarousel>\n\ntext\n\n![one](one.png)\n\n</ImageCarousel>\n'

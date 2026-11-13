@@ -7,6 +7,7 @@ import type { PhrasingContent, RootContent } from 'mdast';
 import { cleanUrl, cleanUrlsInText } from '../../lib/clean-url';
 import { isValidDay } from '../../lib/date-mention';
 import { isExcerptBoundary } from '../../lib/excerpt-boundary';
+import { imageCarouselVariant } from '../../lib/image-carousel';
 import {
   ALERT_STYLES,
   listBullet,
@@ -474,9 +475,10 @@ function project(
       type: 'ImageCarousel',
       root: element(
         'image-carousel',
-        carousel.map((props) =>
+        carousel.images.map((props) =>
           element('image', [{ text: '' }], { ...props, nodeType: 'void' })
-        )
+        ),
+        { variant: carousel.variant }
       ),
     };
   const gallery = readImageGallery(node, raw, allowJsx);
@@ -891,14 +893,18 @@ function printBlock(
   if (block.type === 'LinkPicker') return '';
   if (block.type === 'Image') return writeImage(root.props ?? {}, format);
   if (block.type === 'ImageGallery') return writeImageGallery(root, format);
-  if (block.type === 'ImageCarousel')
+  if (block.type === 'ImageCarousel') {
+    const variant = imageCarouselVariant(root.props?.variant);
+    if (!variant) throw new Error('Invalid image carousel variant');
     return writeImageCarousel(
       (root.children as any[]).map((image) => {
         const { nodeType: _nodeType, ...props } = image.props ?? {};
         return props;
       }),
-      format
+      format,
+      variant
     );
+  }
   if (block.type === 'KnowledgeSource') return String(root.props?.source ?? '');
   if (block.type === 'Code' && typeof root.props?.source === 'string')
     return root.props.source;

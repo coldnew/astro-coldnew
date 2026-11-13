@@ -1,3 +1,7 @@
+import {
+  type ImageCarouselVariant,
+  imageCarouselVariant,
+} from '../../lib/image-carousel';
 import { printKnowledge } from '../../lib/knowledge-syntax';
 
 export function imageProps(src = '', alt = '', title = '') {
@@ -265,22 +269,41 @@ export function readImageCarousel(node: any, allowJsx: boolean) {
     !allowJsx ||
     node.type !== 'mdxJsxFlowElement' ||
     node.name !== 'ImageCarousel' ||
-    node.attributes.length ||
+    !Array.isArray(node.attributes) ||
     !node.children.length
   )
     return null;
+  let variant: ImageCarouselVariant = 'basic';
+  let sawVariant = false;
+  for (const attribute of node.attributes) {
+    if (
+      attribute.type !== 'mdxJsxAttribute' ||
+      attribute.name !== 'variant' ||
+      typeof attribute.value !== 'string' ||
+      sawVariant
+    )
+      return null;
+    const parsed = imageCarouselVariant(attribute.value);
+    if (!parsed) return null;
+    variant = parsed;
+    sawVariant = true;
+  }
   const images = node.children.map((child: any) => readImage(child, true));
-  return images.includes(null) ? null : (images as Record<string, any>[]);
+  return images.includes(null)
+    ? null
+    : { images: images as Record<string, any>[], variant };
 }
 
 export function writeImageCarousel(
   images: Record<string, any>[],
-  format: 'md' | 'mdx'
+  format: 'md' | 'mdx',
+  variant: ImageCarouselVariant = 'basic'
 ) {
   if (format === 'md') throw new Error('Image carousel requires MDX');
   if (!images.length) return '';
+  const attribute = variant === 'basic' ? '' : ` variant="${variant}"`;
   return [
-    '<ImageCarousel>',
+    `<ImageCarousel${attribute}>`,
     ...images.map((image) => writeImage(image, format)),
     '</ImageCarousel>',
   ].join('\n\n');

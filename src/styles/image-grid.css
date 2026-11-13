@@ -25,3 +25,19 @@
 .note-carousel-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: currentColor; opacity: .25; cursor: pointer; }
 .note-carousel-dots button[aria-current='true'] { opacity: .8; }
 @media (pointer: coarse) { .note-carousel-dots button { width: 10px; height: 10px; } }
+
+/* The 3D effect is progressive enhancement; the scroll-snap strip still works without JS. */
+.note-carousel[data-variant='coverflow'][data-carousel-ready] .note-carousel-track { gap: 0; padding-inline: max(15%, calc((100% - 560px) / 2)); perspective: 1200px; perspective-origin: center; }
+.note-carousel[data-variant='coverflow'][data-carousel-ready] .note-carousel-track > * { flex-basis: min(70%, 560px); transform-origin: center; transition: transform .35s ease, opacity .35s ease; backface-visibility: hidden; }
+.note-carousel[data-variant='coverflow'][data-carousel-ready] .note-carousel-track > [data-carousel-active='true'] { scroll-snap-align: center; }
+
+.note-carousel-thumbnails { display: flex; justify-content: center; gap: 8px; overflow-x: auto; padding: 12px 2px 3px; scrollbar-width: thin; }
+.note-carousel-thumbnails[hidden] { display: none; }
+.note-carousel-thumbnails button { flex: 0 0 clamp(56px, 14vw, 84px); height: clamp(42px, 10vw, 64px); overflow: hidden; padding: 2px; border: 2px solid transparent; border-radius: 6px; background: transparent; cursor: pointer; }
+.note-carousel-thumbnails button[aria-current='true'] { border-color: currentColor; }
+.note-carousel-thumbnails button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.note-carousel-thumbnails img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+@media (prefers-reduced-motion: reduce) {
+  .note-carousel[data-variant='coverflow'] .note-carousel-track > * { transition: none; }
+}

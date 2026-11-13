@@ -120,14 +120,103 @@ try {
     assert.equal((markdown.match(/!\[/g) ?? []).length, 3);
     assert(markdown.indexOf('開頭') < markdown.indexOf('<ImageCarousel>'));
 
-    // The preview shows one image at a time; arrows and dots move it.
+    const stylePicker = block.locator('select[aria-label="輪播樣式"]');
+    await stylePicker.selectOption('coverflow');
+    markdown = await disk((text) =>
+      text.includes('<ImageCarousel variant="coverflow">')
+    );
+    // Let the successful save finish cleaning up its pending draft before
+    // reloading; otherwise draft recovery surfaces a stale unconfirmed save.
+    await delay(2000);
+    await page.reload();
+    await block.filter({ hasText: '輪播・3 張圖片' }).waitFor();
+    assert.equal(
+      await block.locator('select[aria-label="輪播樣式"]').inputValue(),
+      'coverflow'
+    );
+
+    const previewUrl = `${origin}/preview?page=${encodeURIComponent(note.id)}`;
+    // The 3D layout is a progressive enhancement over the swipeable strip.
+    const coverflowPreview = await browser.newPage({
+      viewport: { width: 1000, height: 900 },
+    });
+    coverflowPreview.on('pageerror', (error) => errors.push(error.message));
+    await coverflowPreview.goto(previewUrl);
+    const coverflow = coverflowPreview.locator('[data-carousel-ready]');
+    await coverflow.waitFor();
+    assert.equal(await coverflow.getAttribute('data-variant'), 'coverflow');
+    await coverflowPreview.waitForFunction(() =>
+      [
+        ...document.querySelectorAll(
+          '[data-carousel] .note-carousel-track > *'
+        ),
+      ].some((slide) => slide.style.transform.includes('rotateY'))
+    );
+    assert.equal(await coverflow.getAttribute('data-index'), '0');
+    await coverflow.locator('.note-carousel-track').focus();
+    await coverflowPreview.keyboard.press('ArrowRight');
+    await coverflowPreview.waitForFunction(
+      () => document.querySelector('[data-carousel]')?.dataset.index === '1'
+    );
+    await coverflowPreview.setViewportSize({ width: 390, height: 844 });
+    await coverflowPreview.waitForFunction(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    );
+    await coverflowPreview.close();
+
+    await block
+      .locator('select[aria-label="輪播樣式"]')
+      .selectOption('thumbnails');
+    assert.equal(
+      await block.locator('select[aria-label="輪播樣式"]').inputValue(),
+      'thumbnails'
+    );
+    assert.equal(await block.getAttribute('data-variant'), 'thumbnails');
+    markdown = await disk((text) =>
+      text.includes('<ImageCarousel variant="thumbnails">')
+    );
+    const thumbnailPreview = await browser.newPage({
+      viewport: { width: 1000, height: 900 },
+    });
+    thumbnailPreview.on('pageerror', (error) => errors.push(error.message));
+    await thumbnailPreview.goto(previewUrl);
+    const thumbnailCarousel = thumbnailPreview.locator('[data-carousel-ready]');
+    await thumbnailCarousel.waitFor();
+    assert.equal(
+      await thumbnailCarousel.getAttribute('data-variant'),
+      'thumbnails'
+    );
+    const thumbnails = thumbnailCarousel.locator(
+      '.note-carousel-thumbnails button'
+    );
+    await thumbnails.first().waitFor();
+    assert.equal(await thumbnails.count(), 3);
+    await thumbnails.nth(2).click();
+    await thumbnailPreview.waitForFunction(
+      () => document.querySelector('[data-carousel]')?.dataset.index === '2'
+    );
+    assert.equal(await thumbnails.nth(2).getAttribute('aria-current'), 'true');
+    await thumbnailPreview.setViewportSize({ width: 390, height: 844 });
+    await thumbnailPreview.waitForFunction(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    );
+    await thumbnailPreview.close();
+
+    await block.locator('select[aria-label="輪播樣式"]').selectOption('basic');
+    markdown = await disk(
+      (text) =>
+        !text.includes('variant="coverflow"') &&
+        !text.includes('variant="thumbnails"')
+    );
+    // The original layout remains the default; arrows, dots and keyboard work.
     const preview = await browser.newPage({
       viewport: { width: 1000, height: 900 },
     });
     preview.on('pageerror', (error) => errors.push(error.message));
-    await preview.goto(`${origin}/preview?page=${encodeURIComponent(note.id)}`);
+    await preview.goto(previewUrl);
     const carousel = preview.locator('[data-carousel-ready]');
     await carousel.waitFor();
+    assert.equal(await carousel.getAttribute('data-variant'), 'basic');
     const index = () => carousel.getAttribute('data-index');
     assert.equal(await index(), '0');
     assert(await carousel.getByRole('button', { name: '上一張' }).isDisabled());
@@ -153,7 +242,6 @@ try {
         }).length === 1
       );
     });
-    // Keyboard arrows work on the focused strip.
     await carousel.locator('.note-carousel-track').focus();
     await preview.keyboard.press('ArrowLeft');
     await preview.waitForFunction(
@@ -164,6 +252,34 @@ try {
       () => document.documentElement.scrollWidth <= window.innerWidth
     );
     await preview.close();
+
+    // Without JS every style degrades to a keyboard-focusable scroll-snap strip.
+    const staticContext = await browser.newContext({
+      javaScriptEnabled: false,
+      viewport: { width: 390, height: 844 },
+    });
+    const staticPreview = await staticContext.newPage();
+    await staticPreview.goto(previewUrl);
+    const staticCarousel = staticPreview.locator('.note-carousel');
+    const staticTrack = staticCarousel.locator('.note-carousel-track');
+    await staticTrack.waitFor();
+    assert.equal(
+      await staticCarousel.getAttribute('data-carousel-ready'),
+      null
+    );
+    assert(
+      await staticTrack.evaluate(
+        (track) => track.scrollWidth > track.clientWidth
+      )
+    );
+    await staticTrack.evaluate((track) => {
+      track.scrollLeft = track.clientWidth;
+    });
+    await staticPreview.waitForFunction(
+      () =>
+        (document.querySelector('.note-carousel-track')?.scrollLeft ?? 0) > 0
+    );
+    await staticContext.close();
 
     // Removing one image keeps the carousel with the other two.
     const second = block

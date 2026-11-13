@@ -1,13 +1,21 @@
 import type { ReactNode } from 'react';
+import { imageCarouselVariant } from '../lib/image-carousel';
 
 /**
  * Several images shown one at a time. Without JavaScript it is a
  * swipeable, scroll-snapping strip; `initCarousels` adds the arrows, dots
  * and keyboard keys. The images stay ordinary authored MDX.
  */
-export function ImageCarousel({ children }: { children?: ReactNode }) {
+export function ImageCarousel({
+  children,
+  variant: rawVariant,
+}: {
+  children?: ReactNode;
+  variant?: string;
+}) {
+  const variant = imageCarouselVariant(rawVariant) ?? 'basic';
   return (
-    <div className="note-carousel" data-carousel="">
+    <div className="note-carousel" data-carousel="" data-variant={variant}>
       <div
         className="note-carousel-track"
         role="region"
@@ -34,6 +42,7 @@ export function ImageCarousel({ children }: { children?: ReactNode }) {
         ›
       </button>
       <div className="note-carousel-dots" hidden />
+      <div className="note-carousel-thumbnails" hidden />
     </div>
   );
 }
