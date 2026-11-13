@@ -22,3 +22,33 @@
   font: inherit;
   font-size: 12px;
 }
+
+.cms-image-carousel-add {
+  min-height: 28px;
+  border: 1px solid var(--cms-border);
+  border-radius: 5px;
+  padding: 2px 8px;
+  background: var(--cms-bg);
+  color: var(--cms-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.cms-image-carousel-add:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Mirror the preview's coverflow look in the editor (visual only). */
+.cms-image-carousel[data-variant='coverflow'] .cms-image-carousel-track {
+  gap: 0;
+  padding-inline: max(15%, calc((100% - 320px) / 2));
+  perspective: 1200px;
+  perspective-origin: center;
+}
+.cms-image-carousel[data-variant='coverflow'] .cms-image-carousel-track > * {
+  flex: 0 0 min(70%, 320px);
+  transform-origin: center;
+  transition: transform 0.35s ease, opacity 0.35s ease;
+  backface-visibility: hidden;
+}

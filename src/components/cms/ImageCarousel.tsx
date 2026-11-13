@@ -4,8 +4,11 @@ import {
   useYooptaEditor,
   YooptaPlugin,
 } from '@yoopta/editor';
+import { useContext, useRef, useState } from 'react';
 import { imageCarouselVariant } from '../../lib/image-carousel';
 import { ImageBlock } from './ImageBlock';
+import { imageProps } from './image-model';
+import { ImageUploadContext } from './page-context';
 import './ImageCarousel.css';
 
 function ImageCarouselBlock({
@@ -15,7 +18,40 @@ function ImageCarouselBlock({
   blockId,
 }: PluginElementRenderProps) {
   const editor = useYooptaEditor();
+  const upload = useContext(ImageUploadContext);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [adding, setAdding] = useState(false);
   const variant = imageCarouselVariant(element.props?.variant) ?? 'basic';
+
+  const handleFiles = async (files: FileList | null) => {
+    if (!files?.length || !upload || editor.readOnly) return;
+    setAdding(true);
+    try {
+      for (const file of Array.from(files)) {
+        const image = await upload(file);
+        editor.insertElement({
+          blockId,
+          type: 'image',
+          at: 'end',
+          props: {
+            ...imageProps(
+              image.url,
+              image.fileName
+                .replace(/\.[^.]+$/, '')
+                .replace(/[-_]+/g, ' ')
+                .trim()
+            ),
+            nodeType: 'void',
+          },
+        });
+      }
+    } catch (err) {
+      // swallow; editor status handled elsewhere
+    } finally {
+      setAdding(false);
+      if (fileInput.current) fileInput.current.value = '';
+    }
+  };
 
   return (
     <div {...attributes} className="cms-image-carousel" data-variant={variant}>
@@ -43,6 +79,26 @@ function ImageCarouselBlock({
             <option value="thumbnails">縮圖導覽</option>
           </select>
         </label>
+        {!editor.readOnly && (
+          <>
+            <button
+              type="button"
+              className="cms-image-carousel-add"
+              disabled={adding || !upload}
+              onClick={() => fileInput.current?.click()}
+            >
+              {adding ? '上傳中…' : '＋ 新增圖片'}
+            </button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(event) => handleFiles(event.target.files)}
+            />
+          </>
+        )}
       </div>
       <div className="cms-image-carousel-track">{children}</div>
     </div>
