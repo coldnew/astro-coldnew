@@ -52,3 +52,34 @@
   transition: transform 0.35s ease, opacity 0.35s ease;
   backface-visibility: hidden;
 }
+
+.cms-image-carousel-thumbs {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  overflow-x: auto;
+  padding: 4px;
+}
+.cms-image-carousel-thumbs[hidden] {
+  display: none;
+}
+.cms-image-carousel-thumbs button {
+  flex: 0 0 56px;
+  height: 42px;
+  overflow: hidden;
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.cms-image-carousel-thumbs button[aria-current='true'] {
+  border-color: var(--cms-accent, #9cb7d9);
+}
+.cms-image-carousel-thumbs img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
