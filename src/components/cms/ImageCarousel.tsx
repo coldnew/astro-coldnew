@@ -74,7 +74,13 @@ function ImageCarouselBlock({
       thumbs.hidden = true;
       return;
     }
-    const images = [...track.querySelectorAll<HTMLImageElement>('img')];
+    const images = [...track.children]
+      .map((child) =>
+        child instanceof HTMLElement
+          ? child.querySelector<HTMLImageElement>('img')
+          : null
+      )
+      .filter((img): img is HTMLImageElement => img !== null);
     if (images.length <= 1) {
       thumbs.replaceChildren();
       thumbs.hidden = true;
