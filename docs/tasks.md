@@ -1855,6 +1855,7 @@ Chromium／Firefox 的 live-source／改名／載入中輸入保留（含 Indexe
 - [x] PV01 開發伺服器（4321）提供 `/blog/_assets/`。自 13aa93a8 起公開附件只在 production build 時複製，dev 的公開文章圖片全部 404；新增只接受 64 位 hex 檔名的唯讀 middleware，從同一個 generated 目錄提供，路徑穿越回 404。
 - [x] PV02 私人預覽只顯示內容，但呈現與公開文章一致。抽出共用 `ArticleHeader`（標題、發表／更新日期、分類、標籤），公開版面與預覽共用；預覽使用公開文章的 blog-frame／800px 閱讀欄與 padding、blog 主題，不含站台導覽、目錄與頁尾。即時預覽的標頭改用與發布相同的 `projectMetadata`（含已發布或撤稿版本的發布設定），例如發布時保存的日期不再與預覽不同。STM32 範例於 1280px／390px、深淺色比對：欄寬、字級、行高、顏色、標題與正文 HTML 一致；接續／延伸閱讀屬站台導覽，不在預覽中。803 tests、Astro check 0 errors 通過。
 - [x] PV03 文章圖片點擊放大，公開 Blog 與私人預覽共用 `src/scripts/image-zoom.ts`（原本只有編輯器有）。原生 dialog、Esc／點背景或放大圖關閉、Enter／空白鍵可開啟並還原焦點；連結內圖片與卡片頭像不放大。Chromium／Firefox 於 1280／390px、深淺色驗證 4321 Blog、4321 與 4324 預覽皆可開關且置中。
+- [x] PV04 圖片放大檢視加入輪播縮圖導覽：放大屬於 `<ImageCarousel>` 的圖片時，dialog 顯示該輪播所有圖片的縮圖列與左右箭頭，點縮圖或按左右鍵切換放大圖並更新 aria-current，單張圖片維持原本單圖檢視。公開 Blog 與私人預覽共用 `src/scripts/image-zoom.ts` 與 `global.css`。
 
 ## 雙瀏覽器同頁編輯同步（2026-11-11）
 
