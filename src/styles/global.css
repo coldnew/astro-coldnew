@@ -503,7 +503,7 @@ button {
   height: 100%;
   object-fit: cover;
 }
-.article-image-viewer > button {
+.article-image-viewer > button.article-image-viewer-close {
   position: fixed;
   top: 12px;
   right: 12px;
