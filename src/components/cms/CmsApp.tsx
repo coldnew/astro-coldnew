@@ -26,6 +26,7 @@ import {
 import { excerptBoundary } from '../../lib/excerpt-boundary';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 import { localDay } from '../../lib/local-day.mjs';
+import { getMarkdownStats, getTextStats } from '../../lib/markdown-stats';
 import { summaryFreshness, summaryProvenance } from '../../lib/page-notes.mjs';
 import {
   instantiateTemplate,
@@ -1201,27 +1202,6 @@ function getPostTime(post: PostSummary, field: 'date' | 'updated') {
   return value ? new Date(value).getTime() : 0;
 }
 
-function getMarkdownStats(markdown: string) {
-  const words = markdown
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  const headings = [...markdown.matchAll(/^#{1,6}\s+/gm)].length;
-  const codeBlocks = [...markdown.matchAll(/^```/gm)].length / 2;
-  const images = [...markdown.matchAll(/!\[[^\]]*]\(/g)].length;
-
-  return {
-    words: words.length,
-    chars: markdown.length,
-    headings,
-    codeBlocks: Math.floor(codeBlocks),
-    images,
-    minutes: Math.max(1, Math.ceil(words.length / 260)),
-  };
-}
-
 /** A request error for people: without the "409: " status prefix. */
 const errorText = (err: unknown) =>
   (err instanceof Error ? err.message : String(err)).replace(/^\d{3}: /, '');
@@ -1400,6 +1380,30 @@ export function CmsApp() {
     setAiOpen(false);
   }, [selectedPath]);
   const [mode, setMode] = useState<Mode>('markdown');
+  const [selectedText, setSelectedText] = useState('');
+  useEffect(() => {
+    const updateSelection = () => {
+      const selection = window.getSelection();
+      const anchor =
+        selection?.anchorNode instanceof Element
+          ? selection.anchorNode
+          : selection?.anchorNode?.parentElement;
+      const insideEditor = Boolean(
+        anchor?.closest(
+          '.cms-editor .yoopta-editor, .cms-source-host .cm-content'
+        )
+      );
+      const text =
+        selection && !selection.isCollapsed && insideEditor
+          ? selection.toString()
+          : '';
+      setSelectedText((current) => (current === text ? current : text));
+    };
+
+    document.addEventListener('selectionchange', updateSelection);
+    return () =>
+      document.removeEventListener('selectionchange', updateSelection);
+  }, []);
   const [sourceJump, setSourceJump] = useState<{ offset: number } | null>(null);
   useEffect(() => {
     if (sourceJump === null || mode !== 'markdown') return;
@@ -1737,6 +1741,10 @@ export function CmsApp() {
     return page ? [page] : [];
   });
   const stats = useMemo(() => getMarkdownStats(markdown), [markdown]);
+  const selectedStats = useMemo(
+    () => (selectedText ? getTextStats(selectedText) : null),
+    [selectedText]
+  );
   const pageLinkQuery = pageLinkMenu?.query;
   // `[[Page#heading`: the page whose headings are offered, if any.
   const pageLinkOpenedBy = pageLinkMenu?.opener;
@@ -9086,8 +9094,14 @@ export function CmsApp() {
                 私人工作版本
                 {selectedPost?.published ? ' · Blog 已有匯出版本' : ''}
               </strong>
-              <span>{stats.minutes} min</span>
-              <span>{stats.words} words</span>
+              <span>約 {stats.minutes} 分鐘</span>
+              <span>{stats.words} 字</span>
+              <span>{stats.chars} 字元</span>
+              {selectedStats && (
+                <span role="status">
+                  選取 {selectedStats.words} 字・{selectedStats.chars} 字元
+                </span>
+              )}
               <span>{stats.headings} headings</span>
               <span>{stats.codeBlocks} code blocks</span>
               <span className="cms-stats-file">
@@ -9664,14 +9678,19 @@ export function CmsApp() {
                 </div>
               </div>
 
-              {mode === 'markdown' && (
-                <div className="cms-editor-status">
-                  <span>{markdownView}</span>
-                  <span>{stats.chars} chars</span>
-                  <span>Cmd/Ctrl+S saves</span>
-                  {uploadingImages > 0 && <span>Uploading images...</span>}
-                </div>
-              )}
+              <div className="cms-editor-status">
+                {mode === 'markdown' && <span>{markdownView}</span>}
+                <span>約 {stats.minutes} 分鐘</span>
+                <span>{stats.words} 字</span>
+                <span>{stats.chars} 字元</span>
+                {selectedStats && (
+                  <span role="status">
+                    選取 {selectedStats.words} 字・{selectedStats.chars} 字元
+                  </span>
+                )}
+                {mode === 'markdown' && <span>Cmd/Ctrl+S saves</span>}
+                {uploadingImages > 0 && <span>Uploading images...</span>}
+              </div>
 
               <input
                 ref={imageInputRef}

@@ -97,6 +97,35 @@ try {
     const block = (text) =>
       page.locator('[data-yoopta-block-id]').filter({ hasText: text }).first();
     const menu = page.getByRole('menu', { name: '區塊操作' });
+    const selectedStats = page.locator('.cms-editor-status [role="status"]');
+    await page.evaluate(() => {
+      const editor = [
+        ...document.querySelectorAll(
+          '.cms-editor .yoopta-editor, .cms-source-host .cm-content'
+        ),
+      ].find((element) => element.getClientRects().length > 0);
+      if (!editor) throw new Error('No visible editor found');
+      const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+      let node = walker.nextNode();
+      while (node) {
+        const start = node.textContent.indexOf('Convert');
+        if (start >= 0) {
+          const range = document.createRange();
+          range.setStart(node, start);
+          range.setEnd(node, start + 'Convert'.length);
+          window.getSelection().removeAllRanges();
+          window.getSelection().addRange(range);
+          document.dispatchEvent(new Event('selectionchange'));
+          return;
+        }
+        node = walker.nextNode();
+      }
+      throw new Error('Could not select the first paragraph');
+    });
+    await selectedStats
+      .getByText('選取 1 字・7 字元', { exact: true })
+      .waitFor();
+    await page.evaluate(() => window.getSelection().removeAllRanges());
     const caretAtEnd = async (text) => {
       const leaf = block(text).locator('[data-slate-string]').last();
       const box = await leaf.boundingBox();
