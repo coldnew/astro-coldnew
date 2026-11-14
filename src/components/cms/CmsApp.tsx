@@ -98,6 +98,7 @@ import { ImageBlock } from './ImageBlock';
 import { ImageCarousel } from './ImageCarousel';
 import { ImageGallery } from './ImageGallery';
 import { imageProps } from './image-model';
+import { ImeComposition } from './ime-composition';
 import { KeyboardViewport } from './KeyboardViewport';
 import {
   KnowledgeCallout,
@@ -2349,7 +2350,14 @@ export function CmsApp() {
   const findShortcutRef = useRef<(event: globalThis.KeyboardEvent) => void>(
     () => {}
   );
+  const ime = useRef(new ImeComposition());
+  // biome-ignore lint/correctness/useExhaustiveDependencies: changing page or mode invalidates unfinished composition callbacks.
+  useEffect(() => {
+    ime.current.cancel();
+    return () => ime.current.cancel();
+  }, [selectedPath, mode]);
   findShortcutRef.current = (event) => {
+    if (ime.current.blocks(event)) return;
     // ⌥⌘N (Ctrl+Alt+N): quick capture. ⌘⇧N belongs to the browser.
     if (
       (event.metaKey || event.ctrlKey) &&
@@ -2413,6 +2421,7 @@ export function CmsApp() {
   useEffect(() => setFind(null), [selectedPath, mode]);
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (ime.current.blocks(event)) return;
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey)
         return;
       const key = event.key.toLowerCase();
@@ -4448,6 +4457,7 @@ export function CmsApp() {
   /** `soft`: right after opening, a missing slash may not be committed yet. */
   const syncYooptaSlashSearch = useCallback(
     (soft = false) => {
+      if (ime.current.active || ime.current.settling) return;
       const selection = window.getSelection();
       const anchorNode = selection?.anchorNode;
       const anchorElement =
@@ -4488,11 +4498,13 @@ export function CmsApp() {
   }, [editor, yooptaSlash.open, syncYooptaSlashSearch]);
 
   const slashAnchorRef = useRef<DOMRect | null>(null);
-  const openYooptaSlash = useCallback((target: HTMLElement) => {
+  const openYooptaSlash = useCallback((target: HTMLElement, search = '') => {
     slashBlockRef.current =
       target.closest<HTMLElement>('[data-yoopta-block-id]')?.dataset
         .yooptaBlockId ?? null;
     requestAnimationFrame(() => {
+      if (ime.current.active || ime.current.settling || !target.isConnected)
+        return;
       const selection = window.getSelection();
       const range =
         selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
@@ -4507,7 +4519,7 @@ export function CmsApp() {
       slashAnchorRef.current = rect;
       setYooptaSlash({
         open: true,
-        search: '',
+        search,
         selected: 0,
         ...placeMenu(rect, SLASH_MENU_SIZE),
       });
@@ -4766,6 +4778,7 @@ export function CmsApp() {
     setPageLinkMenu(next);
   };
   const syncPageLinkMenu = (opening: boolean) => {
+    if (ime.current.active || ime.current.settling) return;
     const pageLinkMenu = pageLinkMenuRef.current;
     const anchor = window.getSelection()?.anchorNode;
     const blockId =
@@ -6091,6 +6104,7 @@ export function CmsApp() {
 
   /** Turns Markdown typed into a paragraph into the formatting it means. */
   const applyMarkdownShortcut = (blockId: string) => {
+    if (ime.current.active || ime.current.settling) return;
     const block = editor.getEditorValue()[blockId];
     const slate = editor.blockEditorsMap[blockId];
     if (!block || !slate) return;
@@ -6151,6 +6165,13 @@ export function CmsApp() {
   };
 
   const handleYooptaKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Keep native IME defaults, but do not let application or Yoopta handlers
+    // interpret candidate keys as editing commands (including Safari's 229).
+    if (ime.current.blocks(event.nativeEvent)) {
+      if (ime.current.trailingEnter(event.nativeEvent)) event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     // Inputs inside blocks (e.g. a linked database's cells) keep their keys.
     if (
       event.target instanceof Element &&
@@ -6470,6 +6491,7 @@ export function CmsApp() {
   };
 
   const handleShellKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (ime.current.blocks(event.nativeEvent)) return;
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
       event.preventDefault();
       savePost();
@@ -7153,6 +7175,7 @@ export function CmsApp() {
           inputVersionRef.current++;
       }}
       onKeyDown={(event) => {
+        if (ime.current.blocks(event.nativeEvent)) return;
         if (event.key === 'Escape') setSidebarOpen(false);
         handleShellKeyDown(event);
       }}
@@ -9732,13 +9755,49 @@ export function CmsApp() {
                   mode === 'visual' ? 'cms-editor visible' : 'cms-editor'
                 }
                 onKeyDownCapture={handleYooptaKeyDown}
-                onCompositionEnd={() => {
-                  // `:笑` arrives as an IME commit, not as key presses.
-                  requestAnimationFrame(() =>
-                    syncPageLinkMenuRef.current(true)
-                  );
-                  if (yooptaSlash.open)
-                    requestAnimationFrame(() => syncYooptaSlashSearch());
+                onCompositionStart={(event) => {
+                  const target =
+                    event.target instanceof HTMLElement ? event.target : null;
+                  if (
+                    !target?.closest('.yoopta-slate') ||
+                    target.closest('input,textarea,select,.cm-editor')
+                  )
+                    return;
+                  ime.current.start();
+                  closeYooptaSlash();
+                  setLinkMenu(null);
+                }}
+                onCompositionEnd={(event) => {
+                  const target =
+                    event.target instanceof HTMLElement ? event.target : null;
+                  if (
+                    !target?.closest('.yoopta-slate') ||
+                    target.closest('input,textarea,select,.cm-editor')
+                  )
+                    return;
+                  const version = ime.current.end();
+                  // Let Slate commit the final text before reading any triggers.
+                  requestAnimationFrame(() => {
+                    if (!ime.current.finish(version) || !target.isConnected)
+                      return;
+                    syncPageLinkMenuRef.current(true);
+                    const before = textBeforeCaret();
+                    const slash = before.lastIndexOf('/');
+                    if (slash >= 0 && slashOpensAfter(before.slice(0, slash)))
+                      openYooptaSlash(
+                        target,
+                        before.slice(slash + 1).trimStart()
+                      );
+                  });
+                }}
+                onBlurCapture={(event) => {
+                  if (
+                    (ime.current.active || ime.current.settling) &&
+                    !event.currentTarget.contains(
+                      event.relatedTarget as Node | null
+                    )
+                  )
+                    ime.current.cancel();
                 }}
                 onMouseDownCapture={(event) => {
                   // Upstream rectangle selection also starts on right-click.
