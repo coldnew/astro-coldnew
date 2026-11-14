@@ -87,6 +87,7 @@ K03  待實機   待實機
 | 版面、鍵盤幾何、拖曳、多選 | `rtk npm run verify:ipad` | 真正的螢幕鍵盤、Safari 原生選單／選取把手、原生手指捲動與拖放。 |
 | 程式碼游標 | `rtk proxy node scripts/verify-notes-code-caret.mjs` | 實機輸入法與外接鍵盤的系統攔截。 |
 | 外接鍵盤與觸控板 | `rtk proxy env IPAD_CHECK=keyboard node scripts/verify-notes-ipad.mjs`（亦包含於完整 verify:ipad） | iPadOS／Safari 對實體鍵盤的攔截、真正的 Magic Keyboard、長按 ⌘ 原生清單。詳見 [IP07 紀錄](./ipad-ip07-verification.md)。 |
+| 原生選字避讓 | `rtk proxy env IPAD_CHECK=selection node scripts/verify-notes-ipad.mjs`（亦包含於完整 verify:ipad） | 原生選單實際位置、放大鏡、選取把手與真正雙指縮放。詳見 [IP05 紀錄](./ipad-ip05-verification.md)。 |
 | 組字與功能選單 | `rtk proxy node scripts/verify-notes-emoji.mjs` | 實體 iPad 的注音／倉頡／手寫；Chromium 原生 IME 也不是 iPad Safari IME。 |
 | 圖片插入與輪播 | `rtk proxy node scripts/verify-notes-images.mjs`、`rtk proxy node scripts/verify-notes-image-input.mjs` | 照片／檔案／相機的系統選取器、真正的 HEIC 原檔、跨 App 拖入。 |
 

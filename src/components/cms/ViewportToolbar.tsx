@@ -8,7 +8,8 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { menuStyle, placeMenu, visibleArea } from './menu-placement';
+import { menuStyle, visibleArea } from './menu-placement';
+import { placeSelectionToolbar } from './selection-toolbar-placement';
 
 /** Native Safari/keyboard selections do not always update Yoopta's block path. */
 export function ViewportToolbarRoot({
@@ -61,6 +62,40 @@ export function ViewportToolbar({
   const marker = useRef<HTMLDivElement>(null);
   const editor = useYooptaEditor();
   const [style, setStyle] = useState<CSSProperties>();
+  const [touching, setTouching] = useState(false);
+  useLayoutEffect(() => {
+    let timer = 0;
+    const start = (event: TouchEvent) => {
+      if (
+        event.target instanceof Node &&
+        marker.current?.contains(event.target)
+      )
+        return;
+      clearTimeout(timer);
+      setTouching(true);
+    };
+    const end = (event: TouchEvent) => {
+      if (event.touches.length) return;
+      clearTimeout(timer);
+      timer = window.setTimeout(() => setTouching(false), 250);
+    };
+    // Passive listeners never take over selection handles, pinch or scrolling.
+    document.addEventListener('touchstart', start, { passive: true });
+    document.addEventListener('touchend', end, { passive: true });
+    document.addEventListener('touchcancel', end, { passive: true });
+    const reset = () => {
+      clearTimeout(timer);
+      setTouching(false);
+    };
+    window.addEventListener('blur', reset);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('touchstart', start);
+      document.removeEventListener('touchend', end);
+      document.removeEventListener('touchcancel', end);
+      window.removeEventListener('blur', reset);
+    };
+  }, []);
   useLayoutEffect(() => {
     if (!isOpen || hidden) return;
     let frame = 0;
@@ -85,14 +120,16 @@ export function ViewportToolbar({
             : blockElement?.getBoundingClientRect();
         if (!rect) return;
         const view = visibleArea();
-        const placement = placeMenu(
+        const placement = placeSelectionToolbar(
           rect,
           { width: element.offsetWidth, height: element.scrollHeight + 2 },
           view,
-          8,
-          8,
-          true
+          window.matchMedia('(pointer: coarse)').matches
         );
+        if (!placement) {
+          setStyle({ visibility: 'hidden', position: 'fixed' });
+          return;
+        }
         setStyle({
           ...menuStyle(placement),
           position: 'fixed',
@@ -127,7 +164,10 @@ export function ViewportToolbar({
       role="toolbar"
       aria-label="文字格式"
       className={`yoopta-ui-floating-toolbar ${props.className ?? ''}`}
-      style={style ?? { visibility: 'hidden', position: 'fixed' }}
+      style={{
+        ...(style ?? { visibility: 'hidden', position: 'fixed' }),
+        ...(touching ? { visibility: 'hidden' } : {}),
+      }}
     >
       {children}
     </div>,

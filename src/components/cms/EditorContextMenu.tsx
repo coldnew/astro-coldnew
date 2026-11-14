@@ -161,6 +161,7 @@ export function EditorContextMenu({
   }) => void;
 }) {
   const [menu, setMenu] = useState<Menu | null>(null);
+  const touchContext = useRef(false);
   const [position, setPosition] = useState({ left: 0, top: 0, maxHeight: 0 });
   const [error, setError] = useState('');
   const [linkInput, setLinkInput] = useState('');
@@ -465,6 +466,7 @@ export function EditorContextMenu({
     <div
       className="cms-context-surface"
       onPointerDown={(event) => {
+        touchContext.current = event.pointerType === 'touch';
         cancelTouch();
         longPressed.current = false;
         if (
@@ -511,12 +513,22 @@ export function EditorContextMenu({
             : event.target instanceof Node
               ? event.target.parentElement
               : null;
+        if (
+          target &&
+          leaveLongPressToSystem(target) &&
+          (touchContext.current ||
+            (event.nativeEvent as PointerEvent).pointerType === 'touch')
+        ) {
+          event.stopPropagation();
+          return;
+        }
         if (target && open(target, event.clientX, event.clientY)) {
           event.preventDefault();
           event.stopPropagation();
         }
       }}
       onKeyDown={(event) => {
+        touchContext.current = false;
         if (
           (event.metaKey || event.ctrlKey) &&
           !event.altKey &&

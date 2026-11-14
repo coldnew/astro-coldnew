@@ -15,7 +15,11 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { copyText } from './browser-utils';
-import { EDIT_LINK_EVENT, type LinkRequest } from './EditorContextMenu';
+import {
+  EDIT_LINK_EVENT,
+  type LinkRequest,
+  leaveLongPressToSystem,
+} from './EditorContextMenu';
 import { githubCandidate } from './github-convert';
 import { type SourceEditorHandle, sourceEditorFor } from './source-editor';
 
@@ -71,6 +75,13 @@ export function WorkspaceContextMenu({
   });
   actions.current = { onNew, onHome, onSettings, onOpenPage, pageActions };
   useEffect(() => {
+    let touchContext = false;
+    const pointer = (event: PointerEvent) => {
+      touchContext = event.pointerType === 'touch';
+    };
+    const typing = () => {
+      touchContext = false;
+    };
     const handler = (event: MouseEvent) => {
       const target =
         event.target instanceof Element
@@ -84,8 +95,18 @@ export function WorkspaceContextMenu({
         )
       )
         return;
-      event.preventDefault();
-      if (target.closest('.cms-context-menu')) return;
+      if (
+        target.closest('.cms-context-surface [data-yoopta-block-id]') &&
+        leaveLongPressToSystem(target) &&
+        (touchContext || (event as PointerEvent).pointerType === 'touch')
+      ) {
+        setMenu(null);
+        return;
+      }
+      if (target.closest('.cms-context-menu')) {
+        event.preventDefault();
+        return;
+      }
       // The editor's capture handler owns actual block actions. Everything
       // else gets the workspace/text/link menu, including blank space.
       if (
@@ -95,6 +116,7 @@ export function WorkspaceContextMenu({
         setMenu(null);
         return;
       }
+      event.preventDefault();
       event.stopPropagation();
       focus.current =
         document.activeElement instanceof HTMLElement
@@ -186,10 +208,14 @@ export function WorkspaceContextMenu({
         );
       }
     };
+    document.addEventListener('keydown', typing, true);
     document.addEventListener('keydown', keyboard, true);
     document.addEventListener('contextmenu', handler, true);
+    document.addEventListener('pointerdown', pointer, true);
     return () => {
       document.removeEventListener('contextmenu', handler, true);
+      document.removeEventListener('pointerdown', pointer, true);
+      document.removeEventListener('keydown', typing, true);
       document.removeEventListener('keydown', keyboard, true);
     };
   }, []);

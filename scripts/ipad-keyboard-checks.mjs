@@ -26,6 +26,10 @@ export async function checkIpadKeyboard({ page, api, origin, device }) {
       .first();
   await block('Keyboard alpha.').waitFor();
   const caret = async (value) => {
+    // Collapse the old selection before pointing at a paragraph that the
+    // touch toolbar (now below the selection) can temporarily cover.
+    await page.keyboard.press('ArrowRight');
+    await delay(100);
     await block(value).locator('[data-slate-string]').last().click();
     await page.keyboard.press('Meta+ArrowRight');
     await delay(100);
