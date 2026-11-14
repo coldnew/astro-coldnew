@@ -8,6 +8,7 @@ import '../../styles/image-grid.css';
 import { createRoot } from 'react-dom/client';
 import '../../styles/cms.css';
 import '../../styles/cms-touch.css';
+import '../../styles/cms-touch-drag.css';
 import '../../styles/cms-block-picking.css';
 import '../../styles/cms-phone.css';
 import '../../styles/cms-blockquote.css';

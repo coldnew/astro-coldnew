@@ -28,6 +28,7 @@ import {
   selectEditorBlock,
 } from './editor-deletion';
 import { setColor } from './text-format';
+import { TouchBlockDrag } from './touch-block-drag';
 import {
   movePickedBlocks,
   useTouchBlockSelection,
@@ -112,6 +113,7 @@ export function BlockDeletionControls({
   }, [editor]);
   return (
     <>
+      <TouchBlockDrag editor={editor} />
       {createPortal(
         <>
           <div className="cms-selection-box-layer">
@@ -137,7 +139,8 @@ export function BlockDeletionControls({
                   {/* Click opens the block menu; dragging moves the block(s). */}
                   <DragHandle blockId={blockId} asChild>
                     <FloatingBlockActions.Button
-                      title="拖曳以移動；點擊開啟區塊選單（也可按右鍵；Shift+點擊延伸選取）"
+                      title="拖曳以移動（觸控請長按）；點擊開啟區塊選單；Shift+點擊延伸選取"
+                      aria-description="觸控長按後拖曳，放開以移動；短點可開啟區塊選單"
                       aria-label="區塊選單"
                       aria-haspopup="menu"
                       data-block-target={blockId}

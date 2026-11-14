@@ -586,6 +586,204 @@ try {
       'Delta.',
     ]);
     assert.equal(await page.locator('.cms-block-pick-toggle').count(), 0);
+    // IP04: synthetic touch lists exercise the app's hold/move listeners.
+    // Mobile WebKit cannot generate a trusted long-drag or native scrolling gesture.
+    const dragNote = (
+      await api('page', {
+        frontmatter: { title: `iPad 拖曳 ${device}`, workspaceId: 'blog' },
+        markdown:
+          'Alpha drag.\n\nBravo drag.\n\nCharlie drag.\n\nDelta drag.\n\n' +
+          Array.from(
+            { length: 30 },
+            (_, index) => `捲動段落 ${index + 1}。`
+          ).join('\n\n') +
+          '\n',
+      })
+    ).post;
+    await page.goto(
+      `${origin}/app?workspace=blog&path=${encodeURIComponent(dragNote.path)}`
+    );
+    await text('Alpha drag.').waitFor();
+    await text('Alpha drag.').tap();
+    await handle.tap();
+    await page.getByRole('menuitem', { name: /^下移/ }).click();
+    const dragTexts = () =>
+      page.locator('.yoopta-editor [data-slate-string]').allTextContents();
+    assert.deepEqual((await dragTexts()).slice(0, 4), [
+      'Bravo drag.',
+      'Alpha drag.',
+      'Charlie drag.',
+      'Delta drag.',
+    ]);
+    await undo();
+    await delay(150);
+    await text('Bravo drag.').tap();
+    await handle.tap();
+    await page.getByRole('menuitem', { name: /^上移/ }).click();
+    assert.deepEqual((await dragTexts()).slice(0, 4), [
+      'Bravo drag.',
+      'Alpha drag.',
+      'Charlie drag.',
+      'Delta drag.',
+    ]);
+    await undo();
+    await delay(150);
+    const touchDrag = async (type, x, y) =>
+      page.evaluate(
+        ({ type, x, y }) => {
+          const target =
+            type === 'touchstart'
+              ? document.querySelector('[data-block-target]')
+              : window.__dragTouchTarget;
+          if (type === 'touchstart') {
+            window.__dragTouchTarget = target;
+            target.dispatchEvent(
+              new PointerEvent('pointerdown', {
+                bubbles: true,
+                pointerType: 'touch',
+                pointerId: 55,
+                isPrimary: true,
+                clientX: x,
+                clientY: y,
+              })
+            );
+          }
+          const event = new Event(type, { bubbles: true, cancelable: true });
+          const point = { identifier: 55, clientX: x, clientY: y, target };
+          Object.defineProperties(event, {
+            touches: {
+              value:
+                type === 'touchend' || type === 'touchcancel' ? [] : [point],
+            },
+            changedTouches: { value: [point] },
+          });
+          target.dispatchEvent(event);
+          return event.defaultPrevented;
+        },
+        { type, x, y }
+      );
+    const holdAlpha = async () => {
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => {
+        getSelection()?.removeAllRanges();
+        window.scrollTo(0, 0);
+      });
+      await delay(100);
+      await text('Alpha drag.').tap();
+      const rect = await handle.boundingBox();
+      const point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+      await touchDrag('touchstart', point.x, point.y);
+      return point;
+    };
+    const dragPreview = page.locator('.cms-touch-drag-preview');
+    let finger = await holdAlpha();
+    // Moving before the 500ms hold does not activate drag or prevent native scroll.
+    assert.equal(await touchDrag('touchmove', finger.x, finger.y + 30), false);
+    await delay(600);
+    assert.equal(await dragPreview.count(), 0);
+    await touchDrag('touchend', finger.x, finger.y + 30);
+    assert.deepEqual((await dragTexts()).slice(0, 4), [
+      'Alpha drag.',
+      'Bravo drag.',
+      'Charlie drag.',
+      'Delta drag.',
+    ]);
+    finger = await holdAlpha();
+    await dragPreview.waitFor();
+    const charlieRect = await text('Charlie drag.').boundingBox();
+    assert.equal(
+      await touchDrag(
+        'touchmove',
+        finger.x,
+        charlieRect.y + charlieRect.height + 4
+      ),
+      true
+    );
+    await touchDrag(
+      'touchend',
+      finger.x,
+      charlieRect.y + charlieRect.height + 4
+    );
+    assert.deepEqual((await dragTexts()).slice(0, 4), [
+      'Bravo drag.',
+      'Charlie drag.',
+      'Alpha drag.',
+      'Delta drag.',
+    ]);
+    await undo();
+    await delay(150);
+    assert.deepEqual((await dragTexts()).slice(0, 4), [
+      'Alpha drag.',
+      'Bravo drag.',
+      'Charlie drag.',
+      'Delta drag.',
+    ]);
+    finger = await holdAlpha();
+    await dragPreview.waitFor();
+    const beforeScroll = await page.evaluate(() => scrollY);
+    await touchDrag('touchmove', finger.x, page.viewportSize().height - 4);
+    await delay(500);
+    assert(
+      (await page.evaluate(() => scrollY)) > beforeScroll + 50,
+      `${device}: active touch drag must auto-scroll`
+    );
+    const insertionLine = await page
+      .locator('.cms-touch-drag-line')
+      .boundingBox();
+    assert(
+      insertionLine.y >= 0 &&
+        insertionLine.y + insertionLine.height <= page.viewportSize().height,
+      `${device}: insertion line must remain visible during edge scrolling`
+    );
+    await page.screenshot({
+      path: `agent-screenshots/ip04-${device.replaceAll(' ', '-')}-drag.png`,
+    });
+    const scrolledDown = await page.evaluate(() => scrollY);
+    await touchDrag('touchmove', finger.x, 4);
+    await delay(300);
+    assert(
+      (await page.evaluate(() => scrollY)) < scrolledDown - 30,
+      `${device}: moving to the top must reverse auto-scroll, even after the handle unmounts`
+    );
+    await touchDrag('touchcancel', finger.x, page.viewportSize().height - 4);
+    await dragPreview.waitFor({ state: 'detached' });
+    assert.deepEqual((await dragTexts()).slice(0, 4), [
+      'Alpha drag.',
+      'Bravo drag.',
+      'Charlie drag.',
+      'Delta drag.',
+    ]);
+    finger = await holdAlpha();
+    await dragPreview.waitFor();
+    await touchDrag('touchmove', finger.x, page.viewportSize().height - 4);
+    await delay(500);
+    await touchDrag('touchend', finger.x, page.viewportSize().height - 4);
+    await dragPreview.waitFor({ state: 'detached' });
+    assert(
+      (await dragTexts()).indexOf('Alpha drag.') > 4,
+      `${device}: release after auto-scroll must commit the new position`
+    );
+    await undo();
+    await delay(150);
+    assert.deepEqual(await dragTexts(), [
+      'Alpha drag.',
+      'Bravo drag.',
+      'Charlie drag.',
+      'Delta drag.',
+      ...Array.from({ length: 30 }, (_, index) => `捲動段落 ${index + 1}。`),
+    ]);
+    // Cancellation removes the preview and never commits a reorder.
+    finger = await holdAlpha();
+    await dragPreview.waitFor();
+    await page.keyboard.press('Escape');
+    await dragPreview.waitFor({ state: 'detached' });
+    await touchDrag('touchend', finger.x, finger.y);
+    assert.deepEqual((await dragTexts()).slice(0, 4), [
+      'Alpha drag.',
+      'Bravo drag.',
+      'Charlie drag.',
+      'Delta drag.',
+    ]);
     assert.deepEqual(errors, []);
     await browser.close();
     browser = undefined;

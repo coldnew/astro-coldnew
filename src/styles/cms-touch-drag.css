@@ -1,0 +1,4 @@
+.cms-touch-block-dragging { -webkit-user-select: none; user-select: none; cursor: grabbing; }
+.cms-touch-drag-line { position: fixed; z-index: 210; height: 3px; background: var(--cms-accent); pointer-events: none; }
+.cms-touch-drag-preview { position: fixed; z-index: 211; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 10px 16px; border: 1px solid var(--cms-border); border-radius: 8px; color: var(--cms-text); background: var(--cms-bg); box-shadow: 0 4px 18px var(--cms-c-00000022); pointer-events: none; }
+@media (pointer: coarse) { [data-block-target] { touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } }
