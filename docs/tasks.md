@@ -1870,8 +1870,8 @@ Chromium／Firefox 的 live-source／改名／載入中輸入保留（含 Indexe
 ## 雙瀏覽器同頁編輯同步（2026-11-11）
 
 目前兩個瀏覽器連到同一篇筆記時：
-- **已支援（落盤後 SSE 同步＋衝突保護）**：兩端皆訂閱 `GET /api/workspace/events`（`fs.watch` 150ms 批次推送 SHA-256 `revision`）。當瀏覽器 A 停止輸入 900ms 自動存檔落盤後，若瀏覽器 B 無未存修改（`!dirty`），會自動原地重讀新版本並顯示「已載入磁碟上的新版本」；若瀏覽器 B 同時有未存修改（`dirty`），則暫停自動儲存並進入 `base／local／remote` 三方衝突檢視，不覆蓋任何一邊的輸入。
-- **目前限制**：未落盤前看不到對方正在同頁編輯、兩端改動不同段落或 metadata 時仍需手動處理三方衝突、乾淨狀態原地重讀時視覺編輯器游標與焦點區塊會重置。
+- **已支援（落盤後 SSE 同步＋衝突保護）**：兩端皆訂閱 `GET /api/workspace/events`（`fs.watch` 150ms 批次推送 SHA-256 `revision`）。當瀏覽器 A 停止輸入 900ms 自動存檔落盤後，若瀏覽器 B 無未存修改（`!dirty`），會自動原地重讀新版本並顯示「已載入磁碟上的新版本」；若瀏覽器 B 同時有未存修改（`dirty`），則先嘗試安全三方合併；無法合併才暫停自動儲存並進入 `base／local／remote` 衝突檢視，不覆蓋任何一邊的輸入。
+- **更新（2026-11-15）**：本機 server 的檔案仍是唯一正文來源。有未存修改時，自動合併不重疊的原始文字行與獨立 metadata；同頁在線提示、游標與焦點保留已完成。真正重疊、基準不足、語法不合法或身分／公開／回收屬性變動才進入衝突流程。仍採落盤後同步，未存正文不廣播，斷線草稿繼續提供保護。
 
 ### 接手與中斷續作
 
@@ -1882,12 +1882,12 @@ Chromium／Firefox 的 live-source／改名／載入中輸入保留（含 Indexe
 - [x] MB01b 編輯器顯示其他視窗檢視／編輯提示，切頁及關閉時清理，雙瀏覽器驗收。
 - [x] MB03a 遠端重讀保留游標／焦點／捲動，讀取中輸入仍受保護。
 - [x] MB02a 保守三方合併判定與純函式測試，覆蓋未知 MDX／frontmatter／重疊變更。
-- [ ] MB02b 接入來源事件、更新基準與 revision，保留 undo 與草稿。
-- [ ] MB04b 擴充同時雙瀏覽器驗證 presence、合併、衝突、重連與改名，再核對 MB01–MB04 完成條件。
+- [x] MB02b 接入來源事件、更新基準與 revision，保留 undo 與草稿。
+- [x] MB04b 擴充同時雙瀏覽器驗證 presence、合併、衝突、重連與改名，再核對 MB01–MB04 完成條件。
 
 續作時先執行 `rtk git status --short`、`rtk git log -8 --oneline` 並讀本節。每步完成後更新此處與獨立 commit。測試只用暫存工作區，禁止觸發真人發布；使用 Node 24。若有執行中的驗證，記錄 session／log 路徑並先輪詢原 handle，避免重複執行。
 
-MB02a 已完成原始來源三方合併判定；MB02b／MB04b 正在驗證編輯器整合。MB04a 已以兩個同時連線的獨立 Chromium／Firefox 驗證標題／正文 SSE 同步、同段衝突保留兩端內容、依穩定 ID 跟隨改名，尚未開始 presence 或自動合併。
+MB01–MB04 已完成；MB02b／MB04b 的更新驗收見下方 2026-11-15 紀錄。
 
 基線命令為 `rtk npm run verify:multi-browser`（需已建置 dist-notes）。測試的暫存工作區使用 workspace-title 版面，修改標題後以 ID 取得新路徑。衝突案例使用 Playwright clock 暫停 Firefox 的 debounce timer，讓 Chromium 儲存時 Firefox 確實保持未存修改，避免誤測成失敗儲存的待確認狀態。最後一次命令 exit 0，log 在 `/tmp/blog-multi-browser-baseline.log`，沒有待輪詢程序。
 
@@ -1902,9 +1902,14 @@ MB03a 已完成。乾淨的遠端重讀在套用驗證過的新版本前（非 H
 另修正：`PagePresence` 使用 `crypto.randomUUID()`，以區網 IP 的 HTTP（非安全環境）開啟時整個編輯器當掉；改用 `browser-utils` 的 `uniqueId()`。`verify:multi-browser` 現在移除 `crypto.randomUUID` 來模擬非安全環境，並新增 40 段長筆記，驗證兩種編輯器在對方存檔後游標仍在「Reading」之後、焦點不變、目標段落位置差距 ≤4px，之後仍可直接輸入。單元測試 825 通過，Astro check 0 errors，log 為 `/tmp/blog-mb03a-browser.log`。
 
 - [x] MB01 同頁在線與編輯狀態提示（Presence）。驗收：透過輕量工作區 session heartbeat／SSE 廣播目前開啟同一 `pageId` 的其他視窗／瀏覽器狀態（唯讀檢視中／正在輸入未存修改）；不傳送未儲存正文或建立第二套資料庫，斷線逾時自動清除，避免兩個瀏覽器在不知情下同時改寫同一篇。
-- [ ] MB02 非重疊變更的安全三方自動合併（Auto-rebase）。驗收：當遠端新 `revision` 抵達而本機有未存修改時，若具備完整 `baseSnapshot` 且 `base／local／remote` 屬於不重疊的段落或獨立 frontmatter 欄位，且未知 MDX／受保護欄位未衝突，支援安全的自動三方合併並更新 `baseSnapshot`／`revision`；只要同一區段重疊、語法無法解析或基準不完整，立即退回既有明確衝突檢視，絕不猜測或靜默丟字。
-- [ ] MB03 原地同步時的編輯器游標與焦點保留。驗收：瀏覽器 B 在乾淨狀態（或經 MB02 安全自動合併）套用遠端新版本時，保留目前聚焦的區塊／CodeMirror 游標位置與捲動高度，不因遠端更新而跳離目前閱讀或準備輸入的位置。
-- [ ] MB04 雙瀏覽器（Chromium＋Firefox）同頁同步端到端驗收。驗收：新增 `verify:multi-browser` 同時啟動兩個獨立瀏覽器連線至同一篇 Blog 筆記，驗證：(1) A 編輯落盤後 B 即時原地同步正文與標題／metadata；(2) 同頁在線／正在輸入提示；(3) A、B 同時改不同段落與同段落時的自動合併與衝突保護；(4) 斷線重連與改名後的跨瀏覽器跟隨。
+- [x] MB02 非重疊變更的安全三方自動合併（Auto-rebase）。驗收：當遠端新 `revision` 抵達而本機有未存修改時，若具備完整 `baseSnapshot` 且 `base／local／remote` 屬於不重疊的段落或獨立 frontmatter 欄位，且未知 MDX／受保護欄位未衝突，支援安全的自動三方合併並更新 `baseSnapshot`／`revision`；只要同一區段重疊、語法無法解析或基準不完整，立即退回既有明確衝突檢視，絕不猜測或靜默丟字。
+- [x] MB03 原地同步時的編輯器游標與焦點保留。驗收：瀏覽器 B 在乾淨狀態（或經 MB02 安全自動合併）套用遠端新版本時，保留目前聚焦的區塊／CodeMirror 游標位置與捲動高度，不因遠端更新而跳離目前閱讀或準備輸入的位置。
+- [x] MB04 雙瀏覽器（Chromium＋Firefox）同頁同步端到端驗收。驗收：新增 `verify:multi-browser` 同時啟動兩個獨立瀏覽器連線至同一篇 Blog 筆記，驗證：(1) A 編輯落盤後 B 即時原地同步正文與標題／metadata；(2) 同頁在線／正在輸入提示；(3) A、B 同時改不同段落與同段落時的自動合併與衝突保護；(4) 斷線重連與改名後的跨瀏覽器跟隨。
+
+MB02／MB04 更新驗收（2026-11-15）：新增 `note-auto-merge.ts`，以有界 LCS 比較保留行尾的原始文字，不重寫未知 MDX；metadata 逐欄比較，保留未知值與刪除語意。套用前驗證合併後語法，沿用唯一檔案、server revision 與既有儲存流程。只有 server 明確標記「未寫入且 revision 已變」的 409 才能改用新請求自動 rebase；已提交或結果不明的請求仍以原 requestId 核對。SSE 重新 hello、pageshow／focus 時重查穩定 ID，補回斷線期間漏掉的事件；讀取失敗不誤判為內容衝突，相同 revision 的改名仍跟隨新路徑。讀取期間的輸入採回應抵達時最新本機文字，合併後先持久保存草稿，再接續儲存。
+
+編輯器保留未被遠端變更區塊的 ID、原 Slate 實例與安全文字 undo／redo；會還原整頁舊內容或影響已變動區塊的歷史不沿用。CodeMirror 同頁外部更新以不加入本機歷史的分段變更映射 undo，切頁仍重新建立文件。隔離 Chromium／Firefox 同時連線驗證通過：不同段落合併、獨立標題／正文合併、合併後 undo／redo 保留遠端更新、斷線重連，以及攔住一端 POST、另一端先存檔、確認實際 409 後自動合併並儲存。既有重疊修改保留雙方、標題／正文 SSE、視覺／來源游標焦點捲動、改名、presence 與關閉連線回歸通過。最終 Vitest 182 files／1,044 tests 全數通過；兩瀏覽器 save-state 與 source 回歸、notes build、修改檔 Biome、Astro check（0 errors／0 warnings、18 hints）通過。紀錄：`/tmp/blog-sync-browser.log`、`/tmp/blog-sync-save-firefox.log`、`/tmp/blog-sync-source{,-firefox}.log`、`/tmp/blog-sync-types.log`。只操作合成筆記，不修改真人內容、不發布或部署。
+
 - [x] PV04 修正 QA01 回歸：無文法語言（如 `org`）的程式碼區塊不再退成無捲動外框的裸 `<pre>`。先以純文字經 Shiki 產生一般程式碼區塊，純文字也失敗才保留原始 HAST；`在-emacs-下使用-mu4e-收發郵件` 390px 不再溢出（941px → 390px），verify:release 通過。
 
 ## 發布即上線（2026-11-11）

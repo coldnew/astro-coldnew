@@ -137,6 +137,7 @@ import {
   NumberedListItem,
   TodoListItem,
 } from './NumberedListItem';
+import { autoMergeNote } from './note-auto-merge';
 import {
   isNoteConflictSnapshot,
   type NoteConflictSnapshot,
@@ -228,6 +229,7 @@ import {
   slashOpensAfter,
 } from './slash-complete';
 import type { SourceEditorHandle } from './source-editor';
+import { retainSyncHistory } from './sync-editor-history';
 import { TasksView } from './TasksView';
 import { TemplateValue } from './TemplateValuePlugin';
 import { useTrashConfirmation } from './TrashConfirmation';
@@ -2198,7 +2200,8 @@ export function CmsApp() {
   const loadIntoEditor = (
     body: string,
     sourcePath = selectedPath,
-    focusEmpty = true
+    focusEmpty = true,
+    preserveHistory = false
   ) => {
     try {
       syncingEditor.current = true;
@@ -2206,17 +2209,22 @@ export function CmsApp() {
         body,
         sourcePath.endsWith('.md') ? 'md' : 'mdx'
       );
+      const history = preserveHistory
+        ? retainSyncHistory(editor, value, session)
+        : undefined;
       setExcerptBoundaryPresent(hasExcerptBoundaryBlock(value));
       mdxSession.current = session;
       visualInvalid.current = false;
       setSyntaxError('');
       editor.withoutSavingHistory(() => {
         editor.setEditorValue(value);
+        // The mounted Slate views for retained IDs still use these editors.
+        if (history) Object.assign(editor.blockEditorsMap, history.editors);
         if (!Object.keys(value).length)
           editor.insertBlock('Paragraph', { focus: focusEmpty });
       });
-      editor.historyStack.undos = [];
-      editor.historyStack.redos = [];
+      editor.historyStack.undos = history?.undos ?? [];
+      editor.historyStack.redos = history?.redos ?? [];
 
       setStatus('Loaded into Yoopta');
       return true;
@@ -3251,6 +3259,144 @@ export function CmsApp() {
     }
   };
 
+  const remoteSyncAgainRef = useRef(false);
+  const syncRemotePage = async () => {
+    if (selectionLoadingRef.current || savingRef.current) {
+      remoteSyncAgainRef.current = true;
+      return;
+    }
+    const id = draftPageRef.current;
+    const request = ++selectionRequestRef.current;
+    selectionLoadingRef.current = request;
+    let sourceRead = false;
+    try {
+      const { post } = await fetchJson<{ post: PostDetail }>(
+        `/api/workspace/page?id=${encodeURIComponent(id)}`,
+        { signal: AbortSignal.timeout(30000) }
+      );
+      sourceRead = true;
+      if (
+        request !== selectionRequestRef.current ||
+        id !== draftPageRef.current
+      )
+        return;
+      if (
+        post.revision === revisionRef.current &&
+        post.path === currentRef.current.selectedPath
+      )
+        return;
+      if (
+        savingRef.current ||
+        pendingNoteSaveRef.current !== undefined ||
+        mergeDraftRef.current !== undefined ||
+        recoveryModeRef.current !== undefined ||
+        uploadingRef.current
+      )
+        throw new Error('尚有待確認的操作，未自動合併。');
+      if (
+        post.id !== id ||
+        post.workspaceId !== currentRef.current.form.workspaceId ||
+        post.frontmatter.deletedAt
+      )
+        throw new Error('筆記已移動或回收，未自動合併。');
+      if (!dirtyRef.current) {
+        selectionLoadingRef.current = 0;
+        await selectPost(
+          post.path,
+          {
+            history: 'replace',
+            expectedId: id,
+            refresh: true,
+            confirmed: true,
+            mode: modeRef.current,
+            scrollY: window.scrollY,
+            offerDraft: false,
+          },
+          post
+        );
+        return;
+      }
+      const merged = autoMergeNote(
+        baseSnapshotRef.current,
+        localConflictSnapshot(),
+        snapshotOf(post)
+      );
+      if (!merged) throw new Error('兩端修改了相同內容，請比較版本。');
+      // Validate the combined syntax, without serializing or normalizing unknown MDX.
+      parseKnowledge(merged.markdown, post.path.endsWith('.md') ? 'md' : 'mdx');
+      const restoreView = captureRefreshView(
+        editor,
+        () => textareaRef.current,
+        modeRef.current === 'markdown'
+      );
+      cancelRefreshViewRef.current?.();
+      const inputVersion = inputVersionRef.current;
+      const mergedForm = getFormState({
+        ...post,
+        frontmatter: merged.frontmatter,
+      });
+      baseSnapshotRef.current = snapshotOf(post);
+      revisionRef.current = post.revision;
+      savedFormRef.current = getFormState(post);
+      currentRef.current = {
+        markdown: merged.markdown,
+        form: mergedForm,
+        selectedPath: post.path,
+      };
+      dirtyRef.current = true;
+      setForm(mergedForm);
+      setMarkdown(merged.markdown);
+      setSelectedPath(post.path);
+      setDirty(true);
+      setConflict(false);
+      setError('');
+      setSaveError('');
+      setDraftOffer(null);
+      setDraftNotice('已同步其他連線的修改');
+      setPreviewUrl(post.previewUrl);
+      if (!loadIntoEditor(merged.markdown, post.path, false, true)) {
+        modeRef.current = 'markdown';
+        setMode('markdown');
+      }
+      writeEntry(
+        { workspaceId: post.workspaceId, path: post.path },
+        'replace',
+        { mode: modeRef.current }
+      );
+      cancelRefreshViewRef.current = restoreView(
+        () =>
+          request === selectionRequestRef.current &&
+          inputVersion === inputVersionRef.current
+      );
+      // Keep the rebased text durable before the normal save pipeline sends it.
+      await retainDraftBeforeSave(writeDraftRef.current(merged.markdown));
+      setStatus('已合併其他連線的修改，等待儲存');
+    } catch (error) {
+      if (!sourceRead) {
+        if (request === selectionRequestRef.current)
+          setStatus('連線中斷，修改保留於此裝置；重連後繼續同步');
+        return;
+      }
+      if (request === selectionRequestRef.current) {
+        setConflict(true);
+        setError(
+          `此頁已在其他地方修改。${errorText(error)} 本機與伺服器內容皆保留。`
+        );
+        void writeDraftRef.current(latestMarkdownRef.current());
+      }
+    } finally {
+      if (selectionLoadingRef.current === request) {
+        selectionLoadingRef.current = 0;
+        if (remoteSyncAgainRef.current) {
+          remoteSyncAgainRef.current = false;
+          setDeferredPageChanges([
+            { type: 'page', path: currentRef.current.selectedPath },
+          ]);
+        }
+      }
+    }
+  };
+
   /**
    * Files changed on disk (git pull, another editor, another tab). Lists
    * refresh; the open page reloads when it has no unsaved edits, otherwise
@@ -3292,7 +3438,19 @@ export function CmsApp() {
       );
       return;
     }
-    if (dirty || uploadingRef.current || mergeDraftRef.current !== undefined) {
+    if (
+      !uploadingRef.current &&
+      mergeDraftRef.current === undefined &&
+      recoveryModeRef.current === undefined
+    ) {
+      void syncRemotePage();
+      return;
+    }
+    if (
+      dirtyRef.current ||
+      uploadingRef.current ||
+      mergeDraftRef.current !== undefined
+    ) {
       setConflict(true);
       setError(
         '此頁已在其他地方修改（例如 git pull 或其他編輯器）。你的修改尚未儲存，可以重新載入磁碟版本，或先複製目前內容。'
@@ -3327,6 +3485,21 @@ export function CmsApp() {
       ),
     []
   );
+  useEffect(() => {
+    // A reconnect gets a fresh stream, not a replay of missed filesystem events.
+    const reconcile = () => {
+      const path = currentRef.current.selectedPath;
+      if (path) externalChangeRef.current([{ type: 'page', path }]);
+    };
+    const unsubscribe = subscribeWorkspaceEvents('hello', reconcile);
+    window.addEventListener('pageshow', reconcile);
+    window.addEventListener('focus', reconcile);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('pageshow', reconcile);
+      window.removeEventListener('focus', reconcile);
+    };
+  }, []);
 
   const popRef = useRef<(event: PopStateEvent) => void>(() => {});
   popRef.current = (event) => {
@@ -3750,7 +3923,28 @@ export function CmsApp() {
       setStatus('筆記已儲存');
     } catch (error) {
       setRetryableSave(error instanceof NoteSaveError && error.retryable);
-      if (error instanceof NoteSaveError && error.status === 409)
+      if (
+        error instanceof NoteSaveError &&
+        error.status === 409 &&
+        error.code === 'NOTE_SAVE_REVISION_CONFLICT'
+      ) {
+        // A definite revision rejection committed nothing. Rebase the latest text,
+        // never replace an uncertain network request or replay its stale payload.
+        pendingNoteSaveRef.current = undefined;
+        setDeferredPageChanges((previous) => [
+          ...previous,
+          {
+            type: 'page',
+            path: currentRef.current.selectedPath,
+            revision: '',
+          },
+        ]);
+      }
+      if (
+        error instanceof NoteSaveError &&
+        error.status === 409 &&
+        error.code !== 'NOTE_SAVE_REVISION_CONFLICT'
+      )
         setConflict(true);
       if (error instanceof NoteSaveError && error.status === -1)
         setLocalDraft('failed');

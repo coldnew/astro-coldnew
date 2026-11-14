@@ -60,7 +60,8 @@ export class NoteSaveError extends Error {
   constructor(
     message: string,
     readonly status = 0,
-    readonly retryable = false
+    readonly retryable = false,
+    readonly code?: string
   ) {
     super(message);
   }
@@ -120,7 +121,9 @@ export async function sendPendingNoteSave<T>(
     if (!response.ok)
       throw new NoteSaveError(
         `${response.status}: ${payload.error ?? '儲存未完成，原請求與草稿仍保留。'}`,
-        response.status
+        response.status,
+        false,
+        typeof payload.code === 'string' ? payload.code : undefined
       );
     try {
       assertSaveConfirmation(payload.post, {

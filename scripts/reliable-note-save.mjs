@@ -206,8 +206,15 @@ export function createReliableNoteSave({
         );
       if (record.creating && post)
         throw new ContentError('建立的筆記已存在，請重新開啟檢查。', 409);
-      if (!record.creating && (!post || post.revision !== record.baseRevision))
-        throw new ContentError('筆記已在別處變更，未重送舊寫入。', 409);
+      if (
+        !record.creating &&
+        (!post || post.revision !== record.baseRevision)
+      ) {
+        const error = new ContentError('筆記已在別處變更，未重送舊寫入。', 409);
+        if (post && record.state === 'not-applied')
+          error.code = 'NOTE_SAVE_REVISION_CONFLICT';
+        throw error;
+      }
     }
     const intent = record;
     let committed = false;
@@ -249,7 +256,23 @@ export function createReliableNoteSave({
       });
       return { requestId: record.id, post, replayed: false };
     } catch (error) {
-      if (!committed) await write({ ...record, state: 'not-applied' });
+      if (!committed) {
+        await write({ ...record, state: 'not-applied' });
+        if (
+          !record.creating &&
+          error instanceof ContentError &&
+          error.status === 409
+        ) {
+          // Only a known uncommitted write may be retried with a new payload.
+          const post = await current(record).catch(() => null);
+          if (
+            post &&
+            post.revision !== record.baseRevision &&
+            !post.frontmatter.deletedAt
+          )
+            error.code = 'NOTE_SAVE_REVISION_CONFLICT';
+        }
+      }
       throw error;
     }
   }

@@ -120,7 +120,16 @@ try {
   const text = (page, value) =>
     page.locator('[data-slate-string]').filter({ hasText: value });
   const append = async (page, value) => {
-    await text(page, 'First paragraph.').first().click();
+    await text(page, 'First paragraph.')
+      .first()
+      .click()
+      .catch(async (error) => {
+        console.log(
+          'Append failure',
+          (await page.locator('body').innerText()).slice(-4000)
+        );
+        throw error;
+      });
     await page.keyboard.press(
       process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
     );
@@ -255,8 +264,147 @@ try {
     'same-document'
   );
 
-  // Freeze B's debounce timers so A can save while B has unsaved edits.
+  // Two independent browser connections edit different paragraphs before either saves.
   await b.clock.install();
+  await b.clock.pauseAt(new Date());
+  await text(b, 'Second paragraph.').first().click();
+  await b.keyboard.press(
+    process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
+  );
+  await b.keyboard.type(' Firefox disjoint edit.');
+  await append(a, ' Chromium disjoint edit.');
+  await a.keyboard.press(
+    process.platform === 'darwin' ? 'Meta+s' : 'Control+s'
+  );
+  await text(b, 'Chromium disjoint edit.').waitFor();
+  await text(b, 'Firefox disjoint edit.').waitFor();
+  assert.equal(await b.locator('.cms-error').count(), 0);
+  await text(b, 'Firefox disjoint edit.').first().click();
+  await b.getByLabel('區塊工具', { exact: true }).click();
+  await b.getByRole('button', { name: '撤銷', exact: true }).click();
+  await text(b, 'Firefox disjoint edit.').waitFor({ state: 'detached' });
+  await text(b, 'Chromium disjoint edit.').waitFor();
+  await b.getByRole('button', { name: '重做', exact: true }).click();
+  await b.getByLabel('區塊工具', { exact: true }).click();
+  await text(b, 'Firefox disjoint edit.').waitFor();
+  await b.clock.resume();
+  await b.keyboard.press(
+    process.platform === 'darwin' ? 'Meta+s' : 'Control+s'
+  );
+  await text(a, 'Firefox disjoint edit.').waitFor();
+  await b.locator('.cms-save-status[data-state="saved"]').waitFor();
+  let shared = (await api(`page?id=${note.id}`)).post;
+  assert(shared.markdown.includes('Chromium disjoint edit.'));
+  assert(shared.markdown.includes('Firefox disjoint edit.'));
+
+  // Force a true revision race: hold A's event stream while B commits, then
+  // let A submit its older revision. A must rebase a definite 409 rejection.
+  const raceTitle = 'Title after revision race';
+  await a.context().setOffline(true);
+  await title(a).fill(raceTitle);
+  await text(b, 'Second paragraph.').first().click();
+  await b.keyboard.press(
+    process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
+  );
+  await b.keyboard.type(' Remote during disconnect.');
+  await b.keyboard.press(
+    process.platform === 'darwin' ? 'Meta+s' : 'Control+s'
+  );
+  await b.locator('.cms-save-status[data-state="saved"]').waitFor();
+  await a.context().setOffline(false);
+  await a.keyboard.press(
+    process.platform === 'darwin' ? 'Meta+s' : 'Control+s'
+  );
+  await title(b).waitFor();
+  await b
+    .waitForFunction(
+      (value) =>
+        document.querySelector('[aria-label="筆記標題"]')?.value === value,
+      raceTitle
+    )
+    .catch(async (error) => {
+      console.log(
+        'Race A',
+        await a
+          .locator('.cms-save-status, .cms-error, .cms-save-error')
+          .allTextContents()
+      );
+      console.log(
+        'Race B',
+        await b
+          .locator('.cms-save-status, .cms-error, .cms-save-error')
+          .allTextContents()
+      );
+      console.log('Race disk', (await api(`page?id=${note.id}`)).post);
+      throw error;
+    });
+  await text(a, 'Remote during disconnect.').waitFor();
+  await a.locator('.cms-save-status[data-state="saved"]').waitFor();
+  shared = (await api(`page?id=${note.id}`)).post;
+  assert.equal(shared.frontmatter.title, raceTitle);
+  assert(shared.markdown.includes('Remote during disconnect.'));
+  note.path = shared.path;
+
+  // Deterministically submit an older revision: pause A's POST after its
+  // immutable request is persisted, commit B, then release the held request.
+  let releaseSave;
+  let signalSave;
+  let held = false;
+  const saveGate = new Promise((resolve) => {
+    releaseSave = resolve;
+  });
+  const saveStarted = new Promise((resolve) => {
+    signalSave = resolve;
+  });
+  let rejectedRevisions = 0;
+  a.on('response', (response) => {
+    if (
+      response.url().endsWith('/api/workspace/save') &&
+      response.status() === 409
+    )
+      rejectedRevisions++;
+  });
+  await a.route('**/api/workspace/save', async (route) => {
+    if (!held) {
+      held = true;
+      signalSave();
+      await saveGate;
+    }
+    await route.continue();
+  });
+  await title(a).fill('Title after concurrent save');
+  await a.keyboard.press(
+    process.platform === 'darwin' ? 'Meta+s' : 'Control+s'
+  );
+  await saveStarted;
+  await text(b, 'Second paragraph.').first().click();
+  await b.keyboard.press(
+    process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
+  );
+  await b.keyboard.type(' Concurrent remote edit.');
+  await b.keyboard.press(
+    process.platform === 'darwin' ? 'Meta+s' : 'Control+s'
+  );
+  await b.locator('.cms-save-status[data-state="saved"]').waitFor();
+  releaseSave();
+  await b.waitForFunction(
+    () =>
+      document.querySelector('[aria-label="筆記標題"]')?.value ===
+      'Title after concurrent save'
+  );
+  await text(a, 'Concurrent remote edit.').waitFor();
+  await a.locator('.cms-save-status[data-state="saved"]').waitFor();
+  assert(
+    rejectedRevisions >= 1,
+    'Expected an actual 409 followed by automatic rebase'
+  );
+  await a.unroute('**/api/workspace/save');
+  shared = (await api(`page?id=${note.id}`)).post;
+  assert.equal(shared.frontmatter.title, 'Title after concurrent save');
+  assert(shared.markdown.includes('Concurrent remote edit.'));
+  note.path = shared.path;
+
+  // Freeze B's debounce timers so A can save while B has unsaved edits.
   await b.clock.pauseAt(new Date());
   await b.route('**/api/workspace/**', (route) =>
     route.request().method() === 'GET' ||
@@ -326,7 +474,7 @@ try {
   await a.waitForFunction(() => !document.querySelector('.cms-page-presence'));
   assert.deepEqual(errors, []);
   console.log(
-    'Chromium + Firefox simultaneously (without crypto.randomUUID): title/body live sync, caret/focus/scroll kept on remote reload in visual and MDX source, same-paragraph conflict preserves local input and disk, stable-ID rename, presence, reconnect and closing a peer passed.'
+    'Chromium + Firefox simultaneously (without crypto.randomUUID): title/body live sync, disjoint body/metadata auto-merge, local undo/redo retains remote edits, definite 409 rebases automatically, disconnected edits converge, caret/focus/scroll kept on remote reload in visual and MDX source, same-paragraph conflict preserves local input and disk, stable-ID rename, presence, reconnect and closing a peer passed.'
   );
 } finally {
   await Promise.all(browsers.map((browser) => browser.close()));

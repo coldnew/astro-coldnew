@@ -16,6 +16,7 @@ import {
   EditorSelection,
   EditorState,
   type Extension,
+  Transaction,
 } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
@@ -28,6 +29,7 @@ import {
 } from 'react';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 import { COMPONENTS } from './component-registry';
+import { noteTextChanges } from './note-auto-merge';
 import { refreshedOffset } from './refresh-position';
 import { registerSourceEditor, type SourceEditorHandle } from './source-editor';
 
@@ -162,6 +164,7 @@ export const MdxSourceEditor = forwardRef<
     const initial = useRef(value);
     // Texts this editor reported via onChange that React may still render later.
     const emitted = useRef<string[]>([]);
+    const applyingExternal = useRef(false);
     const lineEnding = useRef(value.includes('\r\n') ? '\r\n' : '\n');
     const sourceText = useCallback(
       (state: EditorState) =>
@@ -415,7 +418,7 @@ export const MdxSourceEditor = forwardRef<
           { delay: 650 }
         ),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) {
+          if (update.docChanged && !applyingExternal.current) {
             const text = sourceText(update.state);
             emitted.current = [...emitted.current.slice(-49), text];
             callbacks.current.onChange(text);
@@ -467,15 +470,23 @@ export const MdxSourceEditor = forwardRef<
       if (editor && current !== value) {
         emitted.current = [];
         lineEnding.current = value.includes('\r\n') ? '\r\n' : '\n';
-        // A different source from visual editing/recovery starts a fresh history.
-        editor.setState(
-          EditorState.create({ doc: value, extensions: extensions.current })
-        );
-        editor.dispatch({
-          effects: editable.current.reconfigure(
-            EditorState.readOnly.of(readOnly)
-          ),
-        });
+        // Page switches remount this component. Within a page, map local undo
+        // through remote changes without making those changes undoable locally.
+        applyingExternal.current = true;
+        try {
+          editor.dispatch({
+            changes: noteTextChanges(
+              editor.state.doc.toString(),
+              value.replace(/\r\n/g, '\n')
+            ),
+            annotations: Transaction.addToHistory.of(false),
+            effects: editable.current.reconfigure(
+              EditorState.readOnly.of(readOnly)
+            ),
+          });
+        } finally {
+          applyingExternal.current = false;
+        }
         if (host.current)
           host.current.dataset.documentLength = String(value.length);
       }

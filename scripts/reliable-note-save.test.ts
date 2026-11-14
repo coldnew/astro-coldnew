@@ -276,3 +276,37 @@ test('configured workspace aliases resolve while internal operation-directory sy
   });
   expect(await other.store.list()).toHaveLength(0);
 });
+
+test('only known uncommitted revision conflicts authorize automatic rebasing', async () => {
+  const f = await setup();
+  const first = await f.restart().execute(f.request());
+  const update = {
+    requestId: randomUUID(),
+    path: first.post.path,
+    revision: first.post.revision,
+    frontmatter: {},
+    markdown: 'Local',
+  };
+  const remote = await f.store.save({ ...update, markdown: 'Remote' });
+  for (let attempt = 0; attempt < 2; attempt++)
+    await expect(f.restart().execute(update)).rejects.toMatchObject({
+      status: 409,
+      code: 'NOTE_SAVE_REVISION_CONFLICT',
+    });
+  expect((await f.store.read(remote.path)).markdown).toBe('Remote');
+  const applied = {
+    ...update,
+    requestId: randomUUID(),
+    revision: remote.revision,
+  };
+  const saved = await f.restart().execute(applied);
+  await f.store.save({
+    ...applied,
+    revision: saved.post.revision,
+    markdown: 'Later remote',
+  });
+  await expect(f.restart().execute(applied)).rejects.not.toHaveProperty(
+    'code',
+    'NOTE_SAVE_REVISION_CONFLICT'
+  );
+});
