@@ -2109,6 +2109,10 @@ Synology Drive 備份整合與工作區搬移已移出目前任務清單；待�
 
 - [x] 修正 Yoopta 程式碼區塊在中途 Backspace 後游標跳到末尾，以及 iPad 點擊位置與高亮文字不對齊。每次原生輸入保存 selectionStart／selectionEnd／方向，MDX 回寫後還原；尚未回寫時繼續追蹤新選取，組字期間不強制還原或攔截 Tab。量測高度時保留橫／直捲動並同步高亮層；觸控時高亮與 textarea 同為 16px。新增 `scripts/verify-notes-code-caret.mjs`，以隔離工作區在 Chromium／Firefox／WebKit 與 WebKit iPad 直向／橫向驗證 80 行長碼的 Backspace、方向鍵、滑鼠／觸控點擊、反向選取刪除、捲動同步、換行、Tab／Shift+Tab 及儲存重載；既有 CMS 27 個 RWD 情境、70 個高亮／MDX tests、notes build、修改檔 Biome 通過。Astro check 仍受既有未追蹤 `_xrt.test.ts` 的兩個型別錯誤阻擋，未改動該檔；iPad 為 WebKit 模擬，未宣稱實機輸入法驗收。
 
+## iPad 本機草稿恢復送達伺服器（2026-11-14）
+
+- [x] 修正網路失敗後 saveError 永久擋住自動儲存、online 只更新提示，導致 iPad 一直停在本機草稿的流程。WebKit 修正前可重現恢復連線 10 秒仍無伺服器更新。現在網路／等待逾時只重送原本持久化的 requestId 與不可變請求；online、pageshow、回前景／focus 可喚醒，前景仍無網路事件時以 3／10／30 秒封頂退避核對，背景不跑重試 timer、不重疊請求。成功確認原請求後才儲存後續文字，只有被確認的草稿會退役；本分頁還原的合法 pending receipt 亦可續傳。HTTP 錯誤、409 衝突、不相容紀錄、無效確認及本機保存失敗不自動循環，保留原本比較／手動重試入口。新增 iPad 直／橫向連線、前景、pageshow、退避、重載原識別碼、等待期間新編輯、草稿保留／退役及衝突停止測試，強制覆蓋私網 HTTP 的 UUID fallback；既有 Chromium／Firefox save-state 與 23 個相關 tests 通過。完整證據見 [草稿續傳驗證](./reviews/ipad-save-reconnect.md)。
+
 ## Twitter 圖片與影片並排（2026-11-14）
 
 - [x] 依「食物未命名筆記」的食譜圖＋直式影片案例調整共用 XPostCard：同時含圖片與影片且未指定寬度時，自動填滿內容欄；媒體容器 ≥520px 時左圖片群組、右影片並排，窄容器／手機／精簡寬度回到上下排列。沿用既有 compact／wide／full 選項，明確指定寬度優先；單純文字、單圖或單影片維持原預設。保留圖片完整比例與影片原生控制，排版面板顯示實際預設寬度與說明，不改寫既有 MDX。另修正私人預覽 /blog/_twitter/ 圖片、影片與 poster 改寫至工作區附件 API。40 個卡片／model／grid／service tests、notes build、Biome 與 Astro check（0 errors／0 warnings）通過；瀏覽器已檢視實際文章寬版與 390px 無溢出。隔離 x-layout 測試涵蓋寬版並排、精簡／手機上下、選項、儲存重載、原始正文保留及無 JavaScript 私人預覽圖片解碼。不修改真人文章內容、不發布或部署。

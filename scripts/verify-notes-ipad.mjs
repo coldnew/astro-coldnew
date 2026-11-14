@@ -15,6 +15,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { devices, webkit } from 'playwright';
 import sharp from 'sharp';
 import { checkIpadKeyboard } from './ipad-keyboard-checks.mjs';
+import { checkIpadSave } from './ipad-save-checks.mjs';
 import { checkIpadSelection } from './ipad-selection-checks.mjs';
 
 /**
@@ -123,10 +124,13 @@ try {
     page.setDefaultTimeout(20000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    if (['keyboard', 'selection'].includes(process.env.IPAD_CHECK)) {
-      await (process.env.IPAD_CHECK === 'selection'
-        ? checkIpadSelection
-        : checkIpadKeyboard)({ page, api, origin, device });
+    const focusedCheck = {
+      keyboard: checkIpadKeyboard,
+      selection: checkIpadSelection,
+      save: checkIpadSave,
+    }[process.env.IPAD_CHECK];
+    if (focusedCheck) {
+      await focusedCheck({ page, api, origin, device });
       assert.deepEqual(errors, [], `${device}: browser errors`);
       await browser.close();
       browser = null;
@@ -940,6 +944,7 @@ try {
       (await api(`page?id=${imageNote.id}`)).post.frontmatter.custom,
       { keep: true }
     );
+    await checkIpadSave({ page, api, origin, device });
     assert.deepEqual(errors, []);
     await browser.close();
     browser = undefined;

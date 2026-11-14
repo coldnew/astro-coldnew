@@ -735,7 +735,7 @@ try {
     await page.clock.resume();
     await page.setViewportSize({ width: 1280, height: 900 });
 
-    // Reconnection is explicit and preserves the same pending request.
+    // Reconnection automatically confirms the same immutable pending request.
     source = await openSource();
     await page.context().setOffline(true);
     await source.fill('Reconnect and confirm this version.\n');
@@ -761,17 +761,6 @@ try {
       (draft) => draft.key === offlineKey
     );
     assert(offlineDraft.pendingSave?.requestId);
-    await page.context().setOffline(false);
-    await failurePanel
-      .getByText('可重試與伺服器核對原請求，再儲存後續修改。', { exact: true })
-      .waitFor();
-    const requestsBeforeRetry = posts;
-    await delay(1100);
-    assert.equal(
-      posts,
-      requestsBeforeRetry,
-      'reconnection must not send an unreviewed second request'
-    );
     const nextSave = page.waitForRequest(
       (request) =>
         request.method() === 'POST' &&
@@ -779,9 +768,7 @@ try {
           new URL(request.url()).pathname
         )
     );
-    await failurePanel
-      .getByRole('button', { name: '重試儲存', exact: true })
-      .click();
+    await page.context().setOffline(false);
     assert.equal(
       (await nextSave).postDataJSON().requestId,
       offlineDraft.pendingSave.requestId

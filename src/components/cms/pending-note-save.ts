@@ -59,7 +59,8 @@ export function matchesPendingSave(
 export class NoteSaveError extends Error {
   constructor(
     message: string,
-    readonly status = 0
+    readonly status = 0,
+    readonly retryable = false
   ) {
     super(message);
   }
@@ -105,7 +106,17 @@ export async function sendPendingNoteSave<T>(
       body: JSON.stringify({ requestId: pending.requestId, ...pending.input }),
       signal: controller.signal,
     });
-    const payload = await response.json();
+    let payload: Record<string, unknown>;
+    try {
+      const body: unknown = await response.json();
+      if (!record(body)) throw new Error('Invalid save response');
+      payload = body;
+    } catch {
+      throw new NoteSaveError(
+        '伺服器沒有回傳可解析的儲存確認，原請求與草稿仍保留。',
+        response.status
+      );
+    }
     if (!response.ok)
       throw new NoteSaveError(
         `${response.status}: ${payload.error ?? '儲存未完成，原請求與草稿仍保留。'}`,
@@ -130,11 +141,15 @@ export async function sendPendingNoteSave<T>(
   } catch (error) {
     if (controller.signal.aborted)
       throw new NoteSaveError(
-        '儲存等待逾時，伺服器可能已寫入；請用原請求重試確認，草稿仍保留。'
+        '儲存等待逾時，伺服器可能已寫入；請用原請求重試確認，草稿仍保留。',
+        0,
+        true
       );
     if (error instanceof NoteSaveError) throw error;
     throw new NoteSaveError(
-      '無法連線到筆記服務，完成狀態尚未確認；原請求與草稿仍保留。'
+      '無法連線到筆記服務，完成狀態尚未確認；原請求與草稿仍保留。',
+      0,
+      true
     );
   } finally {
     clearTimeout(timer);

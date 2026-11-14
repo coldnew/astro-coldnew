@@ -22,6 +22,7 @@
 | C07 | 在長程式碼中點到中間，按 Backspace，再用方向鍵移動；切換自動換行與縮排，捲動後繼續編輯。 | 游標對準看到的文字，刪除後不跳到末尾；高亮與捲動同步；儲存重載後程式碼與檔名保留。 |
 | C08 | 鍵盤開啟時手動捲動閱讀、雙指縮放；旋轉後使用 Split View 1/2、1/3 或 Stage Manager 調整大小。 | 閱讀位置不被舊游標拉回；縮放與捲動正常；沒有整頁水平溢出、被遮住的控制或無法關閉的側欄。 |
 | C09 | 點「筆記預覽」；返回編輯，切換到另一頁再返回，最後重新整理。 | 預覽與已儲存內容一致；暫存頁仍為私人；沒有舊選單、舊拖曳狀態或其他頁面的選取殘留。 |
+| C10 | 編輯私人暫存筆記，暫時斷線後繼續輸入；恢復連線，切到其他 App／鎖定再回來，另測重新載入原草稿。 | 無衝突時自動核對原儲存並送達最新內容；Mac 實際落盤後才顯示已儲存。伺服器另有修改時停止並保留草稿；未儲存文字不消失。 |
 
 撤銷可使用「區塊工具 → 撤銷」或外接鍵盤的 `⌘Z`。拖曳取消另測切換 App、旋轉，以及外接鍵盤 `Escape`。
 
@@ -65,6 +66,7 @@ C06  待實機   待實機
 C07  待實機   待實機
 C08  待實機   待實機
 C09  待實機   待實機
+C10  待實機   待實機
 A01  待實機   待實機
 A02  待實機   待實機
 A03  待實機   待實機
@@ -88,6 +90,7 @@ K03  待實機   待實機
 | 程式碼游標 | `rtk proxy node scripts/verify-notes-code-caret.mjs` | 實機輸入法與外接鍵盤的系統攔截。 |
 | 外接鍵盤與觸控板 | `rtk proxy env IPAD_CHECK=keyboard node scripts/verify-notes-ipad.mjs`（亦包含於完整 verify:ipad） | iPadOS／Safari 對實體鍵盤的攔截、真正的 Magic Keyboard、長按 ⌘ 原生清單。詳見 [IP07 紀錄](./ipad-ip07-verification.md)。 |
 | 原生選字避讓 | `rtk proxy env IPAD_CHECK=selection node scripts/verify-notes-ipad.mjs`（亦包含於完整 verify:ipad） | 原生選單實際位置、放大鏡、選取把手與真正雙指縮放。詳見 [IP05 紀錄](./ipad-ip05-verification.md)。 |
+| 草稿續傳 | `rtk proxy env IPAD_CHECK=save node scripts/verify-notes-ipad.mjs`（亦包含於完整 verify:ipad） | 真正 iPad 鎖定／切 App、Wi-Fi／VPN 恢復與 Safari 記憶體回收。詳見 [續傳紀錄](./ipad-save-reconnect.md)。 |
 | 組字與功能選單 | `rtk proxy node scripts/verify-notes-emoji.mjs` | 實體 iPad 的注音／倉頡／手寫；Chromium 原生 IME 也不是 iPad Safari IME。 |
 | 圖片插入與輪播 | `rtk proxy node scripts/verify-notes-images.mjs`、`rtk proxy node scripts/verify-notes-image-input.mjs` | 照片／檔案／相機的系統選取器、真正的 HEIC 原檔、跨 App 拖入。 |
 

@@ -91,8 +91,11 @@ test('timeouts are unknown outcomes, and replay keeps the request identity', asy
         )
     )
   );
-  const result = expect(sendPendingNoteSave(pending, 30)).rejects.toThrow(
-    '伺服器可能已寫入'
+  const result = expect(sendPendingNoteSave(pending, 30)).rejects.toMatchObject(
+    {
+      message: expect.stringContaining('伺服器可能已寫入'),
+      retryable: true,
+    }
   );
   await vi.advanceTimersByTimeAsync(31);
   await result;
@@ -110,6 +113,7 @@ test('HTTP conflicts and malformed success responses retain actionable errors', 
   );
   await expect(sendPendingNoteSave(pending)).rejects.toMatchObject({
     status: 409,
+    retryable: false,
   });
   vi.stubGlobal(
     'fetch',
@@ -124,4 +128,32 @@ test('HTTP conflicts and malformed success responses retain actionable errors', 
     )
   );
   await expect(sendPendingNoteSave(pending)).rejects.toThrow('有效的儲存確認');
+});
+
+test('only transport failures and timeouts can resume automatically', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      throw new TypeError('Network unavailable');
+    })
+  );
+  await expect(sendPendingNoteSave(pending)).rejects.toMatchObject({
+    retryable: true,
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('not JSON'))
+  );
+  await expect(sendPendingNoteSave(pending)).rejects.toMatchObject({
+    retryable: false,
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () => new Response(JSON.stringify({ post, requestId: 'wrong' }))
+    )
+  );
+  await expect(sendPendingNoteSave(pending)).rejects.toMatchObject({
+    retryable: false,
+  });
 });

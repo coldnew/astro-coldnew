@@ -250,6 +250,7 @@ import {
 import { extendTouchTextSelection } from './touch-text-selection';
 import { requestTrash } from './trash-client';
 import { useContextAnnotations } from './use-context-annotations';
+import { useSaveReconnect } from './use-save-reconnect';
 import { KnowledgeVideo } from './VideoBlock';
 import { ViewportToolbar, ViewportToolbarRoot } from './ViewportToolbar';
 import { WorkspaceContextMenu } from './WorkspaceContextMenu';
@@ -1441,6 +1442,7 @@ export function CmsApp() {
   const [status, setStatus] = useState('Loading posts...');
   const [error, setError] = useState('');
   const [saveError, setSaveError] = useState('');
+  const [retryableSave, setRetryableSave] = useState(false);
   const pendingNoteSaveRef = useRef<unknown>(undefined);
   const mergeDraftRef = useRef<unknown>(undefined);
   const [mergeDraft, setMergeDraft] = useState<unknown>(undefined);
@@ -3664,6 +3666,7 @@ export function CmsApp() {
       savedFormRef.current = pending.form as unknown as FormState;
       baseSnapshotRef.current = snapshotOf(payload.post);
       pendingNoteSaveRef.current = undefined;
+      setRetryableSave(false);
       draftPageRef.current = payload.post.id;
       setSelectedPath(payload.post.path);
       // Account for editor text not yet reported through Yoopta onChange.
@@ -3746,6 +3749,7 @@ export function CmsApp() {
       confirmed = true;
       setStatus('筆記已儲存');
     } catch (error) {
+      setRetryableSave(error instanceof NoteSaveError && error.retryable);
       if (error instanceof NoteSaveError && error.status === 409)
         setConflict(true);
       if (error instanceof NoteSaveError && error.status === -1)
@@ -3777,6 +3781,22 @@ export function CmsApp() {
   const pendingSave = JSON.stringify([markdown, form]);
   const saveRef = useRef(savePost);
   saveRef.current = savePost;
+  useSaveReconnect(
+    retryableSave &&
+      activeRef.current &&
+      selectionLoadingRef.current === 0 &&
+      !selectedPost?.deletedAt &&
+      !conflict &&
+      mergeDraft === undefined &&
+      recoveryMode === undefined &&
+      !hasUnconfirmedRecoveryCopy(recoveryCopy) &&
+      isPendingNoteSave(pendingNoteSaveRef.current) &&
+      pendingNoteSaveRef.current.page === draftPageRef.current,
+    saving,
+    () => {
+      void saveRef.current();
+    }
+  );
   useEffect(() => {
     if (
       !dirty ||
@@ -4032,6 +4052,10 @@ export function CmsApp() {
       ).values(),
     ];
     pendingNoteSaveRef.current = draft.pendingSave;
+    setRetryableSave(
+      isPendingNoteSave(draft.pendingSave) &&
+        draft.pendingSave.page === draft.page
+    );
     if (draft.pendingSave !== undefined) {
       const valid =
         isPendingNoteSave(draft.pendingSave) &&
@@ -8733,6 +8757,11 @@ export function CmsApp() {
             >
               <strong>待確認儲存</strong>
               <span>{saveError}</span>
+              {retryableSave && (
+                <span>
+                  連線恢復或回到此頁時會自動核對原請求；目前內容仍保留在此裝置。
+                </span>
+              )}
               <span>
                 {networkOnline
                   ? '可重試與伺服器核對原請求，再儲存後續修改。'
