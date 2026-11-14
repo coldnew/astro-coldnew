@@ -1,0 +1,66 @@
+# iPad 與 ZeroTier 的 HTTPS（SEC02）
+
+筆記伺服器可直接使用 Node TLS，不需另裝反向代理。設定憑證後，`NOTES_PORT` 改為 HTTPS；可另開一個只轉址的 HTTP port。未設定 TLS 時維持原有 HTTP 行為。TLS 不取代 `NOTES_ALLOW_FROM`，兩個 listener 都沿用本機／指定 ZeroTier 來源限制。
+
+## 準備憑證
+
+以下以 Mac、ZeroTier 位址 `10.147.20.143`、HTTPS `8443`、原 HTTP `4321` 為例。請換成自己的實際位址與 port；憑證必須包含 iPad 連線時使用的 IP／名稱。若地址改變，需要重新簽發相符憑證。
+
+安裝 [mkcert](https://github.com/FiloSottile/mkcert)，建立本機 CA 與憑證。以下指令會安裝本機信任；程式本身不會自動執行它們。
+
+```sh
+rtk proxy brew install mkcert
+rtk proxy mkcert -install
+NOTES_TLS_DIR="$HOME/Library/Application Support/blog-notes/tls"
+rtk proxy mkdir -p "$NOTES_TLS_DIR"
+rtk proxy chmod 700 "$NOTES_TLS_DIR"
+rtk proxy mkcert -cert-file "$NOTES_TLS_DIR/cert.pem" -key-file "$NOTES_TLS_DIR/key.pem" localhost 127.0.0.1 ::1 10.147.20.143
+rtk proxy chmod 600 "$NOTES_TLS_DIR/key.pem"
+rtk proxy mkcert -CAROOT
+```
+
+最後一個指令顯示 CA 目錄。只將其中的 **`rootCA.pem`** 傳到自己的 iPad，安裝憑證描述檔；不要傳輸 `rootCA-key.pem` 或伺服器的 `key.pem`。憑證與私鑰放在上述 repo 外的目錄，不放入筆記附件或 Git。
+
+依 [Apple 官方說明](https://support.apple.com/en-us/102390)，手動安裝的憑證不會自動取得 SSL 信任：在「設定 → 一般 → 關於本機 → 憑證信任設定」啟用該 root CA 的完整信任。記下安裝的 CA 名稱，日後不使用時可移除該描述檔。
+
+## 啟動
+
+切換前，先確認各裝置原 HTTP 分頁的筆記已成功儲存。HTTP 與 HTTPS 屬於不同 origin，瀏覽器的 IndexedDB 草稿與介面設定不會自動搬移；不要把新網址沒有舊草稿誤認為草稿已同步。伺服器上的 MDX 與附件仍是同一份。
+
+停止原伺服器後，在 repo 根目錄執行：
+
+```sh
+rtk npm run notes:build
+NOTES_TLS_DIR="$HOME/Library/Application Support/blog-notes/tls"
+rtk proxy env NOTES_HOST=0.0.0.0 NOTES_PORT=8443 NOTES_ALLOW_FROM=10.147.20.0/24 NOTES_TLS_CERT="$NOTES_TLS_DIR/cert.pem" NOTES_TLS_KEY="$NOTES_TLS_DIR/key.pem" NOTES_HTTP_PORT=4321 NOTES_HTTPS_ORIGIN=https://10.147.20.143:8443 npm run notes:start
+```
+
+直接開啟 `https://10.147.20.143:8443/app`。原 `http://10.147.20.143:4321/app` 只回 308 轉址，不提供筆記／API 回應；HTTP 的 POST 等寫入方法回 426，要求直接使用 HTTPS。轉址目的地固定使用設定值，不信任來訪 Host header，保留路徑與 query。
+
+| 環境變數 | 用途 |
+| --- | --- |
+| `NOTES_TLS_CERT`／`NOTES_TLS_KEY` | PEM 憑證鏈與私鑰的路徑，必須同時設定。 |
+| `NOTES_PORT` | 主 listener；有 TLS 時為 HTTPS，否則為 HTTP，預設 4324。 |
+| `NOTES_HTTP_PORT` | 可選的 HTTP 轉址 listener，應與主 port 不同；未設定就不另開 HTTP。 |
+| `NOTES_HTTPS_ORIGIN` | HTTP 轉址必填的 HTTPS origin，不能含帳密、路徑、query 或 hash。 |
+| `NOTES_HOST`／`NOTES_ALLOW_FROM` | 監聽介面與允許的來源；HTTPS 和轉址均適用。 |
+
+僅開 HTTPS 時，同時省略 `NOTES_HTTP_PORT` 與 `NOTES_HTTPS_ORIGIN`。憑證缺一、無法讀取、PEM 無效或 key 不相符，會停止啟動，不降回 HTTP。最低 TLS 1.2；使用 [Node 官方 HTTPS API](https://nodejs.org/api/https.html#httpscreateserveroptions-requestlistener)。本專案目前採 IP 來源限制，沒有登入 cookie，因此沒有虛構 cookie 的 Secure 驗收；未來加入認證時另驗。
+
+若需回到原 HTTP，停止 TLS 服務，以沒有上述四個 TLS／redirect 變數的環境重新啟動原 `NOTES_PORT`。可回原 origin 檢查尚未送出的草稿；不要用清除瀏覽資料作為遷移方式。HTTPS 轉址使用 no-store，沒有設定 HSTS。
+
+## 驗證與實機待辦
+
+```sh
+rtk proxy npx vitest run scripts/notes-transport.test.ts scripts/allowed-clients.test.ts
+rtk proxy node scripts/verify-notes-https.mjs
+rtk npx astro check
+```
+
+驗證腳本建立隔離工作區與一天有效的測試憑證，測試 Node 以該憑證作 CA 進行實際驗證的 TLS 連線、UI 資產、API、固定 origin 轉址及 HTTP 寫入拒絕；WebKit iPad 驗證 secure context、編輯、儲存與重載。WebKit 只對這份臨時憑證開啟 `ignoreHTTPSErrors`，不代表實機信任成功；腳本不安裝任何系統 CA、不改動目前服務，結束後清理憑證與筆記。
+
+2026-11-14 本機紀錄：8 tests、上述 TLS／WebKit 驗證（含實際服務使用的 Node 24.14.0）、原 HTTP 的 iPad 鍵盤／直橫向／Split View／慢速開頁回歸通過；修改檔 Biome、Astro check 通過（0 errors、0 warnings、18 hints）。
+
+在 iPad 直／橫向、Safari／主畫面入口實測：憑證沒有警告、能開啟筆記、編輯並儲存重載、圖片與事件更新正常；確認原 HTTP 只轉址，未允許的來源仍被拒絕。記錄實際 TLS 啟動與重新整理時間。主畫面捷徑若仍指向舊 HTTP origin，改從新 HTTPS 網址重新加入。
+
+本步只交付可選 TLS 與驗證流程，**尚未切換使用中的服務、安裝 iPad 憑證或啟用 service worker**。SEC02 實機驗收與 PWA01b 另行完成。

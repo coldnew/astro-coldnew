@@ -1,11 +1,16 @@
 import { mkdir, readFile, realpath } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { createServer, type RequestListener } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
+import type { Socket } from 'node:net';
 import path from 'node:path';
 import { isAllowedClient, parseAllowList } from './allowed-clients.mjs';
+import { httpsRedirect, loadNotesTransport } from './notes-transport';
 import { createWorkspaceApi } from './workspace-api.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
 import { renderWorkspacePreview } from './workspace-preview';
 
+const transport = await loadNotesTransport();
+const allowList = parseAllowList(process.env.NOTES_ALLOW_FROM);
 const root = path.resolve('dist-notes');
 await mkdir(pagesDir(), { recursive: true });
 const manifest = JSON.parse(
@@ -49,7 +54,7 @@ const mime: Record<string, string> = {
   '.html': 'text/html',
   '.webmanifest': 'application/manifest+json',
 };
-const server = createServer((req, res) => {
+const handler: RequestListener = (req, res) => {
   void api.handle(req, res, async () => {
     try {
       const pathname = decodeURIComponent(
@@ -72,20 +77,33 @@ const server = createServer((req, res) => {
       res.writeHead(404).end();
     }
   });
-});
+};
+const server = transport.tls
+  ? createHttpsServer(transport.tls, handler)
+  : createServer(handler);
 // Only this machine and NOTES_ALLOW_FROM (e.g. a private VPN range) may
 // connect, whichever interfaces the server listens on.
-const allowList = parseAllowList(process.env.NOTES_ALLOW_FROM);
-server.on('connection', (socket) => {
+const restrictClient = (socket: Socket) => {
   if (!isAllowedClient(socket.remoteAddress, allowList)) socket.destroy();
-});
+};
+server.on('connection', restrictClient);
+const redirectServer = transport.redirect
+  ? createServer(httpsRedirect(transport.redirect.origin))
+  : undefined;
+redirectServer?.on('connection', restrictClient);
 const port = Number(process.env.NOTES_PORT || 4324);
 const host = process.env.NOTES_HOST || process.env.HOST || '127.0.0.1';
-server.listen(port, host, () =>
+server.listen(port, host, () => {
   console.log(
-    `Notes server: http://${host}:${(server.address() as any).port} (workspace: ${pagesDir()}; clients: this machine${allowList.map((entry) => `, ${entry.label}`).join('')})`
-  )
-);
+    `Notes server: ${transport.tls ? 'https' : 'http'}://${host}:${(server.address() as any).port} (workspace: ${pagesDir()}; clients: this machine${allowList.map((entry) => `, ${entry.label}`).join('')})`
+  );
+  if (transport.redirect)
+    redirectServer?.listen(transport.redirect.port, host, () =>
+      console.log(
+        `Notes HTTP redirect: port ${(redirectServer.address() as any).port} → ${transport.redirect?.origin}`
+      )
+    );
+});
 // Daily TWSE closes for watchlists, after the market closes (see autoSync).
 if (process.env.NOTES_FINANCE_AUTOSYNC !== '0') {
   const sync = () => void api.finance.autoSync().catch(() => {});
@@ -96,6 +114,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.on(signal, () => {
     // Event streams never end on their own; close them so the server can.
     api.closeEvents();
+    redirectServer?.close();
     server.close(() => {
       void api.close().finally(() => process.exit(0));
     });

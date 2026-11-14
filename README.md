@@ -30,11 +30,12 @@ rtk npm run notes
 ## 透過 ZeroTier 查看
 
 ```sh
-export HOST=0.0.0.0
-rtk npm run notes:start
+rtk proxy env NOTES_HOST=0.0.0.0 NOTES_ALLOW_FROM=10.147.20.0/24 npm run notes:start
 ```
 
 `NOTES_HOST` 可覆蓋 `HOST`，預設仍為 `127.0.0.1`。也可指定 ZeroTier 網卡 IP 作為監聽位址。其他裝置使用 `http://<ZeroTier-IP>:4324` 連線；`NOTES_PORT` 可調整連接埠。介面有修改時先執行 `notes:build`。
+
+請將 `NOTES_ALLOW_FROM` 換成自己的 ZeroTier 網段；未設定時只接受本機。需要 iPad HTTPS 時，可設定 `NOTES_TLS_CERT`／`NOTES_TLS_KEY`，並選用 HTTP 轉址 listener；憑證準備、iPad 信任與切換方式見 [HTTPS 設定](docs/notes-https.md)。
 
 ## 工作區
 
