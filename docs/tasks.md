@@ -1,20 +1,21 @@
 # 本機筆記工作區與靜態 Blog
 
-## AI 存取 Blog 原始碼樹與直接編輯 MDX（2026-11-14）
+## AI 透過本機 server 讀取脈絡與編輯筆記（2026-11-15 更新）
 
-目標：AI 能探索整個 Blog 原始碼樹，依實際檔案理解文章、附件、元件、內容 schema 與渲染設定，並在編輯模式直接修改磁碟上的 MDX。不能只取得目前編輯器正文、公開搜尋索引或工作區筆記摘要。本節擴充既有 AI 對話與工具，不另建一套助手。
+目標：AI 與各網頁編輯器都是同一部本機 server 的用戶端。筆記檔案仍是唯一正文來源，由 server 負責讀寫與同步；AI 不取得筆記目錄的直接檔案存取權，不使用 shell／filesystem 工具繞過 server，也不建立另一份可寫來源。「直接修改」僅代表授權後可呼叫筆記編輯工具，不必逐次接受建議卡，不代表直接寫磁碟。延用既有 AI 對話、工具、權限與修改紀錄，不另建助手或平行儲存流程。
 
-現況依據：`scripts/chat-agent.mjs:97` 已有直接編輯模式；`scripts/chat-note-tools.mjs:214` 的 `list_files`／`read_file` 目前只列範圍內筆記與讀取文字附件，工具根目錄定義在 `scripts/chat-note-tools.mjs:285`，尚非 Blog repository。
+設計依據：AIW01–AIW05 已提供受限筆記工具與 reliable save；MB01–MB04 已完成多連線同步。以下任務補足脈絡讀取與統一 API 邊界，不把已完成能力重新實作。Blog 原始碼可由 server 提供唯讀脈絡；筆記內容依 server 的穩定 page ID 對應至真正來源，不把 `src/content/blog` 匯出副本或公開快照當作可寫正文。
 
-- [ ] AIST01 原始碼樹探索與讀取。以伺服器實際 Blog repository 為根目錄，加入目錄列舉、路徑／全文搜尋、分段讀取工具；涵蓋 `src/content/blog` 的公開與私人 MDX／Markdown、附件，以及 `src/components`、`src/lib`、`src/content.config.ts`、Astro／MDX 設定與專案文件。回傳相對路徑、行號、revision、分頁／截斷資訊，讓 AI 能繼續讀完大型檔案；二進位附件提供 metadata 與可用的預覽方式。介面明確區分「目前工作區」與「Blog 原始碼樹」，既有局部選取操作不自動擴大範圍。不將整個 repository 一次塞入模型；排除 `.git`、相依套件、建置產物、快取、環境變數／金鑰與其他工作區的聊天、財務等私人資料；明列排除範圍。所有路徑經 realpath 邊界檢查，拒絕 traversal 與指向 repo 外的 symlink。驗收：假模型可找到並完整讀取未開啟的私人文章、追查其元件／schema，來源引用可定位檔案與行號；分頁、同名檔案、二進位與排除路徑均有測試。
-- [ ] AIST02 直接編輯實體 MDX。沿用既有閱讀／編輯模式與修改紀錄；編輯模式可針對 `src/content/blog` 的實體 MDX／Markdown 做精確替換、建立私人 MDX 與修改 frontmatter，不只產生聊天文字或編輯器草稿。修改前讀取完整來源與 revision，保留未知 frontmatter、未修改文字、import／export、JSX、運算式與既有附件引用；以原始 MDX 局部修改，不把既有合法 MDX 全部跳脫或經有損 Markdown 轉換。儲存沿用 revision 檢查、原子寫入、版本檢查點與還原，外部修改或未儲存編輯器草稿衝突時保留雙方並回報，不靜默覆蓋。既有檔名、ID 與公開網址保持穩定；新檔預設 `published: false`。程式碼／設定檔先提供讀取脈絡，寫入範圍清楚限於內容；選擇公開與部署維持獨立操作。驗收：假模型實際修改未開啟文章，重讀磁碟及重開編輯器一致；未知 metadata／進階 MDX／附件引用保留，409 衝突、還原、新檔私人預設與唯讀模式拒絕寫入均通過。
-- [ ] AIST03 整合與回歸驗收。以隔離 repository／暫存工作區及本機假模型驗證「搜尋整棵樹 → 讀取相關來源 → 修改指定 MDX → 顯示修改檔案與 diff → 還原」完整流程；涵蓋目前工作區與 Blog 範圍切換、跨文章修改的逐檔結果及部分失敗、不支援工具的模型明確顯示能力限制。執行相關單元測試、AI 對話瀏覽器檢查、Astro check、lint、production build 與靜態私密內容檢查；確認原始碼工具／寫入 API 不進入公開靜態產物，私人來源不因 AI 操作而公開。不呼叫付費模型、不部署；記錄實際驗證結果與已知限制。
+- [ ] AIST01 由 server 提供探索與唯讀脈絡 API。AI 的筆記列舉、搜尋、完整／分段讀取及附件 metadata 一律呼叫 server 工具／API；既有工作區範圍與局部選取不自動擴大。另提供明確區分的 Blog 原始碼唯讀範圍，讓 AI 追查文章引用的 `src/components`、`src/lib`、`src/content.config.ts`、Astro／MDX 設定與專案文件；文章須由 server 對應穩定 ID 與實際筆記來源，說明匯出副本／快照的性質與版本。回傳相對路徑、行號、revision、分頁／截斷資訊；二進位附件提供 metadata 與受控預覽入口。所有檔案讀取只在 server 內執行，採 realpath 邊界檢查，拒絕 traversal 與逃逸 symlink；排除 `.git`、相依套件、產物、快取、環境變數／金鑰及未授權工作區的聊天、財務等私人資料。不將整個 repository 一次塞入模型。驗收：假模型僅透過 API 找到並完整讀取未開啟的私人筆記、追查元件／schema；引用可定位來源與版本，分頁、同名檔案、二進位與排除路徑均有測試。
+- [ ] AIST02 統一 AI 編輯的 server API 邊界。盤點內建 AI 工具與外部代理入口，沿用既有 server 的讀取、精確替換、建立私人頁、屬性修改與還原能力；內建工具委派同一個應用服務，外部代理只呼叫 API／MCP 薄轉接，不能自行開檔、寫檔、改名或還原磁碟來源。操作指定穩定 page ID 與已讀取的 revision；精確替換須核對完整基準及唯一目標，保留未知 frontmatter、未修改原文、既有 import／export、JSX、運算式與附件引用，沿用既有 AI 新增程式碼限制。由 server 統一處理可靠 requestId、revision 檢查、來源排程／鎖、MDX 驗證、受保護欄位、版本檢查點、原子寫入、修改紀錄與還原；結果不明重送原請求，不另生請求覆寫。過期 revision 先重讀，只有能證明安全的非重疊變更才重新套用；重疊時保留雙方並回報。server 寫入經既有 SSE 同步所有編輯器，未存修改沿用 MB02 合併與衝突流程。新頁預設 `published: false`，身分與既有公開網址保持穩定，程式碼／設定／匯出副本／公開快照唯讀，公開與部署維持獨立操作。驗收：假模型僅透過 API 修改未開啟筆記，多個連線與 server 重讀結果一致；保留未知 MDX／metadata，409、遺失回應、重試、還原、私人預設及唯讀模式拒絕寫入均通過。
+- [ ] AIST03 AI 與多連線整合驗收。以隔離來源／暫存工作區及本機假模型驗證「API 搜尋 → API 讀取與追查唯讀脈絡 → API 修改指定筆記 → 所有連線同步 → 顯示 diff → API 還原」。涵蓋 AI 與兩個編輯器同時修改不同段落／同一區段、過期 revision、讀取中輸入、斷線重連、回應遺失、改名、跨頁逐項結果與部分失敗；驗證安全合併不丟字，真正衝突保留雙方，還原不覆蓋後續修改，游標／焦點／捲動與 undo 符合 MB03。驗證 AI 執行環境沒有筆記目錄的直接檔案讀寫工具，server 不可用時明確失敗，不退回 filesystem；不支援工具的模型明確顯示限制。執行相關單元測試、雙瀏覽器 AI／同步驗收、Astro check、lint、production build 與靜態私密內容檢查，確認 API 與私人來源不進公開產物。不呼叫付費模型、不部署；記錄實際結果與限制。
 
 以 MDX 為主要內容格式，保留既有 Markdown 相容性；Org-mode 不再納入開發、轉換或雙向編輯規劃。單人、本機優先，部署產物維持純靜態，不部署寫入 API。
 
 ## 架構與原則
 
 - 檔案是唯一正文來源；編輯器狀態及索引可重建。
+- 網頁編輯器與 AI 共用本機 server 的筆記讀寫邊界；只有 server 讀寫筆記來源。AI 不繞過 API 直接操作檔案，所有寫入共用 revision、可靠儲存、版本紀錄與多連線同步。
 - 新筆記預設私人；儲存、納入公開建置、實際部署分開。
 - 維持既有文章網址。頁面 ID、父頁面與排序獨立於檔名。
 - 不支援的 MDX 保留原文，使用原始碼模式；第一版不承諾任意 JSX 的視覺編輯。
@@ -1966,9 +1967,9 @@ MB02／MB04 更新驗收（2026-11-15）：新增 `note-auto-merge.ts`，以有�
 - WT07：完成單元測試與雙瀏覽器端到端驗收。在 `scripts/workspace-blueprints.test.ts` 新增 5 大內建藍圖驗證、符號鍵重映射與原子實例化測試；在 `scripts/verify-notes-leetcode.mjs` 加入每日一題 GraphQL 與 API 驗證、本機程式碼評測執行驗證、讀書藍圖與專案藍圖實例化驗證；雙瀏覽器（Chromium／Firefox）全套通過，全部 936 個 Vitest 測試、Biome check、Astro check 0 errors 通過。
 
 
-## AI 直接讀寫工作區 MDX（2026-11-11，僅建立任務）
+## AI 透過 server 工具讀寫工作區 MDX（2026-11-11 實作，2026-11-15 澄清邊界）
 
-需求：AI 對話能直接讀取並修改本機磁碟上的筆記 MDX，不必每次都經過「建議卡 → 套用」。目前 `scripts/chat-agent.mjs` 只有 `search_notes`／`read_note`／`list_recent_notes` 與只能提出建議的 `propose_new_page`／`propose_append`，系統指令明確寫「你不能直接修改筆記」。
+需求：AI 對話可在授權後透過本機 server 工具修改筆記，不必每次都經過「建議卡 → 套用」。下方已完成項目與驗收為歷史紀錄；其中「直接編輯／直接修改」是互動模式，不授予 AI filesystem 權限。現行統一邊界與待補驗收以 AIST01–AIST03 為準；AI 寫入後，有未存修改的編輯器先嘗試 MB02 安全合併，真正重疊才進入衝突流程。
 
 範圍與原則：只開放工作區 `pages/` 底下的筆記與其附件資料夾，不開放 `server-settings.json`（含 AI 金鑰）、`publications/`、`finance/`、`.git` 與工作區以外的任何路徑。每次寫入都可還原，且不觸發發布或上線。筆記內容仍是資料而非指令。
 
@@ -1982,9 +1983,9 @@ AIW01–03、05 完成（2026-11-11，commit bba6cc21 與本次驗收）：`scri
 
 AIW04 完成（2026-11-11）：AI 寫入某頁時，presence 以伺服器專用的 `ai` 狀態標記該頁（瀏覽器無法自稱，回答結束即清除，未清除也會逾時），開啟中的編輯器顯示「AI 正在修改此頁」。AI 設定新增「每次 AI 修改後自動提交到工作區 Git」（預設關閉，需先允許直接修改）：每次回答結束把這次改到的筆記（含附件資料夾）提交為 `ai: 標題`，還原時提交 `ai-revert: 標題`；只提交這些筆記，使用者其他未提交的修改不會被帶入；提交失敗或檔案過多時修改照常保留，並在回答中說明。與發布共用 `commitWorkspace`。驗收：presence 單元測試（瀏覽器不能送 `ai`、重複寫入不重送、結束清除、逾時）、chat API 以真實 git repo 驗證 `ai:`／`ai-revert:` 提交只含該筆記；verify:ai-edit 雙瀏覽器新增慢速回答期間顯示提示、結束後消失；verify:multi-browser 回歸通過；895 tests 通過。
 
-低優先（AIW05 完成後再評估）：
+外部代理接入（沿用 AIST02 的統一 server 邊界）：
 
-- [ ] AIW06（低優先）筆記 MCP server，讓本機外部代理（Claude Code、Claude Desktop 等）讀寫筆記。只作為 notes server API 的薄轉接層（`/api/workspace/page` 等），不直接碰檔案，因此沿用相同的路徑隔離、revision 檢查、版本檢查點、MDX 驗證、受保護欄位與 SSE 衝突保護；工具定義與 AIW01／AIW02 共用。預設只聽 127.0.0.1 或 stdio，需要明確啟用與存取權杖，不暴露 AI 金鑰，不能發布或上線。驗收：MCP 工具與內建 AI 工具結果一致的測試，外部代理寫入時開啟中的編輯器行為與 AIW04 相同。
+- [ ] AIW06 筆記 MCP server，讓本機外部代理（Claude Code、Claude Desktop 等）讀寫筆記。只作為 notes server API 的薄轉接層（`/api/workspace/page` 等），不直接碰檔案，因此沿用相同的路徑隔離、revision 檢查、版本檢查點、MDX 驗證、受保護欄位與 SSE 衝突保護；工具定義與 AIW01／AIW02 共用。預設只聽 127.0.0.1 或 stdio，需要明確啟用與存取權杖，不暴露 AI 金鑰，不能發布或上線。驗收：MCP 工具與內建 AI 工具結果一致的測試，外部代理寫入時開啟中的編輯器行為與 AIW04 相同。
 
 ## 右鍵把 GitHub 網址轉成卡片（2026-11-11）
 
