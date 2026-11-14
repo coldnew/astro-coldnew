@@ -48,23 +48,31 @@ export function placeMenu(
   gap = 8,
   margin = 8
 ): MenuPlacement {
-  const below = view.bottom - margin - (anchor.bottom + gap);
-  const above = anchor.top - gap - (view.top + margin);
+  const top = Math.max(
+    view.top + margin,
+    Math.min(anchor.top - gap, view.bottom - margin)
+  );
+  const bottom = Math.max(
+    view.top + margin,
+    Math.min(anchor.bottom + gap, view.bottom - margin)
+  );
+  const below = view.bottom - margin - bottom;
+  const above = top - (view.top + margin);
   const x = Math.max(
     view.left + margin,
     Math.min(anchor.left, view.right - size.width - margin)
   );
-  const fitsBelow = below >= Math.min(size.height, 240);
+  const fitsBelow = below >= size.height;
   if (fitsBelow || below >= above)
     return {
       x,
-      y: anchor.bottom + gap,
+      y: bottom,
       above: false,
       maxHeight: Math.max(0, Math.min(size.height, below)),
     };
   return {
     x,
-    y: anchor.top - gap,
+    y: top,
     above: true,
     maxHeight: Math.max(0, Math.min(size.height, above)),
   };

@@ -1,5 +1,6 @@
 import type { YooEditor } from '@yoopta/editor';
 import { Check, X } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -8,6 +9,7 @@ import {
   NOTE_COLORS,
   type NoteColor,
 } from '../../lib/note-colors';
+import { menuStyle, placeMenu, visibleArea } from './menu-placement';
 import {
   applySelectionColor,
   type ColorSelection,
@@ -19,7 +21,7 @@ import type { ColorMarkName } from './text-format';
 export type SelectionColorTarget = ColorSelection & {
   document: number;
   input: number;
-  anchor: { left: number; bottom: number };
+  anchor: { left: number; top?: number; bottom: number };
 };
 
 const labelFor = (color: string | null) =>
@@ -49,7 +51,7 @@ export function SelectionColorPicker({
   close.current = onClose;
   const title = useId();
   const [error, setError] = useState('');
-  const [position, setPosition] = useState({
+  const [position, setPosition] = useState<CSSProperties>({
     left: 16,
     top: target.anchor.bottom + 6,
   });
@@ -64,20 +66,17 @@ export function SelectionColorPicker({
     const place = () => {
       if (!element) return;
       const bounds = element.getBoundingClientRect();
-      const viewport = window.visualViewport;
-      const left = viewport?.offsetLeft ?? 0;
-      const top = viewport?.offsetTop ?? 0;
-      const width = viewport?.width ?? innerWidth;
-      const height = viewport?.height ?? innerHeight;
+      const view = visibleArea();
+      const placement = placeMenu(
+        { ...target.anchor, top: target.anchor.top ?? target.anchor.bottom },
+        { width: bounds.width, height: element.scrollHeight + 2 },
+        view,
+        8,
+        16
+      );
       setPosition({
-        left: Math.max(
-          left + 16,
-          Math.min(target.anchor.left, left + width - bounds.width - 16)
-        ),
-        top: Math.max(
-          top + 16,
-          Math.min(target.anchor.bottom + 6, top + height - bounds.height - 16)
-        ),
+        ...menuStyle(placement),
+        maxWidth: Math.max(0, view.right - view.left - 32),
       });
     };
     place();
@@ -164,7 +163,7 @@ export function SelectionColorPicker({
       ref={dialog}
       className="cms-selection-colors"
       aria-labelledby={title}
-      style={{ left: position.left, top: position.top }}
+      style={position}
       onCancel={(event) => {
         event.preventDefault();
         close.current();

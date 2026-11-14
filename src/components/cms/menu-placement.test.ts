@@ -40,3 +40,24 @@ test('stays inside the sides', () => {
   );
   expect(placeMenu({ top: 100, bottom: 120, left: -20 }, size, view).x).toBe(8);
 });
+
+test('offscreen anchors stay inside a panned keyboard viewport', () => {
+  const keyboard = { top: 60, bottom: 320, left: 20, right: 420 };
+  for (const anchor of [
+    { top: 800, bottom: 820, left: 900 },
+    { top: -200, bottom: -180, left: -20 },
+  ]) {
+    const p = placeMenu(anchor, size, keyboard);
+    const top = p.above ? p.y - p.maxHeight : p.y;
+    expect(top).toBeGreaterThanOrEqual(68);
+    expect(top + p.maxHeight).toBeLessThanOrEqual(312);
+    expect(p.x).toBeGreaterThanOrEqual(28);
+    expect(p.x + size.width).toBeLessThanOrEqual(412);
+  }
+});
+
+test('uses the larger side when a tall menu cannot fit below', () => {
+  expect(placeMenu({ top: 600, bottom: 620, left: 50 }, size, view).above).toBe(
+    true
+  );
+});

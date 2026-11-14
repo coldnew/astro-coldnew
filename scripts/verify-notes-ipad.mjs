@@ -319,7 +319,135 @@ try {
       box.y >= 0 && box.y + box.height <= viewport.height + 1,
       `${device}: / menu ${JSON.stringify(box)} outside ${JSON.stringify(viewport)}`
     );
+    await page.evaluate(() => {
+      for (const [key, value] of Object.entries({ height: 280, offsetTop: 30 }))
+        Object.defineProperty(visualViewport, key, {
+          configurable: true,
+          value,
+        });
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await delay(250);
+    const keyboardSlash = await slash.boundingBox();
+    assert(
+      keyboardSlash.y >= 37 && keyboardSlash.y + keyboardSlash.height <= 303,
+      `${device}: slash menu outside keyboard viewport: ${JSON.stringify(keyboardSlash)}`
+    );
+    await page.evaluate(() => {
+      delete visualViewport.height;
+      delete visualViewport.offsetTop;
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
     await page.keyboard.press('Escape');
+
+    // IP02: menus follow keyboard opening, panning and closing without a reload.
+    const keyboardView = async (height, offsetTop = 0) => {
+      await page.evaluate(
+        ({ height, offsetTop }) => {
+          for (const [key, value] of Object.entries({ height, offsetTop })) {
+            if (height === null) delete visualViewport[key];
+            else
+              Object.defineProperty(visualViewport, key, {
+                configurable: true,
+                value,
+              });
+          }
+          visualViewport.dispatchEvent(new Event('resize'));
+          visualViewport.dispatchEvent(new Event('scroll'));
+        },
+        { height, offsetTop }
+      );
+      await delay(250);
+    };
+    const insideKeyboard = async (locator, height, offsetTop = 0) => {
+      const bounds = await locator.boundingBox();
+      assert(
+        bounds &&
+          bounds.y >= offsetTop + 7 &&
+          bounds.y + bounds.height <= offsetTop + height - 7,
+        `${device}: popup outside visual viewport: ${JSON.stringify(bounds)}`
+      );
+    };
+    await text('第一段文字。').tap();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('Shift+ArrowRight');
+    const toolbar = page.locator('.cms-format-toolbar');
+    await toolbar.waitFor();
+    await keyboardView(300, 40);
+    await insideKeyboard(toolbar, 300, 40);
+    await toolbar
+      .getByRole('button', { name: '文字顏色與背景', exact: true })
+      .click();
+    const palette = page.getByRole('dialog', { name: '文字顏色與背景' });
+    await palette.waitFor();
+    await insideKeyboard(palette, 300, 40);
+    await keyboardView(220, 60);
+    await insideKeyboard(palette, 220, 60);
+    assert(await palette.evaluate((el) => el.scrollHeight > el.clientHeight));
+    await mkdir('agent-screenshots', { recursive: true });
+    await page.screenshot({
+      path: `agent-screenshots/ip02-${device.replaceAll(' ', '-')}-keyboard.png`,
+    });
+    await keyboardView(null);
+    const restoredPalette = await palette.boundingBox();
+    assert(
+      restoredPalette.y >= 0 &&
+        restoredPalette.y + restoredPalette.height <= page.viewportSize().height
+    );
+    await page.getByRole('button', { name: '關閉顏色選單' }).click();
+
+    // Only typing/focus and keyboard resize reveal the caret; selected text
+    // and ordinary page scrolling do not get pulled back to the editor.
+    await text('最後一段。').tap();
+    await page.evaluate(() => {
+      const node = [...document.querySelectorAll('[data-slate-string]')].find(
+        (el) => el.textContent === '最後一段。'
+      ).firstChild;
+      getSelection().setBaseAndExtent(node, node.length, node, node.length);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    await keyboardView(300);
+    await page.keyboard.type('keyboard');
+    await delay(250);
+    const caret = await page.evaluate(() => {
+      const rect = getSelection().getRangeAt(0).getBoundingClientRect();
+      return { top: rect.top, bottom: rect.bottom };
+    });
+    assert(
+      caret.top >= 0 && caret.bottom <= 300,
+      `${device}: hidden input caret ${JSON.stringify(caret)}`
+    );
+    const readingScroll = await page.evaluate(() => {
+      window.scrollBy(0, -40);
+      return scrollY;
+    });
+    await delay(200);
+    assert.equal(
+      await page.evaluate(() => scrollY),
+      readingScroll,
+      `${device}: keyboard caret handling must not undo manual reading scroll`
+    );
+    await page.keyboard.type(' @');
+    const mentions = page.locator('.cms-page-link-menu');
+    await mentions.waitFor();
+    await keyboardView(260, 20);
+    await insideKeyboard(mentions, 260, 20);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type(' [[');
+    await mentions.waitFor();
+    await keyboardView(300, 10);
+    await insideKeyboard(mentions, 300, 10);
+    await page.keyboard.press('Escape');
+    await keyboardView(null);
+    assert.equal(
+      await page
+        .locator('[data-keyboard-spacer]')
+        .evaluate((el) => el.offsetHeight),
+      0
+    );
 
     assert.deepEqual(errors, []);
     await browser.close();

@@ -1,6 +1,7 @@
 import type { YooEditor } from '@yoopta/editor';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { placeMenu } from './menu-placement';
 import { captureColorSelection } from './selection-colors';
 
 /** Upstream hides equal-offset cross-node ranges, so cross-block entry tracks DOM selection. */
@@ -52,9 +53,12 @@ export function CrossSelectionColorTrigger({
         }
         const captured = captureColorSelection(editor, selection);
         const rect = range.getBoundingClientRect();
+        const placement = placeMenu(rect, { width: 260, height: 44 });
         setEntry({
-          left: Math.max(16, Math.min(rect.left, innerWidth - 260)),
-          top: Math.max(8, Math.min(rect.bottom + 8, innerHeight - 60)),
+          left: placement.x,
+          top: placement.above
+            ? placement.y - placement.maxHeight
+            : placement.y,
           reason: captured.ok ? undefined : captured.reason,
         });
       });
@@ -64,6 +68,8 @@ export function CrossSelectionColorTrigger({
     document.addEventListener('keyup', update);
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
+    window.visualViewport?.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('scroll', update);
     update();
     return () => {
       cancelAnimationFrame(frame);
@@ -72,6 +78,8 @@ export function CrossSelectionColorTrigger({
       document.removeEventListener('keyup', update);
       window.removeEventListener('resize', update);
       window.removeEventListener('scroll', update, true);
+      window.visualViewport?.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('scroll', update);
     };
   }, [editor, enabled, version]);
   if (!enabled || !entry) return null;

@@ -98,6 +98,7 @@ import { ImageBlock } from './ImageBlock';
 import { ImageCarousel } from './ImageCarousel';
 import { ImageGallery } from './ImageGallery';
 import { imageProps } from './image-model';
+import { KeyboardViewport } from './KeyboardViewport';
 import {
   KnowledgeCallout,
   KnowledgeCode,
@@ -243,6 +244,7 @@ import {
 import { requestTrash } from './trash-client';
 import { useContextAnnotations } from './use-context-annotations';
 import { KnowledgeVideo } from './VideoBlock';
+import { ViewportToolbar, ViewportToolbarRoot } from './ViewportToolbar';
 import { WorkspaceContextMenu } from './WorkspaceContextMenu';
 import { WorkspaceSettings } from './WorkspaceSettings';
 import { subscribeWorkspaceEvents } from './workspace-events';
@@ -4846,6 +4848,26 @@ export function CmsApp() {
     });
   };
   const syncPageLinkMenuRef = useRef(syncPageLinkMenu);
+  useEffect(() => {
+    if (!pageLinkMenu || !window.visualViewport) return;
+    const place = () => {
+      const selection = window.getSelection();
+      if (!selection?.rangeCount) return;
+      const rect = selection.getRangeAt(0).getBoundingClientRect();
+      const current = pageLinkMenuRef.current;
+      if (!current) return;
+      const next = { ...current, ...placeMenu(rect, LINK_MENU_SIZE) };
+      pageLinkMenuRef.current = next;
+      setPageLinkMenu(next);
+    };
+    const viewport = window.visualViewport;
+    viewport.addEventListener('resize', place);
+    viewport.addEventListener('scroll', place);
+    return () => {
+      viewport.removeEventListener('resize', place);
+      viewport.removeEventListener('scroll', place);
+    };
+  }, [pageLinkMenu]);
   syncPageLinkMenuRef.current = syncPageLinkMenu;
   const insertPageLink = (target: PostSummary, heading?: HeadingTarget) => {
     const menu = pageLinkMenuRef.current;
@@ -5152,7 +5174,7 @@ export function CmsApp() {
       ...selected,
       document: editorDocumentRef.current,
       input: inputVersionRef.current,
-      anchor: { left: rect.left, bottom: rect.bottom },
+      anchor: { left: rect.left, top: rect.top, bottom: rect.bottom },
     });
   };
   const toggleSelectionMark = (mark: Mark) => {
@@ -7990,6 +8012,9 @@ export function CmsApp() {
           </div>
         </div>
         {trashConfirmation.dialog}
+        <KeyboardViewport
+          enabled={!pageLocked && !conflict && activeRef.current}
+        />
         <CrossSelectionColorTrigger
           editor={editor}
           enabled={
@@ -9898,8 +9923,8 @@ export function CmsApp() {
                                     paddingBottom: 120,
                                   }}
                                 >
-                                  <FloatingToolbar>
-                                    {() => {
+                                  <ViewportToolbarRoot>
+                                    {({ isOpen }: { isOpen: boolean }) => {
                                       const current = selectedTextRange();
                                       const colorSelection =
                                         captureColorSelection(editor);
@@ -9914,7 +9939,8 @@ export function CmsApp() {
                                             )
                                         );
                                       return (
-                                        <FloatingToolbar.Content
+                                        <ViewportToolbar
+                                          isOpen={isOpen}
                                           className="cms-format-toolbar"
                                           hidden={
                                             selectionColors !== null ||
@@ -10032,10 +10058,10 @@ export function CmsApp() {
                                           >
                                             ✦ AI 助手
                                           </FloatingToolbar.Button>
-                                        </FloatingToolbar.Content>
+                                        </ViewportToolbar>
                                       );
                                     }}
-                                  </FloatingToolbar>
+                                  </ViewportToolbarRoot>
                                   <BlockDeletionControls
                                     onAddBelow={addBlockBelow}
                                     getSource={blocksSource}
