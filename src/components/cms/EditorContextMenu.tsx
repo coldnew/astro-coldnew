@@ -66,6 +66,7 @@ import {
   githubCandidate,
   insertGitHubCard,
 } from './github-convert';
+import { visibleArea } from './menu-placement';
 import {
   type ColorMarkName,
   clearMarks,
@@ -159,7 +160,7 @@ export function EditorContextMenu({
   }) => void;
 }) {
   const [menu, setMenu] = useState<Menu | null>(null);
-  const [position, setPosition] = useState({ left: 0, top: 0 });
+  const [position, setPosition] = useState({ left: 0, top: 0, maxHeight: 0 });
   const [error, setError] = useState('');
   const [linkInput, setLinkInput] = useState('');
   const [linkChoice, setLinkChoice] = useState(0);
@@ -187,15 +188,32 @@ export function EditorContextMenu({
   };
   useLayoutEffect(() => {
     if (!menu || !panel.current) return;
-    const rect = panel.current.getBoundingClientRect();
-    setPosition({
-      left: Math.max(8, Math.min(menu.x, innerWidth - rect.width - 8)),
-      top: Math.max(8, Math.min(menu.y, innerHeight - rect.height - 8)),
-    });
+    const place = () => {
+      if (!panel.current) return;
+      const view = visibleArea();
+      const rect = panel.current.getBoundingClientRect();
+      const maxHeight = Math.max(0, view.bottom - view.top - 16);
+      const height = Math.min(panel.current.scrollHeight + 2, maxHeight);
+      setPosition({
+        left: Math.max(
+          view.left + 8,
+          Math.min(menu.x, view.right - rect.width - 8)
+        ),
+        top: Math.max(view.top + 8, Math.min(menu.y, view.bottom - height - 8)),
+        maxHeight,
+      });
+    };
+    place();
     // The link editor starts in its field; the action list on its first item.
     panel.current
       .querySelector<HTMLElement>('input, button:not(:disabled)')
       ?.focus({ preventScroll: true });
+    window.visualViewport?.addEventListener('resize', place);
+    window.visualViewport?.addEventListener('scroll', place);
+    return () => {
+      window.visualViewport?.removeEventListener('resize', place);
+      window.visualViewport?.removeEventListener('scroll', place);
+    };
   }, [menu]);
   useEffect(() => {
     if (!menu) return;
@@ -555,7 +573,7 @@ export function EditorContextMenu({
             className="cms-context-menu"
             role="menu"
             aria-label="區塊操作"
-            style={{ left: position.left, top: position.top }}
+            style={position}
             onContextMenu={(event) => event.preventDefault()}
             onKeyDown={(event) => {
               const buttons = Array.from(

@@ -271,6 +271,30 @@ try {
     await text('第一段文字。').tap();
     await handle.tap();
     await menu.first().waitFor();
+    // Simulate a keyboard and a panned visual viewport while the menu is open.
+    await page.evaluate(() => {
+      for (const [key, value] of Object.entries({ height: 260, offsetTop: 60 }))
+        Object.defineProperty(visualViewport, key, {
+          configurable: true,
+          value,
+        });
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await delay(150);
+    const keyboardMenu = await menu.first().boundingBox();
+    assert(
+      keyboardMenu.y >= 68 && keyboardMenu.y + keyboardMenu.height <= 312,
+      `${device}: context menu outside keyboard viewport: ${JSON.stringify(keyboardMenu)}`
+    );
+    assert(
+      await menu.first().evaluate((el) => el.scrollHeight > el.clientHeight),
+      `${device}: short context menu must scroll`
+    );
+    await page.evaluate(() => {
+      delete visualViewport.height;
+      delete visualViewport.offsetTop;
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
     await page.keyboard.press('Escape');
     await menu.first().waitFor({ state: 'detached' });
 
