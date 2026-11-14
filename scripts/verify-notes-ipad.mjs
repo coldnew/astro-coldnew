@@ -14,6 +14,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { devices, webkit } from 'playwright';
 import sharp from 'sharp';
+import { checkIpadKeyboard } from './ipad-keyboard-checks.mjs';
 
 /**
  * The editor on an iPad (Playwright WebKit with the iPad Pro 11 profile,
@@ -121,6 +122,13 @@ try {
     page.setDefaultTimeout(20000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
+    if (process.env.IPAD_CHECK === 'keyboard') {
+      await checkIpadKeyboard({ page, api, origin, device });
+      assert.deepEqual(errors, [], `${device}: browser errors`);
+      await browser.close();
+      browser = null;
+      continue;
+    }
     await page.goto(
       `${origin}/app?workspace=blog&path=${encodeURIComponent(note.path)}`
     );
@@ -792,6 +800,7 @@ try {
       'Charlie drag.',
       'Delta drag.',
     ]);
+    await checkIpadKeyboard({ page, api, origin, device });
     // IP09: empty/octet-stream MIME from a Files provider, a real HEIC,
     // file-drop dispatch and carousel error/reload behavior.
     const pngBytes = await sharp({

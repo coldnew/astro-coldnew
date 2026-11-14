@@ -39,7 +39,7 @@
 
 | ID | 操作 | 通過條件 |
 | --- | --- | --- |
-| K01 | `⌘K`、`⌘F`、`⌘S`；選字後按 `⌘B`。 | 分別開快速搜尋、頁內尋找、儲存與粗體；選字時 `⌘K` 依既有設計設定連結。記錄被 Safari／iPadOS 攔截的按鍵。 |
+| K01 | `⌘K`、`⌘F`、`⌘S`；選字後按 `⌘B`、`⌘⇧S`。 | 分別開快速搜尋、頁內尋找、儲存、粗體與刪除線；刪除線不誤觸立即儲存。選字時 `⌘K` 依既有設計設定連結。記錄被 Safari／iPadOS 攔截的按鍵。 |
 | K02 | 在段落按 `⌘/`、`⌘D`、`⌘⇧↑`／`⌘⇧↓`，再撤銷。 | 開區塊轉換選單、複製區塊、上下移動；原文可還原。用觸控板移入段落，確認 ＋／⋮⋮ 可出現並操作。 |
 | K03 | 按 `⌘⇧/` 查看工作區快捷鍵說明；另長按 `⌘` 觀察系統。 | 工作區說明可開啟與關閉；分別記錄 iPadOS 系統是否提供原生快捷鍵清單，不把工作區對話框當成系統清單。 |
 
@@ -86,6 +86,7 @@ K03  待實機   待實機
 | --- | --- | --- |
 | 版面、鍵盤幾何、拖曳、多選 | `rtk npm run verify:ipad` | 真正的螢幕鍵盤、Safari 原生選單／選取把手、原生手指捲動與拖放。 |
 | 程式碼游標 | `rtk proxy node scripts/verify-notes-code-caret.mjs` | 實機輸入法與外接鍵盤的系統攔截。 |
+| 外接鍵盤與觸控板 | `rtk proxy env IPAD_CHECK=keyboard node scripts/verify-notes-ipad.mjs`（亦包含於完整 verify:ipad） | iPadOS／Safari 對實體鍵盤的攔截、真正的 Magic Keyboard、長按 ⌘ 原生清單。詳見 [IP07 紀錄](./ipad-ip07-verification.md)。 |
 | 組字與功能選單 | `rtk proxy node scripts/verify-notes-emoji.mjs` | 實體 iPad 的注音／倉頡／手寫；Chromium 原生 IME 也不是 iPad Safari IME。 |
 | 圖片插入與輪播 | `rtk proxy node scripts/verify-notes-images.mjs`、`rtk proxy node scripts/verify-notes-image-input.mjs` | 照片／檔案／相機的系統選取器、真正的 HEIC 原檔、跨 App 拖入。 |
 

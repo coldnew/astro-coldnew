@@ -6497,7 +6497,13 @@ export function CmsApp() {
 
   const handleShellKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (ime.current.blocks(event.nativeEvent)) return;
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+    if (
+      !event.defaultPrevented &&
+      (event.metaKey || event.ctrlKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === 's'
+    ) {
       event.preventDefault();
       savePost();
     }
