@@ -4,9 +4,46 @@ type SessionStorage = Pick<Storage, 'getItem' | 'setItem'>;
 const SESSION = 'notes-draft-session';
 const HANDOFF = 'notes-draft-handoff';
 type Handoff = { session: string; owner: string };
+type Lease = { state: 'held' | 'busy' | 'unsupported'; release: () => void };
 let activeSession: string | undefined;
 let recoverySession: string | undefined;
 let initialization: Promise<void> | undefined;
+
+/** Browser-managed lifetime, including frozen tabs; never infer death from time. */
+async function acquireLease(session: string): Promise<Lease> {
+  if (!globalThis.navigator?.locks)
+    return { state: 'unsupported', release() {} };
+  let release = () => {};
+  const lifetime = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return new Promise((resolve) => {
+    void navigator.locks
+      .request(
+        `notes-draft-owner:${session}`,
+        { ifAvailable: true },
+        async (lock) => {
+          resolve({ state: lock ? 'held' : 'busy', release });
+          if (lock) await lifetime;
+        }
+      )
+      .catch(() => resolve({ state: 'unsupported', release() {} }));
+  });
+}
+
+export function canReuseDraftSession(
+  previous: { owner?: string; leased?: boolean } | undefined,
+  fresh: boolean,
+  handoffOwner: string | undefined,
+  lease: Lease['state']
+) {
+  if (lease === 'busy') return false;
+  return (
+    (!previous && fresh) ||
+    (handoffOwner !== undefined && handoffOwner === previous?.owner) ||
+    (lease === 'held' && previous?.leased === true)
+  );
+}
 
 /** Synchronous for components, after the bootstrap has acquired ownership. */
 export function draftSession(storage?: SessionStorage) {
@@ -30,7 +67,8 @@ function acquire(
   candidate: string,
   owner: string,
   fresh: boolean,
-  handoff?: Handoff
+  handoff?: Handoff,
+  lease: Lease['state'] = 'unsupported'
 ) {
   return new Promise<string>((resolve, reject) => {
     let db: IDBDatabase | undefined;
@@ -79,12 +117,22 @@ function acquire(
         let session = candidate;
         current.onsuccess = () => {
           const previous = current.result;
-          const released =
-            handoff?.session === candidate && handoff.owner === previous?.owner;
           // An unregistered legacy ID may still belong to an older live app.
           // Only this document's freshly generated ID or a proven release is reusable.
-          if (!((!previous && fresh) || released)) session = uniqueId();
-          store.put({ session, owner });
+          if (
+            !canReuseDraftSession(
+              previous,
+              fresh,
+              handoff?.session === candidate ? handoff.owner : undefined,
+              lease
+            )
+          )
+            session = uniqueId();
+          store.put({
+            session,
+            owner,
+            leased: lease === 'held' && session === candidate,
+          });
         };
         transaction.oncomplete = () => {
           finish(session);
@@ -157,12 +205,37 @@ export function initializeDraftSession() {
     }
     const candidate = previous || uniqueId();
     const owner = uniqueId();
+    let lease = await acquireLease(candidate);
     let session: string;
     try {
-      session = await acquire(candidate, owner, !previous, handoff);
+      session = await acquire(
+        candidate,
+        owner,
+        !previous,
+        handoff,
+        lease.state
+      );
     } catch {
       session = uniqueId();
     } // Never reuse an unproven shared writer slot.
+    if (session !== candidate) {
+      lease.release();
+      lease = await acquireLease(session);
+      try {
+        // This document just created this namespace; register its lifetime lease.
+        session = await acquire(
+          session,
+          owner,
+          true,
+          { session, owner },
+          lease.state
+        );
+      } catch {
+        lease.release();
+        lease = { state: 'unsupported', release() {} };
+        session = uniqueId();
+      }
+    }
     activeSession = session;
     recoverySession = previous && previous !== session ? previous : undefined;
     copyAnnotationJournals(storage, candidate, session);
@@ -177,6 +250,7 @@ export function initializeDraftSession() {
     remember();
     window.addEventListener('pagehide', (event) => {
       if ((event as PageTransitionEvent).persisted) return;
+      lease.release();
       // pagehide(non-persisted) means this document cannot resume from BFCache.
       // This one-use capability stays in this browsing context. Clones of a
       // live document have no handoff; concurrent copies consume it atomically.
