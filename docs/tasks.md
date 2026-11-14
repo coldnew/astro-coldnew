@@ -1881,13 +1881,13 @@ Chromium／Firefox 的 live-source／改名／載入中輸入保留（含 Indexe
 - [x] MB01a 記憶體 presence session、heartbeat、到期清除與 SSE。只傳送 pageId／sessionId／狀態，測試時間與清理。
 - [x] MB01b 編輯器顯示其他視窗檢視／編輯提示，切頁及關閉時清理，雙瀏覽器驗收。
 - [x] MB03a 遠端重讀保留游標／焦點／捲動，讀取中輸入仍受保護。
-- [ ] MB02a 保守三方合併判定與純函式測試，覆蓋未知 MDX／frontmatter／重疊變更。
+- [x] MB02a 保守三方合併判定與純函式測試，覆蓋未知 MDX／frontmatter／重疊變更。
 - [ ] MB02b 接入來源事件、更新基準與 revision，保留 undo 與草稿。
 - [ ] MB04b 擴充同時雙瀏覽器驗證 presence、合併、衝突、重連與改名，再核對 MB01–MB04 完成條件。
 
 續作時先執行 `rtk git status --short`、`rtk git log -8 --oneline` 並讀本節。每步完成後更新此處與獨立 commit。測試只用暫存工作區，禁止觸發真人發布；使用 Node 24。若有執行中的驗證，記錄 session／log 路徑並先輪詢原 handle，避免重複執行。
 
-目前下一步為 MB02a（MB03a 已完成，見下）。MB04a 已以兩個同時連線的獨立 Chromium／Firefox 驗證標題／正文 SSE 同步、同段衝突保留兩端內容、依穩定 ID 跟隨改名，尚未開始 presence 或自動合併。
+MB02a 已完成原始來源三方合併判定；MB02b／MB04b 正在驗證編輯器整合。MB04a 已以兩個同時連線的獨立 Chromium／Firefox 驗證標題／正文 SSE 同步、同段衝突保留兩端內容、依穩定 ID 跟隨改名，尚未開始 presence 或自動合併。
 
 基線命令為 `rtk npm run verify:multi-browser`（需已建置 dist-notes）。測試的暫存工作區使用 workspace-title 版面，修改標題後以 ID 取得新路徑。衝突案例使用 Playwright clock 暫停 Firefox 的 debounce timer，讓 Chromium 儲存時 Firefox 確實保持未存修改，避免誤測成失敗儲存的待確認狀態。最後一次命令 exit 0，log 在 `/tmp/blog-multi-browser-baseline.log`，沒有待輪詢程序。
 
