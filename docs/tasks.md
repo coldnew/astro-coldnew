@@ -2103,6 +2103,10 @@ AIW04 完成（2026-11-11）：AI 寫入某頁時，presence 以伺服器專用�
 
 - [x] 修正 Yoopta 程式碼區塊在中途 Backspace 後游標跳到末尾，以及 iPad 點擊位置與高亮文字不對齊。每次原生輸入保存 selectionStart／selectionEnd／方向，MDX 回寫後還原；尚未回寫時繼續追蹤新選取，組字期間不強制還原或攔截 Tab。量測高度時保留橫／直捲動並同步高亮層；觸控時高亮與 textarea 同為 16px。新增 `scripts/verify-notes-code-caret.mjs`，以隔離工作區在 Chromium／Firefox／WebKit 與 WebKit iPad 直向／橫向驗證 80 行長碼的 Backspace、方向鍵、滑鼠／觸控點擊、反向選取刪除、捲動同步、換行、Tab／Shift+Tab 及儲存重載；既有 CMS 27 個 RWD 情境、70 個高亮／MDX tests、notes build、修改檔 Biome 通過。Astro check 仍受既有未追蹤 `_xrt.test.ts` 的兩個型別錯誤阻擋，未改動該檔；iPad 為 WebKit 模擬，未宣稱實機輸入法驗收。
 
+## Astro 型別檢查修正（2026-11-14）
+
+- [x] 修正 `_xrt.test.ts` 呼叫 `writeXPostCard` 多傳參數及未處理 `readXPostCard` 可能為 undefined 的錯誤。將依賴本機服務、只寫 `/tmp` 且吞掉例外的偵錯測試改為固定 snapshot：實際解析輸出的 MDX、斷言貼文內容往返，並確認 `loadMdx` 產生可編輯的 XPostCard 區塊。Astro check：0 errors、0 warnings、18 hints；該測試與 x-post-model 共 5 tests、修改檔 Biome 通過。未變更既有未提交的 x-post-model 實作。
+
 ## 筆記伺服器程式變更紀錄（2026-11-13）
 
 設計方向：這是「目前執行中的筆記伺服器程式」版本紀錄，不是文章版本紀錄，也不沿用只描述靜態 Blog 建置的 `build-info.json` 或 GitHub Pages 部署收據。以伺服器啟動時的程式 commit 作為版本邊界，對照上次執行版本，列出期間修改伺服器／介面程式碼的 commit 標題、短 SHA 與日期；在伺服器設定／診斷頁唯讀顯示目前版本、啟動時間與變更摘要。只列摘要，不提供原始 diff；排除 `workspace/` 筆記、附件、財務與聊天資料。沒有 Git 基準、歷史無法比較或來源有未提交程式碼時，明確標示紀錄不完整，不猜測或宣稱沒有變更。
