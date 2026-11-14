@@ -1,4 +1,5 @@
 import { hasUnconfirmedRecoveryCopy } from './note-recovery';
+import { isPendingNoteSave } from './pending-note-save';
 
 /**
  * Unsaved note drafts kept on this device until the server confirms a save.
@@ -35,6 +36,8 @@ export type DraftStore = {
   put(draft: NoteDraft): Promise<void>;
   delete(key: string): Promise<void>;
   deleteIf(draft: NoteDraft): Promise<boolean>;
+  /** Replace this exact owned snapshot; never overwrite a newer draft. */
+  replaceIf(draft: NoteDraft, next: NoteDraft): Promise<boolean>;
   /** keepSource makes a read-only predecessor backup without moving its active slot. */
   archiveIf(
     draft: NoteDraft,
@@ -90,11 +93,15 @@ export function decideDraft(
     relevant.find((draft) => draft.session === recoverySession);
   if (
     own &&
+    own.session === session &&
     !own.retained &&
-    (own.mergeDraft !== undefined ||
-      own.pendingSave !== undefined ||
-      hasUnconfirmedRecoveryCopy(own.recoveryCopy) ||
-      own.baseRevision === page.revision)
+    own.mergeDraft === undefined &&
+    own.recoveryCopy === undefined &&
+    (own.pendingSave === undefined ||
+      (isPendingNoteSave(own.pendingSave) &&
+        own.pendingSave.page === page.id &&
+        own.pendingSave.form.workspaceId === own.workspaceId)) &&
+    (own.pendingSave !== undefined || own.baseRevision === page.revision)
   )
     return { action: 'restore', draft: own };
   const draft = own ?? relevant[0];
@@ -136,6 +143,18 @@ export function memoryDraftStore(): DraftStore {
       if (JSON.stringify(items.get(draft.key)) !== JSON.stringify(draft))
         return false;
       return items.delete(draft.key);
+    },
+    async replaceIf(draft, next) {
+      if (
+        next.key !== draft.key ||
+        next.session !== draft.session ||
+        next.page !== draft.page
+      )
+        throw new Error('Draft continuation must keep its owner and page');
+      if (JSON.stringify(items.get(draft.key)) !== JSON.stringify(draft))
+        return false;
+      items.set(next.key, structuredClone(next));
+      return true;
     },
     async archiveIf(draft, next, keepSource = false) {
       if (
@@ -231,6 +250,41 @@ export function browserDraftStore(): DraftStore {
         .catch(() => false);
       return (await fallback.deleteIf(draft)) || removed;
     },
+    async replaceIf(draft, next) {
+      if (
+        next.key !== draft.key ||
+        next.session !== draft.session ||
+        next.page !== draft.page
+      )
+        throw new Error('Draft continuation must keep its owner and page');
+      // Continuation requires a durable transaction. A memory fallback cannot
+      // authorize replacing the original or sending the merged text.
+      return database()
+        .then(
+          (db) =>
+            new Promise<boolean>((resolve, reject) => {
+              const transaction = db.transaction('drafts', 'readwrite');
+              const store = transaction.objectStore('drafts');
+              const request = store.get(draft.key);
+              let replaced = false;
+              request.onsuccess = () => {
+                if (JSON.stringify(request.result) !== JSON.stringify(draft))
+                  return;
+                try {
+                  store.put(next);
+                  replaced = true;
+                } catch (error) {
+                  transaction.abort();
+                  reject(error);
+                }
+              };
+              transaction.oncomplete = () => resolve(replaced);
+              transaction.onerror = () => reject(transaction.error);
+              transaction.onabort = () => reject(transaction.error);
+            })
+        )
+        .catch(() => false);
+    },
     async archiveIf(draft, next, keepSource = false) {
       if (
         next.key === draft.key ||
@@ -255,9 +309,14 @@ export function browserDraftStore(): DraftStore {
                   const target = store.get(next.key);
                   target.onsuccess = () => {
                     if (target.result !== undefined) return;
-                    store.put(next);
-                    if (!keepSource) store.delete(draft.key);
-                    changed = true;
+                    try {
+                      store.put(next);
+                      if (!keepSource) store.delete(draft.key);
+                      changed = true;
+                    } catch (error) {
+                      transaction.abort();
+                      reject(error);
+                    }
                   };
                 }
               };

@@ -27,7 +27,7 @@ const post = {
   revision: 'a'.repeat(64),
   markdown: 'original',
   workspaceId: 'personal',
-  frontmatter: {},
+  frontmatter: { title: 'Title' },
   previewUrl: '/preview',
 };
 afterEach(() => {
@@ -78,6 +78,59 @@ test('replays exactly the same immutable request and requires its own confirmati
     async () => new Response(JSON.stringify({ requestId: 'different', post }))
   );
   await expect(sendPendingNoteSave(pending)).rejects.toThrow('識別碼');
+});
+test('a full-source acknowledgement must confirm the exact body and changed metadata', async () => {
+  for (const altered of [
+    { ...post, markdown: 'different body' },
+    { ...post, frontmatter: { title: 'different title' } },
+    { ...post, frontmatter: {} },
+  ]) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              requestId: pending.requestId,
+              post: altered,
+            })
+          )
+      )
+    );
+    await expect(sendPendingNoteSave(pending)).rejects.toThrow('草稿仍保留');
+  }
+});
+test('metadata verification preserves explicit nulls and accepts confirmed field removal', async () => {
+  const request = {
+    ...pending,
+    input: {
+      ...pending.input,
+      frontmatter: { title: 'Title', removed: null, preserved: null },
+      preserveEmptyFields: ['preserved'],
+    },
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            requestId: pending.requestId,
+            post: {
+              ...post,
+              frontmatter: {
+                title: 'Title',
+                preserved: null,
+                unrelated: 'keep',
+              },
+            },
+          })
+        )
+    )
+  );
+  await expect(sendPendingNoteSave(request)).resolves.toMatchObject({
+    requestId: pending.requestId,
+  });
 });
 test('timeouts are unknown outcomes, and replay keeps the request identity', async () => {
   vi.useFakeTimers();

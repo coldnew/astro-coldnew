@@ -1,4 +1,8 @@
 import { isNotePatch, type NotePatch } from '../../lib/note-patch';
+import {
+  compareNoteConflict,
+  projectConflictFrontmatter,
+} from './note-conflicts';
 import { assertSaveConfirmation } from './save-state';
 import { traceSync } from './sync-timing';
 
@@ -149,8 +153,29 @@ export async function sendPendingNoteSave<T>(
         error instanceof Error ? error.message : '儲存確認無效，草稿仍保留。'
       );
     }
-    if (patch && payload.post.markdown !== markdown)
-      throw new NoteSaveError('局部儲存的確認正文與本機請求不符，草稿仍保留。');
+    if (payload.post.markdown !== markdown)
+      throw new NoteSaveError('儲存的確認正文與本機請求不符，草稿仍保留。');
+    const acknowledged = payload.post;
+    const expected = projectConflictFrontmatter(
+      {},
+      input.frontmatter,
+      input.preserveEmptyFields
+    );
+    const actual = Object.fromEntries(
+      Object.keys(input.frontmatter).flatMap((key) =>
+        Object.hasOwn(acknowledged.frontmatter, key)
+          ? [[key, acknowledged.frontmatter[key]]]
+          : []
+      )
+    );
+    if (
+      compareNoteConflict(
+        undefined,
+        { revision: '', markdown: '', frontmatter: expected },
+        { revision: '', markdown: '', frontmatter: actual }
+      ).fields.some((field) => field.change !== 'unchanged')
+    )
+      throw new NoteSaveError('儲存的確認欄位與本機請求不符，草稿仍保留。');
     // Check the post first so malformed save confirmations retain the same actionable error.
     if (payload.requestId !== pending.requestId)
       throw new NoteSaveError(

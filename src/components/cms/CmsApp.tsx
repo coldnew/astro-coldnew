@@ -151,6 +151,7 @@ import {
   type NoteConflictSnapshot,
   projectConflictFrontmatter,
 } from './note-conflicts';
+import { persistDraftResume, planDraftResume } from './note-draft-resume';
 import {
   browserDraftStore,
   decideDraft,
@@ -3680,11 +3681,18 @@ export function CmsApp() {
       const path = currentRef.current.selectedPath;
       if (path) externalChangeRef.current([{ type: 'page', path }]);
     };
+    const visible = () => {
+      if (document.visibilityState === 'visible') reconcile();
+    };
     const unsubscribe = subscribeWorkspaceEvents('hello', reconcile);
+    document.addEventListener('visibilitychange', visible);
+    window.addEventListener('online', reconcile);
     window.addEventListener('pageshow', reconcile);
     window.addEventListener('focus', reconcile);
     return () => {
       unsubscribe();
+      document.removeEventListener('visibilitychange', visible);
+      window.removeEventListener('online', reconcile);
       window.removeEventListener('pageshow', reconcile);
       window.removeEventListener('focus', reconcile);
     };
@@ -4039,7 +4047,10 @@ export function CmsApp() {
       const payload = await sendPendingNoteSave<PostDetail>(pending);
       const oldKey = draftKey(pageId, draftSessionId);
       revisionRef.current = payload.post.revision;
-      savedFormRef.current = pending.form as unknown as FormState;
+      savedFormRef.current = {
+        ...getFormState(payload.post),
+        ...pending.form,
+      } as FormState;
       baseSnapshotRef.current = snapshotOf(payload.post);
       pendingNoteSaveRef.current = undefined;
       setRetryableSave(false);
@@ -4094,6 +4105,7 @@ export function CmsApp() {
       for (const draft of await drafts.list()) {
         const receipt = draft.pendingSave;
         if (
+          draft.session === draftSessionId &&
           !draft.retained &&
           draft.mergeDraft === undefined &&
           !hasUnconfirmedRecoveryCopy(draft.recoveryCopy) &&
@@ -4163,6 +4175,14 @@ export function CmsApp() {
     }
     if (confirmed) {
       try {
+        if (existing && confirmedPost)
+          setDeferredPageChanges((previous) => [
+            ...previous,
+            {
+              type: 'page',
+              path: confirmedPost.path,
+            },
+          ]);
         if (confirmedPost) await refreshPostSummary(confirmedPost);
         else await loadPosts();
       } catch {
@@ -4342,10 +4362,8 @@ export function CmsApp() {
       document.removeEventListener('visibilitychange', hidden);
     };
   }, []);
-  // A predecessor can seed this writer once. After that, this tab owns its
-  // continuation; clearing/adopting it must not silently replay the parent.
-  const consumedPredecessorPagesRef = useRef(new Set<string>());
   const offerDraft = async (post: PostDetail, request: number) => {
+    const inputVersion = inputVersionRef.current;
     const all = await drafts.list().catch(() => []);
     const saved = {
       id: post.id,
@@ -4353,40 +4371,23 @@ export function CmsApp() {
       markdown: post.markdown,
       form: getFormState(post) as unknown as Record<string, unknown>,
     };
-    for (const old of obsoleteDrafts(all, saved)) void drafts.deleteIf(old);
+    for (const old of obsoleteDrafts(all, saved))
+      if (old.session === draftSessionId) void drafts.deleteIf(old);
     if (request !== selectionRequestRef.current) return;
     const decision = decideDraft(
       all,
       saved,
       draftSessionId,
-      consumedPredecessorPagesRef.current.has(post.id)
-        ? undefined
-        : predecessorSession
+      predecessorSession
     );
     if (decision.action === 'restore') {
-      let source = decision.draft;
-      if (source.session !== draftSessionId) {
-        const archiveSession = `retained:session:${uniqueId()}`;
-        const archive = {
-          ...structuredClone(source),
-          key: draftKey(source.page, archiveSession),
-          session: archiveSession,
-          retained: true,
-          version: uniqueId(),
-        };
-        if (!(await drafts.archiveIf(source, archive, true))) {
-          if (request === selectionRequestRef.current)
-            setDraftNotice(
-              '前一份草稿已變更，請從「本機草稿」重新選取；沒有套用舊內容。'
-            );
-          return;
-        }
-        source = archive;
-      }
+      const source = decision.draft;
       if (request !== selectionRequestRef.current) return;
-      if (!dirtyRef.current && !savingRef.current) {
-        if (source.session !== draftSessionId)
-          consumedPredecessorPagesRef.current.add(post.id);
+      if (
+        !dirtyRef.current &&
+        !savingRef.current &&
+        inputVersion === inputVersionRef.current
+      ) {
         applyDraft(source, false);
       } else
         setDraftOffer({
@@ -4394,7 +4395,107 @@ export function CmsApp() {
           stale: source.baseRevision !== post.revision,
           others: 0,
         });
-    } else if (decision.action === 'offer') setDraftOffer(decision);
+    } else if (decision.action === 'offer') {
+      const source = decision.draft;
+      const unchanged = () =>
+        request === selectionRequestRef.current &&
+        inputVersion === inputVersionRef.current &&
+        !dirtyRef.current &&
+        !savingRef.current &&
+        draftPageRef.current === source.page &&
+        pendingNoteSaveRef.current === undefined &&
+        mergeDraftRef.current === undefined &&
+        recoveryModeRef.current === undefined;
+      try {
+        if (
+          source.session === draftSessionId &&
+          decision.stale &&
+          isNoteConflictSnapshot(source.base) &&
+          unchanged()
+        ) {
+          // Read by stable identity, not the draft's possibly renamed path.
+          const { post: latest } = await fetchJson<{ post: PostDetail }>(
+            `/api/workspace/page?id=${encodeURIComponent(source.page)}`,
+            { signal: AbortSignal.timeout(30000) }
+          );
+          if (!unchanged() || !isNoteConflictSnapshot(source.base)) return;
+          const baseForm = getFormState({
+            frontmatter: source.base.frontmatter,
+            workspaceId: source.workspaceId,
+            path: source.path,
+          });
+          const localForm = { ...baseForm, ...source.form } as FormState;
+          const merged = planDraftResume(
+            source,
+            draftSessionId,
+            {
+              id: latest.id,
+              workspaceId: latest.workspaceId,
+              snapshot: snapshotOf(latest),
+            },
+            {
+              revision: source.baseRevision ?? '',
+              markdown: source.markdown,
+              frontmatter: projectConflictFrontmatter(
+                source.base.frontmatter,
+                changedFrontmatter(
+                  buildFrontmatter(localForm),
+                  buildFrontmatter(baseForm)
+                )
+              ),
+            }
+          );
+          if (merged) {
+            parseKnowledge(
+              merged.markdown,
+              latest.path.endsWith('.md') ? 'md' : 'mdx'
+            );
+            const next: NoteDraft = {
+              ...source,
+              base: snapshotOf(latest),
+              baseRevision: latest.revision,
+              path: latest.path,
+              markdown: merged.markdown,
+              form: getFormState({
+                ...latest,
+                frontmatter: merged.frontmatter,
+              }) as unknown as Record<string, unknown>,
+              updatedAt: new Date().toISOString(),
+              version: uniqueId(),
+            };
+            const backupSession = `retained:resume:${uniqueId()}`;
+            const backup: NoteDraft = {
+              ...structuredClone(source),
+              key: draftKey(source.page, backupSession),
+              session: backupSession,
+              retained: true,
+              version: uniqueId(),
+            };
+            if (await persistDraftResume(drafts, source, next, backup)) {
+              if (!unchanged()) return; // Backup survives navigation or concurrent input.
+              applyDraft(next, false);
+              setSelectedPath(latest.path);
+              currentRef.current.selectedPath = latest.path;
+              setPreviewUrl(latest.previewUrl);
+              writeEntry(
+                { workspaceId: latest.workspaceId, path: latest.path },
+                'replace'
+              );
+              setDraftNotice('已安全接續此分頁草稿，並合併其他連線的修改');
+              // The merged draft is now durable and contains the original edits.
+              await drafts.deleteIf(backup);
+              return;
+            }
+            if (unchanged())
+              setDraftNotice('續作草稿未能可靠保存，原內容仍保留，未自動儲存');
+          }
+        }
+      } catch {
+        if (unchanged())
+          setDraftNotice('無法安全接續草稿，請比較版本或另存；雙方內容皆保留');
+      }
+      if (request === selectionRequestRef.current) setDraftOffer(decision);
+    }
   };
   const applyDraft = (draft: NoteDraft, asked: boolean) => {
     updateRecoveryMode(

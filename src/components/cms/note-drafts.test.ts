@@ -31,7 +31,7 @@ describe('decideDraft', () => {
   it('reads a predecessor without granting it the current writer slot', () => {
     const previous = draft({ session: 'previous' });
     expect(decideDraft([previous], page, 'writer', 'previous')).toMatchObject({
-      action: 'restore',
+      action: 'offer',
       draft: { session: 'previous' },
     });
     const owned = draft({ session: 'writer', markdown: 'current writer' });
@@ -57,7 +57,7 @@ describe('decideDraft', () => {
       form: page.form,
       mergeDraft: { version: 9, opaque: 'keep' },
     });
-    expect(decideDraft([proposal], page, 's1').action).toBe('restore');
+    expect(decideDraft([proposal], page, 's1').action).toBe('offer');
     expect(obsoleteDrafts([proposal], page)).toEqual([]);
   });
   it('offers retained drafts without auto-restoring or cleaning even a pending own request', () => {
@@ -178,7 +178,7 @@ describe('storage helpers', () => {
     expect(
       decideDraft([pending], { ...page, revision: 'newer' }, 's1')
     ).toMatchObject({
-      action: 'restore',
+      action: 'offer',
       draft: { pendingSave: { version: 99 } },
     });
   });
