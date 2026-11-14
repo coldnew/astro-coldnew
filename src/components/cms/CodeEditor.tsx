@@ -62,10 +62,12 @@ export function CodeEditor({
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const overlay = useRef<HTMLPreElement>(null);
+  const composing = useRef(false);
   const pendingSelection = useRef<{
     value: string;
     start: number;
     end: number;
+    direction?: HTMLTextAreaElement['selectionDirection'];
   } | null>(null);
   const [wrap, setWrap] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -96,11 +98,16 @@ export function CodeEditor({
   useLayoutEffect(() => {
     const resize = () => {
       if (!input.current) return;
+      const { scrollTop, scrollLeft } = input.current;
       input.current.style.height = '0px';
       input.current.style.height = `${Math.max(68, Math.min(620, input.current.scrollHeight))}px`;
+      input.current.scrollTop = scrollTop;
+      input.current.scrollLeft = scrollLeft;
       if (overlay.current) {
         overlay.current.style.width = `${input.current.clientWidth}px`;
         overlay.current.style.height = `${input.current.clientHeight}px`;
+        overlay.current.scrollTop = input.current.scrollTop;
+        overlay.current.scrollLeft = input.current.scrollLeft;
       }
     };
     resize();
@@ -118,8 +125,12 @@ export function CodeEditor({
   }, [value, wrap]);
   useLayoutEffect(() => {
     const pending = pendingSelection.current;
-    if (pending?.value === value) {
-      input.current?.setSelectionRange(pending.start, pending.end);
+    if (!composing.current && pending?.value === value) {
+      input.current?.setSelectionRange(
+        pending.start,
+        pending.end,
+        pending.direction
+      );
       pendingSelection.current = null;
     }
   }, [value]);
@@ -256,11 +267,40 @@ export function CodeEditor({
               overlay.current.scrollLeft = event.currentTarget.scrollLeft;
             }
           }}
-          onChange={(event) =>
-            onChange(replaceCodeBody(source, event.target.value))
-          }
+          onCompositionStart={() => {
+            composing.current = true;
+          }}
+          onCompositionEnd={() => {
+            composing.current = false;
+          }}
+          onSelect={(event) => {
+            const element = event.currentTarget;
+            const pending = pendingSelection.current;
+            if (pending?.value === element.value) {
+              pending.start = element.selectionStart;
+              pending.end = element.selectionEnd;
+              pending.direction = element.selectionDirection;
+            }
+          }}
+          onChange={(event) => {
+            const element = event.currentTarget;
+            pendingSelection.current = composing.current
+              ? null
+              : {
+                  value: element.value,
+                  start: element.selectionStart,
+                  end: element.selectionEnd,
+                  direction: element.selectionDirection,
+                };
+            onChange(replaceCodeBody(source, element.value));
+          }}
           onKeyDown={(event) => {
-            if (event.key !== 'Tab') return;
+            if (
+              event.key !== 'Tab' ||
+              composing.current ||
+              event.nativeEvent.isComposing
+            )
+              return;
             event.preventDefault();
             event.stopPropagation();
             const { selectionStart: start, selectionEnd: end } =

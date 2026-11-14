@@ -2095,6 +2095,10 @@ AIW04 完成（2026-11-11）：AI 寫入某頁時，presence 以伺服器專用�
 - [ ] RF06 理財模組拆分。`FinanceApp.tsx`（4,508 行）依分頁拆成元件，`finance-store.mjs`（2,653 行）依帳戶、交易、預算、報表拆檔。驗收：全部 `verify:finance-*` 通過。（低優先，與筆記編輯器無關，可獨立進行。）
 - [ ] RF07 架構說明。`docs/architecture.md`：資料流（MDX 檔 ↔ mdx-adapter ↔ Yoopta ↔ 存檔 API）、目錄職責、功能包機制、如何新增區塊／卡片／API／檢查；RF01–RF04 完成後依實際結構撰寫。
 
+## 程式碼區塊游標修正（2026-11-14）
+
+- [x] 修正 Yoopta 程式碼區塊在中途 Backspace 後游標跳到末尾，以及 iPad 點擊位置與高亮文字不對齊。每次原生輸入保存 selectionStart／selectionEnd／方向，MDX 回寫後還原；尚未回寫時繼續追蹤新選取，組字期間不強制還原或攔截 Tab。量測高度時保留橫／直捲動並同步高亮層；觸控時高亮與 textarea 同為 16px。新增 `scripts/verify-notes-code-caret.mjs`，以隔離工作區在 Chromium／Firefox／WebKit 與 WebKit iPad 直向／橫向驗證 80 行長碼的 Backspace、方向鍵、滑鼠／觸控點擊、反向選取刪除、捲動同步、換行、Tab／Shift+Tab 及儲存重載；既有 CMS 27 個 RWD 情境、70 個高亮／MDX tests、notes build、修改檔 Biome 通過。Astro check 仍受既有未追蹤 `_xrt.test.ts` 的兩個型別錯誤阻擋，未改動該檔；iPad 為 WebKit 模擬，未宣稱實機輸入法驗收。
+
 ## 筆記伺服器程式變更紀錄（2026-11-13）
 
 設計方向：這是「目前執行中的筆記伺服器程式」版本紀錄，不是文章版本紀錄，也不沿用只描述靜態 Blog 建置的 `build-info.json` 或 GitHub Pages 部署收據。以伺服器啟動時的程式 commit 作為版本邊界，對照上次執行版本，列出期間修改伺服器／介面程式碼的 commit 標題、短 SHA 與日期；在伺服器設定／診斷頁唯讀顯示目前版本、啟動時間與變更摘要。只列摘要，不提供原始 diff；排除 `workspace/` 筆記、附件、財務與聊天資料。沒有 Git 基準、歷史無法比較或來源有未提交程式碼時，明確標示紀錄不完整，不猜測或宣稱沒有變更。

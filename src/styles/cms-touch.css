@@ -4,6 +4,8 @@
  * back out. Desktop with a mouse or trackpad is unchanged.
  */
 @media (pointer: coarse) {
+  /* The visible syntax layer and the native caret must have identical metrics. */
+  .cms-code-canvas pre, .cms-code-canvas textarea { font-size: 16px; }
   /* Fields: 16px so focusing them does not zoom the page. */
   /* Headline-sized fields (the note title, chat title, icon) keep their
      larger size. */
