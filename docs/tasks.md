@@ -17,7 +17,11 @@
 - [x] INC01 共用精確原文 patch。使用穩定文件 ID、基準 revision、UTF-16 範圍、原文及替換文字；核對範圍與原文，拒絕重疊／越界／不相容資料。修剪共同前後文，限制 LCS 工作量；只有 UTF-8 請求較小時使用 patch，其他情境沿用全文。測試涵蓋 Unicode、CRLF、行尾、原文不符及大型文件。
 - [x] INC02 server 局部儲存與受限增量通知。沿用 reliable save、不可變 requestId、原子寫入與檢查點；重試不重套 patch，過期 revision 明確拒絕。SSE 正文差異僅傳送給正在檢視該頁的串流，快取有容量上限，缺漏時回到完整讀取，不建立第二份可寫來源。
 - [x] INC03 編輯器局部套用與摘要更新。一般獨立區塊的更新保留目前文件的區塊 ID／Slate 實例，只解析與更新變動區塊；結構或脈絡相依變動安全退回完整解析。同頁更新不重複下載全文與整個工作區正文，清單與單頁更新競態不覆蓋較新摘要；保留游標、捲動與安全 undo。這不是 NG02 的持久區塊錨點，不為每個區塊回寫 MDX ID。
-- [ ] INC04 量測與整合驗收。以暫存文件比較完整與局部請求 bytes、編輯器準備時間、可靠儲存服務時間，分開記錄成本與限制，不將 Node 準備時間當作使用者端完整延遲；驗證雙瀏覽器、AI 並行修改、可靠儲存、未知 MDX、重連與衝突。只使用合成來源與假模型，不發布或部署。
+- [x] INC04 量測與整合驗收。以暫存文件比較完整與局部請求 bytes、編輯器準備時間、可靠儲存服務時間，分開記錄成本與限制，不將 Node 準備時間當作使用者端完整延遲；驗證雙瀏覽器、AI 並行修改、可靠儲存、未知 MDX、重連與衝突。只使用合成來源與假模型，不發布或部署。
+
+INC01–INC04 驗收（2026-11-15）：完整 Vitest 以 `--maxWorkers=2` 執行，186 files／1,061 tests 全數通過；一般高並行曾出現既有 Git 測試逾時與 Shiki 高亮例外，兩支單獨重跑均通過，未修改其實作或放寬斷言。notes build、修改檔 Biome、Astro check（0 errors／0 warnings、18 hints）通過。`verify:multi-browser` 同時連線 Chromium／Firefox，確認局部儲存請求不帶全文、匹配的 SSE delta 不觸發完整頁面 GET、同頁更新不下載工作區正文清單、43 個區塊 ID 全部保留而只套用 1 個區塊；既有不同段落合併、實際 409 接續、同段衝突、undo／redo、視覺／來源游標與捲動、重連及改名均通過。原始碼模式另保留可見游標的畫面位置，補償折行導致的內部捲動高度變化。save-state 與 source 在 Chromium／Firefox 通過；AI 假模型驗證不同段落自動合併後儲存、同段衝突保留雙方、presence、變更卡、還原與 390px 版面均通過。清單／單頁更新競態另有單元測試，避免慢回應還原已更新或已刪除的摘要。
+
+量測：`scripts/benchmark-note-sync.mjs` 使用 500 段／100,390 bytes 合成文件。停止本次建置與瀏覽器驗收後測得完整／局部儲存請求 101,578／393 bytes；Node 編輯器準備中位數 31.632／2.790 ms，p95 35.969／4.412 ms；暫存磁碟 reliable-save 中位數 58.340／70.871 ms，p95 65.310／84.815 ms。局部路徑額外完整驗證 MDX，因此 server 服務時間較慢；保留原子寫入、fsync 與收據，確認回應仍帶全文，不宣稱整體流量或端到端延遲縮小相同比例。實際雙瀏覽器同步套用約 3 ms（不含繪製／焦點還原）。原始數字見 [量測資料](./reviews/incremental-note-sync-measurements.json)，量測方法與 ID／fallback 範圍見 [局部同步說明](./incremental-note-sync.md)。驗收 log：`/tmp/blog-incremental-{browser,save,ai,source,source-firefox,types}.log`、`/tmp/blog-incremental-tests-low-concurrency.log`。只操作暫存來源與假模型，未修改真人筆記、未呼叫付費模型、未發布或部署。
 
 以 MDX 為主要內容格式，保留既有 Markdown 相容性；Org-mode 不再納入開發、轉換或雙向編輯規劃。單人、本機優先，部署產物維持純靜態，不部署寫入 API。
 

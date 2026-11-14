@@ -1,0 +1,33 @@
+{
+  "fixture": {
+    "paragraphs": 500,
+    "sourceBytes": 100390,
+    "edit": "one phrase in paragraph 250"
+  },
+  "editorPreparation": {
+    "fullParse": {
+      "medianMs": 31.632,
+      "p95Ms": 35.969
+    },
+    "incrementalPlan": {
+      "medianMs": 2.79,
+      "p95Ms": 4.412
+    },
+    "samples": 20,
+    "scope": "Node preparation only; excludes DOM/paint/network"
+  },
+  "reliableSave": {
+    "full": {
+      "medianMs": 58.34,
+      "p95Ms": 65.31,
+      "requestBytes": 101578
+    },
+    "patch": {
+      "medianMs": 70.871,
+      "p95Ms": 84.815,
+      "requestBytes": 393
+    },
+    "samples": 10,
+    "scope": "temporary disk service including receipts; excludes HTTP, checkpoints and link-renames; patch includes MDX validation"
+  }
+}
