@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
+import { createNotePatch } from '../../lib/note-patch';
 import {
   isPendingNoteSave,
   matchesPendingSave,
@@ -156,4 +157,43 @@ test('only transport failures and timeouts can resume automatically', async () =
   await expect(sendPendingNoteSave(pending)).rejects.toMatchObject({
     retryable: false,
   });
+});
+
+test('persists complete local recovery content while transmitting only an immutable incremental request', async () => {
+  const before = 'Paragraph.\n\n'.repeat(100);
+  const after = before.replace('Paragraph.', 'Local edit.');
+  const revision = 'a'.repeat(64);
+  const patch = createNotePatch('p', revision, before, after);
+  expect(patch).toBeDefined();
+  const request = {
+    ...pending,
+    input: { ...pending.input, revision, markdown: after, patch },
+  };
+  expect(isPendingNoteSave(request)).toBe(true);
+  const fetch = vi.fn<typeof globalThis.fetch>(
+    async () =>
+      new Response(
+        JSON.stringify({
+          requestId: pending.requestId,
+          post: { ...post, markdown: after },
+        })
+      )
+  );
+  vi.stubGlobal('fetch', fetch);
+  await sendPendingNoteSave(request);
+  await sendPendingNoteSave(request);
+  const body = JSON.parse(String(fetch.mock.calls[0][1]?.body));
+  expect(body.markdown).toBeUndefined();
+  expect(body.patch).toEqual(patch);
+  expect(fetch.mock.calls[0][1]?.body).toBe(fetch.mock.calls[1][1]?.body);
+  expect(request.input.markdown).toBe(after);
+  fetch.mockImplementation(
+    async () =>
+      new Response(JSON.stringify({ requestId: pending.requestId, post }))
+  );
+  await expect(sendPendingNoteSave(request)).rejects.toThrow('確認正文');
+  expect(request.input.markdown).toBe(after);
+  expect(isPendingNoteSave({ ...request, documentId: 'different' })).toBe(
+    false
+  );
 });

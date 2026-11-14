@@ -1,3 +1,4 @@
+import { isNotePatch, type NotePatch } from '../../lib/note-patch';
 import { assertSaveConfirmation } from './save-state';
 
 export type PendingNoteSave = {
@@ -10,6 +11,7 @@ export type PendingNoteSave = {
     path?: string;
     revision?: string;
     markdown: string;
+    patch?: NotePatch;
     frontmatter: Record<string, unknown>;
     preserveEmptyFields?: string[];
   };
@@ -36,6 +38,10 @@ export function isPendingNoteSave(value: unknown): value is PendingNoteSave {
     (value.input.revision === undefined ||
       typeof value.input.revision === 'string') &&
     typeof value.input.markdown === 'string' &&
+    (value.input.patch === undefined ||
+      (isNotePatch(value.input.patch) &&
+        value.input.patch.pageId === value.documentId &&
+        value.input.patch.baseRevision === value.input.revision)) &&
     (value.input.preserveEmptyFields === undefined ||
       (Array.isArray(value.input.preserveEmptyFields) &&
         value.input.preserveEmptyFields.every(
@@ -101,10 +107,15 @@ export async function sendPendingNoteSave<T>(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    const { markdown, patch, ...input } = pending.input;
     const response = await fetch('/api/workspace/save', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requestId: pending.requestId, ...pending.input }),
+      body: JSON.stringify({
+        requestId: pending.requestId,
+        ...input,
+        ...(patch ? { patch } : { markdown }),
+      }),
       signal: controller.signal,
     });
     let payload: Record<string, unknown>;
@@ -135,6 +146,8 @@ export async function sendPendingNoteSave<T>(
         error instanceof Error ? error.message : '儲存確認無效，草稿仍保留。'
       );
     }
+    if (patch && payload.post.markdown !== markdown)
+      throw new NoteSaveError('局部儲存的確認正文與本機請求不符，草稿仍保留。');
     // Check the post first so malformed save confirmations retain the same actionable error.
     if (payload.requestId !== pending.requestId)
       throw new NoteSaveError(

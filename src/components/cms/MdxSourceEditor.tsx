@@ -195,6 +195,9 @@ export const MdxSourceEditor = forwardRef<
           })),
           mainIndex: editor.state.selection.mainIndex,
           focused: editor.hasFocus,
+          caretTop: editor.hasFocus
+            ? editor.coordsAtPos(editor.state.selection.main.head)?.top
+            : undefined,
           scrollTop: editor.scrollDOM.scrollTop,
           scrollLeft: editor.scrollDOM.scrollLeft,
         };
@@ -218,6 +221,11 @@ export const MdxSourceEditor = forwardRef<
         if (snapshot.focused) editor.contentDOM.focus({ preventScroll: true });
         editor.scrollDOM.scrollTop = snapshot.scrollTop;
         editor.scrollDOM.scrollLeft = snapshot.scrollLeft;
+        if (snapshot.caretTop !== undefined) {
+          const top = editor.coordsAtPos(editor.state.selection.main.head)?.top;
+          if (top !== undefined)
+            editor.scrollDOM.scrollTop += top - snapshot.caretTop;
+        }
       },
       get value() {
         return view.current ? sourceText(view.current.state) : '';

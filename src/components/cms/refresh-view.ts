@@ -200,14 +200,22 @@ export function captureRefreshView(
         } else ready = !anchorBlock || !focusBlock;
       }
       const anchorElement = scrollAnchor && elementFor(scrollAnchor.index);
-      if (scrollAnchor && anchorElement)
+      if (sourceView?.caretTop !== undefined) {
+        const current = source()?.captureView?.();
+        if (current?.caretTop !== undefined)
+          window.scrollBy(0, current.caretTop - sourceView.caretTop);
+      } else if (scrollAnchor && anchorElement)
         window.scrollBy(
           0,
           anchorElement.getBoundingClientRect().top - scrollAnchor.top
         );
       else window.scrollTo(oldScrollX, oldScrollY);
       attempts++;
-      if ((ready && restored) || attempts >= 16) return cancel();
+      if (
+        (ready && restored && attempts >= (sourceView ? 6 : 2)) ||
+        attempts >= 16
+      )
+        return cancel();
       restored = ready;
       frame = requestAnimationFrame(step);
     };

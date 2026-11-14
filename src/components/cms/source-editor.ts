@@ -3,6 +3,7 @@ export type SourceEditorView = {
   ranges: { anchor: number; head: number }[];
   mainIndex: number;
   focused: boolean;
+  caretTop?: number;
   scrollTop: number;
   scrollLeft: number;
 };

@@ -49,7 +49,12 @@ const model = createHttpServer((req, res) => {
       message = call('edit_note', {
         id,
         revision: tools[0].revision,
-        edits: [{ old_text: '第一段原文。', new_text: `第一段${word}。` }],
+        edits: [
+          {
+            old_text: word === '衝突改' ? '第一段再改。' : '第一段原文。',
+            new_text: `第一段${word}。`,
+          },
+        ],
       });
     else {
       // A slow answer leaves time to see the AI marked on the open page.
@@ -82,8 +87,8 @@ try {
   await new Promise((r) => finder.close(r));
   const origin = `http://127.0.0.1:${port}`;
   server = spawn(
-    process.execPath,
-    ['--import', 'tsx', 'scripts/notes-server.ts'],
+    'rtk',
+    ['proxy', process.execPath, '--import', 'tsx', 'scripts/notes-server.ts'],
     {
       env: {
         ...process.env,
@@ -242,38 +247,80 @@ try {
       .getByRole('group', { name: `AI 修改：AI 編輯 ${name}` })
       .nth(2)
       .waitFor();
+    await text('第一段再改。').waitFor();
+    await text('本機草稿').waitFor();
+    assert.equal(await editor.locator('.cms-error').count(), 0);
+    assert((await readFile(file, 'utf8')).includes('第一段再改。'));
+    assert(!(await readFile(file, 'utf8')).includes('本機草稿'));
+    await editor.unroute('**/api/workspace/**');
+    await editor.clock.resume();
+    await editor.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+s' : 'Control+s'
+    );
+    await editor.locator('.cms-save-status[data-state="saved"]').waitFor();
+    assert((await readFile(file, 'utf8')).includes('本機草稿'));
+
+    // Settle Slate's selection before freezing the debounce/animation clock.
+    await text('第一段再改。').click();
+    await editor.evaluate(() => {
+      const leaf = [...document.querySelectorAll('[data-slate-string]')].find(
+        (item) => item.textContent === '第一段再改。'
+      );
+      const node = leaf?.firstChild;
+      if (node)
+        window
+          .getSelection()
+          ?.setBaseAndExtent(
+            node,
+            node.textContent.length,
+            node,
+            node.textContent.length
+          );
+    });
+    await delay(200);
+    // AI edits a genuinely overlapping paragraph: preserve both sides.
+    await editor.clock.pauseAt(new Date());
+    await editor.route('**/api/workspace/**', (route) =>
+      route.request().method() === 'GET' ||
+      route.request().url().endsWith('/presence')
+        ? route.continue()
+        : route.abort()
+    );
+    await editor.keyboard.type('同段本機');
+    await text('同段本機').waitFor();
+    assert(
+      (await text('同段本機').first().innerText()).includes('第一段再改。'),
+      'Fixture must edit the same paragraph as AI'
+    );
+    await ask(`衝突改 ${note.id}`);
+    await chat
+      .getByRole('group', { name: `AI 修改：AI 編輯 ${name}` })
+      .nth(3)
+      .waitFor();
     await editor
       .locator('.cms-error')
       .filter({ hasText: '此頁已在其他地方修改' })
       .waitFor()
       .catch(async (error) => {
         console.log(
-          'editor',
+          'Overlap',
+          name,
           await editor
-            .locator(
-              '.cms-save-status, .cms-error, .cms-save-error, [role=alert]'
-            )
+            .locator('.cms-save-status, .cms-error, .cms-save-error')
             .allTextContents(),
-          JSON.stringify((await readFile(file, 'utf8')).split('---').at(-1)),
-          JSON.stringify(
-            await editor
-              .locator('.cms-editor-panel, [data-slate-editor]')
-              .first()
-              .innerText()
-          ),
-          JSON.stringify(
-            (
-              await api(
-                `chat?id=${new URL(chat.url()).searchParams.get('chat')}`
-              )
-            ).chat.messages.map((m) => [m.content, m.error, m.changes?.length])
-          )
+          await editor.locator('[data-slate-string]').allTextContents(),
+          await readFile(file, 'utf8'),
+          await chat
+            .getByRole('group', { name: `AI 修改：AI 編輯 ${name}` })
+            .nth(3)
+            .innerText()
         );
         throw error;
       });
-    await text('本機草稿').waitFor();
-    assert((await readFile(file, 'utf8')).includes('第一段再改。'));
-    assert(!(await readFile(file, 'utf8')).includes('本機草稿'));
+    await text('同段本機').waitFor();
+    const conflictDisk = await readFile(file, 'utf8');
+    assert(conflictDisk.includes('第一段衝突改。'));
+    assert(!conflictDisk.includes('同段本機'));
 
     // The chat fits a phone.
     await chat.setViewportSize({ width: 390, height: 844 });
@@ -284,7 +331,7 @@ try {
     await browser.close();
   }
   console.log(
-    'AI direct edit passed in Chromium and Firefox: open editor reloads in place and shows 「AI 正在修改此頁」 during the answer, change card, undo restores, unsaved editor text kept, 390px.'
+    'AI direct edit passed in Chromium and Firefox: open editor reloads in place and shows 「AI 正在修改此頁」 during the answer, change card, undo restores, disjoint unsaved edits automatically merge and save, overlapping edits preserve both sides, 390px.'
   );
 } finally {
   await Promise.all(browsers.map((browser) => browser.close()));

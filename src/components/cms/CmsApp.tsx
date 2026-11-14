@@ -32,6 +32,12 @@ import {
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 import { localDay } from '../../lib/local-day.mjs';
 import { getMarkdownStats, getTextStats } from '../../lib/markdown-stats';
+import {
+  applyNotePatch,
+  createNotePatch,
+  isNotePatch,
+  type NotePatch,
+} from '../../lib/note-patch';
 import { summaryFreshness, summaryProvenance } from '../../lib/page-notes.mjs';
 import {
   instantiateTemplate,
@@ -66,6 +72,7 @@ import { copyText, uniqueId } from './browser-utils';
 import { ChatView, NEW_CHAT } from './ChatView';
 import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
 import { CrossSelectionColorTrigger } from './CrossSelectionColorTrigger';
+import { mergeCatalogSnapshot } from './catalog-updates';
 import { BackgroundMark, ColorMark } from './color-marks';
 import { handleColumnKeys } from './column-keys';
 import {
@@ -104,6 +111,7 @@ import { ImageCarousel } from './ImageCarousel';
 import { ImageGallery } from './ImageGallery';
 import { imageProps } from './image-model';
 import { ImeComposition } from './ime-composition';
+import { planIncrementalMdx } from './incremental-mdx';
 import { KeyboardViewport } from './KeyboardViewport';
 import {
   KnowledgeCallout,
@@ -1237,6 +1245,7 @@ type WorkspaceChange = {
   id?: string;
   /** File hash after the change; null when the file is gone. */
   revision?: string | null;
+  delta?: { version: 1; patch: NotePatch; post: Omit<PostDetail, 'markdown'> };
 };
 
 /** The visual editor's DOM, for in-page find. */
@@ -1497,6 +1506,10 @@ export function CmsApp() {
   const savingRef = useRef(false);
   const saveAttemptRef = useRef(0);
   const catalogRequestRef = useRef(0);
+  const summarySequenceRef = useRef(0);
+  const summaryRequestsRef = useRef(new Map<string, number>());
+  const summaryMutationsRef = useRef(new Map<string, number>());
+  const catalogMutationRef = useRef(0);
   const currentRef = useRef({ markdown, form, selectedPath });
   currentRef.current = { markdown, form, selectedPath };
   const dirtyRef = useRef(dirty);
@@ -2090,6 +2103,7 @@ export function CmsApp() {
 
   const loadPosts = useCallback(async () => {
     const request = ++catalogRequestRef.current;
+    const mutation = catalogMutationRef.current;
     setCatalogStatus('loading');
     try {
       const [payload, definitions] = await Promise.all([
@@ -2099,7 +2113,17 @@ export function CmsApp() {
         ),
       ]);
       if (request !== catalogRequestRef.current) return;
-      setPosts(payload.posts);
+      setPosts((current) =>
+        mergeCatalogSnapshot(
+          payload.posts,
+          current,
+          new Set(
+            [...summaryMutationsRef.current]
+              .filter(([, version]) => version > mutation)
+              .map(([id]) => id)
+          )
+        )
+      );
       setWorkspaces(definitions.workspaces);
       setWorkspaceDirectories(definitions.noteLayout === 'workspace');
       setWorkspaceId((current) =>
@@ -2197,14 +2221,98 @@ export function CmsApp() {
       });
   }, [loadPosts, catalogAttempt]);
 
+  const refreshPostSummary = async (post: PostDetail) => {
+    const catalog = catalogRequestRef.current;
+    const request = ++summarySequenceRef.current;
+    summaryRequestsRef.current.set(post.id, request);
+    const payload = await fetchJson<{
+      posts: (Omit<PostSummary, 'markdown'> & { markdown?: string })[];
+    }>(
+      `/api/workspace/pages?id=${encodeURIComponent(post.id)}&omitMarkdownAt=${encodeURIComponent(post.revision)}`
+    );
+    if (
+      request !== summaryRequestsRef.current.get(post.id) ||
+      catalog !== catalogRequestRef.current
+    )
+      return;
+    const summaries = payload.posts.map((summary) => {
+      if (
+        summary.id !== post.id ||
+        (summary.markdown === undefined && summary.revision !== post.revision)
+      )
+        throw new Error('頁面摘要版本不符，請重新整理清單。');
+      return { ...summary, markdown: summary.markdown ?? post.markdown };
+    });
+    summaryMutationsRef.current.set(post.id, ++catalogMutationRef.current);
+    setPosts((current) => [
+      ...current.filter((item) => item.id !== post.id),
+      ...summaries,
+    ]);
+  };
+
   const loadIntoEditor = (
     body: string,
     sourcePath = selectedPath,
     focusEmpty = true,
     preserveHistory = false
   ) => {
+    const started = performance.now();
+    const measured = (kind: 'incremental' | 'full', changed: number) => {
+      if (preserveHistory)
+        performance.measure('notes:sync-apply', {
+          start: started,
+          end: performance.now(),
+          detail: {
+            kind,
+            changed,
+            blocks: Object.keys(editor.getEditorValue()).length,
+          },
+        });
+    };
     try {
       syncingEditor.current = true;
+      if (preserveHistory && mdxSession.current) {
+        const plan = planIncrementalMdx(
+          editor.getEditorValue(),
+          mdxSession.current,
+          body,
+          (blocks) => yooptaMarkdown.serialize(editor, blocks)
+        );
+        if (plan) {
+          const changed = new Set(plan.changed);
+          for (const name of ['undos', 'redos'] as const) {
+            const stack = editor.historyStack[name];
+            let start = stack.length;
+            while (
+              start > 0 &&
+              stack[start - 1].operations.every((op) =>
+                op.type === 'set_slate'
+                  ? !changed.has(op.blockId)
+                  : op.type === 'set_block_path' ||
+                    op.type === 'validate_block_paths'
+              )
+            )
+              start--;
+            editor.historyStack[name] = stack.slice(start);
+          }
+          mdxSession.current = plan.session;
+          editor.withoutSavingHistory(() => {
+            if (plan.changed.length)
+              editor.applyTransforms(
+                plan.changed.map((id) => ({
+                  type: 'set_block_value' as const,
+                  id,
+                  value: plan.value[id].value as SlateElement[],
+                  forceSlate: true,
+                }))
+              );
+          });
+          visualInvalid.current = false;
+          setSyntaxError('');
+          measured('incremental', plan.changed.length);
+          return true;
+        }
+      }
       const { value, session } = loadMdx(
         body,
         sourcePath.endsWith('.md') ? 'md' : 'mdx'
@@ -2227,6 +2335,7 @@ export function CmsApp() {
       editor.historyStack.redos = history?.redos ?? [];
 
       setStatus('Loaded into Yoopta');
+      measured('full', Object.keys(value).length);
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -2590,7 +2699,7 @@ export function CmsApp() {
       retainDraftOnWriteRef.current = false;
       updateRecoveryCopy(undefined);
       setRecoveryNotice('');
-      editorDocumentRef.current++;
+      if (!options.refresh) editorDocumentRef.current++;
       setSelectionColors(null);
       setSaveError('');
       setRefreshError('');
@@ -2615,7 +2724,12 @@ export function CmsApp() {
         selectedPath: post.path,
       };
 
-      const loaded = loadIntoEditor(post.markdown, post.path);
+      const loaded = loadIntoEditor(
+        post.markdown,
+        post.path,
+        true,
+        options.refresh === true
+      );
       const nextMode =
         loaded && options.mode !== 'markdown' ? 'visual' : 'markdown';
       setMode(nextMode);
@@ -3260,7 +3374,7 @@ export function CmsApp() {
   };
 
   const remoteSyncAgainRef = useRef(false);
-  const syncRemotePage = async () => {
+  const syncRemotePage = async (providedPost?: PostDetail) => {
     if (selectionLoadingRef.current || savingRef.current) {
       remoteSyncAgainRef.current = true;
       return;
@@ -3270,10 +3384,12 @@ export function CmsApp() {
     selectionLoadingRef.current = request;
     let sourceRead = false;
     try {
-      const { post } = await fetchJson<{ post: PostDetail }>(
-        `/api/workspace/page?id=${encodeURIComponent(id)}`,
-        { signal: AbortSignal.timeout(30000) }
-      );
+      const { post } = providedPost
+        ? { post: providedPost }
+        : await fetchJson<{ post: PostDetail }>(
+            `/api/workspace/page?id=${encodeURIComponent(id)}`,
+            { signal: AbortSignal.timeout(30000) }
+          );
       sourceRead = true;
       if (
         request !== selectionRequestRef.current ||
@@ -3299,6 +3415,7 @@ export function CmsApp() {
         post.frontmatter.deletedAt
       )
         throw new Error('筆記已移動或回收，未自動合併。');
+      void refreshPostSummary(post).catch(() => {});
       if (!dirtyRef.current) {
         selectionLoadingRef.current = 0;
         await selectPost(
@@ -3409,7 +3526,15 @@ export function CmsApp() {
     WorkspaceChange[]
   >([]);
   externalChangeRef.current = (changes) => {
-    if (changes.some((change) => change.type !== 'chat'))
+    if (
+      changes.some(
+        (change) =>
+          change.type !== 'chat' &&
+          (change.type !== 'page' ||
+            (change.path !== currentRef.current.selectedPath &&
+              change.delta?.post.id !== draftPageRef.current))
+      )
+    )
       void loadPosts().catch(() => {});
     if (changes.some((change) => change.type === 'chat')) {
       void loadChats();
@@ -3426,9 +3551,15 @@ export function CmsApp() {
         ]);
       return;
     }
-    const open = changes.find(
-      (change) => change.type === 'page' && change.path === selectedPath
-    );
+    const open =
+      changes.find(
+        (change) =>
+          change.type === 'page' &&
+          change.delta?.post.id === draftPageRef.current
+      ) ??
+      changes.find(
+        (change) => change.type === 'page' && change.path === selectedPath
+      );
     if (!open || !selectedPath || !draftPageRef.current) return;
     if (open.revision === revisionRef.current) return; // Our own save.
     if (pendingNoteSaveRef.current !== undefined) {
@@ -3443,7 +3574,36 @@ export function CmsApp() {
       mergeDraftRef.current === undefined &&
       recoveryModeRef.current === undefined
     ) {
-      void syncRemotePage();
+      let provided: PostDetail | undefined;
+      const delta = open.delta;
+      const base = baseSnapshotRef.current;
+      if (
+        delta?.version === 1 &&
+        isNotePatch(delta.patch) &&
+        isNoteConflictSnapshot(base) &&
+        delta.patch.baseRevision === base.revision &&
+        delta.patch.pageId === draftPageRef.current &&
+        delta.post.id === draftPageRef.current &&
+        delta.post.workspaceId === currentRef.current.form.workspaceId &&
+        delta.post.revision === open.revision &&
+        /^[a-f0-9]{64}$/.test(delta.post.revision) &&
+        typeof delta.post.path === 'string' &&
+        /\.mdx?$/.test(delta.post.path) &&
+        typeof delta.post.previewUrl === 'string' &&
+        delta.post.frontmatter &&
+        typeof delta.post.frontmatter === 'object' &&
+        !Array.isArray(delta.post.frontmatter)
+      ) {
+        try {
+          provided = {
+            ...delta.post,
+            markdown: applyNotePatch(base.markdown, delta.patch),
+          };
+        } catch {
+          /* Missing/invalid transitions recover by reading the authoritative page. */
+        }
+      }
+      void syncRemotePage(provided);
       return;
     }
     if (
@@ -3789,6 +3949,7 @@ export function CmsApp() {
     const attempt = ++saveAttemptRef.current;
     const selection = selectionRequestRef.current;
     let confirmed = false;
+    let confirmedPost: PostDetail | undefined;
     savingRef.current = true;
     setSaving(true);
     setError('');
@@ -3830,6 +3991,19 @@ export function CmsApp() {
           markdown: snapshot.markdown,
         },
       };
+      if (
+        !existing &&
+        isNoteConflictSnapshot(baseSnapshotRef.current) &&
+        baseSnapshotRef.current.revision === pending.input.revision &&
+        pending.documentId
+      ) {
+        pending.input.patch = createNotePatch(
+          pending.documentId,
+          pending.input.revision,
+          baseSnapshotRef.current.markdown,
+          pending.input.markdown
+        );
+      }
       pendingNoteSaveRef.current = pending;
       // Persist the UUID and original request before the server can commit it.
       await retainDraftBeforeSave(writeDraft());
@@ -3920,6 +4094,7 @@ export function CmsApp() {
         `${payload.post.previewUrl}${payload.post.previewUrl.includes('?') ? '&' : '?'}revision=${payload.post.revision}`
       );
       confirmed = true;
+      confirmedPost = payload.post;
       setStatus('筆記已儲存');
     } catch (error) {
       setRetryableSave(error instanceof NoteSaveError && error.retryable);
@@ -3959,7 +4134,8 @@ export function CmsApp() {
     }
     if (confirmed) {
       try {
-        await loadPosts();
+        if (confirmedPost) await refreshPostSummary(confirmedPost);
+        else await loadPosts();
       } catch {
         if (
           attempt === saveAttemptRef.current &&

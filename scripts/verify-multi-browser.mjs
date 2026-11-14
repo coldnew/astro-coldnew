@@ -119,20 +119,23 @@ try {
     page.getByRole('textbox', { name: '筆記標題', exact: true });
   const text = (page, value) =>
     page.locator('[data-slate-string]').filter({ hasText: value });
-  const append = async (page, value) => {
-    await text(page, 'First paragraph.')
-      .first()
-      .click()
-      .catch(async (error) => {
-        console.log(
-          'Append failure',
-          (await page.locator('body').innerText()).slice(-4000)
-        );
-        throw error;
-      });
-    await page.keyboard.press(
-      process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
-    );
+  const endOfParagraph = async (page, fragment) => {
+    await text(page, fragment).first().click();
+    await page.evaluate((fragment) => {
+      const leaf = [...document.querySelectorAll('[data-slate-string]')].find(
+        (item) => item.textContent.includes(fragment)
+      );
+      const range = document.createRange();
+      range.selectNodeContents(leaf);
+      range.collapse(false);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }, fragment);
+    await delay(150);
+  };
+  const append = async (page, value, prepared = false) => {
+    if (!prepared) await endOfParagraph(page, 'First paragraph.');
     await page.keyboard.type(value);
   };
   await title(a).fill('Title synchronized from Chromium');
@@ -179,8 +182,69 @@ try {
     { text: before.text, offset: before.offset, focused: before.focused },
     { text: 'Reading target.', offset: 7, focused: true }
   );
+  const blockIds = (page) =>
+    page
+      .locator('[data-yoopta-block-id]')
+      .evaluateAll((elements) =>
+        elements.map((element) => element.dataset.yooptaBlockId)
+      );
+  const idsBefore = await blockIds(b);
+  const receivedRequests = [];
+  const sentSaves = [];
+  b.on('request', (request) => {
+    if (
+      request.method() === 'GET' &&
+      /\/api\/workspace\/(?:page|pages)(?:\?|$)/.test(request.url())
+    )
+      receivedRequests.push(request.url());
+  });
+  a.on('request', (request) => {
+    if (
+      request.url().endsWith('/api/workspace/save') &&
+      request.method() === 'POST'
+    )
+      sentSaves.push(request.postDataJSON());
+  });
+  await a.locator('.cms-save-status[data-state="saved"]').waitFor();
+  receivedRequests.length = 0;
   await append(a, ' Saved from Chromium.');
   await text(b, 'Saved from Chromium.').waitFor();
+  assert.deepEqual(
+    await blockIds(b),
+    idsBefore,
+    'An ordinary remote text edit keeps every live block ID'
+  );
+  assert(
+    sentSaves.some((input) => input.patch && input.markdown === undefined),
+    'Expected an incremental save request'
+  );
+  assert(
+    !receivedRequests.some((url) => /\/page\?/.test(url)),
+    'A matching SSE delta avoids a full page GET'
+  );
+  assert(
+    !receivedRequests.some((url) => /\/pages$/.test(url)),
+    'A same-page edit must not download the workspace body list'
+  );
+  const timing = await b.evaluate(() =>
+    performance
+      .getEntriesByName('notes:sync-apply')
+      .map((entry) => ({ duration: entry.duration, ...entry.detail }))
+  );
+  assert(
+    timing.some((entry) => entry.kind === 'incremental' && entry.changed === 1),
+    JSON.stringify(timing)
+  );
+  console.log(
+    'Incremental sync:',
+    JSON.stringify({
+      blockIdsRetained: idsBefore.length,
+      requests: receivedRequests.map(
+        (url) => new URL(url).pathname + new URL(url).search
+      ),
+      apply: timing.at(-1),
+    })
+  );
   await delay(600);
   const after = await place(b);
   assert.equal(after.text, 'Reading target.', JSON.stringify(after));
@@ -265,12 +329,9 @@ try {
   );
 
   // Two independent browser connections edit different paragraphs before either saves.
+  await endOfParagraph(b, 'Second paragraph.');
   await b.clock.install();
   await b.clock.pauseAt(new Date());
-  await text(b, 'Second paragraph.').first().click();
-  await b.keyboard.press(
-    process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
-  );
   await b.keyboard.type(' Firefox disjoint edit.');
   await append(a, ' Chromium disjoint edit.');
   await a.keyboard.press(
@@ -404,6 +465,8 @@ try {
   assert(shared.markdown.includes('Concurrent remote edit.'));
   note.path = shared.path;
 
+  // Settle the Slate selection before freezing its animation/debounce timers.
+  await endOfParagraph(b, 'First paragraph.');
   // Freeze B's debounce timers so A can save while B has unsaved edits.
   await b.clock.pauseAt(new Date());
   await b.route('**/api/workspace/**', (route) =>
@@ -412,7 +475,7 @@ try {
       ? route.continue()
       : route.abort()
   );
-  await append(b, ' Firefox local draft.');
+  await append(b, ' Firefox local draft.', true);
   await a
     .locator('.cms-page-presence')
     .filter({ hasText: '其他視窗正在編輯' })
@@ -474,7 +537,7 @@ try {
   await a.waitForFunction(() => !document.querySelector('.cms-page-presence'));
   assert.deepEqual(errors, []);
   console.log(
-    'Chromium + Firefox simultaneously (without crypto.randomUUID): title/body live sync, disjoint body/metadata auto-merge, local undo/redo retains remote edits, definite 409 rebases automatically, disconnected edits converge, caret/focus/scroll kept on remote reload in visual and MDX source, same-paragraph conflict preserves local input and disk, stable-ID rename, presence, reconnect and closing a peer passed.'
+    'Chromium + Firefox simultaneously (without crypto.randomUUID): incremental requests and scoped SSE deltas, stable live block IDs, no redundant full page/workspace download, title/body live sync, disjoint body/metadata auto-merge, local undo/redo retains remote edits, definite 409 rebases automatically, disconnected edits converge, caret/focus/scroll kept on remote reload in visual and MDX source, same-paragraph conflict preserves local input and disk, stable-ID rename, presence, reconnect and closing a peer passed.'
   );
 } finally {
   await Promise.all(browsers.map((browser) => browser.close()));

@@ -184,7 +184,7 @@ try {
         body: JSON.stringify({ error: 'Fixture list unavailable' }),
       });
     };
-    await page.route('**/api/workspace/pages', failList);
+    await page.route('**/api/workspace/pages*', failList);
     await source.fill('Confirmed body despite list failure.\n');
     await until(
       read,
@@ -213,7 +213,7 @@ try {
       ),
       false
     );
-    await page.unroute('**/api/workspace/pages', failList);
+    await page.unroute('**/api/workspace/pages*', failList);
     const beforeRefresh = posts;
     await page
       .getByRole('button', { name: '重新整理清單', exact: true })
