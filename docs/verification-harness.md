@@ -49,3 +49,5 @@ rtk proxy npx --yes --package=node@24 -c 'rtk proxy vitest run scripts/lib/notes
 測試涵蓋成功、故意拋錯、啟動逾時、SIGINT、重複關閉，以及快照等候 build gate 和來源產物改寫後仍不變。任何清理失敗都應讓檢查失敗，不能吞掉後繼續宣稱成功。
 
 斷線驗收使用 `fixture.networkProxy()`：它只代理 fixture 的 loopback server，離線時會切斷既有 TCP／SSE，重新連線前拒絕請求。只設定 Playwright offline 不能證明已切斷既有 SSE；驗收須斷言離線期間 DOM 沒有收到新內容。
+
+`fixture.restart()` 終止目前的 server 程序群組後，以相同 port、暫存根目錄與資產快照啟動新程序；供持久收據與瀏覽器原 origin 的重啟驗收使用。只在 fixture 就緒且沒有清理中的時候呼叫，等待完成後再進行請求。

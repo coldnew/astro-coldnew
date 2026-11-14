@@ -96,6 +96,13 @@ test('owns a port-zero isolated server, immutable assets, browsers and idempoten
     proxy.setOnline(true);
     expect((await fetch(`${proxy.origin}/api/workspace/pages`)).ok).toBe(true);
     await proxy.close();
+    const origin = h.origin;
+    await h.restart();
+    expect(h.origin).toBe(origin);
+    expect(h.serverPid).not.toBe(pid);
+    expect((await h.api(`page?id=${post.id}`)).post.markdown).toBe(
+      'Private fixture.'
+    );
     let closed = 0;
     h.ownBrowser({
       close: async () => {

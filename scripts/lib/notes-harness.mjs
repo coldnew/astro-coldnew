@@ -87,6 +87,8 @@ export async function createNotesHarness({
   let closed;
   let disposing = false;
   let snapshotting;
+  let startServer;
+  let restarting;
   const harness = {
     root,
     pages: path.join(root, 'pages'),
@@ -100,6 +102,23 @@ export async function createNotesHarness({
     },
     get logs() {
       return logs;
+    },
+    async restart() {
+      if (disposing || !origin || restarting)
+        throw new Error('Fixture is not running or is restarting');
+      const port = new URL(origin).port;
+      restarting = (async () => {
+        await stopGroup(server);
+        if (disposing) throw new Error('Fixture closed during restart');
+        origin = undefined;
+        logs = '';
+        await startServer(port);
+      })();
+      try {
+        await restarting;
+      } finally {
+        restarting = undefined;
+      }
     },
     async api(route, body) {
       const response = await fetch(`${origin}/api/workspace/${route}`, {
@@ -140,6 +159,7 @@ export async function createNotesHarness({
     close() {
       disposing = true;
       closed ??= (async () => {
+        await restarting?.catch(() => {});
         await snapshotting?.catch(() => {});
         const results = await Promise.allSettled(
           [...browsers].map((browser) => browser.close())
@@ -188,57 +208,67 @@ export async function createNotesHarness({
     });
     harness.assetsHash = await snapshotting;
     if (disposing) throw new Error('Fixture was closed during initialization');
-    const env = {
-      ...process.env,
-      ...serverEnv,
-      WORKSPACE_DIR: root,
-      PUBLICATION_DIR: path.join(root, 'publications'),
-      NOTES_ASSET_DIR: harness.assets,
-      NOTES_HOST: '127.0.0.1',
-      NOTES_PORT: '0',
-      NOTES_FINANCE_AUTOSYNC: '0',
+    startServer = async (port = '0') => {
+      const env = {
+        ...process.env,
+        ...serverEnv,
+        WORKSPACE_DIR: root,
+        PUBLICATION_DIR: path.join(root, 'publications'),
+        NOTES_ASSET_DIR: harness.assets,
+        NOTES_HOST: '127.0.0.1',
+        NOTES_PORT: port,
+        NOTES_FINANCE_AUTOSYNC: '0',
+      };
+      for (const key of [
+        'NOTES_TLS_CERT',
+        'NOTES_TLS_KEY',
+        'NOTES_HTTP_PORT',
+        'NOTES_HTTPS_ORIGIN',
+        'NOTES_ALLOW_FROM',
+      ])
+        delete env[key];
+      server = spawn(
+        'rtk',
+        [
+          'proxy',
+          process.execPath,
+          '--import',
+          'tsx',
+          'scripts/notes-server.ts',
+        ],
+        { cwd: notesProjectRoot, env, stdio: 'pipe', detached: true }
+      );
+      let spawnError;
+      server.on('error', (error) => {
+        spawnError = error;
+      });
+      const capture = (chunk) => {
+        logs = `${logs}${chunk}`.slice(-65536);
+        origin ??= /Notes server: (http:\/\/127\.0\.0\.1:\d+)/.exec(logs)?.[1];
+      };
+      server.stdout.on('data', capture);
+      server.stderr.on('data', capture);
+      await until(
+        async () => {
+          if (spawnError) throw spawnError;
+          if (stopped(server))
+            throw new Error(`Fixture server stopped: ${logs}`);
+          if (!origin) return false;
+          try {
+            return (
+              await fetch(`${origin}/api/workspace/pages`, {
+                signal: AbortSignal.timeout(1000),
+              })
+            ).ok;
+          } catch {
+            return false;
+          }
+        },
+        Boolean,
+        { timeoutMs: startupTimeoutMs, label: 'Fixture server startup' }
+      );
     };
-    for (const key of [
-      'NOTES_TLS_CERT',
-      'NOTES_TLS_KEY',
-      'NOTES_HTTP_PORT',
-      'NOTES_HTTPS_ORIGIN',
-      'NOTES_ALLOW_FROM',
-    ])
-      delete env[key];
-    server = spawn(
-      'rtk',
-      ['proxy', process.execPath, '--import', 'tsx', 'scripts/notes-server.ts'],
-      { cwd: notesProjectRoot, env, stdio: 'pipe', detached: true }
-    );
-    let spawnError;
-    server.on('error', (error) => {
-      spawnError = error;
-    });
-    const capture = (chunk) => {
-      logs = `${logs}${chunk}`.slice(-65536);
-      origin ??= /Notes server: (http:\/\/127\.0\.0\.1:\d+)/.exec(logs)?.[1];
-    };
-    server.stdout.on('data', capture);
-    server.stderr.on('data', capture);
-    await until(
-      async () => {
-        if (spawnError) throw spawnError;
-        if (stopped(server)) throw new Error(`Fixture server stopped: ${logs}`);
-        if (!origin) return false;
-        try {
-          return (
-            await fetch(`${origin}/api/workspace/pages`, {
-              signal: AbortSignal.timeout(1000),
-            })
-          ).ok;
-        } catch {
-          return false;
-        }
-      },
-      Boolean,
-      { timeoutMs: startupTimeoutMs, label: 'Fixture server startup' }
-    );
+    await startServer();
     return harness;
   } catch (error) {
     await harness.close();
