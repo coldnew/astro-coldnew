@@ -41,6 +41,7 @@ import { createLeetCodeImporter } from './leetcode-importer.mjs';
 import { runCodeAgainstCases } from './leetcode-runner.mjs';
 import { createLeetCodeService } from './leetcode-service.mjs';
 import { createLinkRenameOperations } from './link-rename-operations.mjs';
+import { createNoteDeltas } from './note-deltas.mjs';
 import { createNoteHistory } from './note-history.mjs';
 import {
   stringifyNote,
@@ -371,6 +372,7 @@ export function createWorkspaceApi({
     pages: path.basename(BLOG_DIR),
     readBatch: (operation) => withWorkspaceSource(BLOG_DIR, operation),
   });
+  const deltas = createNoteDeltas();
   const streams = new Set();
   /**
    * One event stream per tab carries both file changes and, for the page
@@ -409,6 +411,7 @@ export function createWorkspaceApi({
     for (const stream of streams) stream.end();
     streams.clear();
     watcher.close();
+    deltas.clear();
   };
   const finance = createFinanceApi(path.dirname(BLOG_DIR), store, workspaces);
   const publications = createPublicationStore(publicationsRoot, {
@@ -598,6 +601,7 @@ export function createWorkspaceApi({
     );
     if (previous) await checkpoint(previous);
     const result = await linkRenames.save(payload, previous);
+    deltas.remember(previous, detail(result.post));
     return {
       ...detail(result.post),
       retitledLinks: result.retitledLinks,
@@ -1522,7 +1526,9 @@ export function createWorkspaceApi({
           `retry: 3000\n\nevent: hello\ndata: ${JSON.stringify({ streamId })}\n\n`
         );
         const unsubscribe = watcher.subscribe((changes) =>
-          res.write(`event: change\ndata: ${JSON.stringify(changes)}\n\n`)
+          res.write(
+            `event: change\ndata: ${JSON.stringify(deltas.forStream(changes, stream.pageId))}\n\n`
+          )
         );
         const ping = setInterval(() => res.write(': ping\n\n'), 25000);
         streams.add(res);
@@ -1889,10 +1895,22 @@ export function createWorkspaceApi({
       if (url.pathname === '/api/cms/posts' && req.method === 'GET') {
         const workspaceId = url.searchParams.get('workspace');
         if (workspaceId) await workspaces.require(workspaceId);
+        const id = url.searchParams.get('id');
+        const omitAt = url.searchParams.get('omitMarkdownAt');
         sendJson(res, 200, {
-          posts: (await walkPosts()).filter(
-            (post) => !workspaceId || post.workspaceId === workspaceId
-          ),
+          posts: (await walkPosts())
+            .filter(
+              (post) =>
+                (!workspaceId || post.workspaceId === workspaceId) &&
+                (!id || post.id === id)
+            )
+            .map((post) => {
+              if (id && omitAt === post.revision) {
+                const { markdown: _markdown, ...metadata } = post;
+                return metadata;
+              }
+              return post;
+            }),
         });
         return;
       }
@@ -2193,7 +2211,12 @@ export function createWorkspaceApi({
       }
       if (url.pathname === '/api/cms/save' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
+        const started = performance.now();
         const result = await reliableSave.execute(payload);
+        res.setHeader(
+          'Server-Timing',
+          `note-save;dur=${(performance.now() - started).toFixed(2)}`
+        );
         sendJson(res, 200, { ...result, post: detail(result.post) });
         return;
       }

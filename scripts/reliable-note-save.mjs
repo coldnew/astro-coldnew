@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, realpath, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
+import { parseKnowledge } from '../src/lib/knowledge-syntax.ts';
+import { applyNotePatch, isNotePatch } from '../src/lib/note-patch.ts';
 import { ContentError } from './content-errors.mjs';
 
 const queues = new Map();
@@ -124,7 +126,12 @@ export function createReliableNoteSave({
   async function run(payload) {
     if (
       !validId(payload?.requestId) ||
-      typeof payload.markdown !== 'string' ||
+      (payload.patch === undefined
+        ? typeof payload.markdown !== 'string'
+        : !isNotePatch(payload.patch) ||
+          payload.markdown !== undefined ||
+          payload.revision !== payload.patch.baseRevision ||
+          typeof payload.path !== 'string') ||
       !payload.frontmatter ||
       typeof payload.frontmatter !== 'object' ||
       Array.isArray(payload.frontmatter)
@@ -140,7 +147,9 @@ export function createReliableNoteSave({
       path: payload.path,
       revision: payload.revision,
       frontmatter: payload.frontmatter,
-      markdown: payload.markdown,
+      ...(payload.patch === undefined
+        ? { markdown: payload.markdown }
+        : { patch: payload.patch }),
       ...(payload.preserveEmptyFields !== undefined
         ? { preserveEmptyFields: payload.preserveEmptyFields }
         : {}),
@@ -220,8 +229,24 @@ export function createReliableNoteSave({
     let committed = false;
     let prepared = false;
     try {
+      let markdown = input.markdown;
+      if (input.patch) {
+        const base = await store.read(input.path);
+        if (base.id !== input.patch.pageId || base.frontmatter.deletedAt)
+          throw new ContentError('局部修改的筆記身分不符或已回收。', 409);
+        if (base.revision !== input.patch.baseRevision)
+          throw new ContentError('局部修改的版本已變更。', 409);
+        try {
+          markdown = applyNotePatch(base.markdown, input.patch);
+          parseKnowledge(markdown, base.path.endsWith('.md') ? 'md' : 'mdx');
+        } catch (error) {
+          throw new ContentError(error.message, 409);
+        }
+      }
+      const { patch: _patch, ...sourceInput } = input;
       const post = await save({
-        ...input,
+        ...sourceInput,
+        markdown,
         ...(record.creating ? { createId: record.documentId } : {}),
         prepareWrite: async (candidate) => {
           if (

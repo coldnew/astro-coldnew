@@ -12,6 +12,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
+import { createNotePatch } from '../src/lib/note-patch';
 import { createContentStore } from './content-store.mjs';
 import { createReliableNoteSave } from './reliable-note-save.mjs';
 
@@ -309,4 +310,93 @@ test('only known uncommitted revision conflicts authorize automatic rebasing', a
     'code',
     'NOTE_SAVE_REVISION_CONFLICT'
   );
+});
+
+test('incremental requests replay after restart, reject stale/wrong identities and keep immutable receipts', async () => {
+  const f = await setup();
+  const created = await f
+    .restart()
+    .execute({ ...f.request(), markdown: 'Paragraph.\n\n'.repeat(100) });
+  const source = created.post;
+  const target = source.markdown.replace('Paragraph.', 'Edited paragraph.');
+  const patch = createNotePatch(
+    source.id,
+    source.revision,
+    source.markdown,
+    target
+  );
+  expect(patch).toBeDefined();
+  const input = {
+    requestId: randomUUID(),
+    path: source.path,
+    revision: source.revision,
+    frontmatter: {},
+    patch,
+  };
+  const saved = await f.restart().execute(input);
+  expect(saved.post.markdown).toBe(target);
+  expect((await f.restart().execute(input)).replayed).toBe(true);
+  await expect(
+    f.restart().execute({ ...input, requestId: randomUUID() })
+  ).rejects.toMatchObject({ status: 409, code: 'NOTE_SAVE_REVISION_CONFLICT' });
+  await expect(
+    f.restart().execute({ ...input, patch: { ...patch, changes: [] } })
+  ).rejects.toMatchObject({ status: 409 });
+  const wrong = createNotePatch(
+    'other',
+    saved.post.revision,
+    saved.post.markdown,
+    `${target}More.`
+  );
+  await expect(
+    f.restart().execute({
+      ...input,
+      requestId: randomUUID(),
+      revision: saved.post.revision,
+      patch: wrong,
+    })
+  ).rejects.toMatchObject({ status: 409 });
+  expect((await f.store.read(source.path)).markdown).toBe(target);
+  const receipt = await readFile(
+    path.join(f.directory, `${input.requestId}.json`),
+    'utf8'
+  );
+  expect(receipt).not.toContain('Edited paragraph');
+});
+
+test('incremental writes reject changed original text and invalid MDX before committing', async () => {
+  const f = await setup();
+  const { post } = await f
+    .restart()
+    .execute({ ...f.request(), markdown: 'Paragraph.\n\n'.repeat(100) });
+  const target = post.markdown.replace('Paragraph.', 'Edited.');
+  const patch = createNotePatch(post.id, post.revision, post.markdown, target);
+  expect(patch).toBeDefined();
+  const input = {
+    requestId: randomUUID(),
+    path: post.path,
+    revision: post.revision,
+    frontmatter: {},
+    patch,
+  };
+  await expect(
+    f.restart().execute({
+      ...input,
+      patch: {
+        ...patch,
+        changes: [{ from: 0, to: 1, oldText: 'X', insert: 'Y' }],
+      },
+    })
+  ).rejects.toMatchObject({ status: 409 });
+  await expect(
+    f.restart().execute({
+      ...input,
+      requestId: randomUUID(),
+      patch: {
+        ...patch,
+        changes: [{ from: 0, to: 0, oldText: '', insert: '<Broken' }],
+      },
+    })
+  ).rejects.toMatchObject({ status: 409 });
+  expect((await f.store.read(post.path)).revision).toBe(post.revision);
 });
