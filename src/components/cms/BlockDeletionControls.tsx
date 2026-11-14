@@ -1,6 +1,15 @@
 import { useYooptaEditor } from '@yoopta/editor';
 import { DragHandle, FloatingBlockActions, SelectionBox } from '@yoopta/ui';
-import { Copy, FilePlus, GripVertical, Plus, Trash2, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  FilePlus,
+  GripVertical,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { type MouseEvent, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Editor } from 'slate';
@@ -19,6 +28,10 @@ import {
   selectEditorBlock,
 } from './editor-deletion';
 import { setColor } from './text-format';
+import {
+  movePickedBlocks,
+  useTouchBlockSelection,
+} from './touch-block-selection';
 
 /** Opens the block menu for `detail.blockId` at `detail.x/y`. */
 export const OPEN_BLOCK_MENU_EVENT = 'cms:open-block-menu';
@@ -37,6 +50,7 @@ export function BlockDeletionControls({
   onMoveToPage?: (ids: string[]) => Promise<void>;
 }) {
   const editor = useYooptaEditor();
+  const picking = useTouchBlockSelection(editor);
   const [selectionRoot, setSelectionRoot] = useState<HTMLElement | null>(null);
   useEffect(
     () =>
@@ -52,7 +66,7 @@ export function BlockDeletionControls({
    * until the user clicks anywhere else.
    */
   const [held, setHeld] = useState<string[] | null>(null);
-  const selected = held ?? current;
+  const selected = picking.ids ?? held ?? current;
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!held) return;
@@ -164,13 +178,15 @@ export function BlockDeletionControls({
         </>,
         document.body
       )}
-      {!!selected.length &&
+      {picking.markers}
+      {(picking.ids !== null || !!selected.length) &&
         createPortal(
           <div
             ref={bar}
             className="cms-block-selection-tools cms-workspace-surface"
             role="group"
             aria-label="已選取區塊"
+            data-picking={picking.ids !== null}
             onPointerDownCapture={() => {
               if (current.length) setHeld(current);
             }}
@@ -183,14 +199,22 @@ export function BlockDeletionControls({
               if (event.key === 'Escape') {
                 event.preventDefault();
                 setHeld(null);
+                picking.cancel();
                 clearEditorBlockSelection(editor);
               } else handleEditorDelete(event, editor);
             }}
           >
             <span>已選取 {selected.length} 個區塊</span>
+            {picking.ids !== null && <span>點選區塊以加入或取消選取</span>}
+            {picking.ids !== null && (
+              <button type="button" onClick={picking.extend}>
+                延伸到下一段（整段）
+              </button>
+            )}
             {getSource && (
               <button
                 type="button"
+                disabled={!selected.length}
                 onClick={() => void copyText(getSource(selected))}
               >
                 <Copy size={15} />
@@ -200,9 +224,11 @@ export function BlockDeletionControls({
             {onMoveToPage && (
               <button
                 type="button"
+                disabled={!selected.length}
                 onClick={() => {
                   const ids = selected;
                   setHeld(null);
+                  picking.cancel();
                   void onMoveToPage(ids);
                 }}
               >
@@ -212,13 +238,23 @@ export function BlockDeletionControls({
             )}
             <select
               aria-label="轉換所選區塊"
+              disabled={!selected.length}
               value=""
               onChange={(event) => {
                 const type = event.target.value as TurnInto;
                 if (!type) return;
-                for (const id of selected)
-                  if (CONVERTIBLE.has(editor.getEditorValue()[id]?.type ?? ''))
-                    convertBlock(editor, id, type);
+                editor.batchOperations(() => {
+                  for (const id of selected)
+                    if (
+                      CONVERTIBLE.has(editor.getEditorValue()[id]?.type ?? '')
+                    )
+                      convertBlock(editor, id, type);
+                });
+                if (picking.ids !== null) {
+                  setHeld(null);
+                  picking.cancel();
+                  clearEditorBlockSelection(editor);
+                }
               }}
             >
               <option value="">轉換成…</option>
@@ -230,6 +266,7 @@ export function BlockDeletionControls({
             </select>
             <select
               aria-label="所選區塊的文字顏色"
+              disabled={!selected.length}
               value=""
               onChange={(event) => {
                 const value = event.target.value;
@@ -251,11 +288,42 @@ export function BlockDeletionControls({
                 </option>
               ))}
             </select>
+            {picking.ids !== null &&
+              ([-1, 1] as const).map((direction) => {
+                const orders = selected
+                  .map((id) => editor.getEditorValue()[id]?.meta.order)
+                  .filter((order): order is number => order !== undefined);
+                const blocked =
+                  !orders.length ||
+                  (direction < 0
+                    ? Math.min(...orders) === 0
+                    : Math.max(...orders) ===
+                      Object.keys(editor.getEditorValue()).length - 1);
+                return (
+                  <button
+                    key={direction}
+                    type="button"
+                    disabled={blocked}
+                    onClick={() =>
+                      movePickedBlocks(editor, selected, direction)
+                    }
+                  >
+                    {direction < 0 ? (
+                      <ArrowUp size={15} />
+                    ) : (
+                      <ArrowDown size={15} />
+                    )}
+                    {direction < 0 ? '上移所選區塊' : '下移所選區塊'}
+                  </button>
+                );
+              })}
             <button
               type="button"
               className="danger"
+              disabled={!selected.length}
               onClick={() => {
                 setHeld(null);
+                picking.cancel();
                 deleteEditorBlocks(editor, selected);
               }}
             >
@@ -267,6 +335,7 @@ export function BlockDeletionControls({
               aria-label="取消區塊選取"
               onClick={() => {
                 setHeld(null);
+                picking.cancel();
                 clearEditorBlockSelection(editor);
               }}
             >

@@ -46,7 +46,8 @@ export function placeMenu(
   size: { width: number; height: number },
   view: VisibleArea = visibleArea(),
   gap = 8,
-  margin = 8
+  margin = 8,
+  preferAbove = false
 ): MenuPlacement {
   const top = Math.max(
     view.top + margin,
@@ -63,7 +64,9 @@ export function placeMenu(
     Math.min(anchor.left, view.right - size.width - margin)
   );
   const fitsBelow = below >= size.height;
-  if (fitsBelow || below >= above)
+  const useAbove =
+    (preferAbove && above >= size.height) || (!fitsBelow && above > below);
+  if (!useAbove)
     return {
       x,
       y: bottom,

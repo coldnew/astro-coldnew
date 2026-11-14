@@ -80,6 +80,7 @@ import {
   setLink,
   toggleMark,
 } from './text-format';
+import { beginBlockPicking } from './touch-block-selection';
 
 const MAC =
   typeof navigator !== 'undefined' &&
@@ -904,6 +905,15 @@ export function EditorContextMenu({
                 >
                   <MousePointer2 size={16} />
                   選取區塊
+                </button>
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={() =>
+                    run(() => beginBlockPicking(menu.blockId), false)
+                  }
+                >
+                  <MousePointer2 size={16} /> 多選區塊
                 </button>
                 {(['上移', '下移'] as const).map((label, index) => {
                   const block = editor.getEditorValue()[menu.blockId];

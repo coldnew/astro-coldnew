@@ -88,7 +88,10 @@ export function ViewportToolbar({
         const placement = placeMenu(
           rect,
           { width: element.offsetWidth, height: element.scrollHeight + 2 },
-          view
+          view,
+          8,
+          8,
+          true
         );
         setStyle({
           ...menuStyle(placement),

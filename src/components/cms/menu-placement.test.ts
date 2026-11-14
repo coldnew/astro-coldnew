@@ -61,3 +61,20 @@ test('uses the larger side when a tall menu cannot fit below', () => {
     true
   );
 });
+
+test('a formatting toolbar prefers above the text without losing keyboard bounds', () => {
+  const anchor = { top: 300, bottom: 320, left: 50 };
+  expect(
+    placeMenu(anchor, { width: 300, height: 44 }, view, 8, 8, true).above
+  ).toBe(true);
+  const p = placeMenu(
+    { top: 10, bottom: 30, left: 50 },
+    { width: 300, height: 44 },
+    { ...view, bottom: 200 },
+    8,
+    8,
+    true
+  );
+  expect(p.above).toBe(false);
+  expect(p.y + p.maxHeight).toBeLessThanOrEqual(192);
+});

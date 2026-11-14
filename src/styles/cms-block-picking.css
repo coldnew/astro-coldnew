@@ -1,0 +1,17 @@
+.cms-block-pick-mode [data-yoopta-block-id] { position: relative; padding-left: 44px; cursor: pointer; touch-action: pan-y; }
+.cms-block-pick-mode [contenteditable] { -webkit-user-select: none; user-select: none; caret-color: transparent; }
+.cms-block-pick-mode [data-cms-picked] { outline: 2px solid var(--cms-accent); outline-offset: 2px; border-radius: 4px; background: var(--cms-hover); }
+.cms-block-pick-toggle { position: absolute; top: 0; left: 0; width: 40px; height: 40px; border: 1px solid var(--cms-border); border-radius: 6px; color: var(--cms-text); background: var(--cms-bg); font: inherit; }
+.cms-block-pick-toggle[aria-pressed=true] { color: var(--cms-accent); border-color: var(--cms-accent); }
+.cms-block-selection-tools[data-picking=true] { width: min(820px, calc(100vw - 24px)); box-sizing: border-box; flex-wrap: wrap; max-height: min(240px, 40dvh); overflow-y: auto; }
+.cms-block-selection-tools[data-picking=true] button, .cms-block-selection-tools[data-picking=true] select { min-height: 40px; }
+.cms-block-selection-tools[data-picking=true] button:disabled { opacity: .45; cursor: default; }
+body:has(.cms-block-pick-mode) .cms-block-floating-actions { display: none; }
+.cms-touch-selection-action { display: none !important; }
+body:has(.cms-block-pick-mode) .cms-format-toolbar { display: none !important; }
+@media (pointer: coarse) {
+  .cms-touch-selection-action { display: inline-flex !important; }
+  .cms-cross-selection-colors { display: none; }
+  body:has(.cms-format-toolbar:not([hidden])) .cms-annotation-adder { display: none; }
+  body:has(.cms-cross-selection-colors) .cms-format-toolbar:not([hidden]) { display: flex; }
+}

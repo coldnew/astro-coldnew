@@ -241,6 +241,7 @@ import {
   THEME_KEY,
   type ThemePreference,
 } from './theme';
+import { extendTouchTextSelection } from './touch-text-selection';
 import { requestTrash } from './trash-client';
 import { useContextAnnotations } from './use-context-annotations';
 import { KnowledgeVideo } from './VideoBlock';
@@ -9951,6 +9952,44 @@ export function CmsApp() {
                                           }
                                         >
                                           <FloatingToolbar.Group>
+                                            {annotationController.selection && (
+                                              <FloatingToolbar.Button
+                                                className="cms-touch-selection-action"
+                                                aria-label={
+                                                  annotationController.reanchor
+                                                    ? '連結到這段原文'
+                                                    : '批注選取內容'
+                                                }
+                                                onClick={() =>
+                                                  annotationController.start()
+                                                }
+                                              >
+                                                {annotationController.reanchor
+                                                  ? '連結到這段原文'
+                                                  : '批注選取內容'}
+                                              </FloatingToolbar.Button>
+                                            )}
+                                            <FloatingToolbar.Button
+                                              className="cms-touch-selection-action"
+                                              aria-label="選取整段"
+                                              onClick={() =>
+                                                extendTouchTextSelection(
+                                                  editor,
+                                                  true
+                                                )
+                                              }
+                                            >
+                                              選取整段
+                                            </FloatingToolbar.Button>
+                                            <FloatingToolbar.Button
+                                              className="cms-touch-selection-action"
+                                              aria-label="延伸到下一段（整段）"
+                                              onClick={() =>
+                                                extendTouchTextSelection(editor)
+                                              }
+                                            >
+                                              延伸到下一段（整段）
+                                            </FloatingToolbar.Button>
                                             {(
                                               [
                                                 [

@@ -449,6 +449,143 @@ try {
       0
     );
 
+    // IP12: use a separate temporary page for touch selection and history.
+    const pickingNote = (
+      await api('page', {
+        frontmatter: { title: `iPad 多選 ${device}`, workspaceId: 'blog' },
+        markdown: 'Alpha.\n\nBravo.\n\nCharlie.\n\nDelta.\n',
+      })
+    ).post;
+    await page.goto(
+      `${origin}/app?workspace=blog&path=${encodeURIComponent(pickingNote.path)}`
+    );
+    await text('Alpha.').waitFor();
+    await text('Alpha.').tap();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.getByRole('button', { name: '選取整段', exact: true }).click();
+    await page.waitForFunction(() => getSelection()?.toString() === 'Alpha.');
+    await page
+      .getByRole('button', { name: '延伸到下一段（整段）', exact: true })
+      .click();
+    await page.getByText('已選取 2 個區塊', { exact: true }).waitFor();
+    await page
+      .getByRole('button', { name: '延伸到下一段（整段）', exact: true })
+      .click();
+    await page.getByText('已選取 3 個區塊', { exact: true }).waitFor();
+    await page.getByRole('button', { name: '取消區塊選取' }).click();
+    await text('Alpha.').tap();
+    await handle.tap();
+    await page.getByRole('menuitem', { name: '多選區塊', exact: true }).click();
+    const selectionBar = page.getByRole('group', { name: '已選取區塊' });
+    await selectionBar.getByText('已選取 1 個區塊').waitFor();
+    await page
+      .getByRole('button', { name: '選取第 2 個區塊', exact: true })
+      .tap();
+    const selectionBox = await selectionBar.boundingBox();
+    assert(
+      selectionBox.x >= 0 &&
+        selectionBox.x + selectionBox.width <= page.viewportSize().width
+    );
+    for (const button of await selectionBar.getByRole('button').all()) {
+      const rect = await button.boundingBox();
+      assert(
+        rect.x >= selectionBox.x &&
+          rect.x + rect.width <= selectionBox.x + selectionBox.width + 1,
+        `${device}: selection action must wrap inside its bar`
+      );
+    }
+    await text('Charlie.').tap();
+    await selectionBar.getByText('已選取 3 個區塊').waitFor();
+    await page
+      .getByRole('button', { name: '選取第 2 個區塊', exact: true })
+      .tap();
+    await selectionBar.getByText('已選取 2 個區塊').waitFor();
+    await page
+      .getByRole('button', { name: '選取第 2 個區塊', exact: true })
+      .tap();
+    await page.screenshot({
+      path: `agent-screenshots/ip12-${device.replaceAll(' ', '-')}-selection.png`,
+    });
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async (value) => {
+        window.__pickedCopy = value;
+      };
+    });
+    await selectionBar.getByRole('button', { name: '複製為 MDX' }).tap();
+    assert.equal(
+      (await page.evaluate(() => window.__pickedCopy)).trim(),
+      'Alpha.\n\nBravo.\n\nCharlie.'
+    );
+    const blockText = () =>
+      page.locator('.yoopta-editor [data-slate-string]').allTextContents();
+    await selectionBar.getByRole('button', { name: '下移所選區塊' }).tap();
+    assert.deepEqual(await blockText(), [
+      'Delta.',
+      'Alpha.',
+      'Bravo.',
+      'Charlie.',
+    ]);
+    const undo = () =>
+      page.keyboard.press(
+        process.platform === 'darwin' ? 'Meta+z' : 'Control+z'
+      );
+    await undo();
+    await delay(200);
+    assert.deepEqual(await blockText(), [
+      'Alpha.',
+      'Bravo.',
+      'Charlie.',
+      'Delta.',
+    ]);
+    await selectionBar.getByRole('button', { name: '刪除所選區塊' }).tap();
+    await delay(200);
+    assert.deepEqual(await blockText(), ['Delta.']);
+    await undo();
+    await delay(200);
+    assert.deepEqual(await blockText(), [
+      'Alpha.',
+      'Bravo.',
+      'Charlie.',
+      'Delta.',
+    ]);
+    await text('Alpha.').tap();
+    await handle.tap();
+    await page.getByRole('menuitem', { name: '多選區塊', exact: true }).click();
+    await text('Bravo.').tap();
+    await text('Charlie.').tap();
+    await selectionBar
+      .getByRole('combobox', { name: '轉換所選區塊' })
+      .selectOption('HeadingTwo');
+    assert.equal(await page.locator('.yoopta-editor h2').count(), 3);
+    await undo();
+    await delay(200);
+    assert.equal(await page.locator('.yoopta-editor h2').count(), 0);
+    assert.deepEqual(await blockText(), [
+      'Alpha.',
+      'Bravo.',
+      'Charlie.',
+      'Delta.',
+    ]);
+    await text('Alpha.').tap();
+    await handle.tap();
+    await page.getByRole('menuitem', { name: '多選區塊', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(
+      () => !document.querySelector('.cms-block-pick-mode')
+    );
+    assert.equal(await page.locator('.cms-block-pick-toggle').count(), 0);
+    await delay(1000);
+    await page.reload();
+    await text('Delta.').waitFor();
+    assert.deepEqual(await blockText(), [
+      'Alpha.',
+      'Bravo.',
+      'Charlie.',
+      'Delta.',
+    ]);
+    assert.equal(await page.locator('.cms-block-pick-toggle').count(), 0);
     assert.deepEqual(errors, []);
     await browser.close();
     browser = undefined;
