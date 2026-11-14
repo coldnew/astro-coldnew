@@ -5,6 +5,7 @@ import {
   trashedWith,
 } from '../src/lib/trash-pages.mjs';
 import { ContentError } from './content-errors.mjs';
+import { timeNotePhase, timeNotePhaseSync } from './lib/note-timing.mjs';
 import { stringifyNote } from './note-paths.mjs';
 import { createWorkspaceContentStore } from './workspace-content-store.mjs';
 import { withWorkspaceSource } from './workspace-transition.mjs';
@@ -275,9 +276,8 @@ export function createContentStore(root, { workspaceLayout } = {}) {
         parent = page.parentId;
       }
     }
-    const raw = stringifyNote(
-      payload.markdown ?? previous?.markdown ?? '',
-      data
+    const raw = timeNotePhaseSync('serialization', () =>
+      stringifyNote(payload.markdown ?? previous?.markdown ?? '', data)
     );
     // Internal save receipts are persisted before bytes can change on disk.
     const confirmation = {
@@ -294,23 +294,25 @@ export function createContentStore(root, { workspaceLayout } = {}) {
       `.${path.basename(full)}.${randomUUID()}.tmp`
     );
     try {
-      await writeFile(temp, raw, { encoding: 'utf8', flag: 'wx' });
-      // Recheck external changes after serialization and before replacement.
-      if (
-        previous &&
-        revision(await readFile(full, 'utf8')) !== previous.revision
-      )
-        throw new ContentError('Document changed on disk.', 409);
-      if (previous) await rename(temp, full);
-      else {
-        try {
-          await link(temp, full);
-        } catch (error) {
-          if (error.code === 'EEXIST')
-            throw new ContentError('Document already exists', 409);
-          throw error;
+      await timeNotePhase('write', async () => {
+        await writeFile(temp, raw, { encoding: 'utf8', flag: 'wx' });
+        // Recheck external changes after serialization and before replacement.
+        if (
+          previous &&
+          revision(await readFile(full, 'utf8')) !== previous.revision
+        )
+          throw new ContentError('Document changed on disk.', 409);
+        if (previous) await rename(temp, full);
+        else {
+          try {
+            await link(temp, full);
+          } catch (error) {
+            if (error.code === 'EEXIST')
+              throw new ContentError('Document already exists', 409);
+            throw error;
+          }
         }
-      }
+      });
       if (typeof payload.commitWrite === 'function')
         await payload.commitWrite(confirmation);
     } finally {

@@ -1,5 +1,6 @@
 import { isNotePatch, type NotePatch } from '../../lib/note-patch';
 import { assertSaveConfirmation } from './save-state';
+import { traceSync } from './sync-timing';
 
 export type PendingNoteSave = {
   version: 2;
@@ -108,6 +109,7 @@ export async function sendPendingNoteSave<T>(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const { markdown, patch, ...input } = pending.input;
+    traceSync('request', { requestId: pending.requestId });
     const response = await fetch('/api/workspace/save', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -129,6 +131,7 @@ export async function sendPendingNoteSave<T>(
         response.status
       );
     }
+    traceSync('response', { requestId: pending.requestId });
     if (!response.ok)
       throw new NoteSaveError(
         `${response.status}: ${payload.error ?? '儲存未完成，原請求與草稿仍保留。'}`,
@@ -153,6 +156,10 @@ export async function sendPendingNoteSave<T>(
       throw new NoteSaveError(
         '伺服器未確認這次儲存識別碼；完成狀態尚未確認，草稿仍保留。'
       );
+    traceSync('confirmed', {
+      requestId: pending.requestId,
+      revision: payload.post.revision,
+    });
     return payload as { requestId: string; post: T };
   } catch (error) {
     if (controller.signal.aborted)

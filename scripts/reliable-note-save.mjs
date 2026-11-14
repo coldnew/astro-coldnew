@@ -4,6 +4,7 @@ import path from 'node:path';
 import { parseKnowledge } from '../src/lib/knowledge-syntax.ts';
 import { applyNotePatch, isNotePatch } from '../src/lib/note-patch.ts';
 import { ContentError } from './content-errors.mjs';
+import { timeNotePhase, timeNotePhaseSync } from './lib/note-timing.mjs';
 
 const queues = new Map();
 const validId = (id) =>
@@ -90,7 +91,8 @@ export function createReliableNoteSave({
       throw error;
     }
   }
-  async function write(record) {
+  const write = (record) => timeNotePhase('receipt', () => writeRecord(record));
+  async function writeRecord(record) {
     await mkdir(root, { recursive: true, mode: 0o700 });
     if ((await realpath(root)) !== root)
       throw new ContentError('儲存紀錄路徑無效。', 409);
@@ -237,8 +239,11 @@ export function createReliableNoteSave({
         if (base.revision !== input.patch.baseRevision)
           throw new ContentError('局部修改的版本已變更。', 409);
         try {
-          markdown = applyNotePatch(base.markdown, input.patch);
-          parseKnowledge(markdown, base.path.endsWith('.md') ? 'md' : 'mdx');
+          markdown = timeNotePhaseSync('validation', () => {
+            const target = applyNotePatch(base.markdown, input.patch);
+            parseKnowledge(target, base.path.endsWith('.md') ? 'md' : 'mdx');
+            return target;
+          });
         } catch (error) {
           throw new ContentError(error.message, 409);
         }

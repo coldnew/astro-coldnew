@@ -40,6 +40,11 @@ import { createInbox } from './inbox.mjs';
 import { createLeetCodeImporter } from './leetcode-importer.mjs';
 import { runCodeAgainstCases } from './leetcode-runner.mjs';
 import { createLeetCodeService } from './leetcode-service.mjs';
+import {
+  noteTimingHeader,
+  timeNotePhase,
+  timeNoteSave,
+} from './lib/note-timing.mjs';
 import { createLinkRenameOperations } from './link-rename-operations.mjs';
 import { createNoteDeltas } from './note-deltas.mjs';
 import { createNoteHistory } from './note-history.mjs';
@@ -102,10 +107,12 @@ export function createWorkspaceApi({
       : {}
   );
   const checkpoint = (page, options) =>
-    history.checkpoint(
-      page.id,
-      stringifyNote(page.markdown, page.frontmatter),
-      options
+    timeNotePhase('checkpoint', () =>
+      history.checkpoint(
+        page.id,
+        stringifyNote(page.markdown, page.frontmatter),
+        options
+      )
     );
   const SUPPORTED_EXTENSIONS = new Set(['.md', '.mdx']);
   const SUPPORTED_IMAGE_TYPES = new Map([
@@ -2211,12 +2218,10 @@ export function createWorkspaceApi({
       }
       if (url.pathname === '/api/cms/save' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
-        const started = performance.now();
-        const result = await reliableSave.execute(payload);
-        res.setHeader(
-          'Server-Timing',
-          `note-save;dur=${(performance.now() - started).toFixed(2)}`
+        const { value: result, durations } = await timeNoteSave(() =>
+          reliableSave.execute(payload)
         );
+        res.setHeader('Server-Timing', noteTimingHeader(durations));
         sendJson(res, 200, { ...result, post: detail(result.post) });
         return;
       }

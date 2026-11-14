@@ -238,6 +238,7 @@ import {
 } from './slash-complete';
 import type { SourceEditorHandle } from './source-editor';
 import { retainSyncHistory } from './sync-editor-history';
+import { traceSync } from './sync-timing';
 import { TasksView } from './TasksView';
 import { TemplateValue } from './TemplateValuePlugin';
 import { useTrashConfirmation } from './TrashConfirmation';
@@ -2257,7 +2258,15 @@ export function CmsApp() {
     preserveHistory = false
   ) => {
     const started = performance.now();
+    if (preserveHistory)
+      traceSync('apply-start', { revision: revisionRef.current });
     const measured = (kind: 'incremental' | 'full', changed: number) => {
+      if (preserveHistory)
+        traceSync('apply-end', {
+          revision: revisionRef.current,
+          kind,
+          duration: performance.now() - started,
+        });
       if (preserveHistory)
         performance.measure('notes:sync-apply', {
           start: started,
@@ -2313,6 +2322,11 @@ export function CmsApp() {
           return true;
         }
       }
+      if (preserveHistory)
+        traceSync('fallback', {
+          revision: revisionRef.current,
+          reason: 'full-mdx',
+        });
       const { value, session } = loadMdx(
         body,
         sourcePath.endsWith('.md') ? 'md' : 'mdx'
@@ -3438,7 +3452,11 @@ export function CmsApp() {
         localConflictSnapshot(),
         snapshotOf(post)
       );
-      if (!merged) throw new Error('兩端修改了相同內容，請比較版本。');
+      if (!merged) {
+        traceSync('conflict', { revision: post.revision });
+        throw new Error('兩端修改了相同內容，請比較版本。');
+      }
+      traceSync('merge', { revision: post.revision });
       // Validate the combined syntax, without serializing or normalizing unknown MDX.
       parseKnowledge(merged.markdown, post.path.endsWith('.md') ? 'md' : 'mdx');
       const restoreView = captureRefreshView(
@@ -3603,6 +3621,17 @@ export function CmsApp() {
           /* Missing/invalid transitions recover by reading the authoritative page. */
         }
       }
+      if (!provided)
+        traceSync('fallback', {
+          revision: open.revision ?? undefined,
+          reason: !open.revision
+            ? 'reconcile'
+            : !delta
+              ? 'missing-delta'
+              : delta.patch?.baseRevision !== revisionRef.current
+                ? 'stale-base'
+                : 'invalid-delta',
+        });
       void syncRemotePage(provided);
       return;
     }
@@ -4179,6 +4208,7 @@ export function CmsApp() {
       !activeRef.current
     )
       return;
+    traceSync('scheduled');
     const timer = window.setTimeout(() => {
       void saveRef.current();
     }, 900);
@@ -4728,6 +4758,7 @@ export function CmsApp() {
   };
 
   const updateMarkdown = (value: string) => {
+    traceSync('input');
     setMarkdown(value);
     setDirty(true);
     try {

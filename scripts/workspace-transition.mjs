@@ -4,6 +4,7 @@ import { open, realpath, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { atomicJson } from './atomic-json.mjs';
 import { ContentError } from './content-errors.mjs';
+import { addNoteTiming } from './lib/note-timing.mjs';
 import { currentProcessGroup, processGroupActive } from './process-group.mjs';
 import { withWriterLock } from './writer-lock.mjs';
 
@@ -97,6 +98,7 @@ export async function withWorkspaceSource(root, operation) {
   const key = path.resolve(root);
   const parent = sourceScope.getStore();
   if (parent?.active && parent.key === key) return operation();
+  const queuedAt = performance.now();
   const previous = pendingSources.get(key) ?? Promise.resolve();
   const next = previous
     .catch(() => {})
@@ -104,6 +106,7 @@ export async function withWorkspaceSource(root, operation) {
       withWriterLock(
         root,
         async () => {
+          addNoteTiming('queue', performance.now() - queuedAt);
           await assertWorkspaceReadable(root);
           const scope = { key, active: true };
           try {

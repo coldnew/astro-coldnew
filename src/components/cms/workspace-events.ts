@@ -1,3 +1,5 @@
+import { syncTimingEnabled, traceSync } from './sync-timing';
+
 /**
  * The tab's one event stream from the notes server: file changes and,
  * for the page the tab shows, presence (who else is viewing or editing).
@@ -20,6 +22,7 @@ function open() {
   source = new EventSource('/api/workspace/events');
   for (const kind of ['change', 'presence', 'hello'] as const)
     source.addEventListener(kind, (event) => {
+      const receivedAt = performance.now();
       let data: unknown;
       try {
         data = JSON.parse((event as MessageEvent).data);
@@ -32,6 +35,17 @@ function open() {
         typeof (data as { streamId?: unknown }).streamId === 'string'
       )
         streamId = (data as { streamId: string }).streamId;
+      if (kind === 'change' && Array.isArray(data) && syncTimingEnabled()) {
+        const bytes = new TextEncoder().encode(
+          (event as MessageEvent).data
+        ).byteLength;
+        for (const change of data)
+          traceSync('sse', {
+            revision: change?.revision,
+            duration: performance.now() - receivedAt,
+            bytes,
+          });
+      }
       emit(kind, data);
     });
   source.onerror = () => {
