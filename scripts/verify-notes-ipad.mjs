@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { devices, webkit } from 'playwright';
+import sharp from 'sharp';
 
 /**
  * The editor on an iPad (Playwright WebKit with the iPad Pro 11 profile,
@@ -784,6 +792,141 @@ try {
       'Charlie drag.',
       'Delta drag.',
     ]);
+    // IP09: empty/octet-stream MIME from a Files provider, a real HEIC,
+    // file-drop dispatch and carousel error/reload behavior.
+    const pngBytes = await sharp({
+      create: { width: 4, height: 3, channels: 3, background: '#fc7645' },
+    })
+      .png()
+      .toBuffer();
+    const jpegBytes = await sharp(pngBytes).jpeg().toBuffer();
+    const heicBytes = await readFile(
+      new URL('./fixtures/image.heic', import.meta.url)
+    );
+    let heicSupported = process.platform === 'darwin';
+    if (!heicSupported) {
+      try {
+        await sharp(heicBytes).jpeg().toBuffer();
+        heicSupported = true;
+      } catch {}
+    }
+    const imageNote = (
+      await api('page', {
+        frontmatter: {
+          title: `iPad 圖片 ${device}`,
+          workspaceId: 'blog',
+          custom: { keep: true },
+        },
+        markdown: 'Image before.\n\nImage after.\n',
+      })
+    ).post;
+    await page.goto(
+      `${origin}/app?workspace=blog&path=${encodeURIComponent(imageNote.path)}`
+    );
+    await text('Image before.').waitFor();
+    await page.getByLabel('上傳圖片', { exact: true }).setInputFiles([
+      { name: 'empty-mime.PNG', mimeType: '', buffer: pngBytes },
+      {
+        name: 'generic-mime.JPEG',
+        mimeType: 'application/octet-stream',
+        buffer: jpegBytes,
+      },
+    ]);
+    const carousel = page.locator('.cms-image-carousel');
+    await carousel.waitFor();
+    await page.waitForFunction(
+      () =>
+        document.querySelectorAll(
+          '.cms-image-carousel [data-knowledge="image"]'
+        ).length === 2
+    );
+    assert.equal(await carousel.count(), 1);
+    await page.getByLabel('上傳圖片', { exact: true }).setInputFiles({
+      name: 'iPad-photo.HEIC',
+      mimeType: '',
+      buffer: heicBytes,
+    });
+    if (heicSupported) {
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll('img')].some(
+          (img) =>
+            img.src.includes('ipad-photo.jpg') &&
+            img.naturalWidth === 4 &&
+            img.naturalHeight === 3
+        )
+      );
+    } else {
+      await page
+        .locator('.cms-error')
+        .filter({ hasText: 'HEIC' })
+        .first()
+        .waitFor();
+    }
+    const imagesBeforeDrop = await page
+      .locator('[data-knowledge="image"]')
+      .count();
+    await text('Image after.').evaluate((element, data) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(
+        new File(
+          [Uint8Array.from(atob(data), (char) => char.charCodeAt(0))],
+          'dropped-no-mime.png',
+          { type: '' }
+        )
+      );
+      element.dispatchEvent(
+        new DragEvent('drop', {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer: transfer,
+        })
+      );
+    }, pngBytes.toString('base64'));
+    await page.waitForFunction(
+      (count) =>
+        document.querySelectorAll('[data-knowledge="image"]').length ===
+        count + 1,
+      imagesBeforeDrop
+    );
+    // A bad HEIC added to a carousel must report the failure, preserving its images.
+    await carousel.getByLabel('輪播新增圖片', { exact: true }).setInputFiles({
+      name: 'broken.heic',
+      mimeType: 'image/heic',
+      buffer: Buffer.from('not an image'),
+    });
+    await carousel.getByRole('alert').filter({ hasText: 'HEIC' }).waitFor();
+    assert.equal(await carousel.locator('[data-knowledge="image"]').count(), 2);
+    assert.equal(
+      await page.locator('[data-knowledge="image"]').count(),
+      imagesBeforeDrop + 1
+    );
+    await delay(1000);
+    await page.reload();
+    await text('Image after.').waitFor();
+    await page.waitForFunction((count) => {
+      const images = [
+        ...document.querySelectorAll(
+          '[data-knowledge="image"] .cms-image-open > img'
+        ),
+      ];
+      return (
+        images.length === count &&
+        images.every((img) => img.complete && img.naturalWidth > 0)
+      );
+    }, imagesBeforeDrop + 1);
+    assert.equal(await carousel.locator('[data-knowledge="image"]').count(), 2);
+    assert.match(
+      await page.locator('.yoopta-editor').textContent(),
+      /Image before\./
+    );
+    assert.match(
+      await page.locator('.yoopta-editor').textContent(),
+      /Image after\./
+    );
+    assert.deepEqual(
+      (await api(`page?id=${imageNote.id}`)).post.frontmatter.custom,
+      { keep: true }
+    );
     assert.deepEqual(errors, []);
     await browser.close();
     browser = undefined;

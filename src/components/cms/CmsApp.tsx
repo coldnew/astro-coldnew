@@ -24,6 +24,11 @@ import {
   searchEmoji,
 } from '../../lib/emoji-search';
 import { excerptBoundary } from '../../lib/excerpt-boundary';
+import {
+  IMAGE_PICKER_ACCEPT,
+  imageFileMime,
+  isImageFile,
+} from '../../lib/image-files';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 import { localDay } from '../../lib/local-day.mjs';
 import { getMarkdownStats, getTextStats } from '../../lib/markdown-stats';
@@ -6511,7 +6516,7 @@ export function CmsApp() {
           title: form.title,
           workspaceId: form.workspaceId,
           fileName: file.name,
-          mimeType: file.type,
+          mimeType: imageFileMime(file) ?? file.type,
           data,
         }),
       }
@@ -6594,7 +6599,7 @@ export function CmsApp() {
   };
   /** `replace`: an empty image block the new images take the place of. */
   const handleImageFiles = async (files: File[], replace?: string) => {
-    const images = files.filter((file) => file.type.startsWith('image/'));
+    const images = files.filter(isImageFile);
     if (
       !images.length ||
       uploadingRef.current ||
@@ -6681,7 +6686,7 @@ export function CmsApp() {
   };
 
   const getImageFiles = (files: FileList | null) =>
-    Array.from(files ?? []).filter((file) => file.type.startsWith('image/'));
+    Array.from(files ?? []).filter(isImageFile);
 
   const handleEditorDragOver = (event: DragEvent<HTMLElement>) => {
     if (
@@ -6703,7 +6708,7 @@ export function CmsApp() {
   const handleEditorDrop = (event: DragEvent<HTMLElement>) => {
     const images = getImageFiles(event.dataTransfer.files);
     const others = Array.from(event.dataTransfer.files).filter(
-      (file) => !file.type.startsWith('image/')
+      (file) => !isImageFile(file)
     );
     if (!images.length && !event.dataTransfer.types.includes('Files')) return;
     event.preventDefault();
@@ -6832,7 +6837,7 @@ export function CmsApp() {
   const handleEditorPaste = (event: ClipboardEvent<HTMLElement>) => {
     const images = getImageFiles(event.clipboardData.files);
     const others = Array.from(event.clipboardData.files).filter(
-      (file) => !file.type.startsWith('image/')
+      (file) => !isImageFile(file)
     );
     if (others.length && !images.length) {
       event.preventDefault();
@@ -9744,7 +9749,8 @@ export function CmsApp() {
               <input
                 ref={imageInputRef}
                 type="file"
-                accept="image/*"
+                accept={IMAGE_PICKER_ACCEPT}
+                aria-label="上傳圖片"
                 multiple
                 className="cms-file-input"
                 onChange={handleImageInputChange}

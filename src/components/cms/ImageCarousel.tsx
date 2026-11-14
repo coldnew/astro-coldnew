@@ -6,6 +6,7 @@ import {
 } from '@yoopta/editor';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { imageCarouselVariant } from '../../lib/image-carousel';
+import { IMAGE_PICKER_ACCEPT } from '../../lib/image-files';
 import { ImageBlock } from './ImageBlock';
 import { imageProps } from './image-model';
 import { ImageUploadContext } from './page-context';
@@ -23,6 +24,7 @@ function ImageCarouselBlock({
   const trackRef = useRef<HTMLDivElement>(null);
   const thumbsRef = useRef<HTMLDivElement>(null);
   const [adding, setAdding] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const variant = imageCarouselVariant(element.props?.variant) ?? 'basic';
 
   // Mirror the preview's coverflow look inside the editor.
@@ -114,6 +116,7 @@ function ImageCarouselBlock({
   const handleFiles = async (files: FileList | null) => {
     if (!files?.length || !upload || editor.readOnly) return;
     setAdding(true);
+    setUploadError('');
     try {
       for (const file of Array.from(files)) {
         const image = await upload(file);
@@ -133,8 +136,10 @@ function ImageCarouselBlock({
           },
         });
       }
-    } catch (_err) {
-      // swallow; editor status handled elsewhere
+    } catch (error) {
+      setUploadError(
+        error instanceof Error ? error.message : '圖片上傳失敗，請重試。'
+      );
     } finally {
       setAdding(false);
       if (fileInput.current) fileInput.current.value = '';
@@ -180,7 +185,8 @@ function ImageCarouselBlock({
             <input
               ref={fileInput}
               type="file"
-              accept="image/*"
+              aria-label="輪播新增圖片"
+              accept={IMAGE_PICKER_ACCEPT}
               multiple
               hidden
               onChange={(event) => handleFiles(event.target.files)}
@@ -188,6 +194,11 @@ function ImageCarouselBlock({
           </>
         )}
       </div>
+      {uploadError && (
+        <p className="cms-error" role="alert" contentEditable={false}>
+          {uploadError}
+        </p>
+      )}
       <div ref={trackRef} className="cms-image-carousel-track">
         {children}
       </div>

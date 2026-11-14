@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { articleSummaryDetails } from '../src/lib/article-content.ts';
+import { imageFileMime, isHeifImage } from '../src/lib/image-files.ts';
 import { localDay } from '../src/lib/local-day.mjs';
 import { summaryFreshness } from '../src/lib/page-notes.mjs';
 import { workspaceFeatures } from '../src/lib/workspace-features.ts';
@@ -34,6 +35,7 @@ import { createDatabases } from './databases.mjs';
 import { createFinanceApi } from './finance-api.mjs';
 import { createGitNoteRestore } from './git-note-restore.mjs';
 import { createGitHubService } from './github-service.mjs';
+import { heifToJpeg } from './heif-image.mjs';
 import { createInbox } from './inbox.mjs';
 import { createLeetCodeImporter } from './leetcode-importer.mjs';
 import { runCodeAgainstCases } from './leetcode-runner.mjs';
@@ -113,7 +115,10 @@ export function createWorkspaceApi({
     ['image/avif', '.avif'],
     ['image/svg+xml', '.svg'],
   ]);
-  const SUPPORTED_IMAGE_EXTENSIONS = new Set(SUPPORTED_IMAGE_TYPES.values());
+  const SUPPORTED_IMAGE_EXTENSIONS = new Set([
+    ...SUPPORTED_IMAGE_TYPES.values(),
+    '.jpeg',
+  ]);
   const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
   // Attachments are versioned with the notes; keep the repository small.
   const MAX_FILE_BYTES = 50 * 1024 * 1024;
@@ -643,31 +648,47 @@ export function createWorkspaceApi({
         ...payload,
         postPath: (await store.read(payload.postPath)).path,
       };
-    const mimeType =
-      typeof payload.mimeType === 'string' ? payload.mimeType : '';
-    const fileExt = path.extname(String(payload.fileName ?? '')).toLowerCase();
-    const fallbackExt =
-      SUPPORTED_IMAGE_TYPES.get(mimeType) ||
-      (SUPPORTED_IMAGE_EXTENSIONS.has(fileExt) ? fileExt : '');
-    if (!fallbackExt) {
+    let fileNameInput = String(payload.fileName ?? '');
+    const file = {
+      name: fileNameInput,
+      type: typeof payload.mimeType === 'string' ? payload.mimeType : '',
+    };
+    let mimeType = imageFileMime(file);
+    const heif = isHeifImage(file);
+    if (!heif && !SUPPORTED_IMAGE_TYPES.has(mimeType)) {
       throw new Error('Only image uploads are supported');
     }
 
     const base64 = typeof payload.data === 'string' ? payload.data : '';
-    const buffer = Buffer.from(base64, 'base64');
+    let buffer = Buffer.from(base64, 'base64');
     if (buffer.byteLength === 0) {
       throw new Error('Missing upload data');
     }
     if (buffer.byteLength > MAX_UPLOAD_BYTES) {
       throw new Error('Image is larger than 12MB');
     }
+    if (heif) {
+      buffer = await heifToJpeg(buffer);
+      if (buffer.byteLength > MAX_UPLOAD_BYTES)
+        throw new ContentError(
+          'HEIC／HEIF 轉換後超過 12 MB，請縮小照片後再試。',
+          413
+        );
+      fileNameInput = `${path.parse(fileNameInput).name || 'image'}.jpg`;
+      mimeType = 'image/jpeg';
+    }
+    const fallbackExt = SUPPORTED_IMAGE_TYPES.get(mimeType);
+    if (
+      !SUPPORTED_IMAGE_EXTENSIONS.has(path.extname(fileNameInput).toLowerCase())
+    )
+      fileNameInput = `${path.parse(fileNameInput).name || 'image'}${fallbackExt}`;
 
     const { assetDir, markdownPrefix } = getAssetLocation(payload);
     if (!assetDir.startsWith(`${BLOG_DIR}${path.sep}`)) {
       throw new Error('Upload path escapes blog content directory');
     }
 
-    const cleanName = sanitizeAssetFileName(payload.fileName, fallbackExt);
+    const cleanName = sanitizeAssetFileName(fileNameInput, fallbackExt);
     const fileName = await writeAttachment(
       BLOG_DIR,
       assetDir,

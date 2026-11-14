@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { useContext, useEffect, useRef, useState } from 'react';
+import { IMAGE_PICKER_ACCEPT } from '../../lib/image-files';
 import { deleteEditorImage } from './editor-deletion';
 import {
   ImageBlockFilesContext,
@@ -361,7 +362,7 @@ export function ImageBlock({
             ref={fileInput}
             className="cms-file-input"
             type="file"
-            accept="image/*"
+            accept={IMAGE_PICKER_ACCEPT}
             aria-label="替換圖片檔案"
             multiple={many}
             onChange={(event) => {

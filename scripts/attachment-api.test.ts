@@ -10,6 +10,7 @@ import {
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import sharp from 'sharp';
 import { afterEach, expect, test } from 'vitest';
 import { createWorkspaceApi } from './workspace-api.mjs';
 
@@ -97,6 +98,101 @@ test('simultaneous image and file uploads return distinct complete assets and pr
       name.startsWith('.')
     )
   ).toBe(false);
+});
+
+test('image uploads infer missing MIME and normalize a converted photo filename', async () => {
+  const { origin, pages } = await setup();
+  const source =
+    '---\ntitle: Keep\ncustom: untouched\n---\n\n<Unknown keep={value} />\n';
+  await writeFile(path.join(pages, 'note.mdx'), source);
+  const png = await sharp({
+    create: { width: 4, height: 3, channels: 3, background: '#fc7645' },
+  })
+    .png()
+    .toBuffer();
+  const jpg = await sharp(png).jpeg().toBuffer();
+  for (const [fileName, mimeType, bytes, contentType, extension] of [
+    ['photo.PNG', '', png, 'image/png', '.png'],
+    ['photo.JPEG', 'application/octet-stream', jpg, 'image/jpeg', '.jpeg'],
+    ['converted.HEIC', 'image/jpeg', jpg, 'image/jpeg', '.jpg'],
+  ] as const) {
+    const response = await fetch(`${origin}/api/workspace/upload`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        postPath: 'note.mdx',
+        fileName,
+        mimeType,
+        data: bytes.toString('base64'),
+      }),
+    });
+    expect(response.status).toBe(200);
+    const { image } = await response.json();
+    expect(image.fileName.endsWith(extension)).toBe(true);
+    const served = await fetch(
+      `${origin}/api/workspace/assets?path=${encodeURIComponent(image.path)}`
+    );
+    expect(served.headers.get('content-type')).toBe(contentType);
+    expect(Buffer.from(await served.arrayBuffer())).toEqual(bytes);
+  }
+  expect(await readFile(path.join(pages, 'note.mdx'), 'utf8')).toBe(source);
+});
+
+test('real HEIC becomes a displayable JPEG, or a clear unsupported-decoder error', async () => {
+  const { origin, pages } = await setup();
+  await writeFile(path.join(pages, 'note.mdx'), 'Original note.');
+  const heic = await readFile(
+    new URL('./fixtures/image.heic', import.meta.url)
+  );
+  const response = await fetch(`${origin}/api/workspace/upload`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      postPath: 'note.mdx',
+      fileName: 'iPad.HEIC',
+      mimeType: '',
+      data: heic.toString('base64'),
+    }),
+  });
+  const result = await response.json();
+  if (process.platform !== 'darwin' && response.status === 415) {
+    expect(result.error).toContain('HEIC');
+    expect((await readdir(pages)).includes('note')).toBe(false);
+  } else {
+    expect(response.status).toBe(200);
+    expect(result.image.fileName).toMatch(/\.jpg$/);
+    const bytes = await readFile(path.join(pages, result.image.path));
+    expect(await sharp(bytes).metadata()).toMatchObject({
+      format: 'jpeg',
+      width: 4,
+      height: 3,
+    });
+    expect(bytes.equals(heic)).toBe(false);
+  }
+  expect(await readFile(path.join(pages, 'note.mdx'), 'utf8')).toBe(
+    'Original note.'
+  );
+});
+
+test('a broken HEIC fails without writing an asset or changing the page', async () => {
+  const { origin, pages } = await setup();
+  await writeFile(path.join(pages, 'note.mdx'), 'Keep original.');
+  const response = await fetch(`${origin}/api/workspace/upload`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      postPath: 'note.mdx',
+      fileName: 'broken.heic',
+      mimeType: 'image/heic',
+      data: Buffer.from('not an image').toString('base64'),
+    }),
+  });
+  expect(response.status).toBe(415);
+  expect((await response.json()).error).toContain('HEIC');
+  expect((await readdir(pages)).includes('note')).toBe(false);
+  expect(await readFile(path.join(pages, 'note.mdx'), 'utf8')).toBe(
+    'Keep original.'
+  );
 });
 
 test('hidden interrupted staging bytes cannot be downloaded as completed attachments', async () => {
