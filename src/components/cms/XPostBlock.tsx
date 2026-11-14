@@ -8,7 +8,7 @@ import { ImageDown, Languages, Link2, MessageSquare } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { XPostCard } from '../XPostCard';
 import { XPostGrid } from '../XPostGrid';
-import type { XPostLayout } from '../x-post-layout';
+import { type XPostLayout, xPostWidth } from '../x-post-layout';
 import { CardOptions } from './CardOptions';
 import { linkParagraph, replaceBlock } from './link-model';
 import { xPostMediaUrls } from './page-context';
@@ -130,9 +130,15 @@ function EditableCard({
               label="貼文卡片排版"
               dialogLabel="貼文卡片排版設定"
               align={post.align}
-              width={post.width}
+              width={xPostWidth(
+                post.width,
+                Boolean(post.photos?.length && post.video)
+              )}
               onChange={update}
             >
+              {Boolean(post.photos?.length && post.video) && (
+                <small>圖片與影片在寬版並排；精簡或窄螢幕改為上下排列。</small>
+              )}
               <button
                 type="button"
                 disabled={media.busy}

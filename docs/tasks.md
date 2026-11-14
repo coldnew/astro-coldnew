@@ -2116,6 +2116,10 @@ AIW04 完成（2026-11-11）：AI 寫入某頁時，presence 以伺服器專用�
 
 - [x] 修正 Yoopta 程式碼區塊在中途 Backspace 後游標跳到末尾，以及 iPad 點擊位置與高亮文字不對齊。每次原生輸入保存 selectionStart／selectionEnd／方向，MDX 回寫後還原；尚未回寫時繼續追蹤新選取，組字期間不強制還原或攔截 Tab。量測高度時保留橫／直捲動並同步高亮層；觸控時高亮與 textarea 同為 16px。新增 `scripts/verify-notes-code-caret.mjs`，以隔離工作區在 Chromium／Firefox／WebKit 與 WebKit iPad 直向／橫向驗證 80 行長碼的 Backspace、方向鍵、滑鼠／觸控點擊、反向選取刪除、捲動同步、換行、Tab／Shift+Tab 及儲存重載；既有 CMS 27 個 RWD 情境、70 個高亮／MDX tests、notes build、修改檔 Biome 通過。Astro check 仍受既有未追蹤 `_xrt.test.ts` 的兩個型別錯誤阻擋，未改動該檔；iPad 為 WebKit 模擬，未宣稱實機輸入法驗收。
 
+## Twitter 圖片與影片並排（2026-11-14）
+
+- [x] 依「食物未命名筆記」的食譜圖＋直式影片案例調整共用 XPostCard：同時含圖片與影片且未指定寬度時，自動填滿內容欄；媒體容器 ≥520px 時左圖片群組、右影片並排，窄容器／手機／精簡寬度回到上下排列。沿用既有 compact／wide／full 選項，明確指定寬度優先；單純文字、單圖或單影片維持原預設。保留圖片完整比例與影片原生控制，排版面板顯示實際預設寬度與說明，不改寫既有 MDX。另修正私人預覽 /blog/_twitter/ 圖片、影片與 poster 改寫至工作區附件 API。40 個卡片／model／grid／service tests、notes build、Biome 與 Astro check（0 errors／0 warnings）通過；瀏覽器已檢視實際文章寬版與 390px 無溢出。隔離 x-layout 測試涵蓋寬版並排、精簡／手機上下、選項、儲存重載、原始正文保留及無 JavaScript 私人預覽圖片解碼。不修改真人文章內容、不發布或部署。
+
 ## Astro 型別檢查修正（2026-11-14）
 
 - [x] 修正 `_xrt.test.ts` 呼叫 `writeXPostCard` 多傳參數及未處理 `readXPostCard` 可能為 undefined 的錯誤。將依賴本機服務、只寫 `/tmp` 且吞掉例外的偵錯測試改為固定 snapshot：實際解析輸出的 MDX、斷言貼文內容往返，並確認 `loadMdx` 產生可編輯的 XPostCard 區塊。Astro check：0 errors、0 warnings、18 hints；該測試與 x-post-model 共 5 tests、修改檔 Biome 通過。未變更既有未提交的 x-post-model 實作。

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
+import sharp from 'sharp';
 
 const root = await mkdtemp(path.join(os.tmpdir(), 'notes-x-layout-'));
 const source =
@@ -13,6 +14,20 @@ const source =
 let server, browser;
 try {
   await mkdir(path.join(root, 'pages'));
+  const assets = path.join(root, 'pages/_twitter');
+  await mkdir(assets, { recursive: true });
+  await writeFile(
+    path.join(assets, `${'a'.repeat(64)}.webp`),
+    await sharp({
+      create: { width: 600, height: 900, channels: 3, background: '#c78751' },
+    })
+      .webp()
+      .toBuffer()
+  );
+  await writeFile(
+    path.join(assets, `${'b'.repeat(64)}.mp4`),
+    await readFile('scripts/fixtures/x-video.mp4')
+  );
   const finder = createServer();
   await new Promise((r) => finder.listen(0, '127.0.0.1', r));
   const port = finder.address().port;
@@ -170,9 +185,98 @@ try {
       await card.locator('.x-post-card-body a').getAttribute('href'),
       'https://example.com/article'
     );
+    // A recipe photo and portrait clip should share a row, as in the food note.
+    const mixedSource = `<XPostCard align="center" photos="/blog/_twitter/${'a'.repeat(64)}.webp" video="/blog/_twitter/${'b'.repeat(64)}.mp4" videoAspect="360/449" author="Recipe" handle="@recipe" timestamp="2026-11-14" sourceUrl="https://x.com/recipe/status/12345" fetchedAt="2026-11-14T00:00:00Z">\n\nRecipe **instructions** and [source](https://example.com).\n\n</XPostCard>\n`;
+    const mixed = (
+      await api('page', {
+        path: `mixed-${engine.name()}.mdx`,
+        frontmatter: { title: 'Mixed recipe media', workspaceId: 'personal' },
+        markdown: mixedSource,
+      })
+    ).post;
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(
+      `${origin}/app?workspace=personal&path=${encodeURIComponent(mixed.path)}`
+    );
+    await card.locator('.x-post-card-video').waitFor();
+    const mediaGeometry = async (target, beside) => {
+      await target.locator('.x-post-card-photos img').waitFor();
+      await target.locator('.x-post-card-photos img').scrollIntoViewIfNeeded();
+      // Poll from Node: Firefox with page scripts disabled does not reliably
+      // settle image.decode() promises evaluated in the page.
+      for (let attempt = 0; ; attempt++) {
+        if (
+          await target
+            .locator('.x-post-card-photos img')
+            .evaluate((image) => image.complete && image.naturalWidth > 0)
+        )
+          break;
+        assert(attempt < 50, 'Photo failed to load');
+        await delay(100);
+      }
+      await delay(120);
+      const boxes = await target.evaluate((el) => {
+        const image = el
+          .querySelector('.x-post-card-photos')
+          .getBoundingClientRect();
+        const video = el.querySelector('video').getBoundingClientRect();
+        return { image: image.toJSON(), video: video.toJSON() };
+      });
+      if (beside) {
+        assert(
+          boxes.video.left >= boxes.image.right + 8,
+          JSON.stringify(boxes)
+        );
+        assert(
+          Math.abs(boxes.video.top - boxes.image.top) < 2,
+          JSON.stringify(boxes)
+        );
+      } else
+        assert(
+          boxes.video.top >= boxes.image.bottom + 4,
+          JSON.stringify(boxes)
+        );
+    };
+    await mediaGeometry(card, true);
+    assert.equal(await card.getAttribute('data-width'), 'full');
+    assert.equal((await api(`page?id=${mixed.id}`)).post.markdown, mixedSource);
+    await open();
+    assert.equal(
+      await menu.getByLabel('卡片寬度', { exact: true }).inputValue(),
+      'full'
+    );
+    await menu.getByLabel('卡片寬度', { exact: true }).selectOption('compact');
+    await mediaGeometry(card, false);
+    await menu.getByLabel('卡片寬度', { exact: true }).selectOption('full');
+    await page.keyboard.press('Escape');
+    await mediaGeometry(card, true);
+    await delay(1200);
+    const mixedSaved = (await api(`page?id=${mixed.id}`)).post;
+    assert.equal(mixedSaved.markdown.replace(' width="full"', ''), mixedSource);
+    await page.reload();
+    await card.waitFor();
+    await mediaGeometry(card, true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mediaGeometry(card, false);
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth
+      )
+    );
+    const preview = await browser.newPage({
+      viewport: { width: 1440, height: 1000 },
+      javaScriptEnabled: false,
+    });
+    await preview.goto(
+      `${origin}/preview?page=${encodeURIComponent(mixed.id)}`
+    );
+    await mediaGeometry(preview.locator('.x-post-card'), true);
+    await preview.setViewportSize({ width: 390, height: 844 });
+    await mediaGeometry(preview.locator('.x-post-card'), false);
+    await preview.close();
     assert.deepEqual(errors, []);
     console.log(
-      `${engine.name()}: per-card alignment, all width presets, exact source preservation, undo/redo, reload and mobile popover passed.`
+      `${engine.name()}: per-card alignment, width presets, exact source, undo/redo, mixed photo/video row, compact/mobile stack, reload and no-JS preview passed.`
     );
     await browser.close();
     browser = null;

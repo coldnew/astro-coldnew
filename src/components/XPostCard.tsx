@@ -11,7 +11,7 @@ import {
   ExternalCardFooter,
   ExternalCardHeader,
 } from './ExternalCard';
-import type { XPostLayout } from './x-post-layout';
+import { type XPostLayout, xPostWidth } from './x-post-layout';
 import { postLinks, type XPostLink } from './x-post-links';
 import { postLocalImage, postPhotos, postVideo } from './x-post-media';
 
@@ -220,36 +220,41 @@ function PostMedia({
 }) {
   if (!photos.length && !video) return null;
   return (
-    <div className="x-post-card-media">
-      {photos.length > 0 && (
-        <div className="x-post-card-photos" data-count={photos.length}>
-          {photos.map((src, index) => (
-            <a key={src} href={src} target="_blank" rel="noopener noreferrer">
-              <img
-                src={src}
-                alt={`${author} 的貼文圖片 ${index + 1}`}
-                loading="lazy"
-                decoding="async"
-              />
-            </a>
-          ))}
-        </div>
-      )}
-      {video && (
-        <video
-          className="x-post-card-video"
-          src={video}
-          poster={poster}
-          controls={!animated}
-          autoPlay={animated}
-          loop={animated}
-          muted={animated}
-          playsInline
-          preload="metadata"
-          aria-label={animated ? `${author} 的動畫` : `${author} 的貼文影片`}
-          style={aspect ? { aspectRatio: aspect } : undefined}
-        />
-      )}
+    <div
+      className="x-post-card-media"
+      data-mixed={photos.length > 0 && video ? 'true' : undefined}
+    >
+      <div className="x-post-card-media-grid">
+        {photos.length > 0 && (
+          <div className="x-post-card-photos" data-count={photos.length}>
+            {photos.map((src, index) => (
+              <a key={src} href={src} target="_blank" rel="noopener noreferrer">
+                <img
+                  src={src}
+                  alt={`${author} 的貼文圖片 ${index + 1}`}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </a>
+            ))}
+          </div>
+        )}
+        {video && (
+          <video
+            className="x-post-card-video"
+            src={video}
+            poster={poster}
+            controls={!animated}
+            autoPlay={animated}
+            loop={animated}
+            muted={animated}
+            playsInline
+            preload="metadata"
+            aria-label={animated ? `${author} 的動畫` : `${author} 的貼文影片`}
+            style={aspect ? { aspectRatio: aspect } : undefined}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -266,7 +271,7 @@ export function XPostCard({
   translation,
   children,
   align = 'left',
-  width = 'compact',
+  width,
   controls,
   photos,
   video,
@@ -293,6 +298,8 @@ export function XPostCard({
   translation?: string;
   children?: ReactNode;
 }) {
+  const images = postPhotos(photos);
+  const movie = postVideo(video);
   const href = /^https:\/\/(?:x|twitter)\.com\/[A-Za-z0-9_/]+/.test(sourceUrl)
     ? sourceUrl
     : undefined;
@@ -314,7 +321,7 @@ export function XPostCard({
     <ExternalCard
       className="x-post-card"
       align={align}
-      width={width}
+      width={xPostWidth(width, images.length > 0 && Boolean(movie))}
       aria-label={`X 貼文：${author}`}
     >
       <ExternalCardHeader
@@ -355,8 +362,8 @@ export function XPostCard({
       </ExternalCardBody>
       <PostMedia
         author={author}
-        photos={postPhotos(photos)}
-        video={postVideo(video)}
+        photos={images}
+        video={movie}
         poster={postLocalImage(poster)}
         aspect={
           videoAspect && /^\d{1,4}\/\d{1,4}$/.test(videoAspect)

@@ -73,3 +73,29 @@ test('translation links follow the original order and skip missing labels', () =
     ])
   ).toEqual([{ start: 6, end: 7, url: 'https://a.example/' }]);
 });
+
+test('mixed photo/video cards use available width unless the author chose a width', () => {
+  const media = {
+    photos: [`/blog/_twitter/${'a'.repeat(64)}.webp`],
+    video: `/blog/_twitter/${'b'.repeat(64)}.mp4`,
+    videoAspect: '360/449',
+  };
+  const auto = renderToStaticMarkup(
+    <XPostCard {...base} {...media} text="食譜" />
+  );
+  expect(auto).toContain('data-width="full"');
+  expect(auto).toContain('data-mixed="true"');
+  expect(auto).toContain('controls=""');
+  expect(auto.indexOf('x-post-card-photos')).toBeLessThan(
+    auto.indexOf('x-post-card-video')
+  );
+  const compact = renderToStaticMarkup(
+    <XPostCard {...base} {...media} width="compact" />
+  );
+  expect(compact).toContain('data-width="compact"');
+  const photo = renderToStaticMarkup(
+    <XPostCard {...base} photos={media.photos} />
+  );
+  expect(photo).toContain('data-width="compact"');
+  expect(photo).not.toContain('data-mixed="true"');
+});
