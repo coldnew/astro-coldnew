@@ -1,19 +1,10 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  realpath,
-  rm,
-  writeFile,
-} from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
-import { createServer } from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
+import { createNotesHarness } from './lib/notes-harness.mjs';
 
 /**
  * AI direct editing in real browsers: a scripted model reads a note and
@@ -69,58 +60,11 @@ const model = createHttpServer((req, res) => {
 });
 await new Promise((r) => model.listen(0, '127.0.0.1', r));
 
-const root = await realpath(
-  await mkdtemp(path.join(os.tmpdir(), 'notes-ai-edit-'))
-);
-let server;
-const browsers = [];
+let harness;
 try {
-  const pages = path.join(root, 'pages');
-  await mkdir(pages);
-  await writeFile(
-    path.join(pages, '.layout.json'),
-    JSON.stringify({ version: 1, layout: 'workspace-title' })
-  );
-  const finder = createServer();
-  await new Promise((r) => finder.listen(0, '127.0.0.1', r));
-  const port = finder.address().port;
-  await new Promise((r) => finder.close(r));
-  const origin = `http://127.0.0.1:${port}`;
-  server = spawn(
-    'rtk',
-    ['proxy', process.execPath, '--import', 'tsx', 'scripts/notes-server.ts'],
-    {
-      env: {
-        ...process.env,
-        WORKSPACE_DIR: root,
-        PUBLICATION_DIR: path.join(root, 'publications'),
-        NOTES_HOST: '127.0.0.1',
-        NOTES_PORT: String(port),
-        NOTES_FINANCE_AUTOSYNC: '0',
-      },
-      stdio: 'pipe',
-      detached: true,
-    }
-  );
-  let logs = '';
-  server.stderr.on('data', (c) => (logs += c));
-  for (let i = 0; ; i++) {
-    try {
-      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
-    } catch {}
-    if (i > 160 || server.exitCode !== null) throw Error(logs);
-    await delay(100);
-  }
-  const api = async (route, body) => {
-    const response = await fetch(`${origin}/api/workspace/${route}`, {
-      method: body ? 'POST' : 'GET',
-      headers: { 'Content-Type': 'application/json' },
-      body: body && JSON.stringify(body),
-    });
-    const data = await response.json();
-    assert(response.ok, JSON.stringify(data));
-    return data;
-  };
+  harness = await createNotesHarness({ prefix: 'notes-ai-edit-' });
+  const { pages, origin } = harness;
+  const api = (route, body) => harness.api(route, body);
   const settings = await api('settings');
   await api('settings', {
     ...settings,
@@ -141,8 +85,7 @@ try {
         markdown: '第一段原文。\n\n第二段。\n',
       })
     ).post;
-    const browser = await engine.launch();
-    browsers.push(browser);
+    const browser = await harness.launch(engine);
     const context = await browser.newContext({
       viewport: { width: 1280, height: 900 },
     });
@@ -334,12 +277,6 @@ try {
     'AI direct edit passed in Chromium and Firefox: open editor reloads in place and shows 「AI 正在修改此頁」 during the answer, change card, undo restores, disjoint unsaved edits automatically merge and save, overlapping edits preserve both sides, 390px.'
   );
 } finally {
-  await Promise.all(browsers.map((browser) => browser.close()));
-  model.close();
-  if (server && server.exitCode === null && server.signalCode === null) {
-    const exited = new Promise((resolve) => server.once('exit', resolve));
-    process.kill(-server.pid, 'SIGTERM');
-    await exited;
-  }
-  await rm(root, { recursive: true, force: true });
+  await harness?.close();
+  await new Promise((resolve) => model.close(resolve));
 }

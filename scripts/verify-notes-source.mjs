@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
-import { createServer } from 'node:net';
-import os from 'node:os';
-import path from 'node:path';
+import { mkdir } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
 
-const root = await mkdtemp(path.join(os.tmpdir(), 'notes-source-'));
-let server, browser;
+import { createNotesHarness } from './lib/notes-harness.mjs';
+
+const harness = await createNotesHarness({
+  prefix: 'notes-source-',
+  layout: 'legacy',
+});
+const { origin } = harness;
+let browser;
 const source = `import React from 'react';
 
 export const data = { title: 'MDX syntax', count: 2 };
@@ -31,46 +33,7 @@ const item = <Item value={{ nested: true }} />;
 `;
 
 try {
-  await mkdir(path.join(root, 'pages'), { recursive: true });
-  const finder = createServer();
-  await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
-  const port = finder.address().port;
-  await new Promise((resolve) => finder.close(resolve));
-  const origin = `http://127.0.0.1:${port}`;
-  server = spawn(
-    process.execPath,
-    ['--import', 'tsx', 'scripts/notes-server.ts'],
-    {
-      env: {
-        ...process.env,
-        WORKSPACE_DIR: root,
-        PUBLICATION_DIR: path.join(root, 'publications'),
-        NOTES_PORT: String(port),
-        NOTES_HOST: '127.0.0.1',
-      },
-      stdio: 'pipe',
-    }
-  );
-  let logs = '';
-  server.stderr.on('data', (chunk) => {
-    logs += chunk;
-  });
-  for (let i = 0; ; i++) {
-    try {
-      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
-    } catch {}
-    if (i > 160) throw new Error(logs);
-    await delay(100);
-  }
-  const api = async (route, body) => {
-    const response = await fetch(`${origin}/api/workspace/${route}`, {
-      method: body ? 'POST' : 'GET',
-      headers: { 'Content-Type': 'application/json' },
-      body: body && JSON.stringify(body),
-    });
-    assert(response.ok, await response.clone().text());
-    return response.json();
-  };
+  const api = (route, body) => harness.api(route, body);
   const initial = (
     await api('page', {
       path: 'source.mdx',
@@ -79,14 +42,8 @@ try {
     })
   ).post;
   const read = async () => (await api('page?path=source.mdx')).post;
-  const saved = async (predicate) => {
-    for (let i = 0; ; i++) {
-      const note = await read();
-      if (predicate(note.markdown)) return note;
-      if (i > 120) throw new Error(`Save not observed: ${note.markdown}`);
-      await delay(100);
-    }
-  };
+  const saved = (predicate) =>
+    harness.saved(initial.id, (post) => predicate(post.markdown));
   const crlfSource = 'First.\r\n\r\n## CRLF\r\n\r\nText.\r\n';
   const crlfInitial = (
     await api('page', {
@@ -95,10 +52,9 @@ try {
       markdown: crlfSource,
     })
   ).post;
-  browser = await (process.env.SOURCE_BROWSER === 'firefox'
-    ? firefox
-    : chromium
-  ).launch();
+  browser = await harness.launch(
+    process.env.SOURCE_BROWSER === 'firefox' ? firefox : chromium
+  );
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1100 },
   });
@@ -236,7 +192,5 @@ try {
   }
   throw error;
 } finally {
-  await browser?.close();
-  server?.kill('SIGTERM');
-  await rm(root, { recursive: true, force: true });
+  await harness.close();
 }

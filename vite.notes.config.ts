@@ -1,11 +1,30 @@
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
+import { acquireNotesAssetLease } from './scripts/lib/notes-assets.mjs';
+
+let releaseAssets: (() => Promise<void>) | undefined;
 
 export default defineConfig({
   // Home-screen app files (manifest, icons) are copied to the build root.
   publicDir: 'notes/public',
   esbuild: { jsx: 'automatic' },
-  plugins: [tailwindcss()],
+  plugins: [
+    tailwindcss(),
+    {
+      name: 'notes-asset-gate',
+      apply: 'build',
+      async buildStart() {
+        releaseAssets = await acquireNotesAssetLease();
+      },
+      async buildEnd(error) {
+        if (error) await releaseAssets?.();
+      },
+      async closeBundle() {
+        await releaseAssets?.();
+        releaseAssets = undefined;
+      },
+    },
+  ],
   build: {
     outDir: 'dist-notes',
     emptyOutDir: true,

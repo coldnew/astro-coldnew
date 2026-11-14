@@ -11,7 +11,7 @@ import { renderWorkspacePreview } from './workspace-preview';
 
 const transport = await loadNotesTransport();
 const allowList = parseAllowList(process.env.NOTES_ALLOW_FROM);
-const root = path.resolve('dist-notes');
+const root = path.resolve(process.env.NOTES_ASSET_DIR ?? 'dist-notes');
 await mkdir(pagesDir(), { recursive: true });
 const manifest = JSON.parse(
   await readFile(path.join(root, '.vite/manifest.json'), 'utf8')
