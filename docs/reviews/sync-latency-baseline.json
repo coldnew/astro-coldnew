@@ -1,0 +1,4231 @@
+{
+  "version": 1,
+  "date": "2026-11-14T23:29:10.640Z",
+  "node": "v24.22.3",
+  "assetManifestHash": "965c56eead9e1748a65e40a81c5a5172b1f6a1daf6904b995839ba35d48f8a5f",
+  "clocks": "Each browser interval uses its own performance.now. Cross-client interval uses notices received by one Node controller; includes bridge delay.",
+  "limitations": [
+    "Loopback plus CDP network emulation, not a physical LAN measurement.",
+    "Frame opportunity is two rAF callbacks, not proof of hardware paint.",
+    "Hidden case overrides document visibility for app lifecycle only; native background scheduler is not emulated.",
+    "iPad uses Playwright WebKit device emulation; no physical iPad/IME claim.",
+    "Payload bytes exclude HTTP/TLS framing, presence, heartbeat and initial assets.",
+    "Server phases can overlap (e.g. checkpoint can wait for source lock); do not add them as independent costs.",
+    "p95 is a nearest-rank estimate; use more samples before setting budgets."
+  ],
+  "cases": [
+    {
+      "id": "small-two-clients",
+      "paragraphs": 10,
+      "sourceBytes": 1591,
+      "connections": 2,
+      "clients": [
+        {
+          "engine": "chromium",
+          "version": "147.0.7727.15"
+        },
+        {
+          "engine": "firefox",
+          "version": "148.0.2"
+        }
+      ],
+      "network": {
+        "model": "loopback"
+      },
+      "lifecycle": {
+        "model": "native automation visibility"
+      },
+      "summary": {
+        "samples": 10,
+        "writer": {
+          "nativeInputToEditorChangeMs": {
+            "count": 10,
+            "median": 6.8,
+            "p95": 11.3
+          },
+          "inputToRequestMs": {
+            "count": 10,
+            "median": 936.2,
+            "p95": 944.1
+          },
+          "scheduledToRequestMs": {
+            "count": 10,
+            "median": 916.6,
+            "p95": 918.5
+          },
+          "requestToResponseMs": {
+            "count": 10,
+            "median": 57.4,
+            "p95": 61
+          },
+          "inputToConfirmedMs": {
+            "count": 10,
+            "median": 993.9,
+            "p95": 1000.1
+          }
+        },
+        "readers": {
+          "sseToApplyMs": {
+            "count": 10,
+            "median": 3,
+            "p95": 16
+          },
+          "sseToDomMs": {
+            "count": 10,
+            "median": 21,
+            "p95": 53
+          },
+          "sseToFrameOpportunityMs": {
+            "count": 10,
+            "median": 34,
+            "p95": 63
+          },
+          "controllerInputToDomMs": {
+            "count": 10,
+            "median": 1176.046,
+            "p95": 1202.16
+          },
+          "applyMs": {
+            "count": 10,
+            "median": 2,
+            "p95": 12
+          }
+        },
+        "server": {
+          "save": {
+            "count": 10,
+            "median": 54.57,
+            "p95": 57.934
+          },
+          "queue": {
+            "count": 10,
+            "median": 2.137,
+            "p95": 2.767
+          },
+          "validation": {
+            "count": 10,
+            "median": 1.74,
+            "p95": 2.074
+          },
+          "checkpoint": {
+            "count": 10,
+            "median": 0.476,
+            "p95": 1.107
+          },
+          "write": {
+            "count": 10,
+            "median": 0.752,
+            "p95": 0.96
+          },
+          "receipt": {
+            "count": 10,
+            "median": 41.551,
+            "p95": 44.344
+          },
+          "serialization": {
+            "count": 10,
+            "median": 0.101,
+            "p95": 0.119
+          }
+        },
+        "bytes": {
+          "saveRequest": {
+            "count": 10,
+            "median": 431,
+            "p95": 434
+          },
+          "saveResponse": {
+            "count": 10,
+            "median": 2306,
+            "p95": 2383
+          },
+          "readResponses": {
+            "count": 10,
+            "median": 1504,
+            "p95": 1504
+          }
+        },
+        "sseJsonBytes": {
+          "count": 10,
+          "median": 870,
+          "p95": 873
+        },
+        "fallbacks": {
+          "affectedReaders": 0,
+          "totalReaders": 10,
+          "reasons": {}
+        },
+        "merges": 0,
+        "conflicts": 0
+      },
+      "samples": [
+        {
+          "requestId": "1769c799-36f9-45bc-83af-faff14528a94",
+          "revision": "afb569828ac73957ec5917e8bae7bd6fd98d8ffec14da79aec819d7a07fbf231",
+          "server": {
+            "save": 52.583,
+            "queue": 1.233,
+            "validation": 1.431,
+            "checkpoint": 1.107,
+            "write": 0.613,
+            "receipt": 41.381,
+            "serialization": 0.092
+          },
+          "bytes": {
+            "saveRequest": 431,
+            "saveResponse": 2211,
+            "readResponses": 1504
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 11.3,
+            "inputToRequestMs": 944.1,
+            "scheduledToRequestMs": 916.7,
+            "requestToResponseMs": 55.7,
+            "inputToConfirmedMs": 1000
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 2,
+              "sseToDomMs": 14,
+              "sseToFrameOpportunityMs": 25,
+              "controllerInputToDomMs": 1176.932,
+              "applyKind": "incremental",
+              "applyMs": 1,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 870
+            }
+          ]
+        },
+        {
+          "requestId": "d73f9c97-8b6e-4dac-95bf-c4689902c815",
+          "revision": "38822e76621708146358168d56f1a32e7e8f2a65a7b1d55ad491eb8349b702bb",
+          "server": {
+            "save": 54.884,
+            "queue": 2.08,
+            "validation": 1.616,
+            "checkpoint": 0.879,
+            "write": 0.726,
+            "receipt": 41.8,
+            "serialization": 0.114
+          },
+          "bytes": {
+            "saveRequest": 431,
+            "saveResponse": 2230,
+            "readResponses": 1504
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 6.6,
+            "inputToRequestMs": 935.1,
+            "scheduledToRequestMs": 918.2,
+            "requestToResponseMs": 57.5,
+            "inputToConfirmedMs": 992.7
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 3,
+              "sseToDomMs": 22,
+              "sseToFrameOpportunityMs": 37,
+              "controllerInputToDomMs": 1176.046,
+              "applyKind": "incremental",
+              "applyMs": 2,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 870
+            }
+          ]
+        },
+        {
+          "requestId": "c952aaea-4809-40a4-9ed1-18e414f085c2",
+          "revision": "706196a11d96621c7b782449f86a9828e4b1e09690275fce057d85dccb0ba87a",
+          "server": {
+            "save": 57.405,
+            "queue": 2.262,
+            "validation": 1.912,
+            "checkpoint": 0.672,
+            "write": 0.887,
+            "receipt": 43.698,
+            "serialization": 0.101
+          },
+          "bytes": {
+            "saveRequest": 431,
+            "saveResponse": 2249,
+            "readResponses": 1504
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 7.8,
+            "inputToRequestMs": 939.3,
+            "scheduledToRequestMs": 918.5,
+            "requestToResponseMs": 60.7,
+            "inputToConfirmedMs": 1000.1
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 3,
+              "sseToDomMs": 21,
+              "sseToFrameOpportunityMs": 36,
+              "controllerInputToDomMs": 1177.626,
+              "applyKind": "incremental",
+              "applyMs": 1,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 870
+            }
+          ]
+        },
+        {
+          "requestId": "1407e086-6a4e-43e5-9e79-1112681df698",
+          "revision": "3dc91555a3b3714a688ab693c8fcb661b3327b1bed8026933804ca397354c16a",
+          "server": {
+            "save": 54.57,
+            "queue": 1.91,
+            "validation": 1.715,
+            "checkpoint": 0.422,
+            "write": 0.894,
+            "receipt": 42.233,
+            "serialization": 0.118
+          },
+          "bytes": {
+            "saveRequest": 431,
+            "saveResponse": 2268,
+            "readResponses": 1504
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 6.6,
+            "inputToRequestMs": 936.2,
+            "scheduledToRequestMs": 916.2,
+            "requestToResponseMs": 57.6,
+            "inputToConfirmedMs": 993.9
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 3,
+              "sseToDomMs": 19,
+              "sseToFrameOpportunityMs": 37,
+              "controllerInputToDomMs": 1175.353,
+              "applyKind": "incremental",
+              "applyMs": 2,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 870
+            }
+          ]
+        },
+        {
+          "requestId": "25571203-170c-4fd0-9666-51f9d4106061",
+          "revision": "6f6639981c5ac2db0b677931c8f7f5c64100f478e81b33d102a8bed72832caa0",
+          "server": {
+            "save": 53.469,
+            "queue": 2.137,
+            "validation": 1.611,
+            "checkpoint": 0.437,
+            "write": 0.96,
+            "receipt": 41.026,
+            "serialization": 0.119
+          },
+          "bytes": {
+            "saveRequest": 431,
+            "saveResponse": 2287,
+            "readResponses": 1504
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 7.9,
+            "inputToRequestMs": 938.7,
+            "scheduledToRequestMs": 917.8,
+            "requestToResponseMs": 57.2,
+            "inputToConfirmedMs": 995.9
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 2,
+              "sseToDomMs": 13,
+              "sseToFrameOpportunityMs": 18,
+              "controllerInputToDomMs": 1185.846,
+              "applyKind": "incremental",
+              "applyMs": 1,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 870
+            }
+          ]
+        },
+        {
+          "requestId": "826eae15-38c7-48ec-9604-c8ffdf5061c4",
+          "revision": "db26e8787c3ce6297778fa213ace7d84962978e40e57ce319beb1424d8bcf88c",
+          "server": {
+            "save": 57.934,
+            "queue": 2.218,
+            "validation": 1.965,
+            "checkpoint": 0.401,
+            "write": 0.752,
+            "receipt": 44.344,
+            "serialization": 0.104
+          },
+          "bytes": {
+            "saveRequest": 431,
+            "saveResponse": 2306,
+            "readResponses": 1504
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 3.3,
+            "inputToRequestMs": 926.8,
+            "scheduledToRequestMs": 915.7,
+            "requestToResponseMs": 61,
+            "inputToConfirmedMs": 987.8
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 4,
+              "sseToDomMs": 24,
+              "sseToFrameOpportunityMs": 34,
+              "controllerInputToDomMs": 1170.59,
+              "applyKind": "incremental",
+              "applyMs": 2,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 870
+            }
+          ]
+        },
+        {
+          "requestId": "13b317d6-2837-4949-9538-7b33e884bcc7",
+          "revision": "59a6d40905b9e3ecf270cf146a4a4a385271cc4a30544067ed4cd63e19bee2f3",
+          "server": {
+            "save": 47.286,
+            "queue": 1.316,
+            "validation": 1.194,
+            "checkpoint": 0.29,
+            "write": 0.561,
+            "receipt": 38.602,
+            "serialization": 0.075
+          },
+          "bytes": {
+            "saveRequest": 433,
+            "saveResponse": 2325,
+            "readResponses": 1504
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 6.8,
+            "inputToRequestMs": 926.3,
+            "scheduledToRequestMs": 905.6,
+            "requestToResponseMs": 49.5,
+            "inputToConfirmedMs": 975.8
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 16,
+              "sseToDomMs": 53,
+              "sseToFrameOpportunityMs": 63,
+              "controllerInputToDomMs": 1202.16,
+              "applyKind": "incremental",
+              "applyMs": 12,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 872
+            }
+          ]
+        },
+        {
+          "requestId": "4548ded7-b161-478c-ac43-85b61a9b2dc7",
+          "revision": "7ea1699f4ec8fe87cfbfa6a40aa2c46ba3b8d31371ec911f9e447b841d2a20a3",
+          "server": {
+            "save": 52.592,
+            "queue": 2.512,
+            "validation": 2.074,
+            "checkpoint": 0.274,
+            "write": 0.463,
+            "receipt": 40.113,
+            "serialization": 0.041
+          },
+          "bytes": {
+            "saveRequest": 433,
+            "saveResponse": 2344,
+            "readResponses": 1504
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 4.1,
+            "inputToRequestMs": 925.6,
+            "scheduledToRequestMs": 910.7,
+            "requestToResponseMs": 55.6,
+            "inputToConfirmedMs": 981.2
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 4,
+              "sseToDomMs": 19,
+              "sseToFrameOpportunityMs": 34,
+              "controllerInputToDomMs": 1163.957,
+              "applyKind": "incremental",
+              "applyMs": 2,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 872
+            }
+          ]
+        },
+        {
+          "requestId": "8a434f44-d5bb-4b97-8dd4-7d50038e90c7",
+          "revision": "c01dea1a8ef9f5c01684a4c3273d03571d85aea0c58a8a468251f6e6bd4fc0d4",
+          "server": {
+            "save": 54.615,
+            "queue": 2.767,
+            "validation": 1.968,
+            "checkpoint": 0.476,
+            "write": 0.649,
+            "receipt": 41.551,
+            "serialization": 0.078
+          },
+          "bytes": {
+            "saveRequest": 433,
+            "saveResponse": 2363,
+            "readResponses": 1504
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 2.6,
+            "inputToRequestMs": 924.2,
+            "scheduledToRequestMs": 915.3,
+            "requestToResponseMs": 57.4,
+            "inputToConfirmedMs": 981.6
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 3,
+              "sseToDomMs": 21,
+              "sseToFrameOpportunityMs": 33,
+              "controllerInputToDomMs": 1166.12,
+              "applyKind": "incremental",
+              "applyMs": 2,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 872
+            }
+          ]
+        },
+        {
+          "requestId": "f988ebc9-fc58-4ce1-85e9-24947f838603",
+          "revision": "bc0b867287f29be19cf0f557664584373e0347b247899f965155bbe889a2b10b",
+          "server": {
+            "save": 53.227,
+            "queue": 1.886,
+            "validation": 1.74,
+            "checkpoint": 0.518,
+            "write": 0.782,
+            "receipt": 41.019,
+            "serialization": 0.08
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 2383,
+            "readResponses": 1504
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8.2,
+            "inputToRequestMs": 938,
+            "scheduledToRequestMs": 916.6,
+            "requestToResponseMs": 56.6,
+            "inputToConfirmedMs": 994.6
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 2,
+              "sseToDomMs": 14,
+              "sseToFrameOpportunityMs": 21,
+              "controllerInputToDomMs": 1170.569,
+              "applyKind": "incremental",
+              "applyMs": 1,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 873
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "medium-two-clients",
+      "paragraphs": 500,
+      "sourceBytes": 88229,
+      "connections": 2,
+      "clients": [
+        {
+          "engine": "chromium",
+          "version": "147.0.7727.15"
+        },
+        {
+          "engine": "firefox",
+          "version": "148.0.2"
+        }
+      ],
+      "network": {
+        "model": "loopback"
+      },
+      "lifecycle": {
+        "model": "native automation visibility"
+      },
+      "summary": {
+        "samples": 10,
+        "writer": {
+          "nativeInputToEditorChangeMs": {
+            "count": 10,
+            "median": 8,
+            "p95": 23.1
+          },
+          "inputToRequestMs": {
+            "count": 10,
+            "median": 1075,
+            "p95": 1111.8
+          },
+          "scheduledToRequestMs": {
+            "count": 10,
+            "median": 932.1,
+            "p95": 935.8
+          },
+          "requestToResponseMs": {
+            "count": 10,
+            "median": 164,
+            "p95": 194
+          },
+          "inputToConfirmedMs": {
+            "count": 10,
+            "median": 1238.5,
+            "p95": 1277.4
+          }
+        },
+        "readers": {
+          "sseToApplyMs": {
+            "count": 10,
+            "median": 11,
+            "p95": 18
+          },
+          "sseToDomMs": {
+            "count": 10,
+            "median": 223,
+            "p95": 287
+          },
+          "sseToFrameOpportunityMs": {
+            "count": 10,
+            "median": 418,
+            "p95": 494
+          },
+          "controllerInputToDomMs": {
+            "count": 10,
+            "median": 1631.334,
+            "p95": 1739.729
+          },
+          "applyMs": {
+            "count": 10,
+            "median": 6,
+            "p95": 10
+          }
+        },
+        "server": {
+          "save": {
+            "count": 10,
+            "median": 105.504,
+            "p95": 135.411
+          },
+          "queue": {
+            "count": 10,
+            "median": 1.777,
+            "p95": 3.399
+          },
+          "validation": {
+            "count": 10,
+            "median": 30.576,
+            "p95": 33.344
+          },
+          "checkpoint": {
+            "count": 10,
+            "median": 0.305,
+            "p95": 0.845
+          },
+          "write": {
+            "count": 10,
+            "median": 0.596,
+            "p95": 0.76
+          },
+          "receipt": {
+            "count": 10,
+            "median": 41.283,
+            "p95": 47.891
+          },
+          "serialization": {
+            "count": 10,
+            "median": 0.054,
+            "p95": 0.082
+          }
+        },
+        "bytes": {
+          "saveRequest": {
+            "count": 10,
+            "median": 436,
+            "p95": 436
+          },
+          "saveResponse": {
+            "count": 10,
+            "median": 89934,
+            "p95": 90014
+          },
+          "readResponses": {
+            "count": 10,
+            "median": 1512,
+            "p95": 1512
+          }
+        },
+        "sseJsonBytes": {
+          "count": 10,
+          "median": 877,
+          "p95": 877
+        },
+        "fallbacks": {
+          "affectedReaders": 0,
+          "totalReaders": 10,
+          "reasons": {}
+        },
+        "merges": 0,
+        "conflicts": 0
+      },
+      "samples": [
+        {
+          "requestId": "8f3dfaf9-f109-477a-b5b3-36be9d7098af",
+          "revision": "ffd4b745a2f66c4f44a8839e0adaa24513d605ff5047e9c659d23049b0d3065c",
+          "server": {
+            "save": 102.837,
+            "queue": 1.777,
+            "validation": 28.334,
+            "checkpoint": 0.845,
+            "write": 0.585,
+            "receipt": 41.407,
+            "serialization": 0.053
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89834,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 23.1,
+            "inputToRequestMs": 1111.8,
+            "scheduledToRequestMs": 931.5,
+            "requestToResponseMs": 165.6,
+            "inputToConfirmedMs": 1277.4
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 11,
+              "sseToDomMs": 212,
+              "sseToFrameOpportunityMs": 418,
+              "controllerInputToDomMs": 1631.334,
+              "applyKind": "incremental",
+              "applyMs": 7,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "5b5962c9-4b03-4d01-8f35-4ec381c005a7",
+          "revision": "a6bf4221e661e5fff2504c1d0202401c3617ff000549d36b1baafe02859fc211",
+          "server": {
+            "save": 99.684,
+            "queue": 1.41,
+            "validation": 26.957,
+            "checkpoint": 0.314,
+            "write": 0.76,
+            "receipt": 38.834,
+            "serialization": 0.054
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89854,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 7.9,
+            "inputToRequestMs": 1070.4,
+            "scheduledToRequestMs": 924.5,
+            "requestToResponseMs": 163.4,
+            "inputToConfirmedMs": 1234
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 17,
+              "sseToDomMs": 262,
+              "sseToFrameOpportunityMs": 462,
+              "controllerInputToDomMs": 1640.719,
+              "applyKind": "incremental",
+              "applyMs": 10,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "19506e71-f4df-4160-9f47-2972b652cdd9",
+          "revision": "cbcf9dade87a3e964667dd1b357f745bc21747c51cd02d596eafd15aafc18cbb",
+          "server": {
+            "save": 106.279,
+            "queue": 3.369,
+            "validation": 30.332,
+            "checkpoint": 0.338,
+            "write": 0.669,
+            "receipt": 42.525,
+            "serialization": 0.048
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89874,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 7.1,
+            "inputToRequestMs": 1074.2,
+            "scheduledToRequestMs": 932.1,
+            "requestToResponseMs": 164.2,
+            "inputToConfirmedMs": 1238.5
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 9,
+              "sseToDomMs": 246,
+              "sseToFrameOpportunityMs": 386,
+              "controllerInputToDomMs": 1579.095,
+              "applyKind": "incremental",
+              "applyMs": 6,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "0561d15f-8503-458e-bd2d-d92be9914bbf",
+          "revision": "efc564a1f4ca6b9e762e509dc9e43dd144e29a4d6344334b3f01ceb7646446bc",
+          "server": {
+            "save": 105.504,
+            "queue": 1.693,
+            "validation": 32.202,
+            "checkpoint": 0.243,
+            "write": 0.529,
+            "receipt": 40.202,
+            "serialization": 0.05
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89894,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8,
+            "inputToRequestMs": 1075.4,
+            "scheduledToRequestMs": 929.6,
+            "requestToResponseMs": 161.4,
+            "inputToConfirmedMs": 1236.8
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 11,
+              "sseToDomMs": 207,
+              "sseToFrameOpportunityMs": 407,
+              "controllerInputToDomMs": 1572.03,
+              "applyKind": "incremental",
+              "applyMs": 7,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "f23c3ce2-49de-4b90-bad5-a50a06979a51",
+          "revision": "a0c5950a415b0be7d87efcd32c8b43fbf47283a5e1596bad16b1a13b68ffbf1e",
+          "server": {
+            "save": 112.654,
+            "queue": 2.734,
+            "validation": 30.893,
+            "checkpoint": 0.243,
+            "write": 0.595,
+            "receipt": 47.891,
+            "serialization": 0.057
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89914,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 7.3,
+            "inputToRequestMs": 1075,
+            "scheduledToRequestMs": 933.6,
+            "requestToResponseMs": 162.1,
+            "inputToConfirmedMs": 1237.1
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 18,
+              "sseToDomMs": 287,
+              "sseToFrameOpportunityMs": 494,
+              "controllerInputToDomMs": 1739.729,
+              "applyKind": "incremental",
+              "applyMs": 5,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "fc03b9e6-987c-44b9-b5c6-3d3d7da1979c",
+          "revision": "1c1857667fe8bd57820ac409b02528951e61b99331e1fa48b245b66b27cb6e54",
+          "server": {
+            "save": 135.411,
+            "queue": 2.455,
+            "validation": 30.334,
+            "checkpoint": 0.472,
+            "write": 0.596,
+            "receipt": 41.283,
+            "serialization": 0.064
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89934,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 9.1,
+            "inputToRequestMs": 1076.4,
+            "scheduledToRequestMs": 935.1,
+            "requestToResponseMs": 164,
+            "inputToConfirmedMs": 1240.4
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 13,
+              "sseToDomMs": 223,
+              "sseToFrameOpportunityMs": 439,
+              "controllerInputToDomMs": 1624.607,
+              "applyKind": "incremental",
+              "applyMs": 7,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "200abd29-be37-434c-a361-1b394bc1bffa",
+          "revision": "b25a77eb810d062f6c99955f8f4745d1b11e7ce081c413aec8f6cf69b767f755",
+          "server": {
+            "save": 128.332,
+            "queue": 1.53,
+            "validation": 33.344,
+            "checkpoint": 0.243,
+            "write": 0.697,
+            "receipt": 39.507,
+            "serialization": 0.055
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89954,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 7.4,
+            "inputToRequestMs": 1074.8,
+            "scheduledToRequestMs": 933.3,
+            "requestToResponseMs": 194,
+            "inputToConfirmedMs": 1268.8
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 9,
+              "sseToDomMs": 205,
+              "sseToFrameOpportunityMs": 408,
+              "controllerInputToDomMs": 1672.758,
+              "applyKind": "incremental",
+              "applyMs": 5,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "743d592b-cb55-411d-8c17-087e8950813a",
+          "revision": "5d5b649a96309b1ef477a8520f1e94c5e149c273169d15d99235cafc356517f5",
+          "server": {
+            "save": 104.897,
+            "queue": 3.399,
+            "validation": 30.202,
+            "checkpoint": 0.305,
+            "write": 0.486,
+            "receipt": 41.001,
+            "serialization": 0.082
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89974,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8,
+            "inputToRequestMs": 1068.9,
+            "scheduledToRequestMs": 929.4,
+            "requestToResponseMs": 164.7,
+            "inputToConfirmedMs": 1233.7
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 8,
+              "sseToDomMs": 263,
+              "sseToFrameOpportunityMs": 469,
+              "controllerInputToDomMs": 1634.192,
+              "applyKind": "incremental",
+              "applyMs": 5,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "4c1d0e4f-d01d-4a78-a0eb-af4f5b1163e8",
+          "revision": "264e04bd8cf940868a3b1fa94c2603eacbdb4627b274f0c24c5d27a54dc55863",
+          "server": {
+            "save": 104.303,
+            "queue": 1.445,
+            "validation": 30.672,
+            "checkpoint": 0.239,
+            "write": 0.632,
+            "receipt": 40.082,
+            "serialization": 0.054
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89994,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 7.5,
+            "inputToRequestMs": 1067.9,
+            "scheduledToRequestMs": 929,
+            "requestToResponseMs": 162.7,
+            "inputToConfirmedMs": 1230.7
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 8,
+              "sseToDomMs": 205,
+              "sseToFrameOpportunityMs": 334,
+              "controllerInputToDomMs": 1562.297,
+              "applyKind": "incremental",
+              "applyMs": 4,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "87b3d36a-c550-48f4-ba65-afdcd84c1466",
+          "revision": "f56500147d5cab15fc20fc2a74228ff2839fd4524e78f26efd647b3368bc0f29",
+          "server": {
+            "save": 104.771,
+            "queue": 1.506,
+            "validation": 30.576,
+            "checkpoint": 0.237,
+            "write": 0.536,
+            "receipt": 42.261,
+            "serialization": 0.051
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 90014,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8.1,
+            "inputToRequestMs": 1079.6,
+            "scheduledToRequestMs": 935.8,
+            "requestToResponseMs": 159.7,
+            "inputToConfirmedMs": 1239.5
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 11,
+              "sseToDomMs": 198,
+              "sseToFrameOpportunityMs": 401,
+              "controllerInputToDomMs": 1572.268,
+              "applyKind": "incremental",
+              "applyMs": 5,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "large-three-clients",
+      "paragraphs": 1500,
+      "sourceBytes": 265728,
+      "connections": 3,
+      "clients": [
+        {
+          "engine": "chromium",
+          "version": "147.0.7727.15"
+        },
+        {
+          "engine": "firefox",
+          "version": "148.0.2"
+        },
+        {
+          "engine": "chromium",
+          "version": "147.0.7727.15"
+        }
+      ],
+      "network": {
+        "model": "loopback"
+      },
+      "lifecycle": {
+        "model": "native automation visibility"
+      },
+      "summary": {
+        "samples": 10,
+        "writer": {
+          "nativeInputToEditorChangeMs": {
+            "count": 10,
+            "median": 18.9,
+            "p95": 52.7
+          },
+          "inputToRequestMs": {
+            "count": 10,
+            "median": 1405.4,
+            "p95": 1593.2
+          },
+          "scheduledToRequestMs": {
+            "count": 10,
+            "median": 979,
+            "p95": 1097.8
+          },
+          "requestToResponseMs": {
+            "count": 10,
+            "median": 420.8,
+            "p95": 664
+          },
+          "inputToConfirmedMs": {
+            "count": 10,
+            "median": 1826.3,
+            "p95": 2075.3
+          }
+        },
+        "readers": {
+          "sseToApplyMs": {
+            "count": 20,
+            "median": 26,
+            "p95": 39
+          },
+          "sseToDomMs": {
+            "count": 20,
+            "median": 662,
+            "p95": 926
+          },
+          "sseToFrameOpportunityMs": {
+            "count": 20,
+            "median": 1126,
+            "p95": 1530
+          },
+          "controllerInputToDomMs": {
+            "count": 20,
+            "median": 2456.739,
+            "p95": 2804.473
+          },
+          "applyMs": {
+            "count": 20,
+            "median": 15,
+            "p95": 22
+          }
+        },
+        "server": {
+          "save": {
+            "count": 10,
+            "median": 217.088,
+            "p95": 297.453
+          },
+          "queue": {
+            "count": 10,
+            "median": 1.611,
+            "p95": 3.118
+          },
+          "validation": {
+            "count": 10,
+            "median": 78.249,
+            "p95": 132.899
+          },
+          "checkpoint": {
+            "count": 10,
+            "median": 0.373,
+            "p95": 2.718
+          },
+          "write": {
+            "count": 10,
+            "median": 0.987,
+            "p95": 2.135
+          },
+          "receipt": {
+            "count": 10,
+            "median": 42.548,
+            "p95": 51.022
+          },
+          "serialization": {
+            "count": 10,
+            "median": 0.059,
+            "p95": 0.084
+          }
+        },
+        "bytes": {
+          "saveRequest": {
+            "count": 10,
+            "median": 436,
+            "p95": 436
+          },
+          "saveResponse": {
+            "count": 10,
+            "median": 269433,
+            "p95": 269513
+          },
+          "readResponses": {
+            "count": 10,
+            "median": 2268,
+            "p95": 2268
+          }
+        },
+        "sseJsonBytes": {
+          "count": 20,
+          "median": 877,
+          "p95": 877
+        },
+        "fallbacks": {
+          "affectedReaders": 0,
+          "totalReaders": 20,
+          "reasons": {}
+        },
+        "merges": 0,
+        "conflicts": 0
+      },
+      "samples": [
+        {
+          "requestId": "2f331166-6d6b-4acf-bb5d-f8211911236b",
+          "revision": "2462a4a588d664209583883edb2f621d3a72b255fc3d2c9569152a9ea496670b",
+          "server": {
+            "save": 239.224,
+            "queue": 1.779,
+            "validation": 97.261,
+            "checkpoint": 1.173,
+            "write": 1.259,
+            "receipt": 43.273,
+            "serialization": 0.065
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 269333,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 52.7,
+            "inputToRequestMs": 1593.2,
+            "scheduledToRequestMs": 992.1,
+            "requestToResponseMs": 411.7,
+            "inputToConfirmedMs": 2005
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 58,
+              "sseToDomMs": 926,
+              "sseToFrameOpportunityMs": 1474,
+              "controllerInputToDomMs": 2943.4,
+              "applyKind": "incremental",
+              "applyMs": 42,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 24.1,
+              "sseToDomMs": 440.4,
+              "sseToFrameOpportunityMs": 652.2,
+              "controllerInputToDomMs": 2456.739,
+              "applyKind": "incremental",
+              "applyMs": 14,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "e194574e-6f36-4b96-b2c2-e08f2cd73129",
+          "revision": "64fbecbc9a4db826de68743a593baa82ce39c608cfc81b12247c0b34cf881c9f",
+          "server": {
+            "save": 197.528,
+            "queue": 1.345,
+            "validation": 76.391,
+            "checkpoint": 0.393,
+            "write": 0.86,
+            "receipt": 38.909,
+            "serialization": 0.056
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 269353,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 19,
+            "inputToRequestMs": 1408.9,
+            "scheduledToRequestMs": 986.3,
+            "requestToResponseMs": 664,
+            "inputToConfirmedMs": 2073.1
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 28,
+              "sseToDomMs": 761,
+              "sseToFrameOpportunityMs": 1196,
+              "controllerInputToDomMs": 2504.462,
+              "applyKind": "incremental",
+              "applyMs": 18,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 19.3,
+              "sseToDomMs": 423.2,
+              "sseToFrameOpportunityMs": 629.1,
+              "controllerInputToDomMs": 2163.778,
+              "applyKind": "incremental",
+              "applyMs": 11.299999952316284,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "4ea94dfd-f301-41f8-9793-c008f793d83a",
+          "revision": "12bf5cc5bac9429658f9543cf8a9537f6704f426cce0c9734b33290f38e4db8b",
+          "server": {
+            "save": 217.088,
+            "queue": 1.539,
+            "validation": 83.97,
+            "checkpoint": 0.373,
+            "write": 0.949,
+            "receipt": 41.012,
+            "serialization": 0.082
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 269373,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 18.9,
+            "inputToRequestMs": 1447.3,
+            "scheduledToRequestMs": 1020,
+            "requestToResponseMs": 627.9,
+            "inputToConfirmedMs": 2075.3
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 36,
+              "sseToDomMs": 1006,
+              "sseToFrameOpportunityMs": 1530,
+              "controllerInputToDomMs": 2804.473,
+              "applyKind": "incremental",
+              "applyMs": 18,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 24.6,
+              "sseToDomMs": 415.2,
+              "sseToFrameOpportunityMs": 623,
+              "controllerInputToDomMs": 2213.765,
+              "applyKind": "incremental",
+              "applyMs": 12.700000047683716,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "b901d6e1-e166-4b74-88d3-b9908d86ef2c",
+          "revision": "3ef019929fb686701c1d2af4f0a413267a1e54934899257860644f10232928a9",
+          "server": {
+            "save": 201.75,
+            "queue": 1.766,
+            "validation": 78.249,
+            "checkpoint": 0.336,
+            "write": 0.887,
+            "receipt": 41.798,
+            "serialization": 0.055
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 269393,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 18.3,
+            "inputToRequestMs": 1352.6,
+            "scheduledToRequestMs": 938.8,
+            "requestToResponseMs": 365.5,
+            "inputToConfirmedMs": 1718.1
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 28,
+              "sseToDomMs": 732,
+              "sseToFrameOpportunityMs": 1176,
+              "controllerInputToDomMs": 2470.717,
+              "applyKind": "incremental",
+              "applyMs": 13,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 21.4,
+              "sseToDomMs": 379.6,
+              "sseToFrameOpportunityMs": 584.6,
+              "controllerInputToDomMs": 2118.283,
+              "applyKind": "incremental",
+              "applyMs": 10.899999856948853,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "1a0c1c84-868f-4c4b-9825-4779dfd0085e",
+          "revision": "2555352e01a3d98ac5981ee91aa7e820e1ff322baf66c626390e88365edfd04b",
+          "server": {
+            "save": 244.16,
+            "queue": 3.118,
+            "validation": 76.566,
+            "checkpoint": 2.718,
+            "write": 1.112,
+            "receipt": 44.507,
+            "serialization": 0.059
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 269413,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 18.6,
+            "inputToRequestMs": 1531.9,
+            "scheduledToRequestMs": 1097.8,
+            "requestToResponseMs": 383.2,
+            "inputToConfirmedMs": 1915.3
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 28,
+              "sseToDomMs": 725,
+              "sseToFrameOpportunityMs": 1456,
+              "controllerInputToDomMs": 2682.384,
+              "applyKind": "incremental",
+              "applyMs": 18,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 18.9,
+              "sseToDomMs": 398,
+              "sseToFrameOpportunityMs": 614.7,
+              "controllerInputToDomMs": 2355.182,
+              "applyKind": "incremental",
+              "applyMs": 11.5,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "7fa2d8aa-249d-4a0b-a011-ad8f8c4da269",
+          "revision": "efce9a698f35d3fa7f19d202b035d68dde0b0e1a414e7e28e08645a4494fb176",
+          "server": {
+            "save": 204.641,
+            "queue": 1.343,
+            "validation": 78.229,
+            "checkpoint": 0.314,
+            "write": 0.874,
+            "receipt": 42.233,
+            "serialization": 0.053
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 269433,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 22.9,
+            "inputToRequestMs": 1375.7,
+            "scheduledToRequestMs": 950.3,
+            "requestToResponseMs": 376.9,
+            "inputToConfirmedMs": 1752.7
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 39,
+              "sseToDomMs": 701,
+              "sseToFrameOpportunityMs": 1141,
+              "controllerInputToDomMs": 2465.717,
+              "applyKind": "incremental",
+              "applyMs": 20,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 19.2,
+              "sseToDomMs": 400.9,
+              "sseToFrameOpportunityMs": 614.4,
+              "controllerInputToDomMs": 2164.749,
+              "applyKind": "incremental",
+              "applyMs": 11.599999904632568,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "32671a5e-838f-4543-83fd-8a62daea9fa5",
+          "revision": "baba5b25e9e9eb654580cc55323ef1c8690c2fee6bc5d7630e381ca2ff654be3",
+          "server": {
+            "save": 297.453,
+            "queue": 1.662,
+            "validation": 132.899,
+            "checkpoint": 0.322,
+            "write": 0.919,
+            "receipt": 51.022,
+            "serialization": 0.074
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 269453,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 17.9,
+            "inputToRequestMs": 1405.4,
+            "scheduledToRequestMs": 979,
+            "requestToResponseMs": 420.8,
+            "inputToConfirmedMs": 1826.3
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 30,
+              "sseToDomMs": 919,
+              "sseToFrameOpportunityMs": 1927,
+              "controllerInputToDomMs": 2801.547,
+              "applyKind": "incremental",
+              "applyMs": 16,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 23.6,
+              "sseToDomMs": 405.8,
+              "sseToFrameOpportunityMs": 608.9,
+              "controllerInputToDomMs": 2290.367,
+              "applyKind": "incremental",
+              "applyMs": 16.5,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "5be33d2b-aedd-4961-b55c-a3d85ddf8b93",
+          "revision": "034cb06089a6034a1b75ce8307010d81d63adc9221cec85ac438498c23ded4e9",
+          "server": {
+            "save": 208.679,
+            "queue": 1.611,
+            "validation": 77.794,
+            "checkpoint": 0.363,
+            "write": 2.135,
+            "receipt": 45.103,
+            "serialization": 0.084
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 269473,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 17.9,
+            "inputToRequestMs": 1364.4,
+            "scheduledToRequestMs": 936.4,
+            "requestToResponseMs": 428.4,
+            "inputToConfirmedMs": 1792.9
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 26,
+              "sseToDomMs": 776,
+              "sseToFrameOpportunityMs": 1181,
+              "controllerInputToDomMs": 2528.463,
+              "applyKind": "incremental",
+              "applyMs": 15,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 17.9,
+              "sseToDomMs": 468.7,
+              "sseToFrameOpportunityMs": 676.6,
+              "controllerInputToDomMs": 2221.651,
+              "applyKind": "incremental",
+              "applyMs": 11,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "871818bb-5036-4461-a754-af0a6e47e5b1",
+          "revision": "da1b47a0eef37fbaf77daf489615eae657b183fa59f0ecee5ed93c765cbbc190",
+          "server": {
+            "save": 223.097,
+            "queue": 1.54,
+            "validation": 84.762,
+            "checkpoint": 0.329,
+            "write": 0.987,
+            "receipt": 42.548,
+            "serialization": 0.057
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 269493,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 18.5,
+            "inputToRequestMs": 1364.9,
+            "scheduledToRequestMs": 952.1,
+            "requestToResponseMs": 386.6,
+            "inputToConfirmedMs": 1751.7
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 32,
+              "sseToDomMs": 727,
+              "sseToFrameOpportunityMs": 1126,
+              "controllerInputToDomMs": 2503.545,
+              "applyKind": "incremental",
+              "applyMs": 22,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 19.8,
+              "sseToDomMs": 401,
+              "sseToFrameOpportunityMs": 615.2,
+              "controllerInputToDomMs": 2171.942,
+              "applyKind": "incremental",
+              "applyMs": 11.599999904632568,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "d098f55d-35a7-46d3-980b-15af8c470690",
+          "revision": "d764e668b8194d40ba1338fe9b10df9c381a8b7d55c3ed0d748b284168a1b12b",
+          "server": {
+            "save": 208.294,
+            "queue": 1.456,
+            "validation": 77.28,
+            "checkpoint": 0.453,
+            "write": 2.134,
+            "receipt": 42.231,
+            "serialization": 0.052
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 269513,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 19.6,
+            "inputToRequestMs": 1336.3,
+            "scheduledToRequestMs": 925.7,
+            "requestToResponseMs": 425.7,
+            "inputToConfirmedMs": 1762.1
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 28,
+              "sseToDomMs": 662,
+              "sseToFrameOpportunityMs": 1158,
+              "controllerInputToDomMs": 2388.68,
+              "applyKind": "incremental",
+              "applyMs": 17,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 21.6,
+              "sseToDomMs": 381.4,
+              "sseToFrameOpportunityMs": 584.6,
+              "controllerInputToDomMs": 2107.501,
+              "applyKind": "incremental",
+              "applyMs": 14.399999856948853,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "limited-network-three-clients",
+      "paragraphs": 500,
+      "sourceBytes": 88229,
+      "connections": 3,
+      "clients": [
+        {
+          "engine": "chromium",
+          "version": "147.0.7727.15"
+        },
+        {
+          "engine": "chromium",
+          "version": "147.0.7727.15"
+        },
+        {
+          "engine": "chromium",
+          "version": "147.0.7727.15"
+        }
+      ],
+      "network": {
+        "model": "CDP",
+        "latencyMs": 120,
+        "downloadBytesPerSecond": 256000,
+        "uploadBytesPerSecond": 128000
+      },
+      "lifecycle": {
+        "model": "native automation visibility"
+      },
+      "summary": {
+        "samples": 10,
+        "writer": {
+          "nativeInputToEditorChangeMs": {
+            "count": 10,
+            "median": 11.1,
+            "p95": 76.2
+          },
+          "inputToRequestMs": {
+            "count": 10,
+            "median": 1083.7,
+            "p95": 1152.5
+          },
+          "scheduledToRequestMs": {
+            "count": 10,
+            "median": 936.2,
+            "p95": 940.6
+          },
+          "requestToResponseMs": {
+            "count": 10,
+            "median": 487.6,
+            "p95": 505
+          },
+          "inputToConfirmedMs": {
+            "count": 10,
+            "median": 1571.4,
+            "p95": 1656.8
+          }
+        },
+        "readers": {
+          "sseToApplyMs": {
+            "count": 20,
+            "median": 10.5,
+            "p95": 14.8
+          },
+          "sseToDomMs": {
+            "count": 20,
+            "median": 140.5,
+            "p95": 156
+          },
+          "sseToFrameOpportunityMs": {
+            "count": 20,
+            "median": 222.6,
+            "p95": 238.8
+          },
+          "controllerInputToDomMs": {
+            "count": 20,
+            "median": 1508.747,
+            "p95": 1617.916
+          },
+          "applyMs": {
+            "count": 20,
+            "median": 6.1,
+            "p95": 9.3
+          }
+        },
+        "server": {
+          "save": {
+            "count": 10,
+            "median": 104.394,
+            "p95": 137.28
+          },
+          "queue": {
+            "count": 10,
+            "median": 1.5,
+            "p95": 3.376
+          },
+          "validation": {
+            "count": 10,
+            "median": 30.128,
+            "p95": 32.165
+          },
+          "checkpoint": {
+            "count": 10,
+            "median": 0.262,
+            "p95": 0.798
+          },
+          "write": {
+            "count": 10,
+            "median": 0.62,
+            "p95": 0.751
+          },
+          "receipt": {
+            "count": 10,
+            "median": 42.32,
+            "p95": 48.131
+          },
+          "serialization": {
+            "count": 10,
+            "median": 0.047,
+            "p95": 0.08
+          }
+        },
+        "bytes": {
+          "saveRequest": {
+            "count": 10,
+            "median": 436,
+            "p95": 436
+          },
+          "saveResponse": {
+            "count": 10,
+            "median": 89934,
+            "p95": 90014
+          },
+          "readResponses": {
+            "count": 10,
+            "median": 2268,
+            "p95": 2268
+          }
+        },
+        "sseJsonBytes": {
+          "count": 20,
+          "median": 877,
+          "p95": 877
+        },
+        "fallbacks": {
+          "affectedReaders": 0,
+          "totalReaders": 20,
+          "reasons": {}
+        },
+        "merges": 0,
+        "conflicts": 0
+      },
+      "samples": [
+        {
+          "requestId": "87bc881c-e32e-4bb2-a3df-0d2cf40bc2e9",
+          "revision": "5203decec053cf92f60aef70208e003c2fde3df46603b31c38154bacf680894a",
+          "server": {
+            "save": 98.814,
+            "queue": 1.342,
+            "validation": 27.477,
+            "checkpoint": 0.798,
+            "write": 0.507,
+            "receipt": 40.271,
+            "serialization": 0.043
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89834,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 24.7,
+            "inputToRequestMs": 1114.4,
+            "scheduledToRequestMs": 937.1,
+            "requestToResponseMs": 490.9,
+            "inputToConfirmedMs": 1605.6
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 14.8,
+              "sseToDomMs": 158.6,
+              "sseToFrameOpportunityMs": 238.8,
+              "controllerInputToDomMs": 1550.709,
+              "applyKind": "incremental",
+              "applyMs": 9.299999952316284,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 15.5,
+              "sseToDomMs": 156,
+              "sseToFrameOpportunityMs": 239.3,
+              "controllerInputToDomMs": 1548.544,
+              "applyKind": "incremental",
+              "applyMs": 9.399999856948853,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "8ddb42f3-4e69-4d12-9c76-faa2240fabbb",
+          "revision": "19290900c41a3588637fa7aad7f896d496649fa21fe5fb06e3416abe14d9eea2",
+          "server": {
+            "save": 106.969,
+            "queue": 1.5,
+            "validation": 31.82,
+            "checkpoint": 0.256,
+            "write": 0.484,
+            "receipt": 42.663,
+            "serialization": 0.046
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89854,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8.9,
+            "inputToRequestMs": 1081,
+            "scheduledToRequestMs": 937.8,
+            "requestToResponseMs": 485.5,
+            "inputToConfirmedMs": 1566.7
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 8.8,
+              "sseToDomMs": 134.8,
+              "sseToFrameOpportunityMs": 211.9,
+              "controllerInputToDomMs": 1460.425,
+              "applyKind": "incremental",
+              "applyMs": 5.5,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 11.6,
+              "sseToDomMs": 134.6,
+              "sseToFrameOpportunityMs": 215.3,
+              "controllerInputToDomMs": 1460.116,
+              "applyKind": "incremental",
+              "applyMs": 8.299999952316284,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "5685a475-4797-4dea-96f2-269320b31c65",
+          "revision": "ba60f21ff80987d1bc85c0162b037b6207a625c42565341f741046783c784a53",
+          "server": {
+            "save": 101.061,
+            "queue": 1.351,
+            "validation": 28.966,
+            "checkpoint": 0.237,
+            "write": 0.62,
+            "receipt": 40.611,
+            "serialization": 0.08
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89874,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 11.1,
+            "inputToRequestMs": 1118.9,
+            "scheduledToRequestMs": 940.6,
+            "requestToResponseMs": 484.8,
+            "inputToConfirmedMs": 1603.7
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 11.3,
+              "sseToDomMs": 142.7,
+              "sseToFrameOpportunityMs": 221.9,
+              "controllerInputToDomMs": 1557.241,
+              "applyKind": "incremental",
+              "applyMs": 6.800000190734863,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 11.2,
+              "sseToDomMs": 141.8,
+              "sseToFrameOpportunityMs": 233.6,
+              "controllerInputToDomMs": 1556.587,
+              "applyKind": "incremental",
+              "applyMs": 6.700000047683716,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "7ae52b1f-841a-47c6-9e2b-7fd6638028ce",
+          "revision": "9b5a223b2f0f9a84d5fe40b013e84332057f489515544a6510fc939a58b74297",
+          "server": {
+            "save": 134.355,
+            "queue": 1.852,
+            "validation": 30.128,
+            "checkpoint": 0.262,
+            "write": 0.687,
+            "receipt": 41.544,
+            "serialization": 0.06
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89894,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 7.7,
+            "inputToRequestMs": 1064.2,
+            "scheduledToRequestMs": 926.6,
+            "requestToResponseMs": 505,
+            "inputToConfirmedMs": 1569.3
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 7.1,
+              "sseToDomMs": 138.6,
+              "sseToFrameOpportunityMs": 222.6,
+              "controllerInputToDomMs": 1484.49,
+              "applyKind": "incremental",
+              "applyMs": 4.200000047683716,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 7,
+              "sseToDomMs": 144.5,
+              "sseToFrameOpportunityMs": 225.8,
+              "controllerInputToDomMs": 1490.409,
+              "applyKind": "incremental",
+              "applyMs": 4.200000047683716,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "736869ff-4aef-483c-a24a-a09a55ca1ede",
+          "revision": "e3945463ad83e6b0e5afa0416e9ee4f06b9e272a92ed5ce98bcdf3caa6a257ab",
+          "server": {
+            "save": 104.394,
+            "queue": 1.65,
+            "validation": 31.434,
+            "checkpoint": 0.305,
+            "write": 0.594,
+            "receipt": 39.553,
+            "serialization": 0.055
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89914,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8.6,
+            "inputToRequestMs": 1076.6,
+            "scheduledToRequestMs": 937.5,
+            "requestToResponseMs": 481.6,
+            "inputToConfirmedMs": 1558.3
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 8.3,
+              "sseToDomMs": 135.8,
+              "sseToFrameOpportunityMs": 216.9,
+              "controllerInputToDomMs": 1458.858,
+              "applyKind": "incremental",
+              "applyMs": 5.1000001430511475,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 8.4,
+              "sseToDomMs": 133.7,
+              "sseToFrameOpportunityMs": 215,
+              "controllerInputToDomMs": 1456.856,
+              "applyKind": "incremental",
+              "applyMs": 5.1000001430511475,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "e5bafc2d-7c95-42e9-bd9c-9e5f8a4358f5",
+          "revision": "4c226f7a4e2b7d93650f79948830ac4498ff79936f1f2aaaebe944afa3a4ff6b",
+          "server": {
+            "save": 101.976,
+            "queue": 1.255,
+            "validation": 28.182,
+            "checkpoint": 0.265,
+            "write": 0.569,
+            "receipt": 42.387,
+            "serialization": 0.045
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89934,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 14.2,
+            "inputToRequestMs": 1118.1,
+            "scheduledToRequestMs": 933.7,
+            "requestToResponseMs": 482.4,
+            "inputToConfirmedMs": 1600.6
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 9.9,
+              "sseToDomMs": 140.5,
+              "sseToFrameOpportunityMs": 229.2,
+              "controllerInputToDomMs": 1552.59,
+              "applyKind": "incremental",
+              "applyMs": 6.1000001430511475,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 9.8,
+              "sseToDomMs": 140.4,
+              "sseToFrameOpportunityMs": 229.8,
+              "controllerInputToDomMs": 1552.293,
+              "applyKind": "incremental",
+              "applyMs": 6,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "ee834a04-6772-4b62-8e30-950181e8fdc8",
+          "revision": "b706ca9a0ad22c74956099602e0b0612c4326c6e0dc4a1eeae25a2951dcef193",
+          "server": {
+            "save": 100.735,
+            "queue": 1.191,
+            "validation": 27.64,
+            "checkpoint": 0.237,
+            "write": 0.601,
+            "receipt": 42.32,
+            "serialization": 0.044
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89954,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 12,
+            "inputToRequestMs": 1075.6,
+            "scheduledToRequestMs": 934.2,
+            "requestToResponseMs": 486.1,
+            "inputToConfirmedMs": 1561.7
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 9,
+              "sseToDomMs": 138.4,
+              "sseToFrameOpportunityMs": 218.3,
+              "controllerInputToDomMs": 1507.893,
+              "applyKind": "incremental",
+              "applyMs": 5.5,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 9.7,
+              "sseToDomMs": 139.6,
+              "sseToFrameOpportunityMs": 216.2,
+              "controllerInputToDomMs": 1508.747,
+              "applyKind": "incremental",
+              "applyMs": 5.700000047683716,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "5f9bde2c-e26f-4690-8894-39811d37d40b",
+          "revision": "49a2c2eb4d8dfcc1839422ed05e459e223ede23d466a16b67b8d52b9e9ba97df",
+          "server": {
+            "save": 109.281,
+            "queue": 1.623,
+            "validation": 27.682,
+            "checkpoint": 0.251,
+            "write": 0.624,
+            "receipt": 48.131,
+            "serialization": 0.047
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89974,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 7.8,
+            "inputToRequestMs": 1083.7,
+            "scheduledToRequestMs": 935,
+            "requestToResponseMs": 487.6,
+            "inputToConfirmedMs": 1571.4
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 10.4,
+              "sseToDomMs": 142.4,
+              "sseToFrameOpportunityMs": 231.4,
+              "controllerInputToDomMs": 1498.958,
+              "applyKind": "incremental",
+              "applyMs": 6,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 10.5,
+              "sseToDomMs": 146.8,
+              "sseToFrameOpportunityMs": 234.1,
+              "controllerInputToDomMs": 1503.489,
+              "applyKind": "incremental",
+              "applyMs": 5.8999998569488525,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "927eaf69-0033-4e92-8ab7-a111032bdbd7",
+          "revision": "94a3a140dcb77baf46535652f68b4c789e0167644655f2f3f2a82d30df61bf86",
+          "server": {
+            "save": 137.28,
+            "queue": 3.376,
+            "validation": 32.165,
+            "checkpoint": 0.592,
+            "write": 0.712,
+            "receipt": 44.701,
+            "serialization": 0.053
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89994,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 76.2,
+            "inputToRequestMs": 1152.5,
+            "scheduledToRequestMs": 936.2,
+            "requestToResponseMs": 504.2,
+            "inputToConfirmedMs": 1656.8
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 11.8,
+              "sseToDomMs": 146.2,
+              "sseToFrameOpportunityMs": 225.5,
+              "controllerInputToDomMs": 1620.217,
+              "applyKind": "incremental",
+              "applyMs": 7.1000001430511475,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 11.8,
+              "sseToDomMs": 144.6,
+              "sseToFrameOpportunityMs": 222,
+              "controllerInputToDomMs": 1617.916,
+              "applyKind": "incremental",
+              "applyMs": 7,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "b146b5f7-2b9e-4981-a767-e0659f1f0e25",
+          "revision": "f00821aa5cbf6b6e054950c291ccf9335849a5a95ee1d8c898ce21c1569f8d1a",
+          "server": {
+            "save": 103.203,
+            "queue": 1.375,
+            "validation": 30.154,
+            "checkpoint": 0.256,
+            "write": 0.751,
+            "receipt": 41.276,
+            "serialization": 0.046
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 90014,
+            "readResponses": 2268
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8.8,
+            "inputToRequestMs": 1080.1,
+            "scheduledToRequestMs": 935.8,
+            "requestToResponseMs": 488.7,
+            "inputToConfirmedMs": 1568.9
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 10.6,
+              "sseToDomMs": 138.8,
+              "sseToFrameOpportunityMs": 213.3,
+              "controllerInputToDomMs": 1508.833,
+              "applyKind": "incremental",
+              "applyMs": 6.199999809265137,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            },
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 10.5,
+              "sseToDomMs": 137.5,
+              "sseToFrameOpportunityMs": 211.7,
+              "controllerInputToDomMs": 1507.878,
+              "applyKind": "incremental",
+              "applyMs": 6.299999952316284,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "disconnected-reader",
+      "paragraphs": 500,
+      "sourceBytes": 88229,
+      "connections": 2,
+      "clients": [
+        {
+          "engine": "chromium",
+          "version": "147.0.7727.15"
+        },
+        {
+          "engine": "firefox",
+          "version": "148.0.2"
+        }
+      ],
+      "network": {
+        "model": "loopback"
+      },
+      "lifecycle": {
+        "offlineReaderMs": 1500,
+        "recovery": "actual proxy socket reset, then SSE reconnect and authoritative reread"
+      },
+      "summary": {
+        "samples": 10,
+        "writer": {
+          "nativeInputToEditorChangeMs": {
+            "count": 10,
+            "median": 9.2,
+            "p95": 28.1
+          },
+          "inputToRequestMs": {
+            "count": 10,
+            "median": 1090.2,
+            "p95": 1114.8
+          },
+          "scheduledToRequestMs": {
+            "count": 10,
+            "median": 936.5,
+            "p95": 940.2
+          },
+          "requestToResponseMs": {
+            "count": 10,
+            "median": 164.8,
+            "p95": 166.9
+          },
+          "inputToConfirmedMs": {
+            "count": 10,
+            "median": 1251.3,
+            "p95": 1279.6
+          }
+        },
+        "readers": {
+          "sseToApplyMs": {
+            "count": 0,
+            "median": null,
+            "p95": null
+          },
+          "sseToDomMs": {
+            "count": 0,
+            "median": null,
+            "p95": null
+          },
+          "sseToFrameOpportunityMs": {
+            "count": 0,
+            "median": null,
+            "p95": null
+          },
+          "controllerInputToDomMs": {
+            "count": 10,
+            "median": 3222.883,
+            "p95": 3576.514
+          },
+          "applyMs": {
+            "count": 10,
+            "median": 4,
+            "p95": 10
+          }
+        },
+        "server": {
+          "save": {
+            "count": 10,
+            "median": 112.891,
+            "p95": 126.361
+          },
+          "queue": {
+            "count": 10,
+            "median": 1.582,
+            "p95": 4.714
+          },
+          "validation": {
+            "count": 10,
+            "median": 30.6,
+            "p95": 49.704
+          },
+          "checkpoint": {
+            "count": 10,
+            "median": 0.27,
+            "p95": 0.873
+          },
+          "write": {
+            "count": 10,
+            "median": 0.699,
+            "p95": 0.882
+          },
+          "receipt": {
+            "count": 10,
+            "median": 49.977,
+            "p95": 68.423
+          },
+          "serialization": {
+            "count": 10,
+            "median": 0.058,
+            "p95": 0.071
+          }
+        },
+        "bytes": {
+          "saveRequest": {
+            "count": 10,
+            "median": 436,
+            "p95": 436
+          },
+          "saveResponse": {
+            "count": 10,
+            "median": 89934,
+            "p95": 90014
+          },
+          "readResponses": {
+            "count": 10,
+            "median": 91360,
+            "p95": 91440
+          }
+        },
+        "sseJsonBytes": {
+          "count": 10,
+          "median": 0,
+          "p95": 0
+        },
+        "fallbacks": {
+          "affectedReaders": 10,
+          "totalReaders": 10,
+          "reasons": {
+            "reconcile": 10
+          }
+        },
+        "merges": 0,
+        "conflicts": 0
+      },
+      "samples": [
+        {
+          "requestId": "fd4af7ad-96b4-444c-b91c-aae6a8352172",
+          "revision": "81c4f1adf2cef2b48ec1f5b8fd99cf74edbaeb355a97fc562d58f085f806eb1d",
+          "server": {
+            "save": 116.003,
+            "queue": 3.052,
+            "validation": 26.512,
+            "checkpoint": 0.873,
+            "write": 0.699,
+            "receipt": 54.947,
+            "serialization": 0.058
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89834,
+            "readResponses": 91260
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 28.1,
+            "inputToRequestMs": 1114.8,
+            "scheduledToRequestMs": 929.3,
+            "requestToResponseMs": 164.8,
+            "inputToConfirmedMs": 1279.6
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": null,
+              "sseToDomMs": null,
+              "sseToFrameOpportunityMs": null,
+              "controllerInputToDomMs": 3576.514,
+              "applyKind": "incremental",
+              "applyMs": 10,
+              "fallbackReasons": [
+                "reconcile"
+              ],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 0
+            }
+          ]
+        },
+        {
+          "requestId": "194ce1e7-1956-412a-a90c-0de532fe5704",
+          "revision": "410623ab202b49aff1824d2e85f808a5616972e027080309ca0aa1db4a849ca4",
+          "server": {
+            "save": 111.722,
+            "queue": 1.445,
+            "validation": 28.038,
+            "checkpoint": 0.255,
+            "write": 0.508,
+            "receipt": 52.514,
+            "serialization": 0.049
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89854,
+            "readResponses": 91280
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 9.4,
+            "inputToRequestMs": 1093.1,
+            "scheduledToRequestMs": 940.2,
+            "requestToResponseMs": 161.2,
+            "inputToConfirmedMs": 1254.3
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": null,
+              "sseToDomMs": null,
+              "sseToFrameOpportunityMs": null,
+              "controllerInputToDomMs": 3197.144,
+              "applyKind": "incremental",
+              "applyMs": 5,
+              "fallbackReasons": [
+                "reconcile"
+              ],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 0
+            }
+          ]
+        },
+        {
+          "requestId": "9299ab75-880a-4db9-93d9-75280ce4b48d",
+          "revision": "81c02669da6c298df44da7861c80905508ebf2cdfa7b9677234c38f43f8ee2ab",
+          "server": {
+            "save": 126.361,
+            "queue": 1.555,
+            "validation": 25.666,
+            "checkpoint": 0.396,
+            "write": 0.882,
+            "receipt": 68.423,
+            "serialization": 0.056
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89874,
+            "readResponses": 91300
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8.1,
+            "inputToRequestMs": 1088.9,
+            "scheduledToRequestMs": 934.4,
+            "requestToResponseMs": 161.7,
+            "inputToConfirmedMs": 1250.8
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": null,
+              "sseToDomMs": null,
+              "sseToFrameOpportunityMs": null,
+              "controllerInputToDomMs": 3305.192,
+              "applyKind": "incremental",
+              "applyMs": 6,
+              "fallbackReasons": [
+                "reconcile"
+              ],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 0
+            }
+          ]
+        },
+        {
+          "requestId": "9e43b470-82da-446d-a24a-e7cf6f1162d6",
+          "revision": "84485920f40aeda1aaa1e50b4b96a38b10dc03025ee1187a2c2db4c6de64cc91",
+          "server": {
+            "save": 114.303,
+            "queue": 1.52,
+            "validation": 30.586,
+            "checkpoint": 0.261,
+            "write": 0.762,
+            "receipt": 51.834,
+            "serialization": 0.049
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89894,
+            "readResponses": 91320
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 9.5,
+            "inputToRequestMs": 1103,
+            "scheduledToRequestMs": 936.9,
+            "requestToResponseMs": 166.2,
+            "inputToConfirmedMs": 1269.3
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": null,
+              "sseToDomMs": null,
+              "sseToFrameOpportunityMs": null,
+              "controllerInputToDomMs": 3213.436,
+              "applyKind": "incremental",
+              "applyMs": 4,
+              "fallbackReasons": [
+                "reconcile"
+              ],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 0
+            }
+          ]
+        },
+        {
+          "requestId": "996095f0-14b6-42ae-8ae8-e217fcb2c5df",
+          "revision": "752201b2be4a2fa0acef77b86b67279fde3ec90110cab7e83793e7447c9292f7",
+          "server": {
+            "save": 121.217,
+            "queue": 1.523,
+            "validation": 49.704,
+            "checkpoint": 0.255,
+            "write": 0.595,
+            "receipt": 39.513,
+            "serialization": 0.043
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89914,
+            "readResponses": 91340
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 7.9,
+            "inputToRequestMs": 1081.8,
+            "scheduledToRequestMs": 934.5,
+            "requestToResponseMs": 162.3,
+            "inputToConfirmedMs": 1244.1
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": null,
+              "sseToDomMs": null,
+              "sseToFrameOpportunityMs": null,
+              "controllerInputToDomMs": 3222.883,
+              "applyKind": "incremental",
+              "applyMs": 4,
+              "fallbackReasons": [
+                "reconcile"
+              ],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 0
+            }
+          ]
+        },
+        {
+          "requestId": "57a63449-e705-408b-9703-ba35d39ee2f8",
+          "revision": "5ed9fe4a9c698ae7ae3ab4073c20026e29c2e24f468cbea07e7ebd0d064ae3d5",
+          "server": {
+            "save": 112.891,
+            "queue": 1.946,
+            "validation": 30.6,
+            "checkpoint": 0.27,
+            "write": 0.624,
+            "receipt": 49.977,
+            "serialization": 0.071
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89934,
+            "readResponses": 91360
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 11.2,
+            "inputToRequestMs": 1090.2,
+            "scheduledToRequestMs": 936.9,
+            "requestToResponseMs": 161.1,
+            "inputToConfirmedMs": 1251.3
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": null,
+              "sseToDomMs": null,
+              "sseToFrameOpportunityMs": null,
+              "controllerInputToDomMs": 3271.592,
+              "applyKind": "incremental",
+              "applyMs": 4,
+              "fallbackReasons": [
+                "reconcile"
+              ],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 0
+            }
+          ]
+        },
+        {
+          "requestId": "c35f996d-b0c3-46b9-8a77-fa98e3ae1acf",
+          "revision": "7b412daa48081c0109dfe2a21ada2df3523e4562f30f2d61f24487103fc216f2",
+          "server": {
+            "save": 111.668,
+            "queue": 1.6,
+            "validation": 31.006,
+            "checkpoint": 0.284,
+            "write": 0.842,
+            "receipt": 46.701,
+            "serialization": 0.058
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89954,
+            "readResponses": 91380
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8.3,
+            "inputToRequestMs": 1082.1,
+            "scheduledToRequestMs": 935.8,
+            "requestToResponseMs": 166.9,
+            "inputToConfirmedMs": 1249
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": null,
+              "sseToDomMs": null,
+              "sseToFrameOpportunityMs": null,
+              "controllerInputToDomMs": 3287.367,
+              "applyKind": "incremental",
+              "applyMs": 4,
+              "fallbackReasons": [
+                "reconcile"
+              ],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 0
+            }
+          ]
+        },
+        {
+          "requestId": "f16d253a-c669-40ba-8a9f-643ddfafc247",
+          "revision": "e07bc33d60828f8334557804dc43641edac1be29f9e739f9ac68a1cdc663dc98",
+          "server": {
+            "save": 104.363,
+            "queue": 1.282,
+            "validation": 26.017,
+            "checkpoint": 0.23,
+            "write": 0.53,
+            "receipt": 46.609,
+            "serialization": 0.06
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89974,
+            "readResponses": 91400
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 7.9,
+            "inputToRequestMs": 1073.4,
+            "scheduledToRequestMs": 925.1,
+            "requestToResponseMs": 166,
+            "inputToConfirmedMs": 1239.5
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": null,
+              "sseToDomMs": null,
+              "sseToFrameOpportunityMs": null,
+              "controllerInputToDomMs": 3190.453,
+              "applyKind": "incremental",
+              "applyMs": 4,
+              "fallbackReasons": [
+                "reconcile"
+              ],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 0
+            }
+          ]
+        },
+        {
+          "requestId": "c451b9d0-02f5-4890-a9cb-a163289e011c",
+          "revision": "de3210fa642747f570163bc2a6034d582f3c0a4a17143915d014805a51b1b724",
+          "server": {
+            "save": 112.559,
+            "queue": 4.714,
+            "validation": 30.643,
+            "checkpoint": 0.267,
+            "write": 0.703,
+            "receipt": 46.914,
+            "serialization": 0.059
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89994,
+            "readResponses": 91420
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 9,
+            "inputToRequestMs": 1092.4,
+            "scheduledToRequestMs": 938.1,
+            "requestToResponseMs": 164.8,
+            "inputToConfirmedMs": 1257.3
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": null,
+              "sseToDomMs": null,
+              "sseToFrameOpportunityMs": null,
+              "controllerInputToDomMs": 3211.669,
+              "applyKind": "incremental",
+              "applyMs": 3,
+              "fallbackReasons": [
+                "reconcile"
+              ],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 0
+            }
+          ]
+        },
+        {
+          "requestId": "db4cf2d1-47f3-47ed-bb2d-8ef5f69c2070",
+          "revision": "9b1ecc6b795a945cb609bd70ad99ab49f8ec1bb9ccd1039ea1409dd308f7a5b3",
+          "server": {
+            "save": 110.305,
+            "queue": 1.582,
+            "validation": 31.409,
+            "checkpoint": 0.274,
+            "write": 0.558,
+            "receipt": 47.206,
+            "serialization": 0.048
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 90014,
+            "readResponses": 91440
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 9.2,
+            "inputToRequestMs": 1084.8,
+            "scheduledToRequestMs": 936.5,
+            "requestToResponseMs": 161,
+            "inputToConfirmedMs": 1245.8
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": null,
+              "sseToDomMs": null,
+              "sseToFrameOpportunityMs": null,
+              "controllerInputToDomMs": 3222.309,
+              "applyKind": "incremental",
+              "applyMs": 4,
+              "fallbackReasons": [
+                "reconcile"
+              ],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "synthetic-hidden-reader",
+      "paragraphs": 500,
+      "sourceBytes": 88229,
+      "connections": 2,
+      "clients": [
+        {
+          "engine": "chromium",
+          "version": "147.0.7727.15"
+        },
+        {
+          "engine": "chromium",
+          "version": "147.0.7727.15"
+        }
+      ],
+      "network": {
+        "model": "loopback"
+      },
+      "lifecycle": {
+        "model": "synthetic hidden; native scheduler not emulated"
+      },
+      "summary": {
+        "samples": 10,
+        "writer": {
+          "nativeInputToEditorChangeMs": {
+            "count": 10,
+            "median": 8.9,
+            "p95": 24
+          },
+          "inputToRequestMs": {
+            "count": 10,
+            "median": 1091.7,
+            "p95": 1132.7
+          },
+          "scheduledToRequestMs": {
+            "count": 10,
+            "median": 940.6,
+            "p95": 944.6
+          },
+          "requestToResponseMs": {
+            "count": 10,
+            "median": 164.4,
+            "p95": 166.8
+          },
+          "inputToConfirmedMs": {
+            "count": 10,
+            "median": 1253.5,
+            "p95": 1299.6
+          }
+        },
+        "readers": {
+          "sseToApplyMs": {
+            "count": 10,
+            "median": 6.5,
+            "p95": 9.9
+          },
+          "sseToDomMs": {
+            "count": 10,
+            "median": 141.5,
+            "p95": 152.3
+          },
+          "sseToFrameOpportunityMs": {
+            "count": 10,
+            "median": 227.8,
+            "p95": 237.8
+          },
+          "controllerInputToDomMs": {
+            "count": 10,
+            "median": 1533.226,
+            "p95": 1659.841
+          },
+          "applyMs": {
+            "count": 10,
+            "median": 4.1,
+            "p95": 6.7
+          }
+        },
+        "server": {
+          "save": {
+            "count": 10,
+            "median": 105.617,
+            "p95": 132.831
+          },
+          "queue": {
+            "count": 10,
+            "median": 1.463,
+            "p95": 3.717
+          },
+          "validation": {
+            "count": 10,
+            "median": 29.806,
+            "p95": 50.761
+          },
+          "checkpoint": {
+            "count": 10,
+            "median": 0.244,
+            "p95": 0.799
+          },
+          "write": {
+            "count": 10,
+            "median": 0.568,
+            "p95": 0.822
+          },
+          "receipt": {
+            "count": 10,
+            "median": 45.712,
+            "p95": 52.217
+          },
+          "serialization": {
+            "count": 10,
+            "median": 0.046,
+            "p95": 0.048
+          }
+        },
+        "bytes": {
+          "saveRequest": {
+            "count": 10,
+            "median": 436,
+            "p95": 436
+          },
+          "saveResponse": {
+            "count": 10,
+            "median": 89934,
+            "p95": 90014
+          },
+          "readResponses": {
+            "count": 10,
+            "median": 1512,
+            "p95": 1512
+          }
+        },
+        "sseJsonBytes": {
+          "count": 10,
+          "median": 877,
+          "p95": 877
+        },
+        "fallbacks": {
+          "affectedReaders": 0,
+          "totalReaders": 10,
+          "reasons": {}
+        },
+        "merges": 0,
+        "conflicts": 0
+      },
+      "samples": [
+        {
+          "requestId": "fdfeb8b4-a4e6-4c04-ac8d-a9c7d0a507e9",
+          "revision": "fd17df8bcd5c7691fce663dd85afd5bb14fe346870c125f229e070e1b40da6c4",
+          "server": {
+            "save": 104.146,
+            "queue": 1.345,
+            "validation": 28.901,
+            "checkpoint": 0.799,
+            "write": 0.615,
+            "receipt": 44.503,
+            "serialization": 0.045
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89834,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 24,
+            "inputToRequestMs": 1132.7,
+            "scheduledToRequestMs": 944.6,
+            "requestToResponseMs": 166.8,
+            "inputToConfirmedMs": 1299.6
+          },
+          "readers": [
+            {
+              "visibility": "hidden",
+              "visibilityModel": "synthetic-document-property",
+              "sseToApplyMs": 9.9,
+              "sseToDomMs": 152.3,
+              "sseToFrameOpportunityMs": 237.8,
+              "controllerInputToDomMs": 1659.841,
+              "applyKind": "incremental",
+              "applyMs": 6.699999809265137,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "52f0fe11-710b-415e-af0c-d5e72446fd68",
+          "revision": "5aa543905d374d498dee99ba3101235afc6e8a2312a1cca8cda11b0c3c574d93",
+          "server": {
+            "save": 104.891,
+            "queue": 3.717,
+            "validation": 29.806,
+            "checkpoint": 0.251,
+            "write": 0.568,
+            "receipt": 41.542,
+            "serialization": 0.046
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89854,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8.7,
+            "inputToRequestMs": 1091.7,
+            "scheduledToRequestMs": 938.6,
+            "requestToResponseMs": 160.4,
+            "inputToConfirmedMs": 1252.2
+          },
+          "readers": [
+            {
+              "visibility": "hidden",
+              "visibilityModel": "synthetic-document-property",
+              "sseToApplyMs": 6.8,
+              "sseToDomMs": 144.6,
+              "sseToFrameOpportunityMs": 229.2,
+              "controllerInputToDomMs": 1473.597,
+              "applyKind": "incremental",
+              "applyMs": 4.5,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "30a71880-b6c0-481a-bdb7-d8eb621fceb4",
+          "revision": "73481ad81484eafa190b4752090c80339f19383389353749d52fe1ac296f4dee",
+          "server": {
+            "save": 104.161,
+            "queue": 1.46,
+            "validation": 26.984,
+            "checkpoint": 0.239,
+            "write": 0.53,
+            "receipt": 46.053,
+            "serialization": 0.048
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89874,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8,
+            "inputToRequestMs": 1082.3,
+            "scheduledToRequestMs": 937.8,
+            "requestToResponseMs": 165.6,
+            "inputToConfirmedMs": 1248
+          },
+          "readers": [
+            {
+              "visibility": "hidden",
+              "visibilityModel": "synthetic-document-property",
+              "sseToApplyMs": 6.5,
+              "sseToDomMs": 134.2,
+              "sseToFrameOpportunityMs": 214.1,
+              "controllerInputToDomMs": 1574.512,
+              "applyKind": "incremental",
+              "applyMs": 4.200000047683716,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "193dd651-e6f0-4da9-b486-0ae712287525",
+          "revision": "dfbdb00f7b0890962dca4fe0b0e4ae62927f013a8bfe59ea504945735bc12c2d",
+          "server": {
+            "save": 105.617,
+            "queue": 1.38,
+            "validation": 29.749,
+            "checkpoint": 0.243,
+            "write": 0.542,
+            "receipt": 45.102,
+            "serialization": 0.047
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89894,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 9.1,
+            "inputToRequestMs": 1091.8,
+            "scheduledToRequestMs": 942.2,
+            "requestToResponseMs": 163.9,
+            "inputToConfirmedMs": 1255.8
+          },
+          "readers": [
+            {
+              "visibility": "hidden",
+              "visibilityModel": "synthetic-document-property",
+              "sseToApplyMs": 7.2,
+              "sseToDomMs": 141.5,
+              "sseToFrameOpportunityMs": 227.8,
+              "controllerInputToDomMs": 1533.226,
+              "applyKind": "incremental",
+              "applyMs": 4.400000095367432,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "4a8f8831-b13d-4304-ba62-8aa4b3942f1e",
+          "revision": "47ebe5312f18c6ac7644cb2b481679eb6838fb1a65f7bb5d79b12bef397134ac",
+          "server": {
+            "save": 132.831,
+            "queue": 1.3,
+            "validation": 50.761,
+            "checkpoint": 0.244,
+            "write": 0.822,
+            "receipt": 48.639,
+            "serialization": 0.042
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89914,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8.4,
+            "inputToRequestMs": 1069.9,
+            "scheduledToRequestMs": 926.3,
+            "requestToResponseMs": 164.8,
+            "inputToConfirmedMs": 1234.7
+          },
+          "readers": [
+            {
+              "visibility": "hidden",
+              "visibilityModel": "synthetic-document-property",
+              "sseToApplyMs": 6.1,
+              "sseToDomMs": 143.9,
+              "sseToFrameOpportunityMs": 231.2,
+              "controllerInputToDomMs": 1527.364,
+              "applyKind": "incremental",
+              "applyMs": 3.9000000953674316,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "82fd1bef-3b64-4dcd-9a0e-b34b244ac1c9",
+          "revision": "a3222c808cb2803b5caf325643f9342644bdff56276a0d183d274839a8f10d67",
+          "server": {
+            "save": 105.302,
+            "queue": 1.51,
+            "validation": 29.031,
+            "checkpoint": 0.22,
+            "write": 0.529,
+            "receipt": 45.712,
+            "serialization": 0.04
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89934,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 9.8,
+            "inputToRequestMs": 1108.8,
+            "scheduledToRequestMs": 943.2,
+            "requestToResponseMs": 164,
+            "inputToConfirmedMs": 1272.9
+          },
+          "readers": [
+            {
+              "visibility": "hidden",
+              "visibilityModel": "synthetic-document-property",
+              "sseToApplyMs": 6.1,
+              "sseToDomMs": 131.8,
+              "sseToFrameOpportunityMs": 212.5,
+              "controllerInputToDomMs": 1545.912,
+              "applyKind": "incremental",
+              "applyMs": 3.799999952316284,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "c81e6b7f-5d15-4fe1-8836-0f2c9a367b20",
+          "revision": "04e27ee81a80273c567fa846819aaee5cf1b5a252179ba5d66a617d0677a4e13",
+          "server": {
+            "save": 111.477,
+            "queue": 1.463,
+            "validation": 28.701,
+            "checkpoint": 0.249,
+            "write": 0.518,
+            "receipt": 52.217,
+            "serialization": 0.044
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89954,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8.3,
+            "inputToRequestMs": 1089.2,
+            "scheduledToRequestMs": 940.6,
+            "requestToResponseMs": 160,
+            "inputToConfirmedMs": 1249.3
+          },
+          "readers": [
+            {
+              "visibility": "hidden",
+              "visibilityModel": "synthetic-document-property",
+              "sseToApplyMs": 6,
+              "sseToDomMs": 133.9,
+              "sseToFrameOpportunityMs": 215.8,
+              "controllerInputToDomMs": 1517.096,
+              "applyKind": "incremental",
+              "applyMs": 3.799999952316284,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "315b71fa-120e-4a04-90f5-29e1c2d5f558",
+          "revision": "e91bff459f4b8f312eaf1adb2461d6a0dbb5a0f944bb9b645e956c348f836c48",
+          "server": {
+            "save": 109.5,
+            "queue": 1.327,
+            "validation": 34.792,
+            "checkpoint": 0.251,
+            "write": 0.57,
+            "receipt": 41.973,
+            "serialization": 0.04
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89974,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 7.9,
+            "inputToRequestMs": 1064.3,
+            "scheduledToRequestMs": 922.5,
+            "requestToResponseMs": 162.5,
+            "inputToConfirmedMs": 1226.9
+          },
+          "readers": [
+            {
+              "visibility": "hidden",
+              "visibilityModel": "synthetic-document-property",
+              "sseToApplyMs": 6.3,
+              "sseToDomMs": 133.7,
+              "sseToFrameOpportunityMs": 213.1,
+              "controllerInputToDomMs": 1491.822,
+              "applyKind": "incremental",
+              "applyMs": 3.8999998569488525,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "24b62886-a312-4724-a0bc-b1d4a969ceb7",
+          "revision": "b8020e2cec6393e6c8eea706303c0816b2a3154e274baad4c78ca55091650a85",
+          "server": {
+            "save": 102.931,
+            "queue": 1.597,
+            "validation": 32.089,
+            "checkpoint": 0.227,
+            "write": 0.495,
+            "receipt": 39.697,
+            "serialization": 0.046
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89994,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 9,
+            "inputToRequestMs": 1093.4,
+            "scheduledToRequestMs": 942.2,
+            "requestToResponseMs": 164.4,
+            "inputToConfirmedMs": 1257.8
+          },
+          "readers": [
+            {
+              "visibility": "hidden",
+              "visibilityModel": "synthetic-document-property",
+              "sseToApplyMs": 6.1,
+              "sseToDomMs": 131.5,
+              "sseToFrameOpportunityMs": 211.7,
+              "controllerInputToDomMs": 1526.727,
+              "applyKind": "incremental",
+              "applyMs": 3.9000000953674316,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "9ea4310c-8ae5-498f-baca-b88227ad986b",
+          "revision": "55fa927405a4330d15e498b475ddb96c304c4f7912ff31c5791a002a3560c354",
+          "server": {
+            "save": 112.666,
+            "queue": 1.75,
+            "validation": 31.711,
+            "checkpoint": 0.233,
+            "write": 0.589,
+            "receipt": 48.604,
+            "serialization": 0.047
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 90014,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8.9,
+            "inputToRequestMs": 1089.1,
+            "scheduledToRequestMs": 939.3,
+            "requestToResponseMs": 164.4,
+            "inputToConfirmedMs": 1253.5
+          },
+          "readers": [
+            {
+              "visibility": "hidden",
+              "visibilityModel": "synthetic-document-property",
+              "sseToApplyMs": 6.8,
+              "sseToDomMs": 143,
+              "sseToFrameOpportunityMs": 229.3,
+              "controllerInputToDomMs": 1545.47,
+              "applyKind": "incremental",
+              "applyMs": 4.099999904632568,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ipad-webkit-reader",
+      "paragraphs": 500,
+      "sourceBytes": 88229,
+      "connections": 2,
+      "clients": [
+        {
+          "engine": "chromium",
+          "version": "147.0.7727.15"
+        },
+        {
+          "engine": "webkit",
+          "version": "26.4"
+        }
+      ],
+      "network": {
+        "model": "loopback"
+      },
+      "lifecycle": {
+        "model": "native automation visibility"
+      },
+      "summary": {
+        "samples": 10,
+        "writer": {
+          "nativeInputToEditorChangeMs": {
+            "count": 10,
+            "median": 8.7,
+            "p95": 24.5
+          },
+          "inputToRequestMs": {
+            "count": 10,
+            "median": 1082.7,
+            "p95": 1121.1
+          },
+          "scheduledToRequestMs": {
+            "count": 10,
+            "median": 936.9,
+            "p95": 943
+          },
+          "requestToResponseMs": {
+            "count": 10,
+            "median": 167.3,
+            "p95": 172.2
+          },
+          "inputToConfirmedMs": {
+            "count": 10,
+            "median": 1248.9,
+            "p95": 1284
+          }
+        },
+        "readers": {
+          "sseToApplyMs": {
+            "count": 10,
+            "median": 8,
+            "p95": 11
+          },
+          "sseToDomMs": {
+            "count": 10,
+            "median": 167,
+            "p95": 183
+          },
+          "sseToFrameOpportunityMs": {
+            "count": 10,
+            "median": 382,
+            "p95": 420
+          },
+          "controllerInputToDomMs": {
+            "count": 10,
+            "median": 1574.312,
+            "p95": 1623.353
+          },
+          "applyMs": {
+            "count": 10,
+            "median": 4,
+            "p95": 6
+          }
+        },
+        "server": {
+          "save": {
+            "count": 10,
+            "median": 116.779,
+            "p95": 142.808
+          },
+          "queue": {
+            "count": 10,
+            "median": 1.595,
+            "p95": 7.29
+          },
+          "validation": {
+            "count": 10,
+            "median": 29.679,
+            "p95": 52.722
+          },
+          "checkpoint": {
+            "count": 10,
+            "median": 0.364,
+            "p95": 1.515
+          },
+          "write": {
+            "count": 10,
+            "median": 0.675,
+            "p95": 2.104
+          },
+          "receipt": {
+            "count": 10,
+            "median": 50.103,
+            "p95": 70.259
+          },
+          "serialization": {
+            "count": 10,
+            "median": 0.046,
+            "p95": 0.081
+          }
+        },
+        "bytes": {
+          "saveRequest": {
+            "count": 10,
+            "median": 436,
+            "p95": 436
+          },
+          "saveResponse": {
+            "count": 10,
+            "median": 89934,
+            "p95": 90014
+          },
+          "readResponses": {
+            "count": 10,
+            "median": 1512,
+            "p95": 1512
+          }
+        },
+        "sseJsonBytes": {
+          "count": 10,
+          "median": 877,
+          "p95": 877
+        },
+        "fallbacks": {
+          "affectedReaders": 0,
+          "totalReaders": 10,
+          "reasons": {}
+        },
+        "merges": 0,
+        "conflicts": 0
+      },
+      "samples": [
+        {
+          "requestId": "3ad04f3c-b8ca-4391-8379-fe4c0fb86785",
+          "revision": "0d82776f7155c0cbf012bbd935f0329902a9530e3ac4a954c6032f4cbf44da21",
+          "server": {
+            "save": 105.985,
+            "queue": 1.724,
+            "validation": 28.865,
+            "checkpoint": 0.76,
+            "write": 0.536,
+            "receipt": 42.283,
+            "serialization": 0.049
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89834,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 24.5,
+            "inputToRequestMs": 1121.1,
+            "scheduledToRequestMs": 943,
+            "requestToResponseMs": 162.8,
+            "inputToConfirmedMs": 1284
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 11,
+              "sseToDomMs": 172,
+              "sseToFrameOpportunityMs": 420,
+              "controllerInputToDomMs": 1585.121,
+              "applyKind": "incremental",
+              "applyMs": 6,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "31196113-1605-4d83-b30d-ffa516a4b6fc",
+          "revision": "aa507ebceb238c13ecc834a0bc557d0117161b560390bf9d436e146a63c40673",
+          "server": {
+            "save": 106.342,
+            "queue": 4.13,
+            "validation": 28.256,
+            "checkpoint": 1.515,
+            "write": 0.521,
+            "receipt": 43.758,
+            "serialization": 0.046
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89854,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8.2,
+            "inputToRequestMs": 1082.7,
+            "scheduledToRequestMs": 935.9,
+            "requestToResponseMs": 168.5,
+            "inputToConfirmedMs": 1251.4
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 7,
+              "sseToDomMs": 169,
+              "sseToFrameOpportunityMs": 411,
+              "controllerInputToDomMs": 1492.319,
+              "applyKind": "incremental",
+              "applyMs": 4,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "866a99af-03eb-4122-a141-645b0b56f365",
+          "revision": "571254e6cf5860441358fe25e986f6a96a6fe048a8e6d3d354cd7db11252f583",
+          "server": {
+            "save": 116.779,
+            "queue": 1.778,
+            "validation": 31.347,
+            "checkpoint": 0.372,
+            "write": 0.899,
+            "receipt": 50.103,
+            "serialization": 0.081
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89874,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 9,
+            "inputToRequestMs": 1082.8,
+            "scheduledToRequestMs": 938.6,
+            "requestToResponseMs": 166.1,
+            "inputToConfirmedMs": 1248.9
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 9,
+              "sseToDomMs": 155,
+              "sseToFrameOpportunityMs": 382,
+              "controllerInputToDomMs": 1599.532,
+              "applyKind": "incremental",
+              "applyMs": 5.0000000000009095,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "68aeb973-f768-4da3-a84a-c6f37bb8c21a",
+          "revision": "f2a9c96dff35d07e0c470864c611858cf1ff5475ef0ca14b9e05564421bfb355",
+          "server": {
+            "save": 117.439,
+            "queue": 1.456,
+            "validation": 29.488,
+            "checkpoint": 0.211,
+            "write": 0.539,
+            "receipt": 56.769,
+            "serialization": 0.044
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89894,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8.7,
+            "inputToRequestMs": 1097,
+            "scheduledToRequestMs": 942.6,
+            "requestToResponseMs": 167.3,
+            "inputToConfirmedMs": 1264.3
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 7,
+              "sseToDomMs": 166,
+              "sseToFrameOpportunityMs": 307,
+              "controllerInputToDomMs": 1563.888,
+              "applyKind": "incremental",
+              "applyMs": 4,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "c36a957b-fb78-4f33-b6d8-93939f728a45",
+          "revision": "24e35429363fb17f37b7f977a122213ccc9048b335e8e0276f01656a9438c8c9",
+          "server": {
+            "save": 109.428,
+            "queue": 1.414,
+            "validation": 30.435,
+            "checkpoint": 0.252,
+            "write": 0.509,
+            "receipt": 46.952,
+            "serialization": 0.074
+          },
+          "bytes": {
+            "saveRequest": 434,
+            "saveResponse": 89914,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 7.3,
+            "inputToRequestMs": 1077.2,
+            "scheduledToRequestMs": 936.9,
+            "requestToResponseMs": 165.1,
+            "inputToConfirmedMs": 1242.4
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 8,
+              "sseToDomMs": 167,
+              "sseToFrameOpportunityMs": 389,
+              "controllerInputToDomMs": 1540.318,
+              "applyKind": "incremental",
+              "applyMs": 5,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 875
+            }
+          ]
+        },
+        {
+          "requestId": "72344e75-e22a-4db2-a2a2-b691836f015b",
+          "revision": "70c1dad982610b8e75a5e8e66e2977426121babc623bde6996676913b5b09cea",
+          "server": {
+            "save": 142.808,
+            "queue": 1.562,
+            "validation": 52.722,
+            "checkpoint": 0.269,
+            "write": 0.675,
+            "receipt": 57.509,
+            "serialization": 0.038
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89934,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 9.6,
+            "inputToRequestMs": 1086.6,
+            "scheduledToRequestMs": 940.6,
+            "requestToResponseMs": 161.3,
+            "inputToConfirmedMs": 1247.9
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 8,
+              "sseToDomMs": 152,
+              "sseToFrameOpportunityMs": 351,
+              "controllerInputToDomMs": 1595.118,
+              "applyKind": "incremental",
+              "applyMs": 4,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "ab28f27a-9018-4518-9896-79db51a0d903",
+          "revision": "c03bd4baa13644415937c76ee20a840a73f754ac7112991458d05b7e3fbce8f4",
+          "server": {
+            "save": 133.383,
+            "queue": 1.155,
+            "validation": 26.131,
+            "checkpoint": 0.248,
+            "write": 2.104,
+            "receipt": 70.259,
+            "serialization": 0.046
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89954,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8,
+            "inputToRequestMs": 1059.7,
+            "scheduledToRequestMs": 917.5,
+            "requestToResponseMs": 167.4,
+            "inputToConfirmedMs": 1227.1
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 7,
+              "sseToDomMs": 163,
+              "sseToFrameOpportunityMs": 381,
+              "controllerInputToDomMs": 1538.16,
+              "applyKind": "incremental",
+              "applyMs": 4.000000000001819,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "8aa58963-5d99-4722-992c-28fd80348d2f",
+          "revision": "4e5c33c42456b765bbb2ab63a1e9aae9b281c8f7b42820210c294918128f58f5",
+          "server": {
+            "save": 102.769,
+            "queue": 1.459,
+            "validation": 25.533,
+            "checkpoint": 0.364,
+            "write": 0.569,
+            "receipt": 44.976,
+            "serialization": 0.047
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89974,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8.1,
+            "inputToRequestMs": 1056.5,
+            "scheduledToRequestMs": 911.9,
+            "requestToResponseMs": 172.2,
+            "inputToConfirmedMs": 1228.9
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 9,
+              "sseToDomMs": 183,
+              "sseToFrameOpportunityMs": 333,
+              "controllerInputToDomMs": 1623.353,
+              "applyKind": "incremental",
+              "applyMs": 6,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "89017884-e30f-4e10-a24f-684b5d38594e",
+          "revision": "bea49a9eee4e1657fb5ada5c26298d9f14a96cb2f47f2ed0672602aa07c11059",
+          "server": {
+            "save": 111.067,
+            "queue": 1.595,
+            "validation": 29.679,
+            "checkpoint": 0.249,
+            "write": 0.693,
+            "receipt": 49.003,
+            "serialization": 0.042
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 89994,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 7.3,
+            "inputToRequestMs": 1075,
+            "scheduledToRequestMs": 933.2,
+            "requestToResponseMs": 165,
+            "inputToConfirmedMs": 1240
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 8,
+              "sseToDomMs": 165,
+              "sseToFrameOpportunityMs": 394,
+              "controllerInputToDomMs": 1536.339,
+              "applyKind": "incremental",
+              "applyMs": 4,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        },
+        {
+          "requestId": "473cbb4e-f9d0-4ab3-9cd6-96bea4bba5a9",
+          "revision": "173c14a7a4a91a654dfa3d935820c912f3efded1f05baf0147217eedebb5afaa",
+          "server": {
+            "save": 129.838,
+            "queue": 7.29,
+            "validation": 41.776,
+            "checkpoint": 0.441,
+            "write": 0.694,
+            "receipt": 50.251,
+            "serialization": 0.04
+          },
+          "bytes": {
+            "saveRequest": 436,
+            "saveResponse": 90014,
+            "readResponses": 1512
+          },
+          "writer": {
+            "nativeInputToEditorChangeMs": 8.8,
+            "inputToRequestMs": 1081.2,
+            "scheduledToRequestMs": 936.7,
+            "requestToResponseMs": 168.2,
+            "inputToConfirmedMs": 1249.4
+          },
+          "readers": [
+            {
+              "visibility": "visible",
+              "visibilityModel": "native-automation",
+              "sseToApplyMs": 7,
+              "sseToDomMs": 171,
+              "sseToFrameOpportunityMs": 314,
+              "controllerInputToDomMs": 1574.312,
+              "applyKind": "incremental",
+              "applyMs": 4,
+              "fallbackReasons": [],
+              "merges": 0,
+              "conflicts": 0,
+              "sseJsonBytes": 877
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
