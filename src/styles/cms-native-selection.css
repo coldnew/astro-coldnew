@@ -1,0 +1,33 @@
+.cms-touch-block-menu { display: none; }
+@media (pointer: coarse) {
+  .cms-format-toolbar { flex-wrap: wrap; max-width: calc(100vw - 16px); }
+  .cms-format-toolbar .yoopta-ui-floating-toolbar-group { display: contents; }
+  .cms-format-toolbar .yoopta-ui-floating-toolbar-button { min-height: 40px; min-width: 36px; flex-shrink: 0; }
+}
+@media (pointer: coarse) and (max-width: 640px) {
+  /* Reserve the gutter before focus, so selection handles never cause reflow. */
+  .cms-block-interaction { padding-inline-end: 44px; }
+  .cms-touch-block-menu {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    visibility: hidden;
+    position: absolute;
+    inset: 0 0 auto auto;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--cms-text-muted);
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .cms-block-interaction:focus-within > .cms-touch-block-menu { visibility: visible; }
+  /* A native handle may extend into the gutter; never put a tap target there
+     while text is selected, even when the format toolbar is temporarily hidden. */
+  body:has(.cms-format-toolbar) .cms-touch-block-menu { visibility: hidden; }
+  .cms-touch-block-menu:focus-visible { outline: 2px solid var(--cms-accent); }
+  body:has(.cms-block-pick-mode) .cms-touch-block-menu { display: none; }
+}

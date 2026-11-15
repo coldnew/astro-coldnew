@@ -77,7 +77,8 @@ export function WorkspaceContextMenu({
   useEffect(() => {
     let touchContext = false;
     const pointer = (event: PointerEvent) => {
-      touchContext = event.pointerType === 'touch';
+      touchContext =
+        event.pointerType === 'touch' || event.pointerType === 'pen';
     };
     const typing = () => {
       touchContext = false;
@@ -96,9 +97,9 @@ export function WorkspaceContextMenu({
       )
         return;
       if (
-        target.closest('.cms-context-surface [data-yoopta-block-id]') &&
         leaveLongPressToSystem(target) &&
-        (touchContext || (event as PointerEvent).pointerType === 'touch')
+        (touchContext ||
+          ['touch', 'pen'].includes((event as PointerEvent).pointerType))
       ) {
         setMenu(null);
         return;

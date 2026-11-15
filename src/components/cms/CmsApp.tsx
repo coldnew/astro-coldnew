@@ -66,7 +66,7 @@ import {
   selectedPostUrl,
   splitSelectedParagraph,
 } from './ai-scope';
-import { BlockDeletionControls } from './BlockDeletionControls';
+import { BlockDeletionControls, TouchBlockMenu } from './BlockDeletionControls';
 import { withBlockHistory } from './block-history';
 import { copyText, uniqueId } from './browser-utils';
 import { ChatView, NEW_CHAT } from './ChatView';
@@ -1349,6 +1349,7 @@ export function CmsApp() {
     []
   );
   const textareaRef = useRef<SourceEditorHandle>(null);
+  const editorPointerType = useRef('mouse');
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const syncingEditor = useRef(false);
@@ -10484,10 +10485,19 @@ export function CmsApp() {
                                     <SortableBlock id={blockId} useDragHandle>
                                       <div
                                         className="cms-block-interaction"
+                                        onPointerDownCapture={(event) => {
+                                          editorPointerType.current =
+                                            event.pointerType;
+                                        }}
                                         onMouseDown={(event) =>
-                                          beginEditorTextDrag(event, editor)
+                                          beginEditorTextDrag(
+                                            event,
+                                            editor,
+                                            editorPointerType.current
+                                          )
                                         }
                                       >
+                                        <TouchBlockMenu blockId={blockId} />
                                         {annotationController.markers.get(
                                           blockId
                                         )?.length ? (
@@ -10568,8 +10578,8 @@ export function CmsApp() {
                                                 }
                                               >
                                                 {annotationController.reanchor
-                                                  ? '連結到這段原文'
-                                                  : '批注選取內容'}
+                                                  ? '連結原文'
+                                                  : '批注'}
                                               </FloatingToolbar.Button>
                                             )}
                                             <FloatingToolbar.Button
@@ -10582,7 +10592,7 @@ export function CmsApp() {
                                                 )
                                               }
                                             >
-                                              選取整段
+                                              整段
                                             </FloatingToolbar.Button>
                                             <FloatingToolbar.Button
                                               className="cms-touch-selection-action"
@@ -10591,7 +10601,7 @@ export function CmsApp() {
                                                 extendTouchTextSelection(editor)
                                               }
                                             >
-                                              延伸到下一段（整段）
+                                              整段延伸
                                             </FloatingToolbar.Button>
                                             {(
                                               [

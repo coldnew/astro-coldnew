@@ -2202,3 +2202,12 @@ Synology Drive 備份整合與工作區搬移已移出目前任務清單；待�
 設計方向：這是「目前執行中的筆記伺服器程式」版本紀錄，不是文章版本紀錄，也不沿用只描述靜態 Blog 建置的 `build-info.json` 或 GitHub Pages 部署收據。以伺服器啟動時的程式 commit 作為版本邊界，對照上次執行版本，列出期間修改伺服器／介面程式碼的 commit 標題、短 SHA 與日期；在伺服器設定／診斷頁唯讀顯示目前版本、啟動時間與變更摘要。只列摘要，不提供原始 diff；排除 `workspace/` 筆記、附件、財務與聊天資料。沒有 Git 基準、歷史無法比較或來源有未提交程式碼時，明確標示紀錄不完整，不猜測或宣稱沒有變更。
 
 - [ ] SRV01 顯示筆記伺服器程式版本與變更紀錄。伺服器啟動時固定記錄實際執行程式的 commit／程式碼指紋，與上次已觀察版本比較；相同版本重啟不重複建立變更項目。設定／診斷頁顯示目前執行版本、啟動時間，以及自前一版本以來的程式 commit 摘要。驗收：紀錄跨服務重啟保留；只納入程式碼與必要設定／相依檔案，不納入 `workspace/`、公開文章／快照或產物；髒工作目錄、無 Git metadata、非線性／改寫歷史均顯示「無法完整比較」而不漏報為零變更；API 唯讀且不回傳原始 diff、私人內容、憑證或絕對路徑；commit 標題以純文字呈現。以隔離 Git repo 測試首次啟動、同版本重啟、新 commit、未提交程式碼、歷史改寫與紀錄損毀；不觸發部署或網路請求。
+
+
+## iOS 選字操作改善（2026-11-15）
+
+- [x] IOS01 軟體修正：所有寬度的觸控／手寫筆文字長按交還系統，包括標題、來源碼及唯讀文字；不再由 650ms 計時器開區塊選單。手機聚焦區塊右側提供 44px「區塊選單」，沿用多選入口。觸控相容 mouse 事件不再啟動桌面 Range 拖曳；工具列在 pointerdown 保留選取，短標籤換行排列。
+  驗證：`scripts/verify-notes-ios-selection.mjs` 在 WebKit iPhone 390px、iPad Split View 507px、直向與橫向通過；涵蓋文字／連結／標題／來源碼／唯讀 contextmenu、touch／pen 相容事件、精確九字元粗體、手機區塊多選、未知 MDX 與 metadata 保留。既有 iPad selection、Chromium／Firefox context、CMS 27 個 RWD 情境、16 個選取相關單元測試通過；notes build、修改 TS 檔 Biome、Astro check（0 errors／0 warnings）通過。
+- [ ] IOS01-H 實機驗收：iPhone／iPad Safari 長按、放大鏡、原生選字把手、鍵盤出現後工具列位置，以及捲動時的操作。WebKit 腳本建立 DOM Range，不能代替原生把手驗收。跨獨立 Slate 區塊仍使用「整段／整段延伸」及區塊多選；IP12／SYS16 的實機項目維持待驗。
+
+版本判斷：屬既有功能修復，正式基準建立後適合 patch；目前仍等待首版 `v0.1.0` 與 REL01–REL03，已寫入 Unreleased，本次不建立 tag、不 push 或部署。

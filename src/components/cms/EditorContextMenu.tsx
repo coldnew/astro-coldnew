@@ -124,15 +124,16 @@ type Menu = {
 };
 /**
  * Whether a long press here belongs to the system: text a finger can select
- * (inside an editable block, not a card or image), on screens that show the
- * ⋮⋮ block handle. Phones hide the handle (no room beside the text), so
- * there the long press still opens the block menu.
+ * (including narrow phones, readonly text and native text fields).
+ * Block actions have explicit buttons; text never needs a competing timer.
  */
 export function leaveLongPressToSystem(target: Element) {
-  const editable = target.closest('[contenteditable]');
-  return (
-    editable?.getAttribute('contenteditable') === 'true' &&
-    window.matchMedia('(min-width: 641px)').matches
+  const editable = target.closest<HTMLElement>('[contenteditable]');
+  return Boolean(
+    target.closest('input,textarea,.cm-content') ||
+      editable?.isContentEditable ||
+      (editable?.matches('[data-slate-editor]') &&
+        !target.closest('[data-slate-void="true"]'))
   );
 }
 
@@ -466,7 +467,8 @@ export function EditorContextMenu({
     <div
       className="cms-context-surface"
       onPointerDown={(event) => {
-        touchContext.current = event.pointerType === 'touch';
+        touchContext.current =
+          event.pointerType === 'touch' || event.pointerType === 'pen';
         cancelTouch();
         longPressed.current = false;
         if (
@@ -517,7 +519,9 @@ export function EditorContextMenu({
           target &&
           leaveLongPressToSystem(target) &&
           (touchContext.current ||
-            (event.nativeEvent as PointerEvent).pointerType === 'touch')
+            ['touch', 'pen'].includes(
+              (event.nativeEvent as PointerEvent).pointerType
+            ))
         ) {
           event.stopPropagation();
           return;

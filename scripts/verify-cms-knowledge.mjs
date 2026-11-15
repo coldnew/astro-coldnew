@@ -322,11 +322,19 @@ try {
     clientX: 150,
     clientY: 200,
   });
-  await contextMenu.waitFor();
+  await delay(750);
+  assert.equal(
+    await contextMenu.count(),
+    0,
+    'Text long press belongs to native selection even at 390px'
+  );
   await rightTarget.dispatchEvent('pointerup', {
     pointerType: 'touch',
     isPrimary: true,
   });
+  // A real mouse context menu remains available in a narrow desktop window.
+  await rightTarget.click({ button: 'right' });
+  await contextMenu.waitFor();
   await mkdir('agent-screenshots', { recursive: true });
   await page.screenshot({ path: 'agent-screenshots/block-context-mobile.png' });
   await page.keyboard.press('Escape');

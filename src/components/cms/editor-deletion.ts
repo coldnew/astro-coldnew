@@ -53,7 +53,8 @@ export function beginEditorTextDrag(
     clientY: number;
     stopPropagation: () => void;
   },
-  editor: YooEditor
+  editor: YooEditor,
+  pointerType = 'mouse'
 ) {
   const target = event.target instanceof Element ? event.target : null;
   if (
@@ -66,6 +67,12 @@ export function beginEditorTextDrag(
     target.closest('input,textarea,button,select,[contenteditable="false"]')
   )
     return;
+  // iOS may synthesize mouse events after a finger/Pencil gesture. Leave the
+  // native range alone; only stop Yoopta's outer desktop drag handling.
+  if (pointerType === 'touch' || pointerType === 'pen') {
+    event.stopPropagation();
+    return;
+  }
   const id = target.closest<HTMLElement>('[data-yoopta-block-id]')?.dataset
     .yooptaBlockId;
   const block = id ? editor.getEditorValue()[id] : undefined;

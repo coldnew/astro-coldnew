@@ -159,6 +159,20 @@ export function ViewportToolbar({
   return createPortal(
     <div
       {...props}
+      onPointerDownCapture={(event) => {
+        props.onPointerDownCapture?.(event);
+        // On iOS focus can move before the compatibility mousedown arrives.
+        // Protect the range only for an intentional action; handles and page
+        // gestures remain passive and retain all native defaults.
+        if (
+          !event.defaultPrevented &&
+          event.isPrimary &&
+          (event.pointerType === 'touch' || event.pointerType === 'pen') &&
+          event.target instanceof Element &&
+          event.target.closest('button:not(:disabled)')
+        )
+          event.preventDefault();
+      }}
       hidden={hidden}
       ref={marker}
       role="toolbar"

@@ -6,6 +6,7 @@ import {
   Copy,
   FilePlus,
   GripVertical,
+  MoreHorizontal,
   Plus,
   Trash2,
   X,
@@ -33,10 +34,48 @@ import {
   movePickedBlocks,
   useTouchBlockSelection,
 } from './touch-block-selection';
+import '../../styles/cms-native-selection.css';
 
 /** Opens the block menu for `detail.blockId` at `detail.x/y`. */
 export const OPEN_BLOCK_MENU_EVENT = 'cms:open-block-menu';
 export type BlockMenuRequest = { blockId: string; x: number; y: number };
+
+/** Phones hide the floating handles; use a separate gutter, never text long-press. */
+export function TouchBlockMenu({ blockId }: { blockId: string }) {
+  const editor = useYooptaEditor();
+  if (editor.readOnly) return null;
+  return (
+    <button
+      type="button"
+      contentEditable={false}
+      className="cms-touch-block-menu"
+      aria-label="區塊選單"
+      aria-haspopup="menu"
+      onPointerDown={(event) => {
+        if (event.pointerType === 'touch' || event.pointerType === 'pen')
+          event.preventDefault();
+        event.stopPropagation();
+      }}
+      onMouseDown={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (editor.readOnly || !editor.getEditorValue()[blockId]) return;
+        selectEditorBlock(editor, blockId);
+        const rect = event.currentTarget.getBoundingClientRect();
+        window.dispatchEvent(
+          new CustomEvent<BlockMenuRequest>(OPEN_BLOCK_MENU_EVENT, {
+            detail: { blockId, x: rect.left, y: rect.bottom + 4 },
+          })
+        );
+      }}
+    >
+      <MoreHorizontal size={18} aria-hidden="true" />
+    </button>
+  );
+}
 
 export function BlockDeletionControls({
   onAddBelow,
