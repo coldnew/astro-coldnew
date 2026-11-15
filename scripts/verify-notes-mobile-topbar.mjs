@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { devices, webkit } from 'playwright';
+import { createNotesHarness, waitSaved } from './lib/notes-harness.mjs';
+
+const fixture = await createNotesHarness({ prefix: 'notes-mobile-topbar-' });
+try {
+  const post = (await fixture.api('page', {
+    frontmatter: { title: '手機長標題測試：筆記工具與儲存狀態不應互相遮擋'.repeat(3), workspaceId: 'blog' },
+    markdown: 'Keep this paragraph unchanged.\n',
+  })).post;
+  const browser = await fixture.launch(webkit);
+  const context = await browser.newContext(devices['iPhone 13']);
+  const page = await context.newPage();
+  const url = `${fixture.origin}/app?workspace=blog&path=${encodeURIComponent(post.path)}`;
+  await page.goto(url);
+  await page.locator('[data-slate-string]').first().waitFor();
+  await waitSaved(page);
+  const peer = await context.newPage();
+  await peer.goto(url);
+  await peer.locator('[data-slate-string]').first().waitFor();
+  await page.bringToFront();
+  await page.locator('.cms-page-presence').filter({ hasText: '其他視窗' }).waitFor();
+  for (const width of [320, 390, 640]) {
+    await page.setViewportSize({ width, height: 844 });
+    const trigger = page.getByLabel('筆記工具', { exact: true });
+    await trigger.waitFor();
+    assert.equal(await page.getByLabel('AI 助手', { exact: true }).isVisible(), false);
+    await trigger.tap();
+    const panel = page.locator('.cms-compact-note-panel');
+    await panel.waitFor();
+    const bounds = await panel.boundingBox();
+    assert(bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
+    for (const button of await panel.locator('button,a').all()) {
+      const box = await button.boundingBox();
+      assert(box.width >= 44 && box.height >= 44);
+    }
+    await page.keyboard.press('Escape');
+    assert.equal(await panel.isVisible(), false);
+    assert.equal(await trigger.evaluate((element) => element === document.activeElement), true);
+    await trigger.tap();
+    await page.getByLabel('筆記標題', { exact: true }).tap();
+    assert.equal(await panel.isVisible(), false);
+    await trigger.tap();
+    await panel.getByRole('button', { name: '版本紀錄', exact: true }).tap();
+    await page.getByRole('button', { name: '關閉版本紀錄', exact: true }).waitFor();
+    assert.equal(await panel.isVisible(), false);
+    await page.getByRole('button', { name: '關閉版本紀錄', exact: true }).tap();
+    const layout = await page.locator('.cms-topbar').evaluate((bar) => {
+      const box = (selector) => {
+        const r = bar.querySelector(selector).getBoundingClientRect();
+        return { x: r.x, right: r.right, y: r.y, bottom: r.bottom, height: r.height };
+      };
+      return {
+        status: box('.cms-save-status'),
+        presence: box('.cms-page-presence'),
+        tools: box('.cms-compact-note-actions > summary'),
+        actions: box('.cms-page-actions'),
+        overflow: document.documentElement.scrollWidth > innerWidth + 1,
+      };
+    });
+    assert.equal(layout.overflow, false);
+    assert(layout.tools.right <= layout.actions.x + 1);
+    assert(layout.status.y >= layout.actions.bottom - 1);
+    assert(layout.presence.y >= layout.status.bottom - 1);
+    assert(layout.status.height > 0 && layout.presence.height > 0);
+    if (width === 390) {
+      await mkdir('agent-screenshots', { recursive: true });
+      await page.screenshot({ path: 'agent-screenshots/mobile-topbar.png' });
+    }
+    console.log(`${width}px: long title, separate save/presence status, touch tools, outside/Escape/action dismissal passed`);
+  }
+  await page.setViewportSize({ width: 320, height: 240 });
+  await page.getByLabel('筆記工具', { exact: true }).tap();
+  const shortPanel = page.locator('.cms-compact-note-panel');
+  await shortPanel.waitFor();
+  const shortBounds = await shortPanel.boundingBox();
+  assert(shortBounds.y >= 0 && shortBounds.y + shortBounds.height <= 240);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByLabel('AI 助手', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('筆記工具', { exact: true }).count(), 0);
+  assert.equal((await fixture.api(`page?id=${post.id}`)).post.markdown, post.markdown);
+  await browser.close();
+} finally {
+  await fixture.close();
+}

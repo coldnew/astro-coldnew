@@ -571,11 +571,11 @@ try {
     );
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#note-page-settings').isVisible(), false);
-    // Phones get two rows (breadcrumb; every action with the save status
-    // between them), wider screens one.
+    // Narrow screens get navigation, actions and a readable save-status row;
+    // wider screens retain one row. Presence may add a separate status row.
     assert(
       (await page.locator('.cms-topbar').boundingBox()).height <=
-        (width <= 600 ? 96 : 52),
+        (width <= 640 ? 120 : 52),
       `${width}px top bar rows`
     );
   }

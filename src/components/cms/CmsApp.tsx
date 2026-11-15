@@ -70,6 +70,7 @@ import { BlockDeletionControls, TouchBlockMenu } from './BlockDeletionControls';
 import { withBlockHistory } from './block-history';
 import { copyText, uniqueId } from './browser-utils';
 import { ChatView, NEW_CHAT } from './ChatView';
+import { CompactNoteActions } from './CompactNoteActions';
 import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
 import { CrossSelectionColorTrigger } from './CrossSelectionColorTrigger';
 import { mergeCatalogSnapshot } from './catalog-updates';
@@ -8410,7 +8411,7 @@ export function CmsApp() {
                   {status}
                 </span>
               )}
-            <div className="cms-toolbar-actions">
+            <CompactNoteActions>
               <button
                 type="button"
                 aria-label="AI 助手"
@@ -8424,7 +8425,7 @@ export function CmsApp() {
                   setAiOpen(!aiOpen);
                 }}
               >
-                ✦
+                ✦<span className="cms-secondary-action-label">AI 助手</span>
               </button>
               {previewUrl && (
                 <a
@@ -8435,6 +8436,7 @@ export function CmsApp() {
                   title="筆記預覽"
                 >
                   <ExternalLink size={16} aria-hidden="true" />
+                  <span className="cms-secondary-action-label">筆記預覽</span>
                 </a>
               )}
               {selectedPath && (
@@ -8445,6 +8447,7 @@ export function CmsApp() {
                   onClick={() => setHistoryOpen(true)}
                 >
                   <History size={16} aria-hidden="true" />
+                  <span className="cms-secondary-action-label">版本紀錄</span>
                 </button>
               )}
               {selectedPath && (
@@ -8492,9 +8495,12 @@ export function CmsApp() {
                     aria-hidden="true"
                     fill={selectedPost?.favorite ? 'currentColor' : 'none'}
                   />
+                  <span className="cms-secondary-action-label">
+                    {selectedPost?.favorite ? '取消收藏' : '收藏'}
+                  </span>
                 </button>
               )}
-            </div>
+            </CompactNoteActions>
           </div>
           <div
             className="cms-page-actions"
