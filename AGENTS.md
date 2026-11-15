@@ -38,6 +38,7 @@ Blog prose is Traditional Chinese (zh-TW), technical and approachable. Use MDX f
 - After every completed task, assess whether it warrants a new release tag. Record the decision and reason in `docs/tasks.md`: no release, patch, or minor (including breaking changes during 0.x). Update `CHANGELOG.md` under `Unreleased` for completed user-facing changes; documentation-only planning normally does not warrant a tag.
 - Follow `docs/release-plan.md`. The first baseline remains `v0.1.0`; until its release prerequisites are ready, record pending release work rather than creating a premature tag. A completed task does not automatically mean one tag per task. Release preparation, pushing tags and public deployment remain distinct actions.
 - Before handing a completed task back, restart the local notes server on port 4321 and verify `/app` and `/api/workspace/pages` return successfully. If notes runtime or bundled UI inputs changed, rebuild notes with Node 24 before restarting. Preserve the server's workspace and transport settings, stop only the verified notes-server process, and leave the replacement running after the turn. Record any actual blocker instead of claiming a successful restart.
+- The user edits through ZeroTier: start notes with `--host 0.0.0.0 --port 4321` and `NOTES_ALLOW_FROM` containing the confirmed ZeroTier/client network ranges. Verify the ZeroTier interface URL as well as loopback; do not silently restart with loopback-only access or remove the client allowlist.
 
 ## XERJ (code search)
 

@@ -4,6 +4,7 @@ import { createServer as createHttpsServer } from 'node:https';
 import type { Socket } from 'node:net';
 import path from 'node:path';
 import { isAllowedClient, parseAllowList } from './allowed-clients.mjs';
+import { notesListenOptions } from './notes-listen.mjs';
 import { httpsRedirect, loadNotesTransport } from './notes-transport';
 import { createWorkspaceApi } from './workspace-api.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
@@ -91,8 +92,7 @@ const redirectServer = transport.redirect
   ? createServer(httpsRedirect(transport.redirect.origin))
   : undefined;
 redirectServer?.on('connection', restrictClient);
-const port = Number(process.env.NOTES_PORT || 4324);
-const host = process.env.NOTES_HOST || process.env.HOST || '127.0.0.1';
+const { port, host } = notesListenOptions();
 server.listen(port, host, () => {
   console.log(
     `Notes server: ${transport.tls ? 'https' : 'http'}://${host}:${(server.address() as any).port} (workspace: ${pagesDir()}; clients: this machine${allowList.map((entry) => `, ${entry.label}`).join('')})`
