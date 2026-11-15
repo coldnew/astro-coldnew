@@ -2224,3 +2224,5 @@ Synology Drive 備份整合與工作區搬移已移出目前任務清單；待�
 版本判斷：既有手機操作的可用性改善，正式基準後適合 patch；首版仍待 REL01–REL03，列入 Unreleased，不建立 tag 或部署。
 
 MOB01 驗證：擴充 `scripts/verify-notes-ios-selection.mjs`，iPhone 390px／Split View 507px 驗證初始停用狀態、44px 按鈕、展開新增選單、精確文字格式修改的撤銷／重做與伺服器儲存、插入 Callout 後收起及單次撤銷；同套 iPad 直／橫向選字回歸通過。既有 iPad selection 與 CMS 27 個 RWD 情境通過，notes build／修改 TS 檔 Biome／Astro check（0 errors、0 warnings）通過，並檢視手機截圖。原生鍵盤與手勢仍待實機。
+
+MOB01 服務驗證：Node 24 重建後已以 `--host 0.0.0.0 --port 4321` 重啟，保留 ZeroTier／LAN 白名單與原 HTTP 工作區；loopback、`10.147.20.143`、`192.168.100.65` 的 `/app` 與 `/api/workspace/pages` 均為 200。
