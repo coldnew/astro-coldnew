@@ -37,7 +37,7 @@ Tag 評估：這是可見的儲存／連線修復，已有正式基準後應列 
 
 首版為 `v0.1.0`，功能基準涵蓋截至 INC06 的 `029980239bc97120cedbf24e996ba4a84e502241`。正式 tag 指向另納入發版 metadata／定稿 changelog 的準備 commit，連同來源推送至 `master`；現有未提交修改不自動納入。查核時遠端 master 仍為 `4243c7bc`，本次只提交計畫與 [changelog 草稿](../CHANGELOG.md)，尚未 tag、push、建立 Release 或部署。詳細規則與驗收見 [發布計畫](./release-plan.md)。
 
-- [ ] REL01 共用版本解析、package／lockfile 同步及 changelog 準備工具。正式版使用 exact annotated tag；一般 master commit 累積於 Unreleased。拒絕髒來源、版本不一致、重複 tag 與未定稿紀錄；不把 push／部署藏在版本準備命令。
+- [x] REL01 共用版本解析、package／lockfile 同步及 changelog 準備工具。正式版使用 exact annotated tag；一般 master commit 累積於 Unreleased。拒絕髒來源、版本不一致、重複 tag 與未定稿紀錄；不把 push／部署藏在版本準備命令。
 - [ ] REL02 對齊 master／PR／tag CI 與 Node 24、rtk；沿用 Astro build-info，補齊 notes build 同源版本資訊。tag CI 檢查版本／來源與產物後才建立同名 Release，重跑核對 tag＋SHA，不移動 tag、不自動部署 Blog。
 - [ ] REL03 完成 v0.1.0 切版。REL01／REL02 完成後以乾淨候選 SHA 重新驗證、定稿 changelog／日期、建立 annotated tag，atomic push 指定 master＋tag，核對遠端 SHA 與 GitHub Release。正式發版前重新取得遠端狀態；不將本機已有成果誤報為已推送。
 - [ ] REL04 工作區顯示唯讀版本與分版更新紀錄，從共用 build-info／CHANGELOG 產生，不另維護一份內容；可於首版切版後補上。
@@ -2289,3 +2289,14 @@ OFF02 服務驗證：Node 24 重建後已以 `--host 0.0.0.0 --port 4321` 重啟
 服務驗證：重建後以 `--host 0.0.0.0 --port 4321` 重啟，保留 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22`。loopback、ZeroTier `10.147.20.143`、LAN `192.168.100.65` 的 `/app`、`/api/workspace/pages`、`/notes-offline.html` 均回 200。未切換 HTTPS 或安裝系統 CA。
 
 版本判斷：新增可見的離線附件能力，正式基準後適合 minor；目前仍待首個 v0.1.0 與 REL01–REL03，已更新 Unreleased，不建立 tag、不 push 或部署。
+
+
+## REL01 版本與 changelog 準備工具（2026-11-16）
+
+已完成共用 exact version／annotated tag 解析、package／lock 根版本一致檢查，以及預設唯讀的 `release:prepare` unified diff。指定完整來源 SHA、UTC 日期與人工定稿 notes，加入 `--write` 才更新三個檔案；拒絕髒來源、過期 SHA、既有 tag、版本倒退與未定稿紀錄，首版固定 0.1.0。寫入協調 lock、逐檔 rename 與一般失敗還原；不 commit、tag、fetch、push 或部署。正式 tag checkout 可用 `--check-tag` 核對版本與 changelog。操作、清除草稿區段的界線與中斷復原見 [REL01 工具說明](./release-tooling.md)。
+
+驗收：Node 24，15 項測試通過，使用隔離 Git repository 覆蓋預覽零寫入、三檔寫入、相依套件不變、非法／重複／倒退版本、dirty／過期來源、未定稿與缺段落、並行 lock、部分寫入失敗還原與既有暫存檔保留、exact annotated／lightweight／後續 commit／無 Git 狀態及實際 CLI 非零失敗／成功流程。修改檔 Biome、Astro check（0 errors／0 warnings）通過。既有未提交資料庫／模板修改保留，不納入本次提交。Astro／notes build-info 接入與 CI 留給 REL02，沒有直接切版。
+
+Tag 評估：內部發版工具，這項本身不另發產品 tag；首版仍維持 v0.1.0，待 REL02／REL03 與乾淨候選完整驗證。Unreleased 記錄工具新增，不建立 tag、不 push 或部署。
+
+REL01 服務驗證：僅新增工具／文件與 npm 命令，未修改 notes runtime／UI 建置輸入，沿用既有 bundle。已以 Node 24、`--host 0.0.0.0 --port 4321` 重啟，保留 HTTP 與 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22`。loopback、ZeroTier `10.147.20.143`、LAN `192.168.100.65` 的 `/app`、`/api/workspace/pages`、`/notes-offline.html` 均回 200。驗證紀錄：`/tmp/blog-rel01-{tests-final,biome-final,types}.log`。

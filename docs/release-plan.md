@@ -2,7 +2,7 @@
 
 以推送到 `master` 的完整版本建立 annotated Git tag，`v0.1.0` 是第一個基準。後續一般 commit 先累積到 `Unreleased`，選定發版時才建立下一個 tag。Git tag 表示軟體來源版本；筆記 revision、儲存 requestId 與公開部署仍各自獨立。
 
-本次是規劃與 changelog 草稿，尚未建立 tag、push、GitHub Release 或部署。
+REL01 版本解析與準備工具已實作；REL02／REL03 仍待完成，尚未建立 tag、push、GitHub Release 或部署。
 
 ## v0.1.0 範圍與目前狀態
 
@@ -65,7 +65,7 @@ GitHub Release 使用該版本同一段文字；未來若在筆記工作區顯�
 7. tag CI 成功後建立同名 GitHub Release，從 changelog 擷取單一版本文字與核對過的產物。以 tag＋來源 SHA 做重入核對：已存在且一致就回報，不重寫；名稱或 SHA 不一致就失敗。失敗時修復／重跑工作，不把已推送 tag 改指向另一 commit。
 8. 公開 Blog 部署仍是獨立操作。建立 tag、GitHub Release 或推送來源 `master` 都不自動呼叫 `deploy.sh`，也不發布私人筆記。
 
-發布準備工具的預定介面是 `rtk npm run release:prepare -- 0.1.0`，先產生可檢查的版本／changelog diff 與來源 SHA；此命令目前尚未實作。發版工具預設不 push 或部署，推送是明確的發布步驟，不藏在 version bump／一般 build 裡。
+發布準備工具已提供 `rtk npm run release:prepare -- 0.1.0 --source FULL_SHA --date YYYY-MM-DD --notes FILE`，預設只輸出來源 SHA 與 unified diff；加入 `--write` 才修改三個版本檔。具體用法與拒絕條件見 [REL01 工具說明](./release-tooling.md)。命令不 commit、建立 tag、push 或部署，推送仍是獨立發布步驟。
 
 ## 工作拆分與驗收
 
