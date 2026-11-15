@@ -128,6 +128,7 @@ import { LocalDraftsDialog } from './LocalDraftsDialog';
 import { recordVisit } from './library-model';
 import { MdxSourceEditor } from './MdxSourceEditor';
 import { MiniCalendar } from './MiniCalendar';
+import { MobileEditHistory } from './MobileEditHistory';
 import { blockShortcut, inlineShortcut } from './markdown-shortcuts';
 import {
   hasExcerptBoundaryBlock,
@@ -10373,58 +10374,71 @@ export function CmsApp() {
                     圖片上傳中…
                   </p>
                 )}
-                <details className="cms-block-tools">
-                  <summary aria-label="區塊工具" title="新增區塊與歷史">
-                    <Plus size={18} aria-hidden="true" />
-                  </summary>
-                  <div className="cms-knowledge-insert">
-                    <button type="button" onClick={() => editor.undo()}>
-                      撤銷
-                    </button>
-                    <button type="button" onClick={() => editor.redo()}>
-                      重做
-                    </button>
-                    {Object.entries(KNOWLEDGE_SNIPPETS)
-                      .filter(
-                        ([type]) =>
-                          type !== 'ExcerptBoundary' || !excerptBoundaryPresent
-                      )
-                      .map(([type, source]) => (
-                        <button
-                          key={type}
-                          type="button"
-                          onClick={() => {
-                            if (
-                              type === 'ExcerptBoundary' &&
-                              hasExcerptBoundaryBlock(editor.getEditorValue())
-                            )
-                              return;
-                            const block = Object.values(
-                              loadMdx(
-                                type === 'ExcerptBoundary'
-                                  ? excerptBoundary(
-                                      selectedPath?.endsWith('.md')
-                                        ? 'md'
-                                        : 'mdx'
-                                    )
-                                  : source,
+                <div className="cms-mobile-edit-actions">
+                  <MobileEditHistory
+                    editor={editor}
+                    disabled={Boolean(
+                      form.locked || selectedPost?.deletedAt || conflict
+                    )}
+                  />
+                  <details className="cms-block-tools">
+                    <summary aria-label="區塊工具" title="新增區塊與歷史">
+                      <Plus size={18} aria-hidden="true" />
+                      <span className="cms-mobile-insert-label">新增區塊</span>
+                    </summary>
+                    <div className="cms-knowledge-insert">
+                      <button type="button" onClick={() => editor.undo()}>
+                        撤銷
+                      </button>
+                      <button type="button" onClick={() => editor.redo()}>
+                        重做
+                      </button>
+                      {Object.entries(KNOWLEDGE_SNIPPETS)
+                        .filter(
+                          ([type]) =>
+                            type !== 'ExcerptBoundary' ||
+                            !excerptBoundaryPresent
+                        )
+                        .map(([type, source]) => (
+                          <button
+                            key={type}
+                            type="button"
+                            onClick={(event) => {
+                              if (
                                 type === 'ExcerptBoundary' &&
-                                  selectedPath?.endsWith('.md')
-                                  ? 'md'
-                                  : 'mdx'
-                              ).value
-                            )[0];
-                            editor.insertBlock(block.type, {
-                              focus: true,
-                              blockData: { value: block.value },
-                            });
-                          }}
-                        >
-                          {SNIPPET_ITEMS[type]?.title ?? 'MDX 區塊'}
-                        </button>
-                      ))}
-                  </div>
-                </details>
+                                hasExcerptBoundaryBlock(editor.getEditorValue())
+                              )
+                                return;
+                              const block = Object.values(
+                                loadMdx(
+                                  type === 'ExcerptBoundary'
+                                    ? excerptBoundary(
+                                        selectedPath?.endsWith('.md')
+                                          ? 'md'
+                                          : 'mdx'
+                                      )
+                                    : source,
+                                  type === 'ExcerptBoundary' &&
+                                    selectedPath?.endsWith('.md')
+                                    ? 'md'
+                                    : 'mdx'
+                                ).value
+                              )[0];
+                              editor.insertBlock(block.type, {
+                                focus: true,
+                                blockData: { value: block.value },
+                              });
+                              event.currentTarget
+                                .closest('details')
+                                ?.removeAttribute('open');
+                            }}
+                          >
+                            {SNIPPET_ITEMS[type]?.title ?? 'MDX 區塊'}
+                          </button>
+                        ))}
+                    </div>
+                  </details>
+                </div>
                 <FileUploadContext.Provider value={uploadFile}>
                   <ImageUploadContext.Provider value={replaceImageFile}>
                     <ImageBlockFilesContext.Provider value={fillImageBlock}>

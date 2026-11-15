@@ -2213,3 +2213,14 @@ Synology Drive 備份整合與工作區搬移已移出目前任務清單；待�
 版本判斷：屬既有功能修復，正式基準建立後適合 patch；目前仍等待首版 `v0.1.0` 與 REL01–REL03，已寫入 Unreleased，本次不建立 tag、不 push 或部署。
 
 服務驗證：完成後已重新啟動 `--host 0.0.0.0 --port 4321`，保留既有來源白名單；本機、ZeroTier `10.147.20.143`、LAN `192.168.100.65` 的 `/app` 與 `/api/workspace/pages` 均回 200。
+
+
+## 手機常用編輯操作（2026-11-15）
+
+- [x] MOB01 將撤銷／重做從區塊選單移到手機視覺編輯區，與「新增區塊」文字入口並排；按鈕至少 44px，沒有可操作歷史或鎖定時停用，點擊保留編輯焦點，沿用 Yoopta 歷史與原存檔流程。新增選單可捲動，選定區塊後自動收起。桌面保留原有工具入口。依據：`src/components/cms/CmsApp.tsx:10377` 的工具列與 `src/components/cms/MobileEditHistory.tsx:6` 的 editor change 訂閱；`src/styles/cms-native-selection.css:38` 的樣式限 coarse pointer 與 ≤640px。
+- [ ] MOB02 手機頂列簡化：評估將次要動作收納，保留明確儲存狀態、搜尋與頁面選單；在 320px／390px、長標題及多人狀態下驗證。
+- [ ] MOB03 實機手指與鍵盤驗收：Safari／主畫面 App，單手編輯、鍵盤展開、注音組字、選取與撤銷，沿用 IOS01-H 的原生手勢限制。
+
+版本判斷：既有手機操作的可用性改善，正式基準後適合 patch；首版仍待 REL01–REL03，列入 Unreleased，不建立 tag 或部署。
+
+MOB01 驗證：擴充 `scripts/verify-notes-ios-selection.mjs`，iPhone 390px／Split View 507px 驗證初始停用狀態、44px 按鈕、展開新增選單、精確文字格式修改的撤銷／重做與伺服器儲存、插入 Callout 後收起及單次撤銷；同套 iPad 直／橫向選字回歸通過。既有 iPad selection 與 CMS 27 個 RWD 情境通過，notes build／修改 TS 檔 Biome／Astro check（0 errors、0 warnings）通過，並檢視手機截圖。原生鍵盤與手勢仍待實機。

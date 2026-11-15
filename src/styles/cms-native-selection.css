@@ -31,3 +31,45 @@
   .cms-touch-block-menu:focus-visible { outline: 2px solid var(--cms-accent); }
   body:has(.cms-block-pick-mode) .cms-touch-block-menu { display: none; }
 }
+
+.cms-mobile-edit-actions { display: contents; }
+.cms-mobile-edit-history, .cms-mobile-insert-label { display: none; }
+@media (pointer: coarse) and (max-width: 640px) {
+  .cms-mobile-edit-actions {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-block-end: 16px;
+  }
+  .cms-mobile-edit-history { display: flex; gap: 4px; }
+  .cms-mobile-edit-history button,
+  .cms-mobile-edit-actions .cms-block-tools > summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    width: auto;
+    padding-inline: 10px;
+    border: 1px solid var(--cms-border);
+    border-radius: 6px;
+    background: var(--cms-bg);
+    color: var(--cms-text);
+    font: inherit;
+    font-size: 14px;
+    touch-action: manipulation;
+  }
+  .cms-mobile-edit-history button:disabled { opacity: .4; }
+  .cms-mobile-edit-history button:focus-visible,
+  .cms-mobile-edit-actions summary:focus-visible { outline: 2px solid var(--cms-accent); }
+  .cms-mobile-insert-label { display: inline; }
+  .cms-mobile-edit-actions .cms-block-tools { margin: 0; }
+  .cms-mobile-edit-actions .cms-knowledge-insert {
+    width: min(300px, calc(100vw - 48px));
+    max-height: 40dvh;
+    overflow-y: auto;
+    box-sizing: border-box;
+  }
+  .cms-mobile-edit-actions .cms-knowledge-insert > button:nth-child(-n+2) { display: none; }
+}
