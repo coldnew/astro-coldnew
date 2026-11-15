@@ -64,3 +64,5 @@ rtk npx astro check
 在 iPad 直／橫向、Safari／主畫面入口實測：憑證沒有警告、能開啟筆記、編輯並儲存重載、圖片與事件更新正常；確認原 HTTP 只轉址，未允許的來源仍被拒絕。記錄實際 TLS 啟動與重新整理時間。主畫面捷徑若仍指向舊 HTTP origin，改從新 HTTPS 網址重新加入。
 
 本步只交付可選 TLS 與驗證流程，**尚未切換使用中的服務、安裝 iPad 憑證或啟用 service worker**。SEC02 實機驗收與 PWA01b 另行完成。
+
+2026-11-15：PWA01b 的軟體已支援安全環境下自動註冊介面 worker，詳見 [PWA 範圍與更新](./notes-pwa.md)。目前使用中的 ZeroTier HTTP 4321 仍未切換 HTTPS；完成可信憑證與新 origin 的實機驗收後，才可在該入口使用離線提示，不能把 localhost 測試成功當作 iPad 已可離線。

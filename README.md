@@ -39,6 +39,8 @@ rtk proxy env NOTES_ALLOW_FROM=10.147.20.0/24 npm run notes:start -- --host --po
 
 ## 工作區
 
+PWA 已提供安全環境下的介面快取、離線連線提示與安全更新；不快取筆記／API，也不提供離線筆記編輯。ZeroTier HTTP 的 4321 仍可線上使用；離線重開提示需 HTTPS，詳見 [PWA 範圍與更新](docs/notes-pwa.md) 與 [HTTPS 設定](docs/notes-https.md)。
+
 側欄可切換「個人筆記」、「Blog」或建立自己的 workspace。每個 workspace 有自己的首頁、最近頁面、搜尋、頁面樹、收藏與垃圾桶；私人連結仍可跨 workspace 引用。
 
 既有文件未填 `workspaceId` 時保留在 Blog，原始檔案不需重寫。新筆記歸屬目前 workspace，API 未指定的新根頁預設「個人筆記」。一般 workspace 不顯示 Blog 發布表單，Blog workspace 內也可以有私人草稿與參考資料。

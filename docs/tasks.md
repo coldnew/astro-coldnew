@@ -1,5 +1,16 @@
 # 本機筆記工作區與靜態 Blog
 
+## PWA01b 軟體實作與實機驗收
+
+- [x] PWA01b-I 靜態介面 worker、離線提示、安全更新與隔離驗收。只快取 build 白名單的 UI，API／正文／附件／金鑰不攔截、不快取、不排隊；未確認草稿保留既有 IndexedDB／requestId 流程。新版本不 skipWaiting、不 claim／重載現有編輯器，等所有舊視窗關閉才清理舊 UI cache。詳見 [PWA 範圍與更新](./notes-pwa.md)。
+- [ ] PWA01b-D 延續 SEC02 的實際 iPad 憑證信任與 HTTPS 主畫面入口驗收，包含原生休眠／回前景、離線重開及換版。當前 ZeroTier HTTP 4321 維持線上編輯，不把 loopback／WebKit 模擬當作實機完成；PWA01b 主任務保留未勾選直到此項完成。
+
+Tag 評估：新增可見 PWA 能力，若已有正式基準應建議 minor；目前仍待首個 v0.1.0，因此已記入 Unreleased，正式切版時納入首版，不提前建立 tag／push／部署。OFF01 選擇性離線閱讀與 OFF02 離線編輯不在本次能力內。
+
+PWA01b-I 驗收：Node 24，相關 5 files／20 tests 通過；Chromium／Firefox／WebKit（iPad 模擬）驗證斷開既有 socket 後離線重開、私密 fixture 未進 Cache Storage、未確認草稿保留、新版等待所有舊視窗退出才換版且不重載編輯器。非 localhost HTTP 驗證線上 App 可用但不註冊 worker；獨立 TLS／臨時 CA 驗證 HTTPS 安裝，未改 OS 信任。既有 save-state、untitled 雙瀏覽器回歸通過；notes build、修改檔 Biome、Astro check（0 errors／0 warnings、19 hints）通過。未跑 Lighthouse／完整 suite；圖示與 manifest 由實際安裝下載查核。UI 快取 214 URL／24,078,192 bytes，沒有快取整個工作區。log：`/tmp/blog-pwa-{unit,browser-final,save-state,untitled,build,types-final}.log`。只用暫存來源，沒有付費模型或部署。
+
+完成後已重啟 Node 24 notes server：`--host 0.0.0.0 --port 4321`，保留 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22` 與 HTTP origin。loopback、ZeroTier `10.147.20.143`、LAN `192.168.100.65` 的 `/app`、`/api/workspace/pages`、`/notes-sw.js` 皆 200；worker 的 no-cache／根 scope header 正確。這是本機經介面位址的連線驗證，不等同另一實體裝置已通過 HTTPS／離線驗收。
+
 ## 無標題儲存與 ZeroTier 啟動修正（2026-11-15）
 
 - [x] UNT01 標題可暫時清空或缺省：本機存檔不要求非空標題，非字串標題仍拒絕；工作區以穩定 UID 作無標題檔名，新建／批次／重試共用同一 ID。重新命名沿用既有安全搬移與舊路徑索引，保留正文、未知 MDX／metadata、父子關係與唯一文件身分。既有 flat/public 路徑不全面搬移，新建 flat 無標題文件也採 UID；前端允許新建無標題內容自動儲存。驗收含清空、只留空白、重新輸入標題、重開、雙連線同步、建立與原 requestId 重試。
@@ -2140,6 +2151,7 @@ AIW04 完成（2026-11-11）：AI 寫入某頁時，presence 以伺服器專用�
 - [x] PWA01 主畫面 App（PWA，HTTP 下即可做）。加入 web app manifest（名稱、圖示 180／192／512、`display: standalone`、主題色淺色／深色）、`apple-touch-icon` 與 `apple-mobile-web-app-*` meta；安裝後全螢幕無 Safari 網址列，頂列避開瀏海與 Home 指示條（safe-area insets）。驗收：manifest 檢查、WebKit 確認 standalone 版面與 safe-area，實機確認從主畫面開啟為全螢幕。
   完成（2026-11-12）：`notes/public/`（建置時複製到 dist-notes 根目錄）新增 `manifest.webmanifest`（筆記工作區／筆記、`start_url: /app`、`display: standalone`）、原創筆記圖示（SVG 與 180／192／512、maskable 512 PNG），`notes/index.html` 加入 manifest、apple-touch-icon、`apple-mobile-web-app-capable`、標題與淺／深色 theme-color；伺服器以 `application/manifest+json` 提供 manifest。狀態列採 `default`（不覆蓋內容），因此不需 safe-area 位移。verify:ipad 檢查 manifest、圖示與 meta。iPad 上：Safari 開啟 `http://10.147.20.143:4324/app` → 分享 → 加入主畫面。service worker 留在 PWA01b（需 HTTPS）。
 - [ ] PWA01b（需 SEC02）在 HTTPS 下註冊 service worker：此階段只快取 UI 靜態檔（app shell），不攔截或快取 API、金鑰與筆記內容；離線時顯示「無法連線到筆記伺服器」並保留本機草稿。之後若實作 OFF01，使用者明確選取的離線副本另存 IndexedDB，不擴大 service worker 快取。加到主畫面可降低 Safari 7 天未造訪清除本機草稿的風險。驗收：Lighthouse／manifest 檢查、WebKit 確認 standalone 版面與 safe-area、離線提示、更新 UI 後 service worker 換新版本，並確認 API／筆記回應未進入 Cache Storage。
+  進度（2026-11-15）：PWA01b-I 軟體與自動驗收已完成，見本文件頂端及 [PWA 範圍與更新](./notes-pwa.md)。不快取筆記內容，沒有離線閱讀／編輯；當前 ZeroTier HTTP origin 保持不變，PWA01b-D 與 SEC02 的 HTTPS／iPad 實機驗收仍待完成，因此主任務未勾選。
 
 ### 離線工作區（Notion 式；選擇性、分階段）
 
