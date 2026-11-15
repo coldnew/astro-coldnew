@@ -521,28 +521,8 @@ try {
       'durable immutable pending request'
     );
     await page.reload();
-    await failurePanel
-      .getByRole('button', { name: '重試儲存', exact: true })
-      .waitFor();
-    await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
-    source = page.getByLabel('MDX 原始碼', { exact: true });
-    assert((await source.textContent()).includes('Newer edit'));
-    await delay(1100);
-    assert.equal(
-      lostRequests.length,
-      1,
-      'reload must wait for explicit confirmation'
-    );
-    assert.equal(
-      await page
-        .getByRole('button', { name: '重新載入磁碟版本', exact: true })
-        .count(),
-      0,
-      'own unconfirmed write is not automatically treated as an external conflict'
-    );
-    await failurePanel
-      .getByRole('button', { name: '重試儲存', exact: true })
-      .click();
+    // INC06 resumes the proven owner automatically, always resolving the
+    // original immutable request before it sends the newer draft.
     await until(
       read,
       (post) => post.markdown.includes('Newer edit after'),
@@ -551,7 +531,11 @@ try {
     await page.locator('.cms-save-status[data-state="saved"]').waitFor();
     assert.equal(lostRequests[0].requestId, lostRequests[1].requestId);
     assert.equal(lostRequests[0].markdown, lostRequests[1].markdown);
-    assert.notEqual(lostRequests[2].requestId, lostRequests[0].requestId);
+    assert(
+      lostRequests
+        .slice(2)
+        .some((request) => request.requestId !== lostRequests[0].requestId)
+    );
     await page.unroute('**/api/workspace/{page,save}', loseAck);
 
     // A new note survives reload after creation without a second file or a second identity.
@@ -589,14 +573,6 @@ try {
     await unsavedNew.getByText(newTitle, { exact: true }).waitFor();
     await unsavedNew
       .getByRole('button', { name: '繼續編輯', exact: true })
-      .click();
-    await failurePanel
-      .getByRole('button', { name: '重試儲存', exact: true })
-      .waitFor();
-    await delay(1100);
-    assert.equal(newRequests.length, 1);
-    await failurePanel
-      .getByRole('button', { name: '重試儲存', exact: true })
       .click();
     await page.locator('.cms-save-status[data-state="saved"]').waitFor();
     assert.equal(newRequests[0].requestId, newRequests[1].requestId);

@@ -2,18 +2,22 @@
 
 ## 下一階段優先順序（2026-11-15 更新）
 
-INC01–INC04 已完成，下一輪先改善重連續作，再依端到端資料優化效率。完整範圍、依賴與驗收見 [多連線同步改善計畫](./sync-next-plan.md)。先讓 RF01 的共用 harness 支援本輪檢查，完整 RF01 仍依原任務追蹤；接著依序執行 INC05 → INC06 → INC07 → INC08，再回到 AIST02 → AIST01 → AIST03 與 AIW06。不重做已完成的同步，不直接降低 revision／可靠儲存保障。
+INC01–INC04 已完成，下一輪先改善重連續作，再依端到端資料優化效率。完整範圍、依賴與驗收見 [多連線同步改善計畫](./sync-next-plan.md)。先讓 RF01 的共用 harness 支援本輪檢查，完整 RF01 仍依原任務追蹤；INC05a 與 INC06 已完成，接著執行 INC07 → INC08，INC05b 實體驗收另行追蹤，再回到 AIST02 → AIST01 → AIST03 與 AIW06。不重做已完成的同步，不直接降低 revision／可靠儲存保障。
 
 - [x] INC05a 本機／模擬基線：共用 harness、分段計時、七情境各十次。結果與限制見 [同步延遲基線](./reviews/sync-latency-baseline.md)。
 - [ ] INC05b 實體區網、原生背景頁與 iPad 實機驗收。
 - [ ] INC05 建立端到端同步基線。分開量測輸入後等待、請求、server 排程／驗證／持久寫入、確認、SSE、遠端套用與畫面更新；跨裝置不直接相減未校時時鐘。以多種頁面大小、2／3 連線及網路條件記錄中位數／p95、雙向 bytes、fallback／衝突比例；區分 Node 準備、瀏覽器同步處理與實際可觀察更新。建立基線後才訂預算，不先調低 debounce 或取消驗證。（延續 INC04；使用 RF01 共用驗收工具。）
-- [ ] INC06 重連／重開的安全草稿自動接續。沿用 SYS02／SYS03、MB02 與草稿所有權，先核對原 requestId，再以完整 base／local／remote 對自己可續作的草稿安全合併，持久保存後接續儲存；只清理 server 已確認且內容相符的草稿。其他分頁、保留副本、未知格式、真正重疊、缺基準、刪除／轉移／鎖定或保存失敗保留雙方，不自動接管或覆寫。驗收含重整、休眠、回前景、伺服器重啟、回應遺失及另一裝置離線期間的修改。（依賴 INC05 基線，延續既有復原流程。）
+- [x] INC06 重連／重開的安全草稿自動接續。沿用 SYS02／SYS03、MB02 與草稿所有權，先核對原 requestId，再以完整 base／local／remote 對自己可續作的草稿安全合併，持久保存後接續儲存；只清理 server 已確認且內容相符的草稿。其他分頁、保留副本、未知格式、真正重疊、缺基準、刪除／轉移／鎖定或保存失敗保留雙方，不自動接管或覆寫。驗收含重整、休眠／回前景事件模擬、伺服器重啟、回應遺失及另一連線在離線期間的修改；實體裝置休眠與原生背景排程仍由 INC05b 追蹤。（依賴 INC05 基線，延續既有復原流程。）
 - [ ] INC07 精簡且可驗證的儲存確認。協商新版確認格式，只有能核對 server 實際結果與不可變本機目標一致時才省略全文；仍核對 requestId／文件身分／revision，舊客戶端與舊收據安全退回完整回應。結果改寫、確認不符或不完整時保留草稿，不將 HTTP 200 當成內容證明；重試不重套 patch。以相同 fixture 驗證雙向總 bytes、回應遺失、重啟、後續外部修改及協定相容性。（依賴 INC05／INC06。）
 - [ ] INC08 依分段成本優化 server 與通知等待。先由 INC05 證明瓶頸，再評估以 revision／格式／解析器版本索引的有界解析快取或可證明獨立的局部驗證；外部變更即失效，脈絡不明時完整驗證，與完整結果對照。保留 revision、fsync、檢查點與可靠收據；調整等待時間須驗證寫入次數、背景喚醒、游標與衝突率，無明顯收益就維持現狀。記錄測量、取捨與結果，不只報告最快數字。（依賴 INC05，對照 INC07 後的成本。）
 
-本輪完成 RF01 最小共用工具與 INC05 本機／模擬基線，下一項為 INC06。實體區網、原生背景排程與 iPad 實機仍待驗收。
+已完成 RF01 最小共用工具、INC05 本機／模擬基線與 INC06 安全草稿續作，下一項為 INC07。實體區網、原生背景排程與 iPad 實機仍待驗收。
 
-驗收：Node 24，完整 Vitest `--maxWorkers=2` 通過 190 files／1,072 tests；修改檔 Biome 通過；Astro check 為 0 errors／0 warnings、18 hints；notes build 通過。遷移後 multi-browser、source、假模型 ai-edit 通過，另驗證 source／ai-edit 執行期間重建不破壞快照。七情境共 70 次量測通過並確認無殘留測試 server；只使用暫存來源，未呼叫付費模型、發布或部署。完整 RF01 與 INC05 實體環境仍未結案。
+INC05a 驗收（前輪）：Node 24，完整 Vitest `--maxWorkers=2` 通過 190 files／1,072 tests；修改檔 Biome 通過；Astro check 為 0 errors／0 warnings、18 hints；notes build 通過。遷移後 multi-browser、source、假模型 ai-edit 通過，另驗證 source／ai-edit 執行期間重建不破壞快照。七情境共 70 次量測通過並確認無殘留測試 server；只使用暫存來源，未呼叫付費模型、發布或部署。完整 RF01 與 INC05 實體環境仍未結案。
+
+INC06 實作：瀏覽器生命週期獨佔鎖與 IndexedDB owner 紀錄證明續作所有權；沒有可靠證據時保留手動選取。舊 revision 的 owned draft 經穩定 ID 重讀、完整 base／local／remote 合併與 MDX 驗證後，先建立備份並 transaction CAS 保存，再套用與接續正常儲存。新輸入／切頁／保存失敗不接管；其他分頁、保留副本、手動提案、另存紀錄與未知格式維持比較／另存。原 requestId 先核對，確認後再次讀取最新來源；完整與局部確認皆核對正文及明確變更欄位，僅清理目前 owner 的相符草稿。詳見 [草稿續作](./draft-continuation.md)。
+
+INC06 驗收：Chromium／Firefox 的新續作腳本、save-state 與 local-drafts 通過；涵蓋完整 server 程序重啟、原 UUID 重播／確定 revision 拒絕、較新輸入、實際編輯器傳輸失敗後回前景、複製 sessionStorage 不搶占獨佔鎖，以及重疊／鎖定／未知格式／保存失敗零寫入。Node 24 完整 Vitest 共 192 files／1,081 tests，最後一輪為 1,080 通過、既有 Git worker HTTP 測試 25 秒逾時；該檔單獨重跑 29 tests 全數通過，未放寬逾時或改動 Git 實作。前一輪唯一失敗的未知另存格式舊預期已依 INC06 改為 offer，後輪通過。修改檔 Biome、notes build、Astro check（0 errors／0 warnings、18 hints）通過；重啟 harness 單獨 4 tests 通過。log：`/tmp/blog-inc06-{browser-final,save-state,local-drafts,full-tests-final,git-rerun,types-final,harness-final}.log`。僅用暫存資料，未呼叫付費模型、發布或部署。
 
 ## AI 透過本機 server 讀取脈絡與編輯筆記（2026-11-15 更新）
 

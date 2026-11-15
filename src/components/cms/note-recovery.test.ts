@@ -85,7 +85,7 @@ describe('private recovery copies', () => {
       })
     ).toBe(false);
   });
-  it('does not discard an unknown pending copy when the original text equals disk', () => {
+  it('offers an unknown pending copy for explicit review even when the original text equals disk', () => {
     const page = {
       id: 'original',
       revision: 'r2',
@@ -105,6 +105,6 @@ describe('private recovery copies', () => {
       recoveryCopy: { version: 7, opaque: true },
     };
     expect(obsoleteDrafts([draft], page)).toEqual([]);
-    expect(decideDraft([draft], page, 'session').action).toBe('restore');
+    expect(decideDraft([draft], page, 'session').action).toBe('offer');
   });
 });
