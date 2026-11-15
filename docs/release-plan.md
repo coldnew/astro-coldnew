@@ -32,6 +32,18 @@ Conventional Commits 與 Git diff 只用來產生候選清單，不直接把所�
 
 GitHub Release 使用該版本同一段文字；未來若在筆記工作區顯示更新紀錄，也由這份文字產生唯讀索引，不能另維護第二份容易分歧的說明。Blog 文章、私人筆記正文／標題、聊天與金鑰不從本機工作區匯入 release notes。
 
+## 每項任務完成時的發版判斷
+
+代理完成任務時主動執行，未來由 REL05 工具提供同樣結果：
+
+1. 以任務 ID、已完成的來源 SHA 與上一個正式 tag 確認範圍，合併尚未發布的其他已完成變更；不能只看最後一個 commit 的類型或任務 checkbox。
+2. 純規劃／文件／內部重構且沒有需要交付的行為改變，通常不發版；相容修復建議 patch，新功能或 0.x 不相容變更建議 minor。同時有多種變更時採需要的較高版本，並說明相容性。
+3. 檢查 changelog、測試、來源乾淨程度與發布前置任務；有缺項就標記「建議發版，待就緒」，不把尚未完成的能力納入。首個正式 tag 尚不存在時仍使用 v0.1.0，不預先跳到 v0.1.1。
+4. 在 tasks 的驗收紀錄保留「tag 決策、理由、候選版本／待辦」，有使用者可見變更則更新 Unreleased。評估同一 task／SHA 不重複加入紀錄；已發版的變更不再次列入。
+5. 需要發版且條件就緒時接續正式發版流程；評估本身不偷偷建立或推送 tag，也不觸發網站部署。
+
+每次完成任務交接前，重啟 port 4321 的 notes server 並核對 `/app` 與 `/api/workspace/pages`。runtime／前端建置輸入有修改時，先以 Node 24 重建 notes，再重啟；只有文件變更則沿用既有 bundle。這項日常更新不代表建立軟體版本或公開部署。
+
 ## 建置版本資訊
 
 共用版本解析函式供 Astro、notes build 與發布檢查使用：
@@ -63,5 +75,6 @@ GitHub Release 使用該版本同一段文字；未來若在筆記工作區顯�
 | REL02 建置資訊與 master／tag CI | Astro／notes 共用 build-info，兩份正式產物核對同版同 SHA；修正舊 astro 分支觸發與 Node 22，對齊 Node 24 並準備 rtk；master／PR 驗證，tag 執行來源與版本檢查、建置及 Release；不得觸發網站部署；驗證歷史查核與工作重跑 |
 | REL03 v0.1.0 正式切版 | 納入截至 INC06 的 commit 與已完成 REL01／REL02；乾淨來源通過驗證後建立 tag、atomic push 至 master＋指定 tag、建立 Release；查核遠端 peeled tag SHA 等於指定發版 commit |
 | REL04 介面版本與更新紀錄 | 工作區唯讀顯示目前版本／commit 與各版 changelog；使用同一 build-info 與 CHANGELOG 產生資料，不另寫一份內容；離線可讀，開發版不能冒充正式版 |
+| REL05 任務完成的發版評估 | 根據任務／SHA、相對正式 tag 的累積變更與驗收，輸出不發版／patch／minor、理由、候選版本與缺項；重入不重複記錄，不把未完成或已發版任務納入；評估不隱含 tag、push 或部署 |
 
-執行順序為 REL01 → REL02 → REL03；REL04 可後補。實作時優先沿用既有 build-info，不另外導入一套自動發版服務。
+執行順序為 REL01 → REL02 → REL03；REL04 可後補，REL05 接續 REL01 的共用版本規則。工具完成前，代理依上述規則評估並記錄。實作時優先沿用既有 build-info，不另外導入一套自動發版服務。

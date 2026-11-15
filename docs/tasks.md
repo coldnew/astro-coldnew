@@ -8,6 +8,9 @@
 - [ ] REL02 對齊 master／PR／tag CI 與 Node 24、rtk；沿用 Astro build-info，補齊 notes build 同源版本資訊。tag CI 檢查版本／來源與產物後才建立同名 Release，重跑核對 tag＋SHA，不移動 tag、不自動部署 Blog。
 - [ ] REL03 完成 v0.1.0 切版。REL01／REL02 完成後以乾淨候選 SHA 重新驗證、定稿 changelog／日期、建立 annotated tag，atomic push 指定 master＋tag，核對遠端 SHA 與 GitHub Release。正式發版前重新取得遠端狀態；不將本機已有成果誤報為已推送。
 - [ ] REL04 工作區顯示唯讀版本與分版更新紀錄，從共用 build-info／CHANGELOG 產生，不另維護一份內容；可於首版切版後補上。
+- [ ] REL05 任務完成時自動評估發版。依相對上一個正式 tag 的已完成變更與未發布累積內容，產生「不發版／patch／minor」建議、理由、候選版本、changelog 缺項與驗收狀態；0.x 不相容變更須註明遷移。重複評估同一 task／SHA 不重複新增紀錄；首版前維持 v0.1.0 基準。未完成或驗收未就緒只能列為待發版，不自動 tag／push／部署。驗收涵蓋文件任務、修復、新功能、不相容變更、未完成任務、混合累積變更與已發版 task。
+
+已加入 AGENTS.md 的完成規則：每次完成任務都主動記錄 tag 評估；必要時更新 Unreleased，並重啟 4321 的 notes server、確認頁面與 API 就緒。REL05 尚未實作前由代理依同一規則執行。此次僅更新規劃與代理指示，tag 評估為「不發版」，沒有新增產品能力；v0.1.0 仍待 REL01–REL03 完成。
 
 先完成 REL01 → REL02 → REL03 建立版本基準，再續 INC07；REL04 不阻擋首版。軟體版本 tag、筆記 revision、本機儲存與公開部署各自獨立。
 
