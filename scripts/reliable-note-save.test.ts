@@ -67,6 +67,24 @@ async function setup(workspaceLayout = true) {
 test.each([
   false,
   true,
+])('untitled creation keeps one UID and immutable receipt across restart (workspace layout %s)', async (layout) => {
+  const f = await setup(layout);
+  const request = { ...f.request(''), path: undefined };
+  const first = await f.restart().execute(request);
+  expect(first.post.path).toBe(
+    `${layout ? 'personal/' : ''}${first.post.id}.mdx`
+  );
+  expect(first.post.frontmatter.title).toBeUndefined();
+  const replay = await f.restart().execute(request);
+  expect(replay.post.id).toBe(first.post.id);
+  expect(replay.post.revision).toBe(first.post.revision);
+  expect(f.writes()).toBe(1);
+  expect(await f.store.list()).toHaveLength(1);
+});
+
+test.each([
+  false,
+  true,
 ])('recreating the service replays the confirmed create without duplicating a note (workspace layout %s)', async (layout) => {
   const f = await setup(layout);
   const request = f.request();

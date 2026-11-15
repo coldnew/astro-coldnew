@@ -60,7 +60,11 @@ export async function pathRedirects(root) {
 export function chooseTitlePath(workspaceId, title, extension, occupied, id) {
   if (!validWorkspaceId(workspaceId))
     throw new ContentError('Invalid workspace ID');
-  const stem = titleFileName(title);
+  if (title != null && typeof title !== 'string')
+    throw new ContentError('Title must be a string');
+  if (!title?.trim() && (typeof id !== 'string' || !id))
+    throw new ContentError('Untitled document requires an identity');
+  const stem = titleFileName(title?.trim() ? title : id);
   for (let index = 1; index < 10000; index++) {
     const target = `${workspaceId}/${stem}${index === 1 ? '' : `-${index}`}${extension}`;
     const owner = occupied.get(

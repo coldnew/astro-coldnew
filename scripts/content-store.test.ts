@@ -17,6 +17,25 @@ afterEach(async () => {
     roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))
   );
 });
+test('untitled flat creations use their UID and existing URLs remain stable when cleared', async () => {
+  const { store } = await setup();
+  const first = await store.save({ frontmatter: {}, markdown: 'Body' });
+  expect(first.path).toBe(`${first.id}.mdx`);
+  const named = await store.save({
+    path: 'existing-public-url.mdx',
+    frontmatter: { title: 'Before' },
+    markdown: 'Keep',
+  });
+  const empty = await store.save({
+    path: named.path,
+    revision: named.revision,
+    frontmatter: { title: '' },
+  });
+  expect(empty.path).toBe(named.path);
+  expect(empty.id).toBe(named.id);
+  expect(empty.markdown).toBe(named.markdown);
+  expect(empty.frontmatter.title).toBeUndefined();
+});
 test('new MDX is private, stable and preserves unknown fields and body', async () => {
   const { store } = await setup();
   const body = '<Tabs>\nhello\n</Tabs>\n';

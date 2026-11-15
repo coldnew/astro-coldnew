@@ -443,14 +443,17 @@ export function createWorkspaceContentStore(
       throw new ContentError(
         'Use the workspace transfer action to move a page'
       );
-    const title = payload.frontmatter?.title ?? previous?.frontmatter.title;
-    if (typeof title !== 'string' || !title.trim())
-      throw new ContentError('Title is required');
+    const title = Object.hasOwn(payload.frontmatter ?? {}, 'title')
+      ? payload.frontmatter.title
+      : previous?.frontmatter.title;
+    if (title != null && typeof title !== 'string')
+      throw new ContentError('Title must be a string');
+    const id = previous?.id ?? payload.createId ?? randomUUID();
     const target = await destination(
       workspace,
       title,
       (previous?.path || payload.path)?.endsWith('.md') ? '.md' : '.mdx',
-      previous?.id
+      id
     );
     if (payload.markdown !== undefined)
       payload = {
@@ -465,7 +468,12 @@ export function createWorkspaceContentStore(
         flat.save({ ...payload, path: file, revision })
       );
     await safeFile(target);
-    return flat.save({ ...payload, path: target, revision: undefined });
+    return flat.save({
+      ...payload,
+      createId: id,
+      path: target,
+      revision: undefined,
+    });
   }
   async function transfer(payload) {
     const page = await readInternal(payload.path);
@@ -514,13 +522,15 @@ export function createWorkspaceContentStore(
       const workspace =
         payload.frontmatter?.workspaceId ?? parent?.workspaceId ?? 'personal';
       const title = payload.frontmatter?.title;
-      if (typeof title !== 'string' || !title.trim())
-        throw new ContentError('Title is required');
-      const target = chooseTitlePath(workspace, title, '.mdx', occupied);
+      if (title != null && typeof title !== 'string')
+        throw new ContentError('Title must be a string');
+      const id = payload.createId ?? randomUUID();
+      const target = chooseTitlePath(workspace, title, '.mdx', occupied, id);
       occupied.set(target.normalize('NFC').toLocaleLowerCase('en-US'), '');
       await safeFile(target);
       planned.push({
         ...payload,
+        createId: id,
         path: target,
         markdown: await portableMarkdown(payload.markdown, target),
       });

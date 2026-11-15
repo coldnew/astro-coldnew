@@ -90,13 +90,26 @@ describe('explicit note merge compilation', () => {
         compileNoteMerge(remote, 'body', target(patch), remote.revision)
       ).toThrow('專用操作');
   });
+  it('allows an explicitly untitled merge without preserving an empty title field', () => {
+    for (const title of ['', '   ', null]) {
+      const result = compileNoteMerge(
+        remote,
+        'merged body',
+        target({ title }),
+        remote.revision
+      );
+      expect(result.frontmatter.title).toBeNull();
+      expect(result.preserveEmptyFields).not.toContain('title');
+      expect(result.removedFields).toContain('title');
+    }
+  });
   it('rejects malformed targets before any save request can be assembled', () => {
     for (const text of [
       '{bad',
       '[]',
       'null',
-      target({ title: '' }),
-      target({ title: null }),
+      target({ title: 123 }),
+      target({ title: [] }),
     ])
       expect(() =>
         compileNoteMerge(remote, 'body', text, remote.revision)

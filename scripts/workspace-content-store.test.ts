@@ -37,6 +37,62 @@ const create = (
   workspaceId = 'personal',
   markdown = 'Body **unchanged**.\n'
 ) => store.save({ frontmatter: { title, workspaceId }, markdown });
+it('uses the same UID while clearing, saving and restoring a title', async () => {
+  const first = await create(
+    'Before',
+    'personal',
+    '<Unknown keep={{ value: true }} />\n'
+  );
+  const empty = await store.save({
+    path: first.path,
+    revision: first.revision,
+    frontmatter: { title: '' },
+    markdown: first.markdown,
+  });
+  expect(empty.path).toBe(`personal/${first.id}.mdx`);
+  expect(empty.id).toBe(first.id);
+  expect(empty.frontmatter.title).toBeUndefined();
+  const again = await store.save({
+    path: empty.path,
+    revision: empty.revision,
+    frontmatter: {},
+    markdown: empty.markdown,
+  });
+  expect(again.path).toBe(empty.path);
+  expect(again.id).toBe(first.id);
+  const restored = await store.save({
+    path: again.path,
+    revision: again.revision,
+    frontmatter: { title: 'After' },
+    markdown: again.markdown,
+  });
+  expect(restored.path).toBe('personal/after.mdx');
+  expect(restored.id).toBe(first.id);
+  expect(restored.markdown).toBe(first.markdown);
+  expect((await store.read(first.path)).id).toBe(first.id);
+  expect((await store.read(empty.path)).id).toBe(first.id);
+  expect(await store.list()).toHaveLength(1);
+});
+it('gives untitled creations and batches distinct stable UID filenames', async () => {
+  const first = await store.save({
+    frontmatter: { workspaceId: 'personal' },
+    markdown: 'one',
+  });
+  const second = await create('   ');
+  expect(first.path).toBe(`personal/${first.id}.mdx`);
+  expect(second.path).toBe(`personal/${second.id}.mdx`);
+  const batch = await store.createMany([
+    { frontmatter: { workspaceId: 'personal', title: '' }, markdown: 'a' },
+    { frontmatter: { workspaceId: 'personal' }, markdown: 'b' },
+  ]);
+  for (const page of batch) expect(page.path).toBe(`personal/${page.id}.mdx`);
+  expect(
+    new Set([first.id, second.id, ...batch.map((page) => page.id)]).size
+  ).toBe(4);
+  await expect(
+    store.save({ frontmatter: { title: 123 } })
+  ).rejects.toMatchObject({ status: 400 });
+});
 it('uses workspace directories and title filenames, safely handling duplicate names', async () => {
   const one = await create('中文 Note'),
     two = await create('中文 Note'),

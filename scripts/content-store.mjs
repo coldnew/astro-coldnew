@@ -184,9 +184,15 @@ export function createContentStore(root, { workspaceLayout } = {}) {
   /** `known`: a listing taken once by a batch, instead of one per save. */
   async function saveInternal(payload, transferring = false, known) {
     const pages = known ? async () => known : list;
+    const createId = payload.createId ?? randomUUID();
     const value =
       payload.path ||
-      `${slugify(payload.frontmatter?.title || 'untitled')}.mdx`;
+      `${
+        typeof payload.frontmatter?.title === 'string' &&
+        payload.frontmatter.title.trim()
+          ? slugify(payload.frontmatter.title)
+          : createId
+      }.mdx`;
     const full = await resolve(value);
     let previous;
     try {
@@ -202,6 +208,9 @@ export function createContentStore(root, { workspaceLayout } = {}) {
     if (!previous && payload.revision)
       throw new ContentError('Document was removed on disk.', 409);
     const data = { ...previous?.frontmatter, ...payload.frontmatter };
+    if (data.title != null && typeof data.title !== 'string')
+      throw new ContentError('Title must be a string');
+    if (typeof data.title === 'string' && !data.title.trim()) delete data.title;
     if (
       payload.preserveEmptyFields !== undefined &&
       (!Array.isArray(payload.preserveEmptyFields) ||
@@ -226,7 +235,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
       if ((await list()).some((page) => page.id === payload.createId))
         throw new ContentError('Creation identity already exists', 409);
     }
-    data.id = previous?.id || payload.createId || randomUUID();
+    data.id = previous?.id || createId;
     data.workspaceId ??=
       previous?.workspaceId ??
       (data.parentId
@@ -243,8 +252,6 @@ export function createContentStore(root, { workspaceLayout } = {}) {
         'Use the workspace transfer action to move a page'
       );
     if (!previous && data.published === undefined) data.published = false;
-    if (typeof data.title !== 'string' || !data.title.trim())
-      throw new ContentError('Title is required');
     if (data.published !== undefined && typeof data.published !== 'boolean')
       throw new ContentError('published must be boolean');
     if (

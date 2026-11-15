@@ -1920,8 +1920,7 @@ export function CmsApp() {
     recoveryMode === undefined &&
     mergeDraft === undefined &&
     dirty &&
-    !syntaxError &&
-    Boolean(selectedPath || slugify(form.slug || form.title));
+    !syntaxError;
   const allTags = useMemo(
     () =>
       [...new Set(posts.flatMap((post) => listValues(post.tags)))].sort(
@@ -4015,7 +4014,9 @@ export function CmsApp() {
             snapshot.selectedPath ||
             (workspaceDirectories
               ? undefined
-              : `${slugify(snapshot.form.slug || snapshot.form.title)}.mdx`),
+              : slugify(snapshot.form.slug || snapshot.form.title)
+                ? `${slugify(snapshot.form.slug || snapshot.form.title)}.mdx`
+                : undefined),
           revision: revisionRef.current,
           frontmatter: structuredClone(
             changedFrontmatter(

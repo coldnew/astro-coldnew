@@ -66,8 +66,10 @@ export function compileNoteMerge(
   if (!target || typeof target !== 'object' || Array.isArray(target))
     throw new Error('合併屬性必須是 JSON 物件。');
   const frontmatter = target as Record<string, unknown>;
-  if (typeof frontmatter.title !== 'string' || !frontmatter.title.trim())
-    throw new Error('合併後必須保留非空白標題。');
+  if (frontmatter.title != null && typeof frontmatter.title !== 'string')
+    throw new Error('合併標題必須是文字。');
+  if (frontmatter.title == null || !String(frontmatter.title).trim())
+    delete frontmatter.title;
   const changes = compareNoteConflict(
     undefined,
     { revision: reviewed.revision, markdown, frontmatter },
