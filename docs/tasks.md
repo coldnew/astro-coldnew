@@ -1,5 +1,16 @@
 # 本機筆記工作區與靜態 Blog
 
+## 無標題儲存與 ZeroTier 啟動修正（2026-11-15）
+
+- [x] UNT01 標題可暫時清空或缺省：本機存檔不要求非空標題，非字串標題仍拒絕；工作區以穩定 UID 作無標題檔名，新建／批次／重試共用同一 ID。重新命名沿用既有安全搬移與舊路徑索引，保留正文、未知 MDX／metadata、父子關係與唯一文件身分。既有 flat/public 路徑不全面搬移，新建 flat 無標題文件也採 UID；前端允許新建無標題內容自動儲存。驗收含清空、只留空白、重新輸入標題、重開、雙連線同步、建立與原 requestId 重試。
+- [x] NET01 notes server 支援 `--host`（無值為 0.0.0.0）與 `--port`，CLI 優先於現有環境設定；保留原本 loopback／allowlist 預設。此使用環境以 4321 對外監聽，允許已核對的 ZeroTier／用戶端網段；重啟後核對 loopback 與 ZeroTier IP 的 app／API，不能只開 host 卻遺漏 allowlist。
+
+Tag 評估：這是可見的儲存／連線修復，已有正式基準後應列 patch；目前首個正式 tag 尚未建立，因此記入 Unreleased，首版切版時納入 v0.1.0，暫不建立 v0.1.1、不推送或部署。
+
+驗收：Node 24，儲存／收據／無標題手動合併單元測試 53 項通過；路徑搬移、回收、確認與 layout 相關測試 35 項通過（測試組有重疊，不相加作總數），CLI listener 2 項通過。Chromium／Firefox 的清空標題、UID 檔名、遠端同步、正文修改、重開、重新命名與無標題新建通過，沒有儲存 400 或頁面例外。notes build、修改檔 Biome 與 Astro check（0 errors／0 warnings，19 hints）通過；本輪使用相關測試，未重跑完整 suite。來源依據：`scripts/content-store.mjs:185`、`scripts/workspace-content-store.mjs:446`、`scripts/note-paths.mjs:60`、`src/components/cms/note-merge.ts:69`、`scripts/notes-listen.mjs:4`。
+
+已以 `--host 0.0.0.0 --port 4321` 重啟 Node 24 notes server，保留工作區並允許確認的 `10.147.20.0/24` 與 `192.168.100.0/22`。listener 為 `*:4321`；本機透過 loopback、ZeroTier IP `10.147.20.143` 與 LAN IP `192.168.100.65` 的 `/app`、`/api/workspace/pages` 皆回應 200。這是本機經各介面地址的連線驗證，尚未代替另一實體裝置驗收。log：`/tmp/blog-title-{final-unit,related,browser,build,types}.log`、`/tmp/blog-notes-4321.log`。測試只用暫存筆記，未變更真人筆記正文。
+
 ## Git tag 與分版 changelog（2026-11-15，規劃）
 
 首版為 `v0.1.0`，功能基準涵蓋截至 INC06 的 `029980239bc97120cedbf24e996ba4a84e502241`。正式 tag 指向另納入發版 metadata／定稿 changelog 的準備 commit，連同來源推送至 `master`；現有未提交修改不自動納入。查核時遠端 master 仍為 `4243c7bc`，本次只提交計畫與 [changelog 草稿](../CHANGELOG.md)，尚未 tag、push、建立 Release 或部署。詳細規則與驗收見 [發布計畫](./release-plan.md)。
