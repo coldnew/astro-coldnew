@@ -184,6 +184,7 @@ import {
   rememberOpened,
   sameNotesEntry,
 } from './notes-history';
+import { OfflinePageControl } from './OfflinePageControl';
 import { PageBacklinks } from './PageBacklinks';
 import { CoverPicker, IconPicker } from './PageDecor';
 import { PagePresence } from './PagePresence';
@@ -9606,6 +9607,14 @@ export function CmsApp() {
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
+            <OfflinePageControl
+              key={selectedPost?.id}
+              id={selectedPost?.id}
+              revision={revisionRef.current}
+              disabled={
+                dirty || saving || conflict || Boolean(selectedPost?.deletedAt)
+              }
+            />
             <fieldset
               className="cms-layout-settings"
               disabled={Boolean(selectedPost?.deletedAt)}

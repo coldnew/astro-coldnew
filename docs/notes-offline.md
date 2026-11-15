@@ -1,0 +1,39 @@
+# 選擇性離線閱讀（OFF01）
+
+OFF01 提供此裝置的唯讀副本：在已儲存筆記的「頁面設定」選擇「供此裝置離線使用」，下載這一頁的原始正文、frontmatter、靜態閱讀內容與本機引用附件。沒有自動下載整個工作區或追蹤連結頁面；檔案仍是唯一正文來源，副本不回寫伺服器，也不是備份。離線編輯／重連合併由 OFF02 另行實作。
+
+## 使用方式
+
+1. 在受信任的 HTTPS（或本機 loopback）開啟工作區，等待離線介面準備完成。目前 ZeroTier HTTP 4321 維持線上編輯；尚不能從這個 origin 離線重開，不會自動切換網址或搬移草稿。
+2. 完成儲存，開啟頁面設定，按「供此裝置離線使用」。只有筆記、附件及版本核對全部完成，且 IndexedDB transaction 確認成功，才顯示「離線副本已完整下載」。
+3. 從頁面設定或「伺服器設定 → 主畫面 App」開啟「閱讀與管理離線筆記」。斷線重開工作區也會進入同一個唯讀閱讀入口，不啟動編輯器或草稿復原。
+4. 搜尋僅涵蓋已下載頁面的標題與正文。未下載頁面的 URL 明確顯示不可用，不以其他副本冒充該頁。閱讀畫面列出最後下載時間、revision 及內容用量估算；離線無法確認遠端是否更新。
+5. 連線後回原筆記，副本 revision 不同時提示更新；需手動下載新版。可以取消下載、取消單頁離線使用，或在閱讀管理頁明確清除全部副本。
+
+此裝置資料依 origin／瀏覽器分開。變更 HTTP／HTTPS、主機名稱、連接埠或瀏覽器前，先確認原視窗的儲存與草稿。實際 iPad 信任憑證、主畫面安裝與休眠驗收仍由 SEC02／PWA01b-D 追蹤。
+
+## 閱讀範圍與下載限制
+
+- 靜態文章、標題、列表、表格、程式碼，以及本機圖片／音訊／影片可閱讀；本機附件可另存檔案。預覽不展開連結資料庫或下載理財資料。
+- 外部圖片、第三方 iframe、互動元件、樣式與動態資料不下載。閱讀畫面說明降級範圍；無法編譯的 MDX 仍以原始正文呈現，另可展開原始 MDX。原始正文與未知 metadata 仍保留在副本，伺服器筆記不修改。
+- 單檔最多 20 MiB、每頁內容最多 64 MiB、最多 128 個本機引用附件。缺檔、下載中途版本變更、取消或配額不足，均不提交半份副本；已有副本保留。容量不足時不刪除其他筆記或草稿來騰空間。
+- [瀏覽器可能清除 IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria)。沒有副本或資料被清除時顯示重新下載指引，不聲稱這份副本永遠存在。
+
+## 資料與安全界線
+
+正文及附件位元組只放在獨立 `notes-offline-reading` IndexedDB；service worker 仍僅快取建置白名單的靜態 UI，API、正文、附件回應不進 Cache Storage。沒有新增離線寫入 API、背景同步或另一套草稿資料庫。
+
+下載前也會向正在使用的 worker 確認閱讀能力，避免新版還在等待時，舊介面沒有閱讀入口卻允許下載。下載以頁面 ID 和 revision 綁定；伺服器從同一份已讀取的頁面渲染，下載完附件後再讀一次目前 revision。移除副本時同 transaction 取消該 ID 的下載 reservation；另一視窗正在下載也不能在移除後偷偷把副本寫回。新版完整寫入才替換舊版，失敗維持原副本，依 [IndexedDB transaction 的完成與中止語意](https://developer.mozilla.org/en-US/docs/Web/API/IDBTransaction)。
+
+預覽 HTML 經白名單重建，不保留 script、事件、style、iframe 或任意網路 URL；讀取時再次清理，附件只用當次建立的 Blob URL。閱讀框採 sandbox，只允許 same-origin 供 Blob 解碼，**不允許 script、表單、彈窗或頂層導航**；內嵌 CSP 限制資源至本機 Blob。這遵循 [iframe sandbox 與 srcdoc 的限制](https://developer.mozilla.org/en-US/docs/Web/API/HTMLIFrameElement/srcdoc)，不將不可信 HTML 直接放入工作區 DOM。唯讀入口不開啟 `notes-drafts`，清除閱讀副本不清除草稿。
+
+實作依據：`scripts/workspace-api.mjs:1333`、`src/components/cms/offline-download.ts:33`、`src/components/cms/offline-store.ts:80`、`src/components/cms/offline-document.ts:22`、`notes/offline.tsx`。`scripts/notes-pwa.mjs` 將獨立閱讀入口的建置 JS 注入固定離線 HTML，版本與原 PWA 介面一起快取，不把私人內容編入 HTML。
+
+## 驗收
+
+```sh
+rtk proxy npx --yes --package=node@24 -c 'rtk npm run notes:build'
+rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify-notes-offline-reading.mjs'
+```
+
+隔離工作區與真實 IndexedDB／worker，覆蓋 Chromium、Firefox、WebKit iPad 模擬；網路代理切斷既有連線再離線重開。測試逐頁 opt-in、本機圖片解碼、原始 MDX、只搜尋已下載頁面、未選頁不可用、取消、模擬配額不足回滾、更新舊 revision、單頁移除及清除後提示。Chromium 另測不支援 MDX、清除全部與另一分頁下載競爭、保留草稿 sentinel 及刪除閱讀資料庫後重開。這些結果不能替代實體 iPad 的主畫面與憑證信任驗收。

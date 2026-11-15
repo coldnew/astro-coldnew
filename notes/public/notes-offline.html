@@ -8,17 +8,25 @@
     <style>
       :root { font-family: system-ui, sans-serif; color-scheme: light dark; }
       body { margin: 0; padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
-      main { max-width: 36rem; margin: 12vh auto; line-height: 1.7; }
+      main { max-width: 60rem; margin: 2vh auto; line-height: 1.7; }
       h1 { font-size: 1.5rem; }
       a { display: inline-block; padding: 12px 0; }
+      p, h1, h2, button { overflow-wrap: anywhere; }
+      button, input { max-width: 100%; font: inherit; padding: 8px 12px; min-height: 44px; box-sizing: border-box; }
+      button { cursor: pointer; } input { max-width: 100%; }
+      nav, .offline-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      ul { padding-left: 20px; } li { margin-block: 12px; overflow-wrap: anywhere; }
+      iframe { box-sizing: border-box; width: 100%; height: 65vh; border: 1px solid #8886; border-radius: 8px; }
+      pre { white-space: pre-wrap; overflow-wrap: anywhere; }
     </style>
   </head>
   <body>
-    <main>
+    <main id="offline-root">
       <h1>無法連線到筆記伺服器</h1>
       <p>請確認筆記伺服器及 ZeroTier 連線，再重新開啟工作區。</p>
-      <p>此畫面不會清除本機草稿。目前只提供離線提示，尚未提供筆記的離線閱讀或編輯；若另一個視窗仍有未確認的修改，請保留該視窗。</p>
+      <p>此畫面不會清除本機草稿。正在載入此裝置明確下載的離線副本；若另一個視窗仍有未確認的修改，請保留該視窗。</p>
       <a href="/app">重新連線</a>
     </main>
+  <!-- OFFLINE_READER -->
   </body>
 </html>

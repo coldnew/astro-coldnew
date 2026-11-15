@@ -5,7 +5,7 @@
 - [x] PWA01b-I 靜態介面 worker、離線提示、安全更新與隔離驗收。只快取 build 白名單的 UI，API／正文／附件／金鑰不攔截、不快取、不排隊；未確認草稿保留既有 IndexedDB／requestId 流程。新版本不 skipWaiting、不 claim／重載現有編輯器，等所有舊視窗關閉才清理舊 UI cache。詳見 [PWA 範圍與更新](./notes-pwa.md)。
 - [ ] PWA01b-D 延續 SEC02 的實際 iPad 憑證信任與 HTTPS 主畫面入口驗收，包含原生休眠／回前景、離線重開及換版。當前 ZeroTier HTTP 4321 維持線上編輯，不把 loopback／WebKit 模擬當作實機完成；PWA01b 主任務保留未勾選直到此項完成。
 
-Tag 評估：新增可見 PWA 能力，若已有正式基準應建議 minor；目前仍待首個 v0.1.0，因此已記入 Unreleased，正式切版時納入首版，不提前建立 tag／push／部署。OFF01 選擇性離線閱讀與 OFF02 離線編輯不在本次能力內。
+Tag 評估：新增可見 PWA 能力，若已有正式基準應建議 minor；目前仍待首個 v0.1.0，因此已記入 Unreleased，正式切版時納入首版，不提前建立 tag／push／部署。初輪 PWA01b-I 不含離線筆記；OFF01 後續軟體進度見文末，OFF02 尚未實作。
 
 PWA01b-I 驗收：Node 24，相關 5 files／20 tests 通過；Chromium／Firefox／WebKit（iPad 模擬）驗證斷開既有 socket 後離線重開、私密 fixture 未進 Cache Storage、未確認草稿保留、新版等待所有舊視窗退出才換版且不重載編輯器。非 localhost HTTP 驗證線上 App 可用但不註冊 worker；獨立 TLS／臨時 CA 驗證 HTTPS 安裝，未改 OS 信任。既有 save-state、untitled 雙瀏覽器回歸通過；notes build、修改檔 Biome、Astro check（0 errors／0 warnings、19 hints）通過。未跑 Lighthouse／完整 suite；圖示與 manifest 由實際安裝下載查核。UI 快取 214 URL／24,078,192 bytes，沒有快取整個工作區。log：`/tmp/blog-pwa-{unit,browser-final,save-state,untitled,build,types-final}.log`。只用暫存來源，沒有付費模型或部署。
 
@@ -14,7 +14,7 @@ PWA01b-I 驗收：Node 24，相關 5 files／20 tests 通過；Chromium／Firefo
 ## PWA 裝置就緒與主畫面指引（2026-11-15）
 
 - [x] PWA02 在伺服器設定新增「主畫面 App」：顯示此裝置／瀏覽器／origin 的開啟方式與離線啟動狀態；區分不安全 HTTP、不支援、尚未註冊、準備中、啟用、等待更新與讀取失敗。提供 Safari 加入主畫面步驟及手動檢查介面更新；只更新本筆記程式的 registration，不操作其他程式 worker、不強制換版、不重載編輯器、不清理快取或草稿。網址切換提示保留原視窗並確認草稿，不自動改用 HTTPS。
-- [ ] PWA01b-D／SEC02 實機信任 HTTPS 與主畫面安裝仍待完成；本輪不安裝系統 CA、不變更使用中的 ZeroTier HTTP。OFF01 選擇性離線閱讀仍待實作，不因主畫面或就緒指示而宣稱筆記可離線讀寫。
+- [ ] PWA01b-D／SEC02 實機信任 HTTPS 與主畫面安裝仍待完成；本輪不安裝系統 CA、不變更使用中的 ZeroTier HTTP。OFF01 後續已提供選擇性唯讀副本，仍待實機 HTTPS；不因主畫面或就緒指示而宣稱所有筆記可離線讀寫。
 
 驗收：Node 24，3 files／12 tests 通過；Chromium／WebKit 真實 worker 的就緒讀取、手動更新且頁面未重載、390px／44px 版面、拒絕讀取 registration，以及 iOS standalone 屬性模擬通過；非 localhost HTTP 顯示限制並停用更新。既有 PWA Chromium／Firefox／WebKit 的斷線重開、私人內容未入 Cache Storage、草稿保留、雙分頁等待換版，以及隔離 TLS／臨時 CA 驗證通過，未改 OS 信任。notes build、修改 TS 檔 Biome、Astro check（0 errors／0 warnings）通過，已檢視手機設定頁截圖。紀錄：`/tmp/blog-pwa02-{browser-final,regression,unit-final,build-final,types-final}.log`。
 
@@ -2162,7 +2162,7 @@ AIW04 完成（2026-11-11）：AI 寫入某頁時，presence 以伺服器專用�
 - [x] PWA01 主畫面 App（PWA，HTTP 下即可做）。加入 web app manifest（名稱、圖示 180／192／512、`display: standalone`、主題色淺色／深色）、`apple-touch-icon` 與 `apple-mobile-web-app-*` meta；安裝後全螢幕無 Safari 網址列，頂列避開瀏海與 Home 指示條（safe-area insets）。驗收：manifest 檢查、WebKit 確認 standalone 版面與 safe-area，實機確認從主畫面開啟為全螢幕。
   完成（2026-11-12）：`notes/public/`（建置時複製到 dist-notes 根目錄）新增 `manifest.webmanifest`（筆記工作區／筆記、`start_url: /app`、`display: standalone`）、原創筆記圖示（SVG 與 180／192／512、maskable 512 PNG），`notes/index.html` 加入 manifest、apple-touch-icon、`apple-mobile-web-app-capable`、標題與淺／深色 theme-color；伺服器以 `application/manifest+json` 提供 manifest。狀態列採 `default`（不覆蓋內容），因此不需 safe-area 位移。verify:ipad 檢查 manifest、圖示與 meta。iPad 上：Safari 開啟 `http://10.147.20.143:4324/app` → 分享 → 加入主畫面。service worker 留在 PWA01b（需 HTTPS）。
 - [ ] PWA01b（需 SEC02）在 HTTPS 下註冊 service worker：此階段只快取 UI 靜態檔（app shell），不攔截或快取 API、金鑰與筆記內容；離線時顯示「無法連線到筆記伺服器」並保留本機草稿。之後若實作 OFF01，使用者明確選取的離線副本另存 IndexedDB，不擴大 service worker 快取。加到主畫面可降低 Safari 7 天未造訪清除本機草稿的風險。驗收：Lighthouse／manifest 檢查、WebKit 確認 standalone 版面與 safe-area、離線提示、更新 UI 後 service worker 換新版本，並確認 API／筆記回應未進入 Cache Storage。
-  進度（2026-11-15）：PWA01b-I 軟體與自動驗收已完成，見本文件頂端及 [PWA 範圍與更新](./notes-pwa.md)。不快取筆記內容，沒有離線閱讀／編輯；當前 ZeroTier HTTP origin 保持不變，PWA01b-D 與 SEC02 的 HTTPS／iPad 實機驗收仍待完成，因此主任務未勾選。
+  進度（2026-11-15）：PWA01b-I 軟體與自動驗收已完成，見本文件頂端及 [PWA 範圍與更新](./notes-pwa.md)。此輪只快取 UI，後續 OFF01 另存 IndexedDB 閱讀副本，OFF02 尚未實作；當前 ZeroTier HTTP origin 保持不變，PWA01b-D 與 SEC02 的 HTTPS／iPad 實機驗收仍待完成，因此主任務未勾選。
 
 ### 離線工作區（Notion 式；選擇性、分階段）
 
@@ -2246,3 +2246,15 @@ MOB02 驗證：新增 `scripts/verify-notes-mobile-topbar.mjs`，隔離 Blog 工
 MOB02 既有 CMS 驗收：27 個響應式模式、手機抽屜鍵盤／焦點與完整編輯回歸通過；頂列高度條件同步改為 ≤640px 允許兩列操作加完整儲存狀態列，寬版仍限單列。
 
 MOB02 服務驗證：Node 24 重建後已以 `--host 0.0.0.0 --port 4321` 重啟，保留 HTTP 工作區與 ZeroTier／LAN 來源白名單；loopback、`10.147.20.143`、`192.168.100.65` 的 `/app`、`/api/workspace/pages` 均回 200。
+
+
+## OFF01 選擇性離線閱讀（2026-11-15）
+
+- [x] OFF01-I 軟體實作：逐頁明確下載已儲存版本、原始 MDX／frontmatter、靜態閱讀資料與本機引用附件至獨立 IndexedDB。唯讀離線入口、限定已下載範圍的搜尋、時間／revision／用量估算、手動更新、取消、單頁／全部清除。取消、配額不足、版本不符及跨視窗清除不提交半份或復活副本；不動草稿、不回寫筆記、不下載其他頁面或把私人內容放進 Cache Storage。外部嵌入及動態內容明確降級，未知 MDX 仍可讀原始正文。詳見 [OFF01 使用與界線](./notes-offline.md)。
+- [ ] OFF01-D 延續 SEC02／PWA01b-D：真實 iPad 信任 HTTPS、主畫面斷線重開／休眠與圖片附件驗收。現行 ZeroTier HTTP 4321 保持不變，下載入口會說明安全環境需求；不因 localhost／模擬通過就勾選 OFF01 主任務。OFF02 編輯與 OFF03 附件佇列仍未實作。
+
+版本判斷：新增選擇性離線閱讀，正式基準後應為 minor；首版仍待 REL01–REL03，已更新 Unreleased，不提前建立 tag、不 push 或部署。
+
+OFF01-I 驗收：Node 24；Chromium／Firefox／WebKit iPad 模擬通過逐頁 opt-in、本機圖片離線解碼、原始正文與未知 metadata 保留、取消、模擬配額不足回滾、斷線重開、未選頁提示、限定範圍搜尋、Cache Storage 無私人路徑、舊 revision／更新與單頁移除。Chromium 另驗舊 worker 沒有閱讀能力時禁止下載、未知 MDX 降級、跨視窗清除與在途下載競爭、清除閱讀副本保留草稿 sentinel，以及刪除閱讀資料庫後重開提示。附件改存 ArrayBuffer 以通過 WebKit 的 IndexedDB 相容驗證，閱讀時才建立 Blob URL。
+
+既有 PWA 三瀏覽器的草稿存續、無私人快取、雙分頁等待換版、非 localhost HTTP 與隔離 TLS／臨時 CA 回歸通過；新版 HTML 的測試標記移到 React root 外以保留實際換版查核。CMS 27 個響應式情境與編輯回歸、3 files／12 PWA tests、notes build、修改檔 Biome、Astro check（0 errors／0 warnings）通過。已檢視 WebKit 手機截圖。log：`/tmp/blog-off01-{browser-complete,pwa-complete,cms-regression,types-complete,unit-complete,build-release}.log`。僅操作暫存來源，未變更真人筆記或系統憑證。

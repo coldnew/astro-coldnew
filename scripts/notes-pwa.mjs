@@ -62,6 +62,25 @@ export function notesPwaPlugin() {
           ])
         )
       );
+      const offline = Object.values(bundle).find(
+        (item) =>
+          item.type === 'chunk' && item.isEntry && item.name === 'offline'
+      );
+      if (!offline)
+        throw new Error('Notes PWA requires an offline reader entry');
+      files['notes-offline.html'] = Buffer.from(
+        files['notes-offline.html']
+          .toString()
+          .replace(
+            '<!-- OFFLINE_READER -->',
+            `<script type="module" src="/${offline.fileName}"></script>`
+          )
+      );
+      this.emitFile({
+        type: 'asset',
+        fileName: 'notes-offline.html',
+        source: files['notes-offline.html'],
+      });
       const manifest = notesShellManifest(bundle, files, worker);
       this.emitFile({
         type: 'asset',

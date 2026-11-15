@@ -32,7 +32,11 @@ export default defineConfig({
     emptyOutDir: true,
     manifest: true,
     rollupOptions: {
-      input: { app: 'notes/index.html', preview: 'notes/preview.ts' },
+      input: {
+        app: 'notes/index.html',
+        preview: 'notes/preview.ts',
+        offline: 'notes/offline.tsx',
+      },
     },
   },
 });

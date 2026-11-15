@@ -118,3 +118,9 @@
     white-space: normal; overflow-wrap: anywhere; padding: 2px 4px;
   }
 }
+
+.cms-offline-page { border-bottom: 1px solid var(--cms-border); padding: 12px 16px; font-size: 13px; }
+.cms-offline-page h3 { margin: 0 0 8px; font-size: 14px; }
+.cms-offline-page p { line-height: 1.6; overflow-wrap: anywhere; }
+.cms-offline-page > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.cms-offline-page :is(button,a) { display: inline-flex; align-items: center; min-height: 44px; padding: 8px; box-sizing: border-box; }

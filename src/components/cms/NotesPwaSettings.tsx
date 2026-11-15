@@ -12,7 +12,7 @@ const descriptions: Record<NotesPwaReadiness, string> = {
   unsupported: '此瀏覽器不支援離線啟動提示，仍可線上編輯。',
   missing: '離線啟動提示尚未就緒，請保持連線並稍後重新檢查。',
   installing: '正在準備介面，請保持連線。編輯中的視窗不會重新載入。',
-  ready: '離線啟動提示已啟用。斷線重開會顯示連線指引；筆記仍需連線才能載入。',
+  ready: '離線啟動已啟用。可閱讀明確下載的離線副本；未下載的筆記仍需連線。',
   waiting:
     '新版介面已準備好。請先確認儲存完成，再關閉所有工作區視窗並重新開啟。',
   unavailable:
@@ -117,6 +117,9 @@ export function NotesPwaSettings() {
         {checking ? '檢查中…' : '檢查介面更新'}
       </button>
       {message && <p role="status">{message}</p>}
+      <p>
+        <a href="/notes-offline.html">閱讀與管理此裝置的離線筆記</a>
+      </p>
       <h2>加入主畫面</h2>
       {standalone ? (
         <p>目前已從獨立 App 視窗開啟，可繼續使用原有主畫面入口。</p>
@@ -133,7 +136,7 @@ export function NotesPwaSettings() {
         </>
       )}
       <p>
-        加入主畫面不代表筆記已下載。現在只提供介面與斷線提示，離線閱讀／編輯尚未提供；本機草稿也不是備份。
+        加入主畫面不代表筆記已下載。請在筆記的頁面設定選擇「供此裝置離線使用」。離線副本唯讀，本機草稿也不是備份。
       </p>
       <p>
         切換 HTTP／HTTPS

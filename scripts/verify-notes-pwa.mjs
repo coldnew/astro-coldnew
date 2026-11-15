@@ -205,7 +205,7 @@ try {
       offlineFile,
       originalOffline.replace(
         '</main>',
-        '<p data-pwa-next>更新後的離線提示</p></main>'
+        '</main><p data-pwa-next>更新後的離線提示</p>'
       )
     );
     await writeFile(

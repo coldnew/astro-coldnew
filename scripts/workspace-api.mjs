@@ -1330,6 +1330,34 @@ export function createWorkspaceApi({
         res.end(bytes);
         return;
       }
+      if (url.pathname === '/api/cms/offline-page' && req.method === 'GET') {
+        const matches = (await store.list()).filter(
+          (page) => page.id === url.searchParams.get('id')
+        );
+        if (matches.length > 1)
+          throw new ContentError('筆記識別碼重複，無法下載離線副本。', 409);
+        const summary = matches[0];
+        if (!summary || summary.deletedAt)
+          throw new ContentError('Page not found', 404);
+        const page = await store.read(summary.path);
+        if (page.id !== summary.id)
+          throw new ContentError('筆記位置已變更，請重新下載。', 409);
+        let html = null;
+        try {
+          // Only this saved page. Do not snapshot linked databases or finance.
+          html = renderPreview
+            ? await renderPreview(page, { root: BLOG_DIR })
+            : null;
+        } catch {
+          // Unsupported MDX remains readable as its original source.
+        }
+        const current = await store.read(summary.path);
+        if (current.revision !== page.revision)
+          throw new ContentError('筆記已變更，請重新下載離線副本。', 409);
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(res, 200, { post: detail(page), html });
+        return;
+      }
       if (
         url.pathname === '/preview' &&
         req.method === 'GET' &&

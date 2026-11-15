@@ -1,0 +1,195 @@
+import { useCallback, useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { offlineFrame } from '../src/components/cms/offline-document';
+import {
+  listOfflinePages,
+  type OfflinePage,
+  removeOfflinePages,
+} from '../src/components/cms/offline-store';
+
+function ReadingPage({ page }: { page: OfflinePage }) {
+  const [document, setDocument] = useState('');
+  const [downloads, setDownloads] = useState<{ name: string; url: string }[]>(
+    []
+  );
+  useEffect(() => {
+    const urls = page.assets.map((asset) => ({
+      ...asset,
+      objectUrl: URL.createObjectURL(
+        new Blob([asset.bytes], { type: asset.type })
+      ),
+    }));
+    setDocument(
+      offlineFrame(
+        page.html,
+        new Map(urls.map((asset) => [asset.url, asset.objectUrl]))
+      )
+    );
+    setDownloads(
+      urls.map((asset) => ({ name: asset.name, url: asset.objectUrl }))
+    );
+    return () => {
+      for (const asset of urls) URL.revokeObjectURL(asset.objectUrl);
+    };
+  }, [page]);
+  return (
+    <section aria-label="離線閱讀">
+      <h2>{page.title}</h2>
+      <p>
+        唯讀副本 · 最後下載 {new Date(page.savedAt).toLocaleString()} · revision{' '}
+        {page.revision}
+      </p>
+      <p>離線時無法確認是否為最新版本。線上恢復後，請回原筆記更新副本。</p>
+      {page.omitted > 0 && (
+        <p>線上嵌入、互動元件與外部圖片未完整呈現；可展開原始 MDX 閱讀。</p>
+      )}
+      <iframe
+        title="離線筆記內容"
+        sandbox="allow-same-origin"
+        srcDoc={document}
+      />
+      <details>
+        <summary>原始 MDX（唯讀）</summary>
+        <pre>{page.markdown}</pre>
+      </details>
+      {downloads.length > 0 && (
+        <details>
+          <summary>已下載附件（{downloads.length}）</summary>
+          <ul>
+            {downloads.map((asset) => (
+              <li key={asset.url}>
+                <a download={asset.name} href={asset.url}>
+                  {asset.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+function OfflineReader() {
+  const [pages, setPages] = useState<OfflinePage[]>([]);
+  const [selected, setSelected] = useState('');
+  const [query, setQuery] = useState('');
+  const [message, setMessage] = useState('正在讀取離線副本…');
+  const [checked, setChecked] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      const copies = (await listOfflinePages()).filter(
+        (page) => page.format === 1
+      );
+      setPages(copies);
+      setChecked(true);
+      const path = new URLSearchParams(location.search).get('path');
+      setSelected((current) =>
+        copies.some((page) => page.id === current)
+          ? current
+          : (copies.find((page) => page.path === path)?.id ?? '')
+      );
+      setMessage(
+        copies.length
+          ? ''
+          : '此裝置沒有離線副本，或副本已被瀏覽器清除。請連線後重新下載指定頁面。'
+      );
+    } catch {
+      setMessage(
+        '無法讀取離線副本，瀏覽器可能禁止儲存。伺服器筆記與本機草稿未變更。'
+      );
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const page = pages.find((page) => page.id === selected);
+  const path = new URLSearchParams(location.search).get('path');
+  const unavailable =
+    checked && path && !pages.some((page) => page.path === path);
+  const remove = async (ids?: string[]) => {
+    try {
+      await removeOfflinePages(ids);
+      setSelected('');
+      await load();
+    } catch {
+      setMessage('無法清除副本，請重試。');
+    }
+  };
+  const shown = pages.filter((page) =>
+    `${page.title}\n${page.markdown}`
+      .toLocaleLowerCase()
+      .includes(query.toLocaleLowerCase())
+  );
+  return (
+    <>
+      <h1>
+        {location.pathname === '/notes-offline.html'
+          ? '此裝置的離線筆記'
+          : '無法連線到筆記伺服器'}
+      </h1>
+      <p>
+        僅搜尋與閱讀明確下載到此瀏覽器的副本，不提供離線編輯。草稿仍由原工作區保留；請保留未確認儲存的視窗。
+      </p>
+      <nav>
+        <a href="/app">重新連線到工作區</a>
+        <button type="button" onClick={() => void load()}>
+          重新讀取副本
+        </button>
+      </nav>
+      {unavailable && (
+        <p role="status">
+          這個頁面未下載，離線時無法開啟。可閱讀下方已下載的頁面。
+        </p>
+      )}
+      <p>
+        {pages.length} 頁 ·{' '}
+        {(
+          pages.reduce((sum, page) => sum + page.bytes, 0) /
+          1024 /
+          1024
+        ).toFixed(2)}{' '}
+        MiB · 瀏覽器可能清除裝置資料，副本不是備份。
+      </p>
+      <label>
+        搜尋已下載頁面{' '}
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </label>
+      {message && <p role="status">{message}</p>}
+      <ul aria-label="已下載頁面">
+        {shown.map((page) => (
+          <li key={page.id}>
+            <button type="button" onClick={() => setSelected(page.id)}>
+              {page.title}
+            </button>{' '}
+            <button
+              type="button"
+              aria-label={`移除離線副本：${page.title}`}
+              onClick={() => void remove([page.id])}
+            >
+              移除副本
+            </button>
+          </li>
+        ))}
+      </ul>
+      {query && !shown.length && (
+        <p>已下載頁面沒有符合的結果；未下載的頁面不在搜尋範圍內。</p>
+      )}
+      {pages.length > 0 && (
+        <details>
+          <summary>清除全部離線副本</summary>
+          <p>只移除此瀏覽器的閱讀副本，不刪除伺服器筆記或本機草稿。</p>
+          <button type="button" onClick={() => void remove()}>
+            確認清除全部離線副本
+          </button>
+        </details>
+      )}
+      {page && <ReadingPage key={page.id + page.savedAt} page={page} />}
+    </>
+  );
+}
+const root = document.getElementById('offline-root');
+if (root) createRoot(root).render(<OfflineReader />);

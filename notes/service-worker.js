@@ -113,3 +113,10 @@ self.addEventListener('fetch', (event) => {
     })()
   );
 });
+
+// Read-only capability handshake: old active shells must not promise a reader
+// that exists only in a waiting update. No activation or content messages.
+self.addEventListener('message', (event) => {
+  if (event.data === 'notes-offline-reader-capability')
+    event.ports?.[0]?.postMessage({ offlineReading: 1 });
+});
