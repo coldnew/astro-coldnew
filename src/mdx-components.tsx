@@ -36,6 +36,7 @@ import {
 } from './components/Tabs';
 import { TemplateValue } from './components/TemplateValue';
 import { TestCaseRunner } from './components/TestCaseRunner';
+import { ThreadsCard } from './components/ThreadsCard';
 import { VideoEmbed } from './components/VideoEmbed';
 import { Wrapper } from './components/Wrapper';
 import { XPostCard } from './components/XPostCard';
@@ -90,6 +91,7 @@ const defaultMdxComponents: MDXComponents = {
   Date: DateMention,
   Audio: AudioPlayer,
   Bookmark,
+  ThreadsCard,
   GitHubCard,
   Embed,
   // Private: never rendered with data outside the notes app.

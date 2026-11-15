@@ -249,6 +249,28 @@ export const COMPONENTS: ComponentSpec[] = [
     snippet: '<Bookmark url="" />',
   },
   {
+    name: 'ThreadsCard',
+    block: 'KnowledgeThreadsCard',
+    element: 'knowledge-threads-card',
+    props: {
+      url: { type: 'url', required: true },
+      description: { type: 'string' },
+      author: { type: 'string' },
+      handle: { type: 'string' },
+      image: { type: 'string' },
+      fetchedAt: { type: 'string' },
+      align: { type: 'string', default: 'left' },
+      width: { type: 'string', default: 'compact' },
+    },
+    slash: {
+      title: 'Threads 貼文',
+      description: 'Threads 貼文的預覽卡片',
+      keywords: ['threads', 'post', '貼文', '卡片'],
+    },
+    snippet: '<ThreadsCard url="" />',
+    assets: (props) => (props.image ? [String(props.image)] : []),
+  },
+  {
     name: 'GitHubCard',
     block: 'KnowledgeGitHubCard',
     element: 'knowledge-github-card',

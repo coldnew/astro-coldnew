@@ -4,7 +4,7 @@ import { aiTextToMdx } from './ai-text';
 import { normalizeXPostUrl } from './x-post-model';
 
 /** What a pasted address can become as a card. */
-export type LinkKind = 'x' | 'github' | 'web';
+export type LinkKind = 'x' | 'github' | 'threads' | 'web';
 
 /** The address as written, without tracking, or '' when it is not http(s). */
 export function linkAddress(value: string) {
@@ -31,12 +31,19 @@ export function linkKind(url: string): LinkKind {
   } catch {
     /* Not a GitHub repository. */
   }
+  try {
+    const parsed = new URL(url);
+    if (/(^|\.)threads\.(com|net)$/.test(parsed.hostname)) return 'threads';
+  } catch {
+    /* Not a Threads post. */
+  }
   return 'web';
 }
 
 export const LINK_CARD_LABEL: Record<LinkKind, string> = {
   x: 'X 貼文卡片',
   github: 'GitHub 卡片',
+  threads: 'Threads 貼文卡片',
   web: '書籤卡片',
 };
 

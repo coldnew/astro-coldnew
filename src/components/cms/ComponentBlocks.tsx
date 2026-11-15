@@ -5,6 +5,7 @@ import {
   type YooEditor,
   YooptaPlugin,
 } from '@yoopta/editor';
+import { ThreadsCard } from '../ThreadsCard';
 import {
   Activity,
   BookMarked,
@@ -539,6 +540,107 @@ function BookmarkBlock({ props, update, blockId }: Parameters<Renderer>[0]) {
   );
 }
 
+function parseThreadsAuthor(title: string) {
+  const match = String(title || '').match(/^(.*)\s*\(@([^)]+)\)\s*on Threads$/i);
+  if (match) return { author: match[1].trim(), handle: `@${match[2].trim()}` };
+  return { author: title, handle: '' };
+}
+
+function ThreadsBlock({ props, update, blockId }: Parameters<Renderer>[0]) {
+  const url = String(props.url ?? '');
+  const [draft, setDraft] = useState(url);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (url) return;
+    const timer = window.setTimeout(() => field.current?.focus(), 80);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const fetchCard = async (target: string) => {
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch('/api/workspace/bookmark', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: target }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? '無法建立 Threads 貼文');
+      const card = payload.bookmark as BookmarkData;
+      const { handle } = parseThreadsAuthor(card.title);
+      update({
+        url: card.url,
+        description: card.description,
+        author: '',
+        handle,
+        image: card.image ?? '',
+      });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!url)
+    return (
+      <form
+        className="cms-bookmark-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (draft.trim()) void fetchCard(draft.trim());
+        }}
+      >
+        <BookmarkIcon size={16} aria-hidden="true" />
+        <input
+          ref={field}
+          type="url"
+          aria-label="Threads 貼文網址"
+          placeholder="貼上 Threads 貼文網址，按 Enter 建立…"
+          value={draft}
+          disabled={busy}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <button type="submit" disabled={busy || !draft.trim()}>
+          {busy ? '讀取中…' : '建立 Threads 貼文'}
+        </button>
+        {error && (
+          <span className="cms-error" role="alert">
+            {error}
+          </span>
+        )}
+      </form>
+    );
+  const image = props.image ? noteImageUrl(String(props.image), '') : null;
+  return (
+    <div className="cms-threads">
+      <ThreadsCard
+        url={url}
+        description={String(props.description || '')}
+        author={String(props.author || '')}
+        handle={String(props.handle || '')}
+        image={image || undefined}
+      />
+      <button
+        type="button"
+        className="cms-bookmark-refresh"
+        aria-label="重新讀取 Threads 貼文"
+        title="重新讀取"
+        disabled={busy}
+        onClick={() => void fetchCard(url)}
+      >
+        <RefreshCw size={14} aria-hidden="true" />
+      </button>
+      {error && (
+        <span className="cms-error" role="alert">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
 const ATTACHMENT = {
   File: { accept: '', label: '檔案', icon: Paperclip },
   Pdf: { accept: '.pdf,application/pdf', label: 'PDF', icon: FileText },
@@ -1028,6 +1130,10 @@ const EDITORS: Record<string, { render: Renderer; icon: ReactNode }> = {
   },
   Bookmark: {
     render: BookmarkBlock,
+    icon: <BookmarkIcon size={18} aria-hidden="true" />,
+  },
+  ThreadsCard: {
+    render: ThreadsBlock,
     icon: <BookmarkIcon size={18} aria-hidden="true" />,
   },
   DatabaseView: {

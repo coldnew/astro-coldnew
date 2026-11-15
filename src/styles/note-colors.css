@@ -78,6 +78,17 @@
 .note-bookmark-text > span { display: -webkit-box; color: var(--note-gray); font-size: .85rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .note-bookmark-text > small { color: var(--note-gray); font-size: .8rem; white-space: nowrap; }
 .note-bookmark > img { flex: 0 0 auto; width: min(33%, 220px); max-height: 120px; object-fit: cover; }
+
+.threads-card { border: 1px solid var(--note-gray-bg); border-radius: 16px; padding: 14px 16px; background: var(--note-bg, #fff); }
+.threads-card-header { display: flex; align-items: center; gap: 10px; }
+.threads-card-avatar { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #7b61ff, #ff61a6); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem; flex: 0 0 auto; }
+.threads-card .external-card-identity strong { display: block; font-size: 0.95rem; line-height: 1.2; }
+.threads-card .external-card-identity span { color: var(--note-gray); font-size: 0.85rem; }
+.threads-card .external-card-mark { font-size: 1.1rem; font-weight: 700; color: var(--note-ink, #111); text-decoration: none; }
+.threads-card-body { margin-top: 8px; }
+.threads-card-body p { margin: 0 0 8px; white-space: pre-wrap; line-height: 1.5; }
+.threads-card-image { max-width: 100%; border-radius: 12px; margin-top: 8px; display: block; }
+.threads-card-footer { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: var(--note-gray); margin-top: 10px; gap: 8px; }
 @media (max-width: 480px) { .note-bookmark > img { display: none; } }
 .note-file { display: flex; align-items: center; gap: .5rem; margin: .5rem 0; padding: .5rem .75rem; border-radius: 6px; color: inherit; text-decoration: none; }
 .note-file:hover { background: var(--note-gray-bg); }

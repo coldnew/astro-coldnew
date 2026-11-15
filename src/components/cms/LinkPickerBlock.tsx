@@ -75,6 +75,31 @@ async function cardSource(
       warning: result.warning,
     };
   }
+  if (kind === 'threads') {
+    const result = await postJson<{ bookmark: BookmarkData }>(
+      '/api/workspace/bookmark',
+      { url },
+      signal
+    );
+    const spec = componentByName('ThreadsCard');
+    if (!spec) throw new Error('Threads 貼文卡片無法使用');
+    const card = result.bookmark;
+    const title = card.title || '';
+    const match = title.match(/^(.*)\\s*\\(@([^)]+)\\)\\s*on Threads$/i);
+    const handle = match ? `@${match[2].trim()}` : '';
+    return {
+      source: writeComponent(
+        spec,
+        componentProps(spec, {
+          url: card.url,
+          description: card.description,
+          author: '',
+          handle,
+          image: card.image ?? '',
+        })
+      ),
+    };
+  }
   const result = await postJson<{ bookmark: BookmarkData }>(
     '/api/workspace/bookmark',
     { url },
