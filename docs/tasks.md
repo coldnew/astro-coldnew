@@ -2273,3 +2273,5 @@ OFF01 服務驗證：Node 24 重建後已以 `--host 0.0.0.0 --port 4321` 重啟
 OFF02 驗收：Node 24，7 files／46 tests 通過（草稿、session、清單、續作、待確認收據、人工合併與 OFF02 基準規則）。Chromium／Firefox／WebKit iPad 模擬通過離線輸入、重整續作、獨立分頁副本、模擬配額失敗／目前文字 JSON 備份、重試、明確載入前零寫入、同基準同步、receipt 確認後退役且獨立分支保留，以及遠端修改時零寫入、三方比較和確認人工合併後才退役來源。Chromium 另驗鎖定／回收／改名／工作區轉移、閱讀副本移除後草稿仍可查閱，及儲存已提交但回應遺失時保留離線原稿、原 requestId 核對成功才退役。
 
 OFF01 三瀏覽器閱讀回歸及既有 Chromium／Firefox INC06 續作／原 UUID 重播回歸通過。既有續作測試新增明確關閉斷線 PWA 提示的使用者操作，避免提示遮住原始碼按鈕；另一次 Firefox 頁面載入 15 秒逾時，原條件重跑雙瀏覽器通過，未增加逾時或放寬資料斷言。notes build、修改檔 Biome、Astro check（0 errors／0 warnings）通過，已檢視手機 WebKit 截圖。logs：`/tmp/blog-off02-{browser-complete,receipt-confirmed,reading-regression,resume-firefox,unit-last,types-verified,build-verified}.log`。僅用暫存工作區；真實 HTTPS／iPad 仍待 OFF02-D。
+
+OFF02 服務驗證：Node 24 重建後已以 `--host 0.0.0.0 --port 4321` 重啟，保留原 HTTP 工作區與 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22`。loopback、ZeroTier `10.147.20.143`、LAN `192.168.100.65` 的 `/app`、`/api/workspace/pages`、`/notes-offline.html` 均回 200。ZeroTier HTTP 的離線重開仍受安全環境限制，未切換 HTTPS 或安裝系統 CA。
