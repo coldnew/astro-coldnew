@@ -237,7 +237,17 @@ export function readXPostCard(node: any): XPostSnapshot | undefined {
     if (child.type === 'text' || child.type === 'inlineCode')
       text += child.value;
     else if (child.type === 'break') text += '\n';
-    else if (
+    else if (child.type === 'list') {
+      (child.children || []).forEach((item: any, index: number) => {
+        if (index) text += '\n';
+        append(item);
+      });
+    } else if (child.type === 'listItem') {
+      (child.children || []).forEach((item: any, index: number) => {
+        if (index) text += '\n';
+        append(item);
+      });
+    } else if (
       ['paragraph', 'strong', 'emphasis', 'delete', 'link'].includes(child.type)
     ) {
       const start = text.length;
