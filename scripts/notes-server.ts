@@ -51,8 +51,11 @@ const mime: Record<string, string> = {
   '.jpg': 'image/jpeg',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
   '.wasm': 'application/wasm',
   '.html': 'text/html',
+  '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
 };
 const handler: RequestListener = (req, res) => {
@@ -73,6 +76,14 @@ const handler: RequestListener = (req, res) => {
         'Content-Type',
         mime[path.extname(file)] || 'application/octet-stream'
       );
+      if (
+        ['/notes-sw.js', '/notes-shell.json', '/notes-offline.html'].includes(
+          pathname
+        )
+      )
+        res.setHeader('Cache-Control', 'no-cache');
+      if (pathname === '/notes-sw.js')
+        res.setHeader('Service-Worker-Allowed', '/');
       res.end(await readFile(file));
     } catch {
       res.writeHead(404).end();

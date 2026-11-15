@@ -1,0 +1,115 @@
+/* NOTES_SHELL is injected by the notes build, never from workspace content. */
+const { version, assets, precache } = self.NOTES_SHELL;
+const cacheName = `notes-shell-v1-${version}`;
+const allowed = new Set(assets);
+const absolute = (url) => new URL(url, self.location.origin).href;
+const validResponse = (response, url) => {
+  if (!response.ok || response.redirected || response.url !== absolute(url))
+    return false;
+  const type = response.headers.get('Content-Type') ?? '';
+  if (url.endsWith('.js'))
+    return /^(?:text|application)\/javascript/i.test(type);
+  if (url.endsWith('.css')) return /^text\/css/i.test(type);
+  if (url.endsWith('.html')) return /^text\/html/i.test(type);
+  if (url.endsWith('.webmanifest'))
+    return /^application\/manifest\+json/i.test(type);
+  if (url.endsWith('.wasm')) return /^application\/wasm/i.test(type);
+  if (/\.(?:woff2?|ttf|otf)$/.test(url)) return /^font\//i.test(type);
+  return /\.(?:png|svg)$/.test(url) && /^image\//i.test(type);
+};
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const cache = await caches.open(cacheName);
+        await Promise.all(
+          precache.map(async (url) => {
+            if (!allowed.has(url))
+              throw new Error('Invalid notes shell whitelist');
+            const response = await fetch(
+              new Request(absolute(url), { cache: 'reload' })
+            );
+            if (!validResponse(response, url))
+              throw new Error(`Invalid notes shell asset: ${url}`);
+            await cache.put(url, response);
+          })
+        );
+      } catch (error) {
+        await caches.delete(cacheName);
+        throw error;
+      }
+      // No skipWaiting: an update must not replace a running editor.
+    })()
+  );
+});
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      for (const key of await caches.keys())
+        if (key.startsWith('notes-shell-v1-') && key !== cacheName)
+          await caches.delete(key);
+      // No clients.claim: existing tabs retain their current document and editor.
+    })()
+  );
+});
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (
+    request.mode === 'navigate' &&
+    (url.pathname === '/app' || url.pathname === '/')
+  ) {
+    event.respondWith(
+      (async () => {
+        try {
+          const response = await fetch(request);
+          if (response.status < 500) return response;
+        } catch {
+          /* The offline screen contains no note data or draft actions. */
+        }
+        const offline = await caches
+          .open(cacheName)
+          .then((cache) => cache.match('/notes-offline.html'))
+          .catch(() => undefined);
+        return new Response(
+          offline ? await offline.text() : '無法連線到筆記伺服器',
+          {
+            status: 503,
+            headers: {
+              'Content-Type': 'text/html; charset=utf-8',
+              'Cache-Control': 'no-store',
+            },
+          }
+        );
+      })()
+    );
+    return;
+  }
+  // Exact build whitelist only. API, SSE, attachments, previews, query strings,
+  // range requests and writes are never intercepted, cached or queued.
+  if (url.search || !allowed.has(url.pathname) || request.headers.has('Range'))
+    return;
+  event.respondWith(
+    (async () => {
+      let cache;
+      try {
+        cache = await caches.open(cacheName);
+        const cached = await cache.match(url.pathname);
+        if (cached) return cached;
+      } catch {
+        /* Storage failure must not prevent an online asset loading. */
+      }
+      const response = await fetch(request);
+      if (validResponse(response, url.pathname)) {
+        try {
+          await cache?.put(url.pathname, response.clone());
+        } catch {
+          /* Online response remains usable. */
+        }
+      }
+      return response;
+    })()
+  );
+});
