@@ -20,6 +20,8 @@ PWA01b-I 驗收：Node 24，相關 5 files／20 tests 通過；Chromium／Firefo
 
 依據：`src/components/cms/ServerSettings.tsx:146`、`src/components/cms/NotesPwaSettings.tsx:21`、`src/components/cms/pwa-readiness.ts:11`。版本判斷：新增裝置設定能力，正式基準後適合 minor；目前仍待首個 `v0.1.0` 與 REL01–REL03，已更新 Unreleased，不建立 tag、不 push 或部署。
 
+PWA02 服務驗證：Node 24 重建後以 `--host 0.0.0.0 --port 4321` 重啟，保留原 HTTP 工作區與 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22`；loopback、ZeroTier `10.147.20.143` 與 LAN `192.168.100.65` 的 `/app`、`/api/workspace/pages` 均回 200。
+
 ## 無標題儲存與 ZeroTier 啟動修正（2026-11-15）
 
 - [x] UNT01 標題可暫時清空或缺省：本機存檔不要求非空標題，非字串標題仍拒絕；工作區以穩定 UID 作無標題檔名，新建／批次／重試共用同一 ID。重新命名沿用既有安全搬移與舊路徑索引，保留正文、未知 MDX／metadata、父子關係與唯一文件身分。既有 flat/public 路徑不全面搬移，新建 flat 無標題文件也採 UID；前端允許新建無標題內容自動儲存。驗收含清空、只留空白、重新輸入標題、重開、雙連線同步、建立與原 requestId 重試。
