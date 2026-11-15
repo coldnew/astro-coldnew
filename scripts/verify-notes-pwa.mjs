@@ -41,7 +41,7 @@ const cacheAudit = (page) =>
         entries.push({
           name,
           url: request.url,
-          privateData: /PWA_PRIVATE_(?:BODY|TITLE|DRAFT)/.test(body),
+          privateData: /PWA_PRIVATE_(?:BODY|TITLE|DRAFT|QUEUE)/.test(body),
         });
       }
     }
@@ -200,6 +200,39 @@ try {
       window.__pwaOriginalController = navigator.serviceWorker.controller;
     });
     const before = await page.evaluate(() => performance.timeOrigin);
+    await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const request = indexedDB.open('notes-offline-attachments', 1);
+          request.onupgradeneeded = () =>
+            request.result.createObjectStore('files', { keyPath: 'id' });
+          request.onsuccess = () => {
+            const db = request.result;
+            const tx = db.transaction('files', 'readwrite');
+            const bytes = new TextEncoder().encode(
+              'PWA_PRIVATE_QUEUE retained'
+            ).buffer;
+            tx.objectStore('files').put({
+              format: 1,
+              id: '00000000-0000-4000-8000-000000000003',
+              page: 'pwa-fixture',
+              workspaceId: 'personal',
+              owner: 'pwa-retained',
+              name: 'retained.txt',
+              type: 'text/plain',
+              size: bytes.byteLength,
+              digest: 'a'.repeat(64),
+              bytes,
+              createdAt: new Date().toISOString(),
+            });
+            tx.oncomplete = () => {
+              db.close();
+              resolve();
+            };
+            tx.onabort = () => reject(tx.error);
+          };
+        })
+    );
     const nextVersion = `${shell.version}-next`;
     await writeFile(
       offlineFile,
@@ -273,6 +306,31 @@ try {
       (await draftRecords(page)).some((draft) =>
         draft.markdown.includes('PWA_PRIVATE_DRAFT')
       )
+    );
+    assert.equal(
+      await page.evaluate(
+        () =>
+          new Promise((resolve, reject) => {
+            const request = indexedDB.open('notes-offline-attachments', 1);
+            request.onsuccess = () => {
+              const db = request.result;
+              const tx = db.transaction('files');
+              const get = tx
+                .objectStore('files')
+                .get('00000000-0000-4000-8000-000000000003');
+              tx.oncomplete = () => {
+                db.close();
+                resolve(
+                  get.result
+                    ? new TextDecoder().decode(get.result.bytes)
+                    : undefined
+                );
+              };
+              tx.onabort = () => reject(tx.error);
+            };
+          })
+      ),
+      'PWA_PRIVATE_QUEUE retained'
     );
     proxy.setOnline(false);
     await page.goto(url);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { OfflineAttachmentInventory } from '../src/components/cms/OfflineAttachmentInventory';
 import {
   OfflineDraftEditor,
   OfflineDraftInventory,
@@ -142,6 +143,7 @@ function OfflineReader() {
         </button>
       </nav>
       <OfflineDraftInventory locked={editing} />
+      <OfflineAttachmentInventory locked={editing} />
       {unavailable && (
         <p role="status">
           這個頁面未下載，離線時無法開啟。可閱讀下方已下載的頁面。

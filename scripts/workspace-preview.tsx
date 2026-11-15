@@ -51,7 +51,10 @@ export async function renderWorkspacePreview(
           const [id, fragment] = url.slice(5).split(/#(.*)/s);
           return `/preview?page=${encodeURIComponent(id)}${fragment ? `#${fragment}` : ''}`;
         }
-        if (url.startsWith('/blog/_twitter/'))
+        if (
+          url.startsWith('/blog/_twitter/') ||
+          url.startsWith('/blog/_offline/')
+        )
           return `/api/workspace/assets?path=${encodeURIComponent(url.slice(6))}`;
         if (/^(?:[a-z]+:|\/|#)/i.test(url)) return url;
         const [file, suffix = ''] = url.split(/(?=[?#])/);

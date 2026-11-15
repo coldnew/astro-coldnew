@@ -8,6 +8,7 @@ import {
   sameDraftSnapshot,
 } from './draft-inventory';
 import type { DraftStore, NoteDraft } from './note-drafts';
+import { pendingOfflineAttachments } from './offline-attachments';
 
 const title = (draft: NoteDraft) =>
   typeof draft.form.title === 'string' && draft.form.title.trim()
@@ -361,11 +362,20 @@ export function LocalDraftsDialog({
                   {JSON.stringify(selected, null, 2)}
                 </pre>
               </details>
+              {pendingOfflineAttachments(selected) && (
+                <p role="alert">
+                  離線附件尚未全部確認，請回離線草稿完成上傳；原文與附件佇列仍保留。
+                </p>
+              )}
               <div className="cms-local-drafts-actions">
                 <button
                   type="button"
                   disabled={
-                    busy || loading || changed || selected.key === activeKey
+                    busy ||
+                    loading ||
+                    changed ||
+                    selected.key === activeKey ||
+                    pendingOfflineAttachments(selected)
                   }
                   onClick={() => void resume()}
                 >

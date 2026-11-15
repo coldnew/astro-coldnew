@@ -1,6 +1,7 @@
 import { uniqueId } from './browser-utils';
 import { isNoteConflictSnapshot } from './note-conflicts';
 import { draftKey, type NoteDraft } from './note-drafts';
+import { validAttachmentManifest } from './offline-attachments';
 import type { OfflinePage } from './offline-store';
 
 /** Prefix is injective over the leased normal session; it never shares its mutable slot. */
@@ -11,6 +12,7 @@ export function isOfflineEditDraft(draft: NoteDraft) {
   return Boolean(
     flag &&
       flag.version === 1 &&
+      validAttachmentManifest(draft.offlineAttachments) &&
       isNoteConflictSnapshot(draft.base) &&
       draft.base.revision === draft.baseRevision &&
       draft.base.frontmatter.id === draft.page &&
@@ -84,6 +86,9 @@ export function createOfflineEditDraft(
       }
     ),
     offlineEdit: { version: 1 },
+    ...(source?.offlineAttachments
+      ? { offlineAttachments: structuredClone(source.offlineAttachments) }
+      : {}),
     updatedAt: new Date().toISOString(),
     version: uniqueId(),
     ...(source && source.key !== draftKey(page.id, owner) && source.version

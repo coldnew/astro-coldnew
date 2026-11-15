@@ -2251,7 +2251,7 @@ MOB02 服務驗證：Node 24 重建後已以 `--host 0.0.0.0 --port 4321` 重啟
 ## OFF01 選擇性離線閱讀（2026-11-15）
 
 - [x] OFF01-I 軟體實作：逐頁明確下載已儲存版本、原始 MDX／frontmatter、靜態閱讀資料與本機引用附件至獨立 IndexedDB。唯讀離線入口、限定已下載範圍的搜尋、時間／revision／用量估算、手動更新、取消、單頁／全部清除。取消、配額不足、版本不符及跨視窗清除不提交半份或復活副本；不動草稿、不回寫筆記、不下載其他頁面或把私人內容放進 Cache Storage。外部嵌入及動態內容明確降級，未知 MDX 仍可讀原始正文。詳見 [OFF01 使用與界線](./notes-offline.md)。
-- [ ] OFF01-D 延續 SEC02／PWA01b-D：真實 iPad 信任 HTTPS、主畫面斷線重開／休眠與圖片附件驗收。現行 ZeroTier HTTP 4321 保持不變，下載入口會說明安全環境需求；不因 localhost／模擬通過就勾選 OFF01 主任務。OFF02 已提供離線正文草稿與明確核對同步；OFF03 附件佇列仍未實作。
+- [ ] OFF01-D 延續 SEC02／PWA01b-D：真實 iPad 信任 HTTPS、主畫面斷線重開／休眠與圖片附件驗收。現行 ZeroTier HTTP 4321 保持不變，下載入口會說明安全環境需求；不因 localhost／模擬通過就勾選 OFF01 主任務。OFF02 已提供離線正文草稿與明確核對同步；OFF03 軟體進度見文末，實機驗收仍待完成。
 
 版本判斷：新增選擇性離線閱讀，正式基準後應為 minor；首版仍待 REL01–REL03，已更新 Unreleased，不提前建立 tag、不 push 或部署。
 
@@ -2266,7 +2266,7 @@ OFF01 服務驗證：Node 24 重建後已以 `--host 0.0.0.0 --port 4321` 重啟
 
 - [x] OFF02-I 軟體實作：僅完整下載頁面可開始離線 MDX 正文編輯，使用既有 notes-drafts、原始基準／revision 與分頁 owner 機制。durable-only 建立、CAS 更新、保存狀態、失敗重試／目前文字備份，重開與明確跨分頁複製保留原稿。待同步草稿即使閱讀副本移除仍可查閱。
 - [x] OFF02-S 明確重連核對：離線標記排除靜默續作與過期清理；進入既有本機草稿預覽後重讀穩定 ID。相同基準才接續原儲存／收據流程，遠端改變保留雙方供人工比較／合併；鎖定拒絕、回收／轉移進復原模式，改名不寫回舊位置。伺服器確認後只退役相符 key／version 的所選祖先，保留獨立分支與合併備份。
-- [ ] OFF02-D 真實 iPad HTTPS／主畫面、休眠與注音輸入驗收，延續 SEC02／PWA01b-D／OFF01-D；目前 ZeroTier HTTP origin 不自動切換。本次不提供離線新增附件，OFF03 仍未實作。
+- [ ] OFF02-D 真實 iPad HTTPS／主畫面、休眠與注音輸入驗收，延續 SEC02／PWA01b-D／OFF01-D；目前 ZeroTier HTTP origin 不自動切換。OFF03 已提供附件佇列，進度見文末。
 
 [使用與可靠性界線](./notes-offline-editing.md)。版本判斷：新增離線正文編輯與核對同步，正式基準後應為 minor；目前仍待首個 v0.1.0 與 REL01–REL03，更新 Unreleased，不建立 tag、不 push 或部署。
 
@@ -2275,3 +2275,17 @@ OFF02 驗收：Node 24，7 files／46 tests 通過（草稿、session、清單�
 OFF01 三瀏覽器閱讀回歸及既有 Chromium／Firefox INC06 續作／原 UUID 重播回歸通過。既有續作測試新增明確關閉斷線 PWA 提示的使用者操作，避免提示遮住原始碼按鈕；另一次 Firefox 頁面載入 15 秒逾時，原條件重跑雙瀏覽器通過，未增加逾時或放寬資料斷言。notes build、修改檔 Biome、Astro check（0 errors／0 warnings）通過，已檢視手機 WebKit 截圖。logs：`/tmp/blog-off02-{browser-complete,receipt-confirmed,reading-regression,resume-firefox,unit-last,types-verified,build-verified}.log`。僅用暫存工作區；真實 HTTPS／iPad 仍待 OFF02-D。
 
 OFF02 服務驗證：Node 24 重建後已以 `--host 0.0.0.0 --port 4321` 重啟，保留原 HTTP 工作區與 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22`。loopback、ZeroTier `10.147.20.143`、LAN `192.168.100.65` 的 `/app`、`/api/workspace/pages`、`/notes-offline.html` 均回 200。ZeroTier HTTP 的離線重開仍受安全環境限制，未切換 HTTPS 或安裝系統 CA。
+
+
+## OFF03 離線附件佇列與可靠性（2026-11-15）
+
+- [x] OFF03-I 軟體實作：原始 ArrayBuffer 與帶版本附件參照可靠保存，先存檔再 CAS 草稿；草稿失敗後原檔獨立保留，可重開重新加入。明確上傳、停止、逐檔狀態／重試與備份，未確認項目阻擋同步及發布。
+- [x] OFF03-S 伺服器依穩定頁面 UID／SHA-256／副檔名去重，回應遺失及並行重試不新增重複檔；驗證工作區、鎖定與回收狀態，正文仍沿用 OFF02 衝突核對。私人圖片預覽與正式 snapshot 資產重寫可讀取確認後附件。
+- [x] OFF03-R 配額上限、跨分頁 Web Lock／owner 保護、未知格式保留、原檔備份與兩階段清除入口；更新不清除 IDB，沒有背景重試或自動刪除原檔／伺服器附件。使用與清除網站資料的界線見 [附件佇列說明](./notes-offline-attachments.md)。
+- [ ] OFF03-D 延續 SEC02／OFF01-D／OFF02-D：真實 iPad HTTPS 信任、主畫面斷線重開、休眠與裝置配額驗收。維持既有 ZeroTier HTTP origin，主任務在實機驗收前不勾選。
+
+驗證：Node 24，相關 6 files／47 tests、網路測試工具 4 files／32 tests 通過；Chromium／Firefox／WebKit 的完整 OFF03 與 PWA 回歸通過，OFF02 三瀏覽器回歸通過。涵蓋配額／參照保存失敗、原檔備份與重開復原、實際代理丟棄已提交回應、部分失敗、停止、伺服器重啟重試、獨立分支與清除保護、遠端修改／鎖定，以及正文同步後圖片載入；Chromium 另驗並行上傳去重與錯誤 digest 拒絕。PWA 自然更新後原檔仍在，UI cache 不含私人資料。已檢視手機 WebKit 截圖。notes build、Astro check（0 errors／0 warnings）通過。紀錄：`/tmp/blog-off03-{all-final,pwa-final,unit-last,harness-unit,types-last,build-final}.log`。
+
+服務驗證：重建後以 `--host 0.0.0.0 --port 4321` 重啟，保留 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22`。loopback、ZeroTier `10.147.20.143`、LAN `192.168.100.65` 的 `/app`、`/api/workspace/pages`、`/notes-offline.html` 均回 200。未切換 HTTPS 或安裝系統 CA。
+
+版本判斷：新增可見的離線附件能力，正式基準後適合 minor；目前仍待首個 v0.1.0 與 REL01–REL03，已更新 Unreleased，不建立 tag、不 push 或部署。

@@ -8,6 +8,7 @@ import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { articleSummaryDetails } from '../src/lib/article-content.ts';
 import { imageFileMime, isHeifImage } from '../src/lib/image-files.ts';
 import { localDay } from '../src/lib/local-day.mjs';
+import { hasUnresolvedOfflineReferences } from '../src/lib/offline-attachment-refs.ts';
 import { summaryFreshness } from '../src/lib/page-notes.mjs';
 import { workspaceFeatures } from '../src/lib/workspace-features.ts';
 import { resolveAiContext } from './ai-context.mjs';
@@ -602,6 +603,11 @@ export function createWorkspaceApi({
     checkpoint,
   });
   const savePost = async (payload) => {
+    if (hasUnresolvedOfflineReferences(payload.markdown))
+      throw new ContentError(
+        '離線附件尚未完成，請先上傳並核對附件，再儲存正文。',
+        409
+      );
     const previous = payload.revision ? await store.read(payload.path) : null;
     await workspaces.require(
       payload.frontmatter?.workspaceId ?? previous?.workspaceId ?? 'personal'
@@ -2336,6 +2342,75 @@ export function createWorkspaceApi({
         return;
       }
 
+      if (url.pathname === '/api/cms/upload/offline' && req.method === 'POST') {
+        const id = url.searchParams.get('id');
+        const digest = url.searchParams.get('digest');
+        const extension = path
+          .extname(url.searchParams.get('name') || '')
+          .toLowerCase();
+        if (
+          !/^[a-zA-Z0-9_-]{1,128}$/.test(id || '') ||
+          !/^[a-f0-9]{64}$/.test(digest || '')
+        )
+          throw new ContentError('Invalid offline attachment identity');
+        if (!ATTACHMENT_EXTENSIONS.has(extension))
+          throw new ContentError(
+            '不支援此附件類型；本機檔案仍保留，可下載備份或移除待傳參照。',
+            415
+          );
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > 20 * 1024 * 1024)
+            throw new ContentError('離線附件超過 20 MiB 上限', 413);
+          chunks.push(chunk);
+        }
+        const bytes = Buffer.concat(chunks);
+        if (
+          !size ||
+          createHash('sha256').update(bytes).digest('hex') !== digest
+        )
+          throw new ContentError('附件內容雜湊不符，未寫入。', 409);
+        const file = await withSource(async () => {
+          const matches = (await store.list()).filter((page) => page.id === id);
+          if (matches.length !== 1)
+            throw new ContentError(
+              '無法唯一核對附件所屬筆記，請保留本機佇列。',
+              409
+            );
+          const check = async () => {
+            const page = await store.read(matches[0].path);
+            if (
+              page.id !== id ||
+              page.workspaceId !== url.searchParams.get('workspaceId') ||
+              page.frontmatter.deletedAt ||
+              page.frontmatter.locked
+            )
+              throw new ContentError(
+                '來源已移動、回收或鎖定，未確認附件；本機檔案仍保留。',
+                409
+              );
+          };
+          await check();
+          const directory = path.join(BLOG_DIR, '_offline', id);
+          const name = `${digest}${extension}`;
+          await writeAttachment(BLOG_DIR, directory, name, bytes, {
+            deduplicate: true,
+            beforePublish: check,
+          });
+          await check();
+          return {
+            page: id,
+            digest,
+            size,
+            url: `/blog/_offline/${id}/${name}`,
+          };
+        });
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(res, 200, { file });
+        return;
+      }
       if (url.pathname === '/api/cms/upload/file' && req.method === 'POST') {
         sendJson(res, 200, {
           file: await uploadFile(req, Object.fromEntries(url.searchParams)),

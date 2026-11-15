@@ -33,6 +33,12 @@ export function noteImageUrl(
     )
   )
     return `/api/workspace/assets?path=${encodeURIComponent(reference.slice(6))}`;
+  if (
+    /^\/blog\/_offline\/[a-zA-Z0-9_-]{1,128}\/[a-f0-9]{64}\.[a-z0-9]+$/.test(
+      reference
+    )
+  )
+    return `/api/workspace/assets?path=${encodeURIComponent(reference.slice(6))}`;
   if (/^https?:\/\//i.test(reference) || /^data:image\//i.test(reference))
     return reference;
   if (/^(?:[a-z]+:|\/|#)/i.test(reference)) return null;

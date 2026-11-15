@@ -1,4 +1,5 @@
 import { hasUnconfirmedRecoveryCopy } from './note-recovery';
+import type { OfflineAttachmentManifest } from './offline-attachments';
 import { isPendingNoteSave } from './pending-note-save';
 
 /**
@@ -31,6 +32,7 @@ export type NoteDraft = {
   retained?: boolean;
   /** Offline edits require explicit source review before normal saving. */
   offlineEdit?: unknown;
+  offlineAttachments?: OfflineAttachmentManifest;
 };
 
 export type DraftStore = {

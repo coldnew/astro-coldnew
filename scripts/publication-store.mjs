@@ -8,6 +8,7 @@ import remarkParse from 'remark-parse';
 import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
 import { localDay } from '../src/lib/local-day.mjs';
+import { hasUnresolvedOfflineReferences } from '../src/lib/offline-attachment-refs.ts';
 import { projectPublicAnnotations } from '../src/lib/public-annotations.mjs';
 import { atomicJson } from './atomic-json.mjs';
 import { ATTACHMENT_EXTENSIONS } from './attachment-types.mjs';
@@ -461,6 +462,8 @@ export function createPublicationStore(
   ) {
     return serial(async () => {
       const latest = await notes.read(page.path);
+      if (hasUnresolvedOfflineReferences(latest.markdown))
+        throw new ContentError('離線附件尚未完成，不能發布。', 409);
       if (latest.revision !== page.revision)
         throw new ContentError('Note changed before publication.', 409);
       if (

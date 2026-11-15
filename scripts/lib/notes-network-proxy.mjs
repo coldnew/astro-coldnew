@@ -6,31 +6,61 @@ export async function createNotesNetworkProxy(upstream) {
   if (target.protocol !== 'http:' || target.hostname !== '127.0.0.1')
     throw new Error('Fixture proxy must target its loopback server');
   let online = true;
+  let faultFor;
   const sockets = new Set();
   const requests = new Set();
-  const server = createServer((req, res) => {
-    if (!online) {
-      req.socket.destroy();
-      return;
-    }
-    const forwarded = request(
-      {
-        hostname: target.hostname,
-        port: target.port,
-        path: req.url,
-        method: req.method,
-        headers: req.headers,
-      },
-      (response) => {
-        res.writeHead(response.statusCode ?? 502, response.headers);
-        response.pipe(res);
+  const server = createServer(async (req, res) => {
+    try {
+      if (!online) {
+        req.socket.destroy();
+        return;
       }
-    );
-    requests.add(forwarded);
-    forwarded.on('close', () => requests.delete(forwarded));
-    forwarded.on('error', () => res.destroy());
-    res.on('close', () => forwarded.destroy());
-    req.pipe(forwarded);
+      const fault = faultFor?.({
+        url: new URL(req.url, upstream),
+        method: req.method,
+      });
+      if (fault?.hold) await fault.hold;
+      if (!online || req.destroyed || res.destroyed) {
+        req.socket.destroy();
+        return;
+      }
+      if (fault?.status) {
+        req.resume();
+        res.writeHead(fault.status, {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store',
+        });
+        res.end(
+          fault.body ?? JSON.stringify({ error: 'Injected proxy failure' })
+        );
+        return;
+      }
+      const forwarded = request(
+        {
+          hostname: target.hostname,
+          port: target.port,
+          path: req.url,
+          method: req.method,
+          headers: req.headers,
+        },
+        (response) => {
+          if (fault?.dropResponse) {
+            response.on('end', () => res.destroy());
+            response.resume();
+            return;
+          }
+          res.writeHead(response.statusCode ?? 502, response.headers);
+          response.pipe(res);
+        }
+      );
+      requests.add(forwarded);
+      forwarded.on('close', () => requests.delete(forwarded));
+      forwarded.on('error', () => res.destroy());
+      res.on('close', () => forwarded.destroy());
+      req.pipe(forwarded);
+    } catch {
+      res.destroy();
+    }
   });
   server.on('connection', (socket) => {
     sockets.add(socket);
@@ -43,6 +73,9 @@ export async function createNotesNetworkProxy(upstream) {
   let closed;
   return {
     origin: `http://127.0.0.1:${server.address().port}`,
+    setFault(handler) {
+      faultFor = handler;
+    },
     setOnline(value) {
       online = value;
       if (!online) {

@@ -2,6 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { uniqueId } from './browser-utils';
 import { draftSession, initializeDraftSession } from './draft-session';
 import { browserDraftStore, type NoteDraft } from './note-drafts';
+import { OfflineAttachmentPanel } from './OfflineAttachmentPanel';
+import { withAttachmentQueueLock } from './offline-attachment-store';
+import {
+  attachmentMarker,
+  attachmentSnippet,
+  type OfflineAttachmentManifest,
+  type OfflineAttachmentRef,
+  pendingOfflineAttachments,
+} from './offline-attachments';
 import {
   createOfflineEditDraft,
   isOfflineEditDraft,
@@ -25,6 +34,15 @@ export function OfflineDraftEditor({
   const [message, setMessage] = useState('正在檢查本機草稿…');
   const [stored, setStored] = useState(false);
   const [key, setKey] = useState('');
+  const [manifest, setManifest] = useState<OfflineAttachmentManifest>({
+    version: 1,
+    items: [],
+  });
+  const attachmentRefs = useRef<OfflineAttachmentManifest>({
+    version: 1,
+    items: [],
+  });
+  const [attachmentBusy, setAttachmentBusy] = useState(false);
   const current = useRef<NoteDraft | undefined>(undefined);
   const latest = useRef('');
   const queue = useRef(Promise.resolve());
@@ -65,44 +83,50 @@ export function OfflineDraftEditor({
   const begin = async (source?: NoteDraft) => {
     setReady(false);
     try {
-      const drafts = await store.list();
-      const own = drafts.find(
-        (draft) =>
-          draft.page === page.id &&
-          draft.session === offlineEditSession(draftSession())
-      );
-      let draft: NoteDraft;
-      if (own) {
-        if (!isOfflineEditDraft(own))
-          throw new Error(
-            '此分頁已有不相容或待確認的草稿，未覆寫；請回工作區備份與比較。'
-          );
-        if (source && source.key !== own.key)
-          throw new Error('此分頁已有另一份離線草稿，請先核對它，不會覆寫。');
-        draft = own;
-      } else {
-        if (
-          source &&
-          !drafts.some(
-            (draft) => JSON.stringify(draft) === JSON.stringify(source)
+      await withAttachmentQueueLock(async () => {
+        const drafts = await store.list();
+        const own = drafts.find(
+          (draft) =>
+            draft.page === page.id &&
+            draft.session === offlineEditSession(draftSession())
+        );
+        let draft: NoteDraft;
+        if (own) {
+          if (!isOfflineEditDraft(own))
+            throw new Error(
+              '此分頁已有不相容或待確認的草稿，未覆寫；請回工作區備份與比較。'
+            );
+          if (source && source.key !== own.key)
+            throw new Error('此分頁已有另一份離線草稿，請先核對它，不會覆寫。');
+          draft = own;
+        } else {
+          if (
+            source &&
+            !drafts.some(
+              (draft) => JSON.stringify(draft) === JSON.stringify(source)
+            )
           )
-        )
-          throw new Error('草稿已變更，請重新讀取後選取。');
-        draft = createOfflineEditDraft(page, draftSession(), source);
-        if (!(await store.createIfAbsent?.(draft)))
-          throw new Error(
-            '離線草稿未能可靠建立，原紀錄未變更；請重新讀取後重試。'
-          );
-      }
-      if (!mounted.current) return;
-      current.current = draft;
-      latest.current = draft.markdown;
-      setKey(draft.key);
-      setText(draft.markdown);
-      setStored(true);
-      setEditing(true);
-      onEditingChange(true);
-      setMessage('已保存至此裝置，待同步；尚未儲存到伺服器。');
+            throw new Error('草稿已變更，請重新讀取後選取。');
+          draft = createOfflineEditDraft(page, draftSession(), source);
+          if (!(await store.createIfAbsent?.(draft)))
+            throw new Error(
+              '離線草稿未能可靠建立，原紀錄未變更；請重新讀取後重試。'
+            );
+        }
+        if (!mounted.current) return;
+        current.current = draft;
+        attachmentRefs.current = structuredClone(
+          draft.offlineAttachments ?? { version: 1, items: [] }
+        );
+        setManifest(attachmentRefs.current);
+        latest.current = draft.markdown;
+        setKey(draft.key);
+        setText(draft.markdown);
+        setStored(true);
+        setEditing(true);
+        onEditingChange(true);
+        setMessage('已保存至此裝置，待同步；尚未儲存到伺服器。');
+      });
     } catch (error) {
       if (mounted.current)
         setMessage(
@@ -125,6 +149,7 @@ export function OfflineDraftEditor({
         const next = {
           ...previous,
           markdown,
+          offlineAttachments: structuredClone(attachmentRefs.current),
           version: uniqueId(),
           updatedAt: new Date().toISOString(),
         };
@@ -134,7 +159,12 @@ export function OfflineDraftEditor({
               '草稿未能可靠保存，或已由其他視窗變更。請保留此視窗、複製正文備份後重試。'
             );
           current.current = next;
-          if (mounted.current && latest.current === markdown) {
+          if (
+            mounted.current &&
+            latest.current === markdown &&
+            JSON.stringify(next.offlineAttachments) ===
+              JSON.stringify(attachmentRefs.current)
+          ) {
             setStored(true);
             setMessage('已保存至此裝置，待同步；尚未儲存到伺服器。');
           }
@@ -149,14 +179,87 @@ export function OfflineDraftEditor({
           }
         }
       });
+    return queue.current.then(
+      () =>
+        current.current?.markdown === latest.current &&
+        JSON.stringify(
+          current.current?.offlineAttachments ?? { version: 1, items: [] }
+        ) === JSON.stringify(attachmentRefs.current)
+    );
   };
+  const changeAttachments = (
+    items: OfflineAttachmentRef[],
+    markdown = latest.current
+  ) => {
+    attachmentRefs.current = { version: 1, items };
+    setManifest(attachmentRefs.current);
+    setText(markdown);
+    return save(markdown);
+  };
+  const addAttachment = async (item: OfflineAttachmentRef) => {
+    const refs = attachmentRefs.current.items;
+    if (refs.some((ref) => ref.id === item.id)) return save(latest.current);
+    if (
+      refs.length >= 128 ||
+      refs.reduce((sum, ref) => sum + ref.size, 0) + item.size >
+        64 * 1024 * 1024
+    )
+      throw new Error('此草稿附件超過數量或容量上限，原檔仍保留。');
+    const ref = {
+      id: item.id,
+      name: item.name,
+      size: item.size,
+      type: item.type,
+      digest: item.digest,
+    };
+    return changeAttachments(
+      [...refs, ref],
+      `${latest.current}\n\n${attachmentSnippet(ref)}\n`
+    );
+  };
+  const attachmentResult = async (
+    id: string,
+    result: { url?: string; error?: string }
+  ) => {
+    const items = attachmentRefs.current.items.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            ...(result.url
+              ? { url: result.url, error: undefined }
+              : { error: result.error }),
+          }
+        : item
+    );
+    return changeAttachments(
+      items,
+      result.url
+        ? latest.current.replaceAll(attachmentMarker(id), result.url)
+        : latest.current
+    );
+  };
+  const removeAttachment = async (id: string) => {
+    const item = attachmentRefs.current.items.find((item) => item.id === id);
+    if (!item) return true;
+    const markdown = latest.current
+      .replaceAll(attachmentSnippet(item), '')
+      .replaceAll(attachmentMarker(id), '#removed-offline-attachment');
+    return changeAttachments(
+      attachmentRefs.current.items.filter((item) => item.id !== id),
+      markdown
+    );
+  };
+  const attachmentsPending = pendingOfflineAttachments({
+    markdown: text,
+    offlineAttachments: manifest,
+  });
   const handoff = `/app?workspace=${encodeURIComponent(current.current?.workspaceId ?? page.workspaceId)}&draft=${encodeURIComponent(key)}`;
   return (
     <section aria-label="離線編輯">
       <h2>離線草稿</h2>
       <p>
         只編輯已下載頁面的 MDX
-        正文；不新增附件、不發布。重連後需先核對原始基準、本機與遠端；遠端改變時保留雙方，由你比較或手動合併。
+        正文；附件需先保存在此裝置，再明確上傳。重連後仍需核對原始基準、本機與遠端，不會直接發布。
       </p>
       {message && <p role="status">{message}</p>}
       {!editing ? (
@@ -211,7 +314,7 @@ export function OfflineDraftEditor({
               onDrop={(event) => {
                 if (event.dataTransfer.files.length) {
                   event.preventDefault();
-                  setMessage('離線附件新增尚未提供，正文仍保留。');
+                  setMessage('請用下方「選擇離線附件」保存檔案；正文仍保留。');
                 }
               }}
             />
@@ -220,8 +323,18 @@ export function OfflineDraftEditor({
             僅此裝置／待同步 · 基準 revision {current.current?.baseRevision}
             。閱讀畫面仍是下載時的副本。
           </p>
+          <OfflineAttachmentPanel
+            draftKey={key}
+            page={current.current?.page ?? page.id}
+            workspaceId={current.current?.workspaceId ?? page.workspaceId}
+            manifest={manifest}
+            onAdd={addAttachment}
+            onResult={attachmentResult}
+            onRemove={removeAttachment}
+            onBusy={setAttachmentBusy}
+          />
           <div className="offline-actions">
-            <button type="button" onClick={() => save(latest.current)}>
+            <button type="button" onClick={() => void save(latest.current)}>
               重試保存草稿
             </button>
             <button
@@ -231,7 +344,11 @@ export function OfflineDraftEditor({
                   new Blob(
                     [
                       JSON.stringify(
-                        { ...current.current, markdown: latest.current },
+                        {
+                          ...current.current,
+                          markdown: latest.current,
+                          offlineAttachments: attachmentRefs.current,
+                        },
                         null,
                         2
                       ),
@@ -250,7 +367,7 @@ export function OfflineDraftEditor({
             </button>
             <button
               type="button"
-              disabled={!stored}
+              disabled={!stored || attachmentBusy}
               onClick={() => {
                 setEditing(false);
                 onEditingChange(false);
@@ -261,10 +378,12 @@ export function OfflineDraftEditor({
             >
               收起編輯器
             </button>
-            {stored ? (
+            {stored && !attachmentBusy && !attachmentsPending ? (
               <a href={handoff}>連線後核對並同步這份草稿</a>
             ) : (
-              <span>正文尚未可靠保存，請保留視窗並備份；不會送出同步。</span>
+              <span>
+                正文或附件尚未完成確認，請保留視窗並備份；不會送出同步。
+              </span>
             )}
           </div>
         </>

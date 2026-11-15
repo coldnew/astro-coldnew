@@ -556,3 +556,38 @@ test('republishing changed text records today as the updated date', async () => 
   // The recorded date does not make the page look changed afterwards.
   expect((await publications.status(note)).changed).toBe(false);
 });
+
+test('unresolved offline attachments cannot be published even when source files bypass the editor', async () => {
+  const { notes, publications } = await setup();
+  const note = await notes.save({
+    path: 'offline-pending.mdx',
+    frontmatter: { title: 'Pending' },
+    markdown:
+      '![pending](offline-attachment:12345678-1234-4234-8234-123456789abc)\n',
+  });
+  await expect(publications.publish(note)).rejects.toThrow('離線附件尚未完成');
+});
+
+test('confirmed offline attachment references export through the normal snapshot assets', async () => {
+  const { notesRoot, notes, publications } = await setup();
+  let note = await notes.save({
+    path: 'offline-ready.mdx',
+    frontmatter: { title: 'Offline ready' },
+    markdown: 'Before\n',
+  });
+  const asset = `_offline/${note.id}/${'a'.repeat(64)}.png`;
+  await mkdir(path.dirname(path.join(notesRoot, asset)), { recursive: true });
+  await writeFile(path.join(notesRoot, asset), 'offline-image-fixture');
+  note = await notes.save({
+    path: note.path,
+    revision: note.revision,
+    markdown: `![ready](/blog/${asset})\n`,
+  });
+  const result = await publications.publish(note, { slug: 'offline-ready' });
+  const snapshot = await publications.snapshot(result.publication);
+  expect(snapshot.assets.map((entry) => entry.path)).toEqual([asset]);
+  expect(rewritePublishedAssets(snapshot).markdown).toContain('/blog/_assets/');
+  expect(rewritePublishedAssets(snapshot).markdown).not.toContain(
+    '/blog/_offline/'
+  );
+});

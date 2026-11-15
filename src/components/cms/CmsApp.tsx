@@ -185,6 +185,7 @@ import {
   sameNotesEntry,
 } from './notes-history';
 import { OfflinePageControl } from './OfflinePageControl';
+import { pendingOfflineAttachments } from './offline-attachments';
 import { isOfflineEditDraft } from './offline-edit-draft';
 import { PageBacklinks } from './PageBacklinks';
 import { CoverPicker, IconPicker } from './PageDecor';
@@ -4661,6 +4662,10 @@ export function CmsApp() {
       throw new Error('草稿內容格式不相容，請先下載完整備份，不猜測載入。');
     if (draft.offlineEdit !== undefined && !isOfflineEditDraft(draft))
       throw new Error('離線草稿格式不相容，請先下載完整備份，不猜測載入。');
+    if (pendingOfflineAttachments(draft))
+      throw new Error(
+        '離線附件尚未全部確認，請先回離線草稿完成上傳，或下載備份。'
+      );
     if (!workspaces.some((workspace) => workspace.id === draft.workspaceId))
       throw new Error('草稿所屬工作區不存在，請先備份並檢查工作區設定。');
     if (
