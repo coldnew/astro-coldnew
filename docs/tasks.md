@@ -2233,3 +2233,5 @@ MOB02 版本判斷：既有手機介面修復，正式基準後適合 patch；�
 MOB02 驗證：新增 `scripts/verify-notes-mobile-topbar.mjs`，隔離 Blog 工作區（含發布入口）在 WebKit 320／390／640px 驗證長標題、真實第二視窗 presence、完整儲存狀態、44px 工具選項、外點／Escape／啟用版本紀錄後收起、短視窗選單邊界，以及切回 1280px 直接顯示動作；未修改筆記正文。iPhone／Split View／iPad 直橫向選字回歸、notes build、修改 TS 檔 Biome 與 Astro check（0 errors／0 warnings）通過；已檢視手機截圖。原生鍵盤與觸控手勢維持 MOB03／IOS01-H 待實機。
 
 MOB02 既有 CMS 驗收：27 個響應式模式、手機抽屜鍵盤／焦點與完整編輯回歸通過；頂列高度條件同步改為 ≤640px 允許兩列操作加完整儲存狀態列，寬版仍限單列。
+
+MOB02 服務驗證：Node 24 重建後已以 `--host 0.0.0.0 --port 4321` 重啟，保留 HTTP 工作區與 ZeroTier／LAN 來源白名單；loopback、`10.147.20.143`、`192.168.100.65` 的 `/app`、`/api/workspace/pages` 均回 200。
