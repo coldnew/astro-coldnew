@@ -326,6 +326,10 @@ try {
       const source = await create();
       await open(source);
       await page.route('**/api/workspace/save', stopSave);
+      // The intentionally broken event stream shows the dismissible PWA notice.
+      await page
+        .getByRole('button', { name: '關閉連線與更新提示', exact: true })
+        .click();
       await page
         .getByRole('button', { name: 'MDX 原始碼', exact: true })
         .click();

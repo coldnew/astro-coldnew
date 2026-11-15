@@ -48,7 +48,8 @@ export function OfflinePageControl({
     <section className="cms-offline-page" aria-label="此裝置離線使用">
       <h3>此裝置離線使用</h3>
       <p>
-        只下載這一頁與本機附件，唯讀且僅此瀏覽器可用；外部嵌入不下載。副本不是備份。
+        只下載這一頁與本機附件，僅此瀏覽器可用；外部嵌入不下載。可另建離線 MDX
+        草稿，連線核對後同步；副本不是備份。
       </p>
       {copy && (
         <p>

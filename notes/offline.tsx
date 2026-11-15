@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import {
+  OfflineDraftEditor,
+  OfflineDraftInventory,
+} from '../src/components/cms/OfflineDraftEditor';
 import { offlineFrame } from '../src/components/cms/offline-document';
 import {
   listOfflinePages,
@@ -72,6 +76,7 @@ function ReadingPage({ page }: { page: OfflinePage }) {
 function OfflineReader() {
   const [pages, setPages] = useState<OfflinePage[]>([]);
   const [selected, setSelected] = useState('');
+  const [editing, setEditing] = useState(false);
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState('正在讀取離線副本…');
   const [checked, setChecked] = useState(false);
@@ -128,14 +133,15 @@ function OfflineReader() {
           : '無法連線到筆記伺服器'}
       </h1>
       <p>
-        僅搜尋與閱讀明確下載到此瀏覽器的副本，不提供離線編輯。草稿仍由原工作區保留；請保留未確認儲存的視窗。
+        僅開啟明確下載到此瀏覽器的頁面。離線編輯只保存為此裝置的待同步草稿；請保留未確認儲存的視窗。
       </p>
       <nav>
-        <a href="/app">重新連線到工作區</a>
-        <button type="button" onClick={() => void load()}>
+        {!editing && <a href="/app">重新連線到工作區</a>}
+        <button type="button" disabled={editing} onClick={() => void load()}>
           重新讀取副本
         </button>
       </nav>
+      <OfflineDraftInventory locked={editing} />
       {unavailable && (
         <p role="status">
           這個頁面未下載，離線時無法開啟。可閱讀下方已下載的頁面。
@@ -162,11 +168,16 @@ function OfflineReader() {
       <ul aria-label="已下載頁面">
         {shown.map((page) => (
           <li key={page.id}>
-            <button type="button" onClick={() => setSelected(page.id)}>
+            <button
+              type="button"
+              disabled={editing}
+              onClick={() => setSelected(page.id)}
+            >
               {page.title}
             </button>{' '}
             <button
               type="button"
+              disabled={editing}
               aria-label={`移除離線副本：${page.title}`}
               onClick={() => void remove([page.id])}
             >
@@ -182,12 +193,25 @@ function OfflineReader() {
         <details>
           <summary>清除全部離線副本</summary>
           <p>只移除此瀏覽器的閱讀副本，不刪除伺服器筆記或本機草稿。</p>
-          <button type="button" onClick={() => void remove()}>
+          <button
+            type="button"
+            disabled={editing}
+            onClick={() => void remove()}
+          >
             確認清除全部離線副本
           </button>
         </details>
       )}
-      {page && <ReadingPage key={page.id + page.savedAt} page={page} />}
+      {page && (
+        <>
+          <OfflineDraftEditor
+            key={`edit:${page.id}`}
+            page={page}
+            onEditingChange={setEditing}
+          />
+          <ReadingPage key={page.id + page.savedAt} page={page} />
+        </>
+      )}
     </>
   );
 }

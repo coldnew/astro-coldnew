@@ -1,12 +1,12 @@
 # 選擇性離線閱讀（OFF01）
 
-OFF01 提供此裝置的唯讀副本：在已儲存筆記的「頁面設定」選擇「供此裝置離線使用」，下載這一頁的原始正文、frontmatter、靜態閱讀內容與本機引用附件。沒有自動下載整個工作區或追蹤連結頁面；檔案仍是唯一正文來源，副本不回寫伺服器，也不是備份。離線編輯／重連合併由 OFF02 另行實作。
+OFF01 提供此裝置的唯讀副本：在已儲存筆記的「頁面設定」選擇「供此裝置離線使用」，下載這一頁的原始正文、frontmatter、靜態閱讀內容與本機引用附件。沒有自動下載整個工作區或追蹤連結頁面；檔案仍是唯一正文來源，副本不回寫伺服器，也不是備份。OFF02 已加入[離線 MDX 草稿與重連核對](./notes-offline-editing.md)，使用原有草稿流程；閱讀副本本身仍唯讀。
 
 ## 使用方式
 
 1. 在受信任的 HTTPS（或本機 loopback）開啟工作區，等待離線介面準備完成。目前 ZeroTier HTTP 4321 維持線上編輯；尚不能從這個 origin 離線重開，不會自動切換網址或搬移草稿。
 2. 完成儲存，開啟頁面設定，按「供此裝置離線使用」。只有筆記、附件及版本核對全部完成，且 IndexedDB transaction 確認成功，才顯示「離線副本已完整下載」。
-3. 從頁面設定或「伺服器設定 → 主畫面 App」開啟「閱讀與管理離線筆記」。斷線重開工作區也會進入同一個唯讀閱讀入口，不啟動編輯器或草稿復原。
+3. 從頁面設定或「伺服器設定 → 主畫面 App」開啟「閱讀與管理離線筆記」。斷線重開工作區也會進入同一個唯讀閱讀入口，不自動恢復或同步草稿，需明確開始離線編輯。
 4. 搜尋僅涵蓋已下載頁面的標題與正文。未下載頁面的 URL 明確顯示不可用，不以其他副本冒充該頁。閱讀畫面列出最後下載時間、revision 及內容用量估算；離線無法確認遠端是否更新。
 5. 連線後回原筆記，副本 revision 不同時提示更新；需手動下載新版。可以取消下載、取消單頁離線使用，或在閱讀管理頁明確清除全部副本。
 
@@ -25,7 +25,7 @@ OFF01 提供此裝置的唯讀副本：在已儲存筆記的「頁面設定」�
 
 下載前也會向正在使用的 worker 確認閱讀能力，避免新版還在等待時，舊介面沒有閱讀入口卻允許下載。下載以頁面 ID 和 revision 綁定；伺服器從同一份已讀取的頁面渲染，下載完附件後再讀一次目前 revision。移除副本時同 transaction 取消該 ID 的下載 reservation；另一視窗正在下載也不能在移除後偷偷把副本寫回。新版完整寫入才替換舊版，失敗維持原副本，依 [IndexedDB transaction 的完成與中止語意](https://developer.mozilla.org/en-US/docs/Web/API/IDBTransaction)。
 
-預覽 HTML 經白名單重建，不保留 script、事件、style、iframe 或任意網路 URL；讀取時再次清理，附件只用當次建立的 Blob URL。閱讀框採 sandbox，只允許 same-origin 供 Blob 解碼，**不允許 script、表單、彈窗或頂層導航**；內嵌 CSP 限制資源至本機 Blob。這遵循 [iframe sandbox 與 srcdoc 的限制](https://developer.mozilla.org/en-US/docs/Web/API/HTMLIFrameElement/srcdoc)，不將不可信 HTML 直接放入工作區 DOM。唯讀入口不開啟 `notes-drafts`，清除閱讀副本不清除草稿。
+預覽 HTML 經白名單重建，不保留 script、事件、style、iframe 或任意網路 URL；讀取時再次清理，附件只用當次建立的 Blob URL。閱讀框採 sandbox，只允許 same-origin 供 Blob 解碼，**不允許 script、表單、彈窗或頂層導航**；內嵌 CSP 限制資源至本機 Blob。這遵循 [iframe sandbox 與 srcdoc 的限制](https://developer.mozilla.org/en-US/docs/Web/API/HTMLIFrameElement/srcdoc)，不將不可信 HTML 直接放入工作區 DOM。OFF02 現會讀取既有 `notes-drafts` 並提供明確的離線編輯入口；清除閱讀副本不清除草稿。
 
 實作依據：`scripts/workspace-api.mjs:1333`、`src/components/cms/offline-download.ts:33`、`src/components/cms/offline-store.ts:80`、`src/components/cms/offline-document.ts:22`、`notes/offline.tsx`。`scripts/notes-pwa.mjs` 將獨立閱讀入口的建置 JS 注入固定離線 HTML，版本與原 PWA 介面一起快取，不把私人內容編入 HTML。
 
