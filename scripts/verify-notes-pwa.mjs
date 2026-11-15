@@ -1,0 +1,368 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { promisify } from 'node:util';
+import { chromium, devices, firefox, webkit } from 'playwright';
+import { createNotesHarness, until, waitSaved } from './lib/notes-harness.mjs';
+
+const draftRecords = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('notes-drafts', 1);
+        request.onsuccess = () => {
+          const db = request.result;
+          const transaction = db.transaction('drafts', 'readonly');
+          const all = transaction.objectStore('drafts').getAll();
+          transaction.oncomplete = () => {
+            db.close();
+            resolve(all.result);
+          };
+          transaction.onerror = () => {
+            db.close();
+            reject(transaction.error);
+          };
+        };
+        request.onerror = () => reject(request.error);
+      })
+  );
+const cacheAudit = (page) =>
+  page.evaluate(async () => {
+    const names = await caches.keys();
+    const entries = [];
+    for (const name of names) {
+      const cache = await caches.open(name);
+      for (const request of await cache.keys()) {
+        const response = await cache.match(request);
+        const body = await response.text();
+        entries.push({
+          name,
+          url: request.url,
+          privateData: /PWA_PRIVATE_(?:BODY|TITLE|DRAFT)/.test(body),
+        });
+      }
+    }
+    return { names, entries };
+  });
+async function ready(page) {
+  await page.waitForFunction(
+    async () =>
+      Boolean(
+        navigator.serviceWorker &&
+          (await navigator.serviceWorker.getRegistration())?.active?.state ===
+            'activated'
+      ),
+    undefined,
+    { timeout: 45000 }
+  );
+}
+
+const fixture = await createNotesHarness({ prefix: 'notes-pwa-' });
+const workerFile = path.join(fixture.assets, 'notes-sw.js');
+const offlineFile = path.join(fixture.assets, 'notes-offline.html');
+const originalWorker = await readFile(workerFile, 'utf8');
+const originalOffline = await readFile(offlineFile, 'utf8');
+const shell = JSON.parse(
+  await readFile(path.join(fixture.assets, 'notes-shell.json'), 'utf8')
+);
+try {
+  for (const engine of [chromium, firefox, webkit].filter((engine) =>
+    (process.env.TEST_BROWSER ?? 'chromium,firefox,webkit')
+      .split(',')
+      .includes(engine.name())
+  )) {
+    await writeFile(workerFile, originalWorker);
+    await writeFile(offlineFile, originalOffline);
+    const proxy = await fixture.networkProxy();
+    const browser = await fixture.launch(engine);
+    const context = await browser.newContext(
+      engine === webkit ? devices['iPad Pro 11'] : {}
+    );
+    let page = await context.newPage();
+    page.setDefaultTimeout(30000);
+    page.on('dialog', (dialog) => void dialog.accept());
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const source = (
+      await fixture.api('page', {
+        frontmatter: {
+          title: `PWA_PRIVATE_TITLE ${engine.name()}`,
+          workspaceId: 'personal',
+        },
+        markdown: 'PWA_PRIVATE_BODY original.\n',
+      })
+    ).post;
+    const url = `${proxy.origin}/app?workspace=personal&path=${encodeURIComponent(source.path)}`;
+    await page.goto(url);
+    await waitSaved(page);
+    await ready(page);
+    await page.evaluate(async () => navigator.serviceWorker.ready);
+    await page.goto(url);
+    await page
+      .waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+      .catch(async (error) => {
+        console.error(
+          'PWA controller diagnostics',
+          page.url(),
+          await page.evaluate(async () => {
+            const registration =
+              await navigator.serviceWorker.getRegistration();
+            return {
+              secure: isSecureContext,
+              controller: navigator.serviceWorker.controller?.scriptURL,
+              active: registration?.active?.state,
+              waiting: registration?.waiting?.state,
+              scope: registration?.scope,
+              caches: await caches.keys(),
+            };
+          }),
+          errors
+        );
+        throw error;
+      });
+    await waitSaved(page);
+    const served = await context.request.get(`${proxy.origin}/notes-sw.js`);
+    assert.equal(served.headers()['cache-control'], 'no-cache');
+    assert.equal(served.headers()['service-worker-allowed'], '/');
+    const manifest = await (
+      await context.request.get(`${proxy.origin}/manifest.webmanifest`)
+    ).json();
+    assert.equal(manifest.display, 'standalone');
+    await page.evaluate(async () => {
+      for (const route of [
+        '/api/workspace/pages',
+        '/api/workspace/page?id=missing',
+        '/api/workspace/events-invalid',
+        '/api/cms/ai/config',
+      ])
+        await fetch(route)
+          .then((response) => response.text())
+          .catch(() => {});
+    });
+    const blockSave = (route) => route.abort('internetdisconnected');
+    await page.route('**/api/workspace/save', blockSave);
+    await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
+    await page
+      .getByLabel('MDX 原始碼', { exact: true })
+      .fill('PWA_PRIVATE_DRAFT must survive offline and updates.\n');
+    const all = await until(
+      () => draftRecords(page),
+      (records) =>
+        records.some((draft) => draft.page === source.id && draft.pendingSave),
+      { label: 'Durable PWA draft' }
+    );
+    const own = all.find(
+      (draft) => draft.page === source.id && draft.pendingSave
+    );
+    proxy.setOnline(false);
+    await page
+      .getByRole('status')
+      .filter({ hasText: '無法連線到筆記伺服器' })
+      .waitFor();
+    await page.reload();
+    await page
+      .getByRole('heading', { name: '無法連線到筆記伺服器', exact: true })
+      .waitFor();
+    const offlineDraft = (await draftRecords(page)).find(
+      (draft) => draft.key === own.key
+    );
+    assert.equal(offlineDraft.markdown, own.markdown);
+    assert.deepEqual(offlineDraft.pendingSave, own.pendingSave);
+
+    let audit = await cacheAudit(page);
+    assert(audit.entries.length > 0);
+    for (const item of audit.entries) {
+      const cached = new URL(item.url);
+      assert(shell.assets.includes(cached.pathname), item.url);
+      assert.equal(cached.search, '');
+      assert.equal(item.privateData, false);
+    }
+    await page.evaluate(async () => {
+      let ok = false;
+      try {
+        await fetch('/api/workspace/pages');
+        ok = true;
+      } catch {}
+      if (ok) throw new Error('Offline API was unexpectedly served');
+    });
+    proxy.setOnline(true);
+    await page.goto(url);
+    await page
+      .getByText('PWA_PRIVATE_DRAFT must survive offline and updates.', {
+        exact: false,
+      })
+      .first()
+      .waitFor();
+    await page.evaluate(() => {
+      window.__pwaOriginalController = navigator.serviceWorker.controller;
+    });
+    const before = await page.evaluate(() => performance.timeOrigin);
+    const nextVersion = `${shell.version}-next`;
+    await writeFile(
+      offlineFile,
+      originalOffline.replace(
+        '</main>',
+        '<p data-pwa-next>更新後的離線提示</p></main>'
+      )
+    );
+    await writeFile(
+      workerFile,
+      originalWorker.replace(
+        `"version":"${shell.version}"`,
+        `"version":"${nextVersion}"`
+      )
+    );
+    await page.evaluate(async () =>
+      (await navigator.serviceWorker.getRegistration()).update()
+    );
+    await page.waitForFunction(async () =>
+      Boolean((await navigator.serviceWorker.getRegistration())?.waiting)
+    );
+    await page
+      .getByRole('status')
+      .filter({ hasText: '新版介面已準備好' })
+      .waitFor();
+    assert.equal(
+      await page.evaluate(
+        () =>
+          navigator.serviceWorker.controller === window.__pwaOriginalController
+      ),
+      true
+    );
+    assert.equal(await page.evaluate(() => performance.timeOrigin), before);
+    assert(
+      (await draftRecords(page)).some((draft) =>
+        draft.markdown.includes('PWA_PRIVATE_DRAFT')
+      )
+    );
+    audit = await cacheAudit(page);
+    assert(audit.names.includes(`notes-shell-v1-${shell.version}`));
+    assert(audit.names.includes(`notes-shell-v1-${nextVersion}`));
+    assert(audit.entries.every((entry) => !entry.privateData));
+    const sibling = await context.newPage();
+    await sibling.goto(`${proxy.origin}/notes-offline.html`);
+    await page.close();
+    assert.equal(
+      await sibling.evaluate(async () =>
+        Boolean((await navigator.serviceWorker.getRegistration()).waiting)
+      ),
+      true
+    );
+    await sibling.close();
+    // A page opened during the transition may briefly retain the old worker.
+    // Close that probe and retry, rather than blocking activation with our own client.
+    page = await until(
+      async () => {
+        const probe = await context.newPage();
+        await probe.goto(`${proxy.origin}/notes-offline.html`);
+        const old = await probe.evaluate(
+          async (name) => (await caches.keys()).includes(name),
+          `notes-shell-v1-${shell.version}`
+        );
+        if (!old) return probe;
+        await probe.close();
+        await delay(100);
+      },
+      Boolean,
+      { label: 'Natural worker activation after all old clients close' }
+    );
+    assert(
+      (await draftRecords(page)).some((draft) =>
+        draft.markdown.includes('PWA_PRIVATE_DRAFT')
+      )
+    );
+    proxy.setOnline(false);
+    await page.goto(url);
+    await page.getByText('更新後的離線提示', { exact: true }).waitFor();
+    assert.equal(
+      (await cacheAudit(page)).entries.some((entry) => entry.privateData),
+      false
+    );
+    assert.deepEqual(errors, []);
+    console.log(
+      `${engine.name()}: secure localhost shell, offline notice, no private cache, draft survival and multi-tab waiting update passed`
+    );
+    await browser.close();
+    await proxy.close();
+  }
+  const insecureBrowser = await fixture.launch(chromium, {
+    args: [
+      '--host-resolver-rules=MAP notes.test 127.0.0.1',
+      '--no-proxy-server',
+    ],
+  });
+  const insecureContext = await insecureBrowser.newContext();
+  const insecure = await insecureContext.newPage();
+  const insecureErrors = [];
+  insecure.on('pageerror', (error) => insecureErrors.push(error.message));
+  await insecure.goto(
+    `http://notes.test:${new URL(fixture.origin).port}/app?workspace=personal`
+  );
+  await insecure
+    .getByRole('button', { name: '建立筆記', exact: true })
+    .waitFor();
+  assert.equal(await insecure.evaluate(() => isSecureContext), false);
+  assert.deepEqual(insecureErrors, []);
+  console.log(
+    'HTTP non-localhost: online app works without service worker registration'
+  );
+  await insecureBrowser.close();
+} finally {
+  await fixture.close();
+}
+
+// Real TLS fixture: trust is scoped to Node's test CA / this disposable browser context.
+const certificates = await mkdtemp(path.join(os.tmpdir(), 'notes-pwa-tls-'));
+let tlsFixture;
+try {
+  const cert = path.join(certificates, 'cert.pem'),
+    key = path.join(certificates, 'key.pem');
+  const config = path.join(certificates, 'openssl.cnf');
+  await writeFile(
+    config,
+    '[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=localhost\n[ext]\nsubjectAltName=DNS:localhost,IP:127.0.0.1\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,digitalSignature,keyEncipherment,keyCertSign\nextendedKeyUsage=serverAuth\n'
+  );
+  await promisify(execFile)('rtk', [
+    'proxy',
+    'openssl',
+    'req',
+    '-x509',
+    '-newkey',
+    'rsa:2048',
+    '-nodes',
+    '-days',
+    '1',
+    '-config',
+    config,
+    '-keyout',
+    key,
+    '-out',
+    cert,
+  ]);
+  tlsFixture = await createNotesHarness({
+    prefix: 'notes-pwa-https-',
+    tls: { cert, key },
+  });
+  const browser = await tlsFixture.launch(chromium, {
+    args: ['--ignore-certificate-errors'],
+  });
+  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const page = await context.newPage();
+  await page.goto(`${tlsFixture.origin}/app?workspace=personal`);
+  assert.equal(await page.evaluate(() => isSecureContext), true);
+  await ready(page);
+  assert(
+    (await cacheAudit(page)).names.some((name) =>
+      name.startsWith('notes-shell-v1-')
+    )
+  );
+  console.log(
+    'HTTPS: actual TLS, verified Node CA, and service worker installation passed; no OS trust changes'
+  );
+} finally {
+  await tlsFixture?.close();
+  await rm(certificates, { recursive: true, force: true });
+}

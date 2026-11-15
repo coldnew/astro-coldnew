@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { request as httpsRequest } from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -77,7 +85,9 @@ export async function createNotesHarness({
   assetsSource,
   serverEnv = {},
   startupTimeoutMs = 25000,
+  tls,
 } = {}) {
+  const ca = tls ? await readFile(tls.cert) : undefined;
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), prefix)));
   const browsers = new Set();
   const proxies = new Set();
@@ -89,6 +99,41 @@ export async function createNotesHarness({
   let snapshotting;
   let startServer;
   let restarting;
+  const requestApi = async (route, body, timeoutMs = 30000) => {
+    const url = `${origin}/api/workspace/${route}`;
+    if (!tls)
+      return fetch(url, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    return new Promise((resolve, reject) => {
+      const request = httpsRequest(
+        url,
+        {
+          ca,
+          method: body === undefined ? 'GET' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(timeoutMs),
+        },
+        (response) => {
+          const chunks = [];
+          response.on('data', (chunk) => chunks.push(chunk));
+          response.on('error', reject);
+          response.on('end', () =>
+            resolve({
+              ok: response.statusCode >= 200 && response.statusCode < 300,
+              status: response.statusCode,
+              json: async () => JSON.parse(Buffer.concat(chunks).toString()),
+            })
+          );
+        }
+      );
+      request.on('error', reject);
+      request.end(body === undefined ? undefined : JSON.stringify(body));
+    });
+  };
   const harness = {
     root,
     pages: path.join(root, 'pages'),
@@ -121,12 +166,7 @@ export async function createNotesHarness({
       }
     },
     async api(route, body) {
-      const response = await fetch(`${origin}/api/workspace/${route}`, {
-        method: body === undefined ? 'GET' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(30000),
-      });
+      const response = await requestApi(route, body);
       const result = await response.json();
       assert(
         response.ok,
@@ -227,6 +267,10 @@ export async function createNotesHarness({
         'NOTES_ALLOW_FROM',
       ])
         delete env[key];
+      if (tls) {
+        env.NOTES_TLS_CERT = tls.cert;
+        env.NOTES_TLS_KEY = tls.key;
+      }
       server = spawn(
         'rtk',
         [
@@ -244,7 +288,9 @@ export async function createNotesHarness({
       });
       const capture = (chunk) => {
         logs = `${logs}${chunk}`.slice(-65536);
-        origin ??= /Notes server: (http:\/\/127\.0\.0\.1:\d+)/.exec(logs)?.[1];
+        origin ??= /Notes server: (https?:\/\/127\.0\.0\.1:\d+)/.exec(
+          logs
+        )?.[1];
       };
       server.stdout.on('data', capture);
       server.stderr.on('data', capture);
@@ -255,11 +301,7 @@ export async function createNotesHarness({
             throw new Error(`Fixture server stopped: ${logs}`);
           if (!origin) return false;
           try {
-            return (
-              await fetch(`${origin}/api/workspace/pages`, {
-                signal: AbortSignal.timeout(1000),
-              })
-            ).ok;
+            return (await requestApi('pages', undefined, 1000)).ok;
           } catch {
             return false;
           }

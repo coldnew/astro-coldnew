@@ -43,6 +43,7 @@ export function notesShellManifest(bundle, publicFiles, workerSource) {
   };
 }
 
+/** @returns {import('vite').Plugin} */
 export function notesPwaPlugin() {
   return {
     name: 'notes-pwa-shell',

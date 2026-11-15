@@ -51,3 +51,5 @@ rtk proxy npx --yes --package=node@24 -c 'rtk proxy vitest run scripts/lib/notes
 斷線驗收使用 `fixture.networkProxy()`：它只代理 fixture 的 loopback server，離線時會切斷既有 TCP／SSE，重新連線前拒絕請求。只設定 Playwright offline 不能證明已切斷既有 SSE；驗收須斷言離線期間 DOM 沒有收到新內容。
 
 `fixture.restart()` 終止目前的 server 程序群組後，以相同 port、暫存根目錄與資產快照啟動新程序；供持久收據與瀏覽器原 origin 的重啟驗收使用。只在 fixture 就緒且沒有清理中的時候呼叫，等待完成後再進行請求。
+
+PWA／TLS 檢查可明確傳入 `tls: { cert, key }`，fixture 才會啟用 HTTPS；Node API／就緒檢查只信任該 cert 作為測試 CA，不關閉全域 TLS 驗證。憑證由呼叫端建立在獨立暫存區並負責清理；一般 fixture 仍清除繼承的 TLS 設定並使用 HTTP。
