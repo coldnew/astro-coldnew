@@ -1,0 +1,67 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { registerNotesPwa } from './notes-pwa';
+
+afterEach(() => vi.unstubAllGlobals());
+function setup(secure = true) {
+  const window = Object.assign(new EventTarget(), {
+    isSecureContext: secure,
+    location: { reload: vi.fn() },
+  });
+  const document = Object.assign(new EventTarget(), {
+    visibilityState: 'visible',
+  });
+  const registration = Object.assign(new EventTarget(), {
+    waiting: null as object | null,
+    installing: null as object | null,
+    active: {} as object | null,
+    update: vi.fn(async () => {}),
+  });
+  const register = vi.fn(async () => registration);
+  vi.stubGlobal('window', window);
+  vi.stubGlobal('document', document);
+  vi.stubGlobal('navigator', { serviceWorker: { register } });
+  return { window, document, registration, register };
+}
+test('registers only in secure contexts with an uncached stable worker URL', async () => {
+  let f = setup(false);
+  registerNotesPwa(vi.fn())();
+  expect(f.register).not.toHaveBeenCalled();
+  f = setup();
+  const stop = registerNotesPwa(vi.fn());
+  await Promise.resolve();
+  expect(f.register).toHaveBeenCalledWith('/notes-sw.js', {
+    scope: '/',
+    updateViaCache: 'none',
+  });
+  f.document.dispatchEvent(new Event('visibilitychange'));
+  expect(f.registration.update).toHaveBeenCalledOnce();
+  stop();
+  f.window.dispatchEvent(new Event('online'));
+  expect(f.registration.update).toHaveBeenCalledOnce();
+});
+test('announces waiting updates without forcing reload or posting activation messages', async () => {
+  const f = setup();
+  const postMessage = vi.fn();
+  f.registration.waiting = { postMessage };
+  const notice = vi.fn();
+  const stop = registerNotesPwa(notice);
+  await Promise.resolve();
+  expect(notice).toHaveBeenCalledWith('update');
+  expect(postMessage).not.toHaveBeenCalled();
+  expect(f.window.location.reload).not.toHaveBeenCalled();
+  stop();
+});
+test('registration errors and late completion are harmless to editing', async () => {
+  const f = setup();
+  f.register.mockRejectedValue(new Error('Storage refused'));
+  const notice = vi.fn();
+  const stop = registerNotesPwa(notice);
+  await vi.waitFor(() => expect(notice).toHaveBeenCalledWith('unavailable'));
+  stop();
+  f.register.mockResolvedValue(f.registration);
+  f.registration.waiting = {};
+  const late = vi.fn();
+  registerNotesPwa(late)();
+  await Promise.resolve();
+  expect(late).not.toHaveBeenCalled();
+});

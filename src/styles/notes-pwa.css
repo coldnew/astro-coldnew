@@ -1,0 +1,30 @@
+.notes-pwa-status {
+  position: fixed;
+  inset: max(12px, env(safe-area-inset-top)) 12px auto auto;
+  z-index: 10000;
+  box-sizing: border-box;
+  max-width: min(28rem, calc(100vw - 24px));
+  padding: 8px 12px;
+  border: 1px solid var(--cms-border, #d4d4d4);
+  border-radius: 8px;
+  background: var(--cms-bg, #fff);
+  color: var(--cms-text, #292929);
+  box-shadow: 0 2px 12px #0002;
+  font: 14px/1.5 system-ui, sans-serif;
+}
+.notes-pwa-status p { margin: 4px 0; }
+.notes-pwa-status button {
+  float: right;
+  width: 36px;
+  height: 36px;
+  margin: -4px -8px 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 22px;
+  cursor: pointer;
+}
+@media (prefers-color-scheme: dark) {
+  .notes-pwa-status { background: var(--cms-bg, #191919); color: var(--cms-text, #eee); }
+}
