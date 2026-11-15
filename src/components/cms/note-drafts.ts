@@ -29,11 +29,15 @@ export type NoteDraft = {
   mergeDraft?: unknown;
   /** Explicitly kept after adopting disk: offer recovery, never restore automatically. */
   retained?: boolean;
+  /** Offline edits require explicit source review before normal saving. */
+  offlineEdit?: unknown;
 };
 
 export type DraftStore = {
   isPersistent?: () => boolean;
   put(draft: NoteDraft): Promise<void>;
+  /** Durable-only creation, never replace an existing writer slot. */
+  createIfAbsent?(draft: NoteDraft): Promise<boolean>;
   delete(key: string): Promise<void>;
   deleteIf(draft: NoteDraft): Promise<boolean>;
   /** Replace this exact owned snapshot; never overwrite a newer draft. */
@@ -95,6 +99,7 @@ export function decideDraft(
     own &&
     own.session === session &&
     !own.retained &&
+    own.offlineEdit === undefined &&
     own.mergeDraft === undefined &&
     own.recoveryCopy === undefined &&
     (own.pendingSave === undefined ||
@@ -122,6 +127,7 @@ export function obsoleteDrafts(
     (draft) =>
       draft.page === page.id &&
       !draft.retained &&
+      draft.offlineEdit === undefined &&
       draft.mergeDraft === undefined &&
       draft.pendingSave === undefined &&
       !hasUnconfirmedRecoveryCopy(draft.recoveryCopy) &&
@@ -219,6 +225,38 @@ export function browserDraftStore(): DraftStore {
         .catch(() => {
           persistent = false;
           return fallback.put(draft);
+        });
+    },
+    async createIfAbsent(draft) {
+      return database()
+        .then(
+          (db) =>
+            new Promise<boolean>((resolve, reject) => {
+              const tx = db.transaction('drafts', 'readwrite');
+              const store = tx.objectStore('drafts');
+              const request = store.get(draft.key);
+              let created = false;
+              request.onsuccess = () => {
+                if (request.result !== undefined) return;
+                try {
+                  store.put(draft);
+                  created = true;
+                } catch (error) {
+                  tx.abort();
+                  reject(error);
+                }
+              };
+              tx.oncomplete = () => {
+                persistent = true;
+                resolve(created);
+              };
+              tx.onabort = () => reject(tx.error);
+              tx.onerror = () => reject(tx.error);
+            })
+        )
+        .catch(() => {
+          persistent = false;
+          return false;
         });
     },
     async delete(key) {

@@ -18,6 +18,7 @@ export function planDraftResume(
     draft.page !== remote.id ||
     draft.workspaceId !== remote.workspaceId ||
     draft.retained ||
+    draft.offlineEdit !== undefined ||
     draft.pendingSave !== undefined ||
     draft.mergeDraft !== undefined ||
     draft.recoveryCopy !== undefined ||

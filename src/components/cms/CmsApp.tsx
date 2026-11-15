@@ -185,6 +185,7 @@ import {
   sameNotesEntry,
 } from './notes-history';
 import { OfflinePageControl } from './OfflinePageControl';
+import { isOfflineEditDraft } from './offline-edit-draft';
 import { PageBacklinks } from './PageBacklinks';
 import { CoverPicker, IconPicker } from './PageDecor';
 import { PagePresence } from './PagePresence';
@@ -3222,6 +3223,15 @@ export function CmsApp() {
         post.path.endsWith('.md') ? 'md' : 'mdx'
       );
       await archiveLocalVersion(signature, selection);
+      const offlineSources = await drafts.list();
+      const offlineLineage = restoredDraftsRef.current.filter((ancestor) =>
+        offlineSources.some(
+          (draft) =>
+            draft.key === ancestor.key &&
+            draft.version === ancestor.version &&
+            isOfflineEditDraft(draft)
+        )
+      );
       if (!sourceMatches() || mergeDraftRef.current !== proposal)
         throw new Error('原內容或提案已變更，未套用合併；請重新檢查。');
       const target = JSON.parse(proposal.metadataText) as Record<
@@ -3247,7 +3257,9 @@ export function CmsApp() {
       updateMergeDraft(undefined);
       updateRecoveryMode(undefined);
       updateRecoveryCopy(undefined);
-      restoredDraftsRef.current = [];
+      // The original body has an independent retained archive. Retire only
+      // these exact offline ancestors after the merged request is acknowledged.
+      restoredDraftsRef.current = offlineLineage;
       baseSnapshotRef.current = snapshotOf(post);
       savedFormRef.current = getFormState(post);
       revisionRef.current = post.revision;
@@ -4647,6 +4659,8 @@ export function CmsApp() {
       typeof draft.form.title !== 'string'
     )
       throw new Error('草稿內容格式不相容，請先下載完整備份，不猜測載入。');
+    if (draft.offlineEdit !== undefined && !isOfflineEditDraft(draft))
+      throw new Error('離線草稿格式不相容，請先下載完整備份，不猜測載入。');
     if (!workspaces.some((workspace) => workspace.id === draft.workspaceId))
       throw new Error('草稿所屬工作區不存在，請先備份並檢查工作區設定。');
     if (
@@ -4733,6 +4747,10 @@ export function CmsApp() {
         );
     }
     await checkRecord();
+    if (draft.offlineEdit !== undefined && post?.frontmatter.locked)
+      throw new Error(
+        '來源筆記已鎖定，未同步離線草稿；內容仍保留，可先下載備份。'
+      );
     if (
       post &&
       !post.frontmatter.deletedAt &&
@@ -10138,7 +10156,12 @@ export function CmsApp() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => applyDraft(draftOffer.draft, true)}
+                  onClick={() => {
+                    if (draftOffer.draft.offlineEdit !== undefined) {
+                      setRequestedDraftKey(draftOffer.draft.key);
+                      setLocalDraftsOpen(true);
+                    } else applyDraft(draftOffer.draft, true);
+                  }}
                 >
                   還原草稿
                 </button>

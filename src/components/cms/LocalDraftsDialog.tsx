@@ -345,8 +345,13 @@ export function LocalDraftsDialog({
                 </p>
               )}
               <p>
-                以上來源狀態來自目前頁面清單，並非即時檔案核對。這裡的操作不會更改來源。
+                以上來源狀態來自目前頁面清單。載入前會重新核對來源；是否接續儲存依版本與復原狀態判斷。
               </p>
+              {selected.offlineEdit !== undefined && (
+                <p>
+                  離線草稿載入後，基準相同時會接續工作區自動儲存；遠端版本不同則停在比較，不會直接寫回。原草稿留到伺服器確認後才退役。
+                </p>
+              )}
               <pre role="region" tabIndex={0} aria-label="草稿 MDX 原始碼">
                 {selected.markdown}
               </pre>
