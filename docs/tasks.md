@@ -1,5 +1,16 @@
 # 本機筆記工作區與靜態 Blog
 
+## Git tag 與分版 changelog（2026-11-15，規劃）
+
+首版為 `v0.1.0`，功能基準涵蓋截至 INC06 的 `029980239bc97120cedbf24e996ba4a84e502241`。正式 tag 指向另納入發版 metadata／定稿 changelog 的準備 commit，連同來源推送至 `master`；現有未提交修改不自動納入。查核時遠端 master 仍為 `4243c7bc`，本次只提交計畫與 [changelog 草稿](../CHANGELOG.md)，尚未 tag、push、建立 Release 或部署。詳細規則與驗收見 [發布計畫](./release-plan.md)。
+
+- [ ] REL01 共用版本解析、package／lockfile 同步及 changelog 準備工具。正式版使用 exact annotated tag；一般 master commit 累積於 Unreleased。拒絕髒來源、版本不一致、重複 tag 與未定稿紀錄；不把 push／部署藏在版本準備命令。
+- [ ] REL02 對齊 master／PR／tag CI 與 Node 24、rtk；沿用 Astro build-info，補齊 notes build 同源版本資訊。tag CI 檢查版本／來源與產物後才建立同名 Release，重跑核對 tag＋SHA，不移動 tag、不自動部署 Blog。
+- [ ] REL03 完成 v0.1.0 切版。REL01／REL02 完成後以乾淨候選 SHA 重新驗證、定稿 changelog／日期、建立 annotated tag，atomic push 指定 master＋tag，核對遠端 SHA 與 GitHub Release。正式發版前重新取得遠端狀態；不將本機已有成果誤報為已推送。
+- [ ] REL04 工作區顯示唯讀版本與分版更新紀錄，從共用 build-info／CHANGELOG 產生，不另維護一份內容；可於首版切版後補上。
+
+先完成 REL01 → REL02 → REL03 建立版本基準，再續 INC07；REL04 不阻擋首版。軟體版本 tag、筆記 revision、本機儲存與公開部署各自獨立。
+
 ## 下一階段優先順序（2026-11-15 更新）
 
 INC01–INC04 已完成，下一輪先改善重連續作，再依端到端資料優化效率。完整範圍、依賴與驗收見 [多連線同步改善計畫](./sync-next-plan.md)。先讓 RF01 的共用 harness 支援本輪檢查，完整 RF01 仍依原任務追蹤；INC05a 與 INC06 已完成，接著執行 INC07 → INC08，INC05b 實體驗收另行追蹤，再回到 AIST02 → AIST01 → AIST03 與 AIW06。不重做已完成的同步，不直接降低 revision／可靠儲存保障。
@@ -11,7 +22,7 @@ INC01–INC04 已完成，下一輪先改善重連續作，再依端到端資料
 - [ ] INC07 精簡且可驗證的儲存確認。協商新版確認格式，只有能核對 server 實際結果與不可變本機目標一致時才省略全文；仍核對 requestId／文件身分／revision，舊客戶端與舊收據安全退回完整回應。結果改寫、確認不符或不完整時保留草稿，不將 HTTP 200 當成內容證明；重試不重套 patch。以相同 fixture 驗證雙向總 bytes、回應遺失、重啟、後續外部修改及協定相容性。（依賴 INC05／INC06。）
 - [ ] INC08 依分段成本優化 server 與通知等待。先由 INC05 證明瓶頸，再評估以 revision／格式／解析器版本索引的有界解析快取或可證明獨立的局部驗證；外部變更即失效，脈絡不明時完整驗證，與完整結果對照。保留 revision、fsync、檢查點與可靠收據；調整等待時間須驗證寫入次數、背景喚醒、游標與衝突率，無明顯收益就維持現狀。記錄測量、取捨與結果，不只報告最快數字。（依賴 INC05，對照 INC07 後的成本。）
 
-已完成 RF01 最小共用工具、INC05 本機／模擬基線與 INC06 安全草稿續作，下一項為 INC07。實體區網、原生背景排程與 iPad 實機仍待驗收。
+已完成 RF01 最小共用工具、INC05 本機／模擬基線與 INC06 安全草稿續作；先按上節建立 v0.1.0 版本基準，同步功能的下一項為 INC07。實體區網、原生背景排程與 iPad 實機仍待驗收。
 
 INC05a 驗收（前輪）：Node 24，完整 Vitest `--maxWorkers=2` 通過 190 files／1,072 tests；修改檔 Biome 通過；Astro check 為 0 errors／0 warnings、18 hints；notes build 通過。遷移後 multi-browser、source、假模型 ai-edit 通過，另驗證 source／ai-edit 執行期間重建不破壞快照。七情境共 70 次量測通過並確認無殘留測試 server；只使用暫存來源，未呼叫付費模型、發布或部署。完整 RF01 與 INC05 實體環境仍未結案。
 
