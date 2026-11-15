@@ -2258,3 +2258,5 @@ MOB02 服務驗證：Node 24 重建後已以 `--host 0.0.0.0 --port 4321` 重啟
 OFF01-I 驗收：Node 24；Chromium／Firefox／WebKit iPad 模擬通過逐頁 opt-in、本機圖片離線解碼、原始正文與未知 metadata 保留、取消、模擬配額不足回滾、斷線重開、未選頁提示、限定範圍搜尋、Cache Storage 無私人路徑、舊 revision／更新與單頁移除。Chromium 另驗舊 worker 沒有閱讀能力時禁止下載、未知 MDX 降級、跨視窗清除與在途下載競爭、清除閱讀副本保留草稿 sentinel，以及刪除閱讀資料庫後重開提示。附件改存 ArrayBuffer 以通過 WebKit 的 IndexedDB 相容驗證，閱讀時才建立 Blob URL。
 
 既有 PWA 三瀏覽器的草稿存續、無私人快取、雙分頁等待換版、非 localhost HTTP 與隔離 TLS／臨時 CA 回歸通過；新版 HTML 的測試標記移到 React root 外以保留實際換版查核。CMS 27 個響應式情境與編輯回歸、3 files／12 PWA tests、notes build、修改檔 Biome、Astro check（0 errors／0 warnings）通過。已檢視 WebKit 手機截圖。log：`/tmp/blog-off01-{browser-complete,pwa-complete,cms-regression,types-complete,unit-complete,build-release}.log`。僅操作暫存來源，未變更真人筆記或系統憑證。
+
+OFF01 服務驗證：Node 24 重建後已以 `--host 0.0.0.0 --port 4321` 重啟，保留原 HTTP 工作區與 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22`。loopback、ZeroTier `10.147.20.143`、LAN `192.168.100.65` 的 `/app`、`/api/workspace/pages`、`/notes-offline.html` 均回 200；這不等同 ZeroTier HTTP 可使用離線重開，HTTPS／實機條件仍待 OFF01-D。
