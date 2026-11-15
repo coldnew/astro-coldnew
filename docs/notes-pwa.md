@@ -42,3 +42,12 @@ rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify-notes-pw
 實作入口：`notes/service-worker.js:21`、`:56`（請求／快取界線）、`scripts/notes-pwa.mjs:18`（產物版本與白名單）、`src/components/cms/notes-pwa.ts:4`（註冊與等待更新）、`src/components/cms/NotesPwaStatus.tsx:6`（連線與更新提示）。公開 Astro 建置不註冊此 worker。
 
 本輪驗收：相關 5 files／20 tests 通過；Chromium／Firefox／WebKit iPad 模擬、非 localhost HTTP 與實際 TLS 的新驗收通過；既有 save-state 與無標題編輯的 Chromium／Firefox 回歸通過。notes build、修改檔 Biome 與 Astro check（0 errors／0 warnings、19 hints）通過。本輪沒有跑 Lighthouse 或完整 Vitest suite；manifest／圖示由真實瀏覽器與快取安裝查核，實機項目仍保留。
+
+
+## 查看此裝置狀態
+
+開啟「伺服器設定 → 主畫面 App」，可查看目前 origin、瀏覽器分頁／獨立 App 視窗，以及離線啟動提示的狀態。這是此瀏覽器的能力與 worker 生命週期狀態，不是已下載筆記、儲存空間永不被清除或原生安裝完成的保證。
+
+「檢查介面更新」只呼叫本程式 registration 的 `update()`，不呼叫 skipWaiting、不重載、不刪除 IndexedDB 或 Cache Storage；等待中的新版仍需關閉所有舊視窗。讀取或更新被拒時顯示失敗，不冒稱最新版本。相關行為依 [MDN update()](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/update)；Safari 指引參考 [Apple 主畫面網頁 App 說明](https://support.apple.com/en-az/guide/iphone/iphea86e5236/26/ios/26)。
+
+PWA02 入口：`src/components/cms/NotesPwaSettings.tsx:21`；狀態與其他 worker 隔離：`src/components/cms/pwa-readiness.ts:11`。驗收腳本為 `scripts/verify-notes-pwa-settings.mjs`；iOS standalone 屬性以模擬驗證，真正從主畫面開啟仍由 PWA01b-D 驗收。

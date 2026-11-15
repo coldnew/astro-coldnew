@@ -28,3 +28,16 @@
 @media (prefers-color-scheme: dark) {
   .notes-pwa-status { background: var(--cms-bg, #191919); color: var(--cms-text, #eee); }
 }
+
+.notes-pwa-settings { min-width: 0; max-width: 44rem; }
+.notes-pwa-settings dl { display: grid; grid-template-columns: minmax(5rem, auto) minmax(0, 1fr); gap: 12px; }
+.notes-pwa-settings dt { font-weight: 600; }
+.notes-pwa-settings dd { margin: 0; overflow-wrap: anywhere; }
+.notes-pwa-settings button { min-height: 44px; padding: 8px 12px; border: 1px solid var(--cms-border); border-radius: 6px; background: var(--cms-bg); color: var(--cms-text); font: inherit; }
+.notes-pwa-settings button:disabled { opacity: .5; }
+.notes-pwa-settings p { line-height: 1.7; overflow-wrap: anywhere; }
+.notes-pwa-settings h2 { margin-top: 24px; font-size: 18px; }
+@media (max-width: 480px) {
+  .notes-pwa-settings dl { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .notes-pwa-settings dd { margin-bottom: 12px; }
+}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type AiPublicSettings, describeAiStatus } from './ai-status';
 import { CardCacheSettings } from './CardCacheSettings';
 import { type ModelOption, ModelPicker } from './ModelPicker';
+import { NotesPwaSettings } from './NotesPwaSettings';
 
 type Settings = AiPublicSettings & {
   systemPrompt: string;
@@ -62,7 +63,7 @@ export async function aiRequest<T>(
 }
 export function ServerSettings({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [page, setPage] = useState<'ai' | 'cards'>('ai');
+  const [page, setPage] = useState<'ai' | 'cards' | 'pwa'>('ai');
   const [settings, setSettings] = useState<Settings>();
   const [key, setKey] = useState('');
   const [clear, setClear] = useState(false);
@@ -142,6 +143,7 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
             [
               ['ai', 'AI 助手'],
               ['cards', '卡片快取'],
+              ['pwa', '主畫面 App'],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -155,15 +157,19 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
             </button>
           ))}
           <small>
-            這台筆記伺服器
-            <br />
-            所有工作區共用
+            {page === 'pwa'
+              ? '此裝置與目前網址'
+              : '這台筆記伺服器：所有工作區共用'}
           </small>
         </nav>
         <section className="notes-settings-content">
           <header>
             <h1 id="server-settings-title">
-              {page === 'ai' ? 'AI 助手' : '卡片快取'}
+              {page === 'ai'
+                ? 'AI 助手'
+                : page === 'cards'
+                  ? '卡片快取'
+                  : '主畫面 App'}
             </h1>
             <button
               type="button"
@@ -177,7 +183,9 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
               ✕
             </button>
           </header>
-          {page === 'cards' ? (
+          {page === 'pwa' ? (
+            <NotesPwaSettings />
+          ) : page === 'cards' ? (
             <CardCacheSettings />
           ) : (
             <>

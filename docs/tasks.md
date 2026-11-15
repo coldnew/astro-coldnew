@@ -11,6 +11,15 @@ PWA01b-I 驗收：Node 24，相關 5 files／20 tests 通過；Chromium／Firefo
 
 完成後已重啟 Node 24 notes server：`--host 0.0.0.0 --port 4321`，保留 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22` 與 HTTP origin。loopback、ZeroTier `10.147.20.143`、LAN `192.168.100.65` 的 `/app`、`/api/workspace/pages`、`/notes-sw.js` 皆 200；worker 的 no-cache／根 scope header 正確。這是本機經介面位址的連線驗證，不等同另一實體裝置已通過 HTTPS／離線驗收。
 
+## PWA 裝置就緒與主畫面指引（2026-11-15）
+
+- [x] PWA02 在伺服器設定新增「主畫面 App」：顯示此裝置／瀏覽器／origin 的開啟方式與離線啟動狀態；區分不安全 HTTP、不支援、尚未註冊、準備中、啟用、等待更新與讀取失敗。提供 Safari 加入主畫面步驟及手動檢查介面更新；只更新本筆記程式的 registration，不操作其他程式 worker、不強制換版、不重載編輯器、不清理快取或草稿。網址切換提示保留原視窗並確認草稿，不自動改用 HTTPS。
+- [ ] PWA01b-D／SEC02 實機信任 HTTPS 與主畫面安裝仍待完成；本輪不安裝系統 CA、不變更使用中的 ZeroTier HTTP。OFF01 選擇性離線閱讀仍待實作，不因主畫面或就緒指示而宣稱筆記可離線讀寫。
+
+驗收：Node 24，3 files／12 tests 通過；Chromium／WebKit 真實 worker 的就緒讀取、手動更新且頁面未重載、390px／44px 版面、拒絕讀取 registration，以及 iOS standalone 屬性模擬通過；非 localhost HTTP 顯示限制並停用更新。既有 PWA Chromium／Firefox／WebKit 的斷線重開、私人內容未入 Cache Storage、草稿保留、雙分頁等待換版，以及隔離 TLS／臨時 CA 驗證通過，未改 OS 信任。notes build、修改 TS 檔 Biome、Astro check（0 errors／0 warnings）通過，已檢視手機設定頁截圖。紀錄：`/tmp/blog-pwa02-{browser-final,regression,unit-final,build-final,types-final}.log`。
+
+依據：`src/components/cms/ServerSettings.tsx:146`、`src/components/cms/NotesPwaSettings.tsx:21`、`src/components/cms/pwa-readiness.ts:11`。版本判斷：新增裝置設定能力，正式基準後適合 minor；目前仍待首個 `v0.1.0` 與 REL01–REL03，已更新 Unreleased，不建立 tag、不 push 或部署。
+
 ## 無標題儲存與 ZeroTier 啟動修正（2026-11-15）
 
 - [x] UNT01 標題可暫時清空或缺省：本機存檔不要求非空標題，非字串標題仍拒絕；工作區以穩定 UID 作無標題檔名，新建／批次／重試共用同一 ID。重新命名沿用既有安全搬移與舊路徑索引，保留正文、未知 MDX／metadata、父子關係與唯一文件身分。既有 flat/public 路徑不全面搬移，新建 flat 無標題文件也採 UID；前端允許新建無標題內容自動儲存。驗收含清空、只留空白、重新輸入標題、重開、雙連線同步、建立與原 requestId 重試。
