@@ -116,10 +116,18 @@ try {
     const leaf = page
       .locator('[data-yoopta-block-id] [data-slate-string]')
       .first();
-    await leaf.click();
-    await page.keyboard.press(
-      process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
-    );
+    // Click at the end of the text: a caret moved by a key right after a click
+    // reaches the editor late, and typing would land at the clicked offset.
+    const box = await leaf.boundingBox();
+    await leaf.click({ position: { x: box.width - 1, y: box.height / 2 } });
+    await page.waitForFunction(() => {
+      const selection = window.getSelection();
+      return (
+        selection?.isCollapsed &&
+        selection.focusNode?.nodeType === Node.TEXT_NODE &&
+        selection.focusOffset === selection.focusNode.textContent.length
+      );
+    });
     await page.keyboard.type(' Edited.');
     const edited = await until(
       (text) => text.includes('Original body. Edited.'),
