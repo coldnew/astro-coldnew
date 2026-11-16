@@ -123,6 +123,14 @@ try {
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });
+    // Playwright's Firefox driver fails (lost page, aborted unroute) once the
+    // notes service worker intercepts requests. Nothing here covers the worker
+    // (verify-notes-pwa/offline-* do). The dom.serviceWorkers.enabled pref is
+    // not usable: it also stops page.route from intercepting.
+    if (engine.name() === 'firefox')
+      await page.addInitScript(() => {
+        delete Navigator.prototype.serviceWorker;
+      });
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -388,6 +396,18 @@ try {
       'the current review must contain the latest source edit before reload'
     );
     await page.reload();
+    // Since 6408b215 a draft carrying an unconfirmed recovery copy is offered
+    // for review instead of being restored automatically.
+    const copyOffer = page.locator('.cms-draft-offer');
+    await copyOffer.getByText('伺服器版本在草稿之後已變更').waitFor();
+    assert.equal(
+      await page.getByRole('button', { name: '比較版本', exact: true }).count(),
+      0,
+      'a recovery-copy draft is not applied before it is chosen'
+    );
+    await copyOffer
+      .getByRole('button', { name: '還原草稿', exact: true })
+      .click();
     await page.getByRole('button', { name: '比較版本', exact: true }).waitFor();
     await page.getByRole('button', { name: '比較版本', exact: true }).click();
     assert(
@@ -444,6 +464,11 @@ try {
     await page
       .getByRole('button', { name: remote.frontmatter.title, exact: true })
       .click();
+    // The confirmed copy stays on the draft, so returning offers it again.
+    await page
+      .locator('.cms-draft-offer')
+      .getByRole('button', { name: '還原草稿', exact: true })
+      .click();
     await page.getByRole('button', { name: '比較版本', exact: true }).click();
     await review
       .getByRole('region', { name: '本地內容正文', exact: true })
@@ -457,9 +482,13 @@ try {
       name: '採用磁碟版本',
       exact: true,
     });
-    const originalRequestId = (await draftRecords()).find(
+    // Since aba6ec51 a conflict is found by synchronizing revisions and a
+    // definite revision rejection is dropped, so no request is left to replay.
+    const conflicted = (await draftRecords()).find(
       (draft) => draft.page === original.id && !draft.retained
-    ).pendingSave.requestId;
+    );
+    assert(conflicted.markdown.includes('Newer words after copy sent.'));
+    assert.equal(conflicted.pendingSave, undefined);
     const beforeAdoptionWrites = writes;
     const retainedBeforeCancel = (await draftRecords()).filter(
       (draft) => draft.page === original.id && draft.retained
@@ -490,10 +519,10 @@ try {
       });
     await page.route('**/api/workspace/page?id=*', rejectRead);
     await adopt.click();
+    // The conflict actions now share the error box, so match its message.
     await page
-      .getByText('無法採用磁碟版本：Fixture disk read unavailable', {
-        exact: true,
-      })
+      .locator('.cms-error')
+      .filter({ hasText: '無法採用磁碟版本：Fixture disk read unavailable' })
       .waitFor();
     await page.unroute('**/api/workspace/page?id=*', rejectRead);
     assert(
@@ -577,7 +606,7 @@ try {
     );
     assert(retained);
     assert(retained.session.startsWith('retained:'));
-    assert.equal(retained.pendingSave.requestId, originalRequestId);
+    assert.equal(retained.pendingSave, undefined);
     assert.equal(retained.recoveryCopy.confirmed.id, recovered.id);
 
     await page.reload();
@@ -660,6 +689,13 @@ try {
       acceptedEdit.revision
     );
     await page.reload();
+    // A draft holding a merge proposal is likewise offered, not auto-applied.
+    await page.locator('.cms-draft-offer').waitFor();
+    assert.equal(await merger.count(), 0);
+    await page
+      .locator('.cms-draft-offer')
+      .getByRole('button', { name: '還原草稿', exact: true })
+      .click();
     await merger.waitFor();
     assert((await mergeSource.textContent()).includes('Combined final.'));
     await merger.getByText('進階：合併屬性（JSON）', { exact: true }).click();
@@ -832,7 +868,7 @@ try {
       .waitFor();
     assert.equal(await merger.count(), 0);
     assert.equal(mergeRequests.length, 1);
-    assert.notEqual(mergeRequests[0].requestId, originalRequestId);
+    assert.match(mergeRequests[0].requestId, /^[0-9a-f-]{36}$/);
     assert.equal(mergeRequests[0].revision, updatedRemote.revision);
     const committedMerge = (await api(`page?id=${original.id}`)).post;
     assert.equal(committedMerge.markdown, combinedBody);
@@ -899,7 +935,7 @@ try {
         draft.mergeDraft?.markdown === combinedBody
     );
     assert(mergeBackup);
-    assert.equal(mergeBackup.pendingSave.requestId, originalRequestId);
+    assert.equal(mergeBackup.pendingSave, undefined);
     assert(mergeBackup.markdown.includes('Edit during adoption.'));
     await page.unroute('**/api/workspace/save', mergeSave);
     assert.deepEqual(errors, []);
