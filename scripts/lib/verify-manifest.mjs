@@ -1,0 +1,120 @@
+/**
+ * Declarative list of the `verify:notes` acceptance steps, in run order.
+ *
+ * Until MNT07 switches the npm script over to `scripts/verify-all.mjs`, the
+ * `verify:notes` chain in package.json stays the executed source. The parity
+ * test in `verify-manifest.test.ts` fails when the two drift apart, so add,
+ * remove or reorder a step in both places.
+ *
+ * A step is one of:
+ * - `{ npmScript, group, prerequisite? }`: runs `npm run <npmScript>`.
+ * - `{ script, group, env? }`: runs `node <script>` with `env` overrides.
+ *
+ * `prerequisite` steps stay selected when `--group` or `--only` narrows the
+ * run, because the browser checks read the built `dist-notes` bundle.
+ */
+
+/** @typedef {{ npmScript: string, group: string, prerequisite?: boolean }} NpmStep */
+/** @typedef {{ script: string, group: string, env?: Record<string, string> }} NodeStep */
+/** @typedef {NpmStep | NodeStep} VerifyStep */
+
+const firefox = (variable) => ({ [variable]: 'firefox' });
+
+/** @returns {NodeStep} */
+function check(group, name, env) {
+  const script = `scripts/${name}.mjs`;
+  return env ? { script, group, env } : { script, group };
+}
+
+/** @type {readonly VerifyStep[]} */
+export const verifyNotesSteps = Object.freeze([
+  // `npm run verify:cms` expands to these two steps.
+  { npmScript: 'notes:build', group: 'build', prerequisite: true },
+  check('writing', 'verify-cms-knowledge'),
+
+  check('media', 'verify-notes-images'),
+  check('media', 'verify-notes-image-input'),
+  check('media', 'verify-notes-image-layout'),
+  check('publication', 'verify-notes-publication'),
+  check('publication', 'verify-notes-publication-recovery'),
+  check('publication', 'verify-notes-authorship'),
+  check('ai', 'verify-notes-ai'),
+  check('ai', 'verify-notes-ai-status'),
+  check('writing', 'verify-notes-lists'),
+  check('writing', 'verify-notes-context'),
+  check('media', 'verify-notes-twitter'),
+  check('media', 'verify-notes-github'),
+  check('media', 'verify-notes-x-layout'),
+  check('writing', 'verify-notes-source'),
+  check('writing', 'verify-notes-source', firefox('SOURCE_BROWSER')),
+  check('writing', 'verify-notes-deletion'),
+  check('writing', 'verify-notes-deletion', firefox('DELETION_BROWSER')),
+  check('media', 'verify-notes-video'),
+  check('media', 'verify-notes-video', firefox('VIDEO_BROWSER')),
+  check('media', 'verify-notes-x-grid'),
+  check('finance', 'verify-notes-finance'),
+  check('storage', 'verify-workspace-paths'),
+  check('storage', 'verify-workspace-backup'),
+  check('storage', 'verify-notes-history'),
+  check('navigation', 'verify-notes-quick-search'),
+  check('navigation', 'verify-notes-page-links'),
+  check('storage', 'verify-notes-link-rename-recovery'),
+  check('storage', 'verify-notes-drafts'),
+  check('storage', 'verify-notes-local-drafts'),
+  check('storage', 'verify-notes-tab-ownership'),
+  check('storage', 'verify-notes-save-state'),
+  check('navigation', 'verify-notes-catalog'),
+  check('git', 'verify-notes-git'),
+  check('git', 'verify-notes-git-fetch'),
+  check('git', 'verify-notes-git-push'),
+  check('git', 'verify-notes-git-commit'),
+  check('git', 'verify-notes-git-restore'),
+  check('storage', 'verify-notes-trash-restore'),
+  check('storage', 'verify-notes-conflicts'),
+  check('writing', 'verify-notes-format'),
+  check('writing', 'verify-notes-blocks'),
+  check('writing', 'verify-notes-decor'),
+  check('writing', 'verify-notes-paste'),
+  check('navigation', 'verify-notes-tree'),
+  check('storage', 'verify-notes-versions'),
+  check('publication', 'verify-notes-frontmatter'),
+  check('media', 'verify-notes-x-media'),
+  check('navigation', 'verify-notes-library'),
+  check('ai', 'verify-notes-chat'),
+  check('storage', 'verify-notes-live'),
+  check('navigation', 'verify-notes-toc'),
+  check('appearance', 'verify-notes-theme'),
+  check('appearance', 'verify-notes-colors'),
+  check('writing', 'verify-notes-mentions'),
+  check('writing', 'verify-notes-emoji'),
+  check('navigation', 'verify-notes-find'),
+  check('writing', 'verify-notes-dnd'),
+  check('appearance', 'verify-notes-page-settings'),
+  check('writing', 'verify-notes-footnotes'),
+  check('workflow', 'verify-notes-templates'),
+  check('workflow', 'verify-notes-daily'),
+  check('workflow', 'verify-notes-inbox'),
+  check('workflow', 'verify-notes-tasks'),
+  check('navigation', 'verify-notes-unlinked'),
+  check('navigation', 'verify-notes-peek'),
+  check('navigation', 'verify-notes-commands'),
+  check('database', 'verify-notes-database'),
+  check('database', 'verify-notes-db-deletion'),
+  check('database', 'verify-notes-db-views'),
+  check('database', 'verify-notes-db-layouts'),
+  check('database', 'verify-notes-db-relations'),
+  check('database', 'verify-notes-db-formulas'),
+  check('database', 'verify-notes-db-linked'),
+  check('database', 'verify-notes-db-csv'),
+  check('writing', 'verify-notes-annotations'),
+  check('writing', 'verify-notes-annotations', firefox('TEST_BROWSER')),
+  check('ai', 'verify-notes-summary'),
+  check('ai', 'verify-notes-summary', firefox('TEST_BROWSER')),
+  check('database', 'verify-notes-leetcode'),
+  check('database', 'verify-notes-leetcode', firefox('TEST_BROWSER')),
+]);
+
+/** Group names in first-appearance order. */
+export function verifyGroups(steps = verifyNotesSteps) {
+  return [...new Set(steps.map((step) => step.group))];
+}

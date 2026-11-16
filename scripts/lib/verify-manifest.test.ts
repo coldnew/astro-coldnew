@@ -1,0 +1,250 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  formatList,
+  main,
+  parseArgs,
+  runSteps,
+  selectSteps,
+  stepCommand,
+  stepLabel,
+} from '../verify-all.mjs';
+import { verifyGroups, verifyNotesSteps } from './verify-manifest.mjs';
+
+type Command = { command: string; args: string[]; env: Record<string, string> };
+
+const root = resolve(import.meta.dirname, '../..');
+const npmScripts: Record<string, string> = JSON.parse(
+  readFileSync(resolve(root, 'package.json'), 'utf8')
+).scripts;
+
+/** Splits an `&&` chain, expanding `npm run x` when x is itself a chain. */
+function chainSegments(name: string): string[] {
+  return npmScripts[name].split('&&').flatMap((segment) => {
+    const nested = /^npm run (\S+)$/.exec(segment.trim())?.[1];
+    return nested && npmScripts[nested]?.includes('&&')
+      ? chainSegments(nested)
+      : [segment.trim()];
+  });
+}
+
+function parseSegment(segment: string): Command {
+  const words = segment.split(/\s+/);
+  const env: Record<string, string> = {};
+  while (/^[A-Z_][A-Z0-9_]*=/.test(words[0] ?? '')) {
+    const [key, value] = (words.shift() as string).split('=');
+    env[key] = value;
+  }
+  const [command, ...args] = words;
+  return { command, args, env };
+}
+
+const fixture = [
+  { npmScript: 'notes:build', group: 'build', prerequisite: true },
+  { script: 'scripts/a.mjs', group: 'writing' },
+  { script: 'scripts/a.mjs', group: 'writing', env: { B: 'firefox' } },
+  { script: 'scripts/c.mjs', group: 'git' },
+];
+
+function recorder(codes: number[] = []) {
+  const calls: Command[] = [];
+  const output: string[] = [];
+  return {
+    calls,
+    output,
+    log: (line: string) => output.push(line),
+    error: (line: string) => output.push(line),
+    now: () => 0,
+    run: async (
+      command: string,
+      args: string[],
+      env: Record<string, string>
+    ) => {
+      calls.push({ command, args, env });
+      return codes[calls.length - 1] ?? 0;
+    },
+  };
+}
+
+describe('verify:notes parity', () => {
+  const chain = chainSegments('verify:notes');
+
+  it('matches the package.json chain command for command, in order', () => {
+    expect(verifyNotesSteps.map(stepLabel)).toEqual(chain);
+    expect(verifyNotesSteps.map(stepCommand)).toEqual(chain.map(parseSegment));
+  });
+
+  it('opens with the two commands behind npm run verify:cms', () => {
+    expect(
+      npmScripts['verify:notes'].startsWith('npm run verify:cms && ')
+    ).toBe(true);
+    expect(verifyNotesSteps.slice(0, 2).map(stepLabel)).toEqual(
+      chainSegments('verify:cms')
+    );
+  });
+
+  it('points only at scripts and npm scripts that exist', () => {
+    for (const step of verifyNotesSteps) {
+      if ('script' in step)
+        expect(existsSync(resolve(root, step.script)), step.script).toBe(true);
+      else expect(npmScripts[step.npmScript], step.npmScript).toBeTruthy();
+    }
+  });
+
+  it('gives every step a group and never repeats an identical command', () => {
+    expect(verifyNotesSteps.every((step) => step.group.length > 0)).toBe(true);
+    const labels = verifyNotesSteps.map(stepLabel);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+});
+
+describe('parseArgs', () => {
+  it('defaults to the whole manifest', () => {
+    expect(parseArgs([])).toEqual({
+      groups: [],
+      only: [],
+      list: false,
+      skipBuild: false,
+      help: false,
+    });
+  });
+
+  it('reads repeatable filters in both spellings', () => {
+    const options = parseArgs([
+      '--group',
+      'git',
+      '--group=ai',
+      '--only',
+      'firefox',
+      '--list',
+      '--skip-build',
+    ]);
+    expect(options).toMatchObject({
+      groups: ['git', 'ai'],
+      only: ['firefox'],
+      list: true,
+      skipBuild: true,
+    });
+  });
+
+  it('rejects unknown flags and missing values', () => {
+    expect(() => parseArgs(['--nope'])).toThrow(/Unknown argument/);
+    expect(() => parseArgs(['--group'])).toThrow(/needs a value/);
+    expect(() => parseArgs(['--only', '--list'])).toThrow(/needs a value/);
+    expect(() => parseArgs(['--list=yes'])).toThrow(/does not take a value/);
+  });
+});
+
+describe('selectSteps', () => {
+  it('returns everything in order without filters', () => {
+    expect(selectSteps(fixture)).toEqual(fixture);
+  });
+
+  it('filters by group and keeps the prerequisite build first', () => {
+    expect(selectSteps(fixture, { groups: ['git'] }).map(stepLabel)).toEqual([
+      'npm run notes:build',
+      'node scripts/c.mjs',
+    ]);
+    expect(
+      selectSteps(fixture, { groups: ['git'], skipBuild: true }).map(stepLabel)
+    ).toEqual(['node scripts/c.mjs']);
+  });
+
+  it('matches --only against the command line including env', () => {
+    expect(
+      selectSteps(fixture, { only: ['firefox'], skipBuild: true })
+    ).toEqual([fixture[2]]);
+    expect(
+      selectSteps(fixture, { only: ['a.mjs'], groups: ['git', 'writing'] })
+    ).toEqual(fixture.slice(0, 3));
+  });
+
+  it('refuses unknown groups and empty selections', () => {
+    expect(() => selectSteps(fixture, { groups: ['nope'] })).toThrow(
+      /Unknown group: nope\. Available: build, writing, git\./
+    );
+    expect(() => selectSteps(fixture, { only: ['zzz'] })).toThrow(/No verif/);
+  });
+
+  it('selects each real group', () => {
+    for (const group of verifyGroups()) {
+      const selected = selectSteps(verifyNotesSteps, {
+        groups: [group],
+        skipBuild: true,
+      });
+      expect(selected.length).toBeGreaterThan(0);
+      expect(selected.every((step) => step.group === group)).toBe(true);
+    }
+  });
+});
+
+describe('runSteps', () => {
+  it('runs every step in order with its env overrides', async () => {
+    const fake = recorder();
+    const { results, exitCode } = await runSteps(fixture, fake);
+    expect(exitCode).toBe(0);
+    expect(results.map((result) => result.ok)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect(fake.calls).toEqual([
+      { command: 'npm', args: ['run', 'notes:build'], env: {} },
+      { command: 'node', args: ['scripts/a.mjs'], env: {} },
+      { command: 'node', args: ['scripts/a.mjs'], env: { B: 'firefox' } },
+      { command: 'node', args: ['scripts/c.mjs'], env: {} },
+    ]);
+  });
+
+  it('stops at the first failure and reports its exit code', async () => {
+    const fake = recorder([0, 3]);
+    const { results, exitCode } = await runSteps(fixture, fake);
+    expect(exitCode).toBe(3);
+    expect(fake.calls).toHaveLength(2);
+    expect(results.map((result) => result.ok)).toEqual([true, false]);
+  });
+});
+
+describe('main', () => {
+  it('lists the selection without running anything', async () => {
+    const fake = recorder();
+    const code = await main(['--list', '--group', 'writing'], {
+      ...fake,
+      steps: fixture,
+    });
+    expect(code).toBe(0);
+    expect(fake.calls).toEqual([]);
+    expect(fake.output).toEqual([formatList(fixture.slice(0, 3))]);
+    expect(fake.output[0]).toContain('writing  B=firefox node scripts/a.mjs');
+  });
+
+  it('prints a per-step summary and a non-zero exit on failure', async () => {
+    const fake = recorder([0, 0, 1]);
+    const code = await main([], { ...fake, steps: fixture });
+    expect(code).toBe(1);
+    expect(fake.calls).toHaveLength(3);
+    const summary = fake.output.at(-1) ?? '';
+    expect(summary).toContain('PASS     0.0s  node scripts/a.mjs');
+    expect(summary).toContain('FAIL     0.0s  B=firefox node scripts/a.mjs');
+    expect(summary).toContain('Failed at step 3 of 4 (exit 1); 1 not run.');
+  });
+
+  it('reports success for a clean run', async () => {
+    const fake = recorder();
+    expect(await main(['--only', 'c.mjs'], { ...fake, steps: fixture })).toBe(
+      0
+    );
+    expect(fake.output.at(-1)).toContain('All 2 steps passed.');
+  });
+
+  it('exits 2 with usage on bad arguments, running nothing', async () => {
+    const fake = recorder();
+    expect(await main(['--group', 'nope'], { ...fake, steps: fixture })).toBe(
+      2
+    );
+    expect(fake.calls).toEqual([]);
+    expect(fake.output[0]).toContain('Unknown group: nope');
+  });
+});
