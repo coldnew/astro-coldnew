@@ -2310,8 +2310,24 @@ REL01 服務驗證：僅新增工具／文件與 npm 命令，未修改 notes ru
 
 驗證修正紀錄：初輪 plugin 測試誤比兩次建置時間，改為核對來源識別、保留各次 builtAt；暫存 clean build 初次共用 symlink node_modules 遇到 Astro 虛擬模組路徑錯誤，改用獨立 npm ci 後通過，沒有放寬來源／tag 斷言。紀錄：`/tmp/blog-rel02-{unit-final,full-unit,types-final,biome-final,blog-build,notes-build-last,static,pwa,bootstrap,clean-smoke,clean-artifacts}.log`。
 
-- [ ] REL03-Q 切版前清除既有全庫 lint／format 阻塞，對選定乾淨候選重新跑完整 CI。此次本機 lint 為 14 errors／21 warnings／15 infos，format 為 10 errors／1 warning，包含先前未提交模板／資料庫檔及既有手機／PWA 測試與組件排版；保留原修改，不以 ignore 或放寬 CI 讓檢查假通過。需先決定未提交資料庫工作的納入範圍，並重新取得遠端狀態，才進入 REL03。
+- [ ] REL03-Q 正式切版前確認來源範圍，對選定候選重新跑完整 CI。lint／format 錯誤已由文末 REL03-Q-I 清除；REL02 初輪本機 lint 為 14 errors／21 warnings／15 infos，format 為 10 errors／1 warning，包含先前未提交模板／資料庫檔及既有手機／PWA 測試與組件排版；保留原修改，不以 ignore 或放寬 CI 讓檢查假通過。需先決定未提交資料庫工作的納入範圍，並重新取得遠端狀態，才進入 REL03。
 
 Tag 評估：發版基礎設施，本項不另建產品 tag；仍以 v0.1.0 為首版，已記入 Unreleased。REL03 須在 lint／format 與乾淨候選驗證就緒後才正式切版，本次不 tag、push、建立 GitHub Release 或部署。
 
 REL02 服務驗證：Node 24 重建 notes 後，以 `--host 0.0.0.0 --port 4321` 重啟，保留原 HTTP 工作區及 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22`。loopback、ZeroTier `10.147.20.143`、LAN `192.168.100.65` 的 `/app`、`/api/workspace/pages`、`/notes-offline.html`、`/build-info.json` 均回 200，最後一項為 no-cache 且正確顯示 development／dirty，沒有將含未提交修改的本機 bundle 誤標正式版。
+
+
+## REL03-Q-I 清除 CI 錯誤與乾淨 clone 驗證（2026-11-16）
+
+- [x] 清除 14 個既有 lint errors 與 10 個 format errors：排版、import 排序及 Threads focus effect 的 url dependency。沒有變更 lint 規則／ignore、沒有修改 legacy Org；現存 warnings／infos 不冒充已消除。先前未提交資料庫功能與樣式保留；僅對其未追蹤驗證腳本做排版，未納入提交。
+- [x] 財務 Git 測試改用已提交的 workspace ignore fixture，移除對私人 `workspace/.gitignore` 的依賴。乾淨 clone 初輪的 ENOENT 是實際失敗，修正後重跑完整 198 files／1130 tests 通過；最後新增的 corpus／workflow／財務檢查另跑 3 files／25 tests 通過。
+- [x] CI 在 runner.temp 從已提交內容初始化隔離工作區與公開快照；notes:import 明確載入 tsx，以支援現有 TypeScript import。建置與驗收共用相同路徑，不讀取開發者私人工作區。乾淨來源匯入 38 notes／34 public snapshots，兩份 build 通過；這不是私人語料或完整舊站的公開部署。
+- [x] 靜態驗收明確區分完整舊站與 committed-fixtures。fixture 必須具有文章短碼／文章別名／分類／tag 四類實際轉址與 taxonomy，逐一檢查導航 query／hash，明列未包含的歷史文章數；未知模式或缺 coverage 直接失敗。新匯入草稿可從未公開，仍逐一檢查 manifest、MDX、route、HTML／XML／JSON 與 Pagefind 無外洩；完整模式仍要求歷史撤稿收據。
+
+驗證：Node 24，隔離 clone 的 npm ci、lint、format、Astro check（0 errors／0 warnings）、上述完整單元測試與 Blog／notes build 通過。工作區 lint／format 也通過（lint 尚有 20 warnings／15 infos，format 有既有 broken symlink warning），沒有放寬 CI。Chromium／Firefox 書籤建立、重新讀取、私人預覽與公開快照回歸通過。完整舊站模式另驗 303 redirects／114 legacy metadata，以及四份草稿無公開洩漏。CI fixture 只包含 7 篇舊站 metadata，另 107 篇未包含，明確輸出範圍而非宣稱完整舊站已驗。
+
+紀錄：`/tmp/blog-rel03q-{lint-final,format-final,finance-fixture,bookmark,full-legacy,full-drafts,corpus-tests-final}.log`，乾淨來源紀錄為 `/tmp/blog-rel03q-clean-{tests,types,blog-fixture-final,notes-fixture-final,static-final,corpus-tests-final,lint-final,format-final}.log`。首輪完整測試失敗另保留為 `clean-tests-first-failure.log`；fixture 初始化曾缺 tsx loader、舊網址測試曾錯用完整語料假設，均修正後重跑，不記為初輪成功。
+
+Tag 評估：CI 維護本身不另建 tag，Threads 相容修復於正式基準後屬 patch；目前首版仍為 v0.1.0，已記入 Unreleased。REL03 仍須確認未提交資料庫工作的版本範圍、重新取得遠端狀態並對實際切版 commit 完整驗證；本次沒有 tag、push、GitHub Release 或部署。
+
+REL03-Q-I 服務驗證：Node 24 重建 notes 後以 `--host 0.0.0.0 --port 4321` 重啟，保留 HTTP 與 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22`。loopback、ZeroTier `10.147.20.143`、LAN `192.168.100.65` 的 `/app`、`/api/workspace/pages`、`/notes-offline.html`、`/build-info.json` 均回 200；既有私人工作區持續可用。
