@@ -48,3 +48,19 @@ export class ImeComposition {
     );
   }
 }
+
+/** What a composition closed, kept until that composition has settled. */
+export class ImeHeld<T> {
+  private value: T | null = null;
+
+  /** A composition that starts before the last one settled keeps its value. */
+  keep(value: T | null) {
+    this.value = value ?? this.value;
+  }
+
+  take() {
+    const value = this.value;
+    this.value = null;
+    return value;
+  }
+}

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ImeComposition } from './ime-composition';
+import { ImeComposition, ImeHeld } from './ime-composition';
 
 test('composition state protects all keys even when Safari omits the flag', () => {
   const ime = new ImeComposition();
@@ -51,4 +51,14 @@ test('a new composition or a page change invalidates old commit callbacks', () =
   ime.cancel();
   expect(ime.finish(current)).toBe(false);
   expect(ime.blocks({ key: 'Enter' })).toBe(false);
+});
+
+test('a picker closed by composition is handed back once, after it settles', () => {
+  const held = new ImeHeld<{ query: string }>();
+  expect(held.take()).toBeNull();
+  held.keep({ query: '' });
+  // A second composition starts with the picker already closed.
+  held.keep(null);
+  expect(held.take()).toEqual({ query: '' });
+  expect(held.take()).toBeNull();
 });

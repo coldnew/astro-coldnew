@@ -111,7 +111,7 @@ import { ImageBlock } from './ImageBlock';
 import { ImageCarousel } from './ImageCarousel';
 import { ImageGallery } from './ImageGallery';
 import { imageProps } from './image-model';
-import { ImeComposition } from './ime-composition';
+import { ImeComposition, ImeHeld } from './ime-composition';
 import { planIncrementalMdx } from './incremental-mdx';
 import { KeyboardViewport } from './KeyboardViewport';
 import {
@@ -2495,9 +2495,12 @@ export function CmsApp() {
     () => {}
   );
   const ime = useRef(new ImeComposition());
+  // The link picker a composition closed; it continues with the committed text.
+  const imeLinkMenu = useRef(new ImeHeld<NonNullable<typeof pageLinkMenu>>());
   // biome-ignore lint/correctness/useExhaustiveDependencies: changing page or mode invalidates unfinished composition callbacks.
   useEffect(() => {
     ime.current.cancel();
+    imeLinkMenu.current.take();
     return () => ime.current.cancel();
   }, [selectedPath, mode]);
   findShortcutRef.current = (event) => {
@@ -10354,6 +10357,7 @@ export function CmsApp() {
                     return;
                   ime.current.start();
                   closeYooptaSlash();
+                  imeLinkMenu.current.keep(pageLinkMenuRef.current);
                   setLinkMenu(null);
                 }}
                 onCompositionEnd={(event) => {
@@ -10367,8 +10371,12 @@ export function CmsApp() {
                   const version = ime.current.end();
                   // Let Slate commit the final text before reading any triggers.
                   requestAnimationFrame(() => {
-                    if (!ime.current.finish(version) || !target.isConnected)
-                      return;
+                    if (!ime.current.finish(version)) return;
+                    const held = imeLinkMenu.current.take();
+                    if (!target.isConnected) return;
+                    // Chinese typed into an open picker filters it; without
+                    // this it would only reopen right after a typed bracket.
+                    if (held) pageLinkMenuRef.current = held;
                     syncPageLinkMenuRef.current(true);
                     const before = textBeforeCaret();
                     const slash = before.lastIndexOf('/');
@@ -10385,8 +10393,10 @@ export function CmsApp() {
                     !event.currentTarget.contains(
                       event.relatedTarget as Node | null
                     )
-                  )
+                  ) {
                     ime.current.cancel();
+                    imeLinkMenu.current.take();
+                  }
                 }}
                 onMouseDownCapture={(event) => {
                   // Upstream rectangle selection also starts on right-click.
