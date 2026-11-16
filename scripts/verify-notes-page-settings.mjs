@@ -149,18 +149,18 @@ try {
     await page.getByRole('button', { name: '解除鎖定' }).click();
     await until((md) => !md.includes('locked:'), 'unlocked');
     await delay(500);
-    await text.click();
-    await text.evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      range.collapse(false);
-      const selection = getSelection();
-      selection.removeAllRanges();
-      selection.addRange(range);
-      document.dispatchEvent(new Event('selectionchange'));
+    // Playwright can send the first key before the browser has dispatched the
+    // click's selectionchange; the editor then still holds the caret from the
+    // click made while locked. Wait for that event, not for a fixed time.
+    await page.evaluate(() => {
+      window.caretMoved = new Promise((resolve) =>
+        document.addEventListener('selectionchange', resolve, { once: true })
+      );
     });
-    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    await page.keyboard.insertText('typed');
+    const box = await text.boundingBox();
+    await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);
+    await page.evaluate(() => window.caretMoved);
+    await page.keyboard.type('typed');
     // Editable again: the typed text is saved (caret lands near the end).
     await until((md) => md.includes('typed'), 'typing');
 
