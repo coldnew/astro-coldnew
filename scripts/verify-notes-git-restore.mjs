@@ -173,6 +173,14 @@ try {
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });
+    // Playwright's Firefox driver loses the page once the notes service
+    // worker serves a later /app navigation. Nothing here covers the worker
+    // (verify-notes-pwa/offline-* do). The dom.serviceWorkers.enabled pref is
+    // not usable: it also stops page.route from intercepting.
+    if (name === 'firefox')
+      await page.addInitScript(() => {
+        delete Navigator.prototype.serviceWorker;
+      });
     page.setDefaultTimeout(20000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
