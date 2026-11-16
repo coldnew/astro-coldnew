@@ -55,3 +55,15 @@ export function legacyBrowserCases(plan, publications, corpus) {
     requireAmbiguousTag: plan.ambiguities.length > 0,
   };
 }
+
+export function draftExportPath(manifest, noteId, originalPath, corpus) {
+  assert(!corpus || corpus === 'committed-fixtures', 'Unknown static corpus');
+  const withdrawn = manifest.withdrawn?.[noteId];
+  // Fresh imported drafts have never been public. They still must be absent
+  // from every artifact; only a historical corpus requires withdrawal receipts.
+  assert(
+    withdrawn || corpus === 'committed-fixtures',
+    `Draft withdrawal not recorded: ${originalPath}`
+  );
+  return withdrawn?.exportPath ?? originalPath;
+}

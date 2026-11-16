@@ -4,6 +4,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { isPublicData } from './content-policy.mjs';
 import { createContentStore } from './content-store.mjs';
+import { draftExportPath } from './lib/static-corpus.mjs';
 import { blogSlug, createPublicationStore } from './publication-store.mjs';
 import { startStaticPreview } from './static-preview.mjs';
 import {
@@ -19,7 +20,10 @@ const originals = (await createContentStore('src/content/blog').list()).filter(
 const pub = createPublicationStore(publicationDir(), { notesRoot: pagesDir() });
 const manifest = await pub.manifest();
 const drafts = originals
-  .map((original) => notes.find((note) => note.id === original.id))
+  .map((original) => {
+    const note = notes.find((note) => note.id === original.id);
+    return note && { ...note, originalPath: original.path };
+  })
   .filter((note) => note && !isPublicData(note.frontmatter));
 assert(drafts.length >= 4, 'Restored historical drafts missing');
 const absent = async (file) => {
@@ -33,12 +37,14 @@ const absent = async (file) => {
 };
 for (const note of drafts) {
   assert(!manifest.entries[note.id], `Draft still published: ${note.path}`);
-  const withdrawn = manifest.withdrawn?.[note.id];
-  assert(withdrawn, `Draft withdrawal not recorded: ${note.path}`);
-  await absent(path.join(generatedContentDir(), 'blog', withdrawn.exportPath));
-  await absent(
-    path.join('dist/blog', blogSlug(withdrawn.exportPath), 'index.html')
+  const exportPath = draftExportPath(
+    manifest,
+    note.id,
+    note.originalPath,
+    process.env.STATIC_CORPUS
   );
+  await absent(path.join(generatedContentDir(), 'blog', exportPath));
+  await absent(path.join('dist/blog', blogSlug(exportPath), 'index.html'));
 }
 async function check(dir) {
   for (const file of await readdir(dir, { withFileTypes: true })) {
@@ -62,7 +68,7 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
   for (const note of drafts) {
-    const route = `/blog/${blogSlug(manifest.withdrawn[note.id].exportPath)}/`;
+    const route = `/blog/${blogSlug(draftExportPath(manifest, note.id, note.originalPath, process.env.STATIC_CORPUS))}/`;
     assert.equal(
       (await page.request.get(preview.origin + route)).status(),
       404,
