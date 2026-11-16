@@ -19,6 +19,8 @@ import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
 import { generatePageSummary } from './ai-summary.mjs';
 import { suggestPageTags } from './ai-tags.mjs';
+import { createIndexRoutes } from './api/index-routes.mjs';
+import { dispatchRoutes } from './api/route-table.mjs';
 import {
   ATTACHMENT_EXTENSIONS,
   attachmentKind,
@@ -77,7 +79,6 @@ import {
 } from './publication-store.mjs';
 import { createReliableNoteSave } from './reliable-note-save.mjs';
 import { createRepoCache, createRepoTools } from './repo-access.mjs';
-import { toggleTaskLine } from './task-toggle.mjs';
 import { createTrashOperations } from './trash-operations.mjs';
 import { createTrashRecovery } from './trash-recovery.mjs';
 import { createTrashReview } from './trash-review.mjs';
@@ -881,6 +882,16 @@ export function createWorkspaceApi({
       };
     });
   }
+
+  // Route tables, dispatched from `handle` where their `if` blocks used to be.
+  const indexRoutes = createIndexRoutes({
+    workspaces,
+    pageIndex,
+    store,
+    savePost,
+    getRequestBody,
+    sendJson,
+  });
 
   const handle = async (req, res, next) => {
     if (!req.url) {
@@ -1952,43 +1963,7 @@ export function createWorkspaceApi({
         });
         return;
       }
-      if (url.pathname === '/api/cms/index/tasks' && req.method === 'GET') {
-        const workspaceId = url.searchParams.get('workspace') ?? '';
-        if (workspaceId) await workspaces.require(workspaceId);
-        sendJson(res, 200, {
-          tasks: await pageIndex.tasks({
-            workspaceId,
-            includeDone: url.searchParams.get('done') === '1',
-          }),
-        });
-        return;
-      }
-      if (url.pathname === '/api/cms/index/task' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        const page = await store.read(payload.path);
-        if (payload.revision && payload.revision !== page.revision)
-          throw new ContentError('頁面已變更，請重新整理', 409);
-        sendJson(res, 200, {
-          post: await savePost({
-            path: page.path,
-            revision: page.revision,
-            frontmatter: {},
-            markdown: toggleTaskLine(
-              page.markdown,
-              Number(payload.line),
-              payload.checked === true,
-              String(payload.text ?? '')
-            ),
-          }),
-        });
-        return;
-      }
-      if (url.pathname === '/api/cms/index/page' && req.method === 'GET') {
-        const facts = await pageIndex.page(url.searchParams.get('id') ?? '');
-        if (!facts) throw new ContentError('Document not found', 404);
-        sendJson(res, 200, facts);
-        return;
-      }
+      if (await dispatchRoutes(indexRoutes, { req, res, url })) return;
       if (url.pathname === '/api/cms/chats' && req.method === 'GET') {
         res.setHeader('Cache-Control', 'no-store');
         sendJson(res, 200, { chats: await chats.list() });
