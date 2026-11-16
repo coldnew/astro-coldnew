@@ -305,10 +305,11 @@ it('keeps sources in the workspace own Git repository, excludes secrets/caches, 
     workspace = path.join(repo, 'workspace');
   await fs.promises.mkdir(path.join(workspace, 'pages'), { recursive: true });
   // The code repository ignores the whole workspace; the workspace is its
-  // own repository with its own ignore rules.
+  // own repository with its own ignore rules. Use a committed fixture, not
+  // the developer's ignored private workspace (absent in fresh checkouts).
   await cp(path.resolve('.gitignore'), path.join(repo, '.gitignore'));
   await cp(
-    path.resolve('workspace/.gitignore'),
+    new URL('./fixtures/workspace.gitignore', import.meta.url),
     path.join(workspace, '.gitignore')
   );
   const note =

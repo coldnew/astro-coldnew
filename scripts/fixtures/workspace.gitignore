@@ -1,0 +1,24 @@
+# Test fixture: private workspace sources are versioned, runtime state is not.
+/*
+!/.gitignore
+!/pages/
+!/finance/
+!/workspaces.json
+!/publications/
+!/chats/
+/chats/.deleted/
+/chats/*.tmp
+/finance/*
+!/finance/ledger.json
+!/finance/manifest.json
+!/finance/receipts/
+/pages/.move.json
+/pages/**/.*.tmp
+**/.publication-writer.sqlite
+**/.publication-writer.sqlite-*
+**/.*.tmp
+**/.workspace-writer.sqlite
+**/.workspace-writer.sqlite-*
+**/.workspace-transition.json
+**/..workspace-transition.json.*.tmp
+.DS_Store
