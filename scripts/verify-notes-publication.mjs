@@ -113,6 +113,15 @@ try {
       await panel.locator(':scope > summary').click();
     await page.getByRole('button', { name, exact: true }).click();
   };
+  const openPublicationSettings = async () => {
+    await openSettings();
+    const panel = page.locator('.cms-publication-panel');
+    if ((await panel.getAttribute('open')) === null)
+      await panel.locator(':scope > summary').click();
+    const settings = panel.locator('.cms-publication-settings');
+    if ((await settings.getAttribute('open')) === null)
+      await settings.locator(':scope > summary').click();
+  };
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   const list = async () =>
@@ -264,12 +273,7 @@ try {
   );
   await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
   await openSettings();
-  const panel = page.locator('.cms-publication-panel');
-  if ((await panel.getAttribute('open')) === null)
-    await panel.locator(':scope > summary').click();
-  const settings = panel.locator('.cms-publication-settings');
-  if ((await settings.getAttribute('open')) === null)
-    await settings.locator(':scope > summary').click();
+  await openPublicationSettings();
   await page
     .getByLabel('Blog slug', { exact: true })
     .fill('publication-fixture');
@@ -324,7 +328,7 @@ try {
     if (attempt > 50) throw new Error('Favorite was not saved');
     await delay(100);
   }
-  await panelStatus('已有發布版本');
+  await panelStatus('已發布');
 
   await source.fill(`## Content\n\n${privateB}\n\n![image](picture.svg)\n`);
   await page
@@ -332,7 +336,7 @@ try {
     .fill('Private note title B');
   [note] = await saved((notes) => notes[0].markdown.includes(privateB));
   await writeFile(path.join(notesRoot, 'picture.svg'), imageB);
-  await panelStatus('筆記有未發布變更（正文、附件）');
+  await panelStatus('已發布 · 筆記有未發布修改（正文、附件）');
   const child = await page.request.post(`${origin}/api/workspace/page`, {
     data: {
       path: 'private-child.mdx',
@@ -470,7 +474,7 @@ try {
 
   await source.fill(`## Content\n\n${publicB}\n\n![image](picture.svg)\n`);
   await saved((notes) => notes[0].markdown.includes(publicB));
-  await openSettings();
+  await openPublicationSettings();
   await page.getByLabel('Blog title', { exact: true }).fill('Public title B');
   await publicationAction('發布更新');
   const [second] = await waitPublication(
