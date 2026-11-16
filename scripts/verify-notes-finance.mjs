@@ -90,6 +90,14 @@ try {
       viewport: { width: 1440, height: 1000 },
       acceptDownloads: true,
     });
+    // Playwright's Firefox driver loses frame tracking when the notes service
+    // worker serves a later /app navigation (crash in frames.js or a page that
+    // stops answering), so Firefox runs as a browser without that API. The
+    // worker is covered by verify-notes-pwa/offline-*.
+    if (engine.name() === 'firefox')
+      await page.addInitScript(() => {
+        delete Navigator.prototype.serviceWorker;
+      });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${origin}/app?workspace=${workspace}&path=${file}`);

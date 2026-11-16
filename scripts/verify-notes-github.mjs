@@ -191,6 +191,20 @@ try {
     };
     // The card's own field, used later for 更換 repo.
     const input = page.getByLabel('GitHub repo 網址', { exact: true });
+    const replaceRepo = async (url) => {
+      await page
+        .getByRole('button', { name: '更換 repo', exact: true })
+        .click();
+      // The click also makes the editor focus the block; the form takes focus
+      // back shortly after. Text sent before that would land in the note.
+      await page.waitForFunction(
+        (element) => document.activeElement === element,
+        await input.elementHandle()
+      );
+      await input.fill(url);
+      assert.equal(await input.inputValue(), url);
+      await input.press('Enter');
+    };
     await link.fill('https://github.com/coldnew/missing');
     await asCard();
     await page
@@ -306,9 +320,7 @@ try {
     await atomicJson(control, { hold: false });
     await until((markdown) => markdown.includes('width="full"'));
     await openOptions();
-    await page.getByRole('button', { name: '更換 repo', exact: true }).click();
-    await input.fill('https://github.com/coldnew/other');
-    await input.press('Enter');
+    await replaceRepo('https://github.com/coldnew/other');
     saved = await until(
       (markdown) =>
         markdown.includes('coldnew/other') && markdown.includes('archived')
@@ -337,9 +349,7 @@ try {
     await nextCard.waitFor();
     await page.locator('.cms-save-status[data-state="saved"]').waitFor();
     await openOptions();
-    await page.getByRole('button', { name: '更換 repo', exact: true }).click();
-    await input.fill('https://github.com/coldnew/limited');
-    await input.press('Enter');
+    await replaceRepo('https://github.com/coldnew/limited');
     await page.getByRole('alert').filter({ hasText: '讀取額度' }).waitFor();
     assert(
       await nextCard.isVisible(),
@@ -437,12 +447,10 @@ try {
       (await publications.manifest()).entries[note.id].snapshot,
       entry.snapshot
     );
-    const comparison = (
-      await api('page', {
-        frontmatter: { title: `Shared cards ${name}`, workspaceId: 'blog' },
-        markdown: `${saved.markdown.replace('width="full"', 'width="compact"')}\n\n<XPostCard author="coldnew" handle="@coldnew" timestamp="2026-11-10" sourceUrl="https://x.com/coldnew/status/12345" fetchedAt="2026-11-10T00:00:00Z">\n\nA short external snapshot.\n\n</XPostCard>\n`,
-      })
-    ).post;
+    await api('page', {
+      frontmatter: { title: `Shared cards ${name}`, workspaceId: 'blog' },
+      markdown: `${saved.markdown.replace('width="full"', 'width="compact"')}\n\n<XPostCard author="coldnew" handle="@coldnew" timestamp="2026-11-10" sourceUrl="https://x.com/coldnew/status/12345" fetchedAt="2026-11-10T00:00:00Z">\n\nA short external snapshot.\n\n</XPostCard>\n`,
+    });
     await page.setViewportSize({ width: 1280, height: 900 });
     await page
       .getByRole('navigation', { name: '筆記頁面', exact: true })

@@ -94,9 +94,22 @@ try {
     markdown: source,
   });
   browser = await { chromium, firefox }[browserName].launch();
+  // Playwright's Firefox driver loses frame tracking when the notes service
+  // worker serves a later /app navigation (crash in frames.js or a page that
+  // stops answering), so Firefox runs as a browser without that API. The
+  // worker is covered by verify-notes-pwa/offline-*. The
+  // dom.serviceWorkers.enabled pref is not usable here: it also stops
+  // page.route from intercepting.
+  const withoutServiceWorker = async (target) => {
+    if (browserName === 'firefox')
+      await target.addInitScript(() => {
+        delete Navigator.prototype.serviceWorker;
+      });
+  };
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1000 },
   });
+  await withoutServiceWorker(page);
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', (e) => {
@@ -147,6 +160,7 @@ try {
   // A browser may deny IndexedDB while still allowing the per-tab journal.
   // Reload an unconfirmed edit: the old disk record is not its acknowledgement.
   const recoveryContext = await browser.newContext();
+  await withoutServiceWorker(recoveryContext);
   await recoveryContext.addInitScript(() => {
     const open = IDBFactory.prototype.open;
     IDBFactory.prototype.open = function (name, ...args) {
@@ -451,6 +465,9 @@ try {
   await until((p) => p.frontmatter.annotations.length === 1);
   await page.getByRole('button', { name: '復原刪除批注', exact: true }).click();
   await until((p) => p.frontmatter.annotations.length === 2);
+  // The tab must acknowledge the undo before the fixture rewrites the file;
+  // otherwise the reload below rightly restores it as an unconfirmed draft.
+  await memo.getByText('已儲存', { exact: true }).waitFor();
   assert.deepEqual(
     (await api('page?path=context.mdx')).post.frontmatter.annotations[1],
     retried.frontmatter.annotations[1]
@@ -554,6 +571,7 @@ try {
     hasTouch: true,
     viewport: { width: 390, height: 844 },
   });
+  await withoutServiceWorker(touchContext);
   const touchPage = await touchContext.newPage();
   await touchPage.goto(`${origin}/app?workspace=personal&path=context.mdx`);
   await touchPage.getByRole('button', { name: '批注', exact: true }).tap();
