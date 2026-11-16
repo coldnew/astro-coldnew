@@ -245,6 +245,7 @@ import { QuickCapture } from './QuickCapture';
 import { type QuickCommand, QuickSwitcher } from './QuickSwitcher';
 import { breadcrumb, searchPages } from './quick-search';
 import { captureRefreshView } from './refresh-view';
+import { errorText, fetchJson, fileToBase64 } from './request-utils';
 import {
   SelectionColorPicker,
   type SelectionColorTarget,
@@ -268,7 +269,7 @@ import {
   slashOpensAfter,
 } from './slash-complete';
 import type { SourceEditorHandle } from './source-editor';
-import { HttpError, sourceReadFailure } from './source-read-failure';
+import { sourceReadFailure } from './source-read-failure';
 import { retainSyncHistory } from './sync-editor-history';
 import { traceSync } from './sync-timing';
 import { TasksView } from './TasksView';
@@ -1078,24 +1079,6 @@ const OK_SNIPPETS = [
   },
 ];
 
-/** A request error for people: without the "409: " status prefix. */
-const errorText = (err: unknown) =>
-  (err instanceof Error ? err.message : String(err)).replace(/^\d{3}: /, '');
-
-async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init);
-  const payload = await response.json();
-
-  if (!response.ok) {
-    throw new HttpError(
-      `${response.status}: ${payload.error ?? 'CMS request failed'}`,
-      response.status
-    );
-  }
-
-  return payload as T;
-}
-
 type WorkspaceChange = {
   type: 'page' | 'chat' | 'workspaces';
   path?: string;
@@ -1174,18 +1157,6 @@ function restoreScroll(y: number) {
     else requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
-}
-
-function fileToBase64(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.addEventListener('load', () => {
-      const result = String(reader.result ?? '');
-      resolve(result.includes(',') ? result.split(',')[1] : result);
-    });
-    reader.addEventListener('error', () => reject(reader.error));
-    reader.readAsDataURL(file);
-  });
 }
 
 export function CmsApp() {
