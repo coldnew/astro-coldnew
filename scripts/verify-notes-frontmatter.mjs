@@ -117,10 +117,17 @@ try {
       .locator('[data-yoopta-block-id] [data-slate-string]')
       .first();
     await leaf.click();
-    await page.keyboard.press(
-      process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
-    );
-    await page.keyboard.type(' Edited.');
+    await leaf.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      range.collapse(false);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await page.keyboard.insertText(' Edited.');
     const edited = await until(
       (text) => text.includes('Original body. Edited.'),
       'body edit'

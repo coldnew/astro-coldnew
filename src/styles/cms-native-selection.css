@@ -124,3 +124,21 @@
 .cms-offline-page p { line-height: 1.6; overflow-wrap: anywhere; }
 .cms-offline-page > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .cms-offline-page :is(button,a) { display: inline-flex; align-items: center; min-height: 44px; padding: 8px; box-sizing: border-box; }
+
+/* Upstream drag handles disappear while blocks are selected. Keep a menu
+   target on the hovered block so desktop Shift+click can extend the range. */
+@media (pointer: fine) {
+  .cms-editor-surface:has([data-block-selected='true']) [data-yoopta-block-id]:hover .cms-block-interaction > .cms-touch-block-menu {
+    display: inline-flex;
+    position: absolute;
+    inset: 0 auto auto -32px;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--cms-bg);
+    color: var(--cms-text-muted);
+  }
+}

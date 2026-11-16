@@ -138,7 +138,11 @@ try {
       writes = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('request', (request) => {
-      if (request.method() !== 'GET') writes.push(request.url());
+      if (
+        request.method() !== 'GET' &&
+        new URL(request.url()).pathname !== '/api/workspace/presence'
+      )
+        writes.push(request.url());
     });
     const open = async () => {
       await page

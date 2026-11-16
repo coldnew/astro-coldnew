@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,7 +15,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { chromium, firefox } from 'playwright';
 import sharp from 'sharp';
-import { createPublicationStore } from './publication-store.mjs';
+import { atomicJson, createPublicationStore } from './publication-store.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-github-'))
@@ -27,10 +34,13 @@ try {
   })
     .png()
     .toBuffer();
+  const control = path.join(root, 'github-control.json');
+  const startedFile = path.join(root, 'github-started');
+  await atomicJson(control, { hold: false });
   const bootstrap = path.join(root, 'server.mjs');
   await writeFile(
     bootstrap,
-    `const original=globalThis.fetch;globalThis.fetch=async(input,options)=>{const u=new URL(String(input));if(u.hostname==='api.github.com'){if(u.pathname.endsWith('/missing'))return new Response('',{status:404});if(u.pathname.endsWith('/limited'))return new Response('',{status:429});const name=u.pathname.split('/').at(-1);return Response.json({full_name:'coldnew/'+name,private:false,description:'A compact repo with <literal> content',stargazers_count:1234,forks_count:0,language:'TypeScript',license:{spdx_id:'MIT'},archived:name==='other',owner:{avatar_url:'https://avatars.githubusercontent.com/u/123'}});}if(u.hostname==='avatars.githubusercontent.com')return new Response(Buffer.from(${JSON.stringify(png.toString('base64'))},'base64'),{headers:{'content-type':'image/png'}});return original(input,options);};await import(${JSON.stringify(pathToFileURL(path.resolve('scripts/notes-server.ts')).href)});`
+    `import {readFile,writeFile} from "node:fs/promises";const control=${JSON.stringify(control)},startedFile=${JSON.stringify(startedFile)};const original=globalThis.fetch;globalThis.fetch=async(input,options)=>{const u=new URL(String(input));if(u.hostname==='api.github.com'){if(JSON.parse(await readFile(control,'utf8')).hold){await writeFile(startedFile,'started');while(JSON.parse(await readFile(control,'utf8')).hold)await new Promise(resolve=>setTimeout(resolve,25));}if(u.pathname.endsWith('/missing'))return new Response('',{status:404});if(u.pathname.endsWith('/limited'))return new Response('',{status:429});const name=u.pathname.split('/').at(-1);return Response.json({full_name:'coldnew/'+name,private:false,description:'A compact repo with <literal> content',stargazers_count:1234,forks_count:0,language:'TypeScript',license:{spdx_id:'MIT'},archived:name==='other',owner:{avatar_url:'https://avatars.githubusercontent.com/u/123'}});}if(u.hostname==='avatars.githubusercontent.com')return new Response(Buffer.from(${JSON.stringify(png.toString('base64'))},'base64'),{headers:{'content-type':'image/png'}});return original(input,options);};await import(${JSON.stringify(pathToFileURL(path.resolve('scripts/notes-server.ts')).href)});`
   );
   const finder = createServer();
   await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
@@ -110,7 +120,11 @@ try {
         await delay(100);
       }
     };
-    browser = await engine.launch();
+    browser = await engine.launch(
+      name === 'firefox'
+        ? { firefoxUserPrefs: { 'dom.serviceWorkers.enabled': false } }
+        : {}
+    );
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });
@@ -237,29 +251,26 @@ try {
     assert.equal(await card.getAttribute('data-align'), 'center');
     assert.equal(await card.getAttribute('data-width'), 'wide');
     // A stale network response cannot replace later card properties.
-    let release;
-    const held = new Promise((resolve) => {
-      release = resolve;
-    });
-    let arrived;
-    const started = new Promise((resolve) => {
-      arrived = resolve;
-    });
-    await page.route(
-      '**/api/workspace/github',
-      async (route) => {
-        const response = await route.fetch();
-        arrived();
-        await held;
-        await route.fulfill({ response }).catch(() => {});
-      },
-      { times: 1 }
-    );
+    await rm(startedFile, { force: true });
+    await atomicJson(control, { hold: true });
+    const started = async () => {
+      for (let attempt = 0; ; attempt++) {
+        if (
+          await readFile(startedFile, 'utf8')
+            .then(() => true)
+            .catch(() => false)
+        )
+          return;
+        if (attempt > 120)
+          throw new Error('GitHub fixture request did not reach the server');
+        await delay(25);
+      }
+    };
     await openOptions();
     await page
       .getByRole('button', { name: '重新讀取 GitHub', exact: true })
       .click();
-    await started;
+    await started();
     saved = await current();
     await api('page', {
       path: saved.path,
@@ -292,7 +303,7 @@ try {
         );
         throw error;
       });
-    release();
+    await atomicJson(control, { hold: false });
     await until((markdown) => markdown.includes('width="full"'));
     await openOptions();
     await page.getByRole('button', { name: '更換 repo', exact: true }).click();
@@ -311,6 +322,14 @@ try {
       );
       throw error;
     });
+    assert(
+      !saved.markdown
+        .split('\n')
+        .filter((line) => !line.trimStart().startsWith('<GitHubCard '))
+        .join('\n')
+        .includes('github.com/coldnew/other'),
+      'Editing the repository URL must not insert its text into the note'
+    );
     const nextCard = page.getByRole('article', {
       name: 'GitHub repository coldnew/other',
       exact: true,
@@ -424,9 +443,11 @@ try {
         markdown: `${saved.markdown.replace('width="full"', 'width="compact"')}\n\n<XPostCard author="coldnew" handle="@coldnew" timestamp="2026-11-10" sourceUrl="https://x.com/coldnew/status/12345" fetchedAt="2026-11-10T00:00:00Z">\n\nA short external snapshot.\n\n</XPostCard>\n`,
       })
     ).post;
-    await page.goto(
-      `${origin}/app?workspace=blog&path=${encodeURIComponent(comparison.path)}`
-    );
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page
+      .getByRole('navigation', { name: '筆記頁面', exact: true })
+      .getByRole('button', { name: `Shared cards ${name}`, exact: true })
+      .click();
     await page.locator('.x-post-card').waitFor();
     assert.equal(await page.locator('.external-card').count(), 2);
     for (const width of [1280, 390]) {

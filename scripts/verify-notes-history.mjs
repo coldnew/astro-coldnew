@@ -117,9 +117,11 @@ try {
         `${origin}/app?workspace=${workspace}&path=${encodeURIComponent(a.path)}`
       );
       await showing('Alpha Page');
+      await page.locator('[data-slate-string]').filter({ hasText: 'Paragraph 80 keeps the page tall enough to scroll.' }).waitFor();
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const startLength = await page.evaluate(() => history.length);
       await page.evaluate(() => window.scrollTo(0, 700));
-      await delay(100);
+      await page.waitForFunction(() => Math.abs(window.scrollY - 700) < 4);
       await open('Beta Page');
       assert.equal(await page.evaluate(() => window.scrollY), 0);
       // Source mode is remembered for this entry only.

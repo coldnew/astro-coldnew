@@ -103,12 +103,20 @@ try {
         .filter({ hasText: text })
         .first();
       await leaf.waitFor();
-      const box = await leaf.boundingBox();
-      await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
-      await delay(200);
+      await leaf.click();
+      await leaf.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        range.collapse(false);
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.dispatchEvent(new Event('selectionchange'));
+      });
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     };
     const footnote = async (text) => {
-      await page.keyboard.type('/註腳', { delay: 40 });
+      await page.keyboard.type('/footnote', { delay: 40 });
       await page
         .locator('.cms-slash-menu')
         .filter({ hasText: '在游標處加入註腳' })

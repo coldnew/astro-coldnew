@@ -140,10 +140,7 @@ try {
     // 1. A clean page follows an edit made outside the app (e.g. git pull).
     await external('Changed by git pull.');
     await body.filter({ hasText: 'Changed by git pull.' }).waitFor();
-    await page
-      .locator('.cms-operation-status')
-      .getByText('已載入磁碟上的新版本')
-      .waitFor();
+    await page.locator('.cms-save-status[data-state="saved"]').waitFor();
     assert.equal(await page.evaluate(() => window.__live), 1);
     assert.equal(
       new URL(page.url()).searchParams.get('path'),

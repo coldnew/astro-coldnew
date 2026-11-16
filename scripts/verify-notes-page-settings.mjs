@@ -149,9 +149,18 @@ try {
     await page.getByRole('button', { name: '解除鎖定' }).click();
     await until((md) => !md.includes('locked:'), 'unlocked');
     await delay(500);
-    const box = await text.boundingBox();
-    await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);
-    await page.keyboard.type('typed');
+    await text.click();
+    await text.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      range.collapse(false);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await page.keyboard.insertText('typed');
     // Editable again: the typed text is saved (caret lands near the end).
     await until((md) => md.includes('typed'), 'typing');
 

@@ -64,6 +64,7 @@ try {
     const workspace = (
       await api('workspaces', { name: `Finance ${engine.name()}` })
     ).workspace.id;
+    await api('workspaces/settings', { id: workspace, features: ['finance'] });
     const file = `finance-${engine.name()}.mdx`;
     const source =
       '## Monthly notes\n\nBefore **bold**.\n\n<FinanceView month="2026-11" currency="TWD" />\n\nAfter.\n';

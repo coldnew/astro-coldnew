@@ -239,6 +239,15 @@ function GitHubBlock({
     const timer = window.setTimeout(() => field.current?.focus(), 80);
     return () => window.clearTimeout(timer);
   }, [editing, editor]);
+  useEffect(() => {
+    const input = field.current;
+    if (!editing || !input) return;
+    // Slate listens to native beforeinput on its editable ancestor. Firefox
+    // emits composition input for URL fields too; keep it inside this form.
+    const stop = (event: Event) => event.stopPropagation();
+    input.addEventListener('beforeinput', stop);
+    return () => input.removeEventListener('beforeinput', stop);
+  }, [editing]);
   const fetchCard = async (target: string) => {
     if (editor.readOnly || active.current) return;
     try {
@@ -371,7 +380,18 @@ function GitHubBlock({
       {!editor.readOnly && editing && (
         <form
           className="cms-github-form"
-          onKeyDown={(event) => event.stopPropagation()}
+          onInput={(event) => event.stopPropagation()}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (
+              event.key === 'Enter' &&
+              !event.nativeEvent.isComposing &&
+              event.target === field.current
+            ) {
+              event.preventDefault();
+              void fetchCard(draft);
+            }
+          }}
           onSubmit={(event) => {
             event.preventDefault();
             void fetchCard(draft);

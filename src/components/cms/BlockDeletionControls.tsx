@@ -63,6 +63,10 @@ export function TouchBlockMenu({ blockId }: { blockId: string }) {
       onClick={(event) => {
         event.stopPropagation();
         if (editor.readOnly || !editor.getEditorValue()[blockId]) return;
+        if (event.shiftKey) {
+          selectEditorBlock(editor, blockId, true);
+          return;
+        }
         selectEditorBlock(editor, blockId);
         const rect = event.currentTarget.getBoundingClientRect();
         window.dispatchEvent(
