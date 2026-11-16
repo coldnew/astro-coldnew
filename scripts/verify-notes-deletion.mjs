@@ -140,6 +140,16 @@ try {
         'Caret must be at the actual text start'
       );
   };
+  // The selection bar can cover a low block, so hovering may scroll the page.
+  // The upstream handle hides on scroll until the pointer moves again, as it
+  // would under a real hand; nudge it inside the same block.
+  const hoverBlock = async (text) => {
+    const element = paragraph(text);
+    await element.hover();
+    const box = await element.boundingBox();
+    await page.mouse.move(box.x + box.width / 2 + 2, box.y + box.height / 2);
+    await delay(180);
+  };
   const restore = async () => {
     await page.keyboard.press('ControlOrMeta+z');
     await saved((body) => body === initial.markdown);
@@ -195,8 +205,7 @@ try {
   await page.keyboard.press('ControlOrMeta+z');
   await saved((body) => body.includes('title="Right"'));
   await restore();
-  await paragraph('Start bold text.').hover();
-  await delay(180);
+  await hoverBlock('Start bold text.');
   // The block handle selects the block and opens its menu; Esc closes only
   // the menu. Shift+click on another handle extends the selection.
   await page.getByRole('button', { name: '區塊選單', exact: true }).click();
@@ -206,8 +215,7 @@ try {
     .getByRole('menu', { name: '區塊操作' })
     .waitFor({ state: 'detached' });
   assert.equal(await page.locator('[data-block-selected="true"]').count(), 1);
-  await paragraph('After code.').hover();
-  await delay(180);
+  await hoverBlock('After code.');
   await page
     .getByRole('button', { name: '區塊選單', exact: true })
     .click({ modifiers: ['Shift'] });
@@ -219,8 +227,7 @@ try {
   assert((await read()).markdown.includes('Keep callout'));
   assert((await read()).markdown.includes('<ImageGrid'));
   await restore();
-  await paragraph('Start bold text.').hover();
-  await delay(180);
+  await hoverBlock('Start bold text.');
   // The block handle selects the block and opens its menu; Esc closes only
   // the menu. Shift+click on another handle extends the selection.
   await page.getByRole('button', { name: '區塊選單', exact: true }).click();
@@ -230,8 +237,7 @@ try {
     .getByRole('menu', { name: '區塊操作' })
     .waitFor({ state: 'detached' });
   assert.equal(await page.locator('[data-block-selected="true"]').count(), 1);
-  await paragraph('End paragraph.').hover();
-  await delay(180);
+  await hoverBlock('End paragraph.');
   await page
     .getByRole('button', { name: '區塊選單', exact: true })
     .click({ modifiers: ['Shift'] });
