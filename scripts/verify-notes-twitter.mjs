@@ -286,7 +286,7 @@ try {
   await page.mouse.click(outsideOutline.x, outsideOutline.y);
   await toc.waitFor({ state: 'hidden' });
   await toggle.click();
-  await page.getByRole('button', { name: 'AI 助手', exact: true }).focus();
+  await page.getByLabel('筆記工具', { exact: true }).focus();
   await toc.waitFor({ state: 'hidden' });
   await toggle.click();
   await toc.getByRole('button', { name: 'Overview', exact: true }).click();
