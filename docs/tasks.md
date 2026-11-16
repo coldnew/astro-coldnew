@@ -2365,4 +2365,25 @@ REL03-Q-I 服務驗證：Node 24 重建 notes 後以 `--host 0.0.0.0 --port 4321
 - [ ] REL03-T 最終乾淨來源建立 annotated v0.1.0，核對 exact tag 與兩份正式產物。
 - [ ] REL03-R 重新核對遠端 refs 後 atomic push master＋指定 tag，驗證 tag CI 與同名 Release；不部署 Blog。Git SSH 可讀寫遠端，但本機 GitHub CLI 沒有登入、瀏覽器控制不可用，已請使用者完成 gh auth login 以核對私人 repository 的線上狀態，不索取 token。
 
+### REL03-V 接續修復與來源驗收（2026-11-16–17，分支 `rel03-final`，基底 master `8dea1077`，未合併、未 push）
+
+前一輪在 10:58 中斷：notes 批次 68 項中 16 項失敗，已動手修的 8 項重跑後仍有 5 項失敗，修改未提交。本輪只把該輪的驗證腳本與三個產品檔修改帶到獨立分支（`c5630be5`，標示未驗證），分三組逐項判定「測試過時」或「產品缺陷」，不放寬斷言、不加長 timeout。
+
+- [x] 產品缺陷（已修，列入 Unreleased 修復）：
+  - 遠端版本覆蓋未回報輸入（資料遺失）：Chromium 中 Yoopta 6.0.5 以背景工作延後回報區塊內容，`syncRemotePage` 在輸入尚未標為 dirty 時採用遠端 revision，之後延後回報把舊本機文字寫回並以新 revision 儲存，外部修改消失且無衝突提示。新增 `editor-reports.ts`：採用／合併遠端、切頁、接受磁碟版本與分頁隱藏前先同步回報，並丟棄過期的延後回報（`94b3ffde`）。
+  - 來源檔被取代／移除誤報連線中斷：`aba6ec51` 後 sync 讀取的 404 不再進入草稿復原。新增 `source-read-failure.ts` 區分 404／410、無回應與其他錯誤（`7d1c91cc`）。
+  - `[[` 連結選單在輸入法組字後關閉（`2861a1d0` 的回歸，Chromium 以真實組字亦可重現）：`a397fbb1`。
+  - GitHub 卡片 repo 網址欄位輸入漏進正文：保留前一輪的 `ComponentBlocks.tsx` 修改，github 驗收新增對應斷言並通過。
+- [x] 撤回前一輪兩個遷就測試的產品修改（`cms-native-selection.css` 桌面觸控區塊選單、`BlockDeletionControls.tsx` Shift+click）：選單實際未顯示，前提錯誤（`b5fd8026`）。
+- [x] 過時測試更新：deletion（選取列使 hover 捲動後把手隱藏）、footnotes（`7e47479d` 起 `/` 僅在行首／空白／中文後開啟，fixture 改中文）、history（手機頂列狀態列造成 21px 位移）、conflicts 與 tab-ownership（`6408b215` 改為提供草稿而非自動還原、`918edb9f` 重新載入沿用寫入權）、live（改斷言明確的同步結果）、github／db-relations／annotations／page-settings／frontmatter（測試動作快於介面穩定，改等待明確狀態）。conflicts 的 `originalRequestId` 斷言因 `aba6ec51` 捨棄明確 409 的待送請求，改為斷言草稿與備份沒有 pendingSave，這是唯一語意改變的斷言。
+- [x] 已知測試環境問題：Playwright 的 Firefox driver 在 notes service worker 處理後續 `/app` 導覽時當機或失去頁面（finance 6 次中 4 次）；真實 Firefox 使用者是否受影響無法以該工具確認。finance、db-relations、annotations、git-restore、conflicts 以 Firefox 專用 init script 移除 `navigator.serviceWorker`，github 沿用前一輪的 Firefox pref（該 pref 會停用所有 `page.route`，不可複製到使用 route 的腳本）；service worker 行為仍由 PWA／離線驗收涵蓋。
+- [x] 來源驗收（Node 24，逐項循序）：`d9c157a9` 上完整 Vitest、lint、format、Astro check（0 errors／0 warnings）、notes build 與 `verify:notes` 全鏈共 86 步，84 通過。`verify-notes-images` 一次「Image columns stack on mobile」失敗，原條件單獨重跑 3／3 通過，未修改，記為偶發。`verify-notes-frontmatter` 在全鏈與單獨重跑 4 次中 2 次失敗（點擊後立即按 End 再輸入，文字落在點擊位置），並非只在高負載出現；改為單次點擊文字結尾並等待選取就位後 6／6 通過（`c0adb0e1`），磁碟斷言不變。`c0adb0e1` 上 PWA、離線閱讀／編輯／附件、committed-fixtures 的 notes:import／Blog build／notes build 與 `verify:release` 全部通過。
+- [ ] 尚未完成：在此來源上重新執行 release:prepare 產生最終候選並對該 SHA 重跑完整驗收（REL03-V）、建立 tag（REL03-T）、push 與 Release 核對（REL03-R）。合併 `rel03-final` 回 master 與上述動作需使用者確認。
+
+未修的已知行為：組字中的文字不在同步回報範圍內（同區塊遠端修改未測）；草稿自動還原、新增頁面、視覺轉原始碼三處有相同的回報延遲但未重現；點擊後立即以按鍵移動游標再輸入會落在點擊位置；手機返回捲動位置偏移 21px；Firefox 第六個同時開啟的分頁因每頁一條事件串流而卡住；`7e47479d` 後英文句尾無法直接以 `/` 加註腳。
+
+事故紀錄：一個 agent 以 `git bisect run` 執行 verify-notes-git-restore，該命令匯出 GIT_DIR，使腳本內的 `git init`／`git config` 寫入本 repository 的 `.git/config`（`core.bare=true`、`[user] Test`）。經使用者同意後已還原兩項設定；沒有任何分支或 tag 受影響，沒有以錯誤身分產生可達 commit。後續禁止在 `git bisect run` 或設定 GIT_DIR 的環境執行驗收腳本。
+
+Tag 評估：四項使用者可見修復，正式基準後屬 patch；目前仍併入首版 v0.1.0 的 Unreleased，不建立 tag、不 push、不部署。服務：主工作區程式未變更，未重啟 4321 notes server。紀錄位於工作階段暫存區，未保留於 repository。
+
 目前未建立來源 repository 的正式 tag、未 push、未建立 Release。tag 評估維持首版 v0.1.0，只有最終來源與驗收就緒才執行切版。紀錄位於 `/tmp/blog-rel03-*.log`；所有測試使用隔離工作區，現行 HTTP／ZeroTier 4321 服務保持可用。
