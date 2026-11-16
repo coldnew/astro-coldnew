@@ -1152,6 +1152,29 @@ The primary product is a private notes system. Blog is a versioned export of sel
 - [ ] SYS19 整理代表 fixture 與分層驗證入口。驗收：寫作、儲存復原、發布、AI、行動各有最小可信流程，涵蓋未知 MDX／特殊 URL／斷線／失敗重啟；復用既有測試並減少重複，依改動範圍執行，真人工作區零寫入。（130；隨各批執行）
 - [ ] SYS20 在驗證保護下逐步拆分大型介面與 API。驗收：先確認儲存／發布／AI 的責任邊界，再一次抽出一個模組，維持 API 與 MDX 相容；每次獨立 commit、相關回歸通過，不混入框架遷移或全面重寫。（依賴 SYS19，配合各批實作）
 
+#### MNT 可維護性重構（2026-11-16 盤點，SYS19／SYS20 的具體拆分）
+
+盤點依據（實測行數／數量）：`CmsApp.tsx` 11,169 行，單一元件含 94 個 useState、75 個 useRef、146 行 import；`workspace-api.mjs` 2,460 行，約 80 個端點寫在同一條 if 鏈；`scripts/` 頂層 316 個檔案（131 支 verify、80 支測試與 runtime 模組混放），其中 116 支 verify 尚未使用共用 harness；`verify:notes` 是單行 `&&` 長鏈；`scripts/*.mjs` 的 server 程式不在 tsconfig 範圍內；`cms.css` 3,063 行；`astro/org` 仍有 51 個 legacy 檔案。
+
+規則：全部為行為不變的重構，一次抽一個邊界、獨立 commit；在隔離 worktree／分支進行，不碰主工作區未提交的資料庫／模板修改，不 push、不 tag、不部署。v0.1.0（REL03）切版完成前不合併回 master。
+
+第一波（可平行，檔案互不重疊）：
+
+- [ ] MNT01 驗證清單與 runner。將 `verify:notes` 的執行順序、瀏覽器環境變數整理為宣告式 manifest＋`verify-all` runner（可依分層／名稱篩選、失敗即停、輸出摘要）；以測試鎖定 manifest 與 package.json 現有長鏈完全一致。本項不改 package.json（主工作區有未提交修改），切換留給 MNT07。（SYS19）
+- [ ] MNT02 抽出 `CmsApp.tsx` 的模組層純函式（frontmatter 表單、slug／清單／日期、fetchJson、檔案工具等）為獨立模組並補單元測試；不動元件內的 state／effect。（SYS20 第一步）
+- [ ] MNT03 `workspace-api.mjs` 建立路由註冊機制並遷移第一個領域（選現有測試覆蓋最完整者），URL、方法、狀態碼、回應與錯誤格式完全不變；先補行為鎖定測試再抽。（SYS20）
+
+後續（依序，需前一項合併後再開始）：
+
+- [ ] MNT04 依領域抽出 `CmsApp` 的 hooks（儲存狀態、AI、發布、頁面樹），每個領域一個 commit。（依賴 MNT02、相關 verify 通過）
+- [ ] MNT05 將 `workspace-api.mjs` 其餘領域（git／database／ai／finance／publication…）逐一遷移到路由模組。（依賴 MNT03）
+- [ ] MNT06 server 模組型別檢查與 `scripts/` 分層：分批為 runtime 模組啟用 checkJs／JSDoc 型別並納入 `astro check` 以外的 tsc 檢查；再把 runtime、verify、工具、migrations 分目錄。檔案搬移會造成大量衝突，排在 REL03 與未提交工作落地之後。
+- [ ] MNT07 完成 RF01：其餘 verify 遷移到 `notes-harness`，package.json 的 `verify:*` 改呼叫 MNT01 runner。（依賴 MNT01）
+- [ ] MNT08 `cms.css` 依功能拆檔、`FinanceApp.tsx`（4,508 行）／`finance-store.mjs`（2,653 行）比照 MNT02–MNT05 拆分。（待資料庫樣式修改提交後）
+- [ ] MNT09 legacy 清理決策：`astro/org`（僅 `src/shiki/index.ts`、`scripts/org2mdx-all.ts` 引用）、舊 `tasks/` 目錄、`AGENTS.md.bak`。需使用者決定移除或封存，未決定前不動。
+
+Tag 評估：本次只新增規劃，不發版；MNT 各項為內部重構，完成後亦不單獨建立 tag，併入下一次正式版本的 Unreleased（Changed／Internal）。
+
 第一輪建議只承諾 SYS01–SYS05，完成後再排 SYS08–SYS10 與 AI 整合；SYS06／SYS07 按實際遠端使用需求穿插。Embed／Include、Notion 匯入／匯出、剪藏、進階財務及 AI 資料庫欄位保留原 230–231／235–237／152–156／240，不納入這輪核心交付，避免讓筆記系統主線失焦。
 
 ## 設定系統改進（僅分析與規劃）
