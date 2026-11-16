@@ -96,6 +96,7 @@ import {
   clearEditorBlockSelection,
   handleEditorDelete,
 } from './editor-deletion';
+import { flushBlockReports, ignoreSupersededReports } from './editor-reports';
 import { FINANCE_TABS, FinanceApp, type FinanceTab } from './FinanceApp';
 import { KnowledgeFinance } from './FinanceBlock';
 import { FindBar } from './FindBar';
@@ -1350,7 +1351,10 @@ function getImageAlt(fileName: string) {
 
 export function CmsApp() {
   const editor = useMemo(
-    () => createYooptaEditor({ plugins: PLUGINS, marks: MARKS }),
+    () =>
+      ignoreSupersededReports(
+        createYooptaEditor({ plugins: PLUGINS, marks: MARKS })
+      ),
     []
   );
   const textareaRef = useRef<SourceEditorHandle>(null);
@@ -1524,6 +1528,13 @@ export function CmsApp() {
   dirtyRef.current = dirty;
   const modeRef = useRef(mode);
   modeRef.current = mode;
+  /**
+   * Yoopta can report typing late, so `dirty` and the recorded markdown lag
+   * behind the editor. Bring them up to date before the editor is replaced.
+   */
+  const settleEditorInput = () => {
+    if (modeRef.current === 'visual') flushBlockReports(editor);
+  };
   const storedDraftRef = useRef('');
   const workspaceIdRef = useRef(workspaceId);
   workspaceIdRef.current = workspaceId;
@@ -2638,6 +2649,7 @@ export function CmsApp() {
       )
     )
       return false;
+    settleEditorInput();
     if (
       dirtyRef.current ||
       pendingNoteSaveRef.current !== undefined ||
@@ -2682,6 +2694,7 @@ export function CmsApp() {
           payload.post.frontmatter.deletedAt)
       )
         throw new Error('無法核對原筆記身分或所在工作區，不載入其他來源。');
+      settleEditorInput();
       if (
         options.refresh &&
         (inputVersion !== inputVersionRef.current ||
@@ -3360,6 +3373,7 @@ export function CmsApp() {
       return;
     const selection = selectionRequestRef.current;
     const id = draftPageRef.current;
+    settleEditorInput();
     const latest = latestMarkdownRef.current();
     const signature = draftSignature(latest, currentRef.current.form);
     savingRef.current = true;
@@ -3450,6 +3464,9 @@ export function CmsApp() {
       )
         throw new Error('筆記已移動或回收，未自動合併。');
       void refreshPostSummary(post).catch(() => {});
+      // Typing the editor has not reported yet is a local change as well: it
+      // must be merged or shown as a conflict, never replaced by this revision.
+      settleEditorInput();
       if (!dirtyRef.current) {
         selectionLoadingRef.current = 0;
         await selectPost(
@@ -4355,6 +4372,8 @@ export function CmsApp() {
   writeDraftRef.current = writeDraft;
   const latestMarkdownRef = useRef(latestMarkdown);
   latestMarkdownRef.current = latestMarkdown;
+  const settleEditorInputRef = useRef(settleEditorInput);
+  settleEditorInputRef.current = settleEditorInput;
   // biome-ignore lint/correctness/useExhaustiveDependencies: markdown and form are what the draft stores.
   useEffect(() => {
     if (!dirty || !activeRef.current) return;
@@ -4365,6 +4384,7 @@ export function CmsApp() {
   useEffect(() => {
     // Leaving or hiding the tab flushes the latest text immediately.
     const flush = () => {
+      settleEditorInputRef.current();
       const latest = latestMarkdownRef.current();
       if (
         dirtyRef.current ||
@@ -4893,6 +4913,8 @@ export function CmsApp() {
     traceSync('input');
     setMarkdown(value);
     setDirty(true);
+    // A remote revision can arrive before the next render.
+    dirtyRef.current = true;
     try {
       parseKnowledge(value, selectedPath.endsWith('.md') ? 'md' : 'mdx');
       visualInvalid.current = false;
