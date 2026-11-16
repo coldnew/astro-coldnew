@@ -225,6 +225,16 @@ import {
   retainDraftBeforeSave,
   sendPendingNoteSave,
 } from './pending-note-save';
+import {
+  formatDateInput,
+  getImageAlt,
+  getPostTime,
+  joinList,
+  listValues,
+  type PostSummary,
+  slugify,
+  splitList,
+} from './post-values';
 import { QuickCapture } from './QuickCapture';
 import { type QuickCommand, QuickSwitcher } from './QuickSwitcher';
 import { breadcrumb, searchPages } from './quick-search';
@@ -374,34 +384,6 @@ import {
   Transforms as SlateTransforms,
 } from 'slate';
 import { ReactEditor } from 'slate-react';
-
-type PostSummary = {
-  workspaceId: string;
-  path: string;
-  id: string;
-  title: string;
-  description: string;
-  date: string | null;
-  updatedDate: string | null;
-  published: boolean;
-  tags: string[] | string;
-  category: string[] | string;
-  parentId: string;
-  order: number;
-  markdown: string;
-  deletedAt: string;
-  revision: string;
-  position?: string;
-  favorite?: boolean;
-  /** frontmatter `template: true`: a page others can start from. */
-  template?: boolean;
-  /** The page's full frontmatter as listed by the server. */
-  frontmatter?: Record<string, unknown>;
-  icon?: string;
-  cover?: string;
-  modifiedAt: string;
-  previewUrl: string;
-};
 
 type Workspace = {
   id: string;
@@ -1144,42 +1126,6 @@ const OK_SNIPPETS = [
   },
 ];
 
-function joinList(value: unknown) {
-  if (Array.isArray(value)) {
-    return value.join(', ');
-  }
-  return typeof value === 'string' ? value : '';
-}
-
-function formatDateInput(value: unknown) {
-  if (typeof value === 'string') {
-    return value.slice(0, 10);
-  }
-  return '';
-}
-
-function splitList(value: string) {
-  return value
-    .split(/[,;]/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-function listValues(value: string[] | string) {
-  if (Array.isArray(value)) return value;
-  return value ? splitList(value) : [];
-}
-
-function slugify(value: string) {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[\\/:*?"<>|]+/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-}
-
 function getFormState(
   post: Pick<PostDetail, 'frontmatter' | 'workspaceId' | 'path'>
 ): FormState {
@@ -1252,11 +1198,6 @@ function buildFrontmatter(form: FormState) {
   if (category.length > 1) data.category = category;
 
   return data;
-}
-
-function getPostTime(post: PostSummary, field: 'date' | 'updated') {
-  const value = field === 'updated' ? post.updatedDate || post.date : post.date;
-  return value ? new Date(value).getTime() : 0;
 }
 
 /** A request error for people: without the "409: " status prefix. */
@@ -1370,13 +1311,6 @@ function fileToBase64(file: File) {
     reader.addEventListener('error', () => reject(reader.error));
     reader.readAsDataURL(file);
   });
-}
-
-function getImageAlt(fileName: string) {
-  return fileName
-    .replace(/\.[^.]+$/, '')
-    .replace(/[-_]+/g, ' ')
-    .trim();
 }
 
 export function CmsApp() {
