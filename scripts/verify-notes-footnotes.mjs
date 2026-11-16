@@ -73,7 +73,7 @@ try {
     const note = (
       await api('page', {
         frontmatter: { title: `Footnotes ${name}`, workspaceId: home },
-        markdown: 'Claim here.\n\nSecond claim.\n',
+        markdown: '這裡有主張。\n\n第二個主張。\n',
       })
     ).post;
     const file = path.join(pages, note.path);
@@ -103,20 +103,12 @@ try {
         .filter({ hasText: text })
         .first();
       await leaf.waitFor();
-      await leaf.click();
-      await leaf.evaluate((element) => {
-        const range = document.createRange();
-        range.selectNodeContents(element);
-        range.collapse(false);
-        const selection = getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-        document.dispatchEvent(new Event('selectionchange'));
-      });
-      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const box = await leaf.boundingBox();
+      await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
+      await delay(200);
     };
     const footnote = async (text) => {
-      await page.keyboard.type('/footnote', { delay: 40 });
+      await page.keyboard.type('/註腳', { delay: 40 });
       await page
         .locator('.cms-slash-menu')
         .filter({ hasText: '在游標處加入註腳' })
@@ -131,18 +123,20 @@ try {
     };
 
     // /註腳 inserts [^1] at the caret and moves to its note at the end.
-    await caretAtEnd('Claim here.');
+    // "/" opens the menu right after Chinese text or full-width punctuation,
+    // so the reference sits against the sentence without a space.
+    await caretAtEnd('這裡有主張。');
     await footnote('First source');
     await until(
-      (md) => md === 'Claim here.[^1]\n\nSecond claim.\n\n[^1]: First source\n',
+      (md) => md === '這裡有主張。[^1]\n\n第二個主張。\n\n[^1]: First source\n',
       'first footnote'
     );
-    await caretAtEnd('Second claim.');
+    await caretAtEnd('第二個主張。');
     await footnote('Second **bold** source');
     const both = await until((md) => md.includes('[^2]: '), 'second footnote');
     assert.match(
       both,
-      /^Claim here\.\[\^1\]\n\nSecond claim\.\[\^2\]\n\n\[\^1\]: First source\n\n\[\^2\]: Second/
+      /^這裡有主張。\[\^1\]\n\n第二個主張。\[\^2\]\n\n\[\^1\]: First source\n\n\[\^2\]: Second/
     );
 
     // The reference shows its note on hover.
