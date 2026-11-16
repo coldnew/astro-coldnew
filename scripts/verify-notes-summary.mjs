@@ -177,13 +177,12 @@ try {
         .isVisible())
     )
       await page.getByRole('button', { name: '發布', exact: true }).click();
-    const summary = page.locator('.cms-publication-panel summary');
-    if (
-      !(await page
-        .getByRole('textbox', { name: 'Blog description', exact: true })
-        .isVisible())
-    )
-      await summary.click();
+    const panel = page.locator('.cms-publication-panel');
+    if ((await panel.getAttribute('open')) === null)
+      await panel.locator(':scope > summary').click();
+    const settings = panel.locator('.cms-publication-settings');
+    if ((await settings.getAttribute('open')) === null)
+      await settings.locator(':scope > summary').click();
   };
   await page.goto(`${origin}/app?workspace=blog&path=annotations.mdx`);
   await page.getByLabel('筆記標題', { exact: true }).waitFor();

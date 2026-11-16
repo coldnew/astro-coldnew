@@ -264,7 +264,12 @@ try {
   );
   await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
   await openSettings();
-  await page.locator('.cms-publication-panel summary').click();
+  const panel = page.locator('.cms-publication-panel');
+  if ((await panel.getAttribute('open')) === null)
+    await panel.locator(':scope > summary').click();
+  const settings = panel.locator('.cms-publication-settings');
+  if ((await settings.getAttribute('open')) === null)
+    await settings.locator(':scope > summary').click();
   await page
     .getByLabel('Blog slug', { exact: true })
     .fill('publication-fixture');
@@ -309,7 +314,7 @@ try {
     await page.waitForFunction(
       (text) =>
         document
-          .querySelector('.cms-publication-panel summary span')
+          .querySelector('.cms-publication-panel > summary span')
           ?.textContent?.trim() === text,
       expected
     );
