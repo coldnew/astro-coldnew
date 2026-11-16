@@ -1160,9 +1160,21 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 第一波（可平行，檔案互不重疊）：
 
-- [ ] MNT01 驗證清單與 runner。將 `verify:notes` 的執行順序、瀏覽器環境變數整理為宣告式 manifest＋`verify-all` runner（可依分層／名稱篩選、失敗即停、輸出摘要）；以測試鎖定 manifest 與 package.json 現有長鏈完全一致。本項不改 package.json（主工作區有未提交修改），切換留給 MNT07。（SYS19）
-- [ ] MNT02 抽出 `CmsApp.tsx` 的模組層純函式（frontmatter 表單、slug／清單／日期、fetchJson、檔案工具等）為獨立模組並補單元測試；不動元件內的 state／effect。（SYS20 第一步）
-- [ ] MNT03 `workspace-api.mjs` 建立路由註冊機制並遷移第一個領域（選現有測試覆蓋最完整者），URL、方法、狀態碼、回應與錯誤格式完全不變；先補行為鎖定測試再抽。（SYS20）
+- [x] MNT01 驗證清單與 runner。將 `verify:notes` 的執行順序、瀏覽器環境變數整理為宣告式 manifest＋`verify-all` runner（可依分層／名稱篩選、失敗即停、輸出摘要）；以測試鎖定 manifest 與 package.json 現有長鏈完全一致。本項不改 package.json（主工作區有未提交修改），切換留給 MNT07。（SYS19）
+- [x] MNT02 抽出 `CmsApp.tsx` 的模組層純函式（frontmatter 表單、slug／清單／日期、fetchJson、檔案工具等）為獨立模組並補單元測試；不動元件內的 state／effect。（SYS20 第一步）
+- [x] MNT03 `workspace-api.mjs` 建立路由註冊機制並遷移第一個領域（選現有測試覆蓋最完整者），URL、方法、狀態碼、回應與錯誤格式完全不變；先補行為鎖定測試再抽。（SYS20）
+
+第一波結果（2026-11-16，整合分支 `mnt-wave1`，基底 master `8dea1077`，尚未合併回 master）：
+
+- MNT01：`scripts/lib/verify-manifest.mjs`（82 步、12 個 group）、`scripts/verify-all.mjs`（`--group`／`--only`／`--list`／`--skip-build`）與 18 項測試；測試鎖定清單與 package.json 的 `verify:notes` 完全一致。未改 package.json，尚未透過 runner 實際跑完整驗收。發現：約 37 支 `verify-*.mjs` 不在 `verify:notes` 內；選擇 Firefox 的環境變數有四種名稱；`verify:ai` 跑 Firefox 而 `verify:notes` 沒有。皆保留原狀。
+- MNT02：抽出 `post-values.ts`、`frontmatter-form.ts`、`request-utils.ts`、`editor-reveal.ts`、`enter-follow.ts`，各一個 commit，前四個共 69 項單元測試；`CmsApp.tsx` 11,169 → 10,709 行，元件本體未動。`slashItemsFor` 與 slash 目錄留待 MNT04 一併處理。測試鎖定的現況（未修改，另行評估）：`buildFrontmatter` 不寫入未知鍵（保留依賴 server 合併）、`getFormState` 缺 `published` 時視為已公開、`splitList` 不以全形「，、」分隔、`fetchJson` 在檢查狀態前先解析 JSON；`slugify` 在前端、`content-store.mjs`、`workspace-blueprints.mjs` 有三份規則不同的實作。
+- MNT03：新增 `scripts/api/route-table.mjs` 與 `scripts/api/index-routes.mjs`，遷移 index 三個端點；先提交 8 項行為鎖定測試並在未修改的 handler 上通過，再抽出。MNT05 的順序風險與建議遷移次序見該分支 commit `9ff1aa87` 與回報：finance catch-all 須在收據路由之後、`chat/`／`database/` 前綴區塊未知動作會落到 404、`git/remote/` 前綴區塊位於精確路由中間（尚未確認是否遮蔽）、多數 history／mentions／trash／posts／daily／inbox 沒有 API 層測試。
+
+驗證（整合分支，Node 24）：完整 Vitest 206 files／1,231 tests 通過；Astro check 0 errors／0 warnings／20 hints；修改的 18 個檔案 Biome 通過；notes build 通過。`verify-notes-enter-caret` 於 Chromium／Firefox／WebKit 通過；`verify-notes-enter` 首輪在開頁時 20 秒逾時（TimeoutError），原條件重跑 Chromium／Firefox 通過，未調整 timeout，記為偶發。其餘 Playwright 驗收未執行。
+
+流程修正紀錄：三個 agent worktree 起初建立在 `origin/master`（`4243c7bc`，落後本機 master 82 個 commit），已全部 rebase 到 `8dea1077` 後重新驗證；MNT02 逐行核對抽出內容與 master 版本一致。
+
+Tag 評估：內部重構，無使用者可見變更，不發版，CHANGELOG 不新增條目；合併時機待 REL03 完成。服務：主工作區程式未變更，未重啟 4321 notes server。
 
 後續（依序，需前一項合併後再開始）：
 
