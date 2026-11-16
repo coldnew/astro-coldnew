@@ -35,6 +35,6 @@ rtk git diff -- package.json package-lock.json CHANGELOG.md
 rtk npm run release:prepare -- --check-tag v0.1.0
 ```
 
-此命令同時核對 exact annotated tag、版本一致與該版本 changelog 的有效日期／定稿說明。缺 Git 或不符合即非零退出。Astro／notes build-info 與 CI 接入共用解析器屬 REL02，這輪未改動建置資訊或網站部署流程。
+此命令同時核對 exact annotated tag、版本一致與該版本 changelog 的有效日期／定稿說明。缺 Git 或不符合即非零退出。Astro／notes build-info 與 CI 已由 [REL02](./release-ci.md) 接入共用解析器；網站部署仍是獨立操作。
 
 實作依據：`scripts/lib/release-version.mjs:46`、`scripts/lib/release-changelog.mjs:47`、`scripts/release-prepare.mjs:25`。測試使用暫存 Git repository，包含實際 CLI 預覽／寫入／tag 驗證，不操作來源 repository 的 tags。

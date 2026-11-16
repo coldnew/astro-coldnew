@@ -77,9 +77,12 @@ const handler: RequestListener = (req, res) => {
         mime[path.extname(file)] || 'application/octet-stream'
       );
       if (
-        ['/notes-sw.js', '/notes-shell.json', '/notes-offline.html'].includes(
-          pathname
-        )
+        [
+          '/notes-sw.js',
+          '/notes-shell.json',
+          '/notes-offline.html',
+          '/build-info.json',
+        ].includes(pathname)
       )
         res.setHeader('Cache-Control', 'no-cache');
       if (pathname === '/notes-sw.js')

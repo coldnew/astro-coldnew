@@ -30,6 +30,8 @@
 
 ### 維護
 
+- REL02 Astro／notes 共用建置版本資訊；CI 對齊 master／PR／tag 與 Node 24，正式 tag 通過來源、產物及摘要核對後才建立 GitHub Release，支援安全重跑與 draft 續傳，不自動部署 Blog。
+
 - REL01 版本準備工具：預覽版本與 changelog diff，明確寫入前核對乾淨來源、版本一致與定稿說明；另提供 exact annotated tag 驗證，不隱含 push 或部署。
 
 以上待首版切版時納入 `v0.1.0`；目前尚未建立正式 tag。

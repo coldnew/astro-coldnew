@@ -38,7 +38,7 @@ Tag 評估：這是可見的儲存／連線修復，已有正式基準後應列 
 首版為 `v0.1.0`，功能基準涵蓋截至 INC06 的 `029980239bc97120cedbf24e996ba4a84e502241`。正式 tag 指向另納入發版 metadata／定稿 changelog 的準備 commit，連同來源推送至 `master`；現有未提交修改不自動納入。查核時遠端 master 仍為 `4243c7bc`，本次只提交計畫與 [changelog 草稿](../CHANGELOG.md)，尚未 tag、push、建立 Release 或部署。詳細規則與驗收見 [發布計畫](./release-plan.md)。
 
 - [x] REL01 共用版本解析、package／lockfile 同步及 changelog 準備工具。正式版使用 exact annotated tag；一般 master commit 累積於 Unreleased。拒絕髒來源、版本不一致、重複 tag 與未定稿紀錄；不把 push／部署藏在版本準備命令。
-- [ ] REL02 對齊 master／PR／tag CI 與 Node 24、rtk；沿用 Astro build-info，補齊 notes build 同源版本資訊。tag CI 檢查版本／來源與產物後才建立同名 Release，重跑核對 tag＋SHA，不移動 tag、不自動部署 Blog。
+- [x] REL02 對齊 master／PR／tag CI 與 Node 24、rtk；沿用 Astro build-info，補齊 notes build 同源版本資訊。tag CI 檢查版本／來源與產物後才建立同名 Release，重跑核對 tag＋SHA，不移動 tag、不自動部署 Blog。
 - [ ] REL03 完成 v0.1.0 切版。REL01／REL02 完成後以乾淨候選 SHA 重新驗證、定稿 changelog／日期、建立 annotated tag，atomic push 指定 master＋tag，核對遠端 SHA 與 GitHub Release。正式發版前重新取得遠端狀態；不將本機已有成果誤報為已推送。
 - [ ] REL04 工作區顯示唯讀版本與分版更新紀錄，從共用 build-info／CHANGELOG 產生，不另維護一份內容；可於首版切版後補上。
 - [ ] REL05 任務完成時自動評估發版。依相對上一個正式 tag 的已完成變更與未發布累積內容，產生「不發版／patch／minor」建議、理由、候選版本、changelog 缺項與驗收狀態；0.x 不相容變更須註明遷移。重複評估同一 task／SHA 不重複新增紀錄；首版前維持 v0.1.0 基準。未完成或驗收未就緒只能列為待發版，不自動 tag／push／部署。驗收涵蓋文件任務、修復、新功能、不相容變更、未完成任務、混合累積變更與已發版 task。
@@ -2300,3 +2300,18 @@ OFF02 服務驗證：Node 24 重建後已以 `--host 0.0.0.0 --port 4321` 重啟
 Tag 評估：內部發版工具，這項本身不另發產品 tag；首版仍維持 v0.1.0，待 REL02／REL03 與乾淨候選完整驗證。Unreleased 記錄工具新增，不建立 tag、不 push 或部署。
 
 REL01 服務驗證：僅新增工具／文件與 npm 命令，未修改 notes runtime／UI 建置輸入，沿用既有 bundle。已以 Node 24、`--host 0.0.0.0 --port 4321` 重啟，保留 HTTP 與 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22`。loopback、ZeroTier `10.147.20.143`、LAN `192.168.100.65` 的 `/app`、`/api/workspace/pages`、`/notes-offline.html` 均回 200。驗證紀錄：`/tmp/blog-rel01-{tests-final,biome-final,types}.log`。
+
+
+## REL02 共用 build-info 與驗證後 Release CI（2026-11-16）
+
+已接入 Astro／notes 共用解析器與 build-info，保留 deployId，正式版要求 clean exact annotated tag／一致 package-lock，開發版顯示 SHA／dirty／unknown。notes server 提供 no-cache 的 bundle build-info。CI 改為 master／PR／v* tag、Node 24 與固定摘要 rtk bootstrap；一般 job 唯讀，成功 tag artifact 才交由獨立 contents:write Release job。核對本機與遠端 master 歷史、tag object／peeled SHA、兩份產物 provenance、archive 內 build-info 與 SHA-256；draft 完整後才公開，重跑不覆寫既有 Release，失敗 job 可沿用原 artifact 續傳。不建立／移動 tag，不 push 或部署 Blog。[操作與重跑界線](./release-ci.md)。
+
+驗收：Node 24，全庫 199 files／1133 tests 通過；最後增補的遠端 tag 變動與封裝路徑檢查另跑 3 files／30 tests 通過。Astro check 0 errors／0 warnings，修改檔 Biome 通過。兩份實際 development build、靜態網站 verify:release 與三瀏覽器 PWA 回歸通過。固定 rtk archive 下載、SHA-256 與 Linux ELF 擷取成功。另於獨立暫存 Git repository 安裝 lockfile、建立測試用 annotated tag，實際建置 Astro／notes，確認兩份 release 版資訊同 SHA／版本，封裝並核對 archive 摘要及內嵌 build-info；沒有在來源 repository 建立 tag。GitHub Release 的正常、重跑、續傳、來源改變及不符情境由模擬 API 驗證；尚未推送 workflow，因此不宣稱 GitHub CI 或線上 Release 已成功。
+
+驗證修正紀錄：初輪 plugin 測試誤比兩次建置時間，改為核對來源識別、保留各次 builtAt；暫存 clean build 初次共用 symlink node_modules 遇到 Astro 虛擬模組路徑錯誤，改用獨立 npm ci 後通過，沒有放寬來源／tag 斷言。紀錄：`/tmp/blog-rel02-{unit-final,full-unit,types-final,biome-final,blog-build,notes-build-last,static,pwa,bootstrap,clean-smoke,clean-artifacts}.log`。
+
+- [ ] REL03-Q 切版前清除既有全庫 lint／format 阻塞，對選定乾淨候選重新跑完整 CI。此次本機 lint 為 14 errors／21 warnings／15 infos，format 為 10 errors／1 warning，包含先前未提交模板／資料庫檔及既有手機／PWA 測試與組件排版；保留原修改，不以 ignore 或放寬 CI 讓檢查假通過。需先決定未提交資料庫工作的納入範圍，並重新取得遠端狀態，才進入 REL03。
+
+Tag 評估：發版基礎設施，本項不另建產品 tag；仍以 v0.1.0 為首版，已記入 Unreleased。REL03 須在 lint／format 與乾淨候選驗證就緒後才正式切版，本次不 tag、push、建立 GitHub Release 或部署。
+
+REL02 服務驗證：Node 24 重建 notes 後，以 `--host 0.0.0.0 --port 4321` 重啟，保留原 HTTP 工作區及 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22`。loopback、ZeroTier `10.147.20.143`、LAN `192.168.100.65` 的 `/app`、`/api/workspace/pages`、`/notes-offline.html`、`/build-info.json` 均回 200，最後一項為 no-cache 且正確顯示 development／dirty，沒有將含未提交修改的本機 bundle 誤標正式版。

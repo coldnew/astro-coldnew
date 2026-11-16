@@ -2,40 +2,127 @@ name: CI
 
 on:
   push:
-    branches: [astro]
+    branches: [master]
+    tags: ['v*']
   pull_request:
-    branches: [astro]
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   ci:
+    timeout-minutes: 90
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
     steps:
-      - name: Checkout
+      - name: Checkout complete source history
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'npm'
 
+      - name: Install pinned rtk
+        uses: actions/github-script@v7
+        with:
+          script: await require('./.github/scripts/install-rtk.cjs')({ core })
+
+      - name: Verify tag source and master ancestry
+        if: startsWith(github.ref, 'refs/tags/')
+        run: rtk proxy node scripts/release-ci.mjs source "$RELEASE_TAG"
+
       - name: Install dependencies
-        run: npm ci
+        run: rtk proxy npm ci
 
       - name: Lint
-        run: npm run lint
+        run: rtk npm run lint
 
       - name: Format check
-        run: npm run format:check
+        run: rtk npm run format:check
 
       - name: Type check
-        run: npx astro check
+        run: rtk proxy npx astro check
 
       - name: Test
-        run: npm run test:run
+        run: rtk npm run test:run
 
-      - name: Install browser for verification
-        run: npx playwright install --with-deps chromium firefox
+      - name: Install browsers for verification
+        run: rtk proxy npx playwright install --with-deps chromium firefox webkit
 
       - name: Verify standalone notes and publication isolation
-        run: npm run verify:notes
+        run: rtk npm run verify:notes
+
+      - name: Verify PWA and offline workflows
+        run: |
+          rtk proxy node scripts/verify-notes-pwa.mjs
+          rtk proxy node scripts/verify-notes-offline-reading.mjs
+          rtk proxy node scripts/verify-notes-offline-editing.mjs
+          rtk proxy node scripts/verify-notes-offline-attachments.mjs
+
+      - name: Build both products from this source
+        run: |
+          rtk npm run build
+          rtk npm run notes:build
+
+      - name: Verify public static output
+        run: rtk npm run verify:release
+
+      - name: Verify and package tagged artifacts
+        if: startsWith(github.ref, 'refs/tags/')
+        run: rtk proxy node scripts/release-ci.mjs package "$RELEASE_TAG" "$RUNNER_TEMP/release-artifacts"
+
+      - name: Retain verified release artifacts
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ github.sha }}
+          path: ${{ runner.temp }}/release-artifacts/
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/') && github.event_name == 'push'
+    needs: ci
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout verified tag
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install pinned rtk
+        uses: actions/github-script@v7
+        with:
+          script: await require('./.github/scripts/install-rtk.cjs')({ core })
+
+      - name: Download verified artifacts from this run
+        uses: actions/download-artifact@v4
+        with:
+          name: release-${{ github.sha }}
+          path: ${{ runner.temp }}/release-artifacts/
+
+      - name: Verify remote source and create or verify Release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: rtk proxy node scripts/release-ci.mjs publish "$RELEASE_TAG" "$RUNNER_TEMP/release-artifacts"

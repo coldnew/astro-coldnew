@@ -1,7 +1,6 @@
-import { execFileSync } from 'node:child_process';
-import { writeFile } from 'node:fs/promises';
 // @ts-nocheck
 
+import { fileURLToPath } from 'node:url';
 import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
@@ -25,12 +24,19 @@ import { remarkVideoEmbeds } from './astro/mdx/src/remark-video-embeds.ts';
 import { cmsDevServer } from './scripts/cms-dev-server.mjs';
 import { writeLegacyRedirects } from './scripts/legacy-redirects.mjs';
 import {
+  assertSameBuildSource,
+  buildInfo,
+  writeBuildInfo,
+} from './scripts/lib/build-info.mjs';
+import {
   copyPublishedAssets,
   servePublishedAssets,
 } from './scripts/published-assets.mjs';
 import { generatedContentDir } from './scripts/workspace-paths.mjs';
 import { workspaceViteCache } from './scripts/workspace-vite-cache.mjs';
 import { languages } from './src/shiki/index.ts';
+
+let provenance;
 
 // Convert class to className for React compatibility
 function rehypeClassToClassName() {
@@ -126,27 +132,12 @@ export default defineConfig({
     {
       name: 'build-provenance',
       hooks: {
+        'astro:build:start': () => {
+          provenance = buildInfo(process.cwd());
+        },
         'astro:build:done': async ({ dir }) => {
-          const commit = execFileSync('git', ['rev-parse', 'HEAD'], {
-            encoding: 'utf8',
-          }).trim();
-          const dirty = Boolean(
-            execFileSync(
-              'git',
-              ['status', '--porcelain', '--untracked-files=normal'],
-              { encoding: 'utf8' }
-            ).trim()
-          );
-          await writeFile(
-            new URL('build-info.json', dir),
-            JSON.stringify({
-              commit,
-              dirty,
-              builtAt: new Date().toISOString(),
-              // Set by the notes app's deploy job to confirm the live build.
-              deployId: process.env.BLOG_DEPLOY_ID || undefined,
-            }) + '\n'
-          );
+          assertSameBuildSource(provenance, buildInfo(process.cwd()));
+          await writeBuildInfo(fileURLToPath(dir), provenance);
         },
       },
     },

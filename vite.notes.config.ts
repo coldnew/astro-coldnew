@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
+import { notesBuildInfoPlugin } from './scripts/lib/build-info.mjs';
 import { acquireNotesAssetLease } from './scripts/lib/notes-assets.mjs';
 import { notesPwaPlugin } from './scripts/notes-pwa.mjs';
 
@@ -11,6 +12,7 @@ export default defineConfig({
   esbuild: { jsx: 'automatic' },
   plugins: [
     tailwindcss(),
+    notesBuildInfoPlugin(),
     notesPwaPlugin(),
     {
       name: 'notes-asset-gate',

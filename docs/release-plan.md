@@ -2,7 +2,7 @@
 
 以推送到 `master` 的完整版本建立 annotated Git tag，`v0.1.0` 是第一個基準。後續一般 commit 先累積到 `Unreleased`，選定發版時才建立下一個 tag。Git tag 表示軟體來源版本；筆記 revision、儲存 requestId 與公開部署仍各自獨立。
 
-REL01 版本解析與準備工具已實作；REL02／REL03 仍待完成，尚未建立 tag、push、GitHub Release 或部署。
+REL01／REL02 版本準備、共用 build-info 與 CI 已實作；REL03 乾淨候選驗證及正式切版仍待完成，尚未建立 tag、push、GitHub Release 或部署。
 
 ## v0.1.0 範圍與目前狀態
 
@@ -11,7 +11,7 @@ REL01 版本解析與準備工具已實作；REL02／REL03 仍待完成，尚未
 - 尚未提交的資料庫介面、模板等修改不自動納入。INC07／INC08 與 AIST 未完成項目也不列為 v0.1.0 已提供能力。
 - 查核時遠端 `master` 為 `4243c7bcb8e1a49ca1ad126ed9f2a248c41864e0`，尚未包含上述本機成果。因此「推送到 master」是首次發版的待執行步驟，不能記成已發布。實際執行前必須重新讀取遠端 refs。
 
-目前本機與遠端都沒有 tag；`package.json:4` 與 `package-lock.json:3`、`:8` 仍為 `0.0.1`。CI 只監看 `astro` 分支，且使用 Node 22（`.github/workflows/ci.yml:5`、`:19`）。靜態建置已有 commit／dirty／builtAt（`astro.config.mjs:127`），部署會另外 push 到 Pages repository（`scripts/deploy.sh:98`）。這些既有流程需銜接，不能把軟體 tag 與網站部署混為一件事。
+初次規劃時本機與遠端都沒有 tag；`package.json:4` 與 `package-lock.json:3`、`:8` 仍為 `0.0.1`。初次規劃的 CI 只監看 `astro` 分支，且使用 Node 22（`.github/workflows/ci.yml:5`、`:19`）。靜態建置已有 commit／dirty／builtAt（`astro.config.mjs:127`），部署會另外 push 到 Pages repository（`scripts/deploy.sh:98`）。REL02 已改為 master／PR／tag 與 Node 24，兩份 build-info 共用解析器，並提供驗證後的 Release job；詳見 [REL02 實作說明](./release-ci.md)。軟體 tag 與網站部署仍分開。
 
 ## 版本規則
 
