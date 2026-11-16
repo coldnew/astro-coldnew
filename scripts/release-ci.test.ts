@@ -308,6 +308,15 @@ it('keeps CI read-only until verified tag artifacts reach a separate release job
       for (const line of step.run.trim().split('\n'))
         expect(line.trim()).toMatch(/^rtk /);
   }
+  const build = workflow.jobs.ci.steps.find(
+    (step) => step.name === 'Build both products from committed Blog fixtures'
+  );
+  const verify = workflow.jobs.ci.steps.find(
+    (step) => step.name === 'Verify public static output'
+  );
+  expect(build.run).toContain('rtk npm run notes:import');
+  expect(build.env.WORKSPACE_DIR).toContain('runner.temp');
+  expect(verify.env).toEqual(build.env);
   expect(JSON.stringify(workflow)).not.toMatch(
     /deploy\.sh|npm run deploy|--force|--tags/
   );

@@ -70,12 +70,19 @@ jobs:
           rtk proxy node scripts/verify-notes-offline-editing.mjs
           rtk proxy node scripts/verify-notes-offline-attachments.mjs
 
-      - name: Build both products from this source
+      - name: Build both products from committed Blog fixtures
+        env:
+          WORKSPACE_DIR: ${{ runner.temp }}/blog-ci/workspace
+          PUBLICATION_DIR: ${{ runner.temp }}/blog-ci/publications
         run: |
+          rtk npm run notes:import
           rtk npm run build
           rtk npm run notes:build
 
       - name: Verify public static output
+        env:
+          WORKSPACE_DIR: ${{ runner.temp }}/blog-ci/workspace
+          PUBLICATION_DIR: ${{ runner.temp }}/blog-ci/publications
         run: rtk npm run verify:release
 
       - name: Verify and package tagged artifacts

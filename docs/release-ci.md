@@ -8,6 +8,8 @@ notes server 的 `/build-info.json` 回傳所服務 bundle 的資訊，使用 no
 
 `.github/workflows/ci.yml` 監看 master push、對 master 的 PR 與 `v*` tag；tag 格式另由程式嚴格驗證。所有 job 使用 Node 24，透過無 shell bootstrap 安裝固定 rtk 0.30.1，核對官方 Linux musl archive 的固定 SHA-256，再將所有 CLI 明確交由 rtk 執行。下載來源與摘要見 `.github/scripts/install-rtk.cjs`；更新 rtk 必須同步重新核對版本與摘要。
 
+Blog 建置與靜態驗收先以 `notes:import` 從已提交 `src/content/blog` 建立 runner.temp 下的隔離工作區／公開快照，兩步使用相同路徑；不讀取開發者未追蹤的 workspace。正式 artifact 仍只包含經公開篩選的 dist。
+
 - 一般 CI 只有 contents:read，執行 lockfile 安裝、lint、format、型別、全單元測試、notes 整合、PWA／離線瀏覽器回歸、兩份建置及靜態網站驗收。PR 不持有 release write token。
 - tag checkout 使用完整歷史，先核對 exact annotated tag、版本／changelog 與來源屬於 origin/master 歷史。嚴格 `RELEASE_TAG` 傳入建置，不符合就失敗；不使用最近 tag 推測正式版。
 - tag 建置完成後，核對兩份 build-info，封裝 Blog 與 notes UI 壓縮檔。manifest 記錄 commit、tag object SHA、版本、原始 changelog 文字、兩份建置資訊、大小與 SHA-256。只封裝 dist／dist-notes，不打包工作區、設定、金鑰或 publications 原始資料。
