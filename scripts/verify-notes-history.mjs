@@ -117,12 +117,40 @@ try {
         `${origin}/app?workspace=${workspace}&path=${encodeURIComponent(a.path)}`
       );
       await showing('Alpha Page');
-      await page.locator('[data-slate-string]').filter({ hasText: 'Paragraph 80 keeps the page tall enough to scroll.' }).waitFor();
-      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await page
+        .locator('[data-slate-string]')
+        .filter({
+          hasText: 'Paragraph 80 keeps the page tall enough to scroll.',
+        })
+        .waitFor();
       const startLength = await page.evaluate(() => history.length);
       await page.evaluate(() => window.scrollTo(0, 700));
       await page.waitForFunction(() => Math.abs(window.scrollY - 700) < 4);
+      // Below 600px the sticky top bar gains a status row while a page opens
+      // and the browser's scroll anchoring moves the page by that row. Observe
+      // the position the page is really left at instead of assuming 700.
+      const topbarHeight = () =>
+        document.querySelector('.cms-topbar').getBoundingClientRect().height;
+      const topbarBefore = await page.evaluate(topbarHeight);
+      await page.evaluate(() => {
+        const push = history.pushState;
+        history.pushState = function (...args) {
+          window.__left ??= {
+            scrollY: window.scrollY,
+            topbar: document
+              .querySelector('.cms-topbar')
+              .getBoundingClientRect().height,
+          };
+          return push.apply(this, args);
+        };
+      });
       await open('Beta Page');
+      const left = await page.evaluate(() => window.__left);
+      assert(
+        Math.abs(left.scrollY - 700 - (left.topbar - topbarBefore)) < 4,
+        `left at 700 plus only the top bar growth: ${JSON.stringify(left)}`
+      );
+      if (width >= 900) assert(Math.abs(left.scrollY - 700) < 4);
       assert.equal(await page.evaluate(() => window.scrollY), 0);
       // Source mode is remembered for this entry only.
       await page.getByRole('button', { name: 'MDX 原始碼' }).first().click();
@@ -145,7 +173,10 @@ try {
       await page.goBack();
       await showing('Alpha Page');
       assert.equal(urlPath(), a.path);
-      await page.waitForFunction(() => Math.abs(window.scrollY - 700) < 4);
+      await page.waitForFunction(
+        (y) => Math.abs(window.scrollY - y) < 4,
+        left.scrollY
+      );
       await page.goForward();
       await showing('Beta Page');
       await page.goForward();

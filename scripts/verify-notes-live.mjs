@@ -140,7 +140,17 @@ try {
     // 1. A clean page follows an edit made outside the app (e.g. git pull).
     await external('Changed by git pull.');
     await body.filter({ hasText: 'Changed by git pull.' }).waitFor();
-    await page.locator('.cms-save-status[data-state="saved"]').waitFor();
+    // Since aba6ec51 a clean page adopts the new revision through sync: it
+    // ends confirmed as saved, with no conflict, error or draft to review.
+    await page
+      .locator('.cms-save-status[data-state="saved"]')
+      .filter({ hasText: '筆記已儲存' })
+      .waitFor();
+    assert.equal(
+      await page.locator('.cms-error, .cms-draft-offer').count(),
+      0,
+      'a clean page follows disk without a conflict or draft offer'
+    );
     assert.equal(await page.evaluate(() => window.__live), 1);
     assert.equal(
       new URL(page.url()).searchParams.get('path'),
@@ -339,13 +349,16 @@ try {
     await page.keyboard.type(' Keep new typing.');
     await body.filter({ hasText: 'Keep new typing.' }).waitFor();
     releaseRead();
+    // Since aba6ec51 the read is a three-way sync: both sides changed the
+    // same paragraph, so it stops as a conflict and keeps both.
     await page
       .locator('.cms-error')
       .filter({
         hasText:
-          '讀取磁碟版本期間已有本機修改，未取代目前內容；請比較版本後再繼續。',
+          '此頁已在其他地方修改。兩端修改了相同內容，請比較版本。 本機與伺服器內容皆保留。',
       })
       .waitFor();
+    await page.locator('.cms-save-status[data-state="conflict"]').waitFor();
     await body.filter({ hasText: 'Keep new typing.' }).waitFor();
     assert.match(await readFile(movedFile, 'utf8'), /Remote during read/);
     await page.waitForFunction(hasStoredDraft, {

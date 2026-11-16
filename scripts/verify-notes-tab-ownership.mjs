@@ -129,6 +129,22 @@ try {
             open.onerror = () => reject(open.error);
           })
       );
+    // Since 6408b215 a predecessor's draft is read without taking its writer
+    // slot: it is offered and only loaded when chosen.
+    const restoreOffered = async (page, text) => {
+      const offer = page.locator('.cms-draft-offer');
+      await offer.waitFor();
+      assert(
+        !(await page.locator('[data-yoopta-block-id]').allTextContents())
+          .join('\n')
+          .includes(text),
+        'a predecessor draft is not loaded before it is chosen'
+      );
+      await offer
+        .getByRole('button', { name: '還原草稿', exact: true })
+        .click();
+      await page.getByText('已還原本機草稿').first().waitFor();
+    };
     const parentSession = await session(parent);
     await edit(parent, 'Parent unsaved branch');
     await parent
@@ -140,7 +156,7 @@ try {
     }, url);
     const popup = await popupReady;
     await ready(popup);
-    await popup.getByText('已還原此分頁未儲存的內容').first().waitFor();
+    await restoreOffered(popup, 'Parent unsaved branch');
     assert(
       (await popup.locator('[data-yoopta-block-id]').allTextContents())
         .join('\n')
@@ -230,12 +246,27 @@ try {
     await clone.reload();
     await ready(clone);
 
-    assert.notEqual(
-      await session(clone),
-      cloneSession,
-      'no handoff: allocate a new writer'
+    // Since 918edb9f a free lifetime lock proves the reloaded document's
+    // predecessor is gone, so its writer slot is reused. Without Web Locks
+    // (non-secure origins) a missing handoff still forces a new writer.
+    const lifetimeLocks = await clone.evaluate(
+      () => typeof navigator.locks !== 'undefined'
     );
-    await clone.getByText('已還原此分頁未儲存的內容').first().waitFor();
+    if (lifetimeLocks) {
+      assert.equal(
+        await session(clone),
+        cloneSession,
+        'no handoff: a held lifetime lock keeps the same writer'
+      );
+      await clone.getByText('已還原此分頁未儲存的內容').first().waitFor();
+    } else {
+      assert.notEqual(
+        await session(clone),
+        cloneSession,
+        'no handoff: allocate a new writer'
+      );
+      await restoreOffered(clone, branches[2][1]);
+    }
     await clone
       .getByRole('button', { name: 'MDX 原始碼', exact: true })
       .click();
@@ -244,12 +275,23 @@ try {
         await clone.getByLabel('MDX 原始碼', { exact: true }).innerText()
       ).includes(branches[2][1])
     );
-    assert(
-      (await records(clone)).some(
-        (draft) => draft.retained && draft.markdown === branches[2][1]
-      ),
-      'unproven predecessor stays as an independent retained snapshot'
-    );
+    if (lifetimeLocks)
+      assert(
+        (await records(clone)).some(
+          (draft) =>
+            draft.session === cloneSession && draft.markdown === branches[2][1]
+        ),
+        'the proven writer keeps its own draft'
+      );
+    else
+      assert(
+        (await records(clone)).some(
+          (draft) =>
+            (draft.retained || draft.session === cloneSession) &&
+            draft.markdown === branches[2][1]
+        ),
+        'unproven predecessor stays as an independent snapshot'
+      );
 
     // Two documents compete for the same provably released namespace. Exactly
     // one can acquire it; the transaction forces the other to fork.
@@ -293,6 +335,10 @@ try {
     const acquired = await Promise.all(contenders.map(session));
     assert.notEqual(acquired[0], acquired[1]);
     assert.equal(acquired.filter((id) => id === releasedSession).length, 1);
+    // Each tab keeps one event stream and browsers allow six HTTP/1.1
+    // connections per server (see workspace-events.ts). A sixth open tab gets
+    // no connection for its requests in Firefox, so release the finished ones.
+    await Promise.all(contenders.map((page) => page.close()));
 
     // A cached/frozen document retains ownership; lack of a heartbeat never
     // permits a new writer to reuse its key.
