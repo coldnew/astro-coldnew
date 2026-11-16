@@ -244,6 +244,7 @@ import {
   slashOpensAfter,
 } from './slash-complete';
 import type { SourceEditorHandle } from './source-editor';
+import { HttpError, sourceReadFailure } from './source-read-failure';
 import { retainSyncHistory } from './sync-editor-history';
 import { traceSync } from './sync-timing';
 import { TasksView } from './TasksView';
@@ -1239,8 +1240,9 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const payload = await response.json();
 
   if (!response.ok) {
-    throw new Error(
-      `${response.status}: ${payload.error ?? 'CMS request failed'}`
+    throw new HttpError(
+      `${response.status}: ${payload.error ?? 'CMS request failed'}`,
+      response.status
     );
   }
 
@@ -2635,6 +2637,49 @@ export function CmsApp() {
     displayedEntryRef.current = next;
   };
 
+  /**
+   * The open note's source cannot be verified any more: stop writing back and
+   * keep the text on this device as a recoverable draft.
+   */
+  const pauseForUnverifiedSource = (expectedId: string, request: number) => {
+    const localMarkdown = latestMarkdownRef.current();
+    const originalPath = currentRef.current.selectedPath;
+    updateRecoveryMode({
+      id: expectedId,
+      path: originalPath,
+      baseRevision: revisionRef.current,
+      reason: 'unverified',
+    });
+    setSelectedPath('');
+    currentRef.current = {
+      ...currentRef.current,
+      markdown: localMarkdown,
+      selectedPath: '',
+    };
+    setMarkdown(localMarkdown);
+    dirtyRef.current = true;
+    setDirty(true);
+    setPreviewUrl('');
+    setMode('markdown');
+    modeRef.current = 'markdown';
+    writeEntry(
+      { workspaceId: currentRef.current.form.workspaceId, path: '' },
+      'replace'
+    );
+    void writeDraftRef.current(localMarkdown)?.then(() => {
+      if (request !== selectionRequestRef.current || !recoveryModeRef.current)
+        return;
+      writeEntry(
+        {
+          workspaceId: currentRef.current.form.workspaceId,
+          path: '',
+          draft: draftKey(expectedId, draftSessionId),
+        },
+        'replace'
+      );
+    });
+  };
+
   const selectPost = async (
     path: string,
     options: SelectOptions = {},
@@ -2822,45 +2867,7 @@ export function CmsApp() {
           expectedId &&
           expectedId === draftPageRef.current
         ) {
-          const localMarkdown = latestMarkdownRef.current();
-          const originalPath = currentRef.current.selectedPath;
-          updateRecoveryMode({
-            id: expectedId,
-            path: originalPath,
-            baseRevision: revisionRef.current,
-            reason: 'unverified',
-          });
-          setSelectedPath('');
-          currentRef.current = {
-            ...currentRef.current,
-            markdown: localMarkdown,
-            selectedPath: '',
-          };
-          setMarkdown(localMarkdown);
-          dirtyRef.current = true;
-          setDirty(true);
-          setPreviewUrl('');
-          setMode('markdown');
-          modeRef.current = 'markdown';
-          writeEntry(
-            { workspaceId: currentRef.current.form.workspaceId, path: '' },
-            'replace'
-          );
-          void writeDraftRef.current(localMarkdown)?.then(() => {
-            if (
-              request !== selectionRequestRef.current ||
-              !recoveryModeRef.current
-            )
-              return;
-            writeEntry(
-              {
-                workspaceId: currentRef.current.form.workspaceId,
-                path: '',
-                draft: draftKey(expectedId, draftSessionId),
-              },
-              'replace'
-            );
-          });
+          pauseForUnverifiedSource(expectedId, request);
         }
         setError(
           `無法開啟筆記，原內容與草稿仍保留：${error instanceof Error ? error.message : String(error)}`
@@ -3545,8 +3552,18 @@ export function CmsApp() {
       setStatus('已合併其他連線的修改，等待儲存');
     } catch (error) {
       if (!sourceRead) {
-        if (request === selectionRequestRef.current)
+        if (request !== selectionRequestRef.current) return;
+        const failure = sourceReadFailure(error);
+        if (failure === 'missing' && id === draftPageRef.current) {
+          // The file is gone or now holds another note; this is not a lost connection.
+          settleEditorInput();
+          pauseForUnverifiedSource(id, request);
+          setError(`無法開啟筆記，原內容與草稿仍保留：${errorText(error)}`);
+          setStatus('無法開啟筆記');
+        } else if (failure === 'offline')
           setStatus('連線中斷，修改保留於此裝置；重連後繼續同步');
+        else
+          setStatus(`無法讀取最新版本，修改保留於此裝置：${errorText(error)}`);
         return;
       }
       if (request === selectionRequestRef.current) {
