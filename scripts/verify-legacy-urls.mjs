@@ -12,6 +12,7 @@ import {
   planLegacyRedirects,
   redirectFile,
 } from './legacy-redirects.mjs';
+import { legacyBrowserCases } from './lib/static-corpus.mjs';
 import { createPublicationStore } from './publication-store.mjs';
 import { startStaticPreview } from './static-preview.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
@@ -20,6 +21,7 @@ const publications = await createPublicationStore(publicationDir(), {
   notesRoot: pagesDir(),
 }).active();
 const plan = planLegacyRedirects(publications);
+const cases = legacyBrowserCases(plan, publications, process.env.STATIC_CORPUS);
 assert.deepEqual(
   JSON.parse(await readFile('dist/legacy-redirects.json', 'utf8')),
   plan
@@ -106,13 +108,7 @@ try {
     const browser = await engine.launch();
     try {
       const page = await browser.newPage();
-      for (const alias of [
-        '/e71fca4a/',
-        '/pratice/project_euler_clojure/index.html',
-        '/blog/2013/06/29_dafa8.html',
-        '/categories/ultra96/',
-        '/tags/raspberry-pi/',
-      ]) {
+      for (const alias of cases.aliases) {
         const target = plan.redirects.find(
           (entry) => redirectFile(entry.from) === redirectFile(alias)
         )?.to;
@@ -127,14 +123,9 @@ try {
         assert.equal(new URL(page.url()).hash, '#section');
         assert.equal(new URL(page.url()).search, '?from=legacy');
       }
-      for (const url of [
-        '/tags/',
-        '/categories/',
-        '/tags/c/c++/',
-        '/tags/c/',
-        '/categories/未分類/',
-      ]) {
-        await page.goto(preview.origin + url);
+      for (const url of cases.taxonomy) {
+        const response = await page.goto(preview.origin + url);
+        assert.equal(response.status(), 200, `Missing taxonomy: ${url}`);
         for (const width of [390, 1440]) {
           await page.setViewportSize({ width, height: 1000 });
           assert(
@@ -156,11 +147,13 @@ try {
             link
           );
       }
-      await page.goto(`${preview.origin}/tags/c/`);
-      assert(
-        (await page.locator('main a[href="/tags/c++/"]').count()) > 0,
-        'Ambiguous Hexo tag must remain discoverable'
-      );
+      if (cases.requireAmbiguousTag) {
+        await page.goto(`${preview.origin}/tags/c/`);
+        assert(
+          (await page.locator('main a[href="/tags/c++/"]').count()) > 0,
+          'Ambiguous Hexo tag must remain discoverable'
+        );
+      }
       console.log(
         `${name}: exact legacy redirects preserve query/hash; tags/categories links and RWD passed`
       );
@@ -173,6 +166,8 @@ try {
 }
 console.log(
   JSON.stringify({
+    corpus: process.env.STATIC_CORPUS || 'full',
+    unavailableLegacyPosts: legacyConfig.posts.length - metadata,
     redirects: plan.redirects.length,
     legacyMetadata: metadata,
     tags: countsSize('tags'),
