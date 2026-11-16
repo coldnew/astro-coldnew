@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { text as streamText } from 'node:stream/consumers';
 import { setTimeout as delay } from 'node:timers/promises';
-import { chromium, firefox, webkit, devices } from 'playwright';
+import { chromium, devices, firefox, webkit } from 'playwright';
 import { createNotesHarness, until, waitSaved } from './lib/notes-harness.mjs';
 
 const fixture = await createNotesHarness({ prefix: 'notes-offline-editing-' });

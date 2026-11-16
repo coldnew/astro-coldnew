@@ -5,7 +5,6 @@ import {
   type YooEditor,
   YooptaPlugin,
 } from '@yoopta/editor';
-import { ThreadsCard } from '../ThreadsCard';
 import {
   Activity,
   BookMarked,
@@ -41,6 +40,7 @@ import { LeetCodeStats } from '../LeetCodeStats';
 import { LinkButtons } from '../LinkButtons';
 import { TableOfContents } from '../TableOfContents';
 import { TestCaseRunner } from '../TestCaseRunner';
+import { ThreadsCard } from '../ThreadsCard';
 import { CardOptions } from './CardOptions';
 import {
   COMPONENTS,
@@ -541,7 +541,9 @@ function BookmarkBlock({ props, update, blockId }: Parameters<Renderer>[0]) {
 }
 
 function parseThreadsAuthor(title: string) {
-  const match = String(title || '').match(/^(.*)\s*\(@([^)]+)\)\s*on Threads$/i);
+  const match = String(title || '').match(
+    /^(.*)\s*\(@([^)]+)\)\s*on Threads$/i
+  );
   if (match) return { author: match[1].trim(), handle: `@${match[2].trim()}` };
   return { author: title, handle: '' };
 }
@@ -556,7 +558,7 @@ function ThreadsBlock({ props, update, blockId }: Parameters<Renderer>[0]) {
     if (url) return;
     const timer = window.setTimeout(() => field.current?.focus(), 80);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [url]);
   const fetchCard = async (target: string) => {
     setBusy(true);
     setError('');
@@ -567,7 +569,8 @@ function ThreadsBlock({ props, update, blockId }: Parameters<Renderer>[0]) {
         body: JSON.stringify({ url: target }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error ?? '無法建立 Threads 貼文');
+      if (!response.ok)
+        throw new Error(payload.error ?? '無法建立 Threads 貼文');
       const card = payload.bookmark as BookmarkData;
       const { handle } = parseThreadsAuthor(card.title);
       update({

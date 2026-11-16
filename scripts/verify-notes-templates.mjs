@@ -156,7 +156,10 @@ try {
     assert.match(raw, new RegExp(`## 日期 <Date value="${today}" />`));
     assert.match(raw, /- \[ \] 待辦 週[日一二三四五六]\n/);
     assert.match(raw, /icon: "?📝"?/);
-    assert.match(raw, /待辦 週[日一二三四五六]\n---|待辦 週[日一二三四五六]\n$/);
+    assert.match(
+      raw,
+      /待辦 週[日一二三四五六]\n---|待辦 週[日一二三四五六]\n$/
+    );
     assert.match(raw, /- meeting/);
     assert.doesNotMatch(raw, /template|TemplateValue/);
     assert.match(raw, /published: false/);

@@ -142,7 +142,10 @@ export function NotionImportDialog({
       const response = await fetch('/api/workspace/notion/apply', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ zipBase64, options: { workspaceId: _workspaceId } }),
+        body: JSON.stringify({
+          zipBase64,
+          options: { workspaceId: _workspaceId },
+        }),
       });
 
       if (!response.ok) {

@@ -1,4 +1,9 @@
-import { ExternalCard, ExternalCardBody, ExternalCardFooter, ExternalCardHeader } from './ExternalCard';
+import {
+  ExternalCard,
+  ExternalCardBody,
+  ExternalCardFooter,
+  ExternalCardHeader,
+} from './ExternalCard';
 
 export function ThreadsCard({
   url = '',
@@ -22,11 +27,7 @@ export function ThreadsCard({
   width?: string;
 }) {
   if (!/^https?:\/\//i.test(url)) return null;
-  const name = author?.trim()
-    ? author
-    : handle
-      ? handle
-      : 'Threads';
+  const name = author?.trim() ? author : handle ? handle : 'Threads';
   const subtitle = author?.trim() && handle ? handle : '';
   const href = url;
   const profile = handle

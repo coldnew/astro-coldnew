@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { chromium, firefox, webkit, devices } from 'playwright';
+import { chromium, devices, firefox, webkit } from 'playwright';
 import { createNotesHarness, until, waitSaved } from './lib/notes-harness.mjs';
 
 const fixture = await createNotesHarness({ prefix: 'notes-offline-reading-' });
@@ -112,17 +112,27 @@ try {
     await controls(page);
     if (engine === chromium) {
       await page.evaluate(async () => {
-        const worker = (await navigator.serviceWorker.getRegistration('/app')).active;
+        const worker = (await navigator.serviceWorker.getRegistration('/app'))
+          .active;
         const prototype = Object.getPrototypeOf(worker);
         const original = prototype.postMessage;
-        window.restoreOfflineCapability = () => { prototype.postMessage = original; };
-        prototype.postMessage = function(data, ...args) {
+        window.restoreOfflineCapability = () => {
+          prototype.postMessage = original;
+        };
+        prototype.postMessage = function (data, ...args) {
           if (data === 'notes-offline-reader-capability') return;
           return original.call(this, data, ...args);
         };
       });
-      await page.getByRole('button', { name: '供此裝置離線使用', exact: true }).click();
-      await page.getByText('離線閱讀介面尚未啟用。請先完成儲存，關閉所有工作區視窗後重新開啟，再下載。', { exact: true }).waitFor();
+      await page
+        .getByRole('button', { name: '供此裝置離線使用', exact: true })
+        .click();
+      await page
+        .getByText(
+          '離線閱讀介面尚未啟用。請先完成儲存，關閉所有工作區視窗後重新開啟，再下載。',
+          { exact: true }
+        )
+        .waitFor();
       assert.equal((await copies(page)).length, 0);
       await page.evaluate(() => window.restoreOfflineCapability());
     }
@@ -136,7 +146,7 @@ try {
         console.log(await page.locator('.cms-offline-page').innerText());
         throw error;
       });
-    let stored = await copies(page);
+    const stored = await copies(page);
     assert.equal(stored.length, 1);
     assert.equal(stored[0].id, post.id);
     assert.equal(stored[0].markdown, post.markdown);

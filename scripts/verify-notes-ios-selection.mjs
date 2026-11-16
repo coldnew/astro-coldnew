@@ -87,14 +87,26 @@ try {
     if (options.viewport.width <= 640) {
       const history = page.getByRole('group', { name: '編輯歷史' });
       await history.waitFor();
-      assert.equal(await history.getByRole('button', { name: '撤銷', exact: true }).isDisabled(), true);
-      assert.equal(await history.getByRole('button', { name: '重做', exact: true }).isDisabled(), true);
+      assert.equal(
+        await history
+          .getByRole('button', { name: '撤銷', exact: true })
+          .isDisabled(),
+        true
+      );
+      assert.equal(
+        await history
+          .getByRole('button', { name: '重做', exact: true })
+          .isDisabled(),
+        true
+      );
       for (const button of await history.getByRole('button').all()) {
         const bounds = await button.boundingBox();
         assert(bounds.width >= 44 && bounds.height >= 44);
       }
       await page.getByLabel('區塊工具', { exact: true }).tap();
-      await page.getByRole('button', { name: 'Callout', exact: true }).waitFor();
+      await page
+        .getByRole('button', { name: 'Callout', exact: true })
+        .waitFor();
       await page.getByLabel('區塊工具', { exact: true }).tap();
     }
     assert.equal(
@@ -187,18 +199,31 @@ try {
       const undo = history.getByRole('button', { name: '撤銷', exact: true });
       const redo = history.getByRole('button', { name: '重做', exact: true });
       await undo.tap();
-      await fixture.saved(source.id, (post) => !post.markdown.includes('**Selection**'));
+      await fixture.saved(
+        source.id,
+        (post) => !post.markdown.includes('**Selection**')
+      );
       await waitSaved(page);
       await redo.tap();
-      await fixture.saved(source.id, (post) => post.markdown.includes('**Selection**'));
+      await fixture.saved(source.id, (post) =>
+        post.markdown.includes('**Selection**')
+      );
       await waitSaved(page);
       await page.getByLabel('區塊工具', { exact: true }).tap();
       await page.getByRole('button', { name: 'Callout', exact: true }).tap();
-      await fixture.saved(source.id, (post) => post.markdown.includes('> [!NOTE]'));
-      assert.equal(await page.locator('.cms-block-tools').getAttribute('open'), null);
+      await fixture.saved(source.id, (post) =>
+        post.markdown.includes('> [!NOTE]')
+      );
+      assert.equal(
+        await page.locator('.cms-block-tools').getAttribute('open'),
+        null
+      );
       await waitSaved(page);
       await undo.tap();
-      await fixture.saved(source.id, (post) => !post.markdown.includes('> [!NOTE]'));
+      await fixture.saved(
+        source.id,
+        (post) => !post.markdown.includes('> [!NOTE]')
+      );
       await waitSaved(page);
       await page
         .locator('[data-yoopta-block-id]')
