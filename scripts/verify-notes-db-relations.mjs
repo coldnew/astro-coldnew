@@ -112,6 +112,14 @@ try {
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });
+    // Playwright's Firefox driver loses frame tracking when the notes service
+    // worker serves a later /app navigation (crash in frames.js or a page that
+    // stops answering), so Firefox runs as a browser without that API. The
+    // worker is covered by verify-notes-pwa/offline-*.
+    if (name === 'firefox')
+      await page.addInitScript(() => {
+        delete Navigator.prototype.serviceWorker;
+      });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(
@@ -218,12 +226,11 @@ try {
     const forwardBefore = (await api(`page?id=${taskRow.id}`)).post;
     const appBefore = (await api(`page?id=${app.id}`)).post;
     let repairPosts = 0;
+    const isRepair = (request) =>
+      request.method() === 'POST' &&
+      new URL(request.url()).pathname === '/api/workspace/database/cell';
     const captureRepair = (request) => {
-      if (
-        request.method() === 'POST' &&
-        new URL(request.url()).pathname === '/api/workspace/database/cell'
-      )
-        repairPosts++;
+      if (isRepair(request)) repairPosts++;
     };
     page.on('request', captureRepair);
     await page.reload();
@@ -239,6 +246,8 @@ try {
       missing.revision
     );
     await reconcile.focus();
+    // The server can finish before Firefox reports the request to Playwright.
+    const repairSeen = page.waitForRequest(isRepair);
     await page.keyboard.press('Enter');
     for (let attempt = 0; ; attempt++) {
       const repaired = (await api(`page?id=${website.id}`)).post;
@@ -258,6 +267,7 @@ try {
         throw new Error('Explicit inverse reconciliation did not complete');
       await delay(50);
     }
+    await repairSeen;
     assert.equal(repairPosts, 1);
     page.off('request', captureRepair);
     assert.equal(
