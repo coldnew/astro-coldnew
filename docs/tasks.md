@@ -2331,3 +2331,15 @@ REL02 服務驗證：Node 24 重建 notes 後，以 `--host 0.0.0.0 --port 4321`
 Tag 評估：CI 維護本身不另建 tag，Threads 相容修復於正式基準後屬 patch；目前首版仍為 v0.1.0，已記入 Unreleased。REL03 仍須確認未提交資料庫工作的版本範圍、重新取得遠端狀態並對實際切版 commit 完整驗證；本次沒有 tag、push、GitHub Release 或部署。
 
 REL03-Q-I 服務驗證：Node 24 重建 notes 後以 `--host 0.0.0.0 --port 4321` 重啟，保留 HTTP 與 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22`。loopback、ZeroTier `10.147.20.143`、LAN `192.168.100.65` 的 `/app`、`/api/workspace/pages`、`/notes-offline.html`、`/build-info.json` 均回 200；既有私人工作區持續可用。
+
+
+## REL03 v0.1.0 候選準備與完整驗收（2026-11-16，進行中）
+
+- [x] 重新 fetch 遠端 master／tags：master 為 `4243c7bcb8e1a49ca1ad126ed9f2a248c41864e0`，沒有 v0.1.0 tag；包含 INC06 的已提交來源可 fast-forward，未提交的資料庫／模板工作不納入。
+- [x] 獨立 worktree 使用 release:prepare 產生 0.1.0 根版本與繁體中文定稿說明，UTC 日期 2026-11-16，保留已知限制及版本／compare 連結。初候選 24085eba 在整合驗收發現舊測試定位後撤換；沒有對它建立 tag。
+- [x] 修正完整 notes 驗收的舊發布面板 selector、nested details、操作標籤與狀態字串；發布／不可變附件、實際磁碟失敗復原與摘要隔離回歸通過。手機目錄焦點檢查改用可見「筆記工具」標籤，Twitter 完整回歸通過。變更僅在驗證程式，不放寬寫入／隔離斷言。
+- [ ] REL03-V 對最終候選完成全部 notes、PWA／離線、兩份 build 及 static 驗收。候選 84829028 的 199 files／1133 tests、lint／format、Astro check（0 errors／0 warnings）通過；修正測試後的最終候選仍需核對。GitHub 卡片 Firefox 首輪 load 20 秒逾時保留紀錄，正在原條件重跑，未增加 timeout。
+- [ ] REL03-T 最終乾淨來源建立 annotated v0.1.0，核對 exact tag 與兩份正式產物。
+- [ ] REL03-R 重新核對遠端 refs 後 atomic push master＋指定 tag，驗證 tag CI 與同名 Release；不部署 Blog。Git SSH 可讀寫遠端，但本機 GitHub CLI 沒有登入、瀏覽器控制不可用，已請使用者完成 gh auth login 以核對私人 repository 的線上狀態，不索取 token。
+
+目前未建立來源 repository 的正式 tag、未 push、未建立 Release。tag 評估維持首版 v0.1.0，只有最終來源與驗收就緒才執行切版。紀錄位於 `/tmp/blog-rel03-*.log`；所有測試使用隔離工作區，現行 HTTP／ZeroTier 4321 服務保持可用。
