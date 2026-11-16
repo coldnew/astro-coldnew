@@ -137,9 +137,9 @@ try {
           .click();
       await panel.waitFor();
       if (!(await panel.evaluate((element) => element.open)))
-        await panel.locator('summary').click();
+        await panel.locator(':scope > summary').click();
       await panel
-        .getByRole('button', { name: '更新 Blog 發布版本', exact: true })
+        .getByRole('button', { name: '發布更新', exact: true })
         .waitFor();
     };
     await page.goto(
@@ -155,7 +155,7 @@ try {
           response.url().endsWith('/api/workspace/publish')
       );
       await panel
-        .getByRole('button', { name: '更新 Blog 發布版本', exact: true })
+        .getByRole('button', { name: '發布更新', exact: true })
         .click();
       const busy = await result;
       assert.equal(busy.status(), 409);
@@ -188,7 +188,7 @@ try {
             response.url().endsWith('/api/workspace/publish')
         );
         await panel
-          .getByRole('button', { name: '更新 Blog 發布版本', exact: true })
+          .getByRole('button', { name: '發布更新', exact: true })
           .click();
         const failed = await result;
         assert.equal(failed.status(), 503);
@@ -237,9 +237,7 @@ try {
         response.request().method() === 'POST' &&
         response.url().endsWith('/api/workspace/publish')
     );
-    await panel
-      .getByRole('button', { name: '更新 Blog 發布版本', exact: true })
-      .click();
+    await panel.getByRole('button', { name: '發布更新', exact: true }).click();
     const success = await result;
     assert.equal(success.status(), 200);
     const selected = (await success.json()).publication;
@@ -276,7 +274,7 @@ try {
           response.url().endsWith('/api/workspace/unpublish')
       );
       await panel
-        .getByRole('button', { name: '從下次 Blog 匯出撤下', exact: true })
+        .getByRole('button', { name: '從網站撤下', exact: true })
         .click();
       const failed = await result;
       assert.equal(failed.status(), 503);
@@ -301,7 +299,7 @@ try {
         response.url().endsWith('/api/workspace/unpublish')
     );
     await panel
-      .getByRole('button', { name: '從下次 Blog 匯出撤下', exact: true })
+      .getByRole('button', { name: '從網站撤下', exact: true })
       .click();
     assert.equal((await withdrawn).status(), 200);
     const final = JSON.parse(await readFile(manifest, 'utf8'));

@@ -110,7 +110,7 @@ try {
       !(await panel.getAttribute('open')) &&
       !(await panel.evaluate((element) => element.open))
     )
-      await panel.locator('summary').click();
+      await panel.locator(':scope > summary').click();
     await page.getByRole('button', { name, exact: true }).click();
   };
   const errors = [];
@@ -274,7 +274,7 @@ try {
     .getByLabel('Blog slug', { exact: true })
     .fill('publication-fixture');
   await page.getByLabel('Blog title', { exact: true }).fill('Public title A');
-  await publicationAction('建立 Blog 發布版本');
+  await publicationAction('發布到網站');
   const waitPublication = async (predicate) => {
     for (let attempt = 0; attempt < 80; attempt++) {
       const active = await publications.active();
@@ -288,14 +288,12 @@ try {
   const [first] = await waitPublication((active) => active.length === 1);
   await transfer('personal');
   assert.equal(
-    await page
-      .getByRole('button', { name: '更新 Blog 發布版本', exact: true })
-      .count(),
+    await page.getByRole('button', { name: '發布更新', exact: true }).count(),
     0
   );
   assert(
     await page
-      .getByRole('button', { name: '從下次 Blog 匯出撤下', exact: true })
+      .getByRole('button', { name: '從網站撤下', exact: true })
       .isVisible()
   );
   assert.equal(
@@ -309,8 +307,8 @@ try {
     const panel = page.locator('.cms-publication-panel');
     // Reopen to refresh: attachments can change without a note revision.
     if (await panel.evaluate((element) => element.open))
-      await panel.locator('summary').click();
-    await panel.locator('summary').click();
+      await panel.locator(':scope > summary').click();
+    await panel.locator(':scope > summary').click();
     await page.waitForFunction(
       (text) =>
         document
@@ -474,7 +472,7 @@ try {
   await saved((notes) => notes[0].markdown.includes(publicB));
   await openSettings();
   await page.getByLabel('Blog title', { exact: true }).fill('Public title B');
-  await publicationAction('更新 Blog 發布版本');
+  await publicationAction('發布更新');
   const [second] = await waitPublication(
     (active) => active[0]?.snapshot !== first.snapshot
   );
@@ -499,7 +497,7 @@ try {
     `## Content\n\n${publicB}\n\n[private child](page:${childData.id})\n`
   );
   await saved((notes) => notes[0].markdown.includes(`page:${childData.id}`));
-  await publicationAction('更新 Blog 發布版本');
+  await publicationAction('發布更新');
   await page.locator('.cms-publication-panel [role="alert"]').waitFor();
   assert.equal(
     (await publications.active())[0].snapshot,
@@ -512,7 +510,7 @@ try {
       notes[0].markdown.includes('picture.svg') &&
       !notes[0].markdown.includes(`page:${childData.id}`)
   );
-  await publicationAction('從下次 Blog 匯出撤下');
+  await publicationAction('從網站撤下');
   await waitPublication((active) => active.length === 0);
   await exportBlog({ root: publicationRoot, notesRoot, output: generated });
   await assert.rejects(
@@ -528,7 +526,7 @@ try {
   assert(
     (await readFile(path.join(notesRoot, note.path), 'utf8')).includes(publicB)
   );
-  await publicationAction('建立 Blog 發布版本');
+  await publicationAction('發布到網站');
   const [republished] = await waitPublication((active) => active.length === 1);
   assert.equal(
     republished.url,

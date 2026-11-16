@@ -325,12 +325,8 @@ try {
   await page
     .getByRole('textbox', { name: 'Blog slug', exact: true })
     .fill('annotation-preview');
-  await page
-    .getByRole('button', { name: '建立 Blog 發布版本', exact: true })
-    .click();
-  await page
-    .getByRole('button', { name: '更新 Blog 發布版本', exact: true })
-    .waitFor();
+  await page.getByRole('button', { name: '發布到網站', exact: true }).click();
+  await page.getByRole('button', { name: '發布更新', exact: true }).waitFor();
   const first = (await api('publication?path=annotations.mdx')).publication;
   const snapshotUrl = `${origin}/preview/publication?page=${note.id}&snapshot=${first.snapshot}`;
   assert(!JSON.stringify(first.metadata).includes('PRIVATE_SECRET'));
@@ -400,7 +396,7 @@ try {
   await publishPanel();
   assert(
     await page
-      .getByRole('button', { name: '更新 Blog 發布版本', exact: true })
+      .getByRole('button', { name: '發布更新', exact: true })
       .isDisabled()
   );
   const stale = await read();
@@ -418,9 +414,7 @@ try {
     .getByRole('button', { name: '已檢查，沿用這份摘要', exact: true })
     .click();
   await until((p) => p.frontmatter.aiSummarySource.kind === 'reviewed');
-  await page
-    .getByRole('button', { name: '更新 Blog 發布版本', exact: true })
-    .click();
+  await page.getByRole('button', { name: '發布更新', exact: true }).click();
   await open('對外摘要');
   await page.getByLabel('AI 摘要', { exact: true }).fill('');
   await until((p) => !p.frontmatter.aiSummary);
@@ -429,9 +423,7 @@ try {
     .getByRole('region', { name: '實際對外摘要', exact: true })
     .getByText('Manual description', { exact: true })
     .waitFor();
-  await page
-    .getByRole('button', { name: '更新 Blog 發布版本', exact: true })
-    .click();
+  await page.getByRole('button', { name: '發布更新', exact: true }).click();
   await page.waitForFunction(async () => {
     const data = await (
       await fetch('/api/workspace/publication?path=annotations.mdx')
