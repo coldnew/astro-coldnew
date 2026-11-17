@@ -19,6 +19,7 @@ import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
 import { generatePageSummary } from './ai-summary.mjs';
 import { suggestPageTags } from './ai-tags.mjs';
+import { createDatabaseRoutes } from './api/database-routes.mjs';
 import { createGitRoutes } from './api/git-routes.mjs';
 import { createIndexRoutes } from './api/index-routes.mjs';
 import { dispatchRoutes } from './api/route-table.mjs';
@@ -898,6 +899,12 @@ export function createWorkspaceApi({
     gitRestore,
     withSource,
     detail,
+    getRequestBody,
+    sendJson,
+  });
+  const databaseRoutes = createDatabaseRoutes({
+    databases,
+    workspaces,
     getRequestBody,
     sendJson,
   });
@@ -1819,59 +1826,7 @@ export function createWorkspaceApi({
         });
         return;
       }
-      if (url.pathname === '/api/cms/database' && req.method === 'GET') {
-        res.setHeader('Cache-Control', 'no-store');
-        sendJson(
-          res,
-          200,
-          await databases.get(url.searchParams.get('id') ?? '')
-        );
-        return;
-      }
-      if (url.pathname === '/api/cms/database/csv' && req.method === 'GET') {
-        const { title, csv } = await databases.exportCsv(
-          url.searchParams.get('id') ?? '',
-          url.searchParams.get('view') ?? ''
-        );
-        res.writeHead(200, {
-          'Content-Type': 'text/csv; charset=utf-8',
-          'Cache-Control': 'no-store',
-          'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`${title}.csv`)}`,
-        });
-        res.end(csv);
-        return;
-      }
-      if (url.pathname === '/api/cms/database' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        await workspaces.require(payload.workspaceId);
-        sendJson(res, 201, { post: await databases.create(payload) });
-        return;
-      }
-      if (
-        url.pathname.startsWith('/api/cms/database/') &&
-        req.method === 'POST'
-      ) {
-        const payload = JSON.parse(await getRequestBody(req));
-        const action = url.pathname.slice('/api/cms/database/'.length);
-        const result =
-          action === 'row'
-            ? await databases.addRow(payload.id, payload)
-            : action === 'cell'
-              ? await databases.setCell(payload)
-              : action === 'schema'
-                ? await databases.changeSchema(payload.id, payload.action ?? {})
-                : action === 'import'
-                  ? await databases.importCsv(payload.id, payload.csv)
-                  : action === 'review'
-                    ? await databases.reviewOperation(
-                        payload.id,
-                        payload.operationId
-                      )
-                    : null;
-        if (!result) throw new ContentError('Not found', 404);
-        sendJson(res, 200, { post: result });
-        return;
-      }
+      if (await dispatchRoutes(databaseRoutes, { req, res, url })) return;
       if (url.pathname === '/api/cms/bookmark' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
         sendJson(res, 200, { bookmark: await bookmarks.preview(payload.url) });
