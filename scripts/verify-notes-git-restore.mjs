@@ -47,6 +47,9 @@ try {
         PUBLICATION_DIR: path.join(root, 'publications'),
         NOTES_HOST: '127.0.0.1',
         NOTES_PORT: String(port),
+        // The daily card sweep writes an untracked state file into the fixture
+        // repository a minute after start.
+        NOTES_CARD_CACHE_SWEEP: '0',
         NOTES_FINANCE_AUTOSYNC: '0',
       },
       detached: true,
