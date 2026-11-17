@@ -120,6 +120,14 @@ try {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
   });
+  // Playwright's Firefox driver crashes when the notes service worker serves
+  // a later /app navigation. Nothing here checks the worker; the PWA and
+  // offline checks cover it. The dom.serviceWorkers.enabled pref would also
+  // stop page.route from intercepting.
+  if (browserName === 'firefox')
+    await context.addInitScript(() => {
+      delete Navigator.prototype.serviceWorker;
+    });
   const page = await context.newPage();
   await page.addInitScript(() =>
     Object.defineProperty(Crypto.prototype, 'randomUUID', {
