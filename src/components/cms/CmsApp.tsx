@@ -298,6 +298,7 @@ import {
 import { extendTouchTextSelection } from './touch-text-selection';
 import { requestTrash } from './trash-client';
 import { useContextAnnotations } from './use-context-annotations';
+import { useNetworkOnline } from './use-network-online';
 import {
   type FilterMode,
   type SortMode,
@@ -1102,16 +1103,7 @@ export function CmsApp() {
     setRecoveryCopy(value);
   };
   const restoredDraftsRef = useRef<{ key: string; version: string }[]>([]);
-  const [networkOnline, setNetworkOnline] = useState(navigator.onLine);
-  useEffect(() => {
-    const changed = () => setNetworkOnline(navigator.onLine);
-    window.addEventListener('online', changed);
-    window.addEventListener('offline', changed);
-    return () => {
-      window.removeEventListener('online', changed);
-      window.removeEventListener('offline', changed);
-    };
-  }, []);
+  const networkOnline = useNetworkOnline();
   const [refreshError, setRefreshError] = useState('');
   const [dirty, setDirty] = useState(false);
   const inputVersionRef = useRef(0);
