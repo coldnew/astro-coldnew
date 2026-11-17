@@ -1,0 +1,59 @@
+/**
+ * Link card routes: bookmark and GitHub repository previews, and the card
+ * file cache report, settings and sweep.
+ *
+ * @returns {import('./route-table.mjs').Route[]}
+ */
+export function createCardRoutes({
+  bookmarks,
+  github,
+  cardCache,
+  getRequestBody,
+  sendJson,
+}) {
+  return [
+    {
+      method: 'POST',
+      path: '/api/cms/bookmark',
+      handler: async ({ req, res }) => {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, { bookmark: await bookmarks.preview(payload.url) });
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/github',
+      handler: async ({ req, res }) => {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, await github.preview(payload.url));
+        return;
+      },
+    },
+    {
+      method: 'GET',
+      path: '/api/cms/card-cache',
+      handler: async ({ res }) => {
+        sendJson(res, 200, await cardCache.report());
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/card-cache',
+      handler: async ({ req, res }) => {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, await cardCache.configure(payload));
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/card-cache/sweep',
+      handler: async ({ res }) => {
+        sendJson(res, 200, await cardCache.sweep());
+        return;
+      },
+    },
+  ];
+}

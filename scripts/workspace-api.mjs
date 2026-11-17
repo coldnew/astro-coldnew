@@ -19,6 +19,7 @@ import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
 import { generatePageSummary } from './ai-summary.mjs';
 import { suggestPageTags } from './ai-tags.mjs';
+import { createCardRoutes } from './api/card-routes.mjs';
 import { createDatabaseRoutes } from './api/database-routes.mjs';
 import { createGitRoutes } from './api/git-routes.mjs';
 import { createIndexRoutes } from './api/index-routes.mjs';
@@ -905,6 +906,13 @@ export function createWorkspaceApi({
   const databaseRoutes = createDatabaseRoutes({
     databases,
     workspaces,
+    getRequestBody,
+    sendJson,
+  });
+  const cardRoutes = createCardRoutes({
+    bookmarks,
+    github,
+    cardCache,
     getRequestBody,
     sendJson,
   });
@@ -1827,32 +1835,7 @@ export function createWorkspaceApi({
         return;
       }
       if (await dispatchRoutes(databaseRoutes, { req, res, url })) return;
-      if (url.pathname === '/api/cms/bookmark' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        sendJson(res, 200, { bookmark: await bookmarks.preview(payload.url) });
-        return;
-      }
-      if (url.pathname === '/api/cms/github' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        sendJson(res, 200, await github.preview(payload.url));
-        return;
-      }
-      if (url.pathname === '/api/cms/card-cache' && req.method === 'GET') {
-        sendJson(res, 200, await cardCache.report());
-        return;
-      }
-      if (url.pathname === '/api/cms/card-cache' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        sendJson(res, 200, await cardCache.configure(payload));
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/card-cache/sweep' &&
-        req.method === 'POST'
-      ) {
-        sendJson(res, 200, await cardCache.sweep());
-        return;
-      }
+      if (await dispatchRoutes(cardRoutes, { req, res, url })) return;
       if (
         (url.pathname === '/api/cms/leetcode/daily' ||
           url.pathname === '/api/workspace/leetcode/daily') &&
