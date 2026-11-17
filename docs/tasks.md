@@ -2380,7 +2380,13 @@ REL03-Q-I 服務驗證：Node 24 重建 notes 後以 `--host 0.0.0.0 --port 4321
 - [x] 來源驗收（Node 24，逐項循序）：`d9c157a9` 上完整 Vitest、lint、format、Astro check（0 errors／0 warnings）、notes build 與 `verify:notes` 全鏈共 86 步，84 通過。`verify-notes-images` 一次「Image columns stack on mobile」失敗，原條件單獨重跑 3／3 通過，未修改，記為偶發。`verify-notes-frontmatter` 在全鏈與單獨重跑 4 次中 2 次失敗（點擊後立即按 End 再輸入，文字落在點擊位置），並非只在高負載出現；改為單次點擊文字結尾並等待選取就位後 6／6 通過（`c0adb0e1`），磁碟斷言不變。`c0adb0e1` 上 PWA、離線閱讀／編輯／附件、committed-fixtures 的 notes:import／Blog build／notes build 與 `verify:release` 全部通過。
 - [ ] 尚未完成：在此來源上重新執行 release:prepare 產生最終候選並對該 SHA 重跑完整驗收（REL03-V）、建立 tag（REL03-T）、push 與 Release 核對（REL03-R）。合併 `rel03-final` 回 master 與上述動作需使用者確認。
 
-未修的已知行為：組字中的文字不在同步回報範圍內（同區塊遠端修改未測）；草稿自動還原、新增頁面、視覺轉原始碼三處有相同的回報延遲但未重現；點擊後立即以按鍵移動游標再輸入會落在點擊位置；手機返回捲動位置偏移 21px；Firefox 第六個同時開啟的分頁因每頁一條事件串流而卡住；`7e47479d` 後英文句尾無法直接以 `/` 加註腳。
+未修的已知行為：組字中的文字不在同步回報範圍內（同區塊遠端修改未測）；草稿自動還原、新增頁面、視覺轉原始碼三處有相同的回報延遲但未重現；點擊後立即以按鍵移動游標再輸入會落在點擊位置；手機寬度返回時 Chromium 內容位置偏移約 21px（見 HIST-DRIFT）；Firefox 第六個同時開啟的分頁因每頁一條事件串流而卡住；`7e47479d` 後英文句尾無法直接以 `/` 加註腳。
+
+候選驗收後續（2026-11-17）：首個候選 `63cd1adb`（master `58720812`＋release:prepare）的單元／lint／format／型別、PWA／離線、兩份 build 與 `verify:release` 通過，但 `verify:notes` 全鏈 86 步有 3 步失敗，且與前一輪失敗的項目不同，候選未建立 tag。`verify-cms-knowledge` 單獨重跑 3／3 通過（偶發，未修改）。另兩項單獨重跑仍間歇失敗，查明後修正驗收：
+
+- `verify-notes-git-fetch`（及其餘四支 git 驗收）：server 啟動 60 秒後的卡片快取清理會寫入 `workspace/card-cache.json`；fixture repository 沒有 ignore 規則，檔案恰好出現在 prepare 與 confirm 之間時，server 正確回報工作樹已變更。四次失敗的紀錄皆為 `?? workspace/card-cache.json`。測試 server 改以既有的 `NOTES_CARD_CACHE_SWEEP=0` 啟動；修正後 git-fetch 8／8 通過。使用已提交 workspace ignore 的 repository 不受影響；沒有 ignore 規則的 repository 每日可能遇到一次需重新準備。
+- `verify-notes-history`：390px 下返回後的捲動位置原以原始 scrollY 比較。實測 Firefox 回到相同內容位置（scrollY 700／頂列 120，離開時為 722／142），Chromium 保留原始 scrollY（721／頂列 120，離開時 721／141），內容低一列狀態列的高度（約 21px）。原斷言只在取樣到瞬間數值時通過。現改比較內容位置（scrollY 減頂列高度），僅允許該列高度的已知偏移，桌面寬度仍須完全相符；8／8 通過。
+- [ ] HIST-DRIFT 手機寬度返回時 Chromium 內容位置偏移一列狀態列：歷史紀錄在狀態列顯示時記下 scrollY，返回後狀態列消失而捲動未隨之調整。修正後把 `verify-notes-history` 的允許偏移收回 4px。Safari 尚未量測。
 
 事故紀錄：一個 agent 以 `git bisect run` 執行 verify-notes-git-restore，該命令匯出 GIT_DIR，使腳本內的 `git init`／`git config` 寫入本 repository 的 `.git/config`（`core.bare=true`、`[user] Test`）。經使用者同意後已還原兩項設定；沒有任何分支或 tag 受影響，沒有以錯誤身分產生可達 commit。後續禁止在 `git bisect run` 或設定 GIT_DIR 的環境執行驗收腳本。
 
