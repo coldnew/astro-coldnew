@@ -23,6 +23,7 @@ import { createCardRoutes } from './api/card-routes.mjs';
 import { createDatabaseRoutes } from './api/database-routes.mjs';
 import { createGitRoutes } from './api/git-routes.mjs';
 import { createIndexRoutes } from './api/index-routes.mjs';
+import { createLeetcodeRoutes } from './api/leetcode-routes.mjs';
 import { dispatchRoutes } from './api/route-table.mjs';
 import {
   ATTACHMENT_EXTENSIONS,
@@ -55,7 +56,6 @@ import { createGitHubService } from './github-service.mjs';
 import { heifToJpeg } from './heif-image.mjs';
 import { createInbox } from './inbox.mjs';
 import { createLeetCodeImporter } from './leetcode-importer.mjs';
-import { runCodeAgainstCases } from './leetcode-runner.mjs';
 import { createLeetCodeService } from './leetcode-service.mjs';
 import {
   noteTimingHeader,
@@ -913,6 +913,14 @@ export function createWorkspaceApi({
     bookmarks,
     github,
     cardCache,
+    getRequestBody,
+    sendJson,
+  });
+  const leetcodeRoutes = createLeetcodeRoutes({
+    leetcode,
+    leetcodeImporter,
+    withSource,
+    detail,
     getRequestBody,
     sendJson,
   });
@@ -1836,51 +1844,7 @@ export function createWorkspaceApi({
       }
       if (await dispatchRoutes(databaseRoutes, { req, res, url })) return;
       if (await dispatchRoutes(cardRoutes, { req, res, url })) return;
-      if (
-        (url.pathname === '/api/cms/leetcode/daily' ||
-          url.pathname === '/api/workspace/leetcode/daily') &&
-        (req.method === 'GET' || req.method === 'POST')
-      ) {
-        const daily = await leetcode.fetchDailyProblem();
-        sendJson(res, 200, daily);
-        return;
-      }
-      if (url.pathname === '/api/cms/leetcode' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        sendJson(res, 200, {
-          question: await leetcode.fetchQuestion(
-            payload.url || payload.slug || ''
-          ),
-        });
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/leetcode/import' &&
-        req.method === 'POST'
-      ) {
-        const payload = JSON.parse(await getRequestBody(req));
-        const result = await withSource(() =>
-          leetcodeImporter.importQuestion(payload)
-        );
-        sendJson(res, 200, {
-          post: detail(result.post),
-          question: result.question,
-          targetDatabase: detail(result.targetDatabase),
-          alreadyExisted: result.alreadyExisted,
-        });
-        return;
-      }
-      if (url.pathname === '/api/cms/leetcode/run' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        const runResult = await runCodeAgainstCases({
-          lang: payload.lang || 'javascript',
-          code: payload.code || '',
-          cases: payload.cases || [],
-          timeoutMs: payload.timeoutMs || 2000,
-        });
-        sendJson(res, 200, runResult);
-        return;
-      }
+      if (await dispatchRoutes(leetcodeRoutes, { req, res, url })) return;
       if (url.pathname === '/api/cms/inbox' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
