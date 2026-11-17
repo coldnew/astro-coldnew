@@ -19,6 +19,7 @@ import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
 import { generatePageSummary } from './ai-summary.mjs';
 import { suggestPageTags } from './ai-tags.mjs';
+import { createGitRoutes } from './api/git-routes.mjs';
 import { createIndexRoutes } from './api/index-routes.mjs';
 import { dispatchRoutes } from './api/route-table.mjs';
 import {
@@ -889,6 +890,14 @@ export function createWorkspaceApi({
     pageIndex,
     store,
     savePost,
+    getRequestBody,
+    sendJson,
+  });
+  const gitRoutes = createGitRoutes({
+    git,
+    gitRestore,
+    withSource,
+    detail,
     getRequestBody,
     sendJson,
   });
@@ -2276,248 +2285,7 @@ export function createWorkspaceApi({
         return;
       }
 
-      if (url.pathname === '/api/cms/git/status' && req.method === 'GET') {
-        sendJson(res, 200, {
-          ...(await git.status()),
-          pending: await git.pendingCommits(),
-        });
-        return;
-      }
-      if (url.pathname === '/api/cms/git/prepare' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        sendJson(res, 200, await git.prepareCommit(payload.paths));
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/git/remote/plans' &&
-        req.method === 'GET'
-      ) {
-        sendJson(res, 200, {
-          plans: await git.remotePlans({
-            includeCancelled: url.searchParams.get('includeCancelled') === '1',
-          }),
-        });
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/git/remote/prepare' &&
-        req.method === 'POST'
-      ) {
-        const payload = JSON.parse(await getRequestBody(req));
-        sendJson(res, 200, await git.prepareRemote(payload.operation, payload));
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/git/remote/check' &&
-        req.method === 'POST'
-      ) {
-        sendJson(
-          res,
-          200,
-          await git.checkRemotePlan(JSON.parse(await getRequestBody(req)))
-        );
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/git/remote/fetch' &&
-        req.method === 'POST'
-      ) {
-        sendJson(
-          res,
-          200,
-          await git.applyRemoteFetch(JSON.parse(await getRequestBody(req)))
-        );
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/git/remote/recover-fetch' &&
-        req.method === 'POST'
-      ) {
-        sendJson(
-          res,
-          200,
-          await git.recoverRemoteFetch(JSON.parse(await getRequestBody(req)))
-        );
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/git/remote/push' &&
-        req.method === 'POST'
-      ) {
-        sendJson(
-          res,
-          200,
-          await git.applyRemotePush(JSON.parse(await getRequestBody(req)))
-        );
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/git/remote/recover-push' &&
-        req.method === 'POST'
-      ) {
-        sendJson(
-          res,
-          200,
-          await git.recoverRemotePush(JSON.parse(await getRequestBody(req)))
-        );
-        return;
-      }
-      if (
-        req.method === 'POST' &&
-        url.pathname.startsWith('/api/cms/git/remote/')
-      ) {
-        const action = url.pathname.slice('/api/cms/git/remote/'.length);
-        const handlers = new Map([
-          ['setup-preview', git.prepareRemoteSetup],
-          ['setup', git.applyRemoteSetup],
-          ['upstream-preview', git.prepareRemoteUpstream],
-          ['upstream', git.applyRemoteUpstream],
-          ['create-branch', git.applyRemoteCreateBranch],
-        ]);
-        const handler = handlers.get(action);
-        if (handler) {
-          const payload = JSON.parse(await getRequestBody(req));
-          if (!payload || typeof payload !== 'object' || Array.isArray(payload))
-            throw new ContentError('無效的 Git 設定要求。', 400);
-          sendJson(res, 200, await handler(payload));
-          return;
-        }
-      }
-      if (
-        url.pathname === '/api/cms/git/remote/pull' &&
-        req.method === 'POST'
-      ) {
-        sendJson(
-          res,
-          200,
-          await git.applyRemotePull(JSON.parse(await getRequestBody(req)))
-        );
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/git/remote/recover-pull' &&
-        req.method === 'POST'
-      ) {
-        sendJson(
-          res,
-          200,
-          await git.recoverRemotePull(JSON.parse(await getRequestBody(req)))
-        );
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/git/remote/review-push' &&
-        req.method === 'POST'
-      ) {
-        sendJson(
-          res,
-          200,
-          await git.reviewRemotePush(JSON.parse(await getRequestBody(req)))
-        );
-        return;
-      }
-      if (
-        req.method === 'POST' &&
-        [
-          '/api/cms/git/remote/cleanup-preview',
-          '/api/cms/git/remote/cleanup',
-        ].includes(url.pathname)
-      ) {
-        const payload = JSON.parse(await getRequestBody(req));
-        sendJson(
-          res,
-          200,
-          await (url.pathname.endsWith('/cleanup-preview')
-            ? git.prepareRemoteCleanup(payload)
-            : git.applyRemoteCleanup(payload))
-        );
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/git/remote/cancel' &&
-        req.method === 'POST'
-      ) {
-        sendJson(
-          res,
-          200,
-          await git.cancelRemotePlan(JSON.parse(await getRequestBody(req)))
-        );
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/git/restore/prepare' &&
-        req.method === 'POST'
-      ) {
-        sendJson(
-          res,
-          200,
-          await gitRestore.prepare(JSON.parse(await getRequestBody(req)))
-        );
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/git/restore/apply' &&
-        req.method === 'POST'
-      ) {
-        const payload = JSON.parse(await getRequestBody(req));
-        const result = await withSource(() => gitRestore.apply(payload));
-        sendJson(res, 200, { ...result, post: detail(result.post) });
-        return;
-      }
-      if (url.pathname === '/api/cms/git/apply' && req.method === 'POST') {
-        sendJson(
-          res,
-          200,
-          await git.applyCommit(JSON.parse(await getRequestBody(req)))
-        );
-        return;
-      }
-      if (url.pathname === '/api/cms/git/recover' && req.method === 'POST') {
-        sendJson(
-          res,
-          200,
-          await git.recoverCommit(JSON.parse(await getRequestBody(req)))
-        );
-        return;
-      }
-      if (url.pathname === '/api/cms/git/dismiss' && req.method === 'POST') {
-        sendJson(
-          res,
-          200,
-          await git.dismissCommit(JSON.parse(await getRequestBody(req)))
-        );
-        return;
-      }
-      if (url.pathname === '/api/cms/git/file' && req.method === 'GET') {
-        const value = url.searchParams.get('file');
-        sendJson(res, 200, {
-          ...(await git.diff(value)),
-          ...(await git.history(value)),
-        });
-        return;
-      }
-      if (url.pathname === '/api/cms/git/commit' && req.method === 'GET') {
-        sendJson(
-          res,
-          200,
-          await git.commitDiff(
-            url.searchParams.get('file'),
-            url.searchParams.get('id')
-          )
-        );
-        return;
-      }
-      if (url.pathname === '/api/cms/git/page' && req.method === 'GET') {
-        const value = await git.pagePath(
-          url.searchParams.get('path'),
-          url.searchParams.get('id')
-        );
-        sendJson(res, 200, {
-          ...(await git.diff(value)),
-          ...(await git.history(value)),
-        });
-        return;
-      }
+      if (await dispatchRoutes(gitRoutes, { req, res, url })) return;
       if (url.pathname === '/api/cms/link-renames' && req.method === 'GET') {
         const workspaceId = url.searchParams.get('workspace');
         await workspaces.require(workspaceId);
