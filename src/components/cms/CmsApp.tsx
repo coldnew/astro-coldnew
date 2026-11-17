@@ -239,7 +239,6 @@ import {
 } from './pending-note-save';
 import {
   getImageAlt,
-  getPostTime,
   joinList,
   listValues,
   type PostSummary,
@@ -299,6 +298,12 @@ import {
 import { extendTouchTextSelection } from './touch-text-selection';
 import { requestTrash } from './trash-client';
 import { useContextAnnotations } from './use-context-annotations';
+import {
+  type FilterMode,
+  type SortMode,
+  usePageTreeFilter,
+  useSidebarDrawer,
+} from './use-page-tree';
 import { useSaveReconnect } from './use-save-reconnect';
 import { KnowledgeVideo } from './VideoBlock';
 import { ViewportToolbar, ViewportToolbarRoot } from './ViewportToolbar';
@@ -432,8 +437,6 @@ type YooptaSlashState = {
 
 type Mode = 'visual' | 'markdown';
 type MarkdownView = 'write' | 'split' | 'preview';
-type FilterMode = 'all' | 'favorites' | 'published' | 'drafts' | 'trash';
-type SortMode = 'manual' | 'updated' | 'date' | 'title';
 
 const CmsImage = Image.extend({
   elements: { image: { render: ImageBlock } },
@@ -1236,8 +1239,6 @@ export function CmsApp() {
   const imageInsertAtRef = useRef<number | undefined>(undefined);
   const [recentUploads, setRecentUploads] = useState<UploadedImage[]>([]);
   const [previewUrl, setPreviewUrl] = useState('');
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const sidebarRef = useRef<HTMLElement>(null);
   const pageSettingsRef = useRef<HTMLDivElement>(null);
   const insightsRef = useRef<HTMLDivElement>(null);
   const annotationTriggerRef = useRef<HTMLButtonElement>(null);
@@ -1256,10 +1257,6 @@ export function CmsApp() {
         ?.focus();
     });
   };
-  const sidebarToggleRef = useRef<HTMLButtonElement>(null);
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<FilterMode>('all');
-  const [sort, setSort] = useState<SortMode>('manual');
   const slashBlockRef = useRef<string | null>(null);
   const [pageLinkMenu, setPageLinkMenu] = useState<
     | ({
@@ -1302,48 +1299,8 @@ export function CmsApp() {
     maxHeight: 0,
   });
 
-  useEffect(() => {
-    const mobile = window.matchMedia('(max-width: 1023px)');
-    const onResize = () => {
-      if (!mobile.matches) setSidebarOpen(false);
-    };
-    mobile.addEventListener('change', onResize);
-    if (!sidebarOpen)
-      return () => mobile.removeEventListener('change', onResize);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const focusable = () =>
-      Array.from(
-        sidebarRef.current?.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input:not(:disabled), select:not(:disabled), summary, a[href]'
-        ) ?? []
-      ).filter((element) => element.getClientRects().length > 0);
-    focusable()[0]?.focus();
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setSidebarOpen(false);
-      }
-      if (event.key !== 'Tab') return;
-      const elements = focusable();
-      const next = event.shiftKey ? elements[elements.length - 1] : elements[0];
-      if (
-        (event.shiftKey && document.activeElement === elements[0]) ||
-        (!event.shiftKey &&
-          document.activeElement === elements[elements.length - 1])
-      ) {
-        event.preventDefault();
-        next?.focus();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      mobile.removeEventListener('change', onResize);
-      document.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = previousOverflow;
-      sidebarToggleRef.current?.focus();
-    };
-  }, [sidebarOpen]);
+  const { sidebarOpen, setSidebarOpen, sidebarRef, sidebarToggleRef } =
+    useSidebarDrawer();
 
   const currentWorkspace =
     workspaces.find((item) => item.id === workspaceId) ?? workspaces[0];
@@ -1563,35 +1520,8 @@ export function CmsApp() {
       ),
     [posts]
   );
-  const filteredPosts = useMemo(() => {
-    const search = query.trim().toLowerCase();
-    return posts
-      .filter((post) => {
-        if (filter === 'trash' ? !post.deletedAt : post.deletedAt) return false;
-        if (filter === 'favorites' && !post.favorite) return false;
-        if (filter === 'published' && !post.published) return false;
-        if (filter === 'drafts' && post.published) return false;
-        if (!search) return true;
-        return [
-          post.title,
-          post.path,
-          post.description,
-          post.markdown,
-          ...listValues(post.tags),
-          ...listValues(post.category),
-        ]
-          .join(' ')
-          .toLowerCase()
-          .includes(search);
-      })
-      .sort((a, b) => {
-        if (sort === 'manual') return 0;
-        if (sort === 'title') return a.title.localeCompare(b.title);
-        if (sort === 'date')
-          return getPostTime(b, 'date') - getPostTime(a, 'date');
-        return getPostTime(b, 'updated') - getPostTime(a, 'updated');
-      });
-  }, [filter, posts, query, sort]);
+  const { query, setQuery, filter, setFilter, sort, setSort, filteredPosts } =
+    usePageTreeFilter(posts);
   // Items used most lately, at the top of the bare / menu (this browser).
   const [slashHistory, setSlashHistory] = useState<SlashHistory>(() => {
     try {
