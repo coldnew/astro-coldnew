@@ -20,6 +20,7 @@ import { createAiService } from './ai-service.mjs';
 import { generatePageSummary } from './ai-summary.mjs';
 import { suggestPageTags } from './ai-tags.mjs';
 import { createCardRoutes } from './api/card-routes.mjs';
+import { createDailyRoutes } from './api/daily-routes.mjs';
 import { createDatabaseRoutes } from './api/database-routes.mjs';
 import { createGitRoutes } from './api/git-routes.mjs';
 import { createIndexRoutes } from './api/index-routes.mjs';
@@ -920,6 +921,14 @@ export function createWorkspaceApi({
     leetcode,
     leetcodeImporter,
     withSource,
+    detail,
+    getRequestBody,
+    sendJson,
+  });
+  const dailyRoutes = createDailyRoutes({
+    workspaces,
+    inbox,
+    daily,
     detail,
     getRequestBody,
     sendJson,
@@ -1845,35 +1854,7 @@ export function createWorkspaceApi({
       if (await dispatchRoutes(databaseRoutes, { req, res, url })) return;
       if (await dispatchRoutes(cardRoutes, { req, res, url })) return;
       if (await dispatchRoutes(leetcodeRoutes, { req, res, url })) return;
-      if (url.pathname === '/api/cms/inbox' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        await workspaces.require(payload.workspaceId);
-        sendJson(res, 200, {
-          post: await inbox.add(payload.workspaceId, payload.text),
-        });
-        return;
-      }
-      if (url.pathname === '/api/cms/daily' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        await workspaces.require(payload.workspaceId);
-        const { page, created } = await daily.open(
-          payload.workspaceId,
-          String(payload.day ?? '')
-        );
-        sendJson(res, created ? 201 : 200, { post: detail(page), created });
-        return;
-      }
-      if (url.pathname === '/api/cms/daily/month' && req.method === 'GET') {
-        const workspaceId = url.searchParams.get('workspace') ?? '';
-        await workspaces.require(workspaceId);
-        sendJson(res, 200, {
-          days: await daily.month(
-            workspaceId,
-            url.searchParams.get('month') ?? ''
-          ),
-        });
-        return;
-      }
+      if (await dispatchRoutes(dailyRoutes, { req, res, url })) return;
       if (await dispatchRoutes(indexRoutes, { req, res, url })) return;
       if (url.pathname === '/api/cms/chats' && req.method === 'GET') {
         res.setHeader('Cache-Control', 'no-store');
