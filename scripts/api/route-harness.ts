@@ -142,6 +142,17 @@ export async function startApi({ files = {}, git = false, api = {} }: Options) {
   const post = (route: string, payload?: unknown) =>
     json('POST', route, payload === undefined ? undefined : encode(payload));
   const get = (route: string) => json('GET', route);
+  /** The parsed JSON body as sent, for values later requests need. */
+  const raw = async (method: string, route: string, payload?: unknown) =>
+    JSON.parse(
+      (
+        await call(
+          method,
+          route,
+          payload === undefined ? undefined : encode(payload)
+        )
+      ).body
+    );
   return {
     root,
     workspace,
@@ -154,6 +165,7 @@ export async function startApi({ files = {}, git = false, api = {} }: Options) {
     json,
     post,
     get,
+    raw,
   };
 }
 
