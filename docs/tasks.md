@@ -2386,6 +2386,7 @@ REL03-Q-I 服務驗證：Node 24 重建 notes 後以 `--host 0.0.0.0 --port 4321
 
 - `verify-notes-git-fetch`（及其餘四支 git 驗收）：server 啟動 60 秒後的卡片快取清理會寫入 `workspace/card-cache.json`；fixture repository 沒有 ignore 規則，檔案恰好出現在 prepare 與 confirm 之間時，server 正確回報工作樹已變更。四次失敗的紀錄皆為 `?? workspace/card-cache.json`。測試 server 改以既有的 `NOTES_CARD_CACHE_SWEEP=0` 啟動；修正後 git-fetch 8／8 通過。使用已提交 workspace ignore 的 repository 不受影響；沒有 ignore 規則的 repository 每日可能遇到一次需重新準備。
 - `verify-notes-history`：390px 下返回後的捲動位置原以原始 scrollY 比較。實測 Firefox 回到相同內容位置（scrollY 700／頂列 120，離開時為 722／142），Chromium 保留原始 scrollY（721／頂列 120，離開時 721／141），內容低一列狀態列的高度（約 21px）。原斷言只在取樣到瞬間數值時通過。現改比較內容位置（scrollY 減頂列高度），僅允許該列高度的已知偏移，桌面寬度仍須完全相符；8／8 通過。
+- 第二個候選 `49d0ab19`（master `9f9fb8ea`＋release:prepare）：全鏈 86 步僅 Firefox 的 `verify-notes-summary` 失敗，其餘與 PWA／離線、兩份 build、`verify:release` 通過；候選未建立 tag。單獨重跑 4 次 3 次失敗，皆為 Playwright Firefox driver 在 service worker 處理 `/app` 導覽時當機（`frames.js` `childFrames`）；全鏈中那次表現為「勾選未改變狀態」。比照其他腳本加入 Firefox 專用 init script 後 8／8 通過，產品程式未修改。曾試驗在 `updateForm` 立即設定 dirtyRef，無證據顯示需要，已撤回。
 - [ ] HIST-DRIFT 手機寬度返回時 Chromium 內容位置偏移一列狀態列：歷史紀錄在狀態列顯示時記下 scrollY，返回後狀態列消失而捲動未隨之調整。修正後把 `verify-notes-history` 的允許偏移收回 4px。Safari 尚未量測。
 
 事故紀錄：一個 agent 以 `git bisect run` 執行 verify-notes-git-restore，該命令匯出 GIT_DIR，使腳本內的 `git init`／`git config` 寫入本 repository 的 `.git/config`（`core.bare=true`、`[user] Test`）。經使用者同意後已還原兩項設定；沒有任何分支或 tag 受影響，沒有以錯誤身分產生可達 commit。後續禁止在 `git bisect run` 或設定 GIT_DIR 的環境執行驗收腳本。
