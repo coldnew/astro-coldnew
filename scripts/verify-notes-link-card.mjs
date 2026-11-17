@@ -98,6 +98,20 @@ try {
   await context.route('https://example.com/**', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<title>Example</title>' })
   );
+  let previewRequests = 0;
+  await page.route('**/api/workspace/bookmark', (route) => {
+    previewRequests++;
+    return route.fulfill({
+      json: {
+        bookmark: {
+          title: '範例預覽標題',
+          description: '連結內容摘要',
+          site: 'Example',
+          image: '/missing-preview-image.webp',
+        },
+      },
+    });
+  });
   await page.goto(
     `${origin}/app?workspace=blog&path=${encodeURIComponent(note.path)}`
   );
@@ -113,6 +127,11 @@ try {
   assert.equal(
     await card.locator('.cms-link-card-address').innerText(),
     'example.com/a?id=1'
+  );
+  await card.getByText('範例預覽標題').waitFor();
+  assert.equal(
+    await card.locator('.cms-link-card-preview p').innerText(),
+    '連結內容摘要'
   );
   const open = card.getByRole('link', { name: '開啟' });
   assert.equal(await open.getAttribute('href'), 'https://example.com/a?id=1');
@@ -130,6 +149,8 @@ try {
   assert.equal(tab.url(), 'https://example.com/a?id=1');
   await tab.close();
   await card.waitFor({ state: 'detached' });
+
+  assert.equal(previewRequests, 1, 'hover again reuses metadata');
 
   // 3. Editing the address saves it without tracking.
   await link.hover();

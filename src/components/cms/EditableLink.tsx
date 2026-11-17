@@ -24,7 +24,35 @@ export const PAGE_LINK_EVENT = 'cms:page-link';
 
 const HOVER_OPEN_MS = 350;
 const HOVER_CLOSE_MS = 250;
-const CARD_SIZE = { width: 320, height: 84 };
+const CARD_SIZE = { width: 320, height: 310 };
+type LinkPreview = {
+  title: string;
+  description: string;
+  site: string;
+  image?: string;
+};
+// Share requests across links; failed previews keep the ordinary link actions.
+const previews = new Map<string, Promise<LinkPreview | null>>();
+function loadPreview(url: string) {
+  let request = previews.get(url);
+  if (!request) {
+    request = fetch('/api/workspace/bookmark', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+      signal: AbortSignal.timeout(15000),
+    })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return (await response.json()).bookmark as LinkPreview;
+      })
+      .catch(() => null);
+    const oldest = previews.keys().next().value;
+    if (previews.size >= 100 && oldest) previews.delete(oldest);
+    previews.set(url, request);
+  }
+  return request;
+}
 
 function openPageLink(url: string, peek: boolean) {
   const [id, fragment = ''] = url.replace(/^page:/, '').split(/#(.*)/s);
@@ -80,6 +108,22 @@ export function EditableLink({
   const [editing, setEditing] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
+  const [preview, setPreview] = useState<{
+    url: string;
+    data: LinkPreview | null;
+  } | null>(null);
+  const visible = Boolean(card);
+  useEffect(() => {
+    if (!visible || !/^https?:\/\//i.test(url)) return;
+    let active = true;
+    void loadPreview(url).then((data) => {
+      if (active) setPreview({ url, data });
+    });
+    return () => {
+      active = false;
+    };
+  }, [visible, url]);
+  const metadata = preview?.url === url ? preview.data : null;
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const place = () => {
@@ -168,12 +212,28 @@ export function EditableLink({
             className="cms-link-card"
             role="dialog"
             aria-label="連結"
-            style={{ ...menuStyle(card), maxHeight: undefined }}
+            style={menuStyle(card)}
             onMouseEnter={() => window.clearTimeout(timer.current)}
             onMouseLeave={() => (editing === null ? hide() : undefined)}
           >
             {editing === null ? (
               <>
+                {metadata && (
+                  <div className="cms-link-card-preview">
+                    {metadata.image && (
+                      <img
+                        src={metadata.image}
+                        alt=""
+                        onError={(event) => {
+                          event.currentTarget.hidden = true;
+                        }}
+                      />
+                    )}
+                    <strong>{metadata.title || metadata.site}</strong>
+                    {metadata.description && <p>{metadata.description}</p>}
+                    <small>{metadata.site}</small>
+                  </div>
+                )}
                 <span className="cms-link-card-address" title={url}>
                   {shownAddress(url)}
                 </span>

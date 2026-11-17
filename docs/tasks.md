@@ -2394,3 +2394,10 @@ REL03-Q-I 服務驗證：Node 24 重建 notes 後以 `--host 0.0.0.0 --port 4321
 Tag 評估：四項使用者可見修復，正式基準後屬 patch；目前仍併入首版 v0.1.0 的 Unreleased，不建立 tag、不 push、不部署。服務：主工作區程式未變更，未重啟 4321 notes server。紀錄位於工作階段暫存區，未保留於 repository。
 
 目前未建立來源 repository 的正式 tag、未 push、未建立 Release。tag 評估維持首版 v0.1.0，只有最終來源與驗收就緒才執行切版。紀錄位於 `/tmp/blog-rel03-*.log`；所有測試使用隔離工作區，現行 HTTP／ZeroTier 4321 服務保持可用。
+
+## LPR01 — 行內連結網頁預覽（2026-11-17）
+
+- 完成：外部 HTTP(S) 行內連結沿用 hover／tap 操作卡片，加入書籤 API 的標題、摘要、網站與圖片；延遲讀取、同網址共用請求及最多 100 筆記憶體快取，失敗保留原有操作。保持原始 Markdown 行內連結；頁面／郵件／電話連結不讀取網站 metadata。
+- 驗證：Node 24 notes build、Biome 指定 TSX／驗收腳本、WebKit 行內連結驗收通過（metadata、重開共用快取、開啟、編輯、移除及內部頁面導覽）。
+- tag 決策：minor 新能力，建議發版待就緒；首版仍為 v0.1.0，REL03 乾淨候選前置工作尚待完成，不建立 tag／push／部署。
+- 交接：已重啟經確認的 4321 notes listener，保留預設 workspace／HTTP transport 與 10.147.20.0/24、192.168.100.0/22 allowlist；loopback 與 ZeroTier 10.147.20.143 的 /app、/api/workspace/pages 全部回應 200，替代程序持續執行。
