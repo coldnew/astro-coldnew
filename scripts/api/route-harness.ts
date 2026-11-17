@@ -179,6 +179,8 @@ export function scrub(value: unknown, root = ''): unknown {
         '<time>'
       );
   }
+  // Millisecond timestamps.
+  if (typeof value === 'number' && value >= 1e12 && value < 1e13) return '<ms>';
   if (Array.isArray(value)) return value.map((item) => scrub(item, root));
   if (value && typeof value === 'object')
     return Object.fromEntries(
