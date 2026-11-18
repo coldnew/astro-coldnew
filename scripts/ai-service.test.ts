@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { createAiService } from './ai-service.mjs';
+import { createAiService, normalizeGatewayEndpoint } from './ai-service.mjs';
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -413,7 +413,100 @@ test('model list errors are explained without upstream details', async () => {
   const failure = await ai.listModels({}).catch((error: unknown) => error);
   expect(failure).toMatchObject({ code: 'auth_failed' });
   expect(String((failure as Error).message)).not.toContain('secret upstream');
-  await expect(
-    ai.listModels({ endpoint: 'http://127.0.0.1:1/v1/embeddings' })
-  ).rejects.toThrow('/chat/completions');
+  await expect(ai.listModels({ endpoint: 'not-a-url' })).rejects.toThrow(
+    'API 網址無效'
+  );
+});
+
+test('gateway base URLs normalize cleanly and fastModel routes fast tier requests', async () => {
+  expect(normalizeGatewayEndpoint('https://llm.example.com')).toBe(
+    'https://llm.example.com/v1/chat/completions'
+  );
+  expect(normalizeGatewayEndpoint('https://llm.example.com/v1/')).toBe(
+    'https://llm.example.com/v1/chat/completions'
+  );
+  expect(
+    normalizeGatewayEndpoint('https://llm.example.com/v1/chat/completions')
+  ).toBe('https://llm.example.com/v1/chat/completions');
+
+  const modelsCalled: string[] = [];
+  const { ai } = await fixture(async (url: unknown, init: RequestInit) => {
+    if (String(url).endsWith('/models')) {
+      return new Response(
+        JSON.stringify({ data: [{ id: 'main-m' }, { id: 'fast-m' }] })
+      );
+    }
+    modelsCalled.push(JSON.parse(String(init.body)).model);
+    return new Response(
+      JSON.stringify({ choices: [{ message: { content: 'OK' } }] })
+    );
+  });
+
+  // listModels works with a bare gateway base URL.
+  const listed = await ai.listModels({ endpoint: 'https://llm.example.com' });
+  expect(listed.models.map((m: { id: string }) => m.id)).toEqual([
+    'fast-m',
+    'main-m',
+  ]);
+
+  const current = await ai.settings();
+  const saved = await ai.save({
+    ...current,
+    endpoint: 'https://llm.example.com/v1',
+    model: 'main-m',
+    fastModel: 'fast-m',
+  });
+  expect(saved.endpoint).toBe('https://llm.example.com/v1/chat/completions');
+  expect(saved.fastModel).toBe('fast-m');
+
+  await ai.generate({ instruction: '標籤', context: '內容', tier: 'fast' });
+  await ai.generate({ instruction: '改寫', context: '內容' });
+  expect(modelsCalled).toEqual(['fast-m', 'main-m']);
+});
+
+test('completeStream streams text deltas and assembles tool calls from SSE', async () => {
+  let callIndex = 0;
+  const { ai } = await fixture(async () => {
+    callIndex++;
+    if (callIndex === 1) {
+      const sse = [
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"read_note","arguments":"{\\"id\\":"}}]}}]}\n\n',
+        'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"n1\\"}"}}]},"finish_reason":"tool_calls"}]}\n\n',
+        'data: [DONE]\n\n',
+      ].join('');
+      return new Response(sse, {
+        headers: { 'Content-Type': 'text/event-stream' },
+      });
+    }
+    const sse = [
+      'data: {"choices":[{"delta":{"content":"你好"}}]}\n\n',
+      'data: {"choices":[{"delta":{"content":"世界"},"finish_reason":"stop"}]}\n\n',
+      'data: [DONE]\n\n',
+    ].join('');
+    return new Response(sse, {
+      headers: { 'Content-Type': 'text/event-stream' },
+    });
+  });
+
+  const deltas: string[] = [];
+  const first = await ai.completeStream(
+    { messages: [{ role: 'user', content: 'hi' }], tools: [] },
+    undefined,
+    (chunk: string) => deltas.push(chunk)
+  );
+  expect(first.tool_calls).toEqual([
+    {
+      id: 'c1',
+      type: 'function',
+      function: { name: 'read_note', arguments: '{"id":"n1"}' },
+    },
+  ]);
+
+  const second = await ai.completeStream(
+    { messages: [{ role: 'user', content: 'hi' }] },
+    undefined,
+    (chunk: string) => deltas.push(chunk)
+  );
+  expect(second.content).toBe('你好世界');
+  expect(deltas).toEqual(['你好', '世界']);
 });

@@ -10,6 +10,7 @@ export type AiPublicSettings = {
   enabled: boolean;
   endpoint: string;
   model: string;
+  fastModel?: string;
   hasApiKey: boolean;
   revision: string;
   provider?: AiProvider;
