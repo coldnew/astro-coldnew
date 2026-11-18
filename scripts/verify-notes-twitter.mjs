@@ -330,27 +330,24 @@ try {
     );
   };
   const originalSelection = (await read()).markdown;
-  await selectText('https://x.com/fetched_author/status/23');
-  await page
-    .getByRole('button', { name: 'AI 處理選取文字', exact: true })
-    .click();
-  await page.locator('.notes-twitter-preview .x-post-card').waitFor();
-  assert.equal(
+  // A selected X link or a named X link: right-click › 轉為卡片並整理.
+  const convertSelection = async (text) => {
+    await selectText(text);
+    // Links open on right-click; the keyboard menu key works on any text.
+    await page.keyboard.press('Shift+F10');
     await page
-      .getByRole('button', { name: 'X／Twitter 貼文卡', exact: true })
-      .getAttribute('aria-pressed'),
-    'true'
-  );
-  assert.equal((await read()).markdown, originalSelection);
-  assert.equal(requests.filter((r) => r.type === 'model').length, 0);
-  await page
-    .getByRole('button', { name: '以卡片取代選取連結', exact: true })
-    .click();
+      .getByRole('menu', { name: '區塊操作' })
+      .getByRole('menuitem', { name: /轉為卡片並整理/ })
+      .click();
+  };
+  await convertSelection('https://x.com/fetched_author/status/23');
   await saved(
     (body) =>
       body.includes('<XPostCard') &&
       !body.includes('**https://x.com/fetched_author/status/23**')
   );
+  // AI is off here: the card is made without contacting a model.
+  assert.equal(requests.filter((r) => r.type === 'model').length, 0);
   assert(
     await page
       .locator('[data-element-type="paragraph"]')
@@ -370,97 +367,48 @@ try {
   await saved((body) => body.includes('<XPostCard'));
   await page.keyboard.press('ControlOrMeta+z');
   await saved((body) => body === originalSelection);
-  await selectText('作者貼文');
-  await page
-    .getByRole('button', { name: 'AI 處理選取文字', exact: true })
-    .click();
-  await page.locator('.notes-twitter-preview .x-post-card').waitFor();
-  assert.equal(
-    await page
-      .getByRole('textbox', { name: 'X／Twitter 貼文網址', exact: true })
-      .inputValue(),
-    'https://x.com/fetched_author/status/24'
-  );
-  await page
-    .getByRole('button', { name: '以卡片取代選取連結', exact: true })
-    .click();
+  await convertSelection('作者貼文');
   await saved(
     (body) => body.includes('<XPostCard') && !body.includes('[作者貼文]')
   );
   await page.locator('[data-element-type="paragraph"]').first().click();
   await page.keyboard.press('ControlOrMeta+z');
   await saved((body) => body === originalSelection);
-  const openTwitter = async () => {
-    await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
-    await page
-      .getByRole('button', { name: 'X／Twitter 貼文卡', exact: true })
-      .click();
+  // A pasted X address in the /link block: a card, or a card with AI notes.
+  const openLinkPicker = async (after) => {
+    const last = page
+      .locator('[data-element-type="paragraph"]')
+      .filter({ hasText: after });
+    await last.scrollIntoViewIfNeeded();
+    await last.click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await delay(200);
+    await page.keyboard.type('/link', { delay: 50 });
+    await page.locator('.cms-slash-menu').filter({ hasText: '連結' }).waitFor();
+    await page.keyboard.press('Enter');
+    const field = page.getByRole('textbox', { name: '連結網址', exact: true });
+    await field.waitFor();
+    return field;
   };
-  await openTwitter();
-  const input = page.getByRole('textbox', {
-    name: 'X／Twitter 貼文網址',
-    exact: true,
-  });
-  const beforeCancel = await read();
-  let release;
-  const delayed = new Promise((resolve) => {
-    release = resolve;
-  });
-  let started;
-  const intercepted = new Promise((resolve) => {
-    started = resolve;
-  });
-  await page.route('**/api/workspace/ai/twitter', async (route) => {
-    started();
-    await delayed;
-    await route
-      .fulfill({
-        status: 502,
-        contentType: 'application/json',
-        body: JSON.stringify({ error: 'DELAYED_OLD_RESPONSE' }),
-      })
-      .catch(() => {});
-  });
-  await input.fill('https://x.com/fetched_author/status/900');
-  await page.getByRole('button', { name: '擷取貼文', exact: true }).click();
-  await intercepted;
-  await page.getByRole('button', { name: '取消擷取', exact: true }).click();
-  release();
-  await page.getByRole('alert').filter({ hasText: '已取消擷取' }).waitFor();
-  await delay(150);
-  assert.equal(await page.locator('.notes-twitter-preview').count(), 0);
-  assert.equal((await read()).revision, beforeCancel.revision);
-  assert(
-    !(await page.locator('body').innerText()).includes('DELAYED_OLD_RESPONSE')
-  );
-  await page.unroute('**/api/workspace/ai/twitter');
+  // The plain card comes first in the note, the summarized one after it.
+  let input = await openLinkPicker('Paragraph 29.');
   await input.fill('https://x.com/fetched_author/status/404');
-  await page.getByRole('button', { name: '擷取貼文', exact: true }).click();
-  await page.getByRole('alert').filter({ hasText: '無法公開讀取' }).waitFor();
-  const prior = await read();
+  await page.getByRole('button', { name: 'X 貼文卡片', exact: true }).click();
+  await page.locator('.cms-link-picker [role="alert"]').waitFor();
+  assert.match(
+    await page.locator('.cms-link-picker [role="alert"]').innerText(),
+    /無法公開讀取/
+  );
   await input.fill('https://twitter.com/fetched_author/status/20?s=20');
-  await page.getByRole('button', { name: '擷取貼文', exact: true }).click();
-  await page.locator('.notes-twitter-preview .x-post-card').waitFor();
-  assert.equal(
-    (await read()).revision,
-    prior.revision,
-    'Fetching must not save'
-  );
-  assert(
-    (
-      await page.locator('.notes-twitter-preview .x-post-card').innerText()
-    ).includes('Original & fetched post')
-  );
-  await page
-    .getByRole('button', { name: '插入 X 貼文卡片', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'X 貼文卡片', exact: true }).click();
   await saved((body) => body.includes('<XPostCard'));
   await page.locator('[data-knowledge="x-post"] .x-post-card').waitFor();
-  await page.locator('[data-element-type="paragraph"]').first().click();
-  await page.keyboard.press('ControlOrMeta+z');
-  await saved((body) => !body.includes('<XPostCard'));
-  await page.keyboard.press('ControlOrMeta+Shift+z');
-  await saved((body) => body.includes('<XPostCard'));
+  assert(
+    (
+      await page.locator('[data-knowledge="x-post"] .x-post-card').innerText()
+    ).includes('Original & fetched post')
+  );
   const inserted = await read();
   await page.reload();
   await page.locator('[data-knowledge="x-post"] .x-post-card').waitFor();
@@ -545,53 +493,27 @@ try {
     endpoint: 'https://model.example/v1/chat/completions',
     apiKey: 'PRIVATE_TWITTER_TEST_KEY',
   });
-  await openTwitter();
-  await page.getByLabel(/同時請 AI 整理重點/).check();
+  input = await openLinkPicker('Last paragraph.');
+  await input.fill('https://x.com/fetched_author/status/21');
   await page
-    .getByRole('textbox', { name: 'X／Twitter 貼文網址', exact: true })
-    .fill('https://x.com/fetched_author/status/21');
-  await page.getByRole('button', { name: '擷取貼文', exact: true }).click();
-  await page.getByLabel('貼文 AI 整理', { exact: true }).waitFor();
-  assert.equal(
-    await page.getByLabel('貼文 AI 整理', { exact: true }).inputValue(),
-    'AI_IMPORT_SUMMARY'
+    .getByRole('button', { name: '✦ 轉為卡片並整理', exact: true })
+    .click();
+  const final = await saved((body) =>
+    body.replaceAll('\\', '').includes('AI_IMPORT_SUMMARY')
   );
   assert(
     !JSON.stringify(
       requests.filter((request) => request.type === 'model')
     ).includes('PRIVATE_SIBLING_MARKER')
   );
-  await page
-    .getByRole('button', { name: '插入 X 貼文卡片', exact: true })
-    .click();
-  const final = await saved((body) =>
-    body.replaceAll('\\', '').includes('AI_IMPORT_SUMMARY')
-  );
   assert.equal(await page.locator('[data-knowledge="x-post"]').count(), 2);
   await toc.getByRole('button', { name: 'AI 整理', exact: true }).waitFor();
-  await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
-  await page
-    .getByRole('button', { name: 'X／Twitter 貼文卡', exact: true })
-    .click();
-  await page
-    .getByRole('textbox', { name: 'X／Twitter 貼文網址', exact: true })
-    .fill('https://x.com/fetched_author/status/22');
-  await page.getByRole('button', { name: '擷取貼文', exact: true }).click();
-  await page
-    .getByRole('button', { name: '插入 X 貼文卡片', exact: true })
-    .waitFor();
   const paragraph = page
     .locator('[data-element-type="paragraph"]')
     .filter({ hasText: 'Last paragraph.' });
   await paragraph.click();
   await page.keyboard.press('End');
   await page.keyboard.type(' changed');
-  await page.waitForFunction(() =>
-    Array.from(document.querySelectorAll('button')).some(
-      (button) => button.textContent === '插入 X 貼文卡片' && button.disabled
-    )
-  );
-  await page.getByRole('button', { name: '關閉 AI 助手', exact: true }).click();
   await saved((body) => body.includes('Last paragraph. changed'));
   await mkdir('agent-screenshots', { recursive: true });
   await page.screenshot({
@@ -723,7 +645,7 @@ try {
   }
   assert(requests.some((r) => r.type === 'avatar-download'));
   console.log(
-    'Twitter import and outline: selected URL/named link auto-fetch and in-place conversion, public fetch tool, original/AI separation, acceptance, undo/redo, stale guard, reload, live headings, source jump, local avatars, clickable body/profile links, preserved line breaks, compact desktop/mobile cards and isolated static assets passed.'
+    'Twitter import and outline: selected URL/named link 轉為卡片並整理 in place with undo/redo, /link X card and 404, ✦ 轉為卡片並整理 with AI notes kept private, reload, live headings, source jump, local avatars, clickable body/profile links, preserved line breaks, compact desktop/mobile cards and isolated static assets passed.'
   );
 } catch (error) {
   if (browser) {

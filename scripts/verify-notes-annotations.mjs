@@ -273,16 +273,19 @@ try {
       .evaluate((el) => el === document.activeElement)
   );
   await page.getByRole('button', { name: '批注', exact: true }).click();
-  await page
-    .getByRole('navigation', { name: '文件輔助工具' })
-    .getByRole('button', { name: 'AI 寫作', exact: true })
-    .click();
-  assert.equal(await page.locator('.cms-annotation-rail').count(), 0);
+  // AI no longer shares these tabs; 目錄 replaces 批注.
+  assert.equal(
+    await page
+      .getByRole('navigation', { name: '文件輔助工具' })
+      .getByRole('button', { name: 'AI 寫作', exact: true })
+      .count(),
+    0
+  );
   await page
     .getByRole('navigation', { name: '文件輔助工具' })
     .getByRole('button', { name: '目錄', exact: true })
     .click();
-  assert.equal(await page.locator('.notes-ai-panel').count(), 0);
+  assert.equal(await page.locator('.cms-annotation-rail').count(), 0);
   await page
     .getByRole('navigation', { name: '文件目錄', exact: true })
     .waitFor();

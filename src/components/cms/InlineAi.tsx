@@ -197,6 +197,7 @@ export function InlineAi({
   }, []);
 
   // The target block stays marked, and keeps room below it for the preview.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the box to measure appears once anchored and changes with the phone layout.
   useLayoutEffect(() => {
     const element = document.querySelector<HTMLElement>(
       `[data-yoopta-block-id="${CSS.escape(target.blockId)}"]`

@@ -235,7 +235,7 @@ import {
   SelectionColorPicker,
   type SelectionColorTarget,
 } from './SelectionColorPicker';
-import { ServerSettings } from './ServerSettings';
+import { aiRequest, ServerSettings } from './ServerSettings';
 import { ShortcutHelp } from './ShortcutHelp';
 import { SidePeek } from './SidePeek';
 import { noteSaveState } from './save-state';
@@ -286,6 +286,7 @@ import { WorkspaceContextMenu } from './WorkspaceContextMenu';
 import { WorkspaceSettings } from './WorkspaceSettings';
 import { subscribeWorkspaceEvents } from './workspace-events';
 import { KnowledgeXPost, KnowledgeXPostGrid } from './XPostBlock';
+import { xPostCardSource } from './x-post-card-source';
 import { writeXPostCard, type XPostSnapshot } from './x-post-model';
 import '@yoopta/themes-shadcn/variables.css';
 import { BlockDndContext, FloatingToolbar, SortableBlock } from '@yoopta/ui';
@@ -1863,7 +1864,6 @@ export function CmsApp() {
     if (tool === 'annotations') annotationController.show();
     else {
       annotationController.close();
-      setAiOpen(tool === 'ai');
       setOutlineOpen(tool === 'outline');
     }
   };
@@ -7991,6 +7991,87 @@ export function CmsApp() {
     );
     return '';
   };
+  type XScope = { blockId: string; selectedText: string; range?: SlateRange };
+  /** The X post a selection or a whole link paragraph points to. */
+  const xPostTargetUrl = (scope: XScope) => {
+    if (scope.selectedText && scope.range)
+      return selectedPostUrl(
+        editor,
+        scope.blockId,
+        scope.range,
+        scope.selectedText
+      );
+    const block = editor.getEditorValue()[scope.blockId];
+    const slate = editor.blockEditorsMap[scope.blockId];
+    if (block?.type !== 'Paragraph' || !slate) return '';
+    const whole = SlateEditor.range(slate, []);
+    return selectedPostUrl(
+      editor,
+      scope.blockId,
+      whole,
+      SlateEditor.string(slate, whole)
+    );
+  };
+  /**
+   * 轉為卡片並整理: fetches the post, asks AI for notes and puts a card
+   * where the link was; text around a selected link stays in place.
+   */
+  const convertXPostCard = async (scope: XScope) => {
+    const url = xPostTargetUrl(scope);
+    const slate = editor.blockEditorsMap[scope.blockId];
+    if (!url || !slate || !mdxSession.current) return;
+    const range = scope.range ?? SlateEditor.range(slate, []);
+    const text = SlateEditor.string(slate, range);
+    const body = SlateNode.string(slate);
+    setStatus('正在擷取 X 貼文並請 AI 整理…');
+    let data: { post: XPostSnapshot; summary?: string; summaryError?: string };
+    try {
+      data = await aiRequest<typeof data>('ai/twitter', {
+        url,
+        summarize: true,
+        translate: true,
+      });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+      setStatus('');
+      return;
+    }
+    const block = editor.getEditorValue()[scope.blockId];
+    const live = editor.blockEditorsMap[scope.blockId];
+    if (!block || !live || SlateNode.string(live) !== body || pageLocked) {
+      setError('筆記已變更，請重新選取連結後再轉為卡片');
+      setStatus('');
+      return;
+    }
+    const insertion = xPostCardSource(data.post, data.summary);
+    const parts = splitSelectedParagraph(editor, {
+      kind: 'selection',
+      blockId: scope.blockId,
+      text,
+      range,
+      body: '',
+      postUrl: url,
+    });
+    const partSource = (value: SlateDescendant[]) => {
+      if (!parts || !mdxSession.current) return '';
+      if (!value.some((node) => SlateNode.string(node).trim())) return '';
+      const piece = { ...parts.block, value };
+      return saveMdx({ [piece.id]: piece }, mdxSession.current, (blocks) =>
+        yooptaMarkdown.serialize(editor, blocks)
+      ).trim();
+    };
+    const source = parts
+      ? [partSource(parts.before), insertion, partSource(parts.after)]
+          .filter(Boolean)
+          .join('\n\n')
+      : insertion;
+    insertAiBlocks(source, block.meta.order, block.id);
+    setStatus(
+      data.summaryError
+        ? `已轉為卡片；${data.summaryError}`
+        : '已轉為 X 貼文卡片並整理'
+    );
+  };
   const applyAiDraft = (
     text: string,
     original: string,
@@ -9674,7 +9755,6 @@ export function CmsApp() {
               setAiTarget(null);
               setAiOpen(true);
             }}
-            tools={<DocumentTools active="ai" onSelect={selectDocumentTool} />}
             key={`${selectedPath}:${aiSession}`}
             context={aiContext}
             workspaceId={workspaceId}
@@ -9717,7 +9797,6 @@ export function CmsApp() {
                 AI_EDITABLE_TYPES.has(aiBlock.type) &&
                 (aiTarget?.kind === 'block' || aiTarget?.range)
             )}
-            onPublicSummary={() => openInsights('summary')}
             onClose={() => setAiOpen(false)}
             onSettings={() => {
               setAiOpen(false);
@@ -11027,6 +11106,8 @@ export function CmsApp() {
                           editor={editor}
                           pages={sourcePageLinks}
                           onAi={openScopedAi}
+                          xPostUrl={xPostTargetUrl}
+                          onXCard={(scope) => void convertXPostCard(scope)}
                           onAnnotate={(scope) =>
                             annotationController.start(scope)
                           }

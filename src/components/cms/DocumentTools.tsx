@@ -1,4 +1,4 @@
-export type DocumentTool = 'outline' | 'annotations' | 'ai';
+export type DocumentTool = 'outline' | 'annotations';
 export function DocumentTools({
   active,
   onSelect,
@@ -12,7 +12,6 @@ export function DocumentTools({
         [
           ['outline', '目錄'],
           ['annotations', '批注'],
-          ['ai', 'AI 寫作'],
         ] as const
       ).map(([tool, label]) => (
         <button
