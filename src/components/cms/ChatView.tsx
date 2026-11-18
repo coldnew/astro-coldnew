@@ -4,8 +4,11 @@ import {
   FilePen,
   FilePlus,
   FileText,
+  PanelRightClose,
+  Plus,
   RotateCcw,
   Settings,
+  Sparkles,
   Square,
   Trash2,
   Undo2,
@@ -33,6 +36,7 @@ export type ChatChange = {
   title: string;
   added?: number;
   removed?: number;
+  diff?: string;
   fields?: string[];
   status: 'applied' | 'reverted';
 };
@@ -68,13 +72,25 @@ const SUGGESTIONS = [
   '幫我找出提到「部署」的筆記',
 ];
 
-/** Notion-style chat with an agent that reads the notes and proposes edits. */
+const PAGE_SUGGESTIONS = [
+  '總結這篇筆記的重點（包含圖片內容）',
+  '檢查這篇文章的結構、錯字與可補強處',
+  '列出這篇筆記中的待辦與後續行動',
+];
+
+/** Notion-style chat with an agent that reads notes (with images) and proposes or applies edits. */
 export function ChatView({
   chatId,
   version = 0,
   workspaceId,
   workspaceName,
   pages,
+  activePage,
+  selection,
+  onClearSelection,
+  drawer = false,
+  onClose,
+  onNewChat,
   onOpenPage,
   onChanged,
   onPagesChanged,
@@ -92,6 +108,12 @@ export function ChatView({
   workspaceId: string;
   workspaceName: string;
   pages: Page[];
+  activePage?: { id: string; title: string } | null;
+  selection?: string;
+  onClearSelection?: () => void;
+  drawer?: boolean;
+  onClose?: () => void;
+  onNewChat?: () => void;
   onOpenPage: (id: string) => void;
   /** The chat's title or messages changed; refresh lists. */
   onChanged: () => void;
@@ -101,9 +123,13 @@ export function ChatView({
 }) {
   const [chat, setChat] = useState<ChatRecord>();
   const [pending, setPending] = useState('');
+  const [streamStatus, setStreamStatus] = useState('');
+  const [streamText, setStreamText] = useState('');
   const [text, setText] = useState('');
   const [title, setTitle] = useState('');
   const [scope, setScope] = useState<'all' | 'workspace'>('all');
+  const [includeActivePage, setIncludeActivePage] = useState(true);
+  const [editMode, setEditMode] = useState<'suggest' | 'edit'>('edit');
   const [error, setError] = useState('');
   const [busyProposal, setBusyProposal] = useState('');
   const [aiReady, setAiReady] = useState<ReturnType<typeof describeAiStatus>>();
@@ -141,7 +167,13 @@ export function ChatView({
     setChat(undefined);
     setError('');
     setPending('');
-    load().catch((reason) => setError(reason.message));
+    load().catch((reason) => {
+      if (drawer && reason?.status === 404 && onNewChat) {
+        onNewChat();
+        return;
+      }
+      setError(reason.message);
+    });
     input.current?.focus();
     return () => abort.current?.abort();
   }, [load]);
@@ -161,9 +193,9 @@ export function ChatView({
   }, [version, load]);
   const messageCount = chat?.messages.length ?? 0;
   useEffect(() => {
-    if (messageCount || pending)
+    if (messageCount || pending || streamText)
       end.current?.scrollIntoView?.({ block: 'end' });
-  }, [messageCount, pending]);
+  }, [messageCount, pending, streamText]);
 
   const send = async (question: string, retry = false) => {
     if (!chat || abort.current) return;
@@ -172,6 +204,8 @@ export function ChatView({
     const controller = new AbortController();
     abort.current = controller;
     setError('');
+    setStreamStatus('連線中…');
+    setStreamText('');
     setPending(retry ? '…' : value);
     if (!retry) setText('');
     let id = chat.id;
@@ -188,19 +222,76 @@ export function ChatView({
         chatRef.current = created.chat;
         createdId = id;
       }
-      const data = await aiRequest<{ chat: ChatRecord }>(
-        'chat/send',
-        {
+      const response = await fetch('/api/workspace/chat/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           id,
           text: value,
           retry,
           scope: scope === 'workspace' ? workspaceId : '',
-        },
-        controller.signal
-      );
-      setChat(data.chat);
-      setTitle(data.chat.title);
+          mode: allowEdits && editMode === 'edit' ? 'edit' : 'suggest',
+          activePageId:
+            includeActivePage && activePage?.id ? activePage.id : '',
+          selection: selection ?? '',
+        }),
+        signal: controller.signal,
+        cache: 'no-store',
+      });
+      if (!response.ok || !response.body) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || '請求失敗');
+      }
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let settled: ChatRecord | undefined;
+      while (true) {
+        const { done, value: chunk } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(chunk, { stream: true });
+        let newline = buffer.indexOf('\n');
+        while (newline >= 0) {
+          const line = buffer.slice(0, newline).trim();
+          buffer = buffer.slice(newline + 1);
+          newline = buffer.indexOf('\n');
+          if (!line.startsWith('data:')) continue;
+          let event: {
+            type?: string;
+            label?: string;
+            text?: string;
+            chat?: ChatRecord;
+            error?: string;
+          };
+          try {
+            event = JSON.parse(line.slice(5).trim());
+          } catch {
+            continue;
+          }
+          if (event.type === 'status' && typeof event.label === 'string') {
+            setStreamStatus(event.label);
+          } else if (event.type === 'delta' && typeof event.text === 'string') {
+            setStreamStatus('');
+            setStreamText((prev) => prev + event.text);
+          } else if (event.type === 'done' && event.chat) {
+            settled = event.chat;
+          } else if (event.type === 'error') {
+            throw new Error(event.error || 'AI 請求失敗');
+          }
+        }
+      }
+      if (settled) {
+        setChat(settled);
+        setTitle(settled.title);
+      } else {
+        await load().catch(() => {});
+      }
       onChanged();
+      if (
+        settled?.messages.at(-1)?.changes?.some((c) => c.status === 'applied')
+      ) {
+        onPagesChanged();
+      }
     } catch (reason) {
       if (controller.signal.aborted) {
         // The question was saved before the model was called.
@@ -211,6 +302,8 @@ export function ChatView({
     } finally {
       abort.current = null;
       setPending('');
+      setStreamStatus('');
+      setStreamText('');
       input.current?.focus();
       if (createdId) onCreated(createdId);
     }
@@ -275,9 +368,22 @@ export function ChatView({
   };
   const lastFailed = chat?.messages.at(-1)?.error;
 
+  const suggestions =
+    activePage && includeActivePage ? PAGE_SUGGESTIONS : SUGGESTIONS;
+
   return (
-    <section className="cms-chat" aria-label="AI 對話">
+    <section
+      className={`cms-chat${drawer ? ' is-drawer' : ''}`}
+      aria-label="AI 對話"
+    >
       <header className="cms-chat-header">
+        {drawer && (
+          <Sparkles
+            size={16}
+            className="cms-chat-brand-icon"
+            aria-hidden="true"
+          />
+        )}
         <input
           aria-label="對話名稱"
           placeholder="新對話"
@@ -302,6 +408,26 @@ export function ChatView({
           <option value="all">全部工作區</option>
           <option value="workspace">只搜尋「{workspaceName}」</option>
         </select>
+        {onNewChat && (
+          <button
+            type="button"
+            className="cms-chat-icon-btn"
+            aria-label="開新對話"
+            title="開新對話"
+            onClick={onNewChat}
+          >
+            <Plus size={16} aria-hidden="true" />
+          </button>
+        )}
+        <button
+          type="button"
+          className="cms-chat-icon-btn"
+          aria-label="AI 設定"
+          title="AI 設定"
+          onClick={onOpenSettings}
+        >
+          <Settings size={15} aria-hidden="true" />
+        </button>
         {chat?.id && (
           <button
             type="button"
@@ -310,7 +436,18 @@ export function ChatView({
             title="刪除對話"
             onClick={() => onDelete(chat.id)}
           >
-            <Trash2 size={16} aria-hidden="true" />
+            <Trash2 size={15} aria-hidden="true" />
+          </button>
+        )}
+        {drawer && onClose && (
+          <button
+            type="button"
+            className="cms-chat-icon-btn"
+            aria-label="關閉 AI 面板"
+            title="關閉 AI 面板"
+            onClick={onClose}
+          >
+            <PanelRightClose size={16} aria-hidden="true" />
           </button>
         )}
       </header>
@@ -322,26 +459,20 @@ export function ChatView({
           </button>
         </p>
       )}
-      {allowEdits && aiReady?.ready && (
-        <p className="cms-chat-notice edits" role="note">
-          AI 可直接修改
-          {scope === 'workspace' ? `「${workspaceName}」` : '所有工作區'}
-          的筆記；每次修改都可在對話中還原。
-          <button type="button" onClick={onOpenSettings}>
-            <Settings size={14} aria-hidden="true" /> 設定
-          </button>
-        </p>
-      )}
       <div className="cms-chat-log" aria-live="polite">
         {chat && !chat.messages.length && !pending && (
           <div className="cms-chat-empty">
-            <h1>今天想從筆記裡找什麼？</h1>
+            <h1>
+              {activePage && includeActivePage
+                ? `詢問「${activePage.title || '目前筆記'}」`
+                : '今天想從筆記裡找什麼？'}
+            </h1>
             <p>
-              AI 會搜尋並閱讀你的筆記後回答，附上來源。它不會直接修改筆記；
-              需要新增或補充內容時，會提出建議讓你決定是否套用。
+              AI
+              會閱讀完整筆記（包含文章圖片）後回答，並附上來源；你可以選擇只提出建議，或直接套用編輯並隨時一鍵還原。
             </p>
             <div className="cms-chat-suggestions">
-              {SUGGESTIONS.map((item) => (
+              {suggestions.map((item) => (
                 <button
                   key={item}
                   type="button"
@@ -410,6 +541,29 @@ export function ChatView({
                     </span>
                   )}
                 </div>
+                {change.diff && (
+                  <details className="cms-chat-diff">
+                    <summary>檢視變更內容</summary>
+                    <pre>
+                      {change.diff.split('\n').map((line, lineIdx) => (
+                        <span
+                          // biome-ignore lint/suspicious/noArrayIndexKey: diff lines are static
+                          key={lineIdx}
+                          className={
+                            line.startsWith('+ ')
+                              ? 'is-added'
+                              : line.startsWith('- ')
+                                ? 'is-removed'
+                                : ''
+                          }
+                        >
+                          {line}
+                          {'\n'}
+                        </span>
+                      ))}
+                    </pre>
+                  </details>
+                )}
                 <p className="cms-chat-proposal-done">
                   {change.status === 'reverted' ? '已還原' : '已修改'}
                   {pageTitle(change.pageId) && (
@@ -495,9 +649,12 @@ export function ChatView({
               </article>
             )}
             <article className="cms-chat-message assistant" aria-busy="true">
-              <p className="cms-chat-thinking">
-                {allowEdits ? '正在閱讀與修改筆記…' : '正在搜尋與閱讀筆記…'}
-              </p>
+              {streamText ? (
+                <ChatMarkdown text={streamText} onOpenPage={onOpenPage} />
+              ) : null}
+              {streamStatus && (
+                <p className="cms-chat-thinking">{streamStatus}</p>
+              )}
             </article>
           </>
         )}
@@ -517,46 +674,120 @@ export function ChatView({
         )}
         <div ref={end} />
       </div>
-      <form
-        className="cms-chat-composer"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void send(text);
-        }}
-      >
-        <textarea
-          ref={input}
-          aria-label="詢問 AI"
-          placeholder="詢問你的筆記，或請 AI 幫忙整理…"
-          rows={1}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (
-              event.key === 'Enter' &&
-              !event.shiftKey &&
-              !event.nativeEvent.isComposing &&
-              event.keyCode !== 229
-            ) {
-              event.preventDefault();
-              void send(text);
-            }
-          }}
-        />
-        {sending ? (
-          <button type="button" aria-label="停止" onClick={stop}>
-            <Square size={14} aria-hidden="true" />
-          </button>
-        ) : (
-          <button
-            type="submit"
-            aria-label="送出"
-            disabled={!text.trim() || !chat}
+      <div className="cms-chat-footer">
+        {(activePage || selection) && (
+          <div
+            className="cms-chat-context-bar"
+            role="group"
+            aria-label="對話上下文"
           >
-            <ArrowUp size={16} aria-hidden="true" />
-          </button>
+            {activePage && (
+              <button
+                type="button"
+                className={`cms-chat-context-pill${includeActivePage ? ' is-active' : ''}`}
+                aria-pressed={includeActivePage}
+                onClick={() => setIncludeActivePage((value) => !value)}
+                title={
+                  includeActivePage
+                    ? '點擊取消附帶目前筆記'
+                    : '點擊附帶目前筆記（含圖片）'
+                }
+              >
+                <FileText size={12} aria-hidden="true" />
+                <span>{activePage.title || '目前筆記'}</span>
+              </button>
+            )}
+            {selection && (
+              <span className="cms-chat-context-pill is-active">
+                <span>已選取 {selection.length} 字</span>
+                {onClearSelection && (
+                  <button
+                    type="button"
+                    aria-label="清除選取範圍"
+                    onClick={onClearSelection}
+                  >
+                    <X size={11} aria-hidden="true" />
+                  </button>
+                )}
+              </span>
+            )}
+          </div>
         )}
-      </form>
+        <form
+          className="cms-chat-composer"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send(text);
+          }}
+        >
+          <textarea
+            ref={input}
+            aria-label="詢問 AI"
+            placeholder={
+              activePage && includeActivePage
+                ? `詢問「${activePage.title || '這篇筆記'}」或工作區…`
+                : '詢問你的筆記，或請 AI 幫忙整理…'
+            }
+            rows={1}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (
+                event.key === 'Enter' &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing &&
+                event.keyCode !== 229
+              ) {
+                event.preventDefault();
+                void send(text);
+              }
+            }}
+          />
+          <div className="cms-chat-composer-actions">
+            {allowEdits ? (
+              <button
+                type="button"
+                className="cms-chat-mode-pill"
+                aria-pressed={editMode === 'edit'}
+                onClick={() =>
+                  setEditMode((mode) => (mode === 'edit' ? 'suggest' : 'edit'))
+                }
+                title="切換僅提出建議或直接修改筆記"
+              >
+                {editMode === 'edit' ? '自動編輯' : '僅建議'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="cms-chat-mode-pill"
+                onClick={onOpenSettings}
+                title="目前為唯讀建議模式；可在設定開啟自動編輯"
+              >
+                僅建議
+              </button>
+            )}
+            {sending ? (
+              <button
+                type="button"
+                className="cms-chat-send-btn"
+                aria-label="停止"
+                onClick={stop}
+              >
+                <Square size={14} aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className="cms-chat-send-btn"
+                aria-label="送出"
+                disabled={!text.trim() || !chat}
+              >
+                <ArrowUp size={16} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </form>
+      </div>
     </section>
   );
 }

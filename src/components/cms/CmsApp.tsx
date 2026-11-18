@@ -1410,6 +1410,24 @@ export function CmsApp() {
   const [serverSettingsOpen, setServerSettingsOpen] = useState(false);
   const [gitOpen, setGitOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [aiDrawerChatId, setAiDrawerChatId] = useState(() => {
+    try {
+      return localStorage.getItem('notes-ai-drawer-chat') || NEW_CHAT;
+    } catch {
+      return NEW_CHAT;
+    }
+  });
+  useEffect(() => {
+    try {
+      if (aiDrawerChatId && aiDrawerChatId !== NEW_CHAT) {
+        localStorage.setItem('notes-ai-drawer-chat', aiDrawerChatId);
+      } else {
+        localStorage.removeItem('notes-ai-drawer-chat');
+      }
+    } catch {
+      /* ignore storage errors */
+    }
+  }, [aiDrawerChatId]);
   const [selectionColors, setSelectionColors] =
     useState<SelectionColorTarget | null>(null);
   const [outlineOpen, setOutlineOpen] = useState(false);
@@ -1419,8 +1437,10 @@ export function CmsApp() {
   useEffect(() => {
     if (aiPageRef.current === selectedPath) return;
     aiPageRef.current = selectedPath;
-    setAiTarget(null);
-    setAiOpen(false);
+    setAiTarget((prev) => {
+      if (prev) setAiOpen(false);
+      return null;
+    });
   }, [selectedPath]);
   const [mode, setMode] = useState<Mode>('markdown');
   const [selectedText, setSelectedText] = useState('');
@@ -9239,8 +9259,49 @@ export function CmsApp() {
             </button>,
             document.body
           )}
-        {aiOpen && activeRef.current && (
+        {aiOpen && !aiTarget && activeRef.current && (
+          <aside className="cms-ai-drawer" aria-label="AI Agent 側欄">
+            <ChatView
+              chatId={aiDrawerChatId}
+              version={chatVersion}
+              workspaceId={workspaceId}
+              workspaceName={currentWorkspace?.name ?? workspaceId}
+              pages={allPosts}
+              activePage={
+                selectedPost?.id
+                  ? {
+                      id: selectedPost.id,
+                      title: form.title || selectedPost.title || '目前筆記',
+                    }
+                  : null
+              }
+              selection={selectedText || undefined}
+              onClearSelection={() => setSelectedText('')}
+              drawer
+              onClose={() => setAiOpen(false)}
+              onNewChat={() => setAiDrawerChatId(NEW_CHAT)}
+              onOpenPage={openPageById}
+              onChanged={() => void loadChats()}
+              onPagesChanged={() => void loadPosts()}
+              onOpenSettings={() => setServerSettingsOpen(true)}
+              onCreated={(id) => {
+                setAiDrawerChatId(id);
+                void loadChats();
+              }}
+              onDelete={(id) => {
+                void deleteChat(id);
+                if (aiDrawerChatId === id) setAiDrawerChatId(NEW_CHAT);
+              }}
+            />
+          </aside>
+        )}
+        {aiOpen && aiTarget && activeRef.current && (
           <AiAssistant
+            onOpenDrawer={(text) => {
+              setSelectedText(text);
+              setAiTarget(null);
+              setAiOpen(true);
+            }}
             tools={<DocumentTools active="ai" onSelect={selectDocumentTool} />}
             key={`${selectedPath}:${aiSession}`}
             context={aiContext}

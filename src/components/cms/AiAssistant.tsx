@@ -34,6 +34,7 @@ export function AiAssistant({
   onClose,
   onSettings,
   onPublicSummary,
+  onOpenDrawer,
   documentVersion = context,
   scopeLabel = '目前筆記正文',
   canReplace = false,
@@ -72,6 +73,7 @@ export function AiAssistant({
   onClose: () => void;
   onSettings: () => void;
   onPublicSummary?: () => void;
+  onOpenDrawer?: (selectionText: string) => void;
   tools?: React.ReactNode;
 }) {
   const [action, setAction] = useState<'writing' | 'twitter'>(
@@ -318,6 +320,11 @@ export function AiAssistant({
             onClick={() => setAction('twitter')}
           >
             X／Twitter 貼文卡
+          </button>
+        )}
+        {onOpenDrawer && (
+          <button type="button" onClick={() => onOpenDrawer(context)}>
+            在 Agent 側欄開啟
           </button>
         )}
       </div>
