@@ -1,0 +1,156 @@
+import { workspaceFeatures } from '../../src/lib/workspace-features.ts';
+import { ContentError } from '../content-store.mjs';
+import { applyNotionImport, planNotionImport } from '../notion-importer.mjs';
+
+/**
+ * Workspace routes: listing, creating and configuring workspaces,
+ * blueprints, Notion imports and moving a page to another workspace.
+ *
+ * @returns {import('./route-table.mjs').Route[]}
+ */
+export function createWorkspaceRoutes({
+  workspaces,
+  blueprints,
+  store,
+  databases,
+  BLOG_DIR,
+  parseZipUpload,
+  detail,
+  withSource,
+  getRequestBody,
+  sendJson,
+}) {
+  return [
+    {
+      method: 'GET',
+      path: '/api/cms/workspaces',
+      handler: async ({ res }) => {
+        sendJson(res, 200, {
+          workspaces: await workspaces.list(),
+          noteLayout: store.workspaceLayout ? 'workspace' : 'flat',
+        });
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/workspaces',
+      handler: async ({ req, res }) => {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 201, {
+          workspace: await withSource(() => workspaces.create(payload.name)),
+        });
+        return;
+      },
+    },
+    // A workspace's own settings: which feature packs it offers.
+    {
+      method: 'POST',
+      path: '/api/cms/workspaces/settings',
+      handler: async ({ req, res }) => {
+        const payload = JSON.parse(await getRequestBody(req));
+        if (!Array.isArray(payload.features))
+          throw new ContentError('features must be a list');
+        const features = workspaceFeatures(payload.features);
+        if (features.length !== new Set(payload.features).size)
+          throw new ContentError('Unknown workspace feature');
+        sendJson(res, 200, {
+          workspace: await withSource(() =>
+            workspaces.update(String(payload.id), { features })
+          ),
+        });
+        return;
+      },
+    },
+    {
+      method: 'GET',
+      path: '/api/cms/blueprints',
+      handler: async ({ res }) => {
+        sendJson(res, 200, {
+          blueprints: blueprints.list(),
+        });
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/blueprints/plan',
+      handler: async ({ req, res }) => {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, {
+          plan: blueprints.plan(payload),
+        });
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/blueprints/apply',
+      handler: async ({ req, res }) => {
+        const payload = JSON.parse(await getRequestBody(req));
+        const result = await withSource(() => blueprints.apply(payload.plan));
+        sendJson(res, 201, {
+          workspace: result.workspace,
+          createdPages: result.createdPages.map(detail),
+        });
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/blueprints/export',
+      handler: async ({ req, res }) => {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(res, 200, {
+          blueprint: await withSource(() =>
+            blueprints.exportWorkspace(payload)
+          ),
+        });
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: (pathname) =>
+        pathname === '/api/cms/notion/plan' ||
+        pathname === '/api/workspace/notion/plan',
+      handler: async ({ req, res }) => {
+        const { zipBuffer } = await parseZipUpload(req);
+        const plan = await planNotionImport(zipBuffer);
+        sendJson(res, 200, { plan });
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: (pathname) =>
+        pathname === '/api/cms/notion/apply' ||
+        pathname === '/api/workspace/notion/apply',
+      handler: async ({ req, res, url }) => {
+        const { zipBuffer, options } = await parseZipUpload(req);
+        const queryOptions = Object.fromEntries(url.searchParams);
+        const result = await withSource(() =>
+          applyNotionImport(store, databases, zipBuffer, {
+            targetDirectory: BLOG_DIR,
+            workspaceId:
+              options.workspaceId || queryOptions.workspace || 'blog',
+            ...options,
+            ...queryOptions,
+          })
+        );
+        sendJson(res, 200, { result });
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/transfer',
+      handler: async ({ req, res }) => {
+        const payload = JSON.parse(await getRequestBody(req));
+        await workspaces.require(payload.workspaceId);
+        sendJson(res, 200, { post: detail(await store.transfer(payload)) });
+        return;
+      },
+    },
+  ];
+}

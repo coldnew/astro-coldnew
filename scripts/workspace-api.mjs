@@ -13,7 +13,6 @@ import { articleSummaryDetails } from '../src/lib/article-content.ts';
 import { imageFileMime, isHeifImage } from '../src/lib/image-files.ts';
 import { hasUnresolvedOfflineReferences } from '../src/lib/offline-attachment-refs.ts';
 import { summaryFreshness } from '../src/lib/page-notes.mjs';
-import { workspaceFeatures } from '../src/lib/workspace-features.ts';
 import { createAiService } from './ai-service.mjs';
 import { createAiRoutes } from './api/ai-routes.mjs';
 import { createCardRoutes } from './api/card-routes.mjs';
@@ -25,6 +24,7 @@ import { createGitRoutes } from './api/git-routes.mjs';
 import { createIndexRoutes } from './api/index-routes.mjs';
 import { createLeetcodeRoutes } from './api/leetcode-routes.mjs';
 import { dispatchRoutes } from './api/route-table.mjs';
+import { createWorkspaceRoutes } from './api/workspace-routes.mjs';
 import {
   ATTACHMENT_EXTENSIONS,
   attachmentKind,
@@ -66,7 +66,6 @@ import {
   titleFileName,
   validWorkspaceId,
 } from './note-paths.mjs';
-import { applyNotionImport, planNotionImport } from './notion-importer.mjs';
 import { backlinks, excerpt } from './page-backlinks.mjs';
 import { createPageIndex } from './page-index.mjs';
 import {
@@ -966,6 +965,18 @@ export function createWorkspaceApi({
     getRequestBody,
     sendJson,
   });
+  const workspaceRoutes = createWorkspaceRoutes({
+    workspaces,
+    blueprints,
+    store,
+    databases,
+    BLOG_DIR,
+    parseZipUpload,
+    detail,
+    withSource,
+    getRequestBody,
+    sendJson,
+  });
 
   const handle = async (req, res, next) => {
     if (!req.url) {
@@ -1018,113 +1029,7 @@ export function createWorkspaceApi({
         return;
       }
       if (await dispatchRoutes(aiRoutes, { req, res, url })) return;
-      if (url.pathname === '/api/cms/workspaces' && req.method === 'GET') {
-        sendJson(res, 200, {
-          workspaces: await workspaces.list(),
-          noteLayout: store.workspaceLayout ? 'workspace' : 'flat',
-        });
-        return;
-      }
-      if (url.pathname === '/api/cms/workspaces' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        sendJson(res, 201, {
-          workspace: await withSource(() => workspaces.create(payload.name)),
-        });
-        return;
-      }
-      // A workspace's own settings: which feature packs it offers.
-      if (
-        url.pathname === '/api/cms/workspaces/settings' &&
-        req.method === 'POST'
-      ) {
-        const payload = JSON.parse(await getRequestBody(req));
-        if (!Array.isArray(payload.features))
-          throw new ContentError('features must be a list');
-        const features = workspaceFeatures(payload.features);
-        if (features.length !== new Set(payload.features).size)
-          throw new ContentError('Unknown workspace feature');
-        sendJson(res, 200, {
-          workspace: await withSource(() =>
-            workspaces.update(String(payload.id), { features })
-          ),
-        });
-        return;
-      }
-      if (url.pathname === '/api/cms/blueprints' && req.method === 'GET') {
-        sendJson(res, 200, {
-          blueprints: blueprints.list(),
-        });
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/blueprints/plan' &&
-        req.method === 'POST'
-      ) {
-        const payload = JSON.parse(await getRequestBody(req));
-        sendJson(res, 200, {
-          plan: blueprints.plan(payload),
-        });
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/blueprints/apply' &&
-        req.method === 'POST'
-      ) {
-        const payload = JSON.parse(await getRequestBody(req));
-        const result = await withSource(() => blueprints.apply(payload.plan));
-        sendJson(res, 201, {
-          workspace: result.workspace,
-          createdPages: result.createdPages.map(detail),
-        });
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/blueprints/export' &&
-        req.method === 'POST'
-      ) {
-        const payload = JSON.parse(await getRequestBody(req));
-        sendJson(res, 200, {
-          blueprint: await withSource(() =>
-            blueprints.exportWorkspace(payload)
-          ),
-        });
-        return;
-      }
-      if (
-        (url.pathname === '/api/cms/notion/plan' ||
-          url.pathname === '/api/workspace/notion/plan') &&
-        req.method === 'POST'
-      ) {
-        const { zipBuffer } = await parseZipUpload(req);
-        const plan = await planNotionImport(zipBuffer);
-        sendJson(res, 200, { plan });
-        return;
-      }
-      if (
-        (url.pathname === '/api/cms/notion/apply' ||
-          url.pathname === '/api/workspace/notion/apply') &&
-        req.method === 'POST'
-      ) {
-        const { zipBuffer, options } = await parseZipUpload(req);
-        const queryOptions = Object.fromEntries(url.searchParams);
-        const result = await withSource(() =>
-          applyNotionImport(store, databases, zipBuffer, {
-            targetDirectory: BLOG_DIR,
-            workspaceId:
-              options.workspaceId || queryOptions.workspace || 'blog',
-            ...options,
-            ...queryOptions,
-          })
-        );
-        sendJson(res, 200, { result });
-        return;
-      }
-      if (url.pathname === '/api/cms/transfer' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        await workspaces.require(payload.workspaceId);
-        sendJson(res, 200, { post: detail(await store.transfer(payload)) });
-        return;
-      }
+      if (await dispatchRoutes(workspaceRoutes, { req, res, url })) return;
       if (url.pathname === '/api/cms/history' && req.method === 'GET') {
         const page = await store.read(url.searchParams.get('path'));
         sendJson(res, 200, { versions: await history.list(page.id) });
