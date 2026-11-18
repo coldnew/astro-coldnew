@@ -1861,7 +1861,7 @@ export function createWorkspaceApi({
           sendJson(res, 200, { ok: true });
           return;
         }
-        if (action === 'send' || action === 'stream') {
+        if (action === 'stream') {
           const scope = typeof payload.scope === 'string' ? payload.scope : '';
           if (scope) await workspaces.require(scope);
           const controller = new AbortController();
@@ -1885,48 +1885,33 @@ export function createWorkspaceApi({
               ? payload.pageIds.filter((id) => typeof id === 'string')
               : [],
           };
-          if (action === 'stream') {
-            res.writeHead(200, {
-              'Content-Type': 'text/event-stream; charset=utf-8',
-              'Cache-Control': 'no-store',
-              Connection: 'keep-alive',
-            });
-            const emit = (event) => {
-              if (!res.writableEnded)
-                res.write(`data: ${JSON.stringify(event)}\n\n`);
-            };
-            try {
-              const chat = await agent.send(
-                payload.id,
-                payload.text,
-                options,
-                controller.signal,
-                emit
-              );
-              emit({ type: 'done', chat });
-            } catch (error) {
-              emit({
-                type: 'error',
-                error: error instanceof Error ? error.message : String(error),
-                code: error?.code,
-              });
-            } finally {
-              res.off('close', cancel);
-              if (!res.writableEnded) res.end();
-            }
-            return;
-          }
+          res.writeHead(200, {
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'no-store',
+            Connection: 'keep-alive',
+          });
+          const emit = (event) => {
+            if (!res.writableEnded)
+              res.write(`data: ${JSON.stringify(event)}\n\n`);
+          };
           try {
-            sendJson(res, 200, {
-              chat: await agent.send(
-                payload.id,
-                payload.text,
-                options,
-                controller.signal
-              ),
+            const chat = await agent.send(
+              payload.id,
+              payload.text,
+              options,
+              controller.signal,
+              emit
+            );
+            emit({ type: 'done', chat });
+          } catch (error) {
+            emit({
+              type: 'error',
+              error: error instanceof Error ? error.message : String(error),
+              code: error?.code,
             });
           } finally {
             res.off('close', cancel);
+            if (!res.writableEnded) res.end();
           }
           return;
         }

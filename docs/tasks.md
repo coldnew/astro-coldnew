@@ -2498,7 +2498,7 @@ Tag 評估：minor 功能重構（LLM Gateway 設定、SSE 串流、多模態讀
 - [x] AI08 行內 AI（取代 AiAssistant 浮窗）：⌘J、`/ai`、空行行首空白鍵（空行顯示「按空白鍵使用 AI」提示）、選取工具列「✦ 問 AI」開啟區塊下方的單一提示列，無分頁。輸入時篩選動作清單（改善寫作、修正錯字、精簡、加長、換語氣、翻譯、摘要、接續撰寫、解釋），選擇即執行。結果以高亮預覽串流顯示於文件中，操作列：取代／插入下方／再試一次／繼續調整／捨棄，Esc 捨棄；追問修改同一預覽；支援行內 `@頁面`。沿用 Agent 引擎的唯讀能力（可讀本頁圖片與其他筆記），不直接寫檔。手機為鍵盤上方 sheet，預覽仍在文件內。組字中不觸發，鎖定／衝突時停用。
 - [x] AI09 單一 AI 面板：Drawer 與全頁對話合併為同一元件，全頁即展開（⤢）的面板，兩者能力一致。目前頁面與選取自動成為上下文 chip（從選取開啟時保留選取，不因聚焦輸入框而消失），`@` 加入其他頁面，搜尋範圍改為 chip 取代工作區下拉。移除輸入列模式切換；預設 Agent 的修改以 diff 卡呈現，提供套用／全部套用／略過，套用前建立 checkpoint 並提供復原；「允許 AI 直接修改」保留為進階設定。
 - [x] AI10 非對話功能回到所屬位置：對外摘要只留在頁面設定；AI 標籤建議維持在標籤選單；X／Twitter 卡片改為貼上 X 連結或連結區塊「⋯」選單的「轉為卡片並整理」；目錄／批注不再與 AI 共用分頁。
-- [ ] AI11 移除舊路徑並更新驗收：刪除 AiAssistant 浮窗、獨立 `@ 引用筆記` 選擇器、整頁助手死分支、無 UI 呼叫的 `chat/send` 與被覆寫的手機 CSS；改寫 `verify-notes-ai`、`verify-notes-twitter`、`verify-notes-ai-agent` 並新增行內 AI 驗收（Chromium／Firefox、桌面與 390px）。
+- [x] AI11 移除舊路徑並更新驗收：刪除 AiAssistant 浮窗、獨立 `@ 引用筆記` 選擇器、整頁助手死分支、無 UI 呼叫的 `chat/send` 與被覆寫的手機 CSS；改寫 `verify-notes-ai`、`verify-notes-twitter`、`verify-notes-ai-agent` 並新增行內 AI 驗收（Chromium／Firefox、桌面與 390px）。
 - [ ] AI12 快捷鍵與可發現性：⌘J 列入快捷鍵說明與命令面板，空行提示可在設定關閉；所有 AI 入口使用同一名稱與圖示。
 
 Tag 評估：規劃文件，不建立 tag；實作完成後依使用者可見變更另行評估（預期 minor）。
@@ -2518,3 +2518,9 @@ Tag 評估：規劃文件，不建立 tag；實作完成後依使用者可見變
 
 - 完成：X／Twitter 卡片離開 AI 浮窗：`/link` 連結區塊貼上 X 網址時多一個「✦ 轉為卡片並整理」（卡片＋「AI 整理」段落，`x-post-card-source.ts`）；選取的 X 網址或具名連結、或整段只有 X 連結的段落，在區塊選單（右鍵／Shift+F10）出現「轉為卡片並整理」，就地取代並保留前後文字，可復原。「文件輔助工具」只剩目錄／批注，不再有「AI 寫作」分頁；對外摘要只留在頁面設定（⌘K「對外摘要（RSS／列表）」與頁面設定面板），AI 標籤建議維持在標籤選單。
 - 驗證：新增 `x-post-card-source.test.ts`；改寫 `verify-notes-twitter.mjs` 的浮窗段落（右鍵轉換＋undo／redo、`/link` 404 與 X 卡片、轉為卡片並整理且不外送其他段落），`verify-notes-annotations.mjs` 改為確認沒有 AI 分頁；兩者 Chromium 通過，`verify-notes-link-card` 通過。`verify-notes-github-convert` 失敗（`[role="menu"]` 同時找到工作區選單），在 9104bf0a 以同一腳本重現相同失敗，屬既有問題。移除的檢查：TwitterImporter 的「取消擷取」與「筆記變更後停用插入」兩段，該 UI 已不存在。另觀察到 `/link` 卡片插入後 undo 可移除、但 redo 未恢復卡片（原腳本未涵蓋此路徑，未修正，另行追蹤）。
+
+### AI11 結果（2026-11-18）
+
+- 完成：刪除 `AiAssistant.tsx`、`AiReferences.tsx`（舊 `@ 引用筆記`）、`TwitterImporter.tsx`，以及 CmsApp 的 `aiTarget`／`applyAiDraft`／整頁助手分支；移除無 UI 呼叫的 `POST chat/send`（現為 404，對話只走 `chat/stream`）；移除 `.notes-ai-panel` 等浮窗 CSS、被 1877 行覆寫的手機規則、`.cms-chat-mode-pill` 與對話範圍下拉樣式（與設定頁共用的 `.notes-settings-content` 規則保留）。無狀態 `POST ai` 路由目前沒有 UI 呼叫者，但不在本次移除範圍，保留。
+- 驗收改寫：`verify-notes-ai.mjs`（金鑰不回傳、模型文字成為無害 MDX 並可 undo／redo、停止會中斷上游、供應商錯誤內容不外洩、結果過期時停用取代／插入）、`verify-notes-ai-status.mjs`（面板與行內 AI 的設定提示、401 分類、設定頁重新測試；本機未測試狀態在面板不再顯示提示）、`verify-notes-x-media.mjs` 與 `verify-notes-mobile-topbar.mjs`（改用 `/link` 與「✦ AI」）；`chat-api.test.ts` 改經 SSE 送出並確認 `chat/send` 已移除。原 `verify-notes-ai`、`verify-notes-ai-status` 在 9104bf0a 即失敗（設定頁與面板已於 AI01／AI04 改版），`verify-notes-ai-status` 另有 AI01 後過時的金鑰提示字串，一併更新。
+- 驗證：vitest 206 檔／1172 tests、astro check 0 errors、format:check 通過、`npm run lint` 0 errors（master 上唯一的格式錯誤已隨 `verify-notes-ai-agent` 改寫消失）；`verify-notes-ai` Chromium／Firefox、`verify-notes-ai-status`、`verify-notes-inline-ai`、`verify-notes-ai-agent`、`verify-notes-chat`（皆 Chromium／Firefox）、`verify-notes-twitter`、`verify-notes-x-media`、`verify-notes-mobile-topbar` 通過。

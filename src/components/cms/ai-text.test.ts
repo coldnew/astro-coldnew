@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
-import { aiTextToMdx } from './AiAssistant';
+import { aiTextToMdx } from './ai-text';
 
 test('AI text cannot introduce executable MDX or erase unknown components', () => {
   const original = '<Callout type="note">Keep original</Callout>\n';

@@ -316,6 +316,11 @@ try {
     await context.getByRole('button', { name: '全部工作區' }).waitFor();
 
     // 5. Review first: diff cards change nothing until 套用.
+    const newPages = async () =>
+      (await api('pages')).posts.filter(
+        (p) => p.title === 'AI 新頁' && !p.deletedAt
+      ).length;
+    const createdBefore = await newPages();
     await composer.fill('請修改這篇');
     await composer.press('Enter');
     const edit = panel.getByRole('group', {
@@ -325,8 +330,9 @@ try {
     await edit.getByText('+ 這是一篇已由 AI 修改的筆記：').waitFor();
     await panel.getByRole('group', { name: '建議：AI 新頁' }).waitFor();
     assert.equal(await readFile(noteFile, 'utf8'), original);
-    assert(
-      !(await api('pages')).posts.some((p) => p.title === 'AI 新頁'),
+    assert.equal(
+      await newPages(),
+      createdBefore,
       'create proposal must wait for 套用'
     );
     await page.screenshot({

@@ -56,11 +56,9 @@ import type {
 import { mergeEmptyTrashResults } from '../../lib/trash-results';
 import { reviewedTrashTarget } from '../../lib/trash-review';
 import { featureLabel, workspaceFeatures } from '../../lib/workspace-features';
-import { AiAssistant, aiTextToMdx } from './AiAssistant';
 import { AnnotationPanel } from './AnnotationPanel';
 import {
   AI_EDITABLE_TYPES,
-  type AiTarget,
   captureBlockRange,
   replaceSelectedText,
   selectedPostUrl,
@@ -287,7 +285,7 @@ import { WorkspaceSettings } from './WorkspaceSettings';
 import { subscribeWorkspaceEvents } from './workspace-events';
 import { KnowledgeXPost, KnowledgeXPostGrid } from './XPostBlock';
 import { xPostCardSource } from './x-post-card-source';
-import { writeXPostCard, type XPostSnapshot } from './x-post-model';
+import type { XPostSnapshot } from './x-post-model';
 import '@yoopta/themes-shadcn/variables.css';
 import { BlockDndContext, FloatingToolbar, SortableBlock } from '@yoopta/ui';
 import {
@@ -1453,8 +1451,6 @@ export function CmsApp() {
   const [selectionColors, setSelectionColors] =
     useState<SelectionColorTarget | null>(null);
   const [outlineOpen, setOutlineOpen] = useState(false);
-  const [aiTarget, setAiTarget] = useState<AiTarget | null>(null);
-  const [aiSession, setAiSession] = useState(0);
   // Inline AI below a block; its preview is never note content.
   const [inlineAi, setInlineAi] = useState<InlineAiTarget | null>(null);
   const openInlineAiRef = useRef<
@@ -1477,15 +1473,6 @@ export function CmsApp() {
       window.removeEventListener('storage', update);
     };
   }, []);
-  const aiPageRef = useRef(selectedPath);
-  useEffect(() => {
-    if (aiPageRef.current === selectedPath) return;
-    aiPageRef.current = selectedPath;
-    setAiTarget((prev) => {
-      if (prev) setAiOpen(false);
-      return null;
-    });
-  }, [selectedPath]);
   const [mode, setMode] = useState<Mode>('markdown');
   const [selectedText, setSelectedText] = useState('');
   const [aiSelection, setAiSelection] = useState('');
@@ -1540,12 +1527,6 @@ export function CmsApp() {
       cancelAnimationFrame(selectionFrame);
     };
   }, [sourceJump, mode]);
-  useEffect(() => {
-    if (mode !== 'visual' && aiTarget) {
-      setAiTarget(null);
-      setAiOpen(false);
-    }
-  }, [mode, aiTarget]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new page or mode ends inline AI without changing the note.
   useEffect(() => {
     setAiSelection('');
@@ -8072,149 +8053,6 @@ export function CmsApp() {
         : '已轉為 X 貼文卡片並整理'
     );
   };
-  const applyAiDraft = (
-    text: string,
-    original: string,
-    applyMode: 'append' | 'replace' = 'append',
-    post?: XPostSnapshot
-  ) => {
-    // Check the live Yoopta value as well as React state: its change
-    // notification may still be pending when the button is clicked.
-    let live = currentRef.current.markdown;
-    try {
-      if (mode === 'visual' && mdxSession.current)
-        live = saveMdx(editor.getEditorValue(), mdxSession.current, (blocks) =>
-          yooptaMarkdown.serialize(editor, blocks)
-        );
-    } catch {
-      live = '\0';
-    }
-    if (
-      live !== original ||
-      currentRef.current.markdown !== original ||
-      visualInvalid.current ||
-      conflict
-    ) {
-      setError('筆記已變更，請重新產生 AI 草稿');
-      return;
-    }
-    if (!post && applyMode === 'replace' && aiTarget && mode === 'visual') {
-      const block = editor.getEditorValue()[aiTarget.blockId];
-      const slate = editor.blockEditorsMap[aiTarget.blockId];
-      if (!block || !slate || !AI_EDITABLE_TYPES.has(block.type)) {
-        setError('這個區塊無法取代正文');
-        return;
-      }
-      const range =
-        aiTarget.kind === 'selection'
-          ? aiTarget.range
-          : SlateEditor.range(slate, []);
-      if (
-        !range ||
-        (aiTarget.kind === 'selection' &&
-          SlateEditor.string(slate, range) !== aiTarget.text)
-      ) {
-        setError('選取範圍已變更，請重新選取');
-        return;
-      }
-      SlateEditor.withoutNormalizing(slate, () => {
-        if (aiTarget.kind === 'selection')
-          replaceSelectedText(slate, range, text);
-        else SlateTransforms.insertText(slate, text, { at: range });
-      });
-      setAiOpen(false);
-      return;
-    }
-    const insertion = post
-      ? `${writeXPostCard(post)}${text.trim() ? `\n\n### AI 整理\n\n${aiTextToMdx(text)}` : ''}`
-      : aiTextToMdx(text);
-    const conversion =
-      post && applyMode === 'replace' && aiTarget && mode === 'visual'
-        ? splitSelectedParagraph(editor, aiTarget)
-        : undefined;
-    if (post && applyMode === 'replace' && !conversion) {
-      setError('選取連結已失效，請重新選取');
-      return;
-    }
-    const partSource = (value: any[]) => {
-      if (
-        !conversion ||
-        !mdxSession.current ||
-        !value.some((node) => SlateNode.string(node).trim())
-      )
-        return '';
-      const block = { ...conversion.block, value };
-      return saveMdx({ [block.id]: block }, mdxSession.current, (blocks) =>
-        yooptaMarkdown.serialize(editor, blocks)
-      ).trim();
-    };
-    const replacement = conversion
-      ? [partSource(conversion.before), insertion, partSource(conversion.after)]
-          .filter(Boolean)
-          .join('\n\n')
-      : insertion;
-    const next = `${original}${original.trim() ? '\n\n' : ''}${insertion}\n`;
-    try {
-      parseKnowledge(next, selectedPath.endsWith('.md') ? 'md' : 'mdx');
-    } catch {
-      setError('AI 草稿無法加入，請複製文字後手動編輯');
-      return;
-    }
-    if (mode === 'visual' && mdxSession.current) {
-      const addition = loadMdx(replacement, mdxSession.current.format);
-      for (const [id, block] of addition.session.originals)
-        mdxSession.current.originals.set(id, {
-          ...block,
-          prefix: '\n\n',
-          order: -2,
-        });
-      syncingEditor.current = true;
-      try {
-        const at = conversion
-          ? conversion.block.meta.order
-          : aiTarget && editor.getEditorValue()[aiTarget.blockId]
-            ? editor.getEditorValue()[aiTarget.blockId].meta.order + 1
-            : Object.keys(editor.getEditorValue()).length;
-        editor.batchOperations(() => {
-          if (conversion) editor.deleteBlock({ blockId: conversion.block.id });
-          Object.values(addition.value)
-            .sort((a, b) => a.meta.order - b.meta.order)
-            .forEach((block, index) => {
-              editor.insertBlock(block.type, {
-                at: at + index,
-                blockData: { id: block.id, value: block.value },
-              });
-            });
-        });
-        updateMarkdown(
-          saveMdx(editor.getEditorValue(), mdxSession.current, (blocks) =>
-            yooptaMarkdown.serialize(editor, blocks)
-          )
-        );
-      } finally {
-        syncingEditor.current = false;
-      }
-    } else updateMarkdown(next);
-    setAiOpen(false);
-  };
-  const aiBlock = aiTarget
-    ? editor.getEditorValue()[aiTarget.blockId]
-    : undefined;
-  let aiContext = markdown;
-  if (aiTarget?.kind === 'selection') aiContext = aiTarget.text ?? '';
-  else if (aiTarget) {
-    try {
-      aiContext =
-        aiBlock && mdxSession.current
-          ? saveMdx({ [aiBlock.id]: aiBlock }, mdxSession.current, (blocks) =>
-              yooptaMarkdown.serialize(editor, blocks)
-            ).trim()
-          : '';
-    } catch {
-      aiContext = '';
-    }
-  }
-
   const saveState = noteSaveState({
     dirty,
     saving,
@@ -8941,8 +8779,6 @@ export function CmsApp() {
                 aria-expanded={aiOpen}
                 disabled={Boolean(syntaxError) || conflict}
                 onClick={() => {
-                  setAiTarget(null);
-                  setAiSession((value) => value + 1);
                   annotationController.close();
                   setAiOpen(!aiOpen);
                 }}
@@ -9672,7 +9508,7 @@ export function CmsApp() {
             </button>,
             document.body
           )}
-        {aiOpen && !aiTarget && activeRef.current && (
+        {aiOpen && activeRef.current && (
           <aside className="cms-ai-drawer" aria-label="AI Agent 側欄">
             <ChatView
               chatId={aiDrawerChatId}
@@ -9746,71 +9582,6 @@ export function CmsApp() {
               setServerSettingsOpen(true);
             }}
             onOpenPage={openPageById}
-          />
-        )}
-        {aiOpen && aiTarget && activeRef.current && (
-          <AiAssistant
-            onOpenDrawer={(text) => {
-              setSelectedText(text);
-              setAiTarget(null);
-              setAiOpen(true);
-            }}
-            key={`${selectedPath}:${aiSession}`}
-            context={aiContext}
-            workspaceId={workspaceId}
-            notes={allPosts
-              .filter((post) => !post.deletedAt && post.path !== selectedPath)
-              .map((post) => ({
-                id: post.id,
-                path: post.path,
-                title: post.title,
-                workspaceId: post.workspaceId,
-                workspaceName:
-                  workspaces.find(
-                    (workspace) => workspace.id === post.workspaceId
-                  )?.name ?? post.workspaceId,
-              }))}
-            documentVersion={markdown}
-            selectedPostUrl={aiTarget?.postUrl}
-            canConvertPost={Boolean(
-              aiTarget?.postUrl &&
-                aiBlock?.type === 'Paragraph' &&
-                aiTarget.range
-            )}
-            scopeLabel={
-              aiTarget?.kind === 'selection'
-                ? '選取文字'
-                : aiTarget
-                  ? '目前區塊'
-                  : '目前筆記正文'
-            }
-            scoped={Boolean(aiTarget)}
-            target={aiTarget ?? undefined}
-            locked={Boolean(
-              aiTarget &&
-                (!aiBlock ||
-                  (aiTarget.kind === 'selection' && aiTarget.body !== markdown))
-            )}
-            canReplace={Boolean(
-              mode === 'visual' &&
-                aiBlock &&
-                AI_EDITABLE_TYPES.has(aiBlock.type) &&
-                (aiTarget?.kind === 'block' || aiTarget?.range)
-            )}
-            onClose={() => setAiOpen(false)}
-            onSettings={() => {
-              setAiOpen(false);
-              setServerSettingsOpen(true);
-            }}
-            onApply={applyAiDraft}
-            onImportPost={(post, summary, version, convert) =>
-              applyAiDraft(
-                summary,
-                version,
-                convert ? 'replace' : 'append',
-                post
-              )
-            }
           />
         )}
         <div
