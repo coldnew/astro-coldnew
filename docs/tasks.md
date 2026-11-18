@@ -2532,3 +2532,17 @@ Tag 評估：規劃文件，不建立 tag；實作完成後依使用者可見變
 - 已知（未修正）：`verify-notes-ai` 逐鍵輸入時，偶發在第一個字元儲存後游標跳到段落開頭（關閉行內 AI 時同樣發生，與本次變更無關）；腳本改用單一 input 事件輸入，另行追蹤。手機軟體鍵盤的空白鍵常以 IME（keyCode 229）送出，故手機上以 `/ai`、選取工具列與 ⌘J 為主要入口。
 
 Tag 評估（AI08–AI12）：minor；併入待就緒 v0.1.0 之後的版本評估，不建立 tag／push／部署。`CHANGELOG.md` 的 `Unreleased` 已更新。
+
+## AI13 — `/ai` 以 archify 繪製 Git repo 結構（規劃，2026-11-18）
+
+需求：在筆記中輸入 `/ai 用 archify 畫 <repo> 的架構`（本機路徑或 https Git URL），或在 AI 面板提出同樣要求，即可產生可互動的架構圖並插入筆記。依賴 AI08 行內 AI 與 AI09 AI 面板；於 AI08–AI12 完成後在其分支上實作。
+
+使用者決定（2026-11-18）：本機與遠端 repo 皆可讀取；筆記發布時圖表以互動嵌入一併公開（仍預設私人，發布為獨立動作）；AI08–AI12 完成後再實作。
+
+- [ ] AI13a 唯讀 repo 工具：`inspect_repo`（`git ls-files` 樹狀結構、README、套件清單、近期 `git log`）、`read_repo_file`（行範圍、大小上限）。本機 repo 僅限 AI 設定中的允許資料夾（預設 `~/Workspace`，路徑正規化防越界）；遠端僅接受 https Git URL，shallow clone 至工作區快取並設大小、時間與數量上限，可重用與清除。絕不執行 repo 內程式碼、hook 或 submodule。
+- [ ] AI13b `render_diagram` 工具：自動偵測 archify（`~/.claude/skills/archify`、`~/.agents/skills/archify`，可於設定覆寫），以 `node <archify>/bin/archify.mjs validate|deliver <type> candidate.json --quality showcase --repo-root <repo> --json` 產生 HTML；驗證錯誤回傳給 Agent 修正，最多 3 輪；逾時與輸出大小上限。未安裝時改提議 Mermaid 區塊。串流顯示步驟（讀取 repo → 撰寫圖表 → 驗證（第 n 次修正）→ 完成）。
+- [ ] AI13c ArchifyDiagram 區塊：HTML 與 candidate JSON 存為頁面附件（`diagrams/<slug>.archify.html`／`.archify.json`），MDX 元件 `<ArchifyDiagram>` 以 sandbox iframe（allow-scripts，不含 same-origin）顯示，標示來源 repo、commit SHA 與日期，提供開新分頁與「重新產生」（以 repo 目前 HEAD 重繪，結果先預覽再取代）。行內 AI 預覽可直接顯示圖表並提供插入下方／再試一次／捨棄。
+- [ ] AI13d 發布：發布筆記時複製圖表附件，Astro 公開頁以同樣的 sandbox iframe 顯示；私人頁面與未發布附件不外流。驗收涵蓋 publication 隔離與靜態輸出。
+- [ ] AI13e 驗收：假 AI provider 產生 candidate（含一次驗證失敗後修正）、本機允許／拒絕路徑、遠端 clone 限制、Chromium／Firefox 桌面與 390px 的預覽、插入、重新整理後保留、重新產生與發布輸出；單元測試涵蓋路徑防護、archify 執行與錯誤分類。
+
+Tag 評估：規劃文件，不建立 tag；完成後預期 minor。
