@@ -1,6 +1,9 @@
+import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { mkdir, readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { COMPONENTS } from '../src/components/cms/component-registry.ts';
 import { lineDiff } from '../src/components/cms/line-diff.ts';
 import { parseKnowledge } from '../src/lib/knowledge-syntax.ts';
@@ -14,11 +17,63 @@ import { ContentError } from './content-errors.mjs';
  * editors) and is recorded so the user can undo it from the chat.
  */
 
-export const NOTE_CHUNK = 12000;
+export const NOTE_CHUNK = 48000;
 const FILE_LIMIT = 100_000;
 const NOTE_SIZE_LIMIT = 400_000;
 const LIST_LIMIT = 300;
 export const MAX_WRITES = 10;
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const MAX_TOTAL_IMAGE_BYTES = 8 * 1024 * 1024;
+const IMAGE_MIME = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+};
+
+const execFileAsync = promisify(execFile);
+
+/** Extracts local/colocated and HTTPS image paths referenced in MDX/Markdown content. */
+export function extractImageRefs(markdown) {
+  const refs = [];
+  const seen = new Set();
+  const add = (raw, alt = '') => {
+    const cleaned = String(raw ?? '')
+      .trim()
+      .replace(/^<|>$/g, '')
+      .split(/\s+"/)[0];
+    if (!cleaned || /^(http:|data:|mailto:|#)/i.test(cleaned)) return;
+    const external = /^https:\/\//i.test(cleaned);
+    let decoded = cleaned;
+    if (!external) {
+      try {
+        decoded = decodeURIComponent(cleaned);
+      } catch {
+        /* keep raw */
+      }
+      const ext = path.posix.extname(decoded.split('?')[0]).toLowerCase();
+      if (!IMAGE_MIME[ext]) return;
+    }
+    if (seen.has(decoded)) return;
+    seen.add(decoded);
+    refs.push({
+      ref: decoded,
+      alt: String(alt ?? '').trim(),
+      ...(external ? { external: true } : {}),
+    });
+  };
+  const text = String(markdown ?? '');
+  for (const match of text.matchAll(/!\[([^\]]*)\]\(([^)\n]+)\)/g)) {
+    add(match[2], match[1]);
+  }
+  for (const match of text.matchAll(
+    /<(?:img|ImageGridItem|ImageCarouselItem)\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi
+  )) {
+    add(match[1]);
+  }
+  return refs;
+}
 const TEXT_ATTACHMENTS = new Set([
   '.md',
   '.mdx',
@@ -178,6 +233,24 @@ export function changeSize(before, after) {
   return { added, removed };
 }
 
+/** Compact line-diff preview for the chat change card. */
+export function changeDiff(before, after, maxLines = 40, maxChars = 3000) {
+  const lines = [];
+  let chars = 0;
+  for (const item of lineDiff(before, after, 2000)) {
+    if (item.kind === 'same') continue;
+    const prefix = item.kind === 'added' ? '+ ' : '- ';
+    const line = `${prefix}${item.text}`;
+    if (lines.length >= maxLines || chars + line.length > maxChars) {
+      lines.push('…（更多變更請開啟筆記檢視）');
+      break;
+    }
+    lines.push(line);
+    chars += line.length + 1;
+  }
+  return lines.join('\n');
+}
+
 /** Resolves a workspace-relative path inside `root`, refusing any escape. */
 export async function resolveInside(root, relative) {
   if (typeof relative !== 'string' || !relative || relative.length > 1024)
@@ -223,6 +296,22 @@ export const FILE_TOOLS = [
     'Read a text attachment (e.g. .txt, .json, .csv, .html) by its path from list_files. Use read_note for notes.',
     { path: { type: 'string' } },
     ['path']
+  ),
+  definition(
+    'read_note_images',
+    'Read embedded or colocated images in a note so you can visually inspect screenshots, diagrams, and photos.',
+    {
+      id: { type: 'string', description: 'Note id' },
+      offset: {
+        type: 'integer',
+        description: 'Starting image index (default 0)',
+      },
+      limit: {
+        type: 'integer',
+        description: 'Max images to read in this call (default 4, max 6)',
+      },
+    },
+    ['id']
   ),
 ];
 
@@ -360,6 +449,114 @@ export function createNoteTools({
     };
   }
 
+  async function readNoteImages(context, args) {
+    const listed = find(context, args.id);
+    if (!listed) return { error: '找不到這篇筆記，或不在範圍內' };
+    context.sources?.add(listed.id);
+    const refs = extractImageRefs(listed.markdown);
+    if (!refs.length)
+      return { id: listed.id, title: listed.title, total: 0, images: [] };
+    const offset = Math.max(0, Math.floor(Number(args.offset) || 0));
+    const limit = Math.min(6, Math.max(1, Math.floor(Number(args.limit) || 4)));
+    const pageDir = path.posix.dirname(listed.path);
+    const slice = refs.slice(offset, offset + limit);
+    const images = [];
+    const skipped = [];
+    let totalBytes = 0;
+    for (const item of slice) {
+      if (item.external) {
+        images.push({
+          path: item.ref,
+          alt: item.alt,
+          external: true,
+          bytes: 0,
+          dataUrl: item.ref,
+        });
+        continue;
+      }
+      const cleanRef = item.ref
+        .replace(/^\/api\/workspace\/assets\//, '')
+        .replace(/^\.\//, '')
+        .split('?')[0];
+      const candidate =
+        pageDir === '.' || cleanRef.startsWith(`${pageDir}/`)
+          ? cleanRef
+          : path.posix.join(pageDir, cleanRef);
+      const ext = path.posix.extname(candidate).toLowerCase();
+      let mimeType = IMAGE_MIME[ext];
+      if (!mimeType) continue;
+      let file;
+      try {
+        file = await resolveInside(root, candidate);
+      } catch {
+        skipped.push({ path: item.ref, reason: 'not_found' });
+        continue;
+      }
+      const info = await stat(file);
+      let buf;
+      if (info.size > MAX_IMAGE_BYTES) {
+        if (process.platform === 'darwin') {
+          const tmpFile = path.join(
+            os.tmpdir(),
+            `notes-ai-img-${randomUUID()}.jpg`
+          );
+          try {
+            await execFileAsync('/usr/bin/sips', [
+              '-s',
+              'format',
+              'jpeg',
+              '-s',
+              'formatOptions',
+              '80',
+              '-Z',
+              '1568',
+              file,
+              '--out',
+              tmpFile,
+            ]);
+            const resized = await readFile(tmpFile);
+            if (resized.length <= MAX_IMAGE_BYTES) {
+              buf = resized;
+              mimeType = 'image/jpeg';
+            }
+          } catch {
+            /* fall through to skipped */
+          } finally {
+            await rm(tmpFile, { force: true }).catch(() => {});
+          }
+        }
+        if (!buf) {
+          skipped.push({ path: item.ref, reason: 'too_large' });
+          continue;
+        }
+      } else {
+        buf = await readFile(file);
+      }
+      if (totalBytes + buf.length > MAX_TOTAL_IMAGE_BYTES) {
+        skipped.push({ path: item.ref, reason: 'batch_budget_exceeded' });
+        continue;
+      }
+      totalBytes += buf.length;
+      images.push({
+        path: item.ref,
+        alt: item.alt,
+        mimeType,
+        bytes: buf.length,
+        dataUrl: `data:${mimeType};base64,${buf.toString('base64')}`,
+      });
+    }
+    const nextOffset = offset + slice.length;
+    return {
+      id: listed.id,
+      title: listed.title,
+      total: refs.length,
+      offset,
+      images,
+      ...(skipped.length ? { skipped } : {}),
+      ...(nextOffset < refs.length ? { nextOffset } : {}),
+    };
+  }
+
   /** Latest copy from disk, so edits never apply to a stale list. */
   async function current(context, args) {
     const listed = find(context, args.id);
@@ -385,6 +582,7 @@ export function createNoteTools({
     const before = page ? await checkpoint(page) : null;
     const saved = await save(payload);
     if (!page) activity.writing?.(context.turnId, saved.id);
+    const diff = changeDiff(page?.markdown ?? '', saved.markdown ?? '');
     const record = {
       id: randomUUID(),
       kind: change.kind,
@@ -395,6 +593,7 @@ export function createNoteTools({
       revision: saved.revision,
       ...(change.fields ? { fields: change.fields } : {}),
       ...changeSize(page?.markdown ?? '', saved.markdown ?? ''),
+      ...(diff ? { diff } : {}),
       status: 'applied',
     };
     context.changes.push(record);
@@ -413,6 +612,7 @@ export function createNoteTools({
   async function run(name, args, context) {
     if (name === 'list_files') return listFiles(context, args);
     if (name === 'read_file') return readAttachment(context, args);
+    if (name === 'read_note_images') return readNoteImages(context, args);
     if (!context.allowEdits)
       return { error: '目前只允許提出建議，不能直接修改' };
     if (name === 'create_note') {

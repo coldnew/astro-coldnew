@@ -5,8 +5,11 @@ import { afterEach, expect, test } from 'vitest';
 import mdxComponents from '../src/mdx-components';
 import {
   AI_COMPONENTS,
+  changeDiff,
   changeSize,
   checkAiMdx,
+  createNoteTools,
+  extractImageRefs,
   resolveInside,
 } from './chat-note-tools.mjs';
 
@@ -98,4 +101,63 @@ test('paths stay inside the notes folder', async () => {
   await expect(resolveInside(root, 'personal/none.txt')).rejects.toThrow(
     /找不到/
   );
+});
+
+test('extractImageRefs and read_note_images resolve colocated and https images and skip insecure or missing ones', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'notes-ai-img-'));
+  cleanups.push(root);
+  await mkdir(path.join(root, 'personal', 'my-note'), { recursive: true });
+  // 1x1 PNG bytes
+  const pngBytes = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64'
+  );
+  await writeFile(path.join(root, 'personal', 'my-note', 'a.png'), pngBytes);
+  const mdx = [
+    '![shot](my-note/a.png)',
+    '![ext](https://example.com/x.png)',
+    '![insecure](http://example.com/y.png)',
+    '<ImageGridItem src="./my-note/missing.jpg" />',
+  ].join('\n');
+  expect(extractImageRefs(mdx)).toEqual([
+    { ref: 'my-note/a.png', alt: 'shot' },
+    { ref: 'https://example.com/x.png', alt: 'ext', external: true },
+    { ref: './my-note/missing.jpg', alt: '' },
+  ]);
+
+  const tools = createNoteTools({
+    root,
+    store: { read: async () => ({}) },
+    save: async () => ({}),
+    checkpoint: async () => null,
+  });
+  const context = {
+    pages: [
+      {
+        id: 'p1',
+        title: 'My Note',
+        path: 'personal/my-note.mdx',
+        markdown: mdx,
+      },
+    ],
+    sources: new Set(),
+    changes: [],
+  };
+  const result = await tools.run('read_note_images', { id: 'p1' }, context);
+  expect(result.total).toBe(3);
+  expect(result.images).toHaveLength(2);
+  expect(result.images[0].mimeType).toBe('image/png');
+  expect(result.images[0].dataUrl).toMatch(/^data:image\/png;base64,/);
+  expect(result.images[1]).toMatchObject({
+    path: 'https://example.com/x.png',
+    external: true,
+    dataUrl: 'https://example.com/x.png',
+  });
+  expect(result.skipped).toEqual([
+    { path: './my-note/missing.jpg', reason: 'not_found' },
+  ]);
+});
+
+test('changeDiff produces compact +/- line preview', () => {
+  expect(changeDiff('a\nb\nc\n', 'a\nB\nc\nd\n')).toBe('- b\n+ B\n+ d');
 });
