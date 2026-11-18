@@ -28,7 +28,7 @@ import { createBlogDeployer } from './blog-deploy.mjs';
 import { createBookmarkService } from './bookmark-service.mjs';
 import { createCardCache } from './card-cache.mjs';
 import { createChatAgent, safeMdx } from './chat-agent.mjs';
-import { createNoteTools } from './chat-note-tools.mjs';
+import { checkAiMdx, createNoteTools } from './chat-note-tools.mjs';
 import { createChatStore } from './chat-store.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createDailyNotes } from './daily-notes.mjs';
@@ -928,6 +928,36 @@ export function createWorkspaceApi({
           );
         } finally {
           res.off('close', cancel);
+        }
+        return;
+      }
+      // Inline AI: a read-only agent answer streamed as SSE for the editor's preview.
+      if (url.pathname === '/api/cms/ai/inline' && req.method === 'POST') {
+        const payload = JSON.parse((await getRequestBody(req)) || '{}');
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        res.on('close', cancel);
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-store',
+          Connection: 'keep-alive',
+        });
+        const emit = (event) => {
+          if (!res.writableEnded)
+            res.write(`data: ${JSON.stringify(event)}\n\n`);
+        };
+        try {
+          const result = await agent.inline(payload, controller.signal, emit);
+          emit({ type: 'done', ...result });
+        } catch (error) {
+          emit({
+            type: 'error',
+            error: error instanceof Error ? error.message : String(error),
+            code: error?.code,
+          });
+        } finally {
+          res.off('close', cancel);
+          if (!res.writableEnded) res.end();
         }
         return;
       }
@@ -1831,7 +1861,7 @@ export function createWorkspaceApi({
           sendJson(res, 200, { ok: true });
           return;
         }
-        if (action === 'send' || action === 'stream') {
+        if (action === 'stream') {
           const scope = typeof payload.scope === 'string' ? payload.scope : '';
           if (scope) await workspaces.require(scope);
           const controller = new AbortController();
@@ -1851,56 +1881,53 @@ export function createWorkspaceApi({
                 : '',
             selection:
               typeof payload.selection === 'string' ? payload.selection : '',
+            pageIds: Array.isArray(payload.pageIds)
+              ? payload.pageIds.filter((id) => typeof id === 'string')
+              : [],
           };
-          if (action === 'stream') {
-            res.writeHead(200, {
-              'Content-Type': 'text/event-stream; charset=utf-8',
-              'Cache-Control': 'no-store',
-              Connection: 'keep-alive',
-            });
-            const emit = (event) => {
-              if (!res.writableEnded)
-                res.write(`data: ${JSON.stringify(event)}\n\n`);
-            };
-            try {
-              const chat = await agent.send(
-                payload.id,
-                payload.text,
-                options,
-                controller.signal,
-                emit
-              );
-              emit({ type: 'done', chat });
-            } catch (error) {
-              emit({
-                type: 'error',
-                error: error instanceof Error ? error.message : String(error),
-                code: error?.code,
-              });
-            } finally {
-              res.off('close', cancel);
-              if (!res.writableEnded) res.end();
-            }
-            return;
-          }
+          res.writeHead(200, {
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'no-store',
+            Connection: 'keep-alive',
+          });
+          const emit = (event) => {
+            if (!res.writableEnded)
+              res.write(`data: ${JSON.stringify(event)}\n\n`);
+          };
           try {
-            sendJson(res, 200, {
-              chat: await agent.send(
-                payload.id,
-                payload.text,
-                options,
-                controller.signal
-              ),
+            const chat = await agent.send(
+              payload.id,
+              payload.text,
+              options,
+              controller.signal,
+              emit
+            );
+            emit({ type: 'done', chat });
+          } catch (error) {
+            emit({
+              type: 'error',
+              error: error instanceof Error ? error.message : String(error),
+              code: error?.code,
             });
           } finally {
             res.off('close', cancel);
+            if (!res.writableEnded) res.end();
           }
           return;
         }
         if (action === 'revert') {
-          const change = await agent.change(payload.id, payload.changeId);
+          // 復原 an AI change, or a proposal the user applied.
+          const { item: change, type } = await agent.undoable(
+            payload.id,
+            payload.changeId ?? payload.proposalId
+          );
           if (change.status !== 'applied')
-            throw new ContentError('這項修改已還原', 409);
+            throw new ContentError(
+              type === 'proposal'
+                ? '這項修改尚未套用或已復原'
+                : '這項修改已還原',
+              409
+            );
           const page = (await store.list()).find(
             (item) => item.id === change.pageId && !item.deletedAt
           );
@@ -1925,9 +1952,7 @@ export function createWorkspaceApi({
               throw new ContentError('找不到修改前的版本', 409);
             const version = await history.read(page.id, change.before);
             const frontmatter = {};
-            for (const key of change.kind === 'properties'
-              ? (change.fields ?? [])
-              : [])
+            for (const key of change.fields ?? [])
               frontmatter[key] = version.frontmatter[key] ?? null;
             await checkpoint(page, { force: true });
             await withSource(() =>
@@ -1940,9 +1965,14 @@ export function createWorkspaceApi({
               })
             );
           }
-          const chat = await agent.settleChange(payload.id, payload.changeId, {
-            status: 'reverted',
-          });
+          const chat =
+            type === 'proposal'
+              ? await agent.settleApplied(payload.id, change.id, {
+                  status: 'reverted',
+                })
+              : await agent.settleChange(payload.id, change.id, {
+                  status: 'reverted',
+                });
           await commitAiChanges([change], 'ai-revert');
           sendJson(res, 200, { chat });
           return;
@@ -1959,12 +1989,50 @@ export function createWorkspaceApi({
           const proposal = await agent.proposal(payload.id, payload.proposalId);
           if (proposal.status !== 'pending')
             throw new ContentError('這個建議已處理過', 409);
-          let saved;
-          if (proposal.kind === 'append') {
-            const page = (await store.list()).find(
-              (item) => item.id === proposal.pageId && !item.deletedAt
+          const live = async (id) =>
+            (await store.list()).find(
+              (item) => item.id === id && !item.deletedAt
             );
+          let saved;
+          // The version before the change, so 復原 can restore exactly it.
+          let before = null;
+          if (proposal.kind === 'edit' || proposal.kind === 'properties') {
+            const listed = await live(proposal.pageId);
+            if (!listed) throw new ContentError('找不到要修改的筆記', 404);
+            const page = await store.read(listed.path);
+            if (page.frontmatter?.locked)
+              throw new ContentError('這篇筆記已鎖定，請先解除鎖定', 409);
+            if (page.revision !== proposal.revision)
+              throw new ContentError(
+                '筆記在 AI 提出修改後已變更，請請 AI 依最新內容重新修改',
+                409
+              );
+            const markdown =
+              proposal.kind === 'edit'
+                ? String(proposal.markdown ?? '')
+                : page.markdown;
+            if (proposal.kind === 'edit')
+              checkAiMdx(
+                page.markdown,
+                markdown,
+                page.path.endsWith('.md') ? 'md' : 'mdx'
+              );
+            before = await aiCheckpoint(page);
+            saved = (
+              await withSource(() =>
+                reliableSave.execute({
+                  requestId: randomUUID(),
+                  path: page.path,
+                  revision: page.revision,
+                  frontmatter: proposal.frontmatter ?? {},
+                  markdown,
+                })
+              )
+            ).post;
+          } else if (proposal.kind === 'append') {
+            const page = await live(proposal.pageId);
             if (!page) throw new ContentError('找不到要補充的筆記', 404);
+            before = await aiCheckpoint(page);
             saved = await savePost({
               path: page.path,
               revision: page.revision,
@@ -1976,6 +2044,9 @@ export function createWorkspaceApi({
               typeof payload.workspaceId === 'string' && payload.workspaceId
                 ? payload.workspaceId
                 : 'personal';
+            // Checked MDX from create_note keeps its components.
+            if (proposal.checked)
+              checkAiMdx('', String(proposal.markdown ?? ''));
             // New pages from chat are private like any other new page.
             saved = await savePost({
               frontmatter: {
@@ -1984,17 +2055,27 @@ export function createWorkspaceApi({
                 date: localDay(),
                 published: false,
               },
-              markdown: `${safeMdx(proposal.markdown)}\n`,
+              markdown: `${proposal.checked ? String(proposal.markdown ?? '').trim() : safeMdx(proposal.markdown)}\n`,
             });
           }
-          sendJson(res, 200, {
-            post: saved,
-            chat: await agent.settle(payload.id, payload.proposalId, {
-              status: 'applied',
-              pageId: saved.id,
-              path: saved.path,
-            }),
+          const chat = await agent.settle(payload.id, payload.proposalId, {
+            status: 'applied',
+            pageId: saved.id,
+            path: saved.path,
+            revision: saved.revision,
+            ...(before ? { before } : {}),
           });
+          await commitAiChanges(
+            [
+              {
+                ...proposal,
+                pageId: saved.id,
+                title: saved.title || proposal.title,
+              },
+            ],
+            'ai'
+          );
+          sendJson(res, 200, { post: saved, chat });
           return;
         }
       }

@@ -20,7 +20,8 @@ import {
   replaceBlock,
 } from './link-model';
 import { aiRequest } from './ServerSettings';
-import { writeXPostCard, type XPostSnapshot } from './x-post-model';
+import { xPostCardSource } from './x-post-card-source';
+import type { XPostSnapshot } from './x-post-model';
 
 type BookmarkData = {
   url: string;
@@ -46,17 +47,20 @@ async function postJson<T>(route: string, body: unknown, signal: AbortSignal) {
 async function cardSource(
   url: string,
   translate: boolean,
-  signal: AbortSignal
+  signal: AbortSignal,
+  summarize = false
 ): Promise<{ source: string; warning?: string }> {
   const kind = linkKind(url);
   if (kind === 'x') {
     const result = await aiRequest<{
       post: XPostSnapshot;
+      summary?: string;
+      summaryError?: string;
       translationError?: string;
-    }>('ai/twitter', { url, summarize: false, translate }, signal);
+    }>('ai/twitter', { url, summarize, translate }, signal);
     return {
-      source: writeXPostCard(result.post),
-      warning: result.translationError,
+      source: xPostCardSource(result.post, result.summary),
+      warning: result.summaryError || result.translationError,
     };
   }
   if (kind === 'github') {
@@ -153,7 +157,7 @@ function LinkPicker({
     }
     replaceBlock(blockId, linkParagraph(url));
   };
-  const asCard = async () => {
+  const asCard = async (summarize = false) => {
     if (!url) {
       setState({ busy: false, message: '請貼上 http(s) 網址' });
       return;
@@ -162,7 +166,12 @@ function LinkPicker({
     controller.current = abort;
     setState({ busy: true, message: '讀取中…' });
     try {
-      const { source } = await cardSource(url, translate, abort.signal);
+      const { source } = await cardSource(
+        url,
+        translate,
+        abort.signal,
+        summarize
+      );
       if (!abort.signal.aborted) replaceBlock(blockId, source);
     } catch (error) {
       if (!abort.signal.aborted)
@@ -203,6 +212,15 @@ function LinkPicker({
           <button type="button" disabled={!url} onClick={() => void asCard()}>
             {state.busy ? '讀取中…' : kind ? LINK_CARD_LABEL[kind] : '卡片'}
           </button>
+          {kind === 'x' && (
+            <button
+              type="button"
+              disabled={!url}
+              onClick={() => void asCard(true)}
+            >
+              ✦ 轉為卡片並整理
+            </button>
+          )}
           {kind === 'x' && (
             <label>
               <input

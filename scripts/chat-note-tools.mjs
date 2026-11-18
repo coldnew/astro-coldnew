@@ -609,12 +609,162 @@ export function createNoteTools({
     };
   }
 
+  /** The note body after edit_note's replacements, or an error for the model. */
+  function editedMarkdown(base, args) {
+    if (!Array.isArray(args.edits) || !args.edits.length)
+      return { error: '需要 edits' };
+    let markdown = base;
+    for (const [index, edit] of args.edits.entries()) {
+      const oldText = String(edit?.old_text ?? '');
+      const newText = String(edit?.new_text ?? '');
+      if (!oldText) return { error: `第 ${index + 1} 個 old_text 是空的` };
+      const first = markdown.indexOf(oldText);
+      if (first < 0)
+        return {
+          error: `第 ${index + 1} 個 old_text 不在筆記中；請重新 read_note 後照原文複製`,
+        };
+      if (markdown.indexOf(oldText, first + 1) >= 0)
+        return {
+          error: `第 ${index + 1} 個 old_text 出現多次；請包含更多前後文`,
+        };
+      markdown =
+        markdown.slice(0, first) +
+        newText +
+        markdown.slice(first + oldText.length);
+    }
+    return { markdown };
+  }
+
+  /** update_properties arguments as a frontmatter patch, or an error. */
+  function propertyPatch(args) {
+    const frontmatter = {};
+    for (const [key, value] of Object.entries(args)) {
+      if (key === 'id' || key === 'revision') continue;
+      if (!PROPERTY_FIELDS.has(key)) return { error: `不能修改欄位 ${key}` };
+      if (key === 'tags') {
+        if (
+          !Array.isArray(value) ||
+          value.some((tag) => typeof tag !== 'string')
+        )
+          return { error: 'tags 必須是字串陣列' };
+        frontmatter.tags = value
+          .map((tag) => tag.trim())
+          .filter(Boolean)
+          .slice(0, 50);
+      } else if (typeof value === 'string')
+        frontmatter[key] = value.trim().slice(0, 2000);
+      else return { error: `${key} 必須是字串` };
+    }
+    if (frontmatter.title === '') return { error: '標題不能是空的' };
+    if (!Object.keys(frontmatter).length) return { error: '沒有要修改的欄位' };
+    return { frontmatter };
+  }
+
+  /**
+   * Review first: the change is checked like a real write but kept as a
+   * pending proposal (one per note per answer) that the user applies.
+   * Later edits in the same answer build on the proposed text.
+   */
+  async function propose(name, args, context) {
+    if (context.proposals.length >= MAX_WRITES)
+      return { error: `一次回答最多提出 ${MAX_WRITES} 項修改` };
+    const note = '已提出修改，使用者會在對話中檢視差異後決定是否套用';
+    if (name === 'create_note') {
+      const title = String(args.title ?? '')
+        .trim()
+        .slice(0, 200);
+      const markdown = String(args.markdown ?? '');
+      if (!title) return { error: '需要標題' };
+      checkAiMdx('', markdown);
+      context.proposals.push({
+        id: randomUUID(),
+        kind: 'create',
+        title,
+        markdown: markdown.trim(),
+        checked: true,
+        status: 'pending',
+      });
+      return { ok: true, proposed: true, note };
+    }
+    const found = await current(context, args);
+    if (!found.page) return found;
+    const { page } = found;
+    context.drafts ??= new Map();
+    // One proposal per note per answer, so applying one never makes
+    // another stale: body and property changes share it.
+    const existing = context.proposals.find(
+      (item) =>
+        (item.kind === 'edit' || item.kind === 'properties') &&
+        item.pageId === page.id
+    );
+    const base = {
+      pageId: page.id,
+      title: page.title || String(page.frontmatter?.title ?? ''),
+      path: page.path,
+      revision: page.revision,
+      status: 'pending',
+    };
+    const save = (record) => {
+      if (existing) Object.assign(existing, record);
+      else context.proposals.push({ id: randomUUID(), ...record });
+      context.sources.add(page.id);
+      return {
+        ok: true,
+        proposed: true,
+        id: page.id,
+        revision: page.revision,
+        note,
+      };
+    };
+    if (name === 'edit_note' || name === 'write_note') {
+      const before = context.drafts.get(page.id) ?? page.markdown;
+      const next =
+        name === 'write_note'
+          ? { markdown: String(args.markdown ?? '') }
+          : editedMarkdown(before, args);
+      if (next.error) return next;
+      const { markdown } = next;
+      if (markdown === before) return { error: '內容沒有變更' };
+      checkAiMdx(page.markdown, markdown, format(page));
+      context.drafts.set(page.id, markdown);
+      const listed = context.pages.findIndex((item) => item.id === page.id);
+      if (listed >= 0)
+        context.pages[listed] = { ...context.pages[listed], markdown };
+      const diff = changeDiff(page.markdown, markdown);
+      return save({
+        ...base,
+        kind: 'edit',
+        markdown,
+        ...changeSize(page.markdown, markdown),
+        diff: diff || undefined,
+      });
+    }
+    if (name === 'update_properties') {
+      const patch = propertyPatch(args);
+      if (patch.error) return patch;
+      const frontmatter = {
+        ...(existing?.frontmatter ?? {}),
+        ...patch.frontmatter,
+      };
+      return save({
+        ...base,
+        kind: existing?.kind === 'edit' ? 'edit' : 'properties',
+        frontmatter,
+        fields: Object.keys(frontmatter),
+      });
+    }
+    return { error: `未知工具 ${name}` };
+  }
+
   async function run(name, args, context) {
     if (name === 'list_files') return listFiles(context, args);
     if (name === 'read_file') return readAttachment(context, args);
     if (name === 'read_note_images') return readNoteImages(context, args);
-    if (!context.allowEdits)
-      return { error: '目前只允許提出建議，不能直接修改' };
+    if (!context.allowEdits) {
+      if (context.readOnly || !Array.isArray(context.proposals))
+        return { error: '目前只允許提出建議，不能直接修改' };
+      return propose(name, args, context);
+    }
     if (name === 'create_note') {
       const title = String(args.title ?? '')
         .trim()
@@ -642,31 +792,12 @@ export function createNoteTools({
     if (!found.page) return found;
     const { page } = found;
     if (name === 'edit_note' || name === 'write_note') {
-      let markdown;
-      if (name === 'write_note') markdown = String(args.markdown ?? '');
-      else {
-        if (!Array.isArray(args.edits) || !args.edits.length)
-          return { error: '需要 edits' };
-        markdown = page.markdown;
-        for (const [index, edit] of args.edits.entries()) {
-          const oldText = String(edit?.old_text ?? '');
-          const newText = String(edit?.new_text ?? '');
-          if (!oldText) return { error: `第 ${index + 1} 個 old_text 是空的` };
-          const first = markdown.indexOf(oldText);
-          if (first < 0)
-            return {
-              error: `第 ${index + 1} 個 old_text 不在筆記中；請重新 read_note 後照原文複製`,
-            };
-          if (markdown.indexOf(oldText, first + 1) >= 0)
-            return {
-              error: `第 ${index + 1} 個 old_text 出現多次；請包含更多前後文`,
-            };
-          markdown =
-            markdown.slice(0, first) +
-            newText +
-            markdown.slice(first + oldText.length);
-        }
-      }
+      const next =
+        name === 'write_note'
+          ? { markdown: String(args.markdown ?? '') }
+          : editedMarkdown(page.markdown, args);
+      if (next.error) return next;
+      const { markdown } = next;
       if (markdown === page.markdown) return { error: '內容沒有變更' };
       checkAiMdx(page.markdown, markdown, format(page));
       return write(
@@ -683,27 +814,8 @@ export function createNoteTools({
       );
     }
     if (name === 'update_properties') {
-      const frontmatter = {};
-      for (const [key, value] of Object.entries(args)) {
-        if (key === 'id' || key === 'revision') continue;
-        if (!PROPERTY_FIELDS.has(key)) return { error: `不能修改欄位 ${key}` };
-        if (key === 'tags') {
-          if (
-            !Array.isArray(value) ||
-            value.some((tag) => typeof tag !== 'string')
-          )
-            return { error: 'tags 必須是字串陣列' };
-          frontmatter.tags = value
-            .map((tag) => tag.trim())
-            .filter(Boolean)
-            .slice(0, 50);
-        } else if (typeof value === 'string')
-          frontmatter[key] = value.trim().slice(0, 2000);
-        else return { error: `${key} 必須是字串` };
-      }
-      if (frontmatter.title === '') return { error: '標題不能是空的' };
-      const fields = Object.keys(frontmatter);
-      if (!fields.length) return { error: '沒有要修改的欄位' };
+      const patch = propertyPatch(args);
+      if (patch.error) return patch;
       return write(
         context,
         page,
@@ -711,10 +823,10 @@ export function createNoteTools({
           requestId: randomUUID(),
           path: page.path,
           revision: page.revision,
-          frontmatter,
+          frontmatter: patch.frontmatter,
           markdown: page.markdown,
         },
-        { kind: 'properties', fields }
+        { kind: 'properties', fields: Object.keys(patch.frontmatter) }
       );
     }
     return { error: `未知工具 ${name}` };

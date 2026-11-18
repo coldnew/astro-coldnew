@@ -78,6 +78,14 @@ async function setup(replies: Reply[], extra: object = {}) {
     })
   );
   const request = async (route: string, data?: unknown) => {
+    // Chats answer only over SSE: 'send' reads the stream to its last event.
+    if (route === 'send') {
+      const events = await stream(port, 'chat/stream', data);
+      const last = events.at(-1);
+      return last?.type === 'done'
+        ? { status: 200, data: { chat: last.chat } }
+        : { status: 500, data: { error: last?.error } };
+    }
     const response = await fetch(
       `http://127.0.0.1:${port}/api/workspace/${route}`,
       data === undefined
@@ -99,7 +107,7 @@ async function setup(replies: Reply[], extra: object = {}) {
     model: 'fake',
     ...extra,
   });
-  return { root, request, model };
+  return { root, request, model, port };
 }
 
 const call = (id: string, name: string, args: object) => ({
@@ -129,13 +137,13 @@ test('a chat answers from notes and approved proposals become private MDX pages'
   expect(created.status).toBe(201);
   const id = created.data.chat.id;
 
-  const first = await request('chat/send', { id, text: '牛肉湯？' });
+  const first = await request('send', { id, text: '牛肉湯？' });
   expect(first.status).toBe(200);
   expect(first.data.chat.title).toBe('牛肉湯？');
   expect(first.data.chat.messages[1].content).toBe('找到 [牛肉湯](page:X)。');
   expect(model.bodies[1].messages.at(-1)?.content).toContain(note.data.post.id);
 
-  const second = await request('chat/send', { id, text: '幫我建一頁' });
+  const second = await request('send', { id, text: '幫我建一頁' });
   const proposal = second.data.chat.messages[3].proposals[0];
   expect(proposal).toMatchObject({ kind: 'create', status: 'pending' });
   expect((await request('pages')).data.posts).toHaveLength(1);
@@ -156,6 +164,8 @@ test('a chat answers from notes and approved proposals become private MDX pages'
     (await request('chat/apply', { id, proposalId: proposal.id })).status
   ).toBe(409);
 
+  // The non-streaming route had no caller and is gone.
+  expect((await request('chat/send', { id, text: '還在嗎' })).status).toBe(404);
   const file = await readFile(path.join(root, 'chats', `${id}.mdx`), 'utf8');
   expect(file).toContain('<Message role="user"');
   expect((await request('chats')).data.chats[0]).toMatchObject({
@@ -222,26 +232,119 @@ const lastTool = (body: Body) =>
     body.messages.filter((m) => m.role === 'tool').at(-1)?.content ?? ''
   );
 
-test('without permission the AI cannot edit and is not offered edit tools', async () => {
+test('without permission edits become reviewed proposals: apply, then undo', async () => {
+  let target = '';
   const { root, request, model } = await setup([
-    call('c1', 'edit_note', { id: 'x', revision: 'y', edits: [] }),
-    { content: '不能改。' },
+    () => call('c1', 'read_note', { id: target }),
+    (body) =>
+      call('c2', 'edit_note', {
+        id: target,
+        revision: lastTool(body).revision,
+        edits: [{ old_text: '第一句', new_text: '改過的第一句' }],
+      }),
+    (body) => {
+      expect(lastTool(body)).toMatchObject({ proposed: true });
+      // A second edit in the same answer builds on the first one.
+      return call('c3', 'edit_note', {
+        id: target,
+        revision: lastTool(body).revision,
+        edits: [{ old_text: '改過的第一句', new_text: '再改的第一句' }],
+      });
+    },
+    (body) =>
+      call('c4', 'update_properties', {
+        id: target,
+        revision: lastTool(body).revision,
+        tags: ['審閱'],
+      }),
+    () => ({ content: '我提出了修改。' }),
   ]);
-  const note = await request('page', {
-    frontmatter: { title: '原文', workspaceId: 'personal' },
-    markdown: '保持不變\n',
-  });
+  const note = (
+    await request('page', {
+      frontmatter: { title: '審閱', workspaceId: 'personal' },
+      markdown: '第一句。\n\n第二句。\n',
+    })
+  ).data.post;
+  target = note.id;
+  const file = path.join(root, 'pages', note.path);
   const { id } = (await request('chats', {})).data.chat;
-  await request('chat/send', { id, text: '改一下' });
-  const names = model.bodies[0].tools?.map((tool) => tool.function.name);
-  expect(names).toContain('propose_append');
-  expect(names).not.toContain('edit_note');
-  expect(lastTool(model.bodies[1]).error).toMatch(/只允許提出建議/);
-  const raw = await readFile(
-    path.join(root, 'pages', note.data.post.path),
-    'utf8'
+  const sent = await request('send', { id, text: '改一下', pageIds: [] });
+  expect(model.bodies[0].tools?.map((tool) => tool.function.name)).toEqual(
+    expect.arrayContaining(['edit_note', 'create_note'])
   );
-  expect(raw).toContain('保持不變');
+  // Nothing is written before the user applies.
+  expect(await readFile(file, 'utf8')).toContain('第一句。');
+  // Body and property changes to one note are one proposal.
+  const proposals = sent.data.chat.messages[1].proposals;
+  expect(proposals).toHaveLength(1);
+  const [edit] = proposals;
+  expect(edit).toMatchObject({
+    kind: 'edit',
+    pageId: note.id,
+    status: 'pending',
+    added: 1,
+    removed: 1,
+    fields: ['tags'],
+  });
+  expect(edit.diff).toContain('+ 再改的第一句。');
+
+  const applied = await request('chat/apply', { id, proposalId: edit.id });
+  expect(applied.status).toBe(200);
+  expect(await readFile(file, 'utf8')).toContain('再改的第一句。');
+  const record = applied.data.chat.messages[1].proposals[0];
+  expect(record.status).toBe('applied');
+  expect(record.before).toMatch(/\.mdx$/);
+  expect(
+    (await request(`page?id=${note.id}`)).data.post.frontmatter.tags
+  ).toEqual(['審閱']);
+  expect(
+    (await request('chat/apply', { id, proposalId: edit.id })).status
+  ).toBe(409);
+
+  const undone = await request('chat/revert', { id, changeId: edit.id });
+  expect(undone.status).toBe(200);
+  expect(undone.data.chat.messages[1].proposals[0].status).toBe('reverted');
+  expect(await readFile(file, 'utf8')).toContain('第一句。');
+  expect(
+    (await request(`page?id=${note.id}`)).data.post.frontmatter.tags
+  ).toBeUndefined();
+  expect((await request('chat/revert', { id, changeId: edit.id })).status).toBe(
+    409
+  );
+});
+
+test('a dismissed or locked proposal never writes', async () => {
+  let target = '';
+  const { root, request } = await setup([
+    () => call('c1', 'read_note', { id: target }),
+    (body) =>
+      call('c2', 'write_note', {
+        id: target,
+        revision: lastTool(body).revision,
+        markdown: '整篇換掉',
+      }),
+    () => ({ content: '好' }),
+  ]);
+  const note = (
+    await request('page', {
+      frontmatter: { title: '保留', workspaceId: 'personal' },
+      markdown: '原文\n',
+    })
+  ).data.post;
+  target = note.id;
+  const { id } = (await request('chats', {})).data.chat;
+  const sent = await request('send', { id, text: '重寫' });
+  const [proposal] = sent.data.chat.messages[1].proposals;
+  expect(
+    (await request('chat/dismiss', { id, proposalId: proposal.id })).data.chat
+      .messages[1].proposals[0].status
+  ).toBe('dismissed');
+  expect(
+    (await request('chat/apply', { id, proposalId: proposal.id })).status
+  ).toBe(409);
+  expect(await readFile(path.join(root, 'pages', note.path), 'utf8')).toContain(
+    '原文'
+  );
 });
 
 test('with permission the AI edits a note directly and the change can be undone', async () => {
@@ -292,7 +395,7 @@ test('with permission the AI edits a note directly and the change can be undone'
     })
   ).data.post;
   const { id } = (await request('chats', {})).data.chat;
-  const sent = await request('chat/send', { id, text: `修改 ${note.id}` });
+  const sent = await request('send', { id, text: `修改 ${note.id}` });
   expect(sent.status).toBe(200);
   expect(model.bodies[0].tools?.map((tool) => tool.function.name)).toEqual(
     expect.arrayContaining(['edit_note', 'write_note', 'create_note'])
@@ -375,7 +478,7 @@ test('created notes, properties, locks and later edits', async () => {
   ).data.post;
   locked = lockedNote.id;
   const { id } = (await request('chats', {})).data.chat;
-  const sent = await request('chat/send', { id, text: '整理' });
+  const sent = await request('send', { id, text: '整理' });
   expect(sent.status).toBe(200);
   const changes = sent.data.chat.messages[1].changes;
   expect(changes.map((item: { kind: string }) => item.kind)).toEqual([
@@ -422,7 +525,7 @@ test('undoing a created note moves it to the trash', async () => {
     { allowEdits: true }
   );
   const { id } = (await request('chats', {})).data.chat;
-  const sent = await request('chat/send', { id, text: '建立' });
+  const sent = await request('send', { id, text: '建立' });
   const [change] = sent.data.chat.messages[1].changes;
   expect(
     (await request('chat/revert', { id, changeId: change.id })).status
@@ -478,7 +581,7 @@ test('with auto-commit on, each answer commits the notes it changed as ai:', asy
     markdown: '使用者自己的修改\n',
   });
   const { id } = (await request('chats', {})).data.chat;
-  const sent = await request('chat/send', { id, text: '改' });
+  const sent = await request('send', { id, text: '改' });
   expect(sent.data.chat.messages[1].content).toBe('好了');
   expect(git('log', '-1', '--format=%s')).toBe('ai: 提交測試\n');
   expect(git('show', '--name-only', '--format=', 'HEAD').trim()).toBe(
@@ -489,4 +592,75 @@ test('with auto-commit on, each answer commits the notes it changed as ai:', asy
   const [change] = sent.data.chat.messages[1].changes;
   await request('chat/revert', { id, changeId: change.id });
   expect(git('log', '-1', '--format=%s')).toBe('ai-revert: 提交測試\n');
+});
+
+/** Posts to an SSE route and returns every event it sent. */
+async function stream(port: number, route: string, data: unknown) {
+  const response = await fetch(
+    `http://127.0.0.1:${port}/api/workspace/${route}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }
+  );
+  expect(response.headers.get('content-type')).toContain('text/event-stream');
+  return (await response.text())
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => JSON.parse(line.slice(5)));
+}
+
+test('inline AI streams a read-only answer and never writes the note', async () => {
+  let target = '';
+  const { root, request, model, port } = await setup([
+    () => call('c1', 'read_note', { id: target }),
+    (body) => {
+      expect(lastTool(body).markdown).toContain('原本的句子');
+      return call('c2', 'write_note', {
+        id: target,
+        revision: lastTool(body).revision,
+        markdown: '被覆蓋',
+      });
+    },
+    (body) => {
+      expect(lastTool(body).error).toMatch(/只能閱讀/);
+      return { content: '更好的句子 {x}' };
+    },
+  ]);
+  const note = (
+    await request('page', {
+      frontmatter: { title: '行內', workspaceId: 'personal' },
+      markdown: '原本的句子\n',
+    })
+  ).data.post;
+  target = note.id;
+  const events = await stream(port, 'ai/inline', {
+    instruction: '改善寫作',
+    kind: 'block',
+    target: '原本的句子',
+    document: '原本的句子\n',
+    pageId: note.id,
+  });
+  const done = events.find((event) => event.type === 'done');
+  expect(done).toMatchObject({
+    text: '更好的句子 {x}',
+    mdx: '更好的句子 \\{x\\}',
+  });
+  expect(
+    model.bodies[0].tools?.map((tool) => tool.function.name)
+  ).not.toContain('write_note');
+  expect(await readFile(path.join(root, 'pages', note.path), 'utf8')).toContain(
+    '原本的句子'
+  );
+  const failed = await stream(port, 'ai/inline', { instruction: '' });
+  expect(failed.at(-1)).toMatchObject({ type: 'error' });
+});
+
+test('inline AI reports the configuration error code when AI is off', async () => {
+  const { request, port } = await setup([]);
+  const settings = (await request('settings')).data;
+  await request('settings', { ...settings, enabled: false });
+  const events = await stream(port, 'ai/inline', { instruction: '摘要' });
+  expect(events.at(-1)).toMatchObject({ type: 'error', code: 'disabled' });
 });

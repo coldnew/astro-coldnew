@@ -1,0 +1,304 @@
+/* ✦ AI: inline AI below a block and the AI panel. Theme tokens only (cms.css). */
+.cms-shell,
+body {
+  --cms-ai: var(--cms-c-7955a2);
+  --cms-ai-strong: var(--cms-c-69458f);
+  --cms-ai-tint: var(--cms-c-fbfaff);
+  --cms-ai-soft: var(--cms-c-f0eaf8);
+  --cms-ai-line: var(--cms-c-ba9ed8);
+  --cms-ai-shadow: 0 8px 28px var(--cms-c-00000022);
+}
+
+/* The block inline AI works on, with room kept below it for the preview. */
+[data-inline-ai-target] {
+  margin-bottom: var(--inline-ai-space, 0px) !important;
+}
+[data-inline-ai-target='block'] {
+  background: var(--cms-ai-soft);
+  border-radius: 4px;
+}
+::highlight(inline-ai-target) {
+  background-color: var(--cms-ai-soft);
+}
+
+.cms-inline-ai {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  gap: 6px;
+  box-sizing: border-box;
+}
+.cms-inline-ai-preview {
+  border-left: 3px solid var(--cms-ai-line);
+  background: var(--cms-ai-tint);
+  border-radius: 0 6px 6px 0;
+  padding: 8px 12px;
+  max-height: min(46vh, 420px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--cms-text);
+  font-size: 15px;
+  line-height: 1.7;
+}
+.cms-inline-ai-preview[data-stale='true'] {
+  opacity: 0.6;
+}
+.cms-inline-ai-preview > :first-child {
+  margin-top: 0;
+}
+.cms-inline-ai-preview > :last-child {
+  margin-bottom: 0;
+}
+.cms-inline-ai-status {
+  margin: 0;
+  color: var(--cms-ai);
+  font-size: 13px;
+}
+
+.cms-inline-ai-prompt {
+  position: relative;
+  display: grid;
+  gap: 6px;
+}
+.cms-inline-ai-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--cms-ai-line);
+  border-radius: 10px;
+  background: var(--cms-bg);
+  box-shadow: var(--cms-ai-shadow);
+}
+.cms-inline-ai-bar:focus-within {
+  border-color: var(--cms-ai);
+}
+.cms-inline-ai-icon {
+  flex: none;
+  margin-top: 6px;
+  color: var(--cms-ai);
+}
+.cms-inline-ai-field {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.cms-inline-ai-field textarea,
+.cms-inline-ai-field textarea:is(:focus, :focus-visible) {
+  width: 100%;
+  border: 0;
+  resize: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.6;
+  padding: 3px 0;
+  outline: none;
+  field-sizing: content;
+  max-height: 160px;
+}
+.cms-inline-ai-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cms-ai);
+  color: var(--cms-bg);
+  cursor: pointer;
+}
+.cms-inline-ai-send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.cms-inline-ai-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cms-inline-ai-refs li,
+.cms-ai-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--cms-surface-muted);
+  color: var(--cms-text-soft);
+  font-size: 12px;
+}
+.cms-inline-ai-refs button,
+.cms-ai-chip button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.cms-inline-ai-error {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--cms-danger);
+  font-size: 13px;
+}
+.cms-inline-ai-error button {
+  margin-left: 8px;
+  border: 1px solid var(--cms-border);
+  border-radius: 5px;
+  background: var(--cms-bg);
+  color: var(--cms-text);
+  font-size: 12px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.cms-inline-ai-menu {
+  /* Floats over the page below the prompt; only the preview takes room. */
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(280px, 100%);
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--cms-border);
+  border-radius: 8px;
+  background: var(--cms-bg);
+  box-shadow: var(--cms-ai-shadow);
+  max-height: 300px;
+  overflow: auto;
+}
+.cms-inline-ai-menu button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  font-size: 14px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.cms-inline-ai-menu button[aria-selected='true'] {
+  background: var(--cms-hover);
+}
+.cms-inline-ai-menu button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.cms-inline-ai-menu small {
+  color: var(--cms-text-faint);
+  font-size: 12px;
+}
+
+/* Phones: the prompt is a sheet above the keyboard; the preview stays in the page. */
+.cms-inline-ai-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 61;
+  padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+  background: var(--cms-bg);
+  border-top: 1px solid var(--cms-border);
+  box-shadow: 0 -6px 20px var(--cms-c-00000014);
+}
+.cms-inline-ai-sheet .cms-inline-ai-bar {
+  box-shadow: none;
+}
+.cms-inline-ai-sheet .cms-inline-ai-menu {
+  position: static;
+  width: 100%;
+  box-shadow: none;
+  max-height: 34vh;
+}
+
+/* AI panel: review-first proposal cards, @ pages and the scope chip. */
+.cms-chat-fields {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.cms-chat-fields div {
+  display: flex;
+  gap: 8px;
+}
+.cms-chat-fields dt {
+  flex: none;
+  color: var(--cms-text-muted);
+}
+.cms-chat-fields dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cms-chat-apply-all {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.cms-chat-apply-all button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border: 1px solid var(--cms-accent);
+  border-radius: 6px;
+  background: var(--cms-bg);
+  color: var(--cms-accent);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cms-chat-apply-all button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.cms-chat-scope {
+  margin-left: auto;
+}
+.cms-chat-mention {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 6px;
+  padding: 4px;
+  border: 1px solid var(--cms-border);
+  border-radius: 8px;
+  background: var(--cms-bg);
+  box-shadow: var(--cms-ai-shadow);
+}
+.cms-chat-mention button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.cms-chat-mention button[aria-selected='true'] {
+  background: var(--cms-hover);
+}
+.cms-chat-brand-icon {
+  color: var(--cms-ai);
+}

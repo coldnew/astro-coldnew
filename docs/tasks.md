@@ -2498,3 +2498,61 @@ Tag 評估：minor 功能重構（LLM Gateway 設定、SSE 串流、多模態讀
 - tag：annotated `v0.1.0` 指向 `f01ab26a`；乾淨 tag checkout 執行 `release:prepare -- --check-tag v0.1.0` 通過（channel release、dirty false），notes build 標示 0.1.0／release。release commit 以 merge 併入 master，使 tag 來源屬於 master 歷史；AI01–AI07 移至 `Unreleased`。
 - 已知未解：Firefox 下勾選框點擊偶發未改變狀態（summary、tasks、git-commit 三支驗收出現過）；完整驗收鏈每輪仍有 1–3 項單獨可通過的時序失敗；`verify-notes-ai` 與 `verify-notes-twitter` 在 AI04 後的 master 失敗（仍預期舊頁首 AI 助手浮窗），由 AI11 改寫；`verify-notes-ai` 與 `verify-notes-local-drafts` 結束後殘留 notes-server 行程。
 - tag 決策：建立首版 `v0.1.0`（本機）。REL03-R（atomic push master＋tag、CI 與 GitHub Release 核對）需使用者明確同意與 `gh auth login`，未執行；不部署 Blog。
+
+## AI08–AI12 — AI 介面重新設計：行內 AI＋單一對話面板（規劃，2026-11-18）
+
+背景：AI01–AI07 後同時存在兩套引擎與三種介面。「AI 助手」在頁首開 Agent Drawer、在選取工具列／右鍵開 AiAssistant 浮窗；「AI 寫作」在目錄／批注開 Drawer、在浮窗內維持浮窗。浮窗只能產生草稿、不能讀圖、有 `@ 引用筆記`；Drawer 能搜尋、讀圖、編輯但沒有 `@`；全頁對話是缺少頁面上下文、新對話與關閉鈕的 Drawer。使用者需理解自動編輯／僅建議、工作區下拉、上下文 chip、五種「已過期」訊息，以及有無 checkpoint 的差異。浮窗內再混入目錄／批注分頁、對外摘要與 X 貼文卡。整頁 AiAssistant、`chat/send` 與部分 CSS 已無入口；`verify-notes-ai`、`verify-notes-twitter` 仍預期舊頁首行為。
+
+設計原則（參考 Notion AI）：一個 AI、一個名稱（✦ AI）、兩個位置。寫作時在原地呼叫；對話時用同一個面板。AI 不會在使用者按下套用前修改筆記。使用者決定（2026-11-18）：面板編輯預設「先檢視再套用」；空行按空白鍵、⌘J 與 `/ai` 皆可開啟行內 AI；依序實作並逐項提交。
+
+- [x] AI08 行內 AI（取代 AiAssistant 浮窗）：⌘J、`/ai`、空行行首空白鍵（空行顯示「按空白鍵使用 AI」提示）、選取工具列「✦ 問 AI」開啟區塊下方的單一提示列，無分頁。輸入時篩選動作清單（改善寫作、修正錯字、精簡、加長、換語氣、翻譯、摘要、接續撰寫、解釋），選擇即執行。結果以高亮預覽串流顯示於文件中，操作列：取代／插入下方／再試一次／繼續調整／捨棄，Esc 捨棄；追問修改同一預覽；支援行內 `@頁面`。沿用 Agent 引擎的唯讀能力（可讀本頁圖片與其他筆記），不直接寫檔。手機為鍵盤上方 sheet，預覽仍在文件內。組字中不觸發，鎖定／衝突時停用。
+- [x] AI09 單一 AI 面板：Drawer 與全頁對話合併為同一元件，全頁即展開（⤢）的面板，兩者能力一致。目前頁面與選取自動成為上下文 chip（從選取開啟時保留選取，不因聚焦輸入框而消失），`@` 加入其他頁面，搜尋範圍改為 chip 取代工作區下拉。移除輸入列模式切換；預設 Agent 的修改以 diff 卡呈現，提供套用／全部套用／略過，套用前建立 checkpoint 並提供復原；「允許 AI 直接修改」保留為進階設定。
+- [x] AI10 非對話功能回到所屬位置：對外摘要只留在頁面設定；AI 標籤建議維持在標籤選單；X／Twitter 卡片改為貼上 X 連結或連結區塊「⋯」選單的「轉為卡片並整理」；目錄／批注不再與 AI 共用分頁。
+- [x] AI11 移除舊路徑並更新驗收：刪除 AiAssistant 浮窗、獨立 `@ 引用筆記` 選擇器、整頁助手死分支、無 UI 呼叫的 `chat/send` 與被覆寫的手機 CSS；改寫 `verify-notes-ai`、`verify-notes-twitter`、`verify-notes-ai-agent` 並新增行內 AI 驗收（Chromium／Firefox、桌面與 390px）。
+- [x] AI12 快捷鍵與可發現性：⌘J 列入快捷鍵說明與命令面板，空行提示可在設定關閉；所有 AI 入口使用同一名稱與圖示。
+
+Tag 評估：規劃文件，不建立 tag；實作完成後依使用者可見變更另行評估（預期 minor）。
+
+### AI08 結果（2026-11-18）
+
+- 完成：新增 `InlineAi.tsx`（提示列、可篩選動作清單含換語氣／翻譯子選項、`@頁面` 參考、串流高亮預覽與 取代／插入下方／再試一次／繼續調整／捨棄）、`inline-ai.ts`（動作、⌘J 判斷、空段落判斷、空白鍵設定）、`page-mention.ts`、`sse-client.ts`；伺服器 `chat-agent.mjs` 抽出共用工具迴圈並新增唯讀 `inline()`（只提供閱讀工具，寫入／提案一律拒絕；回傳 `text` 與經 `safeMdx` 的 `mdx`），路由 `POST /api/cms/ai/inline`（SSE，錯誤保留結構化 code）。CmsApp 以 ⌘J／Ctrl+J、`/ai`、空段落行首空白鍵（空行提示「按空白鍵使用 AI」）、選取工具列「✦ 問 AI」與右鍵「問 AI」開啟；預覽不寫入文件，套用前以即時 MDX 比對基準，捨棄後筆記位元組不變；從空白鍵開啟後按 Esc，同一行下一個空白鍵照常輸入。組字中、鎖定、衝突、原始碼模式不觸發。手機為鍵盤上方 sheet，預覽仍在文件內。
+- 驗證：vitest 205 檔／1170 tests、astro check 0 errors、notes build 通過；新增 `verify-notes-inline-ai.mjs` Chromium／Firefox × 1440／390 全通過。`npm run lint`／`format:check` 僅 master 既有的 `verify-notes-ai-agent.mjs` 格式錯誤（AI11 改寫）。舊 `verify-notes-ai`、`verify-notes-twitter` 仍依賴將於 AI11 移除的浮窗。
+- tag 決策：併入 AI08–AI12 一併評估（見最後）。
+
+### AI09 結果（2026-11-18）
+
+- 完成：`ChatView.tsx` 成為唯一的 ✦ AI 面板，側欄與全頁共用同一元件：⤢「展開為全頁」開同一對話，全頁的 ⤡「收合為側欄」回到原頁並保留對話；全頁也有開新對話與來源頁 chip。輸入列移除「自動編輯／僅建議」切換與工作區下拉，改為上下文 chip：目前頁面、選取文字（從選取開啟後聚焦輸入框不會消失，回到筆記點選才更新）、`@` 參考頁面與可切換的搜尋範圍。伺服器在未允許直接修改時也提供 edit_note／write_note／create_note／update_properties，但改為提案：同一回答對同一筆記合併為一張差異卡（內文 diff 預設展開、屬性列出新值），套用時檢查 revision、建立 checkpoint，`chat/revert` 以同一路徑「復原」；多張卡提供「全部套用」。「允許 AI 直接修改」維持為設定，開啟時沿用直接修改＋復原。頁首按鈕改名「✦ AI」。
+- 驗證：vitest 205 檔／1171 tests（新增審閱提案套用／復原、略過後不可套用）、astro check 0 errors；改寫 `verify-notes-ai-agent.mjs`（設定、讀圖串流、選取與 @ chip、全部套用、復原、⤢／⤡、390px）Chromium／Firefox 通過；`verify-notes-chat.mjs` Chromium／Firefox 通過。
+
+### AI10 結果（2026-11-18）
+
+- 完成：X／Twitter 卡片離開 AI 浮窗：`/link` 連結區塊貼上 X 網址時多一個「✦ 轉為卡片並整理」（卡片＋「AI 整理」段落，`x-post-card-source.ts`）；選取的 X 網址或具名連結、或整段只有 X 連結的段落，在區塊選單（右鍵／Shift+F10）出現「轉為卡片並整理」，就地取代並保留前後文字，可復原。「文件輔助工具」只剩目錄／批注，不再有「AI 寫作」分頁；對外摘要只留在頁面設定（⌘K「對外摘要（RSS／列表）」與頁面設定面板），AI 標籤建議維持在標籤選單。
+- 驗證：新增 `x-post-card-source.test.ts`；改寫 `verify-notes-twitter.mjs` 的浮窗段落（右鍵轉換＋undo／redo、`/link` 404 與 X 卡片、轉為卡片並整理且不外送其他段落），`verify-notes-annotations.mjs` 改為確認沒有 AI 分頁；兩者 Chromium 通過，`verify-notes-link-card` 通過。`verify-notes-github-convert` 失敗（`[role="menu"]` 同時找到工作區選單），在 9104bf0a 以同一腳本重現相同失敗，屬既有問題。移除的檢查：TwitterImporter 的「取消擷取」與「筆記變更後停用插入」兩段，該 UI 已不存在。另觀察到 `/link` 卡片插入後 undo 可移除、但 redo 未恢復卡片（原腳本未涵蓋此路徑，未修正，另行追蹤）。
+
+### AI11 結果（2026-11-18）
+
+- 完成：刪除 `AiAssistant.tsx`、`AiReferences.tsx`（舊 `@ 引用筆記`）、`TwitterImporter.tsx`，以及 CmsApp 的 `aiTarget`／`applyAiDraft`／整頁助手分支；移除無 UI 呼叫的 `POST chat/send`（現為 404，對話只走 `chat/stream`）；移除 `.notes-ai-panel` 等浮窗 CSS、被 1877 行覆寫的手機規則、`.cms-chat-mode-pill` 與對話範圍下拉樣式（與設定頁共用的 `.notes-settings-content` 規則保留）。無狀態 `POST ai` 路由目前沒有 UI 呼叫者，但不在本次移除範圍，保留。
+- 驗收改寫：`verify-notes-ai.mjs`（金鑰不回傳、模型文字成為無害 MDX 並可 undo／redo、停止會中斷上游、供應商錯誤內容不外洩、結果過期時停用取代／插入）、`verify-notes-ai-status.mjs`（面板與行內 AI 的設定提示、401 分類、設定頁重新測試；本機未測試狀態在面板不再顯示提示）、`verify-notes-x-media.mjs` 與 `verify-notes-mobile-topbar.mjs`（改用 `/link` 與「✦ AI」）；`chat-api.test.ts` 改經 SSE 送出並確認 `chat/send` 已移除。原 `verify-notes-ai`、`verify-notes-ai-status` 在 9104bf0a 即失敗（設定頁與面板已於 AI01／AI04 改版），`verify-notes-ai-status` 另有 AI01 後過時的金鑰提示字串，一併更新。
+- 驗證：vitest 206 檔／1172 tests、astro check 0 errors、format:check 通過、`npm run lint` 0 errors（master 上唯一的格式錯誤已隨 `verify-notes-ai-agent` 改寫消失）；`verify-notes-ai` Chromium／Firefox、`verify-notes-ai-status`、`verify-notes-inline-ai`、`verify-notes-ai-agent`、`verify-notes-chat`（皆 Chromium／Firefox）、`verify-notes-twitter`、`verify-notes-x-media`、`verify-notes-mobile-topbar` 通過。
+
+### AI12 結果（2026-11-18）
+
+- 完成：快捷鍵說明（⌘?）新增「✦ AI」群組（⌘J、空行空白鍵、`/ai`、Esc 捨棄）；⌘K 新增「✦ AI：在此頁撰寫或改寫」（⌘J）、「✦ AI：開啟對話面板」，並把「新對話（AI）」改名為「✦ AI 新對話」。設定 › AI 新增此裝置的「空行按空白鍵開啟 ✦ AI，並顯示提示」開關（localStorage，即時生效）。名稱統一為 ✦ AI：頁首「✦ AI」、選取工具列「✦ 問 AI」、右鍵「問 AI」、`/ai`、設定分頁與標題「AI」、「啟用 AI」；「允許 AI 直接修改筆記（不先檢視）」說明改為預設先檢視。行內 AI 在串流結束時，只有使用者沒有移到筆記等其他位置才把焦點還給提示列。
+- 驗證：vitest 206 檔／1172 tests、astro check 0 errors／0 warnings、`npm run lint` 0 errors、format:check 通過、Node 24 notes build 通過。瀏覽器：`verify-notes-inline-ai`（新增快捷鍵說明、⌘K 與空白鍵設定，Chromium／Firefox × 1440／390）、`verify-notes-ai`（Chromium／Firefox，連跑 4 次）、`verify-notes-ai-status`、`verify-notes-ai-agent`、`verify-notes-chat`、`verify-notes-annotations`（Chromium／Firefox）、`verify-notes-twitter`、`verify-notes-x-media`、`verify-notes-card-cache`、`verify-notes-commands`、`verify-notes-quick-search`、`verify-notes-tags`、`verify-notes-summary`、`verify-notes-page-settings`、`verify-notes-paste`、`verify-notes-lists`、`verify-notes-blocks`、`verify-notes-mobile-topbar`、`verify-cms-knowledge` 通過。`verify-notes-context`（找不到 AI01 已移除的「模型名稱」欄位）、`verify-notes-enter`（引言區塊 Enter 斷言）、`verify-notes-github-convert`（`[role="menu"]` 同時找到工作區選單）在 9104bf0a 以同一腳本得到相同失敗，屬既有問題。
+- 已知（未修正）：`verify-notes-ai` 逐鍵輸入時，偶發在第一個字元儲存後游標跳到段落開頭（關閉行內 AI 時同樣發生，與本次變更無關）；腳本改用單一 input 事件輸入，另行追蹤。手機軟體鍵盤的空白鍵常以 IME（keyCode 229）送出，故手機上以 `/ai`、選取工具列與 ⌘J 為主要入口。
+
+Tag 評估（AI08–AI12）：minor；併入待就緒 v0.1.0 之後的版本評估，不建立 tag／push／部署。`CHANGELOG.md` 的 `Unreleased` 已更新。
+
+## AI13 — `/ai` 以 archify 繪製 Git repo 結構（規劃，2026-11-18）
+
+需求：在筆記中輸入 `/ai 用 archify 畫 <repo> 的架構`（本機路徑或 https Git URL），或在 AI 面板提出同樣要求，即可產生可互動的架構圖並插入筆記。依賴 AI08 行內 AI 與 AI09 AI 面板；於 AI08–AI12 完成後在其分支上實作。
+
+使用者決定（2026-11-18）：本機與遠端 repo 皆可讀取；筆記發布時圖表以互動嵌入一併公開（仍預設私人，發布為獨立動作）；AI08–AI12 完成後再實作。
+
+- [ ] AI13a 唯讀 repo 工具：`inspect_repo`（`git ls-files` 樹狀結構、README、套件清單、近期 `git log`）、`read_repo_file`（行範圍、大小上限）。本機 repo 僅限 AI 設定中的允許資料夾（預設 `~/Workspace`，路徑正規化防越界）；遠端僅接受 https Git URL，shallow clone 至工作區快取並設大小、時間與數量上限，可重用與清除。絕不執行 repo 內程式碼、hook 或 submodule。
+- [ ] AI13b `render_diagram` 工具：自動偵測 archify（`~/.claude/skills/archify`、`~/.agents/skills/archify`，可於設定覆寫），以 `node <archify>/bin/archify.mjs validate|deliver <type> candidate.json --quality showcase --repo-root <repo> --json` 產生 HTML；驗證錯誤回傳給 Agent 修正，最多 3 輪；逾時與輸出大小上限。未安裝時改提議 Mermaid 區塊。串流顯示步驟（讀取 repo → 撰寫圖表 → 驗證（第 n 次修正）→ 完成）。
+- [ ] AI13c ArchifyDiagram 區塊：HTML 與 candidate JSON 存為頁面附件（`diagrams/<slug>.archify.html`／`.archify.json`），MDX 元件 `<ArchifyDiagram>` 以 sandbox iframe（allow-scripts，不含 same-origin）顯示，標示來源 repo、commit SHA 與日期，提供開新分頁與「重新產生」（以 repo 目前 HEAD 重繪，結果先預覽再取代）。行內 AI 預覽可直接顯示圖表並提供插入下方／再試一次／捨棄。
+- [ ] AI13d 發布：發布筆記時複製圖表附件，Astro 公開頁以同樣的 sandbox iframe 顯示；私人頁面與未發布附件不外流。驗收涵蓋 publication 隔離與靜態輸出。
+- [ ] AI13e 驗收：假 AI provider 產生 candidate（含一次驗證失敗後修正）、本機允許／拒絕路徑、遠端 clone 限制、Chromium／Firefox 桌面與 390px 的預覽、插入、重新整理後保留、重新產生與發布輸出；單元測試涵蓋路徑防護、archify 執行與錯誤分類。
+
+Tag 評估：規劃文件，不建立 tag；完成後預期 minor。

@@ -135,24 +135,30 @@ await import(${JSON.stringify(pathToFileURL(path.resolve('scripts/notes-server.t
     await page.goto(
       `${origin}/app?workspace=personal&path=${encodeURIComponent(note.path)}`
     );
-    await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
+    // A pasted X address in the /link block becomes a card.
+    const intro = page
+      .locator('[data-yoopta-block-id] [data-slate-string]')
+      .filter({ hasText: 'Intro.' });
+    await intro.waitFor();
+    const box = await intro.boundingBox();
+    await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await delay(200);
+    await page.keyboard.type('/link', { delay: 50 });
+    await page.locator('.cms-slash-menu').filter({ hasText: '連結' }).waitFor();
+    await page.keyboard.press('Enter');
     await page
-      .getByRole('button', { name: 'X／Twitter 貼文卡', exact: true })
-      .click();
-    await page
-      .getByRole('textbox', { name: 'X／Twitter 貼文網址', exact: true })
+      .getByRole('textbox', { name: '連結網址', exact: true })
       .fill(`https://x.com/media_author/status/7${name.length}7`);
-    await page.getByRole('button', { name: '擷取貼文', exact: true }).click();
-    const preview = page.locator('.notes-twitter-preview');
-    await preview.locator('.x-post-card-photos img').nth(1).waitFor();
-    await preview.locator('video.x-post-card-video').waitFor();
+    await page.getByRole('button', { name: 'X 貼文卡片', exact: true }).click();
+    await page
+      .locator('[data-knowledge="x-post"] video.x-post-card-video')
+      .waitFor();
     // Only the ≤720p MP4 was downloaded, once.
     assert.deepEqual(videoRequests.splice(0), [
       '/amplify_video/9/vid/avc1/720x1280/hd.mp4',
     ]);
-    await page
-      .getByRole('button', { name: '插入 X 貼文卡片', exact: true })
-      .click();
 
     // The MDX holds local attachment paths only.
     let markdown = '';

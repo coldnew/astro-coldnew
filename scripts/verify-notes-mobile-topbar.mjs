@@ -34,7 +34,7 @@ try {
     const trigger = page.getByLabel('筆記工具', { exact: true });
     await trigger.waitFor();
     assert.equal(
-      await page.getByLabel('AI 助手', { exact: true }).isVisible(),
+      await page.getByLabel('✦ AI', { exact: true }).isVisible(),
       false
     );
     await trigger.tap();
@@ -102,7 +102,7 @@ try {
   assert(shortBounds.y >= 0 && shortBounds.y + shortBounds.height <= 240);
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.getByLabel('AI 助手', { exact: true }).waitFor();
+  await page.getByLabel('✦ AI', { exact: true }).waitFor();
   assert.equal(await page.getByLabel('筆記工具', { exact: true }).count(), 0);
   assert.equal(
     (await fixture.api(`page?id=${post.id}`)).post.markdown,

@@ -208,11 +208,13 @@ export const SLASH_GROUPS = [
   '刷題',
   '理財',
   '範本',
+  'AI',
   '其他',
 ] as const;
 export type SlashGroup = (typeof SLASH_GROUPS)[number];
 
 const GROUP_OF: Record<string, SlashGroup> = {
+  InlineAi: 'AI',
   Paragraph: '文字',
   HeadingOne: '文字',
   HeadingTwo: '文字',

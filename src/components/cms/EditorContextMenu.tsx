@@ -143,6 +143,8 @@ export function EditorContextMenu({
   getBlockSource,
   onAi,
   onAnnotate,
+  xPostUrl,
+  onXCard,
   pages = [],
 }: {
   editor: YooEditor;
@@ -156,6 +158,18 @@ export function EditorContextMenu({
     selectionUnsupported?: boolean;
   }) => void;
   onAi: (scope: {
+    blockId: string;
+    selectedText: string;
+    range?: SlateRange;
+  }) => void;
+  /** The X post a block or selection links to, if any. */
+  xPostUrl?: (scope: {
+    blockId: string;
+    selectedText: string;
+    range?: SlateRange;
+  }) => string;
+  /** 轉為卡片並整理: the X link becomes a card with the AI's notes. */
+  onXCard?: (scope: {
     blockId: string;
     selectedText: string;
     range?: SlateRange;
@@ -970,10 +984,20 @@ export function EditorContextMenu({
                   type="button"
                   onClick={() => run(() => onAi(menu))}
                 >
-                  <Sparkles size={16} />
-                  AI 助手
+                  <Sparkles size={16} />問 AI
                   <span>{menu.selectedText ? '選取文字' : '目前區塊'}</span>
                 </button>
+                {onXCard && xPostUrl?.(menu) && (
+                  <button
+                    role="menuitem"
+                    type="button"
+                    onClick={() => run(() => onXCard(menu))}
+                  >
+                    <Sparkles size={16} />
+                    轉為卡片並整理
+                    <span>X 貼文</span>
+                  </button>
+                )}
                 <div className="cms-context-separator" aria-hidden="true" />
                 <button
                   role="menuitem"

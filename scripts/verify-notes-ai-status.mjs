@@ -97,56 +97,62 @@ try {
     });
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    const notice = page.locator('.notes-ai-panel .notes-ai-connection');
-    const openAssistant = async () => {
-      await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
-      await page
-        .getByRole('region', { name: 'AI 助手', exact: true })
-        .waitFor();
+    const notice = page.locator('.cms-ai-drawer .cms-chat-notice');
+    const panelButton = page.getByRole('button', { name: '✦ AI', exact: true });
+    const openPanel = async () => {
+      await panelButton.click();
+      await page.locator('.cms-ai-drawer').waitFor();
     };
-    const closeAssistant = async () => {
+    const closePanel = async () => {
       await page
-        .getByRole('button', { name: '關閉 AI 助手', exact: true })
+        .getByRole('button', { name: '關閉 AI 面板', exact: true })
         .click();
     };
     await page.goto(`${origin}/app?workspace=personal&path=status.mdx`);
-    await openAssistant();
-    await notice.getByText('缺少 API 金鑰').waitFor();
-    assert.equal(await notice.getAttribute('data-tone'), 'error');
-    assert(
-      await page
-        .getByRole('button', { name: '產生草稿', exact: true })
-        .isDisabled()
+    await openPanel();
+    await notice.getByText(/缺少 API 金鑰/).waitFor();
+    // Inline AI reports the same problem and links to the settings.
+    await page.locator('[data-slate-string]').first().click();
+    await page.keyboard.press(
+      `${process.platform === 'darwin' ? 'Meta' : 'Control'}+j`
     );
+    const prompt = page.getByRole('combobox', { name: '詢問 AI' });
+    await prompt.waitFor();
+    await page.getByRole('option', { name: '摘要', exact: true }).click();
+    await page
+      .locator('.cms-inline-ai-error')
+      .getByRole('button', { name: '開啟 AI 設定' })
+      .waitFor();
+    await prompt.press('Escape');
     assert.equal(requests, 0);
 
     // Local service without a key is usable but untested.
-    await closeAssistant();
+    await closePanel();
     await saveSettings({ endpoint: providerUrl });
-    await openAssistant();
-    await notice.getByText('尚未測試').waitFor();
-    await notice.getByText(/不需要 API 金鑰/).waitFor();
-    assert(
-      await page
-        .getByRole('button', { name: '產生草稿', exact: true })
-        .isEnabled()
-    );
+    await openPanel();
+    // Usable but untested: the panel stays quiet (settings show 尚未測試).
+    await page
+      .locator('.cms-ai-drawer')
+      .getByRole('textbox', { name: '詢問 AI' })
+      .waitFor();
+    await delay(300);
+    assert.equal(await notice.count(), 0);
 
-    // A real authentication failure is classified and blocks further sends.
+    // A real authentication failure is classified and shown.
     upstreamStatus = 401;
-    await page.getByLabel('AI 指令', { exact: true }).fill('整理');
-    await page.getByRole('button', { name: '產生草稿', exact: true }).click();
+    const composer = page
+      .locator('.cms-ai-drawer')
+      .getByRole('textbox', { name: '詢問 AI' });
+    await composer.fill('整理');
+    await composer.press('Enter');
     await page
       .getByText(/拒絕認證（HTTP 401）/)
       .first()
       .waitFor();
-    await notice.getByText('認證失敗').waitFor();
     assert(!(await page.content()).includes('private provider detail'));
-    assert(
-      await page
-        .getByRole('button', { name: '重試產生', exact: true })
-        .isDisabled()
-    );
+    await closePanel();
+    await openPanel();
+    await notice.getByText(/認證失敗/).waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
     assert(await notice.isVisible());
     assert(
@@ -161,14 +167,12 @@ try {
     await page.setViewportSize({ width: 1440, height: 1000 });
 
     // Settings show the same result; a successful test makes it usable.
-    await notice
-      .getByRole('button', { name: '開啟伺服器設定', exact: true })
-      .click();
-    const dialog = page.getByRole('dialog', { name: 'AI 助手' });
+    await notice.getByRole('button', { name: /AI 設定/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'AI' });
     await dialog.waitFor();
     const settingsStatus = dialog.locator('.notes-ai-connection');
     await settingsStatus.getByText('認證失敗').waitFor();
-    await dialog.getByText('本機服務通常不需要金鑰，可留白。').waitFor();
+    await dialog.getByText(/本機／內網 Gateway 通常可留白/).waitFor();
     upstreamStatus = 200;
     await page
       .getByRole('button', { name: '測試已儲存的連線', exact: true })
@@ -181,15 +185,14 @@ try {
     await page
       .getByRole('button', { name: '關閉伺服器設定', exact: true })
       .click();
-    await openAssistant();
-    await page.getByRole('button', { name: '產生草稿', exact: true }).waitFor();
+    if (await page.locator('.cms-ai-drawer').count()) await closePanel();
+    await openPanel();
+    await page
+      .locator('.cms-ai-drawer')
+      .getByRole('textbox', { name: '詢問 AI' })
+      .waitFor();
     await delay(300);
     assert.equal(await notice.count(), 0, 'working service shows no warning');
-    assert(
-      await page
-        .getByRole('button', { name: '產生草稿', exact: true })
-        .isEnabled()
-    );
     // Changing settings invalidates the previous success.
     await saveSettings({ model: 'gpt-test-changed' });
     assert.equal((await api('settings')).check, null);
