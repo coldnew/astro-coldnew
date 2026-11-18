@@ -99,8 +99,15 @@ export function CodeEditor({
     const resize = () => {
       if (!input.current) return;
       const { scrollTop, scrollLeft } = input.current;
+      // Measuring needs a collapsed textarea; the canvas keeps its height
+      // meanwhile, or the shorter page makes the browser scroll it (Safari,
+      // Firefox: editing a code block near the page end jumped the view).
+      const canvas = input.current.parentElement;
+      const heldHeight = canvas?.style.minHeight ?? '';
+      if (canvas) canvas.style.minHeight = `${canvas.offsetHeight}px`;
       input.current.style.height = '0px';
       input.current.style.height = `${Math.max(68, Math.min(620, input.current.scrollHeight))}px`;
+      if (canvas) canvas.style.minHeight = heldHeight;
       input.current.scrollTop = scrollTop;
       input.current.scrollLeft = scrollLeft;
       if (overlay.current) {
