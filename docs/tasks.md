@@ -2444,3 +2444,39 @@ Tag 評估：四項使用者可見修復，正式基準後屬 patch；目前仍�
 - 驗證：Node 24 notes build、Biome 指定檔案、diff check 與 slash-complete 9 tests 通過；Chromium／Firefox 各驗證 /tag 的 Tab／Enter 開啟、焦點及指令文字消除，並通過既有標籤／AI 建議整合驗收。
 - tag 決策：patch 鍵盤操作修復；首版仍併入待就緒 v0.1.0，REL03 前置工作未完成，不建立 tag／push／部署；Unreleased 已更新。
 - 交接：Node 24 重建後僅重啟已確認的 4321 notes listener，保留預設 workspace／HTTP transport 與 10.147.20.0/24、192.168.100.0/22 allowlist，以 --host 0.0.0.0 --port 4321 持續執行；loopback 與 ZeroTier 10.147.20.143 的 /app、/api/workspace/pages 均回應 200。
+
+## AI01 — LLM Gateway 設定簡化與模型探索（已完成，2026-11-18）
+
+- [x] 將 `ServerSettings.tsx` 與 `scripts/ai-service.mjs` 改為 LLM Gateway 導向：只需填入 Base URL（自動正規化 `/v1` 與 `/v1/chat/completions`，相容既有完整端點）、選填 API 金鑰與自動從 `/models` 載入的模型清單。
+- [x] 支援區分「Agent 主模型（多模態／工具呼叫）」與可選「快速模型（標籤／摘要等輕量背景任務）」，未單獨設定快速模型時沿用主模型。
+- [x] 合併為一鍵「儲存並測試連線」，即時回報連線狀態；進階參數收納於可展開區塊，保留既有結構化錯誤碼分類與設定 revision 保護。
+- [x] 驗收：單元測試涵蓋 Base URL 正規化、舊設定相容讀取、雙模型設定與假 gateway 連線測試；瀏覽器驗證設定流程與錯誤訊息。
+
+## AI02 — SSE 即時串流與統一 Agent 引擎（已完成，2026-11-18）
+
+- [x] 將 `scripts/ai-service.mjs` 與 `scripts/chat-agent.mjs` 升級為 `POST` + `ReadableStream` SSE 串流（取代 `stream: false` 全程等待），即時推送工具執行步驟（搜尋筆記、讀取圖片、編輯檔案）與逐字生成內容。
+- [x] 支援即時 Abort 中止上游 gateway 請求，確保取消／逾時後不殘留錯誤狀態或覆蓋新對話。
+- [x] 驗收：以假串流 provider 測試 tool-call 多輪串流、中途取消、429／timeout／異常斷線處理，以及 `/api/workspace/chat/stream` 契約測試。
+
+## AI03 — 全文與圖片多模態閱讀（Multimodal Note Reader，已完成，2026-11-18）
+
+- [x] 擴充 `chat-agent.mjs` 與 `chat-note-tools.mjs` 的 `read_note`／`read_note_images`：提高單次全文讀取上限（`NOTE_CHUNK = 48000`），並解析 MDX 內的 `![alt](path)`、`<img>`、`<ImageGridItem>`、`<ImageCarouselItem>` 與同目錄圖片附件（`.png`、`.jpg`、`.jpeg`、`.webp`、`.gif`）。
+- [x] 服務端安全驗證圖片路徑不越界工作區，依預算／張數／大小限制轉為多模態 `image_url`（base64 data URI）傳給支援視覺的 Agent 模型。
+- [x] 驗收：單元測試涵蓋同目錄圖片解析、路徑穿越防護、張數與大小預算裁剪，以及多模態訊息格式；端到端驗證 Agent 能讀取含圖筆記並根據圖片內容回答。
+
+## AI04 — 統一 Agent Drawer 介面（已完成，2026-11-18）
+
+- [x] 將頁首「AI 助手」改為開啟可停靠的 Notion 式 Agent Drawer（桌面右側欄／手機底部 sheet），在閱讀或編輯筆記時直接對話，保留單一區塊／X 連結的就地操作。
+- [x] 自動將「目前筆記（含圖片）」與「目前選取文字」顯示為可切換的上下文 chip，不再要求手動 `@` 引用才讀得到眼前文章；仍支援全工作區搜尋。
+- [x] 在對話輸入列提供「自動編輯」與「僅建議」模式切換，搭配即時串流進度、來源連結與一鍵還原（沿用既有 checkpoint／Git 保護）。
+- [x] 驗證：Node 24 notes build、Astro check（0 errors／0 warnings）、Biome 指定檔案、38 項 AI／Chat 單元與 API 測試、`verify-notes-chat.mjs`（Chromium／Firefox）與 `verify-notes-ai-agent.mjs`（Chromium 桌面 1440px 與手機 390px 截圖檢視）均通過。
+
+Tag 評估：minor 功能重構（LLM Gateway 設定、SSE 串流、多模態讀圖與統一 Agent Drawer）；首版仍併入待就緒之 `v0.1.0`，REL03 前置工作未完成，不建立 tag／push／部署；`CHANGELOG.md` 的 `Unreleased` 已更新。
+
+## AI05–AI07 — 變更預覽、側欄交接與圖片相容補強（已完成，2026-11-18）
+
+- [x] **AI05**：在 `chat-note-tools.mjs` 新增 `changeDiff`，讓 Agent 自動編輯卡片於 `ChatView.tsx` 支援展開檢視 `+／−` 行級 diff。
+- [x] **AI06**：`AiAssistant.tsx` 支援一鍵「在 Agent 側欄開啟」，將目前選取／區塊交接給串流 Agent Drawer；`CmsApp.tsx` 以 `localStorage`（`notes-ai-drawer-chat`）記住目前 Drawer 對話（遇到已刪除對話自動回退新對話）。
+- [x] **AI07**：`read_note_images` 支援傳入 `https://` 圖片連結，並於 macOS 遇超過 4 MB 的本機圖片時以 `sips` 自動縮放至 1568px JPEG 後送交視覺模型。
+- [x] 驗證：Node 24 notes build、Astro check（0 errors／0 warnings）、39 項 AI／Chat 單元與 API 測試、`verify-notes-ai-agent.mjs`（Chromium）與 `verify-notes-chat.mjs`（Chromium／Firefox）均通過。
+- Tag 評估：併入前述 AI01–AI04 minor 變更（不另建 tag／push／部署）；`CHANGELOG.md` 的 `Unreleased` 已更新。
