@@ -20,6 +20,7 @@ import { createCardRoutes } from './api/card-routes.mjs';
 import { createChatRoutes } from './api/chat-routes.mjs';
 import { createDailyRoutes } from './api/daily-routes.mjs';
 import { createDatabaseRoutes } from './api/database-routes.mjs';
+import { createFinanceRoutes } from './api/finance-routes.mjs';
 import { createGitRoutes } from './api/git-routes.mjs';
 import { createIndexRoutes } from './api/index-routes.mjs';
 import { createLeetcodeRoutes } from './api/leetcode-routes.mjs';
@@ -959,6 +960,12 @@ export function createWorkspaceApi({
     getRequestBody,
     sendJson,
   });
+  const financeRoutes = createFinanceRoutes({
+    finance,
+    withSource,
+    getRequestBody,
+    sendJson,
+  });
 
   const handle = async (req, res, next) => {
     if (!req.url) {
@@ -989,64 +996,7 @@ export function createWorkspaceApi({
     }
 
     try {
-      if (
-        url.pathname === '/api/cms/finance/receipts/upload' &&
-        req.method === 'POST'
-      ) {
-        const chunks = [];
-        let size = 0;
-        for await (const chunk of req) {
-          size += chunk.length;
-          if (size > 10 * 1024 * 1024)
-            throw new ContentError('收據檔案超過 10 MB', 413);
-          chunks.push(chunk);
-        }
-        sendJson(
-          res,
-          200,
-          await withSource(() =>
-            finance.uploadReceipt(url, Buffer.concat(chunks))
-          )
-        );
-        return;
-      }
-      if (url.pathname === '/api/cms/finance/receipt' && req.method === 'GET') {
-        const { bytes, type } = await withSource(() =>
-          finance.readReceipt(url)
-        );
-        res.writeHead(200, {
-          'Content-Type': type,
-          'Cache-Control': 'private, max-age=31536000, immutable',
-          'X-Content-Type-Options': 'nosniff',
-        });
-        res.end(bytes);
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/finance/receipts/delete' &&
-        req.method === 'POST'
-      ) {
-        const payload = JSON.parse(await getRequestBody(req));
-        sendJson(
-          res,
-          200,
-          await withSource(() => finance.removeReceipt(payload))
-        );
-        return;
-      }
-      if (/^\/api\/cms\/finance(?:\/|$)/.test(url.pathname)) {
-        res.setHeader('Cache-Control', 'no-store');
-        const payload =
-          req.method === 'POST' ? JSON.parse(await getRequestBody(req)) : {};
-        if (!['GET', 'POST'].includes(req.method))
-          throw new ContentError('Method not allowed', 405);
-        sendJson(
-          res,
-          200,
-          await withSource(() => finance.handle(url, req.method, payload))
-        );
-        return;
-      }
+      if (await dispatchRoutes(financeRoutes, { req, res, url })) return;
       if (
         url.pathname === '/api/cms/publication-preview' &&
         req.method === 'POST'

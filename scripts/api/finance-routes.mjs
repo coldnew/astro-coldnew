@@ -1,0 +1,86 @@
+import { ContentError } from '../content-store.mjs';
+
+/**
+ * Finance routes: receipt upload, download and removal, then every other
+ * finance path, handed to the finance API.
+ *
+ * @returns {import('./route-table.mjs').Route[]}
+ */
+export function createFinanceRoutes({
+  finance,
+  withSource,
+  getRequestBody,
+  sendJson,
+}) {
+  return [
+    {
+      method: 'POST',
+      path: '/api/cms/finance/receipts/upload',
+      handler: async ({ req, res, url }) => {
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > 10 * 1024 * 1024)
+            throw new ContentError('收據檔案超過 10 MB', 413);
+          chunks.push(chunk);
+        }
+        sendJson(
+          res,
+          200,
+          await withSource(() =>
+            finance.uploadReceipt(url, Buffer.concat(chunks))
+          )
+        );
+        return;
+      },
+    },
+    {
+      method: 'GET',
+      path: '/api/cms/finance/receipt',
+      handler: async ({ res, url }) => {
+        const { bytes, type } = await withSource(() =>
+          finance.readReceipt(url)
+        );
+        res.writeHead(200, {
+          'Content-Type': type,
+          'Cache-Control': 'private, max-age=31536000, immutable',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(bytes);
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/finance/receipts/delete',
+      handler: async ({ req, res }) => {
+        const payload = JSON.parse(await getRequestBody(req));
+        sendJson(
+          res,
+          200,
+          await withSource(() => finance.removeReceipt(payload))
+        );
+        return;
+      },
+    },
+    {
+      // Every method matches; other than GET and POST it answers 405. Keep
+      // this after the receipt routes.
+      path: (pathname) => /^\/api\/cms\/finance(?:\/|$)/.test(pathname),
+      handler: async ({ req, res, url }) => {
+        res.setHeader('Cache-Control', 'no-store');
+        const payload =
+          req.method === 'POST' ? JSON.parse(await getRequestBody(req)) : {};
+        if (!['GET', 'POST'].includes(req.method))
+          throw new ContentError('Method not allowed', 405);
+        sendJson(
+          res,
+          200,
+          await withSource(() => finance.handle(url, req.method, payload))
+        );
+        return;
+      },
+    },
+  ];
+}
