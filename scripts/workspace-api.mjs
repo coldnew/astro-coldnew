@@ -4,6 +4,10 @@ import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import {
+  componentByName,
+  writeComponent,
+} from '../src/components/cms/component-registry.ts';
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { articleSummaryDetails } from '../src/lib/article-content.ts';
 import { imageFileMime, isHeifImage } from '../src/lib/image-files.ts';
@@ -28,12 +32,18 @@ import { createBlogDeployer } from './blog-deploy.mjs';
 import { createBookmarkService } from './bookmark-service.mjs';
 import { createCardCache } from './card-cache.mjs';
 import { createChatAgent, safeMdx } from './chat-agent.mjs';
-import { checkAiMdx, createNoteTools } from './chat-note-tools.mjs';
+import {
+  checkAiMdx,
+  createNoteTools,
+  resolveInside,
+} from './chat-note-tools.mjs';
 import { createChatStore } from './chat-store.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createDailyNotes } from './daily-notes.mjs';
 import { snapshotDatabaseViews } from './database-snapshot.mjs';
 import { createDatabases } from './databases.mjs';
+import { createDiagramStore } from './diagram-store.mjs';
+import { createDiagramTools } from './diagram-tools.mjs';
 import { createFinanceApi } from './finance-api.mjs';
 import { createGitNoteRestore } from './git-note-restore.mjs';
 import { createGitHubService } from './github-service.mjs';
@@ -66,6 +76,7 @@ import {
   rewritePublishedAssets,
 } from './publication-store.mjs';
 import { createReliableNoteSave } from './reliable-note-save.mjs';
+import { createRepoCache, createRepoTools } from './repo-access.mjs';
 import { toggleTaskLine } from './task-toggle.mjs';
 import { createTrashOperations } from './trash-operations.mjs';
 import { createTrashRecovery } from './trash-recovery.mjs';
@@ -343,7 +354,108 @@ export function createWorkspaceApi({
     (await checkpoint(page, { force: true })) ??
     (await history.list(page.id))[0]?.id ??
     null;
+  // Shallow clones for the AI's repo tools; runtime cache, never versioned.
+  const repoCache = createRepoCache({
+    dir: path.join(path.dirname(BLOG_DIR), 'repo-cache'),
+  });
+  const repoTools = createRepoTools({
+    settings: () => ai.settings(),
+    cache: repoCache,
+  });
+  // Rendered diagrams wait here (private, runtime) until inserted into a note.
+  const diagramStore = createDiagramStore({
+    dir: path.join(path.dirname(BLOG_DIR), 'ai-diagrams'),
+  });
+  const diagramTools = createDiagramTools({
+    settings: () => ai.settings(),
+    store: diagramStore,
+    repoTools,
+  });
+  /**
+   * Copies a pending diagram into the page's folder as
+   * diagrams/<slug>.archify.html and .archify.json; returns the block.
+   */
+  async function placeDiagram(id, postPath) {
+    const pending = await diagramStore.get(id);
+    return withSource(async () => {
+      const page = await store.read(postPath);
+      if (page.frontmatter?.locked)
+        throw new ContentError('這篇筆記已鎖定，請先解除鎖定', 409);
+      const { assetDir, markdownPrefix } = getAssetLocation({
+        postPath: page.path,
+      });
+      if (
+        !assetDir.startsWith(`${BLOG_DIR}${path.sep}`) &&
+        assetDir !== BLOG_DIR
+      )
+        throw new ContentError('附件路徑無效', 400);
+      const directory = path.join(assetDir, 'diagrams');
+      const slug = `${
+        slugifyFileName(String(pending.meta.title ?? ''))
+          .replace(/[^\p{L}\p{N}-]+/gu, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 48) || 'diagram'
+      }-${pending.meta.id.slice(0, 8)}`;
+      const html = await writeAttachment(
+        BLOG_DIR,
+        directory,
+        `${slug}.archify.html`,
+        pending.html
+      );
+      const json = await writeAttachment(
+        BLOG_DIR,
+        directory,
+        `${slug}.archify.json`,
+        pending.candidate
+      );
+      const props = {
+        src: `${markdownPrefix}diagrams/${html}`,
+        candidate: `${markdownPrefix}diagrams/${json}`,
+        title: String(pending.meta.title ?? ''),
+        type: String(pending.meta.type ?? ''),
+        repo: String(pending.meta.repo ?? ''),
+        commit: String(pending.meta.commit ?? ''),
+        date: String(pending.meta.date ?? ''),
+      };
+      return {
+        page,
+        props,
+        mdx: writeComponent(componentByName('ArchifyDiagram'), props),
+      };
+    });
+  }
+  /**
+   * 重新產生 an archify block: the inline AI gets its saved candidate (from
+   * the page's own folder only) and redraws it at the repo's current HEAD.
+   */
+  async function regeneratePayload(request) {
+    const page = await store.read(String(request?.path ?? ''));
+    const candidate = String(request?.candidate ?? '');
+    const repo = String(request?.repo ?? '').trim();
+    if (!repo || repo.length > 500)
+      throw new ContentError('這張圖沒有來源 repository', 400);
+    if (!candidate.endsWith('.archify.json') || /^[a-z]+:|^\//i.test(candidate))
+      throw new ContentError('圖表來源檔無效', 400);
+    const relative = path.posix.normalize(
+      path.posix.join(path.posix.dirname(page.path), candidate)
+    );
+    if (relative.startsWith('../'))
+      throw new ContentError('圖表來源檔無效', 400);
+    const file = await resolveInside(BLOG_DIR, relative);
+    const text = await readFile(file, 'utf8');
+    if (text.length > 200_000) throw new ContentError('圖表來源檔過大', 413);
+    JSON.parse(text);
+    return {
+      instruction: `用 archify 重新產生這張圖：repository ${repo} 可能已更新。請以目前 HEAD 重新 inspect_repo，必要時 read_repo_file 核對來源行號，沿用 <target> 中舊 candidate 的圖表類型與結構，只更新有變動的部分，再以 repo「${repo}」呼叫 render_diagram。`,
+      kind: 'block',
+      target: text,
+      pageId: page.id,
+      refreshRepos: true,
+    };
+  }
   const agent = createChatAgent({
+    repoTools,
+    diagramTools,
     complete: ai.complete,
     completeStream: ai.completeStream,
     notes: store,
@@ -888,6 +1000,55 @@ export function createWorkspaceApi({
         sendJson(res, 200, await withSource(() => ai.save(payload)));
         return;
       }
+      if (url.pathname === '/api/cms/ai/archify' && req.method === 'GET') {
+        res.setHeader('Cache-Control', 'no-store');
+        const found = await diagramTools.archify();
+        sendJson(
+          res,
+          200,
+          found.found
+            ? {
+                found: true,
+                path: found.path,
+                version: found.version,
+                source: found.source,
+              }
+            : { found: false }
+        );
+        return;
+      }
+      // A pending diagram's HTML, sandboxed like every HTML attachment.
+      if (url.pathname === '/api/cms/ai/diagram' && req.method === 'GET') {
+        const pending = await diagramStore.get(url.searchParams.get('id'));
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Security-Policy', HTML_SANDBOX_CSP);
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(pending.html);
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/ai/diagram/save' &&
+        req.method === 'POST'
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        const placed = await placeDiagram(payload.id, payload.path);
+        sendJson(res, 200, { mdx: placed.mdx, props: placed.props });
+        return;
+      }
+      if (url.pathname === '/api/cms/ai/repo-cache' && req.method === 'GET') {
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(res, 200, await repoCache.info());
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/ai/repo-cache/clear' &&
+        req.method === 'POST'
+      ) {
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(res, 200, await repoCache.clear());
+        return;
+      }
       if (url.pathname === '/api/cms/ai/tags' && req.method === 'POST') {
         const controller = new AbortController();
         const cancel = () => controller.abort();
@@ -933,7 +1094,9 @@ export function createWorkspaceApi({
       }
       // Inline AI: a read-only agent answer streamed as SSE for the editor's preview.
       if (url.pathname === '/api/cms/ai/inline' && req.method === 'POST') {
-        const payload = JSON.parse((await getRequestBody(req)) || '{}');
+        let payload = JSON.parse((await getRequestBody(req)) || '{}');
+        if (payload.regenerate)
+          payload = await regeneratePayload(payload.regenerate);
         const controller = new AbortController();
         const cancel = () => controller.abort();
         res.on('close', cancel);
@@ -2029,6 +2192,18 @@ export function createWorkspaceApi({
                 })
               )
             ).post;
+          } else if (proposal.kind === 'diagram') {
+            const page = await live(proposal.pageId);
+            if (!page) throw new ContentError('找不到要插入圖表的筆記', 404);
+            const placed = await placeDiagram(proposal.diagram?.id, page.path);
+            const current = await store.read(page.path);
+            before = await aiCheckpoint(current);
+            saved = await savePost({
+              path: current.path,
+              revision: current.revision,
+              frontmatter: {},
+              markdown: `${current.markdown.trimEnd()}\n\n${placed.mdx}\n`,
+            });
           } else if (proposal.kind === 'append') {
             const page = await live(proposal.pageId);
             if (!page) throw new ContentError('找不到要補充的筆記', 404);

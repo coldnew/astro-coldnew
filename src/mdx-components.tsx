@@ -1,5 +1,6 @@
 import type { MDXComponents } from 'mdx/types';
 import type { AnchorHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
+import { ArchifyDiagram } from './components/ArchifyDiagram';
 import { AudioPlayer, FileCard, PdfEmbed } from './components/Attachments';
 import { AutoTypeTable } from './components/AutoTypeTable';
 import { Bookmark } from './components/Bookmark';
@@ -129,6 +130,16 @@ const defaultMdxComponents: MDXComponents = {
   LeetCodeStats,
   NoteImage,
   Diagram,
+  ArchifyDiagram: (props: Record<string, unknown>) => (
+    <ArchifyDiagram
+      src={String(props.src ?? '')}
+      title={String(props.title ?? '')}
+      repo={String(props.repo ?? '')}
+      commit={String(props.commit ?? '')}
+      date={String(props.date ?? '')}
+      height={String(props.height ?? '')}
+    />
+  ),
   ImageCarousel,
   ImageGrid,
   ImageGridItem,

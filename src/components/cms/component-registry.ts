@@ -205,6 +205,33 @@ export const COMPONENTS: ComponentSpec[] = [
       [props.src, props.image, props.darkImage].filter(Boolean).map(String),
   },
   {
+    // Made by ✦ AI with archify (AI13); not offered in the / menu.
+    name: 'ArchifyDiagram',
+    block: 'KnowledgeArchifyDiagram',
+    element: 'knowledge-archify-diagram',
+    props: {
+      // The interactive HTML, relative to the page; shown in a sandbox.
+      src: { type: 'url', required: true },
+      // The archify candidate it was rendered from (private, not published).
+      candidate: { type: 'url' },
+      title: { type: 'string' },
+      type: { type: 'string' },
+      // Local repositories as ~/…; remote ones as their https URL.
+      repo: { type: 'string' },
+      commit: { type: 'string' },
+      date: { type: 'string' },
+      // Frame height in px; the default suits most diagrams.
+      height: { type: 'number' },
+    },
+    slash: {
+      title: 'archify 圖表',
+      description: '由 ✦ AI 以 archify 產生的互動架構圖',
+      keywords: ['archify', 'diagram', 'architecture', '架構圖', '圖表'],
+    },
+    snippet: '<ArchifyDiagram src="" />',
+    assets: (props) => (props.src ? [String(props.src)] : []),
+  },
+  {
     name: 'Embed',
     block: 'KnowledgeEmbed',
     element: 'knowledge-embed',

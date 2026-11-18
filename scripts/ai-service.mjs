@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ContentError } from './content-store.mjs';
+import { checkRepoFolders, DEFAULT_REPO_FOLDERS } from './repo-access.mjs';
 
 const defaults = {
   enabled: false,
@@ -16,6 +17,12 @@ const defaults = {
   allowEdits: false,
   // Commits each answer's note changes to the workspace Git repository.
   commitEdits: false,
+  // Folders whose Git repositories the AI may read (AI13).
+  repoFolders: DEFAULT_REPO_FOLDERS,
+  // Shallow-clones https Git URLs into the workspace cache.
+  repoRemote: true,
+  // archify skill folder; empty detects ~/.claude/skills or ~/.agents/skills.
+  archifyPath: '',
 };
 
 /**
@@ -125,6 +132,17 @@ function text(value, max, label) {
     throw new ContentError(`${label} 格式或長度不正確`);
   return value.trim();
 }
+/** '' or an absolute/~ path to the archify skill folder. */
+function archifyPathSetting(value) {
+  const path = text(value, 1024, 'archify 路徑');
+  if (
+    path &&
+    (path.includes('\0') ||
+      !(path === '~' || path.startsWith('~/') || path.startsWith('/')))
+  )
+    throw new ContentError('archify 路徑必須是絕對路徑或 ~/ 路徑');
+  return path;
+}
 export function createAiService(
   root,
   { fetchImpl = fetch, now = () => new Date() } = {}
@@ -199,6 +217,18 @@ export function createAiService(
           typeof payload.commitEdits === 'boolean'
             ? payload.commitEdits
             : current.commitEdits === true,
+        repoFolders:
+          payload.repoFolders === undefined
+            ? current.repoFolders
+            : checkRepoFolders(payload.repoFolders),
+        repoRemote:
+          typeof payload.repoRemote === 'boolean'
+            ? payload.repoRemote
+            : current.repoRemote !== false,
+        archifyPath:
+          payload.archifyPath === undefined
+            ? current.archifyPath
+            : archifyPathSetting(payload.archifyPath),
       };
       await mkdir(root, { recursive: true });
       const temp = `${file}.${randomUUID()}.tmp`;

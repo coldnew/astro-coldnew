@@ -842,9 +842,9 @@ const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
     keywords: ['video', 'youtube', 'iframe', 'embed', '影片'],
     icon: <Play aria-hidden="true" size={18} />,
   },
-  // GitHub cards and bookmarks are made from 連結.
+  // GitHub cards and bookmarks are made from 連結; archify diagrams by ✦ AI.
   ...COMPONENTS.filter(
-    (spec) => !['GitHubCard', 'Bookmark'].includes(spec.name)
+    (spec) => !['GitHubCard', 'Bookmark', 'ArchifyDiagram'].includes(spec.name)
   ).map((spec) => ({
     id: spec.block,
     ...spec.slash,
@@ -9580,6 +9580,7 @@ export function CmsApp() {
             key={`${selectedPath}:${inlineAi.blockId}:${inlineAi.trigger}`}
             target={inlineAi}
             pageId={selectedPost?.id}
+            pagePath={selectedPath || undefined}
             onRunStart={refreshInlineAi}
             pages={allPosts}
             canReplace={(() => {

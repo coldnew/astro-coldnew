@@ -8,6 +8,7 @@ import {
 } from './inline-ai';
 import { type ModelOption, ModelPicker } from './ModelPicker';
 import { NotesPwaSettings } from './NotesPwaSettings';
+import { RepoAiSettings } from './RepoAiSettings';
 
 type Settings = AiPublicSettings & {
   systemPrompt: string;
@@ -445,6 +446,7 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
                         </label>
                       </div>
                     </details>
+                    <RepoAiSettings settings={settings} update={update} />
                     <div className="notes-ai-actions">
                       <button
                         type="button"

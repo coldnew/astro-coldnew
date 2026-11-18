@@ -20,6 +20,12 @@ export type AiPublicSettings = {
   allowEdits?: boolean;
   /** Each answer's note changes are committed to the workspace Git repo. */
   commitEdits?: boolean;
+  /** Folders whose Git repositories the AI may read (absolute or ~/). */
+  repoFolders?: string[];
+  /** https Git URLs may be shallow-cloned for the AI. */
+  repoRemote?: boolean;
+  /** archify skill folder; '' detects it. */
+  archifyPath?: string;
 };
 
 export type AiStatus = {

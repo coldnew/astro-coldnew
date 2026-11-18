@@ -10,6 +10,13 @@ import {
 import { createPortal } from 'react-dom';
 import { needsAiSettings } from './ai-status';
 import { ChatMarkdown } from './ChatMarkdown';
+import { DiagramPreview, DiagramSteps } from './DiagramPreview';
+import {
+  type DiagramResult,
+  diagramProgress,
+  NO_PROGRESS,
+  readDiagram,
+} from './diagram-steps';
 import {
   actionPrompt,
   type InlineAiAction,
@@ -22,10 +29,15 @@ import {
   matchMentionPages,
   mentionAt,
 } from './page-mention';
-import { AiRequestError } from './ServerSettings';
+import { AiRequestError, aiRequest } from './ServerSettings';
 import { postSse } from './sse-client';
 
-export type InlineAiResult = { text: string; mdx: string };
+export type InlineAiResult = {
+  text: string;
+  mdx: string;
+  /** An archify diagram preview (AI13); inserting saves it into the page. */
+  diagram?: DiagramResult | null;
+};
 type Place = 'replace' | 'insert';
 type Turn = { role: 'user' | 'assistant'; content: string };
 type Item = {
@@ -132,6 +144,7 @@ function useKeyboardInset(enabled: boolean) {
 export function InlineAi({
   target,
   pageId,
+  pagePath,
   onRunStart,
   pages,
   canReplace,
@@ -144,6 +157,8 @@ export function InlineAi({
 }: {
   target: InlineAiTarget;
   pageId?: string;
+  /** The note's file, where an inserted diagram's attachments go. */
+  pagePath?: string;
   /**
    * A request starts: returns the target re-read from the note, which is the
    * baseline a result is checked against.
@@ -169,6 +184,8 @@ export function InlineAi({
   const [preview, setPreview] = useState('');
   const [result, setResult] = useState<InlineAiResult | null>(null);
   const [status, setStatus] = useState('');
+  const [progress, setProgress] = useState(NO_PROGRESS);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<{ message: string; code?: string }>();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [lastRun, setLastRun] = useState<{
@@ -255,6 +272,8 @@ export function InlineAi({
       abort.current = controller;
       setPhase('streaming');
       setPreview('');
+      setResult(null);
+      setProgress(NO_PROGRESS);
       setStatus('思考中…');
       setError(undefined);
       setQuery('');
@@ -278,7 +297,9 @@ export function InlineAi({
           controller.signal,
           (event) => {
             if (id !== runId.current) return;
-            if (event.type === 'status') {
+            if (event.type === 'step') {
+              setProgress((current) => diagramProgress(current, event));
+            } else if (event.type === 'status') {
               // A new step starts: text streamed before a tool call was not the answer.
               text = '';
               setPreview('');
@@ -294,6 +315,7 @@ export function InlineAi({
               done = {
                 text: event.text,
                 mdx: typeof event.mdx === 'string' ? event.mdx : event.text,
+                diagram: readDiagram(event.diagram),
               };
             }
           }
@@ -350,9 +372,37 @@ export function InlineAi({
   };
   const apply = (place: Place) => {
     if (!result || stale || disabled) return;
+    if (result.diagram) {
+      void insertDiagram(result.diagram);
+      return;
+    }
     const message = onApply(result, place);
     if (message) setError({ message });
     else onClose('applied');
+  };
+  /** Saves the preview into the page's folder, then inserts its block. */
+  const insertDiagram = async (diagram: DiagramResult) => {
+    if (saving || !pagePath) return;
+    setSaving(true);
+    setError(undefined);
+    try {
+      const saved = await aiRequest<{ mdx: string }>('ai/diagram/save', {
+        id: diagram.id,
+        path: pagePath,
+      });
+      const message = onApply(
+        { text: result?.text ?? '', mdx: saved.mdx },
+        'insert'
+      );
+      if (message) setError({ message });
+      else onClose('applied');
+    } catch (reason) {
+      setError({
+        message: reason instanceof Error ? reason.message : String(reason),
+      });
+    } finally {
+      setSaving(false);
+    }
   };
   const discard = () => {
     runId.current++;
@@ -439,8 +489,9 @@ export function InlineAi({
       disabled: stale || disabled,
       run: () => apply('insert'),
     };
-    const primary =
-      target.kind !== 'empty' && canReplace && lastRun?.place === 'replace'
+    const primary = result?.diagram
+      ? [{ ...insert, label: '插入下方', disabled: insert.disabled || saving }]
+      : target.kind !== 'empty' && canReplace && lastRun?.place === 'replace'
         ? [replace, insert]
         : target.kind !== 'empty' && canReplace
           ? [insert, replace]
@@ -455,11 +506,15 @@ export function InlineAi({
           lastRun &&
           void run(lastRun.instruction, lastRun.history, lastRun.place),
       },
-      {
-        id: 'refine',
-        label: '繼續調整',
-        run: () => input.current?.focus(),
-      },
+      ...(result?.diagram
+        ? []
+        : [
+            {
+              id: 'refine',
+              label: '繼續調整',
+              run: () => input.current?.focus(),
+            },
+          ]),
       { id: 'discard', label: '捨棄', run: discard },
     ];
   }
@@ -521,8 +576,9 @@ export function InlineAi({
           ? '請 AI 撰寫任何內容…（@ 加入頁面）'
           : '請 AI 編輯或改寫…（@ 加入頁面）';
 
+  const diagram = phase === 'done' ? result?.diagram : null;
   const previewBox =
-    preview || status ? (
+    preview || status || progress.at >= 0 ? (
       <div
         className="cms-inline-ai-preview"
         data-stale={stale ? 'true' : undefined}
@@ -531,7 +587,10 @@ export function InlineAi({
         role="region"
         aria-label="AI 預覽"
       >
-        {preview ? (
+        {progress.at >= 0 && <DiagramSteps progress={progress} />}
+        {diagram ? (
+          <DiagramPreview diagram={diagram} height={narrow ? 320 : 420} />
+        ) : preview ? (
           <ChatMarkdown text={preview} onOpenPage={onOpenPage} />
         ) : null}
         {status && <p className="cms-inline-ai-status">{status}</p>}

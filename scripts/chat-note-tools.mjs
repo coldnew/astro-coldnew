@@ -91,7 +91,10 @@ const TEXT_ATTACHMENTS = new Set([
 
 /** Components the AI may add; the note's own existing ones are always kept. */
 export const AI_COMPONENTS = new Set([
-  ...COMPONENTS.map((component) => component.name),
+  // Diagrams come from render_diagram previews, never from note edits.
+  ...COMPONENTS.map((component) => component.name).filter(
+    (name) => name !== 'ArchifyDiagram'
+  ),
   'Callout',
   'Columns',
   'Column',

@@ -41,6 +41,7 @@ import { LinkButtons } from '../LinkButtons';
 import { TableOfContents } from '../TableOfContents';
 import { TestCaseRunner } from '../TestCaseRunner';
 import { ThreadsCard } from '../ThreadsCard';
+import { ArchifyDiagramBlock } from './ArchifyDiagramBlock';
 import { CardOptions } from './CardOptions';
 import {
   COMPONENTS,
@@ -1113,6 +1114,12 @@ const EDITORS: Record<string, { render: Renderer; icon: ReactNode }> = {
   },
   Diagram: {
     render: DiagramBlock,
+    icon: <Network size={18} aria-hidden="true" />,
+  },
+  ArchifyDiagram: {
+    render: ({ props, update }) => (
+      <ArchifyDiagramBlock props={props} update={update} />
+    ),
     icon: <Network size={18} aria-hidden="true" />,
   },
   Embed: {

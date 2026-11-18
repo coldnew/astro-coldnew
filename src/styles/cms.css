@@ -1655,6 +1655,7 @@
 .notes-settings-advanced { border: 1px solid var(--cms-c-e4e3df); border-radius: 6px; padding: 10px 12px; background: var(--cms-sidebar); }
 .notes-settings-advanced summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--cms-text-soft); }
 .notes-settings-advanced-body { display: grid; gap: 14px; margin-top: 12px; }
+.notes-repo-cache { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--cms-text-soft); }
 .notes-settings-content footer { border-top: 1px solid var(--cms-c-eeeeee); padding-top: 18px; margin-top: 20px; }
 .notes-settings-content p.notes-ai-connection { margin: 0 0 12px; border-left: 3px solid var(--cms-c-d3d1cb); padding: 6px 10px; border-radius: 4px; background: var(--cms-sidebar); color: var(--cms-text-soft); }
 .notes-settings-content p.notes-ai-connection strong { color: var(--cms-text); font-weight: 600; }
@@ -2988,3 +2989,19 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
   .cms-db-template-body { padding: 12px 14px; }
   .cms-db-template-props-grid { grid-template-columns: 1fr; }
 }
+
+/* AI13: archify diagram progress, previews and the editor block. */
+.cms-diagram-steps { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 12px; color: var(--cms-text-soft); }
+.cms-diagram-steps li { display: inline-flex; align-items: center; gap: 4px; }
+.cms-diagram-steps li[data-state='active'] { color: var(--cms-text); font-weight: 600; }
+.cms-diagram-steps li[data-state='pending'] { opacity: 0.6; }
+.cms-diagram-step-spin { animation: cms-diagram-spin 1s linear infinite; }
+@keyframes cms-diagram-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cms-diagram-step-spin { animation: none; } }
+.cms-diagram-preview .archify-diagram { margin: 0; }
+.cms-diagram-preview small { display: block; margin-top: 4px; font-size: 12px; color: var(--cms-text-soft); }
+.cms-archify-block .archify-diagram { margin: 0.5em 0; }
+.cms-archify-regenerate { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--cms-c-e4e3df); border-radius: 8px; background: var(--cms-sidebar); }
+.cms-archify-regenerate-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.cms-archify-regenerate p { margin: 4px 0; font-size: 13px; }
+.cms-archify-regenerate [role='alert'] { color: var(--cms-danger); }
