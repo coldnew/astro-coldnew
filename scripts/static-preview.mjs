@@ -41,6 +41,12 @@ export async function startStaticPreview({ root = path.resolve('dist') } = {}) {
 
   return {
     origin: `http://127.0.0.1:${server.address().port}`,
-    close: () => new Promise((resolve) => server.close(resolve)),
+    // A browser still holding a keep-alive connection would otherwise keep
+    // close() waiting forever, so drop every open connection first.
+    close: () =>
+      new Promise((resolve) => {
+        server.close(resolve);
+        server.closeAllConnections();
+      }),
   };
 }
