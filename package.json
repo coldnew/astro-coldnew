@@ -136,6 +136,7 @@
     "verify:summary": "npm run notes:build && node scripts/verify-notes-summary.mjs && TEST_BROWSER=firefox node scripts/verify-notes-summary.mjs && node scripts/verify-notes-leetcode.mjs && TEST_BROWSER=firefox node scripts/verify-notes-leetcode.mjs",
     "verify:annotation-static": "node --import tsx scripts/verify-annotations-static.mjs",
     "verify:publication-recovery": "npm run notes:build && node scripts/verify-notes-publication-recovery.mjs",
+    "verify:archify": "npm run notes:build && node scripts/verify-notes-archify.mjs",
     "verify:authorship": "npm run notes:build && node scripts/verify-notes-authorship.mjs",
     "verify:conflicts": "npm run notes:build && node scripts/verify-notes-conflicts.mjs",
     "verify:git-fetch": "npm run notes:build && node scripts/verify-notes-git-fetch.mjs",
