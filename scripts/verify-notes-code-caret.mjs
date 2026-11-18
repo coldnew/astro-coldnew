@@ -241,10 +241,70 @@ try {
       'keep.js'
     );
     assert.deepEqual(errors, []);
+    // A code block at the end of a scrolled page: editing must not scroll
+    // the page (resizing the textarea briefly shortened the document).
+    const tail = (
+      await api('page', {
+        frontmatter: { title: `Code scroll ${name}`, workspaceId: 'blog' },
+        markdown: `${Array.from(
+          { length: 40 },
+          (_, index) => `Paragraph ${index} keeps the page long.`
+        ).join('\n\n')}\n\n\`\`\`javascript\n${Array.from(
+          { length: 30 },
+          (_, index) => `const value${index} = ${index};`
+        ).join('\n')}\n\`\`\`\n`,
+      })
+    ).post;
+    const endPage = await context.newPage();
+    const endErrors = [];
+    endPage.on('pageerror', (error) => endErrors.push(error.message));
+    const endInput = endPage.getByRole('textbox', {
+      name: '程式碼內容',
+      exact: true,
+    });
+    await endPage.goto(
+      `${origin}/app?workspace=blog&path=${encodeURIComponent(tail.path)}`
+    );
+    await endInput.waitFor();
+    await endPage
+      .locator('.cms-code-canvas pre code span[style]')
+      .first()
+      .waitFor();
+    await endInput.focus();
+    await endInput.evaluate((element) => {
+      const caret = element.value.split('\n').slice(0, 20).join('\n').length;
+      element.setSelectionRange(caret, caret);
+    });
+    await endPage.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight)
+    );
+    const codeTop = () =>
+      endInput.evaluate((element) => element.getBoundingClientRect().top);
+    await endPage.waitForFunction(
+      (height) => window.scrollY + innerHeight >= height - 2,
+      await endPage.evaluate(() => document.documentElement.scrollHeight)
+    );
+    const topBefore = await codeTop();
+    for (let index = 0; index < 3; index++) {
+      await endInput.press('Backspace');
+      // The textarea resizes in a layout effect after the edit renders.
+      await endPage.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve))
+          )
+      );
+      assert(
+        Math.abs((await codeTop()) - topBefore) < 2,
+        `${name}: Backspace near the page end must not scroll the page (${topBefore} -> ${await codeTop()})`
+      );
+    }
+    assert.deepEqual(endErrors, []);
+    await endPage.close();
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: overlay metrics, Backspace, arrow/click caret, scroll, wrapping, indentation and persisted code passed.`
+      `${name}: overlay metrics, Backspace, arrow/click caret, scroll, wrapping, indentation and persisted code and page scroll while editing passed.`
     );
   }
 } finally {

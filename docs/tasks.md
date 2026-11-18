@@ -2480,3 +2480,11 @@ Tag 評估：minor 功能重構（LLM Gateway 設定、SSE 串流、多模態讀
 - [x] **AI07**：`read_note_images` 支援傳入 `https://` 圖片連結，並於 macOS 遇超過 4 MB 的本機圖片時以 `sips` 自動縮放至 1568px JPEG 後送交視覺模型。
 - [x] 驗證：Node 24 notes build、Astro check（0 errors／0 warnings）、39 項 AI／Chat 單元與 API 測試、`verify-notes-ai-agent.mjs`（Chromium）與 `verify-notes-chat.mjs`（Chromium／Firefox）均通過。
 - Tag 評估：併入前述 AI01–AI04 minor 變更（不另建 tag／push／部署）；`CHANGELOG.md` 的 `Unreleased` 已更新。
+
+## CODE02 — 程式碼區塊編輯時畫面不再跳動（2026-11-18）
+
+- 問題：程式碼區塊每次變更都先把 textarea 高度設為 0 再量測；區塊靠近頁尾時文件暫時變短，瀏覽器夾住捲動位置，恢復高度後畫面已上移約一個區塊高度（WebKit／Firefox 重現 552px，Chromium 由 scroll anchoring 抵銷）。游標位置本身正確，只是離開視野。
+- 完成：量測期間以 canvas `min-height` 保持原高度，量測後還原；行為與尺寸計算不變。
+- 驗證：`verify-notes-code-caret` 新增「頁尾程式碼區塊連按 Backspace 不捲動頁面」情境，修正前 Firefox 失敗（62 → 614），修正後 Chromium／Firefox／WebKit／iPad 直式與橫式通過；cms 單元測試 370、Biome、format、astro check 通過。另以三份實際筆記副本與雙分頁同步測試游標位置，皆正常。
+- 已知：同一腳本在 WebKit reload 後偶發以中斷請求（presence、link-renames 等 "access control checks"）為 pageerror，修改前的 master 4 次中 1 次相同失敗，與本修正無關，另行處理。
+- tag 決策：patch 編輯體驗修復；併入待就緒的 v0.1.0，不另建 tag／push／部署；Unreleased 已更新。
