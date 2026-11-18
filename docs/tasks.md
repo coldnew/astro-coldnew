@@ -2361,8 +2361,8 @@ REL03-Q-I 服務驗證：Node 24 重建 notes 後以 `--host 0.0.0.0 --port 4321
 - [x] 重新 fetch 遠端 master／tags：master 為 `4243c7bcb8e1a49ca1ad126ed9f2a248c41864e0`，沒有 v0.1.0 tag；包含 INC06 的已提交來源可 fast-forward，未提交的資料庫／模板工作不納入。
 - [x] 獨立 worktree 使用 release:prepare 產生 0.1.0 根版本與繁體中文定稿說明，UTC 日期 2026-11-16，保留已知限制及版本／compare 連結。初候選 24085eba 在整合驗收發現舊測試定位後撤換；沒有對它建立 tag。
 - [x] 修正完整 notes 驗收的舊發布面板 selector、nested details、操作標籤與狀態字串；發布／不可變附件、實際磁碟失敗復原與摘要隔離回歸通過。手機目錄焦點檢查改用可見「筆記工具」標籤，Twitter 完整回歸通過。變更僅在驗證程式，不放寬寫入／隔離斷言。
-- [ ] REL03-V 對最終候選完成全部 notes、PWA／離線、兩份 build 及 static 驗收。候選 84829028 的 199 files／1133 tests、lint／format、Astro check（0 errors／0 warnings）通過；修正測試後的最終候選仍需核對。GitHub 卡片 Firefox 首輪 load 20 秒逾時保留紀錄，正在原條件重跑，未增加 timeout。
-- [ ] REL03-T 最終乾淨來源建立 annotated v0.1.0，核對 exact tag 與兩份正式產物。
+- [x] REL03-V 對最終候選完成全部 notes、PWA／離線、兩份 build 及 static 驗收（2026-11-18，候選 `f01ab26a`；結果見下方「REL03 候選 gate 紀錄」）。
+- [x] REL03-T 最終乾淨來源建立 annotated v0.1.0，核對 exact tag 與兩份正式產物（2026-11-18，`v0.1.0` → `f01ab26a`，僅本機，未 push）。
 - [ ] REL03-R 重新核對遠端 refs 後 atomic push master＋指定 tag，驗證 tag CI 與同名 Release；不部署 Blog。Git SSH 可讀寫遠端，但本機 GitHub CLI 沒有登入、瀏覽器控制不可用，已請使用者完成 gh auth login 以核對私人 repository 的線上狀態，不索取 token。
 
 ### REL03-V 接續修復與來源驗收（2026-11-16–17，分支 `rel03-final`，基底 master `8dea1077`，未合併、未 push）
@@ -2488,3 +2488,13 @@ Tag 評估：minor 功能重構（LLM Gateway 設定、SSE 串流、多模態讀
 - 驗證：`verify-notes-code-caret` 新增「頁尾程式碼區塊連按 Backspace 不捲動頁面」情境，修正前 Firefox 失敗（62 → 614），修正後 Chromium／Firefox／WebKit／iPad 直式與橫式通過；cms 單元測試 370、Biome、format、astro check 通過。另以三份實際筆記副本與雙分頁同步測試游標位置，皆正常。
 - 已知：同一腳本在 WebKit reload 後偶發以中斷請求（presence、link-renames 等 "access control checks"）為 pageerror，修改前的 master 4 次中 1 次相同失敗，與本修正無關，另行處理。
 - tag 決策：patch 編輯體驗修復；併入待就緒的 v0.1.0，不另建 tag／push／部署；Unreleased 已更新。
+
+## REL03 候選 gate 紀錄與 v0.1.0 tag（2026-11-18）
+
+- 候選 3 `40fd908b`：`verify-cms-knowledge` 失敗後於 `verify-notes-publication` 清理階段卡住約 23 小時（static preview `close()` 等待瀏覽器 keep-alive 連線）。修正：`static-preview.mjs` 關閉前中斷所有連線；knowledge 檢查等待 slash 選單列出現再計數（單獨 6/6 通過，根因未確認，失敗時輸出選單內容）。
+- 候選 4 `87f24175`：Firefox 的 local-drafts（driver `childFrames` 當掉）、tasks、database 失敗，單獨各 4/4 通過。修正：共用 `scripts/lib/firefox-no-service-worker.mjs`，96 個非離線 Firefox 驗收隱藏 service worker（PWA、離線與 GitHub 驗收維持原處理）。
+- 候選 5 `d9b7e8af`：git-commit（Firefox 勾選框點擊未改變狀態）與 colors 失敗；驗收期間同時執行其他瀏覽器測試造成負載，結果作廢、未計入。
+- 候選 6 `f01ab26a`（master `bb9758d2`＋程式碼區塊捲動修正＋`chore(release): v0.1.0`，不含 AI01–AI07）：86 項 notes 驗收鏈 85 項通過，PWA／離線 4 項、notes:import、build、notes:build、verify:release 全部通過，工作樹保持乾淨。唯一失敗 `verify-notes-templates`（Firefox 套用範本後標題 30 秒內未更新，`verify-notes-templates.mjs:142`），同一候選單獨重跑 4/4 通過；依使用者決定（2026-11-18）以此候選建立 tag，不視為通過、保留紀錄。
+- tag：annotated `v0.1.0` 指向 `f01ab26a`；乾淨 tag checkout 執行 `release:prepare -- --check-tag v0.1.0` 通過（channel release、dirty false），notes build 標示 0.1.0／release。release commit 以 merge 併入 master，使 tag 來源屬於 master 歷史；AI01–AI07 移至 `Unreleased`。
+- 已知未解：Firefox 下勾選框點擊偶發未改變狀態（summary、tasks、git-commit 三支驗收出現過）；完整驗收鏈每輪仍有 1–3 項單獨可通過的時序失敗；`verify-notes-ai` 與 `verify-notes-twitter` 在 AI04 後的 master 失敗（仍預期舊頁首 AI 助手浮窗），由 AI11 改寫；`verify-notes-ai` 與 `verify-notes-local-drafts` 結束後殘留 notes-server 行程。
+- tag 決策：建立首版 `v0.1.0`（本機）。REL03-R（atomic push master＋tag、CI 與 GitHub Release 核對）需使用者明確同意與 `gh auth login`，未執行；不部署 Blog。
