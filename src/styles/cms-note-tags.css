@@ -14,3 +14,11 @@
 .cms-tag-picker button:hover { background: var(--cms-sidebar, #f3f3f1); }
 :is(.cms-note-tags, .cms-tag-picker) :is(input, button):focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 @media (pointer: coarse) { .cms-tag-picker input { font-size: 16px; } .cms-tag-picker button, .cms-note-tag button, .cms-note-tag-add { min-height: 36px; } }
+
+.cms-tag-ai { border-bottom: 1px solid var(--cms-border, #e9e9e7); padding: 4px 0; }
+.cms-tag-ai-actions { display: flex; justify-content: space-between; }
+.cms-tag-ai > small { display: block; padding: 4px 8px; color: var(--cms-text-muted, #787774); }
+.cms-tag-ai-proposal { display: flex; align-items: center; gap: 4px; }
+.cms-tag-ai-proposal > button:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cms-tag-ai-proposal small { margin-left: auto; color: var(--cms-text-muted, #787774); font-size: 11px; flex-shrink: 0; }
+.cms-tag-picker button:disabled { opacity: .5; cursor: default; }

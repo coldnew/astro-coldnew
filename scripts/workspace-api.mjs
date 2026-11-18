@@ -14,6 +14,7 @@ import { workspaceFeatures } from '../src/lib/workspace-features.ts';
 import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
 import { generatePageSummary } from './ai-summary.mjs';
+import { suggestPageTags } from './ai-tags.mjs';
 import {
   ATTACHMENT_EXTENSIONS,
   attachmentKind,
@@ -884,6 +885,26 @@ export function createWorkspaceApi({
         res.setHeader('Cache-Control', 'no-store');
         const payload = JSON.parse(await getRequestBody(req));
         sendJson(res, 200, await withSource(() => ai.save(payload)));
+        return;
+      }
+      if (url.pathname === '/api/cms/ai/tags' && req.method === 'POST') {
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        res.on('close', cancel);
+        res.setHeader('Cache-Control', 'no-store');
+        try {
+          sendJson(
+            res,
+            200,
+            await suggestPageTags(
+              (payload, signal) => ai.generate(payload, signal),
+              JSON.parse(await getRequestBody(req)),
+              controller.signal
+            )
+          );
+        } finally {
+          res.off('close', cancel);
+        }
         return;
       }
       if (url.pathname === '/api/cms/ai/summary' && req.method === 'POST') {

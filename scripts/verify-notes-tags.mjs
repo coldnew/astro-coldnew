@@ -8,6 +8,7 @@ import {
   rm,
   writeFile,
 } from 'node:fs/promises';
+import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,7 +19,33 @@ const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-tags-'))
 );
 let server, browser;
+let slow = false;
+let failure = false;
+const requests = [];
+const provider = createHttpServer(async (req, res) => {
+  let body = '';
+  for await (const chunk of req) body += chunk;
+  requests.push(JSON.parse(body));
+  if (slow) await delay(1000);
+  if (res.destroyed) return;
+  if (failure) {
+    res.writeHead(429).end('private detail');
+    return;
+  }
+  res.setHeader('Content-Type', 'application/json');
+  res.end(
+    JSON.stringify({
+      choices: [
+        {
+          message: { content: '{"tags":["Astro","react","React","新標籤"]}' },
+          finish_reason: 'stop',
+        },
+      ],
+    })
+  );
+});
 try {
+  await new Promise((resolve) => provider.listen(0, '127.0.0.1', resolve));
   const pages = path.join(root, 'pages');
   await mkdir(pages);
   await writeFile(
@@ -81,11 +108,33 @@ try {
         markdown: 'Some text to read.\n',
       })
     ).post;
+    await api('page', {
+      frontmatter: {
+        title: 'Workspace vocabulary',
+        workspaceId: home,
+        tags: ['React'],
+      },
+      markdown: 'DO_NOT_SEND_OTHER_BODY',
+    });
+    await api('settings', {
+      ...(await api('settings')),
+      enabled: false,
+      endpoint: `http://127.0.0.1:${provider.address().port}/v1/chat/completions`,
+      model: 'fake-tags',
+    });
     const file = path.join(pages, note.path);
     const raw = () => readFile(file, 'utf8');
     const until = async (check, label) => {
       for (let i = 0; ; i++) {
-        const text = await raw();
+        let text;
+        try {
+          text = await raw();
+        } catch (error) {
+          // Renaming the title moves its MDX file; wait for the original name on restoration.
+          if (error.code !== 'ENOENT' || i > 80) throw error;
+          await delay(100);
+          continue;
+        }
         if (check(text)) return text;
         if (i > 80) throw Error(`${label}:\n${text}`);
         await delay(100);
@@ -148,6 +197,126 @@ try {
     await page
       .getByRole('button', { name: '編輯標籤 TypeScript', exact: true })
       .waitFor();
+    // Real notes API and AI service, with a local fake provider.
+    await page
+      .getByRole('button', { name: '編輯標籤 Astro', exact: true })
+      .click();
+    const generate = picker.getByRole('button', {
+      name: 'AI 建議標籤',
+      exact: true,
+    });
+    await generate.click();
+    await picker
+      .getByText('請先在伺服器設定啟用 AI', { exact: true })
+      .waitFor();
+    await api('settings', {
+      ...(await api('settings')),
+      enabled: true,
+      endpoint: `http://127.0.0.1:${provider.address().port}/v1/chat/completions`,
+      model: 'fake-tags',
+    });
+    await generate.click();
+    await picker
+      .getByRole('button', { name: '採用標籤 React', exact: true })
+      .waitFor();
+    assert(
+      !(await raw()).includes('- React'),
+      'suggestions do not save automatically'
+    );
+    assert.equal(
+      await picker
+        .getByRole('button', { name: '採用標籤 Astro', exact: true })
+        .count(),
+      0
+    );
+    assert.equal(
+      await picker
+        .getByRole('button', { name: '採用標籤 React', exact: true })
+        .count(),
+      1
+    );
+    assert(!JSON.stringify(requests.at(-1)).includes('DO_NOT_SEND_OTHER_BODY'));
+    assert(JSON.stringify(requests.at(-1)).includes('Some text to read'));
+    await mkdir('agent-screenshots', { recursive: true });
+    await page.screenshot({ path: `agent-screenshots/tags-ai-${name}.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => {
+      const box = document
+        .querySelector('.cms-tag-picker')
+        ?.getBoundingClientRect();
+      return box && box.left >= 0 && box.right <= innerWidth;
+    });
+    await page.screenshot({
+      path: `agent-screenshots/tags-ai-mobile-${name}.png`,
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await picker
+      .getByRole('button', { name: '略過標籤 新標籤', exact: true })
+      .click();
+    assert(!(await raw()).includes('新標籤'));
+    await picker
+      .getByRole('button', { name: '採用標籤 React', exact: true })
+      .click();
+    await until((md) => /- React/.test(md), 'accepted AI tag saved');
+
+    slow = true;
+    await generate.click();
+    await picker.getByRole('button', { name: '取消建議' }).click();
+    await picker.getByText('已取消', { exact: true }).waitFor();
+    await delay(1100);
+    assert.equal(
+      await picker
+        .getByRole('button', { name: '採用標籤 新標籤', exact: true })
+        .count(),
+      0
+    );
+    slow = false;
+    failure = true;
+    await generate.click();
+    await picker.getByText(/HTTP 429/).waitFor();
+    failure = false;
+    slow = true;
+    await generate.click();
+    const title = page.getByRole('textbox', { name: '筆記標題', exact: true });
+    const originalTitle = await title.inputValue();
+    await title.fill(`${originalTitle} changed`);
+    await delay(1100);
+    assert.equal(
+      await picker
+        .getByRole('button', { name: '採用標籤 新標籤', exact: true })
+        .count(),
+      0,
+      'source edits invalidate pending suggestions'
+    );
+    await title.fill(originalTitle);
+    await until((md) => !md.includes(' changed'), 'title restored');
+    slow = false;
+    if (!(await picker.isVisible()))
+      await page
+        .getByRole('button', { name: '編輯標籤 Astro', exact: true })
+        .click();
+    await generate.click();
+    await picker
+      .getByRole('button', { name: '採用標籤 新標籤', exact: true })
+      .waitFor();
+    await page.keyboard.press('Escape');
+    // Closing discards results, so reopening cannot apply an old proposal.
+    await page
+      .getByRole('button', { name: '編輯標籤 Astro', exact: true })
+      .click();
+    assert.equal(
+      await picker
+        .getByRole('button', { name: '採用標籤 新標籤', exact: true })
+        .count(),
+      0
+    );
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await text.waitFor();
+    await page
+      .getByRole('button', { name: '移除標籤 React', exact: true })
+      .click();
+    await until((md) => !/- React/.test(md), 'AI tag can be removed');
     const settings = page.getByRole('dialog', { name: '頁面設定' });
     await page.getByRole('button', { name: '頁面設定', exact: true }).click();
     await settings.getByRole('checkbox', { name: '鎖定頁面' }).check();
@@ -177,7 +346,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: /tag opens picker, tags added without duplicates, saved, removed, reloaded and locked; body and custom frontmatter preserved.`
+      `${name}: /tag and AI suggestions: explicit adoption, reuse, deduplication, dismissal, cancellation, errors, source invalidation, reload and locking passed.`
     );
   }
 } catch (error) {
@@ -193,5 +362,7 @@ try {
 } finally {
   await browser?.close();
   server?.kill('SIGTERM');
+  provider.closeAllConnections();
+  await new Promise((resolve) => provider.close(resolve));
   await rm(root, { recursive: true, force: true });
 }

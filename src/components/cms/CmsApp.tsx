@@ -9689,6 +9689,11 @@ export function CmsApp() {
               key={selectedPath}
               tags={splitList(form.tags)}
               suggestions={allTags}
+              sourceKey={JSON.stringify([form.title, markdown])}
+              getSource={() => ({
+                title: currentRef.current.form.title,
+                markdown: latestMarkdownRef.current(),
+              })}
               disabled={Boolean(pageLocked || conflict)}
               open={tagPickerOpen}
               onClose={() => setTagPickerOpen(false)}

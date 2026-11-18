@@ -1,10 +1,16 @@
-import { Plus, X } from 'lucide-react';
+import { Plus, Sparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { menuStyle, placeMenu } from './menu-placement';
+import { aiRequest } from './ServerSettings';
+
+type TagSuggestion = { tag: string; existing: boolean };
+type Source = { title: string; markdown: string };
 
 type Props = {
   tags: string[];
   suggestions: string[];
+  sourceKey: string;
+  getSource: () => Source;
   disabled: boolean;
   open: boolean;
   onClose: () => void;
@@ -15,6 +21,8 @@ type Props = {
 export function NoteTags({
   tags,
   suggestions,
+  sourceKey,
+  getSource,
   disabled,
   open,
   onClose,
@@ -28,6 +36,73 @@ export function NoteTags({
   const [placement, setPlacement] = useState<ReturnType<
     typeof placeMenu
   > | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const snapshot = useRef('');
+  const [busy, setBusy] = useState(false);
+  const [proposals, setProposals] = useState<TagSuggestion[]>([]);
+  const [message, setMessage] = useState('');
+  const cancel = () => {
+    request.current?.abort();
+    request.current = null;
+    setBusy(false);
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: any source or permission change invalidates this proposal.
+  useEffect(() => {
+    cancel();
+    setProposals([]);
+    setMessage('');
+    return () => {
+      request.current?.abort();
+    };
+  }, [sourceKey, open, disabled]);
+  const suggest = async () => {
+    if (disabled || !open) return;
+    cancel();
+    const controller = new AbortController();
+    request.current = controller;
+    const source = getSource();
+    snapshot.current = JSON.stringify(source);
+    setBusy(true);
+    setMessage('');
+    setProposals([]);
+    try {
+      const result = await aiRequest<{ suggestions: TagSuggestion[] }>(
+        'ai/tags',
+        {
+          ...source,
+          tags: tags.slice(0, 50),
+          existingTags: suggestions.slice(0, 100),
+        },
+        controller.signal
+      );
+      if (controller.signal.aborted) return;
+      if (JSON.stringify(getSource()) !== snapshot.current) {
+        setMessage('內容已變更，請重新產生建議');
+        return;
+      }
+      setProposals(result.suggestions);
+      if (!result.suggestions.length) setMessage('目前沒有其他合適的標籤');
+    } catch (error) {
+      if (!controller.signal.aborted)
+        setMessage(
+          error instanceof Error ? error.message : '無法取得標籤建議，請重試'
+        );
+    } finally {
+      if (request.current === controller) {
+        request.current = null;
+        setBusy(false);
+      }
+    }
+  };
+  const accept = (tag: string) => {
+    if (JSON.stringify(getSource()) !== snapshot.current) {
+      setProposals([]);
+      setMessage('內容已變更，請重新產生建議');
+      return;
+    }
+    add(tag);
+    setProposals((items) => items.filter((item) => item.tag !== tag));
+  };
   const selected = [...new Set(tags)];
   const term = query.trim();
   const matches = suggestions
@@ -53,10 +128,19 @@ export function NoteTags({
     }
     setQuery('');
     row.current?.scrollIntoView({ block: 'nearest' });
-    const box = row.current?.getBoundingClientRect();
-    if (box) setPlacement(placeMenu(box, { width: 300, height: 340 }));
+    const place = () => {
+      const box = row.current?.getBoundingClientRect();
+      if (box) setPlacement(placeMenu(box, { width: 300, height: 340 }));
+    };
+    place();
     popup.showPopover();
     input.current?.focus({ preventScroll: true });
+    window.addEventListener('resize', place);
+    window.visualViewport?.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.visualViewport?.removeEventListener('resize', place);
+    };
   }, [open, disabled]);
 
   return (
@@ -133,6 +217,58 @@ export function NoteTags({
             <X size={14} aria-hidden="true" />
           </button>
         </form>
+        <section className="cms-tag-ai" aria-label="AI 標籤建議">
+          <div className="cms-tag-ai-actions">
+            <button
+              type="button"
+              disabled={disabled || busy}
+              onClick={() => void suggest()}
+            >
+              <Sparkles size={14} aria-hidden="true" />
+              {busy ? '建議中…' : 'AI 建議標籤'}
+            </button>
+            {busy && (
+              <button
+                type="button"
+                onClick={() => {
+                  cancel();
+                  setMessage('已取消');
+                }}
+              >
+                取消建議
+              </button>
+            )}
+          </div>
+          {busy && <small role="status">正在分析目前筆記…</small>}
+          {message && <small role="status">{message}</small>}
+          {proposals
+            .filter((item) => !selected.includes(item.tag))
+            .map((item) => (
+              <div className="cms-tag-ai-proposal" key={item.tag}>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  aria-label={`採用標籤 ${item.tag}`}
+                  onClick={() => accept(item.tag)}
+                >
+                  <Plus size={12} aria-hidden="true" />
+                  {item.tag}
+                  <small>{item.existing ? '既有' : '新增'}</small>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`略過標籤 ${item.tag}`}
+                  onClick={() =>
+                    setProposals((items) =>
+                      items.filter((value) => value.tag !== item.tag)
+                    )
+                  }
+                >
+                  <X size={12} aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+        </section>
         <div className="cms-tag-options">
           {term && !selected.includes(term) && (
             <button type="button" onClick={() => add(term)}>
