@@ -2437,3 +2437,10 @@ Tag 評估：四項使用者可見修復，正式基準後屬 patch；目前仍�
 - 驗證：Node 24 notes build、Astro check 與 Biome 指定檔案；ai-tags／ai-service 共 19 tests 通過（格式錯誤、輸入界限、既有名稱、去重、取消及 provider 失敗）。Chromium／Firefox 使用隔離工作區與本機假模型驗證設定未啟用、真實 API／provider 串接、只採用才儲存、略過、取消／失敗重試、改標題的過期回應、重載及鎖定；正文／自訂 frontmatter 保留。未送出付費模型請求。驗收腳本補入 settings revision 與標題改名後的檔案移動等待。
 - tag 決策：minor 新功能，候選首版仍為 v0.1.0；REL03 待就緒，不建立 tag／push／部署，Unreleased 已更新。
 - 交接：已用 Node 24 重建 notes，僅停止經確認的 4321 listener，保留預設 workspace、HTTP transport 與 10.147.20.0/24、192.168.100.0/22 allowlist，以 --host 0.0.0.0 --port 4321 啟動並持續執行；loopback／ZeroTier 10.147.20.143 的 /app、/api/workspace/pages 均為 200。Astro check 最終為 419 files、0 errors／0 warnings、21 hints；檢視桌面與 390px AI 選單截圖。
+
+## TAG04 — 完整 /tag 以 Tab 確認（2026-11-18）
+
+- 完成：完整輸入 /tag、/tags 或 /標籤 後按 Tab，直接執行標籤指令並聚焦選單輸入框，與 Enter 一致；部分名稱維持既有 Tab 補全，Shift+Tab 與組字確認沿用既有處理。
+- 驗證：Node 24 notes build、Biome 指定檔案、diff check 與 slash-complete 9 tests 通過；Chromium／Firefox 各驗證 /tag 的 Tab／Enter 開啟、焦點及指令文字消除，並通過既有標籤／AI 建議整合驗收。
+- tag 決策：patch 鍵盤操作修復；首版仍併入待就緒 v0.1.0，REL03 前置工作未完成，不建立 tag／push／部署；Unreleased 已更新。
+- 交接：Node 24 重建後僅重啟已確認的 4321 notes listener，保留預設 workspace／HTTP transport 與 10.147.20.0/24、192.168.100.0/22 allowlist，以 --host 0.0.0.0 --port 4321 持續執行；loopback 與 ZeroTier 10.147.20.143 的 /app、/api/workspace/pages 均回應 200。

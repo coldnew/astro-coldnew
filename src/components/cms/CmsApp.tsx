@@ -7021,6 +7021,20 @@ export function CmsApp() {
         const slash = text.lastIndexOf('/');
         if (!slate || slash < 0 || !slate.selection) return;
         const live = text.slice(slash + 1);
+        const items =
+          live === yooptaSlash.search
+            ? filteredYooptaSlashItems
+            : slashItemsFor(live, availableSlashItems);
+        const highlighted =
+          items[live === yooptaSlash.search ? yooptaSlash.selected : 0];
+        // A complete /tag opens its picker; partial names still complete.
+        if (
+          highlighted?.id === 'PageTags' &&
+          /^(tag|tags|標籤)$/i.test(live.trim())
+        ) {
+          applyYooptaSlashItem(highlighted);
+          return;
+        }
         const completion = slashCompletion(
           live,
           live === yooptaSlash.search

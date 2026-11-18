@@ -156,16 +156,37 @@ try {
     await text.waitFor();
 
     assert.equal(await page.locator('.cms-note-tags input:visible').count(), 0);
-    const box = await text.boundingBox();
-    await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
-    await delay(200);
-    await page.keyboard.press('Enter');
-    await delay(300);
-    await page.keyboard.type('/tag', { delay: 60 });
-    await page.locator('.cms-slash-menu').filter({ hasText: '標籤' }).waitFor();
-    await page.keyboard.press('Enter');
     const picker = page.getByRole('dialog', { name: '頁面標籤', exact: true });
-    await picker.waitFor();
+    for (const confirm of ['Tab', 'Enter']) {
+      const box = await text.boundingBox();
+      await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
+      await delay(200);
+      await page.keyboard.press('Enter');
+      await delay(300);
+      await page.keyboard.type('/tag', { delay: 60 });
+      await page
+        .locator('.cms-slash-menu')
+        .filter({ hasText: '標籤' })
+        .waitFor();
+      await page.keyboard.press(confirm);
+      await picker.waitFor();
+      await page.waitForFunction(
+        () =>
+          document.activeElement?.getAttribute('aria-label') ===
+          '搜尋或新增標籤'
+      );
+      assert.equal(
+        await page
+          .locator('.yoopta-editor')
+          .innerText()
+          .then((value) => value.includes('/tag')),
+        false
+      );
+      if (confirm === 'Tab') {
+        await page.keyboard.press('Escape');
+        await picker.waitFor({ state: 'hidden' });
+      }
+    }
     const tags = picker.getByRole('textbox', { name: '搜尋或新增標籤' });
     await tags.fill('React');
     await tags.press('Enter');
