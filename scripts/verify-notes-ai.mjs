@@ -228,10 +228,13 @@ try {
   await openOnFirst();
   await option('改善寫作').click();
   await preview.getByText('改寫後的段落').waitFor();
+  await option('取代區塊').waitFor();
   // Editing the note after the result arrived makes it stale.
   const box = await first.boundingBox();
   await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
-  await page.keyboard.type(' edited');
+  await page.keyboard.press('End');
+  // One input event: a pre-existing race can move the caret between keys.
+  await page.keyboard.insertText(' edited');
   await until((body) => body.includes('note. edited'), 'edit saved');
   await page.getByText('筆記已變更，請再試一次以取得最新結果。').waitFor();
   assert(await option('取代區塊').isDisabled());

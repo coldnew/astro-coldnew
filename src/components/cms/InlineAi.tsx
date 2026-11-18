@@ -326,9 +326,16 @@ export function InlineAi({
         if (id === runId.current) {
           setStatus('');
           abort.current = null;
-          requestAnimationFrame(() =>
-            input.current?.focus({ preventScroll: true })
-          );
+          // Back to the prompt, unless the user has moved on (e.g. into the note).
+          requestAnimationFrame(() => {
+            const active = document.activeElement;
+            if (
+              !active ||
+              active === document.body ||
+              active.closest('.cms-inline-ai, .cms-inline-ai-sheet')
+            )
+              input.current?.focus({ preventScroll: true });
+          });
         }
       }
     },

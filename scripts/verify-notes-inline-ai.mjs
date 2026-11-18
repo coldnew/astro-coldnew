@@ -26,6 +26,12 @@ const gateway = createHttpServer((req, res) => {
   let body = '';
   req.on('data', (chunk) => (body += chunk));
   req.on('end', async () => {
+    // The settings page lists models.
+    if (req.method === 'GET') {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ data: [{ id: 'fake-inline' }] }));
+      return;
+    }
     const parsed = JSON.parse(body);
     requests.push(parsed);
     const users = parsed.messages.filter((m) => m.role === 'user');
@@ -366,11 +372,57 @@ try {
           path: `agent-screenshots/inline-ai-${run}-actions.png`,
         });
         await prompt.press('Escape');
+        await inline.waitFor({ state: 'detached' });
+
+        // 7. Discoverable: ⌘J in the shortcut list and in ⌘K.
+        await page.keyboard.press(`${MOD}+Shift+Slash`);
+        const help = page.getByRole('dialog', { name: '鍵盤快捷鍵' });
+        await help.getByText('行內 AI：選取文字、目前區塊或空行').waitFor();
+        await page.keyboard.press('Escape');
+        await help.waitFor({ state: 'hidden' });
+        await page.keyboard.press(`${MOD}+k`);
+        const palette = page.locator('dialog.cms-quick-switcher');
+        await palette.waitFor();
+        await page.keyboard.type('>AI');
+        await palette.getByText('✦ AI：在此頁撰寫或改寫').click();
+        await prompt.waitFor();
+        await prompt.press('Escape');
+        await inline.waitFor({ state: 'detached' });
+
+        // 8. Turning the Space trigger off removes the hint; Space types.
+        await page
+          .getByRole('button', { name: '伺服器設定', exact: true })
+          .click();
+        await page
+          .getByLabel('空行按空白鍵開啟 ✦ AI，並顯示提示（此裝置）')
+          .uncheck();
+        await page
+          .getByRole('button', { name: '關閉伺服器設定', exact: true })
+          .click();
+        await clickEnd('第一段原文。');
+        await page.keyboard.press('Enter');
+        await delay(300);
+        const plain = await page.evaluate(() => {
+          const node = getSelection()?.anchorNode;
+          const element = node instanceof Element ? node : node?.parentElement;
+          return element
+            ?.closest('[data-yoopta-block-id]')
+            ?.querySelector('[data-placeholder]')
+            ?.getAttribute('data-placeholder');
+        });
+        assert.doesNotMatch(String(plain), /空白鍵/);
+        await page.keyboard.press(' ');
+        await page.keyboard.type('關閉後');
+        assert.equal(await inline.count(), 0, 'Space trigger turned off');
+        await until((md) => md.includes('關閉後'), 'Space types when off');
+        await page.evaluate(() =>
+          localStorage.removeItem('notes-ai-space-trigger')
+        );
       }
       assert.deepEqual(errors, []);
       await page.close();
       console.log(
-        `${run}: ⌘J actions and streamed preview, 取代, Esc byte-identical, selection 問 AI with 再試一次 and follow-up, 捨棄, /ai 插入, Space on empty line with hint and second Space, IME passed.`
+        `${run}: ⌘J actions and streamed preview, 取代, Esc byte-identical, selection 問 AI with 再試一次 and follow-up, 捨棄, /ai 插入, Space on empty line with hint and second Space, IME${viewport.width >= 600 ? ', shortcut help, ⌘K and the Space setting' : ''} passed.`
       );
     }
     await browser.close();

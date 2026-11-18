@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { type AiPublicSettings, describeAiStatus } from './ai-status';
 import { CardCacheSettings } from './CardCacheSettings';
+import {
+  INLINE_AI_SPACE_EVENT,
+  readSpaceTrigger,
+  writeSpaceTrigger,
+} from './inline-ai';
 import { type ModelOption, ModelPicker } from './ModelPicker';
 import { NotesPwaSettings } from './NotesPwaSettings';
 
@@ -78,6 +83,25 @@ export async function aiRequest<T>(
     );
   return data;
 }
+/** Per device: Space on an empty line opens inline AI, with its hint. */
+function SpaceTriggerToggle() {
+  const [on, setOn] = useState(() => readSpaceTrigger(localStorage));
+  return (
+    <label className="notes-setting-toggle">
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={(event) => {
+          writeSpaceTrigger(localStorage, event.target.checked);
+          setOn(event.target.checked);
+          window.dispatchEvent(new Event(INLINE_AI_SPACE_EVENT));
+        }}
+      />
+      空行按空白鍵開啟 ✦ AI，並顯示提示（此裝置）
+    </label>
+  );
+}
+
 export function ServerSettings({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [page, setPage] = useState<'ai' | 'cards' | 'pwa'>('ai');
@@ -158,7 +182,7 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
           <strong>設定</strong>
           {(
             [
-              ['ai', 'AI 助手'],
+              ['ai', 'AI'],
               ['cards', '卡片快取'],
               ['pwa', '主畫面 App'],
             ] as const
@@ -183,7 +207,7 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
           <header>
             <h1 id="server-settings-title">
               {page === 'ai'
-                ? 'AI 助手'
+                ? 'AI'
                 : page === 'cards'
                   ? '卡片快取'
                   : '主畫面 App'}
@@ -207,8 +231,8 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
           ) : (
             <>
               <p>
-                連接你的 LLM Gateway 或模型服務，讓筆記伺服器成為你的 AI
-                助手。只在你送出請求時傳送指定內容。
+                連接你的 LLM Gateway 或模型服務，在筆記中使用 ✦
+                AI。只在你送出請求時傳送指定內容。
               </p>
               {settings && !changed && (
                 <p
@@ -220,6 +244,7 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
                   {describeAiStatus(settings).detail}
                 </p>
               )}
+              <SpaceTriggerToggle />
               {settings && (
                 <form
                   onSubmit={async (event) => {
@@ -256,7 +281,7 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
                           update({ enabled: event.target.checked })
                         }
                       />
-                      啟用 AI 助手
+                      啟用 AI
                     </label>
                     <label>
                       LLM Gateway 網址
@@ -383,11 +408,13 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
                               update({ allowEdits: event.target.checked })
                             }
                           />
-                          允許 AI 對話直接修改筆記
+                          允許 AI 直接修改筆記（不先檢視）
                         </label>
                         <small className="notes-setting-hint">
-                          開啟後，AI 可在對話範圍內直接修改、新增筆記（MDX
-                          檔），每次修改都會留下版本，可在對話中還原。不會發布或上線。
+                          預設 AI
+                          的修改會先以差異卡呈現，按「套用」才寫入。開啟後，AI
+                          會在對話中直接修改、新增筆記（MDX
+                          檔），每次修改都會留下版本，可在對話中復原。不會發布或上線。
                         </small>
                         {settings.allowEdits && (
                           <label className="notes-setting-toggle">

@@ -116,7 +116,14 @@ const gateway = createHttpServer((req, res) => {
               ],
             },
           ],
-          ['create_note', { title: 'AI 新頁', markdown: '- 新頁內容' }]
+          [
+            'create_note',
+            {
+              // One new page per browser run: titles name their files.
+              title: `AI 新頁 ${question.split(' ').at(-1)}`,
+              markdown: '- 新頁內容',
+            },
+          ]
         );
       } else reply('我提出了兩項修改，請檢視後套用。');
       return;
@@ -318,17 +325,17 @@ try {
     // 5. Review first: diff cards change nothing until 套用.
     const newPages = async () =>
       (await api('pages')).posts.filter(
-        (p) => p.title === 'AI 新頁' && !p.deletedAt
+        (p) => p.title === `AI 新頁 ${name}` && !p.deletedAt
       ).length;
     const createdBefore = await newPages();
-    await composer.fill('請修改這篇');
+    await composer.fill(`請修改這篇 ${name}`);
     await composer.press('Enter');
     const edit = panel.getByRole('group', {
       name: '建議：修改「架構圖筆記」',
     });
     await edit.waitFor();
     await edit.getByText('+ 這是一篇已由 AI 修改的筆記：').waitFor();
-    await panel.getByRole('group', { name: '建議：AI 新頁' }).waitFor();
+    await panel.getByRole('group', { name: `建議：AI 新頁 ${name}` }).waitFor();
     assert.equal(await readFile(noteFile, 'utf8'), original);
     assert.equal(
       await newPages(),
@@ -341,7 +348,7 @@ try {
     await panel.getByRole('button', { name: /全部套用（2）/ }).click();
     await edit.getByText('已套用').waitFor();
     await panel
-      .getByRole('group', { name: '建議：AI 新頁' })
+      .getByRole('group', { name: `建議：AI 新頁 ${name}` })
       .getByText('已套用')
       .waitFor();
     assert.match(await readFile(noteFile, 'utf8'), /已由 AI 修改/);

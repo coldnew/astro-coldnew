@@ -6323,8 +6323,8 @@ export function CmsApp() {
       : []),
     {
       id: 'chat',
-      label: '新對話（AI）',
-      keywords: ['ai', 'chat', '對話'],
+      label: '✦ AI 新對話',
+      keywords: ['ai', 'chat', '對話', '新對話'],
       run: () => void newChat(),
     },
     {
@@ -6347,6 +6347,27 @@ export function CmsApp() {
     },
     ...(pageOpen
       ? [
+          ...(mode === 'visual'
+            ? [
+                {
+                  id: 'inline-ai',
+                  label: '✦ AI：在此頁撰寫或改寫',
+                  keywords: ['ai', 'inline', 'write', '寫作', '改寫', '問 AI'],
+                  shortcut: '⌘J',
+                  // After the palette closes, so focus can return to the note.
+                  run: () =>
+                    requestAnimationFrame(() =>
+                      openInlineAiRef.current('shortcut')
+                    ),
+                },
+              ]
+            : []),
+          {
+            id: 'ai-panel',
+            label: '✦ AI：開啟對話面板',
+            keywords: ['ai', 'chat', 'panel', '對話', '面板'],
+            run: () => setAiOpen(true),
+          },
           {
             id: 'annotations',
             label: '個人批注',

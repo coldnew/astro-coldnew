@@ -164,7 +164,7 @@ try {
       .getByRole('button', { name: '伺服器設定', exact: false })
       .first()
       .click();
-    const dialog = page.getByRole('dialog', { name: 'AI 助手' });
+    const dialog = page.getByRole('dialog', { name: 'AI', exact: true });
     await dialog.waitFor();
     await check(page.getByLabel('模型名稱', { exact: true }), '文字操作');
     assert(await dialog.getByRole('menu', { name: '文字操作' }).isVisible());

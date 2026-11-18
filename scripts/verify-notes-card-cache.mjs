@@ -169,8 +169,8 @@ try {
   assert.equal(stored.enabled, false);
   assert.equal(Object.keys(stored.unused).length, 2);
   // The AI page is still there.
-  await dialog.getByRole('button', { name: 'AI 助手' }).click();
-  await dialog.getByRole('heading', { name: 'AI 助手' }).waitFor();
+  await dialog.getByRole('button', { name: 'AI', exact: true }).click();
+  await dialog.getByRole('heading', { name: 'AI', exact: true }).waitFor();
   assert.deepEqual(errors, []);
   console.log(
     'Settings › 卡片快取: counts, unused files with their removal date, 立即檢查, grace period and switch saved; the AI page still opens.'

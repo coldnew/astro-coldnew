@@ -2499,7 +2499,7 @@ Tag 評估：minor 功能重構（LLM Gateway 設定、SSE 串流、多模態讀
 - [x] AI09 單一 AI 面板：Drawer 與全頁對話合併為同一元件，全頁即展開（⤢）的面板，兩者能力一致。目前頁面與選取自動成為上下文 chip（從選取開啟時保留選取，不因聚焦輸入框而消失），`@` 加入其他頁面，搜尋範圍改為 chip 取代工作區下拉。移除輸入列模式切換；預設 Agent 的修改以 diff 卡呈現，提供套用／全部套用／略過，套用前建立 checkpoint 並提供復原；「允許 AI 直接修改」保留為進階設定。
 - [x] AI10 非對話功能回到所屬位置：對外摘要只留在頁面設定；AI 標籤建議維持在標籤選單；X／Twitter 卡片改為貼上 X 連結或連結區塊「⋯」選單的「轉為卡片並整理」；目錄／批注不再與 AI 共用分頁。
 - [x] AI11 移除舊路徑並更新驗收：刪除 AiAssistant 浮窗、獨立 `@ 引用筆記` 選擇器、整頁助手死分支、無 UI 呼叫的 `chat/send` 與被覆寫的手機 CSS；改寫 `verify-notes-ai`、`verify-notes-twitter`、`verify-notes-ai-agent` 並新增行內 AI 驗收（Chromium／Firefox、桌面與 390px）。
-- [ ] AI12 快捷鍵與可發現性：⌘J 列入快捷鍵說明與命令面板，空行提示可在設定關閉；所有 AI 入口使用同一名稱與圖示。
+- [x] AI12 快捷鍵與可發現性：⌘J 列入快捷鍵說明與命令面板，空行提示可在設定關閉；所有 AI 入口使用同一名稱與圖示。
 
 Tag 評估：規劃文件，不建立 tag；實作完成後依使用者可見變更另行評估（預期 minor）。
 
@@ -2524,3 +2524,11 @@ Tag 評估：規劃文件，不建立 tag；實作完成後依使用者可見變
 - 完成：刪除 `AiAssistant.tsx`、`AiReferences.tsx`（舊 `@ 引用筆記`）、`TwitterImporter.tsx`，以及 CmsApp 的 `aiTarget`／`applyAiDraft`／整頁助手分支；移除無 UI 呼叫的 `POST chat/send`（現為 404，對話只走 `chat/stream`）；移除 `.notes-ai-panel` 等浮窗 CSS、被 1877 行覆寫的手機規則、`.cms-chat-mode-pill` 與對話範圍下拉樣式（與設定頁共用的 `.notes-settings-content` 規則保留）。無狀態 `POST ai` 路由目前沒有 UI 呼叫者，但不在本次移除範圍，保留。
 - 驗收改寫：`verify-notes-ai.mjs`（金鑰不回傳、模型文字成為無害 MDX 並可 undo／redo、停止會中斷上游、供應商錯誤內容不外洩、結果過期時停用取代／插入）、`verify-notes-ai-status.mjs`（面板與行內 AI 的設定提示、401 分類、設定頁重新測試；本機未測試狀態在面板不再顯示提示）、`verify-notes-x-media.mjs` 與 `verify-notes-mobile-topbar.mjs`（改用 `/link` 與「✦ AI」）；`chat-api.test.ts` 改經 SSE 送出並確認 `chat/send` 已移除。原 `verify-notes-ai`、`verify-notes-ai-status` 在 9104bf0a 即失敗（設定頁與面板已於 AI01／AI04 改版），`verify-notes-ai-status` 另有 AI01 後過時的金鑰提示字串，一併更新。
 - 驗證：vitest 206 檔／1172 tests、astro check 0 errors、format:check 通過、`npm run lint` 0 errors（master 上唯一的格式錯誤已隨 `verify-notes-ai-agent` 改寫消失）；`verify-notes-ai` Chromium／Firefox、`verify-notes-ai-status`、`verify-notes-inline-ai`、`verify-notes-ai-agent`、`verify-notes-chat`（皆 Chromium／Firefox）、`verify-notes-twitter`、`verify-notes-x-media`、`verify-notes-mobile-topbar` 通過。
+
+### AI12 結果（2026-11-18）
+
+- 完成：快捷鍵說明（⌘?）新增「✦ AI」群組（⌘J、空行空白鍵、`/ai`、Esc 捨棄）；⌘K 新增「✦ AI：在此頁撰寫或改寫」（⌘J）、「✦ AI：開啟對話面板」，並把「新對話（AI）」改名為「✦ AI 新對話」。設定 › AI 新增此裝置的「空行按空白鍵開啟 ✦ AI，並顯示提示」開關（localStorage，即時生效）。名稱統一為 ✦ AI：頁首「✦ AI」、選取工具列「✦ 問 AI」、右鍵「問 AI」、`/ai`、設定分頁與標題「AI」、「啟用 AI」；「允許 AI 直接修改筆記（不先檢視）」說明改為預設先檢視。行內 AI 在串流結束時，只有使用者沒有移到筆記等其他位置才把焦點還給提示列。
+- 驗證：vitest 206 檔／1172 tests、astro check 0 errors／0 warnings、`npm run lint` 0 errors、format:check 通過、Node 24 notes build 通過。瀏覽器：`verify-notes-inline-ai`（新增快捷鍵說明、⌘K 與空白鍵設定，Chromium／Firefox × 1440／390）、`verify-notes-ai`（Chromium／Firefox，連跑 4 次）、`verify-notes-ai-status`、`verify-notes-ai-agent`、`verify-notes-chat`、`verify-notes-annotations`（Chromium／Firefox）、`verify-notes-twitter`、`verify-notes-x-media`、`verify-notes-card-cache`、`verify-notes-commands`、`verify-notes-quick-search`、`verify-notes-tags`、`verify-notes-summary`、`verify-notes-page-settings`、`verify-notes-paste`、`verify-notes-lists`、`verify-notes-blocks`、`verify-notes-mobile-topbar`、`verify-cms-knowledge` 通過。`verify-notes-context`（找不到 AI01 已移除的「模型名稱」欄位）、`verify-notes-enter`（引言區塊 Enter 斷言）、`verify-notes-github-convert`（`[role="menu"]` 同時找到工作區選單）在 9104bf0a 以同一腳本得到相同失敗，屬既有問題。
+- 已知（未修正）：`verify-notes-ai` 逐鍵輸入時，偶發在第一個字元儲存後游標跳到段落開頭（關閉行內 AI 時同樣發生，與本次變更無關）；腳本改用單一 input 事件輸入，另行追蹤。手機軟體鍵盤的空白鍵常以 IME（keyCode 229）送出，故手機上以 `/ai`、選取工具列與 ⌘J 為主要入口。
+
+Tag 評估（AI08–AI12）：minor；併入待就緒 v0.1.0 之後的版本評估，不建立 tag／push／部署。`CHANGELOG.md` 的 `Unreleased` 已更新。
