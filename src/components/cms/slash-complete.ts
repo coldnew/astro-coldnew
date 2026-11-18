@@ -241,6 +241,7 @@ const GROUP_OF: Record<string, SlashGroup> = {
   Table: '版面與頁面',
   KnowledgeTableOfContents: '版面與頁面',
   SubPage: '版面與頁面',
+  PageTags: '版面與頁面',
   Database: '版面與頁面',
   KnowledgeDatabaseView: '版面與頁面',
   Code: '程式與公式',

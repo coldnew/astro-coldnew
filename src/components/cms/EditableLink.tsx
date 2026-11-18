@@ -123,7 +123,7 @@ export function EditableLink({
       active = false;
     };
   }, [visible, url]);
-  const metadata = preview?.url === url ? preview.data : null;
+  const metadata = preview && preview.url === url ? preview.data : null;
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const place = () => {

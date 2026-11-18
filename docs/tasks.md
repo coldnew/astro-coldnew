@@ -2408,3 +2408,10 @@ Tag 評估：四項使用者可見修復，正式基準後屬 patch；目前仍�
 - 驗證：Node 24 notes build、Biome 指定檔案與 diff check 通過；新增 scripts/verify-notes-tags.mjs，Chromium／Firefox 通過標籤新增、自動儲存、移除、重載、鎖定、清空及正文／未知 frontmatter 保留。首次驗收修正 datalist input 的 combobox selector；Firefox 重載檢查改為等待頁面資料載入後重跑通過。
 - tag 決策：minor 使用者可見操作能力，建議發版待就緒；首個基準仍為 v0.1.0，REL03 前置工作尚待完成，不建立 tag、push 或部署；Unreleased 已更新。
 - 交接：以 Node 24 重建後僅停止已核對的 4321 listener，保留預設 workspace、HTTP transport 及 10.147.20.0/24、192.168.100.0/22 allowlist，使用 --host 0.0.0.0 --port 4321 啟動替代程序並持續執行；loopback 與 ZeroTier 10.147.20.143 的 /app、/api/workspace/pages 全部回應 200（首次探測早於啟動完成，後續查核通過）。
+
+## TAG02 — /tag 指令與精簡標題標籤（2026-11-18）
+
+- 完成：移除標題下方常駐輸入框／說明文字，改為已選標籤 chip；在 Yoopta 輸入 /tag 或 /tags，選取「標籤」後移除指令文字並開啟選單。輸入後 Enter 新增，既有標籤可點選，重複不新增；chip 可移除、點擊編輯或用 + 開啟選單；沒有標籤時不顯示表單。Esc／點外側關閉，鎖定、刪除或衝突停用。沿用筆記 frontmatter 與自動儲存，不更動發布流程。
+- 驗證：Node 24 notes build、Astro check（419 files，0 errors／0 warnings，21 hints）、Biome 指定檔案與 diff check 通過；slash-complete 9 tests 通過。Chromium／Firefox 驗收 /tag、指令消除、新增／去重／移除／清空、重載及鎖定，保留正文／自訂 frontmatter；檢視兩種 header／picker 截圖。型別驗證另發現先前行內連結 preview 的 null narrowing，已修正該單行判斷後重驗通過。
+- tag 決策：minor 操作能力，與尚未發版 TAG01 合併；候選首版仍為 v0.1.0，REL03 前置工作待就緒，不建立 tag、push 或公開部署；Unreleased 已改為最終 /tag 行為。
+- 交接：以 Node 24 重建後僅停止已確認的 4321 notes listener；保留預設 workspace、HTTP transport、10.147.20.0/24 與 192.168.100.0/22 allowlist，替代程序以 --host 0.0.0.0 --port 4321 持續執行；loopback 與 ZeroTier 10.147.20.143 的 /app、/api/workspace/pages 均為 200。

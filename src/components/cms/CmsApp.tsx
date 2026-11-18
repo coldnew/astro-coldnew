@@ -142,6 +142,7 @@ import { type MenuPlacement, menuStyle, placeMenu } from './menu-placement';
 import { NewWorkspaceDialog } from './NewWorkspaceDialog';
 import { NoteConflictReview } from './NoteConflictReview';
 import { NoteMergeEditor } from './NoteMergeEditor';
+import { NoteTags } from './NoteTags';
 import { NotionImportDialog } from './NotionImportDialog';
 import {
   BulletedListItem,
@@ -641,6 +642,13 @@ const SNIPPET_ITEMS: Record<string, Omit<SlashCommandItem, 'id'>> = {
 };
 
 const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
+  {
+    id: 'PageTags',
+    title: '標籤',
+    description: '新增或選擇頁面標籤，顯示在標題下方',
+    keywords: ['tag', 'tags', '標籤'],
+    icon: <Plus aria-hidden="true" size={18} />,
+  },
   {
     id: 'FinanceView',
     title: '財務資料',
@@ -2398,6 +2406,9 @@ export function CmsApp() {
   const [quickOpen, setQuickOpen] = useState(false);
   // Fieldsets do not disable contenteditable; Yoopta also needs readOnly.
   const pageLocked = Boolean(form.locked || selectedPost?.deletedAt);
+  const [tagPickerOpen, setTagPickerOpen] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: changing pages closes transient tag editing.
+  useEffect(() => setTagPickerOpen(false), [selectedPath]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Mode or write-permission changes invalidate the remembered selection.
   useEffect(() => setSelectionColors(null), [mode, pageLocked, conflict]);
   // Yoopta 6 exposes this on its editor, not as a React prop. Set it before
@@ -5175,6 +5186,28 @@ export function CmsApp() {
         }
         return next;
       });
+      if (item.id === 'PageTags') {
+        const blockId = slashBlockRef.current;
+        const slate = blockId ? editor.blockEditorsMap[blockId] : undefined;
+        if (slate) {
+          const text = SlateNode.string(slate);
+          const slash = text.lastIndexOf('/');
+          if (slash >= 0) {
+            const end = SlateEditor.end(slate, []);
+            const start = SlateEditor.before(slate, end, {
+              distance: text.length - slash,
+              unit: 'offset',
+            });
+            if (start)
+              SlateTransforms.delete(slate, {
+                at: { anchor: start, focus: end },
+              });
+          }
+        }
+        closeYooptaSlash();
+        setTagPickerOpen(true);
+        return;
+      }
       if (item.id === 'SubPage') {
         startSubPageRef.current(slashBlockRef.current);
         return;
@@ -9652,56 +9685,16 @@ export function CmsApp() {
               readOnly={Boolean(form.locked || selectedPost?.deletedAt)}
               onChange={(event) => updateForm('title', event.target.value)}
             />
-            <fieldset
-              className="cms-note-tags"
+            <NoteTags
+              key={selectedPath}
+              tags={splitList(form.tags)}
+              suggestions={allTags}
               disabled={Boolean(pageLocked || conflict)}
-            >
-              <label htmlFor="cms-note-tags-input">筆記標籤</label>
-              <input
-                id="cms-note-tags-input"
-                list="cms-tags"
-                value={form.tags}
-                placeholder="新增標籤，以逗號分隔"
-                aria-describedby="cms-note-tags-help"
-                onChange={(event) => updateForm('tags', event.target.value)}
-              />
-              <datalist id="cms-tags">
-                {allTags
-                  .filter((tag) => !splitList(form.tags).includes(tag))
-                  .map((tag) => (
-                    <option
-                      key={tag}
-                      value={[...splitList(form.tags), tag].join(', ')}
-                    />
-                  ))}
-              </datalist>
-              <small id="cms-note-tags-help">
-                以逗號分隔多個標籤，隨筆記自動儲存。
-              </small>
-              {splitList(form.tags).length > 0 && (
-                <ul aria-label="目前標籤">
-                  {[...new Set(splitList(form.tags))].map((tag) => (
-                    <li key={tag}>
-                      <span>{tag}</span>
-                      <button
-                        type="button"
-                        aria-label={`移除標籤 ${tag}`}
-                        onClick={() =>
-                          updateForm(
-                            'tags',
-                            splitList(form.tags)
-                              .filter((value) => value !== tag)
-                              .join(', ')
-                          )
-                        }
-                      >
-                        <X size={12} aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </fieldset>
+              open={tagPickerOpen}
+              onClose={() => setTagPickerOpen(false)}
+              onOpen={() => setTagPickerOpen(true)}
+              onChange={(tags) => updateForm('tags', tags.join(', '))}
+            />
           </div>
           <div
             ref={pageSettingsRef}

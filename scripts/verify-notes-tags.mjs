@@ -106,36 +106,53 @@ try {
       .filter({ hasText: 'Some text to read.' });
     await text.waitFor();
 
-    const tags = page.getByRole('combobox', { name: '筆記標籤', exact: true });
-    await tags.waitFor();
-    assert.equal(await tags.inputValue(), 'Astro');
-    assert.equal(await page.locator('#note-page-settings').isVisible(), false);
-    await tags.fill('Astro, React; TypeScript');
+    assert.equal(await page.locator('.cms-note-tags input:visible').count(), 0);
+    const box = await text.boundingBox();
+    await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
+    await delay(200);
+    await page.keyboard.press('Enter');
+    await delay(300);
+    await page.keyboard.type('/tag', { delay: 60 });
+    await page.locator('.cms-slash-menu').filter({ hasText: '標籤' }).waitFor();
+    await page.keyboard.press('Enter');
+    const picker = page.getByRole('dialog', { name: '頁面標籤', exact: true });
+    await picker.waitFor();
+    const tags = picker.getByRole('textbox', { name: '搜尋或新增標籤' });
+    await tags.fill('React');
+    await tags.press('Enter');
     await until(
-      (md) => /- React/.test(md) && /- TypeScript/.test(md),
-      'tags saved'
+      (md) => /- React/.test(md) && !md.includes('/tag'),
+      'slash tag saved and command removed'
     );
+    await tags.fill('TypeScript');
+    await tags.press('Enter');
+    await until((md) => /- TypeScript/.test(md), 'second tag saved');
+    await tags.fill('React');
+    await tags.press('Enter');
+    await mkdir('agent-screenshots', { recursive: true });
+    await page.screenshot({
+      path: `agent-screenshots/tags-picker-${name}.png`,
+    });
+    assert.equal((await raw()).match(/- React/g)?.length, 1);
+    await page.keyboard.press('Escape');
+    await picker.waitFor({ state: 'hidden' });
+    await page.screenshot({
+      path: `agent-screenshots/tags-header-${name}.png`,
+    });
     await page
       .getByRole('button', { name: '移除標籤 React', exact: true })
       .click();
-    await until(
-      (md) => !/- React/.test(md) && /- Astro/.test(md),
-      'tag removed'
-    );
+    await until((md) => !/- React/.test(md), 'tag removed');
     await page.reload();
     await text.waitFor();
-    await page.waitForFunction(
-      () =>
-        document.querySelector('#cms-note-tags-input')?.value ===
-        'Astro, TypeScript'
-    );
-    assert.equal(await tags.inputValue(), 'Astro, TypeScript');
+    await page
+      .getByRole('button', { name: '編輯標籤 TypeScript', exact: true })
+      .waitFor();
     const settings = page.getByRole('dialog', { name: '頁面設定' });
     await page.getByRole('button', { name: '頁面設定', exact: true }).click();
     await settings.getByRole('checkbox', { name: '鎖定頁面' }).check();
     await until((md) => /locked: true/.test(md), 'locked');
     await page.keyboard.press('Escape');
-    assert.equal(await tags.isDisabled(), true);
     assert.equal(
       await page
         .getByRole('button', { name: '移除標籤 Astro', exact: true })
@@ -143,19 +160,24 @@ try {
       true
     );
     await page.getByRole('button', { name: '解除鎖定' }).click();
-    await tags.fill('');
+    await page
+      .getByRole('button', { name: '移除標籤 Astro', exact: true })
+      .click();
+    await page
+      .getByRole('button', { name: '移除標籤 TypeScript', exact: true })
+      .click();
     const cleaned = await until(
       (md) => !/\ntags:/.test(md),
       'all tags removed'
     );
     assert.match(cleaned, /\ncustom: keep\n/);
     assert.match(cleaned, /Some text to read/);
-    assert.equal(await page.getByRole('list', { name: '目前標籤' }).count(), 0);
+    assert.equal(await page.locator('.cms-note-tag-row').count(), 0);
     assert.deepEqual(errors, []);
     await browser.close();
     browser = null;
     console.log(
-      `${name}: tags visible above editor, saved, removed, reloaded and locked; body and custom frontmatter preserved.`
+      `${name}: /tag opens picker, tags added without duplicates, saved, removed, reloaded and locked; body and custom frontmatter preserved.`
     );
   }
 } catch (error) {
@@ -163,7 +185,7 @@ try {
   if (page) {
     await mkdir('agent-screenshots', { recursive: true });
     await page.screenshot({
-      path: 'agent-screenshots/page-settings-failure.png',
+      path: 'agent-screenshots/tags-failure.png',
       fullPage: true,
     });
   }
