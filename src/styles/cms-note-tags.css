@@ -1,0 +1,11 @@
+
+.cms-note-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 0; padding: 0; border: 0; min-width: 0; font-size: 13px; }
+.cms-note-tags > label { color: var(--cms-text-muted, #787774); }
+.cms-note-tags > input { flex: 1 1 220px; min-width: 0; padding: 6px 8px; border: 1px solid var(--cms-border, #e9e9e7); border-radius: 5px; background: var(--cms-bg, #fff); color: inherit; font: inherit; }
+.cms-note-tags > small { flex-basis: 100%; color: var(--cms-text-muted, #787774); font-size: 12px; }
+.cms-note-tags ul { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; list-style: none; padding: 0; margin: 0; }
+.cms-note-tags li { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 4px 2px 8px; border-radius: 5px; background: var(--cms-sidebar, #f3f3f1); overflow-wrap: anywhere; }
+.cms-note-tags li button { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 28px; min-height: 28px; border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+.cms-note-tags li button:hover { background: var(--cms-border, #e9e9e7); }
+.cms-note-tags :is(input, button):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (pointer: coarse) { .cms-note-tags > input { min-height: 40px; font-size: 16px; } .cms-note-tags li button { width: 40px; min-height: 40px; } }

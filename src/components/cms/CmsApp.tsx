@@ -9652,6 +9652,56 @@ export function CmsApp() {
               readOnly={Boolean(form.locked || selectedPost?.deletedAt)}
               onChange={(event) => updateForm('title', event.target.value)}
             />
+            <fieldset
+              className="cms-note-tags"
+              disabled={Boolean(pageLocked || conflict)}
+            >
+              <label htmlFor="cms-note-tags-input">筆記標籤</label>
+              <input
+                id="cms-note-tags-input"
+                list="cms-tags"
+                value={form.tags}
+                placeholder="新增標籤，以逗號分隔"
+                aria-describedby="cms-note-tags-help"
+                onChange={(event) => updateForm('tags', event.target.value)}
+              />
+              <datalist id="cms-tags">
+                {allTags
+                  .filter((tag) => !splitList(form.tags).includes(tag))
+                  .map((tag) => (
+                    <option
+                      key={tag}
+                      value={[...splitList(form.tags), tag].join(', ')}
+                    />
+                  ))}
+              </datalist>
+              <small id="cms-note-tags-help">
+                以逗號分隔多個標籤，隨筆記自動儲存。
+              </small>
+              {splitList(form.tags).length > 0 && (
+                <ul aria-label="目前標籤">
+                  {[...new Set(splitList(form.tags))].map((tag) => (
+                    <li key={tag}>
+                      <span>{tag}</span>
+                      <button
+                        type="button"
+                        aria-label={`移除標籤 ${tag}`}
+                        onClick={() =>
+                          updateForm(
+                            'tags',
+                            splitList(form.tags)
+                              .filter((value) => value !== tag)
+                              .join(', ')
+                          )
+                        }
+                      >
+                        <X size={12} aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </fieldset>
           </div>
           <div
             ref={pageSettingsRef}
@@ -9872,19 +9922,6 @@ export function CmsApp() {
                     }
                   />
                 </label>
-                <label>
-                  <span>筆記標籤</span>
-                  <input
-                    list="cms-tags"
-                    value={form.tags}
-                    onChange={(event) => updateForm('tags', event.target.value)}
-                  />
-                </label>
-                <datalist id="cms-tags">
-                  {allTags.map((tag) => (
-                    <option key={tag} value={tag} />
-                  ))}
-                </datalist>
                 <datalist id="cms-categories">
                   {allCategories.map((category) => (
                     <option key={category} value={category} />
