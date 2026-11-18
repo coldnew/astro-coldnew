@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
 /**
  * A scripted Chat Completions server: it calls the notes tools the way a
@@ -147,7 +148,7 @@ try {
       markdown: '阿村牛肉湯要早上排隊。\n',
     });
 
-    browser = await engine.launch();
+    browser = withoutServiceWorker(await engine.launch());
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });

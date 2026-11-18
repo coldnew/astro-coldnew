@@ -7,6 +7,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { chromium, firefox } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
 /**
  * Right-click a selected GitHub repository URL (or a link to one) and turn
@@ -98,7 +99,7 @@ try {
         await delay(100);
       }
     };
-    browser = await engine.launch();
+    browser = withoutServiceWorker(await engine.launch());
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });

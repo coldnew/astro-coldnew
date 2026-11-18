@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chromium, firefox } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 import { createNotesHarness, until, waitSaved } from './lib/notes-harness.mjs';
 
 const fixture = await createNotesHarness({ prefix: 'notes-draft-resume-' });
@@ -81,7 +82,7 @@ async function seed(page, source, patch = {}) {
 
 try {
   for (const engine of [chromium, firefox]) {
-    const browser = await fixture.launch(engine);
+    const browser = withoutServiceWorker(await fixture.launch(engine));
     const context = await browser.newContext();
     const page = await context.newPage();
     page.setDefaultTimeout(15000);

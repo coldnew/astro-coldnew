@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox, webkit } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
 /**
  * Enter moves the caret to the new line at once, so the next key lands
@@ -73,7 +74,7 @@ try {
     })
   ).post;
   for (const engine of [chromium, firefox, webkit]) {
-    browser = await engine.launch();
+    browser = withoutServiceWorker(await engine.launch());
     const page = await browser.newPage({
       viewport: { width: 1180, height: 820 },
     });

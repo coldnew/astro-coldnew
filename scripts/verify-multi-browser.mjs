@@ -3,6 +3,7 @@ import { readFile, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 import { createNotesHarness, endOfParagraph } from './lib/notes-harness.mjs';
 
 const harness = await createNotesHarness({ prefix: 'notes-multi-browser-' });
@@ -23,7 +24,7 @@ try {
   const errors = [];
   const clients = [];
   for (const engine of [chromium, firefox]) {
-    const browser = await harness.launch(engine);
+    const browser = withoutServiceWorker(await harness.launch(engine));
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });

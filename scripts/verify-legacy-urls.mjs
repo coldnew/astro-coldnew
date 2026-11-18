@@ -12,6 +12,7 @@ import {
   planLegacyRedirects,
   redirectFile,
 } from './legacy-redirects.mjs';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 import { legacyBrowserCases } from './lib/static-corpus.mjs';
 import { createPublicationStore } from './publication-store.mjs';
 import { startStaticPreview } from './static-preview.mjs';
@@ -105,7 +106,7 @@ try {
     ['chromium', chromium],
     ['firefox', firefox],
   ]) {
-    const browser = await engine.launch();
+    const browser = withoutServiceWorker(await engine.launch());
     try {
       const page = await browser.newPage();
       for (const alias of cases.aliases) {

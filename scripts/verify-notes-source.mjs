@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
-
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 import { createNotesHarness } from './lib/notes-harness.mjs';
 
 const harness = await createNotesHarness({
@@ -52,8 +52,10 @@ try {
       markdown: crlfSource,
     })
   ).post;
-  browser = await harness.launch(
-    process.env.SOURCE_BROWSER === 'firefox' ? firefox : chromium
+  browser = withoutServiceWorker(
+    await harness.launch(
+      process.env.SOURCE_BROWSER === 'firefox' ? firefox : chromium
+    )
   );
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1100 },

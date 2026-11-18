@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium, firefox } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 import { createNotesHarness, until, waitSaved } from './lib/notes-harness.mjs';
 
 const fixture = await createNotesHarness({ prefix: 'notes-untitled-' });
@@ -15,7 +16,7 @@ try {
         markdown: '<Unknown keep={{ value: "中文🙂" }} />\n\nOriginal body.\n',
       })
     ).post;
-    const browser = await fixture.launch(engine);
+    const browser = withoutServiceWorker(await fixture.launch(engine));
     const context = await browser.newContext();
     const writer = await context.newPage();
     const reader = await context.newPage();

@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
 const root = await mkdtemp(path.join(os.tmpdir(), 'notes-deletion-'));
 let server, browser;
@@ -104,10 +105,12 @@ try {
       await delay(100);
     }
   };
-  browser = await (process.env.DELETION_BROWSER === 'firefox'
-    ? firefox
-    : chromium
-  ).launch();
+  browser = withoutServiceWorker(
+    await (process.env.DELETION_BROWSER === 'firefox'
+      ? firefox
+      : chromium
+    ).launch()
+  );
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1100 },
   });

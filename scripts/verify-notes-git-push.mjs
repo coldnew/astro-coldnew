@@ -16,6 +16,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { chromium, firefox } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
 const execute = promisify(execFile);
 const root = await realpath(
@@ -132,7 +133,7 @@ try {
     const oldRemote = (
       await git('--git-dir', bare, 'rev-parse', `refs/heads/${branch}`)
     ).trim();
-    browser = await engine.launch();
+    browser = withoutServiceWorker(await engine.launch());
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });

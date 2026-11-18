@@ -14,6 +14,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { chromium, firefox } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
 const execute = promisify(execFile);
 const root = await realpath(
@@ -129,7 +130,7 @@ try {
   for (const engine of [chromium, firefox]) {
     await git('update-ref', tracking, beforeHead.trim());
     const name = engine.name();
-    browser = await engine.launch();
+    browser = withoutServiceWorker(await engine.launch());
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });
@@ -403,7 +404,7 @@ try {
   for (const engine of [chromium, firefox]) {
     await git('reset', '--hard', beforeHead.trim());
     await git('update-ref', tracking, candidate);
-    browser = await engine.launch();
+    browser = withoutServiceWorker(await engine.launch());
     const context = await browser.newContext({
       viewport: { width: 1280, height: 844 },
     });

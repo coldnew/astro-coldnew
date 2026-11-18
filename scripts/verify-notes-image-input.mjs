@@ -8,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-image-input-'))
@@ -67,7 +68,7 @@ try {
       .split(',')
       .includes(engine.name())
   )) {
-    browser = await engine.launch();
+    browser = withoutServiceWorker(await engine.launch());
     for (const width of [1280, 390]) {
       const markdown =
         'Before sentinel.\n\n![Original alt](image.svg "Original title")\n\nAfter sentinel.\n';

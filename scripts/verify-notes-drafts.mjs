@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
+import { hideServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-drafts-'))
@@ -82,6 +83,7 @@ try {
       context = await engine.launchPersistentContext(profile, {
         viewport: { width: 1280, height: 900 },
       });
+      if (engine.name() === 'firefox') await hideServiceWorker(context);
       browser = context;
       return context;
     };

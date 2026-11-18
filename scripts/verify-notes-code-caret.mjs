@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, devices, firefox, webkit } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'code-caret-'))
@@ -70,7 +71,7 @@ try {
         markdown: `Before code.\n\n\`\`\`javascript title="keep.js"\n${initial}\n\`\`\`\n\nAfter code.\n`,
       })
     ).post;
-    browser = await engine.launch();
+    browser = withoutServiceWorker(await engine.launch());
     const context = await browser.newContext(options);
     const page = await context.newPage();
     const errors = [];

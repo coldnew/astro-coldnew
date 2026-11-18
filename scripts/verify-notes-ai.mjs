@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
 const browserName = process.env.TEST_BROWSER || 'chromium';
 
@@ -116,7 +117,9 @@ try {
     frontmatter: { title: '未選取的筆記', workspaceId: 'personal' },
     markdown: 'NEVER_SEND_UNSELECTED_NOTE',
   });
-  browser = await { chromium, firefox }[browserName].launch();
+  browser = withoutServiceWorker(
+    await { chromium, firefox }[browserName].launch()
+  );
   const page = await browser.newPage({
     viewport: { width: 1440, height: 1000 },
   });

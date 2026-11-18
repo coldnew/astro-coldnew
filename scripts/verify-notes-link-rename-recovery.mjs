@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
 /** Who is viewing a page: in memory only, never a write to notes. */
 const isPresence = (request) =>
@@ -117,7 +118,7 @@ try {
     const secondBefore = await readFile(path.join(pages, secondPath), 'utf8');
     await chmod(fault, 0o500);
     locked.add(fault);
-    browser = await engine.launch();
+    browser = withoutServiceWorker(await engine.launch());
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });

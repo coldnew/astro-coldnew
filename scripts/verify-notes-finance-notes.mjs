@@ -16,6 +16,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
 import sharp from 'sharp';
 import { validateFinanceSource as validate } from './finance-source.mjs';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-finance-notes-'))
@@ -131,7 +132,7 @@ try {
       })
     ).post;
 
-    browser = await engine.launch();
+    browser = withoutServiceWorker(await engine.launch());
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });

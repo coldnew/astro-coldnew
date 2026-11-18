@@ -15,6 +15,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { chromium, firefox } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
 /** Who is viewing a page: in memory only, never a write to notes. */
 const isPresence = (request) =>
@@ -129,7 +130,7 @@ try {
     const stagedCode = await git('show', ':code.ts');
     const beforeIndex = await readFile(path.join(root, '.git/index'));
     const beforeHead = await git('rev-parse', 'HEAD');
-    browser = await engine.launch();
+    browser = withoutServiceWorker(await engine.launch());
     const page = await browser.newPage({
       viewport: { width: 1280, height: 900 },
     });

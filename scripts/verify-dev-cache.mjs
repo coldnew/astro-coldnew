@@ -16,6 +16,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { firefox } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'astro-cache-regression-'))
@@ -101,7 +102,7 @@ try {
     if (i > 200 || dev.child.exitCode !== null) throw new Error(dev.logs());
     await delay(100);
   }
-  browser = await firefox.launch();
+  browser = withoutServiceWorker(await firefox.launch());
   const page = await browser.newPage();
   const errors = [],
     modules = [];

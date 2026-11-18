@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
 const root = await mkdtemp(path.join(os.tmpdir(), 'notes-highlight-'));
 const markdown = [
@@ -78,7 +79,7 @@ try {
     ['chromium', chromium],
     ['firefox', firefox],
   ]) {
-    const browser = await engine.launch();
+    const browser = withoutServiceWorker(await engine.launch());
     try {
       const context = await browser.newContext();
       await context.addInitScript(() => {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { chromium, devices, firefox, webkit } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 import {
   createNotesHarness,
   endOfParagraph,
@@ -111,7 +112,7 @@ try {
     try {
       for (let index = 0; index < fixture.engines.length; index++) {
         const engine = fixture.engines[index];
-        const browser = await harness.launch(engine);
+        const browser = withoutServiceWorker(await harness.launch(engine));
         browsers.push(browser);
         const context = await browser.newContext(
           fixture.ipad && index === 1

@@ -4,6 +4,7 @@ import { createServer as createHttpServer } from 'node:http';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 import { createNotesHarness } from './lib/notes-harness.mjs';
 
 /**
@@ -85,7 +86,7 @@ try {
         markdown: '第一段原文。\n\n第二段。\n',
       })
     ).post;
-    const browser = await harness.launch(engine);
+    const browser = withoutServiceWorker(await harness.launch(engine));
     const context = await browser.newContext({
       viewport: { width: 1280, height: 900 },
     });

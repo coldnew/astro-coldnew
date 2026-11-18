@@ -7,6 +7,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import zlib from 'node:zlib';
 import { chromium, firefox } from 'playwright';
+import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
 /**
  * Creates a valid ZIP archive buffer in memory.
@@ -169,7 +170,7 @@ try {
 
   for (const name of BROWSERS) {
     const engine = name === 'firefox' ? firefox : chromium;
-    browser = await engine.launch();
+    browser = withoutServiceWorker(await engine.launch());
     const context = await browser.newContext({
       viewport: { width: 1280, height: 900 },
     });
