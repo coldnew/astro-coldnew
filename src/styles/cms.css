@@ -1655,6 +1655,7 @@
 .notes-settings-advanced { border: 1px solid var(--cms-c-e4e3df); border-radius: 6px; padding: 10px 12px; background: var(--cms-sidebar); }
 .notes-settings-advanced summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--cms-text-soft); }
 .notes-settings-advanced-body { display: grid; gap: 14px; margin-top: 12px; }
+.notes-repo-cache { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--cms-text-soft); }
 .notes-settings-content footer { border-top: 1px solid var(--cms-c-eeeeee); padding-top: 18px; margin-top: 20px; }
 .notes-settings-content p.notes-ai-connection { margin: 0 0 12px; border-left: 3px solid var(--cms-c-d3d1cb); padding: 6px 10px; border-radius: 4px; background: var(--cms-sidebar); color: var(--cms-text-soft); }
 .notes-settings-content p.notes-ai-connection strong { color: var(--cms-text); font-weight: 600; }

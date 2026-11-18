@@ -66,6 +66,7 @@ import {
   rewritePublishedAssets,
 } from './publication-store.mjs';
 import { createReliableNoteSave } from './reliable-note-save.mjs';
+import { createRepoCache, createRepoTools } from './repo-access.mjs';
 import { toggleTaskLine } from './task-toggle.mjs';
 import { createTrashOperations } from './trash-operations.mjs';
 import { createTrashRecovery } from './trash-recovery.mjs';
@@ -343,7 +344,16 @@ export function createWorkspaceApi({
     (await checkpoint(page, { force: true })) ??
     (await history.list(page.id))[0]?.id ??
     null;
+  // Shallow clones for the AI's repo tools; runtime cache, never versioned.
+  const repoCache = createRepoCache({
+    dir: path.join(path.dirname(BLOG_DIR), 'repo-cache'),
+  });
+  const repoTools = createRepoTools({
+    settings: () => ai.settings(),
+    cache: repoCache,
+  });
   const agent = createChatAgent({
+    repoTools,
     complete: ai.complete,
     completeStream: ai.completeStream,
     notes: store,
@@ -886,6 +896,19 @@ export function createWorkspaceApi({
         res.setHeader('Cache-Control', 'no-store');
         const payload = JSON.parse(await getRequestBody(req));
         sendJson(res, 200, await withSource(() => ai.save(payload)));
+        return;
+      }
+      if (url.pathname === '/api/cms/ai/repo-cache' && req.method === 'GET') {
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(res, 200, await repoCache.info());
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/ai/repo-cache/clear' &&
+        req.method === 'POST'
+      ) {
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(res, 200, await repoCache.clear());
         return;
       }
       if (url.pathname === '/api/cms/ai/tags' && req.method === 'POST') {
