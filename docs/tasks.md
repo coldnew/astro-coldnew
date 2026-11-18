@@ -2415,3 +2415,15 @@ Tag 評估：四項使用者可見修復，正式基準後屬 patch；目前仍�
 - 驗證：Node 24 notes build、Astro check（419 files，0 errors／0 warnings，21 hints）、Biome 指定檔案與 diff check 通過；slash-complete 9 tests 通過。Chromium／Firefox 驗收 /tag、指令消除、新增／去重／移除／清空、重載及鎖定，保留正文／自訂 frontmatter；檢視兩種 header／picker 截圖。型別驗證另發現先前行內連結 preview 的 null narrowing，已修正該單行判斷後重驗通過。
 - tag 決策：minor 操作能力，與尚未發版 TAG01 合併；候選首版仍為 v0.1.0，REL03 前置工作待就緒，不建立 tag、push 或公開部署；Unreleased 已改為最終 /tag 行為。
 - 交接：以 Node 24 重建後僅停止已確認的 4321 notes listener；保留預設 workspace、HTTP transport、10.147.20.0/24 與 192.168.100.0/22 allowlist，替代程序以 --host 0.0.0.0 --port 4321 持續執行；loopback 與 ZeroTier 10.147.20.143 的 /app、/api/workspace/pages 均為 200。
+
+## TAG03 — AI 建議可用標籤（待實作，2026-11-18）
+
+- [ ] 在 /tag 選單提供「AI 建議標籤」，由使用者主動觸發；維持標題下方精簡 chip，不新增常駐表單。
+- [ ] 根據目前筆記標題、正文與現有標籤產生少量相關建議；優先重用目前工作區既有標籤，必要時提供新標籤，區分既有／新增並去除重複及已選項目。
+- [ ] 建議以可選 chip 顯示，使用者可逐一採用、略過或重新產生；只有明確採用後才加入筆記 tags，保留原標籤，沿用自動儲存。不自動變更正文、公開版本或部署設定。
+- [ ] 沿用現有 AI provider／模型設定與請求流程，清楚提供處理中、取消、未設定與錯誤狀態；切頁或內容變更後不把過期建議套用到其他頁面，鎖定／垃圾桶／衝突時禁止採用。
+- [ ] 驗收：以假模型驗證既有標籤優先、相關新標籤、去重、逐一採用／略過、取消／失敗與過期回應；瀏覽器驗證 /tag 入口、鍵盤／觸控操作、套用後自動儲存及重載保留，既有 tags／正文／未知 frontmatter 不被覆蓋。
+
+本次僅新增待辦，尚未實作 AI 建議。tag 決策：不發版（文件規劃），不更新 Unreleased、不建立 tag／push／部署；功能完成時再評估 minor，首個正式基準仍依 REL03 使用 v0.1.0。
+
+規劃交接：diff check 通過；文件變更沿用現有 notes bundle，已僅重啟經確認的 4321 listener，保留預設 workspace／HTTP 與 10.147.20.0/24、192.168.100.0/22 allowlist，持續以 --host 0.0.0.0 --port 4321 執行；loopback／ZeroTier 10.147.20.143 的 /app、/api/workspace/pages 均為 200。
