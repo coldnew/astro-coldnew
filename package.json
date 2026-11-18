@@ -1,7 +1,7 @@
 {
   "name": "blog",
   "type": "module",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "scripts": {
     "dev": "node scripts/export-blog.mjs && node scripts/astro-dev.mjs",
     "dev:search": "npm run build && node scripts/astro-dev.mjs",
