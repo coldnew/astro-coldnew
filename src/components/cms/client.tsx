@@ -14,6 +14,7 @@ import '../../styles/cms-phone.css';
 import '../../styles/cms-blockquote.css';
 import '../../styles/cms-link-card.css';
 import '../../styles/cms-note-tags.css';
+import '../../styles/cms-ai.css';
 import '../../styles/reading.css';
 import '../../styles/x-post.css';
 import { CmsApp } from './CmsApp';

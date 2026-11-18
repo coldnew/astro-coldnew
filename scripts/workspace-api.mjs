@@ -931,6 +931,36 @@ export function createWorkspaceApi({
         }
         return;
       }
+      // Inline AI: a read-only agent answer streamed as SSE for the editor's preview.
+      if (url.pathname === '/api/cms/ai/inline' && req.method === 'POST') {
+        const payload = JSON.parse((await getRequestBody(req)) || '{}');
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        res.on('close', cancel);
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-store',
+          Connection: 'keep-alive',
+        });
+        const emit = (event) => {
+          if (!res.writableEnded)
+            res.write(`data: ${JSON.stringify(event)}\n\n`);
+        };
+        try {
+          const result = await agent.inline(payload, controller.signal, emit);
+          emit({ type: 'done', ...result });
+        } catch (error) {
+          emit({
+            type: 'error',
+            error: error instanceof Error ? error.message : String(error),
+            code: error?.code,
+          });
+        } finally {
+          res.off('close', cancel);
+          if (!res.writableEnded) res.end();
+        }
+        return;
+      }
       if (
         ['/api/cms/ai', '/api/cms/ai/test', '/api/cms/ai/twitter'].includes(
           url.pathname

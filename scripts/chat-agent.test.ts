@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { createChatAgent, safeMdx } from './chat-agent.mjs';
+import { createChatAgent, safeMdx, unwrapFence } from './chat-agent.mjs';
 import { createChatStore } from './chat-store.mjs';
 
 const roots: string[] = [];
@@ -209,4 +209,88 @@ test('safeMdx escapes MDX syntax outside code and keeps Markdown', () => {
     '用 `{x}`：\n\n```js\nif (a < b) {}\n```'
   );
   expect(safeMdx('已跳脫 \\{x}')).toBe('已跳脫 \\{x\\}');
+});
+
+test('inline AI reads notes but can only answer with text', async () => {
+  const { agent, calls } = await setup([
+    () => ({
+      content: '我先讀一下。',
+      tool_calls: [
+        toolCall('c1', 'read_note', { id: 'p1' }),
+        toolCall('c2', 'propose_append', { id: 'p1', markdown: '偷偷補充' }),
+        toolCall('c3', 'edit_note', { id: 'p1', revision: 'x', edits: [] }),
+      ],
+    }),
+    () => ({ content: '```markdown\n阿村牛肉湯 **早上** 去 {排隊}\n```' }),
+  ]);
+  const events: { type: string }[] = [];
+  const result = await agent.inline(
+    {
+      instruction: '改善寫作',
+      kind: 'selection',
+      target: '阿村牛肉湯早上排隊',
+      document: '整篇筆記',
+      pageId: 'p1',
+      pageIds: ['p2', 'missing'],
+    },
+    undefined,
+    (event: { type: string }) => events.push(event)
+  );
+  expect(result.text).toBe('阿村牛肉湯 **早上** 去 {排隊}');
+  expect(result.mdx).toBe('阿村牛肉湯 **早上** 去 \\{排隊\\}');
+  expect(result.sources).toEqual(['p1']);
+  const names = (calls[0].tools as { function: { name: string } }[]).map(
+    (tool) => tool.function.name
+  );
+  expect(names).toContain('read_note');
+  expect(names).not.toContain('propose_append');
+  expect(names).not.toContain('edit_note');
+  expect(calls[0].system).toContain('page:p1');
+  expect(calls[0].system).toContain('page:p2');
+  expect(calls[0].messages[0].content).toContain('<target kind="selection">');
+  expect(calls[0].messages[0].content).toContain('<document>');
+  const toolResults = calls[1].messages
+    .filter((message) => message.role === 'tool')
+    .map((message) => JSON.parse(message.content));
+  expect(toolResults[1].error).toMatch(/只能閱讀/);
+  expect(toolResults[2].error).toMatch(/只能閱讀/);
+  expect(events.map((event) => event.type)).toContain('status');
+});
+
+test('inline AI follow-ups keep the target in the first turn', async () => {
+  const { agent, calls } = await setup([() => ({ content: '更短的版本' })]);
+  await agent.inline({
+    instruction: '再短一點',
+    kind: 'empty',
+    document: '前文',
+    history: [
+      { role: 'user', content: '接續撰寫' },
+      { role: 'assistant', content: '第一版' },
+    ],
+  });
+  expect(calls[0].messages.map((message) => message.role)).toEqual([
+    'user',
+    'assistant',
+    'user',
+  ]);
+  expect(calls[0].messages[0].content).toContain('接續撰寫');
+  expect(calls[0].messages[0].content).toContain('<target kind="empty">');
+  expect(calls[0].messages[2].content).toBe('再短一點');
+  await expect(agent.inline({ instruction: '  ' })).rejects.toMatchObject({
+    status: 400,
+  });
+  await expect(
+    agent.inline({
+      instruction: 'x',
+      history: [{ role: 'user', content: 'a' }],
+    })
+  ).rejects.toMatchObject({ status: 400 });
+});
+
+test('unwrapFence removes only a fence around the whole reply', () => {
+  expect(unwrapFence('```\n一\n二\n```')).toBe('一\n二');
+  expect(unwrapFence('前言\n```js\nx\n```')).toBe('前言\n```js\nx\n```');
+  expect(unwrapFence('```js\na\n```\n\n```js\nb\n```')).toBe(
+    '```js\na\n```\n\n```js\nb\n```'
+  );
 });

@@ -99,7 +99,7 @@ async function setup(replies: Reply[], extra: object = {}) {
     model: 'fake',
     ...extra,
   });
-  return { root, request, model };
+  return { root, request, model, port };
 }
 
 const call = (id: string, name: string, args: object) => ({
@@ -489,4 +489,75 @@ test('with auto-commit on, each answer commits the notes it changed as ai:', asy
   const [change] = sent.data.chat.messages[1].changes;
   await request('chat/revert', { id, changeId: change.id });
   expect(git('log', '-1', '--format=%s')).toBe('ai-revert: 提交測試\n');
+});
+
+/** Posts to an SSE route and returns every event it sent. */
+async function stream(port: number, route: string, data: unknown) {
+  const response = await fetch(
+    `http://127.0.0.1:${port}/api/workspace/${route}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }
+  );
+  expect(response.headers.get('content-type')).toContain('text/event-stream');
+  return (await response.text())
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => JSON.parse(line.slice(5)));
+}
+
+test('inline AI streams a read-only answer and never writes the note', async () => {
+  let target = '';
+  const { root, request, model, port } = await setup([
+    () => call('c1', 'read_note', { id: target }),
+    (body) => {
+      expect(lastTool(body).markdown).toContain('原本的句子');
+      return call('c2', 'write_note', {
+        id: target,
+        revision: lastTool(body).revision,
+        markdown: '被覆蓋',
+      });
+    },
+    (body) => {
+      expect(lastTool(body).error).toMatch(/只能閱讀/);
+      return { content: '更好的句子 {x}' };
+    },
+  ]);
+  const note = (
+    await request('page', {
+      frontmatter: { title: '行內', workspaceId: 'personal' },
+      markdown: '原本的句子\n',
+    })
+  ).data.post;
+  target = note.id;
+  const events = await stream(port, 'ai/inline', {
+    instruction: '改善寫作',
+    kind: 'block',
+    target: '原本的句子',
+    document: '原本的句子\n',
+    pageId: note.id,
+  });
+  const done = events.find((event) => event.type === 'done');
+  expect(done).toMatchObject({
+    text: '更好的句子 {x}',
+    mdx: '更好的句子 \\{x\\}',
+  });
+  expect(
+    model.bodies[0].tools?.map((tool) => tool.function.name)
+  ).not.toContain('write_note');
+  expect(await readFile(path.join(root, 'pages', note.path), 'utf8')).toContain(
+    '原本的句子'
+  );
+  const failed = await stream(port, 'ai/inline', { instruction: '' });
+  expect(failed.at(-1)).toMatchObject({ type: 'error' });
+});
+
+test('inline AI reports the configuration error code when AI is off', async () => {
+  const { request, port } = await setup([]);
+  const settings = (await request('settings')).data;
+  await request('settings', { ...settings, enabled: false });
+  const events = await stream(port, 'ai/inline', { instruction: '摘要' });
+  expect(events.at(-1)).toMatchObject({ type: 'error', code: 'disabled' });
 });

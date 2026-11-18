@@ -1731,7 +1731,7 @@ p.notes-ai-connection[data-tone=error] { border-left-color: var(--cms-c-d44c47);
 .notes-ai-original { margin-top: 14px; color: var(--cms-text-muted); font-size: 12px; }
 .notes-ai-original pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; padding: 10px; background: var(--cms-c-f5f3f8); color: var(--cms-c-57534e); }
 .notes-ai-result > button + button { margin-left: 8px; }
-.yoopta-ui-floating-toolbar-button[aria-label='AI 處理選取文字'] { color: var(--cms-c-7955a2); white-space: nowrap; }
+.yoopta-ui-floating-toolbar-button[aria-label='問 AI'] { color: var(--cms-c-7955a2); white-space: nowrap; }
 
 .notes-ai-panel[data-drawer='true'] { position: fixed; z-index: 70; right: 24px; top: 64px; margin: 0; width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 88px); overflow-y: auto; box-shadow: 0 12px 48px var(--cms-c-00000022); }
 @media (max-width: 640px) { .notes-ai-panel[data-drawer='true'] { top: auto; bottom: 12px; right: 12px; width: calc(100vw - 24px); max-height: 72dvh; } }

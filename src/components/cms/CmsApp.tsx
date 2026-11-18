@@ -111,9 +111,18 @@ import { HistoryPanel } from './HistoryPanel';
 import { ImageBlock } from './ImageBlock';
 import { ImageCarousel } from './ImageCarousel';
 import { ImageGallery } from './ImageGallery';
+import { InlineAi, type InlineAiResult } from './InlineAi';
 import { imageProps } from './image-model';
 import { ImeComposition, ImeHeld } from './ime-composition';
 import { planIncrementalMdx } from './incremental-mdx';
+import {
+  INLINE_AI_SPACE_EVENT,
+  type InlineAiTarget,
+  type InlineAiTrigger,
+  isEmptyParagraph,
+  isInlineAiShortcut,
+  readSpaceTrigger,
+} from './inline-ai';
 import { KeyboardViewport } from './KeyboardViewport';
 import {
   KnowledgeCallout,
@@ -328,6 +337,7 @@ import {
   ShieldCheck,
   Sigma,
   Smile,
+  Sparkles,
   SquarePen,
   Star,
   Strikethrough,
@@ -641,7 +651,18 @@ const SNIPPET_ITEMS: Record<string, Omit<SlashCommandItem, 'id'>> = {
   },
 };
 
+const MAC_PLATFORM =
+  typeof navigator !== 'undefined' &&
+  /Mac|iPhone|iPad/.test(navigator.platform);
+
 const YOOPTA_SLASH_ITEMS: SlashCommandItem[] = [
+  {
+    id: 'InlineAi',
+    title: 'AI',
+    description: '請 AI 撰寫、改寫、翻譯或摘要（⌘J）',
+    keywords: ['ai', 'ask', '問 AI', '助手', '寫作'],
+    icon: <Sparkles aria-hidden="true" size={18} />,
+  },
   {
     id: 'PageTags',
     title: '標籤',
@@ -1433,6 +1454,28 @@ export function CmsApp() {
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [aiTarget, setAiTarget] = useState<AiTarget | null>(null);
   const [aiSession, setAiSession] = useState(0);
+  // Inline AI below a block; its preview is never note content.
+  const [inlineAi, setInlineAi] = useState<InlineAiTarget | null>(null);
+  const openInlineAiRef = useRef<
+    (
+      trigger: InlineAiTrigger,
+      scope?: { blockId: string; selectedText?: string; range?: SlateRange }
+    ) => boolean
+  >(() => false);
+  // The empty line inline AI was dismissed on: the next Space there types.
+  const inlineSpaceDismissed = useRef<string | null>(null);
+  const [spaceTrigger, setSpaceTrigger] = useState(() =>
+    typeof localStorage === 'undefined' ? true : readSpaceTrigger(localStorage)
+  );
+  useEffect(() => {
+    const update = () => setSpaceTrigger(readSpaceTrigger(localStorage));
+    window.addEventListener(INLINE_AI_SPACE_EVENT, update);
+    window.addEventListener('storage', update);
+    return () => {
+      window.removeEventListener(INLINE_AI_SPACE_EVENT, update);
+      window.removeEventListener('storage', update);
+    };
+  }, []);
   const aiPageRef = useRef(selectedPath);
   useEffect(() => {
     if (aiPageRef.current === selectedPath) return;
@@ -1491,6 +1534,11 @@ export function CmsApp() {
       setAiOpen(false);
     }
   }, [mode, aiTarget]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new page or mode ends inline AI without changing the note.
+  useEffect(() => {
+    setInlineAi(null);
+    inlineSpaceDismissed.current = null;
+  }, [selectedPath, mode]);
   const [markdownView, setMarkdownView] = useState<MarkdownView>('split');
   const [status, setStatus] = useState('Loading posts...');
   const [error, setError] = useState('');
@@ -2559,6 +2607,30 @@ export function CmsApp() {
       event.preventDefault();
       event.stopPropagation();
       setCaptureOpen(true);
+      return;
+    }
+    // ⌘J (Ctrl+J): inline AI at the caret, selection or last block.
+    if (isInlineAiShortcut(event, MAC_PLATFORM)) {
+      if (!selectedPath && !activeRef.current) return;
+      const focused =
+        document.activeElement instanceof Element
+          ? document.activeElement
+          : null;
+      if (
+        document.querySelector('dialog[open]') ||
+        focused?.closest('.cms-chat, .cms-inline-ai, .cms-inline-ai-sheet')
+      ) {
+        if (focused?.closest('.cms-inline-ai, .cms-inline-ai-sheet')) {
+          event.preventDefault();
+          event.stopPropagation();
+          closeInlineAi('discard');
+        }
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (inlineAi) closeInlineAi('discard');
+      else openInlineAi('shortcut');
       return;
     }
     if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
@@ -5206,7 +5278,7 @@ export function CmsApp() {
         }
         return next;
       });
-      if (item.id === 'PageTags') {
+      if (item.id === 'PageTags' || item.id === 'InlineAi') {
         const blockId = slashBlockRef.current;
         const slate = blockId ? editor.blockEditorsMap[blockId] : undefined;
         if (slate) {
@@ -5225,6 +5297,12 @@ export function CmsApp() {
           }
         }
         closeYooptaSlash();
+        if (item.id === 'InlineAi') {
+          requestAnimationFrame(() =>
+            openInlineAiRef.current('slash', blockId ? { blockId } : undefined)
+          );
+          return;
+        }
         setTagPickerOpen(true);
         return;
       }
@@ -6924,6 +7002,31 @@ export function CmsApp() {
 
     const keyBlockId = target.closest<HTMLElement>('[data-yoopta-block-id]')
       ?.dataset.yooptaBlockId;
+    // Space at the start of an empty line opens inline AI, as in Notion.
+    if (
+      event.key === ' ' &&
+      keyBlockId &&
+      spaceTrigger &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.shiftKey &&
+      !pageLinkMenu &&
+      !yooptaSlash.open &&
+      !inlineAi
+    ) {
+      const block = editor.getEditorValue()[keyBlockId];
+      const slate = editor.blockEditorsMap[keyBlockId];
+      if (block && slate && isEmptyParagraph(block.type, slate.children)) {
+        if (inlineSpaceDismissed.current === keyBlockId)
+          inlineSpaceDismissed.current = null;
+        else if (openInlineAi('space', { blockId: keyBlockId })) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+      }
+    }
     if (
       keyBlockId &&
       (event.metaKey || event.ctrlKey) &&
@@ -7621,67 +7724,260 @@ export function CmsApp() {
     return () => document.removeEventListener('cms:x-post-layout', layout);
   });
 
+  /** The note's MDX from the live editor; React state may lag one change. */
+  const liveMarkdown = () => {
+    try {
+      if (mode === 'visual' && mdxSession.current)
+        return saveMdx(editor.getEditorValue(), mdxSession.current, (blocks) =>
+          yooptaMarkdown.serialize(editor, blocks)
+        );
+    } catch {
+      return '\0';
+    }
+    return currentRef.current.markdown;
+  };
+  /**
+   * Opens inline AI for a selection, a block or an empty line. Without a
+   * scope it uses the editor's selection or caret, else the last block.
+   */
+  const openInlineAi = (
+    trigger: InlineAiTrigger,
+    scope?: { blockId: string; selectedText?: string; range?: SlateRange }
+  ) => {
+    if (
+      mode !== 'visual' ||
+      !mdxSession.current ||
+      pageLocked ||
+      conflict ||
+      syntaxError
+    )
+      return false;
+    let blockId = scope?.blockId;
+    let text = scope?.selectedText ?? '';
+    let range = scope?.range;
+    const selection = window.getSelection();
+    const root = editor.refElement;
+    const inside = (node: Node | null | undefined) =>
+      Boolean(node && root?.contains(node));
+    const blockOf = (node: Node | null | undefined) =>
+      (node instanceof Element
+        ? node
+        : node?.parentElement
+      )?.closest<HTMLElement>('[data-yoopta-block-id]')?.dataset.yooptaBlockId;
+    if (!blockId && selection?.rangeCount && inside(selection.anchorNode)) {
+      const current = selection.getRangeAt(0);
+      blockId = blockOf(current.endContainer);
+      if (
+        blockId &&
+        !selection.isCollapsed &&
+        inside(current.startContainer) &&
+        inside(current.endContainer)
+      ) {
+        text = selection.toString();
+        range = captureBlockRange(editor, blockId, text);
+      }
+    }
+    const value = editor.getEditorValue();
+    if (!blockId && typeof editor.path.current === 'number')
+      blockId = Object.values(value).find(
+        (block) => block.meta.order === editor.path.current
+      )?.id;
+    if (!blockId)
+      blockId = Object.values(value).sort(
+        (a, b) => b.meta.order - a.meta.order
+      )[0]?.id;
+    const block = blockId ? value[blockId] : undefined;
+    if (!block) return false;
+    const slate = editor.blockEditorsMap[block.id];
+    const empty =
+      !text.trim() &&
+      isEmptyParagraph(block.type, slate?.children ?? block.value);
+    const kind = text.trim() ? 'selection' : empty ? 'empty' : 'block';
+    let blockText = '';
+    if (kind === 'block') {
+      try {
+        blockText = saveMdx(
+          { [block.id]: block },
+          mdxSession.current,
+          (blocks) => yooptaMarkdown.serialize(editor, blocks)
+        ).trim();
+      } catch {
+        blockText = slate ? SlateNode.string(slate) : '';
+      }
+    }
+    annotationController.close();
+    setSelectionColors(null);
+    setInlineAi({
+      kind,
+      blockId: block.id,
+      text: kind === 'selection' ? text : blockText,
+      range: kind === 'selection' ? range : undefined,
+      body: liveMarkdown(),
+      trigger,
+    });
+    return true;
+  };
+  openInlineAiRef.current = openInlineAi;
   const openScopedAi = (scope: {
     blockId: string;
     selectedText?: string;
-    range?: import('slate').Range;
-  }) => {
-    const element = editor.refElement?.querySelector<HTMLElement>(
-      `[data-yoopta-block-id="${CSS.escape(scope.blockId)}"]`
-    );
-    const blockRect = element?.getBoundingClientRect();
-    const selection = window.getSelection();
-    const selectionRect =
-      scope.selectedText && selection?.rangeCount
-        ? selection.getRangeAt(0).getBoundingClientRect()
-        : blockRect;
-    setAiTarget({
-      kind: scope.selectedText ? 'selection' : 'block',
-      blockId: scope.blockId,
-      text: scope.selectedText,
-      range: scope.range,
-      body: currentRef.current.markdown,
-      anchor:
-        selectionRect && blockRect
-          ? {
-              left: selectionRect.left,
-              bottom: selectionRect.bottom,
-              blockTop: blockRect.top,
-            }
-          : undefined,
-      postUrl: selectedPostUrl(
-        editor,
-        scope.blockId,
-        scope.range,
-        scope.selectedText || ''
-      ),
-    });
-    setAiSession((value) => value + 1);
-    annotationController.close();
-    setAiOpen(true);
-  };
+    range?: SlateRange;
+  }) => openInlineAi('menu', scope);
   const openSelectionAi = () => {
-    const selection = window.getSelection();
-    if (!selection?.rangeCount || selection.isCollapsed) return;
-    const range = selection.getRangeAt(0);
+    openInlineAi('toolbar');
+  };
+  const closeInlineAi = (reason: 'discard' | 'applied') => {
+    const target = inlineAi;
+    setInlineAi(null);
+    if (!target || reason !== 'discard') return;
+    if (target.trigger === 'space')
+      inlineSpaceDismissed.current = target.blockId;
+    // Focus returns at once, so the next key lands in the note.
+    if (editor.getEditorValue()[target.blockId])
+      editor.focusBlock(target.blockId, { waitExecution: false });
+  };
+  /**
+   * Re-reads the target when a request starts: the note may have changed
+   * since inline AI opened (e.g. the /ai text was just removed).
+   */
+  const refreshInlineAi = () => {
+    const target = inlineAi;
+    if (!target || !mdxSession.current) return null;
+    const body = liveMarkdown();
+    const block = editor.getEditorValue()[target.blockId];
+    const slate = editor.blockEditorsMap[target.blockId];
+    if (!block || !slate) return null;
+    let next: InlineAiTarget = { ...target, body };
+    if (target.kind === 'block') {
+      try {
+        next.text = saveMdx(
+          { [block.id]: block },
+          mdxSession.current,
+          (blocks) => yooptaMarkdown.serialize(editor, blocks)
+        ).trim();
+      } catch {
+        next.text = SlateNode.string(slate);
+      }
+    } else if (target.kind === 'selection' && target.range) {
+      try {
+        if (SlateEditor.string(slate, target.range) !== target.text)
+          next = { ...next, range: undefined };
+      } catch {
+        next = { ...next, range: undefined };
+      }
+    }
+    setInlineAi(next);
+    return next;
+  };
+  /** Puts parsed AI blocks at `at`, optionally replacing one block. */
+  const insertAiBlocks = (source: string, at: number, removeId?: string) => {
+    if (!mdxSession.current) return '';
+    const addition = loadMdx(source, mdxSession.current.format);
+    const blocks = Object.values(addition.value).sort(
+      (a, b) => a.meta.order - b.meta.order
+    );
+    if (!blocks.length) return '';
+    for (const [id, block] of addition.session.originals)
+      mdxSession.current.originals.set(id, {
+        ...block,
+        prefix: '\n\n',
+        order: -2,
+      });
+    let last = '';
+    syncingEditor.current = true;
+    try {
+      editor.batchOperations(() => {
+        if (removeId) editor.deleteBlock({ blockId: removeId });
+        blocks.forEach((block, index) => {
+          last = editor.insertBlock(block.type, {
+            at: at + index,
+            blockData: { id: block.id, value: block.value },
+          });
+        });
+      });
+      updateMarkdown(
+        saveMdx(editor.getEditorValue(), mdxSession.current, (all) =>
+          yooptaMarkdown.serialize(editor, all)
+        )
+      );
+    } finally {
+      syncingEditor.current = false;
+    }
+    return last;
+  };
+  /** 取代 or 插入 an inline AI result; returns an error, or '' when applied. */
+  const applyInlineAi = (
+    result: InlineAiResult,
+    place: 'replace' | 'insert'
+  ): string => {
+    const target = inlineAi;
+    if (!target || !mdxSession.current) return '這篇筆記目前無法編輯';
+    if (pageLocked) return '筆記已鎖定，無法套用';
     if (
-      !editor.refElement?.contains(range.startContainer) ||
-      !editor.refElement.contains(range.endContainer)
+      liveMarkdown() !== target.body ||
+      currentRef.current.markdown !== target.body ||
+      visualInvalid.current ||
+      conflict
     )
-      return;
-    const element =
-      range.endContainer instanceof Element
-        ? range.endContainer
-        : range.endContainer.parentElement;
-    const blockId = element?.closest<HTMLElement>('[data-yoopta-block-id]')
-      ?.dataset.yooptaBlockId;
-    if (!blockId) return;
-    const text = selection.toString();
-    openScopedAi({
-      blockId,
-      selectedText: text,
-      range: captureBlockRange(editor, blockId, text),
-    });
+      return '筆記已變更，請再試一次以取得最新結果';
+    const block = editor.getEditorValue()[target.blockId];
+    const slate = editor.blockEditorsMap[target.blockId];
+    if (!block || !slate) return '原本的區塊已不存在';
+    let parsed: YooptaContentValue = {};
+    try {
+      parsed = loadMdx(result.mdx, mdxSession.current.format).value;
+    } catch {
+      return 'AI 結果無法加入筆記，請複製文字後手動編輯';
+    }
+    const blocks = Object.values(parsed).sort(
+      (a, b) => a.meta.order - b.meta.order
+    );
+    if (!blocks.length) return 'AI 沒有產生可加入的內容';
+    const single =
+      blocks.length === 1 && blocks[0].type === 'Paragraph'
+        ? structuredClone(
+            (blocks[0].value[0] as { children: SlateDescendant[] }).children
+          )
+        : null;
+    if (place === 'replace') {
+      if (target.kind === 'selection') {
+        const range = target.range;
+        if (!range || !AI_EDITABLE_TYPES.has(block.type))
+          return '這段選取無法直接取代，請改用插入下方';
+        if (SlateEditor.string(slate, range) !== target.text)
+          return '選取範圍已變更，請重新選取';
+        SlateEditor.withoutNormalizing(slate, () => {
+          if (single) SlateTransforms.insertNodes(slate, single, { at: range });
+          else replaceSelectedText(slate, range, result.text);
+        });
+        return '';
+      }
+      if (target.kind === 'block') {
+        if (single && AI_EDITABLE_TYPES.has(block.type)) {
+          SlateEditor.withoutNormalizing(slate, () => {
+            SlateTransforms.insertNodes(slate, single, {
+              at: SlateEditor.range(slate, []),
+            });
+          });
+          return '';
+        }
+        const last = insertAiBlocks(result.mdx, block.meta.order, block.id);
+        if (last)
+          requestAnimationFrame(() =>
+            editor.focusBlock(last, { waitExecution: false })
+          );
+        return last ? '' : 'AI 結果無法加入筆記';
+      }
+    }
+    const last =
+      target.kind === 'empty'
+        ? insertAiBlocks(result.mdx, block.meta.order, block.id)
+        : insertAiBlocks(result.mdx, block.meta.order + 1);
+    if (!last) return 'AI 結果無法加入筆記';
+    requestAnimationFrame(() =>
+      editor.focusBlock(last, { waitExecution: false })
+    );
+    return '';
   };
   const applyAiDraft = (
     text: string,
@@ -9295,6 +9591,36 @@ export function CmsApp() {
             />
           </aside>
         )}
+        {inlineAi && mode === 'visual' && activeRef.current && (
+          <InlineAi
+            key={`${selectedPath}:${inlineAi.blockId}:${inlineAi.trigger}`}
+            target={inlineAi}
+            pageId={selectedPost?.id}
+            onRunStart={refreshInlineAi}
+            pages={allPosts}
+            canReplace={(() => {
+              const block = editor.getEditorValue()[inlineAi.blockId];
+              if (!block || !AI_EDITABLE_TYPES.has(block.type)) return false;
+              if (inlineAi.kind === 'selection') return Boolean(inlineAi.range);
+              return inlineAi.kind === 'block';
+            })()}
+            stale={markdown !== inlineAi.body}
+            disabled={Boolean(
+              pageLocked ||
+                conflict ||
+                syntaxError ||
+                mergeDraft !== undefined ||
+                recoveryMode !== undefined
+            )}
+            onApply={applyInlineAi}
+            onClose={closeInlineAi}
+            onOpenSettings={() => {
+              setInlineAi(null);
+              setServerSettingsOpen(true);
+            }}
+            onOpenPage={openPageById}
+          />
+        )}
         {aiOpen && aiTarget && activeRef.current && (
           <AiAssistant
             onOpenDrawer={(text) => {
@@ -10744,7 +11070,11 @@ export function CmsApp() {
                                       </div>
                                     </SortableBlock>
                                   )}
-                                  placeholder="輸入文字，或按 / 新增區塊…"
+                                  placeholder={
+                                    spaceTrigger && !pageLocked
+                                      ? '按空白鍵使用 AI，或按 / 新增區塊…'
+                                      : '輸入文字，或按 / 新增區塊…'
+                                  }
                                   onChange={onEditorChange}
                                   // Room to click below the last block without pushing backlinks off-screen.
                                   style={{
@@ -10922,9 +11252,9 @@ export function CmsApp() {
                                           <FloatingToolbar.Separator />
                                           <FloatingToolbar.Button
                                             onClick={openSelectionAi}
-                                            aria-label="AI 處理選取文字"
+                                            aria-label="問 AI"
                                           >
-                                            ✦ AI 助手
+                                            ✦ 問 AI
                                           </FloatingToolbar.Button>
                                         </ViewportToolbar>
                                       );

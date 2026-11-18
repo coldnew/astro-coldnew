@@ -970,8 +970,7 @@ export function EditorContextMenu({
                   type="button"
                   onClick={() => run(() => onAi(menu))}
                 >
-                  <Sparkles size={16} />
-                  AI 助手
+                  <Sparkles size={16} />問 AI
                   <span>{menu.selectedText ? '選取文字' : '目前區塊'}</span>
                 </button>
                 <div className="cms-context-separator" aria-hidden="true" />
