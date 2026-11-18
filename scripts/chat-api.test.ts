@@ -222,26 +222,119 @@ const lastTool = (body: Body) =>
     body.messages.filter((m) => m.role === 'tool').at(-1)?.content ?? ''
   );
 
-test('without permission the AI cannot edit and is not offered edit tools', async () => {
+test('without permission edits become reviewed proposals: apply, then undo', async () => {
+  let target = '';
   const { root, request, model } = await setup([
-    call('c1', 'edit_note', { id: 'x', revision: 'y', edits: [] }),
-    { content: '不能改。' },
+    () => call('c1', 'read_note', { id: target }),
+    (body) =>
+      call('c2', 'edit_note', {
+        id: target,
+        revision: lastTool(body).revision,
+        edits: [{ old_text: '第一句', new_text: '改過的第一句' }],
+      }),
+    (body) => {
+      expect(lastTool(body)).toMatchObject({ proposed: true });
+      // A second edit in the same answer builds on the first one.
+      return call('c3', 'edit_note', {
+        id: target,
+        revision: lastTool(body).revision,
+        edits: [{ old_text: '改過的第一句', new_text: '再改的第一句' }],
+      });
+    },
+    (body) =>
+      call('c4', 'update_properties', {
+        id: target,
+        revision: lastTool(body).revision,
+        tags: ['審閱'],
+      }),
+    () => ({ content: '我提出了修改。' }),
   ]);
-  const note = await request('page', {
-    frontmatter: { title: '原文', workspaceId: 'personal' },
-    markdown: '保持不變\n',
-  });
+  const note = (
+    await request('page', {
+      frontmatter: { title: '審閱', workspaceId: 'personal' },
+      markdown: '第一句。\n\n第二句。\n',
+    })
+  ).data.post;
+  target = note.id;
+  const file = path.join(root, 'pages', note.path);
   const { id } = (await request('chats', {})).data.chat;
-  await request('chat/send', { id, text: '改一下' });
-  const names = model.bodies[0].tools?.map((tool) => tool.function.name);
-  expect(names).toContain('propose_append');
-  expect(names).not.toContain('edit_note');
-  expect(lastTool(model.bodies[1]).error).toMatch(/只允許提出建議/);
-  const raw = await readFile(
-    path.join(root, 'pages', note.data.post.path),
-    'utf8'
+  const sent = await request('chat/send', { id, text: '改一下', pageIds: [] });
+  expect(model.bodies[0].tools?.map((tool) => tool.function.name)).toEqual(
+    expect.arrayContaining(['edit_note', 'create_note'])
   );
-  expect(raw).toContain('保持不變');
+  // Nothing is written before the user applies.
+  expect(await readFile(file, 'utf8')).toContain('第一句。');
+  // Body and property changes to one note are one proposal.
+  const proposals = sent.data.chat.messages[1].proposals;
+  expect(proposals).toHaveLength(1);
+  const [edit] = proposals;
+  expect(edit).toMatchObject({
+    kind: 'edit',
+    pageId: note.id,
+    status: 'pending',
+    added: 1,
+    removed: 1,
+    fields: ['tags'],
+  });
+  expect(edit.diff).toContain('+ 再改的第一句。');
+
+  const applied = await request('chat/apply', { id, proposalId: edit.id });
+  expect(applied.status).toBe(200);
+  expect(await readFile(file, 'utf8')).toContain('再改的第一句。');
+  const record = applied.data.chat.messages[1].proposals[0];
+  expect(record.status).toBe('applied');
+  expect(record.before).toMatch(/\.mdx$/);
+  expect(
+    (await request(`page?id=${note.id}`)).data.post.frontmatter.tags
+  ).toEqual(['審閱']);
+  expect(
+    (await request('chat/apply', { id, proposalId: edit.id })).status
+  ).toBe(409);
+
+  const undone = await request('chat/revert', { id, changeId: edit.id });
+  expect(undone.status).toBe(200);
+  expect(undone.data.chat.messages[1].proposals[0].status).toBe('reverted');
+  expect(await readFile(file, 'utf8')).toContain('第一句。');
+  expect(
+    (await request(`page?id=${note.id}`)).data.post.frontmatter.tags
+  ).toBeUndefined();
+  expect((await request('chat/revert', { id, changeId: edit.id })).status).toBe(
+    409
+  );
+});
+
+test('a dismissed or locked proposal never writes', async () => {
+  let target = '';
+  const { root, request } = await setup([
+    () => call('c1', 'read_note', { id: target }),
+    (body) =>
+      call('c2', 'write_note', {
+        id: target,
+        revision: lastTool(body).revision,
+        markdown: '整篇換掉',
+      }),
+    () => ({ content: '好' }),
+  ]);
+  const note = (
+    await request('page', {
+      frontmatter: { title: '保留', workspaceId: 'personal' },
+      markdown: '原文\n',
+    })
+  ).data.post;
+  target = note.id;
+  const { id } = (await request('chats', {})).data.chat;
+  const sent = await request('chat/send', { id, text: '重寫' });
+  const [proposal] = sent.data.chat.messages[1].proposals;
+  expect(
+    (await request('chat/dismiss', { id, proposalId: proposal.id })).data.chat
+      .messages[1].proposals[0].status
+  ).toBe('dismissed');
+  expect(
+    (await request('chat/apply', { id, proposalId: proposal.id })).status
+  ).toBe(409);
+  expect(await readFile(path.join(root, 'pages', note.path), 'utf8')).toContain(
+    '原文'
+  );
 });
 
 test('with permission the AI edits a note directly and the change can be undone', async () => {

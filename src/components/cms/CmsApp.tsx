@@ -1487,6 +1487,13 @@ export function CmsApp() {
   }, [selectedPath]);
   const [mode, setMode] = useState<Mode>('markdown');
   const [selectedText, setSelectedText] = useState('');
+  const [aiSelection, setAiSelection] = useState('');
+  // The page the AI panel was expanded from, for ⤡ and its context chip.
+  const [aiReturn, setAiReturn] = useState<{
+    path: string;
+    id: string;
+    title: string;
+  } | null>(null);
   useEffect(() => {
     const updateSelection = () => {
       const selection = window.getSelection();
@@ -1504,6 +1511,10 @@ export function CmsApp() {
           ? selection.toString()
           : '';
       setSelectedText((current) => (current === text ? current : text));
+      // The AI panel keeps the last editor selection while its own input
+      // has focus; a click back in the note replaces or clears it.
+      if (insideEditor)
+        setAiSelection((current) => (current === text ? current : text));
     };
 
     document.addEventListener('selectionchange', updateSelection);
@@ -1536,6 +1547,7 @@ export function CmsApp() {
   }, [mode, aiTarget]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new page or mode ends inline AI without changing the note.
   useEffect(() => {
+    setAiSelection('');
     setInlineAi(null);
     inlineSpaceDismissed.current = null;
   }, [selectedPath, mode]);
@@ -8843,8 +8855,8 @@ export function CmsApp() {
             <CompactNoteActions>
               <button
                 type="button"
-                aria-label="AI 助手"
-                title="AI 助手"
+                aria-label="✦ AI"
+                title="✦ AI 對話面板"
                 aria-expanded={aiOpen}
                 disabled={Boolean(syntaxError) || conflict}
                 onClick={() => {
@@ -8854,7 +8866,7 @@ export function CmsApp() {
                   setAiOpen(!aiOpen);
                 }}
               >
-                ✦<span className="cms-secondary-action-label">AI 助手</span>
+                ✦<span className="cms-secondary-action-label">AI</span>
               </button>
               {previewUrl && (
                 <a
@@ -9285,6 +9297,30 @@ export function CmsApp() {
             workspaceId={workspaceId}
             workspaceName={currentWorkspace?.name ?? workspaceId}
             pages={allPosts}
+            activePage={
+              aiReturn &&
+              allPosts.some(
+                (post) => post.id === aiReturn.id && !post.deletedAt
+              )
+                ? { id: aiReturn.id, title: aiReturn.title }
+                : null
+            }
+            onNewChat={() => void newChat()}
+            onCollapse={
+              aiReturn &&
+              allPosts.some(
+                (post) => post.id === aiReturn.id && !post.deletedAt
+              )
+                ? () => {
+                    const id = chatId;
+                    void selectPost(aiReturn.path).then((opened) => {
+                      if (opened === false) return;
+                      setAiDrawerChatId(id);
+                      setAiOpen(true);
+                    });
+                  }
+                : undefined
+            }
             onOpenPage={openPageById}
             onChanged={() => void loadChats()}
             onPagesChanged={() => void loadPosts()}
@@ -9571,11 +9607,21 @@ export function CmsApp() {
                     }
                   : null
               }
-              selection={selectedText || undefined}
-              onClearSelection={() => setSelectedText('')}
+              selection={aiSelection || undefined}
+              onClearSelection={() => setAiSelection('')}
               drawer
               onClose={() => setAiOpen(false)}
               onNewChat={() => setAiDrawerChatId(NEW_CHAT)}
+              onExpand={() => {
+                if (selectedPost?.id)
+                  setAiReturn({
+                    path: selectedPath,
+                    id: selectedPost.id,
+                    title: form.title || selectedPost.title || '目前筆記',
+                  });
+                setAiOpen(false);
+                openChat(aiDrawerChatId);
+              }}
               onOpenPage={openPageById}
               onChanged={() => void loadChats()}
               onPagesChanged={() => void loadPosts()}

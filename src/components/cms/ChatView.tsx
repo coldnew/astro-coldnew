@@ -1,15 +1,20 @@
 import {
   ArrowUp,
+  AtSign,
   Check,
   FilePen,
   FilePlus,
   FileText,
+  Globe,
+  Maximize2,
+  Minimize2,
   PanelRightClose,
   Plus,
   RotateCcw,
   Settings,
   Sparkles,
   Square,
+  Tags,
   Trash2,
   Undo2,
   X,
@@ -17,16 +22,28 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type AiPublicSettings, describeAiStatus } from './ai-status';
 import { ChatMarkdown } from './ChatMarkdown';
+import { type MentionPage, matchMentionPages, mentionAt } from './page-mention';
 import { aiRequest } from './ServerSettings';
+import { postSse } from './sse-client';
 
+/**
+ * A change the AI proposed. `edit`/`properties`/`create` from the note tools
+ * (review first) and `append`/`create` from models without them. Applied
+ * proposals keep the version before them, so they can be undone.
+ */
 export type ChatProposal = {
   id: string;
-  kind: 'create' | 'append';
+  kind: 'create' | 'append' | 'edit' | 'properties';
   title: string;
   pageId?: string;
   path?: string;
-  markdown: string;
-  status: 'pending' | 'applied' | 'dismissed';
+  markdown?: string;
+  diff?: string;
+  added?: number;
+  removed?: number;
+  fields?: string[];
+  frontmatter?: Record<string, unknown>;
+  status: 'pending' | 'applied' | 'dismissed' | 'reverted';
 };
 /** A note the AI changed directly; `reverted` after the user undid it. */
 export type ChatChange = {
@@ -61,7 +78,7 @@ export type ChatRecord = {
   updatedAt: string;
   messages: ChatMessage[];
 };
-type Page = { id: string; title: string; icon?: string; deletedAt?: string };
+type Page = MentionPage;
 
 /** A chat not written yet: the file is created with the first message. */
 export const NEW_CHAT = 'new';
@@ -78,7 +95,37 @@ const PAGE_SUGGESTIONS = [
   '列出這篇筆記中的待辦與後續行動',
 ];
 
-/** Notion-style chat with an agent that reads notes (with images) and proposes or applies edits. */
+function DiffLines({ diff }: { diff: string }) {
+  return (
+    <pre>
+      {diff.split('\n').map((line, index) => (
+        <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: diff lines are static
+          key={index}
+          className={
+            line.startsWith('+ ')
+              ? 'is-added'
+              : line.startsWith('- ')
+                ? 'is-removed'
+                : ''
+          }
+        >
+          {line}
+          {'\n'}
+        </span>
+      ))}
+    </pre>
+  );
+}
+
+const fieldValue = (value: unknown) =>
+  Array.isArray(value) ? value.join('、') : String(value ?? '');
+
+/**
+ * ✦ AI: one panel, docked beside a note or expanded to the full page. It
+ * reads notes (with images), keeps the current page and selection as
+ * context, and shows every change as a diff to apply, skip or undo.
+ */
 export function ChatView({
   chatId,
   version = 0,
@@ -91,6 +138,8 @@ export function ChatView({
   drawer = false,
   onClose,
   onNewChat,
+  onExpand,
+  onCollapse,
   onOpenPage,
   onChanged,
   onPagesChanged,
@@ -111,13 +160,18 @@ export function ChatView({
   activePage?: { id: string; title: string } | null;
   selection?: string;
   onClearSelection?: () => void;
+  /** Docked beside a note; otherwise the expanded full-page panel. */
   drawer?: boolean;
   onClose?: () => void;
   onNewChat?: () => void;
+  /** Docked: open this chat as the full page (⤢). */
+  onExpand?: () => void;
+  /** Full page: dock it beside the note again (⤡). */
+  onCollapse?: () => void;
   onOpenPage: (id: string) => void;
   /** The chat's title or messages changed; refresh lists. */
   onChanged: () => void;
-  /** A proposal wrote a note. */
+  /** A change wrote or restored a note. */
   onPagesChanged: () => void;
   onOpenSettings: () => void;
 }) {
@@ -129,9 +183,14 @@ export function ChatView({
   const [title, setTitle] = useState('');
   const [scope, setScope] = useState<'all' | 'workspace'>('all');
   const [includeActivePage, setIncludeActivePage] = useState(true);
-  const [editMode, setEditMode] = useState<'suggest' | 'edit'>('edit');
+  const [refs, setRefs] = useState<Page[]>([]);
+  const [mention, setMention] = useState<{
+    start: number;
+    query: string;
+  } | null>(null);
+  const [mentionIndex, setMentionIndex] = useState(0);
   const [error, setError] = useState('');
-  const [busyProposal, setBusyProposal] = useState('');
+  const [busyItem, setBusyItem] = useState('');
   const [aiReady, setAiReady] = useState<ReturnType<typeof describeAiStatus>>();
   const [allowEdits, setAllowEdits] = useState(false);
   const abort = useRef<AbortController | null>(null);
@@ -168,7 +227,7 @@ export function ChatView({
     setError('');
     setPending('');
     load().catch((reason) => {
-      if (drawer && reason?.status === 404 && onNewChat) {
+      if (reason?.status === 404 && onNewChat) {
         onNewChat();
         return;
       }
@@ -207,6 +266,7 @@ export function ChatView({
     setStreamStatus('連線中…');
     setStreamText('');
     setPending(retry ? '…' : value);
+    setMention(null);
     if (!retry) setText('');
     let id = chat.id;
     // Reported once the send settles, so the URL change does not abort it.
@@ -222,76 +282,41 @@ export function ChatView({
         chatRef.current = created.chat;
         createdId = id;
       }
-      const response = await fetch('/api/workspace/chat/stream', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      let settled: ChatRecord | undefined;
+      await postSse(
+        '/api/workspace/chat/stream',
+        {
           id,
           text: value,
           retry,
           scope: scope === 'workspace' ? workspaceId : '',
-          mode: allowEdits && editMode === 'edit' ? 'edit' : 'suggest',
           activePageId:
             includeActivePage && activePage?.id ? activePage.id : '',
           selection: selection ?? '',
-        }),
-        signal: controller.signal,
-        cache: 'no-store',
-      });
-      if (!response.ok || !response.body) {
-        const errData = await response.json().catch(() => ({}));
-        throw new Error(errData.error || '請求失敗');
-      }
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      let settled: ChatRecord | undefined;
-      while (true) {
-        const { done, value: chunk } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(chunk, { stream: true });
-        let newline = buffer.indexOf('\n');
-        while (newline >= 0) {
-          const line = buffer.slice(0, newline).trim();
-          buffer = buffer.slice(newline + 1);
-          newline = buffer.indexOf('\n');
-          if (!line.startsWith('data:')) continue;
-          let event: {
-            type?: string;
-            label?: string;
-            text?: string;
-            chat?: ChatRecord;
-            error?: string;
-          };
-          try {
-            event = JSON.parse(line.slice(5).trim());
-          } catch {
-            continue;
-          }
+          pageIds: refs.map((page) => page.id),
+        },
+        controller.signal,
+        (event) => {
           if (event.type === 'status' && typeof event.label === 'string') {
             setStreamStatus(event.label);
           } else if (event.type === 'delta' && typeof event.text === 'string') {
             setStreamStatus('');
             setStreamText((prev) => prev + event.text);
           } else if (event.type === 'done' && event.chat) {
-            settled = event.chat;
-          } else if (event.type === 'error') {
-            throw new Error(event.error || 'AI 請求失敗');
+            settled = event.chat as ChatRecord;
           }
         }
-      }
-      if (settled) {
-        setChat(settled);
-        setTitle(settled.title);
+      );
+      const done = settled as ChatRecord | undefined;
+      if (done) {
+        setChat(done);
+        setTitle(done.title);
       } else {
         await load().catch(() => {});
       }
       onChanged();
-      if (
-        settled?.messages.at(-1)?.changes?.some((c) => c.status === 'applied')
-      ) {
+      if (done?.messages.at(-1)?.changes?.some((c) => c.status === 'applied'))
         onPagesChanged();
-      }
     } catch (reason) {
       if (controller.signal.aborted) {
         // The question was saved before the model was called.
@@ -326,39 +351,48 @@ export function ChatView({
     }
   };
 
+  /** 套用 or 略過 one proposal; returns whether it succeeded. */
   const settle = async (proposal: ChatProposal, apply: boolean) => {
-    if (!chat) return;
-    setBusyProposal(proposal.id);
+    if (!chatRef.current) return false;
+    setBusyItem(proposal.id);
     setError('');
     try {
       const data = await aiRequest<{ chat: ChatRecord }>(
         apply ? 'chat/apply' : 'chat/dismiss',
-        { id: chat.id, proposalId: proposal.id, workspaceId }
+        { id: chatRef.current.id, proposalId: proposal.id, workspaceId }
       );
       setChat(data.chat);
+      chatRef.current = data.chat;
       if (apply) onPagesChanged();
+      return true;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
+      return false;
     } finally {
-      setBusyProposal('');
+      setBusyItem('');
     }
   };
+  const applyAll = async (proposals: ChatProposal[]) => {
+    for (const proposal of proposals)
+      if (!(await settle(proposal, true))) break;
+  };
 
-  const revert = async (change: ChatChange) => {
+  /** 復原 an applied proposal or a direct change. */
+  const undo = async (id: string) => {
     if (!chat) return;
-    setBusyProposal(change.id);
+    setBusyItem(id);
     setError('');
     try {
       const data = await aiRequest<{ chat: ChatRecord }>('chat/revert', {
         id: chat.id,
-        changeId: change.id,
+        changeId: id,
       });
       setChat(data.chat);
       onPagesChanged();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
-      setBusyProposal('');
+      setBusyItem('');
     }
   };
 
@@ -367,23 +401,54 @@ export function ChatView({
     return page ? `${page.icon ? `${page.icon} ` : ''}${page.title}` : '';
   };
   const lastFailed = chat?.messages.at(-1)?.error;
-
   const suggestions =
     activePage && includeActivePage ? PAGE_SUGGESTIONS : SUGGESTIONS;
+  const mentionItems = mention
+    ? matchMentionPages(
+        pages,
+        mention.query,
+        [
+          ...(activePage && includeActivePage ? [activePage.id] : []),
+          ...refs.map((page) => page.id),
+        ],
+        6
+      )
+    : [];
+  const addRef = (page: Page) => {
+    // The chip stands for the page: the typed @query goes away.
+    if (mention)
+      setText(
+        text.slice(0, mention.start) +
+          text.slice(mention.start + 1 + mention.query.length)
+      );
+    setRefs((current) =>
+      current.some((item) => item.id === page.id) ? current : [...current, page]
+    );
+    setMention(null);
+    input.current?.focus();
+  };
+
+  const proposalTitle = (proposal: ChatProposal) => {
+    const name =
+      pageTitle(proposal.pageId ?? '') || proposal.title || '未命名頁面';
+    if (proposal.kind === 'create') return `新增頁面「${proposal.title}」`;
+    if (proposal.kind === 'append') return `補充到「${name}」`;
+    if (proposal.kind === 'properties')
+      return `修改「${name}」的${(proposal.fields ?? []).map((field) => FIELD_NAMES[field] ?? field).join('、')}`;
+    return `修改「${name}」`;
+  };
 
   return (
     <section
-      className={`cms-chat${drawer ? ' is-drawer' : ''}`}
+      className={`cms-chat${drawer ? ' is-drawer' : ' is-expanded'}`}
       aria-label="AI 對話"
     >
       <header className="cms-chat-header">
-        {drawer && (
-          <Sparkles
-            size={16}
-            className="cms-chat-brand-icon"
-            aria-hidden="true"
-          />
-        )}
+        <Sparkles
+          size={16}
+          className="cms-chat-brand-icon"
+          aria-hidden="true"
+        />
         <input
           aria-label="對話名稱"
           placeholder="新對話"
@@ -398,16 +463,6 @@ export function ChatView({
             }
           }}
         />
-        <select
-          aria-label="搜尋範圍"
-          value={scope}
-          onChange={(event) =>
-            setScope(event.target.value as 'all' | 'workspace')
-          }
-        >
-          <option value="all">全部工作區</option>
-          <option value="workspace">只搜尋「{workspaceName}」</option>
-        </select>
         {onNewChat && (
           <button
             type="button"
@@ -417,6 +472,28 @@ export function ChatView({
             onClick={onNewChat}
           >
             <Plus size={16} aria-hidden="true" />
+          </button>
+        )}
+        {onExpand && (
+          <button
+            type="button"
+            className="cms-chat-icon-btn"
+            aria-label="展開為全頁"
+            title="展開為全頁"
+            onClick={onExpand}
+          >
+            <Maximize2 size={15} aria-hidden="true" />
+          </button>
+        )}
+        {onCollapse && (
+          <button
+            type="button"
+            className="cms-chat-icon-btn"
+            aria-label="收合為側欄"
+            title="收合為側欄"
+            onClick={onCollapse}
+          >
+            <Minimize2 size={15} aria-hidden="true" />
           </button>
         )}
         <button
@@ -439,7 +516,7 @@ export function ChatView({
             <Trash2 size={15} aria-hidden="true" />
           </button>
         )}
-        {drawer && onClose && (
+        {onClose && (
           <button
             type="button"
             className="cms-chat-icon-btn"
@@ -468,8 +545,9 @@ export function ChatView({
                 : '今天想從筆記裡找什麼？'}
             </h1>
             <p>
-              AI
-              會閱讀完整筆記（包含文章圖片）後回答，並附上來源；你可以選擇只提出建議，或直接套用編輯並隨時一鍵還原。
+              {allowEdits
+                ? 'AI 會閱讀完整筆記（包含圖片）後回答並附上來源。已允許 AI 直接修改筆記，每項修改都能復原。'
+                : 'AI 會閱讀完整筆記（包含圖片）後回答並附上來源。要修改筆記時會先列出差異，你按「套用」才寫入，也能隨時復原。'}
             </p>
             <div className="cms-chat-suggestions">
               {suggestions.map((item) => (
@@ -484,163 +562,214 @@ export function ChatView({
             </div>
           </div>
         )}
-        {chat?.messages.map((message, index) => (
-          <article
-            // biome-ignore lint/suspicious/noArrayIndexKey: messages are append-only
-            key={index}
-            className={`cms-chat-message ${message.role}`}
-          >
-            {message.role === 'user' ? (
-              <p className="cms-chat-question">{message.content}</p>
-            ) : message.error ? (
-              <p className="cms-chat-error" role="alert">
-                {message.error}
-              </p>
-            ) : (
-              <ChatMarkdown text={message.content} onOpenPage={onOpenPage} />
-            )}
-            {message.sources?.length ? (
-              <div className="cms-chat-sources" role="group" aria-label="來源">
-                {message.sources.map((id) =>
-                  pageTitle(id) ? (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => onOpenPage(id)}
-                    >
-                      <FileText size={12} aria-hidden="true" /> {pageTitle(id)}
-                    </button>
-                  ) : null
-                )}
-              </div>
-            ) : null}
-            {message.changes?.map((change) => (
-              <div
-                key={change.id}
-                className={`cms-chat-proposal cms-chat-change ${change.status}`}
-                role="group"
-                aria-label={`AI 修改：${change.title}`}
-              >
-                <div className="cms-chat-proposal-head">
-                  {change.kind === 'create' ? (
-                    <FilePlus size={14} aria-hidden="true" />
-                  ) : (
-                    <FilePen size={14} aria-hidden="true" />
-                  )}
-                  <strong>
-                    {change.kind === 'create'
-                      ? `新增頁面「${change.title}」`
-                      : change.kind === 'properties'
-                        ? `修改「${pageTitle(change.pageId) || change.title}」的${(change.fields ?? []).map((field) => FIELD_NAMES[field] ?? field).join('、')}`
-                        : `修改「${pageTitle(change.pageId) || change.title}」`}
-                  </strong>
-                  {change.kind === 'edit' && (
-                    <span className="cms-chat-change-size">
-                      <ins>+{change.added ?? 0}</ins>{' '}
-                      <del>−{change.removed ?? 0}</del> 行
-                    </span>
-                  )}
-                </div>
-                {change.diff && (
-                  <details className="cms-chat-diff">
-                    <summary>檢視變更內容</summary>
-                    <pre>
-                      {change.diff.split('\n').map((line, lineIdx) => (
-                        <span
-                          // biome-ignore lint/suspicious/noArrayIndexKey: diff lines are static
-                          key={lineIdx}
-                          className={
-                            line.startsWith('+ ')
-                              ? 'is-added'
-                              : line.startsWith('- ')
-                                ? 'is-removed'
-                                : ''
-                          }
-                        >
-                          {line}
-                          {'\n'}
-                        </span>
-                      ))}
-                    </pre>
-                  </details>
-                )}
-                <p className="cms-chat-proposal-done">
-                  {change.status === 'reverted' ? '已還原' : '已修改'}
-                  {pageTitle(change.pageId) && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenPage(change.pageId)}
-                    >
-                      開啟
-                    </button>
-                  )}
-                  {change.status === 'applied' && (
-                    <button
-                      type="button"
-                      disabled={busyProposal === change.id}
-                      onClick={() => void revert(change)}
-                    >
-                      <Undo2 size={14} aria-hidden="true" /> 還原
-                    </button>
-                  )}
+        {chat?.messages.map((message, index) => {
+          const open = (message.proposals ?? []).filter(
+            (proposal) => proposal.status === 'pending'
+          );
+          return (
+            <article
+              // biome-ignore lint/suspicious/noArrayIndexKey: messages are append-only
+              key={index}
+              className={`cms-chat-message ${message.role}`}
+            >
+              {message.role === 'user' ? (
+                <p className="cms-chat-question">{message.content}</p>
+              ) : message.error ? (
+                <p className="cms-chat-error" role="alert">
+                  {message.error}
                 </p>
-              </div>
-            ))}
-            {message.proposals?.map((proposal) => (
-              <div
-                key={proposal.id}
-                className={`cms-chat-proposal ${proposal.status}`}
-                role="group"
-                aria-label={`建議：${proposal.title}`}
-              >
-                <div className="cms-chat-proposal-head">
-                  <FilePlus size={14} aria-hidden="true" />
-                  <strong>
-                    {proposal.kind === 'create'
-                      ? `新增頁面「${proposal.title}」`
-                      : `補充到「${pageTitle(proposal.pageId ?? '') || proposal.title}」`}
-                  </strong>
+              ) : (
+                <ChatMarkdown text={message.content} onOpenPage={onOpenPage} />
+              )}
+              {message.sources?.length ? (
+                <div
+                  className="cms-chat-sources"
+                  role="group"
+                  aria-label="來源"
+                >
+                  {message.sources.map((id) =>
+                    pageTitle(id) ? (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => onOpenPage(id)}
+                      >
+                        <FileText size={12} aria-hidden="true" />{' '}
+                        {pageTitle(id)}
+                      </button>
+                    ) : null
+                  )}
                 </div>
-                <ChatMarkdown
-                  text={proposal.markdown}
-                  onOpenPage={onOpenPage}
-                />
-                {proposal.status === 'pending' ? (
-                  <div className="cms-chat-proposal-actions">
-                    <button
-                      type="button"
-                      disabled={busyProposal === proposal.id}
-                      onClick={() => void settle(proposal, true)}
-                    >
-                      <Check size={14} aria-hidden="true" /> 套用
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyProposal === proposal.id}
-                      onClick={() => void settle(proposal, false)}
-                    >
-                      <X size={14} aria-hidden="true" /> 略過
-                    </button>
+              ) : null}
+              {message.changes?.map((change) => (
+                <div
+                  key={change.id}
+                  className={`cms-chat-proposal cms-chat-change ${change.status}`}
+                  role="group"
+                  aria-label={`AI 修改：${change.title}`}
+                >
+                  <div className="cms-chat-proposal-head">
+                    {change.kind === 'create' ? (
+                      <FilePlus size={14} aria-hidden="true" />
+                    ) : (
+                      <FilePen size={14} aria-hidden="true" />
+                    )}
+                    <strong>
+                      {change.kind === 'create'
+                        ? `新增頁面「${change.title}」`
+                        : change.kind === 'properties'
+                          ? `修改「${pageTitle(change.pageId) || change.title}」的${(change.fields ?? []).map((field) => FIELD_NAMES[field] ?? field).join('、')}`
+                          : `修改「${pageTitle(change.pageId) || change.title}」`}
+                    </strong>
+                    {change.kind === 'edit' && (
+                      <span className="cms-chat-change-size">
+                        <ins>+{change.added ?? 0}</ins>{' '}
+                        <del>−{change.removed ?? 0}</del> 行
+                      </span>
+                    )}
                   </div>
-                ) : proposal.status === 'applied' ? (
+                  {change.diff && (
+                    <details className="cms-chat-diff">
+                      <summary>檢視變更內容</summary>
+                      <DiffLines diff={change.diff} />
+                    </details>
+                  )}
                   <p className="cms-chat-proposal-done">
-                    已套用
-                    {proposal.pageId && (
+                    {change.status === 'reverted' ? '已復原' : '已修改'}
+                    {pageTitle(change.pageId) && (
                       <button
                         type="button"
-                        onClick={() => onOpenPage(proposal.pageId ?? '')}
+                        onClick={() => onOpenPage(change.pageId)}
                       >
-                        開啟頁面
+                        開啟
+                      </button>
+                    )}
+                    {change.status === 'applied' && (
+                      <button
+                        type="button"
+                        disabled={busyItem === change.id}
+                        onClick={() => void undo(change.id)}
+                      >
+                        <Undo2 size={14} aria-hidden="true" /> 復原
                       </button>
                     )}
                   </p>
-                ) : (
-                  <p className="cms-chat-proposal-done">已略過</p>
-                )}
-              </div>
-            ))}
-          </article>
-        ))}
+                </div>
+              ))}
+              {message.proposals?.map((proposal) => (
+                <div
+                  key={proposal.id}
+                  className={`cms-chat-proposal ${proposal.status}`}
+                  role="group"
+                  aria-label={`建議：${proposal.kind === 'create' ? proposal.title : proposalTitle(proposal)}`}
+                >
+                  <div className="cms-chat-proposal-head">
+                    {proposal.kind === 'properties' ? (
+                      <Tags size={14} aria-hidden="true" />
+                    ) : proposal.kind === 'edit' ? (
+                      <FilePen size={14} aria-hidden="true" />
+                    ) : (
+                      <FilePlus size={14} aria-hidden="true" />
+                    )}
+                    <strong>{proposalTitle(proposal)}</strong>
+                    {proposal.kind === 'edit' && (
+                      <span className="cms-chat-change-size">
+                        <ins>+{proposal.added ?? 0}</ins>{' '}
+                        <del>−{proposal.removed ?? 0}</del> 行
+                      </span>
+                    )}
+                  </div>
+                  {proposal.kind === 'edit' && proposal.diff && (
+                    <details
+                      className="cms-chat-diff"
+                      open={proposal.status === 'pending'}
+                    >
+                      <summary>檢視變更內容</summary>
+                      <DiffLines diff={proposal.diff} />
+                    </details>
+                  )}
+                  {proposal.frontmatter &&
+                    Object.keys(proposal.frontmatter).length > 0 && (
+                      <dl className="cms-chat-fields">
+                        {Object.entries(proposal.frontmatter).map(
+                          ([field, value]) => (
+                            <div key={field}>
+                              <dt>{FIELD_NAMES[field] ?? field}</dt>
+                              <dd>{fieldValue(value)}</dd>
+                            </div>
+                          )
+                        )}
+                      </dl>
+                    )}
+                  {(proposal.kind === 'create' ||
+                    proposal.kind === 'append') && (
+                    <ChatMarkdown
+                      text={proposal.markdown ?? ''}
+                      onOpenPage={onOpenPage}
+                    />
+                  )}
+                  {proposal.status === 'pending' ? (
+                    <div className="cms-chat-proposal-actions">
+                      <button
+                        type="button"
+                        disabled={Boolean(busyItem)}
+                        onClick={() => void settle(proposal, true)}
+                      >
+                        <Check size={14} aria-hidden="true" /> 套用
+                      </button>
+                      <button
+                        type="button"
+                        disabled={Boolean(busyItem)}
+                        onClick={() => void settle(proposal, false)}
+                      >
+                        <X size={14} aria-hidden="true" /> 略過
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="cms-chat-proposal-done">
+                      {proposal.status === 'applied'
+                        ? '已套用'
+                        : proposal.status === 'reverted'
+                          ? '已復原'
+                          : '已略過'}
+                      {proposal.status !== 'dismissed' &&
+                        proposal.pageId &&
+                        pageTitle(proposal.pageId) && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenPage(proposal.pageId ?? '')}
+                          >
+                            開啟頁面
+                          </button>
+                        )}
+                      {proposal.status === 'applied' && (
+                        <button
+                          type="button"
+                          disabled={busyItem === proposal.id}
+                          onClick={() => void undo(proposal.id)}
+                        >
+                          <Undo2 size={14} aria-hidden="true" /> 復原
+                        </button>
+                      )}
+                    </p>
+                  )}
+                </div>
+              ))}
+              {open.length > 1 && (
+                <div className="cms-chat-apply-all">
+                  <button
+                    type="button"
+                    disabled={Boolean(busyItem)}
+                    onClick={() => void applyAll(open)}
+                  >
+                    <Check size={14} aria-hidden="true" /> 全部套用（
+                    {open.length}）
+                  </button>
+                </div>
+              )}
+            </article>
+          );
+        })}
         {pending && (
           <>
             {pending !== '…' && (
@@ -675,42 +804,112 @@ export function ChatView({
         <div ref={end} />
       </div>
       <div className="cms-chat-footer">
-        {(activePage || selection) && (
-          <div
-            className="cms-chat-context-bar"
-            role="group"
-            aria-label="對話上下文"
-          >
-            {activePage && (
+        <div
+          className="cms-chat-context-bar"
+          role="group"
+          aria-label="對話上下文"
+        >
+          {activePage && (
+            <button
+              type="button"
+              className={`cms-chat-context-pill${includeActivePage ? ' is-active' : ''}`}
+              aria-pressed={includeActivePage}
+              onClick={() => setIncludeActivePage((value) => !value)}
+              title={
+                includeActivePage
+                  ? '點擊取消附帶目前筆記'
+                  : '點擊附帶目前筆記（含圖片）'
+              }
+            >
+              <FileText size={12} aria-hidden="true" />
+              <span>{activePage.title || '目前筆記'}</span>
+            </button>
+          )}
+          {selection && (
+            <span className="cms-chat-context-pill is-active">
+              <span>已選取 {selection.length} 字</span>
+              {onClearSelection && (
+                <button
+                  type="button"
+                  aria-label="清除選取範圍"
+                  onClick={onClearSelection}
+                >
+                  <X size={11} aria-hidden="true" />
+                </button>
+              )}
+            </span>
+          )}
+          {refs.map((page) => (
+            <span key={page.id} className="cms-chat-context-pill is-active">
+              <AtSign size={11} aria-hidden="true" />
+              <span>{page.title || '未命名頁面'}</span>
               <button
                 type="button"
-                className={`cms-chat-context-pill${includeActivePage ? ' is-active' : ''}`}
-                aria-pressed={includeActivePage}
-                onClick={() => setIncludeActivePage((value) => !value)}
-                title={
-                  includeActivePage
-                    ? '點擊取消附帶目前筆記'
-                    : '點擊附帶目前筆記（含圖片）'
+                aria-label={`移除參考 ${page.title || '未命名頁面'}`}
+                onClick={() =>
+                  setRefs((current) =>
+                    current.filter((item) => item.id !== page.id)
+                  )
                 }
               >
-                <FileText size={12} aria-hidden="true" />
-                <span>{activePage.title || '目前筆記'}</span>
+                <X size={11} aria-hidden="true" />
               </button>
-            )}
-            {selection && (
-              <span className="cms-chat-context-pill is-active">
-                <span>已選取 {selection.length} 字</span>
-                {onClearSelection && (
-                  <button
-                    type="button"
-                    aria-label="清除選取範圍"
-                    onClick={onClearSelection}
-                  >
-                    <X size={11} aria-hidden="true" />
-                  </button>
-                )}
-              </span>
-            )}
+            </span>
+          ))}
+          <button
+            type="button"
+            className="cms-chat-context-pill"
+            aria-label="加入參考頁面"
+            title="加入參考頁面（輸入 @）"
+            onClick={() => {
+              const next = `${text}${text && !/\s$/.test(text) ? ' ' : ''}@`;
+              setText(next);
+              setMention({ start: next.length - 1, query: '' });
+              setMentionIndex(0);
+              requestAnimationFrame(() => {
+                input.current?.focus();
+                input.current?.setSelectionRange(next.length, next.length);
+              });
+            }}
+          >
+            <AtSign size={12} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="cms-chat-context-pill cms-chat-scope"
+            aria-pressed={scope === 'workspace'}
+            onClick={() =>
+              setScope((value) => (value === 'all' ? 'workspace' : 'all'))
+            }
+            title="切換搜尋範圍"
+          >
+            <Globe size={12} aria-hidden="true" />
+            <span>
+              {scope === 'all' ? '全部工作區' : `只搜尋「${workspaceName}」`}
+            </span>
+          </button>
+        </div>
+        {mention && mentionItems.length > 0 && (
+          <div
+            className="cms-chat-mention"
+            role="listbox"
+            aria-label="加入參考頁面"
+          >
+            {mentionItems.map((page, index) => (
+              <button
+                key={page.id}
+                type="button"
+                role="option"
+                tabIndex={-1}
+                aria-selected={index === mentionIndex}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => addRef(page)}
+              >
+                <FileText size={13} aria-hidden="true" />
+                {page.icon ? `${page.icon} ` : ''}
+                {page.title || '未命名頁面'}
+              </button>
+            ))}
           </div>
         )}
         <form
@@ -725,47 +924,55 @@ export function ChatView({
             aria-label="詢問 AI"
             placeholder={
               activePage && includeActivePage
-                ? `詢問「${activePage.title || '這篇筆記'}」或工作區…`
-                : '詢問你的筆記，或請 AI 幫忙整理…'
+                ? `詢問「${activePage.title || '這篇筆記'}」，或用 @ 加入其他頁面…`
+                : '詢問你的筆記，或用 @ 加入頁面…'
             }
             rows={1}
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              setText(event.target.value);
+              setMention(
+                mentionAt(
+                  event.target.value,
+                  event.target.selectionStart ?? event.target.value.length
+                )
+              );
+              setMentionIndex(0);
+            }}
             onKeyDown={(event) => {
-              if (
-                event.key === 'Enter' &&
-                !event.shiftKey &&
-                !event.nativeEvent.isComposing &&
-                event.keyCode !== 229
-              ) {
+              if (event.nativeEvent.isComposing || event.keyCode === 229)
+                return;
+              if (mention && mentionItems.length) {
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  setMentionIndex(
+                    (index) =>
+                      (index +
+                        (event.key === 'ArrowDown' ? 1 : -1) +
+                        mentionItems.length) %
+                      mentionItems.length
+                  );
+                  return;
+                }
+                if (event.key === 'Enter' || event.key === 'Tab') {
+                  event.preventDefault();
+                  addRef(mentionItems[mentionIndex] ?? mentionItems[0]);
+                  return;
+                }
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setMention(null);
+                  return;
+                }
+              }
+              if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault();
                 void send(text);
               }
             }}
           />
           <div className="cms-chat-composer-actions">
-            {allowEdits ? (
-              <button
-                type="button"
-                className="cms-chat-mode-pill"
-                aria-pressed={editMode === 'edit'}
-                onClick={() =>
-                  setEditMode((mode) => (mode === 'edit' ? 'suggest' : 'edit'))
-                }
-                title="切換僅提出建議或直接修改筆記"
-              >
-                {editMode === 'edit' ? '自動編輯' : '僅建議'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="cms-chat-mode-pill"
-                onClick={onOpenSettings}
-                title="目前為唯讀建議模式；可在設定開啟自動編輯"
-              >
-                僅建議
-              </button>
-            )}
             {sending ? (
               <button
                 type="button"

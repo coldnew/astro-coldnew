@@ -226,3 +226,79 @@ body {
   box-shadow: none;
   max-height: 34vh;
 }
+
+/* AI panel: review-first proposal cards, @ pages and the scope chip. */
+.cms-chat-fields {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.cms-chat-fields div {
+  display: flex;
+  gap: 8px;
+}
+.cms-chat-fields dt {
+  flex: none;
+  color: var(--cms-text-muted);
+}
+.cms-chat-fields dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cms-chat-apply-all {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.cms-chat-apply-all button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border: 1px solid var(--cms-accent);
+  border-radius: 6px;
+  background: var(--cms-bg);
+  color: var(--cms-accent);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cms-chat-apply-all button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.cms-chat-scope {
+  margin-left: auto;
+}
+.cms-chat-mention {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 6px;
+  padding: 4px;
+  border: 1px solid var(--cms-border);
+  border-radius: 8px;
+  background: var(--cms-bg);
+  box-shadow: var(--cms-ai-shadow);
+}
+.cms-chat-mention button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.cms-chat-mention button[aria-selected='true'] {
+  background: var(--cms-hover);
+}
+.cms-chat-brand-icon {
+  color: var(--cms-ai);
+}
