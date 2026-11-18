@@ -345,6 +345,7 @@ export function createWorkspaceApi({
     null;
   const agent = createChatAgent({
     complete: ai.complete,
+    completeStream: ai.completeStream,
     notes: store,
     chats,
     noteTools: createNoteTools({
@@ -897,7 +898,8 @@ export function createWorkspaceApi({
             res,
             200,
             await suggestPageTags(
-              (payload, signal) => ai.generate(payload, signal),
+              (tagPayload, signal) =>
+                ai.generate({ ...tagPayload, tier: 'fast' }, signal),
               JSON.parse(await getRequestBody(req)),
               controller.signal
             )
@@ -918,7 +920,8 @@ export function createWorkspaceApi({
             200,
             await generatePageSummary(
               store,
-              (payload, signal) => ai.generate(payload, signal),
+              (summaryPayload, signal) =>
+                ai.generate({ ...summaryPayload, tier: 'fast' }, signal),
               JSON.parse(await getRequestBody(req)),
               controller.signal
             )
@@ -1828,7 +1831,7 @@ export function createWorkspaceApi({
           sendJson(res, 200, { ok: true });
           return;
         }
-        if (action === 'send') {
+        if (action === 'send' || action === 'stream') {
           const scope = typeof payload.scope === 'string' ? payload.scope : '';
           if (scope) await workspaces.require(scope);
           const controller = new AbortController();
@@ -1838,12 +1841,54 @@ export function createWorkspaceApi({
           const allowEdits =
             (await ai.settings()).allowEdits === true &&
             payload.mode !== 'suggest';
+          const options = {
+            scope,
+            retry: payload.retry === true,
+            allowEdits,
+            activePageId:
+              typeof payload.activePageId === 'string'
+                ? payload.activePageId
+                : '',
+            selection:
+              typeof payload.selection === 'string' ? payload.selection : '',
+          };
+          if (action === 'stream') {
+            res.writeHead(200, {
+              'Content-Type': 'text/event-stream; charset=utf-8',
+              'Cache-Control': 'no-store',
+              Connection: 'keep-alive',
+            });
+            const emit = (event) => {
+              if (!res.writableEnded)
+                res.write(`data: ${JSON.stringify(event)}\n\n`);
+            };
+            try {
+              const chat = await agent.send(
+                payload.id,
+                payload.text,
+                options,
+                controller.signal,
+                emit
+              );
+              emit({ type: 'done', chat });
+            } catch (error) {
+              emit({
+                type: 'error',
+                error: error instanceof Error ? error.message : String(error),
+                code: error?.code,
+              });
+            } finally {
+              res.off('close', cancel);
+              if (!res.writableEnded) res.end();
+            }
+            return;
+          }
           try {
             sendJson(res, 200, {
               chat: await agent.send(
                 payload.id,
                 payload.text,
-                { scope, retry: payload.retry === true, allowEdits },
+                options,
                 controller.signal
               ),
             });

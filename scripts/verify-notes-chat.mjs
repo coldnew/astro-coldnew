@@ -253,7 +253,7 @@ try {
     // Stop cancels a slow answer; the question stays in the chat.
     await composer.fill('慢慢回答');
     await composer.press('Enter');
-    await chat.getByText('正在搜尋與閱讀筆記…').waitFor();
+    await chat.getByText(/思考中|搜尋筆記|連線中/).waitFor();
     await chat.getByRole('button', { name: '停止' }).click();
     await chat.getByRole('button', { name: '送出' }).waitFor();
     await chat.locator('.cms-chat-question', { hasText: '慢慢回答' }).waitFor();
