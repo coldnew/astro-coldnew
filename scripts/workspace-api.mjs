@@ -4,6 +4,10 @@ import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import {
+  componentByName,
+  writeComponent,
+} from '../src/components/cms/component-registry.ts';
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { articleSummaryDetails } from '../src/lib/article-content.ts';
 import { imageFileMime, isHeifImage } from '../src/lib/image-files.ts';
@@ -34,6 +38,8 @@ import { ContentError, createContentStore } from './content-store.mjs';
 import { createDailyNotes } from './daily-notes.mjs';
 import { snapshotDatabaseViews } from './database-snapshot.mjs';
 import { createDatabases } from './databases.mjs';
+import { createDiagramStore } from './diagram-store.mjs';
+import { createDiagramTools } from './diagram-tools.mjs';
 import { createFinanceApi } from './finance-api.mjs';
 import { createGitNoteRestore } from './git-note-restore.mjs';
 import { createGitHubService } from './github-service.mjs';
@@ -352,8 +358,71 @@ export function createWorkspaceApi({
     settings: () => ai.settings(),
     cache: repoCache,
   });
+  // Rendered diagrams wait here (private, runtime) until inserted into a note.
+  const diagramStore = createDiagramStore({
+    dir: path.join(path.dirname(BLOG_DIR), 'ai-diagrams'),
+  });
+  const diagramTools = createDiagramTools({
+    settings: () => ai.settings(),
+    store: diagramStore,
+    repoTools,
+  });
+  /**
+   * Copies a pending diagram into the page's folder as
+   * diagrams/<slug>.archify.html and .archify.json; returns the block.
+   */
+  async function placeDiagram(id, postPath) {
+    const pending = await diagramStore.get(id);
+    return withSource(async () => {
+      const page = await store.read(postPath);
+      if (page.frontmatter?.locked)
+        throw new ContentError('這篇筆記已鎖定，請先解除鎖定', 409);
+      const { assetDir, markdownPrefix } = getAssetLocation({
+        postPath: page.path,
+      });
+      if (
+        !assetDir.startsWith(`${BLOG_DIR}${path.sep}`) &&
+        assetDir !== BLOG_DIR
+      )
+        throw new ContentError('附件路徑無效', 400);
+      const directory = path.join(assetDir, 'diagrams');
+      const slug = `${
+        slugifyFileName(String(pending.meta.title ?? ''))
+          .replace(/[^\p{L}\p{N}-]+/gu, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 48) || 'diagram'
+      }-${pending.meta.id.slice(0, 8)}`;
+      const html = await writeAttachment(
+        BLOG_DIR,
+        directory,
+        `${slug}.archify.html`,
+        pending.html
+      );
+      const json = await writeAttachment(
+        BLOG_DIR,
+        directory,
+        `${slug}.archify.json`,
+        pending.candidate
+      );
+      const props = {
+        src: `${markdownPrefix}diagrams/${html}`,
+        candidate: `${markdownPrefix}diagrams/${json}`,
+        title: String(pending.meta.title ?? ''),
+        type: String(pending.meta.type ?? ''),
+        repo: String(pending.meta.repo ?? ''),
+        commit: String(pending.meta.commit ?? ''),
+        date: String(pending.meta.date ?? ''),
+      };
+      return {
+        page,
+        props,
+        mdx: writeComponent(componentByName('ArchifyDiagram'), props),
+      };
+    });
+  }
   const agent = createChatAgent({
     repoTools,
+    diagramTools,
     complete: ai.complete,
     completeStream: ai.completeStream,
     notes: store,
@@ -896,6 +965,42 @@ export function createWorkspaceApi({
         res.setHeader('Cache-Control', 'no-store');
         const payload = JSON.parse(await getRequestBody(req));
         sendJson(res, 200, await withSource(() => ai.save(payload)));
+        return;
+      }
+      if (url.pathname === '/api/cms/ai/archify' && req.method === 'GET') {
+        res.setHeader('Cache-Control', 'no-store');
+        const found = await diagramTools.archify();
+        sendJson(
+          res,
+          200,
+          found.found
+            ? {
+                found: true,
+                path: found.path,
+                version: found.version,
+                source: found.source,
+              }
+            : { found: false }
+        );
+        return;
+      }
+      // A pending diagram's HTML, sandboxed like every HTML attachment.
+      if (url.pathname === '/api/cms/ai/diagram' && req.method === 'GET') {
+        const pending = await diagramStore.get(url.searchParams.get('id'));
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Security-Policy', HTML_SANDBOX_CSP);
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(pending.html);
+        return;
+      }
+      if (
+        url.pathname === '/api/cms/ai/diagram/save' &&
+        req.method === 'POST'
+      ) {
+        const payload = JSON.parse(await getRequestBody(req));
+        const placed = await placeDiagram(payload.id, payload.path);
+        sendJson(res, 200, { mdx: placed.mdx, props: placed.props });
         return;
       }
       if (url.pathname === '/api/cms/ai/repo-cache' && req.method === 'GET') {
@@ -2052,6 +2157,18 @@ export function createWorkspaceApi({
                 })
               )
             ).post;
+          } else if (proposal.kind === 'diagram') {
+            const page = await live(proposal.pageId);
+            if (!page) throw new ContentError('找不到要插入圖表的筆記', 404);
+            const placed = await placeDiagram(proposal.diagram?.id, page.path);
+            const current = await store.read(page.path);
+            before = await aiCheckpoint(current);
+            saved = await savePost({
+              path: current.path,
+              revision: current.revision,
+              frontmatter: {},
+              markdown: `${current.markdown.trimEnd()}\n\n${placed.mdx}\n`,
+            });
           } else if (proposal.kind === 'append') {
             const page = await live(proposal.pageId);
             if (!page) throw new ContentError('找不到要補充的筆記', 404);
