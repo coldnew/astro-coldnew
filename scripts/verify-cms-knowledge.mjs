@@ -653,6 +653,20 @@ try {
   );
   for (const title of ['Callout', 'Mermaid', 'MDX source']) {
     const row = slashRows.filter({ hasText: title });
+    // Under a loaded machine the menu can appear before its rows settle;
+    // a row that never appears still fails, with what the menu showed.
+    await row
+      .first()
+      .waitFor()
+      .catch(async (error) => {
+        const menu = await page
+          .locator('.cms-slash-menu')
+          .innerText()
+          .catch(() => '(menu gone)');
+        throw new Error(`Slash menu has no "${title}" row:\n${menu}`, {
+          cause: error,
+        });
+      });
     assert.equal(await row.locator('.cms-slash-icon svg').count(), 1);
     assert(
       await row.locator('small').innerText(),
