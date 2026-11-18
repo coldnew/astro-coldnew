@@ -604,6 +604,8 @@ export function createChatAgent({
       scope: '',
       allowEdits: false,
       readOnly: true,
+      // 重新產生 redraws from the remote's current HEAD, not a cached clone.
+      refreshRepos: payload?.refreshRepos === true,
       pages,
       sources: new Set(),
       proposals: [],

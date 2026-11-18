@@ -699,7 +699,10 @@ export function createRepoTools({ settings, cache, home = os.homedir() }) {
           ? raw
           : validateRemoteUrl(raw);
       context.emit?.({ type: 'status', label: '下載 repository 中…' });
-      const root = await cache.get(url, { refresh, signal: context.signal });
+      const root = await cache.get(url, {
+        refresh: refresh || context.refreshRepos === true,
+        signal: context.signal,
+      });
       const found = await identity(root, { allowFile: cache.allowFile });
       repo = {
         kind: 'remote',

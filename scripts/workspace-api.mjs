@@ -32,7 +32,11 @@ import { createBlogDeployer } from './blog-deploy.mjs';
 import { createBookmarkService } from './bookmark-service.mjs';
 import { createCardCache } from './card-cache.mjs';
 import { createChatAgent, safeMdx } from './chat-agent.mjs';
-import { checkAiMdx, createNoteTools } from './chat-note-tools.mjs';
+import {
+  checkAiMdx,
+  createNoteTools,
+  resolveInside,
+} from './chat-note-tools.mjs';
 import { createChatStore } from './chat-store.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createDailyNotes } from './daily-notes.mjs';
@@ -419,6 +423,35 @@ export function createWorkspaceApi({
         mdx: writeComponent(componentByName('ArchifyDiagram'), props),
       };
     });
+  }
+  /**
+   * 重新產生 an archify block: the inline AI gets its saved candidate (from
+   * the page's own folder only) and redraws it at the repo's current HEAD.
+   */
+  async function regeneratePayload(request) {
+    const page = await store.read(String(request?.path ?? ''));
+    const candidate = String(request?.candidate ?? '');
+    const repo = String(request?.repo ?? '').trim();
+    if (!repo || repo.length > 500)
+      throw new ContentError('這張圖沒有來源 repository', 400);
+    if (!candidate.endsWith('.archify.json') || /^[a-z]+:|^\//i.test(candidate))
+      throw new ContentError('圖表來源檔無效', 400);
+    const relative = path.posix.normalize(
+      path.posix.join(path.posix.dirname(page.path), candidate)
+    );
+    if (relative.startsWith('../'))
+      throw new ContentError('圖表來源檔無效', 400);
+    const file = await resolveInside(BLOG_DIR, relative);
+    const text = await readFile(file, 'utf8');
+    if (text.length > 200_000) throw new ContentError('圖表來源檔過大', 413);
+    JSON.parse(text);
+    return {
+      instruction: `用 archify 重新產生這張圖：repository ${repo} 可能已更新。請以目前 HEAD 重新 inspect_repo，必要時 read_repo_file 核對來源行號，沿用 <target> 中舊 candidate 的圖表類型與結構，只更新有變動的部分，再以 repo「${repo}」呼叫 render_diagram。`,
+      kind: 'block',
+      target: text,
+      pageId: page.id,
+      refreshRepos: true,
+    };
   }
   const agent = createChatAgent({
     repoTools,
@@ -1061,7 +1094,9 @@ export function createWorkspaceApi({
       }
       // Inline AI: a read-only agent answer streamed as SSE for the editor's preview.
       if (url.pathname === '/api/cms/ai/inline' && req.method === 'POST') {
-        const payload = JSON.parse((await getRequestBody(req)) || '{}');
+        let payload = JSON.parse((await getRequestBody(req)) || '{}');
+        if (payload.regenerate)
+          payload = await regeneratePayload(payload.regenerate);
         const controller = new AbortController();
         const cancel = () => controller.abort();
         res.on('close', cancel);

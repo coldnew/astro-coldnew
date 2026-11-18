@@ -22,6 +22,13 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type AiPublicSettings, describeAiStatus } from './ai-status';
 import { ChatMarkdown } from './ChatMarkdown';
+import { DiagramPreview } from './DiagramPreview';
+import {
+  type DiagramResult,
+  diagramProgress,
+  diagramStatus,
+  NO_PROGRESS,
+} from './diagram-steps';
 import { type MentionPage, matchMentionPages, mentionAt } from './page-mention';
 import { aiRequest } from './ServerSettings';
 import { postSse } from './sse-client';
@@ -33,8 +40,10 @@ import { postSse } from './sse-client';
  */
 export type ChatProposal = {
   id: string;
-  kind: 'create' | 'append' | 'edit' | 'properties';
+  kind: 'create' | 'append' | 'edit' | 'properties' | 'diagram';
   title: string;
+  /** kind diagram: the archify preview 套用 inserts into the note. */
+  diagram?: DiagramResult;
   pageId?: string;
   path?: string;
   markdown?: string;
@@ -283,6 +292,7 @@ export function ChatView({
         createdId = id;
       }
       let settled: ChatRecord | undefined;
+      let progress = NO_PROGRESS;
       await postSse(
         '/api/workspace/chat/stream',
         {
@@ -297,7 +307,13 @@ export function ChatView({
         },
         controller.signal,
         (event) => {
-          if (event.type === 'status' && typeof event.label === 'string') {
+          if (event.type === 'step') {
+            progress = diagramProgress(progress, event);
+            setStreamStatus(diagramStatus(progress));
+          } else if (
+            event.type === 'status' &&
+            typeof event.label === 'string'
+          ) {
             setStreamStatus(event.label);
           } else if (event.type === 'delta' && typeof event.text === 'string') {
             setStreamStatus('');
@@ -433,6 +449,7 @@ export function ChatView({
       pageTitle(proposal.pageId ?? '') || proposal.title || '未命名頁面';
     if (proposal.kind === 'create') return `新增頁面「${proposal.title}」`;
     if (proposal.kind === 'append') return `補充到「${name}」`;
+    if (proposal.kind === 'diagram') return `插入圖表到「${name}」`;
     if (proposal.kind === 'properties')
       return `修改「${name}」的${(proposal.fields ?? []).map((field) => FIELD_NAMES[field] ?? field).join('、')}`;
     return `修改「${name}」`;
@@ -700,6 +717,11 @@ export function ChatView({
                           )
                         )}
                       </dl>
+                    )}
+                  {proposal.kind === 'diagram' &&
+                    proposal.diagram &&
+                    proposal.status === 'pending' && (
+                      <DiagramPreview diagram={proposal.diagram} height={320} />
                     )}
                   {(proposal.kind === 'create' ||
                     proposal.kind === 'append') && (

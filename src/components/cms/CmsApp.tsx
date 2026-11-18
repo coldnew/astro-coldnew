@@ -9580,6 +9580,7 @@ export function CmsApp() {
             key={`${selectedPath}:${inlineAi.blockId}:${inlineAi.trigger}`}
             target={inlineAi}
             pageId={selectedPost?.id}
+            pagePath={selectedPath || undefined}
             onRunStart={refreshInlineAi}
             pages={allPosts}
             canReplace={(() => {
