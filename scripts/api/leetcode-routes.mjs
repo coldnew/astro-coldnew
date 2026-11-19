@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { RouteServices } from './route-services' */
 import { runCodeAgainstCases } from '../leetcode-runner.mjs';
 import { PASS } from './route-table.mjs';
 
@@ -5,6 +7,7 @@ import { PASS } from './route-table.mjs';
  * LeetCode routes: the daily problem, looking a question up, importing it
  * into the workspace problem database, and running code against cases.
  *
+ * @param {Pick<RouteServices, 'leetcode' | 'leetcodeImporter' | 'withSource' | 'detail' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createLeetcodeRoutes({

@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { RouteServices } from './route-services' */
 import { ContentError } from '../content-store.mjs';
 import { toggleTaskLine } from '../task-toggle.mjs';
 
@@ -5,6 +7,7 @@ import { toggleTaskLine } from '../task-toggle.mjs';
  * Page index routes: open tasks across pages, toggling one task, and the
  * indexed facts of one page.
  *
+ * @param {Pick<RouteServices, 'workspaces' | 'pageIndex' | 'store' | 'savePost' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createIndexRoutes({

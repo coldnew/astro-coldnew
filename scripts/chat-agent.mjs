@@ -670,6 +670,12 @@ export function createChatAgent({
   /**
    * Saves the user's message first, then the answer (or the error) as the
    * next turn, so nothing typed is lost when the model fails.
+   *
+   * @param {unknown} chatId
+   * @param {unknown} text
+   * @param {{ scope?: string, retry?: boolean, allowEdits?: boolean, activePageId?: string, selection?: string, pageIds?: string[] }} [options]
+   * @param {AbortSignal} [signal]
+   * @param {(event: Record<string, unknown>) => void} [onEvent]
    */
   async function send(
     chatId,

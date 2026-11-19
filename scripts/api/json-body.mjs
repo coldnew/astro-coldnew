@@ -1,3 +1,4 @@
+// @ts-check
 import { ContentError } from '../content-errors.mjs';
 
 /**
@@ -22,5 +23,5 @@ export function parseJsonObject(text, { empty } = {}) {
 export function requireJsonObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new ContentError('請求內容必須是 JSON 物件。', 400);
-  return value;
+  return /** @type {Record<string, unknown>} */ (value);
 }

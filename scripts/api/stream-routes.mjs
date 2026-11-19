@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { EventStream, RouteServices } from './route-services' */
 import { randomUUID } from 'node:crypto';
 import { ContentError } from '../content-store.mjs';
 
@@ -7,6 +9,7 @@ import { ContentError } from '../content-store.mjs';
  * collections, shared with `closeEvents`, so closing the API still ends
  * every stream opened here.
  *
+ * @param {Pick<RouteServices, 'store' | 'presence' | 'watcher' | 'deltas' | 'streams' | 'eventStreams' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createStreamRoutes({
@@ -48,10 +51,12 @@ export function createStreamRoutes({
           }
           if (!closing && !stream.unsubscribe)
             try {
-              stream.unsubscribe = presence.subscribe(beat.pageId, (snapshot) =>
-                stream.res.write(
-                  `event: presence\ndata: ${JSON.stringify(snapshot)}\n\n`
-                )
+              stream.unsubscribe = presence.subscribe(
+                beat.pageId,
+                (/** @type {unknown} */ snapshot) =>
+                  stream.res.write(
+                    `event: presence\ndata: ${JSON.stringify(snapshot)}\n\n`
+                  )
               );
               stream.pageId = beat.pageId;
             } catch {
@@ -74,11 +79,14 @@ export function createStreamRoutes({
         )
           throw new ContentError('找不到這篇筆記。', 404);
         let initial;
-        const unsubscribe = presence.subscribe(pageId, (snapshot) => {
-          const event = `event: presence\ndata: ${JSON.stringify(snapshot)}\n\n`;
-          if (res.headersSent) res.write(event);
-          else initial = event;
-        });
+        const unsubscribe = presence.subscribe(
+          pageId,
+          (/** @type {unknown} */ snapshot) => {
+            const event = `event: presence\ndata: ${JSON.stringify(snapshot)}\n\n`;
+            if (res.headersSent) res.write(event);
+            else initial = event;
+          }
+        );
         res.writeHead(200, {
           'Content-Type': 'text/event-stream; charset=utf-8',
           'Cache-Control': 'no-store',
@@ -107,15 +115,17 @@ export function createStreamRoutes({
           'X-Accel-Buffering': 'no',
         });
         const streamId = randomUUID();
+        /** @type {EventStream} */
         const stream = { res, pageId: null, unsubscribe: undefined };
         eventStreams.set(streamId, stream);
         res.write(
           `retry: 3000\n\nevent: hello\ndata: ${JSON.stringify({ streamId })}\n\n`
         );
-        const unsubscribe = watcher.subscribe((changes) =>
-          res.write(
-            `event: change\ndata: ${JSON.stringify(deltas.forStream(changes, stream.pageId))}\n\n`
-          )
+        const unsubscribe = watcher.subscribe(
+          (/** @type {unknown} */ changes) =>
+            res.write(
+              `event: change\ndata: ${JSON.stringify(deltas.forStream(changes, stream.pageId))}\n\n`
+            )
         );
         const ping = setInterval(() => res.write(': ping\n\n'), 25000);
         streams.add(res);

@@ -1,7 +1,10 @@
+// @ts-check
+/** @import { RouteServices } from './route-services' */
 /**
  * Quick capture routes: adding to the workspace inbox, opening a daily
  * note and listing the daily notes of a month.
  *
+ * @param {Pick<RouteServices, 'workspaces' | 'inbox' | 'daily' | 'detail' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createDailyRoutes({

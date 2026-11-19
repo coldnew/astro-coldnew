@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { RouteServices } from './route-services' */
 import { createHash } from 'node:crypto';
 import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
@@ -23,6 +25,7 @@ import { PASS } from './route-table.mjs';
  * The summary a publish of the saved note would project. Dispatched on its
  * own, ahead of the other publication routes, where its `if` block stood.
  *
+ * @param {Pick<RouteServices, 'store' | 'publications' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createPublicationPreviewRoutes({
@@ -61,6 +64,7 @@ export function createPublicationPreviewRoutes({
  * snapshot preview and its attachments, offline copies, the private page
  * preview and the public link check.
  *
+ * @param {Pick<RouteServices, 'store' | 'workspaces' | 'publications' | 'finance' | 'deployer' | 'autoCommit' | 'commitPublication' | 'renderPreview' | 'BLOG_DIR' | 'publicationsRoot' | 'detail' | 'withSource' | 'getRequestBody' | 'sendJson' | 'sendHtml'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createPublicationRoutes({
@@ -219,7 +223,8 @@ export function createPublicationRoutes({
         const hash = url.searchParams.get('snapshot');
         const saved = await publications.snapshot({ snapshot: hash });
         const asset = saved.assets.find(
-          (item) => publishedAssetPath(item) === url.searchParams.get('asset')
+          (/** @type {{ digest: string, blob: string }} */ item) =>
+            publishedAssetPath(item) === url.searchParams.get('asset')
         );
         if (!asset)
           throw new ContentError('Snapshot attachment not found', 404);
@@ -349,6 +354,7 @@ export function createPublicationRoutes({
  * The public link check: published notes that link to unpublished ones.
  * Dispatched after the asset routes, where its `if` block stood.
  *
+ * @param {Pick<RouteServices, 'store' | 'publications' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createPublicationCheckRoutes({

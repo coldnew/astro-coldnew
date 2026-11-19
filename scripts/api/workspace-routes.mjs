@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { RouteServices } from './route-services' */
 import { workspaceFeatures } from '../../src/lib/workspace-features.ts';
 import { ContentError } from '../content-store.mjs';
 import { applyNotionImport, planNotionImport } from '../notion-importer.mjs';
@@ -6,6 +8,7 @@ import { applyNotionImport, planNotionImport } from '../notion-importer.mjs';
  * Workspace routes: listing, creating and configuring workspaces,
  * blueprints, Notion imports and moving a page to another workspace.
  *
+ * @param {Pick<RouteServices, 'workspaces' | 'blueprints' | 'store' | 'databases' | 'BLOG_DIR' | 'parseZipUpload' | 'detail' | 'withSource' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createWorkspaceRoutes({

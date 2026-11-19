@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowJs": true,
+    // Only modules marked `// @ts-check` are checked; the covered and
+    // excluded lists live in `scripts/typecheck-scripts.mjs`.
+    "checkJs": false,
+    "strict": true,
+    "types": ["node"]
+  },
+  // The server entry points; their imports are followed from here.
+  "include": [
+    "scripts/notes-server.ts",
+    "scripts/cms-dev-server.mjs",
+    "scripts/workspace-api.mjs"
+  ],
+  "exclude": []
+}

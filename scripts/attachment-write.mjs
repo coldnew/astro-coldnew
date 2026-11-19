@@ -11,7 +11,16 @@ import {
 import path from 'node:path';
 import { ContentError } from './content-errors.mjs';
 
-/** Publish complete, new attachment bytes without replacing any existing file. */
+/**
+ * Publish complete, new attachment bytes without replacing any existing file.
+ *
+ * @param {string} root
+ * @param {string} directory
+ * @param {string} name
+ * @param {string | Uint8Array} bytes
+ * @param {{ deduplicate?: boolean, beforePublish?: () => unknown, afterPublish?: (name: string) => unknown }} [options]
+ * @returns {Promise<string>}
+ */
 export async function writeAttachment(
   root,
   directory,

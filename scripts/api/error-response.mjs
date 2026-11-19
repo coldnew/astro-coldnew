@@ -1,9 +1,13 @@
+// @ts-check
 import { ContentError } from '../content-errors.mjs';
 
 /**
  * A Node filesystem error (or one relayed from a worker) carries a code such
  * as ENOENT and a message that names the server's absolute path. Those
  * messages must not reach the client.
+ *
+ * @param {any} error any thrown value
+ * @returns {error is { code: string, status?: number }}
  */
 const isFilesystemError = (error) =>
   typeof error?.code === 'string' &&
@@ -16,7 +20,8 @@ const isFilesystemError = (error) =>
  * The status and JSON body the shared error handler sends for a failed
  * request.
  *
- * @param {unknown} error
+ * @param {any} error any thrown value; only `code`, `status` and `message`
+ *   are read
  * @returns {{ status: number, body: { error: string, code?: string } }}
  */
 export function errorResponse(error) {

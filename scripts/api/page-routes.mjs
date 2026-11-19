@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { RouteServices } from './route-services' */
 import { ContentError } from '../content-store.mjs';
 import { noteTimingHeader, timeNoteSave } from '../lib/note-timing.mjs';
 
@@ -5,6 +7,7 @@ import { noteTimingHeader, timeNoteSave } from '../lib/note-timing.mjs';
  * Page reads: the page list (with publication state) and one page by id or
  * path. Dispatched ahead of the Git routes, where their `if` blocks stood.
  *
+ * @param {Pick<RouteServices, 'workspaces' | 'store' | 'walkPosts' | 'readPost' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createPageReadRoutes({
@@ -75,6 +78,7 @@ export function createPageReadRoutes({
  * save, and saving a page with or without a request receipt. Dispatched
  * after the Git routes, where their `if` blocks stood.
  *
+ * @param {Pick<RouteServices, 'workspaces' | 'linkRenames' | 'reliableSave' | 'savePost' | 'detail' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createPageWriteRoutes({

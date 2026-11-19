@@ -478,6 +478,7 @@ export function rewriteNotionMarkdown(
  * @param {Buffer} zipBuffer - Raw bytes of zip archive
  * @param {object} options - Import options
  * @param {string} [options.targetDirectory] - Base directory for writing attachments
+ * @param {string} [options.workspaceId] - Workspace the imported pages join
  * @returns {Promise<NotionImportResult>}
  */
 export async function applyNotionImport(

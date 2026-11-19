@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { ErrorWithCode, RouteServices } from './route-services' */
 import { resolveAiContext } from '../ai-context.mjs';
 import { generatePageSummary } from '../ai-summary.mjs';
 import { suggestPageTags } from '../ai-tags.mjs';
@@ -9,6 +11,7 @@ import { parseJsonObject } from './json-body.mjs';
  * ai/twitter, ai/summary, ai/tags, ai/models), the inline AI stream, and
  * archify diagrams with their repository cache.
  *
+ * @param {Pick<RouteServices, 'ai' | 'agent' | 'store' | 'twitter' | 'diagramTools' | 'diagramStore' | 'repoCache' | 'placeDiagram' | 'regeneratePayload' | 'withSource' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createAiRoutes({
@@ -121,6 +124,7 @@ export function createAiRoutes({
             res,
             200,
             await suggestPageTags(
+              /** @param {Record<string, unknown>} tagPayload @param {AbortSignal} signal */
               (tagPayload, signal) =>
                 ai.generate({ ...tagPayload, tier: 'fast' }, signal),
               parseJsonObject(await getRequestBody(req)),
@@ -147,6 +151,7 @@ export function createAiRoutes({
             200,
             await generatePageSummary(
               store,
+              /** @param {Record<string, unknown>} summaryPayload @param {AbortSignal} signal */
               (summaryPayload, signal) =>
                 ai.generate({ ...summaryPayload, tier: 'fast' }, signal),
               parseJsonObject(await getRequestBody(req)),
@@ -177,7 +182,7 @@ export function createAiRoutes({
           'Cache-Control': 'no-store',
           Connection: 'keep-alive',
         });
-        const emit = (event) => {
+        const emit = (/** @type {unknown} */ event) => {
           if (!res.writableEnded)
             res.write(`data: ${JSON.stringify(event)}\n\n`);
         };
@@ -188,7 +193,7 @@ export function createAiRoutes({
           emit({
             type: 'error',
             error: error instanceof Error ? error.message : String(error),
-            code: error?.code,
+            code: /** @type {ErrorWithCode | undefined} */ (error)?.code,
           });
         } finally {
           res.off('close', cancel);

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Route tables for the workspace API.
  *

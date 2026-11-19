@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { ErrorWithCode, RouteServices } from './route-services' */
 import { randomUUID } from 'node:crypto';
 import { localDay } from '../../src/lib/local-day.mjs';
 import { safeMdx } from '../chat-agent.mjs';
@@ -19,6 +21,7 @@ const CHAT_ACTIONS = new Set([
  * Chat routes: listing, creating and reading chats, and the rename,
  * delete, stream, revert, dismiss and apply actions on one chat.
  *
+ * @param {Pick<RouteServices, 'chats' | 'workspaces' | 'ai' | 'agent' | 'store' | 'history' | 'checkpoint' | 'aiCheckpoint' | 'trashOperations' | 'reliableSave' | 'commitAiChanges' | 'placeDiagram' | 'savePost' | 'withSource' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createChatRoutes({
@@ -124,7 +127,7 @@ export function createChatRoutes({
             'Cache-Control': 'no-store',
             Connection: 'keep-alive',
           });
-          const emit = (event) => {
+          const emit = (/** @type {unknown} */ event) => {
             if (!res.writableEnded)
               res.write(`data: ${JSON.stringify(event)}\n\n`);
           };
@@ -141,7 +144,7 @@ export function createChatRoutes({
             emit({
               type: 'error',
               error: error instanceof Error ? error.message : String(error),
-              code: error?.code,
+              code: /** @type {ErrorWithCode | undefined} */ (error)?.code,
             });
           } finally {
             res.off('close', cancel);
@@ -185,6 +188,7 @@ export function createChatRoutes({
             if (!change.before)
               throw new ContentError('找不到修改前的版本', 409);
             const version = await history.read(page.id, change.before);
+            /** @type {Record<string, unknown>} */
             const frontmatter = {};
             for (const key of change.fields ?? [])
               frontmatter[key] = version.frontmatter[key] ?? null;
@@ -223,7 +227,7 @@ export function createChatRoutes({
           const proposal = await agent.proposal(payload.id, payload.proposalId);
           if (proposal.status !== 'pending')
             throw new ContentError('這個建議已處理過', 409);
-          const live = async (id) =>
+          const live = async (/** @type {unknown} */ id) =>
             (await store.list()).find(
               (item) => item.id === id && !item.deletedAt
             );

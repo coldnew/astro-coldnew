@@ -2,6 +2,7 @@
  * Attachment file types: what pages may reference, upload and publish, and
  * how each is served. Notes themselves (.md, .mdx) are never attachments.
  */
+/** @type {Record<string, string>} */
 export const MIME_TYPES = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',

@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { RouteServices } from './route-services' */
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { ATTACHMENT_EXTENSIONS } from '../attachment-types.mjs';
@@ -8,6 +10,7 @@ import { ContentError } from '../content-store.mjs';
  * Attachment uploads: offline-queued attachments checked by digest, any
  * attachment sent as the raw body, and images sent as base64 JSON.
  *
+ * @param {Pick<RouteServices, 'store' | 'BLOG_DIR' | 'uploadFile' | 'uploadImage' | 'withSource' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createUploadRoutes({
@@ -79,7 +82,12 @@ export function createUploadRoutes({
               );
           };
           await check();
-          const directory = path.join(BLOG_DIR, '_offline', id);
+          // `id` passed the identity pattern above.
+          const directory = path.join(
+            BLOG_DIR,
+            '_offline',
+            /** @type {string} */ (id)
+          );
           const name = `${digest}${extension}`;
           await writeAttachment(BLOG_DIR, directory, name, bytes, {
             deduplicate: true,

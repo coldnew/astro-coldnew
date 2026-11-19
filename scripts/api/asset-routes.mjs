@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { RouteServices } from './route-services' */
 import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -12,6 +14,7 @@ import { ContentError } from '../content-store.mjs';
  * Workspace attachments read back from the pages folder, and the notes
  * workspace HTML.
  *
+ * @param {Pick<RouteServices, 'BLOG_DIR' | 'serveRoot' | 'htmlProvider' | 'sendHtml'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createAssetRoutes({
@@ -27,7 +30,7 @@ export function createAssetRoutes({
       handler: async ({ req, res, url }) => {
         const root = await realpath(BLOG_DIR);
         const target = path.resolve(root, url.searchParams.get('path') || '');
-        const resolved = (file) =>
+        const resolved = (/** @type {string} */ file) =>
           realpath(file).catch((error) => {
             if (error.code === 'ENOENT')
               throw new ContentError('找不到附件。', 404);
@@ -91,7 +94,10 @@ export function createAssetRoutes({
         ['/cms', '/cms/', '/app', '/app/'].includes(pathname) ||
         (serveRoot && pathname === '/'),
       handler: async ({ res }) => {
-        const html = await htmlProvider();
+        // Every server passes htmlProvider; only API tests leave it out.
+        const html = await /** @type {() => Promise<string>} */ (
+          htmlProvider
+        )();
         sendHtml(res, 200, html);
         return;
       },

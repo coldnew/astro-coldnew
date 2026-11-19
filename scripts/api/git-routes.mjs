@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { RouteServices } from './route-services' */
 import { ContentError } from '../content-store.mjs';
 import { PASS } from './route-table.mjs';
 
@@ -5,6 +7,7 @@ import { PASS } from './route-table.mjs';
  * Workspace Git routes: status, local commits, remote plans and setup,
  * restoring a note from a commit, and diffs.
  *
+ * @param {Pick<RouteServices, 'git' | 'gitRestore' | 'withSource' | 'detail' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createGitRoutes({

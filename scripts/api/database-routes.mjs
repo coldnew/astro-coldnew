@@ -1,9 +1,12 @@
+// @ts-check
+/** @import { RouteServices } from './route-services' */
 import { ContentError } from '../content-store.mjs';
 
 /**
  * Database routes: reading a database, CSV export, creating one, and the
  * row, cell, schema, import and review writes.
  *
+ * @param {Pick<RouteServices, 'databases' | 'workspaces' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createDatabaseRoutes({

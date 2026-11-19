@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { RouteServices } from './route-services' */
 import { ContentError } from '../content-store.mjs';
 import { backlinks, excerpt } from '../page-backlinks.mjs';
 import { findTitleMentions, linkMention } from '../unlinked-mentions.mjs';
@@ -6,6 +8,7 @@ import { findTitleMentions, linkMention } from '../unlinked-mentions.mjs';
  * Note history and link routes: listing, reading and restoring
  * checkpoints, unlinked mentions and linking one, and backlinks.
  *
+ * @param {Pick<RouteServices, 'store' | 'history' | 'checkpoint' | 'linkRenames' | 'pageIndex' | 'backlinkCache' | 'savePost' | 'detail' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createLinkRoutes({

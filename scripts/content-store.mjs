@@ -1,3 +1,4 @@
+/** @import { ContentStore } from './note-types' */
 import { existsSync, readFileSync } from 'node:fs';
 import {
   liveTrashDescendants,
@@ -42,6 +43,11 @@ const slugify = (value) =>
     .replace(/\s+/g, '-')
     .replace(/^\.+/, '') || 'untitled';
 
+/**
+ * @param {string} root
+ * @param {{ workspaceLayout?: boolean }} [options]
+ * @returns {ContentStore}
+ */
 export function createContentStore(root, { workspaceLayout } = {}) {
   root = path.resolve(root);
   if (

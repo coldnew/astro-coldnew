@@ -1,7 +1,10 @@
+// @ts-check
+/** @import { RouteServices } from './route-services' */
 /**
  * Link card routes: bookmark and GitHub repository previews, and the card
  * file cache report, settings and sweep.
  *
+ * @param {Pick<RouteServices, 'bookmarks' | 'github' | 'cardCache' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createCardRoutes({

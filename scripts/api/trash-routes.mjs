@@ -1,8 +1,11 @@
+// @ts-check
+/** @import { RouteServices } from './route-services' */
 /**
  * Trash routes: reviewing what a move or purge affects, unfinished
  * operation recovery, moving to and restoring from the trash, permanent
  * deletion and emptying a workspace's trash.
  *
+ * @param {Pick<RouteServices, 'workspaces' | 'trashReview' | 'trashOperations' | 'sendTrashResult' | 'withSource' | 'detail' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createTrashRoutes({

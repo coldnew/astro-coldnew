@@ -1,9 +1,12 @@
+// @ts-check
+/** @import { RouteServices } from './route-services' */
 import { ContentError } from '../content-store.mjs';
 
 /**
  * Finance routes: receipt upload, download and removal, then every other
  * finance path, handed to the finance API.
  *
+ * @param {Pick<RouteServices, 'finance' | 'withSource' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createFinanceRoutes({
@@ -17,6 +20,7 @@ export function createFinanceRoutes({
       method: 'POST',
       path: '/api/cms/finance/receipts/upload',
       handler: async ({ req, res, url }) => {
+        /** @type {Buffer[]} */
         const chunks = [];
         let size = 0;
         for await (const chunk of req) {
@@ -72,7 +76,7 @@ export function createFinanceRoutes({
         res.setHeader('Cache-Control', 'no-store');
         const payload =
           req.method === 'POST' ? JSON.parse(await getRequestBody(req)) : {};
-        if (!['GET', 'POST'].includes(req.method))
+        if (!['GET', 'POST'].includes(/** @type {string} */ (req.method)))
           throw new ContentError('Method not allowed', 405);
         sendJson(
           res,
