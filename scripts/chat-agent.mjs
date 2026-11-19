@@ -3,6 +3,7 @@
  * @import { PageSummary } from './note-types'
  * @import { CommitOutcome, ToolArgs, ToolContext } from './chat-note-tools.mjs'
  * @import { createDiagramTools } from './diagram-tools.mjs'
+ * @import { Chat } from './chat-store.mjs'
  */
 import { randomUUID } from 'node:crypto';
 import { searchPages } from '../src/components/cms/quick-search.ts';
@@ -282,8 +283,8 @@ function visit(node, fn) {
  * @param {(request: ModelRequest, signal: AbortSignal | undefined, onDelta: (chunk: string) => void) => Promise<ModelReply>} [options.completeStream]
  * @param {{ list(): Promise<PageSummary[]> }} options.notes
  * @param {{
- *   read(id: unknown): Promise<StoredChat>,
- *   update(id: unknown, change: (chat: StoredChat) => StoredChat): Promise<StoredChat>,
+ *   read(id: unknown): Promise<Chat>,
+ *   update(id: unknown, change: (chat: Chat) => Chat): Promise<Chat>,
  * }} options.chats
  * @param {{
  *   run(name: string, args: ToolArgs, context: ToolContext): Promise<unknown>,

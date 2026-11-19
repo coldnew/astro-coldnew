@@ -171,7 +171,7 @@ export function createChatStore(
   let queue = Promise.resolve();
   /**
    * @template T
-   * @param {() => T} fn
+   * @param {() => Promise<T>} fn every operation is async
    */
   const serial = (fn) => {
     const result = queue.then(() => withSource(fn));

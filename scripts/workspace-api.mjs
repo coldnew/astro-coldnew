@@ -1,3 +1,4 @@
+// @ts-check
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -85,6 +86,10 @@ import { createWorkspaceRegistry } from './workspace-registry.mjs';
 import { withWorkspaceSource } from './workspace-transition.mjs';
 import { createWorkspaceWatcher } from './workspace-watcher.mjs';
 
+/** @import { IncomingMessage, ServerResponse } from 'node:http' */
+/** @import { RouteServices } from './api/route-services' */
+/** @import { StoredPage } from './note-types' */
+
 /**
  * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean }} options
  */
@@ -101,6 +106,7 @@ export function createWorkspaceApi({
   commitOnPublish,
 } = {}) {
   const BLOG_DIR = path.resolve(root);
+  /** @type {RouteServices['withSource']} */
   const withSource = (operation) => withWorkspaceSource(BLOG_DIR, operation);
   const git = createWorkspaceGit({
     workspace: path.dirname(BLOG_DIR),
@@ -113,6 +119,10 @@ export function createWorkspaceApi({
       ? { windowMs: Number(process.env.NOTES_HISTORY_WINDOW_MS) }
       : {}
   );
+  /**
+   * @param {StoredPage} page
+   * @param {{ force?: boolean }} [options]
+   */
   const checkpoint = (page, options) =>
     timeNotePhase('checkpoint', () =>
       history.checkpoint(
@@ -138,18 +148,21 @@ export function createWorkspaceApi({
   // Attachments are versioned with the notes; keep the repository small.
   const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
+  /** @type {RouteServices['sendJson']} */
   function sendJson(res, status, payload) {
     res.statusCode = status;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.end(JSON.stringify(payload));
   }
 
+  /** @type {RouteServices['sendHtml']} */
   function sendHtml(res, status, html) {
     res.statusCode = status;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.end(html);
   }
 
+  /** @param {ServerResponse} res */
   function sendNotFound(res) {
     sendJson(res, 404, { error: 'Not found' });
   }
@@ -182,11 +195,12 @@ export function createWorkspaceApi({
 </html>`;
   }
 
+  /** @type {RouteServices['getRequestBody']} */
   function getRequestBody(req) {
     return new Promise((resolve, reject) => {
       let body = '';
       req.setEncoding('utf8');
-      req.on('data', (chunk) => {
+      req.on('data', (/** @type {string} */ chunk) => {
         body += chunk;
         if (body.length > 18 * 1024 * 1024) {
           reject(new Error('Request too large'));
@@ -198,6 +212,11 @@ export function createWorkspaceApi({
     });
   }
 
+  /**
+   * A ZIP upload: raw bytes, or JSON with `zipBase64` and `options`.
+   *
+   * @param {IncomingMessage} req
+   */
   async function parseZipUpload(req) {
     const contentType = req.headers['content-type'] || '';
     if (contentType.includes('application/json')) {
@@ -210,6 +229,7 @@ export function createWorkspaceApi({
         options: payload.options || {},
       };
     }
+    /** @type {Buffer[]} */
     const chunks = [];
     let size = 0;
     for await (const chunk of req) {
@@ -229,6 +249,7 @@ export function createWorkspaceApi({
     };
   }
 
+  /** @param {unknown} value */
   function normalizePostPath(value) {
     if (typeof value !== 'string' || value.length === 0) {
       throw new ContentError('缺少筆記路徑。', 400);
@@ -261,6 +282,7 @@ export function createWorkspaceApi({
     return normalized;
   }
 
+  /** @param {unknown} value */
   function resolvePostPath(value) {
     const relativePath = normalizePostPath(value);
     const fullPath = path.resolve(BLOG_DIR, relativePath);
@@ -272,6 +294,7 @@ export function createWorkspaceApi({
     return { relativePath, fullPath };
   }
 
+  /** @param {string} value */
   function slugifyFileName(value) {
     return value
       .trim()
@@ -282,6 +305,11 @@ export function createWorkspaceApi({
       .replace(/^-|-$/g, '');
   }
 
+  /**
+   * @param {string | undefined} value
+   * @param {string} fallbackExt
+   * @param {string} [fallbackName]
+   */
   function sanitizeAssetFileName(value, fallbackExt, fallbackName = 'image') {
     const parsed = path.parse(value || '');
     const base =
@@ -292,13 +320,20 @@ export function createWorkspaceApi({
     return `${base}${ext}`;
   }
 
+  /** @param {string} value */
   function normalizeAssetUrlPart(value) {
     return value.split(path.sep).join('/');
   }
 
   const store = createContentStore(BLOG_DIR);
   const ai = createAiService(path.dirname(BLOG_DIR));
-  /** Content-addressed attachments: X media and bookmark images. */
+  /**
+   * Content-addressed attachments: X media and bookmark images.
+   *
+   * @param {string} folder
+   * @param {Buffer} bytes
+   * @param {string} extension
+   */
   const saveHashedFile = async (folder, bytes, extension) => {
     const directory = path.join(BLOG_DIR, folder);
     const name = `${createHash('sha256').update(bytes).digest('hex')}.${extension}`;
@@ -307,6 +342,10 @@ export function createWorkspaceApi({
     );
     return `/blog/${folder}/${name}`;
   };
+  /**
+   * @param {Buffer} bytes
+   * @param {string} [extension] webp or mp4
+   */
   const saveTwitterFile = async (bytes, extension = 'webp') => {
     if (!['webp', 'mp4'].includes(extension))
       throw new ContentError('Invalid X attachment type');
@@ -347,9 +386,12 @@ export function createWorkspaceApi({
   });
   // AI chats are private MDX files next to pages/, never part of the blog.
   const chats = createChatStore(path.join(path.dirname(BLOG_DIR), 'chats'), {
-    withSource,
+    // chat-store passes only async operations; withSource resolves to what
+    // their promise resolves to, as its `T` (a promise) does.
+    withSource: /** @type {<T>(operation: () => T) => T} */ (withSource),
   });
   // Forced checkpoint before an AI write; its id lets the chat undo exactly it.
+  /** @param {StoredPage} page */
   const aiCheckpoint = async (page) =>
     (await checkpoint(page, { force: true })) ??
     (await history.list(page.id))[0]?.id ??
@@ -374,6 +416,10 @@ export function createWorkspaceApi({
   /**
    * Copies a pending diagram into the page's folder as
    * diagrams/<slug>.archify.html and .archify.json; returns the block.
+   */
+  /**
+   * @param {unknown} id
+   * @param {unknown} postPath
    */
   async function placeDiagram(id, postPath) {
     const pending = await diagramStore.get(id);
@@ -420,7 +466,13 @@ export function createWorkspaceApi({
       return {
         page,
         props,
-        mdx: writeComponent(componentByName('ArchifyDiagram'), props),
+        mdx: writeComponent(
+          // ArchifyDiagram is one of the registered components.
+          /** @type {NonNullable<ReturnType<typeof componentByName>>} */ (
+            componentByName('ArchifyDiagram')
+          ),
+          props
+        ),
       };
     });
   }
@@ -428,6 +480,7 @@ export function createWorkspaceApi({
    * 重新產生 an archify block: the inline AI gets its saved candidate (from
    * the page's own folder only) and redraws it at the repo's current HEAD.
    */
+  /** @param {any} request parsed request body, read with String() */
   async function regeneratePayload(request) {
     const page = await store.read(String(request?.path ?? ''));
     const candidate = String(request?.candidate ?? '');
@@ -475,7 +528,12 @@ export function createWorkspaceApi({
       },
     }),
   });
-  /** With 「AI 修改後自動提交」 on, commits the notes an answer changed. */
+  /**
+   * With 「AI 修改後自動提交」 on, commits the notes an answer changed.
+   *
+   * @param {{ pageId: string, title?: string }[]} changes
+   * @param {string} verb
+   */
   async function commitAiChanges(changes, verb) {
     if (!changes.length || (await ai.settings()).commitEdits !== true) return;
     const ids = new Set(changes.map((change) => change.pageId));
@@ -559,6 +617,8 @@ export function createWorkspaceApi({
    * folder and the publication files it changed. Built from HEAD plus only
    * these paths, so other staged or unsaved work is never included. A
    * failure never undoes the publish; it is reported to the panel.
+   *
+   * @type {RouteServices['commitPublication']}
    */
   const commitPublication = (page, verb, title) =>
     commitWorkspace(
@@ -572,6 +632,10 @@ export function createWorkspaceApi({
   /**
    * Commits the given notes (file and attachment folder) and, for a
    * publish, the publication snapshot to the workspace repository.
+   *
+   * @param {{ path: string }[]} notes
+   * @param {string} message
+   * @param {{ publications?: boolean, failure: string }} options
    */
   async function commitWorkspace(
     notes,
@@ -643,7 +707,7 @@ export function createWorkspaceApi({
     } catch (cause) {
       return {
         state: 'failed',
-        message: `${failure}：${cause?.message ?? cause}`,
+        message: `${failure}：${/** @type {{ message?: unknown } | null | undefined} */ (cause)?.message ?? cause}`,
       };
     }
   }
@@ -655,6 +719,11 @@ export function createWorkspaceApi({
     publications,
     operations: rawTrashOperations,
   });
+  /**
+   * @param {Parameters<typeof trackedTrashOperations.purge>[0]} target
+   * @param {string} [workspaceId]
+   * @returns {ReturnType<typeof trackedTrashOperations.purge>}
+   */
   const reviewedPurge = async (target, workspaceId) => {
     try {
       await trashReview.guard('purge', target, workspaceId);
@@ -668,7 +737,7 @@ export function createWorkspaceApi({
           error instanceof ContentError
             ? error.message
             : '無法核對確認內容，請重試。',
-        status: error.status ?? 500,
+        status: /** @type {{ status?: number }} */ (error).status ?? 500,
         purgedIds: [],
         retryTargets: [target],
       };
@@ -676,13 +745,18 @@ export function createWorkspaceApi({
   };
   const trashOperations = {
     ...trackedTrashOperations,
-    move: async (target) => {
+    move: async (
+      /** @type {Parameters<typeof trackedTrashOperations.move>[0]} */ target
+    ) => {
       await trashReview.guard('move', target);
       return trackedTrashOperations.move(target);
     },
     purge: reviewedPurge,
-    empty: (payload) => rawTrashOperations.empty(payload, reviewedPurge),
+    empty: (
+      /** @type {Parameters<typeof rawTrashOperations.empty>[0]} */ payload
+    ) => rawTrashOperations.empty(payload, reviewedPurge),
   };
+  /** @type {RouteServices['sendTrashResult']} */
   const sendTrashResult = (res, result) =>
     sendJson(res, result.ok ? 200 : 409, {
       kind: 'trash-operation-v1',
@@ -697,6 +771,7 @@ export function createWorkspaceApi({
     store,
     save: (payload) => savePost(payload),
   });
+  /** @type {RouteServices['detail']} */
   const detail = (post) => ({
     ...post,
     previewUrl: `/preview?page=${encodeURIComponent(post.id)}`,
@@ -708,6 +783,7 @@ export function createWorkspaceApi({
       published: Boolean(manifest.entries[post.id]),
     }));
   };
+  /** @param {unknown} value */
   const readPost = async (value) => detail(await store.read(value));
   // Parsed page links by page id and revision; rebuilt lazily after edits.
   const backlinkCache = new Map();
@@ -716,6 +792,7 @@ export function createWorkspaceApi({
     store,
     checkpoint,
   });
+  /** @param {any} payload parsed request body, checked by the store */
   const savePost = async (payload) => {
     if (hasUnresolvedOfflineReferences(payload.markdown))
       throw new ContentError(
@@ -743,6 +820,11 @@ export function createWorkspaceApi({
     save: (payload) => reliableSave.execute(payload),
   });
 
+  /**
+   * The folder an attachment goes to and the link prefix the note uses.
+   *
+   * @param {any} payload parsed request body
+   */
   function getAssetLocation(payload) {
     const rawPostPath =
       typeof payload.postPath === 'string' && payload.postPath.length > 0
@@ -776,6 +858,9 @@ export function createWorkspaceApi({
   /**
    * An attachment for a named note goes only beside a note that exists, in
    * either layout; the note's stored path replaces the requested one.
+   *
+   * @param {any} payload parsed request body
+   * @returns {Promise<any>}
    */
   async function withAttachmentNote(payload) {
     if (!payload.postPath) return payload;
@@ -791,6 +876,7 @@ export function createWorkspaceApi({
     }
   }
 
+  /** @param {any} payload parsed request body */
   async function uploadImage(payload) {
     payload = await withAttachmentNote(payload);
     let fileNameInput = String(payload.fileName ?? '');
@@ -800,7 +886,8 @@ export function createWorkspaceApi({
     };
     let mimeType = imageFileMime(file);
     const heif = isHeifImage(file);
-    if (!heif && !SUPPORTED_IMAGE_TYPES.has(mimeType)) {
+    // A null type is not in the map, so it is refused here.
+    if (!heif && !SUPPORTED_IMAGE_TYPES.has(/** @type {string} */ (mimeType))) {
       throw new ContentError(
         '只能上傳 PNG、JPEG、GIF、WebP、AVIF、SVG 或 HEIC／HEIF 圖片。',
         400
@@ -808,6 +895,7 @@ export function createWorkspaceApi({
     }
 
     const base64 = typeof payload.data === 'string' ? payload.data : '';
+    /** @type {Buffer} */
     let buffer = Buffer.from(base64, 'base64');
     if (buffer.byteLength === 0) {
       throw new ContentError('缺少圖片內容。', 400);
@@ -825,7 +913,10 @@ export function createWorkspaceApi({
       fileNameInput = `${path.parse(fileNameInput).name || 'image'}.jpg`;
       mimeType = 'image/jpeg';
     }
-    const fallbackExt = SUPPORTED_IMAGE_TYPES.get(mimeType);
+    // A supported type by now (checked above, or JPEG after converting).
+    const fallbackExt = /** @type {string} */ (
+      SUPPORTED_IMAGE_TYPES.get(/** @type {string} */ (mimeType))
+    );
     if (
       !SUPPORTED_IMAGE_EXTENSIONS.has(path.extname(fileNameInput).toLowerCase())
     )
@@ -852,7 +943,12 @@ export function createWorkspaceApi({
     };
   }
 
-  /** Any attachment, sent as the raw request body, into the page's folder. */
+  /**
+   * Any attachment, sent as the raw request body, into the page's folder.
+   *
+   * @param {IncomingMessage} req
+   * @param {any} payload the query fields
+   */
   async function uploadFile(req, payload) {
     const extension = path.extname(String(payload.name ?? '')).toLowerCase();
     if (!ATTACHMENT_EXTENSIONS.has(extension))
@@ -860,6 +956,7 @@ export function createWorkspaceApi({
         `不支援的檔案類型${extension ? `（${extension}）` : ''}`,
         415
       );
+    /** @type {Buffer[]} */
     const chunks = [];
     let size = 0;
     for await (const chunk of req) {
@@ -1084,6 +1181,11 @@ export function createWorkspaceApi({
     sendJson,
   });
 
+  /**
+   * @param {IncomingMessage} req
+   * @param {ServerResponse} res
+   * @param {() => void} next
+   */
   const handle = async (req, res, next) => {
     if (!req.url) {
       next();
@@ -1091,6 +1193,7 @@ export function createWorkspaceApi({
     }
 
     const url = new URL(req.url, 'http://localhost');
+    /** @type {Record<string, string>} */
     const aliases = {
       '/api/workspace/pages': '/api/cms/posts',
       '/api/workspace/page': '/api/cms/post',

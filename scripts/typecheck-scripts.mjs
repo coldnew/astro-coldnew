@@ -123,6 +123,7 @@ export const COVERED = [
   'scripts/trash-review.mjs',
   'scripts/twitter-service.mjs',
   'scripts/unlinked-mentions.mjs',
+  'scripts/workspace-api.mjs',
   'scripts/workspace-backup.mjs',
   'scripts/workspace-blueprints.mjs',
   'scripts/workspace-content-store.mjs',
@@ -142,11 +143,9 @@ export const COVERED = [
   'scripts/writer-lock.mjs',
 ];
 
-/**
- * Runtime modules not checked yet (TODO MNT06, see docs/tasks.md):
- * `workspace-api` is the last one.
- */
-export const EXCLUDED = ['scripts/workspace-api.mjs'];
+/** Runtime modules not checked yet: none since MNT06 part 1. */
+/** @type {string[]} */
+export const EXCLUDED = [];
 
 const PRAGMA = /^(#![^\n]*\n)?\/\/ @ts-check\n/;
 
