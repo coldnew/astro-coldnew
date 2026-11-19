@@ -107,6 +107,9 @@ export async function startApi({ files = {}, git = false, api = {} }: Options) {
           port: address.port,
           method,
           path: route,
+          // A fresh connection per request: a streamed response answers
+          // `Connection: keep-alive`, so a pooled socket could be reused.
+          agent: false,
           headers: { Connection: 'close', ...headers },
         },
         (response) => {
