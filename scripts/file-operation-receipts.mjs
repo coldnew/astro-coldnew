@@ -362,13 +362,16 @@ export function createFileOperationReceipts({
           result = await operation();
         } catch (cause) {
           if (!record.steps.length) throw cause;
+          // An operation may reject with any value, `null` and `undefined` included.
+          const details =
+            /** @type {{ status?: number, code?: string } | null | undefined} */ (
+              cause
+            );
           const error = new ContentError(
             `${cause instanceof Error ? cause.message : String(cause)}；請重新開啟${noun}核對操作紀錄與目前來源，不要直接重送舊操作。紀錄本身也可能因磁碟錯誤未能完整保存。`,
-            /** @type {{ status?: number }} */ (cause).status ?? 503
+            details?.status ?? 503
           );
-          error.code =
-            /** @type {{ code?: string }} */ (cause).code ??
-            `${codePrefix}_PARTIAL`;
+          error.code = details?.code ?? `${codePrefix}_PARTIAL`;
           error.cause = cause;
           throw error;
         }
