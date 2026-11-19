@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { ContentStore, NotePayload, PageSummary, StoredPage } from './note-types' */
 import { createHash, randomUUID } from 'node:crypto';
 import {
   link,
@@ -19,17 +21,29 @@ import {
 import { localReference, noteReferences } from './note-references.mjs';
 import { withWorkspaceSource } from './workspace-transition.mjs';
 
-const hash = (raw) => createHash('sha256').update(raw).digest('hex');
-const exists = async (file) => {
+const hash = (/** @type {string} */ raw) =>
+  createHash('sha256').update(raw).digest('hex');
+const exists = async (/** @type {string} */ file) => {
   try {
     await realpath(file);
     return true;
   } catch (error) {
-    if (error.code === 'ENOENT') return false;
+    if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+      return false;
     throw error;
   }
 };
-const canonical = (value) => /^[a-z0-9-]{1,80}\/[^/]+\.mdx?$/.test(value);
+const canonical = (/** @type {string} */ value) =>
+  /^[a-z0-9-]{1,80}\/[^/]+\.mdx?$/.test(value);
+/**
+ * The workspace-title layout over a flat store: pages live at
+ * `<workspace>/<title>.mdx`, and renames go through a move journal.
+ *
+ * @param {string} root
+ * @param {ContentStore} flat the same root read as a flat store
+ * @param {{ writeJson?: typeof atomicNoteJson }} [options]
+ * @returns {ContentStore}
+ */
 export function createWorkspaceContentStore(
   root,
   flat,
@@ -37,7 +51,7 @@ export function createWorkspaceContentStore(
 ) {
   root = path.resolve(root);
   const journal = path.join(root, '.move.json');
-  const full = (value) => {
+  const full = (/** @type {unknown} */ value) => {
     if (
       typeof value !== 'string' ||
       !value ||
@@ -52,6 +66,7 @@ export function createWorkspaceContentStore(
       throw new ContentError('Invalid document path');
     return file;
   };
+  /** @param {unknown} value */
   async function safeFile(value) {
     const file = full(value);
     let current = root;
@@ -62,6 +77,7 @@ export function createWorkspaceContentStore(
     }
     return file;
   }
+  /** @param {string} file */
   async function removeSynced(file) {
     await unlink(file);
     const directory = await open(path.dirname(file), 'r');
@@ -71,6 +87,7 @@ export function createWorkspaceContentStore(
       await directory.close();
     }
   }
+  /** @param {string} [expectedJournal] */
   async function recover(expectedJournal) {
     let move, raw;
     try {
@@ -82,7 +99,8 @@ export function createWorkspaceContentStore(
         );
       move = JSON.parse(raw);
     } catch (error) {
-      if (error.code === 'ENOENT') return;
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+        return;
       throw new ContentError(
         '筆記移動紀錄損壞，請保留來源與 .move.json 後核對',
         409
@@ -186,15 +204,23 @@ export function createWorkspaceContentStore(
     return { committed: Boolean(entry), backup };
   }
   // Every local store instance and the SSE reader share the same source queue.
+  /**
+   * @template T
+   * @param {() => T | Promise<T>} operation
+   */
   const serial = (operation) =>
     withWorkspaceSource(root, async () => {
       await recover();
       return operation();
     });
+  /**
+   * @param {unknown} value
+   * @returns {Promise<StoredPage>}
+   */
   async function readInternal(value) {
     await safeFile(value);
     const redirects = await pathRedirects(root),
-      entry = redirects.redirects[value];
+      entry = redirects.redirects[/** @type {string} */ (value)];
     if (entry) {
       const page = await flat.read(entry.target);
       if (page.id !== entry.id)
@@ -203,6 +229,7 @@ export function createWorkspaceContentStore(
     }
     return flat.read(value);
   }
+  /** @returns {Promise<PageSummary[]>} */
   async function listInternal() {
     const redirects = await pathRedirects(root);
     const pages = (await flat.list()).filter(
@@ -219,7 +246,14 @@ export function createWorkspaceContentStore(
     }
     return pages;
   }
+  /**
+   * @param {unknown} workspace
+   * @param {unknown} title
+   * @param {string} extension
+   * @param {unknown} id
+   */
   async function destination(workspace, title, extension, id) {
+    /** @type {Map<string, string>} */
     const occupied = new Map();
     for (const page of await listInternal())
       occupied.set(
@@ -232,6 +266,10 @@ export function createWorkspaceContentStore(
       occupied.set(key.normalize('NFC').toLocaleLowerCase('en-US'), value.id);
     return chooseTitlePath(workspace, title, extension, occupied, id);
   }
+  /**
+   * @param {string} markdown
+   * @param {string} notePath
+   */
   async function portableMarkdown(markdown, notePath) {
     if (!markdown) return markdown;
     const pages = await listInternal(),
@@ -251,6 +289,10 @@ export function createWorkspaceContentStore(
       }
     ).markdown;
   }
+  /**
+   * @param {StoredPage} page
+   * @param {string} workspace
+   */
   async function copyAttachments(page, workspace) {
     const { references } = noteReferences(
       page.markdown,
@@ -300,13 +342,20 @@ export function createWorkspaceContentStore(
     } catch (cause) {
       const error = new ContentError(
         `附件準備未完成，本次尚未移動原工作區的筆記。已核對 ${verified.size} 份目標附件，完整副本會保留；請處理原因後再重試，重試會重新核對內容。${cause instanceof Error ? cause.message : String(cause)}`,
-        cause?.status ?? 500
+        /** @type {{ status?: number } | undefined} */ (cause)?.status ?? 500
       );
       error.code = 'ATTACHMENT_TRANSFER_INCOMPLETE';
       throw error;
     }
   }
 
+  /**
+   * @template T
+   * @param {StoredPage} page
+   * @param {string} target
+   * @param {(file: string, revision: string) => Promise<T>} operation
+   * @returns {Promise<T>}
+   */
   async function relocate(page, target, operation) {
     if (page.path === target) return operation(page.path, page.revision);
     const from = await safeFile(page.path),
@@ -326,7 +375,7 @@ export function createWorkspaceContentStore(
     } catch (cause) {
       const report = new ContentError(
         `尚未建立移動目的檔，原筆記未變更；復原紀錄可能已建立，請重新讀取並檢查儲存空間／權限後再操作。${cause instanceof Error ? cause.message : String(cause)}`,
-        cause?.status ?? 503
+        /** @type {{ status?: number } | undefined} */ (cause)?.status ?? 503
       );
       report.code = 'NOTE_MOVE_INCOMPLETE';
       report.cause = cause;
@@ -378,7 +427,8 @@ export function createWorkspaceContentStore(
         } catch (cause) {
           const report = new ContentError(
             `目的檔尚未建立，原筆記未變更；移動紀錄的清理未確認，請先保留並核對 .move.json。${cause instanceof Error ? cause.message : String(cause)}`,
-            cause?.status ?? 503
+            /** @type {{ status?: number } | undefined} */ (cause)?.status ??
+              503
           );
           report.code = 'NOTE_MOVE_INCOMPLETE';
           report.cause = cause;
@@ -386,7 +436,10 @@ export function createWorkspaceContentStore(
         }
         const report = new ContentError(
           `目的檔尚未建立，原筆記未變更，請核對目標與權限再操作。${error instanceof Error ? error.message : String(error)}`,
-          error.code === 'EEXIST' ? 409 : (error?.status ?? 503)
+          // biome-ignore format: keeps the JSDoc cast on `error`, not the whole `??`
+          /** @type {NodeJS.ErrnoException} */ (error).code === 'EEXIST'
+            ? 409
+            : (/** @type {{ status?: number } | undefined} */ (error)?.status ?? 503)
         );
         report.code = 'NOTE_MOVE_INCOMPLETE';
         report.cause = error;
@@ -398,7 +451,7 @@ export function createWorkspaceContentStore(
       } catch (cause) {
         const report = new ContentError(
           `移動／改名未全部確認，已完成的檔案與完整副本會保留；請先備份並核對來源、目的位置及 .move.json，不要盲目重送。${cause instanceof Error ? cause.message : String(cause)}`,
-          cause?.status ?? 503
+          /** @type {{ status?: number } | undefined} */ (cause)?.status ?? 503
         );
         report.code = 'NOTE_MOVE_INCOMPLETE';
         report.cause = cause;
@@ -406,20 +459,23 @@ export function createWorkspaceContentStore(
       }
       const report = new ContentError(
         `移動／改名未獲完整確認。${!recovered ? '移動紀錄已不存在，可能已完成清理；請重新讀取目前路徑與目的版本核對。' : recovered.committed ? '目前索引已選定完整目的檔，請重讀目前版本核對。' : `已保留原路徑；目的草稿副本保留於 ${recovered.backup ?? '工作區 backups 目錄'}，請核對後再操作。`}${error instanceof Error ? error.message : String(error)}`,
-        error?.status ?? 503
+        /** @type {{ status?: number } | undefined} */ (error)?.status ?? 503
       );
       report.code = 'NOTE_MOVE_INCOMPLETE';
       report.cause = error;
       throw report;
     }
   }
+  /** @param {NotePayload} payload */
   async function save(payload) {
+    /** @type {StoredPage | undefined} */
     let previous;
     if (payload.path) {
       try {
         previous = await readInternal(payload.path);
       } catch (error) {
-        if (error.status !== 404) throw error;
+        if (/** @type {{ status?: number }} */ (error).status !== 404)
+          throw error;
       }
     }
     if (previous && payload.revision !== previous.revision)
@@ -475,6 +531,7 @@ export function createWorkspaceContentStore(
       revision: undefined,
     });
   }
+  /** @param {NotePayload} payload */
   async function transfer(payload) {
     const page = await readInternal(payload.path);
     if (page.revision !== payload.revision)
@@ -500,8 +557,10 @@ export function createWorkspaceContentStore(
     });
   }
   /** New pages under one listing; titles get distinct paths in order. */
+  /** @param {NotePayload[]} payloads */
   async function createMany(payloads) {
     const pages = await listInternal();
+    /** @type {Map<string, string>} */
     const occupied = new Map();
     for (const page of pages)
       occupied.set(
@@ -512,6 +571,7 @@ export function createWorkspaceContentStore(
       (await pathRedirects(root)).redirects
     ))
       occupied.set(key.normalize('NFC').toLocaleLowerCase('en-US'), value.id);
+    /** @type {NotePayload[]} */
     const planned = [];
     for (const payload of payloads) {
       if (payload.revision || payload.path)
@@ -537,13 +597,22 @@ export function createWorkspaceContentStore(
     }
     return flat.createMany(planned);
   }
+  /**
+   * @template {'move' | 'trash' | 'restore' | 'restoreOne' | 'purge'} M
+   * @param {M} method
+   * @param {NotePayload} payload
+   * @returns {Promise<Awaited<ReturnType<ContentStore[M]>>>}
+   */
   const withPage = (method, payload) =>
     serial(async () => {
       const page = await readInternal(payload.path);
+      /** @type {NotePayload} */
       const next = { ...payload, path: page.path };
       if (payload.targetPath)
         next.targetPath = (await readInternal(payload.targetPath)).path;
-      return flat[method](next);
+      // TypeScript resolves `flat[method]` to the union of the five methods;
+      // the result is the one that `method` names.
+      return /** @type {ReturnType<ContentStore[M]>} */ (flat[method](next));
     });
   return {
     workspaceLayout: true,
