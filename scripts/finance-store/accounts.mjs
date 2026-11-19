@@ -1,0 +1,111 @@
+import { ACCOUNT_TYPES } from '../finance-source.mjs';
+import { currency, fail, moneyMinor, text, uuid } from './values.mjs';
+
+/** Accounts: lookups shared by the ledger and account create, update and delete. */
+export function createFinanceAccounts({ atomic, db }) {
+  const account = (workspace, id) =>
+    db
+      .prepare('SELECT * FROM accounts WHERE workspace=? AND id=?')
+      .get(workspace, id) || fail('找不到這個工作區的帳戶', 404);
+  const transaction = (workspace, id) =>
+    db
+      .prepare('SELECT * FROM transactions WHERE workspace=? AND id=?')
+      .get(workspace, uuid(id)) || fail('找不到這個工作區的紀錄', 404);
+  const flag = (value, name) =>
+    typeof value === 'boolean' ? Number(value) : fail(`${name}格式無效`);
+  const order = (value) =>
+    Number.isSafeInteger(value) && Math.abs(value) <= 1e9
+      ? value
+      : fail('排序值無效');
+  const accountType = (value) =>
+    ACCOUNT_TYPES.includes(value) ? value : fail('帳戶類型無效');
+  function createAccount(workspace, payload) {
+    const id = uuid(payload.id),
+      name = text(payload.name, 80, '帳戶名稱'),
+      unit = currency(payload.currency),
+      type = accountType(payload.type ?? 'bank');
+    if (!name) fail('請填寫帳戶名稱');
+    const opening = moneyMinor(payload.opening ?? '0', unit, true);
+    return atomic(() => {
+      const old = db.prepare('SELECT * FROM accounts WHERE id=?').get(id);
+      if (old) {
+        if (
+          old.workspace === workspace &&
+          old.name === name &&
+          old.currency === unit &&
+          old.opening === opening
+        )
+          return old;
+        fail('帳戶 ID 已使用', 409);
+      }
+      if (
+        db
+          .prepare('SELECT 1 FROM accounts WHERE workspace=? AND name=?')
+          .get(workspace, name)
+      )
+        fail('帳戶名稱已存在', 409);
+      const sort =
+        db
+          .prepare('SELECT MAX(sort) AS sort FROM accounts WHERE workspace=?')
+          .get(workspace).sort ?? 0;
+      db.prepare(
+        'INSERT INTO accounts(id,workspace,name,currency,opening,type,archived,sort) VALUES(?,?,?,?,?,?,0,?)'
+      ).run(id, workspace, name, unit, opening, type, sort + 1);
+      return account(workspace, id);
+    });
+  }
+  /** Name, type, opening balance, archive and order; the currency is fixed. */
+  function updateAccount(workspace, payload) {
+    return atomic(() => {
+      const row = account(workspace, text(payload.id, 80, '帳戶'));
+      const next = { ...row };
+      if (payload.name !== undefined) {
+        next.name = text(payload.name, 80, '帳戶名稱');
+        if (!next.name) fail('請填寫帳戶名稱');
+        if (
+          next.name !== row.name &&
+          db
+            .prepare('SELECT 1 FROM accounts WHERE workspace=? AND name=?')
+            .get(workspace, next.name)
+        )
+          fail('帳戶名稱已存在', 409);
+      }
+      if (payload.type !== undefined) next.type = accountType(payload.type);
+      if (payload.opening !== undefined)
+        next.opening = moneyMinor(payload.opening, row.currency, true);
+      if (payload.archived !== undefined)
+        next.archived = flag(payload.archived, '封存');
+      if (payload.sort !== undefined) next.sort = order(payload.sort);
+      db.prepare(
+        'UPDATE accounts SET name=?,type=?,opening=?,archived=?,sort=? WHERE id=?'
+      ).run(
+        next.name,
+        next.type,
+        next.opening,
+        next.archived,
+        next.sort,
+        row.id
+      );
+      return account(workspace, row.id);
+    });
+  }
+  /** Only an account no transaction uses can be removed; others archive. */
+  function deleteAccount(workspace, id) {
+    return atomic(() => {
+      const row = account(workspace, text(id, 80, '帳戶'));
+      if (db.prepare('SELECT 1 FROM postings WHERE accountId=?').get(row.id))
+        fail('這個帳戶已有交易，請改用封存', 409);
+      db.prepare('DELETE FROM accounts WHERE id=?').run(row.id);
+      return { id: row.id };
+    });
+  }
+  return {
+    account,
+    transaction,
+    flag,
+    order,
+    createAccount,
+    updateAccount,
+    deleteAccount,
+  };
+}
