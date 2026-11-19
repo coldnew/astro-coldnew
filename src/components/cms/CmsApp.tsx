@@ -6801,7 +6801,7 @@ export function CmsApp() {
       });
       setStatus('檔案已插入，正在儲存…');
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
       setStatus('檔案上傳失敗');
     }
   };
@@ -6896,7 +6896,7 @@ export function CmsApp() {
       setRecentUploads((current) => [...uploaded, ...current].slice(0, 4));
       setStatus('圖片已插入，正在儲存…');
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
       setStatus('圖片上傳失敗');
     } finally {
       uploadingRef.current = false;

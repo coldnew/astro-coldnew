@@ -1,5 +1,6 @@
 import { ImageUp, Link2, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { errorText } from './request-utils';
 
 const EMOJI = [
   '📝',
@@ -165,7 +166,7 @@ export function CoverPicker({
           try {
             await onUpload(chosen);
           } catch (cause) {
-            setError(cause instanceof Error ? cause.message : String(cause));
+            setError(errorText(cause));
           } finally {
             setBusy(false);
           }

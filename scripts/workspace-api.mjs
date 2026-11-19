@@ -231,12 +231,12 @@ export function createWorkspaceApi({
 
   function normalizePostPath(value) {
     if (typeof value !== 'string' || value.length === 0) {
-      throw new Error('Missing post path');
+      throw new ContentError('缺少筆記路徑。', 400);
     }
 
     const decoded = decodeURIComponent(value);
     if (path.isAbsolute(decoded) || decoded.includes('\0')) {
-      throw new Error('Invalid post path');
+      throw new ContentError('筆記路徑無效。', 400);
     }
 
     const normalized = path.normalize(decoded);
@@ -244,12 +244,12 @@ export function createWorkspaceApi({
       normalized.startsWith('..') ||
       normalized.includes(`${path.sep}..${path.sep}`)
     ) {
-      throw new Error('Invalid post path');
+      throw new ContentError('筆記路徑無效。', 400);
     }
 
     const ext = path.extname(normalized);
     if (!SUPPORTED_EXTENSIONS.has(ext)) {
-      throw new Error('Post path must end with .md or .mdx');
+      throw new ContentError('筆記路徑必須以 .md 或 .mdx 結尾。', 400);
     }
 
     return normalized;
@@ -260,7 +260,7 @@ export function createWorkspaceApi({
     const fullPath = path.resolve(BLOG_DIR, relativePath);
 
     if (!fullPath.startsWith(`${BLOG_DIR}${path.sep}`)) {
-      throw new Error('Post path escapes blog content directory');
+      throw new ContentError('筆記路徑超出筆記資料夾。', 400);
     }
 
     return { relativePath, fullPath };
@@ -795,16 +795,19 @@ export function createWorkspaceApi({
     let mimeType = imageFileMime(file);
     const heif = isHeifImage(file);
     if (!heif && !SUPPORTED_IMAGE_TYPES.has(mimeType)) {
-      throw new Error('Only image uploads are supported');
+      throw new ContentError(
+        '只能上傳 PNG、JPEG、GIF、WebP、AVIF、SVG 或 HEIC／HEIF 圖片。',
+        400
+      );
     }
 
     const base64 = typeof payload.data === 'string' ? payload.data : '';
     let buffer = Buffer.from(base64, 'base64');
     if (buffer.byteLength === 0) {
-      throw new Error('Missing upload data');
+      throw new ContentError('缺少圖片內容。', 400);
     }
     if (buffer.byteLength > MAX_UPLOAD_BYTES) {
-      throw new Error('Image is larger than 12MB');
+      throw new ContentError('圖片超過 12 MB 上限。', 413);
     }
     if (heif) {
       buffer = await heifToJpeg(buffer);
@@ -824,7 +827,7 @@ export function createWorkspaceApi({
 
     const { assetDir, markdownPrefix } = getAssetLocation(payload);
     if (!assetDir.startsWith(`${BLOG_DIR}${path.sep}`)) {
-      throw new Error('Upload path escapes blog content directory');
+      throw new ContentError('上傳路徑超出筆記資料夾。', 400);
     }
 
     const cleanName = sanitizeAssetFileName(fileNameInput, fallbackExt);
@@ -867,7 +870,7 @@ export function createWorkspaceApi({
       payload = await withAttachmentNote(payload);
       const { assetDir, markdownPrefix } = getAssetLocation(payload);
       if (!assetDir.startsWith(`${BLOG_DIR}${path.sep}`))
-        throw new ContentError('Upload path escapes blog content directory');
+        throw new ContentError('上傳路徑超出筆記資料夾。', 400);
       const fileName = await writeAttachment(
         BLOG_DIR,
         assetDir,

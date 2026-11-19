@@ -94,6 +94,12 @@ test('POST upload stores an image beside the page and answers its asset', async 
     '{}': await f.post('/api/cms/upload', {}),
     empty: await f.post('/api/cms/upload'),
     broken: await f.post('/api/cms/upload', '{not json'),
+    'too large': await f.post('/api/cms/upload', {
+      postPath: 'note.mdx',
+      fileName: 'a.png',
+      mimeType: 'image/png',
+      data: Buffer.alloc(12 * 1024 * 1024 + 1).toString('base64'),
+    }),
   }).toMatchInlineSnapshot(`
     {
       "broken": {
@@ -104,9 +110,9 @@ test('POST upload stores an image beside the page and answers its asset', async 
       },
       "empty": {
         "json": {
-          "error": "Only image uploads are supported",
+          "error": "只能上傳 PNG、JPEG、GIF、WebP、AVIF、SVG 或 HEIC／HEIF 圖片。",
         },
-        "status": 500,
+        "status": 400,
       },
       "escape": {
         "json": {
@@ -122,9 +128,9 @@ test('POST upload stores an image beside the page and answers its asset', async 
       },
       "no data": {
         "json": {
-          "error": "Missing upload data",
+          "error": "缺少圖片內容。",
         },
-        "status": 500,
+        "status": 400,
       },
       "not a note": {
         "json": {
@@ -134,15 +140,21 @@ test('POST upload stores an image beside the page and answers its asset', async 
       },
       "not image": {
         "json": {
-          "error": "Only image uploads are supported",
+          "error": "只能上傳 PNG、JPEG、GIF、WebP、AVIF、SVG 或 HEIC／HEIF 圖片。",
         },
-        "status": 500,
+        "status": 400,
+      },
+      "too large": {
+        "json": {
+          "error": "圖片超過 12 MB 上限。",
+        },
+        "status": 413,
       },
       "{}": {
         "json": {
-          "error": "Only image uploads are supported",
+          "error": "只能上傳 PNG、JPEG、GIF、WebP、AVIF、SVG 或 HEIC／HEIF 圖片。",
         },
-        "status": 500,
+        "status": 400,
       },
     }
   `);

@@ -10,6 +10,7 @@ import { IMAGE_PICKER_ACCEPT } from '../../lib/image-files';
 import { ImageBlock } from './ImageBlock';
 import { imageProps } from './image-model';
 import { ImageUploadContext } from './page-context';
+import { errorText } from './request-utils';
 import './ImageCarousel.css';
 
 function ImageCarouselBlock({
@@ -138,7 +139,7 @@ function ImageCarouselBlock({
       }
     } catch (error) {
       setUploadError(
-        error instanceof Error ? error.message : '圖片上傳失敗，請重試。'
+        error instanceof Error ? errorText(error) : '圖片上傳失敗，請重試。'
       );
     } finally {
       setAdding(false);

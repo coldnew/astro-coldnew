@@ -17,6 +17,7 @@ import {
   noteImageUrl,
   PagePathContext,
 } from './page-context';
+import { errorText } from './request-utils';
 
 const clamp = (width: number) => Math.round(Math.max(10, Math.min(100, width)));
 
@@ -114,7 +115,7 @@ export function ImageBlock({
         alt: props.alt || result.fileName.replace(/\.[^.]+$/, ''),
       });
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(errorText(reason));
     } finally {
       setBusy(false);
     }
