@@ -725,12 +725,14 @@ export function createNoteTools({
     };
     context.changes.push(record);
     context.sources.add(saved.id);
+    // Later tools in this answer (search_notes, list_recent_notes) read the
+    // list fields (`title`, `modifiedAt`, …), so keep the list() shape.
+    const summary = (await store.list()).find((item) => item.id === saved.id);
     const listed = context.pages.findIndex((item) => item.id === saved.id);
-    // BUG (reported, not fixed): `saved` is a StoredPage without the list
-    // fields (`title`, `modifiedAt`, …) that search_notes and
-    // list_recent_notes read later in the same answer.
-    if (listed >= 0) context.pages[listed] = /** @type {PageSummary} */ (saved);
-    else context.pages.push(/** @type {PageSummary} */ (saved));
+    if (listed >= 0)
+      if (summary) context.pages[listed] = summary;
+      else context.pages.splice(listed, 1);
+    else if (summary) context.pages.push(summary);
     return {
       ok: true,
       id: saved.id,

@@ -426,6 +426,63 @@ test('with permission the AI edits a note directly and the change can be undone'
   ).toBe(409);
 });
 
+test('after a direct edit or create, search and recent notes still answer', async () => {
+  let target = '';
+  const { request } = await setup(
+    [
+      () => call('c1', 'read_note', { id: target }),
+      (body) =>
+        call('c2', 'edit_note', {
+          id: target,
+          revision: lastTool(body).revision,
+          edits: [{ old_text: '舊句子', new_text: '新句子' }],
+        }),
+      (body) => {
+        expect(lastTool(body)).toMatchObject({ ok: true });
+        return call('c3', 'search_notes', { query: '新句子' });
+      },
+      (body) => {
+        expect(lastTool(body)).toEqual([
+          expect.objectContaining({ id: target, title: '文章' }),
+        ]);
+        return call('c4', 'create_note', {
+          title: 'AI 新頁',
+          markdown: '新頁',
+        });
+      },
+      () => call('c5', 'list_recent_notes', {}),
+      (body) => {
+        const recent = lastTool(body);
+        expect(recent.map((note: { title: string }) => note.title)).toEqual(
+          expect.arrayContaining(['文章', 'AI 新頁'])
+        );
+        for (const note of recent)
+          expect(note.modifiedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+        return call('c6', 'search_notes', { query: 'AI 新頁' });
+      },
+      (body) => {
+        expect(lastTool(body)).toEqual([
+          expect.objectContaining({ title: 'AI 新頁' }),
+        ]);
+        return { content: '完成' };
+      },
+    ],
+    { allowEdits: true }
+  );
+  target = (
+    await request('page', {
+      frontmatter: { title: '文章', workspaceId: 'personal' },
+      markdown: '舊句子。\n',
+    })
+  ).data.post.id;
+  const { id } = (await request('chats', {})).data.chat;
+  const sent = await request('send', { id, text: '修改後再找' });
+  expect(sent.status).toBe(200);
+  expect(sent.data.chat.messages[1].error).toBeUndefined();
+  expect(sent.data.chat.messages[1].content).toBe('完成');
+  expect(sent.data.chat.messages[1].changes).toHaveLength(2);
+});
+
 test('created notes, properties, locks and later edits', async () => {
   let target = '';
   let locked = '';
