@@ -1181,7 +1181,7 @@ Tag 評估：內部重構，無使用者可見變更，不發版，CHANGELOG 不
 - [ ] MNT04 依領域抽出 `CmsApp` 的 hooks（儲存狀態、AI、發布、頁面樹），每個領域一個 commit。（依賴 MNT02、相關 verify 通過）
 - [x] MNT05 將 `workspace-api.mjs` 其餘領域（git／database／ai／finance／publication…）逐一遷移到路由模組。（依賴 MNT03）
 - [ ] MNT06 server 模組型別檢查與 `scripts/` 分層：分批為 runtime 模組啟用 checkJs／JSDoc 型別並納入 `astro check` 以外的 tsc 檢查；再把 runtime、verify、工具、migrations 分目錄。檔案搬移會造成大量衝突，排在 REL03 與未提交工作落地之後。
-- [ ] MNT07 完成 RF01：其餘 verify 遷移到 `notes-harness`，package.json 的 `verify:*` 改呼叫 MNT01 runner。（依賴 MNT01）
+- [ ] MNT07 完成 RF01：其餘 verify 遷移到 `notes-harness`，package.json 的 `verify:*` 改呼叫 MNT01 runner；同時加入 MNT06 第一部分的 `"typecheck:scripts": "node scripts/typecheck-scripts.mjs"`。（依賴 MNT01）
 - [ ] MNT08 `cms.css` 依功能拆檔、`FinanceApp.tsx`（4,508 行）／`finance-store.mjs`（2,653 行）比照 MNT02–MNT05 拆分。（待資料庫樣式修改提交後）
 - [ ] MNT09 legacy 清理決策：`astro/org`（僅 `src/shiki/index.ts`、`scripts/org2mdx-all.ts` 引用）、舊 `tasks/` 目錄、`AGENTS.md.bak`。需使用者決定移除或封存，未決定前不動。
 
@@ -1218,6 +1218,18 @@ MNT05 後續修復（2026-11-20，分支 `bugfix-api`，基底 master `9b424c0e`
 - 觀察（未修改）：無效 JSON body 在多數路由仍回 500 並帶出解析器訊息；其他領域（page、database、link、finance…）的 POST 也未檢查 body 是否為物件；`upload` 的一般驗證錯誤（非圖片、缺資料）仍回 500 英文訊息。
 
 Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版本，不單獨建立 tag；已記入 CHANGELOG Unreleased › 修復。
+
+MNT06 第一部分：runtime 模組型別檢查（2026-11-20，分支 `mnt06a`，基底 master `19f9ebc2`，尚未合併）：只加型別，不改行為、不搬檔案；第二部分（`scripts/` 分目錄）仍待使用者未提交的工作落地，MNT06 維持未勾選。
+
+- 檢查方式：新增 `tsconfig.scripts.json`（繼承 `tsconfig.json`，`strict`、`allowJs`、`noEmit`），從 `notes-server.ts`、`cms-dev-server.mjs`、`workspace-api.mjs` 沿 import 展開。`checkJs` 以逐檔 `// @ts-check` 啟用：全域 `checkJs` 會連帶檢查被 import 的 finance 與其他未處理模組。`scripts/typecheck-scripts.mjs` 執行同一個 program，並要求每個 runtime 模組都列在 COVERED 或 EXCLUDED：COVERED 必須以 `// @ts-check` 開頭，EXCLUDED 不得標記，新模組沒有歸類即失敗。手動執行 `node scripts/typecheck-scripts.mjs`，或 `npx tsc -p tsconfig.scripts.json`（只做型別檢查）。`scripts/typecheck-scripts.test.ts` 在 Vitest 執行同一檢查（約 2 秒）。package.json 有使用者未提交的修改，本次不動；待 MNT07 加入 `"typecheck:scripts": "node scripts/typecheck-scripts.mjs"`。標記的模組同時由 `astro check` 經 `notes-server.ts` 檢查，結果為 0 errors。
+- 共用型別：`scripts/note-types.d.ts`（`StoredPage`、`PageSummary`、`NotePayload`、`ContentStore`）。`createContentStore` 原本因工廠自我參照被推論為 `any`，現在宣告回傳 `ContentStore`，由 content-store 本身的檢查核對。`scripts/api/route-services.d.ts` 定義各 route table 以 `Pick<RouteServices, ...>` 取用的服務。
+- 已涵蓋 72 個模組：batch 1 為 `scripts/api` 21 個（約 200 個錯誤）；batch 2 依錯誤數由少到多，涵蓋 51 個核心模組，包括 content-store、content-policy、attachment-types／write、lib/note-timing、diagram-store／tools、ai-context／tags、page-index、note-history、trash-review／operations、link-rename-operations、workspace-transition、registry、watcher、presence、writer-lock、git-commit-worker、cms-dev-server 等，以及沒有錯誤的 content-errors、notes-listen、workspace-paths。完整清單見 `scripts/typecheck-scripts.mjs`。
+- 尚未涵蓋（TODO MNT06，EXCLUDED 清單）共 30 個，括號內是啟用 `checkJs` 後的錯誤數：finance-store（467）、finance-source（51）、finance-api（22）、finance-import（17）、finance-market（8）、finance-currencies（0）因另有拆分進行中，刻意不碰；ai-summary（4）有下方的真實錯誤；其餘依序為 workspace-git-remote-fetch（24）、chat-store（26）、reliable-note-save（28）、notion-importer（37）、blog-deploy（39）、archify-runner（41）、twitter-service（43）、workspace-git-remote-push（43）、workspace-git-pull-preview（47）、ai-service（48）、workspace-git-commits（52）、file-operation-receipts（55）、workspace-content-store（55）、workspace-git（59）、publication-store（64）、workspace-git-remote-plans（65）、repo-access（71）、workspace-api（72）、chat-note-tools（86）、workspace-backup（88）、trash-recovery（91）、chat-agent（95）、databases（128）。下一步建議依序處理 workspace-content-store（與已涵蓋的 content-store 共用 `ContentStore`）、publication-store、workspace-api。
+- 非型別程式修改：沒有。用到的只有 JSDoc、`@typedef`／`@import`、型別斷言（如 `/** @type {NodeJS.ErrnoException} */ (error).code`；正規式必定成立、或先前已檢查過的值，會加註原因）。`ContentError` 的建構子多一行 `this.code;`，搭配 JSDoc 宣告這個選用欄位；它只讀取屬性，不會建立屬性。部分未涵蓋模組補了 JSDoc，讓已涵蓋的呼叫端能被檢查：`createDatabases`、`createFileOperationReceipts` 的選項、`renderCandidate` 的結果 union、chat-agent `send` 的選項、`applyNotionImport` 的 `workspaceId`。
+- 發現的錯誤（未修改）：`ai-summary.mjs` 第 6、18 行以 `page.deletedAt` 判斷頁面是否已刪除，但 `store.read()` 回傳的頁面沒有這個欄位（只有 `frontmatter.deletedAt`；`list()` 的摘要才有 `deletedAt`）。情境：頁面移到垃圾桶後，以目前路徑與 revision 呼叫 `POST /api/cms/ai/summary`，仍會產生摘要，不會回 409。影響低，因為摘要只是提案，不會寫入。另有潛在問題：`createWorkspaceApi` 未傳 `htmlProvider` 時，`GET /app` 會丟出 TypeError 並回 500；兩個實際伺服器都有傳，只影響測試或自行組裝的 API。
+- 驗證（Node 24，每批後）：`node scripts/typecheck-scripts.mjs` 通過；`test:run` 239 files／1,451 tests；`lint`（0 errors，既有 21 warnings）；`format:check`；`astro check` 0 errors；`notes:build`。batch 2a 與 2c 的整組執行中，`workspace-git-remote-plans.test.ts` 的「changed HEAD…invalidates an existing preview」各有一次 10 秒逾時；本機另有瀏覽器檢查在跑，單獨重跑皆 29／29 通過，分別花了 74 秒與 108 秒。這個檔案只受型別註解影響，判斷是負載造成的逾時。最後一次整組執行有 5 項失敗：`attachment-write`、`workspace-git-remote-plans`、`workspace-git-remote-push` 三項為 10 秒逾時，`code-highlighter` 與 `code-highlight` 兩項為 shiki 在負載下丟出 `startIndex` TypeError（`src/` 未修改）。這 5 個檔案單獨重跑 62／62 通過。依指示未跑 Playwright 瀏覽器檢查。
+
+Tag 評估：no release — internal；型別與檢查工具，不改 runtime 行為，不新增 CHANGELOG 條目。
 
 Tag 評估：本次只新增規劃，不發版；MNT 各項為內部重構，完成後亦不單獨建立 tag，併入下一次正式版本的 Unreleased（Changed／Internal）。
 

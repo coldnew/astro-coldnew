@@ -1,3 +1,4 @@
+// @ts-check
 export class ContentError extends Error {
   /**
    * @param {string} message

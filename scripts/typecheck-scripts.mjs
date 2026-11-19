@@ -53,6 +53,7 @@ export const COVERED = [
   'scripts/bookmark-service.mjs',
   'scripts/card-cache.mjs',
   'scripts/cms-dev-server.mjs',
+  'scripts/content-errors.mjs',
   'scripts/content-policy.mjs',
   'scripts/content-store.mjs',
   'scripts/daily-notes.mjs',
@@ -75,6 +76,7 @@ export const COVERED = [
   'scripts/note-history.mjs',
   'scripts/note-paths.mjs',
   'scripts/note-references.mjs',
+  'scripts/notes-listen.mjs',
   'scripts/page-backlinks.mjs',
   'scripts/page-index.mjs',
   'scripts/page-position.mjs',
@@ -87,6 +89,7 @@ export const COVERED = [
   'scripts/workspace-blueprints.mjs',
   'scripts/workspace-git-pull-verify.mjs',
   'scripts/workspace-git-remote.mjs',
+  'scripts/workspace-paths.mjs',
   'scripts/workspace-presence.mjs',
   'scripts/workspace-registry.mjs',
   'scripts/workspace-transition.mjs',
@@ -106,7 +109,6 @@ export const EXCLUDED = [
   'scripts/chat-agent.mjs',
   'scripts/chat-note-tools.mjs',
   'scripts/chat-store.mjs',
-  'scripts/content-errors.mjs',
   'scripts/databases.mjs',
   'scripts/file-operation-receipts.mjs',
   'scripts/finance-api.mjs',
@@ -115,7 +117,6 @@ export const EXCLUDED = [
   'scripts/finance-market.mjs',
   'scripts/finance-source.mjs',
   'scripts/finance-store.mjs',
-  'scripts/notes-listen.mjs',
   'scripts/notion-importer.mjs',
   'scripts/publication-store.mjs',
   'scripts/reliable-note-save.mjs',
@@ -131,7 +132,6 @@ export const EXCLUDED = [
   'scripts/workspace-git-remote-plans.mjs',
   'scripts/workspace-git-remote-push.mjs',
   'scripts/workspace-git.mjs',
-  'scripts/workspace-paths.mjs',
 ];
 
 const PRAGMA = /^(#![^\n]*\n)?\/\/ @ts-check\n/;

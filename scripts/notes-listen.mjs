@@ -1,3 +1,4 @@
+// @ts-check
 import { parseArgs } from 'node:util';
 
 /** CLI overrides env; bare --host means all IPv4 interfaces, like the dev server. */
