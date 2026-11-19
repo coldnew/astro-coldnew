@@ -14,10 +14,8 @@ import { imageFileMime, isHeifImage } from '../src/lib/image-files.ts';
 import { hasUnresolvedOfflineReferences } from '../src/lib/offline-attachment-refs.ts';
 import { summaryFreshness } from '../src/lib/page-notes.mjs';
 import { workspaceFeatures } from '../src/lib/workspace-features.ts';
-import { resolveAiContext } from './ai-context.mjs';
 import { createAiService } from './ai-service.mjs';
-import { generatePageSummary } from './ai-summary.mjs';
-import { suggestPageTags } from './ai-tags.mjs';
+import { createAiRoutes } from './api/ai-routes.mjs';
 import { createCardRoutes } from './api/card-routes.mjs';
 import { createChatRoutes } from './api/chat-routes.mjs';
 import { createDailyRoutes } from './api/daily-routes.mjs';
@@ -892,6 +890,20 @@ export function createWorkspaceApi({
     getRequestBody,
     sendJson,
   });
+  const aiRoutes = createAiRoutes({
+    ai,
+    agent,
+    store,
+    twitter,
+    diagramTools,
+    diagramStore,
+    repoCache,
+    placeDiagram,
+    regeneratePayload,
+    withSource,
+    getRequestBody,
+    sendJson,
+  });
   const chatRoutes = createChatRoutes({
     chats,
     workspaces,
@@ -1055,184 +1067,7 @@ export function createWorkspaceApi({
         });
         return;
       }
-      if (url.pathname === '/api/cms/settings' && req.method === 'GET') {
-        res.setHeader('Cache-Control', 'no-store');
-        sendJson(res, 200, await ai.settings());
-        return;
-      }
-      if (url.pathname === '/api/cms/settings' && req.method === 'POST') {
-        res.setHeader('Cache-Control', 'no-store');
-        const payload = JSON.parse(await getRequestBody(req));
-        sendJson(res, 200, await withSource(() => ai.save(payload)));
-        return;
-      }
-      if (url.pathname === '/api/cms/ai/archify' && req.method === 'GET') {
-        res.setHeader('Cache-Control', 'no-store');
-        const found = await diagramTools.archify();
-        sendJson(
-          res,
-          200,
-          found.found
-            ? {
-                found: true,
-                path: found.path,
-                version: found.version,
-                source: found.source,
-              }
-            : { found: false }
-        );
-        return;
-      }
-      // A pending diagram's HTML, sandboxed like every HTML attachment.
-      if (url.pathname === '/api/cms/ai/diagram' && req.method === 'GET') {
-        const pending = await diagramStore.get(url.searchParams.get('id'));
-        res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        res.setHeader('X-Content-Type-Options', 'nosniff');
-        res.setHeader('Content-Security-Policy', HTML_SANDBOX_CSP);
-        res.setHeader('Cache-Control', 'no-store');
-        res.end(pending.html);
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/ai/diagram/save' &&
-        req.method === 'POST'
-      ) {
-        const payload = JSON.parse(await getRequestBody(req));
-        const placed = await placeDiagram(payload.id, payload.path);
-        sendJson(res, 200, { mdx: placed.mdx, props: placed.props });
-        return;
-      }
-      if (url.pathname === '/api/cms/ai/repo-cache' && req.method === 'GET') {
-        res.setHeader('Cache-Control', 'no-store');
-        sendJson(res, 200, await repoCache.info());
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/ai/repo-cache/clear' &&
-        req.method === 'POST'
-      ) {
-        res.setHeader('Cache-Control', 'no-store');
-        sendJson(res, 200, await repoCache.clear());
-        return;
-      }
-      if (url.pathname === '/api/cms/ai/tags' && req.method === 'POST') {
-        const controller = new AbortController();
-        const cancel = () => controller.abort();
-        res.on('close', cancel);
-        res.setHeader('Cache-Control', 'no-store');
-        try {
-          sendJson(
-            res,
-            200,
-            await suggestPageTags(
-              (tagPayload, signal) =>
-                ai.generate({ ...tagPayload, tier: 'fast' }, signal),
-              JSON.parse(await getRequestBody(req)),
-              controller.signal
-            )
-          );
-        } finally {
-          res.off('close', cancel);
-        }
-        return;
-      }
-      if (url.pathname === '/api/cms/ai/summary' && req.method === 'POST') {
-        const controller = new AbortController();
-        const cancel = () => controller.abort();
-        res.on('close', cancel);
-        res.setHeader('Cache-Control', 'no-store');
-        try {
-          sendJson(
-            res,
-            200,
-            await generatePageSummary(
-              store,
-              (summaryPayload, signal) =>
-                ai.generate({ ...summaryPayload, tier: 'fast' }, signal),
-              JSON.parse(await getRequestBody(req)),
-              controller.signal
-            )
-          );
-        } finally {
-          res.off('close', cancel);
-        }
-        return;
-      }
-      // Inline AI: a read-only agent answer streamed as SSE for the editor's preview.
-      if (url.pathname === '/api/cms/ai/inline' && req.method === 'POST') {
-        let payload = JSON.parse((await getRequestBody(req)) || '{}');
-        if (payload.regenerate)
-          payload = await regeneratePayload(payload.regenerate);
-        const controller = new AbortController();
-        const cancel = () => controller.abort();
-        res.on('close', cancel);
-        res.writeHead(200, {
-          'Content-Type': 'text/event-stream; charset=utf-8',
-          'Cache-Control': 'no-store',
-          Connection: 'keep-alive',
-        });
-        const emit = (event) => {
-          if (!res.writableEnded)
-            res.write(`data: ${JSON.stringify(event)}\n\n`);
-        };
-        try {
-          const result = await agent.inline(payload, controller.signal, emit);
-          emit({ type: 'done', ...result });
-        } catch (error) {
-          emit({
-            type: 'error',
-            error: error instanceof Error ? error.message : String(error),
-            code: error?.code,
-          });
-        } finally {
-          res.off('close', cancel);
-          if (!res.writableEnded) res.end();
-        }
-        return;
-      }
-      if (
-        ['/api/cms/ai', '/api/cms/ai/test', '/api/cms/ai/twitter'].includes(
-          url.pathname
-        ) &&
-        req.method === 'POST'
-      ) {
-        const payload = JSON.parse(await getRequestBody(req));
-        const controller = new AbortController();
-        const cancel = () => controller.abort();
-        res.on('close', cancel);
-        res.setHeader('Cache-Control', 'no-store');
-        try {
-          sendJson(
-            res,
-            200,
-            url.pathname.endsWith('/twitter')
-              ? await twitter.importPost(payload, controller.signal)
-              : await ai.generate(
-                  url.pathname.endsWith('/test')
-                    ? payload
-                    : await resolveAiContext(store, payload),
-                  controller.signal,
-                  url.pathname.endsWith('/test')
-                )
-          );
-        } finally {
-          res.off('close', cancel);
-        }
-        return;
-      }
-      if (url.pathname === '/api/cms/ai/models' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        const controller = new AbortController();
-        const cancel = () => controller.abort();
-        res.on('close', cancel);
-        res.setHeader('Cache-Control', 'no-store');
-        try {
-          sendJson(res, 200, await ai.listModels(payload, controller.signal));
-        } finally {
-          res.off('close', cancel);
-        }
-        return;
-      }
+      if (await dispatchRoutes(aiRoutes, { req, res, url })) return;
       if (url.pathname === '/api/cms/workspaces' && req.method === 'GET') {
         sendJson(res, 200, {
           workspaces: await workspaces.list(),
