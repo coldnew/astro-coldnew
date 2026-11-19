@@ -26,6 +26,7 @@ import { createLeetcodeRoutes } from './api/leetcode-routes.mjs';
 import { createLinkRoutes } from './api/link-routes.mjs';
 import { createMoveRoutes } from './api/move-routes.mjs';
 import { dispatchRoutes } from './api/route-table.mjs';
+import { createTrashRoutes } from './api/trash-routes.mjs';
 import { createUploadRoutes } from './api/upload-routes.mjs';
 import { createWorkspaceRoutes } from './api/workspace-routes.mjs';
 import {
@@ -990,6 +991,16 @@ export function createWorkspaceApi({
     getRequestBody,
     sendJson,
   });
+  const trashRoutes = createTrashRoutes({
+    workspaces,
+    trashReview,
+    trashOperations,
+    sendTrashResult,
+    withSource,
+    detail,
+    getRequestBody,
+    sendJson,
+  });
   const moveRoutes = createMoveRoutes({ store, getRequestBody, sendJson });
   const uploadRoutes = createUploadRoutes({
     store,
@@ -1579,70 +1590,7 @@ export function createWorkspaceApi({
         return;
       }
 
-      if (url.pathname === '/api/cms/trash/review' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        const review = await trashReview.prepare(payload);
-        for (const group of review.groups)
-          await workspaces.require(group.target.workspaceId);
-        sendJson(res, 200, { review });
-        return;
-      }
-      if (url.pathname === '/api/cms/trash/recovery' && req.method === 'GET') {
-        const workspaceId = url.searchParams.get('workspace');
-        await workspaces.require(workspaceId);
-        sendJson(res, 200, { items: await trashOperations.list(workspaceId) });
-        return;
-      }
-      if (
-        [
-          '/api/cms/trash/recovery/retry',
-          '/api/cms/trash/recovery/dismiss',
-        ].includes(url.pathname) &&
-        req.method === 'POST'
-      ) {
-        const payload = JSON.parse(await getRequestBody(req));
-        await workspaces.require(payload.workspaceId);
-        const result = url.pathname.endsWith('/retry')
-          ? await withSource(() => trashOperations.retry(payload))
-          : await withSource(() => trashOperations.dismiss(payload));
-        sendJson(res, result.ok ? 200 : 409, result);
-        return;
-      }
-
-      if (url.pathname === '/api/cms/trash' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        const result = await withSource(() => trashOperations.move(payload));
-        sendTrashResult(res, { ...result, post: detail(result.post) });
-        return;
-      }
-      if (url.pathname === '/api/cms/restore' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        const result = await withSource(() => trashOperations.restore(payload));
-        sendJson(res, result.ok ? 200 : 409, {
-          ...result,
-          ...(result.post ? { post: detail(result.post) } : {}),
-        });
-        return;
-      }
-      if (url.pathname === '/api/cms/purge' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        const result = await withSource(() => trashOperations.purge(payload));
-        sendTrashResult(res, {
-          ok: result.ok,
-          purged: result.purgedIds.length,
-          results: [result],
-        });
-        return;
-      }
-      if (url.pathname === '/api/cms/trash/empty' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        await workspaces.require(payload.workspaceId);
-        sendTrashResult(
-          res,
-          await withSource(() => trashOperations.empty(payload))
-        );
-        return;
-      }
+      if (await dispatchRoutes(trashRoutes, { req, res, url })) return;
 
       if (await dispatchRoutes(moveRoutes, { req, res, url })) return;
 
