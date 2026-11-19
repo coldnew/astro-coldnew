@@ -1,3 +1,4 @@
+// @ts-check
 import { randomUUID } from 'node:crypto';
 import {
   mkdir,
@@ -13,7 +14,23 @@ import { parseKnowledge } from '../src/lib/knowledge-syntax.ts';
 import { ContentError } from './content-errors.mjs';
 import { stringifyNote } from './note-paths.mjs';
 
+/**
+ * One turn of a chat. Proposals and changes are parsed JSON whose items are
+ * shaped by the chat agent.
+ * @typedef {{
+ *   role: 'user' | 'assistant',
+ *   at: string,
+ *   content: string,
+ *   sources?: string[],
+ *   proposals?: any[],
+ *   changes?: any[],
+ *   error?: string,
+ * }} ChatMessage
+ * @typedef {{ id: string, title: string, createdAt: string, updatedAt: string, messages: ChatMessage[] }} Chat
+ */
+
 const ID = /^[a-f0-9-]{36}$/;
+/** @param {unknown} value */
 const quote = (value) =>
   String(value)
     .replace(/&/g, '&amp;')
@@ -21,7 +38,10 @@ const quote = (value) =>
     .replace(/</g, '&lt;')
     .replace(/\n/g, '&#10;');
 
-/** Text that would not survive as a <Message> child is kept readable but inert. */
+/**
+ * Text that would not survive as a <Message> child is kept readable but inert.
+ * @param {unknown} text
+ */
 function messageBody(text) {
   const body = String(text ?? '')
     .replace(/\r\n?/g, '\n')
@@ -42,6 +62,7 @@ function messageBody(text) {
 /**
  * Chats are MDX files under workspace/chats/: frontmatter for the title and
  * times, then one <Message role="user|assistant"> block per turn.
+ * @param {Chat} chat
  */
 export function serializeChat(chat) {
   const blocks = chat.messages.map((message) => {
@@ -72,9 +93,14 @@ export function serializeChat(chat) {
   });
 }
 
+/**
+ * @param {string} raw
+ * @returns {Chat}
+ */
 export function parseChat(raw) {
   const parsed = matter(raw);
   const tree = parseKnowledge(parsed.content, 'mdx');
+  /** @type {ChatMessage[]} */
   const messages = [];
   for (const node of tree.children) {
     if (node.type !== 'mdxJsxFlowElement' || node.name !== 'Message') continue;
@@ -88,10 +114,17 @@ export function parseChat(raw) {
     const content =
       first && last
         ? parsed.content.slice(
-            first.position.start.offset,
-            last.position.end.offset
+            // Parsed nodes always carry positions and offsets.
+            /** @type {number} */ (
+              /** @type {import('unist').Position} */ (first.position).start
+                .offset
+            ),
+            /** @type {number} */ (
+              /** @type {import('unist').Position} */ (last.position).end.offset
+            )
           )
         : '';
+    /** @param {string | undefined} value */
     const list = (value) => {
       try {
         const parsed = value ? JSON.parse(value) : [];
@@ -123,20 +156,34 @@ export function parseChat(raw) {
   };
 }
 
+/**
+ * @param {string} root
+ * @param {{
+ *   now?: () => Date,
+ *   withSource?: <T>(operation: () => T) => T,
+ * }} [options]
+ */
 export function createChatStore(
   root,
   { now = () => new Date(), withSource = (operation) => operation() } = {}
 ) {
+  /** @type {Promise<unknown>} */
   let queue = Promise.resolve();
+  /**
+   * @template T
+   * @param {() => T} fn
+   */
   const serial = (fn) => {
     const result = queue.then(() => withSource(fn));
     queue = result.catch(() => {});
     return result;
   };
+  /** @param {unknown} id */
   const file = (id) => {
     if (!ID.test(String(id))) throw new ContentError('Invalid chat', 400);
     return path.join(root, `${id}.mdx`);
   };
+  /** @param {Chat} chat */
   async function write(chat) {
     await mkdir(root, { recursive: true });
     const target = file(chat.id);
@@ -145,23 +192,26 @@ export function createChatStore(
     await rename(temp, target);
     return chat;
   }
+  /** @param {unknown} id */
   async function read(id) {
     try {
       return parseChat(await readFile(file(id), 'utf8'));
     } catch (error) {
-      if (error.code === 'ENOENT')
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
         throw new ContentError('Chat not found', 404);
       throw error;
     }
   }
   async function list() {
+    /** @type {string[]} */
     let names = [];
     try {
       names = (await readdir(root)).filter((name) =>
         /^[a-f0-9-]{36}\.mdx$/.test(name)
       );
     } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
+      if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT')
+        throw error;
     }
     const chats = await Promise.all(
       names.map(async (name) => {
@@ -177,6 +227,7 @@ export function createChatStore(
     );
     return chats.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
+  /** @param {unknown} [title] */
   const create = (title = '') =>
     serial(() => {
       const at = now().toISOString();
@@ -188,6 +239,10 @@ export function createChatStore(
         messages: [],
       });
     });
+  /**
+   * @param {unknown} id
+   * @param {(chat: Chat) => Chat | Promise<Chat>} change
+   */
   const update = (id, change) =>
     serial(async () => {
       const chat = await read(id);
@@ -195,12 +250,19 @@ export function createChatStore(
       next.updatedAt = now().toISOString();
       return write(next);
     });
+  /**
+   * @param {unknown} id
+   * @param {unknown} title
+   */
   const rename_ = (id, title) =>
     update(id, (chat) => ({
       ...chat,
       title: String(title).trim().slice(0, 200),
     }));
-  /** Deleted chats move aside instead of disappearing. */
+  /**
+   * Deleted chats move aside instead of disappearing.
+   * @param {unknown} id
+   */
   const remove = (id) =>
     serial(async () => {
       const source = file(id);
@@ -209,11 +271,12 @@ export function createChatStore(
       try {
         await rename(source, path.join(bin, `${id}.mdx`));
       } catch (error) {
-        if (error.code === 'ENOENT')
+        if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
           throw new ContentError('Chat not found', 404);
         throw error;
       }
     });
+  /** @param {unknown} id */
   const purge = (id) => serial(() => rm(file(id), { force: true }));
   return { list, read, create, update, rename: rename_, remove, purge };
 }

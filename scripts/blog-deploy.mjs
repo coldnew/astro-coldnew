@@ -1,3 +1,4 @@
+// @ts-check
 // Publishing = live on the site. After a publish/withdraw, a background job
 // runs scripts/deploy.sh (build → release checks → sync → commit → push to
 // GitHub Pages) and then waits until the site serves this job's build-info.
@@ -10,7 +11,33 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+/** @import { ChildProcessByStdio } from 'node:child_process' */
+/** @import { Readable } from 'node:stream' */
 
+/**
+ * The deploy job as state.json records it.
+ * @typedef {{
+ *   id: string,
+ *   state: string,
+ *   stage: string,
+ *   request: number,
+ *   entries: Record<string, string>,
+ *   startedAt: string,
+ *   pid: number,
+ *   childPid?: number,
+ *   finishedAt?: string,
+ *   error?: string,
+ *   log?: string[],
+ * }} DeployJob
+ * @typedef {{
+ *   version: number,
+ *   requested: number,
+ *   job: DeployJob | null,
+ *   live: { deployId: string, entries: Record<string, string>, at?: string } | null,
+ * }} DeployState
+ */
+
+/** @type {[RegExp, string][]} */
 const STAGES = [
   [/^Building site/, 'building'],
   [/^> .*verify|^Verif/i, 'verifying'],
@@ -20,16 +47,30 @@ const STAGES = [
 ];
 const LOG_LINES = 40;
 
+/** @param {any} pid a pid read back from JSON, possibly missing */
 function alive(pid) {
   if (!Number.isSafeInteger(pid) || pid <= 1) return false;
   try {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    return error.code === 'EPERM';
+    return /** @type {NodeJS.ErrnoException} */ (error).code === 'EPERM';
   }
 }
 
+/**
+ * @param {{
+ *   root: string,
+ *   stateDir?: string,
+ *   manifest: () => Promise<{ entries?: Record<string, { snapshot: string }> }>,
+ *   siteUrl?: string,
+ *   command?: [string, string[]],
+ *   fetchImpl?: typeof fetch,
+ *   liveTimeoutMs?: number,
+ *   livePollMs?: number,
+ *   env?: NodeJS.ProcessEnv,
+ * }} options
+ */
 export function createBlogDeployer({
   root,
   stateDir = path.join(root, '.generated', 'blog-deploy'),
@@ -43,19 +84,26 @@ export function createBlogDeployer({
 }) {
   const stateFile = path.join(stateDir, 'state.json');
   const lockFile = path.join(stateDir, 'lock');
+  /** @type {Promise<unknown> | null} */
   let worker = null;
+  /** @type {ChildProcessByStdio<null, Readable, Readable> | null} */
   let child = null;
 
+  /** @returns {Promise<DeployState>} */
   async function read() {
     try {
       const state = JSON.parse(await readFile(stateFile, 'utf8'));
       if (state?.version === 1) return state;
     } catch (error) {
-      if (error.code !== 'ENOENT' && !(error instanceof SyntaxError))
+      if (
+        /** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT' &&
+        !(error instanceof SyntaxError)
+      )
         throw error;
     }
     return { version: 1, requested: 0, job: null, live: null };
   }
+  /** @param {DeployState} state */
   async function write(state) {
     await mkdir(stateDir, { recursive: true });
     const temp = `${stateFile}.${process.pid}.${randomUUID()}.tmp`;
@@ -66,7 +114,9 @@ export function createBlogDeployer({
   }
   // Read-modify-write steps run one at a time, so a late stage update can
   // never overwrite a job's final state with an older copy.
+  /** @type {Promise<unknown>} */
   let queue = Promise.resolve();
+  /** @param {(state: DeployState) => void} change */
   function update(change) {
     const next = queue.then(async () => {
       const state = await read();
@@ -87,7 +137,8 @@ export function createBlogDeployer({
         await handle.close();
         return true;
       } catch (error) {
-        if (error.code !== 'EEXIST') throw error;
+        if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'EEXIST')
+          throw error;
         let owner = null;
         try {
           owner = JSON.parse(await readFile(lockFile, 'utf8'));
@@ -110,10 +161,16 @@ export function createBlogDeployer({
     );
   }
 
+  /**
+   * @param {{ id: string, stage: string }} job
+   * @returns {Promise<{ code: number | null, log: string[] }>}
+   */
   function runDeploy(job) {
     return new Promise((resolve) => {
       const [bin, args] = command;
+      /** @type {string[]} */
       const log = [];
+      /** @param {unknown} chunk */
       const onData = (chunk) => {
         for (const line of String(chunk).split(/\r?\n/)) {
           if (!line.trim()) continue;
@@ -151,7 +208,11 @@ export function createBlogDeployer({
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       update((state) => {
-        if (state.job?.id === job.id) state.job.childPid = child.pid;
+        // May run after the child closed; the throw is then swallowed below.
+        if (state.job?.id === job.id)
+          state.job.childPid = /** @type {NonNullable<typeof child>} */ (
+            child
+          ).pid;
       }).catch(() => {});
       child.stdout.on('data', onData);
       child.stderr.on('data', onData);
@@ -166,6 +227,7 @@ export function createBlogDeployer({
     });
   }
 
+  /** @param {string} id */
   async function waitLive(id) {
     const until = Date.now() + liveTimeoutMs;
     while (Date.now() < until) {
@@ -201,8 +263,9 @@ export function createBlogDeployer({
     const { code, log } = await runDeploy(job);
     if (code !== 0) {
       await update((state) => {
+        // This run wrote `state.job` above and holds the lock.
         state.job = {
-          ...state.job,
+          .../** @type {DeployJob} */ (state.job),
           state: 'failed',
           stage: job.stage,
           finishedAt: new Date().toISOString(),
@@ -213,12 +276,16 @@ export function createBlogDeployer({
       return false;
     }
     await update((state) => {
-      state.job = { ...state.job, stage: 'waiting-live', log };
+      state.job = {
+        .../** @type {DeployJob} */ (state.job),
+        stage: 'waiting-live',
+        log,
+      };
     });
     const live = await waitLive(id);
     await update((state) => {
       state.job = {
-        ...state.job,
+        .../** @type {DeployJob} */ (state.job),
         state: live ? 'succeeded' : 'failed',
         stage: live ? 'live' : 'waiting-live',
         finishedAt: new Date().toISOString(),
@@ -297,7 +364,10 @@ export function createBlogDeployer({
     return status();
   }
 
-  /** Overall job plus each article's live state for the current manifest. */
+  /**
+   * Overall job plus each article's live state for the current manifest.
+   * @param {string} [pageId]
+   */
   async function status(pageId) {
     const state = await read();
     const job = state.job;

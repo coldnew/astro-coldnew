@@ -1,3 +1,4 @@
+// @ts-check
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, realpath, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
@@ -5,11 +6,44 @@ import { parseKnowledge } from '../src/lib/knowledge-syntax.ts';
 import { applyNotePatch, isNotePatch } from '../src/lib/note-patch.ts';
 import { ContentError } from './content-errors.mjs';
 import { timeNotePhase, timeNotePhaseSync } from './lib/note-timing.mjs';
+/** @import { NotePatch } from '../src/lib/note-patch.ts' */
+/** @import { ContentStore, NotePayload, StoredPage } from './note-types' */
 
+/**
+ * A durable save receipt as stored on disk; `read()` validates the fields.
+ * @typedef {{
+ *   version: number,
+ *   id: string,
+ *   digest: string,
+ *   workspaceId: string,
+ *   documentId: string,
+ *   creating: boolean,
+ *   baseRevision?: string,
+ *   expectedRevision?: string,
+ *   resultRevision?: string,
+ *   state: 'intent' | 'prepared' | 'committed' | 'completed' | 'not-applied',
+ *   startedAt: string,
+ * }} SaveReceipt
+ * @typedef {{ requestId: string, post: StoredPage, replayed: boolean }} SaveResult
+ * @typedef {{
+ *   path: string,
+ *   revision: string | undefined,
+ *   frontmatter: Record<string, any>,
+ *   markdown: string | undefined,
+ *   preserveEmptyFields?: string[],
+ *   createId?: string,
+ *   prepareWrite: (candidate: StoredPage) => Promise<void>,
+ *   commitWrite: (candidate: StoredPage) => Promise<void>,
+ * }} SaveInput What `save` receives; it calls both hooks around its write.
+ */
+
+/** @type {Map<string, Promise<unknown>>} */
 const queues = new Map();
+/** @param {unknown} id */
 const validId = (id) =>
   typeof id === 'string' &&
   /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id);
+/** @type {(value: any) => any} walks parsed JSON of any shape */
 const canonical = (value) =>
   Array.isArray(value)
     ? value.map(canonical)
@@ -22,7 +56,15 @@ const canonical = (value) =>
         )
       : value;
 
-/** Durable receipts contain identity and hashes, never note bodies or API credentials. */
+/**
+ * Durable receipts contain identity and hashes, never note bodies or API credentials.
+ * @param {{
+ *   directory: string,
+ *   baseDirectory?: string,
+ *   store: Pick<ContentStore, 'list' | 'read'>,
+ *   save: (input: SaveInput) => Promise<StoredPage>,
+ * }} options
+ */
 export function createReliableNoteSave({
   directory,
   baseDirectory = path.dirname(directory),
@@ -34,6 +76,7 @@ export function createReliableNoteSave({
   if (relative.startsWith('..') || path.isAbsolute(relative))
     throw new ContentError('儲存紀錄必須位於工作區內。', 409);
   let root = path.resolve(directory);
+  /** @type {Promise<void> | undefined} */
   let location;
   const locate = () => {
     location ??= (async () => {
@@ -47,7 +90,8 @@ export function createReliableNoteSave({
           if ((await realpath(current)) !== current)
             throw new ContentError('儲存紀錄路徑無效。', 409);
         } catch (error) {
-          if (error.code !== 'ENOENT') throw error;
+          if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT')
+            throw error;
         }
       }
     })().catch((error) => {
@@ -56,7 +100,12 @@ export function createReliableNoteSave({
     });
     return location;
   };
+  /** @param {string} id */
   const file = (id) => path.join(root, `${id}.json`);
+  /**
+   * @param {string} id
+   * @returns {Promise<SaveReceipt | null>}
+   */
   async function read(id) {
     try {
       if ((await realpath(file(id))) !== file(id))
@@ -87,11 +136,14 @@ export function createReliableNoteSave({
         throw new ContentError('儲存紀錄格式不相容，請先檢查紀錄。', 409);
       return record;
     } catch (error) {
-      if (error.code === 'ENOENT') return null;
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+        return null;
       throw error;
     }
   }
+  /** @param {SaveReceipt} record */
   const write = (record) => timeNotePhase('receipt', () => writeRecord(record));
+  /** @param {SaveReceipt} record */
   async function writeRecord(record) {
     await mkdir(root, { recursive: true, mode: 0o700 });
     if ((await realpath(root)) !== root)
@@ -116,6 +168,7 @@ export function createReliableNoteSave({
       await rm(temp, { force: true });
     }
   }
+  /** @param {SaveReceipt} record */
   async function current(record) {
     const page = (await store.list()).find(
       (page) => page.id === record.documentId
@@ -125,6 +178,10 @@ export function createReliableNoteSave({
       throw new ContentError('此筆記已移動到其他工作區，請重新開啟檢查。', 409);
     return store.read(page.path);
   }
+  /**
+   * @param {NotePayload} payload
+   * @returns {Promise<SaveResult>}
+   */
   async function run(payload) {
     if (
       !validId(payload?.requestId) ||
@@ -142,9 +199,21 @@ export function createReliableNoteSave({
     if (
       payload.preserveEmptyFields !== undefined &&
       (!Array.isArray(payload.preserveEmptyFields) ||
-        !payload.preserveEmptyFields.every((key) => typeof key === 'string'))
+        !payload.preserveEmptyFields.every(
+          (/** @type {unknown} */ key) => typeof key === 'string'
+        ))
     )
       throw new ContentError('無效的空值屬性設定。');
+    /**
+     * @type {{
+     *   path: string,
+     *   revision: string | undefined,
+     *   frontmatter: Record<string, any>,
+     *   markdown?: string,
+     *   patch?: NotePatch,
+     *   preserveEmptyFields?: string[],
+     * }}
+     */
     const input = {
       path: payload.path,
       revision: payload.revision,
@@ -240,12 +309,16 @@ export function createReliableNoteSave({
           throw new ContentError('局部修改的版本已變更。', 409);
         try {
           markdown = timeNotePhaseSync('validation', () => {
-            const target = applyNotePatch(base.markdown, input.patch);
+            // Checked by `if (input.patch)` just above.
+            const target = applyNotePatch(
+              base.markdown,
+              /** @type {NotePatch} */ (input.patch)
+            );
             parseKnowledge(target, base.path.endsWith('.md') ? 'md' : 'mdx');
             return target;
           });
         } catch (error) {
-          throw new ContentError(error.message, 409);
+          throw new ContentError(/** @type {Error} */ (error).message, 409);
         }
       }
       const { patch: _patch, ...sourceInput } = input;
@@ -253,10 +326,12 @@ export function createReliableNoteSave({
         ...sourceInput,
         markdown,
         ...(record.creating ? { createId: record.documentId } : {}),
+        // `record` is the receipt read or created above in both hooks.
         prepareWrite: async (candidate) => {
           if (
-            candidate.id !== record.documentId ||
-            candidate.workspaceId !== record.workspaceId
+            candidate.id !== /** @type {SaveReceipt} */ (record).documentId ||
+            candidate.workspaceId !==
+              /** @type {SaveReceipt} */ (record).workspaceId
           )
             throw new ContentError('儲存目標身分已變更。', 409);
           record = {
@@ -270,7 +345,7 @@ export function createReliableNoteSave({
         commitWrite: async (candidate) => {
           committed = true;
           record = {
-            ...record,
+            .../** @type {SaveReceipt} */ (record),
             state: 'committed',
             expectedRevision: candidate.revision,
           };
@@ -306,6 +381,10 @@ export function createReliableNoteSave({
       throw error;
     }
   }
+  /**
+   * @param {NotePayload} payload
+   * @returns {Promise<SaveResult>}
+   */
   async function execute(payload) {
     if (!validId(payload?.requestId))
       throw new ContentError('無效的儲存識別碼。');
