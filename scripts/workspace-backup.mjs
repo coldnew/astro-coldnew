@@ -1,3 +1,4 @@
+// @ts-check
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import {
@@ -15,6 +16,22 @@ import { ContentError } from './content-errors.mjs';
 import { atomicJson } from './publication-store.mjs';
 import { publicationDir, workspaceDir } from './workspace-paths.mjs';
 
+/** @import { Dirent, Stats } from 'node:fs' */
+
+/**
+ * One file the backup copies, as listed in backup.json.
+ * @typedef {{ path: string, size: number, sha256: string, modifiedAt: string }} BackupFile
+ * @typedef {{
+ *   format: string,
+ *   version: number,
+ *   policy: string,
+ *   consistency: string,
+ *   createdAt: string,
+ *   files: BackupFile[],
+ *   directories: string[],
+ * }} BackupManifest
+ */
+
 const FORMAT = 'notes-workspace-backup';
 const WORKSPACE_DIRECTORIES = new Set([
   'pages',
@@ -26,14 +43,25 @@ const WORKSPACE_DIRECTORIES = new Set([
 ]);
 const PUBLICATION_DIRECTORIES = new Set(['snapshots', 'assets']);
 const POLICY = 'offline-sources-v1';
+/** @param {string} value */
 const digest = (value) => createHash('sha256').update(value).digest('hex');
+/**
+ * @param {string} code
+ * @param {string} message
+ * @param {unknown} [cause]
+ */
 function error(code, message, cause) {
   const result = new ContentError(message, 409);
   result.code = code;
   if (cause) result.cause = cause;
   return result;
 }
+/** @param {string} value */
 const folded = (value) => value.normalize('NFC').toLocaleLowerCase('en-US');
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 function relative(value) {
   if (
     typeof value !== 'string' ||
@@ -47,9 +75,11 @@ function relative(value) {
     throw error('BACKUP_INVALID', '備份含無效或越界路徑');
   return value;
 }
+/** @param {string} value */
 function excluded(value) {
   const parts = value.split('/');
-  const name = parts.at(-1);
+  // split always returns at least one part.
+  const name = /** @type {string} */ (parts.at(-1));
   return (
     parts.includes('.git') ||
     name === '.DS_Store' ||
@@ -63,6 +93,10 @@ function excluded(value) {
     value.startsWith('workspace/data/')
   );
 }
+/**
+ * @param {string} value
+ * @param {boolean} [directory]
+ */
 function covered(value, directory = false) {
   relative(value);
   if (excluded(value)) return false;
@@ -79,7 +113,12 @@ function covered(value, directory = false) {
     );
   return false;
 }
-/** Shared source classification for the Git panel; this does not scan or write files. */
+/**
+ * Shared source classification for the Git panel; this does not scan or write files.
+ *
+ * @param {string} space
+ * @param {string} relativePath
+ */
 export function isWorkspaceSourcePath(space, relativePath) {
   if (!['workspace', 'publications'].includes(space)) return false;
   try {
@@ -88,14 +127,20 @@ export function isWorkspaceSourcePath(space, relativePath) {
     return false;
   }
 }
+/**
+ * @param {string} file
+ * @returns {Promise<Stats | null>}
+ */
 async function optionalInfo(file) {
   try {
     return await lstat(file);
   } catch (cause) {
-    if (cause.code === 'ENOENT') return null;
+    if (/** @type {NodeJS.ErrnoException} */ (cause).code === 'ENOENT')
+      return null;
     throw cause;
   }
 }
+/** @param {string} file */
 async function regular(file) {
   const info = await lstat(file);
   if (
@@ -106,6 +151,7 @@ async function regular(file) {
     throw error('BACKUP_UNSAFE_FILE', `不是可安全備份的一般檔案：${file}`);
   return info;
 }
+/** @param {string} file */
 async function fileHash(file) {
   const before = await regular(file);
   const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -138,6 +184,12 @@ async function fileHash(file) {
     await handle.close();
   }
 }
+/**
+ * @param {string} root
+ * @param {(key: string, entry: Dirent) => Promise<boolean>} visit
+ * @param {string} [prefix]
+ * @returns {Promise<void>}
+ */
 async function walk(root, visit, prefix = '') {
   for (const entry of (
     await readdir(path.join(root, prefix), { withFileTypes: true })
@@ -146,9 +198,14 @@ async function walk(root, visit, prefix = '') {
     if (await visit(key, entry)) await walk(root, visit, key);
   }
 }
+/**
+ * @param {string} workspace
+ * @param {string} publications
+ */
 async function sourceInventory(workspace, publications) {
-  const files = [],
-    directories = [];
+  const files = /** @type {BackupFile[]} */ ([]),
+    directories = /** @type {string[]} */ ([]);
+  /** @type {Record<string, string>} */
   const roots = { workspace: await realpath(workspace) };
   const pages = await optionalInfo(path.join(roots.workspace, 'pages'));
   if (!pages?.isDirectory() || pages.isSymbolicLink())
@@ -189,16 +246,20 @@ async function sourceInventory(workspace, publications) {
     directories,
   };
 }
+/**
+ * @param {unknown} files
+ * @param {unknown} directories
+ */
 function validatePaths(files, directories) {
   if (!Array.isArray(files) || !Array.isArray(directories))
     throw error('BACKUP_INVALID', '備份清冊格式不支援');
   if (!directories.includes('workspace/pages'))
     throw error('BACKUP_INVALID', '備份缺少必要的 pages 目錄');
   const names = new Set();
-  for (const [directory, items] of [
+  for (const [directory, items] of /** @type {Array<[boolean, any[]]>} */ ([
     [true, directories],
     [false, files],
-  ]) {
+  ])) {
     for (const item of items) {
       const key = directory ? item : item?.path;
       if (!covered(key, directory) || names.has(folded(key)))
@@ -226,6 +287,7 @@ function validatePaths(files, directories) {
       throw error('BACKUP_INVALID', '備份缺少父目錄或路徑互相衝突');
   }
 }
+/** @param {string} value */
 async function configuredPath(value) {
   let current = path.resolve(value);
   const tail = [];
@@ -238,12 +300,21 @@ async function configuredPath(value) {
   }
   return path.join(await realpath(current), ...tail);
 }
+/** @param {string} destination */
 async function targetPath(destination) {
   const resolved = path.resolve(destination);
   const parent = await realpath(path.dirname(resolved));
   return path.join(parent, path.basename(resolved));
 }
+/**
+ * @param {string} a
+ * @param {string} b
+ */
 function disjoint(a, b) {
+  /**
+   * @param {string} parent
+   * @param {string} child
+   */
   const nested = (parent, child) => {
     // Reject aliases on case-insensitive / Unicode-normalizing filesystems,
     // including a publication directory that does not exist yet.
@@ -258,11 +329,12 @@ function disjoint(a, b) {
   if (nested(a, b) || nested(b, a))
     throw error('BACKUP_PATH_OVERLAP', '來源、備份與還原目的地不可互相包含');
 }
+/** @param {string} destination */
 async function claim(destination) {
   try {
     await mkdir(destination, { mode: 0o700 });
   } catch (cause) {
-    if (cause.code === 'EEXIST')
+    if (/** @type {NodeJS.ErrnoException} */ (cause).code === 'EEXIST')
       throw error(
         'BACKUP_TARGET_EXISTS',
         '目的地已存在；不合併、不覆蓋，請選全新目錄'
@@ -270,6 +342,10 @@ async function claim(destination) {
     throw cause;
   }
 }
+/**
+ * @param {string} root
+ * @param {string[]} directories
+ */
 async function makeDirectories(root, directories) {
   await mkdir(path.join(root, 'workspace'), { mode: 0o700 });
   await mkdir(path.join(root, 'publications'), { mode: 0o700 });
@@ -278,6 +354,12 @@ async function makeDirectories(root, directories) {
   ))
     await mkdir(path.join(root, key), { mode: 0o700 });
 }
+/**
+ * @param {string} source
+ * @param {string} destination
+ * @param {BackupFile} expected
+ * @param {boolean} [checkTime]
+ */
 async function copyChecked(source, destination, expected, checkTime = false) {
   await regular(source);
   await copyFile(source, destination, constants.COPYFILE_EXCL);
@@ -301,6 +383,10 @@ async function copyChecked(source, destination, expected, checkTime = false) {
       `目的檔案無法保留修改時間：${expected.path}`
     );
 }
+/**
+ * @param {string} root
+ * @param {string[]} directories
+ */
 async function syncDirectories(root, directories) {
   for (const key of [...directories]
     .sort((a, b) => b.split('/').length - a.split('/').length)
@@ -313,6 +399,7 @@ async function syncDirectories(root, directories) {
     }
   }
 }
+/** @param {unknown} offline */
 function offlineRequired(offline) {
   if (offline !== true)
     throw error(
@@ -321,7 +408,11 @@ function offlineRequired(offline) {
     );
 }
 
-/** Read-only, explicit source scope; never reads credential settings or caches. */
+/**
+ * Read-only, explicit source scope; never reads credential settings or caches.
+ *
+ * @param {{ workspace: string, publications: string }} locations
+ */
 export async function inventoryWorkspace({ workspace, publications }) {
   const { files, directories } = await sourceInventory(
     path.resolve(workspace),
@@ -329,6 +420,15 @@ export async function inventoryWorkspace({ workspace, publications }) {
   );
   return { files, directories };
 }
+/**
+ * @param {{
+ *   workspace: string,
+ *   publications: string,
+ *   destination: string,
+ *   offline?: unknown,
+ *   beforeVerify?: () => unknown,
+ * }} options
+ */
 export async function createWorkspaceBackup({
   workspace,
   publications,
@@ -390,6 +490,10 @@ export async function createWorkspaceBackup({
     );
   }
 }
+/**
+ * @param {string} directory
+ * @returns {Promise<{ root: string, manifest: BackupManifest }>}
+ */
 export async function verifyWorkspaceBackup(directory) {
   const root = await realpath(directory);
   await regular(path.join(root, 'backup.json')).catch((cause) => {
@@ -419,7 +523,7 @@ export async function verifyWorkspaceBackup(directory) {
     throw error('BACKUP_INVALID', '不支援的備份格式或政策版本');
   validatePaths(manifest.files, manifest.directories);
   const expectedFiles = new Map(
-    manifest.files.map((file) => [file.path, file])
+    manifest.files.map((/** @type {BackupFile} */ file) => [file.path, file])
   );
   const expectedDirectories = new Set([
     'workspace',
@@ -448,6 +552,14 @@ export async function verifyWorkspaceBackup(directory) {
     if (!seen.has(key)) throw error('BACKUP_CORRUPT', `備份缺檔：${key}`);
   return { root, manifest };
 }
+/**
+ * @param {{
+ *   backup: string,
+ *   destination: string,
+ *   offline?: unknown,
+ *   beforeCopy?: (file: BackupFile, confirmed: number) => unknown,
+ * }} options
+ */
 export async function restoreWorkspaceBackup({
   backup,
   destination,
@@ -494,7 +606,11 @@ export async function restoreWorkspaceBackup({
   }
 }
 
-/** Independent read-only confirmation for an interrupted restore response. */
+/**
+ * Independent read-only confirmation for an interrupted restore response.
+ *
+ * @param {{ backup: string, destination: string }} locations
+ */
 export async function verifyRestoredWorkspace({ backup, destination }) {
   const { manifest } = await verifyWorkspaceBackup(backup);
   const root = await realpath(destination);
@@ -527,6 +643,7 @@ export async function verifyRestoredWorkspace({ backup, destination }) {
     a.path.localeCompare(b.path, 'en')
   );
   const sortedDirectories = [...manifest.directories].sort();
+  /** @param {BackupFile} file */
   const project = (file) => ({
     path: file.path,
     size: file.size,
@@ -552,6 +669,8 @@ export async function verifyRestoredWorkspace({ backup, destination }) {
 
 async function main() {
   const [action, ...args] = process.argv.slice(2);
+  // Flag values: a path string, or true for --offline.
+  /** @type {Record<string, any>} */
   const options = {};
   for (let at = 0; at < args.length; at++) {
     const key = args[at];

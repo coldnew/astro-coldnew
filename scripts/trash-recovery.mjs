@@ -1,3 +1,4 @@
+// @ts-check
 import { createHash, randomUUID } from 'node:crypto';
 import {
   mkdir,
@@ -16,21 +17,65 @@ import {
 } from '../src/lib/trash-pages.mjs';
 import { ContentError } from './content-errors.mjs';
 
+/**
+ * @import { ContentStore, PageSummary } from './note-types.d.ts'
+ * @import { createPublicationStore } from './publication-store.mjs'
+ * @import { createTrashOperations } from './trash-operations.mjs'
+ * @import { PurgeResult, TrashMoveResult, TrashTarget } from '../src/lib/trash-results.ts'
+ */
+
+/**
+ * @typedef {Pick<ReturnType<typeof createPublicationStore>, 'manifest' | 'withdraw'>} TrashPublications
+ * @typedef {Awaited<ReturnType<TrashPublications['manifest']>>} TrashManifest
+ * @typedef {{ id: string, path: string, revision: string, title?: string, expectedRevision?: string }} RecordTarget
+ * @typedef {{
+ *   version: number,
+ *   id: string,
+ *   kind: 'move' | 'purge' | 'restore',
+ *   rootId: string,
+ *   workspaceId: string,
+ *   targets: RecordTarget[],
+ *   startedAt: string,
+ *   state: string,
+ *   localIds?: string[],
+ *   lastError?: string,
+ *   updatedAt?: string,
+ * }} TrashRecord
+ * @typedef {{ id: string, workspaceId: string, deletedAt?: unknown }} GroupRoot
+ * @typedef {{ id: unknown, revision: unknown, workspaceId: unknown }} RecordRequest
+ */
+
+/**
+ * @param {{ id: string, path: string, revision: string, title?: string, frontmatter?: Record<string, any> }} page
+ * @returns {RecordTarget}
+ */
 const ref = (page) => ({
   id: page.id,
   path: page.path,
   revision: page.revision,
   title: page.title ?? page.frontmatter?.title ?? '未命名筆記',
 });
+/** @param {unknown} value */
 const digest = (value) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
+/** @param {unknown} id */
 const validId = (id) => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id);
+/** @param {unknown} error */
 const safeError = (error) =>
   error instanceof ContentError
     ? error.message
     : '操作中斷或檔案無法寫入，請檢查後重試。';
 
-/** Private intent journal. Reads reconcile facts; they never resume file mutations. */
+/**
+ * Private intent journal. Reads reconcile facts; they never resume file mutations.
+ *
+ * @param {{
+ *   directory: string,
+ *   store: ContentStore,
+ *   publications: TrashPublications,
+ *   operations: ReturnType<typeof createTrashOperations>,
+ * }} services
+ */
 export function createTrashRecovery({
   directory,
   store,
@@ -44,6 +89,7 @@ export function createTrashRecovery({
     if ((await realpath(root)) !== root)
       throw new ContentError('回收操作紀錄路徑無效。', 409);
   }
+  /** @param {TrashRecord} record */
   async function write(record) {
     await ensure();
     const temp = path.join(root, `.${randomUUID()}.tmp`);
@@ -66,6 +112,10 @@ export function createTrashRecovery({
       await rm(temp, { force: true });
     }
   }
+  /**
+   * @param {unknown} id
+   * @returns {Promise<TrashRecord>}
+   */
   async function read(id) {
     if (!validId(id)) throw new ContentError('無效的操作 ID。');
     const file = path.join(root, `${id}.json`);
@@ -81,11 +131,13 @@ export function createTrashRecovery({
       !Number.isFinite(Date.parse(record.startedAt)) ||
       (record.localIds !== undefined &&
         (!Array.isArray(record.localIds) ||
-          record.localIds.some((id) => typeof id !== 'string'))) ||
+          record.localIds.some(
+            (/** @type {unknown} */ id) => typeof id !== 'string'
+          ))) ||
       !Array.isArray(record.targets) ||
       !record.targets.length ||
       record.targets.some(
-        (item) =>
+        (/** @type {any} */ item) =>
           !item ||
           typeof item.id !== 'string' ||
           typeof item.path !== 'string' ||
@@ -94,7 +146,9 @@ export function createTrashRecovery({
             !/^[a-f0-9]{64}$/.test(item.expectedRevision)) ||
           (item.title !== undefined && typeof item.title !== 'string')
       ) ||
-      !record.targets.some((item) => item.id === record.rootId) ||
+      !record.targets.some(
+        (/** @type {any} */ item) => item.id === record.rootId
+      ) ||
       !['running', 'incomplete', 'completed', 'dismissed'].includes(
         record.state
       )
@@ -102,6 +156,10 @@ export function createTrashRecovery({
       throw new ContentError('回收操作紀錄格式不相容，請先檢查紀錄。', 409);
     return record;
   }
+  /**
+   * @param {PageSummary[]} pages
+   * @param {GroupRoot} page
+   */
   function moveGroup(pages, page) {
     const ids = new Set([page.id]);
     if (!page.deletedAt) {
@@ -126,6 +184,26 @@ export function createTrashRecovery({
           (item.deletedAt && item.frontmatter?.deletedWith === page.id))
     );
   }
+  /**
+   * @overload
+   * @param {'move'} kind
+   * @param {TrashTarget} target
+   * @param {string} [workspaceId]
+   * @returns {Promise<TrashMoveResult>}
+   */
+  /**
+   * @overload
+   * @param {'purge'} kind
+   * @param {TrashTarget} target
+   * @param {string} [workspaceId]
+   * @returns {Promise<PurgeResult>}
+   */
+  /**
+   * @param {'move' | 'purge'} kind
+   * @param {TrashTarget} target
+   * @param {string} [workspaceId]
+   * @returns {Promise<TrashMoveResult | PurgeResult>}
+   */
   async function track(kind, target, workspaceId) {
     // Validate the root before recording an intent; no mutation has happened yet.
     const detail = await store.read(target.path);
@@ -148,6 +226,7 @@ export function createTrashRecovery({
       !matchesTrashGroup(group, target.review.pages)
     )
       throw new ContentError('確認後子頁已變更，請重新檢查。', 409);
+    /** @type {TrashRecord} */
     const record = {
       version: 1,
       id: randomUUID(),
@@ -173,7 +252,9 @@ export function createTrashRecovery({
       await write({
         ...record,
         state: result.ok ? 'completed' : 'incomplete',
-        localIds: result.localIds ?? [],
+        // Only a move result lists local ids.
+        localIds:
+          /** @type {{ localIds?: string[] }} */ (result).localIds ?? [],
         lastError: result.ok
           ? undefined
           : '部分操作未完成，請檢查目前檔案及公開快照。',
@@ -192,6 +273,11 @@ export function createTrashRecovery({
       inFlight.delete(record.id);
     }
   }
+  /**
+   * @param {TrashRecord} record
+   * @param {PageSummary[]} pages
+   * @param {TrashManifest} manifest
+   */
   async function inspect(record, pages, manifest) {
     if (record.kind === 'restore') return inspectRestore(record, pages);
     const ids = new Set(record.targets.map((item) => item.id));
@@ -213,7 +299,10 @@ export function createTrashRecovery({
     const original = new Map(record.targets.map((item) => [item.id, item]));
     const changedLive = current.some(
       (item) =>
-        !item.deletedAt && item.revision !== original.get(item.id).revision
+        !item.deletedAt &&
+        // current holds only pages whose ids come from record.targets.
+        item.revision !==
+          /** @type {RecordTarget} */ (original.get(item.id)).revision
     );
     const rootPage = current.find((item) => item.id === record.rootId);
     const expanded =
@@ -287,6 +376,10 @@ export function createTrashRecovery({
       }),
     };
   }
+  /**
+   * @param {TrashRecord} record
+   * @param {PageSummary[]} pages
+   */
   function inspectRestore(record, pages) {
     const results = record.targets.map((target) => {
       const matches = pages.filter((page) => page.id === target.id);
@@ -358,6 +451,7 @@ export function createTrashRecovery({
       pages: results,
     };
   }
+  /** @param {TrashRecord} record */
   async function runRestore(record) {
     let lastError;
     try {
@@ -384,13 +478,17 @@ export function createTrashRecovery({
         await store.restoreOne({
           ...ref(next),
           workspaceId: record.workspaceId,
+          /** @param {{ id: string, path: string, revision: string, workspaceId: string }} candidate the content store's write confirmation */
           prepareWrite: async (candidate) => {
             if (
               candidate.id !== next.id ||
               candidate.workspaceId !== record.workspaceId
             )
               throw new ContentError('還原目標身分已變更。', 409);
-            const target = record.targets.find((item) => item.id === next.id);
+            // next is a pending page, so its id is one of record.targets.
+            const target = /** @type {RecordTarget} */ (
+              record.targets.find((item) => item.id === next.id)
+            );
             target.expectedRevision = candidate.revision;
             await write(record);
           },
@@ -419,6 +517,7 @@ export function createTrashRecovery({
       ...(rootPage ? { post: await store.read(rootPage.path) } : {}),
     };
   }
+  /** @param {TrashTarget & { workspaceId?: string }} target */
   async function restore(target) {
     const detail = await store.read(target.path);
     if (
@@ -430,6 +529,7 @@ export function createTrashRecovery({
       throw new ContentError('還原來源已變更，請重新整理後再試。', 409);
     const pages = await store.list();
     const page = { ...detail, deletedAt: detail.frontmatter.deletedAt };
+    /** @type {TrashRecord} */
     const record = {
       version: 1,
       id: randomUUID(),
@@ -461,12 +561,14 @@ export function createTrashRecovery({
       throw new ContentError('公開快照紀錄無法讀取，請先修復。', 409);
     return { pages, manifest };
   }
+  /** @param {string | null} workspaceId */
   async function list(workspaceId) {
     let files;
     try {
       files = await readdir(root);
     } catch (error) {
-      if (error.code === 'ENOENT') return [];
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+        return [];
       throw error;
     }
     if ((await realpath(root)) !== root)
@@ -487,6 +589,7 @@ export function createTrashRecovery({
     }
     return items.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   }
+  /** @param {RecordRequest} request */
   async function checked({ id, revision, workspaceId }) {
     const record = await read(id);
     if (record.workspaceId !== workspaceId)
@@ -499,6 +602,7 @@ export function createTrashRecovery({
       throw new ContentError('檔案或公開快照已變更，請重新檢查後再確認。', 409);
     return { record, item, pages };
   }
+  /** @param {RecordRequest} payload */
   async function retry(payload) {
     const { record, item, pages } = await checked(payload);
     // checked() reads asynchronously; another retry may acquire this operation
@@ -559,6 +663,7 @@ export function createTrashRecovery({
       inFlight.delete(record.id);
     }
   }
+  /** @param {RecordRequest} payload */
   async function dismiss(payload) {
     const { record } = await checked(payload);
     await write({
@@ -568,12 +673,21 @@ export function createTrashRecovery({
     });
     return { ok: true, message: '已隱藏操作紀錄；檔案及公開快照沒有變更。' };
   }
+  /** @param {TrashTarget} target */
   const move = (target) => track('move', target);
+  /**
+   * @param {TrashTarget} target
+   * @param {string} [workspaceId]
+   * @returns {Promise<PurgeResult>}
+   */
   const purge = async (target, workspaceId) => {
     try {
       await store.read(target.path);
     } catch (error) {
-      if (error?.status === 404) return operations.purge(target, workspaceId);
+      if (
+        /** @type {{ status?: number } | undefined} */ (error)?.status === 404
+      )
+        return operations.purge(target, workspaceId);
     }
     try {
       return await track('purge', target, workspaceId);
@@ -582,7 +696,8 @@ export function createTrashRecovery({
         ...target,
         ok: false,
         state: 'unconfirmed',
-        status: error?.status ?? 500,
+        status:
+          /** @type {{ status?: number } | undefined} */ (error)?.status ?? 500,
         message: safeError(error),
         purgedIds: [],
         retryTargets: [target],
@@ -593,7 +708,9 @@ export function createTrashRecovery({
     move,
     restore,
     purge,
-    empty: (payload) => operations.empty(payload, purge),
+    empty: (
+      /** @type {{ workspaceId: string, targets?: TrashTarget[] }} */ payload
+    ) => operations.empty(payload, purge),
     list,
     retry,
     dismiss,

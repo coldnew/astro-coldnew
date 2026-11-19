@@ -87,9 +87,11 @@ export const COVERED = [
   'scripts/publication-store.mjs',
   'scripts/task-toggle.mjs',
   'scripts/trash-operations.mjs',
+  'scripts/trash-recovery.mjs',
   'scripts/trash-review.mjs',
   'scripts/twitter-service.mjs',
   'scripts/unlinked-mentions.mjs',
+  'scripts/workspace-backup.mjs',
   'scripts/workspace-blueprints.mjs',
   'scripts/workspace-content-store.mjs',
   'scripts/workspace-git-commits.mjs',
@@ -146,9 +148,7 @@ export const EXCLUDED = [
   'scripts/finance-store/values.mjs',
   'scripts/reliable-note-save.mjs',
   'scripts/repo-access.mjs',
-  'scripts/trash-recovery.mjs',
   'scripts/workspace-api.mjs',
-  'scripts/workspace-backup.mjs',
 ];
 
 const PRAGMA = /^(#![^\n]*\n)?\/\/ @ts-check\n/;
