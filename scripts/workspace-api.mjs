@@ -24,6 +24,7 @@ import { createGitRoutes } from './api/git-routes.mjs';
 import { createIndexRoutes } from './api/index-routes.mjs';
 import { createLeetcodeRoutes } from './api/leetcode-routes.mjs';
 import { createLinkRoutes } from './api/link-routes.mjs';
+import { createMoveRoutes } from './api/move-routes.mjs';
 import { dispatchRoutes } from './api/route-table.mjs';
 import { createWorkspaceRoutes } from './api/workspace-routes.mjs';
 import {
@@ -988,6 +989,7 @@ export function createWorkspaceApi({
     getRequestBody,
     sendJson,
   });
+  const moveRoutes = createMoveRoutes({ store, getRequestBody, sendJson });
 
   const handle = async (req, res, next) => {
     if (!req.url) {
@@ -1632,11 +1634,7 @@ export function createWorkspaceApi({
         return;
       }
 
-      if (url.pathname === '/api/cms/move' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        sendJson(res, 200, { post: await store.move(payload) });
-        return;
-      }
+      if (await dispatchRoutes(moveRoutes, { req, res, url })) return;
 
       if (url.pathname === '/api/cms/upload/offline' && req.method === 'POST') {
         const id = url.searchParams.get('id');
