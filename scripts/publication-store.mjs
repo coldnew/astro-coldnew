@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { StoredPage } from './note-types' */
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -18,6 +20,15 @@ export { atomicJson } from './atomic-json.mjs';
 
 import { ContentError, createContentStore } from './content-store.mjs';
 import { withPublicationLock } from './publication-lock.mjs';
+
+/**
+ * @typedef {{ path: string, blob: string, digest: string }} PublishedAsset
+ * @typedef {{ pageId: string, sourcePath: string, exportPath: string, snapshot: string, publishedAt: string, url: string }} PublicationEntry
+ * @typedef {{ version: number, entries: Record<string, PublicationEntry>, withdrawn?: Record<string, PublicationEntry> }} PublicationManifest
+ * @typedef {Record<string, any>} PublicationMetadata Public frontmatter; fields are checked where used.
+ * @typedef {{ version: number, pageId: string, noteRevision: string, sourcePath: string, metadata: PublicationMetadata, markdown: string, assets: PublishedAsset[], publishedAt: string }} PublicationSnapshot
+ * @typedef {{ markdown: string, path: string, frontmatter: Record<string, any> }} PublishablePage
+ */
 
 const parser = unified()
   .use(remarkParse)
@@ -41,8 +52,9 @@ const fields = [
   'seriesLabel',
   'excerpt',
 ];
-const digest = (value) => createHash('sha256').update(value).digest('hex');
-export const blogSlug = (file) =>
+const digest = (/** @type {string | Buffer} */ value) =>
+  createHash('sha256').update(value).digest('hex');
+export const blogSlug = (/** @type {string} */ file) =>
   file
     .replace(/\.mdx?$/, '')
     .split('/')
@@ -50,9 +62,13 @@ export const blogSlug = (file) =>
     .join('/')
     .replace(/\/index$/, '');
 
+/** @param {{ digest: string, blob: string }} asset */
 export function publishedAssetPath(asset) {
   return `_assets/${asset.digest}${path.extname(asset.blob)}`;
 }
+/**
+ * @param {Pick<PublicationSnapshot, 'assets' | 'sourcePath' | 'markdown' | 'metadata'> & { exportPath?: string }} snapshot
+ */
 export function rewritePublishedAssets(snapshot) {
   const mappings = new Map(
     snapshot.assets.map((asset) => [
@@ -60,9 +76,11 @@ export function rewritePublishedAssets(snapshot) {
       `/blog/${publishedAssetPath(asset)}`,
     ])
   );
-  const resolve = (url) => {
+  const resolve = (/** @type {string} */ url) => {
     if (/^(?:[a-z]+:|\/\/|#)/i.test(url)) return url;
-    const match = /^([^?#]*)(.*)$/.exec(url);
+    // Both groups accept the empty string, so the match is only missed for a
+    // URL with a line break after `?` (see docs/tasks.md, MNT06).
+    const match = /** @type {RegExpExecArray} */ (/^([^?#]*)(.*)$/.exec(url));
     let decoded;
     try {
       decoded = decodeURIComponent(match[1]);
@@ -79,6 +97,7 @@ export function rewritePublishedAssets(snapshot) {
     return mappings.has(key) ? mappings.get(key) + match[2] : url;
   };
   const tree = parser.parse(snapshot.markdown);
+  /** @param {any} node an mdast node */
   const walk = (node) => {
     if (['image', 'link', 'definition'].includes(node.type))
       node.url = resolve(node.url);
@@ -120,8 +139,11 @@ export function rewritePublishedAssets(snapshot) {
   }
   return { markdown: parser.stringify(tree), metadata };
 }
+/** @param {string} markdown */
 export function pageLinks(markdown) {
+  /** @type {string[]} */
   const links = [];
+  /** @param {any} node an mdast node */
   const walk = (node) => {
     if (
       (node.type === 'link' || node.type === 'definition') &&
@@ -134,11 +156,18 @@ export function pageLinks(markdown) {
   return [...new Set(links)];
 }
 /** Validated workspace files a snapshot of this page would capture. */
+/**
+ * @param {PublishablePage} page
+ * @param {string} notesRoot
+ */
 export async function assetFiles(page, notesRoot) {
   notesRoot = await realpath(notesRoot);
+  /** @type {{ path: string, file: string }[]} */
   const files = [];
   const seen = new Set();
+  /** @type {string[]} */
   const references = [];
+  /** @param {any} node an mdast node */
   const walk = (node) => {
     if (['image', 'link', 'definition'].includes(node.type))
       references.push(node.url);
@@ -198,7 +227,13 @@ export async function assetFiles(page, notesRoot) {
   }
   return files;
 }
+/**
+ * @param {PublishablePage} page
+ * @param {string} notesRoot
+ * @param {string} root
+ */
 export async function captureAssets(page, notesRoot, root) {
+  /** @type {PublishedAsset[]} */
   const assets = [];
   for (const { path: relative, file } of await assetFiles(page, notesRoot)) {
     const bytes = await readFile(file);
@@ -217,11 +252,18 @@ export async function captureAssets(page, notesRoot, root) {
   return assets;
 }
 /** Not By AI is the default: only a missing/null value or `true` declares it. */
-export const declaresNotByAi = (value) => value == null || value === true;
+export const declaresNotByAi = (/** @type {unknown} */ value) =>
+  value == null || value === true;
 /**
  * The 「最後更新」 day a republish shows. A first publish has none. When the
  * article text changed since the last publish and nobody set a new date by
  * hand, it becomes today (local time); otherwise the date stays as it was.
+ *
+ * @param {PublicationMetadata} metadata
+ * @param {PublicationMetadata} previousMetadata
+ * @param {string | undefined} previousMarkdown
+ * @param {string} markdown
+ * @param {string} [today]
  */
 export function updatedDateFor(
   metadata,
@@ -238,8 +280,15 @@ export function updatedDateFor(
     return current;
   return today;
 }
-/** Public metadata a publish with these settings would store; mirrors the panel defaults. */
+/**
+ * Public metadata a publish with these settings would store; mirrors the panel defaults.
+ *
+ * @param {PublishablePage & { id: string }} page
+ * @param {Record<string, any>} [settings]
+ * @param {PublicationMetadata} [previousMetadata]
+ */
 export function projectMetadata(page, settings = {}, previousMetadata = {}) {
+  /** @type {PublicationMetadata} */
   const metadata = {};
   for (const field of fields) {
     const value = Object.hasOwn(settings, field)
@@ -271,7 +320,7 @@ export function projectMetadata(page, settings = {}, previousMetadata = {}) {
   metadata.published = true;
   return metadata;
 }
-const canonical = (value) =>
+const canonical = (/** @type {unknown} */ value) =>
   JSON.stringify(value, (_, item) =>
     item && typeof item === 'object' && !Array.isArray(item)
       ? Object.fromEntries(
@@ -284,13 +333,22 @@ const canonical = (value) =>
 // Multiple store instances in this process must not overwrite one another's
 // manifest. SQLite coordinates other processes; raw bytes also detect external
 // edits made outside the publication service immediately before rename.
+/** @type {Map<string, Promise<unknown>>} */
 const publicationQueues = new Map();
+/**
+ * @param {string} root
+ * @param {{ notesRoot: string, writeManifest?: typeof atomicJson }} options
+ */
 export function createPublicationStore(
   root,
   { notesRoot, writeManifest = atomicJson }
 ) {
   root = path.resolve(root);
   const notes = createContentStore(notesRoot);
+  /**
+   * @template T
+   * @param {() => Promise<T>} fn
+   */
   const serial = (fn) => {
     const result = (publicationQueues.get(root) ?? Promise.resolve()).then(() =>
       withPublicationLock(root, fn)
@@ -305,7 +363,9 @@ export function createPublicationStore(
   };
   const manifestFile = path.join(root, 'manifest.json');
   // Reuse attachment digests until the file's size, times or inode change.
+  /** @type {Map<string, { key: string, hash: string }>} */
   const digests = new Map();
+  /** @param {string} file */
   async function fileDigest(file) {
     const info = await stat(file);
     const key = `${info.size}:${info.mtimeMs}:${info.ctimeMs}:${info.ino}`;
@@ -316,7 +376,12 @@ export function createPublicationStore(
     return hash;
   }
   /** Which public parts differ between the saved snapshot and a publish of `page` now. */
+  /**
+   * @param {StoredPage} page
+   * @param {PublicationSnapshot} saved
+   */
   async function differences(page, saved) {
+    /** @type {string[]} */
     const changes = [];
     if (page.markdown !== saved.markdown) changes.push('markdown');
     const metadata = projectMetadata(page, {}, saved.metadata);
@@ -336,26 +401,31 @@ export function createPublicationStore(
       }));
       if (canonical(current) !== canonical(before)) changes.push('assets');
     } catch (error) {
-      if (!(error instanceof ContentError) && error.code !== 'ENOENT')
+      if (
+        !(error instanceof ContentError) &&
+        /** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT'
+      )
         throw error;
       changes.push('assets');
     }
     return changes;
   }
+  /** @returns {Promise<{ state: PublicationManifest, raw: string | null }>} */
   async function readManifest() {
     let raw;
     try {
       raw = await readFile(manifestFile, 'utf8');
     } catch (error) {
-      if (error.code === 'ENOENT')
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
         return { state: { version: 1, entries: {} }, raw: null };
       throw error;
     }
     try {
+      /** @type {PublicationManifest} */
       const state = JSON.parse(raw);
-      const object = (value) =>
+      const object = (/** @type {any} */ value) =>
         value && typeof value === 'object' && !Array.isArray(value);
-      const entries = (value) =>
+      const entries = (/** @type {any} */ value) =>
         object(value) &&
         Object.entries(value).every(
           ([id, entry]) =>
@@ -387,6 +457,10 @@ export function createPublicationStore(
   async function manifest() {
     return (await readManifest()).state;
   }
+  /**
+   * @param {PublicationManifest} state
+   * @param {string | null} original the raw manifest the change was based on
+   */
   async function commitManifest(state, original) {
     await writeManifest(manifestFile, state, {
       beforeCommit: async () => {
@@ -401,13 +475,22 @@ export function createPublicationStore(
       },
     });
   }
+  /**
+   * @param {unknown} cause
+   * @param {string} stage
+   * @param {boolean} attempted
+   */
   function writeError(cause, stage, attempted) {
-    if (cause?.code === 'PUBLICATION_MANIFEST_CHANGED') return cause;
+    if (
+      /** @type {{ code?: string } | undefined} */ (cause)?.code ===
+      'PUBLICATION_MANIFEST_CHANGED'
+    )
+      return cause;
     const error = new ContentError(
       attempted
         ? `公開快照清單的切換結果尚未全部確認（${stage}）；可能已切換為完整新版本，已寫入的快照與附件會保留。請重新讀取發布狀態後核對，不要盲目重送；本機快照不代表已部署上線。${cause instanceof Error ? cause.message : String(cause)}`
         : `公開快照準備失敗（${stage}），本次尚未切換公開清單；已完成的完整檔案會保留。請先檢查原因與目前發布狀態，再決定是否重試。${cause instanceof Error ? cause.message : String(cause)}`,
-      cause?.status ?? 503
+      /** @type {{ status?: number } | undefined} */ (cause)?.status ?? 503
     );
     error.code = attempted
       ? 'PUBLICATION_WRITE_UNCONFIRMED'
@@ -415,14 +498,19 @@ export function createPublicationStore(
     error.cause = cause;
     return error;
   }
+  /**
+   * @param {{ snapshot: string | null }} entry a manifest entry, or a digest from a query string
+   * @returns {Promise<PublicationSnapshot>}
+   */
   async function snapshot(entry) {
-    if (!/^[a-f0-9]{64}$/.test(entry.snapshot))
+    // `test` reads a missing digest (null) as "null", which the pattern refuses.
+    if (!/^[a-f0-9]{64}$/.test(/** @type {string} */ (entry.snapshot)))
       throw new ContentError('Invalid snapshot reference');
     const raw = await readFile(
       path.join(root, 'snapshots', `${entry.snapshot}.json`),
       'utf8'
     ).catch((error) => {
-      if (error.code === 'ENOENT')
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
         throw new ContentError('找不到發布快照。', 404);
       throw error;
     });
@@ -430,6 +518,7 @@ export function createPublicationStore(
       throw new ContentError('Snapshot content does not match its digest');
     return JSON.parse(raw);
   }
+  /** @param {StoredPage} page */
   async function status(page) {
     const state = await manifest();
     const entry = state.entries[page.id];
@@ -451,6 +540,10 @@ export function createPublicationStore(
       changes,
     };
   }
+  /**
+   * @param {PublicationEntry | undefined} current
+   * @param {unknown} expected the snapshot digest the caller last saw
+   */
   function checkExpected(current, expected) {
     if ((current?.snapshot ?? null) !== (expected ?? null))
       throw new ContentError(
@@ -458,6 +551,12 @@ export function createPublicationStore(
         409
       );
   }
+  /**
+   * @param {StoredPage} page
+   * @param {Record<string, any>} [settings]
+   * @param {unknown} [expected] the snapshot digest the caller last saw
+   * @param {string[]} [migrationIds] pages published in the same migration
+   */
   async function publish(
     page,
     settings = {},
@@ -519,6 +618,7 @@ export function createPublicationStore(
         : {};
       const metadata = projectMetadata(page, settings, previousMetadata);
       if (!metadata.title) throw new ContentError('Blog title is required');
+      /** @param {any} node an mdast node */
       const checkPrivate = (node) => {
         // Every Finance* block (view, budget, …) reads the private ledger.
         if (typeof node.name === 'string' && /^Finance/.test(node.name))
@@ -598,6 +698,10 @@ export function createPublicationStore(
       }
     });
   }
+  /**
+   * @param {string} pageId
+   * @param {unknown} expected the snapshot digest the caller last saw
+   */
   async function withdraw(pageId, expected) {
     return serial(async () => {
       const { state: current, raw: originalManifest } = await readManifest();
