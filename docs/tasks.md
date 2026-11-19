@@ -1231,6 +1231,21 @@ MNT06 第一部分：runtime 模組型別檢查（2026-11-20，分支 `mnt06a`�
 
 Tag 評估：no release — internal；型別與檢查工具，不改 runtime 行為，不新增 CHANGELOG 條目。
 
+MNT06 第一部分（續）（2026-11-21，分支 `mnt06b`，基底 master `3df099c7`，尚未合併）：把第一部分留下的 22 個非理財 EXCLUDED 模組全部納入檢查，同樣只加型別、不改行為；MNT06 維持未勾選。
+
+- 結果：COVERED 72 → 94、EXCLUDED 46 → 24。依建議順序分 9 批提交：workspace-content-store；publication-store；workspace-git 六個模組（workspace-git、-commits、-pull-preview、-remote-fetch、-remote-plans、-remote-push）；notion-importer、twitter-service、ai-service；workspace-backup、trash-recovery；chat-store、reliable-note-save、blog-deploy；archify-runner、file-operation-receipts、repo-access；chat-note-tools、chat-agent；databases。
+- 仍未涵蓋：`ai-summary`、`workspace-api`（另有修正進行中，刻意不碰）與 22 個理財模組（`finance-*`、`finance-store/`，MNT08 拆分後尚未加註）。
+- 共用型別：新增 `scripts/workspace-git-types.d.ts`（Git context／session、有上限的 git 執行器 `GitCommand`（`bytes: true` 回傳 Buffer 的 overload）、遠端操作紀錄 `RemotePlan`／`RemoteRecord`／`RemoteView`、fetch／push 共用的服務，以及 gray-matter 執行期才有的 `matter.engines`）。其餘模組的形狀以模組內 `@typedef` 表達。從 JSON 讀回、由程式自行驗證的紀錄（遠端操作、提交準備、發布清單）保留寬鬆的索引欄位。
+- 非型別修改：沒有。只有 JSDoc、`@typedef`／`@import`／`@overload`、加註原因的型別斷言與多餘括號；3 處用 `// biome-ignore format` 讓斷言留在原本的運算元上（Biome 會把註解移到整個 `??` 外）。路由模組只動了 `api/git-routes.mjs` 一處：`git/remote/*` 的處理函式表以 JSDoc 斷言為同一種寬鬆簽章（各處理函式的請求內容不同）。`trash-recovery` 的 `track()` 加 `@overload`，讓 `api/trash-routes.mjs` 的結果型別不變。
+- 行為比對：以 esbuild `transform(src, { loader: 'js', format: 'esm', legalComments: 'none', minifyWhitespace: true })` 比對基底 `3df099c7` 與目前版本，24 個變更的 `.mjs` 中 23 個輸出完全相同；唯一不同的是 `scripts/typecheck-scripts.mjs`，差異為 COVERED／EXCLUDED 清單內容。
+- 發現的錯誤（未修改）：
+  - `chat-note-tools.mjs` 第 729–732 行（`write()`）：AI 直接修改或建立筆記後，把 `save()` 回傳的 `StoredPage` 放進本次回答的 `context.pages`，但它沒有清單欄位（`title`、`modifiedAt` 等）。情境：開啟「允許 AI 直接修改」，AI 先 `edit_note`／`create_note`，同一次回答再呼叫 `search_notes`（`chat-agent.mjs` 第 323 行 `searchPages` 讀 `normalize(page.title)`）或 `list_recent_notes`（第 360 行 `b.modifiedAt.localeCompare`），丟出 TypeError；它不是 `ContentError`，第 576 行重新丟出，整個回答失敗。程式碼加了註解標記。
+  - 低影響：`publication-store.mjs` 第 82 行附近 `rewritePublishedAssets` 的 `/^([^?#]*)(.*)$/` 對「`?` 之後含換行」的網址不成立，`match[1]` 丟出 TypeError（例如 JSX 屬性 `src="a.png?x\ny"`），發布失敗並回 500。
+  - 低影響：`file-operation-receipts.mjs` 的 `runLocked` catch 讀 `cause.status`／`cause.code`，若操作以 `null`／`undefined` reject，原本的錯誤會被 TypeError 取代；`blog-deploy.mjs` `runDeploy` 在佇列中記錄 `child.pid` 時子程序可能已結束（錯誤被吞掉，只是不記錄 pid）；`databases.mjs` rollup 的 relation 指向已刪除欄位時讀取 `values["undefined"]`。
+- 驗證（Node 24）：最後一次 `node scripts/typecheck-scripts.mjs` 通過（94 checked、24 excluded）；`lint` 0 errors（既有 21 warnings）；`format:check`；`astro check` 0 errors；`notes:build` 通過；esbuild 比對如上。`test:run` 240 files／1,457 tests 中 5 項失敗：`attachment-write`、`workspace-git-remote-plans`、`workspace-git-remote-push` 三項 10 秒逾時，`code-highlighter`、`code-highlight` 兩項為 shiki 在負載下的 `startIndex` TypeError，與第一部分記錄的情況相同（load average 約 20）。git 批次那一輪另有 `publication-recovery` 一項 SQLite「database is locked」。這 6 個檔案單獨重跑 75／75 通過，未調整 timeout；第一批（workspace-content-store、publication-store）後的整組執行 1,457／1,457 通過。git 批次那一輪的 `notes:build` 失敗是因為建置期間提交了新 commit（「Build source changed: version」），最後一次不再提交時重跑通過。依指示未跑 Playwright 瀏覽器檢查。
+
+Tag 評估：no release — internal；型別註解與檢查清單，不改 runtime 行為，不新增 CHANGELOG 條目。
+
 MNT08 理財部分（2026-11-20，分支 `mnt08-finance`，基底 master `19f9ebc2`，尚未合併；`cms.css` 待資料庫樣式修改提交後再拆，MNT08 維持未勾選）：`finance-store.mjs` 與 `FinanceApp.tsx` 依職責拆檔，行為與畫面不變。同時滿足 RF06 的拆分部分。
 
 - 先鎖定：新增 `scripts/finance-store-surface.test.ts`（6 項），鎖定 `finance-store.mjs` 的模組匯出、store 方法清單與順序，以及其他測試未直接呼叫的 `deleteRate`、`syncCandidates`、`removeReceipt`／`receiptIn`、`sourceFile`、`rebuild`；在未搬動的程式上通過後單獨提交。其餘 store 方法已由 `finance-store`、`finance-v2`、`finance-import`、`finance-market`、`finance-source`、`finance-api`、`api/finance-routes`、`workspace-backup` 測試涵蓋；UI 元件沒有單元測試，以 11 支理財瀏覽器驗收為準。
