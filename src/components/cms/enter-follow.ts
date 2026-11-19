@@ -41,6 +41,40 @@ export function leaveLinkEnd(editor: YooEditor) {
   if (after) SlateTransforms.select(slate, after);
 }
 
+/**
+ * Puts the caret at the start of a block's editor at once: in Slate, and on
+ * the page after rendering, before the next key arrives (Chromium otherwise
+ * types where it was). Throws when the block is not on the page yet.
+ */
+export function caretAtStart(
+  editor: YooEditor,
+  slate: SlateEditor,
+  order: number
+) {
+  SlateTransforms.select(slate, SlateEditor.start(slate, []));
+  ReactEditor.focus(slate as ReactEditor);
+  editor.setPath({ current: order });
+  flushSync(() => {});
+  if (!slate.selection) return;
+  const range = ReactEditor.toDOMRange(slate as ReactEditor, slate.selection);
+  // That change sends "selection changed" notices; Slate would read them
+  // late, after a key typed in between, and move the caret back. They only
+  // repeat what Slate already has (keys typed meanwhile update Slate
+  // directly): drop them for a moment.
+  const drop = (event: Event) => event.stopImmediatePropagation();
+  window.addEventListener('selectionchange', drop, { capture: true });
+  setTimeout(
+    () =>
+      window.removeEventListener('selectionchange', drop, {
+        capture: true,
+      }),
+    50
+  );
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}
+
 /** The line the caret was just moved into, per editor (see below). */
 const followed = new WeakMap<YooEditor, { id: string; at: number }>();
 /**
@@ -136,34 +170,7 @@ export function followNewLine(editor: YooEditor) {
         );
         const old = previous ? editor.blockEditorsMap[previous.id] : undefined;
         if (old?.selection) SlateTransforms.deselect(old);
-        SlateTransforms.select(slate, SlateEditor.start(slate, []));
-        ReactEditor.focus(slate as ReactEditor);
-        editor.setPath({ current: block.meta.order });
-        // Render now, and put the page's caret in the new line, before the
-        // next key arrives (Chromium otherwise types where it was).
-        flushSync(() => {});
-        if (slate.selection) {
-          const range = ReactEditor.toDOMRange(
-            slate as ReactEditor,
-            slate.selection
-          );
-          // That change sends "selection changed" notices; Slate would read
-          // them late, after a key typed in between, and move the caret
-          // back. They only repeat what Slate already has (keys typed
-          // meanwhile update Slate directly): drop them for a moment.
-          const drop = (event: Event) => event.stopImmediatePropagation();
-          window.addEventListener('selectionchange', drop, { capture: true });
-          setTimeout(
-            () =>
-              window.removeEventListener('selectionchange', drop, {
-                capture: true,
-              }),
-            50
-          );
-          const selection = window.getSelection();
-          selection?.removeAllRanges();
-          selection?.addRange(range);
-        }
+        caretAtStart(editor, slate, block.meta.order);
       } catch {
         return false;
       }

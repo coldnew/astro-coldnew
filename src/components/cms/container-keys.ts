@@ -1,6 +1,8 @@
 import type { YooEditor } from '@yoopta/editor';
 import { Editor, Element, Node, Range, Transforms } from 'slate';
+import { ReactEditor } from 'slate-react';
 import { uniqueId } from './browser-utils';
+import { caretAtStart } from './enter-follow';
 
 /** Blocks whose lines live inside one editor block. */
 const CONTAINERS = new Set(['KnowledgeCallout', 'KnowledgeToggle']);
@@ -64,10 +66,21 @@ export function handleContainerKeys(
     // An empty last line means "done here": drop it and continue below.
     if (root.children.length > (block.type === 'KnowledgeToggle' ? 2 : 1))
       Transforms.removeNodes(slate, { at: path });
-    editor.insertBlock('Paragraph', {
-      at: block.meta.order + 1,
-      focus: true,
-    });
+    // The block keeps no caret and no focus. Removing the line re-renders
+    // it, and slate-react ignores a blur while it re-syncs the page's
+    // selection; still counted as focused, its next render would pull the
+    // caret back onto its last line (Firefox then types there).
+    Transforms.deselect(slate);
+    ReactEditor.blur(slate as ReactEditor);
+    const at = block.meta.order + 1;
+    const id = editor.insertBlock('Paragraph', { at });
+    const next = editor.blockEditorsMap[id];
+    try {
+      if (!next) throw new Error('New line is not ready');
+      caretAtStart(editor, next, at);
+    } catch {
+      editor.focusBlock(id);
+    }
     return true;
   }
   Transforms.splitNodes(slate, { always: true });
