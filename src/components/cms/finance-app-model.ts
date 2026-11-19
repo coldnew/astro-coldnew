@@ -1,6 +1,7 @@
 /** Pure helpers for the finance app (no React, no network). */
 
 import { CURRENCIES } from '../../../scripts/finance-currencies.mjs';
+import { monthEnd, shiftMonth } from '../../lib/calendar-dates.mjs';
 
 export const DECIMALS: Record<string, number> = CURRENCIES;
 
@@ -72,18 +73,14 @@ export const PERIODS: [Period, string][] = [
 ];
 /** The date range of a period preset, relative to `today`. */
 export function periodRange(period: Period, today = new Date()) {
-  const y = today.getFullYear();
-  const m = today.getMonth();
-  if (period === 'month')
-    return {
-      from: dayText(new Date(y, m, 1)),
-      to: dayText(new Date(y, m + 1, 0)),
-    };
-  if (period === 'last-month')
-    return {
-      from: dayText(new Date(y, m - 1, 1)),
-      to: dayText(new Date(y, m, 0)),
-    };
+  // Today's local calendar date, then calendar arithmetic on the strings.
+  const month = dayText(today).slice(0, 7);
+  const y = month.slice(0, 4);
+  if (period === 'month') return { from: `${month}-01`, to: monthEnd(month) };
+  if (period === 'last-month') {
+    const last = shiftMonth(month, -1);
+    return { from: `${last}-01`, to: monthEnd(last) };
+  }
   if (period === 'year') return { from: `${y}-01-01`, to: `${y}-12-31` };
   return { from: '', to: '' };
 }

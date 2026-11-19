@@ -1,13 +1,9 @@
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { uniqueId } from '../browser-utils';
-import {
-  dayText,
-  type Entry,
-  entryCategory,
-  money,
-} from '../finance-app-model';
+import { type Entry, entryCategory, money } from '../finance-app-model';
 import type { Shared } from './finance-types';
+import { addDays } from './month';
 import { ScheduleEditor } from './ScheduleEditor';
 import { frequencyLabel, type Occurrence, type Schedule } from './schedules';
 import { message } from './use-finance';
@@ -69,13 +65,8 @@ export function BillsTab({
     overview.accounts.find((item) => item.id === id)?.name ?? '';
   const startLink = async (item: Occurrence) => {
     setLinking(item);
-    const day = new Date(`${item.date}T00:00:00`);
-    const from = dayText(
-      new Date(day.getFullYear(), day.getMonth(), day.getDate() - 20)
-    );
-    const to = dayText(
-      new Date(day.getFullYear(), day.getMonth(), day.getDate() + 20)
-    );
+    const from = addDays(item.date, -20);
+    const to = addDays(item.date, 20);
     try {
       const result = await call<{ entries: Entry[] }>(
         '/transactions',

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { localDay } from '../../src/lib/local-day.mjs';
 import { ContentError } from '../content-store.mjs';
 import { CURRENCIES } from '../finance-currencies.mjs';
 
@@ -53,7 +54,5 @@ export const safe = (value) =>
   Number.isSafeInteger(value) ? value : fail('加總金額超出安全範圍');
 export const digest = (value) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
-export const today = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-};
+/** The user's local calendar date; dates are validated as calendar values. */
+export const today = () => localDay();

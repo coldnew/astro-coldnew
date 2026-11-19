@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { shiftMonth } from '../../src/lib/calendar-dates.mjs';
 import {
   currency,
   fail,
@@ -6,17 +7,13 @@ import {
   moneyMinor,
   safe,
   text,
+  today,
   uuid,
 } from './values.mjs';
 
 /** Monthly budgets with overrides and rollover, and the budget report. */
 export function createFinanceBudgets({ atomic, db, flag }) {
   const monthText = (value) => financeMonth(value);
-  const shiftMonth = (month, by) => {
-    const [y, m] = month.split('-').map(Number);
-    const at = new Date(Date.UTC(y, m - 1 + by, 1));
-    return `${at.getUTCFullYear()}-${String(at.getUTCMonth() + 1).padStart(2, '0')}`;
-  };
   /**
    * Sets a budget. A month is an override for that month only. Without a
    * month it is the default from `since` (this month) on; earlier months
@@ -27,12 +24,11 @@ export function createFinanceBudgets({ atomic, db, flag }) {
     const category = text(payload.category ?? '', 161, '分類');
     const month = payload.month ? monthText(payload.month) : '';
     const amount = moneyMinor(payload.amount, unit);
-    const now = new Date();
     const since = month
       ? month
       : payload.since
         ? monthText(payload.since)
-        : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        : today().slice(0, 7);
     return atomic(() => {
       const defaults = db
         .prepare(
