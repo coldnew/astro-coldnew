@@ -30,8 +30,10 @@ export function createFinanceReports({
   const monthsBetween = (from, to) => {
     /** @type {string[]} */
     const list = [];
-    for (let m = from; m <= to && list.length < 240; m = shiftMonth(m, 1))
+    for (let m = from; m <= to; m = shiftMonth(m, 1)) {
+      if (list.length === 240) fail('報表範圍最多 240 個月（20 年）');
       list.push(m);
+    }
     return list;
   };
   /** @param {string} month YYYY-MM */
@@ -68,9 +70,7 @@ export function createFinanceReports({
       .all(workspace, start, end, unit);
     for (const row of rows) {
       const amount = Math.abs(row.amount);
-      // BUG (reported, not fixed): `months` stops at 240 but the query
-      // covers the whole range, so a row after the 240th month has no flow
-      // and the next line throws a TypeError.
+      // `months` covers the whole queried range (longer ones are refused).
       const flow = /** @type {Record<string, number>} */ (
         flows.get(row.date.slice(0, 7))
       );

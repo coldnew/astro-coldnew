@@ -595,6 +595,14 @@ it('reports: cash flow by month, categories with sub-categories, payees and net 
   expect(() => store.reports(W, { from: '2026-10', to: '2026-09' })).toThrow(
     '開始月份不可晚於結束月份'
   );
+  // Ranges longer than the monthly table were cut short, so a row past
+  // the 240th month had no flow and the report failed with a TypeError.
+  expect(() => store.reports(W, { from: '2000-01', to: '2026-12' })).toThrow(
+    '報表範圍最多 240 個月'
+  );
+  expect(
+    store.reports(W, { from: '2007-01', to: '2026-12' }).months
+  ).toHaveLength(240);
 });
 
 it('currencies: more ISO currencies, cross-currency transfers, base currency and converted net worth', async () => {
