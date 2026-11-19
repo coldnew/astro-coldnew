@@ -2666,3 +2666,18 @@ MNT05／MNT06 觀察項目修復（2026-11-20，分支 `bugfix-2`，基底 maste
 - 交接：未重啟 4321 notes server（依指示不動主工作區與執行中的服務）；合併後需以 Node 24 重建並依 AGENTS.md 重啟。
 
 Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版本，不單獨建立 tag；已記入 CHANGELOG Unreleased › 修復。
+
+MNT06 第一部分（續）觀察項目修復（2026-11-21，分支 `bugfix-3`，基底 master `647807ae`，尚未合併）：修正 MNT06 第一部分（續）記錄的錯誤，每項先寫會失敗的測試、確認失敗後再修，一項一個 commit。
+
+- AI 修改後搜尋（`6412702f`）：`chat-note-tools.mjs` 的 `write()` 把 `save()` 回傳的 `StoredPage` 放回本次回答的 `context.pages`，缺少 `title`、`modifiedAt` 等清單欄位，之後的 `search_notes`／`list_recent_notes` 丟出 TypeError，整個回答失敗。改為寫入後從 `store.list()` 取出同一頁的摘要放回（找不到就移除舊項目），並移除 `BUG (reported, not fixed)` 註解。`chat-api.test.ts` 以假模型重現：允許直接修改，`read_note` → `edit_note` → `search_notes` → `create_note` → `list_recent_notes` → `search_notes`。
+- 無效百分比編碼的路徑（`2c235389`）：`normalizePostPath` 的 `decodeURIComponent` 遇到 `%E0%A4%A` 丟出 `URIError`，上傳到這種檔名的筆記回 500；改回 400「筆記路徑無效。」（與既有的無效路徑訊息相同）。檢查其他對請求內容呼叫 `decodeURIComponent` 的地方：`src/middleware.ts`（Astro 開發伺服器）有同樣問題，改為交給下一個 handler；`note-references`、`publication-store`、`chat-note-tools`、`notion-importer`、`clean-url` 已有 try/catch，`static-preview` 的錯誤會成為 404，其餘為建置或遷移腳本。測試：`api/upload-routes.test.ts`（JSON 與原始內容兩種上傳）、新增 `src/middleware.test.ts`。
+- 發布附件網址換行（`b69abb39`）：`rewritePublishedAssets` 的 `/^([^?#]*)(.*)$/` 對 `?` 之後含換行的網址不成立。實際上 `match[1]` 的 TypeError 落在解碼的 try 內被吞掉，結果是不丟錯、但發布內容保留私人附件路徑（先前記錄為「發布失敗並回 500」不正確）。改用 `[\s\S]*`；`publication-store.test.ts` 以 `<img src="pic.png?v=1\nx#top" />` 發布後檢查已改寫為 `/blog/_assets/…`。
+- `runLocked`（`0c13fdd8`）：操作已寫入後以 `null`／`undefined` reject 時，讀 `cause.status` 的 TypeError 取代了部分完成錯誤；改用 optional chaining，部分完成錯誤照常產生，`cause` 保留原值；尚未寫入時原值照舊直接丟出。新增 `file-operation-receipts.test.ts`。
+- Rollup 關聯被刪除（`5d2cde78`）：只依名稱找關聯並讀 `related["undefined"]`、`values["undefined"]`，count 顯示 0，之後同名的其他類型屬性也被當成關聯。改為必須是有 `database` 的 relation 屬性，否則值為 `null`；表格以既有的唯讀格顯示空白（`display(null)`）。`databases.test.ts` 涵蓋 count／show／sum 與同名 multi_select。
+- 台股行情日期（`8ef75207`）：`finance-market.mjs` 改用 `finance-store/values.mjs` 的 `today()`（本地曆法日期）判斷交易日是否晚於今天，以及取 snapshot 月份；交易日本身的曆法有效性仍以 UTC 解析檢查。測試以假時鐘與 `TZ` 檢查 Asia/Taipei 與 America/Los_Angeles 的午夜前後。（`calendar-dates.mjs` 沒有 today，「今天」在 `local-day.mjs`／`values.mjs`。）
+- 部署 pid（`5209fe47`）：`runDeploy` 在 spawn 後立即讀 `child.pid`，排隊的狀態更新只寫入這個值。新增 `blog-deploy-pid.test.ts`，以 mock 的 `spawn` 讓子程序在下一個 tick 結束，修正前未記錄 `childPid`。
+- 驗證（Node 24）：`node scripts/typecheck-scripts.mjs`（94 checked／24 excluded）、`test:run` 246 files／1,499 tests 全數通過（未出現已知的負載逾時）、`lint`（0 errors，既有 21 warnings）、`format:check`、`astro check`（0 errors）、`notes:build` 通過。瀏覽器驗收逐支執行、各一次通過（Chromium 與 Firefox）：`verify-notes-ai-agent`、`-ai-edit`、`-publication`、`-database`、`-db-deletion`、`-db-views`、`-db-layouts`、`-db-relations`、`-db-formulas`、`-db-linked`、`-db-csv`、`-finance`（含模擬的盤後行情同步；沒有獨立的行情瀏覽器腳本）。彙總欄位刪除關聯後的空白格、AI 修改後再搜尋、換行網址的發布沒有瀏覽器腳本直接涵蓋，以單元／HTTP 測試為據。
+- 觀察（未修改）：`normalizePostPath` 會把筆記的實際檔名再解碼一次，檔名含 `%`（例如 `100%.mdx`）的筆記上傳附件現在回 400 而非 500，但仍無法上傳；檔名含 `%20` 之類的有效序列時附件資料夾會與筆記檔名不一致。修正需要決定是否保留解碼，未在本次處理。
+- 交接：未重啟 4321 notes server（依指示不動主工作區與執行中的服務）；合併後需以 Node 24 重建並依 AGENTS.md 重啟。
+
+Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版本，不單獨建立 tag；已記入 CHANGELOG Unreleased › 修復。
