@@ -297,6 +297,7 @@ import {
 } from './theme';
 import { extendTouchTextSelection } from './touch-text-selection';
 import { requestTrash } from './trash-client';
+import { useAiChats, useAiDrawerChat } from './use-ai-chats';
 import { useContextAnnotations } from './use-context-annotations';
 import { useNetworkOnline } from './use-network-online';
 import {
@@ -974,24 +975,7 @@ export function CmsApp() {
   const [serverSettingsOpen, setServerSettingsOpen] = useState(false);
   const [gitOpen, setGitOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
-  const [aiDrawerChatId, setAiDrawerChatId] = useState(() => {
-    try {
-      return localStorage.getItem('notes-ai-drawer-chat') || NEW_CHAT;
-    } catch {
-      return NEW_CHAT;
-    }
-  });
-  useEffect(() => {
-    try {
-      if (aiDrawerChatId && aiDrawerChatId !== NEW_CHAT) {
-        localStorage.setItem('notes-ai-drawer-chat', aiDrawerChatId);
-      } else {
-        localStorage.removeItem('notes-ai-drawer-chat');
-      }
-    } catch {
-      /* ignore storage errors */
-    }
-  }, [aiDrawerChatId]);
+  const [aiDrawerChatId, setAiDrawerChatId] = useAiDrawerChat();
   const [selectionColors, setSelectionColors] =
     useState<SelectionColorTarget | null>(null);
   const [outlineOpen, setOutlineOpen] = useState(false);
@@ -1975,28 +1959,8 @@ export function CmsApp() {
     dayString(new Date()).slice(0, 7)
   );
   const [dailyDays, setDailyDays] = useState<Set<string>>(new Set());
-  const [chats, setChats] = useState<
-    { id: string; title: string; updatedAt: string; messages: number }[]
-  >([]);
   const [libraryTab, setLibraryTab] = useState<'chats'>();
-  // Chats that were opened but never used are not worth listing.
-  const visibleChats = chats.filter(
-    (chat) => chat.messages > 0 || chat.title.trim()
-  );
-  const loadChats = useCallback(async () => {
-    try {
-      const data = await fetchJson<{ chats: typeof chats }>(
-        '/api/workspace/chats',
-        { cache: 'no-store' }
-      );
-      setChats(data.chats);
-    } catch {
-      /* The chat list is secondary; the chat view reports its own errors. */
-    }
-  }, []);
-  useEffect(() => {
-    void loadChats();
-  }, [loadChats]);
+  const { chats, visibleChats, loadChats } = useAiChats();
   // biome-ignore lint/correctness/useExhaustiveDependencies: posts changing may add a day
   useEffect(() => {
     const controller = new AbortController();
