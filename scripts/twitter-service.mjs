@@ -1,3 +1,4 @@
+// @ts-check
 import { fromHtml } from 'hast-util-from-html';
 import * as OpenCC from 'opencc-js';
 import sharp from 'sharp';
@@ -9,10 +10,44 @@ import {
 import { safePostLink } from '../src/components/x-post-links.ts';
 import { ContentError } from './content-store.mjs';
 
+/**
+ * @import { XPostSnapshot } from '../src/components/cms/x-post-model.ts'
+ * @import { XPostLink } from '../src/components/x-post-links.ts'
+ */
+
+/**
+ * The AI service's `generate`, as this module calls it.
+ * @typedef {(
+ *   payload: { instruction: string, context: string },
+ *   signal?: AbortSignal
+ * ) => Promise<{ text: string }>} GenerateText
+ * @typedef {(bytes: Buffer, extension: string) => Promise<string>} SaveMedia
+ * @typedef {{ label: string, url: string }} ExpandedLink
+ * @typedef {{
+ *   photos?: string[],
+ *   video?: string,
+ *   poster?: string,
+ *   videoAspect?: string,
+ *   animated?: boolean,
+ * }} DownloadedMedia
+ */
+
+/**
+ * @param {any} node a hast node
+ * @param {string} tag
+ * @returns {any[]}
+ */
+
 const descendants = (node, tag) => [
   ...(node.type === 'element' && node.tagName === tag ? [node] : []),
-  ...(node.children || []).flatMap((child) => descendants(child, tag)),
+  ...(node.children || []).flatMap((/** @type {any} */ child) =>
+    descendants(child, tag)
+  ),
 ];
+/**
+ * @param {any} node a hast node
+ * @returns {string}
+ */
 const plain = (node) =>
   node.type === 'text'
     ? node.value
@@ -21,6 +56,12 @@ const plain = (node) =>
       : ['script', 'style'].includes(node.tagName)
         ? ''
         : (node.children || []).map(plain).join('');
+/**
+ * @param {any} data parsed oEmbed JSON
+ * @param {unknown} requestedUrl
+ * @param {string} [fetchedAt]
+ * @returns {XPostSnapshot}
+ */
 export function parseXEmbed(
   data,
   requestedUrl,
@@ -82,7 +123,9 @@ export function parseXEmbed(
         .slice(0, 10);
   }
   let text = '';
+  /** @type {XPostLink[]} */
   const links = [];
+  /** @param {any} node a hast node */
   const append = (node) => {
     if (node.type === 'text') text += node.value;
     else if (node.tagName === 'br') text += '\n';
@@ -116,8 +159,16 @@ export function parseXEmbed(
  * original address. The trailing `pic.x.com/…` link is dropped when the
  * photo or video itself is part of the card, as on X; otherwise it reads
  * `pic.x.com/…` and opens the photo on X.
+ *
+ * @param {XPostSnapshot} post
+ * @param {any} metadata parsed tweet-result JSON
+ * @returns {XPostSnapshot}
  */
 export function expandPostLinks(post, metadata) {
+  /**
+   * @param {any} item an entity from the metadata
+   * @returns {[string, ExpandedLink] | undefined}
+   */
   const entry = (item) => {
     const url = safePostLink(item?.url);
     const target = safePostLink(item?.expanded_url);
@@ -144,7 +195,10 @@ export function expandPostLinks(post, metadata) {
     mediaItems.map((item) => safePostLink(item?.url)).filter(Boolean)
   );
   // Media not saved with the card keeps a link to it, shown as on X.
-  for (const [url, value] of mediaItems.map(entry).filter(Boolean))
+  // filter(Boolean) drops the entries `entry` rejected.
+  for (const [url, value] of /** @type {Array<[string, ExpandedLink]>} */ (
+    mediaItems.map(entry).filter(Boolean)
+  ))
     if (!urls.has(url)) urls.set(url, value);
   // A quoted post is the one t.co link the metadata does not list; the
   // card cannot embed it, so it links to that post.
@@ -198,7 +252,12 @@ export function expandPostLinks(post, metadata) {
   return post;
 }
 
-/** X's language code, or none for posts without words (links, emoji). */
+/**
+ * X's language code, or none for posts without words (links, emoji).
+ *
+ * @param {unknown} value
+ * @returns {string | undefined}
+ */
 export function postLanguage(value) {
   if (typeof value !== 'string') return;
   const lang = value.trim().toLowerCase();
@@ -215,6 +274,10 @@ const opencc = () =>
     toTraditional: OpenCC.Converter({ from: 'cn', to: 'tw' }),
     toSimplified: OpenCC.Converter({ from: 'tw', to: 'cn' }),
   });
+/**
+ * @param {string} text
+ * @param {(text: string) => string} convert
+ */
 const changedCharacters = (text, convert) => {
   const after = [...convert(text)];
   return [...text].filter((character, index) => character !== after[index])
@@ -223,6 +286,8 @@ const changedCharacters = (text, convert) => {
 /**
  * Simplified Chinese has more characters that change to Traditional than
  * back (Traditional text also has a few shared ones such as 台).
+ *
+ * @param {string} text
  */
 export function isSimplifiedChinese(text) {
   const { toTraditional, toSimplified } = opencc();
@@ -231,7 +296,12 @@ export function isSimplifiedChinese(text) {
     changedCharacters(text, toSimplified)
   );
 }
-/** Simplified to Taiwan Traditional, with Taiwan wording (程式碼, 支援…). */
+/**
+ * Simplified to Taiwan Traditional, with Taiwan wording (程式碼, 支援…).
+ *
+ * @param {string} text
+ * @returns {string}
+ */
 export function toTaiwanChinese(text) {
   return opencc().taiwan(text);
 }
@@ -247,6 +317,11 @@ const TRANSLATE_INSTRUCTION = [
 /**
  * A Traditional Chinese (Taiwan) reading of the post, or '' when the post
  * is already in it (or has no words to translate).
+ *
+ * @param {GenerateText} generate
+ * @param {XPostSnapshot} post
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<string>}
  */
 export async function translatePost(generate, post, signal) {
   // Words outside links, @accounts and #tags; those stay as they are.
@@ -271,12 +346,20 @@ export async function translatePost(generate, post, signal) {
     .trim();
   if (isSimplifiedChinese(text)) text = toTaiwanChinese(text);
   if (!text || text.length > 50000) return '';
+  /** @param {string} value */
   const same = (value) => value.replace(/\s+/g, '');
   return same(text) === same(post.text) ? '' : text;
 }
 
+/**
+ * @param {Response} response
+ * @param {number} limit
+ */
 async function readLimited(response, limit) {
-  const reader = response.body.getReader();
+  // Callers pass only ok responses, which carry a body.
+  const reader = /** @type {ReadableStream<Uint8Array>} */ (
+    response.body
+  ).getReader();
   const chunks = [];
   let size = 0;
   try {
@@ -296,7 +379,11 @@ async function readLimited(response, limit) {
 export const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
 const X_IMAGE_PATH =
   /^\/(?:media|ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb)\//;
-/** MP4 variants, best first, limited to at most 720 pixels on the short side. */
+/**
+ * MP4 variants, best first, limited to at most 720 pixels on the short side.
+ *
+ * @param {unknown} variants
+ */
 export function videoCandidates(variants) {
   return (Array.isArray(variants) ? variants : [])
     .filter(
@@ -316,6 +403,15 @@ export function videoCandidates(variants) {
     .filter((variant) => variant.short <= 720)
     .sort((a, b) => b.bitrate - a.bitrate);
 }
+/**
+ * @param {{
+ *   fetchImpl?: typeof fetch,
+ *   generate?: GenerateText,
+ *   saveAvatar?: (bytes: Buffer) => Promise<string>,
+ *   saveMedia?: SaveMedia,
+ *   maxVideoBytes?: number,
+ * }} [options]
+ */
 export function createTwitterService({
   fetchImpl = fetch,
   generate,
@@ -323,8 +419,16 @@ export function createTwitterService({
   saveMedia,
   maxVideoBytes = MAX_VIDEO_BYTES,
 } = {}) {
+  /** @type {Map<string, { post: XPostSnapshot, time: number }>} */
   const cache = new Map();
-  /** Copies a pbs.twimg.com image into the notes as WebP. */
+  /**
+   * Copies a pbs.twimg.com image into the notes as WebP.
+   *
+   * @param {string} raw
+   * @param {number} width
+   * @param {AbortSignal} combined
+   * @returns {Promise<string>}
+   */
   async function saveImage(raw, width, combined) {
     const url = new URL(raw);
     if (
@@ -358,19 +462,28 @@ export function createTwitterService({
       .resize({ width, withoutEnlargement: true })
       .webp({ quality: 82 })
       .toBuffer();
-    return saveMedia(image, 'webp');
+    // Only downloadMedia calls this, and only when saveMedia is set.
+    return /** @type {SaveMedia} */ (saveMedia)(image, 'webp');
   }
   /**
    * Photos and video become local attachments so the card survives the post.
    * Each item fails on its own; a video too large to copy keeps X's URL.
+   *
+   * @param {any} metadata parsed tweet-result JSON
+   * @param {AbortSignal} combined
+   * @param {AbortSignal} [signal]
+   * @returns {Promise<DownloadedMedia>}
    */
   async function downloadMedia(metadata, combined, signal) {
     const details = Array.isArray(metadata.mediaDetails)
       ? metadata.mediaDetails
       : [];
+    /** @type {DownloadedMedia} */
     const result = {};
     const photos = [];
-    for (const item of details.filter((m) => m?.type === 'photo').slice(0, 4))
+    for (const item of details
+      .filter((/** @type {any} */ m) => m?.type === 'photo')
+      .slice(0, 4))
       try {
         photos.push(await saveImage(item.media_url_https, 1600, combined));
       } catch {
@@ -378,7 +491,8 @@ export function createTwitterService({
       }
     if (photos.length) result.photos = photos;
     const clip = details.find(
-      (m) => m?.type === 'video' || m?.type === 'animated_gif'
+      (/** @type {any} */ m) =>
+        m?.type === 'video' || m?.type === 'animated_gif'
     );
     if (!clip) return result;
     const candidates = videoCandidates(clip.video_info?.variants);
@@ -402,7 +516,8 @@ export function createTwitterService({
           await response.body?.cancel();
           continue;
         }
-        result.video = await saveMedia(
+        // downloadMedia runs only when saveMedia is set.
+        result.video = await /** @type {SaveMedia} */ (saveMedia)(
           await readLimited(response, maxVideoBytes),
           'mp4'
         );
@@ -431,13 +546,18 @@ export function createTwitterService({
     if (clip.type === 'animated_gif') result.animated = true;
     return result;
   }
+  /**
+   * @param {unknown} url
+   * @param {AbortSignal} [signal]
+   * @returns {Promise<XPostSnapshot>}
+   */
   async function fetchPost(url, signal) {
     if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
     let normalized;
     try {
       normalized = normalizeXPostUrl(url);
     } catch (error) {
-      throw new ContentError(error.message);
+      throw new ContentError(/** @type {Error} */ (error).message);
     }
     const hit = cache.get(normalized.id);
     if (hit && Date.now() - hit.time < 5 * 60 * 1000) return hit.post;
@@ -561,7 +681,9 @@ export function createTwitterService({
         validateXPost(post);
       }
       if (signal?.aborted) throw new ContentError('貼文擷取已取消', 499);
-      if (cache.size >= 50) cache.delete(cache.keys().next().value);
+      // The cache holds 50 entries here, so the first key exists.
+      if (cache.size >= 50)
+        cache.delete(/** @type {string} */ (cache.keys().next().value));
       if (!saveAvatar || post.avatar)
         cache.set(normalized.id, { post, time: Date.now() });
       return post;
@@ -573,6 +695,10 @@ export function createTwitterService({
       throw new ContentError('無法讀取 X 貼文，請確認網址與網路連線', 502);
     }
   }
+  /**
+   * @param {{ url?: unknown, translate?: unknown, summarize?: unknown }} payload
+   * @param {AbortSignal} [signal]
+   */
   async function importPost(payload, signal) {
     // A copy, so the cached snapshot never carries a translation.
     const post = { ...(await fetchPost(payload.url, signal)) };
@@ -582,7 +708,12 @@ export function createTwitterService({
       translationError = '';
     if (payload.translate === true) {
       try {
-        const translation = await translatePost(generate, post, signal);
+        // Without generate this throws and reports a translation error.
+        const translation = await translatePost(
+          /** @type {GenerateText} */ (generate),
+          post,
+          signal
+        );
         if (translation) post.translation = translation;
       } catch (error) {
         if (signal?.aborted) throw error;
@@ -594,7 +725,8 @@ export function createTwitterService({
     }
     if (payload.summarize === true) {
       try {
-        const result = await generate(
+        // Without generate this throws and reports a summary error.
+        const result = await /** @type {GenerateText} */ (generate)(
           {
             instruction:
               '請用繁體中文整理這則公開貼文的重點與可作為筆記的內容。僅依原文，不新增無法確認的主張。明確將作者觀點與已知資訊區分，只回傳整理文字。',

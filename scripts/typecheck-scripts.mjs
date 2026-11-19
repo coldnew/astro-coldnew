@@ -24,6 +24,7 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Runtime modules checked with `// @ts-check`. */
 export const COVERED = [
   'scripts/ai-context.mjs',
+  'scripts/ai-service.mjs',
   'scripts/ai-tags.mjs',
   'scripts/allowed-clients.mjs',
   'scripts/api/ai-routes.mjs',
@@ -77,6 +78,7 @@ export const COVERED = [
   'scripts/note-paths.mjs',
   'scripts/note-references.mjs',
   'scripts/notes-listen.mjs',
+  'scripts/notion-importer.mjs',
   'scripts/page-backlinks.mjs',
   'scripts/page-index.mjs',
   'scripts/page-position.mjs',
@@ -86,6 +88,7 @@ export const COVERED = [
   'scripts/task-toggle.mjs',
   'scripts/trash-operations.mjs',
   'scripts/trash-review.mjs',
+  'scripts/twitter-service.mjs',
   'scripts/unlinked-mentions.mjs',
   'scripts/workspace-blueprints.mjs',
   'scripts/workspace-content-store.mjs',
@@ -111,7 +114,6 @@ export const COVERED = [
  * MNT08, have not had type annotations added yet.
  */
 export const EXCLUDED = [
-  'scripts/ai-service.mjs',
   'scripts/ai-summary.mjs',
   'scripts/archify-runner.mjs',
   'scripts/blog-deploy.mjs',
@@ -142,11 +144,9 @@ export const EXCLUDED = [
   'scripts/finance-store/schema.mjs',
   'scripts/finance-store/transactions.mjs',
   'scripts/finance-store/values.mjs',
-  'scripts/notion-importer.mjs',
   'scripts/reliable-note-save.mjs',
   'scripts/repo-access.mjs',
   'scripts/trash-recovery.mjs',
-  'scripts/twitter-service.mjs',
   'scripts/workspace-api.mjs',
   'scripts/workspace-backup.mjs',
 ];

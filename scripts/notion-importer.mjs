@@ -1,3 +1,4 @@
+// @ts-check
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -6,6 +7,56 @@ import { localDay } from '../src/lib/local-day.mjs';
 import { ATTACHMENT_EXTENSIONS, attachmentKind } from './attachment-types.mjs';
 import { writeAttachment } from './attachment-write.mjs';
 import { ContentError } from './content-errors.mjs';
+
+/** @import { ContentStore, NotePayload, StoredPage } from './note-types.d.ts' */
+
+/**
+ * @typedef {{ path: string, isDir: boolean, data: Buffer, size: number }} ZipEntry
+ * @typedef {{ name: string, type: string }} NotionProperty
+ * @typedef {{
+ *   notionId: string | null,
+ *   title: string,
+ *   csvPath: string,
+ *   rowsCount: number,
+ *   properties: NotionProperty[],
+ *   cmsId?: string,
+ * }} NotionDatabasePlan
+ * @typedef {{
+ *   notionId: string | null,
+ *   parentNotionId: string | null,
+ *   title: string,
+ *   path: string,
+ *   size: number,
+ *   isDatabaseRow: boolean,
+ *   cmsId?: string,
+ * }} NotionPagePlan
+ * @typedef {{
+ *   path: string,
+ *   name: string,
+ *   size: number,
+ *   kind: string,
+ * }} NotionAttachmentPlan
+ * @typedef {{
+ *   valid: boolean,
+ *   summary: {
+ *     totalPages: number,
+ *     totalDatabases: number,
+ *     totalDatabaseRows: number,
+ *     totalAttachments: number,
+ *   },
+ *   databases: NotionDatabasePlan[],
+ *   pages: NotionPagePlan[],
+ *   attachments: NotionAttachmentPlan[],
+ *   warnings: string[],
+ * }} NotionImportPlan
+ * @typedef {{
+ *   success: boolean,
+ *   createdPagesCount: number,
+ *   importedDatabasesCount: number,
+ *   importedAttachmentsCount: number,
+ *   createdPages: Array<{ id: string, title: unknown, path: string }>,
+ * }} NotionImportResult
+ */
 
 /**
  * Notion 32-character hexadecimal ID suffix pattern:
@@ -19,6 +70,9 @@ const UUID_REGEX =
 /**
  * Strips Notion's 32-hex ID or UUID from a title or folder name.
  * e.g. "Design System 3a2c58f0b7df4b9e9b048d08cb504780" -> "Design System"
+ *
+ * @param {string | null | undefined} rawName
+ * @returns {string}
  */
 export function stripNotionId(rawName) {
   if (!rawName) return '';
@@ -30,6 +84,9 @@ export function stripNotionId(rawName) {
 
 /**
  * Extracts Notion 32-hex ID or UUID from a filename or URL-encoded string.
+ *
+ * @param {string | null | undefined} rawName
+ * @returns {string | null}
  */
 export function extractNotionId(rawName) {
   if (!rawName) return null;
@@ -46,6 +103,7 @@ export function extractNotionId(rawName) {
   return null;
 }
 
+/** @param {string} str */
 function decodeSafe(str) {
   try {
     return decodeURIComponent(str);
@@ -60,7 +118,7 @@ function decodeSafe(str) {
  * Supports compression method 0 (Store) and 8 (Deflate).
  *
  * @param {Buffer} buffer - The raw zip buffer
- * @returns {Array<{ path: string, isDir: boolean, data: Buffer }>}
+ * @returns {ZipEntry[]}
  */
 export function unpackZip(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 22) {
@@ -122,7 +180,7 @@ export function unpackZip(buffer) {
 
     const isDir = entryPath.endsWith('/');
 
-    let data = Buffer.alloc(0);
+    let data = /** @type {Buffer} */ (Buffer.alloc(0));
     if (!isDir && localHeaderOffset + 30 <= buffer.length) {
       const localSig = buffer.readUInt32LE(localHeaderOffset);
       if (localSig === 0x04034b50) {
@@ -142,7 +200,7 @@ export function unpackZip(buffer) {
             data = zlib.inflateRawSync(compressedData);
           } catch (err) {
             throw new ContentError(
-              `ZIP 檔案解壓失敗 (${entryPath}): ${err.message}`,
+              `ZIP 檔案解壓失敗 (${entryPath}): ${/** @type {Error} */ (err).message}`,
               400
             );
           }
@@ -165,6 +223,9 @@ export function unpackZip(buffer) {
 
 /**
  * Infers a property type from sampled string values (Notion CSV columns).
+ *
+ * @param {Array<string | null | undefined>} values
+ * @returns {string}
  */
 export function inferPropertyType(values) {
   const nonEmpty = values.map((v) => (v ?? '').trim()).filter(Boolean);
@@ -210,6 +271,10 @@ export function inferPropertyType(values) {
 
 /**
  * Coerces cell string value to CMS property value based on type.
+ *
+ * @param {string} type
+ * @param {string | null | undefined} raw
+ * @returns {string | number | boolean | string[] | null}
  */
 export function coercePropertyValue(type, raw) {
   const cell = unguard((raw ?? '').trim());
@@ -247,6 +312,9 @@ export function coercePropertyValue(type, raw) {
  *   Property 2: Value
  *   ---
  *   Actual row content...
+ *
+ * @param {string | null | undefined} rawMarkdown
+ * @returns {string}
  */
 export function cleanNotionRowMarkdown(rawMarkdown) {
   if (!rawMarkdown) return '';
@@ -298,6 +366,7 @@ export async function planNotionImport(zipBuffer) {
   const pages = [];
   const databases = [];
   const attachments = [];
+  /** @type {string[]} */
   const warnings = [];
 
   // Index entries by decoded path
@@ -337,6 +406,7 @@ export async function planNotionImport(zipBuffer) {
     );
     if (titleColIndex < 0) titleColIndex = 0;
 
+    /** @type {NotionProperty[]} */
     const properties = [];
     colNames.forEach((name, at) => {
       if (at === titleColIndex) return;
@@ -473,10 +543,10 @@ export function rewriteNotionMarkdown(
 /**
  * Applies the Notion export ZIP import into the target workspace.
  *
- * @param {object} store - ContentStore instance for the workspace
- * @param {object} databasesService - Databases service instance
+ * @param {ContentStore} store - ContentStore instance for the workspace
+ * @param {unknown} _databasesService - Databases service instance (unused)
  * @param {Buffer} zipBuffer - Raw bytes of zip archive
- * @param {object} options - Import options
+ * @param {object} [options] - Import options
  * @param {string} [options.targetDirectory] - Base directory for writing attachments
  * @param {string} [options.workspaceId] - Workspace the imported pages join
  * @returns {Promise<NotionImportResult>}
@@ -569,6 +639,7 @@ export async function applyNotionImport(
     );
     if (titleColIndex < 0) titleColIndex = 0;
 
+    /** @type {Array<{ at: number, property: NotionProperty }>} */
     const columns = [];
     colNames.forEach((name, at) => {
       if (at === titleColIndex) return;
@@ -607,12 +678,14 @@ export async function applyNotionImport(
     // Look for row markdown files inside database directory
     const dbDir = path.dirname(db.csvPath);
     const dbFolder = path.basename(db.csvPath, '.csv');
+    /** @type {NotePayload[]} */
     const rowPayloads = [];
 
     rows.forEach((rowRecord, rowIdx) => {
       const rawTitle = unguard((rowRecord[titleColIndex] ?? '').trim());
       const title = rawTitle || `未命名 ${rowIdx + 1}`;
 
+      /** @type {Record<string, unknown>} */
       const properties = {};
       for (const { at, property } of columns) {
         const val = coercePropertyValue(property.type, rowRecord[at] ?? '');

@@ -1,3 +1,4 @@
+// @ts-check
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -26,8 +27,19 @@ const defaults = {
 };
 
 /**
+ * Saved server settings: the defaults overlaid with server-settings.json.
+ * @typedef {typeof defaults} AiSettings
+ * @typedef {'disabled' | 'missing_model' | 'missing_credentials' | 'configured'} ConfigurationState
+ * @typedef {(code: string | null | undefined) => void} RecordCheck
+ * @typedef {{ messages: unknown[], tools?: unknown[], system?: string }} CompletionRequest
+ */
+
+/**
  * Normalizes a gateway base URL (e.g. `https://llm.example.com` or `.../v1`)
  * into a Chat Completions endpoint while preserving explicit `/chat/completions` URLs.
+ *
+ * @param {unknown} raw
+ * @returns {string}
  */
 export function normalizeGatewayEndpoint(raw) {
   const input = String(raw ?? '').trim();
@@ -55,13 +67,25 @@ export function normalizeGatewayEndpoint(raw) {
   }
   return url.href;
 }
+/** @param {unknown} value */
 const revision = (value) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
-/** Structured failure; `code` lets the UI explain what to fix without upstream details. */
+/**
+ * Structured failure; `code` lets the UI explain what to fix without upstream details.
+ *
+ * @param {string} message
+ * @param {number} status
+ * @param {string} code
+ */
 const aiError = (message, status, code) =>
   Object.assign(new ContentError(message, status), { code });
 
-/** official needs a key; local services may run without one; others decide themselves. */
+/**
+ * official needs a key; local services may run without one; others decide themselves.
+ *
+ * @param {string} endpoint
+ * @returns {'official' | 'local' | 'compatible'}
+ */
 export function providerKind(endpoint) {
   let host;
   try {
@@ -84,6 +108,10 @@ export function providerKind(endpoint) {
     return 'local';
   return 'compatible';
 }
+/**
+ * @param {AiSettings} value
+ * @returns {ConfigurationState}
+ */
 export function configurationState(value) {
   if (!value.enabled) return 'disabled';
   if (!value.model) return 'missing_model';
@@ -96,6 +124,7 @@ const configurationErrors = {
   missing_model: '請先在伺服器設定指定模型',
   missing_credentials: 'OpenAI 官方 API 需要 API 金鑰，請在伺服器設定填寫',
 };
+/** @param {number} status */
 function upstreamError(status) {
   if (status === 401 || status === 403)
     return aiError(
@@ -127,12 +156,22 @@ function upstreamError(status) {
     'request_rejected'
   );
 }
+/**
+ * @param {unknown} value
+ * @param {number} max
+ * @param {string} label
+ * @returns {string}
+ */
 function text(value, max, label) {
   if (typeof value !== 'string' || value.length > max)
     throw new ContentError(`${label} 格式或長度不正確`);
   return value.trim();
 }
-/** '' or an absolute/~ path to the archify skill folder. */
+/**
+ * '' or an absolute/~ path to the archify skill folder.
+ *
+ * @param {unknown} value
+ */
 function archifyPathSetting(value) {
   const path = text(value, 1024, 'archify 路徑');
   if (
@@ -143,14 +182,21 @@ function archifyPathSetting(value) {
     throw new ContentError('archify 路徑必須是絕對路徑或 ~/ 路徑');
   return path;
 }
+/**
+ * @param {string} root
+ * @param {{ fetchImpl?: typeof fetch, now?: () => Date }} [options]
+ */
 export function createAiService(
   root,
   { fetchImpl = fetch, now = () => new Date() } = {}
 ) {
   const file = path.join(root, 'server-settings.json');
+  /** @type {Promise<unknown>} */
   let queue = Promise.resolve();
   // Latest real provider outcome; only shown while the settings revision matches.
+  /** @type {{ revision: string, ok: boolean, code: string | null | undefined, at: string } | null} */
   let lastCheck = null;
+  /** @param {AiSettings} value */
   const publicSettings = (value) => {
     const { apiKey, ...settings } = value;
     const current = revision(value);
@@ -166,14 +212,17 @@ export function createAiService(
           : null,
     };
   };
+  /** @returns {Promise<AiSettings>} */
   async function read() {
     try {
       return { ...defaults, ...JSON.parse(await readFile(file, 'utf8')) };
     } catch (error) {
-      if (error.code === 'ENOENT') return { ...defaults };
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+        return { ...defaults };
       throw error;
     }
   }
+  /** @param {Record<string, any>} payload parsed request body */
   async function save(payload) {
     const operation = queue.then(async () => {
       const current = await read();
@@ -246,12 +295,19 @@ export function createAiService(
     queue = operation.catch(() => {});
     return operation;
   }
+  /**
+   * @param {Record<string, any>} payload parsed request body
+   * @param {AbortSignal} [signal]
+   * @param {boolean} [test]
+   * @returns {Promise<{ text: string }>}
+   */
   async function generate(payload, signal, test = false) {
     const settings = await read();
     const configuration = configurationState(settings);
     if (configuration !== 'configured')
       throw aiError(configurationErrors[configuration], 409, configuration);
     const settingsRevision = revision(settings);
+    /** @type {RecordCheck} */
     const record = (code) => {
       lastCheck = {
         revision: settingsRevision,
@@ -319,7 +375,13 @@ export function createAiService(
     );
     return { text: replyText(data, record) };
   }
-  /** Checked text of a completion; records success like any provider answer. */
+  /**
+   * Checked text of a completion; records success like any provider answer.
+   *
+   * @param {any} data parsed completion JSON
+   * @param {RecordCheck} record
+   * @returns {string}
+   */
   function replyText(data, record) {
     const result = data.choices?.[0]?.message?.content;
     try {
@@ -345,13 +407,25 @@ export function createAiService(
           'response_too_long'
         );
     } catch (error) {
-      record(error.code === 'response_too_long' ? null : error.code);
+      record(
+        /** @type {{ code?: string }} */ (error).code === 'response_too_long'
+          ? null
+          : /** @type {{ code?: string }} */ (error).code
+      );
       throw error;
     }
     record(null);
     return result.trim();
   }
-  /** One Chat Completions call with the configured endpoint, key and timeout. */
+  /**
+   * One Chat Completions call with the configured endpoint, key and timeout.
+   *
+   * @param {AiSettings} settings
+   * @param {Record<string, unknown>} body
+   * @param {AbortSignal | undefined} signal
+   * @param {RecordCheck} record
+   * @returns {Promise<any>} the parsed completion JSON
+   */
   async function callProvider(settings, body, signal, record) {
     const timeout = AbortSignal.timeout(settings.timeoutSeconds * 1000);
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
@@ -377,7 +451,10 @@ export function createAiService(
         await response.body?.cancel();
         throw upstreamError(response.status);
       }
-      const reader = response.body.getReader();
+      // An ok fetch response always has a body stream.
+      const reader = /** @type {ReadableStream<Uint8Array>} */ (
+        response.body
+      ).getReader();
       let size = 0;
       const chunks = [];
       while (true) {
@@ -422,6 +499,10 @@ export function createAiService(
    * A raw completion for the chat agent: the caller supplies every message
    * (after the configured system prompt) and optional tool definitions.
    * Returns the assistant message, which may contain tool_calls.
+   *
+   * @param {CompletionRequest} request
+   * @param {AbortSignal} [signal]
+   * @returns {Promise<any>} the assistant message from the provider's JSON
    */
   async function complete({ messages, tools, system }, signal) {
     const settings = await read();
@@ -429,6 +510,7 @@ export function createAiService(
     if (configuration !== 'configured')
       throw aiError(configurationErrors[configuration], 409, configuration);
     const settingsRevision = revision(settings);
+    /** @type {RecordCheck} */
     const record = (code) => {
       lastCheck = {
         revision: settingsRevision,
@@ -468,6 +550,11 @@ export function createAiService(
    * Streaming Chat Completions call for the agent. Reads `text/event-stream`
    * deltas via `onDelta(text)` and transparently falls back to JSON if the
    * gateway returns a non-streamed completion.
+   *
+   * @param {CompletionRequest} request
+   * @param {AbortSignal} [signal]
+   * @param {(text: string) => void} [onDelta]
+   * @returns {Promise<any>} the assistant message
    */
   async function completeStream({ messages, tools, system }, signal, onDelta) {
     const settings = await read();
@@ -475,6 +562,7 @@ export function createAiService(
     if (configuration !== 'configured')
       throw aiError(configurationErrors[configuration], 409, configuration);
     const settingsRevision = revision(settings);
+    /** @type {RecordCheck} */
     const record = (code) => {
       lastCheck = {
         revision: settingsRevision,
@@ -547,7 +635,10 @@ export function createAiService(
         }
         return message;
       }
-      const reader = response.body.getReader();
+      // An ok fetch response always has a body stream.
+      const reader = /** @type {ReadableStream<Uint8Array>} */ (
+        response.body
+      ).getReader();
       const decoder = new TextDecoder();
       let buffer = '';
       let content = '';
@@ -654,6 +745,9 @@ export function createAiService(
    * endpoint being edited; the key is the one just typed, else the saved key
    * only for the same origin it was saved for, so a saved key is never sent
    * to a different host. The key never reaches the browser.
+   *
+   * @param {Record<string, any>} [payload] parsed request body
+   * @param {AbortSignal} [signal]
    */
   async function listModels(payload = {}, signal) {
     const current = await read();
@@ -690,7 +784,11 @@ export function createAiService(
         throw aiError('模型清單過大', 502, 'invalid_response');
       data = JSON.parse(raw);
     } catch (error) {
-      if (error?.code && error.status) throw error;
+      if (
+        /** @type {{ code?: string } | undefined} */ (error)?.code &&
+        /** @type {{ status?: number }} */ (error).status
+      )
+        throw error;
       if (signal?.aborted) throw aiError('已取消', 499, 'cancelled');
       if (timeout.aborted)
         throw aiError('讀取模型清單逾時，請確認網址與服務狀態', 504, 'timeout');
