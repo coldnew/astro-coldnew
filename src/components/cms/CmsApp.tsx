@@ -6337,6 +6337,14 @@ export function CmsApp() {
   };
 
   const handleYooptaKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Note IME keys in the text, so only a composition they drove waits
+    // for a confirming Enter after it ends.
+    const keyTarget = event.target instanceof Element ? event.target : null;
+    if (
+      keyTarget?.closest('.yoopta-slate') &&
+      !keyTarget.closest('input,textarea,select,.cm-editor')
+    )
+      ime.current.press(event.nativeEvent);
     // Keep native IME defaults, but do not let application or Yoopta handlers
     // interpret candidate keys as editing commands (including Safari's 229).
     if (ime.current.blocks(event.nativeEvent)) {
