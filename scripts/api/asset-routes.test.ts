@@ -217,9 +217,9 @@ test('GET assets refuses notes, hidden files, escapes and links out of the pages
       },
       "missing": {
         "json": {
-          "error": "ENOENT: no such file or directory, realpath '<root>/pages/note/nope.png'",
+          "error": "找不到附件。",
         },
-        "status": 500,
+        "status": 404,
       },
       "note": {
         "json": {

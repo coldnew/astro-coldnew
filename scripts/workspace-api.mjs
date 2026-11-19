@@ -18,6 +18,7 @@ import { createCardRoutes } from './api/card-routes.mjs';
 import { createChatRoutes } from './api/chat-routes.mjs';
 import { createDailyRoutes } from './api/daily-routes.mjs';
 import { createDatabaseRoutes } from './api/database-routes.mjs';
+import { errorResponse } from './api/error-response.mjs';
 import { createFinanceRoutes } from './api/finance-routes.mjs';
 import { createGitRoutes } from './api/git-routes.mjs';
 import { createIndexRoutes } from './api/index-routes.mjs';
@@ -1128,12 +1129,8 @@ export function createWorkspaceApi({
         return;
       }
     } catch (error) {
-      sendJson(res, error.status ?? 500, {
-        error: error instanceof Error ? error.message : 'CMS request failed',
-        ...(typeof error?.code === 'string' && error instanceof ContentError
-          ? { code: error.code }
-          : {}),
-      });
+      const { status, body } = errorResponse(error);
+      sendJson(res, status, body);
       return;
     }
 

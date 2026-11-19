@@ -421,7 +421,11 @@ export function createPublicationStore(
     const raw = await readFile(
       path.join(root, 'snapshots', `${entry.snapshot}.json`),
       'utf8'
-    );
+    ).catch((error) => {
+      if (error.code === 'ENOENT')
+        throw new ContentError('找不到發布快照。', 404);
+      throw error;
+    });
     if (digest(raw) !== entry.snapshot)
       throw new ContentError('Snapshot content does not match its digest');
     return JSON.parse(raw);

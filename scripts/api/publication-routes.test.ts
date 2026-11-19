@@ -475,9 +475,9 @@ test('the publication preview renders only a published snapshot', async () => {
       },
       "unknown snapshot": {
         "json": {
-          "error": "ENOENT: no such file or directory, open '<root>/publications/snapshots/<sha256>.json'",
+          "error": "找不到發布快照。",
         },
-        "status": 500,
+        "status": 404,
       },
     }
   `);
@@ -554,6 +554,9 @@ test('GET publication-asset serves only verified snapshot attachments', async ()
     'bad snapshot': await f.get(
       `/api/cms/publication-asset?snapshot=x&asset=${name}`
     ),
+    'unknown snapshot': await f.get(
+      `/api/cms/publication-asset?snapshot=${'0'.repeat(64)}&asset=${name}`
+    ),
   }).toMatchInlineSnapshot(`
     {
       "bad snapshot": {
@@ -565,6 +568,12 @@ test('GET publication-asset serves only verified snapshot attachments', async ()
       "no asset": {
         "json": {
           "error": "Snapshot attachment not found",
+        },
+        "status": 404,
+      },
+      "unknown snapshot": {
+        "json": {
+          "error": "找不到發布快照。",
         },
         "status": 404,
       },

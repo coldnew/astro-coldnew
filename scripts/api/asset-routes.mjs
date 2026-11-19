@@ -27,13 +27,19 @@ export function createAssetRoutes({
       handler: async ({ req, res, url }) => {
         const root = await realpath(BLOG_DIR);
         const target = path.resolve(root, url.searchParams.get('path') || '');
+        const resolved = (file) =>
+          realpath(file).catch((error) => {
+            if (error.code === 'ENOENT')
+              throw new ContentError('找不到附件。', 404);
+            throw error;
+          });
         if (
           !target.startsWith(`${root}${path.sep}`) ||
           path
             .relative(root, target)
             .split(path.sep)
             .some((part) => part.startsWith('.')) ||
-          (await realpath(target)) !== target ||
+          (await resolved(target)) !== target ||
           /\.mdx?$/.test(target)
         )
           throw new ContentError('Invalid attachment', 403);

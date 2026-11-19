@@ -401,9 +401,9 @@ test(
       "pageMissing": {
         "json": {
           "code": "ENOENT",
-          "error": "ENOENT: no such file or directory, open '<root>/workspace/pages/gone.mdx'",
+          "error": "找不到要求的檔案。",
         },
-        "status": 409,
+        "status": 404,
       },
     }
   `);
