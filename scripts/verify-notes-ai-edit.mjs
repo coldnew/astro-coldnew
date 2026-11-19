@@ -10,7 +10,7 @@ import { createNotesHarness } from './lib/notes-harness.mjs';
 /**
  * AI direct editing in real browsers: a scripted model reads a note and
  * edits it; the open editor reloads in place, the chat lists the change,
- * 還原 restores it, and an editor with unsaved text is never overwritten.
+ * 復原 restores it, and an editor with unsaved text is never overwritten.
  * No paid model, no deploy: temporary workspace only.
  */
 const model = createHttpServer((req, res) => {
@@ -111,9 +111,10 @@ try {
     const chat = await open(
       `${origin}/app?workspace=personal&view=chat&chat=new`
     );
+    // With 「允許 AI 直接修改筆記」 on, the empty chat says so.
     await chat
-      .locator('.cms-chat-notice.edits')
-      .filter({ hasText: 'AI 可直接修改' })
+      .locator('.cms-chat-empty')
+      .filter({ hasText: '已允許 AI 直接修改筆記' })
       .waitFor();
     const ask = async (question) => {
       const box = chat.getByRole('textbox', { name: '詢問 AI' });
@@ -134,8 +135,8 @@ try {
     assert((await readFile(file, 'utf8')).includes('第一段AI改寫。'));
 
     // Undo from the chat restores the note everywhere.
-    await card.first().getByRole('button', { name: '還原' }).click();
-    await card.first().filter({ hasText: '已還原' }).waitFor();
+    await card.first().getByRole('button', { name: '復原' }).click();
+    await card.first().filter({ hasText: '已復原' }).waitFor();
     await text('第一段原文。').waitFor();
     assert((await readFile(file, 'utf8')).includes('第一段原文。'));
 
@@ -148,7 +149,7 @@ try {
     await chat
       .getByRole('group', { name: `AI 修改：AI 編輯 ${name}` })
       .nth(1)
-      .getByRole('button', { name: '還原' })
+      .getByRole('button', { name: '復原' })
       .click();
     await text('第一段原文。').waitFor();
 
