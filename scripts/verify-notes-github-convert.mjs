@@ -129,7 +129,8 @@ try {
       }, text);
       await delay(150);
       await (target ?? leaf(text)).click({ button: 'right' });
-      const menu = page.locator('[role="menu"]');
+      // The context menu, not the workspace menu that shares the role.
+      const menu = page.locator('.cms-context-menu[role="menu"]');
       await menu.waitFor();
       return menu;
     };
