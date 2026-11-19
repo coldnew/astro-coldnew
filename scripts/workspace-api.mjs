@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +34,7 @@ import {
   createPublicationRoutes,
 } from './api/publication-routes.mjs';
 import { dispatchRoutes } from './api/route-table.mjs';
+import { createStreamRoutes } from './api/stream-routes.mjs';
 import { createTrashRoutes } from './api/trash-routes.mjs';
 import { createUploadRoutes } from './api/upload-routes.mjs';
 import { createWorkspaceRoutes } from './api/workspace-routes.mjs';
@@ -1009,6 +1010,16 @@ export function createWorkspaceApi({
     publications,
     sendJson,
   });
+  const streamRoutes = createStreamRoutes({
+    store,
+    presence,
+    watcher,
+    deltas,
+    streams,
+    eventStreams,
+    getRequestBody,
+    sendJson,
+  });
   const pageReadRoutes = createPageReadRoutes({
     workspaces,
     store,
@@ -1093,103 +1104,7 @@ export function createWorkspaceApi({
       if (await dispatchRoutes(publicationCheckRoutes, { req, res, url }))
         return;
 
-      if (url.pathname === '/api/cms/presence' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        const pages = await store.list();
-        if (
-          !pages.some((page) => page.id === payload?.pageId && !page.deletedAt)
-        )
-          throw new ContentError('找不到這篇筆記。', 404);
-        const { streamId, ...beat } = payload;
-        const result = presence.heartbeat(beat);
-        // Presence for this page travels on the tab's own event stream.
-        const stream =
-          typeof streamId === 'string' ? eventStreams.get(streamId) : undefined;
-        if (stream) {
-          const closing = beat.state === 'closed';
-          if (
-            closing
-              ? stream.pageId === beat.pageId
-              : stream.pageId !== beat.pageId
-          ) {
-            stream.unsubscribe?.();
-            stream.unsubscribe = undefined;
-            stream.pageId = null;
-          }
-          if (!closing && !stream.unsubscribe)
-            try {
-              stream.unsubscribe = presence.subscribe(beat.pageId, (snapshot) =>
-                stream.res.write(
-                  `event: presence\ndata: ${JSON.stringify(snapshot)}\n\n`
-                )
-              );
-              stream.pageId = beat.pageId;
-            } catch {
-              // Too many watchers: the heartbeat still counts; no live list.
-            }
-        }
-        sendJson(res, 200, result);
-        return;
-      }
-      if (url.pathname === '/api/cms/presence/events' && req.method === 'GET') {
-        const pageId = url.searchParams.get('pageId');
-        if (
-          !(await store.list()).some(
-            (page) => page.id === pageId && !page.deletedAt
-          )
-        )
-          throw new ContentError('找不到這篇筆記。', 404);
-        let initial;
-        const unsubscribe = presence.subscribe(pageId, (snapshot) => {
-          const event = `event: presence\ndata: ${JSON.stringify(snapshot)}\n\n`;
-          if (res.headersSent) res.write(event);
-          else initial = event;
-        });
-        res.writeHead(200, {
-          'Content-Type': 'text/event-stream; charset=utf-8',
-          'Cache-Control': 'no-store',
-          Connection: 'keep-alive',
-          'X-Accel-Buffering': 'no',
-        });
-        res.write(`retry: 3000\n\n${initial}`);
-        const ping = setInterval(() => res.write(': ping\n\n'), 25000);
-        streams.add(res);
-        res.on('close', () => {
-          clearInterval(ping);
-          unsubscribe();
-          streams.delete(res);
-        });
-        return;
-      }
-      if (url.pathname === '/api/cms/events' && req.method === 'GET') {
-        res.writeHead(200, {
-          'Content-Type': 'text/event-stream; charset=utf-8',
-          'Cache-Control': 'no-store',
-          Connection: 'keep-alive',
-          'X-Accel-Buffering': 'no',
-        });
-        const streamId = randomUUID();
-        const stream = { res, pageId: null, unsubscribe: undefined };
-        eventStreams.set(streamId, stream);
-        res.write(
-          `retry: 3000\n\nevent: hello\ndata: ${JSON.stringify({ streamId })}\n\n`
-        );
-        const unsubscribe = watcher.subscribe((changes) =>
-          res.write(
-            `event: change\ndata: ${JSON.stringify(deltas.forStream(changes, stream.pageId))}\n\n`
-          )
-        );
-        const ping = setInterval(() => res.write(': ping\n\n'), 25000);
-        streams.add(res);
-        res.on('close', () => {
-          clearInterval(ping);
-          unsubscribe();
-          stream.unsubscribe?.();
-          eventStreams.delete(streamId);
-          streams.delete(res);
-        });
-        return;
-      }
+      if (await dispatchRoutes(streamRoutes, { req, res, url })) return;
       if (await dispatchRoutes(databaseRoutes, { req, res, url })) return;
       if (await dispatchRoutes(cardRoutes, { req, res, url })) return;
       if (await dispatchRoutes(leetcodeRoutes, { req, res, url })) return;
