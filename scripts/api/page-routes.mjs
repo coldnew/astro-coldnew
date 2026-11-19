@@ -1,0 +1,152 @@
+import { ContentError } from '../content-store.mjs';
+import { noteTimingHeader, timeNoteSave } from '../lib/note-timing.mjs';
+
+/**
+ * Page reads: the page list (with publication state) and one page by id or
+ * path. Dispatched ahead of the Git routes, where their `if` blocks stood.
+ *
+ * @returns {import('./route-table.mjs').Route[]}
+ */
+export function createPageReadRoutes({
+  workspaces,
+  store,
+  walkPosts,
+  readPost,
+  sendJson,
+}) {
+  return [
+    {
+      method: 'GET',
+      path: '/api/cms/posts',
+      handler: async ({ res, url }) => {
+        const workspaceId = url.searchParams.get('workspace');
+        if (workspaceId) await workspaces.require(workspaceId);
+        const id = url.searchParams.get('id');
+        const omitAt = url.searchParams.get('omitMarkdownAt');
+        sendJson(res, 200, {
+          posts: (await walkPosts())
+            .filter(
+              (post) =>
+                (!workspaceId || post.workspaceId === workspaceId) &&
+                (!id || post.id === id)
+            )
+            .map((post) => {
+              if (id && omitAt === post.revision) {
+                const { markdown: _markdown, ...metadata } = post;
+                return metadata;
+              }
+              return post;
+            }),
+        });
+        return;
+      },
+    },
+    {
+      method: 'GET',
+      path: '/api/cms/post',
+      handler: async ({ res, url }) => {
+        const id = url.searchParams.get('id');
+        if (id) {
+          const matches = (await store.list()).filter((post) => post.id === id);
+          if (!matches.length)
+            throw new ContentError('找不到這篇筆記，可能已永久刪除。', 404);
+          if (matches.length !== 1)
+            throw new ContentError('筆記識別碼重複，請先檢查檔案。', 409);
+          const post = await readPost(matches[0].path);
+          if (post.id !== id)
+            throw new ContentError('筆記位置已變更，請重新讀取。', 409);
+          sendJson(res, 200, { post });
+          return;
+        }
+        const postPath = url.searchParams.get('path');
+        if (!postPath) {
+          sendJson(res, 400, { error: 'Missing path query parameter' });
+          return;
+        }
+        sendJson(res, 200, { post: await readPost(postPath) });
+        return;
+      },
+    },
+  ];
+}
+
+/**
+ * Page writes: pending link-title renames and their review, the reliable
+ * save, and saving a page with or without a request receipt. Dispatched
+ * after the Git routes, where their `if` blocks stood.
+ *
+ * @returns {import('./route-table.mjs').Route[]}
+ */
+export function createPageWriteRoutes({
+  workspaces,
+  linkRenames,
+  reliableSave,
+  savePost,
+  detail,
+  getRequestBody,
+  sendJson,
+}) {
+  return [
+    {
+      method: 'GET',
+      path: '/api/cms/link-renames',
+      handler: async ({ res, url }) => {
+        const workspaceId = url.searchParams.get('workspace');
+        await workspaces.require(workspaceId);
+        sendJson(res, 200, { items: await linkRenames.list(workspaceId) });
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/link-renames/review',
+      handler: async ({ req, res }) => {
+        const payload = JSON.parse(await getRequestBody(req));
+        await workspaces.require(payload.workspaceId);
+        const pending = await linkRenames.list(payload.workspaceId);
+        if (
+          !pending.some(
+            (item) => item.id === payload.id && item.ownerId === payload.pageId
+          )
+        )
+          throw new ContentError(
+            '待核對紀錄已變更或不屬於此工作區，請重新讀取。',
+            409
+          );
+        sendJson(
+          res,
+          200,
+          await linkRenames.review(payload.pageId, payload.id)
+        );
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/save',
+      handler: async ({ req, res }) => {
+        const payload = JSON.parse(await getRequestBody(req));
+        const { value: result, durations } = await timeNoteSave(() =>
+          reliableSave.execute(payload)
+        );
+        res.setHeader('Server-Timing', noteTimingHeader(durations));
+        sendJson(res, 200, { ...result, post: detail(result.post) });
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/post',
+      handler: async ({ req, res }) => {
+        const body = await getRequestBody(req);
+        const payload = body ? JSON.parse(body) : {};
+        if (payload.requestId !== undefined) {
+          const result = await reliableSave.execute(payload);
+          sendJson(res, 200, { ...result, post: detail(result.post) });
+        } else sendJson(res, 200, { post: await savePost(payload) });
+        // Content watchers update public previews without reloading the workspace.
+        return;
+      },
+    },
+  ];
+}

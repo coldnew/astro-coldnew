@@ -26,6 +26,10 @@ import { createIndexRoutes } from './api/index-routes.mjs';
 import { createLeetcodeRoutes } from './api/leetcode-routes.mjs';
 import { createLinkRoutes } from './api/link-routes.mjs';
 import { createMoveRoutes } from './api/move-routes.mjs';
+import {
+  createPageReadRoutes,
+  createPageWriteRoutes,
+} from './api/page-routes.mjs';
 import { dispatchRoutes } from './api/route-table.mjs';
 import { createTrashRoutes } from './api/trash-routes.mjs';
 import { createUploadRoutes } from './api/upload-routes.mjs';
@@ -58,11 +62,7 @@ import { heifToJpeg } from './heif-image.mjs';
 import { createInbox } from './inbox.mjs';
 import { createLeetCodeImporter } from './leetcode-importer.mjs';
 import { createLeetCodeService } from './leetcode-service.mjs';
-import {
-  noteTimingHeader,
-  timeNotePhase,
-  timeNoteSave,
-} from './lib/note-timing.mjs';
+import { timeNotePhase } from './lib/note-timing.mjs';
 import { createLinkRenameOperations } from './link-rename-operations.mjs';
 import { createNoteDeltas } from './note-deltas.mjs';
 import { createNoteHistory } from './note-history.mjs';
@@ -992,6 +992,22 @@ export function createWorkspaceApi({
     getRequestBody,
     sendJson,
   });
+  const pageReadRoutes = createPageReadRoutes({
+    workspaces,
+    store,
+    walkPosts,
+    readPost,
+    sendJson,
+  });
+  const pageWriteRoutes = createPageWriteRoutes({
+    workspaces,
+    linkRenames,
+    reliableSave,
+    savePost,
+    detail,
+    getRequestBody,
+    sendJson,
+  });
   const assetRoutes = createAssetRoutes({
     BLOG_DIR,
     serveRoot,
@@ -1438,102 +1454,10 @@ export function createWorkspaceApi({
       if (await dispatchRoutes(indexRoutes, { req, res, url })) return;
       if (await dispatchRoutes(chatRoutes, { req, res, url })) return;
 
-      if (url.pathname === '/api/cms/posts' && req.method === 'GET') {
-        const workspaceId = url.searchParams.get('workspace');
-        if (workspaceId) await workspaces.require(workspaceId);
-        const id = url.searchParams.get('id');
-        const omitAt = url.searchParams.get('omitMarkdownAt');
-        sendJson(res, 200, {
-          posts: (await walkPosts())
-            .filter(
-              (post) =>
-                (!workspaceId || post.workspaceId === workspaceId) &&
-                (!id || post.id === id)
-            )
-            .map((post) => {
-              if (id && omitAt === post.revision) {
-                const { markdown: _markdown, ...metadata } = post;
-                return metadata;
-              }
-              return post;
-            }),
-        });
-        return;
-      }
-
-      if (url.pathname === '/api/cms/post' && req.method === 'GET') {
-        const id = url.searchParams.get('id');
-        if (id) {
-          const matches = (await store.list()).filter((post) => post.id === id);
-          if (!matches.length)
-            throw new ContentError('找不到這篇筆記，可能已永久刪除。', 404);
-          if (matches.length !== 1)
-            throw new ContentError('筆記識別碼重複，請先檢查檔案。', 409);
-          const post = await readPost(matches[0].path);
-          if (post.id !== id)
-            throw new ContentError('筆記位置已變更，請重新讀取。', 409);
-          sendJson(res, 200, { post });
-          return;
-        }
-        const postPath = url.searchParams.get('path');
-        if (!postPath) {
-          sendJson(res, 400, { error: 'Missing path query parameter' });
-          return;
-        }
-        sendJson(res, 200, { post: await readPost(postPath) });
-        return;
-      }
+      if (await dispatchRoutes(pageReadRoutes, { req, res, url })) return;
 
       if (await dispatchRoutes(gitRoutes, { req, res, url })) return;
-      if (url.pathname === '/api/cms/link-renames' && req.method === 'GET') {
-        const workspaceId = url.searchParams.get('workspace');
-        await workspaces.require(workspaceId);
-        sendJson(res, 200, { items: await linkRenames.list(workspaceId) });
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/link-renames/review' &&
-        req.method === 'POST'
-      ) {
-        const payload = JSON.parse(await getRequestBody(req));
-        await workspaces.require(payload.workspaceId);
-        const pending = await linkRenames.list(payload.workspaceId);
-        if (
-          !pending.some(
-            (item) => item.id === payload.id && item.ownerId === payload.pageId
-          )
-        )
-          throw new ContentError(
-            '待核對紀錄已變更或不屬於此工作區，請重新讀取。',
-            409
-          );
-        sendJson(
-          res,
-          200,
-          await linkRenames.review(payload.pageId, payload.id)
-        );
-        return;
-      }
-      if (url.pathname === '/api/cms/save' && req.method === 'POST') {
-        const payload = JSON.parse(await getRequestBody(req));
-        const { value: result, durations } = await timeNoteSave(() =>
-          reliableSave.execute(payload)
-        );
-        res.setHeader('Server-Timing', noteTimingHeader(durations));
-        sendJson(res, 200, { ...result, post: detail(result.post) });
-        return;
-      }
-
-      if (url.pathname === '/api/cms/post' && req.method === 'POST') {
-        const body = await getRequestBody(req);
-        const payload = body ? JSON.parse(body) : {};
-        if (payload.requestId !== undefined) {
-          const result = await reliableSave.execute(payload);
-          sendJson(res, 200, { ...result, post: detail(result.post) });
-        } else sendJson(res, 200, { post: await savePost(payload) });
-        // Content watchers update public previews without reloading the workspace.
-        return;
-      }
+      if (await dispatchRoutes(pageWriteRoutes, { req, res, url })) return;
 
       if (await dispatchRoutes(trashRoutes, { req, res, url })) return;
 
