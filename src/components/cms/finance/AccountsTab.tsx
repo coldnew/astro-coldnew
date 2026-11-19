@@ -1,0 +1,277 @@
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { type FormEvent, useState } from 'react';
+import { CURRENCY_LIST } from '../../../../scripts/finance-currencies.mjs';
+import { uniqueId } from '../browser-utils';
+import {
+  ACCOUNT_TYPES,
+  accountTypeLabel,
+  amountText,
+  cleanAmount,
+  money,
+} from '../finance-app-model';
+import type { Account, Shared } from './finance-types';
+import { RatesSection } from './RatesSection';
+import { ReconcileDialog } from './ReconcileDialog';
+import { message } from './use-finance';
+
+export function AccountsTab({
+  overview,
+  call,
+  onSaved,
+  onError,
+  onShowAccount,
+}: Shared & { onShowAccount: (id: string) => void }) {
+  const [form, setForm] = useState({
+    name: '',
+    type: 'bank',
+    currency: 'TWD',
+    opening: '',
+  });
+  const [editing, setEditing] = useState<string>('');
+  const [draft, setDraft] = useState({ name: '', type: 'bank', opening: '' });
+  const [reconciling, setReconciling] = useState<Account | null>(null);
+  const create = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!form.name.trim()) return onError('請填寫帳戶名稱');
+    const opening = form.opening.trim()
+      ? form.opening.trim().startsWith('-')
+        ? `-${cleanAmount(form.opening.trim().slice(1), form.currency)}`
+        : cleanAmount(form.opening, form.currency)
+      : '0';
+    if (!opening || opening === '-') return onError('期初餘額格式不正確');
+    try {
+      await call('/accounts', {
+        id: uniqueId(),
+        name: form.name.trim(),
+        type: form.type,
+        currency: form.currency,
+        opening,
+      });
+      setForm({ ...form, name: '', opening: '' });
+      onSaved(`已建立帳戶「${form.name.trim()}」`);
+    } catch (reason) {
+      onError(message(reason));
+    }
+  };
+  const update = async (
+    account: Account,
+    patch: Record<string, unknown>,
+    text: string
+  ) => {
+    try {
+      await call('/accounts/update', { id: account.id, ...patch });
+      setEditing('');
+      onSaved(text);
+    } catch (reason) {
+      onError(message(reason));
+    }
+  };
+  const groups = ACCOUNT_TYPES.map(([type, label]) => ({
+    type,
+    label,
+    accounts: overview.accounts.filter(
+      (item) => item.type === type && !item.archived
+    ),
+  })).filter((group) => group.accounts.length);
+  const archived = overview.accounts.filter((item) => item.archived);
+  const row = (account: Account) =>
+    editing === account.id ? (
+      <li key={account.id} className="fin-account-edit">
+        <input
+          aria-label="帳戶名稱"
+          value={draft.name}
+          onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+        />
+        <select
+          aria-label="帳戶類型"
+          value={draft.type}
+          onChange={(event) => setDraft({ ...draft, type: event.target.value })}
+        >
+          {ACCOUNT_TYPES.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <input
+          aria-label="期初餘額"
+          inputMode="decimal"
+          value={draft.opening}
+          onChange={(event) =>
+            setDraft({ ...draft, opening: event.target.value })
+          }
+        />
+        <button
+          type="button"
+          className="fin-primary"
+          onClick={() => void update(account, draft, `已更新「${draft.name}」`)}
+        >
+          儲存
+        </button>
+        <button type="button" onClick={() => setEditing('')}>
+          取消
+        </button>
+      </li>
+    ) : (
+      <li key={account.id}>
+        <button
+          type="button"
+          className="fin-account-main"
+          onClick={() => onShowAccount(account.id)}
+        >
+          <span>
+            <strong>{account.name}</strong>
+            <small>
+              {accountTypeLabel(account.type)} · {account.currency}
+              {account.uncleared ? ` · ${account.uncleared} 筆未結清` : ''}
+            </small>
+          </span>
+          <span className={account.balance < 0 ? 'fin-out' : ''}>
+            {money(account.balance, account.currency)}
+          </span>
+        </button>
+        <button type="button" onClick={() => setReconciling(account)}>
+          對帳
+        </button>
+        <button
+          type="button"
+          aria-label={`編輯帳戶 ${account.name}`}
+          onClick={() => {
+            setEditing(account.id);
+            setDraft({
+              name: account.name,
+              type: account.type,
+              opening: amountText(account.opening, account.currency),
+            });
+          }}
+        >
+          <Pencil size={14} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            void update(
+              account,
+              { archived: !account.archived },
+              account.archived
+                ? `已取消封存「${account.name}」`
+                : `已封存「${account.name}」`
+            )
+          }
+        >
+          {account.archived ? '取消封存' : '封存'}
+        </button>
+        <button
+          type="button"
+          aria-label={`刪除帳戶 ${account.name}`}
+          className="fin-danger"
+          onClick={async () => {
+            if (
+              !window.confirm(
+                `刪除帳戶「${account.name}」？只有沒有交易的帳戶可以刪除。`
+              )
+            )
+              return;
+            try {
+              await call('/accounts/delete', { id: account.id });
+              onSaved(`已刪除帳戶「${account.name}」`);
+            } catch (reason) {
+              onError(message(reason));
+            }
+          }}
+        >
+          <Trash2 size={14} aria-hidden="true" />
+        </button>
+      </li>
+    );
+  return (
+    <div className="fin-accounts">
+      <form className="fin-quick" aria-label="新增帳戶" onSubmit={create}>
+        <input
+          aria-label="新帳戶名稱"
+          placeholder="帳戶名稱（例如：玉山信用卡）"
+          value={form.name}
+          onChange={(event) => setForm({ ...form, name: event.target.value })}
+        />
+        <select
+          aria-label="新帳戶類型"
+          value={form.type}
+          onChange={(event) => setForm({ ...form, type: event.target.value })}
+        >
+          {ACCOUNT_TYPES.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="幣別"
+          value={form.currency}
+          onChange={(event) =>
+            setForm({ ...form, currency: event.target.value })
+          }
+        >
+          {CURRENCY_LIST.map(([code, , name]) => (
+            <option key={code} value={code}>
+              {code} {name}
+            </option>
+          ))}
+        </select>
+        <input
+          aria-label="新帳戶期初餘額"
+          inputMode="decimal"
+          placeholder="期初餘額（信用卡欠款為負數）"
+          value={form.opening}
+          onChange={(event) =>
+            setForm({ ...form, opening: event.target.value })
+          }
+        />
+        <button type="submit" className="fin-primary">
+          <Plus size={15} aria-hidden="true" /> 新增帳戶
+        </button>
+      </form>
+      {groups.map((group) => (
+        <section key={group.type} aria-label={group.label}>
+          <h2>
+            {group.label}
+            <small>
+              {Object.entries(
+                group.accounts.reduce<Record<string, number>>((sum, item) => {
+                  sum[item.currency] = (sum[item.currency] ?? 0) + item.balance;
+                  return sum;
+                }, {})
+              )
+                .map(([currency, balance]) => money(balance, currency))
+                .join(' · ')}
+            </small>
+          </h2>
+          <ul className="fin-account-rows">{group.accounts.map(row)}</ul>
+        </section>
+      ))}
+      {reconciling && (
+        <ReconcileDialog
+          account={reconciling}
+          call={call}
+          onClose={() => setReconciling(null)}
+          onDone={(text) => {
+            setReconciling(null);
+            onSaved(text);
+          }}
+          onError={onError}
+        />
+      )}
+      <RatesSection
+        overview={overview}
+        call={call}
+        onSaved={onSaved}
+        onError={onError}
+      />
+      {archived.length > 0 && (
+        <details className="fin-archived">
+          <summary>已封存（{archived.length}）</summary>
+          <ul className="fin-account-rows">{archived.map(row)}</ul>
+        </details>
+      )}
+    </div>
+  );
+}
