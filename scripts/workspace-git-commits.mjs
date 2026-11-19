@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { GitCommand, GitCommandOptions, GitContext, MatterWithEngines } from './workspace-git-types' */
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import {
@@ -18,11 +20,24 @@ import { ContentError } from './content-errors.mjs';
 import { gitProcessGroupActive } from './git-commit-worker.mjs';
 import { withWriterLock } from './writer-lock.mjs';
 
-const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const digest = (/** @type {string | Buffer} */ bytes) =>
+  createHash('sha256').update(bytes).digest('hex');
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const OID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 const HASH = /^[0-9a-f]{64}$/;
-const planToken = (record) =>
+/**
+ * @typedef {{ path: string, version: string | null, mode: string | null, blob: string | null }} CommitFile
+ * @typedef {{ ino: number, dev: number }} LockOwner
+ * @typedef {{
+ *   version: number, id: string, root: string, ref: string, head: string | null,
+ *   indexHash: string | null, tree: string, files: CommitFile[], state: string,
+ *   createdAt: string, token?: string, commit?: string, messageHash?: string,
+ *   newIndexHash?: string, workerGroup?: number, workerPid?: number,
+ *   headLock?: LockOwner, lock?: LockOwner, reviewedAt?: string,
+ * }} CommitRecord A commit preparation as stored in JSON; `read` validates it.
+ * @typedef {GitContext & { gitDir: string, base: string, index: string }} CommitSession
+ */
+const planToken = (/** @type {CommitRecord} */ record) =>
   digest(
     JSON.stringify({
       version: record.version,
@@ -38,17 +53,26 @@ const planToken = (record) =>
   );
 const MAX_FILE = 50 * 1024 * 1024,
   MAX_TOTAL = 100 * 1024 * 1024;
+/**
+ * @param {string} message
+ * @param {string} [code]
+ */
 function fail(message, code = 'WORKSPACE_GIT_STALE') {
   const error = new ContentError(message, 409);
   error.code = code;
   return error;
 }
+/**
+ * @param {string} file
+ * @param {number} [limit]
+ */
 async function bytes(file, limit = MAX_TOTAL) {
   const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
     const before = await handle.stat();
     if (!before.isFile() || before.nlink !== 1 || before.size > limit)
       throw fail('來源不是獨立一般檔案或超過讀取上限。');
+    /** @type {Buffer[]} */
     const chunks = [];
     let count = 0;
     for await (const chunk of handle.createReadStream({ autoClose: false })) {
@@ -72,15 +96,19 @@ async function bytes(file, limit = MAX_TOTAL) {
     await handle.close();
   }
 }
+/** @param {string} file */
 async function optionalBytes(file) {
   try {
     return (await bytes(file)).data;
   } catch (error) {
-    if (error.code === 'ENOENT') return null;
+    if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+      return null;
     throw error;
   }
 }
-const byteHash = (value) => (value === null ? null : digest(value));
+const byteHash = (/** @type {Buffer | null} */ value) =>
+  value === null ? null : digest(value);
+/** @param {string} file */
 async function directory(file) {
   await mkdir(file, { recursive: true, mode: 0o700 });
   const info = await lstat(file);
@@ -92,7 +120,19 @@ async function directory(file) {
     throw fail('Git 操作目錄不是可安全使用的獨立目錄。');
 }
 
-/** Immutable candidate trees; only an explicit apply switches a branch/index. */
+/**
+ * Immutable candidate trees; only an explicit apply switches a branch/index.
+ *
+ * @param {{
+ *   context: () => Promise<GitContext>,
+ *   command: GitCommand,
+ *   eligible: (ctx: GitContext, value: unknown) => boolean,
+ *   safePath: (ctx: GitContext, value: unknown) => Promise<string>,
+ *   afterRef?: (record: CommitRecord) => unknown,
+ *   beforeRef?: (record: CommitRecord) => unknown,
+ *   workerGroup?: number,
+ * }} services
+ */
 export function createWorkspaceGitCommits({
   context,
   command,
@@ -102,6 +142,7 @@ export function createWorkspaceGitCommits({
   beforeRef,
   workerGroup,
 }) {
+  /** @param {CommitRecord} record */
   async function stopped(record) {
     if (!record.workerGroup || record.workerGroup === workerGroup) return;
     if (!Number.isSafeInteger(record.workerGroup) || record.workerGroup <= 1)
@@ -112,6 +153,10 @@ export function createWorkspaceGitCommits({
       'WORKSPACE_GIT_COMMIT_BUSY'
     );
   }
+  /**
+   * @param {CommitSession} ctx
+   * @param {string} id
+   */
   async function cleanLog(ctx, id) {
     const file = path.join(ctx.base, id, 'ref-transaction', 'logs', 'HEAD');
     try {
@@ -121,6 +166,7 @@ export function createWorkspaceGitCommits({
       /* Derived reflog alias only; never hide an already-confirmed commit. */
     }
   }
+  /** @returns {Promise<CommitSession>} */
   async function session() {
     const ctx = await context();
     const gitDir = await realpath(
@@ -129,6 +175,11 @@ export function createWorkspaceGitCommits({
     const base = path.join(gitDir, 'notes-workspace-operations');
     return { ...ctx, gitDir, base, index: path.join(gitDir, 'index') };
   }
+  /**
+   * @param {CommitSession} ctx
+   * @param {string[]} args
+   * @param {GitCommandOptions} [options]
+   */
   const run = (ctx, args, options = {}) =>
     command(
       ctx.root,
@@ -142,6 +193,7 @@ export function createWorkspaceGitCommits({
       false,
       options
     );
+  /** @param {CommitSession} ctx */
   async function tip(ctx) {
     const ref = (
       await command(ctx.root, ['symbolic-ref', '--quiet', 'HEAD'], true)
@@ -159,6 +211,7 @@ export function createWorkspaceGitCommits({
     await run(ctx, ['check-ref-format', ref]);
     return { ref, head };
   }
+  /** @param {CommitSession} ctx */
   async function idle(ctx) {
     for (const name of [
       'MERGE_HEAD',
@@ -173,7 +226,8 @@ export function createWorkspaceGitCommits({
       try {
         await lstat(path.join(ctx.gitDir, name));
       } catch (error) {
-        if (error.code === 'ENOENT') continue;
+        if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+          continue;
         throw error;
       }
       throw fail(
@@ -184,6 +238,11 @@ export function createWorkspaceGitCommits({
     if ((await run(ctx, ['ls-files', '--unmerged'])).trim())
       throw fail('Git index 有未解決的衝突，未準備提交。');
   }
+  /**
+   * @param {CommitSession} ctx
+   * @param {string} index
+   * @param {CommitFile[]} files
+   */
   async function overlay(ctx, index, files) {
     const options = { env: { GIT_INDEX_FILE: index } };
     for (const file of files) {
@@ -206,20 +265,33 @@ export function createWorkspaceGitCommits({
         );
     }
   }
+  /**
+   * @param {CommitSession} ctx
+   * @param {string} value
+   */
   async function source(ctx, value) {
     const file = await safePath(ctx, value);
     try {
       const result = await bytes(file, MAX_FILE);
       return { ...result, version: digest(result.data) };
     } catch (error) {
-      if (error.code === 'ENOENT')
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
         return { data: null, version: null, mode: null };
       throw error;
     }
   }
+  /**
+   * @param {CommitSession} ctx
+   * @param {unknown} id
+   * @param {boolean} [verify] also check the commit object against the plan
+   * @returns {Promise<CommitRecord>}
+   */
   async function read(ctx, id, verify = false) {
-    if (!UUID.test(id ?? '')) throw fail('無效的 Git 提交確認。');
+    // `test` reads a non-string id as its string form, which the pattern refuses.
+    if (!UUID.test(/** @type {string} */ (id ?? '')))
+      throw fail('無效的 Git 提交確認。');
     const raw = await bytes(path.join(ctx.base, `${id}.json`), 512 * 1024);
+    /** @type {CommitRecord} */
     const record = JSON.parse(raw.data.toString('utf8'));
     if (
       !record ||
@@ -230,7 +302,7 @@ export function createWorkspaceGitCommits({
       !['prepared', 'applying', 'committed', 'cancelled', 'reviewed'].includes(
         record.state
       ) ||
-      !HASH.test(record.token) ||
+      !HASH.test(/** @type {string} */ (record.token)) ||
       record.token !== planToken(record) ||
       !OID.test(record.tree) ||
       (record.head !== null && !OID.test(record.head)) ||
@@ -280,6 +352,7 @@ export function createWorkspaceGitCommits({
     }
     return record;
   }
+  /** @param {unknown} paths the source paths to commit */
   async function prepareCommit(paths) {
     if (
       !Array.isArray(paths) ||
@@ -298,11 +371,13 @@ export function createWorkspaceGitCommits({
     const selected = new Set(paths);
     const pagesRoot = path.join(ctx.roots[0].directory, 'pages');
     const prefix = path.relative(ctx.root, pagesRoot).split(path.sep).join('/');
-    const noteId = (raw) => {
+    const noteId = (/** @type {string} */ raw) => {
       const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(raw);
       if (!header) return null;
       try {
-        const id = matter.engines.yaml.parse(header[1])?.id;
+        const id = /** @type {MatterWithEngines} */ (matter).engines.yaml.parse(
+          header[1]
+        )?.id;
         return typeof id === 'string' ? id : null;
       } catch {
         return null;
@@ -316,6 +391,7 @@ export function createWorkspaceGitCommits({
     ) {
       const index = await source(ctx, `${prefix}/.paths.json`);
       if (index.data) {
+        /** @type {{ version?: unknown, redirects?: Record<string, { id?: unknown, target?: unknown } | null> }} */
         const redirects = JSON.parse(index.data.toString('utf8'));
         if (
           redirects.version !== 1 ||
@@ -372,6 +448,7 @@ export function createWorkspaceGitCommits({
       candidate = path.join(folder, 'tree.index');
     await directory(ctx.base);
     await directory(folder);
+    /** @type {CommitFile[]} */
     const files = [];
     let total = 0;
     for (const value of [...selected].sort()) {
@@ -424,6 +501,7 @@ export function createWorkspaceGitCommits({
       ...files.map((file) => file.path),
     ]);
     if (!diff) throw fail('選定的磁碟版本與 HEAD 相同，沒有可提交的變更。');
+    /** @type {CommitRecord} */
     const record = {
       version: 1,
       id,
@@ -454,6 +532,10 @@ export function createWorkspaceGitCommits({
       diff,
     };
   }
+  /**
+   * @param {CommitSession} ctx
+   * @param {CommitRecord} record
+   */
   async function state(ctx, record) {
     const current = await tip(ctx);
     const index = byteHash(await optionalBytes(ctx.index));
@@ -465,6 +547,12 @@ export function createWorkspaceGitCommits({
       indexMatches: index === record.newIndexHash,
     };
   }
+  /**
+   * A parsed request body; `read` refuses any `id` that is not a UUID before
+   * it names a file.
+   *
+   * @param {{ id: string, token: unknown, message: unknown }} confirmation
+   */
   async function applyCommit({ id, token, message }) {
     if (
       typeof message !== 'string' ||
@@ -538,9 +626,13 @@ export function createWorkspaceGitCommits({
           throw fail('未取得可驗證的 Git commit，未切換 HEAD。');
         const indexLock = path.join(ctx.gitDir, 'index.lock');
         const headLockPath = path.join(ctx.gitDir, 'HEAD.lock');
+        /** @type {import('node:fs/promises').FileHandle | null | undefined} */
         let handle;
+        /** @type {import('node:fs').Stats | undefined} */
         let owned;
+        /** @type {import('node:fs/promises').FileHandle | null | undefined} */
         let headHandle;
+        /** @type {import('node:fs').Stats | null | undefined} */
         let headOwned;
         try {
           record.state = 'applying';
@@ -640,7 +732,7 @@ export function createWorkspaceGitCommits({
           return { id, commit, replayed: false };
         } catch (cause) {
           throw fail(
-            `Git 提交尚未全部確認；來源沒有被覆寫，請先核對結果，不要重新建立相同提交。${cause.message ?? ''}`,
+            `Git 提交尚未全部確認；來源沒有被覆寫，請先核對結果，不要重新建立相同提交。${/** @type {Error} */ (cause).message ?? ''}`,
             'WORKSPACE_GIT_COMMIT_UNCONFIRMED'
           );
         } finally {
@@ -673,7 +765,8 @@ export function createWorkspaceGitCommits({
     try {
       names = await readdir(ctx.base);
     } catch (error) {
-      if (error.code === 'ENOENT') return [];
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+        return [];
       throw error;
     }
     const items = [];
@@ -692,6 +785,7 @@ export function createWorkspaceGitCommits({
     }
     return items;
   }
+  /** @param {{ id: string, token: unknown }} confirmation */
   async function recoverCommit({ id, token }) {
     const ctx = await session();
     return withWriterLock(
@@ -707,7 +801,8 @@ export function createWorkspaceGitCommits({
         const current = await state(ctx, record);
         const headLockPath = path.join(ctx.gitDir, 'HEAD.lock');
         const headInfo = await lstat(headLockPath).catch((error) => {
-          if (error.code === 'ENOENT') return null;
+          if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+            return null;
           throw error;
         });
         if (
@@ -720,7 +815,8 @@ export function createWorkspaceGitCommits({
           throw fail('HEAD.lock 不屬於這次操作，未修改。');
         const lockPath = path.join(ctx.gitDir, 'index.lock');
         const info = await lstat(lockPath).catch((error) => {
-          if (error.code === 'ENOENT') return null;
+          if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+            return null;
           throw error;
         });
         if (
@@ -791,6 +887,7 @@ export function createWorkspaceGitCommits({
       }
     );
   }
+  /** @param {{ id: string, token: unknown, expectedHead: unknown, expectedIndex: unknown, expectedRef: unknown }} confirmation */
   async function dismissCommit({
     id,
     token,
@@ -814,13 +911,17 @@ export function createWorkspaceGitCommits({
         )
           throw fail('HEAD 或暫存區在檢視後變更，請重新讀取後再核對。');
         const owned = [];
-        for (const [name, owner] of [
+        for (const [
+          name,
+          owner,
+        ] of /** @type {[string, LockOwner | undefined][]} */ ([
           ['HEAD.lock', record.headLock],
           ['index.lock', record.lock],
-        ]) {
+        ])) {
           const file = path.join(ctx.gitDir, name);
           const info = await lstat(file).catch((error) => {
-            if (error.code === 'ENOENT') return null;
+            if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+              return null;
             throw error;
           });
           if (!info) continue;

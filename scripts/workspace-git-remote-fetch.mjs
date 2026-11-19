@@ -1,6 +1,12 @@
+// @ts-check
+/** @import { GitSession, RemoteConfirmation, RemoteOperationServices, RemoteRecord } from './workspace-git-types' */
 import { gitProcessGroupActive } from './git-commit-worker.mjs';
 
-/** Transfer into an operation ref first; reconcile tracking with an explicit CAS. */
+/**
+ * Transfer into an operation ref first; reconcile tracking with an explicit CAS.
+ *
+ * @param {RemoteOperationServices & { beforeFetch?: (record: RemoteRecord) => unknown, afterFetch?: (record: RemoteRecord) => unknown }} services
+ */
 export function createWorkspaceGitRemoteFetch({
   session,
   directory,
@@ -17,8 +23,12 @@ export function createWorkspaceGitRemoteFetch({
   beforeFetch,
   afterFetch,
 }) {
-  const refFor = (record) => `refs/notes-remote/${record.plan.id}`;
-  const oid = async (ctx, ref) =>
+  const refFor = (/** @type {RemoteRecord} */ record) =>
+    `refs/notes-remote/${record.plan.id}`;
+  const oid = async (
+    /** @type {GitSession} */ ctx,
+    /** @type {string} */ ref
+  ) =>
     (
       await command(
         ctx.root,
@@ -26,6 +36,7 @@ export function createWorkspaceGitRemoteFetch({
         true
       )
     )?.trim() ?? null;
+  /** @param {RemoteRecord} record */
   async function stopped(record) {
     if (!record.workerGroup || record.workerGroup === workerGroup) return;
     if (await gitProcessGroupActive(record.workerGroup))
@@ -34,6 +45,10 @@ export function createWorkspaceGitRemoteFetch({
         'WORKSPACE_GIT_REMOTE_BUSY'
       );
   }
+  /**
+   * @param {GitSession} ctx
+   * @param {RemoteRecord} record
+   */
   async function finish(ctx, record) {
     const fetched = await oid(ctx, refFor(record));
     if (!fetched) {
@@ -79,6 +94,7 @@ export function createWorkspaceGitRemoteFetch({
     await write(ctx, record);
     return view(record);
   }
+  /** @param {RemoteConfirmation} confirmation */
   async function applyRemoteFetch({ id, token }) {
     const ctx = await session();
     await directory(ctx);
@@ -142,6 +158,7 @@ export function createWorkspaceGitRemoteFetch({
       return finish(ctx, record);
     });
   }
+  /** @param {RemoteConfirmation} confirmation */
   async function recoverRemoteFetch({ id, token }) {
     const ctx = await session();
     await directory(ctx);

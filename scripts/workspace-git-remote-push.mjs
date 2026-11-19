@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { GitSession, RemoteConfirmation, RemoteOperationServices, RemoteRecord } from './workspace-git-types' */
 import { lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { gitProcessGroupActive } from './git-commit-worker.mjs';
@@ -6,7 +8,11 @@ const OID = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/;
 const TRACKING_LIMIT = 64;
 const RAW = { env: { GIT_NO_REPLACE_OBJECTS: '1', GIT_NO_LAZY_FETCH: '1' } };
 
-/** A frozen commit/ref is sent once. Recovery observes the remote; never resends. */
+/**
+ * A frozen commit/ref is sent once. Recovery observes the remote; never resends.
+ *
+ * @param {RemoteOperationServices & { beforePush?: (record: RemoteRecord) => unknown, afterPush?: (record: RemoteRecord) => unknown }} services
+ */
 export function createWorkspaceGitRemotePush({
   session,
   directory,
@@ -23,6 +29,11 @@ export function createWorkspaceGitRemotePush({
   beforePush,
   afterPush,
 }) {
+  /**
+   * @param {GitSession} ctx
+   * @param {string} endpoint
+   * @param {string} ref
+   */
   async function observe(ctx, endpoint, ref) {
     const raw = (
       await command(ctx.root, ['ls-remote', '--refs', '--', endpoint, ref])
@@ -37,6 +48,11 @@ export function createWorkspaceGitRemotePush({
       throw fail('遠端版本回應無法核對，未判定推送成功。');
     return parts[0];
   }
+  /**
+   * @param {GitSession} ctx
+   * @param {string} older
+   * @param {string} newer
+   */
   async function ancestor(ctx, older, newer) {
     if (older === newer) return true;
     const grafts = (
@@ -46,7 +62,8 @@ export function createWorkspaceGitRemotePush({
       await lstat(path.resolve(ctx.root, grafts));
       return false;
     } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
+      if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT')
+        throw error;
     }
     // A missing remote object is not evidence of ancestry. No implicit fetch.
     if (
@@ -86,12 +103,14 @@ export function createWorkspaceGitRemotePush({
   // Git >= 2.56 opportunistically moves refs/remotes/* when the push URL
   // equals a configured url/pushurl. A push never applies tracking here: the
   // fetch source may differ, and upstream records come from an explicit fetch.
+  /** @param {GitSession} ctx */
   async function trackingRefs(ctx) {
     const raw = await command(ctx.root, [
       'for-each-ref',
       '--format=%(refname)%00%(objectname)',
       'refs/remotes/',
     ]);
+    /** @type {Map<string, string>} */
     const refs = new Map();
     for (const line of raw.split('\n')) {
       const [name, oid] = line.split('\0');
@@ -99,6 +118,11 @@ export function createWorkspaceGitRemotePush({
     }
     return refs;
   }
+  /**
+   * @param {GitSession} ctx
+   * @param {Map<string, string>} refs
+   * @param {string} targetRef
+   */
   async function trackingCandidates(ctx, refs, targetRef) {
     const branch = targetRef.replace(/^refs\/heads\//, '');
     const names = (await command(ctx.root, ['remote']))
@@ -112,9 +136,17 @@ export function createWorkspaceGitRemotePush({
       })
     );
   }
+  /**
+   * @param {GitSession} ctx
+   * @param {RemoteRecord} record
+   * @param {Map<string, string>} [before] tracking refs read before this push
+   */
   async function restoreTracking(ctx, record, before) {
     const saved =
-      before ?? new Map(Object.entries(record.trackingBefore ?? {}));
+      before ??
+      /** @type {Map<string, string | null>} */ (
+        new Map(Object.entries(record.trackingBefore ?? {}))
+      );
     if (!before && !record.trackingBefore) return;
     const now = await trackingRefs(ctx);
     const names = new Set([...saved.keys(), ...(before ? now.keys() : [])]);
@@ -138,6 +170,12 @@ export function createWorkspaceGitRemotePush({
       );
     }
   }
+  /**
+   * @param {GitSession} ctx
+   * @param {RemoteRecord} record
+   * @param {string} endpoint
+   * @param {Map<string, string>} [trackingBefore]
+   */
   async function verify(ctx, record, endpoint, trackingBefore) {
     await restoreTracking(ctx, record, trackingBefore);
     let remoteCommit;
@@ -188,6 +226,10 @@ export function createWorkspaceGitRemotePush({
     await write(ctx, record);
     return view(record);
   }
+  /**
+   * @param {RemoteConfirmation} confirmation
+   * @param {'push' | 'create-branch'} operation
+   */
   async function applyPush({ id, token }, operation) {
     const ctx = await session();
     await directory(ctx);
@@ -290,6 +332,7 @@ export function createWorkspaceGitRemotePush({
       return verify(ctx, record, endpoint, trackingBefore);
     });
   }
+  /** @param {RemoteConfirmation} confirmation */
   async function recoverRemotePush({ id, token }) {
     const ctx = await session();
     await directory(ctx);
@@ -325,6 +368,7 @@ export function createWorkspaceGitRemotePush({
       return verify(ctx, record, endpoint);
     });
   }
+  /** @param {RemoteConfirmation & { acknowledge?: unknown }} confirmation */
   async function reviewRemotePush({ id, token, acknowledge }) {
     if (acknowledge !== true)
       throw fail('請明確確認結束追蹤；這不代表遠端已接受提交。');
@@ -355,8 +399,10 @@ export function createWorkspaceGitRemotePush({
     });
   }
   return {
-    applyRemotePush: (input) => applyPush(input, 'push'),
-    applyRemoteCreateBranch: (input) => applyPush(input, 'create-branch'),
+    applyRemotePush: (/** @type {RemoteConfirmation} */ input) =>
+      applyPush(input, 'push'),
+    applyRemoteCreateBranch: (/** @type {RemoteConfirmation} */ input) =>
+      applyPush(input, 'create-branch'),
     recoverRemotePush,
     reviewRemotePush,
   };

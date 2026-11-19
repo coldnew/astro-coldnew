@@ -89,8 +89,14 @@ export const COVERED = [
   'scripts/unlinked-mentions.mjs',
   'scripts/workspace-blueprints.mjs',
   'scripts/workspace-content-store.mjs',
+  'scripts/workspace-git-commits.mjs',
+  'scripts/workspace-git-pull-preview.mjs',
   'scripts/workspace-git-pull-verify.mjs',
+  'scripts/workspace-git-remote-fetch.mjs',
+  'scripts/workspace-git-remote-plans.mjs',
+  'scripts/workspace-git-remote-push.mjs',
   'scripts/workspace-git-remote.mjs',
+  'scripts/workspace-git.mjs',
   'scripts/workspace-paths.mjs',
   'scripts/workspace-presence.mjs',
   'scripts/workspace-registry.mjs',
@@ -143,12 +149,6 @@ export const EXCLUDED = [
   'scripts/twitter-service.mjs',
   'scripts/workspace-api.mjs',
   'scripts/workspace-backup.mjs',
-  'scripts/workspace-git-commits.mjs',
-  'scripts/workspace-git-pull-preview.mjs',
-  'scripts/workspace-git-remote-fetch.mjs',
-  'scripts/workspace-git-remote-plans.mjs',
-  'scripts/workspace-git-remote-push.mjs',
-  'scripts/workspace-git.mjs',
 ];
 
 const PRAGMA = /^(#![^\n]*\n)?\/\/ @ts-check\n/;

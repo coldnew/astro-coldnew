@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { GitCommand, GitContext, GitSession, RemoteConfirmation, RemotePlan, RemoteRecord, RemoteView } from './workspace-git-types' */
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import {
@@ -23,16 +25,25 @@ import {
 } from './workspace-transition.mjs';
 import { withWriterLock } from './writer-lock.mjs';
 
-const hash = (value) => createHash('sha256').update(value).digest('hex');
+const hash = (/** @type {string | Buffer} */ value) =>
+  createHash('sha256').update(value).digest('hex');
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const OID = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/;
 const HASH = /^[a-f0-9]{64}$/;
 const operations = new Set(['fetch', 'push', 'pull', 'create-branch']);
+/**
+ * @param {string} message
+ * @param {string} [code]
+ */
 function fail(message, code = 'WORKSPACE_GIT_REMOTE_STALE') {
   const error = new ContentError(message, 409);
   error.code = code;
   return error;
 }
+/**
+ * @param {string} file
+ * @param {number} [limit]
+ */
 async function bytes(file, limit = 1024 * 1024) {
   const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
@@ -47,6 +58,7 @@ async function bytes(file, limit = 1024 * 1024) {
     await handle.close();
   }
 }
+/** @param {string} value */
 function destination(value) {
   if (
     !value ||
@@ -70,7 +82,20 @@ function destination(value) {
   return value.replace(/^[^/@:]+@(?=[^/:]+:)/, '');
 }
 
-/** Previews never connect. Explicit fetch/push actions own their transfers. */
+/**
+ * Previews never connect. Explicit fetch/push actions own their transfers.
+ *
+ * @param {{
+ *   context: () => Promise<GitContext>,
+ *   command: GitCommand,
+ *   workerGroup?: number,
+ *   pendingCommits: () => Promise<unknown[]>,
+ *   beforeFetch?: (record: RemoteRecord) => unknown,
+ *   afterFetch?: (record: RemoteRecord) => unknown,
+ *   beforePush?: (record: RemoteRecord) => unknown,
+ *   afterPush?: (record: RemoteRecord) => unknown,
+ * }} services
+ */
 export function createWorkspaceGitRemotePlans({
   context,
   command,
@@ -82,6 +107,7 @@ export function createWorkspaceGitRemotePlans({
   afterPush,
 }) {
   const pullPreview = createWorkspaceGitPullPreview({ command, fail });
+  /** @returns {Promise<GitSession>} */
   async function session() {
     const ctx = await context();
     const gitDir = await realpath(
@@ -93,6 +119,7 @@ export function createWorkspaceGitRemotePlans({
       base: path.join(gitDir, 'notes-remote-operations'),
     };
   }
+  /** @param {GitSession} ctx */
   async function directory(ctx) {
     await mkdir(ctx.base, { recursive: true, mode: 0o700 });
     const info = await lstat(ctx.base);
@@ -103,6 +130,11 @@ export function createWorkspaceGitRemotePlans({
     )
       throw fail('Git 遠端工作目錄不是獨立的一般目錄。');
   }
+  /**
+   * @param {GitSession} ctx
+   * @param {string} operation
+   * @param {any} [input] the request body, or a stored plan to re-check
+   */
   async function snapshot(ctx, operation, input) {
     const inspection =
       operation === 'pull'
@@ -257,7 +289,8 @@ export function createWorkspaceGitRemotePlans({
       try {
         await lstat(path.join(ctx.gitDir, name));
       } catch (error) {
-        if (error.code === 'ENOENT') continue;
+        if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+          continue;
         throw error;
       }
       throw fail('Git 有尚未完成的操作或鎖，請先核對。');
@@ -286,25 +319,42 @@ export function createWorkspaceGitRemotePlans({
     return {
       ...captured,
       ...(operation === 'pull'
-        ? { pull: await pullPreview(ctx, captured) }
+        ? {
+            // A pull without a tracking commit was refused above.
+            pull: await pullPreview(
+              ctx,
+              /** @type {{ head: string, tracking: string }} */ (captured)
+            ),
+          }
         : {}),
     };
   }
-  const token = (plan) => hash(JSON.stringify(plan));
-  const view = (record) => ({
+  const token = (/** @type {RemotePlan} */ plan) => hash(JSON.stringify(plan));
+  /** @returns {RemoteView} */
+  const view = (/** @type {RemoteRecord} */ record) => ({
     ...record.plan,
     token: record.token,
     state: record.state,
     ...(record.message ? { message: record.message } : {}),
     ...(record.result ? { result: record.result } : {}),
   });
+  /**
+   * @param {GitSession} ctx
+   * @param {unknown} id
+   * @param {unknown} [expectedToken]
+   * @returns {Promise<RemoteRecord>}
+   */
   async function read(ctx, id, expectedToken) {
     if (
-      !UUID.test(id ?? '') ||
-      (expectedToken !== undefined && !HASH.test(expectedToken))
+      // `test` reads a non-string value as its string form, which the
+      // patterns refuse.
+      !UUID.test(/** @type {string} */ (id ?? '')) ||
+      (expectedToken !== undefined &&
+        !HASH.test(/** @type {string} */ (expectedToken)))
     )
       throw fail('無效的遠端操作確認。');
     await directory(ctx);
+    /** @type {RemoteRecord} */
     let record;
     try {
       record = JSON.parse(
@@ -360,6 +410,10 @@ export function createWorkspaceGitRemotePlans({
       throw fail('遠端工作紀錄與預覽不符，未開始操作。');
     return record;
   }
+  /**
+   * @param {string} operation
+   * @param {any} input the request body
+   */
   async function prepareRemote(operation, input) {
     if (!operations.has(operation)) throw fail('不支援的 Git 遠端操作。');
     const ctx = await session();
@@ -370,15 +424,17 @@ export function createWorkspaceGitRemotePlans({
     )
       throw fail('Git 版本或設定在準備中變更，請重新準備。');
     await directory(ctx);
+    /** @type {RemotePlan} */
     const plan = {
       version: 1,
       id: randomUUID(),
       root: ctx.root,
-      operation,
+      operation: /** @type {RemotePlan['operation']} */ (operation),
       scope: 'repository',
       createdAt: new Date().toISOString(),
       ...captured,
     };
+    /** @type {RemoteRecord} */
     const record = { plan, token: token(plan), state: 'prepared' };
     const size = Buffer.byteLength(JSON.stringify(record, null, 2)) + 1;
     if (size > 1000 * 1024)
@@ -400,8 +456,10 @@ export function createWorkspaceGitRemotePlans({
       return view(record);
     });
   }
+  /** @param {RemoteConfirmation} confirmation */
   async function checkRemotePlan({ id, token: expectedToken }) {
-    if (!HASH.test(expectedToken ?? '')) throw fail('無效的遠端操作確認。');
+    if (!HASH.test(/** @type {string} */ (expectedToken ?? '')))
+      throw fail('無效的遠端操作確認。');
     const ctx = await session();
     const record = await read(ctx, id, expectedToken);
     if (record.state !== 'prepared') throw fail('此遠端操作預覽已取消。');
@@ -413,8 +471,10 @@ export function createWorkspaceGitRemotePlans({
         );
     return view(record);
   }
+  /** @param {RemoteConfirmation} confirmation */
   async function cancelRemotePlan({ id, token: expectedToken }) {
-    if (!HASH.test(expectedToken ?? '')) throw fail('無效的遠端操作確認。');
+    if (!HASH.test(/** @type {string} */ (expectedToken ?? '')))
+      throw fail('無效的遠端操作確認。');
     const ctx = await session();
     await directory(ctx);
     return withWriterLock(
@@ -444,8 +504,12 @@ export function createWorkspaceGitRemotePlans({
       }
     );
   }
-  const isRecordName = (name) =>
+  const isRecordName = (/** @type {string} */ name) =>
     name.endsWith('.json') && UUID.test(name.slice(0, -5));
+  /**
+   * @param {GitSession} ctx
+   * @returns {Promise<RemoteRecord[]>}
+   */
   async function allRecords(ctx) {
     let names;
     try {
@@ -458,10 +522,12 @@ export function createWorkspaceGitRemotePlans({
         throw fail('Git 遠端工作目錄無法核對。');
       names = await readdir(ctx.base);
     } catch (error) {
-      if (error.code === 'ENOENT') return [];
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+        return [];
       throw error;
     }
     if (names.length > 1000) throw fail('遠端工作紀錄過多，請先核對。');
+    /** @type {RemoteRecord[]} */
     const result = [];
     for (const name of names.filter(isRecordName)) {
       const record = await read(ctx, name.slice(0, -5));
@@ -476,6 +542,10 @@ export function createWorkspaceGitRemotePlans({
       .map(view)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
+  /**
+   * @param {GitSession} ctx
+   * @param {RemotePlan} plan
+   */
   async function transport(ctx, plan) {
     const urls = (
       await command(ctx.root, [
@@ -512,21 +582,34 @@ export function createWorkspaceGitRemotePlans({
       throw fail('遠端網址有連鎖改寫，無法使用此預覽；請先整理 Git 設定。');
     return endpoint;
   }
+  /**
+   * @template T
+   * @param {GitSession} ctx
+   * @param {() => T | Promise<T>} operation
+   */
   const locked = (ctx, operation) =>
     withWriterLock(ctx.base, operation, {
       name: '.writer.sqlite',
       label: 'Git 遠端工作紀錄',
       codePrefix: 'WORKSPACE_GIT_REMOTE',
     });
-  const write = async (ctx, record) => {
+  const write = async (
+    /** @type {GitSession} */ ctx,
+    /** @type {RemoteRecord} */ record
+  ) => {
     record.updatedAt = new Date().toISOString();
     await atomicJson(path.join(ctx.base, `${record.plan.id}.json`), record);
   };
   const fetch = createWorkspaceGitRemoteFetch({
     session,
     directory,
-    read: async (ctx, id, token) => {
-      if (!HASH.test(token ?? '')) throw fail('無效的遠端操作確認。');
+    read: async (
+      /** @type {GitSession} */ ctx,
+      /** @type {unknown} */ id,
+      /** @type {unknown} */ token
+    ) => {
+      if (!HASH.test(/** @type {string} */ (token ?? '')))
+        throw fail('無效的遠端操作確認。');
       return read(ctx, id, token);
     },
     write,
@@ -544,8 +627,13 @@ export function createWorkspaceGitRemotePlans({
   const push = createWorkspaceGitRemotePush({
     session,
     directory,
-    read: async (ctx, id, token) => {
-      if (!HASH.test(token ?? '')) throw fail('無效的遠端操作確認。');
+    read: async (
+      /** @type {GitSession} */ ctx,
+      /** @type {unknown} */ id,
+      /** @type {unknown} */ token
+    ) => {
+      if (!HASH.test(/** @type {string} */ (token ?? '')))
+        throw fail('無效的遠端操作確認。');
       return read(ctx, id, token);
     },
     write,
@@ -560,8 +648,9 @@ export function createWorkspaceGitRemotePlans({
     beforePush,
     afterPush,
   });
+  /** @param {RemoteConfirmation} confirmation */
   async function applyRemotePull({ id, token: expectedToken }) {
-    if (!workerGroup || !HASH.test(expectedToken ?? ''))
+    if (!workerGroup || !HASH.test(/** @type {string} */ (expectedToken ?? '')))
       throw fail('拉取需要有效的獨立工作程序與確認。');
     const ctx = await session();
     await directory(ctx);
@@ -580,7 +669,12 @@ export function createWorkspaceGitRemotePlans({
       };
       await runWorkspaceTransition(
         root,
-        { id, token: expectedToken, workerGroup },
+        // `read` accepted only a UUID id and a hash token.
+        {
+          id: /** @type {string} */ (id),
+          token: /** @type {string} */ (expectedToken),
+          workerGroup,
+        },
         async () => {
           record.state = 'applying';
           record.workerGroup = workerGroup;
@@ -605,17 +699,25 @@ export function createWorkspaceGitRemotePlans({
             raw
           );
         },
-        () => verifyWorkspaceGitPull(command, ctx, plan),
+        () =>
+          verifyWorkspaceGitPull(
+            command,
+            ctx,
+            // A pull plan carries `ref` and `pull`, checked above.
+            /** @type {Parameters<typeof verifyWorkspaceGitPull>[2]} */ (plan)
+          ),
         async () => {
           if ((await pendingCommits()).length)
             throw fail('有尚未核對的 Git 提交，請先確認提交結果再拉取。');
           await checkRemotePlan({ id, token: expectedToken });
           const paths = [
             ...new Set(
-              plan.pull.changes.flatMap((change) => [
-                change.path,
-                ...(change.original ? [change.original] : []),
-              ])
+              plan.pull.changes.flatMap(
+                (/** @type {{ path: string, original?: string }} */ change) => [
+                  change.path,
+                  ...(change.original ? [change.original] : []),
+                ]
+              )
             ),
           ];
           if (!paths.length) return;
@@ -658,8 +760,9 @@ export function createWorkspaceGitRemotePlans({
       return view(record);
     });
   }
+  /** @param {RemoteConfirmation} confirmation */
   async function recoverRemotePull({ id, token: expectedToken }) {
-    if (!workerGroup || !HASH.test(expectedToken ?? ''))
+    if (!workerGroup || !HASH.test(/** @type {string} */ (expectedToken ?? '')))
       throw fail('核對拉取需要有效的獨立工作程序與確認。');
     const ctx = await session();
     await directory(ctx);
@@ -674,7 +777,12 @@ export function createWorkspaceGitRemotePlans({
       let applied = false;
       await recoverWorkspaceTransition(
         path.join(ctx.roots[0].directory, 'pages'),
-        { id, token: expectedToken, workerGroup },
+        // `read` accepted only a UUID id and a hash token.
+        {
+          id: /** @type {string} */ (id),
+          token: /** @type {string} */ (expectedToken),
+          workerGroup,
+        },
         async (marker) => {
           if (record.state === 'prepared' && !marker) return false;
           if (
@@ -685,7 +793,11 @@ export function createWorkspaceGitRemotePlans({
           )
             return false;
           if (record.state === 'applying') {
-            applied = await verifyWorkspaceGitPull(command, ctx, plan);
+            applied = await verifyWorkspaceGitPull(
+              command,
+              ctx,
+              /** @type {Parameters<typeof verifyWorkspaceGitPull>[2]} */ (plan)
+            );
             if (applied) return true;
           }
           const current = await snapshot(ctx, 'pull');
@@ -704,6 +816,10 @@ export function createWorkspaceGitRemotePlans({
       return view(record);
     });
   }
+  /**
+   * @param {GitSession} ctx
+   * @param {unknown} id
+   */
   async function cleanupCandidate(ctx, id) {
     const record = await read(ctx, id);
     if (
@@ -734,11 +850,13 @@ export function createWorkspaceGitRemotePlans({
     };
     return { ...preview, token: hash(JSON.stringify([record, preview])) };
   }
+  /** @param {{ id: unknown }} input */
   async function prepareRemoteCleanup({ id }) {
     const ctx = await session();
     await directory(ctx);
     return locked(ctx, () => cleanupCandidate(ctx, id));
   }
+  /** @param {RemoteConfirmation} confirmation */
   async function applyRemoteCleanup({ id, token: expectedToken }) {
     const ctx = await session();
     await directory(ctx);
@@ -762,6 +880,10 @@ export function createWorkspaceGitRemotePlans({
       return { id, removed: true };
     });
   }
+  /**
+   * @param {GitSession} ctx
+   * @param {{ name: unknown, url: unknown }} input
+   */
   async function remoteSetupCandidate(ctx, { name, url }) {
     if (
       typeof name !== 'string' ||
@@ -796,19 +918,29 @@ export function createWorkspaceGitRemotePlans({
     }
     const remotes = (await command(ctx.root, ['remote'])).trim().split('\n');
     if (remotes.includes(name)) throw fail('此遠端名稱已存在，未變更設定。');
-    const actual = (
-      await command(ctx.root, ['ls-remote', '--get-url', '--', url])
-    ).replace(/\n$/, '');
+    const actual =
+      // Checked to be a string above (or replaced by the parsed href).
+      (
+        await command(ctx.root, [
+          'ls-remote',
+          '--get-url',
+          '--',
+          /** @type {string} */ (url),
+        ])
+      ).replace(/\n$/, '');
     if (actual !== url) throw fail('遠端位置會被 Git 設定改寫，請先核對。');
     const preview = { root: ctx.root, name, url };
     const config = await command(ctx.root, ['config', '--null', '--list']);
     return { ...preview, token: hash(JSON.stringify([preview, config])) };
   }
+  /** @param {{ name: unknown, url: unknown }} input */
   async function prepareRemoteSetup(input) {
     return remoteSetupCandidate(await session(), input);
   }
+  /** @param {{ name: unknown, url: unknown, token?: unknown }} input */
   async function applyRemoteSetup(input) {
-    if (!HASH.test(input.token ?? '')) throw fail('無效的遠端設定確認。');
+    if (!HASH.test(/** @type {string} */ (input.token ?? '')))
+      throw fail('無效的遠端設定確認。');
     const ctx = await session();
     await directory(ctx);
     return locked(ctx, async () => {
@@ -825,6 +957,10 @@ export function createWorkspaceGitRemotePlans({
       return { name: preview.name, url: preview.url, configured: true };
     });
   }
+  /**
+   * @param {GitSession} ctx
+   * @param {{ remote: unknown, branch: unknown }} input
+   */
   async function upstreamCandidate(ctx, { remote, branch }) {
     if (
       typeof remote !== 'string' ||
@@ -873,11 +1009,14 @@ export function createWorkspaceGitRemotePlans({
     };
     return { ...preview, token: hash(JSON.stringify([preview, config])) };
   }
+  /** @param {{ remote: unknown, branch: unknown }} input */
   async function prepareRemoteUpstream(input) {
     return upstreamCandidate(await session(), input);
   }
+  /** @param {{ remote: unknown, branch: unknown, token?: unknown }} input */
   async function applyRemoteUpstream(input) {
-    if (!HASH.test(input.token ?? '')) throw fail('無效的上游設定確認。');
+    if (!HASH.test(/** @type {string} */ (input.token ?? '')))
+      throw fail('無效的上游設定確認。');
     const ctx = await session();
     await directory(ctx);
     return locked(ctx, async () => {

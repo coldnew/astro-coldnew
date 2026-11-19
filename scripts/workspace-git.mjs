@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { GitCommandOptions, GitContext, MatterWithEngines } from './workspace-git-types' */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
@@ -13,15 +15,27 @@ import { createWorkspaceGitRemotePlans } from './workspace-git-remote-plans.mjs'
 import { withWorkspaceSource } from './workspace-transition.mjs';
 
 const LIMIT = 512 * 1024;
-const within = (root, file) =>
+const within = (/** @type {string} */ root, /** @type {string} */ file) =>
   file === root || file.startsWith(`${root}${path.sep}`);
-const slash = (value) => value.split(path.sep).join('/');
+const slash = (/** @type {string} */ value) => value.split(path.sep).join('/');
+/** @param {string} message */
 function problem(message) {
   const error = new ContentError(message, 409);
   error.code = 'WORKSPACE_GIT_UNAVAILABLE';
   return error;
 }
-/** Bounded argv runner. Read APIs stay read-only; planned mutations are isolated below. */
+/**
+ * Bounded argv runner. Read APIs stay read-only; planned mutations are isolated below.
+ *
+ * @param {{
+ *   workspace: string,
+ *   publications: string,
+ *   commitHooks?: Partial<Pick<Parameters<typeof createWorkspaceGitCommits>[0], 'afterRef' | 'beforeRef'>>,
+ *   remoteHooks?: Partial<Pick<Parameters<typeof createWorkspaceGitRemotePlans>[0], 'beforeFetch' | 'afterFetch' | 'beforePush' | 'afterPush'>>,
+ *   workerGroup?: number,
+ *   gitTimeoutMs?: number,
+ * }} options
+ */
 export function createWorkspaceGit({
   workspace,
   publications,
@@ -30,6 +44,14 @@ export function createWorkspaceGit({
   workerGroup,
   gitTimeoutMs = 10000,
 }) {
+  /**
+   * @param {string} cwd
+   * @param {string[]} args
+   * @param {boolean} [allowMissing]
+   * @param {GitCommandOptions} [options]
+   * @returns {Promise<any>} text, bytes with `options.bytes`, or null when
+   *   `allowMissing` accepts exit code 1 (see `GitCommand`)
+   */
   async function command(cwd, args, allowMissing = false, options = {}) {
     const outputLimit = options.maxOutputBytes ?? LIMIT;
     if (
@@ -66,16 +88,23 @@ export function createWorkspaceGit({
             stdio: ['pipe', 'pipe', 'pipe'],
           }
         );
+        /** @type {Buffer[]} */
         const output = [],
+          /** @type {Buffer[]} */
           errors = [];
         let outputSize = 0,
           errorSize = 0,
+          /** @type {(Error & { killed?: boolean }) | undefined} */
           failure;
-        const stop = (message) => {
+        const stop = (/** @type {string} */ message) => {
           failure = Object.assign(new Error(message), { killed: true });
           try {
             if (workerGroup || child.pid)
-              process.kill(-(workerGroup ?? child.pid), 'SIGKILL');
+              // The condition above saw one of the two set.
+              process.kill(
+                -(/** @type {number} */ (workerGroup ?? child.pid)),
+                'SIGKILL'
+              );
           } catch {}
         };
         const timer = setTimeout(
@@ -124,16 +153,24 @@ export function createWorkspaceGit({
       });
       return stdout;
     } catch (cause) {
-      if (allowMissing && cause.code === 1 && !cause.stderr?.trim())
+      /** @typedef {{ code?: unknown, stderr?: string, killed?: boolean }} GitFailure */
+      if (
+        allowMissing &&
+        /** @type {GitFailure} */ (cause).code === 1 &&
+        !(/** @type {GitFailure} */ (cause).stderr?.trim())
+      )
         return null;
       // Do not expose config, remote URLs or arbitrary command stderr to the UI.
       throw problem(
-        cause.killed || cause.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
+        /** @type {GitFailure} */ (cause).killed ||
+          /** @type {GitFailure} */ (cause).code ===
+            'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
           ? 'Git 讀取超過時間或大小上限，請縮小範圍後重新讀取。'
           : '無法讀取 Git 資料，請確認 Git 可用、工作區屬於可信任的 repository，再重新讀取。'
       );
     }
   }
+  /** @returns {Promise<GitContext>} */
   async function context() {
     let local;
     try {
@@ -167,6 +204,11 @@ export function createWorkspaceGit({
     }
     return { root, roots, publicationIncluded };
   }
+  /**
+   * @param {GitContext} ctx
+   * @param {unknown} value
+   * @returns {value is string}
+   */
   function eligible(ctx, value) {
     if (
       typeof value !== 'string' ||
@@ -188,6 +230,10 @@ export function createWorkspaceGit({
       )
     );
   }
+  /**
+   * @param {GitContext} ctx
+   * @param {unknown} value
+   */
   async function safePath(ctx, value) {
     if (!eligible(ctx, value))
       throw problem('此路徑不在允許的筆記來源範圍內。');
@@ -206,12 +252,14 @@ export function createWorkspaceGit({
         )
           throw problem('Git 檢視只支援一般來源檔案，不讀取連結或特殊檔案。');
       } catch (error) {
-        if (error.code === 'ENOENT') break;
+        if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+          break;
         throw error;
       }
     }
     return file;
   }
+  /** @param {GitContext} ctx */
   async function hasHead(ctx) {
     return (
       (await command(
@@ -270,6 +318,7 @@ export function createWorkspaceGit({
       remote: await remoteStatus(ctx),
     };
   }
+  /** @param {any} value the requested path (a query value); `safePath` refuses anything but an eligible source path */
   async function diff(value) {
     const ctx = await context();
     const file = await safePath(ctx, value);
@@ -322,11 +371,13 @@ export function createWorkspaceGit({
           ? '（二進位附件，不顯示內容）'
           : bytes.toString('utf8');
       } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
+        if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT')
+          throw error;
       }
     }
     return { path: value, staged, working, untracked };
   }
+  /** @param {any} value the requested path (a query value); `safePath` refuses anything but an eligible source path */
   async function history(value) {
     const ctx = await context();
     await safePath(ctx, value);
@@ -374,6 +425,10 @@ export function createWorkspaceGit({
     }
     return { path: value, commits, ...(notice ? { notice } : {}) };
   }
+  /**
+   * @param {unknown} value
+   * @param {unknown} id
+   */
   async function commitDiff(value, id) {
     if (typeof id !== 'string' || !/^[a-f0-9]{40,64}$/.test(id))
       throw problem('無效的提交版本。');
@@ -399,6 +454,10 @@ export function createWorkspaceGit({
       ]),
     };
   }
+  /**
+   * @param {unknown} relativePath
+   * @param {unknown} [id]
+   */
   async function pagePath(relativePath, id) {
     if (typeof relativePath !== 'string' || !relativePath)
       throw problem('請指定目前筆記的來源路徑。');
@@ -423,7 +482,12 @@ export function createWorkspaceGit({
         // Parse YAML explicitly. Never invoke gray-matter's JavaScript engine,
         // evaluate MDX, or call the store's recovery-on-read path from Git.
         const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(raw);
-        if (!header || matter.engines.yaml.parse(header[1])?.id !== id)
+        if (
+          !header ||
+          /** @type {MatterWithEngines} */ (matter).engines.yaml.parse(
+            header[1]
+          )?.id !== id
+        )
           throw problem('筆記身分或路徑已變更，請重新讀取目前筆記。');
       } finally {
         await handle.close();
@@ -432,6 +496,11 @@ export function createWorkspaceGit({
     return value;
   }
   /** Read one proven historical note, never checkout or execute its content. */
+  /**
+   * @param {unknown} relativePath
+   * @param {unknown} pageId
+   * @param {unknown} commitId
+   */
   async function noteVersion(relativePath, pageId, commitId) {
     if (typeof pageId !== 'string' || !pageId)
       throw problem('還原歷史需要目前筆記的穩定 ID。');
@@ -465,10 +534,13 @@ export function createWorkspaceGit({
     if (raw.includes('\0'))
       throw problem('此歷史內容不是可安全還原的 UTF-8 筆記。');
     const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(raw);
+    /** @type {Record<string, any>} */
     let metadata = {};
     if (header) {
       try {
-        metadata = matter.engines.yaml.parse(header[1]);
+        metadata = /** @type {MatterWithEngines} */ (matter).engines.yaml.parse(
+          header[1]
+        );
       } catch {
         throw problem(
           '此版本的 YAML 無法安全讀取，未執行其他 frontmatter 語言。'
@@ -514,15 +586,21 @@ export function createWorkspaceGit({
     pagePath,
     noteVersion,
     ...commits,
-    applyCommit: (...args) =>
+    applyCommit: (
+      /** @type {Parameters<typeof commits.applyCommit>} */ ...args
+    ) =>
       withWorkspaceSource(path.join(workspace, 'pages'), () =>
         commits.applyCommit(...args)
       ),
-    recoverCommit: (...args) =>
+    recoverCommit: (
+      /** @type {Parameters<typeof commits.recoverCommit>} */ ...args
+    ) =>
       withWorkspaceSource(path.join(workspace, 'pages'), () =>
         commits.recoverCommit(...args)
       ),
-    dismissCommit: (...args) =>
+    dismissCommit: (
+      /** @type {Parameters<typeof commits.dismissCommit>} */ ...args
+    ) =>
       withWorkspaceSource(path.join(workspace, 'pages'), () =>
         commits.dismissCommit(...args)
       ),
@@ -539,8 +617,10 @@ export function createWorkspaceGit({
     !Object.keys(commitHooks).length &&
     !Object.keys(remoteHooks).length
   ) {
+    // Every method now runs in the commit worker and returns its JSON.
     for (const action of Object.keys(api))
-      api[action] = (...args) =>
+      // biome-ignore format: keeps the JSDoc cast on `api`
+      /** @type {Record<string, (...args: unknown[]) => Promise<any>>} */ (api)[action] = (/** @type {unknown[]} */ ...args) =>
         runGitCommitWorker({
           workspace,
           publications,

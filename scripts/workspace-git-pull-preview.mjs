@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { GitCommand, GitCommandOptions, GitContext, GitFail, MatterWithEngines } from './workspace-git-types' */
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { lstat, open, readdir } from 'node:fs/promises';
@@ -9,14 +11,37 @@ const LIMIT = 16 * 1024 * 1024;
 const NOTE_LIMIT = 512 * 1024;
 const OID = '[a-f0-9]{40}(?:[a-f0-9]{24})?';
 const FILE = new Set(['100644', '100755']);
-const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const slash = (value) => value.split(path.sep).join('/');
-const fold = (value) => value.normalize('NFC').toLowerCase();
+const hash = (/** @type {string | Buffer} */ bytes) =>
+  createHash('sha256').update(bytes).digest('hex');
+const slash = (/** @type {string} */ value) => value.split(path.sep).join('/');
+const fold = (/** @type {string} */ value) =>
+  value.normalize('NFC').toLowerCase();
 
-/** A bounded raw-tree review. Never checks out, filters, evaluates MDX or fetches. */
+/**
+ * @typedef {{ mode: string, oid: string }} TreeEntry
+ * @typedef {{ action: string | undefined, path: string, original?: string, before: TreeEntry | null, after: TreeEntry | null }} PullChange
+ */
+
+/**
+ * A bounded raw-tree review. Never checks out, filters, evaluates MDX or fetches.
+ *
+ * @param {{ command: GitCommand, fail: GitFail }} services
+ */
 export function createWorkspaceGitPullPreview({ command, fail }) {
-  const run = (ctx, args, options = {}) =>
-    command(ctx.root, args, false, { ...RAW, ...options });
+  /**
+   * @template {GitCommandOptions} O
+   * @param {GitContext} ctx
+   * @param {string[]} args
+   * @param {O} [options]
+   * @returns {Promise<O extends { bytes: true } ? Buffer : string>}
+   */
+  const run = (ctx, args, options = /** @type {O} */ ({})) =>
+    // The overload follows `options.bytes`, which TypeScript cannot see
+    // through the spread of a generic object.
+    /** @type {Promise<any>} */ (
+      command(ctx.root, args, false, { ...RAW, ...options })
+    );
+  /** @param {unknown} value */
   function safe(value) {
     if (
       typeof value !== 'string' ||
@@ -43,21 +68,36 @@ export function createWorkspaceGitPullPreview({ command, fail }) {
       throw fail('候選版本含有無法安全核對的路徑。');
     return value;
   }
+  /** @param {string} file */
   async function info(file) {
     try {
       return await lstat(file);
     } catch (error) {
-      if (['ENOENT', 'ENOTDIR'].includes(error.code)) return null;
+      if (
+        ['ENOENT', 'ENOTDIR'].includes(
+          /** @type {string} */ (
+            /** @type {NodeJS.ErrnoException} */ (error).code
+          )
+        )
+      )
+        return null;
       throw fail('本機路徑無法安全核對，未準備拉取。');
     }
   }
+  /**
+   * @param {GitContext} ctx
+   * @param {string} id
+   */
   async function tree(ctx, id) {
     const raw = await run(ctx, ['ls-tree', '-r', '-z', '--full-tree', id], {
       utf8Fatal: true,
       maxOutputBytes: LIMIT,
     });
+    /** @type {Map<string, TreeEntry>} */
     const result = new Map(),
+      /** @type {Map<string, string>} */
       folded = new Map(),
+      /** @type {Set<string>} */
       directories = new Set();
     for (const row of raw.split('\0').filter(Boolean)) {
       const match = new RegExp(
@@ -83,8 +123,10 @@ export function createWorkspaceGitPullPreview({ command, fail }) {
     }
     return result;
   }
+  /** @param {string} raw */
   function changes(raw) {
     const fields = raw.split('\0'),
+      /** @type {PullChange[]} */
       result = [];
     for (let at = 0; at < fields.length && fields[at]; ) {
       const match = new RegExp(
@@ -94,9 +136,13 @@ export function createWorkspaceGitPullPreview({ command, fail }) {
       const original = safe(fields[at++]);
       const target = match[5] === 'R' ? safe(fields[at++]) : original;
       result.push({
-        action: { A: 'add', M: 'modify', D: 'delete', R: 'rename', T: 'type' }[
-          match[5]
-        ],
+        action: /** @type {Record<string, string>} */ ({
+          A: 'add',
+          M: 'modify',
+          D: 'delete',
+          R: 'rename',
+          T: 'type',
+        })[match[5]],
         path: target,
         ...(target !== original ? { original } : {}),
         before:
@@ -108,6 +154,10 @@ export function createWorkspaceGitPullPreview({ command, fail }) {
     }
     return result;
   }
+  /**
+   * @param {Buffer} bytes
+   * @param {string} value
+   */
   function note(bytes, value) {
     let raw;
     try {
@@ -117,10 +167,13 @@ export function createWorkspaceGitPullPreview({ command, fail }) {
     }
     if (raw.includes('\0')) throw fail(`筆記含二進位資料：${value}`);
     const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(raw);
+    /** @type {Record<string, any>} */
     let data = {};
     if (header) {
       try {
-        data = matter.engines.yaml.parse(header[1]);
+        data = /** @type {MatterWithEngines} */ (matter).engines.yaml.parse(
+          header[1]
+        );
       } catch {
         throw fail(`筆記 YAML 無法核對：${value}`);
       }
@@ -150,6 +203,11 @@ export function createWorkspaceGitPullPreview({ command, fail }) {
       sourceHash: hash(bytes),
     };
   }
+  /**
+   * @param {GitContext} ctx
+   * @param {string[]} ids
+   * @returns {Promise<Map<string, Buffer>>}
+   */
   async function blobs(ctx, ids) {
     const wanted = [...new Set(ids)];
     if (!wanted.length) return new Map();
@@ -200,6 +258,10 @@ export function createWorkspaceGitPullPreview({ command, fail }) {
     if (at !== buffer.length) throw fail('Git 筆記批次回應包含額外資料。');
     return result;
   }
+  /**
+   * @param {GitContext} ctx
+   * @param {string} value
+   */
   async function diskNote(ctx, value) {
     const full = path.join(ctx.root, value);
     if ((await info(full))?.nlink !== 1)
@@ -236,6 +298,10 @@ export function createWorkspaceGitPullPreview({ command, fail }) {
       await handle.close();
     }
   }
+  /**
+   * @param {GitContext} ctx
+   * @param {{ head: string, tracking: string }} snapshot
+   */
   return async function pullPreview(ctx, snapshot) {
     const { head, tracking } = snapshot;
     const grafts = (
@@ -293,14 +359,14 @@ export function createWorkspaceGitPullPreview({ command, fail }) {
     );
     const workspace = slash(path.relative(ctx.root, ctx.roots[0].directory));
     const pages = workspace ? `${workspace}/pages/` : 'pages/';
-    const isNote = (value) =>
+    const isNote = (/** @type {string} */ value) =>
       fold(value).startsWith(fold(pages)) &&
       /\.mdx?$/.test(value) &&
       !value
         .split('/')
         .slice(pages.split('/').length - 1)
         .some((part) => part.startsWith('.'));
-    const reserved = (value) => {
+    const reserved = (/** @type {string} */ value) => {
       const relative = workspace
         ? fold(value).startsWith(`${fold(workspace)}/`)
           ? value.split('/').slice(workspace.split('/').length).join('/')
@@ -329,7 +395,9 @@ export function createWorkspaceGitPullPreview({ command, fail }) {
       ].filter(Boolean);
     });
     for (const change of list) {
-      for (const value of [change.path, change.original].filter(Boolean)) {
+      for (const value of /** @type {string[]} */ (
+        [change.path, change.original].filter(Boolean)
+      )) {
         if (
           reserved(value) ||
           protectedRoots.some(
@@ -350,8 +418,10 @@ export function createWorkspaceGitPullPreview({ command, fail }) {
     const oldFolded = new Map(
       [...before.keys()].map((value) => [fold(value), value])
     );
-    const removed = (value) => before.has(value) && !after.has(value);
+    const removed = (/** @type {string} */ value) =>
+      before.has(value) && !after.has(value);
     let visited = 0;
+    /** @param {string} value */
     async function directoryClear(value) {
       for (const entry of await readdir(path.join(ctx.root, value))) {
         const child = `${value}/${entry}`,
@@ -362,6 +432,10 @@ export function createWorkspaceGitPullPreview({ command, fail }) {
           throw fail(`候選檔案會覆蓋本機內容（包含 ignored）：${child}`);
       }
     }
+    /**
+     * @param {string} value
+     * @param {boolean} destination
+     */
     async function diskPath(value, destination) {
       const parts = value.split('/');
       let current = '';
@@ -402,12 +476,18 @@ export function createWorkspaceGitPullPreview({ command, fail }) {
       if (change.before && isNote(change.original ?? change.path))
         ids.push(change.before.oid);
     const contents = await blobs(ctx, ids),
+      /** @type {Map<string, string>} */
       seen = new Map(),
+      /** @type {Map<string, ReturnType<typeof note>>} */
       metadata = new Map();
     for (const [value, entry] of after)
       if (isNote(value)) {
         if (!FILE.has(entry.mode)) throw fail('筆記來源包含非一般檔案。');
-        const data = note(contents.get(entry.oid), value);
+        // `blobs` returned every requested oid or threw.
+        const data = note(
+          /** @type {Buffer} */ (contents.get(entry.oid)),
+          value
+        );
         metadata.set(value, data);
         if (data.id && seen.has(data.id))
           throw fail(`候選版本包含重複筆記 ID：${seen.get(data.id)}／${value}`);
@@ -430,6 +510,7 @@ export function createWorkspaceGitPullPreview({ command, fail }) {
     )
       .split('\0')
       .filter((value) => value && isNote(safe(value)));
+    /** @type {[string, string][]} */
     const witnesses = [];
     let ignoredSize = 0;
     for (const value of ignored) {
@@ -458,7 +539,7 @@ export function createWorkspaceGitPullPreview({ command, fail }) {
         ...(change.before && isNote(change.original ?? change.path)
           ? {
               beforeNote: note(
-                contents.get(change.before.oid),
+                /** @type {Buffer} */ (contents.get(change.before.oid)),
                 change.original ?? change.path
               ),
             }

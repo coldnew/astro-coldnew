@@ -130,13 +130,16 @@ export function createGitRoutes({
       path: (pathname) => pathname.startsWith('/api/cms/git/remote/'),
       handler: async ({ req, res, url }) => {
         const action = url.pathname.slice('/api/cms/git/remote/'.length);
-        const handlers = new Map([
-          ['setup-preview', git.prepareRemoteSetup],
-          ['setup', git.applyRemoteSetup],
-          ['upstream-preview', git.prepareRemoteUpstream],
-          ['upstream', git.applyRemoteUpstream],
-          ['create-branch', git.applyRemoteCreateBranch],
-        ]);
+        // The handlers take different request bodies; each checks its own.
+        const handlers = new Map(
+          /** @type {[string, (input: any) => Promise<unknown>][]} */ ([
+            ['setup-preview', git.prepareRemoteSetup],
+            ['setup', git.applyRemoteSetup],
+            ['upstream-preview', git.prepareRemoteUpstream],
+            ['upstream', git.applyRemoteUpstream],
+            ['create-branch', git.applyRemoteCreateBranch],
+          ])
+        );
         const handler = handlers.get(action);
         if (handler) {
           const payload = parseJsonBody(await getRequestBody(req));
