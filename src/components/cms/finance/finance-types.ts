@@ -1,0 +1,46 @@
+import type { Category, Entry } from '../finance-app-model';
+import type { useFinance } from './use-finance';
+
+export type Account = {
+  id: string;
+  name: string;
+  currency: string;
+  opening: number;
+  type: string;
+  archived: number;
+  sort: number;
+  balance: number;
+  /** Market value of an investment account's holdings. */
+  invested?: number;
+  uncleared: number;
+};
+type Payee = {
+  payee: string;
+  kind: Entry['kind'];
+  category: string;
+  accountId: string;
+};
+export type Overview = {
+  accounts: Account[];
+  categories: Category[];
+  payees: Payee[];
+  tags: string[];
+  baseCurrency: string;
+  rates: Record<string, { rate: string; date: string; source: string }>;
+  total: {
+    assets: number;
+    liabilities: number;
+    net: number;
+    missing: string[];
+  };
+  rules: { id: string; keyword: string; kind: string; category: string }[];
+};
+
+export type Shared = {
+  workspace: string;
+  overview: Overview;
+  call: ReturnType<typeof useFinance>;
+  onSaved: (status: string) => void;
+  onError: (error: string) => void;
+  version: number;
+};

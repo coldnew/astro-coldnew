@@ -29,6 +29,15 @@ import {
   reportCsv,
 } from '../FinanceCharts';
 import { uniqueId } from './browser-utils';
+import type { Account, Overview, Shared } from './finance/finance-types';
+import { shiftMonth } from './finance/month';
+import {
+  FREQUENCIES,
+  frequencyLabel,
+  type Occurrence,
+  type Schedule,
+} from './finance/schedules';
+import { message, useFinance } from './finance/use-finance';
 import {
   ACCOUNT_TYPES,
   accountTypeLabel,
@@ -53,6 +62,8 @@ import {
   totals,
 } from './finance-app-model';
 
+export { frequencyLabel } from './finance/schedules';
+
 export type FinanceTab =
   | 'overview'
   | 'transactions'
@@ -73,69 +84,6 @@ const TABS: [FinanceTab, string][] = [
   ['categories', '分類'],
 ];
 export const FINANCE_TABS: FinanceTab[] = TABS.map(([key]) => key);
-
-type Account = {
-  id: string;
-  name: string;
-  currency: string;
-  opening: number;
-  type: string;
-  archived: number;
-  sort: number;
-  balance: number;
-  /** Market value of an investment account's holdings. */
-  invested?: number;
-  uncleared: number;
-};
-type Payee = {
-  payee: string;
-  kind: Entry['kind'];
-  category: string;
-  accountId: string;
-};
-type Overview = {
-  accounts: Account[];
-  categories: Category[];
-  payees: Payee[];
-  tags: string[];
-  baseCurrency: string;
-  rates: Record<string, { rate: string; date: string; source: string }>;
-  total: {
-    assets: number;
-    liabilities: number;
-    net: number;
-    missing: string[];
-  };
-  rules: { id: string; keyword: string; kind: string; category: string }[];
-};
-
-/** Finance API calls for one workspace; errors carry the server message. */
-function useFinance(workspace: string) {
-  return useCallback(
-    async <T,>(
-      route: string,
-      payload?: Record<string, unknown>,
-      params: Record<string, string> = {}
-    ): Promise<T> => {
-      const query = new URLSearchParams({ workspace, ...params });
-      const response = await fetch(
-        `/api/workspace/finance${route}${payload ? '' : `?${query}`}`,
-        {
-          method: payload ? 'POST' : 'GET',
-          headers: payload ? { 'Content-Type': 'application/json' } : undefined,
-          body: payload ? JSON.stringify({ ...payload, workspace }) : undefined,
-          cache: 'no-store',
-        }
-      );
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || '理財資料暫時無法使用');
-      return data as T;
-    },
-    [workspace]
-  );
-}
-const message = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
 
 /**
  * The finance app: a full page like the Library or Tasks, for one
@@ -277,15 +225,6 @@ export function FinanceApp({
     </section>
   );
 }
-
-type Shared = {
-  workspace: string;
-  overview: Overview;
-  call: ReturnType<typeof useFinance>;
-  onSaved: (status: string) => void;
-  onError: (error: string) => void;
-  version: number;
-};
 
 /** One line to record income, an expense or a transfer, keyboard first. */
 function QuickEntry({
@@ -2226,12 +2165,6 @@ function CategoriesTab({ overview, call, onSaved, onError }: Shared) {
   );
 }
 
-const shiftMonth = (month: string, by: number) => {
-  const [y, m] = month.split('-').map(Number);
-  const at = new Date(y, m - 1 + by, 1);
-  return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}`;
-};
-
 /** Monthly budgets per category: progress, rollover and month overrides. */
 function BudgetsTab({ overview, call, version, onSaved, onError }: Shared) {
   const today = dayText(new Date()).slice(0, 7);
@@ -2459,55 +2392,6 @@ function BudgetsTab({ overview, call, version, onSaved, onError }: Shared) {
     </div>
   );
 }
-
-type Schedule = {
-  id: string;
-  kind: Entry['kind'];
-  payee: string;
-  category: string;
-  memo: string;
-  tags: string;
-  accountId: string;
-  toAccountId: string | null;
-  amount: number;
-  currency: string;
-  frequency: 'day' | 'week' | 'month' | 'year';
-  interval: number;
-  startDate: string;
-  endDate: string;
-  autoPost: number;
-  active: number;
-  next: string | null;
-  recorded: number;
-};
-type Occurrence = {
-  scheduleId: string;
-  date: string;
-  status: 'overdue' | 'due' | 'upcoming';
-  kind: Entry['kind'];
-  payee: string;
-  category: string;
-  accountId: string;
-  toAccountId: string | null;
-  amount: number;
-  currency: string;
-  autoPost: number;
-};
-const FREQUENCIES: [Schedule['frequency'], string][] = [
-  ['day', '天'],
-  ['week', '週'],
-  ['month', '個月'],
-  ['year', '年'],
-];
-export const frequencyLabel = (frequency: string, interval: number) => {
-  const unit = FREQUENCIES.find(([key]) => key === frequency)?.[1] ?? frequency;
-  if (interval === 1)
-    return (
-      { day: '每天', week: '每週', month: '每月', year: '每年' }[frequency] ??
-      unit
-    );
-  return `每 ${interval} ${unit}`;
-};
 
 /** Bills and other repeating transactions: what is due, and the rules. */
 function BillsTab({ overview, call, version, onSaved, onError }: Shared) {
