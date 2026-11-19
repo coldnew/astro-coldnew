@@ -3,8 +3,8 @@
   "compilerOptions": {
     "noEmit": true,
     "allowJs": true,
-    // Only modules marked `// @ts-check` are checked; the covered and
-    // excluded lists live in `scripts/typecheck-scripts.mjs`.
+    // Only modules marked `// @ts-check` are checked; every runtime module
+    // is, and the list lives in `scripts/typecheck-scripts.mjs`.
     "checkJs": false,
     "strict": true,
     "types": ["node"]

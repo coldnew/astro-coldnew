@@ -4,11 +4,12 @@
  *
  * `tsconfig.scripts.json` starts from the server entry points and follows
  * their imports. A JavaScript module is checked when it starts with
- * `// @ts-check`; this script keeps that set explicit:
+ * `// @ts-check`. Since MNT06 part 1 every runtime module is checked:
  *
- * - every runtime module under `scripts/` is either in COVERED or in
- *   EXCLUDED (a new module must be placed in one of them);
- * - every COVERED module carries `// @ts-check` and no EXCLUDED one does;
+ * - every runtime module under `scripts/` is listed in COVERED (a new
+ *   module that is not listed fails, so it cannot slip in unchecked);
+ * - every listed module exists, is reached from the entry points and
+ *   starts with `// @ts-check`;
  * - the program has no type errors.
  *
  * Run: `node scripts/typecheck-scripts.mjs` (the same check as
@@ -21,7 +22,7 @@ import ts from 'typescript';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Runtime modules checked with `// @ts-check`. */
+/** The runtime modules, all checked with `// @ts-check`. */
 export const COVERED = [
   'scripts/ai-context.mjs',
   'scripts/ai-service.mjs',
@@ -143,17 +144,48 @@ export const COVERED = [
   'scripts/writer-lock.mjs',
 ];
 
-/** Runtime modules not checked yet: none since MNT06 part 1. */
-/** @type {string[]} */
-export const EXCLUDED = [];
-
 const PRAGMA = /^(#![^\n]*\n)?\/\/ @ts-check\n/;
+
+/**
+ * The list problems for the runtime modules of a program: a module that is
+ * not listed, a listed module that is missing, unreachable or unmarked.
+ *
+ * @param {string[]} runtime the program's `.mjs` files under `scripts/`
+ * @param {string[]} listed
+ * @param {(file: string) => string} readText throws when the file is missing
+ * @returns {string[]}
+ */
+export function listProblems(runtime, listed, readText) {
+  /** @type {string[]} */
+  const problems = [];
+  const known = new Set(listed);
+  const reached = new Set(runtime);
+  for (const file of runtime)
+    if (!known.has(file))
+      problems.push(
+        `${file}: runtime module not listed in COVERED (scripts/typecheck-scripts.mjs)`
+      );
+  for (const file of listed) {
+    let text;
+    try {
+      text = readText(file);
+    } catch {
+      problems.push(`${file}: listed but missing`);
+      continue;
+    }
+    if (!reached.has(file))
+      problems.push(`${file}: listed but not imported from the entry points`);
+    if (!PRAGMA.test(text))
+      problems.push(`${file}: does not start with // @ts-check`);
+  }
+  return problems;
+}
 
 /**
  * Builds the program and returns the problems: list mismatches first, then
  * type errors, as printable text.
  *
- * @returns {{ problems: string[], covered: number, excluded: number }}
+ * @returns {{ problems: string[], covered: number }}
  */
 export function typecheckScripts() {
   const configPath = path.join(repo, 'tsconfig.scripts.json');
@@ -171,35 +203,13 @@ export function typecheckScripts() {
     options: config.options,
     projectReferences: config.projectReferences,
   });
-  /** @type {string[]} */
-  const problems = [];
   const runtime = program
     .getSourceFiles()
     .map((file) => path.relative(repo, file.fileName).split(path.sep).join('/'))
     .filter((file) => /^scripts\/.*\.mjs$/.test(file));
-  const covered = new Set(COVERED);
-  const excluded = new Set(EXCLUDED);
-  for (const file of COVERED)
-    if (excluded.has(file))
-      problems.push(`${file}: in both COVERED and EXCLUDED`);
-  for (const file of runtime)
-    if (!covered.has(file) && !excluded.has(file))
-      problems.push(
-        `${file}: runtime module in neither COVERED nor EXCLUDED (scripts/typecheck-scripts.mjs)`
-      );
-  for (const file of [...COVERED, ...EXCLUDED]) {
-    let text;
-    try {
-      text = readFileSync(path.join(repo, file), 'utf8');
-    } catch {
-      problems.push(`${file}: listed but missing`);
-      continue;
-    }
-    if (covered.has(file) && !PRAGMA.test(text))
-      problems.push(`${file}: COVERED but does not start with // @ts-check`);
-    if (excluded.has(file) && /^\/\/ @ts-check$/m.test(text))
-      problems.push(`${file}: EXCLUDED but marked // @ts-check`);
-  }
+  const problems = listProblems(runtime, COVERED, (file) =>
+    readFileSync(path.join(repo, file), 'utf8')
+  );
   const diagnostics = ts.getPreEmitDiagnostics(program);
   if (diagnostics.length)
     problems.push(
@@ -209,16 +219,13 @@ export function typecheckScripts() {
         getNewLine: () => '\n',
       })
     );
-  return { problems, covered: COVERED.length, excluded: EXCLUDED.length };
+  return { problems, covered: COVERED.length };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { problems, covered, excluded } = typecheckScripts();
+  const { problems, covered } = typecheckScripts();
   if (problems.length) {
     console.error(problems.join('\n'));
     process.exitCode = 1;
-  } else
-    console.log(
-      `scripts type check passed: ${covered} modules checked, ${excluded} excluded`
-    );
+  } else console.log(`scripts type check passed: ${covered} modules checked`);
 }
