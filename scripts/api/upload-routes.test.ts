@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { JSON_TYPE, NOT_FOUND, PASSED_ON, startApi } from './route-harness';
@@ -85,6 +85,12 @@ test('POST upload stores an image beside the page and answers its asset', async 
       mimeType: 'image/png',
       data: 'eA==',
     }),
+    'missing page': await f.post('/api/cms/upload', {
+      postPath: 'nope.mdx',
+      fileName: 'a.png',
+      mimeType: 'image/png',
+      data: 'eA==',
+    }),
     '{}': await f.post('/api/cms/upload', {}),
     empty: await f.post('/api/cms/upload'),
     broken: await f.post('/api/cms/upload', '{not json'),
@@ -104,9 +110,15 @@ test('POST upload stores an image beside the page and answers its asset', async 
       },
       "escape": {
         "json": {
-          "error": "Invalid post path",
+          "error": "Invalid document path",
         },
-        "status": 500,
+        "status": 400,
+      },
+      "missing page": {
+        "json": {
+          "error": "找不到附件所屬的筆記，未寫入附件。",
+        },
+        "status": 404,
       },
       "no data": {
         "json": {
@@ -116,9 +128,9 @@ test('POST upload stores an image beside the page and answers its asset', async 
       },
       "not a note": {
         "json": {
-          "error": "Post path must end with .md or .mdx",
+          "error": "Invalid document path",
         },
-        "status": 500,
+        "status": 400,
       },
       "not image": {
         "json": {
@@ -134,6 +146,9 @@ test('POST upload stores an image beside the page and answers its asset', async 
       },
     }
   `);
+  await expect(stat(path.join(f.pages, 'nope'))).rejects.toMatchObject({
+    code: 'ENOENT',
+  });
 });
 
 test('POST upload/file stores the raw body under a safe name', async () => {
@@ -227,22 +242,15 @@ test('POST upload/file stores the raw body under a safe name', async () => {
       },
       "escape": {
         "json": {
-          "error": "Invalid post path",
+          "error": "Invalid document path",
         },
-        "status": 500,
+        "status": 400,
       },
       "missing page": {
         "json": {
-          "file": {
-            "fileName": "a.txt",
-            "kind": "file",
-            "name": "a.txt",
-            "path": "nope/a.txt",
-            "size": 1,
-            "url": "nope/a.txt",
-          },
+          "error": "找不到附件所屬的筆記，未寫入附件。",
         },
-        "status": 200,
+        "status": 404,
       },
       "no extension": {
         "json": {
@@ -258,6 +266,10 @@ test('POST upload/file stores the raw body under a safe name', async () => {
       },
     }
   `);
+  // A note that does not exist gets no attachment folder.
+  await expect(stat(path.join(f.pages, 'nope'))).rejects.toMatchObject({
+    code: 'ENOENT',
+  });
 });
 
 test('POST upload/offline verifies the digest and the page before writing', async () => {
@@ -378,12 +390,15 @@ test('POST upload/offline verifies the digest and the page before writing', asyn
       },
       "unknown page": {
         "json": {
-          "error": "無法唯一核對附件所屬筆記，請保留本機佇列。",
+          "error": "找不到附件所屬的筆記，未寫入附件；請保留本機佇列。",
         },
-        "status": 409,
+        "status": 404,
       },
     }
   `);
+  await expect(
+    stat(path.join(f.pages, '_offline', 'nope'))
+  ).rejects.toMatchObject({ code: 'ENOENT' });
 });
 
 test('upload routes match only POST on their exact paths and refuse cross-origin writes', async () => {

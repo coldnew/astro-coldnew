@@ -766,12 +766,26 @@ export function createWorkspaceApi({
     };
   }
 
-  async function uploadImage(payload) {
-    if (store.workspaceLayout && payload.postPath)
-      payload = {
+  /**
+   * An attachment for a named note goes only beside a note that exists, in
+   * either layout; the note's stored path replaces the requested one.
+   */
+  async function withAttachmentNote(payload) {
+    if (!payload.postPath) return payload;
+    try {
+      return {
         ...payload,
         postPath: (await store.read(payload.postPath)).path,
       };
+    } catch (error) {
+      if (error instanceof ContentError && error.status === 404)
+        throw new ContentError('找不到附件所屬的筆記，未寫入附件。', 404);
+      throw error;
+    }
+  }
+
+  async function uploadImage(payload) {
+    payload = await withAttachmentNote(payload);
     let fileNameInput = String(payload.fileName ?? '');
     const file = {
       name: fileNameInput,
@@ -849,11 +863,7 @@ export function createWorkspaceApi({
     }
     if (!size) throw new ContentError('檔案是空的', 400);
     return withSource(async () => {
-      if (store.workspaceLayout && payload.postPath)
-        payload = {
-          ...payload,
-          postPath: (await store.read(payload.postPath)).path,
-        };
+      payload = await withAttachmentNote(payload);
       const { assetDir, markdownPrefix } = getAssetLocation(payload);
       if (!assetDir.startsWith(`${BLOG_DIR}${path.sep}`))
         throw new ContentError('Upload path escapes blog content directory');

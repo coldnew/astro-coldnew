@@ -55,6 +55,11 @@ export function createUploadRoutes({
           throw new ContentError('附件內容雜湊不符，未寫入。', 409);
         const file = await withSource(async () => {
           const matches = (await store.list()).filter((page) => page.id === id);
+          if (!matches.length)
+            throw new ContentError(
+              '找不到附件所屬的筆記，未寫入附件；請保留本機佇列。',
+              404
+            );
           if (matches.length !== 1)
             throw new ContentError(
               '無法唯一核對附件所屬筆記，請保留本機佇列。',
