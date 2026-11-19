@@ -1,3 +1,4 @@
+// @ts-check
 import { ContentError } from './content-errors.mjs';
 
 const TASK = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\]\s)/;
@@ -6,6 +7,11 @@ const TASK = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\]\s)/;
  * Checks or unchecks the GFM task on `line` (1-based, in the page body).
  * The line must still be that task; anything else is a conflict, so a stale
  * task list never edits the wrong line.
+ *
+ * @param {string} markdown
+ * @param {number} line
+ * @param {boolean} checked
+ * @param {string} [expectedText]
  */
 export function toggleTaskLine(markdown, line, checked, expectedText = '') {
   const lines = markdown.split('\n');

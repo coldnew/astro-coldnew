@@ -1,7 +1,14 @@
+// @ts-check
+/** @import { ContentStore } from './note-types' */
 import { referenceContext } from '../src/lib/ai-reference-context.mjs';
 import { ContentError } from './content-errors.mjs';
 
-/** Resolve only explicit references, with the same snapshots the user previewed. */
+/**
+ * Resolve only explicit references, with the same snapshots the user previewed.
+ *
+ * @param {Pick<ContentStore, 'read'>} store
+ * @param {Record<string, unknown>} payload
+ */
 export async function resolveAiContext(store, payload) {
   const references = payload.sources ?? [];
   if (!Array.isArray(references) || references.length > 5)

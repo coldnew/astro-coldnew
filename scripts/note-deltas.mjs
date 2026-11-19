@@ -1,9 +1,23 @@
+// @ts-check
 import { createNotePatch } from '../src/lib/note-patch.ts';
 
-/** Bounded, disposable transitions. Only the stream viewing this page receives content. */
+/**
+ * @typedef {{ id: string, workspaceId: string, path: string, revision: string, markdown: string, frontmatter: Record<string, unknown>, previewUrl: string }} DeltaPage
+ * @typedef {{ type: string, path: string, revision?: string, [key: string]: unknown }} WorkspaceChange
+ */
+
+/**
+ * Bounded, disposable transitions. Only the stream viewing this page receives content.
+ *
+ * @param {{ limit?: number, maxBytes?: number }} [options]
+ */
 export function createNoteDeltas({ limit = 64, maxBytes = 32768 } = {}) {
   const entries = new Map();
   return {
+    /**
+     * @param {DeltaPage | null | undefined} before
+     * @param {DeltaPage} after
+     */
     remember(before, after) {
       if (!before || before.id !== after.id) return;
       const patch = createNotePatch(
@@ -30,6 +44,10 @@ export function createNoteDeltas({ limit = 64, maxBytes = 32768 } = {}) {
       entries.set(after.path, delta);
       while (entries.size > limit) entries.delete(entries.keys().next().value);
     },
+    /**
+     * @param {WorkspaceChange[]} changes
+     * @param {string | null} pageId
+     */
     forStream(changes, pageId) {
       return changes.map((change) => {
         const delta = entries.get(change.path);

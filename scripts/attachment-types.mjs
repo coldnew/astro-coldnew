@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Attachment file types: what pages may reference, upload and publish, and
  * how each is served. Notes themselves (.md, .mdx) are never attachments.
@@ -42,7 +43,11 @@ export const ATTACHMENT_EXTENSIONS = new Set([
   ...OTHER,
 ]);
 
-/** Which block a file becomes when dropped on a page. */
+/**
+ * Which block a file becomes when dropped on a page.
+ *
+ * @param {string} extension
+ */
 export function attachmentKind(extension) {
   const type = MIME_TYPES[extension.toLowerCase()] ?? '';
   if (type === 'application/pdf') return 'pdf';
@@ -52,7 +57,7 @@ export function attachmentKind(extension) {
 }
 
 /** Shown in the browser (images, media, PDF); everything else downloads. */
-export const INLINE = (extension) =>
+export const INLINE = (/** @type {string} */ extension) =>
   /^(?:image|video|audio)\/|^application\/pdf$|^text\/html/.test(
     MIME_TYPES[extension.toLowerCase()] ?? ''
   );
@@ -64,4 +69,5 @@ export const INLINE = (extension) =>
  */
 export const HTML_SANDBOX_CSP =
   'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox';
-export const sandboxed = (extension) => extension.toLowerCase() === '.html';
+export const sandboxed = (/** @type {string} */ extension) =>
+  extension.toLowerCase() === '.html';

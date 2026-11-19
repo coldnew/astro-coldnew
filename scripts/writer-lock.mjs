@@ -1,8 +1,18 @@
+// @ts-check
+/** @typedef {{ errcode: number }} SqliteError node:sqlite errors carry the SQLite result code */
 import { lstat, mkdir, open } from 'node:fs/promises';
 import path from 'node:path';
 import { ContentError } from './content-errors.mjs';
 
-/** OS-backed coordination only; source data is never stored in this database. */
+/**
+ * OS-backed coordination only; source data is never stored in this database.
+ *
+ * @template T
+ * @param {string} root
+ * @param {() => T | Promise<T>} operation
+ * @param {{ name: string, label: string, codePrefix: string, busyStatus?: number, createRoot?: boolean }} options
+ * @returns {Promise<Awaited<T>>}
+ */
 export async function withWriterLock(
   root,
   operation,
@@ -14,7 +24,7 @@ export async function withWriterLock(
     !/^[A-Z_]+$/.test(codePrefix)
   )
     throw new Error('Invalid writer lock configuration');
-  const unavailable = (cause) => {
+  const unavailable = (/** @type {unknown} */ cause) => {
     const error = new ContentError(
       `未能取得${label}協調鎖，本次未開始操作；請檢查目錄權限與磁碟空間，再重新讀取目前狀態。${cause instanceof Error ? cause.message : String(cause)}`,
       503
@@ -35,7 +45,8 @@ export async function withWriterLock(
     const handle = await open(file, 'wx', 0o600);
     await handle.close();
   } catch (cause) {
-    if (cause.code !== 'EEXIST') throw unavailable(cause);
+    if (/** @type {NodeJS.ErrnoException} */ (cause).code !== 'EEXIST')
+      throw unavailable(cause);
   }
   const info = await lstat(file).catch((cause) => {
     throw unavailable(cause);
@@ -62,14 +73,20 @@ export async function withWriterLock(
   } catch (cause) {
     failed = true;
     failure = cause;
-    if (!acquired && [5, 6].includes(cause?.errcode & 0xff)) {
+    if (
+      !acquired &&
+      [5, 6].includes(/** @type {SqliteError} */ (cause)?.errcode & 0xff)
+    ) {
       failure = new ContentError(
         `另一個程序正在更新${label}，本次未開始操作；請等它完成後重新讀取目前狀態，再明確操作。`,
         busyStatus
       );
       failure.code = `${codePrefix}_BUSY`;
       failure.cause = cause;
-    } else if (!acquired && [11, 26].includes(cause?.errcode & 0xff)) {
+    } else if (
+      !acquired &&
+      [11, 26].includes(/** @type {SqliteError} */ (cause)?.errcode & 0xff)
+    ) {
       failure = new ContentError(
         `${label}協調檔無法讀取，未開始操作；請先停止所有相關程序，再移除衍生的 ${name} 後重試，保留完整來源與恢復紀錄。`,
         409
@@ -95,5 +112,6 @@ export async function withWriterLock(
     }
   }
   if (failed) throw failure;
-  return result;
+  // Not failed: the operation ran and returned.
+  return /** @type {Awaited<T>} */ (result);
 }

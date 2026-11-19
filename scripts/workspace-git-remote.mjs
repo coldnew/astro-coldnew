@@ -1,5 +1,21 @@
-/** Inspect local tracking refs only. Opening the panel never contacts a remote. */
+// @ts-check
+/**
+ * Runs git in `cwd`. With `allowMissing`, exit code 1 without stderr
+ * resolves to null instead of failing.
+ *
+ * @typedef {{
+ *   (cwd: string, args: string[], allowMissing: true, options?: Record<string, unknown>): Promise<string | null>,
+ *   (cwd: string, args: string[], allowMissing?: false, options?: Record<string, unknown>): Promise<string>,
+ * }} GitCommand
+ */
+
+/**
+ * Inspect local tracking refs only. Opening the panel never contacts a remote.
+ *
+ * @param {{ command: GitCommand }} options
+ */
 export function createWorkspaceGitRemoteStatus({ command }) {
+  /** @param {{ root: string }} ctx */
   return async function remoteStatus(ctx) {
     const branch = (
       await command(ctx.root, ['symbolic-ref', '--quiet', 'HEAD'], true)

@@ -1,3 +1,4 @@
+// @ts-check
 import { randomUUID } from 'node:crypto';
 import {
   link,
@@ -17,7 +18,7 @@ import { ContentError } from './content-errors.mjs';
  * @param {string} root
  * @param {string} directory
  * @param {string} name
- * @param {string | Uint8Array} bytes
+ * @param {Uint8Array} bytes
  * @param {{ deduplicate?: boolean, beforePublish?: () => unknown, afterPublish?: (name: string) => unknown }} [options]
  * @returns {Promise<string>}
  */
@@ -71,7 +72,8 @@ export async function writeAttachment(
         published = candidate;
         break;
       } catch (error) {
-        if (error.code !== 'EEXIST') throw error;
+        if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'EEXIST')
+          throw error;
         if (deduplicate) {
           const info = await lstat(target);
           if (

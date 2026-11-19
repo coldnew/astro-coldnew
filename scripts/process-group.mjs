@@ -1,3 +1,4 @@
+// @ts-check
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { ContentError } from './content-errors.mjs';
@@ -15,7 +16,11 @@ export async function currentProcessGroup() {
   return Number(stdout.trim());
 }
 
-/** Positive evidence about all group members, including a surviving child. */
+/**
+ * Positive evidence about all group members, including a surviving child.
+ *
+ * @param {number} group
+ */
 export async function processGroupActive(group) {
   if (!Number.isSafeInteger(group) || group <= 1)
     throw new ContentError('無法辨識工作群組。', 409);

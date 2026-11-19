@@ -1,9 +1,12 @@
+// @ts-check
 /**
  * Which machines may talk to the notes server. This machine (loopback) is
  * always allowed; `NOTES_ALLOW_FROM` adds IPv4 addresses or CIDR ranges,
  * comma separated (for example a private VPN: `10.147.20.0/24`). Everyone
  * else is cut off before any request is read, whatever interface the
  * server listens on.
+ *
+ * @param {string} [value]
  */
 export function parseAllowList(value = '') {
   return value
@@ -21,6 +24,10 @@ export function parseAllowList(value = '') {
     });
 }
 
+/**
+ * @param {unknown} address
+ * @returns {number | null}
+ */
 function ipv4(address) {
   const parts = String(address).split('.');
   if (parts.length !== 4) return null;
@@ -32,6 +39,10 @@ function ipv4(address) {
   return value >>> 0;
 }
 
+/**
+ * @param {string | undefined} remoteAddress
+ * @param {ReturnType<typeof parseAllowList>} allowList
+ */
 export function isAllowedClient(remoteAddress, allowList) {
   if (!remoteAddress) return false;
   const address = remoteAddress.replace(/^::ffff:/i, '');

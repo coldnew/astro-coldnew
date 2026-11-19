@@ -1,4 +1,9 @@
+// @ts-check
 const DIGITS = '0123456789abcdef';
+/**
+ * @param {{ id: string, position?: unknown }} page
+ * @returns {string}
+ */
 export function pagePosition(page) {
   if (
     typeof page.position === 'string' &&
@@ -14,7 +19,13 @@ export function pagePosition(page) {
   return key;
 }
 // Sorting compares keys O(n log n) times; derive each once.
+/** @type {Map<string, string>} */
 const LEGACY_KEYS = new Map();
+/** @typedef {{ id: string, path: string, order?: number, position?: unknown }} OrderedPage */
+/**
+ * @param {OrderedPage} a
+ * @param {OrderedPage} b
+ */
 export function comparePages(a, b) {
   const order = (a.order ?? 0) - (b.order ?? 0);
   if (order) return order;
@@ -22,6 +33,10 @@ export function comparePages(a, b) {
     right = pagePosition(b);
   return left < right ? -1 : left > right ? 1 : a.path.localeCompare(b.path);
 }
+/**
+ * @param {string | undefined} before
+ * @param {string | undefined} after
+ */
 export function positionBetween(before, after) {
   for (const key of [before, after])
     if (key !== undefined && !/^[0-9a-f]*[1-9a-f]$/.test(key))

@@ -1,7 +1,12 @@
+// @ts-check
 import sharp from 'sharp';
 import { githubRepository } from '../src/lib/github-card.ts';
 import { ContentError } from './content-errors.mjs';
 
+/**
+ * @param {Response} response
+ * @param {number} limit
+ */
 async function limited(response, limit) {
   const chunks = [];
   let size = 0;
@@ -12,22 +17,26 @@ async function limited(response, limit) {
   }
   return Buffer.concat(chunks);
 }
-const clip = (value, size) =>
+const clip = (/** @type {unknown} */ value, /** @type {number} */ size) =>
   typeof value === 'string' ? value.trim().slice(0, size) : '';
-const count = (value) =>
+const count = (/** @type {any} */ value) =>
   Number.isSafeInteger(value) && value >= 0 ? String(value) : '';
 
+/**
+ * @param {{ fetchImpl?: typeof fetch, saveAvatar: (bytes: Buffer) => Promise<string>, now?: () => Date }} options
+ */
 export function createGitHubService({
   fetchImpl = fetch,
   saveAvatar,
   now = () => new Date(),
 }) {
+  /** @param {unknown} value */
   async function preview(value) {
     let target;
     try {
-      target = githubRepository(value);
+      target = githubRepository(/** @type {string} */ (value));
     } catch (error) {
-      throw new ContentError(error.message, 400);
+      throw new ContentError(/** @type {Error} */ (error).message, 400);
     }
     const signal = AbortSignal.timeout(10000);
     let response;

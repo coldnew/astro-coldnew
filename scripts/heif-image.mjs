@@ -1,3 +1,4 @@
+// @ts-check
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -7,10 +8,15 @@ import sharp from 'sharp';
 import { ContentError } from './content-store.mjs';
 
 const run = promisify(execFile);
-const jpeg = (buffer) =>
+const jpeg = (/** @type {Buffer} */ buffer) =>
   sharp(buffer).rotate().jpeg({ quality: 90 }).toBuffer();
 
-/** Prefer libvips when HEVC is available; Apple's decoder is available on Mac. */
+/**
+ * Prefer libvips when HEVC is available; Apple's decoder is available on Mac.
+ *
+ * @param {Buffer} buffer
+ * @returns {Promise<Buffer>}
+ */
 export async function heifToJpeg(buffer) {
   try {
     return await jpeg(buffer);

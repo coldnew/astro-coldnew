@@ -1,3 +1,4 @@
+/** @import { ContentStore, StoredPage } from './note-types' */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readdir, readFile } from 'node:fs/promises';
@@ -49,7 +50,23 @@ const reference = (page) => ({
   workspaceId: page.workspaceId,
 });
 
-/** Receipts only: never stores old bodies or replays old mutations. */
+/**
+ * @typedef {{ id: string, path: string, revision: string, workspaceId: string }} OperationTarget
+ */
+
+/**
+ * Receipts only: never stores old bodies or replays old mutations.
+ *
+ * @param {{
+ *   directory: string,
+ *   store: ContentStore,
+ *   writeJson?: typeof atomicJson,
+ *   ownerKey?: string,
+ *   noun?: string,
+ *   codePrefix?: string,
+ *   scope?: (owner: StoredPage, pages: StoredPage[], relatedId?: unknown) => OperationTarget[] | Promise<OperationTarget[]>,
+ * }} options
+ */
 export function createFileOperationReceipts({
   directory,
   store,

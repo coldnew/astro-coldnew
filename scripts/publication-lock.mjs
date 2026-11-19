@@ -1,6 +1,14 @@
+// @ts-check
 import { withWriterLock } from './writer-lock.mjs';
 
-/** Status/export reads one atomic manifest and immutable files without a lock. */
+/**
+ * Status/export reads one atomic manifest and immutable files without a lock.
+ *
+ * @template T
+ * @param {string} root
+ * @param {() => Promise<T>} operation
+ * @returns {Promise<T>}
+ */
 export function withPublicationLock(root, operation) {
   return withWriterLock(root, operation, {
     name: '.publication-writer.sqlite',

@@ -1,3 +1,4 @@
+// @ts-check
 import remarkGfm from 'remark-gfm';
 import remarkMdx from 'remark-mdx';
 import remarkParse from 'remark-parse';
@@ -28,6 +29,10 @@ const LATIN = /^[\p{Script=Latin}\p{N}_ -]+$/u;
  * nodes (not links, code, JSX or expressions), where the source slice is
  * exactly the text (no escapes inside), and, for Latin titles, as whole
  * words. Returns source offsets.
+ *
+ * @param {string} markdown
+ * @param {string} title
+ * @param {string} [format] `md` or `mdx`
  */
 export function findTitleMentions(markdown, title, format = 'mdx') {
   const needle = title.trim();
@@ -38,9 +43,11 @@ export function findTitleMentions(markdown, title, format = 'mdx') {
   } catch {
     return [];
   }
+  /** @type {{ offset: number, text: string }[]} */
   const found = [];
   const lower = needle.toLowerCase();
   const latin = LATIN.test(needle);
+  /** @param {any} node an mdast node */
   const walk = (node) => {
     if (SKIP.has(node.type)) return;
     if (node.type === 'text' && node.position) {
@@ -66,7 +73,15 @@ export function findTitleMentions(markdown, title, format = 'mdx') {
   return found;
 }
 
-/** Turns the mention at `offset` into `[text](page:id)`, if it is still there. */
+/**
+ * Turns the mention at `offset` into `[text](page:id)`, if it is still there.
+ *
+ * @param {string} markdown
+ * @param {number} offset
+ * @param {string} text
+ * @param {string} pageId
+ * @param {string} [format]
+ */
 export function linkMention(markdown, offset, text, pageId, format = 'mdx') {
   const still = findTitleMentions(markdown, text, format).some(
     (mention) => mention.offset === offset && mention.text === text

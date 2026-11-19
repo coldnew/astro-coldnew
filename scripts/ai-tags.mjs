@@ -1,7 +1,16 @@
+// @ts-check
 import { ContentError } from './content-store.mjs';
 
-const key = (tag) => tag.normalize('NFKC').toLocaleLowerCase();
-/** `label` names the field, e.g. 目前標籤欄位 tags. */
+const key = (/** @type {string} */ tag) =>
+  tag.normalize('NFKC').toLocaleLowerCase();
+/**
+ * `label` names the field, e.g. 目前標籤欄位 tags.
+ *
+ * @param {unknown} value
+ * @param {number} max
+ * @param {string} label
+ * @returns {string[]}
+ */
 function tagList(value, max, label) {
   if (!Array.isArray(value))
     throw new ContentError(`缺少${label}，或其格式不是字串清單`, 400);
@@ -15,7 +24,13 @@ function tagList(value, max, label) {
   return [...new Set(value.map((tag) => tag.trim()).filter(Boolean))];
 }
 
-/** A proposal from the current editor snapshot. This service never writes notes. */
+/**
+ * A proposal from the current editor snapshot. This service never writes notes.
+ *
+ * @param {(request: { instruction: string, context: string }, signal?: AbortSignal) => Promise<{ text?: unknown }>} generate
+ * @param {Record<string, unknown>} payload
+ * @param {AbortSignal} [signal]
+ */
 export async function suggestPageTags(generate, payload, signal) {
   if (typeof payload.title !== 'string')
     throw new ContentError('缺少筆記標題欄位 title，無法建議標籤', 400);

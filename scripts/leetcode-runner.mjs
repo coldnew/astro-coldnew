@@ -1,3 +1,4 @@
+// @ts-check
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -8,6 +9,9 @@ import { ContentError } from './content-errors.mjs';
 /**
  * Parses LeetCode input string (e.g. `nums = [2,7,11,15], target = 9`)
  * into an array of positional JavaScript values to pass to a function.
+ *
+ * @param {unknown} inputStr
+ * @returns {unknown[]}
  */
 export function parseLeetCodeInputToArgs(inputStr) {
   if (typeof inputStr !== 'string') return [];
@@ -53,6 +57,8 @@ export function parseLeetCodeInputToArgs(inputStr) {
 
 /**
  * Extracts candidate function names from source code.
+ *
+ * @param {string} code
  */
 function extractFunctionCandidates(code) {
   const names = [];
@@ -75,6 +81,9 @@ function extractFunctionCandidates(code) {
 
 /**
  * Executes user solution code against test cases with safety constraints.
+ *
+ * @param {{ lang?: string, code?: string, cases?: any[], timeoutMs?: number }} request
+ *   `cases` come from the request body and are checked here
  */
 export async function runCodeAgainstCases({
   lang = 'javascript',
@@ -327,21 +336,23 @@ process.stdout.write(JSON.stringify({ results, totalTimeMs: totalTime }));
           }
 
           // Annotate results with passed status based on compareOutputs
-          const results = (payload.results || []).map((r) => {
-            const matchingCase = processedCases.find((c) => c.id === r.id);
-            const expected = matchingCase ? matchingCase.expected : '';
-            const passed =
-              !r.error &&
-              Boolean(r.actual?.trim()) &&
-              compareOutputs(expected, r.actual);
-            return {
-              id: r.id,
-              actual: r.actual,
-              passed,
-              timeMs: r.timeMs ?? 0,
-              error: r.error || null,
-            };
-          });
+          const results = (payload.results || []).map(
+            (/** @type {any} */ r) => {
+              const matchingCase = processedCases.find((c) => c.id === r.id);
+              const expected = matchingCase ? matchingCase.expected : '';
+              const passed =
+                !r.error &&
+                Boolean(r.actual?.trim()) &&
+                compareOutputs(expected, r.actual);
+              return {
+                id: r.id,
+                actual: r.actual,
+                passed,
+                timeMs: r.timeMs ?? 0,
+                error: r.error || null,
+              };
+            }
+          );
 
           resolve({
             results,

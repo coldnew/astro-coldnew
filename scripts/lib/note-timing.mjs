@@ -1,5 +1,9 @@
+// @ts-check
 import { AsyncLocalStorage } from 'node:async_hooks';
 
+/** @typedef {Record<string, number>} NoteDurations */
+
+/** @type {AsyncLocalStorage<NoteDurations>} */
 const storage = new AsyncLocalStorage();
 const phases = new Set([
   'queue',
@@ -10,11 +14,21 @@ const phases = new Set([
   'serialization',
 ]);
 
+/**
+ * @param {string} phase
+ * @param {number} duration
+ */
 export function addNoteTiming(phase, duration) {
   const timing = storage.getStore();
   if (timing && phases.has(phase) && Number.isFinite(duration) && duration >= 0)
     timing[phase] = (timing[phase] ?? 0) + duration;
 }
+/**
+ * @template T
+ * @param {string} phase
+ * @param {() => T | Promise<T>} operation
+ * @returns {Promise<T>}
+ */
 export async function timeNotePhase(phase, operation) {
   if (!storage.getStore()) return operation();
   const started = performance.now();
@@ -24,6 +38,12 @@ export async function timeNotePhase(phase, operation) {
     addNoteTiming(phase, performance.now() - started);
   }
 }
+/**
+ * @template T
+ * @param {string} phase
+ * @param {() => T} operation
+ * @returns {T}
+ */
 export function timeNotePhaseSync(phase, operation) {
   if (!storage.getStore()) return operation();
   const started = performance.now();
@@ -33,7 +53,12 @@ export function timeNotePhaseSync(phase, operation) {
     addNoteTiming(phase, performance.now() - started);
   }
 }
+/**
+ * @template T
+ * @param {() => T | Promise<T>} operation
+ */
 export async function timeNoteSave(operation) {
+  /** @type {NoteDurations} */
   const durations = {};
   const started = performance.now();
   const value = await storage.run(durations, operation);
@@ -42,6 +67,7 @@ export async function timeNoteSave(operation) {
     durations: { total: performance.now() - started, ...durations },
   };
 }
+/** @param {NoteDurations} durations */
 export function noteTimingHeader(durations) {
   return ['total', ...phases]
     .filter((phase) => Number.isFinite(durations[phase]))

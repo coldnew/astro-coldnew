@@ -1,3 +1,4 @@
+// @ts-check
 import { randomUUID } from 'node:crypto';
 import {
   mkdir,
@@ -17,6 +18,9 @@ import { ContentError } from './content-errors.mjs';
  */
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/**
+ * @param {{ dir: string, ttlMs?: number, max?: number, now?: () => number }} options
+ */
 export function createDiagramStore({
   dir,
   ttlMs = 7 * 24 * 60 * 60 * 1000,
@@ -24,6 +28,7 @@ export function createDiagramStore({
   now = () => Date.now(),
 }) {
   async function sweep() {
+    /** @type {string[]} */
     let names = [];
     try {
       names = await readdir(dir);
@@ -42,6 +47,9 @@ export function createDiagramStore({
       if (index >= max || now() - item.at > ttlMs)
         await rm(path.join(dir, item.name), { recursive: true, force: true });
   }
+  /**
+   * @param {{ html: string | Uint8Array, candidate: unknown, meta: Record<string, unknown> }} diagram
+   */
   async function put({ html, candidate, meta }) {
     const id = randomUUID();
     const folder = path.join(dir, id);
@@ -58,6 +66,7 @@ export function createDiagramStore({
     await sweep();
     return id;
   }
+  /** @param {unknown} id */
   async function get(id) {
     if (typeof id !== 'string' || !ID.test(id))
       throw new ContentError('圖表預覽識別碼無效', 400);

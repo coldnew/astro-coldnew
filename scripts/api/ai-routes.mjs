@@ -124,7 +124,7 @@ export function createAiRoutes({
             res,
             200,
             await suggestPageTags(
-              /** @param {Record<string, unknown>} tagPayload @param {AbortSignal} signal */
+              /** @param {Record<string, unknown>} tagPayload @param {AbortSignal} [signal] */
               (tagPayload, signal) =>
                 ai.generate({ ...tagPayload, tier: 'fast' }, signal),
               parseJsonObject(await getRequestBody(req)),
@@ -151,7 +151,7 @@ export function createAiRoutes({
             200,
             await generatePageSummary(
               store,
-              /** @param {Record<string, unknown>} summaryPayload @param {AbortSignal} signal */
+              /** @param {Record<string, unknown>} summaryPayload @param {AbortSignal} [signal] */
               (summaryPayload, signal) =>
                 ai.generate({ ...summaryPayload, tier: 'fast' }, signal),
               parseJsonObject(await getRequestBody(req)),

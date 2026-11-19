@@ -1,9 +1,16 @@
+// @ts-check
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { ContentError } from './content-errors.mjs';
 
-/** Complete, synced JSON replaces the old file in a single rename. */
+/**
+ * Complete, synced JSON replaces the old file in a single rename.
+ *
+ * @param {string} file
+ * @param {unknown} value
+ * @param {{ beforeCommit?: () => unknown, afterCommit?: () => unknown }} [hooks]
+ */
 export async function atomicJson(
   file,
   value,

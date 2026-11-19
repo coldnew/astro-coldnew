@@ -1,3 +1,4 @@
+// @ts-check
 import { toString as nodeText } from 'mdast-util-to-string';
 import remarkGfm from 'remark-gfm';
 import remarkMdx from 'remark-mdx';
@@ -7,7 +8,11 @@ import { unified } from 'unified';
 const md = unified().use(remarkParse).use(remarkGfm);
 const mdx = unified().use(remarkParse).use(remarkGfm).use(remarkMdx);
 
-/** Link text as Markdown source: brackets and backslashes are escaped. */
+/**
+ * Link text as Markdown source: brackets and backslashes are escaped.
+ *
+ * @param {string} text
+ */
 export function escapeLinkText(text) {
   return text
     .replace(/[\\[\]]/g, (char) => `\\${char}`)
@@ -19,6 +24,13 @@ export function escapeLinkText(text) {
  * Only plain links whose text is exactly the old title change, so custom link
  * text and formatted text are kept. Returns null when nothing changes or the
  * source cannot be parsed.
+ *
+ * @param {string} markdown
+ * @param {string} format `md` or `mdx`
+ * @param {string} pageId
+ * @param {string} oldTitle
+ * @param {string} newTitle
+ * @returns {string | null}
  */
 export function retitleLinks(markdown, format, pageId, oldTitle, newTitle) {
   if (
@@ -33,7 +45,9 @@ export function retitleLinks(markdown, format, pageId, oldTitle, newTitle) {
   } catch {
     return null;
   }
+  /** @type {{ start: number, end: number }[]} */
   const spans = [];
+  /** @param {any} node an mdast node */
   const walk = (node) => {
     if (
       node.type === 'link' &&
