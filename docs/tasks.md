@@ -2638,3 +2638,16 @@ Tag 評估：規劃文件，不建立 tag；完成後預期 minor。
 - 未涵蓋：遠端 clone 未在測試中連網（以本機 file:// 測試限制與重用）；AI 面板的圖表卡僅以 API 測試驗證，未加入瀏覽器腳本；verify-notes-archify 需要本機已安裝 archify，因此未加入 release 的 `verify:notes` 鏈。
 
 Tag 評估（AI13）：minor；不建立 tag／push／部署。`CHANGELOG.md` 的 `Unreleased` 已更新。
+
+MNT05／MNT06 觀察項目修復（2026-11-20，分支 `bugfix-2`，基底 master `3df099c7`，尚未合併）：修正 MNT05 後續修復與 MNT06 第一部分記錄的觀察項目，每項先寫會失敗的測試、確認失敗後再修，一項一個 commit。
+
+- 無效 JSON 與非物件 body（`f867c7a1`）：`scripts/api/json-body.mjs` 新增 `parseJsonBody`，在解析 body 的地方把 `SyntaxError` 轉成 400「請求內容不是有效的 JSON。」；其他原因的 `SyntaxError`（例如 archify 候選檔不是 JSON）仍為 500。`parseJsonObject` 擴大到所有讀取 body 欄位的 POST 路由（card、database、daily、finance、git、index、leetcode、link、move、page／save／post、publication、presence、trash／restore／purge、upload、workspace／blueprints／transfer、Notion ZIP 的 JSON 形式），`null`、陣列與純量一律 400「請求內容必須是 JSON 物件。」。未知的 `chat/*`、`database/*` 動作仍先讀 body：無效 JSON 由 500 改 400，有效 JSON 照舊落到 404；`git/remote/*` 設定動作保留原本的「無效的 Git 設定要求。」。新增 `scripts/api/json-body-routes.test.ts`（60 個路由 × 無效 JSON／null／[]／3／字串），既有行為鎖定快照只更新 500→400 的項目（`card-cache` 的 `null` 原為 200）。
+- 上傳驗證（`b693761a`）：`uploadImage` 的不支援類型、缺少內容改 400、超過 12 MB 改 413，訊息改中文；上傳路徑檢查與 `normalizePostPath`／`resolvePostPath` 的錯誤也改為 400 中文（只有上傳路徑會用到）。編輯器、圖片區塊、輪播與封面選擇器改用 `errorText` 顯示伺服器訊息（去掉「400: 」前綴）。
+- AI 摘要（`024edcb4`）：`ai-summary.mjs` 改檢查 `frontmatter.deletedAt`，產生前後皆檢查；HTTP 測試以假模型重現「移到垃圾桶後以目前 path／revision 呼叫仍回摘要」，修正後 409 且未呼叫模型。全倉搜尋 `.deletedAt`：其餘皆用在 `list()` 摘要，`trash-recovery` 的 `track` 已自行把 `frontmatter.deletedAt` 複製到頁面，沒有同樣錯誤。
+- 理財日期（`5bc8e89e`）：規則為「月份與日期是曆法值，運算與時區無關；今天是使用者當地日期」。新增 `src/lib/calendar-dates.mjs`（`shiftMonth` 以整數月份運算、`monthEnd`、`addDays` 以 UTC 計日），UI 的 `month.ts`、帳單連結的 ±20 天範圍、`periodRange` 與 store 的 budgets 共用；store 的 `today()` 改用 `localDay()`（行為不變），預算預設月份跟隨 `today()`。原 UI 以本地 `Date` 建構，實際只在 0–99 年（被當成 19xx 年）與跳日時區（如 Samoa 2011-12-30）出錯；store 原本已符合規則。測試在 Asia/Taipei、America/Los_Angeles、Pacific/Apia、Pacific/Kiritimati、UTC 下以假時鐘檢查午夜前後與月底。
+- `useFinance`（`8cd4ab79`）：抽出 `financeRequest`，先看狀態再解析；錯誤顯示伺服器訊息，否則「理財資料暫時無法使用（HTTP n）」；成功但非 JSON 為「理財資料格式無效，請重新整理。」。
+- `htmlProvider`（`96f12b38`）：未提供時 `/app`、`/cms` 回 `PASS` 交給下一個 handler，不再 500。
+- 驗證（Node 24）：`node scripts/typecheck-scripts.mjs`（72 checked／46 excluded）、`test:run` 243 files／1,489 tests、`lint`（0 errors，既有 21 warnings）、`format:check`、`astro check`（0 errors）、`notes:build` 通過。瀏覽器驗收逐支執行、各一次通過：`verify-notes-images`、`-offline-attachments`、`-finance`、`-finance-app`、`-finance-bills`、`-finance-reports`、`-finance-budget`、`-finance-currency`、`-finance-invest`、`-finance-reconcile`、`-finance-import`、`-finance-notes`、`-finance-rules`、`-ai-agent`。上傳錯誤訊息的畫面顯示沒有瀏覽器腳本涵蓋，以程式檢查與既有 `fetchJson`／`errorText` 測試為據。
+- 交接：未重啟 4321 notes server（依指示不動主工作區與執行中的服務）；合併後需以 Node 24 重建並依 AGENTS.md 重啟。
+
+Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版本，不單獨建立 tag；已記入 CHANGELOG Unreleased › 修復。
