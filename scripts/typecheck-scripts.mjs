@@ -55,6 +55,8 @@ export const COVERED = [
   'scripts/blog-deploy.mjs',
   'scripts/bookmark-service.mjs',
   'scripts/card-cache.mjs',
+  'scripts/chat-agent.mjs',
+  'scripts/chat-note-tools.mjs',
   'scripts/chat-store.mjs',
   'scripts/cms-dev-server.mjs',
   'scripts/content-errors.mjs',
@@ -123,8 +125,6 @@ export const COVERED = [
  */
 export const EXCLUDED = [
   'scripts/ai-summary.mjs',
-  'scripts/chat-agent.mjs',
-  'scripts/chat-note-tools.mjs',
   'scripts/databases.mjs',
   'scripts/finance-api.mjs',
   'scripts/finance-currencies.mjs',

@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { ContentStore, NotePayload, PageSummary, StoredPage } from './note-types' */
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
@@ -17,6 +19,41 @@ import { ContentError } from './content-errors.mjs';
  * editors) and is recorded so the user can undo it from the chat.
  */
 
+/**
+ * @typedef {Record<string, any>} ToolArgs Tool arguments parsed from the model's JSON; checked where used.
+ * @typedef {{ ref: string, alt: string, external?: boolean }} ImageRef
+ * @typedef {{
+ *   id: string,
+ *   kind: string,
+ *   pageId: string,
+ *   title: string,
+ *   path: string,
+ *   before: string | null,
+ *   revision: string,
+ *   fields?: string[],
+ *   added: number,
+ *   removed: number,
+ *   diff?: string,
+ *   status: string,
+ * }} ChangeRecord One note an answer changed directly, kept so it can be undone.
+ * @typedef {{ state?: string, message?: string }} CommitOutcome
+ */
+
+/**
+ * State of one chat answer, shared by the chat agent and the note tools.
+ *
+ * @typedef {object} ToolContext
+ * @property {string} turnId
+ * @property {string} [scope]
+ * @property {boolean} [allowEdits]
+ * @property {boolean} [readOnly]
+ * @property {PageSummary[]} pages The notes in scope.
+ * @property {Set<string>} sources Ids of the notes the answer read or changed.
+ * @property {Record<string, any>[]} proposals Pending changes, stored in the chat as JSON.
+ * @property {ChangeRecord[]} changes
+ * @property {Map<string, string>} [drafts] Proposed bodies by page id.
+ */
+
 export const NOTE_CHUNK = 48000;
 const FILE_LIMIT = 100_000;
 const NOTE_SIZE_LIMIT = 400_000;
@@ -24,6 +61,7 @@ const LIST_LIMIT = 300;
 export const MAX_WRITES = 10;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_TOTAL_IMAGE_BYTES = 8 * 1024 * 1024;
+/** @type {Record<string, string>} */
 const IMAGE_MIME = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -34,10 +72,20 @@ const IMAGE_MIME = {
 
 const execFileAsync = promisify(execFile);
 
-/** Extracts local/colocated and HTTPS image paths referenced in MDX/Markdown content. */
+/**
+ * Extracts local/colocated and HTTPS image paths referenced in MDX/Markdown content.
+ *
+ * @param {unknown} markdown
+ * @returns {ImageRef[]}
+ */
 export function extractImageRefs(markdown) {
+  /** @type {ImageRef[]} */
   const refs = [];
   const seen = new Set();
+  /**
+   * @param {unknown} raw
+   * @param {unknown} [alt]
+   */
   const add = (raw, alt = '') => {
     const cleaned = String(raw ?? '')
       .trim()
@@ -134,10 +182,15 @@ const HTML_TAGS = new Set([
 /** Fields the AI may change with update_properties. */
 const PROPERTY_FIELDS = new Set(['title', 'description', 'tags']);
 
+/** @param {any} tree an mdast root */
 function collect(tree) {
+  /** @type {string[]} */
   const code = [];
+  /** @type {string[]} */
   const names = [];
+  /** @type {string[]} */
   const problems = [];
+  /** @param {any} node an mdast node */
   const visit = (node) => {
     if (node.type === 'mdxjsEsm') code.push(`esm:${node.value}`);
     if (node.type === 'mdxFlowExpression' || node.type === 'mdxTextExpression')
@@ -167,6 +220,11 @@ function collect(tree) {
   return { code, names, problems };
 }
 
+/**
+ * @param {string} text
+ * @param {'md' | 'mdx'} format
+ * @returns {{ tree?: any, error?: any }} `error` is whatever the parser threw (usually a VFileMessage).
+ */
 const parse = (text, format) => {
   try {
     return { tree: parseKnowledge(text, format) };
@@ -179,6 +237,10 @@ const parse = (text, format) => {
  * Checks MDX written by the AI. It may keep the note's existing imports,
  * expressions and components, but never add code: no new import/export, no
  * new `{…}` expression, no event handlers, and only known components.
+ *
+ * @param {string | null | undefined} before
+ * @param {string} after
+ * @param {'md' | 'mdx'} [format]
  */
 export function checkAiMdx(before, after, format = 'mdx') {
   if (after.length > NOTE_SIZE_LIMIT)
@@ -225,7 +287,12 @@ export function checkAiMdx(before, after, format = 'mdx') {
   if (newProblems.length) throw new ContentError(newProblems[0], 400);
 }
 
-/** Lines added and removed, for the change card. */
+/**
+ * Lines added and removed, for the change card.
+ *
+ * @param {string} before
+ * @param {string} after
+ */
 export function changeSize(before, after) {
   let added = 0;
   let removed = 0;
@@ -236,7 +303,12 @@ export function changeSize(before, after) {
   return { added, removed };
 }
 
-/** Compact line-diff preview for the chat change card. */
+/**
+ * Compact line-diff preview for the chat change card.
+ *
+ * @param {string} before
+ * @param {string} after
+ */
 export function changeDiff(before, after, maxLines = 40, maxChars = 3000) {
   const lines = [];
   let chars = 0;
@@ -254,7 +326,12 @@ export function changeDiff(before, after, maxLines = 40, maxChars = 3000) {
   return lines.join('\n');
 }
 
-/** Resolves a workspace-relative path inside `root`, refusing any escape. */
+/**
+ * Resolves a workspace-relative path inside `root`, refusing any escape.
+ *
+ * @param {string} root
+ * @param {unknown} relative
+ */
 export async function resolveInside(root, relative) {
   if (typeof relative !== 'string' || !relative || relative.length > 1024)
     throw new ContentError('需要檔案路徑', 400);
@@ -271,7 +348,8 @@ export async function resolveInside(root, relative) {
   try {
     real = await realpath(path.join(base, ...parts));
   } catch (error) {
-    if (error.code === 'ENOENT') throw new ContentError('找不到這個檔案', 404);
+    if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+      throw new ContentError('找不到這個檔案', 404);
     throw error;
   }
   if (real !== base && !real.startsWith(base + path.sep))
@@ -279,6 +357,12 @@ export async function resolveInside(root, relative) {
   return real;
 }
 
+/**
+ * @param {string} name
+ * @param {string} description
+ * @param {Record<string, unknown>} [properties]
+ * @param {string[]} [required]
+ */
 const definition = (name, description, properties = {}, required = []) => ({
   type: 'function',
   function: {
@@ -375,11 +459,14 @@ export const EDIT_TOOLS = [
 /**
  * @param {object} options
  * @param {string} options.root   The notes folder (workspace/pages).
- * @param {object} options.store  Content store (list/read).
- * @param {(payload: object) => Promise<object>} options.save  Normal save.
- * @param {(page: object) => Promise<string|null>} options.checkpoint
+ * @param {ContentStore} options.store  Content store (list/read).
+ * @param {(payload: NotePayload) => Promise<StoredPage>} options.save  Normal save.
+ * @param {(page: StoredPage) => Promise<string|null>} options.checkpoint
  *   Forced checkpoint of the current text; returns its version id.
- * @param {{ writing?: Function, done?: Function }} [options.activity]
+ * @param {{
+ *   writing?: (turnId: string, pageId: string) => void,
+ *   done?: (turnId: string, changes: ChangeRecord[]) => Promise<CommitOutcome | undefined | void>,
+ * }} [options.activity]
  *   Told which page an answer is changing, and when the answer ends.
  */
 export function createNoteTools({
@@ -389,11 +476,21 @@ export function createNoteTools({
   checkpoint,
   activity = {},
 }) {
+  /** @param {StoredPage} page */
   const format = (page) => (page.path.endsWith('.md') ? 'md' : 'mdx');
+  /**
+   * @param {ToolContext} context
+   * @param {unknown} id
+   */
   const find = (context, id) =>
     context.pages.find((page) => page.id === String(id ?? ''));
+  /** @param {StoredPage} page */
   const attachmentFolder = (page) => page.path.replace(/\.mdx?$/, '');
 
+  /**
+   * @param {ToolContext} context
+   * @param {ToolArgs} args
+   */
   async function listFiles(context, args) {
     if (!args.id)
       return {
@@ -413,7 +510,12 @@ export function createNoteTools({
     } catch {
       return { files: [] };
     }
+    /** @type {{ path: string, size: number, readable: boolean }[]} */
     const files = [];
+    /**
+     * @param {string} dir
+     * @param {string} prefix
+     */
     const walk = async (dir, prefix) => {
       for (const entry of await readdir(dir, { withFileTypes: true })) {
         if (entry.name.startsWith('.') || files.length >= LIST_LIMIT) continue;
@@ -434,6 +536,10 @@ export function createNoteTools({
     return { files };
   }
 
+  /**
+   * @param {ToolContext} context
+   * @param {ToolArgs} args
+   */
   async function readAttachment(context, args) {
     const value = String(args.path ?? '');
     const owner = context.pages.find((page) =>
@@ -452,6 +558,10 @@ export function createNoteTools({
     };
   }
 
+  /**
+   * @param {ToolContext} context
+   * @param {ToolArgs} args
+   */
   async function readNoteImages(context, args) {
     const listed = find(context, args.id);
     if (!listed) return { error: '找不到這篇筆記，或不在範圍內' };
@@ -560,7 +670,12 @@ export function createNoteTools({
     };
   }
 
-  /** Latest copy from disk, so edits never apply to a stale list. */
+  /**
+   * Latest copy from disk, so edits never apply to a stale list.
+   *
+   * @param {ToolContext} context
+   * @param {ToolArgs} args
+   */
   async function current(context, args) {
     const listed = find(context, args.id);
     if (!listed) return { error: '找不到這篇筆記，或不在範圍內' };
@@ -578,6 +693,12 @@ export function createNoteTools({
     return { page };
   }
 
+  /**
+   * @param {ToolContext} context
+   * @param {StoredPage | null} page
+   * @param {NotePayload} payload
+   * @param {{ kind: string, fields?: string[] }} change
+   */
   async function write(context, page, payload, change) {
     if (context.changes.length >= MAX_WRITES)
       return { error: `一次回答最多修改 ${MAX_WRITES} 次` };
@@ -590,7 +711,10 @@ export function createNoteTools({
       id: randomUUID(),
       kind: change.kind,
       pageId: saved.id,
-      title: saved.title || String(saved.frontmatter?.title ?? ''),
+      // A saved StoredPage has no `title` field; the frontmatter fallback supplies it.
+      title:
+        /** @type {{ title?: string }} */ (saved).title ||
+        String(saved.frontmatter?.title ?? ''),
       path: saved.path,
       before,
       revision: saved.revision,
@@ -602,8 +726,11 @@ export function createNoteTools({
     context.changes.push(record);
     context.sources.add(saved.id);
     const listed = context.pages.findIndex((item) => item.id === saved.id);
-    if (listed >= 0) context.pages[listed] = saved;
-    else context.pages.push(saved);
+    // BUG (reported, not fixed): `saved` is a StoredPage without the list
+    // fields (`title`, `modifiedAt`, …) that search_notes and
+    // list_recent_notes read later in the same answer.
+    if (listed >= 0) context.pages[listed] = /** @type {PageSummary} */ (saved);
+    else context.pages.push(/** @type {PageSummary} */ (saved));
     return {
       ok: true,
       id: saved.id,
@@ -612,7 +739,12 @@ export function createNoteTools({
     };
   }
 
-  /** The note body after edit_note's replacements, or an error for the model. */
+  /**
+   * The note body after edit_note's replacements, or an error for the model.
+   *
+   * @param {string} base
+   * @param {ToolArgs} args
+   */
   function editedMarkdown(base, args) {
     if (!Array.isArray(args.edits) || !args.edits.length)
       return { error: '需要 edits' };
@@ -638,8 +770,13 @@ export function createNoteTools({
     return { markdown };
   }
 
-  /** update_properties arguments as a frontmatter patch, or an error. */
+  /**
+   * update_properties arguments as a frontmatter patch, or an error.
+   *
+   * @param {ToolArgs} args
+   */
   function propertyPatch(args) {
+    /** @type {Record<string, string | string[]>} */
     const frontmatter = {};
     for (const [key, value] of Object.entries(args)) {
       if (key === 'id' || key === 'revision') continue;
@@ -667,6 +804,10 @@ export function createNoteTools({
    * Review first: the change is checked like a real write but kept as a
    * pending proposal (one per note per answer) that the user applies.
    * Later edits in the same answer build on the proposed text.
+   *
+   * @param {string} name
+   * @param {ToolArgs} args
+   * @param {ToolContext} context
    */
   async function propose(name, args, context) {
     if (context.proposals.length >= MAX_WRITES)
@@ -702,11 +843,15 @@ export function createNoteTools({
     );
     const base = {
       pageId: page.id,
-      title: page.title || String(page.frontmatter?.title ?? ''),
+      // A StoredPage read from disk has no `title`; the frontmatter fallback supplies it.
+      title:
+        /** @type {{ title?: string }} */ (page).title ||
+        String(page.frontmatter?.title ?? ''),
       path: page.path,
       revision: page.revision,
       status: 'pending',
     };
+    /** @param {Record<string, unknown>} record */
     const save = (record) => {
       if (existing) Object.assign(existing, record);
       else context.proposals.push({ id: randomUUID(), ...record });
@@ -726,7 +871,8 @@ export function createNoteTools({
           ? { markdown: String(args.markdown ?? '') }
           : editedMarkdown(before, args);
       if (next.error) return next;
-      const { markdown } = next;
+      // Error messages are never empty, so no error means `markdown` is set.
+      const { markdown } = /** @type {{ markdown: string }} */ (next);
       if (markdown === before) return { error: '內容沒有變更' };
       checkAiMdx(page.markdown, markdown, format(page));
       context.drafts.set(page.id, markdown);
@@ -759,6 +905,11 @@ export function createNoteTools({
     return { error: `未知工具 ${name}` };
   }
 
+  /**
+   * @param {string} name
+   * @param {ToolArgs} args
+   * @param {ToolContext} context
+   */
   async function run(name, args, context) {
     if (name === 'list_files') return listFiles(context, args);
     if (name === 'read_file') return readAttachment(context, args);
@@ -800,7 +951,8 @@ export function createNoteTools({
           ? { markdown: String(args.markdown ?? '') }
           : editedMarkdown(page.markdown, args);
       if (next.error) return next;
-      const { markdown } = next;
+      // Error messages are never empty, so no error means `markdown` is set.
+      const { markdown } = /** @type {{ markdown: string }} */ (next);
       if (markdown === page.markdown) return { error: '內容沒有變更' };
       checkAiMdx(page.markdown, markdown, format(page));
       return write(
@@ -829,13 +981,23 @@ export function createNoteTools({
           frontmatter: patch.frontmatter,
           markdown: page.markdown,
         },
-        { kind: 'properties', fields: Object.keys(patch.frontmatter) }
+        {
+          kind: 'properties',
+          fields: Object.keys(
+            // Error messages are never empty, so no error means a patch.
+            /** @type {Record<string, unknown>} */ (patch.frontmatter)
+          ),
+        }
       );
     }
     return { error: `未知工具 ${name}` };
   }
 
-  /** The answer ended: open editors stop showing the AI as active. */
+  /**
+   * The answer ended: open editors stop showing the AI as active.
+   *
+   * @param {ToolContext} context
+   */
   function finish(context) {
     if (context.changes.length || context.allowEdits)
       return activity.done?.(context.turnId, context.changes);
