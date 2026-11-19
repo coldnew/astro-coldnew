@@ -1,4 +1,5 @@
-/** @import { ContentStore } from './note-types' */
+// @ts-check
+/** @import { ContentStore, NotePayload, PageSummary, StoredPage } from './note-types' */
 import { existsSync, readFileSync } from 'node:fs';
 import {
   liveTrashDescendants,
@@ -34,8 +35,9 @@ import {
   positionBetween,
 } from './page-position.mjs';
 
-const revision = (raw) => createHash('sha256').update(raw).digest('hex');
-const slugify = (value) =>
+const revision = (/** @type {string} */ raw) =>
+  createHash('sha256').update(raw).digest('hex');
+const slugify = (/** @type {unknown} */ value) =>
   String(value)
     .trim()
     .toLowerCase()
@@ -75,7 +77,12 @@ export function createContentStore(root, { workspaceLayout } = {}) {
       createContentStore(root, { workspaceLayout: false })
     );
   const sourceRoot = root;
+  /**
+   * @template T
+   * @param {() => T | Promise<T>} operation
+   */
   const serial = (operation) => withWorkspaceSource(sourceRoot, operation);
+  /** @param {unknown} value */
   async function resolve(value) {
     root = await realpath(root);
     if (
@@ -99,25 +106,31 @@ export function createContentStore(root, { workspaceLayout } = {}) {
         if ((await realpath(current)) !== current)
           throw new ContentError('Symlink paths are not editable');
       } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
+        if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT')
+          throw error;
       }
     }
     return full;
   }
+  /**
+   * @param {unknown} value
+   * @returns {Promise<StoredPage>}
+   */
   async function read(value) {
     const full = await resolve(value);
     let raw;
     try {
       raw = await readFile(full, 'utf8');
     } catch (error) {
-      if (error.code === 'ENOENT')
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
         throw new ContentError('Document not found', 404);
       throw error;
     }
     const parsed = matter(raw);
-    const routeId = value.replace(/\.mdx?$/, '');
+    // resolve() accepted it, so it is a document path string.
+    const routeId = /** @type {string} */ (value).replace(/\.mdx?$/, '');
     return {
-      path: value,
+      path: /** @type {string} */ (value),
       id: parsed.data.id || `legacy:${routeId}`,
       routeId,
       frontmatter: parsed.data,
@@ -132,10 +145,14 @@ export function createContentStore(root, { workspaceLayout } = {}) {
    * inode), so listing re-reads only files that changed. Disk stays the
    * source: any edit, including one made outside the app, changes the key.
    */
+  /** @type {Map<string, { key: string, post: PageSummary }>} */
   const listCache = new Map();
+  /** @returns {Promise<PageSummary[]>} */
   async function list() {
     root = await realpath(root);
+    /** @type {string[]} */
     const files = [];
+    /** @param {string} dir */
     async function walk(dir, prefix = '') {
       for (const entry of await readdir(dir, { withFileTypes: true })) {
         if (entry.name.startsWith('.')) continue;
@@ -145,6 +162,10 @@ export function createContentStore(root, { workspaceLayout } = {}) {
         else if (entry.isFile() && /\.mdx?$/.test(value)) files.push(value);
       }
     }
+    /**
+     * @param {string} value
+     * @returns {Promise<PageSummary>}
+     */
     async function summarize(value) {
       const info = await stat(path.join(root, value));
       const key = `${info.mtimeMs}:${info.ctimeMs}:${info.size}:${info.ino}`;
@@ -187,7 +208,13 @@ export function createContentStore(root, { workspaceLayout } = {}) {
       if (!seen.has(value)) listCache.delete(value);
     return posts;
   }
-  /** `known`: a listing taken once by a batch, instead of one per save. */
+  /**
+   * `known`: a listing taken once by a batch, instead of one per save.
+   *
+   * @param {NotePayload} payload
+   * @param {PageSummary[]} [known]
+   * @returns {Promise<StoredPage>}
+   */
   async function saveInternal(payload, transferring = false, known) {
     const pages = known ? async () => known : list;
     const createId = payload.createId ?? randomUUID();
@@ -200,11 +227,13 @@ export function createContentStore(root, { workspaceLayout } = {}) {
           : createId
       }.mdx`;
     const full = await resolve(value);
+    /** @type {StoredPage | undefined} */
     let previous;
     try {
       previous = await read(value);
     } catch (error) {
-      if (error.status !== 404) throw error;
+      if (/** @type {{ status?: number }} */ (error).status !== 404)
+        throw error;
     }
     if (previous && payload.revision !== previous.revision)
       throw new ContentError(
@@ -220,7 +249,9 @@ export function createContentStore(root, { workspaceLayout } = {}) {
     if (
       payload.preserveEmptyFields !== undefined &&
       (!Array.isArray(payload.preserveEmptyFields) ||
-        !payload.preserveEmptyFields.every((key) => typeof key === 'string'))
+        !payload.preserveEmptyFields.every(
+          (/** @type {unknown} */ key) => typeof key === 'string'
+        ))
     )
       throw new ContentError('Invalid null metadata fields');
     const preserveEmpty = new Set(payload.preserveEmptyFields ?? []);
@@ -320,7 +351,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
           try {
             await link(temp, full);
           } catch (error) {
-            if (error.code === 'EEXIST')
+            if (/** @type {NodeJS.ErrnoException} */ (error).code === 'EEXIST')
               throw new ContentError('Document already exists', 409);
             throw error;
           }
@@ -333,6 +364,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
     }
     return read(value);
   }
+  /** @param {NotePayload} payload */
   async function move(payload) {
     if (!['before', 'inside', 'after', 'root'].includes(payload.placement))
       throw new ContentError('Invalid move placement');
@@ -361,7 +393,9 @@ export function createContentStore(root, { workspaceLayout } = {}) {
         409
       );
     const parentId =
-      payload.placement === 'inside' ? target.id : target?.parentId || '';
+      payload.placement === 'inside'
+        ? /** @type {PageSummary} */ (target).id
+        : target?.parentId || '';
     const siblings = pages
       .filter(
         (page) =>
@@ -371,8 +405,11 @@ export function createContentStore(root, { workspaceLayout } = {}) {
     let order = 0;
     let before, after;
     if (payload.placement === 'before' || payload.placement === 'after') {
-      const index = siblings.findIndex((page) => page.id === target.id);
-      order = target.order;
+      // Every placement but `root` has a target (checked above).
+      const index = siblings.findIndex(
+        (page) => page.id === /** @type {PageSummary} */ (target).id
+      );
+      order = /** @type {PageSummary} */ (target).order;
       const lower =
         payload.placement === 'before' ? siblings[index - 1] : target;
       const upper =
@@ -403,6 +440,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
    * back together; they keep their place under it. Returns the page with
    * `trashed`: the ids of every page moved.
    */
+  /** @param {NotePayload} payload */
   async function trash(payload) {
     const post = await read(payload.path);
     if (payload.revision !== post.revision)
@@ -436,6 +474,10 @@ export function createContentStore(root, { workspaceLayout } = {}) {
     return { ...saved, trashed: [post.id, ...below.map((page) => page.id)] };
   }
   /** Restores a page and the sub-pages that were trashed with it. */
+  /**
+   * @param {NotePayload} payload
+   * @returns {Promise<StoredPage>}
+   */
   async function restore(payload, single = false) {
     const post = await read(payload.path);
     if (
@@ -498,6 +540,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
    * Deletes a trashed page's file for good, with the sub-pages trashed
    * together with it. Git history keeps earlier versions; attachments stay.
    */
+  /** @param {NotePayload} payload */
   async function purge(payload) {
     const post = await read(payload.path);
     if (payload.revision !== post.revision)
@@ -514,6 +557,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
     for (const page of files) await unlink(await resolve(page.path));
     return files.map((page) => page.id);
   }
+  /** @param {NotePayload} payload */
   async function transfer(payload) {
     const post = await read(payload.path);
     if (post.revision !== payload.revision)

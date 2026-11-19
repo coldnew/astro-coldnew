@@ -1,3 +1,4 @@
+// @ts-check
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,7 +40,12 @@ const ACTIONS = new Set([
 ]);
 const file = fileURLToPath(import.meta.url);
 
-/** One isolated process group owns every mutating Git operation and its children. */
+/**
+ * One isolated process group owns every mutating Git operation and its children.
+ *
+ * @param {{ workspace: string, publications: string, action: string, args: unknown[], gitTimeoutMs?: number }} request
+ * @returns {Promise<any>} what the workspace Git method returned, as JSON
+ */
 export function runGitCommitWorker({
   workspace,
   publications,
@@ -58,13 +64,16 @@ export function runGitCommitWorker({
       reject(new Error('無法啟動 Git 工作程序。'));
       return;
     }
+    /** @type {Buffer[]} */
     const parts = [];
     let size = 0,
+      /** @type {Error | undefined} */
       problem;
     const deadline = setTimeout(() => {
       problem = new Error('Git 工作超過時限，請重新讀取並核對結果。');
       try {
-        process.kill(-child.pid, 'SIGKILL');
+        // Checked above: the child started with a pid.
+        process.kill(-(/** @type {number} */ (child.pid)), 'SIGKILL');
       } catch {}
     }, 130000);
     child.stdout.on('data', (chunk) => {
@@ -72,7 +81,8 @@ export function runGitCommitWorker({
       if (size > 4 * 1024 * 1024) {
         problem = new Error('Git 工作回應超過上限，請重新讀取狀態。');
         try {
-          process.kill(-child.pid, 'SIGKILL');
+          // Checked above: the child started with a pid.
+          process.kill(-(/** @type {number} */ (child.pid)), 'SIGKILL');
         } catch {}
       } else parts.push(chunk);
     });
@@ -149,9 +159,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === file) {
       workerGroup: request.group,
       gitTimeoutMs: request.gitTimeoutMs,
     });
-    const value = await git[request.action](...request.args);
+    const value =
+      await /** @type {Record<string, (...args: unknown[]) => unknown>} */ (
+        /** @type {unknown} */ (git)
+      )[request.action](...request.args);
     process.stdout.write(JSON.stringify({ ok: true, value }));
-  } catch (error) {
+  } catch (/** @type {any} */ error) {
     process.stdout.write(
       JSON.stringify({
         ok: false,

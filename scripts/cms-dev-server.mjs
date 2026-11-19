@@ -1,7 +1,10 @@
+// @ts-check
 import { randomUUID } from 'node:crypto';
 import { register } from 'tsx/esm/api';
 
+/** @returns {import('vite').Plugin} */
 export function cmsDevServer() {
+  /** @type {(() => Promise<void>) | undefined} */
   let dispose;
   return {
     name: 'cms-dev-server',
@@ -21,7 +24,10 @@ export function cmsDevServer() {
         if (workspaces.has(socket)) return;
         workspaces.add(socket);
         const send = socket.send.bind(socket);
-        socket.send = (data, ...args) => {
+        socket.send = (
+          /** @type {unknown} */ data,
+          /** @type {any[]} */ ...args
+        ) => {
           if (typeof data === 'string') {
             try {
               if (JSON.parse(data).type === 'full-reload') return;
@@ -35,7 +41,7 @@ export function cmsDevServer() {
       const api = createWorkspaceApi({
         deploy: true,
         htmlProvider: () => server.transformIndexHtml('/cms', api.html()),
-        renderPreview: (page, context) =>
+        renderPreview: (/** @type {any} */ page, /** @type {any} */ context) =>
           renderWorkspacePreview(page, context, {
             css: ['/src/styles/global.css'],
             script: '/notes/preview.ts',

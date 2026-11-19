@@ -15,12 +15,13 @@ const defaults = [
  *   id: string,
  *   name: string,
  *   publication: string | null,
- *   home?: string,
+ *   home?: WorkspaceHome,
  *   defaultTemplates?: unknown,
  *   features?: unknown[],
  *   [key: string]: unknown,
  * }} Workspace
- * @typedef {{ id?: string, home?: string, defaultTemplates?: unknown, features?: unknown[] }} WorkspaceOptions
+ * @typedef {{ mode?: string, pageId?: string, pinned?: string[] }} WorkspaceHome
+ * @typedef {{ id?: string, home?: WorkspaceHome, defaultTemplates?: unknown, features?: unknown[] }} WorkspaceOptions
  */
 
 /**

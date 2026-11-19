@@ -1,3 +1,6 @@
+// @ts-check
+/** @import { ContentStore } from './note-types' */
+/** @import { createWorkspaceRegistry } from './workspace-registry.mjs' */
 import {
   getBuiltinBlueprint,
   listBuiltinBlueprints,
@@ -21,7 +24,7 @@ export {
   validateBlueprint,
 } from '../src/lib/workspace-blueprints.ts';
 
-const slugify = (value) =>
+const slugify = (/** @type {unknown} */ value) =>
   String(value)
     .trim()
     .toLowerCase()
@@ -30,20 +33,27 @@ const slugify = (value) =>
 
 /**
  * Service to manage, plan, instantiate, and export workspace blueprints.
+ *
+ * @param {{ store: ContentStore, workspaceRegistry: ReturnType<typeof createWorkspaceRegistry> }} services
  */
 export function createBlueprintService({ store, workspaceRegistry }) {
   function list() {
     return listBuiltinBlueprints();
   }
 
+  /** @param {unknown} id */
   function get(id) {
-    const bp = getBuiltinBlueprint(id);
+    const bp = getBuiltinBlueprint(/** @type {string} */ (id));
     if (!bp) {
       throw new ContentError(`找不到識別碼為 "${id}" 的工作區藍圖`, 404);
     }
     return bp;
   }
 
+  /**
+   * @param {{ blueprintId?: unknown, blueprint?: unknown, workspaceName?: unknown, workspaceId?: string }} request
+   *   a request body
+   */
   function plan({ blueprintId, blueprint, workspaceName, workspaceId }) {
     const bp = blueprint ? validateBlueprint(blueprint) : get(blueprintId);
     if (
@@ -56,10 +66,11 @@ export function createBlueprintService({ store, workspaceRegistry }) {
     try {
       return planBlueprint(bp, { workspaceName, workspaceId });
     } catch (err) {
-      throw new ContentError(err.message, 400);
+      throw new ContentError(/** @type {Error} */ (err).message, 400);
     }
   }
 
+  /** @param {any} plan a blueprint plan from the request body, checked here */
   async function apply(plan) {
     if (!plan?.workspaceName || !plan.items || !plan.keyMap) {
       throw new ContentError('無效的工作區藍圖計畫 (Invalid plan)', 400);
@@ -119,6 +130,10 @@ export function createBlueprintService({ store, workspaceRegistry }) {
     };
   }
 
+  /**
+   * @param {{ workspaceId?: unknown, id?: string, name?: string, icon?: string, description?: string }} request
+   *   a request body
+   */
   async function exportWorkspace({
     workspaceId,
     id,
@@ -165,6 +180,7 @@ export function createBlueprintService({ store, workspaceRegistry }) {
     }
 
     // 2. Build reverse ID -> symbolic key map
+    /** @type {Map<string, string>} */
     const idToKey = new Map();
     const databases = [];
     const templates = [];
@@ -186,6 +202,7 @@ export function createBlueprintService({ store, workspaceRegistry }) {
     }
 
     // 3. Helper to rewrite markdown links & component attributes to $key:...
+    /** @param {string} markdown */
     function rewriteContent(markdown) {
       if (!markdown) return '';
       let out = markdown;
@@ -211,8 +228,12 @@ export function createBlueprintService({ store, workspaceRegistry }) {
         title: page.title,
         ...(page.frontmatter.icon ? { icon: page.frontmatter.icon } : {}),
         ...(rowTemplateKey ? { rowTemplateKey } : {}),
-        properties: (schema.properties || []).map((p) => ({ ...p })),
-        views: (schema.views || []).map((v) => ({ ...v })),
+        properties: (schema.properties || []).map(
+          (/** @type {object} */ p) => ({ ...p })
+        ),
+        views: (schema.views || []).map((/** @type {object} */ v) => ({
+          ...v,
+        })),
         ...(schema.defaults ? { defaults: { ...schema.defaults } } : {}),
       });
     }
@@ -253,7 +274,7 @@ export function createBlueprintService({ store, workspaceRegistry }) {
       ? idToKey.get(homeConfig.pageId)
       : undefined;
     const pinnedKeys = (homeConfig.pinned || [])
-      .map((pid) => idToKey.get(pid))
+      .map((/** @type {string} */ pid) => idToKey.get(pid))
       .filter(Boolean);
 
     const exported = {

@@ -64,7 +64,7 @@ const reference = (page) => ({
  *   ownerKey?: string,
  *   noun?: string,
  *   codePrefix?: string,
- *   scope?: (owner: StoredPage, pages: StoredPage[], relatedId?: unknown) => OperationTarget[] | Promise<OperationTarget[]>,
+ *   scope?: (owner: StoredPage, pages: StoredPage[], relatedId?: any) => OperationTarget[] | Promise<OperationTarget[]>,
  * }} options
  */
 export function createFileOperationReceipts({

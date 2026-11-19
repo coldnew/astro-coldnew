@@ -1,14 +1,19 @@
+// @ts-check
+/** @import { ContentStore, PageSummary, StoredPage } from './note-types' */
+/** @import { createPublicationStore } from './publication-store.mjs' */
 import { trashedWith, trashRoots } from '../src/lib/trash-pages.mjs';
 import { ContentError } from './content-errors.mjs';
 
 /** @typedef {import('../src/lib/trash-results').TrashTarget} TrashTarget */
 
+/** @param {{ id: string, path: string, revision: string, title?: string, frontmatter?: Record<string, any> }} page */
 const reference = (page) => ({
   id: page.id,
   path: page.path,
   title: page.title ?? page.frontmatter?.title ?? '未命名筆記',
   revision: page.revision,
 });
+/** @param {any} error any thrown value */
 const failure = (error) => ({
   status: typeof error?.status === 'number' ? error.status : 500,
   message:
@@ -17,8 +22,16 @@ const failure = (error) => ({
       : '檔案操作未完成，請重試。',
 });
 
-/** File state and selected-publication state are independent, observable phases. */
+/**
+ * File state and selected-publication state are independent, observable phases.
+ *
+ * @param {{ store: ContentStore, publications: Pick<ReturnType<typeof createPublicationStore>, 'manifest' | 'withdraw'> }} services
+ */
 export function createTrashOperations({ store, publications }) {
+  /**
+   * @param {any} target a request body target, checked here
+   * @param {unknown} [workspaceId]
+   */
   async function readTarget(target, workspaceId) {
     if (
       !target ||
@@ -37,8 +50,14 @@ export function createTrashOperations({ store, publications }) {
       throw new ContentError('這一頁已在別處變更，請重新整理後再試。', 409);
     return page;
   }
+  /**
+   * @param {string[]} ids
+   * @param {unknown} expected the reviewed snapshots, when a review was shown
+   */
   async function withdraw(ids, expected) {
+    /** @type {string[]} */
     const withdrawn = [],
+      /** @type {{ id: string, status: number, message: string }[]} */
       failed = [];
     let manifest;
     try {
@@ -113,6 +132,7 @@ export function createTrashOperations({ store, publications }) {
       local.map((page) => page.id),
       target.review?.snapshots
     );
+    /** @type {StoredPage & { trashed?: string[] }} */
     const post = saved ?? (await store.read(current?.path ?? original.path));
     const { trashed: _newlyTrashed, ...detail } = post;
     return {
@@ -132,7 +152,7 @@ export function createTrashOperations({ store, publications }) {
     try {
       page = await readTarget(target, workspaceId);
     } catch (error) {
-      if (error.status === 404)
+      if (/** @type {{ status?: number }} */ (error).status === 404)
         return {
           ...target,
           ok: true,
@@ -197,7 +217,9 @@ export function createTrashOperations({ store, publications }) {
           (await store.list()).map((item) => [item.id, item])
         );
         remaining = group.flatMap((item) =>
-          current.has(item.id) ? [current.get(item.id)] : []
+          current.has(item.id)
+            ? [/** @type {PageSummary} */ (current.get(item.id))]
+            : []
         );
       } catch {
         return {
