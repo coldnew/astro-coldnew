@@ -1179,7 +1179,7 @@ Tag 評估：內部重構，無使用者可見變更，不發版，CHANGELOG 不
 後續（依序，需前一項合併後再開始）：
 
 - [ ] MNT04 依領域抽出 `CmsApp` 的 hooks（儲存狀態、AI、發布、頁面樹），每個領域一個 commit。（依賴 MNT02、相關 verify 通過）
-- [ ] MNT05 將 `workspace-api.mjs` 其餘領域（git／database／ai／finance／publication…）逐一遷移到路由模組。（依賴 MNT03）
+- [x] MNT05 將 `workspace-api.mjs` 其餘領域（git／database／ai／finance／publication…）逐一遷移到路由模組。（依賴 MNT03）
 - [ ] MNT06 server 模組型別檢查與 `scripts/` 分層：分批為 runtime 模組啟用 checkJs／JSDoc 型別並納入 `astro check` 以外的 tsc 檢查；再把 runtime、verify、工具、migrations 分目錄。檔案搬移會造成大量衝突，排在 REL03 與未提交工作落地之後。
 - [ ] MNT07 完成 RF01：其餘 verify 遷移到 `notes-harness`，package.json 的 `verify:*` 改呼叫 MNT01 runner。（依賴 MNT01）
 - [ ] MNT08 `cms.css` 依功能拆檔、`FinanceApp.tsx`（4,508 行）／`finance-store.mjs`（2,653 行）比照 MNT02–MNT05 拆分。（待資料庫樣式修改提交後）
@@ -1195,6 +1195,16 @@ MNT 整合到 master（2026-11-19，分支 `mnt-integrate`，基底 master `8f32
 - 觀察（未修改）：`chat/apply` 錯誤訊息「請請 AI 依最新內容重新修改」多一個「請」；`ai/tags` 缺 `markdown` 時回「筆記內容過長」；以 `null` 為 body 的 `ai/tags`、`ai/diagram/save` 回 500。
 
 Tag 評估：no release — internal refactor；不新增 CHANGELOG 條目。
+
+MNT05 完成（2026-11-20，分支 `mnt05b`，基底 master `5ba0b37a`，尚未合併）：`workspace-api.mjs` 剩下的領域依「先補行為鎖定測試、在未搬動的程式上通過並提交，再逐字搬移」的順序完成，由耦合最少到最多：move、upload、trash、asset（`assets` 與 `/app` HTML）、page、publication、stream。
+
+- 新模組：`move-routes.mjs`、`upload-routes.mjs`、`trash-routes.mjs`、`asset-routes.mjs`、`page-routes.mjs`（讀取表在 git 路由前、寫入表在後）、`publication-routes.mjs`（`publication-preview`、主表、`publication-check` 三張表，各在原 `if` 區塊位置派送）、`stream-routes.mjs`。`streams`／`eventStreams`、`presence`、`watcher`、`deltas` 以參數傳入，`closeEvents` 仍結束所有串流；`uploadImage`／`uploadFile`、`sendTrashResult`、`commitPublication` 留在 `workspace-api.mjs` 傳入。`deploy` 與 `/preview*` 在缺少 deployer／renderPreview 時以 `PASS` 落回，保留原本先設 `Cache-Control` 再落回的行為。`workspace-api.mjs` 1,756 → 1,157 行，`handle` 只剩別名、跨來源檢查、依序派送與 `/api/cms/*` 404。
+- 測試：7 個 `*-routes.test.ts`（41 項，HTTP 層）加 `publication-deploy-route.test.ts`（2 項；deployer 只在 repository 自己的工作區建立，以替身 deployer 鎖定 GET／POST／其他方法的匹配）。涵蓋成功與錯誤格式、`/api/workspace/` 別名、方法與路徑落到 404／`next()`、跨來源寫入 403、save 的 revision 衝突與 requestId 收據重送、`Server-Timing`、publication 快照只含已發布頁的連結與附件、附件的內容類型／sandbox／Range 與路徑逃逸拒絕、SSE 標頭與框架、presence 改道與 25 秒 ping（只假造 interval）。
+- 舊驗收腳本更新（皆為 AI08 後 UI 文字變更，非產品問題）：`verify-notes-context` 改右鍵 AI 設定的「Agent 主模型」欄位（原「模型名稱」已改名）；`verify-notes-trash-chat` 以「詢問 AI」標籤找輸入框（placeholder 依目前頁面變動）；`verify-notes-ai-edit` 改等待空對話的「已允許 AI 直接修改筆記」並以「復原／已復原」取代「還原／已還原」；`verify-notes-github-convert` 限定 `.cms-context-menu`（工作區選單也是 `role="menu"`）。其餘斷言未動。
+- 驗證（Node 24）：API 的每個 commit 後 Vitest、`lint`、`format:check`、`astro check`（0 errors）、`notes:build` 通過；腳本更新逐支以 Biome 與該腳本的 Chromium／Firefox 執行驗證，最後整組再跑一次，最終 237 files／1,441 tests；各領域的瀏覽器驗收（tree、images、image-input、offline-attachments、trash-restore、deletion、save-state、conflicts、live、local-drafts、drafts、draft-resume、publication、publication-recovery、authorship、offline-reading、offline-editing、tab-ownership、multi-browser）通過。完整 manifest 82 步加 archify、inline-ai、ai-agent 與上述 4 支更新腳本、`verify-notes-enter`：88／89 通過；`verify-notes-emoji` 的 WebKit「access control checks」（導覽時取消的請求）在 master 同樣出現（master 12 次失敗 2 次、本分支 14 次失敗 4 次），記為偶發。`verify-notes-tree`「rename not observed」一次，單獨重跑 2 次通過。`verify-public-drafts` 需要真實私人工作區，未在 worktree 執行。
+- 未修（另行處理）：`verify-notes-enter` 在 Firefox 偶發「提示框最後空行按兩次 Enter 未離開提示框」，master 同樣出現，屬產品／時序問題而非選擇器過期，保留原斷言；`assets` 與 `/preview/publication` 找不到檔案時回 500 並在訊息中帶出伺服器絕對路徑；`publication-asset` 的 206 回應沒有 `Cache-Control: no-store`（200 有）；非工作區版型下 `upload/file` 對不存在的筆記仍寫入附件。
+
+Tag 評估：no release — internal refactor / test-only；不新增 CHANGELOG 條目。
 
 Tag 評估：本次只新增規劃，不發版；MNT 各項為內部重構，完成後亦不單獨建立 tag，併入下一次正式版本的 Unreleased（Changed／Internal）。
 
