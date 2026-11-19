@@ -1,9 +1,11 @@
+// @ts-check
+/** @import { ContentStore } from './note-types' */
 import { readComponent } from '../src/components/cms/component-registry.ts';
 import { applyView, display, TITLE } from '../src/lib/database-model.ts';
 import { parseKnowledge } from '../src/lib/knowledge-syntax.ts';
 import { createDatabases } from './databases.mjs';
 
-const quote = (value) =>
+const quote = (/** @type {unknown} */ value) =>
   String(value)
     .replace(/&/g, '&amp;')
     .replace(/"/g, '&quot;')
@@ -16,6 +18,9 @@ const quote = (value) =>
  * are shown — for the Blog, rows that are themselves published. Values,
  * rollups and formulas come from the same code the editor uses. Only the
  * component's own source span changes; everything else stays byte-for-byte.
+ *
+ * @param {string} markdown
+ * @param {{ store: ContentStore, include: (id: string) => boolean, rowUrl?: (id: string) => string }} options
  */
 export async function snapshotDatabaseViews(
   markdown,
@@ -27,7 +32,9 @@ export async function snapshotDatabaseViews(
   } catch {
     return markdown;
   }
+  /** @type {{ node: any, props: Record<string, any> }[]} */
   const found = [];
+  /** @param {any} node an mdast node */
   const walk = (node) => {
     const component =
       node.type === 'mdxJsxFlowElement' ? readComponent(node) : undefined;

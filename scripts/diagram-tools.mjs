@@ -1,3 +1,4 @@
+// @ts-check
 import os from 'node:os';
 import {
   ARCHIFY_TYPES,
@@ -26,6 +27,12 @@ const DIAGRAM_HINT = [
 const MERMAID_HINT =
   '這台伺服器沒有安裝 archify：使用者要求畫圖時，改用一個 ```mermaid 程式碼區塊回覆（例如 flowchart），並簡短說明 archify 未安裝，可在 AI 設定指定位置。';
 
+/**
+ * @param {string} name
+ * @param {string} description
+ * @param {Record<string, unknown>} properties
+ * @param {string[]} required
+ */
 const definition = (name, description, properties, required) => ({
   type: 'function',
   function: {
@@ -66,6 +73,10 @@ export const DIAGRAM_TOOLS = [
  * @param {() => Promise<{ archifyPath?: string }>} options.settings
  * @param {{ put: Function }} options.store
  * @param {{ open: Function }} [options.repoTools]
+ * @param {string} [options.home]
+ * @param {typeof detectArchify} [options.detect]
+ * @param {typeof renderCandidate} [options.render]
+ * @param {() => Date} [options.now]
  */
 export function createDiagramTools({
   settings,
@@ -85,6 +96,11 @@ export function createDiagramTools({
       ? { tools: DIAGRAM_TOOLS, hint: DIAGRAM_HINT, archify: found }
       : { tools: [], hint: MERMAID_HINT, archify: found };
   }
+  /**
+   * @param {string} name
+   * @param {Record<string, any>} args the model's tool arguments
+   * @param {Record<string, any>} context the agent's per-answer state, updated here
+   */
   async function run(name, args, context) {
     const found = context.archify ?? (await archify());
     if (!found.found) return { error: 'archify 未安裝，請改用 mermaid 區塊' };
@@ -110,7 +126,10 @@ export function createDiagramTools({
       try {
         repo = await repoTools?.open(args.repo, context);
       } catch (error) {
-        return { error: error.message, code: error.code };
+        return {
+          error: /** @type {Error} */ (error).message,
+          code: /** @type {NodeJS.ErrnoException} */ (error).code,
+        };
       }
     } else repo = context.lastRepo ?? null;
     const result = await render({

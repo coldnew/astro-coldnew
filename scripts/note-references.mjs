@@ -1,3 +1,4 @@
+// @ts-check
 import path from 'node:path';
 import remarkGfm from 'remark-gfm';
 import remarkMdx from 'remark-mdx';
@@ -6,10 +7,17 @@ import { unified } from 'unified';
 
 const md = unified().use(remarkParse).use(remarkGfm);
 const mdx = unified().use(remarkParse).use(remarkGfm).use(remarkMdx);
+/**
+ * @param {unknown} value
+ * @param {string} notePath
+ */
 export function localReference(value, notePath) {
   if (typeof value !== 'string' || /^(?:[a-z]+:|\/\/|#)/i.test(value))
     return null;
-  const [, file, suffix] = /^([^?#]*)([\s\S]*)$/.exec(value);
+  // The pattern matches every string.
+  const [, file, suffix] = /** @type {RegExpExecArray} */ (
+    /^([^?#]*)([\s\S]*)$/.exec(value)
+  );
   let decoded;
   try {
     decoded = decodeURIComponent(file);
@@ -33,13 +41,26 @@ export function localReference(value, notePath) {
     return null;
   return { target, suffix };
 }
+/**
+ * @param {string} source
+ * @param {string} [format] `md` or `mdx`
+ * @param {(value: string) => unknown} [rewrite] a replacement URL, or anything else to keep it
+ */
 export function noteReferences(
   source,
   format = 'mdx',
   rewrite = (value) => value
 ) {
+  /** @type {string[]} */
   const references = [],
+    /** @type {{ start: number, end: number, value: string }[]} */
     patches = [];
+  /**
+   * @param {string} value
+   * @param {number} start
+   * @param {number} end
+   * @param {string} [quote]
+   */
   const replace = (value, start, end, quote, list = false) => {
     references.push(...(list ? (value.match(/\S+/g) ?? []) : [value]));
     const next = list
@@ -57,6 +78,7 @@ export function noteReferences(
       : next;
     patches.push({ start, end, value: escaped });
   };
+  /** @param {any} node an mdast node */
   const walk = (node) => {
     if (
       ['image', 'link', 'definition'].includes(node.type) &&

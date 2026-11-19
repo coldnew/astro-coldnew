@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { GitCommand } from './workspace-git-remote.mjs' */
 import { lstat } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -6,19 +8,34 @@ const raw = {
 };
 const maxOutputBytes = 16 * 1024 * 1024;
 
+/** @param {string} file */
 async function statIfPresent(file) {
   try {
     return await lstat(file);
   } catch (error) {
-    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+    if (
+      /** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT' ||
+      /** @type {NodeJS.ErrnoException} */ (error).code === 'ENOTDIR'
+    )
+      return null;
     throw error;
   }
 }
 
-/** Verify a pinned candidate before releasing the source transition marker. */
+/**
+ * @typedef {{ path: string, original?: string | null, after?: { mode: string, oid: string } | null }} PullChange
+ */
+
+/**
+ * Verify a pinned candidate before releasing the source transition marker.
+ *
+ * @param {GitCommand} command
+ * @param {{ root: string, gitDir?: string }} ctx
+ * @param {{ ref: string, pull: { to: string, toTree: string, changes: PullChange[] } }} plan
+ */
 export async function verifyWorkspaceGitPull(command, ctx, plan) {
   const { pull, ref } = plan;
-  const run = (args) =>
+  const run = (/** @type {string[]} */ args) =>
     command(ctx.root, args, false, { ...raw, maxOutputBytes });
   const onCandidate = async () =>
     (await run(['symbolic-ref', 'HEAD'])).trim() === ref &&
@@ -59,7 +76,8 @@ export async function verifyWorkspaceGitPull(command, ctx, plan) {
   )
     return false;
 
-  const fold = (value) => value.normalize('NFC').toLowerCase();
+  const fold = (/** @type {string} */ value) =>
+    value.normalize('NFC').toLowerCase();
   const destinations = new Map(
     pull.changes
       .filter((change) => change.after)

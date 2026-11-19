@@ -1,14 +1,29 @@
+// @ts-check
 import { createHash } from 'node:crypto';
 import { watch } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const hash = (raw) => createHash('sha256').update(raw).digest('hex');
+const hash = (/** @type {string} */ raw) =>
+  createHash('sha256').update(raw).digest('hex');
 const CHAT = /^chats\/([a-f0-9-]{36})\.mdx$/;
+
+/**
+ * A changed file as subscribers see it; page changes carry the file's
+ * revision, or null when the file is gone.
+ *
+ * @typedef {{ type: 'workspaces' }
+ *   | { type: 'chat', id: string }
+ *   | { type: 'page', path: string, revision?: string | null }} WatcherChange
+ */
 
 /**
  * What a changed file means to the app, or null when it does not matter.
  * Dot files cover the stores' temp files, path index, move journal and bins.
+ *
+ * @param {string} relative
+ * @param {string} [pages]
+ * @returns {WatcherChange | null}
  */
 export function classifyChange(relative, pages = 'pages') {
   const rel = relative.split(path.sep).join('/');
@@ -27,6 +42,15 @@ export function classifyChange(relative, pages = 'pages') {
  * Git, other editors or another tab reach open windows. Page changes carry
  * the file's revision (null when gone) so a window can ignore its own saves.
  * The file system watch only runs while someone is subscribed.
+ *
+ * @param {string} root
+ * @param {{
+ *   pages?: string,
+ *   delay?: number,
+ *   watchImpl?: typeof watch,
+ *   onError?: (error: unknown) => void,
+ *   readBatch?: <T>(operation: () => Promise<T>) => Promise<T>,
+ * }} [options]
  */
 export function createWorkspaceWatcher(
   root,
@@ -38,9 +62,13 @@ export function createWorkspaceWatcher(
     readBatch = (operation) => operation(),
   } = {}
 ) {
+  /** @type {Set<(changes: WatcherChange[]) => void>} */
   const listeners = new Set();
+  /** @type {Map<string, WatcherChange>} */
   const pending = new Map();
+  /** @type {import('node:fs').FSWatcher | undefined} */
   let watcher;
+  /** @type {NodeJS.Timeout | undefined} */
   let timer;
   let flushing = false;
   let generation = 0;
@@ -76,7 +104,10 @@ export function createWorkspaceWatcher(
               );
               return { ...change, revision: hash(raw) };
             } catch (error) {
-              if (error.code === 'ENOENT') return { ...change, revision: null };
+              if (
+                /** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT'
+              )
+                return { ...change, revision: null };
               throw error;
             }
           })
@@ -87,7 +118,11 @@ export function createWorkspaceWatcher(
       if (batch.length) for (const listener of listeners) listener(batch);
     } catch (error) {
       if (version !== generation) return;
-      if (/^WORKSPACE_(?:BUSY|TRANSITION_)/.test(error?.code ?? '')) {
+      if (
+        /^WORKSPACE_(?:BUSY|TRANSITION_)/.test(
+          /** @type {{ code?: string } | undefined} */ (error)?.code ?? ''
+        )
+      ) {
         retry = Math.max(delay, 100);
       } else {
         forget();
@@ -98,6 +133,10 @@ export function createWorkspaceWatcher(
       schedule(retry);
     }
   }
+  /**
+   * @param {string} _event
+   * @param {string | Buffer | null} name
+   */
   function record(_event, name) {
     if (!name || !listeners.size) return;
     const change = classifyChange(String(name), pages);
@@ -126,6 +165,7 @@ export function createWorkspaceWatcher(
     pending.clear();
   }
   return {
+    /** @param {(changes: WatcherChange[]) => void} listener */
     subscribe(listener) {
       listeners.add(listener);
       if (listeners.size === 1) start();

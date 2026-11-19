@@ -1,3 +1,4 @@
+// @ts-check
 import { readdir, readFile, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { atomicJson } from './atomic-json.mjs';
@@ -23,6 +24,25 @@ const TEXT = /\.(?:mdx?|json|jsonl|html?|txt|ya?ml)$/i;
 const DAY = 24 * 60 * 60 * 1000;
 export const GRACE_DAYS = [7, 30, 90];
 
+/**
+ * @typedef {{ path: string, bytes: number }} CardFile
+ * @typedef {{
+ *   enabled: boolean,
+ *   graceDays: number,
+ *   unused: Record<string, number>,
+ *   lastSweep: number | null,
+ *   lastRemoved: CardFile[],
+ * }} CardCacheState
+ */
+
+/**
+ * @param {{
+ *   root: string,
+ *   pagesDir?: string,
+ *   withSource?: <T>(operation: () => Promise<T>) => Promise<T>,
+ *   now?: () => number,
+ * }} options
+ */
 export function createCardCache({
   root,
   pagesDir = path.join(root, 'pages'),
@@ -30,8 +50,10 @@ export function createCardCache({
   now = () => Date.now(),
 }) {
   const file = path.join(root, 'card-cache.json');
+  /** @type {ReturnType<typeof sweep> | null} */
   let running = null;
 
+  /** @returns {Promise<CardCacheState>} */
   async function readState() {
     try {
       const value = JSON.parse(await readFile(file, 'utf8'));
@@ -44,7 +66,10 @@ export function createCardCache({
         lastRemoved: Array.isArray(value.lastRemoved) ? value.lastRemoved : [],
       };
     } catch (error) {
-      if (error.code !== 'ENOENT' && !(error instanceof SyntaxError))
+      if (
+        /** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT' &&
+        !(error instanceof SyntaxError)
+      )
         throw error;
       return {
         enabled: true,
@@ -58,13 +83,16 @@ export function createCardCache({
 
   /** Every stored card file with its size. */
   async function stored() {
+    /** @type {CardFile[]} */
     const files = [];
     for (const folder of CARD_FOLDERS) {
+      /** @type {string[]} */
       let names = [];
       try {
         names = await readdir(path.join(pagesDir, folder));
       } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
+        if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT')
+          throw error;
       }
       for (const name of names)
         if (ASSET.test(name)) {
@@ -79,12 +107,14 @@ export function createCardCache({
   /** Card files named anywhere in the workspace's text. */
   async function referenced() {
     const found = new Set();
+    /** @param {string} directory */
     const walk = async (directory) => {
       let entries;
       try {
         entries = await readdir(directory, { withFileTypes: true });
       } catch (error) {
-        if (error.code === 'ENOENT') return;
+        if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+          return;
         throw error;
       }
       for (const entry of entries) {
@@ -114,6 +144,7 @@ export function createCardCache({
   }
 
   /** What is stored, what is unused and when it would be removed. */
+  /** @param {CardCacheState | null} [state] */
   async function report(state = null) {
     const current = state ?? (await readState());
     const [files, used] = await Promise.all([stored(), referenced()]);
@@ -145,6 +176,8 @@ export function createCardCache({
    * the whole grace period when cleaning is on. With cleaning off (or
    * `remove: false`) it only keeps the record, so turning it back on
    * counts from when each file stopped being used.
+   *
+   * @returns {Promise<{ removed: CardFile[], report: Awaited<ReturnType<typeof report>> }>}
    */
   async function sweep({ remove = true } = {}) {
     if (running) return running;
@@ -154,7 +187,9 @@ export function createCardCache({
           const state = await readState();
           const [files, used] = await Promise.all([stored(), referenced()]);
           const time = now();
+          /** @type {Record<string, number>} */
           const unused = {};
+          /** @type {CardFile[]} */
           const removed = [];
           for (const item of files) {
             if (used.has(item.path)) continue;
@@ -187,6 +222,7 @@ export function createCardCache({
     return running;
   }
 
+  /** @param {Record<string, any> | null | undefined} payload request body */
   async function configure(payload) {
     const enabled =
       payload?.enabled === undefined ? undefined : payload.enabled === true;

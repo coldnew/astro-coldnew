@@ -1,3 +1,4 @@
+// @ts-check
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { constants } from 'node:fs';
 import { open, realpath, unlink } from 'node:fs/promises';
@@ -11,7 +12,14 @@ import { withWriterLock } from './writer-lock.mjs';
 const NAME = '.workspace-transition.json';
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const HASH = /^[a-f0-9]{64}$/;
+/**
+ * @typedef {{ id: string, token: string, workerGroup: number }} TransitionDescriptor
+ * @typedef {Readonly<TransitionDescriptor & { version: number, root: string, startedAt: string }>} TransitionRecord
+ */
+
+/** @type {Map<string, Promise<unknown>>} */
 const pendingSources = new Map();
+/** @type {AsyncLocalStorage<{ key: string, active: boolean }>} */
 const sourceScope = new AsyncLocalStorage();
 const configuration = {
   name: '.workspace-writer.sqlite',
@@ -20,11 +28,16 @@ const configuration = {
   busyStatus: 503,
   createRoot: false,
 };
+/**
+ * @param {string} message
+ * @param {string} [code]
+ */
 function problem(message, code = 'WORKSPACE_TRANSITION_PENDING') {
   const error = new ContentError(message, 409);
   error.code = code;
   return error;
 }
+/** @param {any} value a descriptor or a parsed record, checked here */
 function identity(value) {
   if (
     !value ||
@@ -35,6 +48,10 @@ function identity(value) {
   )
     throw problem('無效的工作區切換確認。', 'WORKSPACE_TRANSITION_INVALID');
 }
+/**
+ * @param {string} root
+ * @returns {Promise<TransitionRecord | null>}
+ */
 async function readMarker(root) {
   let handle;
   try {
@@ -77,7 +94,8 @@ async function readMarker(root) {
       throw new Error('Unsupported record');
     return record;
   } catch (cause) {
-    if (cause.code === 'ENOENT') return null;
+    if (/** @type {NodeJS.ErrnoException} */ (cause).code === 'ENOENT')
+      return null;
     throw problem(
       '工作區切換紀錄無法核對，原檔與筆記保留；請先核對切換結果。',
       'WORKSPACE_TRANSITION_INVALID'
@@ -86,7 +104,11 @@ async function readMarker(root) {
     await handle?.close();
   }
 }
-/** Must be called while holding the source lock, before any recovery-on-read. */
+/**
+ * Must be called while holding the source lock, before any recovery-on-read.
+ *
+ * @param {string} root
+ */
 export async function assertWorkspaceReadable(root) {
   const canonical = await realpath(root);
   if (await readMarker(canonical))
@@ -94,10 +116,18 @@ export async function assertWorkspaceReadable(root) {
       '工作區切換尚待核對，筆記讀寫暫停；未恢復改名或覆寫任何來源。'
     );
 }
+/**
+ * @template T
+ * @param {string} root
+ * @param {() => T | Promise<T>} operation
+ * @returns {Promise<Awaited<T>>}
+ */
 export async function withWorkspaceSource(root, operation) {
   const key = path.resolve(root);
   const parent = sourceScope.getStore();
-  if (parent?.active && parent.key === key) return operation();
+  // The async function resolves a returned promise; the cast says so.
+  if (parent?.active && parent.key === key)
+    return /** @type {Awaited<T>} */ (operation());
   const queuedAt = performance.now();
   const previous = pendingSources.get(key) ?? Promise.resolve();
   const next = previous
@@ -126,6 +156,10 @@ export async function withWorkspaceSource(root, operation) {
   }
 }
 
+/**
+ * @param {string} root
+ * @param {TransitionRecord} expected
+ */
 async function clear(root, expected) {
   if (JSON.stringify(await readMarker(root)) !== JSON.stringify(expected))
     throw problem('工作區切換紀錄已改變，未解除保護。');
@@ -142,7 +176,16 @@ async function clear(root, expected) {
     await directory.close();
   }
 }
-/** The owner must prove its entire filesystem transition before the marker clears. */
+/**
+ * The owner must prove its entire filesystem transition before the marker clears.
+ *
+ * @template R
+ * @param {string} root
+ * @param {TransitionDescriptor} descriptor
+ * @param {(record: TransitionRecord) => R | Promise<R>} apply
+ * @param {(record: TransitionRecord, result: Awaited<R>) => unknown} verify
+ * @param {() => unknown} [preflight]
+ */
 export async function runWorkspaceTransition(
   root,
   descriptor,
@@ -186,7 +229,14 @@ export async function runWorkspaceTransition(
     configuration
   );
 }
-/** Recovery never reruns apply; a separate worker must verify the stopped owner. */
+/**
+ * Recovery never reruns apply; a separate worker must verify the stopped owner.
+ *
+ * @param {string} root
+ * @param {TransitionDescriptor} descriptor
+ * @param {(record: TransitionRecord | null) => unknown} verify
+ * @param {{ allowMissing?: boolean }} [options]
+ */
 export async function recoverWorkspaceTransition(
   root,
   descriptor,

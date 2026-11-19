@@ -23,6 +23,7 @@ import type { createLeetCodeService } from '../leetcode-service.mjs';
 import type { createLinkRenameOperations } from '../link-rename-operations.mjs';
 import type { createNoteDeltas } from '../note-deltas.mjs';
 import type { createNoteHistory } from '../note-history.mjs';
+import type { BacklinkCache } from '../page-backlinks.mjs';
 import type { createPageIndex } from '../page-index.mjs';
 import type { createPublicationStore } from '../publication-store.mjs';
 import type { createReliableNoteSave } from '../reliable-note-save.mjs';
@@ -119,7 +120,7 @@ export type RouteServices = {
   streams: Set<ServerResponse>;
   eventStreams: Map<string, EventStream>;
   /** Parsed page links by page id and revision. */
-  backlinkCache: Map<string, unknown>;
+  backlinkCache: BacklinkCache;
 
   // Operations defined inside `workspace-api.mjs`.
   savePost: (payload: any) => Promise<any>;

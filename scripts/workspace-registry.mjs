@@ -1,3 +1,4 @@
+// @ts-check
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -9,10 +10,29 @@ const defaults = [
   { id: 'blog', name: 'Blog', publication: 'blog' },
 ];
 
-/** Private, single-user workspace definitions; IDs are independent of titles. */
+/**
+ * @typedef {{
+ *   id: string,
+ *   name: string,
+ *   publication: string | null,
+ *   home?: string,
+ *   defaultTemplates?: unknown,
+ *   features?: unknown[],
+ *   [key: string]: unknown,
+ * }} Workspace
+ * @typedef {{ id?: string, home?: string, defaultTemplates?: unknown, features?: unknown[] }} WorkspaceOptions
+ */
+
+/**
+ * Private, single-user workspace definitions; IDs are independent of titles.
+ *
+ * @param {string} root
+ */
 export function createWorkspaceRegistry(root) {
   const file = path.join(root, 'workspaces.json');
+  /** @type {Promise<unknown>} */
   let writes = Promise.resolve();
+  /** @returns {Promise<Workspace[]>} */
   async function list() {
     try {
       const data = JSON.parse(await readFile(file, 'utf8'));
@@ -20,15 +40,21 @@ export function createWorkspaceRegistry(root) {
         throw new ContentError('Invalid workspace registry');
       return data.workspaces;
     } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
+      if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT')
+        throw error;
       return structuredClone(defaults);
     }
   }
+  /** @param {unknown} id */
   async function requireWorkspace(id) {
     const workspace = (await list()).find((item) => item.id === id);
     if (!workspace) throw new ContentError('Workspace not found', 404);
     return workspace;
   }
+  /**
+   * @param {unknown} name
+   * @param {WorkspaceOptions} [options]
+   */
   function create(name, options = {}) {
     const operation = writes.then(async () => {
       if (typeof name !== 'string' || !name.trim() || name.trim().length > 80)
@@ -55,6 +81,10 @@ export function createWorkspaceRegistry(root) {
     writes = operation.catch(() => {});
     return operation;
   }
+  /**
+   * @param {unknown} id
+   * @param {Partial<Workspace> | ((current: Workspace) => Partial<Workspace>)} updater
+   */
   function update(id, updater) {
     const operation = writes.then(async () => {
       const workspaces = await list();

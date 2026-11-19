@@ -1,5 +1,4 @@
 // @ts-check
-/** @import { WorkspaceChange } from '../note-deltas.mjs' */
 /** @import { EventStream, RouteServices } from './route-services' */
 import { randomUUID } from 'node:crypto';
 import { ContentError } from '../content-store.mjs';
@@ -122,11 +121,10 @@ export function createStreamRoutes({
         res.write(
           `retry: 3000\n\nevent: hello\ndata: ${JSON.stringify({ streamId })}\n\n`
         );
-        const unsubscribe = watcher.subscribe(
-          (/** @type {WorkspaceChange[]} */ changes) =>
-            res.write(
-              `event: change\ndata: ${JSON.stringify(deltas.forStream(changes, stream.pageId))}\n\n`
-            )
+        const unsubscribe = watcher.subscribe((changes) =>
+          res.write(
+            `event: change\ndata: ${JSON.stringify(deltas.forStream(changes, stream.pageId))}\n\n`
+          )
         );
         const ping = setInterval(() => res.write(': ping\n\n'), 25000);
         streams.add(res);

@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { ContentStore, NotePayload, StoredPage } from './note-types' */
 import { isValidDay } from '../src/lib/date-mention.ts';
 import { instantiateTemplate } from '../src/lib/templates.ts';
 import { ContentError } from './content-errors.mjs';
@@ -9,9 +11,16 @@ const ROOT_TITLE = '每日筆記';
  * `daily: YYYY-MM-DD`, under one 「每日筆記」 page per workspace (marked
  * `dailyRoot: true`). A template page with `dailyTemplate: true` fills new
  * days. Requests for the same day are serialized so it is created once.
+ *
+ * @param {{ store: Pick<ContentStore, 'list'>, save: (payload: NotePayload) => Promise<StoredPage> }} options
  */
 export function createDailyNotes({ store, save }) {
+  /** @type {Map<string, ReturnType<typeof create>>} */
   const pending = new Map();
+  /**
+   * @param {unknown} workspaceId
+   * @param {string} day
+   */
   async function open(workspaceId, day) {
     if (!isValidDay(day)) throw new ContentError('Invalid day', 400);
     const key = `${workspaceId}:${day}`;
@@ -20,14 +29,21 @@ export function createDailyNotes({ store, save }) {
         key,
         create(workspaceId, day).finally(() => pending.delete(key))
       );
-    return pending.get(key);
+    // Set just above when missing.
+    return /** @type {ReturnType<typeof create>} */ (pending.get(key));
   }
+  /**
+   * @param {unknown} workspaceId
+   * @param {string} day
+   * @returns {Promise<{ page: StoredPage, created: boolean }>}
+   */
   async function create(workspaceId, day) {
     const pages = (await store.list()).filter(
       (page) => !page.deletedAt && page.workspaceId === workspaceId
     );
     const existing = pages.find((page) => page.frontmatter.daily === day);
     if (existing) return { page: existing, created: false };
+    /** @type {StoredPage | undefined} */
     let root = pages.find((page) => page.frontmatter.dailyRoot === true);
     if (!root)
       root = await save({
@@ -63,7 +79,12 @@ export function createDailyNotes({ store, save }) {
     });
     return { page, created: true };
   }
-  /** Days with a daily note in a month (`2026-11`). */
+  /**
+   * Days with a daily note in a month (`2026-11`).
+   *
+   * @param {unknown} workspaceId
+   * @param {string} value
+   */
   async function month(workspaceId, value) {
     if (!/^\d{4}-\d{2}$/.test(value))
       throw new ContentError('Invalid month', 400);

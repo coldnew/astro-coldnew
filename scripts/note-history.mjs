@@ -1,3 +1,4 @@
+// @ts-check
 import { createHash, randomUUID } from 'node:crypto';
 import {
   mkdir,
@@ -17,13 +18,14 @@ export const CHECKPOINT_WINDOW_MS = 10 * 60 * 1000;
 const KEEP = 100;
 const VERSION = /^\d{8}T\d{9}Z(?:-[a-f0-9]{8})?\.mdx$/;
 
-const pageDir = (root, pageId) =>
+const pageDir = (/** @type {string} */ root, /** @type {unknown} */ pageId) =>
   path.join(
     root,
     createHash('sha256').update(String(pageId)).digest('hex').slice(0, 32)
   );
-const stamp = (date) => date.toISOString().replace(/[-:.]/g, '');
-const parseStamp = (name) => {
+const stamp = (/** @type {Date} */ date) =>
+  date.toISOString().replace(/[-:.]/g, '');
+const parseStamp = (/** @type {string} */ name) => {
   const match = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(\d{3})Z/.exec(
     name
   );
@@ -35,11 +37,15 @@ const parseStamp = (name) => {
 /**
  * Private page history: full MDX files under `workspace/history/`, never in
  * Git or the public build. A checkpoint keeps the state *before* a save.
+ *
+ * @param {string} root
+ * @param {{ now?: () => Date, windowMs?: number }} [options]
  */
 export function createNoteHistory(
   root,
   { now = () => new Date(), windowMs = CHECKPOINT_WINDOW_MS } = {}
 ) {
+  /** @param {unknown} pageId */
   async function names(pageId) {
     try {
       return (await readdir(pageDir(root, pageId)))
@@ -47,11 +53,19 @@ export function createNoteHistory(
         .sort()
         .reverse();
     } catch (error) {
-      if (error.code === 'ENOENT') return [];
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+        return [];
       throw error;
     }
   }
-  /** Saves `raw` unless a checkpoint was taken within the window (or forced). */
+  /**
+   * Saves `raw` unless a checkpoint was taken within the window (or forced).
+   *
+   * @param {unknown} pageId
+   * @param {string} raw
+   * @param {{ force?: boolean }} [options]
+   * @returns {Promise<string | null>} the new version id, or null when none was taken
+   */
   async function checkpoint(pageId, raw, { force = false } = {}) {
     const dir = pageDir(root, pageId);
     const existing = await names(pageId);
@@ -72,6 +86,7 @@ export function createNoteHistory(
       await rm(path.join(dir, old), { force: true });
     return name;
   }
+  /** @param {unknown} pageId */
   async function list(pageId) {
     const dir = pageDir(root, pageId);
     return Promise.all(
@@ -87,6 +102,10 @@ export function createNoteHistory(
       })
     );
   }
+  /**
+   * @param {unknown} pageId
+   * @param {unknown} id
+   */
   async function read(pageId, id) {
     if (typeof id !== 'string' || !VERSION.test(id))
       throw new ContentError('Invalid version', 400);
@@ -94,7 +113,7 @@ export function createNoteHistory(
     try {
       raw = await readFile(path.join(pageDir(root, pageId), id), 'utf8');
     } catch (error) {
-      if (error.code === 'ENOENT')
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
         throw new ContentError('Version not found', 404);
       throw error;
     }

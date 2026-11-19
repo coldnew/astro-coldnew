@@ -1,3 +1,4 @@
+// @ts-check
 import { fromHtml } from 'hast-util-from-html';
 import sharp from 'sharp';
 import { ContentError } from './content-store.mjs';
@@ -6,7 +7,12 @@ const PAGE_LIMIT = 2 * 1024 * 1024;
 const IMAGE_LIMIT = 10 * 1024 * 1024;
 const TIMEOUT = 10_000;
 
-/** The first `limit` bytes of a response body; larger bodies are an error. */
+/**
+ * The first `limit` bytes of a response body; larger bodies are an error.
+ *
+ * @param {Response} response
+ * @param {number} limit
+ */
 async function readLimited(response, limit) {
   const chunks = [];
   let size = 0;
@@ -21,7 +27,11 @@ async function readLimited(response, limit) {
   return Buffer.concat(chunks);
 }
 
-/** A web URL a bookmark may point to, or a 400. */
+/**
+ * A web URL a bookmark may point to, or a 400.
+ *
+ * @param {unknown} value
+ */
 export function bookmarkUrl(value) {
   let url;
   try {
@@ -39,18 +49,25 @@ export function bookmarkUrl(value) {
   return url;
 }
 
-const clip = (value, length) => {
+const clip = (/** @type {unknown} */ value, /** @type {number} */ length) => {
   const text = String(value ?? '')
     .replace(/\s+/g, ' ')
     .trim();
   return text.length > length ? `${text.slice(0, length - 1)}…` : text;
 };
 
-/** Title, description, image and site name from a page's HTML head. */
+/**
+ * Title, description, image and site name from a page's HTML head.
+ *
+ * @param {string} html
+ * @param {string | URL} base
+ */
 export function readOpenGraph(html, base) {
   const tree = fromHtml(html);
+  /** @type {Map<string, string>} */
   const meta = new Map();
   let title = '';
+  /** @param {any} node a hast node */
   const walk = (node) => {
     if (node.type === 'element') {
       if (node.tagName === 'meta') {
@@ -65,7 +82,9 @@ export function readOpenGraph(html, base) {
           meta.set(key, node.properties.content);
       } else if (node.tagName === 'title' && !title)
         title = (node.children ?? [])
-          .map((child) => (child.type === 'text' ? child.value : ''))
+          .map((/** @type {any} */ child) =>
+            child.type === 'text' ? child.value : ''
+          )
           .join('');
       // The body never holds a page's metadata.
       if (node.tagName === 'body') return;
@@ -73,7 +92,8 @@ export function readOpenGraph(html, base) {
     for (const child of node.children ?? []) walk(child);
   };
   walk(tree);
-  const pick = (...keys) => keys.map((key) => meta.get(key)).find(Boolean);
+  const pick = (/** @type {string[]} */ ...keys) =>
+    keys.map((key) => meta.get(key)).find(Boolean);
   let image;
   const rawImage = pick('og:image:secure_url', 'og:image', 'twitter:image');
   if (rawImage)
@@ -93,7 +113,12 @@ export function readOpenGraph(html, base) {
   };
 }
 
-/** The charset a response declares, in its header or its first bytes. */
+/**
+ * The charset a response declares, in its header or its first bytes.
+ *
+ * @param {Buffer} bytes
+ * @param {string} contentType
+ */
 function decode(bytes, contentType) {
   const declared =
     /charset=["']?([\w-]+)/i.exec(contentType)?.[1] ??
@@ -111,8 +136,14 @@ function decode(bytes, contentType) {
  * Bookmark cards are made on the server: the page is fetched once, its Open
  * Graph image is copied into the notes (content-hashed WebP), and readers'
  * browsers never load the third-party site.
+ *
+ * @param {{ fetchImpl?: typeof fetch, saveImage: (bytes: Buffer) => Promise<string> }} options
  */
 export function createBookmarkService({ fetchImpl = fetch, saveImage }) {
+  /**
+   * @param {string} source
+   * @param {AbortSignal} signal
+   */
   async function copyImage(source, signal) {
     try {
       const response = await fetchImpl(source, {
@@ -141,6 +172,7 @@ export function createBookmarkService({ fetchImpl = fetch, saveImage }) {
       return undefined;
     }
   }
+  /** @param {unknown} value */
   async function preview(value) {
     const url = bookmarkUrl(value);
     const signal = AbortSignal.timeout(TIMEOUT);

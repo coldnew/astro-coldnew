@@ -1,3 +1,4 @@
+// @ts-check
 import rehypeParse from 'rehype-parse';
 import rehypeRemark from 'rehype-remark';
 import remarkGfm from 'remark-gfm';
@@ -65,6 +66,8 @@ query questionOfToday {
  * - http://leetcode.com/problems/3sum
  * - leetcode.com/problems/two-sum
  * - two-sum
+ *
+ * @param {unknown} input
  */
 export function extractLeetCodeSlug(input) {
   if (typeof input !== 'string') {
@@ -99,6 +102,8 @@ export function extractLeetCodeSlug(input) {
 
 /**
  * Converts LeetCode problem description HTML to clean Markdown.
+ *
+ * @param {unknown} html
  */
 export async function htmlToMarkdown(html) {
   if (!html || typeof html !== 'string') return '';
@@ -112,13 +117,33 @@ export async function htmlToMarkdown(html) {
 }
 
 /**
+ * @typedef {{ lang: string, langSlug: string, code: string }} CodeSnippet
+ * @typedef {{
+ *   lcId: string,
+ *   title: string,
+ *   titleSlug: string,
+ *   difficulty: string,
+ *   tags: string[],
+ *   markdown: string,
+ *   codeSnippets: CodeSnippet[],
+ *   url: string,
+ * }} LeetCodeQuestion
+ */
+
+/**
  * Creates a LeetCode service for fetching question data.
+ *
+ * @param {{ fetchImpl?: typeof fetch, endpoint?: string, timeoutMs?: number }} [options]
  */
 export function createLeetCodeService({
   fetchImpl = fetch,
   endpoint = LEETCODE_GRAPHQL_ENDPOINT,
   timeoutMs = 10000,
 } = {}) {
+  /**
+   * @param {unknown} input
+   * @returns {Promise<LeetCodeQuestion>}
+   */
   async function fetchQuestion(input) {
     const titleSlug = extractLeetCodeSlug(input);
     const signal = AbortSignal.timeout(timeoutMs);
@@ -138,7 +163,10 @@ export function createLeetCodeService({
         signal,
       });
     } catch (err) {
-      if (err.name === 'AbortError' || err.name === 'TimeoutError') {
+      if (
+        /** @type {Error} */ (err).name === 'AbortError' ||
+        /** @type {Error} */ (err).name === 'TimeoutError'
+      ) {
         throw new ContentError('連線至 LeetCode 逾時，請稍後重試。', 504);
       }
       throw new ContentError(
@@ -179,13 +207,19 @@ export function createLeetCodeService({
       title: question.title || '',
       titleSlug: question.titleSlug || titleSlug,
       difficulty: question.difficulty || 'Medium',
-      tags: (question.topicTags || []).map((tag) => tag.name),
+      tags: (question.topicTags || []).map(
+        (/** @type {{ name: string }} */ tag) => tag.name
+      ),
       markdown,
-      codeSnippets: (question.codeSnippets || []).map((snippet) => ({
-        lang: snippet.lang,
-        langSlug: snippet.langSlug,
-        code: snippet.code,
-      })),
+      codeSnippets: (question.codeSnippets || []).map(
+        (
+          /** @type {{ lang: string, langSlug: string, code: string }} */ snippet
+        ) => ({
+          lang: snippet.lang,
+          langSlug: snippet.langSlug,
+          code: snippet.code,
+        })
+      ),
       url: `https://leetcode.com/problems/${question.titleSlug || titleSlug}/`,
     };
   }
@@ -207,7 +241,10 @@ export function createLeetCodeService({
         signal,
       });
     } catch (err) {
-      if (err.name === 'AbortError' || err.name === 'TimeoutError') {
+      if (
+        /** @type {Error} */ (err).name === 'AbortError' ||
+        /** @type {Error} */ (err).name === 'TimeoutError'
+      ) {
         throw new ContentError('連線至 LeetCode 逾時，請稍後重試。', 504);
       }
       throw new ContentError(
@@ -251,13 +288,19 @@ export function createLeetCodeService({
         title: question.title || '',
         titleSlug: question.titleSlug,
         difficulty: question.difficulty || 'Medium',
-        tags: (question.topicTags || []).map((tag) => tag.name),
+        tags: (question.topicTags || []).map(
+          (/** @type {{ name: string }} */ tag) => tag.name
+        ),
         markdown,
-        codeSnippets: (question.codeSnippets || []).map((snippet) => ({
-          lang: snippet.lang,
-          langSlug: snippet.langSlug,
-          code: snippet.code,
-        })),
+        codeSnippets: (question.codeSnippets || []).map(
+          (
+            /** @type {{ lang: string, langSlug: string, code: string }} */ snippet
+          ) => ({
+            lang: snippet.lang,
+            langSlug: snippet.langSlug,
+            code: snippet.code,
+          })
+        ),
         url: `https://leetcode.com/problems/${question.titleSlug}/`,
       },
     };

@@ -1,15 +1,28 @@
+// @ts-check
+/** @import { ContentStore } from './note-types' */
+/** @import { createLeetCodeService } from './leetcode-service.mjs' */
 import { dayString } from '../src/lib/date-mention.js';
 import { extractTestCasesFromMarkdown } from '../src/lib/leetcode-testcases.ts';
 import { ContentError } from './content-errors.mjs';
 
 /**
  * Service to import LeetCode questions into a workspace's Problem database.
+ *
+ * @param {{
+ *   store: ContentStore,
+ *   leetcode: Pick<ReturnType<typeof createLeetCodeService>, 'fetchQuestion'>,
+ *   now?: () => Date,
+ * }} services
  */
 export function createLeetCodeImporter({
   store,
   leetcode,
   now = () => new Date(),
 }) {
+  /**
+   * @param {{ workspaceId?: any, url?: any, targetDatabaseId?: any, status?: string, preferredLang?: string }} request
+   *   a request body
+   */
   async function importQuestion({
     workspaceId,
     url,
@@ -47,7 +60,8 @@ export function createLeetCodeImporter({
         (p) =>
           p.frontmatter.database &&
           ((p.frontmatter.database.properties || []).some(
-            (prop) => prop.name === '題號' || prop.name === 'lcId'
+            (/** @type {{ name?: unknown }} */ prop) =>
+              prop.name === '題號' || prop.name === 'lcId'
           ) ||
             p.title.includes('LeetCode') ||
             p.title.includes('題庫'))

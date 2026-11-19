@@ -1,3 +1,5 @@
+// @ts-check
+/** @import { PageSummary } from './note-types' */
 import { toString as nodeText } from 'mdast-util-to-string';
 import remarkGfm from 'remark-gfm';
 import remarkMdx from 'remark-mdx';
@@ -11,9 +13,18 @@ const CONTEXT = new Set(['paragraph', 'heading', 'tableCell']);
 const PAGE = /^page:([^?#\s]+)(?:#[^\s]*)?$/;
 
 /**
+ * @typedef {{ target: string, text: string, context: string, offset: number }} PageMention
+ * @typedef {Map<string, { revision: string, mentions: PageMention[] | null }>} BacklinkCache
+ */
+
+/**
  * `page:` links found by the Markdown/MDX parser, with the sentence around them.
  * Code, comments and expressions are not link nodes, so they never count.
  * Returns null when the source cannot be parsed; callers must not guess.
+ *
+ * @param {string} markdown
+ * @param {string} [format] `md` or `mdx`
+ * @returns {PageMention[] | null}
  */
 export function pageMentions(markdown, format = 'mdx') {
   let tree;
@@ -22,8 +33,14 @@ export function pageMentions(markdown, format = 'mdx') {
   } catch {
     return null;
   }
+  /** @type {Map<string, string>} */
   const definitions = new Map();
+  /** @type {{ node: any, context: any }[]} */
   const found = [];
+  /**
+   * @param {any} node an mdast node
+   * @param {any} context the enclosing paragraph, heading or table cell
+   */
   const walk = (node, context) => {
     const here = CONTEXT.has(node.type) ? node : context;
     if (node.type === 'definition') {
@@ -35,6 +52,7 @@ export function pageMentions(markdown, format = 'mdx') {
     for (const child of node.children ?? []) walk(child, here);
   };
   walk(tree, undefined);
+  /** @type {PageMention[]} */
   const mentions = [];
   for (const { node, context } of found) {
     const target =
@@ -54,7 +72,12 @@ export function pageMentions(markdown, format = 'mdx') {
   return mentions;
 }
 
-/** Shortens long paragraphs around the link text. */
+/**
+ * Shortens long paragraphs around the link text.
+ *
+ * @param {string} context
+ * @param {string} text
+ */
 export function excerpt(context, text, max = 160) {
   if (context.length <= max) return context;
   const index = Math.max(0, context.indexOf(text));
@@ -66,8 +89,13 @@ export function excerpt(context, text, max = 160) {
 /**
  * Pages linking to `targetId`, each with the paragraphs that mention it.
  * `cache` maps page id → { revision, mentions } so unchanged pages are not reparsed.
+ *
+ * @param {string} targetId
+ * @param {PageSummary[]} pages
+ * @param {BacklinkCache} [cache]
  */
 export function backlinks(targetId, pages, cache = new Map()) {
+  /** @type {{ id: string, title: string, path: string, workspaceId: string, mentions: { text: string, excerpt: string, offset: number }[] }[]} */
   const results = [];
   let unreadable = 0;
   for (const page of pages) {

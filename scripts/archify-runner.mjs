@@ -251,8 +251,15 @@ export function prepareCandidate(input, type, repo) {
 }
 
 /**
+ * @typedef {{ ok: false, category: string, hint: string, errors: unknown[] }} RenderFailure
+ * @typedef {{ ok: true, html: Buffer, candidate: any, evidence: boolean }} RenderSuccess
+ */
+
+/**
  * validate → deliver. Returns `{ ok: true, html, candidate, evidence }` or a
  * classified failure for the model to repair.
+ *
+ * @returns {Promise<RenderFailure | RenderSuccess>}
  */
 export async function renderCandidate({
   archify,

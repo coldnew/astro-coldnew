@@ -1,8 +1,11 @@
+// @ts-check
+/** @import { ContentStore, PageSummary } from './note-types' */
+/** @import { createPublicationStore } from './publication-store.mjs' */
 import { createHash } from 'node:crypto';
 import { liveTrashDescendants, trashedWith } from '../src/lib/trash-pages.mjs';
 import { ContentError } from './content-errors.mjs';
 
-const ref = (page) => ({
+const ref = (/** @type {PageSummary} */ page) => ({
   id: page.id,
   path: page.path,
   revision: page.revision,
@@ -10,8 +13,16 @@ const ref = (page) => ({
   workspaceId: page.workspaceId,
 });
 
-/** A read-only, server-derived review. Unknown body fields never enter the dialog. */
+/**
+ * A read-only, server-derived review. Unknown body fields never enter the dialog.
+ *
+ * @param {{ store: ContentStore, publications: Pick<ReturnType<typeof createPublicationStore>, 'manifest'> }} services
+ */
 export function createTrashReview({ store, publications }) {
+  /**
+   * @param {{ kind: any, targets: any, workspaceId?: any }} request
+   *   request body fields, validated here
+   */
   async function prepare({ kind, targets, workspaceId }) {
     if (
       !['move', 'purge'].includes(kind) ||
@@ -48,7 +59,7 @@ export function createTrashReview({ store, publications }) {
         const scope = workspaceId ?? target.workspaceId;
         if (
           kind !== 'purge' ||
-          error.status !== 404 ||
+          /** @type {{ status?: number }} */ (error).status !== 404 ||
           typeof scope !== 'string'
         )
           throw error;
@@ -125,6 +136,11 @@ export function createTrashReview({ store, publications }) {
     }
     return { kind, groups };
   }
+  /**
+   * @param {string} kind
+   * @param {any} target a request body target, validated by prepare
+   * @param {unknown} [workspaceId]
+   */
   async function guard(kind, target, workspaceId) {
     if (target.review === undefined) return; // Legacy/API callers still use root revision checks.
     const {

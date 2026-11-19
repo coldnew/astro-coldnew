@@ -3,7 +3,7 @@ import { createNotePatch } from '../src/lib/note-patch.ts';
 
 /**
  * @typedef {{ id: string, workspaceId: string, path: string, revision: string, markdown: string, frontmatter: Record<string, unknown>, previewUrl: string }} DeltaPage
- * @typedef {{ type: string, path: string, revision?: string, [key: string]: unknown }} WorkspaceChange
+ * @typedef {{ type: string, path?: string, revision?: string | null }} WorkspaceChange
  */
 
 /**

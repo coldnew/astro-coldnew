@@ -1,9 +1,11 @@
+// @ts-check
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import matter from 'gray-matter';
 import { ContentError } from './content-errors.mjs';
 
+/** @param {unknown} value */
 export function titleFileName(value) {
   let title = String(value)
     .normalize('NFC')
@@ -24,9 +26,18 @@ export function titleFileName(value) {
     title = `note-${title || 'untitled'}`;
   return title;
 }
-export const validWorkspaceId = (value) =>
+/** @returns {value is string} */
+export const validWorkspaceId = (/** @type {unknown} */ value) =>
   typeof value === 'string' && /^[a-z0-9-]{1,80}$/.test(value);
 export { atomicJson as atomicNoteJson } from './atomic-json.mjs';
+/**
+ * @typedef {{ version: number, redirects: Record<string, { id: string, target: string }> }} PathRedirects
+ */
+
+/**
+ * @param {string} root
+ * @returns {Promise<{ value: PathRedirects, raw: string | null }>}
+ */
 export async function pathRedirectState(root) {
   try {
     const raw = await readFile(path.join(root, '.paths.json'), 'utf8');
@@ -49,14 +60,22 @@ export async function pathRedirectState(root) {
     }
     return { value, raw };
   } catch (error) {
-    if (error.code === 'ENOENT')
+    if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
       return { value: { version: 1, redirects: {} }, raw: null };
     throw new ContentError('筆記路徑索引損壞，請從 Git 還原 .paths.json', 409);
   }
 }
+/** @param {string} root */
 export async function pathRedirects(root) {
   return (await pathRedirectState(root)).value;
 }
+/**
+ * @param {unknown} workspaceId
+ * @param {unknown} title
+ * @param {string} extension
+ * @param {Map<string, string>} occupied owner id by normalized path
+ * @param {unknown} id
+ */
 export function chooseTitlePath(workspaceId, title, extension, occupied, id) {
   if (!validWorkspaceId(workspaceId))
     throw new ContentError('Invalid workspace ID');
@@ -79,15 +98,26 @@ export function chooseTitlePath(workspaceId, title, extension, occupied, id) {
  * js-yaml 3 (bundled with gray-matter) writes emoji as "\\U0001F4D8". Put the
  * character back inside its double-quoted scalar so the file stays readable;
  * an escaped backslash before "U" is left alone.
+ *
+ * @param {string} header
  */
 export function readableYaml(header) {
   // Backslash escapes exist only inside double-quoted scalars.
   return header.replace(/"(?:[^"\\\n]|\\.)*"/g, (quoted) =>
-    quoted.replace(/\\(\\|U([0-9A-Fa-f]{8}))/g, (sequence, _, hex) =>
-      hex ? String.fromCodePoint(Number.parseInt(hex, 16)) : sequence
+    quoted.replace(
+      /\\(\\|U([0-9A-Fa-f]{8}))/g,
+      (
+        sequence,
+        /** @type {string} */ _,
+        /** @type {string | undefined} */ hex
+      ) => (hex ? String.fromCodePoint(Number.parseInt(hex, 16)) : sequence)
     )
   );
 }
+/**
+ * @param {string} markdown
+ * @param {Record<string, unknown>} metadata
+ */
 export function stringifyNote(markdown, metadata) {
   const escaped = matter.stringify('', metadata);
   const readable = readableYaml(escaped);

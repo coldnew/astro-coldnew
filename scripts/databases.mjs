@@ -1,3 +1,4 @@
+/** @import { ContentStore, NotePayload } from './note-types' */
 import { isDeepStrictEqual } from 'node:util';
 import { parseCsv, toCsv, unguard } from '../src/lib/csv.ts';
 import {
@@ -104,6 +105,13 @@ function inferType(values) {
  * Database pages and their rows. Every write goes through `save` (revision
  * checked, checkpointed); schema changes for one database are serialized,
  * and renames/deletes rewrite each row's `properties` in turn.
+ *
+ * @param {{
+ *   store: ContentStore,
+ *   save: (payload: NotePayload) => Promise<any>,
+ *   operationsDirectory?: string,
+ *   saveMany?: (payloads: NotePayload[]) => Promise<any[]>,
+ * }} options
  */
 export function createDatabases({
   store,

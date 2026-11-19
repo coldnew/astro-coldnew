@@ -1,3 +1,6 @@
+// @ts-check
+/** @import { ContentStore, NotePayload, StoredPage } from './note-types' */
+/** @import { createWorkspaceGit } from './workspace-git.mjs' */
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { open, realpath } from 'node:fs/promises';
@@ -7,11 +10,23 @@ import { ContentError } from './content-errors.mjs';
 import { pathRedirects } from './note-paths.mjs';
 import { localReference, noteReferences } from './note-references.mjs';
 
-const digest = (value) => createHash('sha256').update(value).digest('hex');
-const unavailable = (message) => new ContentError(message, 409);
+const digest = (/** @type {string | Buffer} */ value) =>
+  createHash('sha256').update(value).digest('hex');
+const unavailable = (/** @type {string} */ message) =>
+  new ContentError(message, 409);
 const TTL = 10 * 60 * 1000;
 
-/** Short-lived review plans; durable write acknowledgements use the existing save service. */
+/**
+ * Short-lived review plans; durable write acknowledgements use the existing save service.
+ *
+ * @param {{
+ *   git: Pick<ReturnType<typeof createWorkspaceGit>, 'noteVersion'>,
+ *   store: ContentStore,
+ *   notesRoot: string,
+ *   checkpoint: (page: StoredPage, options?: { force?: boolean }) => Promise<unknown>,
+ *   save: (payload: NotePayload) => Promise<{ post: StoredPage }>,
+ * }} services
+ */
 export function createGitNoteRestore({
   git,
   store,
@@ -19,7 +34,17 @@ export function createGitNoteRestore({
   checkpoint,
   save,
 }) {
+  /**
+   * @type {Map<string, {
+   *   input: Record<string, unknown>,
+   *   preview: Awaited<ReturnType<typeof candidate>>,
+   *   token: string,
+   *   created: number,
+   *   state: string,
+   * }>}
+   */
   const plans = new Map();
+  /** @param {any} input a request body, checked here */
   async function page(input) {
     if (
       !input ||
@@ -34,6 +59,10 @@ export function createGitNoteRestore({
       throw unavailable('鎖定或垃圾桶中的筆記不能還原 Git 內容。');
     return current;
   }
+  /**
+   * @param {string} markdown
+   * @param {string} historicalPath
+   */
   async function assets(markdown, historicalPath) {
     if (
       !historicalPath ||
@@ -72,7 +101,7 @@ export function createGitNoteRestore({
       ).markdown;
     } catch (cause) {
       throw unavailable(
-        `歷史正文無法安全核對連結，未重新序列化或執行 MDX。${cause.message}`
+        `歷史正文無法安全核對連結，未重新序列化或執行 MDX。${/** @type {Error} */ (cause).message}`
       );
     }
     if (targets.size > 200) throw unavailable('附件數量超過本次還原上限。');
@@ -124,7 +153,7 @@ export function createGitNoteRestore({
           digest: digest(bytes.subarray(0, length)),
         });
       } catch (cause) {
-        if (cause.code === 'ENOENT')
+        if (/** @type {NodeJS.ErrnoException} */ (cause).code === 'ENOENT')
           throw unavailable(
             `歷史附件已遺失：${target}。本次只還原筆記，請先恢復附件。`
           );
@@ -135,6 +164,7 @@ export function createGitNoteRestore({
     }
     return { markdown: rewritten, assets: verified };
   }
+  /** @param {any} input */
   async function candidate(input) {
     const current = await page(input);
     const source = await git.noteVersion(
@@ -160,6 +190,7 @@ export function createGitNoteRestore({
       ...mapped,
     };
   }
+  /** @param {any} input a request body */
   async function prepare(input) {
     for (const [id, item] of plans)
       if (Date.now() - item.created > TTL) plans.delete(id);
@@ -184,6 +215,7 @@ export function createGitNoteRestore({
     });
     return { id, token, ...preview };
   }
+  /** @param {any} input a request body */
   async function apply(input) {
     const plan = plans.get(input?.id);
     if (!plan || plan.token !== input.token || Date.now() - plan.created > TTL)
