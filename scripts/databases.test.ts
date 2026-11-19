@@ -282,6 +282,52 @@ test('two-way relations stay in sync and rollups are computed on read', async ()
   void store;
 });
 
+test('a rollup whose relation was deleted reads as empty', async () => {
+  const { db } = await setup();
+  const projects = await db.create({ workspaceId: 'personal', title: '專案' });
+  const tasks = await db.create({ workspaceId: 'personal', title: '任務' });
+  const web = await db.addRow(projects.id, { title: '網站' });
+  await db.changeSchema(tasks.id, {
+    type: 'add',
+    property: { name: '所屬專案', type: 'relation', database: projects.id },
+  });
+  for (const [name, fn] of [
+    ['數量', 'count'],
+    ['專案名', 'show'],
+    ['合計', 'sum'],
+  ])
+    await db.changeSchema(tasks.id, {
+      type: 'add',
+      property: { name, type: 'rollup', relation: '所屬專案', fn },
+    });
+  const task = await db.addRow(tasks.id, {
+    title: '設計',
+    values: { 所屬專案: [web.id] },
+  });
+  expect((await db.get(tasks.id)).rows[0].values).toMatchObject({
+    數量: 1,
+    專案名: ['網站'],
+  });
+  await db.changeSchema(tasks.id, { type: 'delete', name: '所屬專案' });
+  // A property that later takes the old name is not a relation.
+  await db.changeSchema(tasks.id, {
+    type: 'add',
+    property: { name: '所屬專案', type: 'multi_select' },
+  });
+  const row = (await db.get(tasks.id)).rows[0];
+  await db.setCell({
+    path: task.path,
+    revision: row.revision,
+    property: '所屬專案',
+    value: ['甲', '乙'],
+  });
+  expect((await db.get(tasks.id)).rows[0].values).toMatchObject({
+    數量: null,
+    專案名: null,
+    合計: null,
+  });
+});
+
 test('new rows start from defaults and the row template', async () => {
   const { db, store } = await setup();
   const template = await store.save({

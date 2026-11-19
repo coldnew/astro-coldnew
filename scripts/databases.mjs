@@ -240,20 +240,17 @@ export function createDatabases({
       for (const property of schema.properties) {
         if (property.type !== 'rollup') continue;
         const relation = schema.properties.find(
-          (p) => p.name === property.relation
+          (p) => p.name === property.relation && p.type === 'relation'
         );
-        // The cast only types the keys: without a relation these read the
-        // key `undefined`, which is absent.
-        const targets =
-          related[/** @type {{ database: string }} */ (relation)?.database] ??
-          [];
-        const ids = Array.isArray(
-          values[/** @type {{ name: string }} */ (relation)?.name]
-        )
-          ? /** @type {string[]} */ (
-              values[/** @type {Property} */ (relation).name]
-            )
-          : [];
+        // The relation was deleted (or its name now belongs to another
+        // type): there is nothing to roll up, not a count of zero.
+        if (!relation?.database) {
+          values[property.name] = null;
+          continue;
+        }
+        const targets = related[relation.database] ?? [];
+        const linked = values[relation.name];
+        const ids = Array.isArray(linked) ? linked : [];
         // `filter(Boolean)` drops the ids that matched no row.
         const picked = /** @type {Row[]} */ (
           ids
