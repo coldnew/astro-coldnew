@@ -6,6 +6,7 @@ import { parseKnowledge } from '../src/lib/knowledge-syntax.ts';
 import { applyNotePatch, isNotePatch } from '../src/lib/note-patch.ts';
 import { ContentError } from './content-errors.mjs';
 import { timeNotePhase, timeNotePhaseSync } from './lib/note-timing.mjs';
+
 /** @import { NotePatch } from '../src/lib/note-patch.ts' */
 /** @import { ContentStore, NotePayload, StoredPage } from './note-types' */
 
