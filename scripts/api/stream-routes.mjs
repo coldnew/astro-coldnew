@@ -2,6 +2,7 @@
 /** @import { EventStream, RouteServices } from './route-services' */
 import { randomUUID } from 'node:crypto';
 import { ContentError } from '../content-store.mjs';
+import { parseJsonObject } from './json-body.mjs';
 
 /**
  * Live routes: presence heartbeats, the per-page presence stream and the
@@ -27,7 +28,7 @@ export function createStreamRoutes({
       method: 'POST',
       path: '/api/cms/presence',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const pages = await store.list();
         if (
           !pages.some((page) => page.id === payload?.pageId && !page.deletedAt)

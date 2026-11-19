@@ -63,15 +63,15 @@ test('POST inbox appends to the workspace inbox page and returns it', async () =
       },
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "no text": {
         "json": {
@@ -178,15 +178,15 @@ test('POST daily answers 201 when it creates the day and 200 when it exists', as
       },
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "month bad": {
         "json": {

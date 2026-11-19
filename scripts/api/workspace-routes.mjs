@@ -3,6 +3,7 @@
 import { workspaceFeatures } from '../../src/lib/workspace-features.ts';
 import { ContentError } from '../content-store.mjs';
 import { applyNotionImport, planNotionImport } from '../notion-importer.mjs';
+import { parseJsonObject } from './json-body.mjs';
 
 /**
  * Workspace routes: listing, creating and configuring workspaces,
@@ -39,7 +40,7 @@ export function createWorkspaceRoutes({
       method: 'POST',
       path: '/api/cms/workspaces',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         sendJson(res, 201, {
           workspace: await withSource(() => workspaces.create(payload.name)),
         });
@@ -51,7 +52,7 @@ export function createWorkspaceRoutes({
       method: 'POST',
       path: '/api/cms/workspaces/settings',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         if (!Array.isArray(payload.features))
           throw new ContentError('features must be a list');
         const features = workspaceFeatures(payload.features);
@@ -79,7 +80,7 @@ export function createWorkspaceRoutes({
       method: 'POST',
       path: '/api/cms/blueprints/plan',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         sendJson(res, 200, {
           plan: blueprints.plan(payload),
         });
@@ -90,7 +91,7 @@ export function createWorkspaceRoutes({
       method: 'POST',
       path: '/api/cms/blueprints/apply',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const result = await withSource(() => blueprints.apply(payload.plan));
         sendJson(res, 201, {
           workspace: result.workspace,
@@ -103,7 +104,7 @@ export function createWorkspaceRoutes({
       method: 'POST',
       path: '/api/cms/blueprints/export',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         sendJson(res, 200, {
           blueprint: await withSource(() =>
             blueprints.exportWorkspace(payload)
@@ -149,7 +150,7 @@ export function createWorkspaceRoutes({
       method: 'POST',
       path: '/api/cms/transfer',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
         sendJson(res, 200, { post: detail(await store.transfer(payload)) });
         return;

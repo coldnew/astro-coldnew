@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
 import { ContentError } from '../content-store.mjs';
+import { parseJsonObject } from './json-body.mjs';
 
 /**
  * Database routes: reading a database, CSV export, creating one, and the
@@ -50,7 +51,7 @@ export function createDatabaseRoutes({
       method: 'POST',
       path: '/api/cms/database',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
         sendJson(res, 201, { post: await databases.create(payload) });
         return;
@@ -60,7 +61,7 @@ export function createDatabaseRoutes({
       method: 'POST',
       path: (pathname) => pathname.startsWith('/api/cms/database/'),
       handler: async ({ req, res, url }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const action = url.pathname.slice('/api/cms/database/'.length);
         const result =
           action === 'row'

@@ -118,15 +118,15 @@ test('history lists checkpoints, reads one version and restores it', async () =>
       },
       "restore broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "restore empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "restore stale": {
         "json": {
@@ -246,15 +246,15 @@ test('mentions lists unlinked mentions and mentions/link links one', async () =>
     {
       "link broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "link empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "link moved text": {
         "json": {

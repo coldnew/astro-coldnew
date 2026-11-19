@@ -249,14 +249,14 @@ test('POST index/task reports conflicts and bad input in the shared error format
   expect(gone.status).toBe(404);
   expect(gone.type).toBe(JSON_TYPE);
   expect(Object.keys(JSON.parse(gone.body))).toContain('error');
-  // A body that is not JSON surfaces as a 500 carrying the parser message.
+  // A body that is not JSON is refused as bad input.
   const broken = await post('{not json');
-  expect(broken.status).toBe(500);
+  expect(broken.status).toBe(400);
   expect(broken.type).toBe(JSON_TYPE);
   expect(Object.keys(JSON.parse(broken.body))).toEqual(['error']);
   const empty = await post('');
-  expect(empty.status).toBe(500);
-  expect(JSON.parse(empty.body).error).toBe('Unexpected end of JSON input');
+  expect(empty.status).toBe(400);
+  expect(JSON.parse(empty.body).error).toBe('請求內容不是有效的 JSON。');
   // None of the rejected requests wrote to the page.
   expect(await readFile(path.join(pages, 'plan.mdx'), 'utf8')).toBe(PLAN);
 });

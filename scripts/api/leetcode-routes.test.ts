@@ -139,15 +139,15 @@ test('POST leetcode looks a question up by url or slug', async () => {
     {
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "invalid": {
         "json": {
@@ -244,15 +244,15 @@ test('leetcode/import adds the question to the workspace problem database', asyn
     {
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "no database": {
         "json": {
@@ -333,15 +333,15 @@ test('leetcode/run runs code against the cases and returns the result unwrapped'
     {
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "language": {
         "json": {

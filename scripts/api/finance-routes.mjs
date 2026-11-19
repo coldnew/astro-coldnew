@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
 import { ContentError } from '../content-store.mjs';
+import { parseJsonObject } from './json-body.mjs';
 
 /**
  * Finance routes: receipt upload, download and removal, then every other
@@ -59,7 +60,7 @@ export function createFinanceRoutes({
       method: 'POST',
       path: '/api/cms/finance/receipts/delete',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         sendJson(
           res,
           200,
@@ -75,7 +76,9 @@ export function createFinanceRoutes({
       handler: async ({ req, res, url }) => {
         res.setHeader('Cache-Control', 'no-store');
         const payload =
-          req.method === 'POST' ? JSON.parse(await getRequestBody(req)) : {};
+          req.method === 'POST'
+            ? parseJsonObject(await getRequestBody(req))
+            : {};
         if (!['GET', 'POST'].includes(/** @type {string} */ (req.method)))
           throw new ContentError('Method not allowed', 405);
         sendJson(

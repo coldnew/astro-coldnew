@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
 import { ContentError } from '../content-store.mjs';
+import { parseJsonBody, parseJsonObject } from './json-body.mjs';
 import { PASS } from './route-table.mjs';
 
 /**
@@ -34,7 +35,7 @@ export function createGitRoutes({
       method: 'POST',
       path: '/api/cms/git/prepare',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         sendJson(res, 200, await git.prepareCommit(payload.paths));
         return;
       },
@@ -55,7 +56,7 @@ export function createGitRoutes({
       method: 'POST',
       path: '/api/cms/git/remote/prepare',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         sendJson(res, 200, await git.prepareRemote(payload.operation, payload));
         return;
       },
@@ -67,7 +68,7 @@ export function createGitRoutes({
         sendJson(
           res,
           200,
-          await git.checkRemotePlan(JSON.parse(await getRequestBody(req)))
+          await git.checkRemotePlan(parseJsonObject(await getRequestBody(req)))
         );
         return;
       },
@@ -79,7 +80,7 @@ export function createGitRoutes({
         sendJson(
           res,
           200,
-          await git.applyRemoteFetch(JSON.parse(await getRequestBody(req)))
+          await git.applyRemoteFetch(parseJsonObject(await getRequestBody(req)))
         );
         return;
       },
@@ -91,7 +92,9 @@ export function createGitRoutes({
         sendJson(
           res,
           200,
-          await git.recoverRemoteFetch(JSON.parse(await getRequestBody(req)))
+          await git.recoverRemoteFetch(
+            parseJsonObject(await getRequestBody(req))
+          )
         );
         return;
       },
@@ -103,7 +106,7 @@ export function createGitRoutes({
         sendJson(
           res,
           200,
-          await git.applyRemotePush(JSON.parse(await getRequestBody(req)))
+          await git.applyRemotePush(parseJsonObject(await getRequestBody(req)))
         );
         return;
       },
@@ -115,7 +118,9 @@ export function createGitRoutes({
         sendJson(
           res,
           200,
-          await git.recoverRemotePush(JSON.parse(await getRequestBody(req)))
+          await git.recoverRemotePush(
+            parseJsonObject(await getRequestBody(req))
+          )
         );
         return;
       },
@@ -134,7 +139,7 @@ export function createGitRoutes({
         ]);
         const handler = handlers.get(action);
         if (handler) {
-          const payload = JSON.parse(await getRequestBody(req));
+          const payload = parseJsonBody(await getRequestBody(req));
           if (!payload || typeof payload !== 'object' || Array.isArray(payload))
             throw new ContentError('無效的 Git 設定要求。', 400);
           sendJson(res, 200, await handler(payload));
@@ -150,7 +155,7 @@ export function createGitRoutes({
         sendJson(
           res,
           200,
-          await git.applyRemotePull(JSON.parse(await getRequestBody(req)))
+          await git.applyRemotePull(parseJsonObject(await getRequestBody(req)))
         );
         return;
       },
@@ -162,7 +167,9 @@ export function createGitRoutes({
         sendJson(
           res,
           200,
-          await git.recoverRemotePull(JSON.parse(await getRequestBody(req)))
+          await git.recoverRemotePull(
+            parseJsonObject(await getRequestBody(req))
+          )
         );
         return;
       },
@@ -174,7 +181,7 @@ export function createGitRoutes({
         sendJson(
           res,
           200,
-          await git.reviewRemotePush(JSON.parse(await getRequestBody(req)))
+          await git.reviewRemotePush(parseJsonObject(await getRequestBody(req)))
         );
         return;
       },
@@ -187,7 +194,7 @@ export function createGitRoutes({
           '/api/cms/git/remote/cleanup',
         ].includes(pathname),
       handler: async ({ req, res, url }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         sendJson(
           res,
           200,
@@ -205,7 +212,7 @@ export function createGitRoutes({
         sendJson(
           res,
           200,
-          await git.cancelRemotePlan(JSON.parse(await getRequestBody(req)))
+          await git.cancelRemotePlan(parseJsonObject(await getRequestBody(req)))
         );
         return;
       },
@@ -217,7 +224,7 @@ export function createGitRoutes({
         sendJson(
           res,
           200,
-          await gitRestore.prepare(JSON.parse(await getRequestBody(req)))
+          await gitRestore.prepare(parseJsonObject(await getRequestBody(req)))
         );
         return;
       },
@@ -226,7 +233,7 @@ export function createGitRoutes({
       method: 'POST',
       path: '/api/cms/git/restore/apply',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const result = await withSource(() => gitRestore.apply(payload));
         sendJson(res, 200, { ...result, post: detail(result.post) });
         return;
@@ -239,7 +246,7 @@ export function createGitRoutes({
         sendJson(
           res,
           200,
-          await git.applyCommit(JSON.parse(await getRequestBody(req)))
+          await git.applyCommit(parseJsonObject(await getRequestBody(req)))
         );
         return;
       },
@@ -251,7 +258,7 @@ export function createGitRoutes({
         sendJson(
           res,
           200,
-          await git.recoverCommit(JSON.parse(await getRequestBody(req)))
+          await git.recoverCommit(parseJsonObject(await getRequestBody(req)))
         );
         return;
       },
@@ -263,7 +270,7 @@ export function createGitRoutes({
         sendJson(
           res,
           200,
-          await git.dismissCommit(JSON.parse(await getRequestBody(req)))
+          await git.dismissCommit(parseJsonObject(await getRequestBody(req)))
         );
         return;
       },

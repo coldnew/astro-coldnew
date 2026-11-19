@@ -141,9 +141,9 @@ test('workspaces lists, creates and configures workspaces', async () => {
     {
       "create broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "create duplicate": {
         "json": {
@@ -153,9 +153,9 @@ test('workspaces lists, creates and configures workspaces', async () => {
       },
       "create empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "create {}": {
         "json": {
@@ -165,15 +165,15 @@ test('workspaces lists, creates and configures workspaces', async () => {
       },
       "settings broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "settings empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "settings no id": {
         "json": {
@@ -291,15 +291,15 @@ test('blueprints list, plan, apply and export', async () => {
       },
       "apply broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "apply empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "apply {}": {
         "json": {
@@ -309,15 +309,15 @@ test('blueprints list, plan, apply and export', async () => {
       },
       "export broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "export empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "export unknown": {
         "json": {
@@ -333,15 +333,15 @@ test('blueprints list, plan, apply and export', async () => {
       },
       "plan broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "plan empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "plan no name": {
         "json": {
@@ -440,9 +440,9 @@ test('notion/plan and notion/apply take a ZIP as base64 JSON or as the raw body'
     {
       "notion/apply broken json": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "notion/apply empty": {
         "json": {
@@ -464,9 +464,9 @@ test('notion/plan and notion/apply take a ZIP as base64 JSON or as the raw body'
       },
       "notion/plan broken json": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "notion/plan empty": {
         "json": {
@@ -535,15 +535,15 @@ test('transfer moves a page to another workspace', async () => {
     {
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "missing page": {
         "json": {

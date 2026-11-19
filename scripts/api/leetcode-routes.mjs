@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
 import { runCodeAgainstCases } from '../leetcode-runner.mjs';
+import { parseJsonObject } from './json-body.mjs';
 import { PASS } from './route-table.mjs';
 
 /**
@@ -35,7 +36,7 @@ export function createLeetcodeRoutes({
       method: 'POST',
       path: '/api/cms/leetcode',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         sendJson(res, 200, {
           question: await leetcode.fetchQuestion(
             payload.url || payload.slug || ''
@@ -48,7 +49,7 @@ export function createLeetcodeRoutes({
       method: 'POST',
       path: '/api/cms/leetcode/import',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const result = await withSource(() =>
           leetcodeImporter.importQuestion(payload)
         );
@@ -65,7 +66,7 @@ export function createLeetcodeRoutes({
       method: 'POST',
       path: '/api/cms/leetcode/run',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const runResult = await runCodeAgainstCases({
           lang: payload.lang || 'javascript',
           code: payload.code || '',

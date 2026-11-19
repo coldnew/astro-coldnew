@@ -1,5 +1,7 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
+import { parseJsonObject } from './json-body.mjs';
+
 /**
  * Trash routes: reviewing what a move or purge affects, unfinished
  * operation recovery, moving to and restoring from the trash, permanent
@@ -23,7 +25,7 @@ export function createTrashRoutes({
       method: 'POST',
       path: '/api/cms/trash/review',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const review = await trashReview.prepare(payload);
         for (const group of review.groups)
           await workspaces.require(group.target.workspaceId);
@@ -49,7 +51,7 @@ export function createTrashRoutes({
           '/api/cms/trash/recovery/dismiss',
         ].includes(pathname),
       handler: async ({ req, res, url }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
         const result = url.pathname.endsWith('/retry')
           ? await withSource(() => trashOperations.retry(payload))
@@ -62,7 +64,7 @@ export function createTrashRoutes({
       method: 'POST',
       path: '/api/cms/trash',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const result = await withSource(() => trashOperations.move(payload));
         sendTrashResult(res, { ...result, post: detail(result.post) });
         return;
@@ -72,7 +74,7 @@ export function createTrashRoutes({
       method: 'POST',
       path: '/api/cms/restore',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const result = await withSource(() => trashOperations.restore(payload));
         sendJson(res, result.ok ? 200 : 409, {
           ...result,
@@ -85,7 +87,7 @@ export function createTrashRoutes({
       method: 'POST',
       path: '/api/cms/purge',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const result = await withSource(() => trashOperations.purge(payload));
         sendTrashResult(res, {
           ok: result.ok,
@@ -99,7 +101,7 @@ export function createTrashRoutes({
       method: 'POST',
       path: '/api/cms/trash/empty',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
         sendTrashResult(
           res,

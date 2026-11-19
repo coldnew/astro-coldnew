@@ -103,9 +103,9 @@ test('POST publication-preview projects the summary of the saved note', async ()
     {
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "missing": {
         "json": {
@@ -291,9 +291,9 @@ test('publish refusals keep the shared error format', async () => {
     {
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "draft": {
         "json": {

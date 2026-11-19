@@ -98,9 +98,9 @@ test('POST upload stores an image beside the page and answers its asset', async 
     {
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "empty": {
         "json": {

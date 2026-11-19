@@ -203,85 +203,85 @@ test(
       attempts[`${route} empty`] = await f.post(`/api/cms/git/${route}`);
     }
     expect(attempts).toMatchInlineSnapshot(`
-    {
-      "apply broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+      {
+        "apply broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "apply empty": {
-        "json": {
-          "error": "Unexpected end of JSON input",
+        "apply empty": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "apply {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_STALE",
-          "error": "請填寫 1 至 10000 字元的提交訊息。",
+        "apply {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_STALE",
+            "error": "請填寫 1 至 10000 字元的提交訊息。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "dismiss broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "dismiss broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "dismiss empty": {
-        "json": {
-          "error": "Unexpected end of JSON input",
+        "dismiss empty": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "dismiss {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_STALE",
-          "error": "無效的 Git 提交確認。",
+        "dismiss {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_STALE",
+            "error": "無效的 Git 提交確認。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "prepare broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "prepare broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "prepare empty": {
-        "json": {
-          "error": "Unexpected end of JSON input",
+        "prepare empty": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "prepare {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_STALE",
-          "error": "請選擇 1 至 100 個不重複的來源檔案。",
+        "prepare {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_STALE",
+            "error": "請選擇 1 至 100 個不重複的來源檔案。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "recover broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "recover broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "recover empty": {
-        "json": {
-          "error": "Unexpected end of JSON input",
+        "recover empty": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "recover {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_STALE",
-          "error": "無效的 Git 提交確認。",
+        "recover {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_STALE",
+            "error": "無效的 Git 提交確認。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-    }
-  `);
+      }
+    `);
   },
   GIT_TIMEOUT
 );
@@ -726,230 +726,230 @@ test(
       );
     }
     expect(attempts).toMatchInlineSnapshot(`
-    {
-      "cancel broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+      {
+        "cancel broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "cancel {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "無效的遠端操作確認。",
+        "cancel {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "無效的遠端操作確認。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "check broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "check broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "check {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "無效的遠端操作確認。",
+        "check {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "無效的遠端操作確認。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "cleanup broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "cleanup broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "cleanup {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "無效的遠端操作確認。",
+        "cleanup {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "無效的遠端操作確認。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "cleanup-preview broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "cleanup-preview broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "cleanup-preview {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "無效的遠端操作確認。",
+        "cleanup-preview {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "無效的遠端操作確認。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "create-branch broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "create-branch broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "create-branch {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "無效的遠端操作確認。",
+        "create-branch {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "無效的遠端操作確認。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "fetch broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "fetch broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "fetch {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "無效的遠端操作確認。",
+        "fetch {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "無效的遠端操作確認。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "prepare broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "prepare broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "prepare {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "不支援的 Git 遠端操作。",
+        "prepare {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "不支援的 Git 遠端操作。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "pull broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "pull broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "pull {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "拉取需要有效的獨立工作程序與確認。",
+        "pull {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "拉取需要有效的獨立工作程序與確認。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "push broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "push broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "push {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "無效的遠端操作確認。",
+        "push {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "無效的遠端操作確認。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "recover-fetch broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "recover-fetch broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "recover-fetch {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "無效的遠端操作確認。",
+        "recover-fetch {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "無效的遠端操作確認。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "recover-pull broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "recover-pull broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "recover-pull {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "核對拉取需要有效的獨立工作程序與確認。",
+        "recover-pull {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "核對拉取需要有效的獨立工作程序與確認。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "recover-push broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "recover-push broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "recover-push {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "無效的遠端操作確認。",
+        "recover-push {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "無效的遠端操作確認。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "review-push broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "review-push broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "review-push {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "請明確確認結束追蹤；這不代表遠端已接受提交。",
+        "review-push {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "請明確確認結束追蹤；這不代表遠端已接受提交。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "setup broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "setup broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "setup {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "無效的遠端設定確認。",
+        "setup {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "無效的遠端設定確認。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "setup-preview broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "setup-preview broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "setup-preview {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "請輸入有效的 Git 遠端名稱。",
+        "setup-preview {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "請輸入有效的 Git 遠端名稱。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "upstream broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "upstream broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "upstream {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "無效的上游設定確認。",
+        "upstream {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "無效的上游設定確認。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "upstream-preview broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "upstream-preview broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "upstream-preview {}": {
-        "json": {
-          "code": "WORKSPACE_GIT_REMOTE_STALE",
-          "error": "請指定 Git 遠端與分支。",
+        "upstream-preview {}": {
+          "json": {
+            "code": "WORKSPACE_GIT_REMOTE_STALE",
+            "error": "請指定 Git 遠端與分支。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-    }
-  `);
+      }
+    `);
     // The setup routes accept only a JSON object.
     for (const route of [
       'setup-preview',
@@ -1070,45 +1070,45 @@ test(
         token: preview.token,
       }),
     }).toMatchInlineSnapshot(`
-    {
-      "apply again": {
-        "json": {
-          "error": "這次還原已送出，請重新讀取目前筆記核對，不要重送舊要求。",
+      {
+        "apply again": {
+          "json": {
+            "error": "這次還原已送出，請重新讀取目前筆記核對，不要重送舊要求。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "apply broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "apply broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "apply {}": {
-        "json": {
-          "error": "還原預覽已過期或伺服器已重啟，請重新檢視。",
+        "apply {}": {
+          "json": {
+            "error": "還原預覽已過期或伺服器已重啟，請重新檢視。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "prepare broken": {
-        "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "prepare broken": {
+          "json": {
+            "error": "請求內容不是有效的 JSON。",
+          },
+          "status": 400,
         },
-        "status": 500,
-      },
-      "prepare unknown commit": {
-        "json": {
-          "error": "筆記已變更，請重新讀取並檢視還原內容。",
+        "prepare unknown commit": {
+          "json": {
+            "error": "筆記已變更，請重新讀取並檢視還原內容。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-      "prepare {}": {
-        "json": {
-          "error": "請指定目前筆記的路徑與穩定 ID。",
+        "prepare {}": {
+          "json": {
+            "error": "請指定目前筆記的路徑與穩定 ID。",
+          },
+          "status": 409,
         },
-        "status": 409,
-      },
-    }
-  `);
+      }
+    `);
   },
   GIT_TIMEOUT
 );

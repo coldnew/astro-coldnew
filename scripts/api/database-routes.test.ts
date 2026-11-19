@@ -253,9 +253,9 @@ test('database routes report bad input in the shared error format', async () => 
     {
       "cell broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "cell {}": {
         "json": {
@@ -265,15 +265,15 @@ test('database routes report bad input in the shared error format', async () => 
       },
       "create broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "create empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "create unknown workspace": {
         "json": {
@@ -301,9 +301,9 @@ test('database routes report bad input in the shared error format', async () => 
       },
       "import broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "import {}": {
         "json": {
@@ -313,9 +313,9 @@ test('database routes report bad input in the shared error format', async () => 
       },
       "nope broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "nope {}": {
         "json": {
@@ -325,9 +325,9 @@ test('database routes report bad input in the shared error format', async () => 
       },
       "review broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "review {}": {
         "json": {
@@ -337,9 +337,9 @@ test('database routes report bad input in the shared error format', async () => 
       },
       "row broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "row {}": {
         "json": {
@@ -349,9 +349,9 @@ test('database routes report bad input in the shared error format', async () => 
       },
       "schema broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "schema {}": {
         "json": {
@@ -375,7 +375,7 @@ test('unknown database actions answer 404 only after reading a JSON body', async
     '/api/workspace/database/nope',
   ]) {
     expect(await f.wire('POST', route, '{}'), route).toEqual(NOT_FOUND);
-    expect((await f.wire('POST', route, '')).status, route).toBe(500);
+    expect((await f.wire('POST', route, '')).status, route).toBe(400);
   }
 });
 

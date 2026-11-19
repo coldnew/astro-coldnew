@@ -2,6 +2,7 @@
 /** @import { RouteServices } from './route-services' */
 import { ContentError } from '../content-store.mjs';
 import { toggleTaskLine } from '../task-toggle.mjs';
+import { parseJsonObject } from './json-body.mjs';
 
 /**
  * Page index routes: open tasks across pages, toggling one task, and the
@@ -38,7 +39,7 @@ export function createIndexRoutes({
       method: 'POST',
       path: '/api/cms/index/task',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const page = await store.read(payload.path);
         if (payload.revision && payload.revision !== page.revision)
           throw new ContentError('頁面已變更，請重新整理', 409);

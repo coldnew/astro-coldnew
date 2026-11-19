@@ -19,6 +19,7 @@ import {
   publishedAssetPath,
   rewritePublishedAssets,
 } from '../publication-store.mjs';
+import { parseJsonObject } from './json-body.mjs';
 import { PASS } from './route-table.mjs';
 
 /**
@@ -39,7 +40,7 @@ export function createPublicationPreviewRoutes({
       method: 'POST',
       path: '/api/cms/publication-preview',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const page = await store.read(payload.path);
         if (page.revision !== payload.revision)
           throw new ContentError('請先儲存最新文章再預覽發布內容', 409);
@@ -104,7 +105,7 @@ export function createPublicationRoutes({
       path: (pathname) =>
         ['/api/cms/publish', '/api/cms/unpublish'].includes(pathname),
       handler: async ({ req, res, url }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const result = await withSource(async () => {
           const page = await store.read(payload.path);
           if (

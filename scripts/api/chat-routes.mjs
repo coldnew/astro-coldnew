@@ -5,7 +5,11 @@ import { localDay } from '../../src/lib/local-day.mjs';
 import { safeMdx } from '../chat-agent.mjs';
 import { checkAiMdx } from '../chat-note-tools.mjs';
 import { ContentError } from '../content-store.mjs';
-import { parseJsonObject, requireJsonObject } from './json-body.mjs';
+import {
+  parseJsonBody,
+  parseJsonObject,
+  requireJsonObject,
+} from './json-body.mjs';
 import { PASS } from './route-table.mjs';
 
 const CHAT_ACTIONS = new Set([
@@ -82,7 +86,7 @@ export function createChatRoutes({
       method: 'POST',
       path: (pathname) => pathname.startsWith('/api/cms/chat/'),
       handler: async ({ req, res, url }) => {
-        const body = JSON.parse((await getRequestBody(req)) || '{}');
+        const body = parseJsonBody(await getRequestBody(req), { empty: '{}' });
         const action = url.pathname.slice('/api/cms/chat/'.length);
         // An unknown action: the body is read, the request goes on.
         if (!CHAT_ACTIONS.has(action)) return PASS;

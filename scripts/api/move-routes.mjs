@@ -1,5 +1,7 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
+import { parseJsonObject } from './json-body.mjs';
+
 /**
  * Page tree move: places a page before, after or inside another page, or at
  * the workspace root.
@@ -13,7 +15,7 @@ export function createMoveRoutes({ store, getRequestBody, sendJson }) {
       method: 'POST',
       path: '/api/cms/move',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         sendJson(res, 200, { post: await store.move(payload) });
         return;
       },

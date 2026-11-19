@@ -3,6 +3,7 @@
 import { ContentError } from '../content-store.mjs';
 import { backlinks, excerpt } from '../page-backlinks.mjs';
 import { findTitleMentions, linkMention } from '../unlinked-mentions.mjs';
+import { parseJsonObject } from './json-body.mjs';
 
 /**
  * Note history and link routes: listing, reading and restoring
@@ -48,7 +49,7 @@ export function createLinkRoutes({
       method: 'POST',
       path: '/api/cms/history/restore',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const page = await store.read(payload.path);
         if (page.revision !== payload.revision)
           throw new ContentError('Note changed. Reload before restoring.', 409);
@@ -115,7 +116,7 @@ export function createLinkRoutes({
       method: 'POST',
       path: '/api/cms/mentions/link',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const page = await store.read(payload.path);
         if (payload.revision !== page.revision)
           throw new ContentError('頁面已變更，請重新整理', 409);

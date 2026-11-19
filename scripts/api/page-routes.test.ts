@@ -290,9 +290,9 @@ test('POST post saves without a receipt, or through the reliable save with a req
       },
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "offline reference": {
         "json": {
@@ -408,15 +408,15 @@ test('POST save runs the reliable save and reports Server-Timing', async () => {
     {
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "no frontmatter": {
         "json": {
@@ -478,9 +478,9 @@ test('link-renames lists pending renames and reviews only known ones', async () 
       },
       "review broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "review unknown": {
         "json": {

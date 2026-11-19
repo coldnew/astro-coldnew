@@ -5,6 +5,7 @@ import path from 'node:path';
 import { ATTACHMENT_EXTENSIONS } from '../attachment-types.mjs';
 import { writeAttachment } from '../attachment-write.mjs';
 import { ContentError } from '../content-store.mjs';
+import { parseJsonObject } from './json-body.mjs';
 
 /**
  * Attachment uploads: offline-queued attachments checked by digest, any
@@ -121,7 +122,7 @@ export function createUploadRoutes({
       path: '/api/cms/upload',
       handler: async ({ req, res }) => {
         const body = await getRequestBody(req);
-        const payload = body ? JSON.parse(body) : {};
+        const payload = parseJsonObject(body, { empty: '{}' });
         sendJson(res, 200, {
           image: await withSource(() => uploadImage(payload)),
         });

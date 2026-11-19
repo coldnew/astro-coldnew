@@ -1,5 +1,7 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
+import { parseJsonObject } from './json-body.mjs';
+
 /**
  * Link card routes: bookmark and GitHub repository previews, and the card
  * file cache report, settings and sweep.
@@ -19,7 +21,7 @@ export function createCardRoutes({
       method: 'POST',
       path: '/api/cms/bookmark',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         sendJson(res, 200, { bookmark: await bookmarks.preview(payload.url) });
         return;
       },
@@ -28,7 +30,7 @@ export function createCardRoutes({
       method: 'POST',
       path: '/api/cms/github',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         sendJson(res, 200, await github.preview(payload.url));
         return;
       },
@@ -45,7 +47,7 @@ export function createCardRoutes({
       method: 'POST',
       path: '/api/cms/card-cache',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         sendJson(res, 200, await cardCache.configure(payload));
         return;
       },

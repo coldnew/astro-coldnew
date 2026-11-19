@@ -1,5 +1,7 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
+import { parseJsonObject } from './json-body.mjs';
+
 /**
  * Quick capture routes: adding to the workspace inbox, opening a daily
  * note and listing the daily notes of a month.
@@ -20,7 +22,7 @@ export function createDailyRoutes({
       method: 'POST',
       path: '/api/cms/inbox',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
         sendJson(res, 200, {
           post: await inbox.add(payload.workspaceId, payload.text),
@@ -32,7 +34,7 @@ export function createDailyRoutes({
       method: 'POST',
       path: '/api/cms/daily',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
         const { page, created } = await daily.open(
           payload.workspaceId,

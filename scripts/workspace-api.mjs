@@ -22,6 +22,7 @@ import { errorResponse } from './api/error-response.mjs';
 import { createFinanceRoutes } from './api/finance-routes.mjs';
 import { createGitRoutes } from './api/git-routes.mjs';
 import { createIndexRoutes } from './api/index-routes.mjs';
+import { parseJsonObject } from './api/json-body.mjs';
 import { createLeetcodeRoutes } from './api/leetcode-routes.mjs';
 import { createLinkRoutes } from './api/link-routes.mjs';
 import { createMoveRoutes } from './api/move-routes.mjs';
@@ -200,7 +201,7 @@ export function createWorkspaceApi({
   async function parseZipUpload(req) {
     const contentType = req.headers['content-type'] || '';
     if (contentType.includes('application/json')) {
-      const payload = JSON.parse(await getRequestBody(req));
+      const payload = parseJsonObject(await getRequestBody(req));
       if (!payload.zipBase64) {
         throw new ContentError('缺少 zipBase64 欄位', 400);
       }

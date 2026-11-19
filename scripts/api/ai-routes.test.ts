@@ -181,15 +181,15 @@ test('settings reads and saves the AI settings without caching', async () => {
         },
       ],
       "broken": [
-        500,
+        400,
         {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "empty": [
-        500,
+        400,
         {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "stale": [
@@ -279,17 +279,17 @@ test('ai generates from an instruction and context; ai/test ignores the payload'
   ).toMatchInlineSnapshot(`
     {
       "ai broken": [
-        500,
+        400,
         null,
         {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "ai empty": [
-        500,
+        400,
         null,
         {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "ai no instruction": [
@@ -307,10 +307,10 @@ test('ai generates from an instruction and context; ai/test ignores the payload'
         },
       ],
       "test broken": [
-        500,
+        400,
         null,
         {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "test null": [
@@ -457,17 +457,17 @@ test('ai/summary proposes a summary bound to the saved revision', async () => {
   ).toMatchInlineSnapshot(`
     {
       "broken": [
-        500,
+        400,
         "no-store",
         {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "empty": [
-        500,
+        400,
         "no-store",
         {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "missing": [
@@ -557,17 +557,17 @@ test('ai/models lists the models of the saved or the given endpoint', async () =
   ).toMatchInlineSnapshot(`
     {
       "broken": [
-        500,
+        400,
         null,
         {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "empty": [
-        500,
+        400,
         null,
         {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "invalid": [
@@ -623,17 +623,17 @@ test('ai/twitter rejects input that is not a post before any request', async () 
   ).toMatchInlineSnapshot(`
     {
       "broken": [
-        500,
+        400,
         null,
         {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "empty": [
-        500,
+        400,
         null,
         {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "not a post": [
@@ -815,17 +815,17 @@ test('ai/summary and ai/tags ask the fast model', async () => {
   expect(errors).toMatchInlineSnapshot(`
     {
       "broken": [
-        500,
+        400,
         "no-store",
         {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "empty": [
-        500,
+        400,
         "no-store",
         {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "model answers prose": [
@@ -1128,9 +1128,9 @@ test('ai/inline regenerates an archify block from its saved candidate', async ()
       },
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "long repo": {
         "json": {
@@ -1355,9 +1355,9 @@ test('ai/diagram serves a pending diagram; ai/diagram/save places it beside the 
       },
       "save broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "save expired": {
         "json": {

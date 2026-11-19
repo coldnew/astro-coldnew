@@ -120,15 +120,15 @@ test('POST trash/review describes the group a move or purge affects', async () =
     {
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "kind": {
         "json": {
@@ -339,15 +339,15 @@ test('trash, restore and purge errors keep the shared error format', async () =>
     {
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "purge empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "purge invalid": {
         "json": {
@@ -372,9 +372,9 @@ test('trash, restore and purge errors keep the shared error format', async () =>
       },
       "restore empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "restore live": {
         "json": {
@@ -481,9 +481,9 @@ test('POST trash/empty purges every trashed page of a workspace', async () => {
       },
       "empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "unconfirmed target": {
         "json": {
@@ -618,9 +618,9 @@ test('trash recovery lists unfinished operations, dismisses and retries them', a
       },
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "other workspace": {
         "json": {

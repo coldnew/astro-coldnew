@@ -2,6 +2,7 @@
 /** @import { RouteServices } from './route-services' */
 import { ContentError } from '../content-store.mjs';
 import { noteTimingHeader, timeNoteSave } from '../lib/note-timing.mjs';
+import { parseJsonObject } from './json-body.mjs';
 
 /**
  * Page reads: the page list (with publication state) and one page by id or
@@ -105,7 +106,7 @@ export function createPageWriteRoutes({
       method: 'POST',
       path: '/api/cms/link-renames/review',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
         const pending = await linkRenames.list(payload.workspaceId);
         if (
@@ -129,7 +130,7 @@ export function createPageWriteRoutes({
       method: 'POST',
       path: '/api/cms/save',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const { value: result, durations } = await timeNoteSave(() =>
           reliableSave.execute(payload)
         );
@@ -143,7 +144,7 @@ export function createPageWriteRoutes({
       path: '/api/cms/post',
       handler: async ({ req, res }) => {
         const body = await getRequestBody(req);
-        const payload = body ? JSON.parse(body) : {};
+        const payload = parseJsonObject(body, { empty: '{}' });
         if (payload.requestId !== undefined) {
           const result = await reliableSave.execute(payload);
           sendJson(res, 200, { ...result, post: detail(result.post) });

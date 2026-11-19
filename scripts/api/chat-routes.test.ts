@@ -144,9 +144,9 @@ test('chats lists and creates chats; chat reads one', async () => {
       },
       "chats broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "chats null": {
         "json": {
@@ -203,9 +203,9 @@ test('chat/rename and chat/delete change one chat', async () => {
     {
       "delete broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "delete empty": {
         "json": {
@@ -227,9 +227,9 @@ test('chat/rename and chat/delete change one chat', async () => {
       },
       "rename broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "rename empty": {
         "json": {
@@ -376,9 +376,9 @@ test('chat/stream answers through the configured model as server-sent events', a
     {
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "unknown scope": {
         "json": {
@@ -533,9 +533,9 @@ test('chat/apply and chat/dismiss settle proposals', async () => {
       },
       "apply broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "apply empty": {
         "json": {
@@ -563,9 +563,9 @@ test('chat/apply and chat/dismiss settle proposals', async () => {
       },
       "dismiss broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "dismiss empty": {
         "json": {
@@ -631,9 +631,9 @@ test('chat/apply reports a note that is gone; chat/revert reports unknown change
       },
       "revert broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "revert empty": {
         "json": {
@@ -905,7 +905,7 @@ test('unknown chat actions read the body, then fall through to the API 404', asy
     expect(await f.wire('POST', route, '{}'), route).toEqual(NOT_FOUND);
     // An empty body counts as `{}` here.
     expect(await f.wire('POST', route, ''), route).toEqual(NOT_FOUND);
-    expect((await f.wire('POST', route, '{not json')).status, route).toBe(500);
+    expect((await f.wire('POST', route, '{not json')).status, route).toBe(400);
   }
 });
 

@@ -167,17 +167,17 @@ test('every other finance path goes to the finance API without caching', async (
         },
       ],
       "POST broken": [
-        500,
+        400,
         "no-store",
         {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "POST empty": [
-        500,
+        400,
         "no-store",
         {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "POST unknown": [
@@ -323,17 +323,17 @@ test('receipt routes report bad input in the shared error format', async () => {
   ).toMatchInlineSnapshot(`
     {
       "delete broken": [
-        500,
+        400,
         null,
         {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "delete empty": [
-        500,
+        400,
         null,
         {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "delete unknown": [
@@ -476,10 +476,10 @@ test('receipt paths with another method or shape reach the finance API instead',
         },
       ],
       "POST /api/cms/finance/receipts/upload/": [
-        500,
+        400,
         "no-store",
         {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
       ],
       "PUT /api/cms/finance/receipts/upload": [

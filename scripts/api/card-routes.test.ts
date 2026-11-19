@@ -104,15 +104,15 @@ test('POST bookmark returns the card for a page', async () => {
     {
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "gone": {
         "json": {
@@ -122,9 +122,9 @@ test('POST bookmark returns the card for a page', async () => {
       },
       "null": {
         "json": {
-          "error": "Cannot read properties of null (reading 'url')",
+          "error": "請求內容必須是 JSON 物件。",
         },
-        "status": 500,
+        "status": 400,
       },
       "relative": {
         "json": {
@@ -200,9 +200,9 @@ test('POST github returns the repository card without a wrapper object', async (
     {
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "elsewhere": {
         "json": {
@@ -212,9 +212,9 @@ test('POST github returns the repository card without a wrapper object', async (
       },
       "empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "missing": {
         "json": {
@@ -317,28 +317,21 @@ test('card-cache reports, saves its settings and sweeps', async () => {
       },
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "null": {
         "json": {
-          "bytes": 0,
-          "enabled": true,
-          "files": 0,
-          "graceDays": 7,
-          "lastRemoved": [],
-          "lastSweep": "<ms>",
-          "unused": [],
-          "unusedBytes": 0,
+          "error": "請求內容必須是 JSON 物件。",
         },
-        "status": 200,
+        "status": 400,
       },
       "{}": {
         "json": {

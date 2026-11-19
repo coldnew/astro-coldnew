@@ -197,21 +197,21 @@ test('presence heartbeats reject unknown pages and bad bodies', async () => {
       },
       "broken": {
         "json": {
-          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "empty": {
         "json": {
-          "error": "Unexpected end of JSON input",
+          "error": "請求內容不是有效的 JSON。",
         },
-        "status": 500,
+        "status": 400,
       },
       "null": {
         "json": {
-          "error": "找不到這篇筆記。",
+          "error": "請求內容必須是 JSON 物件。",
         },
-        "status": 404,
+        "status": 400,
       },
       "trashed": {
         "json": {
