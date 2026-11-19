@@ -2,6 +2,7 @@ import { resolveAiContext } from '../ai-context.mjs';
 import { generatePageSummary } from '../ai-summary.mjs';
 import { suggestPageTags } from '../ai-tags.mjs';
 import { HTML_SANDBOX_CSP } from '../attachment-types.mjs';
+import { parseJsonObject } from './json-body.mjs';
 
 /**
  * AI routes: the server settings, one-shot generation (ai, ai/test,
@@ -39,7 +40,7 @@ export function createAiRoutes({
       path: '/api/cms/settings',
       handler: async ({ req, res }) => {
         res.setHeader('Cache-Control', 'no-store');
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         sendJson(res, 200, await withSource(() => ai.save(payload)));
         return;
       },
@@ -83,7 +84,7 @@ export function createAiRoutes({
       method: 'POST',
       path: '/api/cms/ai/diagram/save',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const placed = await placeDiagram(payload.id, payload.path);
         sendJson(res, 200, { mdx: placed.mdx, props: placed.props });
         return;
@@ -122,7 +123,7 @@ export function createAiRoutes({
             await suggestPageTags(
               (tagPayload, signal) =>
                 ai.generate({ ...tagPayload, tier: 'fast' }, signal),
-              JSON.parse(await getRequestBody(req)),
+              parseJsonObject(await getRequestBody(req)),
               controller.signal
             )
           );
@@ -148,7 +149,7 @@ export function createAiRoutes({
               store,
               (summaryPayload, signal) =>
                 ai.generate({ ...summaryPayload, tier: 'fast' }, signal),
-              JSON.parse(await getRequestBody(req)),
+              parseJsonObject(await getRequestBody(req)),
               controller.signal
             )
           );
@@ -163,7 +164,9 @@ export function createAiRoutes({
       method: 'POST',
       path: '/api/cms/ai/inline',
       handler: async ({ req, res }) => {
-        let payload = JSON.parse((await getRequestBody(req)) || '{}');
+        let payload = parseJsonObject(await getRequestBody(req), {
+          empty: '{}',
+        });
         if (payload.regenerate)
           payload = await regeneratePayload(payload.regenerate);
         const controller = new AbortController();
@@ -201,7 +204,7 @@ export function createAiRoutes({
           pathname
         ),
       handler: async ({ req, res, url }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const controller = new AbortController();
         const cancel = () => controller.abort();
         res.on('close', cancel);
@@ -230,7 +233,7 @@ export function createAiRoutes({
       method: 'POST',
       path: '/api/cms/ai/models',
       handler: async ({ req, res }) => {
-        const payload = JSON.parse(await getRequestBody(req));
+        const payload = parseJsonObject(await getRequestBody(req));
         const controller = new AbortController();
         const cancel = () => controller.abort();
         res.on('close', cancel);

@@ -314,10 +314,10 @@ test('ai generates from an instruction and context; ai/test ignores the payload'
         },
       ],
       "test null": [
-        200,
-        "no-store",
+        400,
+        null,
         {
-          "text": "模型回覆",
+          "error": "請求內容必須是 JSON 物件。",
         },
       ],
     }
@@ -586,10 +586,10 @@ test('ai/models lists the models of the saved or the given endpoint', async () =
         },
       ],
       "null": [
-        500,
-        "no-store",
+        400,
+        null,
         {
-          "error": "Cannot read properties of null (reading 'endpoint')",
+          "error": "請求內容必須是 JSON 物件。",
         },
       ],
     }
@@ -644,10 +644,10 @@ test('ai/twitter rejects input that is not a post before any request', async () 
         },
       ],
       "null": [
-        500,
-        "no-store",
+        400,
+        null,
         {
-          "error": "Cannot read properties of null (reading 'url')",
+          "error": "請求內容必須是 JSON 物件。",
         },
       ],
       "{}": [
@@ -843,10 +843,10 @@ test('ai/summary and ai/tags ask the fast model', async () => {
         },
       ],
       "null": [
-        500,
+        400,
         "no-store",
         {
-          "error": "Cannot read properties of null (reading 'title')",
+          "error": "請求內容必須是 JSON 物件。",
         },
       ],
       "{}": [
@@ -1379,9 +1379,9 @@ test('ai/diagram serves a pending diagram; ai/diagram/save places it beside the 
       },
       "save null": {
         "json": {
-          "error": "Cannot read properties of null (reading 'id')",
+          "error": "請求內容必須是 JSON 物件。",
         },
-        "status": 500,
+        "status": 400,
       },
       "save unknown page": {
         "json": {
@@ -1453,4 +1453,37 @@ test('ai/repo-cache reports and clears the repository cache', async () => {
       "status": 200,
     }
   `);
+});
+
+test('AI writes refuse a JSON body that is not an object', async () => {
+  const f = await setup();
+  const routes = [
+    'settings',
+    'ai',
+    'ai/test',
+    'ai/twitter',
+    'ai/summary',
+    'ai/tags',
+    'ai/models',
+    'ai/inline',
+    'ai/diagram/save',
+  ];
+  const answers: Record<string, unknown> = {};
+  for (const route of routes)
+    for (const body of ['null', '[]', '5', '"text"']) {
+      const answer = await f.call('POST', `/api/cms/${route}`, body);
+      answers[`${route} ${body}`] = [
+        answer.status,
+        answer.headers['content-type'],
+        answer.headers['content-type'] === JSON_TYPE
+          ? JSON.parse(answer.body)
+          : answer.body,
+      ];
+    }
+  const expected = [400, JSON_TYPE, { error: '請求內容必須是 JSON 物件。' }];
+  expect(answers).toEqual(
+    Object.fromEntries(Object.keys(answers).map((key) => [key, expected]))
+  );
+  // Nothing reached the model.
+  expect(f.model.bodies).toEqual([]);
 });
