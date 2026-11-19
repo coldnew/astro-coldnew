@@ -25,6 +25,7 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const COVERED = [
   'scripts/ai-context.mjs',
   'scripts/ai-service.mjs',
+  'scripts/ai-summary.mjs',
   'scripts/ai-tags.mjs',
   'scripts/allowed-clients.mjs',
   'scripts/api/ai-routes.mjs',
@@ -143,9 +144,9 @@ export const COVERED = [
 
 /**
  * Runtime modules not checked yet (TODO MNT06, see docs/tasks.md):
- * `ai-summary` and `workspace-api` are the last two.
+ * `workspace-api` is the last one.
  */
-export const EXCLUDED = ['scripts/ai-summary.mjs', 'scripts/workspace-api.mjs'];
+export const EXCLUDED = ['scripts/workspace-api.mjs'];
 
 const PRAGMA = /^(#![^\n]*\n)?\/\/ @ts-check\n/;
 

@@ -1,6 +1,16 @@
+// @ts-check
 import { ContentError } from './content-store.mjs';
 
-/** Source-bound proposal: no frontmatter, no writes, and no stale results. */
+/** @import { ContentStore } from './note-types' */
+
+/**
+ * Source-bound proposal: no frontmatter, no writes, and no stale results.
+ *
+ * @param {Pick<ContentStore, 'read'>} store
+ * @param {(payload: { instruction: string, context: string }, signal?: AbortSignal) => Promise<{ text: string }>} generate
+ * @param {Record<string, unknown>} payload `path` and the `revision` the user saw
+ * @param {AbortSignal} [signal]
+ */
 export async function generatePageSummary(store, generate, payload, signal) {
   const page = await store.read(payload.path);
   if (
