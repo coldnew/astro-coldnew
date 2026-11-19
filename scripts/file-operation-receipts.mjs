@@ -1,4 +1,5 @@
-/** @import { ContentStore, StoredPage } from './note-types' */
+// @ts-check
+/** @import { ContentStore, NotePayload, StoredPage } from './note-types' */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readdir, readFile } from 'node:fs/promises';
@@ -7,14 +8,20 @@ import { atomicJson } from './atomic-json.mjs';
 import { ContentError } from './content-errors.mjs';
 import { withWriterLock } from './writer-lock.mjs';
 
+/** @type {Map<string, Promise<unknown>>} */
 const queues = new Map();
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const REVISION = /^[0-9a-f]{64}$/;
 const MAX_READS = 16;
+/** @type {((value?: unknown) => void)[]} */
 const readWaiters = [];
 let activeReads = 0;
 // Linked database views and separate tabs can request recovery concurrently.
 // Bound JSON handles across all readers, rather than only within one request.
+/**
+ * @param {string} file
+ * @returns {Promise<any>} parsed JSON, checked by the caller
+ */
 async function readJson(file) {
   if (activeReads >= MAX_READS)
     await new Promise((resolve) => readWaiters.push(resolve));
@@ -29,7 +36,14 @@ async function readJson(file) {
 }
 // A pending CSV import can have thousands of receipts. Keep open files bounded
 // on Node versions whose readFile implementation opens each file separately.
+/**
+ * @template T, R
+ * @param {T[]} items
+ * @param {(item: T, index: number) => Promise<R>} read
+ * @returns {Promise<R[]>}
+ */
 async function readInBatches(items, read) {
+  /** @type {R[]} */
   const values = [];
   for (let offset = 0; offset < items.length; offset += MAX_READS) {
     const batch = await Promise.allSettled(
@@ -39,10 +53,19 @@ async function readInBatches(items, read) {
     );
     const failure = batch.find((result) => result.status === 'rejected');
     if (failure) throw failure.reason;
-    values.push(...batch.map((result) => result.value));
+    // No result was rejected: checked just above.
+    values.push(
+      ...batch.map(
+        (result) => /** @type {PromiseFulfilledResult<R>} */ (result).value
+      )
+    );
   }
   return values;
 }
+/**
+ * @param {StoredPage} page
+ * @returns {OperationTarget}
+ */
 const reference = (page) => ({
   id: page.id,
   path: page.path,
@@ -52,6 +75,26 @@ const reference = (page) => ({
 
 /**
  * @typedef {{ id: string, path: string, revision: string, workspaceId: string }} OperationTarget
+ * @typedef {{
+ *   id: string,
+ *   path: string,
+ *   workspaceId: string,
+ *   revision: string | null,
+ *   expectedRevision?: string,
+ *   confirmed?: boolean,
+ * }} ReceiptTarget A scope entry or a write receipt as read back from disk.
+ * @typedef {{
+ *   [key: string]: unknown,
+ *   version: number,
+ *   id: string,
+ *   label: string,
+ *   startedAt: string,
+ *   state: string,
+ *   reviewedAt?: string,
+ *   scope: ReceiptTarget[],
+ *   steps: ReceiptTarget[],
+ * }} OperationRecord The owner id is stored under `ownerKey`.
+ * @typedef {{ step: ReceiptTarget | null, payload: NotePayload, file?: string }} PreparedReceipt
  */
 
 /**
@@ -76,17 +119,27 @@ export function createFileOperationReceipts({
   codePrefix = 'FILE_OPERATION',
   scope: selectScope = (owner) => [reference(owner)],
 }) {
+  /** @type {AsyncLocalStorage<OperationRecord>} */
   const context = new AsyncLocalStorage();
+  /**
+   * @template T
+   * @param {() => T | Promise<T>} operation
+   */
   const lock = (operation) =>
     withWriterLock(directory, operation, {
       name: '.workspace-writer.sqlite',
       label: `${noun}操作紀錄`,
       codePrefix,
     });
+  /** @param {string} id */
   const fileFor = (id) => {
     if (!UUID.test(id)) throw new ContentError(`無效的${noun}操作紀錄`, 400);
     return path.join(directory, `${id}.json`);
   };
+  /**
+   * @param {string} id
+   * @returns {Promise<OperationRecord>}
+   */
   async function read(id) {
     const file = fileFor(id);
     const info = await lstat(file);
@@ -95,6 +148,7 @@ export function createFileOperationReceipts({
         `${noun}操作紀錄不是獨立的一般檔案，請先保留來源並檢查`,
         409
       );
+    /** @type {OperationRecord} validated below */
     const record = await readJson(file);
     if (
       record.version !== 1 ||
@@ -107,7 +161,7 @@ export function createFileOperationReceipts({
       !Array.isArray(record.scope) ||
       !Array.isArray(record.steps) ||
       [...record.scope, ...record.steps].some(
-        (item) =>
+        (/** @type {any} */ item) =>
           !item ||
           typeof item !== 'object' ||
           typeof item.id !== 'string' ||
@@ -123,6 +177,7 @@ export function createFileOperationReceipts({
         409
       );
     if (record.state === 'pending') {
+      /** @type {string[]} */
       let names;
       let confirmed = 0;
       try {
@@ -140,14 +195,16 @@ export function createFileOperationReceipts({
           if (!Number.isSafeInteger(confirmed) || confirmed < 0)
             throw new ContentError(`${noun}確認收據格式損壞`, 409);
         } catch (error) {
-          if (error.code !== 'ENOENT') throw error;
+          if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT')
+            throw error;
         }
         names = (await readdir(path.join(directory, id))).filter(
           (name) =>
             !/^\.(?:[1-9][0-9]*|confirmed)\.json\.[0-9a-f-]+\.tmp$/.test(name)
         );
       } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
+        if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT')
+          throw error;
         names = [];
       }
       record.steps = await readInBatches(
@@ -183,13 +240,16 @@ export function createFileOperationReceipts({
     return record;
   }
   async function records() {
+    /** @type {string[]} */
     let names;
     try {
       names = await readdir(directory);
     } catch (error) {
-      if (error.code === 'ENOENT') return [];
+      if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+        return [];
       throw error;
     }
+    /** @type {OperationRecord[]} */
     const result = [];
     // Do not multiply the per-record file limit across pending operations.
     for (const name of names.filter((name) => name.endsWith('.json'))) {
@@ -202,6 +262,10 @@ export function createFileOperationReceipts({
     }
     return result;
   }
+  /**
+   * @param {unknown} ownerId
+   * @param {unknown} [workspaceId]
+   */
   async function pending(ownerId, workspaceId) {
     const unresolved = (await records()).filter(
       (record) =>
@@ -213,6 +277,7 @@ export function createFileOperationReceipts({
     );
     if (!unresolved.length) return [];
     const pages = await store.list();
+    /** @type {Map<string, StoredPage>} */
     const currentPages = new Map();
     for (const page of pages) {
       const key = JSON.stringify([page.workspaceId, page.id]);
@@ -244,6 +309,13 @@ export function createFileOperationReceipts({
       };
     });
   }
+  /**
+   * @template T
+   * @param {string} ownerId
+   * @param {string} label
+   * @param {() => T | Promise<T>} operation
+   * @param {unknown} [relatedId]
+   */
   function run(ownerId, label, operation, relatedId) {
     const key = path.resolve(directory);
     const previous = queues.get(key) ?? Promise.resolve();
@@ -258,6 +330,13 @@ export function createFileOperationReceipts({
     queues.set(key, settled);
     return running;
   }
+  /**
+   * @template T
+   * @param {string} ownerId
+   * @param {string} label
+   * @param {() => T | Promise<T>} operation
+   * @param {unknown} [relatedId]
+   */
   async function runLocked(ownerId, label, operation, relatedId) {
     return lock(async () => {
       const pages = await store.list();
@@ -266,6 +345,7 @@ export function createFileOperationReceipts({
       );
       if (!owner) throw new ContentError(`找不到這個${noun}`, 404);
       const scope = await selectScope(owner, pages, relatedId);
+      /** @type {OperationRecord} */
       const record = {
         version: 1,
         id: randomUUID(),
@@ -284,9 +364,11 @@ export function createFileOperationReceipts({
           if (!record.steps.length) throw cause;
           const error = new ContentError(
             `${cause instanceof Error ? cause.message : String(cause)}；請重新開啟${noun}核對操作紀錄與目前來源，不要直接重送舊操作。紀錄本身也可能因磁碟錯誤未能完整保存。`,
-            cause.status ?? 503
+            /** @type {{ status?: number }} */ (cause).status ?? 503
           );
-          error.code = cause.code ?? `${codePrefix}_PARTIAL`;
+          error.code =
+            /** @type {{ code?: string }} */ (cause).code ??
+            `${codePrefix}_PARTIAL`;
           error.cause = cause;
           throw error;
         }
@@ -299,11 +381,16 @@ export function createFileOperationReceipts({
       });
     });
   }
+  /**
+   * @param {OperationRecord} record
+   * @param {NotePayload} payload
+   */
   function prepare(record, payload) {
-    const receipt = { step: null };
+    // `payload` is set just below.
+    const receipt = /** @type {PreparedReceipt} */ ({ step: null });
     receipt.payload = {
       ...payload,
-      prepareWrite: async (confirmation) => {
+      prepareWrite: async (/** @type {StoredPage} */ confirmation) => {
         await payload.prepareWrite?.(confirmation);
         receipt.step = {
           ...confirmation,
@@ -327,6 +414,12 @@ export function createFileOperationReceipts({
     };
     return receipt;
   }
+  /**
+   * @template {{ id: string, revision: string }} T
+   * @param {(payloads: NotePayload[]) => T[] | Promise<T[]>} write
+   * @param {NotePayload[]} payloads
+   * @returns {Promise<T[]>}
+   */
   async function saveMany(write, payloads) {
     const record = context.getStore();
     if (!record) return write(payloads);
@@ -350,10 +443,17 @@ export function createFileOperationReceipts({
       await writeJson(path.join(directory, record.id, 'confirmed.json'), {
         count: record.steps.length,
       });
-      for (const receipt of receipts) receipt.step.confirmed = true;
+      // Every receipt has a step: checked above.
+      // biome-ignore format: keeps the JSDoc cast on `receipt.step`
+      for (const receipt of receipts) /** @type {ReceiptTarget} */ (receipt.step).confirmed = true;
     }
     return result;
   }
+  /**
+   * @template {{ id: string, revision: string }} T
+   * @param {(payload: NotePayload) => Promise<T>} write
+   * @param {NotePayload} payload
+   */
   async function save(write, payload) {
     const [result] = await saveMany(
       async ([prepared]) => [await write(prepared)],
@@ -361,9 +461,13 @@ export function createFileOperationReceipts({
     );
     return result;
   }
+  /**
+   * @param {unknown} ownerId
+   * @param {unknown} id an operation id; `fileFor` refuses any non-UUID
+   */
   async function review(ownerId, id) {
     return lock(async () => {
-      const record = await read(id);
+      const record = await read(/** @type {string} */ (id));
       if (
         record[ownerKey] !== ownerId &&
         !record.scope.some((item) => item.id === ownerId)
@@ -372,7 +476,7 @@ export function createFileOperationReceipts({
       if (record.state === 'pending') {
         record.state = 'reviewed';
         record.reviewedAt = new Date().toISOString();
-        await writeJson(fileFor(id), record);
+        await writeJson(fileFor(/** @type {string} */ (id)), record);
       }
       return { id, state: record.state };
     });

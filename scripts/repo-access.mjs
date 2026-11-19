@@ -1,3 +1,4 @@
+// @ts-check
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -25,6 +26,36 @@ import { ContentError } from './content-errors.mjs';
  * (`ls-tree`, `cat-file`), never from the working tree, and nothing in a
  * repository is executed: hooks, fsmonitor, credential helpers and
  * non-https transports are disabled for every Git command.
+ */
+
+/**
+ * @typedef {{ mode: string, type: string, object: string, size: number, path: string }} RepoFile
+ *   One `git ls-tree -r -l` entry.
+ * @typedef {{
+ *   kind: 'remote' | 'local',
+ *   root: string,
+ *   display: string,
+ *   revision: string,
+ *   origin: string,
+ *   date: string,
+ *   linkMode?: string,
+ *   files?: RepoFile[],
+ * }} Repo A repository opened for one request, pinned to one commit.
+ * @typedef {{
+ *   repos?: Map<string, Repo>,
+ *   lastRepo?: Repo,
+ *   refreshRepos?: boolean,
+ *   signal?: AbortSignal,
+ *   emit?: (event: { type: string, label: string }) => void,
+ * }} RepoContext The agent's per-answer state, updated here.
+ * @typedef {{
+ *   key: string,
+ *   usedAt: number,
+ *   broken?: boolean,
+ *   url?: string,
+ *   clonedAt?: number,
+ *   bytes?: number,
+ * }} CachedRepo
  */
 
 export const DEFAULT_REPO_FOLDERS = ['~/Workspace'];
@@ -58,10 +89,19 @@ const MANIFESTS = new Set([
   'deno.json',
 ]);
 
+/**
+ * @param {string} message
+ * @param {number} [status]
+ * @param {string} [code]
+ */
 const repoError = (message, status = 400, code = 'repo_invalid') =>
   Object.assign(new ContentError(message, status), { code });
 
-/** `~` and `~/…` become paths in `home`. */
+/**
+ * `~` and `~/…` become paths in `home`.
+ * @param {unknown} value
+ * @param {string} [home]
+ */
 export function expandHome(value, home = os.homedir()) {
   const text = String(value ?? '').trim();
   if (text === '~') return home;
@@ -69,14 +109,21 @@ export function expandHome(value, home = os.homedir()) {
   return text;
 }
 
-/** An absolute path shown as `~/…` when it is in `home`. */
+/**
+ * An absolute path shown as `~/…` when it is in `home`.
+ * @param {string} value
+ * @param {string} [home]
+ */
 export function displayPath(value, home = os.homedir()) {
   return value === home || value.startsWith(home + path.sep)
     ? `~${value.slice(home.length).split(path.sep).join('/')}`
     : value;
 }
 
-/** Checks a settings list of allowed folders: absolute or `~/` paths. */
+/**
+ * Checks a settings list of allowed folders: absolute or `~/` paths.
+ * @param {unknown} list
+ */
 export function checkRepoFolders(list) {
   if (!Array.isArray(list) || list.length > 20)
     throw new ContentError('允許的資料夾最多 20 個');
@@ -99,8 +146,13 @@ export function checkRepoFolders(list) {
   ];
 }
 
-/** Real paths of the allowed folders that exist. */
+/**
+ * Real paths of the allowed folders that exist.
+ * @param {string[] | null} [folders]
+ * @param {string} [home]
+ */
 export async function allowedRoots(folders, home = os.homedir()) {
+  /** @type {string[]} */
   const roots = [];
   for (const folder of folders ?? []) {
     const expanded = expandHome(folder, home);
@@ -114,12 +166,20 @@ export async function allowedRoots(folders, home = os.homedir()) {
   return roots;
 }
 
+/**
+ * @param {string} root
+ * @param {string} target
+ */
 const inside = (root, target) =>
   target === root ||
   target.startsWith(root === path.sep ? root : root + path.sep);
 
-/** Environment for Git: no prompts, no inherited repository overrides. */
+/**
+ * Environment for Git: no prompts, no inherited repository overrides.
+ * @param {NodeJS.ProcessEnv} [extra]
+ */
 function gitEnv(extra = {}) {
+  /** @type {NodeJS.ProcessEnv} */
   const env = {};
   for (const [key, value] of Object.entries(process.env))
     if (!key.startsWith('GIT_') && key !== 'SSH_ASKPASS') env[key] = value;
@@ -156,6 +216,15 @@ const SAFE_CONFIG = [
 /**
  * Runs Git with an argument array (never a shell), a timeout and an output
  * cap. Resolves to stdout as a Buffer; rejects with a ContentError.
+ * @param {string[]} args
+ * @param {{
+ *   cwd?: string,
+ *   timeoutMs?: number,
+ *   maxBytes?: number,
+ *   signal?: AbortSignal,
+ *   allowFile?: boolean,
+ * }} [options]
+ * @returns {Promise<Buffer>}
  */
 export function runGit(
   args,
@@ -178,10 +247,13 @@ export function runGit(
       ],
       { cwd, env: gitEnv(), stdio: ['ignore', 'pipe', 'pipe'] }
     );
+    /** @type {Buffer[]} */
     const chunks = [];
     let size = 0;
     let stderr = '';
+    /** @type {Error | null} */
     let failure = null;
+    /** @param {Error} error */
     const stop = (error) => {
       failure ??= error;
       child.kill('SIGKILL');
@@ -204,7 +276,9 @@ export function runGit(
     child.on('error', (error) =>
       stop(
         repoError(
-          error.code === 'ENOENT' ? '找不到 git 指令' : 'Git 無法執行',
+          /** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT'
+            ? '找不到 git 指令'
+            : 'Git 無法執行',
           500,
           'git_missing'
         )
@@ -246,6 +320,7 @@ const PRIVATE_V4 = [
 /**
  * A remote repository address: https only, no credentials, query or
  * fragment, and not a loopback, link-local or private address.
+ * @param {unknown} input
  */
 export function validateRemoteUrl(input) {
   const text = String(input ?? '').trim();
@@ -289,7 +364,10 @@ export function validateRemoteUrl(input) {
   return `https://${url.host.toLowerCase()}${pathname}`;
 }
 
-/** Origin URL without userinfo; '' when it is not https or SSH. */
+/**
+ * Origin URL without userinfo; '' when it is not https or SSH.
+ * @param {unknown} value
+ */
 export function cleanOrigin(value) {
   const text = String(value ?? '').trim();
   if (/^git@[\w.-]+:[\w./~-]+$/.test(text)) return text;
@@ -305,7 +383,10 @@ export function cleanOrigin(value) {
   }
 }
 
-/** web links only for a public https origin of a known forge. */
+/**
+ * web links only for a public https origin of a known forge.
+ * @param {string} origin
+ */
 function linkMode(origin) {
   try {
     const host = new URL(origin).hostname;
@@ -321,6 +402,8 @@ function linkMode(origin) {
 /**
  * Resolves a local repository: inside an allowed folder after following
  * symlinks, and its top level must be inside one too.
+ * @param {unknown} input
+ * @param {{ folders?: string[], home?: string }} [options]
  */
 export async function resolveLocalRepo(input, { folders, home } = {}) {
   const homeDir = home ?? os.homedir();
@@ -336,6 +419,7 @@ export async function resolveLocalRepo(input, { folders, home } = {}) {
   } catch {
     throw repoError(`找不到這個資料夾：${input}`, 404, 'repo_missing');
   }
+  /** @param {string} target */
   const allowed = (target) => roots.some((root) => inside(root, target));
   if (!allowed(real))
     throw repoError(
@@ -361,7 +445,11 @@ export async function resolveLocalRepo(input, { folders, home } = {}) {
   return root;
 }
 
-/** The commit and identity a diagram is pinned to. */
+/**
+ * The commit and identity a diagram is pinned to.
+ * @param {string} root
+ * @param {{ allowFile?: boolean }} [options]
+ */
 async function identity(root, { allowFile } = {}) {
   let revision;
   try {
@@ -397,6 +485,15 @@ async function identity(root, { allowFile } = {}) {
 /**
  * Shallow clones of remote repositories, reused while fresh and removed
  * least recently used first. Clones have no working tree.
+ * @param {{
+ *   dir: string,
+ *   maxRepos?: number,
+ *   maxBytes?: number,
+ *   timeoutMs?: number,
+ *   freshMs?: number,
+ *   allowFile?: boolean,
+ *   now?: () => number,
+ * }} options
  */
 export function createRepoCache({
   dir,
@@ -407,12 +504,18 @@ export function createRepoCache({
   allowFile = false,
   now = () => Date.now(),
 }) {
+  /** @type {Map<string, Promise<string>>} */
   const pending = new Map();
+  /** @param {string} url */
   const keyOf = (url) =>
     createHash('sha256')
       .update(url.toLowerCase().replace(/\.git$/, ''))
       .digest('hex')
       .slice(0, 24);
+  /**
+   * @param {string} folder
+   * @returns {Promise<number>}
+   */
   const folderSize = async (folder) => {
     let total = 0;
     let entries;
@@ -429,12 +532,14 @@ export function createRepoCache({
     return total;
   };
   async function list() {
+    /** @type {string[]} */
     let names = [];
     try {
       names = await readdir(dir);
     } catch {
       return [];
     }
+    /** @type {CachedRepo[]} */
     const items = [];
     for (const name of names) {
       if (!/^[a-f0-9]{24}$/.test(name)) continue;
@@ -450,6 +555,7 @@ export function createRepoCache({
     }
     return items;
   }
+  /** @param {string} keep */
   async function evict(keep) {
     const items = (await list()).sort((a, b) => b.usedAt - a.usedAt);
     let kept = 0;
@@ -462,6 +568,11 @@ export function createRepoCache({
       await rm(path.join(dir, item.key), { recursive: true, force: true });
     }
   }
+  /**
+   * @param {string} url
+   * @param {string} key
+   * @param {AbortSignal} [signal]
+   */
   async function clone(url, key, signal) {
     const target = path.join(dir, key);
     const temporary = path.join(dir, `.${key}.${randomUUID()}.tmp`);
@@ -507,7 +618,10 @@ export function createRepoCache({
           'repo_too_large'
         );
       if (signal?.aborted) throw repoError('已取消', 499, 'cancelled');
-      if (error?.code === 'repo_timeout')
+      if (
+        /** @type {{ code?: string } | undefined} */ (error)?.code ===
+        'repo_timeout'
+      )
         throw repoError('下載 repository 逾時', 504, 'repo_timeout');
       throw repoError(
         '無法下載這個 repository，請確認網址為公開的 https Git 網址',
@@ -528,7 +642,11 @@ export function createRepoCache({
     await evict(key);
     return path.join(target, 'repo');
   }
-  /** A clone of `url` (already validated), fresh unless reused recently. */
+  /**
+   * A clone of `url` (already validated), fresh unless reused recently.
+   * @param {string} url
+   * @param {{ refresh?: boolean, signal?: AbortSignal }} [options]
+   */
   async function get(url, { refresh = false, signal } = {}) {
     const key = keyOf(url);
     const running = pending.get(key);
@@ -571,7 +689,10 @@ export function createRepoCache({
   return { get, info, clear, allowFile };
 }
 
-/** A repository path from the model: relative, no `..`, no NUL. */
+/**
+ * A repository path from the model: relative, no `..`, no NUL.
+ * @param {unknown} value
+ */
 export function checkRepoPath(value) {
   const text = String(value ?? '')
     .trim()
@@ -587,8 +708,12 @@ export function checkRepoPath(value) {
   return text;
 }
 
-/** Parses `git ls-tree -r -l -z` output. */
+/**
+ * Parses `git ls-tree -r -l -z` output.
+ * @param {Buffer} buffer
+ */
 export function parseTree(buffer) {
+  /** @type {RepoFile[]} */
   const files = [];
   for (const record of buffer.toString('utf8').split('\0')) {
     if (!record) continue;
@@ -605,10 +730,16 @@ export function parseTree(buffer) {
   return files;
 }
 
-/** A compact tree: files and folders to `depth`, deeper folders counted. */
+/**
+ * A compact tree: files and folders to `depth`, deeper folders counted.
+ * @param {RepoFile[]} files
+ * @param {{ prefix?: string, depth?: number }} [options]
+ */
 export function summarizeTree(files, { prefix = '', depth = 3 } = {}) {
   const base = prefix ? `${prefix}/` : '';
+  /** @type {Map<string, number>} */
   const counts = new Map();
+  /** @type {string[]} */
   const entries = [];
   for (const file of files) {
     if (!file.path.startsWith(base)) continue;
@@ -632,6 +763,12 @@ export function summarizeTree(files, { prefix = '', depth = 3 } = {}) {
   };
 }
 
+/**
+ * @param {string} name
+ * @param {string} description
+ * @param {Record<string, unknown>} properties
+ * @param {string[]} required
+ */
 const definition = (name, description, properties, required) => ({
   type: 'function',
   function: {
@@ -678,7 +815,13 @@ export const REPO_TOOLS = [
  * @param {string} [options.home]
  */
 export function createRepoTools({ settings, cache, home = os.homedir() }) {
-  /** One resolved repository per request, pinned to one commit. */
+  /**
+   * One resolved repository per request, pinned to one commit.
+   * @param {unknown} input
+   * @param {RepoContext} context
+   * @param {{ refresh?: boolean }} [options]
+   * @returns {Promise<Repo>}
+   */
   async function open(input, context, { refresh = false } = {}) {
     const raw = String(input ?? '').trim();
     if (!raw) throw repoError('需要 repository 路徑或 https 網址');
@@ -686,6 +829,7 @@ export function createRepoTools({ settings, cache, home = os.homedir() }) {
     const known = context.repos.get(raw);
     if (known) return known;
     const current = await settings();
+    /** @type {Repo} */
     let repo;
     if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith('git@')) {
       if (current.repoRemote === false)
@@ -730,6 +874,7 @@ export function createRepoTools({ settings, cache, home = os.homedir() }) {
     context.lastRepo = repo;
     return repo;
   }
+  /** @param {Repo} repo */
   async function tree(repo) {
     repo.files ??= parseTree(
       await runGit(
@@ -739,6 +884,11 @@ export function createRepoTools({ settings, cache, home = os.homedir() }) {
     ).slice(0, TREE_FILE_LIMIT);
     return repo.files;
   }
+  /**
+   * @param {Repo} repo
+   * @param {RepoFile} file
+   * @param {number} limit
+   */
   async function blob(repo, file, limit) {
     if (file.type !== 'blob' || file.mode === '120000')
       throw repoError('只能讀取一般檔案（不含 symlink 與 submodule）');
@@ -750,6 +900,10 @@ export function createRepoTools({ settings, cache, home = os.homedir() }) {
     if (bytes.includes(0)) throw repoError('這是二進位檔，無法讀取');
     return bytes.toString('utf8');
   }
+  /**
+   * @param {Record<string, any>} args the model's tool arguments
+   * @param {RepoContext} context
+   */
   async function inspect(args, context) {
     const repo = await open(args.repo, context);
     const files = await tree(repo);
@@ -758,6 +912,7 @@ export function createRepoTools({ settings, cache, home = os.homedir() }) {
     const listing = summarizeTree(files, { prefix, depth });
     const atRoot = files.filter((file) => !file.path.includes('/'));
     const readme = atRoot.find((file) => /^readme(\.|$)/i.test(file.path));
+    /** @type {Record<string, string>} */
     const manifests = {};
     for (const file of atRoot
       .filter((item) => MANIFESTS.has(item.path))
@@ -771,6 +926,7 @@ export function createRepoTools({ settings, cache, home = os.homedir() }) {
         /* Unreadable manifest: listed in the tree only. */
       }
     }
+    /** @type {string[]} */
     let commits = [];
     try {
       commits = (
@@ -813,6 +969,10 @@ export function createRepoTools({ settings, cache, home = os.homedir() }) {
       recentCommits: commits,
     };
   }
+  /**
+   * @param {Record<string, any>} args the model's tool arguments
+   * @param {RepoContext} context
+   */
   async function readRepoFile(args, context) {
     const repo = await open(args.repo, context);
     const wanted = checkRepoPath(args.path);
@@ -847,6 +1007,11 @@ export function createRepoTools({ settings, cache, home = os.homedir() }) {
       ...(last < lines.length ? { next_line: last + 1 } : {}),
     };
   }
+  /**
+   * @param {string} name
+   * @param {Record<string, any>} args the model's tool arguments
+   * @param {RepoContext} context
+   */
   async function run(name, args, context) {
     try {
       if (name === 'inspect_repo') return await inspect(args, context);

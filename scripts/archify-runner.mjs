@@ -1,3 +1,4 @@
+// @ts-check
 import { spawn } from 'node:child_process';
 import {
   mkdtemp,
@@ -30,6 +31,7 @@ export const ARCHIFY_TYPES = [
   'timeline',
   'waterfall',
 ];
+/** @type {Record<string, string>} */
 const EXAMPLES = {
   architecture: 'web-app.architecture.json',
   workflow: 'agent-tool-call.workflow.json',
@@ -42,6 +44,7 @@ const EXAMPLES = {
   timeline: 'payment-incident.timeline.json',
   waterfall: 'checkout-request.waterfall.json',
 };
+/** @type {Record<string, string>} */
 const TYPE_HINTS = {
   architecture:
     'Prefer "layout": {"mode":"grid","cols":3-5} with integer row/col on every component instead of pos/size; give connections short labels (verbs or protocols).',
@@ -81,8 +84,26 @@ export async function detectArchify(override = '', home = os.homedir()) {
 }
 
 /**
+ * @typedef {{
+ *   code: number | null,
+ *   stdout: string,
+ *   timedOut: boolean,
+ *   tooLarge: boolean,
+ *   failed: string,
+ *   aborted: boolean,
+ * }} ArchifyRun
+ * @typedef {{ code: string, category: string, message: string, fixes?: string[] }} DiagnosticError
+ * @typedef {{ origin?: string, revision?: string, linkMode?: string, root?: string }} ArchifyRepo
+ *   The repository a diagram cites, as repo tools open it.
+ */
+
+/**
  * One archify command. Resolves `{ code, stdout, timedOut, tooLarge }`;
  * the process gets an argument array and never a shell.
+ * @param {string} bin
+ * @param {string[]} args
+ * @param {{ cwd?: string, timeoutMs?: number, maxBytes?: number, signal?: AbortSignal }} [options]
+ * @returns {Promise<ArchifyRun>}
  */
 export function runArchify(
   bin,
@@ -90,6 +111,7 @@ export function runArchify(
   { cwd, timeoutMs = TIMEOUT_MS, maxBytes = STDOUT_LIMIT, signal } = {}
 ) {
   return new Promise((resolve) => {
+    /** @type {NodeJS.ProcessEnv} */
     const env = {};
     for (const [key, value] of Object.entries(process.env))
       if (!key.startsWith('GIT_') && !key.startsWith('ARCHIFY_'))
@@ -103,6 +125,7 @@ export function runArchify(
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
+    /** @type {Buffer[]} */
     const chunks = [];
     let size = 0;
     let timedOut = false;
@@ -140,7 +163,10 @@ export function runArchify(
   });
 }
 
-/** What kind of fix a diagnostic code asks for. */
+/**
+ * What kind of fix a diagnostic code asks for.
+ * @param {unknown} code
+ */
 export function classifyDiagnostic(code) {
   const value = String(code ?? '');
   if (value.startsWith('schema/')) return 'schema';
@@ -160,6 +186,7 @@ export function classifyDiagnostic(code) {
   return 'other';
 }
 
+/** @type {Record<string, string>} */
 export const CATEGORY_HINTS = {
   json: 'candidate 必須是有效的 JSON 物件',
   schema: '有欄位不符合 schema：只使用 diagram_guide 列出的欄位與列舉值',
@@ -176,12 +203,16 @@ export const CATEGORY_HINTS = {
   output: '產生的 HTML 過大，請精簡圖表',
 };
 
+/**
+ * @param {any} report archify's parsed JSON report
+ * @returns {DiagnosticError[]}
+ */
 function diagnostics(report) {
   const items = Array.isArray(report?.diagnostics) ? report.diagnostics : [];
   const errors = items
-    .filter((item) => item?.severity !== 'warning')
+    .filter((/** @type {any} */ item) => item?.severity !== 'warning')
     .slice(0, 8)
-    .map((item) => ({
+    .map((/** @type {any} */ item) => ({
       code: String(item.code ?? ''),
       category: classifyDiagnostic(item.code),
       message: String(item.message ?? '').slice(0, 400),
@@ -189,7 +220,7 @@ function diagnostics(report) {
         ? {
             fixes: item.supportedFixes
               .slice(0, 3)
-              .map((fix) => String(fix).slice(0, 200)),
+              .map((/** @type {unknown} */ fix) => String(fix).slice(0, 200)),
           }
         : {}),
     }));
@@ -202,6 +233,11 @@ function diagnostics(report) {
   return errors;
 }
 
+/**
+ * @param {string} category
+ * @param {DiagnosticError[]} errors
+ * @returns {RenderFailure}
+ */
 const failure = (category, errors) => ({
   ok: false,
   category,
@@ -209,7 +245,10 @@ const failure = (category, errors) => ({
   errors,
 });
 
-/** Element arrays whose items may carry `sources`. */
+/**
+ * Element arrays whose items may carry `sources`.
+ * @param {any} value a parsed candidate, or any part of it
+ */
 function stripSources(value) {
   if (Array.isArray(value)) value.forEach(stripSources);
   else if (value && typeof value === 'object') {
@@ -222,8 +261,12 @@ function stripSources(value) {
  * The candidate archify gets: output path, quality and locale defaults, and
  * the repository identity pinned by the server, never by the model. Without
  * a usable origin, sources cannot be verified and are left out.
+ * @param {unknown} input
+ * @param {string} type
+ * @param {ArchifyRepo | null} [repo]
  */
 export function prepareCandidate(input, type, repo) {
+  /** @type {any} the model's JSON candidate, edited in place */
   let candidate = input;
   if (typeof candidate === 'string') candidate = JSON.parse(candidate);
   if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate))
@@ -240,11 +283,12 @@ export function prepareCandidate(input, type, repo) {
   candidate.meta.locale ??= 'zh-TW';
   delete candidate.meta.repository;
   const evidence = Boolean(repo?.origin && repo.revision);
+  // `evidence` is true only when `repo` is set.
   if (evidence)
     candidate.meta.repository = {
-      url: repo.origin,
-      revision: repo.revision,
-      link_mode: repo.linkMode || 'local-only',
+      url: /** @type {ArchifyRepo} */ (repo).origin,
+      revision: /** @type {ArchifyRepo} */ (repo).revision,
+      link_mode: /** @type {ArchifyRepo} */ (repo).linkMode || 'local-only',
     };
   else stripSources(candidate);
   return { candidate, evidence };
@@ -259,6 +303,15 @@ export function prepareCandidate(input, type, repo) {
  * validate → deliver. Returns `{ ok: true, html, candidate, evidence }` or a
  * classified failure for the model to repair.
  *
+ * @param {{
+ *   archify: { bin: string },
+ *   type: string,
+ *   candidate: unknown,
+ *   repo?: ArchifyRepo | null,
+ *   timeoutMs?: number,
+ *   htmlLimit?: number,
+ *   signal?: AbortSignal,
+ * }} options
  * @returns {Promise<RenderFailure | RenderSuccess>}
  */
 export async function renderCandidate({
@@ -288,7 +341,7 @@ export async function renderCandidate({
       {
         code: 'json',
         category: 'json',
-        message: `candidate 無法解析：${String(error?.message ?? error).slice(0, 200)}`,
+        message: `candidate 無法解析：${String(/** @type {{ message?: unknown } | undefined} */ (error)?.message ?? error).slice(0, 200)}`,
       },
     ]);
   }
@@ -305,10 +358,15 @@ export async function renderCandidate({
       '--json',
       '--quality',
       quality,
-      ...(prepared.evidence ? ['--repo-root', repo.root] : []),
+      // `evidence` is true only with a repo that has an origin.
+      ...(prepared.evidence
+        ? ['--repo-root', /** @type {ArchifyRepo} */ (repo).root]
+        : []),
     ];
+    /** @param {string[]} args */
     const run = (args) =>
       runArchify(archify.bin, args, { cwd: dir, timeoutMs, signal });
+    /** @param {ArchifyRun} result */
     const report = async (result) => {
       if (result.aborted)
         return {
@@ -382,10 +440,15 @@ export async function renderCandidate({
   }
 }
 
-/** Compact authoring guide for one type: schema, shared defs and an example. */
+/**
+ * Compact authoring guide for one type: schema, shared defs and an example.
+ * @param {{ path: string }} archify
+ * @param {string} type
+ */
 export async function typeGuide(archify, type) {
   if (!ARCHIFY_TYPES.includes(type))
     return { error: `type 必須是 ${ARCHIFY_TYPES.join('、')} 之一` };
+  /** @param {string} file */
   const read = async (file) =>
     JSON.stringify(
       JSON.parse(await readFile(path.join(archify.path, file), 'utf8'))

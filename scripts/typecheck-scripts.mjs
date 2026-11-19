@@ -48,6 +48,7 @@ export const COVERED = [
   'scripts/api/trash-routes.mjs',
   'scripts/api/upload-routes.mjs',
   'scripts/api/workspace-routes.mjs',
+  'scripts/archify-runner.mjs',
   'scripts/atomic-json.mjs',
   'scripts/attachment-types.mjs',
   'scripts/attachment-write.mjs',
@@ -64,6 +65,7 @@ export const COVERED = [
   'scripts/database-snapshot.mjs',
   'scripts/diagram-store.mjs',
   'scripts/diagram-tools.mjs',
+  'scripts/file-operation-receipts.mjs',
   'scripts/git-commit-worker.mjs',
   'scripts/git-note-restore.mjs',
   'scripts/github-service.mjs',
@@ -88,6 +90,7 @@ export const COVERED = [
   'scripts/publication-lock.mjs',
   'scripts/publication-store.mjs',
   'scripts/reliable-note-save.mjs',
+  'scripts/repo-access.mjs',
   'scripts/task-toggle.mjs',
   'scripts/trash-operations.mjs',
   'scripts/trash-recovery.mjs',
@@ -120,11 +123,9 @@ export const COVERED = [
  */
 export const EXCLUDED = [
   'scripts/ai-summary.mjs',
-  'scripts/archify-runner.mjs',
   'scripts/chat-agent.mjs',
   'scripts/chat-note-tools.mjs',
   'scripts/databases.mjs',
-  'scripts/file-operation-receipts.mjs',
   'scripts/finance-api.mjs',
   'scripts/finance-currencies.mjs',
   'scripts/finance-import.mjs',
@@ -147,7 +148,6 @@ export const EXCLUDED = [
   'scripts/finance-store/schema.mjs',
   'scripts/finance-store/transactions.mjs',
   'scripts/finance-store/values.mjs',
-  'scripts/repo-access.mjs',
   'scripts/workspace-api.mjs',
 ];
 
