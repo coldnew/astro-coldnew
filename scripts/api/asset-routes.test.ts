@@ -267,16 +267,10 @@ test('the workspace HTML is served for GET on its paths only', async () => {
     type: 'text/html; charset=utf-8',
     body: 'root',
   });
-  // Without an HTML provider the request fails in the shared error format.
+  // Without an HTML provider the workspace paths go on to the next handler.
   const bare = await setup();
-  expect(await bare.json('GET', '/app')).toMatchInlineSnapshot(`
-    {
-      "json": {
-        "error": "htmlProvider is not a function",
-      },
-      "status": 500,
-    }
-  `);
+  for (const route of ['/app', '/app/', '/cms', '/cms/'])
+    expect(await bare.wire('GET', route), route).toEqual(PASSED_ON);
   expect(await bare.wire('GET', '/')).toEqual(PASSED_ON);
 });
 

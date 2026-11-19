@@ -9,6 +9,7 @@ import {
   sandboxed,
 } from '../attachment-types.mjs';
 import { ContentError } from '../content-store.mjs';
+import { PASS } from './route-table.mjs';
 
 /**
  * Workspace attachments read back from the pages folder, and the notes
@@ -94,10 +95,10 @@ export function createAssetRoutes({
         ['/cms', '/cms/', '/app', '/app/'].includes(pathname) ||
         (serveRoot && pathname === '/'),
       handler: async ({ res }) => {
-        // Every server passes htmlProvider; only API tests leave it out.
-        const html = await /** @type {() => Promise<string>} */ (
-          htmlProvider
-        )();
+        // Every server passes htmlProvider; without one (API tests or an API
+        // assembled on its own) the request goes on to the next handler.
+        if (!htmlProvider) return PASS;
+        const html = await htmlProvider();
         sendHtml(res, 200, html);
         return;
       },
