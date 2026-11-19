@@ -201,7 +201,7 @@ try {
     const before = (await chatFiles()).length;
     await page.getByRole('button', { name: '新對話' }).first().click();
     await page.waitForURL((url) => url.searchParams.get('chat') === 'new');
-    const box = page.getByPlaceholder('詢問你的筆記，或請 AI 幫忙整理…');
+    const box = page.getByRole('textbox', { name: '詢問 AI', exact: true });
     await box.waitFor();
     await delay(500);
     assert.equal((await chatFiles()).length, before, 'no file for a draft');
@@ -233,7 +233,7 @@ try {
     // An unused chat file (from before) is not listed.
     await api('chats', {});
     await page.reload();
-    await page.getByPlaceholder('詢問你的筆記，或請 AI 幫忙整理…').waitFor();
+    await page.getByRole('textbox', { name: '詢問 AI', exact: true }).waitFor();
     assert.equal(
       await sidebarChats
         .getByRole('button', { name: '未命名對話', exact: true })
