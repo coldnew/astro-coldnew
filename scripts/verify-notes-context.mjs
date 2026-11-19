@@ -166,7 +166,8 @@ try {
       .click();
     const dialog = page.getByRole('dialog', { name: 'AI', exact: true });
     await dialog.waitFor();
-    await check(page.getByLabel('模型名稱', { exact: true }), '文字操作');
+    // A text field of the AI settings form (the model ID field).
+    await check(page.getByLabel('Agent 主模型', { exact: true }), '文字操作');
     assert(await dialog.getByRole('menu', { name: '文字操作' }).isVisible());
     await page.keyboard.press('Escape');
     assert(await dialog.isVisible());
