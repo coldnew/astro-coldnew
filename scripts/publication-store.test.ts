@@ -416,6 +416,25 @@ test('published diagrams carry their interactive page and both preview images', 
   expect(published).toMatch(/image="\/blog\/_assets\/[a-f0-9]{64}\.png"/);
   expect(published).toMatch(/darkImage="\/blog\/_assets\/[a-f0-9]{64}\.png"/);
 });
+test('an asset URL with a line break after the query is still rewritten', async () => {
+  const { notesRoot, publications, notes } = await setup();
+  await writeFile(path.join(notesRoot, 'pic.png'), 'png');
+  // A JSX attribute value may span lines.
+  const note = await notes.save({
+    path: 'multiline.mdx',
+    frontmatter: { title: 'Multiline' },
+    markdown: '<img src="pic.png?v=1\nx#top" alt="pic" />\n',
+  });
+  await publications.publish(note);
+  const [entry] = await publications.active();
+  expect(entry.data.assets.map((asset: any) => asset.path)).toEqual([
+    'pic.png',
+  ]);
+  const published = rewritePublishedAssets(entry.data).markdown;
+  expect(published).toMatch(
+    /src="\/blog\/_assets\/[a-f0-9]{64}\.png\?v=1\nx#top"/
+  );
+});
 test('nested export slugs lowercase every path segment consistently with Astro', () => {
   expect(blogSlug('如何升級/降級-HTC-One-X-的-HBOOT.mdx')).toBe(
     '如何升級/降級-htc-one-x-的-hboot'

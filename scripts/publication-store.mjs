@@ -78,9 +78,11 @@ export function rewritePublishedAssets(snapshot) {
   );
   const resolve = (/** @type {string} */ url) => {
     if (/^(?:[a-z]+:|\/\/|#)/i.test(url)) return url;
-    // Both groups accept the empty string, so the match is only missed for a
-    // URL with a line break after `?` (see docs/tasks.md, MNT06).
-    const match = /** @type {RegExpExecArray} */ (/^([^?#]*)(.*)$/.exec(url));
+    // Both groups accept the empty string and any character, line breaks
+    // included (a JSX attribute may span lines), so the pattern always matches.
+    const match = /** @type {RegExpExecArray} */ (
+      /^([^?#]*)([\s\S]*)$/.exec(url)
+    );
     let decoded;
     try {
       decoded = decodeURIComponent(match[1]);
