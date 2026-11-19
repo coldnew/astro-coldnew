@@ -1,3 +1,4 @@
+// @ts-check
 import { randomUUID } from 'node:crypto';
 import { CURRENCIES } from '../finance-currencies.mjs';
 import {
@@ -11,7 +12,59 @@ import {
   uuid,
 } from './values.mjs';
 
-/** Investments: trades, prices and holdings at average cost. */
+/** @import { FinanceDeps, FinancePayload, FinanceRow } from '../finance-types' */
+
+/**
+ * The cash side of a trade: `amount` is signed (negative for a buy).
+ *
+ * @typedef {object} FinanceTradeCash
+ * @property {string} id the new transaction's id
+ * @property {string} accountId
+ * @property {string} date `YYYY-MM-DD`
+ * @property {string} payee
+ * @property {string} memo
+ * @property {number} amount
+ */
+/**
+ * A running position while trades are replayed (quantity with 6 decimals).
+ *
+ * @typedef {object} FinancePosition
+ * @property {string} accountId
+ * @property {string} symbol
+ * @property {string} name
+ * @property {string} currency
+ * @property {bigint} quantity
+ * @property {number} cost
+ * @property {number} realized
+ * @property {number} dividends
+ * @property {string | null} lastPrice
+ * @property {string} lastDate
+ */
+/**
+ * A holding valued on a date (money in minor units of `currency`).
+ *
+ * @typedef {object} FinanceHolding
+ * @property {string} accountId
+ * @property {string} symbol
+ * @property {string} name
+ * @property {string} currency
+ * @property {string} quantity decimal string
+ * @property {number} cost
+ * @property {string} average decimal string
+ * @property {string | null} price decimal string, null without any price
+ * @property {string} priceDate
+ * @property {string} priceSource
+ * @property {number} value
+ * @property {number} unrealized
+ * @property {number} realized
+ * @property {number} dividends
+ */
+
+/**
+ * Investments: trades, prices and holdings at average cost.
+ *
+ * @param {Pick<FinanceDeps, 'account' | 'atomic' | 'db' | 'insertTransaction'>} deps
+ */
 export function createFinanceInvestments({
   account,
   atomic,
@@ -19,9 +72,22 @@ export function createFinanceInvestments({
   insertTransaction,
 }) {
   // ---- Investments: trades, prices and holdings (average cost) ----
+  /**
+   * The trade that owns a transaction, if any.
+   *
+   * @param {string} transactionId
+   * @returns {FinanceRow | undefined}
+   */
   const tradeOf = (transactionId) =>
     db.prepare('SELECT * FROM trades WHERE transactionId=?').get(transactionId);
-  /** "12.5" → 12500000n (fixed point with `places` decimals). */
+  /**
+   * "12.5" → 12500000n (fixed point with `places` decimals).
+   *
+   * @param {unknown} value request input or a stored decimal string
+   * @param {number} places
+   * @param {string} name
+   * @returns {bigint}
+   */
   const fixed = (value, places, name) => {
     const textValue = String(value ?? '').trim();
     if (!new RegExp(`^\\d{1,12}(\\.\\d{1,${places}})?$`).test(textValue))
@@ -31,19 +97,37 @@ export function createFinanceInvestments({
       BigInt(whole) * 10n ** BigInt(places) + BigInt(part.padEnd(places, '0'))
     );
   };
+  /**
+   * 12500000n → "12.5" (the fixed point value with `places` decimals).
+   *
+   * @param {bigint} value
+   * @param {number} places
+   * @returns {string}
+   */
   const fixedText = (value, places) => {
     const text = value.toString().padStart(places + 1, '0');
     const whole = text.slice(0, -places);
     const part = text.slice(-places).replace(/0+$/, '');
     return part ? `${whole}.${part}` : whole;
   };
-  /** quantity × price in minor units of the account currency (half up). */
+  /**
+   * quantity × price in minor units of the account currency (half up).
+   *
+   * @param {bigint} quantity 6 decimals
+   * @param {bigint} price 8 decimals
+   * @param {string} unit currency code
+   * @returns {number}
+   */
   const tradeValue = (quantity, price, unit) => {
     const scale = 10n ** BigInt(CURRENCIES[unit]);
     const raw = quantity * price * scale; // 6 + 8 decimals
     const denominator = 10n ** 14n;
     return Number((raw + denominator / 2n) / denominator);
   };
+  /**
+   * @param {unknown} value request input, checked here
+   * @returns {string}
+   */
   const symbolText = (value) => {
     const textValue = String(value ?? '')
       .trim()
@@ -51,7 +135,13 @@ export function createFinanceInvestments({
     if (!/^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(textValue)) fail('代號格式無效');
     return textValue;
   };
-  /** The cash side of a buy or sell, as a `trade` transaction. */
+  /**
+   * The cash side of a buy or sell, as a `trade` transaction.
+   *
+   * @param {string} workspace
+   * @param {FinanceTradeCash} cash
+   * @returns {void}
+   */
   function insertTrade(
     workspace,
     { id, accountId, date: day, payee, memo, amount }
@@ -79,6 +169,11 @@ export function createFinanceInvestments({
    * Holdings per account and symbol from its trades, in order: average
    * cost, realized gain, dividends; valued at the latest price on or
    * before `on` (prices, the TWSE watchlist, or the last trade).
+   *
+   * @param {string} workspace
+   * @param {string} on `YYYY-MM-DD`
+   * @param {string} [accountId] all accounts when empty
+   * @returns {FinanceHolding[]}
    */
   function holdingsAt(workspace, on, accountId) {
     const accounts = new Map(
@@ -92,6 +187,7 @@ export function createFinanceInvestments({
         `SELECT * FROM trades WHERE workspace=? AND date<=?${accountId ? ' AND accountId=?' : ''} ORDER BY date,createdAt`
       )
       .all(...[workspace, on, ...(accountId ? [accountId] : [])]);
+    /** @type {Map<string, FinancePosition>} */
     const positions = new Map();
     for (const row of rows) {
       const key = `${row.accountId}\n${row.symbol}`;
@@ -190,7 +286,13 @@ export function createFinanceInvestments({
       };
     });
   }
-  /** Records a buy, sell, dividend or split (with its cash transaction). */
+  /**
+   * Records a buy, sell, dividend or split (with its cash transaction).
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   * @returns {FinanceRow | undefined} the trade row
+   */
   function createTrade(workspace, payload) {
     return atomic(() => {
       const id = uuid(payload.id);
@@ -278,7 +380,13 @@ export function createFinanceInvestments({
       return db.prepare('SELECT * FROM trades WHERE id=?').get(id);
     });
   }
-  /** Removes a trade with the cash transaction it made. */
+  /**
+   * Removes a trade with the cash transaction it made.
+   *
+   * @param {string} workspace
+   * @param {string} id
+   * @returns {{ id: string }}
+   */
   function deleteTrade(workspace, id) {
     return atomic(() => {
       const row =
@@ -306,6 +414,11 @@ export function createFinanceInvestments({
       return { id: row.id };
     });
   }
+  /**
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   * @returns {{ symbol: string, date: string, price: string }}
+   */
   function setPrice(workspace, payload) {
     const symbol = symbolText(payload.symbol);
     const day = date(payload.date ?? today());
@@ -324,6 +437,11 @@ export function createFinanceInvestments({
       return { symbol, date: day, price };
     });
   }
+  /**
+   * @param {string} workspace
+   * @param {string} [accountId] all accounts when empty
+   * @returns {{ holdings: FinanceHolding[], trades: FinanceRow[] }}
+   */
   function investments(workspace, accountId) {
     if (accountId) account(workspace, accountId);
     return {

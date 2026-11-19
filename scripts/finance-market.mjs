@@ -1,11 +1,28 @@
+// @ts-check
 import { ContentError } from './content-store.mjs';
 import { today } from './finance-store/values.mjs';
 import { moneyMinor } from './finance-store.mjs';
 export const TWSE_DAILY_URL =
   'https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL';
+
+/** @import { createFinanceStore } from './finance-store.mjs' */
+/**
+ * One daily close for a watched symbol.
+ *
+ * @typedef {{ symbol: string, name: string, priceMinor: number, tradeDate: string }} TwseQuote
+ */
+
+/** @type {(message: string) => never} */
 const error = (message) => {
   throw new ContentError(message, 502);
 };
+/**
+ * The closes of `symbols` from TWSE's daily report.
+ *
+ * @param {any} rows parsed provider JSON, checked here
+ * @param {string[]} symbols
+ * @returns {TwseQuote[]}
+ */
 export function parseTwse(rows, symbols) {
   if (!Array.isArray(rows) || rows.length > 30000)
     error('TWSE 行情資料格式無效');
@@ -54,6 +71,13 @@ export function parseTwse(rows, symbols) {
     error(`TWSE 未回傳全部觀察代號，請確認為上市股票；保留上次資料`);
   return quotes;
 }
+/**
+ * Downloads today's closes for the workspace's watchlist and saves them.
+ *
+ * @param {Pick<Awaited<ReturnType<typeof createFinanceStore>>, 'snapshot' | 'saveQuotes'>} store
+ * @param {string} workspace
+ * @param {typeof fetch} [fetchImpl]
+ */
 export async function syncTwse(store, workspace, fetchImpl = fetch) {
   const data = store.snapshot(workspace, today().slice(0, 7));
   if (!data.watchlist.length)
@@ -70,8 +94,13 @@ export async function syncTwse(store, workspace, fetchImpl = fetch) {
     });
     if (!response.ok) error(`TWSE 暫時無法使用（HTTP ${response.status}）`);
     let bytes = 0;
+    /** @type {Uint8Array[]} */
     const chunks = [];
-    for await (const chunk of response.body) {
+    // A response without a body throws a TypeError here, which the catch
+    // below reports as a failed download.
+    for await (const chunk of /** @type {ReadableStream<Uint8Array>} */ (
+      response.body
+    )) {
       bytes += chunk.length;
       if (bytes > 3 * 1024 * 1024) error('TWSE 回應過大');
       chunks.push(chunk);

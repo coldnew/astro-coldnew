@@ -69,17 +69,27 @@ export const COVERED = [
   'scripts/diagram-store.mjs',
   'scripts/diagram-tools.mjs',
   'scripts/file-operation-receipts.mjs',
+  'scripts/finance-api.mjs',
   'scripts/finance-currencies.mjs',
   'scripts/finance-import.mjs',
+  'scripts/finance-market.mjs',
+  'scripts/finance-source.mjs',
+  'scripts/finance-store.mjs',
   'scripts/finance-store/accounts.mjs',
+  'scripts/finance-store/budgets.mjs',
   'scripts/finance-store/categories.mjs',
   'scripts/finance-store/imports.mjs',
+  'scripts/finance-store/investments.mjs',
+  'scripts/finance-store/market.mjs',
   'scripts/finance-store/overview.mjs',
   'scripts/finance-store/rates.mjs',
   'scripts/finance-store/receipts.mjs',
   'scripts/finance-store/reconcile.mjs',
   'scripts/finance-store/reports.mjs',
   'scripts/finance-store/rules.mjs',
+  'scripts/finance-store/schedules.mjs',
+  'scripts/finance-store/schema.mjs',
+  'scripts/finance-store/transactions.mjs',
   'scripts/finance-store/values.mjs',
   'scripts/git-commit-worker.mjs',
   'scripts/git-note-restore.mjs',
@@ -132,25 +142,10 @@ export const COVERED = [
 ];
 
 /**
- * Runtime modules not checked yet (TODO MNT06, see docs/tasks.md). The
- * `finance-*` modules, including the `finance-store/` modules split out in
- * MNT08, have not had type annotations added yet; `ai-summary` and
- * `workspace-api` wait for the bug fixes being made in them.
+ * Runtime modules not checked yet (TODO MNT06, see docs/tasks.md):
+ * `ai-summary` and `workspace-api` are the last two.
  */
-export const EXCLUDED = [
-  'scripts/ai-summary.mjs',
-  'scripts/finance-api.mjs',
-  'scripts/finance-market.mjs',
-  'scripts/finance-source.mjs',
-  'scripts/finance-store.mjs',
-  'scripts/finance-store/budgets.mjs',
-  'scripts/finance-store/investments.mjs',
-  'scripts/finance-store/market.mjs',
-  'scripts/finance-store/schedules.mjs',
-  'scripts/finance-store/schema.mjs',
-  'scripts/finance-store/transactions.mjs',
-  'scripts/workspace-api.mjs',
-];
+export const EXCLUDED = ['scripts/ai-summary.mjs', 'scripts/workspace-api.mjs'];
 
 const PRAGMA = /^(#![^\n]*\n)?\/\/ @ts-check\n/;
 

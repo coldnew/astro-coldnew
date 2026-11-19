@@ -1,3 +1,4 @@
+// @ts-check
 import { randomUUID } from 'node:crypto';
 import { mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
@@ -5,11 +6,15 @@ import { backup, DatabaseSync } from 'node:sqlite';
 import { createFinanceSource } from '../finance-source.mjs';
 import { fail } from './values.mjs';
 
+/** @import { FinanceAtomic, FinanceRow } from '../finance-types' */
+
 export const FINANCE_SCHEMA_VERSION = 12;
 
 /**
  * Opens data/finance.sqlite under the root, migrates it to the current
  * schema and indexes the ledger source; `atomic` runs one transaction.
+ *
+ * @param {string} root
  */
 export async function openFinanceDatabase(root) {
   root = await realpath(root);
@@ -20,10 +25,13 @@ export async function openFinanceDatabase(root) {
   try {
     if ((await realpath(file)) !== file) fail('財務資料庫不可為連結');
   } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
+    if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ENOENT')
+      throw error;
   }
   const db = new DatabaseSync(file, { timeout: 5000 });
+  /** @type {ReturnType<typeof createFinanceSource> | undefined} */
   let source;
+  /** @type {FinanceAtomic} */
   const atomic = (operation, write = true) => {
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -50,7 +58,10 @@ export async function openFinanceDatabase(root) {
   }
   try {
     db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;');
-    const version = db.prepare('PRAGMA user_version').get().user_version;
+    // PRAGMA user_version always returns one row with an integer.
+    const version = /** @type {FinanceRow} */ (
+      db.prepare('PRAGMA user_version').get()
+    ).user_version;
     if (version > FINANCE_SCHEMA_VERSION)
       fail('財務資料庫版本較新，請更新伺服器', 409);
     if (version > 0 && version < 3) {
@@ -62,7 +73,10 @@ export async function openFinanceDatabase(root) {
       ].reduce(
         (total, table) =>
           total +
-          db.prepare(`SELECT count(*) AS count FROM ${table}`).get().count,
+          // count(*) always returns one row.
+          /** @type {FinanceRow} */ (
+            db.prepare(`SELECT count(*) AS count FROM ${table}`).get()
+          ).count,
         0
       );
       if (count) await backupCurrent();
@@ -70,9 +84,9 @@ export async function openFinanceDatabase(root) {
     let rebuildAccounts = false;
     let rebuildTransactions = false;
     atomic(() => {
-      const indexedVersion = db
-        .prepare('PRAGMA user_version')
-        .get().user_version;
+      const indexedVersion = /** @type {FinanceRow} */ (
+        db.prepare('PRAGMA user_version').get()
+      ).user_version;
       if (indexedVersion > FINANCE_SCHEMA_VERSION)
         fail('財務資料庫版本較新，請更新伺服器', 409);
       if (indexedVersion === 0)
@@ -98,6 +112,7 @@ export async function openFinanceDatabase(root) {
         // The index is rebuilt from the source right after; new columns
         // only need defaults for the moment in between. Columns that are
         // already there are left alone.
+        /** @param {string} table */
         const columns = (table) =>
           new Set(
             db
@@ -105,6 +120,11 @@ export async function openFinanceDatabase(root) {
               .all()
               .map((row) => row.name)
           );
+        /**
+         * @param {string} table
+         * @param {string} column
+         * @param {string} definition
+         */
         const add = (table, column, definition) => {
           if (!columns(table).has(column))
             db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);

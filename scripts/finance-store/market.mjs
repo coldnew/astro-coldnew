@@ -1,7 +1,21 @@
+// @ts-check
 import { fail } from './values.mjs';
 
-/** The TWSE watchlist, saved quotes and which workspaces sync. */
+/** @import { FinanceDeps, FinanceRow } from '../finance-types' */
+/** @import { TwseQuote } from '../finance-market.mjs' */
+
+/**
+ * The TWSE watchlist, saved quotes and which workspaces sync.
+ *
+ * @param {Pick<FinanceDeps, 'atomic' | 'db' | 'fixedText'>} deps
+ */
 export function createFinanceMarket({ atomic, db, fixedText }) {
+  /**
+   * Adds a TWSE symbol to the watchlist (or reactivates it).
+   *
+   * @param {string} workspace
+   * @param {unknown} value
+   */
   const addSymbol = (workspace, value) =>
     atomic(() => {
       if (typeof value !== 'string' || !/^[0-9][A-Z0-9]{3,5}$/.test(value))
@@ -12,17 +26,28 @@ export function createFinanceMarket({ atomic, db, fixedText }) {
             'SELECT 1 FROM watchlist WHERE workspace=? AND symbol=? AND active=1'
           )
           .get(workspace, value) &&
-        db
-          .prepare(
-            'SELECT count(*) AS count FROM watchlist WHERE workspace=? AND active=1'
-          )
-          .get(workspace).count >= 100
+        // count(*) always returns one row.
+        /** @type {FinanceRow} */ (
+          db
+            .prepare(
+              'SELECT count(*) AS count FROM watchlist WHERE workspace=? AND active=1'
+            )
+            .get(workspace)
+        ).count >= 100
       )
         fail('第一版觀察清單最多 100 檔');
       db.prepare(
         'INSERT INTO watchlist(workspace,symbol) VALUES(?,?) ON CONFLICT(workspace,symbol) DO UPDATE SET active=1'
       ).run(workspace, value);
     });
+  /**
+   * Saves fetched closes (and their price history) and records the sync
+   * attempt; with `error`, only the failed attempt is recorded.
+   *
+   * @param {string} workspace
+   * @param {TwseQuote[]} quotes
+   * @param {string | null} [error]
+   */
   function saveQuotes(workspace, quotes, error = null) {
     atomic(() => {
       const now = new Date().toISOString();

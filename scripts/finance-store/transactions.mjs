@@ -1,9 +1,65 @@
+// @ts-check
 import { randomUUID } from 'node:crypto';
 import { CURRENCIES } from '../finance-currencies.mjs';
 import { TRANSACTION_STATUSES } from '../finance-source.mjs';
 import { date, digest, fail, moneyMinor, safe, text, uuid } from './values.mjs';
 
-/** Transactions: validation, postings and splits, edits, status and queries. */
+/** @import { FinanceDeps, FinancePayload, FinanceRow } from '../finance-types' */
+
+/**
+ * One line of a split transaction, in minor units of the account currency.
+ *
+ * @typedef {{ category: string, amount: number, memo: string }} FinanceSplitLine
+ */
+/**
+ * The canonical fields of a transaction, as checked by `record` (what the
+ * de-duplication hash covers).
+ *
+ * @typedef {object} FinanceRecord
+ * @property {string} id
+ * @property {string} kind `income`, `expense` or `transfer`
+ * @property {string} date `YYYY-MM-DD`
+ * @property {string} payee
+ * @property {string} category empty for transfers and split transactions
+ * @property {string} memo
+ * @property {string} pageId
+ * @property {string} accountId
+ * @property {string | null} toAccountId
+ * @property {number} amount
+ * @property {number} [toAmount] set for transfers across currencies
+ * @property {FinanceSplitLine[]} [splits]
+ */
+/**
+ * The categories a transaction uses: one `category`, or its split lines.
+ *
+ * @typedef {object} FinanceCategoryUse
+ * @property {string} kind
+ * @property {string} [category]
+ * @property {{ category: string }[]} [splits]
+ */
+/**
+ * A transaction row with its account, amount, splits and postings.
+ *
+ * @typedef {FinanceRow & {
+ *   accountId: string,
+ *   toAccountId: string | null,
+ *   currency: string,
+ *   amount: number,
+ *   toCurrency: string | null,
+ *   toAmount: number | null,
+ *   tradeId: string | null,
+ *   receipts: FinanceRow[],
+ *   splits: FinanceRow[],
+ *   postings: FinanceRow[],
+ *   balance?: number | null,
+ * }} FinanceEntry
+ */
+
+/**
+ * Transactions: validation, postings and splits, edits, status and queries.
+ *
+ * @param {Pick<FinanceDeps, 'account' | 'atomic' | 'db' | 'tradeOf' | 'transaction'>} deps
+ */
 export function createFinanceTransactions({
   account,
   atomic,
@@ -11,6 +67,12 @@ export function createFinanceTransactions({
   tradeOf,
   transaction,
 }) {
+  /**
+   * Tags as one comma-separated string (a list or a comma-separated string).
+   *
+   * @param {unknown} value request input, checked here
+   * @returns {string}
+   */
   const tagList = (value) => {
     const list = (Array.isArray(value) ? value : String(value ?? '').split(','))
       .map((tag) => text(String(tag), 40, '標籤').replace(/,/g, ''))
@@ -19,11 +81,21 @@ export function createFinanceTransactions({
     if (tags.length > 1000) fail('標籤太多');
     return tags;
   };
+  /**
+   * @param {any} value request input, checked here
+   * @returns {string}
+   */
   const statusOf = (value) =>
     TRANSACTION_STATUSES.includes(value) ? value : fail('交易狀態無效');
   /**
    * The canonical fields of a transaction (what the de-duplication hash
    * covers), checked against this workspace's accounts.
+   *
+   * @param {string} workspace
+   * @param {string} id
+   * @param {FinancePayload} payload
+   * @param {string} pageId
+   * @returns {FinanceRecord}
    */
   function record(workspace, id, payload, pageId) {
     const first = account(workspace, text(payload.accountId, 80, '帳戶'));
@@ -42,11 +114,12 @@ export function createFinanceTransactions({
         ? moneyMinor(payload.toAmount ?? '', other.currency)
         : null;
     if (toAmount !== null && toAmount <= 0) fail('轉入金額必須大於零');
+    /** @type {FinanceSplitLine[] | null} */
     const splits =
       kind !== 'transfer' &&
       Array.isArray(payload.splits) &&
       payload.splits.length
-        ? payload.splits.map((split) => {
+        ? payload.splits.map((/** @type {any} request input */ split) => {
             const line = {
               category: text(split?.category ?? '', 161, '分割分類'),
               amount: moneyMinor(split?.amount, first.currency),
@@ -80,7 +153,13 @@ export function createFinanceTransactions({
       ...(splits ? { splits } : {}),
     };
   }
-  /** Categories a transaction uses exist as rows ("父/子" makes both). */
+  /**
+   * Categories a transaction uses exist as rows ("父/子" makes both).
+   *
+   * @param {string} workspace
+   * @param {FinanceCategoryUse} tx
+   * @returns {void}
+   */
   function ensureCategories(workspace, tx) {
     if (tx.kind === 'transfer') return;
     const paths = tx.splits
@@ -90,30 +169,48 @@ export function createFinanceTransactions({
       if (!path || path === '未分類') continue;
       const [top, sub] = path.split('/');
       if (!top || path.split('/').length > 2) continue;
+      /**
+       * @param {string} name
+       * @param {string | null} parentId
+       */
       const find = (name, parentId) =>
         db
           .prepare(
             'SELECT * FROM categories WHERE workspace=? AND kind=? AND parentId IS ? AND name=?'
           )
           .get(workspace, tx.kind, parentId, name);
+      /**
+       * @param {string} name
+       * @param {string | null} parentId
+       */
       const add = (name, parentId) => {
         const sort =
-          db
-            .prepare(
-              'SELECT MAX(sort) AS sort FROM categories WHERE workspace=? AND kind=?'
-            )
-            .get(workspace, tx.kind).sort ?? 0;
+          // An aggregate (MAX) query always returns one row.
+          /** @type {FinanceRow} */ (
+            db
+              .prepare(
+                'SELECT MAX(sort) AS sort FROM categories WHERE workspace=? AND kind=?'
+              )
+              .get(workspace, tx.kind)
+          ).sort ?? 0;
         db.prepare(
           "INSERT INTO categories(id,workspace,kind,name,parentId,icon,sort,archived) VALUES(?,?,?,?,?,'',?,0)"
         ).run(randomUUID(), workspace, tx.kind, name, parentId, sort + 1);
         return find(name, parentId);
       };
-      const parent = find(top.trim(), null) ?? add(top.trim(), null);
+      // `add` inserts the category it then reads back, so a row is found.
+      const parent = /** @type {FinanceRow} */ (
+        find(top.trim(), null) ?? add(top.trim(), null)
+      );
       if (sub?.trim() && !find(sub.trim(), parent.id))
         add(sub.trim(), parent.id);
     }
   }
-  /** Postings and split lines for a record, replacing any existing ones. */
+  /**
+   * Postings and split lines for a record, replacing any existing ones.
+   *
+   * @param {FinanceRecord} tx
+   */
   function writeLines(tx) {
     db.prepare('DELETE FROM splits WHERE transactionId=?').run(tx.id);
     db.prepare('DELETE FROM postings WHERE transactionId=?').run(tx.id);
@@ -130,9 +227,17 @@ export function createFinanceTransactions({
         'INSERT INTO splits(transactionId,line,category,amount,memo) VALUES(?,?,?,?,?)'
       ).run(tx.id, line, split.category, split.amount, split.memo);
   }
-  /** Recomputes the stored hash from the transaction as it is now. */
+  /**
+   * Recomputes the stored hash from the transaction as it is now.
+   *
+   * @param {string} id an existing transaction
+   * @returns {void}
+   */
   function rehash(id) {
-    const tx = db.prepare('SELECT * FROM transactions WHERE id=?').get(id);
+    // Callers pass the id of a transaction they have just read or written.
+    const tx = /** @type {FinanceRow} */ (
+      db.prepare('SELECT * FROM transactions WHERE id=?').get(id)
+    );
     const postings = db
       .prepare(
         'SELECT p.*,a.currency FROM postings p JOIN accounts a ON a.id=p.accountId WHERE transactionId=?'
@@ -141,8 +246,11 @@ export function createFinanceTransactions({
     const splits = db
       .prepare('SELECT * FROM splits WHERE transactionId=? ORDER BY line')
       .all(id);
-    const first =
-      tx.kind === 'transfer' ? postings.find((p) => p.amount < 0) : postings[0];
+    // Every transaction is written with its postings (a transfer with one
+    // negative and one positive posting), so `first` is found.
+    const first = /** @type {FinanceRow} */ (
+      tx.kind === 'transfer' ? postings.find((p) => p.amount < 0) : postings[0]
+    );
     const other =
       tx.kind === 'transfer' ? postings.find((p) => p.amount > 0) : null;
     const value = {
@@ -175,10 +283,23 @@ export function createFinanceTransactions({
       id
     );
   }
+  /**
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   * @param {string} [pageId]
+   * @returns {FinanceEntry}
+   */
   function createTransaction(workspace, payload, pageId = '') {
     return atomic(() => insertTransaction(workspace, payload, pageId));
   }
-  /** The body of createTransaction, for use inside another atomic write. */
+  /**
+   * The body of createTransaction, for use inside another atomic write.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   * @param {string} [pageId]
+   * @returns {FinanceEntry}
+   */
   function insertTransaction(workspace, payload, pageId = '') {
     {
       const id = uuid(payload.id);
@@ -216,6 +337,10 @@ export function createFinanceTransactions({
   /**
    * Edits a transaction in place (revision-checked). Fields left out keep
    * their value; the note link stays unless `pageId` is given.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   * @returns {FinanceEntry}
    */
   function updateTransaction(workspace, payload) {
     return atomic(() => {
@@ -230,7 +355,7 @@ export function createFinanceTransactions({
         fail('這筆交易屬於投資紀錄，請在「投資」修改', 409);
 
       const scale = CURRENCIES[current.currency];
-      const amountText = (minor) =>
+      const amountText = (/** @type {number} */ minor) =>
         scale ? (minor / 10 ** scale).toFixed(scale) : String(minor);
       const merged = {
         kind: current.kind,
@@ -245,8 +370,11 @@ export function createFinanceTransactions({
           ? {
               toAmount: (() => {
                 const toScale = CURRENCIES[current.toCurrency];
+                // `toCurrency` comes from the receiving posting, which also
+                // gives `toAmount`, so it is set here.
+                // biome-ignore format: keep the cast on its operand
                 return toScale
-                  ? (current.toAmount / 10 ** toScale).toFixed(toScale)
+                  ? (/** @type {number} */ (current.toAmount) / 10 ** toScale).toFixed(toScale)
                   : String(current.toAmount);
               })(),
             }
@@ -307,7 +435,13 @@ export function createFinanceTransactions({
       return entry(workspace, current.id);
     });
   }
-  /** Status for many transactions at once (reconciling, bulk edits). */
+  /**
+   * Status for many transactions at once (reconciling, bulk edits).
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   * @returns {{ updated: number }}
+   */
   function setStatus(workspace, payload) {
     return atomic(() => {
       const status = statusOf(payload.status);
@@ -323,6 +457,11 @@ export function createFinanceTransactions({
       return { updated: ids.length };
     });
   }
+  /**
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   * @returns {FinanceRow}
+   */
   function setDeleted(workspace, payload) {
     return atomic(() => {
       const row = transaction(workspace, payload.id);
@@ -340,7 +479,13 @@ export function createFinanceTransactions({
       return transaction(workspace, row.id);
     });
   }
-  /** A transaction with its account, amount, splits and postings. */
+  /**
+   * A transaction with its account, amount, splits and postings.
+   *
+   * @param {string} workspace
+   * @param {string} id
+   * @returns {FinanceEntry}
+   */
   function entry(workspace, id) {
     const tx = transaction(workspace, id);
     const postings = db
@@ -348,8 +493,11 @@ export function createFinanceTransactions({
         'SELECT p.*,a.name,a.currency FROM postings p JOIN accounts a ON a.id=p.accountId WHERE transactionId=? ORDER BY amount'
       )
       .all(tx.id);
-    const first =
-      tx.kind === 'transfer' ? postings.find((p) => p.amount < 0) : postings[0];
+    // Every transaction is written with its postings (a transfer with one
+    // negative and one positive posting), so `first` is found.
+    const first = /** @type {FinanceRow} */ (
+      tx.kind === 'transfer' ? postings.find((p) => p.amount < 0) : postings[0]
+    );
     const other =
       tx.kind === 'transfer' ? postings.find((p) => p.amount > 0) : null;
     return {
@@ -378,6 +526,10 @@ export function createFinanceTransactions({
   /**
    * Transactions matching the filters, newest first. With a single
    * account, each row carries the account's balance after it.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} [filters] request query, checked field by field
+   * @returns {{ entries: FinanceEntry[], more: boolean }}
    */
   function query(workspace, filters = {}) {
     const where = ['t.workspace=?'];

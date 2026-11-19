@@ -1,3 +1,4 @@
+// @ts-check
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -5,6 +6,16 @@ import { ContentError } from './content-store.mjs';
 import { RECEIPT_FILE } from './finance-source.mjs';
 import { createFinanceStore, financeMonth } from './finance-store.mjs';
 
+/**
+ * @import { FinancePayload } from './finance-types'
+ * @import { ContentStore } from './note-types'
+ * @import { createWorkspaceRegistry } from './workspace-registry.mjs'
+ */
+
+/** The finance index store the API opens on first use. */
+/** @typedef {Awaited<ReturnType<typeof createFinanceStore>>} FinanceStore */
+
+/** @type {Record<string, string>} */
 const RECEIPT_TYPES = {
   '.jpg': 'jpg',
   '.jpeg': 'jpg',
@@ -13,6 +24,7 @@ const RECEIPT_TYPES = {
   '.gif': 'gif',
   '.pdf': 'pdf',
 };
+/** @type {Record<string, string>} */
 const RECEIPT_MIME = {
   jpg: 'image/jpeg',
   png: 'image/png',
@@ -21,8 +33,14 @@ const RECEIPT_MIME = {
   pdf: 'application/pdf',
 };
 
-/** Private, page-scoped API. The MDX page decides workspace membership. */
+/**
+ * Private, page-scoped API. The MDX page decides workspace membership.
+ * @param {string} root
+ * @param {Pick<ContentStore, 'read' | 'list'>} notes
+ * @param {Pick<ReturnType<typeof createWorkspaceRegistry>, 'require'>} workspaces
+ */
 export function createFinanceApi(root, notes, workspaces) {
+  /** @type {Promise<FinanceStore> | undefined} */
   let pending;
   const store = () =>
     (pending ??= createFinanceStore(root).catch((error) => {
@@ -30,6 +48,11 @@ export function createFinanceApi(root, notes, workspaces) {
       throw error;
     }));
   return {
+    /**
+     * @param {URL} url
+     * @param {string | undefined} method
+     * @param {FinancePayload} payload the parsed JSON body (`{}` for GET)
+     */
     async handle(url, method, payload) {
       const pagePath =
         method === 'GET' ? url.searchParams.get('path') : payload.path;
@@ -68,7 +91,11 @@ export function createFinanceApi(root, notes, workspaces) {
       if (method === 'GET' && route === '/overview')
         return finance.overview(workspace);
       if (method === 'GET' && route === '/transactions') {
-        const filters = Object.fromEntries(url.searchParams);
+        // Widened: the query params are strings, `deleted` becomes a boolean
+        // below, and `query` checks each filter it reads.
+        const filters = /** @type {FinancePayload} */ (
+          Object.fromEntries(url.searchParams)
+        );
         delete filters.path;
         delete filters.workspace;
         // A note's own transactions ("相關收支").
@@ -253,7 +280,11 @@ export function createFinanceApi(root, notes, workspaces) {
       }
       throw new ContentError('Not found', 404);
     },
-    /** Saves a receipt (image or PDF) for a transaction, content-addressed. */
+    /**
+     * Saves a receipt (image or PDF) for a transaction, content-addressed.
+     * @param {URL} url
+     * @param {Buffer} bytes
+     */
     async uploadReceipt(url, bytes) {
       const workspace = url.searchParams.get('workspace') ?? '';
       await workspaces.require(workspace);
@@ -282,6 +313,7 @@ export function createFinanceApi(root, notes, workspaces) {
         }),
       };
     },
+    /** @param {URL} url */
     async readReceipt(url) {
       const workspace = url.searchParams.get('workspace') ?? '';
       await workspaces.require(workspace);
@@ -293,9 +325,11 @@ export function createFinanceApi(root, notes, workspaces) {
         throw new ContentError('找不到這張收據', 404);
       return {
         bytes: await readFile(path.join(root, 'finance', 'receipts', file)),
-        type: RECEIPT_MIME[file.split('.').pop()],
+        // `RECEIPT_FILE` matched, so the name has an extension.
+        type: RECEIPT_MIME[/** @type {string} */ (file.split('.').pop())],
       };
     },
+    /** @param {FinancePayload} payload */
     async removeReceipt(payload) {
       await workspaces.require(payload.workspace);
       const { used } = (await store()).removeReceipt(
@@ -313,6 +347,7 @@ export function createFinanceApi(root, notes, workspaces) {
      * Daily TWSE close sync for workspaces with a watchlist: once per
      * weekday after the market closes (14:30 Taipei). Only the public
      * full-market file is downloaded; nothing about the ledger is sent.
+     * @param {{ now?: Date, fetchImpl?: typeof fetch }} [options]
      */
     async autoSync({ now = new Date(), fetchImpl = fetch } = {}) {
       const taipei = new Date(now.getTime() + 8 * 3600 * 1000);
@@ -346,6 +381,10 @@ export function createFinanceApi(root, notes, workspaces) {
       }
       return { synced };
     },
+    /**
+     * @param {{ workspaceId: string }} page
+     * @param {string} month
+     */
     async snapshot(page, month) {
       return (await store()).snapshot(page.workspaceId, month);
     },

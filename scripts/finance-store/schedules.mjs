@@ -1,8 +1,32 @@
+// @ts-check
 import { randomUUID } from 'node:crypto';
 import { CURRENCIES } from '../finance-currencies.mjs';
 import { date, fail, moneyMinor, text, today, uuid } from './values.mjs';
 
-/** Scheduled transactions (bills, salary, subscriptions) and their occurrences. */
+/** @import { FinanceDeps, FinancePayload, FinanceRow } from '../finance-types' */
+
+/**
+ * An open occurrence of a schedule (amount in minor units of `currency`).
+ *
+ * @typedef {object} FinanceOccurrence
+ * @property {string} scheduleId
+ * @property {string} date `YYYY-MM-DD`
+ * @property {'overdue' | 'due' | 'upcoming'} status
+ * @property {string} kind
+ * @property {string} payee
+ * @property {string} category
+ * @property {string} accountId
+ * @property {string | null} toAccountId
+ * @property {number} amount
+ * @property {string} currency
+ * @property {number} autoPost 0 or 1
+ */
+
+/**
+ * Scheduled transactions (bills, salary, subscriptions) and their occurrences.
+ *
+ * @param {Pick<FinanceDeps, 'account' | 'atomic' | 'db' | 'insertTransaction' | 'tagList' | 'transaction'>} deps
+ */
 export function createFinanceSchedules({
   account,
   atomic,
@@ -12,12 +36,23 @@ export function createFinanceSchedules({
   transaction,
 }) {
   // ---- Scheduled transactions (bills, salary, subscriptions) ----
+  /**
+   * @param {string} value `YYYY-MM-DD`
+   * @param {number} days
+   * @returns {string}
+   */
   const addDays = (value, days) => {
     const at = new Date(`${value}T00:00:00Z`);
     at.setUTCDate(at.getUTCDate() + days);
     return at.toISOString().slice(0, 10);
   };
-  /** The n-th occurrence date; months keep the start day or the month's last day. */
+  /**
+   * The n-th occurrence date; months keep the start day or the month's last day.
+   *
+   * @param {FinanceRow} schedule
+   * @param {number} n
+   * @returns {string}
+   */
   function occurrenceAt(schedule, n) {
     const step = n * schedule.interval;
     if (schedule.frequency === 'day') return addDays(schedule.startDate, step);
@@ -32,8 +67,17 @@ export function createFinanceSchedules({
     first.setUTCDate(Math.min(d, last));
     return first.toISOString().slice(0, 10);
   }
-  /** Occurrence dates within [from, to] (both inclusive), at most `limit`. */
+  /**
+   * Occurrence dates within [from, to] (both inclusive), at most `limit`.
+   *
+   * @param {FinanceRow} schedule
+   * @param {string} from
+   * @param {string} to
+   * @param {number} [limit]
+   * @returns {string[]}
+   */
   function occurrences(schedule, from, to, limit = 400) {
+    /** @type {string[]} */
     const dates = [];
     for (let n = 0; n < 100000 && dates.length < limit; n++) {
       const value = occurrenceAt(schedule, n);
@@ -42,10 +86,22 @@ export function createFinanceSchedules({
     }
     return dates;
   }
+  /**
+   * @param {string} workspace
+   * @param {string} id
+   * @returns {FinanceRow}
+   */
   const schedule = (workspace, id) =>
     db
       .prepare('SELECT * FROM schedules WHERE workspace=? AND id=?')
       .get(workspace, uuid(id)) || fail('找不到這個排程', 404);
+  /**
+   * The checked columns of a schedule: the payload over `current`.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   * @param {FinanceRow} [current]
+   */
   function scheduleFields(workspace, payload, current = {}) {
     const merged = { ...current, ...payload };
     const first = account(workspace, text(merged.accountId ?? '', 80, '帳戶'));
@@ -95,6 +151,11 @@ export function createFinanceSchedules({
       active: merged.active === undefined ? 1 : Number(Boolean(merged.active)),
     };
   }
+  /**
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   * @returns {FinanceRow}
+   */
   function createSchedule(workspace, payload) {
     return atomic(() => {
       const id = uuid(payload.id);
@@ -124,6 +185,11 @@ export function createFinanceSchedules({
       return schedule(workspace, id);
     });
   }
+  /**
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   * @returns {FinanceRow}
+   */
   function updateSchedule(workspace, payload) {
     return atomic(() => {
       const current = schedule(workspace, payload.id);
@@ -150,7 +216,13 @@ export function createFinanceSchedules({
       return schedule(workspace, current.id);
     });
   }
-  /** Removes a schedule; transactions it recorded stay. */
+  /**
+   * Removes a schedule; transactions it recorded stay.
+   *
+   * @param {string} workspace
+   * @param {string} id
+   * @returns {{ id: string }}
+   */
   function deleteSchedule(workspace, id) {
     return atomic(() => {
       const row = schedule(workspace, id);
@@ -159,6 +231,12 @@ export function createFinanceSchedules({
       return { id: row.id };
     });
   }
+  /**
+   * Occurrence date → the transaction recorded for it ('' when skipped).
+   *
+   * @param {string} scheduleId
+   * @returns {Map<string, string>}
+   */
   const posted = (scheduleId) =>
     new Map(
       db
@@ -171,10 +249,14 @@ export function createFinanceSchedules({
   /**
    * Occurrences not yet recorded or skipped: overdue ones (up to a year
    * back) and the ones due within `days`.
+   *
+   * @param {string} workspace
+   * @param {{ days?: number, on?: string }} [range] `on` is `YYYY-MM-DD`
    */
   function upcoming(workspace, { days = 30, on = today() } = {}) {
     const until = addDays(on, Math.min(Math.max(Number(days) || 30, 1), 366));
     const since = addDays(on, -366);
+    /** @type {FinanceOccurrence[]} */
     const items = [];
     for (const row of db
       .prepare('SELECT * FROM schedules WHERE workspace=? AND active=1')
@@ -199,7 +281,11 @@ export function createFinanceSchedules({
     }
     return items.sort((a, b) => a.date.localeCompare(b.date));
   }
-  /** Schedules with their next open occurrence. */
+  /**
+   * Schedules with their next open occurrence.
+   *
+   * @param {string} workspace
+   */
   function schedules(workspace) {
     const on = today();
     return db
@@ -220,9 +306,20 @@ export function createFinanceSchedules({
         };
       });
   }
+  /**
+   * @param {FinanceRow} row a schedule
+   * @param {string} value `YYYY-MM-DD`
+   * @returns {boolean}
+   */
   const isOccurrence = (row, value) =>
     occurrences(row, value, value, 1).length === 1;
-  /** Records one occurrence as a real transaction (once per date). */
+  /**
+   * Records one occurrence as a real transaction (once per date).
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   * @param {string} [on] today, `YYYY-MM-DD`
+   */
   function postOccurrence(workspace, payload, on = today()) {
     const row = schedule(workspace, payload.scheduleId);
     const value = date(payload.date);
@@ -262,7 +359,13 @@ export function createFinanceSchedules({
     ).run(row.id, value, tx.id);
     return tx;
   }
-  /** Each open occurrence of auto-post schedules up to today is recorded. */
+  /**
+   * Each open occurrence of auto-post schedules up to today is recorded.
+   *
+   * @param {string} workspace
+   * @param {string} [on] today, `YYYY-MM-DD`
+   * @returns {{ posted: number }}
+   */
   function runSchedules(workspace, on = today()) {
     return atomic(() => {
       let count = 0;
@@ -278,7 +381,13 @@ export function createFinanceSchedules({
       return { posted: count };
     }, true);
   }
-  /** Marks an occurrence skipped, or paid by an existing transaction. */
+  /**
+   * Marks an occurrence skipped, or paid by an existing transaction.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   * @returns {{ scheduleId: string, date: string, transactionId: string }}
+   */
   function settleOccurrence(workspace, payload) {
     return atomic(() => {
       const row = schedule(workspace, payload.scheduleId);
@@ -306,7 +415,13 @@ export function createFinanceSchedules({
       return { scheduleId: row.id, date: value, transactionId };
     });
   }
-  /** Reopens an occurrence (the transaction it recorded is kept). */
+  /**
+   * Reopens an occurrence (the transaction it recorded is kept).
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   * @returns {{ ok: boolean }}
+   */
   function reopenOccurrence(workspace, payload) {
     return atomic(() => {
       const row = schedule(workspace, payload.scheduleId);

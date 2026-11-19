@@ -1,3 +1,4 @@
+// @ts-check
 import { randomUUID } from 'node:crypto';
 import { shiftMonth } from '../../src/lib/calendar-dates.mjs';
 import {
@@ -11,13 +12,23 @@ import {
   uuid,
 } from './values.mjs';
 
-/** Monthly budgets with overrides and rollover, and the budget report. */
+/** @import { FinanceDeps, FinancePayload } from '../finance-types' */
+
+/**
+ * Monthly budgets with overrides and rollover, and the budget report.
+ *
+ * @param {Pick<FinanceDeps, 'atomic' | 'db' | 'flag'>} deps
+ */
 export function createFinanceBudgets({ atomic, db, flag }) {
+  /** @param {unknown} value */
   const monthText = (value) => financeMonth(value);
   /**
    * Sets a budget. A month is an override for that month only. Without a
    * month it is the default from `since` (this month) on; earlier months
    * keep the amount they had, so rollover history does not change.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload
    */
   function setBudget(workspace, payload) {
     const unit = currency(payload.currency ?? 'TWD');
@@ -65,6 +76,12 @@ export function createFinanceBudgets({ atomic, db, flag }) {
       return db.prepare('SELECT * FROM budgets WHERE id=?').get(id);
     });
   }
+  /**
+   * Removes an override, or a default with its whole history.
+   *
+   * @param {string} workspace
+   * @param {unknown} id checked here
+   */
   function deleteBudget(workspace, id) {
     return atomic(() => {
       const row =
@@ -80,8 +97,15 @@ export function createFinanceBudgets({ atomic, db, flag }) {
       return { id: row.id };
     });
   }
-  /** Expense per category path (splits counted by line) in one month. */
+  /**
+   * Expense per category path (splits counted by line) in one month.
+   *
+   * @param {string} workspace
+   * @param {string} month
+   * @param {string} unit
+   */
   function spending(workspace, month, unit) {
+    /** @type {Map<string, number>} */
     const byPath = new Map();
     const rows = db
       .prepare(
@@ -100,6 +124,12 @@ export function createFinanceBudgets({ atomic, db, flag }) {
     }
     return byPath;
   }
+  /**
+   * Spending in `category` and its sub-categories (all with '').
+   *
+   * @param {Map<string, number>} byPath
+   * @param {string} category
+   */
   const spentIn = (byPath, category) => {
     let sum = 0;
     for (const [path, amount] of byPath)
@@ -111,6 +141,10 @@ export function createFinanceBudgets({ atomic, db, flag }) {
    * Each budgeted category's amount this month (override, else default),
    * what rolled over from earlier months, what was spent and what is left;
    * plus spending in categories without a budget.
+   *
+   * @param {string} workspace
+   * @param {string} month YYYY-MM, checked here
+   * @param {string} [unit]
    */
   function budgetReport(workspace, month, unit = 'TWD') {
     monthText(month);
@@ -118,15 +152,26 @@ export function createFinanceBudgets({ atomic, db, flag }) {
     const rows = db
       .prepare('SELECT * FROM budgets WHERE workspace=? AND currency=?')
       .all(workspace, unit);
+    /** @type {Map<string, Map<string, number>>} */
     const cache = new Map();
+    /**
+     * @param {string} m
+     * @returns {Map<string, number>}
+     */
     const spentAt = (m) => {
       if (!cache.has(m)) cache.set(m, spending(workspace, m, unit));
-      return cache.get(m);
+      return /** @type {Map<string, number>} */ (cache.get(m)); // set just above
     };
+    /** @param {string} category */
     const defaultsOf = (category) =>
       rows
         .filter((row) => row.category === category && row.month === '')
         .sort((x, y) => x.since.localeCompare(y.since));
+    /**
+     * @param {string} category
+     * @param {string} m
+     * @returns {number | null}
+     */
     const effective = (category, m) => {
       const override = rows.find(
         (row) => row.category === category && row.month === m
@@ -184,11 +229,13 @@ export function createFinanceBudgets({ atomic, db, flag }) {
           : a.category.localeCompare(b.category)
     );
     // Spending no budget covers (top-level categories).
+    /** @param {string} path */
     const covered = (path) =>
       categories.some(
         (category) =>
           category && (path === category || path.startsWith(`${category}/`))
       );
+    /** @type {Map<string, number>} */
     const unbudgeted = new Map();
     for (const [path, amount] of spentAt(month))
       if (!covered(path)) {

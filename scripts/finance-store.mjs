@@ -1,3 +1,4 @@
+// @ts-check
 import { CURRENCIES } from './finance-currencies.mjs';
 import { createFinanceAccounts } from './finance-store/accounts.mjs';
 import { createFinanceBudgets } from './finance-store/budgets.mjs';
@@ -22,6 +23,14 @@ export { financeMonth, moneyMinor } from './finance-store/values.mjs';
 
 export { CURRENCIES };
 
+/** @import { FinanceRow } from './finance-types' */
+
+/**
+ * Opens the finance index under `root` and assembles the store from the
+ * `finance-store/` modules.
+ *
+ * @param {string} root
+ */
 export async function createFinanceStore(root) {
   const { db, atomic, source, backupCurrent } = await openFinanceDatabase(root);
   const {
@@ -149,16 +158,23 @@ export async function createFinanceStore(root) {
     updateTransaction,
     setStatus,
     setDeleted,
+    /** @type {typeof entry} */
     entry: (...args) => atomic(() => entry(...args), false),
+    /** @type {typeof query} */
     query: (...args) => atomic(() => query(...args), false),
+    /** @type {typeof overview} */
     overview: (...args) => atomic(() => overview(...args), false),
     setBudget,
     deleteBudget,
+    /** @type {typeof budgetReport} */
     budgetReport: (...args) => atomic(() => budgetReport(...args), false),
+    /** @type {typeof reports} */
     reports: (...args) => atomic(() => reports(...args), false),
     setBaseCurrency,
+    /** @type {typeof reconcileSummary} */
     reconcileSummary: (...args) =>
       atomic(() => reconcileSummary(...args), false),
+    /** @type {typeof previewImport} */
     previewImport: (...args) => atomic(() => previewImport(...args), false),
     createRule,
     deleteRule,
@@ -168,43 +184,57 @@ export async function createFinanceStore(root) {
     receiptIn,
     commitImport,
     undoImport,
+    /** @type {typeof importList} */
     importList: (...args) => atomic(() => importList(...args), false),
     finishReconcile,
     createTrade,
     deleteTrade,
     setPrice,
+    /** @type {typeof investments} */
     investments: (...args) => atomic(() => investments(...args), false),
     setRate,
     deleteRate,
+    /** @type {typeof rateList} */
     rateList: (...args) => atomic(() => rateList(...args), false),
     fetchRates,
     createSchedule,
     updateSchedule,
     deleteSchedule,
+    /** @type {typeof schedules} */
     schedules: (...args) => atomic(() => schedules(...args), false),
+    /** @type {typeof upcoming} */
     upcoming: (...args) => atomic(() => upcoming(...args), false),
+    /** @type {typeof postOccurrence} */
     postOccurrence: (workspace, payload, on) =>
       atomic(() => postOccurrence(workspace, payload, on)),
     settleOccurrence,
     reopenOccurrence,
     runSchedules,
+    /** @type {typeof snapshot} */
     snapshot: (...args) => atomic(() => snapshot(...args), false),
+    /** @type {typeof exportData} */
     exportData: (...args) => atomic(() => exportData(...args), false),
     rebuild() {
       return atomic(() => {
         source.refresh(db, true);
         return {
           source: source.file,
-          accounts: db.prepare('SELECT count(*) AS count FROM accounts').get()
-            .count,
-          transactions: db
-            .prepare('SELECT count(*) AS count FROM transactions')
-            .get().count,
+          // count(*) always returns one row.
+          accounts: /** @type {FinanceRow} */ (
+            db.prepare('SELECT count(*) AS count FROM accounts').get()
+          ).count,
+          transactions: /** @type {FinanceRow} */ (
+            db.prepare('SELECT count(*) AS count FROM transactions').get()
+          ).count,
         };
       }, false);
     },
     sourceFile: source.file,
     addSymbol,
+    /**
+     * @param {string} workspace
+     * @param {unknown} symbol checked here
+     */
     removeSymbol(workspace, symbol) {
       return atomic(() => {
         if (typeof symbol !== 'string' || !/^[0-9][A-Z0-9]{3,5}$/.test(symbol))

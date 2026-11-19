@@ -1,9 +1,19 @@
+// @ts-check
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ContentError } from './content-store.mjs';
 import { CURRENCIES } from './finance-currencies.mjs';
 
+/** @import { FinanceDb, FinanceRow } from './finance-types' */
+
+/**
+ * A ledger (`finance/ledger.json`) after `validateFinanceSource`: `format`,
+ * `version` and one array of rows per table in `tables`.
+ * @typedef {Record<string, any>} FinanceSource
+ */
+
+/** @type {(message: string) => never} */
 const fail = (message) => {
   throw new ContentError(`財務來源：${message}`, 409);
 };
@@ -33,6 +43,10 @@ export const ACCOUNT_TYPES = [
   'asset',
 ];
 export const TRANSACTION_STATUSES = ['uncleared', 'cleared', 'reconciled'];
+/**
+ * Each ledger key → its SQLite table, columns and ordering (`ORDER BY`).
+ * @type {Record<string, [table: string, columns: string[], order: string]>}
+ */
 const tables = {
   accounts: [
     'accounts',
@@ -200,28 +214,46 @@ const tables = {
     'workspace',
   ],
 };
+/** @param {string} text */
 export const sourceDigest = (text) =>
   createHash('sha256').update(text).digest('hex');
+/**
+ * @param {unknown} value
+ * @param {number} max
+ */
 const isText = (value, max, empty = true) =>
   typeof value === 'string' &&
   value.length <= max &&
   (empty || value.trim().length > 0);
+/**
+ * @param {unknown} value
+ * @param {number} [max]
+ */
 const integer = (value, max = Number.MAX_SAFE_INTEGER) =>
-  Number.isSafeInteger(value) && Math.abs(value) <= max;
+  // `isSafeInteger` returned true, so `value` is a number.
+  Number.isSafeInteger(value) && Math.abs(/** @type {number} */ (value)) <= max;
+/** @param {unknown} value */
 const workspace = (value) =>
   typeof value === 'string' && /^[a-z0-9-]{1,80}$/.test(value);
+/** @param {unknown} value */
 const uuid = (value) =>
   typeof value === 'string' &&
   /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
+/** @param {unknown} value */
 const day = (value) =>
   typeof value === 'string' &&
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
   new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+/** @param {unknown} value */
 const instant = (value) =>
   typeof value === 'string' &&
   !Number.isNaN(Date.parse(value)) &&
   new Date(value).toISOString() === value;
+/**
+ * @param {any} object
+ * @param {string[]} keys
+ */
 const exactKeys = (object, keys) =>
   object &&
   typeof object === 'object' &&
@@ -232,6 +264,8 @@ const exactKeys = (object, keys) =>
 /**
  * A v1 ledger read as v2: accounts are bank accounts, transactions are
  * uncleared without tags, and the categories already used become rows.
+ * @param {any} input parsed JSON; `validateFinanceSource` checks the result
+ * @returns {any}
  */
 export function upgradeFinanceSource(input) {
   let data = upgradeFromV1(input);
@@ -261,6 +295,10 @@ export function upgradeFinanceSource(input) {
     data = { ...data, version: 10, rules: [] };
   return data;
 }
+/**
+ * @param {any} data
+ * @returns {any}
+ */
 function upgradeFromV1(data) {
   if (
     !data ||
@@ -269,6 +307,7 @@ function upgradeFromV1(data) {
     data.version !== 1
   )
     return data;
+  /** @type {Map<string, unknown[]>} */
   const used = new Map();
   for (const row of Array.isArray(data.transactions) ? data.transactions : [])
     if (row?.kind !== 'transfer' && typeof row?.category === 'string') {
@@ -276,6 +315,7 @@ function upgradeFromV1(data) {
       if (row.category && !used.has(key))
         used.set(key, [row.workspace, row.kind, row.category]);
     }
+  /** @param {string} parts */
   const id = (parts) => {
     // Stable ids, so upgrading the same file twice gives the same result.
     const hex = createHash('sha256').update(parts).digest('hex');
@@ -285,7 +325,7 @@ function upgradeFromV1(data) {
   return {
     format: FINANCE_SOURCE_FORMAT,
     version: 2,
-    accounts: (accounts ?? []).map((row) => ({
+    accounts: (accounts ?? []).map((/** @type {any} */ row) => ({
       ...row,
       type: 'bank',
       archived: 0,
@@ -303,7 +343,7 @@ function upgradeFromV1(data) {
         sort: 0,
         archived: 0,
       })),
-    transactions: (transactions ?? []).map((row) => ({
+    transactions: (transactions ?? []).map((/** @type {any} */ row) => ({
       ...row,
       status: 'uncleared',
       tags: '',
@@ -316,6 +356,10 @@ function upgradeFromV1(data) {
   };
 }
 
+/**
+ * @param {any} input parsed JSON (any ledger version)
+ * @returns {FinanceSource}
+ */
 export function validateFinanceSource(input) {
   const data = upgradeFinanceSource(input);
   if (
@@ -476,15 +520,22 @@ export function validateFinanceSource(input) {
       tx.splits.length
         ? tx.splits.length < 2 ||
           tx.category !== '' ||
-          tx.splits.reduce((sum, split) => sum + split.amount, 0) !==
-            Math.abs(postings[0].amount)
+          tx.splits.reduce(
+            (/** @type {number} */ sum, /** @type {any} */ split) =>
+              sum + split.amount,
+            0
+          ) !== Math.abs(postings[0].amount)
         : !tx.category
     )
       fail('收支需要分類；分割的金額合計必須等於交易金額');
     const first =
-      tx.kind === 'transfer' ? postings.find((p) => p.amount < 0) : postings[0];
+      tx.kind === 'transfer'
+        ? postings.find((/** @type {any} */ p) => p.amount < 0)
+        : postings[0];
     const other =
-      tx.kind === 'transfer' ? postings.find((p) => p.amount > 0) : null;
+      tx.kind === 'transfer'
+        ? postings.find((/** @type {any} */ p) => p.amount > 0)
+        : null;
     const record = {
       id: tx.id,
       kind: tx.kind,
@@ -507,11 +558,13 @@ export function validateFinanceSource(input) {
       // Only split transactions hash their lines (v1 records had none).
       ...(tx.splits.length
         ? {
-            splits: tx.splits.map(({ category, amount, memo }) => ({
-              category,
-              amount,
-              memo,
-            })),
+            splits: tx.splits.map(
+              (/** @type {any} */ { category, amount, memo }) => ({
+                category,
+                amount,
+                memo,
+              })
+            ),
           }
         : {}),
     };
@@ -627,9 +680,14 @@ export function validateFinanceSource(input) {
       fail('匯率資料無效／重複');
     seen.add(key);
   }
+  /**
+   * @param {unknown} value
+   * @param {number} places
+   */
   const decimal = (value, places) =>
     typeof value === 'string' &&
     new RegExp(`^\\d{1,12}(\\.\\d{1,${places}})?$`).test(value);
+  /** @param {unknown} value */
   const symbol = (value) =>
     typeof value === 'string' && /^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(value);
   seen.clear();
@@ -789,7 +847,9 @@ export function validateFinanceSource(input) {
   }
   return data;
 }
+/** @param {FinanceDb} db */
 export function dumpFinanceSource(db) {
+  /** @type {Record<string, unknown>} */
   const value = {
     format: FINANCE_SOURCE_FORMAT,
     version: FINANCE_SOURCE_VERSION,
@@ -800,6 +860,10 @@ export function dumpFinanceSource(db) {
       .all();
   return validateFinanceSource(value);
 }
+/**
+ * @param {FinanceDb} db
+ * @param {any} value a ledger; validated (and upgraded) first
+ */
 export function importFinanceSource(db, value) {
   value = validateFinanceSource(value);
   for (const table of [
@@ -832,6 +896,10 @@ export function importFinanceSource(db, value) {
       statement.run(...columns.map((column) => row[column]));
   }
 }
+/**
+ * @param {string} file
+ * @returns {boolean}
+ */
 function regular(file, directory = false) {
   try {
     const info = fs.lstatSync(file);
@@ -842,10 +910,15 @@ function regular(file, directory = false) {
       fail('來源路徑不可為連結或特殊檔案');
     return true;
   } catch (error) {
-    if (error.code === 'ENOENT') return false;
+    if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
+      return false;
     throw error;
   }
 }
+/**
+ * @param {string} file
+ * @param {string} contents
+ */
 function atomicFile(file, contents) {
   regular(file);
   const temporary = `${file}.${randomUUID()}.tmp`;
@@ -872,7 +945,9 @@ function atomicFile(file, contents) {
     }
   }
 }
+/** @param {unknown} value */
 const encode = (value) => `${JSON.stringify(value, null, 2)}\n`;
+/** @param {string} root */
 export function createFinanceSource(root) {
   const directory = path.join(root, 'finance');
   if (!regular(directory, true)) {
@@ -911,16 +986,25 @@ export function createFinanceSource(root) {
     }
     return { value: validateFinanceSource(value), digest: sourceDigest(raw) };
   }
+  /**
+   * @param {FinanceDb} db
+   * @param {string} digest
+   */
   const remember = (db, digest) =>
     db
       .prepare(
         'INSERT INTO finance_source_state VALUES(1,?) ON CONFLICT(id) DO UPDATE SET digest=excluded.digest'
       )
       .run(digest);
+  /** @type {number | undefined} */
   let dataVersion;
+  /** @param {FinanceDb} db */
   function refresh(db, force = false) {
     const source = read();
-    const currentVersion = db.prepare('PRAGMA data_version').get().data_version;
+    // `PRAGMA data_version` always returns one row.
+    const currentVersion = /** @type {FinanceRow} */ (
+      db.prepare('PRAGMA data_version').get()
+    ).data_version;
     const current = db
       .prepare('SELECT digest FROM finance_source_state WHERE id=1')
       .get();
@@ -935,6 +1019,7 @@ export function createFinanceSource(root) {
     dataVersion = currentVersion;
     return source;
   }
+  /** @param {FinanceDb} db */
   function persist(db) {
     const raw = encode(dumpFinanceSource(db));
     // Durable source precedes cache COMMIT. A crash can only leave a stale cache.
@@ -947,6 +1032,10 @@ export function createFinanceSource(root) {
     if (current.digest !== sourceDigest(raw)) atomicFile(file, raw);
     remember(db, sourceDigest(raw));
   }
+  /**
+   * @param {FinanceDb} db
+   * @param {{ legacy?: boolean }} [options]
+   */
   function initialize(db, { legacy = false } = {}) {
     const registered = Boolean(
       db.prepare('SELECT 1 FROM finance_source_state WHERE id=1').get()
