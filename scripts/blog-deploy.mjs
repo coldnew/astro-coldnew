@@ -208,12 +208,11 @@ export function createBlogDeployer({
         },
         stdio: ['ignore', 'pipe', 'pipe'],
       });
+      // Read now: the child may have closed (and `child` been cleared)
+      // before the state update below runs.
+      const childPid = child.pid;
       update((state) => {
-        // May run after the child closed; the throw is then swallowed below.
-        if (state.job?.id === job.id)
-          state.job.childPid = /** @type {NonNullable<typeof child>} */ (
-            child
-          ).pid;
+        if (state.job?.id === job.id) state.job.childPid = childPid;
       }).catch(() => {});
       child.stdout.on('data', onData);
       child.stderr.on('data', onData);
