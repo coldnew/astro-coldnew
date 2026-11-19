@@ -99,7 +99,8 @@ export const COVERED = [
 
 /**
  * Runtime modules not checked yet (TODO MNT06, see docs/tasks.md). The
- * `finance-*` modules stay here while they are being split.
+ * `finance-*` modules, including the `finance-store/` modules split out in
+ * MNT08, have not had type annotations added yet.
  */
 export const EXCLUDED = [
   'scripts/ai-service.mjs',
@@ -117,6 +118,22 @@ export const EXCLUDED = [
   'scripts/finance-market.mjs',
   'scripts/finance-source.mjs',
   'scripts/finance-store.mjs',
+  'scripts/finance-store/accounts.mjs',
+  'scripts/finance-store/budgets.mjs',
+  'scripts/finance-store/categories.mjs',
+  'scripts/finance-store/imports.mjs',
+  'scripts/finance-store/investments.mjs',
+  'scripts/finance-store/market.mjs',
+  'scripts/finance-store/overview.mjs',
+  'scripts/finance-store/rates.mjs',
+  'scripts/finance-store/receipts.mjs',
+  'scripts/finance-store/reconcile.mjs',
+  'scripts/finance-store/reports.mjs',
+  'scripts/finance-store/rules.mjs',
+  'scripts/finance-store/schedules.mjs',
+  'scripts/finance-store/schema.mjs',
+  'scripts/finance-store/transactions.mjs',
+  'scripts/finance-store/values.mjs',
   'scripts/notion-importer.mjs',
   'scripts/publication-store.mjs',
   'scripts/reliable-note-save.mjs',
