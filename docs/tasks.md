@@ -1231,6 +1231,17 @@ MNT06 第一部分：runtime 模組型別檢查（2026-11-20，分支 `mnt06a`�
 
 Tag 評估：no release — internal；型別與檢查工具，不改 runtime 行為，不新增 CHANGELOG 條目。
 
+MNT08 理財部分（2026-11-20，分支 `mnt08-finance`，基底 master `19f9ebc2`，尚未合併；`cms.css` 待資料庫樣式修改提交後再拆，MNT08 維持未勾選）：`finance-store.mjs` 與 `FinanceApp.tsx` 依職責拆檔，行為與畫面不變。同時滿足 RF06 的拆分部分。
+
+- 先鎖定：新增 `scripts/finance-store-surface.test.ts`（6 項），鎖定 `finance-store.mjs` 的模組匯出、store 方法清單與順序，以及其他測試未直接呼叫的 `deleteRate`、`syncCandidates`、`removeReceipt`／`receiptIn`、`sourceFile`、`rebuild`；在未搬動的程式上通過後單獨提交。其餘 store 方法已由 `finance-store`、`finance-v2`、`finance-import`、`finance-market`、`finance-source`、`finance-api`、`api/finance-routes`、`workspace-backup` 測試涵蓋；UI 元件沒有單元測試，以 11 支理財瀏覽器驗收為準。
+- Store：`scripts/finance-store/` 下 16 個模組。`values.mjs`（輸入檢查與 `today()`；`today` 原為閉包內的純函式，移到模組層只改縮排）、`schema.mjs`（`openFinanceDatabase`：開檔、遷移、索引來源，回傳 `db`／`atomic`／`source`／`backupCurrent`），其餘依領域為工廠函式 `createFinanceX({ db, atomic, …依賴 })`：accounts、transactions、categories、budgets、rates（含 `RATE_SOURCE`）、investments、reports、rules、receipts、imports、reconcile、schedules、overview、market。`finance-store.mjs` 只負責組裝，模組匯出與 store 物件不變（以 re-export 保留 `FINANCE_SCHEMA_VERSION`、`RATE_SOURCE`、`moneyMinor`、`financeMonth`、`CURRENCIES`）；原本依賴函式提升的循環（交易 ↔ 投資的 `tradeOf`）改以延遲包裝傳入。2,653 → 224 行。
+- UI：`src/components/cms/finance/` 下 19 個檔案：共用的 `finance-types.ts`、`use-finance.ts`、`month.ts`、`schedules.ts`，以及 QuickEntry、OverviewTab、TransactionsTab、TransactionEditor、ImportDialog、AccountsTab、ReconcileDialog、RatesSection、CategoriesTab、RulesSection、BudgetsTab、BillsTab、ScheduleEditor、ReportsTab、InvestmentsTab。`FinanceApp.tsx` 保留分頁清單與外框，匯出（`FinanceApp`、`FinanceTab`、`FINANCE_TABS`、`frequencyLabel`）不變。4,508 → 176 行。
+- 逐字核對：以 master 為基準比對刪除與新增行的多重集合，差異只有 import／export、工廠外框與回傳、模組說明註解；格式器造成的兩處：`useFinance` 移到 `.ts` 後 `<T,>` 變 `<T>`，以及加上 `export` 後超過 80 欄的參數列被換行。
+- 驗證（Node 24）：12 個 test／refactor commit 每個之後 `test:run`、`lint`（warning 數維持 21）、`format:check`、`astro check`（0 errors）、`notes:build` 通過，最終 239 files／1,455 tests。機器負載高（load average 約 20–37）時有幾次全套 Vitest 出現與理財無關的逾時（`workspace-git-remote-plans`、`workspace-git-remote-push`、`workspace-git`、`attachment-write`、`notes-harness`、`code-highlight`），原條件重跑全套通過，未調整 timeout。理財瀏覽器驗收逐支執行，Chromium 與 Firefox 皆通過：`verify-notes-finance`、`-finance-app`、`-budget`、`-bills`、`-reports`、`-currency`、`-invest`、`-reconcile`、`-import`、`-notes`、`-rules`（11／11）。
+- 觀察（未修改）：前端 `shiftMonth` 用本地時間、store 的 `shiftMonth` 用 UTC；store 的 `today()` 用本地日期，`date()` 驗證用 UTC；`useFinance` 在檢查狀態前先 `response.json()`，非 JSON 錯誤回應會變成解析錯誤而非伺服器訊息；`runSchedules` 傳給 `atomic` 的 `true` 與預設相同。
+
+Tag 評估：no release — internal refactor；不新增 CHANGELOG 條目。服務：主工作區未變更，未重啟 4321 notes server。
+
 Tag 評估：本次只新增規劃，不發版；MNT 各項為內部重構，完成後亦不單獨建立 tag，併入下一次正式版本的 Unreleased（Changed／Internal）。
 
 第一輪建議只承諾 SYS01–SYS05，完成後再排 SYS08–SYS10 與 AI 整合；SYS06／SYS07 按實際遠端使用需求穿插。Embed／Include、Notion 匯入／匯出、剪藏、進階財務及 AI 資料庫欄位保留原 230–231／235–237／152–156／240，不納入這輪核心交付，避免讓筆記系統主線失焦。
