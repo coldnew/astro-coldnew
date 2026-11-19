@@ -3,7 +3,11 @@ import { ContentError } from './content-store.mjs';
 /** Source-bound proposal: no frontmatter, no writes, and no stale results. */
 export async function generatePageSummary(store, generate, payload, signal) {
   const page = await store.read(payload.path);
-  if (page.deletedAt || !payload.revision || page.revision !== payload.revision)
+  if (
+    page.frontmatter?.deletedAt ||
+    !payload.revision ||
+    page.revision !== payload.revision
+  )
     throw new ContentError('文章已變更，請儲存後重新產生摘要', 409);
   const result = await generate(
     {
@@ -15,7 +19,7 @@ export async function generatePageSummary(store, generate, payload, signal) {
   );
   signal?.throwIfAborted();
   const current = await store.read(payload.path);
-  if (current.deletedAt || current.revision !== page.revision)
+  if (current.frontmatter?.deletedAt || current.revision !== page.revision)
     throw new ContentError('文章已變更，請重新產生摘要', 409);
   return { text: result.text, revision: page.revision };
 }

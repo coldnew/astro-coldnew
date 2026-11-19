@@ -740,6 +740,29 @@ const events = (body: string, root: string) =>
       return scrub(JSON.parse(chunk.slice('data: '.length)), root);
     });
 
+test('ai/summary refuses a page in the trash with 409', async () => {
+  const f = await setup();
+  const page = (await f.raw('GET', '/api/cms/post?path=note.mdx')).post;
+  const trashed = await f.call(
+    'POST',
+    '/api/cms/trash',
+    JSON.stringify({ id: page.id, path: page.path, revision: page.revision })
+  );
+  expect(trashed.status).toBe(200);
+  const current = (await f.raw('GET', '/api/cms/post?path=note.mdx')).post;
+  expect(current.frontmatter.deletedAt).toBeTruthy();
+  const summary = await f.call(
+    'POST',
+    '/api/cms/ai/summary',
+    JSON.stringify({ path: current.path, revision: current.revision })
+  );
+  expect([summary.status, JSON.parse(summary.body)]).toEqual([
+    409,
+    { error: '文章已變更，請儲存後重新產生摘要' },
+  ]);
+  expect(f.model.bodies).toEqual([]);
+});
+
 test('ai/summary and ai/tags ask the fast model', async () => {
   const f = await setup({ settings: { fastModel: 'quick' } });
   const page = (await f.raw('GET', '/api/cms/post?path=note.mdx')).post;

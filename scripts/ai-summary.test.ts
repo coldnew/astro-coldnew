@@ -89,6 +89,27 @@ test('summary refuses stale source before and after generation', async () => {
   ).rejects.toThrow('文章已變更');
 });
 
+test('summary refuses a page trashed before or during generation', async () => {
+  const trashed = {
+    ...page,
+    frontmatter: { ...page.frontmatter, deletedAt: '2026-11-20T00:00:00Z' },
+  };
+  const generate = vi.fn().mockResolvedValue({ text: '提案' });
+  await expect(
+    generatePageSummary({ read: async () => trashed }, generate, {
+      path: 'one.mdx',
+      revision: 'r1',
+    })
+  ).rejects.toThrow('文章已變更');
+  expect(generate).not.toHaveBeenCalled();
+  const store = {
+    read: vi.fn().mockResolvedValueOnce(page).mockResolvedValueOnce(trashed),
+  };
+  await expect(
+    generatePageSummary(store, generate, { path: 'one.mdx', revision: 'r1' })
+  ).rejects.toThrow('文章已變更');
+});
+
 test('public annotations render as escaped text without executing MDX or HTML', () => {
   expect(
     renderToStaticMarkup(createElement(ExportedAnnotations, { entries: [] }))
