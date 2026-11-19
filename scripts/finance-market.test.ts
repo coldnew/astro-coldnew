@@ -1,7 +1,7 @@
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { parseTwse, syncTwse, TWSE_DAILY_URL } from './finance-market.mjs';
 import { createFinanceStore } from './finance-store.mjs';
 
@@ -28,6 +28,25 @@ it('validates official ROC dates and exact closing prices, refusing partial data
     [],
   ])
     expect(() => parseTwse(rows, ['2330'])).toThrow();
+});
+const originalTz = process.env.TZ;
+afterEach(() => {
+  vi.useRealTimers();
+  process.env.TZ = originalTz;
+});
+it.each([
+  // 01:00 on 6 November in Taipei is still 5 November in UTC.
+  ['Asia/Taipei', '2026-11-05T17:00:00Z', '1151106', '1151107'],
+  // 23:30 on 5 November in Los Angeles is already 6 November in UTC.
+  ['America/Los_Angeles', '2026-11-06T07:30:00Z', '1151105', '1151106'],
+])('in %s at %s a trade date is checked against the local calendar date', (zone, instant, latest, future) => {
+  process.env.TZ = zone;
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(instant));
+  expect(parseTwse([{ ...row, Date: latest }], ['2330'])).toHaveLength(1);
+  expect(() => parseTwse([{ ...row, Date: future }], ['2330'])).toThrow(
+    'TWSE 交易日期無效'
+  );
 });
 it('syncs only watchlist symbols, rate-limits requests, and retains prices on failure', async () => {
   const root = await realpath(

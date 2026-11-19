@@ -1,4 +1,5 @@
 import { ContentError } from './content-store.mjs';
+import { today } from './finance-store/values.mjs';
 import { moneyMinor } from './finance-store.mjs';
 export const TWSE_DAILY_URL =
   'https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL';
@@ -23,7 +24,8 @@ export function parseTwse(rows, symbols) {
       Number.isNaN(Date.parse(`${tradeDate}T00:00:00Z`)) ||
       new Date(`${tradeDate}T00:00:00Z`).toISOString().slice(0, 10) !==
         tradeDate ||
-      tradeDate > new Date().toISOString().slice(0, 10)
+      // Dates are local calendar dates: a trade date after today is invalid.
+      tradeDate > today()
     )
       error('TWSE 交易日期無效');
     if (
@@ -53,7 +55,7 @@ export function parseTwse(rows, symbols) {
   return quotes;
 }
 export async function syncTwse(store, workspace, fetchImpl = fetch) {
-  const data = store.snapshot(workspace, new Date().toISOString().slice(0, 7));
+  const data = store.snapshot(workspace, today().slice(0, 7));
   if (!data.watchlist.length)
     throw new ContentError('請先新增 TWSE 上市股票代號');
   if (data.watchlist.length > 100)
