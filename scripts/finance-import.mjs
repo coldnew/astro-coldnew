@@ -1,17 +1,25 @@
+// @ts-check
 /**
  * Bank/CSV statement import: parse, map columns, normalise dates and
  * amounts. Plain JS (no TypeScript) so the finance CLIs can load it.
  */
 import { ContentError } from './content-store.mjs';
 
+/** @param {string} message */
 const fail = (message) => {
   throw new ContentError(message, 400);
 };
 
-/** RFC 4180 CSV (quotes, doubled quotes, CRLF, BOM); blank lines dropped. */
+/**
+ * RFC 4180 CSV (quotes, doubled quotes, CRLF, BOM); blank lines dropped.
+ * @param {unknown} text
+ * @returns {string[][]}
+ */
 export function parseCsvText(text) {
   const source = String(text ?? '').replace(/^﻿/, '');
+  /** @type {string[][]} */
   const rows = [];
+  /** @type {string[]} */
   let row = [];
   let field = '';
   let quoted = false;
@@ -52,6 +60,7 @@ export const IMPORT_FIELDS = [
   ['memo', '備註'],
   ['tags', '標籤'],
 ];
+/** @type {Record<string, RegExp>} */
 const GUESSES = {
   date: /日期|交易日|入帳日|date/i,
   amount: /^(金額|amount)$/i,
@@ -62,9 +71,15 @@ const GUESSES = {
   memo: /備註|附言|memo|note/i,
   tags: /標籤|tag/i,
 };
-/** A column for each field, guessed from the header (or -1). */
+/**
+ * A column for each field, guessed from the header (or -1).
+ * @param {unknown[]} header
+ * @returns {Record<string, number>}
+ */
 export function guessMapping(header) {
+  /** @type {Set<number>} */
   const used = new Set();
+  /** @type {Record<string, number>} */
   const mapping = {};
   for (const [field] of IMPORT_FIELDS) {
     const at = header.findIndex(
@@ -77,10 +92,17 @@ export function guessMapping(header) {
   return mapping;
 }
 
+/** @param {number} n */
 const pad = (n) => String(n).padStart(2, '0');
-/** A date in one of the formats banks use, as YYYY-MM-DD (or ''). */
+/**
+ * A date in one of the formats banks use, as YYYY-MM-DD (or '').
+ * @param {unknown} value
+ * @param {string} [format] `auto`, `ymd`, `roc`, `mdy` or `dmy`
+ * @returns {string}
+ */
 export function normaliseDate(value, format = 'auto') {
   const text = String(value ?? '').trim();
+  /** @param {...string} names */
   const allows = (...names) => format === 'auto' || names.includes(format);
   const ymd = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(text);
   const roc = /^(\d{2,3})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/.exec(text);
@@ -109,6 +131,8 @@ export function normaliseDate(value, format = 'auto') {
 /**
  * "1,234.50", "NT$ 80", "(120)", "-30", "＄99" → a signed decimal string,
  * or null when it is not a number. Empty cells are null too.
+ * @param {unknown} value
+ * @returns {string | null}
  */
 export function normaliseAmount(value) {
   let text = String(value ?? '')
@@ -134,6 +158,9 @@ export function normaliseAmount(value) {
  * Statement rows → transactions to record. `sign`: 'income-positive'
  * (positive amounts are income) or 'expense-positive'. Each row says why
  * it cannot be used, if it cannot.
+ * @param {unknown[][]} records statement rows (cells by column)
+ * @param {Record<string, number>} mapping column of each field, or -1
+ * @param {{ dateFormat?: string, sign?: string }} [options]
  */
 export function buildImportRows(
   records,
@@ -147,6 +174,10 @@ export function buildImportRows(
     !(mapping.income >= 0)
   )
     fail('請選擇金額欄位（或支出／收入欄位）');
+  /**
+   * @param {unknown[]} record
+   * @param {string} field
+   */
   const cell = (record, field) =>
     mapping[field] >= 0 ? String(record[mapping[field]] ?? '').trim() : '';
   return records.map((record, index) => {

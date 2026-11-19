@@ -1,6 +1,19 @@
+// @ts-check
 import { currency, fail, safe } from './values.mjs';
 
-/** Reports: cash flow, categories, payees and month-end net worth. */
+/** @import { FinanceDeps, FinancePayload, FinanceRow } from '../finance-types' */
+
+/**
+ * A category total with its sub-category totals.
+ *
+ * @typedef {{ category: string, amount: number, children: Map<string, number> }} CategoryTotal
+ */
+
+/**
+ * Reports: cash flow, categories, payees and month-end net worth.
+ *
+ * @param {Pick<FinanceDeps, 'db' | 'holdingsAt' | 'monthText' | 'shiftMonth'>} deps
+ */
 export function createFinanceReports({
   db,
   holdingsAt,
@@ -8,12 +21,20 @@ export function createFinanceReports({
   shiftMonth,
 }) {
   // ---- Reports ----
+  /**
+   * The months from `from` to `to`, at most 240.
+   *
+   * @param {string} from
+   * @param {string} to
+   */
   const monthsBetween = (from, to) => {
+    /** @type {string[]} */
     const list = [];
     for (let m = from; m <= to && list.length < 240; m = shiftMonth(m, 1))
       list.push(m);
     return list;
   };
+  /** @param {string} month YYYY-MM */
   const lastDay = (month) => {
     const [y, m] = month.split('-').map(Number);
     return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
@@ -22,6 +43,9 @@ export function createFinanceReports({
    * Reports for [from, to] (YYYY-MM months) in one currency: monthly cash
    * flow, expense and income by category (with sub-categories), payees,
    * and month-end net worth split into assets and liabilities.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} range `from`, `to` and `currency`, checked here
    */
   function reports(workspace, { from, to, currency: unit = 'TWD' }) {
     monthText(from);
@@ -31,8 +55,11 @@ export function createFinanceReports({
     const months = monthsBetween(from, to);
     const start = `${from}-01`;
     const end = lastDay(to);
+    /** @type {Map<string, Record<string, number>>} */
     const flows = new Map(months.map((m) => [m, { income: 0, expense: 0 }]));
+    /** @type {Record<string, Map<string, CategoryTotal>>} */
     const byCategory = { income: new Map(), expense: new Map() };
+    /** @type {Map<string, { payee: string, amount: number, count: number }>} */
     const payees = new Map();
     const rows = db
       .prepare(
@@ -41,7 +68,12 @@ export function createFinanceReports({
       .all(workspace, start, end, unit);
     for (const row of rows) {
       const amount = Math.abs(row.amount);
-      const flow = flows.get(row.date.slice(0, 7));
+      // BUG (reported, not fixed): `months` stops at 240 but the query
+      // covers the whole range, so a row after the 240th month has no flow
+      // and the next line throws a TypeError.
+      const flow = /** @type {Record<string, number>} */ (
+        flows.get(row.date.slice(0, 7))
+      );
       flow[row.kind] = safe(flow[row.kind] + amount);
       const lines = db
         .prepare('SELECT category,amount FROM splits WHERE transactionId=?')
@@ -72,6 +104,7 @@ export function createFinanceReports({
         payees.set(key, item);
       }
     }
+    /** @param {Map<string, CategoryTotal>} map */
     const categoryList = (map) =>
       [...map.values()]
         .map((item) => ({
@@ -97,7 +130,10 @@ export function createFinanceReports({
         if (item.currency === unit) assets = safe(assets + item.value);
       for (const item of accounts) {
         const balance = safe(
-          item.opening + balanceAt.get(item.id, lastDay(month)).total
+          item.opening +
+            // An aggregate without GROUP BY always returns one row.
+            /** @type {FinanceRow} */ (balanceAt.get(item.id, lastDay(month)))
+              .total
         );
         if (item.type === 'credit' || item.type === 'loan')
           liabilities = safe(liabilities + balance);

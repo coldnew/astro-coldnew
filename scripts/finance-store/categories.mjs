@@ -1,25 +1,52 @@
+// @ts-check
 import { fail, text, uuid } from './values.mjs';
 
-/** Categories and sub-categories, renaming the paths transactions use. */
+/** @import { FinanceDeps, FinancePayload, FinanceRow } from '../finance-types' */
+
+/**
+ * Categories and sub-categories, renaming the paths transactions use.
+ *
+ * @param {Pick<FinanceDeps, 'atomic' | 'db' | 'flag' | 'order' | 'rehash'>} deps
+ */
 export function createFinanceCategories({ atomic, db, flag, order, rehash }) {
+  /**
+   * The workspace's category with this ID (404 otherwise).
+   *
+   * @param {string} workspace
+   * @param {unknown} id checked here
+   * @returns {FinanceRow}
+   */
   const category = (workspace, id) =>
     db
       .prepare('SELECT * FROM categories WHERE workspace=? AND id=?')
       .get(workspace, uuid(id)) || fail('找不到這個分類', 404);
-  /** "父/子" for a sub-category, as stored on transactions. */
+  /**
+   * "父/子" for a sub-category, as stored on transactions.
+   *
+   * @param {FinanceRow} row a category row
+   * @returns {string}
+   */
   const categoryPath = (row) => {
     if (!row.parentId) return row.name;
-    const parent = db
-      .prepare('SELECT name FROM categories WHERE id=?')
-      .get(row.parentId);
+    // A parent with sub-categories cannot be deleted (deleteCategory).
+    const parent = /** @type {FinanceRow} */ (
+      db.prepare('SELECT name FROM categories WHERE id=?').get(row.parentId)
+    );
     return `${parent.name}/${row.name}`;
   };
+  /** @param {unknown} value */
   const categoryName = (value) => {
     const name = text(value, 80, '分類名稱');
     if (!name) fail('請填寫分類名稱');
     if (name.includes('/')) fail('分類名稱不可包含「/」');
     return name;
   };
+  /**
+   * Creates a category; repeating the same ID returns the existing one.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   */
   function createCategory(workspace, payload) {
     const id = uuid(payload.id),
       kind = ['income', 'expense'].includes(payload.kind)
@@ -44,18 +71,28 @@ export function createFinanceCategories({ atomic, db, flag, order, rehash }) {
       )
         fail('分類名稱已存在', 409);
       const sort =
-        db
-          .prepare(
-            'SELECT MAX(sort) AS sort FROM categories WHERE workspace=? AND kind=?'
-          )
-          .get(workspace, kind).sort ?? 0;
+        // An aggregate without GROUP BY always returns one row.
+        /** @type {FinanceRow} */ (
+          db
+            .prepare(
+              'SELECT MAX(sort) AS sort FROM categories WHERE workspace=? AND kind=?'
+            )
+            .get(workspace, kind)
+        ).sort ?? 0;
       db.prepare(
         'INSERT INTO categories(id,workspace,kind,name,parentId,icon,sort,archived) VALUES(?,?,?,?,?,?,?,0)'
       ).run(id, workspace, kind, name, parent?.id ?? null, icon, sort + 1);
       return category(workspace, id);
     });
   }
-  /** Rewrites the category on transactions/splits that use the old path. */
+  /**
+   * Rewrites the category on transactions/splits that use the old path.
+   *
+   * @param {string} workspace
+   * @param {string} kind
+   * @param {string} from
+   * @param {string} to
+   */
   function renamePath(workspace, kind, from, to) {
     if (from === to) return;
     const rows = db
@@ -63,6 +100,7 @@ export function createFinanceCategories({ atomic, db, flag, order, rehash }) {
         `SELECT DISTINCT t.id FROM transactions t LEFT JOIN splits s ON s.transactionId=t.id WHERE t.workspace=? AND t.kind=? AND (t.category=? OR t.category LIKE ? OR s.category=? OR s.category LIKE ?)`
       )
       .all(workspace, kind, from, `${from}/%`, from, `${from}/%`);
+    /** @param {string} value */
     const swap = (value) =>
       value === from
         ? to
@@ -70,7 +108,10 @@ export function createFinanceCategories({ atomic, db, flag, order, rehash }) {
           ? `${to}${value.slice(from.length)}`
           : value;
     for (const { id } of rows) {
-      const tx = db.prepare('SELECT * FROM transactions WHERE id=?').get(id);
+      // The ID was just read from the transactions table.
+      const tx = /** @type {FinanceRow} */ (
+        db.prepare('SELECT * FROM transactions WHERE id=?').get(id)
+      );
       db.prepare('UPDATE transactions SET category=? WHERE id=?').run(
         swap(tx.category),
         id
@@ -84,6 +125,12 @@ export function createFinanceCategories({ atomic, db, flag, order, rehash }) {
       rehash(id);
     }
   }
+  /**
+   * Name, icon, archive and order; a rename also renames the paths used.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   */
   function updateCategory(workspace, payload) {
     return atomic(() => {
       const row = category(workspace, payload.id);
@@ -111,7 +158,12 @@ export function createFinanceCategories({ atomic, db, flag, order, rehash }) {
       return category(workspace, row.id);
     });
   }
-  /** Removes a category; its transactions move to `moveTo` (a path) or 未分類. */
+  /**
+   * Removes a category; its transactions move to `moveTo` (a path) or 未分類.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   */
   function deleteCategory(workspace, payload) {
     return atomic(() => {
       const row = category(workspace, payload.id);

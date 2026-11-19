@@ -1,18 +1,35 @@
+// @ts-check
 import { CURRENCIES } from '../finance-currencies.mjs';
 import { currency, date, fail, text, today } from './values.mjs';
+
+/** @import { FinanceDeps, FinancePayload, FinanceRow } from '../finance-types' */
 
 /** Public daily rates (no key); terms ask for attribution in the UI. */
 export const RATE_SOURCE =
   // Tests point this at a local server.
   process.env.FINANCE_RATE_SOURCE || 'https://open.er-api.com/v6/latest/';
 
-/** Base currency and exchange rates (manual and fetched). */
+/**
+ * Base currency and exchange rates (manual and fetched).
+ *
+ * @param {Pick<FinanceDeps, 'atomic' | 'db'>} deps
+ */
 export function createFinanceRates({ atomic, db }) {
   // ---- Currencies: base currency and exchange rates ----
+  /**
+   * The workspace's base currency (TWD until one is set).
+   *
+   * @param {string} workspace
+   * @returns {string}
+   */
   const baseOf = (workspace) =>
     db
       .prepare('SELECT baseCurrency FROM settings WHERE workspace=?')
       .get(workspace)?.baseCurrency ?? 'TWD';
+  /**
+   * @param {string} workspace
+   * @param {unknown} value checked here
+   */
   function setBaseCurrency(workspace, value) {
     const unit = currency(value);
     return atomic(() => {
@@ -22,13 +39,19 @@ export function createFinanceRates({ atomic, db }) {
       return { baseCurrency: unit };
     });
   }
+  /** @param {unknown} value */
   const rateText = (value) => {
     const textValue = String(value ?? '').trim();
     if (!/^\d{1,9}(\.\d{1,8})?$/.test(textValue) || !(Number(textValue) > 0))
       fail('匯率請輸入大於零的數字（最多 8 位小數）');
     return textValue;
   };
-  /** 1 unit of `currency` = `rate` units of the base currency, on a day. */
+  /**
+   * 1 unit of `currency` = `rate` units of the base currency, on a day.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   */
   function setRate(workspace, payload) {
     const unit = currency(payload.currency);
     const day = date(payload.date ?? today());
@@ -49,6 +72,10 @@ export function createFinanceRates({ atomic, db }) {
       return { base, currency: unit, date: day, rate };
     });
   }
+  /**
+   * @param {string} workspace
+   * @param {FinancePayload} payload `currency` and `date`
+   */
   function deleteRate(workspace, payload) {
     return atomic(() => {
       db.prepare(
@@ -62,9 +89,15 @@ export function createFinanceRates({ atomic, db }) {
       return { ok: true };
     });
   }
-  /** The latest rate on or before `on` for each currency (base = 1). */
+  /**
+   * The latest rate on or before `on` for each currency (base = 1).
+   *
+   * @param {string} workspace
+   * @param {string} [on]
+   */
   function ratesOn(workspace, on = today()) {
     const base = baseOf(workspace);
+    /** @type {Record<string, FinanceRow>} */
     const latest = { [base]: { rate: '1', date: '', source: '' } };
     for (const row of db
       .prepare(
@@ -74,7 +107,16 @@ export function createFinanceRates({ atomic, db }) {
       if (row.currency !== base) latest[row.currency] = row;
     return latest;
   }
-  /** Minor units of `unit` → minor units of the base currency (rounded). */
+  /**
+   * Minor units of `unit` → minor units of the base currency (rounded);
+   * null without a rate.
+   *
+   * @param {number} minor
+   * @param {string} unit
+   * @param {string} base
+   * @param {Record<string, FinanceRow>} rates from `ratesOn`
+   * @returns {number | null}
+   */
   const convert = (minor, unit, base, rates) => {
     if (unit === base) return minor;
     const rate = rates[unit];
@@ -85,7 +127,12 @@ export function createFinanceRates({ atomic, db }) {
       10 ** CURRENCIES[base];
     return Math.round(value);
   };
-  /** Saves today's rates for the given currencies from a public source. */
+  /**
+   * Saves today's rates for the given currencies from a public source.
+   *
+   * @param {string} workspace
+   * @param {{ fetchImpl?: typeof fetch, currencies?: string[] }} [options]
+   */
   async function fetchRates(
     workspace,
     { fetchImpl = fetch, currencies: wanted } = {}
@@ -95,6 +142,7 @@ export function createFinanceRates({ atomic, db }) {
       (code) => code !== base && Object.hasOwn(CURRENCIES, code)
     );
     if (!list.length) return { saved: 0 };
+    /** @type {any} provider JSON, checked below */
     let data;
     try {
       const response = await fetchImpl(`${RATE_SOURCE}${base}`, {
@@ -107,6 +155,7 @@ export function createFinanceRates({ atomic, db }) {
       fail('無法取得匯率，請稍後再試或手動輸入', 502);
     }
     const day = today();
+    /** @type {string[]} */
     const saved = [];
     atomic(() => {
       for (const code of list) {
@@ -125,6 +174,7 @@ export function createFinanceRates({ atomic, db }) {
     });
     return { saved: saved.length, currencies: saved };
   }
+  /** @param {string} workspace */
   function rateList(workspace) {
     return {
       baseCurrency: baseOf(workspace),

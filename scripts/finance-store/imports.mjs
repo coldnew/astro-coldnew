@@ -1,8 +1,15 @@
+// @ts-check
 import { randomUUID } from 'node:crypto';
 import { CURRENCIES } from '../finance-currencies.mjs';
 import { fail, moneyMinor, text, uuid } from './values.mjs';
 
-/** Statement imports: preview with duplicates, commit and undo. */
+/** @import { FinanceDeps, FinancePayload } from '../finance-types' */
+
+/**
+ * Statement imports: preview with duplicates, commit and undo.
+ *
+ * @param {Pick<FinanceDeps, 'account' | 'atomic' | 'db' | 'insertTransaction' | 'ruleFor' | 'ruleList'>} deps
+ */
 export function createFinanceImports({
   account,
   atomic,
@@ -15,6 +22,9 @@ export function createFinanceImports({
   /**
    * Marks rows that already exist in the account (same date, signed amount
    * and payee) so an import never records them twice.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} preview `accountId` and the parsed `rows`
    */
   function previewImport(workspace, { accountId, rows }) {
     const target = account(workspace, text(accountId ?? '', 80, '帳戶'));
@@ -24,11 +34,13 @@ export function createFinanceImports({
         'SELECT t.date,t.payee,p.amount FROM transactions t JOIN postings p ON p.transactionId=t.id WHERE p.accountId=? AND t.deleted=0'
       )
       .all(target.id);
+    /** @type {Map<string, number>} */
     const keys = new Map();
     for (const row of existing) {
       const key = `${row.date}|${row.amount}|${row.payee.trim()}`;
       keys.set(key, (keys.get(key) ?? 0) + 1);
     }
+    /** @type {Map<string, number>} */
     const seen = new Map();
     return (Array.isArray(rows) ? rows : []).map((row) => {
       if (row.error) return { ...row, status: 'error' };
@@ -54,7 +66,12 @@ export function createFinanceImports({
       };
     });
   }
-  /** Records the new rows of a preview in one go (all or nothing). */
+  /**
+   * Records the new rows of a preview in one go (all or nothing).
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload `accountId`, `rows` and `fileName`
+   */
   function commitImport(workspace, { accountId, rows, fileName = '' }) {
     return atomic(() => {
       const target = account(workspace, text(accountId ?? '', 80, '帳戶'));
@@ -101,7 +118,12 @@ export function createFinanceImports({
       };
     });
   }
-  /** Removes an import's transactions, unless some were reconciled or linked. */
+  /**
+   * Removes an import's transactions, unless some were reconciled or linked.
+   *
+   * @param {string} workspace
+   * @param {unknown} id checked here
+   */
   function undoImport(workspace, id) {
     return atomic(() => {
       const batch =
@@ -136,6 +158,11 @@ export function createFinanceImports({
       return { removed: ids.length };
     });
   }
+  /**
+   * The latest 50 imports with their row counts.
+   *
+   * @param {string} workspace
+   */
   function importList(workspace) {
     return db
       .prepare(

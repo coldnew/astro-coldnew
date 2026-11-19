@@ -1,7 +1,14 @@
+// @ts-check
 import { CURRENCIES } from '../finance-currencies.mjs';
 import { financeMonth, safe, today } from './values.mjs';
 
-/** The app's lists and totals, the monthly snapshot and the export. */
+/** @import { FinanceDeps, FinanceRow } from '../finance-types' */
+
+/**
+ * The app's lists and totals, the monthly snapshot and the export.
+ *
+ * @param {Pick<FinanceDeps, 'baseOf' | 'categoryPath' | 'convert' | 'db' | 'entry' | 'holdingsAt' | 'ratesOn' | 'ruleList'>} deps
+ */
 export function createFinanceOverview({
   baseOf,
   categoryPath,
@@ -12,7 +19,11 @@ export function createFinanceOverview({
   ratesOn,
   ruleList,
 }) {
-  /** Accounts with balances, categories, payees and tags: the app's lists. */
+  /**
+   * Accounts with balances, categories, payees and tags: the app's lists.
+   *
+   * @param {string} workspace
+   */
   function overview(workspace) {
     const accounts = db
       .prepare(
@@ -21,6 +32,7 @@ export function createFinanceOverview({
       .all(workspace);
     for (const row of accounts) safe(row.balance);
     // Investment accounts: market value of what they hold, next to cash.
+    /** @type {Map<string, number>} */
     const held = new Map();
     for (const item of holdingsAt(workspace, today()))
       held.set(
@@ -41,11 +53,14 @@ export function createFinanceOverview({
       .all(workspace)
       .map((row) => {
         // What this payee was used with last time, for quick entry.
-        const last = db
-          .prepare(
-            'SELECT id FROM transactions WHERE workspace=? AND deleted=0 AND payee=? ORDER BY date DESC,createdAt DESC LIMIT 1'
-          )
-          .get(workspace, row.payee);
+        // The payee was just grouped from these transactions.
+        const last = /** @type {FinanceRow} */ (
+          db
+            .prepare(
+              'SELECT id FROM transactions WHERE workspace=? AND deleted=0 AND payee=? ORDER BY date DESC,createdAt DESC LIMIT 1'
+            )
+            .get(workspace, row.payee)
+        );
         const item = entry(workspace, last.id);
         return {
           ...row,
@@ -68,6 +83,7 @@ export function createFinanceOverview({
     const rates = ratesOn(workspace);
     let assets = 0;
     let liabilities = 0;
+    /** @type {Set<string>} */
     const missing = new Set();
     for (const row of accounts) {
       if (row.archived) continue;
@@ -101,6 +117,12 @@ export function createFinanceOverview({
       },
     };
   }
+  /**
+   * One month's accounts, transactions and totals, and the watchlist.
+   *
+   * @param {string} workspace
+   * @param {string} month YYYY-MM, checked here
+   */
   function snapshot(workspace, month) {
     financeMonth(month);
     const accounts = db
@@ -114,6 +136,7 @@ export function createFinanceOverview({
         'SELECT * FROM transactions WHERE workspace=? AND date LIKE ? ORDER BY date DESC,createdAt DESC LIMIT 200'
       )
       .all(workspace, `${month}-%`);
+    /** @type {FinanceRow[]} */
     const entries = rows.map((row) => ({
       ...row,
       postings: db
@@ -151,6 +174,11 @@ export function createFinanceOverview({
           .get(workspace) ?? null,
     };
   }
+  /**
+   * Everything the workspace has in the index, for download.
+   *
+   * @param {string} workspace
+   */
   function exportData(workspace) {
     return {
       version: 2,

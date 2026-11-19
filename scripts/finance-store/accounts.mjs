@@ -1,24 +1,69 @@
+// @ts-check
 import { ACCOUNT_TYPES } from '../finance-source.mjs';
 import { currency, fail, moneyMinor, text, uuid } from './values.mjs';
 
-/** Accounts: lookups shared by the ledger and account create, update and delete. */
+/** @import { FinanceDeps, FinancePayload, FinanceRow } from '../finance-types' */
+
+/**
+ * Accounts: lookups shared by the ledger and account create, update and delete.
+ *
+ * @param {Pick<FinanceDeps, 'atomic' | 'db'>} deps
+ */
 export function createFinanceAccounts({ atomic, db }) {
+  /**
+   * The workspace's account with this ID (404 otherwise).
+   *
+   * @param {string} workspace
+   * @param {string} id
+   * @returns {FinanceRow}
+   */
   const account = (workspace, id) =>
     db
       .prepare('SELECT * FROM accounts WHERE workspace=? AND id=?')
       .get(workspace, id) || fail('找不到這個工作區的帳戶', 404);
+  /**
+   * The workspace's transaction row with this ID (404 otherwise).
+   *
+   * @param {string} workspace
+   * @param {unknown} id checked here
+   * @returns {FinanceRow}
+   */
   const transaction = (workspace, id) =>
     db
       .prepare('SELECT * FROM transactions WHERE workspace=? AND id=?')
       .get(workspace, uuid(id)) || fail('找不到這個工作區的紀錄', 404);
+  /**
+   * A boolean request field as the 0/1 column value.
+   *
+   * @param {unknown} value
+   * @param {string} name
+   * @returns {number}
+   */
   const flag = (value, name) =>
     typeof value === 'boolean' ? Number(value) : fail(`${name}格式無效`);
+  /**
+   * A sort position.
+   *
+   * @param {any} value request input, checked here
+   * @returns {number}
+   */
   const order = (value) =>
     Number.isSafeInteger(value) && Math.abs(value) <= 1e9
       ? value
       : fail('排序值無效');
+  /**
+   * @param {any} value request input, checked here
+   * @returns {string}
+   */
   const accountType = (value) =>
     ACCOUNT_TYPES.includes(value) ? value : fail('帳戶類型無效');
+  /**
+   * Creates an account; repeating the same request returns it again.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   * @returns {FinanceRow}
+   */
   function createAccount(workspace, payload) {
     const id = uuid(payload.id),
       name = text(payload.name, 80, '帳戶名稱'),
@@ -45,16 +90,25 @@ export function createFinanceAccounts({ atomic, db }) {
       )
         fail('帳戶名稱已存在', 409);
       const sort =
-        db
-          .prepare('SELECT MAX(sort) AS sort FROM accounts WHERE workspace=?')
-          .get(workspace).sort ?? 0;
+        // An aggregate without GROUP BY always returns one row.
+        /** @type {FinanceRow} */ (
+          db
+            .prepare('SELECT MAX(sort) AS sort FROM accounts WHERE workspace=?')
+            .get(workspace)
+        ).sort ?? 0;
       db.prepare(
         'INSERT INTO accounts(id,workspace,name,currency,opening,type,archived,sort) VALUES(?,?,?,?,?,?,0,?)'
       ).run(id, workspace, name, unit, opening, type, sort + 1);
       return account(workspace, id);
     });
   }
-  /** Name, type, opening balance, archive and order; the currency is fixed. */
+  /**
+   * Name, type, opening balance, archive and order; the currency is fixed.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload
+   * @returns {FinanceRow}
+   */
   function updateAccount(workspace, payload) {
     return atomic(() => {
       const row = account(workspace, text(payload.id, 80, '帳戶'));
@@ -89,7 +143,12 @@ export function createFinanceAccounts({ atomic, db }) {
       return account(workspace, row.id);
     });
   }
-  /** Only an account no transaction uses can be removed; others archive. */
+  /**
+   * Only an account no transaction uses can be removed; others archive.
+   *
+   * @param {string} workspace
+   * @param {unknown} id checked here
+   */
   function deleteAccount(workspace, id) {
     return atomic(() => {
       const row = account(workspace, text(id, 80, '帳戶'));
