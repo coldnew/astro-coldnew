@@ -65,6 +65,7 @@ export const COVERED = [
   'scripts/daily-notes.mjs',
   'scripts/database-operations.mjs',
   'scripts/database-snapshot.mjs',
+  'scripts/databases.mjs',
   'scripts/diagram-store.mjs',
   'scripts/diagram-tools.mjs',
   'scripts/file-operation-receipts.mjs',
@@ -125,7 +126,6 @@ export const COVERED = [
  */
 export const EXCLUDED = [
   'scripts/ai-summary.mjs',
-  'scripts/databases.mjs',
   'scripts/finance-api.mjs',
   'scripts/finance-currencies.mjs',
   'scripts/finance-import.mjs',

@@ -1,4 +1,6 @@
-/** @import { ContentStore, NotePayload } from './note-types' */
+// @ts-check
+/** @import { ContentStore, NotePayload, PageSummary, StoredPage } from './note-types' */
+/** @import { DatabaseRowTemplate, Property, Row, Schema, Value, View } from '../src/lib/database-model.ts' */
 import { isDeepStrictEqual } from 'node:util';
 import { parseCsv, toCsv, unguard } from '../src/lib/csv.ts';
 import {
@@ -17,6 +19,14 @@ import { instantiateTemplate, templateTitle } from '../src/lib/templates.ts';
 import { ContentError } from './content-errors.mjs';
 import { createDatabaseOperations } from './database-operations.mjs';
 
+/**
+ * @typedef {{ page: PageSummary, schema: Schema, rows: PageSummary[] }} LoadedDatabase
+ * @typedef {{ title?: string, values?: Record<string, unknown>, templateId?: string }} RowInput
+ * @typedef {{ path: string, revision?: string, property: string, value: unknown }} CellInput
+ * @typedef {Record<string, any>} SchemaAction A schema change parsed from the request body; checked here.
+ */
+
+/** @type {Record<string, string>} */
 const SCHEMA_LABELS = {
   add: '新增欄位',
   rename: '欄位改名',
@@ -26,6 +36,7 @@ const SCHEMA_LABELS = {
   views: '變更檢視',
 };
 const CHOICE_TYPES = new Set(['select', 'multi_select', 'status']);
+/** @param {Schema} schema */
 const plain = (schema) => ({
   properties: schema.properties.map((property) => ({ ...property })),
   views: schema.views.map((view) => ({ ...view })),
@@ -38,8 +49,15 @@ const plain = (schema) => ({
     : {}),
 });
 
-/** Views refer to properties by name; keep them in step with renames and deletes. */
+/**
+ * Views refer to properties by name; keep them in step with renames and deletes.
+ *
+ * @param {View[]} views
+ * @param {string} from
+ * @param {string} to
+ */
 function renameInViews(views, from, to) {
+  /** @param {string} name */
   const swap = (name) => (name === from ? to : name);
   return views.map((view) => ({
     ...view,
@@ -59,6 +77,10 @@ function renameInViews(views, from, to) {
     ...(view.hidden ? { hidden: view.hidden.map(swap) } : {}),
   }));
 }
+/**
+ * @param {View[]} views
+ * @param {string} name
+ */
 function dropFromViews(views, name) {
   return views.map((view) => {
     const next = { ...view };
@@ -72,13 +94,20 @@ function dropFromViews(views, name) {
   });
 }
 
-/** A formula that parses, or a 400 naming the position of the problem. */
+/**
+ * A formula that parses, or a 400 naming the position of the problem.
+ *
+ * @param {unknown} expression
+ */
 function checkFormula(expression) {
   const text = String(expression ?? '').trim();
   try {
     parseFormula(text);
   } catch (error) {
-    throw new ContentError(`公式錯誤：${error.message}`, 400);
+    throw new ContentError(
+      `公式錯誤：${/** @type {Error} */ (error).message}`,
+      400
+    );
   }
   return text;
 }
@@ -90,7 +119,11 @@ const NUMBER = /^-?\d+(\.\d+)?$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_IMPORT_ROWS = 10000;
 
-/** A property type for a new column, from its non-empty values. */
+/**
+ * A property type for a new column, from its non-empty values.
+ *
+ * @param {string[]} values
+ */
 function inferType(values) {
   const filled = values.filter(Boolean);
   if (!filled.length) return 'text';
@@ -126,14 +159,29 @@ export function createDatabases({
   const operations = operationsDirectory
     ? createDatabaseOperations({ directory: operationsDirectory, store })
     : null;
+  /** @param {NotePayload} payload */
   const save = (payload) =>
     operations ? operations.save(write, payload) : write(payload);
   const saveMany = operations
-    ? (payloads) => operations.saveMany(writeMany, payloads)
+    ? /** @param {NotePayload[]} payloads */
+      (payloads) => operations.saveMany(writeMany, payloads)
     : writeMany;
+  /**
+   * @template T
+   * @param {string} id
+   * @param {string} label
+   * @param {() => Promise<T>} operation
+   * @param {unknown} [relatedId]
+   */
   const tracked = (id, label, operation, relatedId) =>
     operations ? operations.run(id, label, operation, relatedId) : operation();
+  /** @type {Map<unknown, Promise<unknown>>} */
   const queues = new Map();
+  /**
+   * @template T
+   * @param {unknown} id
+   * @param {() => Promise<T>} fn
+   */
   const serial = (id, fn) => {
     const run = (queues.get(id) ?? Promise.resolve()).then(fn);
     queues.set(
@@ -142,6 +190,10 @@ export function createDatabases({
     );
     return run;
   };
+  /**
+   * @param {unknown} id
+   * @returns {Promise<LoadedDatabase>}
+   */
   async function load(id) {
     const pages = await store.list();
     const page = pages.find((item) => item.id === id && !item.deletedAt);
@@ -152,7 +204,12 @@ export function createDatabases({
     );
     return { page, schema, rows };
   }
-  /** Rows of another database, with values, for relations and rollups. */
+  /**
+   * Rows of another database, with values, for relations and rollups.
+   *
+   * @param {unknown} databaseId
+   * @returns {Promise<Row[]>}
+   */
   async function relatedRows(databaseId) {
     try {
       const { schema, rows } = await load(databaseId);
@@ -165,8 +222,10 @@ export function createDatabases({
       return [];
     }
   }
+  /** @param {unknown} id */
   async function get(id) {
     const { page, schema, rows } = await load(id);
+    /** @type {Record<string, Row[]>} */
     const related = {};
     for (const property of schema.properties)
       if (
@@ -175,6 +234,7 @@ export function createDatabases({
         !related[property.database]
       )
         related[property.database] = await relatedRows(property.database);
+    /** @param {PageSummary} row */
     const valuesOf = (row) => {
       const values = readValues(schema, row.frontmatter.properties);
       for (const property of schema.properties) {
@@ -182,21 +242,32 @@ export function createDatabases({
         const relation = schema.properties.find(
           (p) => p.name === property.relation
         );
-        const targets = related[relation?.database] ?? [];
-        const ids = Array.isArray(values[relation?.name])
-          ? values[relation.name]
+        // The cast only types the keys: without a relation these read the
+        // key `undefined`, which is absent.
+        const targets =
+          related[/** @type {{ database: string }} */ (relation)?.database] ??
+          [];
+        const ids = Array.isArray(
+          values[/** @type {{ name: string }} */ (relation)?.name]
+        )
+          ? /** @type {string[]} */ (
+              values[/** @type {Property} */ (relation).name]
+            )
           : [];
-        const picked = ids
-          .map((linked) => targets.find((target) => target.id === linked))
-          .filter(Boolean)
-          .map((target) =>
-            property.target === TITLE
-              ? target.title
-              : (target.values[property.target] ?? null)
-          );
+        // `filter(Boolean)` drops the ids that matched no row.
+        const picked = /** @type {Row[]} */ (
+          ids
+            .map((linked) => targets.find((target) => target.id === linked))
+            .filter(Boolean)
+        ).map((target) =>
+          property.target === TITLE
+            ? target.title
+            : (target.values[/** @type {string} */ (property.target)] ?? null)
+        );
         values[property.name] = rollup(property.fn ?? 'count', picked);
       }
       // Formulas last, in schema order, so they can read rollups.
+      /** @type {Record<string, string>} */
       const errors = {};
       const today = new Date().toISOString().slice(0, 10);
       for (const property of schema.properties) {
@@ -247,6 +318,7 @@ export function createDatabases({
       })),
     };
   }
+  /** @param {{ workspaceId?: unknown, parentId?: unknown, title?: unknown }} payload */
   async function create({ workspaceId, parentId, title }) {
     return save({
       frontmatter: {
@@ -258,6 +330,10 @@ export function createDatabases({
       markdown: '',
     });
   }
+  /**
+   * @param {{ path: string, revision: string }} page
+   * @param {Schema} schema
+   */
   async function writeSchema(page, schema) {
     return save({
       path: page.path,
@@ -265,10 +341,15 @@ export function createDatabases({
       frontmatter: { database: plain(schema) },
     });
   }
+  /**
+   * @param {unknown} id
+   * @param {RowInput} [input]
+   */
   async function addRow(id, { title = '', values = {}, templateId } = {}) {
     const { page, schema } = await load(id);
     values = { ...(schema.defaults ?? {}), ...values };
 
+    /** @type {DatabaseRowTemplate | null} */
     let matchedTemplate = null;
     let templateMarkdown = '';
 
@@ -320,6 +401,7 @@ export function createDatabases({
       }
     }
 
+    /** @type {Record<string, Value>} */
     const properties = {};
     for (const property of schema.properties) {
       const value = coerce(property, values[property.name]);
@@ -335,7 +417,11 @@ export function createDatabases({
       markdown: templateMarkdown,
     });
   }
-  /** One cell; explicit same-value writes can reconcile an interrupted inverse update. */
+  /**
+   * One cell; explicit same-value writes can reconcile an interrupted inverse update.
+   *
+   * @param {CellInput} input
+   */
   async function setCell({ path, revision, property: name, value }) {
     const entry = await store.read(path);
     const databaseId = entry.frontmatter.parentId;
@@ -360,7 +446,9 @@ export function createDatabases({
       if (property.type === 'rollup' || property.type === 'formula')
         throw new ContentError('彙總與公式是計算值，不能直接修改', 400);
       let coerced = coerce(property, value);
+      /** @type {LoadedDatabase | undefined} */
       let partner;
+      /** @type {{ target: PageSummary, properties: Record<string, unknown> }[]} */
       const reverseUpdates = [];
       if (property.type === 'relation') {
         partner = property.reverse ? await load(property.database) : undefined;
@@ -395,6 +483,7 @@ export function createDatabases({
               '雙向關聯定義或工作區不一致，未寫入；請先核對兩側資料庫。',
               409
             );
+          /** @param {unknown} raw */
           const validProperties = (raw) =>
             raw == null || (typeof raw === 'object' && !Array.isArray(raw));
           if (!validProperties(row.frontmatter.properties))
@@ -409,7 +498,8 @@ export function createDatabases({
               throw new ContentError('關聯目標 ID 重複，未寫入。', 409);
             ids.add(target.id);
             const raw = target.frontmatter.properties;
-            const inverse = raw?.[property.reverse];
+            // A partner is loaded only when `reverse` is set.
+            const inverse = raw?.[/** @type {string} */ (property.reverse)];
             if (
               !validProperties(raw) ||
               (inverse != null &&
@@ -420,6 +510,7 @@ export function createDatabases({
                 `「${target.title}」的反向關聯格式無法安全核對，未寫入。`,
                 409
               );
+            /** @type {string[]} checked just above */
             const current = inverse ?? [];
             const wanted = desired.has(target.id);
             if (current.includes(row.id) === wanted) continue;
@@ -427,16 +518,18 @@ export function createDatabases({
               ? [...current, row.id]
               : current.filter((id) => id !== row.id);
             const properties = { ...(raw ?? {}) };
-            if (next.length) properties[property.reverse] = next;
-            else delete properties[property.reverse];
+            if (next.length)
+              properties[/** @type {string} */ (property.reverse)] = next;
+            else delete properties[/** @type {string} */ (property.reverse)];
             reverseUpdates.push({ target, properties });
           }
         }
       }
       if (CHOICE_TYPES.has(property.type) && coerced !== null) {
-        const added = (Array.isArray(coerced) ? coerced : [coerced]).filter(
-          (option) => !property.options?.includes(option)
-        );
+        // Choice values coerce to strings.
+        const added = /** @type {string[]} */ (
+          Array.isArray(coerced) ? coerced : [coerced]
+        ).filter((option) => !property.options?.includes(option));
         if (added.length) {
           property.options = [...(property.options ?? []), ...added];
           await writeSchema(page, schema);
@@ -445,6 +538,7 @@ export function createDatabases({
       const properties = { ...(row.frontmatter.properties ?? {}) };
       if (coerced === null) delete properties[name];
       else properties[name] = coerced;
+      /** @param {{ path: string, revision: string }} source */
       const checkContext = async (source) => {
         if (!partner) return;
         const [latest, main, other] = await Promise.all([
@@ -490,8 +584,11 @@ export function createDatabases({
           if (
             target.id !== update.target.id ||
             target.revision !== update.target.revision ||
-            target.frontmatter.parentId !== partner.page.id ||
-            target.workspaceId !== partner.page.workspaceId
+            // Reverse updates exist only when a partner was loaded.
+            target.frontmatter.parentId !==
+              /** @type {LoadedDatabase} */ (partner).page.id ||
+            target.workspaceId !==
+              /** @type {LoadedDatabase} */ (partner).page.workspaceId
           )
             throw new ContentError('反向列已變更，未覆蓋較新版本。', 409);
           attempted = true;
@@ -513,14 +610,20 @@ export function createDatabases({
         if (!partner || !attempted) throw cause;
         const error = new ContentError(
           `雙向關聯尚未全部確認：目前階段為${stage}，已確認 ${confirmed} 份反向列；失敗的寫入也可能已落盤，已完成內容會保留。請重新讀取後，使用「核對雙向關聯」依目前正向值核對，不要盲目重送舊值。${cause instanceof Error ? cause.message : String(cause)}`,
-          cause?.status ?? 500
+          /** @type {{ status?: number } | undefined} */ (cause)?.status ?? 500
         );
         error.code = 'DATABASE_RELATION_PARTIAL';
         throw error;
       }
     });
   }
-  /** Rewrites every row's `properties` with `change`, one revision-checked save each. */
+  /**
+   * Rewrites every row's `properties` with `change`, one revision-checked save each.
+   *
+   * @param {PageSummary[]} rows
+   * @param {(properties: Record<string, unknown>) => Record<string, unknown>} change
+   * @param {(row: PageSummary) => void} [onSaved]
+   */
   async function rewriteRows(rows, change, onSaved = () => {}) {
     for (const row of rows) {
       const before = row.frontmatter.properties;
@@ -535,6 +638,10 @@ export function createDatabases({
       onSaved(row);
     }
   }
+  /**
+   * @param {string} id
+   * @param {SchemaAction} action
+   */
   function changeSchema(id, action) {
     return serial(id, async () => {
       const { page, schema, rows } = await load(id);
@@ -546,6 +653,7 @@ export function createDatabases({
           throw new ContentError('屬性名稱已存在或是空的', 400);
         if (!Object.hasOwn(PROPERTY_TYPES, type))
           throw new ContentError('不支援的屬性類型', 400);
+        /** @type {Property} */
         const property = {
           name,
           type,
@@ -652,14 +760,20 @@ export function createDatabases({
         try {
           await rewriteRows(
             rows,
-            (properties) => renameKey(properties, action.from, to),
+            // An object stays an object.
+            (properties) =>
+              /** @type {Record<string, unknown>} */ (
+                renameKey(properties, action.from, to)
+              ),
             () => {
               confirmed++;
             }
           );
           property.name = to;
           if (schema.defaults)
-            schema.defaults = renameKey(schema.defaults, action.from, to);
+            schema.defaults = /** @type {Record<string, Value>} */ (
+              renameKey(schema.defaults, action.from, to)
+            );
           for (const other of schema.properties)
             if (other.type === 'rollup' && other.relation === action.from)
               other.relation = to;
@@ -676,7 +790,8 @@ export function createDatabases({
         } catch (cause) {
           const error = new ContentError(
             `屬性改名尚未全部確認：已確認 ${confirmed} 列，目前階段為${stage}，該次寫入也可能已落盤。已完成內容會保留；請先備份並重讀原始屬性與兩側 schema，不要盲目重送。${cause instanceof Error ? cause.message : String(cause)}`,
-            cause?.status ?? 500
+            /** @type {{ status?: number } | undefined} */ (cause)?.status ??
+              500
           );
           error.code = 'DATABASE_SCHEMA_PARTIAL';
           throw error;
@@ -747,7 +862,8 @@ export function createDatabases({
         } catch (cause) {
           const error = new ContentError(
             `屬性刪除尚未全部確認：已確認 ${confirmed} 列，目前階段為${stage}，該次寫入也可能已落盤。已完成內容會保留；請先備份並重讀原始屬性與兩側 schema，確認目前範圍後再操作，不要盲目重送。${cause instanceof Error ? cause.message : String(cause)}`,
-            cause?.status ?? 500
+            /** @type {{ status?: number } | undefined} */ (cause)?.status ??
+              500
           );
           error.code = 'DATABASE_SCHEMA_PARTIAL';
           throw error;
@@ -798,7 +914,12 @@ export function createDatabases({
       throw new ContentError('不支援的動作', 400);
     });
   }
-  /** The rows of a view (or every row) as CSV; relations by title. */
+  /**
+   * The rows of a view (or every row) as CSV; relations by title.
+   *
+   * @param {unknown} id
+   * @param {unknown} viewName
+   */
   async function exportCsv(id, viewName) {
     const data = await get(id);
     const view = data.schema.views.find((item) => item.name === viewName);
@@ -811,6 +932,10 @@ export function createDatabases({
         .flat()
         .map((row) => [row.id, row.title])
     );
+    /**
+     * @param {Property} property
+     * @param {Value | undefined} value
+     */
     const text = (property, value) => {
       if (value === null || value === undefined) return '';
       if (property.type === 'checkbox') return value ? 'Yes' : 'No';
@@ -837,6 +962,9 @@ export function createDatabases({
    * other columns match properties by name, and unknown ones become new
    * properties with a type inferred from their values. Computed columns are
    * skipped. Relations match related rows by title.
+   *
+   * @param {string} id
+   * @param {unknown} csv
    */
   function importCsv(id, csv) {
     return serial(id, async () => {
@@ -853,8 +981,11 @@ export function createDatabases({
         [TITLE, 'name', 'title'].includes(name.toLowerCase())
       );
       if (titleAt < 0) titleAt = 0;
+      /** @type {string[]} */
       const created = [];
+      /** @type {string[]} */
       const skipped = [];
+      /** @type {{ at: number, property: Property }[]} */
       const columns = [];
       names.forEach((name, at) => {
         if (at === titleAt || !name) return;
@@ -874,33 +1005,51 @@ export function createDatabases({
         }
         columns.push({ at, property });
       });
+      /** @type {Record<string, Row[]>} */
       const related = {};
+      // A relation without a target uses the key `undefined`, which stays empty.
       for (const { property } of columns)
-        if (property.type === 'relation' && !related[property.database])
-          related[property.database] = await relatedRows(property.database);
+        if (
+          property.type === 'relation' &&
+          !related[/** @type {string} */ (property.database)]
+        )
+          related[/** @type {string} */ (property.database)] =
+            await relatedRows(property.database);
+      /**
+       * @param {Property} property
+       * @param {string} raw
+       * @returns {Value}
+       */
       const value = (property, raw) => {
         const cell = unguard(raw.trim());
         if (property.type === 'checkbox') return TRUE.test(cell);
         if (property.type !== 'relation') return coerce(property, cell);
-        const targets = related[property.database] ?? [];
-        const linked = cell
-          .split(',')
-          .map((item) => item.trim())
-          .map(
-            (item) =>
-              targets.find((row) => row.title === item || row.id === item)?.id
-          )
-          .filter(Boolean);
+        const targets =
+          related[/** @type {string} */ (property.database)] ?? [];
+        // `filter(Boolean)` drops the titles that matched no row.
+        const linked = /** @type {string[]} */ (
+          cell
+            .split(',')
+            .map((item) => item.trim())
+            .map(
+              (item) =>
+                targets.find((row) => row.title === item || row.id === item)?.id
+            )
+            .filter(Boolean)
+        );
         return linked.length ? [...new Set(linked)] : null;
       };
       const payloads = records.map((record) => {
+        /** @type {Record<string, Value>} */
         const properties = {};
         for (const { at, property } of columns) {
           const coerced = value(property, record[at] ?? '');
           if (coerced === null || coerced === false) continue;
           properties[property.name] = coerced;
           if (CHOICE_TYPES.has(property.type))
-            for (const option of Array.isArray(coerced) ? coerced : [coerced])
+            for (const option of /** @type {string[]} choice values coerce to strings */ (
+              Array.isArray(coerced) ? coerced : [coerced]
+            ))
               if (!property.options?.includes(option))
                 property.options = [...(property.options ?? []), option];
         }
@@ -914,13 +1063,18 @@ export function createDatabases({
           markdown: '',
         };
       });
+      /** @type {StoredPage[]} */
       const rows = payloads.length ? await saveMany(payloads) : [];
+      /** @type {Map<string, string[]>} */
       const reverse = new Map();
       rows.forEach((row, index) => {
         const properties = payloads[index].frontmatter.properties ?? {};
         for (const { property } of columns)
           if (property.type === 'relation' && property.reverse)
-            for (const target of properties[property.name] ?? []) {
+            // Relation values are id lists.
+            for (const target of /** @type {string[]} */ (
+              properties[property.name] ?? []
+            )) {
               const key = `${property.reverse}\n${target}`;
               reverse.set(key, [...(reverse.get(key) ?? []), row.id]);
             }
@@ -948,8 +1102,13 @@ export function createDatabases({
   return {
     get,
     create,
+    /**
+     * @param {string} id
+     * @param {RowInput} [payload]
+     */
     addRow: (id, payload) =>
       tracked(id, '新增資料列', () => addRow(id, payload)),
+    /** @param {CellInput} payload */
     setCell: async (payload) => {
       const row = await store.read(payload.path);
       return tracked(
@@ -958,6 +1117,10 @@ export function createDatabases({
         () => setCell(payload)
       );
     },
+    /**
+     * @param {string} id
+     * @param {SchemaAction} action
+     */
     changeSchema: (id, action) =>
       tracked(
         id,
@@ -965,11 +1128,19 @@ export function createDatabases({
         () => changeSchema(id, action),
         action.property?.database
       ),
+    /**
+     * @param {string} id
+     * @param {unknown} operationId
+     */
     reviewOperation: (id, operationId) => {
       if (!operations) throw new ContentError('未設定操作紀錄目錄', 503);
       return operations.review(id, operationId);
     },
     exportCsv,
+    /**
+     * @param {string} id
+     * @param {unknown} csv
+     */
     importCsv: (id, csv) => tracked(id, '匯入 CSV', () => importCsv(id, csv)),
   };
 }
