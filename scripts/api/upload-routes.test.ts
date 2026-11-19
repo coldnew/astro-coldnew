@@ -1,0 +1,408 @@
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { expect, test } from 'vitest';
+import { JSON_TYPE, NOT_FOUND, PASSED_ON, startApi } from './route-harness';
+
+// Characterization of the attachment upload routes (`upload`, `upload/file`,
+// `upload/offline`): matching, status codes, bodies, headers and error
+// format as seen on the wire, so the routes can move without changing
+// behavior.
+
+const NOTE = '---\nid: note\ntitle: 筆記\n---\n內容。\n';
+const LOCKED = '---\nid: locked\ntitle: 鎖定\nlocked: true\n---\n內容。\n';
+const setup = () =>
+  startApi({ files: { 'note.mdx': NOTE, 'locked.mdx': LOCKED } });
+const sha256 = (bytes: Buffer) =>
+  createHash('sha256').update(bytes).digest('hex');
+
+test('POST upload stores an image beside the page and answers its asset', async () => {
+  const f = await setup();
+  const bytes = Buffer.from('fake png bytes');
+  const response = await f.call(
+    'POST',
+    '/api/cms/upload',
+    JSON.stringify({
+      postPath: 'note.mdx',
+      fileName: 'My Photo.PNG',
+      mimeType: 'image/png',
+      data: bytes.toString('base64'),
+    })
+  );
+  expect(response.status).toBe(200);
+  expect(response.headers['content-type']).toBe(JSON_TYPE);
+  expect(JSON.parse(response.body)).toEqual({
+    image: {
+      fileName: 'my-photo.png',
+      url: 'note/my-photo.png',
+      path: 'note/my-photo.png',
+    },
+  });
+  expect(await readFile(path.join(f.pages, 'note/my-photo.png'))).toEqual(
+    bytes
+  );
+  // Same name again gets a new file; the alias prefix reaches the route.
+  expect(
+    await f.post('/api/workspace/upload', {
+      postPath: 'note.mdx',
+      fileName: 'My Photo.PNG',
+      mimeType: 'image/png',
+      data: Buffer.from('other').toString('base64'),
+    })
+  ).toMatchInlineSnapshot(`
+    {
+      "json": {
+        "image": {
+          "fileName": "my-photo-2.png",
+          "path": "note/my-photo-2.png",
+          "url": "note/my-photo-2.png",
+        },
+      },
+      "status": 200,
+    }
+  `);
+  expect({
+    'not image': await f.post('/api/cms/upload', {
+      postPath: 'note.mdx',
+      fileName: 'a.txt',
+      mimeType: 'text/plain',
+      data: 'eA==',
+    }),
+    'no data': await f.post('/api/cms/upload', {
+      postPath: 'note.mdx',
+      fileName: 'a.png',
+      mimeType: 'image/png',
+    }),
+    escape: await f.post('/api/cms/upload', {
+      postPath: '../outside.mdx',
+      fileName: 'a.png',
+      mimeType: 'image/png',
+      data: 'eA==',
+    }),
+    'not a note': await f.post('/api/cms/upload', {
+      postPath: 'note.txt',
+      fileName: 'a.png',
+      mimeType: 'image/png',
+      data: 'eA==',
+    }),
+    '{}': await f.post('/api/cms/upload', {}),
+    empty: await f.post('/api/cms/upload'),
+    broken: await f.post('/api/cms/upload', '{not json'),
+  }).toMatchInlineSnapshot(`
+    {
+      "broken": {
+        "json": {
+          "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        },
+        "status": 500,
+      },
+      "empty": {
+        "json": {
+          "error": "Only image uploads are supported",
+        },
+        "status": 500,
+      },
+      "escape": {
+        "json": {
+          "error": "Invalid post path",
+        },
+        "status": 500,
+      },
+      "no data": {
+        "json": {
+          "error": "Missing upload data",
+        },
+        "status": 500,
+      },
+      "not a note": {
+        "json": {
+          "error": "Post path must end with .md or .mdx",
+        },
+        "status": 500,
+      },
+      "not image": {
+        "json": {
+          "error": "Only image uploads are supported",
+        },
+        "status": 500,
+      },
+      "{}": {
+        "json": {
+          "error": "Only image uploads are supported",
+        },
+        "status": 500,
+      },
+    }
+  `);
+});
+
+test('POST upload/file stores the raw body under a safe name', async () => {
+  const f = await setup();
+  const bytes = Buffer.from('%PDF-1.4 fake');
+  const response = await f.call(
+    'POST',
+    `/api/cms/upload/file?postPath=note.mdx&name=${encodeURIComponent('報告 v1.PDF')}`,
+    bytes
+  );
+  expect(response.status).toBe(200);
+  expect(response.headers['content-type']).toBe(JSON_TYPE);
+  expect(JSON.parse(response.body)).toMatchInlineSnapshot(`
+    {
+      "file": {
+        "fileName": "報告-v1.pdf",
+        "kind": "pdf",
+        "name": "報告 v1.PDF",
+        "path": "note/報告-v1.pdf",
+        "size": 13,
+        "url": "note/報告-v1.pdf",
+      },
+    }
+  `);
+  const { file } = JSON.parse(response.body);
+  expect(await readFile(path.join(f.pages, file.path))).toEqual(bytes);
+  expect(
+    await f.json(
+      'POST',
+      '/api/workspace/upload/file?postPath=note.mdx&name=a.zip',
+      Buffer.from('zip')
+    )
+  ).toMatchInlineSnapshot(`
+    {
+      "json": {
+        "file": {
+          "fileName": "a.zip",
+          "kind": "file",
+          "name": "a.zip",
+          "path": "note/a.zip",
+          "size": 3,
+          "url": "note/a.zip",
+        },
+      },
+      "status": 200,
+    }
+  `);
+  expect({
+    'bad type': await f.json(
+      'POST',
+      '/api/cms/upload/file?postPath=note.mdx&name=a.exe',
+      Buffer.from('x')
+    ),
+    'no extension': await f.json(
+      'POST',
+      '/api/cms/upload/file?postPath=note.mdx&name=a',
+      Buffer.from('x')
+    ),
+    'no name': await f.json(
+      'POST',
+      '/api/cms/upload/file?postPath=note.mdx',
+      Buffer.from('x')
+    ),
+    empty: await f.json(
+      'POST',
+      '/api/cms/upload/file?postPath=note.mdx&name=a.txt'
+    ),
+    escape: await f.json(
+      'POST',
+      '/api/cms/upload/file?postPath=../x.mdx&name=a.txt',
+      Buffer.from('x')
+    ),
+    'missing page': await f.json(
+      'POST',
+      '/api/cms/upload/file?postPath=nope.mdx&name=a.txt',
+      Buffer.from('x')
+    ),
+  }).toMatchInlineSnapshot(`
+    {
+      "bad type": {
+        "json": {
+          "error": "不支援的檔案類型（.exe）",
+        },
+        "status": 415,
+      },
+      "empty": {
+        "json": {
+          "error": "檔案是空的",
+        },
+        "status": 400,
+      },
+      "escape": {
+        "json": {
+          "error": "Invalid post path",
+        },
+        "status": 500,
+      },
+      "missing page": {
+        "json": {
+          "file": {
+            "fileName": "a.txt",
+            "kind": "file",
+            "name": "a.txt",
+            "path": "nope/a.txt",
+            "size": 1,
+            "url": "nope/a.txt",
+          },
+        },
+        "status": 200,
+      },
+      "no extension": {
+        "json": {
+          "error": "不支援的檔案類型",
+        },
+        "status": 415,
+      },
+      "no name": {
+        "json": {
+          "error": "不支援的檔案類型",
+        },
+        "status": 415,
+      },
+    }
+  `);
+});
+
+test('POST upload/offline verifies the digest and the page before writing', async () => {
+  const f = await setup();
+  const bytes = Buffer.from('offline bytes');
+  const digest = sha256(bytes);
+  const route = (query: Record<string, string>) =>
+    `/api/cms/upload/offline?${new URLSearchParams(query)}`;
+  const good = {
+    id: 'note',
+    digest,
+    name: 'clip.txt',
+    workspaceId: 'blog',
+  };
+  const response = await f.call('POST', route(good), bytes);
+  expect(response.status).toBe(200);
+  expect(response.headers['content-type']).toBe(JSON_TYPE);
+  expect(response.headers['cache-control']).toBe('no-store');
+  expect(JSON.parse(response.body)).toEqual({
+    file: {
+      page: 'note',
+      digest,
+      size: bytes.length,
+      url: `/blog/_offline/note/${digest}.txt`,
+    },
+  });
+  expect(
+    await readFile(path.join(f.pages, '_offline/note', `${digest}.txt`))
+  ).toEqual(bytes);
+  // The same bytes again deduplicate to the same file.
+  const again = await f.call(
+    'POST',
+    route(good).replace('/api/cms/', '/api/workspace/'),
+    bytes
+  );
+  expect(again.status).toBe(200);
+  expect(again.body).toBe(response.body);
+  expect({
+    'bad id': await f.json(
+      'POST',
+      route({ ...good, id: '../x' }),
+      Buffer.from('x')
+    ),
+    'bad digest': await f.json(
+      'POST',
+      route({ ...good, digest: 'abc' }),
+      Buffer.from('x')
+    ),
+    'bad type': await f.json(
+      'POST',
+      route({ ...good, name: 'a.exe' }),
+      Buffer.from('x')
+    ),
+    mismatch: await f.json('POST', route(good), Buffer.from('other')),
+    empty: await f.json('POST', route(good)),
+    'unknown page': await f.json(
+      'POST',
+      route({ ...good, id: 'nope', digest: sha256(Buffer.from('x')) }),
+      Buffer.from('x')
+    ),
+    'other workspace': await f.json(
+      'POST',
+      route({
+        ...good,
+        workspaceId: 'personal',
+        digest: sha256(Buffer.from('x')),
+      }),
+      Buffer.from('x')
+    ),
+    locked: await f.json(
+      'POST',
+      route({ ...good, id: 'locked', digest: sha256(Buffer.from('x')) }),
+      Buffer.from('x')
+    ),
+  }).toMatchInlineSnapshot(`
+    {
+      "bad digest": {
+        "json": {
+          "error": "Invalid offline attachment identity",
+        },
+        "status": 400,
+      },
+      "bad id": {
+        "json": {
+          "error": "Invalid offline attachment identity",
+        },
+        "status": 400,
+      },
+      "bad type": {
+        "json": {
+          "error": "不支援此附件類型；本機檔案仍保留，可下載備份或移除待傳參照。",
+        },
+        "status": 415,
+      },
+      "empty": {
+        "json": {
+          "error": "附件內容雜湊不符，未寫入。",
+        },
+        "status": 409,
+      },
+      "locked": {
+        "json": {
+          "error": "來源已移動、回收或鎖定，未確認附件；本機檔案仍保留。",
+        },
+        "status": 409,
+      },
+      "mismatch": {
+        "json": {
+          "error": "附件內容雜湊不符，未寫入。",
+        },
+        "status": 409,
+      },
+      "other workspace": {
+        "json": {
+          "error": "來源已移動、回收或鎖定，未確認附件；本機檔案仍保留。",
+        },
+        "status": 409,
+      },
+      "unknown page": {
+        "json": {
+          "error": "無法唯一核對附件所屬筆記，請保留本機佇列。",
+        },
+        "status": 409,
+      },
+    }
+  `);
+});
+
+test('upload routes match only POST on their exact paths and refuse cross-origin writes', async () => {
+  const f = await setup();
+  for (const route of [
+    '/api/cms/upload',
+    '/api/cms/upload/file',
+    '/api/cms/upload/offline',
+  ]) {
+    expect(await f.wire('GET', route)).toEqual(NOT_FOUND);
+    expect(await f.wire('PUT', route, '{}')).toEqual(NOT_FOUND);
+    expect(await f.wire('POST', `${route}/x`, '{}')).toEqual(NOT_FOUND);
+    expect(
+      await f.wire('POST', route, '{}', { Origin: 'https://evil.example' })
+    ).toEqual({
+      status: 403,
+      type: JSON_TYPE,
+      body: '{"error":"Cross-origin writes are not allowed"}',
+    });
+  }
+  expect(await f.wire('POST', '/api/upload', '{}')).toEqual(PASSED_ON);
+});
