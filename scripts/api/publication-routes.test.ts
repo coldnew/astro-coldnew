@@ -530,7 +530,7 @@ test('GET publication-asset serves only verified snapshot attachments', async ()
   }).toMatchInlineSnapshot(`
     {
       "body": "234",
-      "cache": undefined,
+      "cache": "no-store",
       "length": "3",
       "range": "bytes 2-4/10",
       "status": 206,
@@ -542,8 +542,14 @@ test('GET publication-asset serves only verified snapshot attachments', async ()
   expect({
     status: outside.status,
     range: outside.headers['content-range'],
+    cache: outside.headers['cache-control'],
     body: outside.body,
-  }).toEqual({ status: 416, range: 'bytes */10', body: '' });
+  }).toEqual({
+    status: 416,
+    range: 'bytes */10',
+    cache: 'no-store',
+    body: '',
+  });
   expect({
     'workspace file': await f.get(
       `/api/cms/publication-asset?snapshot=${publication.snapshot}&asset=post/photo.png`

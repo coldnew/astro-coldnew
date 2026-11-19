@@ -244,6 +244,8 @@ export function createPublicationRoutes({
         if (!INLINE(extension))
           res.setHeader('Content-Disposition', 'attachment');
         res.setHeader('Accept-Ranges', 'bytes');
+        // Full, partial and unsatisfiable answers alike stay out of caches.
+        res.setHeader('Cache-Control', 'no-store');
         const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
         if (range && (range[1] || range[2])) {
           const size = bytes.length;
@@ -266,7 +268,6 @@ export function createPublicationRoutes({
           res.end(bytes.subarray(start, end + 1));
           return;
         }
-        res.setHeader('Cache-Control', 'no-store');
         res.end(bytes);
         return;
       },
