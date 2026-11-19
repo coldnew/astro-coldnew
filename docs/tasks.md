@@ -1246,6 +1246,19 @@ MNT06 第一部分（續）（2026-11-21，分支 `mnt06b`，基底 master `3df0
 
 Tag 評估：no release — internal；型別註解與檢查清單，不改 runtime 行為，不新增 CHANGELOG 條目。
 
+MNT06 第一部分完成（2026-11-20，分支 `mnt06c`，基底 master `780fcc7c`，尚未合併）：把最後 24 個 EXCLUDED 模組納入檢查，所有 runtime 模組都以 `// @ts-check` 檢查；同樣只加型別、不改行為、不搬檔案。第二部分（`scripts/` 分目錄）仍待使用者未提交的工作落地，MNT06 維持未勾選。
+
+- 結果：COVERED 94 → 118、EXCLUDED 24 → 0。分 6 批提交：理財模組依大小分三批（finance-currencies 與 finance-store 的 values、receipts、reconcile、rules；finance-import 與 accounts、reports、categories、imports、rates、overview；其餘 budgets、schema、schedules、investments、transactions、market、`finance-store.mjs`、finance-source、finance-api、finance-market），再來是 ai-summary、workspace-api，最後是檢查工具本身。finance-market 與 `finance-store/market.mjs` 依賴 store 組裝的型別，因此放在第三批。
+- 共用型別：新增 `scripts/finance-types.d.ts`：`FinanceRow`（依 `schema.mjs` 欄位讀取的寬鬆 SQLite 列）、`FinanceDb`／`FinanceStatement`（列為寬鬆型別的 `DatabaseSync`）、`FinanceAtomic`、`FinancePayload`（由各方法逐欄檢查的請求內容），以及 `FinanceDeps`：各 `createFinanceX` 以 `Pick<FinanceDeps, …>` 取用其他 store 模組的函式（型別取自各工廠的回傳）。`finance-store.mjs` 以 `atomic` 包裝的唯讀方法標成被包裝函式的型別，finance-api 與 finance-market 因此看到真正的 store。workspace-api 內的輔助函式沿用 `RouteServices` 已宣告的簽章。
+- 已涵蓋模組的 JSDoc 調整：`chat-agent` 的 `chats` 選項改用 chat-store 的 `Chat`；chat-store 的 `serial` 標為只接受 async 操作（所有呼叫端都是），`update()` 因此解析為 `Chat` 而非 Promise。workspace-api 傳給 chat-store 的 `withSource` 加註原因的斷言。
+- 檢查工具：`scripts/typecheck-scripts.mjs` 移除 EXCLUDED，只保留一份清單：入口可達的 runtime 模組沒列在 COVERED 就失敗；列出的模組必須存在、可由入口到達，且以 `// @ts-check` 開頭。清單規則抽成 `listProblems()`，`scripts/typecheck-scripts.test.ts` 加上未列出、未標記、不存在、未被 import 四種情況；原本「理財模組不得檢查」的斷言（MNT08 拆分期間的規則）移除。`tsconfig.scripts.json` 註解同步更新。
+- 非型別修改：沒有。只有 JSDoc、`@typedef`／`@import`、`.d.ts` 與加註原因的型別斷言（例如沒有 GROUP BY 的 `count(*)`／`MAX()` 必定回一列；剛查到的 ID 必定存在；`mimeType` 為 null 時已在前面拒絕）。
+- 行為比對：rebase 到 master `780fcc7c` 後，以 esbuild `transform(src, { loader: 'js', format: 'esm', legalComments: 'none', minifyWhitespace: true })` 比對 master 與 HEAD：27 個變更的 `.mjs` 中 26 個輸出完全相同；唯一不同的是 `scripts/typecheck-scripts.mjs`（清單與檢查工具本身）。
+- 發現的錯誤（未修改）：`finance-store/reports.mjs` 第 71 行附近（`reports()`）：`monthsBetween` 最多 240 個月，但查詢涵蓋整個區間，第 240 個月之後的交易找不到 `flows` 項目，下一行丟出 TypeError。情境：`GET /api/cms/finance/reports?from=2000-01&to=2025-12`，2020 年後有收支時回 500；已在暫存目錄的 store 重現（`Cannot read properties of undefined (reading 'expense')`）。程式碼加了 `BUG (reported, not fixed)` 註解。
+- 驗證（Node 24，rebase 後的 HEAD）：`node scripts/typecheck-scripts.mjs` 通過（118 checked）；`test:run` 246 files／1,501 tests 全部通過；`lint` exit 0（既有 21 warnings）；`format:check` exit 0；`astro check` 0 errors；`notes:build` 通過。每個 commit 另匯出成獨立目錄，各自通過 typecheck-scripts、`biome check .` 與 `typecheck-scripts.test.ts`。依指示未跑 Playwright 瀏覽器檢查。
+
+Tag 評估：no release — internal；型別註解與檢查工具，不改 runtime 行為，不新增 CHANGELOG 條目。
+
 MNT08 理財部分（2026-11-20，分支 `mnt08-finance`，基底 master `19f9ebc2`，尚未合併；`cms.css` 待資料庫樣式修改提交後再拆，MNT08 維持未勾選）：`finance-store.mjs` 與 `FinanceApp.tsx` 依職責拆檔，行為與畫面不變。同時滿足 RF06 的拆分部分。
 
 - 先鎖定：新增 `scripts/finance-store-surface.test.ts`（6 項），鎖定 `finance-store.mjs` 的模組匯出、store 方法清單與順序，以及其他測試未直接呼叫的 `deleteRate`、`syncCandidates`、`removeReceipt`／`receiptIn`、`sourceFile`、`rebuild`；在未搬動的程式上通過後單獨提交。其餘 store 方法已由 `finance-store`、`finance-v2`、`finance-import`、`finance-market`、`finance-source`、`finance-api`、`api/finance-routes`、`workspace-backup` 測試涵蓋；UI 元件沒有單元測試，以 11 支理財瀏覽器驗收為準。
