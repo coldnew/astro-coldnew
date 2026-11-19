@@ -1,14 +1,34 @@
+// @ts-check
 import { randomUUID } from 'node:crypto';
 import { fail, text, uuid } from './values.mjs';
 
-/** Categorization rules by keyword. */
+/** @import { FinanceDeps, FinancePayload, FinanceRow } from '../finance-types' */
+
+/**
+ * Categorization rules by keyword.
+ *
+ * @param {Pick<FinanceDeps, 'atomic' | 'db' | 'ensureCategories' | 'rehash'>} deps
+ */
 export function createFinanceRules({ atomic, db, ensureCategories, rehash }) {
   // ---- Categorization rules ----
+  /**
+   * The workspace's rules, oldest first.
+   *
+   * @param {string} workspace
+   */
   const ruleList = (workspace) =>
     db
       .prepare('SELECT * FROM rules WHERE workspace=? ORDER BY createdAt')
       .all(workspace);
-  /** The first rule whose keyword is in the payee or memo (case-insensitive). */
+  /**
+   * The first rule whose keyword is in the payee or memo (case-insensitive).
+   *
+   * @param {FinanceRow[]} rules
+   * @param {string} kind
+   * @param {string | null} [payee]
+   * @param {string | null} [memo]
+   * @returns {string} the rule's category, or an empty string
+   */
   function ruleFor(rules, kind, payee, memo) {
     const haystack = `${payee ?? ''}\n${memo ?? ''}`.toLowerCase();
     return (
@@ -19,6 +39,10 @@ export function createFinanceRules({ atomic, db, ensureCategories, rehash }) {
       )?.category ?? ''
     );
   }
+  /**
+   * @param {string} workspace
+   * @param {FinancePayload} payload `keyword`, `category` and `kind`
+   */
   function createRule(workspace, payload) {
     const keyword = text(payload.keyword ?? '', 100, '關鍵字');
     const category = text(payload.category ?? '', 161, '分類');
@@ -34,6 +58,10 @@ export function createFinanceRules({ atomic, db, ensureCategories, rehash }) {
       return db.prepare('SELECT * FROM rules WHERE id=?').get(id);
     });
   }
+  /**
+   * @param {string} workspace
+   * @param {unknown} id rule ID, checked here
+   */
   function deleteRule(workspace, id) {
     return atomic(() => {
       const row =
@@ -44,7 +72,11 @@ export function createFinanceRules({ atomic, db, ensureCategories, rehash }) {
       return { id: row.id };
     });
   }
-  /** Categorizes uncategorized income and expenses by the rules. */
+  /**
+   * Categorizes uncategorized income and expenses by the rules.
+   *
+   * @param {string} workspace
+   */
   function applyRules(workspace) {
     return atomic(() => {
       const rules = ruleList(workspace);

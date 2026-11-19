@@ -1,8 +1,22 @@
+// @ts-check
 import { text } from './values.mjs';
 
-/** Receipt files attached to transactions. */
+/** @import { FinanceDeps, FinancePayload } from '../finance-types' */
+
+/**
+ * Receipt files attached to transactions.
+ *
+ * @param {Pick<FinanceDeps, 'atomic' | 'db' | 'entry' | 'transaction'>} deps
+ */
 export function createFinanceReceipts({ atomic, db, entry, transaction }) {
   // ---- Receipts ----
+  /**
+   * Attaches a stored receipt file to a transaction (renames it when the
+   * same file is attached again).
+   *
+   * @param {string} workspace
+   * @param {{ transactionId: string, file: string, name: string, size: number }} receipt
+   */
   function addReceipt(workspace, { transactionId, file, name, size }) {
     return atomic(() => {
       const tx = transaction(workspace, transactionId);
@@ -18,7 +32,12 @@ export function createFinanceReceipts({ atomic, db, entry, transaction }) {
       return entry(workspace, tx.id);
     });
   }
-  /** Removes a receipt; says whether its file is still used elsewhere. */
+  /**
+   * Removes a receipt; says whether its file is still used elsewhere.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} receipt `transactionId` and `file`
+   */
   function removeReceipt(workspace, { transactionId, file }) {
     return atomic(() => {
       const tx = transaction(workspace, transactionId);
@@ -32,7 +51,12 @@ export function createFinanceReceipts({ atomic, db, entry, transaction }) {
       return { used };
     });
   }
-  /** Whether a receipt file belongs to this workspace. */
+  /**
+   * Whether a receipt file belongs to this workspace.
+   *
+   * @param {string} workspace
+   * @param {string} file
+   */
   const receiptIn = (workspace, file) =>
     atomic(
       () =>

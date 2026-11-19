@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Currencies the ledger supports, with their decimal places (ISO 4217).
  * Plain JS: the server, the finance CLIs and the browser all import it.

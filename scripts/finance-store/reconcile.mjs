@@ -1,13 +1,24 @@
+// @ts-check
 import { randomUUID } from 'node:crypto';
 import { date, fail, moneyMinor, safe, text } from './values.mjs';
 
-/** Reconciling an account against a statement balance. */
+/** @import { FinanceDeps, FinancePayload } from '../finance-types' */
+
+/**
+ * Reconciling an account against a statement balance.
+ *
+ * @param {Pick<FinanceDeps, 'account' | 'atomic' | 'db' | 'entry'>} deps
+ */
 export function createFinanceReconcile({ account, atomic, db, entry }) {
   // ---- Reconciliation against a statement ----
   /**
    * For an account up to a statement date: the cleared balance (opening +
    * cleared and reconciled transactions), the transactions still open, and
    * past reconciliations.
+   *
+   * @param {string} workspace
+   * @param {string} accountId
+   * @param {unknown} on statement date, checked here
    */
   function reconcileSummary(workspace, accountId, on) {
     const target = account(workspace, accountId);
@@ -38,7 +49,12 @@ export function createFinanceReconcile({ account, atomic, db, entry }) {
         .all(workspace, target.id),
     };
   }
-  /** Locks the cleared transactions once they match the statement balance. */
+  /**
+   * Locks the cleared transactions once they match the statement balance.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} payload `accountId`, `date` and `balance`
+   */
   function finishReconcile(workspace, payload) {
     return atomic(() => {
       const target = account(
