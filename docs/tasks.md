@@ -1206,6 +1206,19 @@ MNT05 完成（2026-11-20，分支 `mnt05b`，基底 master `5ba0b37a`，尚未�
 
 Tag 評估：no release — internal refactor / test-only；不新增 CHANGELOG 條目。
 
+MNT05 後續修復（2026-11-20，分支 `bugfix-api`，基底 master `9b424c0e`，尚未合併）：修正 MNT05 記錄的「未修」與「觀察」項目，每項先寫會失敗的測試再修。
+
+- 路徑外洩：共用錯誤處理新增 `scripts/api/error-response.mjs`，檔案系統錯誤（含 git worker 轉送的）不再回傳訊息中的絕對路徑：ENOENT 回 404「找不到要求的檔案。」，其他回「檔案操作失敗（代碼）。」。`assets` 找不到檔案回 404「找不到附件。」；`publications.snapshot()` 找不到快照回 404「找不到發布快照。」（`/preview/publication`、`publication-asset` 共用）。`git/page` 找不到檔案由 409 改 404，`code: ENOENT` 保留。
+- `publication-asset` 的 206 與 416 回應也帶 `Cache-Control: no-store`。
+- 上傳：`upload`／`upload/file` 指定 `postPath` 時兩種版型都先讀取筆記，不存在回 404「找不到附件所屬的筆記，未寫入附件。」且不建立資料夾；無效路徑因此由 500 變 400「Invalid document path」。`upload/offline` 找不到筆記由 409 改 404（重複 id 仍 409）。
+- AI／對話：新增 `scripts/api/json-body.mjs`，`settings`、`ai`、`ai/test`、`ai/twitter`、`ai/summary`、`ai/tags`、`ai/models`、`ai/inline`、`ai/diagram/save`、`chats` 與 `chat/*` 六個動作收到 `null`、陣列或純量 JSON 一律 400「請求內容必須是 JSON 物件。」（`ai/test` 的 `null` 原為 200）；未知 `chat/*` 動作仍先讀 body 再落到 404；無效 JSON 仍為 500，未改。
+- 訊息：`ai/tags` 每個欄位各自報錯並指出欄位名稱（title、markdown、tags、existingTags 與長度上限）；`chat/apply` 改為「請重新請 AI 依最新內容修改」。
+- `verify-notes-enter` Firefox 偶發有兩個不同原因（以記錄 composition／keydown／focus 時間軸的除錯腳本重現：只跑提示框／摺疊流程時 12 次失敗 3 次）。(1) 摺疊／提示框：離開時刪除空行讓區塊重新繪製，slate-react 在同步頁面選取（`isUpdatingSelection`）期間忽略 blur，區塊仍被視為 focused；Yoopta 延遲 focus 新段落後，區塊下一次繪製把游標拉回最後一行。改為離開前 deselect 並 `ReactEditor.blur` 該區塊，再以從 `followNewLine` 抽出的 `caretAtStart` 立即把游標放到新段落。(2) Playwright 在 Firefox 以 composition 插入中文；`ImeComposition` 在任何 composition 結束後一個 frame 內吞掉 Enter（為 Safari 先 compositionend 再確認 Enter 的順序），測試在打完「提示二」同一 frame 按的 Enter 因此被吃掉。改為只有按鍵驅動（229、isComposing 或組字中按鍵；Safari 的第一個 229 在 compositionstart 之前）的 composition 才保護提交 frame；聽寫、手寫點選或自動化插入不再吞掉下一個 Enter。按鍵組字的保護不變；iPad 實機仍待 IP06 確認。檢查腳本未修改。
+- 驗證（Node 24）：`test:run` 238 files／1,449 tests、`lint`、`format:check`、`astro check`（0 errors）、`notes:build` 通過。`verify-notes-enter` Firefox 10／10、Chromium 3／3；修正後除錯腳本 20／20。`verify-notes-emoji` 逐瀏覽器 chromium、firefox、webkit、ipad、ipad-landscape 各通過（一次未分開的整組執行在 WebKit 出現既有的「access control checks」偶發，見 MNT05）。`verify-notes-blocks`、`enter-caret`、`lists`、`images`、`offline-attachments`、`publication`、`inline-ai`、`ai-edit`、`archify` 各一次通過。
+- 觀察（未修改）：無效 JSON body 在多數路由仍回 500 並帶出解析器訊息；其他領域（page、database、link、finance…）的 POST 也未檢查 body 是否為物件；`upload` 的一般驗證錯誤（非圖片、缺資料）仍回 500 英文訊息。
+
+Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版本，不單獨建立 tag；已記入 CHANGELOG Unreleased › 修復。
+
 Tag 評估：本次只新增規劃，不發版；MNT 各項為內部重構，完成後亦不單獨建立 tag，併入下一次正式版本的 Unreleased（Changed／Internal）。
 
 第一輪建議只承諾 SYS01–SYS05，完成後再排 SYS08–SYS10 與 AI 整合；SYS06／SYS07 按實際遠端使用需求穿插。Embed／Include、Notion 匯入／匯出、剪藏、進階財務及 AI 資料庫欄位保留原 230–231／235–237／152–156／240，不納入這輪核心交付，避免讓筆記系統主線失焦。
