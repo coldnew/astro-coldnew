@@ -122,7 +122,8 @@ export const COVERED = [
 /**
  * Runtime modules not checked yet (TODO MNT06, see docs/tasks.md). The
  * `finance-*` modules, including the `finance-store/` modules split out in
- * MNT08, have not had type annotations added yet.
+ * MNT08, have not had type annotations added yet; `ai-summary` and
+ * `workspace-api` wait for the bug fixes being made in them.
  */
 export const EXCLUDED = [
   'scripts/ai-summary.mjs',
