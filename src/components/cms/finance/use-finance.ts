@@ -1,27 +1,45 @@
 import { useCallback } from 'react';
 
+/** One finance API call for a workspace; errors carry the server message. */
+export async function financeRequest<T>(
+  workspace: string,
+  route: string,
+  payload?: Record<string, unknown>,
+  params: Record<string, string> = {}
+): Promise<T> {
+  const query = new URLSearchParams({ workspace, ...params });
+  const response = await fetch(
+    `/api/workspace/finance${route}${payload ? '' : `?${query}`}`,
+    {
+      method: payload ? 'POST' : 'GET',
+      headers: payload ? { 'Content-Type': 'application/json' } : undefined,
+      body: payload ? JSON.stringify({ ...payload, workspace }) : undefined,
+      cache: 'no-store',
+    }
+  );
+  // The status first: a proxy or crashed server may answer HTML or nothing.
+  const data: unknown = await response.json().catch(() => undefined);
+  if (!response.ok) {
+    const error =
+      data && typeof data === 'object' && 'error' in data ? data.error : '';
+    throw new Error(
+      typeof error === 'string' && error
+        ? error
+        : `理財資料暫時無法使用（HTTP ${response.status}）`
+    );
+  }
+  if (data === undefined) throw new Error('理財資料格式無效，請重新整理。');
+  return data as T;
+}
+
 /** Finance API calls for one workspace; errors carry the server message. */
 export function useFinance(workspace: string) {
   return useCallback(
-    async <T>(
+    <T>(
       route: string,
       payload?: Record<string, unknown>,
       params: Record<string, string> = {}
-    ): Promise<T> => {
-      const query = new URLSearchParams({ workspace, ...params });
-      const response = await fetch(
-        `/api/workspace/finance${route}${payload ? '' : `?${query}`}`,
-        {
-          method: payload ? 'POST' : 'GET',
-          headers: payload ? { 'Content-Type': 'application/json' } : undefined,
-          body: payload ? JSON.stringify({ ...payload, workspace }) : undefined,
-          cache: 'no-store',
-        }
-      );
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || '理財資料暫時無法使用');
-      return data as T;
-    },
+    ) => financeRequest<T>(workspace, route, payload, params),
     [workspace]
   );
 }
