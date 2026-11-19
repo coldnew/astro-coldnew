@@ -234,7 +234,13 @@ export function createWorkspaceApi({
       throw new ContentError('缺少筆記路徑。', 400);
     }
 
-    const decoded = decodeURIComponent(value);
+    let decoded;
+    try {
+      decoded = decodeURIComponent(value);
+    } catch {
+      // A broken escape such as `%E0%A4%A` is a bad path, not a server error.
+      throw new ContentError('筆記路徑無效。', 400);
+    }
     if (path.isAbsolute(decoded) || decoded.includes('\0')) {
       throw new ContentError('筆記路徑無效。', 400);
     }

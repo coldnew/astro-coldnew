@@ -433,3 +433,27 @@ test('upload routes match only POST on their exact paths and refuse cross-origin
   }
   expect(await f.wire('POST', '/api/upload', '{}')).toEqual(PASSED_ON);
 });
+
+test('a note path that is not valid percent-encoding is refused with 400, not 500', async () => {
+  // The stored path is decoded once more when the attachment folder is
+  // chosen; `%E0%A4%A` is a broken escape sequence.
+  const f = await startApi({
+    files: { '%E0%A4%A.mdx': '---\nid: broken\ntitle: 壞路徑\n---\n內容。\n' },
+  });
+  const refused = { json: { error: '筆記路徑無效。' }, status: 400 };
+  expect(
+    await f.post('/api/cms/upload', {
+      postPath: '%E0%A4%A.mdx',
+      fileName: 'a.png',
+      mimeType: 'image/png',
+      data: Buffer.from('png').toString('base64'),
+    })
+  ).toEqual(refused);
+  expect(
+    await f.json(
+      'POST',
+      `/api/cms/upload/file?${new URLSearchParams({ postPath: '%E0%A4%A.mdx', name: 'a.txt' })}`,
+      Buffer.from('x')
+    )
+  ).toEqual(refused);
+});

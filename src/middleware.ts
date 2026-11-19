@@ -42,7 +42,13 @@ const isAssetFile = (file: string): boolean => {
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const { url } = context;
-  const pathname = decodeURIComponent(url.pathname);
+  let pathname: string;
+  try {
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    // A broken escape such as `%E0%A4%A` names no content asset.
+    return next();
+  }
 
   // Check if this is a request for an asset
   if (isAssetFile(pathname)) {
