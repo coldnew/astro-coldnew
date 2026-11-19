@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { readFile, realpath } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -9,10 +9,8 @@ import {
   writeComponent,
 } from '../src/components/cms/component-registry.ts';
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
-import { articleSummaryDetails } from '../src/lib/article-content.ts';
 import { imageFileMime, isHeifImage } from '../src/lib/image-files.ts';
 import { hasUnresolvedOfflineReferences } from '../src/lib/offline-attachment-refs.ts';
-import { summaryFreshness } from '../src/lib/page-notes.mjs';
 import { createAiService } from './ai-service.mjs';
 import { createAiRoutes } from './api/ai-routes.mjs';
 import { createAssetRoutes } from './api/asset-routes.mjs';
@@ -30,18 +28,16 @@ import {
   createPageReadRoutes,
   createPageWriteRoutes,
 } from './api/page-routes.mjs';
+import {
+  createPublicationCheckRoutes,
+  createPublicationPreviewRoutes,
+  createPublicationRoutes,
+} from './api/publication-routes.mjs';
 import { dispatchRoutes } from './api/route-table.mjs';
 import { createTrashRoutes } from './api/trash-routes.mjs';
 import { createUploadRoutes } from './api/upload-routes.mjs';
 import { createWorkspaceRoutes } from './api/workspace-routes.mjs';
-import {
-  ATTACHMENT_EXTENSIONS,
-  attachmentKind,
-  HTML_SANDBOX_CSP,
-  INLINE,
-  MIME_TYPES,
-  sandboxed,
-} from './attachment-types.mjs';
+import { ATTACHMENT_EXTENSIONS, attachmentKind } from './attachment-types.mjs';
 import { writeAttachment } from './attachment-write.mjs';
 import { createBlogDeployer } from './blog-deploy.mjs';
 import { createBookmarkService } from './bookmark-service.mjs';
@@ -51,7 +47,6 @@ import { createNoteTools, resolveInside } from './chat-note-tools.mjs';
 import { createChatStore } from './chat-store.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createDailyNotes } from './daily-notes.mjs';
-import { snapshotDatabaseViews } from './database-snapshot.mjs';
 import { createDatabases } from './databases.mjs';
 import { createDiagramStore } from './diagram-store.mjs';
 import { createDiagramTools } from './diagram-tools.mjs';
@@ -72,13 +67,7 @@ import {
   validWorkspaceId,
 } from './note-paths.mjs';
 import { createPageIndex } from './page-index.mjs';
-import {
-  createPublicationStore,
-  pageLinks,
-  projectMetadata,
-  publishedAssetPath,
-  rewritePublishedAssets,
-} from './publication-store.mjs';
+import { createPublicationStore } from './publication-store.mjs';
 import { createReliableNoteSave } from './reliable-note-save.mjs';
 import { createRepoCache, createRepoTools } from './repo-access.mjs';
 import { createTrashOperations } from './trash-operations.mjs';
@@ -992,6 +981,34 @@ export function createWorkspaceApi({
     getRequestBody,
     sendJson,
   });
+  const publicationPreviewRoutes = createPublicationPreviewRoutes({
+    store,
+    publications,
+    getRequestBody,
+    sendJson,
+  });
+  const publicationRoutes = createPublicationRoutes({
+    store,
+    workspaces,
+    publications,
+    finance,
+    deployer,
+    autoCommit,
+    commitPublication,
+    renderPreview,
+    BLOG_DIR,
+    publicationsRoot,
+    detail,
+    withSource,
+    getRequestBody,
+    sendJson,
+    sendHtml,
+  });
+  const publicationCheckRoutes = createPublicationCheckRoutes({
+    store,
+    publications,
+    sendJson,
+  });
   const pageReadRoutes = createPageReadRoutes({
     workspaces,
     store,
@@ -1065,290 +1082,16 @@ export function createWorkspaceApi({
 
     try {
       if (await dispatchRoutes(financeRoutes, { req, res, url })) return;
-      if (
-        url.pathname === '/api/cms/publication-preview' &&
-        req.method === 'POST'
-      ) {
-        const payload = JSON.parse(await getRequestBody(req));
-        const page = await store.read(payload.path);
-        if (page.revision !== payload.revision)
-          throw new ContentError('請先儲存最新文章再預覽發布內容', 409);
-        const state = await publications.status(page);
-        const metadata = projectMetadata(
-          page,
-          payload.settings ?? {},
-          state.publication?.metadata ?? {}
-        );
-        res.setHeader('Cache-Control', 'no-store');
-        sendJson(res, 200, {
-          summary: articleSummaryDetails(metadata, page.markdown),
-        });
+      if (await dispatchRoutes(publicationPreviewRoutes, { req, res, url }))
         return;
-      }
       if (await dispatchRoutes(aiRoutes, { req, res, url })) return;
       if (await dispatchRoutes(workspaceRoutes, { req, res, url })) return;
       if (await dispatchRoutes(linkRoutes, { req, res, url })) return;
-      if (url.pathname === '/api/cms/publication' && req.method === 'GET') {
-        sendJson(
-          res,
-          200,
-          await publications.status(
-            await store.read(url.searchParams.get('path'))
-          )
-        );
-        return;
-      }
-      if (
-        ['/api/cms/publish', '/api/cms/unpublish'].includes(url.pathname) &&
-        req.method === 'POST'
-      ) {
-        const payload = JSON.parse(await getRequestBody(req));
-        const result = await withSource(async () => {
-          const page = await store.read(payload.path);
-          if (
-            !url.pathname.endsWith('/unpublish') &&
-            page.revision !== payload.revision
-          )
-            throw new ContentError(
-              'Note changed. Reload before publishing.',
-              409
-            );
-          if (
-            !url.pathname.endsWith('/unpublish') &&
-            (await workspaces.require(page.workspaceId)).publication !== 'blog'
-          )
-            throw new ContentError(
-              'Move this page to the Blog workspace before publishing'
-            );
-          if (
-            !url.pathname.endsWith('/unpublish') &&
-            typeof page.frontmatter.aiSummary === 'string' &&
-            page.frontmatter.aiSummary.trim() &&
-            summaryFreshness(
-              page.markdown,
-              page.frontmatter.aiSummary,
-              page.frontmatter.aiSummarySource
-            ) !== 'current'
-          ) {
-            throw new ContentError(
-              '摘要來源未知或正文已變更，請先檢查並確認沿用摘要。',
-              409
-            );
-          }
-          return url.pathname.endsWith('/unpublish')
-            ? await publications.withdraw(page.id, payload.publicationRevision)
-            : await publications.publish(
-                page,
-                payload.settings || {},
-                payload.publicationRevision
-              );
-        });
-        const unpublish = url.pathname.endsWith('/unpublish');
-        const published = await store.read(payload.path).catch(() => null);
-        const commit = autoCommit
-          ? await commitPublication(
-              unpublish ? null : published,
-              unpublish ? 'unpublish' : 'publish',
-              result?.publication?.metadata?.title ??
-                published?.frontmatter?.title
-            )
-          : null;
-        // Publishing means public: put this manifest on the site.
-        const deployment = deployer ? await deployer.request() : null;
-        sendJson(res, 200, { ...result, deployment, commit });
-        return;
-      }
-      if (url.pathname === '/api/cms/deploy' && deployer) {
-        res.setHeader('Cache-Control', 'no-store');
-        if (req.method === 'GET') {
-          sendJson(
-            res,
-            200,
-            await deployer.status(url.searchParams.get('page') ?? undefined)
-          );
-          return;
-        }
-        if (req.method === 'POST') {
-          sendJson(res, 200, await deployer.retry());
-          return;
-        }
-      }
-      if (
-        url.pathname === '/preview/publication' &&
-        req.method === 'GET' &&
-        renderPreview
-      ) {
-        const hash = url.searchParams.get('snapshot');
-        const saved = await publications.snapshot({ snapshot: hash });
-        if (saved.pageId !== url.searchParams.get('page'))
-          throw new ContentError('Snapshot page does not match', 404);
-        const projected = rewritePublishedAssets(saved);
-        const manifest = await publications.manifest();
-        const links = Object.fromEntries(
-          Object.entries(manifest.entries).map(([id, entry]) => [
-            id,
-            `/preview/publication?page=${encodeURIComponent(id)}&snapshot=${entry.snapshot}`,
-          ])
-        );
-        res.setHeader('Cache-Control', 'no-store');
-        sendHtml(
-          res,
-          200,
-          await renderPreview(
-            {
-              path: saved.sourcePath,
-              markdown: projected.markdown,
-              frontmatter: projected.metadata,
-            },
-            { root: BLOG_DIR, snapshot: { hash, links } }
-          )
-        );
-        return;
-      }
-      if (
-        url.pathname === '/api/cms/publication-asset' &&
-        req.method === 'GET'
-      ) {
-        const hash = url.searchParams.get('snapshot');
-        const saved = await publications.snapshot({ snapshot: hash });
-        const asset = saved.assets.find(
-          (item) => publishedAssetPath(item) === url.searchParams.get('asset')
-        );
-        if (!asset)
-          throw new ContentError('Snapshot attachment not found', 404);
-        const root = await realpath(publicationsRoot);
-        const file = path.resolve(root, asset.blob);
-        if (
-          !file.startsWith(root + path.sep) ||
-          (await realpath(file)) !== file
-        )
-          throw new ContentError('Invalid snapshot attachment', 403);
-        const bytes = await readFile(file);
-        if (createHash('sha256').update(bytes).digest('hex') !== asset.digest)
-          throw new ContentError('Corrupt snapshot attachment', 409);
-        const extension = path.extname(file).toLowerCase();
-        res.setHeader(
-          'Content-Type',
-          MIME_TYPES[extension] || 'application/octet-stream'
-        );
-        res.setHeader('X-Content-Type-Options', 'nosniff');
-        if (sandboxed(extension))
-          res.setHeader('Content-Security-Policy', HTML_SANDBOX_CSP);
-        if (!INLINE(extension))
-          res.setHeader('Content-Disposition', 'attachment');
-        res.setHeader('Accept-Ranges', 'bytes');
-        const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
-        if (range && (range[1] || range[2])) {
-          const size = bytes.length;
-          const start = range[1]
-            ? Number(range[1])
-            : Math.max(0, size - Number(range[2]));
-          const end =
-            range[1] && range[2]
-              ? Math.min(Number(range[2]), size - 1)
-              : size - 1;
-          if (start >= size || start > end) {
-            res.statusCode = 416;
-            res.setHeader('Content-Range', `bytes */${size}`);
-            res.end();
-            return;
-          }
-          res.statusCode = 206;
-          res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
-          res.setHeader('Content-Length', end - start + 1);
-          res.end(bytes.subarray(start, end + 1));
-          return;
-        }
-        res.setHeader('Cache-Control', 'no-store');
-        res.end(bytes);
-        return;
-      }
-      if (url.pathname === '/api/cms/offline-page' && req.method === 'GET') {
-        const matches = (await store.list()).filter(
-          (page) => page.id === url.searchParams.get('id')
-        );
-        if (matches.length > 1)
-          throw new ContentError('筆記識別碼重複，無法下載離線副本。', 409);
-        const summary = matches[0];
-        if (!summary || summary.deletedAt)
-          throw new ContentError('Page not found', 404);
-        const page = await store.read(summary.path);
-        if (page.id !== summary.id)
-          throw new ContentError('筆記位置已變更，請重新下載。', 409);
-        let html = null;
-        try {
-          // Only this saved page. Do not snapshot linked databases or finance.
-          html = renderPreview
-            ? await renderPreview(page, { root: BLOG_DIR })
-            : null;
-        } catch {
-          // Unsupported MDX remains readable as its original source.
-        }
-        const current = await store.read(summary.path);
-        if (current.revision !== page.revision)
-          throw new ContentError('筆記已變更，請重新下載離線副本。', 409);
-        res.setHeader('Cache-Control', 'no-store');
-        sendJson(res, 200, { post: detail(page), html });
-        return;
-      }
-      if (
-        url.pathname === '/preview' &&
-        req.method === 'GET' &&
-        renderPreview
-      ) {
-        const pageId = url.searchParams.get('page');
-        const summary = (await store.list()).find((page) => page.id === pageId);
-        if (!summary) throw new ContentError('Page not found', 404);
-        const previewed = await store.read(summary.path);
-        // Header fields come from the metadata a publish now would store, so
-        // saved publish settings (date, title, tags…) show as they will go out.
-        const state = await publications.status(previewed);
-        const published = (state.publication ?? state.previousPublication)
-          ?.metadata;
-        const metadata = projectMetadata(previewed, {}, published ?? {});
-        sendHtml(
-          res,
-          200,
-          // The private preview shows every row of linked database views.
-          await renderPreview(
-            {
-              ...previewed,
-              frontmatter: { ...previewed.frontmatter, ...metadata },
-              markdown: await snapshotDatabaseViews(previewed.markdown, {
-                store,
-                include: () => true,
-              }),
-            },
-            {
-              store,
-              root: BLOG_DIR,
-              finance,
-            }
-          )
-        );
-        return;
-      }
+      if (await dispatchRoutes(publicationRoutes, { req, res, url })) return;
       if (await dispatchRoutes(assetRoutes, { req, res, url })) return;
 
-      if (
-        url.pathname === '/api/cms/publication-check' &&
-        req.method === 'GET'
-      ) {
-        const active = await publications.active();
-        const ids = new Set(active.map((entry) => entry.pageId));
-        const issues = [];
-        for (const entry of active)
-          for (const id of pageLinks(entry.data.markdown))
-            if (!ids.has(id))
-              issues.push(`${entry.exportPath}: unpublished link ${id}`);
-        sendJson(res, 200, {
-          publicCount: active.length,
-          privateCount: (await store.list()).filter((page) => !ids.has(page.id))
-            .length,
-          issues,
-        });
+      if (await dispatchRoutes(publicationCheckRoutes, { req, res, url }))
         return;
-      }
 
       if (url.pathname === '/api/cms/presence' && req.method === 'POST') {
         const payload = JSON.parse(await getRequestBody(req));
