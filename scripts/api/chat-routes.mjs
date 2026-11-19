@@ -238,7 +238,7 @@ export function createChatRoutes({
               throw new ContentError('這篇筆記已鎖定，請先解除鎖定', 409);
             if (page.revision !== proposal.revision)
               throw new ContentError(
-                '筆記在 AI 提出修改後已變更，請請 AI 依最新內容重新修改',
+                '筆記在 AI 提出修改後已變更，請重新請 AI 依最新內容修改',
                 409
               );
             const markdown =

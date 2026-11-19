@@ -78,3 +78,38 @@ test('provider failures propagate and cancellation discards results', async () =
     )
   ).rejects.toThrow();
 });
+
+test('each invalid field is named in its own message', async () => {
+  const generate = vi.fn();
+  const { title: _title, ...noTitle } = payload;
+  const { markdown: _markdown, ...noMarkdown } = payload;
+  const { tags: _tags, ...noTags } = payload;
+  const { existingTags: _existing, ...noExisting } = payload;
+  const messages: Record<string, string> = {};
+  for (const [name, input] of Object.entries({
+    'no title': noTitle,
+    'no markdown': noMarkdown,
+    'long title': { ...payload, title: 'x'.repeat(501) },
+    'long markdown': { ...payload, markdown: 'x'.repeat(60001) },
+    'no tags': noTags,
+    'no existing tags': noExisting,
+    'too many tags': { ...payload, tags: Array(51).fill('a') },
+    'bad tag': { ...payload, existingTags: ['x'.repeat(81)] },
+  }))
+    messages[name] = await suggestPageTags(generate, input).then(
+      () => 'resolved',
+      (error: Error) => error.message
+    );
+  expect(messages).toEqual({
+    'no title': '缺少筆記標題欄位 title，無法建議標籤',
+    'no markdown': '缺少筆記正文欄位 markdown，無法建議標籤',
+    'long title': '筆記標題過長，請先縮短標題再建議標籤（最多 500 字元）',
+    'long markdown': '筆記內容過長，請先縮短內容再建議標籤（最多 60,000 字元）',
+    'no tags': '缺少目前標籤欄位 tags，或其格式不是字串清單',
+    'no existing tags': '缺少既有標籤欄位 existingTags，或其格式不是字串清單',
+    'too many tags': '目前標籤欄位 tags 的標籤清單過長（最多 50 個）',
+    'bad tag':
+      '既有標籤欄位 existingTags 含有無效或過長的標籤（每個最多 80 字元）',
+  });
+  expect(generate).not.toHaveBeenCalled();
+});

@@ -1,30 +1,42 @@
 import { ContentError } from './content-store.mjs';
 
 const key = (tag) => tag.normalize('NFKC').toLocaleLowerCase();
-function tagList(value, max) {
-  if (
-    !Array.isArray(value) ||
-    value.length > max ||
-    value.some((tag) => typeof tag !== 'string' || tag.length > 80)
-  )
-    throw new ContentError('標籤清單無效或過長', 400);
+/** `label` names the field, e.g. 目前標籤欄位 tags. */
+function tagList(value, max, label) {
+  if (!Array.isArray(value))
+    throw new ContentError(`缺少${label}，或其格式不是字串清單`, 400);
+  if (value.length > max)
+    throw new ContentError(`${label} 的標籤清單過長（最多 ${max} 個）`, 400);
+  if (value.some((tag) => typeof tag !== 'string' || tag.length > 80))
+    throw new ContentError(
+      `${label} 含有無效或過長的標籤（每個最多 80 字元）`,
+      400
+    );
   return [...new Set(value.map((tag) => tag.trim()).filter(Boolean))];
 }
 
 /** A proposal from the current editor snapshot. This service never writes notes. */
 export async function suggestPageTags(generate, payload, signal) {
-  if (
-    typeof payload.title !== 'string' ||
-    payload.title.length > 500 ||
-    typeof payload.markdown !== 'string' ||
-    payload.markdown.length > 60000
-  )
+  if (typeof payload.title !== 'string')
+    throw new ContentError('缺少筆記標題欄位 title，無法建議標籤', 400);
+  if (typeof payload.markdown !== 'string')
+    throw new ContentError('缺少筆記正文欄位 markdown，無法建議標籤', 400);
+  if (payload.title.length > 500)
+    throw new ContentError(
+      '筆記標題過長，請先縮短標題再建議標籤（最多 500 字元）',
+      400
+    );
+  if (payload.markdown.length > 60000)
     throw new ContentError(
       '筆記內容過長，請先縮短內容再建議標籤（最多 60,000 字元）',
       400
     );
-  const current = tagList(payload.tags, 50);
-  const existing = tagList(payload.existingTags, 100);
+  const current = tagList(payload.tags, 50, '目前標籤欄位 tags');
+  const existing = tagList(
+    payload.existingTags,
+    100,
+    '既有標籤欄位 existingTags'
+  );
   const result = await generate(
     {
       instruction:

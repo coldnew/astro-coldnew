@@ -860,7 +860,7 @@ test('chat/apply applies reviewed edits and properties; chat/revert undoes an ap
       },
       "stale edit": {
         "json": {
-          "error": "筆記在 AI 提出修改後已變更，請請 AI 依最新內容重新修改",
+          "error": "筆記在 AI 提出修改後已變更，請重新請 AI 依最新內容修改",
         },
         "status": 409,
       },

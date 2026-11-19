@@ -832,14 +832,14 @@ test('ai/summary and ai/tags ask the fast model', async () => {
         400,
         "no-store",
         {
-          "error": "標籤清單無效或過長",
+          "error": "缺少目前標籤欄位 tags，或其格式不是字串清單",
         },
       ],
       "no markdown": [
         400,
         "no-store",
         {
-          "error": "筆記內容過長，請先縮短內容再建議標籤（最多 60,000 字元）",
+          "error": "缺少筆記正文欄位 markdown，無法建議標籤",
         },
       ],
       "null": [
@@ -853,7 +853,7 @@ test('ai/summary and ai/tags ask the fast model', async () => {
         400,
         "no-store",
         {
-          "error": "筆記內容過長，請先縮短內容再建議標籤（最多 60,000 字元）",
+          "error": "缺少筆記標題欄位 title，無法建議標籤",
         },
       ],
     }
@@ -864,7 +864,7 @@ test('ai/summary and ai/tags ask the fast model', async () => {
   ).toMatchInlineSnapshot(`
     {
       "json": {
-        "error": "標籤清單無效或過長",
+        "error": "缺少目前標籤欄位 tags，或其格式不是字串清單",
       },
       "status": 400,
     }
