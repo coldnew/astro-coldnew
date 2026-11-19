@@ -1185,6 +1185,17 @@ Tag 評估：內部重構，無使用者可見變更，不發版，CHANGELOG 不
 - [ ] MNT08 `cms.css` 依功能拆檔、`FinanceApp.tsx`（4,508 行）／`finance-store.mjs`（2,653 行）比照 MNT02–MNT05 拆分。（待資料庫樣式修改提交後）
 - [ ] MNT09 legacy 清理決策：`astro/org`（僅 `src/shiki/index.ts`、`scripts/org2mdx-all.ts` 引用）、舊 `tasks/` 目錄、`AGENTS.md.bak`。需使用者決定移除或封存，未決定前不動。
 
+MNT 整合到 master（2026-11-19，分支 `mnt-integrate`，基底 master `8f32d10c`，尚未合併）：`mnt-wave1`、`mnt04`、`mnt05` 皆從 `96e42599` 切出，master 之後多了 AI01–AI13 等 31 個 commit；本輪把仍有意義的重構逐一搬到目前 master，行為不變。
+
+- 原樣帶入：MNT01 manifest／runner（master 的 `verify:notes` 長鏈未變，manifest 測試照常通過；`verify:archify`、`verify-notes-inline-ai`、`verify-notes-ai-agent` 不在該長鏈內，維持原狀）；MNT03 路由表（只解 `workspace-api.mjs` import 衝突）；MNT02 五個 helper 模組（master 未改動這些函式，`fetchJson` 已是 `HttpError` 版本），唯一調整是 master 的 `CmsApp` 新增直接呼叫 `splitList`，故 frontmatter-form 那個 commit 保留其 import；MNT04 的 `use-page-tree.ts`、`use-network-online.ts`（逐字套用無衝突）；MNT05 中 master 未改 handler 的 git、database、card、leetcode、daily、finance、workspace、link 八個領域的測試與搬移，逐一比對 +/- 行與原 commit 相同。
+- 重做：chat 與 ai 兩個領域依 master 的 AI08–AI13 程式重新寫行為鎖定測試（`chat/stream` SSE、review-first `chat/apply`／`chat/revert`、`ai/inline` SSE 與 archify 重新產生、`ai/archify`、`ai/diagram*`、`ai/repo-cache*`、`ai/tags`、摘要與標籤走 fast model），先在未搬動的程式上通過並提交，再逐字搬入 `scripts/api/chat-routes.mjs`、`scripts/api/ai-routes.mjs`；`placeDiagram`、`regeneratePayload` 留在 `workspace-api.mjs` 以參數傳入。`route-harness.ts` 改為每個請求新連線（SSE 回應帶 `Connection: keep-alive`，共用 socket 會讓下一個請求得到 400）。AI 狀態 hook 從零評估：只抽出可逐字搬移的對話清單（`useAiChats`）與 AI 抽屜記住的對話（`useAiDrawerChat`）到 `use-ai-chats.ts`。
+- 捨棄：mnt04 的 `use-ai-assistant.ts`（`aiTarget`／`aiSession`／`AiAssistant` 等 AI08 前的程式已不存在）；inline AI 的狀態與 `openInlineAi` 等交錯使用 editor、`currentRef`、批注控制等多處 ref，無法逐字搬移，留在 `CmsApp`。mnt05 的 chat／ai 模組與 `chat/send` 測試（master 已改為 `chat/stream`）。
+- 行數：`CmsApp.tsx` 11,578 → 11,004；`workspace-api.mjs` 2,782 → 1,756。
+- 驗證（Node 24）：每步 Vitest、`npm run lint`、`format:check`、`astro check`（0 errors）、`notes:build` 通過，最終 229 files／1,398 tests。完整 `verify:notes` 清單（manifest 82 步，與 package.json 長鏈相同指令，以不中斷方式逐步執行）加 `verify-notes-archify`、`-inline-ai`、`-ai-agent`：82／85 通過；`verify-notes-context` 在 master 同樣失敗（找不到「模型名稱」）；`verify-notes-tree` 與 Firefox `verify-notes-summary`（checkbox 狀態未改變）單獨重跑在本分支與 master 各 2 次皆通過，記為偶發。另 `verify-notes-trash-chat`、`verify-notes-ai-edit`（不在長鏈內）在 master 同樣失敗：腳本仍等待 AI08 前的輸入框提示與「AI 可直接修改」提示。
+- 觀察（未修改）：`chat/apply` 錯誤訊息「請請 AI 依最新內容重新修改」多一個「請」；`ai/tags` 缺 `markdown` 時回「筆記內容過長」；以 `null` 為 body 的 `ai/tags`、`ai/diagram/save` 回 500。
+
+Tag 評估：no release — internal refactor；不新增 CHANGELOG 條目。
+
 Tag 評估：本次只新增規劃，不發版；MNT 各項為內部重構，完成後亦不單獨建立 tag，併入下一次正式版本的 Unreleased（Changed／Internal）。
 
 第一輪建議只承諾 SYS01–SYS05，完成後再排 SYS08–SYS10 與 AI 整合；SYS06／SYS07 按實際遠端使用需求穿插。Embed／Include、Notion 匯入／匯出、剪藏、進階財務及 AI 資料庫欄位保留原 230–231／235–237／152–156／240，不納入這輪核心交付，避免讓筆記系統主線失焦。
