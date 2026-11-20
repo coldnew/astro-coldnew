@@ -139,6 +139,17 @@ try {
     await page.goto(
       `${origin}/app?workspace=blog&path=${encodeURIComponent(note.path)}`
     );
+    await page.locator('.cms-shell').waitFor();
+    assert.equal(
+      await page
+        .locator('#cms-root')
+        .evaluate((root) => root.classList.contains('cms-boot')),
+      false
+    );
+    assert(
+      (await page.locator('.cms-shell').boundingBox())?.width > 0,
+      `${device}: app shell has no width`
+    );
     const text = (value) =>
       page.locator('[data-slate-string]').filter({ hasText: value }).first();
     await text('第一段文字。').waitFor();

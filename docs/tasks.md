@@ -1,5 +1,12 @@
 # 本機筆記工作區與靜態 Blog
 
+## IOS-APP01 — 修正手機工作區空白畫面（2026-11-21）
+
+- [x] 啟動樣式 `cms-boot` 在 React 掛載後留在 `#cms-root`，WebKit 手機寬度下使 `.cms-shell` 縮為 0px。草稿 session 初始化完成後移除該樣式；啟動錯誤訊息僅在啟動期間覆蓋畫面。撤除暫時停用及取消註冊 service worker 的除錯碼，恢復原有 PWA 行為。
+- 驗證：Node 24 notes build、Astro check（0 errors／0 warnings）、修改檔 Biome 與 notes-pwa 單元測試（3 項）通過。WebKit iPhone 13（390px）實際載入 `/app` 後，啟動樣式已移除、主畫面寬 390px、內容可見且無 pageerror。iPad 跨情境腳本通過新增的啟動版面斷言，之後在既有編輯互動 `scripts/verify-notes-ipad.mjs:397` 等待文字時逾時，未把整套腳本列為通過。實體 iOS 裝置仍需驗收。
+- Tag 決策：patch，使用者可見的介面修復；目前已有 `v0.1.0` 基準，先累積於 Unreleased，不在本次建立 tag、推送或部署。
+- 交接：Node 24 重建後，只停止已確認的舊 4321 notes-server 程序，保留預設 workspace 與 HTTP transport；以 `--host 0.0.0.0 --port 4321`、`NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22` 啟動替代程序並持續執行。loopback 與 ZeroTier `10.147.20.143` 的 `/app`、`/api/workspace/pages` 均回 200；此項是本機經介面位址驗證，不代替實體 iOS 裝置驗收。
+
 ## PWA01b 軟體實作與實機驗收
 
 - [x] PWA01b-I 靜態介面 worker、離線提示、安全更新與隔離驗收。只快取 build 白名單的 UI，API／正文／附件／金鑰不攔截、不快取、不排隊；未確認草稿保留既有 IndexedDB／requestId 流程。新版本不 skipWaiting、不 claim／重載現有編輯器，等所有舊視窗關閉才清理舊 UI cache。詳見 [PWA 範圍與更新](./notes-pwa.md)。

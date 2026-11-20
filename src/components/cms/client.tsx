@@ -29,6 +29,7 @@ if (root) {
   void initializeDraftSession()
     .then(() => {
       root.removeAttribute('role');
+      root.classList.remove('cms-boot');
       createRoot(root).render(
         <>
           <NotesPwaStatus />
