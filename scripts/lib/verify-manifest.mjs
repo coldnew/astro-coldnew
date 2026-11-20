@@ -106,6 +106,7 @@ export const verifyNotesSteps = Object.freeze([
   check('database', 'verify-notes-db-formulas'),
   check('database', 'verify-notes-db-linked'),
   check('database', 'verify-notes-db-csv'),
+  check('database', 'verify-notes-db-templates'),
   check('writing', 'verify-notes-annotations'),
   check('writing', 'verify-notes-annotations', firefox('TEST_BROWSER')),
   check('ai', 'verify-notes-summary'),
