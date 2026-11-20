@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { parseCsv, toCsv, unguard } from '../src/lib/csv.ts';
 import {
   applyView,
+  BLANK_ROW,
   coerce,
   defaultSchema,
   PROPERTY_TYPES,
@@ -350,7 +351,9 @@ export function createDatabases({
     let matchedTemplate = null;
     let templateMarkdown = '';
 
-    if (templateId) {
+    if (templateId === BLANK_ROW) {
+      // Chosen in the menu: no template, only the database defaults.
+    } else if (templateId) {
       const inSchema = schema.templates?.find((t) => t.id === templateId);
       if (inSchema) {
         matchedTemplate = inSchema;
@@ -366,7 +369,11 @@ export function createDatabases({
             markdown: pageItem.markdown,
             properties: pageItem.frontmatter?.properties,
           };
-        }
+        } else
+          throw new ContentError(
+            '找不到這個列範本，可能已被刪除，請重新整理',
+            409
+          );
       }
     } else if (schema.templates?.length) {
       matchedTemplate =

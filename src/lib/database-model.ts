@@ -103,6 +103,9 @@ export type Schema = {
 };
 export type Value = string | number | boolean | string[] | null;
 
+/** `templateId` for a row that starts blank, skipping every row template. */
+export const BLANK_ROW = '__blank__';
+
 /** The column every row has: its page title. */
 export const TITLE = '名稱';
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

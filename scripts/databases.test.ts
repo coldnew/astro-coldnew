@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
+import { BLANK_ROW } from '../src/lib/database-model.ts';
 import { createContentStore } from './content-store.mjs';
 import {
   createLargeDatabase,
@@ -396,6 +397,21 @@ test('new rows can use multi-templates with dynamic title, default values and sp
   expect(featRow.frontmatter.title).toBe('支援多範本');
   expect(featRow.frontmatter.properties?.狀態).toBe('未開始');
   expect(featRow.markdown).toBe('## 需求規格\n\n- 使用情境\n');
+
+  // 3. The menu's "blank row" skips every template but keeps the defaults.
+  await db.changeSchema(page.id, {
+    type: 'settings',
+    defaults: { 狀態: '待辦' },
+  });
+  const blankRow = await db.addRow(page.id, { templateId: BLANK_ROW });
+  expect(blankRow.frontmatter.title).toBe('未命名');
+  expect(blankRow.frontmatter.properties?.狀態).toBe('待辦');
+  expect(blankRow.markdown).toBe('');
+
+  // 4. A template deleted elsewhere (stale menu) is refused, not blank.
+  await expect(db.addRow(page.id, { templateId: 'gone-tpl' })).rejects.toThrow(
+    '找不到這個列範本'
+  );
 });
 
 test('formulas are computed on read, can use rollups, and report errors per row', async () => {
