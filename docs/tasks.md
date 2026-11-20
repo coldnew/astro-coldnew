@@ -2215,10 +2215,15 @@ AIW04 完成（2026-11-11）：AI 寫入某頁時，presence 以伺服器專用�
 
 需求：為資料庫擴充多列範本支援，突破現有單一 `rowTemplate` 限制。支援在資料庫定義多個列範本（名稱、圖示、預設屬性值、動態標題插值 `{date}`、Markdown 內文骨架、預設範本標記）；前端 `DatabaseView` 的「新增」按鈕升級為 Split Button（`[ + 新增 ▾ ]`），直接點擊套用預設範本，點擊下拉選單可選不同範本、空白列或開啟範本管理彈窗；向後相容既有 `rowTemplate`。
 
-- [ ] DMT01 資料庫 Schema 與後端 API 支援多列範本。在 `src/lib/database-model.ts` 定義 `DatabaseRowTemplate`，並於 `readSchema` 支援解析與驗證 `templates: DatabaseRowTemplate[]`；在 `scripts/databases.mjs` 的 `addRow(id, payload)` 支援傳入 `templateId`，自動依範本合併預設屬性值、評估 `templateTitle` 動態標題與 `instantiateTemplate` 正文；向後相容 `schema.rowTemplate`。
-- [ ] DMT02 前端 DatabaseView 分離按鈕（Split Button）與範本下拉選單。在 `src/components/cms/DatabaseView.tsx` 將單一 `+ 新增` 改造為 Split Button（`[ + 新增 ▾ ]`），提供鍵盤無障礙選單，列出所有可用列範本、空白列與管理範本入口。
-- [ ] DMT03 資料庫範本管理彈窗（`DatabaseTemplateDialog.tsx`）。提供視覺化介面新增、編輯、刪除資料庫列範本，設定預設範本（Default Template），支援配置範本標題模式（如 `[會議] {date}`）、預設欄位值與正文 Markdown。
-- [ ] DMT04 單元測試、元件測試與雙瀏覽器端到端驗收。新增 `scripts/databases.test.ts` 多範本單元測試；新增元件測試；新增 `scripts/verify-notes-db-templates.mjs`，以 Chromium 與 Firefox 驗證下拉選擇範本新增列、動態標題與屬性填入、設定預設範本與 390px 排版。
+- [x] DMT01 資料庫 Schema 與後端 API 支援多列範本。在 `src/lib/database-model.ts` 定義 `DatabaseRowTemplate`，並於 `readSchema` 支援解析與驗證 `templates: DatabaseRowTemplate[]`；在 `scripts/databases.mjs` 的 `addRow(id, payload)` 支援傳入 `templateId`，自動依範本合併預設屬性值、評估 `templateTitle` 動態標題與 `instantiateTemplate` 正文；向後相容 `schema.rowTemplate`。
+- [x] DMT02 前端 DatabaseView 分離按鈕（Split Button）與範本下拉選單。在 `src/components/cms/DatabaseView.tsx` 將單一 `+ 新增` 改造為 Split Button（`[ + 新增 ▾ ]`），提供鍵盤無障礙選單，列出所有可用列範本、空白列與管理範本入口。
+- [x] DMT03 資料庫範本管理彈窗（`DatabaseTemplateDialog.tsx`）。提供視覺化介面新增、編輯、刪除資料庫列範本，設定預設範本（Default Template），支援配置範本標題模式（如 `[會議] {date}`）、預設欄位值與正文 Markdown。
+- [x] DMT04 單元測試、元件測試與雙瀏覽器端到端驗收。新增 `scripts/databases.test.ts` 多範本單元測試；新增元件測試；新增 `scripts/verify-notes-db-templates.mjs`，以 Chromium 與 Firefox 驗證下拉選擇範本新增列、動態標題與屬性填入、設定預設範本與 390px 排版。
+
+- DMT01–DMT04 完成（2026-11-20）：DMT01 的 schema 與 `addRow` 已於 646f6b23 提交；DMT02–DMT04 由先前中斷的 agent 留在主工作區未提交，本次接手補完後提交。Split Button（`DatabaseSplitAdd`）出現在資料庫工具列與表格底部：主按鈕套用預設範本（標記預設者，否則第一個；沒有範本時沿用舊 `rowTemplate`），下拉列出範本、空白資料列與「管理範本…」，依 WAI-ARIA menu button 模式支援方向鍵、Home／End、Enter 與 Esc 回到按鈕。範本管理彈窗（`DatabaseTemplateDialog`）可新增、編輯、刪除、設定預設；預設欄位值依屬性型別提供下拉（單選／狀態）、日期、數字、網址、電子郵件、核取方塊與逗號分隔的多選，計算欄位與關聯不提供預設；編輯單一範本時按 Esc 回到列表而不關閉彈窗。伺服器：`templateId` 為 `BLANK_ROW`（`__blank__`）時不套用任何範本、只保留資料庫預設值；指定的範本已不存在（另一分頁刪除後的舊選單）時回 409「找不到這個列範本，可能已被刪除，請重新整理」，不再默默建立空白列。保留先前 agent 誤刪的 `_xrt.test.ts`（X 貼文卡片載入成區塊的往返測試，其他測試未涵蓋）。
+- 驗收：`databases.test.ts`（多範本、空白列保留預設值、已刪除範本 409）、`DatabaseSplitAdd`／`DatabaseTemplateDialog` 元件測試（預設範本規則、各型別輸入控制）；`verify-notes-db-templates` 加入 Firefox 停用 service worker、鍵盤操作、Esc 回列表與單選預設值寫入，Chromium／Firefox 通過，並納入 `verify:database`、`verify:notes` 與 verify manifest。
+
+Tag 評估：minor — 使用者可見的新功能，併入下一次正式版本，不單獨建立 tag；已記入 CHANGELOG Unreleased › 新增。
 
 ## Yoopta 編輯器與 Notion 的差距（2026-11-11）
 
