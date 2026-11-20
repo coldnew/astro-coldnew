@@ -2699,3 +2699,11 @@ MNT06 第一部分（續）觀察項目修復（2026-11-21，分支 `bugfix-3`�
 - 交接：未重啟 4321 notes server（依指示不動主工作區與執行中的服務）；合併後需以 Node 24 重建並依 AGENTS.md 重啟。
 
 Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版本，不單獨建立 tag；已記入 CHANGELOG Unreleased › 修復。
+
+## BLOG-RCM01 — 草稿雙欄圖片整理（2026-11-20）
+
+- 完成：將指定私人草稿中兩欄 TODO 圖片網址替換為本機附件，保留原圖、不裁切；等高 4:3 contain 圖框、描述性 alt、圖說與原圖來源。補充 RCM jig／漏洞利用的區別，修正該段參考資料的空白連結。保留 frontmatter、私人狀態與其他 MDX。
+- 來源與實作依據：fail0verflow shofel2 的 rcm-jig README／原圖、使用者指定的商品示意圖 CDN、Fusée Gelée 原始揭露與 Switch Hacks Guide。版面沿用 src/components/Columns.tsx:4 與 src/styles/note-colors.css:102 的共享兩欄／640px 堆疊規則；私人預覽沿用 scripts/workspace-preview.tsx:70 的附件 URL 解析。
+- 驗證：MDX compile 通過；Playwright 實際開啟 /preview，1280px 兩欄各 356px、兩圖皆 356×267，390px 單欄／無水平溢出；兩張本機圖片均 complete 且 naturalWidth > 0。檢視桌面、手機與深色模式截圖；該區無 TODO／佔位文字。內容與附件位於受 ignore 的私人 workspace，不強制納入來源 Git。
+- tag 決策：不發版，僅私人文章內容／附件整理，沒有應用程式行為變更；不將私人筆記標題或正文寫入 Unreleased，不建立 tag、push 或部署。此次範圍為指定圖片區塊及相鄰文字，未宣稱整篇文章已完成技術審校。
+- 交接：純內容／附件變更沿用現有 bundle；僅重啟經確認的 4321 notes listener，保留預設 workspace、HTTP transport 與 10.147.20.0/24、192.168.100.0/22 allowlist，以 --host 0.0.0.0 --port 4321 持續執行。loopback／ZeroTier 10.147.20.143 的 /app、/api/workspace/pages 均 200，重啟後瀏覽器私人預覽仍可讀取兩張圖片。
