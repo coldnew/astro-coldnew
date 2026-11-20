@@ -27,7 +27,7 @@ type Props = {
   rows: LayoutRow[];
   onOpenRow: (row: LayoutRow) => void;
   onSetValue: (row: LayoutRow, property: string, value: Value) => void;
-  onAddRow: (values: Record<string, Value>) => void;
+  onAddRow: (values: Record<string, Value>, templateId?: string) => void;
 };
 
 /** The few properties a card shows: the view's visible ones, minus the grouping. */

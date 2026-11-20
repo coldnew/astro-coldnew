@@ -31,6 +31,8 @@ import {
   ListView,
   TimelineView,
 } from './DatabaseLayouts';
+import { DatabaseSplitAdd } from './DatabaseSplitAdd';
+import { DatabaseTemplateDialog } from './DatabaseTemplateDialog';
 
 export type DatabaseRow = Row & {
   /** Formula problems, by property. */
@@ -522,6 +524,7 @@ export function DatabaseTable({
   onViewChange,
   newRowValues,
   databases = [],
+  onManageTemplates,
 }: {
   /** Databases a relation can point to. */
   databases?: DatabaseOption[];
@@ -533,6 +536,7 @@ export function DatabaseTable({
   onReload: () => Promise<void>;
   onOpenRow: (row: DatabaseRow) => void;
   onViewChange: (view: View) => Promise<void>;
+  onManageTemplates?: () => void;
 }) {
   const [error, setError] = useState('');
   // Large tables render a page at a time, like Notion's "load more".
@@ -831,22 +835,23 @@ export function DatabaseTable({
           {rows.length - limit} 筆）
         </button>
       )}
-      <button
-        type="button"
-        className="cms-db-new-row"
-        onClick={() =>
+      <DatabaseSplitAdd
+        templates={data.schema.templates}
+        variant="subtle"
+        defaultValues={newRowValues}
+        onAddRow={(values, templateId) =>
           void run(() => {
             // The new row comes last; keep it on screen.
             setLimit((current) => Math.max(current, rows.length + 1));
             return post('/api/workspace/database/row', {
               id: data.database.id,
-              values: newRowValues ?? {},
+              values: values ?? newRowValues ?? {},
+              templateId,
             });
           })
         }
-      >
-        <Plus size={14} aria-hidden="true" /> 新增
-      </button>
+        onManageTemplates={onManageTemplates}
+      />
       <span className="cms-db-count">{rows.length} 筆</span>
       {(view.hidden ?? []).length > 0 && (
         <button
@@ -1339,6 +1344,7 @@ export function DatabaseView({
   const [data, setData] = useState<DatabaseData>();
   const [error, setError] = useState('');
   const [viewIndex, setViewIndex] = useState(0);
+  const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
   const load = useCallback(async () => {
     const response = await fetch(
       `/api/workspace/database?id=${encodeURIComponent(databaseId)}`,
@@ -1407,13 +1413,14 @@ export function DatabaseView({
       }
       await load().catch(() => {});
     })();
-  const addRow = (values: Record<string, Value>) =>
+  const addRow = (values: Record<string, Value>, templateId?: string) =>
     void (async () => {
       setError('');
       try {
         await post('/api/workspace/database/row', {
           id: data.database.id,
           values,
+          templateId,
         });
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : String(reason));
@@ -1573,7 +1580,12 @@ export function DatabaseView({
           onSave={(defaults, rowTemplate) =>
             post('/api/workspace/database/schema', {
               id: data.database.id,
-              action: { type: 'settings', defaults, rowTemplate },
+              action: {
+                type: 'settings',
+                defaults,
+                rowTemplate,
+                templates: data.schema.templates,
+              },
             }).then(load)
           }
         />
@@ -1581,6 +1593,11 @@ export function DatabaseView({
           databaseId={data.database.id}
           view={view.name}
           onImported={load}
+        />
+        <DatabaseSplitAdd
+          templates={data.schema.templates}
+          onAddRow={(_values, templateId) => addRow({}, templateId)}
+          onManageTemplates={() => setTemplateDialogOpen(true)}
         />
       </div>
       {view.type === 'board' ? (
@@ -1621,6 +1638,7 @@ export function DatabaseView({
                 onOpenRow={onOpenRow}
                 onViewChange={changeView}
                 databases={databases}
+                onManageTemplates={() => setTemplateDialogOpen(true)}
                 newRowValues={
                   group.key && view.groupBy
                     ? { [view.groupBy]: group.key }
@@ -1638,6 +1656,7 @@ export function DatabaseView({
           onOpenRow={onOpenRow}
           onViewChange={changeView}
           databases={databases}
+          onManageTemplates={() => setTemplateDialogOpen(true)}
         />
       )}
       {error && (
@@ -1645,6 +1664,25 @@ export function DatabaseView({
           {error}
         </p>
       )}
+      <DatabaseTemplateDialog
+        isOpen={templateDialogOpen}
+        databaseId={data.database.id}
+        databaseTitle={data.database.title}
+        schema={data.schema}
+        onClose={() => setTemplateDialogOpen(false)}
+        onSave={async (nextTemplates) => {
+          await post('/api/workspace/database/schema', {
+            id: data.database.id,
+            action: {
+              type: 'settings',
+              defaults: data.schema.defaults,
+              rowTemplate: data.schema.rowTemplate,
+              templates: nextTemplates,
+            },
+          });
+          await load();
+        }}
+      />
     </section>
   );
 }
