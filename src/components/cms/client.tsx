@@ -25,11 +25,21 @@ const root = document.getElementById('cms-root');
 
 if (root) {
   root.setAttribute('role', 'status');
+  setTimeout(() => {
+    if (
+      root?.classList.contains('cms-boot') &&
+      root.textContent?.includes('準備本機草稿')
+    ) {
+      root.textContent = '載入逾時。請檢查網路連線或重新整理。';
+      root.style.color = '#c00';
+    }
+  }, 20000);
   root.textContent = '正在準備本機草稿…';
   void initializeDraftSession()
     .then(() => {
       root.removeAttribute('role');
       root.classList.remove('cms-boot');
+      root.removeAttribute('style');
       createRoot(root).render(
         <>
           <NotesPwaStatus />

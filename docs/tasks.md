@@ -7,6 +7,13 @@
 - Tag 決策：patch，使用者可見的介面修復；目前已有 `v0.1.0` 基準，先累積於 Unreleased，不在本次建立 tag、推送或部署。
 - 交接：Node 24 重建後，只停止已確認的舊 4321 notes-server 程序，保留預設 workspace 與 HTTP transport；以 `--host 0.0.0.0 --port 4321`、`NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22` 啟動替代程序並持續執行。loopback 與 ZeroTier `10.147.20.143` 的 `/app`、`/api/workspace/pages` 均回 200；此項是本機經介面位址驗證，不代替實體 iOS 裝置驗收。
 
+## IOS-APP02 — 修正啟動錯誤顏色殘留（2026-11-21）
+
+- [x] 啟動診斷在 `#cms-root` 寫入紅色及文字版面 inline style；之後草稿初始化成功時雖移除 `cms-boot`，卻未清除 inline style，導致「個人筆記」等繼承文字仍呈紅色。成功掛載前清除啟動診斷樣式；20 秒啟動逾時只在 boot 階段生效，不能覆蓋已開啟的工作區。
+- 驗證：Node 24 notes build 通過；WebKit iPhone 13 注入啟動錯誤後，掛載前 `#cms-root` 曾呈 `rgb(204, 0, 0)`，掛載後 inline 顏色清空、「個人筆記」恢復 `rgb(55, 53, 47)`，工作區寬 390px。實體 iOS 裝置仍待驗收。
+- Tag 決策：patch，使用者可見的配色錯誤修復；累積於 Unreleased，本次不建立 tag、推送或部署。
+- 交接：Node 24 重建後只停止已核對的 notes-server 程序，保留預設 workspace、HTTP 與 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22`，以 `--host 0.0.0.0 --port 4321` 啟動替代程序並持續執行；loopback 及 ZeroTier `10.147.20.143` 的 `/app`、`/api/workspace/pages` 均回 200。
+
 ## PWA01b 軟體實作與實機驗收
 
 - [x] PWA01b-I 靜態介面 worker、離線提示、安全更新與隔離驗收。只快取 build 白名單的 UI，API／正文／附件／金鑰不攔截、不快取、不排隊；未確認草稿保留既有 IndexedDB／requestId 流程。新版本不 skipWaiting、不 claim／重載現有編輯器，等所有舊視窗關閉才清理舊 UI cache。詳見 [PWA 範圍與更新](./notes-pwa.md)。
