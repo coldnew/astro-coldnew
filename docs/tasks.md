@@ -1,5 +1,18 @@
 # 本機筆記工作區與靜態 Blog
 
+## Agent 電腦觀察與 Docker 化（2026-11-21）
+
+目標：沿用現有 `chat-agent` 工具循環，讓 AI 能明確執行受限的 repo checkout、瀏覽器觀察，以及經網站 API 修改正在編輯的文章。一般網站截圖是新瀏覽器工作階段；使用者正在操作的分頁需另外提供編輯器快照，不能把兩者混稱。最終 Docker 隔離中，只有 notes 服務掛載私人筆記來源；Agent／browser worker 不掛載來源，暫存產物按任務清理。
+
+- [ ] CU01 明確工具與執行契約：各工具可用範圍、授權、逾時、輸出上限、取消、來源標記和日誌；偵測模型不支援工具時明確回報，不能把未執行的動作說成已完成。
+- [ ] CU02 `clone_repo`：公開 HTTPS repository 可 checkout 到單次任務暫存目錄並回傳 commit、目錄摘要；保持既有唯讀 `inspect_repo`，不執行 repo 內的程式碼；拒絕本機／內網 URL、symlink 逃逸與超額資料，結束後清理。
+- [ ] CU03 `inspect_site`：瀏覽器在隔離工作階段開啟目前網站／指定允許網址，回傳最終 URL、標題、可讀結構與截圖供模型實際看見；限制導航、請求、時間、頁面數與圖片大小。瀏覽器是新工作階段，不聲稱取得使用者 iOS 分頁的即時畫面。
+- [ ] CU04 目前編輯頁快照與 API 寫入：編輯器提供草稿版本、選取錨點及必要脈絡；Agent 只以 API 提交插入／替換提案，由編輯器核對未存狀態並沿用可靠儲存。閉合頁面可按 revision 直接經 API 寫入；衝突保留提案、版本紀錄與復原。
+- [ ] CU05 Docker 正式執行：Node 24 建置／執行映像，公開 Blog、私人 notes 和 Agent／browser worker 分開；只有 notes 掛載筆記資料，worker 只有任務暫存目錄與限權 API，Playwright 使用支援的瀏覽器映像。設定持久資料、備份、金鑰與內部網路，不以現有 Node 22 dev compose 當正式部署。
+- [ ] CU06 端到端驗收：假模型要求 clone → 看網站／截圖 → 插入目前文章 → API 儲存／復原；測試修改競態、離線、逾時、取消、被拒網址、Docker 掛載邊界及私人內容不進公開產物。實體 iOS 仍獨立驗收。
+
+Tag 評估：本段是實作規劃，不發版；各可見能力完成時各自評估 patch／minor 並記入 Unreleased。無 tag、push 或部署。
+
 ## IOS-APP01 — 修正手機工作區空白畫面（2026-11-21）
 
 - [x] 啟動樣式 `cms-boot` 在 React 掛載後留在 `#cms-root`，WebKit 手機寬度下使 `.cms-shell` 縮為 0px。草稿 session 初始化完成後移除該樣式；啟動錯誤訊息僅在啟動期間覆蓋畫面。撤除暫時停用及取消註冊 service worker 的除錯碼，恢復原有 PWA 行為。
