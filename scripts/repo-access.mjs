@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   mkdir,
+  mkdtemp,
   readdir,
   readFile,
   realpath,
@@ -47,6 +48,7 @@ import { ContentError } from './content-errors.mjs';
  *   refreshRepos?: boolean,
  *   signal?: AbortSignal,
  *   emit?: (event: { type: string, label: string }) => void,
+ *   checkouts?: string[],
  * }} RepoContext The agent's per-answer state, updated here.
  * @typedef {{
  *   key: string,
@@ -482,6 +484,23 @@ async function identity(root, { allowFile } = {}) {
   return { revision, origin, date };
 }
 
+/** @param {string} folder @returns {Promise<number>} */
+async function folderSize(folder) {
+  let total = 0;
+  let entries;
+  try {
+    entries = await readdir(folder, { withFileTypes: true });
+  } catch {
+    return 0;
+  }
+  for (const entry of entries) {
+    const full = path.join(folder, entry.name);
+    if (entry.isDirectory()) total += await folderSize(full);
+    else if (entry.isFile()) total += (await stat(full)).size;
+  }
+  return total;
+}
+
 /**
  * Shallow clones of remote repositories, reused while fresh and removed
  * least recently used first. Clones have no working tree.
@@ -512,25 +531,6 @@ export function createRepoCache({
       .update(url.toLowerCase().replace(/\.git$/, ''))
       .digest('hex')
       .slice(0, 24);
-  /**
-   * @param {string} folder
-   * @returns {Promise<number>}
-   */
-  const folderSize = async (folder) => {
-    let total = 0;
-    let entries;
-    try {
-      entries = await readdir(folder, { withFileTypes: true });
-    } catch {
-      return 0;
-    }
-    for (const entry of entries) {
-      const full = path.join(folder, entry.name);
-      if (entry.isDirectory()) total += await folderSize(full);
-      else if (entry.isFile()) total += (await stat(full)).size;
-    }
-    return total;
-  };
   async function list() {
     /** @type {string[]} */
     let names = [];
@@ -780,6 +780,12 @@ const definition = (name, description, properties, required) => ({
 
 export const REPO_TOOLS = [
   definition(
+    'clone_repo',
+    'Clone a public HTTPS Git repository into this answer’s temporary workspace, check out its files, and return its commit and summary. The checkout is removed when this answer ends; use inspect_repo/read_repo_file to examine it. Do not claim to have run its code.',
+    { repo: { type: 'string', description: 'Public HTTPS Git URL' } },
+    ['repo']
+  ),
+  definition(
     'inspect_repo',
     'Inspect a Git repository (a local path such as ~/Workspace/app, or an https Git URL) at its current HEAD: file tree, README, manifests and recent commits. Read-only.',
     {
@@ -815,6 +821,117 @@ export const REPO_TOOLS = [
  * @param {string} [options.home]
  */
 export function createRepoTools({ settings, cache, home = os.homedir() }) {
+  /** @param {Record<string, any>} args @param {RepoContext} context */
+  async function cloneCheckout(args, context) {
+    const current = await settings();
+    if (current.repoRemote === false)
+      throw repoError(
+        '遠端 repository 已在 AI 設定中停用',
+        403,
+        'repo_remote_disabled'
+      );
+    const raw = String(args.repo ?? '').trim();
+    const url =
+      cache.allowFile && raw.startsWith('file://')
+        ? raw
+        : validateRemoteUrl(raw);
+    context.signal?.throwIfAborted();
+    const known = context.repos?.get(url);
+    if (
+      known?.root &&
+      context.checkouts?.some((dir) =>
+        known.root.startsWith(`${dir}${path.sep}`)
+      )
+    )
+      return {
+        ...(await inspect({ repo: url }, context)),
+        checkout: 'temporary',
+        alreadyCloned: true,
+      };
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'notes-agent-repo-'));
+    const root = path.join(dir, 'repo');
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    context.signal?.addEventListener('abort', cancel, { once: true });
+    let oversized = false;
+    const sizeTimer = setInterval(() => {
+      void folderSize(dir).then((bytes) => {
+        if (bytes > 200 * 1024 * 1024) {
+          oversized = true;
+          controller.abort();
+        }
+      });
+    }, 250);
+    try {
+      context.emit?.({ type: 'status', label: '複製 repository 到暫存目錄…' });
+      await runGit(
+        [
+          'clone',
+          '--quiet',
+          '--depth',
+          '1',
+          '--single-branch',
+          '--no-tags',
+          '--no-recurse-submodules',
+          '--template=',
+          '--',
+          url,
+          root,
+        ],
+        {
+          timeoutMs: 120_000,
+          signal: controller.signal,
+          allowFile: cache.allowFile,
+        }
+      );
+      if (oversized || (await folderSize(dir)) > 200 * 1024 * 1024)
+        throw repoError(
+          'repository checkout 超過 200 MB 上限',
+          413,
+          'repo_too_large'
+        );
+      /** @type {Repo} */
+      const repo = {
+        kind: 'remote',
+        root,
+        display: url,
+        ...(await identity(root)),
+        origin: url,
+      };
+      context.repos ??= new Map();
+      context.repos.set(url, repo);
+      context.lastRepo = repo;
+      context.checkouts ??= [];
+      context.checkouts.push(dir);
+      return {
+        ...(await inspect({ repo: url }, context)),
+        checkout: 'temporary',
+      };
+    } catch (error) {
+      await rm(dir, { recursive: true, force: true });
+      context.checkouts = context.checkouts?.filter((item) => item !== dir);
+      context.repos?.delete(url);
+      if (oversized)
+        throw repoError(
+          'repository checkout 超過 200 MB 上限',
+          413,
+          'repo_too_large'
+        );
+      throw error;
+    } finally {
+      clearInterval(sizeTimer);
+      context.signal?.removeEventListener('abort', cancel);
+    }
+  }
+  /** @param {RepoContext} context */
+  async function cleanup(context) {
+    await Promise.all(
+      (context.checkouts ?? []).map((dir) =>
+        rm(dir, { recursive: true, force: true })
+      )
+    );
+    context.checkouts = [];
+  }
   /**
    * One resolved repository per request, pinned to one commit.
    * @param {unknown} input
@@ -1014,6 +1131,7 @@ export function createRepoTools({ settings, cache, home = os.homedir() }) {
    */
   async function run(name, args, context) {
     try {
+      if (name === 'clone_repo') return await cloneCheckout(args, context);
       if (name === 'inspect_repo') return await inspect(args, context);
       if (name === 'read_repo_file') return await readRepoFile(args, context);
     } catch (error) {
@@ -1023,5 +1141,5 @@ export function createRepoTools({ settings, cache, home = os.homedir() }) {
     }
     return { error: `未知工具 ${name}` };
   }
-  return { definitions: REPO_TOOLS, run, open };
+  return { definitions: REPO_TOOLS, run, open, cleanup };
 }

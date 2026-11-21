@@ -228,6 +228,35 @@ describe('repository tools', () => {
       await off.run('inspect_repo', { repo: 'https://github.com/a/b' }, {})
     ).toMatchObject({ code: 'repo_remote_disabled' });
   });
+  test('clone_repo checks out a temporary tree and removes it after the answer', async () => {
+    const tools = createRepoTools({
+      settings: async () => ({ repoRemote: true }),
+      cache: createRepoCache({
+        dir: path.join(home, 'checkout-test-cache'),
+        allowFile: true,
+      }),
+      home,
+    });
+    const context: { checkouts?: string[] } = {};
+    const url = `file://${repo}`;
+    const result = await tools.run('clone_repo', { repo: url }, context);
+    expect(result).toMatchObject({
+      repo: url,
+      checkout: 'temporary',
+      files: 5,
+    });
+    const dir = context.checkouts?.[0];
+    if (!dir) throw new Error('checkout directory missing');
+    expect(await readdir(path.join(dir, 'repo'))).toContain('README.md');
+    const read = await tools.run(
+      'read_repo_file',
+      { repo: url, path: 'README.md' },
+      context
+    );
+    expect(read.text).toContain('A small app.');
+    await tools.cleanup(context);
+    await expect(readdir(dir)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
 });
 
 describe('clone cache', () => {
