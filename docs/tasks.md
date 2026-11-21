@@ -2741,3 +2741,9 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 驗證：MDX compile 通過；Playwright 實際開啟 /preview，1280px 兩欄各 356px、兩圖皆 356×267，390px 單欄／無水平溢出；兩張本機圖片均 complete 且 naturalWidth > 0。檢視桌面、手機與深色模式截圖；該區無 TODO／佔位文字。內容與附件位於受 ignore 的私人 workspace，不強制納入來源 Git。
 - tag 決策：不發版，僅私人文章內容／附件整理，沒有應用程式行為變更；不將私人筆記標題或正文寫入 Unreleased，不建立 tag、push 或部署。此次範圍為指定圖片區塊及相鄰文字，未宣稱整篇文章已完成技術審校。
 - 交接：純內容／附件變更沿用現有 bundle；僅重啟經確認的 4321 notes listener，保留預設 workspace、HTTP transport 與 10.147.20.0/24、192.168.100.0/22 allowlist，以 --host 0.0.0.0 --port 4321 持續執行。loopback／ZeroTier 10.147.20.143 的 /app、/api/workspace/pages 均 200，重啟後瀏覽器私人預覽仍可讀取兩張圖片。
+
+## COLUMNS-CTRL01 — 分欄區塊控制強化（2026-11-21）
+
+- 完成：分欄圖片改用可控制的 knowledge-image 元件，支援放大檢視（lightbox）、靠左／置中／靠右對齊、寬度 %、caption 編輯、src/alt/title 設定與刪除；每欄新增文字對齊控制（left/center/right）；Column 元件支援 align 屬性並套用 text-align。MDX 讀寫支援 `<Column align="...">` 與 NoteImage 圖片，保留 round-trip。私人草稿兩欄圖片改為 NoteImage 以便在編輯器中控制。
+- 驗證：mdx-adapter 68 tests 通過，含圖片雙欄的逐字 round-trip；修改檔案的 Biome 與 Astro check 0 errors，Node 24 notes build 通過。Playwright 實際開啟該私人草稿的 Yoopta 編輯器，兩張圖片均成功載入；桌面並排、390px 單欄且無水平溢出。以 `--host 0.0.0.0 --port 4321`、原 HTTP／工作區及 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22` 重啟；loopback／ZeroTier 的 `/app` 和 `/api/workspace/pages` 均回 200。
+- tag 決策：patch — 使用者可見的編輯器功能強化，併入下一次正式版本；已記入 CHANGELOG Unreleased › 新增。
