@@ -256,6 +256,20 @@ test('columns of paragraphs become one editable block; edits print canonically',
   );
 });
 
+test('column images preview in Yoopta without changing their MDX on save', () => {
+  const source =
+    '<Columns>\n<Column align="center">\n\n**Jig**\n\n<NoteImage src="article/jig.jpg" alt="RCM jig" caption="圖片來源：原作者" width="80" />\n\n</Column>\n<Column>\n\nSecond column\n\n</Column>\n</Columns>\n';
+  const { value, session } = loadMdx(source);
+  const block = Object.values(value)[0] as any;
+  expect(block.type).toBe('KnowledgeColumns');
+  expect(block.value[0].children[0].props.align).toBe('center');
+  expect(block.value[0].children[0].children[1].type).toBe('knowledge-image');
+  expect(block.value[0].children[0].children[1].props.src).toBe(
+    'article/jig.jpg'
+  );
+  expect(saveMdx(value, session)).toBe(source);
+});
+
 test('columns with other content, attributes or counts stay as MDX source', () => {
   for (const source of [
     '<Columns>\n<Column>\n\n- list\n\n</Column>\n<Column>\n\nB\n\n</Column>\n</Columns>\n',

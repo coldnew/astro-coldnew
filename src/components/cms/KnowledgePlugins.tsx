@@ -5,15 +5,21 @@ import {
   YooptaPlugin,
 } from '@yoopta/editor';
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   ChevronRight,
   Code2,
   Columns2,
   FileCode2,
+  Maximize2,
   MessageSquare,
   MoreHorizontal,
   Trash2,
+  X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { Transforms } from 'slate';
 import {
   ALERT_STYLES,
   ALERT_TYPES,
@@ -24,6 +30,7 @@ import { uniqueId } from './browser-utils';
 import { CodeEditor } from './CodeEditor';
 import { deleteEditorBlocks } from './editor-deletion';
 import { replaceCodeBody } from './mdx-adapter';
+import { noteImageUrl, PagePathContext } from './page-context';
 
 function CalloutEditor({
   element,
@@ -403,10 +410,299 @@ export const KnowledgeToggle = new YooptaPlugin<{
   },
 });
 /** <Columns><Column>: side by side here and on the Blog; stacked on phones. */
+function ColumnImageEditor({
+  element,
+  attributes,
+  blockId,
+}: PluginElementRenderProps) {
+  const editor = useYooptaEditor();
+  const props = element.props ?? {};
+  const pagePath = useContext(PagePathContext) ?? '';
+  const resolved = props.src ? noteImageUrl(String(props.src), pagePath) : null;
+  const src = resolved || '';
+  const [failed, setFailed] = useState(false);
+  const [showCaption, setShowCaption] = useState(Boolean(props.caption));
+  const [fields, setFields] = useState({
+    src: String(props.src || ''),
+    alt: String(props.alt || ''),
+    title: String(props.title || ''),
+    caption: String(props.caption || ''),
+    width: props.width === undefined ? '' : String(props.width),
+    align: String(props.align || 'center'),
+  });
+  const viewer = useRef<HTMLDialogElement>(null);
+  const align = String(props.align || 'center');
+  const width =
+    props.width === undefined || props.width === null
+      ? undefined
+      : Number(props.width);
+  const size =
+    width !== undefined && Number.isFinite(width) && width >= 10 && width <= 100
+      ? `${width}%`
+      : 'fit-content';
+  const update = (patch: Record<string, unknown>) =>
+    editor.updateElement({
+      blockId,
+      type: element.type,
+      match: (candidate: any) => candidate.id === element.id,
+      props: { ...props, ...patch },
+    });
+  const remove = () => {
+    const slate = editor.blockEditorsMap[blockId];
+    if (slate)
+      Transforms.removeNodes(slate, {
+        match: (node: any) => node.id === element.id,
+      });
+  };
+  const applySettings = (event: React.FormEvent) => {
+    event.preventDefault();
+    const nextWidth =
+      fields.width.trim() === '' ? undefined : Number(fields.width);
+    if (
+      nextWidth !== undefined &&
+      (!Number.isFinite(nextWidth) || nextWidth < 10 || nextWidth > 100)
+    )
+      return;
+    update({
+      src: fields.src.trim(),
+      alt: fields.alt,
+      title: fields.title,
+      caption: fields.caption,
+      width: nextWidth,
+      align: fields.align,
+    });
+    setShowCaption(Boolean(fields.caption));
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset load state when the resolved image URL changes.
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  const figureStyle: React.CSSProperties = {
+    width: size,
+    maxWidth: '100%',
+    margin:
+      align === 'left'
+        ? '1.5em auto 1.5em 0'
+        : align === 'right'
+          ? '1.5em 0 1.5em auto'
+          : '1.5em auto',
+  };
+
+  return (
+    <figure
+      {...attributes}
+      data-knowledge="column-image"
+      className="cms-column-image"
+      style={figureStyle}
+      contentEditable={false}
+    >
+      {src && !failed ? (
+        <button
+          type="button"
+          className="cms-column-image-open"
+          aria-label="放大檢視圖片"
+          onClick={() => {
+            requestAnimationFrame(() => viewer.current?.showModal());
+          }}
+        >
+          <img
+            src={src}
+            alt={props.alt || ''}
+            title={props.title || undefined}
+            loading="lazy"
+            onError={() => setFailed(true)}
+            style={{ display: 'block', width: '100%', height: 'auto' }}
+          />
+        </button>
+      ) : (
+        <div className="cms-column-image-placeholder">圖片</div>
+      )}
+      {props.caption ? (
+        <figcaption style={{ marginTop: 8, fontSize: 13, lineHeight: 1.6 }}>
+          {props.caption}
+        </figcaption>
+      ) : null}
+      <div
+        className="cms-column-image-toolbar"
+        role="toolbar"
+        aria-label="圖片操作"
+        contentEditable={false}
+        style={{ flexWrap: 'wrap' }}
+      >
+        <button
+          type="button"
+          title="放大檢視"
+          aria-label="放大檢視"
+          disabled={!src || failed}
+          onClick={() => {
+            requestAnimationFrame(() => viewer.current?.showModal());
+          }}
+        >
+          <Maximize2 size={14} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          title="靠左"
+          aria-label="靠左"
+          aria-pressed={align === 'left'}
+          onClick={() => update({ align: 'left' })}
+        >
+          <AlignLeft size={14} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          title="置中"
+          aria-label="置中"
+          aria-pressed={align === 'center'}
+          onClick={() => update({ align: 'center' })}
+        >
+          <AlignCenter size={14} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          title="靠右"
+          aria-label="靠右"
+          aria-pressed={align === 'right'}
+          onClick={() => update({ align: 'right' })}
+        >
+          <AlignRight size={14} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          title="圖片說明"
+          aria-label="圖片說明"
+          onClick={() => {
+            setShowCaption(true);
+            update({ caption: props.caption || '' });
+          }}
+        >
+          <X size={14} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          title="刪除圖片"
+          aria-label="刪除圖片"
+          onClick={remove}
+        >
+          <Trash2 size={14} aria-hidden="true" />
+        </button>
+        <details className="cms-column-image-settings">
+          <summary title="圖片設定" aria-label="圖片設定">
+            <MoreHorizontal size={14} aria-hidden="true" />
+          </summary>
+          <form onSubmit={applySettings} className="cms-column-image-form">
+            <label>
+              來源{' '}
+              <input
+                aria-label="圖片來源"
+                value={fields.src}
+                onChange={(e) =>
+                  setFields((f) => ({ ...f, src: e.target.value }))
+                }
+              />
+            </label>
+            <label>
+              Alt{' '}
+              <input
+                aria-label="圖片 Alt"
+                value={fields.alt}
+                onChange={(e) =>
+                  setFields((f) => ({ ...f, alt: e.target.value }))
+                }
+              />
+            </label>
+            <label>
+              標題{' '}
+              <input
+                aria-label="圖片標題"
+                value={fields.title}
+                onChange={(e) =>
+                  setFields((f) => ({ ...f, title: e.target.value }))
+                }
+              />
+            </label>
+            <label>
+              說明{' '}
+              <input
+                aria-label="圖片說明"
+                value={fields.caption}
+                onChange={(e) =>
+                  setFields((f) => ({ ...f, caption: e.target.value }))
+                }
+              />
+            </label>
+            <label>
+              寬度 %{' '}
+              <input
+                type="number"
+                min={10}
+                max={100}
+                aria-label="圖片寬度"
+                value={fields.width}
+                onChange={(e) =>
+                  setFields((f) => ({ ...f, width: e.target.value }))
+                }
+              />
+            </label>
+            <label>
+              對齊{' '}
+              <select
+                aria-label="圖片對齊"
+                value={fields.align}
+                onChange={(e) =>
+                  setFields((f) => ({ ...f, align: e.target.value }))
+                }
+              >
+                <option value="left">靠左</option>
+                <option value="center">置中</option>
+                <option value="right">靠右</option>
+              </select>
+            </label>
+            <button type="submit">套用</button>
+          </form>
+        </details>
+      </div>
+      {showCaption && !props.caption ? (
+        <figcaption style={{ marginTop: 8, fontSize: 13, lineHeight: 1.6 }}>
+          <input
+            aria-label="圖片說明"
+            placeholder="圖片說明"
+            value={fields.caption}
+            onChange={(e) => {
+              setFields((f) => ({ ...f, caption: e.target.value }));
+              update({ caption: e.target.value });
+            }}
+            onBlur={() => setShowCaption(Boolean(props.caption))}
+          />
+        </figcaption>
+      ) : null}
+      <dialog ref={viewer} className="cms-column-image-viewer">
+        {src ? (
+          <img
+            src={src}
+            alt={props.alt || ''}
+            style={{ maxWidth: '90vw', maxHeight: '90vh', height: 'auto' }}
+          />
+        ) : null}
+        <button
+          type="button"
+          aria-label="關閉"
+          onClick={() => viewer.current?.close()}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </dialog>
+    </figure>
+  );
+}
+
 export const KnowledgeColumns = new YooptaPlugin<{
   'knowledge-columns': SlateElement;
   'knowledge-column': SlateElement;
   'knowledge-paragraph': SlateElement;
+  'knowledge-image': SlateElement;
 }>({
   type: 'KnowledgeColumns',
   elements: {
@@ -425,15 +721,74 @@ export const KnowledgeColumns = new YooptaPlugin<{
       children: ['knowledge-column'],
     },
     'knowledge-column': {
-      render: ({ attributes, children }) => (
-        <div {...attributes} className="cms-column">
-          {children}
-        </div>
-      ),
-      children: ['knowledge-paragraph'],
+      render: ({ attributes, children, element, blockId }) => {
+        const editor = useYooptaEditor();
+        const props = element.props ?? {};
+        const align = String(props.align || 'left');
+        return (
+          <div
+            {...attributes}
+            className="cms-column"
+            style={{ textAlign: align as any }}
+            data-column-align={align}
+          >
+            <div
+              contentEditable={false}
+              className="cms-column-toolbar"
+              style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                marginBottom: 4,
+              }}
+            >
+              <details className="cms-column-settings">
+                <summary title="欄位設定" aria-label="欄位設定">
+                  <MoreHorizontal size={14} aria-hidden="true" />
+                </summary>
+                <div className="cms-column-settings-panel">
+                  <label>
+                    文字對齊{' '}
+                    <select
+                      aria-label="文字對齊"
+                      value={align}
+                      onChange={(event) =>
+                        editor.updateElement({
+                          blockId,
+                          type: element.type,
+                          match: (c: any) => c.id === element.id,
+                          props: { ...props, align: event.target.value },
+                        })
+                      }
+                    >
+                      <option value="left">靠左</option>
+                      <option value="center">置中</option>
+                      <option value="right">靠右</option>
+                    </select>
+                  </label>
+                </div>
+              </details>
+            </div>
+            {children}
+          </div>
+        );
+      },
+      children: ['knowledge-paragraph', 'knowledge-image'],
     },
     'knowledge-paragraph': {
       render: ({ attributes, children }) => <p {...attributes}>{children}</p>,
+    },
+    'knowledge-image': {
+      render: (props) => <ColumnImageEditor {...props} />,
+      props: {
+        nodeType: 'void',
+        src: '',
+        alt: '',
+        title: '',
+        caption: '',
+        width: undefined,
+        height: undefined,
+        source: '',
+      },
     },
   },
   options: {

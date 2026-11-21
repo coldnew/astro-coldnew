@@ -40,11 +40,19 @@ export function readImage(node: any, allowJsx: boolean) {
       attribute.type !== 'mdxJsxAttribute' ||
       !['src', 'alt', 'title', 'caption', 'width', 'align'].includes(
         attribute.name
-      ) ||
-      typeof attribute.value !== 'string'
+      )
     )
       return null;
-    values[attribute.name] = attribute.value;
+    const raw =
+      typeof attribute.value === 'string'
+        ? attribute.value
+        : typeof attribute.value?.value === 'string'
+          ? attribute.value.value
+          : null;
+    if (raw === null) return null;
+    values[attribute.name] = String(raw)
+      .trim()
+      .replace(/^['"]|['"]$/g, '');
   }
   if (
     !values.src ||

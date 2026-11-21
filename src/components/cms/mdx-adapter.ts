@@ -604,44 +604,137 @@ function project(
     node.type === 'mdxJsxFlowElement' &&
     node.name === 'Columns'
   ) {
-    // 2–4 <Column>s of paragraphs are visual; anything richer stays source.
+    // 2–4 <Column>s of paragraphs and images are visual; anything richer
+    // (lists, attributes, ...) stays as MDX source.
     const columns = (node.children as any[]).map((column) =>
       column.type === 'mdxJsxFlowElement'
         ? { ...column, children: withBlankLines(column.children) }
         : column
     );
+    const columnChildrenToSlate = (children: any[]): any[] | null => {
+      const out: any[] = [];
+      for (const child of children) {
+        if (child.type === 'paragraph') {
+          const image = readImage(child, allowJsx);
+          if (image) {
+            out.push(
+              element('knowledge-image', [{ text: '' }], {
+                ...image,
+                nodeType: 'void',
+                source: printKnowledge([child]).trimEnd(),
+              })
+            );
+            continue;
+          }
+          out.push(
+            element(
+              'knowledge-paragraph',
+              inline(child.children, {}, definitions)
+            )
+          );
+          continue;
+        }
+        if (
+          allowJsx &&
+          child.type === 'mdxJsxFlowElement' &&
+          child.name === 'NoteImage'
+        ) {
+          const image = readImage(child, true);
+          if (!image) return null;
+          out.push(
+            element('knowledge-image', [{ text: '' }], {
+              ...image,
+              nodeType: 'void',
+            })
+          );
+          continue;
+        }
+        if (
+          allowJsx &&
+          child.type === 'mdxJsxFlowElement' &&
+          child.name === 'figure'
+        ) {
+          // Extract a preview (src/alt/caption) from the figure; keep the
+          // original figure verbatim for a lossless round trip.
+          const img = (child.children as any[]).find(
+            (c) => c.type === 'mdxJsxFlowElement' && c.name === 'img'
+          );
+          const figcaption = (child.children as any[]).find(
+            (c) => c.type === 'mdxJsxFlowElement' && c.name === 'figcaption'
+          );
+          const attr = (name: string) => {
+            const a = (img?.attributes ?? []).find(
+              (x: any) => x.type === 'mdxJsxAttribute' && x.name === name
+            );
+            return typeof a?.value === 'string' ? a.value : undefined;
+          };
+          const src = attr('src');
+          if (!src) return null;
+          const widthAttr = attr('width');
+          const heightAttr = attr('height');
+          const captionText = figcaption
+            ? (figcaption.children ?? [])
+                .map((c: any) => (c.type === 'text' ? c.value : ''))
+                .join('')
+            : '';
+          out.push(
+            element('knowledge-image', [{ text: '' }], {
+              src,
+              alt: attr('alt') || '',
+              title: attr('title') || '',
+              ...(captionText ? { caption: captionText } : {}),
+              ...(widthAttr && Number.isFinite(Number(widthAttr))
+                ? { width: Number(widthAttr) }
+                : {}),
+              ...(heightAttr && Number.isFinite(Number(heightAttr))
+                ? { height: Number(heightAttr) }
+                : {}),
+              nodeType: 'void',
+              source: printKnowledge([child]).trimEnd(),
+            })
+          );
+          continue;
+        }
+        return null;
+      }
+      return out.length
+        ? out
+        : [element('knowledge-paragraph', [{ text: '' }])];
+    };
     if (
       node.attributes.length ||
       columns.length < 2 ||
       columns.length > 4 ||
-      columns.some(
-        (column) =>
-          column.type !== 'mdxJsxFlowElement' ||
-          column.name !== 'Column' ||
-          column.attributes.length ||
-          !column.children.every((child: any) => child.type === 'paragraph')
-      )
+      columns.some((column) => {
+        if (column.type !== 'mdxJsxFlowElement' || column.name !== 'Column')
+          return true;
+        const attrs = column.attributes ?? [];
+        return attrs.some((a: any) => {
+          if (a.type !== 'mdxJsxAttribute' || a.name !== 'align') return true;
+          return (
+            typeof a.value !== 'string' ||
+            !['left', 'center', 'right'].includes(a.value)
+          );
+        });
+      })
     )
       throw new Error('Preserve complex columns');
+    const slateColumns: any[] = [];
+    for (const column of columns) {
+      const alignAttr = (column.attributes ?? []).find(
+        (a: any) => a.type === 'mdxJsxAttribute' && a.name === 'align'
+      );
+      const align =
+        typeof alignAttr?.value === 'string' ? alignAttr.value : undefined;
+      const converted = columnChildrenToSlate(column.children ?? []);
+      if (!converted) throw new Error('Preserve complex columns');
+      slateColumns.push(
+        element('knowledge-column', converted, align ? { align } : {})
+      );
+    }
     return {
       type: 'KnowledgeColumns',
-      root: element(
-        'knowledge-columns',
-        columns.map((column) =>
-          element(
-            'knowledge-column',
-            (column.children.length
-              ? column.children
-              : [{ type: 'paragraph', children: [{ type: 'text', value: '' }] }]
-            ).map((child: any) =>
-              element(
-                'knowledge-paragraph',
-                inline(child.children, {}, definitions)
-              )
-            )
-          )
-        )
-      ),
+      root: element('knowledge-columns', slateColumns),
     };
   }
   if (
@@ -910,12 +1003,31 @@ function printBlock(
     return root.props.source;
   if (block.type === 'KnowledgeColumns') {
     const columns = (root.children as any[]).map((column) => {
-      // Mentions and other inline elements count as content.
-      const body = bodyNodes(column.children ?? [], format)
-        .map((node) => printKnowledge([node]).trim())
-        .filter(Boolean)
-        .join('\n\n');
-      return `<Column>\n\n${body ? `${body}\n\n` : ''}</Column>`;
+      const parts: string[] = [];
+      let buffer: any[] = [];
+      const flush = () => {
+        if (!buffer.length) return;
+        const md = bodyNodes(buffer, format)
+          .map((n) => printKnowledge([n]).trim())
+          .filter(Boolean)
+          .join('\n\n');
+        if (md) parts.push(md);
+        buffer = [];
+      };
+      for (const node of column.children ?? []) {
+        if (node?.type === 'knowledge-image') {
+          flush();
+          const source = String(node.props?.source ?? '').trim();
+          parts.push(source || writeImage(node.props ?? {}, format).trim());
+        } else {
+          buffer.push(node);
+        }
+      }
+      flush();
+      const finalBody = parts.filter(Boolean).join('\n\n');
+      const align = column.props?.align;
+      const attr = align && align !== 'left' ? ` align="${align}"` : '';
+      return `<Column${attr}>\n\n${finalBody ? `${finalBody}\n\n` : ''}</Column>`;
     });
     return `<Columns>\n${columns.join('\n')}\n</Columns>`;
   }

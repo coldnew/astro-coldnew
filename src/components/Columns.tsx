@@ -13,6 +13,20 @@ export function Columns({ children }: { children?: ReactNode }) {
   );
 }
 
-export function Column({ children }: { children?: ReactNode }) {
-  return <div className="note-column">{children}</div>;
+export function Column({
+  children,
+  align,
+}: {
+  children?: ReactNode;
+  align?: string;
+}) {
+  return (
+    <div
+      className="note-column"
+      style={align ? { textAlign: align as any } : undefined}
+      data-align={align || undefined}
+    >
+      {children}
+    </div>
+  );
 }
