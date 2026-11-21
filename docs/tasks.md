@@ -8,6 +8,9 @@
 - [x] CU02 `clone_repo` 第一階段：公開 HTTPS repository 可 checkout 到單次回答的暫存目錄並回傳 commit、目錄摘要；保持既有唯讀 `inspect_repo`，不執行 repo 內的程式碼；拒絕本機／內網 URL 與超額資料，結束後清理。檔案仍透過 Git 物件讀取並拒絕 symlink／submodule。後續 CU05 將暫存 checkout 移入未掛載筆記來源的 worker 容器。
 - [x] CU03 `inspect_site` 第一階段：Playwright 在新瀏覽器工作階段開啟本站 `/app` 或 `/preview`，回傳最終 URL、標題、可見文字與截圖供模型實際看見；限制同源請求、路徑、時間、寬度及截圖大小。這不是使用者 iOS 分頁的即時畫面；後續 CU05 將瀏覽器移入 worker 容器。
 - [ ] CU04 目前編輯頁快照與 API 寫入：編輯器提供草稿版本、選取錨點及必要脈絡；Agent 只以 API 提交插入／替換提案，由編輯器核對未存狀態並沿用可靠儲存。閉合頁面可按 revision 直接經 API 寫入；衝突保留提案、版本紀錄與復原。
+  - [x] CU04a 編輯保護：側欄帶入目前頁面時，對話一律要求差異提案；該頁有未存草稿或正在儲存／衝突時，不允許套用提案。Chromium／Firefox 隔離工作區驗證提案未直接改檔、請求為 suggest 模式、草稿存在時按鈕停用。Tag 決策：patch，避免 AI 修改蓋掉正在編輯的內容；累積於 Unreleased，不建立 tag。
+  - [ ] CU04b 將 Agent 的頁面讀取、儲存與版本操作改走受限網站 API；目前 `chat-note-tools` 仍呼叫服務內的 `store`／`reliableSave`，尚未達成 API 隔離。
+  - [ ] CU04c 傳送目前編輯器草稿快照與選取錨點，讓提案以未存內容為基底，並由編輯器套用、驗證版本與復原。
 - [ ] CU05 Docker 正式執行：Node 24 建置／執行映像，公開 Blog、私人 notes 和 Agent／browser worker 分開；只有 notes 掛載筆記資料，worker 只有任務暫存目錄與限權 API，Playwright 使用支援的瀏覽器映像。設定持久資料、備份、金鑰與內部網路，不以現有 Node 22 dev compose 當正式部署。
 - [ ] CU06 端到端驗收：假模型要求 clone → 看網站／截圖 → 插入目前文章 → API 儲存／復原；測試修改競態、離線、逾時、取消、被拒網址、Docker 掛載邊界及私人內容不進公開產物。實體 iOS 仍獨立驗收。
 

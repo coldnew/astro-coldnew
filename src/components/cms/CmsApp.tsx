@@ -8979,6 +8979,7 @@ export function CmsApp() {
                     }
                   : null
               }
+              activePageUnsaved={dirty || saving || conflict}
               selection={aiSelection || undefined}
               onClearSelection={() => setAiSelection('')}
               drawer

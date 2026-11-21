@@ -142,6 +142,7 @@ export function ChatView({
   workspaceName,
   pages,
   activePage,
+  activePageUnsaved = false,
   selection,
   onClearSelection,
   drawer = false,
@@ -167,6 +168,8 @@ export function ChatView({
   workspaceName: string;
   pages: Page[];
   activePage?: { id: string; title: string } | null;
+  /** The open editor has changes that its saved revision does not include. */
+  activePageUnsaved?: boolean;
   selection?: string;
   onClearSelection?: () => void;
   /** Docked beside a note; otherwise the expanded full-page panel. */
@@ -302,6 +305,7 @@ export function ChatView({
           scope: scope === 'workspace' ? workspaceId : '',
           activePageId:
             includeActivePage && activePage?.id ? activePage.id : '',
+          ...(includeActivePage && activePage?.id ? { mode: 'suggest' } : {}),
           selection: selection ?? '',
           pageIds: refs.map((page) => page.id),
         },
@@ -370,6 +374,10 @@ export function ChatView({
   /** 套用 or 略過 one proposal; returns whether it succeeded. */
   const settle = async (proposal: ChatProposal, apply: boolean) => {
     if (!chatRef.current) return false;
+    if (apply && activePageUnsaved && proposal.pageId === activePage?.id) {
+      setError('目前文章仍有未儲存內容，請先儲存後再套用 AI 建議。');
+      return false;
+    }
     setBusyItem(proposal.id);
     setError('');
     try {
@@ -734,7 +742,11 @@ export function ChatView({
                     <div className="cms-chat-proposal-actions">
                       <button
                         type="button"
-                        disabled={Boolean(busyItem)}
+                        disabled={
+                          Boolean(busyItem) ||
+                          (activePageUnsaved &&
+                            proposal.pageId === activePage?.id)
+                        }
                         onClick={() => void settle(proposal, true)}
                       >
                         <Check size={14} aria-hidden="true" /> 套用

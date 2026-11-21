@@ -71,6 +71,19 @@ const model = createHttpServer((req, res) => {
               markdown: '## 湯\n\n- 牛肉湯 {早上}',
             })
           : { content: '我提出了一個新頁面建議。' };
+    } else if (lastUser.includes('補充目前筆記')) {
+      if (tools.length === 0) message = call('search_notes', { query: '湯單' });
+      else if (tools.length === 1) {
+        const [hit] = JSON.parse(tools[0].content);
+        message = call('read_note', { id: hit.id });
+      } else if (tools.length === 2) {
+        const note = JSON.parse(tools[1].content);
+        message = call('edit_note', {
+          id: note.id,
+          revision: note.revision,
+          edits: [{ old_text: '## 湯', new_text: '## 湯\n\nAI 新段落' }],
+        });
+      } else message = { content: '已提出補充建議。' };
     } else message = { content: `收到：${lastUser}` };
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ choices: [{ message }] }));
@@ -228,6 +241,34 @@ try {
     await page.waitForFunction(
       () => document.querySelector('[aria-label="筆記標題"]')?.value === '湯單'
     );
+    await api('settings', { ...(await api('settings')), allowEdits: true });
+    await page.getByRole('button', { name: '✦ AI' }).click();
+    const drawer = page.getByRole('complementary', { name: 'AI Agent 側欄' });
+    const drawerComposer = drawer.getByRole('textbox', { name: '詢問 AI' });
+    const streamRequests = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/workspace/chat/stream')
+        streamRequests.push(request.postDataJSON());
+    });
+    await drawerComposer.fill('補充目前筆記');
+    await drawerComposer.press('Enter');
+    const editProposal = drawer.getByRole('group', { name: /建議：修改/ });
+    await editProposal.waitFor();
+    assert.equal(streamRequests.at(-1)?.mode, 'suggest');
+    assert(
+      !(await api(`page?id=${created.id}`)).post.markdown.includes('AI 新段落')
+    );
+    await page.route('**/api/workspace/save', (route) => route.abort());
+    await page.getByRole('textbox', { name: '筆記標題' }).fill('湯單草稿');
+    await page.waitForFunction(() =>
+      document
+        .querySelector('.cms-ai-drawer .cms-chat-proposal-actions button')
+        ?.hasAttribute('disabled')
+    );
+    assert(
+      await editProposal.getByRole('button', { name: '套用' }).isDisabled()
+    );
+    await page.unroute('**/api/workspace/save');
     await page.goBack();
     await chat
       .getByRole('group', { name: '建議：湯單' })
@@ -305,10 +346,11 @@ try {
     await page.setViewportSize({ width: 1280, height: 900 });
 
     // Delete moves the file aside.
-    await sidebarChats
-      .getByRole('button', { name: `刪除對話 牛肉湯對話 ${name}` })
-      .click();
-    await sidebarChats.waitFor({ state: 'detached' });
+    const deleteOriginal = sidebarChats.getByRole('button', {
+      name: `刪除對話 牛肉湯對話 ${name}`,
+    });
+    await deleteOriginal.click();
+    await deleteOriginal.waitFor({ state: 'detached' });
     assert(
       (await readdir(path.join(root, 'chats', '.deleted'))).includes(
         `${chatId}.mdx`
