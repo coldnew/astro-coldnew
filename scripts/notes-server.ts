@@ -11,6 +11,7 @@ import { pagesDir, publicationDir } from './workspace-paths.mjs';
 import { renderWorkspacePreview } from './workspace-preview';
 
 const transport = await loadNotesTransport();
+const { port, host } = notesListenOptions();
 const allowList = parseAllowList(process.env.NOTES_ALLOW_FROM);
 const root = path.resolve(process.env.NOTES_ASSET_DIR ?? 'dist-notes');
 await mkdir(pagesDir(), { recursive: true });
@@ -42,6 +43,9 @@ const api = createWorkspaceApi({
       css: previewCss.map((file) => `/${file}`),
       script: `/${preview.file}`,
     }),
+  browserOrigin:
+    process.env.NOTES_BROWSER_ORIGIN ??
+    `${transport.tls ? 'https' : 'http'}://127.0.0.1:${port}`,
 });
 const mime: Record<string, string> = {
   '.js': 'text/javascript',
@@ -106,7 +110,6 @@ const redirectServer = transport.redirect
   ? createServer(httpsRedirect(transport.redirect.origin))
   : undefined;
 redirectServer?.on('connection', restrictClient);
-const { port, host } = notesListenOptions();
 server.listen(port, host, () => {
   console.log(
     `Notes server: ${transport.tls ? 'https' : 'http'}://${host}:${(server.address() as any).port} (workspace: ${pagesDir()}; clients: this machine${allowList.map((entry) => `, ${entry.label}`).join('')})`

@@ -5,13 +5,15 @@
 目標：沿用現有 `chat-agent` 工具循環，讓 AI 能明確執行受限的 repo checkout、瀏覽器觀察，以及經網站 API 修改正在編輯的文章。一般網站截圖是新瀏覽器工作階段；使用者正在操作的分頁需另外提供編輯器快照，不能把兩者混稱。最終 Docker 隔離中，只有 notes 服務掛載私人筆記來源；Agent／browser worker 不掛載來源，暫存產物按任務清理。
 
 - [ ] CU01 明確工具與執行契約：各工具可用範圍、授權、逾時、輸出上限、取消、來源標記和日誌；偵測模型不支援工具時明確回報，不能把未執行的動作說成已完成。
-- [ ] CU02 `clone_repo`：公開 HTTPS repository 可 checkout 到單次任務暫存目錄並回傳 commit、目錄摘要；保持既有唯讀 `inspect_repo`，不執行 repo 內的程式碼；拒絕本機／內網 URL、symlink 逃逸與超額資料，結束後清理。
-- [ ] CU03 `inspect_site`：瀏覽器在隔離工作階段開啟目前網站／指定允許網址，回傳最終 URL、標題、可讀結構與截圖供模型實際看見；限制導航、請求、時間、頁面數與圖片大小。瀏覽器是新工作階段，不聲稱取得使用者 iOS 分頁的即時畫面。
+- [x] CU02 `clone_repo` 第一階段：公開 HTTPS repository 可 checkout 到單次回答的暫存目錄並回傳 commit、目錄摘要；保持既有唯讀 `inspect_repo`，不執行 repo 內的程式碼；拒絕本機／內網 URL 與超額資料，結束後清理。檔案仍透過 Git 物件讀取並拒絕 symlink／submodule。後續 CU05 將暫存 checkout 移入未掛載筆記來源的 worker 容器。
+- [x] CU03 `inspect_site` 第一階段：Playwright 在新瀏覽器工作階段開啟本站 `/app` 或 `/preview`，回傳最終 URL、標題、可見文字與截圖供模型實際看見；限制同源請求、路徑、時間、寬度及截圖大小。這不是使用者 iOS 分頁的即時畫面；後續 CU05 將瀏覽器移入 worker 容器。
 - [ ] CU04 目前編輯頁快照與 API 寫入：編輯器提供草稿版本、選取錨點及必要脈絡；Agent 只以 API 提交插入／替換提案，由編輯器核對未存狀態並沿用可靠儲存。閉合頁面可按 revision 直接經 API 寫入；衝突保留提案、版本紀錄與復原。
 - [ ] CU05 Docker 正式執行：Node 24 建置／執行映像，公開 Blog、私人 notes 和 Agent／browser worker 分開；只有 notes 掛載筆記資料，worker 只有任務暫存目錄與限權 API，Playwright 使用支援的瀏覽器映像。設定持久資料、備份、金鑰與內部網路，不以現有 Node 22 dev compose 當正式部署。
 - [ ] CU06 端到端驗收：假模型要求 clone → 看網站／截圖 → 插入目前文章 → API 儲存／復原；測試修改競態、離線、逾時、取消、被拒網址、Docker 掛載邊界及私人內容不進公開產物。實體 iOS 仍獨立驗收。
 
 Tag 評估：本段是實作規劃，不發版；各可見能力完成時各自評估 patch／minor 並記入 Unreleased。無 tag、push 或部署。
+
+CU02／CU03 第一階段實作：`chat-agent` 加入兩個工具與實際截圖的模型圖片訊息；模型不支援工具時，明確拒絕 clone／瀏覽器動作，不以筆記搜尋冒稱已執行。Playwright 轉為 runtime dependency。測試：相關 4 files／54 tests、腳本型別檢查 119 modules、真實 Chromium 390px 開啟 `/app` 並取得畫面文字與 JPEG 截圖通過。尚未完成網站 API 寫入邊界、使用者目前分頁快照、任意網址瀏覽、repo 程式執行與 Docker worker 隔離；CU01／CU04–CU06 保持待辦。Tag 決策：新增可見能力，建議 minor；先累積於 Unreleased，不建立 tag、推送或部署。
 
 ## IOS-APP01 — 修正手機工作區空白畫面（2026-11-21）
 

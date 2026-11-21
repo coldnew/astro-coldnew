@@ -93,6 +93,95 @@ test('the agent searches and reads notes, then answers with sources', async () =
   expect(calls[0].tools).toHaveLength(5);
 });
 
+test('site inspection passes screenshot pixels and page text to the model', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'chat-agent-browser-'));
+  roots.push(root);
+  const chats = createChatStore(root);
+  const calls: unknown[] = [];
+  const agent = createChatAgent({
+    complete: async (request: unknown) => {
+      calls.push(request);
+      return calls.length === 1
+        ? {
+            content: '',
+            tool_calls: [toolCall('site-1', 'inspect_site', { path: '/app' })],
+          }
+        : { content: '我看到了筆記首頁。' };
+    },
+    notes: { list: async () => pages },
+    chats,
+    browserTools: {
+      run: async () => ({
+        title: '筆記工作區',
+        url: 'http://127.0.0.1:4321/app',
+        visibleText: '個人筆記',
+        images: [
+          {
+            path: 'site-screenshot.jpg',
+            alt: '筆記工作區',
+            bytes: 3,
+            dataUrl: 'data:image/jpeg;base64,AAEC',
+          },
+        ],
+      }),
+    },
+  });
+  const chat = await chats.create();
+  const result = await agent.send(chat.id, '看看網站畫面');
+  expect(result.messages.at(-1)?.content).toBe('我看到了筆記首頁。');
+  const second = calls[1] as {
+    messages: {
+      role: string;
+      content: string | { type: string; image_url?: { url: string } }[];
+    }[];
+  };
+  expect(
+    second.messages.some(
+      (message) =>
+        message.role === 'tool' && String(message.content).includes('個人筆記')
+    )
+  ).toBe(true);
+  expect(second.messages.at(-1)?.content).toEqual([
+    expect.objectContaining({ type: 'text' }),
+    { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAEC' } },
+  ]);
+});
+
+test('temporary repo checkout is cleaned after the answer', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'chat-agent-checkout-'));
+  roots.push(root);
+  const chats = createChatStore(root);
+  const cleaned: string[] = [];
+  let count = 0;
+  const agent = createChatAgent({
+    complete: async () =>
+      ++count === 1
+        ? {
+            content: '',
+            tool_calls: [
+              toolCall('repo-1', 'clone_repo', {
+                repo: 'https://example.com/repo.git',
+              }),
+            ],
+          }
+        : { content: '已檢查 repository。' },
+    notes: { list: async () => pages },
+    chats,
+    repoTools: {
+      run: async () => ({
+        repo: 'https://example.com/repo.git',
+        checkout: 'temporary',
+      }),
+      cleanup: async (context: { turnId: string }) => {
+        cleaned.push(context.turnId);
+      },
+    },
+  });
+  const chat = await chats.create();
+  await agent.send(chat.id, 'clone repo');
+  expect(cleaned).toHaveLength(1);
+});
+
 test('scope limits the notes the agent can see', async () => {
   const { agent, calls, chat } = await setup([
     () => ({
@@ -176,6 +265,28 @@ test('models without tool support get matching notes in the prompt', async () =>
     content: '阿村牛肉湯。',
     sources: ['p1'],
   });
+});
+
+test('a model without tools cannot claim it inspected the site', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'chat-agent-no-browser-'));
+  roots.push(root);
+  const chats = createChatStore(root);
+  let calls = 0;
+  const agent = createChatAgent({
+    complete: async () => {
+      calls++;
+      throw Object.assign(new Error('tools unsupported'), {
+        code: 'request_rejected',
+      });
+    },
+    notes: { list: async () => pages },
+    chats,
+    browserTools: { run: async () => ({}) },
+  });
+  const chat = await chats.create();
+  const result = await agent.send(chat.id, '用瀏覽器看網站畫面');
+  expect(calls).toBe(1);
+  expect(result.messages.at(-1)?.error).toContain('不支援工具');
 });
 
 test('failures are saved with the question and can be retried', async () => {

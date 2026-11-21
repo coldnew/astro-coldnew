@@ -56,6 +56,7 @@ export const COVERED = [
   'scripts/attachment-write.mjs',
   'scripts/blog-deploy.mjs',
   'scripts/bookmark-service.mjs',
+  'scripts/browser-observation.mjs',
   'scripts/card-cache.mjs',
   'scripts/chat-agent.mjs',
   'scripts/chat-note-tools.mjs',

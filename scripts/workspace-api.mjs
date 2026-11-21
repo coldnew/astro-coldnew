@@ -45,6 +45,7 @@ import { ATTACHMENT_EXTENSIONS, attachmentKind } from './attachment-types.mjs';
 import { writeAttachment } from './attachment-write.mjs';
 import { createBlogDeployer } from './blog-deploy.mjs';
 import { createBookmarkService } from './bookmark-service.mjs';
+import { createBrowserTools } from './browser-observation.mjs';
 import { createCardCache } from './card-cache.mjs';
 import { createChatAgent } from './chat-agent.mjs';
 import { createNoteTools, resolveInside } from './chat-note-tools.mjs';
@@ -91,7 +92,7 @@ import { createWorkspaceWatcher } from './workspace-watcher.mjs';
 /** @import { StoredPage } from './note-types' */
 
 /**
- * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean }} options
+ * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean, browserOrigin?: string }} options
  */
 export function createWorkspaceApi({
   root = pagesDir(),
@@ -99,6 +100,7 @@ export function createWorkspaceApi({
   htmlProvider,
   serveRoot = false,
   renderPreview,
+  browserOrigin,
   // Servers pass true so publishing deploys the site; tests never deploy.
   deploy = false,
   // Commit each publish to the workspace repository. Defaults to on only for
@@ -508,6 +510,9 @@ export function createWorkspaceApi({
   }
   const agent = createChatAgent({
     repoTools,
+    browserTools: browserOrigin
+      ? createBrowserTools({ origin: browserOrigin })
+      : undefined,
     diagramTools,
     complete: ai.complete,
     completeStream: ai.completeStream,
