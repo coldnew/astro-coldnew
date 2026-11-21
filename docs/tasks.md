@@ -15,6 +15,8 @@ Tag 評估：本段是實作規劃，不發版；各可見能力完成時各自�
 
 CU02／CU03 第一階段實作：`chat-agent` 加入兩個工具與實際截圖的模型圖片訊息；模型不支援工具時，明確拒絕 clone／瀏覽器動作，不以筆記搜尋冒稱已執行。Playwright 轉為 runtime dependency。測試：相關 4 files／54 tests、腳本型別檢查 119 modules、真實 Chromium 390px 開啟 `/app` 並取得畫面文字與 JPEG 截圖通過。尚未完成網站 API 寫入邊界、使用者目前分頁快照、任意網址瀏覽、repo 程式執行與 Docker worker 隔離；CU01／CU04–CU06 保持待辦。Tag 決策：新增可見能力，建議 minor；先累積於 Unreleased，不建立 tag、推送或部署。
 
+交接：Node 24 重建後只停止經確認的舊 4321 notes-server 程序，保留預設 workspace、HTTP transport 與 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22`；替代程序以 `--host 0.0.0.0 --port 4321` 持續執行。loopback 與 ZeroTier `10.147.20.143` 的 `/app`、`/api/workspace/pages` 均回 200。
+
 ## IOS-APP01 — 修正手機工作區空白畫面（2026-11-21）
 
 - [x] 啟動樣式 `cms-boot` 在 React 掛載後留在 `#cms-root`，WebKit 手機寬度下使 `.cms-shell` 縮為 0px。草稿 session 初始化完成後移除該樣式；啟動錯誤訊息僅在啟動期間覆蓋畫面。撤除暫時停用及取消註冊 service worker 的除錯碼，恢復原有 PWA 行為。
