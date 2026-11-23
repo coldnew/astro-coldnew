@@ -2747,3 +2747,9 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 完成：分欄圖片改用可控制的 knowledge-image 元件，支援放大檢視（lightbox）、靠左／置中／靠右對齊、寬度 %、caption 編輯、src/alt/title 設定與刪除；每欄新增文字對齊控制（left/center/right）；Column 元件支援 align 屬性並套用 text-align。MDX 讀寫支援 `<Column align="...">` 與 NoteImage 圖片，保留 round-trip。私人草稿兩欄圖片改為 NoteImage 以便在編輯器中控制。
 - 驗證：mdx-adapter 68 tests 通過，含圖片雙欄的逐字 round-trip；修改檔案的 Biome 與 Astro check 0 errors，Node 24 notes build 通過。Playwright 實際開啟該私人草稿的 Yoopta 編輯器，兩張圖片均成功載入；桌面並排、390px 單欄且無水平溢出。以 `--host 0.0.0.0 --port 4321`、原 HTTP／工作區及 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22` 重啟；loopback／ZeroTier 的 `/app` 和 `/api/workspace/pages` 均回 200。
 - tag 決策：patch — 使用者可見的編輯器功能強化，併入下一次正式版本；已記入 CHANGELOG Unreleased › 新增。
+
+## BLOG-RCM02 — RCM 三圖改為單欄（2026-11-23）
+
+- 完成：nxnative 私人文章的 RCM 段落移除兩欄容器，讓短接接點示意圖與兩張 jig 圖依原有說明順序垂直排列，統一置中寬度 75%；保留原圖、替代文字、圖說、來源與私人狀態。
+- 驗證：Playwright 檢查私人文章預覽三張圖均載入，手機 390px 畫面寬度一致且無水平溢出；Yoopta 編輯器亦顯示三張圖。notes 沿用既有 bundle、預設工作區及 HTTP，以 Node 24、`--host 0.0.0.0 --port 4321` 和原有 ZeroTier／用戶端 allowlist 啟動；loopback 與 ZeroTier 的 `/app`、`/api/workspace/pages` 均回 200。
+- tag 決策：不發版。僅修改受 ignore 的私人文章內容，無應用程式行為變更；不更新 CHANGELOG，不建立 tag、push 或部署。
