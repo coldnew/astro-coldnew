@@ -258,7 +258,7 @@ test('columns of paragraphs become one editable block; edits print canonically',
 
 test('column images preview in Yoopta without changing their MDX on save', () => {
   const source =
-    '<Columns>\n<Column align="center">\n\n**Jig**\n\n<NoteImage src="article/jig.jpg" alt="RCM jig" caption="圖片來源：原作者" width="80" />\n\n</Column>\n<Column>\n\nSecond column\n\n</Column>\n</Columns>\n';
+    '<Columns>\n<Column align="center">\n\n**Jig**\n\n<NoteImage src="article/jig.jpg" alt="RCM jig" caption="藍色外殼。" credit="原作者" creditUrl="https://example.com/jig" width="80" />\n\n</Column>\n<Column>\n\nSecond column\n\n</Column>\n</Columns>\n';
   const { value, session } = loadMdx(source);
   const block = Object.values(value)[0] as any;
   expect(block.type).toBe('KnowledgeColumns');
@@ -267,7 +267,16 @@ test('column images preview in Yoopta without changing their MDX on save', () =>
   expect(block.value[0].children[0].children[1].props.src).toBe(
     'article/jig.jpg'
   );
+  expect(block.value[0].children[0].children[1].props.credit).toBe('原作者');
+  expect(block.value[0].children[0].children[1].props.creditUrl).toBe(
+    'https://example.com/jig'
+  );
   expect(saveMdx(value, session)).toBe(source);
+  block.value[0].children[0].children[1].props.caption = '修改後的說明。';
+  expect(saveMdx(value, session)).toContain('credit="原作者"');
+  expect(saveMdx(value, session)).toContain(
+    'creditUrl="https://example.com/jig"'
+  );
 });
 
 test('columns with other content, attributes or counts stay as MDX source', () => {

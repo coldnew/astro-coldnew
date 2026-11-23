@@ -4,6 +4,8 @@ export function NoteImage({
   alt = '',
   title,
   caption,
+  credit,
+  creditUrl,
   width,
   align = 'center',
 }: {
@@ -11,6 +13,8 @@ export function NoteImage({
   alt?: string;
   title?: string;
   caption?: string;
+  credit?: string;
+  creditUrl?: string;
   width?: string;
   align?: string;
 }) {
@@ -44,7 +48,7 @@ export function NoteImage({
           height: 'auto',
         }}
       />
-      {caption && (
+      {(caption || credit) && (
         <figcaption
           style={{
             marginTop: 8,
@@ -56,6 +60,18 @@ export function NoteImage({
           }}
         >
           {caption}
+          {credit ? (
+            <>
+              圖片來源：
+              {creditUrl && /^https?:\/\//i.test(creditUrl) ? (
+                <a href={creditUrl} target="_blank" rel="noopener noreferrer">
+                  {credit}
+                </a>
+              ) : (
+                credit
+              )}
+            </>
+          ) : null}
         </figcaption>
       )}
     </figure>

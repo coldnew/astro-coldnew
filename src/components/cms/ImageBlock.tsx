@@ -57,7 +57,13 @@ export function ImageBlock({
   const [sizeInput, setSizeInput] = useState('');
   const [draftWidth, setDraftWidth] = useState<number | null>(null);
   const [measuredWidth, setMeasuredWidth] = useState(100);
-  const [fields, setFields] = useState({ src: '', alt: '', title: '' });
+  const [fields, setFields] = useState({
+    src: '',
+    alt: '',
+    title: '',
+    credit: '',
+    creditUrl: '',
+  });
   const drag = useRef<{
     x: number;
     pixels: number;
@@ -126,6 +132,8 @@ export function ImageBlock({
       src: props.src || '',
       alt: props.alt || '',
       title: props.title || '',
+      credit: props.credit || '',
+      creditUrl: props.creditUrl || '',
     });
     const rect = button.getBoundingClientRect();
     if (options.current) {
@@ -345,7 +353,7 @@ export function ImageBlock({
               </div>
             )}
           </div>
-          {(showCaption || props.caption) && (
+          {(showCaption || props.caption || props.credit) && (
             <figcaption>
               <input
                 ref={captionInput}
@@ -357,6 +365,23 @@ export function ImageBlock({
                   if (!props.caption) setShowCaption(false);
                 }}
               />
+              {props.credit ? (
+                <span>
+                  圖片來源：
+                  {props.creditUrl &&
+                  /^https?:\/\//i.test(String(props.creditUrl)) ? (
+                    <a
+                      href={String(props.creditUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {props.credit}
+                    </a>
+                  ) : (
+                    props.credit
+                  )}
+                </span>
+              ) : null}
             </figcaption>
           )}
           <input
@@ -513,6 +538,8 @@ export function ImageBlock({
                   src: fields.src.trim(),
                   alt: fields.alt,
                   title: fields.title,
+                  credit: fields.credit.trim(),
+                  creditUrl: fields.creditUrl.trim(),
                 });
                 options.current?.hidePopover();
               }}
@@ -544,6 +571,27 @@ export function ImageBlock({
                   value={fields.title}
                   onChange={(event) =>
                     setFields({ ...fields, title: event.target.value })
+                  }
+                />
+              </label>
+              <label>
+                圖片來源名稱
+                <input
+                  aria-label="圖片來源名稱"
+                  value={fields.credit}
+                  onChange={(event) =>
+                    setFields({ ...fields, credit: event.target.value })
+                  }
+                />
+              </label>
+              <label>
+                圖片來源網址
+                <input
+                  type="url"
+                  aria-label="圖片來源網址"
+                  value={fields.creditUrl}
+                  onChange={(event) =>
+                    setFields({ ...fields, creditUrl: event.target.value })
                   }
                 />
               </label>

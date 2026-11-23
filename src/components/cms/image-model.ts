@@ -38,17 +38,30 @@ export function readImage(node: any, allowJsx: boolean) {
   for (const attribute of node.attributes) {
     if (
       attribute.type !== 'mdxJsxAttribute' ||
-      !['src', 'alt', 'title', 'caption', 'width', 'align'].includes(
-        attribute.name
+      ![
+        'src',
+        'alt',
+        'title',
+        'caption',
+        'credit',
+        'creditUrl',
+        'width',
+        'align',
+      ].includes(attribute.name)
+    )
+      return null;
+    const expression = attribute.value?.value;
+    if (
+      typeof attribute.value !== 'string' &&
+      !(
+        typeof expression === 'string' &&
+        (/^(['"])[^\\]*\1$/.test(expression) ||
+          (attribute.name === 'width' && /^\d+(?:\.\d+)?$/.test(expression)))
       )
     )
       return null;
     const raw =
-      typeof attribute.value === 'string'
-        ? attribute.value
-        : typeof attribute.value?.value === 'string'
-          ? attribute.value.value
-          : null;
+      typeof attribute.value === 'string' ? attribute.value : expression;
     if (raw === null) return null;
     values[attribute.name] = String(raw)
       .trim()
@@ -68,6 +81,8 @@ export function readImage(node: any, allowJsx: boolean) {
   return {
     ...imageProps(values.src, values.alt, values.title),
     ...(values.caption ? { caption: values.caption } : {}),
+    ...(values.credit ? { credit: values.credit } : {}),
+    ...(values.creditUrl ? { creditUrl: values.creditUrl } : {}),
     ...(width === undefined ? {} : { width }),
     ...(values.align ? { align: values.align } : {}),
   };
@@ -79,11 +94,13 @@ export function writeImage(props: Record<string, any>, format: 'md' | 'mdx') {
     alt = '',
     title = '',
     caption = '',
+    credit = '',
+    creditUrl = '',
     width,
     align = 'center',
   } = props;
   const advanced = Boolean(
-    caption || width !== undefined || align !== 'center'
+    caption || credit || creditUrl || width !== undefined || align !== 'center'
   );
   if (!advanced)
     return printKnowledge([
@@ -112,6 +129,8 @@ export function writeImage(props: Record<string, any>, format: 'md' | 'mdx') {
     alt,
     ...(title ? { title } : {}),
     ...(caption ? { caption } : {}),
+    ...(credit ? { credit } : {}),
+    ...(creditUrl ? { creditUrl } : {}),
     ...(width === undefined ? {} : { width }),
     ...(align === 'center' ? {} : { align }),
   });
@@ -232,9 +251,16 @@ export function writeImageGallery(root: any, format: 'md' | 'mdx') {
   if (!images.length) return '';
   const semantic = (props: Record<string, any>) =>
     JSON.stringify(
-      ['src', 'alt', 'title', 'caption', 'width', 'align'].map(
-        (field) => props[field] ?? ''
-      )
+      [
+        'src',
+        'alt',
+        'title',
+        'caption',
+        'credit',
+        'creditUrl',
+        'width',
+        'align',
+      ].map((field) => props[field] ?? '')
     );
   const remaining = new Set(indexes);
   const patches: { start: number; end: number; text: string }[] = [];

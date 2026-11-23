@@ -427,6 +427,8 @@ function ColumnImageEditor({
     alt: String(props.alt || ''),
     title: String(props.title || ''),
     caption: String(props.caption || ''),
+    credit: String(props.credit || ''),
+    creditUrl: String(props.creditUrl || ''),
     width: props.width === undefined ? '' : String(props.width),
     align: String(props.align || 'center'),
   });
@@ -468,6 +470,8 @@ function ColumnImageEditor({
       alt: fields.alt,
       title: fields.title,
       caption: fields.caption,
+      credit: fields.credit.trim(),
+      creditUrl: fields.creditUrl.trim(),
       width: nextWidth,
       align: fields.align,
     });
@@ -519,9 +523,26 @@ function ColumnImageEditor({
       ) : (
         <div className="cms-column-image-placeholder">圖片</div>
       )}
-      {props.caption ? (
+      {props.caption || props.credit ? (
         <figcaption style={{ marginTop: 8, fontSize: 13, lineHeight: 1.6 }}>
           {props.caption}
+          {props.credit ? (
+            <>
+              圖片來源：
+              {props.creditUrl &&
+              /^https?:\/\//i.test(String(props.creditUrl)) ? (
+                <a
+                  href={String(props.creditUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {props.credit}
+                </a>
+              ) : (
+                props.credit
+              )}
+            </>
+          ) : null}
         </figcaption>
       ) : null}
       <div
@@ -630,6 +651,27 @@ function ColumnImageEditor({
                 value={fields.caption}
                 onChange={(e) =>
                   setFields((f) => ({ ...f, caption: e.target.value }))
+                }
+              />
+            </label>
+            <label>
+              圖片來源{' '}
+              <input
+                aria-label="圖片來源名稱"
+                value={fields.credit}
+                onChange={(e) =>
+                  setFields((f) => ({ ...f, credit: e.target.value }))
+                }
+              />
+            </label>
+            <label>
+              來源網址{' '}
+              <input
+                type="url"
+                aria-label="圖片來源網址"
+                value={fields.creditUrl}
+                onChange={(e) =>
+                  setFields((f) => ({ ...f, creditUrl: e.target.value }))
                 }
               />
             </label>
@@ -785,6 +827,8 @@ export const KnowledgeColumns = new YooptaPlugin<{
         alt: '',
         title: '',
         caption: '',
+        credit: '',
+        creditUrl: '',
         width: undefined,
         height: undefined,
         source: '',
