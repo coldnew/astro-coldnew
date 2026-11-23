@@ -2753,3 +2753,9 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 完成：nxnative 私人文章的 RCM 段落移除兩欄容器，讓短接接點示意圖與兩張 jig 圖依原有說明順序垂直排列，統一置中寬度 75%；保留原圖、替代文字、圖說、來源與私人狀態。
 - 驗證：Playwright 檢查私人文章預覽三張圖均載入，手機 390px 畫面寬度一致且無水平溢出；Yoopta 編輯器亦顯示三張圖。notes 沿用既有 bundle、預設工作區及 HTTP，以 Node 24、`--host 0.0.0.0 --port 4321` 和原有 ZeroTier／用戶端 allowlist 啟動；loopback 與 ZeroTier 的 `/app`、`/api/workspace/pages` 均回 200。
 - tag 決策：不發版。僅修改受 ignore 的私人文章內容，無應用程式行為變更；不更新 CHANGELOG，不建立 tag、push 或部署。
+
+## BLOG-RCM03 — RCM 三圖同排三欄（2026-11-23）
+
+- 依使用者更正，將 BLOG-RCM02 的單欄排列改為三張圖各佔一欄、桌面同一排；先說明 jig，再以短接接點、3D 列印 jig、滑軌示意的順序呈現。各圖在欄內寬度 100%，短圖說留在欄內，完整來源改為下方可點擊的連結。
+- Playwright 驗證 Yoopta 三欄同一 y 座標且三圖載入，私人文章預覽亦同排；390px 手機畫面依既有響應式規則直排，無水平溢出。筆記維持私人，來源圖片與文章其他內容未改。
+- tag 決策：不發版，僅更正受 ignore 的私人文章版面；不更新 CHANGELOG，不建立 tag、push 或部署。
