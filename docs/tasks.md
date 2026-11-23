@@ -2765,3 +2765,9 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 將合併在三欄下方的圖片來源拆回各欄，緊接在對應圖片與短圖說後方，以可點擊的 Markdown 連結呈現；保留全部三個原始來源網址。
 - Playwright 驗證 Yoopta 三欄各有一張圖片和一個對應來源連結，私人文章預覽三欄同排、圖片均載入，欄外沒有重複來源段落。
 - tag 決策：不發版，僅調整受 ignore 的私人文章內容；不更新 CHANGELOG，不建立 tag、push 或部署。
+
+## BLOG-RCM05 — 圖說內顯示可點擊來源（2026-11-23）
+
+- 將三張 RCM 圖的說明與各自的「圖片來源」合併到同一個 figcaption，來源名稱維持可點擊；移除欄內獨立來源段落。`NoteImage` 增加可選的 `credit`／`creditUrl` 屬性，MDX 讀寫、Yoopta 欄位圖片及一般圖片編輯器保留來源資料；動態 JSX 屬性繼續留在原始碼區塊，避免錯誤投影。
+- 驗證：77 個相關 MDX／圖片測試通過、修改檔案 Biome 通過、Astro check 0 errors、Node 24 notes build 成功。Playwright 確認私人文章三欄同排、Yoopta 與私人預覽的三個 figcaption 均顯示「說明。圖片來源：名稱」與原始網址連結，三張圖載入成功。
+- tag 決策：minor（圖片圖說新增可編輯來源連結能力）；首個 `v0.1.0` 仍待 release prerequisites，先記入 CHANGELOG Unreleased，不建立 tag、push 或部署。
