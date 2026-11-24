@@ -240,6 +240,36 @@ try {
       await page.locator('.cms-code-filename').textContent(),
       'keep.js'
     );
+    if (name === 'chromium') {
+      const beforeIme = await input.inputValue();
+      await input.focus();
+      await input.evaluate((element) =>
+        element.setSelectionRange(element.value.length, element.value.length)
+      );
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Input.imeSetComposition', {
+        text: '中',
+        selectionStart: 1,
+        selectionEnd: 1,
+      });
+      assert.equal(await input.inputValue(), `${beforeIme}中`);
+      await cdp.send('Input.imeSetComposition', {
+        text: '中文',
+        selectionStart: 2,
+        selectionEnd: 2,
+      });
+      assert.equal(await input.inputValue(), `${beforeIme}中文`);
+      await cdp.send('Input.insertText', { text: '中文' });
+      assert.equal(await input.inputValue(), `${beforeIme}中文`);
+      await delay(1300);
+      await page.reload();
+      await input.waitFor();
+      assert.equal(
+        await input.inputValue(),
+        `${beforeIme}中文`,
+        'Chinese IME commit survives the code block save and reload'
+      );
+    }
     assert.deepEqual(errors, []);
     // A code block at the end of a scrolled page: editing must not scroll
     // the page (resizing the textarea briefly shortened the document).

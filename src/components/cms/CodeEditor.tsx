@@ -70,6 +70,7 @@ export function CodeEditor({
     direction?: HTMLTextAreaElement['selectionDirection'];
   } | null>(null);
   const [wrap, setWrap] = useState(false);
+  const [draft, setDraft] = useState(value);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const [highlight, setHighlight] = useState<{
@@ -79,11 +80,15 @@ export function CodeEditor({
   } | null>(null);
   const title = /title=(?:"([^"]+)"|'([^']+)'|([^\s]+))/.exec(meta || '');
   useEffect(() => {
+    if (!composing.current) setDraft(value);
+  }, [value]);
+  useEffect(() => {
     let current = true;
     const timer = setTimeout(() => {
-      highlightCode(value, language, meta ?? '')
+      highlightCode(draft, language, meta ?? '')
         .then((tokens) => {
-          if (current && tokens) setHighlight({ value, language, tokens });
+          if (current && tokens)
+            setHighlight({ value: draft, language, tokens });
         })
         .catch(() => {
           /* Keep the exact plain text if a grammar cannot load. */
@@ -93,7 +98,7 @@ export function CodeEditor({
       current = false;
       clearTimeout(timer);
     };
-  }, [value, language, meta]);
+  }, [draft, language, meta]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Content and wrapping change the rendered textarea scrollHeight.
   useLayoutEffect(() => {
     const resize = () => {
@@ -129,10 +134,10 @@ export function CodeEditor({
     if (input.current?.parentElement)
       observer.observe(input.current.parentElement);
     return () => observer.disconnect();
-  }, [value, wrap]);
+  }, [draft, wrap]);
   useLayoutEffect(() => {
     const pending = pendingSelection.current;
-    if (!composing.current && pending?.value === value) {
+    if (!composing.current && pending?.value === draft) {
       input.current?.setSelectionRange(
         pending.start,
         pending.end,
@@ -140,7 +145,7 @@ export function CodeEditor({
       );
       pendingSelection.current = null;
     }
-  }, [value]);
+  }, [draft]);
   useEffect(() => {
     if (!copied && !copyFailed) return;
     const timer = setTimeout(() => {
@@ -150,7 +155,7 @@ export function CodeEditor({
     return () => clearTimeout(timer);
   }, [copied, copyFailed]);
   const tokens =
-    highlight?.value === value && highlight.language === language
+    highlight?.value === draft && highlight.language === language
       ? highlight.tokens
       : null;
   let lineOffset = 0;
@@ -213,7 +218,7 @@ export function CodeEditor({
             title={copied ? '已複製' : copyFailed ? '複製失敗' : '複製程式碼'}
             onClick={async () => {
               try {
-                await copyText(value);
+                await copyText(draft);
                 setCopied(true);
               } catch {
                 setCopyFailed(true);
@@ -256,14 +261,14 @@ export function CodeEditor({
                     {index < lines.length - 1 ? '\n' : ''}
                   </span>
                 ))
-              : value}
+              : draft}
             {'\n'}
           </code>
         </pre>
         <textarea
           ref={input}
           aria-label="程式碼內容"
-          value={value}
+          value={draft}
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
@@ -277,8 +282,18 @@ export function CodeEditor({
           onCompositionStart={() => {
             composing.current = true;
           }}
-          onCompositionEnd={() => {
+          onCompositionEnd={(event) => {
             composing.current = false;
+            const element = event.currentTarget;
+            setDraft(element.value);
+            pendingSelection.current = {
+              value: element.value,
+              start: element.selectionStart,
+              end: element.selectionEnd,
+              direction: element.selectionDirection,
+            };
+            if (element.value !== value)
+              onChange(replaceCodeBody(source, element.value));
           }}
           onSelect={(event) => {
             const element = event.currentTarget;
@@ -291,6 +306,7 @@ export function CodeEditor({
           }}
           onChange={(event) => {
             const element = event.currentTarget;
+            setDraft(element.value);
             pendingSelection.current = composing.current
               ? null
               : {
@@ -299,7 +315,8 @@ export function CodeEditor({
                   end: element.selectionEnd,
                   direction: element.selectionDirection,
                 };
-            onChange(replaceCodeBody(source, element.value));
+            if (!composing.current)
+              onChange(replaceCodeBody(source, element.value));
           }}
           onKeyDown={(event) => {
             if (
@@ -312,9 +329,10 @@ export function CodeEditor({
             event.stopPropagation();
             const { selectionStart: start, selectionEnd: end } =
               event.currentTarget;
-            const next = indentCode(value, start, end, event.shiftKey);
-            if (next.value !== value) {
+            const next = indentCode(draft, start, end, event.shiftKey);
+            if (next.value !== draft) {
               pendingSelection.current = next;
+              setDraft(next.value);
               onChange(replaceCodeBody(source, next.value));
             } else input.current?.setSelectionRange(next.start, next.end);
           }}
