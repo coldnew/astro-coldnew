@@ -1146,6 +1146,7 @@ export function createWorkspaceApi({
   const pageReadRoutes = createPageReadRoutes({
     workspaces,
     store,
+    BLOG_DIR,
     walkPosts,
     readPost,
     sendJson,

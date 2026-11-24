@@ -185,6 +185,7 @@
     "codemirror": "^6.0.2",
     "emojibase-data": "^18.0.0",
     "es-module-lexer": "^2.0.0",
+    "fflate": "^0.8.3",
     "github-slugger": "^2.0.0",
     "gray-matter": "^4.0.3",
     "hast-util-from-html": "^2.0.3",

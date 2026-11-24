@@ -2,13 +2,14 @@
 /** @import { RouteServices } from './route-services' */
 import { ContentError } from '../content-store.mjs';
 import { noteTimingHeader, timeNoteSave } from '../lib/note-timing.mjs';
+import { exportNotes } from '../note-export.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /**
  * Page reads: the page list (with publication state) and one page by id or
  * path. Dispatched ahead of the Git routes, where their `if` blocks stood.
  *
- * @param {Pick<RouteServices, 'workspaces' | 'store' | 'walkPosts' | 'readPost' | 'sendJson'>} services
+ * @param {Pick<RouteServices, 'workspaces' | 'store' | 'walkPosts' | 'readPost' | 'sendJson' | 'BLOG_DIR'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createPageReadRoutes({
@@ -17,8 +18,43 @@ export function createPageReadRoutes({
   walkPosts,
   readPost,
   sendJson,
+  BLOG_DIR,
 }) {
   return [
+    {
+      method: 'GET',
+      path: '/api/cms/export',
+      handler: async ({ res, url }) => {
+        const workspaceId = url.searchParams.get('workspace') || '';
+        await workspaces.require(workspaceId);
+        const result = await exportNotes({
+          store,
+          root: BLOG_DIR,
+          workspaceId,
+          pageId: url.searchParams.get('page') || undefined,
+          format: url.searchParams.get('format') || 'zip',
+          stream: true,
+        });
+        res.statusCode = 200;
+        res.setHeader('Content-Type', result.contentType);
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="${result.name.replace(/[^a-zA-Z0-9._-]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(result.name)}`
+        );
+        res.setHeader('Cache-Control', 'no-store');
+        if (typeof result.stream === 'function') {
+          try {
+            await result.stream(res);
+          } catch (error) {
+            if (res.headersSent) {
+              res.destroy();
+              return;
+            }
+            throw error;
+          }
+        } else res.end(result.bytes);
+      },
+    },
     {
       method: 'GET',
       path: '/api/cms/posts',

@@ -2771,3 +2771,9 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 將三張 RCM 圖的說明與各自的「圖片來源」合併到同一個 figcaption，來源名稱維持可點擊；移除欄內獨立來源段落。`NoteImage` 增加可選的 `credit`／`creditUrl` 屬性，MDX 讀寫、Yoopta 欄位圖片及一般圖片編輯器保留來源資料；動態 JSX 屬性繼續留在原始碼區塊，避免錯誤投影。
 - 驗證：77 個相關 MDX／圖片測試通過、修改檔案 Biome 通過、Astro check 0 errors、Node 24 notes build 成功。Playwright 確認私人文章三欄同排、Yoopta 與私人預覽的三個 figcaption 均顯示「說明。圖片來源：名稱」與原始網址連結，三張圖載入成功。
 - tag 決策：minor（圖片圖說新增可編輯來源連結能力）；首個 `v0.1.0` 仍待 release prerequisites，先記入 CHANGELOG Unreleased，不建立 tag、push 或部署。
+
+## NOTES-EXPORT-20261124 — 筆記內容匯出
+
+- [x] 目前頁面可下載原始 MDX／Markdown 或含附件 ZIP；工作區選單可下載目前工作區的非垃圾桶筆記與本機附件 ZIP。頁面可開啟預覽以列印或儲存 PDF。匯出不修改筆記、可見性或發布狀態，未儲存編輯須先儲存。ZIP 在伺服器串流並由瀏覽器直接下載，總來源大小限 2 GB；不納入隱藏檔或 symlink。
+- 驗證：匯出與頁面路由測試共 7 項通過；ZIP 保留中文檔名、未知 frontmatter／MDX 及附件，排除其他工作區、隱藏檔與 symlink。腳本型別 121 modules、Astro check 0 errors、修改檔 Biome 與 Node 24 notes build 通過。重啟 notes server 後，loopback／ZeroTier `10.147.20.143` 的 `/app`、`/api/workspace/pages` 均回 200；實際單頁 MDX 與 ZIP 下載回 200，ZIP 有有效 PK 檔頭。
+- tag 決策：minor（新增使用者可見的筆記匯出能力）；首個 `v0.1.0` 仍待 release prerequisites，先記入 CHANGELOG Unreleased，不建立 tag、push 或部署。

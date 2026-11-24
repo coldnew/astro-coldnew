@@ -106,6 +106,7 @@ export const COVERED = [
   'scripts/link-rename-operations.mjs',
   'scripts/link-titles.mjs',
   'scripts/note-deltas.mjs',
+  'scripts/note-export.mjs',
   'scripts/note-history.mjs',
   'scripts/note-paths.mjs',
   'scripts/note-references.mjs',

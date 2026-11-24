@@ -6088,6 +6088,23 @@ export function CmsApp() {
   };
   const pageByPath = (path: string) =>
     allPosts.find((post) => post.path === path);
+  const downloadNotesExport = (
+    pageId?: string,
+    format: 'zip' | 'mdx' = 'zip'
+  ) => {
+    if (dirty || saving || conflict) {
+      setError('請先儲存目前編輯的內容，再匯出筆記。');
+      return;
+    }
+    const query = new URLSearchParams({ workspace: workspaceId, format });
+    if (pageId) query.set('page', pageId);
+    const link = document.createElement('a');
+    link.href = `/api/workspace/export?${query}`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setStatus('已開始下載筆記匯出檔');
+  };
   const pageActions = {
     onNewChild: (path: string) => {
       const parent = pageByPath(path);
@@ -7603,6 +7620,11 @@ export function CmsApp() {
                     FileArchive,
                     '匯入 Notion 匯出 Zip…',
                     () => setNotionImportOpen(true),
+                  ],
+                  [
+                    Download,
+                    '匯出工作區內容 Zip',
+                    () => void downloadNotesExport(),
                   ],
                   [
                     Upload,
@@ -9813,6 +9835,39 @@ export function CmsApp() {
             </details>
             <div className="cms-settings-actions">
               {' '}
+              {selectedPost && !selectedPost.deletedAt && (
+                <>
+                  <button
+                    type="button"
+                    disabled={dirty || saving || conflict}
+                    onClick={() =>
+                      void downloadNotesExport(selectedPost.id, 'mdx')
+                    }
+                  >
+                    匯出 MDX
+                  </button>
+                  <button
+                    type="button"
+                    disabled={dirty || saving || conflict}
+                    onClick={() => void downloadNotesExport(selectedPost.id)}
+                  >
+                    匯出頁面與附件 Zip
+                  </button>
+                  <button
+                    type="button"
+                    disabled={dirty || saving || conflict}
+                    onClick={() =>
+                      window.open(
+                        `/preview?page=${encodeURIComponent(selectedPost.id)}`,
+                        '_blank',
+                        'noopener'
+                      )
+                    }
+                  >
+                    列印／儲存 PDF
+                  </button>
+                </>
+              )}
               {selectedPath && (
                 <button
                   type="button"
