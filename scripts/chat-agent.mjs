@@ -6,6 +6,7 @@
  * @import { Chat } from './chat-store.mjs'
  */
 import { randomUUID } from 'node:crypto';
+import { readImage } from '../src/components/cms/image-model.ts';
 import { searchPages } from '../src/components/cms/quick-search.ts';
 import { parseKnowledge } from '../src/lib/knowledge-syntax.ts';
 import { BROWSER_TOOLS } from './browser-observation.mjs';
@@ -268,6 +269,68 @@ export function safeMdx(markdown) {
   } catch {
     // Markdown that MDX reads differently (e.g. indented code): escape everywhere.
     return text.replace(/[{}<]/g, (char) => `\\${char}`);
+  }
+}
+
+/** Inline AI may propose a literal image block; all other MDX stays escaped. */
+/** @param {unknown} markdown */
+export function safeInlineMdx(markdown) {
+  const text = String(markdown ?? '')
+    .replace(/\r\n?/g, '\n')
+    .trim();
+  /** @type {[number, number][]} */
+  const code = [];
+  try {
+    visit(parseKnowledge(text, 'md'), (node) => {
+      if ((node.type === 'code' || node.type === 'inlineCode') && node.position)
+        code.push([node.position.start.offset, node.position.end.offset]);
+    });
+  } catch {
+    return safeMdx(text);
+  }
+  /** @type {{ start: number, end: number, source: string }[]} */
+  const images = [];
+  for (const match of text.matchAll(/^<NoteImage\b[\s\S]{0,4000}?\/>/gm)) {
+    const start = match.index;
+    const end = start + match[0].length;
+    if (code.some(([from, to]) => start >= from && start < to)) continue;
+    let node;
+    try {
+      const children = parseKnowledge(match[0], 'mdx').children;
+      if (children.length !== 1) continue;
+      node = children[0];
+    } catch {
+      continue;
+    }
+    if (node.type !== 'mdxJsxFlowElement' || node.name !== 'NoteImage')
+      continue;
+    const props = readImage(node, true);
+    if (!props) continue;
+    const src = String(props.src);
+    if (
+      !/^https:\/\//i.test(src) &&
+      (/^(?:[a-z]+:|\/|#)/i.test(src) ||
+        src.includes('\\') ||
+        src.split('/').includes('..'))
+    )
+      continue;
+    const creditUrl = /** @type {{ creditUrl?: unknown }} */ (props).creditUrl;
+    if (creditUrl && !/^https?:\/\//i.test(String(creditUrl))) continue;
+    images.push({ start, end, source: match[0] });
+  }
+  if (!images.length) return safeMdx(text);
+  let result = '';
+  let cursor = 0;
+  for (const image of images) {
+    result += `${safeMdx(text.slice(cursor, image.start))}\n\n${image.source}\n\n`;
+    cursor = image.end;
+  }
+  result += safeMdx(text.slice(cursor));
+  try {
+    parseKnowledge(result, 'mdx');
+    return result.trim();
+  } catch {
+    return safeMdx(text);
   }
 }
 
@@ -740,7 +803,8 @@ export function createChatAgent({
   /**
    * Inline AI: one read-only answer about the text being edited. The model
    * may read this note (with images) and other notes, never write; the
-   * result is text the editor previews until the user inserts it.
+   * result is previewed until the user inserts it. Literal NoteImage blocks
+   * may pass through validation; all other MDX is escaped.
    *
    * @param {Record<string, any>} payload the parsed request body; fields are checked here
    * @param {AbortSignal} [signal]
@@ -832,7 +896,7 @@ export function createChatAgent({
         diagram: context.diagram,
       };
     if (!text) throw new ContentError('AI 沒有產生內容，請換個說法再試', 502);
-    return { text, mdx: safeMdx(text), sources: [...context.sources] };
+    return { text, mdx: safeInlineMdx(text), sources: [...context.sources] };
   }
 
   /**

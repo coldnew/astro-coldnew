@@ -49,6 +49,33 @@ body {
 .cms-inline-ai-preview > :last-child {
   margin-bottom: 0;
 }
+.cms-chat-note-image {
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px solid var(--cms-ai-line);
+  border-radius: 8px;
+  background: var(--cms-ai-tint);
+}
+.cms-chat-note-image > strong {
+  display: block;
+  color: var(--cms-ai-strong);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.cms-chat-note-image > img {
+  display: block;
+  max-height: 320px;
+  object-fit: contain;
+  margin: 0 auto;
+}
+.cms-chat-note-image figcaption {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.cms-chat-note-image button,
+.cms-chat-note-image a {
+  color: var(--cms-ai-strong);
+}
 .cms-inline-ai-status {
   margin: 0;
   color: var(--cms-ai);

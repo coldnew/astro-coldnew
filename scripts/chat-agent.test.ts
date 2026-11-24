@@ -2,7 +2,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { createChatAgent, safeMdx, unwrapFence } from './chat-agent.mjs';
+import { loadMdx } from '../src/components/cms/mdx-adapter';
+import {
+  createChatAgent,
+  safeInlineMdx,
+  safeMdx,
+  unwrapFence,
+} from './chat-agent.mjs';
 import { createChatStore } from './chat-store.mjs';
 
 const roots: string[] = [];
@@ -320,6 +326,26 @@ test('safeMdx escapes MDX syntax outside code and keeps Markdown', () => {
     '用 `{x}`：\n\n```js\nif (a < b) {}\n```'
   );
   expect(safeMdx('已跳脫 \\{x}')).toBe('已跳脫 \\{x\\}');
+});
+
+test('inline AI permits only a literal image block that Yoopta can project', () => {
+  const source =
+    '前言。\n\n<NoteImage src="photo.jpg" alt="照片" caption="說明" credit="來源" creditUrl="https://example.com/photo.jpg" width="100" />\n\n參考連結：<https://example.com/photo.jpg>';
+  const output = safeInlineMdx(source);
+  expect(output).toContain('<NoteImage src="photo.jpg"');
+  expect(
+    Object.values(loadMdx(output).value).map((block) => block.type)
+  ).toContain('Image');
+  expect(safeInlineMdx('<Danger />')).toBe('\\<Danger />');
+  expect(safeInlineMdx('<NoteImage src={danger()} />')).toContain(
+    '\\<NoteImage'
+  );
+  expect(
+    safeInlineMdx('<NoteImage src="photo.jpg" onLoad="danger" />')
+  ).toContain('\\<NoteImage');
+  expect(safeInlineMdx('```mdx\n<NoteImage src="photo.jpg" />\n```')).toBe(
+    '```mdx\n<NoteImage src="photo.jpg" />\n```'
+  );
 });
 
 test('inline AI reads notes but can only answer with text', async () => {

@@ -591,7 +591,11 @@ export function InlineAi({
         {diagram ? (
           <DiagramPreview diagram={diagram} height={narrow ? 320 : 420} />
         ) : preview ? (
-          <ChatMarkdown text={preview} onOpenPage={onOpenPage} />
+          <ChatMarkdown
+            text={preview}
+            onOpenPage={onOpenPage}
+            pagePath={pagePath}
+          />
         ) : null}
         {status && <p className="cms-inline-ai-status">{status}</p>}
       </div>

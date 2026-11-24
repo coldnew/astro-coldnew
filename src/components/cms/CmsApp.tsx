@@ -7406,6 +7406,8 @@ export function CmsApp() {
         : null;
     if (place === 'replace') {
       if (target.kind === 'selection') {
+        if (blocks.some((candidate) => candidate.type === 'Image'))
+          return '圖片區塊請選擇「插入下方」';
         const range = target.range;
         if (!range || !AI_EDITABLE_TYPES.has(block.type))
           return '這段選取無法直接取代，請改用插入下方';
@@ -8696,7 +8698,12 @@ export function CmsApp() {
               allPosts.some(
                 (post) => post.id === aiReturn.id && !post.deletedAt
               )
-                ? { id: aiReturn.id, title: aiReturn.title }
+                ? {
+                    id: aiReturn.id,
+                    title: aiReturn.title,
+                    path: allPosts.find((post) => post.id === aiReturn.id)
+                      ?.path,
+                  }
                 : null
             }
             onNewChat={() => void newChat()}
@@ -8998,6 +9005,7 @@ export function CmsApp() {
                   ? {
                       id: selectedPost.id,
                       title: form.title || selectedPost.title || '目前筆記',
+                      path: selectedPost.path,
                     }
                   : null
               }

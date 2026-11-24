@@ -167,7 +167,7 @@ export function ChatView({
   workspaceId: string;
   workspaceName: string;
   pages: Page[];
-  activePage?: { id: string; title: string } | null;
+  activePage?: { id: string; title: string; path?: string } | null;
   /** The open editor has changes that its saved revision does not include. */
   activePageUnsaved?: boolean;
   selection?: string;
@@ -617,7 +617,11 @@ export function ChatView({
                   {message.error}
                 </p>
               ) : (
-                <ChatMarkdown text={message.content} onOpenPage={onOpenPage} />
+                <ChatMarkdown
+                  text={message.content}
+                  onOpenPage={onOpenPage}
+                  pagePath={activePage?.path}
+                />
               )}
               {message.sources?.length ? (
                 <div
@@ -749,6 +753,7 @@ export function ChatView({
                     <ChatMarkdown
                       text={proposal.markdown ?? ''}
                       onOpenPage={onOpenPage}
+                      pagePath={proposal.path ?? activePage?.path}
                     />
                   )}
                   {proposal.status === 'pending' ? (
@@ -826,7 +831,11 @@ export function ChatView({
             )}
             <article className="cms-chat-message assistant" aria-busy="true">
               {streamText ? (
-                <ChatMarkdown text={streamText} onOpenPage={onOpenPage} />
+                <ChatMarkdown
+                  text={streamText}
+                  onOpenPage={onOpenPage}
+                  pagePath={activePage?.path}
+                />
               ) : null}
               {streamStatus && (
                 <p className="cms-chat-thinking">{streamStatus}</p>

@@ -2777,3 +2777,10 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - [x] 目前頁面可下載原始 MDX／Markdown 或含附件 ZIP；工作區選單可下載目前工作區的非垃圾桶筆記與本機附件 ZIP。頁面可開啟預覽以列印或儲存 PDF。匯出不修改筆記、可見性或發布狀態，未儲存編輯須先儲存。ZIP 在伺服器串流並由瀏覽器直接下載，總來源大小限 2 GB；不納入隱藏檔或 symlink。
 - 驗證：匯出與頁面路由測試共 7 項通過；ZIP 保留中文檔名、未知 frontmatter／MDX 及附件，排除其他工作區、隱藏檔與 symlink。腳本型別 121 modules、Astro check 0 errors、修改檔 Biome 與 Node 24 notes build 通過。重啟 notes server 後，loopback／ZeroTier `10.147.20.143` 的 `/app`、`/api/workspace/pages` 均回 200；實際單頁 MDX 與 ZIP 下載回 200，ZIP 有有效 PK 檔頭。
 - tag 決策：minor（新增使用者可見的筆記匯出能力）；首個 `v0.1.0` 仍待 release prerequisites，先記入 CHANGELOG Unreleased，不建立 tag、push 或部署。
+
+## NOTES-AI-IMAGE-20261124 — AI 圖片區塊預覽
+
+- [x] AI 對話與行內 AI 將靜態 `<NoteImage />` 建議顯示為紫色標示的唯讀圖片卡，保留 alt、圖說、credit 與來源連結；本機附件不存在時可手動點擊預覽 HTTPS 來源圖片，AI 不自動載入遠端圖片。一般 HTML、動態 JSX 和未知屬性維持純文字。行內 AI 的合法圖片建議可在使用者明確「插入下方」後轉成 Yoopta Image 區塊；選取文字取代不會誤插為原始 JSX。
+- 驗證：ChatMarkdown、chat-agent 與 mdx-adapter 相關測試 85 項通過；腳本型別 121 modules、Astro check 0 errors、修改檔 Biome 與 Node 24 notes build 通過。服務重啟與 ZeroTier 端點另於交接核對。
+- 範例限制：使用者提供的相對路徑 `將-nintendo-switch-遊戲變成原生-ios-app/hwfly.jpg` 目前沒有對應本機附件；來源 `https://wejn.org/assets/2022-switch/hwfly.jpg` 回傳 200 JPEG。來源圖片可點擊預覽，正式插入前仍應上傳附件或改用有效的 `src`。
+- tag 決策：minor（新增 AI 建議圖片預覽與選擇性插入）；首個 `v0.1.0` 仍待 release prerequisites，記入 CHANGELOG Unreleased，不建立 tag、push 或部署。
