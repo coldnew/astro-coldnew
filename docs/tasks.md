@@ -2784,3 +2784,9 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 驗證：ChatMarkdown、chat-agent 與 mdx-adapter 相關測試 85 項通過；腳本型別 121 modules、Astro check 0 errors、修改檔 Biome 與 Node 24 notes build 通過。服務重啟與 ZeroTier 端點另於交接核對。
 - 範例限制：使用者提供的相對路徑 `將-nintendo-switch-遊戲變成原生-ios-app/hwfly.jpg` 目前沒有對應本機附件；來源 `https://wejn.org/assets/2022-switch/hwfly.jpg` 回傳 200 JPEG。來源圖片可點擊預覽，正式插入前仍應上傳附件或改用有效的 `src`。
 - tag 決策：minor（新增 AI 建議圖片預覽與選擇性插入）；首個 `v0.1.0` 仍待 release prerequisites，記入 CHANGELOG Unreleased，不建立 tag、push 或部署。
+
+## NOTES-HWFLY-PREVIEW-20261124 — 修復私人筆記 HWFLY 圖片預覽
+
+- 私人 `personal/將-nintendo-switch-遊戲變成原生-ios-app.mdx` 原將 `<NoteImage>` 與參考 URL 放在 `md` 程式碼區塊，Yoopta 因此只顯示原始碼；目標 `hwfly.jpg` 也不存在。從使用者提供的來源取得 JPEG，透過筆記附件 API 存入同頁附件夾；以 revision 比對的可靠儲存移除程式碼圍欄，將尖括號 URL 改為合法 MDX 的 Markdown 連結，保留原本其餘文章內容與 frontmatter。
+- 驗證：Yoopta MDX 投影產生單一 `Image` 區塊；loopback 與 ZeroTier 附件 API 均回 200 JPEG（53,276 bytes）；Playwright Chromium 於目標 `/app` 頁面觀察到 HWFLY 圖片載入成功（naturalWidth 545）及可點擊圖片來源。沿用既有 notes bundle；loopback／ZeroTier 的 `/app`、`/api/workspace/pages` 另於交接核對。
+- tag 決策：不發版。僅修正私人筆記內容與附件，無產品程式碼變更；不更新 CHANGELOG，不建立 tag、push 或部署。
