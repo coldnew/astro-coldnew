@@ -18,6 +18,47 @@ import {
 const mixed =
   'import X from "./x";\r\n\r\n## Heading\r\nText with **bold** and [page](page:abc).\r\n\r\n<X data={items.map(x => x)} />\r\n\r\n{/* keep comment */}\r\n\r\n```cpp title="main.cpp"\r\nint main() { return 0; }\r\n```\r\n';
 
+test('GFM tables render as editable Yoopta tables and save cell edits', () => {
+  const source =
+    '| 函式 | 用途 |\n| --- | --- |\n| ns::fs::OpenFile | 打開檔案 |\n| ns::hid::GetNpadState | 獲取手把狀態 |\n| ns::os::CreateTHread | 建立 Thread |\n';
+  const { value, session } = loadMdx(source);
+  const block = Object.values(value)[0];
+  const table = block.value[0] as any;
+  expect(block.type).toBe('Table');
+  expect(table.type).toBe('table');
+  expect(
+    table.children.map((row: any) =>
+      row.children.map((cell: any) => cell.children[0].text)
+    )
+  ).toEqual([
+    ['函式', '用途'],
+    ['ns::fs::OpenFile', '打開檔案'],
+    ['ns::hid::GetNpadState', '獲取手把狀態'],
+    ['ns::os::CreateTHread', '建立 Thread'],
+  ]);
+  expect(saveMdx(value, session)).toBe(source);
+  table.children[3].children[0].children[0].text = 'ns::os::CreateThread';
+  const saved = saveMdx(value, session);
+  expect(saved).toMatch(/\| ns::os::CreateThread\s+\| 建立 Thread \|/);
+  expect(Object.values(loadMdx(saved).value)[0].type).toBe('Table');
+});
+
+test('edited tables retain alignment and inline formatting', () => {
+  const source = '| Name | Value |\n| :--- | ---: |\n| **a** | `b` |\n';
+  const { value, session } = loadMdx(source);
+  const table = Object.values(value)[0].value[0] as any;
+  expect(table.children[1].children[0].children[0]).toMatchObject({
+    text: 'a',
+    bold: true,
+  });
+  table.children[1].children[1].children[0].text = 'c';
+  const saved = saveMdx(value, session);
+  expect(saved).toContain('| :');
+  expect(saved).toContain('---: |');
+  expect(saved).toContain('**a**');
+  expect(saved).toContain('`c`');
+});
+
 test('excerpt boundary is compact metadata and survives unrelated paragraph editing exactly', () => {
   const source =
     'Intro\r\n\r\n{/*more*/}\r\n\r\nBody\r\n\r\n{/* unrelated comment */}\r\n';

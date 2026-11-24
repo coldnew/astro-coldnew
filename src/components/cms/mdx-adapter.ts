@@ -3,7 +3,7 @@ import type {
   YooptaBlockData,
   YooptaContentValue,
 } from '@yoopta/editor';
-import type { PhrasingContent, RootContent } from 'mdast';
+import type { PhrasingContent, RootContent, Table } from 'mdast';
 import { cleanUrl, cleanUrlsInText } from '../../lib/clean-url';
 import { isValidDay } from '../../lib/date-mention';
 import { isExcerptBoundary } from '../../lib/excerpt-boundary';
@@ -528,6 +528,33 @@ function project(
         }
       ),
     };
+  if (node.type === 'table') {
+    const table = node as Table;
+    return {
+      type: 'Table',
+      root: element(
+        'table',
+        table.children.map((row, rowIndex) =>
+          element(
+            'table-row',
+            row.children.map((cell, columnIndex) =>
+              element(
+                'table-data-cell',
+                inline(cell.children, {}, definitions),
+                {
+                  ...(rowIndex === 0 ? { asHeader: true } : {}),
+                  ...(table.align?.[columnIndex]
+                    ? { align: table.align[columnIndex] }
+                    : {}),
+                }
+              )
+            )
+          )
+        ),
+        { headerRow: true }
+      ),
+    };
+  }
   // A line holding only a date is parsed as a flow element; it is still text.
   const lone =
     node.type === 'mdxJsxFlowElement'
@@ -999,6 +1026,19 @@ function printBlock(
     );
   }
   if (block.type === 'KnowledgeSource') return String(root.props?.source ?? '');
+  if (block.type === 'Table') {
+    const rows = (root.children as any[]).map((row) => ({
+      type: 'tableRow' as const,
+      children: (row.children as any[]).map((cell) => ({
+        type: 'tableCell' as const,
+        children: phrasing(cell.children),
+      })),
+    }));
+    const align = (root.children[0] as any)?.children?.map(
+      (cell: any) => cell.props?.align ?? null
+    );
+    return printKnowledge([{ type: 'table', align, children: rows }]).trimEnd();
+  }
   if (block.type === 'Code' && typeof root.props?.source === 'string')
     return root.props.source;
   if (block.type === 'KnowledgeColumns') {
