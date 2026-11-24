@@ -467,6 +467,18 @@ export function ChatView({
     <section
       className={`cms-chat${drawer ? ' is-drawer' : ' is-expanded'}`}
       aria-label="AI 對話"
+      onKeyDown={(event) => {
+        if (
+          event.key !== 'Escape' ||
+          !onClose ||
+          event.nativeEvent.isComposing ||
+          event.keyCode === 229
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
     >
       <header className="cms-chat-header">
         <Sparkles
@@ -483,6 +495,7 @@ export function ChatView({
           onKeyDown={(event) => {
             if (event.key === 'Enter') event.currentTarget.blur();
             if (event.key === 'Escape') {
+              event.stopPropagation();
               setTitle(chat?.title ?? '');
               event.currentTarget.blur();
             }

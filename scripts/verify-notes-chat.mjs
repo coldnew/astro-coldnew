@@ -245,6 +245,10 @@ try {
     await page.getByRole('button', { name: '✦ AI' }).click();
     const drawer = page.getByRole('complementary', { name: 'AI Agent 側欄' });
     const drawerComposer = drawer.getByRole('textbox', { name: '詢問 AI' });
+    await drawerComposer.press('Escape');
+    await drawer.waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: '✦ AI' }).click();
+    await drawerComposer.waitFor();
     const streamRequests = [];
     page.on('request', (request) => {
       if (new URL(request.url()).pathname === '/api/workspace/chat/stream')
