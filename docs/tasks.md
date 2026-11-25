@@ -2856,3 +2856,9 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 將私人 Nintendo Switch 文章的圖片重製 TODO 換成可在 Yoopta 預覽的 `<Diagram>`：同一個 `nn::fs::OpenFile` 呼叫分別展示 Switch／Horizon 的 IPC 路徑與 nxnative／iOS 的替代實作路徑。提供互動 HTML 與明／暗色靜態預覽，原圖附件保留。AI 說明放在黃色 `<Callout type="warn">`，標示待作者核對、改寫。
 - 驗證：Archify workflow 的 validate、deliver、check、browser-check 均通過；Playwright 於目標 `/app` 確認 Callout、Diagram 區塊與圖片預覽，亮色圖載入尺寸為 2340×1586，無 console error；互動 HTML 附件回 200。重啟 Node 24 notes server 後，loopback 與 ZeroTier `10.147.20.143` 的 `/app`、`/api/workspace/pages` 均回 200。
 - tag 決策：不發版。僅更新私人筆記及其附件，無產品程式碼變更；不更新 CHANGELOG，不建立 tag、push 或部署。
+
+## BLOG-OPENFILE-DIAGRAM-REVISION-20261125 — 保留原圖的比較方式
+
+- 依作者回饋撤回 Archify workflow 版與 AI 說明框，筆記內改以原始 `圖片-2.png` 作為 `<Diagram>` 預覽，保持左右對照、僅 Switch 側的使用者／核心界線與 nxnative 藍色替代函式。互動頁改為依原圖座標重製的自包含 SVG HTML，文字可選取，並附 SVG 標題與完整流程描述。移除先前生成的亮／暗色預覽 PNG。
+- 驗證：Playwright 檢查互動 HTML 視覺與筆記中的原圖預覽；Yoopta 圖片載入尺寸為 1380×578，連結指向新的 HTML；loopback 與 ZeroTier 端點於服務重啟後核對。
+- tag 決策：不發版。僅修改私人筆記與附件，無產品程式碼變更；不更新 CHANGELOG，不建立 tag、push 或部署。
