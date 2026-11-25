@@ -78,6 +78,9 @@ export function AnnotationPanel(props: Props) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [expanded, setExpanded] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const [linkUrl, setLinkUrl] = useState('');
+  const [linkError, setLinkError] = useState('');
   const [deleted, setDeleted] = useState<{
     raw: unknown;
     index: number;
@@ -105,6 +108,13 @@ export function AnnotationPanel(props: Props) {
   const latest = useRef({ draft, ready });
   latest.current = { draft, ready };
   const input = useRef<HTMLTextAreaElement>(null);
+  const linkInput = useRef<HTMLInputElement>(null);
+  const linkRange = useRef<{ start: number; end: number } | undefined>(
+    undefined
+  );
+  const linkApplyRange = useRef<{ start: number; end: number } | undefined>(
+    undefined
+  );
   const panel = useRef<HTMLElement>(null);
   const seen = useRef<number | undefined>(undefined);
   const savedValues = useRef(props.savedValues);
@@ -119,6 +129,102 @@ export function AnnotationPanel(props: Props) {
     [setDraft]
   );
   const composingId = draft && !draft.submitted ? draft.id : undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A different draft must discard the previous text selection and link dialog.
+  useEffect(() => {
+    setLinking(false);
+    setLinkError('');
+    linkRange.current = undefined;
+    linkApplyRange.current = undefined;
+  }, [composingId]);
+  useEffect(() => {
+    if (!composingId) return;
+    const rememberSelection = () => {
+      const area = input.current;
+      if (
+        area &&
+        document.activeElement === area &&
+        area.selectionStart !== area.selectionEnd
+      )
+        linkRange.current = {
+          start: area.selectionStart,
+          end: area.selectionEnd,
+        };
+    };
+    document.addEventListener('selectionchange', rememberSelection);
+    return () =>
+      document.removeEventListener('selectionchange', rememberSelection);
+  }, [composingId]);
+  const captureLinkSelection = () => {
+    const area = input.current;
+    if (area && area.selectionStart !== area.selectionEnd)
+      linkApplyRange.current = {
+        start: area.selectionStart,
+        end: area.selectionEnd,
+      };
+  };
+  const openLinkEditor = () => {
+    const area = input.current;
+    if (!area || !draft) return;
+    const direct = {
+      start: area.selectionStart,
+      end: area.selectionEnd,
+    };
+    const range =
+      linkApplyRange.current ??
+      (direct.start !== direct.end ? direct : (linkRange.current ?? direct));
+    if (range.start === range.end) {
+      setLinkError('先選取要加入連結的文字。');
+      area.focus();
+      return;
+    }
+    const selected = draft.text.slice(range.start, range.end);
+    if (
+      !selected ||
+      selected.includes('[') ||
+      selected.includes(']') ||
+      selected.includes('\n')
+    ) {
+      setLinkError('請選取不含換行或中括號的文字。');
+      area.focus();
+      return;
+    }
+    linkRange.current = range;
+    linkApplyRange.current = range;
+    setLinkError('');
+    setLinking(true);
+    requestAnimationFrame(() => linkInput.current?.focus());
+  };
+  const applyLink = () => {
+    if (!draft || !linkApplyRange.current) return;
+    let href: string;
+    try {
+      const url = new URL(linkUrl.trim());
+      if (!['http:', 'https:'].includes(url.protocol) || !url.hostname)
+        throw new Error('網址必須以 http:// 或 https:// 開頭。');
+      href = url.href.replaceAll(')', '%29');
+    } catch {
+      setLinkError('請輸入有效的 http:// 或 https:// 網址。');
+      return;
+    }
+    const { start, end } = linkApplyRange.current;
+    const linked = `[${draft.text.slice(start, end)}](${href})`;
+    setDraft({
+      ...draft,
+      text: draft.text.slice(0, start) + linked + draft.text.slice(end),
+    });
+    setLinking(false);
+    setLinkUrl('');
+    setLinkError('');
+    linkRange.current = undefined;
+    linkApplyRange.current = undefined;
+    requestAnimationFrame(() => {
+      input.current?.focus();
+      input.current?.setSelectionRange(
+        start + linked.length,
+        start + linked.length
+      );
+    });
+  };
   useEffect(() => {
     if (!props.open || !composingId) return;
     const frame = requestAnimationFrame(() => input.current?.focus());
@@ -466,9 +572,27 @@ export function AnnotationPanel(props: Props) {
                 aria-label="批注想法"
                 value={draft.text}
                 disabled={props.disabled}
-                onChange={(event) =>
-                  setDraft({ ...draft, text: event.target.value })
-                }
+                onChange={(event) => {
+                  linkRange.current = undefined;
+                  linkApplyRange.current = undefined;
+                  setDraft({ ...draft, text: event.target.value });
+                }}
+                onSelect={(event) => {
+                  const { selectionStart: start, selectionEnd: end } =
+                    event.currentTarget;
+                  if (start !== end) linkRange.current = { start, end };
+                }}
+                onKeyDown={(event) => {
+                  if (
+                    event.key.toLowerCase() === 'k' &&
+                    (event.metaKey || event.ctrlKey) &&
+                    !event.nativeEvent.isComposing
+                  ) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    openLinkEditor();
+                  }
+                }}
                 onPaste={(event) => {
                   const linked = annotationPasteWithLinks(
                     event.clipboardData.getData('text/plain'),
@@ -500,6 +624,48 @@ export function AnnotationPanel(props: Props) {
                 <InlineLinks text={draft.text} />
               </section>
             )}
+            <button
+              type="button"
+              disabled={props.disabled}
+              onPointerDownCapture={captureLinkSelection}
+              onTouchStartCapture={captureLinkSelection}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={openLinkEditor}
+            >
+              加入連結（⌘/Ctrl+K）
+            </button>
+            {linking && (
+              <form
+                className="cms-annotation-link-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  applyLink();
+                }}
+              >
+                <label>
+                  連結網址
+                  <input
+                    ref={linkInput}
+                    type="url"
+                    aria-label="批注連結網址"
+                    placeholder="https://example.com"
+                    value={linkUrl}
+                    onChange={(event) => setLinkUrl(event.target.value)}
+                  />
+                </label>
+                <button type="submit">套用連結</button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLinking(false);
+                    linkApplyRange.current = undefined;
+                  }}
+                >
+                  取消連結
+                </button>
+              </form>
+            )}
+            {linkError && <p role="alert">{linkError}</p>}
             {draft.target.type === 'text' &&
               resolveAnnotationTarget(projection, draft.target).state !==
                 'linked' && (

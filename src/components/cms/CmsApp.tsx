@@ -2108,6 +2108,12 @@ export function CmsApp() {
         return;
       const key = event.key.toLowerCase();
       if (key !== 'k' && key !== 'p') return;
+      if (
+        key === 'k' &&
+        event.target instanceof HTMLTextAreaElement &&
+        event.target.closest('.cms-annotation-composer')
+      )
+        return;
       if (document.querySelector('dialog[open]:not(.cms-quick-switcher)'))
         return;
       // With text selected in the editor, ⌘K keeps its link meaning.

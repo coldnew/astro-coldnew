@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { chromium, firefox } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
 
 const browserName = process.env.TEST_BROWSER || 'chromium';
 
@@ -93,7 +93,7 @@ try {
     },
     markdown: source,
   });
-  browser = await { chromium, firefox }[browserName].launch();
+  browser = await { chromium, firefox, webkit }[browserName].launch();
   // Playwright's Firefox driver loses frame tracking when the notes service
   // worker serves a later /app navigation (crash in frames.js or a page that
   // stops answering), so Firefox runs as a browser without that API. The
@@ -137,7 +137,46 @@ try {
   await page
     .getByRole('button', { name: '＋ 批注選取內容', exact: true })
     .click();
-  await page.getByLabel('批注想法', { exact: true }).fill('這裡需要補上來源。');
+  const thought = page.getByLabel('批注想法', { exact: true });
+  await thought.fill('這裡需要補上來源。');
+  const selectSource = async () => {
+    await thought.evaluate((element) => {
+      element.focus();
+      element.setSelectionRange(6, 8);
+      element.dispatchEvent(new Event('select', { bubbles: true }));
+    });
+    assert.deepEqual(
+      await thought.evaluate((element) => [
+        element.selectionStart,
+        element.selectionEnd,
+      ]),
+      [6, 8]
+    );
+  };
+  await selectSource();
+  await page.getByRole('button', { name: '加入連結（⌘/Ctrl+K）' }).click();
+  await page.getByLabel('批注連結網址').fill('https://wejn.org/reference');
+  await page.getByRole('button', { name: '套用連結' }).click();
+  assert.equal(
+    await thought.inputValue(),
+    '這裡需要補上[來源](https://wejn.org/reference)。'
+  );
+  assert.equal(
+    await page
+      .getByLabel('批注連結預覽')
+      .getByRole('link', { name: '來源' })
+      .getAttribute('href'),
+    'https://wejn.org/reference'
+  );
+  await thought.fill('這裡需要補上來源。');
+  await selectSource();
+  await thought.press('ControlOrMeta+K');
+  await page.getByLabel('批注連結網址').fill('https://example.com/source');
+  await page.getByRole('button', { name: '套用連結' }).click();
+  assert.equal(
+    await thought.inputValue(),
+    '這裡需要補上[來源](https://example.com/source)。'
+  );
   await page.getByRole('button', { name: '儲存批注', exact: true }).click();
   const until = async (predicate) => {
     for (let i = 0; i < 100; i++) {
@@ -148,6 +187,10 @@ try {
     throw Error('Save timed out');
   };
   const saved = await until((p) => p.frontmatter.annotations?.length === 1);
+  assert.equal(
+    saved.frontmatter.annotations[0].text,
+    '這裡需要補上[來源](https://example.com/source)。'
+  );
   assert.equal(saved.frontmatter.annotations[0].target.quote.exact, '中文重點');
   assert.equal(saved.frontmatter.annotations[0].export, false);
   assert.equal(saved.markdown, source);
@@ -214,7 +257,7 @@ try {
     await sending;
     assert.equal(
       (await api('page?path=context.mdx')).post.frontmatter.annotations[0].text,
-      '這裡需要補上來源。'
+      '這裡需要補上[來源](https://example.com/source)。'
     );
     await recoveryPage.reload();
     await recoveryPage
@@ -394,7 +437,7 @@ try {
     .click();
   assert.equal(
     await page.getByLabel('批注想法', { exact: true }).inputValue(),
-    '這裡需要補上來源。'
+    '這裡需要補上[來源](https://example.com/source)。'
   );
   await page.getByRole('button', { name: '儲存批注', exact: true }).click();
   await until(
