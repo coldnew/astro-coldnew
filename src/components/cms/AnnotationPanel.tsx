@@ -79,6 +79,7 @@ export function AnnotationPanel(props: Props) {
   const [notice, setNotice] = useState('');
   const [expanded, setExpanded] = useState(false);
   const [linking, setLinking] = useState(false);
+  const [selectionReady, setSelectionReady] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [linkError, setLinkError] = useState('');
   const [deleted, setDeleted] = useState<{
@@ -132,6 +133,7 @@ export function AnnotationPanel(props: Props) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: A different draft must discard the previous text selection and link dialog.
   useEffect(() => {
     setLinking(false);
+    setSelectionReady(false);
     setLinkError('');
     linkRange.current = undefined;
     linkApplyRange.current = undefined;
@@ -144,11 +146,13 @@ export function AnnotationPanel(props: Props) {
         area &&
         document.activeElement === area &&
         area.selectionStart !== area.selectionEnd
-      )
+      ) {
         linkRange.current = {
           start: area.selectionStart,
           end: area.selectionEnd,
         };
+        setSelectionReady(true);
+      }
     };
     document.addEventListener('selectionchange', rememberSelection);
     return () =>
@@ -213,6 +217,7 @@ export function AnnotationPanel(props: Props) {
       text: draft.text.slice(0, start) + linked + draft.text.slice(end),
     });
     setLinking(false);
+    setSelectionReady(false);
     setLinkUrl('');
     setLinkError('');
     linkRange.current = undefined;
@@ -575,12 +580,21 @@ export function AnnotationPanel(props: Props) {
                 onChange={(event) => {
                   linkRange.current = undefined;
                   linkApplyRange.current = undefined;
+                  setSelectionReady(false);
                   setDraft({ ...draft, text: event.target.value });
                 }}
                 onSelect={(event) => {
                   const { selectionStart: start, selectionEnd: end } =
                     event.currentTarget;
-                  if (start !== end) linkRange.current = { start, end };
+                  if (start !== end) {
+                    linkRange.current = { start, end };
+                    setSelectionReady(true);
+                  }
+                }}
+                onContextMenu={() => {
+                  captureLinkSelection();
+                  if (linkRange.current || linkApplyRange.current)
+                    setSelectionReady(true);
                 }}
                 onKeyDown={(event) => {
                   if (
@@ -616,6 +630,17 @@ export function AnnotationPanel(props: Props) {
                 }}
               />
             </label>
+            <button
+              type="button"
+              className={`cms-annotation-link-button${selectionReady ? ' selected' : ''}`}
+              disabled={props.disabled}
+              onPointerDownCapture={captureLinkSelection}
+              onTouchStartCapture={captureLinkSelection}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={openLinkEditor}
+            >
+              🔗 加入連結（⌘/Ctrl+K）
+            </button>
             {inlineLinkParts(draft.text).some((part) => part.href) && (
               <section
                 className="cms-annotation-link-preview"
@@ -624,16 +649,6 @@ export function AnnotationPanel(props: Props) {
                 <InlineLinks text={draft.text} />
               </section>
             )}
-            <button
-              type="button"
-              disabled={props.disabled}
-              onPointerDownCapture={captureLinkSelection}
-              onTouchStartCapture={captureLinkSelection}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={openLinkEditor}
-            >
-              加入連結（⌘/Ctrl+K）
-            </button>
             {linking && (
               <form
                 className="cms-annotation-link-form"

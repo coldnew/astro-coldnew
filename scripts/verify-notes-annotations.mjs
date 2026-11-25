@@ -154,7 +154,23 @@ try {
     );
   };
   await selectSource();
-  await page.getByRole('button', { name: '加入連結（⌘/Ctrl+K）' }).click();
+  const nativePasteMenu = await thought.evaluate((element) => {
+    const event = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      button: 2,
+    });
+    element.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  assert.equal(
+    nativePasteMenu,
+    false,
+    'Right click keeps the browser paste menu'
+  );
+  const linkAction = page.getByRole('button', { name: /加入連結/ });
+  assert.match(await linkAction.getAttribute('class'), /selected/);
+  await linkAction.click();
   await page.getByLabel('批注連結網址').fill('https://wejn.org/reference');
   await page.getByRole('button', { name: '套用連結' }).click();
   assert.equal(

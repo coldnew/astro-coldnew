@@ -167,18 +167,15 @@ try {
     .fill('https://wejn.org/assets/2022-switch/hwfly.jpg');
   await page.getByRole('button', { name: '套用圖片設定', exact: true }).click();
   await saved((markdown) => markdown.includes('credit="wejn.org"'));
-  const copiedText = await image
-    .locator('figcaption span')
-    .evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-      return selection?.toString();
-    });
+  await caption.fill('HWFLY 改機晶片組。圖片來源：wejn.org');
+  const copiedText = await caption.evaluate((element) => {
+    const start = element.value.indexOf('圖片來源：');
+    element.focus();
+    element.setSelectionRange(start, element.value.length);
+    return element.value.slice(element.selectionStart, element.selectionEnd);
+  });
   assert.equal(copiedText, '圖片來源：wejn.org');
-  await page.keyboard.press('ControlOrMeta+C');
+  await caption.press('ControlOrMeta+C');
   await page.getByRole('button', { name: '批注', exact: true }).click();
   await page.getByRole('button', { name: '＋ 新增整頁備忘' }).click();
   const thought = page.getByLabel('批注想法', { exact: true });

@@ -200,6 +200,29 @@ try {
   await page.keyboard.press('ControlOrMeta+z');
   await until((body) => body === source, 'undo again');
 
+  // A summary is native Yoopta list and link content before MDX is saved.
+  reply =
+    '重點摘要\n\n- [原始資料](https://example.com/source)：第一點\n- 第二點';
+  await openOnFirst();
+  await option('摘要').click();
+  await preview.getByText('重點摘要').waitFor();
+  await option('插入下方').click();
+  await page.locator('[data-element-type="bulleted-list"]').first().waitFor();
+  assert.equal(
+    await page
+      .locator('.cms-editor.visible')
+      .getByRole('link', { name: '原始資料' })
+      .getAttribute('href'),
+    'https://example.com/source'
+  );
+  await until(
+    (body) => body.includes('[原始資料](https://example.com/source)'),
+    'native summary saved as MDX'
+  );
+  await page.keyboard.press('ControlOrMeta+z');
+  await until((body) => body === source, 'summary undo restores note');
+  reply = 'AI 建議草稿\n\n<Component run={danger()} />';
+
   // 3. 停止 disconnects the provider and changes nothing.
   slow = true;
   canceled = false;

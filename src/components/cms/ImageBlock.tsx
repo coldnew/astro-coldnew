@@ -389,6 +389,42 @@ export function ImageBlock({
                 aria-label="圖片說明文字"
                 placeholder="新增圖片說明…"
                 value={captionDraft}
+                onCopyCapture={(event) => {
+                  const input = event.currentTarget;
+                  const selected = input.value.slice(
+                    input.selectionStart ?? 0,
+                    input.selectionEnd ?? 0
+                  );
+                  const credit = String(props.credit ?? '');
+                  const creditUrl = String(props.creditUrl ?? '');
+                  if (
+                    !selected ||
+                    !credit ||
+                    !selected.includes(credit) ||
+                    !/^https?:\/\//i.test(creditUrl)
+                  )
+                    return;
+                  const index = selected.lastIndexOf(credit);
+                  const wrapper = document.createElement('span');
+                  wrapper.append(
+                    document.createTextNode(selected.slice(0, index))
+                  );
+                  const link = document.createElement('a');
+                  link.href = creditUrl;
+                  link.textContent = credit;
+                  wrapper.append(link);
+                  wrapper.append(
+                    document.createTextNode(
+                      selected.slice(index + credit.length)
+                    )
+                  );
+                  const html = wrapper.innerHTML;
+                  rememberLinkedCopy(selected, html);
+                  event.clipboardData.setData('text/plain', selected);
+                  event.clipboardData.setData('text/html', html);
+                  event.preventDefault();
+                  event.stopPropagation();
+                }}
                 onChange={(event) => {
                   const value = event.target.value;
                   setCaptionDraft(value);
