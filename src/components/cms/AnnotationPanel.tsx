@@ -10,7 +10,7 @@ import {
   readAnnotations,
   reviseAnnotation,
 } from '../../lib/annotations.mjs';
-import { InlineLinks } from '../InlineLinks';
+import { InlineLinks, inlineLinkParts } from '../InlineLinks';
 import { annotationPasteWithLinks } from './annotation-clipboard';
 import {
   annotationDraftCanApply,
@@ -492,6 +492,14 @@ export function AnnotationPanel(props: Props) {
                 }}
               />
             </label>
+            {inlineLinkParts(draft.text).some((part) => part.href) && (
+              <section
+                className="cms-annotation-link-preview"
+                aria-label="批注連結預覽"
+              >
+                <InlineLinks text={draft.text} />
+              </section>
+            )}
             {draft.target.type === 'text' &&
               resolveAnnotationTarget(projection, draft.target).state !==
                 'linked' && (

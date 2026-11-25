@@ -2549,6 +2549,8 @@ body:has(.cms-cross-selection-colors) .cms-format-toolbar { display: none; }
 .cms-annotation-unanchored button { margin-top: 6px; }
 .cms-annotation-composer { padding: 12px; border: 1px solid var(--cms-accent); border-radius: 7px; margin-block: 10px; }
 .cms-annotation-composer textarea { display: block; width: 100%; min-height: 100px; border: 0; background: transparent; color: inherit; font: inherit; line-height: 1.7; padding: 10px 0; resize: vertical; }
+.cms-annotation-link-preview { margin: 4px 0 12px; color: var(--cms-text-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cms-annotation-link-preview a { color: var(--cms-accent); text-decoration: underline; }
 .cms-annotation-composer > div { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
 .cms-annotation-empty { padding: 18px 8px; color: var(--cms-text-soft); }
 .cms-annotation-rail footer { border-top: 1px solid var(--cms-border); padding: 12px; display: grid; gap: 6px; flex-shrink: 0; }

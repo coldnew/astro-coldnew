@@ -11,6 +11,7 @@ import {
 import { useContext, useEffect, useRef, useState } from 'react';
 import { IMAGE_PICKER_ACCEPT } from '../../lib/image-files';
 import { InlineLinks, inlineLinkParts } from '../InlineLinks';
+import { rememberLinkedCopy } from './annotation-clipboard';
 import { deleteEditorImage } from './editor-deletion';
 import {
   ImageBlockFilesContext,
@@ -239,6 +240,7 @@ export function ImageBlock({
           if (!text.trim()) return;
           const wrapper = document.createElement('div');
           wrapper.append(range.cloneContents());
+          rememberLinkedCopy(text, wrapper.innerHTML);
           event.clipboardData.setData('text/plain', text);
           event.clipboardData.setData('text/html', wrapper.innerHTML);
           event.preventDefault();

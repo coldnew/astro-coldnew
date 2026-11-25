@@ -1,7 +1,22 @@
+type LinkedCopy = { plain: string; html: string; copiedAt: number };
+let recentLinkedCopy: LinkedCopy | undefined;
+
+/** Browsers may keep plain text but drop HTML when copying from the editor. */
+export function rememberLinkedCopy(plain: string, html: string) {
+  recentLinkedCopy = { plain, html, copiedAt: Date.now() };
+}
+
 /** Preserve web links when rich text is pasted into the plain annotation draft. */
 export function annotationPasteWithLinks(plain: string, html: string) {
-  if (!plain || !html.includes('<a')) return null;
-  const document = new DOMParser().parseFromString(html, 'text/html');
+  if (!plain) return null;
+  const source = html.includes('<a')
+    ? html
+    : recentLinkedCopy?.plain === plain &&
+        Date.now() - recentLinkedCopy.copiedAt < 60_000
+      ? recentLinkedCopy.html
+      : '';
+  if (!source) return null;
+  const document = new DOMParser().parseFromString(source, 'text/html');
   let cursor = 0;
   let result = '';
   let linked = false;

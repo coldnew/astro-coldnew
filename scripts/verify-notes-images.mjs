@@ -187,6 +187,35 @@ try {
     await thought.inputValue(),
     '圖片來源：[wejn.org](https://wejn.org/assets/2022-switch/hwfly.jpg)'
   );
+  await thought.fill('');
+  await thought.evaluate((element) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '圖片來源：wejn.org');
+    element.dispatchEvent(
+      new ClipboardEvent('paste', {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: data,
+      })
+    );
+  });
+  assert.equal(
+    await thought.inputValue(),
+    '圖片來源：[wejn.org](https://wejn.org/assets/2022-switch/hwfly.jpg)'
+  );
+  await page
+    .context()
+    .route('https://wejn.org/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: 'ok' })
+    );
+  const popupPromise = page.waitForEvent('popup');
+  await page
+    .getByLabel('批注連結預覽')
+    .getByRole('link', { name: 'wejn.org' })
+    .click();
+  const popup = await popupPromise;
+  await popup.waitForURL('https://wejn.org/**');
+  await popup.close();
   await page.getByRole('button', { name: '儲存批注', exact: true }).click();
   for (let attempt = 0; attempt < 100; attempt++) {
     if (
