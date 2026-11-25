@@ -2868,3 +2868,9 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 私人文章的 `<Diagram>` 以相同版面的新淺色 PNG 作為 `image`，原始 `圖片-2.png` 作為 `darkImage`；HTML SVG 以系統深淺色為預設，並提供手動切換。共用 frame viewer 將目前筆記／文章的深淺色以 `viewerTheme` 傳給同源圖表頁，使手動選擇的外觀也能延續到開啟的圖表。
 - 驗證：Yoopta 在 `.dark` 有無時分別顯示對應圖片，兩張均載入（1380×580／1380×578）；Playwright 開啟圖表 overlay，檢查淺色背景為白色、深色背景為 `#0b0b0b`，並確認查詢參數與當前模式一致。Biome 修改檔通過、Astro check 0 errors、Node 24 notes build 通過；服務重啟後 loopback 與 ZeroTier 端點回 200。
 - tag 決策：patch（圖表預覽及檢視器外觀修正）；首個 `v0.1.0` 仍待 release prerequisites，記入 CHANGELOG Unreleased，不建立 tag、push 或部署。
+
+## BLOG-OPENFILE-DIAGRAM-STYLE-20261125 — 比較圖套用既有 Archify 視覺風格
+
+- 保留原圖的左右路徑、Switch 側使用者／核心界線與 nxnative 替代函式位置，將自包含 SVG 改為與同文其他 Archify 圖相近的格線背景、虛線分組、灰／青／綠／橙／藍節點及字體；重新輸出明暗兩張預覽 PNG。原始 `圖片-2.png` 附件保留，僅改 `<Diagram>` 的深色預覽引用。
+- 驗證：人工檢視明暗預覽並與同文 `svc-intercept`、`switch-modchip` 圖比較；Playwright 於 Yoopta 確認兩張 PNG 均載入（1380×580），深淺模式分別顯示正確版本；服務重啟後 loopback 與 ZeroTier 端點回 200。
+- tag 決策：不發版。僅更換私人筆記附件與引用，無產品程式碼變更；同步修正 Unreleased 的圖表描述，不建立 tag、push 或部署。
