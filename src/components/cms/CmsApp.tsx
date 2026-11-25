@@ -2418,6 +2418,25 @@ export function CmsApp() {
 
   selectPostRef.current = selectPost;
 
+  const refreshChatPages = async (pageIds: string[] = []) => {
+    await loadPosts().catch(() => {});
+    if (
+      view !== 'notes' ||
+      !selectedPost?.id ||
+      !pageIds.includes(selectedPost.id) ||
+      dirtyRef.current ||
+      savingRef.current ||
+      uploadingRef.current ||
+      conflict
+    )
+      return;
+    await selectPost(selectedPost.path, {
+      confirmed: true,
+      refresh: true,
+      expectedId: selectedPost.id,
+    });
+  };
+
   const localConflictSnapshot = (): NoteConflictSnapshot => {
     const base =
       isNoteConflictSnapshot(baseSnapshotRef.current) &&
@@ -8732,7 +8751,7 @@ export function CmsApp() {
             }
             onOpenPage={openPageById}
             onChanged={() => void loadChats()}
-            onPagesChanged={() => void loadPosts()}
+            onPagesChanged={refreshChatPages}
             onOpenSettings={() => setServerSettingsOpen(true)}
             onCreated={(id) => {
               setChatId(id);
@@ -9035,7 +9054,7 @@ export function CmsApp() {
               }}
               onOpenPage={openPageById}
               onChanged={() => void loadChats()}
-              onPagesChanged={() => void loadPosts()}
+              onPagesChanged={refreshChatPages}
               onOpenSettings={() => setServerSettingsOpen(true)}
               onCreated={(id) => {
                 setAiDrawerChatId(id);

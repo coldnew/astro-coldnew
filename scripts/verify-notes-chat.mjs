@@ -81,7 +81,13 @@ const model = createHttpServer((req, res) => {
         message = call('edit_note', {
           id: note.id,
           revision: note.revision,
-          edits: [{ old_text: '## 湯', new_text: '## 湯\n\nAI 新段落' }],
+          edits: [
+            {
+              old_text: '## 湯',
+              new_text:
+                '## 湯\n\nAI 新段落\n\n### AI 摘要\n\n- [資料來源](https://example.com/source)：重點',
+            },
+          ],
         });
       } else message = { content: '已提出補充建議。' };
     } else message = { content: `收到：${lastUser}` };
@@ -262,6 +268,31 @@ try {
     assert(
       !(await api(`page?id=${created.id}`)).post.markdown.includes('AI 新段落')
     );
+    await editProposal.getByRole('button', { name: '套用' }).click();
+    await editProposal.getByText('已套用').waitFor();
+    await page
+      .locator('.cms-editor.visible')
+      .getByRole('link', { name: '資料來源' })
+      .waitFor();
+    assert.equal(
+      await page
+        .locator('.cms-editor.visible')
+        .getByRole('link', { name: '資料來源' })
+        .getAttribute('href'),
+      'https://example.com/source'
+    );
+    await page.locator('[data-element-type="bulleted-list"]').first().waitFor();
+    assert.match(
+      (await api(`page?id=${created.id}`)).post.markdown,
+      /\[資料來源\]\(https:\/\/example\.com\/source\)/
+    );
+
+    await drawerComposer.fill('補充目前筆記');
+    await drawerComposer.press('Enter');
+    const pendingEdit = drawer
+      .getByRole('group', { name: /建議：修改/ })
+      .last();
+    await pendingEdit.waitFor();
     await page.route('**/api/workspace/save', (route) => route.abort());
     await page.getByRole('textbox', { name: '筆記標題' }).fill('湯單草稿');
     await page.waitForFunction(() =>
@@ -270,7 +301,7 @@ try {
         ?.hasAttribute('disabled')
     );
     assert(
-      await editProposal.getByRole('button', { name: '套用' }).isDisabled()
+      await pendingEdit.getByRole('button', { name: '套用' }).isDisabled()
     );
     await page.unroute('**/api/workspace/save');
     await page.goBack();

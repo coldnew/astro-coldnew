@@ -184,7 +184,7 @@ export function ChatView({
   /** The chat's title or messages changed; refresh lists. */
   onChanged: () => void;
   /** A change wrote or restored a note. */
-  onPagesChanged: () => void;
+  onPagesChanged: (pageIds?: string[]) => void | Promise<void>;
   onOpenSettings: () => void;
 }) {
   const [chat, setChat] = useState<ChatRecord>();
@@ -335,8 +335,11 @@ export function ChatView({
         await load().catch(() => {});
       }
       onChanged();
-      if (done?.messages.at(-1)?.changes?.some((c) => c.status === 'applied'))
-        onPagesChanged();
+      const changedPages = done?.messages
+        .at(-1)
+        ?.changes?.filter((change) => change.status === 'applied')
+        .map((change) => change.pageId);
+      if (changedPages?.length) await onPagesChanged(changedPages);
     } catch (reason) {
       if (controller.signal.aborted) {
         // The question was saved before the model was called.
@@ -387,7 +390,7 @@ export function ChatView({
       );
       setChat(data.chat);
       chatRef.current = data.chat;
-      if (apply) onPagesChanged();
+      if (apply) await onPagesChanged(proposal.pageId ? [proposal.pageId] : []);
       return true;
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -412,7 +415,13 @@ export function ChatView({
         changeId: id,
       });
       setChat(data.chat);
-      onPagesChanged();
+      const changedPage = chat.messages
+        .flatMap((message) => [
+          ...(message.proposals ?? []),
+          ...(message.changes ?? []),
+        ])
+        .find((change) => change.id === id)?.pageId;
+      await onPagesChanged(changedPage ? [changedPage] : []);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
