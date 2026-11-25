@@ -2862,3 +2862,9 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 依作者回饋撤回 Archify workflow 版與 AI 說明框，筆記內改以原始 `圖片-2.png` 作為 `<Diagram>` 預覽，保持左右對照、僅 Switch 側的使用者／核心界線與 nxnative 藍色替代函式。互動頁改為依原圖座標重製的自包含 SVG HTML，文字可選取，並附 SVG 標題與完整流程描述。移除先前生成的亮／暗色預覽 PNG。
 - 驗證：Playwright 檢查互動 HTML 視覺與筆記中的原圖預覽；Yoopta 圖片載入尺寸為 1380×578，連結指向新的 HTML；loopback 與 ZeroTier 端點於服務重啟後核對。
 - tag 決策：不發版。僅修改私人筆記與附件，無產品程式碼變更；不更新 CHANGELOG，不建立 tag、push 或部署。
+
+## BLOG-OPENFILE-DIAGRAM-THEMES-20261125 — Nintendo SDK 比較圖深淺色
+
+- 私人文章的 `<Diagram>` 以相同版面的新淺色 PNG 作為 `image`，原始 `圖片-2.png` 作為 `darkImage`；HTML SVG 以系統深淺色為預設，並提供手動切換。共用 frame viewer 將目前筆記／文章的深淺色以 `viewerTheme` 傳給同源圖表頁，使手動選擇的外觀也能延續到開啟的圖表。
+- 驗證：Yoopta 在 `.dark` 有無時分別顯示對應圖片，兩張均載入（1380×580／1380×578）；Playwright 開啟圖表 overlay，檢查淺色背景為白色、深色背景為 `#0b0b0b`，並確認查詢參數與當前模式一致。Biome 修改檔通過、Astro check 0 errors、Node 24 notes build 通過；服務重啟後 loopback 與 ZeroTier 端點回 200。
+- tag 決策：patch（圖表預覽及檢視器外觀修正）；首個 `v0.1.0` 仍待 release prerequisites，記入 CHANGELOG Unreleased，不建立 tag、push 或部署。

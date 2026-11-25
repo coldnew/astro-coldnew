@@ -76,6 +76,13 @@ export function openFrameViewer(
     'allow-scripts allow-popups allow-popups-to-escape-sandbox'
   );
   frame.referrerPolicy = 'no-referrer';
+  const frameUrl = new URL(href, document.baseURI);
+  if (frameUrl.origin === location.origin) {
+    frameUrl.searchParams.set(
+      'viewerTheme',
+      document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+    );
+  }
   const title = dialog.querySelector('.article-frame-viewer-bar span');
   const external = dialog.querySelector<HTMLAnchorElement>(
     '.article-frame-viewer-bar a'
@@ -84,7 +91,7 @@ export function openFrameViewer(
   title.textContent = label;
   external.href = href;
   frame.title = label || '互動圖';
-  frame.src = href;
+  frame.src = frameUrl.href;
   dialog.append(frame);
   opener = from ?? null;
   dialog.setAttribute('aria-label', label || '互動圖');
