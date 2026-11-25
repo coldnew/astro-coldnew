@@ -224,7 +224,27 @@ export function ImageBlock({
       data-knowledge="image"
       data-image-id={element.id}
     >
-      <div ref={block} className="cms-image-content" contentEditable={false}>
+      <div
+        ref={block}
+        className="cms-image-content"
+        contentEditable={false}
+        onCopyCapture={(event) => {
+          if ((event.target as Element).closest('input, textarea')) return;
+          const selection = window.getSelection();
+          if (!selection || selection.isCollapsed || !selection.rangeCount)
+            return;
+          const range = selection.getRangeAt(0);
+          if (!block.current?.contains(range.commonAncestorContainer)) return;
+          const text = selection.toString();
+          if (!text.trim()) return;
+          const wrapper = document.createElement('div');
+          wrapper.append(range.cloneContents());
+          event.clipboardData.setData('text/plain', text);
+          event.clipboardData.setData('text/html', wrapper.innerHTML);
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+      >
         <figure
           ref={figure}
           contentEditable={false}

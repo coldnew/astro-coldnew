@@ -160,6 +160,51 @@ try {
     'https://example.com/photo.jpg'
   );
   await linkPreview.close();
+  await options();
+  await page.getByLabel('圖片來源名稱', { exact: true }).fill('wejn.org');
+  await page
+    .getByLabel('圖片來源網址', { exact: true })
+    .fill('https://wejn.org/assets/2022-switch/hwfly.jpg');
+  await page.getByRole('button', { name: '套用圖片設定', exact: true }).click();
+  await saved((markdown) => markdown.includes('credit="wejn.org"'));
+  const copiedText = await image
+    .locator('figcaption span')
+    .evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      return selection?.toString();
+    });
+  assert.equal(copiedText, '圖片來源：wejn.org');
+  await page.keyboard.press('ControlOrMeta+C');
+  await page.getByRole('button', { name: '批注', exact: true }).click();
+  await page.getByRole('button', { name: '＋ 新增整頁備忘' }).click();
+  const thought = page.getByLabel('批注想法', { exact: true });
+  await thought.press('ControlOrMeta+V');
+  assert.equal(
+    await thought.inputValue(),
+    '圖片來源：[wejn.org](https://wejn.org/assets/2022-switch/hwfly.jpg)'
+  );
+  await page.getByRole('button', { name: '儲存批注', exact: true }).click();
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (
+      (await read()).frontmatter.annotations?.[0]?.text ===
+      '圖片來源：[wejn.org](https://wejn.org/assets/2022-switch/hwfly.jpg)'
+    )
+      break;
+    if (attempt === 99) throw new Error('Linked annotation did not save');
+    await delay(100);
+  }
+  assert.equal(
+    await page
+      .getByRole('article', { name: '整頁備忘' })
+      .getByRole('link', { name: 'wejn.org' })
+      .getAttribute('href'),
+    'https://wejn.org/assets/2022-switch/hwfly.jpg'
+  );
+  await page.getByRole('button', { name: '關閉批注', exact: true }).click();
   await image.getByLabel('圖片說明文字', { exact: true }).fill('說明 "A" & B');
   await saved(
     (markdown) =>
@@ -212,7 +257,11 @@ try {
   const preview = await browser.newPage();
   const previewUrl = (await read()).previewUrl;
   assert.equal((await preview.goto(`${origin}${previewUrl}`)).status(), 200);
-  await preview.getByText('說明 "A" & B', { exact: true }).waitFor();
+  await preview.waitForFunction(() =>
+    document
+      .querySelector('figure figcaption')
+      ?.textContent?.includes('說明 "A" & B')
+  );
   assert.equal(
     await preview.locator('figure img').getAttribute('alt'),
     'Updated accessible image'

@@ -11,6 +11,7 @@ import {
   reviseAnnotation,
 } from '../../lib/annotations.mjs';
 import { InlineLinks } from '../InlineLinks';
+import { annotationPasteWithLinks } from './annotation-clipboard';
 import {
   annotationDraftCanApply,
   annotationDraftSaved,
@@ -468,6 +469,27 @@ export function AnnotationPanel(props: Props) {
                 onChange={(event) =>
                   setDraft({ ...draft, text: event.target.value })
                 }
+                onPaste={(event) => {
+                  const linked = annotationPasteWithLinks(
+                    event.clipboardData.getData('text/plain'),
+                    event.clipboardData.getData('text/html')
+                  );
+                  if (linked === null) return;
+                  event.preventDefault();
+                  const start = event.currentTarget.selectionStart;
+                  const end = event.currentTarget.selectionEnd;
+                  setDraft({
+                    ...draft,
+                    text:
+                      draft.text.slice(0, start) +
+                      linked +
+                      draft.text.slice(end),
+                  });
+                  const caret = start + linked.length;
+                  requestAnimationFrame(() =>
+                    input.current?.setSelectionRange(caret, caret)
+                  );
+                }}
               />
             </label>
             {draft.target.type === 'text' &&
