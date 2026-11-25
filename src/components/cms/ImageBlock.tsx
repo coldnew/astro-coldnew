@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { IMAGE_PICKER_ACCEPT } from '../../lib/image-files';
+import { InlineLinks, inlineLinkParts } from '../InlineLinks';
 import { deleteEditorImage } from './editor-deletion';
 import {
   ImageBlockFilesContext,
@@ -386,6 +387,12 @@ export function ImageBlock({
                   if (!captionDraft) setShowCaption(false);
                 }}
               />
+              {captionDraft &&
+                inlineLinkParts(captionDraft).some((part) => part.href) && (
+                  <div className="cms-image-caption-preview">
+                    <InlineLinks text={captionDraft} />
+                  </div>
+                )}
               {props.credit ? (
                 <span>
                   圖片來源：

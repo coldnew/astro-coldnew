@@ -4,6 +4,7 @@ import {
 } from '../../lib/annotation-projection.mjs';
 import { readAnnotations } from '../../lib/annotations.mjs';
 import { annotationPublicationState } from '../../lib/page-notes.mjs';
+import { InlineLinks } from '../InlineLinks';
 
 export function AnnotationPublicationReview({
   values,
@@ -61,7 +62,11 @@ export function AnnotationPublicationReview({
                 <blockquote>{note.target.quote.exact}</blockquote>
               )}
               <p style={{ whiteSpace: 'pre-wrap' }}>
-                {note.text || '此紀錄格式不支援，請取消公開選擇後修復。'}
+                {note.text ? (
+                  <InlineLinks text={note.text} />
+                ) : (
+                  '此紀錄格式不支援，請取消公開選擇後修復。'
+                )}
               </p>
               <small>{annotationPublicationState(note.raw, published)}</small>
               {note.exported && (!linked || !note.supported) && (

@@ -10,6 +10,7 @@ import {
   readAnnotations,
   reviseAnnotation,
 } from '../../lib/annotations.mjs';
+import { InlineLinks } from '../InlineLinks';
 import {
   annotationDraftCanApply,
   annotationDraftSaved,
@@ -636,7 +637,9 @@ export function AnnotationPanel(props: Props) {
                   {note.target.quote.exact}
                 </button>
               )}
-              <p>{note.text}</p>
+              <p>
+                <InlineLinks text={note.text} />
+              </p>
               {note.target?.type === 'text' &&
                 location(note).state !== 'linked' && (
                   <div className="cms-annotation-unanchored">

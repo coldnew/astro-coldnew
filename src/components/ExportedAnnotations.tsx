@@ -2,6 +2,7 @@ import {
   annotationAnchorId,
   type PublicAnnotation,
 } from '../../astro/mdx/src/remark-annotations';
+import { InlineLinks } from './InlineLinks';
 
 export function ExportedAnnotations({
   entries = [],
@@ -15,7 +16,9 @@ export function ExportedAnnotations({
       <ol>
         {entries.map((entry) => (
           <li key={entry.id} id={annotationAnchorId(entry.id)}>
-            <p style={{ whiteSpace: 'pre-wrap' }}>{entry.text}</p>
+            <p style={{ whiteSpace: 'pre-wrap' }}>
+              <InlineLinks text={entry.text} />
+            </p>
             {entry.anchor && (
               <a
                 href={`#${annotationAnchorId(entry.id)}-ref`}

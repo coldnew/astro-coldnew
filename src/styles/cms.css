@@ -1563,6 +1563,8 @@
 .cms-image-figure figcaption { margin: 6px 0 0; }
 .cms-image-figure figcaption input { display: block; width: 100%; min-width: 0; border: 0; border-radius: 3px; padding: 4px; background: transparent; color: var(--cms-text-muted); font-family: inherit; font-size: 13px; line-height: 1.5; text-align: center; }
 .cms-image-figure figcaption input::placeholder { color: var(--cms-c-b1afa9); }
+.cms-image-caption-preview { font-size: 13px; line-height: 1.5; color: var(--cms-text-muted); text-align: center; overflow-wrap: anywhere; white-space: pre-wrap; }
+.cms-image-caption-preview a, .cms-annotation-card > p a { color: var(--cms-accent); text-decoration: underline; }
 .cms-image-placeholder { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; width: min(360px, 100%); min-height: 150px; border-radius: 4px; padding: 24px; background: var(--cms-c-f4f4f1); color: var(--cms-text-faint); font-size: 13px; }
 .cms-image-placeholder button { border: 1px solid var(--cms-c-e5e4df); border-radius: 4px; padding: 6px 10px; background: var(--cms-bg); color: var(--cms-text-muted); font: inherit; cursor: pointer; }
 .cms-image-progress { position: absolute; inset: 0; display: grid; place-items: center; background: var(--cms-c-ffffff99); color: var(--cms-text-muted); font-size: 13px; }

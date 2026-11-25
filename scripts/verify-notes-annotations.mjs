@@ -611,7 +611,11 @@ try {
         title: 'Static annotation fixture',
         workspaceId: 'blog',
         annotations: [
-          { ...repaired.frontmatter.annotations[0], export: true },
+          {
+            ...repaired.frontmatter.annotations[0],
+            text: '資料見 [來源](https://example.com/reference)。',
+            export: true,
+          },
           { id: 'never', text: 'PRIVATE_CONTEXT_SECRET', export: false },
         ],
       },
@@ -634,6 +638,12 @@ try {
   });
   const reader = await readerContext.newPage();
   await reader.goto(publicUrl);
+  assert.equal(
+    await reader
+      .getByRole('link', { name: '來源', exact: true })
+      .getAttribute('href'),
+    'https://example.com/reference'
+  );
   await reader.locator('.annotation-reference a').click();
   assert.equal(
     await reader.locator('.exported-annotations li:target').count(),

@@ -1,4 +1,6 @@
 /** Shared public/private MDX rendering for authored image layout. */
+import { InlineLinks } from './InlineLinks';
+
 export function NoteImage({
   src,
   alt = '',
@@ -59,7 +61,7 @@ export function NoteImage({
             overflowWrap: 'anywhere',
           }}
         >
-          {caption}
+          {caption && <InlineLinks text={caption} />}
           {credit ? (
             <>
               圖片來源：

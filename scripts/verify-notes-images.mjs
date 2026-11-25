@@ -141,6 +141,25 @@ try {
   await caption.press('ControlOrMeta+V');
   assert.equal(await caption.inputValue(), '註解與貼上內容');
   await saved((markdown) => markdown.includes('註解與貼上內容'));
+  await caption.fill('圖說 [來源照片](https://example.com/photo.jpg)');
+  assert.equal(
+    await image
+      .getByRole('link', { name: '來源照片', exact: true })
+      .getAttribute('href'),
+    'https://example.com/photo.jpg'
+  );
+  const linked = await saved((markdown) =>
+    markdown.includes('[來源照片](https://example.com/photo.jpg)')
+  );
+  const linkPreview = await browser.newPage();
+  await linkPreview.goto(`${origin}${linked.previewUrl}`);
+  assert.equal(
+    await linkPreview
+      .getByRole('link', { name: '來源照片', exact: true })
+      .getAttribute('href'),
+    'https://example.com/photo.jpg'
+  );
+  await linkPreview.close();
   await image.getByLabel('圖片說明文字', { exact: true }).fill('說明 "A" & B');
   await saved(
     (markdown) =>
