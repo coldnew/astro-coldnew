@@ -7072,6 +7072,8 @@ export function CmsApp() {
   };
 
   const handleEditorPaste = (event: ClipboardEvent<HTMLElement>) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('input, textarea, select')) return;
     const images = getImageFiles(event.clipboardData.files);
     const others = Array.from(event.clipboardData.files).filter(
       (file) => !isImageFile(file)

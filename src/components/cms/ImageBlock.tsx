@@ -54,6 +54,8 @@ export function ImageBlock({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showCaption, setShowCaption] = useState(Boolean(props.caption));
+  const [captionDraft, setCaptionDraft] = useState(String(props.caption ?? ''));
+  const composingCaption = useRef(false);
   const [sizeInput, setSizeInput] = useState('');
   const [draftWidth, setDraftWidth] = useState<number | null>(null);
   const [measuredWidth, setMeasuredWidth] = useState(100);
@@ -80,6 +82,10 @@ export function ImageBlock({
       match: (candidate) => candidate.id === element.id,
       props: { ...props, ...patch },
     });
+
+  useEffect(() => {
+    if (!composingCaption.current) setCaptionDraft(String(props.caption ?? ''));
+  }, [props.caption]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: URL changes and explicit retries reset network state.
   useEffect(() => {
@@ -359,10 +365,25 @@ export function ImageBlock({
                 ref={captionInput}
                 aria-label="圖片說明文字"
                 placeholder="新增圖片說明…"
-                value={props.caption || ''}
-                onChange={(event) => update({ caption: event.target.value })}
+                value={captionDraft}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setCaptionDraft(value);
+                  if (!composingCaption.current) update({ caption: value });
+                }}
+                onCompositionStart={() => {
+                  composingCaption.current = true;
+                }}
+                onCompositionEnd={(event) => {
+                  composingCaption.current = false;
+                  const value = event.currentTarget.value;
+                  setCaptionDraft(value);
+                  update({ caption: value });
+                }}
                 onBlur={() => {
-                  if (!props.caption) setShowCaption(false);
+                  if (captionDraft !== String(props.caption ?? ''))
+                    update({ caption: captionDraft });
+                  if (!captionDraft) setShowCaption(false);
                 }}
               />
               {props.credit ? (

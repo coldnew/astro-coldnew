@@ -1,5 +1,11 @@
 # 本機筆記工作區與靜態 Blog
 
+## IMG-IME01 圖片說明中文組字與貼上（2026-11-25）
+
+- [x] 圖片說明使用本地草稿保留中文輸入法的未完成組字，選字完成後才更新 Yoopta；編輯器的圖片／附件貼上攔截略過表單欄位，讓說明與圖片設定維持原生貼上。
+- 驗證：Node 24 notes build、圖片瀏覽器驗收（Chromium CDP 中文組字、剪貼簿貼上、儲存及重載）、修改檔 Biome 與 Astro check 通過（0 errors／0 warnings；既有 30 hints）。loopback 與 ZeroTier 的 `/app`、`/api/workspace/pages` 均回 200。
+- Tag 決策：patch，修正圖片輸入的使用者可見錯誤；首個 `v0.1.0` 的 REL03 前置仍待完成，累積於 Unreleased，不建立 tag。
+
 ## Agent 電腦觀察與 Docker 化（2026-11-21）
 
 目標：沿用現有 `chat-agent` 工具循環，讓 AI 能明確執行受限的 repo checkout、瀏覽器觀察，以及經網站 API 修改正在編輯的文章。一般網站截圖是新瀏覽器工作階段；使用者正在操作的分頁需另外提供編輯器快照，不能把兩者混稱。最終 Docker 隔離中，只有 notes 服務掛載私人筆記來源；Agent／browser worker 不掛載來源，暫存產物按任務清理。

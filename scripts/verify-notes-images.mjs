@@ -124,6 +124,23 @@ try {
   );
   await image.hover();
   await image.getByRole('button', { name: '圖片說明', exact: true }).click();
+  const caption = image.getByLabel('圖片說明文字', { exact: true });
+  await caption.focus();
+  const ime = await page.context().newCDPSession(page);
+  await ime.send('Input.imeSetComposition', {
+    text: 'ㄓㄨˋ',
+    selectionStart: 4,
+    selectionEnd: 4,
+  });
+  assert.equal(await caption.inputValue(), 'ㄓㄨˋ');
+  await ime.send('Input.insertText', { text: '註解' });
+  assert.equal(await caption.inputValue(), '註解');
+  await caption.press('End');
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate(() => navigator.clipboard.writeText('與貼上內容'));
+  await caption.press('ControlOrMeta+V');
+  assert.equal(await caption.inputValue(), '註解與貼上內容');
+  await saved((markdown) => markdown.includes('註解與貼上內容'));
   await image.getByLabel('圖片說明文字', { exact: true }).fill('說明 "A" & B');
   await saved(
     (markdown) =>
