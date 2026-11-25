@@ -8,6 +8,7 @@ import {
   GripVertical,
   MoreHorizontal,
   Plus,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -80,12 +81,15 @@ export function TouchBlockMenu({ blockId }: { blockId: string }) {
 export function BlockDeletionControls({
   onAddBelow,
   getSource,
+  onAi,
   onMoveToPage,
 }: {
   /** Inserts a block after `blockId` and starts the slash menu there. */
   onAddBelow: (blockId: string) => void;
   /** MDX of the given blocks, in document order. */
   getSource?: (ids: string[]) => string;
+  /** Opens inline AI with exactly these selected blocks as its target. */
+  onAi?: (ids: string[]) => void;
   /** Moves the blocks into a new child page, leaving a link behind. */
   onMoveToPage?: (ids: string[]) => Promise<void>;
 }) {
@@ -261,6 +265,21 @@ export function BlockDeletionControls({
               >
                 <Copy size={15} />
                 複製為 MDX
+              </button>
+            )}
+            {onAi && (
+              <button
+                type="button"
+                disabled={!selected.length}
+                onClick={() => {
+                  const ids = [...selected];
+                  onAi(ids);
+                  setHeld(null);
+                  picking.cancel();
+                  clearEditorBlockSelection(editor);
+                }}
+              >
+                <Sparkles size={15} />問 AI（所選區塊）
               </button>
             )}
             {onMoveToPage && (

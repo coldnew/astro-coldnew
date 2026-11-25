@@ -221,6 +221,60 @@ try {
   );
   await page.keyboard.press('ControlOrMeta+z');
   await until((body) => body === source, 'summary undo restores note');
+
+  // Whole-block selection sends only those blocks as the AI target.
+  const selectBothBlocks = async () => {
+    const block = (text) =>
+      page.locator('[data-yoopta-block-id]').filter({ hasText: text }).first();
+    const handle = page.getByRole('button', { name: '區塊選單' });
+    const hover = async (text) => {
+      const box = await block(text).boundingBox();
+      await page.mouse.move(box.x + 40, box.y + box.height / 2);
+      await delay(300);
+    };
+    await hover('Original private note.');
+    await handle.click();
+    const menu = page.getByRole('menu', { name: '區塊操作' });
+    await menu.waitFor();
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'detached' });
+    await hover('Keep original component');
+    await handle.click({ modifiers: ['Shift'] });
+    const bar = page.getByRole('group', { name: '已選取區塊' });
+    await bar.getByText('已選取 2 個區塊').waitFor();
+    await bar.getByRole('button', { name: '問 AI（所選區塊）' }).click();
+    await prompt.waitFor();
+    await page.getByText('以所選 2 個區塊為範圍').waitFor();
+  };
+  await selectBothBlocks();
+  await option('摘要').click();
+  await preview.getByText('重點摘要').waitFor();
+  const multiRequest = JSON.stringify(requests.at(-1).body.messages);
+  assert.match(multiRequest, /target kind=\\?"blocks/);
+  assert(multiRequest.includes('Original private note.'));
+  assert(multiRequest.includes('Keep original component'));
+  await option('插入下方').click();
+  await until(
+    (body) =>
+      body.indexOf('Keep original component') < body.indexOf('重點摘要'),
+    'multi-block summary follows selection'
+  );
+  await page.keyboard.press('ControlOrMeta+z');
+  await until((body) => body === source, 'multi-block insert undo');
+
+  await selectBothBlocks();
+  await option('摘要').click();
+  await preview.getByText('重點摘要').waitFor();
+  await option('取代所選區塊').click();
+  await until(
+    (body) =>
+      body.includes('重點摘要') &&
+      !body.includes('Original private note.') &&
+      !body.includes('Keep original component'),
+    'multi-block replacement'
+  );
+  await page.keyboard.press('ControlOrMeta+z');
+  await until((body) => body === source, 'multi-block replace undo');
   reply = 'AI 建議草稿\n\n<Component run={danger()} />';
 
   // 3. 停止 disconnects the provider and changes nothing.

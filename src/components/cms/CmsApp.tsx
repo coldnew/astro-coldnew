@@ -7229,12 +7229,17 @@ export function CmsApp() {
     return currentRef.current.markdown;
   };
   /**
-   * Opens inline AI for a selection, a block or an empty line. Without a
+   * Opens inline AI for a selection, one or more blocks, or an empty line. Without a
    * scope it uses the editor's selection or caret, else the last block.
    */
   const openInlineAi = (
     trigger: InlineAiTrigger,
-    scope?: { blockId: string; selectedText?: string; range?: SlateRange }
+    scope?: {
+      blockId?: string;
+      blockIds?: string[];
+      selectedText?: string;
+      range?: SlateRange;
+    }
   ) => {
     if (
       mode !== 'visual' ||
@@ -7244,7 +7249,34 @@ export function CmsApp() {
       syntaxError
     )
       return false;
-    let blockId = scope?.blockId;
+    const value = editor.getEditorValue();
+    const selectedOrders = editor.path.selected ?? [];
+    const scopedIds =
+      scope?.blockIds ??
+      (selectedOrders.length > 1
+        ? Object.values(value)
+            .filter((block) => selectedOrders.includes(block.meta.order))
+            .map((block) => block.id)
+        : []);
+    const selectedBlocks = [...new Set(scopedIds)]
+      .map((id) => value[id])
+      .filter((block) => block !== undefined)
+      .sort((a, b) => a.meta.order - b.meta.order);
+    if (selectedBlocks.length > 1) {
+      const blockIds = selectedBlocks.map((block) => block.id);
+      annotationController.close();
+      setSelectionColors(null);
+      setInlineAi({
+        kind: 'blocks',
+        blockId: blockIds.at(-1) ?? '',
+        blockIds,
+        text: blocksSource(blockIds),
+        body: liveMarkdown(),
+        trigger,
+      });
+      return true;
+    }
+    let blockId: string | undefined = scope?.blockId ?? selectedBlocks[0]?.id;
     let text = scope?.selectedText ?? '';
     let range = scope?.range;
     const selection = window.getSelection();
@@ -7269,7 +7301,6 @@ export function CmsApp() {
         range = captureBlockRange(editor, blockId, text);
       }
     }
-    const value = editor.getEditorValue();
     if (!blockId && typeof editor.path.current === 'number')
       blockId = Object.values(value).find(
         (block) => block.meta.order === editor.path.current
@@ -7315,6 +7346,8 @@ export function CmsApp() {
     selectedText?: string;
     range?: SlateRange;
   }) => openInlineAi('menu', scope);
+  const openBlocksAi = (ids: string[]) =>
+    openInlineAi('menu', { blockIds: ids });
   const openSelectionAi = () => {
     openInlineAi('toolbar');
   };
@@ -7340,7 +7373,12 @@ export function CmsApp() {
     const slate = editor.blockEditorsMap[target.blockId];
     if (!block || !slate) return null;
     let next: InlineAiTarget = { ...target, body };
-    if (target.kind === 'block') {
+    if (target.kind === 'blocks') {
+      const ids = target.blockIds ?? [];
+      if (ids.length < 2 || ids.some((id) => !editor.getEditorValue()[id]))
+        return null;
+      next.text = blocksSource(ids);
+    } else if (target.kind === 'block') {
       try {
         next.text = saveMdx(
           { [block.id]: block },
@@ -7361,14 +7399,25 @@ export function CmsApp() {
     setInlineAi(next);
     return next;
   };
-  /** Puts parsed AI blocks at `at`, optionally replacing one block. */
-  const insertAiBlocks = (source: string, at: number, removeId?: string) => {
+  /** Puts parsed AI blocks at `at`, optionally replacing selected blocks. */
+  const insertAiBlocks = (
+    source: string,
+    at: number,
+    remove?: string | string[]
+  ) => {
     if (!mdxSession.current) return '';
     const addition = loadMdx(source, mdxSession.current.format);
     const blocks = Object.values(addition.value).sort(
       (a, b) => a.meta.order - b.meta.order
     );
     if (!blocks.length) return '';
+    const current = editor.getEditorValue();
+    const removeIds = (Array.isArray(remove) ? remove : remove ? [remove] : [])
+      .filter((id) => current[id])
+      .sort((a, b) => current[b].meta.order - current[a].meta.order);
+    const insertAt = removeIds.length
+      ? Math.min(...removeIds.map((id) => current[id].meta.order))
+      : at;
     for (const [id, block] of addition.session.originals)
       mdxSession.current.originals.set(id, {
         ...block,
@@ -7379,10 +7428,10 @@ export function CmsApp() {
     syncingEditor.current = true;
     try {
       editor.batchOperations(() => {
-        if (removeId) editor.deleteBlock({ blockId: removeId });
+        for (const id of removeIds) editor.deleteBlock({ blockId: id });
         blocks.forEach((block, index) => {
           last = editor.insertBlock(block.type, {
-            at: at + index,
+            at: insertAt + index,
             blockData: { id: block.id, value: block.value },
           });
         });
@@ -7425,6 +7474,22 @@ export function CmsApp() {
       (a, b) => a.meta.order - b.meta.order
     );
     if (!blocks.length) return 'AI 沒有產生可加入的內容';
+    if (target.kind === 'blocks') {
+      const ids = target.blockIds ?? [];
+      const selected = ids.map((id) => editor.getEditorValue()[id]);
+      if (ids.length < 2 || selected.some((item) => !item))
+        return '選取的區塊已變更，請重新選取';
+      const orders = selected.map((item) => item.meta.order);
+      const last =
+        place === 'replace'
+          ? insertAiBlocks(result.mdx, Math.min(...orders), ids)
+          : insertAiBlocks(result.mdx, Math.max(...orders) + 1);
+      if (!last) return 'AI 結果無法加入筆記';
+      requestAnimationFrame(() =>
+        editor.focusBlock(last, { waitExecution: false })
+      );
+      return '';
+    }
     const single =
       blocks.length === 1 && blocks[0].type === 'Paragraph'
         ? structuredClone(
@@ -9076,6 +9141,10 @@ export function CmsApp() {
             onRunStart={refreshInlineAi}
             pages={allPosts}
             canReplace={(() => {
+              if (inlineAi.kind === 'blocks')
+                return (inlineAi.blockIds ?? []).every((id) =>
+                  Boolean(editor.getEditorValue()[id])
+                );
               const block = editor.getEditorValue()[inlineAi.blockId];
               if (!block || !AI_EDITABLE_TYPES.has(block.type)) return false;
               if (inlineAi.kind === 'selection') return Boolean(inlineAi.range);
@@ -10708,6 +10777,7 @@ export function CmsApp() {
                                   <BlockDeletionControls
                                     onAddBelow={addBlockBelow}
                                     getSource={blocksSource}
+                                    onAi={openBlocksAi}
                                     onMoveToPage={moveBlocksToPage}
                                   />
                                 </YooptaEditor>

@@ -17,6 +17,15 @@ body {
   background: var(--cms-ai-soft);
   border-radius: 4px;
 }
+[data-inline-ai-selected] {
+  background: var(--cms-ai-soft);
+  border-radius: 4px;
+}
+.cms-inline-ai-scope {
+  margin: 0 0 4px;
+  color: var(--cms-ai-strong);
+  font: 12px/1.4 sans-serif;
+}
 ::highlight(inline-ai-target) {
   background-color: var(--cms-ai-soft);
 }

@@ -220,6 +220,18 @@ export function InlineAi({
       `[data-yoopta-block-id="${CSS.escape(target.blockId)}"]`
     );
     element?.setAttribute('data-inline-ai-target', target.kind);
+    const selected =
+      target.kind === 'blocks'
+        ? (target.blockIds ?? [])
+            .map((id) =>
+              document.querySelector<HTMLElement>(
+                `[data-yoopta-block-id="${CSS.escape(id)}"]`
+              )
+            )
+            .filter((block) => block !== null)
+        : [];
+    for (const block of selected)
+      block.setAttribute('data-inline-ai-selected', '');
     const box = floating.current;
     const reserve = () => {
       document.body.style.setProperty(
@@ -236,9 +248,17 @@ export function InlineAi({
     return () => {
       observer?.disconnect();
       element?.removeAttribute('data-inline-ai-target');
+      for (const block of selected)
+        block.removeAttribute('data-inline-ai-selected');
       document.body.style.removeProperty('--inline-ai-space');
     };
-  }, [target.blockId, target.kind, anchor !== undefined, narrow]);
+  }, [
+    target.blockId,
+    target.blockIds,
+    target.kind,
+    anchor !== undefined,
+    narrow,
+  ]);
 
   // The selected words stay highlighted while the prompt has focus.
   useEffect(() => {
@@ -479,7 +499,12 @@ export function InlineAi({
   } else if (phase === 'done') {
     const replace: Item = {
       id: 'replace',
-      label: target.kind === 'selection' ? '取代選取文字' : '取代區塊',
+      label:
+        target.kind === 'selection'
+          ? '取代選取文字'
+          : target.kind === 'blocks'
+            ? '取代所選區塊'
+            : '取代區塊',
       disabled: stale || disabled || !canReplace,
       run: () => apply('replace'),
     };
@@ -603,6 +628,11 @@ export function InlineAi({
 
   const prompt = (
     <div className="cms-inline-ai-prompt">
+      {target.kind === 'blocks' && (
+        <p className="cms-inline-ai-scope">
+          以所選 {target.blockIds?.length ?? 0} 個區塊為範圍
+        </p>
+      )}
       <div className="cms-inline-ai-bar">
         <Sparkles size={16} aria-hidden="true" className="cms-inline-ai-icon" />
         <div className="cms-inline-ai-field">

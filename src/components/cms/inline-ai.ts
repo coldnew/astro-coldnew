@@ -1,7 +1,7 @@
 import type { Range as SlateRange } from 'slate';
 
-/** What inline AI works on: selected text, a whole block, or an empty line. */
-export type InlineAiKind = 'selection' | 'block' | 'empty';
+/** What inline AI works on: selected text, one or more blocks, or an empty line. */
+export type InlineAiKind = 'selection' | 'block' | 'blocks' | 'empty';
 
 /** How inline AI was opened; Space remembers the line it was dismissed on. */
 export type InlineAiTrigger =
@@ -14,6 +14,8 @@ export type InlineAiTrigger =
 export type InlineAiTarget = {
   kind: InlineAiKind;
   blockId: string;
+  /** Whole selected blocks, in document order. Present for a multi-block scope. */
+  blockIds?: string[];
   /** Selected text or the block's MDX; empty for an empty line. */
   text: string;
   /** The selection inside the block, when 取代 can replace exactly it. */
@@ -35,7 +37,7 @@ export type InlineAiAction = {
   kinds: InlineAiKind[];
 };
 
-const TEXT: InlineAiKind[] = ['selection', 'block'];
+const TEXT: InlineAiKind[] = ['selection', 'block', 'blocks'];
 
 export const INLINE_AI_ACTIONS: InlineAiAction[] = [
   {
@@ -103,7 +105,7 @@ export const INLINE_AI_ACTIONS: InlineAiAction[] = [
     prompt: '用條列摘要重點，保留重要技術資訊。',
     keywords: ['summary', 'summarize', 'tldr', '摘要', '重點'],
     place: 'insert',
-    kinds: ['selection', 'block', 'empty'],
+    kinds: ['selection', 'block', 'blocks', 'empty'],
   },
   {
     id: 'continue',
@@ -111,7 +113,7 @@ export const INLINE_AI_ACTIONS: InlineAiAction[] = [
     prompt: '依照上下文接續撰寫下一段，維持原本的語氣與格式。',
     keywords: ['continue', 'write', '續寫', '接著寫'],
     place: 'insert',
-    kinds: ['selection', 'block', 'empty'],
+    kinds: ['selection', 'block', 'blocks', 'empty'],
   },
   {
     id: 'explain',
