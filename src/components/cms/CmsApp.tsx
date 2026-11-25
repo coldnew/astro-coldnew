@@ -29,6 +29,7 @@ import {
   isImageFile,
 } from '../../lib/image-files';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
+import { localDay } from '../../lib/local-day.mjs';
 import { getMarkdownStats, getTextStats } from '../../lib/markdown-stats';
 import {
   applyNotePatch,
@@ -7237,6 +7238,7 @@ export function CmsApp() {
     scope?: {
       blockId?: string;
       blockIds?: string[];
+      document?: boolean;
       selectedText?: string;
       range?: SlateRange;
     }
@@ -7250,6 +7252,23 @@ export function CmsApp() {
     )
       return false;
     const value = editor.getEditorValue();
+    if (scope?.document) {
+      const first = Object.values(value).sort(
+        (a, b) => a.meta.order - b.meta.order
+      )[0];
+      const body = liveMarkdown();
+      if (!first || !body.trim() || body === '\0') return false;
+      annotationController.close();
+      setSelectionColors(null);
+      setInlineAi({
+        kind: 'document',
+        blockId: first.id,
+        text: body,
+        body,
+        trigger,
+      });
+      return true;
+    }
     const selectedOrders = editor.path.selected ?? [];
     const scopedIds =
       scope?.blockIds ??
@@ -7373,7 +7392,9 @@ export function CmsApp() {
     const slate = editor.blockEditorsMap[target.blockId];
     if (!block || !slate) return null;
     let next: InlineAiTarget = { ...target, body };
-    if (target.kind === 'blocks') {
+    if (target.kind === 'document') {
+      next.text = body;
+    } else if (target.kind === 'blocks') {
       const ids = target.blockIds ?? [];
       if (ids.length < 2 || ids.some((id) => !editor.getEditorValue()[id]))
         return null;
@@ -7537,6 +7558,55 @@ export function CmsApp() {
       editor.focusBlock(last, { waitExecution: false })
     );
     return '';
+  };
+  const saveAiArticleDraft = async (
+    result: InlineAiResult
+  ): Promise<string> => {
+    const target = inlineAi;
+    if (!target || target.kind !== 'document' || !selectedPath)
+      return '請先開啟文章再建立另一版本草稿';
+    if (pageLocked || conflict || visualInvalid.current)
+      return '目前無法建立草稿，請先排除編輯問題';
+    if (liveMarkdown() !== target.body) return '文章已變更，請重新產生另一版本';
+    const body = result.mdx.trim();
+    if (!body) return 'AI 沒有產生可儲存的草稿';
+    try {
+      if (!Object.keys(loadMdx(body, 'mdx').value).length)
+        return 'AI 沒有產生可編輯的內容';
+    } catch {
+      return 'AI 結果無法載入 Yoopta，請調整後再試';
+    }
+    const title = `${form.title.trim() || '未命名文章'}（AI 草稿）`;
+    try {
+      const payload = await fetchJson<{ post: PostDetail }>(
+        '/api/workspace/page',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            path: workspaceDirectories ? undefined : `note-${uniqueId()}.mdx`,
+            frontmatter: {
+              ...buildFrontmatter({
+                ...EMPTY_FORM,
+                workspaceId: form.workspaceId,
+                title,
+                date: localDay(),
+                tags: form.tags,
+                category: form.category,
+              }),
+              published: false,
+            },
+            markdown: `${body}\n`,
+          }),
+        }
+      );
+      await loadPosts();
+      const opened = await selectPost(payload.post.path, { confirmed: true });
+      if (!opened) setStatus(`已建立私人草稿「${title}」，可從頁面清單開啟`);
+      return '';
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
   };
   type XScope = { blockId: string; selectedText: string; range?: SlateRange };
   /** The X post a selection or a whole link paragraph points to. */
@@ -8356,6 +8426,17 @@ export function CmsApp() {
               >
                 ✦<span className="cms-secondary-action-label">AI</span>
               </button>
+              {selectedPath && mode === 'visual' && (
+                <button
+                  type="button"
+                  aria-label="✦ AI：整篇文章"
+                  title="詢問整篇文章或另寫一版草稿"
+                  disabled={Boolean(syntaxError) || conflict || pageLocked}
+                  onClick={() => openInlineAi('menu', { document: true })}
+                >
+                  ✦<span className="cms-secondary-action-label">整篇文章</span>
+                </button>
+              )}
               {previewUrl && (
                 <a
                   href={previewUrl}
@@ -9141,6 +9222,7 @@ export function CmsApp() {
             onRunStart={refreshInlineAi}
             pages={allPosts}
             canReplace={(() => {
+              if (inlineAi.kind === 'document') return false;
               if (inlineAi.kind === 'blocks')
                 return (inlineAi.blockIds ?? []).every((id) =>
                   Boolean(editor.getEditorValue()[id])
@@ -9159,6 +9241,7 @@ export function CmsApp() {
                 recoveryMode !== undefined
             )}
             onApply={applyInlineAi}
+            onSaveDraft={saveAiArticleDraft}
             onClose={closeInlineAi}
             onOpenSettings={() => {
               setInlineAi(null);

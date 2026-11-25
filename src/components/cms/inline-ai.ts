@@ -1,7 +1,12 @@
 import type { Range as SlateRange } from 'slate';
 
-/** What inline AI works on: selected text, one or more blocks, or an empty line. */
-export type InlineAiKind = 'selection' | 'block' | 'blocks' | 'empty';
+/** What inline AI works on: selected text, blocks, a full document, or an empty line. */
+export type InlineAiKind =
+  | 'selection'
+  | 'block'
+  | 'blocks'
+  | 'document'
+  | 'empty';
 
 /** How inline AI was opened; Space remembers the line it was dismissed on. */
 export type InlineAiTrigger =
@@ -40,6 +45,23 @@ export type InlineAiAction = {
 const TEXT: InlineAiKind[] = ['selection', 'block', 'blocks'];
 
 export const INLINE_AI_ACTIONS: InlineAiAction[] = [
+  {
+    id: 'article-draft',
+    label: '寫另一版本草稿',
+    prompt:
+      '根據整篇文章寫出另一個完整版本，保留重要事實、圖片、來源連結與技術細節。可以重組段落並改善敘事，但不要捏造資料。只輸出新文章正文，不要加入前言或編輯說明。',
+    keywords: ['draft', 'rewrite', 'article', '另一版本', '草稿', '重寫'],
+    place: 'insert',
+    kinds: ['document'],
+  },
+  {
+    id: 'article-review',
+    label: '檢查整篇文章',
+    prompt: '檢查整篇文章的結構、事實表述與可補強處，列出具體建議。',
+    keywords: ['review', '文章', '檢查', '建議'],
+    place: 'insert',
+    kinds: ['document'],
+  },
   {
     id: 'improve',
     label: '改善寫作',
@@ -105,7 +127,7 @@ export const INLINE_AI_ACTIONS: InlineAiAction[] = [
     prompt: '用條列摘要重點，保留重要技術資訊。',
     keywords: ['summary', 'summarize', 'tldr', '摘要', '重點'],
     place: 'insert',
-    kinds: ['selection', 'block', 'blocks', 'empty'],
+    kinds: ['selection', 'block', 'blocks', 'document', 'empty'],
   },
   {
     id: 'continue',

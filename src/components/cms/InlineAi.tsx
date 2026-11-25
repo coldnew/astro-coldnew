@@ -151,6 +151,7 @@ export function InlineAi({
   stale,
   disabled,
   onApply,
+  onSaveDraft,
   onClose,
   onOpenSettings,
   onOpenPage,
@@ -172,6 +173,8 @@ export function InlineAi({
   disabled: boolean;
   /** Returns an error message, or '' when the note was changed. */
   onApply: (result: InlineAiResult, place: Place) => string;
+  /** Creates a separate private page from a full-document result. */
+  onSaveDraft: (result: InlineAiResult) => Promise<string>;
   onClose: (reason: 'discard' | 'applied') => void;
   onOpenSettings: () => void;
   onOpenPage: (id: string) => void;
@@ -400,6 +403,22 @@ export function InlineAi({
     if (message) setError({ message });
     else onClose('applied');
   };
+  const saveDraft = async () => {
+    if (!result || stale || disabled || saving) return;
+    setSaving(true);
+    setError(undefined);
+    try {
+      const message = await onSaveDraft(result);
+      if (message) setError({ message });
+      else onClose('applied');
+    } catch (reason) {
+      setError({
+        message: reason instanceof Error ? reason.message : String(reason),
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
   /** Saves the preview into the page's folder, then inserts its block. */
   const insertDiagram = async (diagram: DiagramResult) => {
     if (saving || !pagePath) return;
@@ -514,13 +533,31 @@ export function InlineAi({
       disabled: stale || disabled,
       run: () => apply('insert'),
     };
-    const primary = result?.diagram
-      ? [{ ...insert, label: '插入下方', disabled: insert.disabled || saving }]
-      : target.kind !== 'empty' && canReplace && lastRun?.place === 'replace'
-        ? [replace, insert]
-        : target.kind !== 'empty' && canReplace
-          ? [insert, replace]
-          : [insert];
+    const primary =
+      target.kind === 'document'
+        ? [
+            {
+              id: 'save-draft',
+              label: '另存為私人草稿',
+              disabled: stale || disabled || saving,
+              run: () => void saveDraft(),
+            },
+          ]
+        : result?.diagram
+          ? [
+              {
+                ...insert,
+                label: '插入下方',
+                disabled: insert.disabled || saving,
+              },
+            ]
+          : target.kind !== 'empty' &&
+              canReplace &&
+              lastRun?.place === 'replace'
+            ? [replace, insert]
+            : target.kind !== 'empty' && canReplace
+              ? [insert, replace]
+              : [insert];
     items = [
       ...primary,
       {
@@ -597,9 +634,11 @@ export function InlineAi({
       ? '告訴 AI 要怎麼調整…'
       : submenu
         ? `選擇${submenu.label}方式…`
-        : target.kind === 'empty'
-          ? '請 AI 撰寫任何內容…（@ 加入頁面）'
-          : '請 AI 編輯或改寫…（@ 加入頁面）';
+        : target.kind === 'document'
+          ? '詢問整篇文章或請 AI 寫另一版本…'
+          : target.kind === 'empty'
+            ? '請 AI 撰寫任何內容…（@ 加入頁面）'
+            : '請 AI 編輯或改寫…（@ 加入頁面）';
 
   const diagram = phase === 'done' ? result?.diagram : null;
   const previewBox =
@@ -628,6 +667,9 @@ export function InlineAi({
 
   const prompt = (
     <div className="cms-inline-ai-prompt">
+      {target.kind === 'document' && (
+        <p className="cms-inline-ai-scope">以整篇文章為範圍；結果先預覽</p>
+      )}
       {target.kind === 'blocks' && (
         <p className="cms-inline-ai-scope">
           以所選 {target.blockIds?.length ?? 0} 個區塊為範圍

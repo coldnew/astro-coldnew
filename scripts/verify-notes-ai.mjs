@@ -317,6 +317,44 @@ try {
   assert(await option('取代區塊').isDisabled());
   assert(await option('插入下方').isDisabled());
   await page.keyboard.press('Escape');
+
+  // The whole article is the target; a reviewed rewrite becomes a new private Yoopta page.
+  const originalAfterEdit = (await read()).markdown;
+  reply =
+    '# 另一版本\n\n重寫的完整文章。\n\n- [來源](https://example.com/source)';
+  await page.getByRole('button', { name: '✦ AI：整篇文章' }).click();
+  await prompt.waitFor();
+  await page.getByText('以整篇文章為範圍；結果先預覽').waitFor();
+  await option('寫另一版本草稿').click();
+  await preview.getByText('另一版本').waitFor();
+  const documentRequest = JSON.stringify(requests.at(-1).body.messages);
+  assert.match(documentRequest, /target kind=\\?"document/);
+  assert(documentRequest.includes('Original private note.'));
+  assert(documentRequest.includes('Keep original component'));
+  assert.equal((await read()).markdown, originalAfterEdit);
+  assert(
+    !(await api('pages')).posts.some(
+      (post) => post.title === 'AI fixture（AI 草稿）'
+    )
+  );
+  await option('另存為私人草稿').click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[aria-label="筆記標題"]')?.value ===
+      'AI fixture（AI 草稿）'
+  );
+  const draft = (await api('pages')).posts.find(
+    (post) => post.title === 'AI fixture（AI 草稿）'
+  );
+  assert(draft);
+  const created = (await api(`page?id=${draft.id}`)).post;
+  assert.equal(created.frontmatter.published, false);
+  assert.match(created.markdown, /\[來源\]\(https:\/\/example\.com\/source\)/);
+  await page
+    .locator('.cms-editor.visible')
+    .getByRole('link', { name: '來源' })
+    .waitFor();
+  assert.equal((await read()).markdown, originalAfterEdit);
   assert.deepEqual(errors, []);
   console.log(
     `${browserName}: key privacy, inert MDX with undo/redo, 停止 disconnects, private provider errors and stale results passed.`

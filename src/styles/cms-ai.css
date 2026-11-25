@@ -13,7 +13,8 @@ body {
 [data-inline-ai-target] {
   margin-bottom: var(--inline-ai-space, 0px) !important;
 }
-[data-inline-ai-target='block'] {
+[data-inline-ai-target='block'],
+[data-inline-ai-target='document'] {
   background: var(--cms-ai-soft);
   border-radius: 4px;
 }
