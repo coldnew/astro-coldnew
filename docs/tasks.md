@@ -2850,3 +2850,9 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 私人 `personal/將-nintendo-switch-遊戲變成原生-ios-app.mdx` 原將 `<NoteImage>` 與參考 URL 放在 `md` 程式碼區塊，Yoopta 因此只顯示原始碼；目標 `hwfly.jpg` 也不存在。從使用者提供的來源取得 JPEG，透過筆記附件 API 存入同頁附件夾；以 revision 比對的可靠儲存移除程式碼圍欄，將尖括號 URL 改為合法 MDX 的 Markdown 連結，保留原本其餘文章內容與 frontmatter。
 - 驗證：Yoopta MDX 投影產生單一 `Image` 區塊；loopback 與 ZeroTier 附件 API 均回 200 JPEG（53,276 bytes）；Playwright Chromium 於目標 `/app` 頁面觀察到 HWFLY 圖片載入成功（naturalWidth 545）及可點擊圖片來源。沿用既有 notes bundle；loopback／ZeroTier 的 `/app`、`/api/workspace/pages` 另於交接核對。
 - tag 決策：不發版。僅修正私人筆記內容與附件，無產品程式碼變更；不更新 CHANGELOG，不建立 tag、push 或部署。
+
+## BLOG-OPENFILE-DIAGRAM-20261125 — 重製 Nintendo SDK 比較圖
+
+- 將私人 Nintendo Switch 文章的圖片重製 TODO 換成可在 Yoopta 預覽的 `<Diagram>`：同一個 `nn::fs::OpenFile` 呼叫分別展示 Switch／Horizon 的 IPC 路徑與 nxnative／iOS 的替代實作路徑。提供互動 HTML 與明／暗色靜態預覽，原圖附件保留。AI 說明放在黃色 `<Callout type="warn">`，標示待作者核對、改寫。
+- 驗證：Archify workflow 的 validate、deliver、check、browser-check 均通過；Playwright 於目標 `/app` 確認 Callout、Diagram 區塊與圖片預覽，亮色圖載入尺寸為 2340×1586，無 console error；互動 HTML 附件回 200。重啟 Node 24 notes server 後，loopback 與 ZeroTier `10.147.20.143` 的 `/app`、`/api/workspace/pages` 均回 200。
+- tag 決策：不發版。僅更新私人筆記及其附件，無產品程式碼變更；不更新 CHANGELOG，不建立 tag、push 或部署。
