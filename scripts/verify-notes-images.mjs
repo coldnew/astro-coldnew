@@ -167,7 +167,41 @@ try {
     .fill('https://wejn.org/assets/2022-switch/hwfly.jpg');
   await page.getByRole('button', { name: '套用圖片設定', exact: true }).click();
   await saved((markdown) => markdown.includes('credit="wejn.org"'));
+  await image.getByRole('button', { name: '編輯圖片說明' }).click();
   await caption.fill('HWFLY 改機晶片組。圖片來源：wejn.org');
+  await caption.press('Tab');
+  assert.equal(
+    await image
+      .locator('figcaption')
+      .getByRole('link', { name: 'wejn.org' })
+      .getAttribute('href'),
+    'https://wejn.org/assets/2022-switch/hwfly.jpg'
+  );
+  assert.equal(
+    (await image.locator('figcaption').innerText()).match(/圖片來源：/g)
+      ?.length,
+    1
+  );
+  const sourceNote = await saved((markdown) =>
+    markdown.includes('caption="HWFLY 改機晶片組。圖片來源：wejn.org"')
+  );
+  const sourcePreview = await browser.newPage();
+  await sourcePreview.goto(`${origin}${sourceNote.previewUrl}`);
+  assert.equal(
+    await sourcePreview
+      .locator('figure figcaption')
+      .getByRole('link', { name: 'wejn.org' })
+      .getAttribute('href'),
+    'https://wejn.org/assets/2022-switch/hwfly.jpg'
+  );
+  assert.equal(
+    (await sourcePreview.locator('figure figcaption').innerText()).match(
+      /圖片來源：/g
+    )?.length,
+    1
+  );
+  await sourcePreview.close();
+  await image.getByRole('button', { name: '編輯圖片說明' }).click();
   const copiedText = await caption.evaluate((element) => {
     const start = element.value.indexOf('圖片來源：');
     element.focus();
@@ -231,6 +265,7 @@ try {
     'https://wejn.org/assets/2022-switch/hwfly.jpg'
   );
   await page.getByRole('button', { name: '關閉批注', exact: true }).click();
+  await image.getByRole('button', { name: '編輯圖片說明' }).click();
   await image.getByLabel('圖片說明文字', { exact: true }).fill('說明 "A" & B');
   await saved(
     (markdown) =>
@@ -274,9 +309,10 @@ try {
   await page.getByText('筆記已儲存', { exact: true }).first().waitFor();
   await page.reload();
   await image.locator('.cms-image-open img').waitFor();
-  assert.equal(
-    await image.getByLabel('圖片說明文字', { exact: true }).inputValue(),
-    '說明 "A" & B'
+  assert(
+    (
+      await image.locator('figcaption .cms-image-caption-preview').innerText()
+    ).startsWith('說明 "A" & B')
   );
   const reloaded = await image.locator('figure').boundingBox();
   assert(Math.abs(reloaded.width - after.width) < 2, 'Resize survives reload');
@@ -485,13 +521,14 @@ try {
   await page.getByText('筆記已儲存', { exact: true }).first().waitFor();
   await page.reload();
   await page.locator('.cms-image-gallery').waitFor();
-  assert.equal(
-    await page
-      .locator('[data-knowledge="image"]')
-      .nth(1)
-      .getByLabel('圖片說明文字', { exact: true })
-      .inputValue(),
-    'Second only'
+  assert(
+    (
+      await page
+        .locator('[data-knowledge="image"]')
+        .nth(1)
+        .locator('figcaption .cms-image-caption-preview')
+        .innerText()
+    ).startsWith('Second only')
   );
   await page.setViewportSize({ width: 390, height: 844 });
   const cells = page.locator('.cms-image-cell');

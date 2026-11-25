@@ -26,6 +26,7 @@ import {
   parseKnowledge,
 } from '../../lib/knowledge-syntax';
 import { CalloutIcon } from '../CalloutIcon';
+import { captionIncludesCredit, InlineLinks } from '../InlineLinks';
 import { uniqueId } from './browser-utils';
 import { CodeEditor } from './CodeEditor';
 import { deleteEditorBlocks } from './editor-deletion';
@@ -525,8 +526,18 @@ function ColumnImageEditor({
       )}
       {props.caption || props.credit ? (
         <figcaption style={{ marginTop: 8, fontSize: 13, lineHeight: 1.6 }}>
-          {props.caption}
-          {props.credit ? (
+          {props.caption ? (
+            <InlineLinks
+              text={String(props.caption)}
+              credit={String(props.credit ?? '')}
+              creditUrl={String(props.creditUrl ?? '')}
+            />
+          ) : null}
+          {props.credit &&
+          !captionIncludesCredit(
+            String(props.caption ?? ''),
+            String(props.credit)
+          ) ? (
             <>
               圖片來源：
               {props.creditUrl &&

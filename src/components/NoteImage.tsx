@@ -1,5 +1,5 @@
 /** Shared public/private MDX rendering for authored image layout. */
-import { InlineLinks } from './InlineLinks';
+import { captionIncludesCredit, InlineLinks } from './InlineLinks';
 
 export function NoteImage({
   src,
@@ -61,8 +61,10 @@ export function NoteImage({
             overflowWrap: 'anywhere',
           }}
         >
-          {caption && <InlineLinks text={caption} />}
-          {credit ? (
+          {caption && (
+            <InlineLinks text={caption} credit={credit} creditUrl={creditUrl} />
+          )}
+          {credit && !captionIncludesCredit(caption ?? '', credit) ? (
             <>
               圖片來源：
               {creditUrl && /^https?:\/\//i.test(creditUrl) ? (

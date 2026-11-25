@@ -10,7 +10,11 @@ import {
 } from 'lucide-react';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { IMAGE_PICKER_ACCEPT } from '../../lib/image-files';
-import { InlineLinks, inlineLinkParts } from '../InlineLinks';
+import {
+  captionIncludesCredit,
+  InlineLinks,
+  imageCaptionParts,
+} from '../InlineLinks';
 import { rememberLinkedCopy } from './annotation-clipboard';
 import { deleteEditorImage } from './editor-deletion';
 import {
@@ -57,6 +61,7 @@ export function ImageBlock({
   const [error, setError] = useState('');
   const [showCaption, setShowCaption] = useState(Boolean(props.caption));
   const [captionDraft, setCaptionDraft] = useState(String(props.caption ?? ''));
+  const [editingCaption, setEditingCaption] = useState(false);
   const composingCaption = useRef(false);
   const [sizeInput, setSizeInput] = useState('');
   const [draftWidth, setDraftWidth] = useState<number | null>(null);
@@ -323,6 +328,7 @@ export function ImageBlock({
                   aria-label="圖片說明"
                   onClick={() => {
                     setShowCaption(true);
+                    setEditingCaption(true);
                     requestAnimationFrame(() => captionInput.current?.focus());
                   }}
                 >
@@ -384,74 +390,109 @@ export function ImageBlock({
           </div>
           {(showCaption || props.caption || props.credit) && (
             <figcaption>
-              <input
-                ref={captionInput}
-                aria-label="圖片說明文字"
-                placeholder="新增圖片說明…"
-                value={captionDraft}
-                onCopyCapture={(event) => {
-                  const input = event.currentTarget;
-                  const selected = input.value.slice(
-                    input.selectionStart ?? 0,
-                    input.selectionEnd ?? 0
-                  );
-                  const credit = String(props.credit ?? '');
-                  const creditUrl = String(props.creditUrl ?? '');
-                  if (
-                    !selected ||
-                    !credit ||
-                    !selected.includes(credit) ||
-                    !/^https?:\/\//i.test(creditUrl)
-                  )
-                    return;
-                  const index = selected.lastIndexOf(credit);
-                  const wrapper = document.createElement('span');
-                  wrapper.append(
-                    document.createTextNode(selected.slice(0, index))
-                  );
-                  const link = document.createElement('a');
-                  link.href = creditUrl;
-                  link.textContent = credit;
-                  wrapper.append(link);
-                  wrapper.append(
-                    document.createTextNode(
-                      selected.slice(index + credit.length)
+              {(editingCaption || !captionDraft) && (
+                <input
+                  ref={captionInput}
+                  aria-label="圖片說明文字"
+                  placeholder="新增圖片說明…"
+                  value={captionDraft}
+                  onFocus={() => setEditingCaption(true)}
+                  onCopyCapture={(event) => {
+                    const input = event.currentTarget;
+                    const selected = input.value.slice(
+                      input.selectionStart ?? 0,
+                      input.selectionEnd ?? 0
+                    );
+                    const credit = String(props.credit ?? '');
+                    const creditUrl = String(props.creditUrl ?? '');
+                    if (
+                      !selected ||
+                      !credit ||
+                      !selected.includes(credit) ||
+                      !/^https?:\/\//i.test(creditUrl)
                     )
-                  );
-                  const html = wrapper.innerHTML;
-                  rememberLinkedCopy(selected, html);
-                  event.clipboardData.setData('text/plain', selected);
-                  event.clipboardData.setData('text/html', html);
-                  event.preventDefault();
-                  event.stopPropagation();
-                }}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setCaptionDraft(value);
-                  if (!composingCaption.current) update({ caption: value });
-                }}
-                onCompositionStart={() => {
-                  composingCaption.current = true;
-                }}
-                onCompositionEnd={(event) => {
-                  composingCaption.current = false;
-                  const value = event.currentTarget.value;
-                  setCaptionDraft(value);
-                  update({ caption: value });
-                }}
-                onBlur={() => {
-                  if (captionDraft !== String(props.caption ?? ''))
-                    update({ caption: captionDraft });
-                  if (!captionDraft) setShowCaption(false);
-                }}
-              />
-              {captionDraft &&
-                inlineLinkParts(captionDraft).some((part) => part.href) && (
+                      return;
+                    const index = selected.lastIndexOf(credit);
+                    const wrapper = document.createElement('span');
+                    wrapper.append(
+                      document.createTextNode(selected.slice(0, index))
+                    );
+                    const link = document.createElement('a');
+                    link.href = creditUrl;
+                    link.textContent = credit;
+                    wrapper.append(link);
+                    wrapper.append(
+                      document.createTextNode(
+                        selected.slice(index + credit.length)
+                      )
+                    );
+                    const html = wrapper.innerHTML;
+                    rememberLinkedCopy(selected, html);
+                    event.clipboardData.setData('text/plain', selected);
+                    event.clipboardData.setData('text/html', html);
+                    event.preventDefault();
+                    event.stopPropagation();
+                  }}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setCaptionDraft(value);
+                    if (!composingCaption.current) update({ caption: value });
+                  }}
+                  onCompositionStart={() => {
+                    composingCaption.current = true;
+                  }}
+                  onCompositionEnd={(event) => {
+                    composingCaption.current = false;
+                    const value = event.currentTarget.value;
+                    setCaptionDraft(value);
+                    update({ caption: value });
+                  }}
+                  onBlur={() => {
+                    if (captionDraft !== String(props.caption ?? ''))
+                      update({ caption: captionDraft });
+                    if (!captionDraft) setShowCaption(false);
+                    setEditingCaption(false);
+                  }}
+                />
+              )}
+              {editingCaption &&
+                imageCaptionParts(
+                  captionDraft,
+                  String(props.credit ?? ''),
+                  String(props.creditUrl ?? '')
+                ).some((part) => part.href) && (
                   <div className="cms-image-caption-preview">
-                    <InlineLinks text={captionDraft} />
+                    <InlineLinks
+                      text={captionDraft}
+                      credit={String(props.credit ?? '')}
+                      creditUrl={String(props.creditUrl ?? '')}
+                    />
                   </div>
                 )}
-              {props.credit ? (
+              {!editingCaption && captionDraft && (
+                <div className="cms-image-caption-preview">
+                  <InlineLinks
+                    text={captionDraft}
+                    credit={String(props.credit ?? '')}
+                    creditUrl={String(props.creditUrl ?? '')}
+                  />
+                  <button
+                    type="button"
+                    className="cms-image-caption-edit"
+                    aria-label="編輯圖片說明"
+                    onClick={() => {
+                      setEditingCaption(true);
+                      requestAnimationFrame(() =>
+                        captionInput.current?.focus()
+                      );
+                    }}
+                  >
+                    編輯
+                  </button>
+                </div>
+              )}
+              {props.credit &&
+              !captionIncludesCredit(captionDraft, String(props.credit)) ? (
                 <span>
                   圖片來源：
                   {props.creditUrl &&
