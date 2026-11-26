@@ -391,17 +391,17 @@ try {
     await field.waitFor();
     return field;
   };
-  // The plain card comes first in the note, the summarized one after it.
+  // The card made without AI comes first; the annotated one follows.
   let input = await openLinkPicker('Paragraph 29.');
   await input.fill('https://x.com/fetched_author/status/404');
-  await page.getByRole('button', { name: 'X 貼文卡片', exact: true }).click();
+  await page.getByRole('button', { name: '轉為卡片', exact: true }).click();
   await page.locator('.cms-link-picker [role="alert"]').waitFor();
   assert.match(
     await page.locator('.cms-link-picker [role="alert"]').innerText(),
     /無法公開讀取/
   );
   await input.fill('https://twitter.com/fetched_author/status/20?s=20');
-  await page.getByRole('button', { name: 'X 貼文卡片', exact: true }).click();
+  await page.getByRole('button', { name: '轉為卡片', exact: true }).click();
   await saved((body) => body.includes('<XPostCard'));
   await page.locator('[data-knowledge="x-post"] .x-post-card').waitFor();
   assert(
@@ -495,19 +495,44 @@ try {
   });
   input = await openLinkPicker('Last paragraph.');
   await input.fill('https://x.com/fetched_author/status/21');
-  await page
-    .getByRole('button', { name: '✦ 轉為卡片並整理', exact: true })
-    .click();
-  const final = await saved((body) =>
-    body.replaceAll('\\', '').includes('AI_IMPORT_SUMMARY')
+  assert.deepEqual(
+    await page.locator('.cms-link-picker button').allTextContents(),
+    ['插入連結', '轉為卡片']
   );
+  await page.getByRole('button', { name: '轉為卡片', exact: true }).click();
+  let final;
+  for (let i = 0; i < 120; i++) {
+    final = await read();
+    if (
+      final.frontmatter.annotations?.some((note) =>
+        note.text.includes('AI_IMPORT_SUMMARY')
+      )
+    )
+      break;
+    await delay(100);
+  }
+  const summaryNote = final.frontmatter.annotations?.find((note) =>
+    note.text.includes('AI_IMPORT_SUMMARY')
+  );
+  assert(summaryNote, 'AI summary saved as an annotation');
+  assert.equal(summaryNote.target.type, 'page');
+  assert.equal(summaryNote.export, false);
+  assert(summaryNote.text.includes('https://x.com/fetched_author/status/21'));
+  assert(!final.markdown.includes('AI_IMPORT_SUMMARY'));
   assert(
     !JSON.stringify(
       requests.filter((request) => request.type === 'model')
     ).includes('PRIVATE_SIBLING_MARKER')
   );
   assert.equal(await page.locator('[data-knowledge="x-post"]').count(), 2);
-  await toc.getByRole('button', { name: 'AI 整理', exact: true }).waitFor();
+  assert.equal(
+    await toc.getByRole('button', { name: 'AI 整理', exact: true }).count(),
+    0
+  );
+  await page
+    .locator('.cms-annotation-card')
+    .filter({ hasText: 'AI_IMPORT_SUMMARY' })
+    .waitFor();
   const paragraph = page
     .locator('[data-element-type="paragraph"]')
     .filter({ hasText: 'Last paragraph.' });
@@ -597,7 +622,7 @@ try {
   assert(
     html.includes('x-post-card') &&
       html.includes('Fetched Author') &&
-      html.includes('AI_IMPORT_SUMMARY')
+      !html.includes('AI_IMPORT_SUMMARY')
   );
   assert(
     !html.includes('PRIVATE_TWITTER_TEST_KEY') &&
@@ -645,7 +670,7 @@ try {
   }
   assert(requests.some((r) => r.type === 'avatar-download'));
   console.log(
-    'Twitter import and outline: selected URL/named link 轉為卡片並整理 in place with undo/redo, /link X card and 404, ✦ 轉為卡片並整理 with AI notes kept private, reload, live headings, source jump, local avatars, clickable body/profile links, preserved line breaks, compact desktop/mobile cards and isolated static assets passed.'
+    'Twitter import and outline: selected URL/named link conversion, /link X card and 404, two link choices with AI summary in private annotation, reload, live headings, source jump, local avatars, clickable body/profile links, preserved line breaks, compact desktop/mobile cards and isolated static assets passed.'
   );
 } catch (error) {
   if (browser) {

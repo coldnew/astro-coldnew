@@ -105,7 +105,7 @@ try {
           lang: 'es',
           translation: '哈囉，世界',
         },
-        summary: '',
+        summary: 'AI_X_SUMMARY',
         summaryError: '',
         translationError: '',
       }),
@@ -125,6 +125,11 @@ try {
       }),
     });
   });
+  await page.route('**/api/workspace/ai', (route) =>
+    route.fulfill({
+      json: { text: 'AI_BOOKMARK_SUMMARY' },
+    })
+  );
   await page.goto(
     `${origin}/app?workspace=blog&path=${encodeURIComponent(note.path)}`
   );
@@ -201,28 +206,41 @@ try {
   await page.keyboard.press('ControlOrMeta+z');
   await delay(200);
 
-  // 1. /twitter: an X post becomes its card, translated.
+  // 1. /twitter: an X post becomes its card with a private summary.
   await openLink('twitter');
   assert(
     !(await page.locator('.yoopta-editor').innerText()).includes('/twitter')
   );
   await field.fill('不是網址');
   assert(
-    await page.getByRole('button', { name: '連結', exact: true }).isDisabled()
+    await page
+      .getByRole('button', { name: '插入連結', exact: true })
+      .isDisabled()
   );
   await field.fill('https://x.com/pablo/status/777?s=20&t=abc');
-  await page.getByRole('checkbox', { name: '翻譯成繁體中文' }).waitFor();
-  await page.getByRole('button', { name: 'X 貼文卡片' }).click();
+  assert.deepEqual(
+    await page.locator('.cms-link-picker button').allTextContents(),
+    ['插入連結', '轉為卡片']
+  );
+  await page.getByRole('button', { name: '轉為卡片' }).click();
   const card = page.locator('.x-post-card').filter({ hasText: '哈囉，世界' });
   await card.waitFor();
   assert.deepEqual(asked[0], {
     url: 'https://x.com/pablo/status/777',
-    summarize: false,
-    translate: true,
+    summarize: true,
+    translate: false,
   });
   await saved((markdown) =>
     markdown.includes('<XPostCard lang="es" translation="哈囉，世界"')
   );
+  const xNote = await read();
+  assert(
+    xNote.frontmatter.annotations?.some(
+      (entry) => entry.text.includes('AI_X_SUMMARY') && entry.export === false
+    )
+  );
+  assert(!xNote.markdown.includes('AI_X_SUMMARY'));
+  await page.getByRole('button', { name: '關閉批注', exact: true }).click();
 
   // Tab completes the typed name: /lin → /link, and Enter inserts it.
   await caretAtEnd();
@@ -273,8 +291,8 @@ try {
   // 2. /github: kept as a plain link (no fetch), tracking removed.
   await openLink('github');
   await field.fill('https://github.com/joe/repo?utm_source=share');
-  await page.getByRole('button', { name: 'GitHub 卡片' }).waitFor();
-  await page.getByRole('button', { name: '連結', exact: true }).click();
+  await page.getByRole('button', { name: '轉為卡片' }).waitFor();
+  await page.getByRole('button', { name: '插入連結', exact: true }).click();
   await saved((markdown) =>
     markdown.includes(
       '[https://github.com/joe/repo](<https://github.com/joe/repo>)'
@@ -286,12 +304,21 @@ try {
   // which can turn back into a link titled like the page.
   await openLink('bookmark');
   await field.fill('https://example.com/guide?fbclid=abc');
-  await page.getByRole('button', { name: '書籤卡片' }).click();
+  await page.getByRole('button', { name: '轉為卡片' }).click();
   await page.locator('.cms-bookmark').filter({ hasText: '範例指南' }).waitFor();
   assert.deepEqual(asked.at(-1), { bookmark: 'https://example.com/guide' });
   await saved((markdown) =>
     markdown.includes('<Bookmark url="https://example.com/guide"')
   );
+  const bookmarkNote = await read();
+  assert(
+    bookmarkNote.frontmatter.annotations?.some(
+      (entry) =>
+        entry.text.includes('AI_BOOKMARK_SUMMARY') && entry.export === false
+    )
+  );
+  assert(!bookmarkNote.markdown.includes('AI_BOOKMARK_SUMMARY'));
+  await page.getByRole('button', { name: '關閉批注', exact: true }).click();
   await page.locator('.cms-bookmark').hover();
   await page.getByRole('button', { name: '改成一般連結' }).click();
   await saved(
@@ -377,7 +404,7 @@ try {
   assert.deepEqual(errors, []);
   await page.reload();
   await page
-    .locator('a[href="https://x.com/pablo/status/777"]')
+    .locator('.yoopta-editor a[href="https://x.com/pablo/status/777"]')
     .first()
     .waitFor();
   assert.equal(await page.locator('.cms-link-picker').count(), 0);
@@ -387,7 +414,7 @@ try {
     []
   );
   console.log(
-    '連結 (/twitter, /github, /bookmark): an address becomes a link or its card (X post translated, bookmark), tracking removed; cards turn back into links; nothing unsaved is left after a reload.'
+    '連結 (/twitter, /github, /bookmark): two choices create a link or card with a private AI annotation (X post and bookmark), tracking removed; cards turn back into links; nothing unsaved is left after a reload.'
   );
 } finally {
   await browser?.close();

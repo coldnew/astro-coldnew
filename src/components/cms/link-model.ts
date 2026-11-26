@@ -59,10 +59,19 @@ export function linkParagraph(url: string, label = url) {
  * Replaces one editor block with MDX (a card becoming a link, a new link
  * becoming its card); the editor keeps every other block byte-exact.
  */
-export function replaceBlock(blockId: string, source: string) {
+export function replaceBlock(
+  blockId: string,
+  source: string,
+  options?: {
+    summary?: string;
+    url?: string;
+    label?: string;
+    warning?: string;
+  }
+) {
   document.dispatchEvent(
     new CustomEvent('cms:x-post-layout', {
-      detail: { blockId, action: 'replace', source },
+      detail: { blockId, action: 'replace', source, ...options },
     })
   );
 }

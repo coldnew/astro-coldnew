@@ -1,5 +1,11 @@
 # 本機筆記工作區與靜態 Blog
 
+## LINK-ANNOTATION01 連結卡片與私人 AI 摘要（2026-11-26）
+
+- [x] `/link` 僅提供「插入連結」與「轉為卡片」；轉卡片時預設請 AI 摘要，摘要附來源網址寫入整頁私人批注，卡片正文不附加摘要。X 選取連結的就地轉換也採用私人批注。無 AI 摘要時仍保留卡片並提示原因。
+- 驗證：Chromium X 貼文匯入與公開輸出流程、WebKit `/link` X／一般網頁卡片流程、Chromium／Firefox X 卡片排版流程通過；均確認摘要在 `export: false` 批注，未進 MDX 正文。Node 24 notes build、修改檔 Biome、Astro check（0 errors）與單元測試通過。重啟 notes 後 loopback 與 ZeroTier 的 `/app`、`/api/workspace/pages` 均回 200。
+- Tag 決策：minor，簡化連結流程並新增預設私人 AI 摘要；首個 `v0.1.0` 的 REL03 前置仍待完成，累積於 Unreleased，不建立 tag。
+
 ## AI-FULLDRAFT01 整篇文章 AI 與另一版本草稿（2026-11-25）
 
 - [x] 視覺編輯器頁首的「✦ AI：整篇文章」以目前整篇正文為目標，可詢問、摘要、檢查結構或寫另一版本。結果先在 AI 預覽顯示；只有按「另存為私人草稿」才建立新頁，標題標記「（AI 草稿）」並在 Yoopta 開啟，原文保留。過長文章明確報錯，不靜默截斷；MDX 是新草稿的儲存格式。

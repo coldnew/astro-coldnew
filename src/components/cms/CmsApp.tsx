@@ -15,6 +15,7 @@ import Paragraph from '@yoopta/paragraph';
 import Table from '@yoopta/table';
 import { applyTheme } from '@yoopta/themes-shadcn';
 import { createPortal } from 'react-dom';
+import { createAnnotation } from '../../lib/annotations.mjs';
 import { declaresNotByAi } from '../../lib/authorship';
 import { couldBeDate, dateOptions, dayString } from '../../lib/date-mention';
 import {
@@ -4474,6 +4475,25 @@ export function CmsApp() {
     setDirty(true);
   };
 
+  const addCardSummaryAnnotation = (
+    summary: string | undefined,
+    url: string | undefined,
+    label: string | undefined
+  ) => {
+    if (!summary?.trim() || !url || !label) return false;
+    const note = createAnnotation({
+      id: uniqueId(),
+      text: `${label}：${url}\n\n${summary.trim()}`,
+    });
+    setForm((current) => ({
+      ...current,
+      annotations: [...(current.annotations ?? []), note],
+    }));
+    setDirty(true);
+    annotationController.show();
+    return true;
+  };
+
   const updateMarkdown = (value: string) => {
     traceSync('input');
     setMarkdown(value);
@@ -7143,12 +7163,14 @@ export function CmsApp() {
 
   useEffect(() => {
     const layout = (event: Event) => {
-      const { blockId, action } = (event as CustomEvent).detail || {};
+      const detail = (event as CustomEvent).detail || {};
+      const { blockId, action } = detail;
       if (
         mode !== 'visual' ||
         !mdxSession.current ||
         visualInvalid.current ||
-        conflict
+        conflict ||
+        pageLocked
       )
         return;
       const blocks = Object.values(editor.getEditorValue()).sort(
@@ -7171,7 +7193,7 @@ export function CmsApp() {
         source = `<XPostGrid>\n\n${targets.map((block) => (block.value[0] as SlateElement).props?.source).join('\n\n')}\n\n</XPostGrid>`;
       } else if (action === 'replace') {
         // A card becoming a link, or a new link becoming its card.
-        const { source: next } = (event as CustomEvent).detail || {};
+        const { source: next } = detail;
         if (typeof next !== 'string' || !next.trim()) return;
         source = next;
       } else if (action === 'split' && first.type === 'XPostGrid') {
@@ -7209,6 +7231,10 @@ export function CmsApp() {
             yooptaMarkdown.serialize(editor, blocks)
           )
         );
+        if (action === 'replace') {
+          addCardSummaryAnnotation(detail.summary, detail.url, detail.label);
+          if (detail.warning) setStatus(`卡片已建立；${detail.warning}`);
+        }
       } finally {
         syncingEditor.current = false;
       }
@@ -7646,7 +7672,7 @@ export function CmsApp() {
       data = await aiRequest<typeof data>('ai/twitter', {
         url,
         summarize: true,
-        translate: true,
+        translate: false,
       });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -7660,7 +7686,7 @@ export function CmsApp() {
       setStatus('');
       return;
     }
-    const insertion = xPostCardSource(data.post, data.summary);
+    const insertion = xPostCardSource(data.post);
     const parts = splitSelectedParagraph(editor, {
       kind: 'selection',
       blockId: scope.blockId,
@@ -7682,11 +7708,22 @@ export function CmsApp() {
           .filter(Boolean)
           .join('\n\n')
       : insertion;
-    insertAiBlocks(source, block.meta.order, block.id);
+    const inserted = insertAiBlocks(source, block.meta.order, block.id);
+    const annotated = inserted
+      ? addCardSummaryAnnotation(
+          data.summary,
+          data.post.sourceUrl,
+          'X 貼文卡片'
+        )
+      : false;
     setStatus(
-      data.summaryError
-        ? `已轉為卡片；${data.summaryError}`
-        : '已轉為 X 貼文卡片並整理'
+      !inserted
+        ? '卡片未插入，請重試'
+        : data.summaryError
+          ? `已轉為卡片；${data.summaryError}`
+          : annotated
+            ? '已轉為 X 貼文卡片；AI 摘要已放入私人批注'
+            : '已轉為 X 貼文卡片；AI 未產生摘要'
     );
   };
   const saveState = noteSaveState({

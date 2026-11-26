@@ -11,10 +11,6 @@ const post: XPostSnapshot = {
   text: '台南牛肉湯',
 };
 
-test('a card alone, or followed by escaped AI notes', () => {
+test('an X card source contains only the card', () => {
   expect(xPostCardSource(post)).toBe(writeXPostCard(post));
-  expect(xPostCardSource(post, '  ')).toBe(writeXPostCard(post));
-  expect(xPostCardSource(post, '重點 {x} <b>')).toBe(
-    `${writeXPostCard(post)}\n\n### AI 整理\n\n重點 \\{x\\} \\<b\\>`
-  );
 });
