@@ -6,14 +6,14 @@
 }
 @media (pointer: coarse) and (max-width: 640px) {
   /* Reserve the gutter before focus, so selection handles never cause reflow. */
-  .cms-block-interaction { padding-inline-end: 44px; }
+  .cms-block-interaction { padding-inline-end: 36px; }
   .cms-touch-block-menu {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     visibility: hidden;
     position: absolute;
-    inset: 0 0 auto auto;
+    inset: 0 -8px auto auto;
     width: 44px;
     height: 44px;
     padding: 0;

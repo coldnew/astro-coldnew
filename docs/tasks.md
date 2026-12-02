@@ -2880,3 +2880,9 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 保留原圖的左右路徑、Switch 側使用者／核心界線與 nxnative 替代函式位置，將自包含 SVG 改為與同文其他 Archify 圖相近的格線背景、虛線分組、灰／青／綠／橙／藍節點及字體；重新輸出明暗兩張預覽 PNG。原始 `圖片-2.png` 附件保留，僅改 `<Diagram>` 的深色預覽引用。
 - 驗證：人工檢視明暗預覽並與同文 `svc-intercept`、`switch-modchip` 圖比較；Playwright 於 Yoopta 確認兩張 PNG 均載入（1380×580），深淺模式分別顯示正確版本；服務重啟後 loopback 與 ZeroTier 端點回 200。
 - tag 決策：不發版。僅更換私人筆記附件與引用，無產品程式碼變更；同步修正 Unreleased 的圖表描述，不建立 tag、push 或部署。
+
+## BLOG-IPHONE-YOOPTA-WIDTH-20261202 — 修正 iPhone 編輯區寬度
+
+- 手機版 Yoopta 文件欄位左右邊距由 24px 縮至 16px；觸控區塊選單保留 44px 按鈕，將 8px 置於欄位外側，使正文多出 24px 可用寬度且選單仍在螢幕內。
+- 驗證：Node 24 notes build 通過；WebKit iPhone 13 模擬於 320／390／430px 檢查正文寬度為 252／322／362px，頁面無橫向溢出，選單右緣距螢幕 8px。notes 以原工作區、`0.0.0.0:4321` 與原客戶端 allowlist 重啟；loopback 和 ZeroTier `10.147.20.143` 的 `/app`、`/api/workspace/pages` 均回 200。全域 lint 仍受既有其他檔案診斷影響；`verify-notes-mobile-topbar` 在長標題點擊被開啟的工具選單遮住，屬另一個頁首互動問題。
+- tag 決策：patch（手機編輯器版面修正）；首個 `v0.1.0` 仍待 release prerequisites，記入 CHANGELOG Unreleased，不建立 tag、push 或部署。

@@ -1509,7 +1509,8 @@
 }
 @media (max-width: 600px) {
   .cms-main { padding-bottom: max(40px, env(safe-area-inset-bottom)); }
-  .cms-page-heading, .cms-document-fieldset, .cms-main > div > .cms-error, .cms-main > div > .cms-warning { width: calc(100% - 48px); }
+  .cms-page-heading, .cms-main > div > .cms-error, .cms-main > div > .cms-warning { width: calc(100% - 48px); }
+  .cms-document-fieldset { width: calc(100% - 32px); }
   .cms-page-heading { padding-top: 58px; margin-bottom: 16px; }
   .cms-note-title { font-size: 30px; letter-spacing: -.5px; }
   .cms-topbar { gap: 0; }
