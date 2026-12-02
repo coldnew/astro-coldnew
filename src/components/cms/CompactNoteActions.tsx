@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { menuStyle, placeMenu, visibleArea } from './menu-placement';
+import { placeMenu, visibleArea } from './menu-placement';
 
 /** Keep secondary actions discoverable without crowding a narrow top bar. */
 export function CompactNoteActions({ children }: { children: ReactNode }) {
@@ -37,14 +37,17 @@ export function CompactNoteActions({ children }: { children: ReactNode }) {
       const anchor = root.querySelector('summary')?.getBoundingClientRect();
       if (!anchor) return;
       const view = visibleArea();
+      const height = Math.max(0, view.bottom - view.top - 16);
+      const panelHeight = Math.min(menu.scrollHeight + 2, height);
+      const placement = placeMenu(
+        anchor,
+        { width: menu.offsetWidth, height: panelHeight },
+        view
+      );
       setStyle({
-        ...menuStyle(
-          placeMenu(
-            anchor,
-            { width: menu.offsetWidth, height: menu.scrollHeight + 2 },
-            view
-          )
-        ),
+        left: placement.x,
+        top: view.bottom - panelHeight - 8,
+        maxHeight: height,
         maxWidth: Math.max(0, view.right - view.left - 16),
       });
     };

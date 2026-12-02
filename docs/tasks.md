@@ -2886,3 +2886,9 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 手機版 Yoopta 文件欄位左右邊距由 24px 縮至 16px；觸控區塊選單保留 44px 按鈕，將 8px 置於欄位外側，使正文多出 24px 可用寬度且選單仍在螢幕內。
 - 驗證：Node 24 notes build 通過；WebKit iPhone 13 模擬於 320／390／430px 檢查正文寬度為 252／322／362px，頁面無橫向溢出，選單右緣距螢幕 8px。notes 以原工作區、`0.0.0.0:4321` 與原客戶端 allowlist 重啟；loopback 和 ZeroTier `10.147.20.143` 的 `/app`、`/api/workspace/pages` 均回 200。全域 lint 仍受既有其他檔案診斷影響；`verify-notes-mobile-topbar` 在長標題點擊被開啟的工具選單遮住，屬另一個頁首互動問題。
 - tag 決策：patch（手機編輯器版面修正）；首個 `v0.1.0` 仍待 release prerequisites，記入 CHANGELOG Unreleased，不建立 tag、push 或部署。
+
+## BLOG-IPHONE-TOOLS-MENU-20261202 — 修正手機工具選單遮住標題
+
+- 手機筆記工具選單改定位在視覺視窗底部，依可用高度限制選單並保留捲動；長標題中心點可點擊，開啟選單仍可用 Esc、點擊外部或選擇動作關閉。
+- 驗證：Node 24 notes build、Astro check（0 errors／0 warnings）、Biome 修改檔通過；WebKit `verify-notes-mobile-topbar` 在 320／390／640px 通過，另確認 320px 長標題中心不被選單覆蓋，240px 高度下選單留在畫面內。notes 以原工作區與 ZeroTier allowlist 重啟後確認服務端點。
+- tag 決策：patch（手機筆記工具操作修正）；首個 `v0.1.0` 仍待 release prerequisites，記入 CHANGELOG Unreleased，不建立 tag、push 或部署。
