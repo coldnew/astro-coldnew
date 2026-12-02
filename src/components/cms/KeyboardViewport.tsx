@@ -1,6 +1,48 @@
 import { useEffect } from 'react';
 import { visibleArea } from './menu-placement';
 
+/** Measure the cursor line in a wrapping textarea, including its scroll offset. */
+function textareaCaretRect(input: HTMLTextAreaElement): DOMRect {
+  const box = input.getBoundingClientRect();
+  const style = getComputedStyle(input);
+  const mirror = document.createElement('div');
+  Object.assign(mirror.style, {
+    position: 'fixed',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+    boxSizing: style.boxSizing,
+    width: `${box.width}px`,
+    padding: style.padding,
+    border: style.border,
+    fontFamily: style.fontFamily,
+    fontSize: style.fontSize,
+    fontWeight: style.fontWeight,
+    fontStyle: style.fontStyle,
+    lineHeight: style.lineHeight,
+    letterSpacing: style.letterSpacing,
+    textIndent: style.textIndent,
+    tabSize: style.tabSize,
+    whiteSpace: 'pre-wrap',
+    overflowWrap: 'break-word',
+  });
+  mirror.textContent = input.value.slice(0, input.selectionStart ?? 0);
+  const marker = document.createElement('span');
+  marker.textContent = '\u200b';
+  mirror.append(marker);
+  document.body.append(mirror);
+  const offset =
+    marker.getBoundingClientRect().top - mirror.getBoundingClientRect().top;
+  mirror.remove();
+  const lineHeight =
+    Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize);
+  return new DOMRect(
+    box.left,
+    box.top + offset - input.scrollTop,
+    0,
+    lineHeight
+  );
+}
+
 /** Scroll only an active, collapsed caret, never a reading or formatting selection. */
 export function KeyboardViewport({ enabled }: { enabled: boolean }) {
   useEffect(() => {
@@ -41,10 +83,10 @@ export function KeyboardViewport({ enabled }: { enabled: boolean }) {
           rect = range.getClientRects()[0];
           // WebKit can report no rectangle for an empty paragraph.
           if (!rect?.height) rect = active.getBoundingClientRect();
-        } else if (
-          active instanceof HTMLInputElement ||
-          active instanceof HTMLTextAreaElement
-        ) {
+        } else if (active instanceof HTMLTextAreaElement) {
+          if (active.selectionStart !== active.selectionEnd) return;
+          rect = textareaCaretRect(active);
+        } else if (active instanceof HTMLInputElement) {
           if (active.selectionStart !== active.selectionEnd) return;
           rect = active.getBoundingClientRect();
         }

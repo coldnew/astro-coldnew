@@ -2892,3 +2892,10 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 手機筆記工具選單改定位在視覺視窗底部，依可用高度限制選單並保留捲動；長標題中心點可點擊，開啟選單仍可用 Esc、點擊外部或選擇動作關閉。
 - 驗證：Node 24 notes build、Astro check（0 errors／0 warnings）、Biome 修改檔通過；WebKit `verify-notes-mobile-topbar` 在 320／390／640px 通過，另確認 320px 長標題中心不被選單覆蓋，240px 高度下選單留在畫面內。notes 以原工作區與 ZeroTier allowlist 重啟後確認服務端點。
 - tag 決策：patch（手機筆記工具操作修正）；首個 `v0.1.0` 仍待 release prerequisites，記入 CHANGELOG Unreleased，不建立 tag、push 或部署。
+
+## BLOG-IPHONE-KEYBOARD-20261202 — 修正手機長標題游標顯示
+
+- `KeyboardViewport` 對換行的標題輸入框量測實際游標行（含輸入框內捲動），鍵盤開啟時依游標捲動；保留手動移動視覺視窗時不強制拉回正文的行為。
+- 新增 WebKit iPhone 回歸檢查：390／320px、模擬鍵盤開關、正文游標顯示、手動視窗移動不被拉回、選字工具列位於可見範圍，以及長標題開頭和結尾游標均可見。Playwright WebKit 不提供實體螢幕鍵盤，使用 `visualViewport` 模擬鍵盤與視窗位置；實機觸控鍵盤仍須手動確認。
+- 驗證：Node 24 notes build、Astro check、Biome 修改檔與 iPhone WebKit 檢查通過；notes 以原工作區與 ZeroTier allowlist 重啟後確認服務端點。
+- tag 決策：patch（手機輸入游標可見性修正）；首個 `v0.1.0` 仍待 release prerequisites，記入 CHANGELOG Unreleased，不建立 tag、push 或部署。
