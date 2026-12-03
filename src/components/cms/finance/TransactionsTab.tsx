@@ -47,6 +47,7 @@ export function TransactionsTab(
   const [search, setSearch] = useState('');
   const [deleted, setDeleted] = useState(false);
   const [groupBy, setGroupBy] = useState<GroupBy>('date');
+  const [showFilters, setShowFilters] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [more, setMore] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -161,127 +162,161 @@ export function TransactionsTab(
     }
   };
   const allPaths = overview.categories.map((item) => item.path);
+  const activeFilters =
+    [accountFilter, category, kind, statusFilter, tag].filter(Boolean).length +
+    Number(deleted) +
+    Number(groupBy !== 'date');
+  const clearFilters = () => {
+    props.onAccountFilter('');
+    setCategory('');
+    setKind('');
+    setStatusFilter('');
+    setTag('');
+    setDeleted(false);
+    setGroupBy('date');
+  };
   return (
     <div className="fin-transactions">
       <QuickEntry {...props} />
-      <div className="fin-filters" role="search" aria-label="篩選交易">
-        <select
-          aria-label="期間"
-          value={period}
-          onChange={(event) => setPeriod(event.target.value as Period)}
-        >
-          {PERIODS.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        {period === 'custom' && (
-          <>
-            <input
-              type="date"
-              aria-label="開始日期"
-              value={custom.from}
-              onChange={(event) =>
-                setCustom({ ...custom, from: event.target.value })
-              }
-            />
-            <input
-              type="date"
-              aria-label="結束日期"
-              value={custom.to}
-              onChange={(event) =>
-                setCustom({ ...custom, to: event.target.value })
-              }
-            />
-          </>
-        )}
-        <select
-          aria-label="帳戶篩選"
-          value={accountFilter}
-          onChange={(event) => props.onAccountFilter(event.target.value)}
-        >
-          <option value="">全部帳戶</option>
-          {overview.accounts.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="分類篩選"
-          value={category}
-          onChange={(event) => setCategory(event.target.value)}
-        >
-          <option value="">全部分類</option>
-          {allPaths.map((path) => (
-            <option key={path} value={path}>
-              {path}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="類型篩選"
-          value={kind}
-          onChange={(event) => setKind(event.target.value)}
-        >
-          <option value="">全部類型</option>
-          <option value="expense">支出</option>
-          <option value="income">收入</option>
-          <option value="transfer">轉帳</option>
-        </select>
-        <select
-          aria-label="狀態篩選"
-          value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value)}
-        >
-          <option value="">全部狀態</option>
-          {Object.entries(STATUS_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        {overview.tags.length > 0 && (
+      <div className="fin-filter-controls" role="search" aria-label="篩選交易">
+        <div className="fin-filter-primary">
           <select
-            aria-label="標籤篩選"
-            value={tag}
-            onChange={(event) => setTag(event.target.value)}
+            aria-label="期間"
+            value={period}
+            onChange={(event) => setPeriod(event.target.value as Period)}
           >
-            <option value="">全部標籤</option>
-            {overview.tags.map((item) => (
-              <option key={item} value={item}>
-                #{item}
+            {PERIODS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
               </option>
             ))}
           </select>
-        )}
-        <input
-          type="search"
-          aria-label="搜尋交易"
-          placeholder="搜尋對象、備註、分類…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <select
-          aria-label="分組"
-          value={groupBy}
-          onChange={(event) => setGroupBy(event.target.value as GroupBy)}
-        >
-          <option value="none">不分組</option>
-          <option value="date">依日期</option>
-          <option value="month">依月份</option>
-          <option value="category">依分類</option>
-          <option value="account">依帳戶</option>
-        </select>
-        <label className="fin-check">
+          {period === 'custom' && (
+            <>
+              <input
+                type="date"
+                aria-label="開始日期"
+                value={custom.from}
+                onChange={(event) =>
+                  setCustom({ ...custom, from: event.target.value })
+                }
+              />
+              <input
+                type="date"
+                aria-label="結束日期"
+                value={custom.to}
+                onChange={(event) =>
+                  setCustom({ ...custom, to: event.target.value })
+                }
+              />
+            </>
+          )}
           <input
-            type="checkbox"
-            checked={deleted}
-            onChange={(event) => setDeleted(event.target.checked)}
+            type="search"
+            aria-label="搜尋交易"
+            placeholder="搜尋對象、備註、分類…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
           />
-          包含已刪除
-        </label>
+          <button
+            type="button"
+            aria-expanded={showFilters}
+            aria-controls="fin-advanced-filters"
+            onClick={() => setShowFilters((value) => !value)}
+          >
+            篩選{activeFilters ? `（${activeFilters}）` : ''}
+          </button>
+        </div>
+        {showFilters && (
+          <div id="fin-advanced-filters" className="fin-filters">
+            <select
+              aria-label="帳戶篩選"
+              value={accountFilter}
+              onChange={(event) => props.onAccountFilter(event.target.value)}
+            >
+              <option value="">全部帳戶</option>
+              {overview.accounts.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="分類篩選"
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+            >
+              <option value="">全部分類</option>
+              {allPaths.map((path) => (
+                <option key={path} value={path}>
+                  {path}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="類型篩選"
+              value={kind}
+              onChange={(event) => setKind(event.target.value)}
+            >
+              <option value="">全部類型</option>
+              <option value="expense">支出</option>
+              <option value="income">收入</option>
+              <option value="transfer">轉帳</option>
+            </select>
+            <select
+              aria-label="狀態篩選"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+            >
+              <option value="">全部狀態</option>
+              {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            {overview.tags.length > 0 && (
+              <select
+                aria-label="標籤篩選"
+                value={tag}
+                onChange={(event) => setTag(event.target.value)}
+              >
+                <option value="">全部標籤</option>
+                {overview.tags.map((item) => (
+                  <option key={item} value={item}>
+                    #{item}
+                  </option>
+                ))}
+              </select>
+            )}
+            <select
+              aria-label="分組"
+              value={groupBy}
+              onChange={(event) => setGroupBy(event.target.value as GroupBy)}
+            >
+              <option value="none">不分組</option>
+              <option value="date">依日期</option>
+              <option value="month">依月份</option>
+              <option value="category">依分類</option>
+              <option value="account">依帳戶</option>
+            </select>
+            <label className="fin-check">
+              <input
+                type="checkbox"
+                checked={deleted}
+                onChange={(event) => setDeleted(event.target.checked)}
+              />
+              包含已刪除
+            </label>
+            <button
+              type="button"
+              onClick={clearFilters}
+              disabled={!activeFilters}
+            >
+              清除進階篩選
+            </button>
+          </div>
+        )}
       </div>
       <div className="fin-category-actions fin-io">
         <button type="button" onClick={() => setImporting(true)}>

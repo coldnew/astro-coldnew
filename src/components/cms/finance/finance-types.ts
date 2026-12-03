@@ -42,5 +42,6 @@ export type Shared = {
   call: ReturnType<typeof useFinance>;
   onSaved: (status: string) => void;
   onError: (error: string) => void;
+  onShowAccounts: () => void;
   version: number;
 };

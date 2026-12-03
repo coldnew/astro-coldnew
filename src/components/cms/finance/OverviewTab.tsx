@@ -50,11 +50,6 @@ export function OverviewTab(
   return (
     <div className="fin-overview">
       <QuickEntry {...props} focus={props.focusEntry} />
-      {open.length === 0 && (
-        <p className="fin-empty">
-          還沒有帳戶。先到「帳戶」建立現金、銀行或信用卡帳戶，就能開始記帳。
-        </p>
-      )}
       {currencies.length > 1 && (
         <div className="fin-total" role="group" aria-label="合計淨資產">
           合計淨資產（{overview.baseCurrency}）

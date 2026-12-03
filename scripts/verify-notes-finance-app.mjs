@@ -96,12 +96,11 @@ try {
     await page.goto(`${origin}/app?workspace=${ws}`);
     await page.getByRole('button', { name: '理財', exact: true }).click();
     const app = page.getByRole('region', { name: '理財' });
-    await app.getByText('還沒有帳戶').waitFor();
+    await app.getByRole('button', { name: '建立帳戶' }).click();
     const tab = (label) =>
       app.getByRole('tab', { name: label, exact: true }).click();
 
     // Accounts of different types.
-    await tab('帳戶');
     const addAccount = async (title, type, opening) => {
       const form = app.getByRole('form', { name: '新增帳戶' });
       await form.getByLabel('新帳戶名稱').fill(title);
@@ -131,6 +130,9 @@ try {
     // Quick entry; a known payee brings back its category and account.
     await tab('總覽');
     const quick = app.getByRole('form', { name: '記一筆' });
+    assert.equal(await quick.getByLabel('日期').isVisible(), false);
+    await quick.locator('.fin-entry-options summary').click();
+    await quick.getByLabel('備註').fill('午餐');
     const record = async (fields) => {
       if (fields.kind)
         await quick.getByRole('radio', { name: fields.kind }).click();
@@ -156,6 +158,7 @@ try {
       category: '飲食/午餐',
       account: '錢包',
     });
+    await quick.locator('.fin-entry-saved').waitFor();
     await quick.getByRole('radio', { name: '收入' }).click();
     await quick.getByLabel('對象').fill('麵店');
     assert.equal(await quick.getByLabel('分類').inputValue(), '飲食/午餐');
@@ -209,16 +212,31 @@ try {
 
     // Transactions: filter, running balance, edit with splits.
     await tab('交易');
+    await app.getByRole('button', { name: '篩選', exact: true }).click();
     const table = app.locator('table.fin-table');
     await table.waitFor();
     assert.equal(await table.locator('tbody tr:not(.fin-group)').count(), 4);
     await app.getByLabel('分類篩選').selectOption('飲食');
+    await app.getByRole('button', { name: '篩選（1）' }).click();
+    assert.equal(await app.getByLabel('分類篩選').isVisible(), false);
+    await app.getByRole('button', { name: '篩選（1）' }).click();
     await app.getByText('2 筆', { exact: false }).first().waitFor();
     assert.equal(await table.locator('tbody tr:not(.fin-group)').count(), 2);
     await app.getByLabel('分類篩選').selectOption('');
     await app.getByLabel('帳戶篩選').selectOption({ label: '錢包' });
     await table.getByRole('columnheader', { name: '餘額' }).waitFor();
     await app.getByLabel('分組').selectOption('none');
+    await page.waitForFunction(() => {
+      const rows = document.querySelectorAll(
+        'table.fin-table tbody tr:not(.fin-group)'
+      );
+      return (
+        rows.length === 3 &&
+        rows[0]
+          ?.querySelector('td:nth-child(7)')
+          ?.textContent?.includes('1,800')
+      );
+    });
     const balancesShown = await table
       .locator('tbody tr td:nth-child(7)')
       .allInnerTexts();
@@ -289,6 +307,24 @@ try {
     await page.setViewportSize({ width: 390, height: 800 });
     await tab('總覽');
     await app.getByRole('form', { name: '記一筆' }).waitFor();
+    const tabs = app.getByRole('tablist', { name: '理財分頁' });
+    assert(
+      await tabs.evaluate(
+        (element) => element.scrollWidth > element.clientWidth
+      )
+    );
+    assert((await tabs.boundingBox()).height < 60);
+    await tab('分類');
+    assert(
+      await tabs.evaluate((element) => {
+        const active = element
+          .querySelector('[aria-selected="true"]')
+          .getBoundingClientRect();
+        const bounds = element.getBoundingClientRect();
+        return active.left >= bounds.left && active.right <= bounds.right + 1;
+      })
+    );
+    await tab('總覽');
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth + 1

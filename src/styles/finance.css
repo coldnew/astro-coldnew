@@ -115,6 +115,15 @@
 .fin-quick input[aria-label="對象"], .fin-quick input[aria-label="分類"], .fin-quick input[aria-label="新帳戶名稱"], .fin-quick input[aria-label="新分類名稱"] { flex: 1 1 160px; }
 .fin-quick input[aria-label="備註"], .fin-quick input[aria-label="標籤"] { flex: 1 1 120px; }
 .fin-quick small { flex-basis: 100%; }
+.fin-entry-options { flex: 1 1 100%; min-width: 0; border-top: 1px solid var(--fin-c-e7e6e2); padding-top: 6px; }
+.fin-entry-options summary { width: fit-content; color: var(--fin-text-muted); cursor: pointer; }
+.fin-entry-options summary small { margin-left: 8px; color: var(--fin-text); }
+.fin-entry-option-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.fin-entry-option-fields label { display: grid; gap: 4px; min-width: 0; color: var(--fin-text-muted); font-size: 12px; }
+.fin-entry-option-fields input { width: 100%; color: var(--fin-text); font-size: 14px; }
+.fin-entry-error, .fin-entry-saved { flex: 1 1 100%; margin: 2px 0 0; font-size: 12px; }
+.fin-entry-error { color: var(--fin-c-b34f46); }
+.fin-entry-saved { color: var(--fin-c-7e9b8d); }
 .fin-app button { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border: 1px solid var(--fin-c-deddd9); border-radius: 6px; background: var(--fin-bg); cursor: pointer; white-space: nowrap; }
 .fin-app button:disabled { opacity: .5; cursor: default; }
 .fin-app .fin-tabs button, .fin-app .fin-kinds button { border-width: 0 0 2px; border-radius: 0; }
@@ -124,6 +133,9 @@
 .fin-in { color: var(--fin-c-7e9b8d); }
 .fin-out { color: var(--fin-c-b34f46); }
 .fin-empty { padding: 28px; border: 1px dashed var(--fin-c-deddd9); border-radius: 8px; color: var(--fin-text-muted); text-align: center; }
+.fin-entry-start { margin-bottom: 16px; }
+.fin-entry-start h2 { margin: 0 0 4px; color: var(--fin-text); font-size: 18px; }
+.fin-entry-start p { margin: 0 0 14px; }
 .fin-metrics { display: grid; gap: 12px; margin-bottom: 20px; }
 .fin-metric-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .fin-metric-group > div { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--fin-c-e7e6e2); border-radius: 8px; }
@@ -139,8 +151,10 @@
 .fin-account-list small, .fin-recent small, .fin-account-main small { color: var(--fin-text-muted); font-size: 12px; }
 .fin-recent li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 4px; }
 .fin-recent li > span:last-child, .fin-account-list button > span:last-child, .fin-account-main > span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.fin-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
-.fin-filters input[type="search"] { flex: 1 1 180px; }
+.fin-filter-controls { margin-bottom: 8px; }
+.fin-filter-primary, .fin-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fin-filter-primary input[type="search"] { flex: 1 1 180px; }
+.fin-filters { margin-top: 8px; }
 .fin-check { display: inline-flex; align-items: center; gap: 4px; color: var(--fin-text-muted); font-size: 13px; }
 .fin-summary { margin: 0 0 8px; color: var(--fin-text-muted); font-size: 13px; }
 .fin-bulk { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; padding: 8px 10px; border-radius: 6px; background: var(--fin-surface-muted); }
@@ -184,11 +198,17 @@
 .fin-app .fin-category-actions button { padding: 2px 6px; }
 @media (max-width: 760px) {
   .fin-app { padding: 20px 16px 48px; }
+  .fin-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .fin-tabs button { flex: 0 0 auto; min-height: 44px; }
   .fin-metric-group { grid-template-columns: minmax(0, 1fr); }
   .fin-columns { grid-template-columns: minmax(0, 1fr); }
   .fin-quick > * { flex: 1 1 100%; }
   .fin-quick .fin-kinds { flex: 1 1 100%; }
   .fin-quick input[aria-label="金額"] { width: auto; }
+  .fin-app .fin-entry-quick > :is(input, select) { flex: 1 1 100%; min-height: 44px; font-size: 16px; }
+  .fin-entry-quick > button.fin-primary { justify-content: center; min-height: 44px; }
+  .fin-entry-option-fields { grid-template-columns: minmax(0, 1fr); }
+  .fin-filter-primary :is(input, select, button) { min-height: 40px; }
   .fin-dialog-grid { grid-template-columns: minmax(0, 1fr); }
   .fin-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
   .fin-split input[aria-label$="備註"] { grid-column: 1 / -1; grid-row: 2; }

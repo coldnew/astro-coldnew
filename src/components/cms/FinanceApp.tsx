@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccountsTab } from './finance/AccountsTab';
 import { BillsTab } from './finance/BillsTab';
 import { BudgetsTab } from './finance/BudgetsTab';
@@ -60,7 +60,21 @@ export function FinanceApp({
   const [status, setStatus] = useState('');
   const [version, setVersion] = useState(0);
   const [accountFilter, setAccountFilter] = useState('');
+  const tabsRef = useRef<HTMLDivElement>(null);
   const reload = useCallback(() => setVersion((n) => n + 1), []);
+  useEffect(() => {
+    if (!overview) return;
+    const tabs = tabsRef.current;
+    const active = tabs?.querySelector<HTMLElement>(`[data-fin-tab="${tab}"]`);
+    if (!tabs || !active) return;
+    const left =
+      active.getBoundingClientRect().left -
+      tabs.getBoundingClientRect().left +
+      tabs.scrollLeft;
+    if (left < tabs.scrollLeft) tabs.scrollLeft = left;
+    else if (left + active.offsetWidth > tabs.scrollLeft + tabs.clientWidth)
+      tabs.scrollLeft = left + active.offsetWidth - tabs.clientWidth;
+  }, [tab, overview]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: version means reload
   useEffect(() => {
     let live = true;
@@ -97,6 +111,7 @@ export function FinanceApp({
     call,
     onSaved: saved,
     onError: setError,
+    onShowAccounts: () => onTab('accounts'),
     version,
     workspace: workspaceId,
   };
@@ -106,10 +121,16 @@ export function FinanceApp({
         <h1>理財</h1>
         <span className="fin-muted">{workspaceName}</span>
       </header>
-      <div className="fin-tabs" role="tablist" aria-label="理財分頁">
+      <div
+        ref={tabsRef}
+        className="fin-tabs"
+        role="tablist"
+        aria-label="理財分頁"
+      >
         {TABS.map(([key, label]) => (
           <button
             key={key}
+            data-fin-tab={key}
             type="button"
             role="tab"
             aria-selected={tab === key}

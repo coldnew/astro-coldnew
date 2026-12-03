@@ -1,3 +1,10 @@
+## FIN-UX01 理財操作與手機版改善（2026-12-03）
+
+- [x] 快速記帳以金額、對象、分類與帳戶為主；日期、標籤、備註收進可展開區域，記錄結果就近顯示。無帳戶時提供直達建立帳戶的入口。
+- [x] 交易頁保留期間與搜尋在前，其他篩選可展開並顯示使用數量；手機理財分頁單列捲動，切換分頁時自動顯示目前分頁。
+- 驗證：Chromium／Firefox `verify-notes-finance-app`、`verify-notes-finance-currency` 通過；`astro check` 0 errors；320px／390px 畫面無水平溢出；Node 24 notes build 與伺服器重啟後本機／ZeroTier API 檢查通過。
+- Tag 決策：minor，理財操作流程有使用者可見的改善；首個 `v0.1.0` 的 REL03 前置仍待完成，累積於 Unreleased，不建立 tag。
+
 # 本機筆記工作區與靜態 Blog
 
 ## LINK-ANNOTATION01 連結卡片與私人 AI 摘要（2026-11-26）

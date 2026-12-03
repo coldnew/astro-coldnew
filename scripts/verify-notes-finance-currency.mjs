@@ -159,6 +159,7 @@ try {
     );
     // The USD account's ledger shows the USD side.
     await app.getByRole('tab', { name: '交易' }).click();
+    await app.getByRole('button', { name: '篩選', exact: true }).click();
     await app.getByLabel('帳戶篩選').selectOption({ label: '美金' });
     const table = app.locator('table.fin-table');
     await table.getByText('USD 100.00').first().waitFor();

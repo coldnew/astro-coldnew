@@ -10,7 +10,7 @@ export function QuickEntry({
   overview,
   call,
   onSaved,
-  onError,
+  onShowAccounts,
   focus = 0,
 }: Shared & { focus?: number }) {
   const open = overview.accounts.filter((item) => !item.archived);
@@ -25,6 +25,7 @@ export function QuickEntry({
   const [tags, setTags] = useState('');
   const [memo, setMemo] = useState('');
   const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ text: string; error: boolean }>();
   const touched = useRef(false);
   const amountRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -65,15 +66,18 @@ export function QuickEntry({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const value = cleanAmount(amount, currency);
-    if (!account) return onError('請先在「帳戶」建立帳戶');
-    if (!value || Number(value) <= 0) return onError('請輸入大於零的金額');
-    if (kind === 'transfer' && !toAccountId) return onError('請選擇轉入帳戶');
+    const fail = (text: string) => {
+      setFeedback({ text, error: true });
+    };
+    if (!account) return fail('請先在「帳戶」建立帳戶');
+    if (!value || Number(value) <= 0) return fail('請輸入大於零的金額');
+    if (kind === 'transfer' && !toAccountId) return fail('請選擇轉入帳戶');
     const target = open.find((item) => item.id === toAccountId);
     const crossing =
       kind === 'transfer' && target && target.currency !== currency;
     const arrived = crossing ? cleanAmount(toAmount, target.currency) : '';
     if (crossing && !arrived)
-      return onError(`請輸入轉入的 ${target.currency} 金額`);
+      return fail(`請輸入轉入的 ${target.currency} 金額`);
     setBusy(true);
     try {
       await call('/transactions', {
@@ -89,24 +93,38 @@ export function QuickEntry({
         tags,
         memo,
       });
-      onSaved(
-        `已記一筆：${payee || (kind === 'transfer' ? '轉帳' : category || '未分類')} ${money(Math.round(Number(value) * 10 ** (currency === 'JPY' ? 0 : 2)), currency)}`
-      );
+      const text = `已記一筆：${payee || (kind === 'transfer' ? '轉帳' : category || '未分類')} ${money(Math.round(Number(value) * 10 ** (currency === 'JPY' ? 0 : 2)), currency)}`;
+      onSaved(text);
+      setFeedback({ text, error: false });
       setAmount('');
       setToAmount('');
       setPayee('');
       setMemo('');
       setTags('');
       touched.current = false;
-      amountRef.current?.focus();
+      if (!matchMedia('(pointer: coarse)').matches) amountRef.current?.focus();
     } catch (reason) {
-      onError(message(reason));
+      fail(message(reason));
     } finally {
       setBusy(false);
     }
   };
+  if (open.length === 0)
+    return (
+      <section className="fin-empty fin-entry-start" aria-label="開始記帳">
+        <h2>先建立一個帳戶</h2>
+        <p>建立現金或銀行帳戶後，就能記下第一筆收支。</p>
+        <button type="button" className="fin-primary" onClick={onShowAccounts}>
+          建立帳戶
+        </button>
+      </section>
+    );
   return (
-    <form className="fin-quick" aria-label="記一筆" onSubmit={submit}>
+    <form
+      className="fin-quick fin-entry-quick"
+      aria-label="記一筆"
+      onSubmit={submit}
+    >
       <div className="fin-kinds" role="radiogroup" aria-label="類型">
         {(
           [
@@ -120,7 +138,10 @@ export function QuickEntry({
             type="button"
             role="radio"
             aria-checked={kind === key}
-            onClick={() => setKind(key)}
+            onClick={() => {
+              setKind(key);
+              setFeedback(undefined);
+            }}
           >
             {label}
           </button>
@@ -132,7 +153,10 @@ export function QuickEntry({
         inputMode="decimal"
         placeholder={`金額（${currency}）`}
         value={amount}
-        onChange={(event) => setAmount(event.target.value)}
+        onChange={(event) => {
+          setAmount(event.target.value);
+          setFeedback(undefined);
+        }}
       />
       <input
         aria-label="對象"
@@ -197,28 +221,53 @@ export function QuickEntry({
             />
           ) : null;
         })()}
-      <input
-        aria-label="日期"
-        type="date"
-        value={date}
-        onChange={(event) => setDate(event.target.value)}
-      />
-      <input
-        aria-label="標籤"
-        placeholder="標籤（逗號分隔）"
-        list="fin-tags"
-        value={tags}
-        onChange={(event) => setTags(event.target.value)}
-      />
-      <input
-        aria-label="備註"
-        placeholder="備註"
-        value={memo}
-        onChange={(event) => setMemo(event.target.value)}
-      />
       <button type="submit" className="fin-primary" disabled={busy}>
-        <Plus size={15} aria-hidden="true" /> 記一筆
+        <Plus size={15} aria-hidden="true" /> {busy ? '記錄中…' : '記一筆'}
       </button>
+      <details className="fin-entry-options">
+        <summary>
+          日期、標籤與備註{' '}
+          <small>{date === dayText(new Date()) ? '今天' : date}</small>
+        </summary>
+        <div className="fin-entry-option-fields">
+          <label>
+            日期
+            <input
+              aria-label="日期"
+              type="date"
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+            />
+          </label>
+          <label>
+            標籤
+            <input
+              aria-label="標籤"
+              placeholder="逗號分隔"
+              list="fin-tags"
+              value={tags}
+              onChange={(event) => setTags(event.target.value)}
+            />
+          </label>
+          <label>
+            備註
+            <input
+              aria-label="備註"
+              placeholder="補充說明"
+              value={memo}
+              onChange={(event) => setMemo(event.target.value)}
+            />
+          </label>
+        </div>
+      </details>
+      {feedback && (
+        <p
+          className={feedback.error ? 'fin-entry-error' : 'fin-entry-saved'}
+          role={feedback.error ? 'alert' : undefined}
+        >
+          {feedback.text}
+        </p>
+      )}
       <datalist id="fin-payees">
         {overview.payees.map((item) => (
           <option key={item.payee} value={item.payee} />
