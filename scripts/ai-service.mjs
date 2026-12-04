@@ -246,9 +246,15 @@ export function createAiService(
         timeoutSeconds > 180
       )
         throw new ContentError('逾時必須介於 5–180 秒');
-      const apiKey = payload.clearApiKey
-        ? ''
-        : text(payload.apiKey ?? '', 4096, '金鑰') || current.apiKey;
+      const typedKey = text(payload.apiKey ?? '', 4096, '金鑰');
+      const sameOrigin =
+        new URL(endpoint).origin === new URL(current.endpoint).origin;
+      if (current.apiKey && !sameOrigin && !payload.clearApiKey && !typedKey)
+        throw new ContentError(
+          'API 網址已變更，請填寫新金鑰或明確清除舊金鑰',
+          400
+        );
+      const apiKey = payload.clearApiKey ? '' : typedKey || current.apiKey;
       if (/[\r\n]/.test(apiKey)) throw new ContentError('金鑰不得包含換行');
       const value = {
         enabled: payload.enabled,

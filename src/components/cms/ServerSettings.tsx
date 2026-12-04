@@ -40,6 +40,13 @@ function previewGatewayEndpoint(raw: string) {
     return '';
   }
 }
+function sameEndpointOrigin(a: string, b: string) {
+  try {
+    return new URL(a).origin === new URL(b).origin;
+  } catch {
+    return false;
+  }
+}
 
 const KEY_HINTS = {
   official: 'OpenAI 官方 API 必須填寫金鑰。',
@@ -107,6 +114,7 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [page, setPage] = useState<'ai' | 'cards' | 'pwa'>('ai');
   const [settings, setSettings] = useState<Settings>();
+  const savedEndpoint = useRef('');
   const [key, setKey] = useState('');
   const [clear, setClear] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -149,6 +157,7 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
     const abort = new AbortController();
     aiRequest<Settings>('settings', undefined, abort.signal)
       .then((loaded) => {
+        savedEndpoint.current = loaded.endpoint;
         setSettings(loaded);
         // Saved settings already name a provider: offer its models at once.
         if (loaded.endpoint) loadModels(loaded);
@@ -253,13 +262,13 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
                     setBusy(true);
                     setMessage('');
                     try {
-                      setSettings(
-                        await aiRequest<Settings>('settings', {
-                          ...settings,
-                          apiKey: key,
-                          clearApiKey: clear,
-                        })
-                      );
+                      const saved = await aiRequest<Settings>('settings', {
+                        ...settings,
+                        apiKey: key,
+                        clearApiKey: clear,
+                      });
+                      savedEndpoint.current = saved.endpoint;
+                      setSettings(saved);
                       setKey('');
                       setClear(false);
                       setChanged(false);
@@ -321,7 +330,12 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
                         value={key}
                         placeholder={
                           settings.hasApiKey
-                            ? '已儲存；留白保留原金鑰'
+                            ? sameEndpointOrigin(
+                                settings.endpoint,
+                                savedEndpoint.current
+                              )
+                              ? '已儲存；留白保留原金鑰'
+                              : '請填寫新金鑰，或在下方清除舊金鑰'
                             : '選填（依 Gateway 需求）'
                         }
                         onChange={(event) => {
@@ -332,6 +346,16 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
                       />
                       <small>
                         {KEY_HINTS[draftProvider(settings.endpoint)]}
+                        {settings.hasApiKey &&
+                          !sameEndpointOrigin(
+                            settings.endpoint,
+                            savedEndpoint.current
+                          ) && (
+                            <>
+                              {' '}
+                              網址目的地已變更，請填寫新金鑰或勾選清除舊金鑰。
+                            </>
+                          )}
                       </small>
                     </label>
                     {settings.hasApiKey && (

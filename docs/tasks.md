@@ -1,3 +1,9 @@
+## SET01 AI 金鑰綁定 API 目的地（2026-12-04）
+
+- [x] 已儲存金鑰只在相同 scheme／host／port 的端點留白保留；改 hostname、port 或由 HTTPS 降為 HTTP 時須填入新金鑰或明確清除。相同服務的路徑變更可保留原金鑰，設定介面直接提示所需動作。
+- 驗證：假 provider 測試涵蓋跨目的地拒絕、HTTPS 降級拒絕、同 origin 路徑變更、清除及新填金鑰；未傳出舊金鑰。AI service／Agent API／可靠儲存共 35 項測試、Astro check、修改檔 Biome 通過；腳本型別檢查僅有未提交 LeetCode runner 既有診斷。
+- Tag 決策：patch，修正 AI 憑證可能送往新目的地的設定流程；累積於 Unreleased，本次不建立 tag。
+
 ## AGENT-API01 內建 Agent 經本機 API 讀寫筆記（2026-12-04）
 
 - [x] notes server 為內建 Agent 提供帶獨立 token 的 loopback HTTP 入口；Agent 列舉、讀取與儲存頁面經同一筆記 API，寫入仍由 server 的可靠儲存與版本檢查執行。
@@ -1406,7 +1412,7 @@ Tag 評估：本次只新增規劃，不發版；MNT 各項為內部重構，完
 
 詳見 [settings-review.md](./settings-review.md)。目前伺服器設定實際只有 AI；已有金鑰遮蔽、0600、原子寫入與 revision，應在其上補強，不重做儲存層。以下與 SYS07／SYS14／245 交叉對應，不另建競爭設定中心；本次未修改真實設定、runtime 或部署。
 
-- [ ] SET01 將 AI 憑證與目的地綁定。驗收：變更 hostname／HTTP 降級時不能留白沿用舊金鑰；同服務路徑變更有明確規則，新填／清除／保留的意圖分開驗證。臨時假服務已重現現況會把舊 Authorization 帶到新 hostname，未讀取真人金鑰或發出網路請求。（優先處理；SYS14）
+- [x] SET01 將 AI 憑證與目的地綁定。驗收：變更 hostname／HTTP 降級時不能留白沿用舊金鑰；同服務路徑變更有明確規則，新填／清除／保留的意圖分開驗證。臨時假服務已重現現況會把舊 Authorization 帶到新 hostname，未讀取真人金鑰或發出網路請求。（優先處理；SYS14）
 - [ ] SET02 加入設定 schema version、讀取驗證與安全遷移。驗收：缺檔、損毀 JSON、錯型欄位、未知版本及原子寫入失敗各有處理；保留問題原檔，不能自動覆寫遺失設定；保留 secret redaction／0600／revision。
 - [ ] SET03 完成設定載入／儲存／測試／衝突的恢復介面。驗收：載入失敗可重試，409 可重新讀取／比較／保留草稿，未儲存和測試中狀態一致；重試不丟金鑰輸入意圖，不永久卡在舊 revision。（依賴 SET02）
 - [ ] SET04 定義設定範圍並整合入口。驗收：瀏覽器偏好、工作區預設、單頁 frontmatter、伺服器設定與公開網站設定各有明確來源及作用範圍；保留現有已實作設定、不做無效開關，集中設定頁不等於把所有內容改成全域。（245；依賴 SYS01）

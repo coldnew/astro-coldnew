@@ -45,6 +45,59 @@ test('settings redact secrets, preserve blank keys, clear explicitly and reject 
   });
   expect((await ai.save({ ...next, clearApiKey: true })).hasApiKey).toBe(false);
 });
+test('saved AI key stays bound to its origin when the endpoint changes', async () => {
+  const calls: Array<{ url: string; authorization: string | undefined }> = [];
+  const { ai, settings } = await fixture(
+    async (url: unknown, init: RequestInit) => {
+      calls.push({
+        url: String(url),
+        authorization: (init.headers as Record<string, string>)?.Authorization,
+      });
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: 'ok' } }] })
+      );
+    }
+  );
+  const pathChanged = await ai.save({
+    ...settings,
+    endpoint: 'https://api.openai.com/v2/chat/completions',
+    apiKey: '',
+  });
+  expect(pathChanged.hasApiKey).toBe(true);
+  await expect(
+    ai.save({
+      ...pathChanged,
+      endpoint: 'https://other.example.com/v1',
+      apiKey: '',
+    })
+  ).rejects.toMatchObject({ status: 400 });
+  await expect(
+    ai.save({
+      ...pathChanged,
+      endpoint: 'http://api.openai.com/v1',
+      apiKey: '',
+    })
+  ).rejects.toMatchObject({ status: 400 });
+  expect(calls).toHaveLength(0);
+  const cleared = await ai.save({
+    ...pathChanged,
+    endpoint: 'https://other.example.com/v1',
+    clearApiKey: true,
+  });
+  expect(cleared.hasApiKey).toBe(false);
+  const replaced = await ai.save({
+    ...cleared,
+    endpoint: 'https://third.example.com/v1',
+    apiKey: 'new-key',
+  });
+  await ai.generate({ instruction: 'test', context: 'fixture' });
+  expect(calls).toEqual([
+    {
+      url: replaced.endpoint,
+      authorization: 'Bearer new-key',
+    },
+  ]);
+});
 test('proxy adds server credential and only sends requested context', async () => {
   let request: RequestInit | undefined;
   const { ai } = await fixture(async (_url: unknown, init: RequestInit) => {
@@ -453,6 +506,7 @@ test('gateway base URLs normalize cleanly and fastModel routes fast tier request
   const saved = await ai.save({
     ...current,
     endpoint: 'https://llm.example.com/v1',
+    clearApiKey: true,
     model: 'main-m',
     fastModel: 'fast-m',
   });
