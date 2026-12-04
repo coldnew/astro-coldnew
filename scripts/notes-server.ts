@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, realpath } from 'node:fs/promises';
 import { createServer, type RequestListener } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
@@ -24,6 +25,13 @@ if (!preview)
 // CSS of the entry and of every chunk it imports: Vite moves styles shared
 // with the editor (e.g. diagrams) into a shared chunk.
 const previewCss: string[] = [];
+let resolveAgentOrigin: (origin: string) => void = () => {};
+let rejectAgentOrigin: (error: Error) => void = () => {};
+const agentOrigin = new Promise<string>((resolve, reject) => {
+  resolveAgentOrigin = resolve;
+  rejectAgentOrigin = reject;
+});
+const agentApiToken = randomBytes(32).toString('base64url');
 const collectCss = (key: string, seen = new Set<string>()) => {
   if (seen.has(key) || !manifest[key]) return;
   seen.add(key);
@@ -46,6 +54,8 @@ const api = createWorkspaceApi({
   browserOrigin:
     process.env.NOTES_BROWSER_ORIGIN ??
     `${transport.tls ? 'https' : 'http'}://127.0.0.1:${port}`,
+  agentApiOrigin: () => agentOrigin,
+  agentApiToken,
 });
 const mime: Record<string, string> = {
   '.js': 'text/javascript',
@@ -97,6 +107,15 @@ const handler: RequestListener = (req, res) => {
     }
   });
 };
+// Agent page operations traverse the same HTTP API on a loopback-only
+// listener, including when the user-facing listener uses TLS.
+const agentServer = createServer(handler);
+agentServer.on('error', rejectAgentOrigin);
+agentServer.listen(0, '127.0.0.1', () => {
+  const address = agentServer.address();
+  if (address && typeof address !== 'string')
+    resolveAgentOrigin(`http://127.0.0.1:${address.port}`);
+});
 const server = transport.tls
   ? createHttpsServer(transport.tls, handler)
   : createServer(handler);
@@ -131,6 +150,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.on(signal, () => {
     // Event streams never end on their own; close them so the server can.
     api.closeEvents();
+    agentServer.close();
     redirectServer?.close();
     server.close(() => {
       void api.close().finally(() => process.exit(0));

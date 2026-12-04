@@ -20,6 +20,7 @@ import { timeNotePhase, timeNotePhaseSync } from './lib/note-timing.mjs';
  *   documentId: string,
  *   creating: boolean,
  *   baseRevision?: string,
+ *   agentBefore?: string | null,
  *   expectedRevision?: string,
  *   resultRevision?: string,
  *   state: 'intent' | 'prepared' | 'committed' | 'completed' | 'not-applied',
@@ -115,6 +116,9 @@ export function createReliableNoteSave({
       if (
         record.version !== 1 ||
         record.id !== id ||
+        (record.agentBefore !== undefined &&
+          record.agentBefore !== null &&
+          typeof record.agentBefore !== 'string') ||
         typeof record.documentId !== 'string' ||
         !record.documentId.trim() ||
         typeof record.creating !== 'boolean' ||
@@ -181,9 +185,10 @@ export function createReliableNoteSave({
   }
   /**
    * @param {NotePayload} payload
+   * @param {{ agentBefore?: string | null }} [options]
    * @returns {Promise<SaveResult>}
    */
-  async function run(payload) {
+  async function run(payload, { agentBefore } = {}) {
     if (
       !validId(payload?.requestId) ||
       (payload.patch === undefined
@@ -260,6 +265,7 @@ export function createReliableNoteSave({
         documentId: previous?.id ?? randomUUID(),
         creating: !payload.revision,
         baseRevision: payload.revision,
+        ...(agentBefore !== undefined ? { agentBefore } : {}),
         state: 'intent',
         startedAt: new Date().toISOString(),
       };
@@ -384,15 +390,16 @@ export function createReliableNoteSave({
   }
   /**
    * @param {NotePayload} payload
+   * @param {{ agentBefore?: string | null }} [options]
    * @returns {Promise<SaveResult>}
    */
-  async function execute(payload) {
+  async function execute(payload, options = {}) {
     if (!validId(payload?.requestId))
       throw new ContentError('無效的儲存識別碼。');
     await locate();
     const key = `${root}/${payload.requestId}`;
     const previous = queues.get(key) ?? Promise.resolve();
-    const next = previous.catch(() => {}).then(() => run(payload));
+    const next = previous.catch(() => {}).then(() => run(payload, options));
     queues.set(key, next);
     try {
       return await next;
@@ -400,5 +407,11 @@ export function createReliableNoteSave({
       if (queues.get(key) === next) queues.delete(key);
     }
   }
-  return { execute };
+  /** @param {string} requestId */
+  async function receipt(requestId) {
+    if (!validId(requestId)) throw new ContentError('無效的儲存識別碼。');
+    await locate();
+    return read(requestId);
+  }
+  return { execute, receipt };
 }

@@ -12,6 +12,7 @@ import {
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { imageFileMime, isHeifImage } from '../src/lib/image-files.ts';
 import { hasUnresolvedOfflineReferences } from '../src/lib/offline-attachment-refs.ts';
+import { createAgentPageApi } from './agent-page-api.mjs';
 import { createAiService } from './ai-service.mjs';
 import { createAiRoutes } from './api/ai-routes.mjs';
 import { createAssetRoutes } from './api/asset-routes.mjs';
@@ -92,7 +93,7 @@ import { createWorkspaceWatcher } from './workspace-watcher.mjs';
 /** @import { StoredPage } from './note-types' */
 
 /**
- * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean, browserOrigin?: string }} options
+ * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean, browserOrigin?: string, agentApiOrigin?: () => Promise<string>, agentApiToken?: string }} options
  */
 export function createWorkspaceApi({
   root = pagesDir(),
@@ -101,6 +102,8 @@ export function createWorkspaceApi({
   serveRoot = false,
   renderPreview,
   browserOrigin,
+  agentApiOrigin,
+  agentApiToken,
   // Servers pass true so publishing deploys the site; tests never deploy.
   deploy = false,
   // Commit each publish to the workspace repository. Defaults to on only for
@@ -508,6 +511,10 @@ export function createWorkspaceApi({
       refreshRepos: true,
     };
   }
+  const agentPages =
+    agentApiOrigin && agentApiToken
+      ? createAgentPageApi({ origin: agentApiOrigin, token: agentApiToken })
+      : null;
   const agent = createChatAgent({
     repoTools,
     browserTools: browserOrigin
@@ -516,14 +523,17 @@ export function createWorkspaceApi({
     diagramTools,
     complete: ai.complete,
     completeStream: ai.completeStream,
-    notes: store,
+    notes: agentPages ?? store,
     chats,
     noteTools: createNoteTools({
       root: BLOG_DIR,
-      store,
+      store: agentPages ?? store,
       save: async (payload) =>
         (await withSource(() => reliableSave.execute(payload))).post,
       checkpoint: aiCheckpoint,
+      ...(agentPages
+        ? { saveWithCheckpoint: agentPages.saveWithCheckpoint }
+        : {}),
       activity: {
         writing: (turnId, pageId) => presence.aiWriting(turnId, pageId),
         done: async (turnId, changes) => {
@@ -1159,6 +1169,10 @@ export function createWorkspaceApi({
     detail,
     getRequestBody,
     sendJson,
+    agentToken: agentApiToken,
+    store,
+    aiCheckpoint,
+    withSource,
   });
   const assetRoutes = createAssetRoutes({
     BLOG_DIR,

@@ -1,3 +1,10 @@
+## AGENT-API01 內建 Agent 經本機 API 讀寫筆記（2026-12-04）
+
+- [x] notes server 為內建 Agent 提供帶獨立 token 的 loopback HTTP 入口；Agent 列舉、讀取與儲存頁面經同一筆記 API，寫入仍由 server 的可靠儲存與版本檢查執行。
+- [x] Agent 儲存收據保留操作前版本 ID；原 requestId 重試回傳同一版本 ID，過期 revision 拒絕覆寫。AIST02 其餘外部入口與整合驗收仍待完成。
+- 驗證：Agent API／可靠儲存 17 項測試通過；修改檔 Biome 通過。腳本型別檢查仍受未提交的 LeetCode runner 既有診斷影響。
+- Tag 決策：不發版；內部 Agent 讀寫邊界的階段性實作，AIST02 尚未完成，不建立 tag。
+
 ## AI-UX15 Esc 離開 AI 提示（2026-12-04）
 
 - [x] AI 側欄即使 `@` 建議開著也能以一次 Esc 關閉，關閉後焦點回到頁首 ✦ AI；全頁對話按 Esc 返回原筆記或最近的 AI 對話列表。

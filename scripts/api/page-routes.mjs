@@ -1,5 +1,6 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
+import { timingSafeEqual } from 'node:crypto';
 import { ContentError } from '../content-store.mjs';
 import { noteTimingHeader, timeNoteSave } from '../lib/note-timing.mjs';
 import { exportNotes } from '../note-export.mjs';
@@ -115,7 +116,12 @@ export function createPageReadRoutes({
  * save, and saving a page with or without a request receipt. Dispatched
  * after the Git routes, where their `if` blocks stood.
  *
- * @param {Pick<RouteServices, 'workspaces' | 'linkRenames' | 'reliableSave' | 'savePost' | 'detail' | 'getRequestBody' | 'sendJson'>} services
+ * @param {Pick<RouteServices, 'workspaces' | 'linkRenames' | 'reliableSave' | 'savePost' | 'detail' | 'getRequestBody' | 'sendJson'> & {
+ *   agentToken?: string,
+ *   store?: RouteServices['store'],
+ *   aiCheckpoint?: RouteServices['aiCheckpoint'],
+ *   withSource?: RouteServices['withSource'],
+ * }} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createPageWriteRoutes({
@@ -126,8 +132,57 @@ export function createPageWriteRoutes({
   detail,
   getRequestBody,
   sendJson,
+  agentToken,
+  store,
+  aiCheckpoint,
+  withSource,
 }) {
   return [
+    ...(agentToken && store && aiCheckpoint && withSource
+      ? [
+          {
+            method: 'POST',
+            path: '/api/cms/agent/save',
+            handler: async (
+              /** @type {import('./route-table.mjs').RouteContext} */ {
+                req,
+                res,
+              }
+            ) => {
+              const expected = Buffer.from(`Bearer ${agentToken}`);
+              const actual = Buffer.from(
+                String(req.headers.authorization ?? '')
+              );
+              if (
+                expected.length !== actual.length ||
+                !timingSafeEqual(expected, actual)
+              )
+                throw new ContentError('Agent API 認證失敗', 403);
+              const payload = parseJsonObject(await getRequestBody(req));
+              if (payload.path && !payload.revision)
+                throw new ContentError('修改筆記需要 revision', 400);
+              if (payload.revision && !payload.path)
+                throw new ContentError('修改筆記需要 path', 400);
+              const receipt = await reliableSave.receipt(payload.requestId);
+              let before = receipt?.agentBefore ?? null;
+              if (payload.path && !receipt) {
+                const page = await store.read(payload.path);
+                if (page.revision !== payload.revision)
+                  throw new ContentError('筆記已變更，請重新讀取後再修改', 409);
+                if (page.frontmatter?.locked)
+                  throw new ContentError('這篇筆記已鎖定，不能修改', 409);
+                const checkpoint = await aiCheckpoint(page);
+                before = typeof checkpoint === 'string' ? checkpoint : null;
+              }
+              const saved = await withSource(() =>
+                reliableSave.execute(payload, { agentBefore: before })
+              );
+              sendJson(res, 200, { post: detail(saved.post), before });
+              return;
+            },
+          },
+        ]
+      : []),
     {
       method: 'GET',
       path: '/api/cms/link-renames',

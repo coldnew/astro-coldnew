@@ -2,7 +2,7 @@
 /** @import { ContentStore, NotePayload, PageSummary, StoredPage } from './note-types' */
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
+import { readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -459,10 +459,12 @@ export const EDIT_TOOLS = [
 /**
  * @param {object} options
  * @param {string} options.root   The notes folder (workspace/pages).
- * @param {ContentStore} options.store  Content store (list/read).
+ * @param {Pick<ContentStore, 'list' | 'read'>} options.store  Content store (list/read).
  * @param {(payload: NotePayload) => Promise<StoredPage>} options.save  Normal save.
  * @param {(page: StoredPage) => Promise<string|null>} options.checkpoint
  *   Forced checkpoint of the current text; returns its version id.
+ * @param {(payload: NotePayload) => Promise<{ post: StoredPage, before: string | null }>} [options.saveWithCheckpoint]
+ *   HTTP API save that creates the version checkpoint inside the notes service.
  * @param {{
  *   writing?: (turnId: string, pageId: string) => void,
  *   done?: (turnId: string, changes: ChangeRecord[]) => Promise<CommitOutcome | undefined | void>,
@@ -474,6 +476,7 @@ export function createNoteTools({
   store,
   save,
   checkpoint,
+  saveWithCheckpoint,
   activity = {},
 }) {
   /** @param {StoredPage} page */
@@ -703,8 +706,11 @@ export function createNoteTools({
     if (context.changes.length >= MAX_WRITES)
       return { error: `一次回答最多修改 ${MAX_WRITES} 次` };
     if (page) activity.writing?.(context.turnId, page.id);
-    const before = page ? await checkpoint(page) : null;
-    const saved = await save(payload);
+    const before = page && !saveWithCheckpoint ? await checkpoint(page) : null;
+    const response = saveWithCheckpoint
+      ? await saveWithCheckpoint(payload)
+      : { post: await save(payload), before };
+    const saved = response.post;
     if (!page) activity.writing?.(context.turnId, saved.id);
     const diff = changeDiff(page?.markdown ?? '', saved.markdown ?? '');
     const record = {
@@ -716,7 +722,7 @@ export function createNoteTools({
         /** @type {{ title?: string }} */ (saved).title ||
         String(saved.frontmatter?.title ?? ''),
       path: saved.path,
-      before,
+      before: response.before,
       revision: saved.revision,
       ...(change.fields ? { fields: change.fields } : {}),
       ...changeSize(page?.markdown ?? '', saved.markdown ?? ''),
