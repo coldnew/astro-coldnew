@@ -977,6 +977,7 @@ export function CmsApp() {
   const [serverSettingsOpen, setServerSettingsOpen] = useState(false);
   const [gitOpen, setGitOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const aiTriggerRef = useRef<HTMLButtonElement>(null);
   const [aiDrawerChatId, setAiDrawerChatId] = useAiDrawerChat();
   const [selectionColors, setSelectionColors] =
     useState<SelectionColorTarget | null>(null);
@@ -5629,6 +5630,22 @@ export function CmsApp() {
   };
   const openChatRef = useRef(openChat);
   openChatRef.current = openChat;
+  const returnFromChat = (dock: boolean) => {
+    if (
+      aiReturn &&
+      allPosts.some((post) => post.id === aiReturn.id && !post.deletedAt)
+    ) {
+      const id = chatId;
+      void selectPost(aiReturn.path).then((opened) => {
+        if (opened === false) return;
+        setAiDrawerChatId(id);
+        setAiOpen(dock);
+        if (!dock) requestAnimationFrame(() => aiTriggerRef.current?.focus());
+      });
+      return;
+    }
+    openLibrary('push', 'chats');
+  };
   /** Opens an empty chat; its file is written with the first message. */
   const newChat = async () => openChat(NEW_CHAT);
   const deleteChat = async (id: string) => {
@@ -8452,6 +8469,7 @@ export function CmsApp() {
             <button
               type="button"
               className="cms-ai-topbar-trigger"
+              ref={aiTriggerRef}
               aria-label="✦ AI"
               title="用 AI 協助寫作或畫架構圖"
               aria-expanded={aiOpen}
@@ -8918,19 +8936,13 @@ export function CmsApp() {
                 : null
             }
             onNewChat={() => void newChat()}
+            onEscape={() => returnFromChat(false)}
             onCollapse={
               aiReturn &&
               allPosts.some(
                 (post) => post.id === aiReturn.id && !post.deletedAt
               )
-                ? () => {
-                    const id = chatId;
-                    void selectPost(aiReturn.path).then((opened) => {
-                      if (opened === false) return;
-                      setAiDrawerChatId(id);
-                      setAiOpen(true);
-                    });
-                  }
+                ? () => returnFromChat(true)
                 : undefined
             }
             onOpenPage={openPageById}
@@ -9224,7 +9236,10 @@ export function CmsApp() {
               selection={aiSelection || undefined}
               onClearSelection={() => setAiSelection('')}
               drawer
-              onClose={() => setAiOpen(false)}
+              onClose={() => {
+                setAiOpen(false);
+                requestAnimationFrame(() => aiTriggerRef.current?.focus());
+              }}
               onNewChat={() => setAiDrawerChatId(NEW_CHAT)}
               onExpand={() => {
                 if (selectedPost?.id)

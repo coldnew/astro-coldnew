@@ -309,6 +309,16 @@ try {
       /根據文中的元件與關係草擬一張架構圖/
     );
     assert.equal(await panel.locator('.cms-chat-message.user').count(), 0);
+    await composer.fill('@參考');
+    await panel.getByRole('option', { name: /參考資料/ }).waitFor();
+    await composer.press('Escape');
+    await panel.waitFor({ state: 'detached' });
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute('aria-label') === '✦ AI'
+    );
+    await aiButton.click();
+    await composer.waitFor();
+    assert.equal(await panel.locator('.cms-chat-message.user').count(), 0);
     await composer.fill('總結這篇筆記的重點（包含圖片內容）');
     await composer.press('Enter');
     await panel
@@ -389,6 +399,12 @@ try {
     await page.screenshot({
       path: `agent-screenshots/ai-panel-${name}-1440-full.png`,
     });
+    await full.getByRole('textbox', { name: '詢問 AI' }).press('Escape');
+    await page.getByRole('textbox', { name: '筆記標題' }).waitFor();
+    await panel.waitFor({ state: 'detached' });
+    await aiButton.click();
+    await panel.getByText('我提出了兩項修改，請檢視後套用。').waitFor();
+    await panel.getByRole('button', { name: '展開為全頁' }).click();
     await full.getByRole('button', { name: '收合為側欄' }).click();
     await panel.getByText('我提出了兩項修改，請檢視後套用。').waitFor();
     await page.getByRole('textbox', { name: '筆記標題' }).waitFor();

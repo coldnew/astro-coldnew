@@ -159,6 +159,7 @@ export function ChatView({
   onClearSelection,
   drawer = false,
   onClose,
+  onEscape,
   onNewChat,
   onExpand,
   onCollapse,
@@ -187,6 +188,8 @@ export function ChatView({
   /** Docked beside a note; otherwise the expanded full-page panel. */
   drawer?: boolean;
   onClose?: () => void;
+  /** Leave the full-page chat with Escape when it has no close button. */
+  onEscape?: () => void;
   onNewChat?: () => void;
   /** Docked: open this chat as the full page (⤢). */
   onExpand?: () => void;
@@ -494,16 +497,17 @@ export function ChatView({
       className={`cms-chat${drawer ? ' is-drawer' : ' is-expanded'}`}
       aria-label="AI 對話"
       onKeyDown={(event) => {
+        const leave = onEscape ?? onClose;
         if (
           event.key !== 'Escape' ||
-          !onClose ||
+          !leave ||
           event.nativeEvent.isComposing ||
           event.keyCode === 229
         )
           return;
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        leave();
       }}
     >
       <header className="cms-chat-header">
@@ -1066,12 +1070,6 @@ export function ChatView({
                 if (event.key === 'Enter' || event.key === 'Tab') {
                   event.preventDefault();
                   addRef(mentionItems[mentionIndex] ?? mentionItems[0]);
-                  return;
-                }
-                if (event.key === 'Escape') {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setMention(null);
                   return;
                 }
               }

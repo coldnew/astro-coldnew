@@ -1,3 +1,10 @@
+## AI-UX15 Esc 離開 AI 提示（2026-12-04）
+
+- [x] AI 側欄即使 `@` 建議開著也能以一次 Esc 關閉，關閉後焦點回到頁首 ✦ AI；全頁對話按 Esc 返回原筆記或最近的 AI 對話列表。
+- [x] 行內 AI 提示在輸入框、選單及預覽中按 Esc 直接捨棄並回到編輯器，不儲存任何內容。
+- 驗證：`verify-notes-ai-agent`、`verify-notes-inline-ai`（Chromium／Firefox 與手機版）通過；`astro check` 0 errors、Biome 變更檔通過；Node 24 notes build 與伺服器重啟後本機／ZeroTier API 檢查通過。
+- Tag 決策：patch，修正 AI 提示鍵盤離開流程；首個 `v0.1.0` 的 REL03 前置仍待完成，累積於 Unreleased，不建立 tag。
+
 ## AI-UX14 筆記寫作與架構圖入口（2026-12-04）
 
 - [x] ✦ AI 從手機「筆記工具」移至頁首；對目前筆記提供續寫草稿、改善文字與畫架構圖，按下先填入可編輯的要求，使用者送出後才呼叫 AI。新對話簡化為寫作導向，手機抽屜保留可見的工作與輸入框。

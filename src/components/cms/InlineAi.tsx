@@ -600,14 +600,6 @@ export function InlineAi({
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // Keys that confirm an IME candidate belong to the IME.
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      if (mention) setMention(null);
-      else if (submenu) setSubmenu(null);
-      else discard();
-      return;
-    }
     if (phase === 'streaming') return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (!items.length) return;
@@ -624,6 +616,17 @@ export function InlineAi({
       event.preventDefault();
       items[highlighted]?.run();
     }
+  };
+  const onDialogKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (
+      event.key !== 'Escape' ||
+      event.nativeEvent.isComposing ||
+      event.keyCode === 229
+    )
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    discard();
   };
 
   const settingsError = error && needsAiSettings(error.code);
@@ -811,6 +814,7 @@ export function InlineAi({
         }}
         role="dialog"
         aria-label="✦ AI"
+        onKeyDown={onDialogKeyDown}
       >
         {previewBox}
         {!narrow && prompt}
@@ -821,6 +825,7 @@ export function InlineAi({
           style={{ bottom: keyboard }}
           role="dialog"
           aria-label="✦ AI 提示"
+          onKeyDown={onDialogKeyDown}
         >
           {prompt}
         </div>
