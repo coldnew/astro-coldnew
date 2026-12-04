@@ -1,4 +1,11 @@
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import {
+  chmod,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
@@ -44,6 +51,65 @@ test('settings redact secrets, preserve blank keys, clear explicitly and reject 
     status: 409,
   });
   expect((await ai.save({ ...next, clearApiKey: true })).hasApiKey).toBe(false);
+});
+test('missing settings stay on disk until saved, and valid legacy settings migrate on save', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'notes-ai-legacy-'));
+  roots.push(root);
+  const ai = createAiService(root);
+  const file = path.join(root, 'server-settings.json');
+  const initial = await ai.settings();
+  expect(initial.schemaVersion).toBe(1);
+  await expect(stat(file)).rejects.toMatchObject({ code: 'ENOENT' });
+  const saved = await ai.save({ ...initial, model: 'legacy-model' });
+  const { schemaVersion: _version, ...legacy } = JSON.parse(
+    await readFile(file, 'utf8')
+  );
+  const raw = `${JSON.stringify(legacy)}\n`;
+  await writeFile(file, raw);
+  const loaded = await ai.settings();
+  expect(loaded.schemaVersion).toBe(1);
+  expect(loaded.model).toBe(saved.model);
+  expect(await readFile(file, 'utf8')).toBe(raw);
+  await ai.save({ ...loaded, model: 'migrated-model' });
+  expect(JSON.parse(await readFile(file, 'utf8')).schemaVersion).toBe(1);
+  expect((await stat(file)).mode & 0o777).toBe(0o600);
+});
+test('damaged, wrong-type, and unknown-version settings remain untouched', async () => {
+  const { ai, root } = await fixture();
+  const file = path.join(root, 'server-settings.json');
+  const valid = JSON.parse(await readFile(file, 'utf8'));
+  for (const invalid of [
+    '{broken',
+    '[]',
+    JSON.stringify({ ...valid, enabled: 'yes' }),
+    JSON.stringify({ ...valid, timeoutSeconds: '60' }),
+    JSON.stringify({ ...valid, repoFolders: {} }),
+    JSON.stringify({ ...valid, schemaVersion: 2 }),
+    JSON.stringify({ ...valid, model: undefined }),
+  ]) {
+    await writeFile(file, invalid);
+    await expect(ai.settings()).rejects.toMatchObject({ status: 409 });
+    await expect(ai.save({ revision: 'invalid' })).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(await readFile(file, 'utf8')).toBe(invalid);
+  }
+});
+test('failed atomic settings write preserves the previous file and revision', async () => {
+  if (process.getuid?.() === 0) return;
+  const { ai, root, settings } = await fixture();
+  const file = path.join(root, 'server-settings.json');
+  const raw = await readFile(file, 'utf8');
+  await chmod(root, 0o500);
+  try {
+    await expect(
+      ai.save({ ...settings, model: 'must-not-be-saved' })
+    ).rejects.toThrow();
+    expect(await readFile(file, 'utf8')).toBe(raw);
+    expect((await ai.settings()).revision).toBe(settings.revision);
+  } finally {
+    await chmod(root, 0o700);
+  }
 });
 test('saved AI key stays bound to its origin when the endpoint changes', async () => {
   const calls: Array<{ url: string; authorization: string | undefined }> = [];

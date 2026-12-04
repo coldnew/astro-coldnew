@@ -5,7 +5,9 @@ import path from 'node:path';
 import { ContentError } from './content-store.mjs';
 import { checkRepoFolders, DEFAULT_REPO_FOLDERS } from './repo-access.mjs';
 
+const SETTINGS_SCHEMA_VERSION = 1;
 const defaults = {
+  schemaVersion: SETTINGS_SCHEMA_VERSION,
   enabled: false,
   endpoint: 'https://api.openai.com/v1/chat/completions',
   model: '',
@@ -182,6 +184,72 @@ function archifyPathSetting(value) {
     throw new ContentError('archify 路徑必須是絕對路徑或 ~/ 路徑');
   return path;
 }
+
+/** @param {string} message */
+const storedSettingsError = (message) =>
+  Object.assign(new ContentError(message, 409), { code: 'settings_invalid' });
+
+/**
+ * Validate both the current schema and legacy files without changing the file
+ * on read. A successful save writes the current schema atomically.
+ * @param {unknown} input
+ * @returns {AiSettings}
+ */
+function parseStoredSettings(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw storedSettingsError('伺服器設定檔格式無效，請檢查原檔');
+  const saved = /** @type {Record<string, unknown>} */ (input);
+  if (
+    saved.schemaVersion !== undefined &&
+    saved.schemaVersion !== SETTINGS_SCHEMA_VERSION
+  )
+    throw Object.assign(
+      new ContentError('伺服器設定檔版本不支援，請保留原檔並檢查版本', 409),
+      { code: 'settings_version_unsupported' }
+    );
+  const keys = Object.keys(defaults);
+  if (
+    Object.keys(saved).some((key) => !keys.includes(key)) ||
+    (saved.schemaVersion !== undefined &&
+      keys.some((key) => !Object.hasOwn(saved, key)))
+  )
+    throw storedSettingsError('伺服器設定檔欄位不相容，請檢查原檔');
+  const value = {
+    ...defaults,
+    .../** @type {Partial<AiSettings>} */ (saved),
+  };
+  for (const key of ['enabled', 'allowEdits', 'commitEdits', 'repoRemote'])
+    if (typeof value[/** @type {keyof AiSettings} */ (key)] !== 'boolean')
+      throw storedSettingsError('伺服器設定檔欄位型別無效，請檢查原檔');
+  for (const [key, limit] of Object.entries({
+    endpoint: 2048,
+    model: 200,
+    fastModel: 200,
+    apiKey: 4096,
+    systemPrompt: 8000,
+    archifyPath: 1024,
+  })) {
+    const field = value[/** @type {keyof AiSettings} */ (key)];
+    if (typeof field !== 'string' || field.length > limit)
+      throw storedSettingsError('伺服器設定檔欄位型別無效，請檢查原檔');
+  }
+  if (
+    !Number.isInteger(value.timeoutSeconds) ||
+    value.timeoutSeconds < 5 ||
+    value.timeoutSeconds > 180 ||
+    (value.enabled && !value.model) ||
+    /[\r\n]/.test(value.apiKey)
+  )
+    throw storedSettingsError('伺服器設定檔欄位值無效，請檢查原檔');
+  try {
+    normalizeGatewayEndpoint(value.endpoint);
+    archifyPathSetting(value.archifyPath);
+    checkRepoFolders(value.repoFolders);
+  } catch {
+    throw storedSettingsError('伺服器設定檔欄位值無效，請檢查原檔');
+  }
+  return value;
+}
 /**
  * @param {string} root
  * @param {{ fetchImpl?: typeof fetch, now?: () => Date }} [options]
@@ -214,13 +282,21 @@ export function createAiService(
   };
   /** @returns {Promise<AiSettings>} */
   async function read() {
+    let raw;
     try {
-      return { ...defaults, ...JSON.parse(await readFile(file, 'utf8')) };
+      raw = await readFile(file, 'utf8');
     } catch (error) {
       if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT')
         return { ...defaults };
       throw error;
     }
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw storedSettingsError('伺服器設定檔 JSON 損毀，請保留原檔並修復');
+    }
+    return parseStoredSettings(parsed);
   }
   /** @param {Record<string, any>} payload parsed request body */
   async function save(payload) {
@@ -257,6 +333,7 @@ export function createAiService(
       const apiKey = payload.clearApiKey ? '' : typedKey || current.apiKey;
       if (/[\r\n]/.test(apiKey)) throw new ContentError('金鑰不得包含換行');
       const value = {
+        schemaVersion: SETTINGS_SCHEMA_VERSION,
         enabled: payload.enabled,
         endpoint,
         model,
