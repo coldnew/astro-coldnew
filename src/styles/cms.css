@@ -1412,6 +1412,9 @@
 .cms-workspace-home-link { border: 0; padding: 3px 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .cms-workspace-home-link:hover { text-decoration: underline; }
 .cms-topbar-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.cms-ai-topbar-trigger { flex: 0 0 auto; min-height: 34px; padding: 5px 10px; border: 1px solid var(--cms-border-strong); border-radius: 8px; background: var(--cms-bg); color: var(--cms-text); font: inherit; cursor: pointer; }
+.cms-ai-topbar-trigger[aria-expanded='true'] { border-color: var(--cms-accent); background: var(--cms-c-f5fafd); }
+.cms-ai-topbar-trigger:disabled { opacity: .5; cursor: default; }
 .cms-save-status { max-width: 160px; overflow: hidden; text-overflow: ellipsis; color: var(--cms-c-aaa9a4); font-size: 10px; white-space: nowrap; }
 .cms-toolbar-actions, .cms-page-actions, .cms-tabs { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
 .cms-topbar :is(.cms-toolbar-actions, .cms-page-actions) :is(button, a) { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; padding: 5px; border: 0; border-radius: 4px; background: transparent; color: var(--cms-text-muted); text-decoration: none; cursor: pointer; }
@@ -2105,6 +2108,11 @@ body:has(.cms-cross-selection-colors) .cms-format-toolbar { display: none; }
 @media (prefers-reduced-motion: reduce) { .cms-chat-thinking { animation: none; } }
 .cms-chat-error { margin: 0; padding: 8px 12px; border-radius: 6px; background: var(--cms-c-fdebec); color: var(--cms-c-9f2f2d); font-size: 14px; }
 .cms-chat-footer { position: sticky; bottom: 0; padding: 8px 0 16px; background: linear-gradient(transparent, var(--cms-bg) 18%); }
+.cms-chat-page-tasks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.cms-chat-page-tasks button { min-height: 38px; padding: 6px 8px; border: 1px solid var(--cms-border-strong); border-radius: 8px; background: var(--cms-bg); color: var(--cms-text); font: inherit; font-size: 13px; cursor: pointer; }
+.cms-chat-page-tasks button:hover, .cms-chat-page-tasks button:focus-visible { border-color: var(--cms-accent); background: var(--cms-c-f5fafd); }
+.cms-chat-page-tasks button:disabled { opacity: .5; cursor: default; }
+.cms-chat-unsaved-hint { margin: 0 0 8px; color: var(--cms-text-muted); font-size: 12px; }
 .cms-chat-context-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .cms-chat-context-pill { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 9px; border: 1px solid var(--cms-border-strong); border-radius: 999px; background: var(--cms-bg); color: var(--cms-text-muted); font: inherit; font-size: 12px; cursor: pointer; }
 .cms-chat-context-pill.is-active { border-color: var(--cms-accent); background: var(--cms-c-f5fafd); color: var(--cms-text); }
@@ -2131,6 +2139,9 @@ body:has(.cms-cross-selection-colors) .cms-format-toolbar { display: none; }
   .cms-ai-drawer { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: min(82dvh, 680px); border-left: 0; border-top: 1px solid var(--cms-border-strong); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 32px var(--cms-c-00000033); }
 }
 @media (max-width: 640px) { .cms-chat { padding: 16px 16px 0; } .cms-chat-header { flex-wrap: wrap; } .cms-chat-question { max-width: 92%; } }
+@media (max-width: 640px) { .cms-chat-page-tasks button { min-height: 44px; } }
+@media (max-width: 640px) { .cms-ai-topbar-trigger { min-height: 44px; } }
+@media (max-width: 640px) { .cms-chat.is-drawer .cms-chat-empty { padding: 14px 0; } .cms-chat.is-drawer .cms-chat-context-bar { flex-wrap: nowrap; overflow-x: auto; } .cms-chat.is-drawer .cms-chat-context-pill { flex: 0 0 auto; max-width: 72vw; } }
 
 /* Yoopta's inline code mark ships a fixed light chip. */
 .cms-editor .yoopta-mark-code { background-color: var(--cms-code-bg); }

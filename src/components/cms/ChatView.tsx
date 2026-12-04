@@ -98,11 +98,23 @@ const SUGGESTIONS = [
   '幫我找出提到「部署」的筆記',
 ];
 
-const PAGE_SUGGESTIONS = [
-  '總結這篇筆記的重點（包含圖片內容）',
-  '檢查這篇文章的結構、錯字與可補強處',
-  '列出這篇筆記中的待辦與後續行動',
-];
+const PAGE_TASKS = [
+  {
+    label: '續寫草稿',
+    prompt:
+      '請閱讀目前筆記，接著寫下一段草稿。保持原本語氣與格式，先讓我預覽，再決定是否放入筆記。',
+  },
+  {
+    label: '改善文字',
+    prompt:
+      '請閱讀目前筆記，改善段落結構、語句與錯字。先提出可檢查的修改，等我確認後再套用。',
+  },
+  {
+    label: '畫架構圖',
+    prompt:
+      '請閱讀目前筆記，根據文中的元件與關係草擬一張架構圖。若資料不足，標示你的假設；先產生可預覽的圖表，等我確認後再插入筆記。',
+  },
+] as const;
 
 function DiffLines({ diff }: { diff: string }) {
   return (
@@ -434,8 +446,13 @@ export function ChatView({
     return page ? `${page.icon ? `${page.icon} ` : ''}${page.title}` : '';
   };
   const lastFailed = chat?.messages.at(-1)?.error;
-  const suggestions =
-    activePage && includeActivePage ? PAGE_SUGGESTIONS : SUGGESTIONS;
+  const prepareTask = (prompt: string) => {
+    setIncludeActivePage(true);
+    setText((current) =>
+      current.trim() ? `${current.trim()}\n\n${prompt}` : prompt
+    );
+    requestAnimationFrame(() => input.current?.focus());
+  };
   const mentionItems = mention
     ? matchMentionPages(
         pages,
@@ -588,25 +605,29 @@ export function ChatView({
           <div className="cms-chat-empty">
             <h1>
               {activePage && includeActivePage
-                ? `詢問「${activePage.title || '目前筆記'}」`
+                ? '讓 AI 協助這篇筆記'
                 : '今天想從筆記裡找什麼？'}
             </h1>
             <p>
-              {allowEdits
-                ? 'AI 會閱讀完整筆記（包含圖片）後回答並附上來源。已允許 AI 直接修改筆記，每項修改都能復原。'
-                : 'AI 會閱讀完整筆記（包含圖片）後回答並附上來源。要修改筆記時會先列出差異，你按「套用」才寫入，也能隨時復原。'}
+              {activePage && includeActivePage
+                ? allowEdits
+                  ? '選擇下方工作，補充要求後送出。AI 會讀取已儲存的筆記，修改後可復原。'
+                  : '選擇下方工作，補充要求後送出。AI 會讀取已儲存的筆記，修改與圖表先預覽再套用。'
+                : 'AI 可搜尋筆記、整理資料並附上來源。'}
             </p>
-            <div className="cms-chat-suggestions">
-              {suggestions.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => void send(item)}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
+            {(!activePage || !includeActivePage) && (
+              <div className="cms-chat-suggestions">
+                {SUGGESTIONS.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => void send(item)}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
         {chat?.messages.map((message, index) => {
@@ -869,6 +890,29 @@ export function ChatView({
         <div ref={end} />
       </div>
       <div className="cms-chat-footer">
+        {activePage && (
+          <div
+            className="cms-chat-page-tasks"
+            role="group"
+            aria-label="協助寫作"
+          >
+            {PAGE_TASKS.map((task) => (
+              <button
+                key={task.label}
+                type="button"
+                disabled={sending}
+                onClick={() => prepareTask(task.prompt)}
+              >
+                {task.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {activePage && activePageUnsaved && (
+          <p className="cms-chat-unsaved-hint">
+            目前有未儲存的編輯；AI 會讀取上次儲存的版本。
+          </p>
+        )}
         <div
           className="cms-chat-context-bar"
           role="group"
@@ -989,7 +1033,7 @@ export function ChatView({
             aria-label="詢問 AI"
             placeholder={
               activePage && includeActivePage
-                ? `詢問「${activePage.title || '這篇筆記'}」，或用 @ 加入其他頁面…`
+                ? '補充要求，或直接問 AI…'
                 : '詢問你的筆記，或用 @ 加入頁面…'
             }
             rows={1}

@@ -8449,20 +8449,21 @@ export function CmsApp() {
                   {status}
                 </span>
               )}
+            <button
+              type="button"
+              className="cms-ai-topbar-trigger"
+              aria-label="✦ AI"
+              title="用 AI 協助寫作或畫架構圖"
+              aria-expanded={aiOpen}
+              disabled={Boolean(syntaxError) || conflict}
+              onClick={() => {
+                annotationController.close();
+                setAiOpen(!aiOpen);
+              }}
+            >
+              ✦ AI
+            </button>
             <CompactNoteActions>
-              <button
-                type="button"
-                aria-label="✦ AI"
-                title="✦ AI 對話面板"
-                aria-expanded={aiOpen}
-                disabled={Boolean(syntaxError) || conflict}
-                onClick={() => {
-                  annotationController.close();
-                  setAiOpen(!aiOpen);
-                }}
-              >
-                ✦<span className="cms-secondary-action-label">AI</span>
-              </button>
               {selectedPath && mode === 'visual' && (
                 <button
                   type="button"

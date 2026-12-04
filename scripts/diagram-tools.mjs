@@ -18,8 +18,8 @@ export const MAX_DIAGRAM_ATTEMPTS = 4;
 export const DIAGRAM_TOOL_NAMES = new Set(['diagram_guide', 'render_diagram']);
 
 const DIAGRAM_HINT = [
-  '使用者要求用 archify 畫圖（架構、流程、時序、資料流、狀態、ERD、類別、樹狀、時間軸、瀑布）時：',
-  '先用 inspect_repo／read_repo_file 讀懂 repository，再用 diagram_guide(type) 取得 JSON 格式，最後用 render_diagram 送出完整 candidate 物件。',
+  '使用者要求畫圖（架構、流程、時序、資料流、狀態、ERD、類別、樹狀、時間軸、瀑布）時，使用 archify 產生可預覽的圖表：',
+  '先讀取使用者指定的來源：目前筆記用 read_note，repository 才用 inspect_repo／read_repo_file。接著用 diagram_guide(type) 取得 JSON 格式，最後用 render_diagram 送出完整 candidate 物件。',
   'repository 架構預設用 architecture，檔案／模組結構用 tree。主要元素的 sources 用 read_repo_file 看到的路徑與行號；meta.repository、meta.output 由系統填入。',
   `render_diagram 回傳驗證錯誤時依 errors 與 hint 修正後重送，最多修正 ${MAX_DIAGRAM_ATTEMPTS - 1} 次。`,
   '成功後只用一句話說明圖表內容，不要貼出 JSON 或 HTML。',

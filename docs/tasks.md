@@ -1,3 +1,10 @@
+## AI-UX14 筆記寫作與架構圖入口（2026-12-04）
+
+- [x] ✦ AI 從手機「筆記工具」移至頁首；對目前筆記提供續寫草稿、改善文字與畫架構圖，按下先填入可編輯的要求，使用者送出後才呼叫 AI。新對話簡化為寫作導向，手機抽屜保留可見的工作與輸入框。
+- [x] 畫圖指示依來源讀取：筆記使用 `read_note`，僅 repository 圖使用 `inspect_repo`／`read_repo_file`。產生的圖表維持先預覽、再套用；有未儲存編輯時提示 AI 讀取上次儲存版本。
+- 驗證：`verify-notes-ai-agent`、`verify-notes-ai`、`verify-notes-archify` 通過；`archify-runner.test.ts` 13 項、`astro check` 0 errors、Biome 變更檔通過；320px 手機 AI 抽屜無水平溢出，畫架構圖可填入要求而不送出。Node 24 notes build 與伺服器重啟後本機／ZeroTier API 檢查通過。
+- Tag 決策：minor，改善筆記 AI 寫作與圖表入口；首個 `v0.1.0` 的 REL03 前置仍待完成，累積於 Unreleased，不建立 tag。
+
 ## FIN-UX01 理財操作與手機版改善（2026-12-03）
 
 - [x] 快速記帳以金額、對象、分類與帳戶為主；日期、標籤、備註收進可展開區域，記錄結果就近顯示。無帳戶時提供直達建立帳戶的入口。

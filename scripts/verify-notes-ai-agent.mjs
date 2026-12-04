@@ -301,8 +301,16 @@ try {
     // 3. A streamed answer that reads the note's image.
     await panel.getByRole('button', { name: '開新對話' }).click();
     await panel
-      .getByRole('button', { name: '總結這篇筆記的重點（包含圖片內容）' })
+      .getByRole('group', { name: '協助寫作' })
+      .getByRole('button', { name: '畫架構圖' })
       .click();
+    assert.match(
+      await composer.inputValue(),
+      /根據文中的元件與關係草擬一張架構圖/
+    );
+    assert.equal(await panel.locator('.cms-chat-message.user').count(), 0);
+    await composer.fill('總結這篇筆記的重點（包含圖片內容）');
+    await composer.press('Enter');
     await panel
       .getByText(/我已讀取這篇筆記與裡面的截圖，圖片是一張 1×1 的測試 PNG。/)
       .waitFor();

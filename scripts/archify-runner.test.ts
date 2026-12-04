@@ -202,6 +202,20 @@ describe.skipIf(!archify.found)('with the installed archify', () => {
     expect(await typeGuide(archify, 'nope')).toHaveProperty('error');
   });
 
+  test('a diagram based on a note does not require a repository', async () => {
+    const tools = createDiagramTools({
+      settings: async () => ({ archifyPath: archify.path }),
+      store: createDiagramStore({ dir: path.join(home, 'pending') }),
+      home,
+    });
+    const prepared = await tools.prepare();
+    expect(prepared.hint).toContain('目前筆記用 read_note');
+    expect(prepared.hint).toContain('repository 才用 inspect_repo');
+    expect(prepared.tools.map((tool) => tool.function.name)).toContain(
+      'render_diagram'
+    );
+  });
+
   test('inline AI reads a repo, repairs one failed validation and returns a preview', async () => {
     const pages = [
       {
@@ -324,7 +338,14 @@ describe.skipIf(!archify.found)('with the installed archify', () => {
 });
 
 describe('render_diagram limits and fallback', () => {
-  const setup = (results: { ok: boolean }[]) => {
+  const setup = (
+    results: Array<{
+      ok: boolean;
+      candidate?: { meta: { title: string } };
+      html?: Buffer;
+      evidence?: boolean;
+    }>
+  ) => {
     const store = { put: async () => '00000000-0000-4000-8000-000000000000' };
     return createDiagramTools({
       settings: async () => ({}),
@@ -339,6 +360,29 @@ describe('render_diagram limits and fallback', () => {
         },
     });
   };
+  test('a note diagram can produce a preview without a repository', async () => {
+    const tools = setup([
+      {
+        ok: true,
+        candidate: { meta: { title: '筆記架構' } },
+        html: Buffer.from('<svg></svg>'),
+        evidence: false,
+      },
+    ]);
+    const context: Record<string, unknown> = {
+      requireDiagramPage: true,
+      activePageId: 'p1',
+    };
+    expect(
+      await tools.run(
+        'render_diagram',
+        { type: 'architecture', candidate: {} },
+        context
+      )
+    ).toMatchObject({ ok: true });
+    expect(context).toHaveProperty('diagram.repo', '');
+    expect(context).toHaveProperty('diagram.title', '筆記架構');
+  });
   test(`stops after ${MAX_DIAGRAM_ATTEMPTS} attempts`, async () => {
     const tools = setup([]);
     const context: Record<string, unknown> = {};
