@@ -1,0 +1,27 @@
+# Private notes data never enters an image or the build context.
+workspace/
+backups/
+# Secrets and local settings.
+.env
+.env.*
+!.env.production.example
+.mcp.json
+.claude/
+.codex/
+# Build output, caches and dependencies are rebuilt in the image.
+node_modules/
+dist/
+dist-notes/
+.generated/
+.astro/
+cache/
+repo-cache/
+ai-diagrams/
+# Git metadata and local tooling.
+.git/
+agent-screenshots/
+.agent-screenshots/
+.playwright-mcp/
+ref/
+test*
+*.bak

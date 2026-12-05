@@ -1,0 +1,93 @@
+# syntax=docker/dockerfile:1.7
+# Production images: public blog, private notes and the agent worker are
+# separate targets. Build from a clean checkout; private notes are never in
+# the build context (.dockerignore). The blog build only receives the
+# published snapshots through the `publications` build context.
+ARG NODE_IMAGE=node:24-bookworm-slim
+ARG PLAYWRIGHT_IMAGE=mcr.microsoft.com/playwright:v1.59.1-noble
+ARG NGINX_IMAGE=nginxinc/nginx-unprivileged:1.27-alpine
+
+FROM ${NODE_IMAGE} AS deps
+WORKDIR /app
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+    npm_config_update_notifier=false \
+    npm_config_fund=false
+COPY package.json package-lock.json ./
+RUN npm ci
+
+FROM ${NODE_IMAGE} AS runtime-deps
+WORKDIR /app
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+    npm_config_update_notifier=false \
+    npm_config_fund=false
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+
+FROM deps AS notes-build
+COPY . .
+RUN npm run notes:build
+
+FROM deps AS blog-build
+COPY . .
+# Published snapshots only (workspace/publications/blog), never pages.
+COPY --from=publications . /app/workspace/publications/blog/
+ENV PUBLICATION_DIR=/app/workspace/publications/blog
+RUN npm run build
+
+# Public static blog on an unprivileged nginx (port 8080).
+FROM ${NGINX_IMAGE} AS blog
+COPY docker/nginx-blog.conf /etc/nginx/conf.d/default.conf
+COPY --from=blog-build /app/dist /usr/share/nginx/html
+EXPOSE 8080
+
+# Private notes: the only service that mounts notes data (/data).
+FROM ${NODE_IMAGE} AS notes
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git ca-certificates tini \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+ENV NODE_ENV=production \
+    WORKSPACE_DIR=/data/workspace \
+    NOTES_ASSET_DIR=/app/dist-notes \
+    NOTES_DEPLOY=0 \
+    HOME=/data/home
+COPY --from=runtime-deps /app/node_modules ./node_modules
+COPY package.json tsconfig.json ./
+COPY scripts ./scripts
+COPY src ./src
+COPY astro ./astro
+COPY --from=notes-build /app/dist-notes ./dist-notes
+RUN mkdir -p /data && chown node:node /data
+USER node
+VOLUME ["/data"]
+EXPOSE 4321
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:4321/api/workspace/pages').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+ENTRYPOINT ["tini", "--"]
+CMD ["node", "--import", "tsx", "scripts/notes-server.ts", "--host", "0.0.0.0", "--port", "4321"]
+
+# Agent worker: Git checkouts, the browser and archify. Official Playwright
+# image (browsers and their system libraries); no notes data, only /tmp.
+FROM ${PLAYWRIGHT_IMAGE} AS worker
+COPY --from=deps /usr/local/bin/node /usr/local/bin/node
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git ca-certificates tini \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+ENV NODE_ENV=production \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
+    AGENT_WORKER_HOST=0.0.0.0 \
+    AGENT_WORKER_PORT=4400 \
+    AGENT_WORKER_CACHE=/tmp/agent-worker \
+    HOME=/tmp
+COPY --from=runtime-deps /app/node_modules ./node_modules
+COPY package.json tsconfig.json ./
+COPY scripts ./scripts
+COPY src ./src
+COPY astro ./astro
+USER pwuser
+EXPOSE 4400
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:4400/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+ENTRYPOINT ["tini", "--"]
+CMD ["node", "--import", "tsx", "scripts/agent-worker-server.mjs"]

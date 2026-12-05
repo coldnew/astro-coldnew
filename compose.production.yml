@@ -1,0 +1,105 @@
+# Production: public blog, private notes and the agent worker as separate
+# containers. Only `notes` mounts notes data. Start with
+#   docker compose -f compose.production.yml --env-file .env.production up -d --build
+# from a clean checkout (see docs/docker-production.md).
+name: blog-production
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  init: false
+
+services:
+  blog:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: Dockerfile.production
+      target: blog
+      additional_contexts:
+        # Published snapshots only; never the notes pages.
+        publications: ${PUBLICATIONS_DIR:-./workspace/publications/blog}
+    read_only: true
+    tmpfs: [/tmp]
+    ports: ["${BLOG_BIND:-127.0.0.1}:${BLOG_PORT:-8080}:8080"]
+    networks: [public]
+
+  notes:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: Dockerfile.production
+      target: notes
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      AGENT_WORKER_URL: http://worker:4400
+      AGENT_WORKER_TOKEN: ${AGENT_WORKER_TOKEN:?set AGENT_WORKER_TOKEN in .env.production}
+      # The worker opens /app and /preview here for inspect_site.
+      NOTES_BROWSER_ORIGIN: http://notes:4321
+      # Client ranges plus the internal agent network (the worker's browser).
+      NOTES_ALLOW_FROM: ${NOTES_ALLOW_FROM:?set NOTES_ALLOW_FROM in .env.production},172.31.240.0/24
+      GIT_AUTHOR_NAME: ${NOTES_GIT_NAME:-Notes}
+      GIT_AUTHOR_EMAIL: ${NOTES_GIT_EMAIL:-notes@localhost}
+      GIT_COMMITTER_NAME: ${NOTES_GIT_NAME:-Notes}
+      GIT_COMMITTER_EMAIL: ${NOTES_GIT_EMAIL:-notes@localhost}
+    volumes:
+      - ${NOTES_DATA:-notes-data}:/data
+    ports: ["${NOTES_BIND:-127.0.0.1}:${NOTES_PORT:-4321}:4321"]
+    networks:
+      public: {}
+      agent:
+        ipv4_address: 172.31.240.10
+    depends_on:
+      worker:
+        condition: service_healthy
+
+  worker:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: Dockerfile.production
+      target: worker
+    read_only: true
+    # Per-answer checkouts and the clone cache; gone on restart.
+    tmpfs:
+      - /tmp:size=2g,mode=1777
+    shm_size: 512m
+    environment:
+      AGENT_WORKER_TOKEN: ${AGENT_WORKER_TOKEN:?set AGENT_WORKER_TOKEN in .env.production}
+      NOTES_BROWSER_ORIGIN: http://notes:4321
+      ARCHIFY_PATH: ${ARCHIFY_PATH:-}
+    # No volumes: the worker never sees notes data.
+    networks:
+      agent:
+        ipv4_address: 172.31.240.20
+      # Public HTTPS Git only; private addresses are refused by the tools.
+      egress: {}
+    mem_limit: 2g
+    pids_limit: 512
+
+  # One-off backup: docker compose -f compose.production.yml --profile backup run --rm backup
+  backup:
+    image: busybox:1.37
+    profiles: [backup]
+    network_mode: none
+    volumes:
+      - ${NOTES_DATA:-notes-data}:/data:ro
+      - ${BACKUP_DIR:-./backups}:/backup
+    command:
+      - sh
+      - -c
+      - tar czf /backup/notes-data-$$(date -u +%Y%m%dT%H%M%SZ).tar.gz -C /data .
+
+networks:
+  public: {}
+  agent:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.240.0/24
+  egress: {}
+
+volumes:
+  notes-data: {}

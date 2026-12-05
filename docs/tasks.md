@@ -1,3 +1,10 @@
+## CU05b Docker 正式映像與 compose（2026-12-05）
+
+- [x] 新增 `Dockerfile.production`（Node 24，多階段）與 `compose.production.yml`：`blog`（非 root nginx 提供靜態 `dist`）、`notes`（唯一掛載 `/data` 筆記資料，`NOTES_DEPLOY=0`）、`worker`（官方 Playwright v1.59.1 映像＋Node 24，無 volume，只有 2 GB `/tmp` tmpfs）。notes 與 worker 經 `internal` 網路互通，worker 另有僅供公開 Git 的 egress 網路；全部服務唯讀根目錄、`cap_drop: ALL`、`no-new-privileges`，worker 限制記憶體與行程數，皆有健康檢查。
+- [x] `.dockerignore` 排除 `workspace/`、`.env*`、`.git` 與產物；Blog 建置只透過 `publications` build context 取得已發布快照。`AGENT_WORKER_TOKEN`、`NOTES_ALLOW_FROM` 等設定放在 git-ignored 的 `.env.production`（範本 `.env.production.example`）；AI 金鑰仍只存在 notes 資料中。`backup` profile 以唯讀掛載產生帶 UTC 時間的資料壓縮檔；啟動、ZeroTier、發布、備份與還原步驟見 `docs/docker-production.md`。既有 Node 22 `Dockerfile`／`docker-compose.yml` 保留為開發預覽。
+- 驗證：三個映像實際建置成功（notes／worker Node v24.23.0，worker 以 `pwuser` 執行並含 Chromium 1217）；`npm run verify:docker` 以拋棄式 project 與 fixture volume 通過：三個服務 healthy、僅 notes 掛載 `/data`、worker／blog 無掛載且看不到筆記、host 無法連到 worker、錯誤 token 403、正確 token 下 worker 以 Playwright 對 notes `/app` 實際截圖、worker 連 LAN 被阻擋、私人 fixture 不在 Blog 映像、不在允許清單的用戶端被拒、備份檔產生；結束後 project、volume 均清除。macOS（OrbStack）埠轉送會改寫來源位址，已於文件註明。
+- Tag 決策：minor，新增正式部署方式；首個 `v0.1.0` 的 REL03 前置仍待完成，累積於 Unreleased，不建立 tag、push 或部署。
+
 ## CU05a Agent 工具 worker 分離（2026-12-05）
 
 - [x] 新增 `scripts/agent-worker.mjs`／`agent-worker-server.mjs`（`npm run agent:worker`）：repo checkout、`inspect_site` 瀏覽器與 archify 圖表驗證改可在獨立 worker 程序執行。worker 不讀取筆記目錄、不持有模型金鑰，只有暫存快取目錄；除健康檢查外所有路由需 Bearer token（至少 16 字元、常數時間比較），請求上限 4 MB。每次回答以 turn id 保存 checkout 等暫存狀態，回答結束或閒置 30 分鐘後清理；notes 端取消或逾時會中止 worker 中的工具。
@@ -141,8 +148,9 @@
   - [x] CU04a 編輯保護：側欄帶入目前頁面時，對話一律要求差異提案；該頁有未存草稿或正在儲存／衝突時，不允許套用提案。Chromium／Firefox 隔離工作區驗證提案未直接改檔、請求為 suggest 模式、草稿存在時按鈕停用。Tag 決策：patch，避免 AI 修改蓋掉正在編輯的內容；累積於 Unreleased，不建立 tag。
   - [x] CU04b Agent 文章資料走網站 API：文章列表／單篇透過 HTTP 讀取，直接修改透過短期密鑰保護的 `/api/workspace/agent/save` 進入既有可靠儲存，服務端先建立強制版本並比對 revision；Agent 回傳的 `before` 支援對話復原。notes server 以獨立 loopback HTTP listener 呼叫同一 API，HTTPS 前端設定亦可使用。附件讀取與 repo／browser 工具仍在 notes 程序內，待 CU05 worker 隔離。測試：18 個相關 API 測試、腳本型別檢查 120 modules、AI 直接編輯 Chromium／Firefox 與 HTTPS／WebKit iPad 驗證通過。Tag 決策：patch，使用者要求的寫入邊界與復原保護；累積於 Unreleased，不建立 tag。
   - [x] CU04c 傳送目前編輯器草稿快照與選取錨點，讓提案以未存內容為基底，並由編輯器套用、驗證版本與復原。詳見上方 CU04c 紀錄。
-- [ ] CU05 Docker 正式執行：Node 24 建置／執行映像，公開 Blog、私人 notes 和 Agent／browser worker 分開；只有 notes 掛載筆記資料，worker 只有任務暫存目錄與限權 API，Playwright 使用支援的瀏覽器映像。設定持久資料、備份、金鑰與內部網路，不以現有 Node 22 dev compose 當正式部署。
+- [x] CU05 Docker 正式執行：Node 24 建置／執行映像，公開 Blog、私人 notes 和 Agent／browser worker 分開；只有 notes 掛載筆記資料，worker 只有任務暫存目錄與限權 API，Playwright 使用支援的瀏覽器映像。設定持久資料、備份、金鑰與內部網路，不以現有 Node 22 dev compose 當正式部署。
   - [x] CU05a repo／瀏覽器／archify 工具移至以 token 呼叫的獨立 worker 程序；notes 未設定 worker 時沿用本機工具。詳見上方 CU05a 紀錄。
+  - [x] CU05b Node 24 正式映像、`compose.production.yml`、內部網路、金鑰、備份與 Docker 冒煙驗證。詳見上方 CU05b 紀錄。
 - [ ] CU06 端到端驗收：假模型要求 clone → 看網站／截圖 → 插入目前文章 → API 儲存／復原；測試修改競態、離線、逾時、取消、被拒網址、Docker 掛載邊界及私人內容不進公開產物。實體 iOS 仍獨立驗收。
 
 Tag 評估：本段是實作規劃，不發版；各可見能力完成時各自評估 patch／minor 並記入 Unreleased。無 tag、push 或部署。

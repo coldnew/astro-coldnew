@@ -44,7 +44,8 @@ const api = createWorkspaceApi({
   root: pagesDir(),
   publicationsRoot: publicationDir(),
   serveRoot: true,
-  deploy: true,
+  // Containers set NOTES_DEPLOY=0: deploying stays a separate host action.
+  deploy: process.env.NOTES_DEPLOY !== '0',
   htmlProvider: () => readFile(path.join(root, 'notes/index.html'), 'utf8'),
   renderPreview: (page: any, context: any) =>
     renderWorkspacePreview(page, context, {

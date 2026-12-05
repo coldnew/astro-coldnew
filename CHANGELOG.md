@@ -14,6 +14,7 @@
 
 ### 新增
 
+- 新增 Docker 正式部署：`compose.production.yml` 將公開 Blog、私人筆記與 AI 工具 worker 分成三個 Node 24／nginx 容器，只有筆記服務掛載資料；worker 負責 repo、瀏覽器與 archify，沒有筆記資料。附備份指令與 `docs/docker-production.md` 操作說明。
 - `/link` 簡化為「插入連結」與「轉為卡片」兩個選項；轉卡片時預設以 AI 產生摘要，存入帶來源網址的私人批注，不插入正文或公開文章。AI 暫時無法摘要時仍建立卡片並顯示原因。
 
 - 視覺編輯器可用「✦ AI：整篇文章」詢問、摘要或重寫全文；另一版本先預覽，經確認後另存為私人 AI 草稿並在 Yoopta 開啟，原文不變。
