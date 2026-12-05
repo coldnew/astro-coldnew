@@ -51,6 +51,7 @@ export const COVERED = [
   'scripts/api/upload-routes.mjs',
   'scripts/api/workspace-routes.mjs',
   'scripts/agent-page-api.mjs',
+  'scripts/agent-tool-contract.mjs',
   'scripts/archify-runner.mjs',
   'scripts/atomic-json.mjs',
   'scripts/attachment-types.mjs',

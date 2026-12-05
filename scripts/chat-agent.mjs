@@ -9,6 +9,13 @@ import { randomUUID } from 'node:crypto';
 import { readImage } from '../src/components/cms/image-model.ts';
 import { searchPages } from '../src/components/cms/quick-search.ts';
 import { parseKnowledge } from '../src/lib/knowledge-syntax.ts';
+import {
+  limitToolOutput,
+  looksLikeTextToolCall,
+  runContracted,
+  TOOL_CONTRACTS,
+  unverifiedClaims,
+} from './agent-tool-contract.mjs';
 import { BROWSER_TOOLS } from './browser-observation.mjs';
 import {
   EDIT_TOOLS,
@@ -45,6 +52,8 @@ const HISTORY_LIMIT = 60000;
  *   sources?: string[],
  *   proposals?: any[],
  *   changes?: any[],
+ *   tools?: any[],
+ *   warnings?: string[],
  * }} StoredMessage One chat turn; proposals and changes are stored JSON.
  * @typedef {{ title: string, messages: StoredMessage[] }} StoredChat
  * @typedef {{ title: string } & Record<string, unknown>} RenderedDiagram
@@ -66,6 +75,7 @@ const HISTORY_LIMIT = 60000;
  *   diagramAttempts?: number,
  *   archify?: unknown,
  *   diagram?: RenderedDiagram,
+ *   toolRuns?: import('./agent-tool-contract.mjs').ToolRun[],
  * }} AgentContext
  */
 
@@ -360,6 +370,8 @@ function visit(node, fn) {
  * @param {{ run(name: string, args: ToolArgs, context: AgentContext): Promise<unknown> }} [options.browserTools]
  * @param {ReturnType<typeof createDiagramTools>} [options.diagramTools]
  * @param {() => Date} [options.now]
+ * @param {(run: import('./agent-tool-contract.mjs').ToolRun & { turnId: string }) => void} [options.logTool]
+ *   Receives every tool run (names, outcome, timing; never arguments or output).
  */
 export function createChatAgent({
   complete,
@@ -371,6 +383,7 @@ export function createChatAgent({
   browserTools,
   diagramTools,
   now = () => new Date(),
+  logTool,
 }) {
   /** @param {string | undefined} scope */
   async function visiblePages(scope) {
@@ -533,6 +546,35 @@ export function createChatAgent({
   const repoHint = repoTools ? `\n${REPO_HINT}` : '';
 
   /**
+   * Names of the tools offered in this model request.
+   *
+   * @param {unknown[] | undefined} tools
+   */
+  function offeredTools(tools) {
+    return new Set(
+      (tools ?? []).map(
+        (tool) =>
+          /** @type {{ function?: { name?: string } }} */ (tool).function
+            ?.name ?? ''
+      )
+    );
+  }
+  /**
+   * Keeps the run for the answer and the server log.
+   *
+   * @param {AgentContext} context
+   * @param {import('./agent-tool-contract.mjs').ToolRun} run
+   */
+  function recordRun(context, run) {
+    context.toolRuns ??= [];
+    context.toolRuns.push(run);
+    context.emit?.({ type: 'tool', run });
+    try {
+      logTool?.({ ...run, turnId: context.turnId });
+    } catch {}
+  }
+
+  /**
    * The tool loop shared by chat answers and inline AI: calls the model,
    * runs the tools it asks for (images go back as a multimodal turn) and
    * returns its final text.
@@ -622,6 +664,14 @@ export function createChatAgent({
       }
       if (!reply.tool_calls?.length) {
         const finalText = String(reply.content ?? '').trim();
+        // A tool call written as text was never executed.
+        if (looksLikeTextToolCall(finalText))
+          throw new ContentError(
+            tools
+              ? '模型把工具呼叫寫成文字，沒有實際執行任何動作；請改用支援工具呼叫的模型或換個說法再試。'
+              : '目前模型不支援工具呼叫，回答中的工具動作沒有實際執行；請改用支援工具呼叫的模型。',
+            422
+          );
         if (!completeStream && finalText)
           onEvent?.({ type: 'delta', text: finalText });
         return finalText;
@@ -647,12 +697,24 @@ export function createChatAgent({
         }
         /** @type {any} a tool's JSON-shaped result */
         let result;
+        /** @type {import('./agent-tool-contract.mjs').ToolRun} */
+        let run;
         try {
-          result = await runTool(toolName, args, context);
-        } catch (error) {
           // A rejected write is the model's to fix, not the end of the turn.
-          if (!(error instanceof ContentError)) throw error;
-          result = { error: error.message };
+          ({ result, run } = await runContracted({
+            name: toolName,
+            offered: offeredTools(tools),
+            context,
+            refusal: context.readOnly
+              ? '行內 AI 只能閱讀筆記，不能修改'
+              : undefined,
+            run: () => runTool(toolName, args, context),
+          }));
+        } catch (error) {
+          const failed = /** @type {{ toolRun?: typeof run }} */ (error)
+            ?.toolRun;
+          if (failed) recordRun(context, failed);
+          throw error;
         }
         if (
           (toolName === 'read_note_images' || toolName === 'inspect_site') &&
@@ -678,10 +740,19 @@ export function createChatAgent({
               : {}),
           };
         }
+        const output = limitToolOutput(
+          result,
+          TOOL_CONTRACTS[toolName]?.outputLimit ?? NOTE_LIMIT + 2000
+        );
+        recordRun(context, {
+          ...run,
+          bytes: output.bytes,
+          ...(output.truncated ? { truncated: true } : {}),
+        });
         messages.push({
           role: 'tool',
           tool_call_id: call.id,
-          content: JSON.stringify(result).slice(0, NOTE_LIMIT + 2000),
+          content: output.text,
         });
       }
       if (pendingImages.length) {
@@ -816,6 +887,7 @@ export function createChatAgent({
       sources: [...context.sources],
       proposals: context.proposals,
       changes: context.changes,
+      warnings: unverifiedClaims(content, context.toolRuns ?? []),
     };
   }
 
@@ -1001,9 +1073,11 @@ export function createChatAgent({
     } catch (error) {
       await noteTools?.finish?.(context);
       // Notes already changed in this turn stay listed, so they can be undone.
-      const changes = context.changes.length
-        ? { changes: context.changes }
-        : {};
+      const changes = {
+        ...(context.changes.length ? { changes: context.changes } : {}),
+        // What actually ran before the failure.
+        ...(context.toolRuns?.length ? { tools: context.toolRuns } : {}),
+      };
       if (signal?.aborted) {
         if (context.changes.length)
           await chats.update(chatId, (current) => ({
@@ -1057,6 +1131,8 @@ export function createChatAgent({
           ...(result.sources.length ? { sources: result.sources } : {}),
           ...(result.proposals.length ? { proposals: result.proposals } : {}),
           ...(result.changes.length ? { changes: result.changes } : {}),
+          ...(context.toolRuns?.length ? { tools: context.toolRuns } : {}),
+          ...(result.warnings.length ? { warnings: result.warnings } : {}),
         },
       ],
     }));

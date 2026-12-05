@@ -93,7 +93,7 @@ import { createWorkspaceWatcher } from './workspace-watcher.mjs';
 /** @import { StoredPage } from './note-types' */
 
 /**
- * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean, browserOrigin?: string, agentApiOrigin?: () => Promise<string>, agentApiToken?: string }} options
+ * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean, browserOrigin?: string, agentApiOrigin?: () => Promise<string>, agentApiToken?: string, logAgentTool?: (run: import('./agent-tool-contract.mjs').ToolRun & { turnId: string }) => void }} options
  */
 export function createWorkspaceApi({
   root = pagesDir(),
@@ -104,6 +104,8 @@ export function createWorkspaceApi({
   browserOrigin,
   agentApiOrigin,
   agentApiToken,
+  // Each AI tool run (name, outcome, timing); servers log it.
+  logAgentTool,
   // Servers pass true so publishing deploys the site; tests never deploy.
   deploy = false,
   // Commit each publish to the workspace repository. Defaults to on only for
@@ -521,6 +523,7 @@ export function createWorkspaceApi({
       ? createBrowserTools({ origin: browserOrigin })
       : undefined,
     diagramTools,
+    logTool: logAgentTool,
     complete: ai.complete,
     completeStream: ai.completeStream,
     notes: agentPages ?? store,

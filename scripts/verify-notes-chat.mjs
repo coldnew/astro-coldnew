@@ -66,9 +66,9 @@ const model = createHttpServer((req, res) => {
     } else if (lastUser.includes('建立')) {
       message =
         tools.length === 0
-          ? call('propose_new_page', {
+          ? call('create_note', {
               title: '湯單',
-              markdown: '## 湯\n\n- 牛肉湯 {早上}',
+              markdown: '## 湯\n\n- 牛肉湯 \\{早上\\}',
             })
           : { content: '我提出了一個新頁面建議。' };
     } else if (lastUser.includes('補充目前筆記')) {
@@ -159,6 +159,8 @@ try {
     BROWSERS.includes(e.name())
   )) {
     const name = engine.name();
+    // Each browser starts in review mode; a previous run turned edits on.
+    await api('settings', { ...(await api('settings')), allowEdits: false });
     const home = (await api('workspaces', { name: `Chat ${name}` })).workspace
       .id;
     const noteTitle = `台南牛肉湯 ${name}`;
@@ -201,6 +203,12 @@ try {
       await chat.locator('.cms-chat-markdown strong').first().textContent(),
       '阿村'
     );
+    // The answer lists the tools that actually ran.
+    const runLog = chat.locator('.cms-chat-tools').first();
+    await runLog.getByText('執行紀錄（2）').click();
+    await runLog.getByText(/搜尋筆記（筆記）：完成/).waitFor();
+    await runLog.getByText(/讀取筆記（筆記）：完成/).waitFor();
+    await runLog.getByText('執行紀錄（2）').click();
     await chat
       .getByRole('group', { name: '來源' })
       .getByRole('button', { name: noteTitle })
@@ -371,7 +379,9 @@ try {
     // Stop cancels a slow answer; the question stays in the chat.
     await composer.fill('慢慢回答');
     await composer.press('Enter');
-    await chat.getByText(/思考中|搜尋筆記|連線中/).waitFor();
+    await chat
+      .locator('.cms-chat-thinking', { hasText: /思考中|搜尋筆記|連線中/ })
+      .waitFor();
     await chat.getByRole('button', { name: '停止' }).click();
     await chat.getByRole('button', { name: '送出' }).waitFor();
     await chat.locator('.cms-chat-question', { hasText: '慢慢回答' }).waitFor();

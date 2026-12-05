@@ -125,7 +125,7 @@ test('a chat answers from notes and approved proposals become private MDX pages'
   const { root, request, model } = await setup([
     call('c1', 'search_notes', { query: '牛肉湯' }),
     { content: '找到 [牛肉湯](page:X)。' },
-    call('c2', 'propose_new_page', { title: '湯單', markdown: '- 牛肉湯' }),
+    call('c2', 'create_note', { title: '湯單', markdown: '- 牛肉湯' }),
     { content: '已提出建議。' },
   ]);
   const note = await request('page', {
@@ -826,4 +826,59 @@ test('a draft for another page is ignored', async () => {
     draft: { pageId: 'other', revision: 'r', markdown: '別頁草稿' },
   });
   expect(sent.status).toBe(200);
+});
+
+test('tool runs are recorded; unoffered tools and unexecuted claims are flagged', async () => {
+  let target = '';
+  const { root, request } = await setup([
+    () => call('c1', 'read_note', { id: target }),
+    // Not offered: with note tools, edits go through edit_note.
+    () => call('c2', 'propose_append', { id: target, markdown: 'x' }),
+    (body) => {
+      expect(lastTool(body)).toMatchObject({ code: 'tool_not_available' });
+      expect(lastTool(body).error).toContain('未執行');
+      return { content: '我已經複製了這個 repo，也已修改這篇筆記。' };
+    },
+  ]);
+  target = (
+    await request('page', {
+      frontmatter: { title: '文章', workspaceId: 'personal' },
+      markdown: '內容\n',
+    })
+  ).data.post.id;
+  const { id } = (await request('chats', {})).data.chat;
+  const sent = await request('send', { id, text: '複製 repo 並修改' });
+  const answer = sent.data.chat.messages[1];
+  expect(answer.tools).toEqual([
+    expect.objectContaining({
+      tool: 'read_note',
+      scope: 'notes',
+      outcome: 'ok',
+      bytes: expect.any(Number),
+    }),
+    expect.objectContaining({ tool: 'propose_append', outcome: 'rejected' }),
+  ]);
+  expect(answer.warnings).toHaveLength(2);
+  expect(answer.warnings.join()).toContain('複製 repository');
+  expect(answer.warnings.join()).toContain('修改或建立筆記');
+  // Kept in the chat file and read back.
+  const reread = (await request(`chat?id=${id}`)).data.chat.messages[1];
+  expect(reread.tools).toEqual(answer.tools);
+  expect(reread.warnings).toEqual(answer.warnings);
+  const file = await readFile(path.join(root, 'chats', `${id}.mdx`), 'utf8');
+  expect(file).not.toContain('內容\\n');
+});
+
+test('a tool call written as text is reported, not shown as an answer', async () => {
+  const { request } = await setup([
+    {
+      content:
+        '<tool_call>{"name": "inspect_site", "arguments": {}}</tool_call>',
+    },
+  ]);
+  const { id } = (await request('chats', {})).data.chat;
+  const sent = await request('send', { id, text: '看網站' });
+  expect(sent.status).toBe(200);
+  expect(sent.data.chat.messages[1].content).toBe('');
+  expect(sent.data.chat.messages[1].error).toMatch(/沒有實際執行/);
 });

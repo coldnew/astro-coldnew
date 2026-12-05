@@ -24,6 +24,8 @@ import { stringifyNote } from './note-paths.mjs';
  *   sources?: string[],
  *   proposals?: any[],
  *   changes?: any[],
+ *   tools?: any[],
+ *   warnings?: string[],
  *   error?: string,
  * }} ChatMessage
  * @typedef {{ id: string, title: string, createdAt: string, updatedAt: string, messages: ChatMessage[] }} Chat
@@ -77,6 +79,12 @@ export function serializeChat(chat) {
         : '',
       message.changes?.length
         ? `changes="${quote(JSON.stringify(message.changes))}"`
+        : '',
+      message.tools?.length
+        ? `tools="${quote(JSON.stringify(message.tools))}"`
+        : '',
+      message.warnings?.length
+        ? `warnings="${quote(JSON.stringify(message.warnings))}"`
         : '',
       message.error ? `error="${quote(message.error)}"` : '',
     ]
@@ -135,6 +143,10 @@ export function parseChat(raw) {
     };
     const proposals = list(props.proposals);
     const changes = list(props.changes);
+    const tools = list(props.tools);
+    const warnings = list(props.warnings).filter(
+      (item) => typeof item === 'string'
+    );
     messages.push({
       role: props.role === 'assistant' ? 'assistant' : 'user',
       at: props.at ?? '',
@@ -144,6 +156,8 @@ export function parseChat(raw) {
         : {}),
       ...(proposals.length ? { proposals } : {}),
       ...(changes.length ? { changes } : {}),
+      ...(tools.length ? { tools } : {}),
+      ...(warnings.length ? { warnings } : {}),
       ...(props.error ? { error: props.error } : {}),
     });
   }

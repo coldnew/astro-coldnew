@@ -76,6 +76,15 @@ export type ChatChange = {
   fields?: string[];
   status: 'applied' | 'reverted';
 };
+/** One tool call the agent actually made (or was refused), never its data. */
+export type ChatToolRun = {
+  tool: string;
+  source?: string;
+  outcome: 'ok' | 'error' | 'rejected' | 'timeout' | 'cancelled' | 'failed';
+  ms: number;
+  truncated?: boolean;
+  proposed?: boolean;
+};
 export type ChatMessage = {
   role: 'user' | 'assistant';
   at: string;
@@ -83,8 +92,50 @@ export type ChatMessage = {
   sources?: string[];
   proposals?: ChatProposal[];
   changes?: ChatChange[];
+  /** What ran while answering, so nothing unexecuted reads as done. */
+  tools?: ChatToolRun[];
+  /** Actions the answer claims without a successful tool run. */
+  warnings?: string[];
   error?: string;
 };
+const TOOL_NAMES: Record<string, string> = {
+  search_notes: '搜尋筆記',
+  read_note: '讀取筆記',
+  list_recent_notes: '近期筆記',
+  read_note_images: '讀取筆記圖片',
+  list_files: '列出附件',
+  read_file: '讀取附件',
+  propose_new_page: '新頁建議',
+  propose_append: '補充建議',
+  edit_note: '修改筆記',
+  write_note: '改寫筆記',
+  create_note: '建立筆記',
+  update_properties: '修改屬性',
+  inspect_repo: '讀取 repo',
+  read_repo_file: '讀取 repo 檔案',
+  clone_repo: '複製 repo',
+  inspect_site: '檢視網站',
+  diagram_guide: '查詢圖表格式',
+  render_diagram: '產生圖表',
+};
+const OUTCOME_NAMES: Record<ChatToolRun['outcome'], string> = {
+  ok: '完成',
+  error: '失敗',
+  rejected: '未提供，未執行',
+  timeout: '逾時',
+  cancelled: '已取消',
+  failed: '錯誤',
+};
+/** One line per tool run: what, from where, how it ended. */
+function toolRunLabel(run: ChatToolRun) {
+  const outcome =
+    run.outcome === 'ok' && run.proposed
+      ? '已提出建議'
+      : OUTCOME_NAMES[run.outcome];
+  const seconds =
+    run.ms >= 1000 ? `${(run.ms / 1000).toFixed(1)} 秒` : `${run.ms} ms`;
+  return `${TOOL_NAMES[run.tool] ?? run.tool}${run.source ? `（${run.source}）` : ''}：${outcome ?? run.outcome}・${seconds}${run.truncated ? '・輸出已截斷' : ''}`;
+}
 const FIELD_NAMES: Record<string, string> = {
   title: '標題',
   description: '描述',
@@ -733,6 +784,32 @@ export function ChatView({
                   pagePath={activePage?.path}
                 />
               )}
+              {message.warnings?.map((warning) => (
+                <p key={warning} className="cms-chat-warning" role="note">
+                  {warning}
+                </p>
+              ))}
+              {message.tools?.length ? (
+                <details className="cms-chat-tools">
+                  <summary>
+                    執行紀錄（{message.tools.length}）
+                    {message.tools.some((run) => run.outcome !== 'ok')
+                      ? '・部分未完成'
+                      : ''}
+                  </summary>
+                  <ul>
+                    {message.tools.map((run, runIndex) => (
+                      <li
+                        // biome-ignore lint/suspicious/noArrayIndexKey: runs are append-only
+                        key={runIndex}
+                        className={run.outcome}
+                      >
+                        {toolRunLabel(run)}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
               {message.sources?.length ? (
                 <div
                   className="cms-chat-sources"

@@ -56,6 +56,8 @@ const api = createWorkspaceApi({
     `${transport.tls ? 'https' : 'http'}://127.0.0.1:${port}`,
   agentApiOrigin: () => agentOrigin,
   agentApiToken,
+  // One line per AI tool run: never arguments, note text or output.
+  logAgentTool: (run) => console.info(`[agent-tool] ${JSON.stringify(run)}`),
 });
 const mime: Record<string, string> = {
   '.js': 'text/javascript',
