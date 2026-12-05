@@ -52,6 +52,9 @@ import { ContentError } from './content-errors.mjs';
  * @property {Record<string, any>[]} proposals Pending changes, stored in the chat as JSON.
  * @property {ChangeRecord[]} changes
  * @property {Map<string, string>} [drafts] Proposed bodies by page id.
+ * @property {import('../src/lib/editor-draft.mjs').EditorDraft | null} [editorDraft]
+ *   The open editor's unsaved body: proposals for that page start from it
+ *   and are applied by the editor, never written to the file here.
  */
 
 export const NOTE_CHUNK = 48000;
@@ -687,13 +690,28 @@ export function createNoteTools({
       return { error: '這篇筆記已移動或刪除，請重新搜尋' };
     if (page.frontmatter?.locked)
       return { error: '這篇筆記已鎖定，不能修改；請告訴使用者先解除鎖定' };
+    const draft = context.editorDraft;
+    if (draft && draft.pageId === page.id) {
+      // The editor's unsaved body is the base; the editor checks its own
+      // revision and text again before applying.
+      if (String(args.revision ?? '') !== draft.revision)
+        return {
+          error: 'revision_mismatch',
+          message: '請重新 read_note 取得編輯器目前內容後再修改',
+          revision: draft.revision,
+        };
+      return {
+        page: { ...page, markdown: draft.markdown, revision: draft.revision },
+        editor: true,
+      };
+    }
     if (String(args.revision ?? '') !== page.revision)
       return {
         error: 'revision_mismatch',
         message: '筆記在你讀取後已變更；請重新 read_note 後再修改',
         revision: page.revision,
       };
-    return { page };
+    return { page, editor: false };
   }
 
   /**
@@ -841,6 +859,11 @@ export function createNoteTools({
     const found = await current(context, args);
     if (!found.page) return found;
     const { page } = found;
+    // Applied in the editor, which verifies it still shows this exact text.
+    const editorBase =
+      found.editor && context.editorDraft
+        ? { base: 'editor', baseFingerprint: context.editorDraft.fingerprint }
+        : {};
     context.drafts ??= new Map();
     // One proposal per note per answer, so applying one never makes
     // another stale: body and property changes share it.
@@ -857,6 +880,7 @@ export function createNoteTools({
         String(page.frontmatter?.title ?? ''),
       path: page.path,
       revision: page.revision,
+      ...editorBase,
       status: 'pending',
     };
     /** @param {Record<string, unknown>} record */
@@ -952,6 +976,8 @@ export function createNoteTools({
     }
     const found = await current(context, args);
     if (!found.page) return found;
+    if (found.editor)
+      return { error: '使用者正在編輯這篇筆記，只能提出修改建議' };
     const { page } = found;
     if (name === 'edit_note' || name === 'write_note') {
       const next =

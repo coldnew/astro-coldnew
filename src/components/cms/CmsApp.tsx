@@ -18,6 +18,7 @@ import { createPortal } from 'react-dom';
 import { createAnnotation } from '../../lib/annotations.mjs';
 import { declaresNotByAi } from '../../lib/authorship';
 import { couldBeDate, dateOptions, dayString } from '../../lib/date-mention';
+import { selectionAnchor } from '../../lib/editor-draft.mjs';
 import {
   type EmojiEntry,
   loadEmojiIndex,
@@ -67,11 +68,22 @@ import {
 import { BlockDeletionControls, TouchBlockMenu } from './BlockDeletionControls';
 import { withBlockHistory } from './block-history';
 import { copyText, uniqueId } from './browser-utils';
-import { ChatView, NEW_CHAT } from './ChatView';
+import {
+  type ChatEditorDraft,
+  type ChatProposal,
+  ChatView,
+  NEW_CHAT,
+} from './ChatView';
 import { CompactNoteActions } from './CompactNoteActions';
 import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
 import { CrossSelectionColorTrigger } from './CrossSelectionColorTrigger';
 import { mergeCatalogSnapshot } from './catalog-updates';
+import {
+  type EditorProposalRecord,
+  type EditorState,
+  planEditorProposal,
+  planEditorRevert,
+} from './chat-editor-proposal';
 import { BackgroundMark, ColorMark } from './color-marks';
 import { handleColumnKeys } from './column-keys';
 import {
@@ -2438,6 +2450,69 @@ export function CmsApp() {
       refresh: true,
       expectedId: selectedPost.id,
     });
+  };
+
+  // Editor-based AI proposals applied in this session, for 復原.
+  const editorProposalsRef = useRef(new Map<string, EditorProposalRecord>());
+  const editorState = (): EditorState => {
+    const current = currentRef.current.form;
+    return {
+      pageId: selectedPost?.id,
+      revision: revisionRef.current,
+      markdown: latestMarkdownRef.current(),
+      locked: pageLocked,
+      conflict,
+      form: {
+        title: current.title,
+        description: current.description,
+        tags: current.tags,
+      },
+    };
+  };
+  /** The open note's editor text, so AI proposals start from it. */
+  const chatEditorDraft = (): ChatEditorDraft | null => {
+    if (!selectedPost?.id || !revisionRef.current) return null;
+    const body = latestMarkdownRef.current();
+    const textarea = mode === 'markdown' ? textareaRef.current : null;
+    const selection =
+      textarea && textarea.selectionStart < textarea.selectionEnd
+        ? { start: textarea.selectionStart, end: textarea.selectionEnd }
+        : selectionAnchor(body, aiSelection);
+    return {
+      revision: revisionRef.current,
+      markdown: body,
+      ...(selection ? { selection } : {}),
+    };
+  };
+  const showEditorText = (next: EditorProposalRecord['before']) => {
+    if (Object.keys(next.form).length) {
+      setForm((current) => ({ ...current, ...next.form }));
+      setDirty(true);
+      dirtyRef.current = true;
+    }
+    if (next.markdown === latestMarkdownRef.current()) return;
+    updateMarkdown(next.markdown);
+    if (modeRef.current === 'visual')
+      loadIntoEditor(next.markdown, selectedPath, false, true);
+  };
+  /** Applies or undoes an editor-based AI proposal; returns an error or ''. */
+  const editorProposal = (
+    proposal: ChatProposal,
+    action: 'apply' | 'revert'
+  ): string => {
+    if (action === 'apply') {
+      const plan = planEditorProposal(proposal, editorState());
+      if ('error' in plan) return plan.error;
+      showEditorText(plan.after);
+      editorProposalsRef.current.set(proposal.id, plan);
+      return '';
+    }
+    const record = editorProposalsRef.current.get(proposal.id);
+    const plan = planEditorRevert(record, editorState());
+    if ('error' in plan) return plan.error;
+    showEditorText(plan);
+    editorProposalsRef.current.delete(proposal.id);
+    return '';
   };
 
   const localConflictSnapshot = (): NoteConflictSnapshot => {
@@ -9233,6 +9308,8 @@ export function CmsApp() {
                   : null
               }
               activePageUnsaved={dirty || saving || conflict}
+              getEditorDraft={chatEditorDraft}
+              onEditorProposal={editorProposal}
               selection={aiSelection || undefined}
               onClearSelection={() => setAiSelection('')}
               drawer

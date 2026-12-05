@@ -1,3 +1,10 @@
+## CU04c AI 提案以編輯器目前內容為基底（2026-12-05）
+
+- [x] AI 側欄帶入目前頁面時，一併傳送編輯器目前全文（含未儲存修改）、載入時的 revision 與選取錨點（原始碼模式取游標範圍，視覺模式於全文唯一出現時定位）。server 只接受屬於該頁的草稿；`read_note` 與修改提案以草稿為基底，該頁一律只提出建議，即使開啟直接修改也不寫檔。
+- [x] 以草稿為基底的提案標記 `base: editor` 與內容指紋；按「套用」由編輯器核對頁面、revision、鎖定／衝突狀態與目前全文指紋，一致才更新編輯器（標題、描述、標籤同步寫入表單），再經既有自動儲存與版本檢查保存。server 端拒絕直接寫入此類提案，只記錄套用／復原狀態；記錄失敗時編輯器自動回復。「復原」只在套用後未再修改時還原編輯器內容，否則提示改用編輯器復原或版本紀錄。
+- 驗證：editor-draft／chat-editor-proposal 8 項單元測試、chat API 13 項（含草稿提案、拒絕伺服器寫入、他頁草稿忽略）；`verify-notes-chat`、`verify-notes-ai-agent` Chromium／Firefox 通過，涵蓋未存標題時套用、檔案未被 server 寫入、復原、提案後再輸入被拒；Astro check 0 errors、修改檔 Biome 通過。全套 Vitest 另有 4 項失敗（typecheck-scripts 的未提交 LeetCode runner 診斷、theme-tokens、inline-ai、finance-v2），與本任務無關。
+- Tag 決策：minor，AI 修改可在未儲存編輯上安全套用，屬使用者可見的新能力；首個 `v0.1.0` 的 REL03 前置仍待完成，累積於 Unreleased，不建立 tag。
+
 ## SET02 AI 設定檔版本與安全載入（2026-12-04）
 
 - [x] AI 設定檔新增 `schemaVersion: 1`；有效的舊檔讀取時僅在記憶體補預設值，成功儲存才以原子寫入遷移。損毀 JSON、錯型／缺欄位、未知版本與未知欄位均明確拒絕，保留原檔，不將錯誤設定送往 AI provider。
@@ -114,10 +121,10 @@
 - [ ] CU01 明確工具與執行契約：各工具可用範圍、授權、逾時、輸出上限、取消、來源標記和日誌；偵測模型不支援工具時明確回報，不能把未執行的動作說成已完成。
 - [x] CU02 `clone_repo` 第一階段：公開 HTTPS repository 可 checkout 到單次回答的暫存目錄並回傳 commit、目錄摘要；保持既有唯讀 `inspect_repo`，不執行 repo 內的程式碼；拒絕本機／內網 URL 與超額資料，結束後清理。檔案仍透過 Git 物件讀取並拒絕 symlink／submodule。後續 CU05 將暫存 checkout 移入未掛載筆記來源的 worker 容器。
 - [x] CU03 `inspect_site` 第一階段：Playwright 在新瀏覽器工作階段開啟本站 `/app` 或 `/preview`，回傳最終 URL、標題、可見文字與截圖供模型實際看見；限制同源請求、路徑、時間、寬度及截圖大小。這不是使用者 iOS 分頁的即時畫面；後續 CU05 將瀏覽器移入 worker 容器。
-- [ ] CU04 目前編輯頁快照與 API 寫入：編輯器提供草稿版本、選取錨點及必要脈絡；Agent 只以 API 提交插入／替換提案，由編輯器核對未存狀態並沿用可靠儲存。閉合頁面可按 revision 直接經 API 寫入；衝突保留提案、版本紀錄與復原。
+- [x] CU04 目前編輯頁快照與 API 寫入：編輯器提供草稿版本、選取錨點及必要脈絡；Agent 只以 API 提交插入／替換提案，由編輯器核對未存狀態並沿用可靠儲存。閉合頁面可按 revision 直接經 API 寫入；衝突保留提案、版本紀錄與復原。
   - [x] CU04a 編輯保護：側欄帶入目前頁面時，對話一律要求差異提案；該頁有未存草稿或正在儲存／衝突時，不允許套用提案。Chromium／Firefox 隔離工作區驗證提案未直接改檔、請求為 suggest 模式、草稿存在時按鈕停用。Tag 決策：patch，避免 AI 修改蓋掉正在編輯的內容；累積於 Unreleased，不建立 tag。
-  - [ ] CU04b 將 Agent 的頁面讀取、儲存與版本操作改走受限網站 API；目前 `chat-note-tools` 仍呼叫服務內的 `store`／`reliableSave`，尚未達成 API 隔離。
-  - [ ] CU04c 傳送目前編輯器草稿快照與選取錨點，讓提案以未存內容為基底，並由編輯器套用、驗證版本與復原。
+  - [x] CU04b Agent 文章資料走網站 API：文章列表／單篇透過 HTTP 讀取，直接修改透過短期密鑰保護的 `/api/workspace/agent/save` 進入既有可靠儲存，服務端先建立強制版本並比對 revision；Agent 回傳的 `before` 支援對話復原。notes server 以獨立 loopback HTTP listener 呼叫同一 API，HTTPS 前端設定亦可使用。附件讀取與 repo／browser 工具仍在 notes 程序內，待 CU05 worker 隔離。測試：18 個相關 API 測試、腳本型別檢查 120 modules、AI 直接編輯 Chromium／Firefox 與 HTTPS／WebKit iPad 驗證通過。Tag 決策：patch，使用者要求的寫入邊界與復原保護；累積於 Unreleased，不建立 tag。
+  - [x] CU04c 傳送目前編輯器草稿快照與選取錨點，讓提案以未存內容為基底，並由編輯器套用、驗證版本與復原。詳見上方 CU04c 紀錄。
 - [ ] CU05 Docker 正式執行：Node 24 建置／執行映像，公開 Blog、私人 notes 和 Agent／browser worker 分開；只有 notes 掛載筆記資料，worker 只有任務暫存目錄與限權 API，Playwright 使用支援的瀏覽器映像。設定持久資料、備份、金鑰與內部網路，不以現有 Node 22 dev compose 當正式部署。
 - [ ] CU06 端到端驗收：假模型要求 clone → 看網站／截圖 → 插入目前文章 → API 儲存／復原；測試修改競態、離線、逾時、取消、被拒網址、Docker 掛載邊界及私人內容不進公開產物。實體 iOS 仍獨立驗收。
 

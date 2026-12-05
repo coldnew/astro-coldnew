@@ -730,6 +730,18 @@ export function createChatAgent({
   async function answer(chat, context, signal, onEvent) {
     const { scope, activePageId, selection } = context;
     context.pages = await visiblePages(scope);
+    const draft = context.editorDraft;
+    if (draft) {
+      // read_note and search see the editor's unsaved body, not the file.
+      const index = context.pages.findIndex((page) => page.id === draft.pageId);
+      if (index >= 0)
+        context.pages[index] = {
+          ...context.pages[index],
+          markdown: draft.markdown,
+          revision: draft.revision,
+        };
+      else context.editorDraft = null;
+    }
     const pages = context.pages;
     const today = now().toISOString().slice(0, 10);
     const label = scope ? `工作區 ${scope}` : '全部工作區';
@@ -743,6 +755,13 @@ export function createChatAgent({
       const active = pages.find((item) => item.id === activePageId);
       if (active) {
         system += `\n使用者目前正在檢視筆記：[${active.title}](page:${active.id})（id: ${active.id}）。若問題提到「這篇」、「目前筆記」或選取內容，請優先讀取這篇筆記（必要時包含圖片）。`;
+        if (context.editorDraft) {
+          system +=
+            '\nread_note 讀到的這篇內容是使用者編輯器中的目前文字（可能含尚未儲存的修改）；修改建議以它為準，由使用者在編輯器中套用。';
+          const anchor = context.editorDraft.selection;
+          if (anchor)
+            system += `\n使用者選取的文字位於 markdown 第 ${anchor.start}–${anchor.end} 字元；「這段」、「選取處」指的就是它，修改時只動這個範圍，除非使用者另有要求。`;
+        }
       }
     }
     system += referenceLine(pages, context.pageIds);
@@ -916,7 +935,7 @@ export function createChatAgent({
    *
    * @param {unknown} chatId
    * @param {unknown} text
-   * @param {{ scope?: string, retry?: boolean, allowEdits?: boolean, activePageId?: string, selection?: string, pageIds?: string[] }} [options]
+   * @param {{ scope?: string, retry?: boolean, allowEdits?: boolean, activePageId?: string, selection?: string, pageIds?: string[], editorDraft?: import('../src/lib/editor-draft.mjs').EditorDraft | null }} [options]
    * @param {AbortSignal} [signal]
    * @param {(event: Record<string, unknown>) => void} [onEvent]
    */
@@ -930,6 +949,7 @@ export function createChatAgent({
       activePageId = '',
       selection = '',
       pageIds = [],
+      editorDraft = null,
     } = {},
     signal,
     onEvent
@@ -961,9 +981,12 @@ export function createChatAgent({
     const context = {
       turnId: randomUUID(),
       scope,
-      allowEdits,
+      // Proposals for the edited page are applied by the editor.
+      allowEdits: allowEdits && !editorDraft,
       activePageId,
       selection,
+      editorDraft:
+        editorDraft && editorDraft.pageId === activePageId ? editorDraft : null,
       pageIds: Array.isArray(pageIds) ? pageIds.slice(0, 10).map(String) : [],
       // A diagram from the panel goes into the open note.
       requireDiagramPage: true,

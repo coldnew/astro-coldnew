@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { ErrorWithCode, RouteServices } from './route-services' */
 import { randomUUID } from 'node:crypto';
+import { parseEditorDraft } from '../../src/lib/editor-draft.mjs';
 import { localDay } from '../../src/lib/local-day.mjs';
 import { safeMdx } from '../chat-agent.mjs';
 import { checkAiMdx } from '../chat-note-tools.mjs';
@@ -109,17 +110,22 @@ export function createChatRoutes({
           const cancel = () => controller.abort();
           res.on('close', cancel);
           // The server setting decides; a request can only ask for less.
+          const activePageId =
+            typeof payload.activePageId === 'string'
+              ? payload.activePageId
+              : '';
+          // The open editor's text: its page only gets proposals.
+          const editorDraft = parseEditorDraft(payload.draft, activePageId);
           const allowEdits =
             (await ai.settings()).allowEdits === true &&
-            payload.mode !== 'suggest';
+            payload.mode !== 'suggest' &&
+            !editorDraft;
           const options = {
             scope,
             retry: payload.retry === true,
             allowEdits,
-            activePageId:
-              typeof payload.activePageId === 'string'
-                ? payload.activePageId
-                : '',
+            activePageId,
+            editorDraft,
             selection:
               typeof payload.selection === 'string' ? payload.selection : '',
             pageIds: Array.isArray(payload.pageIds)
@@ -169,6 +175,17 @@ export function createChatRoutes({
                 : '這項修改已還原',
               409
             );
+          if (change.base === 'editor') {
+            // The editor restored its own text; the file was never written.
+            if (payload.editorReverted !== true)
+              throw new ContentError('這項建議需在編輯器中復原', 409);
+            sendJson(res, 200, {
+              chat: await agent.settleApplied(payload.id, change.id, {
+                status: 'reverted',
+              }),
+            });
+            return;
+          }
           const page = (await store.list()).find(
             (item) => item.id === change.pageId && !item.deletedAt
           );
@@ -231,6 +248,18 @@ export function createChatRoutes({
           const proposal = await agent.proposal(payload.id, payload.proposalId);
           if (proposal.status !== 'pending')
             throw new ContentError('這個建議已處理過', 409);
+          if (proposal.base === 'editor') {
+            // Based on unsaved editor text: the editor applies it and saves
+            // through its usual path; here it is only marked.
+            if (payload.editorApplied !== true)
+              throw new ContentError('這項建議需在編輯器中套用', 409);
+            sendJson(res, 200, {
+              chat: await agent.settle(payload.id, payload.proposalId, {
+                status: 'applied',
+              }),
+            });
+            return;
+          }
           const live = async (/** @type {unknown} */ id) =>
             (await store.list()).find(
               (item) => item.id === id && !item.deletedAt

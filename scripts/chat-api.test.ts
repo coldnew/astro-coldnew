@@ -721,3 +721,109 @@ test('inline AI reports the configuration error code when AI is off', async () =
   const events = await stream(port, 'ai/inline', { instruction: '摘要' });
   expect(events.at(-1)).toMatchObject({ type: 'error', code: 'disabled' });
 });
+
+test('editor drafts: proposals start from unsaved text and the editor applies them', async () => {
+  let target = '';
+  const { root, request, model } = await setup(
+    [
+      () => call('c1', 'read_note', { id: target }),
+      (body) => {
+        const read = lastTool(body);
+        expect(read.markdown).toContain('尚未儲存的句子');
+        expect(read.revision).toBe('r-editor');
+        return call('c2', 'edit_note', {
+          id: target,
+          revision: read.revision,
+          edits: [{ old_text: '尚未儲存的句子', new_text: 'AI 改寫的句子' }],
+        });
+      },
+      (body) => {
+        expect(lastTool(body)).toMatchObject({ proposed: true });
+        return { content: '已提出建議。' };
+      },
+    ],
+    // Even with direct edits allowed, the edited page only gets proposals.
+    { allowEdits: true }
+  );
+  const note = (
+    await request('page', {
+      frontmatter: { title: '文章', workspaceId: 'personal' },
+      markdown: '已儲存的句子。\n',
+    })
+  ).data.post;
+  target = note.id;
+  const file = path.join(root, 'pages', note.path);
+  const markdown = '已儲存的句子。\n\n尚未儲存的句子。\n';
+  const { id } = (await request('chats', {})).data.chat;
+  const sent = await request('send', {
+    id,
+    text: '改寫選取處',
+    activePageId: target,
+    draft: {
+      pageId: target,
+      revision: 'r-editor',
+      markdown,
+      selection: { start: 9, end: 16 },
+    },
+  });
+  expect(sent.status).toBe(200);
+  expect(model.bodies[0].messages[0].content).toContain('尚未儲存的修改');
+  expect(model.bodies[0].messages[0].content).toContain('第 9–16 字元');
+  const [proposal] = sent.data.chat.messages[1].proposals;
+  expect(proposal).toMatchObject({
+    kind: 'edit',
+    base: 'editor',
+    revision: 'r-editor',
+    status: 'pending',
+  });
+  expect(proposal.markdown).toBe('已儲存的句子。\n\nAI 改寫的句子。\n');
+  expect(proposal.baseFingerprint).toEqual(expect.any(String));
+  expect(sent.data.chat.messages[1].changes ?? []).toHaveLength(0);
+
+  // The server never writes it; the editor applies, then marks it.
+  expect(
+    (await request('chat/apply', { id, proposalId: proposal.id })).status
+  ).toBe(409);
+  const applied = await request('chat/apply', {
+    id,
+    proposalId: proposal.id,
+    editorApplied: true,
+  });
+  expect(applied.data.chat.messages[1].proposals[0].status).toBe('applied');
+  expect(await readFile(file, 'utf8')).not.toContain('AI 改寫');
+  expect(
+    (await request('chat/revert', { id, changeId: proposal.id })).status
+  ).toBe(409);
+  const reverted = await request('chat/revert', {
+    id,
+    changeId: proposal.id,
+    editorReverted: true,
+  });
+  expect(reverted.data.chat.messages[1].proposals[0].status).toBe('reverted');
+  expect(await readFile(file, 'utf8')).toContain('已儲存的句子');
+});
+
+test('a draft for another page is ignored', async () => {
+  let target = '';
+  const { request } = await setup([
+    () => call('c1', 'read_note', { id: target }),
+    (body) => {
+      expect(lastTool(body).markdown).toBe('檔案內容\n');
+      return { content: '完' };
+    },
+  ]);
+  target = (
+    await request('page', {
+      frontmatter: { title: '文章', workspaceId: 'personal' },
+      markdown: '檔案內容\n',
+    })
+  ).data.post.id;
+  const { id } = (await request('chats', {})).data.chat;
+  const sent = await request('send', {
+    id,
+    text: '讀',
+    activePageId: target,
+    draft: { pageId: 'other', revision: 'r', markdown: '別頁草稿' },
+  });
+  expect(sent.status).toBe(200);
+});

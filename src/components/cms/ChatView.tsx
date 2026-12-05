@@ -52,7 +52,17 @@ export type ChatProposal = {
   removed?: number;
   fields?: string[];
   frontmatter?: Record<string, unknown>;
+  revision?: string;
+  /** `editor`: made from unsaved editor text; the editor applies it. */
+  base?: 'editor';
+  baseFingerprint?: string;
   status: 'pending' | 'applied' | 'dismissed' | 'reverted';
+};
+/** The open editor's text, sent so proposals start from it. */
+export type ChatEditorDraft = {
+  revision: string;
+  markdown: string;
+  selection?: { start: number; end: number };
 };
 /** A note the AI changed directly; `reverted` after the user undid it. */
 export type ChatChange = {
@@ -155,6 +165,8 @@ export function ChatView({
   pages,
   activePage,
   activePageUnsaved = false,
+  getEditorDraft,
+  onEditorProposal,
   selection,
   onClearSelection,
   drawer = false,
@@ -183,6 +195,13 @@ export function ChatView({
   activePage?: { id: string; title: string; path?: string } | null;
   /** The open editor has changes that its saved revision does not include. */
   activePageUnsaved?: boolean;
+  /** The active page's current editor text and selection anchor. */
+  getEditorDraft?: () => ChatEditorDraft | null;
+  /** Applies or undoes an editor-based proposal; returns an error or ''. */
+  onEditorProposal?: (
+    proposal: ChatProposal,
+    action: 'apply' | 'revert'
+  ) => string;
   selection?: string;
   onClearSelection?: () => void;
   /** Docked beside a note; otherwise the expanded full-page panel. */
@@ -311,6 +330,8 @@ export function ChatView({
       }
       let settled: ChatRecord | undefined;
       let progress = NO_PROGRESS;
+      const editorDraft =
+        includeActivePage && activePage?.id ? getEditorDraft?.() : null;
       await postSse(
         '/api/workspace/chat/stream',
         {
@@ -321,6 +342,9 @@ export function ChatView({
           activePageId:
             includeActivePage && activePage?.id ? activePage.id : '',
           ...(includeActivePage && activePage?.id ? { mode: 'suggest' } : {}),
+          ...(editorDraft && activePage?.id
+            ? { draft: { pageId: activePage.id, ...editorDraft } }
+            : {}),
           selection: selection ?? '',
           pageIds: refs.map((page) => page.id),
         },
@@ -392,6 +416,7 @@ export function ChatView({
   /** 套用 or 略過 one proposal; returns whether it succeeded. */
   const settle = async (proposal: ChatProposal, apply: boolean) => {
     if (!chatRef.current) return false;
+    if (proposal.base === 'editor' && apply) return settleInEditor(proposal);
     if (apply && activePageUnsaved && proposal.pageId === activePage?.id) {
       setError('目前文章仍有未儲存內容，請先儲存後再套用 AI 建議。');
       return false;
@@ -414,6 +439,38 @@ export function ChatView({
       setBusyItem('');
     }
   };
+  /** The editor applies the change; the chat only records it. */
+  const settleInEditor = async (proposal: ChatProposal) => {
+    const chatId = chatRef.current?.id;
+    if (!chatId) return false;
+    const problem = onEditorProposal
+      ? onEditorProposal(proposal, 'apply')
+      : '請開啟這篇筆記的編輯器再套用';
+    if (problem) {
+      setError(problem);
+      return false;
+    }
+    setBusyItem(proposal.id);
+    setError('');
+    try {
+      const data = await aiRequest<{ chat: ChatRecord }>('chat/apply', {
+        id: chatId,
+        proposalId: proposal.id,
+        workspaceId,
+        editorApplied: true,
+      });
+      setChat(data.chat);
+      chatRef.current = data.chat;
+      return true;
+    } catch (reason) {
+      // Not recorded: put the editor back so the two never disagree.
+      onEditorProposal?.(proposal, 'revert');
+      setError(reason instanceof Error ? reason.message : String(reason));
+      return false;
+    } finally {
+      setBusyItem('');
+    }
+  };
   const applyAll = async (proposals: ChatProposal[]) => {
     for (const proposal of proposals)
       if (!(await settle(proposal, true))) break;
@@ -422,13 +479,30 @@ export function ChatView({
   /** 復原 an applied proposal or a direct change. */
   const undo = async (id: string) => {
     if (!chat) return;
+    const editorProposal = chat.messages
+      .flatMap((message) => message.proposals ?? [])
+      .find((item) => item.id === id && item.base === 'editor');
+    if (editorProposal) {
+      const problem = onEditorProposal
+        ? onEditorProposal(editorProposal, 'revert')
+        : '請開啟這篇筆記的編輯器再復原';
+      if (problem) {
+        setError(problem);
+        return;
+      }
+    }
     setBusyItem(id);
     setError('');
     try {
       const data = await aiRequest<{ chat: ChatRecord }>('chat/revert', {
         id: chat.id,
         changeId: id,
+        ...(editorProposal ? { editorReverted: true } : {}),
       });
+      if (editorProposal) {
+        setChat(data.chat);
+        return;
+      }
       setChat(data.chat);
       const changedPage = chat.messages
         .flatMap((message) => [
@@ -438,6 +512,8 @@ export function ChatView({
         .find((change) => change.id === id)?.pageId;
       await onPagesChanged(changedPage ? [changedPage] : []);
     } catch (reason) {
+      // Not recorded: reapply so the editor matches the chat again.
+      if (editorProposal) onEditorProposal?.(editorProposal, 'apply');
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setBusyItem('');
@@ -615,8 +691,8 @@ export function ChatView({
             <p>
               {activePage && includeActivePage
                 ? allowEdits
-                  ? '選擇下方工作，補充要求後送出。AI 會讀取已儲存的筆記，修改後可復原。'
-                  : '選擇下方工作，補充要求後送出。AI 會讀取已儲存的筆記，修改與圖表先預覽再套用。'
+                  ? '選擇下方工作，補充要求後送出。AI 會讀取筆記（目前文章含編輯器中尚未儲存的內容），修改後可復原。'
+                  : '選擇下方工作，補充要求後送出。AI 會讀取筆記（目前文章含編輯器中尚未儲存的內容），修改與圖表先預覽再套用。'
                 : 'AI 可搜尋筆記、整理資料並附上來源。'}
             </p>
             {(!activePage || !includeActivePage) && (
@@ -796,8 +872,10 @@ export function ChatView({
                         type="button"
                         disabled={
                           Boolean(busyItem) ||
-                          (activePageUnsaved &&
-                            proposal.pageId === activePage?.id)
+                          (proposal.base === 'editor'
+                            ? proposal.pageId !== activePage?.id
+                            : activePageUnsaved &&
+                              proposal.pageId === activePage?.id)
                         }
                         onClick={() => void settle(proposal, true)}
                       >
@@ -914,7 +992,9 @@ export function ChatView({
         )}
         {activePage && activePageUnsaved && (
           <p className="cms-chat-unsaved-hint">
-            目前有未儲存的編輯；AI 會讀取上次儲存的版本。
+            {getEditorDraft
+              ? '目前有未儲存的編輯；AI 會依編輯器中的內容提出建議，套用後再一併儲存。'
+              : '目前有未儲存的編輯；AI 會讀取上次儲存的版本。'}
           </p>
         )}
         <div

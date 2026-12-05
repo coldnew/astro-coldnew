@@ -248,12 +248,12 @@ try {
       () => document.querySelector('[aria-label="筆記標題"]')?.value === '湯單'
     );
     await api('settings', { ...(await api('settings')), allowEdits: true });
-    await page.getByRole('button', { name: '✦ AI' }).click();
+    await page.getByRole('button', { name: '✦ AI', exact: true }).click();
     const drawer = page.getByRole('complementary', { name: 'AI Agent 側欄' });
     const drawerComposer = drawer.getByRole('textbox', { name: '詢問 AI' });
     await drawerComposer.press('Escape');
     await drawer.waitFor({ state: 'detached' });
-    await page.getByRole('button', { name: '✦ AI' }).click();
+    await page.getByRole('button', { name: '✦ AI', exact: true }).click();
     await drawerComposer.waitFor();
     const streamRequests = [];
     page.on('request', (request) => {
@@ -265,6 +265,9 @@ try {
     const editProposal = drawer.getByRole('group', { name: /建議：修改/ });
     await editProposal.waitFor();
     assert.equal(streamRequests.at(-1)?.mode, 'suggest');
+    // The open editor's text goes with the question.
+    assert.equal(streamRequests.at(-1)?.draft?.pageId, created.id);
+    assert.match(streamRequests.at(-1).draft.markdown, /## 湯/);
     assert(
       !(await api(`page?id=${created.id}`)).post.markdown.includes('AI 新段落')
     );
@@ -282,27 +285,66 @@ try {
       'https://example.com/source'
     );
     await page.locator('[data-element-type="bulleted-list"]').first().waitFor();
-    assert.match(
-      (await api(`page?id=${created.id}`)).post.markdown,
-      /\[資料來源\]\(https:\/\/example\.com\/source\)/
-    );
+    // The editor applied it; its usual save writes the file.
+    for (let i = 0; ; i++) {
+      if (
+        /\[資料來源\]\(https:\/\/example\.com\/source\)/.test(
+          (await api(`page?id=${created.id}`)).post.markdown
+        )
+      )
+        break;
+      assert(i < 50, 'applied proposal was not saved by the editor');
+      await delay(200);
+    }
 
+    // With unsaved edits, proposals start from the editor text and the
+    // editor applies them without touching the file.
+    await page.route('**/api/workspace/save', (route) => route.abort());
+    await page.getByRole('textbox', { name: '筆記標題' }).fill('湯單草稿');
+    const editorAi = page.locator('.cms-editor.visible').getByText('AI 新段落');
+    const fileAiCount = async () =>
+      (
+        (await api(`page?id=${created.id}`)).post.markdown.match(
+          /AI 新段落/g
+        ) ?? []
+      ).length;
     await drawerComposer.fill('補充目前筆記');
     await drawerComposer.press('Enter');
     const pendingEdit = drawer
       .getByRole('group', { name: /建議：修改/ })
       .last();
-    await pendingEdit.waitFor();
-    await page.route('**/api/workspace/save', (route) => route.abort());
-    await page.getByRole('textbox', { name: '筆記標題' }).fill('湯單草稿');
-    await page.waitForFunction(() =>
-      document
-        .querySelector('.cms-ai-drawer .cms-chat-proposal-actions button')
-        ?.hasAttribute('disabled')
-    );
+    await pendingEdit.getByRole('button', { name: '套用' }).waitFor();
+    assert.equal(streamRequests.at(-1)?.draft?.pageId, created.id);
     assert(
-      await pendingEdit.getByRole('button', { name: '套用' }).isDisabled()
+      !(await pendingEdit.getByRole('button', { name: '套用' }).isDisabled()),
+      'an editor-based proposal applies over unsaved edits'
     );
+    await pendingEdit.getByRole('button', { name: '套用' }).click();
+    await pendingEdit.getByText('已套用').waitFor();
+    await editorAi.nth(1).waitFor();
+    assert.equal(await fileAiCount(), 1, 'the server must not write it');
+    await pendingEdit.getByRole('button', { name: '復原' }).click();
+    await pendingEdit.getByText('已復原').waitFor();
+    await page.waitForFunction(
+      () =>
+        [...document.querySelectorAll('.cms-editor.visible *')].filter(
+          (node) =>
+            node.childElementCount === 0 && node.textContent === 'AI 新段落'
+        ).length === 1
+    );
+
+    // Text typed after the proposal makes it stale: refused, still pending.
+    await drawerComposer.fill('補充目前筆記');
+    await drawerComposer.press('Enter');
+    const staleEdit = drawer.getByRole('group', { name: /建議：修改/ }).last();
+    await staleEdit.getByRole('button', { name: '套用' }).waitFor();
+    await editorAi.first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type('X');
+    await staleEdit.getByRole('button', { name: '套用' }).click();
+    await drawer.getByText(/編輯器內容在 AI 提出建議後已變更/).waitFor();
+    await staleEdit.getByRole('button', { name: '套用' }).waitFor();
+    assert.equal(await fileAiCount(), 1);
     await page.unroute('**/api/workspace/save');
     await page.goBack();
     await chat

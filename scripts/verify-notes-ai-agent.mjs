@@ -369,7 +369,12 @@ try {
       .getByRole('group', { name: `建議：AI 新頁 ${name}` })
       .getByText('已套用')
       .waitFor();
-    assert.match(await readFile(noteFile, 'utf8'), /已由 AI 修改/);
+    // The open note's edit is applied by the editor and saved by it.
+    for (let i = 0; ; i++) {
+      if ((await readFile(noteFile, 'utf8')).includes('已由 AI 修改')) break;
+      if (i > 50) throw new Error('the editor did not save the applied edit');
+      await delay(100);
+    }
     assert((await readdir(path.join(root, 'history'))).length > 0);
     await page
       .locator('[data-slate-string]')
