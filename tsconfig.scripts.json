@@ -12,6 +12,7 @@
   // The server entry points; their imports are followed from here.
   "include": [
     "scripts/notes-server.ts",
+    "scripts/agent-worker-server.mjs",
     "scripts/cms-dev-server.mjs",
     "scripts/workspace-api.mjs"
   ],

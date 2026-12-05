@@ -86,9 +86,10 @@ export type RouteServices = {
   agent: ReturnType<typeof createChatAgent>;
   store: ContentStore;
   twitter: ReturnType<typeof createTwitterService>;
-  diagramTools: ReturnType<typeof createDiagramTools>;
+  /** Local archify tools, or the agent worker's (only `archify()` here). */
+  diagramTools: Pick<ReturnType<typeof createDiagramTools>, 'archify'>;
   diagramStore: ReturnType<typeof createDiagramStore>;
-  repoCache: ReturnType<typeof createRepoCache>;
+  repoCache: Pick<ReturnType<typeof createRepoCache>, 'info' | 'clear'>;
   chats: ReturnType<typeof createChatStore>;
   workspaces: ReturnType<typeof createWorkspaceRegistry>;
   history: ReturnType<typeof createNoteHistory>;

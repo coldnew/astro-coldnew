@@ -2,7 +2,6 @@
 /**
  * @import { PageSummary } from './note-types'
  * @import { CommitOutcome, ToolArgs, ToolContext } from './chat-note-tools.mjs'
- * @import { createDiagramTools } from './diagram-tools.mjs'
  * @import { Chat } from './chat-store.mjs'
  */
 import { randomUUID } from 'node:crypto';
@@ -368,7 +367,7 @@ function visit(node, fn) {
  * }} [options.noteTools]
  * @param {{ run(name: string, args: ToolArgs, context: AgentContext): Promise<unknown>, cleanup?: (context: AgentContext) => Promise<void> }} [options.repoTools]
  * @param {{ run(name: string, args: ToolArgs, context: AgentContext): Promise<unknown> }} [options.browserTools]
- * @param {ReturnType<typeof createDiagramTools>} [options.diagramTools]
+ * @param {{ prepare(context?: AgentContext): Promise<{ tools: any[], hint: string, archify: any }>, run(name: string, args: ToolArgs, context: AgentContext): Promise<unknown> }} [options.diagramTools]
  * @param {() => Date} [options.now]
  * @param {(run: import('./agent-tool-contract.mjs').ToolRun & { turnId: string }) => void} [options.logTool]
  *   Receives every tool run (names, outcome, timing; never arguments or output).
@@ -534,7 +533,7 @@ export function createChatAgent({
   /** @param {AgentContext} context */
   async function diagramSetup(context) {
     if (!diagramTools) return { tools: [], hint: '', steps: 0 };
-    const prepared = await diagramTools.prepare();
+    const prepared = await diagramTools.prepare(context);
     context.archify = prepared.archify;
     return {
       tools: prepared.tools,

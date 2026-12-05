@@ -1,3 +1,10 @@
+## CU05a Agent 工具 worker 分離（2026-12-05）
+
+- [x] 新增 `scripts/agent-worker.mjs`／`agent-worker-server.mjs`（`npm run agent:worker`）：repo checkout、`inspect_site` 瀏覽器與 archify 圖表驗證改可在獨立 worker 程序執行。worker 不讀取筆記目錄、不持有模型金鑰，只有暫存快取目錄；除健康檢查外所有路由需 Bearer token（至少 16 字元、常數時間比較），請求上限 4 MB。每次回答以 turn id 保存 checkout 等暫存狀態，回答結束或閒置 30 分鐘後清理；notes 端取消或逾時會中止 worker 中的工具。
+- [x] notes 以 `AGENT_WORKER_URL`／`AGENT_WORKER_TOKEN` 啟用 worker（`scripts/agent-worker-client.mjs`）：agent 迴圈照常呼叫工具；產生的圖表回傳後由 notes 存入私人待插入區；worker 無法連線時明確回報「未執行」，不退回本機執行；archify 狀態與 repo 快取管理改經 worker。未設定時維持原本的本機工具。worker 的本機 repo 資料夾與 archify 路徑取自 worker 自身環境，只有「允許遠端 repository」沿用 notes 設定。
+- 驗證：worker 7 項測試（token、跨呼叫 checkout 與清理、拒絕筆記工具、圖表由 notes 保存、取消傳遞、worker 離線、notes 經 worker 取得 archify／快取狀態），連同 chat、archify、repo、browser 與 API routes 共 210 項通過；腳本型別檢查除既有 LeetCode runner 診斷外無錯，修改檔 Biome 通過。
+- Tag 決策：不發版；選用的內部部署能力，CU05 Docker 映像與 compose 尚未完成，不更新 CHANGELOG。
+
 ## CU01 AI 工具執行契約（2026-12-05）
 
 - [x] 新增 `scripts/agent-tool-contract.mjs`，為 18 個 Agent 工具逐一定義範圍（筆記／附件／repo／瀏覽器／圖表）、權限類型（讀取／提案／寫入／網路／產生）、逾時、輸出上限與來源標記；沒有契約或本次未提供的工具一律拒絕且不執行（行內 AI 沿用「只能閱讀」說明）。
@@ -135,6 +142,7 @@
   - [x] CU04b Agent 文章資料走網站 API：文章列表／單篇透過 HTTP 讀取，直接修改透過短期密鑰保護的 `/api/workspace/agent/save` 進入既有可靠儲存，服務端先建立強制版本並比對 revision；Agent 回傳的 `before` 支援對話復原。notes server 以獨立 loopback HTTP listener 呼叫同一 API，HTTPS 前端設定亦可使用。附件讀取與 repo／browser 工具仍在 notes 程序內，待 CU05 worker 隔離。測試：18 個相關 API 測試、腳本型別檢查 120 modules、AI 直接編輯 Chromium／Firefox 與 HTTPS／WebKit iPad 驗證通過。Tag 決策：patch，使用者要求的寫入邊界與復原保護；累積於 Unreleased，不建立 tag。
   - [x] CU04c 傳送目前編輯器草稿快照與選取錨點，讓提案以未存內容為基底，並由編輯器套用、驗證版本與復原。詳見上方 CU04c 紀錄。
 - [ ] CU05 Docker 正式執行：Node 24 建置／執行映像，公開 Blog、私人 notes 和 Agent／browser worker 分開；只有 notes 掛載筆記資料，worker 只有任務暫存目錄與限權 API，Playwright 使用支援的瀏覽器映像。設定持久資料、備份、金鑰與內部網路，不以現有 Node 22 dev compose 當正式部署。
+  - [x] CU05a repo／瀏覽器／archify 工具移至以 token 呼叫的獨立 worker 程序；notes 未設定 worker 時沿用本機工具。詳見上方 CU05a 紀錄。
 - [ ] CU06 端到端驗收：假模型要求 clone → 看網站／截圖 → 插入目前文章 → API 儲存／復原；測試修改競態、離線、逾時、取消、被拒網址、Docker 掛載邊界及私人內容不進公開產物。實體 iOS 仍獨立驗收。
 
 Tag 評估：本段是實作規劃，不發版；各可見能力完成時各自評估 patch／minor 並記入 Unreleased。無 tag、push 或部署。

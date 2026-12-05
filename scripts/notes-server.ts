@@ -56,6 +56,15 @@ const api = createWorkspaceApi({
     `${transport.tls ? 'https' : 'http'}://127.0.0.1:${port}`,
   agentApiOrigin: () => agentOrigin,
   agentApiToken,
+  // Repo checkouts, the browser and archify run in a separate worker.
+  ...(process.env.AGENT_WORKER_URL
+    ? {
+        agentWorker: {
+          origin: process.env.AGENT_WORKER_URL,
+          token: process.env.AGENT_WORKER_TOKEN ?? '',
+        },
+      }
+    : {}),
   // One line per AI tool run: never arguments, note text or output.
   logAgentTool: (run) => console.info(`[agent-tool] ${JSON.stringify(run)}`),
 });

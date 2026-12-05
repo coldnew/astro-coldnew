@@ -24,7 +24,7 @@ const DIAGRAM_HINT = [
   `render_diagram 回傳驗證錯誤時依 errors 與 hint 修正後重送，最多修正 ${MAX_DIAGRAM_ATTEMPTS - 1} 次。`,
   '成功後只用一句話說明圖表內容，不要貼出 JSON 或 HTML。',
 ].join('');
-const MERMAID_HINT =
+export const MERMAID_HINT =
   '這台伺服器沒有安裝 archify：使用者要求畫圖時，改用一個 ```mermaid 程式碼區塊回覆（例如 flowchart），並簡短說明 archify 未安裝，可在 AI 設定指定位置。';
 
 /**

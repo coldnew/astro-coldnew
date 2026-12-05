@@ -13,6 +13,7 @@ import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { imageFileMime, isHeifImage } from '../src/lib/image-files.ts';
 import { hasUnresolvedOfflineReferences } from '../src/lib/offline-attachment-refs.ts';
 import { createAgentPageApi } from './agent-page-api.mjs';
+import { createWorkerTools } from './agent-worker-client.mjs';
 import { createAiService } from './ai-service.mjs';
 import { createAiRoutes } from './api/ai-routes.mjs';
 import { createAssetRoutes } from './api/asset-routes.mjs';
@@ -93,7 +94,7 @@ import { createWorkspaceWatcher } from './workspace-watcher.mjs';
 /** @import { StoredPage } from './note-types' */
 
 /**
- * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean, browserOrigin?: string, agentApiOrigin?: () => Promise<string>, agentApiToken?: string, logAgentTool?: (run: import('./agent-tool-contract.mjs').ToolRun & { turnId: string }) => void }} options
+ * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean, browserOrigin?: string, agentApiOrigin?: () => Promise<string>, agentApiToken?: string, logAgentTool?: (run: import('./agent-tool-contract.mjs').ToolRun & { turnId: string }) => void, agentWorker?: { origin: string, token: string } }} options
  */
 export function createWorkspaceApi({
   root = pagesDir(),
@@ -106,6 +107,8 @@ export function createWorkspaceApi({
   agentApiToken,
   // Each AI tool run (name, outcome, timing); servers log it.
   logAgentTool,
+  // Repo, browser and archify tools run in this separate worker when set.
+  agentWorker,
   // Servers pass true so publishing deploys the site; tests never deploy.
   deploy = false,
   // Commit each publish to the workspace repository. Defaults to on only for
@@ -403,23 +406,37 @@ export function createWorkspaceApi({
     (await checkpoint(page, { force: true })) ??
     (await history.list(page.id))[0]?.id ??
     null;
-  // Shallow clones for the AI's repo tools; runtime cache, never versioned.
-  const repoCache = createRepoCache({
-    dir: path.join(path.dirname(BLOG_DIR), 'repo-cache'),
-  });
-  const repoTools = createRepoTools({
-    settings: () => ai.settings(),
-    cache: repoCache,
-  });
   // Rendered diagrams wait here (private, runtime) until inserted into a note.
   const diagramStore = createDiagramStore({
     dir: path.join(path.dirname(BLOG_DIR), 'ai-diagrams'),
   });
-  const diagramTools = createDiagramTools({
-    settings: () => ai.settings(),
-    store: diagramStore,
-    repoTools,
-  });
+  const worker = agentWorker
+    ? createWorkerTools({
+        origin: agentWorker.origin,
+        token: agentWorker.token,
+        settings: () => ai.settings(),
+        diagramStore,
+      })
+    : null;
+  // Without a worker: shallow clones in a runtime cache, never versioned.
+  const repoCache =
+    worker?.repoCache ??
+    createRepoCache({
+      dir: path.join(path.dirname(BLOG_DIR), 'repo-cache'),
+    });
+  const repoTools =
+    worker?.repoTools ??
+    createRepoTools({
+      settings: () => ai.settings(),
+      cache: /** @type {ReturnType<typeof createRepoCache>} */ (repoCache),
+    });
+  const diagramTools =
+    worker?.diagramTools ??
+    createDiagramTools({
+      settings: () => ai.settings(),
+      store: diagramStore,
+      repoTools: /** @type {ReturnType<typeof createRepoTools>} */ (repoTools),
+    });
   /**
    * Copies a pending diagram into the page's folder as
    * diagrams/<slug>.archify.html and .archify.json; returns the block.
@@ -519,9 +536,11 @@ export function createWorkspaceApi({
       : null;
   const agent = createChatAgent({
     repoTools,
-    browserTools: browserOrigin
-      ? createBrowserTools({ origin: browserOrigin })
-      : undefined,
+    browserTools:
+      worker?.browserTools ??
+      (browserOrigin
+        ? createBrowserTools({ origin: browserOrigin })
+        : undefined),
     diagramTools,
     logTool: logAgentTool,
     complete: ai.complete,
