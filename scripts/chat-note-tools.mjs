@@ -705,12 +705,17 @@ export function createNoteTools({
         editor: true,
       };
     }
-    if (String(args.revision ?? '') !== page.revision)
+    if (String(args.revision ?? '') !== page.revision) {
+      // Changed on disk during this answer: the next read_note must see it.
+      const summary = (await store.list()).find((item) => item.id === page.id);
+      const listed = context.pages.findIndex((item) => item.id === page.id);
+      if (summary && listed >= 0) context.pages[listed] = summary;
       return {
         error: 'revision_mismatch',
         message: '筆記在你讀取後已變更；請重新 read_note 後再修改',
         revision: page.revision,
       };
+    }
     return { page, editor: false };
   }
 

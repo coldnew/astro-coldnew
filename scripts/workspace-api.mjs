@@ -94,7 +94,7 @@ import { createWorkspaceWatcher } from './workspace-watcher.mjs';
 /** @import { StoredPage } from './note-types' */
 
 /**
- * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean, browserOrigin?: string, agentApiOrigin?: () => Promise<string>, agentApiToken?: string, logAgentTool?: (run: import('./agent-tool-contract.mjs').ToolRun & { turnId: string }) => void, agentWorker?: { origin: string, token: string } }} options
+ * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean, browserOrigin?: string, agentApiOrigin?: () => Promise<string>, agentApiToken?: string, logAgentTool?: (run: import('./agent-tool-contract.mjs').ToolRun & { turnId: string }) => void, agentWorker?: { origin: string, token: string }, agentToolContracts?: Record<string, import('./agent-tool-contract.mjs').ToolContract> }} options
  */
 export function createWorkspaceApi({
   root = pagesDir(),
@@ -107,6 +107,7 @@ export function createWorkspaceApi({
   agentApiToken,
   // Each AI tool run (name, outcome, timing); servers log it.
   logAgentTool,
+  agentToolContracts,
   // Repo, browser and archify tools run in this separate worker when set.
   agentWorker,
   // Servers pass true so publishing deploys the site; tests never deploy.
@@ -543,6 +544,7 @@ export function createWorkspaceApi({
         : undefined),
     diagramTools,
     logTool: logAgentTool,
+    ...(agentToolContracts ? { toolContracts: agentToolContracts } : {}),
     complete: ai.complete,
     completeStream: ai.completeStream,
     notes: agentPages ?? store,

@@ -371,6 +371,8 @@ function visit(node, fn) {
  * @param {() => Date} [options.now]
  * @param {(run: import('./agent-tool-contract.mjs').ToolRun & { turnId: string }) => void} [options.logTool]
  *   Receives every tool run (names, outcome, timing; never arguments or output).
+ * @param {Record<string, import('./agent-tool-contract.mjs').ToolContract>} [options.toolContracts]
+ *   Per-tool terms; tests shorten timeouts here.
  */
 export function createChatAgent({
   complete,
@@ -383,6 +385,7 @@ export function createChatAgent({
   diagramTools,
   now = () => new Date(),
   logTool,
+  toolContracts = TOOL_CONTRACTS,
 }) {
   /** @param {string | undefined} scope */
   async function visiblePages(scope) {
@@ -703,6 +706,7 @@ export function createChatAgent({
           ({ result, run } = await runContracted({
             name: toolName,
             offered: offeredTools(tools),
+            contracts: toolContracts,
             context,
             refusal: context.readOnly
               ? '行內 AI 只能閱讀筆記，不能修改'
@@ -741,7 +745,7 @@ export function createChatAgent({
         }
         const output = limitToolOutput(
           result,
-          TOOL_CONTRACTS[toolName]?.outputLimit ?? NOTE_LIMIT + 2000
+          toolContracts[toolName]?.outputLimit ?? NOTE_LIMIT + 2000
         );
         recordRun(context, {
           ...run,

@@ -1,3 +1,10 @@
+## CU06 Agent 端到端驗收（2026-12-05）
+
+- [x] 新增 `scripts/agent-acceptance.test.ts`：假模型經真實 notes API、以 token 經 HTTP 呼叫的 agent worker、真實 Git checkout 與真實 Chromium 截圖，依序 clone → 讀 README → 看網站（截圖以圖片訊息交給模型）→ 讀取並修改目前文章 → 經 API 套用與復原；並驗收修改競態（建議後使用者儲存則拒絕套用、直接修改時重讀後保留使用者內容、使用者再改後拒絕復原）、worker 離線（回報「未執行」並對宣稱完成的回答顯示警告）、逾時（中止 worker 中的工具）、取消（中止 worker 工具、清除暫存 checkout、不寫入筆記）、被拒網址（內網、http、帳密、localhost、站外與 API 路徑皆不執行且無 clone）以及私人筆記與 repo 內容不進入發布快照與 Blog 匯出。
+- [x] 驗收找到並修正兩個問題：AI 直接修改遇到 `revision_mismatch` 後重新 `read_note` 仍讀到回答開始時的舊內容，無法依使用者最新版本修改；回答寫「看過網站」而未實際執行 `inspect_site` 時沒有警告。`createChatAgent`／`createWorkspaceApi` 新增可覆寫的工具契約（測試用來縮短逾時）。
+- 驗證：驗收 7 項連同 chat、agent、note tools、工具契約、worker、repo、browser、chat routes、agent page API 與 archify 測試共 11 files／100 tests 通過；腳本型別檢查除既有 LeetCode runner 診斷外無錯，修改檔 Biome 通過；`npm run verify:docker` 再次通過 Docker 掛載邊界（僅 notes 掛載 `/data`、worker／blog 無掛載、私人 fixture 不在 Blog 映像、worker 連 LAN 被阻擋）並清除 project 與 volume。實體 iOS 裝置仍需獨立驗收。
+- Tag 決策：patch，修正 AI 遇到修改衝突後的重讀與未執行宣稱警告；累積於 Unreleased，不建立 tag、push 或部署。
+
 ## CU05b Docker 正式映像與 compose（2026-12-05）
 
 - [x] 新增 `Dockerfile.production`（Node 24，多階段）與 `compose.production.yml`：`blog`（非 root nginx 提供靜態 `dist`）、`notes`（唯一掛載 `/data` 筆記資料，`NOTES_DEPLOY=0`）、`worker`（官方 Playwright v1.59.1 映像＋Node 24，無 volume，只有 2 GB `/tmp` tmpfs）。notes 與 worker 經 `internal` 網路互通，worker 另有僅供公開 Git 的 egress 網路；全部服務唯讀根目錄、`cap_drop: ALL`、`no-new-privileges`，worker 限制記憶體與行程數，皆有健康檢查。
@@ -151,7 +158,7 @@
 - [x] CU05 Docker 正式執行：Node 24 建置／執行映像，公開 Blog、私人 notes 和 Agent／browser worker 分開；只有 notes 掛載筆記資料，worker 只有任務暫存目錄與限權 API，Playwright 使用支援的瀏覽器映像。設定持久資料、備份、金鑰與內部網路，不以現有 Node 22 dev compose 當正式部署。
   - [x] CU05a repo／瀏覽器／archify 工具移至以 token 呼叫的獨立 worker 程序；notes 未設定 worker 時沿用本機工具。詳見上方 CU05a 紀錄。
   - [x] CU05b Node 24 正式映像、`compose.production.yml`、內部網路、金鑰、備份與 Docker 冒煙驗證。詳見上方 CU05b 紀錄。
-- [ ] CU06 端到端驗收：假模型要求 clone → 看網站／截圖 → 插入目前文章 → API 儲存／復原；測試修改競態、離線、逾時、取消、被拒網址、Docker 掛載邊界及私人內容不進公開產物。實體 iOS 仍獨立驗收。
+- [x] CU06 端到端驗收：假模型要求 clone → 看網站／截圖 → 插入目前文章 → API 儲存／復原；測試修改競態、離線、逾時、取消、被拒網址、Docker 掛載邊界及私人內容不進公開產物。實體 iOS 仍獨立驗收。
 
 Tag 評估：本段是實作規劃，不發版；各可見能力完成時各自評估 patch／minor 並記入 Unreleased。無 tag、push 或部署。
 
