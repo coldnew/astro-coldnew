@@ -111,7 +111,10 @@ try {
         ([plain, asRich]) => {
           const field = document.createElement(asRich ? 'div' : 'textarea');
           field.id = 'clipboard-source';
-          if (asRich) {
+          if (asRich === 'html') {
+            field.contentEditable = 'true';
+            field.innerHTML = plain;
+          } else if (asRich) {
             field.contentEditable = 'true';
             const pre = document.createElement('pre');
             pre.textContent = plain;
@@ -120,7 +123,7 @@ try {
           field.style.cssText = 'position:fixed;top:0;left:0;opacity:0.01';
           document.body.append(field);
         },
-        [text, Boolean(rich)]
+        [text, rich === 'html' ? 'html' : Boolean(rich)]
       );
       await page.focus('#clipboard-source');
       await page.keyboard.press('ControlOrMeta+a');
@@ -196,13 +199,41 @@ try {
     await page.keyboard.press('ControlOrMeta+z');
     await until((md) => !md.includes('First plain line.'));
 
+    // Lines copied from a code editor, terminal or chat app (HTML <div> or
+    // <br> lines) keep their line breaks, saved as Markdown hard breaks.
+    await paste(
+      '<div>Copied line one</div><div>Copied line two</div><div>Copied line three<br>after a br</div>',
+      'html',
+      () => caretAtEnd('for more.')
+    );
+    await until((md) =>
+      md.includes(
+        'Copied line one\\\nCopied line two\\\nCopied line three\\\nafter a br'
+      )
+    );
+    await page.reload();
+    await page.waitForFunction(
+      () =>
+        document.querySelector('[aria-label="筆記標題"]')?.value ===
+        'Paste note'
+    );
+    const reloaded = await page
+      .locator('[data-yoopta-block-id]')
+      .filter({ hasText: 'Copied line one' })
+      .first()
+      .innerText();
+    assert.equal(
+      reloaded.trim(),
+      'Copied line one\nCopied line two\nCopied line three\nafter a br'
+    );
+
     // Saving with bare URLs works (previously a 500).
     assert.deepEqual(errors, []);
     assert.equal(await page.locator('.cms-error').count(), 0);
     await browser.close();
     browser = null;
     console.log(
-      `${name}: inline Markdown at the caret, block Markdown replacing an empty line, plain paragraphs, bare URLs saving and single undo passed.`
+      `${name}: inline Markdown at the caret, block Markdown replacing an empty line, plain paragraphs, line breaks from copied HTML lines, bare URLs saving and single undo passed.`
     );
   }
 } catch (error) {

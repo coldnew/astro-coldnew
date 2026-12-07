@@ -1,3 +1,9 @@
+## EDITOR-PASTE-LINES 貼上保留換行（2026-12-07）
+
+- [x] 從其他應用程式貼上多行文字到 Yoopta 時，單一換行不再遺失：純文字的單一換行轉為 Markdown 硬換行（`\` 換行），空行仍分段，程式碼圍欄、標題、清單與表格不變。剪貼簿 HTML 以 `<br>`、`white-space: pre` 或無結構的 `<div>` 表示換行（程式碼編輯器、終端機、聊天軟體）時，Yoopta 內建 HTML 匯入會把各行併成一行並留下空白區塊，改用剪貼簿純文字；網頁段落等結構化 HTML 與 Yoopta 自身複製仍走原匯入，保留粗體等格式。
+- 驗證：`paste-markdown` 單元測試 5 項通過；Chromium 與 Firefox 實際剪貼簿測得修正前 `<br>`／`<div>`／pre 文字全部併成一行、純文字存為軟換行，修正後六種來源皆保留換行，`<p><b>` 結構仍走原匯入。`verify-notes-paste.mjs` 新增複製 HTML 行的換行及重新載入後仍分行斷言，兩個瀏覽器通過；Astro check 0 errors，修改檔 Biome 通過。
+- Tag 決策：patch，使用者可見的編輯修正；累積於 Unreleased，不建立 tag、push 或部署。
+
 ## CU06 Agent 端到端驗收（2026-12-05）
 
 - [x] 新增 `scripts/agent-acceptance.test.ts`：假模型經真實 notes API、以 token 經 HTTP 呼叫的 agent worker、真實 Git checkout 與真實 Chromium 截圖，依序 clone → 讀 README → 看網站（截圖以圖片訊息交給模型）→ 讀取並修改目前文章 → 經 API 套用與復原；並驗收修改競態（建議後使用者儲存則拒絕套用、直接修改時重讀後保留使用者內容、使用者再改後拒絕復原）、worker 離線（回報「未執行」並對宣稱完成的回答顯示警告）、逾時（中止 worker 中的工具）、取消（中止 worker 工具、清除暫存 checkout、不寫入筆記）、被拒網址（內網、http、帳密、localhost、站外與 API 路徑皆不執行且無 clone）以及私人筆記與 repo 內容不進入發布快照與 Blog 匯出。

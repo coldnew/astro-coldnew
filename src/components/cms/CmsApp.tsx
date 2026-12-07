@@ -242,7 +242,7 @@ import {
   opensLinkTrigger,
 } from './page-link-trigger';
 import { planPageTrash } from './page-trash-plan';
-import { normalizePasted, pasteKind } from './paste-markdown';
+import { keepLineBreaks, normalizePasted, pasteKind } from './paste-markdown';
 import {
   isPendingNoteSave,
   matchesPendingSave,
@@ -7124,12 +7124,12 @@ export function CmsApp() {
     )
       return false;
     const text = event.clipboardData.getData('text/plain');
-    const kind = pasteKind(
-      text,
-      Boolean(event.clipboardData.getData('text/html'))
-    );
+    const kind = pasteKind(text, event.clipboardData.getData('text/html'));
     if (!kind) return false;
-    const source = normalizePasted(text);
+    const source =
+      kind === 'blocks'
+        ? keepLineBreaks(normalizePasted(text))
+        : normalizePasted(text);
     let parsed: YooptaContentValue;
     try {
       parsed = loadMdx(source).value;
