@@ -44,7 +44,7 @@ export function filterPages(
 export function usePageTreeFilter(posts: PostSummary[]) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
-  const [sort, setSort] = useState<SortMode>('manual');
+  const [sort, setSort] = useState<SortMode>('date');
   const filteredPosts = useMemo(
     () => filterPages(posts, query, filter, sort),
     [filter, posts, query, sort]

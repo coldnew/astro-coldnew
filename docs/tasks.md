@@ -1,3 +1,8 @@
+## SIDEBAR-DATE-SORT-20261209 — 左側頁面欄預設依日期排序
+
+- [x] 將頁面樹初始排序改為筆記 `date` 由新到舊；無日期頁面排在後方，保留其他排序選項與手動調整入口。
+- 發行評估：patch（既有側欄排序預設的使用體驗修正）；首個 `v0.1.0` 的前置條件尚未完成，先列入 `Unreleased`，不建立 tag。
+
 ## BLOG-CONTENT-WORKSPACE-20261209 — 移除重複文章來源
 
 - [x] 核對 `src/content/blog` 的 38 篇 MDX 皆有相同 ID 且已受 workspace Git 追蹤的筆記；81 個附件皆有 byte-identical、已追蹤的 workspace 副本。原 34 篇公開文章均仍有有效發布快照。
