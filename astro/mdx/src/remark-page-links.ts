@@ -8,10 +8,13 @@ import {
   isPublicData,
   isPublicFile,
 } from '../../../scripts/content-policy.mjs';
+import { generatedContentDir } from '../../../scripts/workspace-paths.mjs';
 
 export function remarkPageLinks(options: { root?: string } = {}) {
   return (tree: Root) => {
-    const root = path.resolve(options.root ?? 'src/content/blog');
+    const root = path.resolve(
+      options.root ?? path.join(generatedContentDir(), 'blog')
+    );
     const pages = new Map<string, { url: string; public: boolean }>();
     function walk(dir: string) {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

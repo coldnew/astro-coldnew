@@ -15,7 +15,9 @@ import { migrateWorkspaceDirectories } from './workspace-layout.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
 
 export async function initializeWorkspace({
-  legacyRoot = path.resolve('src/content/blog'),
+  legacyRoot = process.env.BLOG_IMPORT_ROOT
+    ? path.resolve(process.env.BLOG_IMPORT_ROOT)
+    : null,
   notesRoot = pagesDir(),
   publicationsRoot = publicationDir(),
   workspaceDirectories = notesRoot === pagesDir(),
@@ -47,7 +49,7 @@ export async function initializeWorkspace({
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
-  if (!imported) {
+  if (!imported && legacyRoot) {
     await copyMissing(legacyRoot, notesRoot);
     await atomicJson(marker, {
       source: legacyRoot,
@@ -60,8 +62,8 @@ export async function initializeWorkspace({
     await readFile(path.join(publicationsRoot, 'manifest.json'));
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
-    const legacyStore = createContentStore(legacyRoot);
-    const legacy = (await legacyStore.list()).filter(
+    const legacyStore = legacyRoot ? createContentStore(legacyRoot) : null;
+    const legacy = (legacyStore ? await legacyStore.list() : []).filter(
       (page) =>
         page.published &&
         !page.deletedAt &&
@@ -69,7 +71,9 @@ export async function initializeWorkspace({
     );
     const stage = `${publicationsRoot}.import-staging`;
     await rm(stage, { recursive: true, force: true });
-    const staging = createPublicationStore(stage, { notesRoot: legacyRoot });
+    const staging = createPublicationStore(stage, {
+      notesRoot: legacyRoot ?? notesRoot,
+    });
     try {
       for (const page of legacy) {
         await staging.publish(

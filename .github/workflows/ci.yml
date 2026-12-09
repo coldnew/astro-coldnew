@@ -75,6 +75,7 @@ jobs:
           WORKSPACE_DIR: ${{ runner.temp }}/blog-ci/workspace
           PUBLICATION_DIR: ${{ runner.temp }}/blog-ci/publications
           STATIC_CORPUS: committed-fixtures
+          BLOG_IMPORT_ROOT: fixtures/blog
         run: |
           rtk npm run notes:import
           rtk npm run build
@@ -85,6 +86,7 @@ jobs:
           WORKSPACE_DIR: ${{ runner.temp }}/blog-ci/workspace
           PUBLICATION_DIR: ${{ runner.temp }}/blog-ci/publications
           STATIC_CORPUS: committed-fixtures
+          BLOG_IMPORT_ROOT: fixtures/blog
         run: rtk npm run verify:release
 
       - name: Verify and package tagged artifacts

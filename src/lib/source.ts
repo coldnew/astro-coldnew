@@ -2,6 +2,10 @@ import { getCollection } from 'astro:content';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isPublicData, isPublicFile } from '../../scripts/content-policy.mjs';
+import {
+  generatedContentDir,
+  pagesDir,
+} from '../../scripts/workspace-paths.mjs';
 
 type LayoutType = 'docs' | 'home' | 'notebook' | 'flux';
 
@@ -71,8 +75,11 @@ function isPublishedEntry(entry: ContentEntry) {
     (isDev ||
       (isPublicData(entry.data ?? {}) &&
         isPublicFile(
-          path.resolve(entry.filePath ?? `src/content/blog/${entry.id}.mdx`),
-          path.resolve('src/content')
+          path.resolve(
+            entry.filePath ??
+              path.join(generatedContentDir(), 'blog', `${entry.id}.mdx`)
+          ),
+          generatedContentDir()
         )))
   );
 }
@@ -117,12 +124,10 @@ function sortPages(entries: ContentEntry[], root: boolean) {
  * Load meta.json from a content directory.
  */
 function loadMeta(contentDir: string): MetaConfig | null {
-  const metaPath = path.join(
-    process.cwd(),
-    'src/content',
-    contentDir,
-    'meta.json'
-  );
+  const metaPath =
+    contentDir === 'blog'
+      ? path.join(pagesDir(), 'meta.json')
+      : path.join(process.cwd(), 'src/content', contentDir, 'meta.json');
   try {
     if (fs.existsSync(metaPath)) {
       const content = fs.readFileSync(metaPath, 'utf-8');
@@ -139,8 +144,11 @@ function loadMeta(contentDir: string): MetaConfig | null {
  */
 export function getContentDirectories(): string[] {
   const contentPath = path.join(process.cwd(), 'src/content');
+  const blog = fs.existsSync(path.join(pagesDir(), 'meta.json'))
+    ? ['blog']
+    : [];
   try {
-    return fs
+    const other = fs
       .readdirSync(contentPath, { withFileTypes: true })
       .filter((dirent) => dirent.isDirectory())
       .map((dirent) => dirent.name)
@@ -148,9 +156,11 @@ export function getContentDirectories(): string[] {
         const metaPath = path.join(contentPath, dir, 'meta.json');
         return fs.existsSync(metaPath);
       });
+    return [...new Set([...blog, ...other])];
   } catch (error) {
-    console.warn('Failed to read content directories:', error);
-    return [];
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
+      console.warn('Failed to read content directories:', error);
+    return blog;
   }
 }
 

@@ -6,11 +6,10 @@
 
 ```sh
 rtk npm install
-rtk npm run notes:import
 rtk npm run notes
 ```
 
-開啟 http://127.0.0.1:4324。`notes:import` 是既有文章的一次性遷移：複製筆記與附件、不覆蓋已有檔案，首次建立公開快照；重跑不會重新發布已撤下文章。新專案可直接執行 `notes`。
+開啟 http://127.0.0.1:4324。正式文章與公開快照存於獨立的 `workspace` Git 儲存庫；新工作區可直接執行 `notes`。若有另一份舊文章目錄需要一次性匯入，使用 `rtk proxy env BLOG_IMPORT_ROOT=/path/to/old/blog npm run notes:import`；匯入會複製筆記與附件、不覆蓋已有檔案，首次建立公開快照，重跑不會重新發布已撤下文章。
 
 `notes` 建置介面並啟動獨立 Node 伺服器，不需要 Astro dev。介面修改後重新建置；可分別使用 `notes:build`、`notes:start`。預設只監聽本機，適用單人使用，沒有多人協作或帳號系統。
 
@@ -92,9 +91,9 @@ seriesLabel: CMake 專案的建立
 - `workspace/pages/.layout.json`、`.paths.json`：目錄格式與舊路徑索引，改名保留筆記 ID／書籤。詳見 [工作區目錄](docs/workspace-layout.md)。
 - `workspace/finance/ledger.json`、`manifest.json`：完整財務來源，可進 Git。
 - `workspace/data/finance.sqlite`：可由來源重建的查詢索引，Git 忽略。
-- `publications/blog/`：追蹤於 Git 的公開 manifest、不可變快照及附件。
+- `workspace/publications/blog/`：追蹤於獨立 workspace Git 儲存庫的公開 manifest、不可變快照及附件。
 - `.generated/content/`：由有效公開快照重建的 Astro 輸入。
-- `src/content/blog/`：遷移前來源，保留供回復，不再是正式建置輸入。
+- `fixtures/blog/`：CI 專用的公開文章與私人草稿範例；正式內容存於獨立的 `workspace` Git 儲存庫。若需從舊來源匯入新工作區，可指定 `BLOG_IMPORT_ROOT` 再執行 `npm run notes:import`。
 - `src/components/cms/`：Yoopta 編輯器與筆記介面。
 - `scripts/notes-server.ts`、`workspace-api.mjs`、`workspace-preview.tsx`：獨立伺服器、共用 API 與私人 MDX 預覽。
 - `scripts/content-store.mjs`：原子儲存、revision、階層與垃圾桶。

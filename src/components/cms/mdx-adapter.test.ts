@@ -173,7 +173,7 @@ function files(dir: string): string[] {
   });
 }
 describe('existing corpus remains byte-for-byte unchanged', () => {
-  for (const file of files('src/content/blog'))
+  for (const file of files('fixtures/blog'))
     test(file, () => {
       const source = matter(readFileSync(file, 'utf8')).content;
       const { value, session } = loadMdx(source);

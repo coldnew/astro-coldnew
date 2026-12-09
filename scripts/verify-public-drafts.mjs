@@ -14,17 +14,23 @@ import {
 } from './workspace-paths.mjs';
 
 const notes = await createContentStore(pagesDir()).list();
-const originals = (await createContentStore('src/content/blog').list()).filter(
-  (note) => !isPublicData(note.frontmatter)
-);
 const pub = createPublicationStore(publicationDir(), { notesRoot: pagesDir() });
 const manifest = await pub.manifest();
-const drafts = originals
-  .map((original) => {
-    const note = notes.find((note) => note.id === original.id);
-    return note && { ...note, originalPath: original.path };
-  })
-  .filter((note) => note && !isPublicData(note.frontmatter));
+const drafts = notes
+  .filter(
+    (note) =>
+      note.workspaceId === 'blog' &&
+      !note.deletedAt &&
+      !isPublicData(note.frontmatter) &&
+      (process.env.STATIC_CORPUS === 'committed-fixtures' ||
+        manifest.withdrawn?.[note.id])
+  )
+  .map((note) => ({
+    ...note,
+    originalPath:
+      manifest.withdrawn?.[note.id]?.exportPath ??
+      note.path.replace(/^blog\//, ''),
+  }));
 assert(drafts.length >= 4, 'Restored historical drafts missing');
 const absent = async (file) => {
   try {

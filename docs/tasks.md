@@ -1,3 +1,10 @@
+## BLOG-CONTENT-WORKSPACE-20261209 — 移除重複文章來源
+
+- [x] 核對 `src/content/blog` 的 38 篇 MDX 皆有相同 ID 且已受 workspace Git 追蹤的筆記；81 個附件皆有 byte-identical、已追蹤的 workspace 副本。原 34 篇公開文章均仍有有效發布快照。
+- [x] 移除 `src/content/blog` 追蹤內容；一般工作區初始化不再從程式碼儲存庫匯入文章，指定 `BLOG_IMPORT_ROOT` 才執行一次性匯入。靜態輸出與私人草稿驗證改讀 workspace；Blog metadata 改讀 workspace，CI 改用獨立範例文章與草稿。
+- 驗證：20 篇 CI 範例（16 篇公開、4 篇私人）在隔離工作區匯入、建置及 `verify:release` 全通過；改用 `fixtures/blog` 後重測匯入（20／16）與相關 62 項 Vitest 均通過。正式 workspace 建置 561 頁，`verify:static` 與 `verify:public-drafts` 通過；Astro check 0 errors／0 warnings、修改檔 Biome 通過。完整 Vitest 先有 1544 通過／5 失敗，其中本次 CI 環境設定造成的 1 項已修正並重測；另 4 項為財務、LeetCode 型別清單、主題 token、行內 AI 相關失敗，未納入本次修改。notes 以 Node 24、原 workspace、`0.0.0.0:4321` 與既有 ZeroTier allowlist 重啟，loopback 及 `10.147.20.143` 的 `/app`、`/api/workspace/pages` 均回 200。
+- Tag 決策：minor（0.x 階段新環境不再自動取得程式碼庫附帶文章，需提供獨立 workspace 或明確指定匯入來源）；依 `docs/release-plan.md` 累積在 Unreleased，本次不建立 tag、push 或部署。
+
 ## GIT-COAUTHOR-CLEANUP（2026-12-09）
 
 - [x] 由 `master` 建立獨立歷史分支，移除 416 筆提交訊息中的 417 行 `Co-Authored-By:`；原 `master` 與未提交的工作區修改保留。

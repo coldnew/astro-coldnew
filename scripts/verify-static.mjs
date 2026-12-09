@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { isPublicFile } from './content-policy.mjs';
 import { createContentStore } from './content-store.mjs';
 import {
+  blogSlug,
   createPublicationStore,
   publishedAssetPath,
 } from './publication-store.mjs';
@@ -21,21 +21,19 @@ for (const publication of publications) {
   if (!exactOutput.has(route))
     throw new Error(`Published route missing with exact case: ${route}`);
 }
-const root = path.resolve('src/content/blog');
-const posts = await createContentStore(root).list();
+const posts = await createContentStore(pagesDir()).list();
 const privatePosts = posts.filter(
   (post) =>
-    !publicIds.has(post.id) &&
-    (!post.published ||
-      post.deletedAt ||
-      !isPublicFile(path.join(root, post.path), path.dirname(root)))
+    post.workspaceId === 'blog' && !publicIds.has(post.id) && !post.deletedAt
 );
+const manifest = await createPublicationStore(publicationDir(), {
+  notesRoot: pagesDir(),
+}).manifest();
 for (const post of privatePosts) {
-  const output = path.join(
-    'dist/blog',
-    post.routeId.toLowerCase(),
-    'index.html'
-  );
+  const exportPath =
+    manifest.withdrawn?.[post.id]?.exportPath ??
+    post.path.replace(/^blog\//, '');
+  const output = path.join('dist/blog', blogSlug(exportPath), 'index.html');
   if (fs.existsSync(output)) throw new Error(`Private route leaked: ${output}`);
 }
 for (const publication of publications) {
