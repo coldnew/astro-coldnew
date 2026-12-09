@@ -10520,6 +10520,24 @@ export function CmsApp() {
 
               <div className="cms-editor-status">
                 {mode === 'markdown' && <span>{markdownView}</span>}
+                {selectedPost && (
+                  <>
+                    <span>
+                      建立{' '}
+                      {selectedPost.createdAt
+                        ? new Date(selectedPost.createdAt).toLocaleDateString(
+                            'zh-TW'
+                          )
+                        : '—'}
+                    </span>
+                    <span>
+                      更新{' '}
+                      {new Date(selectedPost.modifiedAt).toLocaleDateString(
+                        'zh-TW'
+                      )}
+                    </span>
+                  </>
+                )}
                 <span>約 {stats.minutes} 分鐘</span>
                 <span>{stats.words} 字</span>
                 <span>{stats.chars} 字元</span>

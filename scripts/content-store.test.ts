@@ -1,5 +1,5 @@
 import { readdirSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
@@ -379,6 +379,10 @@ test('listing reuses unchanged files but always sees edits on disk', async () =>
   await writeFile(path.join(root, 'b.mdx'), '---\ntitle: B\n---\nTwo\n');
   const first = await store.list();
   expect(first.map((page) => page.title).sort()).toEqual(['A', 'B']);
+  const fileInfo = await stat(path.join(root, 'a.mdx'));
+  const listedA = first.find((page) => page.path === 'a.mdx');
+  expect(listedA?.createdAt).toBe(fileInfo.birthtime.toISOString());
+  expect(listedA?.modifiedAt).toBe(fileInfo.mtime.toISOString());
   // Callers get copies; changing one never leaks into the next listing.
   first[0].title = 'mutated';
   expect((await store.list()).map((page) => page.title).sort()).toEqual([

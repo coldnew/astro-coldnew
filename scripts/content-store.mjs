@@ -191,6 +191,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
         // Private page decoration; never exported to the public blog.
         icon: typeof data.icon === 'string' ? data.icon : '',
         cover: typeof data.cover === 'string' ? data.cover : '',
+        createdAt: info.birthtime.toISOString(),
         modifiedAt: info.mtime.toISOString(),
       };
       listCache.set(value, { key, post: summary });

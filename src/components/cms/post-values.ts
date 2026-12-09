@@ -22,6 +22,7 @@ export type PostSummary = {
   frontmatter?: Record<string, unknown>;
   icon?: string;
   cover?: string;
+  createdAt?: string;
   modifiedAt: string;
   previewUrl: string;
 };

@@ -36,6 +36,7 @@ export type PageSummary = StoredPage & {
   deletedAt: string;
   icon: string;
   cover: string;
+  createdAt: string;
   modifiedAt: string;
 };
 
