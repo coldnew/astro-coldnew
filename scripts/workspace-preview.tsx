@@ -153,7 +153,7 @@ export async function renderWorkspacePreview(
           尚未確認線上部署狀態
         </p>
       )}
-      <ArticleHeader {...page.frontmatter} />
+      <ArticleHeader {...page.frontmatter} body={page.markdown} />
       <div className="prose max-w-none">
         <Content components={components} />
         <ExportedAnnotations

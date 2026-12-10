@@ -3087,3 +3087,11 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 稽核修正：先前稽核稱「所有圖片都延遲載入」有誤，實際上多數圖片沒有 `loading` 屬性。
 - 尚未部署（上一輪 `b65ccab0` 摘要調整亦尚未部署）。
 - tag 決策：patch（效能與語意標記改善），記入 CHANGELOG Unreleased；不單獨建立 tag。
+
+## BLOG-ARTICLE-META-CAROUSEL-20261210 — 文章頁日期與閱讀統計、輪播圖片載入
+
+- 文章頁與發布預覽：`ArticleHeader` 改顯示「建立 YYYY/MM/DD」「最後更新 YYYY/MM/DD」「約 N 分鐘」「N 字」「N 字元」；日期依序取 `createdAt`／`date` 與 `updatedAt`／`updatedDate`／`updated`（無更新時同建立日），統計沿用編輯器的 `getMarkdownStats`。預覽傳入 `page.markdown`，數字與編輯器一致；公開頁以匯出 MDX 計算，字元數因資產路徑為雜湊網址而略多（LinPad：預覽 3347、公開 3663）。編輯器狀態列與文章列表的「更新」改為「最後更新」。
+- 輪播：上一輪為圖片補 `loading="lazy"` 後，橫向捲動軌道中的投影片在 WebKit 永遠不會進入視窗，LinPad 六張中四張與多數縮圖空白（Chromium 也有兩張未載入）。`src/scripts/carousel.ts` 在輪播接近視窗（800px）時把其中的 lazy 圖片改為 eager；本機 Chromium 與 WebKit 捲動後該頁所有圖片皆載入。
+- 部署驗證：一次自動部署在 `verify-legacy-urls` 的 Firefox 段因 `page.goto` 回傳 null 失敗（間歇性）；改為缺少 response 時以 `page.request` 取得狀態，連續三次通過。
+- 驗證：ArticleHeader 2 項等共 44 項測試通過；`verify:release` 全數通過；`astro check` 0 errors；notes 以 Node 24 重建並重啟。
+- tag 決策：patch（顯示改善與錯誤修正），記入 CHANGELOG Unreleased；不單獨建立 tag。尚未部署。

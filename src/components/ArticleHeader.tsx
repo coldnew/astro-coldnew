@@ -1,6 +1,6 @@
-import { articleDates } from '../lib/article-content';
 import { blogCalendarDate } from '../lib/blog-date';
 import { articleCategories, taxonomyPath } from '../lib/blog-taxonomy.mjs';
+import { getMarkdownStats } from '../lib/markdown-stats';
 
 type Props = {
   title?: string;
@@ -10,16 +10,41 @@ type Props = {
   category?: string | string[];
   series?: string;
   tags?: string[];
+  /** Editor timestamps kept in workspace frontmatter (preview only). */
+  createdAt?: string;
+  updatedAt?: string;
+  /** MDX source, for the same reading time and counts the editor shows. */
+  body?: string;
 };
 
-function DateText({ value }: { value: string }) {
-  return <time dateTime={value}>{blogCalendarDate(value)}</time>;
+const validDate = (value?: Date | string) =>
+  value !== undefined && Number.isFinite(new Date(value).getTime())
+    ? value
+    : undefined;
+
+/** Same dates as the editor status bar: created, then the latest update. */
+export function articleTimeline(props: Props) {
+  const created = validDate(props.createdAt) ?? validDate(props.date);
+  const updated =
+    validDate(props.updatedAt) ??
+    validDate(props.updatedDate) ??
+    validDate(props.updated) ??
+    created;
+  return { created, updated };
+}
+
+function DateText({ value }: { value: Date | string }) {
+  const iso = new Date(value).toISOString();
+  return (
+    <time dateTime={iso}>{blogCalendarDate(value).replaceAll('-', '/')}</time>
+  );
 }
 
 /** Published article title block, shared by the blog page and the private preview. */
 export function ArticleHeader(props: Props) {
   const { title = '', tags } = props;
-  const dates = articleDates(props);
+  const { created, updated } = articleTimeline(props);
+  const stats = props.body ? getMarkdownStats(props.body) : undefined;
   const categories = articleCategories(props);
   return (
     <>
@@ -30,15 +55,22 @@ export function ArticleHeader(props: Props) {
         {title}
       </h1>
       <div className="mb-6 flex flex-wrap gap-x-3 gap-y-1 text-sm text-fd-muted-foreground">
-        {dates.published && (
+        {created && (
           <span>
-            發表於 <DateText value={dates.published} />
+            建立 <DateText value={created} />
           </span>
         )}
-        {dates.modified && (
+        {updated && (
           <span>
-            (更新於 <DateText value={dates.modified} />)
+            最後更新 <DateText value={updated} />
           </span>
+        )}
+        {stats && (
+          <>
+            <span>約 {stats.minutes} 分鐘</span>
+            <span>{stats.words} 字</span>
+            <span>{stats.chars} 字元</span>
+          </>
         )}
         {categories.length > 0 && (
           <span>

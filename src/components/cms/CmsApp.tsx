@@ -10540,7 +10540,7 @@ export function CmsApp() {
                         : '—'}
                     </span>
                     <span>
-                      更新{' '}
+                      最後更新{' '}
                       {new Date(
                         selectedPostDates?.updated ?? selectedPost.modifiedAt
                       ).toLocaleDateString('zh-TW')}

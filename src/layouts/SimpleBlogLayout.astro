@@ -67,7 +67,7 @@ const navigation = await getBlogNavigation();
                       <div class="post-meta">
                         <span class="post-time">
                           發表於 {dates.published?.slice(0, 10)}
-                          {dates.modified && <span> · 更新於 {dates.modified.slice(0, 10)}</span>}
+                          {dates.modified && <span> · 最後更新 {dates.modified.slice(0, 10)}</span>}
                         </span>
                         {cat && (
                           <span class="post-category">
