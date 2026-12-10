@@ -136,6 +136,31 @@ export function initCarousels(root: ParentNode = document) {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(update);
     });
+    loadWhenNear(carousel);
     update();
   }
+}
+
+/**
+ * Lazy images in a horizontal track never meet the viewport in WebKit, so
+ * slides after the first stayed blank. Load every slide and thumbnail once
+ * the carousel is about to scroll into view.
+ */
+function loadWhenNear(carousel: HTMLElement) {
+  const load = () => {
+    for (const image of carousel.querySelectorAll('img')) {
+      if (image.loading !== 'lazy') continue;
+      image.loading = 'eager';
+    }
+  };
+  if (typeof IntersectionObserver === 'undefined') return load();
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      load();
+    },
+    { rootMargin: '800px 0px' }
+  );
+  observer.observe(carousel);
 }
