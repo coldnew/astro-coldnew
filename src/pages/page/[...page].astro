@@ -40,6 +40,7 @@ const { posts, currentPage, totalPages } = Astro.props;
 
 <SimpleBlogLayout
   title={`第 ${currentPage} 頁 - ${SITE_TITLE}`}
+  heading={`${SITE_TITLE}：第 ${currentPage} 頁`}
   description={SITE_DESCRIPTION}
   posts={posts}
   showStats={true}

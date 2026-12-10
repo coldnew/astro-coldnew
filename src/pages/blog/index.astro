@@ -6,4 +6,4 @@ const posts = (await getPublicPosts()).sort(
   (a, b) => b.data.date.getTime() - a.data.date.getTime()
 );
 ---
-<SimpleBlogLayout title="所有文章 - coldnew's blog" description="瀏覽所有公開文章" posts={posts} />
+<SimpleBlogLayout title="所有文章 - coldnew's blog" description="瀏覽所有公開文章" heading="所有文章" posts={posts} />

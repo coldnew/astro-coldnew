@@ -32,7 +32,11 @@ import {
   copyPublishedAssets,
   servePublishedAssets,
 } from './scripts/published-assets.mjs';
-import { finalizeSitemap, writeOgImages } from './scripts/seo-build.mjs';
+import {
+  finalizeSitemap,
+  writeImageHints,
+  writeOgImages,
+} from './scripts/seo-build.mjs';
 import { generatedContentDir } from './scripts/workspace-paths.mjs';
 import { workspaceViteCache } from './scripts/workspace-vite-cache.mjs';
 import { languages } from './src/shiki/index.ts';
@@ -162,8 +166,9 @@ export default defineConfig({
         'astro:build:done': async ({ dir, logger }) => {
           const cards = await writeOgImages(dir);
           const sitemap = await finalizeSitemap(dir);
+          const images = await writeImageHints(dir);
           logger.info(
-            `og cards: ${cards.cards} (${cards.fromContent} from article images); sitemap: removed ${sitemap.removed} non-indexable URLs`
+            `og cards: ${cards.cards} (${cards.fromContent} from article images); sitemap: removed ${sitemap.removed} non-indexable URLs; image hints on ${images.pages} pages (${images.images} sized)`
           );
         },
       },

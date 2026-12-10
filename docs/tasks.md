@@ -3076,3 +3076,14 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 驗證：article-content 9 項、seo-build 7 項測試通過；scratch build 檢視全部 148 篇摘要（41 篇 40–79 字、107 篇 80 字以上，無過短）；`verify:release` 全數通過；`astro check` 0 errors。
 - 手動 description 草稿（逐篇確認）尚未進行。
 - tag 決策：patch（摘要呈現改善），記入 CHANGELOG Unreleased；不單獨建立 tag。
+
+## BLOG-SEO-IMAGES-H1-20261210 — 圖片尺寸／載入提示與列表頁 h1（SEO 第二輪 1、3、5）
+
+- 問題：文章 848 張圖片中 840 張沒有 `width`／`height`（版面位移，CLS）；多數圖片也沒有 `loading`，整頁圖片一開始就全部下載；首頁、文章列表、分頁、標籤、分類、歸檔與搜尋頁沒有 `<h1>`。
+- 實作：
+  - `scripts/seo-build.mjs` 新增 `rewriteImages`／`writeImageHints`（`seo-finalize` 中於 sitemap 之後執行）：以 sharp 讀取本地圖片尺寸（處理 EXIF 旋轉），沒有寬高的 `<img>` 補上；`<article>` 中第一張非裝飾圖片移除 `loading="lazy"` 並加 `fetchpriority="high"`，其餘沒有 `loading` 的圖片加 `loading="lazy" decoding="async"`；既有的尺寸與 loading 設定不覆寫。
+  - 標籤、分類、歸檔、搜尋與單一標籤／分類頁的頁面標題由 `<h2>` 改為 `<h1>`（樣式類別不變）；`SimpleBlogLayout` 新增 `heading` prop，首頁、所有文章與分頁加上 `sr-only` 的 `<h1>`。
+- 驗證：seo-build 測試 9 項通過；build 為 102 頁、825 個圖檔補上提示，文章頁 848 張圖片皆有寬高，100 張取得優先下載、748 張延遲載入；以 Playwright 強制載入 100 篇含圖文章的全部圖片，顯示比例與原圖一致（0 篇變形）；線上 `<h2>` 與新 `<h1>` 的計算樣式相同；各列表頁恰好一個 `<h1>`；`verify:release` 全數通過；`astro check` 0 errors。
+- 稽核修正：先前稽核稱「所有圖片都延遲載入」有誤，實際上多數圖片沒有 `loading` 屬性。
+- 尚未部署（上一輪 `b65ccab0` 摘要調整亦尚未部署）。
+- tag 決策：patch（效能與語意標記改善），記入 CHANGELOG Unreleased；不單獨建立 tag。

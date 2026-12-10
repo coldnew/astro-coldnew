@@ -17,6 +17,8 @@ type Props = {
   totalPages?: number;
   currentPage?: number;
   noindex?: boolean;
+  /** Visually hidden page heading for list pages without a visible title. */
+  heading?: string;
 };
 
 const {
@@ -27,6 +29,7 @@ const {
   totalPages: propTotalPages = 0,
   currentPage = 1,
   noindex = false,
+  heading,
 } = Astro.props as Props;
 
 const POSTS_PER_PAGE = 10;
@@ -41,6 +44,7 @@ const navigation = await getBlogNavigation();
   </head>
   <body>
     <BlogFrame navigation={navigation} pathname={Astro.url.pathname} client:load>
+          {heading && <h1 class="sr-only">{heading}</h1>}
           <slot />
 
           <!-- Blog Posts List -->

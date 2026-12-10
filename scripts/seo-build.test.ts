@@ -4,6 +4,7 @@ import {
   filterSitemap,
   isIndexable,
   metaContent,
+  rewriteImages,
   titleCardSvg,
   wrapTitle,
 } from './seo-build.mjs';
@@ -77,5 +78,38 @@ describe('seo build tag parsing', () => {
       '<meta content="irc <-> gitter 機器人" name="description"><meta content="t" property="og:title">';
     expect(metaContent(html, 'description')).toBe('irc <-> gitter 機器人');
     expect(metaContent(html, 'og:title')).toBe('t');
+  });
+});
+
+describe('image hints', () => {
+  const sizes = new Map([
+    ['/a.png', { width: 800, height: 600 }],
+    ['/b.png', { width: 10, height: 20 }],
+    ['/中文.png', { width: 30, height: 40 }],
+  ]);
+
+  it('sizes local images, prioritizes the first article image and lazy-loads the rest', () => {
+    const html = `<header><img src="/b.png" alt="logo"></header><article>
+<img class="x-avatar" src="/b.png" width="24" height="24">
+<img src="/a.png" alt="first" loading="lazy">
+<img src="/%E4%B8%AD%E6%96%87.png" alt="second"/>
+<img src="https://example.com/r.png">
+</article>`;
+    expect(
+      rewriteImages(html, sizes)
+    ).toBe(`<header><img src="/b.png" alt="logo" width="10" height="20" loading="lazy" decoding="async"></header><article>
+<img class="x-avatar" src="/b.png" width="24" height="24" loading="lazy" decoding="async">
+<img src="/a.png" alt="first" width="800" height="600" fetchpriority="high">
+<img src="/%E4%B8%AD%E6%96%87.png" alt="second" width="30" height="40" loading="lazy" decoding="async"/>
+<img src="https://example.com/r.png" loading="lazy" decoding="async">
+</article>`);
+  });
+
+  it('leaves existing sizes and loading choices alone', () => {
+    const html =
+      '<article><img src="/a.png" width="100"><img src="/a.png" loading="eager"></article>';
+    expect(rewriteImages(html, sizes)).toBe(
+      '<article><img src="/a.png" width="100" fetchpriority="high"><img src="/a.png" loading="eager" width="800" height="600"></article>'
+    );
   });
 });

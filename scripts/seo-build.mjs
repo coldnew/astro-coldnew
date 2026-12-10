@@ -79,6 +79,77 @@ export function contentImageCandidates(html) {
   return candidates;
 }
 
+const localImage = (src) =>
+  src?.startsWith('/') && !src.startsWith('//')
+    ? decodeURIComponent(src.split(/[?#]/)[0])
+    : undefined;
+const withAttributes = (tag, attributes) =>
+  attributes.length
+    ? tag.replace(/\s*\/?>$/, (end) => ` ${attributes.join(' ')}${end}`)
+    : tag;
+
+/**
+ * Gives images intrinsic sizes (so the layout does not shift while they
+ * load) and loading hints: the first article image is fetched early,
+ * every other image lazily. `sizes` maps a local path to its pixel size.
+ */
+export function rewriteImages(html, sizes) {
+  const articleStart = html.search(/<article\b/i);
+  let prioritized = articleStart < 0;
+  return html.replace(IMG, (tag, offset) => {
+    const added = [];
+    const size = sizes.get(localImage(attribute(tag, 'src')));
+    if (size && !attribute(tag, 'width') && !attribute(tag, 'height'))
+      added.push(`width="${size.width}"`, `height="${size.height}"`);
+    const decorative = DECORATIVE.test(attribute(tag, 'class') ?? '');
+    let next = tag;
+    if (!prioritized && offset > articleStart && !decorative) {
+      prioritized = true;
+      next = next.replace(/\s+loading\s*=\s*("lazy"|'lazy'|lazy)/i, '');
+      if (!attribute(next, 'fetchpriority')) added.push('fetchpriority="high"');
+    } else if (!attribute(tag, 'loading')) {
+      added.push('loading="lazy"');
+      if (!attribute(tag, 'decoding')) added.push('decoding="async"');
+    }
+    return withAttributes(next, added);
+  });
+}
+
+/** Rewrites `<img>` markup in every built page; see `rewriteImages`. */
+export async function writeImageHints(dist) {
+  const root = typeof dist === 'string' ? dist : fileURLToPath(dist);
+  const sizes = new Map();
+  let pages = 0;
+  for await (const file of htmlFiles(root)) {
+    const html = await readFile(file, 'utf8');
+    const tags = html.match(IMG);
+    if (!tags) continue;
+    for (const tag of tags) {
+      const path = localImage(attribute(tag, 'src'));
+      if (!path || sizes.has(path)) continue;
+      sizes.set(path, undefined);
+      try {
+        const meta = await sharp(join(root, path)).metadata();
+        if (meta.width && meta.height)
+          sizes.set(
+            path,
+            (meta.orientation ?? 1) >= 5
+              ? { width: meta.height, height: meta.width }
+              : { width: meta.width, height: meta.height }
+          );
+      } catch {
+        // Missing or unreadable files keep their markup unchanged.
+      }
+    }
+    const next = rewriteImages(html, sizes);
+    if (next !== html) {
+      pages += 1;
+      await writeFile(file, next);
+    }
+  }
+  return { pages, images: [...sizes.values()].filter(Boolean).length };
+}
+
 /** Visual width in em: CJK and full-width glyphs are wide, Latin is narrow. */
 const glyphWidth = (char) =>
   /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/u.test(char)
