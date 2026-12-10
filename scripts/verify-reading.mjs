@@ -8,13 +8,13 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1200, height: 800 },
   });
+  // The home page lists only the newest posts, so open the reference article
+  // by its stable public URL instead of expecting it on the first page.
   await page.goto(server.origin);
-  const route = await page
-    .locator('a.post-title-link')
-    .filter({ hasText: 'OmniRoute' })
-    .getAttribute('href');
-  assert(route);
-  await page.goto(new URL(route, server.origin).href);
+  assert((await page.locator('a.post-title-link').count()) > 0);
+  const route = encodeURI('/blog/使用-omniroute-建置自己的-llm-gateway/');
+  const response = await page.goto(new URL(route, server.origin).href);
+  assert(response?.ok(), `${route} must be published`);
   await page
     .locator('astro-island')
     .first()
