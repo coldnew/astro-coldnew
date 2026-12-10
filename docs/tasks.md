@@ -1,3 +1,10 @@
+## PUBLIC-REPUBLISH-20261210 — 重新發布公開網站
+
+- [x] 從乾淨的 `master` worktree（`234d096e`）與現有公開快照建置，`verify:release` 通過，未納入工作區未提交的程式碼變更。
+- [x] 推送 Pages repository `coldnew/coldnew.github.io` 的 `master`，部署 commit `f6f919f4`。
+- [x] GitHub Pages build 成功；公開文章回傳 giscus 分類、留言按鈕與郵件英文原文，瀏覽器點擊後顯示 GitHub 登入與留言介面。
+- 發行評估：no release（公開網站重新部署，無需另建軟體版本 tag）；`v0.1.0` 前置條件仍待完成。
+
 ## PUBLIC-MAILCARD-20261210 — 公開建置支援已發布郵件卡片
 
 - [x] 將公開 `MailCard` 元件與樣式納入版控，並在 MDX 元件表註冊；已發布的 1995 年文章可在乾淨來源建置中顯示英文原文與翻譯。
