@@ -1,10 +1,9 @@
 ## GISCUS-COMMENTS-20261210 — 公開文章留言
 
-- [x] 公開文章版型接入 giscus；按讀者操作才載入，使用 `blog:<postId>` 對應 Discussions，排除未發布文章與 Pagefind。
-- [x] 深淺色切換同步到 giscus iframe，缺少分類 ID 時不渲染無法使用的留言區。
-- [x] 記錄 GitHub Discussions、giscus app 與建置環境變數的設定步驟。
-- [ ] 待 repository 管理者啟用 Discussions、安裝 giscus app 並提供 `General` 的 category ID；這些設定不在目前未登入的 GitHub session 中。
-- 發行評估：minor（新增公開文章留言能力）；首個 `v0.1.0` 前置條件及 GitHub 設定尚未完成，不建立 tag，也不部署公開網站。
+- [x] 公開文章版型接入 giscus；按讀者操作才載入，依文章標題對應 Discussions `Announcements`，排除未發布文章與 Pagefind。
+- [x] 深淺色切換同步到 giscus iframe；使用者提供的分類 ID、標題對應、輸入框置頂與懶載入設定已套用。
+- [x] 核對公開 repository 已啟用 Discussions，giscus 可取得 `Announcements` 分類及對應 ID；記錄設定與標題更名的影響。
+- 發行評估：minor（新增公開文章留言能力）；首個 `v0.1.0` 前置條件尚未完成，不建立 tag；公開網站部署仍另行進行。
 
 ## EDITOR-FILE-DATES-20261209 — 編輯器顯示檔案建立與更新日期
 

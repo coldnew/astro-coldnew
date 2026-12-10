@@ -68,7 +68,7 @@ const pathname = Astro.url.pathname;
         <ExportedAnnotations entries={Astro.props.publicAnnotations} />
       </div>
       <ContinueReading {...reading} series={navigation.currentSeries} />
-      {published && <GiscusComments postId={postId} />}
+      {published && <GiscusComments />}
     </BlogFrame>
   </body>
   <script>
