@@ -22,7 +22,7 @@ const validDate = (value?: Date | string) =>
     ? value
     : undefined;
 
-/** Same dates as the editor status bar: created, then the latest update. */
+/** Created date and the latest update, preferring editor timestamps. */
 export function articleTimeline(props: Props) {
   const created = validDate(props.createdAt) ?? validDate(props.date);
   const updated =
@@ -43,7 +43,7 @@ function DateText({ value }: { value: Date | string }) {
 /** Published article title block, shared by the blog page and the private preview. */
 export function ArticleHeader(props: Props) {
   const { title = '', tags } = props;
-  const { created, updated } = articleTimeline(props);
+  const { updated } = articleTimeline(props);
   const stats = props.body ? getMarkdownStats(props.body) : undefined;
   const categories = articleCategories(props);
   return (
@@ -55,11 +55,6 @@ export function ArticleHeader(props: Props) {
         {title}
       </h1>
       <div className="mb-6 flex flex-wrap gap-x-3 gap-y-1 text-sm text-fd-muted-foreground">
-        {created && (
-          <span>
-            建立 <DateText value={created} />
-          </span>
-        )}
         {updated && (
           <span>
             最後更新 <DateText value={updated} />

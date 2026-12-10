@@ -25,7 +25,7 @@ describe('ArticleHeader timeline', () => {
     });
   });
 
-  it('shows created, latest update and the editor reading stats', () => {
+  it('shows the latest update and the editor reading stats', () => {
     const html = renderToStaticMarkup(
       <ArticleHeader
         title="T"
@@ -34,9 +34,7 @@ describe('ArticleHeader timeline', () => {
         body={'第一段文字。\n\n## 標題\n\nHello world'}
       />
     );
-    expect(html).toContain(
-      '建立 <time dateTime="2026-11-14T00:00:00.000Z">2026/11/14</time>'
-    );
+    expect(html).not.toContain('建立');
     expect(html).toContain(
       '最後更新 <time dateTime="2026-11-20T00:00:00.000Z">2026/11/20</time>'
     );

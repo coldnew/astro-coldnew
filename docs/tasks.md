@@ -3095,3 +3095,9 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 部署驗證：一次自動部署在 `verify-legacy-urls` 的 Firefox 段因 `page.goto` 回傳 null 失敗（間歇性）；改為缺少 response 時以 `page.request` 取得狀態，連續三次通過。
 - 驗證：ArticleHeader 2 項等共 44 項測試通過；`verify:release` 全數通過；`astro check` 0 errors；notes 以 Node 24 重建並重啟。
 - tag 決策：patch（顯示改善與錯誤修正），記入 CHANGELOG Unreleased；不單獨建立 tag。尚未部署。
+
+## BLOG-ARTICLE-META-UPDATED-ONLY-20261211 — 文章頁只顯示最後更新
+
+- 依使用者要求，`ArticleHeader` 移除「建立」日期，標題下只顯示「最後更新 YYYY/MM/DD」「約 N 分鐘」「N 字」「N 字元」與分類；部落格頁與發布預覽共用。
+- 驗證：`ArticleHeader.test.tsx` 2 項通過（確認不再出現「建立」）、Biome 通過；notes 以 Node 24 重建並重啟。
+- tag 決策：patch（顯示微調），併入 CHANGELOG Unreleased 既有項目；不建立 tag。
