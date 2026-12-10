@@ -126,7 +126,12 @@ try {
       }
       for (const url of cases.taxonomy) {
         const response = await page.goto(preview.origin + url);
-        assert.equal(response.status(), 200, `Missing taxonomy: ${url}`);
+        // Firefox can report no response while the previous alias page's
+        // location.replace() settles; ask for the status directly then.
+        const status =
+          response?.status() ??
+          (await page.request.get(preview.origin + url)).status();
+        assert.equal(status, 200, `Missing taxonomy: ${url}`);
         for (const width of [390, 1440]) {
           await page.setViewportSize({ width, height: 1000 });
           assert(
