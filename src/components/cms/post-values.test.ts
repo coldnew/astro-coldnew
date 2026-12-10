@@ -3,6 +3,7 @@ import {
   formatDateInput,
   getImageAlt,
   getPostTime,
+  getPostTimelineDates,
   joinList,
   listValues,
   type PostSummary,
@@ -12,6 +13,41 @@ import {
 
 const post = (date: string | null, updatedDate: string | null) =>
   ({ date, updatedDate }) as PostSummary;
+
+describe('getPostTimelineDates', () => {
+  it('uses document dates before migration file timestamps', () => {
+    expect(
+      getPostTimelineDates({
+        date: '2018-12-22T03:24:00.000Z',
+        updatedDate: '2018-12-22T03:24:55.590Z',
+        createdAt: '2026-11-07T00:54:52.399Z',
+        modifiedAt: '2026-11-07T01:21:16.217Z',
+      } as PostSummary)
+    ).toEqual({
+      created: '2018-12-22T03:24:00.000Z',
+      updated: '2018-12-22T03:24:55.590Z',
+    });
+  });
+
+  it('falls back to the page date, then file timestamps', () => {
+    expect(
+      getPostTimelineDates({
+        date: '2018-12-22',
+        updatedDate: null,
+        createdAt: '2026-11-07',
+        modifiedAt: '2026-11-08',
+      } as PostSummary)
+    ).toEqual({ created: '2018-12-22', updated: '2018-12-22' });
+    expect(
+      getPostTimelineDates({
+        date: null,
+        updatedDate: null,
+        createdAt: '2026-11-07',
+        modifiedAt: '2026-11-08',
+      } as PostSummary)
+    ).toEqual({ created: '2026-11-07', updated: '2026-11-08' });
+  });
+});
 
 describe('joinList', () => {
   it('joins arrays with a comma and a space', () => {

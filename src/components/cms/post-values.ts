@@ -68,6 +68,13 @@ export function getPostTime(post: PostSummary, field: 'date' | 'updated') {
   return value ? new Date(value).getTime() : 0;
 }
 
+export function getPostTimelineDates(post: PostSummary) {
+  return {
+    created: post.date ?? post.createdAt,
+    updated: post.updatedDate ?? post.date ?? post.modifiedAt,
+  };
+}
+
 export function getImageAlt(fileName: string) {
   return fileName
     .replace(/\.[^.]+$/, '')

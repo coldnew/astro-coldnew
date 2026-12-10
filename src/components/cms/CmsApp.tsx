@@ -253,6 +253,7 @@ import {
 } from './pending-note-save';
 import {
   getImageAlt,
+  getPostTimelineDates,
   joinList,
   listValues,
   type PostSummary,
@@ -1305,6 +1306,9 @@ export function CmsApp() {
       post.path === selectedPath &&
       (!draftPageRef.current || post.id === draftPageRef.current)
   );
+  const selectedPostDates = selectedPost
+    ? getPostTimelineDates(selectedPost)
+    : null;
   const annotationController = useContextAnnotations({
     editor,
     session: mdxSession,
@@ -10524,17 +10528,17 @@ export function CmsApp() {
                   <>
                     <span>
                       建立{' '}
-                      {selectedPost.createdAt
-                        ? new Date(selectedPost.createdAt).toLocaleDateString(
-                            'zh-TW'
-                          )
+                      {selectedPostDates?.created
+                        ? new Date(
+                            selectedPostDates.created
+                          ).toLocaleDateString('zh-TW')
                         : '—'}
                     </span>
                     <span>
                       更新{' '}
-                      {new Date(selectedPost.modifiedAt).toLocaleDateString(
-                        'zh-TW'
-                      )}
+                      {new Date(
+                        selectedPostDates?.updated ?? selectedPost.modifiedAt
+                      ).toLocaleDateString('zh-TW')}
                     </span>
                   </>
                 )}
