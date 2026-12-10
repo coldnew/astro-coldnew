@@ -39,7 +39,8 @@ describe('ArticleHeader timeline', () => {
       '最後更新 <time dateTime="2026-11-20T00:00:00.000Z">2026/11/20</time>'
     );
     expect(html).toContain('<span>約 1 分鐘</span>');
-    expect(html).toMatch(/<span>\d+ 字<\/span><span>\d+ 字元<\/span>/);
+    expect(html).toMatch(/<span>\d+ 字<\/span>/);
+    expect(html).not.toContain('字元');
     expect(html).not.toContain('發表於');
   });
 });

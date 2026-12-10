@@ -13,7 +13,7 @@ type Props = {
   /** Editor timestamps kept in workspace frontmatter (preview only). */
   createdAt?: string;
   updatedAt?: string;
-  /** MDX source, for the same reading time and counts the editor shows. */
+  /** MDX source, for the same reading time and word count the editor shows. */
   body?: string;
 };
 
@@ -64,7 +64,6 @@ export function ArticleHeader(props: Props) {
           <>
             <span>約 {stats.minutes} 分鐘</span>
             <span>{stats.words} 字</span>
-            <span>{stats.chars} 字元</span>
           </>
         )}
         {categories.length > 0 && (

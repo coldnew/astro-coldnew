@@ -3098,6 +3098,6 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 
 ## BLOG-ARTICLE-META-UPDATED-ONLY-20261211 — 文章頁只顯示最後更新
 
-- 依使用者要求，`ArticleHeader` 移除「建立」日期，標題下只顯示「最後更新 YYYY/MM/DD」「約 N 分鐘」「N 字」「N 字元」與分類；部落格頁與發布預覽共用。
+- 依使用者要求，`ArticleHeader` 移除「建立」日期與字元數（對讀者無意義），標題下只顯示「最後更新 YYYY/MM/DD」「約 N 分鐘」「N 字」與分類；部落格頁與發布預覽共用。
 - 驗證：`ArticleHeader.test.tsx` 2 項通過（確認不再出現「建立」）、Biome 通過；notes 以 Node 24 重建並重啟。
 - tag 決策：patch（顯示微調），併入 CHANGELOG Unreleased 既有項目；不建立 tag。
