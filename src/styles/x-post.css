@@ -52,6 +52,14 @@
 .x-post-card-translation-note label:hover { text-decoration: underline; }
 .x-post-card-original-toggle:focus-visible ~ .x-post-card-translation-note label { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }
 @media (pointer: coarse) { .x-post-card-translation-note label { display: inline-flex; align-items: center; min-height: 32px; } }
+/* Mail card header (email-like card with optional translation). */
+.mail-card .mail-card-header { display: flex; align-items: center; gap: 7px; margin: 0 0 7px; padding: 0; border: 0; }
+.mail-card .mail-card-avatar { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--card-avatar-bg, #eff3f4); color: var(--card-muted, #536471); font-size: 12px; font-weight: 600; flex: 0 0 24px; }
+.mail-card .mail-card-identity { display: flex; flex: 1; min-width: 0; flex-direction: column; line-height: 1.3; }
+.mail-card .mail-card-identity strong { font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-card .mail-card-subject { color: var(--card-muted, #536471); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-card .mail-card-mark { color: var(--card-muted, #536471); font-size: 17px; line-height: 1.4; }
+.mail-card .mail-card-body { white-space: pre-wrap; }
 /* A new X post card from the slash menu: paste the post's address. */
 .cms-x-post-empty { margin: 4px 0; padding: 10px 12px; border: 1px dashed var(--cms-border, #e5e5e2); border-radius: 7px; }
 .cms-x-post-empty fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; }

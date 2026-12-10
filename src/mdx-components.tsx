@@ -25,6 +25,7 @@ import { ImageGrid, ImageGridItem } from './components/ImageGrid';
 import { Installation } from './components/Installation';
 import { LeetCodeStats } from './components/LeetCodeStats';
 import { LinkButtons } from './components/LinkButtons';
+import { MailCard } from './components/MailCard';
 import { Mark } from './components/Mark';
 import { NoteImage } from './components/NoteImage';
 import { TableOfContents } from './components/TableOfContents';
@@ -83,6 +84,7 @@ function Link(props: AnchorHTMLAttributes<HTMLAnchorElement>) {
 const defaultMdxComponents: MDXComponents = {
   // Custom components
   LinkButtons,
+  MailCard,
   XPostCard,
   XPostGrid,
   FinanceView,
