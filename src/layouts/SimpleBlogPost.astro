@@ -5,6 +5,7 @@ import BaseHead from '../components/BaseHead.astro';
 import { BlogFrame } from '../components/BlogFrame';
 import ContinueReading from '../components/ContinueReading.astro';
 import { ExportedAnnotations } from '../components/ExportedAnnotations';
+import GiscusComments from '../components/GiscusComments.astro';
 import { articleDates, articleSummary } from '../lib/article-content';
 import {
   buildBlogNavigation,
@@ -67,6 +68,7 @@ const pathname = Astro.url.pathname;
         <ExportedAnnotations entries={Astro.props.publicAnnotations} />
       </div>
       <ContinueReading {...reading} series={navigation.currentSeries} />
+      {published && <GiscusComments postId={postId} />}
     </BlogFrame>
   </body>
   <script>
