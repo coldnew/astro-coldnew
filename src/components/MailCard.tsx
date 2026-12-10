@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { Children, isValidElement, useId } from 'react';
 import {
   ExternalCard,
   ExternalCardBody,
@@ -75,7 +75,17 @@ export function MailCard({
   align?: string;
   width?: string;
 }) {
-  const original = text ?? children;
+  // MDX wraps blank-line-separated text in paragraphs; restore those gaps so
+  // the published letter has the same line breaks as Yoopta's raw text.
+  const original =
+    text ??
+    Children.toArray(children).flatMap((child, index) => [
+      ...(index ? ['\n\n'] : []),
+      isValidElement<{ children?: React.ReactNode }>(child) &&
+      child.type === 'p'
+        ? child.props.children
+        : child,
+    ]);
   return (
     <ExternalCard
       className="mail-card not-prose"
