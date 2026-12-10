@@ -3066,4 +3066,4 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
   - `BaseHead.astro`／`src/lib/seo.ts`：標題加「| coldnew's blog」（已含網站名稱者不重複）、`og:site_name`、`og:locale`、`og:image:*`、`article:author`、`article:tag`、`twitter:*` 改用 `name=`、BlogPosting 補 `inLanguage`／`keywords`／`publisher`／作者網址，新增 BreadcrumbList；首頁加 WebSite。搜尋頁 `noindex, follow`。別名轉址目標加結尾斜線。
   - 順帶修正：發布狀態樣式改用 `--note-*` token，不再帶十六進位 fallback（theme-tokens 測試）。
 - 驗證：`scripts/seo-build.test.ts` 6 項通過；build 產生 149 張分享圖（99 張取自文章圖片），sitemap 移除 263 個不可索引網址，剩 307 個且 148 篇文章皆有 `lastmod`；`verify-reading` 新增標題、BreadcrumbList、分享圖存在、robots.txt 與 sitemap 內容檢查；`verify:release` 全數通過；`astro check` 0 errors。全套 Vitest 仍有既有失敗（leetcode-runner 型別、inline-ai、page-routes snapshot、finance-v2、workspace-backup、cms-column-image 色票），與本次無關。
-- tag 決策：minor 等級的對外改善（新增 SEO 產物與 metadata），記入 CHANGELOG Unreleased；依 release-plan 不單獨建立 tag。尚未部署。
+- tag 決策：minor 等級的對外改善（新增 SEO 產物與 metadata），記入 CHANGELOG Unreleased；依 release-plan 不單獨建立 tag。經使用者同意部署（job 18bc65a7）成功；線上確認標題後綴、og:site_name、article:tag、BreadcrumbList、分享圖 /og/*.png 與 /og/site.png 皆 200，robots.txt 200，sitemap-0.xml 307 個網址、148 個 lastmod、不含舊網址轉址頁。
