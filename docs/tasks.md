@@ -1,3 +1,10 @@
+## YOOPTA-MDX-TIMESTAMPS-20261210 — 儲存編輯日期到 MDX
+
+- [x] Yoopta 儲存時把 `createdAt` 與 `updatedAt` 寫進 MDX frontmatter；舊文章初次儲存沿用原始 `date` 作建立日期，不改變發表日期與舊版更新欄位。
+- [x] 編輯器狀態列優先讀取 MDX 內的日期；單元與檔案儲存測試涵蓋首次儲存、再次儲存及保留舊 frontmatter。
+- [x] Node 24 重建並重啟筆記服務；webOS OSE 範例的 MDX 已記錄先前儲存時間，原文及發表欄位不變；ZeroTier 瀏覽器顯示「建立 2018/12/22 更新 2026/12/10」。
+- 發行評估：patch（修正編輯日期不隨儲存更新）；首個 `v0.1.0` 前置條件尚未完成，不建立 tag；公開部署另行處理。
+
 ## YOOPTA-DOCUMENT-DATES-20261210 — 編輯器顯示筆記原始日期
 
 - [x] 編輯器狀態列優先使用 frontmatter 的 `date` 與 `updatedDate`，沒有文件日期時才回退到檔案建立與修改時間。

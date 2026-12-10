@@ -69,9 +69,18 @@ export function getPostTime(post: PostSummary, field: 'date' | 'updated') {
 }
 
 export function getPostTimelineDates(post: PostSummary) {
+  const documentDate = (value: unknown) =>
+    typeof value === 'string' && Number.isFinite(Date.parse(value))
+      ? value
+      : undefined;
   return {
-    created: post.date ?? post.createdAt,
-    updated: post.updatedDate ?? post.date ?? post.modifiedAt,
+    created:
+      documentDate(post.frontmatter?.createdAt) ?? post.date ?? post.createdAt,
+    updated:
+      documentDate(post.frontmatter?.updatedAt) ??
+      post.updatedDate ??
+      post.date ??
+      post.modifiedAt,
   };
 }
 

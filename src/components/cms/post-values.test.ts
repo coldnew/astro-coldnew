@@ -15,6 +15,24 @@ const post = (date: string | null, updatedDate: string | null) =>
   ({ date, updatedDate }) as PostSummary;
 
 describe('getPostTimelineDates', () => {
+  it('uses dates stored in MDX after an editor save', () => {
+    expect(
+      getPostTimelineDates({
+        date: '2018-12-22',
+        updatedDate: '2018-12-22',
+        createdAt: '2026-11-07',
+        modifiedAt: '2026-12-10',
+        frontmatter: {
+          createdAt: '2018-12-22T03:24:00.000Z',
+          updatedAt: '2026-12-10T09:16:24.548Z',
+        },
+      } as unknown as PostSummary)
+    ).toEqual({
+      created: '2018-12-22T03:24:00.000Z',
+      updated: '2026-12-10T09:16:24.548Z',
+    });
+  });
+
   it('uses document dates before migration file timestamps', () => {
     expect(
       getPostTimelineDates({

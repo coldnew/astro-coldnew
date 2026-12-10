@@ -97,6 +97,7 @@ import { DatabaseHost, DatabaseView, RowProperties } from './DatabaseView';
 import { DateMention } from './DateMentionPlugin';
 import { DocumentOutline } from './DocumentOutline';
 import { type DocumentTool, DocumentTools } from './DocumentTools';
+import { withDocumentTimestamps } from './document-timestamps';
 import { sameDraftSnapshot } from './draft-inventory';
 import { EditableLink, PAGE_LINK_EVENT } from './EditableLink';
 import { EDIT_LINK_EVENT, EditorContextMenu } from './EditorContextMenu';
@@ -3702,11 +3703,15 @@ export function CmsApp() {
                 : undefined),
           revision: revisionRef.current,
           frontmatter: structuredClone(
-            changedFrontmatter(
-              buildFrontmatter(snapshot.form),
-              savedFormRef.current && snapshot.selectedPath
-                ? buildFrontmatter(savedFormRef.current)
-                : null
+            withDocumentTimestamps(
+              changedFrontmatter(
+                buildFrontmatter(snapshot.form),
+                savedFormRef.current && snapshot.selectedPath
+                  ? buildFrontmatter(savedFormRef.current)
+                  : null
+              ),
+              selectedPost,
+              new Date().toISOString()
             )
           ),
           markdown: snapshot.markdown,
