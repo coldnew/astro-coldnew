@@ -70,3 +70,12 @@ describe('seo build helpers', () => {
     );
   });
 });
+
+describe('seo build tag parsing', () => {
+  it('keeps reading a meta tag past a > inside a quoted value', () => {
+    const html =
+      '<meta content="irc <-> gitter 機器人" name="description"><meta content="t" property="og:title">';
+    expect(metaContent(html, 'description')).toBe('irc <-> gitter 機器人');
+    expect(metaContent(html, 'og:title')).toBe('t');
+  });
+});

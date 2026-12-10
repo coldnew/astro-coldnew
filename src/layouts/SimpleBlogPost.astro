@@ -6,7 +6,7 @@ import { BlogFrame } from '../components/BlogFrame';
 import ContinueReading from '../components/ContinueReading.astro';
 import { ExportedAnnotations } from '../components/ExportedAnnotations';
 import GiscusComments from '../components/GiscusComments.astro';
-import { articleDates, articleSummary } from '../lib/article-content';
+import { articleDates, metaDescription } from '../lib/article-content';
 import {
   buildBlogNavigation,
   getContinueReading,
@@ -37,7 +37,7 @@ const dates = articleDates({
   updatedDate: frontmatterUpdatedDate,
   updated,
 });
-const summary = articleSummary(Astro.props, Astro.props.body);
+const summary = metaDescription(Astro.props, Astro.props.body);
 const publicPosts = await getPublicPosts();
 const navigation = buildBlogNavigation(publicPosts, postId);
 const reading = getContinueReading(publicPosts, postId);

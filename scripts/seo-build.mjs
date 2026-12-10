@@ -27,6 +27,12 @@ const escapeXml = (value) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
+// Quoted attribute values may contain `>` (e.g. `irc <-> gitter`).
+const tagPattern = (name) =>
+  new RegExp(`<${name}\\b(?:[^>"']|"[^"]*"|'[^']*')*>`, 'gi');
+const META = tagPattern('meta');
+const IMG = tagPattern('img');
+
 function attribute(tag, name) {
   const match = tag.match(
     new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i')
@@ -36,7 +42,7 @@ function attribute(tag, name) {
 
 /** Content of `<meta property|name="key">`, attribute order independent. */
 export function metaContent(html, key) {
-  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+  for (const tag of html.match(META) ?? []) {
     if ((attribute(tag, 'property') ?? attribute(tag, 'name')) === key)
       return attribute(tag, 'content');
   }
@@ -45,7 +51,7 @@ export function metaContent(html, key) {
 
 /** Pages crawlers should not index: noindex or instant meta refresh. */
 export function isIndexable(html) {
-  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+  for (const tag of html.match(META) ?? []) {
     if (
       attribute(tag, 'name')?.toLowerCase() === 'robots' &&
       /noindex/i.test(attribute(tag, 'content') ?? '')
@@ -62,7 +68,7 @@ const DECORATIVE = /avatar|icon|emoji|note-diagram-dark|logo/i;
 export function contentImageCandidates(html) {
   const main = html.match(/<article\b[\s\S]*<\/article>/i)?.[0] ?? html;
   const candidates = [];
-  for (const tag of main.match(/<img\b[^>]*>/gi) ?? []) {
+  for (const tag of main.match(IMG) ?? []) {
     const src = attribute(tag, 'src');
     if (!src?.startsWith('/') || src.startsWith('//')) continue;
     if (DECORATIVE.test(attribute(tag, 'class') ?? '')) continue;

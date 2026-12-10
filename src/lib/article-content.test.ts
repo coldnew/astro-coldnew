@@ -3,6 +3,9 @@ import {
   articleDates,
   articleSummary,
   articleSummaryDetails,
+  clipSnippet,
+  metaDescription,
+  snippetText,
 } from './article-content';
 
 test('MDX summaries preserve inline code and links without code or JSX expressions', () => {
@@ -65,4 +68,40 @@ test('public summary previews expose the same source and text as the RSS resolve
     expect(preview.source).toBe(source);
     expect(preview.text).toBe(articleSummary(data, body));
   }
+});
+
+test('meta descriptions skip headings, join CJK lines and stop at a sentence', () => {
+  const body = `第一段的內容
+接在下一行，講 AI 工具。
+
+## 撰寫計畫
+
+| 欄 | 值 |
+| - | - |
+| a | b |
+
+${'很長的句子'.repeat(30)}。`;
+  expect(metaDescription({}, body, 30)).toBe(
+    '第一段的內容接在下一行，講 AI 工具。'
+  );
+  expect(metaDescription({ description: '手動描述' }, body)).toBe('手動描述');
+  expect(
+    metaDescription({}, 'Intro text.\n\n{/* more */}\n\n## Heading\n\nBody')
+  ).toBe('Intro text.');
+});
+
+test('paragraph breaks get a comma only where the text has none', () => {
+  expect(
+    snippetText('變化很多\n\n以前身為研發人員。\n\n然後\n分配給組員')
+  ).toBe('變化很多，以前身為研發人員。然後分配給組員');
+  expect(snippetText('Use AI\n\nto write')).toBe('Use AI to write');
+  expect(snippetText('就好了\n\n：有這麼容易嗎？')).toBe(
+    '就好了：有這麼容易嗎？'
+  );
+});
+
+test('snippets fall back to a clause boundary or a hard cut', () => {
+  expect(clipSnippet('甲乙丙丁，戊己庚辛壬癸', 8)).toBe('甲乙丙丁…');
+  expect(clipSnippet('一二三四五六七八九十', 5)).toBe('一二三四五…');
+  expect(clipSnippet('短句', 5)).toBe('短句');
 });

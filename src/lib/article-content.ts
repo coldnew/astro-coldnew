@@ -1,3 +1,4 @@
+import remarkGfm from 'remark-gfm';
 import remarkMdx from 'remark-mdx';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
@@ -10,6 +11,8 @@ type Node = {
   position?: { start: { offset?: number } };
 };
 const parser = unified().use(remarkParse).use(remarkMdx);
+// Snippets skip GFM tables, so only they need the GFM syntax.
+const snippetParser = unified().use(remarkParse).use(remarkMdx).use(remarkGfm);
 const markdownParser = unified().use(remarkParse);
 
 /** The first top-level marker wins; examples inside code or JSX are not markers. */
@@ -26,7 +29,13 @@ export function excerptBeforeBoundary(source: string): string | undefined {
   const offset = marker?.position?.start.offset;
   return offset === undefined ? undefined : body.slice(0, offset).trim();
 }
-function text(node: Node): string {
+const NO_SKIP: ReadonlySet<string> = new Set();
+function text(
+  node: Node,
+  skip: ReadonlySet<string> = NO_SKIP,
+  block = ' '
+): string {
+  if (skip.has(node.type)) return '';
   if (
     [
       'code',
@@ -43,9 +52,11 @@ function text(node: Node): string {
   const separator = ['root', 'list', 'listItem', 'blockquote'].includes(
     node.type
   )
-    ? ' '
+    ? block
     : '';
-  return (node.children ?? []).map(text).join(separator);
+  return (node.children ?? [])
+    .map((child) => text(child, skip, block))
+    .join(separator);
 }
 export function plainText(source: string): string {
   const body = source.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '');
@@ -112,4 +123,80 @@ export function articleDates(data: ArticleData) {
     modified:
       modified && (!published || modified > published) ? modified : undefined,
   };
+}
+
+// Headings and tables read as noise in a search snippet.
+const SNIPPET_SKIP: ReadonlySet<string> = new Set(['heading', 'table']);
+const BLOCK = '\u241e';
+const CJK = String.raw`\p{Script=Han}\p{Script=Bopomofo}，。、！？：；「」『』（）《》〈〉…—`;
+const CJK_GAP = new RegExp(`(?<=[${CJK}])\\s+(?=[${CJK}])`, 'gu');
+const HAN_END = /[\p{Script=Han}\p{Script=Bopomofo}]$/u;
+const HAN_START = /^[\p{Script=Han}\p{Script=Bopomofo}]/u;
+const CJK_START = new RegExp(`^[${CJK}]`, 'u');
+const FULL_WIDTH_END = /[，。、！？：；」』）》〉…—]$/u;
+
+/**
+ * Plain text for a search snippet. Line breaks inside a Chinese paragraph
+ * disappear; a paragraph that ends without punctuation gets a comma so the
+ * next one does not run into it.
+ */
+export function snippetText(source: string): string {
+  const body = source.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '');
+  let tree: Node;
+  try {
+    tree = snippetParser.parse(body) as Node;
+  } catch {
+    tree = markdownParser.parse(body) as Node;
+  }
+  const blocks = text(tree, SNIPPET_SKIP, BLOCK)
+    .split(BLOCK)
+    .map((part) => part.replace(/\s+/g, ' ').trim().replace(CJK_GAP, ''))
+    .filter(Boolean);
+  return blocks.reduce((joined, part) => {
+    if (!joined) return part;
+    // Full-width punctuation needs no space; a bare Chinese line gets a comma.
+    if (FULL_WIDTH_END.test(joined)) return `${joined}${part}`;
+    if (HAN_END.test(joined) && HAN_START.test(part))
+      return `${joined}，${part}`;
+    return `${joined}${CJK_START.test(part) ? '' : ' '}${part}`;
+  }, '');
+}
+
+/** Shortens text at a sentence, then clause, boundary near `limit`. */
+export function clipSnippet(value: string, limit: number): string {
+  const chars = Array.from(value.trim());
+  if (chars.length <= limit) return chars.join('');
+  const head = chars.slice(0, limit);
+  const floor = Math.floor(limit * 0.5);
+  for (const stops of [/[。！？!?]/, /[，、；;,：:]/]) {
+    for (let index = head.length - 1; index >= floor; index -= 1)
+      if (stops.test(head[index] ?? ''))
+        return /[。！？!?]/.test(head[index] ?? '')
+          ? head.slice(0, index + 1).join('')
+          : `${head.slice(0, index).join('')}…`;
+  }
+  return `${head.join('').trimEnd()}…`;
+}
+
+/**
+ * Meta description for search results: the same source as the article
+ * summary, without headings or tables, cut near `limit` characters.
+ */
+export function metaDescription(
+  data: ArticleData,
+  body = '',
+  limit = 110
+): string {
+  const { source } = articleSummaryDetails(
+    data,
+    body,
+    Number.POSITIVE_INFINITY
+  );
+  const raw =
+    source === '正文'
+      ? snippetText(body)
+      : source === '摘要分界'
+        ? snippetText(excerptBeforeBoundary(body) ?? '')
+        : articleSummaryDetails(data, body, Number.POSITIVE_INFINITY).text;
+  return clipSnippet(raw.replace(CJK_GAP, ''), limit);
 }

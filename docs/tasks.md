@@ -3067,3 +3067,12 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
   - 順帶修正：發布狀態樣式改用 `--note-*` token，不再帶十六進位 fallback（theme-tokens 測試）。
 - 驗證：`scripts/seo-build.test.ts` 6 項通過；build 產生 149 張分享圖（99 張取自文章圖片），sitemap 移除 263 個不可索引網址，剩 307 個且 148 篇文章皆有 `lastmod`；`verify-reading` 新增標題、BreadcrumbList、分享圖存在、robots.txt 與 sitemap 內容檢查；`verify:release` 全數通過；`astro check` 0 errors。全套 Vitest 仍有既有失敗（leetcode-runner 型別、inline-ai、page-routes snapshot、finance-v2、workspace-backup、cms-column-image 色票），與本次無關。
 - tag 決策：minor 等級的對外改善（新增 SEO 產物與 metadata），記入 CHANGELOG Unreleased；依 release-plan 不單獨建立 tag。經使用者同意部署（job 18bc65a7）成功；線上確認標題後綴、og:site_name、article:tag、BreadcrumbList、分享圖 /og/*.png 與 /og/site.png 皆 200，robots.txt 200，sitemap-0.xml 307 個網址、148 個 lastmod、不含舊網址轉址頁。
+
+## BLOG-SEO-DESC-20261210 — 搜尋結果摘要（SEO 研究清單第 4 項，自動部分）
+
+- 問題：148 篇中 115 篇沒有 `description`，meta description 取正文前 300 字，含小標題（如「撰寫計畫」）與表格，中文換行變成空白。
+- 實作：`src/lib/article-content.ts` 新增 `snippetText`／`clipSnippet`／`metaDescription`，只供文章頁 `<meta name="description">`、`og:description` 與 JSON-LD 使用；以 GFM 解析並略過 heading、table；段落內換行在中文字間移除，段落間若前段以中文字結尾且無標點、後段以中文字開頭則補「，」；在 110 字內優先於句號、其次於逗號截斷。列表摘要與 RSS 仍用原 `articleSummary`。
+- 順帶修正：`scripts/seo-build.mjs` 的 meta／img 標籤比對改為辨識引號，屬性值含 `>`（如 `irc <-> gitter`）時不再截斷。
+- 驗證：article-content 9 項、seo-build 7 項測試通過；scratch build 檢視全部 148 篇摘要（41 篇 40–79 字、107 篇 80 字以上，無過短）；`verify:release` 全數通過；`astro check` 0 errors。
+- 手動 description 草稿（逐篇確認）尚未進行。
+- tag 決策：patch（摘要呈現改善），記入 CHANGELOG Unreleased；不單獨建立 tag。
