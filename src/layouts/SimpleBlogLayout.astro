@@ -16,6 +16,7 @@ type Props = {
   showStats?: boolean;
   totalPages?: number;
   currentPage?: number;
+  noindex?: boolean;
 };
 
 const {
@@ -25,6 +26,7 @@ const {
   showStats = false,
   totalPages: propTotalPages = 0,
   currentPage = 1,
+  noindex = false,
 } = Astro.props as Props;
 
 const POSTS_PER_PAGE = 10;
@@ -35,7 +37,7 @@ const navigation = await getBlogNavigation();
 
 <html lang="zh-TW" class="light">
   <head>
-    <BaseHead title={title} description={description} />
+    <BaseHead title={title} description={description} noindex={noindex} />
   </head>
   <body>
     <BlogFrame navigation={navigation} pathname={Astro.url.pathname} client:load>

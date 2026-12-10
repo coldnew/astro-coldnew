@@ -3056,3 +3056,14 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 新增 WebKit iPhone 回歸檢查：390／320px、模擬鍵盤開關、正文游標顯示、手動視窗移動不被拉回、選字工具列位於可見範圍，以及長標題開頭和結尾游標均可見。Playwright WebKit 不提供實體螢幕鍵盤，使用 `visualViewport` 模擬鍵盤與視窗位置；實機觸控鍵盤仍須手動確認。
 - 驗證：Node 24 notes build、Astro check、Biome 修改檔與 iPhone WebKit 檢查通過；notes 以原工作區與 ZeroTier allowlist 重啟後確認服務端點。
 - tag 決策：patch（手機輸入游標可見性修正）；首個 `v0.1.0` 仍待 release prerequisites，記入 CHANGELOG Unreleased，不建立 tag、push 或部署。
+
+## BLOG-SEO-20261210 — 文章 SEO 強化（研究清單 1～3、5～8）
+
+- 研究：線上 sitemap 的 393 個 `/blog/` 網址中有 245 個是 `noindex` 舊網址轉址頁；沒有 `robots.txt`；所有文章的 `og:image` 與 JSON-LD `image` 都是 `blog-placeholder-1.jpg`；`<title>` 不含網站名稱；結構化資料缺 publisher／inLanguage／keywords／麵包屑；sitemap 無 `lastmod`；Astro 別名轉址頁 canonical 缺結尾斜線。摘要過長（第 4 項）另案處理。
+- 實作：
+  - `public/robots.txt` 指向 `sitemap-index.xml`。
+  - `scripts/seo-build.mjs`（`seo-finalize` integration，排在 `sitemap()` 之後）：依頁面引用的 `/og/<hash>.png` 產生 1200×630 分享圖——文章第一張夠大的本地圖片（略過頭像、圖示與深色版 Diagram），否則以 sharp 畫標題卡；非文章頁共用 `/og/site.png`。sitemap 移除 `noindex` 或 meta refresh 頁面，並以 `article:modified_time`／`published_time` 填 `lastmod`。
+  - `BaseHead.astro`／`src/lib/seo.ts`：標題加「| coldnew's blog」（已含網站名稱者不重複）、`og:site_name`、`og:locale`、`og:image:*`、`article:author`、`article:tag`、`twitter:*` 改用 `name=`、BlogPosting 補 `inLanguage`／`keywords`／`publisher`／作者網址，新增 BreadcrumbList；首頁加 WebSite。搜尋頁 `noindex, follow`。別名轉址目標加結尾斜線。
+  - 順帶修正：發布狀態樣式改用 `--note-*` token，不再帶十六進位 fallback（theme-tokens 測試）。
+- 驗證：`scripts/seo-build.test.ts` 6 項通過；build 產生 149 張分享圖（99 張取自文章圖片），sitemap 移除 263 個不可索引網址，剩 307 個且 148 篇文章皆有 `lastmod`；`verify-reading` 新增標題、BreadcrumbList、分享圖存在、robots.txt 與 sitemap 內容檢查；`verify:release` 全數通過；`astro check` 0 errors。全套 Vitest 仍有既有失敗（leetcode-runner 型別、inline-ai、page-routes snapshot、finance-v2、workspace-backup、cms-column-image 色票），與本次無關。
+- tag 決策：minor 等級的對外改善（新增 SEO 產物與 metadata），記入 CHANGELOG Unreleased；依 release-plan 不單獨建立 tag。尚未部署。

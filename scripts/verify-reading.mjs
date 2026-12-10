@@ -36,10 +36,46 @@ try {
     .locator('meta[name="description"]')
     .getAttribute('content');
   assert(description && !description.includes('Generated from Org-mode'));
-  const schema = JSON.parse(
-    await page.locator('script[type="application/ld+json"]').textContent()
+  const schemas = (
+    await page.locator('script[type="application/ld+json"]').allTextContents()
+  ).flatMap((text) => JSON.parse(text));
+  const schema = schemas.find((item) => item['@type'] === 'BlogPosting');
+  assert(schema, 'Articles must carry BlogPosting structured data');
+  assert(
+    schemas.some((item) => item['@type'] === 'BreadcrumbList'),
+    'Articles must carry breadcrumb structured data'
   );
-  assert.equal(schema['@type'], 'BlogPosting');
+  assert.match(await page.title(), / \| coldnew's blog$/);
+  // The social card is generated after the build and must actually exist.
+  const ogImage = await page
+    .locator('meta[property="og:image"]')
+    .getAttribute('content');
+  assert.equal(schema.image, ogImage);
+  const card = await page.request.get(
+    new URL(new URL(ogImage).pathname, server.origin).href
+  );
+  assert(card.ok(), `${ogImage} must be generated`);
+  assert.equal(card.headers()['content-type'], 'image/png');
+  // Crawlers find the sitemap through robots.txt; it lists only indexable pages.
+  const robots = await page.request.get(
+    new URL('/robots.txt', server.origin).href
+  );
+  assert.match(
+    await robots.text(),
+    /Sitemap: https:\/\/coldnew\.github\.io\/sitemap-index\.xml/
+  );
+  const sitemap = await (
+    await page.request.get(new URL('/sitemap-0.xml', server.origin).href)
+  ).text();
+  assert(sitemap.includes(`https://coldnew.github.io${route}`));
+  assert(
+    !sitemap.includes('/search/'),
+    'The search page must not be in the sitemap'
+  );
+  assert(
+    !sitemap.includes('/blog/9df34338/'),
+    'Legacy redirects must not be in the sitemap'
+  );
   assert.equal(schema.description, description);
   assert(schema.datePublished);
   assert.equal(

@@ -32,6 +32,7 @@ import {
   copyPublishedAssets,
   servePublishedAssets,
 } from './scripts/published-assets.mjs';
+import { finalizeSitemap, writeOgImages } from './scripts/seo-build.mjs';
 import { generatedContentDir } from './scripts/workspace-paths.mjs';
 import { workspaceViteCache } from './scripts/workspace-vite-cache.mjs';
 import { languages } from './src/shiki/index.ts';
@@ -154,6 +155,19 @@ export default defineConfig({
     }),
     astroMdx(mdxOptions),
     sitemap(),
+    {
+      // Runs after sitemap() so it can prune that integration's output.
+      name: 'seo-finalize',
+      hooks: {
+        'astro:build:done': async ({ dir, logger }) => {
+          const cards = await writeOgImages(dir);
+          const sitemap = await finalizeSitemap(dir);
+          logger.info(
+            `og cards: ${cards.cards} (${cards.fromContent} from article images); sitemap: removed ${sitemap.removed} non-indexable URLs`
+          );
+        },
+      },
+    },
     pagefind({
       indexConfig: {
         filter: {

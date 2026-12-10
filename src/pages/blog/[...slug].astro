@@ -54,7 +54,7 @@ export async function getStaticPaths() {
             ...post,
             data: { ...post.data },
             isRedirect: true,
-            redirectTo: `/blog/${encodedId}`,
+            redirectTo: `/blog/${encodedId}/`,
           },
         });
       }

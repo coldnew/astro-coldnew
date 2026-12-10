@@ -27,6 +27,7 @@ const {
   updatedDate: frontmatterUpdatedDate,
   updated,
   heroImage,
+  tags = [],
   toc = [],
   published = true,
 } = Astro.props;
@@ -45,7 +46,7 @@ const pathname = Astro.url.pathname;
 
 <html lang="zh-TW" class="light">
   <head>
-    <BaseHead title={title} description={summary} image={heroImage} article={dates} />
+    <BaseHead title={title} description={summary} image={heroImage} article={dates} tags={tags} />
     {!published && <meta name="robots" content="noindex, nofollow" />}
   </head>
 
