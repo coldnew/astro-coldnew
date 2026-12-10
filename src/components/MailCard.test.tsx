@@ -1,8 +1,9 @@
+import { minify } from 'html-minifier-terser';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { MailCard } from './MailCard';
 
-test('published MDX paragraphs keep the blank lines shown in Yoopta', () => {
+test('published MDX paragraphs keep blank lines after HTML compression', async () => {
   const html = renderToStaticMarkup(
     <MailCard from="Kent" translation="翻譯" lang="en">
       <p>{'From: Kent\nSubject: Hello'}</p>
@@ -12,8 +13,9 @@ test('published MDX paragraphs keep the blank lines shown in Yoopta', () => {
     </MailCard>
   );
 
-  expect(html).toContain('From: Kent\nSubject: Hello\n\nReply with ');
-  expect(html).toContain('<a href="https://example.com">a link</a>');
+  const compressed = await minify(html, { collapseWhitespace: true });
+  expect(compressed).toContain('From: Kent\nSubject: Hello\n\nReply with ');
+  expect(compressed).toContain('<a href="https://example.com">a link</a>');
   expect(html).not.toContain('<p>From: Kent');
 });
 

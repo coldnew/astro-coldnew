@@ -45,7 +45,7 @@ function TranslatedBody({
         </label>
       </p>
       <div className="x-post-card-translation" lang="zh-Hant-TW">
-        <div style={{ whiteSpace: 'pre-wrap' }}>{translation}</div>
+        <pre style={mailTextStyle}>{translation}</pre>
       </div>
       <div className="x-post-card-original" lang={lang}>
         {original}
@@ -53,6 +53,16 @@ function TranslatedBody({
     </div>
   );
 }
+
+// HTML compression preserves whitespace in <pre>, including blank lines.
+const mailTextStyle = {
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'anywhere',
+  fontFamily: 'inherit',
+  fontSize: 'inherit',
+  lineHeight: 'inherit',
+  margin: 0,
+} as const;
 
 export function MailCard({
   from,
@@ -110,10 +120,10 @@ export function MailCard({
           <TranslatedBody
             lang={lang}
             translation={translation}
-            original={<div style={{ whiteSpace: 'pre-wrap' }}>{original}</div>}
+            original={<pre style={mailTextStyle}>{original}</pre>}
           />
         ) : (
-          <div style={{ whiteSpace: 'pre-wrap' }}>{original}</div>
+          <pre style={mailTextStyle}>{original}</pre>
         )}
       </ExternalCardBody>
       {date && (
