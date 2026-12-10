@@ -7,20 +7,14 @@
   data-category-id="DIC_kwDOAJ0hws4DNHAC"
 >
   <h2 id="blog-comments-heading">留言</h2>
-  <button type="button" data-giscus-load>載入留言</button>
   <div class="giscus"></div>
 </section>
 
 <script>
   const section = document.querySelector<HTMLElement>('.blog-comments');
-  const button = section?.querySelector<HTMLButtonElement>('[data-giscus-load]');
   const container = section?.querySelector<HTMLElement>('.giscus');
 
-  button?.addEventListener('click', () => {
-    if (!section || !container) return;
-    button.disabled = true;
-    button.textContent = '載入留言中…';
-
+  if (section && container) {
     const theme = () =>
       document.documentElement.classList.contains('dark') ? 'dark' : 'light';
     const script = document.createElement('script');
@@ -38,10 +32,8 @@
     script.dataset.inputPosition = 'top';
     script.dataset.theme = theme();
     script.dataset.lang = 'zh-TW';
-    script.dataset.loading = 'lazy';
 
     script.addEventListener('load', () => {
-      button.remove();
       new MutationObserver(() => {
         container.querySelector<HTMLIFrameElement>('iframe.giscus-frame')
           ?.contentWindow?.postMessage(
@@ -55,11 +47,10 @@
     });
     script.addEventListener('error', () => {
       script.remove();
-      button.disabled = false;
-      button.textContent = '重試載入留言';
+      container.textContent = '留言暫時無法載入。';
     });
     container.append(script);
-  });
+  }
 </script>
 
 <style>
@@ -73,15 +64,5 @@
     font-size: 1.25rem;
     font-weight: 600;
     margin-bottom: 1rem;
-  }
-
-  .blog-comments button {
-    border: 1px solid var(--color-fd-border);
-    border-radius: 0.5rem;
-    padding: 0.5rem 0.875rem;
-  }
-
-  .blog-comments button:hover {
-    background: var(--color-fd-muted);
   }
 </style>
