@@ -66,7 +66,16 @@ export function BlogFrame({
         <span aria-hidden="true">·</span>
         <a href="/writing-principles/">寫作原則</a>
         <span aria-hidden="true">·</span>
-        <span>Powered by Astro</span>
+        <span>
+          {'Powered by '}
+          <a
+            href="https://github.com/coldnew/astro-coldnew"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            astro-coldnew
+          </a>
+        </span>
       </footer>
     </div>
   );

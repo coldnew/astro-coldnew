@@ -3115,3 +3115,10 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - `blog-ios.css`（觸控且寬度 < 64rem）：半透明導覽列與安全區域、44pt 按鈕、分類／歸檔／標籤改為膠囊按鈕列、文章列表每篇為圓角卡片、「閱讀全文」改為文字連結；文章內文 iPhone 17px、iPad 18px（覆寫共用 `--reading-*` 變數）、iPad 內容寬 720px、目錄為圓角區塊。桌面版面不變。
 - 驗證：iOS Simulator 實機 Safari 開啟本機建置預覽，iPhone 內文 17px、iPad 18px，首頁卡片與文章頁截圖確認；`npm run build` 與 `verify:release` 通過，Astro check 0 errors。
 - tag 決策：minor（併入上一項 iOS 改版），記入 CHANGELOG Unreleased；不建立 tag。
+
+## BLOG-FOOTER-SOURCE-20261211 — 頁尾連到公開原始碼
+
+- `astro-coldnew` 已公開，頁尾「Powered by Astro」改為「Powered by astro-coldnew」並連到 https://github.com/coldnew/astro-coldnew（新分頁開啟）。
+- 注意：首次寫成 `Powered by{' '}` 會產生兩個相鄰文字節點，靜態 HTML 中沒有 React 的分隔註解，`verify-navigation` 抓到 React #418 hydration 錯誤；改為單一字串 `{'Powered by '}` 後通過。
+- 驗證：`npm run build` 與 `verify:release` 通過（另一次 `verify-layout` 等待 Mermaid 逾時為偶發）。
+- tag 決策：patch（頁尾連結），記入 CHANGELOG Unreleased；不建立 tag。
