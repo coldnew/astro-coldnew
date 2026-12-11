@@ -22,6 +22,7 @@ import {
   PiggyBank,
   RefreshCw,
   Table2,
+  Target,
   TrendingUp,
   Wallet,
 } from 'lucide-react';
@@ -51,6 +52,8 @@ import {
   componentProps,
 } from './component-registry';
 import { DatabaseHost, DatabaseView } from './DatabaseView';
+import { GoalList, hasOpenGoals } from './finance/GoalList';
+import type { Goal } from './finance/goals';
 import { linkParagraph, replaceBlock } from './link-model';
 import {
   FileUploadContext,
@@ -747,6 +750,47 @@ function attachmentBlock(kind: keyof typeof ATTACHMENT): Renderer {
   };
 }
 
+/** Open savings goals from the ledger of the note's workspace. */
+function GoalsBlock() {
+  const pagePath = useContext(PagePathContext);
+  const [goals, setGoals] = useState<Goal[]>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!pagePath) return;
+    let live = true;
+    fetch(
+      `/api/workspace/finance/goals?${new URLSearchParams({ path: pagePath })}`,
+      { cache: 'no-store' }
+    )
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || '目標暫時無法讀取');
+        if (live) setGoals(data.goals);
+      })
+      .catch((reason) => live && setError(reason.message));
+    return () => {
+      live = false;
+    };
+  }, [pagePath]);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return (
+    <div className="finance-view" role="group" aria-label="儲蓄目標">
+      <p className="fin-muted">儲蓄目標（私人）</p>
+      {error ? (
+        <p className="cms-error">{error}</p>
+      ) : (
+        goals &&
+        (hasOpenGoals(goals, today) ? (
+          <GoalList goals={goals} today={today} />
+        ) : (
+          <p className="fin-muted">沒有進行中的目標。</p>
+        ))
+      )}
+    </div>
+  );
+}
+
 /** A month's budgets from the ledger of the note's workspace. */
 function BudgetBlock({ props }: Parameters<Renderer>[0]) {
   const pagePath = useContext(PagePathContext);
@@ -1141,6 +1185,10 @@ const EDITORS: Record<string, { render: Renderer; icon: ReactNode }> = {
   FinanceBudget: {
     render: BudgetBlock,
     icon: <PiggyBank size={18} aria-hidden="true" />,
+  },
+  FinanceGoals: {
+    render: GoalsBlock,
+    icon: <Target size={18} aria-hidden="true" />,
   },
   LinkButtons: {
     render: LinkButtonsBlock,

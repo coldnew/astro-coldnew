@@ -175,6 +175,18 @@ export const COMPONENTS: ComponentSpec[] = [
     snippet: '<FinanceBudget />',
   },
   {
+    name: 'FinanceGoals',
+    block: 'KnowledgeFinanceGoals',
+    element: 'knowledge-finance-goals',
+    props: {},
+    slash: {
+      title: '儲蓄目標',
+      description: '進行中的儲蓄目標與每月需存金額（私人，不會公開）',
+      keywords: ['goal', 'savings', 'finance', '目標', '儲蓄', '理財'],
+    },
+    snippet: '<FinanceGoals />',
+  },
+  {
     name: 'Diagram',
     block: 'KnowledgeDiagram',
     element: 'knowledge-diagram',

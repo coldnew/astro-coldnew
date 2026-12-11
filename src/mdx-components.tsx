@@ -114,6 +114,11 @@ const defaultMdxComponents: MDXComponents = {
       私人淨資產：請在筆記工作區中開啟。此檢視不會公開到 Blog。
     </aside>
   ),
+  FinanceGoals: () => (
+    <aside className="finance-view finance-private-placeholder">
+      私人儲蓄目標：請在筆記工作區中開啟。此檢視不會公開到 Blog。
+    </aside>
+  ),
   Column,
   Columns,
   File: FileCard,

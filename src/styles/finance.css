@@ -242,7 +242,7 @@
 .fin-due-summary { margin-bottom: 20px; }
 .fin-forecast { margin-bottom: 20px; }
 .fin-goals-summary { margin-bottom: 20px; }
-.fin-goals-summary .fin-goal { grid-template-columns: minmax(0, 1fr); }
+.fin-goal-summary .fin-goal { grid-template-columns: minmax(0, 1fr); }
 .fin-calendar { margin: 20px 0; }
 .fin-calendar-nav { display: flex; align-items: center; gap: 8px; }
 .fin-calendar-nav strong { min-width: 7em; text-align: center; font-variant-numeric: tabular-nums; }

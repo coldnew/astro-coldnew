@@ -257,6 +257,49 @@ try {
     );
     await summary.getByRole('button', { name: '看全部目標' }).click();
     await goalForm.waitFor();
+
+    // The note block lists open goals privately; publishing refuses it.
+    const goalNote = (
+      await api('page', {
+        frontmatter: { title: `Goals note ${name}`, workspaceId: ws },
+        markdown: 'Savings.\n\n<FinanceGoals />\n',
+      })
+    ).post;
+    await page.goto(
+      `${origin}/app?workspace=${ws}&path=${encodeURIComponent(goalNote.path)}`
+    );
+    const goalBlock = page.locator(
+      '[data-knowledge="knowledge-finance-goals"]'
+    );
+    await goalBlock.getByText('儲蓄目標（私人）').waitFor();
+    assert.equal(
+      await goalBlock
+        .getByRole('progressbar', { name: '日本旅行 進度' })
+        .getAttribute('aria-valuenow'),
+      '20'
+    );
+    const goalPost = (
+      await api('page', {
+        frontmatter: { title: `Goals post ${name}`, workspaceId: 'blog' },
+        markdown: 'Savings.\n\n<FinanceGoals />\n',
+      })
+    ).post;
+    const goalRefused = await fetch(`${origin}/api/workspace/publish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        path: goalPost.path,
+        revision: goalPost.revision,
+        settings: { slug: `goals-${name}` },
+      }),
+    });
+    assert.equal(goalRefused.status, 400);
+    assert.match(
+      (await goalRefused.json()).error,
+      /FinanceGoals 是私人財務檢視/
+    );
+    await page.goto(`${origin}/app?workspace=${ws}&view=finance&tab=goals`);
+    await goalForm.waitFor();
     await goalForm.getByLabel('新目標名稱').fill('換電腦');
     await goalForm.getByLabel('新目標金額').fill('1000000');
     await goalForm
@@ -311,7 +354,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: rolling budget from last month, carried amount and progress, this-month override, unbudgeted spending, overspent whole budget, private note block, publish refusal, delete, savings goals (by hand and linked, on the overview, reached, deleted) and 390px passed.`
+      `${name}: rolling budget from last month, carried amount and progress, this-month override, unbudgeted spending, overspent whole budget, private note block, publish refusal, delete, savings goals (by hand and linked, on the overview, note block and publish refusal, reached, deleted) and 390px passed.`
     );
   }
 } catch (error) {
