@@ -8,6 +8,7 @@ import { createFinanceImports } from './finance-store/imports.mjs';
 import { createFinanceInvestments } from './finance-store/investments.mjs';
 import { createFinanceMarket } from './finance-store/market.mjs';
 import { createFinanceOverview } from './finance-store/overview.mjs';
+import { createFinancePayees } from './finance-store/payees.mjs';
 import { createFinanceRates } from './finance-store/rates.mjs';
 import { createFinanceReceipts } from './finance-store/receipts.mjs';
 import { createFinanceReconcile } from './finance-store/reconcile.mjs';
@@ -92,6 +93,11 @@ export async function createFinanceStore(root) {
   });
   const { ruleList, ruleFor, createRule, deleteRule, applyRules } =
     createFinanceRules({ atomic, db, ensureCategories, rehash });
+  const { payeeList, renamePayee } = createFinancePayees({
+    atomic,
+    db,
+    rehash,
+  });
   const { goalList, createGoal, updateGoal, deleteGoal } = createFinanceGoals({
     account,
     atomic,
@@ -192,6 +198,9 @@ export async function createFinanceStore(root) {
     createGoal,
     updateGoal,
     deleteGoal,
+    /** @type {typeof payeeList} */
+    payees: (...args) => atomic(() => payeeList(...args), false),
+    renamePayee,
     addReceipt,
     removeReceipt,
     receiptIn,

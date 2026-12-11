@@ -71,6 +71,8 @@ it('keeps the store methods', () => {
     'createGoal',
     'updateGoal',
     'deleteGoal',
+    'payees',
+    'renamePayee',
     'addReceipt',
     'removeReceipt',
     'receiptIn',

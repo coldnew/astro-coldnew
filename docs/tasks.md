@@ -3236,3 +3236,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-MW07 `<FinanceAccounts />` 區塊的信用額度：有額度的信用卡在名稱下方顯示「可用／額度／已用 %」（共用 `creditUsage`）。只提交本項新增的行。
   - 驗證：Chromium／Firefox `finance-notes`（額度 10,000、欠款 2,000 → 可用 8,000、已用 20%）；`astro check` 0 errors。
   - Tag 決策：patch 等級的改善，累積於 Unreleased。
+- [x] FIN-MW08 付款對象管理：分類分頁的「付款對象」列出收支交易的對象（筆數、最近日期、各幣別支出／收入，依使用次數排序，可搜尋，一次顯示 50 個）；改名套用到所有交易（含已刪除，還原後仍是新名稱；revision 遞增並重算 hash）與排程，改成既有名稱即合併並先確認。Store `payees`／`renamePayee`，API `GET /payees`、`POST /payees/rename`。
+  - 驗證：`finance-v2` 付款對象測試（筆數與多幣別合計、已刪除不計入但會改名、排程同步改名、合併、寫入來源、錯誤訊息）；Chromium／Firefox `finance-rules`（合併、合併後筆數與合計、API 查無舊名、改名）；`astro check` 0 errors。
+  - Tag 決策：minor（新功能），累積於 Unreleased。

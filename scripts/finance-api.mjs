@@ -161,6 +161,10 @@ export function createFinanceApi(root, notes, workspaces) {
           }),
         };
       }
+      if (method === 'GET' && route === '/payees')
+        return { payees: finance.payees(workspace) };
+      if (method === 'POST' && route === '/payees/rename')
+        return finance.renamePayee(workspace, payload);
       if (method === 'GET' && route === '/goals')
         return { goals: finance.goals(workspace) };
       if (method === 'POST' && route === '/goals')

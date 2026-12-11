@@ -132,11 +132,59 @@ try {
     await quick.getByLabel('對象').fill('全聯 中山店');
     assert.equal(await quick.getByLabel('分類').inputValue(), '飲食/超市');
     await rules.waitFor({ state: 'detached' });
+
+    // Payees: merge one into another, then rename.
+    await fin('/transactions', {
+      workspace: ws,
+      id: randomUUID(),
+      kind: 'expense',
+      accountId: wallet,
+      amount: '50',
+      date: '2026-11-02',
+      payee: '全聯福利中心',
+      category: '飲食/超市',
+    });
+    page.on('dialog', (dialog) => void dialog.accept());
+    await page.goto(
+      `${origin}/app?workspace=${ws}&view=finance&tab=categories`
+    );
+    const payees = app.getByRole('region', { name: '付款對象' });
+    await payees.getByLabel('搜尋付款對象').fill('全聯');
+    await payees.getByRole('button', { name: '重新命名 全聯 信義店' }).click();
+    await payees.getByLabel('「全聯 信義店」的新名稱').fill('全聯福利中心');
+    await payees.getByRole('button', { name: '合併' }).click();
+    await app
+      .getByRole('status')
+      .filter({ hasText: '已將「全聯 信義店」合併到「全聯福利中心」（1 筆）' })
+      .waitFor();
+    const merged = payees
+      .getByRole('list', { name: '付款對象列表' })
+      .getByRole('listitem')
+      .filter({ hasText: '全聯福利中心' });
+    await merged.getByText(/^2 筆/).waitFor();
+    await merged.getByText('支出 TWD 350.00').waitFor();
+    assert.equal(
+      (await fin(`/transactions?workspace=${ws}&text=信義店`)).entries.length,
+      0
+    );
+    await payees.getByRole('button', { name: '重新命名 全聯福利中心' }).click();
+    await payees.getByLabel('「全聯福利中心」的新名稱').fill('全聯');
+    await payees.getByRole('button', { name: '儲存' }).click();
+    await app
+      .getByRole('status')
+      .filter({ hasText: '已將「全聯福利中心」改名為「全聯」（2 筆）' })
+      .waitFor();
+    assert.deepEqual(
+      (await fin(`/payees?workspace=${ws}`)).payees
+        .filter((item) => item.payee.includes('全聯'))
+        .map((item) => [item.payee, item.uses]),
+      [['全聯', 2]]
+    );
     assert.deepEqual(errors, []);
     await browser.close();
     browser = null;
     console.log(
-      `${name}: keyword rule, applying it to uncategorized transactions and suggesting the category for a new payee passed.`
+      `${name}: keyword rule, applying it to uncategorized transactions and suggesting the category for a new payee, merging and renaming payees passed.`
     );
   }
 } catch (error) {

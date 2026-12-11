@@ -3,10 +3,17 @@ import { type FormEvent, useState } from 'react';
 import { uniqueId } from '../browser-utils';
 import { type Category, categoryTree } from '../finance-app-model';
 import type { Shared } from './finance-types';
+import { PayeesSection } from './PayeesSection';
 import { RulesSection } from './RulesSection';
 import { message } from './use-finance';
 
-export function CategoriesTab({ overview, call, onSaved, onError }: Shared) {
+export function CategoriesTab({
+  overview,
+  call,
+  version,
+  onSaved,
+  onError,
+}: Shared) {
   const [kind, setKind] = useState<'expense' | 'income'>('expense');
   const [name, setName] = useState('');
   const [parentId, setParentId] = useState('');
@@ -170,6 +177,12 @@ export function CategoriesTab({ overview, call, onSaved, onError }: Shared) {
       <RulesSection
         overview={overview}
         call={call}
+        onSaved={onSaved}
+        onError={onError}
+      />
+      <PayeesSection
+        call={call}
+        version={version}
         onSaved={onSaved}
         onError={onError}
       />

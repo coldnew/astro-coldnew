@@ -1074,3 +1074,73 @@ it('calendar: a month of paid, skipped, overdue and upcoming occurrences', async
   expect(store.calendar(W, '2026-04', '2026-03-23')).toEqual([]);
   expect(() => store.calendar(W, '2026-13')).toThrow('月份格式必須為 YYYY-MM');
 });
+
+it('payees: usage and totals, rename and merge everywhere', async () => {
+  const wallet = await newAccount('錢包', { opening: '10000' });
+  const usd = await newAccount('美金', { currency: 'USD', opening: '100' });
+  spend(wallet.id, { payee: '7-11', amount: '50', date: '2026-11-01' });
+  spend(wallet.id, { payee: '7-11', amount: '30', date: '2026-11-03' });
+  spend(wallet.id, { payee: '7-ELEVEN', amount: '20', date: '2026-11-02' });
+  spend(usd.id, { payee: '7-ELEVEN', amount: '1.5', date: '2026-11-04' });
+  store.createTransaction(W, {
+    id: randomUUID(),
+    accountId: wallet.id,
+    kind: 'income',
+    amount: '5',
+    date: '2026-11-05',
+    payee: '7-11',
+    category: '退款',
+  });
+  const removed = spend(wallet.id, { payee: '7-11', amount: '1' });
+  store.setDeleted(W, { id: removed.id, revision: 1, deleted: true });
+  store.createSchedule(W, {
+    id: randomUUID(),
+    kind: 'expense',
+    payee: '7-11',
+    category: '飲食',
+    accountId: wallet.id,
+    amount: '10',
+    frequency: 'month',
+    interval: 1,
+    startDate: '2026-12-01',
+  });
+  expect(store.payees(W)).toEqual([
+    {
+      payee: '7-11',
+      uses: 3,
+      last: '2026-11-05',
+      totals: [{ currency: 'TWD', expense: 8000, income: 500 }],
+    },
+    {
+      payee: '7-ELEVEN',
+      uses: 2,
+      last: '2026-11-04',
+      totals: [
+        { currency: 'TWD', expense: 2000, income: 0 },
+        { currency: 'USD', expense: 150, income: 0 },
+      ],
+    },
+  ]);
+  // Deleted transactions are renamed too, so restoring keeps the new name.
+  expect(store.renamePayee(W, { from: '7-11', to: '7-ELEVEN' })).toEqual({
+    updated: 4,
+    schedules: 1,
+    merged: true,
+  });
+  expect(store.payees(W).map((p) => [p.payee, p.uses])).toEqual([
+    ['7-ELEVEN', 5],
+  ]);
+  expect(store.schedules(W)[0].payee).toBe('7-ELEVEN');
+  expect(
+    (await source()).transactions.filter((t: any) => t.payee === '7-11')
+  ).toEqual([]);
+  expect(() => store.renamePayee(W, { from: '7-11', to: 'x' })).toThrow(
+    '找不到這個付款對象'
+  );
+  expect(() =>
+    store.renamePayee(W, { from: '7-ELEVEN', to: '7-ELEVEN' })
+  ).toThrow('新名稱與原本相同');
+  expect(() => store.renamePayee(W, { from: '7-ELEVEN', to: ' ' })).toThrow(
+    '請填寫付款對象與新名稱'
+  );
+});
