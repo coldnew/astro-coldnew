@@ -1,0 +1,93 @@
+/*
+ * iPhone and iPad (touch screens below the desktop layout): an iOS-style
+ * reading experience. A translucent navigation bar under the status bar,
+ * segmented section links, post cards, 17px reading text and 44pt targets.
+ * Desktop and mouse/trackpad layouts are unchanged.
+ */
+@media (pointer: coarse) and (max-width: 63.99rem) {
+  .blog-frame {
+    font-family: -apple-system, 'SF Pro Text', 'PingFang TC', system-ui, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Navigation bar. */
+  .blog-mobile-header {
+    height: auto;
+    min-height: 52px;
+    padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 calc(60px + env(safe-area-inset-left));
+    border-bottom: .5px solid var(--color-fd-border);
+    background: color-mix(in srgb, var(--blog-surface) 80%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+  .blog-mobile-header > a { font-size: 17px; font-weight: 600; }
+  .blog-mobile-header button {
+    display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+    border-radius: 10px; color: var(--color-fd-primary);
+  }
+  .blog-mobile-header button svg { width: 22px; height: 22px; }
+  .blog-menu-toggle {
+    top: calc(env(safe-area-inset-top) + 4px);
+    left: max(8px, env(safe-area-inset-left));
+    width: 44px; height: 44px; border: 0; border-radius: 10px;
+    background: transparent; color: var(--color-fd-primary);
+  }
+
+  /* Section links as a segmented row. */
+  .blog-mobile-explore {
+    flex-wrap: nowrap; gap: 8px; overflow-x: auto;
+    padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+    border-bottom: 0; scrollbar-width: none;
+  }
+  .blog-mobile-explore::-webkit-scrollbar { display: none; }
+  .blog-mobile-explore a {
+    flex: 0 0 auto; min-height: 34px; padding: 0 16px; border-radius: 17px;
+    background: var(--color-fd-muted); color: var(--color-fd-foreground);
+    font-size: 15px; font-weight: 500;
+  }
+  .blog-mobile-explore a[aria-current] {
+    background: var(--color-fd-primary); color: var(--color-fd-primary-foreground);
+    font-weight: 600; text-decoration: none;
+  }
+
+  /* Post lists: each post a card. */
+  .blog-list-column { padding: 4px max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left)); }
+  .blog-list-column .post {
+    margin-top: 12px; padding: 18px 18px 14px; border: .5px solid var(--color-fd-border);
+    border-radius: 16px; background: var(--color-fd-card);
+  }
+  .blog-list-column .post-title { font-size: 20px; font-weight: 600; line-height: 1.35; }
+  .blog-list-column .post-title-link { color: var(--color-fd-foreground); }
+  .blog-list-column .post-meta { color: var(--color-fd-muted-foreground); font-size: 13px; }
+  .blog-list-column .post-body { color: var(--color-fd-muted-foreground); font-size: 16px; line-height: 1.6; }
+  .blog-list-column .post-more-link { margin-top: 6px; text-align: start; }
+  .blog-list-column .post-more-link a {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0;
+    border: 0; background: transparent; color: var(--color-fd-primary); font-size: 16px; font-weight: 500;
+  }
+
+  /* Article: iOS reading size and a rounded table of contents. */
+  .docs-article-column {
+    padding-left: max(18px, env(safe-area-inset-left));
+    padding-right: max(18px, env(safe-area-inset-right));
+  }
+  .docs-article-column { --reading-size: 17px; --reading-line: 30px; --reading-paragraph-gap: 18px; }
+  .docs-article-column article h1 { font-size: 28px; font-weight: 700; line-height: 1.25; }
+  .docs-toc-compact { border: 0; border-radius: 12px; background: var(--color-fd-muted); }
+  .docs-toc-compact > summary { min-height: 44px; display: flex; align-items: center; padding: 0 14px; font-size: 15px; font-weight: 600; }
+  .docs-toc-compact .docs-toc-link { display: block; padding: 10px 14px; font-size: 15px; }
+  .blog-page-footer { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+}
+
+/* iPad: comfortable measure, larger headings. */
+@media (pointer: coarse) and (min-width: 700px) and (max-width: 63.99rem) {
+  .blog-list-layout, .docs-reading-layout { max-width: 720px; }
+  .docs-article-column { --reading-size: 18px; --reading-line: 32px; }
+  .docs-article-column article h1 { font-size: 34px; }
+  .blog-list-column .post { padding: 22px 24px 16px; }
+  .blog-list-column .post-title { font-size: 24px; }
+}
+
+@media (pointer: coarse) and (prefers-reduced-transparency: reduce) {
+  .blog-mobile-header { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--blog-surface); }
+}

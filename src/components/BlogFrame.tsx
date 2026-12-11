@@ -5,6 +5,7 @@ import { BlogHeader } from './BlogHeader';
 import { BlogNavigation } from './BlogNavigation';
 import { BlogThemeSelect } from './BlogThemeSelect';
 import '../styles/blog-navigation.css';
+import '../styles/blog-ios.css';
 
 type Props = {
   children: ReactNode;

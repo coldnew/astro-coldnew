@@ -3109,3 +3109,9 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - iPad 直向（觸控且寬度 < 1024px）：沿用手機的「工具」收合選單（`COMPACT_TOP_BAR`），頂列由約 15 個小圖示改為單列；「工具」為右上角彈出選單，內文寬度 720px。
 - 驗證：以 iOS Simulator（iPhone 17、iPad Pro 11 吋 M5）的實機 Safari 測試，經 Web Inspector 通訊端執行操作並以 `simctl` 截圖，確認首頁、側欄、編輯器與工具選單；`theme-tokens` 新樣式表通過，Biome、Astro check 0 errors；cms／styles 476 項測試通過（`cms.css` 色彩 token 與 `inline-ai` 兩項失敗為既有問題）。`verify-notes-iphone-keyboard` 通過；`verify-notes-mobile-topbar`（預期手機頁首不顯示 ✦ AI，與 AI-UX14 衝突）與 `verify-notes-ipad`（第 405 行逾時）在移除本變更的副本中同樣失敗，為既有問題。
 - tag 決策：minor（使用者可見的 iOS 介面改版）；併入 CHANGELOG Unreleased，不建立 tag。
+
+## BLOG-IOS-REDESIGN-20261211 — Blog 在 iPhone／iPad 的 iOS 版面
+
+- `blog-ios.css`（觸控且寬度 < 64rem）：半透明導覽列與安全區域、44pt 按鈕、分類／歸檔／標籤改為膠囊按鈕列、文章列表每篇為圓角卡片、「閱讀全文」改為文字連結；文章內文 iPhone 17px、iPad 18px（覆寫共用 `--reading-*` 變數）、iPad 內容寬 720px、目錄為圓角區塊。桌面版面不變。
+- 驗證：iOS Simulator 實機 Safari 開啟本機建置預覽，iPhone 內文 17px、iPad 18px，首頁卡片與文章頁截圖確認；`npm run build` 與 `verify:release` 通過，Astro check 0 errors。
+- tag 決策：minor（併入上一項 iOS 改版），記入 CHANGELOG Unreleased；不建立 tag。
