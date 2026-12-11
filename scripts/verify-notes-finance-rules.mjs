@@ -180,11 +180,58 @@ try {
         .map((item) => [item.payee, item.uses]),
       [['全聯', 2]]
     );
+
+    // Tags: merge, rename and remove.
+    for (const [tags, date] of [
+      ['旅行,日本', '2026-11-03'],
+      ['旅遊', '2026-11-04'],
+    ])
+      await fin('/transactions', {
+        workspace: ws,
+        id: randomUUID(),
+        kind: 'expense',
+        accountId: wallet,
+        amount: '10',
+        date,
+        payee: '車票',
+        category: '交通',
+        tags,
+      });
+    await page.reload();
+    const tagList = app
+      .getByRole('region', { name: '標籤' })
+      .getByRole('list', { name: '標籤列表' });
+    const tags = app.getByRole('region', { name: '標籤' });
+    await tagList.getByText('#旅遊').waitFor();
+    await tags.getByRole('button', { name: '重新命名標籤 旅遊' }).click();
+    await tags.getByLabel('「旅遊」的新名稱').fill('旅行');
+    await tags.getByRole('button', { name: '合併' }).click();
+    await app
+      .getByRole('status')
+      .filter({ hasText: '已將「旅遊」合併到「旅行」（1 筆）' })
+      .waitFor();
+    await tagList.getByText('2 筆 · 最近 2026-11-04').waitFor();
+    await tags.getByRole('button', { name: '移除標籤 日本' }).click();
+    await app
+      .getByRole('status')
+      .filter({ hasText: '已移除標籤「日本」（1 筆）' })
+      .waitFor();
+    await tags.getByRole('button', { name: '重新命名標籤 旅行' }).click();
+    await tags.getByLabel('「旅行」的新名稱').fill('出遊');
+    await tags.getByRole('button', { name: '儲存' }).click();
+    await app
+      .getByRole('status')
+      .filter({ hasText: '已將「旅行」改名為「出遊」（2 筆）' })
+      .waitFor();
+    assert.deepEqual(
+      (await fin(`/tags?workspace=${ws}`)).tags.map((t) => [t.tag, t.uses]),
+      [['出遊', 2]]
+    );
     assert.deepEqual(errors, []);
     await browser.close();
     browser = null;
     console.log(
-      `${name}: keyword rule, applying it to uncategorized transactions and suggesting the category for a new payee, merging and renaming payees passed.`
+      `${name}: keyword rule, applying it to uncategorized transactions and suggesting the category for a new payee, merging and renaming payees, merging, removing and renaming tags passed.`
     );
   }
 } catch (error) {

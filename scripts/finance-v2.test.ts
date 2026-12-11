@@ -1246,3 +1246,62 @@ it('investments: a price from before a split is per old share', async () => {
     value: 660000,
   });
 });
+
+it('tags: usage, rename, merge and remove everywhere', async () => {
+  const wallet = await newAccount('錢包', { opening: '10000' });
+  spend(wallet.id, { tags: '旅行,日本', date: '2026-11-01' });
+  spend(wallet.id, { tags: '旅遊', date: '2026-11-03' });
+  spend(wallet.id, { tags: '旅遊,旅行', date: '2026-11-02' });
+  const removed = spend(wallet.id, { tags: '旅遊' });
+  store.setDeleted(W, { id: removed.id, revision: 1, deleted: true });
+  store.createSchedule(W, {
+    id: randomUUID(),
+    kind: 'expense',
+    payee: '機票',
+    category: '交通',
+    tags: '旅遊,日本',
+    accountId: wallet.id,
+    amount: '10',
+    frequency: 'year',
+    interval: 1,
+    startDate: '2027-01-01',
+  });
+  expect(store.tags(W)).toEqual([
+    { tag: '旅行', uses: 2, last: '2026-11-02' },
+    { tag: '旅遊', uses: 2, last: '2026-11-03' },
+    { tag: '日本', uses: 1, last: '2026-11-01' },
+  ]);
+  // Merging: the one with both keeps a single tag.
+  expect(store.renameTag(W, { from: '旅遊', to: '旅行' })).toEqual({
+    updated: 3,
+    schedules: 1,
+    merged: true,
+  });
+  expect(store.tags(W).map((t) => [t.tag, t.uses])).toEqual([
+    ['旅行', 3],
+    ['日本', 1],
+  ]);
+  expect(store.schedules(W)[0].tags).toBe('旅行,日本');
+  expect((await source()).transactions.map((t: any) => t.tags).sort()).toEqual([
+    '旅行',
+    '旅行',
+    '旅行',
+    '旅行,日本',
+  ]);
+  // Removing a tag.
+  expect(store.renameTag(W, { from: '日本', to: '' })).toMatchObject({
+    updated: 1,
+    merged: false,
+  });
+  expect(store.tags(W).map((t) => t.tag)).toEqual(['旅行']);
+  expect(store.schedules(W)[0].tags).toBe('旅行');
+  expect(() => store.renameTag(W, { from: '日本', to: 'x' })).toThrow(
+    '找不到這個標籤'
+  );
+  expect(() => store.renameTag(W, { from: '旅行', to: 'a,b' })).toThrow(
+    '標籤不能包含逗號'
+  );
+  expect(() => store.renameTag(W, { from: '旅行', to: '旅行' })).toThrow(
+    '新名稱與原本相同'
+  );
+});

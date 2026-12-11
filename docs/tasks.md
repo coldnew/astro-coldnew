@@ -3249,3 +3249,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   - 修正：拆股後沒有更新的價格時，`holdingsAt` 會以拆股前的每股價格（含最後一筆交易價）乘上拆股後股數，使持股市值與月底淨資產高估；現在早於拆股日的價格依拆股比例換算。此問題由新圖表發現。
   - 驗證：`finance-v2` 月底表現（買入、價格、賣出後成本與已實現、期間長度與帳戶篩選）與拆股價格測試、`portfolio.test.ts`；Chromium／Firefox `finance-invest`（市值、成本、未實現、期間切換、依持股／依帳戶配置）、`finance-reports`、`finance-currency`；`astro check` 0 errors。
   - Tag 決策：minor（新功能，含錯誤修正），累積於 Unreleased。
+- [x] FIN-MW12 標籤管理：Store `tags`（未刪除交易的標籤筆數與最近日期）與 `renameTag(from, to)`（套用到所有交易含已刪除者與排程；`to` 已存在即合併且同一筆只留一個；`to` 為空即移除）；`GET /tags`、`POST /tags/rename`。分類分頁新增「標籤」區塊（改名、合併與移除前確認）。
+  - 驗證：`finance-v2` 標籤測試（合併去重、排程、移除、錯誤）；Chromium／Firefox `finance-rules`（合併、移除、改名）；`astro check` 0 errors。另修正 FIN-MW11 拆股清單的 scripts 型別檢查錯誤（`8057e1c5`）。
+  - Tag 決策：minor（新功能），累積於 Unreleased。

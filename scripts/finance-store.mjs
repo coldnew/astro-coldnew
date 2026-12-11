@@ -16,6 +16,7 @@ import { createFinanceReports } from './finance-store/reports.mjs';
 import { createFinanceRules } from './finance-store/rules.mjs';
 import { createFinanceSchedules } from './finance-store/schedules.mjs';
 import { openFinanceDatabase } from './finance-store/schema.mjs';
+import { createFinanceTags } from './finance-store/tags.mjs';
 import { createFinanceTransactions } from './finance-store/transactions.mjs';
 import { fail } from './finance-store/values.mjs';
 
@@ -94,6 +95,12 @@ export async function createFinanceStore(root) {
   });
   const { ruleList, ruleFor, createRule, deleteRule, applyRules } =
     createFinanceRules({ atomic, db, ensureCategories, rehash });
+  const { tagUsage, renameTag } = createFinanceTags({
+    atomic,
+    db,
+    rehash,
+    tagList,
+  });
   const { payeeList, renamePayee } = createFinancePayees({
     atomic,
     db,
@@ -202,6 +209,9 @@ export async function createFinanceStore(root) {
     /** @type {typeof payeeList} */
     payees: (...args) => atomic(() => payeeList(...args), false),
     renamePayee,
+    /** @type {typeof tagUsage} */
+    tags: (...args) => atomic(() => tagUsage(...args), false),
+    renameTag,
     addReceipt,
     removeReceipt,
     receiptIn,

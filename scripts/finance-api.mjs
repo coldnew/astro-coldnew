@@ -161,6 +161,10 @@ export function createFinanceApi(root, notes, workspaces) {
           }),
         };
       }
+      if (method === 'GET' && route === '/tags')
+        return { tags: finance.tags(workspace) };
+      if (method === 'POST' && route === '/tags/rename')
+        return finance.renameTag(workspace, payload);
       if (method === 'GET' && route === '/payees')
         return { payees: finance.payees(workspace) };
       if (method === 'POST' && route === '/payees/rename')

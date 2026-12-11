@@ -5,6 +5,7 @@ import { type Category, categoryTree } from '../finance-app-model';
 import type { Shared } from './finance-types';
 import { PayeesSection } from './PayeesSection';
 import { RulesSection } from './RulesSection';
+import { TagsSection } from './TagsSection';
 import { message } from './use-finance';
 
 export function CategoriesTab({
@@ -181,6 +182,12 @@ export function CategoriesTab({
         onError={onError}
       />
       <PayeesSection
+        call={call}
+        version={version}
+        onSaved={onSaved}
+        onError={onError}
+      />
+      <TagsSection
         call={call}
         version={version}
         onSaved={onSaved}
