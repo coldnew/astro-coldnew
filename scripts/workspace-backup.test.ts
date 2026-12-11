@@ -349,6 +349,10 @@ test('overlapping source and output paths, including absent publication roots, a
   await absent(f.publications);
 });
 
+// createdAt is the file's birth time; a restore writes new files.
+const withoutCreatedAt = (pages: Record<string, unknown>[]) =>
+  pages.map(({ createdAt: _createdAt, ...page }) => page);
+
 test('unknown source locations and symlinks are not silently omitted or followed', async () => {
   const f = await setup();
   await put(f.workspace, 'unclassified.json', 'unknown source');
@@ -687,16 +691,22 @@ test('backup and blank restore preserve interrupted database and link rename rec
     checkpoint: async () => {},
   });
   expect(await restoredLinks.list('personal')).toEqual(linkReport);
-  expect(await restoredStore.list()).toEqual(originalSources);
+  expect(withoutCreatedAt(await restoredStore.list())).toEqual(
+    withoutCreatedAt(originalSources)
+  );
   expect(await inventoryWorkspace(restored)).toEqual(originalInventory);
   // An explicit review is possible after the coordinator DB was excluded and rebuilt.
   await restoredDb.reviewOperation(database.id, operationId);
   expect((await restoredDb.get(database.id)).recovery).toEqual([]);
-  expect(await restoredStore.list()).toEqual(originalSources);
+  expect(withoutCreatedAt(await restoredStore.list())).toEqual(
+    withoutCreatedAt(originalSources)
+  );
   expect(await store.list()).toEqual(originalSources);
   expect((await interrupted.get(database.id)).recovery).toEqual(beforeReport);
   await restoredLinks.review(main.id, linkReport[0].id);
   expect(await restoredLinks.list('personal')).toEqual([]);
   expect(await linkRenames.list('personal')).toEqual(linkReport);
-  expect(await restoredStore.list()).toEqual(originalSources);
+  expect(withoutCreatedAt(await restoredStore.list())).toEqual(
+    withoutCreatedAt(originalSources)
+  );
 });

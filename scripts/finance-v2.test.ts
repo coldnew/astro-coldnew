@@ -337,7 +337,7 @@ it('budgets: defaults, month overrides, rollover, sub-categories, splits and unb
     rollover: true,
     since: '2026-09',
   });
-  store.setBudget(W, { category: '', amount: '20000' });
+  store.setBudget(W, { category: '', amount: '20000', since: '2026-09' });
   at('2026-09-10', '3000');
   at('2026-10-10', '6000', '飲食/午餐');
   at('2026-11-02', '600', '飲食/早餐');

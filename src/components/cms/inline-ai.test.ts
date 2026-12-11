@@ -62,8 +62,17 @@ test('only a truly empty paragraph counts as an empty line', () => {
 
 test('actions filter by what is typed and fit the target', () => {
   expect(inlineAiActions('selection', '').map((action) => action.id)).toEqual(
-    INLINE_AI_ACTIONS.map((action) => action.id)
+    INLINE_AI_ACTIONS.filter((action) =>
+      action.kinds.includes('selection')
+    ).map((action) => action.id)
   );
+  // Whole-article actions are offered only for the document.
+  expect(inlineAiActions('document', '').map((action) => action.id)).toEqual(
+    expect.arrayContaining(['article-draft', 'article-review'])
+  );
+  expect(
+    inlineAiActions('selection', '').map((action) => action.id)
+  ).not.toContain('article-draft');
   expect(inlineAiActions('empty', '').map((action) => action.id)).toEqual([
     'summary',
     'continue',

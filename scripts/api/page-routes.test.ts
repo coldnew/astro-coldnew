@@ -53,6 +53,7 @@ test('GET posts lists pages with publication state and filters', async () => {
     [
       "category",
       "cover",
+      "createdAt",
       "date",
       "deletedAt",
       "description",
