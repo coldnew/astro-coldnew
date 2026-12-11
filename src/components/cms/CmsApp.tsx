@@ -6261,6 +6261,16 @@ export function CmsApp() {
     link.remove();
     setStatus('已開始下載筆記匯出檔');
   };
+  // Rename selects the title once the renamed page is rendered: selecting in
+  // the next frame could still hit the previous page's title, and the new
+  // value then collapses the selection, so typing would append to the title.
+  const renameSelectPathRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (renameSelectPathRef.current !== selectedPath) return;
+    renameSelectPathRef.current = null;
+    titleRef.current?.focus();
+    titleRef.current?.select();
+  }, [selectedPath]);
   const pageActions = {
     onNewChild: (path: string) => {
       const parent = pageByPath(path);
@@ -6270,7 +6280,11 @@ export function CmsApp() {
     onRename: async (path: string) => {
       if (savingRef.current || uploadingRef.current)
         throw new Error('請等目前儲存或上傳完成，再重新命名。');
-      if (path !== selectedPath && !(await selectPost(path))) return;
+      if (path !== selectedPath) {
+        renameSelectPathRef.current = path;
+        if (!(await selectPost(path))) renameSelectPathRef.current = null;
+        return;
+      }
       requestAnimationFrame(() => {
         titleRef.current?.focus();
         titleRef.current?.select();

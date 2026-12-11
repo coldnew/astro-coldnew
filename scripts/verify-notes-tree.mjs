@@ -90,7 +90,10 @@ try {
         const found = predicate(await posts());
         if (found) return found;
         // Autosave waits 900ms and a loaded CI runner can be slow.
-        if (i > 200) throw Error(`${label} not observed`);
+        if (i > 200)
+          throw Error(
+            `${label} not observed: ${JSON.stringify((await posts()).map((p) => p.title))}`
+          );
         await delay(100);
       }
     };
