@@ -19,9 +19,79 @@ export function previousReleaseTag(root, tag) {
   );
 }
 
-/** The changelog section, then GitHub's generated notes (pull requests, contributors, compare link). */
-export const releaseBody = (notes, generated) =>
-  generated?.trim() ? `${notes}\n\n${generated.trim()}\n` : notes;
+const COMMIT_GROUPS = [
+  ['feat', '新功能'],
+  ['fix', '修正'],
+  ['perf', '效能'],
+  ['refactor', '重構'],
+  ['docs', '文件'],
+  ['test', '測試'],
+  ['build', '建置'],
+  ['ci', '持續整合'],
+  ['style', '樣式'],
+  ['revert', '還原'],
+  ['chore', '雜項'],
+];
+const MAX_COMMITS = 400;
+
+/**
+ * Commits after the previous tag, grouped by Conventional Commit type under
+ * zh-TW headings. Subjects stay as written in Git history.
+ */
+export function commitSection(root, tag, previous) {
+  const range = previous ? `${previous}..${tag}` : tag;
+  const lines = git(root, 'log', '--no-merges', '--format=%h%x09%s', range)
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [hash, ...rest] = line.split('\t');
+      return { hash, subject: rest.join('\t') };
+    });
+  if (!lines.length) return '';
+  const groups = new Map(COMMIT_GROUPS.map(([, title]) => [title, []]));
+  groups.set('其他', []);
+  for (const commit of lines.slice(0, MAX_COMMITS)) {
+    const type = commit.subject.match(/^(\w+)(?:\([^)]*\))?!?:/)?.[1];
+    const title = COMMIT_GROUPS.find(([name]) => name === type)?.[1] ?? '其他';
+    groups.get(title).push(`- ${commit.subject}（\`${commit.hash}\`）`);
+  }
+  const body = [...groups]
+    .filter(([, items]) => items.length)
+    .map(([title, items]) => `### ${title}\n\n${items.join('\n')}`)
+    .join('\n\n');
+  const more =
+    lines.length > MAX_COMMITS
+      ? `\n\n另有 ${lines.length - MAX_COMMITS} 筆提交，請見完整變更紀錄。`
+      : '';
+  return `## 提交紀錄（${lines.length} 筆）\n\n${body}${more}`;
+}
+
+/** GitHub's generated notes with their fixed English wording in zh-TW. */
+export function localizeGeneratedNotes(generated = '') {
+  return generated
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/^## What's Changed$/m, '## 合併的 Pull Request')
+    .replace(/^## New Contributors$/m, '## 新貢獻者')
+    .replace(
+      /^\* (.+) by (@[\w-]+(?:\[bot\])?) in (https:\/\/\S+)$/gm,
+      '* $1（$2，$3）'
+    )
+    .replace(
+      /^\* (@[\w-]+(?:\[bot\])?) made their first contribution in (https:\/\/\S+)$/gm,
+      '* $1 首次貢獻：$2'
+    )
+    .replace(/^\*\*Full Changelog\*\*: (\S+)$/m, '**完整變更紀錄**：$1')
+    .trim();
+}
+
+/** The changelog section, then the commit list and GitHub's generated notes, all in zh-TW. */
+export const releaseBody = (notes, generated, commits = '') => {
+  const extra = [commits, localizeGeneratedNotes(generated)]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join('\n\n');
+  return extra ? `${notes}\n\n${extra}\n` : notes;
+};
 
 /** No tag creation, tag mutation, asset replacement or website deployment. */
 export async function publishGitHubRelease({
@@ -120,7 +190,11 @@ export async function publishGitHubRelease({
         tag_name: tag,
         target_commitish: local.commit,
         name: tag,
-        body: releaseBody(local.notes, generated.body),
+        body: releaseBody(
+          local.notes,
+          generated.body,
+          commitSection(root, tag, previous)
+        ),
         draft: true,
         prerelease: false,
       },

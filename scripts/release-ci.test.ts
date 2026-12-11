@@ -10,6 +10,8 @@ import {
   writeBuildInfo,
 } from './lib/build-info.mjs';
 import {
+  commitSection,
+  localizeGeneratedNotes,
   previousReleaseTag,
   publishGitHubRelease,
 } from './lib/github-release.mjs';
@@ -220,7 +222,7 @@ it('creates a draft, uploads verified assets, publishes once and reuses without 
   expect(remote.assets).toHaveLength(3);
   // The changelog section comes first, then GitHub's generated notes.
   expect(remote.release.body).toBe(
-    `${value.manifest.notes}\n\n**Full Changelog**: https://github.com/example/blog/commits/v0.1.0\n`
+    `${value.manifest.notes}\n\n## 提交紀錄（1 筆）\n\n### 測試\n\n- test: source（\`${git(value.root, 'rev-parse', '--short', 'HEAD')}\`）\n\n**完整變更紀錄**：https://github.com/example/blog/commits/v0.1.0\n`
   );
   expect(remote.generateRequests).toEqual([
     {
@@ -239,6 +241,59 @@ it('creates a draft, uploads verified assets, publishes once and reuses without 
   await packageRelease(value.root, 'v0.1.0', value.output);
   expect((await publish(value, remote)).reused).toBe(true);
   expect(remote.writes).toHaveLength(count);
+});
+it('writes GitHub generated notes in Traditional Chinese', () => {
+  expect(
+    localizeGeneratedNotes(`<!-- Release notes generated using configuration in .github/release.yml at v1.0.1 -->
+
+## What's Changed
+### 修正
+* Fix the tag check by @alice in https://github.com/o/r/pull/7
+* Bump vite by @dependabot[bot] in https://github.com/o/r/pull/8
+
+## New Contributors
+* @alice made their first contribution in https://github.com/o/r/pull/7
+
+**Full Changelog**: https://github.com/o/r/compare/v1.0.0...v1.0.1`)
+  ).toBe(`## 合併的 Pull Request
+### 修正
+* Fix the tag check（@alice，https://github.com/o/r/pull/7）
+* Bump vite（@dependabot[bot]，https://github.com/o/r/pull/8）
+
+## 新貢獻者
+* @alice 首次貢獻：https://github.com/o/r/pull/7
+
+**完整變更紀錄**：https://github.com/o/r/compare/v1.0.0...v1.0.1`);
+});
+it('groups commits since the previous tag by type under zh-TW headings', async () => {
+  const value = await fixture();
+  for (const subject of [
+    'feat(blog): add a footer link',
+    'fix!: refuse lightweight tags',
+    'docs: record the release',
+    'Merge-free plain subject',
+  ])
+    git(value.root, 'commit', '-q', '--allow-empty', '-m', subject);
+  git(value.root, 'tag', 'v0.2.0');
+  const section = commitSection(value.root, 'v0.2.0', 'v0.1.0');
+  expect(section.split('\n').filter((line) => !line.startsWith('- '))).toEqual([
+    '## 提交紀錄（4 筆）',
+    '',
+    '### 新功能',
+    '',
+    '',
+    '### 修正',
+    '',
+    '',
+    '### 文件',
+    '',
+    '',
+    '### 其他',
+    '',
+  ]);
+  expect(section).toMatch(/^- fix!: refuse lightweight tags（`[0-9a-f]+`）$/m);
+  expect(section).not.toContain('test: source');
+  expect(commitSection(value.root, 'v0.2.0', 'v0.2.0')).toBe('');
 });
 it('compares against the highest earlier version tag', async () => {
   const value = await fixture();
