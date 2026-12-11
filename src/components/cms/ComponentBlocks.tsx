@@ -52,6 +52,7 @@ import {
   componentProps,
 } from './component-registry';
 import { DatabaseHost, DatabaseView } from './DatabaseView';
+import { creditUsage } from './finance/credit';
 import { GoalList, hasOpenGoals } from './finance/GoalList';
 import type { Goal } from './finance/goals';
 import { linkParagraph, replaceBlock } from './link-model';
@@ -918,6 +919,8 @@ function AccountsBlock() {
       balance: number;
       invested?: number;
       archived: number;
+      type: string;
+      creditLimit?: number;
     }[];
     baseCurrency: string;
     total: { net: number; missing: string[] };
@@ -934,7 +937,10 @@ function AccountsBlock() {
               .filter((item) => !item.archived)
               .map((item) => (
                 <li key={item.id}>
-                  <span>{item.name}</span>
+                  <span>
+                    {item.name}
+                    <CreditNote account={item} />
+                  </span>
                   <span>
                     {blockMoney(
                       item.balance + (item.invested ?? 0),
@@ -951,6 +957,22 @@ function AccountsBlock() {
         )
       )}
     </div>
+  );
+}
+
+/** Available credit under a card's name in the accounts block. */
+function CreditNote({
+  account,
+}: {
+  account: Parameters<typeof creditUsage>[0] & { currency: string };
+}) {
+  const usage = creditUsage(account);
+  if (!usage) return null;
+  return (
+    <small className="fin-block-note">
+      可用 {blockMoney(usage.available, account.currency)} / 額度{' '}
+      {blockMoney(usage.limit, account.currency)} · 已用 {usage.percent}%
+    </small>
   );
 }
 

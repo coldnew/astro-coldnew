@@ -102,6 +102,15 @@ try {
       currency: 'TWD',
       opening: '5000',
     });
+    await fin('/accounts', {
+      workspace: ws,
+      id: randomUUID(),
+      name: '信用卡',
+      currency: 'TWD',
+      type: 'credit',
+      opening: '-2000',
+      creditLimit: '10000',
+    });
     await fin('/transactions', {
       workspace: ws,
       id: randomUUID(),
@@ -171,6 +180,9 @@ try {
     const accounts = page.getByRole('list', { name: '帳戶餘額' });
     await accounts.getByText('錢包').waitFor();
     await accounts.getByText('TWD 3,800.00').first().waitFor();
+    await accounts
+      .getByText('可用 TWD 8,000.00 / 額度 TWD 10,000.00 · 已用 20%')
+      .waitFor();
     const bills = page.getByRole('list', { name: '即將到期的帳單' });
     await bills.getByText('電信費', { exact: false }).waitFor();
     await bills.getByText('-TWD 499.00').waitFor();
@@ -191,7 +203,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: receipt upload and serving, note link from the editor, receipt marker, the note's related transactions, accounts and upcoming bills blocks passed.`
+      `${name}: receipt upload and serving, note link from the editor, receipt marker, the note's related transactions, accounts block with credit limit and upcoming bills block passed.`
     );
   }
 } catch (error) {

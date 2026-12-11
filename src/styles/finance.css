@@ -370,6 +370,7 @@
 .fin-block-list { list-style: none; margin: 0; padding: 0; }
 .fin-block-list li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--fin-c-f1f1ee); }
 .fin-block-list li > span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-block-note { display: block; color: var(--fin-text-muted); font-size: 12px; }
 .fin-block-total { font-weight: 600; }
 .fin-receipts { margin: 12px 0 0; padding: 10px; border: 1px solid var(--fin-c-e7e6e2); border-radius: 8px; }
 .fin-receipts ul { list-style: none; margin: 0 0 8px; padding: 0; }

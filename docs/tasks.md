@@ -3230,6 +3230,9 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-MW05 總覽的儲蓄目標：最多 3 個未達成、未封存的目標（依目標日），顯示進度、每月需存或逾期，「看全部目標」前往目標分頁；沒有未達成目標時不顯示。
   - 驗證：Chromium／Firefox `finance-budget`（總覽列出目標與 20% 進度、連到目標分頁）、`finance-app`、`finance-bills` 通過；`astro check` 0 errors。
   - Tag 決策：patch 等級的改善，與前述 minor 一併累積於 Unreleased。
-- [x] FIN-MW06 筆記區塊 `<FinanceGoals />`：依筆記所屬工作區列出進行中的目標（與總覽共用 `GoalList`），斜線指令「儲蓄目標」歸入理財；靜態輸出只顯示私人占位，發布時與所有 `Finance*` 一樣被拒絕。元件 registry 三個檔案有未提交的其他工作，提交只包含本項新增的行。信用額度目前只在理財 App 顯示，尚未加入 `<FinanceAccounts />` 區塊。
+- [x] FIN-MW06 筆記區塊 `<FinanceGoals />`：依筆記所屬工作區列出進行中的目標（與總覽共用 `GoalList`），斜線指令「儲蓄目標」歸入理財；靜態輸出只顯示私人占位，發布時與所有 `Finance*` 一樣被拒絕。元件 registry 三個檔案有未提交的其他工作，提交只包含本項新增的行。（信用額度在 FIN-MW07 加入 `<FinanceAccounts />`。）
   - 驗證：Chromium／Firefox `finance-budget`（筆記區塊顯示目標與 20% 進度、Blog 發布回 400「FinanceGoals 是私人財務檢視」）；`src/components` 518 個單元測試、`astro check` 0 errors。
   - Tag 決策：minor（新的筆記區塊），累積於 Unreleased。
+- [x] FIN-MW07 `<FinanceAccounts />` 區塊的信用額度：有額度的信用卡在名稱下方顯示「可用／額度／已用 %」（共用 `creditUsage`）。只提交本項新增的行。
+  - 驗證：Chromium／Firefox `finance-notes`（額度 10,000、欠款 2,000 → 可用 8,000、已用 20%）；`astro check` 0 errors。
+  - Tag 決策：patch 等級的改善，累積於 Unreleased。
