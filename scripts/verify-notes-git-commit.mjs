@@ -197,8 +197,19 @@ try {
       await readFile(path.join(root, '.git/index')),
       beforeIndex
     );
+    // The reload re-renders the file list, which can clear a box ticked
+    // before it lands (seen in Firefox): wait for it, then tick and confirm.
+    const reloaded = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/workspace/git/status') &&
+        response.request().method() === 'GET'
+    );
     await controls.getByRole('button', { name: '重新讀取提交狀態' }).click();
-    await selected.check();
+    await reloaded;
+    for (let attempt = 0; !(await selected.isChecked()); attempt++) {
+      if (attempt === 3) throw Error('selected file stays unticked');
+      await selected.check().catch(() => {});
+    }
     await controls.getByRole('button', { name: '檢視本次提交' }).click();
     await preview.getByText(`+NEWER_${name}`, { exact: false }).waitFor();
     await preview
