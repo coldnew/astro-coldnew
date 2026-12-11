@@ -75,7 +75,8 @@
 }
 
 .cms-secondary-action-label { display: none; }
-@media (max-width: 640px) {
+/* Same breakpoint as COMPACT_TOP_BAR in CompactNoteActions.tsx. */
+@media (max-width: 640px), (pointer: coarse) and (max-width: 1023px) {
   .cms-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0; padding: 4px 8px; }
   .cms-topbar > span { flex: 1; min-width: 0; }
   .cms-topbar::before { content: ''; flex-basis: 100%; order: 1; }

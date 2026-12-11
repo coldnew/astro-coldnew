@@ -3101,3 +3101,11 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 依使用者要求，`ArticleHeader` 移除「建立」日期與字元數（對讀者無意義），標題下只顯示「最後更新 YYYY/MM/DD」「約 N 分鐘」「N 字」與分類；部落格頁與發布預覽共用。
 - 驗證：`ArticleHeader.test.tsx` 2 項通過（確認不再出現「建立」）、Biome 通過；notes 以 Node 24 重建並重啟。
 - tag 決策：patch（顯示微調），併入 CHANGELOG Unreleased 既有項目；不建立 tag。
+
+## NOTES-IOS-REDESIGN-20261211 — 筆記工作區 iOS 介面
+
+- 只在觸控裝置（`pointer: coarse`）套用的 `cms-ios.css`：系統字型、半透明導覽列與安全區域、44pt 觸控目標、圓角群組列表與選單、編輯器 17px 內文；桌面滑鼠／觸控板版面不變。色彩為 `--ios-*` 淺色／深色成對 token，納入 `theme-tokens.test.ts`。
+- iPhone：首頁「最近開啟／最近編輯」改為 iOS 群組列表；新增底部分頁列 `MobileTabBar`（頁面、搜尋、新筆記、首頁），輸入、開啟側欄、對話框或「工具」選單時隱藏，避免擋住鍵盤與內容；「工具」選單以底部動作表呈現。
+- iPad 直向（觸控且寬度 < 1024px）：沿用手機的「工具」收合選單（`COMPACT_TOP_BAR`），頂列由約 15 個小圖示改為單列；「工具」為右上角彈出選單，內文寬度 720px。
+- 驗證：以 iOS Simulator（iPhone 17、iPad Pro 11 吋 M5）的實機 Safari 測試，經 Web Inspector 通訊端執行操作並以 `simctl` 截圖，確認首頁、側欄、編輯器與工具選單；`theme-tokens` 新樣式表通過，Biome、Astro check 0 errors；cms／styles 476 項測試通過（`cms.css` 色彩 token 與 `inline-ai` 兩項失敗為既有問題）。`verify-notes-iphone-keyboard` 通過；`verify-notes-mobile-topbar`（預期手機頁首不顯示 ✦ AI，與 AI-UX14 衝突）與 `verify-notes-ipad`（第 405 行逾時）在移除本變更的副本中同樣失敗，為既有問題。
+- tag 決策：minor（使用者可見的 iOS 介面改版）；併入 CHANGELOG Unreleased，不建立 tag。

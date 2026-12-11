@@ -1,0 +1,197 @@
+/*
+ * iOS look for the notes workspace on iPhone and iPad (touch screens only;
+ * desktop with a mouse or trackpad is unchanged).
+ *
+ * - System font and iOS text sizes (17px body, 13px footnotes).
+ * - Translucent bars that respect the notch and home indicator.
+ * - 44pt touch targets, grouped lists and bottom sheets.
+ * - iPhone: a bottom tab bar (頁面／搜尋／新筆記／首頁) that hides while typing.
+ */
+:root {
+  --ios-grouped: #f2f2f7;
+  --ios-cell: #ffffff;
+  --ios-bar: rgba(249, 249, 249, .82);
+  --ios-separator: rgba(60, 60, 67, .18);
+  --ios-label: #1c1c1e;
+  --ios-label-2: rgba(60, 60, 67, .6);
+  --ios-label-3: rgba(60, 60, 67, .3);
+  --ios-fill: rgba(118, 118, 128, .12);
+  --ios-tint: #007aff;
+  --ios-tint-pressed: rgba(0, 122, 255, .12);
+  --ios-shadow: rgba(0, 0, 0, .16);
+  --ios-dim: rgba(0, 0, 0, .2);
+}
+:root.dark {
+  --ios-grouped: #000000;
+  --ios-cell: #1c1c1e;
+  --ios-bar: rgba(29, 29, 31, .82);
+  --ios-separator: rgba(84, 84, 88, .6);
+  --ios-label: #f2f2f7;
+  --ios-label-2: rgba(235, 235, 245, .6);
+  --ios-label-3: rgba(235, 235, 245, .3);
+  --ios-fill: rgba(118, 118, 128, .24);
+  --ios-tint: #0a84ff;
+  --ios-tint-pressed: rgba(10, 132, 255, .2);
+  --ios-shadow: rgba(0, 0, 0, .5);
+  --ios-dim: rgba(0, 0, 0, .45);
+}
+
+.cms-tabbar { display: none; }
+
+@media (pointer: coarse) {
+  .cms-page {
+    font-family: -apple-system, 'SF Pro Text', 'PingFang TC', system-ui, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Navigation bar: translucent material, under the status bar. */
+  .cms-topbar {
+    min-height: 50px;
+    padding-top: max(3px, env(safe-area-inset-top));
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+    background: var(--ios-bar);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: .5px solid var(--ios-separator);
+    font-size: 15px;
+  }
+  .cms-topbar > span { color: var(--ios-label); font-weight: 600; }
+  .cms-topbar > span > span { color: var(--ios-label-3); }
+  .cms-topbar .cms-workspace-home-link { color: var(--ios-tint); font-weight: 400; font-size: 15px; }
+  .cms-topbar :is(.cms-sidebar-toggle, .cms-quick-trigger, .cms-outline-toggle) {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 44px; min-height: 44px; border-radius: 10px; color: var(--ios-tint);
+  }
+  .cms-topbar :is(.cms-sidebar-toggle, .cms-quick-trigger) svg { width: 22px; height: 22px; }
+  .cms-topbar :is(.cms-toolbar-actions, .cms-page-actions) :is(button, a) {
+    min-width: 44px; min-height: 44px; border-radius: 10px; color: var(--ios-tint);
+  }
+  .cms-topbar :is(button, a, summary):active { background: var(--ios-tint-pressed); }
+  .cms-topbar .cms-ai-topbar-trigger {
+    min-height: 32px; padding: 4px 12px; border: 0; border-radius: 16px;
+    background: var(--ios-fill); color: var(--ios-tint); font-size: 15px; font-weight: 600;
+  }
+  .cms-compact-note-actions > summary { color: var(--ios-tint); font-size: 15px; }
+  .cms-topbar .cms-save-status, .cms-topbar .cms-page-presence { color: var(--ios-label-2); font-size: 13px; }
+
+  /* Sidebar: a full-height sheet with grouped rows. */
+  .cms-sidebar {
+    background: var(--ios-grouped);
+    font-size: 17px;
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    padding-left: max(8px, env(safe-area-inset-left));
+  }
+  .cms-sidebar :is(.cms-home-nav, .cms-tree-page, .cms-side-footer button, .cms-sidebar-chat) {
+    min-height: 44px; border-radius: 10px; font-size: 17px; color: var(--ios-label);
+  }
+  .cms-sidebar .cms-home-nav svg, .cms-sidebar .cms-side-footer button svg { width: 20px; height: 20px; color: var(--ios-tint); }
+  .cms-sidebar :is(.cms-home-nav, .cms-tree-page, .cms-side-footer button):active { background: var(--ios-fill); }
+  .cms-sidebar input[type='search'], .cms-sidebar .cms-sidebar-search input {
+    min-height: 36px; border: 0; border-radius: 10px; background: var(--ios-fill); font-size: 17px;
+  }
+  .cms-sidebar-header select { font-size: 20px; font-weight: 700; color: var(--ios-label); }
+  .cms-sidebar-header :is(button, summary) { color: var(--ios-tint); }
+  .cms-sidebar-close { color: var(--ios-tint); border-radius: 10px; }
+  .cms-sidebar :is(.cms-side-section > summary, .cms-nav-options > summary, h2, h3) { color: var(--ios-label-2); font-size: 13px; text-transform: none; }
+  .cms-sidebar-backdrop { background: var(--ios-dim); }
+
+  /* Menus and popovers: rounded, layered like iOS context menus. */
+  :is(.cms-compact-note-panel, .cms-workspace-menu > div, .cms-context-menu) {
+    border: 0 !important; border-radius: 14px !important; background: var(--ios-cell) !important;
+    box-shadow: 0 10px 40px var(--ios-shadow) !important; padding: 6px !important;
+  }
+  .cms-topbar .cms-compact-note-panel :is(button, a), .cms-workspace-menu [role='menuitem'] {
+    min-height: 44px; border-radius: 10px; font-size: 17px; color: var(--ios-label);
+  }
+  .cms-compact-note-panel :is(button, a) + :is(button, a) { box-shadow: 0 -.5px 0 var(--ios-separator); }
+
+  /* Quick search: a sheet from the top with an iOS search field. */
+  .cms-quick-switcher { border: 0; border-radius: 14px; box-shadow: 0 10px 40px var(--ios-shadow); font-family: inherit; font-size: 17px; }
+  .cms-quick-switcher input { font-size: 17px; }
+
+  /* Workspace home: large title and a grouped list. */
+  .cms-workspace-home h1 { font-size: 34px; font-weight: 700; letter-spacing: .2px; color: var(--ios-label); }
+  .cms-workspace-home > p { color: var(--ios-label-2); font-size: 15px; line-height: 1.5; }
+  .cms-workspace-home > button {
+    min-height: 44px; padding: 10px 16px; border: 0; border-radius: 12px;
+    background: var(--ios-tint); color: var(--ios-cell); font-size: 17px; font-weight: 600;
+  }
+  .cms-workspace-home h2 { color: var(--ios-label-2); font-size: 13px; text-transform: uppercase; letter-spacing: .3px; }
+  .cms-workspace-home .cms-recent-page { border-color: var(--ios-separator); border-radius: 14px; background: var(--ios-cell); }
+  .cms-recent-page strong { color: var(--ios-label); font-size: 17px; font-weight: 600; }
+  .cms-recent-page small { color: var(--ios-label-2); font-size: 13px; }
+  .cms-recent-icon { color: var(--ios-tint); background: var(--ios-tint-pressed); border-radius: 10px; }
+
+  /* Editor text at iOS reading sizes. */
+  .cms-editor { --reading-size: 17px; --reading-line: 30px; }
+  .cms-editor-status { color: var(--ios-label-2); font-size: 13px; }
+}
+
+/* iPad: comfortable reading width and a single, uncluttered top bar. */
+@media (pointer: coarse) and (min-width: 641px) {
+  .cms-topbar { flex-wrap: nowrap; gap: 4px; }
+  .cms-topbar::before { content: none; }
+  .cms-topbar .cms-save-status { order: 0; flex: 0 1 auto; white-space: nowrap; }
+  .cms-topbar .cms-page-presence { display: none; }
+  .cms-compact-note-actions { flex: 0 0 auto; }
+  /* A popover under its button, not a sheet at the bottom. */
+  .cms-compact-note-panel {
+    width: 280px; left: auto !important; right: max(12px, env(safe-area-inset-right));
+    top: calc(env(safe-area-inset-top) + 56px) !important; max-height: min(70dvh, 640px) !important;
+  }
+  .cms-page-heading, .cms-document-fieldset { width: min(720px, calc(100% - 64px)); }
+  .cms-note-title { font-size: 34px; }
+  .cms-sidebar { width: min(340px, calc(100vw - 96px)); }
+  .cms-sidebar-backdrop { inset: 0 0 0 min(340px, calc(100vw - 96px)); }
+  .cms-workspace-home { padding: 56px 40px; }
+}
+
+/* iPhone: grouped list on the home page and the bottom tab bar. */
+@media (pointer: coarse) and (max-width: 640px) {
+  .cms-main { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .cms-main:has(.cms-workspace-home) { background: var(--ios-grouped); }
+  .cms-workspace-home { padding: 24px 16px 32px; }
+  .cms-recent-grid {
+    grid-template-columns: minmax(0, 1fr); gap: 0;
+    border-radius: 12px; overflow: hidden; background: var(--ios-cell);
+  }
+  .cms-workspace-home .cms-recent-page {
+    flex-direction: row; align-items: center; gap: 12px;
+    min-height: 60px; padding: 10px 16px; border: 0; border-radius: 0; box-shadow: none;
+  }
+  .cms-workspace-home .cms-recent-page + .cms-recent-page { box-shadow: inset 58px .5px 0 -58px var(--ios-separator); border-top: .5px solid var(--ios-separator); }
+  .cms-recent-icon { flex: 0 0 auto; width: 30px; height: 30px; }
+  .cms-recent-page strong { flex: 1; -webkit-line-clamp: 2; font-size: 17px; }
+  .cms-recent-page small { margin: 0; flex: 0 0 auto; }
+  .cms-sidebar { width: min(340px, calc(100vw - 56px)); }
+  .cms-sidebar-backdrop { inset: 0 0 0 min(340px, calc(100vw - 56px)); }
+  /* The tools menu rises from the bottom like an action sheet. */
+  .cms-compact-note-panel { left: 8px !important; right: 8px; width: auto; max-width: none !important; }
+
+  .cms-tabbar {
+    position: fixed; inset: auto 0 0; z-index: 90;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    background: var(--ios-bar);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    border-top: .5px solid var(--ios-separator);
+  }
+  .cms-tabbar button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-height: 49px; border: 0; background: transparent; color: var(--ios-label-2);
+    font: 500 10px/1.2 -apple-system, 'PingFang TC', system-ui, sans-serif; touch-action: manipulation;
+  }
+  .cms-tabbar button:is([aria-pressed='true'], :active) { color: var(--ios-tint); }
+  .cms-tabbar button:disabled { opacity: .4; }
+  /* Out of the way while typing, in dialogs and with the sidebar open. */
+  .cms-shell:has(:is([contenteditable='true'], input, textarea, select):focus) .cms-tabbar,
+  .cms-shell.sidebar-open .cms-tabbar,
+  .cms-shell:has(.cms-compact-note-actions[open]) .cms-tabbar,
+  .cms-shell:has(dialog[open]) .cms-tabbar { display: none; }
+}
+@media (pointer: coarse) and (max-width: 640px) and (prefers-reduced-transparency: reduce) {
+  .cms-topbar, .cms-tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--ios-cell); }
+}

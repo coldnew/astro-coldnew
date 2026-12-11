@@ -9,6 +9,7 @@ const SHEETS = {
   'finance.css': 'fin',
   'video-embed.css': 'video',
   'reading.css': 'read',
+  'cms-ios.css': 'ios',
 };
 
 /** The leading `:root {}` and `:root.dark {}` token blocks, and the rest. */

@@ -8,6 +8,10 @@ import {
 } from 'react';
 import { placeMenu, visibleArea } from './menu-placement';
 
+/** Phones, and touch tablets in portrait, fold the note tools into one menu. */
+export const COMPACT_TOP_BAR =
+  '(max-width: 640px), (pointer: coarse) and (max-width: 1023px)';
+
 /** Keep secondary actions discoverable without crowding a narrow top bar. */
 export function CompactNoteActions({ children }: { children: ReactNode }) {
   const [compact, setCompact] = useState(false);
@@ -15,7 +19,7 @@ export function CompactNoteActions({ children }: { children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
   const [style, setStyle] = useState<CSSProperties>();
   useEffect(() => {
-    const media = matchMedia('(max-width: 640px)');
+    const media = matchMedia(COMPACT_TOP_BAR);
     const update = () => setCompact(media.matches);
     update();
     media.addEventListener('change', update);

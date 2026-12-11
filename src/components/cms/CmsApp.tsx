@@ -157,6 +157,7 @@ import {
   KnowledgeToggle,
 } from './KnowledgePlugins';
 import { LeetCodeImportDialog } from './LeetCodeImportDialog';
+import { MobileTabBar } from './MobileTabBar';
 import { Library } from './Library';
 import { KnowledgeLinkPicker } from './LinkPickerBlock';
 import { LinkRenameRecoveryPanel } from './LinkRenameRecoveryPanel';
@@ -7861,6 +7862,14 @@ export function CmsApp() {
         onSettings={() => setServerSettingsOpen(true)}
         onOpenPage={(path) => selectPost(path).then(() => {})}
         pageActions={pageActions}
+      />
+      <MobileTabBar
+        sidebarOpen={sidebarOpen}
+        disabled={saving}
+        onPages={() => setSidebarOpen(true)}
+        onSearch={() => setQuickOpen(true)}
+        onNew={() => newPost()}
+        onHome={() => switchWorkspace(workspaceId)}
       />
       <aside
         ref={sidebarRef}
