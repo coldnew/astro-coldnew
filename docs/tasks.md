@@ -3226,3 +3226,8 @@ F01–F15 完成後與 MoneyWiz 比較，尚缺：現金流預測、儲蓄目標
   - Tag 決策：minor（新功能），累積於 Unreleased。
 
 FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
+
+- [x] FIN-MW05 總覽的儲蓄目標：最多 3 個未達成、未封存的目標（依目標日），顯示進度、每月需存或逾期，「看全部目標」前往目標分頁；沒有未達成目標時不顯示。
+  - 驗證：Chromium／Firefox `finance-budget`（總覽列出目標與 20% 進度、連到目標分頁）、`finance-app`、`finance-bills` 通過；`astro check` 0 errors。
+  - Tag 決策：patch 等級的改善，與前述 minor 一併累積於 Unreleased。
+- [ ] FIN-MW06 筆記區塊：`<FinanceGoals />` 等目標／額度區塊（需修改元件 registry，待該處未提交的工作完成後進行）。

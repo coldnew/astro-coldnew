@@ -12,6 +12,7 @@ import {
 import { CreditMeter } from './AccountsTab';
 import { ForecastSection } from './ForecastSection';
 import type { Shared } from './finance-types';
+import { GoalsSummary } from './GoalsSummary';
 import { QuickEntry } from './QuickEntry';
 import type { Occurrence } from './schedules';
 
@@ -20,6 +21,7 @@ export function OverviewTab(
     focusEntry: number;
     onShowAccount: (id: string) => void;
     onShowBills: () => void;
+    onShowGoals: () => void;
     onOpenPage: (path: string) => void;
   }
 ) {
@@ -147,6 +149,11 @@ export function OverviewTab(
         version={version}
         onShowBills={props.onShowBills}
         onShowAccount={onShowAccount}
+      />
+      <GoalsSummary
+        call={call}
+        version={version}
+        onShowGoals={props.onShowGoals}
       />
       <div className="fin-columns">
         <section aria-labelledby="fin-accounts-title">

@@ -245,6 +245,18 @@ try {
         .getAttribute('aria-valuenow'),
       '20'
     );
+    // The overview lists open goals and links to the Goals tab.
+    await app.getByRole('tab', { name: '總覽' }).click();
+    const summary = app.getByRole('region', { name: '儲蓄目標' });
+    await summary.getByText('日本旅行').waitFor();
+    assert.equal(
+      await summary
+        .getByRole('progressbar', { name: '日本旅行 進度' })
+        .getAttribute('aria-valuenow'),
+      '20'
+    );
+    await summary.getByRole('button', { name: '看全部目標' }).click();
+    await goalForm.waitFor();
     await goalForm.getByLabel('新目標名稱').fill('換電腦');
     await goalForm.getByLabel('新目標金額').fill('1000000');
     await goalForm
@@ -299,7 +311,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: rolling budget from last month, carried amount and progress, this-month override, unbudgeted spending, overspent whole budget, private note block, publish refusal, delete, savings goals (by hand and linked, reached, deleted) and 390px passed.`
+      `${name}: rolling budget from last month, carried amount and progress, this-month override, unbudgeted spending, overspent whole budget, private note block, publish refusal, delete, savings goals (by hand and linked, on the overview, reached, deleted) and 390px passed.`
     );
   }
 } catch (error) {

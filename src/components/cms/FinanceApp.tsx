@@ -171,6 +171,7 @@ export function FinanceApp({
             onTab('transactions');
           }}
           onShowBills={() => onTab('bills')}
+          onShowGoals={() => onTab('goals')}
         />
       )}
       {tab === 'transactions' && (
