@@ -99,7 +99,7 @@ export const rehypeCodeFigure: Plugin<[RehypeCodeFigureOptions?], Root> =
               viewBox: '0 0 24 24',
               fill: 'none',
               stroke: 'currentColor',
-              strokeWidth: 2,
+              strokeWidth: '2',
               strokeLinecap: 'round',
               strokeLinejoin: 'round',
               ariaHidden: 'true',
@@ -109,7 +109,14 @@ export const rehypeCodeFigure: Plugin<[RehypeCodeFigureOptions?], Root> =
               {
                 type: 'element',
                 tagName: 'rect',
-                properties: { width: 8, height: 4, x: 8, y: 2, rx: 1, ry: 1 },
+                properties: {
+                  width: 8,
+                  height: 4,
+                  x: '8',
+                  y: '2',
+                  rx: '1',
+                  ry: '1',
+                },
                 children: [],
               },
               {

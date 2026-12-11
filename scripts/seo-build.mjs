@@ -32,6 +32,29 @@ const tagPattern = (name) =>
   new RegExp(`<${name}\\b(?:[^>"']|"[^"]*"|'[^']*')*>`, 'gi');
 const META = tagPattern('meta');
 const IMG = tagPattern('img');
+const LINK = tagPattern('link');
+
+/**
+ * React 19 server rendering emits `<link rel="preload" as="image">` for every
+ * eager <img>; @astrojs/react 7 keeps them where 6 removed them. Loading and
+ * priority are decided by rewriteImages, so drop the renderer's hints inside
+ * <body> and keep any preload authored in <head>.
+ */
+export function stripRendererImagePreloads(html) {
+  const body = html.search(/<body\b/i);
+  if (body < 0) return html;
+  return (
+    html.slice(0, body) +
+    html
+      .slice(body)
+      .replace(LINK, (tag) =>
+        attribute(tag, 'rel')?.toLowerCase() === 'preload' &&
+        attribute(tag, 'as')?.toLowerCase() === 'image'
+          ? ''
+          : tag
+      )
+  );
+}
 
 function attribute(tag, name) {
   const match = tag.match(
@@ -141,7 +164,7 @@ export async function writeImageHints(dist) {
         // Missing or unreadable files keep their markup unchanged.
       }
     }
-    const next = rewriteImages(html, sizes);
+    const next = rewriteImages(stripRendererImagePreloads(html), sizes);
     if (next !== html) {
       pages += 1;
       await writeFile(file, next);

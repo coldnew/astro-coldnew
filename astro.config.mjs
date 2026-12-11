@@ -1,6 +1,7 @@
 // @ts-nocheck
 
 import { fileURLToPath } from 'node:url';
+import { unified } from '@astrojs/markdown-remark';
 import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
@@ -104,9 +105,9 @@ export default defineConfig({
   site: 'https://coldnew.github.io',
   outDir: process.env.BLOG_OUT_DIR || './dist',
   base: '/',
-  experimental: {
-    rustCompiler: true,
-  },
+  // Astro 7 defaults to 'jsx', which drops whitespace between inline
+  // elements; keep the Astro 6 output.
+  compressHTML: true,
   security: {
     checkOrigin: false,
     // CSP is disabled because Shiki inline styles are incompatible with Astro's CSP implementation.
@@ -114,6 +115,9 @@ export default defineConfig({
     csp: false,
   },
   markdown: {
+    // Astro 7 renders .md with Sätteri by default; keep the unified pipeline
+    // that Astro 6 used for any plain Markdown entries.
+    processor: unified(),
     shikiConfig: {
       langs: [...Object.keys(bundledLanguages), ...languages],
     },
@@ -192,6 +196,12 @@ export default defineConfig({
   ],
   vite: {
     plugins: [tailwindcss(), cmsDevServer()],
+    build: {
+      // Vite 8 minifies CSS with Lightning CSS, which writes media queries in
+      // range syntax (`width>=64rem`); astro-compress's csso then drops those
+      // blocks. esbuild keeps `min-width`, matching the Astro 6 output.
+      cssMinify: 'esbuild',
+    },
     optimizeDeps: {
       include: ['mermaid', '@yoopta/themes-shadcn'],
     },

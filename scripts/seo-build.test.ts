@@ -5,6 +5,7 @@ import {
   isIndexable,
   metaContent,
   rewriteImages,
+  stripRendererImagePreloads,
   titleCardSvg,
   wrapTitle,
 } from './seo-build.mjs';
@@ -103,6 +104,14 @@ describe('image hints', () => {
 <img src="/%E4%B8%AD%E6%96%87.png" alt="second" width="30" height="40" loading="lazy" decoding="async"/>
 <img src="https://example.com/r.png" loading="lazy" decoding="async">
 </article>`);
+  });
+
+  it('drops renderer image preloads in the body and keeps authored head links', () => {
+    const html =
+      '<html><head><link rel="preload" as="image" href="/hero.png"><link rel="stylesheet" href="/a.css"></head><body><div><link rel="preload" as="image" href="/a.png"/><link href="/b.png" rel="preload" as="image"/><link rel="preload" as="font" href="/f.woff"><img src="/a.png"></div></body></html>';
+    expect(stripRendererImagePreloads(html)).toBe(
+      '<html><head><link rel="preload" as="image" href="/hero.png"><link rel="stylesheet" href="/a.css"></head><body><div><link rel="preload" as="font" href="/f.woff"><img src="/a.png"></div></body></html>'
+    );
   });
 
   it('leaves existing sizes and loading choices alone', () => {
