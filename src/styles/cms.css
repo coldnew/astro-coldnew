@@ -29,9 +29,11 @@
   --cms-c-0000000c: rgba(0, 0, 0, 0.047);
   --cms-c-00000011: rgba(0, 0, 0, 0.067);
   --cms-c-00000014: rgba(0, 0, 0, 0.078);
+  --cms-c-0000001f: rgba(0, 0, 0, 0.12);
   --cms-c-00000022: rgba(0, 0, 0, 0.133);
   --cms-c-00000033: rgba(0, 0, 0, 0.2);
   --cms-c-00000044: rgba(0, 0, 0, 0.267);
+  --cms-c-000000bf: rgba(0, 0, 0, 0.75);
   --cms-c-0f0f0f0f: rgba(15, 15, 15, 0.06);
   --cms-c-0f0f0f33: rgba(15, 15, 15, 0.2);
   --cms-c-161615dd: rgba(22, 22, 21, 0.867);
@@ -223,9 +225,11 @@
   --cms-c-0000000c: rgba(0, 0, 0, 0.103);
   --cms-c-00000011: rgba(0, 0, 0, 0.147);
   --cms-c-00000014: rgba(0, 0, 0, 0.172);
+  --cms-c-0000001f: rgba(0, 0, 0, 0.264);
   --cms-c-00000022: rgba(0, 0, 0, 0.293);
   --cms-c-00000033: rgba(0, 0, 0, 0.44);
   --cms-c-00000044: rgba(0, 0, 0, 0.587);
+  --cms-c-000000bf: rgba(0, 0, 0, 0.85);
   --cms-c-0f0f0f0f: rgba(0, 0, 0, 0.132);
   --cms-c-0f0f0f33: rgba(0, 0, 0, 0.44);
   --cms-c-161615dd: rgba(0, 0, 0, 0.7);
@@ -2438,12 +2442,12 @@ body:has(.cms-cross-selection-colors) .cms-format-toolbar { display: none; }
 .cms-column-image-settings, .cms-column-settings { position: relative; }
 .cms-column-image-settings summary, .cms-column-settings summary { list-style: none; }
 .cms-column-image-settings summary::-webkit-details-marker, .cms-column-settings summary::-webkit-details-marker { display: none; }
-.cms-column-image-form, .cms-column-settings-panel { position: absolute; z-index: 5; right: 0; top: 32px; display: grid; gap: 8px; width: min(280px, 75vw); padding: 12px; border: 1px solid var(--cms-border); border-radius: 8px; background: var(--cms-bg); box-shadow: 0 8px 24px rgb(0 0 0 / .12); text-align: left; }
+.cms-column-image-form, .cms-column-settings-panel { position: absolute; z-index: 5; right: 0; top: 32px; display: grid; gap: 8px; width: min(280px, 75vw); padding: 12px; border: 1px solid var(--cms-border); border-radius: 8px; background: var(--cms-bg); box-shadow: 0 8px 24px var(--cms-c-0000001f); text-align: left; }
 .cms-column-image-form label, .cms-column-settings-panel label { display: grid; gap: 4px; font-size: 12px; color: var(--cms-text-muted); }
 .cms-column-image-form :is(input, select), .cms-column-settings-panel select { box-sizing: border-box; width: 100%; min-height: 32px; padding: 4px 6px; border: 1px solid var(--cms-border); border-radius: 4px; background: var(--cms-bg); color: var(--cms-text); font: inherit; }
 .cms-column-image-form > button { width: auto; padding-inline: 12px; }
 .cms-column-image-viewer { max-width: 95vw; max-height: 95vh; padding: 20px; border: 0; border-radius: 8px; background: var(--cms-bg); }
-.cms-column-image-viewer::backdrop { background: rgb(0 0 0 / .75); }
+.cms-column-image-viewer::backdrop { background: var(--cms-c-000000bf); }
 .cms-column-image-viewer > button { position: absolute; top: 6px; right: 6px; border: 0; background: var(--cms-bg); color: var(--cms-text); cursor: pointer; }
 @media (hover: none) { .cms-column-image-toolbar { opacity: 1; } }
 @media (max-width: 640px) { .cms-columns { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
