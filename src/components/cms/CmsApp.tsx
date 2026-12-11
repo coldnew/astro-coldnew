@@ -157,7 +157,6 @@ import {
   KnowledgeToggle,
 } from './KnowledgePlugins';
 import { LeetCodeImportDialog } from './LeetCodeImportDialog';
-import { MobileTabBar } from './MobileTabBar';
 import { Library } from './Library';
 import { KnowledgeLinkPicker } from './LinkPickerBlock';
 import { LinkRenameRecoveryPanel } from './LinkRenameRecoveryPanel';
@@ -166,6 +165,7 @@ import { recordVisit } from './library-model';
 import { MdxSourceEditor } from './MdxSourceEditor';
 import { MiniCalendar } from './MiniCalendar';
 import { MobileEditHistory } from './MobileEditHistory';
+import { MobileTabBar } from './MobileTabBar';
 import { blockShortcut, inlineShortcut } from './markdown-shortcuts';
 import {
   hasExcerptBoundaryBlock,
