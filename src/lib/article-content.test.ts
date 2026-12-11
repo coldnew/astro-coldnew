@@ -87,7 +87,22 @@ ${'很長的句子'.repeat(30)}。`;
   expect(metaDescription({ description: '手動描述' }, body)).toBe('手動描述');
   expect(
     metaDescription({}, 'Intro text.\n\n{/* more */}\n\n## Heading\n\nBody')
-  ).toBe('Intro text.');
+  ).toBe('Intro text. Body');
+});
+
+test('a short automatic teaser continues with the body; written ones do not', () => {
+  const body = `欸，妳知道要弄碎一個人，最簡單的方法是什麼嗎？
+
+{/* more */}
+
+我想了很久，答案其實很簡單。${'後面還有很多說明文字'.repeat(10)}。`;
+  const text = metaDescription({}, body);
+  expect(
+    text.startsWith('欸，妳知道要弄碎一個人，最簡單的方法是什麼嗎？我想了很久')
+  ).toBe(true);
+  expect([...text].length).toBeGreaterThanOrEqual(60);
+  expect([...text].length).toBeLessThanOrEqual(111);
+  expect(metaDescription({ description: '手動描述' }, body)).toBe('手動描述');
 });
 
 test('paragraph breaks get a comma only where the text has none', () => {

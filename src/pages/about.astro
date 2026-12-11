@@ -3,8 +3,9 @@ import SimpleBlogLayout from '../layouts/SimpleBlogLayout.astro';
 import { getBlogNavigation } from '../lib/blog-source';
 
 const { author } = await getBlogNavigation();
+const description = `關於 coldnew's blog 的作者 ${author.name}（coldnew）：${author.description.replace(/[。.]\s*$/, '')}。可從分類、文章歸檔或 RSS 開始閱讀這些技術筆記與開發紀錄。`;
 ---
-<SimpleBlogLayout title="關於作者 - coldnew's blog" description={author.description}>
+<SimpleBlogLayout title="關於作者 - coldnew's blog" description={description}>
   <div class="prose">
     <h1>關於作者</h1>
     <p>{author.name}（coldnew）。</p>

@@ -1,6 +1,7 @@
 ---
-import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
+import { SITE_TITLE } from '../../consts';
 import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
+import { describeWithTitles } from '../../lib/page-description';
 import { getPublicPosts } from '../../lib/public-posts';
 
 export async function getStaticPaths() {
@@ -36,12 +37,16 @@ export async function getStaticPaths() {
 }
 
 const { posts, currentPage, totalPages } = Astro.props;
+const description = describeWithTitles(
+  `coldnew 的技術部落格文章列表第 ${currentPage} 頁（共 ${totalPages} 頁）`,
+  posts.map((post) => post.data.title)
+);
 ---
 
 <SimpleBlogLayout
   title={`第 ${currentPage} 頁 - ${SITE_TITLE}`}
   heading={`${SITE_TITLE}：第 ${currentPage} 頁`}
-  description={SITE_DESCRIPTION}
+  description={description}
   posts={posts}
   showStats={true}
   currentPage={currentPage}

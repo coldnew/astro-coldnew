@@ -1,12 +1,13 @@
 ---
 import FormattedDate from '../../components/FormattedDate.astro';
-import { SITE_TITLE } from '../../consts';
+import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
 import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
 import {
   legacySlug,
   taxonomyPath,
   taxonomyTerms,
 } from '../../lib/blog-taxonomy.mjs';
+import { describeWithTitles } from '../../lib/page-description';
 import { getPublicPosts } from '../../lib/public-posts';
 
 export async function getStaticPaths() {
@@ -49,11 +50,17 @@ const posts = (await getPublicPosts())
     const bTime = b.data.date ? new Date(b.data.date).getTime() : 0;
     return bTime - aTime;
   });
+const description = describeWithTitles(
+  `coldnew's blog 中標籤「${tag}」的 ${posts.length} 篇文章`,
+  posts.map((post) => post.data.title),
+  undefined,
+  { context: SITE_DESCRIPTION }
+);
 ---
 
 <SimpleBlogLayout 
   title={`${tag} - ${SITE_TITLE}`} 
-  description={`標籤：${tag}，共 ${posts.length} 篇文章`}
+  description={description}
 >
   <div class="mb-8">
     <div class="mb-6">

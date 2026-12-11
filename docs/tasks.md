@@ -3199,3 +3199,11 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - `scripts/indexnow.mjs`：由 `dist/` 的 sitemap index 取得網址（`--all`）或接受指定網址；去重、拒絕其他 host、每次最多 10,000 筆；預設只預覽，`--submit` 先確認線上金鑰檔一致再送到 `api.indexnow.org`。單元測試涵蓋金鑰檔、sitemap 解析、請求內容與分批。
 - 依使用者要求接入發布流程：`deploy.sh` push 後執行 `indexnow.mjs --deploy`，以部署 repo 最後一次提交（`git diff --name-status HEAD~1 HEAD`）找出變更頁面，只送出 sitemap 內的新增／修改頁面與被移除頁面；先等線上 `build-info.json` 的 commit 等於這次建置（最多 10 分鐘）並確認金鑰檔。失敗只警告不影響部署，`INDEXNOW=0` 略過。
 - tag 決策：無（併入下一個 patch）。
+
+## SEO-META-DESC-20261211 — Bing「meta description 過短」
+
+- Bing Webmaster Tools 回報描述過短。稽核 `dist/` 307 個 sitemap 頁：文章中位數 93 字（3 篇 < 50），但列表頁全數過短且重複——標籤 12–30 字、分類 15–47 字、首頁與 14 個分頁共用 24 字的英文 `coldnew's personal blog.`。
+- `src/lib/page-description.ts`：`describeWithTitles()` 以頁首說明加上該頁最新文章標題（〈〉，或標籤／分類名稱與篇數），在約 150 字內只放完整項目；不足 70 字時補網站描述。各列表頁改用它，`SITE_DESCRIPTION` 改為中文的網站介紹（RSS 同步）。
+- 文章：只有自動摘要（正文或 `{/* more */}` 前）不足 60 字時接續正文至 110 字；手寫 `description` 不變。
+- 結果：所有頁面 ≥ 56 字（列表頁 ≥ 70），各頁描述皆不同；`verify:release` 通過。
+- tag 決策：無（併入下一個 patch）。

@@ -1,9 +1,14 @@
 ---
 import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
+import { describeWithTitles } from '../../lib/page-description';
 import { getPublicPosts } from '../../lib/public-posts';
 
 const posts = (await getPublicPosts()).sort(
   (a, b) => b.data.date.getTime() - a.data.date.getTime()
 );
+const description = describeWithTitles(
+  `coldnew's blog 的全部 ${posts.length} 篇公開文章，涵蓋 Emacs、Clojure、Linux、嵌入式與 FPGA 開發，依時間由新到舊排列，最新文章`,
+  posts.map((post) => post.data.title)
+);
 ---
-<SimpleBlogLayout title="所有文章 - coldnew's blog" description="瀏覽所有公開文章" heading="所有文章" posts={posts} />
+<SimpleBlogLayout title="所有文章 - coldnew's blog" description={description} heading="所有文章" posts={posts} />

@@ -198,5 +198,31 @@ export function metaDescription(
       : source === '摘要分界'
         ? snippetText(excerptBeforeBoundary(body) ?? '')
         : articleSummaryDetails(data, body, Number.POSITIVE_INFINITY).text;
-  return clipSnippet(raw.replace(CJK_GAP, ''), limit);
+  // Written descriptions are kept as the author chose them.
+  return clipSnippet(
+    source === '正文' || source === '摘要分界'
+      ? withBodyContext(raw, body)
+      : raw.replace(CJK_GAP, ''),
+    limit
+  );
+}
+
+/** Descriptions shorter than this read as thin to search engines. */
+const MIN_DESCRIPTION = 60;
+
+/**
+ * An automatic teaser too short to describe the article continues with the
+ * body, so the snippet still says what the article is about.
+ */
+function withBodyContext(raw: string, body: string): string {
+  const text = raw.replace(CJK_GAP, '').trim();
+  if ([...text].length >= MIN_DESCRIPTION) return text;
+  const full = snippetText(body).replace(CJK_GAP, '').trim();
+  if (!full) return text;
+  if (full.startsWith(text)) return full;
+  const rest = full.includes(text)
+    ? full.slice(full.indexOf(text) + text.length)
+    : full;
+  const joiner = /[。！？!?.]$/.test(text) || !text ? '' : '。';
+  return `${text}${joiner}${rest.trimStart()}`;
 }

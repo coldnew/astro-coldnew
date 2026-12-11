@@ -1,6 +1,7 @@
 ---
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 import SimpleBlogLayout from '../layouts/SimpleBlogLayout.astro';
+import { DESCRIPTION_LIMIT, describeWithTitles } from '../lib/page-description';
 import { getPublicPosts } from '../lib/public-posts';
 
 const POSTS_PER_PAGE = 10;
@@ -15,12 +16,17 @@ const allPosts = (await getPublicPosts())
 
 const totalPages = Math.ceil(allPosts.length / POSTS_PER_PAGE);
 const posts = allPosts.slice(0, POSTS_PER_PAGE);
+const description = describeWithTitles(
+  `${SITE_DESCRIPTION}最新文章`,
+  posts.map((post) => post.data.title),
+  DESCRIPTION_LIMIT + 30
+);
 ---
 
 <SimpleBlogLayout
   title={SITE_TITLE}
   heading={SITE_TITLE}
-  description={SITE_DESCRIPTION}
+  description={description}
   posts={posts}
   showStats={true}
   totalPages={totalPages}

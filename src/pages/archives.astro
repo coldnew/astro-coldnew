@@ -3,6 +3,7 @@ import FormattedDate from '../components/FormattedDate.astro';
 import { SITE_TITLE } from '../consts';
 import SimpleBlogLayout from '../layouts/SimpleBlogLayout.astro';
 import { blogYear } from '../lib/blog-date';
+import { describeWithTitles } from '../lib/page-description';
 import { getPublicPosts } from '../lib/public-posts';
 
 const posts = (await getPublicPosts())
@@ -27,11 +28,15 @@ posts.forEach((post) => {
 
 // 按年份降序排序
 const years = Array.from(postsByYear.keys()).sort((a, b) => b.localeCompare(a));
+const description = describeWithTitles(
+  `coldnew's blog 全部 ${posts.length} 篇文章的時間歸檔，從 ${years.at(-1)} 年到 ${years[0]} 年依年份列出，最新文章`,
+  posts.map((post) => post.data.title)
+);
 ---
 
 <SimpleBlogLayout 
   title={`歸檔 - ${SITE_TITLE}`} 
-  description={`文章歸檔，共 ${posts.length} 篇文章`}
+  description={description}
 >
   <div class="mb-8">
     <h1 class="text-2xl font-bold mb-4">歸檔</h1>

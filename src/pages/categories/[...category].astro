@@ -1,10 +1,11 @@
 ---
 import BlogArticleList from '../../components/BlogArticleList.astro';
 import FormattedDate from '../../components/FormattedDate.astro';
-import { SITE_TITLE } from '../../consts';
+import { SITE_DESCRIPTION, SITE_TITLE } from '../../consts';
 import SimpleBlogLayout from '../../layouts/SimpleBlogLayout.astro';
 import { getSeries } from '../../lib/blog-navigation';
 import { articleCategories } from '../../lib/blog-taxonomy.mjs';
+import { describeWithTitles } from '../../lib/page-description';
 import { getPublicPosts } from '../../lib/public-posts';
 
 export async function getStaticPaths() {
@@ -47,11 +48,17 @@ const chapters = relatedSeries
   .filter((post) => categoryIds.has(post.id));
 const chapterIds = new Set(chapters.map((post) => post.id));
 const remaining = posts.filter((post) => !chapterIds.has(post.id));
+const description = describeWithTitles(
+  `coldnew's blog 中分類「${category}」的 ${posts.length} 篇文章`,
+  posts.map((post) => post.data.title),
+  undefined,
+  { context: SITE_DESCRIPTION }
+);
 ---
 
 <SimpleBlogLayout
   title={`${category} - ${SITE_TITLE}`}
-  description={`分類：${category}，共 ${posts.length} 篇文章`}
+  description={description}
 >
   <div class="mb-8">
     <div class="mb-6">

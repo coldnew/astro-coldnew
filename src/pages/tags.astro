@@ -2,6 +2,7 @@
 import { SITE_TITLE } from '../consts';
 import SimpleBlogLayout from '../layouts/SimpleBlogLayout.astro';
 import { taxonomyPath, taxonomyTerms } from '../lib/blog-taxonomy.mjs';
+import { describeWithTitles } from '../lib/page-description';
 import { getPublicPosts } from '../lib/public-posts';
 
 const posts = await getPublicPosts();
@@ -23,9 +24,17 @@ posts.forEach((post) => {
 const tags = Array.from(tagMap.entries()).sort((a, b) =>
   a[0].localeCompare(b[0])
 );
+const description = describeWithTitles(
+  `依標籤瀏覽 coldnew's blog 的文章，共 ${tags.length} 個標籤，最常用的有`,
+  [...tags]
+    .sort((a, b) => b[1] - a[1])
+    .map(([tag, count]) => `${tag}（${count} 篇）`),
+  undefined,
+  { quoted: false }
+);
 ---
 
-<SimpleBlogLayout title={`標籤 - ${SITE_TITLE}`} description={`瀏覽所有標籤，目前共計 ${tags.length} 個標籤`}>
+<SimpleBlogLayout title={`標籤 - ${SITE_TITLE}`} description={description}>
   <div class="mb-8">
     <h1 class="text-2xl font-bold mb-4">標籤</h1>
     <p class="text-gray-600 mb-6">
