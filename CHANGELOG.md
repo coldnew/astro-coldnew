@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### 維護
+
+- 升級到 Astro 7.5（Vite 8）；公開 Blog 輸出與先前相同，並修正 tag CI 會把 annotated tag 視為 lightweight 而拒絕發版的問題。
+
 ## v1.0.0 — 2026-12-11
 
 ### 改善

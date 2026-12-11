@@ -3142,3 +3142,25 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - GitHub 的自動內容以合併的 pull request 為單位；目前直接推送 master，因此主要是 Full Changelog 比較連結。日後改用加標籤的 PR，會依 `.github/release.yml` 分為新功能、修正、文件、相依套件與其他。
 - 驗證：`release-ci.test.ts` 11 項通過（新增內文組合、generate-notes 參數與上一版 tag 選擇）。
 - tag 決策：併入 v1.0.0（tag 尚未推送，移到包含此變更的 commit，讓 v1.0.0 的 Release 使用新流程）。
+
+## BUILD-ASTRO-7-20261211 — 升級 Astro 7.5
+
+- Astro 6.1.9 → 7.5.0、Vite 7 → 8（Rolldown）、`@astrojs/react` 5 → 7、`astro-pagefind` 1 → 2；移除未使用的 `@astrojs/mdx`、`@astrojs/compiler-rs`、`@astrojs/internal-helpers`（Rust compiler 已內建）。
+- 以「Astro 6 與 7 在同一 commit、同一 workspace 的完整 build 逐檔比對」確保公開輸出不變，處理的差異：
+  - `compressHTML` 新預設 `'jsx'` 會刪除行內元素間空白 → 設回 `true`。
+  - Markdown 預設改用 Sätteri → `markdown.processor: unified()` 保留原 pipeline（MDX 走自有整合不受影響）。
+  - Vite 8 以 Lightning CSS 壓縮 CSS，media query 改寫成 range 語法（`width>=64rem`），`astro-compress` 的 csso 會整段刪除 → 所有斷點失效（桌面 header 寬 0、`md:`/`lg:` 樣式消失），由 `verify:layout` 抓到。改設 `build.cssMinify: 'esbuild'`，196 個 media／container query 與 Astro 6 完全一致。
+  - `@astrojs/react` 7 不再移除 React 19 自動產生的 `<link rel="preload" as="image">`，99 篇文章多出 832 個逐圖 preload → `writeImageHints` 移除 body 內的 renderer 圖片 preload（head 內手寫的保留）。
+  - `astro-pagefind` 2 的 `Search` 改用新的 component UI → 將 1.x 預設 UI 元件移入 `src/components/PagefindUI.astro`，搜尋頁行為相同（同 placeholder、同樣 20 筆結果）。
+  - `astro-compress` 維持 2.4.1：2.4.4 內含 sharp 0.35，會改變已發布圖片位元組。
+  - 原本只靠 Astro 6 依賴樹才解析得到的套件改為明確宣告：`rehype-parse`（LeetCode 服務 runtime）、`katex`、`rehype-raw`、`source-map`、`vfile`、`js-yaml`；`@types/hast` 3.0.5 的屬性型別要求字串，複製按鈕 SVG 屬性改為字串（輸出相同）。
+- 比對結果：檔案集合相同（僅 JS chunk 切法不同）；796 個 HTML 可見文字 0 差異；其餘只剩 island uid、CSS 屬性排序、inline JS 壓縮、屬性順序與 `&#34;`／`&quot;` 等價寫法；`_assets` 圖片 0 差異。
+- 驗證（乾淨 worktree、Node 24）：570 頁 build、`verify:release` 通過；`astro check` 0 errors；Vitest 1568 通過、5 項既有失敗；Biome 僅既有 1 error（乾淨 checkout 的斷開 symlink）；notes build、`astro dev` 首頁／文章／搜尋／標籤 200；搜尋頁 Playwright 實測無錯誤。主工作區另有 `typecheck-scripts` 失敗，來自未提交的 `scripts/leetcode-runner.mjs` 修改。
+- tag 決策：patch（v1.0.1，待發；讀者端無可見變更，屬建置依賴升級）。
+
+## CI-TAG-RESTORE-20261211 — 修正 tag CI 拒絕 annotated tag
+
+- 推送 `v0.0.1`、`v0.1.0`、`v1.0.0` 後三個 tag CI 都在「Verify tag source」失敗。原因：`actions/checkout@v4` 完整歷史 fetch 後以 `rev-parse refs/tags/<tag>`（annotated tag 為 tag object）比對 commit，不符就再 fetch `+<commit>:refs/tags/<tag>`，把 tag 蓋成 lightweight。已在本機重現。
+- 修正：兩個 job 在 checkout 後以 `git fetch --no-tags origin "+refs/tags/$TAG:refs/tags/$TAG"` 取回 annotated tag；`release-ci.test.ts` 11 項通過。
+- 已推送的 tag 指向不含此修正的 workflow，重跑同一 tag 仍會失敗；master CI 也因 lint（斷開的 workspace symlink）與既有測試失敗而未綠。v1.0.0 的 GitHub Release 需另行決定處理方式。
+- tag 決策：併入下一個 patch。
