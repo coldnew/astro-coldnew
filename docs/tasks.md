@@ -3122,3 +3122,9 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 注意：首次寫成 `Powered by{' '}` 會產生兩個相鄰文字節點，靜態 HTML 中沒有 React 的分隔註解，`verify-navigation` 抓到 React #418 hydration 錯誤；改為單一字串 `{'Powered by '}` 後通過。
 - 驗證：`npm run build` 與 `verify:release` 通過（另一次 `verify-layout` 等待 Mermaid 逾時為偶發）。
 - tag 決策：patch（頁尾連結），記入 CHANGELOG Unreleased；不建立 tag。
+
+## DOCS-README-PUBLIC-20261211 — 為公開儲存庫重寫 README
+
+- `astro-coldnew` 已公開，README 由 253 行的功能細節紀錄改寫為對外介紹：專案定位、特色、發布模型、快速開始、遠端連線、建置與部署、專案結構、環境變數、驗證指令、文件索引與授權說明。指令改用一般 `npm`，範例網段改為通用的 `10.0.0.0/24`，移除本機路徑與私人位址。原 README 的細節已分別記錄於 `docs/` 各文件與本檔。
+- 核對：README 連結的 `docs/` 檔案皆存在；`WORKSPACE_DIR`／`PUBLICATION_DIR` 預設值、筆記伺服器預設 `127.0.0.1:4324` 與 `NOTES_DEPLOY` 依程式碼確認。儲存庫沒有程式碼授權檔，README 註明尚未附上。
+- tag 決策：不發版（文件）。
