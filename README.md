@@ -10,18 +10,20 @@
 
 **筆記工作區**
 
-- 檔案即來源：MDX／Markdown 與附件存在 `workspace/pages/`，可交給 Git 管理；未知的 frontmatter 與無法視覺化的 MDX 片段原樣保留。
-- Yoopta 視覺編輯：段落、標題、列表、表格、引用、Callout、程式碼、數學式、圖片、圖片並排與輪播、影片、X／GitHub 卡片、互動圖等區塊；需要時可切換到有語法檢查的 MDX 原始碼模式與分割預覽。
-- 多個工作區（個人筆記、Blog、自訂），各自有首頁、頁面樹、收藏、搜尋、每日筆記、待辦與垃圾桶；`[標題](page:頁面ID)` 內部連結與反向連結。
-- 自動儲存與 revision 衝突保護、版本紀錄、本機草稿復原、Git 提交／還原。
-- 可選的 AI 助手：設定任一相容 Chat Completions 的端點後，可整理、續寫、翻譯或改寫指定範圍，先預覽再接受。
+- 檔案即來源：MDX／Markdown 與附件存在 `workspace/pages/`，可交給 Git 管理；未知的 frontmatter 與無法視覺化的 MDX 片段原樣保留，儲存時記錄 `createdAt`／`updatedAt`。
+- Yoopta 視覺編輯：段落、標題、列表、表格、引用、Callout、程式碼、數學式、圖片（含圖說與來源）、圖片並排與輪播、分欄、影片、X／GitHub／連結卡片、互動圖等區塊；需要時可切換到有語法檢查的 MDX 原始碼模式與分割預覽。
+- 多個工作區（個人筆記、Blog、自訂），各自有首頁、頁面樹、收藏、快速搜尋、每日筆記、待辦、收件匣與垃圾桶；`[標題](page:頁面ID)` 內部連結、`[[` 連結選單與反向連結。
+- 資料庫：表格、看板、畫廊、列表、行事曆與時間軸檢視，關聯、彙總、公式、CSV 匯入匯出與多列範本，可嵌入任何筆記。
+- 自動儲存與 revision 衝突保護、多分頁同步、版本紀錄、本機草稿復原、Git 提交／還原；頁面可匯出為 MDX 或 ZIP。
+- 可選的 ✦ AI：設定任一相容 Chat Completions 的端點後，可用行內提示（⌘J、`/ai`）或側欄對話整理、續寫、翻譯、改寫與畫架構圖；修改先以差異預覽，確認後才套用，並可檢視實際執行的工具紀錄。
+- 批注與私人想法、標籤建議、外部連結預覽、註腳、目錄、emoji 與文字顏色。
 - 理財記帳工作區（帳戶、預算、帳單、報表），資料同樣存成可版本控制的檔案。
-- 觸控裝置有 iOS 風格介面；PWA 提供介面快取與更新提示。
+- iPhone／iPad 有 iOS 風格介面；PWA 提供介面快取、選擇性離線閱讀與離線編輯。
 
 **靜態 Blog**
 
-- Astro 6 靜態輸出：RSS、sitemap、Pagefind 全文搜尋、主題／系列／標籤／分類／歸檔頁。
-- SEO：每篇文章的 Open Graph 圖卡、JSON-LD（BlogPosting、BreadcrumbList）、圖片尺寸與載入優先順序、自動摘要。
+- Astro 7.5 靜態輸出：RSS、sitemap、Pagefind 全文搜尋、主題／系列／標籤／分類／歸檔頁；iPhone／iPad 有專屬閱讀版面。
+- SEO：每篇文章的 Open Graph 圖卡、JSON-LD（BlogPosting、BreadcrumbList）、圖片尺寸與載入優先順序、精簡摘要；部署後以 IndexNow 通知搜尋引擎。
 - 文章頁顯示最後更新日期、閱讀時間與字數；giscus 留言（GitHub Discussions）。
 - 舊網址相容：既有文章網址與舊站路徑保持可用。
 
@@ -56,13 +58,13 @@ BLOG_IMPORT_ROOT=/path/to/old/blog npm run notes:import
 
 ### 從其他裝置連線
 
-伺服器預設只監聽本機，沒有帳號系統。要從 VPN 或區網中的其他裝置（例如 iPad）使用，請明確列出允許的網段：
+伺服器預設只監聽本機，沒有帳號系統。要從 VPN（例如 ZeroTier）或區網中的其他裝置使用，請明確列出允許的網段：
 
 ```sh
-NOTES_ALLOW_FROM=10.0.0.0/24 npm run notes:start -- --host 0.0.0.0 --port 4321
+NOTES_ALLOW_FROM=10.147.20.0/24 npm run notes:start -- --host 0.0.0.0 --port 4321
 ```
 
-HTTPS 與 PWA 設定見 [notes-https](docs/notes-https.md) 與 [notes-pwa](docs/notes-pwa.md)。
+HTTPS 與 PWA（離線功能需要安全環境）見 [notes-https](docs/notes-https.md)、[notes-pwa](docs/notes-pwa.md) 與 [notes-offline](docs/notes-offline.md)。
 
 ## 建置與部署 Blog
 
@@ -70,7 +72,7 @@ HTTPS 與 PWA 設定見 [notes-https](docs/notes-https.md) 與 [notes-pwa](docs/
 npm run build            # 由發布快照產生 dist/（含 Pagefind）
 npm run verify:release   # 檢查產物、版面、導覽、閱讀與私人內容排除
 npm run preview          # 預覽 dist/
-npm run deploy           # 驗證後同步到 GitHub Pages 儲存庫並 push
+npm run deploy           # 建置、驗證、同步到 GitHub Pages 儲存庫並 push，再通知 IndexNow
 ```
 
 `deploy` 預期 `ref/coldnew.github.io` 是網站儲存庫的 checkout；使用在其他網站時請修改 `scripts/deploy.sh`。筆記伺服器也提供部署按鈕，背後執行相同流程。Blog 開發預覽可用 `npm run dev`；需要搜尋時用 `npm run dev:search`。
@@ -81,15 +83,27 @@ npm run deploy           # 驗證後同步到 GitHub Pages 儲存庫並 push
 
 Blog 以 [IndexNow](https://www.indexnow.org/) 通知 Bing 等搜尋引擎重新抓取。金鑰檔 `public/444893af809d4e63988611cf4931244e.txt` 會隨 Blog 部署到網站根目錄，搜尋引擎以它確認提交來源；金鑰本來就是公開的。
 
-每次 `npm run deploy`（含筆記伺服器的部署按鈕）push 後，會等 GitHub Pages 提供這次建置的 `build-info.json`，再送出這次部署提交中新增或修改的 sitemap 頁面與被移除的頁面。送出失敗只會警告、不會讓部署失敗；設定 `INDEXNOW=0` 可略過。手動操作：
+每次部署 push 後，`deploy.sh` 會等 GitHub Pages 提供這次建置的 `build-info.json`，再送出這次部署提交中新增或修改的 sitemap 頁面與被移除的頁面。送出失敗只會警告、不會讓部署失敗；設定 `INDEXNOW=0` 可略過。手動操作：
 
 ```sh
-node scripts/indexnow.mjs --all            # 預覽 dist/ sitemap 中的所有網址
-node scripts/indexnow.mjs URL…             # 預覽指定網址
-node scripts/indexnow.mjs --all --submit   # 確認線上金鑰檔後送出
+node scripts/indexnow.mjs --all                            # 預覽 dist/ sitemap 中的所有網址
+node scripts/indexnow.mjs URL…                             # 預覽指定網址
+node scripts/indexnow.mjs --deploy ref/coldnew.github.io   # 預覽最後一次部署變更的頁面
+node scripts/indexnow.mjs --all --submit                   # 確認線上金鑰檔後送出
 ```
 
-只有加上 `--submit` 才會連線；送出前會先確認網站已提供相同的金鑰檔。`--deploy ref/coldnew.github.io` 取最後一次部署提交變更的頁面（部署流程就是這樣呼叫）。全部重送請留給大改版。
+只有加上 `--submit` 才會連線。全部重送請留給大改版。
+
+## 版本與發版
+
+軟體版本與 Blog 部署分開追蹤：版本對應不可變的 annotated Git tag，更新說明寫在 [CHANGELOG](CHANGELOG.md) 的 `Unreleased`。
+
+```sh
+npm run release:prepare -- 1.2.3 --source <HEAD SHA> --date YYYY-MM-DD --notes <notes.md> --write
+npm run release:prepare -- --check-tag v1.2.3
+```
+
+版本準備需要乾淨的 checkout。建立 tag 並與 master 一起 push 後，CI 驗證 tag 來源、建置與打包產物，再建立 GitHub Release；Release 內文是該版的 CHANGELOG 段落，加上依 Conventional Commit 類型分組的繁體中文提交紀錄。流程見 [發版計畫](docs/release-plan.md) 與 [發版 CI](docs/release-ci.md)。
 
 ## 專案結構
 
@@ -101,7 +115,9 @@ node scripts/indexnow.mjs --all --submit   # 確認線上金鑰檔後送出
 | `scripts/notes-server.ts`、`scripts/workspace-api.mjs` | 筆記伺服器與 API |
 | `scripts/content-store.mjs` | 原子儲存、revision、階層與垃圾桶 |
 | `scripts/publication-store.mjs`、`scripts/export-blog.mjs` | 發布快照與 Blog 建置輸入 |
-| `scripts/seo-build.mjs` | 建置後的 OG 圖卡、sitemap 與圖片提示 |
+| `scripts/seo-build.mjs`、`scripts/indexnow.mjs` | 建置後的 OG 圖卡、sitemap 與圖片提示；IndexNow 提交 |
+| `scripts/deploy.sh`、`scripts/blog-deploy.mjs` | 部署流程與筆記伺服器的部署工作 |
+| `scripts/release-*.mjs`、`scripts/lib/github-release.mjs` | 版本準備、CI 驗證打包與 GitHub Release |
 | `scripts/verify-*.mjs` | Playwright 端對端驗證 |
 | `workspace/` | 個人資料（筆記、發布快照、理財），本儲存庫不含 |
 | `fixtures/blog/` | CI 用的公開文章與草稿範例 |
@@ -116,29 +132,39 @@ node scripts/indexnow.mjs --all --submit   # 確認線上金鑰檔後送出
 | `NOTES_HOST`、`NOTES_PORT` | 筆記伺服器位址（預設 `127.0.0.1:4324`）；CLI 的 `--host`、`--port` 優先 |
 | `NOTES_ALLOW_FROM` | 允許連線的用戶端網段（CIDR，以逗號分隔） |
 | `NOTES_DEPLOY` | 設為 `0` 時停用伺服器內的部署按鈕 |
+| `BLOG_SITE_URL` | 公開網站網址（預設 `https://coldnew.github.io`），用於部署確認與 IndexNow |
+| `INDEXNOW` | 設為 `0` 時部署後不通知 IndexNow |
+| `BLOG_IMPORT_ROOT` | `notes:import` 匯入舊文章的來源目錄 |
 | `GENERATED_CONTENT_DIR`、`BLOG_OUT_DIR` | 測試時隔離建置輸入與產物 |
 
-AI 連線、Git 遠端與部署狀態等設定存於 `workspace/` 內被 Git 忽略的檔案，金鑰不會進入發布快照或靜態網站。容器化部署見 [docker-production](docs/docker-production.md) 與 `.env.production.example`。
+AI 連線、Git 遠端與部署狀態等設定存於 `workspace/` 內被 Git 忽略的檔案，金鑰不會進入發布快照或靜態網站。容器化部署見 [docker-production](docs/docker-production.md)、`compose.production.yml` 與 `.env.production.example`。
 
 ## 開發與驗證
 
 ```sh
-npm run test:run       # Vitest
 npm run lint           # Biome
+npm run format:check
 npx astro check        # 型別檢查
-npx playwright install chromium firefox
-npm run verify:notes   # 以暫存工作區驗證筆記編輯與發布流程
+npm run test:run       # Vitest
+npx playwright install chromium firefox webkit
+npm run verify:notes   # 以暫存工作區驗證筆記編輯與發布流程（三種瀏覽器）
 npm run build && npm run verify:release
 ```
 
-另有許多聚焦的 `verify:*` 指令（圖片、列表、AI、原始碼編輯、理財等），見 `package.json`；驗證工具說明見 [verification-harness](docs/verification-harness.md)。CI 設定在 `.github/workflows/ci.yml`。
+另有許多聚焦的 `verify:*` 指令（圖片、列表、AI、原始碼編輯、理財等），見 `package.json`；驗證工具說明見 [verification-harness](docs/verification-harness.md)。
+
+CI（`.github/workflows/ci.yml`）在 master、PR 與 tag 上執行：
+
+- `ci`（Ubuntu 24.04）：lint、格式、型別、單元測試，以 `fixtures/blog/` 建置兩份產物並跑 `verify:release`；tag 時再驗證來源並打包。發版由這個 job 把關。
+- `browser`（macOS）：完整的 `verify:notes` 與 PWA／離線驗證，每個失敗腳本都以 annotation 標出。部分腳本在 hosted runner 上仍有時序不穩定，因此僅供參考、不阻擋發版；發版前請在本機跑完整驗證。
 
 ## 文件
 
 - [系統架構](docs/notes-system-architecture.md)、[Yoopta 與 MDX 設計](docs/yoopta-mdx-design.md)
 - [MDX 知識語法契約](docs/mdx-knowledge-syntax.md)、[原始碼編輯器](docs/mdx-source-editor.md)
 - [工作區目錄](docs/workspace-layout.md)、[工作區 Git](docs/workspace-git.md)、[備份與還原](docs/workspace-backup.md)
-- [發布與交付](docs/publication-delivery.md)、[發版計畫](docs/release-plan.md)、[giscus 留言](docs/giscus-comments.md)
+- [離線閱讀](docs/notes-offline.md)、[離線編輯](docs/notes-offline-editing.md)、[離線附件](docs/notes-offline-attachments.md)
+- [發布與交付](docs/publication-delivery.md)、[發版計畫](docs/release-plan.md)、[發版 CI](docs/release-ci.md)、[giscus 留言](docs/giscus-comments.md)
 - [理財設計](docs/finance-design.md)、[AI 助手設計](docs/ai-assistant-design.md)
 - [工作清單與驗收紀錄](docs/tasks.md)、[更新紀錄](CHANGELOG.md)
 
