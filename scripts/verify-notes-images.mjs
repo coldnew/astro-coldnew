@@ -536,13 +536,21 @@ try {
     ).startsWith('Second only')
   );
   await page.setViewportSize({ width: 390, height: 844 });
-  const cells = page.locator('.cms-image-cell');
-  const firstCell = await cells.nth(0).boundingBox(),
-    secondCell = await cells.nth(1).boundingBox();
-  assert(
-    secondCell.y >= firstCell.y + firstCell.height,
-    'Image columns stack on mobile'
-  );
+  // The resize reflows the gallery after this call returns: wait for it.
+  await page
+    .waitForFunction(
+      () => {
+        const [first, second] = [
+          ...document.querySelectorAll('.cms-image-cell'),
+        ].map((cell) => cell.getBoundingClientRect());
+        return Boolean(first && second) && second.top >= first.bottom;
+      },
+      undefined,
+      { timeout: 5000 }
+    )
+    .catch(() => {
+      throw new Error('Image columns stack on mobile');
+    });
   const componentSource =
     '<ImageGrid columns={2}>\n\n<ImageGridItem title="First label">\n\n![first](assets/圖片.svg "preserve")\n\n</ImageGridItem>\n\n<ImageGridItem title="Second label">\n\n![second](assets/圖片.svg)\n\n</ImageGridItem>\n\n</ImageGrid>\n';
   // The page confirms its own last save before the note is changed behind
