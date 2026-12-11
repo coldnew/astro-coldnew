@@ -222,7 +222,7 @@ it('creates a draft, uploads verified assets, publishes once and reuses without 
   expect(remote.assets).toHaveLength(3);
   // The changelog section comes first, then GitHub's generated notes.
   expect(remote.release.body).toBe(
-    `${value.manifest.notes}\n\n## 提交紀錄（1 筆）\n\n### 測試\n\n- test: source（\`${git(value.root, 'rev-parse', '--short', 'HEAD')}\`）\n\n**完整變更紀錄**：https://github.com/example/blog/commits/v0.1.0\n`
+    `${value.manifest.notes}\n\n## 提交紀錄（1 筆）\n\n### 測試\n\n- source（\`${git(value.root, 'rev-parse', '--short', 'HEAD')}\`）\n\n**完整變更紀錄**：https://github.com/example/blog/commits/v0.1.0\n`
   );
   expect(remote.generateRequests).toEqual([
     {
@@ -291,7 +291,13 @@ it('groups commits since the previous tag by type under zh-TW headings', async (
     '### 其他',
     '',
   ]);
-  expect(section).toMatch(/^- fix!: refuse lightweight tags（`[0-9a-f]+`）$/m);
+  expect(section).toMatch(
+    /^- \*\*破壞性變更\*\* refuse lightweight tags（`[0-9a-f]+`）$/m
+  );
+  expect(section).toMatch(
+    /^- \*\*blog\*\*：add a footer link（`[0-9a-f]+`）$/m
+  );
+  expect(section).toMatch(/^- Merge-free plain subject（`[0-9a-f]+`）$/m);
   expect(section).not.toContain('test: source');
   expect(commitSection(value.root, 'v0.2.0', 'v0.2.0')).toBe('');
 });

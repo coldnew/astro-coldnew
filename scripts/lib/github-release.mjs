@@ -51,9 +51,14 @@ export function commitSection(root, tag, previous) {
   const groups = new Map(COMMIT_GROUPS.map(([, title]) => [title, []]));
   groups.set('其他', []);
   for (const commit of lines.slice(0, MAX_COMMITS)) {
-    const type = commit.subject.match(/^(\w+)(?:\([^)]*\))?!?:/)?.[1];
-    const title = COMMIT_GROUPS.find(([name]) => name === type)?.[1] ?? '其他';
-    groups.get(title).push(`- ${commit.subject}（\`${commit.hash}\`）`);
+    const [prefix, type, scope, breaking] =
+      commit.subject.match(/^(\w+)(?:\(([^)]*)\))?(!)?:\s*/) ?? [];
+    const title = COMMIT_GROUPS.find(([name]) => name === type)?.[1];
+    // The heading already names the type; keep the scope and breaking mark.
+    const text = title
+      ? `${breaking ? '**破壞性變更** ' : ''}${scope ? `**${scope}**：` : ''}${commit.subject.slice(prefix.length)}`
+      : commit.subject;
+    groups.get(title ?? '其他').push(`- ${text}（\`${commit.hash}\`）`);
   }
   const body = [...groups]
     .filter(([, items]) => items.length)
