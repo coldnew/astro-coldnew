@@ -13,7 +13,7 @@
 
 - 升級到 Astro 7.5（Vite 8）；公開 Blog 輸出與先前相同，並修正 tag CI 會把 annotated tag 視為 lightweight 而拒絕發版的問題。
 - GitHub Release 的自動產生內容改為繁體中文：在 CHANGELOG 段落後依類型列出自上一版以來的提交，並翻譯 GitHub 產生的 Pull Request、貢獻者與完整變更紀錄。
-- CI 恢復通過：修正 lint、過時的單元測試與瀏覽器驗證腳本。
+- CI 恢復通過：修正 lint、過時的單元測試與驗證腳本；runner 固定為 Ubuntu 24.04。筆記編輯器的瀏覽器驗證改在 macOS job 執行並以 annotation 標出每個失敗，在 hosted runner 穩定前僅供參考、不阻擋發版。
 
 ## v1.0.0 — 2026-12-11
 

@@ -3175,4 +3175,10 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 過時測試：page-routes 快照加入 `createdAt`；workspace-backup 還原後不比對檔案建立時間；finance-v2 整體預算補 `since`（原依「本月」起算，跨到 12 月即失敗）；inline-ai 整篇文章動作僅限 document；cms.css 兩個原始色改為 light/dark token。
 - 過時瀏覽器驗證：建置 Blog 的隔離 workspace 補 `pages/meta.json`（`published: true`）；`/連結` 改為「轉為卡片」；frontmatter 驗證接受附加的 `createdAt`／`updatedAt`（原有行仍逐位元比對）；行動版圖片以編輯欄寬判斷。
 - Release notes：Release 內文在 CHANGELOG 段落後附「提交紀錄」（依 Conventional Commit 類型分組的繁中標題）與翻譯後的 GitHub 產生內容。
-- tag 決策：patch v1.0.1（Astro 7.5、tag CI 修正、兩項筆記修正）。
+- GitHub 上的 CI 結構：
+  - `ubuntu-latest` 已超出 Playwright 1.59 支援的 Ubuntu 版本，`--with-deps` 失敗；runner 固定 `ubuntu-24.04`。
+  - 單元測試含實際開瀏覽器的 `inspect_site`，瀏覽器安裝移到 Test 之前；`chat-api` 測試的 git 指令固定 `core.quotePath=false`（runner 預設會跳脫中文路徑）。
+  - `verify:notes`／`verify:release` 改由 `scripts/run-verify-notes.mjs` 執行：失敗後繼續跑完，並把每個失敗腳本與輸出結尾寫成 annotation（未登入也能從 API 讀取）。
+  - 瀏覽器驗證（約 60 分鐘）移到 `macos-15` 的 `browser` job，`continue-on-error`，release 只依賴 Linux 的 `ci` job。原因：這組腳本從未在 hosted runner 通過；本機 macOS 全數通過，但 Linux 與 macOS runner 都有約 8 支（多為 Firefox）因時序失敗。
+  - 待辦：逐一讓 `browser` job 穩定後改回阻擋發版；發版前在本機跑完整瀏覽器驗證。
+- tag 決策：patch v1.0.1（Astro 7.5、tag CI 修正、兩項筆記修正、繁中 Release notes）。
