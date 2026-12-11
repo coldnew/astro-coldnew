@@ -3135,3 +3135,10 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 候選驗證（乾淨 checkout、Node 24）：Vitest 1568 通過、5 項既有失敗（page-routes createdAt、finance-v2、workspace-backup、inline-ai、cms.css 色彩 token）；Biome 無錯誤（僅既有 warning 與乾淨 checkout 缺少 workspace 的斷開 symlink）；Astro check 0 errors；notes build、570 頁 Blog build 與 `verify:release` 通過；`release:prepare --check-tag v1.0.0` 回報 `channel: release`、dirty false。
 - 本機 `master` 快轉到發版 commit，未提交的工作保留；工作區原有、尚未提交的 6 則 changelog 項目移到新的 Unreleased。
 - 待辦：以單次 atomic push 推送 `master` 與 `v1.0.0`（尚未執行），之後由 tag CI 建立 GitHub Release。公開網站部署為獨立操作。
+
+## REL-GENERATED-NOTES-20261211 — GitHub 自動產生 release notes
+
+- tag CI 建立 GitHub Release 時，先呼叫 `POST /releases/generate-notes`（`.github/release.yml` 分類、`previous_tag_name` 取比目前版本小的最高 `vX.Y.Z` tag），Release 內文為「CHANGELOG 定稿段落 + GitHub 產生內容」。重跑時只要求內文以 CHANGELOG 段落開頭，GitHub 產生的部分可不同；其他來源、tag、資產核對不變。
+- GitHub 的自動內容以合併的 pull request 為單位；目前直接推送 master，因此主要是 Full Changelog 比較連結。日後改用加標籤的 PR，會依 `.github/release.yml` 分為新功能、修正、文件、相依套件與其他。
+- 驗證：`release-ci.test.ts` 11 項通過（新增內文組合、generate-notes 參數與上一版 tag 選擇）。
+- tag 決策：併入 v1.0.0（tag 尚未推送，移到包含此變更的 commit，讓 v1.0.0 的 Release 使用新流程）。

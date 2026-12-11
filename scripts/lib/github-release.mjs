@@ -1,6 +1,27 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { digest, verifyReleaseAssets } from './release-artifacts.mjs';
+import { git, parseVersion } from './release-version.mjs';
+
+/** Highest earlier vMAJOR.MINOR.PATCH tag, for GitHub's compare link. */
+export function previousReleaseTag(root, tag) {
+  const key = (name) => parseVersion(name.slice(1));
+  const order = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  const current = key(tag);
+  return (
+    git(root, 'tag', '--list', 'v*')
+      .split('\n')
+      .filter((name) => /^v\d+\.\d+\.\d+$/.test(name))
+      .map((name) => ({ name, version: key(name) }))
+      .filter((item) => order(item.version, current) < 0)
+      .sort((a, b) => order(a.version, b.version))
+      .at(-1)?.name ?? null
+  );
+}
+
+/** The changelog section, then GitHub's generated notes (pull requests, contributors, compare link). */
+export const releaseBody = (notes, generated) =>
+  generated?.trim() ? `${notes}\n\n${generated.trim()}\n` : notes;
 
 /** No tag creation, tag mutation, asset replacement or website deployment. */
 export async function publishGitHubRelease({
@@ -82,23 +103,38 @@ export async function publishGitHubRelease({
     }
   }
   const reused = Boolean(release && !release.draft);
-  if (!release)
+  if (!release) {
+    const previous = previousReleaseTag(root, tag);
+    const generated = await request(`${base}/releases/generate-notes`, {
+      method: 'POST',
+      body: {
+        tag_name: tag,
+        target_commitish: local.commit,
+        ...(previous ? { previous_tag_name: previous } : {}),
+        configuration_file_path: '.github/release.yml',
+      },
+    });
     release = await request(`${base}/releases`, {
       method: 'POST',
       body: {
         tag_name: tag,
         target_commitish: local.commit,
         name: tag,
-        body: local.notes,
+        body: releaseBody(local.notes, generated.body),
         draft: true,
         prerelease: false,
       },
     });
+  }
   if (
     release.tag_name !== tag ||
     release.name !== tag ||
     release.target_commitish !== local.commit ||
-    release.body !== local.notes ||
+    // The changelog section must be unchanged; GitHub's generated part may follow it.
+    !(
+      release.body === local.notes ||
+      release.body?.startsWith(`${local.notes}\n\n`)
+    ) ||
     release.prerelease
   )
     throw new Error(

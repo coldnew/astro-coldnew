@@ -9,7 +9,10 @@ import {
   notesBuildInfoPlugin,
   writeBuildInfo,
 } from './lib/build-info.mjs';
-import { publishGitHubRelease } from './lib/github-release.mjs';
+import {
+  previousReleaseTag,
+  publishGitHubRelease,
+} from './lib/github-release.mjs';
 import {
   assertReleaseBuilds,
   packageRelease,
@@ -59,6 +62,7 @@ function api(manifest) {
   const assets: any[] = [];
   const bytes = new Map<number, Buffer>();
   const writes: string[] = [];
+  const generateRequests: Record<string, unknown>[] = [];
   let failUpload = false;
   let tagObject = manifest.tagObject;
   let ancestry = 'identical';
@@ -84,6 +88,13 @@ function api(manifest) {
       return release && !release.draft ? json(release) : json({}, 404);
     if (endpoint.endsWith('/releases') && method === 'GET')
       return json(release ? [release] : []);
+    if (endpoint.endsWith('/releases/generate-notes') && method === 'POST') {
+      generateRequests.push(JSON.parse(options.body));
+      return json({
+        name: 'v0.1.0',
+        body: '**Full Changelog**: https://github.com/example/blog/commits/v0.1.0',
+      });
+    }
     if (endpoint.endsWith('/releases') && method === 'POST') {
       release = {
         ...JSON.parse(options.body),
@@ -118,6 +129,7 @@ function api(manifest) {
     assets,
     bytes,
     writes,
+    generateRequests,
     get release() {
       return release;
     },
@@ -206,6 +218,17 @@ it('creates a draft, uploads verified assets, publishes once and reuses without 
   expect((await publish(value, remote)).reused).toBe(false);
   expect(remote.release.draft).toBe(false);
   expect(remote.assets).toHaveLength(3);
+  // The changelog section comes first, then GitHub's generated notes.
+  expect(remote.release.body).toBe(
+    `${value.manifest.notes}\n\n**Full Changelog**: https://github.com/example/blog/commits/v0.1.0\n`
+  );
+  expect(remote.generateRequests).toEqual([
+    {
+      tag_name: 'v0.1.0',
+      target_commitish: value.manifest.commit,
+      configuration_file_path: '.github/release.yml',
+    },
+  ]);
   const count = remote.writes.length;
   // A full workflow rebuild can differ in timestamps; an already verified release is immutable.
   for (const dir of ['dist', 'dist-notes'])
@@ -216,6 +239,13 @@ it('creates a draft, uploads verified assets, publishes once and reuses without 
   await packageRelease(value.root, 'v0.1.0', value.output);
   expect((await publish(value, remote)).reused).toBe(true);
   expect(remote.writes).toHaveLength(count);
+});
+it('compares against the highest earlier version tag', async () => {
+  const value = await fixture();
+  for (const tag of ['v0.0.1', 'v0.0.9', 'v0.0.10', 'v0.2.0', 'not-a-version'])
+    git(value.root, 'tag', tag);
+  expect(previousReleaseTag(value.root, 'v0.1.0')).toBe('v0.0.10');
+  expect(previousReleaseTag(value.root, 'v0.0.1')).toBeNull();
 });
 it('resumes a failed draft upload using the same original artifacts', async () => {
   const value = await fixture();
