@@ -3245,3 +3245,7 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-MW10 固定收支偵測：前端純函式 `detectRecurring` 以近 200 天交易，依類型＋帳戶＋對象分組（排除已刪除、轉帳、已有同組排程者），最近 6 筆中至少 3 筆、間隔全在 26–35 天（每月）或 6–8 天（每週）、金額都在最新一筆的 ±15% 內才建議；超過一整個週期沒出現視為已停止；下次日期沿用最後一筆的日（月底自動調整），遲了一週以上就從下一期開始。帳單分頁可「加入排程」（最新金額、不自動入帳）或「忽略」（存於此瀏覽器、依工作區）。
   - 驗證：`recurring.test.ts` 4 項；Chromium／Firefox `finance-bills`（Netflix／Spotify 各 3 個月、忽略後重新載入仍隱藏、加入後建立每月排程與金額、建議消失）；`astro check` 0 errors。
   - Tag 決策：minor（新功能），累積於 Unreleased。
+- [x] FIN-MW11 投資表現與資產配置：Store `performance(workspace, months, accountId)` 以 `holdingsAt` 計算過去 N 個月月底（最後一點為今天）各幣別市值、持有成本、累計已實現＋股利；`GET /investments/performance`。投資分頁新增「投資表現」（1／3／5 年、市值實線與成本虛線、未實現損益、期間總損益）與「資產配置」（依持股或依帳戶，前端 `allocation`）。
+  - 修正：拆股後沒有更新的價格時，`holdingsAt` 會以拆股前的每股價格（含最後一筆交易價）乘上拆股後股數，使持股市值與月底淨資產高估；現在早於拆股日的價格依拆股比例換算。此問題由新圖表發現。
+  - 驗證：`finance-v2` 月底表現（買入、價格、賣出後成本與已實現、期間長度與帳戶篩選）與拆股價格測試、`portfolio.test.ts`；Chromium／Firefox `finance-invest`（市值、成本、未實現、期間切換、依持股／依帳戶配置）、`finance-reports`、`finance-currency`；`astro check` 0 errors。
+  - Tag 決策：minor（新功能，含錯誤修正），累積於 Unreleased。

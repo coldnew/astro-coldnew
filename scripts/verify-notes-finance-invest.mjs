@@ -160,6 +160,31 @@ try {
     assert.equal(cells[5], 'TWD 10,800.00');
     assert.match(cells[6], /TWD 1,035\.00\s*\+10\.6%/);
     assert.equal(cells[7], 'TWD 785.00');
+    // Performance over time and the allocation.
+    const performance = app.getByRole('region', { name: '投資表現' });
+    const chart = performance.getByRole('figure', { name: '投資表現（TWD）' });
+    await chart.getByText('TWD 10,800.00').waitFor();
+    await chart.getByText('成本 TWD 9,765.00').waitFor();
+    await chart.getByText('TWD 1,035.00').waitFor();
+    await chart.getByRole('img', { name: /^市值：/ }).waitFor();
+    await performance.getByRole('radio', { name: '3 年' }).click();
+    assert.equal(
+      await performance
+        .getByRole('radio', { name: '3 年' })
+        .getAttribute('aria-checked'),
+      'true'
+    );
+    const split = app.getByRole('region', { name: '資產配置' });
+    await split
+      .getByRole('list', { name: 'TWD 資產配置' })
+      .getByText('2330 台積電')
+      .waitFor();
+    await split.getByText('100.0% · TWD 10,800.00').waitFor();
+    await split.getByRole('radio', { name: '依帳戶' }).click();
+    await split
+      .getByRole('list', { name: 'TWD 資產配置' })
+      .getByText('證券戶', { exact: true })
+      .waitFor();
     // The broker's cash and the holdings both count in net worth.
     await app.getByRole('tab', { name: '總覽' }).click();
     await app
@@ -207,7 +232,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: buys with fees, oversell refused, sell, dividend, split, manual price, average cost and gains, net worth with holdings, trade cash locked in the ledger, delete with its income and 390px passed.`
+      `${name}: buys with fees, oversell refused, sell, dividend, split, manual price, average cost and gains, performance chart and allocation, net worth with holdings, trade cash locked in the ledger, delete with its income and 390px passed.`
     );
   }
 } catch (error) {

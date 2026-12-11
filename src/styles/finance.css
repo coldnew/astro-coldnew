@@ -241,6 +241,9 @@
 .fin-due li > span:nth-child(3) { font-variant-numeric: tabular-nums; }
 .fin-due-summary { margin-bottom: 20px; }
 .fin-forecast { margin-bottom: 20px; }
+.fin-portfolio { margin: 20px 0; }
+.fin-chart polyline.fin-cost-line { stroke-dasharray: 6 4; }
+.fin-allocation-currency { margin: 12px 0 6px; font-size: 13px; }
 .fin-recurring { margin: 20px 0; }
 .fin-recurring-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .fin-recurring li > span:last-child { white-space: normal; }

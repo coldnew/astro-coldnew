@@ -1144,3 +1144,105 @@ it('payees: usage and totals, rename and merge everywhere', async () => {
     '請填寫付款對象與新名稱'
   );
 });
+
+it('investments: month-end performance from trades and price history', async () => {
+  const broker = await newAccount('證券', {
+    type: 'investment',
+    opening: '100000',
+  });
+  const trade = (extra: Record<string, unknown>) =>
+    store.createTrade(W, {
+      id: randomUUID(),
+      accountId: broker.id,
+      symbol: '0050',
+      name: '元大台灣50',
+      ...extra,
+    });
+  trade({
+    kind: 'buy',
+    date: '2026-01-10',
+    quantity: '100',
+    price: '100',
+    fee: '0',
+  });
+  store.setPrice(W, { symbol: '0050', price: '110', date: '2026-01-31' });
+  trade({
+    kind: 'sell',
+    date: '2026-02-10',
+    quantity: '50',
+    price: '120',
+    fee: '0',
+  });
+  store.setPrice(W, { symbol: '0050', price: '130', date: '2026-03-01' });
+  const { points } = store.performance(W, 4, '', '2026-03-15');
+  expect(points.map((p) => p.date)).toEqual([
+    '2025-12-31',
+    '2026-01-31',
+    '2026-02-28',
+    '2026-03-15',
+  ]);
+  expect(points[0].currencies).toEqual([]);
+  // Bought 100 at 100, priced 110 at the end of January.
+  expect(points[1].currencies).toEqual([
+    { currency: 'TWD', value: 1100000, cost: 1000000, income: 0 },
+  ]);
+  // Sold 50 at 120: half the cost goes, 1000 realized; the sale price is
+  // the latest price until March's.
+  expect(points[2].currencies).toEqual([
+    { currency: 'TWD', value: 600000, cost: 500000, income: 100000 },
+  ]);
+  expect(points[3].currencies).toEqual([
+    { currency: 'TWD', value: 650000, cost: 500000, income: 100000 },
+  ]);
+  expect(store.performance(W, 'x', '', '2026-03-15').points).toHaveLength(12);
+  expect(store.performance(W, 999, '', '2026-03-15').points).toHaveLength(120);
+  // Another account has nothing in it.
+  const other = await newAccount('另一個證券', { type: 'investment' });
+  expect(
+    store
+      .performance(W, 2, other.id, '2026-03-15')
+      .points.map((p) => p.currencies)
+  ).toEqual([[], []]);
+});
+
+it('investments: a price from before a split is per old share', async () => {
+  const broker = await newAccount('證券', {
+    type: 'investment',
+    opening: '100000',
+  });
+  const trade = (extra: Record<string, unknown>) =>
+    store.createTrade(W, {
+      id: randomUUID(),
+      accountId: broker.id,
+      symbol: '2330',
+      ...extra,
+    });
+  trade({
+    kind: 'buy',
+    date: '2026-01-05',
+    quantity: '10',
+    price: '600',
+    fee: '0',
+  });
+  store.setPrice(W, { symbol: '2330', price: '640', date: '2026-01-31' });
+  trade({ kind: 'split', date: '2026-02-10', quantity: '2' });
+  // Only prices from before the split: 640 per old share is 320 now.
+  const [holding] = store.investments(W, broker.id).holdings;
+  expect(holding).toMatchObject({
+    quantity: '20',
+    price: '320',
+    value: 640000,
+  });
+  // Month ends before and after the split agree.
+  expect(
+    store
+      .performance(W, 2, '', '2026-02-28')
+      .points.map((p) => p.currencies[0]?.value)
+  ).toEqual([640000, 640000]);
+  // A newer price is used as it is.
+  store.setPrice(W, { symbol: '2330', price: '330', date: '2026-02-20' });
+  expect(store.investments(W, broker.id).holdings[0]).toMatchObject({
+    price: '330',
+    value: 660000,
+  });
+});

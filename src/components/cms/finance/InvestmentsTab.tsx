@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { uniqueId } from '../browser-utils';
 import { amountText, dayText, money } from '../finance-app-model';
 import type { Shared } from './finance-types';
+import { PortfolioSections } from './PortfolioSections';
 import { message } from './use-finance';
 
 type Holding = {
@@ -377,6 +378,16 @@ export function InvestmentsTab({
         </div>
       ) : (
         <p className="fin-muted">還沒有持股。</p>
+      )}
+      {held.length > 0 && (
+        <PortfolioSections
+          call={call}
+          version={version + local}
+          onError={onError}
+          accountId={accountId}
+          holdings={held}
+          accountName={name}
+        />
       )}
       <h2>投資紀錄</h2>
       {data?.trades.length ? (

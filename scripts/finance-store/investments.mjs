@@ -39,6 +39,7 @@ import {
  * @property {number} dividends
  * @property {string | null} lastPrice
  * @property {string} lastDate
+ * @property {{ date: string, ratio: bigint }[]} splits ratio with 6 decimals
  */
 /**
  * A holding valued on a date (money in minor units of `currency`).
@@ -202,6 +203,7 @@ export function createFinanceInvestments({
         dividends: 0,
         lastPrice: null,
         lastDate: '',
+        splits: [],
       };
       if (row.name) position.name = row.name;
       const quantity = fixed(row.quantity, 6, '數量');
@@ -220,6 +222,7 @@ export function createFinanceInvestments({
         position.quantity -= quantity;
       } else if (row.kind === 'split') {
         position.quantity = (position.quantity * quantity) / 1_000_000n;
+        position.splits.push({ date: row.date, ratio: quantity });
       } else position.dividends = safe(position.dividends + row.amount);
       if (['buy', 'sell'].includes(row.kind)) {
         position.lastPrice = row.price;
@@ -252,6 +255,13 @@ export function createFinanceInvestments({
         priceDate = twse.tradeDate;
         source = 'TWSE';
       }
+      // A price from before a split is per old share.
+      for (const split of position.splits)
+        if (price !== null && split.date > priceDate)
+          price = fixedText(
+            (fixed(price, 8, '價格') * 1_000_000n) / split.ratio,
+            8
+          );
       const value =
         price === null
           ? 0
@@ -438,6 +448,49 @@ export function createFinanceInvestments({
     });
   }
   /**
+   * The portfolio at the end of each of the last `months` months (the last
+   * point is `on`): market value, cost of what is held, and realized gains
+   * plus dividends so far, per currency.
+   *
+   * @param {string} workspace
+   * @param {unknown} months 1–120
+   * @param {string} [accountId] all accounts when empty
+   * @param {string} [on] `YYYY-MM-DD`
+   */
+  function performance(workspace, months, accountId = '', on = today()) {
+    if (accountId) account(workspace, accountId);
+    const count = Math.min(Math.max(Math.trunc(Number(months)) || 12, 1), 120);
+    const [y, m] = on.split('-').map(Number);
+    const dates = [];
+    for (let back = count - 1; back >= 1; back--)
+      dates.push(new Date(Date.UTC(y, m - back, 0)).toISOString().slice(0, 10));
+    dates.push(on);
+    return {
+      points: dates.map((date) => {
+        /** @type {Map<string, { currency: string, value: number, cost: number, income: number }>} */
+        const sums = new Map();
+        for (const holding of holdingsAt(workspace, date, accountId)) {
+          const sum = sums.get(holding.currency) ?? {
+            currency: holding.currency,
+            value: 0,
+            cost: 0,
+            income: 0,
+          };
+          sum.value += holding.value;
+          sum.cost += holding.cost;
+          sum.income += holding.realized + holding.dividends;
+          sums.set(holding.currency, sum);
+        }
+        return {
+          date,
+          currencies: [...sums.values()].sort((a, b) =>
+            a.currency.localeCompare(b.currency)
+          ),
+        };
+      }),
+    };
+  }
+  /**
    * @param {string} workspace
    * @param {string} [accountId] all accounts when empty
    * @returns {{ holdings: FinanceHolding[], trades: FinanceRow[] }}
@@ -461,5 +514,6 @@ export function createFinanceInvestments({
     deleteTrade,
     setPrice,
     investments,
+    performance,
   };
 }

@@ -196,6 +196,12 @@ export function createFinanceApi(root, notes, workspaces) {
           workspace,
           url.searchParams.get('accountId') || ''
         );
+      if (method === 'GET' && route === '/investments/performance')
+        return finance.performance(
+          workspace,
+          url.searchParams.get('months'),
+          url.searchParams.get('accountId') || ''
+        );
       if (method === 'POST' && route === '/trades')
         return { trade: finance.createTrade(workspace, payload) };
       if (method === 'POST' && route === '/trades/delete')
