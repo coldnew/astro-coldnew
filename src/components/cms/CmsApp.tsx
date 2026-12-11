@@ -3712,7 +3712,15 @@ export function CmsApp() {
                   : null
               ),
               selectedPost,
-              new Date().toISOString()
+              new Date().toISOString(),
+              {
+                bodyChanged: !(
+                  snapshot.selectedPath &&
+                  isNoteConflictSnapshot(baseSnapshotRef.current) &&
+                  baseSnapshotRef.current.revision === revisionRef.current &&
+                  baseSnapshotRef.current.markdown === snapshot.markdown
+                ),
+              }
             )
           ),
           markdown: snapshot.markdown,

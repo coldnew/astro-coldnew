@@ -25,6 +25,24 @@ test('first edit keeps the imported creation date and records save time', () => 
   });
 });
 
+test('an unchanged save is not stamped, so the note is not rewritten', () => {
+  const post = {
+    date: '2018-12-22T03:24:00.000Z',
+    frontmatter: { createdAt: '2018-12-22T03:24:00.000Z' },
+  } as unknown as PostSummary;
+  expect(
+    withDocumentTimestamps({}, post, savedAt, { bodyChanged: false })
+  ).toEqual({});
+  expect(
+    withDocumentTimestamps({ title: 'Renamed' }, post, savedAt, {
+      bodyChanged: false,
+    })
+  ).toEqual({ title: 'Renamed', updatedAt: savedAt });
+  expect(withDocumentTimestamps({}, post, savedAt)).toEqual({
+    updatedAt: savedAt,
+  });
+});
+
 test('later edits preserve MDX creation time', () => {
   expect(
     withDocumentTimestamps(
