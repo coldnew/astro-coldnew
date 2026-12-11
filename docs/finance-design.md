@@ -22,6 +22,8 @@ MDX `<FinanceView month="2026-11" />` 是私人資料檢視，不複製收支到
 
 第一版只支援 TWSE 上市股票的官方日成交資料，不把盤後快照標成即時。只追蹤使用者輸入的四至六位上市股票代號；下載一份全市場資料，在伺服器解析／驗證後只更新觀察清單。記錄 provider、交易日、fetchedAt、失敗狀態；失敗保留上次成功資料。行情只影響估值參考，不改寫使用者交易。無自動外送筆記／AI 模型或券商帳戶串接。
 
+美股（2026-12 決策）：觀察清單也接受以字母開頭的美股代號（例如 `VT`、`BRK.B`），收盤價來自 [Tiingo](https://www.tiingo.com/documentation/end-of-day) 的日線 API，幣別 USD。金鑰放在環境變數或 gitignored 的 `.env` 的 `TIINGO_API_KEY`（伺服器只讀這一個變數）；只送出代號，不送帳本資料。Tiingo 免費方案僅限個人使用，因此美股價格只用於私人理財，不放進可公開的「股價走勢」區塊。同步與台股合併為每個交易日 14:30（台北）之後一次，美股取前一晚收盤；一個來源失敗時另一個仍會更新，失敗者保留上次價格並顯示錯誤。持有中的 USD 美股會在「更新收盤價」時自動加入觀察清單，價格寫入價格歷史（來源 `Tiingo`），用於持股市值、投資表現與月底淨資產。
+
 參考：[Node 24 SQLite](https://nodejs.org/download/release/latest-v24.x/docs/api/sqlite.html)、[SQLite 使用情境](https://sqlite.org/whentouse.html)、[TWSE OpenAPI](https://openapi.twse.com.tw/)。
 
 ## 使用方式與目前限制

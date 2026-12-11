@@ -29,7 +29,7 @@ try {
   const bootstrap = path.join(root, 'bootstrap.mjs');
   await writeFile(
     bootstrap,
-    `const native=globalThis.fetch;globalThis.fetch=(input,options)=>String(input)==='https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL'?Promise.resolve(Response.json([{Code:'2330',Name:'台積電',Date:'1151105',ClosingPrice:'1000.50'}])):native(input,options);await import(${JSON.stringify(pathToFileURL(path.resolve('scripts/notes-server.ts')).href)});`
+    `const native=globalThis.fetch;globalThis.fetch=(input,options)=>String(input)==='https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL'?Promise.resolve(Response.json([{Code:'2330',Name:'台積電',Date:'1151105',ClosingPrice:'1000.50'}])):String(input)==='https://api.tiingo.com/tiingo/daily/vt/prices'?Promise.resolve(Response.json([{date:'2026-11-05T00:00:00.000Z',close:120.5}])):String(input)==='https://api.tiingo.com/tiingo/daily/vt'?Promise.resolve(Response.json({name:'Vanguard Total World Stock ETF'})):native(input,options);await import(${JSON.stringify(pathToFileURL(path.resolve('scripts/notes-server.ts')).href)});`
   );
   server = spawn(process.execPath, ['--import', 'tsx', bootstrap], {
     env: {
@@ -38,6 +38,8 @@ try {
       PUBLICATION_DIR: path.join(root, 'publications'),
       NOTES_HOST: '127.0.0.1',
       NOTES_PORT: String(port),
+      // A placeholder: Tiingo requests are answered by the stub above.
+      TIINGO_API_KEY: 'test-key',
     },
     stdio: 'pipe',
   });
@@ -193,19 +195,39 @@ try {
       0
     );
     await panel.locator('summary').filter({ hasText: '股票觀察清單' }).click();
-    await panel.getByLabel('TWSE 上市代號', { exact: true }).fill('2330');
+    await panel.getByLabel('台股或美股代號', { exact: true }).fill('2330');
     await panel
       .getByRole('button', { name: '加入觀察清單', exact: true })
       .click();
     await saved((data) => data.watchlist.length === 1);
+    // A US ticker joins the same list and syncs from Tiingo in USD.
+    await panel.getByLabel('台股或美股代號', { exact: true }).fill('vt');
+    await panel
+      .getByRole('button', { name: '加入觀察清單', exact: true })
+      .click();
+    await saved((data) => data.watchlist.length === 2);
     await panel
       .getByRole('button', { name: '同步盤後行情', exact: true })
       .click();
-    await saved((data) => data.watchlist[0].priceMinor === 100050);
-    await panel.getByText(/交易日：2026-11-05/).waitFor();
+    await saved(
+      (data) =>
+        data.watchlist.find((s) => s.symbol === '2330')?.priceMinor ===
+          100050 &&
+        data.watchlist.find((s) => s.symbol === 'VT')?.priceMinor === 12050
+    );
+    await panel
+      .getByText(/交易日：2026-11-05/)
+      .first()
+      .waitFor();
+    const us = panel.locator('.finance-quotes li').filter({ hasText: 'VT' });
+    await us.getByText('Vanguard Total World Stock ETF').waitFor();
+    await us.getByText(/US\$120\.50|USD\s120\.50/).waitFor();
+    await us.getByText(/來源 Tiingo/).waitFor();
+    await panel.getByRole('button', { name: '移除 VT', exact: true }).click();
+    await saved((data) => data.watchlist.length === 1);
     await panel.getByRole('button', { name: '移除 2330', exact: true }).click();
     await saved((data) => data.watchlist.length === 0);
-    await panel.getByLabel('TWSE 上市代號', { exact: true }).fill('2330');
+    await panel.getByLabel('台股或美股代號', { exact: true }).fill('2330');
     await panel
       .getByRole('button', { name: '加入觀察清單', exact: true })
       .click();
@@ -368,7 +390,7 @@ try {
     );
     assert.deepEqual(errors, []);
     console.log(
-      `${engine.name()}: account/expense/transfer, linked note, delete/restore, export, MDX-only undo, mocked daily quote, reload, read-only preview and four RWD widths passed.`
+      `${engine.name()}: account/expense/transfer, linked note, delete/restore, export, MDX-only undo, mocked Taiwan and US daily quotes, reload, read-only preview and four RWD widths passed.`
     );
     await browser.close();
     browser = null;

@@ -96,3 +96,158 @@ it('syncs only watchlist symbols, rate-limits requests, and retains prices on fa
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it('Tiingo: latest close in cents, name from metadata once, key and errors', async () => {
+  const { parseTiingo, tiingoQuotes, TIINGO_URL } = await import(
+    './finance-tiingo.mjs'
+  );
+  expect(
+    parseTiingo(
+      [
+        { date: '2026-12-09T00:00:00.000Z', close: 130.1 },
+        { date: '2026-12-10T00:00:00.000Z', close: 131.456 },
+      ],
+      'VT',
+      'Vanguard Total World'
+    )
+  ).toEqual({
+    symbol: 'VT',
+    name: 'Vanguard Total World',
+    priceMinor: 13146,
+    tradeDate: '2026-12-10',
+    source: 'Tiingo',
+  });
+  expect(() => parseTiingo([], 'VT', '')).toThrow('沒有 VT');
+  const asked: string[] = [];
+  const fetchImpl = (async (url: string, init: RequestInit) => {
+    asked.push(url);
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      'Token secret'
+    );
+    if (url.endsWith('/nope/prices')) return new Response('', { status: 404 });
+    return Response.json(
+      url.endsWith('/prices')
+        ? [{ date: '2026-12-10T00:00:00.000Z', close: 500 }]
+        : { name: 'Berkshire Hathaway Inc' }
+    );
+  }) as unknown as typeof fetch;
+  const quotes = await tiingoQuotes(
+    [
+      { symbol: 'BRK.B', name: '' },
+      { symbol: 'VT', name: 'Known' },
+    ],
+    { key: 'secret', fetchImpl }
+  );
+  expect(quotes.map((q) => [q.symbol, q.name, q.priceMinor])).toEqual([
+    ['BRK.B', 'Berkshire Hathaway Inc', 50000],
+    ['VT', 'Known', 50000],
+  ]);
+  // BRK.B is BRK-B there; a known name skips the metadata request.
+  expect(asked).toEqual([
+    `${TIINGO_URL}/brk-b/prices`,
+    `${TIINGO_URL}/brk-b`,
+    `${TIINGO_URL}/vt/prices`,
+  ]);
+  await expect(
+    tiingoQuotes([{ symbol: 'NOPE', name: '' }], { key: 'secret', fetchImpl })
+  ).rejects.toThrow('Tiingo 找不到 NOPE');
+  await expect(
+    tiingoQuotes([{ symbol: 'VT', name: '' }], { key: '', fetchImpl })
+  ).rejects.toThrow('TIINGO_API_KEY');
+  const denied = (async () =>
+    new Response('', { status: 401 })) as unknown as typeof fetch;
+  await expect(
+    tiingoQuotes([{ symbol: 'VT', name: '' }], {
+      key: 'bad',
+      fetchImpl: denied,
+    })
+  ).rejects.toThrow('拒絕金鑰');
+});
+
+it('syncs Taiwan and US symbols together; a failing source keeps its old prices', async () => {
+  const root = await realpath(
+    await mkdtemp(path.join(os.tmpdir(), 'finance-market-us-'))
+  );
+  const store = await createFinanceStore(root);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-06T08:00:00Z'));
+  try {
+    store.addSymbol('personal', '2330');
+    store.addSymbol('personal', 'VT');
+    expect(() => store.addSymbol('personal', 'vt')).toThrow('美股代號');
+    expect(() => store.addSymbol('personal', '12')).toThrow('台股代號');
+    let tiingoUp = true;
+    const provider = (async (url: string) => {
+      if (url === TWSE_DAILY_URL) return Response.json([row]);
+      if (!tiingoUp) return new Response('', { status: 503 });
+      return Response.json(
+        url.endsWith('/prices')
+          ? [{ date: '2026-11-05T00:00:00.000Z', close: 120.5 }]
+          : { name: 'Vanguard Total World Stock ETF' }
+      );
+    }) as unknown as typeof fetch;
+    const env = { TIINGO_API_KEY: 'secret' };
+    expect(await syncTwse(store, 'personal', provider, env)).toMatchObject({
+      updated: 2,
+      provider: 'TWSE+Tiingo',
+    });
+    const quote = (symbol: string) =>
+      store
+        .snapshot('personal', '2026-11')
+        .watchlist.find((item: { symbol: string }) => item.symbol === symbol);
+    expect(quote('VT')).toMatchObject({
+      name: 'Vanguard Total World Stock ETF',
+      priceMinor: 12050,
+      tradeDate: '2026-11-05',
+    });
+    // The US close joins the price history with its source.
+    store.setPrice('personal', {
+      symbol: 'VT',
+      price: '1',
+      date: '2026-01-01',
+    });
+    const broker = store.createAccount('personal', {
+      id: crypto.randomUUID(),
+      name: '美股',
+      type: 'investment',
+      currency: 'USD',
+      opening: '1000',
+    });
+    store.createTrade('personal', {
+      id: crypto.randomUUID(),
+      kind: 'buy',
+      accountId: broker.id,
+      symbol: 'VT',
+      date: '2026-11-01',
+      quantity: '2',
+      price: '100',
+      fee: '0',
+    });
+    expect(store.investments('personal', broker.id).holdings[0]).toMatchObject({
+      price: '120.5',
+      priceSource: 'Tiingo',
+      value: 24100,
+    });
+    // Tiingo down the next day: Taiwan still updates, VT keeps its price.
+    vi.setSystemTime(new Date('2026-11-07T08:00:00Z'));
+    tiingoUp = false;
+    const partial = await syncTwse(store, 'personal', provider, env);
+    expect(partial).toMatchObject({ updated: 1 });
+    expect(partial.error).toContain('Tiingo 暫時無法使用（HTTP 503）');
+    expect(store.snapshot('personal', '2026-11').sync?.error).toContain(
+      'Tiingo'
+    );
+    expect(quote('VT')).toMatchObject({ priceMinor: 12050 });
+    // Without a key, only the US part fails.
+    vi.setSystemTime(new Date('2026-11-08T08:00:00Z'));
+    const keyless = await syncTwse(store, 'personal', provider, {});
+    expect(keyless.error).toContain('TIINGO_API_KEY');
+    expect(keyless.updated).toBe(1);
+    store.removeSymbol('personal', 'VT');
+    expect(quote('VT')).toBeUndefined();
+  } finally {
+    vi.useRealTimers();
+    store.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});

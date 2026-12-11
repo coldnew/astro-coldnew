@@ -874,7 +874,7 @@ export function validateFinanceSource(input) {
     if (
       !workspace(row.workspace) ||
       typeof row.symbol !== 'string' ||
-      !/^[0-9][A-Z0-9]{3,5}$/.test(row.symbol) ||
+      !/^(?:[0-9][A-Z0-9]{3,5}|[A-Z][A-Z0-9.-]{0,9})$/.test(row.symbol) ||
       !isText(row.name, 100) ||
       ![0, 1].includes(row.active) ||
       seen.has(key)

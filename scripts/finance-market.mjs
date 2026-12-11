@@ -2,6 +2,7 @@
 import { ContentError } from './content-store.mjs';
 import { today } from './finance-store/values.mjs';
 import { moneyMinor } from './finance-store.mjs';
+import { tiingoKey, tiingoQuotes, US_SYMBOL } from './finance-tiingo.mjs';
 export const TWSE_DAILY_URL =
   'https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL';
 
@@ -72,69 +73,123 @@ export function parseTwse(rows, symbols) {
   return quotes;
 }
 /**
- * Downloads today's closes for the workspace's watchlist and saves them.
+ * Today's closes for Taiwan symbols from TWSE's daily report.
+ *
+ * @param {string[]} symbols
+ * @param {typeof fetch} fetchImpl
+ * @returns {Promise<TwseQuote[]>}
+ */
+async function twseQuotes(symbols, fetchImpl) {
+  const response = await fetchImpl(TWSE_DAILY_URL, {
+    signal: AbortSignal.timeout(15000),
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) error(`TWSE 暫時無法使用（HTTP ${response.status}）`);
+  let bytes = 0;
+  /** @type {Uint8Array[]} */
+  const chunks = [];
+  // A response without a body throws a TypeError here, which the caller
+  // reports as a failed download.
+  for await (const chunk of /** @type {ReadableStream<Uint8Array>} */ (
+    response.body
+  )) {
+    bytes += chunk.length;
+    if (bytes > 3 * 1024 * 1024) error('TWSE 回應過大');
+    chunks.push(chunk);
+  }
+  let rows;
+  try {
+    rows = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    error('TWSE 回應不是有效 JSON');
+  }
+  return parseTwse(rows, symbols);
+}
+
+/**
+ * Downloads the latest closes for the workspace's watchlist and saves
+ * them: Taiwan codes from TWSE, US tickers from Tiingo. A source that
+ * fails keeps its symbols' previous prices; the other's are still saved.
  *
  * @param {Pick<Awaited<ReturnType<typeof createFinanceStore>>, 'snapshot' | 'saveQuotes'>} store
  * @param {string} workspace
  * @param {typeof fetch} [fetchImpl]
+ * @param {{ TIINGO_API_KEY?: string }} [env] defaults to `tiingoKey()`
  */
-export async function syncTwse(store, workspace, fetchImpl = fetch) {
+export async function syncMarkets(store, workspace, fetchImpl = fetch, env) {
   const data = store.snapshot(workspace, today().slice(0, 7));
-  if (!data.watchlist.length)
-    throw new ContentError('請先新增 TWSE 上市股票代號');
+  if (!data.watchlist.length) throw new ContentError('請先新增台股或美股代號');
   if (data.watchlist.length > 100)
     throw new ContentError('第一版最多同步 100 檔股票');
   if (data.sync && Date.now() - Date.parse(data.sync.attemptedAt) < 30000)
     throw new ContentError('請至少間隔 30 秒再同步', 429);
   store.saveQuotes(workspace, [], '上次同步尚未完成');
-  try {
-    const response = await fetchImpl(TWSE_DAILY_URL, {
-      signal: AbortSignal.timeout(15000),
-      headers: { Accept: 'application/json' },
-    });
-    if (!response.ok) error(`TWSE 暫時無法使用（HTTP ${response.status}）`);
-    let bytes = 0;
-    /** @type {Uint8Array[]} */
-    const chunks = [];
-    // A response without a body throws a TypeError here, which the catch
-    // below reports as a failed download.
-    for await (const chunk of /** @type {ReadableStream<Uint8Array>} */ (
-      response.body
-    )) {
-      bytes += chunk.length;
-      if (bytes > 3 * 1024 * 1024) error('TWSE 回應過大');
-      chunks.push(chunk);
-    }
-    let rows;
+  const taiwan = data.watchlist.filter((item) => !US_SYMBOL.test(item.symbol));
+  const us = data.watchlist
+    .filter((item) => US_SYMBOL.test(item.symbol))
+    .map((item) => ({
+      symbol: String(item.symbol),
+      name: String(item.name ?? ''),
+    }));
+  /** @type {(TwseQuote & { source?: string })[]} */
+  const quotes = [];
+  /** @type {string[]} */
+  const errors = [];
+  /**
+   * @param {() => Promise<(TwseQuote & { source?: string })[]>} load
+   * @param {string} fallback
+   */
+  const collect = async (load, fallback) => {
     try {
-      rows = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    } catch {
-      error('TWSE 回應不是有效 JSON');
+      quotes.push(...(await load()));
+    } catch (cause) {
+      errors.push(cause instanceof ContentError ? cause.message : fallback);
     }
-    const quotes = parseTwse(
-      rows,
-      data.watchlist.map((item) => item.symbol)
+  };
+  if (taiwan.length)
+    await collect(
+      () =>
+        twseQuotes(
+          taiwan.map((item) => item.symbol),
+          fetchImpl
+        ),
+      'TWSE 行情下載失敗，請稍後重試'
     );
-    // Refuse to replace newer successful observations with older provider data.
-    if (
-      quotes.some((quote) =>
-        data.watchlist.some(
-          (old) =>
-            old.symbol === quote.symbol &&
-            old.tradeDate &&
-            quote.tradeDate < old.tradeDate
-        )
+  if (us.length)
+    await collect(
+      async () =>
+        tiingoQuotes(us, {
+          key: env ? env.TIINGO_API_KEY : await tiingoKey(),
+          fetchImpl,
+        }),
+      'Tiingo 行情下載失敗，請稍後重試'
+    );
+  // Refuse to replace newer successful observations with older provider data.
+  const fresh = quotes.filter(
+    (quote) =>
+      !data.watchlist.some(
+        (old) =>
+          old.symbol === quote.symbol &&
+          old.tradeDate &&
+          quote.tradeDate < old.tradeDate
       )
-    )
-      error('TWSE 回傳較舊行情，保留上次資料');
-    store.saveQuotes(workspace, quotes);
-    return { updated: quotes.length, provider: 'TWSE', kind: 'daily-close' };
-  } catch (cause) {
-    const message =
-      cause instanceof ContentError
-        ? cause.message
-        : 'TWSE 行情下載失敗，請稍後重試';
-    store.saveQuotes(workspace, [], message);
-    throw new ContentError(message, 502);
-  }
+  );
+  if (fresh.length < quotes.length)
+    errors.push(
+      `${quotes.find((q) => !fresh.includes(q))?.source ?? 'TWSE'} 回傳較舊行情，保留上次資料`
+    );
+  const message = errors.join('；');
+  store.saveQuotes(workspace, fresh, message || null);
+  if (message && !fresh.length) throw new ContentError(message, 502);
+  return {
+    updated: fresh.length,
+    provider: [
+      ...(taiwan.length ? ['TWSE'] : []),
+      ...(us.length ? ['Tiingo'] : []),
+    ].join('+'),
+    kind: 'daily-close',
+    ...(message ? { error: message } : {}),
+  };
 }
+/** The earlier name: every caller now syncs both markets. */
+export const syncTwse = syncMarkets;

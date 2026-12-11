@@ -8,6 +8,9 @@ import {
 } from '../finance-types';
 import { uniqueId } from './browser-utils';
 
+/** US tickers start with a letter; Taiwan codes with a digit. */
+const isUsSymbol = (symbol: string) => /^[A-Z]/.test(symbol);
+
 const today = () => {
   const d = new Date();
   return `${localFinanceMonth()}-${String(d.getDate()).padStart(2, '0')}`;
@@ -538,10 +541,11 @@ export function FinancePanel({
           </small>
           <small>表格最多顯示本月最近 200 筆；報表包含本月全部有效紀錄。</small>
           <details className="finance-market">
-            <summary>股票觀察清單 · TWSE 盤後</summary>
+            <summary>股票觀察清單 · 台股與美股收盤</summary>
             <p>
-              上市股票收盤資料，幣別
-              TWD。交易日與擷取時間不同；不是盤中即時報價。
+              台股為 TWSE 上市股票收盤價（TWD）；美股為 Tiingo 收盤價（USD，需在
+              .env 設定
+              TIINGO_API_KEY）。每個交易日下午自動同步，美股為前一晚收盤；不是盤中即時報價。
             </p>
             {!readOnly && (
               <>
@@ -558,13 +562,13 @@ export function FinancePanel({
                 >
                   <fieldset disabled={busy}>
                     <label>
-                      TWSE 上市代號
+                      台股或美股代號
                       <input
                         required
                         value={symbol}
-                        maxLength={6}
+                        maxLength={10}
                         onChange={(e) => setSymbol(e.target.value)}
-                        placeholder="2330"
+                        placeholder="2330 或 VT"
                       />
                     </label>
                     <button type="submit">加入觀察清單</button>
@@ -587,7 +591,11 @@ export function FinancePanel({
                 <li key={stock.symbol}>
                   <div>
                     <a
-                      href={`https://www.twse.com.tw/zh/trading/historical/stock-day.html?stockNo=${encodeURIComponent(stock.symbol)}`}
+                      href={
+                        isUsSymbol(stock.symbol)
+                          ? `https://www.tiingo.com/${encodeURIComponent(stock.symbol.replaceAll('.', '-').toLowerCase())}/overview`
+                          : `https://www.twse.com.tw/zh/trading/historical/stock-day.html?stockNo=${encodeURIComponent(stock.symbol)}`
+                      }
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -612,7 +620,10 @@ export function FinancePanel({
                     <strong>
                       {stock.priceMinor === null
                         ? '尚未取得行情'
-                        : financeAmount(stock.priceMinor, 'TWD')}
+                        : financeAmount(
+                            stock.priceMinor,
+                            isUsSymbol(stock.symbol) ? 'USD' : 'TWD'
+                          )}
                     </strong>
                   </div>
                   <small>
@@ -620,7 +631,7 @@ export function FinancePanel({
                     {stock.fetchedAt
                       ? new Date(stock.fetchedAt).toLocaleString('zh-TW')
                       : '—'}{' '}
-                    · 來源 TWSE
+                    · 來源 {isUsSymbol(stock.symbol) ? 'Tiingo' : 'TWSE'}
                   </small>
                 </li>
               ))}

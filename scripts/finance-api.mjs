@@ -213,19 +213,22 @@ export function createFinanceApi(root, notes, workspaces) {
       if (method === 'POST' && route === '/prices')
         return finance.setPrice(workspace, payload);
       if (method === 'POST' && route === '/prices/sync') {
-        // Held TWSE-style symbols join the watchlist, then the usual sync.
+        // Held Taiwan (TWD) and US (USD) symbols join the watchlist, then
+        // the usual sync.
         for (const item of finance.investments(workspace, '').holdings)
           if (
-            item.currency === 'TWD' &&
-            /^[0-9][A-Z0-9]{3,5}$/.test(item.symbol)
+            (item.currency === 'TWD' &&
+              /^[0-9][A-Z0-9]{3,5}$/.test(item.symbol)) ||
+            (item.currency === 'USD' &&
+              /^[A-Z][A-Z0-9.-]{0,9}$/.test(item.symbol))
           )
             try {
               finance.addSymbol(workspace, item.symbol);
             } catch {
               // Full watchlist or an unsupported symbol: priced by hand.
             }
-        const { syncTwse } = await import('./finance-market.mjs');
-        return syncTwse(finance, workspace);
+        const { syncMarkets } = await import('./finance-market.mjs');
+        return syncMarkets(finance, workspace);
       }
       if (method === 'GET' && route === '/rates')
         return finance.rateList(workspace);
@@ -304,8 +307,8 @@ export function createFinanceApi(root, notes, workspaces) {
         return { ok: true };
       }
       if (method === 'POST' && route === '/sync') {
-        const { syncTwse } = await import('./finance-market.mjs');
-        return syncTwse(finance, workspace);
+        const { syncMarkets } = await import('./finance-market.mjs');
+        return syncMarkets(finance, workspace);
       }
       throw new ContentError('Not found', 404);
     },
@@ -373,9 +376,11 @@ export function createFinanceApi(root, notes, workspaces) {
       return { ok: true };
     },
     /**
-     * Daily TWSE close sync for workspaces with a watchlist: once per
-     * weekday after the market closes (14:30 Taipei). Only the public
-     * full-market file is downloaded; nothing about the ledger is sent.
+     * Daily close sync for workspaces with a watchlist: once per weekday
+     * after the Taiwan market closes (14:30 Taipei), which also picks up
+     * the US closes of the night before. Only TWSE's public full-market
+     * file and the US tickers are requested; nothing about the ledger is
+     * sent.
      * @param {{ now?: Date, fetchImpl?: typeof fetch }} [options]
      */
     async autoSync({ now = new Date(), fetchImpl = fetch } = {}) {
@@ -386,7 +391,7 @@ export function createFinanceApi(root, notes, workspaces) {
       if (weekday === 0 || weekday === 6 || minutes < 14 * 60 + 30)
         return { synced: [] };
       const finance = await store();
-      const { syncTwse } = await import('./finance-market.mjs');
+      const { syncMarkets } = await import('./finance-market.mjs');
       const synced = [];
       for (const row of finance.syncCandidates()) {
         const last = row.succeededAt
@@ -402,10 +407,10 @@ export function createFinanceApi(root, notes, workspaces) {
         )
           continue;
         try {
-          await syncTwse(finance, row.workspace, fetchImpl);
+          await syncMarkets(finance, row.workspace, fetchImpl);
           synced.push(row.workspace);
         } catch {
-          // Recorded in market_sync by syncTwse; the panel shows it.
+          // Recorded in market_sync by syncMarkets; the panel shows it.
         }
       }
       return { synced };

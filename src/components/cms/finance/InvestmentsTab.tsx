@@ -158,15 +158,24 @@ export function InvestmentsTab({
           type="button"
           onClick={async () => {
             try {
-              await call('/prices/sync', {});
+              const result = await call<{ updated: number; error?: string }>(
+                '/prices/sync',
+                {}
+              );
               setLocal((n) => n + 1);
-              onSaved('已更新台股行情（TWSE 盤後）');
+              // One source can fail while the other updates.
+              if (result.error)
+                onError(`已更新 ${result.updated} 檔；${result.error}`);
+              else
+                onSaved(
+                  `已更新 ${result.updated} 檔收盤價（台股 TWSE、美股 Tiingo）`
+                );
             } catch (reason) {
               onError(message(reason));
             }
           }}
         >
-          更新台股行情
+          更新收盤價
         </button>
       </div>
       {Object.entries(byCurrency).map(([currency, sum]) => (

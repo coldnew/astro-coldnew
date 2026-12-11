@@ -274,7 +274,10 @@ export async function createFinanceStore(root) {
      */
     removeSymbol(workspace, symbol) {
       return atomic(() => {
-        if (typeof symbol !== 'string' || !/^[0-9][A-Z0-9]{3,5}$/.test(symbol))
+        if (
+          typeof symbol !== 'string' ||
+          !/^(?:[0-9][A-Z0-9]{3,5}|[A-Z][A-Z0-9.-]{0,9})$/.test(symbol)
+        )
           fail('股票代號無效');
         db.prepare(
           'UPDATE watchlist SET active=0 WHERE workspace=? AND symbol=?'

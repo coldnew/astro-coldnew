@@ -3258,3 +3258,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-MW14 股價走勢支援上櫃（TPEx）：`marketHistory` 先查 TWSE 最近兩個月，沒有資料就查 TPEx `www/zh-tw/afterTrading/tradingStock`（欄位「日 期」「收盤」對應 TWSE 的「日期」「收盤價」，名稱取自 `name`）；`market=TWSE|TPEx` 可指定市場跳過搜尋，區塊更新時帶上已存的 `provider`。同一次請求每個月只查一次。圖表來源顯示「證券櫃檯買賣中心」。
   - 驗證：`market-history.test.ts` 新增 TPEx 解析、自動改查、指定市場與錯誤；Chromium／Firefox `verify-notes-stock-chart`（上櫃股票與帶市場的更新）；實際查詢 6488、00679B（TPEx）與 2330（TWSE）；`astro check` 0 errors。
   - Tag 決策：minor（併入 Unreleased 的股價走勢功能）。
+- [x] FIN-MW15 美股收盤價（任務 155；決策 2026-12-11：使用者關注美股與台股，資料來源選 Tiingo）：`scripts/finance-tiingo.mjs` 以 `Authorization: Token` 取得最新日線（`BRK.B` 轉 `brk-b`）、名稱只在缺少時讀一次 metadata；金鑰取自環境變數，否則只從 `.env` 讀 `TIINGO_API_KEY`。`syncMarkets` 依代號分流（數字開頭 TWSE、字母開頭 Tiingo），一個來源失敗仍保存另一個並記錄錯誤，`syncTwse` 保留為別名。觀察清單、移除與帳本驗證接受美股代號（未改帳本結構，故不升版）；`saveQuotes` 記錄各報價來源。「更新收盤價」會加入持有中的 USD 美股。觀察清單與理財區塊依代號顯示 USD／Tiingo。Tiingo 免費方案限個人使用，因此不接到公開的股價走勢區塊。
+  - 驗證：`finance-market.test.ts`（Tiingo 解析、金鑰、401／404、名稱、台美混合同步、部分失敗保留舊價、持股估值來源、移除）；Chromium／Firefox `finance`（模擬 TWSE＋Tiingo）與 `finance-invest`；實際帳本以新驗證規則唯讀驗證通過；`astro check` 0 errors。尚未以真實金鑰連線 Tiingo（等使用者設定金鑰）。
+  - Tag 決策：minor（新功能），累積於 Unreleased。

@@ -123,11 +123,15 @@ export function FinanceView({
                   <strong>
                     {stock.priceMinor === null
                       ? '尚無行情'
-                      : financeAmount(stock.priceMinor, 'TWD')}
+                      : financeAmount(
+                          stock.priceMinor,
+                          /^[A-Z]/.test(stock.symbol) ? 'USD' : 'TWD'
+                        )}
                   </strong>
                 </div>
                 <small>
-                  TWSE 盤後 · 交易日 {stock.tradeDate || '—'} · 擷取{' '}
+                  {/^[A-Z]/.test(stock.symbol) ? 'Tiingo 收盤' : 'TWSE 盤後'} ·
+                  交易日 {stock.tradeDate || '—'} · 擷取{' '}
                   {stock.fetchedAt || '—'}
                 </small>
               </li>
