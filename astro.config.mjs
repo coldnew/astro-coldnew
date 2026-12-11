@@ -29,6 +29,7 @@ import {
   buildInfo,
   writeBuildInfo,
 } from './scripts/lib/build-info.mjs';
+import { yooptaCodeAlias } from './scripts/lib/yoopta-code-alias.mjs';
 import {
   copyPublishedAssets,
   servePublishedAssets,
@@ -195,6 +196,7 @@ export default defineConfig({
     }),
   ],
   vite: {
+    resolve: { alias: [yooptaCodeAlias] },
     plugins: [tailwindcss(), cmsDevServer()],
     build: {
       // Vite 8 minifies CSS with Lightning CSS, which writes media queries in

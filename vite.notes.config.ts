@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 import { notesBuildInfoPlugin } from './scripts/lib/build-info.mjs';
 import { acquireNotesAssetLease } from './scripts/lib/notes-assets.mjs';
 import { notesPwaPlugin } from './scripts/notes-pwa.mjs';
+import { yooptaCodeAlias } from './scripts/lib/yoopta-code-alias.mjs';
 
 let releaseAssets: (() => Promise<void>) | undefined;
 
@@ -10,6 +11,7 @@ export default defineConfig({
   // Home-screen app files (manifest, icons) are copied to the build root.
   publicDir: 'notes/public',
   esbuild: { jsx: 'automatic' },
+  resolve: { alias: [yooptaCodeAlias] },
   plugins: [
     tailwindcss(),
     notesBuildInfoPlugin(),
