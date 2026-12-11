@@ -5,6 +5,7 @@ import { createServer as createHttpsServer } from 'node:https';
 import type { Socket } from 'node:net';
 import path from 'node:path';
 import { isAllowedClient, parseAllowList } from './allowed-clients.mjs';
+import { createCompression } from './lib/http-compression.mjs';
 import { notesListenOptions } from './notes-listen.mjs';
 import { httpsRedirect, loadNotesTransport } from './notes-transport';
 import { createWorkspaceApi } from './workspace-api.mjs';
@@ -84,7 +85,16 @@ const mime: Record<string, string> = {
   '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
 };
+// Over ZeroTier the iPad pays for every byte: compress text responses. Build
+// assets under /assets/ are content-hashed, so their compressed form is kept.
+const compressResponse = createCompression();
 const handler: RequestListener = (req, res) => {
+  const requested = new URL(req.url || '/', 'http://localhost').pathname;
+  compressResponse(
+    req,
+    res,
+    requested.startsWith('/assets/') ? requested : undefined
+  );
   void api.handle(req, res, async () => {
     try {
       const pathname = decodeURIComponent(

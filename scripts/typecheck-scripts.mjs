@@ -113,6 +113,7 @@ export const COVERED = [
   'scripts/leetcode-importer.mjs',
   'scripts/leetcode-runner.mjs',
   'scripts/leetcode-service.mjs',
+  'scripts/lib/http-compression.mjs',
   'scripts/lib/note-timing.mjs',
   'scripts/link-rename-operations.mjs',
   'scripts/link-titles.mjs',
