@@ -3128,3 +3128,10 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - `astro-coldnew` 已公開，README 由 253 行的功能細節紀錄改寫為對外介紹：專案定位、特色、發布模型、快速開始、遠端連線、建置與部署、專案結構、環境變數、驗證指令、文件索引與授權說明。指令改用一般 `npm`，範例網段改為通用的 `10.0.0.0/24`，移除本機路徑與私人位址。原 README 的細節已分別記錄於 `docs/` 各文件與本檔。
 - 核對：README 連結的 `docs/` 檔案皆存在；`WORKSPACE_DIR`／`PUBLICATION_DIR` 預設值、筆記伺服器預設 `127.0.0.1:4324` 與 `NOTES_DEPLOY` 依程式碼確認。儲存庫沒有程式碼授權檔，README 註明尚未附上。
 - tag 決策：不發版（文件）。
+
+## REL-V1-20261211 — 發佈 v1.0.0
+
+- 依使用者要求以 `v1.0.0`（而非 0.x 的下一個 minor）切版：`astro-coldnew` 已公開，iOS 介面、SEO、公開原始碼連結等累積變更一併納入。來源 `5760635a`；於乾淨 worktree 以 `release:prepare 1.0.0 --date 2026-12-11 --notes`（內容為已提交的 Unreleased 段落）寫入版本檔，建立 `chore(release): v1.0.0`（`3689a823`）及 annotated tag `v1.0.0`。
+- 候選驗證（乾淨 checkout、Node 24）：Vitest 1568 通過、5 項既有失敗（page-routes createdAt、finance-v2、workspace-backup、inline-ai、cms.css 色彩 token）；Biome 無錯誤（僅既有 warning 與乾淨 checkout 缺少 workspace 的斷開 symlink）；Astro check 0 errors；notes build、570 頁 Blog build 與 `verify:release` 通過；`release:prepare --check-tag v1.0.0` 回報 `channel: release`、dirty false。
+- 本機 `master` 快轉到發版 commit，未提交的工作保留；工作區原有、尚未提交的 6 則 changelog 項目移到新的 Unreleased。
+- 待辦：以單次 atomic push 推送 `master` 與 `v1.0.0`（尚未執行），之後由 tag CI 建立 GitHub Release。公開網站部署為獨立操作。
