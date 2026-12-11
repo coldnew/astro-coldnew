@@ -246,6 +246,41 @@ try {
     await app.getByText('未來 30 天沒有到期的帳單。').waitFor();
     validate(data);
 
+    // Forecast: a rent bill larger than the bank balance shows as a shortfall.
+    await fin('/schedules', {
+      workspace: ws,
+      id: randomUUID(),
+      kind: 'expense',
+      payee: '房租',
+      category: '居住',
+      accountId: bank,
+      amount: '50000',
+      frequency: 'month',
+      interval: 1,
+      startDate: day(5),
+    });
+    await page.goto(`${origin}/app?workspace=${ws}&view=finance&tab=overview`);
+    const forecast = app.getByRole('region', { name: '現金流預測' });
+    await forecast.getByRole('img', { name: /^預測現金：/ }).waitFor();
+    await forecast
+      .getByRole('list', { name: '預計不足的帳戶' })
+      .getByRole('button')
+      .filter({ hasText: `銀行 預計在 ${day(5)} 降到` })
+      .waitFor();
+    await forecast.getByRole('radio', { name: '90 天' }).click();
+    await forecast.getByText(/^90 天後/).waitFor();
+    assert.equal(
+      await forecast
+        .getByRole('radio', { name: '90 天' })
+        .getAttribute('aria-checked'),
+      'true'
+    );
+    await forecast
+      .getByRole('list', { name: '預計不足的帳戶' })
+      .getByRole('button')
+      .click();
+    await app.getByRole('tab', { name: '交易', selected: true }).waitFor();
+
     await page.setViewportSize({ width: 390, height: 800 });
     assert.equal(
       await page.evaluate(
@@ -257,7 +292,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: auto-posted salary, weekly bill from the editor, overdue/today/upcoming, record, link to a manual payment without duplicates, skip, overview, pause and 390px passed.`
+      `${name}: auto-posted salary, weekly bill from the editor, overdue/today/upcoming, record, link to a manual payment without duplicates, skip, overview, pause, cash-flow forecast with a shortfall and 390px passed.`
     );
   }
 } catch (error) {

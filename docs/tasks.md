@@ -3207,3 +3207,14 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 文章：只有自動摘要（正文或 `{/* more */}` 前）不足 60 字時接續正文至 110 字；手寫 `description` 不變。
 - 結果：所有頁面 ≥ 56 字（列表頁 ≥ 70），各頁描述皆不同；`verify:release` 通過。
 - tag 決策：無（併入下一個 patch）。
+
+## FIN-MW 理財：補齊 MoneyWiz 尚缺的功能（2026-12-11）
+
+F01–F15 完成後與 MoneyWiz 比較，尚缺：現金流預測、儲蓄目標、信用卡額度、帳單月曆。依序進行。
+
+- [x] FIN-MW01 現金流預測：總覽依排程（帳單、收入、轉帳；逾期未記算在今天）推算 30／90／180 天現金餘額，階梯折線、最低點與期末，列出預計降到 0 以下的資產帳戶並可點進該帳戶交易。推算為前端純函式 `forecast.ts`（不含投資市值；跨幣轉帳只計轉出）。
+  - 驗證：`forecast.test.ts` 4 項；Chromium／Firefox `verify-notes-finance-bills`（新增大額房租排程後出現不足提醒、切換 90 天、點擊進交易）、`finance-app`、`finance-currency`、`finance-notes`、`finance-budget` 通過；`astro check` 0 errors；390px 無水平溢出。
+  - Tag 決策：minor（新的使用者可見功能），累積於 Unreleased。
+- [ ] FIN-MW02 儲蓄目標：目標金額與日期、連結帳戶、進度與每月需存金額。
+- [ ] FIN-MW03 信用卡額度：可用額度與使用率。
+- [ ] FIN-MW04 帳單月曆：月檢視列出到期與已入帳的排程。

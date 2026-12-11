@@ -9,6 +9,7 @@ import {
   signedAmount,
   totals,
 } from '../finance-app-model';
+import { ForecastSection } from './ForecastSection';
 import type { Shared } from './finance-types';
 import { QuickEntry } from './QuickEntry';
 import type { Occurrence } from './schedules';
@@ -139,6 +140,13 @@ export function OverviewTab(
           </ul>
         </section>
       )}
+      <ForecastSection
+        overview={overview}
+        call={call}
+        version={version}
+        onShowBills={props.onShowBills}
+        onShowAccount={onShowAccount}
+      />
       <div className="fin-columns">
         <section aria-labelledby="fin-accounts-title">
           <h2 id="fin-accounts-title">帳戶</h2>

@@ -240,6 +240,13 @@
 .fin-due-main small { color: var(--fin-text-muted); font-size: 12px; }
 .fin-due li > span:nth-child(3) { font-variant-numeric: tabular-nums; }
 .fin-due-summary { margin-bottom: 20px; }
+.fin-forecast { margin-bottom: 20px; }
+.fin-forecast .fin-chart + .fin-chart { margin-top: 16px; }
+.fin-forecast-low { fill: var(--fin-c-b34f46); }
+.fin-forecast-note { margin: 8px 0 0; font-size: 12px; }
+.fin-shortfalls { list-style: none; margin: 0 0 12px; padding: 0; }
+.fin-shortfalls button { width: 100%; padding: 8px 12px; border: 1px solid var(--fin-c-b34f46); border-radius: 8px; background: transparent; color: var(--fin-text); text-align: left; cursor: pointer; }
+.fin-shortfalls li + li { margin-top: 6px; }
 .fin-recent li > button { margin-left: 8px; }
 .fin-paused { opacity: .6; }
 .fin-inline { display: flex; gap: 6px; }
