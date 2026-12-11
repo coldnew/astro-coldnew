@@ -1,7 +1,7 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
 import { ContentError } from '../content-store.mjs';
-import { twseHistory } from '../market-history.mjs';
+import { marketHistory } from '../market-history.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /**
@@ -27,9 +27,10 @@ export function createFinanceRoutes({
         sendJson(
           res,
           200,
-          await twseHistory(
+          await marketHistory(
             url.searchParams.get('symbol'),
-            url.searchParams.get('months')
+            url.searchParams.get('months'),
+            { market: url.searchParams.get('market') || undefined }
           )
         );
         return;

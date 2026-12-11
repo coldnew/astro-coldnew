@@ -20,7 +20,7 @@ type History = {
 };
 
 /**
- * Picks a TWSE stock and a period, fetches its public closes once and
+ * Picks a listed (TWSE) or OTC (TPEx) stock and a period, fetches its public closes once and
  * stores them in the page, so the published post needs no network.
  */
 export function StockChartBlock({
@@ -37,12 +37,17 @@ export function StockChartBlock({
   const [caption, setCaption] = useState(value('caption'));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const load = async (code: string, span: string, note: string) => {
+  const load = async (
+    code: string,
+    span: string,
+    note: string,
+    market = ''
+  ) => {
     setBusy(true);
     setError('');
     try {
       const response = await fetch(
-        `/api/cms/market/history?${new URLSearchParams({ symbol: code.trim(), months: span })}`,
+        `/api/cms/market/history?${new URLSearchParams({ symbol: code.trim(), months: span, ...(market ? { market } : {}) })}`,
         { cache: 'no-store' }
       );
       const data = (await response.json()) as History & { error?: string };
@@ -74,10 +79,10 @@ export function StockChartBlock({
         }}
       >
         <label>
-          <span>TWSE 上市代號</span>
+          <span>上市或上櫃代號</span>
           <input
             value={symbol}
-            placeholder="例如 2330 或 0050"
+            placeholder="例如 2330、0050 或 6488"
             onChange={(event) => setSymbol(event.target.value.toUpperCase())}
           />
         </label>
@@ -102,7 +107,7 @@ export function StockChartBlock({
           />
         </label>
         <p className="stock-chart-note">
-          只會向臺灣證券交易所查詢公開收盤價，並把結果存進這一頁；不會讀取你的帳本或持股。
+          只會向臺灣證券交易所或證券櫃檯買賣中心查詢公開收盤價，並把結果存進這一頁；不會讀取你的帳本或持股。
         </p>
         {error && <p role="alert">{error}</p>}
         <div className="stock-chart-actions">
@@ -133,7 +138,12 @@ export function StockChartBlock({
           type="button"
           disabled={busy}
           onClick={() =>
-            void load(value('symbol'), value('months') || '6', value('caption'))
+            void load(
+              value('symbol'),
+              value('months') || '6',
+              value('caption'),
+              value('provider')
+            )
           }
         >
           <RefreshCw size={14} aria-hidden="true" />{' '}

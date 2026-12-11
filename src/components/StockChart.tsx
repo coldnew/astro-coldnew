@@ -9,7 +9,10 @@ type Props = {
   caption?: string;
 };
 
-const SOURCES: Record<string, string> = { TWSE: '臺灣證券交易所' };
+const SOURCES: Record<string, string> = {
+  TWSE: '臺灣證券交易所',
+  TPEx: '證券櫃檯買賣中心',
+};
 const price = (value: number) =>
   value.toLocaleString('zh-TW', { maximumFractionDigits: 2 });
 

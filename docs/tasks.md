@@ -3255,3 +3255,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-MW13 股價走勢區塊（取代任務 156）：決策（2026-12-11）為財務資料永不公開，但部落格可引用公開市場資料。`scripts/market-history.mjs` 逐月查詢 TWSE `STOCK_DAY`（400 ms 間隔、15 秒逾時、已結束月份快取在記憶體、超過 6 個月改為每週收盤），`GET /api/cms/market/history`，不讀工作區或帳本。公開元件 `StockChart`（`symbol`、`name`、`provider`、`asOf`、`months`、`prices`、`caption`；`source` 為 adapter 保留字）以 SSR 靜態呈現，資料存在 MDX；Yoopta 區塊 `/股價` 可取得、更新到最新收盤與編輯。理財區塊的發布拒絕訊息改為「不會公開」。
   - 驗證：`market-history.test.ts`（解析、民國日期、快取、每週、錯誤）、`stock-chart.test.ts`、finance-routes 代號檢查；Chromium／Firefox `verify-notes-stock-chart`（slash 插入、錯誤、MDX 內容、更新、預覽不抓資料、可發布、Finance 區塊拒絕）；實際 TWSE 查詢 2330（3 個月）與 0050（1 年）；`astro check` 0 errors。
   - Tag 決策：minor（新功能），累積於 Unreleased。
+- [x] FIN-MW14 股價走勢支援上櫃（TPEx）：`marketHistory` 先查 TWSE 最近兩個月，沒有資料就查 TPEx `www/zh-tw/afterTrading/tradingStock`（欄位「日 期」「收盤」對應 TWSE 的「日期」「收盤價」，名稱取自 `name`）；`market=TWSE|TPEx` 可指定市場跳過搜尋，區塊更新時帶上已存的 `provider`。同一次請求每個月只查一次。圖表來源顯示「證券櫃檯買賣中心」。
+  - 驗證：`market-history.test.ts` 新增 TPEx 解析、自動改查、指定市場與錯誤；Chromium／Firefox `verify-notes-stock-chart`（上櫃股票與帶市場的更新）；實際查詢 6488、00679B（TPEx）與 2330（TWSE）；`astro check` 0 errors。
+  - Tag 決策：minor（併入 Unreleased 的股價走勢功能）。

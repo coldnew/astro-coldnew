@@ -150,7 +150,7 @@ try {
     await form.getByText('不會讀取你的帳本或持股').waitFor();
 
     // An unknown symbol keeps the form and says why.
-    await form.getByLabel('TWSE 上市代號').fill('9999');
+    await form.getByLabel('上市或上櫃代號').fill('9999');
     await form.getByRole('button', { name: '取得股價' }).click();
     await form.getByRole('alert').filter({ hasText: '找不到 9999' }).waitFor();
 
@@ -162,7 +162,7 @@ try {
         ['2026-12-10', '2100'],
       ]),
     };
-    await form.getByLabel('TWSE 上市代號').fill('2330');
+    await form.getByLabel('上市或上櫃代號').fill('2330');
     await form.getByLabel('期間').selectOption({ label: '1 年' });
     await form.getByLabel('說明（選填）').fill('文章撰寫時的走勢');
     await form.getByRole('button', { name: '取得股價' }).click();
@@ -201,7 +201,7 @@ try {
     await page.getByRole('button', { name: '更新到最新收盤' }).click();
     await chart.getByText('-100（-5.00%）').waitFor();
     await until((md) => md.includes('asOf="2026-12-11"'), 'refreshed');
-    assert.equal(asked.at(-1), '?symbol=2330&months=12');
+    assert.equal(asked.at(-1), '?symbol=2330&months=12&market=TWSE');
     await page.reload();
     await chart.getByText('文章撰寫時的走勢').waitFor();
 
@@ -242,11 +242,41 @@ try {
     assert.equal(refused.ok, false);
     assert.match(refused.data.error, /FinanceGoals 是私人財務檢視，不會公開/);
 
+    // An OTC stock: the server finds it on TPEx; refreshing asks TPEx.
+    reply = {
+      status: 200,
+      json: {
+        symbol: '6488',
+        name: '環球晶',
+        source: 'TPEx',
+        asOf: '2026-12-11',
+        prices: [
+          ['2026-12-01', '618'],
+          ['2026-12-11', '505'],
+        ],
+      },
+    };
+    await page
+      .locator('.cms-stock-chart')
+      .getByRole('button', { name: '編輯', exact: true })
+      .click();
+    await form.getByLabel('上市或上櫃代號').fill('6488');
+    await form.getByLabel('期間').selectOption({ label: '3 個月' });
+    await form.getByRole('button', { name: '取得股價' }).click();
+    const otc = page.getByRole('figure', { name: '6488 環球晶 股價走勢' });
+    await otc.getByText('證券櫃檯買賣中心，截至 2026-12-11').waitFor();
+    await until((md) => md.includes('provider="TPEx"'), 'TPEx saved');
+    assert.equal(asked.at(-1), '?symbol=6488&months=3');
+    await page.getByRole('button', { name: '更新到最新收盤' }).click();
+    await otc.getByText('證券櫃檯買賣中心，截至 2026-12-11').waitFor();
+    for (let i = 0; asked.length < 5 && i < 50; i++) await delay(100);
+    assert.equal(asked.at(-1), '?symbol=6488&months=3&market=TPEx');
+
     assert.deepEqual(errors, []);
     await browser.close();
     browser = null;
     console.log(
-      `${name}: /股價 inserts a stock chart, an error keeps the form, fetched closes stored in the MDX, refresh, preview without fetching, publish allowed and Finance blocks refused passed.`
+      `${name}: /股價 inserts a stock chart, an error keeps the form, fetched closes stored in the MDX, refresh, preview without fetching, publish allowed, Finance blocks refused, TPEx stock and its refresh passed.`
     );
   }
 } catch (error) {
