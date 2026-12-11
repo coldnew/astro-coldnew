@@ -9,6 +9,7 @@ import {
   signedAmount,
   totals,
 } from '../finance-app-model';
+import { CreditMeter } from './AccountsTab';
 import { ForecastSection } from './ForecastSection';
 import type { Shared } from './finance-types';
 import { QuickEntry } from './QuickEntry';
@@ -162,6 +163,7 @@ export function OverviewTab(
                         ? ` · 現金 ${money(item.balance, item.currency)} · 市值 ${money(item.invested, item.currency)}`
                         : ''}
                     </small>
+                    <CreditMeter account={item} />
                   </span>
                   <span className={item.balance < 0 ? 'fin-out' : ''}>
                     {money(item.balance + (item.invested ?? 0), item.currency)}

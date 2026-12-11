@@ -127,8 +127,27 @@ try {
       ].sort()
     );
 
+    // A credit limit shows available credit and usage on the card.
+    await app.getByRole('button', { name: '編輯帳戶 信用卡' }).click();
+    await app.getByLabel('信用額度', { exact: true }).fill('30000');
+    await app.getByRole('button', { name: '儲存', exact: true }).click();
+    await app
+      .getByRole('status')
+      .filter({ hasText: '已更新「信用卡」' })
+      .waitFor();
+    await app
+      .getByText('可用 TWD 29,500.00 / 額度 TWD 30,000.00 · 已用 2%')
+      .waitFor();
+    assert.equal(
+      (await ledger()).accounts.find(
+        (a) => a.workspace === ws && a.name === '信用卡'
+      ).creditLimit,
+      3000000
+    );
+
     // Quick entry; a known payee brings back its category and account.
     await tab('總覽');
+    await app.getByRole('meter', { name: '信用卡 信用額度使用率' }).waitFor();
     const quick = app.getByRole('form', { name: '記一筆' });
     assert.equal(await quick.getByLabel('日期').isVisible(), false);
     await quick.locator('.fin-entry-options summary').click();
@@ -337,7 +356,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: finance app with accounts by type, quick entry remembering payees, ⌘K 記一筆, transfers, filters, running balances, split editing, status, delete/restore, category rename, URL tab and 390px passed.`
+      `${name}: finance app with accounts by type, credit limit, quick entry remembering payees, ⌘K 記一筆, transfers, filters, running balances, split editing, status, delete/restore, category rename, URL tab and 390px passed.`
     );
   }
 } catch (error) {

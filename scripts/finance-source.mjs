@@ -29,7 +29,7 @@ export const FINANCE_SOURCE_FORMAT = 'notes-finance';
  * v9: receipts attached to transactions (content-addressed files).
  * v10: categorization rules (keyword → category).
  */
-export const FINANCE_SOURCE_VERSION = 10;
+export const FINANCE_SOURCE_VERSION = 11;
 export const RECEIPT_FILE = /^[a-f0-9]{64}\.(jpg|png|webp|gif|pdf)$/;
 export const TRADE_KINDS = ['buy', 'sell', 'dividend', 'split'];
 export const SCHEDULE_FREQUENCIES = ['day', 'week', 'month', 'year'];
@@ -59,6 +59,7 @@ const tables = {
       'type',
       'archived',
       'sort',
+      'creditLimit',
     ],
     'id',
   ],
@@ -293,6 +294,16 @@ export function upgradeFinanceSource(input) {
   // v9 → v10: no rules yet.
   if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 9)
     data = { ...data, version: 10, rules: [] };
+  // v10 → v11: no credit limits yet.
+  if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 10)
+    data = {
+      ...data,
+      version: 11,
+      accounts: (data.accounts ?? []).map((/** @type {any} */ row) => ({
+        ...row,
+        creditLimit: 0,
+      })),
+    };
   return data;
 }
 /**
@@ -390,6 +401,8 @@ export function validateFinanceSource(input) {
       !ACCOUNT_TYPES.includes(row.type) ||
       ![0, 1].includes(row.archived) ||
       !integer(row.sort, 1e9) ||
+      !integer(row.creditLimit, 1e12) ||
+      row.creditLimit < 0 ||
       accounts.has(row.id) ||
       names.has(key)
     )

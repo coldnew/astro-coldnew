@@ -241,6 +241,10 @@
 .fin-due li > span:nth-child(3) { font-variant-numeric: tabular-nums; }
 .fin-due-summary { margin-bottom: 20px; }
 .fin-forecast { margin-bottom: 20px; }
+.fin-credit { display: flex; flex-direction: column; gap: 3px; margin-top: 3px; }
+.fin-credit-track { display: block; width: min(220px, 100%); height: 4px; border-radius: 2px; background: var(--fin-c-eeede9); overflow: hidden; }
+.fin-credit-track > span { display: block; height: 100%; background: var(--fin-c-4d738d); }
+.fin-credit-track.high > span { background: var(--fin-c-b34f46); }
 .fin-forecast .fin-chart + .fin-chart { margin-top: 16px; }
 .fin-forecast-low { fill: var(--fin-c-b34f46); }
 .fin-forecast-note { margin: 8px 0 0; font-size: 12px; }

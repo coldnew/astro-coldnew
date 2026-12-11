@@ -33,7 +33,7 @@ it('keeps the module exports', () => {
     'financeMonth',
     'moneyMinor',
   ]);
-  expect(financeStore.FINANCE_SCHEMA_VERSION).toBe(12);
+  expect(financeStore.FINANCE_SCHEMA_VERSION).toBe(13);
   expect(financeStore.financeMonth('2026-11')).toBe('2026-11');
   expect(() => financeStore.financeMonth('2026-13')).toThrow(
     '月份格式必須為 YYYY-MM'

@@ -85,7 +85,11 @@ it('upgrades a v1 ledger: account types, used categories, statuses', async () =>
   };
   const upgraded = upgradeFinanceSource({ ...v1, transactions: [tx] });
   expect(upgraded.version).toBe(FINANCE_SOURCE_VERSION);
-  expect(upgraded.accounts[0]).toMatchObject({ type: 'bank', archived: 0 });
+  expect(upgraded.accounts[0]).toMatchObject({
+    type: 'bank',
+    archived: 0,
+    creditLimit: 0,
+  });
   expect(upgraded.transactions[0]).toMatchObject({
     status: 'uncleared',
     tags: '',
@@ -129,6 +133,24 @@ it('accounts: types, rename, archive, order and safe deletion', async () => {
     sort: 9,
     currency: 'TWD',
   });
+  expect(card.creditLimit).toBe(0);
+  const limited = await newAccount('有額度的卡', {
+    type: 'credit',
+    creditLimit: '30000',
+  });
+  expect(limited.creditLimit).toBe(3000000);
+  expect(
+    store.updateAccount(W, { id: limited.id, creditLimit: '50000.5' })
+      .creditLimit
+  ).toBe(5000050);
+  expect(() =>
+    store.updateAccount(W, { id: limited.id, creditLimit: '-1' })
+  ).toThrow('金額請使用正確的小數字串');
+  expect(
+    (await source()).accounts.find((row: any) => row.id === limited.id)
+      .creditLimit
+  ).toBe(5000050);
+  store.deleteAccount(W, limited.id);
   spend(card.id);
   expect(() => store.deleteAccount(W, card.id)).toThrow('請改用封存');
   const empty = await newAccount('空帳戶');

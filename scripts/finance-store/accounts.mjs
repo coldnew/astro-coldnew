@@ -71,6 +71,7 @@ export function createFinanceAccounts({ atomic, db }) {
       type = accountType(payload.type ?? 'bank');
     if (!name) fail('請填寫帳戶名稱');
     const opening = moneyMinor(payload.opening ?? '0', unit, true);
+    const creditLimit = moneyMinor(payload.creditLimit ?? '0', unit);
     return atomic(() => {
       const old = db.prepare('SELECT * FROM accounts WHERE id=?').get(id);
       if (old) {
@@ -97,13 +98,14 @@ export function createFinanceAccounts({ atomic, db }) {
             .get(workspace)
         ).sort ?? 0;
       db.prepare(
-        'INSERT INTO accounts(id,workspace,name,currency,opening,type,archived,sort) VALUES(?,?,?,?,?,?,0,?)'
-      ).run(id, workspace, name, unit, opening, type, sort + 1);
+        'INSERT INTO accounts(id,workspace,name,currency,opening,type,archived,sort,creditLimit) VALUES(?,?,?,?,?,?,0,?,?)'
+      ).run(id, workspace, name, unit, opening, type, sort + 1, creditLimit);
       return account(workspace, id);
     });
   }
   /**
-   * Name, type, opening balance, archive and order; the currency is fixed.
+   * Name, type, opening balance, credit limit, archive and order; the
+   * currency is fixed.
    *
    * @param {string} workspace
    * @param {FinancePayload} payload
@@ -127,17 +129,20 @@ export function createFinanceAccounts({ atomic, db }) {
       if (payload.type !== undefined) next.type = accountType(payload.type);
       if (payload.opening !== undefined)
         next.opening = moneyMinor(payload.opening, row.currency, true);
+      if (payload.creditLimit !== undefined)
+        next.creditLimit = moneyMinor(payload.creditLimit, row.currency);
       if (payload.archived !== undefined)
         next.archived = flag(payload.archived, '封存');
       if (payload.sort !== undefined) next.sort = order(payload.sort);
       db.prepare(
-        'UPDATE accounts SET name=?,type=?,opening=?,archived=?,sort=? WHERE id=?'
+        'UPDATE accounts SET name=?,type=?,opening=?,archived=?,sort=?,creditLimit=? WHERE id=?'
       ).run(
         next.name,
         next.type,
         next.opening,
         next.archived,
         next.sort,
+        next.creditLimit,
         row.id
       );
       return account(workspace, row.id);

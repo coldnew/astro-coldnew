@@ -9,6 +9,8 @@ export type Account = {
   type: string;
   archived: number;
   sort: number;
+  /** Credit card limit in minor units; 0 when none is set. */
+  creditLimit?: number;
   balance: number;
   /** Market value of an investment account's holdings. */
   invested?: number;

@@ -9,6 +9,7 @@ import {
   cleanAmount,
   money,
 } from '../finance-app-model';
+import { creditUsage } from './credit';
 import type { Account, Shared } from './finance-types';
 import { RatesSection } from './RatesSection';
 import { ReconcileDialog } from './ReconcileDialog';
@@ -28,7 +29,12 @@ export function AccountsTab({
     opening: '',
   });
   const [editing, setEditing] = useState<string>('');
-  const [draft, setDraft] = useState({ name: '', type: 'bank', opening: '' });
+  const [draft, setDraft] = useState({
+    name: '',
+    type: 'bank',
+    opening: '',
+    creditLimit: '',
+  });
   const [reconciling, setReconciling] = useState<Account | null>(null);
   const create = async (event: FormEvent) => {
     event.preventDefault();
@@ -101,10 +107,34 @@ export function AccountsTab({
             setDraft({ ...draft, opening: event.target.value })
           }
         />
+        {draft.type === 'credit' && (
+          <input
+            aria-label="信用額度"
+            inputMode="decimal"
+            placeholder="信用額度"
+            value={draft.creditLimit}
+            onChange={(event) =>
+              setDraft({ ...draft, creditLimit: event.target.value })
+            }
+          />
+        )}
         <button
           type="button"
           className="fin-primary"
-          onClick={() => void update(account, draft, `已更新「${draft.name}」`)}
+          onClick={() => {
+            const { creditLimit, ...rest } = draft;
+            const limit = cleanAmount(
+              creditLimit.trim() || '0',
+              account.currency
+            );
+            if (draft.type === 'credit' && !limit)
+              return onError('信用額度格式不正確');
+            void update(
+              account,
+              draft.type === 'credit' ? { ...rest, creditLimit: limit } : rest,
+              `已更新「${draft.name}」`
+            );
+          }}
         >
           儲存
         </button>
@@ -125,6 +155,7 @@ export function AccountsTab({
               {accountTypeLabel(account.type)} · {account.currency}
               {account.uncleared ? ` · ${account.uncleared} 筆未結清` : ''}
             </small>
+            <CreditMeter account={account} />
           </span>
           <span className={account.balance < 0 ? 'fin-out' : ''}>
             {money(account.balance, account.currency)}
@@ -142,6 +173,9 @@ export function AccountsTab({
               name: account.name,
               type: account.type,
               opening: amountText(account.opening, account.currency),
+              creditLimit: account.creditLimit
+                ? amountText(account.creditLimit, account.currency)
+                : '',
             });
           }}
         >
@@ -273,5 +307,31 @@ export function AccountsTab({
         </details>
       )}
     </div>
+  );
+}
+
+/** Available credit and a usage bar for a card with a limit. */
+export function CreditMeter({ account }: { account: Account }) {
+  const usage = creditUsage(account);
+  if (!usage) return null;
+  const high = usage.percent >= 80;
+  return (
+    <span className="fin-credit">
+      <small className={usage.available < 0 ? 'fin-out' : ''}>
+        可用 {money(usage.available, account.currency)} / 額度{' '}
+        {money(usage.limit, account.currency)} · 已用 {usage.percent}%
+      </small>
+      <span
+        className={`fin-credit-track${high ? ' high' : ''}`}
+        role="meter"
+        aria-label={`${account.name} 信用額度使用率`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.min(usage.percent, 100)}
+        aria-valuetext={`已用 ${usage.percent}%`}
+      >
+        <span style={{ width: `${Math.min(usage.percent, 100)}%` }} />
+      </span>
+    </span>
   );
 }

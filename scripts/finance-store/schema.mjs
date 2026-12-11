@@ -8,7 +8,7 @@ import { fail } from './values.mjs';
 
 /** @import { FinanceAtomic, FinanceRow } from '../finance-types' */
 
-export const FINANCE_SCHEMA_VERSION = 12;
+export const FINANCE_SCHEMA_VERSION = 13;
 
 /**
  * Opens data/finance.sqlite under the root, migrates it to the current
@@ -232,6 +232,25 @@ export async function openFinanceDatabase(root) {
         db.exec('PRAGMA foreign_keys=ON');
       }
     }
+    // v13: credit limits. Added after the v7 rebuild, which recreates the
+    // accounts table with its original columns.
+    atomic(() => {
+      const has = db
+        .prepare('PRAGMA table_info(accounts)')
+        .all()
+        .some(
+          (column) => /** @type {FinanceRow} */ (column).name === 'creditLimit'
+        );
+      if (!has)
+        db.exec(
+          'ALTER TABLE accounts ADD COLUMN creditLimit INTEGER NOT NULL DEFAULT 0'
+        );
+      if (
+        /** @type {FinanceRow} */ (db.prepare('PRAGMA user_version').get())
+          .user_version < 13
+      )
+        db.exec('PRAGMA user_version=13');
+    });
     const files = createFinanceSource(root);
     atomic(() => files.initialize(db, { legacy: version > 0 && version < 3 }));
     source = files;
