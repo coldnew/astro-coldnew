@@ -72,7 +72,9 @@ jobs:
         run: rtk npm run test:run
 
       - name: Verify standalone notes and publication isolation
-        run: rtk npm run verify:notes
+        # Same chain as `npm run verify:notes`, continuing past failures and
+        # annotating each one so it is visible without the job log.
+        run: rtk proxy node scripts/run-verify-notes.mjs
 
       - name: Verify PWA and offline workflows
         run: |
