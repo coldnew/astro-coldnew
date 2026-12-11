@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## v1.0.0 — 2026-12-11
+
 ### 改善
 
 - Blog 頁尾的「Powered by」改為連到公開的原始碼 repository `astro-coldnew`。
