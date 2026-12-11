@@ -1,7 +1,11 @@
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   contentImageCandidates,
   filterSitemap,
+  finalizeSitemap,
   isIndexable,
   metaContent,
   rewriteImages,
@@ -120,5 +124,18 @@ describe('image hints', () => {
     expect(rewriteImages(html, sizes)).toBe(
       '<article><img src="/a.png" width="100" fetchpriority="high"><img src="/a.png" loading="eager" width="800" height="600"></article>'
     );
+  });
+
+  it('serves the sitemap index at /sitemap.xml too', async () => {
+    const dist = await mkdtemp(join(tmpdir(), 'seo-sitemap-'));
+    const index =
+      '<sitemapindex><sitemap><loc>https://a.test/sitemap-0.xml</loc></sitemap></sitemapindex>';
+    await writeFile(join(dist, 'sitemap-index.xml'), index);
+    await writeFile(join(dist, 'sitemap-0.xml'), '<urlset></urlset>');
+    await finalizeSitemap(dist);
+    expect(await readFile(join(dist, 'sitemap.xml'), 'utf8')).toBe(index);
+    // No index (sitemap disabled): nothing to mirror, no error.
+    const empty = await mkdtemp(join(tmpdir(), 'seo-sitemap-'));
+    await expect(finalizeSitemap(empty)).resolves.toEqual({ removed: 0 });
   });
 });

@@ -392,5 +392,14 @@ export async function finalizeSitemap(dist) {
     removed += result.removed;
     await writeFile(join(root, name), result.xml);
   }
+  // /sitemap.xml is where many tools look first; serve the index there too.
+  try {
+    await writeFile(
+      join(root, 'sitemap.xml'),
+      await readFile(join(root, 'sitemap-index.xml'))
+    );
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+  }
   return { removed };
 }
