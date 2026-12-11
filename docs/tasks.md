@@ -3184,3 +3184,11 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - tag 決策：patch v1.0.1（Astro 7.5、tag CI 修正、兩項筆記修正、繁中 Release notes）。
 - v1.0.1：在乾淨 clone 以 `release:prepare` 產生 `chore(release): v1.0.1`（`6bba336f`）與 annotated tag，推送前先在 Linux 容器演練 tag 專屬步驟（來源檢查、fixture 建置、`verify:release`、打包）皆通過；master 與 tag 以 `--atomic` 一起推送。
 - tag CI 的單元測試遇到 `publication-recovery` 的時序 flake（被 SIGKILL 的 writer 在 `rtk proxy` 底下，子程序結束事件先到、持有 SQLite 鎖的 node 尚未結束）；測試改為等待整個 process group 結束。tag 內容不受影響，需在 GitHub 重跑該 run 的失敗 job 才會建立 Release。
+
+## CI-BROWSER-20261211 — 讓 macOS browser job 的時序失敗可重現
+
+- 以 CPU 滿載（`yes` 佔滿其餘核心）在本機重現 hosted runner 的慢速時序；`page-links` 與 `tree` 可重現，`deletion`（Firefox）、`conflicts`、`toc`、`emoji` 在本機滿載下仍通過，暫不盲改。
+- `tree`：產品問題。「重新命名」尚未開啟的頁面時，在下一個 frame 全選標題，可能早於新頁標題 render；React 寫入新值使選取收合，輸入接在原標題後。改為在該頁 commit 後（`useLayoutEffect`，依 `selectedPath`）才 focus/select。滿載下 4/4 通過。
+- `page-links`：CodeMirror 在清單更新後 75ms 內忽略 Enter（`interactionDelay`），慢機器上 Enter 變成換行；測試等清單 300ms 不變再按 Enter。
+- `db-linked`：`getByLabel('Read …')` 不分大小寫子字串也符合 `Unread …`，且儲存的檢視可能在列 render 後才套用；改為 exact 並等 `Unread` 列消失。
+- tag 決策：無（併入下一個 patch；含一項使用者可見修正）。
