@@ -149,8 +149,13 @@ try {
     const form = page.getByRole('form', { name: '股價走勢設定' });
     await form.getByText('不會讀取你的帳本或持股').waitFor();
 
-    // An unknown symbol keeps the form and says why.
-    await form.getByLabel('上市或上櫃代號').fill('9999');
+    // An unknown symbol keeps the form and says why. Typing straight after
+    // insertion could race the new block's first save (seen in Firefox),
+    // so wait for it and check the field kept what was typed.
+    await until((md) => md.includes('<StockChart'), 'inserted block saved');
+    const code = form.getByLabel('上市或上櫃代號');
+    await code.fill('9999');
+    assert.equal(await code.inputValue(), '9999');
     await form.getByRole('button', { name: '取得股價' }).click();
     await form.getByRole('alert').filter({ hasText: '找不到 9999' }).waitFor();
 
@@ -173,7 +178,7 @@ try {
       .waitFor();
     await chart.getByText('臺灣證券交易所，截至 2026-12-10').waitFor();
     const text = await until(
-      (md) => md.includes('<StockChart'),
+      (md) => md.includes('prices="2026-10-01'),
       'stock chart saved'
     );
     assert.match(text, /symbol="2330"/);
