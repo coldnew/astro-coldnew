@@ -192,6 +192,7 @@ export function createFinanceInvestments({
     const positions = new Map();
     for (const row of rows) {
       const key = `${row.accountId}\n${row.symbol}`;
+      /** @type {FinancePosition} */
       const position = positions.get(key) ?? {
         accountId: row.accountId,
         symbol: row.symbol,
