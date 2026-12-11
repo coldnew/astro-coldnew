@@ -350,7 +350,20 @@ for (const phase of ['beforeCommit', 'afterCommit']) {
     );
     if (!child.pid) throw new Error('Could not start publication writer');
     const writerPid = child.pid;
-    const exited = new Promise((resolve) => child.once('exit', resolve));
+    // The direct child is `rtk proxy`; the writer holding the SQLite lock is
+    // its node child. Wait until the whole process group is gone.
+    const childExited = new Promise((resolve) => child.once('exit', resolve));
+    const exited = childExited.then(async () => {
+      for (let attempt = 0; attempt < 200; attempt++) {
+        try {
+          process.kill(-writerPid, 0);
+        } catch {
+          return;
+        }
+        await delay(25);
+      }
+      throw new Error('Publication writer process group did not exit');
+    });
     let errors = '';
     child.stderr.on('data', (chunk) => {
       errors += chunk;
