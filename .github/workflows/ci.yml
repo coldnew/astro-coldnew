@@ -63,10 +63,10 @@ jobs:
       - name: Type check
         run: rtk proxy npx astro check
 
-      # Unit tests include a browser-backed agent tool (inspect_site), so
-      # Chromium is installed first.
-      - name: Install Chromium for unit tests
-        run: rtk proxy npx playwright install --with-deps chromium
+      # Unit tests include a browser-backed agent tool (inspect_site), and the
+      # public output checks use Chromium and Firefox.
+      - name: Install browsers for tests and public output checks
+        run: rtk proxy npx playwright install --with-deps chromium firefox
 
       - name: Test
         run: rtk npm run test:run
