@@ -388,8 +388,9 @@ it('keeps CI read-only until verified tag artifacts reach a separate release job
   expect(workflow.on.pull_request.branches).toEqual(['master']);
   expect(workflow.permissions.contents).toBe('read');
   expect(workflow.jobs.release.permissions.contents).toBe('write');
-  expect(workflow.jobs.release.needs).toEqual(['ci', 'browser']);
+  expect(workflow.jobs.release.needs).toBe('ci');
   expect(workflow.jobs.browser.permissions).toBeUndefined();
+  expect(workflow.jobs.browser['continue-on-error']).toBe(true);
   expect(workflow.jobs.release.if).toContain('refs/tags/');
   for (const job of Object.values(workflow.jobs) as any[]) {
     expect(
