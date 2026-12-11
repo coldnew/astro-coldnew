@@ -10,6 +10,7 @@ import {
   totals,
 } from '../finance-app-model';
 import { CreditMeter } from './AccountsTab';
+import { BudgetAlerts } from './BudgetAlerts';
 import { ForecastSection } from './ForecastSection';
 import type { Shared } from './finance-types';
 import { GoalsSummary } from './GoalsSummary';
@@ -22,6 +23,7 @@ export function OverviewTab(
     onShowAccount: (id: string) => void;
     onShowBills: () => void;
     onShowGoals: () => void;
+    onShowBudgets: () => void;
     onOpenPage: (path: string) => void;
   }
 ) {
@@ -143,6 +145,12 @@ export function OverviewTab(
           </ul>
         </section>
       )}
+      <BudgetAlerts
+        overview={overview}
+        call={call}
+        version={version}
+        onShowBudgets={props.onShowBudgets}
+      />
       <ForecastSection
         overview={overview}
         call={call}

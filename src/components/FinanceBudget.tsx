@@ -33,6 +33,14 @@ const money = (minor: number, currency: string) =>
     maximumFractionDigits: DECIMALS[currency] ?? 2,
   }).format(minor / 10 ** (DECIMALS[currency] ?? 2));
 
+/**
+ * Share of a budget line in use: above 1 when overspent (spending with
+ * nothing available counts as over); above 0.85 is near the limit.
+ */
+export const budgetRatio = (line: Pick<BudgetLine, 'available' | 'spent'>) =>
+  line.available > 0 ? line.spent / line.available : line.spent > 0 ? 1.01 : 0;
+export const NEAR_BUDGET = 0.85;
+
 /** Days left in `month` counting today, when it is the current month. */
 function daysLeft(month: string, today = new Date()) {
   const current = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
@@ -67,12 +75,7 @@ export function FinanceBudget({
       )}
       <ul>
         {report.lines.map((line) => {
-          const ratio =
-            line.available > 0
-              ? line.spent / line.available
-              : line.spent > 0
-                ? 1.01
-                : 0;
+          const ratio = budgetRatio(line);
           const label = line.category || '全部支出';
           return (
             <li key={line.id} aria-label={`預算 ${label}`}>
@@ -89,7 +92,7 @@ export function FinanceBudget({
                 </span>
               </div>
               <div
-                className={`fin-budget-bar ${ratio > 1 ? 'over' : ratio > 0.85 ? 'near' : ''}`}
+                className={`fin-budget-bar ${ratio > 1 ? 'over' : ratio > NEAR_BUDGET ? 'near' : ''}`}
                 role="progressbar"
                 aria-label={`${label} 已用`}
                 aria-valuemin={0}

@@ -3239,3 +3239,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-MW08 付款對象管理：分類分頁的「付款對象」列出收支交易的對象（筆數、最近日期、各幣別支出／收入，依使用次數排序，可搜尋，一次顯示 50 個）；改名套用到所有交易（含已刪除，還原後仍是新名稱；revision 遞增並重算 hash）與排程，改成既有名稱即合併並先確認。Store `payees`／`renamePayee`，API `GET /payees`、`POST /payees/rename`。
   - 驗證：`finance-v2` 付款對象測試（筆數與多幣別合計、已刪除不計入但會改名、排程同步改名、合併、寫入來源、錯誤訊息）；Chromium／Firefox `finance-rules`（合併、合併後筆數與合計、API 查無舊名、改名）；`astro check` 0 errors。
   - Tag 決策：minor（新功能），累積於 Unreleased。
+- [x] FIN-MW09 總覽的預算提醒：本月主幣別預算中已用超過 85%（與預算頁的「接近」相同門檻，共用 `budgetRatio`／`NEAR_BUDGET`）或超支的分類，依使用率排序，「看預算」前往預算分頁；沒有時不顯示。
+  - 驗證：`finance-budget.test.ts`；Chromium／Firefox `finance-budget`（超支後總覽顯示「全部支出 超支 TWD 100.00」並可前往預算）、`finance-app`、`finance-bills`；`astro check` 0 errors。
+  - Tag 決策：patch 等級的改善，累積於 Unreleased。

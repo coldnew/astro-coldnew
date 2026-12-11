@@ -171,6 +171,16 @@ try {
       .first();
     await all.getByText('超支 TWD 100.00').waitFor();
     assert.equal(await all.locator('.fin-budget-bar.over').count(), 1);
+    // The overview warns about it.
+    await app.getByRole('tab', { name: '總覽' }).click();
+    const alerts = app.getByRole('region', { name: '預算提醒' });
+    await alerts
+      .getByRole('listitem')
+      .filter({ hasText: '全部支出' })
+      .getByText('超支 TWD 100.00')
+      .waitFor();
+    await alerts.getByRole('button', { name: '看預算' }).click();
+    await app.getByRole('tab', { name: '預算', selected: true }).waitFor();
 
     // The note block shows the same budgets, privately.
     const note = (
@@ -354,7 +364,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: rolling budget from last month, carried amount and progress, this-month override, unbudgeted spending, overspent whole budget, private note block, publish refusal, delete, savings goals (by hand and linked, on the overview, note block and publish refusal, reached, deleted) and 390px passed.`
+      `${name}: rolling budget from last month, carried amount and progress, this-month override, unbudgeted spending, overspent whole budget with an overview alert, private note block, publish refusal, delete, savings goals (by hand and linked, on the overview, note block and publish refusal, reached, deleted) and 390px passed.`
     );
   }
 } catch (error) {
