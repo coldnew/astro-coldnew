@@ -3182,3 +3182,5 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
   - 瀏覽器驗證（約 60 分鐘）移到 `macos-15` 的 `browser` job，`continue-on-error`，release 只依賴 Linux 的 `ci` job。原因：這組腳本從未在 hosted runner 通過；本機 macOS 全數通過，但 Linux 與 macOS runner 都有約 8 支（多為 Firefox）因時序失敗。
   - 待辦：逐一讓 `browser` job 穩定後改回阻擋發版；發版前在本機跑完整瀏覽器驗證。
 - tag 決策：patch v1.0.1（Astro 7.5、tag CI 修正、兩項筆記修正、繁中 Release notes）。
+- v1.0.1：在乾淨 clone 以 `release:prepare` 產生 `chore(release): v1.0.1`（`6bba336f`）與 annotated tag，推送前先在 Linux 容器演練 tag 專屬步驟（來源檢查、fixture 建置、`verify:release`、打包）皆通過；master 與 tag 以 `--atomic` 一起推送。
+- tag CI 的單元測試遇到 `publication-recovery` 的時序 flake（被 SIGKILL 的 writer 在 `rtk proxy` 底下，子程序結束事件先到、持有 SQLite 鎖的 node 尚未結束）；測試改為等待整個 process group 結束。tag 內容不受影響，需在 GitHub 重跑該 run 的失敗 job 才會建立 Release。
