@@ -197,6 +197,21 @@ try {
     const completion = page.locator('.cm-tooltip-autocomplete');
     await completion.getByText('Rust 進階').first().waitFor();
     await completion.getByRole('option', { selected: true }).waitFor();
+    // CodeMirror ignores Enter for 75ms after the list updates, and a slow
+    // machine can still be answering the last keystroke: wait until the list
+    // has stayed the same for 300ms.
+    await page.waitForFunction(
+      () =>
+        new Promise((resolve) => {
+          const html = () =>
+            document.querySelector('.cm-tooltip-autocomplete')?.innerHTML;
+          const before = html();
+          setTimeout(
+            () => resolve(before !== undefined && before === html()),
+            300
+          );
+        })
+    );
     await page.keyboard.press('Enter');
     const sourceLink = `參見 [Rust 進階](page:${advanced.id})`;
     saved = await until(source.id, (post) =>

@@ -156,11 +156,15 @@ try {
       'view saved'
     );
     await page.reload();
-    await linked.getByLabel(`Read ${name}：名稱`).waitFor();
-    assert.equal(await linked.getByLabel(`Unread ${name}：名稱`).count(), 0);
+    // Labels match case-insensitively by substring, so "Read" also finds
+    // "Unread"; the saved view can apply a moment after the rows render.
+    await linked.getByLabel(`Read ${name}：名稱`, { exact: true }).waitFor();
+    await linked
+      .getByLabel(`Unread ${name}：名稱`, { exact: true })
+      .waitFor({ state: 'detached' });
 
     // Typing in a cell stays in the cell (no / menu, no editor changes).
-    const title = linked.getByLabel(`Read ${name}：名稱`);
+    const title = linked.getByLabel(`Read ${name}：名稱`, { exact: true });
     await title.fill(`Read/${name}`);
     await title.press('Enter');
     await delay(300);
