@@ -1531,8 +1531,12 @@
   .cms-page-settings .cms-form :is(input, select) { min-height: 40px; font-size: 16px; }
   .cms-publication-actions button { width: 100%; min-height: 44px; }
   .cms-editor-tools { flex-wrap: wrap; justify-content: flex-start; }
-  .cms-editor-status { flex-wrap: wrap; gap: 4px 8px; }
-  .cms-editor-status span, .cms-editor-status strong { white-space: normal; }
+  /* One line that scrolls sideways: wrapping let a selection count change its
+     height and move the text under the pointer mid-drag. */
+  .cms-editor-status { flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .cms-editor-status::-webkit-scrollbar { display: none; }
+  .cms-editor-status span, .cms-editor-status strong { flex: none; }
+  .cms-editor-status [role=status] { order: -1; }
   .cms-editor-status strong { margin-left: 0; }
   .cms-view-toggle button, .cms-format-bar button, .cms-snippets button, .cms-source-tools summary, .cms-media-drop, .cms-knowledge-insert button { min-height: 44px; }
   .cms-format-bar { border-right: 0; }
