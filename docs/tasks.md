@@ -3164,3 +3164,15 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 修正：兩個 job 在 checkout 後以 `git fetch --no-tags origin "+refs/tags/$TAG:refs/tags/$TAG"` 取回 annotated tag；`release-ci.test.ts` 11 項通過。
 - 已推送的 tag 指向不含此修正的 workflow，重跑同一 tag 仍會失敗；master CI 也因 lint（斷開的 workspace symlink）與既有測試失敗而未綠。v1.0.0 的 GitHub Release 需另行決定處理方式。
 - tag 決策：併入下一個 patch。
+
+## CI-GREEN-20261211 — 讓 master CI 恢復通過
+
+- 以全新 clone 依 `.github/workflows/ci.yml` 順序重現 CI；`verify:notes` 鏈逐支單獨執行（85 支）以取得完整失敗清單，再逐一判斷是測試過時或產品回歸。
+- Lint：`CmsApp.tsx` import 順序（iOS 改版時加入的 `MobileTabBar`）；`biome.json` schema 版本對齊 2.4.12。
+- 產品回歸（以 `git bisect` 定位）：
+  - `verify-notes-save-state`：`9db89cd4` 讓每次儲存都寫入 `updatedAt`，內容未變更的後續儲存也改動 revision，另一分頁接手並確認後，原分頁合法重試得到 409。改為內容與欄位皆未變更時不加時間戳記。
+  - `verify-notes-colors`（390px）：`c116ea8d` 在狀態列加入建立／更新日期後，手機寬度狀態列換行，拖曳選取時出現「選取 N 字」使高度 28→46px、內文下移，選取落點錯誤。窄螢幕改為單行橫向捲動、選取統計置前。
+- 過時測試：page-routes 快照加入 `createdAt`；workspace-backup 還原後不比對檔案建立時間；finance-v2 整體預算補 `since`（原依「本月」起算，跨到 12 月即失敗）；inline-ai 整篇文章動作僅限 document；cms.css 兩個原始色改為 light/dark token。
+- 過時瀏覽器驗證：建置 Blog 的隔離 workspace 補 `pages/meta.json`（`published: true`）；`/連結` 改為「轉為卡片」；frontmatter 驗證接受附加的 `createdAt`／`updatedAt`（原有行仍逐位元比對）；行動版圖片以編輯欄寬判斷。
+- Release notes：Release 內文在 CHANGELOG 段落後附「提交紀錄」（依 Conventional Commit 類型分組的繁中標題）與翻譯後的 GitHub 產生內容。
+- tag 決策：patch v1.0.1（Astro 7.5、tag CI 修正、兩項筆記修正）。
