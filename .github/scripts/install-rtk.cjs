@@ -3,11 +3,19 @@ const { createHash } = require('node:crypto');
 const { mkdir, writeFile } = require('node:fs/promises');
 const path = require('node:path');
 const { gunzipSync } = require('node:zlib');
+// Pinned v0.30.1 builds by runner platform; checksums match the release's digests.
+const BUILDS = {
+  'linux-x64': ['rtk-x86_64-unknown-linux-musl.tar.gz', '76aba547faf3c7210f2cdf145078e69e46fb5e5d9e29c2e04067c15c372bf4d7'],
+  'darwin-arm64': ['rtk-aarch64-apple-darwin.tar.gz', 'e7f5ce09aa8f6b3347c1be708a1850927520e33c2a24cdadf04b2ff68fb6b76c'],
+};
 module.exports = async ({ core }) => {
-  const response = await fetch('https://github.com/rtk-ai/rtk/releases/download/v0.30.1/rtk-x86_64-unknown-linux-musl.tar.gz', { signal: AbortSignal.timeout(120_000) });
+  const build = BUILDS[`${process.platform}-${process.arch}`];
+  if (!build) throw new Error(`No pinned rtk build for ${process.platform}-${process.arch}`);
+  const [asset, checksum] = build;
+  const response = await fetch(`https://github.com/rtk-ai/rtk/releases/download/v0.30.1/${asset}`, { signal: AbortSignal.timeout(120_000) });
   if (!response.ok) throw new Error(`rtk download failed: ${response.status}`);
   const archive = Buffer.from(await response.arrayBuffer());
-  if (createHash('sha256').update(archive).digest('hex') !== '76aba547faf3c7210f2cdf145078e69e46fb5e5d9e29c2e04067c15c372bf4d7') throw new Error('rtk archive checksum mismatch');
+  if (createHash('sha256').update(archive).digest('hex') !== checksum) throw new Error('rtk archive checksum mismatch');
   const tar = gunzipSync(archive);
   let binary;
   for (let offset = 0; offset + 512 <= tar.length;) {
