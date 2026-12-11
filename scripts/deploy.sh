@@ -98,3 +98,11 @@ echo "Pushing to origin master..."
 git -C "$TARGET_DIR" push origin master
 
 echo "Deploy complete."
+
+# Tell IndexNow engines (Bing and others) which pages this deploy changed,
+# once GitHub Pages serves them. A failure never fails the deploy.
+if [[ "${INDEXNOW:-1}" != "0" ]]; then
+  echo "Notifying IndexNow of changed pages..."
+  node scripts/indexnow.mjs --deploy "$TARGET_DIR" --submit ||
+    echo "Warning: IndexNow submission failed; resubmit with: node scripts/indexnow.mjs --deploy \"$TARGET_DIR\" --submit" >&2
+fi

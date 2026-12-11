@@ -6,8 +6,13 @@
 //   node scripts/indexnow.mjs --all                 preview every sitemap URL
 //   node scripts/indexnow.mjs URL…                   preview the given URLs
 //   node scripts/indexnow.mjs --all --submit        check the live key, submit
+//   node scripts/indexnow.mjs --deploy DIR --submit  pages the last deploy
+//                                                    commit in DIR changed,
+//                                                    once the site serves it
+import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 export const INDEXNOW_KEY = '444893af809d4e63988611cf4931244e';
@@ -67,6 +72,76 @@ export function indexNowBodies(urls, { siteUrl, key = INDEXNOW_KEY }) {
   return bodies;
 }
 
+/** Public page URL of a static output file; undefined for other files. */
+export function pageUrlForFile(file, siteUrl) {
+  if (!file.endsWith('.html')) return undefined;
+  const page =
+    file === 'index.html' || file.endsWith('/index.html')
+      ? file.slice(0, -'index.html'.length)
+      : file;
+  return new URL(`/${page}`, siteUrl).href;
+}
+
+/** Pairs from `git diff --name-status --no-renames -z`. */
+export function parseNameStatus(output) {
+  const parts = output.split('\0').filter(Boolean);
+  const pairs = [];
+  for (let index = 0; index + 1 < parts.length; index += 2)
+    pairs.push([parts[index], parts[index + 1]]);
+  return pairs;
+}
+
+/**
+ * URLs a deploy commit changed: indexable (sitemap) pages it added or
+ * modified, and pages it removed, so engines also learn about the removal.
+ */
+export function deployChangedUrls(changes, { siteUrl, sitemap }) {
+  const listed = new Set(sitemap);
+  const urls = [];
+  for (const [status, file] of changes) {
+    const url = pageUrlForFile(file, siteUrl);
+    if (url && (status === 'D' || listed.has(url))) urls.push(url);
+  }
+  return urls;
+}
+
+/** Wait until the site serves the build that was just deployed. */
+async function waitForLiveBuild(siteUrl, commit, timeoutMs = 10 * 60_000) {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      const response = await fetch(
+        new URL(`/build-info.json?indexnow=${Date.now()}`, siteUrl),
+        { cache: 'no-store', signal: AbortSignal.timeout(15_000) }
+      );
+      if (response.ok && (await response.json()).commit === commit) return;
+    } catch {}
+    if (Date.now() > until)
+      throw new Error(`${siteUrl} did not serve build ${commit} in time.`);
+    await delay(10_000);
+  }
+}
+
+async function deployUrls(target, siteUrl) {
+  const git = (...args) =>
+    execFileSync('git', ['-C', target, '-c', 'core.quotePath=false', ...args], {
+      encoding: 'utf8',
+    });
+  if (!git('log', '-1', '--format=%s').startsWith('chore: deploy site'))
+    throw new Error(`The last commit in ${target} is not a site deploy.`);
+  const dist = path.join(root, 'dist');
+  const urls = deployChangedUrls(
+    parseNameStatus(
+      git('diff', '--name-status', '--no-renames', '-z', 'HEAD~1', 'HEAD')
+    ),
+    { siteUrl, sitemap: await builtSitemapUrls(dist, siteUrl) }
+  );
+  const { commit } = JSON.parse(
+    await readFile(path.join(dist, 'build-info.json'), 'utf8')
+  );
+  return { urls, commit };
+}
+
 const RESPONSES = {
   200: 'accepted',
   202: 'received; the key is still being validated',
@@ -80,12 +155,27 @@ async function main(args) {
   const submit = args.includes('--submit');
   const all = args.includes('--all');
   const siteUrl = process.env.BLOG_SITE_URL || 'https://coldnew.github.io';
-  const explicit = args.filter((arg) => !arg.startsWith('--'));
-  if (all === Boolean(explicit.length))
-    throw new Error('Pass --all or a list of URLs (not both).');
-  const urls = all
-    ? await builtSitemapUrls(path.join(root, 'dist'), siteUrl)
-    : explicit;
+  const deployIndex = args.indexOf('--deploy');
+  const deployTarget = deployIndex >= 0 ? args[deployIndex + 1] : undefined;
+  if (deployIndex >= 0 && !deployTarget)
+    throw new Error('Pass the deploy checkout after --deploy.');
+  const explicit = args.filter(
+    (arg, index) => !arg.startsWith('--') && index !== deployIndex + 1
+  );
+  if (
+    [all, Boolean(explicit.length), Boolean(deployTarget)].filter(Boolean)
+      .length !== 1
+  )
+    throw new Error('Pass one of --all, --deploy DIR or a list of URLs.');
+  let urls = explicit;
+  let liveCommit;
+  if (all) urls = await builtSitemapUrls(path.join(root, 'dist'), siteUrl);
+  if (deployTarget)
+    ({ urls, commit: liveCommit } = await deployUrls(deployTarget, siteUrl));
+  if (!urls.length) {
+    console.log('IndexNow: no changed pages to submit.');
+    return;
+  }
   const bodies = indexNowBodies(urls, { siteUrl });
   const count = bodies.reduce((sum, body) => sum + body.urlList.length, 0);
   if (!submit) {
@@ -99,6 +189,8 @@ async function main(args) {
   }
   const keyLocation = bodies[0]?.keyLocation;
   if (!keyLocation) throw new Error('No URLs to submit.');
+  // Engines crawl soon after a submission; let GitHub Pages publish first.
+  if (liveCommit) await waitForLiveBuild(siteUrl, liveCommit);
   const live = await fetch(keyLocation, {
     signal: AbortSignal.timeout(15_000),
   });

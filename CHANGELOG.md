@@ -6,7 +6,7 @@
 
 ### 改善
 
-- 新增 IndexNow 支援：Blog 根目錄提供金鑰檔，`scripts/indexnow.mjs` 可在部署後把新增或修改的網址通知 Bing 等搜尋引擎（預設只預覽，`--submit` 才送出）。
+- 新增 IndexNow 支援：Blog 根目錄提供金鑰檔；每次部署上線後，自動把這次新增、修改或移除的頁面通知 Bing 等搜尋引擎（失敗只警告，`INDEXNOW=0` 可略過）。
 
 ### 修復
 

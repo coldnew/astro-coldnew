@@ -3197,5 +3197,5 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 
 - 金鑰檔 `public/444893af809d4e63988611cf4931244e.txt`（內容即金鑰，部署到網站根目錄；IndexNow 金鑰設計上即公開）。
 - `scripts/indexnow.mjs`：由 `dist/` 的 sitemap index 取得網址（`--all`）或接受指定網址；去重、拒絕其他 host、每次最多 10,000 筆；預設只預覽，`--submit` 先確認線上金鑰檔一致再送到 `api.indexnow.org`。單元測試涵蓋金鑰檔、sitemap 解析、請求內容與分批。
-- 未接入 `deploy`：送出是對外動作，與部署分開；需先部署讓金鑰檔上線。
+- 依使用者要求接入發布流程：`deploy.sh` push 後執行 `indexnow.mjs --deploy`，以部署 repo 最後一次提交（`git diff --name-status HEAD~1 HEAD`）找出變更頁面，只送出 sitemap 內的新增／修改頁面與被移除頁面；先等線上 `build-info.json` 的 commit 等於這次建置（最多 10 分鐘）並確認金鑰檔。失敗只警告不影響部署，`INDEXNOW=0` 略過。
 - tag 決策：無（併入下一個 patch）。

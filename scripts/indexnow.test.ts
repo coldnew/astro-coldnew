@@ -4,9 +4,12 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 import {
   builtSitemapUrls,
+  deployChangedUrls,
   INDEXNOW_KEY,
   indexNowBodies,
   MAX_URLS,
+  pageUrlForFile,
+  parseNameStatus,
   sitemapLocations,
 } from './indexnow.mjs';
 
@@ -61,4 +64,44 @@ it('splits large submissions and refuses other hosts', () => {
   expect(() => indexNowBodies(['https://example.com/x'], { siteUrl })).toThrow(
     /Not on coldnew\.github\.io/
   );
+});
+
+it('maps static output files to page URLs', () => {
+  expect(pageUrlForFile('index.html', siteUrl)).toBe(`${siteUrl}/`);
+  expect(pageUrlForFile('blog/中文/index.html', siteUrl)).toBe(
+    `${siteUrl}/blog/%E4%B8%AD%E6%96%87/`
+  );
+  expect(pageUrlForFile('404.html', siteUrl)).toBe(`${siteUrl}/404.html`);
+  expect(pageUrlForFile('_astro/app.js', siteUrl)).toBeUndefined();
+});
+
+it('submits changed sitemap pages and removed pages from a deploy', () => {
+  const changes = parseNameStatus(
+    [
+      'M',
+      'blog/中文/index.html',
+      'A',
+      'blog/new/index.html',
+      'M',
+      'tags/x/index.html',
+      'D',
+      'blog/old/index.html',
+      'M',
+      '_astro/app.js',
+      'M',
+      'sitemap-0.xml',
+      '',
+    ].join('\0')
+  );
+  expect(changes[0]).toEqual(['M', 'blog/中文/index.html']);
+  expect(
+    deployChangedUrls(changes, {
+      siteUrl,
+      sitemap: [`${siteUrl}/blog/%E4%B8%AD%E6%96%87/`, `${siteUrl}/blog/new/`],
+    })
+  ).toEqual([
+    `${siteUrl}/blog/%E4%B8%AD%E6%96%87/`,
+    `${siteUrl}/blog/new/`,
+    `${siteUrl}/blog/old/`,
+  ]);
 });
