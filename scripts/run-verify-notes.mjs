@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Runs every step of the `verify:notes` chain, even after a failure, so one CI
-// run reports all of them. Each failure becomes a GitHub Actions error
-// annotation with the end of its output: annotations are readable from the
-// public API, where the job log is not.
+// Runs every step of an npm `a && b` chain (default `verify:notes`), even
+// after a failure, so one CI run reports all of them. Each failure becomes a
+// GitHub Actions error annotation with the end of its output: annotations are
+// readable from the public API, where the job log is not.
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -59,7 +59,9 @@ const run = (step) =>
 async function main() {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const pkg = JSON.parse(readFileSync(`${root}/package.json`, 'utf8'));
-  const steps = chainSteps(pkg.scripts['verify:notes']);
+  const script = process.argv[2] ?? 'verify:notes';
+  const steps = chainSteps(pkg.scripts[script]);
+  if (!steps.length) throw new Error(`No npm script ${script}`);
   process.chdir(root);
   const failed = [];
   for (const [index, step] of steps.entries()) {
@@ -74,7 +76,7 @@ async function main() {
     }
     failed.push(step);
     console.log(
-      `::error title=${escapeProperty(`verify:notes failed: ${step}`)}::${escapeAnnotation(
+      `::error title=${escapeProperty(`${script} failed: ${step}`)}::${escapeAnnotation(
         `exit ${code ?? signal} after ${seconds}s\n${failureTail(output)}`
       )}`
     );
