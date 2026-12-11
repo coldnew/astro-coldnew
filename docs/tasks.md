@@ -3192,3 +3192,10 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - `page-links`：CodeMirror 在清單更新後 75ms 內忽略 Enter（`interactionDelay`），慢機器上 Enter 變成換行；測試等清單 300ms 不變再按 Enter。
 - `db-linked`：`getByLabel('Read …')` 不分大小寫子字串也符合 `Unread …`，且儲存的檢視可能在列 render 後才套用；改為 exact 並等 `Unread` 列消失。
 - tag 決策：無（併入下一個 patch；含一項使用者可見修正）。
+
+## SEO-INDEXNOW-20261211 — IndexNow 提交
+
+- 金鑰檔 `public/444893af809d4e63988611cf4931244e.txt`（內容即金鑰，部署到網站根目錄；IndexNow 金鑰設計上即公開）。
+- `scripts/indexnow.mjs`：由 `dist/` 的 sitemap index 取得網址（`--all`）或接受指定網址；去重、拒絕其他 host、每次最多 10,000 筆；預設只預覽，`--submit` 先確認線上金鑰檔一致再送到 `api.indexnow.org`。單元測試涵蓋金鑰檔、sitemap 解析、請求內容與分批。
+- 未接入 `deploy`：送出是對外動作，與部署分開；需先部署讓金鑰檔上線。
+- tag 決策：無（併入下一個 patch）。

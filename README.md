@@ -77,6 +77,18 @@ npm run deploy           # 驗證後同步到 GitHub Pages 儲存庫並 push
 
 `public/` 內的檔案一律公開；私人附件請放在工作區內。
 
+### 通知搜尋引擎（IndexNow）
+
+部署後可用 [IndexNow](https://www.indexnow.org/) 通知 Bing 等搜尋引擎重新抓取。金鑰檔 `public/444893af809d4e63988611cf4931244e.txt` 會隨 Blog 部署到網站根目錄，搜尋引擎以它確認提交來源；金鑰本來就是公開的。
+
+```sh
+node scripts/indexnow.mjs --all            # 預覽 dist/ sitemap 中的所有網址
+node scripts/indexnow.mjs URL…             # 預覽指定網址
+node scripts/indexnow.mjs --all --submit   # 確認線上金鑰檔後送出
+```
+
+只有加上 `--submit` 才會連線；送出前會先確認網站已提供相同的金鑰檔。一般只需送出新增或修改的文章網址，全部重送請留給大改版。
+
 ## 專案結構
 
 | 路徑 | 內容 |
