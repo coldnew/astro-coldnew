@@ -15,6 +15,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
+import { writePublishedBlogMeta } from './lib/verify-blog-meta.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-twitter-'))
@@ -23,6 +24,7 @@ let server, browser;
 const requests = [];
 try {
   await mkdir(path.join(root, 'pages'), { recursive: true });
+  await writePublishedBlogMeta(path.join(root, 'pages'));
   const avatarPng = (
     await sharp({
       create: { width: 96, height: 96, channels: 3, background: '#1d9bf0' },

@@ -161,7 +161,7 @@ try {
       () => document.activeElement?.getAttribute('aria-label') === '連結網址'
     );
     const asCard = () =>
-      page.getByRole('button', { name: '書籤卡片', exact: true }).click();
+      page.getByRole('button', { name: '轉為卡片', exact: true }).click();
 
     // A failing address keeps the form and says why.
     await page.keyboard.type(`${siteOrigin}/missing`);

@@ -7,6 +7,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
 import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
+import { writePublishedBlogMeta } from './lib/verify-blog-meta.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-x-grid-'))
@@ -17,6 +18,7 @@ const source = `## First heading\n\nBefore **bold**.\n\n${cardSource('First')}\n
 let server, browser;
 try {
   await mkdir(path.join(root, 'pages'));
+  await writePublishedBlogMeta(path.join(root, 'pages'));
   const finder = createServer();
   await new Promise((r) => finder.listen(0, '127.0.0.1', r));
   const port = finder.address().port;

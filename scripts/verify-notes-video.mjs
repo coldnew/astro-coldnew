@@ -7,6 +7,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
 import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
+import { writePublishedBlogMeta } from './lib/verify-blog-meta.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-video-'))
@@ -17,6 +18,7 @@ const legacy =
 const source = `Before **bold**.\n\n${legacy}\n\nMiddle paragraph.\n\n<VideoEmbed url="https://youtu.be/NWnbgwFU1Xg?t=90" title="New talk" caption="Original caption" />\n\n${legacy.replace('Legacy talk', 'Untouched legacy')}\n\n<iframe src="https://example.com/keep" title="Unknown iframe" data-keep="yes" />\n\nEnd paragraph.\n`;
 try {
   await mkdir(path.join(root, 'pages'));
+  await writePublishedBlogMeta(path.join(root, 'pages'));
   const finder = createServer();
   await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
   const port = finder.address().port;

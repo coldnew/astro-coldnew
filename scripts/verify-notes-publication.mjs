@@ -16,6 +16,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { exportBlog } from './export-blog.mjs';
+import { writePublishedBlogMeta } from './lib/verify-blog-meta.mjs';
 import {
   createPublicationStore,
   publishedAssetPath,
@@ -55,6 +56,7 @@ async function command(args, env) {
 }
 try {
   await mkdir(notesRoot);
+  await writePublishedBlogMeta(notesRoot);
   const aiSecret = `AI_SECRET_${token}`;
   await writeFile(
     path.join(root, 'server-settings.json'),

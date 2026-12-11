@@ -447,8 +447,13 @@ try {
   for (const img of await page.locator('.cms-image-open img').all()) {
     await img.scrollIntoViewIfNeeded();
     const box = await img.boundingBox();
+    // Within the editor's text column (its side padding), never the viewport edge.
+    const column = await img.evaluate(
+      (element) =>
+        element.closest('.yoopta-slate')?.getBoundingClientRect().width ?? 0
+    );
     assert(
-      box.width <= 342 && box.x >= 0 && box.x + box.width <= 390,
+      box.width <= column + 0.5 && box.x > 0 && box.x + box.width < 390,
       'Mobile image fits'
     );
     assert(

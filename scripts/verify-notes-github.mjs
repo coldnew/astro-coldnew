@@ -177,7 +177,7 @@ try {
       () => document.activeElement?.getAttribute('aria-label') === '連結網址'
     );
     const asCard = () =>
-      page.getByRole('button', { name: 'GitHub 卡片', exact: true }).click();
+      page.getByRole('button', { name: '轉為卡片', exact: true }).click();
     const options = page.getByRole('dialog', {
       name: 'GitHub 卡片排版設定',
       exact: true,

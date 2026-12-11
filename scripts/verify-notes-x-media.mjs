@@ -151,7 +151,7 @@ await import(${JSON.stringify(pathToFileURL(path.resolve('scripts/notes-server.t
     await page
       .getByRole('textbox', { name: '連結網址', exact: true })
       .fill(`https://x.com/media_author/status/7${name.length}7`);
-    await page.getByRole('button', { name: 'X 貼文卡片', exact: true }).click();
+    await page.getByRole('button', { name: '轉為卡片', exact: true }).click();
     await page
       .locator('[data-knowledge="x-post"] video.x-post-card-video')
       .waitFor();

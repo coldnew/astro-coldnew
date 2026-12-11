@@ -85,6 +85,21 @@ try {
     );
     await writeFile(file, original);
     const header = (text) => text.slice(0, text.indexOf('\n---\n', 4) + 5);
+    // Saving appends the editor timestamps (createdAt from the legacy date);
+    // every existing line stays byte-for-byte.
+    const stamped = (text) => {
+      const head = header(text);
+      const match = head.match(
+        /createdAt: '([^']+)'\nupdatedAt: '([^']+)'\n---\n$/
+      );
+      assert(match, `editor timestamps appended:\n${head}`);
+      assert.equal(match[1], '2017-05-11T15:43:00.000Z');
+      assert(!Number.isNaN(Date.parse(match[2])));
+      return head.replace(
+        /createdAt: '[^']+'\nupdatedAt: '[^']+'\n(?=---\n$)/,
+        ''
+      );
+    };
     const until = async (predicate, label) => {
       for (let i = 0; ; i++) {
         const text = await readFile(
@@ -134,7 +149,7 @@ try {
       (text) => text.includes('Original body. Edited.'),
       'body edit'
     );
-    assert.equal(header(edited), header(original));
+    assert.equal(stamped(edited), header(original));
     // Editing the title changes only the title line.
     const title = page.getByRole('textbox', { name: '筆記標題', exact: true });
     await title.fill('Legacy post renamed');
@@ -143,7 +158,7 @@ try {
       'title edit'
     );
     assert.equal(
-      header(renamed),
+      stamped(renamed),
       header(original).replace(
         'title: Legacy post\n',
         'title: Legacy post renamed\n'
