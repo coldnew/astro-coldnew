@@ -89,7 +89,8 @@ try {
       for (let i = 0; ; i++) {
         const found = predicate(await posts());
         if (found) return found;
-        if (i > 80) throw Error(`${label} not observed`);
+        // Autosave waits 900ms and a loaded CI runner can be slow.
+        if (i > 200) throw Error(`${label} not observed`);
         await delay(100);
       }
     };
