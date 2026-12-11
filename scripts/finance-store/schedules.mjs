@@ -1,7 +1,15 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
 import { CURRENCIES } from '../finance-currencies.mjs';
-import { date, fail, moneyMinor, text, today, uuid } from './values.mjs';
+import {
+  date,
+  fail,
+  financeMonth,
+  moneyMinor,
+  text,
+  today,
+  uuid,
+} from './values.mjs';
 
 /** @import { FinanceDeps, FinancePayload, FinanceRow } from '../finance-types' */
 
@@ -416,6 +424,66 @@ export function createFinanceSchedules({
     });
   }
   /**
+   * Every occurrence in a month for a calendar: open ones as in `upcoming`
+   * (paused schedules left out), recorded ones as `paid` with the recorded
+   * transaction's amount, and skipped ones as `skipped`.
+   *
+   * @param {string} workspace
+   * @param {unknown} month `YYYY-MM`
+   * @param {string} [on] today, `YYYY-MM-DD`
+   */
+  function calendar(workspace, month, on = today()) {
+    const from = `${financeMonth(month)}-01`;
+    const last = new Date(`${from}T00:00:00Z`);
+    last.setUTCMonth(last.getUTCMonth() + 1, 0);
+    const to = last.toISOString().slice(0, 10);
+    const paidAmount = db.prepare(
+      'SELECT ABS(amount) AS amount FROM postings WHERE transactionId=? AND accountId=?'
+    );
+    /** @type {(Omit<FinanceOccurrence, 'status'> & { status: string, transactionId: string })[]} */
+    const items = [];
+    for (const row of db
+      .prepare('SELECT * FROM schedules WHERE workspace=?')
+      .all(workspace)) {
+      const done = posted(row.id);
+      const unit = account(workspace, row.accountId).currency;
+      for (const value of occurrences(row, from, to)) {
+        const transactionId = done.get(value);
+        if (transactionId === undefined && !row.active) continue;
+        const status =
+          transactionId === undefined
+            ? value < on
+              ? 'overdue'
+              : value === on
+                ? 'due'
+                : 'upcoming'
+            : transactionId
+              ? 'paid'
+              : 'skipped';
+        items.push({
+          scheduleId: row.id,
+          date: value,
+          status,
+          kind: row.kind,
+          payee: row.payee,
+          category: row.category,
+          accountId: row.accountId,
+          toAccountId: row.toAccountId,
+          amount: transactionId
+            ? (paidAmount.get(transactionId, row.accountId)?.amount ??
+              row.amount)
+            : row.amount,
+          currency: unit,
+          autoPost: row.autoPost,
+          transactionId: transactionId ?? '',
+        });
+      }
+    }
+    return items.sort(
+      (a, b) => a.date.localeCompare(b.date) || a.payee.localeCompare(b.payee)
+    );
+  }
+  /**
    * Reopens an occurrence (the transaction it recorded is kept).
    *
    * @param {string} workspace
@@ -441,5 +509,6 @@ export function createFinanceSchedules({
     runSchedules,
     settleOccurrence,
     reopenOccurrence,
+    calendar,
   };
 }

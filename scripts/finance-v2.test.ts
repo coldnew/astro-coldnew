@@ -1031,3 +1031,46 @@ it('goals: progress from a linked account or by hand, kept in the ledger', async
   store.rebuild();
   expect(store.goals(W).map((g) => g.name)).toEqual(['日本旅行', '緊急預備金']);
 });
+
+it('calendar: a month of paid, skipped, overdue and upcoming occurrences', async () => {
+  const wallet = await newAccount('錢包', { opening: '100000' });
+  const weekly = store.createSchedule(W, {
+    id: randomUUID(),
+    kind: 'expense',
+    payee: '健身房',
+    category: '運動',
+    accountId: wallet.id,
+    amount: '500',
+    frequency: 'week',
+    interval: 1,
+    startDate: '2026-03-02',
+  });
+  const gym = (date: string) => ({ scheduleId: weekly.id, date });
+  store.postOccurrence(W, gym('2026-03-02'), '2026-03-15');
+  // Paid with an existing transaction of a different amount.
+  const manual = spend(wallet.id, { amount: '450', date: '2026-03-09' });
+  store.settleOccurrence(W, { ...gym('2026-03-09'), transactionId: manual.id });
+  store.settleOccurrence(W, gym('2026-03-16'));
+  const month = store.calendar(W, '2026-03', '2026-03-23');
+  expect(
+    month.map((i: any) => [
+      i.date,
+      i.status,
+      i.amount,
+      Boolean(i.transactionId),
+    ])
+  ).toEqual([
+    ['2026-03-02', 'paid', 50000, true],
+    ['2026-03-09', 'paid', 45000, true],
+    ['2026-03-16', 'skipped', 50000, false],
+    ['2026-03-23', 'due', 50000, false],
+    ['2026-03-30', 'upcoming', 50000, false],
+  ]);
+  // A paused schedule keeps its history but no open occurrences.
+  store.updateSchedule(W, { id: weekly.id, active: false });
+  expect(
+    store.calendar(W, '2026-03', '2026-03-23').map((i: any) => i.status)
+  ).toEqual(['paid', 'paid', 'skipped']);
+  expect(store.calendar(W, '2026-04', '2026-03-23')).toEqual([]);
+  expect(() => store.calendar(W, '2026-13')).toThrow('月份格式必須為 YYYY-MM');
+});

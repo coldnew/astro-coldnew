@@ -240,6 +240,13 @@ export function createFinanceApi(root, notes, workspaces) {
             days: Number(url.searchParams.get('days')) || 30,
           }),
         };
+      if (method === 'GET' && route === '/schedules/calendar')
+        return {
+          occurrences: finance.calendar(
+            workspace,
+            url.searchParams.get('month')
+          ),
+        };
       if (method === 'POST' && route === '/schedules')
         return { schedule: finance.createSchedule(workspace, payload) };
       if (method === 'POST' && route === '/schedules/update')

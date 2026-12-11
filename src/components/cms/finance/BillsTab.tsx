@@ -2,6 +2,7 @@ import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { uniqueId } from '../browser-utils';
 import { type Entry, entryCategory, money } from '../finance-app-model';
+import { BillCalendar } from './BillCalendar';
 import type { Shared } from './finance-types';
 import { addDays } from './month';
 import { ScheduleEditor } from './ScheduleEditor';
@@ -254,6 +255,9 @@ export function BillsTab({
             )}
           </div>
         </div>
+      )}
+      {data.schedules.length > 0 && (
+        <BillCalendar call={call} version={version + local} onError={onError} />
       )}
       <h2>排程</h2>
       {data.schedules.length ? (

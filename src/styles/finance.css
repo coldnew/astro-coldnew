@@ -241,6 +241,37 @@
 .fin-due li > span:nth-child(3) { font-variant-numeric: tabular-nums; }
 .fin-due-summary { margin-bottom: 20px; }
 .fin-forecast { margin-bottom: 20px; }
+.fin-calendar { margin: 20px 0; }
+.fin-calendar-nav { display: flex; align-items: center; gap: 8px; }
+.fin-calendar-nav strong { min-width: 7em; text-align: center; font-variant-numeric: tabular-nums; }
+.fin-calendar-totals { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.fin-calendar-totals li { display: flex; flex-direction: column; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fin-calendar-totals small { color: var(--fin-text-muted); font-size: 12px; font-weight: 400; }
+.fin-calendar-grid { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.fin-calendar-grid th { padding: 4px; color: var(--fin-text-muted); font-size: 12px; font-weight: 400; }
+.fin-calendar-grid td { height: 84px; padding: 0; border: 1px solid var(--fin-c-eeede9); vertical-align: top; }
+.fin-calendar-grid td.fin-calendar-blank { background: var(--fin-c-fafaf9); }
+.fin-app .fin-calendar-grid button { display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; height: 100%; min-height: 84px; padding: 4px; border: 0; border-radius: 0; background: transparent; text-align: left; cursor: pointer; }
+.fin-app .fin-calendar-grid button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--fin-c-4d738d); }
+.fin-calendar-day { font-size: 12px; color: var(--fin-text-muted); font-variant-numeric: tabular-nums; }
+.fin-calendar-grid button.today .fin-calendar-day { color: var(--fin-c-4d738d); font-weight: 700; }
+.fin-calendar-chip { overflow: hidden; padding: 1px 4px; border-left: 3px solid var(--fin-c-4d738d); border-radius: 3px; background: var(--fin-c-f1f1ee); font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
+.fin-calendar-chip.income { border-left-color: var(--fin-c-7e9b8d); }
+.fin-calendar-chip.overdue { border-left-color: var(--fin-c-b34f46); color: var(--fin-c-b34f46); }
+.fin-calendar-chip.paid { color: var(--fin-text-muted); }
+.fin-calendar-chip.paid::before { content: '✓ '; }
+.fin-calendar-chip.skipped { color: var(--fin-text-muted); text-decoration: line-through; }
+.fin-calendar-more { font-size: 11px; color: var(--fin-text-muted); }
+.fin-calendar-day-list h3 { margin: 12px 0 4px; font-size: 14px; }
+.fin-strike { text-decoration: line-through; }
+@media (max-width: 760px) {
+  .fin-calendar-grid td, .fin-app .fin-calendar-grid button { height: 52px; min-height: 52px; }
+  .fin-calendar-chip { height: 6px; padding: 0; border: 0; font-size: 0; background: var(--fin-c-4d738d); }
+  .fin-calendar-chip.income { background: var(--fin-c-7e9b8d); }
+  .fin-calendar-chip.overdue { background: var(--fin-c-b34f46); }
+  .fin-calendar-chip.paid, .fin-calendar-chip.skipped { background: var(--fin-c-deddd9); }
+  .fin-calendar-chip.paid::before { content: none; }
+}
 .fin-goal-list { list-style: none; margin: 0; padding: 0; }
 .fin-goal { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 4px; }
 .fin-goal + .fin-goal { border-top: 1px solid var(--fin-c-f1f1ee); }

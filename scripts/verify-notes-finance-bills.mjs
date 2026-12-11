@@ -281,6 +281,40 @@ try {
       .click();
     await app.getByRole('tab', { name: '交易', selected: true }).waitFor();
 
+    // Bill calendar: the auto-posted salary is paid, the rent still to come.
+    await app.getByRole('tab', { name: '帳單' }).click();
+    const calendar = app.getByRole('region', { name: '帳單月曆' });
+    const openDay = async (value) => {
+      const months = (text) =>
+        Number(text.slice(0, 4)) * 12 + Number(text.slice(5, 7));
+      const title = await calendar
+        .locator('.fin-calendar-nav strong')
+        .textContent();
+      const [, y, m] = /(\d+) 年 (\d+) 月/.exec(title);
+      const shown = Number(y) * 12 + Number(m);
+      for (let i = shown; i < months(value); i++)
+        await calendar.getByRole('button', { name: '下一個月' }).click();
+      for (let i = shown; i > months(value); i--)
+        await calendar.getByRole('button', { name: '上一個月' }).click();
+      await calendar
+        .getByRole('button', {
+          name: new RegExp(`^${Number(value.slice(8))} 日，`),
+        })
+        .click();
+      return calendar.getByRole('list', { name: `${value} 的帳單` });
+    };
+    const salaryDay = await openDay(day(-3));
+    await salaryDay.getByText('公司').waitFor();
+    await salaryDay.getByText(/^已付/).waitFor();
+    const rentDay = await openDay(day(5));
+    await rentDay.getByText('房租').waitFor();
+    await rentDay.getByText(/^(未到期|今天到期)/).waitFor();
+    await calendar
+      .getByRole('list', { name: /合計$/ })
+      .getByText(/^應付/)
+      .first()
+      .waitFor();
+
     await page.setViewportSize({ width: 390, height: 800 });
     assert.equal(
       await page.evaluate(
@@ -292,7 +326,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: auto-posted salary, weekly bill from the editor, overdue/today/upcoming, record, link to a manual payment without duplicates, skip, overview, pause, cash-flow forecast with a shortfall and 390px passed.`
+      `${name}: auto-posted salary, weekly bill from the editor, overdue/today/upcoming, record, link to a manual payment without duplicates, skip, overview, pause, cash-flow forecast with a shortfall, bill calendar and 390px passed.`
     );
   }
 } catch (error) {

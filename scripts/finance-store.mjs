@@ -129,6 +129,7 @@ export async function createFinanceStore(root) {
     runSchedules,
     settleOccurrence,
     reopenOccurrence,
+    calendar,
   } = createFinanceSchedules({
     account,
     atomic,
@@ -221,6 +222,8 @@ export async function createFinanceStore(root) {
       atomic(() => postOccurrence(workspace, payload, on)),
     settleOccurrence,
     reopenOccurrence,
+    /** @type {typeof calendar} */
+    calendar: (...args) => atomic(() => calendar(...args), false),
     runSchedules,
     /** @type {typeof snapshot} */
     snapshot: (...args) => atomic(() => snapshot(...args), false),

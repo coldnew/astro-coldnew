@@ -94,6 +94,7 @@ it('keeps the store methods', () => {
     'postOccurrence',
     'settleOccurrence',
     'reopenOccurrence',
+    'calendar',
     'runSchedules',
     'snapshot',
     'exportData',

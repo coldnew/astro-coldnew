@@ -3221,4 +3221,8 @@ F01–F15 完成後與 MoneyWiz 比較，尚缺：現金流預測、儲蓄目標
 - [x] FIN-MW03 信用卡額度：信用卡帳戶的編輯列可填信用額度；帳戶頁與總覽在卡名下方顯示「可用／額度／已用 %」與使用率條（`role="meter"`，≥ 80% 紅色）。來源 v11（帳戶 `creditLimit`，最小貨幣單位，≥ 0；v10 自動補 0），索引 schema 13（在 v7 帳戶表重建之後 `ADD COLUMN`）。
   - 驗證：`finance-v2`（升級預設、建立／更新額度、負數拒絕、寫回來源）、`credit.test.ts`、全部 `scripts/finance*` 單元測試；Chromium／Firefox `finance-app`（編輯額度、顯示可用額度、ledger 值、總覽 meter）、`finance-currency`、`finance-reconcile`、`finance-bills`、`finance-notes` 通過；實際 `ledger.json` 以 v11 升級並驗證通過（未寫入）。
   - Tag 決策：minor（新的使用者可見功能與來源格式升級），累積於 Unreleased。
-- [ ] FIN-MW04 帳單月曆：月檢視列出到期與已入帳的排程。
+- [x] FIN-MW04 帳單月曆：帳單分頁（有排程時）顯示週日起始的月曆，每格列出最多 3 筆（已付 ✓、已略過刪除線、逾期紅色、收入綠色），可切換月份、點選日期列出明細；上方為各幣別當月應付／已付／未付與預計收入（略過與轉帳不計）。手機寬度改為色條。Store `calendar(workspace, month)` 與 `GET /schedules/calendar?month=`：未記錄者同 `upcoming`（暫停排程不列），已記錄者為 `paid` 並採用實際交易金額，略過為 `skipped`。
+  - 驗證：`finance-v2` 月曆測試（已付含不同金額的手動交易、略過、今天、未到期、暫停後只留歷史、月份格式）、`bill-calendar.test.ts`；Chromium／Firefox `finance-bills`（自動入帳的薪資顯示已付、房租未到期、跨月切換、合計）、`finance-app`、`finance-notes`、`finance-budget` 通過；`astro check` 0 errors。
+  - Tag 決策：minor（新功能），累積於 Unreleased。
+
+FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
