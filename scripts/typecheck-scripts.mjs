@@ -98,6 +98,7 @@ export const COVERED = [
   'scripts/finance-store/goals.mjs',
   'scripts/finance-store/payees.mjs',
   'scripts/finance-store/tags.mjs',
+  'scripts/market-history.mjs',
   'scripts/finance-store/schedules.mjs',
   'scripts/finance-store/schema.mjs',
   'scripts/finance-store/transactions.mjs',

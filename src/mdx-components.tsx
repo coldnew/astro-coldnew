@@ -28,6 +28,7 @@ import { LinkButtons } from './components/LinkButtons';
 import { MailCard } from './components/MailCard';
 import { Mark } from './components/Mark';
 import { NoteImage } from './components/NoteImage';
+import { StockChart } from './components/StockChart';
 import { TableOfContents } from './components/TableOfContents';
 import {
   Tab,
@@ -137,6 +138,7 @@ const defaultMdxComponents: MDXComponents = {
   LeetCodeStats,
   NoteImage,
   Diagram,
+  StockChart,
   ArchifyDiagram: (props: Record<string, unknown>) => (
     <ArchifyDiagram
       src={String(props.src ?? '')}

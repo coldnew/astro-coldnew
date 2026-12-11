@@ -187,6 +187,28 @@ export const COMPONENTS: ComponentSpec[] = [
     snippet: '<FinanceGoals />',
   },
   {
+    name: 'StockChart',
+    block: 'KnowledgeStockChart',
+    element: 'knowledge-stock-chart',
+    props: {
+      symbol: { type: 'string', required: true },
+      name: { type: 'string' },
+      provider: { type: 'string', default: 'TWSE' },
+      // Date of the last close stored.
+      asOf: { type: 'string' },
+      months: { type: 'number', default: '6' },
+      // `YYYY-MM-DD:price` separated by spaces, fetched when written.
+      prices: { type: 'string', required: true },
+      caption: { type: 'string' },
+    },
+    slash: {
+      title: '股價走勢',
+      description: 'TWSE 上市股票的收盤價走勢，資料存入頁面，可公開發布',
+      keywords: ['stock', 'chart', 'twse', 'price', '股價', '股票', '走勢'],
+    },
+    snippet: '<StockChart symbol="2330" prices="" />',
+  },
+  {
     name: 'Diagram',
     block: 'KnowledgeDiagram',
     element: 'knowledge-diagram',

@@ -3252,3 +3252,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-MW12 標籤管理：Store `tags`（未刪除交易的標籤筆數與最近日期）與 `renameTag(from, to)`（套用到所有交易含已刪除者與排程；`to` 已存在即合併且同一筆只留一個；`to` 為空即移除）；`GET /tags`、`POST /tags/rename`。分類分頁新增「標籤」區塊（改名、合併與移除前確認）。
   - 驗證：`finance-v2` 標籤測試（合併去重、排程、移除、錯誤）；Chromium／Firefox `finance-rules`（合併、移除、改名）；`astro check` 0 errors。另修正 FIN-MW11 拆股清單的 scripts 型別檢查錯誤（`8057e1c5`）。
   - Tag 決策：minor（新功能），累積於 Unreleased。
+- [x] FIN-MW13 股價走勢區塊（取代任務 156）：決策（2026-12-11）為財務資料永不公開，但部落格可引用公開市場資料。`scripts/market-history.mjs` 逐月查詢 TWSE `STOCK_DAY`（400 ms 間隔、15 秒逾時、已結束月份快取在記憶體、超過 6 個月改為每週收盤），`GET /api/cms/market/history`，不讀工作區或帳本。公開元件 `StockChart`（`symbol`、`name`、`provider`、`asOf`、`months`、`prices`、`caption`；`source` 為 adapter 保留字）以 SSR 靜態呈現，資料存在 MDX；Yoopta 區塊 `/股價` 可取得、更新到最新收盤與編輯。理財區塊的發布拒絕訊息改為「不會公開」。
+  - 驗證：`market-history.test.ts`（解析、民國日期、快取、每週、錯誤）、`stock-chart.test.ts`、finance-routes 代號檢查；Chromium／Firefox `verify-notes-stock-chart`（slash 插入、錯誤、MDX 內容、更新、預覽不抓資料、可發布、Finance 區塊拒絕）；實際 TWSE 查詢 2330（3 個月）與 0050（1 年）；`astro check` 0 errors。
+  - Tag 決策：minor（新功能），累積於 Unreleased。

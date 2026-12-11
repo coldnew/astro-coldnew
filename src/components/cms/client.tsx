@@ -4,6 +4,7 @@ import '../../styles/toc-block.css';
 import '../../styles/note-colors.css';
 import '../../styles/link-buttons.css';
 import '../../styles/diagram.css';
+import '../../styles/stock-chart.css';
 import '../../styles/image-grid.css';
 import { createRoot } from 'react-dom/client';
 import '../../styles/cms.css';

@@ -546,3 +546,11 @@ test('finance writes refuse another origin before reading the body', async () =>
     )
   ).toMatchObject({ status: 200 });
 });
+
+test('market history checks the symbol before any request', async () => {
+  const f = await startApi({});
+  const answer = await f.call('GET', '/api/cms/market/history?symbol=abc');
+  expect(answer.status).toBe(400);
+  expect(answer.headers['cache-control']).toBe('no-store');
+  expect(JSON.parse(answer.body).error).toContain('請輸入四至六位');
+});

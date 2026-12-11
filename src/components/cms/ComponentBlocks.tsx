@@ -10,6 +10,7 @@ import {
   BookMarked,
   Bookmark as BookmarkIcon,
   CalendarClock,
+  ChartLine,
   CheckSquare,
   Clapperboard,
   FileText,
@@ -61,6 +62,7 @@ import {
   noteImageUrl,
   PagePathContext,
 } from './page-context';
+import { StockChartBlock } from './StockChartBlock';
 
 type Renderer = (props: {
   props: ComponentProps;
@@ -1211,6 +1213,10 @@ const EDITORS: Record<string, { render: Renderer; icon: ReactNode }> = {
   FinanceGoals: {
     render: GoalsBlock,
     icon: <Target size={18} aria-hidden="true" />,
+  },
+  StockChart: {
+    render: StockChartBlock,
+    icon: <ChartLine size={18} aria-hidden="true" />,
   },
   LinkButtons: {
     render: LinkButtonsBlock,

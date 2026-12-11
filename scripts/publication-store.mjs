@@ -625,7 +625,7 @@ export function createPublicationStore(
         // Every Finance* block (view, budget, …) reads the private ledger.
         if (typeof node.name === 'string' && /^Finance/.test(node.name))
           throw new ContentError(
-            `${node.name} 是私人財務檢視，請移除後再發布；公開資料快照尚未啟用。`
+            `${node.name} 是私人財務檢視，不會公開，請移除後再發布；要引用股價請用「股價走勢」區塊。`
           );
         for (const child of node.children || []) checkPrivate(child);
       };

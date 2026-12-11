@@ -1,0 +1,55 @@
+.stock-chart {
+  --stock-up: #c2410c;
+  --stock-down: #15803d;
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--stock-border, rgba(127, 127, 127, 0.3));
+  border-radius: 8px;
+}
+.stock-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+.stock-chart-close {
+  font-size: 1.4em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+span.stock-chart-up { color: var(--stock-up); }
+span.stock-chart-down { color: var(--stock-down); }
+.stock-chart svg {
+  display: block;
+  width: 100%;
+  height: 160px;
+  margin: 0.75rem 0;
+}
+.stock-chart polyline {
+  fill: none;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.stock-chart polyline.stock-chart-up { stroke: var(--stock-up); }
+.stock-chart polyline.stock-chart-down { stroke: var(--stock-down); }
+.stock-chart-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0;
+  font-size: 0.9em;
+}
+.stock-chart-stats div { display: flex; gap: 0.4rem; }
+.stock-chart-stats dt { opacity: 0.7; }
+.stock-chart-stats dd { margin: 0; font-variant-numeric: tabular-nums; }
+.stock-chart figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+.stock-chart figcaption small { opacity: 0.7; }
+/* Editor block (notes app only). */
+.stock-chart-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.stock-chart-note { margin: 0; font-size: 12px; opacity: 0.75; }
+.cms-stock-chart .stock-chart { margin-top: 0; }

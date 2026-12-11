@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
 import { ContentError } from '../content-store.mjs';
+import { twseHistory } from '../market-history.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /**
@@ -17,6 +18,23 @@ export function createFinanceRoutes({
   sendJson,
 }) {
   return [
+    {
+      // Public market data for blog charts; reads no workspace or ledger.
+      method: 'GET',
+      path: '/api/cms/market/history',
+      handler: async ({ res, url }) => {
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(
+          res,
+          200,
+          await twseHistory(
+            url.searchParams.get('symbol'),
+            url.searchParams.get('months')
+          )
+        );
+        return;
+      },
+    },
     {
       method: 'POST',
       path: '/api/cms/finance/receipts/upload',
