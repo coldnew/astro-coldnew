@@ -5,6 +5,7 @@ import { BillsTab } from './finance/BillsTab';
 import { BudgetsTab } from './finance/BudgetsTab';
 import { CategoriesTab } from './finance/CategoriesTab';
 import type { Overview } from './finance/finance-types';
+import { GoalsTab } from './finance/GoalsTab';
 import { InvestmentsTab } from './finance/InvestmentsTab';
 import { OverviewTab } from './finance/OverviewTab';
 import { ReportsTab } from './finance/ReportsTab';
@@ -17,6 +18,7 @@ export type FinanceTab =
   | 'overview'
   | 'transactions'
   | 'budgets'
+  | 'goals'
   | 'bills'
   | 'investments'
   | 'reports'
@@ -26,6 +28,7 @@ const TABS: [FinanceTab, string][] = [
   ['overview', '總覽'],
   ['transactions', '交易'],
   ['budgets', '預算'],
+  ['goals', '目標'],
   ['bills', '帳單'],
   ['investments', '投資'],
   ['reports', '報表'],
@@ -188,6 +191,7 @@ export function FinanceApp({
         />
       )}
       {tab === 'budgets' && <BudgetsTab {...shared} />}
+      {tab === 'goals' && <GoalsTab {...shared} />}
       {tab === 'bills' && <BillsTab {...shared} />}
       {tab === 'investments' && <InvestmentsTab {...shared} />}
       {tab === 'reports' && <ReportsTab {...shared} />}

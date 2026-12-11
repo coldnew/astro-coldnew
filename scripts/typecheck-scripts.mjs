@@ -95,6 +95,7 @@ export const COVERED = [
   'scripts/finance-store/reconcile.mjs',
   'scripts/finance-store/reports.mjs',
   'scripts/finance-store/rules.mjs',
+  'scripts/finance-store/goals.mjs',
   'scripts/finance-store/schedules.mjs',
   'scripts/finance-store/schema.mjs',
   'scripts/finance-store/transactions.mjs',

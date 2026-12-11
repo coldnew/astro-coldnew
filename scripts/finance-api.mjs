@@ -161,6 +161,14 @@ export function createFinanceApi(root, notes, workspaces) {
           }),
         };
       }
+      if (method === 'GET' && route === '/goals')
+        return { goals: finance.goals(workspace) };
+      if (method === 'POST' && route === '/goals')
+        return { goal: finance.createGoal(workspace, payload) };
+      if (method === 'POST' && route === '/goals/update')
+        return { goal: finance.updateGoal(workspace, payload) };
+      if (method === 'POST' && route === '/goals/delete')
+        return finance.deleteGoal(workspace, payload.id);
       if (method === 'POST' && route === '/rules')
         return { rule: finance.createRule(workspace, payload) };
       if (method === 'POST' && route === '/rules/delete')

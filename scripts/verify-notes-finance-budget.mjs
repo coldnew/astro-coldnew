@@ -213,6 +213,75 @@ try {
     await app
       .locator('li', { has: page.getByText('飲食', { exact: true }) })
       .waitFor({ state: 'detached' });
+
+    // Savings goals: one recorded by hand, one following an account.
+    await page.goto(`${origin}/app?workspace=${ws}&view=finance&tab=goals`);
+    const goalForm = app.getByRole('form', { name: '新增目標' });
+    const inSixMonths = new Date();
+    inSixMonths.setMonth(inSixMonths.getMonth() + 6);
+    const pad = (n) => String(n).padStart(2, '0');
+    await goalForm.getByLabel('新目標名稱').fill('日本旅行');
+    await goalForm.getByLabel('新目標金額').fill('60000');
+    await goalForm
+      .getByLabel('新目標日期')
+      .fill(
+        `${inSixMonths.getFullYear()}-${pad(inSixMonths.getMonth() + 1)}-${pad(inSixMonths.getDate())}`
+      );
+    await goalForm.getByLabel('新目標已存金額').fill('12000');
+    await goalForm.getByRole('button', { name: '新增目標' }).click();
+    await app
+      .getByRole('status')
+      .filter({ hasText: '已建立目標「日本旅行」' })
+      .waitFor();
+    const goals = app.getByRole('list', { name: '儲蓄目標' });
+    await goals
+      .getByText(
+        /^20% · 還差 TWD\s48,000\.00 · 每月需存 TWD\s[\d,]+\.\d\d（剩 [56] 個月）$/
+      )
+      .waitFor();
+    assert.equal(
+      await goals
+        .getByRole('progressbar', { name: '日本旅行 進度' })
+        .getAttribute('aria-valuenow'),
+      '20'
+    );
+    await goalForm.getByLabel('新目標名稱').fill('換電腦');
+    await goalForm.getByLabel('新目標金額').fill('1000000');
+    await goalForm
+      .getByLabel('新目標連結帳戶')
+      .selectOption({ label: '錢包（TWD）' });
+    await goalForm.getByRole('button', { name: '新增目標' }).click();
+    await app
+      .getByRole('status')
+      .filter({ hasText: '已建立目標「換電腦」' })
+      .waitFor();
+    await goals.getByText('存在「錢包」').waitFor();
+    // Reaching the target by hand.
+    await goals.getByRole('button', { name: '編輯目標 日本旅行' }).click();
+    await goals.getByLabel('已存金額').fill('60000');
+    await goals.getByRole('button', { name: '儲存' }).click();
+    await app
+      .getByRole('status')
+      .filter({ hasText: '已更新目標「日本旅行」' })
+      .waitFor();
+    await goals.getByText('已達成').waitFor();
+    await goals.getByRole('button', { name: '刪除目標 換電腦' }).click();
+    await app
+      .getByRole('status')
+      .filter({ hasText: '已刪除目標「換電腦」' })
+      .waitFor();
+    const savedGoals = JSON.parse(
+      await readFile(path.join(root, 'finance', 'ledger.json'), 'utf8')
+    ).goals.filter((goal) => goal.workspace === ws);
+    assert.deepEqual(
+      savedGoals.map((goal) => [
+        goal.name,
+        goal.target,
+        goal.saved,
+        goal.accountId,
+      ]),
+      [['日本旅行', 6000000, 6000000, null]]
+    );
     validate(
       JSON.parse(
         await readFile(path.join(root, 'finance', 'ledger.json'), 'utf8')
@@ -230,7 +299,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: rolling budget from last month, carried amount and progress, this-month override, unbudgeted spending, overspent whole budget, private note block, publish refusal, delete and 390px passed.`
+      `${name}: rolling budget from last month, carried amount and progress, this-month override, unbudgeted spending, overspent whole budget, private note block, publish refusal, delete, savings goals (by hand and linked, reached, deleted) and 390px passed.`
     );
   }
 } catch (error) {

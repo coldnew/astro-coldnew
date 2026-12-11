@@ -8,7 +8,7 @@ import { fail } from './values.mjs';
 
 /** @import { FinanceAtomic, FinanceRow } from '../finance-types' */
 
-export const FINANCE_SCHEMA_VERSION = 13;
+export const FINANCE_SCHEMA_VERSION = 14;
 
 /**
  * Opens data/finance.sqlite under the root, migrates it to the current
@@ -250,6 +250,16 @@ export async function openFinanceDatabase(root) {
           .user_version < 13
       )
         db.exec('PRAGMA user_version=13');
+      // v14: savings goals.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS goals (id TEXT PRIMARY KEY, workspace TEXT NOT NULL, name TEXT NOT NULL, currency TEXT NOT NULL, target INTEGER NOT NULL CHECK(target > 0), targetDate TEXT NOT NULL DEFAULT '', accountId TEXT, saved INTEGER NOT NULL DEFAULT 0 CHECK(saved >= 0), archived INTEGER NOT NULL DEFAULT 0, createdAt TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS goals_workspace ON goals(workspace);
+      `);
+      if (
+        /** @type {FinanceRow} */ (db.prepare('PRAGMA user_version').get())
+          .user_version < 14
+      )
+        db.exec('PRAGMA user_version=14');
     });
     const files = createFinanceSource(root);
     atomic(() => files.initialize(db, { legacy: version > 0 && version < 3 }));

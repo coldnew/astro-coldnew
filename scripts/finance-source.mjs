@@ -28,8 +28,10 @@ export const FINANCE_SOURCE_FORMAT = 'notes-finance';
  * v8: statement imports (each batch and the transactions it created).
  * v9: receipts attached to transactions (content-addressed files).
  * v10: categorization rules (keyword → category).
+ * v11: credit card limits on accounts.
+ * v12: savings goals.
  */
-export const FINANCE_SOURCE_VERSION = 11;
+export const FINANCE_SOURCE_VERSION = 12;
 export const RECEIPT_FILE = /^[a-f0-9]{64}\.(jpg|png|webp|gif|pdf)$/;
 export const TRADE_KINDS = ['buy', 'sell', 'dividend', 'split'];
 export const SCHEDULE_FREQUENCIES = ['day', 'week', 'month', 'year'];
@@ -186,6 +188,22 @@ const tables = {
     ['id', 'workspace', 'keyword', 'kind', 'category', 'createdAt'],
     'id',
   ],
+  goals: [
+    'goals',
+    [
+      'id',
+      'workspace',
+      'name',
+      'currency',
+      'target',
+      'targetDate',
+      'accountId',
+      'saved',
+      'archived',
+      'createdAt',
+    ],
+    'id',
+  ],
   rates: [
     'rates',
     ['workspace', 'base', 'currency', 'date', 'rate', 'source'],
@@ -304,6 +322,9 @@ export function upgradeFinanceSource(input) {
         creditLimit: 0,
       })),
     };
+  // v11 → v12: no savings goals yet.
+  if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 11)
+    data = { ...data, version: 12, goals: [] };
   return data;
 }
 /**
@@ -824,6 +845,30 @@ export function validateFinanceSource(input) {
     seen.add(row.id);
   }
   seen.clear();
+  for (const row of data.goals) {
+    const linked = row.accountId === null ? null : accounts.get(row.accountId);
+    if (
+      !uuid(row.id) ||
+      !workspace(row.workspace) ||
+      !isText(row.name, 80, false) ||
+      !Object.hasOwn(CURRENCIES, row.currency) ||
+      !integer(row.target, 1e12) ||
+      row.target <= 0 ||
+      !(row.targetDate === '' || day(row.targetDate)) ||
+      (row.accountId !== null &&
+        (!linked ||
+          linked.workspace !== row.workspace ||
+          linked.currency !== row.currency)) ||
+      !integer(row.saved, 1e12) ||
+      row.saved < 0 ||
+      ![0, 1].includes(row.archived) ||
+      !instant(row.createdAt) ||
+      seen.has(row.id)
+    )
+      fail('儲蓄目標無效／重複');
+    seen.add(row.id);
+  }
+  seen.clear();
   for (const row of data.watchlist) {
     const key = JSON.stringify([row.workspace, row.symbol]);
     if (
@@ -880,6 +925,7 @@ export function dumpFinanceSource(db) {
 export function importFinanceSource(db, value) {
   value = validateFinanceSource(value);
   for (const table of [
+    'goals',
     'rules',
     'receipts',
     'import_rows',

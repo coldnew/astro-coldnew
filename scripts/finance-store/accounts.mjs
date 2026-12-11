@@ -159,6 +159,10 @@ export function createFinanceAccounts({ atomic, db }) {
       const row = account(workspace, text(id, 80, '帳戶'));
       if (db.prepare('SELECT 1 FROM postings WHERE accountId=?').get(row.id))
         fail('這個帳戶已有交易，請改用封存', 409);
+      // A goal saved in this account keeps its target, without the link.
+      db.prepare('UPDATE goals SET accountId=NULL WHERE accountId=?').run(
+        row.id
+      );
       db.prepare('DELETE FROM accounts WHERE id=?').run(row.id);
       return { id: row.id };
     });

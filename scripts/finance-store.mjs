@@ -3,6 +3,7 @@ import { CURRENCIES } from './finance-currencies.mjs';
 import { createFinanceAccounts } from './finance-store/accounts.mjs';
 import { createFinanceBudgets } from './finance-store/budgets.mjs';
 import { createFinanceCategories } from './finance-store/categories.mjs';
+import { createFinanceGoals } from './finance-store/goals.mjs';
 import { createFinanceImports } from './finance-store/imports.mjs';
 import { createFinanceInvestments } from './finance-store/investments.mjs';
 import { createFinanceMarket } from './finance-store/market.mjs';
@@ -91,6 +92,12 @@ export async function createFinanceStore(root) {
   });
   const { ruleList, ruleFor, createRule, deleteRule, applyRules } =
     createFinanceRules({ atomic, db, ensureCategories, rehash });
+  const { goalList, createGoal, updateGoal, deleteGoal } = createFinanceGoals({
+    account,
+    atomic,
+    db,
+    flag,
+  });
   const { addReceipt, removeReceipt, receiptIn } = createFinanceReceipts({
     atomic,
     db,
@@ -179,6 +186,11 @@ export async function createFinanceStore(root) {
     createRule,
     deleteRule,
     applyRules,
+    /** @type {typeof goalList} */
+    goals: (...args) => atomic(() => goalList(...args), false),
+    createGoal,
+    updateGoal,
+    deleteGoal,
     addReceipt,
     removeReceipt,
     receiptIn,

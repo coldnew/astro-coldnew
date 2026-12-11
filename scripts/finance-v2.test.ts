@@ -962,3 +962,72 @@ it('rules categorize imports and existing uncategorized transactions', async () 
   expect(store.overview(W).rules).toHaveLength(1);
   validateFinanceSource(await source());
 });
+
+it('goals: progress from a linked account or by hand, kept in the ledger', async () => {
+  const savings = await newAccount('旅遊基金', { type: 'savings' });
+  const linked = store.createGoal(W, {
+    name: '日本旅行',
+    target: '60000',
+    targetDate: '2027-06-30',
+    accountId: savings.id,
+  });
+  expect(linked).toMatchObject({
+    currency: 'TWD',
+    target: 6000000,
+    accountId: savings.id,
+    saved: 0,
+    progress: 100000,
+  });
+  spend(savings.id, { amount: '400' });
+  const manual = store.createGoal(W, {
+    name: '緊急預備金',
+    target: '100',
+    currency: 'USD',
+    saved: '25.5',
+  });
+  expect(manual).toMatchObject({
+    currency: 'USD',
+    saved: 2550,
+    progress: 2550,
+  });
+  // Dated goals first; the account balance after spending is the progress.
+  expect(store.goals(W).map((g) => [g.name, g.progress])).toEqual([
+    ['日本旅行', 60000],
+    ['緊急預備金', 2550],
+  ]);
+  expect(
+    store.updateGoal(W, { id: manual.id, saved: '40', targetDate: '' })
+  ).toMatchObject({ saved: 4000, targetDate: '' });
+  expect(() =>
+    store.updateGoal(W, { id: manual.id, accountId: savings.id })
+  ).toThrow('帳戶幣別與目標不同');
+  expect(() => store.createGoal(W, { name: '零', target: '0' })).toThrow(
+    '目標金額必須大於 0'
+  );
+  expect(() =>
+    store.createGoal(W, { name: '日期', target: '1', targetDate: '2027-02-30' })
+  ).toThrow('日期無效');
+  expect((await source()).goals.map((g: any) => g.name).sort()).toEqual([
+    '日本旅行',
+    '緊急預備金',
+  ]);
+  // Deleting the linked account keeps the goal, unlinked.
+  const spare = await newAccount('備用');
+  const onSpare = store.createGoal(W, {
+    name: '備用目標',
+    target: '10',
+    accountId: spare.id,
+  });
+  store.deleteAccount(W, spare.id);
+  expect(store.goals(W).find((g) => g.id === onSpare.id)).toMatchObject({
+    accountId: null,
+    progress: 0,
+  });
+  store.deleteGoal(W, onSpare.id);
+  expect(store.goals(W)).toHaveLength(2);
+  // The index rebuilds from the ledger with the same goals.
+  store.close();
+  store = await createFinanceStore(root);
+  store.rebuild();
+  expect(store.goals(W).map((g) => g.name)).toEqual(['日本旅行', '緊急預備金']);
+});
