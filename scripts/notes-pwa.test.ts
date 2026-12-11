@@ -12,7 +12,13 @@ const manifest = {
   assets: ['/assets/app-123.js', '/notes-offline.html'],
   precache: ['/notes-offline.html'],
 };
-async function setup() {
+// Real caches keep a response's URL; Response.clone() alone drops it.
+const copy = (response: Response) => {
+  const clone = response.clone();
+  Object.defineProperty(clone, 'url', { value: response.url });
+  return clone;
+};
+async function setup(shell = manifest) {
   type WorkerRequest = {
     url: string;
     method: string;
@@ -33,10 +39,11 @@ async function setup() {
       stores.set(name, values);
       return {
         async put(key: string, value: Response) {
-          values.set(key, value.clone());
+          values.set(key, copy(value));
         },
         async match(key: string) {
-          return values.get(key)?.clone();
+          const value = values.get(key);
+          return value && copy(value);
         },
       };
     },
@@ -66,7 +73,7 @@ async function setup() {
     claim = vi.fn();
   runInNewContext(worker, {
     self: {
-      NOTES_SHELL: manifest,
+      NOTES_SHELL: shell,
       location: { origin: 'https://notes.test' },
       addEventListener: (kind: string, handler: (event: WorkerEvent) => void) =>
         listeners.set(kind, handler),
@@ -220,4 +227,55 @@ test('failed installs retain the previous version; activation removes only our r
   ]);
   expect(f.skipWaiting).not.toHaveBeenCalled();
   expect(f.claim).not.toHaveBeenCalled();
+});
+test('updates reuse hashed assets from an earlier shell and reload the rest', async () => {
+  const f = await setup({
+    version: 'test',
+    assets: ['/assets/app-123.js', '/assets/new-456.js', '/notes-offline.html'],
+    precache: [
+      '/assets/app-123.js',
+      '/assets/new-456.js',
+      '/notes-offline.html',
+    ],
+  });
+  const kept = (url: string, body: string, type: string) => {
+    const response = new Response(body, { headers: { 'Content-Type': type } });
+    Object.defineProperty(response, 'url', {
+      value: `https://notes.test${url}`,
+    });
+    return response;
+  };
+  f.stores.set(
+    'notes-shell-v1-old',
+    new Map([
+      [
+        '/assets/app-123.js',
+        kept('/assets/app-123.js', 'old UI', 'text/javascript'),
+      ],
+      ['/notes-offline.html', kept('/notes-offline.html', 'old', 'text/html')],
+    ])
+  );
+  f.stores.set(
+    'unrelated-app',
+    new Map([
+      [
+        '/assets/new-456.js',
+        kept('/assets/new-456.js', 'x', 'text/javascript'),
+      ],
+    ])
+  );
+  await f.lifecycle('install');
+  expect(
+    f.fetch.mock.calls.map(([request]) => (request as Request).url).sort()
+  ).toEqual([
+    'https://notes.test/assets/new-456.js',
+    'https://notes.test/notes-offline.html',
+  ]);
+  const cache = await f.cacheStorage.open('notes-shell-v1-test');
+  expect(await (await cache.match('/assets/app-123.js'))?.text()).toBe(
+    'old UI'
+  );
+  expect(await (await cache.match('/notes-offline.html'))?.text()).not.toBe(
+    'old'
+  );
 });

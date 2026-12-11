@@ -18,6 +18,19 @@ const validResponse = (response, url) => {
   return /\.(?:png|svg)$/.test(url) && /^image\//i.test(type);
 };
 
+// Build assets are named by a hash of their contents, so a file an earlier
+// shell already validated is byte-identical; an update then downloads only
+// what changed instead of the whole shell. Unhashed public files always reload.
+const reusable = async (url) => {
+  if (!url.startsWith('/assets/')) return undefined;
+  for (const key of await caches.keys()) {
+    if (!key.startsWith('notes-shell-v1-') || key === cacheName) continue;
+    const hit = await (await caches.open(key)).match(url);
+    if (hit && validResponse(hit, url)) return hit;
+  }
+  return undefined;
+};
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
@@ -27,6 +40,11 @@ self.addEventListener('install', (event) => {
           precache.map(async (url) => {
             if (!allowed.has(url))
               throw new Error('Invalid notes shell whitelist');
+            const kept = await reusable(url).catch(() => undefined);
+            if (kept) {
+              await cache.put(url, kept);
+              return;
+            }
             const response = await fetch(
               new Request(absolute(url), { cache: 'reload' })
             );

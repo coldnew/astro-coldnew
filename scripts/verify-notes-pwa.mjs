@@ -233,6 +233,13 @@ try {
           };
         })
     );
+    // An update must not download hashed build assets the old shell holds
+    // (the new offline page still arrives: see the offline check below).
+    // Start counting before the new files exist; the app may update itself.
+    const updateFetches = [];
+    proxy.setFault(({ url }) => {
+      updateFetches.push(url.pathname);
+    });
     const nextVersion = `${shell.version}-next`;
     await writeFile(
       offlineFile,
@@ -253,6 +260,11 @@ try {
     );
     await page.waitForFunction(async () =>
       Boolean((await navigator.serviceWorker.getRegistration())?.waiting)
+    );
+    proxy.setFault(undefined);
+    assert.deepEqual(
+      updateFetches.filter((file) => file.startsWith('/assets/')),
+      []
     );
     await page
       .getByRole('status')
