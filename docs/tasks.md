@@ -3242,3 +3242,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-MW09 總覽的預算提醒：本月主幣別預算中已用超過 85%（與預算頁的「接近」相同門檻，共用 `budgetRatio`／`NEAR_BUDGET`）或超支的分類，依使用率排序，「看預算」前往預算分頁；沒有時不顯示。
   - 驗證：`finance-budget.test.ts`；Chromium／Firefox `finance-budget`（超支後總覽顯示「全部支出 超支 TWD 100.00」並可前往預算）、`finance-app`、`finance-bills`；`astro check` 0 errors。
   - Tag 決策：patch 等級的改善，累積於 Unreleased。
+- [x] FIN-MW10 固定收支偵測：前端純函式 `detectRecurring` 以近 200 天交易，依類型＋帳戶＋對象分組（排除已刪除、轉帳、已有同組排程者），最近 6 筆中至少 3 筆、間隔全在 26–35 天（每月）或 6–8 天（每週）、金額都在最新一筆的 ±15% 內才建議；超過一整個週期沒出現視為已停止；下次日期沿用最後一筆的日（月底自動調整），遲了一週以上就從下一期開始。帳單分頁可「加入排程」（最新金額、不自動入帳）或「忽略」（存於此瀏覽器、依工作區）。
+  - 驗證：`recurring.test.ts` 4 項；Chromium／Firefox `finance-bills`（Netflix／Spotify 各 3 個月、忽略後重新載入仍隱藏、加入後建立每月排程與金額、建議消失）；`astro check` 0 errors。
+  - Tag 決策：minor（新功能），累積於 Unreleased。

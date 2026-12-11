@@ -241,6 +241,9 @@
 .fin-due li > span:nth-child(3) { font-variant-numeric: tabular-nums; }
 .fin-due-summary { margin-bottom: 20px; }
 .fin-forecast { margin-bottom: 20px; }
+.fin-recurring { margin: 20px 0; }
+.fin-recurring-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.fin-recurring li > span:last-child { white-space: normal; }
 .fin-budget-alerts { margin-bottom: 20px; }
 .fin-payees-section { margin-top: 24px; }
 .fin-payee-search { width: min(320px, 100%); margin-bottom: 8px; padding: 5px 8px; border: 1px solid var(--fin-c-deddd9); border-radius: 6px; background: var(--fin-bg); color: var(--fin-text); }

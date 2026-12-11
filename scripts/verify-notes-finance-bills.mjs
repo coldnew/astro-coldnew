@@ -315,6 +315,46 @@ try {
       .first()
       .waitFor();
 
+    // Recurring payments without a schedule are suggested.
+    for (const [payee, amount] of [
+      ['Netflix', '390'],
+      ['Spotify', '149'],
+    ])
+      for (const offset of [-61, -31, -1])
+        await fin('/transactions', {
+          workspace: ws,
+          id: randomUUID(),
+          kind: 'expense',
+          accountId: wallet,
+          amount,
+          date: day(offset),
+          payee,
+          category: '訂閱',
+        });
+    await page.goto(`${origin}/app?workspace=${ws}&view=finance&tab=bills`);
+    const suggested = app.getByRole('list', { name: '固定收支建議' });
+    await suggested.getByText('Netflix').waitFor();
+    await suggested.getByRole('button', { name: '忽略 Spotify' }).click();
+    await suggested.getByText('Spotify').waitFor({ state: 'detached' });
+    await page.reload();
+    await suggested.getByText('Netflix').waitFor();
+    assert.equal(await suggested.getByText('Spotify').count(), 0);
+    await suggested
+      .getByRole('button', { name: '把 Netflix 加入排程' })
+      .click();
+    await app
+      .getByRole('status')
+      .filter({ hasText: '已將「Netflix」加入排程' })
+      .waitFor();
+    await suggested.waitFor({ state: 'detached' });
+    const netflix = (await fin(`/schedules?workspace=${ws}`)).schedules.find(
+      (row) => row.payee === 'Netflix'
+    );
+    assert.equal(netflix.frequency, 'month');
+    assert.equal(netflix.amount, 39000);
+    assert.equal(netflix.accountId, wallet);
+    assert(netflix.startDate > day(-1), netflix.startDate);
+
     await page.setViewportSize({ width: 390, height: 800 });
     assert.equal(
       await page.evaluate(
@@ -326,7 +366,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: auto-posted salary, weekly bill from the editor, overdue/today/upcoming, record, link to a manual payment without duplicates, skip, overview, pause, cash-flow forecast with a shortfall, bill calendar and 390px passed.`
+      `${name}: auto-posted salary, weekly bill from the editor, overdue/today/upcoming, record, link to a manual payment without duplicates, skip, overview, pause, cash-flow forecast with a shortfall, bill calendar, recurring suggestions (ignore, add) and 390px passed.`
     );
   }
 } catch (error) {

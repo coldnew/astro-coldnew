@@ -5,12 +5,14 @@ import { type Entry, entryCategory, money } from '../finance-app-model';
 import { BillCalendar } from './BillCalendar';
 import type { Shared } from './finance-types';
 import { addDays } from './month';
+import { RecurringSuggestions } from './RecurringSuggestions';
 import { ScheduleEditor } from './ScheduleEditor';
 import { frequencyLabel, type Occurrence, type Schedule } from './schedules';
 import { message } from './use-finance';
 
 /** Bills and other repeating transactions: what is due, and the rules. */
 export function BillsTab({
+  workspace,
   overview,
   call,
   version,
@@ -256,6 +258,15 @@ export function BillsTab({
           </div>
         </div>
       )}
+      <RecurringSuggestions
+        workspace={workspace}
+        overview={overview}
+        call={call}
+        version={version + local}
+        schedules={data.schedules}
+        onCreated={reload}
+        onError={onError}
+      />
       {data.schedules.length > 0 && (
         <BillCalendar call={call} version={version + local} onError={onError} />
       )}
