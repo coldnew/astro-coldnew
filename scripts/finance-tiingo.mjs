@@ -1,7 +1,4 @@
 // @ts-check
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
-import { parseEnv } from 'node:util';
 import { ContentError } from './content-store.mjs';
 import { today } from './finance-store/values.mjs';
 import { moneyMinor } from './finance-store.mjs';
@@ -20,23 +17,6 @@ export const US_SYMBOL = /^[A-Z][A-Z0-9.-]{0,9}$/;
 const error = (message, status = 502) => {
   throw new ContentError(message, status);
 };
-/**
- * The Tiingo key: the environment's, else `TIINGO_API_KEY` from `.env`
- * (only that one variable is read; the file is gitignored).
- *
- * @param {string} [cwd]
- */
-export async function tiingoKey(cwd = process.cwd()) {
-  if (process.env.TIINGO_API_KEY) return process.env.TIINGO_API_KEY;
-  try {
-    return (
-      parseEnv(await readFile(path.join(cwd, '.env'), 'utf8')).TIINGO_API_KEY ??
-      ''
-    );
-  } catch {
-    return '';
-  }
-}
 /** BRK.B is BRK-B at Tiingo. */
 const tickerOf = (/** @type {string} */ symbol) =>
   symbol.replaceAll('.', '-').toLowerCase();
@@ -75,11 +55,7 @@ export function parseTiingo(json, symbol, name) {
  * @param {{ key?: string, fetchImpl?: typeof fetch }} options
  */
 export async function tiingoQuotes(items, { key, fetchImpl = fetch }) {
-  if (!key)
-    error(
-      '要同步美股，請在 .env 設定 TIINGO_API_KEY 後重新啟動筆記伺服器',
-      400
-    );
+  if (!key) error('要同步美股，請在「設定 → 行情」填寫 Tiingo API 金鑰', 400);
   /** @param {string} url */
   const get = async (url) => {
     let response;
@@ -95,7 +71,7 @@ export async function tiingoQuotes(items, { key, fetchImpl = fetch }) {
       error('無法連線到 Tiingo，請稍後再試');
     }
     if (response.status === 401 || response.status === 403)
-      error('Tiingo 拒絕金鑰，請確認 TIINGO_API_KEY');
+      error('Tiingo 拒絕金鑰，請到「設定 → 行情」確認金鑰');
     if (response.status === 404) return null;
     if (response.status === 429) error('Tiingo 請求次數已達上限，請稍後再試');
     if (!response.ok) error(`Tiingo 暫時無法使用（HTTP ${response.status}）`);

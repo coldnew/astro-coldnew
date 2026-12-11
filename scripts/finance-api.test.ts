@@ -333,3 +333,49 @@ it('syncs watchlists automatically once per weekday after the close', async () =
     })
   ).toEqual({ synced: [] });
 });
+
+it('uses 設定 → 行情: the saved Tiingo key for US closes, and auto sync off', async () => {
+  await note('watch-us.mdx');
+  expect(
+    (await request('finance/watchlist', { path: 'watch-us.mdx', symbol: 'VT' }))
+      .status
+  ).toBe(200);
+  const headers: string[] = [];
+  const fake = (async (url: string, init: RequestInit) => {
+    headers.push(
+      `${url} ${(init.headers as Record<string, string>).Authorization}`
+    );
+    return Response.json(
+      String(url).endsWith('/prices')
+        ? [{ date: '2026-11-05T00:00:00.000Z', close: 100 }]
+        : { name: 'Vanguard' }
+    );
+  }) as never;
+  expect((await request('market/settings', { autoSync: false })).status).toBe(
+    200
+  );
+  expect(
+    await api.finance.autoSync({
+      now: new Date('2026-11-06T07:00:00Z'),
+      fetchImpl: fake,
+    })
+  ).toEqual({ synced: [], off: true });
+  expect(headers).toEqual([]);
+  await request('market/settings', {
+    autoSync: true,
+    tiingoApiKey: 'savedkey12345',
+  });
+  expect((await request('market/settings')).data).toEqual({
+    autoSync: true,
+    tiingoKey: 'settings',
+  });
+  expect(
+    await api.finance.autoSync({
+      now: new Date('2026-11-06T07:00:00Z'),
+      fetchImpl: fake,
+    })
+  ).toEqual({ synced: ['personal'] });
+  expect(headers[0]).toBe(
+    'https://api.tiingo.com/tiingo/daily/vt/prices Token savedkey12345'
+  );
+});

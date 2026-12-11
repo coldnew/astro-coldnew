@@ -153,7 +153,7 @@ it('Tiingo: latest close in cents, name from metadata once, key and errors', asy
   ).rejects.toThrow('Tiingo 找不到 NOPE');
   await expect(
     tiingoQuotes([{ symbol: 'VT', name: '' }], { key: '', fetchImpl })
-  ).rejects.toThrow('TIINGO_API_KEY');
+  ).rejects.toThrow('設定 → 行情');
   const denied = (async () =>
     new Response('', { status: 401 })) as unknown as typeof fetch;
   await expect(
@@ -241,7 +241,7 @@ it('syncs Taiwan and US symbols together; a failing source keeps its old prices'
     // Without a key, only the US part fails.
     vi.setSystemTime(new Date('2026-11-08T08:00:00Z'));
     const keyless = await syncTwse(store, 'personal', provider, {});
-    expect(keyless.error).toContain('TIINGO_API_KEY');
+    expect(keyless.error).toContain('設定 → 行情');
     expect(keyless.updated).toBe(1);
     store.removeSymbol('personal', 'VT');
     expect(quote('VT')).toBeUndefined();

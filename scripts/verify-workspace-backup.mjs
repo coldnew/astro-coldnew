@@ -254,6 +254,10 @@ try {
     path.join(workspace, 'server-settings.json'),
     '{"apiKey":"EXCLUDED_BACKUP_SECRET"}'
   );
+  await writeFile(
+    path.join(workspace, 'market-settings.json'),
+    '{"schemaVersion":1,"tiingoApiKey":"EXCLUDED_MARKET_SECRET","autoSync":true}'
+  );
   await stop();
   const before = await inventoryWorkspace({ workspace, publications });
   const backup = path.join(root, 'backup');
@@ -285,6 +289,10 @@ try {
   });
   await assert.rejects(
     stat(path.join(restored.workspace, 'server-settings.json')),
+    { code: 'ENOENT' }
+  );
+  await assert.rejects(
+    stat(path.join(restored.workspace, 'market-settings.json')),
     { code: 'ENOENT' }
   );
   assert.deepEqual(await inventoryWorkspace(restored), before);

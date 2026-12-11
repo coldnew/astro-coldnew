@@ -6,6 +6,7 @@ import {
   readSpaceTrigger,
   writeSpaceTrigger,
 } from './inline-ai';
+import { MarketSettings } from './MarketSettings';
 import { type ModelOption, ModelPicker } from './ModelPicker';
 import { NotesPwaSettings } from './NotesPwaSettings';
 import { RepoAiSettings } from './RepoAiSettings';
@@ -112,7 +113,7 @@ function SpaceTriggerToggle() {
 
 export function ServerSettings({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [page, setPage] = useState<'ai' | 'cards' | 'pwa'>('ai');
+  const [page, setPage] = useState<'ai' | 'cards' | 'market' | 'pwa'>('ai');
   const [settings, setSettings] = useState<Settings>();
   const savedEndpoint = useRef('');
   const [key, setKey] = useState('');
@@ -194,6 +195,7 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
             [
               ['ai', 'AI'],
               ['cards', '卡片快取'],
+              ['market', '行情'],
               ['pwa', '主畫面 App'],
             ] as const
           ).map(([id, label]) => (
@@ -220,7 +222,9 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
                 ? 'AI'
                 : page === 'cards'
                   ? '卡片快取'
-                  : '主畫面 App'}
+                  : page === 'market'
+                    ? '行情'
+                    : '主畫面 App'}
             </h1>
             <button
               type="button"
@@ -238,6 +242,8 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
             <NotesPwaSettings />
           ) : page === 'cards' ? (
             <CardCacheSettings />
+          ) : page === 'market' ? (
+            <MarketSettings />
           ) : (
             <>
               <p>

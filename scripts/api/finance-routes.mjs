@@ -37,6 +37,36 @@ export function createFinanceRoutes({
       },
     },
     {
+      // Server-wide market data settings (設定 → 行情); the key never
+      // comes back.
+      method: 'GET',
+      path: '/api/cms/market/settings',
+      handler: async ({ res }) => {
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(res, 200, await finance.marketSettings());
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/market/settings',
+      handler: async ({ req, res }) => {
+        res.setHeader('Cache-Control', 'no-store');
+        const payload = parseJsonObject(await getRequestBody(req));
+        sendJson(res, 200, await finance.saveMarketSettings(payload));
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/market/settings/test',
+      handler: async ({ res }) => {
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(res, 200, await finance.testTiingo());
+        return;
+      },
+    },
+    {
       method: 'POST',
       path: '/api/cms/finance/receipts/upload',
       handler: async ({ req, res, url }) => {

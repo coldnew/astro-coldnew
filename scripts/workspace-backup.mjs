@@ -84,6 +84,7 @@ function excluded(value) {
     parts.includes('.git') ||
     name === '.DS_Store' ||
     name === 'server-settings.json' ||
+    name === 'market-settings.json' ||
     /^\.env(?:\.|$)/.test(name) ||
     (name.startsWith('.') && name.endsWith('.tmp')) ||
     /^\.(?:publication|workspace)-writer\.sqlite(?:-|$)/.test(name) ||

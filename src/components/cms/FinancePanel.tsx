@@ -543,9 +543,9 @@ export function FinancePanel({
           <details className="finance-market">
             <summary>股票觀察清單 · 台股與美股收盤</summary>
             <p>
-              台股為 TWSE 上市股票收盤價（TWD）；美股為 Tiingo 收盤價（USD，需在
-              .env 設定
-              TIINGO_API_KEY）。每個交易日下午自動同步，美股為前一晚收盤；不是盤中即時報價。
+              台股為 TWSE 上市股票收盤價（TWD）；美股為 Tiingo
+              收盤價（USD，需在「設定 →
+              行情」填寫金鑰）。每個交易日下午自動同步，美股為前一晚收盤；不是盤中即時報價。
             </p>
             {!readOnly && (
               <>

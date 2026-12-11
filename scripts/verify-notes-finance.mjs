@@ -6,6 +6,7 @@ import {
   readFile,
   realpath,
   rm,
+  stat,
   writeFile,
 } from 'node:fs/promises';
 import { createServer } from 'node:net';
@@ -29,7 +30,7 @@ try {
   const bootstrap = path.join(root, 'bootstrap.mjs');
   await writeFile(
     bootstrap,
-    `const native=globalThis.fetch;globalThis.fetch=(input,options)=>String(input)==='https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL'?Promise.resolve(Response.json([{Code:'2330',Name:'台積電',Date:'1151105',ClosingPrice:'1000.50'}])):String(input)==='https://api.tiingo.com/tiingo/daily/vt/prices'?Promise.resolve(Response.json([{date:'2026-11-05T00:00:00.000Z',close:120.5}])):String(input)==='https://api.tiingo.com/tiingo/daily/vt'?Promise.resolve(Response.json({name:'Vanguard Total World Stock ETF'})):native(input,options);await import(${JSON.stringify(pathToFileURL(path.resolve('scripts/notes-server.ts')).href)});`
+    `const native=globalThis.fetch;globalThis.fetch=(input,options)=>String(input)==='https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL'?Promise.resolve(Response.json([{Code:'2330',Name:'台積電',Date:'1151105',ClosingPrice:'1000.50'}])):String(input)==='https://api.tiingo.com/tiingo/daily/vt/prices'||String(input)==='https://api.tiingo.com/tiingo/daily/spy/prices'?Promise.resolve(Response.json([{date:'2026-11-05T00:00:00.000Z',close:120.5}])):String(input)==='https://api.tiingo.com/tiingo/daily/vt'?Promise.resolve(Response.json({name:'Vanguard Total World Stock ETF'})):native(input,options);await import(${JSON.stringify(pathToFileURL(path.resolve('scripts/notes-server.ts')).href)});`
   );
   server = spawn(process.execPath, ['--import', 'tsx', bootstrap], {
     env: {
@@ -38,8 +39,8 @@ try {
       PUBLICATION_DIR: path.join(root, 'publications'),
       NOTES_HOST: '127.0.0.1',
       NOTES_PORT: String(port),
-      // A placeholder: Tiingo requests are answered by the stub above.
-      TIINGO_API_KEY: 'test-key',
+      // The key comes from 設定 → 行情 below, not the environment.
+      TIINGO_API_KEY: '',
     },
     stdio: 'pipe',
   });
@@ -194,6 +195,45 @@ try {
         .postings.reduce((n, p) => n + p.amount, 0),
       0
     );
+    // 設定 → 行情: the Tiingo key is saved on the server, never shown.
+    // Each browser starts without a key (the server is shared).
+    await fetch(`${origin}/api/workspace/market/settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clearTiingoKey: true }),
+    });
+    await page.getByRole('button', { name: '伺服器設定' }).first().click();
+    const settings = page.getByRole('dialog');
+    await settings.getByRole('button', { name: '行情', exact: true }).click();
+    await settings.getByRole('heading', { name: '行情' }).waitFor();
+    await settings.getByText('尚未設定：美股不會更新').waitFor();
+    await settings.getByLabel('Tiingo API 金鑰').fill('test-key-123456');
+    await settings.getByRole('button', { name: '儲存金鑰' }).click();
+    await settings.getByText('已設定（存在這台伺服器）').waitFor();
+    assert.equal(
+      await settings.getByLabel('更換 Tiingo API 金鑰').inputValue(),
+      ''
+    );
+    await settings.getByRole('button', { name: '測試連線' }).click();
+    await settings
+      .getByRole('status')
+      .filter({ hasText: '連線成功：已取得 SPY 2026-11-05 收盤價' })
+      .waitFor();
+    assert.equal(
+      await settings.getByLabel('每日自動同步收盤價').isChecked(),
+      true
+    );
+    const stored = JSON.parse(
+      await readFile(path.join(root, 'market-settings.json'), 'utf8')
+    );
+    assert.equal(stored.tiingoApiKey, 'test-key-123456');
+    assert.equal(
+      (await stat(path.join(root, 'market-settings.json'))).mode & 0o777,
+      0o600
+    );
+    await settings
+      .getByRole('button', { name: '關閉伺服器設定', exact: true })
+      .click();
     await panel.locator('summary').filter({ hasText: '股票觀察清單' }).click();
     await panel.getByLabel('台股或美股代號', { exact: true }).fill('2330');
     await panel
@@ -390,7 +430,7 @@ try {
     );
     assert.deepEqual(errors, []);
     console.log(
-      `${engine.name()}: account/expense/transfer, linked note, delete/restore, export, MDX-only undo, mocked Taiwan and US daily quotes, reload, read-only preview and four RWD widths passed.`
+      `${engine.name()}: account/expense/transfer, linked note, delete/restore, export, MDX-only undo, Tiingo key in 設定 → 行情, mocked Taiwan and US daily quotes, reload, read-only preview and four RWD widths passed.`
     );
     await browser.close();
     browser = null;

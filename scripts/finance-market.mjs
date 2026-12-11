@@ -2,7 +2,7 @@
 import { ContentError } from './content-store.mjs';
 import { today } from './finance-store/values.mjs';
 import { moneyMinor } from './finance-store.mjs';
-import { tiingoKey, tiingoQuotes, US_SYMBOL } from './finance-tiingo.mjs';
+import { tiingoQuotes, US_SYMBOL } from './finance-tiingo.mjs';
 export const TWSE_DAILY_URL =
   'https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL';
 
@@ -114,9 +114,15 @@ async function twseQuotes(symbols, fetchImpl) {
  * @param {Pick<Awaited<ReturnType<typeof createFinanceStore>>, 'snapshot' | 'saveQuotes'>} store
  * @param {string} workspace
  * @param {typeof fetch} [fetchImpl]
- * @param {{ TIINGO_API_KEY?: string }} [env] defaults to `tiingoKey()`
+ * @param {{ TIINGO_API_KEY?: string }} [env] the Tiingo key (the settings
+ *   page's, else the environment's)
  */
-export async function syncMarkets(store, workspace, fetchImpl = fetch, env) {
+export async function syncMarkets(
+  store,
+  workspace,
+  fetchImpl = fetch,
+  env = process.env
+) {
   const data = store.snapshot(workspace, today().slice(0, 7));
   if (!data.watchlist.length) throw new ContentError('請先新增台股或美股代號');
   if (data.watchlist.length > 100)
@@ -159,7 +165,7 @@ export async function syncMarkets(store, workspace, fetchImpl = fetch, env) {
     await collect(
       async () =>
         tiingoQuotes(us, {
-          key: env ? env.TIINGO_API_KEY : await tiingoKey(),
+          key: env.TIINGO_API_KEY,
           fetchImpl,
         }),
       'Tiingo 行情下載失敗，請稍後重試'

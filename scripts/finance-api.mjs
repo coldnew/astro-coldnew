@@ -5,6 +5,7 @@ import path from 'node:path';
 import { ContentError } from './content-store.mjs';
 import { RECEIPT_FILE } from './finance-source.mjs';
 import { createFinanceStore, financeMonth } from './finance-store.mjs';
+import { createMarketSettings } from './market-settings.mjs';
 
 /**
  * @import { FinancePayload } from './finance-types'
@@ -47,7 +48,27 @@ export function createFinanceApi(root, notes, workspaces) {
       pending = undefined;
       throw error;
     }));
+  const market = createMarketSettings(root);
+  /** The Tiingo key for a sync: the settings page's, else the environment's. */
+  const keys = async () => ({ TIINGO_API_KEY: await market.tiingoKey() });
   return {
+    /** Server-wide market data settings, without the key itself. */
+    marketSettings: () => market.publicSettings(),
+    /** @param {Record<string, unknown>} payload */
+    saveMarketSettings: (payload) => market.save(payload),
+    /**
+     * Checks the saved Tiingo key with one request for SPY's latest close.
+     *
+     * @param {typeof fetch} [fetchImpl]
+     */
+    async testTiingo(fetchImpl = fetch) {
+      const { tiingoQuotes } = await import('./finance-tiingo.mjs');
+      const [quote] = await tiingoQuotes([{ symbol: 'SPY', name: 'SPY' }], {
+        key: await market.tiingoKey(),
+        fetchImpl,
+      });
+      return { ok: true, symbol: 'SPY', date: quote.tradeDate };
+    },
     /**
      * @param {URL} url
      * @param {string | undefined} method
@@ -228,7 +249,7 @@ export function createFinanceApi(root, notes, workspaces) {
               // Full watchlist or an unsupported symbol: priced by hand.
             }
         const { syncMarkets } = await import('./finance-market.mjs');
-        return syncMarkets(finance, workspace);
+        return syncMarkets(finance, workspace, fetch, await keys());
       }
       if (method === 'GET' && route === '/rates')
         return finance.rateList(workspace);
@@ -308,7 +329,7 @@ export function createFinanceApi(root, notes, workspaces) {
       }
       if (method === 'POST' && route === '/sync') {
         const { syncMarkets } = await import('./finance-market.mjs');
-        return syncMarkets(finance, workspace);
+        return syncMarkets(finance, workspace, fetch, await keys());
       }
       throw new ContentError('Not found', 404);
     },
@@ -390,8 +411,11 @@ export function createFinanceApi(root, notes, workspaces) {
       const weekday = taipei.getUTCDay();
       if (weekday === 0 || weekday === 6 || minutes < 14 * 60 + 30)
         return { synced: [] };
+      // Turned off in 設定 → 行情: prices are then synced by hand only.
+      if (!(await market.read()).autoSync) return { synced: [], off: true };
       const finance = await store();
       const { syncMarkets } = await import('./finance-market.mjs');
+      const env = await keys();
       const synced = [];
       for (const row of finance.syncCandidates()) {
         const last = row.succeededAt
@@ -407,7 +431,7 @@ export function createFinanceApi(root, notes, workspaces) {
         )
           continue;
         try {
-          await syncMarkets(finance, row.workspace, fetchImpl);
+          await syncMarkets(finance, row.workspace, fetchImpl, env);
           synced.push(row.workspace);
         } catch {
           // Recorded in market_sync by syncMarkets; the panel shows it.

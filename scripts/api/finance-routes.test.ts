@@ -554,3 +554,36 @@ test('market history checks the symbol before any request', async () => {
   expect(answer.headers['cache-control']).toBe('no-store');
   expect(JSON.parse(answer.body).error).toContain('請輸入四至六位');
 });
+
+test('market settings never return the key; the test needs one', async () => {
+  const f = await startApi({});
+  const saved = process.env.TIINGO_API_KEY;
+  delete process.env.TIINGO_API_KEY;
+  try {
+    const before = await f.call('GET', '/api/cms/market/settings');
+    expect(before.status).toBe(200);
+    expect(JSON.parse(before.body)).toEqual({
+      autoSync: true,
+      tiingoKey: 'none',
+    });
+    const test = await f.call('POST', '/api/cms/market/settings/test', '{}');
+    expect(test.status).toBe(400);
+    expect(JSON.parse(test.body).error).toContain('設定 → 行情');
+    const after = await f.call(
+      'POST',
+      '/api/cms/market/settings',
+      JSON.stringify({ tiingoApiKey: 'secretkey123456', autoSync: false })
+    );
+    expect(after.status).toBe(200);
+    expect(after.body).not.toContain('secretkey');
+    expect(JSON.parse(after.body)).toEqual({
+      autoSync: false,
+      tiingoKey: 'settings',
+    });
+    expect(
+      JSON.parse((await f.wire('GET', '/api/workspace/market/settings')).body)
+    ).toEqual({ autoSync: false, tiingoKey: 'settings' });
+  } finally {
+    if (saved !== undefined) process.env.TIINGO_API_KEY = saved;
+  }
+});
