@@ -609,7 +609,11 @@ test('with auto-commit on, each answer commits the notes it changed as ai:', asy
     { allowEdits: true, commitEdits: true }
   );
   const git = (...args: string[]) =>
-    execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+    // Unquoted paths regardless of the machine's core.quotePath.
+    execFileSync('git', ['-c', 'core.quotePath=false', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+    });
   git('init', '-q', '-b', 'main');
   git('config', 'user.name', 'AI test');
   git('config', 'user.email', 'ai@example.invalid');

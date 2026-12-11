@@ -63,11 +63,13 @@ jobs:
       - name: Type check
         run: rtk proxy npx astro check
 
-      - name: Test
-        run: rtk npm run test:run
-
+      # Unit tests include browser-backed agent tools (inspect_site), so the
+      # browsers are installed first.
       - name: Install browsers for verification
         run: rtk proxy npx playwright install --with-deps chromium firefox webkit
+
+      - name: Test
+        run: rtk npm run test:run
 
       - name: Verify standalone notes and publication isolation
         run: rtk npm run verify:notes
