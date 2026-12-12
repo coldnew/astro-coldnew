@@ -212,7 +212,9 @@ try {
     const block = page.locator(
       '[data-knowledge="knowledge-finance-net-worth"]'
     );
-    await block.getByText('淨資產 · 近 3 個月 · TWD（私人）').waitFor();
+    await block
+      .getByText(/^淨資產 · 到 \d{4}-\d{2} 的 3 個月 · TWD（私人）$/)
+      .waitFor();
     await block.getByText('TWD 84,000.00').first().waitFor();
 
     await page.goto(`${origin}/app?workspace=${ws}&view=finance&tab=reports`);

@@ -139,6 +139,11 @@ try {
       .filter({ hasText: '本月檢討' })
       .first()
       .waitFor();
+    // Block settings were filled too: the review keeps its own month.
+    await page.getByText(`預算 · ${month} · TWD（私人）`).waitFor();
+    await page
+      .getByText(`淨資產 · 到 ${month} 的 12 個月 · TWD（私人）`)
+      .waitFor();
 
     // 3. Another workspace does not see them.
     await page.goto(`${origin}/app?workspace=${other}`);

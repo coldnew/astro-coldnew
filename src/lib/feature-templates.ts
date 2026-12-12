@@ -126,11 +126,11 @@ export const FEATURE_TEMPLATES: Record<WorkspaceFeature, BlueprintTemplate[]> =
 
 ## 淨資產
 
-<FinanceNetWorth months="12" />
+<FinanceNetWorth months="12" month="{month}" />
 
 ## 預算執行
 
-<FinanceBudget />
+<FinanceBudget month="{month}" />
 
 ## 即將到期的帳單
 

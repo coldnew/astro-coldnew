@@ -33,6 +33,25 @@ export function templateTitle(pattern: string, now: Date) {
   );
 }
 
+/**
+ * End of a JSX element's opening tag in `source` from `start`: the first
+ * `>` outside quoted values and `{…}` expressions.
+ */
+function openingTagEnd(source: string, start: number) {
+  let quote = '';
+  let depth = 0;
+  for (let i = start; i < source.length; i++) {
+    const char = source[i];
+    if (quote) {
+      if (char === quote) quote = '';
+    } else if (char === '"' || char === "'") quote = char;
+    else if (char === '{') depth++;
+    else if (char === '}') depth--;
+    else if (char === '>' && depth === 0) return i + 1;
+  }
+  return start;
+}
+
 type Positioned = {
   type: string;
   name?: string | null;
@@ -69,6 +88,22 @@ export function instantiateTemplate(markdown: string, now = new Date()) {
       if (isTemplateValueName(name) && start !== undefined && end !== undefined)
         found.push({ start, end, value: templateValue(name, now) });
       return;
+    }
+    // Quoted attribute values take `{month}` and friends as plain text,
+    // so `<FinanceBudget month="{month}" />` keeps the month it was made.
+    if (
+      (node.type === 'mdxJsxTextElement' ||
+        node.type === 'mdxJsxFlowElement') &&
+      node.position?.start.offset !== undefined
+    ) {
+      const start = node.position.start.offset;
+      const end = openingTagEnd(markdown, start);
+      const tag = markdown.slice(start, end);
+      const filled = tag.replace(
+        /(["'])(.*?)\1/g,
+        (_, quote, text) => `${quote}${templateTitle(text, now)}${quote}`
+      );
+      if (filled !== tag) found.push({ start, end, value: filled });
     }
     for (const child of node.children ?? []) walk(child);
   };

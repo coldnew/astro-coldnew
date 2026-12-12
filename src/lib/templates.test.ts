@@ -28,3 +28,15 @@ test('titles fill {date}, {weekday} and {time}', () => {
   );
   expect(templateTitle('No tokens {x}', now)).toBe('No tokens {x}');
 });
+
+test('quoted block settings take placeholders as plain text', () => {
+  const now = new Date(2026, 11, 12, 9, 5);
+  expect(
+    instantiateTemplate(
+      '<FinanceBudget month="{month}" />\n\n<Callout title="{date} {weekday}">\n\n{month} stays\n\n</Callout>\n\n`{month}`\n',
+      now
+    )
+  ).toBe(
+    '<FinanceBudget month="2026-12" />\n\n<Callout title="2026-12-12 週六">\n\n{month} stays\n\n</Callout>\n\n`{month}`\n'
+  );
+});

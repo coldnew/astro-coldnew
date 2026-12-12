@@ -147,8 +147,9 @@ export const COMPONENTS: ComponentSpec[] = [
     block: 'KnowledgeFinanceNetWorth',
     element: 'knowledge-finance-net-worth',
     props: {
-      // How many months up to this one.
+      // How many months, up to `month` (YYYY-MM; this month when empty).
       months: { type: 'number', default: '12' },
+      month: { type: 'string' },
       currency: { type: 'string', default: 'TWD' },
     },
     slash: {

@@ -794,15 +794,23 @@ function GoalsBlock() {
   );
 }
 
+/**
+ * `YYYY-MM` from a block setting, else this month: a template page shows
+ * its own `{month}` placeholder as the current month.
+ */
+function blockMonth(value: unknown) {
+  const given = String(value ?? '');
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(given)) return given;
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
 /** A month's budgets from the ledger of the note's workspace. */
 function BudgetBlock({ props }: Parameters<Renderer>[0]) {
   const pagePath = useContext(PagePathContext);
   const [report, setReport] = useState<BudgetReport>();
   const [error, setError] = useState('');
-  const now = new Date();
-  const month =
-    String(props.month || '') ||
-    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const month = blockMonth(props.month);
   const currency = String(props.currency || 'TWD');
   useEffect(() => {
     if (!pagePath) return;
@@ -835,18 +843,19 @@ function BudgetBlock({ props }: Parameters<Renderer>[0]) {
   );
 }
 
-/** Net worth over the last N months, from the note's workspace ledger. */
+/** Net worth over N months up to `month`, from the workspace ledger. */
 function NetWorthBlock({ props }: Parameters<Renderer>[0]) {
   const pagePath = useContext(PagePathContext);
   const [report, setReport] = useState<FinanceReport>();
   const [error, setError] = useState('');
   const months = Math.min(Math.max(Number(props.months) || 12, 1), 120);
   const currency = String(props.currency || 'TWD');
+  const month = blockMonth(props.month);
   useEffect(() => {
     if (!pagePath) return;
-    const now = new Date();
+    const [year, index] = month.split('-').map(Number);
     const at = (back: number) => {
-      const day = new Date(now.getFullYear(), now.getMonth() - back, 1);
+      const day = new Date(year, index - 1 - back, 1);
       return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}`;
     };
     let live = true;
@@ -863,11 +872,11 @@ function NetWorthBlock({ props }: Parameters<Renderer>[0]) {
     return () => {
       live = false;
     };
-  }, [pagePath, months, currency]);
+  }, [pagePath, months, currency, month]);
   return (
     <div className="finance-view">
       <p className="fin-muted">
-        淨資產 · 近 {months} 個月 · {currency}（私人）
+        淨資產 · 到 {month} 的 {months} 個月 · {currency}（私人）
       </p>
       {error ? (
         <p className="cms-error">{error}</p>
