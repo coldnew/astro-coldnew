@@ -2,6 +2,7 @@ import {
   ArrowUp,
   AtSign,
   Check,
+  Copy,
   FilePen,
   FilePlus,
   FileText,
@@ -22,6 +23,12 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type AiPublicSettings, describeAiStatus } from './ai-status';
 import { ChatMarkdown } from './ChatMarkdown';
+import {
+  describeQuestion,
+  PAGE_TASKS,
+  replyInsertion,
+  taskQuestion,
+} from './chat-reply';
 import { DiagramPreview } from './DiagramPreview';
 import {
   type DiagramResult,
@@ -159,24 +166,6 @@ const SUGGESTIONS = [
   '幫我找出提到「部署」的筆記',
 ];
 
-const PAGE_TASKS = [
-  {
-    label: '續寫草稿',
-    prompt:
-      '請閱讀目前筆記，接著寫下一段草稿。保持原本語氣與格式，先讓我預覽，再決定是否放入筆記。',
-  },
-  {
-    label: '改善文字',
-    prompt:
-      '請閱讀目前筆記，改善段落結構、語句與錯字。先提出可檢查的修改，等我確認後再套用。',
-  },
-  {
-    label: '畫架構圖',
-    prompt:
-      '請閱讀目前筆記，根據文中的元件與關係草擬一張架構圖。若資料不足，標示你的假設；先產生可預覽的圖表，等我確認後再插入筆記。',
-  },
-] as const;
-
 function DiffLines({ diff }: { diff: string }) {
   return (
     <pre>
@@ -197,6 +186,18 @@ function DiffLines({ diff }: { diff: string }) {
         </span>
       ))}
     </pre>
+  );
+}
+
+/** A sent question; a writing task shows by its name, not its prompt. */
+function Question({ content }: { content: string }) {
+  const { task, extra } = describeQuestion(content);
+  return (
+    <p className="cms-chat-question">
+      {task && <strong className="cms-chat-task-name">{task}</strong>}
+      {task && extra ? '　' : ''}
+      {extra}
+    </p>
   );
 }
 
@@ -353,8 +354,13 @@ export function ChatView({
       end.current?.scrollIntoView?.({ block: 'end' });
   }, [messageCount, pending, streamText]);
 
-  const send = async (question: string, retry = false) => {
+  const send = async (
+    question: string,
+    retry = false,
+    options: { title?: string; withPage?: boolean } = {}
+  ) => {
     if (!chat || abort.current) return;
+    const withPage = options.withPage ?? includeActivePage;
     const value = question.trim();
     if (!retry && !value) return;
     const controller = new AbortController();
@@ -372,7 +378,7 @@ export function ChatView({
       if (!id) {
         // The first message creates the chat file.
         const created = await aiRequest<{ chat: ChatRecord }>('chats', {
-          title: title.trim(),
+          title: title.trim() || options.title || '',
         });
         id = created.chat.id;
         setChat(created.chat);
@@ -382,7 +388,7 @@ export function ChatView({
       let settled: ChatRecord | undefined;
       let progress = NO_PROGRESS;
       const editorDraft =
-        includeActivePage && activePage?.id ? getEditorDraft?.() : null;
+        withPage && activePage?.id ? getEditorDraft?.() : null;
       await postSse(
         '/api/workspace/chat/stream',
         {
@@ -390,9 +396,8 @@ export function ChatView({
           text: value,
           retry,
           scope: scope === 'workspace' ? workspaceId : '',
-          activePageId:
-            includeActivePage && activePage?.id ? activePage.id : '',
-          ...(includeActivePage && activePage?.id ? { mode: 'suggest' } : {}),
+          activePageId: withPage && activePage?.id ? activePage.id : '',
+          ...(withPage && activePage?.id ? { mode: 'suggest' } : {}),
           ...(editorDraft && activePage?.id
             ? { draft: { pageId: activePage.id, ...editorDraft } }
             : {}),
@@ -576,12 +581,62 @@ export function ChatView({
     return page ? `${page.icon ? `${page.icon} ` : ''}${page.title}` : '';
   };
   const lastFailed = chat?.messages.at(-1)?.error;
-  const prepareTask = (prompt: string) => {
+  // A task runs at once on the open note; anything typed is sent with it.
+  const runTask = (task: (typeof PAGE_TASKS)[number]) => {
     setIncludeActivePage(true);
-    setText((current) =>
-      current.trim() ? `${current.trim()}\n\n${prompt}` : prompt
+    void send(taskQuestion(task.prompt, text), false, {
+      title: `${task.label}：${activePage?.title || '目前筆記'}`,
+      withPage: true,
+    });
+  };
+  // Any answer can go into the open note (undoable) or be copied.
+  const [inserted, setInserted] = useState<Record<number, string>>({});
+  const [copied, setCopied] = useState(-1);
+  const insertedProposals = useRef(new Map<string, ChatProposal>());
+  const canInsert = Boolean(
+    activePage?.id && getEditorDraft && onEditorProposal
+  );
+  const insertReply = (index: number, reply: string) => {
+    const draft = getEditorDraft?.();
+    if (!draft || !activePage?.id || !onEditorProposal) return;
+    const proposal = replyInsertion(
+      draft,
+      reply,
+      activePage.id,
+      `reply-${chat?.id ?? ''}-${index}`
     );
-    requestAnimationFrame(() => input.current?.focus());
+    const problem = onEditorProposal(proposal, 'apply');
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setError('');
+    insertedProposals.current.set(proposal.id, proposal);
+    setInserted((current) => ({ ...current, [index]: proposal.id }));
+  };
+  const undoInsert = (index: number) => {
+    const proposal = insertedProposals.current.get(inserted[index] ?? '');
+    if (!proposal || !onEditorProposal) return;
+    const problem = onEditorProposal(proposal, 'revert');
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setError('');
+    insertedProposals.current.delete(proposal.id);
+    setInserted(({ [index]: _undone, ...rest }) => rest);
+  };
+  const copyReply = async (index: number, reply: string) => {
+    try {
+      await navigator.clipboard.writeText(reply);
+      setCopied(index);
+      setTimeout(
+        () => setCopied((current) => (current === index ? -1 : current)),
+        1500
+      );
+    } catch {
+      setError('無法複製，請手動選取文字');
+    }
   };
   const mentionItems = mention
     ? matchMentionPages(
@@ -772,7 +827,7 @@ export function ChatView({
               className={`cms-chat-message ${message.role}`}
             >
               {message.role === 'user' ? (
-                <p className="cms-chat-question">{message.content}</p>
+                <Question content={message.content} />
               ) : message.error ? (
                 <p className="cms-chat-error" role="alert">
                   {message.error}
@@ -784,6 +839,48 @@ export function ChatView({
                   pagePath={activePage?.path}
                 />
               )}
+              {message.role === 'assistant' &&
+                !message.error &&
+                message.content.trim() && (
+                  <div
+                    className="cms-chat-reply-actions"
+                    role="group"
+                    aria-label="使用這則回覆"
+                  >
+                    {canInsert &&
+                      (inserted[index] ? (
+                        <>
+                          <span className="cms-chat-reply-done">
+                            <Check size={13} aria-hidden="true" /> 已加入筆記
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => undoInsert(index)}
+                          >
+                            <Undo2 size={13} aria-hidden="true" /> 復原
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="is-primary"
+                          title={
+                            selection ? '加在選取的段落之後' : '加在筆記最後'
+                          }
+                          onClick={() => insertReply(index, message.content)}
+                        >
+                          <FilePlus size={13} aria-hidden="true" /> 加入筆記
+                        </button>
+                      ))}
+                    <button
+                      type="button"
+                      onClick={() => void copyReply(index, message.content)}
+                    >
+                      <Copy size={13} aria-hidden="true" />{' '}
+                      {copied === index ? '已複製' : '複製'}
+                    </button>
+                  </div>
+                )}
               {message.warnings?.map((warning) => (
                 <p key={warning} className="cms-chat-warning" role="note">
                   {warning}
@@ -1015,7 +1112,7 @@ export function ChatView({
           <>
             {pending !== '…' && (
               <article className="cms-chat-message user">
-                <p className="cms-chat-question">{pending}</p>
+                <Question content={pending} />
               </article>
             )}
             <article className="cms-chat-message assistant" aria-busy="true">
@@ -1060,7 +1157,7 @@ export function ChatView({
                 key={task.label}
                 type="button"
                 disabled={sending}
-                onClick={() => prepareTask(task.prompt)}
+                onClick={() => runTask(task)}
               >
                 {task.label}
               </button>

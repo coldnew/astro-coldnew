@@ -304,11 +304,21 @@ try {
       .getByRole('group', { name: '協助寫作' })
       .getByRole('button', { name: '畫架構圖' })
       .click();
-    assert.match(
-      await composer.inputValue(),
-      /根據文中的元件與關係草擬一張架構圖/
+    // A task runs at once and is shown by its name, not its long prompt.
+    await panel
+      .locator('.cms-chat-message.user .cms-chat-task-name')
+      .filter({ hasText: '畫架構圖' })
+      .waitFor();
+    assert.equal(await composer.inputValue(), '');
+    assert.equal(
+      await panel.getByText(/根據文中的元件與關係草擬一張架構圖/).count(),
+      0
     );
-    assert.equal(await panel.locator('.cms-chat-message.user').count(), 0);
+    await panel.getByRole('button', { name: '送出' }).waitFor();
+    await panel.getByRole('button', { name: '開新對話' }).click();
+    await panel.locator('.cms-chat-message.user').first().waitFor({
+      state: 'detached',
+    });
     await composer.fill('@參考');
     await panel.getByRole('option', { name: /參考資料/ }).waitFor();
     await composer.press('Escape');
@@ -325,6 +335,30 @@ try {
       .getByText(/我已讀取這篇筆記與裡面的截圖，圖片是一張 1×1 的測試 PNG。/)
       .waitFor();
     assert.equal(sawMultimodalImage, true);
+    // Any answer can go into the note, and come out again.
+    const answer = panel.locator('.cms-chat-message.assistant').last();
+    const inNote = (text) =>
+      page.evaluate(
+        (needle) =>
+          [...document.querySelectorAll('[data-yoopta-block-id]')].some(
+            (block) => block.textContent.includes(needle)
+          ),
+        text
+      );
+    await answer.getByRole('button', { name: '加入筆記' }).click();
+    await answer.getByText('已加入筆記').waitFor();
+    await page.waitForFunction(
+      () =>
+        [...document.querySelectorAll('[data-yoopta-block-id]')].some((block) =>
+          block.textContent.includes('圖片是一張 1×1 的測試 PNG')
+        ),
+      undefined,
+      { timeout: 5000 }
+    );
+    await answer.getByRole('button', { name: '復原' }).click();
+    await answer.getByRole('button', { name: '加入筆記' }).waitFor();
+    assert.equal(await inNote('圖片是一張 1×1 的測試 PNG'), false);
+    await answer.getByRole('button', { name: '複製' }).waitFor();
 
     // 4. @ adds another page as a chip and as context.
     await composer.fill('@參考');

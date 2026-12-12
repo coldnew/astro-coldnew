@@ -339,3 +339,47 @@ body {
 .cms-chat-brand-icon {
   color: var(--cms-ai);
 }
+
+/* AI panel: what to do with an answer, and task questions shown by name. */
+.cms-chat-reply-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.cms-chat-reply-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--cms-border-strong);
+  border-radius: 8px;
+  background: var(--cms-bg);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cms-chat-reply-actions button.is-primary {
+  border-color: var(--cms-ai);
+  background: var(--cms-ai);
+  color: var(--cms-bg);
+}
+.cms-chat-reply-actions button:hover { border-color: var(--cms-ai); }
+.cms-chat-reply-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--cms-ai-strong);
+  font-size: 13px;
+}
+.cms-chat-task-name {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--cms-ai-soft);
+  color: var(--cms-ai-strong);
+  font-weight: 600;
+}
