@@ -283,6 +283,10 @@ export function ChatView({
   onWholeArticle?: () => void;
 }) {
   const [chat, setChat] = useState<ChatRecord>();
+  const [queued, setQueued] = useState<{
+    question: string;
+    options: { title?: string; withPage?: boolean };
+  }>();
   const [pending, setPending] = useState('');
   const [streamStatus, setStreamStatus] = useState('');
   const [streamText, setStreamText] = useState('');
@@ -332,9 +336,11 @@ export function ChatView({
     // A draft that just became this chat is already on screen.
     if (chatId !== NEW_CHAT && chatRef.current?.id === chatId) return;
     setChat(undefined);
+    setQueued(undefined);
     setError('');
     setPending('');
     load().catch((reason) => {
+      setQueued(undefined);
       if (reason?.status === 404 && onNewChat) {
         onNewChat();
         return;
@@ -369,9 +375,15 @@ export function ChatView({
     retry = false,
     options: { title?: string; withPage?: boolean } = {}
   ) => {
+    const value = question.trim();
+    // Typed while the chat is still loading: sent as soon as it is ready,
+    // instead of Enter doing nothing.
+    if (!chat && !retry && value && !abort.current) {
+      setQueued({ question: value, options });
+      return;
+    }
     if (!chat || abort.current) return;
     const withPage = options.withPage ?? includeActivePage;
-    const value = question.trim();
     if (!retry && !value) return;
     const controller = new AbortController();
     abort.current = controller;
@@ -463,6 +475,13 @@ export function ChatView({
       if (createdId) onCreated(createdId);
     }
   };
+  // The message typed while loading goes out once the chat is here.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: send is recreated each render; chat and queued decide when to run
+  useEffect(() => {
+    if (!chat || !queued) return;
+    setQueued(undefined);
+    void send(queued.question, false, queued.options);
+  }, [chat, queued]);
   const stop = () => abort.current?.abort();
 
   const rename = async () => {
@@ -1404,12 +1423,17 @@ export function ChatView({
                 type="submit"
                 className="cms-chat-send-btn"
                 aria-label="送出"
-                disabled={!text.trim() || !chat}
+                disabled={!text.trim() || Boolean(queued)}
               >
                 <ArrowUp size={16} aria-hidden="true" />
               </button>
             )}
           </div>
+          {queued && (
+            <p className="cms-chat-queued" role="status">
+              對話載入中，載入後會送出
+            </p>
+          )}
         </form>
       </div>
     </section>

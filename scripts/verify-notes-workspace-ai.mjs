@@ -27,7 +27,8 @@ const gateway = createHttpServer((req, res) => {
     }
     const parsed = JSON.parse(body);
     const system = String(parsed.messages?.[0]?.content ?? '');
-    requests.push({ model: parsed.model, system });
+    const last = String(parsed.messages?.at(-1)?.content ?? '');
+    requests.push({ model: parsed.model, system, last });
     const text = `收到 ${parsed.model}`;
     if (!parsed.stream) {
       res.setHeader('Content-Type', 'application/json');
@@ -154,13 +155,8 @@ try {
       const composer = panel.getByRole('textbox', { name: '詢問 AI' });
       await composer.fill(question);
       const before = requests.length;
-      // A reopened chat may still be loading; retry until the send lands.
-      for (let i = 0; i < 20 && requests.length === before; i++) {
-        const send = panel.getByRole('button', { name: '送出', exact: true });
-        if (await send.isEnabled().catch(() => false)) await send.click();
-        await delay(300);
-        if (!(await composer.inputValue())) break;
-      }
+      // Enter sends, even while a reopened chat is still loading.
+      await composer.press('Enter');
       await until(() => requests.length > before, 'gateway request');
       return { panel, request: requests.at(-1) };
     };
@@ -216,6 +212,31 @@ try {
       'AI settings cleared'
     );
     assert.equal(await model.inputValue(), '');
+
+    // 4. A chat that loads slowly: Enter right away is kept, shown as
+    // waiting, and sent once the chat is there (it used to do nothing).
+    await page.route('**/api/workspace/chat?id=*', async (route) => {
+      await delay(1500);
+      await route.continue();
+    });
+    await open('personal', page2);
+    const panel = page.locator('.cms-ai-drawer');
+    if (!(await panel.isVisible()))
+      await page.getByRole('button', { name: '✦ AI', exact: true }).click();
+    const composer = panel.getByRole('textbox', { name: '詢問 AI' });
+    await composer.fill('載入中送出');
+    const before = requests.length;
+    await composer.press('Enter');
+    await panel
+      .getByText('對話載入中，載入後會送出', { exact: true })
+      .waitFor();
+    await until(() => requests.length > before, 'queued message sent');
+    assert.match(requests.at(-1).last, /載入中送出/);
+    await panel
+      .getByText('對話載入中，載入後會送出')
+      .waitFor({ state: 'detached' });
+    assert.equal(await composer.inputValue(), '');
+    await page.unroute('**/api/workspace/chat?id=*');
 
     assert.deepEqual(errors, []);
     await browser.close();
