@@ -2,22 +2,20 @@
 
 以推送到 `master` 的完整版本建立 annotated Git tag，`v0.1.0` 是第一個基準。後續一般 commit 先累積到 `Unreleased`，選定發版時才建立下一個 tag。Git tag 表示軟體來源版本；筆記 revision、儲存 requestId 與公開部署仍各自獨立。
 
-REL01／REL02 版本準備、共用 build-info 與 CI 已實作；REL03 乾淨候選驗證及正式切版仍待完成，尚未建立 tag、push、GitHub Release 或部署。
+REL01／REL02 版本準備、共用 build-info 與 CI 已實作，REL03 已完成：正式 tag 依序為 `v0.1.0`（2026-11-18）、`v1.0.0`、`v1.0.1`（2026-12-11）與 `v1.1.0`（2026-12-12）。REL04（工作區顯示版本與更新紀錄）與 REL05（任務完成的發版評估工具）尚未實作，目前由代理依本文件評估並記錄於 `docs/tasks.md`。
 
-## v0.1.0 範圍與目前狀態
+## 目前狀態
 
-- 功能基準包含截至 INC06 的已提交成果：`029980239bc97120cedbf24e996ba4a84e502241`，包括既有本機筆記、MDX、可靠儲存、多連線局部同步與安全草稿續作。
-- 正式 tag 應指向包含上述 commit 的首次發版準備 commit：該 commit 另納入版本 metadata、定稿 changelog 與所需發布設定。不要直接把 tag 貼在缺少這些設定的功能 commit。
-- 尚未提交的資料庫介面、模板等修改不自動納入。INC07／INC08 與 AIST 未完成項目也不列為 v0.1.0 已提供能力。
-- 查核時遠端 `master` 為 `4243c7bcb8e1a49ca1ad126ed9f2a248c41864e0`，尚未包含上述本機成果。因此「推送到 master」是首次發版的待執行步驟，不能記成已發布。實際執行前必須重新讀取遠端 refs。
-
-初次規劃時本機與遠端都沒有 tag；`package.json:4` 與 `package-lock.json:3`、`:8` 仍為 `0.0.1`。初次規劃的 CI 只監看 `astro` 分支，且使用 Node 22（`.github/workflows/ci.yml:5`、`:19`）。靜態建置已有 commit／dirty／builtAt（`astro.config.mjs:127`），部署會另外 push 到 Pages repository（`scripts/deploy.sh:98`）。REL02 已改為 master／PR／tag 與 Node 24，兩份 build-info 共用解析器，並提供驗證後的 Release job；詳見 [REL02 實作說明](./release-ci.md)。軟體 tag 與網站部署仍分開。
+- 最新正式版本為 `v1.1.0`，指向 `chore(release): v1.1.0`（`1953c54a`）；`package.json`／`package-lock.json` 根版本為 `1.1.0`。
+- GitHub Release：`v1.1.0` 已發布（含 `blog-v1.1.0.tar.gz`、`notes-ui-v1.1.0.tar.gz` 與 `release-manifest.json`）。`v1.0.1` 以前的 tag 因 release job 的上傳錯誤（見下方「發版注意事項」）沒有 Release，未補建。
+- 下一版從 `CHANGELOG.md` 的 `Unreleased` 開始累積；新功能為 minor（`v1.2.0`），只有相容修復為 patch（`v1.1.1`）。
+- 首次 `v0.1.0` 的範圍界定（截至 INC06 的 `0299802`）保留在 git 歷史與 `docs/tasks.md`，不再於此重複。
 
 ## 版本規則
 
 | 變更 | 版本範例 | 說明 |
 | --- | --- | --- |
-| 第一個基準 | `v0.1.0` | 本輪已完成能力，加上首次發版 metadata |
+| 第一個基準（已發布） | `v0.1.0` | 首次發版的能力基線與 metadata |
 | 修復與相容性維護 | `v0.1.1` | 不引入需要使用者改變操作的新能力 |
 | 新功能或 0.x 階段的不相容變更 | `v0.2.0` | 在 changelog 明確列出相容性與必要遷移 |
 | 穩定介面之後 | `v1.0.0` | 另行決定，這輪不預先承諾 |
@@ -38,7 +36,7 @@ GitHub Release 使用該版本同一段文字；未來若在筆記工作區顯�
 
 1. 以任務 ID、已完成的來源 SHA 與上一個正式 tag 確認範圍，合併尚未發布的其他已完成變更；不能只看最後一個 commit 的類型或任務 checkbox。
 2. 純規劃／文件／內部重構且沒有需要交付的行為改變，通常不發版；相容修復建議 patch，新功能或 0.x 不相容變更建議 minor。同時有多種變更時採需要的較高版本，並說明相容性。
-3. 檢查 changelog、測試、來源乾淨程度與發布前置任務；有缺項就標記「建議發版，待就緒」，不把尚未完成的能力納入。首個正式 tag 尚不存在時仍使用 v0.1.0，不預先跳到 v0.1.1。
+3. 檢查 changelog、測試、來源乾淨程度與發布前置任務；有缺項就標記「建議發版，待就緒」，不把尚未完成的能力納入。版本號以上一個正式 tag 為基準遞增，不跳號。
 4. 在 tasks 的驗收紀錄保留「tag 決策、理由、候選版本／待辦」，有使用者可見變更則更新 Unreleased。評估同一 task／SHA 不重複加入紀錄；已發版的變更不再次列入。
 5. 需要發版且條件就緒時接續正式發版流程；評估本身不偷偷建立或推送 tag，也不觸發網站部署。
 
@@ -57,9 +55,9 @@ GitHub Release 使用該版本同一段文字；未來若在筆記工作區顯�
 ## 首次與後續發版流程
 
 1. 重新取得遠端 `master` 與 tags，選定確切來源 SHA。使用獨立且乾淨的 checkout／worktree 準備版本，不暫存、清除或順手納入使用者未提交的工作；若遠端有新 commit，重新確認範圍。
-2. 首次設為 `0.1.0`；同步 package.json、package-lock.json 根版本，定稿 changelog、填入實際日期並建立 `chore(release): v0.1.0` commit。若準備工具本身也需提交，這些變更必須先進入發版來源。
+2. 依版本規則決定版本（例如 `1.2.0`）；以 `release:prepare` 同步 package.json、package-lock.json 根版本，定稿 changelog、填入實際日期並建立 `chore(release): vX.Y.Z` commit。若準備工具本身也需提交，這些變更必須先進入發版來源。
 3. 對該 commit 執行 Node 24 的單元測試、型別／lint／格式、notes build，以及本版相關瀏覽器驗收；公開 Blog 產物另外走既有 publication／static 檢查。記錄任何不穩定測試與重跑，不將失敗自動當成通過。先前含未提交修改的工作樹驗收不能直接作為乾淨發版候選的證明，必須對候選 SHA 重新驗證。
-4. 建立指向該確切 commit 的 annotated `v0.1.0` tag；再以乾淨的 tag checkout 驗證版本解析及建置。發版準備驗證與 tag 建置檢查分開，避免「尚無 tag 就不能完成準備」的循環。
+4. 建立指向該確切 commit 的 annotated `vX.Y.Z` tag；再以乾淨的 tag checkout 驗證版本解析及建置。發版準備驗證與 tag 建置檢查分開，避免「尚無 tag 就不能完成準備」的循環。
 5. 檢查遠端可 fast-forward 且該 tag 尚不存在，使用單次 atomic push 同時更新來源 repository 的 `master` 與指定 tag。只推送這個 tag，不使用 `--tags`、force push 或自動移動 tag。atomic push 不受支援就停止並回報，不偷偷改成兩次無關推送。
 6. tag CI checkout tag 的完整歷史，核對格式、annotated tag、版本一致、來源屬於遠端 `master` 歷史，再執行驗證與建置。一般 master CI 不建立 tag，也不自行增加版本號。
 7. tag CI 成功後建立同名 GitHub Release，從 changelog 擷取單一版本文字與核對過的產物。以 tag＋來源 SHA 做重入核對：已存在且一致就回報，不重寫；名稱或 SHA 不一致就失敗。失敗時修復／重跑工作，不把已推送 tag 改指向另一 commit。
@@ -73,8 +71,18 @@ GitHub Release 使用該版本同一段文字；未來若在筆記工作區顯�
 | --- | --- |
 | REL01 版本與 changelog 準備 | 共用版本規則與解析、package／lockfile 同步、changelog 擷取及準備命令；exact tag／開發／dirty／無 Git 狀態有測試；重複版本、未定稿文字、非法版本、髒工作樹、過期來源或缺版本段落須拒絕；只修改明確檔案 |
 | REL02 建置資訊與 master／tag CI | Astro／notes 共用 build-info，兩份正式產物核對同版同 SHA；修正舊 astro 分支觸發與 Node 22，對齊 Node 24 並準備 rtk；master／PR 驗證，tag 執行來源與版本檢查、建置及 Release；不得觸發網站部署；驗證歷史查核與工作重跑 |
-| REL03 v0.1.0 正式切版 | 納入截至 INC06 的 commit 與已完成 REL01／REL02；乾淨來源通過驗證後建立 tag、atomic push 至 master＋指定 tag、建立 Release；查核遠端 peeled tag SHA 等於指定發版 commit |
+| REL03 v0.1.0 正式切版（已完成） | 納入截至 INC06 的 commit 與已完成 REL01／REL02；乾淨來源通過驗證後建立 tag、atomic push 至 master＋指定 tag、建立 Release；查核遠端 peeled tag SHA 等於指定發版 commit |
 | REL04 介面版本與更新紀錄 | 工作區唯讀顯示目前版本／commit 與各版 changelog；使用同一 build-info 與 CHANGELOG 產生資料，不另寫一份內容；離線可讀，開發版不能冒充正式版 |
 | REL05 任務完成的發版評估 | 根據任務／SHA、相對正式 tag 的累積變更與驗收，輸出不發版／patch／minor、理由、候選版本與缺項；重入不重複記錄，不把未完成或已發版任務納入；評估不隱含 tag、push 或部署 |
 
 執行順序為 REL01 → REL02 → REL03；REL04 可後補，REL05 接續 REL01 的共用版本規則。工具完成前，代理依上述規則評估並記錄。實作時優先沿用既有 build-info，不另外導入一套自動發版服務。
+
+## 發版注意事項（v1.1.0 的經驗）
+
+- **Changelog 只寫在 `Unreleased`。** 新條目要插入 `## Unreleased` 與下一個 `## vX.Y.Z` 之間；以「某條既有條目之後」為錨點插入，容易落到已發布版本的段落裡（v1.1.0 準備時發現 14 條被插在 v1.0.1 下）。發版前以 `git show vPREV:CHANGELOG.md` 核對已發布段落未被改動。
+- **候選驗證要與 CI 相同。** `verify:release`（`verify-static` 等）需要工作區來源；乾淨 checkout 沒有 `workspace/`，比照 CI 設定 `WORKSPACE_DIR`、`PUBLICATION_DIR` 到暫存目錄、`STATIC_CORPUS=committed-fixtures`、`BLOG_IMPORT_ROOT=fixtures/blog`，先 `notes:import`、`build`、`notes:build` 再跑。lint 與 `format:check` 也要對候選 SHA 執行。
+- **只在乾淨 worktree 準備，不碰使用中的工作目錄。** 使用者未提交的 `package.json`、`CHANGELOG.md` 修改不能進入發版 commit；發版 commit 以部分暫存建立，工作目錄的未提交內容另外保留（`Unreleased` 下的未提交條目維持在新的 `Unreleased`）。
+- **Release 上傳。** `uploads.github.com` 的上傳要送 `Content-Type: application/octet-stream` 並接受 JSON（`Accept: application/vnd.github+json`）；要求 `application/octet-stream` 回應會得到 415。只有下載資產才用 binary Accept。（`c0f335b6` 修正前，所有 tag 的 release job 都停在空草稿。）
+- **補建某版的 Release。** tag 的程式不能改，若 release job 因 publisher 本身的錯誤失敗：以 `gh run download <run> -n release-<sha>` 取得該 tag CI 驗證並保存的產物，在乾淨的 tag checkout 中執行已修正的 `scripts/release-ci.mjs publish vX.Y.Z <產物目錄>`（`GITHUB_REPOSITORY`、`GITHUB_TOKEN` 由 `gh auth token` 提供）。publisher 仍會核對 annotated tag、commit、master 歷史、changelog 段落與 checksum，並沿用既有草稿；不要重新建置產物。
+- **網站部署與 tag 分開。** `npm run deploy` 從目前工作目錄建置；工作目錄有未提交且影響公開網站的修改時，先比對兩種建置的差異再由使用者決定（v1.1.0 部署時只有一篇文章的互動圖寬度不同）。
+

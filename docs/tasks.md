@@ -3310,3 +3310,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   - Tag 決策：patch 等級的 CI 修正；併入下一個版本。v1.1.0 的 Release 另以 CI 產物補建（見下一項）。
 - [x] REL-GH02 補建 v1.1.0 GitHub Release：tag 的程式仍含上傳錯誤，重跑 CI 無效。以 `gh run download` 取得 tag CI（run 48961939988）驗證並保存的產物 `release-1953c54a…`（`blog-v1.1.0.tar.gz`、`notes-ui-v1.1.0.tar.gz`、`release-manifest.json`，皆為 release channel、commit `1953c54a`，Blog 產物來自 `fixtures/blog`），在乾淨的 `v1.1.0` checkout 中執行 `c0f335b6` 版 `scripts/release-ci.mjs publish`（與 tag 相比只有 `github-release.mjs` 的執行程式不同）。publisher 照常核對 annotated tag、commit、master 歷史、changelog 與 checksum，沿用 CI 建立的草稿上傳三個資產後發布。結果：Release `v1.1.0` 已發布（非草稿，target `1953c54a`）。v1.0.1 以前的 tag 仍沒有 Release；其 CI 產物可能已過期，未補建。
   - Tag 決策：不發版（補完既有 v1.1.0 的 Release）。
+- [x] REL-DOC01 更新 `docs/release-plan.md`：原文仍寫「REL03 待完成、尚未建立 tag」，改為目前狀態（最新正式版 `v1.1.0`、Release 狀態、下一版規則），版本流程改為通用 `vX.Y.Z`，新增「發版注意事項」：changelog 只寫在 Unreleased、候選驗證比照 CI 從 fixtures 建置、只在乾淨 worktree 準備、Release 上傳的 Accept 標頭、補建 Release 的步驟、部署與 tag 分開。
+  - Tag 決策：不發版（文件）。
