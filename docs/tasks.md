@@ -3326,3 +3326,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   - Tag 決策：minor 等級的使用者可見功能；併入下一個版本，不單獨發版。
 - [x] ED-XS02 跨段選取忽略觸控後的相容滑鼠事件：觸控或 Pencil 之後，瀏覽器補送的 mousedown／mousemove 會被 `cross-selection` 當成滑鼠拖曳，進入跨段模式並改動手指選好的文字（`verify-notes-ios-selection` 第 164 行因此較早失敗）。以 pointerdown 的 `pointerType` 判斷，只處理滑鼠。`verify-notes-cross-selection` 新增 touch、pen 步驟（三個瀏覽器），並確認移除防護後此步驟會失敗。
   - Tag 決策：patch 等級修正（未發布功能的後續）；併入下一個版本。
+- [x] AI-IN01 手機行內 AI 動作清單被分頁列遮住：窄螢幕的行內 AI 輸入面板（`.cms-inline-ai-sheet`）以 portal 放在 `<body>` 並貼齊畫面底部，而 iOS 風格分頁列（`.cms-tabbar`，z-index 90）只在 `.cms-shell` 內有輸入焦點或對話框時隱藏，因此蓋住面板下半部，動作選項無法點選；本機 `verify-notes-inline-ai` 的 390 寬度在 187 行因此失敗（clean HEAD 亦然）。`cms-ios.css` 在面板存在時隱藏分頁列。驗證：`verify-notes-inline-ai` 四種組合（Chromium、Firefox × 1440、390）通過；`iphone-keyboard`、`theme` 通過。另：未列入 `verify:notes` 的 `verify-notes-mobile-topbar`（仍預期手機不顯示 ✦ AI）與 `verify-notes-ios-selection`（257 行區塊多選）在此之前已失敗，屬過時檢查，未處理。
+  - Tag 決策：patch 等級的使用者可見修正；併入下一個版本。
