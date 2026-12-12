@@ -165,6 +165,28 @@ try {
     assert.equal(await findInput.inputValue(), 'heading');
     await count.getByText('1／1').waitFor();
 
+    // Back in the text, Esc still closes the bar (and nothing else: the
+    // text is unchanged), but not while the / menu is open there.
+    const heading = page
+      .locator('[data-yoopta-block-id] [data-slate-string]')
+      .filter({ hasText: 'heading' });
+    await heading.click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/');
+    const slash = page.locator('.cms-slash-menu');
+    await slash.waitFor();
+    await page.keyboard.press('Escape');
+    await slash.waitFor({ state: 'detached' });
+    assert.equal(await bar.count(), 1, 'Esc closed the / menu first');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Escape');
+    await bar.waitFor({ state: 'detached' });
+    await until((md) => md.includes('## Go heading\n'));
+    await page.keyboard.press(`${MOD}+f`);
+    await findInput.waitFor();
+
     // Phone width: the bar fits.
     await page.setViewportSize({ width: 390, height: 844 });
     const box = await bar.boundingBox();

@@ -117,13 +117,22 @@ try {
     assert(html.includes(tag), tag);
 
   const MIN_TARGET = 36;
+  // WebKit reports a same-origin request cut off by a navigation as an
+  // "access control checks" error even when the app handles the rejection;
+  // those are not app errors. Anything else is.
+  const appError = (errors) => (error) => {
+    const aborted =
+      /due to access control checks\.?$/.test(error.message) &&
+      error.message.includes(`${new URL(origin).host}/api/`);
+    if (!aborted) errors.push(error.message);
+  };
   for (const device of ['iPad Pro 11', 'iPad Pro 11 landscape']) {
     browser = await webkit.launch();
     const context = await browser.newContext({ ...devices[device] });
     const page = await context.newPage();
     page.setDefaultTimeout(20000);
     const errors = [];
-    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('pageerror', appError(errors));
     const focusedCheck = {
       keyboard: checkIpadKeyboard,
       selection: checkIpadSelection,
@@ -964,7 +973,7 @@ try {
     });
     const savePage = await saveContext.newPage();
     savePage.setDefaultTimeout(20000);
-    savePage.on('pageerror', (error) => errors.push(error.message));
+    savePage.on('pageerror', appError(errors));
     await checkIpadSave({ page: savePage, api, origin, device });
     await saveContext.close();
     assert.deepEqual(errors, []);

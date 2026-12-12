@@ -3312,3 +3312,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   - Tag 決策：不發版（補完既有 v1.1.0 的 Release）。
 - [x] REL-DOC01 更新 `docs/release-plan.md`：原文仍寫「REL03 待完成、尚未建立 tag」，改為目前狀態（最新正式版 `v1.1.0`、Release 狀態、下一版規則），版本流程改為通用 `vX.Y.Z`，新增「發版注意事項」：changelog 只寫在 Unreleased、候選驗證比照 CI 從 fixtures 建置、只在乾淨 worktree 準備、Release 上傳的 Accept 標頭、補建 Release 的步驟、部署與 tag 分開。
   - Tag 決策：不發版（文件）。
+- [x] IP-FL01 iPad 檢查間歇失敗：v1.1.0 前後 `verify-notes-ipad` 約每 4–5 次失敗 1 次（8 次中 2 次：第 970 行、`ipad-keyboard-checks.mjs:146`）。以只執行 `checkIpadKeyboard` 並記錄 focusin／keydown 的工具重現（15 次失敗 2 次）：⌘⇧↓ 移動區塊後 slate-react 的 `ReactEditor.focus` 在編輯器仍有待處理操作時以 `setTimeout` 重試，⌘F 打開尋找列、輸入框取得焦點 7 ms 後焦點又回到內文，Esc 因此送到編輯器而非尋找列。修正：`FindBar` 改在 window（capture）處理 Esc，焦點在尋找列或內文時都關閉；焦點在選單、對話框、listbox，或 `/`／頁面連結選單開著時不處理（Esc 仍屬於它們）。`verify-notes-find` 新增：在內文按 Esc 關閉尋找列、`/` 選單開著時 Esc 先關選單。第 970 行：WebKit 把換頁中斷、App 已處理的同源 API 請求回報為「access control checks」頁面錯誤；`verify-notes-ipad` 的錯誤收集略過這一種（限同源 `/api/`），其他錯誤照常失敗。驗證：鍵盤重現 20 次 0 失敗；乾淨工作樹完整 iPad 檢查 8 次全部通過；find（Chromium、Firefox）、commands、blocks、deletion、iphone-keyboard、quick-search、mentions、page-links 通過。另一種偶發（選取時漏一次 Shift+→）35 次鍵盤測試未重現，未修改。
+  - Tag 決策：patch 等級的修正；併入下一個版本。

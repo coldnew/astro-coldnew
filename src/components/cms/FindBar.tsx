@@ -85,6 +85,31 @@ export function FindBar({
   const [matches, setMatches] = useState<Match[]>([]);
   const [current, setCurrent] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  // Esc closes the bar from its fields and also from the page text (after
+  // clicking back into it, or when the editor takes focus back), before the
+  // editor's own Esc. Menus and dialogs keep their Esc.
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      const target = document.activeElement;
+      if (
+        !target ||
+        !(bar.current?.contains(target) || root()?.contains(target)) ||
+        target.closest('[role="menu"],[role="dialog"],[role="listbox"]') ||
+        // The / and page-link menus keep focus in the text; Esc is theirs.
+        document.querySelector('.cms-slash-menu')
+      )
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      onCloseRef.current();
+    };
+    window.addEventListener('keydown', closeOnEscape, true);
+    return () => window.removeEventListener('keydown', closeOnEscape, true);
+  }, [root]);
   // ⌘⇧H while the bar is open reveals the replace row.
   useEffect(() => {
     if (initialReplace) setShowReplace(true);
@@ -168,7 +193,7 @@ export function FindBar({
   };
 
   return (
-    <div className="cms-find" role="search" aria-label="在此頁尋找">
+    <div ref={bar} className="cms-find" role="search" aria-label="在此頁尋找">
       <button
         type="button"
         className="cms-find-toggle"
@@ -194,7 +219,6 @@ export function FindBar({
                 event.preventDefault();
                 move(event.shiftKey ? -1 : 1);
               }
-              if (event.key === 'Escape') onClose();
             }}
           />
           <output className="cms-find-count" aria-live="polite">
@@ -236,7 +260,6 @@ export function FindBar({
                   event.preventDefault();
                   replaceOne();
                 }
-                if (event.key === 'Escape') onClose();
               }}
             />
             <button
