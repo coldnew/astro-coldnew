@@ -21,12 +21,22 @@ export async function hideServiceWorker(context) {
  * Makes every context of a Firefox browser hide the service worker,
  * including the one `browser.newPage()` creates. Other browsers are
  * returned unchanged.
+ *
+ * It also asks for gzip, not Brotli: Firefox reads Brotli bodies fine, but
+ * Playwright's Firefox driver cannot (`response.json()` fails with
+ * NS_ERROR_FAILURE), and the notes server compresses its JSON.
  */
 export function withoutServiceWorker(browser) {
   if (browser.browserType().name() !== 'firefox') return browser;
   const newContext = browser.newContext.bind(browser);
-  browser.newContext = async (options) => {
-    const context = await newContext(options);
+  browser.newContext = async (options = {}) => {
+    const context = await newContext({
+      ...options,
+      extraHTTPHeaders: {
+        'accept-encoding': 'gzip, deflate',
+        ...options.extraHTTPHeaders,
+      },
+    });
     await context.addInitScript(hide);
     return context;
   };
