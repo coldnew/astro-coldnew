@@ -454,3 +454,23 @@ body {
   color: var(--cms-text-faint);
   font-size: 12px;
 }
+
+/* The whole-article AI menu, reached from the panel's tasks. */
+.cms-chat-page-tasks .cms-chat-whole {
+  grid-column: 1 / -1;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--cms-ai-strong);
+  font-size: 13px;
+  text-align: left;
+}
+.cms-chat-page-tasks .cms-chat-whole:hover { text-decoration: underline; }
+
+/* A narrow docked panel keeps room for the chat name: 新對話 as an icon. */
+.cms-ai-drawer { container-type: inline-size; }
+@container (max-width: 419px) {
+  .cms-chat-new { padding: 6px; border-color: transparent; }
+  .cms-chat-new span { display: none; }
+}

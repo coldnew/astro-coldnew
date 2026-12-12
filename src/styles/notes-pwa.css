@@ -1,6 +1,11 @@
 .notes-pwa-status {
+  /* Below the top bar, centred over the space above the note title: never
+     over the top-bar buttons or the AI panel. */
   position: fixed;
-  inset: max(12px, env(safe-area-inset-top)) 12px auto auto;
+  top: calc(max(0px, env(safe-area-inset-top)) + 56px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
   z-index: 10000;
   box-sizing: border-box;
   max-width: min(28rem, calc(100vw - 24px));

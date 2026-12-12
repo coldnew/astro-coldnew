@@ -236,6 +236,7 @@ export function ChatView({
   onDelete,
   history = [],
   onSelectChat,
+  onWholeArticle,
 }: {
   /** NEW_CHAT until the first message is sent. */
   chatId: string;
@@ -278,6 +279,8 @@ export function ChatView({
   /** Earlier chats, newest first, to switch to without leaving the note. */
   history?: { id: string; title: string; updatedAt: string }[];
   onSelectChat?: (id: string) => void;
+  /** The inline menu for the whole article (ask, or write another version). */
+  onWholeArticle?: () => void;
 }) {
   const [chat, setChat] = useState<ChatRecord>();
   const [pending, setPending] = useState('');
@@ -1202,6 +1205,17 @@ export function ChatView({
                 {task.label}
               </button>
             ))}
+            {onWholeArticle && (
+              <button
+                type="button"
+                className="cms-chat-whole"
+                disabled={sending}
+                title="在文章下方開啟 AI 選單：詢問整篇文章，或另寫一版草稿"
+                onClick={onWholeArticle}
+              >
+                整篇文章：詢問或另寫一版…
+              </button>
+            )}
           </div>
         )}
         {activePage && activePageUnsaved && (
@@ -1331,7 +1345,7 @@ export function ChatView({
             aria-label="詢問 AI"
             placeholder={
               activePage && includeActivePage
-                ? '直接問 AI，或先寫補充要求再按上方工作…'
+                ? '問 AI，或先寫補充再按上方工作…'
                 : '詢問你的筆記，或用 @ 加入頁面…'
             }
             rows={1}

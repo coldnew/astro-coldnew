@@ -322,7 +322,14 @@ try {
   const originalAfterEdit = (await read()).markdown;
   reply =
     '# 另一版本\n\n重寫的完整文章。\n\n- [來源](https://example.com/source)';
-  await page.getByRole('button', { name: '✦ AI：整篇文章' }).click();
+  // Reached from the one ✦ AI panel, which steps aside for the menu.
+  await page.getByRole('button', { name: '✦ AI', exact: true }).click();
+  await page.getByRole('button', { name: '整篇文章：詢問或另寫一版…' }).click();
+  await page.locator('.cms-ai-drawer').waitFor({ state: 'detached' });
+  assert.equal(
+    await page.getByRole('button', { name: '✦ AI：整篇文章' }).count(),
+    0
+  );
   await prompt.waitFor();
   await page.getByText('以整篇文章為範圍；結果先預覽').waitFor();
   await option('寫另一版本草稿').click();

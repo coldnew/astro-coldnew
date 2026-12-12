@@ -8598,17 +8598,6 @@ export function CmsApp() {
               ✦ AI
             </button>
             <CompactNoteActions>
-              {selectedPath && mode === 'visual' && (
-                <button
-                  type="button"
-                  aria-label="✦ AI：整篇文章"
-                  title="詢問整篇文章或另寫一版草稿"
-                  disabled={Boolean(syntaxError) || conflict || pageLocked}
-                  onClick={() => openInlineAi('menu', { document: true })}
-                >
-                  ✦<span className="cms-secondary-action-label">整篇文章</span>
-                </button>
-              )}
               {previewUrl && (
                 <a
                   href={previewUrl}
@@ -9363,6 +9352,19 @@ export function CmsApp() {
                 b.updatedAt.localeCompare(a.updatedAt)
               )}
               onSelectChat={setAiDrawerChatId}
+              // One ✦ AI entry: the whole-article menu opens from the panel.
+              onWholeArticle={
+                selectedPath &&
+                mode === 'visual' &&
+                !syntaxError &&
+                !conflict &&
+                !pageLocked
+                  ? () => {
+                      setAiOpen(false);
+                      openInlineAi('menu', { document: true });
+                    }
+                  : undefined
+              }
               onExpand={() => {
                 if (selectedPost?.id)
                   setAiReturn({

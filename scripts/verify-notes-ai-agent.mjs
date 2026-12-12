@@ -459,6 +459,14 @@ try {
       if (i > 50) throw new Error('復原 did not restore the note');
       await delay(100);
     }
+    // Let the open editor take the restored note first: its late reload
+    // would otherwise reopen the note right after ⤢ (seen in Firefox).
+    await page
+      .locator('[data-slate-string]')
+      .filter({ hasText: '這是一篇包含圖片的筆記：' })
+      .first()
+      .waitFor();
+    await page.getByText('筆記已儲存', { exact: true }).first().waitFor();
 
     // 6. ⤢ expands the same chat to the full page; ⤡ docks it again.
     await panel.getByRole('button', { name: '展開為全頁' }).click();
