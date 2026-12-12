@@ -75,7 +75,14 @@ try {
   const pad = (n) => String(n).padStart(2, '0');
   const now = new Date();
   const month = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
-  const FINANCE = ['每月財務回顧', '個股研究', '投資決策紀錄'];
+  const FINANCE = [
+    '每月財務回顧',
+    '個股研究',
+    '投資決策紀錄',
+    '年度財務回顧',
+    '投資組合再平衡',
+    '大額支出評估',
+  ];
   const BROWSERS = (process.env.TEST_BROWSER ?? 'chromium,firefox').split(',');
   for (const engine of [chromium, firefox].filter((e) =>
     BROWSERS.includes(e.name())
@@ -106,7 +113,7 @@ try {
     await dialog.getByText('先開啟「理財」').waitFor();
     assert.equal(await add.isDisabled(), true);
     await dialog.getByRole('checkbox', { name: /^理財/ }).check();
-    await dialog.getByRole('button', { name: '加入 3 個範本' }).click();
+    await dialog.getByRole('button', { name: '加入 6 個範本' }).click();
     await dialog
       .getByRole('status')
       .filter({ hasText: `已加入範本：${FINANCE.join('、')}` })
@@ -144,6 +151,24 @@ try {
     await page
       .getByText(`淨資產 · 到 ${month} 的 12 個月 · TWD（私人）`)
       .waitFor();
+    // The annual review fills {year}, in its title and its net worth range.
+    const year = String(now.getFullYear());
+    await page.locator('summary[aria-label="從範本新增"]').click();
+    await page
+      .getByRole('menu', { name: '範本' })
+      .getByRole('menuitem', { name: /年度財務回顧/ })
+      .click();
+    await until(
+      async () => (await title.inputValue()) === `年度財務回顧 ${year}`,
+      'title from {year}'
+    );
+    await page
+      .getByText(`淨資產 · 到 ${year}-12 的 12 個月 · TWD（私人）`)
+      .waitFor();
+    assert.equal(
+      await page.locator('.yoopta-editor .cms-error[role="alert"]').count(),
+      0
+    );
 
     // 3. Another workspace does not see them.
     await page.goto(`${origin}/app?workspace=${other}`);

@@ -7,6 +7,7 @@ export const TEMPLATE_VALUES = {
   weekday: '星期',
   time: '時間',
   month: '月份',
+  year: '年份',
 } as const;
 export type TemplateValueName = keyof typeof TEMPLATE_VALUES;
 export const isTemplateValueName = (
@@ -23,12 +24,13 @@ export function templateValue(name: TemplateValueName, now: Date) {
   if (name === 'weekday') return `週${WEEKDAYS[now.getDay()]}`;
   if (name === 'month')
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+  if (name === 'year') return String(now.getFullYear());
   return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
 
 /** `templateTitle: "會議 {date}"` from frontmatter, as plain text. */
 export function templateTitle(pattern: string, now: Date) {
-  return pattern.replace(/\{(date|weekday|time|month)\}/g, (_, name) =>
+  return pattern.replace(/\{(date|weekday|time|month|year)\}/g, (_, name) =>
     name === 'date' ? dayString(now) : templateValue(name, now)
   );
 }

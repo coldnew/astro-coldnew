@@ -70,17 +70,35 @@ describe('feature templates', () => {
     const pages = [{ workspaceId: 'money', frontmatter: copy.frontmatter }];
     expect(
       missingFeatureTemplates('finance', 'money', pages).map((t) => t.key)
-    ).toEqual(['stock-research-tpl', 'investment-decision-tpl']);
+    ).toEqual([
+      'stock-research-tpl',
+      'investment-decision-tpl',
+      'annual-review-tpl',
+      'portfolio-rebalance-tpl',
+      'big-purchase-tpl',
+    ]);
     // Another workspace's copy does not count.
-    expect(missingFeatureTemplates('finance', 'other', pages)).toHaveLength(3);
+    expect(missingFeatureTemplates('finance', 'other', pages)).toHaveLength(6);
   });
 
   test('finance templates only use finance blocks and valid placeholders', () => {
     const now = new Date(2026, 11, 12, 9, 30);
     expect(templateTitle('財務回顧 {month}', now)).toBe('財務回顧 2026-12');
+    expect(templateTitle('年度財務回顧 {year}', now)).toBe('年度財務回顧 2026');
+    const finance = new Set([
+      'FinanceAccounts',
+      'FinanceUpcoming',
+      'FinanceNetWorth',
+      'FinanceBudget',
+      'FinanceGoals',
+      'TemplateValue',
+    ]);
     for (const template of FEATURE_TEMPLATES.finance) {
       const body = instantiateTemplate(template.markdown, now);
       expect(body, template.key).not.toContain('<TemplateValue');
+      expect(body, template.key).not.toMatch(/\{(date|month|year)\}/);
+      for (const [, name] of template.markdown.matchAll(/<([A-Z]\w*)/g))
+        expect(finance.has(name), `${template.key}: <${name}>`).toBe(true);
     }
   });
 

@@ -755,7 +755,7 @@ test("a feature's templates are added once, only where it is on", async () => {
     ).features;
   expect(await status()).toEqual({
     leetcode: { total: 2, missing: 2 },
-    finance: { total: 3, missing: 3 },
+    finance: { total: 6, missing: 6 },
   });
   expect(
     (await f.post('/api/cms/workspaces/templates', { id, feature: 'finance' }))
@@ -773,8 +773,15 @@ test("a feature's templates are added once, only where it is on", async () => {
   expect(added.status).toBe(200);
   expect(
     added.json.created.map((page: { title: string }) => page.title)
-  ).toEqual(['每月財務回顧', '個股研究', '投資決策紀錄']);
-  expect((await status()).finance).toEqual({ total: 3, missing: 0 });
+  ).toEqual([
+    '每月財務回顧',
+    '個股研究',
+    '投資決策紀錄',
+    '年度財務回顧',
+    '投資組合再平衡',
+    '大額支出評估',
+  ]);
+  expect((await status()).finance).toEqual({ total: 6, missing: 0 });
   // A second request adds nothing.
   expect(
     (await f.post('/api/cms/workspaces/templates', { id, feature: 'finance' }))
