@@ -9359,6 +9359,10 @@ export function CmsApp() {
                 requestAnimationFrame(() => aiTriggerRef.current?.focus());
               }}
               onNewChat={() => setAiDrawerChatId(NEW_CHAT)}
+              history={[...visibleChats].sort((a, b) =>
+                b.updatedAt.localeCompare(a.updatedAt)
+              )}
+              onSelectChat={setAiDrawerChatId}
               onExpand={() => {
                 if (selectedPost?.id)
                   setAiReturn({

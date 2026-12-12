@@ -7,6 +7,7 @@ import {
   FilePlus,
   FileText,
   Globe,
+  History,
   Maximize2,
   Minimize2,
   PanelRightClose,
@@ -233,6 +234,8 @@ export function ChatView({
   onOpenSettings,
   onCreated,
   onDelete,
+  history = [],
+  onSelectChat,
 }: {
   /** NEW_CHAT until the first message is sent. */
   chatId: string;
@@ -272,6 +275,9 @@ export function ChatView({
   /** A change wrote or restored a note. */
   onPagesChanged: (pageIds?: string[]) => void | Promise<void>;
   onOpenSettings: () => void;
+  /** Earlier chats, newest first, to switch to without leaving the note. */
+  history?: { id: string; title: string; updatedAt: string }[];
+  onSelectChat?: (id: string) => void;
 }) {
   const [chat, setChat] = useState<ChatRecord>();
   const [pending, setPending] = useState('');
@@ -294,6 +300,7 @@ export function ChatView({
   const abort = useRef<AbortController | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
+  const historyMenu = useRef<HTMLDetailsElement>(null);
   const sending = Boolean(pending);
 
   const load = useCallback(async () => {
@@ -713,15 +720,46 @@ export function ChatView({
             }
           }}
         />
+        {onSelectChat && history.length > 0 && (
+          <details className="cms-chat-history" ref={historyMenu}>
+            <summary
+              className="cms-chat-icon-btn"
+              aria-label="對話紀錄"
+              title="對話紀錄"
+            >
+              <History size={15} aria-hidden="true" />
+            </summary>
+            <ul aria-label="對話紀錄">
+              {history.slice(0, 20).map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-current={item.id === chat?.id ? 'true' : undefined}
+                    onClick={() => {
+                      if (historyMenu.current) historyMenu.current.open = false;
+                      onSelectChat(item.id);
+                    }}
+                  >
+                    <span>{item.title.trim() || '未命名對話'}</span>
+                    <time dateTime={item.updatedAt}>
+                      {item.updatedAt.slice(5, 10).replace('-', '/')}
+                    </time>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         {onNewChat && (
           <button
             type="button"
-            className="cms-chat-icon-btn"
+            className="cms-chat-new"
             aria-label="開新對話"
             title="開新對話"
             onClick={onNewChat}
           >
-            <Plus size={16} aria-hidden="true" />
+            <Plus size={15} aria-hidden="true" />
+            <span aria-hidden="true">新對話</span>
           </button>
         )}
         {onExpand && (
@@ -797,9 +835,11 @@ export function ChatView({
             <p>
               {activePage && includeActivePage
                 ? allowEdits
-                  ? '選擇下方工作，補充要求後送出。AI 會讀取筆記（目前文章含編輯器中尚未儲存的內容），修改後可復原。'
-                  : '選擇下方工作，補充要求後送出。AI 會讀取筆記（目前文章含編輯器中尚未儲存的內容），修改與圖表先預覽再套用。'
-                : 'AI 可搜尋筆記、整理資料並附上來源。'}
+                  ? '按下方工作立即開始，或直接輸入問題。已允許 AI 直接修改筆記，每項修改都能復原。'
+                  : '按下方工作立即開始，或直接輸入問題。修改與圖表會先給你預覽，確認後才放進筆記。'
+                : allowEdits
+                  ? 'AI 可搜尋筆記、整理資料並附上來源。已允許 AI 直接修改筆記，每項修改都能復原。'
+                  : 'AI 可搜尋筆記、整理資料並附上來源。'}
             </p>
             {(!activePage || !includeActivePage) && (
               <div className="cms-chat-suggestions">
@@ -1291,7 +1331,7 @@ export function ChatView({
             aria-label="詢問 AI"
             placeholder={
               activePage && includeActivePage
-                ? '補充要求，或直接問 AI…'
+                ? '直接問 AI，或先寫補充要求再按上方工作…'
                 : '詢問你的筆記，或用 @ 加入頁面…'
             }
             rows={1}

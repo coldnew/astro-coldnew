@@ -374,6 +374,40 @@ try {
     assert.equal(await panel.getByText('自動編輯').count(), 0);
     await context.getByRole('button', { name: '全部工作區' }).waitFor();
 
+    // The panel sits beside the note on wide screens instead of over it,
+    // and the top bar keeps its full width.
+    const layout = await page.evaluate(() => {
+      const heading = document
+        .querySelector('.cms-page-heading')
+        .getBoundingClientRect();
+      const drawer = document
+        .querySelector('.cms-ai-drawer')
+        .getBoundingClientRect();
+      const bar = document.querySelector('.cms-topbar').getBoundingClientRect();
+      return {
+        overlap: heading.right - drawer.left,
+        bar: bar.right,
+        width: innerWidth,
+      };
+    });
+    assert(layout.overlap <= 0, `note under the panel by ${layout.overlap}px`);
+    assert.equal(Math.round(layout.bar), layout.width);
+    // Earlier chats are one menu away, without leaving the note.
+    await panel.locator('.cms-chat-history > summary').click();
+    await panel
+      .getByRole('list', { name: '對話紀錄' })
+      .getByRole('button', { name: /^畫架構圖：/ })
+      .first()
+      .click();
+    await panel
+      .locator('.cms-chat-message.user .cms-chat-task-name')
+      .filter({ hasText: '畫架構圖' })
+      .waitFor();
+    await panel.getByRole('button', { name: '開新對話' }).click();
+    await panel.locator('.cms-chat-message.user').first().waitFor({
+      state: 'detached',
+    });
+
     // 5. Review first: diff cards change nothing until 套用.
     const newPages = async () =>
       (await api('pages')).posts.filter(

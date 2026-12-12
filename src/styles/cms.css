@@ -2121,7 +2121,9 @@ body:has(.cms-cross-selection-colors) .cms-format-toolbar { display: none; }
 .cms-chat-tools li { overflow-wrap: anywhere; }
 .cms-chat-tools li:not(.ok) { color: var(--cms-danger); }
 .cms-chat-error { margin: 0; padding: 8px 12px; border-radius: 6px; background: var(--cms-c-fdebec); color: var(--cms-c-9f2f2d); font-size: 14px; }
-.cms-chat-footer { position: sticky; bottom: 0; padding: 8px 0 16px; background: linear-gradient(transparent, var(--cms-bg) 18%); }
+/* Solid, with a short fade above: chips never sit over the last answer. */
+.cms-chat-footer { position: sticky; bottom: 0; padding: 8px 0 16px; background: var(--cms-bg); }
+.cms-chat-footer::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 20px; background: linear-gradient(transparent, var(--cms-bg)); pointer-events: none; }
 .cms-chat-page-tasks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
 .cms-chat-page-tasks button { min-height: 38px; padding: 6px 8px; border: 1px solid var(--cms-border-strong); border-radius: 8px; background: var(--cms-bg); color: var(--cms-text); font: inherit; font-size: 13px; cursor: pointer; }
 .cms-chat-page-tasks button:hover, .cms-chat-page-tasks button:focus-visible { border-color: var(--cms-accent); background: var(--cms-c-f5fafd); }
@@ -2135,23 +2137,30 @@ body:has(.cms-cross-selection-colors) .cms-format-toolbar { display: none; }
 .cms-chat-composer { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--cms-border-strong); border-radius: 14px; background: var(--cms-bg); box-shadow: 0 2px 10px var(--cms-c-0f0f0f0f); }
 .cms-chat-composer:focus-within { outline: 2px solid var(--cms-c-2383e259); border-color: var(--cms-accent); }
 .cms-chat-composer textarea { width: 100%; box-sizing: border-box; min-height: 28px; max-height: 180px; padding: 0; border: 0; background: transparent; font: inherit; line-height: 1.5; resize: none; field-sizing: content; outline: none; box-shadow: none; color: inherit; }
-.cms-chat-composer textarea:focus, .cms-chat-composer textarea:focus-visible { outline: none; box-shadow: none; }
+/* The box shows focus; the page-wide focus ring would draw a second one inside it. */
+.cms-chat-composer textarea:focus, .cms-page .cms-chat-composer textarea:focus-visible { outline: none; box-shadow: none; }
 .cms-chat-composer-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .cms-chat-send-btn { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--cms-accent); color: var(--cms-bg); cursor: pointer; flex: none; }
 .cms-chat-send-btn:disabled { background: var(--cms-border-strong); cursor: default; }
 .cms-chat-icon-btn { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; padding: 6px; border: 0; border-radius: 6px; background: transparent; color: var(--cms-text-faint); cursor: pointer; }
 .cms-chat-icon-btn:hover, .cms-chat-icon-btn:focus-visible { background: var(--cms-hover); color: var(--cms-text); }
 .cms-chat-brand-icon { color: var(--cms-accent); flex: none; }
-.cms-ai-drawer { position: fixed; top: 48px; right: 0; bottom: 0; width: min(440px, 100vw); z-index: 45; background: var(--cms-bg); border-left: 1px solid var(--cms-border-soft); box-shadow: -8px 0 32px var(--cms-c-0f0f0f0f); display: flex; flex-direction: column; }
+.cms-main { --cms-ai-panel: clamp(360px, 30vw, 440px); }
+.cms-ai-drawer { position: fixed; top: 48px; right: 0; bottom: 0; width: min(var(--cms-ai-panel), 100vw); z-index: 45; background: var(--cms-bg); border-left: 1px solid var(--cms-border-soft); box-shadow: -8px 0 32px var(--cms-c-0f0f0f0f); display: flex; flex-direction: column; }
 .cms-chat.is-drawer { max-width: none; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 14px 16px 0; box-sizing: border-box; }
 .cms-chat.is-drawer .cms-chat-header { gap: 6px; flex-wrap: nowrap; }
 .cms-chat.is-drawer .cms-chat-header input { font-size: 15px; min-width: 72px; }
 .cms-chat.is-drawer .cms-chat-log { overflow-y: auto; padding-right: 4px; }
 .cms-chat.is-drawer .cms-chat-empty { padding: 24px 0 16px; }
 .cms-chat.is-drawer .cms-chat-empty h1 { font-size: 19px; }
-@media (max-width: 768px) {
-  .cms-ai-drawer { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: min(82dvh, 680px); border-left: 0; border-top: 1px solid var(--cms-border-strong); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 32px var(--cms-c-00000033); }
+/* Wide screens: the panel sits beside the note instead of covering it. */
+@media (min-width: 1100px) { .cms-main:has(.cms-ai-drawer) { padding-right: var(--cms-ai-panel); } .cms-main:has(.cms-ai-drawer) > .cms-topbar { margin-right: calc(-1 * var(--cms-ai-panel)); } .cms-main:has(.cms-ai-drawer) :is(.cms-page-heading, .cms-document-fieldset) { width: min(800px, calc(100% - 64px)); } }
+/* Narrower (iPad portrait, phones): a sheet from the bottom, the note still readable above it. */
+@media (max-width: 1099px) {
+  .cms-ai-drawer { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: min(60dvh, 720px); border-left: 0; border-top: 1px solid var(--cms-border-strong); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 32px var(--cms-c-00000033); }
+  .cms-main:has(.cms-ai-drawer) { padding-bottom: min(60dvh, 720px); }
 }
+@media (max-width: 768px) { .cms-ai-drawer { height: min(82dvh, 680px); } }
 @media (max-width: 640px) { .cms-chat { padding: 16px 16px 0; } .cms-chat-header { flex-wrap: wrap; } .cms-chat-question { max-width: 92%; } }
 @media (max-width: 640px) { .cms-chat-page-tasks button { min-height: 44px; } }
 @media (max-width: 640px) { .cms-ai-topbar-trigger { min-height: 44px; } }
