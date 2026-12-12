@@ -2145,8 +2145,8 @@ body:has(.cms-cross-selection-colors) .cms-format-toolbar { display: none; }
 .cms-chat-icon-btn { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; padding: 6px; border: 0; border-radius: 6px; background: transparent; color: var(--cms-text-faint); cursor: pointer; }
 .cms-chat-icon-btn:hover, .cms-chat-icon-btn:focus-visible { background: var(--cms-hover); color: var(--cms-text); }
 .cms-chat-brand-icon { color: var(--cms-accent); flex: none; }
-.cms-main { --cms-ai-panel: clamp(360px, 30vw, 440px); }
-.cms-ai-drawer { position: fixed; top: 48px; right: 0; bottom: 0; width: min(var(--cms-ai-panel), 100vw); z-index: 45; background: var(--cms-bg); border-left: 1px solid var(--cms-border-soft); box-shadow: -8px 0 32px var(--cms-c-0f0f0f0f); display: flex; flex-direction: column; }
+.cms-main { --ai-panel-width: clamp(360px, 30vw, 440px); }
+.cms-ai-drawer { position: fixed; top: 48px; right: 0; bottom: 0; width: min(var(--ai-panel-width), 100vw); z-index: 45; background: var(--cms-bg); border-left: 1px solid var(--cms-border-soft); box-shadow: -8px 0 32px var(--cms-c-0f0f0f0f); display: flex; flex-direction: column; }
 .cms-chat.is-drawer { max-width: none; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 14px 16px 0; box-sizing: border-box; }
 .cms-chat.is-drawer .cms-chat-header { gap: 6px; flex-wrap: nowrap; }
 .cms-chat.is-drawer .cms-chat-header input { font-size: 15px; min-width: 72px; }
@@ -2154,7 +2154,7 @@ body:has(.cms-cross-selection-colors) .cms-format-toolbar { display: none; }
 .cms-chat.is-drawer .cms-chat-empty { padding: 24px 0 16px; }
 .cms-chat.is-drawer .cms-chat-empty h1 { font-size: 19px; }
 /* Wide screens: the panel sits beside the note instead of covering it. */
-@media (min-width: 1100px) { .cms-main:has(.cms-ai-drawer) { padding-right: var(--cms-ai-panel); } .cms-main:has(.cms-ai-drawer) > .cms-topbar { margin-right: calc(-1 * var(--cms-ai-panel)); } .cms-main:has(.cms-ai-drawer) :is(.cms-page-heading, .cms-document-fieldset) { width: min(800px, calc(100% - 64px)); } }
+@media (min-width: 1100px) { .cms-main:has(.cms-ai-drawer) { padding-right: var(--ai-panel-width); } .cms-main:has(.cms-ai-drawer) > .cms-topbar { margin-right: calc(-1 * var(--ai-panel-width)); } .cms-main:has(.cms-ai-drawer) :is(.cms-page-heading, .cms-document-fieldset) { width: min(800px, calc(100% - 64px)); } }
 /* Narrower (iPad portrait, phones): a sheet from the bottom, the note still readable above it. */
 @media (max-width: 1099px) {
   .cms-ai-drawer { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: min(60dvh, 720px); border-left: 0; border-top: 1px solid var(--cms-border-strong); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 32px var(--cms-c-00000033); }
