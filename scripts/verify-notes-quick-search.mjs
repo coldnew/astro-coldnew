@@ -244,6 +244,29 @@ try {
     await page.waitForTimeout(600);
     assert.equal(await tree.count(), 0, 'sidebar search stays in workspace');
     await sidebarSearch.fill('');
+    // Favourites get their own sidebar section, as in Notion.
+    await page
+      .getByRole('list', { name: '收藏的頁面' })
+      .getByRole('button', { name: 'Pinned idea' })
+      .waitFor();
+    // Filters live behind the 頁面 heading's ⋯; an active one shows as a chip.
+    await page.locator('.cms-side-pages-head').hover();
+    await page.getByLabel('檢視選項', { exact: true }).click();
+    await page
+      .getByRole('group', { name: '篩選頁面' })
+      .getByRole('button', { name: '收藏' })
+      .click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('group', { name: '篩選頁面' }).waitFor({
+      state: 'hidden',
+    });
+    await page.waitForFunction(
+      () => document.querySelectorAll('.cms-tree-page').length === 1
+    );
+    await page.getByRole('button', { name: '清除篩選：收藏' }).click();
+    await page.waitForFunction(
+      () => document.querySelectorAll('.cms-tree-page').length > 1
+    );
     // The list the app loads leaves page text out.
     const listed = await page.evaluate(
       async () =>

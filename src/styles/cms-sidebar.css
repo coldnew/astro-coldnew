@@ -1,0 +1,139 @@
+/* Sidebar, Notion-style: one short list of places, sections that appear
+   only when they hold something, and row actions that wait for hover. */
+
+/* 今天 with its date picker on the same row. */
+.cms-side-row { position: relative; display: flex; align-items: center; }
+.cms-side-row > .cms-home-nav { flex: 1; min-width: 0; }
+.cms-daily-picker { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+.cms-daily-picker > summary {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--note-muted);
+  list-style: none;
+  cursor: pointer;
+}
+.cms-daily-picker > summary::-webkit-details-marker { display: none; }
+.cms-daily-picker > summary:hover,
+.cms-daily-picker[open] > summary { background: var(--note-hover); color: var(--note-ink); }
+@media (hover: hover) {
+  .cms-daily-picker:not([open]) > summary { opacity: 0; }
+  .cms-side-row:hover .cms-daily-picker > summary,
+  .cms-daily-picker > summary:focus-visible { opacity: 1; }
+}
+.cms-daily-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: -4px;
+  z-index: 40;
+  width: 224px;
+  padding: 6px 4px;
+  border: 1px solid var(--note-line);
+  border-radius: 8px;
+  background: var(--cms-bg);
+  box-shadow: 0 8px 24px #0002;
+}
+.cms-daily-popover .cms-mini-calendar { margin: 0 4px; }
+
+/* Favourites reuse the chat-list rows; an emoji icon keeps its width. */
+.cms-sidebar-chats .cms-page-icon { flex: 0 0 14px; font-size: 13px; line-height: 1; text-align: center; }
+
+/* 頁面 heading: an active filter shows as a chip; ⋯ and + on hover. */
+.cms-side-pages-head { gap: 6px; }
+.cms-side-pages-head > span:first-child { flex: 0 0 auto; }
+.cms-side-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--note-hover);
+  color: var(--note-ink);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.cms-side-head-actions { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
+.cms-side-head-actions > button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--note-muted);
+  cursor: pointer;
+}
+.cms-side-head-actions > button:hover { background: var(--note-hover); color: var(--note-ink); }
+.cms-side-head-actions > button:disabled { opacity: .45; cursor: default; }
+@media (hover: hover) {
+  .cms-side-head-actions { opacity: 0; }
+  .cms-side-pages-head:hover .cms-side-head-actions,
+  .cms-side-head-actions:focus-within,
+  .cms-side-head-actions:has(.cms-nav-options[open]) { opacity: 1; }
+}
+.cms-nav-options-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  width: 200px;
+  padding: 10px;
+  border: 1px solid var(--note-line);
+  border-radius: 8px;
+  background: var(--cms-bg);
+  box-shadow: 0 8px 24px #0002;
+  color: var(--note-muted);
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.cms-nav-options-panel label { display: grid; gap: 4px; }
+.cms-nav-options-panel select {
+  position: static;
+  min-width: 0;
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--note-line);
+  border-radius: 5px;
+  background: var(--cms-bg);
+  color: var(--note-ink);
+  box-shadow: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+}
+.cms-nav-options-panel .cms-segmented { margin: 0; padding: 0; }
+
+/* Footer: the rarely used tools in two columns instead of a tall list. */
+.cms-side-footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cms-side-footer > button { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cms-side-footer > :is(.cms-side-footer-row, button:nth-of-type(n + 3)) { grid-column: 1 / -1; }
+
+/* Page rows show ⋯ and + on hover only; `.cms-post-list span` made them
+   always visible, cutting every title short. Touch screens keep them. */
+.cms-post-list .cms-tree-actions { display: none; }
+.cms-post-list [data-page-path]:hover .cms-tree-actions,
+.cms-post-list .cms-tree-actions:focus-within { display: flex; }
+@media (hover: none) { .cms-post-list .cms-tree-actions { display: flex; } }
+
+/* On touch screens rows are 40px tall: let the footer scroll with the list
+   (as Notion's 設定 and 垃圾桶 do) so pages get the height. */
+@media (pointer: coarse) {
+  .cms-side-footer { position: static; }
+}
+
+/* A docked sidebar on a landscape iPad fills its 296px column; the 340px
+   slide-over width made the note cover its right edge. */
+@media (pointer: coarse) and (min-width: 1024px) {
+  .cms-shell > .cms-sidebar { width: auto; }
+}

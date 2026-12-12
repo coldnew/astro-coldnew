@@ -145,8 +145,16 @@ try {
     );
     assert.equal((await daily()).length, 1);
 
-    // The calendar marks days with notes; clicking a day opens or creates it.
-    const calendar = page.getByRole('group', { name: '每日筆記日曆' });
+    // The calendar sits behind 今天's date button, not in the sidebar; it
+    // marks days with notes, and clicking a day opens or creates it.
+    const picker = page.getByRole('group', { name: '每日筆記日曆' });
+    const openPicker = async () => {
+      await page.locator('.cms-side-row').hover();
+      await page.getByLabel('選擇每日筆記日期').click();
+    };
+    assert.equal(await picker.isVisible(), false);
+    await openPicker();
+    const calendar = picker;
     await calendar
       .getByRole('button', { name: `${today}（有筆記）` })
       .waitFor();
@@ -157,9 +165,14 @@ try {
       (t) => document.querySelector('[aria-label="筆記標題"]')?.value === t,
       tomorrow
     );
+    // Picking a day closes the picker; reopening shows the new note.
+    assert.equal(await picker.isVisible(), false);
+    await openPicker();
     await calendar
       .getByRole('button', { name: `${tomorrow}（有筆記）` })
       .waitFor();
+    await page.keyboard.press('Escape');
+    await picker.waitFor({ state: 'hidden' });
     const notes = await daily();
     assert.equal(notes.length, 2);
     assert.equal(new Set(notes.map((p) => p.parentId)).size, 1);

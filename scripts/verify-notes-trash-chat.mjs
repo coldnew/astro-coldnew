@@ -804,9 +804,9 @@ try {
     ).post;
     await api('publish', { path: recovery.path, revision: recovery.revision });
     await page.goto(`${origin}/app?workspace=blog`);
+    // Once publication states load, the row's name ends with 「Blog：已發布」.
     const recoveryButton = page.locator('.cms-sidebar').getByRole('button', {
-      name: `Withdrawal recovery ${name}`,
-      exact: true,
+      name: new RegExp(`^Withdrawal recovery ${name}`),
     });
     await recoveryButton.waitFor();
     await chmod(path.join(root, 'publications'), 0o555);
