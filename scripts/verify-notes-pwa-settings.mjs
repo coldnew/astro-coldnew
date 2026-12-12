@@ -6,7 +6,7 @@ import { createNotesHarness } from './lib/notes-harness.mjs';
 const fixture = await createNotesHarness({ prefix: 'notes-pwa-settings-' });
 async function openSettings(page) {
   const settings = page.getByRole('button', {
-    name: '伺服器設定',
+    name: '設定',
     exact: true,
   });
   if (!(await settings.isVisible()))

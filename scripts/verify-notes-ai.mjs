@@ -127,7 +127,12 @@ try {
   await page.goto(`${origin}/app?workspace=personal&path=ai.mdx`);
 
   // 1. The API key is saved on the server and never comes back.
-  await page.getByRole('button', { name: '伺服器設定', exact: true }).click();
+  await page.getByRole('button', { name: '設定', exact: true }).click();
+  // Settings open at 偏好設定; AI has its own page.
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'AI', exact: true })
+    .click();
   const dialog = page.getByRole('dialog', { name: 'AI' });
   await dialog.waitFor();
   await page
@@ -155,9 +160,7 @@ try {
   );
   await mkdir('agent-screenshots', { recursive: true });
   await page.screenshot({ path: 'agent-screenshots/ai-settings-mobile.png' });
-  await page
-    .getByRole('button', { name: '關閉伺服器設定', exact: true })
-    .click();
+  await page.getByRole('button', { name: '關閉設定', exact: true }).click();
   await page.setViewportSize({ width: 1440, height: 1000 });
 
   const first = page

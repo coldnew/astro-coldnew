@@ -15,3 +15,11 @@ test('months shift across years', () => {
   expect(shiftMonth('2026-12', 1)).toBe('2027-01');
   expect(shiftMonth('2026-01', -1)).toBe('2025-12');
 });
+
+test('month grids can start on Monday', () => {
+  const grid = monthGrid('2026-11', 1);
+  expect(grid.indexOf('2026-11-01')).toBe(6); // Sunday is last
+  expect(grid.indexOf('2026-11-02')).toBe(7);
+  expect(grid.length % 7).toBe(0);
+  expect(monthGrid('2026-06', 1)[0]).toBe('2026-06-01'); // a Monday
+});

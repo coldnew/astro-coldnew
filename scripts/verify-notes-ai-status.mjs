@@ -182,9 +182,7 @@ try {
     await page.screenshot({
       path: `agent-screenshots/ai-status-settings-${engine.name()}.png`,
     });
-    await page
-      .getByRole('button', { name: '關閉伺服器設定', exact: true })
-      .click();
+    await page.getByRole('button', { name: '關閉設定', exact: true }).click();
     if (await page.locator('.cms-ai-drawer').count()) await closePanel();
     await openPanel();
     await page

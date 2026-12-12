@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { NotePreferences } from '../../lib/note-preferences';
 import { type AiPublicSettings, describeAiStatus } from './ai-status';
 import { CardCacheSettings } from './CardCacheSettings';
 import {
@@ -9,7 +10,14 @@ import {
 import { MarketSettings } from './MarketSettings';
 import { type ModelOption, ModelPicker } from './ModelPicker';
 import { NotesPwaSettings } from './NotesPwaSettings';
+import { PreferencesSettings } from './PreferencesSettings';
 import { RepoAiSettings } from './RepoAiSettings';
+import type { ThemePreference } from './theme';
+import {
+  WorkspaceFeaturesPanel,
+  WorkspaceGeneralPanel,
+  type WorkspaceRecord,
+} from './WorkspaceSettings';
 
 type Settings = AiPublicSettings & {
   systemPrompt: string;
@@ -111,9 +119,53 @@ function SpaceTriggerToggle() {
   );
 }
 
-export function ServerSettings({ onClose }: { onClose: () => void }) {
+export type SettingsPage =
+  | 'preferences'
+  | 'workspace'
+  | 'features'
+  | 'ai'
+  | 'cards'
+  | 'market'
+  | 'pwa';
+
+const PAGE_TITLES: Record<SettingsPage, string> = {
+  preferences: '偏好設定',
+  workspace: '一般',
+  features: '功能',
+  ai: 'AI',
+  cards: '卡片快取',
+  market: '行情',
+  pwa: '主畫面 App',
+};
+
+/**
+ * One settings window, grouped by where a setting applies: 個人 (shared
+ * preferences), 工作區 (the current one), 伺服器 (this notes server) and
+ * 此裝置.
+ */
+export function ServerSettings({
+  onClose,
+  initialPage,
+  personal,
+  workspace,
+}: {
+  onClose: () => void;
+  initialPage?: SettingsPage;
+  personal?: {
+    preferences: NotePreferences;
+    onSave: (patch: Partial<NotePreferences>) => Promise<unknown>;
+    theme: ThemePreference;
+    onTheme: (theme: ThemePreference) => void;
+  };
+  workspace?: {
+    record: WorkspaceRecord;
+    onSaved: (workspace: WorkspaceRecord) => void;
+  };
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [page, setPage] = useState<'ai' | 'cards' | 'market' | 'pwa'>('ai');
+  const [page, setPage] = useState<SettingsPage>(
+    initialPage ?? (personal ? 'preferences' : 'ai')
+  );
   const [settings, setSettings] = useState<Settings>();
   const savedEndpoint = useRef('');
   const [key, setKey] = useState('');
@@ -184,61 +236,82 @@ export function ServerSettings({ onClose }: { onClose: () => void }) {
       aria-labelledby="server-settings-title"
       onCancel={(event) => {
         event.preventDefault();
-        if (!busy && (!changed || window.confirm('放棄尚未儲存的伺服器設定？')))
+        if (!busy && (!changed || window.confirm('放棄尚未儲存的 AI 設定？')))
           onClose();
       }}
     >
       <div className="notes-settings-layout">
-        <nav aria-label="設定分類">
+        <nav aria-label="設定分類" className="notes-settings-groups">
           <strong>設定</strong>
           {(
             [
-              ['ai', 'AI'],
-              ['cards', '卡片快取'],
-              ['market', '行情'],
-              ['pwa', '主畫面 App'],
+              ['個人', personal ? (['preferences'] as const) : []],
+              [
+                workspace ? `工作區：${workspace.record.name}` : '',
+                workspace ? (['workspace', 'features'] as const) : [],
+              ],
+              ['伺服器', ['ai', 'cards', 'market'] as const],
+              ['此裝置', ['pwa'] as const],
             ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              className="notes-settings-tab"
-              aria-current={page === id ? 'page' : undefined}
-              onClick={() => setPage(id)}
-            >
-              {label}
-            </button>
-          ))}
+          ).map(([group, pages]) =>
+            pages.length ? (
+              <div key={group} role="group" aria-label={group}>
+                <span className="notes-settings-group">{group}</span>
+                {pages.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className="notes-settings-tab"
+                    aria-current={page === id ? 'page' : undefined}
+                    onClick={() => setPage(id)}
+                  >
+                    {PAGE_TITLES[id]}
+                  </button>
+                ))}
+              </div>
+            ) : null
+          )}
           <small>
             {page === 'pwa'
               ? '此裝置與目前網址'
-              : '這台筆記伺服器：所有工作區共用'}
+              : page === 'preferences'
+                ? 'Mac 與 iPad 共用；外觀只套用此裝置'
+                : page === 'workspace' || page === 'features'
+                  ? '只套用到這個工作區'
+                  : '這台筆記伺服器：所有工作區共用'}
           </small>
         </nav>
         <section className="notes-settings-content">
           <header>
-            <h1 id="server-settings-title">
-              {page === 'ai'
-                ? 'AI'
-                : page === 'cards'
-                  ? '卡片快取'
-                  : page === 'market'
-                    ? '行情'
-                    : '主畫面 App'}
-            </h1>
+            <h1 id="server-settings-title">{PAGE_TITLES[page]}</h1>
             <button
               type="button"
-              aria-label="關閉伺服器設定"
+              aria-label="關閉設定"
               disabled={busy}
               onClick={() => {
-                if (!changed || window.confirm('放棄尚未儲存的伺服器設定？'))
+                if (!changed || window.confirm('放棄尚未儲存的 AI 設定？'))
                   onClose();
               }}
             >
               ✕
             </button>
           </header>
-          {page === 'pwa' ? (
+          {page === 'preferences' && personal ? (
+            <PreferencesSettings {...personal} />
+          ) : page === 'workspace' && workspace && personal ? (
+            <WorkspaceGeneralPanel
+              key={workspace.record.id}
+              workspace={workspace.record}
+              preferences={personal.preferences}
+              onSaved={workspace.onSaved}
+            />
+          ) : page === 'features' && workspace ? (
+            <WorkspaceFeaturesPanel
+              key={workspace.record.id}
+              workspace={workspace.record}
+              onSaved={workspace.onSaved}
+            />
+          ) : page === 'pwa' ? (
             <NotesPwaSettings />
           ) : page === 'cards' ? (
             <CardCacheSettings />

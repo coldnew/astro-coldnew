@@ -645,7 +645,7 @@ export function WorkspaceContextMenu({
                       onClick={() => run(() => actions.current.onSettings())}
                     >
                       <Settings size={16} />
-                      伺服器設定
+                      設定
                     </button>
                   </>
                 )}

@@ -39,6 +39,12 @@ import {
   isNotePatch,
   type NotePatch,
 } from '../../lib/note-patch';
+import {
+  effectivePageDefaults,
+  effectiveSidebarHidden,
+  SIDEBAR_SECTIONS,
+  sidebarSections,
+} from '../../lib/note-preferences';
 import { summaryFreshness, summaryProvenance } from '../../lib/page-notes.mjs';
 import {
   instantiateTemplate,
@@ -271,7 +277,7 @@ import {
   SelectionColorPicker,
   type SelectionColorTarget,
 } from './SelectionColorPicker';
-import { aiRequest, ServerSettings } from './ServerSettings';
+import { aiRequest, ServerSettings, type SettingsPage } from './ServerSettings';
 import { ShortcutHelp } from './ShortcutHelp';
 import { SidePeek } from './SidePeek';
 import { noteSaveState } from './save-state';
@@ -317,6 +323,7 @@ import { requestTrash } from './trash-client';
 import { useAiChats, useAiDrawerChat } from './use-ai-chats';
 import { useContextAnnotations } from './use-context-annotations';
 import { useNetworkOnline } from './use-network-online';
+import { useNotePreferences } from './use-note-preferences';
 import {
   type FilterMode,
   type SortMode,
@@ -327,7 +334,11 @@ import { useSaveReconnect } from './use-save-reconnect';
 import { KnowledgeVideo } from './VideoBlock';
 import { ViewportToolbar, ViewportToolbarRoot } from './ViewportToolbar';
 import { WorkspaceContextMenu } from './WorkspaceContextMenu';
-import { WorkspaceSettings } from './WorkspaceSettings';
+import {
+  type WorkspaceRecord,
+  WorkspaceSettings,
+  type WorkspaceSettingsPage,
+} from './WorkspaceSettings';
 import { subscribeWorkspaceEvents } from './workspace-events';
 import { KnowledgeXPost, KnowledgeXPostGrid } from './XPostBlock';
 import { xPostCardSource } from './x-post-card-source';
@@ -427,6 +438,9 @@ type Workspace = {
   publication: 'blog' | null;
   /** Feature packs this workspace offers (its own settings). */
   features?: string[];
+  /** New-page layout and sidebar items, when they differ from preferences. */
+  pageDefaults?: WorkspaceRecord['pageDefaults'];
+  sidebarHidden?: WorkspaceRecord['sidebarHidden'];
 };
 
 type UploadedImage = {
@@ -939,7 +953,6 @@ type SelectOptions = {
 
 const OPENED_KEY = 'notes-recently-opened';
 const VISITED_KEY = 'notes-last-visited';
-const SIDEBAR_KEY = 'notes-sidebar-hidden';
 
 /** Esc closes a sidebar popover and returns focus to its button. */
 function closeOnEscape(event: KeyboardEvent<HTMLDetailsElement>) {
@@ -1005,7 +1018,10 @@ export function CmsApp() {
       summaryFreshness(markdown, form.aiSummary ?? '', form.aiSummarySource),
     [markdown, form.aiSummary, form.aiSummarySource]
   );
-  const [serverSettingsOpen, setServerSettingsOpen] = useState(false);
+  // true opens settings at its first page; a page name opens that page.
+  const [serverSettingsOpen, setServerSettingsOpen] = useState<
+    boolean | SettingsPage
+  >(false);
   const [gitOpen, setGitOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const aiTriggerRef = useRef<HTMLButtonElement>(null);
@@ -1578,7 +1594,16 @@ export function CmsApp() {
         : [],
     [hiddenSlashItems, yooptaSlash.search]
   );
-  const [workspaceSettingsOpen, setWorkspaceSettingsOpen] = useState(false);
+  const [workspaceSettingsOpen, setWorkspaceSettingsOpen] = useState<
+    boolean | WorkspaceSettingsPage
+  >(false);
+  /** A workspace as the server returned it: cleared overrides disappear. */
+  const replaceWorkspace = (updated: WorkspaceRecord) =>
+    setWorkspaces((current) =>
+      current.map((item) =>
+        item.id === updated.id ? (updated as Workspace) : item
+      )
+    );
   // A bare / lists 最近使用, then sections; a query lists best matches.
   const yooptaSlashEntries = useMemo(
     () =>
@@ -1760,6 +1785,28 @@ export function CmsApp() {
   const selectPostRef = useRef<
     (path: string, options?: SelectOptions) => Promise<boolean>
   >(async () => false);
+  const openStartPageRef = useRef(async () => {});
+  openStartPageRef.current = async () => {
+    const chosen = await preferencesReady;
+    if (chosen.startPage !== 'last') return;
+    const id = parseOpened(localStorage.getItem(OPENED_KEY))[workspaceId]?.[0];
+    if (!id) return;
+    try {
+      const { posts: found } = await fetchJson<{ posts: PostSummary[] }>(
+        `/api/workspace/pages?id=${encodeURIComponent(id)}&markdown=0`
+      );
+      const page = found.find((post) => !post.deletedAt);
+      // Only if nothing else was opened meanwhile.
+      if (
+        page &&
+        !activeRef.current &&
+        !new URLSearchParams(window.location.search).get('path')
+      )
+        await selectPostRef.current(page.path, { history: 'replace' });
+    } catch {
+      /* The home page stays. */
+    }
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: an explicit retry reruns initial deep-link selection after loading succeeds
   useEffect(() => {
     loadPosts()
@@ -1787,6 +1834,7 @@ export function CmsApp() {
           );
         else if (!path && params.get('view') === 'chat' && params.get('chat'))
           openChatRef.current(params.get('chat') ?? '', 'none');
+        else if (!path && !params.get('view')) void openStartPageRef.current();
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : String(err));
@@ -1973,6 +2021,14 @@ export function CmsApp() {
       }
     }
   );
+  const chooseTheme = (next: ThemePreference) => {
+    setThemePreference(next);
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch {
+      /* Appearance is a per-browser convenience. */
+    }
+  };
   useEffect(() => {
     applyAppearance(themePreference);
     if (themePreference !== 'system') return;
@@ -2020,13 +2076,15 @@ export function CmsApp() {
       return {};
     }
   });
-  const [sidebarHidden, setSidebarHidden] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(SIDEBAR_KEY) ?? '[]');
-    } catch {
-      return [];
-    }
-  });
+  const {
+    preferences,
+    ready: preferencesReady,
+    save: savePreferences,
+  } = useNotePreferences();
+  const sidebarHidden: string[] = effectiveSidebarHidden(
+    preferences,
+    currentWorkspace
+  );
   const showInSidebar = (key: string) => !sidebarHidden.includes(key);
   const favoritePages = useMemo(
     () => posts.filter((post) => post.favorite && !post.deletedAt).slice(0, 12),
@@ -3641,9 +3699,17 @@ export function CmsApp() {
     setError('');
     setConflict(false);
     const title = '未命名筆記';
+    const targetWorkspace = under?.workspaceId ?? workspaceId;
+    const layout = effectivePageDefaults(
+      preferences,
+      workspaces.find((item) => item.id === targetWorkspace)
+    );
     const nextForm = {
       ...EMPTY_FORM,
-      workspaceId: under?.workspaceId ?? workspaceId,
+      ...(layout.fullWidth ? { fullWidth: true } : {}),
+      ...(layout.smallText ? { smallText: true } : {}),
+      ...(layout.font ? { font: layout.font } : {}),
+      workspaceId: targetWorkspace,
       parentId: under?.parentId ?? '',
       title,
       slug: workspaceDirectories ? title : `note-${uniqueId()}`,
@@ -6019,17 +6085,10 @@ export function CmsApp() {
         ? '切換到淺色'
         : '切換到深色',
       keywords: ['dark', 'light', 'theme', '外觀', '深色', '淺色'],
-      run: () => {
-        const next = document.documentElement.classList.contains('dark')
-          ? 'light'
-          : 'dark';
-        setThemePreference(next);
-        try {
-          localStorage.setItem(THEME_KEY, next);
-        } catch {
-          /* Appearance is a per-browser convenience. */
-        }
-      },
+      run: () =>
+        chooseTheme(
+          document.documentElement.classList.contains('dark') ? 'light' : 'dark'
+        ),
     },
     {
       id: 'shortcuts',
@@ -6040,8 +6099,8 @@ export function CmsApp() {
     },
     {
       id: 'settings',
-      label: '伺服器設定',
-      keywords: ['settings', 'ai', '設定'],
+      label: '設定',
+      keywords: ['settings', 'preferences', 'ai', '設定', '偏好設定'],
       run: () => setServerSettingsOpen(true),
     },
   ];
@@ -8063,6 +8122,7 @@ export function CmsApp() {
                       : undefined
                   }
                   onMonth={setCalendarMonth}
+                  weekStart={preferences.weekStart}
                   onPick={(day) => {
                     document
                       .querySelector('.cms-daily-picker')
@@ -8354,22 +8414,16 @@ export function CmsApp() {
                 setSidebarOpen(false);
               }}
             >
-              <Settings size={15} aria-hidden="true" /> 伺服器設定
+              <Settings size={15} aria-hidden="true" /> 設定
             </button>
             <label className="cms-theme-picker" title="外觀">
               <SunMoon size={15} aria-hidden="true" />
               <select
                 aria-label="外觀"
                 value={themePreference}
-                onChange={(event) => {
-                  const next = readThemePreference(event.target.value);
-                  setThemePreference(next);
-                  try {
-                    localStorage.setItem(THEME_KEY, next);
-                  } catch {
-                    /* Appearance is a per-browser convenience. */
-                  }
-                }}
+                onChange={(event) =>
+                  chooseTheme(readThemePreference(event.target.value))
+                }
               >
                 <option value="system">跟隨系統</option>
                 <option value="light">淺色</option>
@@ -8419,7 +8473,26 @@ export function CmsApp() {
           />
         )}
         {serverSettingsOpen && (
-          <ServerSettings onClose={() => setServerSettingsOpen(false)} />
+          <ServerSettings
+            onClose={() => setServerSettingsOpen(false)}
+            initialPage={
+              typeof serverSettingsOpen === 'string'
+                ? serverSettingsOpen
+                : undefined
+            }
+            personal={{
+              preferences,
+              onSave: savePreferences,
+              theme: themePreference,
+              onTheme: chooseTheme,
+            }}
+            workspace={
+              currentWorkspace && {
+                record: currentWorkspace,
+                onSaved: replaceWorkspace,
+              }
+            }
+          />
         )}
         {gitOpen && (
           <GitPanel
@@ -8911,13 +8984,13 @@ export function CmsApp() {
               workspace={
                 workspaces.find((item) => item.id === workspaceId) as Workspace
               }
-              onSaved={(updated) =>
-                setWorkspaces((current) =>
-                  current.map((item) =>
-                    item.id === updated.id ? { ...item, ...updated } : item
-                  )
-                )
+              preferences={preferences}
+              initialPage={
+                typeof workspaceSettingsOpen === 'string'
+                  ? workspaceSettingsOpen
+                  : undefined
               }
+              onSaved={replaceWorkspace}
               onClose={() => setWorkspaceSettingsOpen(false)}
             />
           )}
@@ -9017,29 +9090,36 @@ export function CmsApp() {
             pages={allPosts}
             workspaces={workspaces}
             visited={visited}
-            sidebarSections={[
-              ['home', '工作區首頁'],
-              ['chats', '最近的 AI 對話'],
-              ['filters', '頁面篩選與垃圾桶'],
-              ['tree', '頁面樹'],
-            ].map(([key, label]) => ({
-              key,
+            sidebarSections={SIDEBAR_SECTIONS.map(({ id, label }) => ({
+              key: id,
               label,
-              visible: showInSidebar(key),
+              visible: showInSidebar(id),
             }))}
-            onSidebarChange={(key, visible) =>
-              setSidebarHidden((current) => {
-                const next = visible
-                  ? current.filter((item) => item !== key)
-                  : [...new Set([...current, key])];
-                try {
-                  localStorage.setItem(SIDEBAR_KEY, JSON.stringify(next));
-                } catch {
-                  /* Sidebar layout is a convenience only. */
-                }
-                return next;
-              })
-            }
+            onSidebarChange={(key, visible) => {
+              const next = sidebarSections(
+                visible
+                  ? sidebarHidden.filter((item) => item !== key)
+                  : [...sidebarHidden, key]
+              );
+              // A workspace with its own sidebar items keeps them its own;
+              // either way the sidebar changes at once.
+              const own = currentWorkspace?.sidebarHidden;
+              if (own && currentWorkspace)
+                replaceWorkspace({ ...currentWorkspace, sidebarHidden: next });
+              void (
+                own
+                  ? aiRequest<{ workspace: Workspace }>('workspaces/settings', {
+                      id: workspaceId,
+                      sidebarHidden: next,
+                    }).then(({ workspace }) => replaceWorkspace(workspace))
+                  : savePreferences({ sidebarHidden: next })
+              ).catch((reason) => {
+                if (own && currentWorkspace) replaceWorkspace(currentWorkspace);
+                setError(
+                  reason instanceof Error ? reason.message : String(reason)
+                );
+              });
+            }}
             onOpen={(path) => void selectPost(path)}
             chats={visibleChats}
             onOpenChat={(id) => openChat(id)}
@@ -9138,7 +9218,7 @@ export function CmsApp() {
             onOpenPage={openPageById}
             onChanged={() => void loadChats()}
             onPagesChanged={refreshChatPages}
-            onOpenSettings={() => setServerSettingsOpen(true)}
+            onOpenSettings={() => setServerSettingsOpen('ai')}
             onCreated={(id) => {
               setChatId(id);
               writeEntry(
@@ -9463,7 +9543,7 @@ export function CmsApp() {
               onOpenPage={openPageById}
               onChanged={() => void loadChats()}
               onPagesChanged={refreshChatPages}
-              onOpenSettings={() => setServerSettingsOpen(true)}
+              onOpenSettings={() => setServerSettingsOpen('ai')}
               onCreated={(id) => {
                 setAiDrawerChatId(id);
                 void loadChats();
@@ -9507,7 +9587,7 @@ export function CmsApp() {
             onClose={closeInlineAi}
             onOpenSettings={() => {
               setInlineAi(null);
-              setServerSettingsOpen(true);
+              setServerSettingsOpen('ai');
             }}
             onOpenPage={openPageById}
           />
@@ -9905,6 +9985,7 @@ export function CmsApp() {
               rows={1}
               className="cms-note-title"
               aria-label="筆記標題"
+              spellCheck={preferences.spellcheck}
               value={form.title}
               placeholder="未命名筆記"
               readOnly={Boolean(form.locked || selectedPost?.deletedAt)}
@@ -10396,7 +10477,7 @@ export function CmsApp() {
                 }));
                 setDirty(true);
               }}
-              onOpenSettings={() => setServerSettingsOpen(true)}
+              onOpenSettings={() => setServerSettingsOpen('ai')}
             />
           </div>
           {selectedPost?.deletedAt && (
@@ -10880,6 +10961,7 @@ export function CmsApp() {
                               {/* Clicking below the last block starts a line there. */}
                               <div
                                 className="cms-editor-surface"
+                                spellCheck={preferences.spellcheck}
                                 onMouseDown={(event) =>
                                   handleTailClick(
                                     event,
@@ -11415,7 +11497,7 @@ export function CmsApp() {
                             type="button"
                             onClick={() => {
                               closeYooptaSlash();
-                              setWorkspaceSettingsOpen(true);
+                              setWorkspaceSettingsOpen('features');
                             }}
                           >
                             工作區設定…

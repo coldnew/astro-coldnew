@@ -1,0 +1,99 @@
+/* Notion-style settings: rows with the setting on the left and its control
+   on the right, grouped under small headings; nav groups by scope. */
+.notes-settings-content .notes-prefs { display: grid; gap: 2px; }
+.notes-settings-content .notes-prefs > p:first-child { margin: 0 0 8px; color: var(--cms-text-muted); font-size: 13px; }
+.notes-settings-content .notes-prefs fieldset { display: grid; gap: 2px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.notes-settings-content .notes-prefs h2 {
+  margin: 18px 0 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--cms-border);
+  color: var(--cms-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.notes-settings-content .notes-prefs h2:first-of-type { margin-top: 6px; }
+.notes-settings-content .notes-pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  padding: 6px 0;
+}
+.notes-settings-content .notes-pref-row > div:first-child { display: grid; gap: 2px; min-width: 0; }
+.notes-settings-content .notes-pref-row strong { font-size: 14px; font-weight: 500; }
+.notes-settings-content .notes-pref-row small { color: var(--cms-text-muted); font-size: 12px; }
+.notes-settings-content .notes-pref-control { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.notes-settings-content .notes-pref-control select,
+.notes-settings-content .notes-pref-control input:not([type='checkbox']) {
+  min-width: 0;
+  max-width: 220px;
+  padding: 5px 8px;
+  border: 1px solid var(--cms-border-strong);
+  border-radius: 6px;
+  background: var(--cms-bg);
+  color: var(--cms-text);
+  font: inherit;
+  font-size: 13px;
+}
+.notes-settings-content .notes-pref-control button {
+  padding: 5px 10px;
+  border: 1px solid var(--cms-border-strong);
+  border-radius: 6px;
+  background: var(--cms-bg);
+  color: var(--cms-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.notes-settings-content .notes-pref-control button:disabled { opacity: .5; cursor: default; }
+
+/* Switches: a checkbox drawn as a toggle. */
+.notes-settings-content .notes-pref-control input[role='switch'] {
+  appearance: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--cms-border-strong);
+  cursor: pointer;
+  transition: background .15s;
+}
+.notes-settings-content .notes-pref-control input[role='switch']::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px #0003;
+  transition: transform .15s;
+}
+.notes-settings-content .notes-pref-control input[role='switch']:checked { background: var(--cms-accent); }
+.notes-settings-content .notes-pref-control input[role='switch']:checked::after { transform: translateX(14px); }
+.notes-settings-content .notes-pref-control input[role='switch']:disabled { opacity: .5; cursor: default; }
+
+/* Settings nav: scope headings (個人, 工作區, 伺服器, 此裝置). */
+.notes-settings-group {
+  display: block;
+  margin: 12px 0 2px;
+  padding: 0 8px;
+  color: var(--cms-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .notes-settings-content .notes-pref-row { flex-wrap: wrap; gap: 6px; }
+  .notes-settings-content .notes-pref-control select { max-width: 100%; }
+}
+
+/* More pages than before: tighter nav, groups spaced instead of tabs. */
+.notes-settings-layout nav.notes-settings-groups { gap: 10px; }
+.notes-settings-groups > div { display: grid; gap: 2px; }
+.notes-settings-groups .notes-settings-group { margin: 0 0 2px; padding: 0 2px; }
+.notes-settings-layout nav .notes-settings-group { background: none; border-radius: 0; }
+.notes-settings-content .notes-pref-control button { white-space: nowrap; }

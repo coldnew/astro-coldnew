@@ -225,6 +225,9 @@ try {
   assert.equal(await financeNav.count(), 0);
   await page.locator('.cms-workspace-menu > summary').click();
   await workspaceMenu.getByRole('menuitem', { name: '工作區設定…' }).click();
+  // From the ⋯ menu the settings open at 一般; the hint above went to 功能.
+  await dialog.getByRole('heading', { name: '一般', level: 1 }).waitFor();
+  await dialog.getByRole('button', { name: '功能', exact: true }).click();
   await dialog.getByRole('checkbox', { name: /理財/ }).check();
   await dialog.getByRole('status').filter({ hasText: '設定已儲存' }).waitFor();
   await dialog.getByRole('button', { name: '關閉工作區設定' }).click();

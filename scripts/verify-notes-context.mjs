@@ -131,7 +131,7 @@ try {
     await page.keyboard.press('End');
     assert.equal(
       await page.evaluate(() => document.activeElement.textContent),
-      '伺服器設定'
+      '設定'
     );
     await page.keyboard.press('Escape');
     // Controlled inputs continue to receive native input events and undo.
@@ -161,8 +161,13 @@ try {
     await page.keyboard.press('Escape');
     // Menus inside a modal must be in its top layer rather than behind it.
     await page
-      .getByRole('button', { name: '伺服器設定', exact: false })
+      .getByRole('button', { name: '設定', exact: true })
       .first()
+      .click();
+    // Settings open at 偏好設定; AI has its own page.
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'AI', exact: true })
       .click();
     const dialog = page.getByRole('dialog', { name: 'AI', exact: true });
     await dialog.waitFor();
@@ -171,9 +176,7 @@ try {
     assert(await dialog.getByRole('menu', { name: '文字操作' }).isVisible());
     await page.keyboard.press('Escape');
     assert(await dialog.isVisible());
-    await page
-      .getByRole('button', { name: '關閉伺服器設定', exact: true })
-      .click();
+    await page.getByRole('button', { name: '關閉設定', exact: true }).click();
     if (name === 'firefox') {
       const before = await page.evaluate(() => window.contextEvents.length);
       await paragraph.click({ button: 'right', modifiers: ['Shift'] });

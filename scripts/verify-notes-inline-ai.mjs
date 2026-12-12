@@ -390,14 +390,17 @@ try {
         await inline.waitFor({ state: 'detached' });
 
         // 8. Turning the Space trigger off removes the hint; Space types.
+        await page.getByRole('button', { name: '設定', exact: true }).click();
+        // Settings open at 偏好設定; AI has its own page.
         await page
-          .getByRole('button', { name: '伺服器設定', exact: true })
+          .getByRole('dialog')
+          .getByRole('button', { name: 'AI', exact: true })
           .click();
         await page
           .getByLabel('空行按空白鍵開啟 ✦ AI，並顯示提示（此裝置）')
           .uncheck();
         await page
-          .getByRole('button', { name: '關閉伺服器設定', exact: true })
+          .getByRole('button', { name: '關閉設定', exact: true })
           .click();
         await clickEnd('第一段原文。');
         await page.keyboard.press('Enter');

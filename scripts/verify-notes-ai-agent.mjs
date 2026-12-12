@@ -248,8 +248,11 @@ try {
 
     // 1. Gateway Base URL, model list and one-click save & test.
     if (!configured) {
+      await page.getByRole('button', { name: '設定', exact: true }).click();
+      // Settings open at 偏好設定; AI has its own page.
       await page
-        .getByRole('button', { name: '伺服器設定', exact: true })
+        .getByRole('dialog')
+        .getByRole('button', { name: 'AI', exact: true })
         .click();
       await page
         .getByLabel('Chat Completions API 網址', { exact: true })
@@ -263,9 +266,7 @@ try {
         .getByRole('button', { name: '儲存並測試連線', exact: true })
         .click();
       await page.getByText(/連線成功，vision-agent-model 已就緒/).waitFor();
-      await page
-        .getByRole('button', { name: '關閉伺服器設定', exact: true })
-        .click();
+      await page.getByRole('button', { name: '關閉設定', exact: true }).click();
       configured = true;
     }
 

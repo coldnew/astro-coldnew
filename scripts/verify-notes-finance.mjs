@@ -202,7 +202,10 @@ try {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ clearTiingoKey: true }),
     });
-    await page.getByRole('button', { name: '伺服器設定' }).first().click();
+    await page
+      .getByRole('button', { name: '設定', exact: true })
+      .first()
+      .click();
     const settings = page.getByRole('dialog');
     await settings.getByRole('button', { name: '行情', exact: true }).click();
     await settings.getByRole('heading', { name: '行情' }).waitFor();
@@ -232,7 +235,7 @@ try {
       0o600
     );
     await settings
-      .getByRole('button', { name: '關閉伺服器設定', exact: true })
+      .getByRole('button', { name: '關閉設定', exact: true })
       .click();
     await panel.locator('summary').filter({ hasText: '股票觀察清單' }).click();
     await panel.getByLabel('台股或美股代號', { exact: true }).fill('2330');

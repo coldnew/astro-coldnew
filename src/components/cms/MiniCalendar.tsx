@@ -4,10 +4,13 @@ import { dayString } from '../../lib/date-mention';
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 const pad = (value: number) => String(value).padStart(2, '0');
 
-/** Days of a `YYYY-MM` month as a Sunday-first grid; blanks are ''. */
-export function monthGrid(month: string) {
+/**
+ * Days of a `YYYY-MM` month as a grid whose weeks start on `weekStart`
+ * (0 = Sunday, 1 = Monday); blanks are ''.
+ */
+export function monthGrid(month: string, weekStart: 0 | 1 = 0) {
   const [year, index] = month.split('-').map(Number);
-  const first = new Date(year, index - 1, 1).getDay();
+  const first = (new Date(year, index - 1, 1).getDay() - weekStart + 7) % 7;
   const days = new Date(year, index, 0).getDate();
   const cells = [
     ...Array<string>(first).fill(''),
@@ -30,7 +33,9 @@ export function MiniCalendar({
   selected,
   onMonth,
   onPick,
+  weekStart = 0,
 }: {
+  weekStart?: 0 | 1;
   month: string;
   days: Set<string>;
   selected?: string;
@@ -61,12 +66,14 @@ export function MiniCalendar({
         </button>
       </div>
       <div className="cms-mini-calendar-grid">
-        {WEEKDAYS.map((day) => (
-          <span key={day} className="weekday" aria-hidden="true">
-            {day}
-          </span>
-        ))}
-        {monthGrid(month).map((day, cell) =>
+        {[...WEEKDAYS.slice(weekStart), ...WEEKDAYS.slice(0, weekStart)].map(
+          (day) => (
+            <span key={day} className="weekday" aria-hidden="true">
+              {day}
+            </span>
+          )
+        )}
+        {monthGrid(month, weekStart).map((day, cell) =>
           day ? (
             <button
               key={day}

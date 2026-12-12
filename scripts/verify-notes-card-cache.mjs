@@ -98,7 +98,7 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(`${origin}/app?workspace=blog`);
-  await page.getByRole('button', { name: '伺服器設定' }).first().click();
+  await page.getByRole('button', { name: '設定', exact: true }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: '卡片快取' }).click();
   await dialog.getByRole('heading', { name: '卡片快取' }).waitFor();
