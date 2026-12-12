@@ -955,7 +955,18 @@ try {
       (await api(`page?id=${imageNote.id}`)).post.frontmatter.custom,
       { keep: true }
     );
-    await checkIpadSave({ page, api, origin, device });
+    // Saves are intercepted with page.route, which does not see requests
+    // from a page a service worker controls (installed above): a fresh
+    // context without one.
+    const saveContext = await browser.newContext({
+      ...devices[device],
+      serviceWorkers: 'block',
+    });
+    const savePage = await saveContext.newPage();
+    savePage.setDefaultTimeout(20000);
+    savePage.on('pageerror', (error) => errors.push(error.message));
+    await checkIpadSave({ page: savePage, api, origin, device });
+    await saveContext.close();
     assert.deepEqual(errors, []);
     await browser.close();
     browser = undefined;
