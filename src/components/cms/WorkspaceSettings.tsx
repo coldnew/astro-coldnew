@@ -429,7 +429,11 @@ export function WorkspaceFeaturesPanel({
               >
                 <button
                   type="button"
-                  disabled={!on || !count?.missing || adding !== undefined}
+                  // Not while the switch is still saving: the server adds
+                  // templates only once the feature is on.
+                  disabled={
+                    busy || !on || !count?.missing || adding !== undefined
+                  }
                   onClick={() => void addTemplates(feature.id)}
                 >
                   {adding === feature.id

@@ -112,8 +112,18 @@ try {
       .last();
     await dialog.getByText('先開啟「理財」').waitFor();
     assert.equal(await add.isDisabled(), true);
+    // A slow save (as on CI): 加入 waits for the feature to be saved
+    // instead of asking the server before it is on.
+    const slowSave = async (route) => {
+      await delay(1500);
+      await route.continue();
+    };
+    await page.route('**/api/workspace/workspaces/settings', slowSave);
     await dialog.getByRole('checkbox', { name: /^理財/ }).check();
-    await dialog.getByRole('button', { name: '加入 6 個範本' }).click();
+    const addSix = dialog.getByRole('button', { name: '加入 6 個範本' });
+    assert.equal(await addSix.isDisabled(), true, 'disabled while saving');
+    await addSix.click();
+    await page.unroute('**/api/workspace/workspaces/settings', slowSave);
     await dialog
       .getByRole('status')
       .filter({ hasText: `已加入範本：${FINANCE.join('、')}` })
