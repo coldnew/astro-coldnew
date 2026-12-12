@@ -237,8 +237,11 @@ try {
     // (the new offline page still arrives: see the offline check below).
     // Start counting before the new files exist; the app may update itself.
     const updateFetches = [];
-    proxy.setFault(({ url }) => {
-      updateFetches.push(url.pathname);
+    // Only the worker's install downloads (cache: 'reload' sends no-cache);
+    // the open page may lazily load a chunk of its own meanwhile.
+    proxy.setFault(({ url, headers }) => {
+      if (/no-cache/i.test(String(headers['cache-control'] ?? '')))
+        updateFetches.push(url.pathname);
     });
     const nextVersion = `${shell.version}-next`;
     await writeFile(
@@ -266,6 +269,8 @@ try {
       updateFetches.filter((file) => file.startsWith('/assets/')),
       []
     );
+    // The filter sees the install: unhashed public files are fetched again.
+    assert(updateFetches.includes('/icon-192.png'), updateFetches);
     await page
       .getByRole('status')
       .filter({ hasText: '新版介面已準備好' })

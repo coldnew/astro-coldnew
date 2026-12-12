@@ -18,6 +18,7 @@ export async function createNotesNetworkProxy(upstream) {
       const fault = faultFor?.({
         url: new URL(req.url, upstream),
         method: req.method,
+        headers: req.headers,
       });
       if (fault?.hold) await fault.hold;
       if (!online || req.destroyed || res.destroyed) {
