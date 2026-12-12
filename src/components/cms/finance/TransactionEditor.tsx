@@ -110,7 +110,7 @@ export function TransactionEditor({
   const [pageTitle, setPageTitle] = useState(entry.pageTitle ?? '');
   const [receipts, setReceipts] = useState(entry.receipts ?? []);
   useEffect(() => {
-    fetch('/api/workspace/pages', { cache: 'no-store' })
+    fetch('/api/workspace/pages?markdown=0', { cache: 'no-store' })
       .then((response) => response.json())
       .then((data) =>
         setPages(

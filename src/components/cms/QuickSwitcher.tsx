@@ -7,6 +7,7 @@ import {
   searchPages,
   searchTerms,
 } from './quick-search';
+import { useSearchRequest } from './use-search-request';
 
 type Workspace = { id: string; name: string };
 /** An action ⌘K can run, e.g. 「新增頁面」. */
@@ -21,6 +22,26 @@ type Item =
   | { kind: 'page'; result: SearchResult }
   | { kind: 'command'; command: QuickCommand };
 type Section = { label: string; items: Item[] };
+type RemoteHit = {
+  id: string;
+  workspaceId: string;
+  score: number;
+  snippet?: SearchResult['snippet'];
+};
+
+/**
+ * Server results over every page's text, mapped onto the loaded pages; a hit
+ * the list does not have yet (created moments ago) is left out.
+ */
+export function remoteResults(pages: SearchablePage[], hits: RemoteHit[]) {
+  const byKey = new Map(
+    pages.map((page) => [`${page.workspaceId}\u0000${page.id}`, page])
+  );
+  return hits.flatMap(({ id, workspaceId, score, snippet }) => {
+    const page = byKey.get(`${workspaceId}\u0000${id}`);
+    return page ? [{ page, score, snippet }] : [];
+  });
+}
 
 export function matchCommands(commands: QuickCommand[], query: string) {
   const q = query.trim().toLowerCase();
@@ -75,6 +96,19 @@ export function QuickSwitcher({
       ),
     [pages, allWorkspaces, workspaceId]
   );
+  // Titles, paths and tags match at once from the list; page text is ranked
+  // on the server and replaces those results when it arrives.
+  const searching = Boolean(query.trim()) && !query.trimStart().startsWith('>');
+  const remote = useSearchRequest<{ results: RemoteHit[] }>(
+    searching
+      ? `/api/workspace/search?${new URLSearchParams({
+          q: query,
+          prefer: workspaceId,
+          ...(allWorkspaces ? {} : { workspace: workspaceId }),
+          ...(includeCode ? { code: '1' } : {}),
+        })}`
+      : undefined
+  );
   const sections = useMemo<Section[]>(() => {
     const asPages = (results: SearchResult[]) =>
       results.map((result) => ({ kind: 'page' as const, result }));
@@ -99,10 +133,12 @@ export function QuickSwitcher({
         {
           label: '搜尋結果',
           items: asPages(
-            searchPages(scoped, query, {
-              includeCode,
-              preferWorkspace: workspaceId,
-            })
+            remote
+              ? remoteResults(scoped, remote.results)
+              : searchPages(scoped, query, {
+                  includeCode,
+                  preferWorkspace: workspaceId,
+                })
           ),
         },
       ].filter((section) => section.items.length);
@@ -121,7 +157,7 @@ export function QuickSwitcher({
       { label: '最近開啟', items: asPages(recent) },
       { label: '收藏', items: asPages(favorites) },
     ].filter((section) => section.items.length);
-  }, [query, scoped, includeCode, recentIds, workspaceId, commands]);
+  }, [query, scoped, includeCode, recentIds, workspaceId, commands, remote]);
   const flat = sections.flatMap((section) => section.items);
   const current = Math.min(active, Math.max(flat.length - 1, 0));
 

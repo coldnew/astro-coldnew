@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
 import { timingSafeEqual } from 'node:crypto';
+import { searchPages } from '../../src/components/cms/quick-search.ts';
 import { ContentError } from '../content-store.mjs';
 import { noteTimingHeader, timeNoteSave } from '../lib/note-timing.mjs';
 import { exportNotes } from '../note-export.mjs';
@@ -64,6 +65,9 @@ export function createPageReadRoutes({
         if (workspaceId) await workspaces.require(workspaceId);
         const id = url.searchParams.get('id');
         const omitAt = url.searchParams.get('omitMarkdownAt');
+        // The app lists metadata only (`markdown=0`) and searches page text
+        // through /api/cms/search; agents and MCP still get every body.
+        const withMarkdown = url.searchParams.get('markdown') !== '0';
         sendJson(res, 200, {
           posts: (await walkPosts())
             .filter(
@@ -72,7 +76,7 @@ export function createPageReadRoutes({
                 (!id || post.id === id)
             )
             .map((post) => {
-              if (id && omitAt === post.revision) {
+              if (!withMarkdown || (id && omitAt === post.revision)) {
                 const { markdown: _markdown, ...metadata } = post;
                 return metadata;
               }
@@ -80,6 +84,58 @@ export function createPageReadRoutes({
             }),
         });
         return;
+      },
+    },
+    {
+      method: 'GET',
+      path: '/api/cms/search',
+      handler: async ({ res, url }) => {
+        const workspaceId = url.searchParams.get('workspace') || '';
+        if (workspaceId) await workspaces.require(workspaceId);
+        const query = (url.searchParams.get('q') ?? '').slice(0, 200);
+        // Deleted pages stay: the sidebar searches the trash too, while the
+        // ranked search skips them itself.
+        const pages = (await walkPosts()).filter(
+          (post) => !workspaceId || post.workspaceId === workspaceId
+        );
+        // The sidebar filter: pages whose text contains the whole query.
+        if (url.searchParams.get('mode') === 'contains') {
+          const needle = query.trim().toLowerCase();
+          sendJson(res, 200, {
+            ids: needle
+              ? pages
+                  .filter((post) =>
+                    String(post.markdown ?? '')
+                      .toLowerCase()
+                      .includes(needle)
+                  )
+                  .map((post) => post.id)
+              : [],
+          });
+          return;
+        }
+        // The quick switcher: ranked like the client, with body snippets.
+        const results = searchPages(
+          pages.map((post) => ({
+            ...post,
+            markdown: String(post.markdown ?? ''),
+            modifiedAt: String(post.modifiedAt ?? ''),
+          })),
+          query,
+          {
+            includeCode: url.searchParams.get('code') === '1',
+            limit: Math.min(Number(url.searchParams.get('limit')) || 50, 200),
+            preferWorkspace: url.searchParams.get('prefer') || undefined,
+          }
+        );
+        sendJson(res, 200, {
+          results: results.map(({ page, score, snippet }) => ({
+            id: page.id,
+            workspaceId: page.workspaceId,
+            score,
+            ...(snippet ? { snippet } : {}),
+          })),
+        });
       },
     },
     {

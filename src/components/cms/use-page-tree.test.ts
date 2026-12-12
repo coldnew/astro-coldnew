@@ -66,24 +66,20 @@ describe('filterPages', () => {
     ]);
   });
 
-  it('searches title, path, description, body, tags and categories without case', () => {
+  it('searches title, path, description, server text matches, tags and categories without case', () => {
     const searched = [
       page('a', { title: 'Alpha NEEDLE' }),
       page('needle-in-path'),
       page('c', { description: 'a needle here' }),
-      page('d', { markdown: 'body with Needle' }),
+      page('d'),
       page('e', { tags: ['x', 'needle'] }),
       page('f', { category: 'needle; other' }),
       page('g', { title: 'nothing' }),
     ];
-    expect(ids(filterPages(searched, '  NeEdLe ', 'all', 'manual'))).toEqual([
-      'a',
-      'needle-in-path',
-      'c',
-      'd',
-      'e',
-      'f',
-    ]);
+    // Page text is matched on the server; 'd' is its answer.
+    expect(
+      ids(filterPages(searched, '  NeEdLe ', 'all', 'manual', new Set(['d'])))
+    ).toEqual(['a', 'needle-in-path', 'c', 'd', 'e', 'f']);
   });
 
   it('treats a blank search as no search', () => {

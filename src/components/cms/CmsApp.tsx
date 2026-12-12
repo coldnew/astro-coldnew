@@ -1518,7 +1518,7 @@ export function CmsApp() {
     [posts]
   );
   const { query, setQuery, filter, setFilter, sort, setSort, filteredPosts } =
-    usePageTreeFilter(posts);
+    usePageTreeFilter(posts, workspaceId);
   // Items used most lately, at the top of the bare / menu (this browser).
   const [slashHistory, setSlashHistory] = useState<SlashHistory>(() => {
     try {
@@ -1663,7 +1663,8 @@ export function CmsApp() {
     setCatalogStatus('loading');
     try {
       const [payload, definitions] = await Promise.all([
-        fetchJson<{ posts: PostSummary[] }>('/api/workspace/pages'),
+        // Metadata only: page text is searched on the server.
+        fetchJson<{ posts: PostSummary[] }>('/api/workspace/pages?markdown=0'),
         fetchJson<{ workspaces: Workspace[]; noteLayout?: string }>(
           '/api/workspace/workspaces'
         ),
@@ -1781,9 +1782,7 @@ export function CmsApp() {
     const catalog = catalogRequestRef.current;
     const request = ++summarySequenceRef.current;
     summaryRequestsRef.current.set(post.id, request);
-    const payload = await fetchJson<{
-      posts: (Omit<PostSummary, 'markdown'> & { markdown?: string })[];
-    }>(
+    const payload = await fetchJson<{ posts: PostSummary[] }>(
       `/api/workspace/pages?id=${encodeURIComponent(post.id)}&omitMarkdownAt=${encodeURIComponent(post.revision)}`
     );
     if (
@@ -1797,7 +1796,9 @@ export function CmsApp() {
         (summary.markdown === undefined && summary.revision !== post.revision)
       )
         throw new Error('頁面摘要版本不符，請重新整理清單。');
-      return { ...summary, markdown: summary.markdown ?? post.markdown };
+      // The list keeps no page text (see loadPosts).
+      const { markdown: _markdown, ...metadata } = summary;
+      return metadata;
     });
     summaryMutationsRef.current.set(post.id, ++catalogMutationRef.current);
     setPosts((current) => [

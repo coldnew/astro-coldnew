@@ -539,3 +539,66 @@ test('page routes match only their method and exact path and refuse cross-origin
   ).toBe(200);
   expect(await f.wire('GET', '/api/posts')).toEqual(PASSED_ON);
 });
+
+test('GET posts?markdown=0 lists metadata only; the default keeps bodies', async () => {
+  const f = await setup();
+  const { posts } = await f.raw('GET', '/api/cms/posts?markdown=0');
+  expect(posts.length).toBeGreaterThan(1);
+  expect(posts.some((post: { markdown?: string }) => 'markdown' in post)).toBe(
+    false
+  );
+  expect(posts.every((post: { revision?: string }) => post.revision)).toBe(
+    true
+  );
+  const full = await f.raw('GET', '/api/cms/posts');
+  expect(
+    full.posts.every((post: { markdown?: string }) => 'markdown' in post)
+  ).toBe(true);
+});
+
+test('GET search ranks page text with snippets and finds text for the sidebar', async () => {
+  const f = await startApi({
+    files: {
+      'alpha.mdx': page('alpha', '甲'),
+      'beta.mdx': page('beta', '乙', 'workspaceId: personal\n'),
+      'gone.mdx': page('gone', '丙', 'deletedAt: 2026-01-01T00:00:00.000Z\n'),
+      'code.mdx':
+        '---\nid: code\ntitle: 程式\n---\n說明\n\n```js\nconst tokio_main = 1;\n```\n',
+    },
+  });
+  const ranked = await f.raw('GET', '/api/cms/search?q=%E5%85%A7%E5%AE%B9');
+  expect(ranked.results.map((r: { id: string }) => r.id).sort()).toEqual([
+    'alpha',
+    'beta',
+  ]);
+  expect(ranked.results[0].snippet.match).toBe('內容');
+  const scoped = await f.raw(
+    'GET',
+    '/api/cms/search?q=%E5%85%A7%E5%AE%B9&workspace=personal'
+  );
+  expect(scoped.results.map((r: { id: string }) => r.id)).toEqual(['beta']);
+  expect((await f.raw('GET', '/api/cms/search?q=tokio_main')).results).toEqual(
+    []
+  );
+  expect(
+    (await f.raw('GET', '/api/cms/search?q=tokio_main&code=1')).results.map(
+      (r: { id: string }) => r.id
+    )
+  ).toEqual(['code']);
+  const contains = await f.raw(
+    'GET',
+    '/api/cms/search?mode=contains&q=%E4%B9%99%20%E5%85%A7'
+  );
+  expect(contains.ids).toEqual(['beta']);
+  expect(
+    (await f.raw('GET', '/api/cms/search?mode=contains&q=%20')).ids
+  ).toEqual([]);
+  // The sidebar's trash filter searches deleted pages too.
+  expect(
+    (await f.raw('GET', '/api/cms/search?mode=contains&q=%E4%B8%99')).ids
+  ).toEqual(['gone']);
+  expect(await f.get('/api/cms/search?q=x&workspace=nope')).toEqual({
+    status: 404,
+    json: { error: 'Workspace not found' },
+  });
+});

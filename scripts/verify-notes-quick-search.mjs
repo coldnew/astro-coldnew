@@ -110,6 +110,17 @@ try {
       await input.fill(text);
       await page.waitForTimeout(50);
     };
+    // Page text is ranked on the server after a short pause in typing, so
+    // results settle a moment after the titles that match at once.
+    const expectTitles = async (expected) => {
+      let shown;
+      for (let i = 0; i < 60; i++) {
+        shown = await titles();
+        if (JSON.stringify(shown) === JSON.stringify(expected)) return;
+        await page.waitForTimeout(50);
+      }
+      assert.deepEqual(shown, expected);
+    };
 
     await page.goto(`${origin}/app?workspace=${workspace}`);
     await page.getByRole('heading', { name: `Search ${name}` }).waitFor();
@@ -122,7 +133,7 @@ try {
 
     // Title hits rank first; other workspaces only when asked.
     await search('rust');
-    assert.deepEqual(await titles(), ['Rust 筆記']);
+    await expectTitles(['Rust 筆記']);
     await dialog.getByLabel('包含其他工作區').check();
     // Current workspace wins ties; other workspaces are labelled.
     const scopes = await dialog
@@ -136,7 +147,7 @@ try {
     await search('tokio_main');
     await dialog.getByText('找不到符合的筆記').waitFor();
     await dialog.getByLabel('搜尋程式碼區塊').check();
-    assert.deepEqual(await titles(), ['Code sample']);
+    await expectTitles(['Code sample']);
     await dialog.getByLabel('搜尋程式碼區塊').uncheck();
 
     // Breadcrumbs tell nested pages apart.
@@ -148,7 +159,7 @@ try {
 
     // Body hits show a snippet; Enter opens and reveals the paragraph.
     await search('tokio runtime');
-    assert.deepEqual(await titles(), ['Daily log']);
+    await expectTitles(['Daily log']);
     assert.equal(await dialog.locator('mark').first().textContent(), 'tokio');
     await page.keyboard.press('ArrowDown');
     assert.equal(await options.first().getAttribute('aria-selected'), 'true');
@@ -217,6 +228,28 @@ try {
       path: `agent-screenshots/quick-search-${name}-1440.png`,
     });
     await page.keyboard.press('Escape');
+
+    // The sidebar search box also finds pages by their text, which the
+    // server matches: the page list no longer carries it.
+    const sidebarSearch = page.getByRole('textbox', {
+      name: 'Search posts',
+      exact: true,
+    });
+    const tree = page.locator('.cms-tree-page');
+    await sidebarSearch.fill('tokio runtime');
+    await tree.filter({ hasText: 'Daily log' }).waitFor();
+    assert.equal(await tree.count(), 1);
+    // Text of a page in another workspace stays out of this tree.
+    await sidebarSearch.fill('Other workspace');
+    await page.waitForTimeout(600);
+    assert.equal(await tree.count(), 0, 'sidebar search stays in workspace');
+    await sidebarSearch.fill('');
+    // The list the app loads leaves page text out.
+    const listed = await page.evaluate(
+      async () =>
+        (await (await fetch('/api/workspace/pages?markdown=0')).json()).posts
+    );
+    assert(listed.length > 0 && listed.every((p) => !('markdown' in p)));
 
     const after = new Map(
       (await api('pages')).posts.map((p) => [p.id, p.revision])

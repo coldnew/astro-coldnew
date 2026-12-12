@@ -11,7 +11,8 @@ export type PostSummary = {
   category: string[] | string;
   parentId: string;
   order: number;
-  markdown: string;
+  /** Absent in the app's page list (`?markdown=0`); search asks the server. */
+  markdown?: string;
   deletedAt: string;
   revision: string;
   position?: string;

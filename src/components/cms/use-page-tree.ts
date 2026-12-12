@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getPostTime, listValues, type PostSummary } from './post-values';
+import { useSearchRequest } from './use-search-request';
 
 export type FilterMode = 'all' | 'favorites' | 'published' | 'drafts' | 'trash';
 export type SortMode = 'manual' | 'updated' | 'date' | 'title';
 
-/** The pages the sidebar tree lists for a search, a filter and a sort order. */
+/**
+ * The pages the sidebar tree lists for a search, a filter and a sort order.
+ * `textMatches` holds the ids whose page text contains the search, from the
+ * server; the list itself carries no page text.
+ */
 export function filterPages(
   posts: PostSummary[],
   query: string,
   filter: FilterMode,
-  sort: SortMode
+  sort: SortMode,
+  textMatches?: ReadonlySet<string>
 ) {
   const search = query.trim().toLowerCase();
   return posts
@@ -19,11 +25,11 @@ export function filterPages(
       if (filter === 'published' && !post.published) return false;
       if (filter === 'drafts' && post.published) return false;
       if (!search) return true;
+      if (textMatches?.has(post.id)) return true;
       return [
         post.title,
         post.path,
         post.description,
-        post.markdown,
         ...listValues(post.tags),
         ...listValues(post.category),
       ]
@@ -40,14 +46,31 @@ export function filterPages(
     });
 }
 
-/** The sidebar's search box, filter tabs and sort order over `posts`. */
-export function usePageTreeFilter(posts: PostSummary[]) {
+/**
+ * The sidebar's search box, filter tabs and sort order over `posts`, the
+ * pages of `workspaceId`.
+ */
+export function usePageTreeFilter(posts: PostSummary[], workspaceId = '') {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
   const [sort, setSort] = useState<SortMode>('date');
+  const search = query.trim();
+  const found = useSearchRequest<{ ids: string[] }>(
+    search
+      ? `/api/workspace/search?${new URLSearchParams({
+          mode: 'contains',
+          q: search,
+          ...(workspaceId ? { workspace: workspaceId } : {}),
+        })}`
+      : undefined
+  );
+  const textMatches = useMemo(
+    () => (found ? new Set(found.ids) : undefined),
+    [found]
+  );
   const filteredPosts = useMemo(
-    () => filterPages(posts, query, filter, sort),
-    [filter, posts, query, sort]
+    () => filterPages(posts, query, filter, sort, textMatches),
+    [filter, posts, query, sort, textMatches]
   );
   return { query, setQuery, filter, setFilter, sort, setSort, filteredPosts };
 }

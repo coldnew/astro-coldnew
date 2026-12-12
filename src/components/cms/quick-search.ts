@@ -1,10 +1,14 @@
-/** Ranking and snippets for the quick switcher; runs on the already-loaded page list. */
+/**
+ * Ranking and snippets for the quick switcher. Runs on the server over every
+ * page's text (/api/cms/search) and in the app over titles, paths and tags.
+ */
 export type SearchablePage = {
   id: string;
   title: string;
   path: string;
   workspaceId: string;
-  markdown: string;
+  /** Without it only titles, paths and tags match. */
+  markdown?: string;
   modifiedAt: string;
   parentId?: string;
   tags?: unknown;
@@ -102,7 +106,7 @@ export function searchPages<T extends SearchablePage>(
     let bodyText = '';
     const inBody = (term: string) => {
       if (body === undefined) {
-        bodyText = readableText(page.markdown, includeCode);
+        bodyText = readableText(page.markdown ?? '', includeCode);
         body = normalize(bodyText);
       }
       return body.includes(term);
