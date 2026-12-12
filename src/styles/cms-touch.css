@@ -21,6 +21,10 @@
     min-height: 40px;
   }
   .cms-page-affordances button { min-height: 36px; }
+  /* No hover on touch: the 新增圖示／新增封面／頁面資訊 row stays visible in
+     the space above the title. Anchored to the bottom it reached into the
+     title on phones, where an invisible 新增封面 caught taps meant for it. */
+  .cms-page-affordances { top: 12px; bottom: auto; opacity: 1; }
 
   /* Sidebar rows and controls, also when it is pinned in landscape. */
   .cms-sidebar :is(input, select) { min-height: 40px; }

@@ -3292,3 +3292,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   - Tag 決策：minor 等級的使用者可見功能；併入下一個版本。
 - [x] OPS-SD01 伺服器停止時關閉殘留連線：`verify-notes-trash-restore` 間歇出現 503（工作區鎖）。原因：檢查以 `rtk proxy` 啟動伺服器，停止時只等 `rtk` 結束；`notes-server.ts` 收到 SIGTERM 後 `server.close()` 會等所有連線結束，瀏覽器分頁還開著時舊的 Node 程序會一直存在（等待程序群組結束的版本 4 次都逾時 10 秒），與重新啟動的伺服器重疊並占用 `.workspace-writer.sqlite`。修正：關閉事件串流與監聽後 2 秒呼叫 `server.closeAllConnections()`（`unref`，不延後正常結束）；檢查的 `stop()` 改為等整個程序群組結束，並容許已以訊號結束的程序（原本 `finally` 中的錯誤會蓋掉真正的失敗）。驗證：trash-restore 連續 3 次通過；publication-recovery、local-drafts、git-restore、workspace-backup、conflicts、offline-editing 通過。注意：寫入超過 2 秒仍在進行時，回應會中斷（寫入本身為原子操作，由既有恢復流程處理）。
   - Tag 決策：patch 等級的修正；併入下一個版本。
+- [x] IP-TT01 iPhone 點標題開啟封面選擇器：`.cms-page-affordances`（新增圖示／新增封面／頁面資訊）以 `opacity: 0` 疊在標題上方、hover 才顯示，位置以 `bottom: calc(100% - 96px)` 固定；手機的頁首上方只留 58px，觸控按鈕又加高到 36px，這一列（iPhone 15：y=175、高 36）蓋住標題（y=173），點標題就點到隱形的「新增封面」。修正（`cms-touch.css`，只影響觸控）：改為 `top: 12px` 放在保留的空間內，並常駐顯示（觸控沒有 hover）。檢查：新增 `verify-notes-title-tap`（WebKit、iPhone 15 與 iPad Mini：這一列在標題上方且可見、點標題三處都是編輯標題、點「新增封面」仍開啟選擇器），未修正前於 iPhone 15 失敗；列入 `verify:notes` 與 manifest。
+  - Tag 決策：patch 等級的修正；併入下一個版本。
