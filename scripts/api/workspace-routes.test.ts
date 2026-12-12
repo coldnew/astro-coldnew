@@ -117,7 +117,7 @@ test('workspaces lists, creates and configures workspaces', async () => {
     'create {}': await f.post('/api/cms/workspaces', {}),
     'create broken': await f.post('/api/cms/workspaces', '{not json'),
     'create empty': await f.post('/api/cms/workspaces'),
-    'settings no list': await f.post('/api/cms/workspaces/settings', {
+    'settings nothing to change': await f.post('/api/cms/workspaces/settings', {
       id: workspace.id,
     }),
     'settings unknown feature': await f.post('/api/cms/workspaces/settings', {
@@ -181,9 +181,9 @@ test('workspaces lists, creates and configures workspaces', async () => {
         },
         "status": 404,
       },
-      "settings no list": {
+      "settings nothing to change": {
         "json": {
-          "error": "features must be a list",
+          "error": "Nothing to change",
         },
         "status": 400,
       },
@@ -630,4 +630,113 @@ test('workspace writes refuse another origin before reading the body', async () 
       Origin: 'http://evil.example',
     })
   ).toMatchObject({ status: 200 });
+});
+
+test('preferences and workspace overrides are kept in workspaces.json', async () => {
+  const f = await setup();
+  expect(await f.get('/api/cms/preferences')).toMatchObject({
+    status: 200,
+    json: {
+      preferences: {
+        startPage: 'home',
+        weekStart: 0,
+        spellcheck: false,
+        pageDefaults: { fullWidth: false, smallText: false, font: '' },
+        sidebarHidden: [],
+      },
+    },
+  });
+  expect(
+    await f.post('/api/cms/preferences', {
+      weekStart: 1,
+      pageDefaults: { fullWidth: true },
+    })
+  ).toMatchObject({
+    status: 200,
+    json: {
+      preferences: {
+        weekStart: 1,
+        pageDefaults: { fullWidth: true, smallText: false, font: '' },
+      },
+    },
+  });
+  for (const bad of [
+    { weekStart: 3 },
+    { theme: 'dark' },
+    { sidebarHidden: ['nope'] },
+    { pageDefaults: { font: 'comic' } },
+  ])
+    expect(
+      (await f.post('/api/cms/preferences', bad)).status,
+      JSON.stringify(bad)
+    ).toBe(400);
+
+  // A workspace's settings keep the preferences, and only change what is given.
+  const created = await f.call(
+    'POST',
+    '/api/cms/workspaces',
+    JSON.stringify({ name: '研究' })
+  );
+  const id = JSON.parse(created.body).workspace.id;
+  expect(
+    await f.post('/api/cms/workspaces/settings', {
+      id,
+      name: ' 研究專案 ',
+      pageDefaults: { smallText: true },
+      sidebarHidden: ['chats'],
+    })
+  ).toMatchObject({
+    status: 200,
+    json: {
+      workspace: {
+        id: '<uuid>',
+        name: '研究專案',
+        pageDefaults: { smallText: true },
+        sidebarHidden: ['chats'],
+      },
+    },
+  });
+  expect((await f.get('/api/cms/preferences')).json.preferences.weekStart).toBe(
+    1
+  );
+  // null goes back to the preferences.
+  const cleared = await f.post('/api/cms/workspaces/settings', {
+    id,
+    pageDefaults: null,
+    sidebarHidden: null,
+  });
+  expect(cleared.json.workspace).toEqual({
+    id: '<uuid>',
+    name: '研究專案',
+    publication: null,
+  });
+  expect({
+    'duplicate name': (
+      await f.post('/api/cms/workspaces/settings', { id, name: '個人筆記' })
+    ).status,
+    'blank name': (
+      await f.post('/api/cms/workspaces/settings', { id, name: ' ' })
+    ).status,
+    'bad layout': (
+      await f.post('/api/cms/workspaces/settings', {
+        id,
+        pageDefaults: { fullWidth: 'yes' },
+      })
+    ).status,
+    'bad sidebar': (
+      await f.post('/api/cms/workspaces/settings', {
+        id,
+        sidebarHidden: ['tree', 'x'],
+      })
+    ).status,
+  }).toEqual({
+    'duplicate name': 409,
+    'blank name': 400,
+    'bad layout': 400,
+    'bad sidebar': 400,
+  });
+  expect(
+    (await f.get('/api/cms/preferences')).json.preferences.pageDefaults
+      .fullWidth
+  ).toBe(true);
 });

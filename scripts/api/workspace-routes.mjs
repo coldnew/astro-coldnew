@@ -1,5 +1,9 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
+import {
+  partialPageDefaults,
+  sidebarSections,
+} from '../../src/lib/note-preferences.ts';
 import { workspaceFeatures } from '../../src/lib/workspace-features.ts';
 import { ContentError } from '../content-store.mjs';
 import { applyNotionImport, planNotionImport } from '../notion-importer.mjs';
@@ -47,20 +51,82 @@ export function createWorkspaceRoutes({
         return;
       },
     },
-    // A workspace's own settings: which feature packs it offers.
+    // Preferences shared by every browser: start page, calendar, layout…
+    {
+      method: 'GET',
+      path: '/api/cms/preferences',
+      handler: async ({ res }) => {
+        sendJson(res, 200, { preferences: await workspaces.preferences() });
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/preferences',
+      handler: async ({ req, res }) => {
+        const payload = parseJsonObject(await getRequestBody(req));
+        sendJson(res, 200, {
+          preferences: await withSource(() =>
+            workspaces.savePreferences(payload)
+          ),
+        });
+        return;
+      },
+    },
+    // A workspace's own settings: name, feature packs, and the new-page
+    // layout and sidebar items when they differ from the preferences
+    // (null clears an override). Only the fields given change.
     {
       method: 'POST',
       path: '/api/cms/workspaces/settings',
       handler: async ({ req, res }) => {
         const payload = parseJsonObject(await getRequestBody(req));
-        if (!Array.isArray(payload.features))
-          throw new ContentError('features must be a list');
-        const features = workspaceFeatures(payload.features);
-        if (features.length !== new Set(payload.features).size)
-          throw new ContentError('Unknown workspace feature');
+        /** @type {Record<string, unknown>} */
+        const patch = {};
+        if ('name' in payload) {
+          const name =
+            typeof payload.name === 'string' ? payload.name.trim() : '';
+          if (!name || name.length > 80)
+            throw new ContentError(
+              'Workspace name must contain 1–80 characters'
+            );
+          patch.name = name;
+        }
+        if ('features' in payload) {
+          if (!Array.isArray(payload.features))
+            throw new ContentError('features must be a list');
+          const features = workspaceFeatures(payload.features);
+          if (features.length !== new Set(payload.features).size)
+            throw new ContentError('Unknown workspace feature');
+          patch.features = features;
+        }
+        if ('pageDefaults' in payload) {
+          const given = payload.pageDefaults;
+          const layout = partialPageDefaults(given);
+          if (
+            given !== null &&
+            (typeof given !== 'object' ||
+              Object.keys(layout).length !==
+                Object.keys(/** @type {object} */ (given)).length)
+          )
+            throw new ContentError('Invalid page layout');
+          patch.pageDefaults =
+            given === null || !Object.keys(layout).length ? undefined : layout;
+        }
+        if ('sidebarHidden' in payload) {
+          const given = payload.sidebarHidden;
+          if (given !== null && !Array.isArray(given))
+            throw new ContentError('sidebarHidden must be a list');
+          const sections = sidebarSections(given);
+          if (given && sections.length !== new Set(given).size)
+            throw new ContentError('Unknown sidebar section');
+          patch.sidebarHidden = given === null ? undefined : sections;
+        }
+        if (!Object.keys(patch).length)
+          throw new ContentError('Nothing to change');
         sendJson(res, 200, {
           workspace: await withSource(() =>
-            workspaces.update(String(payload.id), { features })
+            workspaces.update(String(payload.id), patch)
           ),
         });
         return;
