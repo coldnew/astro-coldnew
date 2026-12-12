@@ -8,6 +8,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
 import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
+// The app lists metadata only (`/api/workspace/pages?markdown=0`), which a
+// '**/api/workspace/pages' glob does not match.
+const isPageList = (url) => url.pathname === '/api/workspace/pages';
+
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-restore-'))
 );
@@ -303,7 +307,8 @@ try {
     );
     const refreshed = page.waitForResponse(
       (response) =>
-        response.url().endsWith('/api/workspace/pages') &&
+        // The app lists metadata only (`?markdown=0`).
+        new URL(response.url()).pathname === '/api/workspace/pages' &&
         response.status() === 200
     );
     releaseRestore();
@@ -344,7 +349,7 @@ try {
         contentType: 'application/json',
         body: JSON.stringify({ error: 'Fixture list unavailable' }),
       });
-    await page.route('**/api/workspace/pages', rejectList);
+    await page.route(isPageList, rejectList);
     await page
       .getByRole('button', {
         name: `還原 ${refreshNote.frontmatter.title}`,
@@ -356,7 +361,7 @@ try {
       .filter({ hasText: '還原結果已回覆，但清單更新失敗' })
       .waitFor();
     assert(!(await read(refreshNote.id)).frontmatter.deletedAt);
-    await page.unroute('**/api/workspace/pages', rejectList);
+    await page.unroute(isPageList, rejectList);
     await page.reload();
 
     // A lost acknowledgement uses the real 30s browser timer. The server has

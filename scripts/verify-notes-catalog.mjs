@@ -15,6 +15,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
 import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 
+// The app lists metadata only (`/api/workspace/pages?markdown=0`), which a
+// '**/api/workspace/pages' glob does not match.
+const isPageList = (url) => url.pathname === '/api/workspace/pages';
+
 /** Who is viewing a page: in memory only, never a write to notes. */
 const isPresence = (request) =>
   new URL(request.url()).pathname === '/api/workspace/presence';
@@ -118,7 +122,7 @@ try {
     const gate = new Promise((resolve) => {
       release = resolve;
     });
-    await page.route('**/api/workspace/pages', async (route) => {
+    await page.route(isPageList, async (route) => {
       pageReads++;
       await gate;
       if (failPages)
