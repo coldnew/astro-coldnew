@@ -11,6 +11,9 @@ test('commands match labels and keywords, case-insensitively', () => {
   expect(matchCommands(commands, '深色').map((c) => c.id)).toEqual(['b']);
   expect(matchCommands(commands, 'NEW').map((c) => c.id)).toEqual(['a']);
   expect(matchCommands(commands, 'zzz')).toEqual([]);
+  // Each word on its own: label and keywords together.
+  expect(matchCommands(commands, '切換 dark').map((c) => c.id)).toEqual(['b']);
+  expect(matchCommands(commands, '新增 dark')).toEqual([]);
 });
 
 test('server hits keep their order and map onto loaded pages by workspace and id', () => {

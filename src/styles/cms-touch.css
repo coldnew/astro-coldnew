@@ -29,6 +29,7 @@
      finger-sized, and visible (there is no hover). */
   .cms-daily-picker > summary,
   .cms-side-head-actions > :is(button, details > summary) { min-width: 36px; min-height: 36px; opacity: 1; }
+  .cms-template-menu-panel button { min-height: 40px; }
   /* The page-tree grip is a 12px mouse drag handle, invisible without
      hover; on touch, pages move with 移動頁面 below the tree. */
   .cms-post-list .cms-tree-grip { display: none; }

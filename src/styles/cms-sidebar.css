@@ -76,7 +76,7 @@
   .cms-side-head-actions { opacity: 0; }
   .cms-side-pages-head:hover .cms-side-head-actions,
   .cms-side-head-actions:focus-within,
-  .cms-side-head-actions:has(.cms-nav-options[open]) { opacity: 1; }
+  .cms-side-head-actions:has(.cms-nav-options[open], .cms-template-menu[open]) { opacity: 1; }
 }
 .cms-nav-options-panel {
   position: absolute;
@@ -137,3 +137,52 @@
 @media (pointer: coarse) and (min-width: 1024px) {
   .cms-shell > .cms-sidebar { width: auto; }
 }
+
+/* 從範本新增: beside +, a short list of this workspace's templates. */
+.cms-template-menu { position: relative; }
+.cms-template-menu > summary {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  color: var(--note-muted);
+  list-style: none;
+  cursor: pointer;
+}
+.cms-template-menu > summary::-webkit-details-marker { display: none; }
+.cms-template-menu > summary:hover,
+.cms-template-menu[open] > summary { background: var(--note-hover); color: var(--note-ink); }
+.cms-template-menu-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  width: 220px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--note-line);
+  border-radius: 8px;
+  background: var(--cms-bg);
+  box-shadow: 0 8px 24px #0002;
+}
+.cms-template-menu-panel button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--note-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+.cms-template-menu-panel button:hover { background: var(--note-hover); }

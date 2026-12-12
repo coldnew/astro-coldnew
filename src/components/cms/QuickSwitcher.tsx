@@ -44,13 +44,15 @@ export function remoteResults(pages: SearchablePage[], hits: RemoteHit[]) {
 }
 
 export function matchCommands(commands: QuickCommand[], query: string) {
-  const q = query.trim().toLowerCase();
-  if (!q) return commands;
-  return commands.filter((command) =>
-    [command.label, ...(command.keywords ?? [])].some((text) =>
-      text.toLowerCase().includes(q)
-    )
-  );
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return commands;
+  // Every word appears in the label or a keyword (`範本 會議`).
+  return commands.filter((command) => {
+    const texts = [command.label, ...(command.keywords ?? [])].map((text) =>
+      text.toLowerCase()
+    );
+    return words.every((word) => texts.some((text) => text.includes(word)));
+  });
 }
 
 export function QuickSwitcher({

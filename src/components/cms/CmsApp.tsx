@@ -302,6 +302,7 @@ import { sourceReadFailure } from './source-read-failure';
 import { retainSyncHistory } from './sync-editor-history';
 import { traceSync } from './sync-timing';
 import { TasksView } from './TasksView';
+import { TemplateMenu } from './TemplateMenu';
 import { TemplateScope } from './TemplateScope';
 import { TemplateValue } from './TemplateValuePlugin';
 import { useTrashConfirmation } from './TrashConfirmation';
@@ -5449,6 +5450,83 @@ export function CmsApp() {
       SlateTransforms.insertNodes(slate, [node as never, { text: '' }]);
     });
   };
+  /** Saves pending edits; false when they could not be saved. */
+  const settleEdits = async () => {
+    if (!dirtyRef.current) return true;
+    await saveRef.current();
+    return !dirtyRef.current;
+  };
+  /**
+   * A new page from a template, written at once and opened: placeholders
+   * filled in, its title pattern, icon and tags, and this workspace's
+   * new-page layout.
+   */
+  const newFromTemplate = async (templateId: string) => {
+    const template = availableTemplates.find((page) => page.id === templateId);
+    if (!template || savingRef.current || uploadingRef.current) return;
+    if (!(await settleEdits())) return;
+    setError('');
+    try {
+      const { post } = await fetchJson<{ post: PostDetail }>(
+        `/api/workspace/page?path=${encodeURIComponent(template.path)}`
+      );
+      const now = new Date();
+      const pattern = post.frontmatter.templateTitle;
+      const layout = effectivePageDefaults(preferences, currentWorkspace);
+      const { post: created } = await postJson('page', {
+        frontmatter: {
+          title:
+            typeof pattern === 'string'
+              ? templateTitle(pattern, now)
+              : template.title || '未命名筆記',
+          workspaceId,
+          ...(typeof post.frontmatter.icon === 'string'
+            ? { icon: post.frontmatter.icon }
+            : {}),
+          ...(Array.isArray(post.frontmatter.tags)
+            ? { tags: post.frontmatter.tags }
+            : {}),
+          ...(layout.fullWidth ? { fullWidth: true } : {}),
+          ...(layout.smallText ? { smallText: true } : {}),
+          ...(layout.font ? { font: layout.font } : {}),
+        },
+        markdown: instantiateTemplate(post.markdown, now),
+      });
+      await loadPosts();
+      setSidebarOpen(false);
+      await selectPost(created.path);
+      setStatus(`已從範本「${template.title}」建立`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  /** A template copied from the open page; the page itself is unchanged. */
+  const saveAsTemplate = async () => {
+    if (!selectedPath || savingRef.current || uploadingRef.current) return;
+    if (!(await settleEdits())) return;
+    setError('');
+    try {
+      const title = form.title.trim() || '未命名筆記';
+      const { post: created } = await postJson('page', {
+        frontmatter: {
+          title: `${title}（範本）`,
+          workspaceId,
+          template: true,
+          ...(form.icon ? { icon: form.icon } : {}),
+          ...(splitList(form.tags).length
+            ? { tags: splitList(form.tags) }
+            : {}),
+        },
+        markdown: latestMarkdownRef.current(),
+      });
+      document.getElementById('note-page-settings')?.hidePopover?.();
+      await loadPosts();
+      await selectPost(created.path);
+      setStatus(`已另存為範本「${title}（範本）」；可在這裡調整內容與標題規則`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
   /**
    * Fills the current, still empty page from a template: body with its
    * placeholders filled in, plus title, icon and tags where empty.
@@ -5983,6 +6061,12 @@ export function CmsApp() {
       keywords: ['new', 'page', '筆記'],
       run: () => newPost(),
     },
+    ...availableTemplates.map((template) => ({
+      id: `template:${template.id}`,
+      label: `從範本新增：${template.title || '未命名範本'}`,
+      keywords: ['template', 'new', '範本', '新增', template.title],
+      run: () => void newFromTemplate(template.id),
+    })),
     {
       id: 'leetcode-import',
       label: '匯入 LeetCode 題目',
@@ -8375,6 +8459,15 @@ export function CmsApp() {
                 </div>
               </div>
             </details>
+            <TemplateMenu
+              templates={availableTemplates.map((page) => ({
+                id: page.id,
+                title: page.title,
+                icon: page.icon,
+              }))}
+              disabled={saving || uploadingImages > 0}
+              onPick={(id) => void newFromTemplate(id)}
+            />
             <button
               type="button"
               aria-label="新增頁面"
@@ -10141,6 +10234,16 @@ export function CmsApp() {
                 />
                 設為範本
               </label>
+              {!form.template && selectedPath && (
+                <button
+                  type="button"
+                  className="cms-save-as-template"
+                  disabled={saving || conflict}
+                  onClick={() => void saveAsTemplate()}
+                >
+                  另存為範本
+                </button>
+              )}
               {form.template && (
                 <label>
                   <input
