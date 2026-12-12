@@ -252,19 +252,25 @@ try {
     .locator('.cms-metadata > summary')
     .filter({ hasText: '筆記屬性' })
     .click();
+  // One step from the ⋯ page settings: 移到 Blog, or the list for others.
   const transfer = async (workspaceId) => {
     await openSettings();
-    await page
-      .getByLabel('移動到工作區', { exact: true })
-      .selectOption(workspaceId);
-    await page.getByRole('button', { name: '移動此頁', exact: true }).click();
+    const move = page.getByRole('region', { name: '移動頁面' });
+    if (workspaceId === 'blog')
+      await move
+        .getByRole('button', { name: '移到 Blog', exact: true })
+        .click();
+    else
+      await move
+        .getByLabel('移動到工作區', { exact: true })
+        .selectOption(workspaceId);
     await page.waitForFunction(
       (id) => document.querySelector('#notes-workspace')?.value === id,
       workspaceId
     );
-    await page
-      .getByText('已移動工作區；公開版本保持不變', { exact: true })
-      .waitFor();
+    await page.getByText(/^已移到「/).waitFor();
+    // Moving closes the page settings; the checks below read them.
+    await openSettings();
   };
   await transfer('blog');
   assert.equal((await list())[0].id, stableId);

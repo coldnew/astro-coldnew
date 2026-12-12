@@ -824,3 +824,76 @@ test('a workspace keeps its own AI model and instructions', async () => {
   });
   expect(cleared.json.workspace).not.toHaveProperty('ai');
 });
+
+test('a page moves to another workspace with the pages under it', async () => {
+  const f = await startApi({
+    files: {
+      'note.mdx': NOTE,
+      'child.mdx':
+        '---\nid: child\ntitle: Child\nworkspaceId: personal\nparentId: note\norder: 2\n---\nC\n',
+      'grand.mdx':
+        '---\nid: grand\ntitle: Grand\nworkspaceId: personal\nparentId: child\n---\nG\n',
+      'other.mdx':
+        '---\nid: other\ntitle: Other\nworkspaceId: personal\n---\nO\n',
+    },
+  });
+  const page = (await f.raw('GET', '/api/cms/post?path=note.mdx')).post;
+  // Without withChildren the old rule stands.
+  expect(
+    (
+      await f.post('/api/cms/transfer', {
+        path: page.path,
+        revision: page.revision,
+        workspaceId: 'blog',
+      })
+    ).status
+  ).toBe(400);
+  const moved = await f.post('/api/cms/transfer', {
+    path: page.path,
+    revision: page.revision,
+    workspaceId: 'blog',
+    withChildren: true,
+  });
+  expect(moved.status).toBe(200);
+  expect(moved.json).toMatchObject({
+    post: { id: 'note', workspaceId: 'blog' },
+    moved: 3,
+  });
+  const posts = JSON.parse((await f.call('GET', '/api/cms/posts')).body)
+    .posts as {
+    id: string;
+    workspaceId: string;
+    parentId: string;
+    order: number;
+  }[];
+  const byId = Object.fromEntries(posts.map((post) => [post.id, post]));
+  expect(byId.child).toMatchObject({
+    workspaceId: 'blog',
+    parentId: 'note',
+    order: 2,
+  });
+  expect(byId.grand).toMatchObject({ workspaceId: 'blog', parentId: 'child' });
+  expect(byId.other.workspaceId).toBe('personal');
+});
+
+test('a tree move stops before moving when a child is in the trash', async () => {
+  const f = await startApi({
+    files: {
+      'note.mdx': NOTE,
+      'gone.mdx':
+        '---\nid: gone\ntitle: Gone\nworkspaceId: personal\nparentId: note\ndeletedAt: 2026-01-01T00:00:00.000Z\n---\nG\n',
+    },
+  });
+  const page = (await f.raw('GET', '/api/cms/post?path=note.mdx')).post;
+  const refused = await f.post('/api/cms/transfer', {
+    path: page.path,
+    revision: page.revision,
+    workspaceId: 'blog',
+    withChildren: true,
+  });
+  expect(refused.status).toBe(409);
+  expect(refused.json.error).toContain('Gone');
+  expect(
+    (await f.raw('GET', '/api/cms/post?path=note.mdx')).post.workspaceId
+  ).toBe('personal');
+});

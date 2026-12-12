@@ -300,7 +300,73 @@ export function createWorkspaceRoutes({
       handler: async ({ req, res }) => {
         const payload = parseJsonObject(await getRequestBody(req));
         await workspaces.require(payload.workspaceId);
-        sendJson(res, 200, { post: detail(await store.transfer(payload)) });
+        if (payload.withChildren !== true) {
+          sendJson(res, 200, { post: detail(await store.transfer(payload)) });
+          return;
+        }
+        // The page and every page under it, keeping their tree: leaves
+        // move first (a page with children cannot change workspace), then
+        // each child is put back under its parent.
+        const result = await withSource(async () => {
+          const pages = await store.list();
+          const root = pages.find((page) => page.path === payload.path);
+          if (!root) throw new ContentError('Page not found', 404);
+          if (root.revision !== payload.revision)
+            throw new ContentError('Document changed on disk.', 409);
+          /** @type {typeof pages} */
+          const order = [];
+          const visit = (/** @type {(typeof pages)[number]} */ page) => {
+            for (const child of pages.filter(
+              (item) => item.parentId === page.id
+            )) {
+              if (child.deletedAt)
+                throw new ContentError(
+                  `「${child.title || '未命名'}」在垃圾桶裡；請先還原或永久刪除，再移動這一頁`,
+                  409
+                );
+              visit(child);
+            }
+            order.push(page);
+          };
+          visit(root);
+          /** @type {Map<string, Awaited<ReturnType<typeof store.transfer>>>} */
+          const moved = new Map();
+          for (const page of order)
+            moved.set(
+              page.id,
+              await store.transfer({
+                path: page.path,
+                revision: page.revision,
+                workspaceId: payload.workspaceId,
+              })
+            );
+          for (const page of order) {
+            if (page === root) continue;
+            const current = /** @type {any} */ (moved.get(page.id));
+            moved.set(
+              page.id,
+              await store.save({
+                path: current.path,
+                revision: current.revision,
+                frontmatter: {
+                  parentId: page.parentId,
+                  order: page.order,
+                  position: page.position ?? null,
+                },
+              })
+            );
+          }
+          // The root is the last page moved, so it is always in the map.
+          const post =
+            /** @type {NonNullable<ReturnType<typeof moved.get>>} */ (
+              moved.get(root.id)
+            );
+          return { post, count: order.length };
+        });
+        sendJson(res, 200, {
+          post: detail(result.post),
+          moved: result.count,
+        });
         return;
       },
     },

@@ -590,11 +590,13 @@ try {
         .getByLabel('筆記摘要', { exact: true })
         .isDisabled()
     );
-    assert(
-      await readonlySettings
-        .getByLabel('移動到工作區', { exact: true })
-        .isDisabled()
-    );
+    // Every move control is off for a page in the trash.
+    const moveControls = readonlySettings
+      .getByRole('region', { name: '移動頁面' })
+      .locator('button, select');
+    assert((await moveControls.count()) > 0);
+    for (const control of await moveControls.all())
+      assert(await control.isDisabled());
     await readonlySettings
       .locator('summary')
       .filter({ hasText: '頁面連結' })

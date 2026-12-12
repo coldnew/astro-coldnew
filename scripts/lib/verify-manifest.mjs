@@ -36,6 +36,7 @@ export const verifyNotesSteps = Object.freeze([
   check('media', 'verify-notes-image-input'),
   check('media', 'verify-notes-image-layout'),
   check('publication', 'verify-notes-publication'),
+  check('publication', 'verify-notes-move-to-blog'),
   check('publication', 'verify-notes-publication-recovery'),
   check('publication', 'verify-notes-authorship'),
   check('ai', 'verify-notes-ai'),

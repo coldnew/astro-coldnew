@@ -173,6 +173,7 @@ import { MdxSourceEditor } from './MdxSourceEditor';
 import { MiniCalendar } from './MiniCalendar';
 import { MobileEditHistory } from './MobileEditHistory';
 import { MobileTabBar } from './MobileTabBar';
+import { MovePage } from './MovePage';
 import { blockShortcut, inlineShortcut } from './markdown-shortcuts';
 import {
   hasExcerptBoundaryBlock,
@@ -1009,7 +1010,6 @@ export function CmsApp() {
   const [exportBlueprintOpen, setExportBlueprintOpen] = useState(false);
   const [notionImportOpen, setNotionImportOpen] = useState(false);
   const [leetcodeImportOpen, setLeetCodeImportOpen] = useState(false);
-  const [transferTarget, setTransferTarget] = useState('');
   const [selectedPath, setSelectedPath] = useState<string>('');
   const [workspaceDirectories, setWorkspaceDirectories] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -3621,36 +3621,76 @@ export function CmsApp() {
     visualInvalid.current = false;
     setQuery('');
     setFilter('all');
-    setTransferTarget('');
     setSidebarOpen(false);
     writeEntry({ workspaceId: next, path: '' }, options.history);
     restoreScroll(options.history === 'none' ? (options.scrollY ?? 0) : 0);
   };
-  const transferWorkspace = async () => {
+  /**
+   * Moves the open page and the pages under it to another workspace,
+   * saving first; the page opens in its new workspace, still private.
+   */
+  const [moveNotice, setMoveNotice] = useState<{
+    paths: string[];
+    text: string;
+  }>();
+  // The notice belongs to the moved page; another page clears it.
+  useEffect(() => {
+    if (moveNotice && !moveNotice.paths.includes(selectedPath))
+      setMoveNotice(undefined);
+  }, [moveNotice, selectedPath]);
+  const moveToWorkspace = async (target: string) => {
     if (
-      dirty ||
+      !target ||
+      !selectedPath ||
       savingRef.current ||
-      conflict ||
       uploadingRef.current ||
-      !transferTarget
+      conflict
     )
       return;
+    const root = selectedPost;
+    const below = (id: string): number =>
+      allPosts
+        .filter((page) => page.parentId === id && !page.deletedAt)
+        .reduce((sum, page) => sum + 1 + below(page.id), 0);
+    const children = root ? below(root.id) : 0;
+    const name = workspaces.find((item) => item.id === target)?.name ?? target;
+    const title = form.title.trim() || '未命名筆記';
+    if (
+      children > 0 &&
+      !window.confirm(
+        `將「${title}」和底下 ${children} 個子頁面移到「${name}」？`
+      )
+    )
+      return;
+    if (dirtyRef.current) {
+      await saveRef.current();
+      if (dirtyRef.current) return;
+    }
+    if (!root) return;
     savingRef.current = true;
     setSaving(true);
     setError('');
     try {
-      const result = await fetchJson<{ post: PostDetail }>(
+      // Saving can rename the file (the title names it); find it by id.
+      const { posts: found } = await fetchJson<{ posts: PostSummary[] }>(
+        `/api/workspace/pages?id=${encodeURIComponent(root.id)}&markdown=0`
+      );
+      const current = found.find((page) => page.id === root.id);
+      if (!current) throw new Error('找不到這一頁，可能已被移動或刪除');
+      const result = await fetchJson<{ post: PostDetail; moved?: number }>(
         '/api/workspace/transfer',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            path: selectedPath,
-            revision: revisionRef.current,
-            workspaceId: transferTarget,
+            path: current.path,
+            revision: current.revision,
+            workspaceId: target,
+            withChildren: true,
           }),
         }
       );
+      document.getElementById('note-page-settings')?.hidePopover?.();
       revisionRef.current = result.post.revision;
       loadForm(result.post);
       setWorkspaceId(result.post.workspaceId);
@@ -3660,11 +3700,16 @@ export function CmsApp() {
         'replace',
         { mode }
       );
-      setTransferTarget('');
       setQuery('');
       setFilter('all');
       await loadPosts();
-      setStatus('已移動工作區；公開版本保持不變');
+      const publishing =
+        workspaces.find((item) => item.id === target)?.publication === 'blog';
+      setMoveNotice({
+        // The old path until the page reopens at the new one.
+        paths: [current.path, result.post.path],
+        text: `已移到「${name}」${children ? `，含 ${children} 個子頁面` : ''}${publishing ? '；仍是私人頁面，要公開請按「發布」' : ''}`,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -8751,6 +8796,11 @@ export function CmsApp() {
                   {status}
                 </span>
               )}
+            {moveNotice && (
+              <span className="cms-operation-status" role="status">
+                {moveNotice.text}
+              </span>
+            )}
             <button
               type="button"
               className="cms-ai-topbar-trigger"
@@ -10038,6 +10088,16 @@ export function CmsApp() {
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
+            {selectedPath && (
+              <MovePage
+                workspaces={workspaces}
+                current={workspaceId}
+                disabled={
+                  saving || conflict || Boolean(selectedPost?.deletedAt)
+                }
+                onMove={(target) => void moveToWorkspace(target)}
+              />
+            )}
             <OfflinePageControl
               key={selectedPost?.id}
               id={selectedPost?.id}
@@ -10173,41 +10233,6 @@ export function CmsApp() {
                     }}
                   />
                 </label>
-                {selectedPath && (
-                  <div className="cms-transfer-workspace wide">
-                    <label>
-                      <span>移動到工作區</span>
-                      <select
-                        aria-label="移動到工作區"
-                        value={transferTarget}
-                        disabled={dirty || saving || conflict}
-                        onChange={(event) =>
-                          setTransferTarget(event.target.value)
-                        }
-                      >
-                        <option value="">選擇目的工作區…</option>
-                        {workspaces
-                          .filter((item) => item.id !== workspaceId)
-                          .map((item) => (
-                            <option key={item.id} value={item.id}>
-                              {item.name}
-                            </option>
-                          ))}
-                      </select>
-                    </label>
-                    <button
-                      type="button"
-                      disabled={!transferTarget || dirty || saving || conflict}
-                      onClick={transferWorkspace}
-                    >
-                      移動此頁
-                    </button>
-                    <small>
-                      不更動檔案、附件、ID
-                      或公開版本。有子頁面時需先移動子頁面。
-                    </small>
-                  </div>
-                )}
                 <label>
                   <span>父頁面</span>
                   <select

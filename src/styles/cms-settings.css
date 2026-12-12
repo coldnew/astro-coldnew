@@ -110,3 +110,10 @@
 .notes-settings-content .notes-workspace-ai-instructions small { color: var(--cms-text-muted); font-size: 12px; }
 .notes-settings-content .notes-workspace-ai-instructions textarea { width: 100%; font: inherit; resize: vertical; }
 .notes-settings-content .notes-workspace-ai-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* Page settings: move the page (and its subpages) to another workspace. */
+.cms-move-page { display: grid; gap: 6px; padding: 4px 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--cms-border); }
+.cms-move-page-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cms-move-page-actions button, .cms-move-page-actions label { display: inline-flex; align-items: center; gap: 6px; }
+.cms-move-page-blog { padding: 6px 12px; border: 1px solid var(--cms-border-strong); border-radius: 6px; background: var(--cms-bg); color: var(--cms-text); font-weight: 600; cursor: pointer; }
+.cms-move-page small { color: var(--cms-text-muted); font-size: 12px; }
