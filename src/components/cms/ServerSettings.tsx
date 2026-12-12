@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { NotePreferences } from '../../lib/note-preferences';
 import { type AiPublicSettings, describeAiStatus } from './ai-status';
 import { CardCacheSettings } from './CardCacheSettings';
@@ -12,6 +12,10 @@ import { type ModelOption, ModelPicker } from './ModelPicker';
 import { NotesPwaSettings } from './NotesPwaSettings';
 import { PreferencesSettings } from './PreferencesSettings';
 import { RepoAiSettings } from './RepoAiSettings';
+
+// The changelog is only read when 關於 opens.
+const AboutSettings = lazy(() => import('./AboutSettings'));
+
 import type { ThemePreference } from './theme';
 import {
   WorkspaceFeaturesPanel,
@@ -126,7 +130,8 @@ export type SettingsPage =
   | 'ai'
   | 'cards'
   | 'market'
-  | 'pwa';
+  | 'pwa'
+  | 'about';
 
 const PAGE_TITLES: Record<SettingsPage, string> = {
   preferences: '偏好設定',
@@ -136,6 +141,7 @@ const PAGE_TITLES: Record<SettingsPage, string> = {
   cards: '卡片快取',
   market: '行情',
   pwa: '主畫面 App',
+  about: '關於',
 };
 
 /**
@@ -253,6 +259,7 @@ export function ServerSettings({
               ],
               ['伺服器', ['ai', 'cards', 'market'] as const],
               ['此裝置', ['pwa'] as const],
+              ['筆記 App', ['about'] as const],
             ] as const
           ).map(([group, pages]) =>
             pages.length ? (
@@ -275,11 +282,13 @@ export function ServerSettings({
           <small>
             {page === 'pwa'
               ? '此裝置與目前網址'
-              : page === 'preferences'
-                ? 'Mac 與 iPad 共用；外觀只套用此裝置'
-                : page === 'workspace' || page === 'features'
-                  ? '只套用到這個工作區'
-                  : '這台筆記伺服器：所有工作區共用'}
+              : page === 'about'
+                ? '這個筆記 App 的版本與更新紀錄'
+                : page === 'preferences'
+                  ? 'Mac 與 iPad 共用；外觀只套用此裝置'
+                  : page === 'workspace' || page === 'features'
+                    ? '只套用到這個工作區'
+                    : '這台筆記伺服器：所有工作區共用'}
           </small>
         </nav>
         <section className="notes-settings-content">
@@ -315,6 +324,10 @@ export function ServerSettings({
             />
           ) : page === 'pwa' ? (
             <NotesPwaSettings />
+          ) : page === 'about' ? (
+            <Suspense fallback={<p>載入中…</p>}>
+              <AboutSettings />
+            </Suspense>
           ) : page === 'cards' ? (
             <CardCacheSettings />
           ) : page === 'market' ? (

@@ -117,3 +117,17 @@
 .cms-move-page-actions button, .cms-move-page-actions label { display: inline-flex; align-items: center; gap: 6px; }
 .cms-move-page-blog { padding: 6px 12px; border: 1px solid var(--cms-border-strong); border-radius: 6px; background: var(--cms-bg); color: var(--cms-text); font-weight: 600; cursor: pointer; }
 .cms-move-page small { color: var(--cms-text-muted); font-size: 12px; }
+
+/* 設定 › 關於: build provenance, then each version's notes. */
+.notes-about-build { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 20px; }
+.notes-about-build dt { color: var(--cms-text-muted); }
+.notes-about-build dd { margin: 0; }
+.notes-about-note { margin-left: 6px; color: var(--cms-text-muted); font-size: 12px; }
+.notes-about h2 { margin: 0 0 8px; font-size: 14px; }
+.notes-about-version { border-top: 1px solid var(--cms-border); padding: 8px 0; }
+.notes-about-version > summary { cursor: pointer; font-weight: 600; }
+.notes-about-version > summary span { color: var(--cms-text-muted); font-weight: 400; }
+.notes-about-current { margin-left: 8px; padding: 1px 6px; border: 1px solid var(--cms-border-strong); border-radius: 999px; font-size: 11px; }
+.notes-about-version h3 { margin: 10px 0 4px; color: var(--cms-text-muted); font-size: 12px; }
+.notes-about-version ul { margin: 0; padding-left: 18px; }
+.notes-about-version li { margin: 4px 0; line-height: 1.55; }

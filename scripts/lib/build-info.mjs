@@ -29,6 +29,15 @@ export function notesBuildInfoPlugin(root = process.cwd(), env = process.env) {
     buildStart() {
       info = buildInfo(root, env);
     },
+    // The same record, built into the app so 設定 › 關於 reads it offline.
+    resolveId(id) {
+      return id === 'virtual:notes-build-info' ? '\0notes-build-info' : null;
+    },
+    load(id) {
+      return id === '\0notes-build-info'
+        ? `export default ${JSON.stringify(info)};`
+        : null;
+    },
     generateBundle() {
       assertSameBuildSource(info, buildInfo(root, env));
       this.emitFile({

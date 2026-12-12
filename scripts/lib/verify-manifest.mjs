@@ -99,6 +99,7 @@ export const verifyNotesSteps = Object.freeze([
   check('workflow', 'verify-notes-template-gallery'),
   check('workflow', 'verify-notes-daily'),
   check('workflow', 'verify-notes-preferences'),
+  check('workflow', 'verify-notes-about'),
   check('workflow', 'verify-notes-inbox'),
   check('workflow', 'verify-notes-tasks'),
   check('navigation', 'verify-notes-unlinked'),
