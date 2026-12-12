@@ -136,6 +136,24 @@ export function BlockDeletionControls({
     };
   }, [editor]);
   useEffect(() => {
+    // Focus entering another block's text ends a block selection, as a
+    // click does on desktop. On touch the tap reaches no mousedown that
+    // clears it, so a block selected for its ⋮⋮ menu stayed selected and
+    // the next Enter split that block instead of the one being typed in.
+    const focusin = (event: FocusEvent) => {
+      if (!editor.path.selected?.length) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const id = target
+        ?.closest('[data-yoopta-block-id]')
+        ?.getAttribute('data-yoopta-block-id');
+      const block = id ? editor.getEditorValue()[id] : undefined;
+      if (!block || editor.path.selected.includes(block.meta.order)) return;
+      editor.setPath({ current: block.meta.order, selected: null });
+    };
+    document.addEventListener('focusin', focusin, true);
+    return () => document.removeEventListener('focusin', focusin, true);
+  }, [editor]);
+  useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       if (!editor.path.selected?.length || event.isComposing) return;
       if (

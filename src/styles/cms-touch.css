@@ -25,6 +25,14 @@
      the space above the title. Anchored to the bottom it reached into the
      title on phones, where an invisible 新增封面 caught taps meant for it. */
   .cms-page-affordances { top: 12px; bottom: auto; opacity: 1; }
+  /* Sidebar row actions: the calendar beside 今天 and + beside 頁面 are
+     finger-sized, and visible (there is no hover). */
+  .cms-daily-picker > summary,
+  .cms-side-head-actions > :is(button, details > summary) { min-width: 36px; min-height: 36px; opacity: 1; }
+  /* The page-tree grip is a 12px mouse drag handle, invisible without
+     hover; on touch, pages move with 移動頁面 below the tree. */
+  .cms-post-list .cms-tree-grip { display: none; }
+  .cms-tree-move > summary { display: flex; align-items: center; min-height: 36px; }
 
   /* Sidebar rows and controls, also when it is pinned in landscape. */
   .cms-sidebar :is(input, select) { min-height: 40px; }
