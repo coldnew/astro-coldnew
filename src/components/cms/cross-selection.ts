@@ -560,7 +560,17 @@ export function installCrossSelection(editor: YooEditor): CrossSelection {
     );
   };
 
+  /**
+   * The pointer behind the next mouse events. Touch and Pencil send
+   * compatibility mouse events afterwards; those are not a mouse drag, and
+   * touch keeps its own block picking.
+   */
+  let pointerType = 'mouse';
+  const onPointerDown = (event: PointerEvent) => {
+    pointerType = event.pointerType || 'mouse';
+  };
   const onMouseDown = (event: MouseEvent) => {
+    if (pointerType !== 'mouse') return;
     // Outside the text (a color or comment button acting on the selection)
     // the selection decides: it ends cross mode only if it changes.
     if (event.button !== 0 || !inRoot(event.target as Node)) return;
@@ -794,6 +804,7 @@ export function installCrossSelection(editor: YooEditor): CrossSelection {
     if (active) event.preventDefault();
   };
 
+  document.addEventListener('pointerdown', onPointerDown, true);
   document.addEventListener('mousedown', onMouseDown, true);
   document.addEventListener('mousemove', onMouseMove, true);
   document.addEventListener('mouseup', onMouseUp, true);
@@ -808,6 +819,7 @@ export function installCrossSelection(editor: YooEditor): CrossSelection {
     dispose: () => {
       leave(false);
       delete document.documentElement.dataset.selectingDrag;
+      document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('mousedown', onMouseDown, true);
       document.removeEventListener('mousemove', onMouseMove, true);
       document.removeEventListener('mouseup', onMouseUp, true);

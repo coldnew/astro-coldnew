@@ -336,6 +336,46 @@ try {
     await undo();
     await saved((md) => md === SOURCE, 'undo the normal edit');
 
+    // Mouse events a touch or Pencil sends afterwards are not a mouse drag:
+    // the selection the touch made stays, and no shared host appears.
+    for (const pointerType of ['touch', 'pen']) {
+      // WebKit only keeps a script's selection in the focused paragraph.
+      await clickAt('Alpha', 2);
+      const shared = await leaf('Alpha').evaluate((element, pointerType) => {
+        const node = element.firstChild;
+        const rect = element.getBoundingClientRect();
+        const at = { clientX: rect.left + 8, clientY: rect.top + 8 };
+        element.dispatchEvent(
+          new PointerEvent('pointerdown', { bubbles: true, pointerType, ...at })
+        );
+        getSelection().setBaseAndExtent(node, 0, node, 5);
+        element.dispatchEvent(
+          new MouseEvent('mousedown', { bubbles: true, button: 0, ...at })
+        );
+        document.dispatchEvent(
+          new MouseEvent('mousemove', {
+            bubbles: true,
+            buttons: 1,
+            clientX: rect.left + 120,
+            clientY: rect.bottom + 80,
+          })
+        );
+        document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+        return document
+          .querySelector('.yoopta-editor')
+          .hasAttribute('contenteditable');
+      }, pointerType);
+      assert.equal(
+        shared,
+        false,
+        `${name}: ${pointerType} is not a mouse drag`
+      );
+      await stays('Alpha', `${pointerType} selection kept`);
+    }
+    // A real mouse press afterwards drags across paragraphs again.
+    await drag(['Alpha', 6], ['Bravo', 5]);
+    await stays('first line here.|Bravo', 'mouse drag after touch');
+
     // Inside one paragraph nothing changes.
     await clickAt('Bravo', 0);
     for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowRight');
