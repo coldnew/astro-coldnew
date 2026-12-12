@@ -406,6 +406,8 @@ export function ChatView({
           text: value,
           retry,
           scope: scope === 'workspace' ? workspaceId : '',
+          // Its model and instructions apply to the chat.
+          workspaceId,
           activePageId: withPage && activePage?.id ? activePage.id : '',
           ...(withPage && activePage?.id ? { mode: 'suggest' } : {}),
           ...(editorDraft && activePage?.id

@@ -25,6 +25,7 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** The runtime modules, all checked with `// @ts-check`. */
 export const COVERED = [
   'scripts/ai-context.mjs',
+  'scripts/ai-profile.mjs',
   'scripts/ai-service.mjs',
   'scripts/ai-summary.mjs',
   'scripts/ai-tags.mjs',

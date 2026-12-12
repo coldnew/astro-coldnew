@@ -22,7 +22,90 @@ export type WorkspaceRecord = {
   features?: string[];
   pageDefaults?: Partial<PageDefaults>;
   sidebarHidden?: SidebarSection[];
+  /** This workspace's AI model and instructions (after the server's). */
+  ai?: { model?: string; instructions?: string };
 };
+
+/**
+ * Another model and extra instructions for AI used from this workspace:
+ * chat, inline AI, tags and summaries. Empty follows the server settings.
+ */
+function WorkspaceAi({
+  workspace,
+  busy,
+  save,
+}: {
+  workspace: WorkspaceRecord;
+  busy: boolean;
+  save: (patch: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const [model, setModel] = useState(workspace.ai?.model ?? '');
+  const [instructions, setInstructions] = useState(
+    workspace.ai?.instructions ?? ''
+  );
+  const [serverModel, setServerModel] = useState('');
+  useEffect(() => {
+    void aiRequest<{ model?: string }>('settings')
+      .then((settings) => setServerModel(settings.model ?? ''))
+      .catch(() => {});
+  }, []);
+  const changed =
+    model.trim() !== (workspace.ai?.model ?? '') ||
+    instructions.trim() !== (workspace.ai?.instructions ?? '');
+  return (
+    <>
+      <h2>AI</h2>
+      <PreferenceRow
+        title="模型"
+        hint="對話與行內 AI 使用；空白時跟隨伺服器設定（標籤與摘要仍用快速模型）"
+      >
+        <input
+          aria-label="此工作區的 AI 模型"
+          value={model}
+          maxLength={200}
+          placeholder={
+            serverModel ? `跟隨伺服器（${serverModel}）` : '跟隨伺服器'
+          }
+          onChange={(event) => setModel(event.target.value)}
+        />
+      </PreferenceRow>
+      <label className="notes-workspace-ai-instructions">
+        <span>此工作區的指示</span>
+        <small>
+          加在伺服器的系統指令之後，例如「金額一律用新台幣，回答附上計算過程」。
+        </small>
+        <textarea
+          aria-label="此工作區的 AI 指示"
+          value={instructions}
+          maxLength={4000}
+          rows={4}
+          onChange={(event) => setInstructions(event.target.value)}
+        />
+      </label>
+      <div className="notes-workspace-ai-actions">
+        <button
+          type="button"
+          disabled={busy || !changed}
+          onClick={() => void save({ ai: { model, instructions } })}
+        >
+          儲存 AI 設定
+        </button>
+        <button
+          type="button"
+          disabled={busy || !workspace.ai}
+          onClick={async () => {
+            if (await save({ ai: null })) {
+              setModel('');
+              setInstructions('');
+            }
+          }}
+        >
+          跟隨伺服器設定
+        </button>
+      </div>
+    </>
+  );
+}
 
 export type WorkspaceSettingsPage = 'general' | 'features';
 
@@ -225,6 +308,7 @@ export function WorkspaceGeneralPanel({
               />
             </PreferenceRow>
           ))}
+        <WorkspaceAi workspace={workspace} busy={busy} save={save} />
       </fieldset>
       <p role="status">{message}</p>
     </div>

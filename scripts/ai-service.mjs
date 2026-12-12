@@ -2,6 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { applyAiProfile, currentAiProfile } from './ai-profile.mjs';
 import { ContentError } from './content-store.mjs';
 import { checkRepoFolders, DEFAULT_REPO_FOLDERS } from './repo-access.mjs';
 
@@ -385,13 +386,18 @@ export function createAiService(
    * @returns {Promise<{ text: string }>}
    */
   async function generate(payload, signal, test = false) {
-    const settings = await read();
+    const base = await read();
+    // The request's workspace may name another model and add instructions.
+    const profile = test ? null : currentAiProfile();
+    const settings = applyAiProfile(base, profile);
     const configuration = configurationState(settings);
     if (configuration !== 'configured')
       throw aiError(configurationErrors[configuration], 409, configuration);
-    const settingsRevision = revision(settings);
+    const settingsRevision = revision(base);
     /** @type {RecordCheck} */
     const record = (code) => {
+      // Another model's outcome says nothing about the server's own.
+      if (profile?.model) return;
       lastCheck = {
         revision: settingsRevision,
         ok: code === null,
@@ -588,13 +594,18 @@ export function createAiService(
    * @returns {Promise<any>} the assistant message from the provider's JSON
    */
   async function complete({ messages, tools, system }, signal) {
-    const settings = await read();
+    const base = await read();
+    // The request's workspace may name another model and add instructions.
+    const profile = currentAiProfile();
+    const settings = applyAiProfile(base, profile);
     const configuration = configurationState(settings);
     if (configuration !== 'configured')
       throw aiError(configurationErrors[configuration], 409, configuration);
-    const settingsRevision = revision(settings);
+    const settingsRevision = revision(base);
     /** @type {RecordCheck} */
     const record = (code) => {
+      // Another model's outcome says nothing about the server's own.
+      if (profile?.model) return;
       lastCheck = {
         revision: settingsRevision,
         ok: code === null,
@@ -640,13 +651,18 @@ export function createAiService(
    * @returns {Promise<any>} the assistant message
    */
   async function completeStream({ messages, tools, system }, signal, onDelta) {
-    const settings = await read();
+    const base = await read();
+    // The request's workspace may name another model and add instructions.
+    const profile = currentAiProfile();
+    const settings = applyAiProfile(base, profile);
     const configuration = configurationState(settings);
     if (configuration !== 'configured')
       throw aiError(configurationErrors[configuration], 409, configuration);
-    const settingsRevision = revision(settings);
+    const settingsRevision = revision(base);
     /** @type {RecordCheck} */
     const record = (code) => {
+      // Another model's outcome says nothing about the server's own.
+      if (profile?.model) return;
       lastCheck = {
         revision: settingsRevision,
         ok: code === null,

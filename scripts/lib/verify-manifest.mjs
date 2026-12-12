@@ -40,6 +40,7 @@ export const verifyNotesSteps = Object.freeze([
   check('publication', 'verify-notes-authorship'),
   check('ai', 'verify-notes-ai'),
   check('ai', 'verify-notes-ai-status'),
+  check('ai', 'verify-notes-workspace-ai'),
   check('writing', 'verify-notes-lists'),
   check('writing', 'verify-notes-context'),
   check('media', 'verify-notes-twitter'),

@@ -1044,6 +1044,7 @@ export function createWorkspaceApi({
     ai,
     agent,
     store,
+    workspaces,
     twitter,
     diagramTools,
     diagramStore,

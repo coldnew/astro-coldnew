@@ -104,3 +104,9 @@
 .cms-template-scope fieldset { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; padding: 0; border: 0; }
 .cms-template-scope small, .cms-template-scope p { color: var(--cms-text-muted); }
 .cms-template-scope p { margin: 4px 0 0; font-size: 12px; }
+
+/* Workspace AI: instructions under the model row. */
+.notes-settings-content .notes-workspace-ai-instructions { display: grid; gap: 4px; padding: 10px 0; }
+.notes-settings-content .notes-workspace-ai-instructions small { color: var(--cms-text-muted); font-size: 12px; }
+.notes-settings-content .notes-workspace-ai-instructions textarea { width: 100%; font: inherit; resize: vertical; }
+.notes-settings-content .notes-workspace-ai-actions { display: flex; gap: 8px; justify-content: flex-end; }

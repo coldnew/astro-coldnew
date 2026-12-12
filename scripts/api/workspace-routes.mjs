@@ -11,6 +11,7 @@ import {
   sidebarSections,
 } from '../../src/lib/note-preferences.ts';
 import { workspaceFeatures } from '../../src/lib/workspace-features.ts';
+import { parseAiProfile } from '../ai-profile.mjs';
 import { ContentError } from '../content-store.mjs';
 import { applyNotionImport, planNotionImport } from '../notion-importer.mjs';
 import { parseJsonObject } from './json-body.mjs';
@@ -127,6 +128,16 @@ export function createWorkspaceRoutes({
           if (given && sections.length !== new Set(given).size)
             throw new ContentError('Unknown sidebar section');
           patch.sidebarHidden = given === null ? undefined : sections;
+        }
+        if ('ai' in payload) {
+          // The workspace's model and instructions; null goes back to the server's.
+          try {
+            patch.ai = parseAiProfile(payload.ai) ?? undefined;
+          } catch (error) {
+            throw new ContentError(
+              error instanceof Error ? error.message : 'Invalid AI settings'
+            );
+          }
         }
         if (!Object.keys(patch).length)
           throw new ContentError('Nothing to change');

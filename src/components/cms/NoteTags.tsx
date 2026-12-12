@@ -4,7 +4,8 @@ import { menuStyle, placeMenu } from './menu-placement';
 import { aiRequest } from './ServerSettings';
 
 type TagSuggestion = { tag: string; existing: boolean };
-type Source = { title: string; markdown: string };
+/** The page's text; its workspace picks the AI model and instructions. */
+type Source = { title: string; markdown: string; workspaceId?: string };
 
 type Props = {
   tags: string[];

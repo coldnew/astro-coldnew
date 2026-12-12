@@ -1,6 +1,7 @@
 // @ts-check
 /** @import { ErrorWithCode, RouteServices } from './route-services' */
 import { resolveAiContext } from '../ai-context.mjs';
+import { requestAiProfile, withAiProfile } from '../ai-profile.mjs';
 import { generatePageSummary } from '../ai-summary.mjs';
 import { suggestPageTags } from '../ai-tags.mjs';
 import { HTML_SANDBOX_CSP } from '../attachment-types.mjs';
@@ -11,13 +12,14 @@ import { parseJsonObject } from './json-body.mjs';
  * ai/twitter, ai/summary, ai/tags, ai/models), the inline AI stream, and
  * archify diagrams with their repository cache.
  *
- * @param {Pick<RouteServices, 'ai' | 'agent' | 'store' | 'twitter' | 'diagramTools' | 'diagramStore' | 'repoCache' | 'placeDiagram' | 'regeneratePayload' | 'withSource' | 'getRequestBody' | 'sendJson'>} services
+ * @param {Pick<RouteServices, 'ai' | 'agent' | 'store' | 'workspaces' | 'twitter' | 'diagramTools' | 'diagramStore' | 'repoCache' | 'placeDiagram' | 'regeneratePayload' | 'withSource' | 'getRequestBody' | 'sendJson'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createAiRoutes({
   ai,
   agent,
   store,
+  workspaces,
   twitter,
   diagramTools,
   diagramStore,
@@ -28,6 +30,14 @@ export function createAiRoutes({
   getRequestBody,
   sendJson,
 }) {
+  /**
+   * Runs an AI request with its workspace's model and instructions.
+   * @template T
+   * @param {Record<string, unknown>} request
+   * @param {() => Promise<T>} run
+   */
+  const inWorkspace = async (request, run) =>
+    withAiProfile(await requestAiProfile(workspaces, store, request), run);
   return [
     {
       method: 'GET',
@@ -120,15 +130,18 @@ export function createAiRoutes({
         res.on('close', cancel);
         res.setHeader('Cache-Control', 'no-store');
         try {
+          const payload = parseJsonObject(await getRequestBody(req));
           sendJson(
             res,
             200,
-            await suggestPageTags(
-              /** @param {Record<string, unknown>} tagPayload @param {AbortSignal} [signal] */
-              (tagPayload, signal) =>
-                ai.generate({ ...tagPayload, tier: 'fast' }, signal),
-              parseJsonObject(await getRequestBody(req)),
-              controller.signal
+            await inWorkspace(payload, () =>
+              suggestPageTags(
+                /** @param {Record<string, unknown>} tagPayload @param {AbortSignal} [signal] */
+                (tagPayload, signal) =>
+                  ai.generate({ ...tagPayload, tier: 'fast' }, signal),
+                payload,
+                controller.signal
+              )
             )
           );
         } finally {
@@ -146,16 +159,19 @@ export function createAiRoutes({
         res.on('close', cancel);
         res.setHeader('Cache-Control', 'no-store');
         try {
+          const payload = parseJsonObject(await getRequestBody(req));
           sendJson(
             res,
             200,
-            await generatePageSummary(
-              store,
-              /** @param {Record<string, unknown>} summaryPayload @param {AbortSignal} [signal] */
-              (summaryPayload, signal) =>
-                ai.generate({ ...summaryPayload, tier: 'fast' }, signal),
-              parseJsonObject(await getRequestBody(req)),
-              controller.signal
+            await inWorkspace(payload, () =>
+              generatePageSummary(
+                store,
+                /** @param {Record<string, unknown>} summaryPayload @param {AbortSignal} [signal] */
+                (summaryPayload, signal) =>
+                  ai.generate({ ...summaryPayload, tier: 'fast' }, signal),
+                payload,
+                controller.signal
+              )
             )
           );
         } finally {
@@ -172,6 +188,14 @@ export function createAiRoutes({
         let payload = parseJsonObject(await getRequestBody(req), {
           empty: '{}',
         });
+        // The page asked about, before a regeneration rewrites the payload.
+        const about = {
+          workspaceId: payload.workspaceId,
+          pageId: payload.pageId,
+          path: /** @type {{ path?: unknown } | undefined} */ (
+            payload.regenerate
+          )?.path,
+        };
         if (payload.regenerate)
           payload = await regeneratePayload(payload.regenerate);
         const controller = new AbortController();
@@ -187,7 +211,9 @@ export function createAiRoutes({
             res.write(`data: ${JSON.stringify(event)}\n\n`);
         };
         try {
-          const result = await agent.inline(payload, controller.signal, emit);
+          const result = await inWorkspace(about, () =>
+            agent.inline(payload, controller.signal, emit)
+          );
           emit({ type: 'done', ...result });
         } catch (error) {
           emit({

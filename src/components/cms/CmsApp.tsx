@@ -10010,6 +10010,7 @@ export function CmsApp() {
               getSource={() => ({
                 title: currentRef.current.form.title,
                 markdown: latestMarkdownRef.current(),
+                workspaceId: currentRef.current.form.workspaceId,
               })}
               disabled={Boolean(pageLocked || conflict)}
               open={tagPickerOpen}

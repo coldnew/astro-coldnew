@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { parseEditorDraft } from '../../src/lib/editor-draft.mjs';
 import { localDay } from '../../src/lib/local-day.mjs';
+import { requestAiProfile, withAiProfile } from '../ai-profile.mjs';
 import { safeMdx } from '../chat-agent.mjs';
 import { checkAiMdx } from '../chat-note-tools.mjs';
 import { ContentError } from '../content-store.mjs';
@@ -142,12 +143,20 @@ export function createChatRoutes({
               res.write(`data: ${JSON.stringify(event)}\n\n`);
           };
           try {
-            const chat = await agent.send(
-              payload.id,
-              payload.text,
-              options,
-              controller.signal,
-              emit
+            // The chat's workspace: its scope, the one it was sent from,
+            // or the open page's.
+            const profile = await requestAiProfile(workspaces, store, {
+              workspaceId: scope || payload.workspaceId,
+              pageId: activePageId,
+            });
+            const chat = await withAiProfile(profile, () =>
+              agent.send(
+                payload.id,
+                payload.text,
+                options,
+                controller.signal,
+                emit
+              )
             );
             emit({ type: 'done', chat });
           } catch (error) {

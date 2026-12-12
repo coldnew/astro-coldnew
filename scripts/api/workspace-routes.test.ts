@@ -795,3 +795,32 @@ test("a feature's templates are added once, only where it is on", async () => {
     },
   });
 });
+
+test('a workspace keeps its own AI model and instructions', async () => {
+  const f = await setup();
+  const created = await f.call(
+    'POST',
+    '/api/cms/workspaces',
+    JSON.stringify({ name: '理財 AI' })
+  );
+  const id = JSON.parse(created.body).workspace.id;
+  const saved = await f.post('/api/cms/workspaces/settings', {
+    id,
+    ai: { model: ' fin-model ', instructions: '金額用新台幣' },
+  });
+  expect(saved.json.workspace.ai).toEqual({
+    model: 'fin-model',
+    instructions: '金額用新台幣',
+  });
+  for (const ai of [{ prompt: 'x' }, { model: 1 }, 'x'])
+    expect(
+      (await f.post('/api/cms/workspaces/settings', { id, ai })).status,
+      JSON.stringify(ai)
+    ).toBe(400);
+  // Empty fields or null go back to the server settings.
+  const cleared = await f.post('/api/cms/workspaces/settings', {
+    id,
+    ai: { model: '', instructions: '' },
+  });
+  expect(cleared.json.workspace).not.toHaveProperty('ai');
+});
