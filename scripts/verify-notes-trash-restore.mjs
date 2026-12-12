@@ -19,10 +19,25 @@ const pages = path.join(root, 'pages');
 let server, browser;
 const locked = new Set();
 const stop = async () => {
-  if (!server || server.exitCode !== null) return;
-  const exited = new Promise((resolve) => server.once('exit', resolve));
-  process.kill(-server.pid, 'SIGTERM');
-  await exited;
+  if (!server) return;
+  if (server.exitCode === null && server.signalCode === null) {
+    const exited = new Promise((resolve) => server.once('exit', resolve));
+    try {
+      process.kill(-server.pid, 'SIGTERM');
+    } catch {}
+    await exited;
+  }
+  // `rtk proxy` exits first; the Node server in its group may still be
+  // finishing a write and holding the workspace lock. Wait for the group.
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try {
+      process.kill(-server.pid, 0);
+    } catch {
+      return;
+    }
+    await delay(100);
+  }
+  throw new Error('notes server did not stop');
 };
 try {
   await mkdir(pages);

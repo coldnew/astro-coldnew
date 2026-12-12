@@ -177,4 +177,8 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const)
     server.close(() => {
       void api.close().finally(() => process.exit(0));
     });
+    // An open tab's request must not keep a stopped server alive (it would
+    // overlap a restarted one and hold the workspace lock): after a short
+    // grace period the remaining connections are closed.
+    setTimeout(() => server.closeAllConnections(), 2000).unref();
   });
