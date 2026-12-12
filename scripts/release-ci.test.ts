@@ -107,9 +107,17 @@ function api(manifest) {
     }
     if (endpoint.endsWith('/releases/1/assets') && method === 'GET')
       return json(assets);
+    const accept = options.headers?.Accept;
+    // Like GitHub: asset bytes only with a binary Accept, and the upload
+    // endpoint answers JSON, refusing a binary Accept with 415.
     if (endpoint.includes('/releases/assets/') && method === 'GET')
-      return new Response(bytes.get(Number(endpoint.split('/').at(-1))));
+      return accept === 'application/octet-stream'
+        ? new Response(bytes.get(Number(endpoint.split('/').at(-1))))
+        : json({ id: Number(endpoint.split('/').at(-1)) });
     if (parsed.hostname === 'uploads.github.com' && method === 'POST') {
+      if (accept !== 'application/vnd.github+json') return json({}, 415);
+      if (options.headers?.['Content-Type'] !== 'application/octet-stream')
+        return json({}, 415);
       const name = parsed.searchParams.get('name');
       if (failUpload && name !== 'release-manifest.json') {
         failUpload = false;

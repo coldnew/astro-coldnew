@@ -113,8 +113,10 @@ export async function publishGitHubRelease({
   const base = `https://api.github.com/repos/${repository}`;
   const request = async (
     url,
-    { method = 'GET', body, raw = false, optional = false } = {}
+    { method = 'GET', body, raw = false, upload = false, optional = false } = {}
   ) => {
+    // `raw`: download asset bytes (binary Accept). `upload`: send bytes; the
+    // upload endpoint answers JSON and refuses a binary Accept with 415.
     const response = await fetchImpl(url, {
       method,
       signal: AbortSignal.timeout(120_000),
@@ -126,13 +128,13 @@ export async function publishGitHubRelease({
         'X-GitHub-Api-Version': '2022-11-28',
         ...(body
           ? {
-              'Content-Type': raw
+              'Content-Type': upload
                 ? 'application/octet-stream'
                 : 'application/json',
             }
           : {}),
       },
-      ...(body ? { body: raw ? body : JSON.stringify(body) } : {}),
+      ...(body ? { body: upload ? body : JSON.stringify(body) } : {}),
     });
     if (optional && response.status === 404) return null;
     if (!response.ok)
@@ -313,7 +315,7 @@ export async function publishGitHubRelease({
     // Use our fixed repository URL, never a response-provided upload URL.
     await request(
       `https://uploads.github.com/repos/${repository}/releases/${release.id}/assets?name=${encodeURIComponent(upload.name)}`,
-      { method: 'POST', body: upload.bytes, raw: true }
+      { method: 'POST', body: upload.bytes, upload: true }
     );
   }
   await verifyRemote();
