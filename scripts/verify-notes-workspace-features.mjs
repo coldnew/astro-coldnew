@@ -181,7 +181,7 @@ try {
   await open('leetcode');
   await hint.getByRole('button', { name: '工作區設定…' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('heading', { name: '功能' }).waitFor();
+  await dialog.getByRole('heading', { name: '功能', exact: true }).waitFor();
   assert.match(await dialog.locator('nav strong').innerText(), /Blog/);
   await dialog.getByRole('checkbox', { name: /刷題/ }).check();
   for (let i = 0; ; i++) {

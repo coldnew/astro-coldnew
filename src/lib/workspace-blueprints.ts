@@ -1,4 +1,5 @@
 import type { Property, View } from './database-model';
+import { FEATURE_TEMPLATES, templateKey } from './feature-templates';
 import { type WorkspaceFeature, workspaceFeatures } from './workspace-features';
 
 function generateUuid(): string {
@@ -28,6 +29,8 @@ export type BlueprintDatabase = {
 
 export type BlueprintTemplate = {
   key: string;
+  /** Offered only where this feature pack is on (`templateFeature`). */
+  feature?: WorkspaceFeature;
   title: string;
   templateTitle?: string;
   icon?: string;
@@ -213,105 +216,7 @@ export const LEETCODE_BLUEPRINT: WorkspaceBlueprint = {
       ],
     },
   ],
-  templates: [
-    {
-      key: 'problem-solution-tpl',
-      title: 'LeetCode 解題範本',
-      templateTitle: 'LC-{lcId} {title}',
-      icon: '💡',
-      markdown: `## 題目描述
-
-<TemplateValue name="content" />
-
-## 解題思路
-
-- **核心概念**：
-- **邊界條件**：
-
-## 複雜度分析
-
-- 時間複雜度：$O(n)$
-- 空間複雜度：$O(1)$
-
-## 程式碼實作
-
-<CodeBlockTabs defaultValue="optimal">
-  <CodeBlockTabsList>
-    <CodeBlockTabsTrigger value="optimal">最佳解 (Optimal)</CodeBlockTabsTrigger>
-    <CodeBlockTabsTrigger value="alternative">其他解法 (Alternative)</CodeBlockTabsTrigger>
-  </CodeBlockTabsList>
-  <CodeBlockTab value="optimal">
-
-\`\`\`cpp
-// 最佳解法
-\`\`\`
-
-  </CodeBlockTab>
-  <CodeBlockTab value="alternative">
-
-\`\`\`python
-# 其他解法或不同語言實作
-\`\`\`
-
-  </CodeBlockTab>
-</CodeBlockTabs>
-
-## 測試案例驗證
-
-<TestCaseRunner />
-`,
-    },
-    {
-      key: 'pattern-solution-tpl',
-      title: '演算法模式與思維模板',
-      templateTitle: 'Pattern: {title}',
-      icon: '🧩',
-      markdown: `## 🎯 模式核心思想 (Core Concept)
-
-- **適用特徵**：何時識別並使用此模式？
-- **時間複雜度優勢**：相較暴力解（Brute Force）如何優化？
-- **常見邊界陷阱**：例如空陣列、重複元素、指針越界、溢位。
-
-## 🛠️ 通用程式碼骨架 (Code Boilerplate)
-
-<CodeBlockTabs defaultValue="cpp">
-  <CodeBlockTabsList>
-    <CodeBlockTabsTrigger value="cpp">C++ 模板</CodeBlockTabsTrigger>
-    <CodeBlockTabsTrigger value="python">Python 3 模板</CodeBlockTabsTrigger>
-    <CodeBlockTabsTrigger value="ts">TypeScript 模板</CodeBlockTabsTrigger>
-  </CodeBlockTabsList>
-  <CodeBlockTab value="cpp">
-
-\`\`\`cpp
-// 通用骨架範例
-\`\`\`
-
-  </CodeBlockTab>
-  <CodeBlockTab value="python">
-
-\`\`\`python
-# 通用骨架範例
-\`\`\`
-
-  </CodeBlockTab>
-  <CodeBlockTab value="ts">
-
-\`\`\`typescript
-// 通用骨架範例
-\`\`\`
-
-  </CodeBlockTab>
-</CodeBlockTabs>
-
-## 📌 經典代表題目 (Representative Problems)
-
-- [ ] LC-1 Two Sum (Hash Table / Two Pointers)
-- [ ] LC-3 Longest Substring Without Repeating Characters (Sliding Window)
-- [ ] LC-11 Container With Most Water (Two Pointers)
-- [ ] LC-739 Daily Temperatures (Monotonic Stack)
-`,
-    },
-  ],
+  templates: FEATURE_TEMPLATES.leetcode,
   pages: [
     {
       key: 'leetcode-home',
@@ -685,9 +590,98 @@ export const PROJECT_PLANNER_BLUEPRINT: WorkspaceBlueprint = {
   ],
 };
 
+/**
+ * Personal finance workspace: research notes for the stocks followed,
+ * a monthly review and a decision log. The ledger itself stays private.
+ */
+export const FINANCE_BLUEPRINT: WorkspaceBlueprint = {
+  id: 'finance',
+  version: 1,
+  name: '個人理財',
+  icon: '💰',
+  description:
+    '帳戶、預算與淨資產總覽，加上個股研究資料庫、每月財務回顧與投資決策紀錄範本。',
+  features: ['finance'],
+  home: {
+    mode: 'page',
+    pageKey: 'finance-home',
+  },
+  databases: [
+    {
+      key: 'stocks-db',
+      title: '投資標的',
+      icon: '📈',
+      rowTemplateKey: 'stock-research-tpl',
+      properties: [
+        { name: '代號', type: 'text' },
+        { name: '市場', type: 'select', options: ['台股', '美股', 'ETF'] },
+        {
+          name: '狀態',
+          type: 'status',
+          options: ['觀察中', '研究中', '持有', '已出場'],
+        },
+        {
+          name: '產業',
+          type: 'multi_select',
+          options: ['半導體', '電子', '金融', '軟體', '消費', '醫療', '能源'],
+        },
+        { name: '合理價', type: 'number' },
+        { name: '下次檢視', type: 'date' },
+      ],
+      views: [
+        {
+          name: '全部標的',
+          type: 'table',
+          sort: [{ property: '代號', direction: 'asc' }],
+        },
+        { name: '研究看板', type: 'board', groupBy: '狀態' },
+        {
+          name: '待檢視',
+          type: 'table',
+          filter: [{ property: '狀態', op: 'is_not', value: '已出場' }],
+          sort: [{ property: '下次檢視', direction: 'asc' }],
+        },
+      ],
+    },
+  ],
+  templates: FEATURE_TEMPLATES.finance,
+  pages: [
+    {
+      key: 'finance-home',
+      title: '理財首頁',
+      icon: '💰',
+      markdown: `# 💰 個人理財
+
+帳戶與帳單資料只在這台筆記伺服器上，不會公開。
+
+## 帳戶餘額
+
+<FinanceAccounts />
+
+## 即將到期的帳單
+
+<FinanceUpcoming />
+
+## 本月預算
+
+<FinanceBudget />
+
+## 淨資產
+
+<FinanceNetWorth />
+
+## 投資標的
+
+<DatabaseView database="$key:stocks-db" view="研究看板" />
+`,
+    },
+  ],
+};
+
 export const BUILTIN_BLUEPRINTS: WorkspaceBlueprint[] = [
   BLANK_BLUEPRINT,
   LEETCODE_BLUEPRINT,
+  FINANCE_BLUEPRINT,
   READING_BLUEPRINT,
   PROJECT_PLANNER_BLUEPRINT,
   KNOWLEDGE_BASE_BLUEPRINT,
@@ -862,6 +856,9 @@ export function planBlueprint(
       workspaceId,
       ...(tpl.icon ? { icon: tpl.icon } : {}),
       ...(tpl.templateTitle ? { templateTitle: tpl.templateTitle } : {}),
+      ...(tpl.feature
+        ? { templateFeature: tpl.feature, templateKey: templateKey(tpl) }
+        : {}),
       ...(tpl.properties ? { properties: { ...tpl.properties } } : {}),
     };
     items.push({

@@ -46,6 +46,7 @@ import {
   sidebarSections,
 } from '../../lib/note-preferences';
 import { summaryFreshness, summaryProvenance } from '../../lib/page-notes.mjs';
+import { templateAvailable, templateFeature } from '../../lib/template-scope';
 import {
   instantiateTemplate,
   TEMPLATE_VALUES,
@@ -300,6 +301,7 @@ import { sourceReadFailure } from './source-read-failure';
 import { retainSyncHistory } from './sync-editor-history';
 import { traceSync } from './sync-timing';
 import { TasksView } from './TasksView';
+import { TemplateScope } from './TemplateScope';
 import { TemplateValue } from './TemplateValuePlugin';
 import { useTrashConfirmation } from './TrashConfirmation';
 import { MoveResults, PurgeResults } from './TrashOperationResults';
@@ -1331,6 +1333,11 @@ export function CmsApp() {
   const currentWorkspace =
     workspaces.find((item) => item.id === workspaceId) ?? workspaces[0];
   const publishingEnabled = currentWorkspace?.publication === 'blog';
+  /** Templates offered here: this workspace's, shared ones, by feature. */
+  const availableTemplates = useMemo(
+    () => allPosts.filter((page) => templateAvailable(page, currentWorkspace)),
+    [allPosts, currentWorkspace]
+  );
   const posts = useMemo(
     () => allPosts.filter((post) => post.workspaceId === workspaceId),
     [allPosts, workspaceId]
@@ -1742,6 +1749,7 @@ export function CmsApp() {
       throw reason;
     }
   }, []);
+  const refreshPages = () => void loadPosts().catch(() => {});
 
   const movePage = async (move: PageMove): Promise<boolean> => {
     if (dirty || savingRef.current || conflict || uploadingRef.current)
@@ -6115,9 +6123,10 @@ export function CmsApp() {
         title: page.title,
         workspaceId: page.workspaceId,
       })),
-    templates: allPosts
-      .filter((page) => page.template && !page.deletedAt)
-      .map((page) => ({ id: page.id, title: page.title })),
+    templates: availableTemplates.map((page) => ({
+      id: page.id,
+      title: page.title,
+    })),
   };
   const openDailyRef = useRef(openDaily);
   openDailyRef.current = openDaily;
@@ -8490,6 +8499,7 @@ export function CmsApp() {
               currentWorkspace && {
                 record: currentWorkspace,
                 onSaved: replaceWorkspace,
+                onPagesAdded: refreshPages,
               }
             }
           />
@@ -8991,6 +9001,7 @@ export function CmsApp() {
                   : undefined
               }
               onSaved={replaceWorkspace}
+              onPagesAdded={refreshPages}
               onClose={() => setWorkspaceSettingsOpen(false)}
             />
           )}
@@ -10081,6 +10092,15 @@ export function CmsApp() {
                   用於每日筆記
                 </label>
               )}
+              {form.template && (
+                <TemplateScope
+                  own={form.workspaceId}
+                  value={form.templateWorkspaces ?? []}
+                  workspaces={workspaces}
+                  feature={templateFeature(selectedPost?.frontmatter)}
+                  onChange={(next) => updateForm('templateWorkspaces', next)}
+                />
+              )}
               <label>
                 <input
                   type="checkbox"
@@ -10514,29 +10534,27 @@ export function CmsApp() {
             {!form.template &&
               !form.locked &&
               !markdown.trim() &&
-              allPosts.some((page) => page.template && !page.deletedAt) && (
+              availableTemplates.length > 0 && (
                 <div
                   className="cms-template-picker"
                   role="group"
                   aria-label="從範本開始"
                 >
                   <span>從範本開始：</span>
-                  {allPosts
-                    .filter((page) => page.template && !page.deletedAt)
-                    .map((page) => (
-                      <button
-                        key={page.id}
-                        type="button"
-                        onClick={() => void applyTemplate(page)}
-                      >
-                        {page.icon ? (
-                          <span aria-hidden="true">{page.icon}</span>
-                        ) : (
-                          <FileText size={14} aria-hidden="true" />
-                        )}
-                        {page.title || '未命名範本'}
-                      </button>
-                    ))}
+                  {availableTemplates.map((page) => (
+                    <button
+                      key={page.id}
+                      type="button"
+                      onClick={() => void applyTemplate(page)}
+                    >
+                      {page.icon ? (
+                        <span aria-hidden="true">{page.icon}</span>
+                      ) : (
+                        <FileText size={14} aria-hidden="true" />
+                      )}
+                      {page.title || '未命名範本'}
+                    </button>
+                  ))}
                 </div>
               )}
             {form.template && (
@@ -10623,9 +10641,10 @@ export function CmsApp() {
                     title: page.title,
                     workspaceId: page.workspaceId,
                   }))}
-                templates={allPosts
-                  .filter((page) => page.template && !page.deletedAt)
-                  .map((page) => ({ id: page.id, title: page.title }))}
+                templates={availableTemplates.map((page) => ({
+                  id: page.id,
+                  title: page.title,
+                }))}
               />
             ) : null}
             {(() => {

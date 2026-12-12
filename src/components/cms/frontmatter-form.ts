@@ -1,4 +1,5 @@
 import { localDay } from '../../lib/local-day.mjs';
+import { templateWorkspaces } from '../../lib/template-scope';
 import { formatDateInput, joinList, splitList } from './post-values';
 
 export type PostDetail = {
@@ -39,6 +40,8 @@ export type FormState = {
   template?: boolean;
   /** A template that new daily notes start from. */
   dailyTemplate?: boolean;
+  /** Other workspaces offering this template (`*` for all). */
+  templateWorkspaces?: string[];
 };
 
 export const EMPTY_FORM: FormState = {
@@ -79,6 +82,10 @@ export function getFormState(
     locked: data.locked === true,
     template: data.template === true,
     dailyTemplate: data.dailyTemplate === true,
+    // Only when the file has it, so other pages never gain the key.
+    ...('templateWorkspaces' in data
+      ? { templateWorkspaces: templateWorkspaces(data) }
+      : {}),
     annotations: Array.isArray(data.annotations) ? data.annotations : undefined,
     aiSummary: typeof data.aiSummary === 'string' ? data.aiSummary : undefined,
     aiSummarySource: data.aiSummarySource,
@@ -118,6 +125,12 @@ export function buildFrontmatter(form: FormState) {
   if (form.template !== undefined) data.template = form.template || null;
   if (form.dailyTemplate !== undefined)
     data.dailyTemplate = (form.template && form.dailyTemplate) || null;
+  if (form.templateWorkspaces !== undefined)
+    data.templateWorkspaces =
+      (form.template &&
+        form.templateWorkspaces.length > 0 &&
+        form.templateWorkspaces) ||
+      null;
 
   const tags = splitList(form.tags);
   if (tags.length > 0) data.tags = tags;

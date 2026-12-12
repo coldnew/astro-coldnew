@@ -160,6 +160,7 @@ export function ServerSettings({
   workspace?: {
     record: WorkspaceRecord;
     onSaved: (workspace: WorkspaceRecord) => void;
+    onPagesAdded?: () => void;
   };
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -310,6 +311,7 @@ export function ServerSettings({
               key={workspace.record.id}
               workspace={workspace.record}
               onSaved={workspace.onSaved}
+              onPagesAdded={workspace.onPagesAdded}
             />
           ) : page === 'pwa' ? (
             <NotesPwaSettings />

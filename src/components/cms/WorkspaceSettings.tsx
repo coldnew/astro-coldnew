@@ -232,14 +232,60 @@ export function WorkspaceGeneralPanel({
 }
 
 /** Feature packs: their / commands and menu actions appear only where on. */
+type TemplateCounts = Partial<
+  Record<WorkspaceFeature, { total: number; missing: number }>
+>;
+
 export function WorkspaceFeaturesPanel({
   workspace,
   onSaved,
+  onPagesAdded,
 }: {
   workspace: WorkspaceRecord;
   onSaved: (workspace: WorkspaceRecord) => void;
+  /** New template pages were written; the page list should reload. */
+  onPagesAdded?: () => void;
 }) {
   const { busy, message, save } = useWorkspaceSave(workspace, onSaved);
+  const [templates, setTemplates] = useState<TemplateCounts>({});
+  const [adding, setAdding] = useState<WorkspaceFeature>();
+  const [templateMessage, setTemplateMessage] = useState('');
+  useEffect(() => {
+    let current = true;
+    void aiRequest<{ features: TemplateCounts }>(
+      `workspaces/templates?id=${encodeURIComponent(workspace.id)}`
+    )
+      .then((result) => current && setTemplates(result.features))
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [workspace.id]);
+  const addTemplates = async (id: WorkspaceFeature) => {
+    setAdding(id);
+    setTemplateMessage('');
+    try {
+      const { created } = await aiRequest<{
+        created: { id: string; title: string }[];
+      }>('workspaces/templates', { id: workspace.id, feature: id });
+      setTemplates((counts) => ({
+        ...counts,
+        [id]: { total: counts[id]?.total ?? created.length, missing: 0 },
+      }));
+      setTemplateMessage(
+        created.length
+          ? `已加入範本：${created.map((page) => page.title).join('、')}`
+          : '範本都已經在這個工作區'
+      );
+      onPagesAdded?.();
+    } catch (error) {
+      setTemplateMessage(
+        error instanceof Error ? error.message : String(error)
+      );
+    } finally {
+      setAdding(undefined);
+    }
+  };
   const [features, setFeatures] = useState<WorkspaceFeature[]>(() =>
     workspaceFeatures(workspace.features)
   );
@@ -277,6 +323,43 @@ export function WorkspaceFeaturesPanel({
         ))}
       </fieldset>
       <p role="status">{message}</p>
+      <div className="notes-prefs">
+        <h2>功能範本</h2>
+        <p>
+          功能範本只會出現在開啟該功能的工作區；空白頁面可以從「從範本開始」套用。
+        </p>
+        {WORKSPACE_FEATURES.filter((feature) => templates[feature.id]).map(
+          (feature) => {
+            const count = templates[feature.id];
+            const on = features.includes(feature.id);
+            const have = count ? count.total - count.missing : 0;
+            return (
+              <PreferenceRow
+                key={feature.id}
+                title={`${feature.label}範本`}
+                hint={
+                  on
+                    ? `這個工作區有 ${have}／${count?.total ?? 0} 個`
+                    : `先開啟「${feature.label}」`
+                }
+              >
+                <button
+                  type="button"
+                  disabled={!on || !count?.missing || adding !== undefined}
+                  onClick={() => void addTemplates(feature.id)}
+                >
+                  {adding === feature.id
+                    ? '加入中…'
+                    : count?.missing
+                      ? `加入 ${count.missing} 個範本`
+                      : '已全部加入'}
+                </button>
+              </PreferenceRow>
+            );
+          }
+        )}
+      </div>
+      <p role="status">{templateMessage}</p>
     </>
   );
 }
@@ -287,12 +370,14 @@ export function WorkspaceSettings({
   preferences,
   initialPage = 'general',
   onSaved,
+  onPagesAdded,
   onClose,
 }: {
   workspace: WorkspaceRecord;
   preferences: NotePreferences;
   initialPage?: WorkspaceSettingsPage;
   onSaved: (workspace: WorkspaceRecord) => void;
+  onPagesAdded?: () => void;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -347,7 +432,11 @@ export function WorkspaceSettings({
               onSaved={onSaved}
             />
           ) : (
-            <WorkspaceFeaturesPanel workspace={workspace} onSaved={onSaved} />
+            <WorkspaceFeaturesPanel
+              workspace={workspace}
+              onSaved={onSaved}
+              onPagesAdded={onPagesAdded}
+            />
           )}
         </section>
       </div>

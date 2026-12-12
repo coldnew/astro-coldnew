@@ -1,5 +1,11 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
+
+import {
+  FEATURE_TEMPLATES,
+  featureTemplatePage,
+  missingFeatureTemplates,
+} from '../../src/lib/feature-templates.ts';
 import {
   partialPageDefaults,
   sidebarSections,
@@ -130,6 +136,71 @@ export function createWorkspaceRoutes({
           ),
         });
         return;
+      },
+    },
+    // A feature pack's templates: how many this workspace has, and adding
+    // the missing ones (each once, by templateKey) once the feature is on.
+    {
+      method: 'GET',
+      path: '/api/cms/workspaces/templates',
+      handler: async ({ res, url }) => {
+        const id = url.searchParams.get('id') ?? '';
+        const pages = await store.list();
+        /** @type {Record<string, { total: number, missing: number }>} */
+        const features = {};
+        for (const [feature, templates] of Object.entries(FEATURE_TEMPLATES))
+          features[feature] = {
+            total: templates.length,
+            missing: missingFeatureTemplates(
+              /** @type {keyof typeof FEATURE_TEMPLATES} */ (feature),
+              id,
+              pages
+            ).length,
+          };
+        sendJson(res, 200, { features });
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/workspaces/templates',
+      handler: async ({ req, res }) => {
+        const payload = parseJsonObject(await getRequestBody(req));
+        const [feature] = workspaceFeatures([payload.feature]);
+        if (!feature) throw new ContentError('Unknown workspace feature');
+        const workspace = (await workspaces.list()).find(
+          (item) => item.id === payload.id
+        );
+        if (!workspace) throw new ContentError('Workspace not found', 404);
+        if (!workspaceFeatures(workspace.features).includes(feature))
+          throw new ContentError('Turn the feature on first', 409);
+        const created = await withSource(async () => {
+          const missing = missingFeatureTemplates(
+            feature,
+            workspace.id,
+            await store.list()
+          );
+          const saved = [];
+          for (const template of missing) {
+            const page = featureTemplatePage(template, workspace.id);
+            saved.push(
+              await store.save({
+                ...(store.workspaceLayout
+                  ? {}
+                  : {
+                      path: `${template.key}-${workspace.id.slice(0, 8)}.mdx`,
+                    }),
+                ...page,
+              })
+            );
+          }
+          return saved;
+        });
+        sendJson(res, 200, {
+          created: created.map((page) => ({
+            id: page.id,
+            title: page.frontmatter.title,
+          })),
+        });
       },
     },
     {

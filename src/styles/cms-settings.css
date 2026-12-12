@@ -97,3 +97,10 @@
 .notes-settings-groups .notes-settings-group { margin: 0 0 2px; padding: 0 2px; }
 .notes-settings-layout nav .notes-settings-group { background: none; border-radius: 0; }
 .notes-settings-content .notes-pref-control button { white-space: nowrap; }
+
+/* Page settings: which workspaces offer a template. */
+.cms-template-scope { flex-basis: 100%; font-size: 13px; }
+.cms-template-scope summary { cursor: pointer; }
+.cms-template-scope fieldset { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; padding: 0; border: 0; }
+.cms-template-scope small, .cms-template-scope p { color: var(--cms-text-muted); }
+.cms-template-scope p { margin: 4px 0 0; font-size: 12px; }

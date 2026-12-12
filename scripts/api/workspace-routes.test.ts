@@ -740,3 +740,58 @@ test('preferences and workspace overrides are kept in workspaces.json', async ()
       .fullWidth
   ).toBe(true);
 });
+
+test("a feature's templates are added once, only where it is on", async () => {
+  const f = await setup();
+  const created = await f.call(
+    'POST',
+    '/api/cms/workspaces',
+    JSON.stringify({ name: '理財' })
+  );
+  const id = JSON.parse(created.body).workspace.id;
+  const status = async () =>
+    JSON.parse(
+      (await f.call('GET', `/api/cms/workspaces/templates?id=${id}`)).body
+    ).features;
+  expect(await status()).toEqual({
+    leetcode: { total: 2, missing: 2 },
+    finance: { total: 3, missing: 3 },
+  });
+  expect(
+    (await f.post('/api/cms/workspaces/templates', { id, feature: 'finance' }))
+      .status
+  ).toBe(409);
+  expect(
+    (await f.post('/api/cms/workspaces/templates', { id, feature: 'crypto' }))
+      .status
+  ).toBe(400);
+  await f.post('/api/cms/workspaces/settings', { id, features: ['finance'] });
+  const added = await f.post('/api/cms/workspaces/templates', {
+    id,
+    feature: 'finance',
+  });
+  expect(added.status).toBe(200);
+  expect(
+    added.json.created.map((page: { title: string }) => page.title)
+  ).toEqual(['每月財務回顧', '個股研究', '投資決策紀錄']);
+  expect((await status()).finance).toEqual({ total: 3, missing: 0 });
+  // A second request adds nothing.
+  expect(
+    (await f.post('/api/cms/workspaces/templates', { id, feature: 'finance' }))
+      .json.created
+  ).toEqual([]);
+  const pages = JSON.parse((await f.call('GET', '/api/cms/posts')).body)
+    .posts as { workspaceId: string; frontmatter: Record<string, unknown> }[];
+  const review = pages.find(
+    (page) => page.frontmatter.templateKey === 'finance/monthly-review-tpl'
+  );
+  expect(review).toMatchObject({
+    workspaceId: id,
+    frontmatter: {
+      template: true,
+      templateFeature: 'finance',
+      templateTitle: '財務回顧 {month}',
+      published: false,
+    },
+  });
+});
