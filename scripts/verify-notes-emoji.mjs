@@ -14,6 +14,8 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, devices, firefox, webkit } from 'playwright';
 import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
+import { appErrors } from './lib/page-errors.mjs';
+import { untilSteady } from './lib/steady.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-emoji-'))
@@ -97,7 +99,7 @@ try {
     browser = withoutServiceWorker(await engine.launch());
     const page = await browser.newPage(options);
     const errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('pageerror', appErrors(errors, origin));
     const pendingApi = new Set();
     page.on('request', (request) => {
       if (
@@ -213,13 +215,30 @@ try {
         .first();
       await middle.waitFor();
       await middle.click();
-      await middle.evaluate((element) => {
-        element.closest('[data-slate-editor]').focus();
-        const node = element.firstChild;
-        getSelection().setBaseAndExtent(node, 0, node, 0);
-        document.dispatchEvent(new Event('selectionchange'));
-      });
-      await delay(100);
+      // The click's own caret update can land after ours on a slow runner;
+      // put the caret at the start until it stays there.
+      const atStart = () => {
+        const selection = getSelection();
+        return (
+          selection?.isCollapsed &&
+          selection.anchorOffset === 0 &&
+          selection.anchorNode?.textContent === '定位文字。'
+        );
+      };
+      for (let attempt = 0; ; attempt++) {
+        await middle.evaluate((element) => {
+          element.closest('[data-slate-editor]').focus();
+          const node = element.firstChild;
+          getSelection().setBaseAndExtent(node, 0, node, 0);
+          document.dispatchEvent(new Event('selectionchange'));
+        });
+        try {
+          await untilSteady(page, atStart, undefined, { timeout: 2000 });
+          break;
+        } catch (error) {
+          if (attempt > 4) throw error;
+        }
+      }
     };
     await freshIme();
     const protectedKeys = await page.evaluate(() => {

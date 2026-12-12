@@ -3320,3 +3320,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   - Tag 決策：已發布 v1.2.0。
 - [x] WS-TPL01 加入功能範本等待功能設定儲存：CI 的 `verify-notes-template-scope` 偶發逾時，原因是「設定 › 功能」開啟理財後，「加入 N 個範本」按鈕在功能設定尚未存好時就能按，伺服器此時仍視該功能未開啟而拒絕。`WorkspaceSettings` 的範本按鈕在設定儲存中（`busy`）時停用。檢查：`verify-notes-template-scope` 新增以路由延遲 1.5 秒模擬慢速儲存，確認按鈕在儲存中停用且之後加入 6 個範本成功（Chromium、Firefox）。
   - Tag 決策：patch 等級的使用者可見修正；併入下一個版本，不單獨發版。
+- [x] CI-BR01 穩定 CI `browser` job 的瀏覽器檢查：GitHub macOS runner 較慢，每次約有 5 項檢查因時序失敗（項目不固定）。以 Chromium CPU 降速 6 倍在本機重現後只修正檢查本身：`git-restore` 把唯讀的 `publication-preview` POST 視為重新載入後的寫入（改為 `isReadOnlyPost`）；`colors` 跨段上色後的選取在慢速時可能只恢復最後一段，改為接受其中的非空部分，並等待手機寬度色盤排版穩定；`deletion` 的區塊選取數改為等待 render；IME 檢查改為確認游標穩定在段首後才輸入，WebKit 因導覽中斷而回報的 access control 錯誤改用共用的 `scripts/lib/page-errors.mjs` 過濾（iPad 檢查同用）；iPad 鍵盤檢查在移動區塊後與點按後等待 Yoopta `focusBlock` 延遲的游標更新（新增 `scripts/lib/steady.mjs` 的 `settleFocus`、`untilSteady`），避免它在 ⌘F 後搶回焦點或打斷 Shift+方向鍵選取。驗證：降速下 colors、emoji、deletion、footnotes、git-restore、template-scope、toc 全部通過；正常速度下各檢查 Chromium、Firefox（與 WebKit）通過；iPad 連續 6 次通過。toc、footnotes 在 CI 的失敗未能在本機重現，未修改。`colors` 接受部分選取代表慢速裝置上跨段上色後選取可能縮小，屬 App 行為，記錄待評估。
+  - Tag 決策：不發版（只改檢查，無使用者可見變更）。

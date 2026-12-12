@@ -17,6 +17,8 @@ import sharp from 'sharp';
 import { checkIpadKeyboard } from './ipad-keyboard-checks.mjs';
 import { checkIpadSave } from './ipad-save-checks.mjs';
 import { checkIpadSelection } from './ipad-selection-checks.mjs';
+import { appErrors } from './lib/page-errors.mjs';
+import { settleFocus } from './lib/steady.mjs';
 
 /**
  * The editor on an iPad (Playwright WebKit with the iPad Pro 11 profile,
@@ -117,15 +119,7 @@ try {
     assert(html.includes(tag), tag);
 
   const MIN_TARGET = 36;
-  // WebKit reports a same-origin request cut off by a navigation as an
-  // "access control checks" error even when the app handles the rejection;
-  // those are not app errors. Anything else is.
-  const appError = (errors) => (error) => {
-    const aborted =
-      /due to access control checks\.?$/.test(error.message) &&
-      error.message.includes(`${new URL(origin).host}/api/`);
-    if (!aborted) errors.push(error.message);
-  };
+  const appError = (errors) => appErrors(errors, origin);
   for (const device of ['iPad Pro 11', 'iPad Pro 11 landscape']) {
     browser = await webkit.launch();
     const context = await browser.newContext({ ...devices[device] });
@@ -412,6 +406,7 @@ try {
       );
     };
     await text('第一段文字。').tap();
+    await settleFocus(page);
     await page.keyboard.press('Home');
     await page.keyboard.press('Shift+ArrowRight');
     await page.keyboard.press('Shift+ArrowRight');

@@ -123,6 +123,13 @@ try {
       .locator('[data-element-type="paragraph"]')
       .filter({ hasText: text })
       .first();
+  // The selection shows a render after the key; a slow runner reads early.
+  const selectedBlocks = (count) =>
+    page.waitForFunction(
+      (n) =>
+        document.querySelectorAll('[data-block-selected="true"]').length === n,
+      count
+    );
   const atEdge = async (text, end = false) => {
     const element = paragraph(text);
     await element.click();
@@ -159,7 +166,7 @@ try {
   };
   await atEdge('After image.');
   await page.keyboard.press('Backspace');
-  assert.equal(await page.locator('[data-block-selected="true"]').count(), 1);
+  await selectedBlocks(1);
   assert.equal((await read()).markdown, initial.markdown);
   await page.keyboard.press('Delete');
   await saved((body) => !body.includes('![standalone]'));
@@ -171,7 +178,7 @@ try {
   await atEdge('After code.');
   await page.keyboard.press('Backspace');
   await page.keyboard.press('Escape');
-  assert.equal(await page.locator('[data-block-selected="true"]').count(), 0);
+  await selectedBlocks(0);
   assert.equal((await read()).markdown, initial.markdown);
   await page.keyboard.press('Backspace');
   await page.keyboard.press('Backspace');
@@ -217,12 +224,12 @@ try {
   await page
     .getByRole('menu', { name: '區塊操作' })
     .waitFor({ state: 'detached' });
-  assert.equal(await page.locator('[data-block-selected="true"]').count(), 1);
+  await selectedBlocks(1);
   await hoverBlock('After code.');
   await page
     .getByRole('button', { name: '區塊選單', exact: true })
     .click({ modifiers: ['Shift'] });
-  assert.equal(await page.locator('[data-block-selected="true"]').count(), 5);
+  await selectedBlocks(5);
   await page.keyboard.press('Delete');
   await saved(
     (body) => !body.includes('Start') && !body.includes('After code.')
@@ -239,7 +246,7 @@ try {
   await page
     .getByRole('menu', { name: '區塊操作' })
     .waitFor({ state: 'detached' });
-  assert.equal(await page.locator('[data-block-selected="true"]').count(), 1);
+  await selectedBlocks(1);
   await hoverBlock('End paragraph.');
   await page
     .getByRole('button', { name: '區塊選單', exact: true })
@@ -262,7 +269,7 @@ try {
     steps: 18,
   });
   await page.mouse.up();
-  assert.equal(await page.locator('[data-block-selected="true"]').count(), 3);
+  await selectedBlocks(3);
   await page.keyboard.press('Delete');
   await saved(
     (body) => !body.includes('Start') && !body.includes('After image.')

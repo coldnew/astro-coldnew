@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
+import { settleFocus, untilSteady } from './lib/steady.mjs';
 
 /** Hardware-key events delivered to WebKit; iPadOS interception needs a device. */
 export async function checkIpadKeyboard({ page, api, origin, device }) {
@@ -38,6 +39,7 @@ export async function checkIpadKeyboard({ page, api, origin, device }) {
     await caret('Keyboard alpha.');
     await page.keyboard.press('Meta+ArrowLeft');
     await delay(100);
+    await settleFocus(page);
     for (let i = 0; i < 'Keyboard'.length; i++) {
       await page.keyboard.press('Shift+ArrowRight');
       await delay(30);
@@ -138,9 +140,17 @@ export async function checkIpadKeyboard({ page, api, origin, device }) {
     'Keyboard charlie. copy',
   ]);
 
+  // Let the block move put the caret back first, or it takes focus from
+  // the find box.
+  await settleFocus(page);
   await page.keyboard.press('Meta+f');
   const find = page.getByRole('search', { name: '在此頁尋找' });
   await find.waitFor();
+  // ⌘F leaves the find box focused, so typing goes there.
+  await untilSteady(
+    page,
+    () => document.activeElement?.getAttribute('aria-label') === '尋找'
+  );
   await find.getByRole('textbox', { name: '尋找', exact: true }).fill('bravo');
   await page.keyboard.press('Escape');
   await find.waitFor({ state: 'detached' });

@@ -16,8 +16,12 @@ import { promisify } from 'node:util';
 import { chromium, firefox } from 'playwright';
 
 /** Who is viewing a page: in memory only, never a write to notes. */
-const isPresence = (request) =>
-  new URL(request.url()).pathname === '/api/workspace/presence';
+// POSTs that write nothing: presence, and the publication summary preview
+// (a reloaded Blog page may ask for it, sooner or later on a slow runner).
+const isReadOnlyPost = (request) =>
+  ['/api/workspace/presence', '/api/workspace/publication-preview'].includes(
+    new URL(request.url()).pathname
+  );
 
 const execute = promisify(execFile);
 const root = await realpath(
@@ -388,7 +392,7 @@ try {
     ).post;
     const reloadWrites = [];
     page.on('request', (request) => {
-      if (request.method() !== 'GET' && !isPresence(request))
+      if (request.method() !== 'GET' && !isReadOnlyPost(request))
         reloadWrites.push(request.url());
     });
     await page.reload();
