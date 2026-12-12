@@ -125,3 +125,12 @@
 .cms-offline-page p { line-height: 1.6; overflow-wrap: anywhere; }
 .cms-offline-page > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .cms-offline-page :is(button,a) { display: inline-flex; align-items: center; min-height: 44px; padding: 8px; box-sizing: border-box; }
+/* A selection across paragraphs: the floating toolbar acts on one paragraph,
+   so it waits; shortcuts and the cross-paragraph color entry still work. */
+html[data-cross-selection] .cms-format-toolbar { display: none; }
+/* While the mouse is still selecting, buttons that follow the selection
+   must not land under the pointer and end or change the drag. */
+html[data-selecting-drag] :is(.cms-cross-selection-colors, .cms-annotation-adder) {
+  visibility: hidden;
+  pointer-events: none;
+}

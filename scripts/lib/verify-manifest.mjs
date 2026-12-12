@@ -87,6 +87,7 @@ export const verifyNotesSteps = Object.freeze([
   check('navigation', 'verify-notes-toc'),
   check('appearance', 'verify-notes-theme'),
   check('appearance', 'verify-notes-colors'),
+  check('writing', 'verify-notes-cross-selection'),
   check('writing', 'verify-notes-mentions'),
   check('writing', 'verify-notes-emoji'),
   check('navigation', 'verify-notes-find'),

@@ -83,6 +83,7 @@ import {
 } from './ChatView';
 import { CompactNoteActions } from './CompactNoteActions';
 import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
+import { CrossBlockSelection } from './CrossBlockSelection';
 import { CrossSelectionColorTrigger } from './CrossSelectionColorTrigger';
 import { mergeCatalogSnapshot } from './catalog-updates';
 import {
@@ -9067,6 +9068,13 @@ export function CmsApp() {
         {trashConfirmation.dialog}
         <KeyboardViewport
           enabled={!pageLocked && !conflict && activeRef.current}
+        />
+        <CrossBlockSelection
+          editor={editor}
+          enabled={
+            mode === 'visual' && !pageLocked && !conflict && activeRef.current
+          }
+          version={editorDocumentRef.current}
         />
         <CrossSelectionColorTrigger
           editor={editor}
