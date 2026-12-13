@@ -33,10 +33,11 @@ try {
     await page.setViewportSize({ width, height: 844 });
     const trigger = page.getByLabel('筆記工具', { exact: true });
     await trigger.waitFor();
-    assert.equal(
-      await page.getByLabel('✦ AI', { exact: true }).isVisible(),
-      false
-    );
+    // The iOS look keeps ✦ AI in the top bar on phones, as a 32px pill.
+    const ai = page.getByLabel('✦ AI', { exact: true });
+    assert.equal(await ai.isVisible(), true, `${width}px: ✦ AI visible`);
+    const aiBox = await ai.boundingBox();
+    assert(aiBox.height >= 32 && aiBox.x + aiBox.width <= width + 1);
     await trigger.tap();
     const panel = page.locator('.cms-compact-note-panel');
     await panel.waitFor();

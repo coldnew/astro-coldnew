@@ -1,9 +1,3 @@
-## AEO-PUBLISHED-LEADS-20261213 — 五篇公開文章補上可引用的開頭
-
-- [x] 兩篇 C++ Coding Agent、BusyBox RISC-V、Yocto Docker 與 LinPad 文章補上符合正文的開頭摘要、公開描述及 2026-12-13 修改日期；修正 Yocto Project 的來源連結。
-- [x] 透過公開快照流程重新發表五篇文章，維持原有 URL 與發表日期；靜態建置及公開連結、描述、修改日期與 sitemap 日期檢查通過。
-- 發版評估：no release。這是內容更新，公開部署與程式版本分開；首個基準版 `v0.1.0` 的先決條件仍待完成，不建立 release tag。
-
 ## YOOPTA-MDX-TIMESTAMPS-20261210 — 儲存編輯日期到 MDX
 
 - [x] Yoopta 儲存時把 `createdAt` 與 `updatedAt` 寫進 MDX frontmatter；舊文章初次儲存沿用原始 `date` 作建立日期，不改變發表日期與舊版更新欄位。
@@ -3333,4 +3327,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] ED-XS02 跨段選取忽略觸控後的相容滑鼠事件：觸控或 Pencil 之後，瀏覽器補送的 mousedown／mousemove 會被 `cross-selection` 當成滑鼠拖曳，進入跨段模式並改動手指選好的文字（`verify-notes-ios-selection` 第 164 行因此較早失敗）。以 pointerdown 的 `pointerType` 判斷，只處理滑鼠。`verify-notes-cross-selection` 新增 touch、pen 步驟（三個瀏覽器），並確認移除防護後此步驟會失敗。
   - Tag 決策：patch 等級修正（未發布功能的後續）；併入下一個版本。
 - [x] AI-IN01 手機行內 AI 動作清單被分頁列遮住：窄螢幕的行內 AI 輸入面板（`.cms-inline-ai-sheet`）以 portal 放在 `<body>` 並貼齊畫面底部，而 iOS 風格分頁列（`.cms-tabbar`，z-index 90）只在 `.cms-shell` 內有輸入焦點或對話框時隱藏，因此蓋住面板下半部，動作選項無法點選；本機 `verify-notes-inline-ai` 的 390 寬度在 187 行因此失敗（clean HEAD 亦然）。`cms-ios.css` 在面板存在時隱藏分頁列。驗證：`verify-notes-inline-ai` 四種組合（Chromium、Firefox × 1440、390）通過；`iphone-keyboard`、`theme` 通過。另：未列入 `verify:notes` 的 `verify-notes-mobile-topbar`（仍預期手機不顯示 ✦ AI）與 `verify-notes-ios-selection`（257 行區塊多選）在此之前已失敗，屬過時檢查，未處理。
+  - Tag 決策：patch 等級的使用者可見修正；併入下一個版本。
+- [x] MOB-CK01 手機檢查重新納入：`verify-notes-ios-selection` 與 `verify-notes-mobile-topbar` 不在 `verify:notes` 中，iOS 外觀（`23296e76`）之後即失敗而未被發現。`ios-selection` 第 257 行揭露真正的錯誤：手機多選區塊時，選取列（`.cms-block-selection-tools`，portal 到 `<body>`）最後一排的「刪除所選區塊」與取消按鈕被分頁列蓋住；`cms-ios.css` 在選取列存在時也隱藏分頁列（與 AI-IN01 同一規則）。`mobile-topbar` 只是預期過時：iOS 外觀刻意在手機頂列顯示 ✦ AI（32px 膠囊），改為檢查它可見且不超出畫面。兩項以新的 `mobile` 群組列入 `verify:notes` 與 manifest。驗證：兩項皆通過（iPhone、Split View、iPad 直／橫向；320／390／640px）。
   - Tag 決策：patch 等級的使用者可見修正；併入下一個版本。
