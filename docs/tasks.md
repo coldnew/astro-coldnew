@@ -1,3 +1,9 @@
+## AEO-PUBLISHED-LEADS-20261213 — 五篇公開文章補上可引用的開頭
+
+- [x] 兩篇 C++ Coding Agent、BusyBox RISC-V、Yocto Docker 與 LinPad 文章補上符合正文的開頭摘要、公開描述及 2026-12-13 修改日期；修正 Yocto Project 的來源連結。
+- [x] 透過公開快照流程重新發表五篇文章，維持原有 URL 與發表日期；靜態建置及公開連結、描述、修改日期與 sitemap 日期檢查通過。
+- 發版評估：no release。這是內容更新，公開部署與程式版本分開；首個基準版 `v0.1.0` 的先決條件仍待完成，不建立 release tag。
+
 ## YOOPTA-MDX-TIMESTAMPS-20261210 — 儲存編輯日期到 MDX
 
 - [x] Yoopta 儲存時把 `createdAt` 與 `updatedAt` 寫進 MDX frontmatter；舊文章初次儲存沿用原始 `date` 作建立日期，不改變發表日期與舊版更新欄位。

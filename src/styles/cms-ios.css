@@ -191,8 +191,8 @@
   .cms-shell.sidebar-open .cms-tabbar,
   .cms-shell:has(.cms-compact-note-actions[open]) .cms-tabbar,
   .cms-shell:has(dialog[open]) .cms-tabbar,
-  /* The inline AI sheet lives on <body> and takes the bottom edge. */
-  body:has(.cms-inline-ai-sheet) .cms-tabbar { display: none; }
+  /* Sheets on <body> that take the bottom edge: inline AI, block selection. */
+  body:has(.cms-inline-ai-sheet, .cms-block-selection-tools) .cms-tabbar { display: none; }
 }
 @media (pointer: coarse) and (max-width: 640px) and (prefers-reduced-transparency: reduce) {
   .cms-topbar, .cms-tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--ios-cell); }
