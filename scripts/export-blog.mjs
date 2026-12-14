@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import matter from 'gray-matter';
+import { publicImage } from './public-image.mjs';
 import {
   createPublicationStore,
   pageLinks,
@@ -46,30 +47,60 @@ export async function exportBlog({
       if (!file.startsWith(`${path.resolve(stage, 'blog')}${path.sep}`))
         throw new Error('Export path escapes content root');
       await mkdir(path.dirname(file), { recursive: true });
+      const exportedAssets = [];
+      for (const asset of entry.data.assets) {
+        const bytes = await readFile(path.join(root, asset.blob));
+        if (createHash('sha256').update(bytes).digest('hex') !== asset.digest)
+          throw new Error(`Corrupt published attachment: ${asset.path}`);
+        const image = await publicImage(
+          bytes,
+          path.extname(asset.blob).toLowerCase(),
+          entry.url
+        );
+        const hash = createHash('sha256').update(image.bytes).digest('hex');
+        const exported = {
+          ...asset,
+          digest: hash,
+          blob: `assets/${hash}${image.extension}`,
+        };
+        exportedAssets.push(exported);
+        if (
+          assets.has(publishedAssetPath(exported)) &&
+          assets.get(publishedAssetPath(exported)) !== exported.digest
+        )
+          throw new Error(`Published attachments conflict: ${asset.path}`);
+        assets.set(publishedAssetPath(exported), exported.digest);
+        const target = path.resolve(
+          stage,
+          'blog',
+          publishedAssetPath(exported)
+        );
+        if (!target.startsWith(`${path.resolve(stage, 'blog')}${path.sep}`))
+          throw new Error('Attachment path escapes export');
+        await mkdir(path.dirname(target), { recursive: true });
+        await writeFile(target, image.bytes);
+        if (publishedAssetPath(exported) !== publishedAssetPath(asset)) {
+          // Existing content-addressed image URLs may be linked directly.
+          const original = path.resolve(
+            stage,
+            'blog',
+            publishedAssetPath(asset)
+          );
+          if (!original.startsWith(`${path.resolve(stage, 'blog')}${path.sep}`))
+            throw new Error('Attachment path escapes export');
+          assets.set(publishedAssetPath(asset), asset.digest);
+          await writeFile(original, bytes);
+        }
+      }
       const generated = rewritePublishedAssets({
         ...entry.data,
+        assets: exportedAssets,
         exportPath: entry.exportPath,
       });
       await writeFile(
         file,
         matter.stringify(generated.markdown, generated.metadata)
       );
-      for (const asset of entry.data.assets) {
-        if (
-          assets.has(publishedAssetPath(asset)) &&
-          assets.get(publishedAssetPath(asset)) !== asset.digest
-        )
-          throw new Error(`Published attachments conflict: ${asset.path}`);
-        assets.set(publishedAssetPath(asset), asset.digest);
-        const bytes = await readFile(path.join(root, asset.blob));
-        if (createHash('sha256').update(bytes).digest('hex') !== asset.digest)
-          throw new Error(`Corrupt published attachment: ${asset.path}`);
-        const target = path.resolve(stage, 'blog', publishedAssetPath(asset));
-        if (!target.startsWith(`${path.resolve(stage, 'blog')}${path.sep}`))
-          throw new Error('Attachment path escapes export');
-        await mkdir(path.dirname(target), { recursive: true });
-        await writeFile(target, bytes);
-      }
     }
     await mkdir(path.dirname(output), { recursive: true });
     await rm(output, { recursive: true, force: true });

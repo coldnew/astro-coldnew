@@ -8,6 +8,7 @@ import {
 } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import sharp from 'sharp';
 import { afterEach, expect, test } from 'vitest';
 import {
   createTextTarget,
@@ -227,6 +228,41 @@ test('private edits and attachments do not change an exported snapshot until exp
       'utf8'
     )
   ).toBe('image B');
+});
+test('export rewrites a public image without changing its publication snapshot', async () => {
+  const { notesRoot, publicationsRoot, output, notes, publications } =
+    await setup();
+  const original = await sharp({
+    create: { width: 3000, height: 2000, channels: 3, background: '#56789a' },
+  })
+    .jpeg()
+    .toBuffer();
+  await writeFile(path.join(notesRoot, 'photo.jpg'), original);
+  const note = await notes.save({
+    path: 'image.mdx',
+    frontmatter: { title: 'Photo' },
+    markdown: '![photo](photo.jpg)',
+  });
+  await publications.publish(note, { slug: 'image' });
+  const snapshot = (await publications.active())[0].data;
+  await exportBlog({ root: publicationsRoot, notesRoot, output });
+  const mdx = await readFile(path.join(output, 'blog/image.mdx'), 'utf8');
+  const publicPath = /\/blog\/_assets\/[a-f0-9]{64}\.webp/.exec(mdx)?.[0];
+  expect(publicPath).toBeTruthy();
+  if (!publicPath) throw new Error('Public image path missing');
+  const image = await readFile(path.join(output, publicPath.slice(1)));
+  expect((await sharp(image).metadata()).xmp?.toString()).toContain(
+    'https://coldnew.github.io/blog/image/'
+  );
+  expect(image.length).toBeLessThan(original.length);
+  expect(
+    await readFile(path.join(publicationsRoot, snapshot.assets[0].blob))
+  ).toEqual(original);
+  expect(
+    await readFile(
+      path.join(output, 'blog', publishedAssetPath(snapshot.assets[0]))
+    )
+  ).toEqual(original);
 });
 test('withdrawal removes export and exclusive assets, keeps note and immutable history', async () => {
   const { notesRoot, publicationsRoot, output, notes, publications } =

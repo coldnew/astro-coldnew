@@ -1,0 +1,75 @@
+import sharp from 'sharp';
+import { expect, test } from 'vitest';
+import { publicImage } from './public-image.mjs';
+
+test('public photo is smaller and carries an invisible source marker', async () => {
+  const original = await sharp({
+    create: { width: 3200, height: 2400, channels: 3, background: '#537fa3' },
+  })
+    .jpeg({ quality: 95 })
+    .toBuffer();
+  const result = await publicImage(original, '.jpg', '/blog/sample/');
+  const metadata = await sharp(result.bytes).metadata();
+  expect(result.extension).toBe('.webp');
+  expect(result.bytes.length).toBeLessThan(original.length);
+  expect(metadata.width).toBe(2560);
+  expect(metadata.xmp?.toString()).toContain(
+    'https://coldnew.github.io/blog/sample/'
+  );
+  expect(metadata.xmp?.toString()).toContain("coldnew's blog");
+  expect((await sharp(original).metadata()).width).toBe(3200);
+});
+
+test('lossless PNG export and unsupported assets keep their source semantics', async () => {
+  const png = await sharp({
+    create: { width: 16, height: 16, channels: 4, background: '#ff0000' },
+  })
+    .png()
+    .toBuffer();
+  const result = await publicImage(png, '.png', '/blog/a?x=1&y=2');
+  expect((await sharp(result.bytes).metadata()).xmp?.toString()).toContain(
+    'x=1&amp;y=2'
+  );
+  expect(await sharp(result.bytes).removeAlpha().raw().toBuffer()).toEqual(
+    await sharp(png).removeAlpha().raw().toBuffer()
+  );
+  expect(await publicImage(png, '.gif', '/blog/a/')).toEqual({
+    bytes: png,
+    extension: '.gif',
+  });
+  expect(await publicImage(Buffer.from('legacy'), '.png', '/blog/a/')).toEqual({
+    bytes: Buffer.from('legacy'),
+    extension: '.png',
+  });
+});
+
+test('animated GIF shrinks only when its frames and timing survive', async () => {
+  const pixels = Buffer.alloc(128 * 128 * 3 * 4);
+  let seed = 1;
+  for (let i = 0; i < pixels.length; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    pixels[i] = seed >>> 24;
+  }
+  const gif = await sharp(pixels, {
+    raw: { width: 128, height: 128 * 4, channels: 3, pageHeight: 128 },
+  })
+    .gif({ delay: [40, 80, 120, 160], loop: 0 })
+    .toBuffer();
+  const result = await publicImage(gif, '.gif', '/blog/animated/');
+  expect(result.extension).toBe('.webp');
+  expect(result.bytes.length).toBeLessThan(gif.length);
+  const metadata = await sharp(result.bytes, { animated: true }).metadata();
+  expect(metadata.pages).toBe(4);
+  expect(metadata.delay).toEqual([40, 80, 120, 160]);
+  expect(metadata.xmp?.toString()).toContain('/blog/animated/');
+
+  const tiny = await sharp(Buffer.alloc(4 * 8 * 3), {
+    raw: { width: 4, height: 8, channels: 3, pageHeight: 4 },
+  })
+    .gif({ delay: [100, 200] })
+    .toBuffer();
+  expect(await publicImage(tiny, '.gif', '/blog/animated/')).toEqual({
+    bytes: tiny,
+    extension: '.gif',
+  });
+});

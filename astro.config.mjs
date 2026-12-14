@@ -186,6 +186,8 @@ export default defineConfig({
       },
     }),
     compress({
+      // Re-encoding content-addressed published images breaks their hashes and strips XMP.
+      Image: false,
       HTML: {
         'html-minifier-terser': {
           minifyCSS: false,
