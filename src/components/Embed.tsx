@@ -24,23 +24,30 @@ export function Embed({
       </p>
     );
   return (
-    <figure
-      className="note-embed not-prose"
-      style={
-        target.ratio
-          ? { aspectRatio: String(target.ratio) }
-          : { height: `${target.height ?? 400}px` }
-      }
-    >
-      <iframe
-        title={title || target.provider}
-        srcDoc={embedPlaceholder(target, title)}
-        loading="lazy"
-        referrerPolicy="strict-origin-when-cross-origin"
-        allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write"
-        allowFullScreen
-        sandbox="allow-scripts allow-same-origin allow-popups allow-presentation allow-forms"
-      />
-    </figure>
+    <>
+      <figure
+        className="note-embed not-prose"
+        style={
+          target.ratio
+            ? { aspectRatio: String(target.ratio) }
+            : { height: `${target.height ?? 400}px` }
+        }
+      >
+        <iframe
+          title={title || target.provider}
+          srcDoc={embedPlaceholder(target, title)}
+          loading="lazy"
+          referrerPolicy="strict-origin-when-cross-origin"
+          allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write"
+          allowFullScreen
+          sandbox="allow-scripts allow-same-origin allow-popups allow-presentation allow-forms"
+        />
+      </figure>
+      <p className="note-embed-source">
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          {title || target.provider}（來源）
+        </a>
+      </p>
+    </>
   );
 }

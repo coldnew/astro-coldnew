@@ -1,3 +1,9 @@
+## AEO-EMBED-SOURCE-20261214 — 嵌入內容保留可讀來源連結
+
+- [x] `<Embed>` 在頁面 HTML 中顯示作者提供的標題與原始來源連結；不支援的網址仍不輸出連結，iframe 的延後載入行為維持。
+- [x] 靜態渲染測試檢查來源連結及無效網址；4 個相關測試、Biome、Astro 型別檢查與公開建置通過。Node 24 重建筆記 UI，重啟後從 loopback 與 ZeroTier 位址確認 `/app`、`/api/workspace/pages` 都回應 200。
+- 發版評估：patch（公開文章的來源可讀性改善）；與其他未發布變更併入下一版，不為此任務單獨建立 tag，公開部署另行處理。
+
 ## AEO-PUBLISHED-LEADS-20261213 — 五篇公開文章補上可引用的開頭
 
 - [x] 兩篇 C++ Coding Agent、BusyBox RISC-V、Yocto Docker 與 LinPad 文章補上符合正文的開頭摘要、公開描述及 2026-12-13 修改日期；修正 Yocto Project 的來源連結。
