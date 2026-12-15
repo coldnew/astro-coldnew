@@ -51,6 +51,37 @@ describe('decideDraft', () => {
       ).action
     ).toBe('offer');
   });
+  it('resumes a lone draft whose writer is gone, as after iOS kills the app', () => {
+    const dead = draft({ session: 'dead' });
+    const gone = (s: string) => s === 'dead';
+    expect(decideDraft([dead], page, 'writer', undefined, gone)).toMatchObject({
+      action: 'restore',
+      draft: { session: 'dead' },
+    });
+    // Live writers, unknown liveness, stale bases and competing drafts still ask.
+    expect(decideDraft([dead], page, 'writer').action).toBe('offer');
+    expect(
+      decideDraft([dead], page, 'writer', undefined, () => false).action
+    ).toBe('offer');
+    expect(
+      decideDraft(
+        [{ ...dead, baseRevision: 'old' }],
+        page,
+        'writer',
+        undefined,
+        gone
+      ).action
+    ).toBe('offer');
+    expect(
+      decideDraft(
+        [dead, draft({ session: 'other', markdown: 'other edit' })],
+        page,
+        'writer',
+        undefined,
+        () => true
+      ).action
+    ).toBe('offer');
+  });
   it('does not retire an unapplied future merge just because the source matches disk', () => {
     const proposal = draft({
       markdown: page.markdown,

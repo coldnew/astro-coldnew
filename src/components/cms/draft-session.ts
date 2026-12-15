@@ -59,6 +59,65 @@ export function draftSession(storage?: SessionStorage) {
     return `${uniqueId()}-volatile`;
   }
 }
+const BEAT = 'notes-draft-alive:';
+const BEAT_MS = 5000;
+const STALE_MS = 30000;
+/** Web Locks need a secure context; plain-HTTP LAN access gets this heartbeat. */
+function startHeartbeat(session: string) {
+  const beat = () => {
+    try {
+      localStorage.setItem(`${BEAT}${session}`, String(Date.now()));
+    } catch {
+      /* Without storage, liveness stays unknown and drafts are only offered. */
+    }
+  };
+  try {
+    const day = Date.now() - 86_400_000;
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith(BEAT) && Number(localStorage.getItem(key)) < day)
+        localStorage.removeItem(key);
+  } catch {
+    /* Pruning is housekeeping only. */
+  }
+  beat();
+  setInterval(beat, BEAT_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') beat();
+  });
+}
+
+/**
+ * Tells whether no live document owns a draft session: from lifetime leases
+ * when the browser has Web Locks, else from a heartbeat older than 30 s.
+ * A merely frozen tab may read as gone; its pending save keeps its requestId
+ * and later edits meet a revision conflict, so resuming never overwrites.
+ * Undefined when the browser cannot tell, so callers must not assume death.
+ */
+export async function draftWriterGone(): Promise<
+  ((session: string) => boolean) | undefined
+> {
+  try {
+    const { held = [] } = await navigator.locks.query();
+    const live = new Set(held.map((lock) => lock.name ?? ''));
+    return (session) => !live.has(`notes-draft-owner:${session}`);
+  } catch {
+    /* No Web Locks: fall back to the heartbeat. */
+  }
+  try {
+    const now = Date.now();
+    const beats = new Map(
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith(BEAT))
+        .map((key) => [
+          key.slice(BEAT.length),
+          Number(localStorage.getItem(key)),
+        ])
+    );
+    return (session) => !(now - (beats.get(session) ?? 0) < STALE_MS);
+  } catch {
+    return undefined;
+  }
+}
 /** Read-only predecessor; it never authorizes writes to that namespace. */
 export const draftRecoverySession = () => recoverySession;
 
@@ -237,6 +296,7 @@ export function initializeDraftSession() {
       }
     }
     activeSession = session;
+    startHeartbeat(session);
     recoverySession = previous && previous !== session ? previous : undefined;
     copyAnnotationJournals(storage, candidate, session);
     const remember = () => {

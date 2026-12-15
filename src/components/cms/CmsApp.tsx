@@ -206,6 +206,7 @@ import {
   draftKey,
   draftRecoverySession,
   draftSession,
+  draftWriterGone,
   type NoteDraft,
   obsoleteDrafts,
 } from './note-drafts';
@@ -4207,7 +4208,10 @@ export function CmsApp() {
   }, []);
   const offerDraft = async (post: PostDetail, request: number) => {
     const inputVersion = inputVersionRef.current;
-    const all = await drafts.list().catch(() => []);
+    const [all, gone] = await Promise.all([
+      drafts.list().catch(() => []),
+      draftWriterGone(),
+    ]);
     const saved = {
       id: post.id,
       revision: post.revision,
@@ -4221,7 +4225,10 @@ export function CmsApp() {
       all,
       saved,
       draftSessionId,
-      predecessorSession
+      predecessorSession,
+      gone && drafts.isPersistent?.() !== false
+        ? (session) => !session.startsWith('retained:') && gone(session)
+        : undefined
     );
     if (decision.action === 'restore') {
       const source = decision.draft;

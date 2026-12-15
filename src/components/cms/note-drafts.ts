@@ -55,7 +55,11 @@ export type DraftStore = {
 
 export const draftKey = (page: string, session: string) => `${page}|${session}`;
 
-export { draftRecoverySession, draftSession } from './draft-session';
+export {
+  draftRecoverySession,
+  draftSession,
+  draftWriterGone,
+} from './draft-session';
 
 export type DraftDecision =
   | { action: 'none' }
@@ -80,7 +84,9 @@ export function decideDraft(
     form: Record<string, unknown>;
   },
   session: string,
-  recoverySession?: string
+  recoverySession?: string,
+  /** True when no live document owns that session (e.g. iOS killed the app). */
+  orphaned?: (session: string) => boolean
 ): DraftDecision {
   const relevant = drafts
     .filter(
@@ -97,20 +103,28 @@ export function decideDraft(
   const own =
     relevant.find((draft) => draft.session === session) ??
     relevant.find((draft) => draft.session === recoverySession);
+  // A lone draft whose writer is gone is resumed like our own instead of
+  // waiting behind an offer the user may never notice.
+  const resumable =
+    own?.session === session
+      ? own
+      : relevant.length === 1 && orphaned?.(relevant[0].session)
+        ? relevant[0]
+        : undefined;
   if (
-    own &&
-    own.session === session &&
-    !own.retained &&
-    own.offlineEdit === undefined &&
-    own.mergeDraft === undefined &&
-    own.recoveryCopy === undefined &&
-    (own.pendingSave === undefined ||
-      (isPendingNoteSave(own.pendingSave) &&
-        own.pendingSave.page === page.id &&
-        own.pendingSave.form.workspaceId === own.workspaceId)) &&
-    (own.pendingSave !== undefined || own.baseRevision === page.revision)
+    resumable &&
+    !resumable.retained &&
+    resumable.offlineEdit === undefined &&
+    resumable.mergeDraft === undefined &&
+    resumable.recoveryCopy === undefined &&
+    (resumable.pendingSave === undefined ||
+      (isPendingNoteSave(resumable.pendingSave) &&
+        resumable.pendingSave.page === page.id &&
+        resumable.pendingSave.form.workspaceId === resumable.workspaceId)) &&
+    (resumable.pendingSave !== undefined ||
+      resumable.baseRevision === page.revision)
   )
-    return { action: 'restore', draft: own };
+    return { action: 'restore', draft: resumable };
   const draft = own ?? relevant[0];
   return {
     action: 'offer',
