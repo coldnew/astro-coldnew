@@ -138,15 +138,26 @@ agentServer.listen(0, '127.0.0.1', () => {
   if (address && typeof address !== 'string')
     resolveAgentOrigin(`http://127.0.0.1:${address.port}`);
 });
-const server = transport.tls
+const httpsServer = transport.tls
   ? createHttpsServer(transport.tls, handler)
-  : createServer(handler);
+  : undefined;
+const server = httpsServer ?? createServer(handler);
 // Only this machine and NOTES_ALLOW_FROM (e.g. a private VPN range) may
 // connect, whichever interfaces the server listens on.
 const restrictClient = (socket: Socket) => {
   if (!isAllowedClient(socket.remoteAddress, allowList)) socket.destroy();
 };
 server.on('connection', restrictClient);
+// Pick up a renewed certificate (scripts/notes-cert.sh) without a restart;
+// a failed reload keeps serving the current one.
+if (httpsServer)
+  setInterval(
+    () =>
+      loadNotesTransport()
+        .then(({ tls }) => tls && httpsServer.setSecureContext(tls))
+        .catch((error) => console.error('TLS reload failed:', error.message)),
+    12 * 60 * 60 * 1000
+  ).unref();
 const redirectServer = transport.redirect
   ? createServer(httpsRedirect(transport.redirect.origin))
   : undefined;

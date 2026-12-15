@@ -23,7 +23,22 @@ rtk proxy mkcert -CAROOT
 
 依 [Apple 官方說明](https://support.apple.com/en-us/102390)，手動安裝的憑證不會自動取得 SSL 信任：在「設定 → 一般 → 關於本機 → 憑證信任設定」啟用該 root CA 的完整信任。記下安裝的 CA 名稱，日後不使用時可移除該描述檔。
 
-## 啟動
+## 免安裝憑證：DuckDNS + Let's Encrypt（目前使用）
+
+`coldnew.duckdns.org` 指向 ZeroTier 位址 `10.147.20.143`，只有 ZeroTier 內的裝置連得到；Let's Encrypt 憑證 Safari 原生信任，iPhone／iPad 不需安裝任何描述檔。憑證以 DNS-01 驗證取得，不需對外開放 port。
+
+1. 在 `.env`（不進 Git）放 `DUCKDNS_TOKEN=…`。
+2. `rtk proxy brew install lego`，再執行 `scripts/notes-cert.sh` 取得憑證，存放於 `~/Library/Application Support/blog-notes/lego/certificates/`（repo 外）。
+3. 以 HTTPS 443 啟動，原 HTTP 4321 另一個行程照舊運作：
+
+```sh
+C="$HOME/Library/Application Support/blog-notes/lego/certificates"
+rtk proxy env NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22,192.168.64.0/24 NOTES_TLS_CERT="$C/coldnew.duckdns.org.crt" NOTES_TLS_KEY="$C/coldnew.duckdns.org.key" node --import tsx scripts/notes-server.ts --host 0.0.0.0 --port 443
+```
+
+開啟 `https://coldnew.duckdns.org/app`。macOS 允許一般使用者監聽 443。`~/Library/LaunchAgents/org.coldnew.notes-cert.plist` 每天 04:17 執行 `notes-cert.sh`，到期前 30 天內才會續期（紀錄在 `~/Library/Logs/notes-cert.log`）；伺服器每 12 小時重新讀取憑證，續期後不必重啟，讀取失敗則沿用目前憑證。HTTP 與 HTTPS 是不同 origin，裝置上的草稿不會自動搬移，切換前先確認舊網址已儲存。
+
+## 啟動（mkcert 範例）
 
 切換前，先確認各裝置原 HTTP 分頁的筆記已成功儲存。HTTP 與 HTTPS 屬於不同 origin，瀏覽器的 IndexedDB 草稿與介面設定不會自動搬移；不要把新網址沒有舊草稿誤認為草稿已同步。伺服器上的 MDX 與附件仍是同一份。
 
