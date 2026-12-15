@@ -1,5 +1,6 @@
 import { downloadOfflinePage } from './offline-download';
 import { listOfflinePages } from './offline-store';
+import { syncOfflineEdits } from './offline-sync';
 
 type Listed = {
   id: string;
@@ -43,14 +44,17 @@ export async function mirrorAllPages(signal: AbortSignal) {
   }
 }
 
-/** Mirror now, whenever the device comes back online, and every 10 minutes. */
+/** Sync offline edits and mirror now, whenever the device comes back online, and every 10 minutes. */
 export function startOfflineMirror() {
   const controller = new AbortController();
   let running = false;
   const run = () => {
     if (running || document.visibilityState !== 'visible') return;
     running = true;
-    void mirrorAllPages(controller.signal)
+    // Send offline edits first so the refreshed copies include them.
+    void syncOfflineEdits()
+      .catch(() => 0)
+      .then(() => mirrorAllPages(controller.signal))
       .catch(() => {})
       .finally(() => {
         running = false;
