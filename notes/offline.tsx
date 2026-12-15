@@ -134,7 +134,7 @@ function OfflineReader() {
           : '無法連線到筆記伺服器'}
       </h1>
       <p>
-        僅開啟明確下載到此瀏覽器的頁面。離線編輯只保存為此裝置的待同步草稿；請保留未確認儲存的視窗。
+        連線時會自動在此裝置保存所有筆記的文字副本（附件需逐頁下載）。離線編輯只保存為此裝置的待同步草稿；請保留未確認儲存的視窗。
       </p>
       <nav>
         {!editing && <a href="/app">重新連線到工作區</a>}
@@ -144,65 +144,77 @@ function OfflineReader() {
       </nav>
       <OfflineDraftInventory locked={editing} />
       <OfflineAttachmentInventory locked={editing} />
-      {unavailable && (
-        <p role="status">
-          這個頁面未下載，離線時無法開啟。可閱讀下方已下載的頁面。
-        </p>
-      )}
-      <p>
-        {pages.length} 頁 ·{' '}
-        {(
-          pages.reduce((sum, page) => sum + page.bytes, 0) /
-          1024 /
-          1024
-        ).toFixed(2)}{' '}
-        MiB · 瀏覽器可能清除裝置資料，副本不是備份。
-      </p>
-      <label>
-        搜尋已下載頁面{' '}
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </label>
-      {message && <p role="status">{message}</p>}
-      <ul aria-label="已下載頁面">
-        {shown.map((page) => (
-          <li key={page.id}>
-            <button
-              type="button"
-              disabled={editing}
-              onClick={() => setSelected(page.id)}
-            >
-              {page.title}
-            </button>{' '}
-            <button
-              type="button"
-              disabled={editing}
-              aria-label={`移除離線副本：${page.title}`}
-              onClick={() => void remove([page.id])}
-            >
-              移除副本
-            </button>
-          </li>
-        ))}
-      </ul>
-      {query && !shown.length && (
-        <p>已下載頁面沒有符合的結果；未下載的頁面不在搜尋範圍內。</p>
-      )}
-      {pages.length > 0 && (
-        <details>
-          <summary>清除全部離線副本</summary>
-          <p>只移除此瀏覽器的閱讀副本，不刪除伺服器筆記或本機草稿。</p>
-          <button
-            type="button"
-            disabled={editing}
-            onClick={() => void remove()}
-          >
-            確認清除全部離線副本
-          </button>
-        </details>
+      {page ? (
+        <button
+          type="button"
+          disabled={editing}
+          onClick={() => setSelected('')}
+        >
+          ‹ 所有離線筆記
+        </button>
+      ) : (
+        <>
+          {unavailable && (
+            <p role="status">
+              這個頁面未下載，離線時無法開啟。可閱讀下方已下載的頁面。
+            </p>
+          )}
+          <p>
+            {pages.length} 頁 ·{' '}
+            {(
+              pages.reduce((sum, page) => sum + page.bytes, 0) /
+              1024 /
+              1024
+            ).toFixed(2)}{' '}
+            MiB · 瀏覽器可能清除裝置資料，副本不是備份。
+          </p>
+          <label>
+            搜尋已下載頁面{' '}
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          {message && <p role="status">{message}</p>}
+          <ul aria-label="已下載頁面">
+            {shown.map((page) => (
+              <li key={page.id}>
+                <button
+                  type="button"
+                  disabled={editing}
+                  onClick={() => setSelected(page.id)}
+                >
+                  {page.title}
+                </button>{' '}
+                <button
+                  type="button"
+                  disabled={editing}
+                  aria-label={`移除離線副本：${page.title}`}
+                  onClick={() => void remove([page.id])}
+                >
+                  移除副本
+                </button>
+              </li>
+            ))}
+          </ul>
+          {query && !shown.length && (
+            <p>已下載頁面沒有符合的結果；未下載的頁面不在搜尋範圍內。</p>
+          )}
+          {pages.length > 0 && (
+            <details>
+              <summary>清除全部離線副本</summary>
+              <p>只移除此瀏覽器的閱讀副本，不刪除伺服器筆記或本機草稿。</p>
+              <button
+                type="button"
+                disabled={editing}
+                onClick={() => void remove()}
+              >
+                確認清除全部離線副本
+              </button>
+            </details>
+          )}
+        </>
       )}
       {page && (
         <>

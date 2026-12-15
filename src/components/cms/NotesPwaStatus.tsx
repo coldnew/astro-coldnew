@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { registerNotesPwa } from './notes-pwa';
+import { startOfflineMirror } from './offline-mirror';
 import { subscribeWorkspaceEvents } from './workspace-events';
 import '../../styles/notes-pwa.css';
 
@@ -9,6 +10,7 @@ export function NotesPwaStatus() {
   const [dismissed, setDismissed] = useState('');
   useEffect(() => {
     const stop = import.meta.env.DEV ? () => {} : registerNotesPwa(setNotice);
+    const stopMirror = import.meta.env.DEV ? () => {} : startOfflineMirror();
     const disconnected = () => setOffline(true);
     const connected = () => setOffline(false);
     const error = subscribeWorkspaceEvents('error', disconnected);
@@ -16,6 +18,7 @@ export function NotesPwaStatus() {
     window.addEventListener('offline', disconnected);
     return () => {
       stop();
+      stopMirror();
       error();
       hello();
       window.removeEventListener('offline', disconnected);

@@ -82,7 +82,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         try {
-          const response = await fetch(request);
+          // A sleeping Mac or dropped VPN leaves the connection hanging rather
+          // than failing; fall back to the offline screen after a few seconds.
+          const response = await fetch(request, {
+            signal: AbortSignal.timeout(5000),
+          });
           if (response.status < 500) return response;
         } catch {
           /* The offline screen contains no note data or draft actions. */

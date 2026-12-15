@@ -33,7 +33,8 @@ async function boundedBody(response: Response, limit: number) {
 export async function downloadOfflinePage(
   id: string,
   signal: AbortSignal,
-  progress: (message: string) => void
+  progress: (message: string) => void,
+  { assets: withAssets = true }: { assets?: boolean } = {}
 ) {
   if (!window.isSecureContext || !('serviceWorker' in navigator))
     throw new Error('目前網址無法離線重開；請先設定受信任的 HTTPS。');
@@ -110,7 +111,7 @@ export async function downloadOfflinePage(
     throw new Error('本頁附件超過 128 個，未建立離線副本。');
   let bytes = new Blob([JSON.stringify(post), prepared.html]).size;
   const assets: OfflineAsset[] = [];
-  for (const [index, url] of prepared.urls.entries()) {
+  for (const [index, url] of (withAssets ? prepared.urls : []).entries()) {
     signal.throwIfAborted();
     progress(`正在下載附件 ${index + 1}／${prepared.urls.length}…`);
     const response = await fetch(url, {
