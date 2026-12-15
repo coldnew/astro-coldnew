@@ -15,3 +15,4 @@ body:has(.cms-block-pick-mode) .cms-format-toolbar { display: none !important; }
   body:has(.cms-format-toolbar:not([hidden])) .cms-annotation-adder { display: none; }
   body:has(.cms-cross-selection-colors) .cms-format-toolbar:not([hidden]) { display: flex; }
 }
+.cms-pick-done-label { display: none; }

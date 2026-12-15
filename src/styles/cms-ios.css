@@ -298,6 +298,12 @@
   .cms-shell:has(.cms-ai-drawer) .cms-tabbar,
   /* Sheets on <body> that take the bottom edge: inline AI, block selection. */
   body:has(.cms-inline-ai-sheet, .cms-block-selection-tools) .cms-tabbar { display: none; }
+  /* Multi-select bar: 完成, the count, 全選 and 複製 come first; the hint is noise. */
+  .cms-block-selection-tools[data-picking=true] .cms-pick-hint { display: none; }
+  .cms-block-selection-tools .cms-pick-done { order: -3; color: var(--cms-accent); font-weight: 600; }
+  .cms-block-selection-tools .cms-pick-done-label { display: inline; }
+  .cms-block-selection-tools > span:first-of-type { order: -2; }
+  .cms-block-selection-tools .cms-pick-primary { order: -1; color: var(--cms-accent); }
 }
 @keyframes ios-sheet-in { from { transform: translateY(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .cms-compact-note-actions[open] .cms-compact-note-panel { animation: none; } }

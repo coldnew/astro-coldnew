@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { type MouseEvent, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Editor } from 'slate';
+import { Editor, Node as SlateNode } from 'slate';
 import { NOTE_COLOR_LABELS, NOTE_COLORS } from '../../lib/note-colors';
 import {
   CONVERTIBLE,
@@ -112,6 +112,24 @@ export function BlockDeletionControls({
    */
   const [held, setHeld] = useState<string[] | null>(null);
   const selected = picking.ids ?? held ?? current;
+  const [copied, setCopied] = useState(false);
+  const allPicked =
+    picking.ids !== null &&
+    selected.length === Object.keys(editor.getEditorValue()).length;
+  const copyPlain = async () => {
+    const value = editor.getEditorValue();
+    const text = [...selected]
+      .sort((a, b) => (value[a]?.meta.order ?? 0) - (value[b]?.meta.order ?? 0))
+      .map((id) =>
+        (editor.blockEditorsMap[id]?.children ?? [])
+          .map((node) => SlateNode.string(node))
+          .join('\n')
+      )
+      .join('\n');
+    await copyText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!held) return;
@@ -270,12 +288,29 @@ export function BlockDeletionControls({
             }}
           >
             <span>已選取 {selected.length} 個區塊</span>
-            {picking.ids !== null && <span>點選區塊以加入或取消選取</span>}
             {picking.ids !== null && (
-              <button type="button" onClick={() => pickAllBlocks(editor)}>
-                全選
+              <span className="cms-pick-hint">點選區塊以加入或取消選取</span>
+            )}
+            {picking.ids !== null && (
+              <button
+                type="button"
+                className="cms-pick-primary"
+                onClick={() =>
+                  allPicked ? picking.cancel() : pickAllBlocks(editor)
+                }
+              >
+                {allPicked ? '取消全選' : '全選'}
               </button>
             )}
+            <button
+              type="button"
+              className="cms-pick-primary"
+              disabled={!selected.length}
+              onClick={() => void copyPlain()}
+            >
+              <Copy size={15} />
+              {copied ? '已複製' : '複製'}
+            </button>
             {picking.ids !== null && (
               <button type="button" onClick={picking.extend}>
                 延伸到下一段（整段）
@@ -417,6 +452,7 @@ export function BlockDeletionControls({
             </button>
             <button
               type="button"
+              className="cms-pick-done"
               aria-label="取消區塊選取"
               onClick={() => {
                 setHeld(null);
@@ -425,6 +461,7 @@ export function BlockDeletionControls({
               }}
             >
               <X size={15} />
+              <span className="cms-pick-done-label">完成</span>
             </button>
           </div>,
           document.body
