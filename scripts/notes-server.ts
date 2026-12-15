@@ -158,6 +158,16 @@ if (httpsServer)
         .catch((error) => console.error('TLS reload failed:', error.message)),
     12 * 60 * 60 * 1000
   ).unref();
+// NOTES_ALSO_HTTP_PORT keeps an existing plain-HTTP address working next to
+// HTTPS in this same process: two servers on one workspace contend for its lock.
+const alsoHttpPort = transport.tls
+  ? process.env.NOTES_ALSO_HTTP_PORT
+  : undefined;
+const alsoHttpServer = alsoHttpPort ? createServer(handler) : undefined;
+alsoHttpServer?.on('connection', restrictClient);
+alsoHttpServer?.listen(Number(alsoHttpPort), host, () =>
+  console.log(`Notes HTTP (same workspace): http://${host}:${alsoHttpPort}`)
+);
 const redirectServer = transport.redirect
   ? createServer(httpsRedirect(transport.redirect.origin))
   : undefined;
@@ -185,6 +195,8 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const)
     api.closeEvents();
     agentServer.close();
     redirectServer?.close();
+    alsoHttpServer?.close();
+    setTimeout(() => alsoHttpServer?.closeAllConnections(), 2000).unref();
     server.close(() => {
       void api.close().finally(() => process.exit(0));
     });

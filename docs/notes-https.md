@@ -29,11 +29,11 @@ rtk proxy mkcert -CAROOT
 
 1. 在 `.env`（不進 Git）放 `DUCKDNS_TOKEN=…`。
 2. `rtk proxy brew install lego`，再執行 `scripts/notes-cert.sh` 取得憑證，存放於 `~/Library/Application Support/blog-notes/lego/certificates/`（repo 外）。
-3. 以 HTTPS 443 啟動，原 HTTP 4321 另一個行程照舊運作：
+3. 以同一個行程啟動 HTTPS 443，並以 `NOTES_ALSO_HTTP_PORT=4321` 保留原 HTTP 網址（兩個行程共用同一工作區會互搶工作區鎖，出現「另一個程序正在更新筆記工作區」503）：
 
 ```sh
 C="$HOME/Library/Application Support/blog-notes/lego/certificates"
-rtk proxy env NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22,192.168.64.0/24 NOTES_TLS_CERT="$C/coldnew.duckdns.org.crt" NOTES_TLS_KEY="$C/coldnew.duckdns.org.key" node --import tsx scripts/notes-server.ts --host 0.0.0.0 --port 443
+rtk proxy env NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22,192.168.64.0/24 NOTES_TLS_CERT="$C/coldnew.duckdns.org.crt" NOTES_TLS_KEY="$C/coldnew.duckdns.org.key" NOTES_ALSO_HTTP_PORT=4321 node --import tsx scripts/notes-server.ts --host 0.0.0.0 --port 443
 ```
 
 開啟 `https://coldnew.duckdns.org/app`。macOS 允許一般使用者監聽 443。`~/Library/LaunchAgents/org.coldnew.notes-cert.plist` 每天 04:17 執行 `notes-cert.sh`，到期前 30 天內才會續期（紀錄在 `~/Library/Logs/notes-cert.log`）；伺服器每 12 小時重新讀取憑證，續期後不必重啟，讀取失敗則沿用目前憑證。HTTP 與 HTTPS 是不同 origin，裝置上的草稿不會自動搬移，切換前先確認舊網址已儲存。
@@ -58,6 +58,7 @@ rtk proxy env NOTES_HOST=0.0.0.0 NOTES_PORT=8443 NOTES_ALLOW_FROM=10.147.20.0/24
 | `NOTES_PORT` | 主 listener；有 TLS 時為 HTTPS，否則為 HTTP，預設 4324。 |
 | `NOTES_HTTP_PORT` | 可選的 HTTP 轉址 listener，應與主 port 不同；未設定就不另開 HTTP。 |
 | `NOTES_HTTPS_ORIGIN` | HTTP 轉址必填的 HTTPS origin，不能含帳密、路徑、query 或 hash。 |
+| `NOTES_ALSO_HTTP_PORT` | 有 TLS 時，同一行程另開一個一般 HTTP port，提供完整筆記與 API（不轉址），用於保留舊網址。 |
 | `NOTES_HOST`／`NOTES_ALLOW_FROM` | 監聽介面與允許的來源；HTTPS 和轉址均適用。 |
 
 僅開 HTTPS 時，同時省略 `NOTES_HTTP_PORT` 與 `NOTES_HTTPS_ORIGIN`。憑證缺一、無法讀取、PEM 無效或 key 不相符，會停止啟動，不降回 HTTP。最低 TLS 1.2；使用 [Node 官方 HTTPS API](https://nodejs.org/api/https.html#httpscreateserveroptions-requestlistener)。本專案目前採 IP 來源限制，沒有登入 cookie，因此沒有虛構 cookie 的 Secure 驗收；未來加入認證時另驗。
