@@ -165,10 +165,51 @@
   .cms-recent-icon { flex: 0 0 auto; width: 30px; height: 30px; }
   .cms-recent-page strong { flex: 1; -webkit-line-clamp: 2; font-size: 17px; }
   .cms-recent-page small { margin: 0; flex: 0 0 auto; }
-  .cms-sidebar { width: min(340px, calc(100vw - 56px)); }
-  .cms-sidebar-backdrop { inset: 0 0 0 min(340px, calc(100vw - 56px)); }
+  /* Pages list: full screen like a Notes folder, pages first. */
+  .cms-sidebar { width: 100vw; border-right: 0; }
+  .cms-sidebar-backdrop { display: none; }
+  .cms-sidebar-header { padding-right: 44px; }
+  .cms-sidebar-close { z-index: 2; }
+  .cms-sidebar > .cms-side-pages-head { order: 1; }
+  .cms-sidebar > .cms-post-list { order: 2; flex-shrink: 0; }
+  .cms-sidebar > .cms-side-nav { order: 3; margin-top: 16px; }
+  .cms-sidebar > .cms-side-section { order: 4; }
+  .cms-sidebar > .cms-side-footer { order: 5; }
+  .cms-post-list .cms-tree-page { min-height: 44px; font-size: 17px; }
+  /* 新增子頁面 is also in the row's … menu. */
+  .cms-post-list .cms-tree-actions button + button { display: none; }
   /* The tools menu rises from the bottom like an action sheet. */
   .cms-compact-note-panel { left: 8px !important; right: 8px; width: auto; max-width: none !important; }
+  .cms-compact-note-actions[open] .cms-compact-note-panel { border: 0; border-radius: 14px; animation: ios-sheet-in .25s ease-out; }
+  /* Dims the page under the sheet; a tap on it closes the sheet (outside pointerdown). Below the z-30 top bar that holds the sheet. */
+  .cms-shell:has(.cms-compact-note-actions[open])::after { content: ''; position: fixed; inset: 0; z-index: 29; background: rgb(0 0 0 / .3); }
+
+  /* Note screen: a navigation bar and one slim action row, then the text. */
+  .cms-shell:has(.cms-note-title) .cms-topbar :is(.cms-workspace-home-link, .cms-workspace-home-link + span) { display: none; }
+  .cms-topbar > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; }
+  .cms-topbar .cms-page-presence { display: none; }
+  .cms-topbar .cms-publication-chip { order: 2; }
+  .cms-topbar .cms-compact-note-actions { flex: 0 0 auto; }
+  .cms-topbar .cms-compact-note-actions > summary { min-width: 44px; }
+  .cms-topbar .cms-compact-note-actions > summary > span { display: none; }
+  .cms-topbar .cms-save-status {
+    order: 2; flex: 1 1 0; min-width: 0; padding: 0 6px; text-align: end;
+    font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .cms-topbar > .cms-page-actions { margin-left: 0; }
+  /* Word count and reading time are also in page settings. */
+  .cms-editor-status { display: none; }
+  .cms-page-heading { padding-top: 4px; }
+  .cms-page-affordances { position: static; gap: 4px; margin-left: -8px; }
+  .cms-page-affordances button { min-width: 44px; min-height: 36px; padding: 0 8px; font-size: 0; }
+  .cms-page-affordances button svg { width: 20px; height: 20px; }
+  .cms-mobile-edit-actions { gap: 4px; }
+  .cms-mobile-edit-history button { min-width: 44px; padding: 0; font-size: 0; }
+  .cms-mobile-edit-history button svg { width: 20px; height: 20px; }
+  .cms-mobile-insert-label { display: none; }
+  .cms-mobile-edit-actions :is(.cms-mobile-edit-history button, .cms-block-tools > summary) { border: 0; background: transparent; color: var(--ios-tint); }
+  .cms-mobile-edit-history button:disabled { color: var(--ios-label-3); }
+  .cms-mobile-edit-actions :is(.cms-mobile-edit-history button, .cms-block-tools > summary) { min-height: 36px; }
 
   .cms-tabbar {
     position: fixed; inset: auto 0 0; z-index: 90;
@@ -194,6 +235,8 @@
   /* Sheets on <body> that take the bottom edge: inline AI, block selection. */
   body:has(.cms-inline-ai-sheet, .cms-block-selection-tools) .cms-tabbar { display: none; }
 }
+@keyframes ios-sheet-in { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cms-compact-note-actions[open] .cms-compact-note-panel { animation: none; } }
 @media (pointer: coarse) and (max-width: 640px) and (prefers-reduced-transparency: reduce) {
   .cms-topbar, .cms-tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--ios-cell); }
 }
