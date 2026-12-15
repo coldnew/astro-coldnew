@@ -401,6 +401,7 @@ import {
   ShieldCheck,
   Sigma,
   Smile,
+  Tag as TagIcon,
   Sparkles,
   SquarePen,
   Star,
@@ -10138,6 +10139,17 @@ export function CmsApp() {
                   onClick={() => setDecorPicker('cover')}
                 >
                   <ImageIcon size={14} aria-hidden="true" /> 新增封面
+                </button>
+              )}
+              {!splitList(form.tags).length && (
+                <button
+                  type="button"
+                  disabled={Boolean(
+                    pageLocked || conflict || selectedPost?.deletedAt
+                  )}
+                  onClick={() => setTagPickerOpen(true)}
+                >
+                  <TagIcon size={14} aria-hidden="true" /> 新增標籤
                 </button>
               )}
               <button type="button" popoverTarget="note-page-settings">

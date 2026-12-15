@@ -298,6 +298,14 @@
   .cms-shell:has(.cms-ai-drawer) .cms-tabbar,
   /* Sheets on <body> that take the bottom edge: inline AI, block selection. */
   body:has(.cms-inline-ai-sheet, .cms-block-selection-tools) .cms-tabbar { display: none; }
+  /* Tag picker: a full-width sheet at the top so the iOS keyboard never covers
+     the field or the matches (it opens with the keyboard up). Inline placement
+     from menu-placement is overridden. */
+  .cms-tag-picker { inset: calc(var(--keyboard-top, 0px) + max(8px, env(safe-area-inset-top))) 8px auto 8px !important; width: auto !important; max-height: 45dvh !important; padding: 8px; border-radius: 14px; }
+  .cms-tag-picker input { font-size: 17px; padding: 10px 8px; }
+  .cms-tag-picker input:focus-visible { outline: 0; border-bottom-color: var(--cms-accent); }
+  .cms-tag-picker button { min-height: 44px; font-size: 17px; }
+  .cms-tag-picker .cms-tag-picker-selected button { min-height: 36px; font-size: 15px; }
   /* Multi-select bar: 完成, the count, 全選 and 複製 come first; the hint is noise. */
   .cms-block-selection-tools[data-picking=true] .cms-pick-hint { display: none; }
   .cms-block-selection-tools .cms-pick-done { order: -3; color: var(--cms-accent); font-weight: 600; }

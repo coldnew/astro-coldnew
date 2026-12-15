@@ -270,6 +270,28 @@ export function NoteTags({
               </div>
             ))}
         </section>
+        {selected.length > 0 && (
+          <div
+            className="cms-tag-picker-selected"
+            role="group"
+            aria-label="已加入的標籤"
+          >
+            {selected.map((tag) => (
+              <button
+                type="button"
+                key={tag}
+                disabled={disabled}
+                aria-label={`移除標籤 ${tag}`}
+                onClick={() =>
+                  onChange(selected.filter((value) => value !== tag))
+                }
+              >
+                {tag}
+                <X size={12} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        )}
         <div className="cms-tag-options">
           {term && !selected.includes(term) && (
             <button type="button" onClick={() => add(term)}>
