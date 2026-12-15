@@ -1769,6 +1769,7 @@ p.notes-ai-connection[data-tone=error] { border-left-color: var(--cms-c-d44c47);
 .cms-mdx-source .cm-editor { height: 100%; }
 .cms-mdx-source .cm-scroller { max-width: 100%; }
 .cms-mdx-source .cm-content { user-select: text; }
+.cms-editor[data-composing] .yoopta-placeholder::before { content: none; }
 
 .cms-mdx-source { display: flex; flex-direction: column; }
 .cms-codemirror { flex: 1; min-height: 0; }

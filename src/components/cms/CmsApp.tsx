@@ -10952,12 +10952,15 @@ export function CmsApp() {
                     target.closest('input,textarea,select,.cm-editor')
                   )
                     return;
+                  // Yoopta's placeholder only sees committed text; hide it under the IME's.
+                  event.currentTarget.toggleAttribute('data-composing', true);
                   ime.current.start();
                   closeYooptaSlash();
                   imeLinkMenu.current.keep(pageLinkMenuRef.current);
                   setLinkMenu(null);
                 }}
                 onCompositionEnd={(event) => {
+                  event.currentTarget.removeAttribute('data-composing');
                   const target =
                     event.target instanceof HTMLElement ? event.target : null;
                   if (
