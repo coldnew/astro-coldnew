@@ -126,6 +126,12 @@
 
   /* Editor text at iOS reading sizes. */
   .cms-editor { --reading-size: 17px; --reading-line: 30px; }
+  /* Text sits centred: 40px each side. The right 36px stays the block "…" gutter
+     (cms-native-selection.css), so the left gets the same inset and the title lines up. */
+  .cms-block-interaction { padding-inline-start: 24px; }
+  .cms-editor-surface { margin-inline-end: -12px; }
+  .cms-touch-block-menu { inset-inline-end: -4px; }
+  .cms-page-heading { width: auto; margin-inline: 40px; }
   .cms-editor-status { color: var(--ios-label-2); font-size: 13px; }
 }
 
@@ -222,7 +228,8 @@
   .cms-page-affordances { position: static; gap: 4px; margin-left: -8px; }
   .cms-page-affordances button { min-width: 44px; min-height: 36px; padding: 0 8px; font-size: 0; }
   .cms-page-affordances button svg { width: 20px; height: 20px; }
-  .cms-mobile-edit-actions { gap: 4px; }
+  /* Icons line up with the title and text at 40px (each icon is centred in a 44px button). */
+  .cms-mobile-edit-actions { gap: 4px; margin-inline-start: 15px; }
   .cms-mobile-edit-history button { min-width: 44px; padding: 0; font-size: 0; }
   .cms-mobile-edit-history button svg { width: 20px; height: 20px; }
   .cms-mobile-insert-label { display: none; }
