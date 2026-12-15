@@ -1,3 +1,8 @@
+## PUBLIC-WATERMARK-DEPLOY-20261215 — 部署公開圖片浮水印
+
+- [x] 從固定在 `1db57ead` 的獨立工作樹與現有公開快照建置，`verify:release` 通過；Pages 部署 commit `799abb880` 推送至遠端 `master`，GitHub Pages build 成功。線上 `build-info.json` 指向 `1db57ead`；抽樣 WebP 與部署產物雜湊相同，像素浮水印可解碼且對上 XMP 文章來源。IndexNow 接受 308 個網址。
+- 發版評估：no release（公開網站部署，與軟體版本 tag 分開）；不建立 tag。
+
 ## PIXEL-WATERMARK-20261215 — 公開圖片加入可驗證的隱形浮水印
 
 - [x] 比較 GitHub 上的 DWT／DCT、Rust resilient、瀏覽器疊圖與 Adobe TrustMark；選用 TrustMark P，將文章 canonical URL 的 40-bit 摘要嵌入公開圖片像素，並保留可直接讀取的 XMP 來源資訊。
