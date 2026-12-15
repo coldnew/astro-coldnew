@@ -137,8 +137,11 @@ self.addEventListener('fetch', (event) => {
 });
 
 // Read-only capability handshake: old active shells must not promise a reader
-// that exists only in a waiting update. No activation or content messages.
+// that exists only in a waiting update. Activation happens only when the user
+// presses 立即更新 (notes-skip-waiting); no content messages.
 self.addEventListener('message', (event) => {
+  // shortcut: other open windows keep the old page and lose its cached lazy chunks offline; fine while one phone window is the norm.
+  if (event.data === 'notes-skip-waiting') void self.skipWaiting();
   if (event.data === 'notes-offline-reader-capability')
     event.ports?.[0]?.postMessage({ offlineReading: 1 });
 });

@@ -1,5 +1,16 @@
 type PwaNotice = 'update' | 'unavailable';
 
+/** User-chosen update: activate the waiting shell, then reload this window. Unsent text resumes from notes-drafts. */
+export async function applyNotesUpdate() {
+  const waiting = (await navigator.serviceWorker.getRegistration('/'))?.waiting;
+  if (!waiting) return window.location.reload();
+  // statechange, not controllerchange: a window the old worker never controlled gets no controllerchange.
+  waiting.addEventListener('statechange', () => {
+    if (waiting.state === 'activated') window.location.reload();
+  });
+  waiting.postMessage('notes-skip-waiting');
+}
+
 /** Updates wait for every old tab to close. Never reload an editor or clear drafts. */
 export function registerNotesPwa(notify: (notice: PwaNotice) => void) {
   if (!window.isSecureContext || !('serviceWorker' in navigator))

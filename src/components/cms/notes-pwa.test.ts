@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { registerNotesPwa } from './notes-pwa';
+import { applyNotesUpdate, registerNotesPwa } from './notes-pwa';
 
 afterEach(() => vi.unstubAllGlobals());
 function setup(secure = true) {
@@ -64,4 +64,24 @@ test('registration errors and late completion are harmless to editing', async ()
   registerNotesPwa(late)();
   await Promise.resolve();
   expect(late).not.toHaveBeenCalled();
+});
+
+test('update now activates the waiting worker and reloads only after the switch', async () => {
+  const f = setup();
+  vi.stubGlobal('navigator', {
+    serviceWorker: { getRegistration: vi.fn(async () => f.registration) },
+  });
+  const waiting = Object.assign(new EventTarget(), {
+    state: 'installed',
+    postMessage: vi.fn(),
+  });
+  f.registration.waiting = waiting;
+  await applyNotesUpdate();
+  expect(waiting.postMessage).toHaveBeenCalledWith('notes-skip-waiting');
+  waiting.state = 'activating';
+  waiting.dispatchEvent(new Event('statechange'));
+  expect(f.window.location.reload).not.toHaveBeenCalled();
+  waiting.state = 'activated';
+  waiting.dispatchEvent(new Event('statechange'));
+  expect(f.window.location.reload).toHaveBeenCalledOnce();
 });

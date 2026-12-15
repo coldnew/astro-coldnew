@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { registerNotesPwa } from './notes-pwa';
+import { applyNotesUpdate, registerNotesPwa } from './notes-pwa';
 import { startOfflineMirror } from './offline-mirror';
 import { subscribeWorkspaceEvents } from './workspace-events';
 import '../../styles/notes-pwa.css';
@@ -46,7 +46,10 @@ export function NotesPwaStatus() {
       )}
       {notice === 'update' && (
         <p>
-          新版介面已準備好。請先完成儲存，再關閉所有工作區視窗並重新開啟，以使用新版。
+          新版介面已準備好。確認顯示「筆記已儲存」後即可更新；未送出的文字會在重新載入後自動恢復。{' '}
+          <button type="button" onClick={() => void applyNotesUpdate()}>
+            立即更新
+          </button>
         </p>
       )}
       {notice === 'unavailable' && (
