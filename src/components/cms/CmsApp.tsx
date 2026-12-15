@@ -325,6 +325,7 @@ import {
   THEME_KEY,
   type ThemePreference,
 } from './theme';
+import { pickAllBlocks } from './touch-block-selection';
 import { extendTouchTextSelection } from './touch-text-selection';
 import { requestTrash } from './trash-client';
 import { useAiChats, useAiDrawerChat } from './use-ai-chats';
@@ -11273,6 +11274,15 @@ export function CmsApp() {
                                                   : '批注'}
                                               </FloatingToolbar.Button>
                                             )}
+                                            <FloatingToolbar.Button
+                                              className="cms-touch-selection-action"
+                                              aria-label="全選所有區塊"
+                                              onClick={() =>
+                                                pickAllBlocks(editor)
+                                              }
+                                            >
+                                              全選
+                                            </FloatingToolbar.Button>
                                             <FloatingToolbar.Button
                                               className="cms-touch-selection-action"
                                               aria-label="選取整段"

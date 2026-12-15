@@ -1,7 +1,11 @@
 import { createYooptaEditor } from '@yoopta/editor';
 import { expect, test } from 'vitest';
 import { loadMdx, saveMdx } from './mdx-adapter';
-import { movePickedBlocks } from './touch-block-selection';
+import {
+  movePickedBlocks,
+  PICK_BLOCKS_EVENT,
+  pickAllBlocks,
+} from './touch-block-selection';
 
 function setup() {
   const loaded = loadMdx('Alpha.\n\nBravo.\n\nCharlie.\n\nDelta.\n');
@@ -42,4 +46,18 @@ test('boundaries, removed ids and read-only editors leave content unchanged', ()
   movePickedBlocks(editor, [ids[0]], 1);
   expect(text()).toBe(before);
   expect(editor.historyStack.undos).toHaveLength(0);
+});
+
+test('select all picks every block in document order', () => {
+  const { editor, ids } = setup();
+  // Node test run: an EventTarget stands in for window.
+  Object.assign(globalThis, { window: new EventTarget() });
+  let picked: string[] | undefined;
+  const seen = (event: Event) => {
+    picked = (event as CustomEvent<{ blockIds: string[] }>).detail.blockIds;
+  };
+  window.addEventListener(PICK_BLOCKS_EVENT, seen);
+  pickAllBlocks(editor);
+  window.removeEventListener(PICK_BLOCKS_EVENT, seen);
+  expect(picked).toEqual(ids);
 });

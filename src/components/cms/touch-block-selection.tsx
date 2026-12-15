@@ -9,6 +9,14 @@ export function beginBlockPicking(blockId: string, blockIds = [blockId]) {
   );
 }
 
+/** Safari cannot select across blocks, so "select all" picks every block. */
+export function pickAllBlocks(editor: YooEditor) {
+  const ids = Object.values(editor.getEditorValue())
+    .sort((a, b) => a.meta.order - b.meta.order)
+    .map((block) => block.id);
+  if (ids[0]) beginBlockPicking(ids[0], ids);
+}
+
 /** Explicit tap mode leaves ordinary text selection and scrolling to Safari. */
 export function useTouchBlockSelection(editor: YooEditor) {
   const [ids, setIds] = useState<string[] | null>(null);

@@ -33,6 +33,7 @@ import { setColor } from './text-format';
 import { TouchBlockDrag } from './touch-block-drag';
 import {
   movePickedBlocks,
+  pickAllBlocks,
   useTouchBlockSelection,
 } from './touch-block-selection';
 import '../../styles/cms-native-selection.css';
@@ -270,6 +271,11 @@ export function BlockDeletionControls({
           >
             <span>已選取 {selected.length} 個區塊</span>
             {picking.ids !== null && <span>點選區塊以加入或取消選取</span>}
+            {picking.ids !== null && (
+              <button type="button" onClick={() => pickAllBlocks(editor)}>
+                全選
+              </button>
+            )}
             {picking.ids !== null && (
               <button type="button" onClick={picking.extend}>
                 延伸到下一段（整段）
