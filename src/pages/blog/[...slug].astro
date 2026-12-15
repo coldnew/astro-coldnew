@@ -1,9 +1,9 @@
 ---
 import { type CollectionEntry, render } from 'astro:content';
 import SimpleBlogPost from '../../layouts/SimpleBlogPost.astro';
+import { articleMdxComponents } from '../../lib/article-headings';
 import { getPublicPosts } from '../../lib/public-posts';
 import { getMetaConfig } from '../../lib/source';
-import mdxComponents from '../../mdx-components';
 
 export async function getStaticPaths() {
   const posts = await getPublicPosts();
@@ -82,15 +82,16 @@ if (post.isRedirect && post.redirectTo) {
 }
 
 const { Content, headings } = await render(post);
+const shiftHeadings = headings.some((heading) => heading.depth === 1);
 
 const toc = headings.map((h) => ({
   id: h.slug,
   title: h.text,
-  depth: h.depth,
+  depth: Math.min(6, h.depth + (shiftHeadings ? 1 : 0)),
   url: `#${h.slug}`,
 }));
 ---
 
 <SimpleBlogPost {...post.data} postId={post.id} body={post.body} toc={toc}>
-	<Content components={mdxComponents} />
+	<Content components={articleMdxComponents(shiftHeadings)} />
 </SimpleBlogPost>
