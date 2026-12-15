@@ -211,6 +211,9 @@
   .cms-mobile-edit-history button:disabled { color: var(--ios-label-3); }
   .cms-mobile-edit-actions :is(.cms-mobile-edit-history button, .cms-block-tools > summary) { min-height: 36px; }
 
+  /* The AI sheet reaches the screen edge: keep its text box above the Home indicator. */
+  .cms-ai-drawer { padding-bottom: env(safe-area-inset-bottom); }
+
   .cms-tabbar {
     position: fixed; inset: auto 0 0; z-index: 90;
     display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -232,6 +235,7 @@
   .cms-shell.sidebar-open .cms-tabbar,
   .cms-shell:has(.cms-compact-note-actions[open]) .cms-tabbar,
   .cms-shell:has(dialog[open]) .cms-tabbar,
+  .cms-shell:has(.cms-ai-drawer) .cms-tabbar,
   /* Sheets on <body> that take the bottom edge: inline AI, block selection. */
   body:has(.cms-inline-ai-sheet, .cms-block-selection-tools) .cms-tabbar { display: none; }
 }

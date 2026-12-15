@@ -2139,7 +2139,7 @@ body:has(.cms-cross-selection-colors) .cms-format-toolbar { display: none; }
 .cms-chat-composer textarea { width: 100%; box-sizing: border-box; min-height: 28px; max-height: 180px; padding: 0; border: 0; background: transparent; font: inherit; line-height: 1.5; resize: none; field-sizing: content; outline: none; box-shadow: none; color: inherit; }
 /* The box shows focus; the page-wide focus ring would draw a second one inside it. */
 .cms-chat-composer textarea:focus, .cms-page .cms-chat-composer textarea:focus-visible { outline: none; box-shadow: none; }
-.cms-chat-composer-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cms-chat-composer-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .cms-chat-send-btn { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--cms-accent); color: var(--cms-bg); cursor: pointer; flex: none; }
 .cms-chat-send-btn:disabled { background: var(--cms-border-strong); cursor: default; }
 .cms-chat-icon-btn { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; padding: 6px; border: 0; border-radius: 6px; background: transparent; color: var(--cms-text-faint); cursor: pointer; }
