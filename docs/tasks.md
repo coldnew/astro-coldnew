@@ -1,3 +1,10 @@
+## AEO-CYANOGENMOD-LEADS-20261215 — 舊版 Android 文章提供可引用的版本差異
+
+- [x] HTC One X 的 CM9 與 CM10.2 文章原本使用相同的搜尋描述開頭；分別補上對應分支、原始碼及裝置檔案的直接摘要，並標明這是 2013 年的實作流程，避免把舊套件與刷機步驟誤讀為現行指引。
+- [x] 透過既有發布快照流程重新發布兩篇，保留原始發表日期、既有網址與正文指令；確認新快照的 description、開頭與 2026-12-15 修改日期。
+- [x] 571 頁完整建置通過；正式 HTML 的兩份描述不同，直接答案在正文中可讀，`article:published_time` 保留 2013 年原日期、`article:modified_time` 為 2026-12-15，兩個舊版短網址仍產出。
+- 發版評估：no release（公開文章內容更新）；不建立軟體版本 tag，公開部署另行進行。
+
 ## AEO-ARTICLE-HEADINGS-DEPLOY-20261215 — 部署文章標題層級改善
 
 - [x] 從乾淨的 `6e5e384f` 獨立工作樹建置並通過 `verify:release`；Pages 部署 commit `e3d1f497d` 推送遠端 `master`，GitHub Pages build 成功。線上 `build-info.json` 指向 `6e5e384f` 且 `dirty: false`；抽樣 Zephyr 文章回應 200，只有一個 H1，正文 H2 與目錄錨點相符。IndexNow 接受 122 個網址。
