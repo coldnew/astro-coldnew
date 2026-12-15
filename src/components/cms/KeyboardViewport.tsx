@@ -54,6 +54,18 @@ export function KeyboardViewport({ enabled }: { enabled: boolean }) {
     document.body.append(spacer);
     let frame = 0;
     let composing = false;
+    const root = document.documentElement.style;
+    // iOS moves the visible area down under the keyboard; the sticky top bar follows it via --keyboard-top.
+    const follow = () => {
+      const keyboard =
+        matchMedia('(pointer: coarse)').matches &&
+        viewport.scale === 1 &&
+        innerHeight - viewport.height > 100;
+      root.setProperty(
+        '--keyboard-top',
+        `${keyboard ? Math.max(0, viewport.offsetTop) : 0}px`
+      );
+    };
     const reveal = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
@@ -126,7 +138,10 @@ export function KeyboardViewport({ enabled }: { enabled: boolean }) {
     document.addEventListener('compositionstart', start);
     document.addEventListener('compositionend', end);
     viewport.addEventListener('resize', reveal);
+    viewport.addEventListener('resize', follow);
+    viewport.addEventListener('scroll', follow);
     reveal();
+    follow();
     return () => {
       cancelAnimationFrame(frame);
       spacer.remove();
@@ -135,6 +150,9 @@ export function KeyboardViewport({ enabled }: { enabled: boolean }) {
       document.removeEventListener('compositionstart', start);
       document.removeEventListener('compositionend', end);
       viewport.removeEventListener('resize', reveal);
+      viewport.removeEventListener('resize', follow);
+      viewport.removeEventListener('scroll', follow);
+      root.removeProperty('--keyboard-top');
     };
   }, [enabled]);
   return null;

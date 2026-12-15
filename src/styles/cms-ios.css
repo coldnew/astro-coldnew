@@ -186,6 +186,8 @@
   .cms-shell:has(.cms-compact-note-actions[open])::after { content: ''; position: fixed; inset: 0; z-index: 29; background: rgb(0 0 0 / .3); }
 
   /* Note screen: a navigation bar and one slim action row, then the text. */
+  /* Set by KeyboardViewport: keeps the bar in sight while the keyboard is up. */
+  .cms-topbar { top: var(--keyboard-top, 0px); }
   .cms-shell:has(.cms-note-title) .cms-topbar :is(.cms-workspace-home-link, .cms-workspace-home-link + span) { display: none; }
   .cms-topbar > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; }
   .cms-topbar .cms-page-presence { display: none; }
@@ -229,6 +231,8 @@
   .notes-settings-content { padding: 16px max(16px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
   /* 16px stops iOS zooming into a focused field. */
   .notes-settings-content :is(input:not([type=checkbox]), textarea, select) { font-size: 16px; }
+  /* Under 16px, iOS zooms in on focus and the keyboard layout fixes stop applying. */
+  .cms-source-host .cm-editor { font-size: 16px; }
 
   /* Page settings: a bottom sheet instead of a corner pop-over. */
   .cms-page-settings {

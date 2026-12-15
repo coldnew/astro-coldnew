@@ -85,6 +85,7 @@ import { CompactNoteActions } from './CompactNoteActions';
 import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
 import { CrossBlockSelection } from './CrossBlockSelection';
 import { CrossSelectionColorTrigger } from './CrossSelectionColorTrigger';
+import { caretElement, syncPathToCaret } from './caret-block';
 import { mergeCatalogSnapshot } from './catalog-updates';
 import {
   type EditorProposalRecord,
@@ -6756,8 +6757,10 @@ export function CmsApp() {
     if (
       keyTarget?.closest('.yoopta-slate') &&
       !keyTarget.closest('input,textarea,select,.cm-editor')
-    )
+    ) {
       ime.current.press(event.nativeEvent);
+      syncPathToCaret(editor, caretElement());
+    }
     // Keep native IME defaults, but do not let application or Yoopta handlers
     // interpret candidate keys as editing commands (including Safari's 229).
     if (ime.current.blocks(event.nativeEvent)) {
