@@ -33,6 +33,8 @@ export type NoteDraft = {
   /** Offline edits require explicit source review before normal saving. */
   offlineEdit?: unknown;
   offlineAttachments?: OfflineAttachmentManifest;
+  /** A note created on the offline screen; synced automatically, not listed with unsaved new drafts. */
+  offlineNew?: unknown;
 };
 
 export type DraftStore = {

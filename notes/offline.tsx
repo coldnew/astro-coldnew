@@ -5,6 +5,7 @@ import {
   OfflineDraftEditor,
   OfflineDraftInventory,
 } from '../src/components/cms/OfflineDraftEditor';
+import { OfflineNewNotes } from '../src/components/cms/OfflineNewNotes';
 import { offlineFrame } from '../src/components/cms/offline-document';
 import {
   listOfflinePages,
@@ -78,6 +79,7 @@ function OfflineReader() {
   const [pages, setPages] = useState<OfflinePage[]>([]);
   const [selected, setSelected] = useState('');
   const [editing, setEditing] = useState(false);
+  const [writing, setWriting] = useState(false);
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState('正在讀取離線副本…');
   const [checked, setChecked] = useState(false);
@@ -144,7 +146,8 @@ function OfflineReader() {
       </nav>
       <OfflineDraftInventory locked={editing} />
       <OfflineAttachmentInventory locked={editing} />
-      {page ? (
+      {!page && <OfflineNewNotes onOpenChange={setWriting} />}
+      {writing ? null : page ? (
         <button
           type="button"
           disabled={editing}

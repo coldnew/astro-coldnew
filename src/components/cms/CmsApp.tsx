@@ -4454,7 +4454,7 @@ export function CmsApp() {
     const all = await drafts.list().catch(() => []);
     setUnsavedNew(
       all
-        .filter((draft) => draft.page.startsWith('new:'))
+        .filter((draft) => draft.page.startsWith('new:') && !draft.offlineNew)
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     );
   }, [drafts]);

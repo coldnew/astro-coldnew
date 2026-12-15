@@ -1,7 +1,11 @@
 import { expect, test } from 'vitest';
 import { createOfflineEditDraft } from './offline-edit-draft';
 import type { OfflinePage } from './offline-store';
-import { offlineSave, offlineSyncAction } from './offline-sync';
+import {
+  createOfflineNewDraft,
+  offlineSave,
+  offlineSyncAction,
+} from './offline-sync';
 
 const page: OfflinePage = {
   format: 1,
@@ -44,4 +48,23 @@ test('drafts with unsent attachments, receipts or no offline marker are left alo
   ).toBe('skip');
   expect(offlineSyncAction({ ...draft, offlineEdit: undefined })).toBe('skip');
   expect(offlineSyncAction({ ...draft, retained: true })).toBe('skip');
+});
+
+test('notes written offline are created with private frontmatter and no path', () => {
+  const draft = createOfflineNewDraft('personal');
+  expect(draft.page.startsWith('new:')).toBe(true);
+  expect(offlineSyncAction(draft)).toBe('drop');
+  draft.form = { ...draft.form, title: '離線' };
+  draft.markdown = 'hello\n';
+  expect(offlineSyncAction(draft)).toBe('save');
+  const save = offlineSave(draft);
+  expect(save.requestId).toBe(draft.version);
+  expect(save.documentId).toBeUndefined();
+  expect(save.input.path).toBeUndefined();
+  expect(save.input.frontmatter).toMatchObject({
+    title: '離線',
+    workspaceId: 'personal',
+  });
+  expect(save.input.frontmatter).not.toHaveProperty('published');
+  expect(offlineSyncAction({ ...draft, pendingSave: {} })).toBe('skip');
 });
