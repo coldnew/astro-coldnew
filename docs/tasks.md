@@ -1,3 +1,8 @@
+## AEO-ARTICLE-HEADINGS-DEPLOY-20261215 — 部署文章標題層級改善
+
+- [x] 從乾淨的 `6e5e384f` 獨立工作樹建置並通過 `verify:release`；Pages 部署 commit `e3d1f497d` 推送遠端 `master`，GitHub Pages build 成功。線上 `build-info.json` 指向 `6e5e384f` 且 `dirty: false`；抽樣 Zephyr 文章回應 200，只有一個 H1，正文 H2 與目錄錨點相符。IndexNow 接受 122 個網址。
+- 發版評估：no release（僅公開網站部署）；不建立軟體版本 tag。
+
 ## AEO-ARTICLE-HEADINGS-20261215 — 公開文章保留單一頁面主標題
 
 - [x] 檢查正式產物：150 篇可索引文章中，122 篇舊文章的正文使用 Markdown H1，與文章頁面標題形成多個 `<h1>`；另外 244 個舊網址為轉址頁，未納入此計數。
