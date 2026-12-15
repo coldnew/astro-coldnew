@@ -2,7 +2,8 @@
   /* Below the top bar, centred over the space above the note title: never
      over the top-bar buttons or the AI panel. */
   position: fixed;
-  top: calc(max(0px, env(safe-area-inset-top)) + 56px);
+  /* --keyboard-top (KeyboardViewport) keeps it in the visible area while the iOS keyboard is up. */
+  top: calc(max(0px, env(safe-area-inset-top)) + 56px + var(--keyboard-top, 0px));
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
