@@ -1,6 +1,10 @@
 import sharp from 'sharp';
 import { expect, test } from 'vitest';
-import { publicImage } from './public-image.mjs';
+import {
+  publicImage,
+  readPixelWatermark,
+  watermarkBits,
+} from './public-image.mjs';
 
 test('public photo is smaller and carries an invisible source marker', async () => {
   const original = await sharp({
@@ -17,6 +21,14 @@ test('public photo is smaller and carries an invisible source marker', async () 
     'https://coldnew.github.io/blog/sample/'
   );
   expect(metadata.xmp?.toString()).toContain("coldnew's blog");
+  const shared = await sharp(result.bytes)
+    .resize({ width: 800 })
+    .webp({ quality: 75 })
+    .toBuffer();
+  expect((await sharp(shared).metadata()).xmp).toBeUndefined();
+  expect((await readPixelWatermark(shared))?.slice(0, 40)).toBe(
+    watermarkBits('https://coldnew.github.io/blog/sample/')
+  );
   expect((await sharp(original).metadata()).width).toBe(3200);
 });
 
@@ -41,6 +53,40 @@ test('lossless PNG export and unsupported assets keep their source semantics', a
     bytes: Buffer.from('legacy'),
     extension: '.png',
   });
+});
+
+test('pixel watermark survives lossless WebP while alpha remains intact', async () => {
+  const png = await sharp({
+    create: { width: 512, height: 512, channels: 4, background: '#42ab7c80' },
+  })
+    .png()
+    .toBuffer();
+  const result = await publicImage(png, '.png', '/blog/alpha/');
+  expect((await readPixelWatermark(result.bytes))?.slice(0, 40)).toBe(
+    watermarkBits('https://coldnew.github.io/blog/alpha/')
+  );
+  const originalAlpha = await sharp(png)
+    .extractChannel('alpha')
+    .raw()
+    .toBuffer();
+  const publicAlpha = await sharp(result.bytes)
+    .extractChannel('alpha')
+    .raw()
+    .toBuffer();
+  expect(publicAlpha).toEqual(originalAlpha);
+});
+
+test('small JPEG keeps the metadata mark when lossy pixels cannot carry TrustMark', async () => {
+  const jpeg = await sharp({
+    create: { width: 264, height: 253, channels: 3, background: '#6b7e91' },
+  })
+    .jpeg()
+    .toBuffer();
+  const result = await publicImage(jpeg, '.jpg', '/blog/tiny/');
+  expect((await sharp(result.bytes).metadata()).xmp?.toString()).toContain(
+    '/blog/tiny/'
+  );
+  expect(await readPixelWatermark(result.bytes)).toBeUndefined();
 });
 
 test('animated GIF shrinks only when its frames and timing survive', async () => {

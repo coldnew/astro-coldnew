@@ -3,6 +3,11 @@
   "type": "module",
   "version": "1.2.0",
   "scripts": {
+    "watermark:prepare": "node scripts/prepare-watermark.mjs",
+    "predev": "node scripts/prepare-watermark.mjs",
+    "prebuild": "node scripts/prepare-watermark.mjs",
+    "pretest:run": "node scripts/prepare-watermark.mjs",
+    "preblog:export": "node scripts/prepare-watermark.mjs",
     "dev": "node scripts/export-blog.mjs && node scripts/astro-dev.mjs",
     "dev:search": "npm run build && node scripts/astro-dev.mjs",
     "build": "node scripts/export-blog.mjs && node scripts/publication-check.mjs && astro build",

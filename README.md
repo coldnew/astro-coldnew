@@ -77,6 +77,8 @@ npm run deploy           # 建置、驗證、同步到 GitHub Pages 儲存庫並
 
 `deploy` 預期 `ref/coldnew.github.io` 是網站儲存庫的 checkout；使用在其他網站時請修改 `scripts/deploy.sh`。筆記伺服器也提供部署按鈕，背後執行相同流程。Blog 開發預覽可用 `npm run dev`；需要搜尋時用 `npm run dev:search`。
 
+首次建置公開圖片需要 Rust 與網路，以取得固定版本的 TrustMark 工具與模型；快取後可離線重建。選型、驗證與限制見 [公開圖片的像素浮水印](docs/public-image-watermark.md)。
+
 `public/` 內的檔案一律公開；私人附件請放在工作區內。
 
 ### 通知搜尋引擎（IndexNow）

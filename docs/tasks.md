@@ -1,3 +1,10 @@
+## PIXEL-WATERMARK-20261215 — 公開圖片加入可驗證的隱形浮水印
+
+- [x] 比較 GitHub 上的 DWT／DCT、Rust resilient、瀏覽器疊圖與 Adobe TrustMark；選用 TrustMark P，將文章 canonical URL 的 40-bit 摘要嵌入公開圖片像素，並保留可直接讀取的 XMP 來源資訊。
+- [x] 固定 TrustMark 原始碼版本與模型雜湊；準備流程在本機與 CI 執行。匯出後解碼驗證，失敗就中止建置；小圖與動畫保留 XMP 來源資訊。
+- [x] 25 個相關測試涵蓋 WebP 再壓縮及縮至 800 px 後仍能解碼、XMP 被移除後的解碼、透明背景、小 JPEG 與動畫 GIF；Biome、Astro 型別檢查及 571 頁完整建置通過。文章引用的公開附件共 257.1 MiB（原圖約 340.5 MiB）；保留舊圖片網址後建置產物附件共 580.3 MiB。
+- 發版評估：patch（補足先前只有 XMP、容易被移除的浮水印功能）；併入下一次正式版，不為此任務單獨建 tag，公開部署另行處理。
+
 ## PUBLIC-IMAGE-SIZE-WATERMARK-20261214 — 公開圖片縮小與隱形來源標記
 
 - [x] 公開匯出時將 JPEG 縮至最長邊 2560 px、以 WebP 品質 82 輸出；PNG 使用無損 WebP。既有 WebP／AVIF 也縮至最長邊 2560 px 並加註來源；動畫 GIF 保留影格與時間，轉換後較小才使用 WebP。SVG 與其他附件保持原樣。私人筆記與不可變的發布快照不修改。
