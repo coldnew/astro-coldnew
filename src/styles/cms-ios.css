@@ -193,6 +193,13 @@
   /* The menu focuses its first item; on a phone that is not a keyboard focus to show. */
   .cms-context-menu[aria-label='工作區操作'] button:focus-visible { outline: 0; }
   body:has(> .cms-context-menu[aria-label='工作區操作']) .cms-shell::after { content: ''; position: fixed; inset: 0; z-index: 999; background: rgb(0 0 0 / .3); }
+  /* The workspace "…" menu: the same action sheet. */
+  .cms-workspace-menu[open] > div {
+    position: fixed !important; inset: auto max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important;
+    width: auto !important; max-height: 70dvh; overflow-y: auto; z-index: 1000; animation: ios-sheet-in .25s ease-out;
+  }
+  /* Dim layer under the sheet, inside the sidebar so the sheet stays above it; a tap on it hits the summary and closes the menu. */
+  .cms-workspace-menu[open] > summary::before { content: ''; position: fixed; inset: 0; z-index: 999; background: rgb(0 0 0 / .3); }
 
   /* Note screen: a navigation bar and one slim action row, then the text. */
   /* Set by KeyboardViewport: keeps the bar in sight while the keyboard is up. */

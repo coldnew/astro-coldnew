@@ -422,6 +422,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  type SyntheticEvent,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -960,6 +961,18 @@ type SelectOptions = {
 
 const OPENED_KEY = 'notes-recently-opened';
 const VISITED_KEY = 'notes-last-visited';
+
+/** A press outside an open menu closes it, as with other menus. */
+function closeOnOutsidePress(event: SyntheticEvent<HTMLDetailsElement>) {
+  const menu = event.currentTarget;
+  if (!menu.open) return;
+  const close = (press: PointerEvent) => {
+    if (press.target instanceof Node && menu.contains(press.target)) return;
+    menu.removeAttribute('open');
+    document.removeEventListener('pointerdown', close, true);
+  };
+  document.addEventListener('pointerdown', close, true);
+}
 
 /** Esc closes a sidebar popover and returns focus to its button. */
 function closeOnEscape(event: KeyboardEvent<HTMLDetailsElement>) {
@@ -8156,7 +8169,11 @@ export function CmsApp() {
               </option>
             ))}
           </select>
-          <details className="cms-workspace-menu">
+          <details
+            className="cms-workspace-menu"
+            onKeyDown={closeOnEscape}
+            onToggle={closeOnOutsidePress}
+          >
             <summary aria-label="工作區選項" title="工作區選項">
               <MoreHorizontal size={18} aria-hidden="true" />
             </summary>
