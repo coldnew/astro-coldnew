@@ -81,6 +81,7 @@ export function ShortcutTokens({
       .then(() => setMessage('已複製'))
       .catch(() => setMessage('無法複製，請長按選取'));
   const url = `${window.location.origin}/api/workspace/inbox`;
+  const fileUrl = `${url}/file?workspaceId=${encodeURIComponent(workspaceId)}`;
   return (
     <section className="notes-shortcut-tokens" aria-label="捷徑權杖">
       <h2>iOS 捷徑：快速記錄</h2>
@@ -132,6 +133,26 @@ export function ShortcutTokens({
             <li>
               JSON 欄位：<code>workspaceId</code> = <code>{workspaceId}</code>，
               <code>text</code> = 捷徑輸入（或「要求輸入」）
+            </li>
+          </ol>
+          <p>
+            <strong>照片與檔案</strong>
+            ：另建一個捷徑（接受分享的影像與檔案），用同樣的標頭：
+          </p>
+          <ol>
+            <li>
+              網址：<code>{fileUrl}</code>{' '}
+              <button type="button" onClick={() => void copy(fileUrl)}>
+                複製
+              </button>
+            </li>
+            <li>方法：POST；要求內文：檔案，選捷徑輸入</li>
+            <li>
+              照片先加「轉換影像」為 JPEG（iPhone 預設的 HEIC 不支援）；單檔 50
+              MB 以內
+            </li>
+            <li>
+              要附註文字時，在網址後加 <code>&amp;text=</code> 與文字
             </li>
           </ol>
         </div>

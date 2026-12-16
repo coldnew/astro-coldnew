@@ -275,3 +275,54 @@ test('capture writes refuse another origin before reading the body', async () =>
     )
   ).toMatchObject({ status: 200 });
 });
+
+test('POST inbox/file stores a photo or file and adds it to the inbox', async () => {
+  const { createHash } = await import('node:crypto');
+  const { readFile } = await import('node:fs/promises');
+  const path = await import('node:path');
+  const f = await setup();
+  const photo = Buffer.from('jpeg bytes');
+  const digest = createHash('sha256').update(photo).digest('hex');
+  const added = await f.call(
+    'POST',
+    `/api/workspace/inbox/file?workspaceId=personal&name=${encodeURIComponent('IMG "1".jpg')}&text=${encodeURIComponent('收據')}`,
+    photo
+  );
+  expect(added.status).toBe(200);
+  const post = JSON.parse(added.body).post;
+  expect(post.markdown).toContain(
+    `收據\n\n![IMG 1.jpg](/blog/_inbox/${digest}.jpg)`
+  );
+  expect(await readFile(path.join(f.pages, '_inbox', `${digest}.jpg`))).toEqual(
+    photo
+  );
+  const pdf = await f.call(
+    'POST',
+    '/api/cms/inbox/file?workspaceId=personal&name=report.pdf',
+    Buffer.from('%PDF')
+  );
+  expect(JSON.parse(pdf.body).post.markdown).toMatch(
+    /<Pdf src="\/blog\/_inbox\/[a-f0-9]{64}\.pdf" \/>/
+  );
+  const zip = await f.call(
+    'POST',
+    '/api/cms/inbox/file?workspaceId=personal&name=data.zip',
+    Buffer.from('PK')
+  );
+  expect(JSON.parse(zip.body).post.markdown).toMatch(
+    /<File src="\/blog\/_inbox\/[a-f0-9]{64}\.zip" name="data\.zip" size="2" \/>/
+  );
+  const status = async (route: string, body = Buffer.from('x')) =>
+    (await f.call('POST', route, body)).status;
+  expect({
+    heic: await status('/api/cms/inbox/file?workspaceId=personal&name=a.heic'),
+    exe: await status('/api/cms/inbox/file?workspaceId=personal&name=a.exe'),
+    empty: await status(
+      '/api/cms/inbox/file?workspaceId=personal&name=a.jpg',
+      Buffer.alloc(0)
+    ),
+    'unknown workspace': await status(
+      '/api/cms/inbox/file?workspaceId=nope&name=a.jpg'
+    ),
+  }).toEqual({ heic: 415, exe: 415, empty: 400, 'unknown workspace': 404 });
+});

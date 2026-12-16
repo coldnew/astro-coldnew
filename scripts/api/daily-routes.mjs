@@ -1,12 +1,61 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
+import { createHash } from 'node:crypto';
+import path from 'node:path';
+import {
+  ATTACHMENT_EXTENSIONS,
+  attachmentKind,
+  MIME_TYPES,
+} from '../attachment-types.mjs';
+import { writeAttachment } from '../attachment-write.mjs';
+import { safeMdx } from '../chat-agent.mjs';
+import { ContentError } from '../content-errors.mjs';
 import { parseJsonObject } from './json-body.mjs';
+
+const INBOX_FILE_LIMIT = 50 * 1024 * 1024;
+
+/**
+ * The extension for a file a Shortcut sent: from its name, else its type.
+ *
+ * @param {string} name
+ * @param {string} type
+ */
+export function inboxExtension(name, type) {
+  const fromName = path.extname(name).toLowerCase();
+  if (fromName) return fromName;
+  const bare = type.split(';')[0].trim().toLowerCase();
+  return (
+    Object.entries(MIME_TYPES).find(
+      ([, mime]) => mime.split(';')[0] === bare
+    )?.[0] ?? ''
+  );
+}
+
+/**
+ * The inbox entry for a stored file: an image, or a PDF, audio or file block.
+ *
+ * @param {{ url: string, name: string, size: number, extension: string, caption?: string }} file
+ */
+export function inboxFileEntry({ url, name, size, extension, caption }) {
+  // Attribute and alt text: no quotes, braces, brackets or line breaks.
+  const label = name.replace(/["{}<>[\]\\\r\n]/g, '').slice(0, 120) || 'file';
+  const kind = attachmentKind(extension);
+  const block =
+    kind === 'image'
+      ? `![${label}](${url})`
+      : kind === 'pdf'
+        ? `<Pdf src="${url}" />`
+        : kind === 'audio'
+          ? `<Audio src="${url}" />`
+          : `<File src="${url}" name="${label}" size="${size}" />`;
+  return caption ? `${caption}\n\n${block}` : block;
+}
 
 /**
  * Quick capture routes: adding to the workspace inbox, opening a daily
  * note and listing the daily notes of a month.
  *
- * @param {Pick<RouteServices, 'workspaces' | 'inbox' | 'daily' | 'detail' | 'getRequestBody' | 'sendJson'>} services
+ * @param {Pick<RouteServices, 'workspaces' | 'inbox' | 'daily' | 'detail' | 'getRequestBody' | 'sendJson' | 'BLOG_DIR'>} services
  * @returns {import('./route-table.mjs').Route[]}
  */
 export function createDailyRoutes({
@@ -16,8 +65,65 @@ export function createDailyRoutes({
   detail,
   getRequestBody,
   sendJson,
+  BLOG_DIR,
 }) {
   return [
+    {
+      // A photo or file from an iOS Shortcut, sent as the raw body.
+      method: 'POST',
+      path: '/api/cms/inbox/file',
+      handler: async ({ req, res, url }) => {
+        const workspaceId = url.searchParams.get('workspaceId') ?? '';
+        await workspaces.require(workspaceId);
+        const name = path.basename(url.searchParams.get('name') ?? '');
+        const extension = inboxExtension(
+          name,
+          String(req.headers['content-type'] ?? '')
+        );
+        if (extension === '.heic' || extension === '.heif')
+          throw new ContentError(
+            'HEIC 照片請在捷徑加入「轉換影像」轉成 JPEG 後再傳送',
+            415
+          );
+        if (!ATTACHMENT_EXTENSIONS.has(extension))
+          throw new ContentError('不支援此檔案類型', 415);
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > INBOX_FILE_LIMIT)
+            throw new ContentError('檔案超過 50 MiB 上限', 413);
+          chunks.push(chunk);
+        }
+        if (!size) throw new ContentError('沒有收到檔案', 400);
+        const bytes = Buffer.concat(chunks);
+        const file = `${createHash('sha256').update(bytes).digest('hex')}${extension}`;
+        await writeAttachment(
+          BLOG_DIR,
+          path.join(BLOG_DIR, '_inbox'),
+          file,
+          bytes,
+          {
+            deduplicate: true,
+          }
+        );
+        const caption = url.searchParams.get('text')
+          ? safeMdx(String(url.searchParams.get('text')).slice(0, 20000))
+          : '';
+        sendJson(res, 200, {
+          post: await inbox.attach(
+            workspaceId,
+            inboxFileEntry({
+              url: `/blog/_inbox/${file}`,
+              name: name || `capture${extension}`,
+              size,
+              extension,
+              caption,
+            })
+          ),
+        });
+      },
+    },
     {
       method: 'POST',
       path: '/api/cms/inbox',

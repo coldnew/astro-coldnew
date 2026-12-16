@@ -1109,6 +1109,7 @@ export function createWorkspaceApi({
     detail,
     getRequestBody,
     sendJson,
+    BLOG_DIR,
   });
   const financeRoutes = createFinanceRoutes({
     finance,

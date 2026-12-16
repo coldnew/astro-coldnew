@@ -29,6 +29,18 @@ export function createInbox({ store, save, now = () => new Date() }) {
     return run;
   }
   /**
+   * Appends an entry the server built itself (an attachment block), so it
+   * skips the escaping that typed text gets.
+   *
+   * @param {unknown} workspaceId
+   * @param {string} markdown
+   */
+  function attach(workspaceId, markdown) {
+    const run = queue.then(() => append(workspaceId, markdown));
+    queue = run.catch(() => {});
+    return run;
+  }
+  /**
    * @param {unknown} workspaceId
    * @param {string} body
    * @returns {Promise<unknown>}
@@ -59,5 +71,5 @@ export function createInbox({ store, save, now = () => new Date() }) {
       throw error;
     }
   }
-  return { add };
+  return { add, attach };
 }

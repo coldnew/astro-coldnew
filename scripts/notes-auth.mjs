@@ -96,7 +96,12 @@ const fromB64 = (/** @type {unknown} */ value) =>
 const sha256 = (/** @type {Buffer | string} */ data) =>
   createHash('sha256').update(data).digest();
 /** The only requests a capture token opens. */
-const TOKEN_PATHS = new Set(['/api/cms/inbox', '/api/workspace/inbox']);
+const TOKEN_PATHS = new Set([
+  '/api/cms/inbox',
+  '/api/workspace/inbox',
+  '/api/cms/inbox/file',
+  '/api/workspace/inbox/file',
+]);
 const bearer = (/** @type {Request} */ req) =>
   /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '')?.[1] ?? '';
 const PASSKEY_ALGORITHMS = new Set([-7, -257]); // ES256, RS256
