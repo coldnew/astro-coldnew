@@ -36,7 +36,7 @@ export function createUploadRoutes({
         if (
           !id ||
           id.length > 512 ||
-          /[\0-\x1f]/.test(id) ||
+          [...id].some((char) => char.charCodeAt(0) < 32) ||
           !/^[a-f0-9]{64}$/.test(digest || '')
         )
           throw new ContentError('Invalid offline attachment identity');
