@@ -157,8 +157,8 @@ import {
   isInlineAiShortcut,
   readSpaceTrigger,
 } from './inline-ai';
-import { KeyboardViewport } from './KeyboardViewport';
 import { installIosGestures } from './ios-gestures';
+import { KeyboardViewport } from './KeyboardViewport';
 import {
   KnowledgeCallout,
   KnowledgeCode,
