@@ -222,8 +222,14 @@
     font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .cms-topbar > .cms-page-actions { margin-left: 0; }
-  /* Word count and reading time are also in page settings. */
-  .cms-editor-status { display: none; }
+  /* Dates, reading time and word count: one quiet line, aligned with the text, scrolls sideways. */
+  .cms-editor-status {
+    flex-wrap: nowrap; gap: 12px; overflow-x: auto; scrollbar-width: none;
+    padding: 2px 24px 8px; border: 0; background: transparent; font-size: 12px;
+  }
+  .cms-editor-status::-webkit-scrollbar { display: none; }
+  .cms-editor-status span, .cms-editor-status strong { flex: 0 0 auto; overflow: visible; }
+  .cms-editor-status span:first-child { color: inherit; font-weight: 400; }
   .cms-page-heading { padding-top: 4px; }
   .cms-page-affordances { position: static; gap: 4px; margin-left: -8px; }
   .cms-page-affordances button { min-width: 44px; min-height: 36px; padding: 0 8px; font-size: 0; }
