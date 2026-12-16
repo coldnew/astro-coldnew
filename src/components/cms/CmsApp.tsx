@@ -158,6 +158,7 @@ import {
   readSpaceTrigger,
 } from './inline-ai';
 import { KeyboardViewport } from './KeyboardViewport';
+import { installIosGestures } from './ios-gestures';
 import {
   KnowledgeCallout,
   KnowledgeCode,
@@ -1067,6 +1068,7 @@ export function CmsApp() {
   const [spaceTrigger, setSpaceTrigger] = useState(() =>
     typeof localStorage === 'undefined' ? true : readSpaceTrigger(localStorage)
   );
+  useEffect(() => installIosGestures(), []);
   useEffect(() => {
     const update = () => setSpaceTrigger(readSpaceTrigger(localStorage));
     window.addEventListener(INLINE_AI_SPACE_EVENT, update);
@@ -8566,6 +8568,11 @@ export function CmsApp() {
               setSidebarOpen(false);
               pageActions.onNewChild(path);
             }}
+            onFavorite={(path) => {
+              const page = pageByPath(path);
+              if (page) void libraryActions.onFavorite([page], !page.favorite);
+            }}
+            onTrash={(path) => void pageActions.onTrash(path)}
           />
         )}
         <footer className="cms-side-footer">

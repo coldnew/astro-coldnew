@@ -1,5 +1,5 @@
-import { FileText, MoreHorizontal, Plus } from 'lucide-react';
-import { type DragEvent, useEffect, useState } from 'react';
+import { FileText, MoreHorizontal, Plus, Star, Trash2 } from 'lucide-react';
+import { type DragEvent, useEffect, useRef, useState } from 'react';
 import { flattenPageTree, type TreePage } from './page-tree';
 
 export type WorkspacePage = TreePage & {
@@ -8,6 +8,7 @@ export type WorkspacePage = TreePage & {
   revision: string;
   icon?: string;
   template?: boolean;
+  favorite?: boolean;
 };
 export type PageMove = {
   path: string;
@@ -27,6 +28,9 @@ type Props = {
   onSelect: (path: string) => Promise<void>;
   /** Hover "+" on a row: create a child page under it. */
   onAddChild?: (path: string) => void | Promise<void>;
+  /** iPhone: swipe a row left to reveal these. */
+  onFavorite?: (path: string) => void;
+  onTrash?: (path: string) => void;
 };
 function readCollapsed(): Set<string> {
   try {
@@ -52,7 +56,12 @@ export function PageTree({
   locked,
   onMove,
   onAddChild,
+  onFavorite,
+  onTrash,
 }: Props) {
+  // iPhone: the row swiped open (like Notes), and where the current touch began.
+  const [swiped, setSwiped] = useState('');
+  const touch = useRef<{ x: number; y: number } | undefined>(undefined);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [draggedPath, setDraggedPath] = useState('');
   const [drop, setDrop] = useState<{
@@ -191,6 +200,21 @@ export function PageTree({
           }}
           onDrop={onDrop}
           style={{ paddingLeft: Math.min(depth, 10) * 16 }}
+          onTouchStart={(event) => {
+            const point = event.touches[0];
+            touch.current = point && { x: point.clientX, y: point.clientY };
+          }}
+          onTouchEnd={(event) => {
+            const begun = touch.current;
+            const point = event.changedTouches[0];
+            touch.current = undefined;
+            if (!begun || !point || !onTrash || page.deletedAt) return;
+            const dx = point.clientX - begun.x;
+            const dy = point.clientY - begun.y;
+            if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+            setSwiped(dx < 0 ? page.path : '');
+          }}
+          data-swiped={swiped === page.path || undefined}
         >
           <button
             type="button"
@@ -236,7 +260,11 @@ export function PageTree({
             type="button"
             className={`cms-tree-page${page.path === selectedPath ? ' active' : ''}`}
             aria-current={page.path === selectedPath ? 'page' : undefined}
-            onClick={() => void onSelect(page.path)}
+            onClick={() => {
+              // A tap while a row is swiped open only closes it, as in Notes.
+              if (swiped) return setSwiped('');
+              void onSelect(page.path);
+            }}
           >
             {page.icon ? (
               <span className="cms-page-icon" aria-hidden="true">
@@ -276,6 +304,34 @@ export function PageTree({
                 onClick={() => void onAddChild(page.path)}
               >
                 <Plus size={15} aria-hidden="true" />
+              </button>
+            </span>
+          )}
+          {swiped === page.path && (
+            <span className="cms-tree-swipe-actions">
+              {onFavorite && (
+                <button
+                  type="button"
+                  className="favorite"
+                  onClick={() => {
+                    setSwiped('');
+                    onFavorite(page.path);
+                  }}
+                >
+                  <Star size={18} aria-hidden="true" />
+                  {page.favorite ? '取消收藏' : '收藏'}
+                </button>
+              )}
+              <button
+                type="button"
+                className="trash"
+                onClick={() => {
+                  setSwiped('');
+                  onTrash?.(page.path);
+                }}
+              >
+                <Trash2 size={18} aria-hidden="true" />
+                刪除
               </button>
             </span>
           )}
