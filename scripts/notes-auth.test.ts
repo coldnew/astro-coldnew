@@ -1,3 +1,4 @@
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -25,19 +26,21 @@ async function call(
     cookie,
     address = PHONE,
     accept = '*/*',
+    encrypted = true,
   }: {
     method?: string;
     body?: unknown;
     cookie?: string;
     address?: string;
     accept?: string;
+    encrypted?: boolean;
   } = {}
 ) {
   const req = Object.assign(Readable.from(body ? [JSON.stringify(body)] : []), {
     url,
     method,
-    headers: { cookie, accept },
-    socket: { remoteAddress: address, encrypted: true },
+    headers: { cookie, accept, host: 'notes.test' },
+    socket: { remoteAddress: address, encrypted },
   });
   const out = { status: 200, headers: {} as Record<string, string>, text: '' };
   const res = {
@@ -200,4 +203,94 @@ test('a damaged auth file keeps the server closed instead of open', async () => 
   const { writeFile } = await import('node:fs/promises');
   await writeFile(file, '{ broken');
   await expect(call(createNotesAuth(file), '/api/x')).rejects.toThrow();
+});
+
+test('Face ID (a passkey) signs in without the password; forged, replayed or foreign answers do not', async () => {
+  const auth = createNotesAuth(file);
+  const set = await call(auth, '/api/auth/password', {
+    method: 'POST',
+    body: { next: 'correct horse' },
+  });
+  const device = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const stranger = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const b64 = (data: Buffer) => data.toString('base64url');
+  const sha = (data: Buffer | string) =>
+    createHash('sha256').update(data).digest();
+  // rpId hash, flags: user present + verified (Face ID), sign counter 0 (iCloud passkeys).
+  const authData = Buffer.concat([
+    sha('notes.test'),
+    Buffer.from([0x05]),
+    Buffer.alloc(4),
+  ]);
+  const clientData = (
+    type: string,
+    challenge: string,
+    origin = 'https://notes.test'
+  ) => Buffer.from(JSON.stringify({ type, challenge, origin }));
+  const options = async (purpose: string, cookie?: string) =>
+    call(auth, '/api/auth/passkey/options', {
+      method: 'POST',
+      cookie,
+      body: { purpose },
+    });
+
+  // Only a signed-in device may add one.
+  expect((await options('register')).status).toBe(401);
+  const { challenge } = JSON.parse(
+    (await options('register', set.cookie)).text
+  );
+  const added = await call(auth, '/api/auth/passkey/register', {
+    method: 'POST',
+    cookie: set.cookie,
+    body: {
+      id: 'phone-key',
+      publicKey: b64(device.publicKey.export({ type: 'spki', format: 'der' })),
+      algorithm: -7,
+      clientDataJSON: b64(clientData('webauthn.create', challenge)),
+      authenticatorData: b64(authData),
+    },
+  });
+  expect(added.status).toBe(200);
+  expect((await call(auth, '/api/auth/status')).text).toContain('"passkeys":1');
+
+  const login = async ({
+    key = device.privateKey,
+    origin = 'https://notes.test',
+    reuse = '',
+  } = {}) => {
+    const fresh = JSON.parse((await options('login')).text).challenge;
+    const data = clientData('webauthn.get', reuse || fresh, origin);
+    return call(auth, '/api/auth/passkey/login', {
+      method: 'POST',
+      body: {
+        id: 'phone-key',
+        clientDataJSON: b64(data),
+        authenticatorData: b64(authData),
+        signature: b64(
+          sign('sha256', Buffer.concat([authData, sha(data)]), key)
+        ),
+      },
+    });
+  };
+  const ok = await login();
+  expect(ok.status).toBe(200);
+  expect((await call(auth, '/api/x', { cookie: ok.cookie })).passed).toBe(true);
+  expect((await login({ key: stranger.privateKey })).status).toBe(401);
+  expect((await login({ origin: 'https://evil.test' })).status).toBe(401);
+  // A challenge works once: the one spent on adding the key is refused.
+  expect((await login({ reuse: challenge })).status).toBe(401);
+
+  // Plain HTTP (the ZeroTier IP address) cannot use passkeys.
+  const plain = await call(auth, '/api/auth/passkey/options', {
+    method: 'POST',
+    body: { purpose: 'login' },
+    encrypted: false,
+  });
+  expect(plain.status).toBe(400);
+
+  await call(auth, '/api/auth/passkey/remove', {
+    method: 'POST',
+    cookie: set.cookie,
+  });
+  expect((await call(auth, '/api/auth/status')).text).toContain('"passkeys":0');
 });

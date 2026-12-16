@@ -1,9 +1,11 @@
 // @ts-check
 import {
   createHash,
+  createPublicKey,
   randomBytes,
   scrypt as scryptCallback,
   timingSafeEqual,
+  verify,
 } from 'node:crypto';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
@@ -20,7 +22,11 @@ const MIN_LENGTH = 8;
 const LOCK_AFTER = 5;
 const LOCK_MS = 15 * 60 * 1000;
 
-/** @typedef {{ password?: string, sessions: string[] }} AuthState */
+/**
+ * A passkey (Face ID / Touch ID) a signed-in device added.
+ * @typedef {{ id: string, publicKey: string, algorithm: number, rpId: string, counter: number, createdAt: string }} Passkey
+ */
+/** @typedef {{ password?: string, sessions: string[], passkeys?: Passkey[], userId?: string }} AuthState */
 /** @typedef {import('node:http').IncomingMessage} Request */
 /** @typedef {import('node:http').ServerResponse} Response */
 
@@ -56,7 +62,7 @@ async function readJson(/** @type {Request} */ req) {
   let text = '';
   for await (const chunk of req) {
     text += chunk;
-    if (text.length > 4096)
+    if (text.length > 16384)
       throw Object.assign(new Error('too large'), { status: 413 });
   }
   try {
@@ -79,6 +85,27 @@ function send(
     ...headers,
   });
   res.end(JSON.stringify(body));
+}
+
+const fromB64 = (/** @type {unknown} */ value) =>
+  Buffer.from(typeof value === 'string' ? value : '', 'base64url');
+const sha256 = (/** @type {Buffer | string} */ data) =>
+  createHash('sha256').update(data).digest();
+const PASSKEY_ALGORITHMS = new Set([-7, -257]); // ES256, RS256
+const CHALLENGE_MS = 2 * 60 * 1000;
+
+/**
+ * The browser origin and relying-party id passkeys are bound to: only over
+ * HTTPS on a host name (the DuckDNS address), never plain HTTP or an IP.
+ *
+ * @param {Request} req
+ */
+function passkeyOrigin(req) {
+  const host = req.headers.host ?? '';
+  if (!(/** @type {any} */ (req.socket).encrypted) || !host) return undefined;
+  const rpId = new URL(`https://${host}`).hostname;
+  if (/^[\d.]+$|:/.test(rpId)) return undefined;
+  return { origin: `https://${host}`, rpId };
 }
 
 const cookie = (/** @type {Request} */ req, /** @type {string} */ token) =>
@@ -106,6 +133,8 @@ export function createNotesAuth(file) {
           password:
             typeof value.password === 'string' ? value.password : undefined,
           sessions: Array.isArray(value.sessions) ? value.sessions : [],
+          passkeys: Array.isArray(value.passkeys) ? value.passkeys : [],
+          userId: typeof value.userId === 'string' ? value.userId : undefined,
         };
       },
       (error) => {
@@ -142,6 +171,48 @@ export function createNotesAuth(file) {
       count: (failures.get(address)?.count ?? 0) + 1,
       at: Date.now(),
     });
+
+  /** @type {Map<string, number>} one-time passkey challenges and when they expire */
+  const challenges = new Map();
+  const newChallenge = () => {
+    const now = Date.now();
+    for (const [key, until] of challenges)
+      if (until < now || challenges.size > 200) challenges.delete(key);
+    const challenge = randomBytes(32).toString('base64url');
+    challenges.set(challenge, now + CHALLENGE_MS);
+    return challenge;
+  };
+  /**
+   * Checks what every passkey answer carries: the challenge this server
+   * issued (once), the page's origin, the host and that Face ID was used.
+   *
+   * @param {any} body
+   * @param {'webauthn.create' | 'webauthn.get'} type
+   * @param {{ origin: string, rpId: string }} expected
+   */
+  const ceremony = (body, type, expected) => {
+    let client;
+    try {
+      client = JSON.parse(fromB64(body.clientDataJSON).toString('utf8'));
+    } catch {
+      return undefined;
+    }
+    const until = challenges.get(client?.challenge);
+    challenges.delete(client?.challenge);
+    const data = fromB64(body.authenticatorData);
+    if (
+      client?.type !== type ||
+      !until ||
+      until < Date.now() ||
+      client.origin !== expected.origin ||
+      data.length < 37 ||
+      !data.subarray(0, 32).equals(sha256(expected.rpId)) ||
+      // User present (0x01) and verified by Face ID / passcode (0x04).
+      (data[32] & 0x05) !== 0x05
+    )
+      return undefined;
+    return { data, counter: data.readUInt32BE(33) };
+  };
 
   /** @param {Request} req */
   const signedIn = async (req) => {
@@ -208,6 +279,7 @@ export function createNotesAuth(file) {
         enabled: Boolean(state.password),
         signedIn: Boolean(state.password) && (await signedIn(req)),
         thisMachine: isLoopback(address),
+        passkeys: state.passkeys?.length ?? 0,
       });
     if (req.method !== 'POST') return send(res, 405, { error: '不支援的方法' });
     const body = await readJson(req);
@@ -257,6 +329,136 @@ export function createNotesAuth(file) {
       const token = await startSession(state);
       return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, token) });
     }
+    if (pathname.startsWith('/api/auth/passkey/'))
+      return passkeyRoute(pathname, req, res, state, address, allowed, body);
+    return send(res, 404, { error: '找不到' });
+  }
+
+  /**
+   * Face ID sign-in: a signed-in device adds a passkey, later sign-ins use it
+   * instead of the password. The password stays as the fallback.
+   *
+   * @param {string} pathname
+   * @param {Request} req
+   * @param {Response} res
+   * @param {AuthState} state
+   * @param {string} address
+   * @param {boolean} allowed
+   * @param {any} body
+   */
+  async function passkeyRoute(
+    pathname,
+    req,
+    res,
+    state,
+    address,
+    allowed,
+    body
+  ) {
+    const expected = passkeyOrigin(req);
+    if (!expected)
+      return send(res, 400, { error: 'Face ID 登入需要使用 HTTPS 網址' });
+    const passkeys = state.passkeys ?? [];
+    if (pathname === '/api/auth/passkey/options') {
+      if (body.purpose === 'register') {
+        if (!state.password) return send(res, 409, { error: '請先設定密碼' });
+        if (!allowed)
+          return send(res, 401, { error: '需要登入', code: 'AUTH' });
+        if (!state.userId) {
+          state.userId = randomBytes(16).toString('base64url');
+          await save(state);
+        }
+        return send(res, 200, {
+          challenge: newChallenge(),
+          rpId: expected.rpId,
+          userId: state.userId,
+          exclude: passkeys
+            .filter((key) => key.rpId === expected.rpId)
+            .map((key) => key.id),
+        });
+      }
+      if (!passkeys.length)
+        return send(res, 409, { error: '尚未加入 Face ID 登入' });
+      return send(res, 200, {
+        challenge: newChallenge(),
+        rpId: expected.rpId,
+      });
+    }
+    if (pathname === '/api/auth/passkey/register') {
+      if (!state.password) return send(res, 409, { error: '請先設定密碼' });
+      if (!allowed) return send(res, 401, { error: '需要登入', code: 'AUTH' });
+      const checked = ceremony(body, 'webauthn.create', expected);
+      const id = typeof body.id === 'string' ? body.id : '';
+      if (
+        !checked ||
+        !/^[A-Za-z0-9_-]{1,1024}$/.test(id) ||
+        !PASSKEY_ALGORITHMS.has(body.algorithm)
+      )
+        return send(res, 400, { error: '無法加入 Face ID，請再試一次' });
+      try {
+        createPublicKey({
+          key: fromB64(body.publicKey),
+          format: 'der',
+          type: 'spki',
+        });
+      } catch {
+        return send(res, 400, { error: '無法加入 Face ID，請再試一次' });
+      }
+      state.passkeys = [
+        ...passkeys.filter((key) => key.id !== id),
+        {
+          id,
+          publicKey: body.publicKey,
+          algorithm: body.algorithm,
+          rpId: expected.rpId,
+          counter: checked.counter,
+          createdAt: new Date().toISOString(),
+        },
+      ].slice(-20);
+      await save(state);
+      return send(res, 200, { ok: true, passkeys: state.passkeys.length });
+    }
+    if (pathname === '/api/auth/passkey/login') {
+      if (locked(address))
+        return send(res, 429, { error: '嘗試次數過多，請 15 分鐘後再試' });
+      const key = passkeys.find(
+        (item) => item.id === body.id && item.rpId === expected.rpId
+      );
+      const checked = key && ceremony(body, 'webauthn.get', expected);
+      let valid = false;
+      if (key && checked)
+        try {
+          valid = verify(
+            'sha256',
+            Buffer.concat([checked.data, sha256(fromB64(body.clientDataJSON))]),
+            createPublicKey({
+              key: fromB64(key.publicKey),
+              format: 'der',
+              type: 'spki',
+            }),
+            fromB64(body.signature)
+          );
+        } catch {
+          valid = false;
+        }
+      // A counter that does not grow means a copied key (iCloud passkeys stay at 0).
+      if (valid && key && checked && (checked.counter || key.counter))
+        valid = checked.counter > key.counter;
+      if (!valid || !key || !checked) {
+        fail(address);
+        return send(res, 401, { error: 'Face ID 登入失敗，請改用密碼' });
+      }
+      failures.delete(address);
+      key.counter = checked.counter;
+      const token = await startSession(state);
+      return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, token) });
+    }
+    if (pathname === '/api/auth/passkey/remove') {
+      if (!allowed) return send(res, 401, { error: '需要登入', code: 'AUTH' });
+      state.passkeys = [];
+      await save(state);
+      return send(res, 200, { ok: true });
+    }
     return send(res, 404, { error: '找不到' });
   }
 
@@ -279,6 +481,7 @@ const LOGIN_PAGE = `<!doctype html>
   input { font-size: 17px; padding: 14px 16px; border: 0; border-radius: 12px; background: #fff; }
   button { font-size: 17px; font-weight: 600; padding: 14px; border: 0; border-radius: 12px; background: #007aff; color: #fff; }
   button:disabled { opacity: .5; }
+  #passkey { background: transparent; color: #007aff; }
   p { margin: 0; min-height: 1.4em; color: #ff3b30; font-size: 15px; }
   .hidden { position: absolute; left: -9999px; }
 </style>
@@ -290,11 +493,66 @@ const LOGIN_PAGE = `<!doctype html>
   <label for="password" class="hidden">密碼</label>
   <input id="password" name="password" type="password" autocomplete="current-password" placeholder="密碼" required autofocus>
   <button>登入</button>
+  <button type="button" id="passkey" hidden>使用 Face ID 登入</button>
   <p role="alert"></p>
 </form>
 <script>
   const form = document.querySelector('form');
   const message = document.querySelector('p');
+  const passkey = document.getElementById('passkey');
+  const goNext = () => {
+    const next = new URLSearchParams(location.search).get('next') || '';
+    location.replace(
+      /^\\/(?![\\/\\\\])/.test(next)
+        ? next
+        : location.pathname === '/login' ? '/app' : location.href
+    );
+  };
+  const toB64 = (buffer) =>
+    btoa(String.fromCharCode(...new Uint8Array(buffer)))
+      .replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
+  const fromB64 = (text) =>
+    Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  const post = async (url, body) => {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || '登入失敗');
+    return data;
+  };
+  if (window.PublicKeyCredential && isSecureContext)
+    fetch('/api/auth/status').then((r) => r.json()).then((status) => {
+      passkey.hidden = !status.passkeys;
+    }).catch(() => {});
+  passkey.addEventListener('click', async () => {
+    passkey.disabled = true;
+    message.textContent = '';
+    try {
+      const options = await post('/api/auth/passkey/options', { purpose: 'login' });
+      const credential = await navigator.credentials.get({
+        publicKey: {
+          challenge: fromB64(options.challenge),
+          rpId: options.rpId,
+          userVerification: 'required',
+          timeout: 60000,
+        },
+      });
+      await post('/api/auth/passkey/login', {
+        id: credential.id,
+        clientDataJSON: toB64(credential.response.clientDataJSON),
+        authenticatorData: toB64(credential.response.authenticatorData),
+        signature: toB64(credential.response.signature),
+      });
+      goNext();
+    } catch (error) {
+      message.textContent =
+        error.name === 'NotAllowedError' ? '已取消 Face ID' : error.message || '登入失敗';
+      passkey.disabled = false;
+    }
+  });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const button = form.querySelector('button');
@@ -307,12 +565,7 @@ const LOGIN_PAGE = `<!doctype html>
         body: JSON.stringify({ password: form.password.value }),
       });
       if (!response.ok) throw new Error((await response.json()).error || '登入失敗');
-      const next = new URLSearchParams(location.search).get('next') || '';
-      location.replace(
-        /^\\/(?![\\/\\\\])/.test(next)
-          ? next
-          : location.pathname === '/login' ? '/app' : location.href
-      );
+      goNext();
     } catch (error) {
       message.textContent = error.message || '無法連線到筆記伺服器';
       button.disabled = false;

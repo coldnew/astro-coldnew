@@ -1,7 +1,34 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { errorText, fetchJson } from './request-utils';
 
-type Status = { enabled: boolean; signedIn: boolean; thisMachine: boolean };
+type Status = {
+  enabled: boolean;
+  signedIn: boolean;
+  thisMachine: boolean;
+  passkeys: number;
+};
+
+const toB64 = (buffer: ArrayBuffer) =>
+  btoa(String.fromCharCode(...new Uint8Array(buffer)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+const fromB64 = (text: string) =>
+  Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) =>
+    c.charCodeAt(0)
+  ).buffer;
+// Passkeys need HTTPS on a host name (the DuckDNS address), not an IP address.
+const passkeysAvailable = () =>
+  window.isSecureContext &&
+  'PublicKeyCredential' in window &&
+  !/^[\d.]+$|^\[/.test(window.location.hostname) &&
+  window.location.hostname !== 'localhost';
+const post = <T,>(url: string, body: unknown) =>
+  fetchJson<T>(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
 
 /** Sets or changes the notes server's password (設定 → 伺服器 → 密碼). */
 export function PasswordSettings() {
@@ -36,6 +63,85 @@ export function PasswordSettings() {
           : '密碼已設定，其他裝置需要登入一次'
       );
       setStatus({ ...status, enabled: true, signedIn: true });
+    } catch (error) {
+      setMessage(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const addPasskey = async () => {
+    setBusy(true);
+    setMessage('');
+    try {
+      const options = await post<{
+        challenge: string;
+        rpId: string;
+        userId: string;
+        exclude: string[];
+      }>('/api/auth/passkey/options', { purpose: 'register' });
+      const credential = (await navigator.credentials.create({
+        publicKey: {
+          challenge: fromB64(options.challenge),
+          rp: { id: options.rpId, name: '筆記' },
+          user: {
+            id: fromB64(options.userId),
+            name: 'notes',
+            displayName: '筆記',
+          },
+          pubKeyCredParams: [
+            { type: 'public-key', alg: -7 },
+            { type: 'public-key', alg: -257 },
+          ],
+          authenticatorSelection: {
+            residentKey: 'required',
+            userVerification: 'required',
+          },
+          excludeCredentials: options.exclude.map((id) => ({
+            type: 'public-key',
+            id: fromB64(id),
+          })),
+          attestation: 'none',
+          timeout: 60_000,
+        },
+      })) as PublicKeyCredential | null;
+      const response = credential?.response as
+        | AuthenticatorAttestationResponse
+        | undefined;
+      const publicKey = response?.getPublicKey();
+      if (!credential || !response || !publicKey)
+        throw new Error('此瀏覽器無法加入 Face ID 登入');
+      const result = await post<{ passkeys: number }>(
+        '/api/auth/passkey/register',
+        {
+          id: credential.id,
+          publicKey: toB64(publicKey),
+          algorithm: response.getPublicKeyAlgorithm(),
+          clientDataJSON: toB64(response.clientDataJSON),
+          authenticatorData: toB64(response.getAuthenticatorData()),
+        }
+      );
+      setStatus({ ...status, passkeys: result.passkeys });
+      setMessage('已加入 Face ID 登入；登入頁會出現「使用 Face ID 登入」');
+    } catch (error) {
+      setMessage(
+        error instanceof DOMException && error.name === 'NotAllowedError'
+          ? '已取消'
+          : error instanceof DOMException && error.name === 'InvalidStateError'
+            ? '這台裝置已加入 Face ID 登入'
+            : errorText(error)
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  const removePasskeys = async () => {
+    setBusy(true);
+    try {
+      await post('/api/auth/passkey/remove', {});
+      setStatus({ ...status, passkeys: 0 });
+      setMessage(
+        '已移除所有 Face ID 登入；裝置鑰匙圈中的通行密鑰可在 iPhone 設定 → 密碼中刪除'
+      );
     } catch (error) {
       setMessage(errorText(error));
     } finally {
@@ -97,6 +203,32 @@ export function PasswordSettings() {
           {status.enabled ? '變更密碼' : '設定密碼'}
         </button>
       </form>
+      {status.enabled && passkeysAvailable() && (
+        <section className="notes-passkeys" aria-label="Face ID 登入">
+          <h2>Face ID 登入</h2>
+          <p>
+            {status.passkeys
+              ? `已加入 ${status.passkeys} 個裝置。登入頁可用 Face ID／Touch ID 登入，密碼仍可使用。`
+              : '在這台裝置加入後，登入時可用 Face ID／Touch ID 取代輸入密碼。'}
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void addPasskey()}
+          >
+            在此裝置加入 Face ID 登入
+          </button>
+          {status.passkeys > 0 && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void removePasskeys()}
+            >
+              移除所有 Face ID 登入
+            </button>
+          )}
+        </section>
+      )}
       {status.enabled && status.signedIn && !status.thisMachine && (
         <button type="button" onClick={() => void signOut()}>
           登出此裝置
