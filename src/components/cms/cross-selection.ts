@@ -114,6 +114,9 @@ function selectsAcrossHosts() {
   holder.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
   holder.innerHTML =
     '<div contenteditable="true">one</div><div contenteditable="true">two</div>';
+  // Selecting inside the probe moves focus into it; give focus back after
+  // (a new page's title has just been focused when this first runs).
+  const focused = document.activeElement;
   document.body.append(holder);
   const selection = getSelection();
   const saved = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
@@ -126,6 +129,8 @@ function selectsAcrossHosts() {
     if (saved) selection.addRange(saved);
   }
   holder.remove();
+  if (focused instanceof HTMLElement && focused !== document.activeElement)
+    focused.focus({ preventScroll: true });
   crossHostSupport = result;
   return result;
 }
