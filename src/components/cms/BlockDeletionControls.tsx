@@ -114,7 +114,6 @@ export function BlockDeletionControls({
   const selected = picking.ids ?? held ?? current;
   const [copied, setCopied] = useState(false);
   const allPicked =
-    picking.ids !== null &&
     selected.length === Object.keys(editor.getEditorValue()).length;
   const copyPlain = async () => {
     const value = editor.getEditorValue();
@@ -274,6 +273,9 @@ export function BlockDeletionControls({
               if (current.length) setHeld(current);
             }}
             onMouseDown={(event) => {
+              // Portal events still bubble through the React tree; the editor's
+              // "click below the last block" would add an empty paragraph.
+              event.stopPropagation();
               // Buttons keep the editor focused; menus need focus to open.
               if (!(event.target instanceof HTMLSelectElement))
                 event.preventDefault();
@@ -291,17 +293,18 @@ export function BlockDeletionControls({
             {picking.ids !== null && (
               <span className="cms-pick-hint">點選區塊以加入或取消選取</span>
             )}
-            {picking.ids !== null && (
-              <button
-                type="button"
-                className="cms-pick-primary"
-                onClick={() =>
-                  allPicked ? picking.cancel() : pickAllBlocks(editor)
-                }
-              >
-                {allPicked ? '取消全選' : '全選'}
-              </button>
-            )}
+            <button
+              type="button"
+              className="cms-pick-primary"
+              onClick={() => {
+                if (!allPicked) return pickAllBlocks(editor);
+                setHeld(null);
+                picking.cancel();
+                clearEditorBlockSelection(editor);
+              }}
+            >
+              {allPicked ? '取消全選' : '全選'}
+            </button>
             <button
               type="button"
               className="cms-pick-primary"
