@@ -233,6 +233,7 @@ import {
   sameNotesEntry,
 } from './notes-history';
 import { OfflinePageControl } from './OfflinePageControl';
+import { onOfflineChange } from './offline-api';
 import { pendingOfflineAttachments } from './offline-attachments';
 import { isOfflineEditDraft } from './offline-edit-draft';
 import { PageBacklinks } from './PageBacklinks';
@@ -401,7 +402,6 @@ import {
   ShieldCheck,
   Sigma,
   Smile,
-  Tag as TagIcon,
   Sparkles,
   SquarePen,
   Star,
@@ -409,6 +409,7 @@ import {
   SunMoon,
   Superscript,
   Table2,
+  Tag as TagIcon,
   Trash2,
   Type,
   Underline as UnderlineIcon,
@@ -1769,6 +1770,14 @@ export function CmsApp() {
     }
   }, []);
   const refreshPages = () => void loadPosts().catch(() => {});
+  // Back from the on-device copy: replace the offline page list with the server's.
+  useEffect(
+    () =>
+      onOfflineChange((offline) => {
+        if (!offline) void loadPosts().catch(() => {});
+      }),
+    [loadPosts]
+  );
 
   const movePage = async (move: PageMove): Promise<boolean> => {
     if (dirty || savingRef.current || conflict || uploadingRef.current)

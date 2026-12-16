@@ -268,6 +268,7 @@ test('updates reuse hashed assets from an earlier shell and reload the rest', as
   expect(
     f.fetch.mock.calls.map(([request]) => (request as Request).url).sort()
   ).toEqual([
+    'https://notes.test/app',
     'https://notes.test/assets/new-456.js',
     'https://notes.test/notes-offline.html',
   ]);
@@ -278,4 +279,25 @@ test('updates reuse hashed assets from an earlier shell and reload the rest', as
   expect(await (await cache.match('/notes-offline.html'))?.text()).not.toBe(
     'old'
   );
+});
+test('the app page is cached at install and opens from the device without the network', async () => {
+  const f = await setup();
+  const network = f.fetch.getMockImplementation();
+  f.fetch.mockImplementation(async (request) => {
+    const url = typeof request === 'string' ? request : request.url;
+    if (!url.endsWith('/app')) return network?.(request) as Promise<Response>;
+    const page = new Response('<div id="cms-root"></div>', {
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    });
+    Object.defineProperty(page, 'url', { value: url });
+    return page;
+  });
+  await f.lifecycle('install');
+  f.fetch.mockRejectedValue(new Error('Offline'));
+  const response = await f.request('/app?path=PRIVATE_NOTE', 'GET', 'navigate');
+  expect(await response?.text()).toBe('<div id="cms-root"></div>');
+  // Stored under a fixed key, never under the navigation URL with its query.
+  expect(
+    [...(f.stores.get('notes-shell-v1-test')?.keys() ?? [])].sort()
+  ).toEqual(['/__notes-app-shell', '/notes-offline.html']);
 });

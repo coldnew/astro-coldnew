@@ -1,6 +1,8 @@
 /* NOTES_SHELL is injected by the notes build, never from workspace content. */
 const { version, assets, precache } = self.NOTES_SHELL;
 const cacheName = `notes-shell-v1-${version}`;
+// Not a URL the server serves, so no navigation response is cached under its own URL.
+const APP_SHELL = '/__notes-app-shell';
 const allowed = new Set(assets);
 const absolute = (url) => new URL(url, self.location.origin).href;
 const validResponse = (response, url) => {
@@ -57,6 +59,20 @@ self.addEventListener('install', (event) => {
         await caches.delete(cacheName);
         throw error;
       }
+      // The app page itself, so it opens from the phone like a native app.
+      // It belongs to this build's cache, so it always matches these assets.
+      try {
+        const page = await fetch(
+          new Request(absolute('/app'), { cache: 'reload' })
+        );
+        if (
+          page.ok &&
+          /^text\/html/i.test(page.headers.get('Content-Type') ?? '')
+        )
+          await (await caches.open(cacheName)).put(APP_SHELL, page);
+      } catch {
+        /* Without it, navigation stays network-first with the offline screen. */
+      }
       // No skipWaiting: an update must not replace a running editor.
     })()
   );
@@ -81,6 +97,13 @@ self.addEventListener('fetch', (event) => {
   ) {
     event.respondWith(
       (async () => {
+        // Local-first: open instantly from this device; the app loads its
+        // data from the server, or from the on-device copy when unreachable.
+        const shell = await caches
+          .open(cacheName)
+          .then((cache) => cache.match(APP_SHELL))
+          .catch(() => undefined);
+        if (shell) return shell;
         try {
           // A sleeping Mac or dropped VPN leaves the connection hanging rather
           // than failing; fall back to the offline screen after a few seconds.

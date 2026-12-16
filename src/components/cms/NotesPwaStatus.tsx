@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { applyNotesUpdate, registerNotesPwa } from './notes-pwa';
+import { isServingOffline, onOfflineChange } from './offline-api';
 import { startOfflineMirror } from './offline-mirror';
 import { subscribeWorkspaceEvents } from './workspace-events';
 import '../../styles/notes-pwa.css';
 
 export function NotesPwaStatus() {
-  const [offline, setOffline] = useState(!navigator.onLine);
+  const [offline, setOffline] = useState(
+    !navigator.onLine || isServingOffline()
+  );
   const [notice, setNotice] = useState<'update' | 'unavailable'>();
   const [dismissed, setDismissed] = useState('');
   useEffect(() => {
@@ -16,7 +19,9 @@ export function NotesPwaStatus() {
     const error = subscribeWorkspaceEvents('error', disconnected);
     const hello = subscribeWorkspaceEvents('hello', connected);
     window.addEventListener('offline', disconnected);
+    const local = onOfflineChange(setOffline);
     return () => {
+      local();
       stop();
       stopMirror();
       error();
@@ -39,11 +44,7 @@ export function NotesPwaStatus() {
       >
         ×
       </button>
-      {offline && (
-        <p>
-          無法連線到筆記伺服器。請保留此視窗並確認本機草稿狀態，連線恢復後會核對儲存。
-        </p>
-      )}
+      {offline && <p>離線中 · 修改會在連線後自動同步</p>}
       {notice === 'update' && (
         <p>
           新版介面已準備好。確認顯示「筆記已儲存」後即可更新；未送出的文字會在重新載入後自動恢復。{' '}
