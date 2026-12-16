@@ -54,8 +54,12 @@ try {
       true
     );
     await trigger.tap();
-    await page.getByLabel('筆記標題', { exact: true }).tap();
-    assert.equal(await panel.isVisible(), false);
+    // A tap outside the sheet (here on the title, under the dimmed page) closes it.
+    const title = await page
+      .getByLabel('筆記標題', { exact: true })
+      .boundingBox();
+    await page.touchscreen.tap(title.x + 20, title.y + title.height / 2);
+    await panel.waitFor({ state: 'hidden' });
     await trigger.tap();
     await panel.getByRole('button', { name: '版本紀錄', exact: true }).tap();
     await page
@@ -83,9 +87,18 @@ try {
       };
     });
     assert.equal(layout.overflow, false);
-    assert(layout.tools.right <= layout.actions.x + 1);
-    assert(layout.status.y >= layout.actions.bottom - 1);
-    assert(layout.presence.y >= layout.status.bottom - 1);
+    // The iOS bar arranges these freely; none may cover another, all stay visible.
+    const parts = ['status', 'presence', 'tools', 'actions'];
+    for (const [i, a] of parts.entries())
+      for (const b of parts.slice(i + 1)) {
+        const [p, q] = [layout[a], layout[b]];
+        const apart =
+          p.right <= q.x + 1 ||
+          q.right <= p.x + 1 ||
+          p.bottom <= q.y + 1 ||
+          q.bottom <= p.y + 1;
+        assert(apart, `${width}px: ${a} overlaps ${b}`);
+      }
     assert(layout.status.height > 0 && layout.presence.height > 0);
     if (width === 390) {
       await mkdir('agent-screenshots', { recursive: true });
@@ -99,6 +112,10 @@ try {
   await page.getByLabel('筆記工具', { exact: true }).tap();
   const shortPanel = page.locator('.cms-compact-note-panel');
   await shortPanel.waitFor();
+  // Measure where the sheet settles, not mid slide-in.
+  await shortPanel.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished))
+  );
   const shortBounds = await shortPanel.boundingBox();
   assert(shortBounds.y >= 0 && shortBounds.y + shortBounds.height <= 240);
   await page.keyboard.press('Escape');

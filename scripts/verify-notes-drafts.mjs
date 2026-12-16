@@ -179,7 +179,8 @@ try {
       );
 
     await launch();
-    // 1. Close the tab while offline; a new tab offers the draft.
+    // 1. Close the tab while offline; the tab that wrote the draft is gone,
+    //    so a new tab resumes it on its own (no banner to miss).
     let page = await open(url(note));
     await offlineRoutes(page);
     await showing(page, 'Draft target');
@@ -191,16 +192,12 @@ try {
     page = await open(url(note));
     await offlineRoutes(page);
     const banner = page.locator('.cms-draft-offer');
-    await banner.waitFor();
-    assert(
-      !(await banner.textContent()).includes('伺服器版本在草稿之後已變更')
-    );
-    await banner.getByRole('button', { name: '還原草稿' }).click();
     await page
       .locator('[data-yoopta-block-id]')
       .getByText(/離線新增的文字/)
       .first()
       .waitFor();
+    assert.equal(await banner.count(), 0);
     // 2. Reloading the same tab restores silently.
     await typeBody(page, '，再補一句');
     await draftHas(page, '離線新增的文字，再補一句');
