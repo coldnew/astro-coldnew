@@ -1,5 +1,5 @@
 import { downloadOfflinePage } from './offline-download';
-import { listOfflinePages } from './offline-store';
+import { listOfflinePages, removeOfflinePages } from './offline-store';
 import { syncOfflineEdits } from './offline-sync';
 
 type Listed = {
@@ -17,6 +17,14 @@ export function pagesToMirror(posts: Listed[], copies: Map<string, string>) {
   );
 }
 
+/** Copies of pages deleted or trashed on the server: offline they would come back. */
+export function pagesToForget(posts: Listed[], copies: string[]) {
+  const live = new Set(
+    posts.filter((post) => !post.deletedAt).map((post) => post.id)
+  );
+  return copies.filter((id) => !live.has(id));
+}
+
 /**
  * Keeps a text copy of every note on this device so the app can open and edit
  * any note offline. Attachments stay opt-in per page (the workspace holds
@@ -24,13 +32,19 @@ export function pagesToMirror(posts: Listed[], copies: Map<string, string>) {
  */
 export async function mirrorAllPages(signal: AbortSignal) {
   if (!window.isSecureContext || !navigator.onLine) return;
-  const response = await fetch('/api/workspace/pages', {
+  // Ids and revisions only: the full list would carry every note's text.
+  const response = await fetch('/api/workspace/pages?markdown=0', {
     cache: 'no-store',
     signal,
   });
   if (!response.ok) return;
   const { posts } = (await response.json()) as { posts: Listed[] };
   const copies = await listOfflinePages();
+  const gone = pagesToForget(
+    posts,
+    copies.map((copy) => copy.id)
+  );
+  if (gone.length) await removeOfflinePages(gone);
   const revisions = new Map(copies.map((copy) => [copy.id, copy.revision]));
   const withAssets = new Set(
     copies.filter((copy) => copy.assets.length).map((copy) => copy.id)
