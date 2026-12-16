@@ -3,6 +3,7 @@ import {
   compareNoteConflict,
   projectConflictFrontmatter,
 } from './note-conflicts';
+import { isServingOffline } from './offline-api';
 import { assertSaveConfirmation } from './save-state';
 import { traceSync } from './sync-timing';
 
@@ -67,6 +68,8 @@ export function matchesPendingSave(
   );
 }
 
+export const OFFLINE_SAVE_MESSAGE = '離線中：已暫存在此裝置，連線後自動儲存。';
+
 export class NoteSaveError extends Error {
   constructor(
     message: string,
@@ -109,6 +112,9 @@ export async function sendPendingNoteSave<T>(
   pending: PendingNoteSave,
   timeoutMs = 30000
 ): Promise<{ requestId: string; post: T }> {
+  // Known offline: keep the draft on the device now instead of a 30 s wait.
+  if (isServingOffline())
+    throw new NoteSaveError(OFFLINE_SAVE_MESSAGE, 0, true, 'OFFLINE');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {

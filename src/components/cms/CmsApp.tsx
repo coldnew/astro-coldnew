@@ -236,6 +236,7 @@ import { OfflinePageControl } from './OfflinePageControl';
 import { onOfflineChange } from './offline-api';
 import { pendingOfflineAttachments } from './offline-attachments';
 import { isOfflineEditDraft } from './offline-edit-draft';
+import { DRAFTS_SYNCED } from './offline-sync';
 import { PageBacklinks } from './PageBacklinks';
 import { CoverPicker, IconPicker } from './PageDecor';
 import { PagePresence } from './PagePresence';
@@ -261,6 +262,7 @@ import {
   isPendingNoteSave,
   matchesPendingSave,
   NoteSaveError,
+  OFFLINE_SAVE_MESSAGE,
   type PendingNoteSave,
   retainDraftBeforeSave,
   sendPendingNoteSave,
@@ -4031,9 +4033,12 @@ export function CmsApp() {
       if (error instanceof NoteSaveError && error.status === -1)
         setLocalDraft('failed');
       const message = error instanceof Error ? error.message : String(error);
+      const offline =
+        error instanceof NoteSaveError && error.code === 'OFFLINE';
       setSaveError(message);
-      setError(message);
-      setStatus('儲存結果尚未確認，草稿仍保留');
+      // Offline is a normal state here, not an error: the draft is on the device.
+      if (!offline) setError(message);
+      setStatus(offline ? '已暫存在此裝置' : '儲存結果尚未確認，草稿仍保留');
       void writeDraft();
     } finally {
       savingRef.current = false;
@@ -4066,6 +4071,8 @@ export function CmsApp() {
   const pendingSave = JSON.stringify([markdown, form]);
   const saveRef = useRef(savePost);
   saveRef.current = savePost;
+  // Offline is expected, not a failure: no warning panel, the draft is on the device.
+  const offlineSave = saveError === OFFLINE_SAVE_MESSAGE;
   useSaveReconnect(
     retryableSave &&
       activeRef.current &&
@@ -4702,6 +4709,15 @@ export function CmsApp() {
   useEffect(() => {
     if (!selectedPath && !dirty) void refreshUnsavedNew();
   }, [selectedPath, workspaceId, dirty, refreshUnsavedNew]);
+  // Notes left unsaved by a closed window were saved in the background.
+  useEffect(() => {
+    const synced = () => {
+      void refreshUnsavedNew();
+      void loadPosts().catch(() => {});
+    };
+    window.addEventListener(DRAFTS_SYNCED, synced);
+    return () => window.removeEventListener(DRAFTS_SYNCED, synced);
+  }, [refreshUnsavedNew, loadPosts]);
 
   useEffect(() => {
     const recovery = sessionStorage.getItem('cms-recovery');
@@ -9864,7 +9880,7 @@ export function CmsApp() {
               目前修改只在此分頁的記憶體中；關閉或重新整理可能遺失。請先儲存到伺服器，或複製內容備份。
             </div>
           )}
-          {saveError && !conflict && !recoveryMode && (
+          {saveError && !offlineSave && !conflict && !recoveryMode && (
             <div
               className="cms-save-notice"
               role="alert"

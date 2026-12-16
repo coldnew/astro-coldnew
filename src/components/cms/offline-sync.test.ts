@@ -3,6 +3,7 @@ import { createOfflineEditDraft } from './offline-edit-draft';
 import type { OfflinePage } from './offline-store';
 import {
   createOfflineNewDraft,
+  isAbandonedNewDraft,
   offlineSave,
   offlineSyncAction,
 } from './offline-sync';
@@ -67,4 +68,35 @@ test('notes written offline are created with private frontmatter and no path', (
   });
   expect(save.input.frontmatter).not.toHaveProperty('published');
   expect(offlineSyncAction({ ...draft, pendingSave: {} })).toBe('skip');
+});
+
+test('a closed editor window’s unsaved new note is saved in the background', () => {
+  const draft = {
+    key: 'new:a|s1',
+    page: 'new:a',
+    session: 's1',
+    workspaceId: 'personal',
+    path: '',
+    markdown: 'typed offline',
+    form: { title: '離線', workspaceId: 'personal' },
+    updatedAt: '2026-12-16T00:00:00.000Z',
+    version: 'v1',
+  };
+  const gone = (session: string) => session === 's1';
+  expect(isAbandonedNewDraft(draft, gone)).toBe(true);
+  // The window is still open: it saves its own note.
+  expect(isAbandonedNewDraft({ ...draft, session: 's2' }, gone)).toBe(false);
+  // Empty, held for merge or recovery, or an existing page: left to the user.
+  expect(
+    isAbandonedNewDraft(
+      { ...draft, markdown: ' ', form: { ...draft.form, title: '' } },
+      gone
+    )
+  ).toBe(false);
+  expect(isAbandonedNewDraft({ ...draft, mergeDraft: {} }, gone)).toBe(false);
+  expect(isAbandonedNewDraft({ ...draft, recoveryCopy: {} }, gone)).toBe(false);
+  expect(isAbandonedNewDraft({ ...draft, page: 'id-1' }, gone)).toBe(false);
+  expect(
+    isAbandonedNewDraft({ ...draft, pendingSave: { version: 9 } }, gone)
+  ).toBe(false);
 });

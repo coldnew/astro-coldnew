@@ -49,7 +49,11 @@ export function LinkRenameRecoveryPanel({
         setError('');
       }
     } catch (reason) {
-      if (ticket === generation.current)
+      // Unreachable server (offline, timeout) is not a problem to report here.
+      const unreachable =
+        reason instanceof Error &&
+        ['TypeError', 'TimeoutError', 'AbortError'].includes(reason.name);
+      if (ticket === generation.current && !unreachable)
         setError(reason instanceof Error ? reason.message : String(reason));
     }
   }, [workspaceId]);

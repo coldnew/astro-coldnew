@@ -1,5 +1,6 @@
 import { uniqueId } from './browser-utils';
 import { withDocumentTimestamps } from './document-timestamps';
+import { draftWriterGone } from './draft-session';
 import {
   buildFrontmatter,
   EMPTY_FORM,
@@ -8,7 +9,12 @@ import {
 import { browserDraftStore, draftKey, type NoteDraft } from './note-drafts';
 import { pendingOfflineAttachments } from './offline-attachments';
 import { isOfflineEditDraft } from './offline-edit-draft';
-import { type PendingNoteSave, sendPendingNoteSave } from './pending-note-save';
+import {
+  isPendingNoteSave,
+  matchesPendingSave,
+  type PendingNoteSave,
+  sendPendingNoteSave,
+} from './pending-note-save';
 
 export function isOfflineNewDraft(draft: NoteDraft) {
   const flag = draft.offlineNew as { version?: unknown } | null | undefined;
@@ -92,12 +98,90 @@ export function offlineSave(draft: NoteDraft): PendingNoteSave {
   };
 }
 
+/**
+ * A new note typed in the editor whose window is gone (iOS closed the app while
+ * offline). Like Apple Notes it should just be saved, not wait on the home list.
+ * Empty ones and drafts held for a merge or recovery are left to the user.
+ */
+export function isAbandonedNewDraft(
+  draft: NoteDraft,
+  gone: (session: string) => boolean
+) {
+  return (
+    draft.page.startsWith('new:') &&
+    !draft.offlineNew &&
+    !draft.retained &&
+    draft.mergeDraft === undefined &&
+    draft.recoveryCopy === undefined &&
+    typeof draft.version === 'string' &&
+    typeof draft.markdown === 'string' &&
+    typeof draft.form?.title === 'string' &&
+    typeof draft.form?.workspaceId === 'string' &&
+    (draft.pendingSave === undefined || isPendingNoteSave(draft.pendingSave)) &&
+    !pendingOfflineAttachments(draft) &&
+    Boolean(draft.markdown.trim() || String(draft.form.title).trim()) &&
+    gone(draft.session)
+  );
+}
+
+/**
+ * The editor's own receipt is replayed first (same requestId), so a create the
+ * server already did is confirmed instead of made twice; text typed after that
+ * receipt follows as a save on the note it created.
+ */
+async function saveAbandonedNewDraft(draft: NoteDraft) {
+  const receipt = isPendingNoteSave(draft.pendingSave)
+    ? draft.pendingSave
+    : undefined;
+  if (!receipt) {
+    await sendPendingNoteSave(
+      offlineSave({
+        ...draft,
+        offlineNew: { version: 1 },
+        pendingSave: undefined,
+      })
+    );
+    return;
+  }
+  const { post } = await sendPendingNoteSave<{
+    id: string;
+    path: string;
+    revision: string;
+  }>(receipt);
+  if (matchesPendingSave(draft.markdown, draft.form, receipt)) return;
+  const form = { ...EMPTY_FORM, ...draft.form } as FormState;
+  await sendPendingNoteSave({
+    version: 2,
+    requestId: draft.version as string,
+    page: draft.page,
+    documentId: post.id,
+    form: structuredClone(draft.form),
+    input: {
+      path: post.path,
+      revision: post.revision,
+      markdown: draft.markdown,
+      // createdAt was set by the create above; only the edit time moves.
+      frontmatter: { ...buildFrontmatter(form), updatedAt: draft.updatedAt },
+    },
+  });
+}
+
 /** Sends every clean offline edit and new note; returns how many reached the server. */
 export async function syncOfflineEdits() {
   const store = browserDraftStore();
   if (store.isPersistent?.() === false) return 0;
   let synced = 0;
+  const gone = await draftWriterGone();
   for (const draft of await store.list()) {
+    if (gone && isAbandonedNewDraft(draft, gone)) {
+      try {
+        await saveAbandonedNewDraft(draft);
+        if (await store.deleteIf(draft)) synced++;
+      } catch {
+        // Conflict or network: it stays on the home list for the manual path.
+      }
+      continue;
+    }
     const action = offlineSyncAction(draft);
     if (action === 'skip' || typeof draft.version !== 'string') continue;
     try {
@@ -110,5 +194,7 @@ export async function syncOfflineEdits() {
       // Conflict, lock or network: the draft stays for the manual path.
     }
   }
+  if (synced) window.dispatchEvent(new Event(DRAFTS_SYNCED));
   return synced;
 }
+export const DRAFTS_SYNCED = 'notes:drafts-synced';
