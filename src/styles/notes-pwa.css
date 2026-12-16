@@ -48,3 +48,12 @@
   .notes-pwa-settings dl { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .notes-pwa-settings dd { margin-bottom: 12px; }
 }
+
+/* Phones: above the tab bar (or the keyboard), never over the note's icon row
+   or title, which sit right under the top bar. */
+@media (pointer: coarse) and (max-width: 640px) {
+  .notes-pwa-status {
+    top: auto;
+    bottom: calc(var(--keyboard-bottom, 0px) + max(0px, env(safe-area-inset-bottom)) + 64px);
+  }
+}

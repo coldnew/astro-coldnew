@@ -220,7 +220,8 @@
   .cms-topbar { top: var(--keyboard-top, 0px); }
   .cms-shell:has(.cms-note-title) .cms-topbar :is(.cms-workspace-home-link, .cms-workspace-home-link + span) { display: none; }
   .cms-topbar > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; }
-  .cms-topbar .cms-page-presence { display: none; }
+  /* Another window editing this note: kept visible (conflict warning), shortened to fit. */
+  .cms-topbar .cms-page-presence { display: block; order: 2; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
   .cms-topbar .cms-publication-chip { order: 2; }
   .cms-topbar .cms-compact-note-actions { flex: 0 0 auto; }
   .cms-topbar .cms-compact-note-actions > summary { min-width: 44px; }
@@ -249,7 +250,7 @@
   .cms-mobile-insert-label { display: none; }
   .cms-mobile-edit-actions :is(.cms-mobile-edit-history button, .cms-block-tools > summary) { border: 0; background: transparent; color: var(--ios-tint); }
   .cms-mobile-edit-history button:disabled { color: var(--ios-label-3); }
-  .cms-mobile-edit-actions :is(.cms-mobile-edit-history button, .cms-block-tools > summary) { min-height: 36px; }
+  .cms-mobile-edit-actions :is(.cms-mobile-edit-history button, .cms-block-tools > summary) { min-width: 44px; min-height: 44px; }
 
   /* Settings: full screen; groups become one scrolling row of tabs. */
   .notes-settings-dialog {

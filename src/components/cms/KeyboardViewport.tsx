@@ -65,6 +65,11 @@ export function KeyboardViewport({ enabled }: { enabled: boolean }) {
         '--keyboard-top',
         `${keyboard ? Math.max(0, viewport.offsetTop) : 0}px`
       );
+      // How far the keyboard reaches up from the bottom (bottom-anchored notices sit above it).
+      root.setProperty(
+        '--keyboard-bottom',
+        `${keyboard ? Math.max(0, innerHeight - viewport.height - viewport.offsetTop) : 0}px`
+      );
     };
     const reveal = () => {
       cancelAnimationFrame(frame);
