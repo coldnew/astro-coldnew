@@ -134,6 +134,18 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
+  // A photo added offline shows from this device until it is uploaded
+  // (src/components/cms/offline-photos.ts); everything else goes to the server.
+  const path = url.searchParams.get('path') ?? '';
+  if (
+    url.pathname === '/api/workspace/assets' &&
+    path.startsWith('_offline/')
+  ) {
+    event.respondWith(
+      queuedPhoto(`/blog/${path}`).then((photo) => photo ?? fetch(request))
+    );
+    return;
+  }
   // Exact build whitelist only. API, SSE, attachments, previews, query strings,
   // range requests and writes are never intercepted, cached or queued.
   if (url.search || !allowed.has(url.pathname) || request.headers.has('Range'))
@@ -160,6 +172,37 @@ self.addEventListener('fetch', (event) => {
     })()
   );
 });
+
+const queuedPhoto = (url) =>
+  new Promise((resolve) => {
+    const request = indexedDB.open('notes-offline-photos', 1);
+    request.onupgradeneeded = () =>
+      request.result.createObjectStore('photos', { keyPath: 'url' });
+    request.onerror = () => resolve(undefined);
+    request.onsuccess = () => {
+      const db = request.result;
+      const done = (response) => {
+        db.close();
+        resolve(response);
+      };
+      try {
+        const get = db.transaction('photos').objectStore('photos').get(url);
+        get.onerror = () => done(undefined);
+        get.onsuccess = () =>
+          done(
+            get.result &&
+              new Response(get.result.bytes, {
+                headers: {
+                  'Content-Type': get.result.type,
+                  'Cache-Control': 'no-store',
+                },
+              })
+          );
+      } catch {
+        done(undefined);
+      }
+    };
+  });
 
 // Read-only capability handshake: old active shells must not promise a reader
 // that exists only in a waiting update. Activation happens only when the user

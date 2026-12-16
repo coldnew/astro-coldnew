@@ -123,6 +123,7 @@ export const COVERED = [
   'scripts/note-history.mjs',
   'scripts/note-paths.mjs',
   'scripts/note-references.mjs',
+  'scripts/notes-auth.mjs',
   'scripts/notes-listen.mjs',
   'scripts/notion-importer.mjs',
   'scripts/page-backlinks.mjs',

@@ -284,6 +284,25 @@ test('POST upload/file stores the raw body under a safe name', async () => {
   });
 });
 
+test('POST upload/offline puts older notes (legacy:… ids) in a hashed folder', async () => {
+  const f = await startApi({
+    files: { 'old.mdx': '---\ntitle: 舊\n---\n內容。\n' },
+  });
+  const bytes = Buffer.from('photo');
+  const digest = sha256(bytes);
+  const id = 'legacy:old';
+  const response = await f.json(
+    'POST',
+    `/api/cms/upload/offline?${new URLSearchParams({ id, digest, name: 'a.png', workspaceId: 'blog' })}`,
+    bytes
+  );
+  const folder = `p${createHash('sha256').update(id).digest('hex').slice(0, 40)}`;
+  expect(response).toMatchObject({
+    status: 200,
+    json: { file: { page: id, url: `/blog/_offline/${folder}/<sha256>.png` } },
+  });
+});
+
 test('POST upload/offline verifies the digest and the page before writing', async () => {
   const f = await setup();
   const bytes = Buffer.from('offline bytes');
@@ -322,7 +341,7 @@ test('POST upload/offline verifies the digest and the page before writing', asyn
   expect({
     'bad id': await f.json(
       'POST',
-      route({ ...good, id: '../x' }),
+      route({ ...good, id: '' }),
       Buffer.from('x')
     ),
     'bad digest': await f.json(

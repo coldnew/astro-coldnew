@@ -1,4 +1,5 @@
 import { downloadOfflinePage } from './offline-download';
+import { uploadQueuedPhotos } from './offline-photos';
 import { listOfflinePages, removeOfflinePages } from './offline-store';
 import { syncOfflineEdits } from './offline-sync';
 
@@ -65,8 +66,10 @@ export function startOfflineMirror() {
   const run = () => {
     if (running || document.visibilityState !== 'visible') return;
     running = true;
-    // Send offline edits first so the refreshed copies include them.
-    void syncOfflineEdits()
+    // Send offline photos and edits first so the refreshed copies include them.
+    void uploadQueuedPhotos()
+      .catch(() => 0)
+      .then(syncOfflineEdits)
       .catch(() => 0)
       .then(() => mirrorAllPages(controller.signal))
       .catch(() => {})

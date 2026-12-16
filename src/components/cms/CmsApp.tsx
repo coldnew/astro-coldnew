@@ -233,9 +233,10 @@ import {
   sameNotesEntry,
 } from './notes-history';
 import { OfflinePageControl } from './OfflinePageControl';
-import { onOfflineChange } from './offline-api';
+import { isServingOffline, onOfflineChange } from './offline-api';
 import { pendingOfflineAttachments } from './offline-attachments';
 import { isOfflineEditDraft } from './offline-edit-draft';
+import { queuePhoto } from './offline-photos';
 import { DRAFTS_SYNCED } from './offline-sync';
 import { PageBacklinks } from './PageBacklinks';
 import { CoverPicker, IconPicker } from './PageDecor';
@@ -304,7 +305,7 @@ import {
   slashOpensAfter,
 } from './slash-complete';
 import type { SourceEditorHandle } from './source-editor';
-import { sourceReadFailure } from './source-read-failure';
+import { HttpError, sourceReadFailure } from './source-read-failure';
 import { retainSyncHistory } from './sync-editor-history';
 import { traceSync } from './sync-timing';
 import { TasksView } from './TasksView';
@@ -7179,25 +7180,35 @@ export function CmsApp() {
     }
   };
 
-  const uploadImage = async (file: File) => {
-    const data = await fileToBase64(file);
-    const payload = await fetchJson<{ image: UploadedImage }>(
-      '/api/workspace/upload',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          postPath: selectedPath,
-          slug: form.slug,
-          title: form.title,
-          workspaceId: form.workspaceId,
-          fileName: file.name,
-          mimeType: imageFileMime(file) ?? file.type,
-          data,
-        }),
+  const uploadImage = async (file: File): Promise<UploadedImage> => {
+    if (!isServingOffline())
+      try {
+        const data = await fileToBase64(file);
+        const payload = await fetchJson<{ image: UploadedImage }>(
+          '/api/workspace/upload',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              postPath: selectedPath,
+              slug: form.slug,
+              title: form.title,
+              workspaceId: form.workspaceId,
+              fileName: file.name,
+              mimeType: imageFileMime(file) ?? file.type,
+              data,
+            }),
+          }
+        );
+        return payload.image;
+      } catch (error) {
+        // The server answered: its error stands. Unreachable: keep it on this device.
+        if (error instanceof HttpError || !selectedPost?.id) throw error;
       }
-    );
-    return payload.image;
+    // A note created offline gets its id when it first reaches the server.
+    if (!selectedPost?.id)
+      throw new Error('這篇新筆記連線儲存後，才能在離線時加入照片');
+    return queuePhoto(file, selectedPost.id, form.workspaceId);
   };
 
   /** Any attachment, sent as raw bytes, into this page's folder. */

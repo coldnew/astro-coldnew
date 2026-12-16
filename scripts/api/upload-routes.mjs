@@ -34,10 +34,17 @@ export function createUploadRoutes({
           .extname(url.searchParams.get('name') || '')
           .toLowerCase();
         if (
-          !/^[a-zA-Z0-9_-]{1,128}$/.test(id || '') ||
+          !id ||
+          id.length > 512 ||
+          /[\0-\x1f]/.test(id) ||
           !/^[a-f0-9]{64}$/.test(digest || '')
         )
           throw new ContentError('Invalid offline attachment identity');
+        // Older notes have ids like `legacy:folder/page`: their attachments
+        // go in a folder named by the id's hash (offline-photos.ts agrees).
+        const folder = /^[a-zA-Z0-9_-]{1,128}$/.test(id)
+          ? id
+          : `p${createHash('sha256').update(id).digest('hex').slice(0, 40)}`;
         if (!ATTACHMENT_EXTENSIONS.has(extension))
           throw new ContentError(
             '不支援此附件類型；本機檔案仍保留，可下載備份或移除待傳參照。',
@@ -84,11 +91,7 @@ export function createUploadRoutes({
           };
           await check();
           // `id` passed the identity pattern above.
-          const directory = path.join(
-            BLOG_DIR,
-            '_offline',
-            /** @type {string} */ (id)
-          );
+          const directory = path.join(BLOG_DIR, '_offline', folder);
           const name = `${digest}${extension}`;
           await writeAttachment(BLOG_DIR, directory, name, bytes, {
             deduplicate: true,
@@ -99,7 +102,7 @@ export function createUploadRoutes({
             page: id,
             digest,
             size,
-            url: `/blog/_offline/${id}/${name}`,
+            url: `/blog/_offline/${folder}/${name}`,
           };
         });
         res.setHeader('Cache-Control', 'no-store');
