@@ -96,7 +96,9 @@ self.addEventListener('fetch', (event) => {
           .then((cache) => cache.match('/notes-offline.html'))
           .catch(() => undefined);
         return new Response(
-          offline ? await offline.text() : '無法連線到筆記伺服器',
+          offline
+            ? await offline.text()
+            : '<meta http-equiv="refresh" content="5"><p>無法連線到筆記伺服器，5 秒後重試…</p>',
           {
             status: 503,
             headers: {

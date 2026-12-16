@@ -111,6 +111,12 @@ function OfflineReader() {
     void load();
   }, [load]);
   const page = pages.find((page) => page.id === selected);
+  const reconnect = useReconnect();
+  const busy = editing || writing;
+  // Back online: return to the app at once unless the user is mid-task here.
+  useEffect(() => {
+    if (reconnect === 'online' && !busy && !selected) location.reload();
+  }, [reconnect, busy, selected]);
   const path = new URLSearchParams(location.search).get('path');
   const unavailable =
     checked && path && !pages.some((page) => page.path === path);
@@ -130,16 +136,20 @@ function OfflineReader() {
   );
   return (
     <>
-      <h1>
-        {location.pathname === '/notes-offline.html'
-          ? '此裝置的離線筆記'
-          : '無法連線到筆記伺服器'}
-      </h1>
-      <p>
-        連線時會自動在此裝置保存所有筆記的文字副本（附件需逐頁下載）。離線編輯只保存為此裝置的待同步草稿；請保留未確認儲存的視窗。
-      </p>
+      <h1>離線筆記</h1>
+      {reconnect !== 'idle' && (
+        <p className="offline-connection" role="status">
+          {reconnect === 'online'
+            ? '已恢復連線。'
+            : '正在連線到筆記伺服器…（行動網路下 ZeroTier 可能需要幾秒喚醒）連上後會自動回到工作區。'}
+        </p>
+      )}
       <nav>
-        {!editing && <a href="/app">重新連線到工作區</a>}
+        {!editing && (
+          <a className="offline-primary" href="/app">
+            {reconnect === 'offline' ? '立即重試' : '回到工作區'}
+          </a>
+        )}
         <button type="button" disabled={editing} onClick={() => void load()}>
           重新讀取副本
         </button>
@@ -162,7 +172,8 @@ function OfflineReader() {
               這個頁面未下載，離線時無法開啟。可閱讀下方已下載的頁面。
             </p>
           )}
-          <p>
+          <p className="offline-meta">
+            離線編輯會保存為此裝置的待同步草稿，連線後自動儲存。
             {pages.length} 頁 ·{' '}
             {(
               pages.reduce((sum, page) => sum + page.bytes, 0) /
@@ -232,5 +243,43 @@ function OfflineReader() {
     </>
   );
 }
+/** Polls the server while this fallback is shown (iOS wakes ZeroTier slowly). */
+function useReconnect() {
+  // The reader opened on purpose (not as the /app fallback) does not poll.
+  const [state, setState] = useState<'offline' | 'online' | 'idle'>(() =>
+    location.pathname === '/notes-offline.html' ? 'idle' : 'offline'
+  );
+  useEffect(() => {
+    if (location.pathname === '/notes-offline.html') return;
+    let stopped = false;
+    let timer = 0;
+    const probe = async () => {
+      window.clearTimeout(timer);
+      if (stopped || document.hidden) return;
+      try {
+        const response = await fetch('/api/workspace/pages', {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(8000),
+        });
+        if (response.ok && !stopped) return setState('online');
+      } catch {
+        /* Still unreachable; try again. */
+      }
+      if (!stopped) timer = window.setTimeout(probe, 4000);
+    };
+    void probe();
+    const wake = () => void probe();
+    window.addEventListener('online', wake);
+    document.addEventListener('visibilitychange', wake);
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+      window.removeEventListener('online', wake);
+      document.removeEventListener('visibilitychange', wake);
+    };
+  }, []);
+  return state;
+}
+
 const root = document.getElementById('offline-root');
 if (root) createRoot(root).render(<OfflineReader />);
