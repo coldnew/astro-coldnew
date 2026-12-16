@@ -19,17 +19,18 @@ export async function fetchJson<T>(
   if (!answersOffline(url, init)) return request<T>(url, init);
   // Already known unreachable: no new wait (a poll watches for the server).
   if (isServingOffline()) return (await readOffline(url)) as T;
-  // A read the mirror can answer: give the server a few seconds, then answer
-  // from this device so the app opens like a native one.
-  const live = request<T>(url, {
-    ...init,
-    signal: AbortSignal.any([
-      ...(init?.signal ? [init.signal] : []),
-      AbortSignal.timeout(OFFLINE_READ_TIMEOUT),
-    ]),
-  });
+  // A read the mirror can answer: give the server a few seconds to start
+  // answering, then answer from this device so the app opens like a native
+  // one. Only the wait for a reply is limited; a slow download still finishes.
+  const controller = new AbortController();
+  const forward = () => controller.abort(init?.signal?.reason);
+  if (init?.signal?.aborted) forward();
+  init?.signal?.addEventListener('abort', forward, { once: true });
+  const timer = setTimeout(() => controller.abort(), OFFLINE_READ_TIMEOUT);
   try {
-    const payload = await live;
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    clearTimeout(timer);
+    const payload = await parse<T>(response);
     rememberWorkspaces(url, payload);
     setServingOffline(false);
     return payload;
@@ -41,11 +42,17 @@ export async function fetchJson<T>(
     })) as T;
     setServingOffline(true);
     return payload;
+  } finally {
+    clearTimeout(timer);
+    init?.signal?.removeEventListener('abort', forward);
   }
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, init);
+  return parse<T>(await fetch(url, init));
+}
+
+async function parse<T>(response: Response): Promise<T> {
   const payload = await response.json();
 
   if (!response.ok) {
