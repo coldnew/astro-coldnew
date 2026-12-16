@@ -26,7 +26,11 @@ const LOCK_MS = 15 * 60 * 1000;
  * A passkey (Face ID / Touch ID) a signed-in device added.
  * @typedef {{ id: string, publicKey: string, algorithm: number, rpId: string, counter: number, createdAt: string }} Passkey
  */
-/** @typedef {{ password?: string, sessions: string[], passkeys?: Passkey[], userId?: string }} AuthState */
+/**
+ * A token for an iOS Shortcut: it may only add to 快速記錄 (the inbox).
+ * @typedef {{ id: string, digest: string, name: string, createdAt: string }} CaptureToken
+ */
+/** @typedef {{ password?: string, sessions: string[], passkeys?: Passkey[], userId?: string, tokens?: CaptureToken[] }} AuthState */
 /** @typedef {import('node:http').IncomingMessage} Request */
 /** @typedef {import('node:http').ServerResponse} Response */
 
@@ -91,6 +95,10 @@ const fromB64 = (/** @type {unknown} */ value) =>
   Buffer.from(typeof value === 'string' ? value : '', 'base64url');
 const sha256 = (/** @type {Buffer | string} */ data) =>
   createHash('sha256').update(data).digest();
+/** The only requests a capture token opens. */
+const TOKEN_PATHS = new Set(['/api/cms/inbox', '/api/workspace/inbox']);
+const bearer = (/** @type {Request} */ req) =>
+  /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '')?.[1] ?? '';
 const PASSKEY_ALGORITHMS = new Set([-7, -257]); // ES256, RS256
 const CHALLENGE_MS = 2 * 60 * 1000;
 
@@ -135,6 +143,7 @@ export function createNotesAuth(file) {
           sessions: Array.isArray(value.sessions) ? value.sessions : [],
           passkeys: Array.isArray(value.passkeys) ? value.passkeys : [],
           userId: typeof value.userId === 'string' ? value.userId : undefined,
+          tokens: Array.isArray(value.tokens) ? value.tokens : [],
         };
       },
       (error) => {
@@ -247,6 +256,25 @@ export function createNotesAuth(file) {
     }
     if (!state.password || isLoopback(address) || (await signedIn(req)))
       return true;
+    const token = bearer(req);
+    if (token) {
+      if (locked(address)) {
+        send(res, 429, { error: '嘗試次數過多，請 15 分鐘後再試' });
+        return false;
+      }
+      const known = (state.tokens ?? []).some(
+        (item) => item.digest === digest(token)
+      );
+      if (known && req.method === 'POST' && TOKEN_PATHS.has(url.pathname)) {
+        failures.delete(address);
+        return true;
+      }
+      if (!known) fail(address);
+      send(res, known ? 403 : 401, {
+        error: known ? '這個權杖只能加入快速記錄' : '權杖無效',
+      });
+      return false;
+    }
     if (url.pathname.startsWith('/api/')) {
       send(res, 401, { error: '需要登入', code: 'AUTH' });
     } else if (
@@ -280,6 +308,14 @@ export function createNotesAuth(file) {
         signedIn: Boolean(state.password) && (await signedIn(req)),
         thisMachine: isLoopback(address),
         passkeys: state.passkeys?.length ?? 0,
+        // Names only, and only for a signed-in device.
+        tokens: allowed
+          ? (state.tokens ?? []).map(({ id, name, createdAt }) => ({
+              id,
+              name,
+              createdAt,
+            }))
+          : [],
       });
     if (req.method !== 'POST') return send(res, 405, { error: '不支援的方法' });
     const body = await readJson(req);
@@ -328,6 +364,30 @@ export function createNotesAuth(file) {
       state.sessions = [];
       const token = await startSession(state);
       return send(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, token) });
+    }
+    if (pathname === '/api/auth/token/create') {
+      if (!state.password) return send(res, 409, { error: '請先設定密碼' });
+      if (!allowed) return send(res, 401, { error: '需要登入', code: 'AUTH' });
+      const token = `nt_${randomBytes(24).toString('base64url')}`;
+      const item = {
+        id: randomBytes(6).toString('hex'),
+        digest: digest(token),
+        name:
+          String(body.name ?? '')
+            .trim()
+            .slice(0, 60) || 'iOS 捷徑',
+        createdAt: new Date().toISOString(),
+      };
+      state.tokens = [...(state.tokens ?? []), item].slice(-20);
+      await save(state);
+      // The token itself is shown once; only its digest is kept.
+      return send(res, 200, { token, id: item.id, name: item.name });
+    }
+    if (pathname === '/api/auth/token/revoke') {
+      if (!allowed) return send(res, 401, { error: '需要登入', code: 'AUTH' });
+      state.tokens = (state.tokens ?? []).filter((item) => item.id !== body.id);
+      await save(state);
+      return send(res, 200, { ok: true });
     }
     if (pathname.startsWith('/api/auth/passkey/'))
       return passkeyRoute(pathname, req, res, state, address, allowed, body);

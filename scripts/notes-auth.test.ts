@@ -27,6 +27,7 @@ async function call(
     address = PHONE,
     accept = '*/*',
     encrypted = true,
+    authorization,
   }: {
     method?: string;
     body?: unknown;
@@ -34,12 +35,13 @@ async function call(
     address?: string;
     accept?: string;
     encrypted?: boolean;
+    authorization?: string;
   } = {}
 ) {
   const req = Object.assign(Readable.from(body ? [JSON.stringify(body)] : []), {
     url,
     method,
-    headers: { cookie, accept, host: 'notes.test' },
+    headers: { cookie, accept, host: 'notes.test', authorization },
     socket: { remoteAddress: address, encrypted },
   });
   const out = { status: 200, headers: {} as Record<string, string>, text: '' };
@@ -293,4 +295,49 @@ test('Face ID (a passkey) signs in without the password; forged, replayed or for
     cookie: set.cookie,
   });
   expect((await call(auth, '/api/auth/status')).text).toContain('"passkeys":0');
+});
+
+test('a Shortcut token adds to 快速記錄 and opens nothing else', async () => {
+  const auth = createNotesAuth(file);
+  const set = await call(auth, '/api/auth/password', {
+    method: 'POST',
+    body: { next: 'correct horse' },
+  });
+  expect(
+    (await call(auth, '/api/auth/token/create', { method: 'POST', body: {} }))
+      .status
+  ).toBe(401);
+  const made = JSON.parse(
+    (
+      await call(auth, '/api/auth/token/create', {
+        method: 'POST',
+        cookie: set.cookie,
+        body: { name: 'iPhone 捷徑' },
+      })
+    ).text
+  );
+  expect(made.token).toMatch(/^nt_/);
+  const withToken = (url: string, method = 'POST', token = made.token) =>
+    call(auth, url, { method, authorization: `Bearer ${token}` });
+  expect((await withToken('/api/workspace/inbox')).passed).toBe(true);
+  expect((await withToken('/api/cms/inbox')).passed).toBe(true);
+  // Not reading pages, not the finance data, not other methods.
+  expect((await withToken('/api/workspace/pages', 'GET')).status).toBe(403);
+  expect((await withToken('/api/finance/ledger', 'GET')).status).toBe(403);
+  expect((await withToken('/api/workspace/inbox', 'GET')).status).toBe(403);
+  expect(
+    (await withToken('/api/workspace/inbox', 'POST', 'nt_wrong')).status
+  ).toBe(401);
+  // Only names are listed, never the token.
+  const status = (await call(auth, '/api/auth/status', { cookie: set.cookie }))
+    .text;
+  expect(status).toContain('iPhone 捷徑');
+  expect(status).not.toContain(made.token);
+  expect(await readFile(file, 'utf8')).not.toContain(made.token);
+  await call(auth, '/api/auth/token/revoke', {
+    method: 'POST',
+    cookie: set.cookie,
+    body: { id: made.id },
+  });
+  expect((await withToken('/api/workspace/inbox')).status).toBe(401);
 });

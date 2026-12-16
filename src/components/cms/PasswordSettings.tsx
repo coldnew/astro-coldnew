@@ -1,11 +1,13 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { errorText, fetchJson } from './request-utils';
+import { type CaptureToken, ShortcutTokens } from './ShortcutTokens';
 
 type Status = {
   enabled: boolean;
   signedIn: boolean;
   thisMachine: boolean;
   passkeys: number;
+  tokens: CaptureToken[];
 };
 
 const toB64 = (buffer: ArrayBuffer) =>
@@ -228,6 +230,12 @@ export function PasswordSettings() {
             </button>
           )}
         </section>
+      )}
+      {status.enabled && (
+        <ShortcutTokens
+          tokens={status.tokens ?? []}
+          onChange={(tokens) => setStatus({ ...status, tokens })}
+        />
       )}
       {status.enabled && status.signedIn && !status.thisMachine && (
         <button type="button" onClick={() => void signOut()}>
