@@ -20,6 +20,10 @@
   --ios-tint-pressed: rgba(0, 122, 255, .12);
   --ios-shadow: rgba(0, 0, 0, .16);
   --ios-dim: rgba(0, 0, 0, .2);
+  --ios-scrim: rgba(0, 0, 0, .3);
+  --ios-on-tint: #ffffff;
+  --ios-orange: #ff9500;
+  --ios-red: #ff3b30;
 }
 :root.dark {
   --ios-grouped: #000000;
@@ -34,6 +38,10 @@
   --ios-tint-pressed: rgba(10, 132, 255, .2);
   --ios-shadow: rgba(0, 0, 0, .5);
   --ios-dim: rgba(0, 0, 0, .45);
+  --ios-scrim: rgba(0, 0, 0, .5);
+  --ios-on-tint: #ffffff;
+  --ios-orange: #ff9f0a;
+  --ios-red: #ff453a;
 }
 
 .cms-tabbar { display: none; }
@@ -189,7 +197,7 @@
   .cms-compact-note-panel { left: 8px !important; right: 8px; width: auto; max-width: none !important; }
   .cms-compact-note-actions[open] .cms-compact-note-panel { border: 0; border-radius: 14px; animation: ios-sheet-in .25s ease-out; }
   /* Dims the page under the sheet; a tap on it closes the sheet (outside pointerdown). Below the z-30 top bar that holds the sheet. */
-  .cms-shell:has(.cms-compact-note-actions[open])::after { content: ''; position: fixed; inset: 0; z-index: 29; background: rgb(0 0 0 / .3); }
+  .cms-shell:has(.cms-compact-note-actions[open])::after { content: ''; position: fixed; inset: 0; z-index: 29; background: var(--ios-scrim); }
   /* The page list's "…" menu: an action sheet from the bottom (it is never opened over the keyboard). */
   .cms-context-menu[aria-label='工作區操作'] {
     inset: auto max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important;
@@ -198,14 +206,14 @@
   .cms-context-menu[aria-label='工作區操作'] button { min-height: 44px; font-size: 17px; }
   /* The menu focuses its first item; on a phone that is not a keyboard focus to show. */
   .cms-context-menu[aria-label='工作區操作'] button:focus-visible { outline: 0; }
-  body:has(> .cms-context-menu[aria-label='工作區操作']) .cms-shell::after { content: ''; position: fixed; inset: 0; z-index: 999; background: rgb(0 0 0 / .3); }
+  body:has(> .cms-context-menu[aria-label='工作區操作']) .cms-shell::after { content: ''; position: fixed; inset: 0; z-index: 999; background: var(--ios-scrim); }
   /* The workspace "…" menu: the same action sheet. */
   .cms-workspace-menu[open] > div {
     position: fixed !important; inset: auto max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important;
     width: auto !important; max-height: 70dvh; overflow-y: auto; z-index: 1000; animation: ios-sheet-in .25s ease-out;
   }
   /* Dim layer under the sheet, inside the sidebar so the sheet stays above it; a tap on it hits the summary and closes the menu. */
-  .cms-workspace-menu[open] > summary::before { content: ''; position: fixed; inset: 0; z-index: 999; background: rgb(0 0 0 / .3); }
+  .cms-workspace-menu[open] > summary::before { content: ''; position: fixed; inset: 0; z-index: 999; background: var(--ios-scrim); }
 
   /* Note screen: a navigation bar and one slim action row, then the text. */
   /* Set by KeyboardViewport: keeps the bar in sight while the keyboard is up. */
@@ -256,7 +264,7 @@
   .notes-settings-groups > div { display: contents; }
   .notes-settings-groups :is(.notes-settings-group, strong, small) { display: none; }
   .notes-settings-layout nav .notes-settings-tab { flex: none; min-height: 36px; padding: 0 14px; border-radius: 18px; white-space: nowrap; font-size: 15px; }
-  .notes-settings-layout nav .notes-settings-tab[aria-current='page'] { background: var(--ios-tint); color: #fff; }
+  .notes-settings-layout nav .notes-settings-tab[aria-current='page'] { background: var(--ios-tint); color: var(--ios-on-tint); }
   .notes-settings-content { padding: 16px max(16px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
   /* 16px stops iOS zooming into a focused field. */
   .notes-settings-content :is(input:not([type=checkbox]), textarea, select) { font-size: 16px; }
@@ -270,7 +278,7 @@
     animation: ios-sheet-in .25s ease-out;
   }
   /* A popover in the top layer: above the tab bar, closes on an outside tap. */
-  .cms-page-settings::backdrop { background: rgb(0 0 0 / .3); }
+  .cms-page-settings::backdrop { background: var(--ios-scrim); }
 
   /* Page library: title and star only; the extra columns are a desktop table. */
   .cms-library-table-wrap { border: 0; }
@@ -335,9 +343,9 @@
   .cms-post-list .cms-tree-swipe-actions button {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     width: 76px; height: 100%; padding: 0; border: 0; border-radius: 0;
-    color: #fff; font-size: 12px; text-align: center;
+    color: var(--ios-on-tint); font-size: 12px; text-align: center;
   }
-  .cms-post-list .cms-tree-swipe-actions .favorite { background: #ff9500; }
-  .cms-post-list .cms-tree-swipe-actions .trash { background: #ff3b30; }
+  .cms-post-list .cms-tree-swipe-actions .favorite { background: var(--ios-orange); }
+  .cms-post-list .cms-tree-swipe-actions .trash { background: var(--ios-red); }
 }
 @keyframes ios-swipe-in { from { transform: translateX(100%); } }
