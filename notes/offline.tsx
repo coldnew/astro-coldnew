@@ -261,7 +261,9 @@ function useReconnect() {
           cache: 'no-store',
           signal: AbortSignal.timeout(8000),
         });
-        if (response.ok && !stopped) return setState('online');
+        // 401: reachable, it only wants a sign-in, which the app page shows.
+        if ((response.ok || response.status === 401) && !stopped)
+          return setState('online');
       } catch {
         /* Still unreachable; try again. */
       }

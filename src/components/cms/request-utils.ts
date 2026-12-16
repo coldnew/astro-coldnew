@@ -52,8 +52,16 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return parse<T>(await fetch(url, init));
 }
 
+/** The server asks this device to sign in: open the login page, then return here. */
+export function signIn() {
+  window.location.assign(
+    `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`
+  );
+}
+
 async function parse<T>(response: Response): Promise<T> {
   const payload = await response.json();
+  if (response.status === 401 && payload.code === 'AUTH') signIn();
 
   if (!response.ok) {
     throw new HttpError(

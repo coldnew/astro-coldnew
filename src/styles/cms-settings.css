@@ -131,3 +131,7 @@
 .notes-about-version h3 { margin: 10px 0 4px; color: var(--cms-text-muted); font-size: 12px; }
 .notes-about-version ul { margin: 0; padding-left: 18px; }
 .notes-about-version li { margin: 4px 0; line-height: 1.55; }
+.notes-password-form { display: grid; gap: 10px; max-width: 360px; margin-bottom: 10px; }
+.notes-password-form label { display: grid; gap: 4px; font-size: 13px; color: var(--cms-text-muted); }
+.notes-password-form input { font-size: 16px; padding: 8px 10px; }
+.notes-password-form button { justify-self: start; }

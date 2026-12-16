@@ -4,6 +4,7 @@ import {
   projectConflictFrontmatter,
 } from './note-conflicts';
 import { isServingOffline } from './offline-api';
+import { signIn } from './request-utils';
 import { assertSaveConfirmation } from './save-state';
 import { traceSync } from './sync-timing';
 
@@ -142,6 +143,8 @@ export async function sendPendingNoteSave<T>(
       );
     }
     traceSync('response', { requestId: pending.requestId });
+    // The draft and pending request stay on this device and resume after sign-in.
+    if (response.status === 401 && payload.code === 'AUTH') signIn();
     if (!response.ok)
       throw new NoteSaveError(
         `${response.status}: ${payload.error ?? '儲存未完成，原請求與草稿仍保留。'}`,

@@ -10,6 +10,7 @@ import {
 import { MarketSettings } from './MarketSettings';
 import { type ModelOption, ModelPicker } from './ModelPicker';
 import { NotesPwaSettings } from './NotesPwaSettings';
+import { PasswordSettings } from './PasswordSettings';
 import { PreferencesSettings } from './PreferencesSettings';
 import { RepoAiSettings } from './RepoAiSettings';
 
@@ -130,6 +131,7 @@ export type SettingsPage =
   | 'ai'
   | 'cards'
   | 'market'
+  | 'password'
   | 'pwa'
   | 'about';
 
@@ -140,6 +142,7 @@ const PAGE_TITLES: Record<SettingsPage, string> = {
   ai: 'AI',
   cards: '卡片快取',
   market: '行情',
+  password: '密碼',
   pwa: '主畫面 App',
   about: '關於',
 };
@@ -257,7 +260,7 @@ export function ServerSettings({
                 workspace ? `工作區：${workspace.record.name}` : '',
                 workspace ? (['workspace', 'features'] as const) : [],
               ],
-              ['伺服器', ['ai', 'cards', 'market'] as const],
+              ['伺服器', ['ai', 'cards', 'market', 'password'] as const],
               ['此裝置', ['pwa'] as const],
               ['筆記 App', ['about'] as const],
             ] as const
@@ -332,6 +335,8 @@ export function ServerSettings({
             <CardCacheSettings />
           ) : page === 'market' ? (
             <MarketSettings />
+          ) : page === 'password' ? (
+            <PasswordSettings />
           ) : (
             <>
               <p>

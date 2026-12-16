@@ -6,10 +6,11 @@ import type { Socket } from 'node:net';
 import path from 'node:path';
 import { isAllowedClient, parseAllowList } from './allowed-clients.mjs';
 import { createCompression } from './lib/http-compression.mjs';
+import { createNotesAuth } from './notes-auth.mjs';
 import { notesListenOptions } from './notes-listen.mjs';
 import { httpsRedirect, loadNotesTransport } from './notes-transport';
 import { createWorkspaceApi } from './workspace-api.mjs';
-import { pagesDir, publicationDir } from './workspace-paths.mjs';
+import { pagesDir, publicationDir, workspaceDir } from './workspace-paths.mjs';
 import { renderWorkspacePreview } from './workspace-preview';
 
 const transport = await loadNotesTransport();
@@ -129,6 +130,18 @@ const handler: RequestListener = (req, res) => {
     }
   });
 };
+// The optional password (設定 → 密碼) guards every client-facing listener;
+// the loopback agent listener below keeps its own token.
+const auth = createNotesAuth(path.join(workspaceDir(), 'auth.json'));
+const signedInHandler: RequestListener = (req, res) =>
+  void auth.gate(req, res).then(
+    (allowed) => allowed && handler(req, res),
+    (error) => {
+      console.error('Auth check failed:', error.message);
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    }
+  );
 // Agent page operations traverse the same HTTP API on a loopback-only
 // listener, including when the user-facing listener uses TLS.
 const agentServer = createServer(handler);
@@ -139,9 +152,9 @@ agentServer.listen(0, '127.0.0.1', () => {
     resolveAgentOrigin(`http://127.0.0.1:${address.port}`);
 });
 const httpsServer = transport.tls
-  ? createHttpsServer(transport.tls, handler)
+  ? createHttpsServer(transport.tls, signedInHandler)
   : undefined;
-const server = httpsServer ?? createServer(handler);
+const server = httpsServer ?? createServer(signedInHandler);
 // Only this machine and NOTES_ALLOW_FROM (e.g. a private VPN range) may
 // connect, whichever interfaces the server listens on.
 const restrictClient = (socket: Socket) => {
@@ -163,7 +176,7 @@ if (httpsServer)
 const alsoHttpPort = transport.tls
   ? process.env.NOTES_ALSO_HTTP_PORT
   : undefined;
-const alsoHttpServer = alsoHttpPort ? createServer(handler) : undefined;
+const alsoHttpServer = alsoHttpPort ? createServer(signedInHandler) : undefined;
 alsoHttpServer?.on('connection', restrictClient);
 alsoHttpServer?.listen(Number(alsoHttpPort), host, () =>
   console.log(`Notes HTTP (same workspace): http://${host}:${alsoHttpPort}`)
