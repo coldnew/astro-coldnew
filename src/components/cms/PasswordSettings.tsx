@@ -50,7 +50,7 @@ export function PasswordSettings() {
     <div className="notes-prefs">
       <p>
         {status.enabled
-          ? '已啟用密碼。每台裝置登入一次後會保持登入；變更密碼會登出其他所有裝置。這台伺服器本機不需要登入。忘記密碼時，在伺服器上刪除 workspace/auth.json 即可重設。'
+          ? '已啟用密碼。每台裝置登入一次後會保持登入；變更密碼會登出其他所有裝置。這台伺服器本機不需要登入。忘記密碼時，在伺服器上刪除 workspace/auth.json 並重新啟動伺服器即可重設。'
           : '目前沒有密碼：能連上這台伺服器的裝置都能讀寫所有筆記與理財資料。設定密碼後，其他裝置要先登入一次；這台伺服器本機不需要。'}
       </p>
       <form className="notes-password-form" onSubmit={submit}>
