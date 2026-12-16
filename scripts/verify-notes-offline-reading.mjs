@@ -216,6 +216,8 @@ try {
       .waitFor();
     await page.waitForFunction(() => !window.offlineExecuted);
     assert.equal(await frame.locator('script').count(), 0);
+    // An open note fills the screen; the list and its search are one step back.
+    await page.getByRole('button', { name: '‹ 所有離線筆記' }).click();
     await page.getByLabel('搜尋已下載頁面').fill('Never automatically');
     await page
       .getByText('已下載頁面沒有符合的結果；未下載的頁面不在搜尋範圍內。', {
@@ -230,14 +232,13 @@ try {
     await page.goto(
       `${proxy.origin}/app?workspace=personal&path=${encodeURIComponent(unselected.path)}`
     );
+    // Local-first: the app opens offline and says this page is not on the device.
     await page
-      .getByRole('heading', { name: '無法連線到筆記伺服器', exact: true })
+      .getByText('此頁面沒有下載到這台裝置', { exact: false })
+      .first()
       .waitFor();
-    await page
-      .getByText('這個頁面未下載，離線時無法開啟。可閱讀下方已下載的頁面。', {
-        exact: true,
-      })
-      .waitFor();
+    // The offline library still reads the downloaded page.
+    await page.goto(`${proxy.origin}/notes-offline.html`);
     await page
       .getByRole('button', { name: post.frontmatter.title, exact: true })
       .click();
@@ -368,6 +369,7 @@ try {
             };
           })
       );
+      await manager.getByRole('button', { name: '‹ 所有離線筆記' }).click();
       await manager.getByText('清除全部離線副本', { exact: true }).click();
       await manager
         .getByRole('button', { name: '確認清除全部離線副本', exact: true })

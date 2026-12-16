@@ -158,14 +158,10 @@ try {
       (draft) => draft.page === source.id && draft.pendingSave
     );
     proxy.setOnline(false);
-    await page
-      .getByRole('status')
-      .filter({ hasText: '無法連線到筆記伺服器' })
-      .waitFor();
+    await page.getByRole('status').filter({ hasText: '離線中' }).waitFor();
     await page.reload();
-    await page
-      .getByRole('heading', { name: '無法連線到筆記伺服器', exact: true })
-      .waitFor();
+    // Local-first: the app itself opens from the device while offline.
+    await page.getByRole('status').filter({ hasText: '離線中' }).waitFor();
     const offlineDraft = (await draftRecords(page)).find(
       (draft) => draft.key === own.key
     );
@@ -176,7 +172,12 @@ try {
     assert(audit.entries.length > 0);
     for (const item of audit.entries) {
       const cached = new URL(item.url);
-      assert(shell.assets.includes(cached.pathname), item.url);
+      // The app page (one HTML file, no note data) is kept for offline launch.
+      assert(
+        shell.assets.includes(cached.pathname) ||
+          cached.pathname === '/__notes-app-shell',
+        item.url
+      );
       assert.equal(cached.search, '');
       assert.equal(item.privateData, false);
     }
@@ -350,7 +351,11 @@ try {
       'PWA_PRIVATE_QUEUE retained'
     );
     proxy.setOnline(false);
+    // Local-first: the updated app opens offline from the device…
     await page.goto(url);
+    await page.getByRole('status').filter({ hasText: '離線中' }).waitFor();
+    // …and the updated offline page came with the update.
+    await page.goto(`${proxy.origin}/notes-offline.html`);
     await page.getByText('更新後的離線提示', { exact: true }).waitFor();
     assert.equal(
       (await cacheAudit(page)).entries.some((entry) => entry.privateData),

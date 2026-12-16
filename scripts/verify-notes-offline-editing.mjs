@@ -447,6 +447,8 @@ try {
       await page
         .getByRole('button', { name: '收起編輯器', exact: true })
         .click();
+      // An open note fills the screen; the list and its controls are one step back.
+      await page.getByRole('button', { name: '‹ 所有離線筆記' }).click();
       await page
         .getByRole('button', {
           name: `移除離線副本：${orphan.frontmatter.title}`,
