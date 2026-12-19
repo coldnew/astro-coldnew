@@ -1393,7 +1393,10 @@
 .cms-sidebar > * { flex-shrink: 0; }
 .cms-sidebar-header { padding: 4px 4px 2px; border: 0; gap: 8px; }
 .cms-workspace-icon { display: grid; width: 23px; height: 23px; flex: 0 0 23px; place-items: center; background: var(--cms-c-e6e5e2); border-radius: 5px; color: var(--cms-c-55534e); font-size: 14px; font-weight: 600; }
+.cms-sidebar-workspace-picker { position: relative; flex: 1; min-width: 0; }
+.cms-sidebar-workspace-picker svg { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--cms-text-muted); }
 .cms-sidebar-header select { min-width: 0; width: 100%; border: 0; background: transparent; color: var(--note-ink); font: inherit; font-size: 14px; font-weight: 600; padding: 6px 0; cursor: pointer; }
+.cms-mobile-workspace-picker { display: none; }
 .cms-sidebar-header button { min-height: 30px; width: 30px; padding: 4px; border: 0; color: var(--cms-text-muted); background: transparent; }
 .cms-sidebar-header button:disabled, .cms-workspace-home > button:disabled { opacity: .45; cursor: default; }
 .cms-sidebar .cms-post-list { flex: 1 0 auto; padding: 0; overflow: visible; }
@@ -2902,7 +2905,7 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 /* Sidebar: header, search, two nav groups, collapsible sections, pages, footer. */
 .cms-sidebar { gap: 0; padding: 8px 8px 0; }
 .cms-sidebar-header { position: relative; align-items: center; gap: 2px; padding: 2px 2px 6px; }
-.cms-sidebar-header select { padding: 6px 4px; border-radius: 5px; }
+.cms-sidebar-header select { appearance: none; padding: 6px 24px 6px 4px; border-radius: 5px; }
 .cms-sidebar-header select:hover { background: var(--note-hover); }
 .cms-sidebar-header button:hover { background: var(--note-hover); }
 .cms-workspace-menu { position: relative; flex: 0 0 auto; }

@@ -364,6 +364,7 @@ import {
   CalendarDays,
   CalendarRange,
   CheckSquare,
+  ChevronDown,
   ChevronRight,
   Code,
   Code2,
@@ -8196,19 +8197,22 @@ export function CmsApp() {
           <span className="cms-workspace-icon" aria-hidden="true">
             {currentWorkspace?.name.slice(0, 1).toUpperCase()}
           </span>
-          <select
-            id="notes-workspace"
-            aria-label="切換工作區"
-            value={workspaceId}
-            disabled={saving || uploadingImages > 0}
-            onChange={(event) => switchWorkspace(event.target.value)}
-          >
-            {workspaces.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
+          <div className="cms-sidebar-workspace-picker">
+            <select
+              id="notes-workspace"
+              aria-label="切換工作區"
+              value={workspaceId}
+              disabled={saving || uploadingImages > 0}
+              onChange={(event) => switchWorkspace(event.target.value)}
+            >
+              {workspaces.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={16} aria-hidden="true" />
+          </div>
           <details
             className="cms-workspace-menu"
             onKeyDown={closeOnEscape}
@@ -8854,6 +8858,21 @@ export function CmsApp() {
           >
             <PanelLeft size={18} aria-hidden="true" />
           </button>
+          <div className="cms-mobile-workspace-picker">
+            <select
+              aria-label="切換工作區"
+              value={workspaceId}
+              disabled={saving || uploadingImages > 0}
+              onChange={(event) => switchWorkspace(event.target.value)}
+            >
+              {workspaces.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={16} aria-hidden="true" />
+          </div>
           <span>
             <button
               type="button"

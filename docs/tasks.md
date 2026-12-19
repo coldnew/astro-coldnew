@@ -3422,3 +3422,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 - [x] IOS-IME02 Carryseed iPhone 主畫面 PWA 注音切換實測（2026-12-19）：在新建私人筆記中以英文鍵盤輸入 `hello`，點地球鍵切至注音，實際點注音鍵組字並由候選列選取「中」「文」，再點地球鍵切回英文輸入 `done`；畫面與重新開啟筆記後均為 `hello中文done`，顯示「筆記已儲存」。測試筆記 `personal/未命名筆記-29.mdx` 已移至垃圾桶。此測試涵蓋 iPhone PWA 的語言切換與候選列點選；iPad 與 Enter 確認候選字仍依 IP06 待驗。Tag 決策：no release（僅實機驗證紀錄，沒有程式或使用者可見變更）。
   - 收尾：沿用 Node 24、TLS 443、HTTP 4321、原本 ZeroTier/client allowlist 重啟 notes-server；loopback `/app`、`/api/workspace/pages` 回 200。ZeroTier 介面 `10.147.20.143:4321` 可連線、未登入 HTTP 請求回 401（既有密碼保護）；Carryseed 上已登入的 PWA 在重啟後仍能顯示筆記清單。
+
+- [x] IOS-WS01 工作區切換入口：iPhone 頁面頂端直接顯示目前工作區的下拉選單，側欄工作區名稱補上下拉箭頭；窄於 360px 時由底部分頁的「頁面」開啟側欄，讓頂端切換器與編輯工具維持同列。沿用原本 `switchWorkspace` 的未儲存草稿確認與切換流程。驗證：Node 24 `notes:build`、`astro check`、修改 TSX 的 Biome 通過；Playwright 觸控 390px／320px、桌面 1280px 檢查版面無水平溢出，320px 從個人筆記切至 Blog 再切回；notes-server 沿用 TLS 443＋HTTP 4321 與原 ZeroTier allowlist 重啟，loopback `/app` 與 `/api/workspace/pages` 回 200，ZeroTier URL 可連線且未登入回 401（既有密碼保護）。Tag 評估：patch（既有切換入口的可見性改善，併入下一版；`v0.1.0` 基準尚未準備完成，不建 tag）。
