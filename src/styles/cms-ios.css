@@ -64,10 +64,6 @@
     border-bottom: .5px solid var(--ios-separator);
     font-size: 15px;
   }
-  .cms-topbar > span { display: none; }
-  .cms-mobile-workspace-picker { display: flex; position: relative; flex: 0 1 140px; min-width: 0; align-items: center; }
-  .cms-mobile-workspace-picker select { appearance: none; width: 100%; min-width: 0; min-height: 44px; padding: 0 22px 0 4px; border: 0; background: transparent; color: var(--ios-tint); font: inherit; font-size: 16px; font-weight: 600; text-overflow: ellipsis; }
-  .cms-mobile-workspace-picker svg { position: absolute; right: 4px; pointer-events: none; color: var(--ios-tint); }
   .cms-topbar :is(.cms-sidebar-toggle, .cms-quick-trigger, .cms-outline-toggle) {
     display: inline-flex; align-items: center; justify-content: center;
     min-width: 44px; min-height: 44px; border-radius: 10px; color: var(--ios-tint);
@@ -165,6 +161,12 @@
 
 /* iPhone: grouped list on the home page and the bottom tab bar. */
 @media (pointer: coarse) and (max-width: 640px) {
+  .cms-topbar .cms-sidebar-toggle { display: none; }
+  .cms-topbar > span { display: block; flex: 1; min-width: 0; color: var(--ios-label); font-size: 14px; font-weight: 600; }
+  .cms-topbar > span :is(.cms-workspace-home-link, span) { display: none; }
+  .cms-mobile-workspace-picker { display: flex; position: relative; flex: 0 1 110px; min-width: 0; align-items: center; }
+  .cms-mobile-workspace-picker select { appearance: none; width: 100%; min-width: 0; min-height: 44px; padding: 0 22px 0 4px; border: 0; background: transparent; color: var(--ios-tint); font: inherit; font-size: 16px; font-weight: 600; text-overflow: ellipsis; }
+  .cms-mobile-workspace-picker svg { position: absolute; right: 4px; pointer-events: none; color: var(--ios-tint); }
   .cms-main { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .cms-main:has(.cms-workspace-home) { background: var(--ios-grouped); }
   .cms-workspace-home { padding: 24px 16px 32px; }
@@ -352,5 +354,5 @@
 }
 @keyframes ios-swipe-in { from { transform: translateX(100%); } }
 @media (pointer: coarse) and (max-width: 360px) {
-  .cms-topbar .cms-sidebar-toggle { display: none; }
+  .cms-topbar > span { display: none; }
 }
