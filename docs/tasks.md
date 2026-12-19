@@ -3419,3 +3419,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] IOS-UI01 iPhone（觸控、≤640px）版面重整，只改 `cms-ios.css`：筆記頁隱藏麵包屑工作區、字數列（頁面設定已有）、按鈕文字改圖示；頁面清單全寬、頁面排序最前、列上「+」隱藏（「…」選單已有新增子頁面）、× 置頂可點；工具選單加暗背景與滑入動畫。驗證：WebKit iPhone 14 截圖、關閉清單與開啟頁面、點背景關閉選單不觸發底下元素；iPad 與桌面截圖不變。發版判斷：patch，併入下一版。
 - [x] PWA-UPD01 更新提示加「立即更新」：`applyNotesUpdate()` 對 waiting worker 送 `notes-skip-waiting`，等其 `statechange` 為 activated 才重新載入（未受控視窗收不到 controllerchange）；SW 僅在此訊息時 `skipWaiting`。驗證：notes-pwa 4 tests；WebKit 持久 profile 兩次建置（未受控與受控各一次）：出現按鈕→點擊→重新載入、無 waiting、提示消失。已知限制：其他開著的舊視窗離線時可能缺舊版延遲載入的程式片段（shortcut 註記）。發版判斷：patch，併入下一版。
   - Tag 決策：patch 等級的使用者可見修正；併入下一個版本。
+
+- [x] IOS-IME02 Carryseed iPhone 主畫面 PWA 注音切換實測（2026-12-19）：在新建私人筆記中以英文鍵盤輸入 `hello`，點地球鍵切至注音，實際點注音鍵組字並由候選列選取「中」「文」，再點地球鍵切回英文輸入 `done`；畫面與重新開啟筆記後均為 `hello中文done`，顯示「筆記已儲存」。測試筆記 `personal/未命名筆記-29.mdx` 已移至垃圾桶。此測試涵蓋 iPhone PWA 的語言切換與候選列點選；iPad 與 Enter 確認候選字仍依 IP06 待驗。Tag 決策：no release（僅實機驗證紀錄，沒有程式或使用者可見變更）。
+  - 收尾：沿用 Node 24、TLS 443、HTTP 4321、原本 ZeroTier/client allowlist 重啟 notes-server；loopback `/app`、`/api/workspace/pages` 回 200。ZeroTier 介面 `10.147.20.143:4321` 可連線、未登入 HTTP 請求回 401（既有密碼保護）；Carryseed 上已登入的 PWA 在重啟後仍能顯示筆記清單。
