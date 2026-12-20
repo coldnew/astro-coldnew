@@ -172,4 +172,4 @@ CI（`.github/workflows/ci.yml`）在 master、PR 與 tag 上執行：
 
 ## 授權
 
-Blog 文章內容採 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant)。程式碼尚未附上授權條款。
+本專案的程式碼採 [MITNC-1.0](LICENSE) 授權；Blog 文章內容維持 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant)。第三方程式碼與套件依各自的授權條款。

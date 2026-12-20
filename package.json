@@ -2,6 +2,7 @@
   "name": "blog",
   "type": "module",
   "version": "1.3.0",
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "watermark:prepare": "node scripts/prepare-watermark.mjs",
     "predev": "node scripts/prepare-watermark.mjs",

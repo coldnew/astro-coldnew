@@ -1,3 +1,10 @@
+## LICENSE-MITNC-20261220 — 程式碼導入 MITNC-1.0
+
+- [x] 依 [the-shop/mitnc](https://github.com/the-shop/mitnc) 的 LICENSE 原文導入根目錄授權檔，將版權行改為 Yen-Chin, Lee。
+- [x] 在 README 區分程式碼 MITNC-1.0、Blog 文章 CC BY-NC-SA 4.0 與第三方授權；package.json 使用來源專案建議的 `SEE LICENSE IN LICENSE`。
+- [x] 驗證授權檔與上游僅版權行不同、套件授權欄位有效；重啟 notes 後 loopback `/app` 與 `/api/workspace/pages` 回 200，ZeroTier URL 由既有密碼閘門回 401。
+- [x] 發版判斷：minor，屬使用者可見的授權政策變更；依 release-plan，首個 v0.1.0 基線條件尚未完成，先記錄待發版，不建立 tag。
+
 ## AEO-AUTO-DESCRIPTION-20261215 — 公開描述由正文自動產生
 
 - [x] 確認發布面板原有「實際對外摘要」預覽，且 `metaDescription` 在未填描述時會使用正文；前一次重複描述來自兩篇相同的通用開頭，無需要求作者手填欄位。
