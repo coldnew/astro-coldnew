@@ -1,3 +1,11 @@
+## BLOG-TAGS-20261220 — 舊文標籤複核
+
+- [x] 逐篇檢視 Blog 工作區 153 篇 MDX 文章的標題、既有標籤、正文開頭與段落；其中 151 篇已有標籤，未標記的 2 篇分別為已公開文章與私有草稿。
+- [x] 只調整 15 篇已公開文章：補上機器學習、嵌入式 Linux、AirPlay、GnuPG 等可由正文確認的標籤，移除 Common Lisp／Clojure、Zybo／RISC-V、Clojure／ClojureScript 的誤導標籤，並去除重複的 Orange Pi 標籤。
+- [x] 保留原始檔備份於 `/tmp/blog-tag-audit-backup`；驗證這 15 篇僅 `tags` frontmatter 變動、正文不變，且沒有重複或空的標籤清單。私有草稿與公開快照未修改。
+- [x] 重啟 notes 並確認本機 `/app`、`/api/workspace/pages` 回 200，API 讀到更新後的標籤；ZeroTier URL 由既有密碼閘門回 401。
+- [x] 發版判斷：no release；這是工作區文章的內容中繼資料整理，沒有軟體版本變更。公開快照與部署維持獨立步驟。
+
 ## LICENSE-MITNC-20261220 — 程式碼導入 MITNC-1.0
 
 - [x] 依 [the-shop/mitnc](https://github.com/the-shop/mitnc) 的 LICENSE 原文導入根目錄授權檔，將版權行改為 Yen-Chin, Lee。
