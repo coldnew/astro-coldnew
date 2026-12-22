@@ -1,3 +1,4 @@
+import './polyfills';
 import '../../styles/finance.css';
 import '../../styles/video-embed.css';
 import '../../styles/toc-block.css';
@@ -25,6 +26,38 @@ import { NotesPwaStatus } from './NotesPwaStatus';
 
 const root = document.getElementById('cms-root');
 
+window.addEventListener('error', (event) => {
+  if (root?.classList.contains('cms-boot')) {
+    const msg = event.error?.message || event.message || 'unknown';
+    const stack = event.error?.stack
+      ? `\n${String(event.error.stack).slice(0, 800)}`
+      : '';
+    root.textContent = `JS 錯誤：${msg}${stack}`;
+    root.style.color = '#c00';
+    root.style.fontSize = '14px';
+    root.style.whiteSpace = 'pre-wrap';
+    root.style.padding = '12px';
+  }
+  console.error('global error', event.error || event.message);
+});
+window.addEventListener('unhandledrejection', (event) => {
+  if (root?.classList.contains('cms-boot')) {
+    const reason =
+      event.reason instanceof Error
+        ? event.reason.message
+        : String(event.reason);
+    const stack =
+      event.reason instanceof Error && event.reason.stack
+        ? `\n${String(event.reason.stack).slice(0, 800)}`
+        : '';
+    root.textContent = `Promise 錯誤：${reason}${stack}`;
+    root.style.color = '#c00';
+    root.style.fontSize = '14px';
+    root.style.whiteSpace = 'pre-wrap';
+    root.style.padding = '12px';
+  }
+  console.error('unhandled rejection', event.reason);
+});
 if (root) {
   root.setAttribute('role', 'status');
   setTimeout(() => {
@@ -49,8 +82,10 @@ if (root) {
         </>
       );
     })
-    .catch(() => {
-      root.textContent = '本機草稿初始化失敗，請重新整理；既有草稿未移除。';
+    .catch((error) => {
+      const message = error instanceof Error ? error.message : String(error);
+      root.textContent = `本機草稿初始化失敗：${message}`;
+      console.error('draft init failed', error);
     });
 }
 

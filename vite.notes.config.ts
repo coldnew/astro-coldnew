@@ -10,7 +10,7 @@ let releaseAssets: (() => Promise<void>) | undefined;
 export default defineConfig({
   // Home-screen app files (manifest, icons) are copied to the build root.
   publicDir: 'notes/public',
-  esbuild: { jsx: 'automatic' },
+  esbuild: { jsx: 'automatic', target: 'es2019' },
   resolve: { alias: [yooptaCodeAlias] },
   plugins: [
     tailwindcss(),
@@ -32,6 +32,7 @@ export default defineConfig({
     },
   ],
   build: {
+    target: 'es2019',
     outDir: 'dist-notes',
     emptyOutDir: true,
     manifest: true,
