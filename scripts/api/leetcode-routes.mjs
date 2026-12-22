@@ -1,6 +1,10 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
-import { runCodeAgainstCases, runSandbox, runWasmSandbox } from '../leetcode-runner.mjs';
+import {
+  runCodeAgainstCases,
+  runSandbox,
+  runWasmSandbox,
+} from '../leetcode-runner.mjs';
 import { parseJsonObject } from './json-body.mjs';
 import { PASS } from './route-table.mjs';
 

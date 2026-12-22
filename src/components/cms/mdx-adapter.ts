@@ -36,10 +36,10 @@ import {
   writeImageGallery,
 } from './image-model';
 import { LIST_TYPES, listNodes, projectList } from './list-adapter';
+import { readMailCard } from './mail-model';
 import { readVideoEmbed, writeVideoEmbed } from './video-model';
 import { readXPostGrid } from './x-post-grid-model';
 import { readXPostCard } from './x-post-model';
-import { readMailCard } from './mail-model';
 
 function printKnowledge(
   nodes: RootContent[],

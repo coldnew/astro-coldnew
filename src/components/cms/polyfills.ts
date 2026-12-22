@@ -16,6 +16,7 @@ try {
 try {
   if (typeof (Object as any).hasOwn !== 'function') {
     (Object as any).hasOwn = (obj: any, key: PropertyKey) =>
+      // biome-ignore lint/suspicious/noPrototypeBuiltins: this polyfills Object.hasOwn itself.
       Object.prototype.hasOwnProperty.call(obj, key);
   }
 } catch (e) {
@@ -46,11 +47,14 @@ try {
       replace: string | ((...a: any[]) => string)
     ) {
       if (search instanceof RegExp) {
-        if (!search.global) throw new TypeError('replaceAll requires global regex');
+        if (!search.global)
+          throw new TypeError('replaceAll requires global regex');
         return this.replace(search, replace as any);
       }
       return this.split(search as string).join(
-        typeof replace === 'function' ? (replace as any)(search as string) : (replace as string)
+        typeof replace === 'function'
+          ? (replace as any)(search as string)
+          : (replace as string)
       );
     };
   }

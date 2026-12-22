@@ -17,23 +17,52 @@ const MAIL_LANG = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
 export function validateMailCard(value: unknown): MailCardSnapshot {
   const card = value as MailCardSnapshot;
   if (!card || typeof card !== 'object') throw new Error('郵件資料無效');
-  if (typeof card.from !== 'string' || !card.from.trim() || card.from.length > 200)
+  if (
+    typeof card.from !== 'string' ||
+    !card.from.trim() ||
+    card.from.length > 200
+  )
     throw new Error('郵件寄件者無效');
-  if (card.subject !== undefined && (typeof card.subject !== 'string' || card.subject.length > 300))
+  if (
+    card.subject !== undefined &&
+    (typeof card.subject !== 'string' || card.subject.length > 300)
+  )
     throw new Error('郵件主旨無效');
-  if (card.date !== undefined && (typeof card.date !== 'string' || card.date.length > 100))
+  if (
+    card.date !== undefined &&
+    (typeof card.date !== 'string' || card.date.length > 100)
+  )
     throw new Error('郵件日期無效');
-  if (card.sourceUrl !== undefined && (typeof card.sourceUrl !== 'string' || card.sourceUrl.length > 2048))
+  if (
+    card.sourceUrl !== undefined &&
+    (typeof card.sourceUrl !== 'string' || card.sourceUrl.length > 2048)
+  )
     throw new Error('郵件來源無效');
-  if (card.lang !== undefined && (typeof card.lang !== 'string' || !MAIL_LANG.test(card.lang)))
+  if (
+    card.lang !== undefined &&
+    (typeof card.lang !== 'string' || !MAIL_LANG.test(card.lang))
+  )
     throw new Error('郵件語言格式無效');
-  if (card.translation !== undefined && (typeof card.translation !== 'string' || card.translation.length > 50000))
+  if (
+    card.translation !== undefined &&
+    (typeof card.translation !== 'string' || card.translation.length > 50000)
+  )
     throw new Error('郵件翻譯格式無效');
-  if (typeof card.text !== 'string' || !card.text.trim() || card.text.length > 50000)
+  if (
+    typeof card.text !== 'string' ||
+    !card.text.trim() ||
+    card.text.length > 50000
+  )
     throw new Error('郵件內容無效');
-  if (card.align !== undefined && !['left', 'center', 'right'].includes(card.align))
+  if (
+    card.align !== undefined &&
+    !['left', 'center', 'right'].includes(card.align)
+  )
     throw new Error('郵件對齊格式無效');
-  if (card.width !== undefined && !['compact', 'wide', 'full'].includes(card.width))
+  if (
+    card.width !== undefined &&
+    !['compact', 'wide', 'full'].includes(card.width)
+  )
     throw new Error('郵件寬度格式無效');
   return {
     from: card.from,
@@ -134,7 +163,8 @@ export function readMailCard(node: any): MailCardSnapshot | undefined {
   }
   let text = '';
   const append = (child: any) => {
-    if (child.type === 'text' || child.type === 'inlineCode') text += child.value;
+    if (child.type === 'text' || child.type === 'inlineCode')
+      text += child.value;
     else if (child.type === 'break') text += '\n';
     else if (['paragraph', 'strong', 'emphasis', 'link'].includes(child.type)) {
       child.children.forEach(append);

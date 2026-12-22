@@ -581,10 +581,7 @@ export async function runWasmSandbox({
   const isC = normalizedLang === 'c';
 
   if (!isRust && !isCpp && !isC) {
-    throw new ContentError(
-      `Wasm 沙盒支援 C、C++ 與 Rust，未支援 ${lang}`,
-      400
-    );
+    throw new ContentError(`Wasm 沙盒支援 C、C++ 與 Rust，未支援 ${lang}`, 400);
   }
 
   const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'lc-wasm-'));
@@ -610,10 +607,26 @@ export async function runWasmSandbox({
       ];
     } else if (isCpp) {
       compiler = 'zig';
-      compilerArgs = ['c++', '-target', 'wasm32-wasi', '-O2', '-o', wasmPath, sourcePath];
+      compilerArgs = [
+        'c++',
+        '-target',
+        'wasm32-wasi',
+        '-O2',
+        '-o',
+        wasmPath,
+        sourcePath,
+      ];
     } else {
       compiler = 'zig';
-      compilerArgs = ['cc', '-target', 'wasm32-wasi', '-O2', '-o', wasmPath, sourcePath];
+      compilerArgs = [
+        'cc',
+        '-target',
+        'wasm32-wasi',
+        '-O2',
+        '-o',
+        wasmPath,
+        sourcePath,
+      ];
     }
 
     const compileResult = await new Promise((resolve) => {
@@ -625,11 +638,17 @@ export async function runWasmSandbox({
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       const timer = setTimeout(() => {
-        try { child.kill('SIGKILL'); } catch {}
+        try {
+          child.kill('SIGKILL');
+        } catch {}
         resolve({ code: 124, stdout, stderr: stderr + '\n編譯逾時' });
       }, 15000);
-      child.stdout.on('data', (d) => { stdout += d.toString(); });
-      child.stderr.on('data', (d) => { stderr += d.toString(); });
+      child.stdout.on('data', (d) => {
+        stdout += d.toString();
+      });
+      child.stderr.on('data', (d) => {
+        stderr += d.toString();
+      });
       child.on('error', (err) => {
         clearTimeout(timer);
         resolve({ code: 1, stdout, stderr: err.message });
@@ -658,7 +677,9 @@ export async function runWasmSandbox({
 
       const timer = setTimeout(() => {
         killed = true;
-        try { child.kill('SIGKILL'); } catch {}
+        try {
+          child.kill('SIGKILL');
+        } catch {}
         reject(
           new ContentError(
             `Wasm 執行逾時（超過 ${timeoutMs}ms），可能存在無窮迴圈。`,
@@ -686,9 +707,7 @@ export async function runWasmSandbox({
       child.on('error', (err) => {
         clearTimeout(timer);
         if (!killed) {
-          reject(
-            new ContentError(`無法啟動 Wasmtime: ${err.message}`, 500)
-          );
+          reject(new ContentError(`無法啟動 Wasmtime: ${err.message}`, 500));
         }
       });
 

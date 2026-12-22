@@ -31,10 +31,13 @@ export function MailBlock({
               width={width}
               onChange={(patch) => {
                 if (!mail || editor.readOnly) return;
-                const next = setMailCardLayout(String(element.props?.source ?? ''), {
-                  align: patch.align,
-                  width: patch.width,
-                });
+                const next = setMailCardLayout(
+                  String(element.props?.source ?? ''),
+                  {
+                    align: patch.align,
+                    width: patch.width,
+                  }
+                );
                 editor.updateElement({
                   blockId,
                   type: element.type,
