@@ -142,11 +142,13 @@ const PUBLIC_PWA_PATHS = new Set([
   '/icon-512.png',
   '/icon-maskable-512.png',
 ]);
+/** @param {string | undefined} method @param {string} pathname */
 const isPublicPwaAsset = (method, pathname) =>
   (method === 'GET' || method === 'HEAD') &&
   (PUBLIC_PWA_PATHS.has(pathname) ||
     /^\/splash-[a-z0-9-]+\.png$/.test(pathname));
 
+/** @param {string} file */
 export function createNotesAuth(file) {
   /** @type {Promise<AuthState> | undefined} */
   let loaded;

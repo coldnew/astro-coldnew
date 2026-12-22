@@ -413,7 +413,9 @@ export async function runSandbox({
   try {
     const started = Date.now();
     let cmd;
+    /** @type {string[]} */
     let cmdArgs;
+    /** @type {string} */
     let scriptPath;
 
     // C / C++: compile first, then run the binary.
