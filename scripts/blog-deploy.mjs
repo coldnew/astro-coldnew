@@ -6,7 +6,7 @@
 //
 // State is runtime data (never in Git): <stateDir>/state.json. One process at
 // a time runs deploys (<stateDir>/lock); others only record requests.
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -29,13 +29,24 @@ import { setTimeout as delay } from 'node:timers/promises';
  *   finishedAt?: string,
  *   error?: string,
  *   log?: string[],
+ *   commit?: string,
+ *   pages?: PagesRun,
  * }} DeployJob
+ * The GitHub Pages run for the pushed commit; `error` when it could not be read.
+ * @typedef {{
+ *   status?: string,
+ *   conclusion?: string | null,
+ *   url?: string,
+ *   checkedAt: string,
+ *   error?: string,
+ * }} PagesRun
  * @typedef {{
  *   version: number,
  *   requested: number,
  *   job: DeployJob | null,
  *   live: { deployId: string, entries: Record<string, string>, at?: string } | null,
  *   site?: SiteCheck,
+ *   lastDurationMs?: number,
  * }} DeployState
  * What the public site answered when last asked; `error` when it did not.
  * @typedef {{
@@ -45,7 +56,6 @@ import { setTimeout as delay } from 'node:timers/promises';
  *   builtAt?: string,
  *   error?: string,
  * }} SiteCheck
- * }} DeployState
  */
 
 /** @type {[RegExp, string][]} */
@@ -57,6 +67,48 @@ const STAGES = [
   [/^To |push/i, 'pushing'],
 ];
 const LOG_LINES = 40;
+
+/**
+ * @param {string} bin
+ * @param {string[]} args
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {Promise<string>}
+ */
+function run(bin, args, env = process.env) {
+  return new Promise((resolve, reject) =>
+    execFile(bin, args, { timeout: 30_000, env }, (error, stdout, stderr) =>
+      error
+        ? reject(new Error(stderr.trim() || error.message))
+        : resolve(stdout)
+    )
+  );
+}
+
+/**
+ * The newest GitHub Pages build for a commit, read with the gh CLI (its own
+ * login; no token is stored here). Null when GitHub has not started one.
+ * shortcut: needs `gh` logged in on this host; a deploy profile with its own
+ * credentials (docs/publication-delivery.md) replaces it.
+ * @param {string} repo owner/name
+ * @param {string} sha
+ */
+async function ghPagesRun(repo, sha) {
+  const out = await run('gh', [
+    'api',
+    `repos/${repo}/actions/runs?head_sha=${sha}&per_page=10`,
+  ]);
+  const runs = JSON.parse(out).workflow_runs ?? [];
+  const pages = runs.find(
+    (/** @type {any} */ r) => r.name === 'pages-build-deployment'
+  );
+  return pages
+    ? {
+        status: String(pages.status),
+        conclusion: pages.conclusion ?? null,
+        url: String(pages.html_url),
+      }
+    : null;
+}
 
 /** @param {any} pid a pid read back from JSON, possibly missing */
 function alive(pid) {
@@ -80,6 +132,9 @@ function alive(pid) {
  *   liveTimeoutMs?: number,
  *   livePollMs?: number,
  *   env?: NodeJS.ProcessEnv,
+ *   deployRepo?: string,
+ *   pagesRepo?: string,
+ *   pagesRun?: (repo: string, sha: string) => Promise<{ status: string, conclusion: string | null, url: string } | null>,
  * }} options
  */
 export function createBlogDeployer({
@@ -92,6 +147,9 @@ export function createBlogDeployer({
   liveTimeoutMs = 20 * 60_000,
   livePollMs = 15_000,
   env = process.env,
+  deployRepo = path.join(root, 'ref', 'coldnew.github.io'),
+  pagesRepo = env.BLOG_PAGES_REPO || 'coldnew/coldnew.github.io',
+  pagesRun = ghPagesRun,
 }) {
   const stateFile = path.join(stateDir, 'state.json');
   const lockFile = path.join(stateDir, 'lock');
@@ -237,10 +295,45 @@ export function createBlogDeployer({
     });
   }
 
-  /** @param {string} id */
-  async function waitLive(id) {
+  /**
+   * Read the Pages run for a job's commit into state; true if it failed.
+   * @param {string} id
+   * @param {string | undefined} commit
+   */
+  async function checkPages(id, commit) {
+    if (!commit) return false;
+    /** @type {PagesRun} */
+    let pages;
+    try {
+      const found = await pagesRun(pagesRepo, commit);
+      pages = {
+        checkedAt: new Date().toISOString(),
+        ...(found ?? { status: 'not-started' }),
+      };
+    } catch (error) {
+      pages = {
+        checkedAt: new Date().toISOString(),
+        error: `無法讀取 GitHub Pages 狀態：${/** @type {Error} */ (error)?.message ?? error}`,
+      };
+    }
+    await update((state) => {
+      if (state.job?.id === id) state.job.pages = pages;
+    });
+    return (
+      pages.status === 'completed' &&
+      !['success', 'skipped'].includes(String(pages.conclusion))
+    );
+  }
+
+  /**
+   * @param {string} id
+   * @param {string} [commit] the pushed deploy-repo commit
+   * @returns {Promise<boolean | 'pages-failed'>}
+   */
+  async function waitLive(id, commit) {
     const until = Date.now() + liveTimeoutMs;
     while (Date.now() < until) {
+      if (await checkPages(id, commit)) return 'pages-failed';
       try {
         const response = await fetchImpl(
           `${siteUrl.replace(/\/$/, '')}/build-info.json?deploy=${id}`,
@@ -285,14 +378,23 @@ export function createBlogDeployer({
       });
       return false;
     }
+    const commit = await run(
+      'git',
+      ['-C', deployRepo, 'rev-parse', 'HEAD'],
+      env
+    )
+      .then((out) => out.trim())
+      .catch(() => '');
     await update((state) => {
       state.job = {
         .../** @type {DeployJob} */ (state.job),
         stage: 'waiting-live',
         log,
+        ...(commit ? { commit } : {}),
       };
     });
-    const live = await waitLive(id);
+    const result = await waitLive(id, commit);
+    const live = result === true;
     await update((state) => {
       state.job = {
         .../** @type {DeployJob} */ (state.job),
@@ -303,9 +405,15 @@ export function createBlogDeployer({
           ? {}
           : {
               error:
-                '已推送到 GitHub，但網站在時限內仍未提供這次的版本；GitHub Pages 可能仍在建置。可稍後重試確認。',
+                result === 'pages-failed'
+                  ? '已推送到 GitHub，但 GitHub Pages 建置失敗；請開啟 Pages 記錄查看原因。'
+                  : '已推送到 GitHub，但網站在時限內仍未提供這次的版本；GitHub Pages 可能仍在建置。可稍後重試確認。',
             }),
       };
+      if (live)
+        state.lastDurationMs =
+          Date.parse(state.job.finishedAt ?? '') -
+          Date.parse(state.job.startedAt);
       if (live)
         state.live = {
           deployId: id,
@@ -388,6 +496,8 @@ export function createBlogDeployer({
     const view = {
       job: job && {
         id: job.id,
+        commit: job.commit,
+        pages: job.pages,
         state: running
           ? 'running'
           : job.state === 'running'
@@ -401,6 +511,7 @@ export function createBlogDeployer({
       },
       live: state.live && { at: state.live.at, deployId: state.live.deployId },
       site: state.site ?? null,
+      lastDurationMs: state.lastDurationMs ?? null,
       pending,
       siteUrl,
     };
@@ -448,6 +559,9 @@ export function createBlogDeployer({
         error: `無法讀取網站的 build-info.json：${/** @type {Error} */ (error)?.message ?? error}`,
       };
     }
+    const last = (await read()).job;
+    if (last?.commit && last.state !== 'running')
+      await checkPages(last.id, last.commit);
     await update((state) => {
       state.site = site;
       const job = state.job;

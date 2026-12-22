@@ -12,7 +12,16 @@ type DeployStatus = {
     finishedAt?: string;
     error?: string;
     log?: string[];
+    commit?: string;
+    pages?: {
+      status?: string;
+      conclusion?: string | null;
+      url?: string;
+      checkedAt: string;
+      error?: string;
+    };
   };
+  lastDurationMs: number | null;
   live: null | { at?: string; deployId: string };
   site: null | {
     checkedAt: string;
@@ -29,6 +38,25 @@ const JOB_LABELS: Record<NonNullable<DeployStatus['job']>['state'], string> = {
   failed: '失敗',
   interrupted: '中斷（伺服器重啟時會重做）',
 };
+
+const PAGES_LABELS: Record<string, string> = {
+  'not-started': '尚未開始',
+  queued: '排隊中',
+  waiting: '排隊中',
+  requested: '排隊中',
+  pending: '排隊中',
+  in_progress: '建置中',
+  success: '成功',
+  failure: '失敗',
+  cancelled: '已取消',
+  timed_out: '逾時',
+  skipped: '略過',
+};
+
+function minutes(ms: number) {
+  const total = Math.max(0, Math.round(ms / 60_000));
+  return total < 1 ? '不到 1 分鐘' : `${total} 分鐘`;
+}
 
 function time(value?: string) {
   const date = value ? new Date(value) : null;
@@ -80,6 +108,12 @@ export function DeploySettings() {
 
   const job = status?.job;
   const site = status?.site;
+  const pages = job?.pages;
+  // Re-rendered by the 5 s poll while running.
+  const elapsed = job?.startedAt
+    ? (job.finishedAt ? Date.parse(job.finishedAt) : Date.now()) -
+      Date.parse(job.startedAt)
+    : null;
   const foreign =
     site?.deployId &&
     site.deployId !== status?.live?.deployId &&
@@ -109,6 +143,46 @@ export function DeploySettings() {
               <dd>
                 {time(job.startedAt)} ／ {time(job.finishedAt)}
               </dd>
+              {elapsed !== null && !Number.isNaN(elapsed) && (
+                <>
+                  <dt>{running ? '已進行' : '耗時'}</dt>
+                  <dd>
+                    {minutes(elapsed)}
+                    {running && status.lastDurationMs ? (
+                      <span className="notes-about-note">
+                        （上次完整部署約 {minutes(status.lastDurationMs)}）
+                      </span>
+                    ) : null}
+                  </dd>
+                </>
+              )}
+              {job.commit && (
+                <>
+                  <dt>GitHub Pages</dt>
+                  <dd>
+                    {pages?.error
+                      ? pages.error
+                      : pages
+                        ? (PAGES_LABELS[
+                            (pages.status === 'completed'
+                              ? pages.conclusion
+                              : pages.status) ?? ''
+                          ] ??
+                          pages.conclusion ??
+                          pages.status)
+                        : '尚未檢查'}
+                    {pages?.url && (
+                      <>
+                        ・
+                        <a href={pages.url} target="_blank" rel="noreferrer">
+                          記錄
+                        </a>
+                      </>
+                    )}
+                    ・commit <code>{job.commit.slice(0, 12)}</code>
+                  </dd>
+                </>
+              )}
             </>
           )}
           <dt>待部署</dt>

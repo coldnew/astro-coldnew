@@ -207,3 +207,102 @@ test('check() records a build it did not deploy without calling pages live', asy
   });
   expect((await down.check()).site?.error).toContain('HTTP 503');
 });
+
+async function deployRepo(root: string) {
+  const { execFileSync } = await import('node:child_process');
+  const repo = path.join(root, 'site-repo');
+  await mkdir(repo, { recursive: true });
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-C', repo, ...args], {
+      env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' },
+    })
+      .toString()
+      .trim();
+  git('init', '-q');
+  git(
+    '-c',
+    'user.name=t',
+    '-c',
+    'user.email=t@t',
+    'commit',
+    '-q',
+    '--allow-empty',
+    '-m',
+    'x'
+  );
+  return { repo, sha: git('rev-parse', 'HEAD') };
+}
+
+test('a failed GitHub Pages build fails the deploy without waiting out the timeout', async () => {
+  const f = await setup({ serve: false });
+  const { repo, sha } = await deployRepo(f.root);
+  const asked: string[] = [];
+  const deployer = createBlogDeployer({
+    root: f.root,
+    stateDir: path.join(f.root, 'state2'),
+    manifest: async () => ({ entries: f.entries }),
+    command: [process.execPath, [path.join(f.root, 'deploy.mjs')]],
+    env: { ...process.env, FAKE_EXIT: '0', GIT_CONFIG_GLOBAL: '/dev/null' },
+    siteUrl: 'https://example.invalid',
+    livePollMs: 5,
+    liveTimeoutMs: 60_000,
+    fetchImpl: (async () =>
+      new Response(JSON.stringify({ deployId: 'old' }))) as typeof fetch,
+    deployRepo: repo,
+    pagesRepo: 'me/site',
+    pagesRun: async (repoName: string, commit: string) => {
+      asked.push(`${repoName}@${commit}`);
+      return {
+        status: 'completed',
+        conclusion: 'failure',
+        url: 'https://gh/run/1',
+      };
+    },
+  });
+  const started = Date.now();
+  await deployer.request();
+  await deployer.idle();
+  expect(Date.now() - started).toBeLessThan(30_000);
+  expect(asked[0]).toBe(`me/site@${sha}`);
+  expect(await deployer.status('a')).toMatchObject({
+    job: {
+      state: 'failed',
+      commit: sha,
+      pages: { conclusion: 'failure', url: 'https://gh/run/1' },
+      error: expect.stringContaining('GitHub Pages 建置失敗'),
+    },
+  });
+});
+
+test('a successful deploy records its Pages run and duration', async () => {
+  const f = await setup();
+  const { repo } = await deployRepo(f.root);
+  const deployer = createBlogDeployer({
+    root: f.root,
+    stateDir: path.join(f.root, 'state2'),
+    manifest: async () => ({ entries: f.entries }),
+    command: [process.execPath, [path.join(f.root, 'deploy.mjs')]],
+    env: { ...process.env, FAKE_EXIT: '0', GIT_CONFIG_GLOBAL: '/dev/null' },
+    siteUrl: 'https://example.invalid',
+    livePollMs: 5,
+    liveTimeoutMs: 200,
+    fetchImpl: (async () =>
+      new Response(
+        JSON.stringify({ deployId: (await f.runs()).at(-1) })
+      )) as typeof fetch,
+    deployRepo: repo,
+    pagesRun: async () => ({
+      status: 'completed',
+      conclusion: 'success',
+      url: 'u',
+    }),
+  });
+  await deployer.request();
+  await deployer.idle();
+  const status = await deployer.status('a');
+  expect(status).toMatchObject({
+    page: 'live',
+    job: { state: 'succeeded', pages: { conclusion: 'success' } },
+  });
+  expect(status.lastDurationMs).toBeGreaterThanOrEqual(0);
+});
