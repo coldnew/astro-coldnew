@@ -446,3 +446,6 @@
 .fin-app .fin-drafts-confirm { justify-content: center; min-height: 46px; border-radius: 12px; }
 @keyframes fin-draft-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .fin-app .fin-draft { animation: none; } }
+.fin-app .fin-sentence-photo { position: relative; display: grid; place-items: center; flex: none; width: 40px; min-height: 40px; border-radius: 50%; background: var(--ios-fill, rgba(118, 118, 128, .12)); cursor: pointer; }
+.fin-app .fin-sentence-photo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.fin-app .fin-sentence-photo[aria-disabled='true'] { opacity: .5; }

@@ -5,8 +5,7 @@ import { requestAiProfile, withAiProfile } from '../ai-profile.mjs';
 import { generatePageSummary } from '../ai-summary.mjs';
 import { suggestPageTags } from '../ai-tags.mjs';
 import { HTML_SANDBOX_CSP } from '../attachment-types.mjs';
-import { ContentError } from '../content-store.mjs';
-import { parseTransactions } from '../finance-parse.mjs';
+import { parseTransactions, readReceipt } from '../finance-parse.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /**
@@ -153,17 +152,14 @@ export function createAiRoutes({
       },
     },
     {
-      // FIN-AI01: a sentence → draft transactions; nothing is written here.
+      // FIN-AI01/02: a sentence or a receipt photo → draft transactions;
+      // nothing is written here.
       method: 'POST',
-      path: '/api/cms/ai/finance-parse',
-      handler: async ({ req, res }) => {
+      path: (pathname) =>
+        pathname === '/api/cms/ai/finance-parse' ||
+        pathname === '/api/cms/ai/finance-receipt',
+      handler: async ({ req, res, url }) => {
         res.setHeader('Cache-Control', 'no-store');
-        // The ledger's words stay on this network: no cloud endpoint.
-        if ((await ai.settings()).provider !== 'local')
-          throw new ContentError(
-            '一句話記帳只使用本機或內網的模型；請在設定 → AI 把端點設為本機模型（例如 LM Studio）',
-            409
-          );
         const controller = new AbortController();
         const cancel = () => controller.abort();
         res.on('close', cancel);
@@ -172,13 +168,16 @@ export function createAiRoutes({
           sendJson(
             res,
             200,
-            await inWorkspace(payload, () =>
-              parseTransactions(
-                /** @param {Record<string, unknown>} request @param {AbortSignal} [signal] */
-                (request, signal) => ai.generate(request, signal),
-                payload,
-                controller.signal
-              )
+            // Only the finance model (local, set in 設定 → AI): never the
+            // notes endpoint or a workspace's model.
+            await (url.pathname.endsWith('/finance-receipt')
+              ? readReceipt
+              : parseTransactions)(
+              /** @param {Record<string, unknown>} request @param {AbortSignal} [signal] */
+              (request, signal) =>
+                ai.generate({ ...request, use: 'finance' }, signal),
+              payload,
+              controller.signal
             )
           );
         } finally {

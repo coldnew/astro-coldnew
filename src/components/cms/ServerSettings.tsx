@@ -519,6 +519,34 @@ export function ServerSettings({
                         建議選用較快或較便宜的模型處理 /tag 建議與公開摘要。
                       </small>
                     </label>
+                    <fieldset className="notes-settings-finance-ai">
+                      <legend>理財 AI（一句話記帳、收據）</legend>
+                      <label>
+                        本機模型網址
+                        <input
+                          inputMode="url"
+                          value={settings.financeEndpoint ?? ''}
+                          placeholder="http://127.0.0.1:11434/v1（Ollama）"
+                          onChange={(event) =>
+                            update({ financeEndpoint: event.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        模型
+                        <input
+                          value={settings.financeModel ?? ''}
+                          placeholder="例如 gemma4:e4b（收據需支援視覺）"
+                          onChange={(event) =>
+                            update({ financeModel: event.target.value })
+                          }
+                        />
+                        <small>
+                          帳本內容只送到這個本機或內網模型，不會用上方的端點；留空則停用理財
+                          AI。
+                        </small>
+                      </label>
+                    </fieldset>
                     <details className="notes-settings-advanced">
                       <summary>進階設定（系統指令、編輯權限與逾時）</summary>
                       <div className="notes-settings-advanced-body">

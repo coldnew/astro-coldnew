@@ -11,6 +11,9 @@ export type AiPublicSettings = {
   endpoint: string;
   model: string;
   fastModel?: string;
+  /** Local model for finance AI only (一句話記帳, receipts). */
+  financeEndpoint?: string;
+  financeModel?: string;
   hasApiKey: boolean;
   revision: string;
   provider?: AiProvider;

@@ -16,7 +16,7 @@ import {
   recentCategories,
 } from '../finance-app-model';
 import type { Shared } from './finance-types';
-import { type Draft, SentenceEntry } from './SentenceEntry';
+import { attachReceipt, type Draft, SentenceEntry } from './SentenceEntry';
 import { message } from './use-finance';
 
 const PHONE = '(pointer: coarse) and (max-width: 640px)';
@@ -93,6 +93,8 @@ export function QuickEntry({
   const [date, setDate] = useState(dayText(new Date()));
   const [tags, setTags] = useState('');
   const [memo, setMemo] = useState('');
+  // A receipt card moved into the keypad keeps its photo until saved.
+  const [receipt, setReceipt] = useState<File>();
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error: boolean }>();
   const touched = useRef(false);
@@ -149,8 +151,9 @@ export function QuickEntry({
       return fail(`請輸入轉入的 ${target.currency} 金額`);
     setBusy(true);
     try {
+      const id = uniqueId();
       await call('/transactions', {
-        id: uniqueId(),
+        id,
         kind,
         amount: value,
         payee,
@@ -163,8 +166,20 @@ export function QuickEntry({
         memo,
       });
       const text = `已記一筆：${payee || (kind === 'transfer' ? '轉帳' : category || '未分類')} ${money(Math.round(Number(value) * 10 ** (currency === 'JPY' ? 0 : 2)), currency)}`;
+      const photo = receipt;
+      setReceipt(undefined);
+      // Saved either way: a failed upload must not invite a second save.
+      const unattached =
+        photo &&
+        (await attachReceipt(workspace, id, photo).then(
+          () => '',
+          (reason) =>
+            `${text}，但收據沒附上：${message(reason)}；可在交易中再附加`
+        ));
       onSaved(text);
-      setFeedback({ text, error: false });
+      setFeedback(
+        unattached ? { text: unattached, error: true } : { text, error: false }
+      );
       setAmount('');
       setToAmount('');
       setPayee('');
@@ -172,7 +187,7 @@ export function QuickEntry({
       setTags('');
       touched.current = false;
       if (!matchMedia('(pointer: coarse)').matches) amountRef.current?.focus();
-      onDone?.();
+      if (!unattached) onDone?.();
     } catch (reason) {
       fail(message(reason));
     } finally {
@@ -304,6 +319,7 @@ export function QuickEntry({
       setToAccountId(draft.toAccountId);
       setDate(draft.date);
       setMemo(draft.memo);
+      setReceipt(draft.receipt);
       setFeedback(undefined);
     };
     return (

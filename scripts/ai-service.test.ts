@@ -630,3 +630,89 @@ test('completeStream streams text deltas and assembles tool calls from SSE', asy
   expect(second.content).toBe('你好世界');
   expect(deltas).toEqual(['你好', '世界']);
 });
+
+test('images go out as image_url parts; anything but a small image data URL is refused', async () => {
+  const bodies: { messages: { content: unknown }[] }[] = [];
+  const { ai } = await fixture(async (_url, init) => {
+    bodies.push(JSON.parse(String(init?.body)));
+    return new Response(
+      JSON.stringify({ choices: [{ message: { content: '{}' } }] })
+    );
+  });
+  const photo = 'data:image/jpeg;base64,/9j/AAAA';
+  await ai.generate({ instruction: '讀收據', context: '{}', images: [photo] });
+  expect(bodies[0].messages.at(-1)?.content).toEqual([
+    { type: 'text', text: '讀收據\n\n<note>\n{}\n</note>' },
+    { type: 'image_url', image_url: { url: photo } },
+  ]);
+  for (const images of [
+    ['https://example.com/a.jpg'],
+    ['data:image/svg+xml;base64,PHN2Zz4='],
+    Array(5).fill(photo),
+  ])
+    await expect(
+      ai.generate({ instruction: '讀收據', context: '{}', images })
+    ).rejects.toThrow('圖片格式無效');
+  expect(bodies).toHaveLength(1);
+});
+
+test('finance AI uses only its own local model, never the main endpoint, key or workspace model', async () => {
+  const calls: {
+    url: string;
+    auth?: string;
+    model: string;
+    reasoning?: string;
+  }[] = [];
+  const { ai, root, settings } = await fixture(async (url, init) => {
+    const headers = new Headers(init?.headers);
+    calls.push({
+      url: String(url),
+      auth: headers.get('Authorization') ?? undefined,
+      model: JSON.parse(String(init?.body)).model,
+      reasoning: JSON.parse(String(init?.body)).reasoning_effort,
+    });
+    return new Response(
+      JSON.stringify({ choices: [{ message: { content: '{}' } }] })
+    );
+  });
+  // Settings files written before the finance keys existed still load.
+  const file = path.join(root, 'server-settings.json');
+  const {
+    financeEndpoint: _endpoint,
+    financeModel: _model,
+    ...older
+  } = JSON.parse(await readFile(file, 'utf8'));
+  await writeFile(file, JSON.stringify(older));
+  expect((await ai.settings()).financeEndpoint).toBe('');
+  await expect(
+    ai.generate({ instruction: '記帳', context: '{}', use: 'finance' })
+  ).rejects.toThrow('理財用的本機模型');
+  await expect(
+    ai.save({
+      ...settings,
+      financeEndpoint: 'https://api.openai.com/v1',
+      financeModel: 'gpt',
+    })
+  ).rejects.toThrow('本機或內網');
+  await ai.save({
+    ...(await ai.settings()),
+    financeEndpoint: 'http://127.0.0.1:11434/v1',
+    financeModel: 'gemma4:e4b',
+  });
+  await ai.generate({ instruction: '記帳', context: '{}', use: 'finance' });
+  await ai.generate({ instruction: '摘要', context: '{}' });
+  expect(calls).toEqual([
+    {
+      url: 'http://127.0.0.1:11434/v1/chat/completions',
+      auth: undefined,
+      model: 'gemma4:e4b',
+      reasoning: 'none',
+    },
+    {
+      url: 'https://api.openai.com/v1/chat/completions',
+      auth: 'Bearer secret-marker',
+      model: 'local-model',
+      reasoning: undefined,
+    },
+  ]);
+});

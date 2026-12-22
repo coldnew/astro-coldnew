@@ -27,7 +27,29 @@ const defaults = {
   repoRemote: true,
   // archify skill folder; empty detects ~/.claude/skills or ~/.agents/skills.
   archifyPath: '',
+  // Finance AI (一句話記帳, receipts) talks only to this local model, never
+  // to the endpoint above, which may be a gateway to cloud models.
+  financeEndpoint: '',
+  financeModel: '',
 };
+/** Added after schema 1; files written before them stay valid. */
+const OPTIONAL_KEYS = ['financeEndpoint', 'financeModel'];
+
+/**
+ * A finance endpoint: empty, or an OpenAI-compatible URL on this machine or
+ * a private network.
+ * @param {string} value
+ */
+function financeEndpointSetting(value) {
+  if (!value) return '';
+  const endpoint = normalizeGatewayEndpoint(value);
+  if (providerKind(endpoint) !== 'local')
+    throw new ContentError(
+      '理財 AI 只能用本機或內網的模型端點（例如 http://127.0.0.1:11434/v1）',
+      400
+    );
+  return endpoint;
+}
 
 /**
  * Saved server settings: the defaults overlaid with server-settings.json.
@@ -212,7 +234,9 @@ function parseStoredSettings(input) {
   if (
     Object.keys(saved).some((key) => !keys.includes(key)) ||
     (saved.schemaVersion !== undefined &&
-      keys.some((key) => !Object.hasOwn(saved, key)))
+      keys.some(
+        (key) => !OPTIONAL_KEYS.includes(key) && !Object.hasOwn(saved, key)
+      ))
   )
     throw storedSettingsError('伺服器設定檔欄位不相容，請檢查原檔');
   const value = {
@@ -229,6 +253,8 @@ function parseStoredSettings(input) {
     apiKey: 4096,
     systemPrompt: 8000,
     archifyPath: 1024,
+    financeEndpoint: 2048,
+    financeModel: 200,
   })) {
     const field = value[/** @type {keyof AiSettings} */ (key)];
     if (typeof field !== 'string' || field.length > limit)
@@ -246,6 +272,7 @@ function parseStoredSettings(input) {
     normalizeGatewayEndpoint(value.endpoint);
     archifyPathSetting(value.archifyPath);
     checkRepoFolders(value.repoFolders);
+    financeEndpointSetting(value.financeEndpoint);
   } catch {
     throw storedSettingsError('伺服器設定檔欄位值無效，請檢查原檔');
   }
@@ -362,6 +389,16 @@ export function createAiService(
           payload.archifyPath === undefined
             ? current.archifyPath
             : archifyPathSetting(payload.archifyPath),
+        financeEndpoint:
+          payload.financeEndpoint === undefined
+            ? current.financeEndpoint
+            : financeEndpointSetting(
+                text(payload.financeEndpoint, 2048, '理財 AI 網址')
+              ),
+        financeModel:
+          payload.financeModel === undefined
+            ? current.financeModel
+            : text(payload.financeModel, 200, '理財模型'),
       };
       await mkdir(root, { recursive: true });
       const temp = `${file}.${randomUUID()}.tmp`;
@@ -387,9 +424,25 @@ export function createAiService(
    */
   async function generate(payload, signal, test = false) {
     const base = await read();
-    // The request's workspace may name another model and add instructions.
-    const profile = test ? null : currentAiProfile();
-    const settings = applyAiProfile(base, profile);
+    const finance = !test && payload.use === 'finance';
+    if (finance && !(base.financeEndpoint && base.financeModel))
+      throw aiError(
+        '請先在設定 → AI 填寫理財用的本機模型（網址與模型名稱）',
+        409,
+        'finance_unconfigured'
+      );
+    // The request's workspace may name another model and add instructions;
+    // finance ignores both and uses only its own local model, with no key.
+    const profile = test || finance ? null : currentAiProfile();
+    const settings = finance
+      ? {
+          ...base,
+          enabled: true,
+          endpoint: financeEndpointSetting(base.financeEndpoint),
+          model: base.financeModel,
+          apiKey: '',
+        }
+      : applyAiProfile(base, profile);
     const configuration = configurationState(settings);
     if (configuration !== 'configured')
       throw aiError(configurationErrors[configuration], 409, configuration);
@@ -397,7 +450,7 @@ export function createAiService(
     /** @type {RecordCheck} */
     const record = (code) => {
       // Another model's outcome says nothing about the server's own.
-      if (profile?.model) return;
+      if (profile?.model || finance) return;
       lastCheck = {
         revision: settingsRevision,
         ok: code === null,
@@ -429,6 +482,19 @@ export function createAiService(
     });
     if (historySize + context.length + instruction.length > 120000)
       throw new ContentError('對話內容過長，請重新開始');
+    // Optional pictures (receipts) as data URLs, for vision models.
+    const images = test ? [] : (payload.images ?? []);
+    if (
+      !Array.isArray(images) ||
+      images.length > 4 ||
+      images.some(
+        (url) =>
+          typeof url !== 'string' ||
+          url.length > 8_000_000 ||
+          !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(url)
+      )
+    )
+      throw new ContentError('圖片格式無效或過大（JPG、PNG、WebP，最多 4 張）');
     const model =
       !test && payload.tier === 'fast' && settings.fastModel
         ? settings.fastModel
@@ -440,6 +506,9 @@ export function createAiService(
         // Reasoning models spend hidden tokens before any text; a tiny test
         // budget made working connections look broken.
         max_completion_tokens: test ? 1024 : 4096,
+        // Small local models otherwise think for ~30 s before a short JSON
+        // answer (gemma4 on an M2: 38 s → 5 s).
+        ...(finance ? { reasoning_effort: 'none' } : {}),
         messages: [
           { role: 'system', content: settings.systemPrompt },
           ...(messages.length
@@ -453,9 +522,20 @@ export function createAiService(
             : []),
           {
             role: 'user',
-            content: messages.length
-              ? instruction
-              : `${instruction}\n\n<note>\n${context}\n</note>`,
+            content: (() => {
+              const prompt = messages.length
+                ? instruction
+                : `${instruction}\n\n<note>\n${context}\n</note>`;
+              return images.length
+                ? [
+                    { type: 'text', text: prompt },
+                    ...images.map((url) => ({
+                      type: 'image_url',
+                      image_url: { url },
+                    })),
+                  ]
+                : prompt;
+            })(),
           },
         ],
       },

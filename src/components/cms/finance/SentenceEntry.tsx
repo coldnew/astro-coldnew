@@ -1,4 +1,4 @@
-import { Sparkles, X } from 'lucide-react';
+import { Camera, Sparkles, X } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { uniqueId } from '../browser-utils';
 import { cleanAmount, dayText, money } from '../finance-app-model';
@@ -17,8 +17,53 @@ export type Draft = {
   toAccountId: string;
   memo: string;
   uncertain: string[];
+  /** The receipt photo a draft was read from, attached once saved. */
+  receipt?: File;
 };
 type Card = Draft & { key: string };
+
+/**
+ * A photo as a JPEG at most 1600 px on its long side: small enough for a
+ * local vision model and the receipt store, and HEIC from the iPhone
+ * camera becomes JPEG on the way.
+ */
+async function shrinkPhoto(file: File) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((done) =>
+    canvas.toBlob(done, 'image/jpeg', 0.85)
+  );
+  if (!blob) throw new Error('無法讀取這張照片');
+  const name = `${file.name.replace(/\.[^.]*$/, '') || '收據'}.jpg`;
+  const url = await new Promise<string>((done, fail) => {
+    const reader = new FileReader();
+    reader.onload = () => done(String(reader.result));
+    reader.onerror = () => fail(reader.error);
+    reader.readAsDataURL(blob);
+  });
+  return { file: new File([blob], name, { type: 'image/jpeg' }), url };
+}
+
+/** Attaches a receipt photo to a saved transaction. */
+export async function attachReceipt(
+  workspace: string,
+  transactionId: string,
+  file: File
+) {
+  const response = await fetch(
+    `/api/workspace/finance/receipts/upload?${new URLSearchParams({ workspace, transactionId, name: file.name })}`,
+    { method: 'POST', body: file }
+  );
+  if (!response.ok) {
+    const data = await response.json().catch(() => undefined);
+    throw new Error(data?.error || `收據上傳失敗（HTTP ${response.status}）`);
+  }
+}
 
 const blocked = (draft: Draft) =>
   !draft.amount ||
@@ -49,9 +94,11 @@ export function SentenceEntry({
   const request = useRef<AbortController>(undefined);
   const accounts = overview.accounts.filter((item) => !item.archived);
   const name = (id: string) => accounts.find((item) => item.id === id)?.name;
-  const parse = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!text.trim() || busy) return;
+  const ask = async (
+    route: string,
+    input: Record<string, unknown>,
+    receipt?: File
+  ) => {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -59,10 +106,10 @@ export function SentenceEntry({
     setError('');
     try {
       const { drafts } = await aiRequest<{ drafts: Draft[] }>(
-        'ai/finance-parse',
+        route,
         {
+          ...input,
           workspaceId: workspace,
-          text,
           today: dayText(new Date()),
           // Names only: no balances or history leave for the model.
           accounts: accounts.map(({ id, name }) => ({ id, name })),
@@ -73,13 +120,30 @@ export function SentenceEntry({
         },
         controller.signal
       );
-      if (!drafts.length) setError('這句話裡沒有找到交易');
-      setCards(drafts.map((draft) => ({ ...draft, key: uniqueId() })));
-      setText('');
+      if (!drafts.length)
+        setError(receipt ? '這張照片裡沒有讀到交易' : '這句話裡沒有找到交易');
+      setCards((list) => [
+        ...list,
+        ...drafts.map((draft) => ({ ...draft, receipt, key: uniqueId() })),
+      ]);
+      if (!receipt) setText('');
     } catch (reason) {
       if (!controller.signal.aborted) setError(message(reason));
     } finally {
       setBusy(false);
+    }
+  };
+  const parse = (event: FormEvent) => {
+    event.preventDefault();
+    if (text.trim() && !busy) void ask('ai/finance-parse', { text });
+  };
+  const readPhoto = async (file: File | undefined) => {
+    if (!file || busy) return;
+    try {
+      const photo = await shrinkPhoto(file);
+      await ask('ai/finance-receipt', { image: photo.url }, photo.file);
+    } catch (reason) {
+      setError(message(reason));
     }
   };
   const confirmAll = async () => {
@@ -91,8 +155,9 @@ export function SentenceEntry({
         const currency =
           accounts.find((item) => item.id === card.accountId)?.currency ??
           'TWD';
+        const id = uniqueId();
         await call('/transactions', {
-          id: uniqueId(),
+          id,
           kind: card.kind,
           amount: cleanAmount(card.amount, currency),
           payee: card.payee,
@@ -105,6 +170,12 @@ export function SentenceEntry({
         saved++;
         // A failure later on leaves only the unsaved cards.
         setCards((list) => list.filter((item) => item.key !== card.key));
+        if (card.receipt)
+          await attachReceipt(workspace, id, card.receipt).catch((reason) => {
+            throw new Error(
+              `「${card.payee || '交易'}」已入帳，但收據沒附上：${message(reason)}；可在交易中再附加`
+            );
+          });
       }
       onSaved(`已記 ${saved} 筆`);
       onDone?.();
@@ -127,13 +198,26 @@ export function SentenceEntry({
           disabled={busy}
           onChange={(event) => setText(event.target.value)}
         />
+        <label className="fin-sentence-photo" aria-disabled={busy}>
+          <Camera size={18} aria-hidden="true" />
+          <input
+            type="file"
+            accept="image/*"
+            aria-label="拍收據"
+            disabled={busy}
+            onChange={(event) => {
+              void readPhoto(event.target.files?.[0]);
+              event.target.value = '';
+            }}
+          />
+        </label>
         <button type="submit" aria-label="解析" disabled={busy || !text.trim()}>
           <Sparkles size={18} aria-hidden="true" />
         </button>
       </form>
       {busy && !cards.length && (
         <p className="fin-muted" role="status">
-          解析中…
+          讀取中…
         </p>
       )}
       {error && (

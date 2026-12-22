@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   matchName,
+  mentionedAccount,
   normalizeDrafts,
   parseAmount,
   parseTransactions,
+  readReceipt,
   resolveDate,
 } from './finance-parse.mjs';
 
@@ -46,6 +48,9 @@ describe('resolveDate', () => {
     ['12/20', '2026-12-20'],
     ['12月25日', '2025-12-25'],
     ['2026-01-03', '2026-01-03'],
+    ['115/12/20', '2026-12-20'],
+    ['民國115年12月20日', '2026-12-20'],
+    ['2026.12.20', '2026-12-20'],
   ])('%s → %s', (raw, date) => expect(resolveDate(raw, today)).toBe(date));
   it.each(['下個月', '2/30'])('%s does not resolve', (raw) =>
     expect(resolveDate(raw, today)).toBeNull());
@@ -194,5 +199,89 @@ describe('parseTransactions', () => {
         ...context,
       })
     ).rejects.toThrow('AI 未回傳可用的交易');
+  });
+});
+
+describe('readReceipt', () => {
+  const photo = 'data:image/jpeg;base64,/9j/AAAA';
+  it('sends the photo with names only and resolves the ROC date', async () => {
+    let request: { context: string; images?: string[] } = { context: '' };
+    const result = await readReceipt(
+      async (sent) => {
+        request = sent;
+        return {
+          text: '{"transactions":[{"kind":"expense","amount":"NT$1,280","date":"115/12/20","payee":"全聯","category":"飲食"}]}',
+        };
+      },
+      {
+        image: photo,
+        ...context,
+        categories: [{ path: '飲食', kind: 'expense' }],
+      }
+    );
+    expect(request.images).toEqual([photo]);
+    expect(Object.keys(JSON.parse(request.context))).toEqual([
+      'source',
+      'today',
+      'accounts',
+      'categories',
+    ]);
+    expect(result.drafts[0]).toMatchObject({
+      amount: '1280',
+      date: '2026-12-20',
+      payee: '全聯',
+      category: '飲食',
+      accountId: 'cash',
+      // The receipt names no card: the default account is flagged.
+      uncertain: ['account'],
+    });
+  });
+  it('refuses anything but an image data URL', async () => {
+    await expect(
+      readReceipt(async () => ({ text: '{}' }), {
+        image: 'https://example.com/x.jpg',
+        ...context,
+      })
+    ).rejects.toThrow('請附上收據照片');
+  });
+});
+
+describe('accounts the model left out', () => {
+  const accounts = [
+    { id: 'cash', name: '錢包' },
+    { id: 'esun', name: '玉山銀行' },
+    { id: 'cathay', name: '國泰世華信用卡' },
+  ];
+  const names = {
+    today: '2026-12-22',
+    accounts,
+    categories: [{ path: '薪水', kind: 'income' as const }],
+    defaultAccountId: 'cash',
+  };
+  it('finds the one account a sentence names', () => {
+    expect(mentionedAccount('上週五薪水入帳三萬五到玉山', accounts)?.id).toBe(
+      'esun'
+    );
+    expect(mentionedAccount('星巴克 135 刷國泰', accounts)?.id).toBe('cathay');
+    expect(mentionedAccount('午餐 180', accounts)).toBeNull();
+    expect(mentionedAccount('錢包付 50、國泰刷 90', accounts)).toBeNull();
+  });
+  it('uses it when the model names none, but not for a transfer', () => {
+    const [income, transfer] = normalizeDrafts(
+      [
+        { kind: 'income', amount: '三萬五', category: '薪水' },
+        { kind: 'transfer', amount: '5000', toAccount: '玉山' },
+      ],
+      { ...names, text: '上週五薪水入帳三萬五到玉山' }
+    );
+    expect(income).toMatchObject({ accountId: 'esun', uncertain: [] });
+    expect(transfer).toMatchObject({ accountId: 'cash', toAccountId: 'esun' });
+  });
+  it('flags the default account on a receipt that shows none', () => {
+    const [draft] = normalizeDrafts([{ amount: '438' }], {
+      ...names,
+      unsaidAccountUncertain: true,
+    });
+    expect(draft).toMatchObject({ accountId: 'cash', uncertain: ['account'] });
   });
 });

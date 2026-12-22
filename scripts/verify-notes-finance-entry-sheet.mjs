@@ -22,6 +22,30 @@ const provider = createHttpServer(async (req, res) => {
   for await (const chunk of req) body += chunk;
   prompts.push(body);
   res.setHeader('Content-Type', 'application/json');
+  // A receipt photo: one total, no card on it.
+  if (body.includes('image_url'))
+    return res.end(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                transactions: [
+                  {
+                    kind: 'expense',
+                    amount: 'NT$ 438',
+                    date: '115/12/20',
+                    payee: '全聯',
+                    category: '飲食',
+                  },
+                ],
+              }),
+            },
+            finish_reason: 'stop',
+          },
+        ],
+      })
+    );
   res.end(
     JSON.stringify({
       choices: [
@@ -192,20 +216,32 @@ try {
         ...body,
       }),
     });
+  // The notes AI endpoint (here a cloud URL) is never used for finance.
   await settings({
     enabled: true,
     model: 'fake',
     endpoint: 'https://models.example.com/v1/chat/completions',
   });
-  const cloud = await fetch(`${origin}/api/workspace/ai/finance-parse`, {
+  const unset = await fetch(`${origin}/api/workspace/ai/finance-parse`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ text: '午餐 180', today: '2026-12-22' }),
   });
-  assert.equal(cloud.status, 409, 'a cloud endpoint is refused');
+  assert.equal(unset.status, 409, 'no finance model, no finance AI');
+  assert.equal(
+    (
+      await settings({
+        financeEndpoint: 'https://models.example.com/v1',
+        financeModel: 'cloud',
+      })
+    ).status,
+    400,
+    'a cloud finance endpoint is refused'
+  );
   assert.equal(prompts.length, 0);
   await settings({
-    endpoint: `http://127.0.0.1:${provider.address().port}/v1/chat/completions`,
+    financeEndpoint: `http://127.0.0.1:${provider.address().port}/v1`,
+    financeModel: 'fake-finance',
   });
   await fab.tap();
   await sheet.waitFor({ state: 'visible' });
@@ -222,6 +258,8 @@ try {
       .messages.at(-1)
       .content.match(/<note>\n([\s\S]*)\n<\/note>/)[1]
   );
+  assert.equal(JSON.parse(prompts[0]).model, 'fake-finance');
+  assert.equal(JSON.parse(prompts[0]).reasoning_effort, 'none');
   assert.deepEqual(Object.keys(sent), [
     'sentence',
     'today',
@@ -256,6 +294,37 @@ try {
     !after.some((item) => item.payee === '星巴克'),
     'the edited card is not saved yet'
   );
+
+  // 拍收據: a photo becomes a card; confirming attaches the photo as its receipt.
+  await fab.tap();
+  await sheet.waitFor({ state: 'visible' });
+  await sheet.getByLabel('拍收據').setInputFiles({
+    name: 'IMG_0001.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    ),
+  });
+  await sheet.getByRole('button', { name: /^修改：全聯/ }).waitFor();
+  const photoPrompt = JSON.parse(prompts.at(-1));
+  assert.match(
+    photoPrompt.messages.at(-1).content[1].image_url.url,
+    /^data:image\/jpeg;base64,/
+  );
+  assert.equal(
+    await sheet.locator('.fin-draft .fin-unsure').textContent(),
+    '錢包',
+    'a receipt without a card flags the default account'
+  );
+  await sheet.getByRole('button', { name: /全部確認（1 筆）/ }).tap();
+  await sheet.waitFor({ state: 'hidden' });
+  const bought = (
+    await fin(`/transactions?workspace=${ws}&limit=10`)
+  ).entries.find((item) => item.payee === '全聯');
+  assert(bought, 'receipt transaction saved');
+  assert.equal(bought.date, '2026-12-20');
+  assert.match(JSON.stringify(bought), /IMG_0001\.jpg/, 'receipt attached');
 
   // Reduced motion: no slide-in.
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -351,7 +420,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    'chromium phone: ＋ sheet, keypad, recent categories, keyboard, save, Escape focus, 一句話記帳 (local-only, names only, unsure card to keypad, confirm), reduced motion, 帳本 manifest, tab bar, 帳戶 tabs and ＋ from any tab passed'
+    'chromium phone: ＋ sheet, keypad, recent categories, keyboard, save, Escape focus, 一句話記帳 and 拍收據 (finance-only local model, names only, unsure card to keypad, confirm, receipt attached), reduced motion, 帳本 manifest, tab bar, 帳戶 tabs and ＋ from any tab passed'
   );
 } finally {
   await browser?.close();
