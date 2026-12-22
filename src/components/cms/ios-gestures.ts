@@ -25,9 +25,17 @@ export function sheetPull(dx: number, dy: number) {
   return dy > 0 && dy > Math.abs(dx) * 1.2 ? dy : 0;
 }
 
-/** Release decision: a long pull, or a short fast flick downward. */
-export function sheetCloses(pull: number, ms: number) {
-  return pull > CLOSE_AFTER || (pull > 24 && pull / Math.max(ms, 1) > FLICK);
+/** Release decision: a long pull, or a short pull still moving fast (px/ms). */
+export function sheetCloses(pull: number, speed: number) {
+  return pull > CLOSE_AFTER || (pull > 24 && speed > FLICK);
+}
+
+/** Speed of the last move; 0 once the finger has rested before release. */
+export function releaseSpeed(
+  last: { y: number; t: number; v: number },
+  now: number
+) {
+  return now - last.t > 100 ? 0 : last.v;
 }
 
 /** True when a swipe that started at the left edge reads as "back". */
@@ -55,9 +63,21 @@ export function installIosGestures() {
     matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true;
   let start:
-    | { x: number; y: number; t: number; sheet?: HTMLElement }
+    | {
+        x: number;
+        y: number;
+        // Last move, for release speed: a finger often rests, then flicks.
+        last: { y: number; t: number; v: number };
+        sheet?: HTMLElement;
+      }
     | undefined;
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 0–1: how far the sheet is pulled; cms-ios.css fades the scrim by it.
+  const root = document.documentElement.style;
+  const fade = (amount?: number) =>
+    amount === undefined
+      ? root.removeProperty('--sheet-pull')
+      : root.setProperty('--sheet-pull', String(Math.min(amount, 1)));
 
   const onStart = (event: TouchEvent) => {
     const touch = event.touches[0];
@@ -75,7 +95,12 @@ export function installIosGestures() {
       start = undefined;
       return;
     }
-    start = { x: touch.clientX, y: touch.clientY, t: event.timeStamp, sheet };
+    start = {
+      x: touch.clientX,
+      y: touch.clientY,
+      last: { y: touch.clientY, t: event.timeStamp, v: 0 },
+      sheet,
+    };
   };
   const onMove = (event: TouchEvent) => {
     const touch = event.touches[0];
@@ -83,6 +108,15 @@ export function installIosGestures() {
     const pull = sheetPull(touch.clientX - start.x, touch.clientY - start.y);
     start.sheet.style.transition = 'none';
     start.sheet.style.transform = pull ? `translateY(${pull}px)` : '';
+    fade(pull / (start.sheet.offsetHeight || 1));
+    const { last } = start;
+    const dt = event.timeStamp - last.t;
+    if (dt > 0)
+      start.last = {
+        y: touch.clientY,
+        t: event.timeStamp,
+        v: (touch.clientY - last.y) / dt,
+      };
   };
   const onEnd = (event: TouchEvent) => {
     const touch = event.changedTouches[0];
@@ -98,19 +132,25 @@ export function installIosGestures() {
       sheet.style.transition = still()
         ? 'none'
         : 'transform .2s cubic-bezier(.32, .72, 0, 1)'; // settles without overshoot
-      if (sheetCloses(pull, event.timeStamp - begun.t)) {
+      if (sheetCloses(pull, releaseSpeed(begun.last, event.timeStamp))) {
         if (still()) {
           closeSheet(sheet);
           sheet.style.transform = '';
+          fade();
           return;
         }
         sheet.style.transform = 'translateY(100%)';
+        fade(1);
         window.setTimeout(() => {
           closeSheet(sheet);
           sheet.style.transform = '';
           sheet.style.transition = '';
+          fade();
         }, 180);
-      } else sheet.style.transform = '';
+      } else {
+        sheet.style.transform = '';
+        fade();
+      }
       return;
     }
     if (standalone && isEdgeBack(begun.x, dx, dy))
@@ -123,15 +163,26 @@ export function installIosGestures() {
 
   const onCancel = () => {
     if (start?.sheet) start.sheet.style.transform = '';
+    fade();
     start = undefined;
   };
 
+  // The keyboard shrinks a sheet (cms-ios.css); keep the field being typed in visible.
+  const onResize = () =>
+    requestAnimationFrame(() => {
+      const field = document.activeElement;
+      if (field?.matches(TYPING) && field.closest(SHEETS))
+        field.scrollIntoView({ block: 'nearest' });
+    });
+
   const options = { passive: true, capture: true } as const;
+  window.visualViewport?.addEventListener('resize', onResize);
   document.addEventListener('touchstart', onStart, options);
   document.addEventListener('touchmove', onMove, options);
   document.addEventListener('touchend', onEnd, options);
   document.addEventListener('touchcancel', onCancel, options);
   return () => {
+    window.visualViewport?.removeEventListener('resize', onResize);
     document.removeEventListener('touchstart', onStart, options);
     document.removeEventListener('touchmove', onMove, options);
     document.removeEventListener('touchend', onEnd, options);

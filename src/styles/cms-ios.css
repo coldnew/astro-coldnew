@@ -333,9 +333,18 @@
 }
 @keyframes ios-sheet-in { from { transform: translateY(24px); opacity: 0; } }
 @media (pointer: coarse) and (max-width: 640px) {
+  /* Keep the sheet on top of the iOS keyboard (KeyboardViewport sets these), so its fields stay in view. */
+  .cms-page-settings {
+    bottom: var(--keyboard-bottom, 0px);
+    max-height: min(85dvh, calc(100dvh - var(--keyboard-bottom, 0px) - var(--keyboard-top, 0px) - max(8px, env(safe-area-inset-top))));
+  }
+  /* Page settings' sticky header is pulled up over the sheet's padding; draw the grabber on top of it. */
+  .cms-page-settings:popover-open::before { position: relative; z-index: 4; margin: -10px auto -11px; }
   /* No grabber while typing: the sheet can't be pulled closed then (ios-gestures.ts). */
   :is(.cms-page-settings, .cms-compact-note-actions[open] .cms-compact-note-panel, .cms-context-menu, .cms-workspace-menu[open] > div):has(:is(textarea, [contenteditable='true'], input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='button'], [type='submit'])):focus)::before { visibility: hidden; }
 }
+/* Scrims fade as a sheet is pulled down; ios-gestures.ts sets --sheet-pull (0–1). */
+.cms-shell::after, .cms-workspace-menu[open] > summary::before, .cms-page-settings::backdrop { opacity: calc(1 - var(--sheet-pull, 0)); }
 @media (prefers-reduced-motion: reduce) {
   :is(.cms-compact-note-actions[open] .cms-compact-note-panel, .cms-context-menu, .cms-workspace-menu[open] > div, .cms-page-settings) { animation: none; }
 }
