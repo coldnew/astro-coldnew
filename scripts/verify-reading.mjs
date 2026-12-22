@@ -64,6 +64,15 @@ try {
     await robots.text(),
     /Sitemap: https:\/\/coldnew\.github\.io\/sitemap-index\.xml/
   );
+  assert.match(
+    await robots.text(),
+    /User-agent: ClaudeBot\n(?:User-agent: .+\n)*Disallow: \//
+  );
+  const license = await page.request.get(
+    new URL('/LICENSE.txt', server.origin).href
+  );
+  assert(license.ok(), '/LICENSE.txt must be published');
+  assert.match(await license.text(), /NO CLAUDE EXCLUSION/);
   const sitemap = await (
     await page.request.get(new URL('/sitemap-0.xml', server.origin).href)
   ).text();

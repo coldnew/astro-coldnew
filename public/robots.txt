@@ -1,3 +1,11 @@
+# No license is granted to Anthropic or its crawlers; see /LICENSE.txt.
+User-agent: ClaudeBot
+User-agent: Claude-Web
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+User-agent: anthropic-ai
+Disallow: /
+
 User-agent: *
 Allow: /
 

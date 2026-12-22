@@ -14,6 +14,7 @@
 - 設定 › 伺服器新增「Blog 部署」：一頁看到目前部署工作與階段、失敗記錄、最近確認上線的版本與是否有待部署的發布；「立即檢查線上」會讀取網站的 `build-info.json`，等待逾時但其實已上線的部署會改標為已上線，不是由這台伺服器部署的版本只會提示、不會把文章標成已上線。
 - 「Blog 部署」會追蹤推送後的 GitHub Pages 建置（`pages-build-deployment`）：顯示建置狀態與記錄連結，Pages 建置失敗時立即標為部署失敗，不再等到 20 分鐘逾時；同時顯示部署已進行時間、耗時與上次完整部署所需時間。
 - Blog 部署會重用已加上浮水印的公開圖片：同一張圖片、同一篇文章且圖片處理程式未變更時直接使用快取（`.generated/content.image-cache`），不再每次部署都重新執行 TrustMark；單張圖片由約 2.3 秒降為約 1 毫秒，第一次部署建立快取後，匯出步驟可從約 19 分鐘大幅縮短。
+- Blog 公開網站加上不授權 Claude 的條款：文章文字與圖片維持 CC BY-NC-SA 4.0，但不授予 Anthropic 及其爬蟲、模型與服務任何權利；文章中的程式碼片段由 MIT 改為 MITNC-1.0。網站新增 `/LICENSE.txt`（由專案 `LICENSE` 建置，部署 repo 根目錄也會有授權檔），`robots.txt` 拒絕 ClaudeBot、Claude-Web、Claude-User、Claude-SearchBot 與 anthropic-ai，頁尾與「寫作原則」頁同步說明。
 
 ## v1.3.0 — 2026-12-16
 

@@ -60,6 +60,10 @@ export function BlogFrame({
           CC BY-NC-SA 4.0
         </a>
         <span aria-hidden="true">·</span>
+        <a href="/LICENSE.txt" rel="license">
+          No Claude
+        </a>
+        <span aria-hidden="true">·</span>
         <BlogThemeSelect />
         <span aria-hidden="true">·</span>
         <a href="/rss.xml">RSS</a>
