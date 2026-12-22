@@ -106,8 +106,14 @@ import { DatabaseHost, DatabaseView, RowProperties } from './DatabaseView';
 import { DateMention } from './DateMentionPlugin';
 import { DocumentOutline } from './DocumentOutline';
 import { type DocumentTool, DocumentTools } from './DocumentTools';
+import { DraftCompareDialog } from './DraftCompareDialog';
 import { withDocumentTimestamps } from './document-timestamps';
 import { sameDraftSnapshot } from './draft-inventory';
+import {
+  compareDraft,
+  type DraftComparison,
+  describeChanges,
+} from './draft-offer';
 import { EditableLink, PAGE_LINK_EVENT } from './EditableLink';
 import { EDIT_LINK_EVENT, EditorContextMenu } from './EditorContextMenu';
 import { ExportBlueprintDialog } from './ExportBlueprintDialog';
@@ -1236,7 +1242,12 @@ export function CmsApp() {
     draft: NoteDraft;
     stale: boolean;
     others: number;
+    /** What the draft and the server each changed; absent for special drafts. */
+    comparison?: DraftComparison;
+    /** The server page the comparison was made against. */
+    post?: PostDetail;
   } | null>(null);
+  const [draftCompareOpen, setDraftCompareOpen] = useState(false);
   const [draftNotice, setDraftNotice] = useState('');
   const [localDraftsOpen, setLocalDraftsOpen] = useState(false);
   const [requestedDraftKey, setRequestedDraftKey] = useState(
@@ -4380,8 +4391,103 @@ export function CmsApp() {
         if (unchanged())
           setDraftNotice('無法安全接續草稿，請比較版本或另存；雙方內容皆保留');
       }
-      if (request === selectionRequestRef.current) setDraftOffer(decision);
+      // Plain drafts get a summary of both sides; one that holds no edits of
+      // its own (e.g. the editor only normalized the source) is dropped.
+      const plain =
+        source.retained !== true &&
+        source.offlineEdit === undefined &&
+        source.pendingSave === undefined &&
+        source.mergeDraft === undefined &&
+        source.recoveryCopy === undefined;
+      let comparison: DraftComparison | undefined;
+      if (plain)
+        try {
+          comparison = compareDraft(
+            source.base,
+            draftLocalSnapshot(source, post),
+            snapshotOf(post)
+          );
+        } catch {
+          comparison = undefined;
+        }
+      if (
+        comparison?.noEdits &&
+        unchanged() &&
+        (await drafts.deleteIf(source))
+      ) {
+        if (decision.others > 0)
+          setDraftNotice(
+            `另有 ${decision.others} 份其他分頁的草稿，可在「本機草稿」檢查`
+          );
+        return;
+      }
+      if (request === selectionRequestRef.current)
+        setDraftOffer({ ...decision, comparison, post });
     }
+  };
+  /** The draft's edits as a source snapshot, projected like a save would. */
+  const draftLocalSnapshot = (
+    source: NoteDraft,
+    post: PostDetail
+  ): NoteConflictSnapshot => {
+    const start = isNoteConflictSnapshot(source.base)
+      ? source.base
+      : snapshotOf(post);
+    const baseForm = getFormState({
+      frontmatter: start.frontmatter,
+      workspaceId: source.workspaceId,
+      path: source.path,
+    });
+    const localForm = { ...baseForm, ...source.form } as FormState;
+    return {
+      revision: source.baseRevision ?? '',
+      markdown: source.markdown,
+      frontmatter: projectConflictFrontmatter(
+        start.frontmatter,
+        changedFrontmatter(
+          buildFrontmatter(localForm),
+          buildFrontmatter(baseForm)
+        )
+      ),
+    };
+  };
+  /** Load the merged result as unsaved edits on the latest server version. */
+  const mergeOfferedDraft = () => {
+    const offer = draftOffer;
+    const merged = offer?.comparison?.merged;
+    const latest = offer?.post;
+    if (!offer || !merged || !latest || latest.revision !== merged.revision)
+      return;
+    try {
+      parseKnowledge(
+        merged.markdown,
+        latest.path.endsWith('.md') ? 'md' : 'mdx'
+      );
+    } catch (err) {
+      setError(
+        `合併結果無法解析，草稿未變更：${err instanceof Error ? err.message : String(err)}`
+      );
+      return;
+    }
+    setDraftCompareOpen(false);
+    applyDraft(
+      {
+        ...offer.draft,
+        // If the server moves again before saving, the usual conflict
+        // review takes over from this new base.
+        base: snapshotOf(latest),
+        baseRevision: latest.revision,
+        path: latest.path,
+        markdown: merged.markdown,
+        form: getFormState({
+          ...latest,
+          frontmatter: merged.frontmatter,
+        }) as unknown as Record<string, unknown>,
+        updatedAt: new Date().toISOString(),
+      },
+      true
+    );
+    setDraftNotice('已把本機草稿合併到最新版本');
   };
   const applyDraft = (draft: NoteDraft, asked: boolean) => {
     updateRecoveryMode(
@@ -7322,6 +7428,10 @@ export function CmsApp() {
               {
                 id: uniqueId(),
                 type: 'image-carousel',
+                // Two images read best next to each other; more become a carousel.
+                props: {
+                  variant: uploaded.length === 2 ? 'side-by-side' : 'basic',
+                },
                 children: uploaded.map((image) => ({
                   id: uniqueId(),
                   type: 'image',
@@ -7363,10 +7473,6 @@ export function CmsApp() {
       }
       if (visual && replace && editor.getEditorValue()[replace])
         editor.deleteBlock({ blockId: replace, focus: false });
-                // Two images read best next to each other; more become a carousel.
-                props: {
-                  variant: uploaded.length === 2 ? 'side-by-side' : 'basic',
-                },
       setRecentUploads((current) => [...uploaded, ...current].slice(0, 4));
       setStatus('圖片已插入，正在儲存…');
     } catch (err) {
@@ -10826,16 +10932,52 @@ export function CmsApp() {
             {draftOffer && (
               <div className="cms-draft-offer" role="alert">
                 <p>
-                  此頁有{' '}
-                  {new Date(draftOffer.draft.updatedAt).toLocaleString('zh-TW')}{' '}
-                  的本機草稿可還原或檢查。
-                  {draftOffer.draft.retained &&
-                    ' 這是採用磁碟版本前保留的內容，只有選擇還原才會載入。'}
-                  {draftOffer.stale &&
-                    ' 伺服器版本在草稿之後已變更，還原後儲存會先要求處理衝突。'}
+                  {draftOffer.comparison ? (
+                    <>
+                      這台裝置在{' '}
+                      {new Date(draftOffer.draft.updatedAt).toLocaleString(
+                        'zh-TW'
+                      )}{' '}
+                      有一份還沒存到伺服器的修改。
+                      <span className="cms-draft-offer-summary">
+                        草稿：{describeChanges(draftOffer.comparison.yours)}
+                        {draftOffer.comparison.theirs &&
+                          `；之後伺服器上：${describeChanges(draftOffer.comparison.theirs)}`}
+                        {draftOffer.comparison.theirs &&
+                          (draftOffer.comparison.merged
+                            ? '。兩邊改的是不同地方，可以直接合併。'
+                            : '。兩邊改到同一處，請先比較再決定。')}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      此頁有{' '}
+                      {new Date(draftOffer.draft.updatedAt).toLocaleString(
+                        'zh-TW'
+                      )}{' '}
+                      的本機草稿可還原或檢查。
+                      {draftOffer.draft.retained &&
+                        ' 這是採用磁碟版本前保留的內容，只有選擇還原才會載入。'}
+                      {draftOffer.stale &&
+                        ' 伺服器版本在草稿之後已變更，還原後儲存會先要求處理衝突。'}
+                    </>
+                  )}
                   {draftOffer.others > 0 &&
                     ` 另有 ${draftOffer.others} 份其他分頁的草稿。`}
                 </p>
+                {draftOffer.comparison && (
+                  <button
+                    type="button"
+                    onClick={() => setDraftCompareOpen(true)}
+                  >
+                    比較差異
+                  </button>
+                )}
+                {draftOffer.comparison?.merged && (
+                  <button type="button" onClick={mergeOfferedDraft}>
+                    合併到最新版本
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -10868,6 +11010,29 @@ export function CmsApp() {
                   捨棄草稿
                 </button>
               </div>
+            )}
+            {draftOffer?.comparison && draftCompareOpen && (
+              <DraftCompareDialog
+                comparison={draftOffer.comparison}
+                savedAt={draftOffer.draft.updatedAt}
+                onClose={() => setDraftCompareOpen(false)}
+                onMerge={
+                  draftOffer.comparison.merged ? mergeOfferedDraft : undefined
+                }
+                onRestore={() => {
+                  setDraftCompareOpen(false);
+                  applyDraft(draftOffer.draft, true);
+                }}
+                onDiscard={async () => {
+                  setDraftCompareOpen(false);
+                  if (await drafts.deleteIf(draftOffer.draft))
+                    setDraftOffer(null);
+                  else
+                    setError(
+                      '草稿已在其他地方更新，未捨棄；請重新讀取後檢查。'
+                    );
+                }}
+              />
             )}
             {selectedPost?.frontmatter?.database ? (
               <DatabaseView

@@ -1,0 +1,9 @@
+/* Local draft comparison: the history dialog's look, one column of sections. */
+.cms-draft-compare .cms-history-body { display: block; overflow-y: auto; }
+.cms-draft-compare .cms-history-body section { overflow: visible; padding: 8px 16px 16px; }
+.cms-draft-compare .cms-history-body section + section { border-top: 1px solid var(--cms-border); }
+.cms-draft-compare h3 { margin: 8px 0 4px; font-size: 14px; }
+.cms-draft-compare-fields { margin: 6px 0; padding-left: 18px; font-size: 13px; overflow-wrap: anywhere; }
+.cms-draft-compare-note { margin: 8px 16px 16px; color: var(--cms-text-muted); font-size: 13px; }
+.cms-history footer .cms-draft-compare-secondary { border: 1px solid var(--cms-border); background: var(--cms-bg); color: var(--cms-text); }
+.cms-draft-offer-summary { display: block; margin-top: 2px; color: var(--cms-text-muted); font-size: 13px; }

@@ -259,7 +259,18 @@ try {
     await offlineRoutes(page);
     offline = false;
     const staleBanner = page.locator('.cms-draft-offer');
-    await staleBanner.getByText(/伺服器版本在草稿之後已變更/).waitFor();
+    // Both sides rewrote the body: the banner says so and offers no merge.
+    await staleBanner.getByText(/兩邊改到同一處/).waitFor();
+    assert.equal(
+      await staleBanner.getByRole('button', { name: '合併到最新版本' }).count(),
+      0,
+      'overlapping edits are not offered as a one-click merge'
+    );
+    await staleBanner.getByRole('button', { name: '比較差異' }).click();
+    const compare = page.getByRole('dialog', { name: '比較本機草稿' });
+    await compare.getByText('之後伺服器上的修改').waitFor();
+    await compare.getByText(/\+ Changed elsewhere\./).waitFor();
+    await compare.getByRole('button', { name: '關閉比較' }).click();
     await staleBanner.getByRole('button', { name: '還原草稿' }).click();
     await page
       .locator('[data-yoopta-block-id]')
@@ -269,6 +280,50 @@ try {
     // Saving the old base surfaces a conflict instead of overwriting.
     await page.getByRole('button', { name: '重新載入磁碟版本' }).waitFor();
     assert.equal((await read(other.id)).markdown.trim(), 'Changed elsewhere.');
+
+    // 3b. Disjoint edits (server renamed, draft wrote body) merge in one click.
+    const mergeTarget = await create('Merge target', 'Merge body.\n');
+    await page.goto(url(mergeTarget));
+    await showing(page, 'Merge target');
+    offline = true;
+    await typeBody(page, ' 本機補充');
+    await draftHas(page, '本機補充');
+    await context.close();
+    const before = await read(mergeTarget.id);
+    await api('page', {
+      path: before.path,
+      revision: before.revision,
+      frontmatter: { title: 'Merge target renamed', workspaceId: workspace },
+      markdown: before.markdown,
+    });
+    await launch();
+    page = await open(url(before));
+    await offlineRoutes(page);
+    offline = false;
+    const mergeBanner = page.locator('.cms-draft-offer');
+    await mergeBanner.getByText(/可以直接合併/).waitFor();
+    await mergeBanner.getByRole('button', { name: '合併到最新版本' }).click();
+    await showing(page, 'Merge target renamed');
+    await page
+      .locator('[data-yoopta-block-id]')
+      .getByText(/本機補充/)
+      .first()
+      .waitFor();
+    await typeBody(page, '。');
+    for (let i = 0; ; i++) {
+      const saved = await read(mergeTarget.id);
+      if (saved.markdown.includes('本機補充。')) {
+        assert.equal(saved.title, 'Merge target renamed');
+        break;
+      }
+      if (i > 80) throw Error('Merged draft was not saved');
+      await delay(100);
+    }
+    assert.equal(
+      await page.getByRole('button', { name: '重新載入磁碟版本' }).count(),
+      0,
+      'a merged draft saves without a conflict'
+    );
 
     // 4. An unsaved new note survives closing its tab.
     page = await open(`${origin}/app?workspace=${workspace}`);
