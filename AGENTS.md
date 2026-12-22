@@ -40,6 +40,15 @@ Blog prose is Traditional Chinese (zh-TW), technical and approachable. Use MDX f
 - Before handing a completed task back, restart the local notes server on port 4321 and verify `/app` and `/api/workspace/pages` return successfully. If notes runtime or bundled UI inputs changed, rebuild notes with Node 24 before restarting. Preserve the server's workspace and transport settings, stop only the verified notes-server process, and leave the replacement running after the turn. Record any actual blocker instead of claiming a successful restart.
 - The user edits through ZeroTier: start notes with `--host 0.0.0.0 --port 4321` and `NOTES_ALLOW_FROM` containing the confirmed ZeroTier/client network ranges. Verify the ZeroTier interface URL as well as loopback; do not silently restart with loopback-only access or remove the client allowlist.
 
+## Browser checks
+
+To keep token use low, the default way to look at a page is `agent-browser` (run `agent-browser skills get core` once for usage), not ad-hoc Playwright scripts, page HTML dumps or browser MCP tools.
+
+- Use it to see a change working, reproduce a UI bug or check a page renders: `open <url>`, then `snapshot -i` (interactive elements with `@e` refs), act through refs, check `errors`, and `close` when done.
+- Take a `screenshot` only when the layout or visuals are the point. Prefer `snapshot -i` or `get text` over full snapshots.
+- The Playwright `verify:*` scripts stay the regression gates for deploys and CI. Run the ones covering what you changed before handing back; don't use them as a first look.
+- Playwright's Firefox cannot start on this Mac, so run local `verify:*` scripts with `TEST_BROWSER=chromium`; GitHub CI still runs Firefox.
+
 ## XERJ (code search)
 
 This project uses XERJ for reference coding. Before writing code that touches
