@@ -22,18 +22,26 @@ import {
   Pencil,
   PiggyBank,
   RefreshCw,
+  Settings2,
   Table2,
   Target,
   TrendingUp,
   Wallet,
 } from 'lucide-react';
-import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { CURRENCIES } from '../../../scripts/finance-currencies.mjs';
 import { EMBED_PROVIDERS, embedFor } from '../../lib/embed-providers';
 import { type GitHubCardData, githubRepository } from '../../lib/github-card';
 import { openFrameViewer } from '../../scripts/frame-viewer';
 import { AudioPlayer, FileCard, fileName, PdfEmbed } from '../Attachments';
-import { Diagram } from '../Diagram';
+import { Diagram, diagramWidth } from '../Diagram';
 import { Embed } from '../Embed';
 import { type BudgetReport, FinanceBudget } from '../FinanceBudget';
 import { type FinanceReport, NetWorthChart } from '../FinanceCharts';
@@ -1101,6 +1109,106 @@ const DIAGRAM_FIELDS = [
   ['alt', '替代文字'],
   ['caption', '圖說（選填）'],
 ] as const;
+/** Preview size and alignment for a diagram, like the image block's. */
+function DiagramLayoutOptions({
+  width,
+  align,
+  onChange,
+}: {
+  width?: number;
+  align: string;
+  onChange: (patch: { width?: string; align?: string }) => void;
+}) {
+  const id = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const current = width ?? 100;
+  return (
+    <>
+      <button
+        type="button"
+        className="cms-bookmark-refresh"
+        aria-label="互動圖預覽大小"
+        title="互動圖預覽大小"
+        popoverTarget={id}
+        onClick={(event) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          if (!panel.current) return;
+          const top = Math.max(12, Math.min(box.bottom + 6, innerHeight - 300));
+          panel.current.style.left = `${Math.max(12, Math.min(box.right - 230, innerWidth - 242))}px`;
+          panel.current.style.top = `${top}px`;
+          panel.current.style.maxHeight = `${innerHeight - top - 12}px`;
+        }}
+      >
+        <Settings2 size={14} aria-hidden="true" />
+      </button>
+      <div
+        ref={panel}
+        id={id}
+        popover="auto"
+        role="dialog"
+        aria-label="互動圖預覽大小設定"
+        className="cms-card-options-panel cms-x-post-layout-panel cms-workspace-surface cms-diagram-layout-panel"
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        <strong>預覽大小</strong>
+        <div
+          className="cms-image-size-presets"
+          role="group"
+          aria-label="常用互動圖寬度"
+        >
+          {[25, 50, 75, 100].map((value) => (
+            <button
+              type="button"
+              key={value}
+              aria-pressed={current === value}
+              onClick={() =>
+                onChange({ width: value === 100 ? '' : String(value) })
+              }
+            >
+              {value}%
+            </button>
+          ))}
+        </div>
+        <label>
+          寬度 {current}%
+          <input
+            type="range"
+            aria-label="互動圖寬度百分比"
+            min={10}
+            max={100}
+            step={5}
+            value={current}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              onChange({ width: value === 100 ? '' : String(value) });
+            }}
+          />
+        </label>
+        <span>對齊</span>
+        <div
+          className="cms-card-align cms-x-post-align"
+          role="group"
+          aria-label="互動圖對齊"
+        >
+          {(['left', 'center', 'right'] as const).map((value, i) => (
+            <button
+              key={value}
+              type="button"
+              disabled={width === undefined}
+              aria-pressed={align === value}
+              onClick={() =>
+                onChange({ align: value === 'center' ? '' : value })
+              }
+            >
+              {['靠左', '置中', '靠右'][i]}
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
 function DiagramBlock({ props, update }: Parameters<Renderer>[0]) {
   const pagePath = useContext(PagePathContext);
   const value = (key: string) => String(props[key] ?? '');
@@ -1165,20 +1273,31 @@ function DiagramBlock({ props, update }: Parameters<Renderer>[0]) {
         darkImage={resolve(value('darkImage')) || undefined}
         alt={value('alt')}
         caption={value('caption') || undefined}
+        width={value('width') || undefined}
+        align={value('align') || undefined}
       />
-      <button
-        type="button"
-        className="cms-bookmark-refresh"
-        aria-label="編輯互動圖"
-        onClick={() => {
-          setDraft(
-            Object.fromEntries(DIAGRAM_FIELDS.map(([key]) => [key, value(key)]))
-          );
-          setEditing(true);
-        }}
-      >
-        <Pencil size={14} aria-hidden="true" />
-      </button>
+      <div className="cms-diagram-tools">
+        <DiagramLayoutOptions
+          width={diagramWidth(value('width'))}
+          align={value('align') || 'center'}
+          onChange={(patch) => update(patch)}
+        />
+        <button
+          type="button"
+          className="cms-bookmark-refresh"
+          aria-label="編輯互動圖"
+          onClick={() => {
+            setDraft(
+              Object.fromEntries(
+                DIAGRAM_FIELDS.map(([key]) => [key, value(key)])
+              )
+            );
+            setEditing(true);
+          }}
+        >
+          <Pencil size={14} aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 }

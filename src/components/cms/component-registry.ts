@@ -231,6 +231,9 @@ export const COMPONENTS: ComponentSpec[] = [
       darkImage: { type: 'url' },
       alt: { type: 'string' },
       caption: { type: 'string' },
+      // Preview width in % of the column (10–100) and its alignment.
+      width: { type: 'number' },
+      align: { type: 'string', default: 'center' },
     },
     slash: {
       title: '互動圖',

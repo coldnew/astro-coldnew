@@ -37,3 +37,32 @@ test('the shared component renders a picture link with light and dark images and
   expect(html).not.toContain('<script');
   expect(html).not.toContain('<iframe');
 });
+
+test('a diagram preview can be resized and aligned like an image', async () => {
+  const sized =
+    '<Diagram src="d/flow.html" image="d/light.png" width="60" align="left" />\n';
+  const loaded = loadMdx(sized);
+  expect(Object.values(loaded.value).map((block) => block.type)).toEqual([
+    'KnowledgeDiagram',
+  ]);
+  expect(saveMdx(loaded.value, loaded.session)).toBe(sized);
+
+  const render = async (source: string) => {
+    const { default: Content } = await evaluate(source, { ...runtime });
+    return renderToStaticMarkup(
+      createElement(Content, { components: mdxComponents })
+    );
+  };
+  expect(await render(sized)).toContain(
+    'style="width:60%;margin-left:0;margin-right:auto"'
+  );
+  expect(
+    await render('<Diagram src="d/f.html" image="d/l.png" width="50" />')
+  ).toContain('style="width:50%;margin-left:auto;margin-right:auto"');
+  for (const width of ['', '5', '100', 'big'])
+    expect(
+      await render(
+        `<Diagram src="d/f.html" image="d/l.png" width="${width}" />`
+      )
+    ).toContain('<figure class="note-diagram">');
+});

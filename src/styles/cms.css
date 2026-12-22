@@ -2764,7 +2764,11 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 .notes-model-picker li button small { flex: none; }
 
 .cms-diagram { position: relative; }
-.cms-diagram > .cms-bookmark-refresh { position: absolute; top: 8px; right: 8px; }
+.cms-diagram-tools { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
+.cms-diagram-tools .cms-bookmark-refresh { position: static; }
+.cms-diagram:hover .cms-diagram-tools .cms-bookmark-refresh, .cms-diagram-tools:has(:popover-open) .cms-bookmark-refresh { display: inline-flex; }
+.cms-diagram-layout-panel label { display: grid; gap: 4px; }
+.cms-diagram-layout-panel input[type='range'] { width: 100%; }
 .cms-diagram-form { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--cms-c-deddd9); border-radius: 8px; }
 .cms-diagram-form label { display: grid; gap: 4px; font-size: 13px; }
 .cms-diagram-form input { width: 100%; box-sizing: border-box; border: 1px solid var(--cms-c-deddd9); border-radius: 5px; padding: 7px 9px; background: var(--cms-bg); color: inherit; font: inherit; }
