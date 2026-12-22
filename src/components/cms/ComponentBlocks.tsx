@@ -21,6 +21,7 @@ import {
   Paperclip,
   Pencil,
   PiggyBank,
+  Play,
   RefreshCw,
   Settings2,
   Table2,
@@ -41,6 +42,7 @@ import { EMBED_PROVIDERS, embedFor } from '../../lib/embed-providers';
 import { type GitHubCardData, githubRepository } from '../../lib/github-card';
 import { openFrameViewer } from '../../scripts/frame-viewer';
 import { AudioPlayer, FileCard, fileName, PdfEmbed } from '../Attachments';
+import { CodeSandbox } from '../CodeSandbox';
 import { Diagram, diagramWidth } from '../Diagram';
 import { Embed } from '../Embed';
 import { type BudgetReport, FinanceBudget } from '../FinanceBudget';
@@ -229,6 +231,16 @@ function LeetCodeStatsBlock({ props, update }: Parameters<Renderer>[0]) {
 
 function TestCaseRunnerBlock({ props }: Parameters<Renderer>[0]) {
   return <TestCaseRunner data={String(props.data || '')} />;
+}
+
+function CodeSandboxBlock({ props }: Parameters<Renderer>[0]) {
+  return (
+    <CodeSandbox
+      lang={String(props.lang || 'javascript')}
+      code={String(props.code || '')}
+      stdin={String(props.stdin || '')}
+    />
+  );
 }
 
 function GitHubBlock({
@@ -1381,6 +1393,10 @@ const EDITORS: Record<string, { render: Renderer; icon: ReactNode }> = {
   TestCaseRunner: {
     render: TestCaseRunnerBlock,
     icon: <CheckSquare size={18} aria-hidden="true" />,
+  },
+  CodeSandbox: {
+    render: CodeSandboxBlock,
+    icon: <Play size={18} aria-hidden="true" />,
   },
   TableOfContents: {
     render: TocBlock,

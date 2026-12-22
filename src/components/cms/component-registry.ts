@@ -435,6 +435,31 @@ export const COMPONENTS: ComponentSpec[] = [
     },
     snippet: '<TestCaseRunner data="[]" />',
   },
+  {
+    name: 'CodeSandbox',
+    block: 'KnowledgeCodeSandbox',
+    element: 'knowledge-code-sandbox',
+    props: {
+      lang: { type: 'string', default: 'javascript' },
+      code: { type: 'string', default: '' },
+      stdin: { type: 'string', default: '' },
+    },
+    slash: {
+      title: '程式碼沙盒',
+      description: '在筆記中執行 JavaScript/TypeScript/Python 程式碼',
+      keywords: [
+        'sandbox',
+        'code',
+        'run',
+        'execute',
+        'leetcode',
+        '程式',
+        '沙盒',
+        '執行',
+      ],
+    },
+    snippet: '<CodeSandbox lang="javascript" code="" />',
+  },
 ];
 
 const byName = new Map(COMPONENTS.map((spec) => [spec.name, spec]));

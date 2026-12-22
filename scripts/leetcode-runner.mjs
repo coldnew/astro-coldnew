@@ -372,3 +372,337 @@ process.stdout.write(JSON.stringify({ results, totalTimeMs: totalTime }));
     await rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
 }
+
+/**
+ * Executes arbitrary code in an isolated child process and captures stdout/stderr.
+ * Supports JavaScript, TypeScript, Python 3, C and C++.
+ *
+ * @param {{ lang?: string, code?: string, stdin?: string, timeoutMs?: number }} request
+ */
+export async function runSandbox({
+  lang = 'javascript',
+  code = '',
+  stdin = '',
+  timeoutMs = 2000,
+}) {
+  if (!code || typeof code !== 'string' || !code.trim()) {
+    throw new ContentError('請輸入欲執行的程式碼', 400);
+  }
+
+  const normalizedLang = String(lang).toLowerCase();
+  const isPython = normalizedLang.includes('python');
+  const isJsOrTs =
+    normalizedLang.includes('javascript') ||
+    normalizedLang.includes('typescript') ||
+    normalizedLang === 'js' ||
+    normalizedLang === 'ts';
+  const isC = normalizedLang === 'c';
+  const isCpp =
+    normalizedLang.includes('c++') ||
+    normalizedLang === 'cpp' ||
+    normalizedLang === 'cc';
+
+  if (!isPython && !isJsOrTs && !isC && !isCpp) {
+    throw new ContentError(
+      `目前沙盒支援 JavaScript、TypeScript、Python 3、C 與 C++，未支援 ${lang}`,
+      400
+    );
+  }
+
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'lc-sandbox-'));
+  try {
+    const started = Date.now();
+    let cmd;
+    let cmdArgs;
+    let scriptPath;
+
+    // C / C++: compile first, then run the binary.
+    if (isC || isCpp) {
+      const ext = isCpp ? 'cpp' : 'c';
+      const compiler = isCpp ? 'g++' : 'gcc';
+      const std = isCpp ? 'c++17' : 'c11';
+      scriptPath = path.join(tmpDir, `sandbox.${ext}`);
+      const binary = path.join(tmpDir, 'sandbox');
+      await writeFile(scriptPath, code, 'utf8');
+
+      const compile = await new Promise((resolve) => {
+        let stderr = '';
+        let stdout = '';
+        const child = spawn(
+          compiler,
+          [`-O2`, `-std=${std}`, scriptPath, '-o', binary],
+          {
+            cwd: tmpDir,
+            env: { PATH: process.env.PATH },
+            stdio: ['ignore', 'pipe', 'pipe'],
+          }
+        );
+        const timer = setTimeout(
+          () => {
+            try {
+              child.kill('SIGKILL');
+            } catch {}
+            resolve({ code: 124, stdout, stderr: `${stderr}\n編譯逾時` });
+          },
+          Math.max(timeoutMs, 5000)
+        );
+        child.stdout.on('data', (d) => {
+          stdout += d.toString();
+        });
+        child.stderr.on('data', (d) => {
+          stderr += d.toString();
+        });
+        child.on('error', (err) => {
+          clearTimeout(timer);
+          resolve({ code: 1, stdout, stderr: err.message });
+        });
+        child.on('close', (code) => {
+          clearTimeout(timer);
+          resolve({ code: code ?? 0, stdout, stderr });
+        });
+      });
+
+      if (compile.code !== 0) {
+        return {
+          stdout: compile.stdout.trimEnd(),
+          stderr: compile.stderr.trimEnd(),
+          exitCode: compile.code,
+          timeMs: Date.now() - started,
+        };
+      }
+
+      cmd = binary;
+      cmdArgs = [];
+    } else if (isPython) {
+      scriptPath = path.join(tmpDir, 'sandbox.py');
+      await writeFile(scriptPath, code, 'utf8');
+      cmd = 'python3';
+      cmdArgs = [scriptPath];
+    } else {
+      const ext = normalizedLang.includes('typescript') ? 'ts' : 'js';
+      scriptPath = path.join(tmpDir, `sandbox.${ext}`);
+      await writeFile(scriptPath, code, 'utf8');
+      cmd = process.execPath;
+      cmdArgs =
+        ext === 'ts'
+          ? [
+              '--max-old-space-size=64',
+              '--experimental-strip-types',
+              scriptPath,
+            ]
+          : ['--max-old-space-size=64', scriptPath];
+    }
+
+    return await new Promise((resolve, reject) => {
+      let stdout = '';
+      let stderr = '';
+      let killed = false;
+
+      const timer = setTimeout(() => {
+        killed = true;
+        try {
+          child.kill('SIGKILL');
+        } catch {}
+        reject(
+          new ContentError(
+            `程式碼執行逾時（超過 ${timeoutMs}ms），可能存在無窮迴圈。`,
+            408
+          )
+        );
+      }, timeoutMs);
+
+      const child = spawn(cmd, cmdArgs, {
+        cwd: tmpDir,
+        env: {
+          PATH: process.env.PATH,
+          NODE_ENV: 'production',
+        },
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+
+      child.stdin.write(stdin || '');
+      child.stdin.end();
+
+      child.stdout.on('data', (d) => {
+        if (stdout.length < 32768) stdout += d.toString();
+      });
+      child.stderr.on('data', (d) => {
+        if (stderr.length < 32768) stderr += d.toString();
+      });
+
+      child.on('error', (err) => {
+        clearTimeout(timer);
+        if (!killed) {
+          reject(
+            new ContentError(`無法啟動執行環境 (${cmd}): ${err.message}`, 500)
+          );
+        }
+      });
+
+      child.on('close', (code) => {
+        clearTimeout(timer);
+        if (killed) return;
+        resolve({
+          stdout: stdout.trimEnd(),
+          stderr: stderr.trimEnd(),
+          exitCode: code ?? 0,
+          timeMs: Date.now() - started,
+        });
+      });
+    });
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+/**
+ * Compiles and runs C/C++/Rust source in a WebAssembly sandbox via Wasmtime.
+ *
+ * @param {{ lang?: string, code?: string, stdin?: string, timeoutMs?: number }} request
+ */
+export async function runWasmSandbox({
+  lang = 'c',
+  code = '',
+  stdin = '',
+  timeoutMs = 2000,
+}) {
+  if (!code || typeof code !== 'string' || !code.trim()) {
+    throw new ContentError('請輸入欲執行的程式碼', 400);
+  }
+
+  const normalizedLang = String(lang).toLowerCase();
+  const isRust = normalizedLang === 'rust' || normalizedLang === 'rs';
+  const isCpp =
+    normalizedLang.includes('c++') ||
+    normalizedLang === 'cpp' ||
+    normalizedLang === 'cc';
+  const isC = normalizedLang === 'c';
+
+  if (!isRust && !isCpp && !isC) {
+    throw new ContentError(
+      `Wasm 沙盒支援 C、C++ 與 Rust，未支援 ${lang}`,
+      400
+    );
+  }
+
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'lc-wasm-'));
+  try {
+    const started = Date.now();
+    const sourceExt = isRust ? 'rs' : isCpp ? 'cpp' : 'c';
+    const sourcePath = path.join(tmpDir, `sandbox.${sourceExt}`);
+    const wasmPath = path.join(tmpDir, 'sandbox.wasm');
+    await writeFile(sourcePath, code, 'utf8');
+
+    // Compile to WebAssembly.
+    let compiler;
+    let compilerArgs;
+    if (isRust) {
+      compiler = 'rustc';
+      compilerArgs = [
+        '--target',
+        'wasm32-wasip1',
+        '-O',
+        '-o',
+        wasmPath,
+        sourcePath,
+      ];
+    } else if (isCpp) {
+      compiler = 'zig';
+      compilerArgs = ['c++', '-target', 'wasm32-wasi', '-O2', '-o', wasmPath, sourcePath];
+    } else {
+      compiler = 'zig';
+      compilerArgs = ['cc', '-target', 'wasm32-wasi', '-O2', '-o', wasmPath, sourcePath];
+    }
+
+    const compileResult = await new Promise((resolve) => {
+      let stdout = '';
+      let stderr = '';
+      const child = spawn(compiler, compilerArgs, {
+        cwd: tmpDir,
+        env: { PATH: process.env.PATH, HOME: process.env.HOME },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      const timer = setTimeout(() => {
+        try { child.kill('SIGKILL'); } catch {}
+        resolve({ code: 124, stdout, stderr: stderr + '\n編譯逾時' });
+      }, 15000);
+      child.stdout.on('data', (d) => { stdout += d.toString(); });
+      child.stderr.on('data', (d) => { stderr += d.toString(); });
+      child.on('error', (err) => {
+        clearTimeout(timer);
+        resolve({ code: 1, stdout, stderr: err.message });
+      });
+      child.on('close', (code) => {
+        clearTimeout(timer);
+        resolve({ code: code ?? 0, stdout, stderr });
+      });
+    });
+
+    if (compileResult.code !== 0) {
+      return {
+        stdout: compileResult.stdout.trimEnd(),
+        stderr: compileResult.stderr.trimEnd(),
+        exitCode: compileResult.code,
+        timeMs: Date.now() - started,
+        mode: 'wasm',
+      };
+    }
+
+    // Run in Wasmtime (no filesystem/network by default).
+    return await new Promise((resolve, reject) => {
+      let stdout = '';
+      let stderr = '';
+      let killed = false;
+
+      const timer = setTimeout(() => {
+        killed = true;
+        try { child.kill('SIGKILL'); } catch {}
+        reject(
+          new ContentError(
+            `Wasm 執行逾時（超過 ${timeoutMs}ms），可能存在無窮迴圈。`,
+            408
+          )
+        );
+      }, timeoutMs);
+
+      const child = spawn('wasmtime', [wasmPath], {
+        cwd: tmpDir,
+        env: { PATH: process.env.PATH, HOME: process.env.HOME },
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+
+      child.stdin.write(stdin || '');
+      child.stdin.end();
+
+      child.stdout.on('data', (d) => {
+        if (stdout.length < 32768) stdout += d.toString();
+      });
+      child.stderr.on('data', (d) => {
+        if (stderr.length < 32768) stderr += d.toString();
+      });
+
+      child.on('error', (err) => {
+        clearTimeout(timer);
+        if (!killed) {
+          reject(
+            new ContentError(`無法啟動 Wasmtime: ${err.message}`, 500)
+          );
+        }
+      });
+
+      child.on('close', (code) => {
+        clearTimeout(timer);
+        if (killed) return;
+        resolve({
+          stdout: stdout.trimEnd(),
+          stderr: stderr.trimEnd(),
+          exitCode: code ?? 0,
+          timeMs: Date.now() - started,
+          mode: 'wasm',
+        });
+      });
+    });
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  }
+}

@@ -254,6 +254,7 @@ const GROUP_OF: Record<string, SlashGroup> = {
   LeetCode: '刷題',
   KnowledgeLeetCodeStats: '刷題',
   KnowledgeTestCaseRunner: '刷題',
+  KnowledgeCodeSandbox: '刷題',
   FinanceView: '理財',
 };
 

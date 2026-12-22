@@ -943,6 +943,10 @@ const OK_SNIPPETS = [
     value: '<LeetCodeStats database="" />\n',
   },
   {
+    label: '程式碼沙盒',
+    value: '<CodeSandbox lang="javascript" code="" />\n',
+  },
+  {
     label: 'Tabs',
     value:
       '<Tabs>\n<Tab label="One">\n\nFirst tab.\n\n</Tab>\n<Tab label="Two">\n\nSecond tab.\n\n</Tab>\n</Tabs>\n',

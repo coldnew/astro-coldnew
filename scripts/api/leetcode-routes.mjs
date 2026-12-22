@@ -1,6 +1,6 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
-import { runCodeAgainstCases } from '../leetcode-runner.mjs';
+import { runCodeAgainstCases, runSandbox, runWasmSandbox } from '../leetcode-runner.mjs';
 import { parseJsonObject } from './json-body.mjs';
 import { PASS } from './route-table.mjs';
 
@@ -74,6 +74,36 @@ export function createLeetcodeRoutes({
           timeoutMs: payload.timeoutMs || 2000,
         });
         sendJson(res, 200, runResult);
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/leetcode/sandbox',
+      handler: async ({ req, res }) => {
+        const payload = parseJsonObject(await getRequestBody(req));
+        const sandboxResult = await runSandbox({
+          lang: payload.lang || 'javascript',
+          code: payload.code || '',
+          stdin: payload.stdin || '',
+          timeoutMs: payload.timeoutMs || 2000,
+        });
+        sendJson(res, 200, sandboxResult);
+        return;
+      },
+    },
+    {
+      method: 'POST',
+      path: '/api/cms/leetcode/wasm',
+      handler: async ({ req, res }) => {
+        const payload = parseJsonObject(await getRequestBody(req));
+        const wasmResult = await runWasmSandbox({
+          lang: payload.lang || 'c',
+          code: payload.code || '',
+          stdin: payload.stdin || '',
+          timeoutMs: payload.timeoutMs || 2000,
+        });
+        sendJson(res, 200, wasmResult);
         return;
       },
     },

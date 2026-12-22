@@ -12,6 +12,7 @@ import {
   CodeBlockTabsList,
   CodeBlockTabsTrigger,
 } from './components/CodeBlockTabs';
+import { CodeSandbox } from './components/CodeSandbox';
 import { Column, Columns } from './components/Columns';
 import { DatabaseSnapshot } from './components/DatabaseSnapshot';
 import { DateMention } from './components/DateMention';
@@ -127,6 +128,7 @@ const defaultMdxComponents: MDXComponents = {
   DatabaseView: DatabaseSnapshot,
   TemplateValue,
   TestCaseRunner,
+  CodeSandbox,
   Card,
   Cards,
   CodeBlockTabs,
