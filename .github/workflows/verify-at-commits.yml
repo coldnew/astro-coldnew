@@ -17,6 +17,9 @@ on:
       attempts:
         description: 'Runs per commit'
         default: '2'
+      runner:
+        description: 'Runner image (macOS runners can queue for a long time)'
+        default: 'macos-15'
 
 permissions:
   contents: read
@@ -28,7 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         ref: ${{ fromJSON(inputs.refs) }}
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +46,7 @@ jobs:
 
       - run: npm ci
 
-      - run: npx playwright install chromium ${{ inputs.browser == 'firefox' && 'firefox' || '' }}
+      - run: npx playwright install --with-deps chromium ${{ inputs.browser == 'firefox' && 'firefox' || '' }}
 
       - run: npm run notes:build
 
