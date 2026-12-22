@@ -26,6 +26,7 @@ import {
   parseKnowledge,
 } from '../../lib/knowledge-syntax';
 import { CalloutIcon } from '../CalloutIcon';
+import { CodeBlockTabsPreview } from '../CodeBlockTabs';
 import { captionIncludesCredit, InlineLinks } from '../InlineLinks';
 import { uniqueId } from './browser-utils';
 import { CodeEditor } from './CodeEditor';
@@ -320,6 +321,9 @@ function SourceEditor({
         </details>
         {props.kind === 'mermaid' && (
           <MermaidPreview source={code?.value ?? ''} />
+        )}
+        {props.kind === 'raw' && source.trim().startsWith('<CodeBlockTabs') && (
+          <CodeBlockTabsPreview source={source} />
         )}
         {props.kind === 'raw' && (
           <small>保留原始 MDX；其他段落仍可視覺編輯。</small>

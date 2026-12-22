@@ -81,6 +81,69 @@ export function CodeBlockTabsTrigger({
   );
 }
 
+export function parseCodeBlockTabsSource(source: string): {
+  defaultValue: string;
+  tabs: { value: string; label: string; lang: string; code: string }[];
+} {
+  const defaultValue = source.match(/defaultValue="([^"]+)"/)?.[1] || 'optimal';
+  const labels = new Map<string, string>();
+  for (const m of source.matchAll(
+    /<CodeBlockTabsTrigger value="([^"]+)">([\s\S]*?)<\/CodeBlockTabsTrigger>/g
+  )) {
+    labels.set(m[1], m[2].trim());
+  }
+  const tabs: { value: string; label: string; lang: string; code: string }[] =
+    [];
+  for (const m of source.matchAll(
+    /<CodeBlockTab value="([^"]+)">\s*```(\w+)\n([\s\S]*?)\n```\s*<\/CodeBlockTab>/g
+  )) {
+    const value = m[1];
+    tabs.push({
+      value,
+      label: labels.get(value) || value,
+      lang: m[2],
+      code: m[3],
+    });
+  }
+  if (tabs.length === 0) {
+    // Fallback: at least show the source as one tab.
+    tabs.push({
+      value: defaultValue,
+      label: '程式碼',
+      lang: 'text',
+      code: source,
+    });
+  }
+  return { defaultValue, tabs };
+}
+
+export function CodeBlockTabsPreview({ source }: { source: string }) {
+  const parsed = parseCodeBlockTabsSource(source);
+  const [active, setActive] = useState(parsed.defaultValue);
+  const activeTab =
+    parsed.tabs.find((t) => t.value === active) || parsed.tabs[0];
+  return (
+    <div className="cms-code-tabs cms-code-tabs-preview" dir="ltr">
+      <div role="tablist" className="flex flex-row px-2 overflow-x-auto">
+        {parsed.tabs.map((tab) => (
+          <button
+            key={tab.value}
+            type="button"
+            role="tab"
+            className={`cms-code-tab ${tab.value === active ? 'active' : ''}`}
+            onClick={() => setActive(tab.value)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      <pre className="cms-code-tabs-preview-code">
+        <code>{activeTab?.code}</code>
+      </pre>
+    </div>
+  );
+}
+
 export function CodeBlockTab({ value, children }: CodeBlockTabProps) {
   const context = useContext(TabsContext);
   const isHidden = context ? context.activeValue !== value : undefined;
