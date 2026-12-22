@@ -396,3 +396,27 @@
 .fin-rules h2 { margin: 0 0 4px; font-size: 15px; }
 .fin-rules > p { margin: 0 0 8px; font-size: 13px; }
 .fin-rules > button { margin-top: 8px; }
+
+/* Phone entry: a ＋ button opens a bottom sheet with a keypad (QuickEntrySlot). Layout after Five Cents / Qalta in 21ar/open-ui. */
+.fin-app .fin-fab { position: fixed; right: 16px; bottom: calc(49px + env(safe-area-inset-bottom) + 16px); z-index: 40; display: grid; place-items: center; width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--fin-text); color: var(--fin-bg); box-shadow: 0 4px 14px var(--ios-shadow, rgba(0, 0, 0, .16)); touch-action: manipulation; }
+.fin-app .fin-fab:active { transform: scale(.94); }
+.fin-entry-sheet { inset: auto 0 var(--keyboard-bottom, 0px) 0; width: 100%; max-width: none; max-height: min(92dvh, calc(100dvh - var(--keyboard-bottom, 0px) - max(8px, env(safe-area-inset-top)))); box-sizing: border-box; margin: 0; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); overflow-y: auto; border: 0; border-radius: 14px 14px 0 0; background: var(--fin-bg); color: var(--fin-text); animation: ios-sheet-in .25s ease-out; }
+.fin-entry-sheet::backdrop { background: var(--ios-scrim, rgba(0, 0, 0, .3)); opacity: calc(1 - var(--sheet-pull, 0)); }
+.fin-entry-sheet::before { content: ''; display: block; width: 36px; height: 5px; margin: 0 auto 10px; border-radius: 999px; background: var(--ios-label-3, rgba(60, 60, 67, .3)); }
+.fin-entry-sheet:has(:is(input:not([type='date']), select):focus)::before { visibility: hidden; }
+.fin-app .fin-entry-sheet-form { display: grid; gap: 10px; }
+.fin-app .fin-entry-sheet-form .fin-kinds { justify-self: center; }
+.fin-entry-amount { display: flex; justify-content: center; align-items: baseline; gap: 6px; padding: 8px 0; font-size: 44px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.fin-entry-amount small { color: var(--fin-text-muted); font-size: 15px; font-weight: 500; }
+.fin-app .fin-entry-picks { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scroll-snap-type: x proximity; scrollbar-width: none; }
+.fin-app .fin-entry-picks > * { flex: none; min-height: 36px; scroll-snap-align: start; border: 1px solid var(--fin-c-deddd9); border-radius: 999px; padding: 0 14px; background: var(--fin-bg); color: var(--fin-text); font-size: 15px; }
+.fin-app .fin-entry-picks > [aria-checked='true'] { border-color: var(--fin-text); background: var(--fin-text); color: var(--fin-bg); }
+.fin-app .fin-entry-picks input { width: 8em; }
+.fin-app .fin-entry-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.fin-app .fin-entry-pills > * { flex: 1 1 30%; min-width: 0; min-height: 36px; border: 0; border-radius: 999px; padding: 0 12px; background: var(--ios-fill, rgba(118, 118, 128, .12)); color: var(--fin-text); font-size: 15px; }
+.fin-app .fin-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.fin-app .fin-keypad button { justify-content: center; min-height: 52px; border: 0; border-radius: 10px; background: var(--ios-fill, rgba(118, 118, 128, .12)); color: var(--fin-text); font-size: 24px; font-variant-numeric: tabular-nums; touch-action: manipulation; }
+.fin-app .fin-keypad button:active { background: var(--fin-c-deddd9); }
+.fin-app .fin-entry-sheet-form > button.fin-primary { justify-content: center; min-height: 50px; border-radius: 12px; font-size: 17px; }
+.fin-app .fin-entry-sheet-form :is(.fin-entry-error, .fin-entry-saved) { margin: 0; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .fin-entry-sheet { animation: none; } .fin-app .fin-fab:active { transform: none; } }

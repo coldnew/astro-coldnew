@@ -18,7 +18,7 @@ import {
 } from '../finance-app-model';
 import type { Shared } from './finance-types';
 import { ImportDialog } from './ImportDialog';
-import { QuickEntry } from './QuickEntry';
+import { QuickEntrySlot } from './QuickEntry';
 import { TransactionEditor } from './TransactionEditor';
 import { message } from './use-finance';
 
@@ -177,7 +177,7 @@ export function TransactionsTab(
   };
   return (
     <div className="fin-transactions">
-      <QuickEntry {...props} />
+      <QuickEntrySlot {...props} />
       <div className="fin-filter-controls" role="search" aria-label="篩選交易">
         <div className="fin-filter-primary">
           <select

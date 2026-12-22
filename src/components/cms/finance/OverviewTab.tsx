@@ -14,7 +14,7 @@ import { BudgetAlerts } from './BudgetAlerts';
 import { ForecastSection } from './ForecastSection';
 import type { Shared } from './finance-types';
 import { GoalsSummary } from './GoalsSummary';
-import { QuickEntry } from './QuickEntry';
+import { QuickEntrySlot } from './QuickEntry';
 import type { Occurrence } from './schedules';
 
 export function OverviewTab(
@@ -55,7 +55,7 @@ export function OverviewTab(
     overview.accounts.find((item) => item.id === id)?.name ?? '';
   return (
     <div className="fin-overview">
-      <QuickEntry {...props} focus={props.focusEntry} />
+      <QuickEntrySlot {...props} focus={props.focusEntry} />
       {currencies.length > 1 && (
         <div className="fin-total" role="group" aria-label="合計淨資產">
           合計淨資產（{overview.baseCurrency}）

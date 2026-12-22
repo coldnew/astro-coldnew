@@ -11,6 +11,7 @@ const SHEETS = [
   '.cms-compact-note-actions[open] .cms-compact-note-panel',
   ".cms-context-menu[aria-label='工作區操作']",
   '.cms-workspace-menu[open] > div',
+  '.fin-entry-sheet:popover-open',
 ].join(', ');
 /** Fields that raise the keyboard; checkboxes and the like do not. */
 const TYPING =

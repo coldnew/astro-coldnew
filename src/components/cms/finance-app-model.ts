@@ -50,6 +50,34 @@ export function cleanAmount(value: string, currency: string) {
   return pattern.test(text) ? text : '';
 }
 
+/** One keypad press on the amount being typed; keeps it a valid {@link cleanAmount} draft. */
+export function keypadPress(value: string, key: string, currency: string) {
+  const scale = DECIMALS[currency] ?? 2;
+  if (key === '⌫') return value.slice(0, -1);
+  if (key === '.')
+    return !scale || value.includes('.') ? value : `${value || '0'}.`;
+  if (!/^\d$/.test(key)) return value;
+  const [whole, part] = value.split('.');
+  if (part !== undefined) return part.length < scale ? value + key : value;
+  if (whole === '0') return key;
+  return whole.length < 12 ? value + key : value;
+}
+
+/** Category paths for quick picks: most recently used (via payees) first, then the rest. */
+export function recentCategories(
+  payees: { kind: string; category: string }[],
+  categories: { kind: string; path: string; archived?: number | boolean }[],
+  kind: string
+) {
+  const open = categories
+    .filter((item) => item.kind === kind && !item.archived)
+    .map((item) => item.path);
+  const used = payees
+    .filter((item) => item.kind === kind && open.includes(item.category))
+    .map((item) => item.category);
+  return [...new Set([...used, ...open])];
+}
+
 export const money = (minor: number, currency: string) =>
   new Intl.NumberFormat('zh-TW', {
     style: 'currency',

@@ -1,9 +1,69 @@
 import { Plus } from 'lucide-react';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { uniqueId } from '../browser-utils';
-import { cleanAmount, dayText, type Entry, money } from '../finance-app-model';
+import {
+  cleanAmount,
+  dayText,
+  type Entry,
+  keypadPress,
+  money,
+  recentCategories,
+} from '../finance-app-model';
 import type { Shared } from './finance-types';
 import { message } from './use-finance';
+
+const PHONE = '(pointer: coarse) and (max-width: 640px)';
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
+
+/** Phones get a ＋ button and a bottom sheet with a keypad; wider screens keep the inline form. */
+export function QuickEntrySlot(props: Shared & { focus?: number }) {
+  const [phone, setPhone] = useState(() => matchMedia(PHONE).matches);
+  const sheet = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const media = matchMedia(PHONE);
+    const change = () => setPhone(media.matches);
+    media.addEventListener('change', change);
+    return () => media.removeEventListener('change', change);
+  }, []);
+  // ⌘K「記一筆」opens the sheet on a phone.
+  useEffect(() => {
+    if (phone && props.focus) sheet.current?.showPopover();
+  }, [phone, props.focus]);
+  if (!phone) return <QuickEntry {...props} />;
+  return (
+    <>
+      <button
+        type="button"
+        className="fin-fab"
+        popoverTarget="fin-entry-sheet"
+        aria-label="記一筆"
+      >
+        <Plus size={26} aria-hidden="true" />
+      </button>
+      <div
+        ref={sheet}
+        id="fin-entry-sheet"
+        className="fin-entry-sheet"
+        popover="auto"
+        role="dialog"
+        aria-label="記一筆"
+      >
+        <QuickEntry
+          {...props}
+          focus={0}
+          sheet
+          onDone={() => sheet.current?.hidePopover()}
+        />
+      </div>
+    </>
+  );
+}
 
 /** One line to record income, an expense or a transfer, keyboard first. */
 export function QuickEntry({
@@ -12,7 +72,9 @@ export function QuickEntry({
   onSaved,
   onShowAccounts,
   focus = 0,
-}: Shared & { focus?: number }) {
+  sheet = false,
+  onDone,
+}: Shared & { focus?: number; sheet?: boolean; onDone?: () => void }) {
   const open = overview.accounts.filter((item) => !item.archived);
   const [kind, setKind] = useState<Entry['kind']>('expense');
   const [amount, setAmount] = useState('');
@@ -103,12 +165,209 @@ export function QuickEntry({
       setTags('');
       touched.current = false;
       if (!matchMedia('(pointer: coarse)').matches) amountRef.current?.focus();
+      onDone?.();
     } catch (reason) {
       fail(message(reason));
     } finally {
       setBusy(false);
     }
   };
+  const press = (key: string) => {
+    setAmount((value) => keypadPress(value, key, currency));
+    setFeedback(undefined);
+  };
+  // A hardware keyboard drives the keypad too, except while typing in a field.
+  const typeKey = (event: KeyboardEvent) => {
+    if ((event.target as Element).closest('input, select, textarea')) return;
+    const key = event.key === 'Backspace' ? '⌫' : event.key;
+    if (!KEYS.includes(key)) return;
+    event.preventDefault();
+    press(key);
+  };
+  const kinds = (
+    <div className="fin-kinds" role="radiogroup" aria-label="類型">
+      {(
+        [
+          ['expense', '支出'],
+          ['income', '收入'],
+          ['transfer', '轉帳'],
+        ] as const
+      ).map(([key, label]) => (
+        <button
+          key={key}
+          type="button"
+          role="radio"
+          aria-checked={kind === key}
+          onClick={() => {
+            setKind(key);
+            setFeedback(undefined);
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+  const lists = (
+    <>
+      <datalist id="fin-payees">
+        {overview.payees.map((item) => (
+          <option key={item.payee} value={item.payee} />
+        ))}
+      </datalist>
+      {(['income', 'expense'] as const).map((key) => (
+        <datalist key={key} id={`fin-categories-${key}`}>
+          {overview.categories
+            .filter((item) => item.kind === key && !item.archived)
+            .map((item) => (
+              <option key={item.id} value={item.path} />
+            ))}
+        </datalist>
+      ))}
+      <datalist id="fin-tags">
+        {overview.tags.map((tag) => (
+          <option key={tag} value={tag} />
+        ))}
+      </datalist>
+    </>
+  );
+  const notice = feedback && (
+    <p
+      className={feedback.error ? 'fin-entry-error' : 'fin-entry-saved'}
+      role={feedback.error ? 'alert' : undefined}
+    >
+      {feedback.text}
+    </p>
+  );
+  const target = open.find((item) => item.id === toAccountId);
+  const toField = kind === 'transfer' && (
+    <select
+      aria-label="轉入帳戶"
+      value={toAccountId}
+      onChange={(event) => setToAccountId(event.target.value)}
+    >
+      <option value="">轉入帳戶…</option>
+      {open
+        .filter((item) => item.id !== accountId)
+        .map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.name}
+            {item.currency !== currency ? `（${item.currency}）` : ''}
+          </option>
+        ))}
+    </select>
+  );
+  const toAmountField = kind === 'transfer' &&
+    target &&
+    target.currency !== currency && (
+      <input
+        aria-label="轉入金額"
+        inputMode="decimal"
+        placeholder={`轉入金額（${target.currency}）`}
+        value={toAmount}
+        onChange={(event) => setToAmount(event.target.value)}
+      />
+    );
+  const accountField = (
+    <select
+      aria-label={kind === 'transfer' ? '轉出帳戶' : '帳戶'}
+      value={accountId}
+      onChange={(event) => {
+        touched.current = true;
+        setAccountId(event.target.value);
+      }}
+    >
+      {open.map((item) => (
+        <option key={item.id} value={item.id}>
+          {item.name}
+        </option>
+      ))}
+    </select>
+  );
+  if (open.length > 0 && sheet) {
+    const picks = recentCategories(overview.payees, overview.categories, kind);
+    return (
+      <form
+        className="fin-entry-sheet-form"
+        aria-label="記一筆"
+        onSubmit={submit}
+        onKeyDown={typeKey}
+      >
+        {kinds}
+        <output
+          className="fin-entry-amount"
+          aria-live="polite"
+          aria-label="金額"
+        >
+          <span>{amount || '0'}</span>
+          <small>{currency}</small>
+        </output>
+        {kind !== 'transfer' && (
+          <div className="fin-entry-picks" role="radiogroup" aria-label="分類">
+            {picks.slice(0, 12).map((path) => (
+              <button
+                key={path}
+                type="button"
+                role="radio"
+                aria-checked={category === path}
+                onClick={() => {
+                  touched.current = true;
+                  setCategory(category === path ? '' : path);
+                }}
+              >
+                {path}
+              </button>
+            ))}
+            <input
+              aria-label="分類"
+              placeholder={picks.length ? '其他分類' : '分類'}
+              list={`fin-categories-${kind}`}
+              value={picks.includes(category) ? '' : category}
+              onChange={(event) => {
+                touched.current = true;
+                setCategory(event.target.value);
+              }}
+            />
+          </div>
+        )}
+        <div className="fin-entry-pills">
+          {accountField}
+          {toField}
+          <input
+            aria-label="日期"
+            type="date"
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
+          />
+          <input
+            aria-label="對象"
+            placeholder="對象"
+            list="fin-payees"
+            value={payee}
+            onChange={(event) => pickPayee(event.target.value)}
+          />
+          {toAmountField}
+        </div>
+        <div className="fin-keypad">
+          {KEYS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-label={key === '⌫' ? '刪除一位' : key}
+              onClick={() => press(key)}
+            >
+              {key}
+            </button>
+          ))}
+        </div>
+        {notice}
+        <button type="submit" className="fin-primary" disabled={busy}>
+          {busy ? '記錄中…' : '儲存'}
+        </button>
+        {lists}
+      </form>
+    );
+  }
   if (open.length === 0)
     return (
       <section className="fin-empty fin-entry-start" aria-label="開始記帳">
@@ -125,28 +384,7 @@ export function QuickEntry({
       aria-label="記一筆"
       onSubmit={submit}
     >
-      <div className="fin-kinds" role="radiogroup" aria-label="類型">
-        {(
-          [
-            ['expense', '支出'],
-            ['income', '收入'],
-            ['transfer', '轉帳'],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="radio"
-            aria-checked={kind === key}
-            onClick={() => {
-              setKind(key);
-              setFeedback(undefined);
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {kinds}
       <input
         ref={amountRef}
         aria-label="金額"
@@ -177,50 +415,9 @@ export function QuickEntry({
           }}
         />
       )}
-      <select
-        aria-label={kind === 'transfer' ? '轉出帳戶' : '帳戶'}
-        value={accountId}
-        onChange={(event) => {
-          touched.current = true;
-          setAccountId(event.target.value);
-        }}
-      >
-        {open.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.name}
-          </option>
-        ))}
-      </select>
-      {kind === 'transfer' && (
-        <select
-          aria-label="轉入帳戶"
-          value={toAccountId}
-          onChange={(event) => setToAccountId(event.target.value)}
-        >
-          <option value="">轉入帳戶…</option>
-          {open
-            .filter((item) => item.id !== accountId)
-            .map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-                {item.currency !== currency ? `（${item.currency}）` : ''}
-              </option>
-            ))}
-        </select>
-      )}
-      {kind === 'transfer' &&
-        (() => {
-          const target = open.find((item) => item.id === toAccountId);
-          return target && target.currency !== currency ? (
-            <input
-              aria-label="轉入金額"
-              inputMode="decimal"
-              placeholder={`轉入金額（${target.currency}）`}
-              value={toAmount}
-              onChange={(event) => setToAmount(event.target.value)}
-            />
-          ) : null;
-        })()}
+      {accountField}
+      {toField}
+      {toAmountField}
       <button type="submit" className="fin-primary" disabled={busy}>
         <Plus size={15} aria-hidden="true" /> {busy ? '記錄中…' : '記一筆'}
       </button>
@@ -260,33 +457,8 @@ export function QuickEntry({
           </label>
         </div>
       </details>
-      {feedback && (
-        <p
-          className={feedback.error ? 'fin-entry-error' : 'fin-entry-saved'}
-          role={feedback.error ? 'alert' : undefined}
-        >
-          {feedback.text}
-        </p>
-      )}
-      <datalist id="fin-payees">
-        {overview.payees.map((item) => (
-          <option key={item.payee} value={item.payee} />
-        ))}
-      </datalist>
-      {(['income', 'expense'] as const).map((key) => (
-        <datalist key={key} id={`fin-categories-${key}`}>
-          {overview.categories
-            .filter((item) => item.kind === key && !item.archived)
-            .map((item) => (
-              <option key={item.id} value={item.path} />
-            ))}
-        </datalist>
-      ))}
-      <datalist id="fin-tags">
-        {overview.tags.map((tag) => (
-          <option key={tag} value={tag} />
-        ))}
-      </datalist>
+      {notice}
+      {lists}
       {kind !== 'transfer' && paths.length === 0 && (
         <small className="fin-muted">
           輸入新的分類名稱即可，之後可在「分類」整理。

@@ -5,8 +5,10 @@ import {
   cleanAmount,
   type Entry,
   groupEntries,
+  keypadPress,
   money,
   periodRange,
+  recentCategories,
   signedAmount,
   totals,
 } from './finance-app-model';
@@ -126,4 +128,39 @@ test('category tree, signed amounts, groups and totals', () => {
     '2026-10',
   ]);
   expect(totals(rows)).toEqual({ TWD: { income: 500, expense: 20000 } });
+});
+
+test('keypad builds a valid amount for the currency', () => {
+  const type = (keys: string, currency = 'TWD') =>
+    [...keys].reduce((value, key) => keypadPress(value, key, currency), '');
+  expect(type('180')).toBe('180');
+  expect(type('0.5')).toBe('0.5');
+  expect(type('.5')).toBe('0.5');
+  expect(type('05')).toBe('5');
+  expect(type('12.345')).toBe('12.34'); // two decimals for TWD
+  expect(type('1..2')).toBe('1.2');
+  expect(type('12.', 'JPY')).toBe('12'); // no decimals for JPY
+  expect(type('1234567890123')).toBe('123456789012'); // 12 digits max
+  expect(keypadPress('12', '⌫', 'TWD')).toBe('1');
+  expect(cleanAmount(type('99.9'), 'TWD')).toBe('99.9');
+});
+
+test('quick categories put the recently used ones first', () => {
+  const categories = [
+    { kind: 'expense', path: '交通' },
+    { kind: 'expense', path: '飲食' },
+    { kind: 'expense', path: '舊分類', archived: 1 },
+    { kind: 'income', path: '薪資' },
+  ];
+  const payees = [
+    { kind: 'expense', category: '飲食' },
+    { kind: 'expense', category: '飲食' },
+    { kind: 'expense', category: '舊分類' },
+    { kind: 'income', category: '薪資' },
+  ];
+  expect(recentCategories(payees, categories, 'expense')).toEqual([
+    '飲食',
+    '交通',
+  ]);
+  expect(recentCategories(payees, categories, 'income')).toEqual(['薪資']);
 });
