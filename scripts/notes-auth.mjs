@@ -136,6 +136,7 @@ const cookie = (/** @type {Request} */ req, /** @type {string} */ token) =>
  */
 const PUBLIC_PWA_PATHS = new Set([
   '/manifest.webmanifest',
+  '/finance.webmanifest',
   '/apple-touch-icon.png',
   '/icon.svg',
   '/icon-192.png',

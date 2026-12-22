@@ -16,6 +16,7 @@ const splashSpecs = [
 const publicNames = [
   'notes-offline.html',
   'manifest.webmanifest',
+  'finance.webmanifest',
   'icon.svg',
   'apple-touch-icon.png',
   'icon-192.png',

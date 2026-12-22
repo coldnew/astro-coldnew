@@ -420,3 +420,13 @@
 .fin-app .fin-entry-sheet-form > button.fin-primary { justify-content: center; min-height: 50px; border-radius: 12px; font-size: 17px; }
 .fin-app .fin-entry-sheet-form :is(.fin-entry-error, .fin-entry-saved) { margin: 0; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .fin-entry-sheet { animation: none; } .fin-app .fin-fab:active { transform: none; } }
+
+/* 帳本 (/finance) on a phone: the bottom bar holds 總覽／交易／＋／報表／帳戶; the in-page strip only lists what 帳戶 stands for. */
+@media (pointer: coarse) and (max-width: 640px) {
+  .cms-tabbar.fin-tabbar { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .fin-tabbar .fin-tabbar-add { color: var(--ios-tint); }
+  .fin-tabbar .fin-tabbar-add svg { width: 30px; height: 30px; padding: 3px; border-radius: 50%; background: var(--ios-tint); color: var(--ios-on-tint); }
+  .fin-app[data-standalone] .fin-fab { display: none; }
+  .fin-app[data-standalone] .fin-tabs :is([data-fin-tab='overview'], [data-fin-tab='transactions'], [data-fin-tab='reports']) { display: none; }
+  .fin-app[data-standalone]:is([data-tab='overview'], [data-tab='transactions'], [data-tab='reports']) .fin-tabs { display: none; }
+}

@@ -152,9 +152,93 @@ try {
     await sheet.evaluate((el) => getComputedStyle(el).animationName),
     'none'
   );
+  await page.keyboard.press('Escape');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  // 帳本 (/finance): its own manifest and name, opens on 總覽, five-item tab bar.
+  const manifest = await (await fetch(`${origin}/finance.webmanifest`)).json();
+  assert.equal(manifest.start_url, '/finance');
+  assert.equal(manifest.short_name, '帳本');
+  const app = await context.newPage();
+  app.on('pageerror', (e) => errors.push(e.message));
+  await app.goto(`${origin}/finance`);
+  assert.equal(
+    await app.locator('link[rel="manifest"]').getAttribute('href'),
+    '/finance.webmanifest'
+  );
+  assert.equal(
+    await app
+      .locator('meta[name="apple-mobile-web-app-title"]')
+      .getAttribute('content'),
+    '帳本'
+  );
+  const bar = app.getByRole('navigation', { name: '帳本' });
+  await bar.waitFor();
+  assert.deepEqual(await bar.getByRole('button').allTextContents(), [
+    '總覽',
+    '交易',
+    '記一筆',
+    '報表',
+    '帳戶',
+  ]);
+  assert.equal(
+    await app.getByRole('navigation', { name: '快速操作' }).count(),
+    0,
+    'no notes tab bar'
+  );
+  await app.locator('.fin-app[data-tab="overview"]').waitFor();
+  assert.equal(await app.locator('.fin-fab').isVisible(), false);
+  assert.equal(await app.locator('.fin-tabs').isVisible(), false);
+  // 帳戶 lists the secondary tabs; 預算 keeps 帳戶 highlighted.
+  await bar.getByRole('button', { name: '帳戶' }).tap();
+  const strip = app.getByRole('tablist', { name: '理財分頁' });
+  assert.deepEqual(
+    (await strip.getByRole('tab').allInnerTexts()).filter(Boolean),
+    ['預算', '目標', '帳單', '投資', '帳戶', '分類']
+  );
+  await strip.getByRole('tab', { name: '預算' }).tap();
+  assert.equal(
+    await bar
+      .getByRole('button', { name: '帳戶' })
+      .getAttribute('aria-pressed'),
+    'true'
+  );
+  assert.match(
+    app.url(),
+    /\/finance\?workspace=personal&view=finance&tab=budgets$/
+  );
+  // 記一筆 from 報表 switches to 總覽 and opens the sheet.
+  await bar.getByRole('button', { name: '報表' }).tap();
+  await bar.getByRole('button', { name: '記一筆' }).tap();
+  await app.locator('#fin-entry-sheet').waitFor({ state: 'visible' });
+  assert.match(app.url(), /tab=overview/);
+  // Switching workspace stays in finance; a relaunch reopens that workspace.
+  await app.keyboard.press('Escape');
+  const other = (
+    await (
+      await fetch(`${origin}/api/workspace/workspaces`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: '家用帳' }),
+      })
+    ).json()
+  ).workspace.id;
+  await app.evaluate(
+    (id) => localStorage.setItem('finance-workspace', id),
+    other
+  );
+  await app.goto(`${origin}/finance`);
+  await app.locator('.fin-app[data-tab="overview"]').waitFor();
+  assert.match(app.url(), new RegExp(`workspace=${other}`));
+  assert.equal(await app.getByRole('navigation', { name: '帳本' }).count(), 1);
+  // Notes (/app) keeps its own last workspace.
+  assert.notEqual(
+    await app.evaluate(() => localStorage.getItem('notes-workspace')),
+    other
+  );
   assert.deepEqual(errors, []);
   console.log(
-    'chromium phone: ＋ sheet, keypad, recent categories, keyboard, save, Escape focus, reduced motion passed'
+    'chromium phone: ＋ sheet, keypad, recent categories, keyboard, save, Escape focus, reduced motion, 帳本 manifest, tab bar, 帳戶 tabs and ＋ from any tab passed'
   );
 } finally {
   await browser?.close();

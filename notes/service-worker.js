@@ -93,7 +93,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (
     request.mode === 'navigate' &&
-    (url.pathname === '/app' || url.pathname === '/')
+    ['/app', '/', '/finance'].includes(url.pathname)
   ) {
     event.respondWith(
       (async () => {
@@ -103,6 +103,19 @@ self.addEventListener('fetch', (event) => {
           .open(cacheName)
           .then((cache) => cache.match(APP_SHELL))
           .catch(() => undefined);
+        // 帳本 is the same shell under its own home-screen name and manifest
+        // (the server rewrites it the same way in scripts/api/asset-routes.mjs).
+        if (shell && url.pathname === '/finance')
+          return new Response(
+            (await shell.text())
+              .replace('/manifest.webmanifest', '/finance.webmanifest')
+              .replace('<title>筆記工作區</title>', '<title>帳本</title>')
+              .replace(
+                'name="apple-mobile-web-app-title" content="筆記"',
+                'name="apple-mobile-web-app-title" content="帳本"'
+              ),
+            { headers: shell.headers }
+          );
         if (shell) return shell;
         try {
           // A sleeping Mac or dropped VPN leaves the connection hanging rather

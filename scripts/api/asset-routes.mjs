@@ -92,14 +92,29 @@ export function createAssetRoutes({
     {
       method: 'GET',
       path: (pathname) =>
-        ['/cms', '/cms/', '/app', '/app/'].includes(pathname) ||
+        ['/cms', '/cms/', '/app', '/app/', '/finance', '/finance/'].includes(
+          pathname
+        ) ||
         (serveRoot && pathname === '/'),
-      handler: async ({ res }) => {
+      handler: async ({ res, url }) => {
         // Every server passes htmlProvider; without one (API tests or an API
         // assembled on its own) the request goes on to the next handler.
         if (!htmlProvider) return PASS;
         const html = await htmlProvider();
-        sendHtml(res, 200, html);
+        // 帳本: the same app installed as its own home-screen icon.
+        sendHtml(
+          res,
+          200,
+          url.pathname.startsWith('/finance')
+            ? html
+                .replace('/manifest.webmanifest', '/finance.webmanifest')
+                .replace('<title>筆記工作區</title>', '<title>帳本</title>')
+                .replace(
+                  'name="apple-mobile-web-app-title" content="筆記"',
+                  'name="apple-mobile-web-app-title" content="帳本"'
+                )
+            : html
+        );
         return;
       },
     },

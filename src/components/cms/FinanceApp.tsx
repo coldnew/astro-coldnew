@@ -48,6 +48,7 @@ export function FinanceApp({
   onTab,
   onOpenPage,
   focusEntry = 0,
+  standalone = false,
 }: {
   workspaceId: string;
   workspaceName: string;
@@ -56,6 +57,8 @@ export function FinanceApp({
   onOpenPage: (path: string) => void;
   /** Bumped by ⌘K「記一筆」to focus the quick entry. */
   focusEntry?: number;
+  /** Running as 帳本: on a phone the bottom bar carries the main tabs. */
+  standalone?: boolean;
 }) {
   const call = useFinance(workspaceId);
   const [overview, setOverview] = useState<Overview>();
@@ -119,7 +122,12 @@ export function FinanceApp({
     workspace: workspaceId,
   };
   return (
-    <section className="fin-app" aria-label="理財">
+    <section
+      className="fin-app"
+      aria-label="理財"
+      data-standalone={standalone || undefined}
+      data-tab={tab}
+    >
       <header className="fin-app-header">
         <h1>理財</h1>
         <span className="fin-muted">{workspaceName}</span>

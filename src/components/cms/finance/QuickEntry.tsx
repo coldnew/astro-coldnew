@@ -22,6 +22,9 @@ const PHONE = '(pointer: coarse) and (max-width: 640px)';
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
 
 /** Phones get a ＋ button and a bottom sheet with a keypad; wider screens keep the inline form. */
+/** The last ⌘K/＋ request already shown, so remounting 總覽 does not reopen it. */
+let shownFocus = 0;
+
 export function QuickEntrySlot(props: Shared & { focus?: number }) {
   const [phone, setPhone] = useState(() => matchMedia(PHONE).matches);
   const sheet = useRef<HTMLDivElement>(null);
@@ -33,7 +36,9 @@ export function QuickEntrySlot(props: Shared & { focus?: number }) {
   }, []);
   // ⌘K「記一筆」opens the sheet on a phone.
   useEffect(() => {
-    if (phone && props.focus) sheet.current?.showPopover();
+    if (!phone || !props.focus || props.focus <= shownFocus) return;
+    shownFocus = props.focus;
+    sheet.current?.showPopover();
   }, [phone, props.focus]);
   if (!phone) return <QuickEntry {...props} />;
   return (

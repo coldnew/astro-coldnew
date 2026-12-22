@@ -182,7 +182,7 @@ import { KnowledgeMail } from './MailBlock';
 import { MdxSourceEditor } from './MdxSourceEditor';
 import { MiniCalendar } from './MiniCalendar';
 import { MobileEditHistory } from './MobileEditHistory';
-import { MobileTabBar } from './MobileTabBar';
+import { FinanceTabBar, MobileTabBar } from './MobileTabBar';
 import { MovePage } from './MovePage';
 import { blockShortcut, inlineShortcut } from './markdown-shortcuts';
 import {
@@ -232,6 +232,7 @@ import {
   recoveryMetadataMatches,
 } from './note-recovery';
 import {
+  FINANCE_APP,
   type NotesEntry,
   notesState,
   notesUrl,
@@ -1045,6 +1046,7 @@ export function CmsApp() {
   const [workspaceId, setWorkspaceId] = useState(
     () =>
       new URLSearchParams(window.location.search).get('workspace') ||
+      (FINANCE_APP && localStorage.getItem('finance-workspace')) ||
       localStorage.getItem('notes-workspace') ||
       'personal'
   );
@@ -1921,7 +1923,11 @@ export function CmsApp() {
           openTasksRef.current('none');
         else if (!path && params.get('view') === 'trash')
           openTrashRef.current('none');
-        else if (!path && params.get('view') === 'finance')
+        else if (
+          !path &&
+          (params.get('view') === 'finance' ||
+            (FINANCE_APP && !params.get('view')))
+        )
           openFinanceRef.current(
             'none',
             (params.get('tab') as FinanceTab | null) ?? undefined
@@ -3691,11 +3697,15 @@ export function CmsApp() {
     selectionRequestRef.current++;
     activeRef.current = false;
     revisionRef.current = undefined;
-    setView('notes');
+    // 帳本 stays in finance: switching workspace shows that workspace's ledger.
+    setView(FINANCE_APP ? 'finance' : 'notes');
     setSaveError('');
     setRefreshError('');
     setWorkspaceId(next);
-    localStorage.setItem('notes-workspace', next);
+    localStorage.setItem(
+      FINANCE_APP ? 'finance-workspace' : 'notes-workspace',
+      next
+    );
     setSelectedPath('');
     setForm({ ...EMPTY_FORM, workspaceId: next });
     setMarkdown('');
@@ -3708,7 +3718,12 @@ export function CmsApp() {
     setQuery('');
     setFilter('all');
     setSidebarOpen(false);
-    writeEntry({ workspaceId: next, path: '' }, options.history);
+    writeEntry(
+      FINANCE_APP
+        ? { workspaceId: next, path: '', view: 'finance', tab: financeTab }
+        : { workspaceId: next, path: '' },
+      options.history
+    );
     restoreScroll(options.history === 'none' ? (options.scrollY ?? 0) : 0);
   };
   /**
@@ -5981,6 +5996,7 @@ export function CmsApp() {
     switchWorkspace(workspaceId, { confirmed: true, history: 'none' });
     setView('finance');
     setFinanceTab(next);
+    localStorage.setItem('finance-workspace', workspaceId);
     writeEntry({ workspaceId, path: '', view: 'finance', tab: next }, how);
     setSidebarOpen(false);
   };
@@ -8319,14 +8335,30 @@ export function CmsApp() {
         onOpenPage={(path) => selectPost(path).then(() => {})}
         pageActions={pageActions}
       />
-      <MobileTabBar
-        sidebarOpen={sidebarOpen}
-        disabled={saving}
-        onPages={() => setSidebarOpen(true)}
-        onSearch={() => setQuickOpen(true)}
-        onNew={() => newPost()}
-        onHome={() => switchWorkspace(workspaceId)}
-      />
+      {FINANCE_APP ? (
+        <FinanceTabBar
+          tab={view === 'finance' && !selectedPath ? financeTab : undefined}
+          onTab={(tab) => openFinance('push', tab)}
+          onAdd={() => {
+            const sheet = document.getElementById('fin-entry-sheet');
+            if (sheet && view === 'finance' && !selectedPath)
+              sheet.showPopover();
+            else {
+              openFinance('push', 'overview');
+              setFinanceEntry((n) => n + 1);
+            }
+          }}
+        />
+      ) : (
+        <MobileTabBar
+          sidebarOpen={sidebarOpen}
+          disabled={saving}
+          onPages={() => setSidebarOpen(true)}
+          onSearch={() => setQuickOpen(true)}
+          onNew={() => newPost()}
+          onHome={() => switchWorkspace(workspaceId)}
+        />
+      )}
       <aside
         ref={sidebarRef}
         className="cms-sidebar"
@@ -9560,6 +9592,7 @@ export function CmsApp() {
           <FinanceApp
             workspaceId={workspaceId}
             workspaceName={currentWorkspace?.name ?? workspaceId}
+            standalone={FINANCE_APP}
             tab={financeTab}
             focusEntry={financeEntry}
             onTab={(tab) => {

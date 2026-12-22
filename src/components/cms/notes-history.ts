@@ -20,6 +20,11 @@ export type NotesHistoryState = NotesEntry & {
   scrollY?: number;
 };
 
+/** Launched as 帳本 (/finance, its own home-screen app) rather than 筆記 (/app). */
+export const FINANCE_APP =
+  typeof location !== 'undefined' &&
+  location.pathname.replace(/\/$/, '') === '/finance';
+
 export function notesUrl({
   workspaceId,
   path,
@@ -36,7 +41,8 @@ export function notesUrl({
     if (view === 'finance' && tab) params.set('tab', tab);
   }
   if (draft) params.set('draft', draft);
-  return `/app?${params.toString().replaceAll('+', '%20')}`;
+  const base = FINANCE_APP && !path && view === 'finance' ? '/finance' : '/app';
+  return `${base}?${params.toString().replaceAll('+', '%20')}`;
 }
 
 export function notesState(
