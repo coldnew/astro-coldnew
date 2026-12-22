@@ -12,6 +12,9 @@ const SHEETS = [
   ".cms-context-menu[aria-label='工作區操作']",
   '.cms-workspace-menu[open] > div',
 ].join(', ');
+/** Fields that raise the keyboard; checkboxes and the like do not. */
+const TYPING =
+  'textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"], [type="submit"])';
 const CLOSE_AFTER = 80;
 /** A flick (px/ms) closes from a shorter pull, as iOS sheets do. */
 const FLICK = 0.5;
@@ -61,11 +64,13 @@ export function installIosGestures() {
     const target = event.target as Element | null;
     if (event.touches.length !== 1 || !touch || !target) return;
     const sheet = target.closest<HTMLElement>(SHEETS) ?? undefined;
-    // Only from the top of the sheet's scroll, and not while using a field.
+    // Only from the top of the sheet's scroll, not from a field, and not
+    // while typing in one (the keyboard is up, as in Ben Journal's sheet).
     if (
       sheet &&
       (sheet.scrollTop > 0 ||
-        target.closest('input, textarea, select, [contenteditable="true"]'))
+        target.closest('input, textarea, select, [contenteditable="true"]') ||
+        sheet.querySelector(`:is(${TYPING}):focus`))
     ) {
       start = undefined;
       return;
@@ -90,7 +95,9 @@ export function installIosGestures() {
       const sheet = begun.sheet;
       const pull = sheetPull(dx, dy);
       // Reduced motion: no slide-off or spring-back, just the end state.
-      sheet.style.transition = still() ? 'none' : 'transform .2s ease-out';
+      sheet.style.transition = still()
+        ? 'none'
+        : 'transform .2s cubic-bezier(.32, .72, 0, 1)'; // settles without overshoot
       if (sheetCloses(pull, event.timeStamp - begun.t)) {
         if (still()) {
           closeSheet(sheet);

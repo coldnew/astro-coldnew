@@ -332,6 +332,10 @@
   .cms-block-selection-tools .cms-pick-primary { order: -1; color: var(--cms-accent); }
 }
 @keyframes ios-sheet-in { from { transform: translateY(24px); opacity: 0; } }
+@media (pointer: coarse) and (max-width: 640px) {
+  /* No grabber while typing: the sheet can't be pulled closed then (ios-gestures.ts). */
+  :is(.cms-page-settings, .cms-compact-note-actions[open] .cms-compact-note-panel, .cms-context-menu, .cms-workspace-menu[open] > div):has(:is(textarea, [contenteditable='true'], input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='button'], [type='submit'])):focus)::before { visibility: hidden; }
+}
 @media (prefers-reduced-motion: reduce) {
   :is(.cms-compact-note-actions[open] .cms-compact-note-panel, .cms-context-menu, .cms-workspace-menu[open] > div, .cms-page-settings) { animation: none; }
 }
