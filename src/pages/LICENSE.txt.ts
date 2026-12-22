@@ -1,14 +1,11 @@
-import { readFile } from 'node:fs/promises';
+// Bundled at build time; a runtime path breaks once Astro moves this into dist.
+import license from '../../LICENSE?raw';
 
 /**
  * The site's license terms, built from the repository LICENSE so there is
  * one source. At the deploy repository's root, GitHub also detects it.
  */
-export async function GET() {
-  const license = await readFile(
-    new URL('../../LICENSE', import.meta.url),
-    'utf8'
-  );
+export function GET() {
   const notice = `coldnew's blog — https://coldnew.github.io/
 
 Article text and images: CC BY-NC-SA 4.0
