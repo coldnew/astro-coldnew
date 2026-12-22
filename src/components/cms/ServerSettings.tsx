@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { NotePreferences } from '../../lib/note-preferences';
 import { type AiPublicSettings, describeAiStatus } from './ai-status';
 import { CardCacheSettings } from './CardCacheSettings';
+import { DeploySettings } from './DeploySettings';
 import {
   INLINE_AI_SPACE_EVENT,
   readSpaceTrigger,
@@ -132,6 +133,7 @@ export type SettingsPage =
   | 'cards'
   | 'market'
   | 'password'
+  | 'deploy'
   | 'pwa'
   | 'about';
 
@@ -143,6 +145,7 @@ const PAGE_TITLES: Record<SettingsPage, string> = {
   cards: '卡片快取',
   market: '行情',
   password: '密碼',
+  deploy: 'Blog 部署',
   pwa: '主畫面 App',
   about: '關於',
 };
@@ -260,7 +263,10 @@ export function ServerSettings({
                 workspace ? `工作區：${workspace.record.name}` : '',
                 workspace ? (['workspace', 'features'] as const) : [],
               ],
-              ['伺服器', ['ai', 'cards', 'market', 'password'] as const],
+              [
+                '伺服器',
+                ['ai', 'cards', 'market', 'password', 'deploy'] as const,
+              ],
               ['此裝置', ['pwa'] as const],
               ['筆記 App', ['about'] as const],
             ] as const
@@ -337,6 +343,8 @@ export function ServerSettings({
             <MarketSettings />
           ) : page === 'password' ? (
             <PasswordSettings />
+          ) : page === 'deploy' ? (
+            <DeploySettings />
           ) : (
             <>
               <p>

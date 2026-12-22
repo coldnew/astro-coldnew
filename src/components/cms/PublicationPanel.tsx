@@ -32,7 +32,7 @@ type Deployment = {
   };
   live: null | { at: string };
 };
-const STAGE_LABELS: Record<string, string> = {
+export const STAGE_LABELS: Record<string, string> = {
   building: '建置網站',
   verifying: '檢查發布內容',
   syncing: '整理輸出',

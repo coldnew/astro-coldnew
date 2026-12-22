@@ -155,3 +155,55 @@ test('a deploy left running by a stopped server is redone on resume', async () =
   expect(await f.runs()).toHaveLength(1);
   expect((await f.deployer.status('a')).page).toBe('live');
 });
+
+test('check() makes a timed-out push live once the site serves it', async () => {
+  const f = await setup({ serve: false });
+  await f.deployer.request();
+  await f.deployer.idle();
+  const [id] = await f.runs();
+  const late = createBlogDeployer({
+    root: f.root,
+    stateDir: path.join(f.root, 'state'),
+    manifest: async () => ({ entries: f.entries }),
+    siteUrl: 'https://example.invalid',
+    fetchImpl: (async () =>
+      new Response(
+        JSON.stringify({ deployId: id, commit: 'abc', builtAt: 'then' }),
+        { status: 200 }
+      )) as typeof fetch,
+  });
+  expect(await late.check()).toMatchObject({
+    job: { state: 'succeeded', stage: 'live' },
+    live: { deployId: id },
+    site: { deployId: id, commit: 'abc' },
+  });
+  expect(await late.status('a')).toMatchObject({ page: 'live' });
+});
+
+test('check() records a build it did not deploy without calling pages live', async () => {
+  const f = await setup({ serve: false });
+  const other = createBlogDeployer({
+    root: f.root,
+    stateDir: path.join(f.root, 'state'),
+    manifest: async () => ({ entries: f.entries }),
+    siteUrl: 'https://example.invalid',
+    fetchImpl: (async () =>
+      new Response(JSON.stringify({ deployId: 'elsewhere' }), {
+        status: 200,
+      })) as typeof fetch,
+  });
+  expect(await other.check()).toMatchObject({
+    live: null,
+    site: { deployId: 'elsewhere' },
+  });
+  expect(await other.status('a')).toMatchObject({ page: 'unknown' });
+
+  const down = createBlogDeployer({
+    root: f.root,
+    stateDir: path.join(f.root, 'state'),
+    manifest: async () => ({ entries: f.entries }),
+    siteUrl: 'https://example.invalid',
+    fetchImpl: (async () => new Response('', { status: 503 })) as typeof fetch,
+  });
+  expect((await down.check()).site?.error).toContain('HTTP 503');
+});

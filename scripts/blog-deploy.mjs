@@ -35,6 +35,16 @@ import { setTimeout as delay } from 'node:timers/promises';
  *   requested: number,
  *   job: DeployJob | null,
  *   live: { deployId: string, entries: Record<string, string>, at?: string } | null,
+ *   site?: SiteCheck,
+ * }} DeployState
+ * What the public site answered when last asked; `error` when it did not.
+ * @typedef {{
+ *   checkedAt: string,
+ *   deployId?: string,
+ *   commit?: string,
+ *   builtAt?: string,
+ *   error?: string,
+ * }} SiteCheck
  * }} DeployState
  */
 
@@ -390,6 +400,7 @@ export function createBlogDeployer({
         log: job.state === 'failed' ? job.log : undefined,
       },
       live: state.live && { at: state.live.at, deployId: state.live.deployId },
+      site: state.site ?? null,
       pending,
       siteUrl,
     };
@@ -409,9 +420,55 @@ export function createBlogDeployer({
     return { ...view, page, online, current };
   }
 
+  /**
+   * Ask the site which build it serves now. A job that pushed but timed out
+   * waiting becomes live once the site serves it; a build this server did
+   * not deploy is only recorded, since its article versions are unknown.
+   */
+  async function check() {
+    const checkedAt = new Date().toISOString();
+    /** @type {SiteCheck} */
+    let site;
+    try {
+      const response = await fetchImpl(
+        `${siteUrl.replace(/\/$/, '')}/build-info.json?check=${Date.now()}`,
+        { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } }
+      );
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const info = await response.json();
+      site = {
+        checkedAt,
+        deployId: typeof info?.deployId === 'string' ? info.deployId : '',
+        commit: typeof info?.commit === 'string' ? info.commit : '',
+        builtAt: typeof info?.builtAt === 'string' ? info.builtAt : '',
+      };
+    } catch (error) {
+      site = {
+        checkedAt,
+        error: `無法讀取網站的 build-info.json：${/** @type {Error} */ (error)?.message ?? error}`,
+      };
+    }
+    await update((state) => {
+      state.site = site;
+      const job = state.job;
+      if (
+        site.deployId &&
+        job?.id === site.deployId &&
+        job.state === 'failed' &&
+        job.stage === 'waiting-live'
+      ) {
+        const { error: _error, ...rest } = job;
+        state.job = { ...rest, state: 'succeeded', stage: 'live' };
+        state.live = { deployId: job.id, entries: job.entries, at: checkedAt };
+      }
+    });
+    return status();
+  }
+
   return {
     request,
     status,
+    check,
     retry: request,
     /** Resume a deploy a stopped server left unfinished. */
     resume: async () => {

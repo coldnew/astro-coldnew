@@ -185,6 +185,16 @@ export function createPublicationRoutes({
       },
     },
     {
+      // Ask the public site which build it serves now.
+      method: 'POST',
+      path: '/api/cms/deploy-check',
+      handler: async ({ res }) => {
+        if (!deployer) return PASS;
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(res, 200, await deployer.check());
+      },
+    },
+    {
       method: 'GET',
       path: '/preview/publication',
       handler: async ({ res, url }) => {
