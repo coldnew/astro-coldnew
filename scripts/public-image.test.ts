@@ -21,7 +21,9 @@ test('public photo is smaller and carries an invisible source marker', async () 
     'https://coldnew.github.io/blog/sample/'
   );
   expect(metadata.xmp?.toString()).toContain("coldnew's blog");
-  expect(metadata.xmp?.toString()).toContain('https://coldnew.github.io/LICENSE.txt');
+  expect(metadata.xmp?.toString()).toContain(
+    'https://coldnew.github.io/LICENSE.txt'
+  );
   expect(metadata.xmp?.toString()).toContain('including Claude');
   const shared = await sharp(result.bytes)
     .resize({ width: 800 })
