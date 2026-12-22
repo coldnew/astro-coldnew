@@ -21,6 +21,9 @@ export function applyTheme(
   const theme = resolveTheme(preference, systemDark);
   root.classList.toggle('dark', theme === 'dark');
   root.dataset.theme = theme;
+  root.ownerDocument
+    ?.querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', theme === 'dark' ? '#191919' : '#ffffff');
   return theme;
 }
 

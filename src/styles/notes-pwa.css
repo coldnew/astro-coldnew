@@ -55,5 +55,10 @@
   .notes-pwa-status {
     top: auto;
     bottom: calc(var(--keyboard-bottom, 0px) + max(0px, env(safe-area-inset-bottom)) + 64px);
+    border-radius: 14px;
+    background: var(--ios-bar, var(--cms-bg, #fff));
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    touch-action: manipulation;
   }
 }

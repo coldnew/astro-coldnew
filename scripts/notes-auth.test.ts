@@ -341,3 +341,33 @@ test('a Shortcut token adds to 快速記錄 and opens nothing else', async () =>
   });
   expect((await withToken('/api/workspace/inbox')).status).toBe(401);
 });
+
+test('public PWA manifest and icons remain accessible before sign-in', async () => {
+  const auth = createNotesAuth(file);
+  await call(auth, '/api/auth/password', {
+    method: 'POST',
+    body: { next: 'correct horse' },
+  });
+  for (const asset of [
+    '/manifest.webmanifest',
+    '/apple-touch-icon.png',
+    '/icon.svg',
+    '/icon-192.png',
+    '/icon-512.png',
+    '/icon-maskable-512.png',
+    '/splash-iphone-light.png',
+  ]) {
+    const res = await call(auth, asset, { method: 'GET' });
+    expect(res.passed).toBe(true);
+  }
+  const login = await call(auth, '/login', { method: 'GET' });
+  expect(login.status).toBe(200);
+  expect(login.text).toContain('rel="manifest" href="/manifest.webmanifest"');
+  expect(login.text).toContain('rel="apple-touch-icon"');
+  expect(login.text).toContain(
+    'name="apple-mobile-web-app-capable" content="yes"'
+  );
+  expect(login.text).toContain(
+    'name="apple-mobile-web-app-title" content="筆記"'
+  );
+});

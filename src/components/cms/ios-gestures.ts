@@ -153,7 +153,11 @@ export function installIosGestures() {
       }
       return;
     }
-    if (standalone && isEdgeBack(begun.x, dx, dy))
+    if (
+      standalone &&
+      isEdgeBack(begun.x, dx, dy) &&
+      !document.querySelector('dialog[open]')
+    )
       document
         .querySelector<HTMLButtonElement>(
           '.cms-sidebar-toggle[aria-expanded="false"]'

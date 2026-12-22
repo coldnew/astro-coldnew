@@ -13,6 +13,7 @@
 - 專案程式碼導入 MITNC-1.0 授權；Blog 文章內容維持 CC BY-NC-SA 4.0。
 - iPhone PWA 頂端可直接切換工作區；側欄工作區名稱也顯示下拉箭頭，讓切換入口更容易辨識。
 - iPhone PWA 在一般手機寬度的工作區選單旁保留目前筆記標題；iPad 恢復原本的頁面標題列。
+- 改善 iOS PWA 體驗：未登入前開放靜態 `manifest.webmanifest`、圖示與啟動畫面並為登入頁補上 PWA meta，讓 iPhone Safari 在登入頁也能正確加入「筆記」主畫面 App；補齊登入頁 App 圖示與 Face ID 膠囊按鈕樣式、底部 sheet 下拉把手（grabber）、觸控按壓回饋與 `touch-action: manipulation`、iPhone／iPad 淺深色啟動畫面（`apple-touch-startup-image`）、切換主題同步更新 `theme-color`、standalone 防止外層過度捲動與誤選按鈕文字，以及公開 Blog 的 `apple-touch-icon`／`manifest.webmanifest`。
 - 修正首次從筆記工作區發布文章時 Blog 標籤為空的問題：發布面板會以筆記本身的標籤為預設值。
 - 筆記工作區會標示每篇文章在 Blog 上的狀態：編輯器頂列顯示「已上線」「上線中」「有更新尚未上線」「上線失敗」「未發布」或「私人筆記」，已發布但筆記有新修改時加註「有未發布修改」；左側頁面列表在已發布文章旁顯示地球圖示，顏色對應上線狀態。新增 `/api/workspace/publication-states` 一次回傳所有已發布頁面的上線狀態。
 - 互動圖（`<Diagram>`）可設定預覽圖寬度（`width`，欄寬 10–100%）與對齊（`align`）；Yoopta 編輯器的互動圖區塊新增「預覽大小」選單，提供 25／50／75／100% 快速寬度、滑桿與靠左／置中／靠右，未設定時維持原本的滿版寬度。

@@ -1,5 +1,17 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import sharp from 'sharp';
+
+const splashSpecs = [
+  ['iphone-440-956-3', 1320, 2868],
+  ['iphone-402-874-3', 1206, 2622],
+  ['iphone-430-932-3', 1290, 2796],
+  ['iphone-393-852-3', 1179, 2556],
+  ['iphone-390-844-3', 1170, 2532],
+  ['iphone-375-667-2', 750, 1334],
+  ['ipad-834-1194-2', 1668, 2388],
+  ['ipad-1024-1366-2', 2048, 2732],
+];
 
 const publicNames = [
   'notes-offline.html',
@@ -92,6 +104,29 @@ export function notesPwaPlugin() {
         fileName: 'notes-shell.json',
         source: JSON.stringify(manifest),
       });
+      // Emit iOS apple-touch-startup-image screens outside the SW precache so
+      // SpringBoard caches them natively without inflating the service worker.
+      const iconBuffer = files['icon-192.png'];
+      await Promise.all(
+        splashSpecs.flatMap(([name, width, height]) =>
+          [
+            ['light', '#ffffff'],
+            ['dark', '#191919'],
+          ].map(async ([mode, background]) => {
+            const source = await sharp({
+              create: { width, height, channels: 4, background },
+            })
+              .composite([{ input: iconBuffer, gravity: 'center' }])
+              .png({ compressionLevel: 9 })
+              .toBuffer();
+            this.emitFile({
+              type: 'asset',
+              fileName: `splash-${name}-${mode}.png`,
+              source,
+            });
+          })
+        )
+      );
     },
   };
 }

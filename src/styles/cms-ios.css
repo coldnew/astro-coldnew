@@ -305,7 +305,9 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     min-height: 49px; border: 0; background: transparent; color: var(--ios-label-2);
     font: 500 10px/1.2 -apple-system, 'PingFang TC', system-ui, sans-serif; touch-action: manipulation;
+    transition: transform .12s ease, color .12s ease;
   }
+  .cms-tabbar button:active { transform: scale(.94); }
   .cms-tabbar button:is([aria-pressed='true'], :active) { color: var(--ios-tint); }
   .cms-tabbar button:disabled { opacity: .4; }
   /* Out of the way while typing, in dialogs and with the sidebar open. */
@@ -368,6 +370,50 @@
   .cms-post-list .cms-tree-swipe-actions .trash { background: var(--ios-red); }
 }
 @keyframes ios-swipe-in { from { transform: translateX(100%); } }
+
+/* Standalone PWA polish: keep app chrome non-selectable and prevent outer rubber-band. */
+@media (pointer: coarse) {
+  .cms-topbar,
+  .cms-tabbar,
+  .cms-sidebar-header,
+  .cms-side-footer,
+  .cms-page :is(button, summary) {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .cms-page :is(button, a, summary, [role='button']) {
+    touch-action: manipulation;
+  }
+}
+@media (pointer: coarse) and (max-width: 640px) {
+  .cms-workspace-home .cms-recent-page {
+    transition: background-color .15s ease;
+  }
+  .cms-workspace-home .cms-recent-page:active {
+    background: var(--ios-fill);
+  }
+  :is(
+    .cms-page-settings,
+    .cms-compact-note-actions[open] .cms-compact-note-panel,
+    .cms-context-menu[aria-label='工作區操作'],
+    .cms-workspace-menu[open] > div
+  )::before {
+    content: '';
+    display: block;
+    width: 36px;
+    height: 5px;
+    margin: 2px auto 10px;
+    border-radius: 999px;
+    background: var(--ios-label-3);
+  }
+}
 @media (pointer: coarse) and (max-width: 360px) {
   .cms-topbar > span { display: none; }
+}
+@media (display-mode: standalone) {
+  html,
+  body.cms-page {
+    overscroll-behavior-y: none;
+  }
 }

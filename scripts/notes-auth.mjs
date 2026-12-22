@@ -134,6 +134,19 @@ const cookie = (/** @type {Request} */ req, /** @type {string} */ token) =>
  * @param {string} file JSON holding the password hash and session digests
  *   (outside the versioned workspace files; written with mode 0600)
  */
+const PUBLIC_PWA_PATHS = new Set([
+  '/manifest.webmanifest',
+  '/apple-touch-icon.png',
+  '/icon.svg',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/icon-maskable-512.png',
+]);
+const isPublicPwaAsset = (method, pathname) =>
+  (method === 'GET' || method === 'HEAD') &&
+  (PUBLIC_PWA_PATHS.has(pathname) ||
+    /^\/splash-[a-z0-9-]+\.png$/.test(pathname));
+
 export function createNotesAuth(file) {
   /** @type {Promise<AuthState> | undefined} */
   let loaded;
@@ -259,6 +272,7 @@ export function createNotesAuth(file) {
       res.end(LOGIN_PAGE);
       return false;
     }
+    if (isPublicPwaAsset(req.method ?? '', url.pathname)) return true;
     if (!state.password || isLoopback(address) || (await signedIn(req)))
       return true;
     const token = bearer(req);
@@ -536,24 +550,40 @@ const LOGIN_PAGE = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="筆記">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f7">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <title>登入筆記</title>
 <style>
-  :root { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif; background: #f2f2f7; color: #000; }
-  @media (prefers-color-scheme: dark) { :root { background: #000; color: #fff; } input { background: #1c1c1e !important; color: #fff; } }
-  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: env(safe-area-inset-top) 20px env(safe-area-inset-bottom); }
+  :root { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif; background: #f2f2f7; color: #000; -webkit-tap-highlight-color: transparent; }
+  @media (prefers-color-scheme: dark) { :root { background: #000; color: #fff; } input { background: #1c1c1e !important; color: #fff; } #passkey { background: rgba(10, 132, 255, .2); color: #0a84ff; } }
+  @media (display-mode: standalone) { html, body { overscroll-behavior-y: none; } }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom); box-sizing: border-box; }
   form { width: min(100%, 360px); display: grid; gap: 12px; }
-  h1 { font-size: 28px; margin: 0 0 8px; }
-  input { font-size: 17px; padding: 14px 16px; border: 0; border-radius: 12px; background: #fff; }
-  button { font-size: 17px; font-weight: 600; padding: 14px; border: 0; border-radius: 12px; background: #007aff; color: #fff; }
+  .brand { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 12px; -webkit-user-select: none; user-select: none; }
+  .brand img { width: 64px; height: 64px; border-radius: 16px; box-shadow: 0 4px 16px rgba(0, 0, 0, .12); }
+  h1 { font-size: 28px; font-weight: 700; margin: 0; letter-spacing: -.3px; }
+  input { font-size: 17px; min-height: 48px; padding: 12px 16px; border: 0; border-radius: 14px; background: #fff; box-sizing: border-box; }
+  button { font-size: 17px; font-weight: 600; min-height: 48px; padding: 12px 16px; border: 0; border-radius: 14px; background: #007aff; color: #fff; touch-action: manipulation; -webkit-user-select: none; user-select: none; transition: transform .12s ease, opacity .12s ease; cursor: pointer; }
+  button:active:not(:disabled) { transform: scale(.98); opacity: .9; }
   button:disabled { opacity: .5; }
-  #passkey { background: transparent; color: #007aff; }
-  p { margin: 0; min-height: 1.4em; color: #ff3b30; font-size: 15px; }
+  #passkey { background: rgba(0, 122, 255, .12); color: #007aff; }
+  p { margin: 0; min-height: 1.4em; color: #ff3b30; font-size: 15px; text-align: center; }
   .hidden { position: absolute; left: -9999px; }
 </style>
 </head>
 <body>
 <form>
-  <h1>筆記</h1>
+  <div class="brand">
+    <img src="/apple-touch-icon.png" alt="" width="64" height="64">
+    <h1>筆記</h1>
+  </div>
   <input class="hidden" name="username" autocomplete="username" value="notes" aria-hidden="true" tabindex="-1">
   <label for="password" class="hidden">密碼</label>
   <input id="password" name="password" type="password" autocomplete="current-password" placeholder="密碼" required autofocus>
