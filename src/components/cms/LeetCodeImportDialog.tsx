@@ -1,5 +1,5 @@
-import { Calendar, ExternalLink, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Calendar, ExternalLink, Loader2, Search, X } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   DIFFICULTY_COLORS,
@@ -36,6 +36,7 @@ export function LeetCodeImportDialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const titleId = useId();
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [input, setInput] = useState('');
   const [status, setStatus] = useState<PracticeStatus>('練習中');
@@ -64,11 +65,11 @@ export function LeetCodeImportDialog({
     }
   }, [isOpen]);
 
-  const handleFetchPreview = async () => {
-    const validation = validateLeetCodeInput(input);
+  const fetchPreview = useCallback(async (raw: string) => {
+    const validation = validateLeetCodeInput(raw);
     if (!validation.valid) {
       setError(validation.error || '無效的題目輸入');
-      inputRef.current?.focus();
+      setPreview(null);
       return;
     }
 
@@ -79,7 +80,7 @@ export function LeetCodeImportDialog({
       const res = await fetch('/api/workspace/leetcode', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: input.trim() }),
+        body: JSON.stringify({ url: raw.trim() }),
       });
 
       if (!res.ok) {
@@ -89,11 +90,45 @@ export function LeetCodeImportDialog({
 
       const { question } = await res.json();
       setPreview(question);
+      // Keep the canonical slug/URL in the input for a clean import.
+      if (question?.url) setInput(question.url);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      setPreview(null);
     } finally {
       setPreviewing(false);
     }
+  }, []);
+
+  // Debounced auto-preview: reduces the number of manual clicks.
+  useEffect(() => {
+    if (!isOpen) return;
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+
+    const trimmed = input.trim();
+    if (!trimmed) {
+      setPreview(null);
+      setError('');
+      return;
+    }
+
+    const validation = validateLeetCodeInput(trimmed);
+    if (!validation.valid) return;
+
+    debounceRef.current = setTimeout(() => {
+      void fetchPreview(trimmed);
+    }, 450);
+
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [input, isOpen, fetchPreview]);
+
+  const handleFetchPreview = () => {
+    const trimmed = input.trim();
+    if (!trimmed) return;
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    void fetchPreview(trimmed);
   };
 
   const handleFetchDaily = async () => {
@@ -165,6 +200,15 @@ export function LeetCodeImportDialog({
     ? DIFFICULTY_COLORS[preview.difficulty] || DIFFICULTY_COLORS.Medium
     : DIFFICULTY_COLORS.Medium;
 
+  const excerpt =
+    preview?.markdown
+      ?.replace(/[#*`]/g, '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .slice(0, 3)
+      .join(' ') || '';
+
   return createPortal(
     <dialog
       ref={dialogRef}
@@ -191,16 +235,16 @@ export function LeetCodeImportDialog({
         <div className="cms-blueprint-section">
           <div className="cms-leetcode-label-row">
             <label htmlFor="lc-url-input" className="cms-blueprint-label">
-              題目網址或代稱（Title Slug / URL）
+              題目網址、代稱或每日一題
             </label>
             <button
               type="button"
               className="cms-leetcode-daily-btn"
               disabled={submitting || previewing || loadingDaily}
-              onClick={handleFetchDaily}
+              onClick={() => void handleFetchDaily()}
             >
               <Calendar size={13} aria-hidden="true" />
-              {loadingDaily ? '載入中…' : '📅 載入今日每日一題'}
+              {loadingDaily ? '載入中…' : '📅 今日每日一題'}
             </button>
           </div>
           <div className="cms-leetcode-input-row">
@@ -209,13 +253,19 @@ export function LeetCodeImportDialog({
               ref={inputRef}
               type="text"
               className="cms-blueprint-input"
-              placeholder="例如：two-sum 或 https://leetcode.com/problems/two-sum/"
+              placeholder="貼上 LeetCode 連結，或輸入 two-sum"
               required
-              disabled={submitting || previewing}
+              disabled={submitting}
               value={input}
               onChange={(e) => {
                 setInput(e.target.value);
                 setError('');
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleFetchPreview();
+                }
               }}
             />
             <button
@@ -224,9 +274,26 @@ export function LeetCodeImportDialog({
               disabled={submitting || previewing || !input.trim()}
               onClick={handleFetchPreview}
             >
-              {previewing ? '擷取中…' : '預覽題目'}
+              {previewing ? (
+                <>
+                  <Loader2
+                    size={13}
+                    style={{ animation: 'cms-diagram-spin 1s linear infinite' }}
+                    aria-hidden="true"
+                  />
+                  擷取中…
+                </>
+              ) : (
+                <>
+                  <Search size={13} aria-hidden="true" />
+                  預覽
+                </>
+              )}
             </button>
           </div>
+          <p className="cms-leetcode-hint">
+            貼上連結後會自動擷取題目；也可按 Enter 或「預覽」立即載入。
+          </p>
         </div>
 
         <div className="cms-leetcode-options-row">
@@ -305,6 +372,21 @@ export function LeetCodeImportDialog({
                 ))}
               </div>
             )}
+
+            {excerpt && (
+              <p className="cms-leetcode-preview-excerpt">{excerpt}</p>
+            )}
+          </div>
+        )}
+
+        {previewing && !preview && (
+          <div className="cms-leetcode-loading-card" role="status">
+            <Loader2
+              size={16}
+              style={{ animation: 'cms-diagram-spin 1s linear infinite' }}
+              aria-hidden="true"
+            />
+            <span>正在擷取 LeetCode 題目與程式碼模板…</span>
           </div>
         )}
 

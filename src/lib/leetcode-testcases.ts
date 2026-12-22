@@ -67,8 +67,10 @@ export function extractTestCasesFromMarkdown(markdown: string): TestCase[] {
     const outputMatch = body.match(/Output:\s*([^\n]+)/i);
 
     if (inputMatch && outputMatch) {
-      const cleanInput = inputMatch[1].replace(/^`+|`+$/g, '').trim();
-      const cleanOutput = outputMatch[1].replace(/^`+|`+$/g, '').trim();
+      const cleanMarkdown = (value: string) =>
+        value.replace(/`/g, '').replace(/\*/g, '').trim();
+      const cleanInput = cleanMarkdown(inputMatch[1]);
+      const cleanOutput = cleanMarkdown(outputMatch[1]);
 
       testCases.push({
         id: `case-${num}`,

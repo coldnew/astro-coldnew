@@ -2824,6 +2824,9 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 .cms-leetcode-ext-link { color: var(--cms-text-muted); display: inline-flex; align-items: center; }
 .cms-leetcode-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .cms-leetcode-tag-pill { font-size: 11px; padding: 2px 6px; background: var(--cms-hover); border-radius: 4px; color: var(--cms-text-muted); }
+.cms-leetcode-hint { font-size: 12px; color: var(--cms-text-muted); margin: 6px 0 0; line-height: 1.4; }
+.cms-leetcode-preview-excerpt { font-size: 12px; color: var(--cms-text-muted); line-height: 1.5; margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cms-leetcode-loading-card { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px dashed var(--cms-border); border-radius: 8px; color: var(--cms-text-muted); font-size: 12px; }
 @media (max-width: 640px) {
   .cms-leetcode-options-row { grid-template-columns: 1fr; }
 }
