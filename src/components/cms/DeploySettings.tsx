@@ -13,6 +13,7 @@ type DeployStatus = {
     error?: string;
     log?: string[];
     commit?: string;
+    steps?: DeployStep[];
     pages?: {
       status?: string;
       conclusion?: string | null;
@@ -22,6 +23,7 @@ type DeployStatus = {
     };
   };
   lastDurationMs: number | null;
+  lastSteps?: { name: string; durationMs: number }[];
   live: null | { at?: string; deployId: string };
   site: null | {
     checkedAt: string;
@@ -31,6 +33,118 @@ type DeployStatus = {
     error?: string;
   };
 };
+
+type DeployStep = {
+  name: string;
+  state: 'running' | 'succeeded' | 'failed';
+  startedAt: string;
+  finishedAt?: string;
+  log: string[];
+};
+
+/** A readable title for a deploy.sh step; the command is shown beside it. */
+function stepTitle(name: string) {
+  if (name === 'preflight') return '檢查部署環境';
+  if (name === 'github-pages') return '等待 GitHub Pages 上線';
+  if (name.includes('export-blog')) return '匯出文章與浮水印圖片';
+  if (name.includes('publication-check')) return '檢查發布內容';
+  if (/^astro build\b/.test(name)) return '建置網站';
+  const check = /npm run verify:(\S+)/.exec(name);
+  if (check) return `發布前檢查：${check[1]}`;
+  if (name.startsWith('rsync')) return '同步輸出到部署 repo';
+  if (name.includes('_astro')) return '檢查部署資源';
+  if (name.includes('git commit')) return '建立部署 commit';
+  if (name.includes('git push')) return '推送到 GitHub';
+  if (name.includes('indexnow')) return '通知 IndexNow';
+  return name;
+}
+
+function duration(ms: number) {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  return seconds < 60
+    ? `${seconds} 秒`
+    : `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`;
+}
+
+const STEP_MARKS = {
+  succeeded: ['✓', '完成'],
+  failed: ['✗', '失敗'],
+  running: ['●', '執行中'],
+  interrupted: ['!', '中斷'],
+  waiting: ['○', '等待'],
+} as const;
+
+/** GitHub Actions-style list: done, running and the steps still to come. */
+export function DeploySteps({
+  steps,
+  running,
+  estimates,
+}: {
+  steps: DeployStep[];
+  running: boolean;
+  estimates: { name: string; durationMs: number }[];
+}) {
+  const seen = new Set(steps.map((step) => step.name));
+  const upcoming = running
+    ? estimates.filter((step) => !seen.has(step.name))
+    : [];
+  const estimate = new Map(estimates.map((s) => [s.name, s.durationMs]));
+  return (
+    <ol className="notes-deploy-steps" aria-label="部署步驟">
+      {steps.map((step, index) => {
+        const state =
+          step.state === 'running' && !running ? 'interrupted' : step.state;
+        const [mark, label] = STEP_MARKS[state];
+        const end = step.finishedAt ? Date.parse(step.finishedAt) : Date.now();
+        const usual = estimate.get(step.name);
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a step name may repeat
+          <li key={index} data-state={state}>
+            <details open={state === 'running' || state === 'failed'}>
+              <summary>
+                <span
+                  className="notes-deploy-mark"
+                  role="img"
+                  aria-label={label}
+                >
+                  {mark}
+                </span>
+                <span className="notes-deploy-title">
+                  {stepTitle(step.name)}
+                </span>
+                <span className="notes-deploy-time">
+                  {duration(end - Date.parse(step.startedAt))}
+                  {state === 'running' && usual
+                    ? `／約 ${duration(usual)}`
+                    : ''}
+                </span>
+              </summary>
+              <code className="notes-deploy-command">{step.name}</code>
+              {step.log.length ? (
+                <pre>{step.log.join('\n')}</pre>
+              ) : (
+                <p className="notes-deploy-empty">沒有輸出。</p>
+              )}
+            </details>
+          </li>
+        );
+      })}
+      {upcoming.map((step) => (
+        <li key={`next-${step.name}`} data-state="waiting">
+          <div className="notes-deploy-row">
+            <span className="notes-deploy-mark" role="img" aria-label="等待">
+              ○
+            </span>
+            <span className="notes-deploy-title">{stepTitle(step.name)}</span>
+            <span className="notes-deploy-time">
+              約 {duration(step.durationMs)}
+            </span>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 const JOB_LABELS: Record<NonNullable<DeployStatus['job']>['state'], string> = {
   running: '進行中',
@@ -235,7 +349,13 @@ export function DeploySettings() {
         </p>
       )}
       {job?.error && <p className="cms-error">{job.error}</p>}
-      {job?.log?.length ? (
+      {job?.steps?.length ? (
+        <DeploySteps
+          steps={job.steps}
+          running={running}
+          estimates={status?.lastSteps ?? []}
+        />
+      ) : job?.log?.length ? (
         <details>
           <summary>部署記錄（最後 {job.log.length} 行）</summary>
           <pre>{job.log.join('\n')}</pre>

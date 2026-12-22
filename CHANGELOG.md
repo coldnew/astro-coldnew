@@ -16,6 +16,7 @@
 - Blog 部署會重用已加上浮水印的公開圖片：同一張圖片、同一篇文章且圖片處理程式未變更時直接使用快取（`.generated/content.image-cache`），不再每次部署都重新執行 TrustMark；單張圖片由約 2.3 秒降為約 1 毫秒，第一次部署建立快取後，匯出步驟可從約 19 分鐘大幅縮短。
 - Blog 公開網站加上不授權 Claude 的條款：文章文字與圖片維持 CC BY-NC-SA 4.0，但不授予 Anthropic 及其爬蟲、模型與服務任何權利；文章中的程式碼片段由 MIT 改為 MITNC-1.0。網站新增 `/LICENSE.txt`（由專案 `LICENSE` 建置，部署 repo 根目錄也會有授權檔），`robots.txt` 拒絕 ClaudeBot、Claude-Web、Claude-User、Claude-SearchBot 與 anthropic-ai，頁尾與「寫作原則」頁同步說明。
 - 每篇 Blog 文章都帶有不授權 Claude 的條款：文末顯示授權聲明（CC BY-NC-SA 4.0，不授予 Anthropic／Claude 任何權利，轉載須保留），文章結構化資料加上 `license`、`usageInfo` 與 `copyrightNotice`，頁面加 `rel="license"` 與針對 Anthropic 爬蟲的 `noindex` meta，RSS 加上 `<copyright>`，公開圖片的 XMP 版權資訊也寫入同一條款與 `/LICENSE.txt` 連結。
+- 「Blog 部署」改為像 GitHub Actions 的步驟檢視：每次部署依實際執行的指令分成多個步驟（檢查環境、匯出文章與浮水印圖片、檢查發布內容、建置網站、各項發布前檢查、同步、檢查部署資源、建立 commit、推送、等待 GitHub Pages、通知 IndexNow），每一步顯示狀態、指令、耗時與輸出記錄，執行中的步驟自動展開；尚未開始的步驟依上次成功部署顯示預估時間。
 
 ## v1.3.0 — 2026-12-16
 

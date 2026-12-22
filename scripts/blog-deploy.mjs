@@ -31,7 +31,16 @@ import { setTimeout as delay } from 'node:timers/promises';
  *   log?: string[],
  *   commit?: string,
  *   pages?: PagesRun,
+ *   steps?: DeployStep[],
  * }} DeployJob
+ * One step of a deploy, opened by a `::step::<command>` line from deploy.sh.
+ * @typedef {{
+ *   name: string,
+ *   state: 'running' | 'succeeded' | 'failed',
+ *   startedAt: string,
+ *   finishedAt?: string,
+ *   log: string[],
+ * }} DeployStep
  * The GitHub Pages run for the pushed commit; `error` when it could not be read.
  * @typedef {{
  *   status?: string,
@@ -47,6 +56,7 @@ import { setTimeout as delay } from 'node:timers/promises';
  *   live: { deployId: string, entries: Record<string, string>, at?: string } | null,
  *   site?: SiteCheck,
  *   lastDurationMs?: number,
+ *   lastSteps?: { name: string, durationMs: number }[],
  * }} DeployState
  * What the public site answered when last asked; `error` when it did not.
  * @typedef {{
@@ -67,6 +77,10 @@ const STAGES = [
   [/^To |push/i, 'pushing'],
 ];
 const LOG_LINES = 40;
+const STEP_MARK = '::step::';
+// The deployer's own last step, after deploy.sh has pushed.
+export const PAGES_STEP = 'github-pages';
+const SAVE_LOG_MS = 2000;
 
 /**
  * @param {string} bin
@@ -239,10 +253,57 @@ export function createBlogDeployer({
       const [bin, args] = command;
       /** @type {string[]} */
       const log = [];
-      /** @param {unknown} chunk */
-      const onData = (chunk) => {
-        for (const line of String(chunk).split(/\r?\n/)) {
+      /** @type {DeployStep[]} */
+      const steps = [];
+      /** @type {NodeJS.Timeout | null} */
+      let saveTimer = null;
+      const save = () => {
+        if (saveTimer) clearTimeout(saveTimer);
+        saveTimer = null;
+        const copy = steps.map((step) => ({ ...step, log: [...step.log] }));
+        return update((state) => {
+          if (state.job?.id === job.id) state.job.steps = copy;
+        }).catch(() => {});
+      };
+      /** @param {'succeeded' | 'failed'} result */
+      const closeStep = (result) => {
+        const open = steps.at(-1);
+        if (open?.state !== 'running') return;
+        open.state = result;
+        open.finishedAt = new Date().toISOString();
+      };
+      /** @param {string} line */
+      const onLine = (line) => {
+        if (line.startsWith(STEP_MARK)) {
+          closeStep('succeeded');
+          steps.push({
+            name: line.slice(STEP_MARK.length).trim(),
+            state: 'running',
+            startedAt: new Date().toISOString(),
+            log: [],
+          });
+          save();
+          return;
+        }
+        const open = steps.at(-1);
+        if (open) {
+          open.log.push(line);
+          if (open.log.length > LOG_LINES) open.log.shift();
+          saveTimer ??= setTimeout(save, SAVE_LOG_MS);
+        }
+      };
+      // A chunk may end mid-line; keep the rest for the next chunk.
+      /** @param {{ rest: string }} buffer */
+      const reader = (buffer) => (/** @type {unknown} */ chunk) => {
+        const lines = (buffer.rest + String(chunk)).split(/\r?\n/);
+        buffer.rest = lines.pop() ?? '';
+        onData(lines);
+      };
+      /** @param {string[]} lines */
+      const onData = (lines) => {
+        for (const line of lines) {
           if (!line.trim()) continue;
+          onLine(line);
           log.push(line);
           if (log.length > LOG_LINES) log.shift();
           const stage = STAGES.find(([pattern]) => pattern.test(line))?.[1];
@@ -282,15 +343,20 @@ export function createBlogDeployer({
       update((state) => {
         if (state.job?.id === job.id) state.job.childPid = childPid;
       }).catch(() => {});
-      child.stdout.on('data', onData);
-      child.stderr.on('data', onData);
+      const out = { rest: '' };
+      const err = { rest: '' };
+      child.stdout.on('data', reader(out));
+      child.stderr.on('data', reader(err));
       child.on('error', (error) => {
         log.push(String(error.message));
-        resolve({ code: -1, log });
+        closeStep('failed');
+        save().then(() => resolve({ code: -1, log }));
       });
       child.on('close', (code) => {
         child = null;
-        resolve({ code, log });
+        onData([out.rest, err.rest]);
+        closeStep(code === 0 ? 'succeeded' : 'failed');
+        save().then(() => resolve({ code, log }));
       });
     });
   }
@@ -391,6 +457,15 @@ export function createBlogDeployer({
         stage: 'waiting-live',
         log,
         ...(commit ? { commit } : {}),
+        steps: [
+          ...(state.job?.steps ?? []),
+          {
+            name: PAGES_STEP,
+            state: 'running',
+            startedAt: new Date().toISOString(),
+            log: [],
+          },
+        ],
       };
     });
     const result = await waitLive(id, commit);
@@ -410,10 +485,24 @@ export function createBlogDeployer({
                   : '已推送到 GitHub，但網站在時限內仍未提供這次的版本；GitHub Pages 可能仍在建置。可稍後重試確認。',
             }),
       };
-      if (live)
+      const finishedAt = state.job.finishedAt ?? '';
+      for (const step of state.job.steps ?? [])
+        if (step.state === 'running')
+          Object.assign(step, {
+            state: live ? 'succeeded' : 'failed',
+            finishedAt,
+          });
+      if (live) {
         state.lastDurationMs =
-          Date.parse(state.job.finishedAt ?? '') -
-          Date.parse(state.job.startedAt);
+          Date.parse(finishedAt) - Date.parse(state.job.startedAt);
+        // Estimates for the next deploy's steps.
+        state.lastSteps = (state.job.steps ?? []).map((step) => ({
+          name: step.name,
+          durationMs:
+            Date.parse(step.finishedAt ?? finishedAt) -
+            Date.parse(step.startedAt),
+        }));
+      }
       if (live)
         state.live = {
           deployId: id,
@@ -498,6 +587,7 @@ export function createBlogDeployer({
         id: job.id,
         commit: job.commit,
         pages: job.pages,
+        steps: job.steps ?? [],
         state: running
           ? 'running'
           : job.state === 'running'
@@ -512,6 +602,7 @@ export function createBlogDeployer({
       live: state.live && { at: state.live.at, deployId: state.live.deployId },
       site: state.site ?? null,
       lastDurationMs: state.lastDurationMs ?? null,
+      lastSteps: state.lastSteps ?? [],
       pending,
       siteUrl,
     };

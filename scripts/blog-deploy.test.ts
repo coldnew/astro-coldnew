@@ -306,3 +306,79 @@ test('a successful deploy records its Pages run and duration', async () => {
   });
   expect(status.lastDurationMs).toBeGreaterThanOrEqual(0);
 });
+
+async function stepDeployer(body: string) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'blog-deploy-steps-'));
+  roots.push(root);
+  const script = path.join(root, 'deploy.mjs');
+  const idFile = path.join(root, 'id');
+  await writeFile(
+    script,
+    `import { writeFileSync } from 'node:fs';
+writeFileSync(${JSON.stringify(idFile)}, process.env.BLOG_DEPLOY_ID);
+${body}`
+  );
+  return createBlogDeployer({
+    root,
+    stateDir: path.join(root, 'state'),
+    manifest: async () => ({ entries: { a: { snapshot: 'a1' } } }),
+    command: [process.execPath, [script]],
+    env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' },
+    siteUrl: 'https://example.invalid',
+    livePollMs: 5,
+    liveTimeoutMs: 200,
+    fetchImpl: (async () =>
+      new Response(
+        JSON.stringify({
+          deployId: await readFile(idFile, 'utf8').catch(() => ''),
+        })
+      )) as typeof fetch,
+  });
+}
+
+test('deploy.sh step markers become a step list with their own logs', async () => {
+  // A marker split across two writes, as a pipe may deliver it.
+  const deployer = await stepDeployer(`
+process.stdout.write('::step::node scripts/export-blog.mjs\\nexporting 1\\n');
+process.stdout.write('::st');
+await new Promise((r) => setTimeout(r, 20));
+process.stdout.write('ep::astro build\\nbuilt\\n');
+console.error('warning on stderr');
+`);
+  await deployer.request();
+  await deployer.idle();
+  const { job, lastSteps } = await deployer.status();
+  const steps = job?.steps ?? [];
+  expect(job?.state).toBe('succeeded');
+  expect(steps.map((step) => step.name)).toEqual([
+    'node scripts/export-blog.mjs',
+    'astro build',
+    'github-pages',
+  ]);
+  expect(steps[0]).toMatchObject({ state: 'succeeded', log: ['exporting 1'] });
+  expect(steps[1].log).toEqual(['built', 'warning on stderr']);
+  for (const step of steps)
+    expect(step).toMatchObject({
+      state: 'succeeded',
+      finishedAt: expect.any(String),
+    });
+  expect(lastSteps.map((step) => step.name)).toEqual(steps.map((s) => s.name));
+});
+
+test('a failing step is marked failed and later steps never appear', async () => {
+  const deployer = await stepDeployer(`
+console.log('::step::ok');
+console.log('::step::broken');
+console.log('boom');
+process.exit(2);
+`);
+  await deployer.request();
+  await deployer.idle();
+  const { job, lastSteps } = await deployer.status();
+  expect(job?.state).toBe('failed');
+  expect(job?.steps).toMatchObject([
+    { name: 'ok', state: 'succeeded' },
+    { name: 'broken', state: 'failed', log: ['boom'] },
+  ]);
+  expect(lastSteps).toEqual([]);
+});

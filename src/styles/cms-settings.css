@@ -144,3 +144,20 @@
 .notes-shortcut-tokens code { word-break: break-all; }
 .notes-shortcut-setup { padding: 8px 12px; border-radius: 10px; background: var(--cms-bg-subtle, rgb(127 127 127 / .1)); }
 .notes-shortcut-setup ol { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+
+/* 設定 › Blog 部署: one row per deploy step, like a CI job view. */
+.notes-deploy-steps { margin: 16px 0; padding: 0; list-style: none; border: 1px solid var(--cms-border); border-radius: 8px; overflow: hidden; }
+.notes-deploy-steps > li + li { border-top: 1px solid var(--cms-border); }
+.notes-deploy-steps summary, .notes-deploy-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer; }
+.notes-deploy-row { cursor: default; color: var(--cms-text-muted); }
+.notes-deploy-mark { width: 1.2em; text-align: center; font-weight: 700; }
+.notes-deploy-steps [data-state='succeeded'] .notes-deploy-mark { color: var(--cms-success); }
+.notes-deploy-steps [data-state='failed'] .notes-deploy-mark, .notes-deploy-steps [data-state='interrupted'] .notes-deploy-mark { color: var(--cms-danger); }
+.notes-deploy-steps [data-state='running'] .notes-deploy-mark { color: var(--cms-accent); animation: notes-deploy-pulse 1.2s ease-in-out infinite; }
+.notes-deploy-title { flex: 1; min-width: 0; }
+.notes-deploy-time { color: var(--cms-text-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.notes-deploy-command { display: block; margin: 0 12px 6px 40px; color: var(--cms-text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.notes-deploy-steps pre { max-height: 240px; margin: 0 12px 10px 40px; padding: 8px; overflow: auto; border-radius: 6px; background: var(--cms-bg); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.notes-deploy-empty { margin: 0 12px 10px 40px; color: var(--cms-text-muted); font-size: 12px; }
+@keyframes notes-deploy-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .notes-deploy-steps [data-state='running'] .notes-deploy-mark { animation: none; } }

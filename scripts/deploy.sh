@@ -8,6 +8,26 @@ TARGET_DIR="$ROOT_DIR/ref/coldnew.github.io"
 EXPECTED_REMOTE="git@github.com:coldnew/coldnew.github.io.git"
 
 cd "$ROOT_DIR"
+export PATH="$ROOT_DIR/node_modules/.bin:$PATH"
+
+# `::step::<command>` lines start a step in the notes server's deploy view.
+step() { echo "::step::$*"; }
+
+# Run a package.json script's `&&` parts as separate steps, so the script in
+# package.json stays the one definition of what a build or check is.
+run_script() {
+  local part
+  local parts
+  parts="$(node -e 'const s = require("./package.json").scripts[process.argv[1]]; if (!s) process.exit(1); for (const p of s.split(" && ")) console.log(p.trim())' "$1")" ||
+    { echo "Error: package.json has no $1 script" >&2; exit 1; }
+  while IFS= read -r part; do
+    [[ -n "$part" ]] || continue
+    step "$part"
+    bash -c "$part"
+  done <<< "$parts"
+}
+
+step "preflight"
 
 # Only the real workspace and publications may go to the public site. Test
 # and verification servers point these at temporary directories.
@@ -26,8 +46,8 @@ for tool in rg rsync npm git node; do
 done
 
 echo "Building site..."
-npm run build
-npm run verify:release
+run_script build
+run_script verify:release
 
 if [[ ! -d "$DIST_DIR" ]]; then
   echo "Error: dist directory not found after build: $DIST_DIR" >&2
@@ -50,6 +70,7 @@ if [[ "$actual_remote" != "$EXPECTED_REMOTE" ]]; then
   exit 1
 fi
 
+step "rsync dist/ -> ref/coldnew.github.io/"
 echo "Syncing exact static output to deploy repo..."
 if [[ -n "$(git -C "$TARGET_DIR" status --porcelain)" ]]; then
   echo "Error: deploy checkout has local changes; preserve them before deploying." >&2
@@ -57,6 +78,7 @@ if [[ -n "$(git -C "$TARGET_DIR" status --porcelain)" ]]; then
 fi
 rsync -avr --delete --exclude '.git/' "$DIST_DIR/" "$TARGET_DIR/"
 
+step "check deployed _astro assets"
 echo "Verifying referenced _astro assets exist after sync..."
 referenced_assets_file="$(mktemp)"
 rg --no-filename --only-matching "/_astro/[^\"' ]+\\.js" "$DIST_DIR" --glob '*.html' \
@@ -72,6 +94,7 @@ while IFS= read -r asset; do
 done < "$referenced_assets_file"
 rm -f "$referenced_assets_file"
 
+step "git commit (deploy repo)"
 echo "Committing deploy changes..."
 # A case-insensitive checkout can conceal path changes from git status/add.
 # Stage exact artifact paths and verify the Git tree before committing.
@@ -94,6 +117,7 @@ git -C "$TARGET_DIR" commit \
   -m "Source-Commit: ${source_commit_full}" \
   -m "Source-Subject: ${source_subject}"
 
+step "git push origin master"
 echo "Pushing to origin master..."
 git -C "$TARGET_DIR" push origin master
 
@@ -102,6 +126,7 @@ echo "Deploy complete."
 # Tell IndexNow engines (Bing and others) which pages this deploy changed,
 # once GitHub Pages serves them. A failure never fails the deploy.
 if [[ "${INDEXNOW:-1}" != "0" ]]; then
+  step "node scripts/indexnow.mjs --submit"
   echo "Notifying IndexNow of changed pages..."
   node scripts/indexnow.mjs --deploy "$TARGET_DIR" --submit ||
     echo "Warning: IndexNow submission failed; resubmit with: node scripts/indexnow.mjs --deploy \"$TARGET_DIR\" --submit" >&2
