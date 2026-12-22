@@ -83,3 +83,11 @@
   height: 100%;
   object-fit: cover;
 }
+
+/* Side by side: every image visible at once, equal columns. */
+.cms-image-carousel[data-variant='side-by-side'] .cms-image-carousel-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  overflow: visible;
+}

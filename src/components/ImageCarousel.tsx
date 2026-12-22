@@ -4,7 +4,8 @@ import { imageCarouselVariant } from '../lib/image-carousel';
 /**
  * Several images shown one at a time. Without JavaScript it is a
  * swipeable, scroll-snapping strip; `initCarousels` adds the arrows, dots
- * and keyboard keys. The images stay ordinary authored MDX.
+ * and keyboard keys. `variant="side-by-side"` is a static row instead.
+ * The images stay ordinary authored MDX.
  */
 export function ImageCarousel({
   children,
@@ -14,6 +15,12 @@ export function ImageCarousel({
   variant?: string;
 }) {
   const variant = imageCarouselVariant(rawVariant) ?? 'basic';
+  if (variant === 'side-by-side')
+    return (
+      <div className="note-carousel" data-variant={variant}>
+        <div className="note-carousel-track">{children}</div>
+      </div>
+    );
   return (
     <div className="note-carousel" data-carousel="" data-variant={variant}>
       <div

@@ -2,6 +2,7 @@ export const IMAGE_CAROUSEL_VARIANTS = [
   'basic',
   'coverflow',
   'thumbnails',
+  'side-by-side',
 ] as const;
 
 export type ImageCarouselVariant = (typeof IMAGE_CAROUSEL_VARIANTS)[number];

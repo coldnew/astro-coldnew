@@ -150,11 +150,14 @@ function ImageCarouselBlock({
   return (
     <div {...attributes} className="cms-image-carousel" data-variant={variant}>
       <div contentEditable={false} className="cms-image-carousel-label">
-        <span>輪播・{element.children.length} 張圖片</span>
+        <span>
+          {variant === 'side-by-side' ? '並排' : '輪播'}・
+          {element.children.length} 張圖片
+        </span>
         <label className="cms-image-carousel-style">
           樣式
           <select
-            aria-label="輪播樣式"
+            aria-label="圖片排列樣式"
             disabled={editor.readOnly}
             value={variant}
             onChange={(event) => {
@@ -171,6 +174,7 @@ function ImageCarouselBlock({
             <option value="basic">基本滑動</option>
             <option value="coverflow">3D Coverflow</option>
             <option value="thumbnails">縮圖導覽</option>
+            <option value="side-by-side">並排</option>
           </select>
         </label>
         {!editor.readOnly && (

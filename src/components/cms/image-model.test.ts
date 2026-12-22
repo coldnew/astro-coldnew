@@ -131,7 +131,7 @@ test('an image carousel loads as one block, saves its images in order and edits 
 });
 
 test('carousel variants round-trip while legacy and unknown variants stay safe', () => {
-  for (const variant of ['coverflow', 'thumbnails']) {
+  for (const variant of ['coverflow', 'thumbnails', 'side-by-side']) {
     const source = `<ImageCarousel variant="${variant}">\n\n![one](one.png)\n\n![two](two.png)\n\n</ImageCarousel>\n`;
     const loaded = loadMdx(source);
     const block = Object.values(loaded.value).find(
@@ -184,4 +184,16 @@ test('a carousel with anything but images stays editable source', () => {
   expect(
     Object.values(value).some((block) => block.type === 'ImageCarousel')
   ).toBe(false);
+});
+
+test('side-by-side images render as a static row, not a carousel', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { createElement } = await import('react');
+  const { ImageCarousel } = await import('../ImageCarousel');
+  const html = renderToStaticMarkup(
+    createElement(ImageCarousel, { variant: 'side-by-side' }, 'x')
+  );
+  expect(html).toContain('data-variant="side-by-side"');
+  expect(html).not.toContain('data-carousel');
+  expect(html).not.toContain('note-carousel-arrow');
 });

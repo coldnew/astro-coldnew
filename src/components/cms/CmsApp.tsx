@@ -7363,6 +7363,10 @@ export function CmsApp() {
       }
       if (visual && replace && editor.getEditorValue()[replace])
         editor.deleteBlock({ blockId: replace, focus: false });
+                // Two images read best next to each other; more become a carousel.
+                props: {
+                  variant: uploaded.length === 2 ? 'side-by-side' : 'basic',
+                },
       setRecentUploads((current) => [...uploaded, ...current].slice(0, 4));
       setStatus('圖片已插入，正在儲存…');
     } catch (err) {

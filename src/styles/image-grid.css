@@ -41,3 +41,9 @@
 @media (prefers-reduced-motion: reduce) {
   .note-carousel[data-variant='coverflow'] .note-carousel-track > * { transition: none; }
 }
+
+/* variant="side-by-side": a static row; no JS, stacks on narrow screens. */
+.note-carousel[data-variant='side-by-side'] { container-type: inline-size; }
+.note-carousel[data-variant='side-by-side'] .note-carousel-track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 24px; overflow: visible; scroll-snap-type: none; }
+.note-carousel[data-variant='side-by-side'] .note-carousel-track > * { justify-content: flex-start; }
+@container (max-width: 600px) { .note-carousel[data-variant='side-by-side'] .note-carousel-track { grid-auto-flow: row; } }
