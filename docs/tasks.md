@@ -351,6 +351,14 @@ PWA01b-I 驗收：Node 24，相關 5 files／20 tests 通過；Chromium／Firefo
 
 PWA02 服務驗證：Node 24 重建後以 `--host 0.0.0.0 --port 4321` 重啟，保留原 HTTP 工作區與 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22`；loopback、ZeroTier `10.147.20.143` 與 LAN `192.168.100.65` 的 `/app`、`/api/workspace/pages` 均回 200。
 
+## iOS PWA 安裝與獨立視窗強化（2026-12-19）
+
+- [x] 修正登入前 PWA 安裝缺口：`scripts/notes-auth.mjs` 開放未登入時對靜態 `manifest.webmanifest`、圖示與 `splash-*.png` 的 GET／HEAD 讀取，並為 `LOGIN_PAGE` 補上 `manifest`、`apple-touch-icon`、`apple-mobile-web-app-capable`、`apple-mobile-web-app-title` 與淺深色 `theme-color`。
+- [x] 強化啟動畫面與外觀：`notes/public/manifest.webmanifest` 加入 `id`、`categories` 與 `shortcuts`；`scripts/notes-pwa.mjs` 以 `sharp` 產生 iPhone／iPad 淺深色 `apple-touch-startup-image`（不納入 SW precache）並於 `notes/index.html` 連結；`src/components/cms/theme.ts` 與 `notes/index.html` 同步更新 `<meta name="theme-color">`。
+- [x] 獨立視窗與公開 Blog：`src/styles/cms-ios.css` 在觸控裝置禁止選取 UI 按鈕文字、補上 `touch-action: manipulation`、tab bar／列表按壓回饋與底部 sheet 下拉把手（`::before` grabber），standalone 模式加入 `overscroll-behavior-y: none`；`src/components/cms/ios-gestures.ts` 邊緣右滑手勢避開開啟中的對話框；`src/styles/notes-pwa.css` 於手機版採用毛玻璃膠囊提示；`scripts/notes-auth.mjs` 登入頁加入 App 圖示與 Face ID 膠囊按鈕；`src/components/BaseHead.astro` 與 `public/` 補上公開 Blog 的 `apple-touch-icon.png`、`icon-192.png`、`icon-512.png`、`manifest.webmanifest` 與 `theme-color`。
+
+驗證：Node 24 `notes:build` 通過；`scripts/notes-auth.test.ts`、`src/components/cms/ios-gestures.test.ts`、`src/components/cms/notes-pwa.test.ts`、`src/components/cms/pwa-readiness.test.ts`、`src/components/cms/theme.test.ts` 共 5 files／20 tests 通過；`astro check` 0 errors／0 warnings（38 hints）；修改檔 Biome 通過。以 Carryseed 實機 iPhone 驗證 `https://coldnew.duckdns.org/app` 分享選單顯示筆記圖示、「Add to Home Screen」顯示「筆記」且「Open as Web App」預設開啟，並成功於主畫面以 `com.apple.webapp` 獨立視窗啟動。服務以原 TLS 443（`coldnew.duckdns.org`）+ `NOTES_ALSO_HTTP_PORT=4321`、`NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22,192.168.64.0/24` 重啟，loopback HTTP `/app`、`/api/workspace/pages` 與 HTTPS manifest／icon／splash 均回 200。Tag 評估：patch（修正登入前 PWA 安裝與補齊 iOS 啟動畫面／獨立視窗體驗），已記入 `CHANGELOG.md` 的 `Unreleased`，不建立 tag。
+
 ## 無標題儲存與 ZeroTier 啟動修正（2026-11-15）
 
 - [x] UNT01 標題可暫時清空或缺省：本機存檔不要求非空標題，非字串標題仍拒絕；工作區以穩定 UID 作無標題檔名，新建／批次／重試共用同一 ID。重新命名沿用既有安全搬移與舊路徑索引，保留正文、未知 MDX／metadata、父子關係與唯一文件身分。既有 flat/public 路徑不全面搬移，新建 flat 無標題文件也採 UID；前端允許新建無標題內容自動儲存。驗收含清空、只留空白、重新輸入標題、重開、雙連線同步、建立與原 requestId 重試。
@@ -3168,6 +3176,78 @@ Tag 評估：patch — 使用者可見的錯誤修正，併入下一次正式版
 - 驗證：ArticleHeader 2 項等共 44 項測試通過；`verify:release` 全數通過；`astro check` 0 errors；notes 以 Node 24 重建並重啟。
 - tag 決策：patch（顯示改善與錯誤修正），記入 CHANGELOG Unreleased；不單獨建立 tag。尚未部署。
 
+## NOTES-CONNECT-20261124 — 恢復 ZeroTier 筆記連線
+
+- 4321 原無監聽程序；ZeroTier `10.147.20.143/24` 介面正常。以 Node 24 重建 notes，保留預設 workspace、HTTP 和 `NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22`，以 `--host 0.0.0.0 --port 4321` 啟動並維持服務。
+- 驗證：loopback 與 ZeroTier 位址的 `/app`、`/api/workspace/pages` 均回 200。
+- tag 決策：不發版。僅恢復本機服務，無產品程式碼變更；不更新 CHANGELOG。
+
+## NOTES-TABLE-20261124 — Yoopta 預覽 Markdown 表格
+
+- 將 GFM 表格投影為 Yoopta Table 區塊，表格儲存時以 Markdown 輸出；未修改時保留原始 MDX。無法投影的複雜內容仍由既有原始碼區塊保留。
+- 驗證：`mdx-adapter.test.ts` 70 tests 通過，修改檔案 Biome 通過，Astro check 0 errors；Node 24 notes build 成功。Playwright 開啟私人 Nintendo Switch 筆記，確認 Yoopta 顯示四列雙欄表格，沒有該表格的原始碼區塊。loopback 與 ZeroTier 的 `/app`、`/api/workspace/pages` 均回 200。
+- tag 決策：patch（修復既有表格的視覺編輯）；首個 `v0.1.0` 仍待 release prerequisites，記入 CHANGELOG Unreleased，不建立 tag、push 或部署。
+
+## NOTES-CODE-IME-20261124 — 程式碼區塊中文組字
+
+- 程式碼 textarea 在 IME 組字期間保留本地草稿並同步顯示；完成組字時才交給 Yoopta，避免受控欄位的重繪打斷候選字。一般輸入、Tab 縮排與游標維持既有行為。
+- 驗證：Node 24 notes build、修改檔案 Biome、Astro check 0 errors；Playwright 真實 Chromium IME 的「中 → 中文 → 確認」及儲存重載通過，既有 caret 測試在 Chromium、Firefox、WebKit 桌面通過。全套腳本在 WebKit iPad 階段遇到既有 API access-control console errors，該輪未完整通過。
+- tag 決策：patch（修復既有編輯器中文輸入）；首個 `v0.1.0` 仍待 release prerequisites，記入 CHANGELOG Unreleased，不建立 tag、push 或部署。
+
+## NOTES-AI-ESC-20261124 — AI 對話側欄 Esc 關閉
+
+- 修正右側「✦ AI」對話側欄的鍵盤操作：焦點在側欄內時按 Esc 觸發既有關閉動作；`@` 參考選單先處理 Esc，對話名稱輸入則先取消編輯。中文輸入法組字鍵不觸發關閉。
+- 驗證：修改檔案 Biome、Astro check 0 errors、Node 24 notes build 通過；`verify-notes-chat.mjs` 的 Chromium／Firefox 聊天流程通過，新增側欄 composer 按 Esc 關閉並可重開的檢查。loopback 與 ZeroTier 的 `/app`、`/api/workspace/pages` 均回 200。
+- tag 決策：patch（修復既有 AI 側欄鍵盤操作）；首個 `v0.1.0` 仍待 release prerequisites，記入 CHANGELOG Unreleased，不建立 tag、push 或部署。
+
+## BLOG-MODGLITCH-20261124 — Modchip glitch 私人草稿補寫
+
+- 將 Nintendo Switch 私人文章 Modchip glitch 段落的殘句與 TODO 改為一個黃色 `<Callout type="warn">`，標題「AI 補寫草稿｜待你改寫」，加入 RCM／Fusée Gelée 與電壓故障注入的區別、改機晶片的硬體性質，以及與後續 Horizon 研究的銜接；原有其他正文保留。草稿內以來源連結指出前文 Tegra X2 應為 Switch 的 Tegra X1+，且引用論文研究的是 X2。
+- 驗證：私人預覽與 Yoopta 視覺編輯器均顯示黃色草稿框、標題、全文與來源連結；沿用既有 notes bundle，loopback／ZeroTier 的 `/app`、`/api/workspace/pages` 均回 200。
+- tag 決策：不發版。僅修改受 ignore 的私人文章內容，不更新 CHANGELOG，不建立 tag、push 或部署。
+
+## BLOG-NULL-GC-TRANSLATION-20261126 — Null garbage collector 信件加入繁中翻譯
+
+- 實作新的 `MailCard` 區塊（`src/components/MailCard.tsx`、`src/components/cms/mail-model.ts`、`src/components/cms/MailBlock.tsx`），支援寄件者、主旨、日期、來源、對齊／寬度排版與繁體中文翻譯切換，並接入 MDX adapter、Yoopta plugin、mdx-components 與 CSS。
+- 將 `Null garbage collector 的故事` 的原始英文信件改為 `<MailCard>`，保留原文並加入 `translation`，Yoopta 可正常渲染為卡片。
+- 驗證：Node 24 notes build、Astro check（0 errors）通過；`loadMdx` 解析為 `MailCard` 區塊；Yoopta 與私人預覽顯示卡片與翻譯切換；loopback 與 ZeroTier `10.147.20.143` 的 `/app`、`/api/workspace/pages` 均回 200。
+- tag 決策：不發版。僅修改受 ignore 的私人文章內容，無產品程式碼變更；不更新 CHANGELOG，不建立 tag、push 或部署。
+
+## MAILCARD-ORIGINAL-20261209 — 預覽顯示郵件原文
+
+- [x] `MailCard` 同時接受 Yoopta 傳入的 `text` 與 MDX 的 children；英語原信正文在私人預覽與公開文章共用卡片中保留。
+- 驗證：修正前 `/preview?page=b593f81f-d094-4bf8-9356-807ad8a98f70` 的 HTML 有中文譯文、缺英語原信；修正後 HTTP 預覽包含英語開頭、內文與署名。Chromium 點「顯示原文」後英語可見、譯文隱藏。Node 24 notes build、Astro check（0 errors／0 warnings）與修改檔 Biome 通過；服務以原 workspace、`0.0.0.0:4321` 及 ZeroTier allowlist 重啟，loopback／`10.147.20.143` 的 `/app`、`/api/workspace/pages` 均回 200。筆記維持私人，未發布或部署。
+- Tag 決策：patch（使用者可見的預覽／公開頁顯示修正）；依 `docs/release-plan.md` 累積於 Unreleased，不建立 tag、push 或部署。
+
+## BLOG-DIAGRAM-WIDTH-20261210 — 互動圖預覽可調整大小
+
+- `Diagram` 新增 `width`（10–100%）與 `align` props，規則與圖片相同；超出範圍或 100% 時不輸出樣式，既有文章 MDX 原樣保存。Yoopta 互動圖區塊新增「預覽大小」popover（快速寬度、滑桿、對齊），工具按鈕於滑過時顯示。
+- `導入 AI 後工作流程的改變與未來想法` 的 TODO 圖片改為中文重繪的互動圖（`ai-agent-workflow.html` 與淺色／深色 PNG），預覽設為 60%。
+- 驗證：新增 `diagram.test.ts` 寬度／對齊測試；Vitest diagram 與 cms 測試通過（`inline-ai.test.ts` 動作清單失敗與本變更無關，屬其他未提交工作）；Astro check 0 errors；Node 24 notes build 後以原工作區、`0.0.0.0:4321` 與原 `NOTES_ALLOW_FROM` 重啟，loopback 與 ZeroTier `10.147.20.143` 的 `/app`、`/api/workspace/pages` 均回 200；Playwright 確認編輯器中 60% 圖寬 480／800px 並可開啟預覽大小選單。
+- tag 決策：patch（編輯器與公開元件的小功能）；首個 `v0.1.0` 仍待 release prerequisites，記入 CHANGELOG Unreleased，不建立 tag、push 或部署。
+
+## BLOG-PUBLICATION-STATUS-20261210 — 筆記工作區顯示 Blog 發布狀態
+
+- 新增 `GET /api/cms/publication-states`（`/api/workspace/` 別名）：依發布 manifest 回傳每個已發布頁面的 `state`、`url`、`publishedAt`；有 deployer 時以新增的 `deployer.pages()`（與 `status(pageId)` 共用判斷）給出 live／deploying／pending／failed／unknown，沒有 deployer 時為 `published`。
+- 前端 `publication-status.ts` 每 30 秒（上線中或待上線時每 5 秒）更新；頂列顯示目前頁面狀態徽章（含發布時間提示，筆記與快照不同時加註「有未發布修改」），頁面列表在已發布頁面旁顯示地球圖示；發布面板更新後立即重新整理。
+- 驗證：新增 `blog-deploy.test.ts` 的 `pages()` 測試與 `publication-routes.test.ts` 的 publication-states 測試，相關 21 項通過；Astro check 0 errors；script typecheck 僅剩 `leetcode-runner.mjs` 既有錯誤。Node 24 notes build 後以原設定重啟，loopback 與 ZeroTier `10.147.20.143` 的 `/app`、`/api/workspace/pages`、`/api/workspace/publication-states` 均回 200；Playwright 確認 Blog 工作區 148 個頁面標示與頂列徽章。
+- 觀察：實際資料顯示 145 篇已上線、3 篇上線失敗（12/10 17:52 發布）；最近一次部署在 verifying 階段因 `verify-reading.mjs` 找不到「OmniRoute」標題逾時而失敗，未在本任務處理。
+- tag 決策：patch（筆記工作區小功能）；首個 `v0.1.0` 仍待 release prerequisites，記入 CHANGELOG Unreleased，不建立 tag、push 或部署。
+
+## BLOG-VERIFY-READING-20261210 — 修正部署驗證因首頁分頁失敗
+
+- 原因：`verify-reading.mjs` 從首頁找標題含「OmniRoute」的文章，但首頁只列最新 10 篇；12/10 新發布三篇後該文移到第 2 頁，部署在 verifying 階段逾時失敗。
+- 修正：改為確認首頁有文章列表後，直接以固定公開網址 `/blog/使用-omniroute-建置自己的-llm-gateway/` 開啟參考文章，其餘檢查不變。
+- 驗證：`verify:reading` 對既有輸出通過。notes server 重啟時 deployer 接續待處理的發布請求，重新部署於 10:07:49Z 成功（live），148 篇皆為已上線；線上 `導入 AI 後工作流程的改變與未來想法` 回 200，互動圖 HTML 與淺色／深色 PNG 均回 200，預覽寬度 60%。
+- tag 決策：不發版。僅修正驗證腳本，無使用者可見變更。
+
+## BLOG-TAGS-FIRST-PUBLISH-20261210 — 首次發布遺失標籤
+
+- 原因：發布面板的「Blog 標籤」在沒有既有發布版本時預設為空字串，送出 `tags: []`，`projectMetadata` 以設定值覆蓋筆記 frontmatter，因此首次在筆記工作區發布的文章沒有標籤。
+- 修正：`PublicationPanel` 新增 `tags` prop（CmsApp 傳入 `form.tags`），首次發布時以筆記標籤為預設；已有發布版本時仍沿用發布版本的標籤。WebKit 以模擬「未發布」回應確認欄位預設為 `llm, agent, work`。
+- 補救：經使用者同意，以只含 `tags` 的設定重新發布 6 篇（導入 AI 後工作流程的改變與未來想法、弄碎一個人的方法、1995年飛彈和記憶體洩漏的故事、LinPad、讓你的 Model 越獄好測試 CVE 問題、Blog 系統的重寫與思考）；發布前確認皆無未發布修改，網址與其他屬性沿用原版本。workspace repo 各一個 publish commit；部署 11:25:38Z 成功，148 篇皆已上線，線上頁面均顯示對應標籤連結。
+- tag 決策：patch（發布資料修正），記入 CHANGELOG Unreleased；不建立 tag。
+
 ## BLOG-ARTICLE-META-UPDATED-ONLY-20261211 — 文章頁只顯示最後更新
 
 - 依使用者要求，`ArticleHeader` 移除「建立」日期與字元數（對讀者無意義），標題下只顯示「最後更新 YYYY/MM/DD」「約 N 分鐘」「N 字」與分類；部落格頁與發布預覽共用。
@@ -3423,9 +3503,11 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   - Tag 決策：patch 等級修正（未發布功能的後續）；併入下一個版本。
 - [x] AI-IN01 手機行內 AI 動作清單被分頁列遮住：窄螢幕的行內 AI 輸入面板（`.cms-inline-ai-sheet`）以 portal 放在 `<body>` 並貼齊畫面底部，而 iOS 風格分頁列（`.cms-tabbar`，z-index 90）只在 `.cms-shell` 內有輸入焦點或對話框時隱藏，因此蓋住面板下半部，動作選項無法點選；本機 `verify-notes-inline-ai` 的 390 寬度在 187 行因此失敗（clean HEAD 亦然）。`cms-ios.css` 在面板存在時隱藏分頁列。驗證：`verify-notes-inline-ai` 四種組合（Chromium、Firefox × 1440、390）通過；`iphone-keyboard`、`theme` 通過。另：未列入 `verify:notes` 的 `verify-notes-mobile-topbar`（仍預期手機不顯示 ✦ AI）與 `verify-notes-ios-selection`（257 行區塊多選）在此之前已失敗，屬過時檢查，未處理。
   - Tag 決策：patch 等級的使用者可見修正；併入下一個版本。
+
+- [x] 2026-12-17 修正筆記服務啟動與 README 說明：以現有 DuckDNS 憑證在 443 提供 HTTPS，同一程序保留 4321 HTTP，並確認 ZeroTier 網址可顯示登入頁。Tag 決策：no release；本次僅調整執行狀態與文件，無產品程式變更。
 - [x] MOB-CK01 手機檢查重新納入：`verify-notes-ios-selection` 與 `verify-notes-mobile-topbar` 不在 `verify:notes` 中，iOS 外觀（`23296e76`）之後即失敗而未被發現。`ios-selection` 第 257 行揭露真正的錯誤：手機多選區塊時，選取列（`.cms-block-selection-tools`，portal 到 `<body>`）最後一排的「刪除所選區塊」與取消按鈕被分頁列蓋住；`cms-ios.css` 在選取列存在時也隱藏分頁列（與 AI-IN01 同一規則）。`mobile-topbar` 只是預期過時：iOS 外觀刻意在手機頂列顯示 ✦ AI（32px 膠囊），改為檢查它可見且不超出畫面。兩項以新的 `mobile` 群組列入 `verify:notes` 與 manifest。驗證：兩項皆通過（iPhone、Split View、iPad 直／橫向；320／390／640px）。
   - Tag 決策：patch 等級的使用者可見修正；併入下一個版本。
-- [x] PWA-LOST01 iOS 主畫面 App 修改未送到伺服器：iOS 在背景關閉 Safari／PWA 會清空 `sessionStorage`，重新開啟時取得新的草稿 session、也沒有 predecessor，`decideDraft` 因此只「提示」舊 session 未送出的草稿，不自動接續；使用者沒注意提示就繼續編輯，先前的文字不會出現在伺服器。以 Carryseed（Mac 上執行未修改的 iOS 27.2.1）的 Safari 實際重現：建立筆記→停止筆記服務→離線輸入→從 App 切換器關閉 Safari→重啟服務並開啟，畫面只顯示「還原草稿」。診斷顯示 Web Locks 在純 HTTP 的區網／ZeroTier 位址不可用（非安全環境），原本的 lease 無法判斷舊視窗是否還在。修正：`draftWriterGone()` 有 Web Locks 時看 `notes-draft-owner:` lease，否則看每 5 秒寫入 `localStorage` 的 heartbeat（30 秒未更新視為已關閉，一天前的紀錄清除）；`decideDraft` 對唯一一份、擁有者已不存在的草稿與自己的草稿同樣自動接續（仍要求 base revision 相同或有效的待確認收據，且非 retained／合併／離線編輯／另存）。凍結中的分頁可能被誤判，但接續沿用原 requestId，舊分頁後續修改會遇到 revision 衝突，不會覆寫。同一流程重測：重新開啟後自動送出，磁碟內容為離線輸入的文字、畫面顯示「筆記已儲存」且無草稿提示。另：`viewport-fit=cover` 讓既有的 `env(safe-area-inset-*)` 在 iOS 生效。驗證：`note-drafts`／`draft-session` 18 tests、Astro check 0 errors、修改檔 Biome 通過。測試筆記 `personal/未命名筆記-26.mdx` 保留未刪。IME 組字中切到背景是否遺失仍未確認。
+- [x] PWA-LOST01 iOS 主畫面 App 修改未送到伺服器：iOS 在背景關閉 Safari／PWA 會清空 `sessionStorage`，重新開啟時取得新的草稿 session、也沒有 predecessor，`decideDraft` 因此只「提示」舊 session 未送出的草稿，不自動接續；使用者沒注意提示就繼續編輯，先前的文字不會出現在伺服器。以 Carryseed（Mac 上執行未修改的 iOS 27.2.1）的 Safari 實際重現：建立筆記→停止筆記服務→離線輸入→從 App 切換器關閉 Safari→重啟服務並開啟，畫面只顯示「還原草稿」。診斷顯示 Web Locks 在純 HTTP 的區網／ZeroTier 位址不可用（非安全環境），原本的 lease 無法判斷舊視窗是否還在。修正：`draftWriterGone()` 有 Web Locks 時看 `notes-draft-owner:` lease，否則看每 5 秒寫入 `localStorage` 的 heartbeat（30 秒未更新視為已關閉，一天前的紀錄清除）；`decideDraft` 對唯一一份、擁有者已不存在的草稿與自己的草稿同樣自動接續（仍要求 base revision 相同或有效的待確認收據，且非 retained／合併／離線編輯／另存）。凍結中的分頁可能被誤判，但接續沿用原 requestId，舊分頁後續修改會遇到 revision 衝突，不會覆寫。同一流程重測：重新開啟後自動送出，磁碟內容為離線輸入的文字、畫面顯示「筆記已儲存」且無草稿提示。另：`viewport-fit=cover` 讓既有的 `env(safe-area-inset-*)` 在 iOS 生效；key-trace 路由改為最先分派（`/api/workspace/*` 會先改寫為 `/api/cms/*`）。驗證：`note-drafts`／`draft-session` 18 tests、Astro check 0 errors、修改檔 Biome 通過。測試筆記 `personal/未命名筆記-26.mdx` 保留未刪。IME 組字中切到背景是否遺失仍未確認。
 - [x] SEC03 ZeroTier 專用的受信任 HTTPS：DuckDNS `coldnew.duckdns.org` → `10.147.20.143`，`scripts/notes-cert.sh` 以 lego DNS-01 取得 Let's Encrypt 憑證（token 在 `.env`，憑證在 repo 外），launchd 每日檢查續期，`notes-server` 每 12 小時 `setSecureContext` 重新載入。HTTPS 在 443、原 HTTP 4321 另一行程保留。驗證：Mac curl（不加 -k）`/app`、`/api/workspace/pages` 200；Carryseed iOS Safari 開啟 `coldnew.duckdns.org` 正常顯示工作區、TLS 握手成功；Biome 通過。發版判斷：minor 候選（新的使用者可見連線方式），併入下一版。離線全量鏡像、離線新增筆記另列後續工作。
 - [x] OFF04 全部筆記自動離線鏡像：`offline-mirror.ts` 在安全環境啟動 5 秒後、每 10 分鐘及 `online` 時，以 `downloadOfflinePage(…, { assets: false })` 補齊缺少或 revision 不同的頁面（略過回收桶與範本，已有附件的副本續帶附件）；service worker 導覽請求加 5 秒逾時；離線閱讀頁選取頁面時以「‹ 所有離線筆記」取代清單。驗證：`offline-mirror` 1 test；Carryseed iOS Safari 經 HTTPS 開啟後停止伺服器、關閉並重開 Safari，離線畫面列出 184 頁（3.06 MiB，等於伺服器 184 個有效頁面）；桌面 WebKit 離線頁選取頁面顯示返回鈕、離線草稿編輯與內容。Carryseed 在選取頁面後畫面空白（捲軸存在），判斷為其已知的重繪問題，實機待確認。未做：重連自動同步（仍需逐份「核對並同步」）、離線新增筆記。發版判斷：minor 候選，併入下一版。
 - [x] OFF05 離線修改自動同步：`offline-sync.ts` 在鏡像前送出乾淨的離線草稿（`isOfflineEditDraft`、無待傳附件），內容為原 base revision、`frontmatter: {}`，`requestId` = 草稿 `version`（同一快照重送即伺服器重播）；409／錯誤保留草稿走手動核對；未修改的離線草稿直接移除；以 `deleteIf` 退役。驗證：`offline-sync` 2 tests（含附件標記、非離線、retained 跳過）、offline 系列 10 tests；桌面 WebKit 經 HTTPS：鏡像完成→停止伺服器→`/app` 5 秒內顯示離線畫面→離線編輯保存→重啟伺服器開 `/app`→伺服器檔案由 `saved offline` 變成 `saved offline synced-from-offline`，離線草稿剩 0。未驗：Carryseed／實機上的同一流程、衝突路徑的端對端。發版判斷：minor 候選，併入下一版。
@@ -3443,6 +3525,12 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] IOS-WS02 工作區切換收尾（2026-12-19）：手機頂端在工作區選單旁重新顯示筆記標題（窄於 360px 時保留筆記內標題）；選單樣式限定 ≤640px，iPad 維持原頂端標題。Playwright 觸控 390／320／820px 無水平溢出，390px 顯示頂端標題；Carryseed iPhone 主畫面 App 更新後開啟「2026年回顧」，捲動後頂端仍顯示標題。未儲存草稿時取消工作區切換，Playwright 確認選單保持「個人筆記」、網址與草稿不變；測試私人筆記 `personal/未命名筆記-30.mdx` 已移至垃圾桶，故未改動切換邏輯。Carryseed 的獨立 App 在按「立即更新」後兩次白屏，Safari 同來源可正常開啟，重啟模擬器後 App 恢復；原因尚未取得日誌（裝置未開發模式），實體 iPhone 未驗，不以模擬器推斷產品修正。Node 24 `notes:build` 通過；notes-server 保留 TLS 443＋HTTP 4321、ZeroTier/client allowlist 重啟，loopback `/app` 與 `/api/workspace/pages` 回 200，ZeroTier 未登入回 401（原有密碼保護）。Tag 評估：patch（手機標題可見性修正，併入下一版；首個基準仍依 `v0.1.0` 發版前提，不建立 tag）。
 
 - [x] IOS-WS03 Carryseed iPhone 主畫面 PWA 追加驗證（2026-12-19）：更新後的原生工作區選單可從個人筆記切至 Blog 再切回；開啟「2026年回顧」並捲動，頂端仍顯示目前筆記標題。另建私人測試筆記 `personal/未命名筆記-31.mdx`，Carryseed 實際輸入與重連後均保留文字，最後已移至垃圾桶。嘗試測試取消未儲存切換：正常連線時 Carryseed 輸入動作完成前已自動儲存，選 Blog 直接切換；短暫停服後的修改進入連線核對保護，選 Blog 時保持在個人筆記且草稿保留，沒有出現取消確認。因此原先 Playwright 的取消確認通過，Carryseed 原生取消分支仍未取得，不宣稱驗收。notes-server 以原 TLS 443、HTTP 4321、ZeroTier/client allowlist 恢復，loopback `/app`、`/api/workspace/pages` 回 200；Tag 評估：no release（僅補實機模擬驗證，無程式或使用者可見變更）。
+
+- [ ] CON01 收斂期總則：先鞏固、後擴充。本期不新增產品功能面（新區塊、新搜尋索引、外部 API／MCP 擴充、理財新市場、新匯入格式），只執行 CON02–CON05 並完成既有未完成任務。前提不變：MDX 檔案即事實來源、發布快照與私人工作區分離、revision／原子儲存、未知 frontmatter 與 MDX 保留、新文件預設私人、既有公開 URL 不變。每個小任務獨立 commit 並附 Tag 決策；完成時依 AGENTS.md 重啟 notes-server（保留 ZeroTier 0.0.0.0:4321＋client allowlist 與 TLS 443）並驗證 `/app` 與 `/api/workspace/pages`。設計依據（盤點當時）：`CmsApp.tsx` 約 11,955 行、`cms.css` 約 3,094 行、`scripts/verify-*.mjs` 147 檔、`package.json` 112 個 `verify:*` 筆記檢查、`scripts/` 根目錄 379 檔、未完成任務 167 項、未提交檔案約 50 個。驗收：本期新增工作須對應既有 SYS／MNT／RF／INC／AIST 編號，不得另開重複系列。
+- [ ] CON02 Phase 0 清場（前置，無相依）：（1）工作目錄未提交變更依其所屬任務逐項落地或捨棄，`git status` 乾淨後才開始 CON03，不把無關變更混入拆分提交；（2）清理已合併或過期 branch 與 worktree，處置清單寫入本任務完成紀錄；（3）對 legacy `astro/org/`（51 檔）作封存決策：移除或明確標示不支援範圍，並連帶處理 `scripts/org2mdx-all.ts` 與 uniorg 相依的去留（AGENTS.md 已宣告 Org 不在支援範圍）；（4）167 項 open tasks 去重、歸併或明確標示延期，同一件事只保留一個追蹤編號。驗收：乾淨工作樹可重現建置，branch 不超過 5 個，open tasks 每一項都能對應到下一步行動。
+- [ ] CON03 Phase 1 讓改動變便宜（依賴 CON02；只完成既有編號，不重開新任務）：完成 MNT04（`CmsApp` 依儲存、AI、發布、頁面樹等領域抽出 hooks，目標 3,000 行以下）、MNT08（`cms.css` 依功能拆檔，`FinanceApp.tsx`／`finance-store.mjs` 比照拆分）、RF01＋MNT07（verify 全面遷移至 `notes-harness`，`verify:*` 改走 manifest runner 並分 smoke／related／full 三層，related 目標 2 分鐘內完成）、MNT06 第二部分（`scripts/` 依 runtime／verify／工具／migrations 分目錄，根目錄檔案降至 50 檔以下）；SYS19 分層 fixture 與 SYS20 拆分邊界作為每批的驗證護欄隨行。驗收：每領域一個獨立 commit，相關 verify 與 `astro check` 通過，API 與 MDX 格式零變更，行數與耗時指標寫入完成紀錄。
+- [ ] CON04 Phase 2 日常使用信任（依賴 CON03 的驗證分層）：不新增功能，只依既有編號收尾每日使用路徑：SYS08–SYS10（發布差異審閱、線上狀態、產物與部署追蹤）、SYS15（搜尋品質與延遲基線）、SYS16（390px 觸控核心流程）、INC07（精簡且可驗證的儲存確認）、AIST01／AIST02（AI 唯讀探索與統一編輯邊界）。驗收：發布狀態可由面板核對且未部署快照不標示為已上線；搜尋與 390px 有完成前後的基線數字；INC07 通過雙向協定相容、回應遺失與重啟驗證。
+- [ ] CON05 收斂期驗收與文件校正（依賴 CON02–CON04）：彙總指標並寫入完成紀錄：`CmsApp.tsx` 行數、`scripts/` 根目錄檔案數、related verify 耗時、browser CI 偶發失敗次數、open tasks 數、branch 數；校正 `docs/release-plan.md` 與實際 tag／GitHub Release 狀態對齊，不再寫死舊版號；`docs/system-improvements.md` 標示 SYS19／SYS20 已由本期承接，未完成部分改指向對應編號。Tag 決策：純文件校正不發版；CON03／CON04 若含使用者可見修正，依既有規則以 patch／minor 併入下一版，首個基準 `v0.1.0` 未就緒前不建立 tag。
 
 - [x] IMG-SBS01 多圖並排（2026-12-21，使用者指定）：Yoopta 多圖區塊原本一律輪播，兩張圖也無法並排。沿用同一個 `ImageCarousel` 區塊與 `variant` 屬性，新增 `side-by-side`（樣式選單「並排」），不另開區塊或格式；公開頁輸出靜態等寬格線（無輪播 JS、箭頭與 carousel role），≤600px 容器改直向堆疊；一次上傳兩張時預設並排。驗證：`image-model.test.ts` 10 項通過（含 side-by-side round-trip 與靜態輸出），Biome 通過；Node 24 `notes:build`；notes-server 保留 TLS 443＋HTTP 4321 與原 ZeroTier/client allowlist 重啟，loopback `/app`、`/api/workspace/pages` 回 200，ZeroTier `10.147.20.143:4321` 未登入回 401（既有密碼保護）。注意：CON01 收斂期原則不新增區塊；此為既有區塊的樣式選項，依使用者要求執行。Tag 評估：patch（既有區塊的可見改善，併入下一版；`v0.1.0` 未就緒，不建 tag）。
 
