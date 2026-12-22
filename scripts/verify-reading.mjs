@@ -46,6 +46,17 @@ try {
     'Articles must carry breadcrumb structured data'
   );
   assert.match(await page.title(), / \| coldnew's blog$/);
+  // Every article carries its license and the no-Claude terms with it.
+  assert.equal(
+    schema.license,
+    'https://creativecommons.org/licenses/by-nc-sa/4.0/'
+  );
+  assert.match(schema.copyrightNotice, /including Claude/);
+  assert.match(await page.locator('.article-license').innerText(), /Claude/);
+  assert.equal(
+    await page.locator('meta[name="ClaudeBot"]').getAttribute('content'),
+    'noindex, nofollow, noarchive, noimageindex'
+  );
   // The social card is generated after the build and must actually exist.
   const ogImage = await page
     .locator('meta[property="og:image"]')

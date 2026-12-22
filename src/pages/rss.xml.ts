@@ -1,5 +1,5 @@
 import rss from '@astrojs/rss';
-import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+import { NO_CLAUDE_NOTICE, SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 import { articleSummary } from '../lib/article-content';
 import { getPublicPosts } from '../lib/public-posts';
 
@@ -22,5 +22,6 @@ export async function GET(context: any) {
       pubDate: post.data.date,
       link: `/blog/${post.id}/`,
     })),
+    customData: `<copyright>${NO_CLAUDE_NOTICE}</copyright>`,
   });
 }

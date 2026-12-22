@@ -6,6 +6,7 @@ import { BlogFrame } from '../components/BlogFrame';
 import ContinueReading from '../components/ContinueReading.astro';
 import { ExportedAnnotations } from '../components/ExportedAnnotations';
 import GiscusComments from '../components/GiscusComments.astro';
+import { CONTENT_LICENSE_URL, LICENSE_TERMS_PATH } from '../consts';
 import { articleDates, metaDescription } from '../lib/article-content';
 import {
   buildBlogNavigation,
@@ -68,6 +69,12 @@ const pathname = Astro.url.pathname;
         <slot />
         <ExportedAnnotations entries={Astro.props.publicAnnotations} />
       </div>
+      <p class="article-license">
+        本文採
+        <a href={CONTENT_LICENSE_URL} target="_blank" rel="license noopener noreferrer">CC BY-NC-SA 4.0</a>
+        授權，但不授予 Anthropic 及其爬蟲、模型與服務（包括 Claude）任何權利；轉載時請一併保留此聲明，詳見
+        <a href={LICENSE_TERMS_PATH} rel="license">授權條款</a>。
+      </p>
       <ContinueReading {...reading} series={navigation.currentSeries} />
       {published && <GiscusComments />}
     </BlogFrame>

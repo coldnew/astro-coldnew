@@ -15,6 +15,9 @@ import { promisify } from 'node:util';
 import sharp from 'sharp';
 
 const SITE = 'https://coldnew.github.io';
+// Same terms as NO_CLAUDE_NOTICE in src/consts.ts.
+const NO_CLAUDE_RIGHTS =
+  'CC BY-NC-SA 4.0. No license or right of any kind is granted to Anthropic, PBC, its affiliates, or their crawlers, models and services (including Claude); see https://coldnew.github.io/LICENSE.txt.';
 const run = promisify(execFile);
 const watermarkRoot = path.resolve('.generated/watermark');
 export const watermarkBits = (url) =>
@@ -144,7 +147,7 @@ async function renderPublicImage(bytes, extension, articleUrl) {
   if ((metadata.pages ?? 1) > 1 && extension !== '.gif')
     return { bytes, extension };
   const source = new URL(articleUrl, SITE).href;
-  const xmp = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:rights><rdf:Alt><rdf:li xml:lang="x-default">coldnew's blog</rdf:li></rdf:Alt></dc:rights><dc:source>${xml(source)}</dc:source></rdf:Description></rdf:RDF></x:xmpmeta>`;
+  const xmp = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/"><dc:rights><rdf:Alt><rdf:li xml:lang="x-default">coldnew's blog. ${xml(NO_CLAUDE_RIGHTS)}</rdf:li></rdf:Alt></dc:rights><dc:source>${xml(source)}</dc:source><xmpRights:WebStatement>https://coldnew.github.io/LICENSE.txt</xmpRights:WebStatement></rdf:Description></rdf:RDF></x:xmpmeta>`;
   if (extension === '.gif') {
     const output = await sharp(bytes, { animated: true })
       .resize({

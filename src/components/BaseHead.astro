@@ -7,7 +7,14 @@ import '../styles/link-buttons.css';
 import '../styles/diagram.css';
 import '../styles/stock-chart.css';
 import type { ImageMetadata } from 'astro';
-import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+import {
+  CONTENT_LICENSE_URL,
+  EXCLUDED_AGENTS,
+  LICENSE_TERMS_PATH,
+  NO_CLAUDE_NOTICE,
+  SITE_DESCRIPTION,
+  SITE_TITLE,
+} from '../consts';
 import { BLOG_THEME_BOOT } from '../lib/blog-theme';
 import { documentTitle, ogImagePath, SITE_AUTHOR } from '../lib/seo';
 
@@ -56,6 +63,10 @@ const articleLd = article && [
     publisher: author,
     datePublished: article.published,
     dateModified: article.modified ?? article.published,
+    license: CONTENT_LICENSE_URL,
+    usageInfo: new URL(LICENSE_TERMS_PATH, Astro.site).href,
+    copyrightHolder: author,
+    copyrightNotice: NO_CLAUDE_NOTICE,
   },
   {
     '@context': 'https://schema.org',
@@ -88,6 +99,8 @@ const websiteLd = Astro.url.pathname === '/' && {
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="icon" href="/favicon.ico" />
 <link rel="sitemap" href="/sitemap-index.xml" />
+<link rel="license" href={LICENSE_TERMS_PATH} />
+{EXCLUDED_AGENTS.map((agent) => <meta name={agent} content="noindex, nofollow, noarchive, noimageindex" />)}
 <link
 	rel="alternate"
 	type="application/rss+xml"
