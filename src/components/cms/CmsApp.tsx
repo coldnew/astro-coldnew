@@ -178,6 +178,7 @@ import { KnowledgeLinkPicker } from './LinkPickerBlock';
 import { LinkRenameRecoveryPanel } from './LinkRenameRecoveryPanel';
 import { LocalDraftsDialog } from './LocalDraftsDialog';
 import { recordVisit } from './library-model';
+import { KnowledgeMail } from './MailBlock';
 import { MdxSourceEditor } from './MdxSourceEditor';
 import { MiniCalendar } from './MiniCalendar';
 import { MobileEditHistory } from './MobileEditHistory';
@@ -525,6 +526,7 @@ const PLUGINS = [
   CmsImage,
   KnowledgeXPost,
   KnowledgeXPostGrid,
+  KnowledgeMail,
   KnowledgeLinkPicker,
   KnowledgeFinance,
   KnowledgeVideo,

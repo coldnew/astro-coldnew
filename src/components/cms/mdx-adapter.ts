@@ -39,6 +39,7 @@ import { LIST_TYPES, listNodes, projectList } from './list-adapter';
 import { readVideoEmbed, writeVideoEmbed } from './video-model';
 import { readXPostGrid } from './x-post-grid-model';
 import { readXPostCard } from './x-post-model';
+import { readMailCard } from './mail-model';
 
 function printKnowledge(
   nodes: RootContent[],
@@ -461,6 +462,16 @@ function project(
         nodeType: 'void',
         source: raw,
         post,
+      }),
+    };
+  const mail = allowJsx ? readMailCard(node) : undefined;
+  if (mail)
+    return {
+      type: 'MailCard',
+      root: element('mail', [{ text: '' }], {
+        nodeType: 'void',
+        source: raw,
+        mail,
       }),
     };
   const image = readImage(node, allowJsx);
@@ -1009,6 +1020,7 @@ function printBlock(
   if (block.type === 'VideoEmbed') return writeVideoEmbed(root.props as any);
   if (block.type === 'XPostCard' || block.type === 'XPostGrid')
     return String(root.props?.source ?? '');
+  if (block.type === 'MailCard') return String(root.props?.source ?? '');
   // 連結 before an address is chosen: nothing to save yet.
   if (block.type === 'LinkPicker') return '';
   if (block.type === 'Image') return writeImage(root.props ?? {}, format);
