@@ -55,6 +55,7 @@ export const verifyNotesSteps = Object.freeze([
   check('media', 'verify-notes-video', firefox('VIDEO_BROWSER')),
   check('media', 'verify-notes-x-grid'),
   check('finance', 'verify-notes-finance'),
+  check('finance', 'verify-notes-finance-entry-sheet'),
   check('storage', 'verify-workspace-paths'),
   check('storage', 'verify-workspace-backup'),
   check('storage', 'verify-notes-history'),
