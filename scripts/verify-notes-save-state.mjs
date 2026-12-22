@@ -691,10 +691,7 @@ try {
         { exact: true }
       )
       .waitFor();
-    assert.equal(
-      await page.locator('#notes-workspace').isEnabled(),
-      true
-    );
+    assert.equal(await page.locator('#notes-workspace').isEnabled(), true);
     releaseResponse();
     await page.setViewportSize({ width: 390, height: 800 });
     assert.equal(
