@@ -241,7 +241,7 @@ try {
     0,
     'Search stays in workspace'
   );
-  await page.getByLabel('切換工作區', { exact: true }).selectOption('personal');
+  await page.locator('#notes-workspace').selectOption('personal');
   await page.locator('.cms-recent-page').first().click();
   await page.waitForFunction(
     () =>

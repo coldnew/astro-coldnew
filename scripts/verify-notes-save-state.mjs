@@ -194,7 +194,7 @@ try {
     );
     await page.locator('.cms-save-status[data-state="saved"]').waitFor();
     assert.equal(
-      await page.getByLabel('切換工作區', { exact: true }).isEnabled(),
+      await page.locator('#notes-workspace').isEnabled(),
       true,
       'catalog refresh must not hold the write lock'
     );
@@ -692,7 +692,7 @@ try {
       )
       .waitFor();
     assert.equal(
-      await page.getByLabel('切換工作區', { exact: true }).isEnabled(),
+      await page.locator('#notes-workspace').isEnabled(),
       true
     );
     releaseResponse();
