@@ -332,7 +332,9 @@
   .cms-block-selection-tools .cms-pick-primary { order: -1; color: var(--cms-accent); }
 }
 @keyframes ios-sheet-in { from { transform: translateY(24px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .cms-compact-note-actions[open] .cms-compact-note-panel { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  :is(.cms-compact-note-actions[open] .cms-compact-note-panel, .cms-context-menu, .cms-workspace-menu[open] > div, .cms-page-settings) { animation: none; }
+}
 @media (pointer: coarse) and (max-width: 640px) and (prefers-reduced-transparency: reduce) {
   .cms-topbar, .cms-tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--ios-cell); }
 }

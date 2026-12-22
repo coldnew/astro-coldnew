@@ -13,11 +13,18 @@ const SHEETS = [
   '.cms-workspace-menu[open] > div',
 ].join(', ');
 const CLOSE_AFTER = 80;
+/** A flick (px/ms) closes from a shorter pull, as iOS sheets do. */
+const FLICK = 0.5;
 const EDGE = 24;
 
 /** Pull distance that counts as "close", or 0 while it is something else. */
 export function sheetPull(dx: number, dy: number) {
   return dy > 0 && dy > Math.abs(dx) * 1.2 ? dy : 0;
+}
+
+/** Release decision: a long pull, or a short fast flick downward. */
+export function sheetCloses(pull: number, ms: number) {
+  return pull > CLOSE_AFTER || (pull > 24 && pull / Math.max(ms, 1) > FLICK);
 }
 
 /** True when a swipe that started at the left edge reads as "back". */
@@ -44,7 +51,10 @@ export function installIosGestures() {
   const standalone =
     matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  let start: { x: number; y: number; sheet?: HTMLElement } | undefined;
+  let start:
+    | { x: number; y: number; t: number; sheet?: HTMLElement }
+    | undefined;
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const onStart = (event: TouchEvent) => {
     const touch = event.touches[0];
@@ -60,7 +70,7 @@ export function installIosGestures() {
       start = undefined;
       return;
     }
-    start = { x: touch.clientX, y: touch.clientY, sheet };
+    start = { x: touch.clientX, y: touch.clientY, t: event.timeStamp, sheet };
   };
   const onMove = (event: TouchEvent) => {
     const touch = event.touches[0];
@@ -78,8 +88,15 @@ export function installIosGestures() {
     const dy = touch.clientY - begun.y;
     if (begun.sheet) {
       const sheet = begun.sheet;
-      sheet.style.transition = 'transform .2s ease-out';
-      if (sheetPull(dx, dy) > CLOSE_AFTER) {
+      const pull = sheetPull(dx, dy);
+      // Reduced motion: no slide-off or spring-back, just the end state.
+      sheet.style.transition = still() ? 'none' : 'transform .2s ease-out';
+      if (sheetCloses(pull, event.timeStamp - begun.t)) {
+        if (still()) {
+          closeSheet(sheet);
+          sheet.style.transform = '';
+          return;
+        }
         sheet.style.transform = 'translateY(100%)';
         window.setTimeout(() => {
           closeSheet(sheet);
