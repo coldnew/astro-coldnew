@@ -55,7 +55,8 @@ export async function exportBlog({
         const image = await publicImage(
           bytes,
           path.extname(asset.blob).toLowerCase(),
-          entry.url
+          entry.url,
+          { cacheDir: `${output}.image-cache` }
         );
         const hash = createHash('sha256').update(image.bytes).digest('hex');
         const exported = {

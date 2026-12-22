@@ -119,3 +119,40 @@ test('animated GIF shrinks only when its frames and timing survive', async () =>
     extension: '.gif',
   });
 });
+
+test('a cached public image is reused for the same source and article only', async () => {
+  const { mkdtemp, readdir, rm } = await import('node:fs/promises');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const cacheDir = await mkdtemp(path.join(os.tmpdir(), 'public-image-cache-'));
+  try {
+    const original = await sharp({
+      create: { width: 3200, height: 2400, channels: 3, background: '#537fa3' },
+    })
+      .jpeg({ quality: 95 })
+      .toBuffer();
+    const first = await publicImage(original, '.jpg', '/blog/one/', {
+      cacheDir,
+    });
+    expect(await readdir(cacheDir)).toHaveLength(1);
+    const again = await publicImage(original, '.jpg', '/blog/one/', {
+      cacheDir,
+    });
+    expect(again).toEqual(first);
+    // Another article gets its own watermark, so its own cache entry.
+    const other = await publicImage(original, '.jpg', '/blog/two/', {
+      cacheDir,
+    });
+    expect(await readdir(cacheDir)).toHaveLength(2);
+    expect((await readPixelWatermark(other.bytes))?.slice(0, 40)).toBe(
+      watermarkBits('https://coldnew.github.io/blog/two/')
+    );
+    // Pass-through sources are not cached.
+    await publicImage(Buffer.from('legacy'), '.png', '/blog/one/', {
+      cacheDir,
+    });
+    expect(await readdir(cacheDir)).toHaveLength(2);
+  } finally {
+    await rm(cacheDir, { recursive: true, force: true });
+  }
+}, 120_000);

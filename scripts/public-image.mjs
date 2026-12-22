@@ -1,8 +1,16 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
 
@@ -83,8 +91,47 @@ const xml = (value) =>
       })[char]
   );
 
-/** Derive a smaller public image without changing the immutable source. */
-export async function publicImage(bytes, extension, articleUrl) {
+// Any change to this pipeline changes every cache key.
+const pipeline = readFile(fileURLToPath(import.meta.url));
+
+/**
+ * Derive a smaller public image without changing the immutable source.
+ * With `cacheDir`, a result already made for the same bytes, type, article
+ * and pipeline is reused, skipping the slow pixel watermark.
+ * shortcut: the cache is never pruned; delete the folder if it grows too big.
+ * @param {Buffer} bytes
+ * @param {string} extension
+ * @param {string} articleUrl
+ * @param {{ cacheDir?: string }} [options]
+ */
+export async function publicImage(bytes, extension, articleUrl, options = {}) {
+  const { cacheDir } = options;
+  if (!cacheDir) return renderPublicImage(bytes, extension, articleUrl);
+  const key = createHash('sha256')
+    .update(await pipeline)
+    .update(`\0${extension}\0${articleUrl}\0`)
+    .update(bytes)
+    .digest('hex');
+  for (const cached of ['.webp', '.avif', extension])
+    try {
+      return {
+        bytes: await readFile(path.join(cacheDir, `${key}${cached}`)),
+        extension: cached,
+      };
+    } catch {}
+  const result = await renderPublicImage(bytes, extension, articleUrl);
+  // Unchanged sources are cheap to pass through again; only cache real work.
+  if (result.bytes !== bytes) {
+    await mkdir(cacheDir, { recursive: true });
+    const file = path.join(cacheDir, `${key}${result.extension}`);
+    const temp = `${file}.${process.pid}.tmp`;
+    await writeFile(temp, result.bytes);
+    await rename(temp, file);
+  }
+  return result;
+}
+
+async function renderPublicImage(bytes, extension, articleUrl) {
   if (!['.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif'].includes(extension))
     return { bytes, extension };
   let metadata;
