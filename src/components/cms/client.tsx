@@ -22,7 +22,10 @@ import '../../styles/reading.css';
 import '../../styles/x-post.css';
 import { CmsApp } from './CmsApp';
 import { initializeDraftSession } from './draft-session';
+import { startKeyTrace } from './key-trace';
 import { NotesPwaStatus } from './NotesPwaStatus';
+
+startKeyTrace();
 
 const root = document.getElementById('cms-root');
 

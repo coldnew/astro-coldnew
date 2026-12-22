@@ -1217,6 +1217,20 @@ export function createWorkspaceApi({
     sendJson,
   });
   const moveRoutes = createMoveRoutes({ store, getRequestBody, sendJson });
+  // Temporary iOS IME diagnostics (src/components/cms/key-trace.ts): the
+  // opted-in client's key events go to this server's log.
+  const keyTraceRoutes = [
+    {
+      method: 'POST',
+      path: '/api/cms/key-trace',
+      /** @param {{ req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse }} context */
+      handler: async ({ req, res }) => {
+        const body = String(await getRequestBody(req)).slice(0, 200_000);
+        console.log(`[key-trace] ${body}`);
+        sendJson(res, 200, { ok: true });
+      },
+    },
+  ];
   const uploadRoutes = createUploadRoutes({
     store,
     BLOG_DIR,
@@ -1262,6 +1276,7 @@ export function createWorkspaceApi({
     }
 
     try {
+      if (await dispatchRoutes(keyTraceRoutes, { req, res, url })) return;
       if (await dispatchRoutes(financeRoutes, { req, res, url })) return;
       if (await dispatchRoutes(publicationPreviewRoutes, { req, res, url }))
         return;
