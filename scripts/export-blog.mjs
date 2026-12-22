@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -16,6 +16,37 @@ import {
   publicationDir,
 } from './workspace-paths.mjs';
 
+/**
+ * Replace `output` with the finished `stage`. Another export may swap its
+ * own complete tree in at the same moment; then move that aside and retry.
+ * @param {string} stage
+ * @param {string} output
+ */
+async function swapIn(stage, output) {
+  for (let attempt = 0; ; attempt++) {
+    const old = `${output}.old-${process.pid}-${randomUUID()}`;
+    await rename(output, old).catch((error) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+    try {
+      await rename(stage, output);
+      await rm(old, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      const raced = ['ENOTEMPTY', 'EEXIST'].includes(
+        /** @type {NodeJS.ErrnoException} */ (error).code ?? ''
+      );
+      if (raced && attempt < 5) {
+        await rm(old, { recursive: true, force: true });
+        continue;
+      }
+      // Put the previous output back rather than leave none.
+      await rename(old, output).catch(() => {});
+      throw error;
+    }
+  }
+}
+
 export async function exportBlog({
   root = publicationDir(),
   notesRoot = pagesDir(),
@@ -25,7 +56,10 @@ export async function exportBlog({
     notesRoot,
   }).active();
   const ids = new Set(publications.map((entry) => entry.pageId));
-  const stage = `${output}.staging`;
+  // Each export stages on its own, so overlapping exports (a deploy and a
+  // leftover one) can never delete each other's files; the last rename wins
+  // with a complete tree.
+  const stage = `${output}.staging-${process.pid}-${randomUUID()}`;
   await rm(stage, { recursive: true, force: true });
   await mkdir(path.join(stage, 'blog'), { recursive: true });
   const assets = new Map();
@@ -104,8 +138,7 @@ export async function exportBlog({
       );
     }
     await mkdir(path.dirname(output), { recursive: true });
-    await rm(output, { recursive: true, force: true });
-    await rename(stage, output);
+    await swapIn(stage, output);
   } catch (error) {
     await rm(stage, { recursive: true, force: true });
     throw error;

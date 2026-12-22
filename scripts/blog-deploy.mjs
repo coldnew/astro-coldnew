@@ -124,6 +124,20 @@ async function ghPagesRun(repo, sha) {
     : null;
 }
 
+/**
+ * Whether any process of a deploy's process group is still running.
+ * @param {any} pid the group leader's pid, read back from JSON
+ */
+function aliveGroup(pid) {
+  if (!Number.isSafeInteger(pid) || pid <= 1) return false;
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (error) {
+    return /** @type {NodeJS.ErrnoException} */ (error).code === 'EPERM';
+  }
+}
+
 /** @param {any} pid a pid read back from JSON, possibly missing */
 function alive(pid) {
   if (!Number.isSafeInteger(pid) || pid <= 1) return false;
@@ -336,6 +350,9 @@ export function createBlogDeployer({
           BLOG_DEPLOY_ID: job.id,
         },
         stdio: ['ignore', 'pipe', 'pipe'],
+        // Its own process group: a restarted server waits for the whole
+        // deploy (build and export children included), not only deploy.sh.
+        detached: true,
       });
       // Read now: the child may have closed (and `child` been cleared)
       // before the state update below runs.
@@ -520,7 +537,8 @@ export function createBlogDeployer({
       // idempotent (rebuild, exact sync, commit only when changed).
       const stale = await read();
       if (stale.job?.state === 'running' && stale.job.pid !== process.pid) {
-        while (alive(stale.job.childPid)) await delay(2000);
+        while (aliveGroup(stale.job.childPid) || alive(stale.job.childPid))
+          await delay(2000);
         await update((state) => {
           state.requested = Math.max(
             state.requested,

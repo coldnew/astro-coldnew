@@ -382,3 +382,38 @@ process.exit(2);
   ]);
   expect(lastSteps).toEqual([]);
 });
+
+test('resume waits for a stopped deploy’s leftover children before deploying again', async () => {
+  const { spawn } = await import('node:child_process');
+  const f = await setup();
+  // A group whose leader exits at once while a child keeps running, like
+  // deploy.sh killed while its export still runs.
+  const leader = spawn('sh', ['-c', 'sleep 1.5 & exit 0'], {
+    detached: true,
+    stdio: 'ignore',
+  });
+  await new Promise((resolve) => leader.on('exit', resolve));
+  await mkdir(path.join(f.root, 'state'));
+  await writeFile(
+    path.join(f.root, 'state', 'state.json'),
+    JSON.stringify({
+      version: 1,
+      requested: 1,
+      job: {
+        id: 'old',
+        state: 'running',
+        stage: 'building',
+        request: 1,
+        entries: {},
+        pid: 999_999_999,
+        childPid: leader.pid,
+      },
+      live: null,
+    })
+  );
+  const started = Date.now();
+  await f.deployer.resume();
+  await f.deployer.idle();
+  expect(Date.now() - started).toBeGreaterThanOrEqual(1000);
+  expect(await f.runs()).toHaveLength(1);
+});

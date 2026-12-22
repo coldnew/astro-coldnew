@@ -646,3 +646,26 @@ test('confirmed offline attachment references export through the normal snapshot
     '/blog/_offline/'
   );
 });
+
+test('overlapping exports never leave a partial blog behind', async () => {
+  const { notesRoot, publicationsRoot, output, notes, publications } =
+    await setup();
+  const slugs = ['one', 'two', 'three', 'four', 'five', 'six'];
+  for (const slug of slugs) {
+    const note = await notes.save({
+      path: `${slug}.mdx`,
+      frontmatter: { title: slug },
+      markdown: `Body of ${slug}.`,
+    });
+    await publications.publish(note, { slug });
+  }
+  await Promise.all([
+    exportBlog({ root: publicationsRoot, notesRoot, output }),
+    exportBlog({ root: publicationsRoot, notesRoot, output }),
+    exportBlog({ root: publicationsRoot, notesRoot, output }),
+  ]);
+  for (const slug of slugs)
+    expect(
+      await readFile(path.join(output, `blog/${slug}.mdx`), 'utf8')
+    ).toContain(`Body of ${slug}.`);
+});
