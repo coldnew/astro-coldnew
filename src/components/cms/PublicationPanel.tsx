@@ -59,6 +59,8 @@ type Props = {
   revision: string;
   title: string;
   description: string;
+  /** The note's own tags (comma separated), used until a publication exists. */
+  tags?: string;
   blocked: boolean;
   canPublish?: boolean;
   onPublicationState?: (value: {
@@ -80,6 +82,7 @@ export function PublicationPanel({
   revision,
   title,
   description,
+  tags = '',
   blocked,
   canPublish = true,
   summaryReviewRequired = false,
@@ -102,7 +105,7 @@ export function PublicationPanel({
     description,
     slug: '',
     date: localDay(),
-    tags: '',
+    tags,
     series: '',
     seriesOrder: '',
     seriesLabel: '',
@@ -176,9 +179,12 @@ export function PublicationPanel({
               : data.description || description,
           slug: entry?.exportPath.replace(/\.mdx?$/, '') || '',
           date: String(data.date || new Date().toISOString()).slice(0, 10),
-          tags: Array.isArray(data.tags)
-            ? data.tags.join(', ')
-            : data.tags || '',
+          // A first publish starts from the note's own tags.
+          tags: !entry
+            ? tags
+            : Array.isArray(data.tags)
+              ? data.tags.join(', ')
+              : data.tags || '',
           series: data.series || '',
           seriesOrder: data.seriesOrder == null ? '' : String(data.seriesOrder),
           seriesLabel: data.seriesLabel || '',
@@ -191,7 +197,7 @@ export function PublicationPanel({
     return () => {
       current = false;
     };
-  }, [refresh, revision, initialized, title, description]);
+  }, [refresh, revision, initialized, title, description, tags]);
   const [deployment, setDeployment] = useState<Deployment | null>(null);
   const [commitNote, setCommitNote] = useState('');
   const pageId = (state.publication ?? state.previousPublication)?.pageId;

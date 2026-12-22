@@ -10653,6 +10653,7 @@ export function CmsApp() {
                 revision={revisionRef.current || ''}
                 title={form.title}
                 description={form.description}
+                tags={form.tags}
                 markdown={markdown}
                 annotations={form.annotations}
                 notByAi={declaresNotByAi(form.notByAi)}
