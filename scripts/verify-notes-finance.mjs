@@ -63,7 +63,10 @@ try {
     assert(res.ok, JSON.stringify(data));
     return data;
   };
-  for (const engine of [chromium, firefox]) {
+  const BROWSERS = (process.env.TEST_BROWSER ?? 'chromium,firefox').split(',');
+  for (const engine of [chromium, firefox].filter((e) =>
+    BROWSERS.includes(e.name())
+  )) {
     const workspace = (
       await api('workspaces', { name: `Finance ${engine.name()}` })
     ).workspace.id;
