@@ -5,6 +5,8 @@ import { requestAiProfile, withAiProfile } from '../ai-profile.mjs';
 import { generatePageSummary } from '../ai-summary.mjs';
 import { suggestPageTags } from '../ai-tags.mjs';
 import { HTML_SANDBOX_CSP } from '../attachment-types.mjs';
+import { ContentError } from '../content-store.mjs';
+import { parseTransactions } from '../finance-parse.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /**
@@ -139,6 +141,41 @@ export function createAiRoutes({
                 /** @param {Record<string, unknown>} tagPayload @param {AbortSignal} [signal] */
                 (tagPayload, signal) =>
                   ai.generate({ ...tagPayload, tier: 'fast' }, signal),
+                payload,
+                controller.signal
+              )
+            )
+          );
+        } finally {
+          res.off('close', cancel);
+        }
+        return;
+      },
+    },
+    {
+      // FIN-AI01: a sentence → draft transactions; nothing is written here.
+      method: 'POST',
+      path: '/api/cms/ai/finance-parse',
+      handler: async ({ req, res }) => {
+        res.setHeader('Cache-Control', 'no-store');
+        // The ledger's words stay on this network: no cloud endpoint.
+        if ((await ai.settings()).provider !== 'local')
+          throw new ContentError(
+            '一句話記帳只使用本機或內網的模型；請在設定 → AI 把端點設為本機模型（例如 LM Studio）',
+            409
+          );
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        res.on('close', cancel);
+        try {
+          const payload = parseJsonObject(await getRequestBody(req));
+          sendJson(
+            res,
+            200,
+            await inWorkspace(payload, () =>
+              parseTransactions(
+                /** @param {Record<string, unknown>} request @param {AbortSignal} [signal] */
+                (request, signal) => ai.generate(request, signal),
                 payload,
                 controller.signal
               )

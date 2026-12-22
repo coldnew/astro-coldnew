@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,6 +15,43 @@ const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-finance-entry-'))
 );
 let server, browser;
+// A stand-in local model for 一句話記帳: two items, the second on an unknown card.
+const prompts = [];
+const provider = createHttpServer(async (req, res) => {
+  let body = '';
+  for await (const chunk of req) body += chunk;
+  prompts.push(body);
+  res.setHeader('Content-Type', 'application/json');
+  res.end(
+    JSON.stringify({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              transactions: [
+                {
+                  kind: 'expense',
+                  amount: '一百八',
+                  payee: '全家',
+                  category: '飲食',
+                },
+                {
+                  kind: 'expense',
+                  amount: '135',
+                  payee: '星巴克',
+                  category: '飲食',
+                  account: '中信',
+                },
+              ],
+            }),
+          },
+          finish_reason: 'stop',
+        },
+      ],
+    })
+  );
+});
+await new Promise((resolve) => provider.listen(0, '127.0.0.1', resolve));
 try {
   const pages = path.join(root, 'pages');
   await mkdir(pages);
@@ -144,6 +182,81 @@ try {
     '記一筆'
   );
 
+  // 一句話記帳: only a local model, and only names reach it.
+  const settings = async (body) =>
+    fetch(`${origin}/api/workspace/settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...(await (await fetch(`${origin}/api/workspace/settings`)).json()),
+        ...body,
+      }),
+    });
+  await settings({
+    enabled: true,
+    model: 'fake',
+    endpoint: 'https://models.example.com/v1/chat/completions',
+  });
+  const cloud = await fetch(`${origin}/api/workspace/ai/finance-parse`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: '午餐 180', today: '2026-12-22' }),
+  });
+  assert.equal(cloud.status, 409, 'a cloud endpoint is refused');
+  assert.equal(prompts.length, 0);
+  await settings({
+    endpoint: `http://127.0.0.1:${provider.address().port}/v1/chat/completions`,
+  });
+  await fab.tap();
+  await sheet.waitFor({ state: 'visible' });
+  await sheet
+    .getByLabel('一句話記帳')
+    .fill('全家午餐一百八、星巴克 135 刷中信');
+  await sheet.getByRole('button', { name: '解析' }).tap();
+  const cards = sheet
+    .getByRole('list', { name: '待確認的交易' })
+    .getByRole('listitem');
+  await cards.nth(1).waitFor();
+  const sent = JSON.parse(
+    JSON.parse(prompts[0])
+      .messages.at(-1)
+      .content.match(/<note>\n([\s\S]*)\n<\/note>/)[1]
+  );
+  assert.deepEqual(Object.keys(sent), [
+    'sentence',
+    'today',
+    'accounts',
+    'categories',
+  ]);
+  assert.deepEqual(sent.accounts, ['錢包']);
+  const confirm = sheet.getByRole('button', { name: /全部確認|有欄位要補/ });
+  assert.equal(
+    await confirm.isDisabled(),
+    true,
+    'an unknown account blocks 全部確認'
+  );
+  // The unsure card moves into the keypad form to be fixed there.
+  await sheet.getByRole('button', { name: /^修改：星巴克/ }).tap();
+  assert.match(await amount.textContent(), /^135/);
+  assert.equal(await sheet.getByLabel('對象').inputValue(), '星巴克');
+  assert.equal(await cards.count(), 1);
+  await confirm.tap();
+  await sheet.waitFor({ state: 'hidden' });
+  const after = (await fin(`/transactions?workspace=${ws}&limit=10`)).entries;
+  assert(
+    after.some(
+      (item) =>
+        item.payee === '全家' &&
+        Math.abs(item.amount) === 18000 &&
+        item.category === '飲食'
+    ),
+    JSON.stringify(after)
+  );
+  assert(
+    !after.some((item) => item.payee === '星巴克'),
+    'the edited card is not saved yet'
+  );
+
   // Reduced motion: no slide-in.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await fab.tap();
@@ -238,10 +351,11 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    'chromium phone: ＋ sheet, keypad, recent categories, keyboard, save, Escape focus, reduced motion, 帳本 manifest, tab bar, 帳戶 tabs and ＋ from any tab passed'
+    'chromium phone: ＋ sheet, keypad, recent categories, keyboard, save, Escape focus, 一句話記帳 (local-only, names only, unsure card to keypad, confirm), reduced motion, 帳本 manifest, tab bar, 帳戶 tabs and ＋ from any tab passed'
   );
 } finally {
   await browser?.close();
   server?.kill();
+  provider.close();
   await rm(root, { recursive: true, force: true });
 }

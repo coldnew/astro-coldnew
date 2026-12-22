@@ -16,6 +16,7 @@ import {
   recentCategories,
 } from '../finance-app-model';
 import type { Shared } from './finance-types';
+import { type Draft, SentenceEntry } from './SentenceEntry';
 import { message } from './use-finance';
 
 const PHONE = '(pointer: coarse) and (max-width: 640px)';
@@ -75,6 +76,7 @@ export function QuickEntry({
   overview,
   call,
   onSaved,
+  workspace,
   onShowAccounts,
   focus = 0,
   sheet = false,
@@ -291,86 +293,114 @@ export function QuickEntry({
   );
   if (open.length > 0 && sheet) {
     const picks = recentCategories(overview.payees, overview.categories, kind);
+    // A draft card to fix: its fields fill the keypad form.
+    const edit = (draft: Draft) => {
+      touched.current = true;
+      setKind(draft.kind);
+      setAmount(draft.amount);
+      setPayee(draft.payee);
+      setCategory(draft.category);
+      if (draft.accountId) setAccountId(draft.accountId);
+      setToAccountId(draft.toAccountId);
+      setDate(draft.date);
+      setMemo(draft.memo);
+      setFeedback(undefined);
+    };
     return (
-      <form
-        className="fin-entry-sheet-form"
-        aria-label="記一筆"
-        onSubmit={submit}
-        onKeyDown={typeKey}
-      >
-        {kinds}
-        <output
-          className="fin-entry-amount"
-          aria-live="polite"
-          aria-label="金額"
+      <>
+        <SentenceEntry
+          overview={overview}
+          call={call}
+          onSaved={onSaved}
+          workspace={workspace}
+          defaultAccountId={accountId}
+          onEdit={edit}
+          onDone={onDone}
+        />
+        <form
+          className="fin-entry-sheet-form"
+          aria-label="記一筆"
+          onSubmit={submit}
+          onKeyDown={typeKey}
         >
-          <span>{amount || '0'}</span>
-          <small>{currency}</small>
-        </output>
-        {kind !== 'transfer' && (
-          <div className="fin-entry-picks" role="radiogroup" aria-label="分類">
-            {picks.slice(0, 12).map((path) => (
-              <button
-                key={path}
-                type="button"
-                role="radio"
-                aria-checked={category === path}
-                onClick={() => {
+          {kinds}
+          <output
+            className="fin-entry-amount"
+            aria-live="polite"
+            aria-label="金額"
+          >
+            <span>{amount || '0'}</span>
+            <small>{currency}</small>
+          </output>
+          {kind !== 'transfer' && (
+            <div
+              className="fin-entry-picks"
+              role="radiogroup"
+              aria-label="分類"
+            >
+              {picks.slice(0, 12).map((path) => (
+                <button
+                  key={path}
+                  type="button"
+                  role="radio"
+                  aria-checked={category === path}
+                  onClick={() => {
+                    touched.current = true;
+                    setCategory(category === path ? '' : path);
+                  }}
+                >
+                  {path}
+                </button>
+              ))}
+              <input
+                aria-label="分類"
+                placeholder={picks.length ? '其他分類' : '分類'}
+                list={`fin-categories-${kind}`}
+                value={picks.includes(category) ? '' : category}
+                onChange={(event) => {
                   touched.current = true;
-                  setCategory(category === path ? '' : path);
+                  setCategory(event.target.value);
                 }}
+              />
+            </div>
+          )}
+          <div className="fin-entry-pills">
+            {accountField}
+            {toField}
+            <input
+              aria-label="日期"
+              type="date"
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+            />
+            <input
+              aria-label="對象"
+              placeholder="對象"
+              list="fin-payees"
+              value={payee}
+              onChange={(event) => pickPayee(event.target.value)}
+            />
+            {toAmountField}
+          </div>
+          <div className="fin-keypad">
+            {KEYS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-label={key === '⌫' ? '刪除一位' : key}
+                onClick={() => press(key)}
               >
-                {path}
+                {key}
               </button>
             ))}
-            <input
-              aria-label="分類"
-              placeholder={picks.length ? '其他分類' : '分類'}
-              list={`fin-categories-${kind}`}
-              value={picks.includes(category) ? '' : category}
-              onChange={(event) => {
-                touched.current = true;
-                setCategory(event.target.value);
-              }}
-            />
           </div>
-        )}
-        <div className="fin-entry-pills">
-          {accountField}
-          {toField}
-          <input
-            aria-label="日期"
-            type="date"
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-          />
-          <input
-            aria-label="對象"
-            placeholder="對象"
-            list="fin-payees"
-            value={payee}
-            onChange={(event) => pickPayee(event.target.value)}
-          />
-          {toAmountField}
-        </div>
-        <div className="fin-keypad">
-          {KEYS.map((key) => (
-            <button
-              key={key}
-              type="button"
-              aria-label={key === '⌫' ? '刪除一位' : key}
-              onClick={() => press(key)}
-            >
-              {key}
-            </button>
-          ))}
-        </div>
-        {notice}
-        <button type="submit" className="fin-primary" disabled={busy}>
-          {busy ? '記錄中…' : '儲存'}
-        </button>
-        {lists}
-      </form>
+          {notice}
+          <button type="submit" className="fin-primary" disabled={busy}>
+            {busy ? '記錄中…' : '儲存'}
+          </button>
+          {lists}
+        </form>
+      </>
     );
   }
   if (open.length === 0)

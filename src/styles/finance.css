@@ -430,3 +430,19 @@
   .fin-app[data-standalone] .fin-tabs :is([data-fin-tab='overview'], [data-fin-tab='transactions'], [data-fin-tab='reports']) { display: none; }
   .fin-app[data-standalone]:is([data-tab='overview'], [data-tab='transactions'], [data-tab='reports']) .fin-tabs { display: none; }
 }
+
+/* FIN-AI01: one sentence → draft cards, above the keypad in the entry sheet. */
+.fin-app .fin-sentence { display: grid; gap: 8px; margin-bottom: 10px; }
+.fin-app .fin-sentence-form { display: flex; gap: 6px; }
+.fin-app .fin-sentence-form input { flex: 1; min-width: 0; min-height: 40px; border: 0; border-radius: 999px; padding: 0 14px; background: var(--ios-fill, rgba(118, 118, 128, .12)); font-size: 16px; }
+.fin-app .fin-sentence-form button { justify-content: center; width: 40px; min-height: 40px; border: 0; border-radius: 50%; background: var(--fin-text); color: var(--fin-bg); }
+.fin-app .fin-drafts { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fin-app .fin-draft { display: flex; align-items: stretch; border: 1px solid var(--fin-c-deddd9); border-radius: 12px; animation: fin-draft-in .2s ease-out both; }
+.fin-app .fin-draft > button:first-child { flex: 1; display: grid; grid-template-columns: auto 1fr; justify-items: start; gap: 2px 10px; padding: 10px 12px; border: 0; background: none; text-align: left; white-space: normal; }
+.fin-app .fin-draft strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+.fin-app .fin-draft small { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--fin-text-muted); }
+.fin-app .fin-draft-remove { border: 0; background: none; color: var(--fin-text-muted); }
+.fin-app .fin-unsure { color: var(--ios-orange, #ff9500); font-weight: 600; }
+.fin-app .fin-drafts-confirm { justify-content: center; min-height: 46px; border-radius: 12px; }
+@keyframes fin-draft-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .fin-app .fin-draft { animation: none; } }
