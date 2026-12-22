@@ -156,6 +156,19 @@ test('a deploy left running by a stopped server is redone on resume', async () =
   expect((await f.deployer.status('a')).page).toBe('live');
 });
 
+test('pages() reports every published article with the same states as status()', async () => {
+  const f = await setup();
+  f.entries.b = { snapshot: 'b1' };
+  expect(await f.deployer.pages()).toEqual({ a: 'unknown', b: 'unknown' });
+  await f.deployer.request();
+  await f.deployer.idle();
+  expect(await f.deployer.pages()).toEqual({ a: 'live', b: 'live' });
+  f.entries.b = { snapshot: 'b2' };
+  const pages = await f.deployer.pages();
+  expect(pages).toEqual({ a: 'live', b: 'pending' });
+  expect(pages.b).toBe((await f.deployer.status('b')).page);
+});
+
 test('check() makes a timed-out push live once the site serves it', async () => {
   const f = await setup({ serve: false });
   await f.deployer.request();

@@ -284,6 +284,11 @@ import {
   slugify,
   splitList,
 } from './post-values';
+import {
+  PUBLICATION_LABELS,
+  pagePublicationState,
+  usePublicationStates,
+} from './publication-status';
 import { QuickCapture } from './QuickCapture';
 import { type QuickCommand, QuickSwitcher } from './QuickSwitcher';
 import { breadcrumb, searchPages } from './quick-search';
@@ -1387,6 +1392,36 @@ export function CmsApp() {
   const selectedPostDates = selectedPost
     ? getPostTimelineDates(selectedPost)
     : null;
+  const { pages: publicationPages, refresh: refreshPublication } =
+    usePublicationStates();
+  const selectedPublication = selectedPost
+    ? publicationPages[selectedPost.id]
+    : undefined;
+  const selectedPublicationState = pagePublicationState(
+    selectedPost?.id,
+    publicationPages,
+    publishingEnabled
+  );
+  // A published page whose saved note differs from its public snapshot.
+  const [publicationChanged, setPublicationChanged] = useState(false);
+  const selectedPublicationSnapshot = selectedPublication?.publishedAt;
+  const selectedPostRevision = selectedPost?.revision;
+  useEffect(() => {
+    setPublicationChanged(false);
+    if (!selectedPath || !selectedPublicationSnapshot) return;
+    const abort = new AbortController();
+    fetch(
+      // The revision re-checks after every save.
+      `/api/workspace/publication?path=${encodeURIComponent(selectedPath)}&revision=${encodeURIComponent(selectedPostRevision ?? '')}`,
+      { signal: abort.signal }
+    )
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result) => {
+        if (result) setPublicationChanged(result.changed === true);
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [selectedPath, selectedPublicationSnapshot, selectedPostRevision]);
   const annotationController = useContextAnnotations({
     editor,
     session: mdxSession,
@@ -8682,6 +8717,7 @@ export function CmsApp() {
               setSidebarOpen(false);
               pageActions.onNewChild(path);
             }}
+            publication={publicationPages}
             onFavorite={(path) => {
               const page = pageByPath(path);
               if (page) void libraryActions.onFavorite([page], !page.favorite);
@@ -9054,6 +9090,29 @@ export function CmsApp() {
             className="cms-topbar-actions"
             hidden={!activeRef.current && !selectedPath}
           >
+            {selectedPost && !selectedPost.deletedAt && (
+              <span
+                className="cms-publication-chip"
+                data-state={selectedPublicationState}
+                title={
+                  selectedPublication
+                    ? `Blog：${PUBLICATION_LABELS[selectedPublicationState]}${
+                        publicationChanged ? '，筆記有未發布修改' : ''
+                      }（發布於 ${new Date(
+                        selectedPublication.publishedAt
+                      ).toLocaleString('zh-TW')}）`
+                    : publishingEnabled
+                      ? '這篇筆記尚未發布到 Blog'
+                      : '此工作區的筆記不會發布到 Blog'
+                }
+              >
+                <Globe size={12} aria-hidden="true" />
+                {PUBLICATION_LABELS[selectedPublicationState]}
+                {publicationChanged && selectedPublication
+                  ? ' · 有未發布修改'
+                  : ''}
+              </span>
+            )}
             <div
               className="cms-save-status"
               role="status"
@@ -10649,6 +10708,7 @@ export function CmsApp() {
             {selectedPath && (publishingEnabled || selectedPost?.published) && (
               <PublicationPanel
                 key={selectedPath}
+                onPublicationState={refreshPublication}
                 path={selectedPath}
                 revision={revisionRef.current || ''}
                 title={form.title}

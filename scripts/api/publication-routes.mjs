@@ -101,6 +101,26 @@ export function createPublicationRoutes({
       },
     },
     {
+      // Every published page at once, for the page list and header badges.
+      method: 'GET',
+      path: '/api/cms/publication-states',
+      handler: async ({ res }) => {
+        const manifest = await publications.manifest();
+        const live = deployer ? await deployer.pages() : null;
+        /** @type {Record<string, { state: string; url: string; publishedAt: string }>} */
+        const pages = {};
+        for (const [pageId, entry] of Object.entries(manifest.entries ?? {}))
+          pages[pageId] = {
+            state: live?.[pageId] ?? 'published',
+            url: entry.url,
+            publishedAt: entry.publishedAt,
+          };
+        res.setHeader('Cache-Control', 'no-store');
+        sendJson(res, 200, { deploys: Boolean(deployer), pages });
+        return;
+      },
+    },
+    {
       method: 'POST',
       path: (pathname) =>
         ['/api/cms/publish', '/api/cms/unpublish'].includes(pathname),

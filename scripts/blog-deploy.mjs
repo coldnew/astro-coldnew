@@ -629,15 +629,56 @@ export function createBlogDeployer({
     const online = state.live
       ? (state.live.entries[pageId] ?? null)
       : undefined;
-    let page;
-    if (online === undefined) page = current ? 'unknown' : 'private';
-    else if (online === current) page = current ? 'live' : 'private';
-    else if (running && (job.entries?.[pageId] ?? null) === current)
-      page = 'deploying';
-    else if (job?.state === 'failed' || view.job?.state === 'interrupted')
-      page = 'failed';
-    else page = 'pending';
+    const page = pageState(state, view, running, pageId, current, online);
     return { ...view, page, online, current };
+  }
+
+  /**
+   * One article's live state.
+   * @param {any} state
+   * @param {{ job: any }} view
+   * @param {boolean} running
+   * @param {string} pageId
+   * @param {string | null} current
+   * @param {string | null | undefined} online
+   */
+  function pageState(state, view, running, pageId, current, online) {
+    const job = state.job;
+    if (online === undefined) return current ? 'unknown' : 'private';
+    if (online === current) return current ? 'live' : 'private';
+    if (running && (job.entries?.[pageId] ?? null) === current)
+      return 'deploying';
+    if (job?.state === 'failed' || view.job?.state === 'interrupted')
+      return 'failed';
+    return 'pending';
+  }
+
+  /** Live state of every article in the current manifest, by page id. */
+  async function pages() {
+    const state = await read();
+    const job = state.job;
+    const running =
+      job?.state === 'running' && (job.pid === process.pid || alive(job.pid));
+    const view = {
+      job: job && {
+        state: running
+          ? 'running'
+          : job.state === 'running'
+            ? 'interrupted'
+            : job.state,
+      },
+    };
+    const entries = (await manifest()).entries ?? {};
+    /** @type {Record<string, string>} */
+    const result = {};
+    for (const [pageId, entry] of Object.entries(entries)) {
+      const current = entry?.snapshot ?? null;
+      const online = state.live
+        ? (state.live.entries[pageId] ?? null)
+        : undefined;
+      result[pageId] = pageState(state, view, running, pageId, current, online);
+    }
+    return result;
   }
 
   /**
@@ -692,6 +733,7 @@ export function createBlogDeployer({
     request,
     status,
     check,
+    pages,
     retry: request,
     /** Resume a deploy a stopped server left unfinished. */
     resume: async () => {

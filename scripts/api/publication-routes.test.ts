@@ -737,3 +737,18 @@ test('publication routes match only their method and exact path and refuse cross
   }
   expect(await f.wire('GET', '/api/publication')).toEqual(PASSED_ON);
 });
+
+test('publication-states lists only published pages, as published without a deployer', async () => {
+  const f = await setup();
+  const empty = await f.call('GET', '/api/workspace/publication-states');
+  expect(empty.status).toBe(200);
+  expect(empty.headers['cache-control']).toBe('no-store');
+  expect(JSON.parse(empty.body)).toEqual({ deploys: false, pages: {} });
+
+  expect((await publish(f, 'post.mdx')).publication).toBeTruthy();
+  const result = await f.raw('GET', '/api/cms/publication-states');
+  expect(Object.keys(result.pages)).toEqual(['post']);
+  expect(result.pages.post).toMatchObject({ state: 'published' });
+  expect(typeof result.pages.post.url).toBe('string');
+  expect(typeof result.pages.post.publishedAt).toBe('string');
+});

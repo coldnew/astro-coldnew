@@ -3075,3 +3075,13 @@ body:has(.cms-annotation-rail) .cms-outline-nav { visibility: hidden; }
 .cms-archify-regenerate-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .cms-archify-regenerate p { margin: 4px 0; font-size: 13px; }
 .cms-archify-regenerate [role='alert'] { color: var(--cms-danger); }
+
+/* Blog publication status: page list marker and editor header chip. */
+.cms-tree-publication { display: inline-flex; flex: none; margin-left: auto; color: var(--note-green); }
+.cms-tree-publication[data-state='pending'], .cms-tree-publication[data-state='deploying'], .cms-tree-publication[data-state='unknown'] { color: var(--note-orange); }
+.cms-tree-publication[data-state='failed'] { color: var(--note-red); }
+.cms-publication-chip { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--cms-border); border-radius: 999px; font-size: 12px; line-height: 1.5; white-space: nowrap; color: var(--cms-text-muted); }
+.cms-publication-chip[data-state='live'], .cms-publication-chip[data-state='published'] { border-color: color-mix(in srgb, var(--note-green) 45%, transparent); color: var(--note-green); }
+.cms-publication-chip[data-state='pending'], .cms-publication-chip[data-state='deploying'], .cms-publication-chip[data-state='unknown'] { border-color: color-mix(in srgb, var(--note-orange) 45%, transparent); color: var(--note-orange); }
+.cms-publication-chip[data-state='failed'] { border-color: color-mix(in srgb, var(--note-red) 45%, transparent); color: var(--note-red); }
+@media (max-width: 640px) { .cms-publication-chip { padding: 2px 6px; font-size: 11px; } }

@@ -1,6 +1,18 @@
-import { FileText, MoreHorizontal, Plus, Star, Trash2 } from 'lucide-react';
+import {
+  FileText,
+  Globe,
+  MoreHorizontal,
+  Plus,
+  Star,
+  Trash2,
+} from 'lucide-react';
 import { type DragEvent, useEffect, useRef, useState } from 'react';
 import { flattenPageTree, type TreePage } from './page-tree';
+import {
+  type PagePublication,
+  PUBLIC_STATES,
+  PUBLICATION_LABELS,
+} from './publication-status';
 
 export type WorkspacePage = TreePage & {
   published: boolean;
@@ -28,6 +40,8 @@ type Props = {
   onSelect: (path: string) => Promise<void>;
   /** Hover "+" on a row: create a child page under it. */
   onAddChild?: (path: string) => void | Promise<void>;
+  /** Published pages by id; others show no blog marker. */
+  publication?: Record<string, PagePublication>;
   /** iPhone: swipe a row left to reveal these. */
   onFavorite?: (path: string) => void;
   onTrash?: (path: string) => void;
@@ -56,6 +70,7 @@ export function PageTree({
   locked,
   onMove,
   onAddChild,
+  publication,
   onFavorite,
   onTrash,
 }: Props) {
@@ -275,6 +290,22 @@ export function PageTree({
             )}
             <span>{page.title}</span>
             {page.template && <small className="cms-tree-badge">範本</small>}
+            {(() => {
+              const state = publication?.[page.id]?.state;
+              if (!state || !PUBLIC_STATES.has(state)) return null;
+              const label = `Blog：${PUBLICATION_LABELS[state]}`;
+              return (
+                <span
+                  className="cms-tree-publication"
+                  data-state={state}
+                  role="img"
+                  aria-label={label}
+                  title={label}
+                >
+                  <Globe size={12} aria-hidden="true" />
+                </span>
+              );
+            })()}
           </button>
           {onAddChild && !page.deletedAt && (
             <span className="cms-tree-actions">
