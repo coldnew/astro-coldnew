@@ -595,7 +595,7 @@ function parseThreadsAuthor(title: string) {
   return { author: title, handle: '' };
 }
 
-function ThreadsBlock({ props, update, blockId }: Parameters<Renderer>[0]) {
+function ThreadsBlock({ props, update }: Parameters<Renderer>[0]) {
   const url = String(props.url ?? '');
   const [draft, setDraft] = useState(url);
   const [busy, setBusy] = useState(false);
