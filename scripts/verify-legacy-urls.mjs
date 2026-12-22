@@ -102,10 +102,11 @@ try {
     }
     metadata++;
   }
+  const browsers = (process.env.TEST_BROWSER ?? 'chromium,firefox').split(',');
   for (const [name, engine] of [
     ['chromium', chromium],
     ['firefox', firefox],
-  ]) {
+  ].filter(([name]) => browsers.includes(name))) {
     const browser = withoutServiceWorker(await engine.launch());
     try {
       const page = await browser.newPage();

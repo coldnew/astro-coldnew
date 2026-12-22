@@ -9,6 +9,9 @@ EXPECTED_REMOTE="git@github.com:coldnew/coldnew.github.io.git"
 
 cd "$ROOT_DIR"
 export PATH="$ROOT_DIR/node_modules/.bin:$PATH"
+# Playwright's Firefox cannot start on this Mac (macOS 27.4 blocks its content
+# process). GitHub CI still runs verify:release in Firefox; set TEST_BROWSER to override.
+export TEST_BROWSER="${TEST_BROWSER:-chromium}"
 
 # `::step::<command>` lines start a step in the notes server's deploy view.
 step() { echo "::step::$*"; }
