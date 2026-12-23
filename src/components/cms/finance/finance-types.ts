@@ -11,9 +11,13 @@ export type Account = {
   sort: number;
   /** Credit card limit in minor units; 0 when none is set. */
   creditLimit?: number;
+  /** A named group such as 「美股帳戶」; '' is 未分組. */
+  groupName?: string;
   balance: number;
   /** Market value of an investment account's holdings. */
   invested?: number;
+  /** What those holdings cost (average cost), for the gain badge. */
+  investedCost?: number;
   uncleared: number;
 };
 type Payee = {

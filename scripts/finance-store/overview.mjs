@@ -32,14 +32,21 @@ export function createFinanceOverview({
       .all(workspace);
     for (const row of accounts) safe(row.balance);
     // Investment accounts: market value of what they hold, next to cash.
-    /** @type {Map<string, number>} */
+    /** @type {Map<string, { value: number, cost: number }>} */
     const held = new Map();
-    for (const item of holdingsAt(workspace, today()))
-      held.set(
-        item.accountId,
-        safe((held.get(item.accountId) ?? 0) + item.value)
-      );
-    for (const row of accounts) row.invested = held.get(row.id) ?? 0;
+    for (const item of holdingsAt(workspace, today())) {
+      const sum = held.get(item.accountId) ?? { value: 0, cost: 0 };
+      held.set(item.accountId, {
+        value: safe(sum.value + item.value),
+        // An unpriced holding counts as 0 value; leave its cost out too.
+        cost: safe(sum.cost + (item.price === null ? 0 : item.cost)),
+      });
+    }
+    for (const row of accounts) {
+      row.invested = held.get(row.id)?.value ?? 0;
+      // What the holdings cost, for the gain badge on the account list.
+      row.investedCost = held.get(row.id)?.cost ?? 0;
+    }
     const categories = db
       .prepare(
         'SELECT * FROM categories WHERE workspace=? ORDER BY kind,sort,name'

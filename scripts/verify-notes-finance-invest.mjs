@@ -221,6 +221,27 @@ try {
     validate(ledger);
     assert.equal(ledger.trades.filter((t) => t.workspace === ws).length, 4);
 
+    // 帳戶: a named group, the account's cash plus holdings, and a gain badge.
+    await app.getByRole('tab', { name: '帳戶' }).click();
+    await app.getByRole('button', { name: '編輯帳戶 證券戶' }).click();
+    await app.getByLabel('群組').fill('美股帳戶');
+    await app
+      .locator('.fin-account-edit')
+      .getByRole('button', { name: '儲存' })
+      .click();
+    const group = app.getByRole('group', { name: '美股帳戶' });
+    await group.getByText('證券戶', { exact: true }).waitFor();
+    assert.match(
+      await group.locator('.fin-gain').textContent(),
+      /^持股(獲利|虧損) \d+\.\d{2}% [▲▼]$/
+    );
+    assert.equal(
+      JSON.parse(
+        await readFile(path.join(root, 'finance', 'ledger.json'), 'utf8')
+      ).accounts.find((a) => a.id === broker).groupName,
+      '美股帳戶'
+    );
+
     await page.setViewportSize({ width: 390, height: 800 });
     assert.equal(
       await page.evaluate(
@@ -232,7 +253,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: buys with fees, oversell refused, sell, dividend, split, manual price, average cost and gains, performance chart and allocation, net worth with holdings, trade cash locked in the ledger, delete with its income and 390px passed.`
+      `${name}: buys with fees, oversell refused, sell, dividend, split, manual price, average cost and gains, performance chart and allocation, net worth with holdings, trade cash locked in the ledger, delete with its income, account group with gain badge and 390px passed.`
     );
   }
 } catch (error) {

@@ -9,6 +9,13 @@ import {
   cleanAmount,
   money,
 } from '../finance-app-model';
+import {
+  accountGroups,
+  accountWorth,
+  groupTotals,
+  holdingGain,
+  monogram,
+} from './account-list';
 import { creditUsage } from './credit';
 import type { Account, Shared } from './finance-types';
 import { RatesSection } from './RatesSection';
@@ -34,6 +41,7 @@ export function AccountsTab({
     type: 'bank',
     opening: '',
     creditLimit: '',
+    groupName: '',
   });
   const [reconciling, setReconciling] = useState<Account | null>(null);
   const create = async (event: FormEvent) => {
@@ -72,13 +80,33 @@ export function AccountsTab({
       onError(message(reason));
     }
   };
-  const groups = ACCOUNT_TYPES.map(([type, label]) => ({
-    type,
-    label,
-    accounts: overview.accounts.filter(
-      (item) => item.type === type && !item.archived
-    ),
-  })).filter((group) => group.accounts.length);
+  const archive = (account: Account) =>
+    update(
+      account,
+      { archived: !account.archived },
+      account.archived
+        ? `已取消封存「${account.name}」`
+        : `已封存「${account.name}」`
+    );
+  const remove = async (account: Account) => {
+    if (
+      !window.confirm(
+        `刪除帳戶「${account.name}」？只有沒有交易的帳戶可以刪除。`
+      )
+    )
+      return;
+    try {
+      await call('/accounts/delete', { id: account.id });
+      setEditing('');
+      onSaved(`已刪除帳戶「${account.name}」`);
+    } catch (reason) {
+      onError(message(reason));
+    }
+  };
+  const groups = accountGroups(overview.accounts);
+  const groupNames = [
+    ...new Set(overview.accounts.map((item) => item.groupName ?? '')),
+  ].filter(Boolean);
   const archived = overview.accounts.filter((item) => item.archived);
   const row = (account: Account) =>
     editing === account.id ? (
@@ -105,6 +133,16 @@ export function AccountsTab({
           value={draft.opening}
           onChange={(event) =>
             setDraft({ ...draft, opening: event.target.value })
+          }
+        />
+        <input
+          aria-label="群組"
+          placeholder="群組（例如 美股帳戶）"
+          list="fin-account-groups"
+          maxLength={40}
+          value={draft.groupName}
+          onChange={(event) =>
+            setDraft({ ...draft, groupName: event.target.value })
           }
         />
         {draft.type === 'credit' && (
@@ -141,6 +179,22 @@ export function AccountsTab({
         <button type="button" onClick={() => setEditing('')}>
           取消
         </button>
+        {/* On a phone the row shows only the pencil; the rest is here. */}
+        <span className="fin-account-edit-more">
+          <button type="button" onClick={() => setReconciling(account)}>
+            對帳
+          </button>
+          <button type="button" onClick={() => void archive(account)}>
+            {account.archived ? '取消封存' : '封存'}
+          </button>
+          <button
+            type="button"
+            className="fin-danger"
+            onClick={() => void remove(account)}
+          >
+            刪除
+          </button>
+        </span>
       </li>
     ) : (
       <li key={account.id}>
@@ -149,6 +203,9 @@ export function AccountsTab({
           className="fin-account-main"
           onClick={() => onShowAccount(account.id)}
         >
+          <span className="fin-account-icon" aria-hidden="true">
+            {monogram(account.name)}
+          </span>
           <span>
             <strong>{account.name}</strong>
             <small>
@@ -157,11 +214,18 @@ export function AccountsTab({
             </small>
             <CreditMeter account={account} />
           </span>
-          <span className={account.balance < 0 ? 'fin-out' : ''}>
-            {money(account.balance, account.currency)}
+          <span className="fin-account-worth">
+            <span className={accountWorth(account) < 0 ? 'fin-out' : ''}>
+              {money(accountWorth(account), account.currency)}
+            </span>
+            <GainBadge account={account} />
           </span>
         </button>
-        <button type="button" onClick={() => setReconciling(account)}>
+        <button
+          type="button"
+          className="fin-account-action"
+          onClick={() => setReconciling(account)}
+        >
           對帳
         </button>
         <button
@@ -173,6 +237,7 @@ export function AccountsTab({
               name: account.name,
               type: account.type,
               opening: amountText(account.opening, account.currency),
+              groupName: account.groupName ?? '',
               creditLimit: account.creditLimit
                 ? amountText(account.creditLimit, account.currency)
                 : '',
@@ -183,36 +248,16 @@ export function AccountsTab({
         </button>
         <button
           type="button"
-          onClick={() =>
-            void update(
-              account,
-              { archived: !account.archived },
-              account.archived
-                ? `已取消封存「${account.name}」`
-                : `已封存「${account.name}」`
-            )
-          }
+          className="fin-account-action"
+          onClick={() => void archive(account)}
         >
           {account.archived ? '取消封存' : '封存'}
         </button>
         <button
           type="button"
           aria-label={`刪除帳戶 ${account.name}`}
-          className="fin-danger"
-          onClick={async () => {
-            if (
-              !window.confirm(
-                `刪除帳戶「${account.name}」？只有沒有交易的帳戶可以刪除。`
-              )
-            )
-              return;
-            try {
-              await call('/accounts/delete', { id: account.id });
-              onSaved(`已刪除帳戶「${account.name}」`);
-            } catch (reason) {
-              onError(message(reason));
-            }
-          }}
+          className="fin-danger fin-account-action"
+          onClick={() => void remove(account)}
         >
           <Trash2 size={14} aria-hidden="true" />
         </button>
@@ -264,23 +309,28 @@ export function AccountsTab({
           <Plus size={15} aria-hidden="true" /> 新增帳戶
         </button>
       </form>
+      <datalist id="fin-account-groups">
+        {groupNames.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
       {groups.map((group) => (
-        <section key={group.type} aria-label={group.label}>
-          <h2>
-            {group.label}
+        <details
+          key={group.key}
+          className="fin-account-group"
+          aria-label={group.label}
+          open
+        >
+          <summary>
+            <h2>{group.label}</h2>
             <small>
-              {Object.entries(
-                group.accounts.reduce<Record<string, number>>((sum, item) => {
-                  sum[item.currency] = (sum[item.currency] ?? 0) + item.balance;
-                  return sum;
-                }, {})
-              )
-                .map(([currency, balance]) => money(balance, currency))
+              {Object.entries(groupTotals(group.accounts))
+                .map(([currency, total]) => money(total, currency))
                 .join(' · ')}
             </small>
-          </h2>
+          </summary>
           <ul className="fin-account-rows">{group.accounts.map(row)}</ul>
-        </section>
+        </details>
       ))}
       {reconciling && (
         <ReconcileDialog
@@ -311,6 +361,20 @@ export function AccountsTab({
 }
 
 /** Available credit and a usage bar for a card with a limit. */
+/** Gain on an investment account's holdings, green up and red down. */
+function GainBadge({ account }: { account: Account }) {
+  const gain = holdingGain(account);
+  if (gain === null) return null;
+  const up = gain >= 0;
+  return (
+    <span className={`fin-gain ${up ? 'fin-gain-up' : 'fin-gain-down'}`}>
+      <span className="fin-visually-hidden">持股{up ? '獲利' : '虧損'} </span>
+      {Math.abs(gain * 100).toFixed(2)}%{' '}
+      <span aria-hidden="true">{up ? '▲' : '▼'}</span>
+    </span>
+  );
+}
+
 export function CreditMeter({ account }: { account: Account }) {
   const usage = creditUsage(account);
   if (!usage) return null;

@@ -458,3 +458,27 @@
 .fin-app .fin-answer p { margin: 2px 0; font-size: 13px; }
 .fin-app .fin-answer ul { margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid var(--fin-c-deddd9); list-style: none; font-size: 14px; }
 .fin-app .fin-answer li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; font-variant-numeric: tabular-nums; }
+
+/* FIN-UX03: account list like a phone banking app: named groups, letter icons, gain badges. */
+.fin-account-group { margin-bottom: 18px; }
+.fin-account-group > summary { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; cursor: pointer; list-style: none; }
+.fin-account-group > summary::-webkit-details-marker { display: none; }
+.fin-account-group > summary::before { content: '›'; display: inline-block; width: 12px; color: var(--fin-text-muted); transition: transform .15s; }
+.fin-account-group[open] > summary::before { transform: rotate(90deg); }
+.fin-account-group > summary h2 { flex: 1; margin: 0; }
+.fin-account-group > summary small { color: var(--fin-text-muted); font-variant-numeric: tabular-nums; }
+.fin-app .fin-account-main { align-items: center; }
+.fin-account-main > .fin-account-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--fin-surface-muted); color: var(--fin-text); font-size: 17px; font-weight: 600; }
+.fin-account-main > .fin-account-icon + span { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.fin-account-main > .fin-account-worth { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.fin-gain { padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+.fin-gain-up { background: color-mix(in srgb, var(--fin-c-7e9b8d) 18%, transparent); color: var(--fin-c-7e9b8d); }
+.fin-gain-down { background: color-mix(in srgb, var(--fin-c-b34f46) 14%, transparent); color: var(--fin-c-b34f46); }
+@media (prefers-reduced-motion: reduce) { .fin-account-group > summary::before { transition: none; } }
+.fin-account-main strong, .fin-account-main small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fin-account-edit-more { display: none; }
+@media (max-width: 600px) {
+  .fin-account-rows .fin-account-action { display: none; }
+  .fin-account-edit { flex-wrap: wrap; }
+  .fin-account-edit-more { display: flex; gap: 6px; width: 100%; }
+}

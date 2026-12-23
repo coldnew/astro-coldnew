@@ -8,7 +8,7 @@ import { fail } from './values.mjs';
 
 /** @import { FinanceAtomic, FinanceRow } from '../finance-types' */
 
-export const FINANCE_SCHEMA_VERSION = 14;
+export const FINANCE_SCHEMA_VERSION = 15;
 
 /**
  * Opens data/finance.sqlite under the root, migrates it to the current
@@ -260,6 +260,23 @@ export async function openFinanceDatabase(root) {
           .user_version < 14
       )
         db.exec('PRAGMA user_version=14');
+      // v15: named account groups (「美股帳戶」); '' is 未分組.
+      if (
+        !db
+          .prepare('PRAGMA table_info(accounts)')
+          .all()
+          .some(
+            (column) => /** @type {FinanceRow} */ (column).name === 'groupName'
+          )
+      )
+        db.exec(
+          "ALTER TABLE accounts ADD COLUMN groupName TEXT NOT NULL DEFAULT ''"
+        );
+      if (
+        /** @type {FinanceRow} */ (db.prepare('PRAGMA user_version').get())
+          .user_version < 15
+      )
+        db.exec('PRAGMA user_version=15');
     });
     const files = createFinanceSource(root);
     atomic(() => files.initialize(db, { legacy: version > 0 && version < 3 }));

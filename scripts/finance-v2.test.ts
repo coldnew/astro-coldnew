@@ -89,6 +89,7 @@ it('upgrades a v1 ledger: account types, used categories, statuses', async () =>
     type: 'bank',
     archived: 0,
     creditLimit: 0,
+    groupName: '',
   });
   expect(upgraded.transactions[0]).toMatchObject({
     status: 'uncleared',
@@ -150,6 +151,24 @@ it('accounts: types, rename, archive, order and safe deletion', async () => {
     (await source()).accounts.find((row: any) => row.id === limited.id)
       .creditLimit
   ).toBe(5000050);
+  // Named groups: kept in the source, trimmed, at most 40 characters.
+  expect(card.groupName).toBe('');
+  const broker = await newAccount('券商', {
+    type: 'investment',
+    groupName: ' 美股帳戶 ',
+  });
+  expect(broker.groupName).toBe('美股帳戶');
+  expect(
+    store.updateAccount(W, { id: broker.id, groupName: '' }).groupName
+  ).toBe('');
+  expect(() =>
+    store.updateAccount(W, { id: broker.id, groupName: 'x'.repeat(41) })
+  ).toThrow('帳戶群組格式無效');
+  store.updateAccount(W, { id: broker.id, groupName: '台股' });
+  expect(
+    (await source()).accounts.find((row: any) => row.id === broker.id).groupName
+  ).toBe('台股');
+  store.deleteAccount(W, broker.id);
   store.deleteAccount(W, limited.id);
   spend(card.id);
   expect(() => store.deleteAccount(W, card.id)).toThrow('請改用封存');

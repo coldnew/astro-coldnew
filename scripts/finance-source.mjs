@@ -31,7 +31,7 @@ export const FINANCE_SOURCE_FORMAT = 'notes-finance';
  * v11: credit card limits on accounts.
  * v12: savings goals.
  */
-export const FINANCE_SOURCE_VERSION = 12;
+export const FINANCE_SOURCE_VERSION = 13;
 export const RECEIPT_FILE = /^[a-f0-9]{64}\.(jpg|png|webp|gif|pdf)$/;
 export const TRADE_KINDS = ['buy', 'sell', 'dividend', 'split'];
 export const SCHEDULE_FREQUENCIES = ['day', 'week', 'month', 'year'];
@@ -62,6 +62,7 @@ const tables = {
       'archived',
       'sort',
       'creditLimit',
+      'groupName',
     ],
     'id',
   ],
@@ -325,6 +326,16 @@ export function upgradeFinanceSource(input) {
   // v11 → v12: no savings goals yet.
   if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 11)
     data = { ...data, version: 12, goals: [] };
+  // v12 → v13: accounts not in a named group yet.
+  if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 12)
+    data = {
+      ...data,
+      version: 13,
+      accounts: (data.accounts ?? []).map((/** @type {any} */ row) => ({
+        ...row,
+        groupName: '',
+      })),
+    };
   return data;
 }
 /**
@@ -424,6 +435,7 @@ export function validateFinanceSource(input) {
       !integer(row.sort, 1e9) ||
       !integer(row.creditLimit, 1e12) ||
       row.creditLimit < 0 ||
+      !isText(row.groupName, 40) ||
       accounts.has(row.id) ||
       names.has(key)
     )
