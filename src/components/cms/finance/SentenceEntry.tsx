@@ -1,9 +1,12 @@
 import { Camera, Sparkles, X } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { uniqueId } from '../browser-utils';
+import type { Entry } from '../finance-app-model';
 import { cleanAmount, dayText, money } from '../finance-app-model';
 import { aiRequest } from '../ServerSettings';
 import type { Shared } from './finance-types';
+import { type Answer, LedgerAnswer } from './LedgerAnswer';
+import { type LedgerQuery, queryParams, summarize } from './ledger-question';
 import { message } from './use-finance';
 
 /** What /ai/finance-parse returns (scripts/finance-parse.mjs). */
@@ -91,6 +94,7 @@ export function SentenceEntry({
   const [cards, setCards] = useState<Card[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [answer, setAnswer] = useState<Answer | null>(null);
   const request = useRef<AbortController>(undefined);
   const accounts = overview.accounts.filter((item) => !item.archived);
   const name = (id: string) => accounts.find((item) => item.id === id)?.name;
@@ -105,7 +109,10 @@ export function SentenceEntry({
     setBusy(true);
     setError('');
     try {
-      const { drafts } = await aiRequest<{ drafts: Draft[] }>(
+      const { drafts = [], query } = await aiRequest<{
+        drafts?: Draft[];
+        query?: LedgerQuery;
+      }>(
         route,
         {
           ...input,
@@ -120,6 +127,28 @@ export function SentenceEntry({
         },
         controller.signal
       );
+      if (query) {
+        // The numbers come from the ledger, not from the model.
+        const load = (range: { from: string; to: string }) =>
+          call<{ entries: Entry[]; more: boolean }>(
+            '/transactions',
+            undefined,
+            queryParams(query, range)
+          );
+        const [now, before] = await Promise.all([
+          load(query),
+          query.previous ? load(query.previous) : null,
+        ]);
+        controller.signal.throwIfAborted();
+        setAnswer({
+          query,
+          now: summarize(now.entries, query),
+          before: before && summarize(before.entries, query),
+          capped: now.more || Boolean(before?.more),
+        });
+        setText('');
+        return;
+      }
       if (!drafts.length)
         setError(receipt ? '這張照片裡沒有讀到交易' : '這句話裡沒有找到交易');
       setCards((list) => [
@@ -191,8 +220,8 @@ export function SentenceEntry({
     <div className="fin-sentence">
       <form className="fin-sentence-form" onSubmit={parse}>
         <input
-          aria-label="一句話記帳"
-          placeholder="說一句：全家午餐 180、星巴克 135 刷國泰"
+          aria-label="一句話記帳或提問"
+          placeholder="記一句或問一句：全家午餐 180／這個月吃飯花多少"
           enterKeyHint="send"
           value={text}
           disabled={busy}
@@ -219,6 +248,13 @@ export function SentenceEntry({
         <p className="fin-muted" role="status">
           讀取中…
         </p>
+      )}
+      {answer && (
+        <LedgerAnswer
+          answer={answer}
+          accountName={(id) => name(id)}
+          onClose={() => setAnswer(null)}
+        />
       )}
       {error && (
         <p className="fin-entry-error" role="alert">

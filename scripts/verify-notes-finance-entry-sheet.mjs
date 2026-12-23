@@ -22,6 +22,25 @@ const provider = createHttpServer(async (req, res) => {
   for await (const chunk of req) body += chunk;
   prompts.push(body);
   res.setHeader('Content-Type', 'application/json');
+  // A question (FIN-AI03): the model only picks the filters.
+  if (body.includes('question'))
+    return res.end(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                kind: 'expense',
+                period: '這個月',
+                compare: true,
+                category: '飲食',
+              }),
+            },
+            finish_reason: 'stop',
+          },
+        ],
+      })
+    );
   // A receipt photo: one total, no card on it.
   if (body.includes('image_url'))
     return res.end(
@@ -246,7 +265,7 @@ try {
   await fab.tap();
   await sheet.waitFor({ state: 'visible' });
   await sheet
-    .getByLabel('一句話記帳')
+    .getByLabel('一句話記帳或提問')
     .fill('全家午餐一百八、星巴克 135 刷中信');
   await sheet.getByRole('button', { name: '解析' }).tap();
   const cards = sheet
@@ -325,6 +344,54 @@ try {
   assert(bought, 'receipt transaction saved');
   assert.equal(bought.date, '2026-12-20');
   assert.match(JSON.stringify(bought), /IMG_0001\.jpg/, 'receipt attached');
+
+  // 問帳本: the total comes from the ledger (全家 180 today + 全聯 438 on
+  // 12/20, both 飲食); the model sees the question and names only.
+  await fab.tap();
+  await sheet.waitFor({ state: 'visible' });
+  await sheet
+    .getByLabel('一句話記帳或提問')
+    .fill('這個月吃飯花多少？跟上個月比');
+  await sheet.getByRole('button', { name: '解析' }).tap();
+  const answer = sheet.locator('.fin-answer');
+  await answer.waitFor();
+  const asked = JSON.parse(
+    JSON.parse(prompts.at(-1))
+      .messages.at(-1)
+      .content.match(/<note>\n([\s\S]*)\n<\/note>/)[1]
+  );
+  assert.deepEqual(Object.keys(asked), [
+    'question',
+    'today',
+    'accounts',
+    'categories',
+  ]);
+  const said = await answer.innerText();
+  // Expected from the ledger itself: every 飲食 expense this month.
+  const month = new Date().toISOString().slice(0, 7);
+  const all = (await fin(`/transactions?workspace=${ws}&limit=100`)).entries;
+  const food = all.filter(
+    (item) =>
+      item.kind === 'expense' &&
+      item.date.startsWith(month) &&
+      /^飲食(\/|$)/.test(item.category)
+  );
+  const total = food.reduce((sum, item) => sum + Math.abs(item.amount), 0);
+  assert(
+    food.some((item) => item.payee === '全聯'),
+    'the receipt counts'
+  );
+  assert.match(said, new RegExp(`TWD\\s${(total / 100).toFixed(2)}`), said);
+  assert.match(said, new RegExp(`支出 ${food.length} 筆`), said);
+  assert.match(said, /上個月\sTWD/, said);
+  assert.equal(
+    (await fin(`/transactions?workspace=${ws}&limit=100`)).entries.length,
+    all.length,
+    'asking saves nothing'
+  );
+  await answer.getByRole('button', { name: '關閉回答' }).tap();
+  assert.equal(await answer.count(), 0);
+  await page.keyboard.press('Escape');
 
   // Reduced motion: no slide-in.
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -420,7 +487,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    'chromium phone: ＋ sheet, keypad, recent categories, keyboard, save, Escape focus, 一句話記帳 and 拍收據 (finance-only local model, names only, unsure card to keypad, confirm, receipt attached), reduced motion, 帳本 manifest, tab bar, 帳戶 tabs and ＋ from any tab passed'
+    'chromium phone: ＋ sheet, keypad, recent categories, keyboard, save, Escape focus, 一句話記帳, 拍收據 and 問帳本 (finance-only local model, names only, unsure card to keypad, confirm, receipt attached), reduced motion, 帳本 manifest, tab bar, 帳戶 tabs and ＋ from any tab passed'
   );
 } finally {
   await browser?.close();

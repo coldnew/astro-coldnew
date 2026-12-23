@@ -449,3 +449,12 @@
 .fin-app .fin-sentence-photo { position: relative; display: grid; place-items: center; flex: none; width: 40px; min-height: 40px; border-radius: 50%; background: var(--ios-fill); cursor: pointer; }
 .fin-app .fin-sentence-photo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .fin-app .fin-sentence-photo[aria-disabled='true'] { opacity: .5; }
+
+/* FIN-AI03: the answer card under the 問／記 box. */
+.fin-app .fin-answer { margin: 8px 0; padding: 12px 14px; border: 1px solid var(--fin-c-deddd9); border-radius: 12px; background: var(--fin-bg); }
+.fin-app .fin-answer header { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--fin-text-muted); }
+.fin-app .fin-answer header button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: inherit; }
+.fin-app .fin-answer > strong { display: block; margin: 4px 0 2px; font-size: 28px; font-variant-numeric: tabular-nums; }
+.fin-app .fin-answer p { margin: 2px 0; font-size: 13px; }
+.fin-app .fin-answer ul { margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid var(--fin-c-deddd9); list-style: none; font-size: 14px; }
+.fin-app .fin-answer li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; font-variant-numeric: tabular-nums; }

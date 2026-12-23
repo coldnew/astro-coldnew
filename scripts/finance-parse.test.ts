@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isQuestion,
   matchName,
   mentionedAccount,
   normalizeDrafts,
@@ -7,6 +8,7 @@ import {
   parseTransactions,
   readReceipt,
   resolveDate,
+  resolvePeriod,
 } from './finance-parse.mjs';
 
 describe('parseAmount', () => {
@@ -283,5 +285,175 @@ describe('accounts the model left out', () => {
       unsaidAccountUncertain: true,
     });
     expect(draft).toMatchObject({ accountId: 'cash', uncertain: ['account'] });
+  });
+});
+
+describe('FIN-AI03 questions', () => {
+  it.each([
+    ['這個月吃飯花多少', true],
+    ['跟上個月比呢？', true],
+    ['星巴克總共花了幾次', true],
+    ['今天全家午餐 180、星巴克 135 刷國泰', false],
+    ['昨天搭計程車兩百五', false],
+  ])('isQuestion(%s) → %s', (text, expected) => {
+    expect(isQuestion(text)).toBe(expected);
+  });
+
+  // 2026-12-23 is a Wednesday.
+  it.each([
+    ['', '2026-12-01', '2026-12-23', '本月', '2026-11-01', '2026-11-30'],
+    ['這個月', '2026-12-01', '2026-12-23', '本月', '2026-11-01', '2026-11-30'],
+    [
+      '上個月',
+      '2026-11-01',
+      '2026-11-30',
+      '上個月',
+      '2026-10-01',
+      '2026-10-31',
+    ],
+    ['這週', '2026-12-21', '2026-12-23', '本週', '2026-12-14', '2026-12-20'],
+    ['上週', '2026-12-14', '2026-12-20', '上週', '2026-12-07', '2026-12-13'],
+    [
+      '最近7天',
+      '2026-12-17',
+      '2026-12-23',
+      '最近 7 天',
+      '2026-12-10',
+      '2026-12-16',
+    ],
+    [
+      '近三十天',
+      '2026-11-24',
+      '2026-12-23',
+      '最近 30 天',
+      '2026-10-25',
+      '2026-11-23',
+    ],
+    ['今年', '2026-01-01', '2026-12-23', '今年', '2025-01-01', '2025-12-31'],
+    ['昨天', '2026-12-22', '2026-12-22', '昨天', '2026-12-21', '2026-12-21'],
+    [
+      '二月',
+      '2026-02-01',
+      '2026-02-28',
+      '2026 年 2 月',
+      '2026-01-01',
+      '2026-01-31',
+    ],
+    [
+      '2025-03',
+      '2025-03-01',
+      '2025-03-31',
+      '2025 年 3 月',
+      '2025-02-01',
+      '2025-02-28',
+    ],
+  ])('resolvePeriod(%s)', (raw, from, to, label, prevFrom, prevTo) => {
+    const period = resolvePeriod(raw, '2026-12-23');
+    expect([period.from, period.to, period.label]).toEqual([from, to, label]);
+    expect([period.previous.from, period.previous.to]).toEqual([
+      prevFrom,
+      prevTo,
+    ]);
+  });
+
+  it('a month that has not come yet this year means last year', () => {
+    expect(resolvePeriod('12月', '2026-03-05').from).toBe('2025-12-01');
+  });
+
+  const names = {
+    today: '2026-12-23',
+    accounts: [
+      { id: 'cash', name: '錢包' },
+      { id: 'cathay', name: '國泰世華信用卡' },
+    ],
+    categories: [
+      { path: '飲食/午餐', kind: 'expense' },
+      { path: '飲食/咖啡', kind: 'expense' },
+      { path: '薪水', kind: 'income' },
+    ],
+  };
+
+  it('turns a question into a query without showing the model amounts', async () => {
+    const seen: string[] = [];
+    const { query } = (await parseTransactions(
+      async ({ context }) => {
+        seen.push(context);
+        return {
+          text: '```json\n{"kind":"expense","period":"這個月","compare":true,"category":"支出：飲食","account":"國泰","payee":""}\n```',
+        };
+      },
+      { text: '這個月吃飯刷國泰花多少？跟上個月比', ...names }
+    )) as unknown as {
+      query: Record<string, unknown>;
+    };
+    expect(query).toEqual({
+      kind: 'expense',
+      from: '2026-12-01',
+      to: '2026-12-23',
+      label: '本月',
+      previous: { from: '2026-11-01', to: '2026-11-30', label: '上個月' },
+      category: '飲食',
+      accountId: 'cathay',
+      payee: '',
+      uncertain: [],
+    });
+    expect(JSON.parse(seen[0])).toEqual({
+      question: '這個月吃飯刷國泰花多少？跟上個月比',
+      today: '2026-12-23',
+      accounts: ['錢包', '國泰世華信用卡'],
+      categories: ['支出：飲食/午餐', '支出：飲食/咖啡', '收入：薪水'],
+    });
+  });
+
+  it('flags names it cannot resolve and drops the comparison unless asked', async () => {
+    const { query } = (await parseTransactions(
+      async () => ({
+        text: '{"kind":"expense","period":"上週","category":"旅遊","account":"玉山","payee":"星巴克"}',
+      }),
+      { text: '上週星巴克花多少', ...names }
+    )) as unknown as { query: Record<string, unknown> };
+    expect(query).toMatchObject({
+      from: '2026-12-14',
+      previous: null,
+      category: '',
+      accountId: '',
+      payee: '星巴克',
+      uncertain: ['category', 'account'],
+    });
+  });
+
+  it('takes names the question says outright over the model', async () => {
+    const ask = async (text: string, answer: Record<string, unknown>) =>
+      (
+        (await parseTransactions(
+          async () => ({
+            text: JSON.stringify({ kind: 'expense', ...answer }),
+          }),
+          { text, ...names }
+        )) as unknown as { query: Record<string, unknown> }
+      ).query;
+    // The model picked the parent, or nothing: the question said 咖啡.
+    expect((await ask('這個月咖啡花多少', { category: '飲食' })).category).toBe(
+      '飲食/咖啡'
+    );
+    expect((await ask('這個月咖啡花多少', {})).category).toBe('飲食/咖啡');
+    // 薪水 is an income category, whatever kind the model chose.
+    expect(await ask('今年薪水總共多少', { period: '今年' })).toMatchObject({
+      kind: 'income',
+      category: '薪水',
+    });
+    // An account name the model also put in payee is dropped from payee.
+    expect(
+      await ask('上週國泰刷了多少', { period: '上週', payee: '國泰' })
+    ).toMatchObject({ accountId: 'cathay', payee: '' });
+  });
+
+  it('refuses an answer that is not a query', async () => {
+    await expect(
+      parseTransactions(async () => ({ text: '這個月你花了很多' }), {
+        text: '這個月花多少',
+        ...names,
+      })
+    ).rejects.toThrow('看不懂這個問題');
   });
 });
