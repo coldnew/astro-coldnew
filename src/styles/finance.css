@@ -565,3 +565,12 @@
 .fin-inbox > li > span { display: grid; flex: 1; min-width: 0; }
 .fin-inbox > li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fin-inbox small { color: var(--fin-text-muted); white-space: normal; }
+
+/* AI 建議分類 (FIN-AI05). */
+.fin-suggest { display: grid; gap: 8px; margin: 16px 0; }
+.fin-suggest-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fin-suggest-list li { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--fin-surface-muted); }
+.fin-suggest-list li > span { display: grid; flex: 1; min-width: 0; }
+.fin-suggest-list small { color: var(--fin-text-muted); }
+.fin-suggest-list select { max-width: 50%; }
+.fin-suggest-actions { display: flex; gap: 8px; }

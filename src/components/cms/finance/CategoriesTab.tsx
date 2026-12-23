@@ -2,6 +2,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { uniqueId } from '../browser-utils';
 import { type Category, categoryTree } from '../finance-app-model';
+import { CategorySuggestions } from './CategorySuggestions';
 import { missingCategories } from './category-template';
 import type { Shared } from './finance-types';
 import { PayeesSection } from './PayeesSection';
@@ -214,6 +215,13 @@ export function CategoriesTab({
           還沒有分類。記帳時輸入的新分類也會出現在這裡。
         </p>
       )}
+      <CategorySuggestions
+        overview={overview}
+        call={call}
+        version={version}
+        onSaved={onSaved}
+        onError={onError}
+      />
       <RulesSection
         overview={overview}
         call={call}

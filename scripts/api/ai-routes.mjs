@@ -5,7 +5,11 @@ import { requestAiProfile, withAiProfile } from '../ai-profile.mjs';
 import { generatePageSummary } from '../ai-summary.mjs';
 import { suggestPageTags } from '../ai-tags.mjs';
 import { HTML_SANDBOX_CSP } from '../attachment-types.mjs';
-import { parseTransactions, readReceipt } from '../finance-parse.mjs';
+import {
+  parseTransactions,
+  readReceipt,
+  suggestCategories,
+} from '../finance-parse.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /**
@@ -157,7 +161,8 @@ export function createAiRoutes({
       method: 'POST',
       path: (pathname) =>
         pathname === '/api/cms/ai/finance-parse' ||
-        pathname === '/api/cms/ai/finance-receipt',
+        pathname === '/api/cms/ai/finance-receipt' ||
+        pathname === '/api/cms/ai/finance-categorize',
       handler: async ({ req, res, url }) => {
         res.setHeader('Cache-Control', 'no-store');
         const controller = new AbortController();
@@ -172,7 +177,9 @@ export function createAiRoutes({
             // notes endpoint or a workspace's model.
             await (url.pathname.endsWith('/finance-receipt')
               ? readReceipt
-              : parseTransactions)(
+              : url.pathname.endsWith('/finance-categorize')
+                ? suggestCategories
+                : parseTransactions)(
               /** @param {Record<string, unknown>} request @param {AbortSignal} [signal] */
               (request, signal) =>
                 ai.generate({ ...request, use: 'finance' }, signal),

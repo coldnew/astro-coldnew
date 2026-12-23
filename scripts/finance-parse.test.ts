@@ -9,6 +9,7 @@ import {
   readReceipt,
   resolveDate,
   resolvePeriod,
+  suggestCategories,
 } from './finance-parse.mjs';
 
 describe('parseAmount', () => {
@@ -462,5 +463,64 @@ describe('FIN-AI03 questions', () => {
         ...names,
       })
     ).rejects.toThrow('看不懂這個問題');
+  });
+});
+
+describe('suggestCategories', () => {
+  const categories = [
+    { path: '飲食/午餐', kind: 'expense' as const },
+    { path: '交通/計程車', kind: 'expense' as const },
+    { path: '薪資/薪水', kind: 'income' as const },
+  ];
+  it('sends payee and memo only and keeps answers from the list', async () => {
+    let context = '';
+    const { suggestions } = await suggestCategories(
+      async (request) => {
+        context = request.context;
+        return {
+          text: '{"suggestions":[{"key":"a","category":"支出：飲食/午餐"},{"key":"b","category":"薪資/薪水"},{"key":"c","category":"娛樂"},{"key":"x","category":"飲食/午餐"}]}',
+        };
+      },
+      {
+        items: [
+          {
+            key: 'a',
+            kind: 'expense',
+            payee: '全家',
+            memo: '便當',
+            amount: 180,
+          },
+          { key: 'b', kind: 'expense', payee: '公司', memo: '' },
+          { key: 'c', kind: 'expense', payee: '威秀', memo: '' },
+        ],
+        categories,
+      }
+    );
+    // b is an expense, so an income category is refused; c is not listed.
+    expect(suggestions).toEqual([{ key: 'a', category: '飲食/午餐' }]);
+    const sent = JSON.parse(context);
+    expect(Object.keys(sent.items[0])).toEqual([
+      'key',
+      'kind',
+      'payee',
+      'memo',
+    ]);
+    expect(context).not.toContain('180');
+  });
+  it('refuses without categories or with too many items', async () => {
+    const generate = async () => ({ text: '[]' });
+    await expect(
+      suggestCategories(generate, { items: [], categories: [] })
+    ).rejects.toThrow('請先建立分類');
+    await expect(
+      suggestCategories(generate, {
+        items: Array.from({ length: 31 }, (_, i) => ({
+          key: String(i),
+          kind: 'expense',
+          payee: 'x',
+        })),
+        categories,
+      })
+    ).rejects.toThrow('一次最多 30 筆');
   });
 });
