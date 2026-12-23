@@ -89,8 +89,11 @@ export function StockSheet({
   accountName,
   onBack,
   onTrade,
+  watching = false,
 }: Pick<Shared, 'call' | 'onError' | 'version' | 'workspace'> & {
   holding: Holding;
+  /** A watched symbol you don't hold: prices only, no trades or returns. */
+  watching?: boolean;
   trades: Trade[];
   accountName: string;
   onBack: () => void;
@@ -157,24 +160,26 @@ export function StockSheet({
       <button type="button" className="fin-broker-back" onClick={onBack}>
         <ChevronLeft size={18} aria-hidden="true" /> {accountName}
       </button>
-      <div className="fin-segmented fin-broker-views" role="tablist">
-        {(
-          [
-            ['overview', '概覽'],
-            ['trades', '交易'],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={view === key}
-            onClick={() => setView(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {!watching && (
+        <div className="fin-segmented fin-broker-views" role="tablist">
+          {(
+            [
+              ['overview', '概覽'],
+              ['trades', '交易'],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={view === key}
+              onClick={() => setView(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <header className="fin-broker-head">
         <StockLogo
           workspace={workspace}
@@ -249,21 +254,23 @@ export function StockSheet({
               ))}
             </div>
           </div>
-          <div className="fin-stock-actions">
-            <button
-              type="button"
-              onClick={() => onTrade('buy', holding.price ?? '')}
-            >
-              買入
-            </button>
-            <button
-              type="button"
-              disabled={!(quantity > 0)}
-              onClick={() => onTrade('sell', holding.price ?? '')}
-            >
-              賣出
-            </button>
-          </div>
+          {!watching && (
+            <div className="fin-stock-actions">
+              <button
+                type="button"
+                onClick={() => onTrade('buy', holding.price ?? '')}
+              >
+                買入
+              </button>
+              <button
+                type="button"
+                disabled={!(quantity > 0)}
+                onClick={() => onTrade('sell', holding.price ?? '')}
+              >
+                賣出
+              </button>
+            </div>
+          )}
           {day && (
             <section aria-label="今日表現">
               <h3>
@@ -313,84 +320,90 @@ export function StockSheet({
               </dl>
             </section>
           )}
-          <section aria-label="統計">
-            <h3>統計</h3>
-            <dl className="fin-stock-stats">
-              {holding.price !== null && (
-                <div>
-                  <dt>
-                    <abbr title="內部報酬率：依每筆買入、賣出、股利的日期與金額，加上今天的市值，換算成年化報酬率；選近幾年時，以期初持股按當天收盤價視為買入">
-                      IRR
-                    </abbr>
-                    <small> 年化 · </small>
-                    <select
-                      aria-label="IRR 期間"
-                      value={irrRange}
-                      onChange={(event) =>
-                        setIrrRange(event.target.value as typeof irrRange)
+          {!watching && (
+            <section aria-label="統計">
+              <h3>統計</h3>
+              <dl className="fin-stock-stats">
+                {holding.price !== null && (
+                  <div>
+                    <dt>
+                      <abbr title="內部報酬率：依每筆買入、賣出、股利的日期與金額，加上今天的市值，換算成年化報酬率；選近幾年時，以期初持股按當天收盤價視為買入">
+                        IRR
+                      </abbr>
+                      <small> 年化 · </small>
+                      <select
+                        aria-label="IRR 期間"
+                        value={irrRange}
+                        onChange={(event) =>
+                          setIrrRange(event.target.value as typeof irrRange)
+                        }
+                      >
+                        <option value="all">全部期間</option>
+                        <option value="1y">近 1 年</option>
+                        <option value="2y">近 2 年</option>
+                        <option value="5y">近 5 年</option>
+                      </select>
+                    </dt>
+                    <dd
+                      className={
+                        irr === null
+                          ? 'fin-muted'
+                          : irr >= 0
+                            ? 'fin-in'
+                            : 'fin-out'
                       }
                     >
-                      <option value="all">全部期間</option>
-                      <option value="1y">近 1 年</option>
-                      <option value="2y">近 2 年</option>
-                      <option value="5y">近 5 年</option>
-                    </select>
-                  </dt>
-                  <dd
-                    className={
-                      irr === null
-                        ? 'fin-muted'
-                        : irr >= 0
-                          ? 'fin-in'
-                          : 'fin-out'
-                    }
-                  >
-                    {irr === null
-                      ? '價格不足'
-                      : `${irr >= 0 ? '▲' : '▼'} ${signedPercent(irr, 2)}`}
-                  </dd>
-                </div>
-              )}
-              <div>
-                <dt>持有股數</dt>
-                <dd>{quantity.toLocaleString()} 股</dd>
-              </div>
-              <div>
-                <dt>平均成本</dt>
-                <dd>{number(Number(holding.average))}</dd>
-              </div>
-              <div>
-                <dt>市值</dt>
-                <dd>{money(holding.value, currency)}</dd>
-              </div>
-              {day?.change != null && quantity > 0 && (
+                      {irr === null
+                        ? '價格不足'
+                        : `${irr >= 0 ? '▲' : '▼'} ${signedPercent(irr, 2)}`}
+                    </dd>
+                  </div>
+                )}
                 <div>
-                  <dt>今天的損益</dt>
-                  <dd className={day.change >= 0 ? 'fin-in' : 'fin-out'}>
-                    {money(Math.round(day.change * quantity * 100), currency)}
+                  <dt>持有股數</dt>
+                  <dd>{quantity.toLocaleString()} 股</dd>
+                </div>
+                <div>
+                  <dt>平均成本</dt>
+                  <dd>{number(Number(holding.average))}</dd>
+                </div>
+                <div>
+                  <dt>市值</dt>
+                  <dd>{money(holding.value, currency)}</dd>
+                </div>
+                {day?.change != null && quantity > 0 && (
+                  <div>
+                    <dt>今天的損益</dt>
+                    <dd className={day.change >= 0 ? 'fin-in' : 'fin-out'}>
+                      {money(Math.round(day.change * quantity * 100), currency)}
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt>未實現損益</dt>
+                  <dd
+                    className={holding.unrealized >= 0 ? 'fin-in' : 'fin-out'}
+                  >
+                    {money(holding.unrealized, currency)}
                   </dd>
                 </div>
-              )}
-              <div>
-                <dt>未實現損益</dt>
-                <dd className={holding.unrealized >= 0 ? 'fin-in' : 'fin-out'}>
-                  {money(holding.unrealized, currency)}
-                </dd>
-              </div>
-              <div>
-                <dt>已實現損益＋股利</dt>
-                <dd>{money(holding.realized + holding.dividends, currency)}</dd>
-              </div>
-              <div>
-                <dt>總收益</dt>
-                <dd className={earned >= 0 ? 'fin-in' : 'fin-out'}>
-                  {money(earned, currency)}
-                  {holding.cost > 0 &&
-                    ` (${signedPercent(earned / holding.cost, 2)})`}
-                </dd>
-              </div>
-            </dl>
-          </section>
+                <div>
+                  <dt>已實現損益＋股利</dt>
+                  <dd>
+                    {money(holding.realized + holding.dividends, currency)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>總收益</dt>
+                  <dd className={earned >= 0 ? 'fin-in' : 'fin-out'}>
+                    {money(earned, currency)}
+                    {holding.cost > 0 &&
+                      ` (${signedPercent(earned / holding.cost, 2)})`}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+          )}
         </>
       ) : (
         <ul className="fin-broker-trades" aria-label={`${holding.symbol} 交易`}>

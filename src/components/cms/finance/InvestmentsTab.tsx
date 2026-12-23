@@ -6,8 +6,10 @@ import { ask, askText } from './ask';
 import type { Shared } from './finance-types';
 import type { TradeDraft } from './InvestmentAccount';
 import { PortfolioSections } from './PortfolioSections';
+import { StockSheet } from './StockSheet';
 import { message } from './use-finance';
 import { Watchlist } from './Watchlist';
+import type { WatchRow } from './watch-rows';
 
 export type Holding = {
   accountId: string;
@@ -67,6 +69,7 @@ export function InvestmentsTab({
   const [accountId, setAccountId] = useState('');
   const [data, setData] = useState<{ holdings: Holding[]; trades: Trade[] }>();
   const [local, setLocal] = useState(0);
+  const [watching, setWatching] = useState<WatchRow | null>(null);
   const [form, setForm] = useState({
     kind: 'buy' as Trade['kind'],
     accountId: brokers[0]?.id ?? '',
@@ -116,6 +119,36 @@ export function InvestmentsTab({
       return false;
     }
   };
+  if (watching)
+    return (
+      <StockSheet
+        call={call}
+        onError={onError}
+        version={version + local}
+        workspace={workspace}
+        watching
+        holding={{
+          accountId: '',
+          symbol: watching.symbol,
+          name: watching.name,
+          currency: watching.currency,
+          quantity: '0',
+          cost: 0,
+          average: '0',
+          price: watching.price === null ? null : String(watching.price),
+          priceDate: watching.date,
+          priceSource: '',
+          value: 0,
+          unrealized: 0,
+          realized: 0,
+          dividends: 0,
+        }}
+        trades={[]}
+        accountName="投資"
+        onBack={() => setWatching(null)}
+        onTrade={() => {}}
+      />
+    );
   // The watchlist needs no broker: watching prices comes before trading.
   if (!brokers.length)
     return (
@@ -127,6 +160,7 @@ export function InvestmentsTab({
           holdings={[]}
           onSaved={onSaved}
           onError={onError}
+          onShowWatch={setWatching}
         />
         <p className="fin-empty">
           還沒有投資帳戶。在「帳戶」新增類型為「投資」的帳戶（例如證券戶），就能記錄買賣、股利與持股。
@@ -216,6 +250,7 @@ export function InvestmentsTab({
           onSaved={onSaved}
           onError={onError}
           onShowStock={onShowStock}
+          onShowWatch={setWatching}
         />
       )}
       {Object.entries(byCurrency).map(([currency, sum]) => (

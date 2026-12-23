@@ -197,6 +197,13 @@ try {
     await watch.getByLabel('加入自選股代號').fill('0050');
     await watch.getByRole('button', { name: '加入' }).click();
     await watch.getByRole('listitem', { name: '自選股 0050' }).waitFor();
+    // A watched symbol you don't hold opens a price-only page.
+    await watch.getByRole('button', { name: '查看 0050 行情' }).click();
+    await app.getByRole('heading', { name: '0050' }).waitFor();
+    const sheet = app.locator('.fin-stock');
+    assert.equal(await sheet.getByRole('button', { name: '買入' }).count(), 0);
+    assert.equal(await sheet.getByRole('tab', { name: '交易' }).count(), 0);
+    await app.getByRole('button', { name: '投資', exact: true }).click();
     await watch.getByRole('button', { name: '移除 0050' }).click();
     await watch
       .getByRole('listitem', { name: '自選股 0050' })

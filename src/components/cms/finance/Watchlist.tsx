@@ -6,7 +6,7 @@ import { signedPercent } from './investment-account';
 import { StockLogo } from './StockLogo';
 import type { PriceRow } from './stock-sheet';
 import { message } from './use-finance';
-import { type WatchItem, watchRows } from './watch-rows';
+import { type WatchItem, type WatchRow, watchRows } from './watch-rows';
 
 const price = (value: number) =>
   value.toLocaleString('zh-TW', { maximumFractionDigits: 2 });
@@ -20,9 +20,12 @@ export function Watchlist({
   onSaved,
   onError,
   onShowStock,
+  onShowWatch,
 }: Pick<Shared, 'call' | 'version' | 'workspace' | 'onSaved' | 'onError'> & {
   holdings: Holding[];
   onShowStock?: (accountId: string, symbol: string) => void;
+  /** Opens the price page of a watched symbol that isn't held. */
+  onShowWatch?: (row: WatchRow) => void;
 }) {
   const [watch, setWatch] = useState<WatchItem[]>([]);
   const [prices, setPrices] = useState<Record<string, PriceRow[]>>({});
@@ -126,8 +129,15 @@ export function Watchlist({
                     {body}
                   </button>
                 ) : (
-                  <div className="fin-watch-row">
-                    {body}
+                  <div className="fin-watch-item">
+                    <button
+                      type="button"
+                      className="fin-watch-row"
+                      aria-label={`查看 ${row.symbol} 行情`}
+                      onClick={() => onShowWatch?.(row)}
+                    >
+                      {body}
+                    </button>
                     <button
                       type="button"
                       className="fin-watch-remove"
