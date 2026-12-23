@@ -33,10 +33,10 @@ rtk proxy mkcert -CAROOT
 
 ```sh
 C="$HOME/Library/Application Support/blog-notes/lego/certificates"
-rtk proxy env NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22,192.168.64.0/24 NOTES_TLS_CERT="$C/coldnew.duckdns.org.crt" NOTES_TLS_KEY="$C/coldnew.duckdns.org.key" NOTES_ALSO_HTTP_PORT=4321 node --import tsx scripts/notes-server.ts --host 0.0.0.0 --port 443
+rtk proxy env NOTES_ALLOW_FROM=10.147.20.0/24,192.168.100.0/22,192.168.64.0/24 NOTES_TLS_CERT="$C/coldnew.duckdns.org.crt" NOTES_TLS_KEY="$C/coldnew.duckdns.org.key" NOTES_ALSO_HTTP_PORT=4321 node --max-old-space-size=384 --import tsx scripts/notes-server.ts --host 0.0.0.0 --port 443
 ```
 
-開啟 `https://coldnew.duckdns.org/app`。macOS 允許一般使用者監聽 443。`~/Library/LaunchAgents/org.coldnew.notes-cert.plist` 每天 04:17 執行 `notes-cert.sh`，到期前 30 天內才會續期（紀錄在 `~/Library/Logs/notes-cert.log`）；伺服器每 12 小時重新讀取憑證，續期後不必重啟，讀取失敗則沿用目前憑證。HTTP 與 HTTPS 是不同 origin，裝置上的草稿不會自動搬移，切換前先確認舊網址已儲存。
+`--max-old-space-size=384` 讓 Node 及早回收記憶體：實際使用的資料約 80–200 MB，不設上限時暫時的垃圾會讓 RSS 衝到 800 MB 以上。開啟 `https://coldnew.duckdns.org/app`。macOS 允許一般使用者監聽 443。`~/Library/LaunchAgents/org.coldnew.notes-cert.plist` 每天 04:17 執行 `notes-cert.sh`，到期前 30 天內才會續期（紀錄在 `~/Library/Logs/notes-cert.log`）；伺服器每 12 小時重新讀取憑證，續期後不必重啟，讀取失敗則沿用目前憑證。HTTP 與 HTTPS 是不同 origin，裝置上的草稿不會自動搬移，切換前先確認舊網址已儲存。
 
 ## 啟動（mkcert 範例）
 

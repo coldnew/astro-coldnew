@@ -1,7 +1,8 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
-import { readFile, realpath } from 'node:fs/promises';
+import { open, realpath } from 'node:fs/promises';
 import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import {
   HTML_SANDBOX_CSP,
   INLINE,
@@ -10,6 +11,9 @@ import {
 } from '../attachment-types.mjs';
 import { ContentError } from '../content-store.mjs';
 import { PASS } from './route-table.mjs';
+
+// Whole files up to this size are sent in one piece; larger ones are streamed.
+const STREAM_FROM = 1024 * 1024;
 
 /**
  * Workspace attachments read back from the pages folder, and the notes
@@ -61,31 +65,49 @@ export function createAssetRoutes({
             'Content-Disposition',
             `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(target))}`
           );
-        const bytes = await readFile(target);
+        const file = await open(target).catch((error) => {
+          if (error.code === 'ENOENT')
+            throw new ContentError('找不到附件。', 404);
+          throw error;
+        });
         // Video players (Safari in particular) need byte ranges to play and seek.
         res.setHeader('Accept-Ranges', 'bytes');
-        const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
-        if (range && (range[1] || range[2])) {
-          const size = bytes.length;
-          const start = range[1]
-            ? Number(range[1])
-            : Math.max(0, size - Number(range[2]));
-          const end =
-            range[1] && range[2]
-              ? Math.min(Number(range[2]), size - 1)
-              : size - 1;
-          if (start >= size || start > end) {
-            res.statusCode = 416;
-            res.setHeader('Content-Range', `bytes */${size}`);
-            res.end();
+        try {
+          const { size } = await file.stat();
+          const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+          let start = 0,
+            end = size - 1;
+          if (range && (range[1] || range[2])) {
+            start = range[1]
+              ? Number(range[1])
+              : Math.max(0, size - Number(range[2]));
+            end =
+              range[1] && range[2]
+                ? Math.min(Number(range[2]), size - 1)
+                : size - 1;
+            if (start >= size || start > end) {
+              res.statusCode = 416;
+              res.setHeader('Content-Range', `bytes */${size}`);
+              res.end();
+              return;
+            }
+            res.statusCode = 206;
+            res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
+          } else if (size <= STREAM_FROM) {
+            // Whole and small: one end(), so text attachments stay compressed.
+            res.end(await file.readFile());
             return;
           }
-          res.statusCode = 206;
-          res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
-          res.end(bytes.subarray(start, end + 1));
-          return;
+          // Only the requested bytes are read: a video's many range requests
+          // no longer each load the whole file into memory.
+          res.setHeader('Content-Length', end - start + 1);
+          await pipeline(
+            file.createReadStream({ start, end, autoClose: false }),
+            res
+          ).catch(() => res.destroy());
+        } finally {
+          await file.close();
         }
-        res.end(bytes);
         return;
       },
     },

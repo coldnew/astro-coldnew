@@ -295,3 +295,37 @@ test('assets matches only GET on the exact path', async () => {
     PASSED_ON
   );
 });
+
+test('GET assets streams large files and their byte ranges', async () => {
+  // ASCII digits, so the harness's utf8 body maps one byte to one character.
+  const big = Buffer.from(
+    Array.from({ length: 3 * 1024 * 1024 }, (_, i) => 48 + (i % 10))
+  );
+  const f = await startApi({
+    files: { 'note.mdx': NOTE, 'note/clip.mp4': big },
+  });
+  const whole = await f.call('GET', '/api/cms/assets?path=note/clip.mp4');
+  expect(whole.status).toBe(200);
+  expect(whole.headers['content-length']).toBe(String(big.length));
+  expect(whole.body === big.toString('utf8')).toBe(true);
+  const start = 2 * 1024 * 1024 + 5;
+  const part = await f.call(
+    'GET',
+    '/api/cms/assets?path=note/clip.mp4',
+    undefined,
+    {
+      Range: `bytes=${start}-${start + 9}`,
+    }
+  );
+  expect({
+    status: part.status,
+    range: part.headers['content-range'],
+    length: part.headers['content-length'],
+    body: part.body,
+  }).toEqual({
+    status: 206,
+    range: `bytes ${start}-${start + 9}/${big.length}`,
+    length: '10',
+    body: big.subarray(start, start + 10).toString('utf8'),
+  });
+});
