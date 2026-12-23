@@ -35,6 +35,26 @@ const RECEIPT_MIME = {
   pdf: 'application/pdf',
 };
 
+/**
+ * Held Taiwan (TWD) and US (USD) symbols join the watchlist, so a sync
+ * prices them.
+ *
+ * @param {FinanceStore} finance
+ * @param {string} workspace
+ */
+function watchHeld(finance, workspace) {
+  for (const item of finance.investments(workspace, '').holdings)
+    if (
+      (item.currency === 'TWD' && /^[0-9][A-Z0-9]{3,5}$/.test(item.symbol)) ||
+      (item.currency === 'USD' && /^[A-Z][A-Z0-9.-]{0,9}$/.test(item.symbol))
+    )
+      try {
+        finance.addSymbol(workspace, item.symbol);
+      } catch {
+        // Full watchlist or an unsupported symbol: priced by hand.
+      }
+}
+
 /** @returns {never} */
 const unavailable = (/** @type {string} */ message) => {
   throw new ContentError(message, 503);
@@ -118,12 +138,21 @@ export function createFinanceApi(
         },
       })
     : null;
+  /** The last daily update, for 設定 → 行情. shortcut: memory only, empty after a restart. */
+  /** @type {{ at: string, workspaces: { workspace: string, prices: string, rates: string }[] } | null} */
+  let lastAuto = null;
+  /** Rates already fetched today, by workspace. */
+  /** @type {Map<string, string>} */
+  const ratesDay = new Map();
   const needInbox = () => inbox ?? unavailable('背景整理需要理財 AI 模型');
   return {
     /** Picks up 待確認 items left from before a restart. */
     resumeInbox: () => inbox?.resume(),
     /** Server-wide market data settings, without the key itself. */
-    marketSettings: () => market.publicSettings(),
+    marketSettings: async () => ({
+      ...(await market.publicSettings()),
+      lastAuto,
+    }),
     /** @param {Record<string, unknown>} payload */
     saveMarketSettings: (payload) => market.save(payload),
     /**
@@ -331,20 +360,7 @@ export function createFinanceApi(
       if (method === 'POST' && route === '/prices')
         return finance.setPrice(workspace, payload);
       if (method === 'POST' && route === '/prices/sync') {
-        // Held Taiwan (TWD) and US (USD) symbols join the watchlist, then
-        // the usual sync.
-        for (const item of finance.investments(workspace, '').holdings)
-          if (
-            (item.currency === 'TWD' &&
-              /^[0-9][A-Z0-9]{3,5}$/.test(item.symbol)) ||
-            (item.currency === 'USD' &&
-              /^[A-Z][A-Z0-9.-]{0,9}$/.test(item.symbol))
-          )
-            try {
-              finance.addSymbol(workspace, item.symbol);
-            } catch {
-              // Full watchlist or an unsupported symbol: priced by hand.
-            }
+        watchHeld(finance, workspace);
         const { syncMarkets } = await import('./finance-market.mjs');
         return syncMarkets(finance, workspace, fetch, await keys());
       }
@@ -514,33 +530,72 @@ export function createFinanceApi(
       const { syncMarkets } = await import('./finance-market.mjs');
       const env = await keys();
       const synced = [];
+      /** @type {{ workspace: string, prices: string, rates: string }[]} */
+      const report = [];
       for (const row of finance.syncCandidates()) {
+        // 理財示範's prices are generated; real quotes would break them.
+        if (row.demo) continue;
         const last = row.succeededAt
           ? new Date(new Date(row.succeededAt).getTime() + 8 * 3600 * 1000)
               .toISOString()
               .slice(0, 10)
           : '';
+        const entry = { workspace: row.workspace, prices: '', rates: '' };
         // Once a day; a failed attempt waits an hour before retrying.
-        if (last === day) continue;
         if (
-          row.attemptedAt &&
-          now.getTime() - Date.parse(row.attemptedAt) < 3600_000
-        )
-          continue;
-        try {
-          await syncMarkets(finance, row.workspace, fetchImpl, env);
-          synced.push(row.workspace);
-        } catch {
-          // Recorded in market_sync by syncMarkets; the panel shows it.
+          last !== day &&
+          !(
+            row.attemptedAt &&
+            now.getTime() - Date.parse(row.attemptedAt) < 3600_000
+          )
+        ) {
+          try {
+            watchHeld(finance, row.workspace);
+            const result = await syncMarkets(
+              finance,
+              row.workspace,
+              fetchImpl,
+              env
+            );
+            synced.push(row.workspace);
+            entry.prices = `已更新 ${result.updated} 檔${result.error ? `；${result.error}` : ''}`;
+          } catch (error) {
+            // Also recorded in market_sync by syncMarkets.
+            entry.prices = `失敗：${error instanceof Error ? error.message : error}`;
+          }
+          // A few months of past closes a day until history is complete.
+          const { backfillPrices } = await import('./finance-history.mjs');
+          await backfillPrices(finance, row.workspace, {
+            fetchImpl,
+            env,
+            budget: 6,
+          }).catch(() => {});
         }
-        // A few months of past closes a day until the history is complete.
-        const { backfillPrices } = await import('./finance-history.mjs');
-        await backfillPrices(finance, row.workspace, {
-          fetchImpl,
-          env,
-          budget: 6,
-        }).catch(() => {});
+        // Today's exchange rates for the workspace's other currencies.
+        if (ratesDay.get(row.workspace) !== day) {
+          const currencies = [
+            ...new Set(
+              finance
+                .overview(row.workspace)
+                .accounts.filter((/** @type {any} */ item) => !item.archived)
+                .map((/** @type {any} */ item) => item.currency)
+            ),
+          ];
+          try {
+            const { saved } = await finance.fetchRates(row.workspace, {
+              fetchImpl,
+              currencies,
+            });
+            ratesDay.set(row.workspace, day);
+            entry.rates = saved ? `已更新 ${saved} 種匯率` : '';
+          } catch (error) {
+            entry.rates = `匯率失敗：${error instanceof Error ? error.message : error}`;
+          }
+        }
+        if (entry.prices || entry.rates) report.push(entry);
       }
+      if (report.length)
+        lastAuto = { at: now.toISOString(), workspaces: report };
       return { synced };
     },
     /**

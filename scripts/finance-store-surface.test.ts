@@ -143,8 +143,8 @@ it('lists the workspaces whose watchlist syncs', () => {
       .syncCandidates()
       .sort((a, b) => a.workspace.localeCompare(b.workspace))
   ).toEqual([
-    { workspace: 'blog', succeededAt: null, attemptedAt: null },
-    { workspace: W, succeededAt: null, attemptedAt: null },
+    { workspace: 'blog', succeededAt: null, attemptedAt: null, demo: 0 },
+    { workspace: W, succeededAt: null, attemptedAt: null, demo: 0 },
   ]);
   store.saveQuotes(W, [], 'down');
   const synced = store.syncCandidates().find((row) => row.workspace === W);

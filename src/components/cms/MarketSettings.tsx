@@ -4,6 +4,11 @@ import { aiRequest } from './ServerSettings';
 type Settings = {
   autoSync: boolean;
   tiingoKey: 'settings' | 'environment' | 'none';
+  /** The last daily update since the server started. */
+  lastAuto?: {
+    at: string;
+    workspaces: { workspace: string; prices: string; rates: string }[];
+  } | null;
 };
 
 const KEY_STATE: Record<Settings['tiingoKey'], string> = {
@@ -21,10 +26,16 @@ export function MarketSettings() {
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [names, setNames] = useState<Record<string, string>>({});
   useEffect(() => {
     aiRequest<Settings>('market/settings')
       .then(setSettings)
       .catch((error) => setMessage(error.message));
+    aiRequest<{ workspaces: { id: string; name: string }[] }>('workspaces')
+      .then(({ workspaces }) =>
+        setNames(Object.fromEntries(workspaces.map((w) => [w.id, w.name])))
+      )
+      .catch(() => {});
   }, []);
   const save = async (body: Record<string, unknown>, done: string) => {
     setBusy(true);
@@ -139,10 +150,32 @@ export function MarketSettings() {
               每日自動同步收盤價
               <small className="notes-workspace-feature-hint">
                 每個交易日
-                14:30（台北）之後同步一次台股當日與美股前一晚的收盤價。關閉後可在理財的「更新收盤價」手動同步。
+                14:30（台北）之後，對有關注清單或持股的工作區同步一次台股當日與美股前一晚的收盤價、補一段歷史價格，並更新外幣帳戶的匯率（理財示範除外）。關閉後可在理財的「更新收盤價」手動同步。
               </small>
             </span>
           </label>
+          <section aria-label="上次每日更新" className="notes-market-last">
+            <h4>上次每日更新</h4>
+            {settings.lastAuto ? (
+              <>
+                <p>
+                  {new Date(settings.lastAuto.at).toLocaleString('zh-TW', {
+                    hour12: false,
+                  })}
+                </p>
+                <ul>
+                  {settings.lastAuto.workspaces.map((item) => (
+                    <li key={item.workspace}>
+                      {names[item.workspace] ?? item.workspace}：
+                      {[item.prices, item.rates].filter(Boolean).join('；')}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p>伺服器啟動後還沒執行過（每 30 分鐘檢查一次）。</p>
+            )}
+          </section>
         </>
       )}
       <p role="status">{message}</p>

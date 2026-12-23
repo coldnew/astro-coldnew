@@ -565,6 +565,7 @@ test('market settings never return the key; the test needs one', async () => {
     expect(JSON.parse(before.body)).toEqual({
       autoSync: true,
       tiingoKey: 'none',
+      lastAuto: null,
     });
     const test = await f.call('POST', '/api/cms/market/settings/test', '{}');
     expect(test.status).toBe(400);
@@ -582,7 +583,7 @@ test('market settings never return the key; the test needs one', async () => {
     });
     expect(
       JSON.parse((await f.wire('GET', '/api/workspace/market/settings')).body)
-    ).toEqual({ autoSync: false, tiingoKey: 'settings' });
+    ).toEqual({ autoSync: false, tiingoKey: 'settings', lastAuto: null });
   } finally {
     if (saved !== undefined) process.env.TIINGO_API_KEY = saved;
   }

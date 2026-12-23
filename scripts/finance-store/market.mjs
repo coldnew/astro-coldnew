@@ -94,7 +94,9 @@ export function createFinanceMarket({ atomic, db, fixedText }) {
       () =>
         db
           .prepare(
-            'SELECT w.workspace, s.succeededAt, s.attemptedAt FROM (SELECT DISTINCT workspace FROM watchlist WHERE active=1) w LEFT JOIN market_sync s ON s.workspace=w.workspace'
+            // Watched or traded symbols; `demo` marks generated prices
+            // (理財示範), which a real quote would break.
+            "SELECT w.workspace, s.succeededAt, s.attemptedAt, EXISTS(SELECT 1 FROM prices p WHERE p.workspace=w.workspace AND p.source='示範') AS demo FROM (SELECT workspace FROM watchlist WHERE active=1 UNION SELECT workspace FROM trades) w LEFT JOIN market_sync s ON s.workspace=w.workspace"
           )
           .all(),
       false

@@ -368,6 +368,7 @@ it('uses 設定 → 行情: the saved Tiingo key for US closes, and auto sync of
   expect((await request('market/settings')).data).toEqual({
     autoSync: true,
     tiingoKey: 'settings',
+    lastAuto: null,
   });
   expect(
     await api.finance.autoSync({
@@ -378,4 +379,95 @@ it('uses 設定 → 行情: the saved Tiingo key for US closes, and auto sync of
   expect(headers[0]).toBe(
     'https://api.tiingo.com/tiingo/daily/vt/prices Token savedkey12345'
   );
+});
+
+it('daily update: held symbols and exchange rates too, never the demo', async () => {
+  const account = async (path: string, extra: Record<string, unknown>) => {
+    const id = randomUUID();
+    await request('finance/accounts', { path, id, opening: '0', ...extra });
+    return id;
+  };
+  await note('held.mdx');
+  await note('demo.mdx', 'blog');
+  // personal: holds 2330 (no watchlist) and has a USD account.
+  const broker = await account('held.mdx', {
+    name: '證券',
+    currency: 'TWD',
+    type: 'investment',
+    opening: '100000',
+  });
+  await account('held.mdx', { name: '美元', currency: 'USD' });
+  await request('finance/trades', {
+    path: 'held.mdx',
+    id: randomUUID(),
+    accountId: broker,
+    kind: 'buy',
+    symbol: '2330',
+    name: '台積電',
+    date: '2026-11-02',
+    quantity: '1',
+    price: '1000',
+  });
+  // blog: 理財示範-style generated prices.
+  const demo = await account('demo.mdx', {
+    name: '示範證券',
+    currency: 'TWD',
+    type: 'investment',
+    opening: '100000',
+  });
+  await request('finance/trades', {
+    path: 'demo.mdx',
+    id: randomUUID(),
+    accountId: demo,
+    kind: 'buy',
+    symbol: '0050',
+    name: '元大台灣50',
+    date: '2026-11-02',
+    quantity: '1',
+    price: '100',
+  });
+  await request('finance/prices', {
+    path: 'demo.mdx',
+    symbol: '0050',
+    date: '2026-11-05',
+    price: '101',
+    source: '示範',
+  });
+  const calls: string[] = [];
+  const fake = (async (url: string) => {
+    calls.push(String(url));
+    if (String(url).includes('er-api'))
+      return Response.json({
+        result: 'success',
+        base_code: 'TWD',
+        rates: { USD: 0.03125 },
+      });
+    return Response.json(
+      String(url).includes('STOCK_DAY_ALL')
+        ? [
+            {
+              Code: '2330',
+              Name: '台積電',
+              Date: '1151106',
+              ClosingPrice: '1,050.00',
+            },
+          ]
+        : []
+    );
+  }) as never;
+  expect(
+    await api.finance.autoSync({
+      now: new Date('2026-11-06T07:00:00Z'),
+      fetchImpl: fake,
+    })
+  ).toEqual({ synced: ['personal'] });
+  expect(calls.some((url) => url.includes('er-api'))).toBe(true);
+  const { lastAuto } = (await request('market/settings')).data;
+  expect(lastAuto.workspaces).toEqual([
+    { workspace: 'personal', prices: '已更新 1 檔', rates: '已更新 1 種匯率' },
+  ]);
+  const prices = (
+    await request(`finance/investments/prices?workspace=blog&symbols=0050`)
+  ).data;
+  expect(JSON.stringify(prices)).not.toMatch(/TWSE/);
 });
