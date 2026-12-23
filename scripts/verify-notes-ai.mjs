@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import os from 'node:os';
@@ -7,6 +6,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
 import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
+import { createNotesHarness } from './lib/notes-harness.mjs';
 
 /**
  * AI settings and inline AI safety: the key stays on the server, model text
@@ -17,7 +17,7 @@ const browserName = process.env.TEST_BROWSER || 'chromium';
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 
 const root = await mkdtemp(path.join(os.tmpdir(), 'notes-ai-browser-'));
-let server, browser;
+let harness, browser;
 const requests = [];
 let slow = false;
 let reply = 'AI 建議草稿\n\n<Component run={danger()} />';
@@ -54,36 +54,8 @@ const provider = createServer(async (req, res) => {
 try {
   await mkdir(path.join(root, 'pages'), { recursive: true });
   await new Promise((resolve) => provider.listen(0, '127.0.0.1', resolve));
-  const finder = createServer();
-  await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
-  const port = finder.address().port;
-  await new Promise((resolve) => finder.close(resolve));
-  const origin = `http://127.0.0.1:${port}`;
-  server = spawn(
-    process.execPath,
-    ['--import', 'tsx', 'scripts/notes-server.ts'],
-    {
-      env: {
-        ...process.env,
-        WORKSPACE_DIR: root,
-        PUBLICATION_DIR: path.join(root, 'publications'),
-        NOTES_HOST: '127.0.0.1',
-        NOTES_PORT: String(port),
-      },
-      stdio: 'pipe',
-    }
-  );
-  let logs = '';
-  server.stderr.on('data', (chunk) => {
-    logs += chunk;
-  });
-  for (let i = 0; ; i++) {
-    try {
-      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
-    } catch {}
-    if (i > 160) throw new Error(logs);
-    await delay(100);
-  }
+  harness = await createNotesHarness({ root });
+  const { origin } = harness;
   const api = async (route, body) => {
     const res = await fetch(`${origin}/api/workspace/${route}`, {
       method: body ? 'POST' : 'GET',
@@ -371,7 +343,7 @@ try {
   );
 } finally {
   await browser?.close();
-  server?.kill('SIGTERM');
+  await harness?.close();
   provider.closeAllConnections();
   provider.close();
   await rm(root, { recursive: true, force: true });

@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
+import { createNotesHarness } from './lib/notes-harness.mjs';
 
 const browserName = process.env.TEST_BROWSER || 'chromium';
 
 const root = await mkdtemp(path.join(os.tmpdir(), 'notes-ai-browser-'));
-let server, browser;
+let harness, browser;
 const requests = [];
 let failure = false;
 let slow = false;
@@ -43,36 +43,8 @@ const provider = createServer(async (req, res) => {
 try {
   await mkdir(path.join(root, 'pages'), { recursive: true });
   await new Promise((resolve) => provider.listen(0, '127.0.0.1', resolve));
-  const finder = createServer();
-  await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
-  const port = finder.address().port;
-  await new Promise((resolve) => finder.close(resolve));
-  const origin = `http://127.0.0.1:${port}`;
-  server = spawn(
-    process.execPath,
-    ['--import', 'tsx', 'scripts/notes-server.ts'],
-    {
-      env: {
-        ...process.env,
-        WORKSPACE_DIR: root,
-        PUBLICATION_DIR: path.join(root, 'publications'),
-        NOTES_HOST: '127.0.0.1',
-        NOTES_PORT: String(port),
-      },
-      stdio: 'pipe',
-    }
-  );
-  let logs = '';
-  server.stderr.on('data', (chunk) => {
-    logs += chunk;
-  });
-  for (let i = 0; ; i++) {
-    try {
-      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
-    } catch {}
-    if (i > 160) throw new Error(logs);
-    await delay(100);
-  }
+  harness = await createNotesHarness({ root });
+  const { origin } = harness;
   const api = async (route, body) => {
     const res = await fetch(`${origin}/api/workspace/${route}`, {
       method: body ? 'POST' : 'GET',
@@ -526,7 +498,7 @@ try {
   );
 } finally {
   await browser?.close();
-  server?.kill('SIGTERM');
+  await harness?.close();
   provider.closeAllConnections();
   await new Promise((resolve) => provider.close(resolve));
   await rm(root, { recursive: true, force: true });

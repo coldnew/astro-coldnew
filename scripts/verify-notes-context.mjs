@@ -1,47 +1,18 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
 import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
+import { createNotesHarness } from './lib/notes-harness.mjs';
 
 const root = await mkdtemp(path.join(os.tmpdir(), 'notes-context-'));
-let server, browser;
+let harness, browser;
 try {
   await mkdir(path.join(root, 'pages'), { recursive: true });
-  const finder = createServer();
-  await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
-  const port = finder.address().port;
-  await new Promise((resolve) => finder.close(resolve));
-  const origin = `http://127.0.0.1:${port}`;
-  server = spawn(
-    process.execPath,
-    ['--import', 'tsx', 'scripts/notes-server.ts'],
-    {
-      env: {
-        ...process.env,
-        WORKSPACE_DIR: root,
-        PUBLICATION_DIR: path.join(root, 'publications'),
-        NOTES_PORT: String(port),
-        NOTES_HOST: '127.0.0.1',
-      },
-      stdio: 'pipe',
-    }
-  );
-  let logs = '';
-  server.stderr.on('data', (chunk) => {
-    logs += chunk;
-  });
-  for (let i = 0; ; i++) {
-    try {
-      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
-    } catch {}
-    if (i > 160) throw new Error(logs);
-    await delay(100);
-  }
+  harness = await createNotesHarness({ root });
+  const { origin } = harness;
   const response = await fetch(`${origin}/api/workspace/page`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -223,6 +194,6 @@ try {
   }
 } finally {
   await browser?.close();
-  server?.kill('SIGTERM');
+  await harness?.close();
   await rm(root, { recursive: true, force: true });
 }

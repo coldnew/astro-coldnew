@@ -1,18 +1,17 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
 import sharp from 'sharp';
 import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
+import { createNotesHarness } from './lib/notes-harness.mjs';
 
 const root = await mkdtemp(path.join(os.tmpdir(), 'notes-x-layout-'));
 const source =
   'Before **bold**.\n\n<XPostCard author="Example" handle="@example" timestamp="2026-11-06" sourceUrl="https://x.com/example/status/12345" fetchedAt="2026-11-06T00:00:00Z">\n\nKeep **formatting** and [named link](https://example.com/article "Keep title").\n\n</XPostCard>\n\nAfter.\n';
-let server, browser;
+let harness, browser;
 try {
   await mkdir(path.join(root, 'pages'));
   const assets = path.join(root, 'pages/_twitter');
@@ -29,34 +28,8 @@ try {
     path.join(assets, `${'b'.repeat(64)}.mp4`),
     await readFile('scripts/fixtures/x-video.mp4')
   );
-  const finder = createServer();
-  await new Promise((r) => finder.listen(0, '127.0.0.1', r));
-  const port = finder.address().port;
-  await new Promise((r) => finder.close(r));
-  const origin = `http://127.0.0.1:${port}`;
-  server = spawn(
-    process.execPath,
-    ['--import', 'tsx', 'scripts/notes-server.ts'],
-    {
-      env: {
-        ...process.env,
-        WORKSPACE_DIR: root,
-        PUBLICATION_DIR: path.join(root, 'publications'),
-        NOTES_HOST: '127.0.0.1',
-        NOTES_PORT: String(port),
-      },
-      stdio: 'pipe',
-    }
-  );
-  let logs = '';
-  server.stderr.on('data', (c) => (logs += c));
-  for (let i = 0; ; i++) {
-    try {
-      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
-    } catch {}
-    if (i > 160) throw Error(logs);
-    await delay(100);
-  }
+  harness = await createNotesHarness({ root });
+  const { origin } = harness;
   const api = async (route, body) => {
     const r = await fetch(`${origin}/api/workspace/${route}`, {
       method: body ? 'POST' : 'GET',
@@ -284,6 +257,6 @@ try {
   }
 } finally {
   await browser?.close();
-  server?.kill('SIGTERM');
+  await harness?.close();
   await rm(root, { recursive: true, force: true });
 }

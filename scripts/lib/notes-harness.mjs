@@ -86,9 +86,13 @@ export async function createNotesHarness({
   serverEnv = {},
   startupTimeoutMs = 25000,
   tls,
+  // An existing root the caller has already seeded; it still gets removed on close.
+  root: seededRoot,
 } = {}) {
   const ca = tls ? await readFile(tls.cert) : undefined;
-  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), prefix)));
+  const root = await realpath(
+    seededRoot ?? (await mkdtemp(path.join(os.tmpdir(), prefix)))
+  );
   const browsers = new Set();
   const proxies = new Set();
   let server;
@@ -236,8 +240,8 @@ export async function createNotesHarness({
   active.add(harness);
   installSignals();
   try {
-    await mkdir(harness.pages);
-    if (layout !== 'legacy')
+    await mkdir(harness.pages, { recursive: Boolean(seededRoot) });
+    if (layout !== 'legacy' && !seededRoot)
       await writeFile(
         path.join(harness.pages, '.layout.json'),
         JSON.stringify({ version: 1, layout })

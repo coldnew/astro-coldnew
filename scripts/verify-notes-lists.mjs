@@ -1,48 +1,19 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
+import { createNotesHarness } from './lib/notes-harness.mjs';
 
 const root = await mkdtemp(path.join(os.tmpdir(), 'notes-lists-'));
-let server, browser;
+let harness, browser;
 const source =
   'A [direct link](https://example.com "Direct title") and [reference][docs].\n\n- First **bold** [item link](https://example.com/item)\n  - Nested item\n- Second item\n\n3. Ordered first\n4. Ordered second\n\n- [x] Complete\n- [ ] Pending\n\n[docs]: https://example.com/docs "Reference title"\n\n<div data-keep="yes">Preserved component</div>\n';
 try {
   await mkdir(path.join(root, 'pages'), { recursive: true });
-  const finder = createServer();
-  await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
-  const port = finder.address().port;
-  await new Promise((resolve) => finder.close(resolve));
-  const origin = `http://127.0.0.1:${port}`;
-  server = spawn(
-    process.execPath,
-    ['--import', 'tsx', 'scripts/notes-server.ts'],
-    {
-      env: {
-        ...process.env,
-        WORKSPACE_DIR: root,
-        PUBLICATION_DIR: path.join(root, 'publications'),
-        NOTES_PORT: String(port),
-        NOTES_HOST: '127.0.0.1',
-      },
-      stdio: 'pipe',
-    }
-  );
-  let logs = '';
-  server.stderr.on('data', (chunk) => {
-    logs += chunk;
-  });
-  for (let i = 0; ; i++) {
-    try {
-      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
-    } catch {}
-    if (i > 160) throw new Error(logs);
-    await delay(100);
-  }
+  harness = await createNotesHarness({ root });
+  const { origin } = harness;
   const api = async (route, body) => {
     const response = await fetch(`${origin}/api/workspace/${route}`, {
       method: body ? 'POST' : 'GET',
@@ -206,6 +177,6 @@ try {
   throw error;
 } finally {
   await browser?.close();
-  server?.kill('SIGTERM');
+  await harness?.close();
   await rm(root, { recursive: true, force: true });
 }

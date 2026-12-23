@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
-import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
 import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
+import { createNotesHarness } from './lib/notes-harness.mjs';
 
 /**
  * A workspace's own AI model and instructions: set in its 一般 settings,
@@ -51,7 +50,7 @@ const gatewayUrl = `http://127.0.0.1:${gateway.address().port}/v1/chat/completio
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-workspace-ai-'))
 );
-let server, browser;
+let harness, browser;
 try {
   const pages = path.join(root, 'pages');
   await mkdir(pages);
@@ -59,34 +58,8 @@ try {
     path.join(pages, '.layout.json'),
     JSON.stringify({ version: 1, layout: 'workspace-title' })
   );
-  const finder = createServer();
-  await new Promise((r) => finder.listen(0, '127.0.0.1', r));
-  const port = finder.address().port;
-  await new Promise((r) => finder.close(r));
-  const origin = `http://127.0.0.1:${port}`;
-  server = spawn(
-    process.execPath,
-    ['--import', 'tsx', 'scripts/notes-server.ts'],
-    {
-      env: {
-        ...process.env,
-        WORKSPACE_DIR: root,
-        PUBLICATION_DIR: path.join(root, 'publications'),
-        NOTES_HOST: '127.0.0.1',
-        NOTES_PORT: String(port),
-      },
-      stdio: 'pipe',
-    }
-  );
-  let logs = '';
-  server.stderr.on('data', (c) => (logs += c));
-  for (let i = 0; ; i++) {
-    try {
-      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
-    } catch {}
-    if (i > 160) throw Error(logs);
-    await delay(100);
-  }
+  harness = await createNotesHarness({ root });
+  const { origin } = harness;
   const api = async (route, body) => {
     const response = await fetch(`${origin}/api/workspace/${route}`, {
       method: body ? 'POST' : 'GET',
@@ -247,7 +220,7 @@ try {
   }
 } finally {
   await browser?.close();
-  server?.kill();
+  await harness?.close();
   gateway.close();
   await rm(root, { recursive: true, force: true });
 }

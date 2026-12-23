@@ -1,48 +1,19 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
-import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, devices, firefox, webkit } from 'playwright';
 import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
+import { createNotesHarness } from './lib/notes-harness.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'code-caret-'))
 );
-let server, browser;
+let harness, browser;
 try {
-  const finder = createServer();
-  await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));
-  const port = finder.address().port;
-  await new Promise((resolve) => finder.close(resolve));
-  const origin = `http://127.0.0.1:${port}`;
-  server = spawn(
-    process.execPath,
-    ['--import', 'tsx', 'scripts/notes-server.ts'],
-    {
-      env: {
-        ...process.env,
-        WORKSPACE_DIR: root,
-        PUBLICATION_DIR: path.join(root, 'publications'),
-        NOTES_PORT: String(port),
-        NOTES_HOST: '127.0.0.1',
-        NOTES_FINANCE_AUTOSYNC: '0',
-      },
-      stdio: 'pipe',
-      detached: true,
-    }
-  );
-  let logs = '';
-  server.stderr.on('data', (chunk) => (logs += chunk));
-  for (let i = 0; ; i++) {
-    try {
-      if ((await fetch(`${origin}/api/workspace/pages`)).ok) break;
-    } catch {}
-    if (i > 160 || server.exitCode !== null) throw Error(logs);
-    await delay(100);
-  }
+  harness = await createNotesHarness({ root });
+  const { origin } = harness;
   const api = async (route, body) => {
     const response = await fetch(`${origin}/api/workspace/${route}`, {
       method: body ? 'POST' : 'GET',
@@ -339,9 +310,6 @@ try {
   }
 } finally {
   await browser?.close();
-  if (server?.pid) {
-    process.kill(-server.pid, 'SIGTERM');
-    await delay(200);
-  }
+  await harness?.close();
   await rm(root, { recursive: true, force: true });
 }

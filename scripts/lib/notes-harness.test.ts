@@ -259,3 +259,24 @@ test('a snapshot waits for the build gate and remains independent afterwards', a
     await readFile(path.join(destination, 'assets/preview.js'), 'utf8')
   ).toContain('original');
 });
+test('adopts a seeded root, keeps its files and removes it on close', async () => {
+  const seeded = await mkdtemp(path.join(os.tmpdir(), 'notes-harness-seeded-'));
+  roots.push(seeded);
+  await mkdir(path.join(seeded, 'pages'));
+  await writeFile(
+    path.join(seeded, 'pages/.layout.json'),
+    JSON.stringify({ version: 1, layout: 'workspace-title' })
+  );
+  await withNotesHarness(
+    { root: seeded, assetsSource: await assets() },
+    async (h) => {
+      expect(h.pages).toBe(path.join(h.root, 'pages'));
+      expect(
+        JSON.parse(await readFile(path.join(h.pages, '.layout.json'), 'utf8'))
+          .layout
+      ).toBe('workspace-title');
+      expect(await h.api('pages')).toBeTypeOf('object');
+    }
+  );
+  await expect(access(seeded)).rejects.toThrow();
+});
