@@ -20,6 +20,7 @@
     "format": "biome format . --write",
     "test": "vitest",
     "test:run": "vitest run",
+    "test:fast": "vitest run --exclude '**/*git*.test.ts' --exclude scripts/databases.test.ts --exclude scripts/release-ci.test.ts --exclude scripts/lib/notes-harness.test.ts",
     "release:prepare": "node scripts/release-prepare.mjs",
     "publish:check": "node scripts/publication-check.mjs",
     "verify:static": "node scripts/verify-static.mjs",

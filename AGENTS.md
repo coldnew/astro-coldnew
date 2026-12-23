@@ -9,6 +9,7 @@ Always explicitly prefix every CLI operation with `rtk` (`rtk proxy` for raw too
 - `rtk npm run dev`: local workspace and blog preview on port 4321.
 - `rtk npm run build`: static production output in dist, including Pagefind.
 - `rtk npm run test:run`: Vitest checks.
+- `rtk npm run test:fast`: Vitest without the slow Git integration files, for quick feedback; run `test:run` before handing back.
 - `rtk npm run lint`: Biome checks.
 - `rtk npx astro check`: Astro type checks.
 - `rtk npm run preview`: preview production output.
