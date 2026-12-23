@@ -29,6 +29,10 @@ export function AccountsTab({
   onError,
   onShowAccount,
 }: Shared & { onShowAccount: (id: string) => void }) {
+  // On a phone the form waits behind its row so the accounts come first.
+  const [adding, setAdding] = useState(
+    () => !overview.accounts.length || !matchMedia('(max-width: 720px)').matches
+  );
   const [form, setForm] = useState({
     name: '',
     type: 'bank',
@@ -265,50 +269,59 @@ export function AccountsTab({
     );
   return (
     <div className="fin-accounts">
-      <form className="fin-quick" aria-label="新增帳戶" onSubmit={create}>
-        <input
-          aria-label="新帳戶名稱"
-          placeholder="帳戶名稱（例如：玉山信用卡）"
-          value={form.name}
-          onChange={(event) => setForm({ ...form, name: event.target.value })}
-        />
-        <select
-          aria-label="新帳戶類型"
-          value={form.type}
-          onChange={(event) => setForm({ ...form, type: event.target.value })}
-        >
-          {ACCOUNT_TYPES.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="幣別"
-          value={form.currency}
-          onChange={(event) =>
-            setForm({ ...form, currency: event.target.value })
-          }
-        >
-          {CURRENCY_LIST.map(([code, , name]) => (
-            <option key={code} value={code}>
-              {code} {name}
-            </option>
-          ))}
-        </select>
-        <input
-          aria-label="新帳戶期初餘額"
-          inputMode="decimal"
-          placeholder="期初餘額（信用卡欠款為負數）"
-          value={form.opening}
-          onChange={(event) =>
-            setForm({ ...form, opening: event.target.value })
-          }
-        />
-        <button type="submit" className="fin-primary">
+      <details
+        className="fin-new-account"
+        open={adding}
+        onToggle={(event) => setAdding(event.currentTarget.open)}
+      >
+        <summary>
           <Plus size={15} aria-hidden="true" /> 新增帳戶
-        </button>
-      </form>
+        </summary>
+        <form className="fin-quick" aria-label="新增帳戶" onSubmit={create}>
+          <input
+            aria-label="新帳戶名稱"
+            placeholder="帳戶名稱（例如：玉山信用卡）"
+            value={form.name}
+            onChange={(event) => setForm({ ...form, name: event.target.value })}
+          />
+          <select
+            aria-label="新帳戶類型"
+            value={form.type}
+            onChange={(event) => setForm({ ...form, type: event.target.value })}
+          >
+            {ACCOUNT_TYPES.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="幣別"
+            value={form.currency}
+            onChange={(event) =>
+              setForm({ ...form, currency: event.target.value })
+            }
+          >
+            {CURRENCY_LIST.map(([code, , name]) => (
+              <option key={code} value={code}>
+                {code} {name}
+              </option>
+            ))}
+          </select>
+          <input
+            aria-label="新帳戶期初餘額"
+            inputMode="decimal"
+            placeholder="期初餘額（信用卡欠款為負數）"
+            value={form.opening}
+            onChange={(event) =>
+              setForm({ ...form, opening: event.target.value })
+            }
+          />
+          <button type="submit" className="fin-primary">
+            <Plus size={15} aria-hidden="true" /> 新增帳戶
+          </button>
+        </form>
+      </details>
       <datalist id="fin-account-groups">
         {groupNames.map((name) => (
           <option key={name} value={name} />

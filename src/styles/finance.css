@@ -595,3 +595,7 @@
 .fin-offline p { margin: 0; }
 .fin-offline ul { margin: 8px 0 0; padding: 0; list-style: none; }
 .fin-offline li { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.fin-new-account { margin-bottom: 12px; }
+.fin-new-account > summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--ios-tint, currentColor); cursor: pointer; list-style: none; }
+.fin-new-account > summary::-webkit-details-marker { display: none; }
+.fin-new-account[open] > summary { margin-bottom: 8px; }
