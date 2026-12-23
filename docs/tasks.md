@@ -3645,3 +3645,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-RELOAD01 帳本 app 重新整理（2026-12-23，Carryseed iPhone 實測）：`/finance?workspace=…` 開啟後，`readNotesEntry` 把沒有 `view` 的網址讀成筆記首頁（view 為空），啟動時的 `replaceState` 經 `notesUrl` 改寫成 `/app?workspace=…`；於是 Safari 下拉更新或重新整理後 `FINANCE_APP` 為 false，回到筆記首頁與筆記下方列。`readNotesEntry` 在 `FINANCE_APP` 下把沒有 view 的網址視為 `finance`（與 CmsApp 開啟時的判斷一致）。驗證：Carryseed iPhone 重新整理後仍在帳本總覽；`verify-notes-finance-entry-sheet` 新增「`/finance` 網址不變、重新整理後仍是帳本」，舊程式失敗（actual `/app`）、新程式通過。發版評估：patch。
 
 - [x] FIN-LAYOUT06 手機投資合計卡片（2026-12-23，Carryseed iPhone 實測）：投資頁每個幣別 3 張全寬卡片（兩個幣別共 6 張）改用總覽的手機版面：市值整列、未實現損益與已實現＋股利並排。只在 `finance.css` 的手機規則加上 `.fin-investments` 選擇器。驗證：Carryseed iPhone 與 390px 的 `grid-template-columns` 為兩欄；`verify-notes-finance-invest` 通過。發版評估：patch（併入同一筆 Unreleased）。
+
+- [x] FIN-NOTICE01 手機帳本提示不推動版面（2026-12-23，Carryseed iPhone 實測）：點狀態圓點後的「已標為已結清」插在列表上方，整個列表下移約 50px，第二次點擊落在空白處。手機（≤640px）的 `.fin-status` 改為 fixed、位於上方列下方；`FinanceApp` 的成功提示 4 秒後自動清除（錯誤 `.fin-error` 不變）。驗證：Carryseed iPhone 連點兩次切換並還原狀態；`verify-notes-finance-app` 390px 檢查點擊後該列位置不變，舊 CSS 失敗、新 CSS 通過。發版評估：patch。

@@ -338,6 +338,15 @@ try {
       'editor fits the phone width'
     );
     await rowEditor.getByRole('button', { name: '取消' }).click();
+    // The 已標為… note floats instead of pushing the rows under the finger.
+    const chip = row.getByRole('button', { name: /^狀態：/ });
+    const before = (await row.boundingBox()).y;
+    const label = await chip.getAttribute('aria-label');
+    await chip.click();
+    await page.locator('.fin-status').waitFor();
+    assert.equal((await row.boundingBox()).y, before, 'rows stay in place');
+    await row.getByRole('button', { name: /^狀態：/ }).click();
+    await page.locator(`[aria-label="${label}"]`).first().waitFor();
     await app.getByRole('button', { name: '選取', exact: true }).click();
     assert(
       await rows

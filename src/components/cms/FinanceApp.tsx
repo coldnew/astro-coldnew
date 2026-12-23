@@ -159,6 +159,12 @@ export function FinanceApp({
       document.removeEventListener('visibilitychange', visible);
     };
   }, [workspaceId, reload]);
+  // Success notes float on phones (finance.css), so they clear themselves; errors stay.
+  useEffect(() => {
+    if (!status) return;
+    const timer = window.setTimeout(() => setStatus(''), 4000);
+    return () => window.clearTimeout(timer);
+  }, [status]);
   const saved = (text: string) => {
     setStatus(text);
     reload();

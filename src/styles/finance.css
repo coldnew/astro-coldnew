@@ -702,3 +702,7 @@
 }
 /* A file input's intrinsic width otherwise widens the editor past the screen. */
 .fin-receipts input[type='file'] { max-width: 100%; }
+/* Phones: success notes float under the top bar instead of pushing the page down. */
+@media (max-width: 640px) {
+  .fin-status { position: fixed; z-index: 70; inset: calc(max(3px, env(safe-area-inset-top)) + 56px) 12px auto; margin: 0; box-shadow: 0 4px 14px var(--ios-shadow); }
+}
