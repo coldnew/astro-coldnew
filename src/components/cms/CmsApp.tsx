@@ -166,6 +166,7 @@ import {
 import { type MenuPlacement, menuStyle, placeMenu } from './menu-placement';
 import { NewWorkspaceDialog } from './NewWorkspaceDialog';
 import { NoteConflictReview } from './NoteConflictReview';
+import { NotesHome } from './NotesHome';
 import { NoteTags } from './NoteTags';
 import { NotionImportDialog } from './NotionImportDialog';
 import { autoMergeNote } from './note-auto-merge';
@@ -9210,158 +9211,32 @@ export function CmsApp() {
           />
         )}
         {view === 'notes' && !activeRef.current && !selectedPath && (
-          <section className="cms-workspace-home">
-            <h1>{currentWorkspace?.name}</h1>
-            <p>
-              {publishingEnabled
-                ? '在這裡撰寫與整理文章，準備好後再發布選定版本。草稿與子頁面不會自動公開。'
-                : '記錄想法、整理文件。這個工作區的筆記保持私人。'}
-            </p>
-            <button
-              type="button"
-              disabled={saving || uploadingImages > 0}
-              onClick={() => newPost()}
-            >
-              建立筆記
-            </button>
-            {unsavedNew.some((draft) => draft.workspaceId === workspaceId) && (
-              <section
-                className="cms-unsaved-drafts"
-                aria-label="未儲存的新筆記"
-              >
-                <h2>未儲存的新筆記</h2>
-                <p>這些內容尚未完成儲存確認，請還原草稿檢查或重試。</p>
-                <ul>
-                  {unsavedNew
-                    .filter((draft) => draft.workspaceId === workspaceId)
-                    .map((draft) => (
-                      <li key={draft.key}>
-                        <span>
-                          <strong>
-                            {String(draft.form.title || '未命名筆記')}
-                          </strong>
-                          <small>
-                            {new Date(draft.updatedAt).toLocaleString('zh-TW')}
-                            {' · '}
-                            {draft.markdown.slice(0, 60) || '（空白）'}
-                          </small>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => restoreNewDraft(draft)}
-                        >
-                          繼續編輯
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!window.confirm('刪除這份未儲存的草稿？'))
-                              return;
-                            void drafts
-                              .delete(draft.key)
-                              .then(refreshUnsavedNew);
-                          }}
-                        >
-                          刪除
-                        </button>
-                      </li>
-                    ))}
-                </ul>
-              </section>
+          <NotesHome
+            workspaceName={currentWorkspace?.name}
+            publishingEnabled={publishingEnabled}
+            busy={saving || uploadingImages > 0}
+            onNew={() => newPost()}
+            unsaved={unsavedNew.filter(
+              (draft) => draft.workspaceId === workspaceId
             )}
-            {recentlyOpened.length > 0 && (
-              <>
-                <h2>最近開啟</h2>
-                <div className="cms-recent-grid">
-                  {recentlyOpened.map((page) => (
-                    <button
-                      className="cms-recent-page"
-                      type="button"
-                      key={page.id}
-                      onClick={() => selectPost(page.path)}
-                    >
-                      <span className="cms-recent-icon">
-                        {page.icon ? (
-                          <span aria-hidden="true">{page.icon}</span>
-                        ) : (
-                          <FileText
-                            size={26}
-                            strokeWidth={1.4}
-                            aria-hidden="true"
-                          />
-                        )}
-                      </span>
-                      <strong>{page.title}</strong>
-                      <small>最近開啟</small>
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            <h2>最近編輯</h2>
-            {catalogStatus === 'loading' && (
-              <p role="status">正在讀取筆記清單…</p>
-            )}
-            {catalogStatus === 'failed' && (
-              <aside
-                className="cms-catalog-error"
-                aria-label="筆記清單讀取失敗"
-              >
-                <p role="alert">
-                  {catalogHasSnapshot
-                    ? '筆記清單更新失敗，目前顯示上次成功讀取的內容。'
-                    : '尚未讀取到筆記清單，無法判斷工作區是否為空。'}{' '}
-                  {catalogError}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setError('');
-                    setCatalogAttempt((attempt) => attempt + 1);
-                  }}
-                >
-                  重新讀取筆記清單
-                </button>
-              </aside>
-            )}
-            {catalogStatus === 'ready' &&
-              !posts.some((page) => !page.deletedAt) && (
-                <p>
-                  這個工作區還沒有筆記。可建立新筆記，或從其他工作區移入頁面。
-                </p>
-              )}
-            <div className="cms-recent-grid">
-              {[...posts]
-                .filter((page) => !page.deletedAt)
-                .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
-                .slice(0, 8)
-                .map((page) => (
-                  <button
-                    className="cms-recent-page"
-                    type="button"
-                    key={page.id}
-                    onClick={() => selectPost(page.path)}
-                  >
-                    <span className="cms-recent-icon">
-                      {page.icon ? (
-                        <span aria-hidden="true">{page.icon}</span>
-                      ) : (
-                        <FileText
-                          size={26}
-                          strokeWidth={1.4}
-                          aria-hidden="true"
-                        />
-                      )}
-                    </span>
-                    <strong>{page.title}</strong>
-                    <small>
-                      {new Date(page.modifiedAt).toLocaleDateString('zh-TW')}{' '}
-                      編輯
-                    </small>
-                  </button>
-                ))}
-            </div>
-          </section>
+            onRestore={(draft) => restoreNewDraft(draft)}
+            onDelete={(draft) => {
+              if (!window.confirm('刪除這份未儲存的草稿？')) return;
+              void drafts.delete(draft.key).then(refreshUnsavedNew);
+            }}
+            recentlyOpened={recentlyOpened}
+            posts={posts}
+            onOpen={(path) => selectPost(path)}
+            catalog={{
+              status: catalogStatus,
+              hasSnapshot: catalogHasSnapshot,
+              error: catalogError,
+            }}
+            onRetryCatalog={() => {
+              setError('');
+              setCatalogAttempt((attempt) => attempt + 1);
+            }}
+          />
         )}
         {error && !activeRef.current && !selectedPath && (
           <p className="cms-error" role="alert">
