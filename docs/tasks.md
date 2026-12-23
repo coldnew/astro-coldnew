@@ -3653,3 +3653,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-ACCOUNTS-FMT01 帳戶金額簡寫（2026-12-23，手機重新設計後續）：帳戶列與群組合計改用 `rowMoney`（主幣別不加代碼、整數不顯示小數）。驗證：Carryseed iPhone 目視；`verify-notes-finance*` 12 支 chromium 通過。發版評估：patch。
 
 - [x] FIN-INVEST-ORDER01 投資頁順序（2026-12-23，Carryseed iPhone 實測）：手機上要捲過整個交易表單才看到持股；`InvestmentsTab` 把「記錄投資」表單移到持股表之後（桌面同樣）。驗證：`verify-notes-finance-invest` 通過。發版評估：patch。
+
+- [x] FIN-DARK01 深色模式收入色（2026-12-23）：390px 深色模式逐頁檢查（總覽、交易、報表、投資、帳戶），版面無問題；但深色 `--fin-positive: #7d8c85` 比淺色更灰，收入與一般文字難分。改為 `#86b29d`（對 `#191919` 對比 7.43，原 4.99，皆過 AA）。驗證：theme-tokens 測試通過。發版評估：patch。另：交易頁搜尋欄在 Chromium 顯示預設方框，iPhone Safari 使用原生搜尋外觀（實機截圖正常），未更動。

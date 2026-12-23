@@ -30,7 +30,7 @@
   --fin-text: #d2d2cf;
   --fin-text-muted: #959593;
   --fin-accent: #7899b0;
-  --fin-positive: #7d8c85;
+  --fin-positive: #86b29d; /* greener than light: #7d8c85 read as grey on #191919 */
   --fin-negative: #be716a;
   --fin-border-strong: #3b3a37;
   --fin-border-button: #373632;
