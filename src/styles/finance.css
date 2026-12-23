@@ -682,18 +682,18 @@
    shares and gain) by column position, so the table markup stays as is.
    Average cost, price and realized gains are on the stock page (tap the symbol). */
 @media (max-width: 640px) {
-  .fin-holdings, .fin-holdings tbody { display: block; }
-  .fin-holdings thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .fin-holdings tbody tr { display: grid; grid-template-columns: max-content minmax(0, 1fr) auto auto; grid-template-areas: 'sym sym value act' 'acct qty gain act'; column-gap: 8px; row-gap: 2px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--fin-c-f1f1ee); }
-  .fin-holdings tbody td { display: block; width: auto; min-width: 0; padding: 0; border: 0; }
-  .fin-holdings td:nth-child(1) { grid-area: sym; width: auto; display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-  .fin-holdings td:nth-child(1) small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .fin-holdings td:nth-child(2) { grid-area: acct; color: var(--fin-text-muted); font-size: 12px; }
-  .fin-holdings td:nth-child(3) { grid-area: qty; color: var(--fin-text-muted); font-size: 12px; text-align: left; }
-  .fin-holdings td:nth-child(3)::after { content: ' 股'; }
-  .fin-holdings td:is(:nth-child(4), :nth-child(5), :nth-child(8)) { display: none; }
-  .fin-holdings td:nth-child(6) { grid-area: value; font-weight: 600; }
-  .fin-holdings td:nth-child(7) { grid-area: gain; display: flex; gap: 6px; justify-content: flex-end; font-size: 12px; }
-  .fin-holdings td:nth-child(7) small { display: inline; color: inherit; }
-  .fin-holdings td:nth-child(9) { grid-area: act; }
+  .fin-holdings-table, .fin-holdings-table tbody { display: block; }
+  .fin-holdings-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fin-holdings-table tbody tr { display: grid; grid-template-columns: max-content minmax(0, 1fr) auto auto; grid-template-areas: 'sym sym value act' 'acct qty gain act'; column-gap: 8px; row-gap: 2px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--fin-c-f1f1ee); }
+  .fin-holdings-table tbody td { display: block; width: auto; min-width: 0; padding: 0; border: 0; }
+  .fin-holdings-table td:nth-child(1) { grid-area: sym; width: auto; display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .fin-holdings-table td:nth-child(1) small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fin-holdings-table td:nth-child(2) { grid-area: acct; color: var(--fin-text-muted); font-size: 12px; }
+  .fin-holdings-table td:nth-child(3) { grid-area: qty; color: var(--fin-text-muted); font-size: 12px; text-align: left; }
+  .fin-holdings-table td:nth-child(3)::after { content: ' 股'; }
+  .fin-holdings-table td:is(:nth-child(4), :nth-child(5), :nth-child(8)) { display: none; }
+  .fin-holdings-table td:nth-child(6) { grid-area: value; font-weight: 600; }
+  .fin-holdings-table td:nth-child(7) { grid-area: gain; display: flex; gap: 6px; justify-content: flex-end; font-size: 12px; }
+  .fin-holdings-table td:nth-child(7) small { display: inline; color: inherit; }
+  .fin-holdings-table td:nth-child(9) { grid-area: act; }
 }
