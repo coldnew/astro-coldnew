@@ -176,6 +176,7 @@ test('offline round-trip restores exact sources, IDs, redirects, history, chats,
     'server-settings.json',
     '{"apiKey":"NEVER_BACKUP_KEY"}'
   );
+  await put(f.workspace, '.server-version.json', '{"commit":null}');
   const finance = await createFinanceStore(f.workspace);
   let financial: unknown;
   try {
@@ -221,7 +222,7 @@ test('offline round-trip restores exact sources, IDs, redirects, history, chats,
   expect(verified.manifest.files).toEqual(original.files);
   expect(
     verified.manifest.files.some((file) =>
-      /server-settings|data\/|unfinished\.tmp|publication-writer/.test(
+      /server-settings|server-version|data\/|unfinished\.tmp|publication-writer/.test(
         file.path
       )
     )

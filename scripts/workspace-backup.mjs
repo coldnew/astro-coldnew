@@ -85,6 +85,8 @@ function excluded(value) {
     name === '.DS_Store' ||
     name === 'server-settings.json' ||
     name === 'market-settings.json' ||
+    // Runtime record of which commit the notes server ran (SRV01).
+    value === 'workspace/.server-version.json' ||
     /^\.env(?:\.|$)/.test(name) ||
     (name.startsWith('.') && name.endsWith('.tmp')) ||
     /^\.(?:publication|workspace)-writer\.sqlite(?:-|$)/.test(name) ||
