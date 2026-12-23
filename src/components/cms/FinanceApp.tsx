@@ -69,8 +69,11 @@ export function FinanceApp({
   const [accountFilter, setAccountFilter] = useState('');
   // An investment account opened from 帳戶 (FIN-UX04).
   const [broker, setBroker] = useState('');
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on tab or workspace change
-  useEffect(() => setBroker(''), [tab, workspaceId]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on workspace change
+  useEffect(() => setBroker(''), [workspaceId]);
+  useEffect(() => {
+    if (tab !== 'accounts') setBroker('');
+  }, [tab]);
   const tabsRef = useRef<HTMLDivElement>(null);
   const reload = useCallback(() => setVersion((n) => n + 1), []);
   useEffect(() => {
@@ -117,6 +120,18 @@ export function FinanceApp({
         )}
       </section>
     );
+  // An investment account opens its own page, others their transactions.
+  const showAccount = (id: string) => {
+    if (
+      overview.accounts.find((item) => item.id === id)?.type === 'investment'
+    ) {
+      setBroker(id);
+      onTab('accounts');
+      return;
+    }
+    setAccountFilter(id);
+    onTab('transactions');
+  };
   const shared = {
     overview,
     call,
@@ -179,10 +194,7 @@ export function FinanceApp({
           {...shared}
           focusEntry={focusEntry}
           onOpenPage={onOpenPage}
-          onShowAccount={(id) => {
-            setAccountFilter(id);
-            onTab('transactions');
-          }}
+          onShowAccount={showAccount}
           onShowBills={() => onTab('bills')}
           onShowGoals={() => onTab('goals')}
           onShowBudgets={() => onTab('budgets')}
@@ -204,18 +216,7 @@ export function FinanceApp({
             onBack={() => setBroker('')}
           />
         ) : (
-          <AccountsTab
-            {...shared}
-            onShowAccount={(id) => {
-              if (
-                overview.accounts.find((item) => item.id === id)?.type ===
-                'investment'
-              )
-                return setBroker(id);
-              setAccountFilter(id);
-              onTab('transactions');
-            }}
-          />
+          <AccountsTab {...shared} onShowAccount={showAccount} />
         ))}
       {tab === 'budgets' && <BudgetsTab {...shared} />}
       {tab === 'goals' && <GoalsTab {...shared} />}

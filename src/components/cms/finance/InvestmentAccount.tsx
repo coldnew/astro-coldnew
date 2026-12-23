@@ -290,7 +290,7 @@ export function InvestmentAccount({
                   return (
                     <li key={item.symbol}>
                       <span className="fin-holding-icon" aria-hidden="true">
-                        {item.symbol.slice(0, 4)}
+                        {item.symbol.slice(0, 6)}
                       </span>
                       <span className="fin-holding-name">
                         <strong>{item.symbol}</strong>
