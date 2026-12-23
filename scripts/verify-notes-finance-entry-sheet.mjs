@@ -273,9 +273,14 @@ try {
   await sheet.getByRole('status').filter({ hasText: '已交給 AI' }).waitFor();
   await page.keyboard.press('Escape');
   await sheet.waitFor({ state: 'hidden' });
-  const banner = page.getByRole('button', { name: /待確認 2 筆/ });
-  await banner.waitFor({ timeout: 15000 });
-  await banner.tap();
+  const queue = page.getByRole('region', { name: '整理佇列' });
+  await queue.getByText(/待確認 2 筆/).waitFor({ timeout: 15000 });
+  assert.match(
+    await queue.innerText(),
+    /「全家午餐一百八、星巴克 135 刷中信」/,
+    'the queue shows what was sent'
+  );
+  await queue.getByRole('button', { name: '確認' }).tap();
   await sheet.waitFor({ state: 'visible' });
   const cards = sheet
     .getByRole('list', { name: '待確認的交易' })

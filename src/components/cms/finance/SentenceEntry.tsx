@@ -5,6 +5,7 @@ import type { Entry } from '../finance-app-model';
 import { cleanAmount, dayText, money } from '../finance-app-model';
 import { aiRequest } from '../ServerSettings';
 import type { Shared } from './finance-types';
+import { InboxQueue } from './InboxQueue';
 import { type Answer, LedgerAnswer } from './LedgerAnswer';
 import { type LedgerQuery, queryParams, summarize } from './ledger-question';
 import { message } from './use-finance';
@@ -331,49 +332,7 @@ export function SentenceEntry({
           {note}
         </p>
       )}
-      {waiting.length > 0 && (
-        <ul className="fin-inbox" aria-label="整理中">
-          {waiting.map((item) => (
-            <li key={item.id}>
-              <span>
-                {item.photo ? '收據照片' : `「${item.text}」`}
-                <small>
-                  {item.status === 'queued'
-                    ? '排隊中'
-                    : item.status === 'working'
-                      ? 'AI 整理中…'
-                      : item.error}
-                </small>
-              </span>
-              {item.status === 'failed' && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    void call('/inbox/retry', { id: item.id })
-                      .then(inbox.reload)
-                      .catch((reason) => setError(message(reason)))
-                  }
-                >
-                  重試
-                </button>
-              )}
-              {(item.status === 'failed' || item.status === 'ready') && (
-                <button
-                  type="button"
-                  aria-label={`刪除：${item.photo ? '收據照片' : item.text}`}
-                  onClick={() =>
-                    void call('/inbox/remove', { id: item.id })
-                      .then(inbox.reload)
-                      .catch((reason) => setError(message(reason)))
-                  }
-                >
-                  <X size={16} aria-hidden="true" />
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <InboxQueue inbox={inbox} items={waiting} call={call} label="整理中" />
       {answer && (
         <LedgerAnswer
           answer={answer}
