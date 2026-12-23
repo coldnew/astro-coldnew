@@ -321,7 +321,8 @@
   .cms-shell:has(dialog[open]) .cms-tabbar,
   .cms-shell:has(.cms-ai-drawer) .cms-tabbar,
   /* Sheets on <body> that take the bottom edge: inline AI, block selection. */
-  body:has(.cms-inline-ai-sheet, .cms-block-selection-tools) .cms-tabbar { display: none; }
+  /* Finance dialogs are role=dialog divs (editor, import), not <dialog>. */
+  body:has(.cms-inline-ai-sheet, .cms-block-selection-tools, .fin-dialog-backdrop) .cms-tabbar { display: none; }
   /* Tag picker: a full-width sheet at the top so the iOS keyboard never covers
      the field or the matches (it opens with the keyboard up). Inline placement
      from menu-placement is overridden. */

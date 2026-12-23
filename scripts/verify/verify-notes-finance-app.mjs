@@ -330,6 +330,13 @@ try {
     await page.mouse.click(box.x + 30, box.y + box.height / 2);
     const rowEditor = page.getByRole('dialog', { name: '編輯交易' });
     await rowEditor.waitFor();
+    // The receipt field's file input used to widen the editor past the screen.
+    assert(
+      await page
+        .locator('.fin-dialog')
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+      'editor fits the phone width'
+    );
     await rowEditor.getByRole('button', { name: '取消' }).click();
     await app.getByRole('button', { name: '選取', exact: true }).click();
     assert(

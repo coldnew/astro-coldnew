@@ -235,7 +235,7 @@
 .fin-dialog-grid label { display: flex; flex-direction: column; gap: 3px; color: var(--fin-text-muted); font-size: 12px; }
 .fin-dialog-grid label > * { color: var(--fin-text); font-size: 14px; }
 .fin-dialog-grid .fin-wide { grid-column: 1 / -1; }
-.fin-splits { margin: 12px 0 0; padding: 10px; border: 1px solid var(--fin-border); border-radius: 8px; }
+.fin-splits { min-width: 0; margin: 12px 0 0; padding: 10px; border: 1px solid var(--fin-border); border-radius: 8px; }
 .fin-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) auto; gap: 6px; margin-bottom: 6px; }
 .fin-split-actions { display: flex; align-items: center; gap: 10px; }
 .fin-account-rows li { display: flex; align-items: center; gap: 6px; }
@@ -435,7 +435,7 @@
 .fin-block-list li > span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fin-block-note { display: block; color: var(--fin-text-muted); font-size: 12px; }
 .fin-block-total { font-weight: 600; }
-.fin-receipts { margin: 12px 0 0; padding: 10px; border: 1px solid var(--fin-border); border-radius: 8px; }
+.fin-receipts { min-width: 0; margin: 12px 0 0; padding: 10px; border: 1px solid var(--fin-border); border-radius: 8px; }
 .fin-receipts ul { list-style: none; margin: 0 0 8px; padding: 0; }
 .fin-receipts li { display: flex; align-items: center; gap: 6px; }
 .fin-receipts a { color: var(--fin-accent); }
@@ -700,3 +700,5 @@
   .fin-holdings-table td:nth-child(7) small { display: inline; color: inherit; }
   .fin-holdings-table td:nth-child(9) { grid-area: act; }
 }
+/* A file input's intrinsic width otherwise widens the editor past the screen. */
+.fin-receipts input[type='file'] { max-width: 100%; }

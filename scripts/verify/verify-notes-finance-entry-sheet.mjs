@@ -195,6 +195,23 @@ try {
   await page.goto(`${origin}/app?workspace=${ws}&view=finance`);
   const fab = page.getByRole('button', { name: '記一筆' });
   await fab.waitFor();
+  // A finance dialog (a div, not <dialog>) hides the notes tab bar, which
+  // otherwise covers the editor's 儲存.
+  const tabbar = page.getByRole('navigation', { name: '快速操作' });
+  assert(await tabbar.isVisible(), 'notes tab bar on a phone');
+  await page.evaluate(() => {
+    const scrim = document.createElement('div');
+    scrim.className = 'fin-dialog-backdrop';
+    document.body.append(scrim);
+  });
+  assert.equal(
+    await tabbar.isVisible(),
+    false,
+    'tab bar under a finance dialog'
+  );
+  await page.evaluate(() =>
+    document.querySelector('.fin-dialog-backdrop')?.remove()
+  );
   assert.equal(
     await page.locator('.fin-entry-quick').count(),
     0,
@@ -554,6 +571,11 @@ try {
     0,
     'no notes tab bar'
   );
+  await app.locator('.fin-app[data-tab="overview"]').waitFor();
+  // Pull-to-refresh reloads: the address must stay on /finance, not /app.
+  assert.equal(new URL(app.url()).pathname, '/finance');
+  await app.reload();
+  await bar.waitFor();
   await app.locator('.fin-app[data-tab="overview"]').waitFor();
   assert.equal(await app.locator('.fin-fab').isVisible(), false);
   assert.equal(await app.locator('.fin-tabs').isVisible(), false);
