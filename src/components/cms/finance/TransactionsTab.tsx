@@ -436,7 +436,7 @@ export function TransactionsTab(
         <p className="fin-empty">這個範圍沒有交易。</p>
       ) : (
         <div className="fin-table-scroll">
-          <table className="fin-table">
+          <table className="fin-table fin-tx-table" data-group={groupBy}>
             <thead>
               <tr>
                 <th scope="col">
@@ -506,7 +506,7 @@ export function TransactionsTab(
                       className={entry.deleted ? 'fin-deleted' : undefined}
                       aria-label={`${entry.date} ${entry.payee || entryCategory(entry)}`}
                     >
-                      <td>
+                      <td className="fin-tx-check">
                         <input
                           type="checkbox"
                           aria-label={`選取 ${entry.payee || entryCategory(entry)}`}
@@ -519,8 +519,8 @@ export function TransactionsTab(
                           }}
                         />
                       </td>
-                      <td>{entry.date}</td>
-                      <td>
+                      <td className="fin-tx-date">{entry.date}</td>
+                      <td className="fin-tx-payee">
                         <strong>{entry.payee || '—'}</strong>
                         {entry.receipts?.length ? (
                           <small>📎 {entry.receipts.length} 張收據</small>
@@ -546,19 +546,19 @@ export function TransactionsTab(
                           </button>
                         )}
                       </td>
-                      <td>
+                      <td className="fin-tx-category">
                         {entry.kind === 'transfer' && (
                           <ArrowLeftRight size={13} aria-hidden="true" />
                         )}{' '}
                         {entryCategory(entry)}
                       </td>
-                      <td>
+                      <td className="fin-tx-account">
                         {accountName(entry.accountId)}
                         {entry.toAccountId &&
                           ` → ${accountName(entry.toAccountId)}`}
                       </td>
                       <td
-                        className={`fin-num ${amount < 0 ? 'fin-out' : amount > 0 ? 'fin-in' : ''}`}
+                        className={`fin-num fin-tx-amount ${amount < 0 ? 'fin-out' : amount > 0 ? 'fin-in' : ''}`}
                       >
                         {money(
                           entry.kind === 'transfer' && !accountFilter
@@ -575,13 +575,13 @@ export function TransactionsTab(
                           )}
                       </td>
                       {accountFilter && (
-                        <td className="fin-num">
+                        <td className="fin-num fin-tx-balance">
                           {entry.balance == null
                             ? ''
                             : money(entry.balance, shownCurrency)}
                         </td>
                       )}
-                      <td>
+                      <td className="fin-tx-status">
                         <button
                           type="button"
                           className={`fin-status-chip ${entry.status}`}
@@ -600,7 +600,7 @@ export function TransactionsTab(
                           {STATUS_LABELS[entry.status]}
                         </button>
                       </td>
-                      <td>
+                      <td className="fin-tx-edit">
                         {entry.deleted ? (
                           <button
                             type="button"

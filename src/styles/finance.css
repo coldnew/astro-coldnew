@@ -149,6 +149,8 @@
 .fin-account-list, .fin-recent, .fin-account-rows, .fin-category-tree { list-style: none; margin: 0; padding: 0; }
 .fin-account-list li + li, .fin-recent li + li, .fin-account-rows li + li { border-top: 1px solid var(--fin-c-f1f1ee); }
 .fin-app .fin-account-list button, .fin-app .fin-account-main { display: flex; width: 100%; justify-content: space-between; gap: 12px; padding: 8px 4px; border: 0; background: transparent; text-align: left; }
+/* Finance buttons are nowrap; an account row's detail line must wrap, not run under its balance. */
+.fin-app .fin-account-list button { white-space: normal; }
 .fin-account-list button > span:first-child, .fin-recent li > span:first-child, .fin-account-main > span:first-child { display: flex; flex-direction: column; min-width: 0; }
 .fin-account-list small, .fin-recent small, .fin-account-main small { color: var(--fin-text-muted); font-size: 12px; }
 .fin-recent li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 4px; }
@@ -170,6 +172,26 @@
 .fin-table tr.fin-group th { background: var(--fin-c-fafaf9); font-weight: 600; }
 .fin-table tr.fin-group small { margin-left: 8px; color: var(--fin-text-muted); font-weight: 400; }
 .fin-table tr.fin-deleted td { opacity: .5; text-decoration: line-through; }
+/* Phones: each transaction is two lines (payee and amount; category, account
+   and status) instead of a squeezed table. The day header already has the date. */
+@media (max-width: 640px) {
+  .fin-tx-table, .fin-tx-table tbody, .fin-tx-table tr.fin-group, .fin-tx-table tr.fin-group th { display: block; }
+  .fin-tx-table tr.fin-group th { width: auto; }
+  .fin-tx-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fin-tx-table tbody tr:not(.fin-group) { display: grid; grid-template-columns: 24px max-content minmax(0, 1fr) auto auto; grid-template-areas: 'check payee payee amount edit' 'check category account status edit' 'check date date balance edit'; column-gap: 8px; row-gap: 2px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--fin-c-f1f1ee); }
+  .fin-tx-table tbody tr:not(.fin-group) td { display: block; width: auto; min-width: 0; padding: 0; border: 0; }
+  .fin-tx-table .fin-tx-check { grid-area: check; align-self: start; }
+  .fin-tx-table .fin-tx-payee { grid-area: payee; min-width: 0; }
+  .fin-tx-table .fin-tx-amount { grid-area: amount; }
+  .fin-tx-table .fin-tx-edit { grid-area: edit; }
+  .fin-tx-table .fin-tx-category { grid-area: category; }
+  .fin-tx-table .fin-tx-account { grid-area: account; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fin-tx-table :is(.fin-tx-category, .fin-tx-account, .fin-tx-date) { color: var(--fin-text-muted); font-size: 12px; }
+  .fin-tx-table .fin-tx-status { grid-area: status; justify-self: end; }
+  .fin-tx-table .fin-tx-balance { grid-area: balance; color: var(--fin-text-muted); font-size: 12px; }
+  .fin-tx-table .fin-tx-date { grid-area: date; }
+  .fin-tx-table[data-group='date'] .fin-tx-date { display: none; }
+}
 .fin-tags { color: var(--fin-c-4d738d); }
 .fin-app button.fin-status-chip { padding: 1px 8px; border-radius: 10px; font-size: 12px; }
 .fin-app button.fin-status-chip.cleared { border-color: var(--fin-c-7e9b8d); color: var(--fin-c-7e9b8d); }
