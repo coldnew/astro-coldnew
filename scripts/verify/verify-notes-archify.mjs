@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import {
+  copyFile,
   mkdir,
   mkdtemp,
   readdir,
@@ -195,6 +196,9 @@ try {
     path.join(pages, '.layout.json'),
     JSON.stringify({ version: 1, layout: 'workspace-title' })
   );
+  // The blog builds article pages only when the workspace's meta.json marks
+  // it published, as in the real workspace and the CI fixtures.
+  await copyFile('fixtures/blog/meta.json', path.join(pages, 'meta.json'));
   await makeRepo(repo, {
     'README.md': '# Demo\n小型示範服務。\n',
     'package.json': '{ "name": "demo" }\n',
