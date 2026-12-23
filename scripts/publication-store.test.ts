@@ -318,6 +318,23 @@ test('rejects private page dependencies, stale edits, publication races and dupl
   await expect(
     publications.publish(another, { slug: 'target' })
   ).rejects.toThrow('already in use');
+  // A receipt from the workspace ledger never becomes a public asset.
+  const { notesRoot } = await setup();
+  const hidden = createContentStore(notesRoot);
+  await mkdir(path.join(notesRoot, '.finance', 'receipts'), {
+    recursive: true,
+  });
+  await writeFile(path.join(notesRoot, '.finance', 'receipts', 'r.png'), 'x');
+  const leak = await hidden.save({
+    path: 'leak.mdx',
+    frontmatter: { title: 'Leak' },
+    markdown: '![](.finance/receipts/r.png)',
+  });
+  await expect(
+    createPublicationStore(path.join(notesRoot, '..', 'publications'), {
+      notesRoot,
+    }).publish(leak)
+  ).rejects.toThrow('Hidden files are not publishable');
 });
 test('migration preserves legacy URLs and private files, and never overwrites edits or re-publishes withdrawals', async () => {
   const { notesRoot, publicationsRoot, notes, publications } = await setup();

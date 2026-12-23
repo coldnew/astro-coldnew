@@ -36,7 +36,7 @@ pages/<工作區>/.finance/
 - 交易與它的 postings 寫在同一行，打開一個檔就看得到完整的一筆帳。
 - 股價用 CSV，一個代號一個檔，可以用試算表打開。
 - 列裡不再寫 `workspace` 欄位，由資料夾決定。
-- 收據檔案（內容雜湊命名）照舊放在目前的位置，之後另案移入 `.finance/receipts/`。
+- 收據檔案（內容雜湊命名）：搬入後新收據存在 `.finance/receipts/`，舊收據留在 `finance/receipts/`，兩處都會讀取。
 
 ## 程式改動
 
@@ -65,7 +65,8 @@ pages/<工作區>/.finance/
 
 - 帳本私密：`.finance/` 在 `pages/<工作區>/` 底下，任何新的匯出或分享功能都必須略過 `.` 開頭的路徑；會加一個測試鎖住發布與匯出不含 `.finance`。
 - 每日 Git 備份的路徑清單要改為 `pages/*/.finance/`，提交訊息照舊。
-- 示範資料（`finance-demo.mjs`）直接寫新格式。
+- 示範資料（`finance-demo.mjs`）走伺服器 API，自動寫成目前的格式。
+- 發布：`publication-store.mjs` 拒絕連到 `.` 開頭路徑的附件；匯出（`note-export.mjs`）略過 `.` 開頭的項目，兩者都有測試鎖住。
 
 ## 分批提交
 

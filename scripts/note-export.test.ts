@@ -33,6 +33,12 @@ test('exports original MDX and attachments for only the selected workspace', asy
     Buffer.from([1, 2, 3])
   );
   await writeFile(path.join(root, 'blog', '題目', '.hidden'), 'private');
+  // The workspace ledger (finance:split) never leaves through an export.
+  await mkdir(path.join(root, 'blog', '.finance'), { recursive: true });
+  await writeFile(
+    path.join(root, 'blog', '.finance', 'accounts.jsonl'),
+    '{}\n'
+  );
   await writeFile(
     path.join(root, 'other.mdx'),
     '---\nid: page-two\nworkspaceId: other\n---\n\nsecret'

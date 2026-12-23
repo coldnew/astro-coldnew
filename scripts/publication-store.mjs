@@ -214,6 +214,14 @@ export async function assetFiles(page, notesRoot) {
         : path.resolve(path.dirname(path.join(notesRoot, page.path)), url);
     if (!file?.startsWith(`${path.resolve(notesRoot)}${path.sep}`))
       throw new ContentError(`Attachment escapes workspace: ${url}`);
+    // Hidden folders hold private data such as the ledger and its receipts (.finance).
+    if (
+      path
+        .relative(notesRoot, file)
+        .split(path.sep)
+        .some((part) => part.startsWith('.'))
+    )
+      throw new ContentError(`Hidden files are not publishable: ${url}`);
     let actual;
     try {
       actual = await realpath(file);
