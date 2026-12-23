@@ -48,7 +48,15 @@ export function createFinanceReceipts({ atomic, db, entry, transaction }) {
       const used = Boolean(
         db.prepare('SELECT 1 FROM receipts WHERE file=?').get(file)
       );
-      return { used };
+      // Per-workspace receipt folders (finance:split) only care about this workspace.
+      const usedHere = Boolean(
+        db
+          .prepare(
+            'SELECT 1 FROM receipts r JOIN transactions t ON t.id=r.transactionId WHERE t.workspace=? AND r.file=?'
+          )
+          .get(tx.workspace, file)
+      );
+      return { used, usedHere };
     });
   }
   /**

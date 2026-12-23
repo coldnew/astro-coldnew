@@ -185,6 +185,7 @@ it('adds and removes receipts per workspace', () => {
   expect(store.receiptIn('blog', file)).toBe(false);
   expect(store.removeReceipt(W, { transactionId: tx.id, file })).toEqual({
     used: false,
+    usedHere: false,
   });
   expect(store.receiptIn(W, file)).toBe(false);
   expect(() =>

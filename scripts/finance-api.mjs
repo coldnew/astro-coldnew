@@ -87,6 +87,16 @@ export function createFinanceApi(
   /** The Tiingo key for a sync: the settings page's, else the environment's. */
   const keys = async () => ({ TIINGO_API_KEY: await market.tiingoKey() });
   /**
+   * Receipts sit with the ledger: in the workspace's `.finance/receipts/`
+   * once it is split, else the shared `finance/receipts/`.
+   * @param {FinanceStore} finance
+   * @param {string} workspace
+   */
+  const receiptFolder = (finance, workspace) =>
+    finance.sourceFile.endsWith('.finance')
+      ? path.join(root, 'pages', workspace, '.finance', 'receipts')
+      : path.join(root, 'finance', 'receipts');
+  /**
    * Saves receipt bytes under their hash and links them to a transaction.
    *
    * @param {string} workspace
@@ -105,7 +115,7 @@ export function createFinanceApi(
       throw new ContentError('收據只接受 JPG、PNG、WebP、GIF 或 PDF', 415);
     if (!bytes.length) throw new ContentError('檔案是空的', 400);
     const file = `${createHash('sha256').update(bytes).digest('hex')}.${extension}`;
-    const folder = path.join(root, 'finance', 'receipts');
+    const folder = receiptFolder(finance, workspace);
     await mkdir(folder, { recursive: true });
     const target = path.join(folder, file);
     const temporary = `${target}.${randomUUID()}.tmp`;
@@ -539,13 +549,28 @@ export function createFinanceApi(
       const workspace = url.searchParams.get('workspace') ?? '';
       await workspaces.require(workspace);
       const file = url.searchParams.get('file') ?? '';
-      if (
-        !RECEIPT_FILE.test(file) ||
-        !(await store()).receiptIn(workspace, file)
-      )
+      const finance = await store();
+      if (!RECEIPT_FILE.test(file) || !finance.receiptIn(workspace, file))
         throw new ContentError('找不到這張收據', 404);
+      // shortcut: receipts are not moved by finance:split / finance:join, so both folders are read; move them if one folder should go.
+      const shared = path.join(root, 'finance', 'receipts', file);
+      const own = path.join(
+        root,
+        'pages',
+        workspace,
+        '.finance',
+        'receipts',
+        file
+      );
+      const [first, second] = finance.sourceFile.endsWith('.finance')
+        ? [own, shared]
+        : [shared, own];
+      const bytes = await readFile(first).catch((error) => {
+        if (error.code !== 'ENOENT') throw error;
+        return readFile(second);
+      });
       return {
-        bytes: await readFile(path.join(root, 'finance', 'receipts', file)),
+        bytes,
         // `RECEIPT_FILE` matched, so the name has an extension.
         type: RECEIPT_MIME[/** @type {string} */ (file.split('.').pop())],
       };
@@ -553,15 +578,16 @@ export function createFinanceApi(
     /** @param {FinancePayload} payload */
     async removeReceipt(payload) {
       await workspaces.require(payload.workspace);
-      const { used } = (await store()).removeReceipt(
+      const finance = await store();
+      const { used, usedHere } = finance.removeReceipt(
         payload.workspace,
         payload
       );
       // The file goes when nothing refers to it (Git keeps its history; see docs/data-inventory.md).
-      if (!used && RECEIPT_FILE.test(payload.file))
-        await rm(path.join(root, 'finance', 'receipts', payload.file), {
-          force: true,
-        });
+      const folder = receiptFolder(finance, payload.workspace);
+      const shared = folder === path.join(root, 'finance', 'receipts');
+      if (!(shared ? used : usedHere) && RECEIPT_FILE.test(payload.file))
+        await rm(path.join(folder, payload.file), { force: true });
       return { ok: true };
     },
     /**

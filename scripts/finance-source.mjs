@@ -1096,6 +1096,8 @@ export function createFinanceSource(root) {
     const walk = (folder, key) => {
       for (const entry of fs.readdirSync(folder).sort()) {
         if (entry.startsWith('.') || entry.endsWith('.tmp')) continue;
+        // Receipt images live beside the ledger but are not part of it.
+        if (folder.endsWith('.finance') && entry === 'receipts') continue;
         const full = path.join(folder, entry);
         const info = fs.lstatSync(full);
         if (info.isSymbolicLink()) fail(`${key}/${entry} 不可為連結`);

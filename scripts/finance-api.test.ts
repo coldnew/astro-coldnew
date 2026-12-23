@@ -516,6 +516,70 @@ it('backs the ledger up to the workspace repository once a day', async () => {
   expect(git('log', '--format=%s').trim().split('\n')).toHaveLength(1);
 });
 
+it('keeps receipts in the workspace .finance folder after finance:split', async () => {
+  const { openFinanceDatabase } = await import('./finance-store/schema.mjs');
+  const { readdir } = await import('node:fs/promises');
+  await note('r.mdx');
+  const account = randomUUID();
+  await request('finance/accounts', {
+    workspace: 'personal',
+    id: account,
+    name: '錢包',
+    currency: 'TWD',
+  });
+  const spend = async () =>
+    (
+      await request('finance/transactions', {
+        workspace: 'personal',
+        id: randomUUID(),
+        accountId: account,
+        amount: '80',
+        kind: 'expense',
+        date: '2026-11-07',
+      })
+    ).data.entry.id;
+  const upload = async (id: string, hex: string) =>
+    (
+      await (
+        await fetch(
+          `${origin}/api/workspace/finance/receipts/upload?${new URLSearchParams({ workspace: 'personal', transactionId: id, name: 'r.png' })}`,
+          { method: 'POST', body: Buffer.from(hex, 'hex') }
+        )
+      ).json()
+    ).entry.receipts[0].file;
+  const read = (file: string) =>
+    fetch(
+      `${origin}/api/workspace/finance/receipt?workspace=personal&file=${file}`
+    );
+  const oldTx = await spend();
+  const before = await upload(oldTx, '89504e470d0a1a0a01');
+  const moved = await openFinanceDatabase(root);
+  moved.atomic(() => moved.source?.convert(moved.db, true));
+  moved.db.close();
+  const newTx = await spend();
+  const after = await upload(newTx, '89504e470d0a1a0a02');
+  const folder = path.join(root, 'pages', 'personal', '.finance', 'receipts');
+  expect(await readdir(folder)).toEqual([after]);
+  // Receipts saved before the move are still read from finance/receipts.
+  expect((await read(before)).status).toBe(200);
+  expect((await read(after)).status).toBe(200);
+  await request('finance/receipts/delete', {
+    workspace: 'personal',
+    transactionId: newTx,
+    file: after,
+  });
+  expect(await readdir(folder)).toEqual([]);
+  expect((await read(after)).status).toBe(404);
+  // After finance:join, receipts saved in the workspace are still served.
+  const kept = await upload(newTx, '89504e470d0a1a0a03');
+  const back = await openFinanceDatabase(root);
+  back.atomic(() => back.source?.convert(back.db, false));
+  back.db.close();
+  expect(await readdir(folder)).toEqual([kept]);
+  expect((await read(kept)).status).toBe(200);
+  expect((await read(before)).status).toBe(200);
+});
+
 it('backs up the ledger files inside each workspace after finance:split', async () => {
   const { execFileSync } = await import('node:child_process');
   const { openFinanceDatabase } = await import('./finance-store/schema.mjs');
@@ -545,7 +609,8 @@ it('backs up the ledger files inside each workspace after finance:split', async 
   await api.finance.autoSync({ now: new Date('2026-11-08T02:00:00Z') });
   const files = git('show', '--name-only', '--format=', 'HEAD');
   expect(files).toMatch(/^pages\/[a-z0-9-]+\/\.finance\/accounts\.jsonl$/m);
-  expect(files).toContain('finance/manifest.json'); // The ledger never shows up as notes or in search.
+  expect(files).toContain('finance/manifest.json');
+  // The ledger never shows up as notes (search and publishing read this list).
   const listed = JSON.stringify((await request('pages')).data);
   expect(listed).toContain('split.mdx');
   expect(listed).not.toContain('.finance');

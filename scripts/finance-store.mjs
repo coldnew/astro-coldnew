@@ -274,7 +274,10 @@ export async function createFinanceStore(root) {
         };
       }, false);
     },
-    sourceFile: source.file,
+    /** Where the ledger lives now (finance:split can move it while running). */
+    get sourceFile() {
+      return source.file;
+    },
     addSymbol,
     /**
      * Active watchlist symbols with their last saved close.
