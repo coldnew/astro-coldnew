@@ -639,7 +639,9 @@
 .fin-review-checks li { padding: 8px 12px; border-radius: 12px; background: var(--fin-surface-muted); }
 .fin-review-checks p { margin: 0 0 2px; }
 @media (max-width: 640px) {
-  .fin-review-list li { grid-template-columns: 1fr 3.5em 6.5em; }
+  /* auto: a fixed 6.5em let 'TWD 5,721.00' run to the screen edge. */
+  .fin-review-list li { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .fin-review-list li > span:not(:first-child) { text-align: right; }
   .fin-review-list meter, .fin-review-list small { display: none; }
 }
 .fin-offline { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; border-left: 3px solid var(--ios-orange); background: var(--fin-surface-muted); font-size: 0.9em; }

@@ -32,6 +32,7 @@ export const chartMoney = (minor: number, currency: string, compact = false) =>
     currencyDisplay: 'code',
     currency,
     notation: compact ? 'compact' : 'standard',
+    useGrouping: true, // compact zh-TW drops the comma under 10,000 (-2074 next to 5.6萬)
     maximumFractionDigits: compact ? 1 : (DECIMALS[currency] ?? 2),
   }).format(minor / 10 ** (DECIMALS[currency] ?? 2));
 

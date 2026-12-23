@@ -3647,3 +3647,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-LAYOUT06 手機投資合計卡片（2026-12-23，Carryseed iPhone 實測）：投資頁每個幣別 3 張全寬卡片（兩個幣別共 6 張）改用總覽的手機版面：市值整列、未實現損益與已實現＋股利並排。只在 `finance.css` 的手機規則加上 `.fin-investments` 選擇器。驗證：Carryseed iPhone 與 390px 的 `grid-template-columns` 為兩欄；`verify-notes-finance-invest` 通過。發版評估：patch（併入同一筆 Unreleased）。
 
 - [x] FIN-NOTICE01 手機帳本提示不推動版面（2026-12-23，Carryseed iPhone 實測）：點狀態圓點後的「已標為已結清」插在列表上方，整個列表下移約 50px，第二次點擊落在空白處。手機（≤640px）的 `.fin-status` 改為 fixed、位於上方列下方；`FinanceApp` 的成功提示 4 秒後自動清除（錯誤 `.fin-error` 不變）。驗證：Carryseed iPhone 連點兩次切換並還原狀態；`verify-notes-finance-app` 390px 檢查點擊後該列位置不變，舊 CSS 失敗、新 CSS 通過。發版評估：patch。
+
+- [x] FIN-REPORT-FMT01 報表金額排版（2026-12-23）：手機的回顧分類列固定 6.5em 欄寬放不下「TWD 5,721.00」而溢出到右緣，改為 `auto` 欄寬並靠右；`chartMoney` 的 compact 格式加 `useGrouping: true`（zh-TW compact 在一萬以下不加千分位）。驗證：Carryseed iPhone 目視；`verify-notes-finance-reports` 通過。發版評估：patch。
