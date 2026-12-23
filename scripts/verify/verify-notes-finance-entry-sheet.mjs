@@ -573,7 +573,7 @@ try {
     '總覽',
     '交易',
     '記一筆',
-    '報表',
+    '投資',
     '帳戶',
   ]);
   assert.equal(
@@ -594,7 +594,7 @@ try {
   const strip = app.getByRole('tablist', { name: '理財分頁' });
   assert.deepEqual(
     (await strip.getByRole('tab').allInnerTexts()).filter(Boolean),
-    ['預算', '目標', '帳單', '投資', '帳戶', '分類']
+    ['預算', '目標', '帳單', '報表', '帳戶', '分類']
   );
   // AI 建議分類: a new payee goes to the model (names only, no amounts);
   // 捷運 is filled from its own history; nothing changes until 套用.
@@ -647,8 +647,18 @@ try {
     app.url(),
     /\/finance\?workspace=personal&view=finance&tab=budgets$/
   );
-  // 記一筆 from 報表 switches to 總覽 and opens the sheet.
-  await bar.getByRole('button', { name: '報表' }).tap();
+  // 報表 moved to the 帳戶 strip; 投資 has the bar's slot.
+  await strip.getByRole('tab', { name: '報表' }).tap();
+  assert.match(app.url(), /tab=reports/);
+  assert.equal(
+    await bar
+      .getByRole('button', { name: '帳戶' })
+      .getAttribute('aria-pressed'),
+    'true'
+  );
+  // 記一筆 from 投資 switches to 總覽 and opens the sheet.
+  await bar.getByRole('button', { name: '投資' }).tap();
+  assert.match(app.url(), /tab=investments/);
   await bar.getByRole('button', { name: '記一筆' }).tap();
   await app.locator('#fin-entry-sheet').waitFor({ state: 'visible' });
   assert.match(app.url(), /tab=overview/);

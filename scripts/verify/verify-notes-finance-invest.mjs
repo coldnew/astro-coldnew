@@ -190,6 +190,21 @@ try {
     validate(ledger);
     assert.equal(ledger.trades.filter((t) => t.workspace === ws).length, 4);
 
+    // 自選股: holdings are listed (and open their stock page); a watched
+    // symbol can be added and removed.
+    const watch = app.getByRole('region', { name: '自選股' });
+    await watch.getByRole('button', { name: '查看 2330 行情' }).waitFor();
+    await watch.getByLabel('加入自選股代號').fill('0050');
+    await watch.getByRole('button', { name: '加入' }).click();
+    await watch.getByRole('listitem', { name: '自選股 0050' }).waitFor();
+    await watch.getByRole('button', { name: '移除 0050' }).click();
+    await watch
+      .getByRole('listitem', { name: '自選股 0050' })
+      .waitFor({ state: 'detached' });
+    await watch.getByRole('button', { name: '查看 2330 行情' }).click();
+    await app.getByRole('heading', { name: '2330' }).waitFor();
+    await app.getByRole('tab', { name: '投資' }).click();
+
     // 帳戶: a named group, the account's cash plus holdings, and a gain badge.
     await app.getByRole('tab', { name: '帳戶' }).click();
     await app.getByRole('button', { name: '編輯帳戶 證券戶' }).click();

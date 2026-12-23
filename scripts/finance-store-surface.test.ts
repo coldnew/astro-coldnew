@@ -110,6 +110,7 @@ it('keeps the store methods', () => {
     'rebuild',
     'sourceFile',
     'addSymbol',
+    'watchlist',
     'removeSymbol',
     'saveQuotes',
     'close',
@@ -153,6 +154,11 @@ it('lists the workspaces whose watchlist syncs', () => {
   expect(synced?.attemptedAt).toEqual(expect.any(String));
   store.removeSymbol('blog', '0050');
   expect(store.syncCandidates().map((row) => row.workspace)).toEqual([W]);
+  // GET /watchlist: active symbols only.
+  expect(store.watchlist('blog')).toEqual([]);
+  expect(store.watchlist(W)).toEqual([
+    { symbol: '2330', name: '', priceMinor: null, tradeDate: null },
+  ]);
 });
 
 it('adds and removes receipts per workspace', () => {

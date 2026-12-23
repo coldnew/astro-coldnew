@@ -277,6 +277,21 @@ export async function createFinanceStore(root) {
     sourceFile: source.file,
     addSymbol,
     /**
+     * Active watchlist symbols with their last saved close.
+     * @param {string} workspace
+     */
+    watchlist(workspace) {
+      return atomic(
+        () =>
+          db
+            .prepare(
+              'SELECT symbol,name,priceMinor,tradeDate FROM watchlist WHERE workspace=? AND active=1 ORDER BY symbol'
+            )
+            .all(workspace),
+        false
+      );
+    },
+    /**
      * @param {string} workspace
      * @param {unknown} symbol checked here
      */

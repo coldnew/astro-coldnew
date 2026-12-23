@@ -304,6 +304,7 @@ export function FinanceApp({
           onShowBills={() => onTab('bills')}
           onShowGoals={() => onTab('goals')}
           onShowBudgets={() => onTab('budgets')}
+          onShowInvestments={() => onTab('investments')}
         />
       )}
       {tab === 'transactions' && (

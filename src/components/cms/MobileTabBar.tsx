@@ -1,5 +1,4 @@
 import {
-  ChartPie,
   FilePlus2,
   House,
   LayoutDashboard,
@@ -7,6 +6,7 @@ import {
   PanelLeft,
   Plus,
   Search,
+  TrendingUp,
   Wallet,
 } from 'lucide-react';
 import type { FinanceTab } from './FinanceApp';
@@ -67,7 +67,7 @@ const ACCOUNT_TABS: FinanceTab[] = [
   'budgets',
   'goals',
   'bills',
-  'investments',
+  'reports',
   'categories',
 ];
 
@@ -101,7 +101,7 @@ export function FinanceTabBar({
         <Plus size={26} aria-hidden="true" />
         <span>記一筆</span>
       </button>
-      {item('reports', '報表', ChartPie)}
+      {item('investments', '投資', TrendingUp)}
       {item('accounts', '帳戶', Wallet)}
     </nav>
   );

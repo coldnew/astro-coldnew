@@ -7,6 +7,7 @@ import type { Shared } from './finance-types';
 import type { TradeDraft } from './InvestmentAccount';
 import { PortfolioSections } from './PortfolioSections';
 import { message } from './use-finance';
+import { Watchlist } from './Watchlist';
 
 export type Holding = {
   accountId: string;
@@ -48,6 +49,7 @@ const percent = (part: number, whole: number) =>
 
 /** Holdings with cost and gains, trades, and prices for investment accounts. */
 export function InvestmentsTab({
+  workspace,
   overview,
   call,
   version,
@@ -194,6 +196,17 @@ export function InvestmentsTab({
           更新收盤價
         </button>
       </div>
+      {!accountId && (
+        <Watchlist
+          call={call}
+          version={version + local}
+          workspace={workspace}
+          holdings={data?.holdings ?? []}
+          onSaved={onSaved}
+          onError={onError}
+          onShowStock={onShowStock}
+        />
+      )}
       {Object.entries(byCurrency).map(([currency, sum]) => (
         <div
           key={currency}

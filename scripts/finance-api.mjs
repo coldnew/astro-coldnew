@@ -487,6 +487,8 @@ export function createFinanceApi(
         };
       if (method === 'POST' && route === '/transaction-state')
         return { entry: finance.setDeleted(workspace, payload) };
+      if (method === 'GET' && route === '/watchlist')
+        return { watchlist: finance.watchlist(workspace) };
       if (method === 'POST' && route === '/watchlist') {
         if (payload.active === false)
           finance.removeSymbol(workspace, payload.symbol);

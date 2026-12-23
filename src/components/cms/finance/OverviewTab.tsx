@@ -14,8 +14,12 @@ import { BudgetAlerts } from './BudgetAlerts';
 import { ForecastSection } from './ForecastSection';
 import type { Shared } from './finance-types';
 import { GoalsSummary } from './GoalsSummary';
+import type { Holding } from './InvestmentsTab';
+import { signedPercent } from './investment-account';
 import { QuickEntrySlot } from './QuickEntry';
 import type { Occurrence } from './schedules';
+import type { PriceRow } from './stock-sheet';
+import { dayGain } from './watch-rows';
 
 export function OverviewTab(
   props: Shared & {
@@ -24,6 +28,7 @@ export function OverviewTab(
     onShowBills: () => void;
     onShowGoals: () => void;
     onShowBudgets: () => void;
+    onShowInvestments: () => void;
     onOpenPage: (path: string) => void;
   }
 ) {
@@ -32,6 +37,11 @@ export function OverviewTab(
   const [month, setMonth] = useState<Entry[]>();
   const [due, setDue] = useState<Occurrence[]>([]);
   const [recent, setRecent] = useState<Entry[]>([]);
+  const [holdings, setHoldings] = useState<Holding[]>([]);
+  const [prices, setPrices] = useState<Record<string, PriceRow[]>>({});
+  const investing = overview.accounts.some(
+    (item) => item.type === 'investment' && !item.archived
+  );
   // biome-ignore lint/correctness/useExhaustiveDependencies: version means reload
   useEffect(() => {
     const range = periodRange('month');
@@ -49,6 +59,38 @@ export function OverviewTab(
       .then((data) => setDue(data.upcoming))
       .catch(() => {});
   }, [call, version]);
+  // 今日投資: holdings and their last two closes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: version means reload
+  useEffect(() => {
+    if (!investing) return;
+    let live = true;
+    call<{ holdings: Holding[] }>('/investments')
+      .then(async ({ holdings: next }) => {
+        const held = next.filter((item) => Number(item.quantity) > 0);
+        const symbols = [...new Set(held.map((item) => item.symbol))]
+          .slice(0, 100)
+          .join(',');
+        const result = symbols
+          ? await call<{ prices: Record<string, PriceRow[]> }>(
+              '/investments/prices',
+              undefined,
+              { symbols, limit: '2' }
+            )
+          : { prices: {} };
+        if (!live) return;
+        setHoldings(held);
+        setPrices(result.prices);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [call, version, investing]);
+  const gains = dayGain(holdings, prices);
+  const marketValue = holdings.reduce<Record<string, number>>((sum, item) => {
+    sum[item.currency] = (sum[item.currency] ?? 0) + item.value;
+    return sum;
+  }, {});
   const open = overview.accounts.filter((item) => !item.archived);
   const currencies = [...new Set(open.map((item) => item.currency))];
   const flows = month ? totals(month) : undefined;
@@ -109,6 +151,46 @@ export function OverviewTab(
           );
         })}
       </div>
+      {Object.keys(marketValue).length > 0 && (
+        <button
+          type="button"
+          className="fin-today"
+          aria-label="今日投資，打開投資"
+          onClick={props.onShowInvestments}
+        >
+          <span className="fin-today-title">今日投資</span>
+          {Object.entries(marketValue).map(([currency, value]) => {
+            const gain = gains[currency];
+            return (
+              <span key={currency} className="fin-today-row">
+                <span>
+                  <small>市值</small>
+                  <strong>{money(value, currency)}</strong>
+                </span>
+                <span>
+                  <small>今日</small>
+                  <strong
+                    className={
+                      gain === undefined
+                        ? 'fin-muted'
+                        : gain < 0
+                          ? 'fin-out'
+                          : 'fin-in'
+                    }
+                  >
+                    {gain === undefined
+                      ? '—'
+                      : `${gain >= 0 ? '+' : ''}${money(gain, currency)}`}
+                  </strong>
+                  {gain !== undefined && value - gain ? (
+                    <small>{signedPercent(gain / (value - gain), 2)}</small>
+                  ) : null}
+                </span>
+              </span>
+            );
+          })}
+        </button>
+      )}
       {due.length > 0 && (
         <section className="fin-due-summary" aria-labelledby="fin-due-title">
           <div className="fin-section-head">

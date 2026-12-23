@@ -479,8 +479,8 @@
   .fin-tabbar .fin-tabbar-add { color: var(--ios-tint); }
   .fin-tabbar .fin-tabbar-add svg { width: 30px; height: 30px; padding: 3px; border-radius: 50%; background: var(--ios-tint); color: var(--ios-on-tint); }
   .fin-app[data-standalone] .fin-fab { display: none; }
-  .fin-app[data-standalone] .fin-tabs :is([data-fin-tab='overview'], [data-fin-tab='transactions'], [data-fin-tab='reports']) { display: none; }
-  .fin-app[data-standalone]:is([data-tab='overview'], [data-tab='transactions'], [data-tab='reports']) .fin-tabs { display: none; }
+  .fin-app[data-standalone] .fin-tabs :is([data-fin-tab='overview'], [data-fin-tab='transactions'], [data-fin-tab='investments']) { display: none; }
+  .fin-app[data-standalone]:is([data-tab='overview'], [data-tab='transactions'], [data-tab='investments']) .fin-tabs { display: none; }
 }
 
 /* FIN-AI01: one sentence → draft cards, above the keypad in the entry sheet. */
@@ -708,3 +708,27 @@
 @media (max-width: 640px) {
   .fin-status { position: fixed; z-index: 70; inset: calc(max(3px, env(safe-area-inset-top)) + 56px) 12px auto; margin: 0; box-shadow: 0 4px 14px var(--ios-shadow); }
 }
+
+/* 自選股: one row per symbol, price and today's change on the right. */
+.fin-watch { margin-bottom: 20px; }
+.fin-watch h2 { margin: 16px 0 6px; font-size: 17px; }
+.fin-app .fin-watch-row { border: 0; border-radius: 0; box-shadow: none; }
+.fin-watch ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--fin-border); border-radius: 12px; overflow: hidden; }
+.fin-watch li + li { border-top: 1px solid var(--fin-divider); }
+.fin-watch-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+button.fin-watch-row { cursor: pointer; }
+button.fin-watch-row:active { background: var(--fin-surface-muted); }
+.fin-watch-price { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+.fin-watch-price small { font-size: 12px; }
+.fin-watch-remove { display: grid; place-items: center; width: 32px; height: 32px; margin-right: -6px; border: 0; border-radius: 16px; background: none; color: var(--fin-text-muted); cursor: pointer; }
+.fin-watch-add { display: flex; gap: 8px; margin-top: 8px; }
+.fin-watch-add input { flex: 1; min-width: 0; }
+.fin-watch-add button { display: inline-flex; align-items: center; gap: 4px; }
+
+/* 總覽's 今日投資: market value and today's change, a tap from 投資. */
+.fin-app .fin-today { display: grid; white-space: normal; gap: 8px; width: 100%; margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--fin-border); border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fin-app .fin-today:active { background: var(--fin-surface-muted); }
+.fin-today-title { font-weight: 600; }
+.fin-today-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; font-variant-numeric: tabular-nums; }
+.fin-today-row > span { display: grid; min-width: 0; }
+.fin-today-row small { color: var(--fin-text-muted); font-size: 12px; }
