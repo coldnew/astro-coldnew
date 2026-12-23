@@ -44,6 +44,8 @@ it('keeps the module exports', () => {
 it('keeps the store methods', () => {
   expect(Object.keys(store)).toEqual([
     'syncCandidates',
+    'historyNeeds',
+    'savePrices',
     'createAccount',
     'updateAccount',
     'deleteAccount',

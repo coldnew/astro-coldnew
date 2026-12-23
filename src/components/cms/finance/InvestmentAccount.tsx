@@ -57,6 +57,7 @@ export function InvestmentAccount({
   overview,
   call,
   onError,
+  onSaved,
   version,
   accountId,
   onBack,
@@ -68,6 +69,30 @@ export function InvestmentAccount({
   const [data, setData] = useState<{ holdings: Holding[]; trades: Trade[] }>();
   const [points, setPoints] = useState<AccountPoint[]>([]);
   const [prices, setPrices] = useState<PriceHistory>({});
+  const [filling, setFilling] = useState('');
+  // Past closes come a dozen months at a time; keep asking until done.
+  const fillHistory = async () => {
+    let total = 0;
+    setFilling('補齊歷史價格中…');
+    try {
+      for (;;) {
+        const result = await call<{
+          saved: number;
+          remaining: number;
+          error?: string;
+        }>('/prices/backfill', {});
+        total += result.saved;
+        if (result.error) onError(result.error);
+        if (!result.remaining || !result.saved) break;
+        setFilling(`已補 ${total} 筆，還差約 ${result.remaining} 個月…`);
+      }
+      onSaved(total ? `已補齊 ${total} 筆歷史收盤價` : '歷史價格已是最新');
+    } catch (reason) {
+      onError(message(reason));
+    } finally {
+      setFilling('');
+    }
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload on version
   useEffect(() => {
     let live = true;
@@ -236,11 +261,17 @@ export function InvestmentAccount({
               </li>
             )}
           </ul>
-          {updated && (
-            <p className="fin-muted fin-broker-updated">
-              最後更新的市場價值：{updated} 收盤
-            </p>
-          )}
+          <p className="fin-muted fin-broker-updated">
+            {updated && <>最後更新的市場價值：{updated} 收盤 · </>}
+            <button
+              type="button"
+              className="fin-link-button"
+              disabled={Boolean(filling) || !data?.trades.length}
+              onClick={fillHistory}
+            >
+              {filling || '補齊歷史價格'}
+            </button>
+          </p>
           <section aria-label="持股">
             <h3>
               持股

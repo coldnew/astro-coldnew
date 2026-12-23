@@ -95,5 +95,71 @@ export function createFinanceMarket({ atomic, db, fixedText }) {
           .all(),
       false
     );
-  return { addSymbol, saveQuotes, syncCandidates };
+  /**
+   * For each traded symbol, the months of daily closes still to fetch:
+   * from its first trade (at most `years` back) to `on`'s month. A month
+   * counts as fetched once any history close is saved in it.
+   *
+   * @param {string} workspace
+   * @param {string} on `YYYY-MM-DD`
+   * @param {number} [years]
+   */
+  const historyNeeds = (workspace, on, years = 5) =>
+    atomic(() => {
+      const [y, m] = on.split('-').map(Number);
+      const floor = `${y - years}-${String(m).padStart(2, '0')}`;
+      const done = db.prepare(
+        `SELECT DISTINCT substr(date,1,7) AS month FROM prices WHERE workspace=? AND symbol=? AND source LIKE '%歷史'`
+      );
+      return /** @type {FinanceRow[]} */ (
+        db
+          .prepare(
+            'SELECT t.symbol, a.currency, MIN(t.date) AS first FROM trades t JOIN accounts a ON a.workspace=t.workspace AND a.id=t.accountId WHERE t.workspace=? GROUP BY t.symbol, a.currency ORDER BY t.symbol'
+          )
+          .all(workspace)
+      ).map((row) => {
+        const fetched = new Set(
+          /** @type {FinanceRow[]} */ (done.all(workspace, row.symbol)).map(
+            (item) => item.month
+          )
+        );
+        const months = [];
+        let month =
+          row.first.slice(0, 7) < floor ? floor : row.first.slice(0, 7);
+        while (month <= on.slice(0, 7)) {
+          if (!fetched.has(month)) months.push(month);
+          const [yy, mm] = month.split('-').map(Number);
+          month =
+            mm === 12
+              ? `${yy + 1}-01`
+              : `${yy}-${String(mm + 1).padStart(2, '0')}`;
+        }
+        return {
+          symbol: String(row.symbol),
+          currency: String(row.currency),
+          months,
+        };
+      });
+    }, false);
+  /**
+   * Saves past closes; a close already stored for that day (from the
+   * daily sync or entered by hand) is kept.
+   *
+   * @param {string} workspace
+   * @param {{ symbol: string, date: string, price: string, source: string }[]} rows
+   */
+  const savePrices = (workspace, rows) =>
+    atomic(() => {
+      const insert = db.prepare(
+        'INSERT INTO prices(workspace,symbol,date,price,source) VALUES(?,?,?,?,?) ON CONFLICT(workspace,symbol,date) DO NOTHING'
+      );
+      let saved = 0;
+      for (const row of rows)
+        saved += Number(
+          insert.run(workspace, row.symbol, row.date, row.price, row.source)
+            .changes
+        );
+      return saved;
+    });
+  return { addSymbol, saveQuotes, syncCandidates, historyNeeds, savePrices };
 }

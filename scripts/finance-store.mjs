@@ -163,14 +163,17 @@ export async function createFinanceStore(root) {
     ratesOn,
     ruleList,
   });
-  const { addSymbol, saveQuotes, syncCandidates } = createFinanceMarket({
-    atomic,
-    db,
-    fixedText,
-  });
+  const { addSymbol, saveQuotes, syncCandidates, historyNeeds, savePrices } =
+    createFinanceMarket({
+      atomic,
+      db,
+      fixedText,
+    });
 
   return {
     syncCandidates,
+    historyNeeds,
+    savePrices,
     createAccount,
     updateAccount,
     deleteAccount,

@@ -81,6 +81,7 @@ export const COVERED = [
   'scripts/finance-api.mjs',
   'scripts/finance-currencies.mjs',
   'scripts/finance-import.mjs',
+  'scripts/finance-history.mjs',
   'scripts/finance-market.mjs',
   'scripts/finance-parse.mjs',
   'scripts/finance-tiingo.mjs',

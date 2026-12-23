@@ -522,3 +522,5 @@
 .fin-broker-trades li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-variant-numeric: tabular-nums; }
 .fin-broker-trades li > span:first-child { display: grid; }
 .fin-broker-trades small { color: var(--fin-text-muted); font-size: 12px; }
+.fin-app .fin-link-button { padding: 0; border: 0; background: none; color: var(--fin-c-4d738d); font: inherit; cursor: pointer; }
+.fin-app .fin-link-button:disabled { color: var(--fin-text-muted); cursor: default; }

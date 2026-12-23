@@ -1393,3 +1393,47 @@ it('tags: usage, rename, merge and remove everywhere', async () => {
     '新名稱與原本相同'
   );
 });
+
+it('investments: months of past closes still to fetch', async () => {
+  const broker = await newAccount('券商歷史', {
+    type: 'investment',
+    opening: '100000',
+  });
+  store.createTrade(W, {
+    id: randomUUID(),
+    accountId: broker.id,
+    symbol: '2454',
+    name: '聯發科',
+    kind: 'buy',
+    date: '2026-10-15',
+    quantity: '1',
+    price: '1000',
+    fee: '0',
+  });
+  // A daily-sync or hand-entered close does not count as fetched history.
+  store.setPrice(W, { symbol: '2454', price: '1100', date: '2026-11-03' });
+  const need = () =>
+    store.historyNeeds(W, '2026-12-23').find((row) => row.symbol === '2454');
+  expect(need()).toEqual({
+    symbol: '2454',
+    currency: 'TWD',
+    months: ['2026-10', '2026-11', '2026-12'],
+  });
+  expect(
+    store.savePrices(W, [
+      { symbol: '2454', date: '2026-11-03', price: '999', source: 'TWSE歷史' },
+      { symbol: '2454', date: '2026-11-04', price: '1110', source: 'TWSE歷史' },
+    ])
+  ).toBe(1);
+  // The existing close is kept; November now counts as fetched.
+  expect(store.priceHistory(W, '2454', 5)['2454']).toEqual([
+    { date: '2026-11-03', price: '1100' },
+    { date: '2026-11-04', price: '1110' },
+  ]);
+  expect(need()?.months).toEqual(['2026-10', '2026-12']);
+  // At most five years back.
+  expect(
+    store.historyNeeds(W, '2032-12-23').find((row) => row.symbol === '2454')
+      ?.months[0]
+  ).toBe('2027-12');
+});

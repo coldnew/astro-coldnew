@@ -337,6 +337,10 @@ export function createFinanceApi(root, notes, workspaces) {
         else finance.addSymbol(workspace, payload.symbol);
         return { ok: true };
       }
+      if (method === 'POST' && route === '/prices/backfill') {
+        const { backfillPrices } = await import('./finance-history.mjs');
+        return backfillPrices(finance, workspace, { env: await keys() });
+      }
       if (method === 'POST' && route === '/sync') {
         const { syncMarkets } = await import('./finance-market.mjs');
         return syncMarkets(finance, workspace, fetch, await keys());
@@ -446,6 +450,13 @@ export function createFinanceApi(root, notes, workspaces) {
         } catch {
           // Recorded in market_sync by syncMarkets; the panel shows it.
         }
+        // A few months of past closes a day until the history is complete.
+        const { backfillPrices } = await import('./finance-history.mjs');
+        await backfillPrices(finance, row.workspace, {
+          fetchImpl,
+          env,
+          budget: 6,
+        }).catch(() => {});
       }
       return { synced };
     },
