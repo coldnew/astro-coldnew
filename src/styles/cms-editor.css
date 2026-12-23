@@ -593,3 +593,6 @@
 .cms-tree-move label { display: grid; gap: 4px; }
 .cms-tree-move select { max-width: 100%; min-width: 0; padding: 6px; border: 1px solid var(--cms-c-cbd5e1); border-radius: 4px; background: var(--cms-bg); }
 .cms-post-list .cms-tree-move button { border: 1px solid var(--cms-c-cbd5e1); text-align: center; }
+
+/* Links in a note use the app accent, not the browser default blue; cards style their own links. */
+.cms-editor-surface [contenteditable] a:not([class], [class*='card'] a) { color: var(--cms-accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
