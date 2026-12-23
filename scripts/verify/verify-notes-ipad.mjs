@@ -71,7 +71,7 @@ try {
   );
   const manifest = await manifestResponse.json();
   assert.equal(manifest.display, 'standalone');
-  assert.equal(manifest.start_url, '/app');
+  assert.equal(manifest.start_url, '/notes');
   for (const icon of [
     ...manifest.icons.map((item) => item.src),
     '/apple-touch-icon.png',

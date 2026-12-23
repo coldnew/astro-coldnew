@@ -225,9 +225,11 @@ import {
 } from './note-recovery';
 import {
   FINANCE_APP,
+  LINKED_WORKSPACE,
   type NotesEntry,
   notesState,
   notesUrl,
+  ownWorkspace,
   parseOpened,
   readNotesEntry,
   rememberOpened,
@@ -1055,10 +1057,14 @@ export function CmsApp() {
   const [catalogHasSnapshot, setCatalogHasSnapshot] = useState(false);
   const [catalogError, setCatalogError] = useState('');
   const [catalogAttempt, setCatalogAttempt] = useState(0);
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([
-    { id: 'personal', name: '個人筆記', publication: null },
-    { id: 'blog', name: 'Blog', publication: 'blog' },
-  ]);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>(
+    FINANCE_APP
+      ? []
+      : [
+          { id: 'personal', name: '個人筆記', publication: null },
+          { id: 'blog', name: 'Blog', publication: 'blog' },
+        ]
+  );
   const [workspaceId, setWorkspaceId] = useState(
     () =>
       new URLSearchParams(window.location.search).get('workspace') ||
@@ -1398,6 +1404,15 @@ export function CmsApp() {
 
   const currentWorkspace =
     workspaces.find((item) => item.id === workspaceId) ?? workspaces[0];
+  // 帳本 lists only finance workspaces; with none yet it offers to create one.
+  const appWorkspaces = workspaces.filter(
+    (item) => ownWorkspace(item) || item.id === workspaceId
+  );
+  const noLedger =
+    FINANCE_APP &&
+    catalogStatus === 'ready' &&
+    workspaceId !== LINKED_WORKSPACE &&
+    !workspaces.some(ownWorkspace);
   const publishingEnabled = currentWorkspace?.publication === 'blog';
   /** Templates offered here: this workspace's, shared ones, by feature. */
   const availableTemplates = useMemo(
@@ -1827,11 +1842,18 @@ export function CmsApp() {
       );
       setWorkspaces(definitions.workspaces);
       setWorkspaceDirectories(definitions.noteLayout === 'workspace');
-      setWorkspaceId((current) =>
-        definitions.workspaces.some((item) => item.id === current)
+      // 筆記 and 帳本 are separate apps: each starts in one of its own
+      // workspaces; a link naming another (帳本 → a note) still opens it.
+      const own = definitions.workspaces.filter(ownWorkspace);
+      const current = workspaceIdRef.current;
+      // The ref too: the view opened next in this same tick reads it.
+      workspaceIdRef.current =
+        own.some((item) => item.id === current) ||
+        (current === LINKED_WORKSPACE &&
+          definitions.workspaces.some((item) => item.id === current))
           ? current
-          : 'personal'
-      );
+          : (own[0]?.id ?? 'personal');
+      setWorkspaceId(workspaceIdRef.current);
       setCatalogHasSnapshot(true);
       setCatalogError('');
       setCatalogStatus('ready');
@@ -1944,8 +1966,9 @@ export function CmsApp() {
           (params.get('view') === 'finance' ||
             (FINANCE_APP && !params.get('view')))
         )
+          // replace: the address names the workspace actually shown.
           openFinanceRef.current(
-            'none',
+            'replace',
             (params.get('tab') as FinanceTab | null) ?? undefined
           );
         else if (!path && params.get('view') === 'chat' && params.get('chat'))
@@ -6000,7 +6023,10 @@ export function CmsApp() {
   const openTrashRef = useRef(openTrash);
   openTrashRef.current = openTrash;
   /** The workspace's finance app (accounts, transactions, categories). */
-  const openFinance = (how: 'push' | 'none' = 'push', tab?: FinanceTab) => {
+  const openFinance = (
+    how: 'push' | 'replace' | 'none' = 'push',
+    tab?: FinanceTab
+  ) => {
     if (savingRef.current || uploadingRef.current) return;
     if (
       how === 'push' &&
@@ -6011,6 +6037,7 @@ export function CmsApp() {
     )
       return;
     const next = tab && FINANCE_TABS.includes(tab) ? tab : 'overview';
+    const workspaceId = workspaceIdRef.current;
     switchWorkspace(workspaceId, { confirmed: true, history: 'none' });
     setView('finance');
     setFinanceTab(next);
@@ -8409,7 +8436,7 @@ export function CmsApp() {
               disabled={saving || uploadingImages > 0}
               onChange={(event) => switchWorkspace(event.target.value)}
             >
-              {workspaces.map((item) => (
+              {appWorkspaces.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
                 </option>
@@ -9070,7 +9097,7 @@ export function CmsApp() {
               disabled={saving || uploadingImages > 0}
               onChange={(event) => switchWorkspace(event.target.value)}
             >
-              {workspaces.map((item) => (
+              {appWorkspaces.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
                 </option>
@@ -9477,6 +9504,7 @@ export function CmsApp() {
           )}
         <NewWorkspaceDialog
           isOpen={newWorkspaceOpen}
+          finance={FINANCE_APP}
           existingNames={workspaces.map((w) => w.name)}
           onClose={() => setNewWorkspaceOpen(false)}
           onCreated={async (newId) => {
@@ -9611,26 +9639,38 @@ export function CmsApp() {
             {...libraryActions}
           />
         )}
-        {view === 'finance' && !activeRef.current && !selectedPath && (
-          <Suspense fallback={null}>
-            <FinanceApp
-              workspaceId={workspaceId}
-              workspaceName={currentWorkspace?.name ?? workspaceId}
-              standalone={FINANCE_APP}
-              tab={financeTab}
-              focusEntry={financeEntry}
-              home={financeHome}
-              onTab={(tab) => {
-                setFinanceTab(tab);
-                writeEntry(
-                  { workspaceId, path: '', view: 'finance', tab },
-                  'replace'
-                );
-              }}
-              onOpenPage={(path) => void selectPost(path)}
-            />
-          </Suspense>
+        {noLedger && (
+          <section className="cms-empty-app" aria-label="帳本">
+            <h1>還沒有帳本</h1>
+            <p>帳本和筆記分開：建立一個帳本工作區來記錄帳戶、收支與投資。</p>
+            <button type="button" onClick={() => setNewWorkspaceOpen(true)}>
+              建立帳本
+            </button>
+          </section>
         )}
+        {view === 'finance' &&
+          !noLedger &&
+          !activeRef.current &&
+          !selectedPath && (
+            <Suspense fallback={null}>
+              <FinanceApp
+                workspaceId={workspaceId}
+                workspaceName={currentWorkspace?.name ?? workspaceId}
+                standalone={FINANCE_APP}
+                tab={financeTab}
+                focusEntry={financeEntry}
+                home={financeHome}
+                onTab={(tab) => {
+                  setFinanceTab(tab);
+                  writeEntry(
+                    { workspaceId, path: '', view: 'finance', tab },
+                    'replace'
+                  );
+                }}
+                onOpenPage={(path) => void selectPost(path)}
+              />
+            </Suspense>
+          )}
         {view === 'trash' && !activeRef.current && !selectedPath && (
           <div className="cms-trash-workspace">
             <TrashView

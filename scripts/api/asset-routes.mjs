@@ -114,9 +114,18 @@ export function createAssetRoutes({
     {
       method: 'GET',
       path: (pathname) =>
-        ['/cms', '/cms/', '/app', '/app/', '/finance', '/finance/'].includes(
-          pathname
-        ) ||
+        [
+          '/cms',
+          '/cms/',
+          '/app',
+          '/app/',
+          '/notes',
+          '/notes/',
+          '/note',
+          '/note/',
+          '/finance',
+          '/finance/',
+        ].includes(pathname) ||
         (serveRoot && pathname === '/'),
       handler: async ({ res, url }) => {
         // Every server passes htmlProvider; without one (API tests or an API

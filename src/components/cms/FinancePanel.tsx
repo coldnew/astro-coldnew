@@ -499,7 +499,7 @@ export function FinancePanel({
                       <td>
                         {row.pagePath ? (
                           <a
-                            href={`/app?path=${encodeURIComponent(row.pagePath)}`}
+                            href={`/notes?path=${encodeURIComponent(row.pagePath)}`}
                           >
                             {row.pageTitle || '來源筆記'}
                           </a>

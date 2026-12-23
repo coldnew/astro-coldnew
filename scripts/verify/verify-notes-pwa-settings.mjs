@@ -25,7 +25,7 @@ try {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await page.goto(`${fixture.origin}/app`);
+    await page.goto(`${fixture.origin}/notes`);
     await page.waitForFunction(
       async () =>
         (await navigator.serviceWorker.getRegistration('/app'))?.active
@@ -94,7 +94,7 @@ try {
   });
   const page = await browser.newPage();
   const insecureOrigin = proxy.origin.replace('127.0.0.1', 'notes.test');
-  await page.goto(`${insecureOrigin}/app`);
+  await page.goto(`${insecureOrigin}/notes`);
   assert.equal(await page.evaluate(() => isSecureContext), false);
   await openSettings(page);
   await page.locator('[data-pwa-state="insecure"]').waitFor();

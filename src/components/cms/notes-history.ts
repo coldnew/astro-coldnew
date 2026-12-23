@@ -1,4 +1,4 @@
-/** Browser history entries for the notes workspace. URLs stay `/app?workspace=…&path=…`. */
+/** Browser history entries: 筆記 at `/notes?workspace=…&path=…`, 帳本 at `/finance?…`. */
 export type NotesMode = 'visual' | 'markdown';
 
 export type NotesEntry = {
@@ -20,10 +20,26 @@ export type NotesHistoryState = NotesEntry & {
   scrollY?: number;
 };
 
-/** Launched as 帳本 (/finance, its own home-screen app) rather than 筆記 (/app). */
+/** Launched as 帳本 (/finance, its own home-screen app) rather than 筆記 (/notes). */
 export const FINANCE_APP =
   typeof location !== 'undefined' &&
   location.pathname.replace(/\/$/, '') === '/finance';
+
+/** A bare /app (or /): the launcher listing every app. /app?… stays 筆記 for old links. */
+export const LAUNCHER =
+  typeof location !== 'undefined' &&
+  ['/app', ''].includes(location.pathname.replace(/\/$/, '')) &&
+  !location.search;
+
+/** The workspace the opening URL named: kept even when it belongs to the other app. */
+export const LINKED_WORKSPACE =
+  typeof location !== 'undefined'
+    ? new URLSearchParams(location.search).get('workspace')
+    : null;
+
+/** Each app lists only its own workspaces: 帳本 the finance ones, 筆記 the rest. */
+export const ownWorkspace = (workspace: { features?: unknown[] }) =>
+  (workspace.features?.includes('finance') ?? false) === FINANCE_APP;
 
 export function notesUrl({
   workspaceId,
@@ -41,7 +57,8 @@ export function notesUrl({
     if (view === 'finance' && tab) params.set('tab', tab);
   }
   if (draft) params.set('draft', draft);
-  const base = FINANCE_APP && !path && view === 'finance' ? '/finance' : '/app';
+  const base =
+    FINANCE_APP && !path && view === 'finance' ? '/finance' : '/notes';
   return `${base}?${params.toString().replaceAll('+', '%20')}`;
 }
 

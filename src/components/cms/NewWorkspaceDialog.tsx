@@ -12,11 +12,14 @@ import {
 
 export function NewWorkspaceDialog({
   isOpen,
+  finance = false,
   existingNames,
   onClose,
   onCreated,
 }: {
   isOpen: boolean;
+  /** 帳本: only finance blueprints; 筆記: none of them (each app keeps its own). */
+  finance?: boolean;
   existingNames: string[];
   onClose: () => void;
   onCreated: (workspaceId: string) => Promise<void> | void;
@@ -25,9 +28,13 @@ export function NewWorkspaceDialog({
   const nameInputRef = useRef<HTMLInputElement>(null);
   const titleId = useId();
 
-  const [blueprints, setBlueprints] =
+  const [allBlueprints, setBlueprints] =
     useState<WorkspaceBlueprint[]>(BUILTIN_BLUEPRINTS);
-  const [selectedId, setSelectedId] = useState<string>('blank');
+  const blueprints = allBlueprints.filter(
+    (item) => (item.features?.includes('finance') ?? false) === finance
+  );
+  const start = finance ? 'finance' : 'blank';
+  const [selectedId, setSelectedId] = useState<string>(start);
   const [name, setName] = useState<string>('');
   const [error, setError] = useState<string>('');
   const [busy, setBusy] = useState<boolean>(false);
@@ -42,8 +49,8 @@ export function NewWorkspaceDialog({
         dialog.showModal();
         nameInputRef.current?.focus();
       }
-      // Every new workspace starts blank with no name.
-      setSelectedId('blank');
+      // Every new workspace starts blank (帳本: the finance blueprint) with no name.
+      setSelectedId(start);
       setName('');
       setError('');
       setBusy(false);
@@ -59,7 +66,7 @@ export function NewWorkspaceDialog({
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [isOpen]);
+  }, [isOpen, start]);
 
   const selectedBlueprint =
     blueprints.find((b) => b.id === selectedId) || blueprints[0];

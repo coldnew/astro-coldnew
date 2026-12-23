@@ -253,7 +253,7 @@ export function OfflineDraftEditor({
     markdown: text,
     offlineAttachments: manifest,
   });
-  const handoff = `/app?workspace=${encodeURIComponent(current.current?.workspaceId ?? page.workspaceId)}&draft=${encodeURIComponent(key)}`;
+  const handoff = `/notes?workspace=${encodeURIComponent(current.current?.workspaceId ?? page.workspaceId)}&draft=${encodeURIComponent(key)}`;
   return (
     <section aria-label="離線編輯">
       <h2>離線草稿</h2>
@@ -443,7 +443,7 @@ export function OfflineDraftInventory({ locked }: { locked: boolean }) {
             </details>
             {!locked && (
               <a
-                href={`/app?workspace=${encodeURIComponent(draft.workspaceId)}&draft=${encodeURIComponent(draft.key)}`}
+                href={`/notes?workspace=${encodeURIComponent(draft.workspaceId)}&draft=${encodeURIComponent(draft.key)}`}
               >
                 連線後核對此草稿
               </a>

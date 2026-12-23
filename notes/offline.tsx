@@ -146,7 +146,7 @@ function OfflineReader() {
       )}
       <nav>
         {!editing && (
-          <a className="offline-primary" href="/app">
+          <a className="offline-primary" href="/notes">
             {reconnect === 'offline' ? '立即重試' : '回到工作區'}
           </a>
         )}

@@ -75,7 +75,7 @@ export function PageTransactions({
           ))}
         </ul>
         <a
-          href={`/app?${new URLSearchParams({ workspace: workspaceId, view: 'finance', tab: 'transactions' })}`}
+          href={`/finance?${new URLSearchParams({ workspace: workspaceId, view: 'finance', tab: 'transactions' })}`}
         >
           在理財中查看
         </a>

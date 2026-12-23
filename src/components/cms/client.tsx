@@ -20,10 +20,12 @@ import '../../styles/cms-ai.css';
 import '../../styles/cms-sidebar.css';
 import '../../styles/reading.css';
 import '../../styles/x-post.css';
+import { AppLauncher } from './AppLauncher';
 import { CmsApp } from './CmsApp';
 import { initializeDraftSession } from './draft-session';
 import { startKeyTrace } from './key-trace';
 import { NotesPwaStatus } from './NotesPwaStatus';
+import { LAUNCHER } from './notes-history';
 
 startKeyTrace();
 
@@ -61,7 +63,35 @@ window.addEventListener('unhandledrejection', (event) => {
   }
   console.error('unhandled rejection', event.reason);
 });
-if (root) {
+const standalone =
+  matchMedia('(display-mode: standalone)').matches ||
+  (navigator as { standalone?: boolean }).standalone === true;
+const path = location.pathname.replace(/\/$/, '');
+const query = new URLSearchParams(location.search);
+// Old links: 理財 lived in /app?view=finance; /note is an alias of /notes.
+const target =
+  ['/app', ''].includes(path) &&
+  query.get('view') === 'finance' &&
+  !query.get('path')
+    ? `/finance${location.search}`
+    : // 筆記 icons added before the launcher still start at /app.
+      LAUNCHER && standalone
+      ? '/notes'
+      : '';
+if (target) location.replace(target);
+else if (path === '/note')
+  history.replaceState(
+    history.state,
+    '',
+    `/notes${location.search}${location.hash}`
+  );
+else if (LAUNCHER && root) {
+  root.classList.remove('cms-boot');
+  root.removeAttribute('role');
+  document.title = 'App';
+  createRoot(root).render(<AppLauncher />);
+}
+if (root && !LAUNCHER && !target) {
   root.setAttribute('role', 'status');
   setTimeout(() => {
     if (

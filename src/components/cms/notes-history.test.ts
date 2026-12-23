@@ -11,10 +11,10 @@ import {
 describe('notes history', () => {
   it('builds the existing app URL shape', () => {
     expect(notesUrl({ workspaceId: 'blog', path: 'a b/筆記.mdx' })).toBe(
-      `/app?workspace=blog&path=${encodeURIComponent('a b/筆記.mdx')}`
+      `/notes?workspace=blog&path=${encodeURIComponent('a b/筆記.mdx')}`
     );
     expect(notesUrl({ workspaceId: 'personal', path: '' })).toBe(
-      '/app?workspace=personal'
+      '/notes?workspace=personal'
     );
   });
 
@@ -61,7 +61,9 @@ describe('notes history', () => {
 
   it('keeps recovery draft identity separate from home and source paths', () => {
     const entry = { workspaceId: 'personal', path: '', draft: 'id|session' };
-    expect(notesUrl(entry)).toBe('/app?workspace=personal&draft=id%7Csession');
+    expect(notesUrl(entry)).toBe(
+      '/notes?workspace=personal&draft=id%7Csession'
+    );
     expect(
       readNotesEntry(
         '?workspace=personal&draft=id%7Csession',
@@ -81,7 +83,7 @@ describe('notes history', () => {
       )
     ).toEqual({ notes: 1, ...entry, draft: 'another' });
     const unbased = { ...entry, path: 'old.mdx' };
-    expect(readNotesEntry(notesUrl(unbased).slice(4), null, 'blog')).toEqual({
+    expect(readNotesEntry(notesUrl(unbased).slice(6), null, 'blog')).toEqual({
       notes: 1,
       ...unbased,
     });
@@ -102,7 +104,7 @@ describe('notes history', () => {
 describe('full-page views', () => {
   it('round-trips a view in the URL and distinguishes entries', () => {
     expect(notesUrl({ workspaceId: 'w', path: '', view: 'library' })).toBe(
-      '/app?workspace=w&view=library'
+      '/notes?workspace=w&view=library'
     );
     expect(readNotesEntry('?workspace=w&view=library', null, 'p')).toEqual({
       notes: 1,
@@ -119,7 +121,7 @@ describe('full-page views', () => {
   });
   it('keeps the open chat in the URL', () => {
     const entry = { workspaceId: 'w', path: '', view: 'chat', chat: 'c1' };
-    expect(notesUrl(entry)).toBe('/app?workspace=w&view=chat&chat=c1');
+    expect(notesUrl(entry)).toBe('/notes?workspace=w&view=chat&chat=c1');
     expect(readNotesEntry('?workspace=w&view=chat&chat=c1', null, 'p')).toEqual(
       { notes: 1, ...entry }
     );

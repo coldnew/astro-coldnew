@@ -159,6 +159,14 @@ try {
     return data;
   };
   const ws = 'personal';
+  // 帳本 lists only finance workspaces.
+  const ledger = (id) =>
+    fetch(`${origin}/api/workspace/workspaces/settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, features: ['finance'] }),
+    }).then((response) => assert(response.ok));
+  await ledger(ws);
   const wallet = randomUUID();
   await fin('/accounts', {
     workspace: ws,
@@ -192,7 +200,7 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`${origin}/app?workspace=${ws}&view=finance`);
+  await page.goto(`${origin}/notes?workspace=${ws}&view=finance`);
   const fab = page.getByRole('button', { name: '記一筆' });
   await fab.waitFor();
   // A finance dialog (a div, not <dialog>) hides the notes tab bar, which
@@ -675,6 +683,7 @@ try {
       })
     ).json()
   ).workspace.id;
+  await ledger(other);
   await app.evaluate(
     (id) => localStorage.setItem('finance-workspace', id),
     other
@@ -683,14 +692,36 @@ try {
   await app.locator('.fin-app[data-tab="overview"]').waitFor();
   assert.match(app.url(), new RegExp(`workspace=${other}`));
   assert.equal(await app.getByRole('navigation', { name: '帳本' }).count(), 1);
-  // Notes (/app) keeps its own last workspace.
+  // Separate apps: each picker lists only its own workspaces.
+  const picker = async (page) =>
+    page
+      .getByRole('combobox', { name: '切換工作區' })
+      .first()
+      .locator('option')
+      .allTextContents();
+  assert.deepEqual(await picker(app), ['個人筆記', '家用帳']);
+  // /app is the launcher; /note is an alias of /notes.
+  await app.goto(`${origin}/app`);
+  await app.getByRole('link', { name: '帳本' }).waitFor();
+  assert.equal(
+    await app.getByRole('link', { name: '筆記' }).getAttribute('href'),
+    '/notes'
+  );
+  await app.goto(`${origin}/note`);
+  await app.waitForURL((url) => url.pathname === '/notes');
+  await app.getByRole('combobox', { name: '切換工作區' }).first().waitFor();
+  assert.deepEqual(await picker(app), ['Blog']);
+  // Old 理財 links in /app move to 帳本.
+  await app.goto(`${origin}/app?workspace=${other}&view=finance`);
+  await app.waitForURL((url) => url.pathname === '/finance');
+  // Notes keeps its own last workspace.
   assert.notEqual(
     await app.evaluate(() => localStorage.getItem('notes-workspace')),
     other
   );
   assert.deepEqual(errors, []);
   console.log(
-    'chromium phone: ＋ sheet, keypad, recent categories, keyboard, save, Escape focus, 一句話記帳 and 拍收據 read in the background (待確認), 問帳本 (finance-only local model, names only, unsure card to keypad, confirm, receipt attached), reduced motion, 帳本 manifest, tab bar, 帳戶 tabs and ＋ from any tab passed'
+    'chromium phone: ＋ sheet, keypad, recent categories, keyboard, save, Escape focus, 一句話記帳 and 拍收據 read in the background (待確認), 問帳本 (finance-only local model, names only, unsure card to keypad, confirm, receipt attached), reduced motion, 帳本 manifest, tab bar, separate workspace lists, /app launcher, /note alias, 帳戶 tabs and ＋ from any tab passed'
   );
 } finally {
   await browser?.close();

@@ -93,7 +93,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (
     request.mode === 'navigate' &&
-    ['/app', '/', '/finance'].includes(url.pathname)
+    ['/app', '/', '/notes', '/note', '/finance'].includes(url.pathname)
   ) {
     event.respondWith(
       (async () => {
