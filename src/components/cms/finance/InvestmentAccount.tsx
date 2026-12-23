@@ -17,6 +17,7 @@ import {
   seriesChange,
   signedPercent,
 } from './investment-account';
+import { StockLogo } from './StockLogo';
 import { StockSheet } from './StockSheet';
 import { message } from './use-finance';
 
@@ -66,6 +67,7 @@ export function Line({
 export function InvestmentAccount({
   overview,
   call,
+  workspace,
   onError,
   onSaved,
   version,
@@ -154,6 +156,7 @@ export function InvestmentAccount({
         call={call}
         onError={onError}
         version={version}
+        workspace={workspace}
         holding={open}
         trades={(data?.trades ?? []).filter(
           (trade) => trade.symbol === open.symbol
@@ -338,9 +341,11 @@ export function InvestmentAccount({
                           window.scrollTo(0, 0);
                         }}
                       >
-                        <span className="fin-holding-icon" aria-hidden="true">
-                          {item.symbol.slice(0, 6)}
-                        </span>
+                        <StockLogo
+                          workspace={workspace}
+                          symbol={item.symbol}
+                          className="fin-holding-icon"
+                        />
                         <span className="fin-holding-name">
                           <strong>{item.symbol}</strong>
                           <small>

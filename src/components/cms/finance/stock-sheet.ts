@@ -121,3 +121,58 @@ export function dayFigures(rows: PriceRow[]) {
     low52: Math.min(...year.map((row) => Number(row.low) || Number(row.price))),
   };
 }
+
+/** A dated cash flow: negative paid in, positive received (or held). */
+export type Flow = { date: string; amount: number };
+
+/**
+ * The annual rate that brings the flows' present value to zero (XIRR), by
+ * bisection between −99% and +10,000%; null without both money in and
+ * out, or within one day.
+ */
+export function xirr(flows: Flow[]) {
+  const list = flows
+    .filter((flow) => flow.amount)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (!list.some((f) => f.amount < 0) || !list.some((f) => f.amount > 0))
+    return null;
+  const start = Date.parse(`${list[0].date}T00:00:00Z`);
+  const years = list.map(
+    (f) => (Date.parse(`${f.date}T00:00:00Z`) - start) / (365 * 86400_000)
+  );
+  if (years.at(-1) === 0) return null;
+  const value = (rate: number) =>
+    list.reduce((sum, f, i) => sum + f.amount / (1 + rate) ** years[i], 0);
+  let low = -0.99;
+  let high = 100;
+  if (Math.sign(value(low)) === Math.sign(value(high))) return null;
+  for (let i = 0; i < 200; i++) {
+    const middle = (low + high) / 2;
+    if (Math.sign(value(middle)) === Math.sign(value(low))) low = middle;
+    else high = middle;
+  }
+  return (low + high) / 2;
+}
+
+/**
+ * A holding's flows for XIRR from its trades (amounts and fees in minor
+ * units) and its value today.
+ */
+export function holdingFlows(
+  trades: { date: string; kind: string; amount: number; fee: number }[],
+  value: number,
+  today: string
+): Flow[] {
+  return [
+    ...trades.flatMap((trade) =>
+      trade.kind === 'buy'
+        ? [{ date: trade.date, amount: -(trade.amount + trade.fee) }]
+        : trade.kind === 'sell'
+          ? [{ date: trade.date, amount: trade.amount - trade.fee }]
+          : trade.kind === 'dividend'
+            ? [{ date: trade.date, amount: trade.amount }]
+            : []
+    ),
+    { date: today, amount: value },
+  ];
+}

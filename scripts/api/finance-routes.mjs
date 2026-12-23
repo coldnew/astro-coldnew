@@ -106,6 +106,21 @@ export function createFinanceRoutes({
       },
     },
     {
+      method: 'GET',
+      path: '/api/cms/finance/logo',
+      handler: async ({ res, url }) => {
+        const { bytes, type } = await withSource(() => finance.readLogo(url));
+        res.writeHead(200, {
+          'Content-Type': type,
+          'Cache-Control': 'private, max-age=604800',
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'",
+        });
+        res.end(bytes);
+        return;
+      },
+    },
+    {
       method: 'POST',
       path: '/api/cms/finance/receipts/delete',
       handler: async ({ req, res }) => {

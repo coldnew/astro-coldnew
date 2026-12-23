@@ -381,6 +381,20 @@ export function createFinanceApi(root, notes, workspaces) {
         }),
       };
     },
+    /**
+     * A stock's logo, fetched once by the server (only the ticker is sent)
+     * and cached beside the ledger.
+     *
+     * @param {URL} url
+     */
+    async readLogo(url) {
+      await workspaces.require(url.searchParams.get('workspace') ?? '');
+      const { readLogo } = await import('./finance-logos.mjs');
+      return readLogo(
+        path.join(root, 'finance', 'logo-cache'),
+        url.searchParams.get('symbol') ?? ''
+      );
+    },
     /** @param {URL} url */
     async readReceipt(url) {
       const workspace = url.searchParams.get('workspace') ?? '';

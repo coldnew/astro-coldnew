@@ -5,13 +5,16 @@ import type { Shared } from './finance-types';
 import { Line } from './InvestmentAccount';
 import { type Holding, TRADE_LABELS, type Trade } from './InvestmentsTab';
 import { RANGES, type Range, signedPercent } from './investment-account';
+import { StockLogo } from './StockLogo';
 import {
   type Candle,
   candles,
   candleUnit,
   dayFigures,
+  holdingFlows,
   type PriceRow,
   rangeStart,
+  xirr,
 } from './stock-sheet';
 import { message } from './use-finance';
 
@@ -79,12 +82,13 @@ export function StockSheet({
   call,
   onError,
   version,
+  workspace,
   holding,
   trades,
   accountName,
   onBack,
   onTrade,
-}: Pick<Shared, 'call' | 'onError' | 'version'> & {
+}: Pick<Shared, 'call' | 'onError' | 'version' | 'workspace'> & {
   holding: Holding;
   trades: Trade[];
   accountName: string;
@@ -126,6 +130,10 @@ export function StockSheet({
   const quantity = Number(holding.quantity);
   const earned = holding.unrealized + holding.realized + holding.dividends;
   const rangeLabel = RANGES.find(([key]) => key === range)?.[1] ?? '';
+  const irr =
+    holding.price === null
+      ? null
+      : xirr(holdingFlows(trades, holding.value, today));
   return (
     <div className="fin-broker fin-stock">
       <button type="button" className="fin-broker-back" onClick={onBack}>
@@ -150,9 +158,11 @@ export function StockSheet({
         ))}
       </div>
       <header className="fin-broker-head">
-        <span className="fin-holding-icon fin-stock-icon" aria-hidden="true">
-          {holding.symbol.slice(0, 6)}
-        </span>
+        <StockLogo
+          workspace={workspace}
+          symbol={holding.symbol}
+          className="fin-holding-icon fin-stock-icon"
+        />
         <div>
           <h2>{holding.symbol}</h2>
           {holding.name && <p className="fin-muted">{holding.name}</p>}
@@ -288,6 +298,19 @@ export function StockSheet({
           <section aria-label="統計">
             <h3>統計</h3>
             <dl className="fin-stock-stats">
+              {irr !== null && (
+                <div>
+                  <dt>
+                    <abbr title="內部報酬率：依每筆買入、賣出、股利的日期與金額，加上今天的市值，換算成年化報酬率">
+                      IRR
+                    </abbr>
+                    <small> 年化 · 全部期間</small>
+                  </dt>
+                  <dd className={irr >= 0 ? 'fin-in' : 'fin-out'}>
+                    {irr >= 0 ? '▲' : '▼'} {signedPercent(irr, 2)}
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt>持有股數</dt>
                 <dd>{quantity.toLocaleString()} 股</dd>

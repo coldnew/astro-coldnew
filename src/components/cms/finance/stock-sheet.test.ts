@@ -79,3 +79,47 @@ describe('stock sheet', () => {
     expect(dayFigures([])).toBeNull();
   });
 });
+
+describe('IRR', () => {
+  it('annualizes money-weighted returns', async () => {
+    const { holdingFlows, xirr } = await import('./stock-sheet');
+    // 1,000 in, 1,100 back a year later: 10% a year.
+    expect(
+      xirr([
+        { date: '2025-01-01', amount: -1000 },
+        { date: '2026-01-01', amount: 1100 },
+      ])
+    ).toBeCloseTo(0.1, 4);
+    // Doubling in two years: about 41.4%.
+    expect(
+      xirr([
+        { date: '2024-01-01', amount: -100 },
+        { date: '2026-01-01', amount: 200 },
+      ])
+    ).toBeCloseTo(Math.SQRT2 - 1, 2);
+    expect(xirr([{ date: '2026-01-01', amount: -5 }])).toBeNull();
+    expect(
+      xirr([
+        { date: '2026-01-01', amount: -5 },
+        { date: '2026-01-01', amount: 6 },
+      ])
+    ).toBeNull();
+    const flows = holdingFlows(
+      [
+        { date: '2025-01-01', kind: 'buy', amount: 100000, fee: 2000 },
+        { date: '2025-06-01', kind: 'dividend', amount: 3000, fee: 0 },
+        { date: '2025-07-01', kind: 'split', amount: 0, fee: 0 },
+        { date: '2025-09-01', kind: 'sell', amount: 50000, fee: 1000 },
+      ],
+      80000,
+      '2026-01-01'
+    );
+    expect(flows).toEqual([
+      { date: '2025-01-01', amount: -102000 },
+      { date: '2025-06-01', amount: 3000 },
+      { date: '2025-09-01', amount: 49000 },
+      { date: '2026-01-01', amount: 80000 },
+    ]);
+    expect(xirr(flows)).toBeGreaterThan(0.2);
+  });
+});
