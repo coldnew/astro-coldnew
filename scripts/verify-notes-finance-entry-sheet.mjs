@@ -405,9 +405,21 @@ try {
     all.length,
     'asking saves nothing'
   );
-  await answer.getByRole('button', { name: '關閉回答' }).tap();
-  assert.equal(await answer.count(), 0);
-  await page.keyboard.press('Escape');
+  // 看這些交易: 交易 opens with the answer's period, kind and category.
+  await answer.getByRole('button', { name: '看這些交易' }).tap();
+  await sheet.waitFor({ state: 'hidden' });
+  const summary = page.locator('.fin-transactions .fin-summary');
+  await summary
+    .filter({ hasText: new RegExp(`^${food.length} 筆`) })
+    .waitFor({ timeout: 10000 })
+    .catch(() => {});
+  assert.equal(
+    await page.locator('.fin-transactions tbody tr:not(.fin-group)').count(),
+    food.length,
+    await summary.innerText()
+  );
+  assert.equal(await page.getByLabel('分類篩選').inputValue(), '飲食');
+  await page.getByRole('tab', { name: '總覽' }).first().tap();
 
   // Reduced motion: no slide-in.
   await page.emulateMedia({ reducedMotion: 'reduce' });

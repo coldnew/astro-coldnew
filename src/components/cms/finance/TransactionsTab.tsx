@@ -16,7 +16,7 @@ import {
   signedAmount,
   totals,
 } from '../finance-app-model';
-import type { Shared } from './finance-types';
+import type { Shared, TransactionFilter } from './finance-types';
 import { ImportDialog } from './ImportDialog';
 import { QuickEntrySlot } from './QuickEntry';
 import { TransactionEditor } from './TransactionEditor';
@@ -27,6 +27,8 @@ export function TransactionsTab(
     accountFilter: string;
     onAccountFilter: (id: string) => void;
     onOpenPage: (path: string) => void;
+    /** Filters to open with (a new key remounts the tab). */
+    initialFilter?: TransactionFilter;
   }
 ) {
   const {
@@ -37,17 +39,21 @@ export function TransactionsTab(
     onError,
     accountFilter,
     workspace,
+    initialFilter: start,
   } = props;
-  const [period, setPeriod] = useState<Period>('month');
-  const [custom, setCustom] = useState({ from: '', to: '' });
-  const [category, setCategory] = useState('');
-  const [kind, setKind] = useState('');
+  const [period, setPeriod] = useState<Period>(start ? 'custom' : 'month');
+  const [custom, setCustom] = useState({
+    from: start?.from ?? '',
+    to: start?.to ?? '',
+  });
+  const [category, setCategory] = useState(start?.category ?? '');
+  const [kind, setKind] = useState(start?.kind ?? '');
   const [statusFilter, setStatusFilter] = useState('');
   const [tag, setTag] = useState('');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(start?.text ?? '');
   const [deleted, setDeleted] = useState(false);
   const [groupBy, setGroupBy] = useState<GroupBy>('date');
-  const [showFilters, setShowFilters] = useState(false);
+  const [showFilters, setShowFilters] = useState(Boolean(start));
   const [entries, setEntries] = useState<Entry[]>([]);
   const [more, setMore] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());

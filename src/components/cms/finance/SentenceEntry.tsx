@@ -94,7 +94,11 @@ export function SentenceEntry({
   onEdit,
   onDone,
   inbox,
-}: Pick<Shared, 'overview' | 'call' | 'onSaved' | 'workspace'> & {
+  onShowTransactions,
+}: Pick<
+  Shared,
+  'overview' | 'call' | 'onSaved' | 'workspace' | 'onShowTransactions'
+> & {
   defaultAccountId: string;
   onEdit: (draft: Draft) => void;
   onDone?: () => void;
@@ -338,6 +342,22 @@ export function SentenceEntry({
           answer={answer}
           accountName={(id) => name(id)}
           onClose={() => setAnswer(null)}
+          onShow={
+            onShowTransactions &&
+            (() => {
+              const { query } = answer;
+              onShowTransactions({
+                from: query.from,
+                to: query.to,
+                kind: query.kind,
+                category: query.category || undefined,
+                accountId: query.accountId || undefined,
+                text: query.payee || undefined,
+              });
+              setAnswer(null);
+              onDone?.();
+            })
+          }
         />
       )}
       {error && (

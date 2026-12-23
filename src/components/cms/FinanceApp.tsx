@@ -4,7 +4,7 @@ import { AccountsTab } from './finance/AccountsTab';
 import { BillsTab } from './finance/BillsTab';
 import { BudgetsTab } from './finance/BudgetsTab';
 import { CategoriesTab } from './finance/CategoriesTab';
-import type { Overview } from './finance/finance-types';
+import type { Overview, TransactionFilter } from './finance/finance-types';
 import { GoalsTab } from './finance/GoalsTab';
 import {
   InvestmentAccount,
@@ -73,6 +73,9 @@ export function FinanceApp({
   const [status, setStatus] = useState('');
   const [version, setVersion] = useState(0);
   const [accountFilter, setAccountFilter] = useState('');
+  // 交易 opened from a 問帳本 answer: its filters, and a key to remount.
+  const [txFilter, setTxFilter] = useState<TransactionFilter>();
+  const [txKey, setTxKey] = useState(0);
   // An investment account opened from 帳戶 (FIN-UX04).
   const [broker, setBroker] = useState('');
   // A holding opened from 投資's table, shown on its account's page.
@@ -155,6 +158,12 @@ export function FinanceApp({
     onSaved: saved,
     onError: setError,
     onShowAccounts: () => onTab('accounts'),
+    onShowTransactions: (filter: TransactionFilter) => {
+      setTxFilter(filter);
+      setAccountFilter(filter.accountId ?? '');
+      setTxKey((n) => n + 1);
+      onTab('transactions');
+    },
     version,
     workspace: workspaceId,
   };
@@ -223,7 +232,9 @@ export function FinanceApp({
       )}
       {tab === 'transactions' && (
         <TransactionsTab
+          key={txKey}
           {...shared}
+          initialFilter={txFilter}
           accountFilter={accountFilter}
           onAccountFilter={setAccountFilter}
           onOpenPage={onOpenPage}

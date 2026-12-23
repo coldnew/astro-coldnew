@@ -49,5 +49,16 @@ export type Shared = {
   onSaved: (status: string) => void;
   onError: (error: string) => void;
   onShowAccounts: () => void;
+  /** Opens 交易 with these filters (e.g. from a 問帳本 answer). */
+  onShowTransactions?: (filter: TransactionFilter) => void;
   version: number;
+};
+/** Filters 交易 can open with. */
+export type TransactionFilter = {
+  from: string;
+  to: string;
+  kind?: string;
+  category?: string;
+  accountId?: string;
+  text?: string;
 };

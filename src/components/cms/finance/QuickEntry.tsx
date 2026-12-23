@@ -93,6 +93,7 @@ export function QuickEntry({
   onSaved,
   workspace,
   onShowAccounts,
+  onShowTransactions,
   focus = 0,
   sheet = false,
   onDone,
@@ -353,6 +354,7 @@ export function QuickEntry({
           defaultAccountId={accountId}
           onEdit={edit}
           onDone={onDone}
+          onShowTransactions={onShowTransactions}
           inbox={inbox ?? { items: [], reload: () => {} }}
         />
         <form

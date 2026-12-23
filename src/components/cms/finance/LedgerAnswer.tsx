@@ -21,10 +21,13 @@ export function LedgerAnswer({
   answer,
   accountName,
   onClose,
+  onShow,
 }: {
   answer: Answer;
   accountName: (id: string) => string | undefined;
   onClose: () => void;
+  /** Opens 交易 filtered to what this answer counted. */
+  onShow?: () => void;
 }) {
   const { query, now, before } = answer;
   const verb = query.kind === 'income' ? '收入' : '支出';
@@ -104,6 +107,11 @@ export function LedgerAnswer({
             </li>
           ))}
         </ul>
+      )}
+      {onShow && (
+        <button type="button" className="fin-answer-show" onClick={onShow}>
+          看這些交易
+        </button>
       )}
     </section>
   );
