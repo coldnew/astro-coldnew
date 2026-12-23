@@ -1,5 +1,6 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { register } from 'tsx/esm/api';
 
 /** @returns {import('vite').Plugin} */
@@ -12,7 +13,12 @@ export function cmsDevServer() {
     async configureServer(server) {
       // Astro closes its config module runner after loading the configuration.
       // Request-time imports (SQLite, finance, MDX) need a live Node runtime.
-      const runtime = register({ namespace: `workspace-${randomUUID()}` });
+      // Pin the repo's tsconfig (react-jsx): tsx otherwise looks it up from
+      // the working directory and falls back to React.createElement.
+      const runtime = register({
+        namespace: `workspace-${randomUUID()}`,
+        tsconfig: fileURLToPath(new URL('../tsconfig.json', import.meta.url)),
+      });
       const [{ createWorkspaceApi }, { renderWorkspacePreview }] =
         await Promise.all([
           runtime.import('./workspace-api.mjs', import.meta.url),

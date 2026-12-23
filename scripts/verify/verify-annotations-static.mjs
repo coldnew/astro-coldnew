@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import {
+  copyFile,
   mkdir,
   mkdtemp,
   readdir,
@@ -32,6 +33,9 @@ try {
   const generated = path.join(root, 'generated');
   const output = path.join(root, 'dist');
   await mkdir(pages, { recursive: true });
+  // The blog builds article pages only when the workspace's meta.json marks
+  // it published, as in the real workspace and the CI fixtures.
+  await copyFile('fixtures/blog/meta.json', path.join(pages, 'meta.json'));
   const markdown =
     '## Stable heading\n\n中文 **公開引句😀**，參考 [來源](https://example.com)。\n';
   const projection = projectAnnotationText(markdown);

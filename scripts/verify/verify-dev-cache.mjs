@@ -94,7 +94,15 @@ try {
   const port = finder.address().port;
   await new Promise((resolve) => finder.close(resolve));
   const origin = `http://127.0.0.1:${port}`;
-  const dev = start('dev', ['--host', '127.0.0.1', '--port', String(port)]);
+  // --ignore-lock keeps astro dev in the foreground (Astro backgrounds it when
+  // an AI agent runs it) and away from a real dev server's lock file.
+  const dev = start('dev', [
+    '--host',
+    '127.0.0.1',
+    '--port',
+    String(port),
+    '--ignore-lock',
+  ]);
   for (let i = 0; ; i++) {
     try {
       if ((await fetch(origin)).ok) break;
