@@ -7,6 +7,7 @@ import {
   STATUS_LABELS,
 } from '../finance-app-model';
 import type { Overview } from './finance-types';
+import { receiptFile } from './receipt-photo';
 import { message, type useFinance } from './use-finance';
 
 /** Every field of one transaction, including splits, deletion and status. */
@@ -127,7 +128,9 @@ export function TransactionEditor({
       )
       .catch(() => {});
   }, [workspace]);
-  const uploadReceipt = async (file: File) => {
+  const uploadReceipt = async (original: File) => {
+    // Photos are stored shrunk (receipt-photo.ts), not as originals.
+    const file = await receiptFile(original);
     const response = await fetch(
       `/api/workspace/finance/receipts/upload?${new URLSearchParams({ workspace, transactionId: entry.id, name: file.name })}`,
       { method: 'POST', body: file }

@@ -8,6 +8,7 @@ import type { Shared } from './finance-types';
 import { InboxQueue } from './InboxQueue';
 import { type Answer, LedgerAnswer } from './LedgerAnswer';
 import { type LedgerQuery, queryParams, summarize } from './ledger-question';
+import { receiptFile, shrinkPhoto } from './receipt-photo';
 import { message } from './use-finance';
 import type { Inbox } from './use-inbox';
 
@@ -33,42 +34,16 @@ type Card = Draft & {
   photo: boolean;
 };
 
-/**
- * A photo as a JPEG at most 1600 px on its long side: small enough for a
- * local vision model and the receipt store, and HEIC from the iPhone
- * camera becomes JPEG on the way.
- */
-async function shrinkPhoto(file: File) {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise<Blob | null>((done) =>
-    canvas.toBlob(done, 'image/jpeg', 0.85)
-  );
-  if (!blob) throw new Error('無法讀取這張照片');
-  const name = `${file.name.replace(/\.[^.]*$/, '') || '收據'}.jpg`;
-  const url = await new Promise<string>((done, fail) => {
-    const reader = new FileReader();
-    reader.onload = () => done(String(reader.result));
-    reader.onerror = () => fail(reader.error);
-    reader.readAsDataURL(blob);
-  });
-  return { file: new File([blob], name, { type: 'image/jpeg' }), url };
-}
-
 /** Attaches a receipt photo to a saved transaction. */
 export async function attachReceipt(
   workspace: string,
   transactionId: string,
   file: File
 ) {
+  const upload = await receiptFile(file);
   const response = await fetch(
-    `/api/workspace/finance/receipts/upload?${new URLSearchParams({ workspace, transactionId, name: file.name })}`,
-    { method: 'POST', body: file }
+    `/api/workspace/finance/receipts/upload?${new URLSearchParams({ workspace, transactionId, name: upload.name })}`,
+    { method: 'POST', body: upload }
   );
   if (!response.ok) {
     const data = await response.json().catch(() => undefined);
@@ -299,6 +274,28 @@ export function SentenceEntry({
       setBusy(false);
     }
   };
+  /**
+   * Moves a card into the keypad form. A photo card brings its receipt
+   * along, fetched before the queue item (and its photo) is cleared.
+   */
+  const fix = async (card: Card) => {
+    let receipt: File | undefined;
+    if (card.photo)
+      try {
+        const { name, data } = await call<{ name: string; data: string }>(
+          '/inbox/photo',
+          undefined,
+          { id: card.item }
+        );
+        const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+        receipt = new File([bytes], name, { type: 'image/jpeg' });
+      } catch (reason) {
+        setError(`收據照片沒能帶到表單：${message(reason)}`);
+        return;
+      }
+    onEdit({ ...card, receipt });
+    await handle([card]);
+  };
   const unsure = (card: Card, field: string) =>
     card.uncertain.includes(field) ? 'fin-unsure' : undefined;
   return (
@@ -393,10 +390,7 @@ export function SentenceEntry({
                   <button
                     type="button"
                     aria-label={`修改：${label} ${amount}`}
-                    onClick={() => {
-                      void handle([card]);
-                      onEdit(card);
-                    }}
+                    onClick={() => void fix(card)}
                   >
                     <strong className={unsure(card, 'amount')}>
                       {card.kind === 'income' ? '+' : ''}

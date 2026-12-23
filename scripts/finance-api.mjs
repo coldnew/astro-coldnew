@@ -220,6 +220,15 @@ export function createFinanceApi(
         return needInbox().list(workspace);
       if (method === 'POST' && route === '/inbox')
         return needInbox().add(workspace, payload);
+      // A queued photo, for a card moved into the keypad to keep its receipt.
+      if (method === 'GET' && route === '/inbox/photo') {
+        const id = url.searchParams.get('id');
+        const item = await needInbox().find(workspace, id);
+        return {
+          name: item.name || '收據.jpg',
+          data: (await needInbox().photo(workspace, id)).toString('base64'),
+        };
+      }
       if (method === 'POST' && route === '/inbox/retry')
         return needInbox().retry(workspace, payload.id);
       if (method === 'POST' && route === '/inbox/remove')

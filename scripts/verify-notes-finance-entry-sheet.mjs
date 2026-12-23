@@ -361,6 +361,49 @@ try {
   // Both items are done: nothing left in 待確認, the photo gone with it.
   assert.deepEqual((await fin(`/inbox?workspace=${ws}`)).items, []);
 
+  // A photo card fixed in the keypad keeps its receipt.
+  await fab.tap();
+  await sheet.waitFor({ state: 'visible' });
+  await sheet.getByLabel('拍收據').setInputFiles({
+    name: 'IMG_0002.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64'
+    ),
+  });
+  await sheet.getByRole('button', { name: /^修改：全聯/ }).tap();
+  // The photo is fetched first, then the form fills.
+  await sheet
+    .locator('input[aria-label="對象"][value="全聯"], input[aria-label="對象"]')
+    .first()
+    .evaluate(
+      (input) =>
+        new Promise((done) => {
+          const check = () =>
+            input.value === '全聯' ? done(true) : setTimeout(check, 50);
+          check();
+        })
+    );
+  await sheet.getByRole('button', { name: '儲存' }).tap();
+  // The upload follows the save; poll the ledger for it.
+  for (let tries = 0; tries < 50; tries += 1) {
+    const { entries } = await fin(`/transactions?workspace=${ws}&limit=20`);
+    if (/IMG_0002\.jpg/.test(JSON.stringify(entries))) break;
+    await page.waitForTimeout(200);
+  }
+  const fixed = (
+    await fin(`/transactions?workspace=${ws}&limit=20`)
+  ).entries.filter((item) => item.payee === '全聯');
+  assert.equal(fixed.length, 2, JSON.stringify(fixed));
+  assert.match(
+    JSON.stringify(fixed),
+    /IMG_0002\.jpg/,
+    'keypad receipt attached'
+  );
+  assert.deepEqual((await fin(`/inbox?workspace=${ws}`)).items, []);
+  await page.keyboard.press('Escape');
+
   // 問帳本: the total comes from the ledger (全家 180 today + 全聯 438 on
   // 12/20, both 飲食); the model sees the question and names only.
   await fab.tap();
@@ -397,7 +440,10 @@ try {
     food.some((item) => item.payee === '全聯'),
     'the receipt counts'
   );
-  assert.match(said, new RegExp(`TWD\\s${(total / 100).toFixed(2)}`), said);
+  const shown = (total / 100).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+  });
+  assert.match(said, new RegExp(`TWD\\s${shown}`), said);
   assert.match(said, new RegExp(`支出 ${food.length} 筆`), said);
   assert.match(said, /上個月\sTWD/, said);
   assert.equal(
