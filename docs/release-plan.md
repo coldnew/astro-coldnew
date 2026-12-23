@@ -2,13 +2,15 @@
 
 以推送到 `master` 的完整版本建立 annotated Git tag，`v0.1.0` 是第一個基準。後續一般 commit 先累積到 `Unreleased`，選定發版時才建立下一個 tag。Git tag 表示軟體來源版本；筆記 revision、儲存 requestId 與公開部署仍各自獨立。
 
-REL01／REL02 版本準備、共用 build-info 與 CI 已實作，REL03 已完成：正式 tag 依序為 `v0.1.0`（2026-11-18）、`v1.0.0`、`v1.0.1`（2026-12-11）與 `v1.1.0`（2026-12-12）。REL04（工作區顯示版本與更新紀錄）與 REL05（任務完成的發版評估工具）尚未實作，目前由代理依本文件評估並記錄於 `docs/tasks.md`。
+REL01–REL04 已完成：版本準備、共用 build-info、CI、首次切版，以及「設定 › 關於」唯讀顯示版本與更新紀錄。正式 tag 從 `v0.1.0`（2026-11-18）起，最新為 `v1.4.0`（2026-12-22）；完整清單以 `git tag --sort=-v:refname` 與 GitHub Releases 為準。REL05（任務完成的發版評估工具）尚未實作，目前由代理依本文件評估並記錄於 `docs/tasks.md`。
 
 ## 目前狀態
 
-- 最新正式版本為 `v1.1.0`，指向 `chore(release): v1.1.0`（`1953c54a`）；`package.json`／`package-lock.json` 根版本為 `1.1.0`。
-- GitHub Release：`v1.1.0` 已發布（含 `blog-v1.1.0.tar.gz`、`notes-ui-v1.1.0.tar.gz` 與 `release-manifest.json`）。`v1.0.1` 以前的 tag 因 release job 的上傳錯誤（見下方「發版注意事項」）沒有 Release，未補建。
-- 下一版從 `CHANGELOG.md` 的 `Unreleased` 開始累積；新功能為 minor（`v1.2.0`），只有相容修復為 patch（`v1.1.1`）。
+（2026-12-23 核對；發版後更新本段，或以 `git tag --sort=-v:refname | head -1` 確認。）
+
+- 最新正式版本為 `v1.4.0`，指向 `chore(release): v1.4.0`（`316e29a8`）；`package.json`／`package-lock.json` 根版本為 `1.4.0`。
+- GitHub Release：`v1.1.0`、`v1.2.0`、`v1.3.0` 與 `v1.4.0` 已發布（各含 `blog-vX.Y.Z.tar.gz`、`notes-ui-vX.Y.Z.tar.gz` 與 `release-manifest.json`）。`v1.0.1` 以前的 tag 因 release job 的上傳錯誤（見下方「發版注意事項」）沒有 Release，未補建。
+- `CHANGELOG.md` 的 `Unreleased` 已累積新功能（理財等），下一版為 minor `v1.5.0`；若發版前只有相容修復才是 patch `v1.4.1`。
 - 首次 `v0.1.0` 的範圍界定（截至 INC06 的 `0299802`）保留在 git 歷史與 `docs/tasks.md`，不再於此重複。
 
 ## 版本規則
@@ -16,9 +18,9 @@ REL01／REL02 版本準備、共用 build-info 與 CI 已實作，REL03 已完�
 | 變更 | 版本範例 | 說明 |
 | --- | --- | --- |
 | 第一個基準（已發布） | `v0.1.0` | 首次發版的能力基線與 metadata |
-| 修復與相容性維護 | `v0.1.1` | 不引入需要使用者改變操作的新能力 |
-| 新功能或 0.x 階段的不相容變更 | `v0.2.0` | 在 changelog 明確列出相容性與必要遷移 |
-| 穩定介面之後 | `v1.0.0` | 另行決定，這輪不預先承諾 |
+| 修復與相容性維護（patch） | `v1.4.1` | 不引入需要使用者改變操作的新能力 |
+| 新功能（minor） | `v1.5.0` | 相容的新能力 |
+| 不相容變更（major） | `v2.0.0` | 在 changelog 明確列出相容性與必要遷移；1.0 之前的 0.x 時期，不相容變更只升 minor |
 
 第一階段只支援正式 `vMAJOR.MINOR.PATCH`，不引入浮動 `latest`／`v0` tag 或預發版通道。已發布的 tag 不移動、不覆寫；修正已發布內容使用新版本。一般文件修改可留在 `Unreleased`，不需要每個 commit 都發版。
 
@@ -35,12 +37,12 @@ GitHub Release 使用該版本同一段文字；未來若在筆記工作區顯�
 代理完成任務時主動執行，未來由 REL05 工具提供同樣結果：
 
 1. 以任務 ID、已完成的來源 SHA 與上一個正式 tag 確認範圍，合併尚未發布的其他已完成變更；不能只看最後一個 commit 的類型或任務 checkbox。
-2. 純規劃／文件／內部重構且沒有需要交付的行為改變，通常不發版；相容修復建議 patch，新功能或 0.x 不相容變更建議 minor。同時有多種變更時採需要的較高版本，並說明相容性。
+2. 純規劃／文件／內部重構且沒有需要交付的行為改變，通常不發版；相容修復建議 patch，新功能建議 minor，不相容變更建議 major。同時有多種變更時採需要的較高版本，並說明相容性。
 3. 檢查 changelog、測試、來源乾淨程度與發布前置任務；有缺項就標記「建議發版，待就緒」，不把尚未完成的能力納入。版本號以上一個正式 tag 為基準遞增，不跳號。
 4. 在 tasks 的驗收紀錄保留「tag 決策、理由、候選版本／待辦」，有使用者可見變更則更新 Unreleased。評估同一 task／SHA 不重複加入紀錄；已發版的變更不再次列入。
 5. 需要發版且條件就緒時接續正式發版流程；評估本身不偷偷建立或推送 tag，也不觸發網站部署。
 
-每次完成任務交接前，重啟 port 4321 的 notes server 並核對 `/app` 與 `/api/workspace/pages`。runtime／前端建置輸入有修改時，先以 Node 24 重建 notes，再重啟；只有文件變更則沿用既有 bundle。這項日常更新不代表建立軟體版本或公開部署。
+每次完成任務交接前，依 [notes-https.md](./notes-https.md) 重啟 notes server（HTTPS 443，並以 `NOTES_ALSO_HTTP_PORT=4321` 保留 HTTP）並核對 `/app` 與 `/api/workspace/pages`。runtime／前端建置輸入有修改時，先以 Node 24 重建 notes，再重啟；只有文件變更則沿用既有 bundle。這項日常更新不代表建立軟體版本或公開部署。
 
 ## 建置版本資訊
 
@@ -63,7 +65,7 @@ GitHub Release 使用該版本同一段文字；未來若在筆記工作區顯�
 7. tag CI 成功後建立同名 GitHub Release，從 changelog 擷取單一版本文字與核對過的產物。以 tag＋來源 SHA 做重入核對：已存在且一致就回報，不重寫；名稱或 SHA 不一致就失敗。失敗時修復／重跑工作，不把已推送 tag 改指向另一 commit。
 8. 公開 Blog 部署仍是獨立操作。建立 tag、GitHub Release 或推送來源 `master` 都不自動呼叫 `deploy.sh`，也不發布私人筆記。
 
-發布準備工具已提供 `rtk npm run release:prepare -- 0.1.0 --source FULL_SHA --date YYYY-MM-DD --notes FILE`，預設只輸出來源 SHA 與 unified diff；加入 `--write` 才修改三個版本檔。具體用法與拒絕條件見 [REL01 工具說明](./release-tooling.md)。命令不 commit、建立 tag、push 或部署，推送仍是獨立發布步驟。
+發布準備工具已提供 `rtk npm run release:prepare -- X.Y.Z --source FULL_SHA --date YYYY-MM-DD --notes FILE`，預設只輸出來源 SHA 與 unified diff；加入 `--write` 才修改三個版本檔。具體用法與拒絕條件見 [REL01 工具說明](./release-tooling.md)。命令不 commit、建立 tag、push 或部署，推送仍是獨立發布步驟。
 
 ## 工作拆分與驗收
 
@@ -72,10 +74,10 @@ GitHub Release 使用該版本同一段文字；未來若在筆記工作區顯�
 | REL01 版本與 changelog 準備 | 共用版本規則與解析、package／lockfile 同步、changelog 擷取及準備命令；exact tag／開發／dirty／無 Git 狀態有測試；重複版本、未定稿文字、非法版本、髒工作樹、過期來源或缺版本段落須拒絕；只修改明確檔案 |
 | REL02 建置資訊與 master／tag CI | Astro／notes 共用 build-info，兩份正式產物核對同版同 SHA；修正舊 astro 分支觸發與 Node 22，對齊 Node 24 並準備 rtk；master／PR 驗證，tag 執行來源與版本檢查、建置及 Release；不得觸發網站部署；驗證歷史查核與工作重跑 |
 | REL03 v0.1.0 正式切版（已完成） | 納入截至 INC06 的 commit 與已完成 REL01／REL02；乾淨來源通過驗證後建立 tag、atomic push 至 master＋指定 tag、建立 Release；查核遠端 peeled tag SHA 等於指定發版 commit |
-| REL04 介面版本與更新紀錄 | 工作區唯讀顯示目前版本／commit 與各版 changelog；使用同一 build-info 與 CHANGELOG 產生資料，不另寫一份內容；離線可讀，開發版不能冒充正式版 |
-| REL05 任務完成的發版評估 | 根據任務／SHA、相對正式 tag 的累積變更與驗收，輸出不發版／patch／minor、理由、候選版本與缺項；重入不重複記錄，不把未完成或已發版任務納入；評估不隱含 tag、push 或部署 |
+| REL04 介面版本與更新紀錄（已完成） | 工作區唯讀顯示目前版本／commit 與各版 changelog；使用同一 build-info 與 CHANGELOG 產生資料，不另寫一份內容；離線可讀，開發版不能冒充正式版 |
+| REL05 任務完成的發版評估 | 根據任務／SHA、相對正式 tag 的累積變更與驗收，輸出不發版／patch／minor／major、理由、候選版本與缺項；重入不重複記錄，不把未完成或已發版任務納入；評估不隱含 tag、push 或部署 |
 
-執行順序為 REL01 → REL02 → REL03；REL04 可後補，REL05 接續 REL01 的共用版本規則。工具完成前，代理依上述規則評估並記錄。實作時優先沿用既有 build-info，不另外導入一套自動發版服務。
+REL01–REL04 已依序完成；REL05 尚未實作，會沿用 REL01 的共用版本規則。工具完成前，代理依上述規則評估並記錄。實作時優先沿用既有 build-info，不另外導入一套自動發版服務。
 
 ## 發版注意事項（v1.1.0 的經驗）
 
