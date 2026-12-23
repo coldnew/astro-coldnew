@@ -295,6 +295,16 @@ try {
     await app.getByRole('group', { name: '美股帳戶' }).waitFor();
 
     await page.setViewportSize({ width: 390, height: 800 });
+    // Holdings are cards on a phone: nothing to scroll sideways.
+    await app.getByRole('tab', { name: '投資' }).click();
+    const phoneHoldings = app.getByRole('table', { name: '持股' });
+    await phoneHoldings.waitFor();
+    assert(
+      await phoneHoldings.evaluate(
+        (table) => table.scrollWidth <= table.parentElement.clientWidth + 1
+      ),
+      'holdings fit 390px'
+    );
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth + 1

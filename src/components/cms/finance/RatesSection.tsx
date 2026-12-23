@@ -79,7 +79,14 @@ export function RatesSection({
                   <span className="fin-account-main">
                     <span>
                       <strong>
-                        1 {code} = {latest ? latest.rate : '—'} {base}
+                        1 {code} ={' '}
+                        {latest
+                          ? Number(latest.rate).toLocaleString('zh-TW', {
+                              // Significant digits, so tiny rates (1 VND) do not round to 0.
+                              maximumSignificantDigits: 6,
+                            })
+                          : '—'}{' '}
+                        {base}
                       </strong>
                       <small>
                         {latest

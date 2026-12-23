@@ -318,7 +318,7 @@ export function InvestmentsTab({
       </form>
       {held.length ? (
         <div className="fin-table-scroll">
-          <table className="fin-table" aria-label="持股">
+          <table className="fin-table fin-holdings" aria-label="持股">
             <thead>
               <tr>
                 <th scope="col">代號</th>
