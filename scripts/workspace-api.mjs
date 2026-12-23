@@ -762,6 +762,84 @@ export function createWorkspaceApi({
       };
     }
   }
+  /** The Taipei day of the last ledger backup (memory only). */
+  let backedUp = '';
+  /**
+   * Once a day, commits the ledger and receipts (finance/ledger.json,
+   * manifest.json, receipts/) to the private workspace repository, so each
+   * day's books can be recovered. Never pushed anywhere.
+   *
+   * @param {Date} [now]
+   */
+  async function backupLedger(now = new Date()) {
+    const day = new Date(now.getTime() + 8 * 3600 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    if (backedUp === day) return;
+    const workspaceRoot = path.dirname(BLOG_DIR);
+    let raw;
+    try {
+      raw = (
+        await promisify(execFile)(
+          'git',
+          [
+            'status',
+            '--porcelain=v1',
+            '-z',
+            '--untracked-files=all',
+            '--no-renames',
+            '--',
+            'finance/ledger.json',
+            'finance/manifest.json',
+            'finance/receipts',
+          ],
+          { cwd: workspaceRoot, maxBuffer: 16 * 1024 * 1024 }
+        )
+      ).stdout;
+    } catch {
+      finance.noteBackup({
+        at: now.toISOString(),
+        state: 'unavailable',
+        message: '工作區不是 Git repository，帳本未備份。',
+      });
+      backedUp = day;
+      return;
+    }
+    const paths = raw
+      .split('\0')
+      .filter(Boolean)
+      .map((entry) => entry.slice(3))
+      .filter((value) => !/(^|\/)\.[^/]*\.tmp$/.test(value));
+    backedUp = day;
+    if (!paths.length) {
+      finance.noteBackup({
+        at: now.toISOString(),
+        state: 'unchanged',
+        message: '帳本沒有變更，不需備份。',
+      });
+      return;
+    }
+    try {
+      const plan = await git.prepareCommit(paths);
+      const result = await git.applyCommit({
+        id: plan.id,
+        token: plan.token,
+        message: `finance: 每日帳本備份 ${day}`,
+      });
+      finance.noteBackup({
+        at: now.toISOString(),
+        state: 'committed',
+        message: `已提交 ${paths.length} 個檔案（${String(result.commit ?? '').slice(0, 8)}）`,
+      });
+    } catch (cause) {
+      // Tried again tomorrow; the files stay as they are.
+      finance.noteBackup({
+        at: now.toISOString(),
+        state: 'failed',
+        message: `帳本備份失敗：${/** @type {{ message?: unknown } | null | undefined} */ (cause)?.message ?? cause}`,
+      });
+    }
+  }
   const rawTrashOperations = createTrashOperations({ store, publications });
   const trashReview = createTrashReview({ store, publications });
   const trackedTrashOperations = createTrashRecovery({
@@ -1338,7 +1416,13 @@ export function createWorkspaceApi({
     publications,
     workspaces,
     finance: {
-      autoSync: (options = {}) => withSource(() => finance.autoSync(options)),
+      autoSync: async (
+        /** @type {Parameters<typeof finance.autoSync>[0]} */ options = {}
+      ) => {
+        const result = await withSource(() => finance.autoSync(options));
+        await backupLedger(options?.now);
+        return result;
+      },
     },
     closeEvents,
     close: () => {

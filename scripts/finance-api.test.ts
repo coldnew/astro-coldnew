@@ -369,6 +369,12 @@ it('uses 設定 → 行情: the saved Tiingo key for US closes, and auto sync of
     autoSync: true,
     tiingoKey: 'settings',
     lastAuto: null,
+    // This test workspace has no Git repository to back the ledger up to.
+    lastBackup: {
+      at: '2026-11-06T07:00:00.000Z',
+      state: 'unavailable',
+      message: '工作區不是 Git repository，帳本未備份。',
+    },
   });
   expect(
     await api.finance.autoSync({
@@ -470,4 +476,42 @@ it('daily update: held symbols and exchange rates too, never the demo', async ()
     await request(`finance/investments/prices?workspace=blog&symbols=0050`)
   ).data;
   expect(JSON.stringify(prices)).not.toMatch(/TWSE/);
+});
+
+it('backs the ledger up to the workspace repository once a day', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+  git('init', '-q');
+  git('config', 'user.email', 'test@example.com');
+  git('config', 'user.name', 'Test');
+  await note('backup.mdx');
+  await request('finance/accounts', {
+    path: 'backup.mdx',
+    id: randomUUID(),
+    name: '現金',
+    currency: 'TWD',
+    opening: '100',
+  });
+  const now = new Date('2026-11-07T02:00:00Z');
+  await api.finance.autoSync({ now });
+  expect((await request('market/settings')).data.lastBackup).toMatchObject({
+    state: 'committed',
+  });
+  expect(git('log', '--format=%s')).toContain(
+    'finance: 每日帳本備份 2026-11-07'
+  );
+  expect(git('show', '--name-only', '--format=', 'HEAD').trim()).toContain(
+    'finance/ledger.json'
+  );
+  // Once that day, even after more changes.
+  await request('finance/accounts', {
+    path: 'backup.mdx',
+    id: randomUUID(),
+    name: '銀行',
+    currency: 'TWD',
+    opening: '0',
+  });
+  await api.finance.autoSync({ now: new Date('2026-11-07T09:00:00Z') });
+  expect(git('log', '--format=%s').trim().split('\n')).toHaveLength(1);
 });

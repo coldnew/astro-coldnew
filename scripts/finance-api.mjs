@@ -141,6 +141,9 @@ export function createFinanceApi(
   /** The last daily update, for 設定 → 行情. shortcut: memory only, empty after a restart. */
   /** @type {{ at: string, workspaces: { workspace: string, prices: string, rates: string }[] } | null} */
   let lastAuto = null;
+  /** The last daily ledger backup (workspace Git), for 設定 → 行情. */
+  /** @type {{ at: string, state: string, message: string } | null} */
+  let lastBackup = null;
   /** Rates already fetched today, by workspace. */
   /** @type {Map<string, string>} */
   const ratesDay = new Map();
@@ -152,7 +155,12 @@ export function createFinanceApi(
     marketSettings: async () => ({
       ...(await market.publicSettings()),
       lastAuto,
+      lastBackup,
     }),
+    /** @param {{ at: string, state: string, message: string }} result */
+    noteBackup: (result) => {
+      lastBackup = result;
+    },
     /** @param {Record<string, unknown>} payload */
     saveMarketSettings: (payload) => market.save(payload),
     /**

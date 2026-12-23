@@ -9,6 +9,8 @@ type Settings = {
     at: string;
     workspaces: { workspace: string; prices: string; rates: string }[];
   } | null;
+  /** The last daily ledger commit to the workspace repository. */
+  lastBackup?: { at: string; state: string; message: string } | null;
 };
 
 const KEY_STATE: Record<Settings['tiingoKey'], string> = {
@@ -175,6 +177,12 @@ export function MarketSettings() {
             ) : (
               <p>伺服器啟動後還沒執行過（每 30 分鐘檢查一次）。</p>
             )}
+            <p>
+              帳本備份（工作區 Git，每天一次）：
+              {settings.lastBackup
+                ? `${new Date(settings.lastBackup.at).toLocaleString('zh-TW', { hour12: false })} · ${settings.lastBackup.message}`
+                : '伺服器啟動後還沒執行過'}
+            </p>
           </section>
         </>
       )}
