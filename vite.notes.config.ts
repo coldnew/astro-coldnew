@@ -2,7 +2,10 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 import { notesBuildInfoPlugin } from './scripts/lib/build-info.mjs';
 import { acquireNotesAssetLease } from './scripts/lib/notes-assets.mjs';
-import { yooptaCodeAlias } from './scripts/lib/yoopta-code-alias.mjs';
+import {
+  yooptaCodeAlias,
+  yooptaThemeMathStub,
+} from './scripts/lib/yoopta-code-alias.mjs';
 import { notesPwaPlugin } from './scripts/notes-pwa.mjs';
 
 let releaseAssets: (() => Promise<void>) | undefined;
@@ -14,6 +17,7 @@ export default defineConfig({
   resolve: { alias: [yooptaCodeAlias] },
   plugins: [
     tailwindcss(),
+    yooptaThemeMathStub(),
     notesBuildInfoPlugin(),
     notesPwaPlugin(),
     {
