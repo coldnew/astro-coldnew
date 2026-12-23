@@ -18,6 +18,9 @@ export async function checkIpadSelection({ page, api, origin, device }) {
     .filter({ hasText: 'Selection alpha bravo charlie.' });
   await leaf.waitFor();
   await leaf.tap();
+  // Slate adopts the tapped caret asynchronously; a key within ~50 ms meets an
+  // empty model selection that it writes back to the DOM (no person is that fast).
+  await delay(200);
   await page.keyboard.press('Meta+ArrowLeft');
   await delay(100);
   for (let i = 0; i < 9; i++) {

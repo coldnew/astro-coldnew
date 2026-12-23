@@ -72,6 +72,8 @@ export async function checkIpadSave({ page, api, origin, device }) {
     }, value);
   const append = async (value) => {
     await text.tap();
+    // Let Slate adopt the tapped caret before keys (see ipad-selection-checks).
+    await delay(200);
     await page.keyboard.press('Meta+ArrowRight');
     await page.keyboard.type(value);
   };

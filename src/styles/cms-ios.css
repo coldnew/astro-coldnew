@@ -131,13 +131,17 @@
 
   /* Editor text at iOS reading sizes. */
   .cms-editor { --reading-size: 17px; --reading-line: 30px; }
+  .cms-editor-status { color: var(--ios-label-2); font-size: 13px; }
+}
+
+/* iPhone only: iPad keeps the block-control gutter from cms-touch.css. */
+@media (pointer: coarse) and (max-width: 640px) {
   /* Text sits centred: 40px each side. The right 36px stays the block "…" gutter
      (cms-native-selection.css), so the left gets the same inset and the title lines up. */
   .cms-block-interaction { padding-inline-start: 24px; }
   .cms-editor-surface { margin-inline-end: -12px; }
   .cms-touch-block-menu { inset-inline-end: -4px; }
   .cms-page-heading { width: auto; margin-inline: 40px; }
-  .cms-editor-status { color: var(--ios-label-2); font-size: 13px; }
 }
 
 /* iPad: comfortable reading width and a single, uncluttered top bar. */

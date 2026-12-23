@@ -32,6 +32,8 @@ export async function checkIpadKeyboard({ page, api, origin, device }) {
     await page.keyboard.press('ArrowRight');
     await delay(100);
     await block(value).locator('[data-slate-string]').last().click();
+    // Let Slate adopt the clicked caret before keys (see ipad-selection-checks).
+    await delay(200);
     await page.keyboard.press('Meta+ArrowRight');
     await delay(100);
   };

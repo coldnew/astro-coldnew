@@ -73,7 +73,7 @@ try {
   await page.evaluate(() => document.documentElement.classList.add('dark'));
   const dark = await token.evaluate((n) => getComputedStyle(n).color);
   assert.notEqual(light, dark);
-  await page.evaluate(() => localStorage.setItem('notes-theme', 'dark'));
+  await page.evaluate(() => localStorage.setItem('blog-theme', 'dark'));
   await page.reload();
   assert(
     await page.locator('html').evaluate((n) => n.classList.contains('dark'))

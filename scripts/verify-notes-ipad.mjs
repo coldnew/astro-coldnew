@@ -470,9 +470,18 @@ try {
     );
     await text('Alpha.').waitFor();
     await text('Alpha.').tap();
-    await page.keyboard.press('Home');
-    await page.keyboard.press('Shift+ArrowRight');
-    await page.keyboard.press('Shift+ArrowRight');
+    // WebKit on macOS scrolls on Home instead of moving the caret, so the
+    // tap position decided what Shift+Arrow selected; select "Al" directly.
+    await page.evaluate(() => {
+      const leaf = [...document.querySelectorAll('[data-slate-string]')].find(
+        (item) => item.textContent === 'Alpha.'
+      );
+      const range = document.createRange();
+      range.setStart(leaf.firstChild, 0);
+      range.setEnd(leaf.firstChild, 2);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+    });
     await page.getByRole('button', { name: '選取整段', exact: true }).click();
     await page.waitForFunction(() => getSelection()?.toString() === 'Alpha.');
     await page
