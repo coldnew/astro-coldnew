@@ -142,7 +142,7 @@ try {
       `Note save not observed: ${await page.locator('.cms-error').allTextContents()}`
     );
   };
-  await page.goto(origin);
+  await page.goto(`${origin}/notes`);
   await page
     .locator('.cms-workspace-home h1')
     .filter({ hasText: '個人筆記' })
