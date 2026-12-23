@@ -78,7 +78,7 @@ try {
       .locator('[data-slate-string]')
       .filter({ hasText: '開頭' })
       .click();
-    await page.locator('input.cms-file-input[accept="image/*"]').setInputFiles(
+    await page.locator('input.cms-file-input[accept^="image/*"]').setInputFiles(
       pngs.map((buffer, index) => ({
         name: `photo-${index + 1}.png`,
         mimeType: 'image/png',
@@ -92,7 +92,7 @@ try {
     assert.equal((markdown.match(/!\[/g) ?? []).length, 3);
     assert(markdown.indexOf('開頭') < markdown.indexOf('<ImageCarousel>'));
 
-    const stylePicker = block.locator('select[aria-label="輪播樣式"]');
+    const stylePicker = block.locator('select[aria-label="圖片排列樣式"]');
     await stylePicker.selectOption('coverflow');
     markdown = await disk((text) =>
       text.includes('<ImageCarousel variant="coverflow">')
@@ -103,7 +103,7 @@ try {
     await page.reload();
     await block.filter({ hasText: '輪播・3 張圖片' }).waitFor();
     assert.equal(
-      await block.locator('select[aria-label="輪播樣式"]').inputValue(),
+      await block.locator('select[aria-label="圖片排列樣式"]').inputValue(),
       'coverflow'
     );
 
@@ -137,10 +137,10 @@ try {
     await coverflowPreview.close();
 
     await block
-      .locator('select[aria-label="輪播樣式"]')
+      .locator('select[aria-label="圖片排列樣式"]')
       .selectOption('thumbnails');
     assert.equal(
-      await block.locator('select[aria-label="輪播樣式"]').inputValue(),
+      await block.locator('select[aria-label="圖片排列樣式"]').inputValue(),
       'thumbnails'
     );
     assert.equal(await block.getAttribute('data-variant'), 'thumbnails');
@@ -174,7 +174,9 @@ try {
     );
     await thumbnailPreview.close();
 
-    await block.locator('select[aria-label="輪播樣式"]').selectOption('basic');
+    await block
+      .locator('select[aria-label="圖片排列樣式"]')
+      .selectOption('basic');
     markdown = await disk(
       (text) =>
         !text.includes('variant="coverflow"') &&
@@ -281,15 +283,17 @@ try {
     await delay(200);
     await page.keyboard.press('Enter');
     await delay(200);
+    // Listen first: Playwright turns on file-chooser interception
+    // asynchronously, and a chooser opened before that never reaches the test.
+    const chooserEvent = page.waitForEvent('filechooser');
     await page.keyboard.type('/輪播', { delay: 40 });
+    // Enter picks the highlighted item; wait until filtering has highlighted it.
     await page
-      .locator('.cms-slash-menu')
+      .locator('.cms-slash-menu .cms-slash-list .selected')
       .filter({ hasText: '圖片輪播' })
       .waitFor();
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      page.keyboard.press('Enter'),
-    ]);
+    await page.keyboard.press('Enter');
+    const chooser = await chooserEvent;
     assert(chooser.isMultiple());
     await chooser.setFiles(
       pngs.slice(0, 2).map((buffer, index) => ({
@@ -298,9 +302,10 @@ try {
         buffer,
       }))
     );
-    await block.filter({ hasText: '輪播・2 張圖片' }).nth(1).waitFor();
+    // Exactly two images default to the side-by-side layout (IMG-SBS01).
+    await block.filter({ hasText: '並排・2 張圖片' }).waitFor();
     markdown = await disk(
-      (text) => (text.match(/<ImageCarousel>/g) ?? []).length === 2
+      (text) => (text.match(/<ImageCarousel[\s>]/g) ?? []).length === 2
     );
     assert(!markdown.includes('/輪播'));
     // It lands right after 開頭, before the first carousel.
@@ -319,8 +324,9 @@ try {
     await page.keyboard.press('Enter');
     await delay(200);
     await page.keyboard.type('/圖片', { delay: 40 });
+    // Enter picks the highlighted item; wait until filtering has highlighted it.
     await page
-      .locator('.cms-slash-menu')
+      .locator('.cms-slash-menu .cms-slash-list .selected')
       .filter({ hasText: '上傳或顯示圖片' })
       .waitFor();
     await page.keyboard.press('Enter');
@@ -340,7 +346,7 @@ try {
     await block.filter({ hasText: '輪播・3 張圖片' }).waitFor();
     await pick.waitFor({ state: 'detached' });
     markdown = await disk(
-      (text) => (text.match(/<ImageCarousel>/g) ?? []).length === 3
+      (text) => (text.match(/<ImageCarousel[\s>]/g) ?? []).length === 3
     );
     assert(markdown.indexOf('開頭') < markdown.indexOf('block-1'));
     assert(markdown.indexOf('block-3') < markdown.indexOf('slash-1'));
