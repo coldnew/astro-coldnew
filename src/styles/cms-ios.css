@@ -5,7 +5,7 @@
  * - System font and iOS text sizes (17px body, 13px footnotes).
  * - Translucent bars that respect the notch and home indicator.
  * - 44pt touch targets, grouped lists and bottom sheets.
- * - iPhone: a bottom tab bar (頁面／搜尋／新筆記／首頁) that hides while typing.
+ * - iPhone: the home is the note list (search, 資料夾, compose button); a note has a back link, no tab bar.
  */
 :root {
   --ios-grouped: #f2f2f7;
@@ -186,6 +186,32 @@
   .cms-recent-icon { flex: 0 0 auto; width: 30px; height: 30px; }
   .cms-recent-page strong { flex: 1; -webkit-line-clamp: 2; font-size: 17px; }
   .cms-recent-page small { margin: 0; flex: 0 0 auto; }
+  /* Home as an Apple Notes list: 資料夾 and search above, rows grouped by date, compose at the bottom right. */
+  .cms-workspace-home > .cms-home-folders {
+    display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0;
+    background: none; color: var(--ios-tint); font-weight: 400;
+  }
+  .cms-workspace-home > .cms-home-search {
+    display: flex; align-items: center; gap: 6px; width: 100%; min-height: 36px; margin: 8px 0 8px;
+    padding: 0 8px; border-radius: 10px; background: var(--ios-fill); color: var(--ios-label-2); font-weight: 400;
+  }
+  .cms-workspace-home > .cms-home-compose {
+    position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 20;
+    display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 50%;
+    color: var(--ios-on-tint); box-shadow: 0 6px 20px var(--ios-shadow);
+  }
+  .cms-note-row {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 60px;
+    padding: 10px 16px; border: 0; background: var(--ios-cell); color: var(--ios-label); font: inherit; text-align: left;
+  }
+  .cms-note-row + .cms-note-row { border-top: .5px solid var(--ios-separator); }
+  .cms-note-row:active { background: var(--ios-fill); }
+  .cms-note-row :is(strong, small) { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .cms-note-row strong { font-size: 17px; font-weight: 600; }
+  .cms-note-row small { color: var(--ios-label-2); font-size: 15px; }
+  .cms-note-group h2 { margin: 20px 0 6px; }
+  /* Room for the compose button under the last row. */
+  .cms-workspace-home:has(.cms-home-compose) { padding-bottom: 96px; }
   /* Pages list: full screen like a Notes folder, pages first. */
   .cms-sidebar { width: 100vw; border-right: 0; }
   .cms-sidebar-backdrop { display: none; }
@@ -205,7 +231,7 @@
   .cms-compact-note-actions[open] .cms-compact-note-panel { border: 0; border-radius: 14px; animation: ios-sheet-in .25s ease-out; }
   /* Dims the page under the sheet; a tap on it closes the sheet (outside pointerdown). Below the z-30 top bar that holds the sheet. */
   /* iOS WebKit leaves a sheet unpainted while a backdrop-filtered bar is on screen (PWA-SHEET01); the scrim covers the bars anyway. */
-  .cms-shell:has(.cms-compact-note-actions[open], .cms-page-settings:popover-open) :is(.cms-topbar, .cms-tabbar) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .cms-shell:is(.sidebar-open, :has(.cms-compact-note-actions[open], .cms-page-settings:popover-open)) :is(.cms-topbar, .cms-tabbar) { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .cms-shell:has(.cms-compact-note-actions[open])::after { content: ''; position: fixed; inset: 0; z-index: 29; background: var(--ios-scrim); }
   /* The page list's "…" menu: an action sheet from the bottom (it is never opened over the keyboard). */
   .cms-context-menu[aria-label='工作區操作'] {
@@ -227,7 +253,13 @@
   /* Note screen: a navigation bar and one slim action row, then the text. */
   /* Set by KeyboardViewport: keeps the bar in sight while the keyboard is up. */
   .cms-topbar { top: var(--keyboard-top, 0px); }
-  .cms-shell:has(.cms-note-title) .cms-topbar :is(.cms-workspace-home-link, .cms-workspace-home-link + span) { display: none; }
+  /* Off the list (a note, 頁面庫…), "‹ workspace" goes back to it; the workspace picker stays on the list. */
+  .cms-shell:not(:has(.cms-workspace-home)) .cms-topbar :is(.cms-mobile-workspace-picker, .cms-workspace-home-link + span) { display: none; }
+  .cms-shell:not(:has(.cms-workspace-home)) .cms-topbar > span .cms-workspace-home-link {
+    display: inline-flex; align-items: center; max-width: 120px; min-height: 44px; margin-right: 6px; padding: 0;
+    overflow: hidden; border: 0; background: none; color: var(--ios-tint); font: inherit; font-weight: 400; white-space: nowrap; text-overflow: ellipsis;
+  }
+  .cms-shell:not(:has(.cms-workspace-home)) .cms-topbar .cms-workspace-home-link::before { content: '‹'; margin-right: 4px; font-size: 26px; line-height: 1; }
   .cms-topbar > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; }
   /* Another window editing this note: kept visible (conflict warning), shortened to fit. */
   .cms-topbar .cms-page-presence { display: block; order: 2; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }

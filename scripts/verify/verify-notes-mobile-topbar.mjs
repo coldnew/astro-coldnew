@@ -121,6 +121,33 @@ try {
   const shortBounds = await shortPanel.boundingBox();
   assert(shortBounds.y >= 0 && shortBounds.y + shortBounds.height <= 240);
   await page.keyboard.press('Escape');
+  // Phone home: the note list (no tab bar); a note goes back to it with "‹ workspace".
+  await page.setViewportSize({ width: 390, height: 844 });
+  const backLink = page.getByRole('button', {
+    name: '工作區首頁',
+    exact: true,
+  });
+  assert.equal(await backLink.isVisible(), true, 'back link on a note');
+  await backLink.tap();
+  const row = page
+    .locator('.cms-note-row')
+    .filter({ hasText: '手機長標題測試' });
+  await row.waitFor();
+  assert.equal(
+    await page.locator('.cms-tabbar').count(),
+    0,
+    'no notes tab bar'
+  );
+  assert.equal(await page.getByRole('region', { name: '今天' }).count(), 1);
+  for (const name of ['資料夾', '搜尋', '新筆記'])
+    assert.equal(
+      await page.getByRole('button', { name, exact: true }).isVisible(),
+      true,
+      `${name} on the list`
+    );
+  await row.tap();
+  await page.getByLabel('筆記標題', { exact: true }).waitFor();
+  console.log('phone home: grouped note list, back link, no tab bar passed');
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByLabel('✦ AI', { exact: true }).waitFor();
   assert.equal(await page.getByLabel('筆記工具', { exact: true }).count(), 0);

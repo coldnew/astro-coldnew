@@ -1,4 +1,5 @@
-import { FileText } from 'lucide-react';
+import { FileText, Folder, Search, SquarePen } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
 import type { NoteDraft } from './note-drafts';
 import type { PostSummary } from './post-values';
 
@@ -14,6 +15,9 @@ type Props = {
   recentlyOpened: PostSummary[];
   posts: PostSummary[];
   onOpen: (path: string) => void;
+  /** Phones: the search field and 資料夾 (the page tree) replace the old tab bar. */
+  onSearch: () => void;
+  onFolders: () => void;
   catalog: {
     status: 'loading' | 'ready' | 'failed';
     hasSnapshot: boolean;
@@ -21,6 +25,78 @@ type Props = {
   };
   onRetryCatalog: () => void;
 };
+
+const PHONE = '(pointer: coarse) and (max-width: 640px)';
+const subscribePhone = (change: () => void) => {
+  const media = matchMedia(PHONE);
+  media.addEventListener('change', change);
+  return () => media.removeEventListener('change', change);
+};
+const usePhone = () =>
+  useSyncExternalStore(
+    subscribePhone,
+    () => matchMedia(PHONE).matches,
+    () => false
+  );
+
+const DAY = 86_400_000;
+/** Apple Notes-style sections, newest first: 今天, 前 7 天, 前 30 天, then by year. */
+export function groupByDate(pages: PostSummary[], now = new Date()) {
+  const today = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate()
+  ).getTime();
+  const groups = new Map<string, PostSummary[]>();
+  for (const page of [...pages].sort((a, b) =>
+    b.modifiedAt.localeCompare(a.modifiedAt)
+  )) {
+    const time = new Date(page.modifiedAt).getTime();
+    const label =
+      time >= today
+        ? '今天'
+        : time >= today - 7 * DAY
+          ? '前 7 天'
+          : time >= today - 30 * DAY
+            ? '前 30 天'
+            : `${new Date(time).getFullYear()} 年`;
+    groups.set(label, [...(groups.get(label) ?? []), page]);
+  }
+  return [...groups];
+}
+
+function NoteRow({
+  page,
+  today,
+  onOpen,
+}: {
+  page: PostSummary;
+  today: boolean;
+  onOpen: (path: string) => void;
+}) {
+  const modified = new Date(page.modifiedAt);
+  return (
+    <button
+      className="cms-note-row"
+      type="button"
+      onClick={() => onOpen(page.path)}
+    >
+      <strong>
+        {page.icon && <span aria-hidden="true">{page.icon} </span>}
+        {page.title || '未命名筆記'}
+      </strong>
+      <small>
+        {today
+          ? modified.toLocaleTimeString('zh-TW', {
+              hour: '2-digit',
+              minute: '2-digit',
+            })
+          : modified.toLocaleDateString('zh-TW')}
+        {page.description && ` · ${page.description}`}
+      </small>
+    </button>
+  );
+}
 
 function PageCard({
   page,
@@ -62,20 +138,50 @@ export function NotesHome({
   recentlyOpened,
   posts,
   onOpen,
+  onSearch,
+  onFolders,
   catalog,
   onRetryCatalog,
 }: Props) {
+  const phone = usePhone();
+  const live = posts.filter((page) => !page.deletedAt);
   return (
     <section className="cms-workspace-home">
+      {phone && (
+        <button className="cms-home-folders" type="button" onClick={onFolders}>
+          <Folder size={20} aria-hidden="true" />
+          資料夾
+        </button>
+      )}
       <h1>{workspaceName}</h1>
-      <p>
-        {publishingEnabled
-          ? '在這裡撰寫與整理文章，準備好後再發布選定版本。草稿與子頁面不會自動公開。'
-          : '記錄想法、整理文件。這個工作區的筆記保持私人。'}
-      </p>
-      <button type="button" disabled={busy} onClick={onNew}>
-        建立筆記
-      </button>
+      {phone && (
+        <button className="cms-home-search" type="button" onClick={onSearch}>
+          <Search size={17} aria-hidden="true" />
+          搜尋
+        </button>
+      )}
+      {!phone && (
+        <p>
+          {publishingEnabled
+            ? '在這裡撰寫與整理文章，準備好後再發布選定版本。草稿與子頁面不會自動公開。'
+            : '記錄想法、整理文件。這個工作區的筆記保持私人。'}
+        </p>
+      )}
+      {phone ? (
+        <button
+          className="cms-home-compose"
+          type="button"
+          aria-label="新筆記"
+          disabled={busy}
+          onClick={onNew}
+        >
+          <SquarePen size={24} aria-hidden="true" />
+        </button>
+      ) : (
+        <button type="button" disabled={busy} onClick={onNew}>
+          建立筆記
+        </button>
+      )}
       {unsaved.length > 0 && (
         <section className="cms-unsaved-drafts" aria-label="未儲存的新筆記">
           <h2>未儲存的新筆記</h2>
@@ -102,7 +208,7 @@ export function NotesHome({
           </ul>
         </section>
       )}
-      {recentlyOpened.length > 0 && (
+      {!phone && recentlyOpened.length > 0 && (
         <>
           <h2>最近開啟</h2>
           <div className="cms-recent-grid">
@@ -117,7 +223,7 @@ export function NotesHome({
           </div>
         </>
       )}
-      <h2>最近編輯</h2>
+      {!phone && <h2>最近編輯</h2>}
       {catalog.status === 'loading' && <p role="status">正在讀取筆記清單…</p>}
       {catalog.status === 'failed' && (
         <aside className="cms-catalog-error" aria-label="筆記清單讀取失敗">
@@ -132,23 +238,40 @@ export function NotesHome({
           </button>
         </aside>
       )}
-      {catalog.status === 'ready' && !posts.some((page) => !page.deletedAt) && (
+      {catalog.status === 'ready' && live.length === 0 && (
         <p>這個工作區還沒有筆記。可建立新筆記，或從其他工作區移入頁面。</p>
       )}
-      <div className="cms-recent-grid">
-        {[...posts]
-          .filter((page) => !page.deletedAt)
-          .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
-          .slice(0, 8)
-          .map((page) => (
-            <PageCard
-              key={page.id}
-              page={page}
-              note={`${new Date(page.modifiedAt).toLocaleDateString('zh-TW')} 編輯`}
-              onOpen={onOpen}
-            />
-          ))}
-      </div>
+      {phone ? (
+        groupByDate(live).map(([label, pages]) => (
+          <section key={label} className="cms-note-group" aria-label={label}>
+            <h2>{label}</h2>
+            <div className="cms-recent-grid">
+              {pages.map((page) => (
+                <NoteRow
+                  key={page.id}
+                  page={page}
+                  today={label === '今天'}
+                  onOpen={onOpen}
+                />
+              ))}
+            </div>
+          </section>
+        ))
+      ) : (
+        <div className="cms-recent-grid">
+          {live
+            .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
+            .slice(0, 8)
+            .map((page) => (
+              <PageCard
+                key={page.id}
+                page={page}
+                note={`${new Date(page.modifiedAt).toLocaleDateString('zh-TW')} 編輯`}
+                onOpen={onOpen}
+              />
+            ))}
+        </div>
+      )}
     </section>
   );
 }

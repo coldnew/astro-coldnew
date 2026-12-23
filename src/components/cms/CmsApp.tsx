@@ -154,7 +154,7 @@ import { LinkRenameRecoveryPanel } from './LinkRenameRecoveryPanel';
 import { LocalDraftsDialog } from './LocalDraftsDialog';
 import { MiniCalendar } from './MiniCalendar';
 import { MobileEditHistory } from './MobileEditHistory';
-import { FinanceTabBar, MobileTabBar } from './MobileTabBar';
+import { FinanceTabBar } from './MobileTabBar';
 import { MovePage } from './MovePage';
 import { blockShortcut, inlineShortcut } from './markdown-shortcuts';
 import {
@@ -7838,16 +7838,7 @@ export function CmsApp() {
             }
           }}
         />
-      ) : (
-        <MobileTabBar
-          sidebarOpen={sidebarOpen}
-          disabled={saving}
-          onPages={() => setSidebarOpen(true)}
-          onSearch={() => setQuickOpen(true)}
-          onNew={() => newPost()}
-          onHome={() => switchWorkspace(workspaceId)}
-        />
-      )}
+      ) : null}
       <aside
         ref={sidebarRef}
         className="cms-sidebar"
@@ -9285,6 +9276,8 @@ export function CmsApp() {
             recentlyOpened={recentlyOpened}
             posts={posts}
             onOpen={(path) => selectPost(path)}
+            onSearch={() => setQuickOpen(true)}
+            onFolders={() => setSidebarOpen(true)}
             catalog={{
               status: catalogStatus,
               hasSnapshot: catalogHasSnapshot,
