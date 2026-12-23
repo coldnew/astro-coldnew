@@ -2,6 +2,7 @@ import { Pencil } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { money } from '../finance-app-model';
 import type { Shared } from './finance-types';
+import { likelyDuplicates } from './payee-duplicates';
 import { message } from './use-finance';
 
 type Payee = {
@@ -34,8 +35,8 @@ export function PayeesSection({
   const shown = payees.filter((item) =>
     item.payee.toLowerCase().includes(query)
   );
-  const rename = async (from: string) => {
-    const to = name.trim();
+  const duplicates = likelyDuplicates(payees).slice(0, 5);
+  const rename = async (from: string, to = name.trim()) => {
     if (!to || to === from) return setEditing('');
     const merging = payees.some((item) => item.payee === to);
     if (
@@ -69,6 +70,31 @@ export function PayeesSection({
       </p>
       {payees.length > 0 ? (
         <>
+          {duplicates.length > 0 && (
+            <ul className="fin-account-rows" aria-label="可能重複的付款對象">
+              {duplicates.map(({ from, to }) => (
+                <li key={from.payee}>
+                  <span className="fin-account-main">
+                    <span>
+                      <strong>
+                        「{from.payee}」→「{to.payee}」
+                      </strong>
+                      <small>
+                        可能重複 · {from.uses} 筆會改成「{to.payee}」
+                      </small>
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`把 ${from.payee} 合併到 ${to.payee}`}
+                    onClick={() => void rename(from.payee, to.payee)}
+                  >
+                    合併
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           <input
             className="fin-payee-search"
             type="search"
