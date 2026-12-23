@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * FIN-REV02: a month's or year's 回顧 (finance.review) as a private note's
  * Markdown, with room left for the reader's own thoughts.

@@ -83,6 +83,7 @@ export const COVERED = [
   'scripts/finance-import.mjs',
   'scripts/finance-history.mjs',
   'scripts/finance-inbox.mjs',
+  'scripts/finance-review-note.mjs',
   'scripts/finance-logos.mjs',
   'scripts/finance-market.mjs',
   'scripts/finance-parse.mjs',
