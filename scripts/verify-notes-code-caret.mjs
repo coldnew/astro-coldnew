@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, devices, firefox, webkit } from 'playwright';
 import { withoutServiceWorker } from './lib/firefox-no-service-worker.mjs';
 import { createNotesHarness } from './lib/notes-harness.mjs';
+import { appErrors } from './lib/page-errors.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'code-caret-'))
@@ -46,7 +47,7 @@ try {
     const context = await browser.newContext(options);
     const page = await context.newPage();
     const errors = [];
-    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('pageerror', appErrors(errors, origin));
     await page.goto(
       `${origin}/app?workspace=blog&path=${encodeURIComponent(note.path)}`
     );
@@ -258,7 +259,7 @@ try {
     ).post;
     const endPage = await context.newPage();
     const endErrors = [];
-    endPage.on('pageerror', (error) => endErrors.push(error.message));
+    endPage.on('pageerror', appErrors(endErrors, origin));
     const endInput = endPage.getByRole('textbox', {
       name: '程式碼內容',
       exact: true,
