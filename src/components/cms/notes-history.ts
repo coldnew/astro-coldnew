@@ -69,7 +69,10 @@ export function readNotesEntry(
       : {};
   const path = params.get('path') ?? '';
   const draft = params.get('draft') || undefined;
-  const view = path ? '' : (params.get('view') ?? '');
+  // /finance without ?view= is the finance home (CmsApp opens it the same way).
+  const view = path
+    ? ''
+    : (params.get('view') ?? (FINANCE_APP ? 'finance' : ''));
   const chat = view === 'chat' ? (params.get('chat') ?? '') : '';
   const tab = view === 'finance' ? (params.get('tab') ?? '') : '';
   const workspaceId =
