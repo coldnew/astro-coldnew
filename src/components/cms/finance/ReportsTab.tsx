@@ -9,6 +9,7 @@ import {
 import { dayText, money } from '../finance-app-model';
 import type { Shared } from './finance-types';
 import { shiftMonth } from './month';
+import { ReviewSection } from './ReviewSection';
 import { message } from './use-finance';
 
 type ReportPeriod = '12' | 'year' | 'last-year' | 'custom';
@@ -98,6 +99,12 @@ export function ReportsTab({ overview, call, version, onError }: Shared) {
   );
   return (
     <div className="fin-reports">
+      <ReviewSection
+        call={call}
+        version={version}
+        onError={onError}
+        currency={currency}
+      />
       <div className="fin-filters">
         <select
           aria-label="報表期間"

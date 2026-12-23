@@ -574,3 +574,19 @@
 .fin-suggest-list small { color: var(--fin-text-muted); }
 .fin-suggest-list select { max-width: 50%; }
 .fin-suggest-actions { display: flex; gap: 8px; }
+
+/* 回顧 (FIN-REV01). */
+.fin-review { display: grid; gap: 8px; margin-bottom: 24px; }
+.fin-review-total { display: grid; gap: 2px; margin: 0; }
+.fin-review-total strong { font-size: 1.6em; }
+.fin-review-total small, .fin-review-list small, .fin-review-checks small { color: var(--fin-text-muted); }
+.fin-review-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.fin-review-list li { display: grid; grid-template-columns: minmax(5em, 1fr) 2fr 3.5em 7em 4em; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.fin-review-list meter { width: 100%; }
+.fin-review-checks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fin-review-checks li { padding: 8px 12px; border-radius: 12px; background: var(--fin-surface-muted); }
+.fin-review-checks p { margin: 0 0 2px; }
+@media (max-width: 640px) {
+  .fin-review-list li { grid-template-columns: 1fr 3.5em 6.5em; }
+  .fin-review-list meter, .fin-review-list small { display: none; }
+}

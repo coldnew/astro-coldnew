@@ -63,6 +63,7 @@ it('keeps the store methods', () => {
     'deleteBudget',
     'budgetReport',
     'reports',
+    'review',
     'setBaseCurrency',
     'reconcileSummary',
     'previewImport',

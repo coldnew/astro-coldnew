@@ -154,5 +154,156 @@ export function createFinanceReports({
       netWorth,
     };
   }
-  return { reports };
+  /** Category names that say nothing about where the money went. */
+  const UNCLEAR = /^(|未分類|其他支出)$|^其他/;
+  /**
+   * 回顧 (FIN-REV01): one month or one year of spending against the period
+   * before, and 分類健檢: what the categories say about it. Numbers only;
+   * no model is involved.
+   *
+   * @param {string} workspace
+   * @param {FinancePayload} options `period` ('month' | 'year'), `at`
+   *   (YYYY-MM or YYYY) and `currency`
+   */
+  function review(workspace, { period, at, currency: unit = 'TWD' }) {
+    const year = period === 'year';
+    if (!year && period !== 'month') fail('回顧期間只能是 month 或 year');
+    const text = String(at ?? '');
+    if (!year) monthText(text);
+    else if (!/^\d{4}$/.test(text)) fail('回顧年份無效');
+    const from = year ? `${text}-01` : text;
+    const to = year ? `${text}-12` : text;
+    const before = year
+      ? { from: `${Number(text) - 1}-01`, to: `${Number(text) - 1}-12` }
+      : { from: shiftMonth(text, -1), to: shiftMonth(text, -1) };
+    const now = reports(workspace, { from, to, currency: unit });
+    const then = reports(workspace, { ...before, currency: unit });
+    /** @param {{ amount: number }[]} list */
+    const sum = (list) =>
+      list.reduce((total, item) => safe(total + item.amount), 0);
+    const total = sum(now.expense);
+    const previous = sum(then.expense);
+    const share = (/** @type {number} */ amount) =>
+      total ? Math.round((amount / total) * 1000) / 10 : 0;
+    // Who is behind each category: its top payees.
+    const rows = db
+      .prepare(
+        `SELECT t.category, t.payee, ABS(p.amount) AS amount FROM transactions t JOIN postings p ON p.transactionId=t.id JOIN accounts a ON a.id=p.accountId WHERE t.workspace=? AND t.deleted=0 AND t.kind='expense' AND t.date>=? AND t.date<=? AND a.currency=?`
+      )
+      .all(workspace, `${from}-01`, lastDay(to), unit);
+    /** @type {Map<string, Map<string, { payee: string, amount: number, count: number }>>} */
+    const behind = new Map();
+    /** @type {Map<string, number>} */
+    const used = new Map();
+    for (const row of rows) {
+      const path = String(row.category || '未分類');
+      used.set(path, (used.get(path) ?? 0) + 1);
+      for (const key of new Set([path, path.split('/')[0]])) {
+        const payees = behind.get(key) ?? new Map();
+        const payee = String(row.payee || '（未填對象）');
+        const item = payees.get(payee) ?? { payee, amount: 0, count: 0 };
+        item.amount = safe(item.amount + Number(row.amount));
+        item.count++;
+        behind.set(key, payees.set(payee, item));
+      }
+    }
+    const top = (/** @type {string} */ key) =>
+      [...(behind.get(key)?.values() ?? [])]
+        .sort((a, b) => b.amount - a.amount)
+        .slice(0, 5);
+    const lastTime = new Map(
+      then.expense.map((item) => [item.category, item.amount])
+    );
+    const categories = now.expense.map((item) => ({
+      category: item.category,
+      amount: item.amount,
+      share: share(item.amount),
+      previous: lastTime.get(item.category) ?? 0,
+      children: item.children,
+    }));
+    /** @type {{ kind: 'unclear' | 'big' | 'tiny' | 'unused', category: string, share: number, payees: ReturnType<typeof top>, message: string }[]} */
+    const checks = [];
+    const unclear = categories.filter((item) => UNCLEAR.test(item.category));
+    const unclearShare = share(sum(unclear));
+    if (unclearShare >= 10)
+      for (const item of unclear)
+        checks.push({
+          kind: 'unclear',
+          category: item.category,
+          share: item.share,
+          payees: top(item.category),
+          message: `${item.share}% 的支出在「${item.category}」，看不出花在哪裡；可用「AI 建議分類」整理，或替常出現的對象建立分類。`,
+        });
+    for (const item of categories)
+      if (
+        !UNCLEAR.test(item.category) &&
+        item.share >= 35 &&
+        item.children.length <= 1
+      )
+        checks.push({
+          kind: 'big',
+          category: item.category,
+          share: item.share,
+          payees: top(item.category),
+          message: `「${item.category}」占 ${item.share}%，但${item.children.length ? '只有 1 個子分類' : '沒有子分類'}，看不出錢花在哪裡；可依下面的對象拆成幾個子分類（例如日用品和食材分開）。`,
+        });
+    // Usage needs a whole year to judge.
+    if (year) {
+      for (const [path, count] of used) {
+        const amount = sum([...(behind.get(path)?.values() ?? [])]);
+        if (
+          !UNCLEAR.test(path) &&
+          path.includes('/') &&
+          count <= 2 &&
+          share(amount) < 1
+        )
+          checks.push({
+            kind: 'tiny',
+            category: path,
+            share: share(amount),
+            payees: top(path),
+            message: `「${path}」一年只用了 ${count} 次；可以併入「${path.split('/')[0]}」或相近的子分類。`,
+          });
+      }
+      const paths = db
+        .prepare(
+          "SELECT c.name, p.name AS parent FROM categories c LEFT JOIN categories p ON p.id=c.parentId WHERE c.workspace=? AND c.kind='expense' AND c.archived=0"
+        )
+        .all(workspace)
+        .map((row) =>
+          row.parent ? `${row.parent}/${row.name}` : String(row.name)
+        );
+      const unusedPath = (/** @type {string} */ path) =>
+        ![...used.keys()].some(
+          (key) => key === path || key.startsWith(`${path}/`)
+        );
+      // A wholly unused group is named once, not with each sub-category.
+      const unused = paths.filter(
+        (path) =>
+          unusedPath(path) &&
+          !(path.includes('/') && unusedPath(path.split('/')[0]))
+      );
+      if (unused.length)
+        checks.push({
+          kind: 'unused',
+          category: unused.join('、'),
+          share: 0,
+          payees: [],
+          message: `這 ${unused.length} 個分類整段期間都沒用到：${unused
+            .map((path) => (path.includes('/') ? path : `${path}（整組）`))
+            .join('、')}。不需要的可以封存，讓記帳時的選項少一點。`,
+        });
+    }
+    return {
+      period: year ? 'year' : 'month',
+      at: text,
+      currency: unit,
+      total,
+      previous,
+      income: sum(now.income),
+      categories,
+      checks,
+    };
+  }
+  return { reports, review };
 }

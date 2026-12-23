@@ -378,6 +378,12 @@ export function createFinanceApi(
             ? payload.currencies
             : [],
         });
+      if (method === 'GET' && route === '/review')
+        return finance.review(workspace, {
+          period: url.searchParams.get('period'),
+          at: url.searchParams.get('at'),
+          currency: url.searchParams.get('currency') || 'TWD',
+        });
       if (method === 'GET' && route === '/reports')
         return finance.reports(workspace, {
           from: url.searchParams.get('from'),

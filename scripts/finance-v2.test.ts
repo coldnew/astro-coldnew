@@ -1464,3 +1464,65 @@ it('investments: months of past closes still to fetch', async () => {
       ?.months[0]
   ).toBe('2027-12');
 });
+
+it('review: a month against the last, and 分類健檢 for a year', async () => {
+  const cash = await newAccount('錢包', { opening: '100000' });
+  const spend = (
+    date: string,
+    category: string,
+    payee: string,
+    amount: string
+  ) =>
+    store.createTransaction(W, {
+      id: randomUUID(),
+      accountId: cash.id,
+      kind: 'expense',
+      amount,
+      date,
+      category,
+      payee,
+    });
+  for (const name of ['飲食', '娛樂'])
+    store.createCategory(W, { id: randomUUID(), kind: 'expense', name });
+  const food = store.createCategory(W, {
+    id: randomUUID(),
+    kind: 'expense',
+    name: '居住',
+  });
+  store.createCategory(W, {
+    id: randomUUID(),
+    kind: 'expense',
+    name: '管理費',
+    parentId: food.id,
+  });
+  spend('2026-10-03', '飲食', '全家', '1000');
+  spend('2026-11-03', '飲食', '全家', '3000');
+  spend('2026-11-04', '飲食', '鼎泰豐', '2000');
+  spend('2026-11-05', '', '神秘商店', '1500');
+  spend('2026-11-06', '娛樂/電影', '威秀', '50');
+  const month = store.review(W, { period: 'month', at: '2026-11' });
+  expect(month).toMatchObject({ total: 655000, previous: 100000 });
+  expect(month.categories[0]).toMatchObject({
+    category: '飲食',
+    amount: 500000,
+    share: 76.3,
+    previous: 100000,
+  });
+  // 飲食 is 76.3% with no sub-categories; 未分類 is 22.9%.
+  expect(month.checks.map((item) => `${item.kind}:${item.category}`)).toEqual([
+    'unclear:未分類',
+    'big:飲食',
+  ]);
+  expect(month.checks[1].payees.map((item) => item.payee)).toEqual([
+    '全家',
+    '鼎泰豐',
+  ]);
+  // A year also lists rarely and never used categories.
+  const year = store.review(W, { period: 'year', at: '2026' });
+  expect(year.checks.map((item) => `${item.kind}:${item.category}`)).toEqual(
+    expect.arrayContaining(['tiny:娛樂/電影', 'unused:居住'])
+  );
+  expect(() => store.review(W, { period: 'week', at: '2026' })).toThrow(
+    'month 或 year'
+  );
+});

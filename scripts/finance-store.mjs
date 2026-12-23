@@ -88,7 +88,7 @@ export async function createFinanceStore(root) {
     performance,
     priceHistory,
   } = createFinanceInvestments({ account, atomic, db, insertTransaction });
-  const { reports } = createFinanceReports({
+  const { reports, review } = createFinanceReports({
     db,
     holdingsAt,
     monthText,
@@ -196,6 +196,8 @@ export async function createFinanceStore(root) {
     budgetReport: (...args) => atomic(() => budgetReport(...args), false),
     /** @type {typeof reports} */
     reports: (...args) => atomic(() => reports(...args), false),
+    /** @type {typeof review} */
+    review: (...args) => atomic(() => review(...args), false),
     setBaseCurrency,
     /** @type {typeof reconcileSummary} */
     reconcileSummary: (...args) =>
