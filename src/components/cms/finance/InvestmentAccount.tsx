@@ -74,12 +74,15 @@ export function InvestmentAccount({
   accountId,
   onBack,
   onTrade,
+  initialStock = '',
 }: Shared & {
   accountId: string;
   onBack: () => void;
   onTrade: (draft: TradeDraft) => void;
+  /** A holding to open straight away (from 投資's table). */
+  initialStock?: string;
 }) {
-  const [stock, setStock] = useState('');
+  const [stock, setStock] = useState(initialStock);
   const account = overview.accounts.find((item) => item.id === accountId);
   const [range, setRange] = useState<Range>('1y');
   const [percentMode, setPercentMode] = useState(false);

@@ -53,7 +53,11 @@ export function InvestmentsTab({
   onSaved,
   onError,
   draft,
-}: Shared & { draft?: TradeDraft }) {
+  onShowStock,
+}: Shared & {
+  draft?: TradeDraft;
+  onShowStock?: (accountId: string, symbol: string) => void;
+}) {
   const brokers = overview.accounts.filter(
     (item) => item.type === 'investment' && !item.archived
   );
@@ -348,7 +352,14 @@ export function InvestmentsTab({
                   aria-label={`持股 ${item.symbol}`}
                 >
                   <td>
-                    <strong>{item.symbol}</strong>
+                    <button
+                      type="button"
+                      className="fin-link-button fin-stock-link"
+                      aria-label={`打開 ${item.symbol} 股票頁`}
+                      onClick={() => onShowStock?.(item.accountId, item.symbol)}
+                    >
+                      <strong>{item.symbol}</strong>
+                    </button>
                     {item.name && <small>{item.name}</small>}
                   </td>
                   <td>{name(item.accountId)}</td>

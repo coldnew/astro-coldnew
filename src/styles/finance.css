@@ -551,3 +551,4 @@
 /* Stock logos: on a light tile in both themes, as most are drawn for one. */
 .fin-logo { overflow: hidden; padding: 6px; background: var(--fin-logo-tile); }
 .fin-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.fin-app .fin-stock-link { display: block; text-align: start; }

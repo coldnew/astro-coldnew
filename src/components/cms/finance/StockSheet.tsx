@@ -96,7 +96,7 @@ export function StockSheet({
   onTrade: (kind: 'buy' | 'sell', price: string) => void;
 }) {
   const [range, setRange] = useState<Range>('3m');
-  const [chart, setChart] = useState<'line' | 'candle'>('line');
+  const [chart, setChart] = useState<'line' | 'candle'>('candle');
   const [view, setView] = useState<'overview' | 'trades'>('overview');
   const [rows, setRows] = useState<PriceRow[]>([]);
   const today = dayText(new Date());

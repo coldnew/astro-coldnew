@@ -53,6 +53,7 @@ export function FinanceApp({
   onOpenPage,
   focusEntry = 0,
   standalone = false,
+  home = 0,
 }: {
   workspaceId: string;
   workspaceName: string;
@@ -63,6 +64,8 @@ export function FinanceApp({
   focusEntry?: number;
   /** Running as 帳本: on a phone the bottom bar carries the main tabs. */
   standalone?: boolean;
+  /** Bumped when the tab bar is tapped: close an open account or stock. */
+  home?: number;
 }) {
   const call = useFinance(workspaceId);
   const [overview, setOverview] = useState<Overview>();
@@ -72,12 +75,20 @@ export function FinanceApp({
   const [accountFilter, setAccountFilter] = useState('');
   // An investment account opened from 帳戶 (FIN-UX04).
   const [broker, setBroker] = useState('');
+  // A holding opened from 投資's table, shown on its account's page.
+  const [stock, setStock] = useState('');
   // A stock page's 買入／賣出, waiting in 投資's form.
   const [draft, setDraft] = useState<TradeDraft>();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on workspace change
-  useEffect(() => setBroker(''), [workspaceId]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on workspace change or a tab bar tap
   useEffect(() => {
-    if (tab !== 'accounts') setBroker('');
+    setBroker('');
+    setStock('');
+  }, [workspaceId, home]);
+  useEffect(() => {
+    if (tab !== 'accounts') {
+      setBroker('');
+      setStock('');
+    }
     if (tab !== 'investments') setDraft(undefined);
   }, [tab]);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -171,7 +182,11 @@ export function FinanceApp({
             type="button"
             role="tab"
             aria-selected={tab === key}
-            onClick={() => onTab(key)}
+            onClick={() => {
+              setBroker('');
+              setStock('');
+              onTab(key);
+            }}
           >
             {label}
           </button>
@@ -218,8 +233,13 @@ export function FinanceApp({
         (broker ? (
           <InvestmentAccount
             {...shared}
+            key={`${broker}-${stock}`}
             accountId={broker}
-            onBack={() => setBroker('')}
+            initialStock={stock}
+            onBack={() => {
+              setBroker('');
+              setStock('');
+            }}
             onTrade={(next) => {
               setDraft(next);
               onTab('investments');
@@ -236,6 +256,11 @@ export function FinanceApp({
           key={draft ? `${draft.symbol}-${draft.kind}` : ''}
           {...shared}
           draft={draft}
+          onShowStock={(accountId, symbol) => {
+            setBroker(accountId);
+            setStock(symbol);
+            onTab('accounts');
+          }}
         />
       )}
       {tab === 'reports' && <ReportsTab {...shared} />}

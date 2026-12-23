@@ -311,6 +311,17 @@ try {
     await page.waitForFunction(
       () => document.activeElement?.getAttribute('aria-label') === '數量'
     );
+    // 投資's table opens the same page, on candlesticks.
+    await app.getByRole('button', { name: '打開 2330 股票頁' }).click();
+    await stock.getByRole('heading', { name: '2330' }).waitFor();
+    assert.equal(
+      await stock
+        .getByRole('radio', { name: 'K線' })
+        .getAttribute('aria-checked'),
+      'true'
+    );
+    await stock.getByRole('radio', { name: '6個月' }).click();
+    await stock.locator('.fin-candles rect').first().waitFor();
     await app.getByRole('tab', { name: '帳戶' }).click();
     await app.getByRole('group', { name: '美股帳戶' }).waitFor();
 

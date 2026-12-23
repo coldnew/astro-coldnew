@@ -2143,6 +2143,8 @@ export function CmsApp() {
   const [financeTab, setFinanceTab] = useState<FinanceTab>('overview');
   // Bumped by ⌘K「記一筆」to focus the finance quick entry.
   const [financeEntry, setFinanceEntry] = useState(0);
+  // Bumped by 帳本's tab bar: a tapped tab goes back to its first screen.
+  const [financeHome, setFinanceHome] = useState(0);
   const [chatId, setChatId] = useState('');
   const [chatVersion, setChatVersion] = useState(0);
   const [captureOpen, setCaptureOpen] = useState(false);
@@ -8338,7 +8340,10 @@ export function CmsApp() {
       {FINANCE_APP ? (
         <FinanceTabBar
           tab={view === 'finance' && !selectedPath ? financeTab : undefined}
-          onTab={(tab) => openFinance('push', tab)}
+          onTab={(tab) => {
+            setFinanceHome((n) => n + 1);
+            openFinance('push', tab);
+          }}
           onAdd={() => {
             const sheet = document.getElementById('fin-entry-sheet');
             if (sheet && view === 'finance' && !selectedPath)
@@ -9595,6 +9600,7 @@ export function CmsApp() {
             standalone={FINANCE_APP}
             tab={financeTab}
             focusEntry={financeEntry}
+            home={financeHome}
             onTab={(tab) => {
               setFinanceTab(tab);
               writeEntry(
