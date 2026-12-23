@@ -268,6 +268,15 @@ try {
     .getByLabel('一句話記帳或提問')
     .fill('全家午餐一百八、星巴克 135 刷中信');
   await sheet.getByRole('button', { name: '解析' }).tap();
+  // Handed over: the sheet can close; the server reads it meanwhile and
+  // 總覽 shows 待確認 once it is done.
+  await sheet.getByRole('status').filter({ hasText: '已交給 AI' }).waitFor();
+  await page.keyboard.press('Escape');
+  await sheet.waitFor({ state: 'hidden' });
+  const banner = page.getByRole('button', { name: /待確認 2 筆/ });
+  await banner.waitFor({ timeout: 15000 });
+  await banner.tap();
+  await sheet.waitFor({ state: 'visible' });
   const cards = sheet
     .getByRole('list', { name: '待確認的交易' })
     .getByRole('listitem');
@@ -344,6 +353,8 @@ try {
   assert(bought, 'receipt transaction saved');
   assert.equal(bought.date, '2026-12-20');
   assert.match(JSON.stringify(bought), /IMG_0001\.jpg/, 'receipt attached');
+  // Both items are done: nothing left in 待確認, the photo gone with it.
+  assert.deepEqual((await fin(`/inbox?workspace=${ws}`)).items, []);
 
   // 問帳本: the total comes from the ledger (全家 180 today + 全聯 438 on
   // 12/20, both 飲食); the model sees the question and names only.
@@ -487,7 +498,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    'chromium phone: ＋ sheet, keypad, recent categories, keyboard, save, Escape focus, 一句話記帳, 拍收據 and 問帳本 (finance-only local model, names only, unsure card to keypad, confirm, receipt attached), reduced motion, 帳本 manifest, tab bar, 帳戶 tabs and ＋ from any tab passed'
+    'chromium phone: ＋ sheet, keypad, recent categories, keyboard, save, Escape focus, 一句話記帳 and 拍收據 read in the background (待確認), 問帳本 (finance-only local model, names only, unsure card to keypad, confirm, receipt attached), reduced motion, 帳本 manifest, tab bar, 帳戶 tabs and ＋ from any tab passed'
   );
 } finally {
   await browser?.close();

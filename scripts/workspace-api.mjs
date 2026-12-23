@@ -632,7 +632,12 @@ export function createWorkspaceApi({
     watcher.close();
     deltas.clear();
   };
-  const finance = createFinanceApi(path.dirname(BLOG_DIR), store, workspaces);
+  const finance = createFinanceApi(path.dirname(BLOG_DIR), store, workspaces, {
+    // Only the finance model (local, 設定 → AI), never the notes endpoint.
+    generate: (request, signal) =>
+      ai.generate({ ...request, use: 'finance' }, signal),
+  });
+  setTimeout(() => void finance.resumeInbox(), 3000).unref?.();
   const publications = createPublicationStore(publicationsRoot, {
     notesRoot: BLOG_DIR,
   });

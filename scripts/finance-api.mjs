@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ContentError } from './content-store.mjs';
+import { createFinanceInbox } from './finance-inbox.mjs';
 import { RECEIPT_FILE } from './finance-source.mjs';
 import { createFinanceStore, financeMonth } from './finance-store.mjs';
 import { createMarketSettings } from './market-settings.mjs';
@@ -34,13 +35,20 @@ const RECEIPT_MIME = {
   pdf: 'application/pdf',
 };
 
+/** @returns {never} */
+const unavailable = (/** @type {string} */ message) => {
+  throw new ContentError(message, 503);
+};
+
 /**
  * Private, page-scoped API. The MDX page decides workspace membership.
  * @param {string} root
  * @param {Pick<ContentStore, 'read' | 'list'>} notes
  * @param {Pick<ReturnType<typeof createWorkspaceRegistry>, 'require'>} workspaces
+ * @param {{ generate?: import('./finance-inbox.mjs').Generate }} [options]
+ *   `generate`: the finance model (local only), for 待確認's background reading
  */
-export function createFinanceApi(root, notes, workspaces) {
+export function createFinanceApi(root, notes, workspaces, { generate } = {}) {
   /** @type {Promise<FinanceStore> | undefined} */
   let pending;
   const store = () =>
@@ -51,7 +59,63 @@ export function createFinanceApi(root, notes, workspaces) {
   const market = createMarketSettings(root);
   /** The Tiingo key for a sync: the settings page's, else the environment's. */
   const keys = async () => ({ TIINGO_API_KEY: await market.tiingoKey() });
+  /**
+   * Saves receipt bytes under their hash and links them to a transaction.
+   *
+   * @param {string} workspace
+   * @param {unknown} transactionId
+   * @param {unknown} givenName
+   * @param {Buffer} bytes
+   */
+  async function saveReceipt(workspace, transactionId, givenName, bytes) {
+    const finance = await store();
+    const name =
+      String(givenName ?? '')
+        .trim()
+        .slice(0, 200) || '收據';
+    const extension = RECEIPT_TYPES[path.extname(name).toLowerCase()];
+    if (!extension)
+      throw new ContentError('收據只接受 JPG、PNG、WebP、GIF 或 PDF', 415);
+    if (!bytes.length) throw new ContentError('檔案是空的', 400);
+    const file = `${createHash('sha256').update(bytes).digest('hex')}.${extension}`;
+    const folder = path.join(root, 'finance', 'receipts');
+    await mkdir(folder, { recursive: true });
+    const target = path.join(folder, file);
+    const temporary = `${target}.${randomUUID()}.tmp`;
+    await writeFile(temporary, bytes, { flag: 'wx' });
+    await rename(temporary, target);
+    return {
+      entry: finance.addReceipt(workspace, {
+        transactionId: String(transactionId ?? ''),
+        file,
+        name,
+        size: bytes.length,
+      }),
+    };
+  }
+  // 待確認: sentences and photos read in the background (FIN-AI04).
+  const inbox = generate
+    ? createFinanceInbox({
+        dir: path.join(root, 'finance', 'inbox'),
+        generate,
+        // Names only, read when the item is: no balances or history.
+        context: async (workspace) => {
+          const { accounts, categories } = (await store()).overview(workspace);
+          return {
+            accounts: accounts
+              .filter((/** @type {any} */ item) => !item.archived)
+              .map((/** @type {any} */ { id, name }) => ({ id, name })),
+            categories: categories
+              .filter((/** @type {any} */ item) => !item.archived)
+              .map((/** @type {any} */ { path, kind }) => ({ path, kind })),
+          };
+        },
+      })
+    : null;
+  const needInbox = () => inbox ?? unavailable('背景整理需要理財 AI 模型');
   return {
+    /** Picks up 待確認 items left from before a restart. */
+    resumeInbox: () => inbox?.resume(),
     /** Server-wide market data settings, without the key itself. */
     marketSettings: () => market.publicSettings(),
     /** @param {Record<string, unknown>} payload */
@@ -109,6 +173,22 @@ export function createFinanceApi(root, notes, workspaces) {
       }
       if (method === 'GET' && route === '/export')
         return finance.exportData(workspace);
+      if (method === 'GET' && route === '/inbox')
+        return needInbox().list(workspace);
+      if (method === 'POST' && route === '/inbox')
+        return needInbox().add(workspace, payload);
+      if (method === 'POST' && route === '/inbox/retry')
+        return needInbox().retry(workspace, payload.id);
+      if (method === 'POST' && route === '/inbox/remove')
+        return needInbox().remove(workspace, payload.id);
+      // A confirmed receipt card: its photo joins the saved transaction.
+      if (method === 'POST' && route === '/inbox/attach')
+        return saveReceipt(
+          workspace,
+          payload.transactionId,
+          (await needInbox().find(workspace, payload.id)).name,
+          await needInbox().photo(workspace, payload.id)
+        );
       if (method === 'GET' && route === '/overview')
         return finance.overview(workspace);
       if (method === 'GET' && route === '/transactions') {
@@ -356,30 +436,12 @@ export function createFinanceApi(root, notes, workspaces) {
     async uploadReceipt(url, bytes) {
       const workspace = url.searchParams.get('workspace') ?? '';
       await workspaces.require(workspace);
-      const finance = await store();
-      const name =
-        String(url.searchParams.get('name') ?? '')
-          .trim()
-          .slice(0, 200) || '收據';
-      const extension = RECEIPT_TYPES[path.extname(name).toLowerCase()];
-      if (!extension)
-        throw new ContentError('收據只接受 JPG、PNG、WebP、GIF 或 PDF', 415);
-      if (!bytes.length) throw new ContentError('檔案是空的', 400);
-      const file = `${createHash('sha256').update(bytes).digest('hex')}.${extension}`;
-      const folder = path.join(root, 'finance', 'receipts');
-      await mkdir(folder, { recursive: true });
-      const target = path.join(folder, file);
-      const temporary = `${target}.${randomUUID()}.tmp`;
-      await writeFile(temporary, bytes, { flag: 'wx' });
-      await rename(temporary, target);
-      return {
-        entry: finance.addReceipt(workspace, {
-          transactionId: url.searchParams.get('transactionId') ?? '',
-          file,
-          name,
-          size: bytes.length,
-        }),
-      };
+      return saveReceipt(
+        workspace,
+        url.searchParams.get('transactionId'),
+        url.searchParams.get('name'),
+        bytes
+      );
     },
     /**
      * A stock's logo, fetched once by the server (only the ticker is sent)

@@ -18,6 +18,7 @@ import {
 import type { Shared } from './finance-types';
 import { attachReceipt, type Draft, SentenceEntry } from './SentenceEntry';
 import { message } from './use-finance';
+import { type Inbox, useInbox } from './use-inbox';
 
 const PHONE = '(pointer: coarse) and (max-width: 640px)';
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
@@ -29,6 +30,14 @@ let shownFocus = 0;
 export function QuickEntrySlot(props: Shared & { focus?: number }) {
   const [phone, setPhone] = useState(() => matchMedia(PHONE).matches);
   const sheet = useRef<HTMLDivElement>(null);
+  const inbox = useInbox(props.call, props.version);
+  // Transactions waiting, not items: one sentence can hold several.
+  const ready = inbox.items
+    .filter((item) => item.status === 'ready')
+    .reduce((sum, item) => sum + item.drafts.length, 0);
+  const reading = inbox.items.filter(
+    (item) => item.status === 'queued' || item.status === 'working'
+  ).length;
   useEffect(() => {
     const media = matchMedia(PHONE);
     const change = () => setPhone(media.matches);
@@ -44,6 +53,16 @@ export function QuickEntrySlot(props: Shared & { focus?: number }) {
   if (!phone) return <QuickEntry {...props} />;
   return (
     <>
+      {(ready > 0 || reading > 0) && (
+        <button
+          type="button"
+          className="fin-inbox-banner"
+          popoverTarget="fin-entry-sheet"
+        >
+          {ready > 0 && <strong>待確認 {ready} 筆</strong>}
+          {reading > 0 && <span>AI 整理中 {reading} 筆</span>}
+        </button>
+      )}
       <button
         type="button"
         className="fin-fab"
@@ -64,6 +83,7 @@ export function QuickEntrySlot(props: Shared & { focus?: number }) {
           {...props}
           focus={0}
           sheet
+          inbox={inbox}
           onDone={() => sheet.current?.hidePopover()}
         />
       </div>
@@ -81,7 +101,13 @@ export function QuickEntry({
   focus = 0,
   sheet = false,
   onDone,
-}: Shared & { focus?: number; sheet?: boolean; onDone?: () => void }) {
+  inbox,
+}: Shared & {
+  focus?: number;
+  sheet?: boolean;
+  onDone?: () => void;
+  inbox?: Inbox;
+}) {
   const open = overview.accounts.filter((item) => !item.archived);
   const [kind, setKind] = useState<Entry['kind']>('expense');
   const [amount, setAmount] = useState('');
@@ -332,6 +358,7 @@ export function QuickEntry({
           defaultAccountId={accountId}
           onEdit={edit}
           onDone={onDone}
+          inbox={inbox ?? { items: [], reload: () => {} }}
         />
         <form
           className="fin-entry-sheet-form"

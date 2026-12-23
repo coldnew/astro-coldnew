@@ -8,6 +8,7 @@ import type { Shared } from './finance-types';
 import { type Answer, LedgerAnswer } from './LedgerAnswer';
 import { type LedgerQuery, queryParams, summarize } from './ledger-question';
 import { message } from './use-finance';
+import type { Inbox } from './use-inbox';
 
 /** What /ai/finance-parse returns (scripts/finance-parse.mjs). */
 export type Draft = {
@@ -23,7 +24,13 @@ export type Draft = {
   /** The receipt photo a draft was read from, attached once saved. */
   receipt?: File;
 };
-type Card = Draft & { key: string };
+/** A draft from a 待確認 item: `item` and `index` say which. */
+type Card = Draft & {
+  key: string;
+  item: string;
+  index: number;
+  photo: boolean;
+};
 
 /**
  * A photo as a JPEG at most 1600 px on its long side: small enough for a
@@ -85,13 +92,49 @@ export function SentenceEntry({
   defaultAccountId,
   onEdit,
   onDone,
+  inbox,
 }: Pick<Shared, 'overview' | 'call' | 'onSaved' | 'workspace'> & {
   defaultAccountId: string;
   onEdit: (draft: Draft) => void;
   onDone?: () => void;
+  inbox: Inbox;
 }) {
   const [text, setText] = useState('');
-  const [cards, setCards] = useState<Card[]>([]);
+  const [note, setNote] = useState('');
+  // Cards already confirmed, fixed in the keypad or removed here.
+  const [handled, setHandled] = useState<string[]>([]);
+  const handledRef = useRef<string[]>([]);
+  const cards: Card[] = inbox.items
+    .flatMap((item) =>
+      item.status === 'ready'
+        ? item.drafts.map((draft, index) => ({
+            ...draft,
+            key: `${item.id}:${index}`,
+            item: item.id,
+            index,
+            photo: item.photo,
+          }))
+        : []
+    )
+    .filter((card) => !handled.includes(card.key));
+  const waiting = inbox.items.filter(
+    (item) => item.status !== 'ready' || !item.drafts.length
+  );
+  /**
+   * Marks cards handled; an item with none left is done on the server
+   * (its photo too), so it is not offered again.
+   */
+  const handle = async (done: Card[]) => {
+    const keys = [...handledRef.current, ...done.map((card) => card.key)];
+    handledRef.current = keys;
+    setHandled(keys);
+    for (const id of new Set(done.map((card) => card.item))) {
+      const item = inbox.items.find((row) => row.id === id);
+      if (item?.drafts.every((_, index) => keys.includes(`${id}:${index}`)))
+        await call('/inbox/remove', { id }).catch(() => {});
+    }
+    inbox.reload();
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -151,26 +194,51 @@ export function SentenceEntry({
       }
       if (!drafts.length)
         setError(receipt ? '這張照片裡沒有讀到交易' : '這句話裡沒有找到交易');
-      setCards((list) => [
-        ...list,
-        ...drafts.map((draft) => ({ ...draft, receipt, key: uniqueId() })),
-      ]);
-      if (!receipt) setText('');
     } catch (reason) {
       if (!controller.signal.aborted) setError(message(reason));
     } finally {
       setBusy(false);
     }
   };
-  const parse = (event: FormEvent) => {
+  /**
+   * Hands a sentence or photo to the server to read in the background, so
+   * the app can be closed; a question is answered now instead.
+   */
+  const keep = async (input: Record<string, unknown>) => {
+    setBusy(true);
+    setError('');
+    setNote('');
+    try {
+      const result = await call<{ question?: boolean }>('/inbox', {
+        ...input,
+        today: dayText(new Date()),
+        defaultAccountId,
+      });
+      if (result.question) return { question: true };
+      setNote('已交給 AI 在背景整理，可以關掉 App；整理好會出現在「待確認」。');
+      inbox.reload();
+      return {};
+    } finally {
+      setBusy(false);
+    }
+  };
+  const parse = async (event: FormEvent) => {
     event.preventDefault();
-    if (text.trim() && !busy) void ask('ai/finance-parse', { text });
+    const sentence = text.trim();
+    if (!sentence || busy) return;
+    try {
+      if ((await keep({ text: sentence })).question)
+        await ask('ai/finance-parse', { text: sentence });
+      else setText('');
+    } catch (reason) {
+      setError(message(reason));
+    }
   };
   const readPhoto = async (file: File | undefined) => {
     if (!file || busy) return;
     try {
       const photo = await shrinkPhoto(file);
-      await ask('ai/finance-receipt', { image: photo.url }, photo.file);
+      await keep({ image: photo.url, name: photo.file.name });
     } catch (reason) {
       setError(message(reason));
     }
@@ -197,14 +265,23 @@ export function SentenceEntry({
           memo: card.memo,
         });
         saved++;
-        // A failure later on leaves only the unsaved cards.
-        setCards((list) => list.filter((item) => item.key !== card.key));
-        if (card.receipt)
-          await attachReceipt(workspace, id, card.receipt).catch((reason) => {
-            throw new Error(
-              `「${card.payee || '交易'}」已入帳，但收據沒附上：${message(reason)}；可在交易中再附加`
-            );
-          });
+        // The receipt photo goes with the first card read from it.
+        const attach =
+          card.photo &&
+          !cards.some(
+            (other) => other.item === card.item && other.index < card.index
+          );
+        try {
+          if (attach)
+            await call('/inbox/attach', { id: card.item, transactionId: id });
+        } catch (reason) {
+          await handle([card]);
+          throw new Error(
+            `「${card.payee || '交易'}」已入帳，但收據沒附上：${message(reason)}；可在交易中再附加`
+          );
+        }
+        // Saved: a failure later on leaves only the unsaved cards.
+        await handle([card]);
       }
       onSaved(`已記 ${saved} 筆`);
       onDone?.();
@@ -249,6 +326,54 @@ export function SentenceEntry({
           讀取中…
         </p>
       )}
+      {note && (
+        <p className="fin-muted" role="status">
+          {note}
+        </p>
+      )}
+      {waiting.length > 0 && (
+        <ul className="fin-inbox" aria-label="整理中">
+          {waiting.map((item) => (
+            <li key={item.id}>
+              <span>
+                {item.photo ? '收據照片' : `「${item.text}」`}
+                <small>
+                  {item.status === 'queued'
+                    ? '排隊中'
+                    : item.status === 'working'
+                      ? 'AI 整理中…'
+                      : item.error}
+                </small>
+              </span>
+              {item.status === 'failed' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void call('/inbox/retry', { id: item.id })
+                      .then(inbox.reload)
+                      .catch((reason) => setError(message(reason)))
+                  }
+                >
+                  重試
+                </button>
+              )}
+              {(item.status === 'failed' || item.status === 'ready') && (
+                <button
+                  type="button"
+                  aria-label={`刪除：${item.photo ? '收據照片' : item.text}`}
+                  onClick={() =>
+                    void call('/inbox/remove', { id: item.id })
+                      .then(inbox.reload)
+                      .catch((reason) => setError(message(reason)))
+                  }
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {answer && (
         <LedgerAnswer
           answer={answer}
@@ -285,9 +410,7 @@ export function SentenceEntry({
                     type="button"
                     aria-label={`修改：${label} ${amount}`}
                     onClick={() => {
-                      setCards((list) =>
-                        list.filter((item) => item.key !== card.key)
-                      );
+                      void handle([card]);
                       onEdit(card);
                     }}
                   >
@@ -317,11 +440,7 @@ export function SentenceEntry({
                     type="button"
                     className="fin-draft-remove"
                     aria-label={`移除：${label}`}
-                    onClick={() =>
-                      setCards((list) =>
-                        list.filter((item) => item.key !== card.key)
-                      )
-                    }
+                    onClick={() => void handle([card])}
                   >
                     <X size={16} aria-hidden="true" />
                   </button>
