@@ -608,6 +608,8 @@ try {
   await withoutServiceWorker(touchContext);
   const touchPage = await touchContext.newPage();
   await touchPage.goto(`${origin}/app?workspace=personal&path=context.mdx`);
+  // Phones open comments from the "…" menu.
+  await touchPage.getByLabel('筆記工具', { exact: true }).tap();
   await touchPage.getByRole('button', { name: '批注', exact: true }).tap();
   const collapsed = await touchPage
     .locator('.cms-annotation-rail')

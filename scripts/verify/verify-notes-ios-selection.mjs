@@ -86,7 +86,19 @@ try {
     await waitSaved(page);
     if (options.viewport.width <= 640) {
       const history = page.getByRole('group', { name: '編輯歷史' });
+      // The writing bar sits above the keyboard only while the text has the caret.
+      assert.equal(
+        await history.isVisible(),
+        false,
+        'writing bar while reading'
+      );
+      await leaf.tap();
       await history.waitFor();
+      const bar = await page.locator('.cms-mobile-edit-actions').boundingBox();
+      assert(
+        bar.y + bar.height >= options.viewport.height - 1,
+        'writing bar at the bottom'
+      );
       assert.equal(
         await history
           .getByRole('button', { name: '撤銷', exact: true })
@@ -256,6 +268,9 @@ try {
         .getByRole('button', { name: '取消區塊選取', exact: true })
         .tap();
     }
+    // Phones keep the source toggle in the "…" menu.
+    if (options.viewport.width <= 640)
+      await page.getByLabel('筆記工具', { exact: true }).tap();
     await page.getByRole('button', { name: 'MDX 原始碼', exact: true }).click();
     assert.equal(
       await nativeContext(page.getByLabel('MDX 原始碼', { exact: true })),

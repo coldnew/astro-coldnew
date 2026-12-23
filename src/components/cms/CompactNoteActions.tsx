@@ -1,4 +1,4 @@
-import { Wrench } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
 import {
   type CSSProperties,
   type ReactNode,
@@ -85,7 +85,7 @@ export function CompactNoteActions({ children }: { children: ReactNode }) {
       }}
     >
       <summary aria-label="筆記工具" title="筆記工具">
-        <Wrench size={17} aria-hidden="true" />
+        <MoreHorizontal size={20} aria-hidden="true" />
         <span>工具</span>
       </summary>
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: delegated click includes keyboard activation of semantic controls. */}

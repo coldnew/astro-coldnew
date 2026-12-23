@@ -8698,6 +8698,64 @@ export function CmsApp() {
               ✦ AI
             </button>
             <CompactNoteActions>
+              {/* Phones: the page-action row folds into this menu (cms-ios.css). */}
+              <button
+                type="button"
+                className="cms-phone-menu-only"
+                onClick={() =>
+                  mode === 'visual'
+                    ? setMode('markdown')
+                    : syncYooptaFromMarkdown()
+                }
+              >
+                {mode === 'visual' ? (
+                  <Code2 size={16} aria-hidden="true" />
+                ) : (
+                  <FileText size={16} aria-hidden="true" />
+                )}
+                <span className="cms-secondary-action-label">
+                  {mode === 'visual' ? 'MDX 原始碼' : '視覺編輯'}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="cms-phone-menu-only"
+                onClick={() =>
+                  annotationController.open
+                    ? annotationController.close()
+                    : annotationController.show()
+                }
+              >
+                <MessageSquare size={16} aria-hidden="true" />
+                <span className="cms-secondary-action-label">批注</span>
+              </button>
+              {publishingEnabled && selectedPath && (
+                <button
+                  type="button"
+                  className="cms-phone-menu-only"
+                  popoverTarget="note-page-settings"
+                  popoverTargetAction="show"
+                  onClick={() => {
+                    const panel =
+                      pageSettingsRef.current?.querySelector<HTMLDetailsElement>(
+                        '.cms-publication-panel'
+                      );
+                    if (panel) panel.open = true;
+                  }}
+                >
+                  <Globe size={16} aria-hidden="true" />
+                  <span className="cms-secondary-action-label">發布</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="cms-phone-menu-only"
+                popoverTarget="note-page-settings"
+                popoverTargetAction="show"
+              >
+                <Settings size={16} aria-hidden="true" />
+                <span className="cms-secondary-action-label">頁面設定</span>
+              </button>
               {previewUrl && (
                 <a
                   href={previewUrl}
@@ -10785,7 +10843,13 @@ export function CmsApp() {
                     )}
                   />
                   <details className="cms-block-tools">
-                    <summary aria-label="區塊工具" title="新增區塊與歷史">
+                    {/* Keep the caret (and the iOS keyboard) in the text while opening the menu. */}
+                    <summary
+                      aria-label="區塊工具"
+                      title="新增區塊與歷史"
+                      onPointerDown={(event) => event.preventDefault()}
+                      onMouseDown={(event) => event.preventDefault()}
+                    >
                       <Plus size={18} aria-hidden="true" />
                       <span className="cms-mobile-insert-label">新增區塊</span>
                     </summary>

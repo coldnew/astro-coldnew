@@ -204,6 +204,8 @@
   .cms-compact-note-panel { left: 8px !important; right: 8px; width: auto; max-width: none !important; }
   .cms-compact-note-actions[open] .cms-compact-note-panel { border: 0; border-radius: 14px; animation: ios-sheet-in .25s ease-out; }
   /* Dims the page under the sheet; a tap on it closes the sheet (outside pointerdown). Below the z-30 top bar that holds the sheet. */
+  /* iOS WebKit leaves a sheet unpainted while a backdrop-filtered bar is on screen (PWA-SHEET01); the scrim covers the bars anyway. */
+  .cms-shell:has(.cms-compact-note-actions[open], .cms-page-settings:popover-open) :is(.cms-topbar, .cms-tabbar) { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .cms-shell:has(.cms-compact-note-actions[open])::after { content: ''; position: fixed; inset: 0; z-index: 29; background: var(--ios-scrim); }
   /* The page list's "…" menu: an action sheet from the bottom (it is never opened over the keyboard). */
   .cms-context-menu[aria-label='工作區操作'] {
@@ -238,6 +240,16 @@
     font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .cms-topbar > .cms-page-actions { margin-left: 0; }
+  /* One navigation bar: source view, comments, publishing and page settings live in the "…" menu. */
+  .cms-topbar > .cms-page-actions { display: none; }
+  .cms-topbar .cms-compact-note-actions { order: 0; }
+  .cms-topbar .cms-compact-note-panel .cms-phone-menu-only { display: flex !important; }
+  /* The second row appears only when there is something to say. */
+  .cms-topbar :is(.cms-save-status[data-state='saved'], .cms-publication-chip[data-state='private']) { display: none; }
+  /* Dates and counts are in page settings; a selection count still shows. */
+  .cms-editor-status:not(:has([role='status'])) { display: none; }
+  /* Icon, cover and tags: offered on a new page and while the title is being edited. */
+  .cms-page-heading:not(:focus-within):has(.cms-note-title:not(:placeholder-shown)) .cms-page-affordances { display: none; }
   /* Dates, reading time and word count: one quiet line, aligned with the text, scrolls sideways. */
   .cms-editor-status {
     flex-wrap: nowrap; gap: 12px; overflow-x: auto; scrollbar-width: none;
@@ -258,6 +270,16 @@
   .cms-mobile-edit-actions :is(.cms-mobile-edit-history button, .cms-block-tools > summary) { border: 0; background: transparent; color: var(--ios-tint); }
   .cms-mobile-edit-history button:disabled { color: var(--ios-label-3); }
   .cms-mobile-edit-actions :is(.cms-mobile-edit-history button, .cms-block-tools > summary) { min-width: 44px; min-height: 44px; }
+  /* Writing tools sit on a bar above the keyboard, only while writing (KeyboardViewport keeps the caret above it). */
+  .cms-mobile-edit-actions { display: none; }
+  .cms-shell:has(.cms-editor-surface [contenteditable='true']:focus, .cms-mobile-edit-actions :focus, .cms-mobile-edit-actions .cms-block-tools[open]) .cms-mobile-edit-actions {
+    display: flex; position: fixed; inset: auto 0 var(--keyboard-bottom, 0px) 0; z-index: 40;
+    margin: 0; padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+    background: var(--ios-bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+    border-top: .5px solid var(--ios-separator);
+  }
+  .cms-mobile-edit-actions .cms-block-tools { position: static; }
+  .cms-mobile-edit-actions .cms-knowledge-insert { position: absolute; bottom: 100%; left: 8px; margin-bottom: 6px; }
 
   /* Settings: full screen; groups become one scrolling row of tabs. */
   .notes-settings-dialog {

@@ -109,9 +109,16 @@ export function KeyboardViewport({ enabled }: { enabled: boolean }) {
         }
         if (!rect) return;
         const view = visibleArea();
+        // The phone writing bar (cms-ios.css) covers the bottom of the visible area.
+        const bar = document.querySelector('.cms-mobile-edit-actions');
+        const covered =
+          bar && getComputedStyle(bar).position === 'fixed'
+            ? bar.getBoundingClientRect().height
+            : 0;
+        const bottom = view.bottom - covered - 16;
         let delta =
-          rect.bottom > view.bottom - 16
-            ? rect.bottom - view.bottom + 16
+          rect.bottom > bottom
+            ? rect.bottom - bottom
             : rect.top < view.top + 16
               ? rect.top - view.top - 16
               : 0;

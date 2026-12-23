@@ -330,8 +330,11 @@ export async function withNotesHarness(options, run) {
     await harness.close();
   }
 }
+// Phones hide the status once saved (cms-ios.css), so wait for the state, not visibility.
 export const waitSaved = (page) =>
-  page.locator('.cms-save-status[data-state="saved"]').waitFor();
+  page
+    .locator('.cms-save-status[data-state="saved"]')
+    .waitFor({ state: 'attached' });
 export async function endOfParagraph(page, fragment) {
   await page
     .locator('[data-slate-string]')

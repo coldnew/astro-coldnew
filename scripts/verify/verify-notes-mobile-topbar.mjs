@@ -87,8 +87,8 @@ try {
       };
     });
     assert.equal(layout.overflow, false);
-    // The iOS bar arranges these freely; none may cover another, all stay visible.
-    const parts = ['status', 'presence', 'tools', 'actions'];
+    // One navigation row: page actions live in the "…" menu, "saved" is not shown; the other-window warning stays.
+    const parts = ['presence', 'tools'];
     for (const [i, a] of parts.entries())
       for (const b of parts.slice(i + 1)) {
         const [p, q] = [layout[a], layout[b]];
@@ -99,7 +99,9 @@ try {
           q.bottom <= p.y + 1;
         assert(apart, `${width}px: ${a} overlaps ${b}`);
       }
-    assert(layout.status.height > 0 && layout.presence.height > 0);
+    assert.equal(layout.status.height, 0, `${width}px: saved status hidden`);
+    assert.equal(layout.actions.height, 0, `${width}px: page actions folded`);
+    assert(layout.presence.height > 0);
     if (width === 390) {
       await mkdir('agent-screenshots', { recursive: true });
       await page.screenshot({ path: 'agent-screenshots/mobile-topbar.png' });
