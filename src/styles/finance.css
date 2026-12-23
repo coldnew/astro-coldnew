@@ -673,12 +673,12 @@
    spending side by side) instead of three stacked cards; same for 報表 totals. */
 .fin-reports .fin-trend-title { margin-top: 24px; }
 @media (max-width: 640px) {
-  .fin-overview .fin-metric-group, .fin-reports .fin-metric-group { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border: 1px solid var(--fin-border); border-radius: 12px; }
-  .fin-overview .fin-metric-group > div, .fin-reports .fin-metric-group > div { border: 0; border-radius: 0; padding: 12px 14px; }
-  .fin-overview .fin-metric-group > :first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--fin-border); }
+  .fin-overview .fin-metric-group, .fin-investments .fin-metric-group, .fin-reports .fin-metric-group { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border: 1px solid var(--fin-border); border-radius: 12px; }
+  .fin-overview .fin-metric-group > div, .fin-investments .fin-metric-group > div, .fin-reports .fin-metric-group > div { border: 0; border-radius: 0; padding: 12px 14px; }
+  .fin-overview .fin-metric-group > :first-child, .fin-investments .fin-metric-group > :first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--fin-border); }
   .fin-reports .fin-metric-group > :last-child { grid-column: 1 / -1; border-top: 1px solid var(--fin-border); }
-  .fin-overview .fin-metric-group > :nth-child(3), .fin-reports .fin-metric-group > :nth-child(2) { border-left: 1px solid var(--fin-border); }
-  .fin-overview .fin-metric-group > :not(:first-child) strong, .fin-reports .fin-metric-group > :not(:last-child) strong { font-size: 18px; }
+  .fin-overview .fin-metric-group > :nth-child(3), .fin-investments .fin-metric-group > :nth-child(3), .fin-reports .fin-metric-group > :nth-child(2) { border-left: 1px solid var(--fin-border); }
+  .fin-overview .fin-metric-group > :not(:first-child) strong, .fin-investments .fin-metric-group > :not(:first-child) strong, .fin-reports .fin-metric-group > :not(:last-child) strong { font-size: 18px; }
 }
 
 /* Phones: each holding is a two-line card (symbol and market value; account,
