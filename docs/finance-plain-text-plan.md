@@ -1,6 +1,6 @@
 # 帳本改存到各工作區的純文字檔（規劃）
 
-狀態：待確認，尚未實作。
+狀態：已實作（2026-12-23）。使用者的帳本已用 `npm run finance:split` 搬入各工作區；`npm run finance:join` 可搬回。
 
 ## 現況
 
@@ -49,10 +49,10 @@ pages/<工作區>/.finance/
 ## 搬遷
 
 1. 備份：`ledger.json`、`manifest.json`、`finance.sqlite` 先複製到 `backups/`。
-2. 轉換腳本 `scripts/finance-split.mjs`：讀 `ledger.json` → 驗證 → 寫出各工作區的 `.finance/`。
+2. 轉換指令 `scripts/finance-move.mjs`（格式在 `scripts/finance-split.mjs`）：讀 `ledger.json` → 驗證 → 寫出各工作區的 `.finance/`。
 3. 來回驗證：把切開的檔案組回來，與原本的 `ledger.json` 逐表比對必須完全相同，不同就中止、不改任何檔案。
 4. 切換：`workspace/finance/manifest.json` 改為 `source: "split"`；`ledger.json` 改名為 `ledger.json.migrated` 保留，不刪除。
-5. 還原：同一支腳本加 `--join`，把各工作區的檔案組回 `ledger.json`。
+5. 還原：`--join` 把各工作區的檔案組回 `ledger.json`，並刪除 `.finance` 檔案。
 
 ## 測試
 
