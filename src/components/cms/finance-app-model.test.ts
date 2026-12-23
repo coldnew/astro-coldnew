@@ -9,6 +9,7 @@ import {
   money,
   periodRange,
   recentCategories,
+  rowMoney,
   signedAmount,
   totals,
 } from './finance-app-model';
@@ -163,4 +164,13 @@ test('quick categories put the recently used ones first', () => {
     '交通',
   ]);
   expect(recentCategories(payees, categories, 'income')).toEqual(['薪資']);
+});
+
+test('rowMoney drops the base currency code and zero decimals', () => {
+  expect(rowMoney(-56200, 'TWD', 'TWD')).toBe('-562');
+  expect(rowMoney(10250, 'TWD', 'TWD')).toBe('102.50');
+  expect(rowMoney(-123400000, 'TWD', 'TWD')).toBe('-1,234,000');
+  expect(rowMoney(-1230, 'USD', 'TWD')).toBe('-USD 12.30');
+  expect(rowMoney(1500, 'JPY', 'TWD')).toBe('JPY 1,500');
+  expect(rowMoney(0, 'TWD', 'TWD')).toBe('0');
 });

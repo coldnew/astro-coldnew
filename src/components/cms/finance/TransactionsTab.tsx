@@ -12,6 +12,7 @@ import {
   PERIODS,
   type Period,
   periodRange,
+  rowMoney,
   STATUS_LABELS,
   signedAmount,
   totals,
@@ -57,6 +58,8 @@ export function TransactionsTab(
   const [entries, setEntries] = useState<Entry[]>([]);
   const [more, setMore] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Phones hide the row checkboxes until 選取 is tapped (a row tap edits).
+  const [selecting, setSelecting] = useState(false);
   const [editing, setEditing] = useState<Entry | null>(null);
   const [importing, setImporting] = useState(false);
   const [bulkCategory, setBulkCategory] = useState('');
@@ -393,15 +396,28 @@ export function TransactionsTab(
           onError={onError}
         />
       )}
-      <p className="fin-summary" aria-live="polite">
-        {entries.length} 筆{more ? '（只顯示最近 2000 筆，請縮小範圍）' : ''}
-        {Object.entries(flows).map(([currency, flow]) => (
-          <span key={currency}>
-            {' · '}收入 {money(flow.income, currency)} · 支出{' '}
-            {money(flow.expense, currency)}
-          </span>
-        ))}
-      </p>
+      <div className="fin-tx-summary">
+        <p className="fin-summary" aria-live="polite">
+          {entries.length} 筆{more ? '（只顯示最近 2000 筆，請縮小範圍）' : ''}
+          {Object.entries(flows).map(([currency, flow]) => (
+            <span key={currency}>
+              {' · '}收入 {money(flow.income, currency)} · 支出{' '}
+              {money(flow.expense, currency)}
+            </span>
+          ))}
+        </p>
+        <button
+          type="button"
+          className="fin-tx-select"
+          aria-pressed={selecting}
+          onClick={() => {
+            if (selecting) setSelected(new Set());
+            setSelecting(!selecting);
+          }}
+        >
+          {selecting ? '完成' : '選取'}
+        </button>
+      </div>
       {selected.size > 0 && (
         <div className="fin-bulk" role="toolbar" aria-label="選取的交易">
           <span>已選取 {selected.size} 筆</span>
@@ -436,7 +452,11 @@ export function TransactionsTab(
         <p className="fin-empty">這個範圍沒有交易。</p>
       ) : (
         <div className="fin-table-scroll">
-          <table className="fin-table fin-tx-table" data-group={groupBy}>
+          <table
+            className="fin-table fin-tx-table"
+            data-group={groupBy}
+            data-selecting={selecting || selected.size > 0 || undefined}
+          >
             <thead>
               <tr>
                 <th scope="col">
@@ -481,7 +501,7 @@ export function TransactionsTab(
                         {Object.entries(totals(group.entries))
                           .map(
                             ([currency, flow]) =>
-                              `${money(flow.income - flow.expense, currency)}`
+                              `${rowMoney(flow.income - flow.expense, currency, overview.baseCurrency)}`
                           )
                           .join(' · ')}
                       </small>
@@ -560,17 +580,23 @@ export function TransactionsTab(
                       <td
                         className={`fin-num fin-tx-amount ${amount < 0 ? 'fin-out' : amount > 0 ? 'fin-in' : ''}`}
                       >
-                        {money(
+                        {rowMoney(
                           entry.kind === 'transfer' && !accountFilter
                             ? entry.amount
                             : amount,
-                          shownCurrency
+                          shownCurrency,
+                          overview.baseCurrency
                         )}
                         {entry.toCurrency &&
                           entry.toCurrency !== entry.currency &&
                           !accountFilter && (
                             <small>
-                              → {money(entry.toAmount ?? 0, entry.toCurrency)}
+                              →{' '}
+                              {rowMoney(
+                                entry.toAmount ?? 0,
+                                entry.toCurrency,
+                                overview.baseCurrency
+                              )}
                             </small>
                           )}
                       </td>
@@ -630,6 +656,7 @@ export function TransactionsTab(
                         ) : (
                           <button
                             type="button"
+                            className="fin-tx-open"
                             aria-label={`編輯 ${entry.payee || entryCategory(entry)}`}
                             onClick={() => setEditing(entry)}
                           >

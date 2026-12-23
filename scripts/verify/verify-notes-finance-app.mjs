@@ -315,6 +315,35 @@ try {
         return active.left >= bounds.left && active.right <= bounds.right + 1;
       })
     );
+    // Phone list: no checkboxes until 選取, and a tap on the row edits it.
+    await tab('交易');
+    const rows = app.locator('table.fin-tx-table');
+    await rows.getByText('麵店').first().waitFor();
+    assert.equal(
+      await rows
+        .getByRole('checkbox', { name: /^選取 / })
+        .first()
+        .isVisible(),
+      false
+    );
+    const row = rows
+      .locator('tbody tr:not(.fin-group)')
+      .filter({ hasText: '麵店' })
+      .first();
+    await row.scrollIntoViewIfNeeded();
+    const box = await row.boundingBox();
+    await page.mouse.click(box.x + 30, box.y + box.height / 2);
+    const rowEditor = page.getByRole('dialog', { name: '編輯交易' });
+    await rowEditor.waitFor();
+    await rowEditor.getByRole('button', { name: '取消' }).click();
+    await app.getByRole('button', { name: '選取', exact: true }).click();
+    assert(
+      await rows
+        .getByRole('checkbox', { name: /^選取 / })
+        .first()
+        .isVisible()
+    );
+    await app.getByRole('button', { name: '完成', exact: true }).click();
     await tab('總覽');
     assert.equal(
       await page.evaluate(

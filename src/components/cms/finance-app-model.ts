@@ -87,6 +87,20 @@ export const money = (minor: number, currency: string) =>
     maximumFractionDigits: DECIMALS[currency] ?? 2,
   }).format(minor / 10 ** (DECIMALS[currency] ?? 2));
 
+/**
+ * Short form for list rows: the base currency needs no code, and a whole
+ * amount no zero decimals (-TWD 562.00 → -562; USD 12.30 stays coded).
+ */
+export const rowMoney = (minor: number, currency: string, base: string) => {
+  const scale = DECIMALS[currency] ?? 2;
+  const whole = minor % 10 ** scale === 0;
+  const text = new Intl.NumberFormat('zh-TW', {
+    minimumFractionDigits: whole ? 0 : scale,
+    maximumFractionDigits: scale,
+  }).format(Math.abs(minor) / 10 ** scale);
+  return `${minor < 0 ? '-' : ''}${currency === base ? '' : `${currency} `}${text}`;
+};
+
 const pad = (n: number) => String(n).padStart(2, '0');
 export const dayText = (date: Date) =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;

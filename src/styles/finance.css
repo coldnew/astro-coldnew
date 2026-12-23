@@ -192,6 +192,31 @@
   .fin-tx-table .fin-tx-date { grid-area: date; }
   .fin-tx-table[data-group='date'] .fin-tx-date { display: none; }
 }
+.fin-tx-summary { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.fin-tx-select { display: none; }
+/* Phones, like a native list: tap a row to edit it, the status is a tappable
+   circle (hollow 未結清, green 已結清, blue 已核對), checkboxes wait for 選取,
+   CSV moves below the list, and the top bar already names the page. */
+@media (max-width: 640px) {
+  .fin-app-header { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fin-transactions { display: flex; flex-direction: column; }
+  .fin-transactions > .fin-io { order: 1; margin-top: 12px; }
+  .fin-app button.fin-tx-select { display: inline-flex; flex: none; padding: 4px 0; border: 0; background: none; color: var(--ios-tint); font-size: 15px; }
+  .fin-tx-table:not([data-selecting]) .fin-tx-check { display: none; }
+  .fin-tx-table:not([data-selecting]) tbody tr:not(.fin-group) { grid-template-columns: max-content minmax(0, 1fr) auto auto; grid-template-areas: 'payee payee amount edit' 'category account status edit' 'date date balance edit'; }
+  .fin-tx-table tbody tr:not(.fin-group) { position: relative; }
+  .fin-app .fin-tx-table button.fin-tx-open { position: static; width: 0; min-width: 0; padding: 0; border: 0; overflow: visible; }
+  .fin-tx-table .fin-tx-open svg { display: none; }
+  .fin-tx-table .fin-tx-open::after { content: ''; position: absolute; inset: 0; }
+  .fin-tx-table .fin-tx-open:active::after { background: var(--ios-fill); }
+  .fin-tx-table .fin-tx-open:focus-visible::after { outline: 2px solid var(--ios-tint); outline-offset: -2px; }
+  .fin-tx-table[data-selecting] .fin-tx-open::after { display: none; }
+  .fin-tx-table :is(.fin-tx-check input, .fin-tx-status button, .fin-tx-payee button, .fin-tx-edit > :not(.fin-tx-open)) { position: relative; z-index: 1; }
+  .fin-app .fin-tx-table button.fin-status-chip { display: grid; place-items: center; width: 32px; height: 28px; margin: -4px -6px; padding: 0; border: 0; background: none; font-size: 0; }
+  .fin-tx-table .fin-status-chip::before { content: ''; width: 12px; height: 12px; border: 1.5px solid var(--fin-text-muted); border-radius: 50%; box-sizing: border-box; }
+  .fin-tx-table .fin-status-chip.cleared::before { border-color: var(--fin-c-7e9b8d); background: var(--fin-c-7e9b8d); }
+  .fin-tx-table .fin-status-chip.reconciled::before { border-color: var(--fin-c-4d738d); background: var(--fin-c-4d738d); }
+}
 .fin-tags { color: var(--fin-c-4d738d); }
 .fin-app button.fin-status-chip { padding: 1px 8px; border-radius: 10px; font-size: 12px; }
 .fin-app button.fin-status-chip.cleared { border-color: var(--fin-c-7e9b8d); color: var(--fin-c-7e9b8d); }
@@ -503,6 +528,7 @@
 .fin-account-edit-more { display: none; }
 @media (max-width: 600px) {
   .fin-account-rows .fin-account-action { display: none; }
+  .fin-app .fin-account-rows .fin-account-edit-button { border: 0; background: none; color: var(--fin-text-muted); }
   .fin-account-edit { flex-wrap: wrap; }
   .fin-account-edit-more { display: flex; gap: 6px; width: 100%; }
 }

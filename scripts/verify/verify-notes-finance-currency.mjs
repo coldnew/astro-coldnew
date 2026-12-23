@@ -134,10 +134,11 @@ try {
     await app.getByRole('button', { name: '篩選', exact: true }).click();
     await app.getByLabel('帳戶篩選').selectOption({ label: '美金' });
     const table = app.locator('table.fin-table');
-    await table.getByText('USD 100.00').first().waitFor();
+    // Row amounts use the short form (no .00); the running balance keeps it.
+    await table.getByText('USD 100', { exact: true }).first().waitFor();
     await table.getByText('USD 200.00').waitFor();
     await app.getByLabel('帳戶篩選').selectOption('');
-    await table.getByText('→ USD 100.00').waitFor();
+    await table.getByText('→ USD 100').waitFor();
     // Switching the base currency: TWD now has no rate into USD.
     await app.getByRole('tab', { name: '帳戶' }).click();
     await rates.getByLabel('主幣別').selectOption('USD');

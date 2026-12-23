@@ -261,7 +261,10 @@ export function AccountsTab({
           <span>
             <strong>{account.name}</strong>
             <small>
-              {accountTypeLabel(account.type)} · {account.currency}
+              {accountTypeLabel(account.type)}
+              {account.currency === overview.baseCurrency
+                ? ''
+                : ` · ${account.currency}`}
               {account.uncleared ? ` · ${account.uncleared} 筆未結清` : ''}
             </small>
             <CreditMeter account={account} />
@@ -282,6 +285,7 @@ export function AccountsTab({
         </button>
         <button
           type="button"
+          className="fin-account-edit-button"
           aria-label={`編輯帳戶 ${account.name}`}
           onClick={() => {
             setEditing(account.id);
