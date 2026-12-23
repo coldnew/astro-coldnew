@@ -37,16 +37,11 @@ Blog prose is Traditional Chinese (zh-TW), technical and approachable. Use MDX f
 
 ## Task completion
 
-- After every completed task, assess whether it warrants a new release tag. Record the decision and reason in `docs/tasks.md`: no release, patch, minor, or major (a breaking change, now that versions are past 1.0). Update `CHANGELOG.md` under `Unreleased` for completed user-facing changes; documentation-only planning normally does not warrant a tag.
-- Follow `docs/release-plan.md`. Released versions are annotated tags (`git tag --sort=-v:refname` for the latest); between releases, record pending work under `Unreleased` instead of tagging. A completed task does not automatically mean one tag per task. Release preparation, pushing tags and public deployment remain distinct actions.
-- Before handing a completed task back, restart the local notes server and verify `/app` and `/api/workspace/pages` return successfully. If notes runtime or bundled UI inputs changed, rebuild notes with Node 24 before restarting. Preserve the server's workspace and transport settings, stop only the verified notes-server process, and leave the replacement running after the turn. Record any actual blocker instead of claiming a successful restart.
-- The user edits through ZeroTier, mostly from the iPhone PWA over HTTPS: start notes as in `docs/notes-https.md` (HTTPS on `--host 0.0.0.0 --port 443` with the TLS cert, `NOTES_ALSO_HTTP_PORT=4321` for HTTP, `--max-old-space-size=384`) and `NOTES_ALLOW_FROM` containing the confirmed ZeroTier/client network ranges. Restarting on 4321 alone drops HTTPS. Verify the ZeroTier interface URL as well as loopback (a 401 there is the password login and counts as reachable); do not silently restart with loopback-only access or remove the client allowlist.
+- After each task, record a release decision (none, patch, minor or major) with its reason in `docs/tasks.md`, and add user-facing changes to `CHANGELOG.md` under `Unreleased`. Rules are in `docs/release-plan.md`. Never create or push tags, or deploy, unless asked.
+- Before handing back, restart the notes server as in `docs/notes-https.md` (HTTPS 443 plus `NOTES_ALSO_HTTP_PORT=4321`, `--max-old-space-size=384`, same workspace, keep `NOTES_ALLOW_FROM`; never loopback-only or 4321 alone). Rebuild notes with Node 24 first if runtime or UI inputs changed. Stop only the verified notes-server process, never during a deploy, and leave the new one running.
+- Check `/app` and `/api/workspace/pages` on loopback and on the ZeroTier URL (a 401 there is the login page and counts as reachable). Report any blocker instead of claiming success.
 
 ## Browser checks
 
-To keep token use low, the default way to look at a page is `agent-browser` (run `agent-browser skills get core` once for usage), not ad-hoc Playwright scripts, page HTML dumps or browser MCP tools.
-
-- Use it to see a change working, reproduce a UI bug or check a page renders: `open <url>`, then `snapshot -i` (interactive elements with `@e` refs), act through refs, check `errors`, and `close` when done.
-- Take a `screenshot` only when the layout or visuals are the point. Prefer `snapshot -i` or `get text` over full snapshots.
-- The Playwright `verify:*` scripts stay the regression gates for deploys and CI. Run the ones covering what you changed before handing back; don't use them as a first look.
-- Playwright's Firefox cannot start on this Mac, so run local `verify:*` scripts with `TEST_BROWSER=chromium`; GitHub CI still runs Firefox.
+- First looks (see a change, reproduce a UI bug): use `agent-browser` (`agent-browser skills get core` once for usage), with `snapshot -i` over screenshots, not ad-hoc Playwright, HTML dumps or browser MCP tools.
+- The Playwright `verify:*` scripts are the regression gates: run the ones covering your change before handing back, locally with `TEST_BROWSER=chromium` (Firefox cannot start on this Mac; CI runs it).
