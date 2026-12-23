@@ -8,6 +8,7 @@ import {
   amountText,
   cleanAmount,
   money,
+  rowMoney,
 } from '../finance-app-model';
 import {
   type AccountGroup,
@@ -274,7 +275,11 @@ export function AccountsTab({
           </span>
           <span className="fin-account-worth">
             <span className={accountWorth(account) < 0 ? 'fin-out' : ''}>
-              {money(accountWorth(account), account.currency)}
+              {rowMoney(
+                accountWorth(account),
+                account.currency,
+                overview.baseCurrency
+              )}
             </span>
             <GainBadge account={account} />
           </span>
@@ -423,7 +428,9 @@ export function AccountsTab({
             )}
             <small>
               {Object.entries(groupTotals(group.accounts))
-                .map(([currency, total]) => money(total, currency))
+                .map(([currency, total]) =>
+                  rowMoney(total, currency, overview.baseCurrency)
+                )
                 .join(' · ')}
             </small>
           </summary>
