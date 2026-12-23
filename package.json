@@ -151,7 +151,8 @@
     "verify:authorship": "npm run notes:build && node scripts/verify-notes-authorship.mjs",
     "verify:conflicts": "npm run notes:build && node scripts/verify-notes-conflicts.mjs",
     "verify:git-fetch": "npm run notes:build && node scripts/verify-notes-git-fetch.mjs",
-    "verify:git-push": "npm run notes:build && node scripts/verify-notes-git-push.mjs"
+    "verify:git-push": "npm run notes:build && node scripts/verify-notes-git-push.mjs",
+    "finance:demo": "node scripts/finance-demo.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
