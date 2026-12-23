@@ -1,26 +1,27 @@
 # Agent Guidelines
 
-This is an Astro 6 static blog and local notebook workspace using TypeScript, React and MDX.
+This is an Astro 7 static blog and local notebook workspace using TypeScript, React and MDX.
 
 ## Commands
 
 Always explicitly prefix every CLI operation with `rtk` (`rtk proxy` for raw tools).
 
-- `rtk npm run dev`: local workspace and blog preview on port 4321.
+- `rtk npm run dev`: blog preview (Astro dev; it takes the next free port when the notes server holds 4321).
 - `rtk npm run build`: static production output in dist, including Pagefind.
 - `rtk npm run test:run`: Vitest checks.
 - `rtk npm run test:fast`: Vitest without the slow Git integration files, for quick feedback; run `test:run` before handing back.
 - `rtk npm run lint`: Biome checks.
-- `rtk npx astro check`: Astro type checks.
+- `rtk proxy npx astro check`: Astro type checks. (`rtk npx …` is rewritten into an npm command, so other npx tools also need `rtk proxy npx`.)
 - `rtk npm run preview`: preview production output.
 
 ## Content and architecture
 
 MDX is the primary document format; existing Markdown remains readable. Org-mode is legacy code and is outside active support. Do not add Org converters, integrations or round-trip editing.
 
-- `src/components/cms`: dev-only React notebook workspace.
-- `scripts/cms-dev-server.mjs`: dev-only filesystem API.
-- `src/content/blog`: MDX documents and colocated assets.
+- `src/components/cms`: React notes workspace, built to `dist-notes` (`rtk npm run notes:build`) and served by `scripts/notes-server.ts`.
+- `scripts/cms-dev-server.mjs`: filesystem API for `astro dev` only.
+- `workspace/pages`: notes as MDX with colocated attachments (private data, not in this repo).
+- `workspace/publications/blog`: published snapshots; `scripts/export-blog.mjs` turns them into `.generated/content/blog`, which the blog collection reads.
 - `src/content.config.ts`: collection schema.
 - `astro/mdx`: shared compilation and rendering.
 - `src/pages`: public static routes.
@@ -36,10 +37,10 @@ Blog prose is Traditional Chinese (zh-TW), technical and approachable. Use MDX f
 
 ## Task completion
 
-- After every completed task, assess whether it warrants a new release tag. Record the decision and reason in `docs/tasks.md`: no release, patch, or minor (including breaking changes during 0.x). Update `CHANGELOG.md` under `Unreleased` for completed user-facing changes; documentation-only planning normally does not warrant a tag.
-- Follow `docs/release-plan.md`. The first baseline remains `v0.1.0`; until its release prerequisites are ready, record pending release work rather than creating a premature tag. A completed task does not automatically mean one tag per task. Release preparation, pushing tags and public deployment remain distinct actions.
-- Before handing a completed task back, restart the local notes server on port 4321 and verify `/app` and `/api/workspace/pages` return successfully. If notes runtime or bundled UI inputs changed, rebuild notes with Node 24 before restarting. Preserve the server's workspace and transport settings, stop only the verified notes-server process, and leave the replacement running after the turn. Record any actual blocker instead of claiming a successful restart.
-- The user edits through ZeroTier: start notes with `--host 0.0.0.0 --port 4321` and `NOTES_ALLOW_FROM` containing the confirmed ZeroTier/client network ranges. Verify the ZeroTier interface URL as well as loopback; do not silently restart with loopback-only access or remove the client allowlist.
+- After every completed task, assess whether it warrants a new release tag. Record the decision and reason in `docs/tasks.md`: no release, patch, minor, or major (a breaking change, now that versions are past 1.0). Update `CHANGELOG.md` under `Unreleased` for completed user-facing changes; documentation-only planning normally does not warrant a tag.
+- Follow `docs/release-plan.md`. Released versions are annotated tags (`git tag --sort=-v:refname` for the latest); between releases, record pending work under `Unreleased` instead of tagging. A completed task does not automatically mean one tag per task. Release preparation, pushing tags and public deployment remain distinct actions.
+- Before handing a completed task back, restart the local notes server and verify `/app` and `/api/workspace/pages` return successfully. If notes runtime or bundled UI inputs changed, rebuild notes with Node 24 before restarting. Preserve the server's workspace and transport settings, stop only the verified notes-server process, and leave the replacement running after the turn. Record any actual blocker instead of claiming a successful restart.
+- The user edits through ZeroTier, mostly from the iPhone PWA over HTTPS: start notes as in `docs/notes-https.md` (HTTPS on `--host 0.0.0.0 --port 443` with the TLS cert, `NOTES_ALSO_HTTP_PORT=4321` for HTTP, `--max-old-space-size=384`) and `NOTES_ALLOW_FROM` containing the confirmed ZeroTier/client network ranges. Restarting on 4321 alone drops HTTPS. Verify the ZeroTier interface URL as well as loopback (a 401 there is the password login and counts as reachable); do not silently restart with loopback-only access or remove the client allowlist.
 
 ## Browser checks
 
