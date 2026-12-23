@@ -152,7 +152,6 @@ import { KeyboardViewport } from './KeyboardViewport';
 import { Library } from './Library';
 import { LinkRenameRecoveryPanel } from './LinkRenameRecoveryPanel';
 import { LocalDraftsDialog } from './LocalDraftsDialog';
-import { recordVisit } from './library-model';
 import { MiniCalendar } from './MiniCalendar';
 import { MobileEditHistory } from './MobileEditHistory';
 import { FinanceTabBar, MobileTabBar } from './MobileTabBar';
@@ -205,9 +204,7 @@ import {
   notesState,
   notesUrl,
   ownWorkspace,
-  parseOpened,
   readNotesEntry,
-  rememberOpened,
   sameNotesEntry,
 } from './notes-history';
 import { OfflinePageControl } from './OfflinePageControl';
@@ -322,6 +319,7 @@ import {
   usePageTreeFilter,
   useSidebarDrawer,
 } from './use-page-tree';
+import { lastOpenedId, useRecentPages } from './use-recent-pages';
 import { useSaveReconnect } from './use-save-reconnect';
 import { ViewportToolbar, ViewportToolbarRoot } from './ViewportToolbar';
 import { WorkspaceContextMenu } from './WorkspaceContextMenu';
@@ -475,9 +473,6 @@ type SelectOptions = {
   mode?: Mode;
   scrollY?: number;
 };
-
-const OPENED_KEY = 'notes-recently-opened';
-const VISITED_KEY = 'notes-last-visited';
 
 /** A press outside an open menu closes it, as with other menus. */
 function closeOnOutsidePress(event: SyntheticEvent<HTMLDetailsElement>) {
@@ -799,13 +794,7 @@ export function CmsApp() {
   const [unsavedNew, setUnsavedNew] = useState<NoteDraft[]>([]);
   const displayedEntryRef = useRef<NotesEntry | null>(null);
   const initialWorkspace = useRef(workspaceId);
-  const [openedIds, setOpenedIds] = useState<Record<string, string[]>>(() => {
-    try {
-      return parseOpened(localStorage.getItem(OPENED_KEY));
-    } catch {
-      return {};
-    }
-  });
+  const { openedIds, visited, remember: rememberPage } = useRecentPages();
   const [draggingImage, setDraggingImage] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(0);
   const uploadingRef = useRef(false);
@@ -1396,7 +1385,7 @@ export function CmsApp() {
   openStartPageRef.current = async () => {
     const chosen = await preferencesReady;
     if (chosen.startPage !== 'last') return;
-    const id = parseOpened(localStorage.getItem(OPENED_KEY))[workspaceId]?.[0];
+    const id = lastOpenedId(workspaceId);
     if (!id) return;
     try {
       const { posts: found } = await fetchJson<{ posts: PostSummary[] }>(
@@ -1683,13 +1672,6 @@ export function CmsApp() {
       .catch(() => {});
     return () => controller.abort();
   }, [workspaceId, calendarMonth, allPosts]);
-  const [visited, setVisited] = useState<Record<string, string>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(VISITED_KEY) ?? '{}');
-    } catch {
-      return {};
-    }
-  });
   const {
     preferences,
     ready: preferencesReady,
@@ -2062,22 +2044,7 @@ export function CmsApp() {
         options.history,
         { mode: nextMode, scrollY: options.scrollY }
       );
-      try {
-        const opened = rememberOpened(
-          parseOpened(localStorage.getItem(OPENED_KEY)),
-          post.workspaceId,
-          post.id
-        );
-        localStorage.setItem(OPENED_KEY, JSON.stringify(opened));
-        setVisited((current) => {
-          const next = recordVisit(current, post.id, new Date().toISOString());
-          localStorage.setItem(VISITED_KEY, JSON.stringify(next));
-          return next;
-        });
-        setOpenedIds(opened);
-      } catch {
-        /* Recent pages are a convenience only. */
-      }
+      rememberPage(post.workspaceId, post.id);
       draftPageRef.current = post.id;
       setView('notes');
       setDraftOffer(null);
