@@ -140,9 +140,9 @@ jobs:
         run: rtk proxy npx playwright install chromium firefox webkit
 
       - name: Verify standalone notes and publication isolation
-        # Same chain as `npm run verify:notes`, continuing past failures and
-        # annotating each one so it is visible without the job log.
-        run: rtk proxy node scripts/run-verify-notes.mjs
+        # The verify:notes manifest, one check at a time, continuing past
+        # failures and annotating each one so it is visible without the job log.
+        run: rtk proxy node scripts/verify-all.mjs --keep-going
 
       - name: Verify PWA and offline workflows
         run: |

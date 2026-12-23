@@ -67,18 +67,17 @@ function recorder(codes: number[] = []) {
   };
 }
 
-describe('verify:notes parity', () => {
-  const chain = chainSegments('verify:notes');
-
-  it('matches the package.json chain command for command, in order', () => {
-    expect(verifyNotesSteps.map(stepLabel)).toEqual(chain);
-    expect(verifyNotesSteps.map(stepCommand)).toEqual(chain.map(parseSegment));
+describe('verify:notes manifest', () => {
+  it('is what npm run verify:notes runs', () => {
+    expect(npmScripts['verify:notes']).toMatch(
+      /^node scripts\/verify-all\.mjs( |$)/
+    );
   });
 
   it('opens with the two commands behind npm run verify:cms', () => {
-    expect(
-      npmScripts['verify:notes'].startsWith('npm run verify:cms && ')
-    ).toBe(true);
+    expect(chainSegments('verify:cms').map(parseSegment)).toEqual(
+      verifyNotesSteps.slice(0, 2).map(stepCommand)
+    );
     expect(verifyNotesSteps.slice(0, 2).map(stepLabel)).toEqual(
       chainSegments('verify:cms')
     );
@@ -106,6 +105,8 @@ describe('parseArgs', () => {
       only: [],
       list: false,
       skipBuild: false,
+      keepGoing: false,
+      jobs: 1,
       help: false,
     });
   });
@@ -228,7 +229,7 @@ describe('main', () => {
     const summary = fake.output.at(-1) ?? '';
     expect(summary).toContain('PASS     0.0s  node scripts/a.mjs');
     expect(summary).toContain('FAIL     0.0s  B=firefox node scripts/a.mjs');
-    expect(summary).toContain('Failed at step 3 of 4 (exit 1); 1 not run.');
+    expect(summary).toContain('1 of 4 steps failed (first exit 1); 1 not run.');
   });
 
   it('reports success for a clean run', async () => {
@@ -246,5 +247,97 @@ describe('main', () => {
     );
     expect(fake.calls).toEqual([]);
     expect(fake.output[0]).toContain('Unknown group: nope');
+  });
+});
+
+describe('parallel and keep-going runs', () => {
+  it('reads --jobs and --keep-going, rejecting bad job counts', () => {
+    expect(parseArgs(['--jobs', '4', '--keep-going'])).toMatchObject({
+      jobs: 4,
+      keepGoing: true,
+    });
+    expect(parseArgs(['--jobs=2']).jobs).toBe(2);
+    expect(() => parseArgs(['--jobs', '0'])).toThrow(/positive whole/);
+    expect(() => parseArgs(['--jobs'])).toThrow(/positive whole/);
+  });
+
+  it('keeps going past failures and reports every result in manifest order', async () => {
+    const fake = recorder([0, 1, 0, 0]);
+    const { results, exitCode } = await runSteps(fixture, {
+      ...fake,
+      keepGoing: true,
+    });
+    expect(exitCode).toBe(1);
+    expect(results.map((result) => result.ok)).toEqual([
+      true,
+      false,
+      true,
+      true,
+    ]);
+  });
+
+  it('builds first, then overlaps checks up to the job limit', async () => {
+    let running = 0;
+    let peak = 0;
+    const order: string[] = [];
+    const run = async (_command: string, args: string[]) => {
+      order.push(args.join(' '));
+      running += 1;
+      peak = Math.max(peak, running);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      running -= 1;
+      return 0;
+    };
+    const { results } = await runSteps(fixture, { run, jobs: 2 });
+    expect(order[0]).toBe('run notes:build');
+    expect(peak).toBe(2);
+    expect(results).toHaveLength(4);
+  });
+
+  it('stops everything when the build fails, even with --keep-going', async () => {
+    const fake = recorder([2]);
+    const { results, exitCode } = await runSteps(fixture, {
+      ...fake,
+      jobs: 3,
+      keepGoing: true,
+    });
+    expect(exitCode).toBe(2);
+    expect(fake.calls).toHaveLength(1);
+    expect(results).toHaveLength(1);
+  });
+
+  it("prints only a failed step's captured output", async () => {
+    const output: string[] = [];
+    await runSteps(fixture.slice(1, 3), {
+      run: async (_c: string, _a: string[], env: Record<string, string>) =>
+        env.B
+          ? { code: 1, output: 'boom detail' }
+          : { code: 0, output: 'quiet' },
+      log: (line: string) => output.push(line),
+      keepGoing: true,
+    });
+    expect(output.join('\n')).toContain('boom detail');
+    expect(output.join('\n')).not.toContain('quiet');
+  });
+
+  it('runs serial steps alone, after the parallel ones', async () => {
+    const steps = [
+      fixture[0],
+      { script: 'scripts/slow.mjs', group: 'writing', serial: true },
+      fixture[1],
+      fixture[3],
+    ];
+    let running = 0;
+    const seen: [string, number][] = [];
+    const run = async (_command: string, args: string[]) => {
+      running += 1;
+      seen.push([args.join(' '), running]);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      running -= 1;
+      return 0;
+    };
+    const { results } = await runSteps(steps, { run, jobs: 3 });
+    expect(seen.at(-1)).toEqual(['scripts/slow.mjs', 1]);
+    expect(results.map((result) => result.step)).toEqual(steps);
   });
 });

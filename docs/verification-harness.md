@@ -56,22 +56,26 @@ PWA／TLS 檢查可明確傳入 `tls: { cert, key }`，fixture 才會啟用 HTTP
 
 ## 驗收清單與 verify-all
 
-`verify:notes` 的步驟、順序與環境變數集中在 `scripts/lib/verify-manifest.mjs`。每一步只有三種資訊：要跑的 script（或 npm script）、環境變數覆寫（例如 `TEST_BROWSER=firefox`）與一個 `group` 標籤。`scripts/verify-all.mjs` 依清單順序逐步執行，第一個失敗就停止並以非零狀態結束，最後印出每一步的 PASS／FAIL 與耗時。
+`verify:notes` 的步驟、順序與環境變數集中在 `scripts/lib/verify-manifest.mjs`。每一步只有三種資訊：要跑的 script（或 npm script）、環境變數覆寫（例如 `TEST_BROWSER=firefox`）與一個 `group` 標籤。`scripts/verify-all.mjs` 先跑標為 `prerequisite` 的步驟（build），再依清單執行其餘步驟，最後印出每一步的 PASS／FAIL 與耗時；有失敗就以非零狀態結束。預設一次一步、第一個失敗就停止。`npm run verify:notes` 是 `--jobs 4 --keep-going`。
 
 ```bash
 rtk proxy node scripts/verify-all.mjs --list
 rtk proxy node scripts/verify-all.mjs --group database
 rtk proxy node scripts/verify-all.mjs --only firefox
 rtk proxy node scripts/verify-all.mjs --group writing --only annotations --skip-build
+rtk proxy node scripts/verify-all.mjs --jobs 4 --keep-going
 ```
 
 - `--list` 只印出選到的步驟，不執行任何東西。
+- `--jobs <n>` 同時跑 n 支檢查（build 仍先單獨跑完）。n > 1 時只印出失敗步驟的輸出（最後 200 行），通過的步驟只列在摘要。各檢查使用自己的暫存工作區與 port，可以並行；本機 Firefox 無法啟動時加 `TEST_BROWSER=chromium`。
+- 清單中以 `alone(...)` 標記的步驟（`serial: true`）在平行的部分結束後才逐一單獨執行；用於在負載下會逾時的檢查（目前是 source、workspace-paths）。
+- `--keep-going` 失敗後仍跑完其餘檢查並列出全部失敗；build 失敗時一律停止。在 GitHub Actions 中，失敗會輸出 `::error` annotation（CI 以 `--keep-going` 一次一步執行）。
 - `--group <name>` 與 `--only <text>` 都可重複；同一選項的多個值是「任一符合」，兩個選項同時出現則須都符合。`--only` 比對整行指令，所以 `firefox` 可選出所有 Firefox 步驟。
 - 目前的 group：build、writing、media、publication、ai、finance、storage、navigation、git、appearance、workflow、database。打錯 group 或篩不到任何步驟時以狀態 2 結束，不會靜默跑空清單。
 - 篩選時仍會先跑標為 `prerequisite` 的 `npm run notes:build`，因為瀏覽器驗收讀的是 `dist-notes`；確定產物是新的才加 `--skip-build`。
 - 原本開頭的 `npm run verify:cms` 在清單中展開為 `npm run notes:build` 與 `node scripts/verify-cms-knowledge.mjs` 兩步，執行內容相同。
 
-MNT07 之前，`package.json` 的 `verify:notes` 仍是實際執行的長鏈，清單只是同一份知識的另一種寫法。`scripts/lib/verify-manifest.test.ts` 會解析 `package.json` 並逐步比對指令、順序與環境變數，也檢查每個 script 路徑存在；新增、移除或調整步驟時兩邊都要改，否則 `rtk npm run test:run` 會失敗。
+清單是 `verify:notes` 唯一的步驟來源：`package.json` 只呼叫 `scripts/verify-all.mjs`。`scripts/lib/verify-manifest.test.ts` 檢查 npm script 確實呼叫 runner、清單開頭與 `verify:cms` 一致，以及每個 script 路徑存在。
 
 新驗收加入清單時，挑最接近的既有 group；只有在現有標籤都說不通時才新增。同一支 script 要跑第二個瀏覽器，就再列一步並帶上該 script 讀取的環境變數，不要在 runner 裡寫特例。
 

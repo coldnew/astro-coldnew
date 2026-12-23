@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs every step of an npm `a && b` chain (default `verify:notes`), even
+// Runs every step of an npm `a && b` chain (default `verify:release`; `verify:notes` uses verify-all.mjs), even
 // after a failure, so one CI run reports all of them. Each failure becomes a
 // GitHub Actions error annotation with the end of its output: annotations are
 // readable from the public API, where the job log is not.
@@ -59,7 +59,7 @@ const run = (step) =>
 async function main() {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const pkg = JSON.parse(readFileSync(`${root}/package.json`, 'utf8'));
-  const script = process.argv[2] ?? 'verify:notes';
+  const script = process.argv[2] ?? 'verify:release';
   const steps = chainSteps(pkg.scripts[script]);
   if (!steps.length) throw new Error(`No npm script ${script}`);
   process.chdir(root);

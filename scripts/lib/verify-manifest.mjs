@@ -1,21 +1,20 @@
 /**
  * Declarative list of the `verify:notes` acceptance steps, in run order.
  *
- * Until MNT07 switches the npm script over to `scripts/verify-all.mjs`, the
- * `verify:notes` chain in package.json stays the executed source. The parity
- * test in `verify-manifest.test.ts` fails when the two drift apart, so add,
- * remove or reorder a step in both places.
+ * The only source of the `verify:notes` steps: `npm run verify:notes` runs
+ * `scripts/verify-all.mjs` over this list.
  *
  * A step is one of:
  * - `{ npmScript, group, prerequisite? }`: runs `npm run <npmScript>`.
  * - `{ script, group, env? }`: runs `node <script>` with `env` overrides.
  *
- * `prerequisite` steps stay selected when `--group` or `--only` narrows the
+ * `serial: true` steps run alone after the parallel ones (timing-sensitive
+ * under load). `prerequisite` steps stay selected when `--group` or `--only` narrows the
  * run, because the browser checks read the built `dist-notes` bundle.
  */
 
 /** @typedef {{ npmScript: string, group: string, prerequisite?: boolean }} NpmStep */
-/** @typedef {{ script: string, group: string, env?: Record<string, string> }} NodeStep */
+/** @typedef {{ script: string, group: string, env?: Record<string, string>, serial?: boolean }} NodeStep */
 /** @typedef {NpmStep | NodeStep} VerifyStep */
 
 const firefox = (variable) => ({ [variable]: 'firefox' });
@@ -25,6 +24,9 @@ function check(group, name, env) {
   const script = `scripts/${name}.mjs`;
   return env ? { script, group, env } : { script, group };
 }
+
+/** Runs alone after the parallel checks: times out under `--jobs` load. */
+const alone = (step) => ({ ...step, serial: true });
 
 /** @type {readonly VerifyStep[]} */
 export const verifyNotesSteps = Object.freeze([
@@ -47,7 +49,7 @@ export const verifyNotesSteps = Object.freeze([
   check('media', 'verify-notes-twitter'),
   check('media', 'verify-notes-github'),
   check('media', 'verify-notes-x-layout'),
-  check('writing', 'verify-notes-source'),
+  alone(check('writing', 'verify-notes-source')),
   check('writing', 'verify-notes-source', firefox('SOURCE_BROWSER')),
   check('writing', 'verify-notes-deletion'),
   check('writing', 'verify-notes-deletion', firefox('DELETION_BROWSER')),
@@ -56,7 +58,7 @@ export const verifyNotesSteps = Object.freeze([
   check('media', 'verify-notes-x-grid'),
   check('finance', 'verify-notes-finance'),
   check('finance', 'verify-notes-finance-entry-sheet'),
-  check('storage', 'verify-workspace-paths'),
+  alone(check('storage', 'verify-workspace-paths')),
   check('storage', 'verify-workspace-backup'),
   check('storage', 'verify-notes-history'),
   check('navigation', 'verify-notes-quick-search'),
