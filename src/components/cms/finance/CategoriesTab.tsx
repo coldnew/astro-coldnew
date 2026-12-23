@@ -2,6 +2,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { uniqueId } from '../browser-utils';
 import { type Category, categoryTree } from '../finance-app-model';
+import { missingCategories } from './category-template';
 import type { Shared } from './finance-types';
 import { PayeesSection } from './PayeesSection';
 import { RulesSection } from './RulesSection';
@@ -31,6 +32,41 @@ export function CategoriesTab({
       });
       setName('');
       onSaved(`已新增分類「${name.trim()}」`);
+    } catch (reason) {
+      onError(message(reason));
+    }
+  };
+  // 建議分類: creates the template's missing categories, keeps the rest.
+  const applyTemplate = async () => {
+    const missing = missingCategories(
+      new Set(overview.categories.map((item) => `${item.kind}:${item.path}`))
+    );
+    if (!missing.length) return onSaved('建議分類都已經有了');
+    if (
+      !window.confirm(
+        `新增 ${missing.length} 個建議分類？已有的分類與交易不會改動。`
+      )
+    )
+      return;
+    const ids = new Map(
+      overview.categories
+        .filter((item) => !item.parentId)
+        .map((item) => [`${item.kind}:${item.name}`, item.id])
+    );
+    try {
+      for (const item of missing) {
+        const key = `${item.kind}:${item.name}`;
+        const id = uniqueId();
+        await call('/categories', {
+          id,
+          kind: item.kind,
+          name: item.child || item.name,
+          icon: item.child ? '' : item.icon,
+          parentId: item.child ? ids.get(key) : null,
+        });
+        if (!item.child) ids.set(key, id);
+      }
+      onSaved(`已新增 ${missing.length} 個建議分類`);
     } catch (reason) {
       onError(message(reason));
     }
@@ -137,6 +173,9 @@ export function CategoriesTab({
         </select>
         <button type="submit" className="fin-primary">
           <Plus size={15} aria-hidden="true" /> 新增分類
+        </button>
+        <button type="button" onClick={() => void applyTemplate()}>
+          套用建議分類
         </button>
       </form>
       {tree.length ? (
