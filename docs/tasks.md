@@ -2651,7 +2651,7 @@ Synology Drive 備份整合與工作區搬移已移出目前任務清單；待�
 - [ ] RF03 `/` 指令註冊表。一個區塊一份定義（id、名稱、說明、關鍵字、分類、所屬功能包、圖示、插入方式），指令清單、分類、功能包過濾、短名、插入處理都從註冊表產生；新增區塊只要加一個檔案並註冊。驗收：選單內容、排序、Tab 補完、最近使用、工作區功能過濾與重構前完全相同（以 `verify:link`、`verify:blocks`、`verify:commands`、`verify:workspace-features` 與單元測試比對）；`docs/` 寫一頁「如何新增區塊」。（會改 `CmsApp.tsx`，需在 RF01 完成後單獨進行。）
 - [ ] RF04 拆分 `CmsApp.tsx`。依序抽成獨立 hook／模組，每次只抽一塊並各自提交：（a）`/` 選單狀態與鍵盤處理、（b）Yoopta 修補（Enter 後游標、離開連結結尾、焦點）集中到 `yoopta-fixes.ts`、（c）儲存、待確認儲存與本機草稿、（d）導覽與瀏覽紀錄、（e）圖片與附件上傳、（f）工作區與功能設定。驗收：每一步後全部單元測試與對應 `verify:*` 通過；`CmsApp.tsx` 降到 4,000 行以下；不新增全域狀態。（需在 RF03 之後。）
 - [ ] RF05 樣式整理。把 `cms.css` 依區域拆檔（外框與側欄、頂端列、編輯器、選單、設定、資料庫、手機與觸控），顏色與間距只用既有變數；今天新增的 `cms-link-card.css`（已混入選單、設定、工作區功能的規則）依內容歸位。驗收：`verify:theme`、`verify:ipad`、`verify:cms` 通過，淺色／深色與 390、820、1280 寬度截圖前後一致。
-- [ ] RF06 理財模組拆分。`FinanceApp.tsx`（4,508 行）依分頁拆成元件，`finance-store.mjs`（2,653 行）依帳戶、交易、預算、報表拆檔。驗收：全部 `verify:finance-*` 通過。（低優先，與筆記編輯器無關，可獨立進行。）
+- [x] RF06 理財模組拆分。`FinanceApp.tsx`（4,508 行）依分頁拆成元件，`finance-store.mjs`（2,653 行）依帳戶、交易、預算、報表拆檔。驗收：全部 `verify:finance-*` 通過。（低優先，與筆記編輯器無關，可獨立進行。）
 - [ ] RF07 架構說明。`docs/architecture.md`：資料流（MDX 檔 ↔ mdx-adapter ↔ Yoopta ↔ 存檔 API）、目錄職責、功能包機制、如何新增區塊／卡片／API／檢查；RF01–RF04 完成後依實際結構撰寫。
 
 ## 程式碼區塊游標修正（2026-11-14）
@@ -3607,3 +3607,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-AI05b AI 建議分類的瀏覽器檢查（2026-12-23，FIN-AI05 只有單元測試）：`verify-notes-finance-entry-sheet` 的假模型回應 `suggestions` 請求；在「分類」頁新增兩筆未分類交易，確認有紀錄的對象（捷運）直接用過去分類、不送給模型，新對象（台灣大車隊）才送出且提示中沒有金額，兩者標示「依過去紀錄」／「AI 建議」，按「套用」後兩筆都改成交通。連跑兩次通過。Tag 評估：no release（只有測試）。
 - [x] FIN-PAY01 可能重複的付款對象（2026-12-23，仿 MoneyWiz 合併對象）：`payee-duplicates.ts` 的 `likelyDuplicates` 去掉「便利商店、門市、公司、標點」等字後比對，相同或一方為另一方開頭即視為重複，合併到使用次數較多的那個；`PayeesSection` 最多列 5 組並以既有 `/payees/rename` 合併，伺服器不需修改。驗證：單元測試；乾淨 worktree 建置＋暫存伺服器以 agent-browser 合併「全家便利商店」→「全家」（4 筆）。Tag 評估：patch，累積於 Unreleased。
 - [x] HIST-DRIFT 修正紀錄（2026-12-23）：歷史紀錄改存「內容位置」（`contentScroll()` = scrollY − 頂列高度），`restoreScroll` 在捲動當下加回頂列高度；0 或負值仍回到最上方。`verify-notes-history` 允許偏移收回 4px，舊程式碼下會逾時失敗、修正後 Chromium 連跑兩次通過（1440/390px）。舊版紀錄的捲動位置會在升級後第一次返回時差一個頂列高度。Safari 尚未量測。Tag 評估：patch，累積於 Unreleased。
+- [x] RF06 核對紀錄（2026-12-23）：拆分已隨 FIN-UX／FIN-AI 系列逐步完成，`FinanceApp.tsx` 4,508 → 351 行（分頁在 `src/components/cms/finance/`，最大 `TransactionsTab.tsx` 664 行），`finance-store.mjs` 2,653 → 302 行（`scripts/finance-store/` 19 個模組）。理財 browser 檢查本日皆通過。MNT08 的 `cms.css` 拆檔部分仍未完成。Tag 評估：no release（只更新紀錄）。
