@@ -317,6 +317,17 @@ export function AccountsTab({
     );
   return (
     <div className="fin-accounts">
+      {groups.some((group) => group.accounts.length > 1) ||
+      (byGroupName && groups.length > 2) ? (
+        <button
+          type="button"
+          className="fin-sort-toggle"
+          aria-pressed={sorting}
+          onClick={() => setSorting(!sorting)}
+        >
+          {sorting ? '完成排序' : '排序'}
+        </button>
+      ) : null}
       <details
         className="fin-new-account"
         open={adding}
@@ -370,17 +381,6 @@ export function AccountsTab({
           </button>
         </form>
       </details>
-      {groups.some((group) => group.accounts.length > 1) ||
-      (byGroupName && groups.length > 2) ? (
-        <button
-          type="button"
-          className="fin-sort-toggle"
-          aria-pressed={sorting}
-          onClick={() => setSorting(!sorting)}
-        >
-          {sorting ? '完成排序' : '排序'}
-        </button>
-      ) : null}
       <datalist id="fin-account-groups">
         {groupNames.map((name) => (
           <option key={name} value={name} />
