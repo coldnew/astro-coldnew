@@ -118,6 +118,7 @@ import {
 } from './editor-deletion';
 import { flushBlockReports, ignoreSupersededReports } from './editor-reports';
 import {
+  contentScroll,
   restoreScroll,
   revealInEditor,
   visualEditorRoot,
@@ -2365,7 +2366,7 @@ export function CmsApp() {
     }
     if (current)
       window.history.replaceState(
-        notesState(current, { mode, scrollY: window.scrollY }),
+        notesState(current, { mode, scrollY: contentScroll() }),
         '',
         window.location.href
       );
@@ -3311,7 +3312,7 @@ export function CmsApp() {
             refresh: true,
             confirmed: true,
             mode: modeRef.current,
-            scrollY: window.scrollY,
+            scrollY: contentScroll(),
             offerDraft: false,
           },
           post
@@ -3527,7 +3528,7 @@ export function CmsApp() {
       );
       return;
     }
-    const scrollY = window.scrollY;
+    const scrollY = contentScroll();
     void selectPost(selectedPath, {
       history: 'replace',
       expectedId: draftPageRef.current,

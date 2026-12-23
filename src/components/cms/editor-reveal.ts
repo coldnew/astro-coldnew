@@ -31,10 +31,22 @@ export function revealInEditor(term: string, heading = false) {
   requestAnimationFrame(step);
 }
 
-/** Waits for the restored page to grow tall enough before scrolling. */
-export function restoreScroll(y: number) {
+const topbarHeight = () =>
+  document.querySelector?.('.cms-topbar')?.getBoundingClientRect().height ?? 0;
+
+/**
+ * Where the content is, not the raw scroll: below 600px the sticky top bar
+ * gains a status row while a page opens, so a raw scroll returns one row off
+ * (HIST-DRIFT). Pass this to `restoreScroll`.
+ */
+export const contentScroll = () => window.scrollY - topbarHeight();
+
+/** Waits for the restored page to grow tall enough, then shows `contentScroll` again. */
+export function restoreScroll(content: number) {
   let frames = 0;
   const step = () => {
+    // Measured when scrolling, after the top bar has settled; 0 is the top.
+    const y = content > 0 ? content + topbarHeight() : 0;
     const reachable =
       document.documentElement.scrollHeight - window.innerHeight >= y;
     if (reachable || frames++ > 30) window.scrollTo(0, y);

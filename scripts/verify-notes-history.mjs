@@ -147,21 +147,15 @@ try {
       await page.goBack();
       await showing('Alpha Page');
       assert.equal(urlPath(), a.path);
-      // Compare the content position (scroll minus the sticky top bar). Below
-      // 600px the bar grows by a status row while a page opens: Firefox lands
-      // on the same content, Chromium keeps the raw scroll and so returns that
-      // one row lower. Known drift, tracked in docs/tasks.md; nothing beyond
-      // that row is accepted, and wider layouts must match exactly.
-      await page.waitForFunction(
-        ([expected, row]) => {
-          const content =
-            window.scrollY -
-            document.querySelector('.cms-topbar').getBoundingClientRect()
-              .height;
-          return content > expected - 4 && content < expected + row + 4;
-        },
-        [left.scrollY - left.topbar, left.topbar - topbarBefore]
-      );
+      // Back returns to the same content (scroll minus the sticky top bar),
+      // even though below 600px the bar had a status row when the page was
+      // left (HIST-DRIFT).
+      await page.waitForFunction((expected) => {
+        const content =
+          window.scrollY -
+          document.querySelector('.cms-topbar').getBoundingClientRect().height;
+        return Math.abs(content - expected) < 4;
+      }, left.scrollY - left.topbar);
       await page.goForward();
       await showing('Beta Page');
       await page.goForward();
