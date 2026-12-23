@@ -32,4 +32,14 @@ it('makes repeatable IDs and prices for the demo ledger', () => {
   );
   expect(rows.at(-1)?.date).toBe('2026-12-23');
   expect(rows.every((row) => Number(row.price) > 0)).toBe(true);
+  // Each day's bar holds its open and close.
+  for (const row of rows) {
+    expect(Number(row.high)).toBeGreaterThanOrEqual(
+      Math.max(Number(row.open), Number(row.price))
+    );
+    expect(Number(row.low)).toBeLessThanOrEqual(
+      Math.min(Number(row.open), Number(row.price))
+    );
+    expect(Number(row.volume)).toBeGreaterThan(0);
+  }
 });

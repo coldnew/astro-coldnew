@@ -8,7 +8,7 @@ import { fail } from './values.mjs';
 
 /** @import { FinanceAtomic, FinanceRow } from '../finance-types' */
 
-export const FINANCE_SCHEMA_VERSION = 15;
+export const FINANCE_SCHEMA_VERSION = 16;
 
 /**
  * Opens data/finance.sqlite under the root, migrates it to the current
@@ -277,6 +277,26 @@ export async function openFinanceDatabase(root) {
           .user_version < 15
       )
         db.exec('PRAGMA user_version=15');
+      // v16: the day's open, high, low and volume with each close.
+      if (
+        !db
+          .prepare('PRAGMA table_info(prices)')
+          .all()
+          .some(
+            (column) => /** @type {FinanceRow} */ (column).name === 'volume'
+          )
+      )
+        db.exec(`
+          ALTER TABLE prices ADD COLUMN open TEXT NOT NULL DEFAULT '';
+          ALTER TABLE prices ADD COLUMN high TEXT NOT NULL DEFAULT '';
+          ALTER TABLE prices ADD COLUMN low TEXT NOT NULL DEFAULT '';
+          ALTER TABLE prices ADD COLUMN volume TEXT NOT NULL DEFAULT '';
+        `);
+      if (
+        /** @type {FinanceRow} */ (db.prepare('PRAGMA user_version').get())
+          .user_version < 16
+      )
+        db.exec('PRAGMA user_version=16');
     });
     const files = createFinanceSource(root);
     atomic(() => files.initialize(db, { legacy: version > 0 && version < 3 }));

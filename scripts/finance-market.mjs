@@ -10,8 +10,41 @@ export const TWSE_DAILY_URL =
 /**
  * One daily close for a watched symbol.
  *
- * @typedef {{ symbol: string, name: string, priceMinor: number, tradeDate: string }} TwseQuote
+ * @typedef {{ symbol: string, name: string, priceMinor: number, tradeDate: string } & Partial<Bar>} TwseQuote
  */
+/**
+ * The day's open, high, low ('2330.00') and volume in shares ('23705444');
+ * '' when the provider has none or sends something unreadable.
+ *
+ * @typedef {{ open: string, high: string, low: string, volume: string }} Bar
+ */
+/**
+ * @param {unknown} open
+ * @param {unknown} high
+ * @param {unknown} low
+ * @param {unknown} volume
+ * @param {number} [lot] shares per unit of `volume` (TPEx month reports count 張)
+ * @returns {Bar}
+ */
+export function barOf(open, high, low, volume, lot = 1) {
+  const price = (/** @type {unknown} */ value) => {
+    const text = String(value ?? '')
+      .replaceAll(',', '')
+      .trim();
+    return /^\d+(\.\d+)?$/.test(text) && Number(text) > 0
+      ? Number(text).toFixed(2)
+      : '';
+  };
+  const shares = String(volume ?? '')
+    .replaceAll(',', '')
+    .trim();
+  return {
+    open: price(open),
+    high: price(high),
+    low: price(low),
+    volume: /^\d{1,12}$/.test(shares) ? String(Number(shares) * lot) : '',
+  };
+}
 
 /** @type {(message: string) => never} */
 const error = (message) => {
@@ -26,6 +59,7 @@ const TAIWAN = {
     code: 'Code',
     name: 'Name',
     close: 'ClosingPrice',
+    bar: ['OpeningPrice', 'HighestPrice', 'LowestPrice', 'TradeVolume'],
     // About 1 MB today.
     maxBytes: 3 * 1024 * 1024,
   },
@@ -34,6 +68,7 @@ const TAIWAN = {
     code: 'SecuritiesCompanyCode',
     name: 'CompanyName',
     close: 'Close',
+    bar: ['Open', 'High', 'Low', 'TradingShares'],
     // About 5.3 MB today: every OTC stock, ETF, bond ETF and warrant.
     maxBytes: 16 * 1024 * 1024,
   },
@@ -86,7 +121,14 @@ function parseCloses(source, rows, symbols) {
       error(`${source} 收盤價格式無效`);
     }
     if (!priceMinor) error(`${source} 收盤價必須大於零`);
-    quotes.push({ symbol: code, name: name.trim(), priceMinor, tradeDate });
+    const [open, high, low, volume] = field.bar.map((key) => row[key]);
+    quotes.push({
+      symbol: code,
+      name: name.trim(),
+      priceMinor,
+      tradeDate,
+      ...barOf(open, high, low, volume),
+    });
   }
   return quotes;
 }

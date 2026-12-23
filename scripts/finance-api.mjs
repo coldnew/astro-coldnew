@@ -234,7 +234,8 @@ export function createFinanceApi(root, notes, workspaces) {
           prices: finance.priceHistory(
             workspace,
             url.searchParams.get('symbols'),
-            url.searchParams.get('limit') ?? undefined
+            url.searchParams.get('limit') ?? undefined,
+            url.searchParams.get('from') ?? ''
           ),
         };
       if (method === 'POST' && route === '/trades')

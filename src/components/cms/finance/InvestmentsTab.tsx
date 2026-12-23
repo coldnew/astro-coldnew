@@ -1,8 +1,9 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { uniqueId } from '../browser-utils';
 import { amountText, dayText, money } from '../finance-app-model';
 import type { Shared } from './finance-types';
+import type { TradeDraft } from './InvestmentAccount';
 import { PortfolioSections } from './PortfolioSections';
 import { message } from './use-finance';
 
@@ -51,7 +52,8 @@ export function InvestmentsTab({
   version,
   onSaved,
   onError,
-}: Shared) {
+  draft,
+}: Shared & { draft?: TradeDraft }) {
   const brokers = overview.accounts.filter(
     (item) => item.type === 'investment' && !item.archived
   );
@@ -68,7 +70,16 @@ export function InvestmentsTab({
     price: '',
     fee: '',
     amount: '',
+    ...draft,
   });
+  const quantityRef = useRef<HTMLInputElement>(null);
+  // A stock page's 買入／賣出: the form starts filled in, at the share count.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on open only
+  useEffect(() => {
+    if (!draft) return;
+    quantityRef.current?.scrollIntoView({ block: 'center' });
+    quantityRef.current?.focus();
+  }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: version and local mean reload
   useEffect(() => {
     let live = true;
@@ -264,6 +275,7 @@ export function InvestmentsTab({
           />
         ) : (
           <input
+            ref={quantityRef}
             aria-label={form.kind === 'split' ? '拆股比例' : '數量'}
             inputMode="decimal"
             placeholder={form.kind === 'split' ? '比例（1 拆 2 填 2）' : '股數'}

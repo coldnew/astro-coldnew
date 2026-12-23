@@ -48,16 +48,31 @@ export function demoPrices({ symbol, start, drift, from, on }) {
   const next = random(
     [...symbol].reduce((sum, c) => sum * 31 + c.charCodeAt(0), 7)
   );
+  // The bars' own noise, so the closes stay as they were without bars.
+  const jitter = random(
+    [...symbol].reduce((sum, c) => sum * 31 + c.charCodeAt(0), 7) + 1
+  );
   const recent = daysBefore(on, 60);
-  /** @type {{ date: string, price: string }[]} */
+  /** @type {{ date: string, price: string, open: string, high: string, low: string, volume: string }[]} */
   const rows = [];
   let price = start;
   for (let date = from; date <= on; date = daysBefore(date, -1)) {
     const day = new Date(`${date}T00:00:00Z`).getUTCDay();
     if (day === 0 || day === 6) continue;
+    const open = price * (1 + (jitter() - 0.5) * 0.01);
     price *= 1 + drift / 250 + (next() - 0.5) * 0.03;
+    const high = Math.max(open, price) * (1 + jitter() * 0.01);
+    const low = Math.min(open, price) * (1 - jitter() * 0.01);
+    const volume = Math.round((0.5 + jitter()) * 2_000_000);
     if (date >= recent || day === 5)
-      rows.push({ date, price: price.toFixed(2) });
+      rows.push({
+        date,
+        price: price.toFixed(2),
+        open: open.toFixed(2),
+        high: high.toFixed(2),
+        low: low.toFixed(2),
+        volume: String(volume),
+      });
   }
   return rows;
 }

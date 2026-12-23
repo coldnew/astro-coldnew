@@ -18,7 +18,7 @@ const row = {
   ClosingPrice: '1,000.50',
 };
 it('validates official ROC dates and exact closing prices, refusing partial data', () => {
-  expect(parseTwse([row], ['2330'])).toEqual([
+  expect(parseTwse([row], ['2330'])).toMatchObject([
     {
       symbol: '2330',
       name: '台積電',
@@ -116,7 +116,7 @@ it('Tiingo: latest close in cents, name from metadata once, key and errors', asy
       'VT',
       'Vanguard Total World'
     )
-  ).toEqual({
+  ).toMatchObject({
     symbol: 'VT',
     name: 'Vanguard Total World',
     priceMinor: 13146,
@@ -269,7 +269,7 @@ it('reads TPEx closes, refusing a day without trades', () => {
   vi.setSystemTime(new Date('2026-11-06T08:00:00Z'));
   expect(
     parseTpex([otc, { ...otc, SecuritiesCompanyCode: '6488' }], ['00679B'])
-  ).toEqual([
+  ).toMatchObject([
     {
       symbol: '00679B',
       name: '元大美債20年',
@@ -329,4 +329,21 @@ it('prices OTC symbols from TPEx only when TWSE lacks them', async () => {
     store.close();
     await rm(root, { recursive: true, force: true });
   }
+});
+
+it('keeps the day bar: open, high, low and volume in shares', async () => {
+  const { barOf } = await import('./finance-market.mjs');
+  expect(barOf('2,165.00', '2180', '2135.5', '23,705,444')).toEqual({
+    open: '2165.00',
+    high: '2180.00',
+    low: '2135.50',
+    volume: '23705444',
+  });
+  // TPEx month reports count 張 (1,000 shares); unreadable values are ''.
+  expect(barOf('740', '--', '0', '10,402', 1000)).toEqual({
+    open: '740.00',
+    high: '',
+    low: '',
+    volume: '10402000',
+  });
 });

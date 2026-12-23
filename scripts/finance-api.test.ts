@@ -316,7 +316,7 @@ it('syncs watchlists automatically once per weekday after the close', async () =
   const ledger = JSON.parse(
     await readFile(path.join(root, 'finance', 'ledger.json'), 'utf8')
   );
-  expect(ledger.prices).toEqual([
+  expect(ledger.prices).toMatchObject([
     {
       workspace,
       symbol: '2330',

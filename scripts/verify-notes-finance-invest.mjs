@@ -268,6 +268,52 @@ try {
     await page2.getByRole('button', { name: '帳戶' }).click();
     await app.getByRole('group', { name: '美股帳戶' }).waitFor();
 
+    // A holding's stock page: figures, K-line, and 買入 into 投資's form.
+    for (const [date, open, close] of [
+      ['2026-12-01', '350', '355'],
+      ['2026-12-02', '356', '348'],
+      ['2026-12-03', '349', '352'],
+    ])
+      await api('finance/prices', {
+        workspace: ws,
+        symbol: '2330',
+        date,
+        price: close,
+        open,
+        high: String(Math.max(+open, +close) + 2),
+        low: String(Math.min(+open, +close) - 2),
+        volume: '1000000',
+      });
+    await app
+      .getByRole('group', { name: '美股帳戶' })
+      .locator('.fin-account-main')
+      .click();
+    await holdings.getByRole('button', { name: /^2330/ }).click();
+    const stock = app.locator('.fin-stock');
+    await stock.getByRole('heading', { name: '2330' }).waitFor();
+    await stock
+      .getByRole('region', { name: '統計' })
+      .getByText('持有股數')
+      .waitFor();
+    await stock.getByRole('radio', { name: '6個月' }).click();
+    await stock.getByRole('radio', { name: 'K線' }).click();
+    await stock.locator('.fin-candles rect').first().waitFor();
+    await stock.getByRole('tab', { name: '交易' }).click();
+    await stock
+      .getByRole('list', { name: '2330 交易' })
+      .getByText('買入')
+      .first()
+      .waitFor();
+    await stock.getByRole('tab', { name: '概覽' }).click();
+    await stock.getByRole('button', { name: '買入' }).click();
+    assert.equal(await form.getByLabel('代號').inputValue(), '2330');
+    assert.equal(await form.getByLabel('投資類型').inputValue(), 'buy');
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute('aria-label') === '數量'
+    );
+    await app.getByRole('tab', { name: '帳戶' }).click();
+    await app.getByRole('group', { name: '美股帳戶' }).waitFor();
+
     await page.setViewportSize({ width: 390, height: 800 });
     assert.equal(
       await page.evaluate(
@@ -279,7 +325,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: buys with fees, oversell refused, sell, dividend, split, manual price, average cost and gains, performance chart and allocation, net worth with holdings, trade cash locked in the ledger, delete with its income, account group with gain badge, investment account page and 390px passed.`
+      `${name}: buys with fees, oversell refused, sell, dividend, split, manual price, average cost and gains, performance chart and allocation, net worth with holdings, trade cash locked in the ledger, delete with its income, account group with gain badge, investment account page, stock page with candles and buy draft and 390px passed.`
     );
   }
 } catch (error) {

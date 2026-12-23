@@ -71,13 +71,17 @@ export function createFinanceMarket({ atomic, db, fixedText }) {
       // Each close also joins the price history (month-end net worth).
       for (const quote of quotes)
         db.prepare(
-          'INSERT INTO prices(workspace,symbol,date,price,source) VALUES(?,?,?,?,?) ON CONFLICT(workspace,symbol,date) DO UPDATE SET price=excluded.price,source=excluded.source'
+          'INSERT INTO prices(workspace,symbol,date,price,source,open,high,low,volume) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(workspace,symbol,date) DO UPDATE SET price=excluded.price,source=excluded.source,open=excluded.open,high=excluded.high,low=excluded.low,volume=excluded.volume'
         ).run(
           workspace,
           quote.symbol,
           quote.tradeDate,
           fixedText(BigInt(quote.priceMinor), 2),
-          quote.source ?? 'TWSE'
+          quote.source ?? 'TWSE',
+          quote.open ?? '',
+          quote.high ?? '',
+          quote.low ?? '',
+          quote.volume ?? ''
         );
       db.prepare(
         `INSERT INTO market_sync VALUES(?,?,?,?) ON CONFLICT(workspace) DO UPDATE SET attemptedAt=excluded.attemptedAt,error=excluded.error,succeededAt=COALESCE(excluded.succeededAt,market_sync.succeededAt)`
@@ -143,22 +147,36 @@ export function createFinanceMarket({ atomic, db, fixedText }) {
     }, false);
   /**
    * Saves past closes; a close already stored for that day (from the
-   * daily sync or entered by hand) is kept.
+   * daily sync or entered by hand) is kept, but gains the day's open,
+   * high, low and volume if it had none.
    *
    * @param {string} workspace
-   * @param {{ symbol: string, date: string, price: string, source: string }[]} rows
+   * @param {({ symbol: string, date: string, price: string, source: string } & Partial<import('../finance-market.mjs').Bar>)[]} rows
    */
   const savePrices = (workspace, rows) =>
     atomic(() => {
       const insert = db.prepare(
-        'INSERT INTO prices(workspace,symbol,date,price,source) VALUES(?,?,?,?,?) ON CONFLICT(workspace,symbol,date) DO NOTHING'
+        "INSERT INTO prices(workspace,symbol,date,price,source,open,high,low,volume) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(workspace,symbol,date) DO UPDATE SET open=excluded.open,high=excluded.high,low=excluded.low,volume=excluded.volume WHERE prices.open='' AND excluded.open<>''"
+      );
+      const exists = db.prepare(
+        'SELECT 1 FROM prices WHERE workspace=? AND symbol=? AND date=?'
       );
       let saved = 0;
-      for (const row of rows)
-        saved += Number(
-          insert.run(workspace, row.symbol, row.date, row.price, row.source)
-            .changes
+      // Counts new closes only; a filled-in open/high/low is not one.
+      for (const row of rows) {
+        if (!exists.get(workspace, row.symbol, row.date)) saved++;
+        insert.run(
+          workspace,
+          row.symbol,
+          row.date,
+          row.price,
+          row.source,
+          row.open ?? '',
+          row.high ?? '',
+          row.low ?? '',
+          row.volume ?? ''
         );
+      }
       return saved;
     });
   return { addSymbol, saveQuotes, syncCandidates, historyNeeds, savePrices };

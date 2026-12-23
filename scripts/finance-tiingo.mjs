@@ -1,5 +1,6 @@
 // @ts-check
 import { ContentError } from './content-store.mjs';
+import { barOf } from './finance-market.mjs';
 import { today } from './finance-store/values.mjs';
 import { moneyMinor } from './finance-store.mjs';
 
@@ -44,6 +45,7 @@ export function parseTiingo(json, symbol, name) {
     priceMinor: moneyMinor(row.close.toFixed(2), 'USD'),
     tradeDate,
     source: 'Tiingo',
+    ...barOf(row.open, row.high, row.low, row.volume),
   };
 }
 

@@ -17,10 +17,20 @@ import {
   seriesChange,
   signedPercent,
 } from './investment-account';
+import { StockSheet } from './StockSheet';
 import { message } from './use-finance';
 
+/** A trade to start in 投資's form, from a stock page's 買入 or 賣出. */
+export type TradeDraft = {
+  kind: 'buy' | 'sell';
+  accountId: string;
+  symbol: string;
+  name: string;
+  price: string;
+};
+
 /** A small line with no axes: the account chart and each holding's prices. */
-function Line({
+export function Line({
   values,
   width,
   height,
@@ -61,7 +71,13 @@ export function InvestmentAccount({
   version,
   accountId,
   onBack,
-}: Shared & { accountId: string; onBack: () => void }) {
+  onTrade,
+}: Shared & {
+  accountId: string;
+  onBack: () => void;
+  onTrade: (draft: TradeDraft) => void;
+}) {
+  const [stock, setStock] = useState('');
   const account = overview.accounts.find((item) => item.id === accountId);
   const [range, setRange] = useState<Range>('1y');
   const [percentMode, setPercentMode] = useState(false);
@@ -131,6 +147,30 @@ export function InvestmentAccount({
   }, [accountId, range, version]);
   const held = useMemo(() => heldNow(data?.holdings ?? []), [data]);
   if (!account) return null;
+  const open = held.find((item) => item.symbol === stock);
+  if (open)
+    return (
+      <StockSheet
+        call={call}
+        onError={onError}
+        version={version}
+        holding={open}
+        trades={(data?.trades ?? []).filter(
+          (trade) => trade.symbol === open.symbol
+        )}
+        accountName={account.name}
+        onBack={() => setStock('')}
+        onTrade={(kind, price) =>
+          onTrade({
+            kind,
+            accountId,
+            symbol: open.symbol,
+            name: open.name,
+            price,
+          })
+        }
+      />
+    );
   const currency = account.currency;
   const total = account.balance + (account.invested ?? 0);
   const series = accountSeries(points, currency);
@@ -289,39 +329,49 @@ export function InvestmentAccount({
                   const day = dailyChange(history);
                   return (
                     <li key={item.symbol}>
-                      <span className="fin-holding-icon" aria-hidden="true">
-                        {item.symbol.slice(0, 6)}
-                      </span>
-                      <span className="fin-holding-name">
-                        <strong>{item.symbol}</strong>
-                        <small>
-                          {Number(item.quantity).toLocaleString()} 股
-                          {item.name ? ` · ${item.name}` : ''}
-                        </small>
-                      </span>
-                      <Line
-                        className={`fin-holding-spark ${
-                          (day ?? 0) >= 0 ? 'fin-line-up' : 'fin-line-down'
-                        }`}
-                        values={history.map((row) => Number(row.price))}
-                        width={60}
-                        height={24}
-                      />
-                      <span className="fin-holding-value">
-                        <span>
-                          {item.price === null
-                            ? '尚無價格'
-                            : money(item.value, currency)}
+                      <button
+                        type="button"
+                        className="fin-holding-row"
+                        aria-label={`${item.symbol} ${item.name}`.trim()}
+                        onClick={() => {
+                          setStock(item.symbol);
+                          window.scrollTo(0, 0);
+                        }}
+                      >
+                        <span className="fin-holding-icon" aria-hidden="true">
+                          {item.symbol.slice(0, 6)}
                         </span>
-                        {day !== null && (
-                          <span
-                            className={`fin-gain ${day >= 0 ? 'fin-gain-up' : 'fin-gain-down'}`}
-                          >
-                            <span className="fin-visually-hidden">今日</span>
-                            {signedPercent(day, 2)}
+                        <span className="fin-holding-name">
+                          <strong>{item.symbol}</strong>
+                          <small>
+                            {Number(item.quantity).toLocaleString()} 股
+                            {item.name ? ` · ${item.name}` : ''}
+                          </small>
+                        </span>
+                        <Line
+                          className={`fin-holding-spark ${
+                            (day ?? 0) >= 0 ? 'fin-line-up' : 'fin-line-down'
+                          }`}
+                          values={history.map((row) => Number(row.price))}
+                          width={60}
+                          height={24}
+                        />
+                        <span className="fin-holding-value">
+                          <span>
+                            {item.price === null
+                              ? '尚無價格'
+                              : money(item.value, currency)}
                           </span>
-                        )}
-                      </span>
+                          {day !== null && (
+                            <span
+                              className={`fin-gain ${day >= 0 ? 'fin-gain-up' : 'fin-gain-down'}`}
+                            >
+                              <span className="fin-visually-hidden">今日</span>
+                              {signedPercent(day, 2)}
+                            </span>
+                          )}
+                        </span>
+                      </button>
                     </li>
                   );
                 })}

@@ -524,3 +524,24 @@
 .fin-broker-trades small { color: var(--fin-text-muted); font-size: 12px; }
 .fin-app .fin-link-button { padding: 0; border: 0; background: none; color: var(--fin-c-4d738d); font: inherit; cursor: pointer; }
 .fin-app .fin-link-button:disabled { color: var(--fin-text-muted); cursor: default; }
+
+/* Stock page (a holding of an investment account). */
+.fin-app .fin-holding-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.fin-holdings li:has(.fin-holding-row) { display: block; }
+.fin-stock .fin-broker-head p { margin: 0; }
+.fin-stock-icon { width: 64px; height: 64px; border-radius: 16px; font-size: 13px; }
+.fin-stock-chart { width: 100%; height: 180px; }
+.fin-candles line { stroke-width: 1; }
+.fin-candle-up line { stroke: var(--fin-c-7e9b8d); }
+.fin-candle-up rect { fill: var(--fin-c-7e9b8d); }
+.fin-candle-down line { stroke: var(--fin-c-b34f46); }
+.fin-candle-down rect { fill: var(--fin-c-b34f46); }
+.fin-stock-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fin-app .fin-stock-actions button { min-height: 44px; border: 0; border-radius: 12px; justify-content: center; text-align: center; background: var(--fin-surface-muted); color: var(--fin-text); font-weight: 600; }
+.fin-app .fin-stock-actions button:disabled { color: var(--fin-text-muted); }
+.fin-stock-figures, .fin-stock-stats { display: grid; margin: 0; padding: 6px 16px; border: 1px solid var(--fin-c-e7e6e2); border-radius: 14px; }
+.fin-stock-figures { grid-template-columns: 1fr 1fr; column-gap: 20px; }
+.fin-stock-figures div, .fin-stock-stats div { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; }
+.fin-stock-stats div + div { border-top: 1px solid var(--fin-c-f1f1ee); }
+.fin-stock dt { color: var(--fin-text-muted); }
+.fin-stock dd { margin: 0; font-variant-numeric: tabular-nums; text-align: end; }

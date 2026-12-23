@@ -6,7 +6,10 @@ import { BudgetsTab } from './finance/BudgetsTab';
 import { CategoriesTab } from './finance/CategoriesTab';
 import type { Overview } from './finance/finance-types';
 import { GoalsTab } from './finance/GoalsTab';
-import { InvestmentAccount } from './finance/InvestmentAccount';
+import {
+  InvestmentAccount,
+  type TradeDraft,
+} from './finance/InvestmentAccount';
 import { InvestmentsTab } from './finance/InvestmentsTab';
 import { OverviewTab } from './finance/OverviewTab';
 import { ReportsTab } from './finance/ReportsTab';
@@ -69,10 +72,13 @@ export function FinanceApp({
   const [accountFilter, setAccountFilter] = useState('');
   // An investment account opened from 帳戶 (FIN-UX04).
   const [broker, setBroker] = useState('');
+  // A stock page's 買入／賣出, waiting in 投資's form.
+  const [draft, setDraft] = useState<TradeDraft>();
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on workspace change
   useEffect(() => setBroker(''), [workspaceId]);
   useEffect(() => {
     if (tab !== 'accounts') setBroker('');
+    if (tab !== 'investments') setDraft(undefined);
   }, [tab]);
   const tabsRef = useRef<HTMLDivElement>(null);
   const reload = useCallback(() => setVersion((n) => n + 1), []);
@@ -214,6 +220,10 @@ export function FinanceApp({
             {...shared}
             accountId={broker}
             onBack={() => setBroker('')}
+            onTrade={(next) => {
+              setDraft(next);
+              onTab('investments');
+            }}
           />
         ) : (
           <AccountsTab {...shared} onShowAccount={showAccount} />
@@ -221,7 +231,13 @@ export function FinanceApp({
       {tab === 'budgets' && <BudgetsTab {...shared} />}
       {tab === 'goals' && <GoalsTab {...shared} />}
       {tab === 'bills' && <BillsTab {...shared} />}
-      {tab === 'investments' && <InvestmentsTab {...shared} />}
+      {tab === 'investments' && (
+        <InvestmentsTab
+          key={draft ? `${draft.symbol}-${draft.kind}` : ''}
+          {...shared}
+          draft={draft}
+        />
+      )}
       {tab === 'reports' && <ReportsTab {...shared} />}
       {tab === 'categories' && <CategoriesTab {...shared} />}
     </section>

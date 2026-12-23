@@ -1,5 +1,6 @@
 // @ts-check
 import { ContentError } from './content-store.mjs';
+import { barOf } from './finance-market.mjs';
 import { today } from './finance-store/values.mjs';
 import { TIINGO_URL } from './finance-tiingo.mjs';
 
@@ -15,7 +16,7 @@ export const TWSE_MONTH_URL =
 export const TPEX_MONTH_URL =
   'https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock';
 
-/** @typedef {{ symbol: string, date: string, price: string, source: string }} PastClose */
+/** @typedef {{ symbol: string, date: string, price: string, source: string } & import('./finance-market.mjs').Bar} PastClose */
 
 /** @type {(message: string) => never} */
 const error = (message) => {
@@ -44,6 +45,13 @@ export function parseTaiwanMonth(source, json, symbol, month) {
     /收盤/.test(String(name))
   );
   if (rows.length && at < 0) error(`${source} 歷史行情缺少收盤價`);
+  const column = (/** @type {RegExp} */ pattern) =>
+    fields.findIndex((/** @type {unknown} */ name) =>
+      pattern.test(String(name).replaceAll(' ', ''))
+    );
+  const [open, high, low] = [/開盤/, /最高/, /最低/].map(column);
+  const shares = column(/成交股數/);
+  const lots = column(/成交張數/);
   const closes = [];
   for (const row of rows) {
     const match = /^(\d{2,3})\/(\d{2})\/(\d{2})$/.exec(String(row?.[0] ?? ''));
@@ -62,6 +70,13 @@ export function parseTaiwanMonth(source, json, symbol, month) {
       date,
       price: Number(text).toFixed(2),
       source: `${source}歷史`,
+      ...barOf(
+        row[open],
+        row[high],
+        row[low],
+        shares >= 0 ? row[shares] : row[lots],
+        shares >= 0 ? 1 : 1000
+      ),
     });
   }
   return closes;
@@ -89,6 +104,7 @@ export function parseTiingoRange(json, symbol) {
       date,
       price: row.close.toFixed(2),
       source: 'Tiingo歷史',
+      ...barOf(row.open, row.high, row.low, row.volume),
     };
   });
 }

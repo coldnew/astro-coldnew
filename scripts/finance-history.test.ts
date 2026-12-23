@@ -76,7 +76,7 @@ it('reads TWSE and TPEx month reports', () => {
       '2330',
       '2026-11'
     )
-  ).toEqual([
+  ).toMatchObject([
     {
       symbol: '2330',
       date: '2026-11-02',
@@ -87,8 +87,16 @@ it('reads TWSE and TPEx month reports', () => {
   expect(parseTaiwanMonth('TWSE', NONE, '6488', '2026-11')).toEqual([]);
   expect(
     parseTaiwanMonth('TPEx', tpex([['115/11/02', '760.00']]), '6488', '2026-11')
-  ).toEqual([
-    { symbol: '6488', date: '2026-11-02', price: '760.00', source: 'TPEx歷史' },
+  ).toMatchObject([
+    {
+      symbol: '6488',
+      date: '2026-11-02',
+      price: '760.00',
+      source: 'TPEx歷史',
+      // The report counts 張: 1 lot is 1,000 shares.
+      open: '1.00',
+      volume: '1000',
+    },
   ]);
   expect(
     parseTaiwanMonth(
@@ -110,7 +118,7 @@ it('reads TWSE and TPEx month reports', () => {
       [{ date: '2026-12-01T00:00:00.000Z', close: 123.456 }],
       'VT'
     )
-  ).toEqual([
+  ).toMatchObject([
     { symbol: 'VT', date: '2026-12-01', price: '123.46', source: 'Tiingo歷史' },
   ]);
   expect(() =>

@@ -435,15 +435,31 @@ export function createFinanceInvestments({
     const day = date(payload.date ?? today());
     const price = fixedText(fixed(payload.price, 8, '價格'), 8);
     if (Number(price) <= 0) fail('價格必須大於零');
+    // The day's open, high and low and volume are optional.
+    const [open, high, low] = ['open', 'high', 'low'].map((key) => {
+      if (payload[key] === undefined || payload[key] === '') return '';
+      const value = fixedText(fixed(payload[key], 8, '價格'), 8);
+      return Number(value) > 0 ? value : fail('價格必須大於零');
+    });
+    const volume =
+      payload.volume === undefined || payload.volume === ''
+        ? ''
+        : /^\d{1,15}$/.test(String(payload.volume))
+          ? String(payload.volume)
+          : fail('成交量必須是整數');
     return atomic(() => {
       db.prepare(
-        'INSERT INTO prices(workspace,symbol,date,price,source) VALUES(?,?,?,?,?) ON CONFLICT(workspace,symbol,date) DO UPDATE SET price=excluded.price,source=excluded.source'
+        'INSERT INTO prices(workspace,symbol,date,price,source,open,high,low,volume) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(workspace,symbol,date) DO UPDATE SET price=excluded.price,source=excluded.source,open=excluded.open,high=excluded.high,low=excluded.low,volume=excluded.volume'
       ).run(
         workspace,
         symbol,
         day,
         price,
-        text(payload.source ?? '手動', 200, '來源')
+        text(payload.source ?? '手動', 200, '來源'),
+        open,
+        high,
+        low,
+        volume
       );
       return { symbol, date: day, price };
     });
@@ -537,28 +553,31 @@ export function createFinanceInvestments({
    *
    * @param {string} workspace
    * @param {unknown} symbols
-   * @param {unknown} [limit] 2–400, default 30
-   * @returns {Record<string, { date: string, price: string }[]>}
+   * @param {unknown} [limit] 2–2000, default 30
+   * @param {string} [from] `YYYY-MM-DD`: only closes on or after it
+   * @returns {Record<string, { date: string, price: string, open: string, high: string, low: string, volume: string }[]>}
    */
-  function priceHistory(workspace, symbols, limit = 30) {
+  function priceHistory(workspace, symbols, limit = 30, from = '') {
     const list = String(symbols ?? '')
       .split(',')
       .map((item) => item.trim())
       .filter(Boolean);
     if (list.length > 100) fail('一次最多 100 個代號');
-    const count = Math.min(Math.max(Math.trunc(Number(limit)) || 30, 2), 400);
+    const count = Math.min(Math.max(Math.trunc(Number(limit)) || 30, 2), 2000);
+    const since = from ? date(from) : '';
     const query = db.prepare(
-      'SELECT date,price FROM prices WHERE workspace=? AND symbol=? ORDER BY date DESC LIMIT ?'
+      'SELECT date,price,open,high,low,volume FROM prices WHERE workspace=? AND symbol=? AND date>=? ORDER BY date DESC LIMIT ?'
     );
     return Object.fromEntries(
       list.map((symbol) => [
         symbol,
-        /** @type {{ date: string, price: string }[]} */ (
-          query.all(workspace, symbol, count)
+        /** @type {{ date: string, price: string, open: string, high: string, low: string, volume: string }[]} */ (
+          query.all(workspace, symbol, since, count)
         ).reverse(),
       ])
     );
   }
+
   /**
    * @param {string} workspace
    * @param {string} [accountId] all accounts when empty

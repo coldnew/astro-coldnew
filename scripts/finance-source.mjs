@@ -30,8 +30,10 @@ export const FINANCE_SOURCE_FORMAT = 'notes-finance';
  * v10: categorization rules (keyword → category).
  * v11: credit card limits on accounts.
  * v12: savings goals.
+ * v13: named account groups.
+ * v14: open, high, low and volume with a close ('' when unknown).
  */
-export const FINANCE_SOURCE_VERSION = 13;
+export const FINANCE_SOURCE_VERSION = 14;
 export const RECEIPT_FILE = /^[a-f0-9]{64}\.(jpg|png|webp|gif|pdf)$/;
 export const TRADE_KINDS = ['buy', 'sell', 'dividend', 'split'];
 export const SCHEDULE_FREQUENCIES = ['day', 'week', 'month', 'year'];
@@ -161,7 +163,17 @@ const tables = {
   ],
   prices: [
     'prices',
-    ['workspace', 'symbol', 'date', 'price', 'source'],
+    [
+      'workspace',
+      'symbol',
+      'date',
+      'price',
+      'source',
+      'open',
+      'high',
+      'low',
+      'volume',
+    ],
     'workspace,symbol,date',
   ],
   reconciliations: [
@@ -334,6 +346,19 @@ export function upgradeFinanceSource(input) {
       accounts: (data.accounts ?? []).map((/** @type {any} */ row) => ({
         ...row,
         groupName: '',
+      })),
+    };
+  // v13 → v14: closes without the day's open, high, low and volume.
+  if (data?.format === FINANCE_SOURCE_FORMAT && data.version === 13)
+    data = {
+      ...data,
+      version: 14,
+      prices: (data.prices ?? []).map((/** @type {any} */ row) => ({
+        ...row,
+        open: '',
+        high: '',
+        low: '',
+        volume: '',
       })),
     };
   return data;
@@ -779,6 +804,10 @@ export function validateFinanceSource(input) {
       !decimal(row.price, 8) ||
       !(Number(row.price) > 0) ||
       !isText(row.source, 200) ||
+      ![row.open, row.high, row.low].every(
+        (value) => value === '' || (decimal(value, 8) && Number(value) > 0)
+      ) ||
+      !(row.volume === '' || /^\d{1,15}$/.test(String(row.volume))) ||
       seen.has(key)
     )
       fail('價格資料無效／重複');

@@ -1284,7 +1284,7 @@ it('investments: chart ranges with the account cash, and price history', async (
   expect(() => store.performance(W, 0, broker.id, '2026-03-12', '10y')).toThrow(
     '期間只能是'
   );
-  expect(store.priceHistory(W, '2330,0050', 2)).toEqual({
+  expect(store.priceHistory(W, '2330,0050', 2)).toMatchObject({
     2330: [
       { date: '2026-03-11', price: '1010' },
       { date: '2026-03-12', price: '990' },
@@ -1421,15 +1421,42 @@ it('investments: months of past closes still to fetch', async () => {
   });
   expect(
     store.savePrices(W, [
-      { symbol: '2454', date: '2026-11-03', price: '999', source: 'TWSE歷史' },
+      {
+        symbol: '2454',
+        date: '2026-11-03',
+        price: '999',
+        source: 'TWSE歷史',
+        open: '990.00',
+        high: '1001.00',
+        low: '985.00',
+        volume: '1200000',
+      },
       { symbol: '2454', date: '2026-11-04', price: '1110', source: 'TWSE歷史' },
     ])
   ).toBe(1);
-  // The existing close is kept; November now counts as fetched.
+  // The existing close is kept but gains the day's bar; November now
+  // counts as fetched.
   expect(store.priceHistory(W, '2454', 5)['2454']).toEqual([
-    { date: '2026-11-03', price: '1100' },
-    { date: '2026-11-04', price: '1110' },
+    {
+      date: '2026-11-03',
+      price: '1100',
+      open: '990.00',
+      high: '1001.00',
+      low: '985.00',
+      volume: '1200000',
+    },
+    {
+      date: '2026-11-04',
+      price: '1110',
+      open: '',
+      high: '',
+      low: '',
+      volume: '',
+    },
   ]);
+  expect(store.priceHistory(W, '2454', 5, '2026-11-04')['2454']).toHaveLength(
+    1
+  );
   expect(need()?.months).toEqual(['2026-10', '2026-12']);
   // At most five years back.
   expect(
