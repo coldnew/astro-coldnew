@@ -18,7 +18,7 @@ export function NewWorkspaceDialog({
   onCreated,
 }: {
   isOpen: boolean;
-  /** 帳本: only finance blueprints; 筆記: none of them (each app keeps its own). */
+  /** 帳本: only finance blueprints, so a new workspace shows up in 帳本. */
   finance?: boolean;
   existingNames: string[];
   onClose: () => void;
@@ -30,9 +30,9 @@ export function NewWorkspaceDialog({
 
   const [allBlueprints, setBlueprints] =
     useState<WorkspaceBlueprint[]>(BUILTIN_BLUEPRINTS);
-  const blueprints = allBlueprints.filter(
-    (item) => (item.features?.includes('finance') ?? false) === finance
-  );
+  const blueprints = finance
+    ? allBlueprints.filter((item) => item.features?.includes('finance'))
+    : allBlueprints;
   const start = finance ? 'finance' : 'blank';
   const [selectedId, setSelectedId] = useState<string>(start);
   const [name, setName] = useState<string>('');

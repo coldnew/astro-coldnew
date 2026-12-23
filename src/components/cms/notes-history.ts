@@ -37,9 +37,9 @@ export const LINKED_WORKSPACE =
     ? new URLSearchParams(location.search).get('workspace')
     : null;
 
-/** Each app lists only its own workspaces: 帳本 the finance ones, 筆記 the rest. */
+/** Apps are views of the same workspaces: 筆記 lists all, 帳本 those with 理財 on. */
 export const ownWorkspace = (workspace: { features?: unknown[] }) =>
-  (workspace.features?.includes('finance') ?? false) === FINANCE_APP;
+  !FINANCE_APP || (workspace.features?.includes('finance') ?? false);
 
 export function notesUrl({
   workspaceId,

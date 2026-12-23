@@ -388,26 +388,23 @@ export function WorkspaceFeaturesPanel({
         開啟後，這些功能的「/」指令與選單動作會出現在這個工作區。關閉只會隱藏指令，已經寫在筆記裡的區塊照常顯示與編輯。
       </p>
       <fieldset disabled={busy} className="notes-card-cache">
-        {/* 理財 is not a switch: it decides the app (帳本 or 筆記), chosen when the workspace is created. */}
-        {WORKSPACE_FEATURES.filter((feature) => feature.id !== 'finance').map(
-          (feature) => (
-            <label key={feature.id} className="notes-setting-toggle">
-              <input
-                type="checkbox"
-                checked={features.includes(feature.id)}
-                onChange={(event) =>
-                  void toggle(feature.id, event.target.checked)
-                }
-              />
-              <span>
-                {feature.label}
-                <small className="notes-workspace-feature-hint">
-                  {feature.description}
-                </small>
-              </span>
-            </label>
-          )
-        )}
+        {WORKSPACE_FEATURES.map((feature) => (
+          <label key={feature.id} className="notes-setting-toggle">
+            <input
+              type="checkbox"
+              checked={features.includes(feature.id)}
+              onChange={(event) =>
+                void toggle(feature.id, event.target.checked)
+              }
+            />
+            <span>
+              {feature.label}
+              <small className="notes-workspace-feature-hint">
+                {feature.description}
+              </small>
+            </span>
+          </label>
+        ))}
       </fieldset>
       <p role="status">{message}</p>
       <div className="notes-prefs">

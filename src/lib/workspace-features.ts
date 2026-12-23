@@ -13,7 +13,8 @@ export const WORKSPACE_FEATURES = [
   {
     id: 'finance',
     label: '理財',
-    description: '財務資料、帳戶餘額、即將到期的帳單、淨資產與預算區塊',
+    description:
+      '這個工作區出現在帳本 App；財務資料、帳戶餘額、即將到期的帳單、淨資產與預算區塊',
   },
 ] as const;
 

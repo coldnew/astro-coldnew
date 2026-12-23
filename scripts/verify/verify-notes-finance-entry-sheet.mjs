@@ -692,7 +692,7 @@ try {
   await app.locator('.fin-app[data-tab="overview"]').waitFor();
   assert.match(app.url(), new RegExp(`workspace=${other}`));
   assert.equal(await app.getByRole('navigation', { name: '帳本' }).count(), 1);
-  // Separate apps: each picker lists only its own workspaces.
+  // 帳本 lists only workspaces with 理財 on.
   const picker = async (page) =>
     page
       .getByRole('combobox', { name: '切換工作區' })
@@ -710,7 +710,8 @@ try {
   await app.goto(`${origin}/note`);
   await app.waitForURL((url) => url.pathname === '/notes');
   await app.getByRole('combobox', { name: '切換工作區' }).first().waitFor();
-  assert.deepEqual(await picker(app), ['Blog']);
+  // 筆記 lists every workspace, ledgers included.
+  assert.deepEqual(await picker(app), ['個人筆記', 'Blog', '家用帳']);
   // Old 理財 links in /app move to 帳本.
   await app.goto(`${origin}/app?workspace=${other}&view=finance`);
   await app.waitForURL((url) => url.pathname === '/finance');
