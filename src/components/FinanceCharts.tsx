@@ -43,8 +43,10 @@ export function CashflowChart({ report }: { report: FinanceReport }) {
   );
   return (
     <figure className="fin-chart" aria-label="每月現金流">
+      {/* Newest first in a row-reverse strip: left to right still reads old → new,
+          and a narrow screen opens scrolled to the latest months. */}
       <div className="fin-cashflow">
-        {report.months.map((m) => (
+        {[...report.months].reverse().map((m) => (
           <div
             key={m.month}
             className="fin-cashflow-month"

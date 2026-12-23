@@ -124,6 +124,27 @@ try {
     await totals.getByText('TWD 6,000.00').waitFor();
     await totals.getByText('儲蓄率 93%').waitFor();
     assert.equal(await app.locator('.fin-cashflow-month').count(), 12);
+    // On a phone the 12 months overflow; the strip opens on the newest month.
+    const wide = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 800 });
+    assert(
+      await page.evaluate(() => {
+        const strip = document.querySelector('.fin-cashflow');
+        const box = strip.getBoundingClientRect();
+        const months = [...strip.querySelectorAll('.fin-cashflow-month')];
+        // Titles start with the month (YYYY-MM), so the largest is the newest.
+        const newest = months
+          .reduce((a, b) => (b.title > a.title ? b : a))
+          .getBoundingClientRect();
+        return (
+          strip.scrollWidth > strip.clientWidth &&
+          newest.left >= box.left - 1 &&
+          newest.right <= box.right + 1
+        );
+      }),
+      'newest cash-flow month visible at 390px'
+    );
+    await page.setViewportSize(wide);
     // Spending by category, largest first; 飲食 opens to its sub-categories.
     const bars = app.getByRole('list', { name: '支出分類' });
     assert.deepEqual(

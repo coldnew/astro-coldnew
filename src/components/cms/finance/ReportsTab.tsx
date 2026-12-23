@@ -114,6 +114,8 @@ export function ReportsTab({
         onOpenPage={onOpenPage}
         currency={currency}
       />
+      {/* 回顧 above looks at one month or year; this range drives the trends below. */}
+      <h2 className="fin-trend-title">趨勢</h2>
       <div className="fin-filters">
         <select
           aria-label="報表期間"

@@ -369,7 +369,7 @@
 .fin-legend.income::before, .fin-legend.assets::before { background: var(--fin-c-7e9b8d); }
 .fin-legend.expense::before, .fin-legend.liabilities::before { background: var(--fin-c-b34f46); }
 .fin-legend.net::before { background: var(--fin-c-4d738d); }
-.fin-cashflow { display: flex; gap: 6px; align-items: stretch; min-height: 190px; overflow-x: auto; padding-bottom: 2px; }
+.fin-cashflow { display: flex; flex-direction: row-reverse; gap: 6px; align-items: stretch; min-height: 190px; overflow-x: auto; padding-bottom: 2px; }
 .fin-cashflow-month { display: flex; flex: 1 0 34px; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; }
 .fin-cashflow-bars { display: flex; flex: 1; gap: 2px; align-items: flex-end; width: 100%; min-height: 140px; }
 .fin-cashflow-bars span { flex: 1; min-height: 1px; border-radius: 3px 3px 0 0; }
@@ -665,3 +665,15 @@
 .fin-ask button + button { border-right: 1px solid var(--fin-c-e7e6e2); }
 .fin-ask button[value='ok'] { font-weight: 600; }
 .fin-ask button.fin-ask-danger { color: var(--fin-c-b34f46); }
+
+/* Phones: a currency's numbers are one card (net worth across, income and
+   spending side by side) instead of three stacked cards; same for 報表 totals. */
+.fin-reports .fin-trend-title { margin-top: 24px; }
+@media (max-width: 640px) {
+  .fin-overview .fin-metric-group, .fin-reports .fin-metric-group { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border: 1px solid var(--fin-c-e7e6e2); border-radius: 12px; }
+  .fin-overview .fin-metric-group > div, .fin-reports .fin-metric-group > div { border: 0; border-radius: 0; padding: 12px 14px; }
+  .fin-overview .fin-metric-group > :first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--fin-c-e7e6e2); }
+  .fin-reports .fin-metric-group > :last-child { grid-column: 1 / -1; border-top: 1px solid var(--fin-c-e7e6e2); }
+  .fin-overview .fin-metric-group > :nth-child(3), .fin-reports .fin-metric-group > :nth-child(2) { border-left: 1px solid var(--fin-c-e7e6e2); }
+  .fin-overview .fin-metric-group > :not(:first-child) strong, .fin-reports .fin-metric-group > :not(:last-child) strong { font-size: 18px; }
+}
