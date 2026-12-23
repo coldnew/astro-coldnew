@@ -16,8 +16,8 @@
 
 ```sh
 rtk npm run notes:build
-rtk proxy node scripts/verify-notes-ipad.mjs
-rtk proxy env IPAD_CHECK=keyboard node scripts/verify-notes-ipad.mjs
+rtk proxy node scripts/verify/verify-notes-ipad.mjs
+rtk proxy env IPAD_CHECK=keyboard node scripts/verify/verify-notes-ipad.mjs
 ```
 
 使用隔離私人筆記，WebKit iPad Pro 11 直向／橫向涵蓋：
@@ -33,7 +33,7 @@ rtk proxy env IPAD_CHECK=keyboard node scripts/verify-notes-ipad.mjs
 
 本輪完整 `verify-notes-ipad.mjs` 通過：直／橫向的鍵盤、既有可視範圍、拖曳、多選、圖片流程，另有 Split View 507／678／1024px 與慢速開頁檢查。鍵盤聚焦入口亦通過。
 
-Chromium／Firefox 另執行 `rtk proxy node scripts/verify-notes-blocks.mjs`，涵蓋既有桌面區塊快捷鍵、轉換、拖曳入口、儲存重載與手機操作。修改檔 Biome、notes build 通過；Astro check 仍只有既有未追蹤 `_xrt.test.ts` 的兩個型別錯誤。
+Chromium／Firefox 另執行 `rtk proxy node scripts/verify/verify-notes-blocks.mjs`，涵蓋既有桌面區塊快捷鍵、轉換、拖曳入口、儲存重載與手機操作。修改檔 Biome、notes build 通過；Astro check 仍只有既有未追蹤 `_xrt.test.ts` 的兩個型別錯誤。
 
 ## 實機限制
 

@@ -15,8 +15,8 @@ WebKit 模擬中，跨獨立 contenteditable 的 `setBaseAndExtent` 無法可靠
 
 - `rtk npm run notes:build` 通過。
 - `rtk npm run verify:ipad`：WebKit iPad Pro 11 直／橫向，實際點選三段、取消再選、逐段延伸、複製內容、批次上下移與 Undo、刪除與 Undo、三段轉標題與 Undo、取消／Escape、存檔重載，及既有 IP02 鍵盤／Split View 驗證通過。
-- `rtk proxy node scripts/verify-notes-dnd.mjs`：Chromium／Firefox 的拖曳、⋮⋮ 點擊、Shift 多選、MDX 複製、調色與轉換通過。
-- `rtk proxy node scripts/verify-cms-knowledge.mjs`：編輯／歷史／預覽、27 個 RWD 情境與手機側欄通過。
+- `rtk proxy node scripts/verify/verify-notes-dnd.mjs`：Chromium／Firefox 的拖曳、⋮⋮ 點擊、Shift 多選、MDX 複製、調色與轉換通過。
+- `rtk proxy node scripts/verify/verify-cms-knowledge.mjs`：編輯／歷史／預覽、27 個 RWD 情境與手機側欄通過。
 - `rtk proxy npx vitest run src/components/cms/touch-block-selection.test.ts src/components/cms/menu-placement.test.ts src/components/cms/block-convert.test.ts src/components/cms/mdx-adapter.test.ts`：82 tests 通過，包括連續／不連續移動、邊界、唯讀與單次復原。
 - 修改檔 Biome 與 diff check 通過。Astro check 受既有未追蹤 `_xrt.test.ts` 兩個型別錯誤阻擋。
 - 已檢視 `agent-screenshots/ip12-iPad-Pro-11-selection.png`；截圖未納入 Git。

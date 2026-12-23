@@ -35,7 +35,7 @@ OFF01 提供此裝置的唯讀副本：在已儲存筆記的「頁面設定」�
 
 ```sh
 rtk proxy npx --yes --package=node@24 -c 'rtk npm run notes:build'
-rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify-notes-offline-reading.mjs'
+rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify/verify-notes-offline-reading.mjs'
 ```
 
 隔離工作區與真實 IndexedDB／worker，覆蓋 Chromium、Firefox、WebKit iPad 模擬；網路代理切斷既有連線再離線重開。測試逐頁 opt-in、本機圖片解碼、原始 MDX、只搜尋已下載頁面、未選頁不可用、取消、模擬配額不足回滾、更新舊 revision、單頁移除及清除後提示。Chromium 另測不支援 MDX、清除全部與另一分頁下載競爭、保留草稿 sentinel 及刪除閱讀資料庫後重開。這些結果不能替代實體 iPad 的主畫面與憑證信任驗收。

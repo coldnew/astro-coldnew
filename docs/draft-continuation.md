@@ -20,9 +20,9 @@
 
 ```bash
 rtk proxy npx --yes --package=node@24 -c 'rtk npm run notes:build'
-rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify-notes-draft-resume.mjs'
-rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify-notes-save-state.mjs'
-rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify-notes-local-drafts.mjs'
+rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify/verify-notes-draft-resume.mjs'
+rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify/verify-notes-save-state.mjs'
+rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify/verify-notes-local-drafts.mjs'
 ```
 
 只使用暫存工作區、合成來源與 Chromium／Firefox。直接建立的草稿 fixture 用來穩定重現 crash-before-send、舊格式與未確認收據；另外以真實來源編輯器、失敗傳輸與另一連線修改，驗證回前景時原 UUID 先核對、非重疊內容再合併。Web Locks 與複製 sessionStorage 的雙分頁測試使用實際瀏覽器鎖；server 重啟沿用原 fixture、port、資產與磁碟收據。visibility／online 事件為功能模擬，沒有宣稱已驗證實機休眠、原生背景節流或 iPad。

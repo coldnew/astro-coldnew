@@ -11,7 +11,7 @@
 
 ## 自動驗證
 
-- `rtk proxy node scripts/verify-notes-emoji.mjs`：Chromium、Firefox、WebKit、WebKit iPad Pro 11 直／橫向。
+- `rtk proxy node scripts/verify/verify-notes-emoji.mjs`：Chromium、Firefox、WebKit、WebKit iPad Pro 11 直／橫向。
 - Chromium 使用 CDP 的原生 IME composition buffer，確認 `/標題`、`@`、`[[`、`:smile`、`**粗體**` 組字中不開功能選單，提交後才處理。Firefox／WebKit 以合成 composition／候選鍵事件驗證狀態，再以原生文字插入提交；不是實體中文輸入法。
 - 確認未附 isComposing 的候選鍵不改變段落、原生預設行為仍可執行、229 不插入新段、compositionend 先到時的確認 Enter 被消耗、普通 Enter 恢復；提交文字精確出現一次，前後段落完整。
 - 延用既有 Emoji 檢查：中文名稱、短碼、延遲載入、時間／未知名稱／Escape。

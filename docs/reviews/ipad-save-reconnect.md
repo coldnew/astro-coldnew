@@ -20,9 +20,9 @@
 
 ```sh
 rtk npm run notes:build
-rtk proxy env IPAD_CHECK=save node scripts/verify-notes-ipad.mjs
-rtk proxy node scripts/verify-notes-ipad.mjs
-rtk proxy node scripts/verify-notes-save-state.mjs
+rtk proxy env IPAD_CHECK=save node scripts/verify/verify-notes-ipad.mjs
+rtk proxy node scripts/verify/verify-notes-ipad.mjs
+rtk proxy node scripts/verify/verify-notes-save-state.mjs
 rtk proxy npx vitest run src/components/cms/pending-note-save.test.ts src/components/cms/save-state.test.ts src/components/cms/note-drafts.test.ts
 rtk npx astro check
 ```

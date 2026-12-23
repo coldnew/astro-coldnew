@@ -69,7 +69,7 @@ rtk proxy env NOTES_HOST=0.0.0.0 NOTES_PORT=8443 NOTES_ALLOW_FROM=10.147.20.0/24
 
 ```sh
 rtk proxy npx vitest run scripts/notes-transport.test.ts scripts/allowed-clients.test.ts
-rtk proxy node scripts/verify-notes-https.mjs
+rtk proxy node scripts/verify/verify-notes-https.mjs
 rtk npx astro check
 ```
 

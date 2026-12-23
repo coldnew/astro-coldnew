@@ -17,7 +17,7 @@
 | CA09 保存保護 | `verify:annotations`：503 保留與重試、IndexedDB 不可用時儲存中重載仍保留編輯、同則外部更新不覆蓋、刪除 Undo 保持原紀錄 | 通過；沒有將正文歷史宣稱為 metadata 歷史 |
 | CA10 交付 | 隔離工作區、假 AI provider、正式 notes build、長文與固定快照；不改真人筆記／部署 | 自動化通過；實機 gate 仍開放 |
 
-全套單元測試已通過 104 files／502 tests，Astro check 為 0 errors／0 warnings。全域 lint 的既有阻擋是未修改的 `scripts/verify-notes-templates.mjs:159` 排版；本次修改檔另跑 Biome。測試腳本使用臨時工作區，不需真實 AI 金鑰。
+全套單元測試已通過 104 files／502 tests，Astro check 為 0 errors／0 warnings。全域 lint 的既有阻擋是未修改的 `scripts/verify/verify-notes-templates.mjs:159` 排版；本次修改檔另跑 Biome。測試腳本使用臨時工作區，不需真實 AI 金鑰。
 
 ## 本輪追加的版面檢查
 

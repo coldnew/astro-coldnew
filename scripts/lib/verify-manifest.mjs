@@ -2,7 +2,7 @@
  * Declarative list of the `verify:notes` acceptance steps, in run order.
  *
  * The only source of the `verify:notes` steps: `npm run verify:notes` runs
- * `scripts/verify-all.mjs` over this list.
+ * `scripts/verify/verify-all.mjs` over this list.
  *
  * A step is one of:
  * - `{ npmScript, group, prerequisite? }`: runs `npm run <npmScript>`.
@@ -21,7 +21,7 @@ const firefox = (variable) => ({ [variable]: 'firefox' });
 
 /** @returns {NodeStep} */
 function check(group, name, env) {
-  const script = `scripts/${name}.mjs`;
+  const script = `scripts/verify/${name}.mjs`;
   return env ? { script, group, env } : { script, group };
 }
 

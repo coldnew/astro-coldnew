@@ -18,10 +18,10 @@ Safari 不提供原生選單的座標與開關狀態；32／80px 是避讓策略
 ```sh
 rtk npm run notes:build
 rtk proxy npx vitest run src/components/cms/selection-toolbar-placement.test.ts src/components/cms/menu-placement.test.ts
-rtk proxy env IPAD_CHECK=selection node scripts/verify-notes-ipad.mjs
-rtk proxy node scripts/verify-notes-ipad.mjs
-rtk proxy node scripts/verify-notes-colors.mjs
-rtk proxy node scripts/verify-notes-context.mjs
+rtk proxy env IPAD_CHECK=selection node scripts/verify/verify-notes-ipad.mjs
+rtk proxy node scripts/verify/verify-notes-ipad.mjs
+rtk proxy node scripts/verify/verify-notes-colors.mjs
+rtk proxy node scripts/verify/verify-notes-context.mjs
 rtk npx astro check
 ```
 

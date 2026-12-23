@@ -120,7 +120,7 @@ npm run release:prepare -- --check-tag v1.2.3
 | `scripts/seo-build.mjs`、`scripts/indexnow.mjs` | 建置後的 OG 圖卡、sitemap 與圖片提示；IndexNow 提交 |
 | `scripts/deploy.sh`、`scripts/blog-deploy.mjs` | 部署流程與筆記伺服器的部署工作 |
 | `scripts/release-*.mjs`、`scripts/lib/github-release.mjs` | 版本準備、CI 驗證打包與 GitHub Release |
-| `scripts/verify-*.mjs` | Playwright 端對端驗證 |
+| `scripts/verify/verify-*.mjs` | Playwright 端對端驗證 |
 | `workspace/` | 個人資料（筆記、發布快照、理財），本儲存庫不含 |
 | `fixtures/blog/` | CI 用的公開文章與草稿範例 |
 | `docs/` | 設計文件、驗收紀錄與工作清單 |

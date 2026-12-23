@@ -50,7 +50,7 @@ user=> (+ 1 2)
 ## 驗證
 
 - `src/lib/code-highlighter.test.ts`：所有 grammar 載入、逐字保留、彩虹括號排除字串／註解、提示符、標記、目錄樹與靜態雙色 token。
-- `rtk proxy node scripts/verify-code-highlighting.mjs`：隔離工作區，Chromium／Firefox 編輯器與私人預覽；深淺主題與背景、複製原文、390／768／1440px、開啟後正文不變。
+- `rtk proxy node scripts/verify/verify-code-highlighting.mjs`：隔離工作區，Chromium／Firefox 編輯器與私人預覽；深淺主題與背景、複製原文、390／768／1440px、開啟後正文不變。
 - `rtk proxy node --import tsx scripts/migrations/verify-legacy-mdx.ts`：107 篇匯入文的編輯往返／真實私人預覽、751 份附件校驗。
 - Astro 型別檢查、Vitest、lint、筆記前端建置與靜態建置。
 

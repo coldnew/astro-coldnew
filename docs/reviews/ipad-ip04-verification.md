@@ -16,8 +16,8 @@
 
 - `rtk npm run notes:build` 通過。
 - `rtk npm run verify:ipad`：WebKit iPad Pro 11 直／橫向，確認短點選單、上移／下移、500ms 前短滑不啟動、不阻止預設捲動；長按後移動排序、單次 Undo；靠邊自動捲動超過 50px、插入線仍可見、捲動後放開提交與一次 Undo、touchcancel／Escape 不改原文。既有 IP01／IP02／IP12 及 Split View 檢查通過。
-- `rtk proxy node scripts/verify-notes-dnd.mjs`：Chromium／Firefox 原有滑鼠拖曳、⋮⋮ 點擊、Shift 多選、複製、顏色與轉換通過。
-- `rtk proxy node scripts/verify-cms-knowledge.mjs`：編輯／歷史／預覽、27 個 RWD 情境與手機側欄通過。
+- `rtk proxy node scripts/verify/verify-notes-dnd.mjs`：Chromium／Firefox 原有滑鼠拖曳、⋮⋮ 點擊、Shift 多選、複製、顏色與轉換通過。
+- `rtk proxy node scripts/verify/verify-cms-knowledge.mjs`：編輯／歷史／預覽、27 個 RWD 情境與手機側欄通過。
 - 定位、MDX、轉換、多選移動與邊緣捲動共 84 tests 通過；修改檔 Biome 與 diff check 通過。
 - Astro check 仍受既有未追蹤 `_xrt.test.ts` 兩個型別錯誤阻擋，本次未改動。
 - 已檢視 `agent-screenshots/ip04-iPad-Pro-11-drag.png`；截圖未納入 Git。

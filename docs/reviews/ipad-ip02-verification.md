@@ -13,8 +13,8 @@
 
 - `rtk npm run notes:build`：通過。
 - `rtk npm run verify:ipad`：WebKit iPad Pro 11 直向／橫向，及 507／678／1024px Split View；模擬 visualViewport 高度 220–300px、offsetTop 10–60px，驗證 `/`、`@`、`[[`、區塊選單、格式工具列與色盤留在可視範圍，色盤可捲動；輸入游標可見、手動閱讀捲動不被拉回、鍵盤收起後復原。
-- `rtk proxy node scripts/verify-notes-colors.mjs`：Chromium／Firefox，含 390px、鍵盤／Escape、選取還原、單次 Undo、儲存、過期來源與唯讀保護，通過。
-- `rtk proxy node scripts/verify-cms-knowledge.mjs`：編輯、儲存、歷史、預覽、27 個 RWD 情境與手機側欄操作通過。
+- `rtk proxy node scripts/verify/verify-notes-colors.mjs`：Chromium／Firefox，含 390px、鍵盤／Escape、選取還原、單次 Undo、儲存、過期來源與唯讀保護，通過。
+- `rtk proxy node scripts/verify/verify-cms-knowledge.mjs`：編輯、儲存、歷史、預覽、27 個 RWD 情境與手機側欄操作通過。
 - `rtk proxy npx vitest run src/components/cms/menu-placement.test.ts src/components/cms/mdx-adapter.test.ts`：74 tests 通過。
 - 修改檔案 Biome 通過。Astro check 仍受既有未追蹤 `_xrt.test.ts` 的兩個型別錯誤阻擋，本次未更動該檔。
 - 已檢視 `agent-screenshots/ip02-iPad-Pro-11-keyboard.png`；截圖由測試產生，未納入 Git。

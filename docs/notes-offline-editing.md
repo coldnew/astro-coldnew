@@ -32,7 +32,7 @@ OFF02 可編輯 OFF01 已完整下載的頁面正文。離線輸入只保存至�
 
 ```sh
 rtk proxy npx --yes --package=node@24 -c 'rtk npm run notes:build'
-rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify-notes-offline-editing.mjs'
+rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify/verify-notes-offline-editing.mjs'
 ```
 
 測試使用隔離來源、真實 IndexedDB／Service Worker，切斷現有網路代理連線；Chromium／Firefox／WebKit 驗證離線保存、重整／新視窗分支、模擬配額失敗與目前文字備份、明確載入前零寫入、同基準收據確認、遠端衝突與手動合併。Chromium 另驗鎖定、回收、改名、工作區移動及閱讀副本移除後的草稿存續。真實 iPad 憑證信任、主畫面重開、休眠與注音輸入仍待實機驗收，不將桌面 WebKit 當作實機結果。

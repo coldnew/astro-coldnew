@@ -32,7 +32,7 @@ Service Worker 只在安全環境註冊：HTTPS，或瀏覽器視為安全的 lo
 ```sh
 rtk proxy npx --yes --package=node@24 -c 'rtk npm run notes:build'
 rtk proxy npx --yes --package=node@24 -c 'rtk proxy vitest run scripts/notes-pwa.test.ts src/components/cms/notes-pwa.test.ts scripts/lib/notes-harness.test.ts scripts/notes-transport.test.ts scripts/allowed-clients.test.ts --maxWorkers=2'
-rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify-notes-pwa.mjs'
+rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify/verify-notes-pwa.mjs'
 ```
 
 新腳本使用隔離工作區與獨立資產快照，在 Chromium／Firefox／WebKit iPad 模擬驗證實際 Service Worker。斷線透過 loopback 代理切斷既有 TCP／SSE 並拒絕新請求，不只切換 navigator flags。驗證未確認草稿跨離線重開保留、API 無離線假回應、Cache Storage URL／內容無私密 fixture、不同 worker 版本等待所有舊分頁退出後更新，且整個過程不重載編輯器。
@@ -50,4 +50,4 @@ rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify-notes-pw
 
 「檢查介面更新」只呼叫本程式 registration 的 `update()`，不呼叫 skipWaiting、不重載、不刪除 IndexedDB 或 Cache Storage；等待中的新版仍需關閉所有舊視窗。讀取或更新被拒時顯示失敗，不冒稱最新版本。相關行為依 [MDN update()](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/update)；Safari 指引參考 [Apple 主畫面網頁 App 說明](https://support.apple.com/en-az/guide/iphone/iphea86e5236/26/ios/26)。
 
-PWA02 入口：`src/components/cms/NotesPwaSettings.tsx:21`；狀態與其他 worker 隔離：`src/components/cms/pwa-readiness.ts:11`。驗收腳本為 `scripts/verify-notes-pwa-settings.mjs`；iOS standalone 屬性以模擬驗證，真正從主畫面開啟仍由 PWA01b-D 驗收。
+PWA02 入口：`src/components/cms/NotesPwaSettings.tsx:21`；狀態與其他 worker 隔離：`src/components/cms/pwa-readiness.ts:11`。驗收腳本為 `scripts/verify/verify-notes-pwa-settings.mjs`；iOS standalone 屬性以模擬驗證，真正從主畫面開啟仍由 PWA01b-D 驗收。

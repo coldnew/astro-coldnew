@@ -24,6 +24,6 @@
 
 ## 驗證
 
-`rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify-notes-offline-attachments.mjs'` 使用隔離工作區與 Chromium／Firefox／WebKit。覆蓋離線重開、配額失敗、草稿失敗後原檔回收、備份、多視窗保護、伺服器提交後丟棄回應、部分失敗、停止、重啟後重試、獨立分支、正文同步與圖片預覽、遠端修改／鎖定及安全清除。網路故障由實際代理注入，包含 Service Worker 控制下的 WebKit。
+`rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify/verify-notes-offline-attachments.mjs'` 使用隔離工作區與 Chromium／Firefox／WebKit。覆蓋離線重開、配額失敗、草稿失敗後原檔回收、備份、多視窗保護、伺服器提交後丟棄回應、部分失敗、停止、重啟後重試、獨立分支、正文同步與圖片預覽、遠端修改／鎖定及安全清除。網路故障由實際代理注入，包含 Service Worker 控制下的 WebKit。
 
 真實 iPad 的 HTTPS 信任、主畫面重開、休眠與裝置配額仍待 OFF03-D；現有 ZeroTier HTTP 服務保持不變，不將桌面模擬當作實機驗收。

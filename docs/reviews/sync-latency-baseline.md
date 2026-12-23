@@ -6,7 +6,7 @@
 
 ```bash
 rtk proxy npx --yes --package=node@24 -c 'rtk npm run notes:build'
-rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify-notes-sync-baseline.mjs --samples=10 --output=/tmp/notes-sync-baseline.json'
+rtk proxy npx --yes --package=node@24 -c 'rtk proxy node scripts/verify/verify-notes-sync-baseline.mjs --samples=10 --output=/tmp/notes-sync-baseline.json'
 ```
 
 只使用暫存工作區與合成文件。七個情境各十次儲存；每次等前一筆確認與接收端更新後再輸入，這不是同時輸入的衝突壓力測試。既有 multi-browser 與假模型 AI 驗收另涵蓋非重疊合併與同段衝突。

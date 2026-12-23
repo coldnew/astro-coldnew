@@ -10,7 +10,7 @@ on:
         required: true
       script:
         description: 'Verify script to run'
-        default: 'scripts/verify-notes-toc.mjs'
+        default: 'scripts/verify/verify-notes-toc.mjs'
       browser:
         description: 'TEST_BROWSER value'
         default: 'firefox'

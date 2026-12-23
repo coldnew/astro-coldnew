@@ -9,7 +9,7 @@ import {
   selectSteps,
   stepCommand,
   stepLabel,
-} from '../verify-all.mjs';
+} from '../verify/verify-all.mjs';
 import { verifyGroups, verifyNotesSteps } from './verify-manifest.mjs';
 
 type Command = { command: string; args: string[]; env: Record<string, string> };
@@ -70,7 +70,7 @@ function recorder(codes: number[] = []) {
 describe('verify:notes manifest', () => {
   it('is what npm run verify:notes runs', () => {
     expect(npmScripts['verify:notes']).toMatch(
-      /^node scripts\/verify-all\.mjs( |$)/
+      /^node scripts\/verify\/verify-all\.mjs( |$)/
     );
   });
 

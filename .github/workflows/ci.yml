@@ -142,14 +142,14 @@ jobs:
       - name: Verify standalone notes and publication isolation
         # The verify:notes manifest, one check at a time, continuing past
         # failures and annotating each one so it is visible without the job log.
-        run: rtk proxy node scripts/verify-all.mjs --keep-going
+        run: rtk proxy node scripts/verify/verify-all.mjs --keep-going
 
       - name: Verify PWA and offline workflows
         run: |
-          rtk proxy node scripts/verify-notes-pwa.mjs
-          rtk proxy node scripts/verify-notes-offline-reading.mjs
-          rtk proxy node scripts/verify-notes-offline-editing.mjs
-          rtk proxy node scripts/verify-notes-offline-attachments.mjs
+          rtk proxy node scripts/verify/verify-notes-pwa.mjs
+          rtk proxy node scripts/verify/verify-notes-offline-reading.mjs
+          rtk proxy node scripts/verify/verify-notes-offline-editing.mjs
+          rtk proxy node scripts/verify/verify-notes-offline-attachments.mjs
 
   release:
     if: startsWith(github.ref, 'refs/tags/') && github.event_name == 'push'
