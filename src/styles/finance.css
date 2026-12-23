@@ -545,6 +545,7 @@
 .fin-stock-figures { grid-template-columns: 1fr 1fr; column-gap: 20px; }
 .fin-stock-figures div, .fin-stock-stats div { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; }
 .fin-stock-stats div + div { border-top: 1px solid var(--fin-c-f1f1ee); }
+.fin-stock-stats dt select { border: 0; background: none; color: inherit; font: inherit; font-size: 0.85em; padding: 0; }
 .fin-stock dt { color: var(--fin-text-muted); }
 .fin-stock dd { margin: 0; font-variant-numeric: tabular-nums; text-align: end; }
 

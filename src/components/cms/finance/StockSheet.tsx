@@ -13,6 +13,7 @@ import {
   dayFigures,
   holdingFlows,
   type PriceRow,
+  periodFlows,
   rangeStart,
   xirr,
 } from './stock-sheet';
@@ -99,9 +100,14 @@ export function StockSheet({
   const [chart, setChart] = useState<'line' | 'candle'>('candle');
   const [view, setView] = useState<'overview' | 'trades'>('overview');
   const [rows, setRows] = useState<PriceRow[]>([]);
+  // IRR's period: the whole holding, or the last 1, 2 or 5 years.
+  const [irrRange, setIrrRange] = useState<'all' | '1y' | '2y' | '5y'>('all');
   const today = dayText(new Date());
   const start = rangeStart(range, today);
-  const yearAgo = rangeStart('1y', today);
+  const irrStart = irrRange === 'all' ? '' : rangeStart(irrRange, today);
+  const yearAgo = [rangeStart('1y', today), start, irrStart]
+    .filter(Boolean)
+    .sort()[0];
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload on version
   useEffect(() => {
     let live = true;
@@ -111,7 +117,7 @@ export function StockSheet({
       {
         symbols: holding.symbol,
         limit: '2000',
-        from: start < yearAgo ? start : yearAgo,
+        from: yearAgo,
       }
     )
       .then((result) => live && setRows(result.prices[holding.symbol] ?? []))
@@ -133,7 +139,19 @@ export function StockSheet({
   const irr =
     holding.price === null
       ? null
-      : xirr(holdingFlows(trades, holding.value, today));
+      : (() => {
+          const flows = irrStart
+            ? periodFlows(
+                trades,
+                rows,
+                holding.value,
+                today,
+                irrStart,
+                10 ** (currency === 'JPY' ? 0 : 2)
+              )
+            : holdingFlows(trades, holding.value, today);
+          return flows && xirr(flows);
+        })();
   return (
     <div className="fin-broker fin-stock">
       <button type="button" className="fin-broker-back" onClick={onBack}>
@@ -298,16 +316,38 @@ export function StockSheet({
           <section aria-label="統計">
             <h3>統計</h3>
             <dl className="fin-stock-stats">
-              {irr !== null && (
+              {holding.price !== null && (
                 <div>
                   <dt>
-                    <abbr title="內部報酬率：依每筆買入、賣出、股利的日期與金額，加上今天的市值，換算成年化報酬率">
+                    <abbr title="內部報酬率：依每筆買入、賣出、股利的日期與金額，加上今天的市值，換算成年化報酬率；選近幾年時，以期初持股按當天收盤價視為買入">
                       IRR
                     </abbr>
-                    <small> 年化 · 全部期間</small>
+                    <small> 年化 · </small>
+                    <select
+                      aria-label="IRR 期間"
+                      value={irrRange}
+                      onChange={(event) =>
+                        setIrrRange(event.target.value as typeof irrRange)
+                      }
+                    >
+                      <option value="all">全部期間</option>
+                      <option value="1y">近 1 年</option>
+                      <option value="2y">近 2 年</option>
+                      <option value="5y">近 5 年</option>
+                    </select>
                   </dt>
-                  <dd className={irr >= 0 ? 'fin-in' : 'fin-out'}>
-                    {irr >= 0 ? '▲' : '▼'} {signedPercent(irr, 2)}
+                  <dd
+                    className={
+                      irr === null
+                        ? 'fin-muted'
+                        : irr >= 0
+                          ? 'fin-in'
+                          : 'fin-out'
+                    }
+                  >
+                    {irr === null
+                      ? '價格不足'
+                      : `${irr >= 0 ? '▲' : '▼'} ${signedPercent(irr, 2)}`}
                   </dd>
                 </div>
               )}

@@ -123,3 +123,34 @@ describe('IRR', () => {
     expect(xirr(flows)).toBeGreaterThan(0.2);
   });
 });
+
+it("IRR over a period starts from the holding at that day's close", async () => {
+  const { periodFlows, xirr } = await import('./stock-sheet');
+  const trades = [
+    { date: '2024-01-01', kind: 'buy', quantity: '10', amount: 50000, fee: 0 },
+    { date: '2025-03-01', kind: 'split', quantity: '2', amount: 0, fee: 0 },
+  ];
+  const rows = [
+    { date: '2024-12-31', price: '80' },
+    { date: '2025-01-02', price: '90' },
+  ];
+  // 10 shares at 80 on the period's first day, worth 880 a year later: 10%.
+  const flows = periodFlows(
+    trades,
+    rows,
+    88000,
+    '2026-01-01',
+    '2025-01-01',
+    100
+  );
+  expect(flows?.[0]).toEqual({ date: '2025-01-01', amount: -80000 });
+  expect(xirr(flows ?? [])).toBeCloseTo(0.1, 2);
+  // Before the first trade: the whole history.
+  expect(
+    periodFlows(trades, rows, 88000, '2026-01-01', '2023-01-01', 100)?.[0]
+  ).toEqual({ date: '2024-01-01', amount: -50000 });
+  // No close stored on or before the day: unknown.
+  expect(
+    periodFlows(trades, [], 88000, '2026-01-01', '2025-01-01', 100)
+  ).toBeNull();
+});

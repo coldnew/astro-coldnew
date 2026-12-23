@@ -176,3 +176,44 @@ export function holdingFlows(
     { date: today, amount: value },
   ];
 }
+
+/**
+ * Flows for XIRR over the days since `from`: the holding as it stood that
+ * day is bought at that day's close, then the period's own trades follow.
+ * `scale` turns a close into minor units. Null when no close is stored on
+ * or before `from`; the whole history when `from` predates every trade.
+ */
+export function periodFlows(
+  trades: {
+    date: string;
+    kind: string;
+    quantity: string;
+    amount: number;
+    fee: number;
+  }[],
+  rows: { date: string; price: string }[],
+  value: number,
+  today: string,
+  from: string,
+  scale: number
+): Flow[] | null {
+  const earlier = trades.filter((trade) => trade.date < from);
+  if (!earlier.length) return holdingFlows(trades, value, today);
+  let shares = 0;
+  for (const trade of [...earlier].sort((a, b) =>
+    a.date.localeCompare(b.date)
+  )) {
+    const quantity = Number(trade.quantity);
+    if (trade.kind === 'buy') shares += quantity;
+    else if (trade.kind === 'sell') shares -= quantity;
+    else if (trade.kind === 'split') shares *= quantity;
+  }
+  const later = trades.filter((trade) => trade.date >= from);
+  if (shares <= 1e-9) return holdingFlows(later, value, today);
+  const close = rows.filter((row) => row.date <= from).at(-1);
+  if (!close) return null;
+  return [
+    { date: from, amount: -Math.round(shares * Number(close.price) * scale) },
+    ...holdingFlows(later, value, today),
+  ];
+}
