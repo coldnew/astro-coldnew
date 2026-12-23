@@ -5,6 +5,7 @@ import {
   groupTotals,
   holdingGain,
   monogram,
+  movedOrder,
 } from './account-list';
 import type { Account } from './finance-types';
 
@@ -77,4 +78,33 @@ describe('account list', () => {
     expect(monogram(' td Ameritrade')).toBe('T');
     expect(monogram('')).toBe('?');
   });
+});
+
+it('moves an account within its group, or a whole group, keeping 未分組 first', () => {
+  const groups = accountGroups([
+    account({ id: 'cash', groupName: '' }),
+    account({ id: 'a', groupName: '銀行' }),
+    account({ id: 'b', groupName: '銀行' }),
+    account({ id: 'card', groupName: '信用卡' }),
+  ]);
+  expect(movedOrder(groups, { group: 'group:銀行', account: 'b' }, -1)).toEqual(
+    ['cash', 'b', 'a', 'card']
+  );
+  // The first one cannot go higher; the order stays.
+  expect(movedOrder(groups, { group: 'group:銀行', account: 'a' }, -1)).toEqual(
+    ['cash', 'a', 'b', 'card']
+  );
+  expect(movedOrder(groups, { group: 'group:信用卡' }, -1)).toEqual([
+    'cash',
+    'card',
+    'a',
+    'b',
+  ]);
+  // 銀行 cannot pass 未分組.
+  expect(movedOrder(groups, { group: 'group:銀行' }, -1)).toEqual([
+    'cash',
+    'a',
+    'b',
+    'card',
+  ]);
 });

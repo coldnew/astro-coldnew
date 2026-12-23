@@ -10,11 +10,13 @@ import {
   money,
 } from '../finance-app-model';
 import {
+  type AccountGroup,
   accountGroups,
   accountWorth,
   groupTotals,
   holdingGain,
   monogram,
+  movedOrder,
 } from './account-list';
 import { creditUsage } from './credit';
 import type { Account, Shared } from './finance-types';
@@ -108,6 +110,52 @@ export function AccountsTab({
     }
   };
   const groups = accountGroups(overview.accounts);
+  // 排序: ▲▼ move an account within its group, or a whole group.
+  const [sorting, setSorting] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const byGroupName = groups[0]?.key.startsWith('group:');
+  const move = async (
+    target: { group: string; account?: string },
+    step: -1 | 1
+  ) => {
+    const changes = movedOrder(groups, target, step)
+      .map((id, sort) => ({ id, sort }))
+      .filter(
+        ({ id, sort }) =>
+          overview.accounts.find((item) => item.id === id)?.sort !== sort
+      );
+    if (!changes.length || moving) return;
+    setMoving(true);
+    try {
+      for (const change of changes) await call('/accounts/update', change);
+      onSaved('已調整帳戶順序');
+    } catch (reason) {
+      onError(message(reason));
+    } finally {
+      setMoving(false);
+    }
+  };
+  const sortRow = (account: Account, index: number, group: AccountGroup) => (
+    <li key={account.id} className="fin-account-sort">
+      <span>{account.name}</span>
+      <button
+        type="button"
+        aria-label={`上移 ${account.name}`}
+        disabled={moving || index === 0}
+        onClick={() => void move({ group: group.key, account: account.id }, -1)}
+      >
+        ▲
+      </button>
+      <button
+        type="button"
+        aria-label={`下移 ${account.name}`}
+        disabled={moving || index === group.accounts.length - 1}
+        onClick={() => void move({ group: group.key, account: account.id }, 1)}
+      >
+        ▼
+      </button>
+    </li>
+  );
   const groupNames = [
     ...new Set(overview.accounts.map((item) => item.groupName ?? '')),
   ].filter(Boolean);
@@ -322,6 +370,17 @@ export function AccountsTab({
           </button>
         </form>
       </details>
+      {groups.some((group) => group.accounts.length > 1) ||
+      (byGroupName && groups.length > 2) ? (
+        <button
+          type="button"
+          className="fin-sort-toggle"
+          aria-pressed={sorting}
+          onClick={() => setSorting(!sorting)}
+        >
+          {sorting ? '完成排序' : '排序'}
+        </button>
+      ) : null}
       <datalist id="fin-account-groups">
         {groupNames.map((name) => (
           <option key={name} value={name} />
@@ -336,13 +395,36 @@ export function AccountsTab({
         >
           <summary>
             <h2>{group.label}</h2>
+            {sorting && byGroupName && group.key !== 'group:' && (
+              <span className="fin-group-sort">
+                {([-1, 1] as const).map((step) => (
+                  <button
+                    key={step}
+                    type="button"
+                    aria-label={`${step < 0 ? '上移' : '下移'}群組 ${group.label}`}
+                    disabled={moving}
+                    onClick={(event) => {
+                      // Inside <summary>: move, don't fold the group.
+                      event.preventDefault();
+                      void move({ group: group.key }, step);
+                    }}
+                  >
+                    {step < 0 ? '▲' : '▼'}
+                  </button>
+                ))}
+              </span>
+            )}
             <small>
               {Object.entries(groupTotals(group.accounts))
                 .map(([currency, total]) => money(total, currency))
                 .join(' · ')}
             </small>
           </summary>
-          <ul className="fin-account-rows">{group.accounts.map(row)}</ul>
+          <ul className="fin-account-rows">
+            {group.accounts.map((account, index) =>
+              sorting ? sortRow(account, index, group) : row(account)
+            )}
+          </ul>
         </details>
       ))}
       {reconciling && (

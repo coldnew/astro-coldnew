@@ -599,3 +599,9 @@
 .fin-new-account > summary { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--ios-tint, currentColor); cursor: pointer; list-style: none; }
 .fin-new-account > summary::-webkit-details-marker { display: none; }
 .fin-new-account[open] > summary { margin-bottom: 8px; }
+.fin-sort-toggle { float: right; margin-top: 4px; border: 0; background: none; color: var(--ios-tint, currentColor); font: inherit; cursor: pointer; }
+.fin-account-sort { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
+.fin-account-sort span { flex: 1; }
+.fin-account-sort button, .fin-group-sort button { min-width: 44px; min-height: 36px; border: 1px solid var(--fin-c-e7e6e2); border-radius: 10px; background: none; color: inherit; }
+.fin-account-sort button:disabled, .fin-group-sort button:disabled { opacity: 0.35; }
+.fin-group-sort { display: inline-flex; gap: 6px; margin-inline: 8px auto; }

@@ -55,3 +55,33 @@ export function groupTotals(accounts: Account[]) {
 /** The letter on an account's icon: its first letter or character. */
 export const monogram = (name: string) =>
   ([...name.trim()][0] ?? '?').toUpperCase();
+
+/**
+ * The open accounts' ids in their new order after moving one account within
+ * its section, or a whole section (`account` unset), by `step`. 未分組 stays
+ * first, as `accountGroups` always lists it there.
+ */
+export function movedOrder(
+  groups: AccountGroup[],
+  target: { group: string; account?: string },
+  step: -1 | 1
+) {
+  const list = groups.map((group) => ({
+    ...group,
+    accounts: [...group.accounts],
+  }));
+  const at = list.findIndex((group) => group.key === target.group);
+  if (at >= 0 && target.account) {
+    const accounts = list[at].accounts;
+    const from = accounts.findIndex((item) => item.id === target.account);
+    const to = from + step;
+    if (from >= 0 && to >= 0 && to < accounts.length)
+      [accounts[from], accounts[to]] = [accounts[to], accounts[from]];
+  } else if (at >= 0) {
+    const to = at + step;
+    const fixed = (index: number) => list[index]?.key === 'group:';
+    if (to >= 0 && to < list.length && !fixed(at) && !fixed(to))
+      [list[at], list[to]] = [list[to], list[at]];
+  }
+  return list.flatMap((group) => group.accounts.map((item) => item.id));
+}
