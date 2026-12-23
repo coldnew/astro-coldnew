@@ -1224,6 +1224,75 @@ it('investments: month-end performance from trades and price history', async () 
   ).toEqual([[], []]);
 });
 
+it('investments: chart ranges with the account cash, and price history', async () => {
+  const broker = await newAccount('券商範圍', {
+    type: 'investment',
+    opening: '100000',
+  });
+  store.createTrade(W, {
+    id: randomUUID(),
+    accountId: broker.id,
+    symbol: '2330',
+    name: '台積電',
+    kind: 'buy',
+    date: '2026-03-10',
+    quantity: '10',
+    price: '1000',
+    fee: '0',
+  });
+  for (const [date, price] of [
+    ['2026-03-10', '1000'],
+    ['2026-03-11', '1010'],
+    ['2026-03-12', '990'],
+  ])
+    store.setPrice(W, { symbol: '2330', price, date });
+  const week = store.performance(W, 0, broker.id, '2026-03-12', '1w').points;
+  expect(week.map((p) => p.date)).toEqual([
+    '2026-03-05',
+    '2026-03-06',
+    '2026-03-07',
+    '2026-03-08',
+    '2026-03-09',
+    '2026-03-10',
+    '2026-03-11',
+    '2026-03-12',
+  ]);
+  // Before the buy: all cash. After: 10,000 of cash went into shares.
+  expect(week[0]).toMatchObject({ cash: 10000000, currencies: [] });
+  expect(week.at(-1)).toMatchObject({
+    cash: 9000000,
+    currencies: [{ currency: 'TWD', value: 990000, cost: 1000000 }],
+  });
+  const lengths = Object.fromEntries(
+    ['1m', '3m', '6m', '1y', '2y', '5y'].map((range) => [
+      range,
+      store.performance(W, 0, broker.id, '2026-03-12', range).points.length,
+    ])
+  );
+  expect(lengths).toEqual({
+    '1m': 31,
+    '3m': 14,
+    '6m': 27,
+    '1y': 53,
+    '2y': 25,
+    '5y': 61,
+  });
+  // Without an account there is no single cash figure.
+  expect(
+    store.performance(W, 0, '', '2026-03-12', '1w').points[0]
+  ).not.toHaveProperty('cash');
+  expect(() => store.performance(W, 0, broker.id, '2026-03-12', '10y')).toThrow(
+    '期間只能是'
+  );
+  expect(store.priceHistory(W, '2330,0050', 2)).toEqual({
+    2330: [
+      { date: '2026-03-11', price: '1010' },
+      { date: '2026-03-12', price: '990' },
+    ],
+    '0050': [],
+  });
+});
+
 it('investments: a price from before a split is per old share', async () => {
   const broker = await newAccount('證券', {
     type: 'investment',

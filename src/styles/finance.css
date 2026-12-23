@@ -482,3 +482,43 @@
   .fin-account-edit { flex-wrap: wrap; }
   .fin-account-edit-more { display: flex; gap: 6px; width: 100%; }
 }
+
+/* FIN-UX04: an investment account page like a broker app. */
+.fin-broker { display: grid; gap: 14px; }
+.fin-app .fin-broker-back { justify-self: start; display: inline-flex; align-items: center; gap: 2px; padding: 4px 8px 4px 2px; border: 0; background: none; color: var(--fin-c-4d738d); }
+.fin-broker-head { display: flex; align-items: center; gap: 14px; }
+.fin-broker-head .fin-account-icon { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 16px; background: var(--fin-surface-muted); font-size: 28px; font-weight: 700; }
+.fin-broker-head h2 { margin: 0; font-size: 22px; line-height: 1.2; }
+.fin-broker-total { display: block; font-size: 30px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.fin-broker-change { margin: -6px 0 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+.fin-broker-change .fin-muted { font-weight: 400; }
+.fin-broker-chart { width: 100%; height: 160px; }
+.fin-broker-chart polyline, .fin-holding-spark polyline { stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.fin-line-up polyline { stroke: var(--fin-c-7e9b8d); }
+.fin-line-down polyline { stroke: var(--fin-c-b34f46); }
+.fin-broker-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.fin-broker-controls > :last-child { margin-left: auto; }
+.fin-segmented { display: flex; flex: none; gap: 2px; padding: 3px; border-radius: 10px; background: var(--fin-surface-muted); }
+.fin-app .fin-segmented button { flex: 1; min-height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--fin-text-muted); white-space: nowrap; }
+.fin-app .fin-segmented button[aria-checked="true"], .fin-app .fin-segmented button[aria-selected="true"] { background: var(--fin-bg); color: var(--fin-text); font-weight: 600; box-shadow: 0 1px 2px var(--fin-c-deddd9); }
+.fin-broker-views { display: flex; }
+.fin-broker-cards { display: flex; gap: 10px; margin: 0; padding: 0 0 4px; overflow-x: auto; list-style: none; scroll-snap-type: x mandatory; }
+.fin-broker-cards li { flex: 0 0 min(42%, 180px); display: grid; gap: 6px; align-content: start; padding: 12px 14px; border: 1px solid var(--fin-c-e7e6e2); border-radius: 14px; scroll-snap-align: start; }
+.fin-broker-cards span { color: var(--fin-text-muted); font-size: 13px; }
+.fin-broker-cards strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.fin-broker-cards small { color: var(--fin-text-muted); }
+.fin-broker-cards meter { width: 100%; height: 6px; }
+.fin-broker-updated { margin: 0; font-size: 12px; text-align: center; }
+.fin-broker h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 8px; font-size: 18px; }
+.fin-broker h3 small { color: var(--fin-text-muted); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.fin-holdings, .fin-broker-trades { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.fin-holdings li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.fin-holdings li + li, .fin-broker-trades li + li { border-top: 1px solid var(--fin-c-f1f1ee); }
+.fin-holding-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--fin-surface-muted); font-size: 12px; font-weight: 700; letter-spacing: -.02em; }
+.fin-holding-name { display: grid; flex: 1; min-width: 0; }
+.fin-holding-name small { overflow: hidden; color: var(--fin-text-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.fin-holding-spark { flex: none; width: 60px; height: 28px; }
+.fin-holding-value { display: grid; justify-items: end; gap: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-broker-trades li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-variant-numeric: tabular-nums; }
+.fin-broker-trades li > span:first-child { display: grid; }
+.fin-broker-trades small { color: var(--fin-text-muted); font-size: 12px; }

@@ -6,7 +6,7 @@ import type { Shared } from './finance-types';
 import { PortfolioSections } from './PortfolioSections';
 import { message } from './use-finance';
 
-type Holding = {
+export type Holding = {
   accountId: string;
   symbol: string;
   name: string;
@@ -22,7 +22,7 @@ type Holding = {
   realized: number;
   dividends: number;
 };
-type Trade = {
+export type Trade = {
   id: string;
   accountId: string;
   symbol: string;
@@ -35,7 +35,7 @@ type Trade = {
   fee: number;
   memo: string;
 };
-const TRADE_LABELS: Record<Trade['kind'], string> = {
+export const TRADE_LABELS: Record<Trade['kind'], string> = {
   buy: '買入',
   sell: '賣出',
   dividend: '股利',

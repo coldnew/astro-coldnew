@@ -457,15 +457,47 @@ export function createFinanceInvestments({
    * @param {unknown} months 1–120
    * @param {string} [accountId] all accounts when empty
    * @param {string} [on] `YYYY-MM-DD`
+   * @param {string} [range] one of `1w` `1m` `3m` `6m` `1y` `2y` `5y`: daily, weekly or monthly
+   *   points over that span instead of `months` month ends; with an
+   *   account, each point also has the account's cash on that day
    */
-  function performance(workspace, months, accountId = '', on = today()) {
-    if (accountId) account(workspace, accountId);
+  function performance(
+    workspace,
+    months,
+    accountId = '',
+    on = today(),
+    range = ''
+  ) {
+    const owner = accountId ? account(workspace, accountId) : null;
+    const [y, m, d] = on.split('-').map(Number);
+    /** @param {number} days */
+    const back = (days) =>
+      new Date(Date.UTC(y, m - 1, d - days)).toISOString().slice(0, 10);
+    /** @param {number} count */
+    const monthEnds = (count) => {
+      const list = [];
+      for (let ago = count - 1; ago >= 1; ago--)
+        list.push(new Date(Date.UTC(y, m - ago, 0)).toISOString().slice(0, 10));
+      return list;
+    };
+    const spans = /** @type {Record<string, () => string[]>} */ ({
+      '1w': () => [7, 6, 5, 4, 3, 2, 1].map(back),
+      '1m': () => Array.from({ length: 30 }, (_, i) => back(30 - i)),
+      '3m': () => Array.from({ length: 13 }, (_, i) => back((13 - i) * 7)),
+      '6m': () => Array.from({ length: 26 }, (_, i) => back((26 - i) * 7)),
+      '1y': () => Array.from({ length: 52 }, (_, i) => back((52 - i) * 7)),
+      '2y': () => monthEnds(25),
+      '5y': () => monthEnds(61),
+    });
+    if (range && !Object.hasOwn(spans, range))
+      fail('期間只能是 1w、1m、3m、6m、1y、2y 或 5y');
     const count = Math.min(Math.max(Math.trunc(Number(months)) || 12, 1), 120);
-    const [y, m] = on.split('-').map(Number);
-    const dates = [];
-    for (let back = count - 1; back >= 1; back--)
-      dates.push(new Date(Date.UTC(y, m - back, 0)).toISOString().slice(0, 10));
-    dates.push(on);
+    const dates = [...(range ? spans[range]() : monthEnds(count)), on];
+    const cashAt = owner
+      ? db.prepare(
+          'SELECT COALESCE(SUM(p.amount),0) AS total FROM postings p JOIN transactions t ON t.id=p.transactionId WHERE p.accountId=? AND t.deleted=0 AND t.date<=?'
+        )
+      : null;
     return {
       points: dates.map((date) => {
         /** @type {Map<string, { currency: string, value: number, cost: number, income: number }>} */
@@ -487,9 +519,45 @@ export function createFinanceInvestments({
           currencies: [...sums.values()].sort((a, b) =>
             a.currency.localeCompare(b.currency)
           ),
+          ...(owner && cashAt
+            ? {
+                cash: safe(
+                  owner.opening +
+                    /** @type {FinanceRow} */ (cashAt.get(owner.id, date)).total
+                ),
+              }
+            : {}),
         };
       }),
     };
+  }
+  /**
+   * The latest `limit` stored closes of each symbol, oldest first: for
+   * the small price line and the daily change of each holding.
+   *
+   * @param {string} workspace
+   * @param {unknown} symbols
+   * @param {unknown} [limit] 2–400, default 30
+   * @returns {Record<string, { date: string, price: string }[]>}
+   */
+  function priceHistory(workspace, symbols, limit = 30) {
+    const list = String(symbols ?? '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    if (list.length > 100) fail('一次最多 100 個代號');
+    const count = Math.min(Math.max(Math.trunc(Number(limit)) || 30, 2), 400);
+    const query = db.prepare(
+      'SELECT date,price FROM prices WHERE workspace=? AND symbol=? ORDER BY date DESC LIMIT ?'
+    );
+    return Object.fromEntries(
+      list.map((symbol) => [
+        symbol,
+        /** @type {{ date: string, price: string }[]} */ (
+          query.all(workspace, symbol, count)
+        ).reverse(),
+      ])
+    );
   }
   /**
    * @param {string} workspace
@@ -516,5 +584,6 @@ export function createFinanceInvestments({
     setPrice,
     investments,
     performance,
+    priceHistory,
   };
 }

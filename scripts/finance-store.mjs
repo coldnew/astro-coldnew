@@ -86,6 +86,7 @@ export async function createFinanceStore(root) {
     setPrice,
     investments,
     performance,
+    priceHistory,
   } = createFinanceInvestments({ account, atomic, db, insertTransaction });
   const { reports } = createFinanceReports({
     db,
@@ -227,6 +228,8 @@ export async function createFinanceStore(root) {
     investments: (...args) => atomic(() => investments(...args), false),
     /** @type {typeof performance} */
     performance: (...args) => atomic(() => performance(...args), false),
+    /** @type {typeof priceHistory} */
+    priceHistory: (...args) => atomic(() => priceHistory(...args), false),
     setRate,
     deleteRate,
     /** @type {typeof rateList} */

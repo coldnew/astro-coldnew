@@ -242,6 +242,32 @@ try {
       '美股帳戶'
     );
 
+    // The account's own page: value, chart, cards, holdings and trades.
+    await group.locator('.fin-account-main').click();
+    const page2 = app.locator('.fin-broker');
+    await page2.getByRole('heading', { name: '證券戶' }).waitFor();
+    const holdings = page2.getByRole('region', { name: '持股' });
+    await holdings
+      .locator('.fin-holding-name')
+      .getByText('2330', { exact: true })
+      .waitFor();
+    assert.match(await holdings.innerText(), /股/);
+    const cards = page2.getByRole('list', { name: '摘要' });
+    await cards.getByText('現金').waitFor();
+    await cards.getByText('最大持倉').waitFor();
+    await page2.getByRole('radio', { name: '5年' }).click();
+    await page2.locator('.fin-broker-chart polyline').waitFor();
+    await page2.getByRole('radio', { name: '百分比' }).click();
+    assert.match(await page2.locator('.fin-broker-change').innerText(), /%/);
+    await page2.getByRole('tab', { name: '交易' }).click();
+    await page2
+      .getByRole('list', { name: '投資紀錄' })
+      .getByText(/^買入 2330/)
+      .first()
+      .waitFor();
+    await page2.getByRole('button', { name: '帳戶' }).click();
+    await app.getByRole('group', { name: '美股帳戶' }).waitFor();
+
     await page.setViewportSize({ width: 390, height: 800 });
     assert.equal(
       await page.evaluate(
@@ -253,7 +279,7 @@ try {
     await browser.close();
     browser = null;
     console.log(
-      `${name}: buys with fees, oversell refused, sell, dividend, split, manual price, average cost and gains, performance chart and allocation, net worth with holdings, trade cash locked in the ledger, delete with its income, account group with gain badge and 390px passed.`
+      `${name}: buys with fees, oversell refused, sell, dividend, split, manual price, average cost and gains, performance chart and allocation, net worth with holdings, trade cash locked in the ledger, delete with its income, account group with gain badge, investment account page and 390px passed.`
     );
   }
 } catch (error) {

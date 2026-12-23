@@ -87,6 +87,7 @@ it('keeps the store methods', () => {
     'setPrice',
     'investments',
     'performance',
+    'priceHistory',
     'setRate',
     'deleteRate',
     'rateList',

@@ -6,6 +6,7 @@ import { BudgetsTab } from './finance/BudgetsTab';
 import { CategoriesTab } from './finance/CategoriesTab';
 import type { Overview } from './finance/finance-types';
 import { GoalsTab } from './finance/GoalsTab';
+import { InvestmentAccount } from './finance/InvestmentAccount';
 import { InvestmentsTab } from './finance/InvestmentsTab';
 import { OverviewTab } from './finance/OverviewTab';
 import { ReportsTab } from './finance/ReportsTab';
@@ -66,6 +67,10 @@ export function FinanceApp({
   const [status, setStatus] = useState('');
   const [version, setVersion] = useState(0);
   const [accountFilter, setAccountFilter] = useState('');
+  // An investment account opened from 帳戶 (FIN-UX04).
+  const [broker, setBroker] = useState('');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on tab or workspace change
+  useEffect(() => setBroker(''), [tab, workspaceId]);
   const tabsRef = useRef<HTMLDivElement>(null);
   const reload = useCallback(() => setVersion((n) => n + 1), []);
   useEffect(() => {
@@ -191,15 +196,27 @@ export function FinanceApp({
           onOpenPage={onOpenPage}
         />
       )}
-      {tab === 'accounts' && (
-        <AccountsTab
-          {...shared}
-          onShowAccount={(id) => {
-            setAccountFilter(id);
-            onTab('transactions');
-          }}
-        />
-      )}
+      {tab === 'accounts' &&
+        (broker ? (
+          <InvestmentAccount
+            {...shared}
+            accountId={broker}
+            onBack={() => setBroker('')}
+          />
+        ) : (
+          <AccountsTab
+            {...shared}
+            onShowAccount={(id) => {
+              if (
+                overview.accounts.find((item) => item.id === id)?.type ===
+                'investment'
+              )
+                return setBroker(id);
+              setAccountFilter(id);
+              onTab('transactions');
+            }}
+          />
+        ))}
       {tab === 'budgets' && <BudgetsTab {...shared} />}
       {tab === 'goals' && <GoalsTab {...shared} />}
       {tab === 'bills' && <BillsTab {...shared} />}

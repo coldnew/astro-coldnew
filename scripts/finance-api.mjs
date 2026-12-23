@@ -225,8 +225,18 @@ export function createFinanceApi(root, notes, workspaces) {
         return finance.performance(
           workspace,
           url.searchParams.get('months'),
-          url.searchParams.get('accountId') || ''
+          url.searchParams.get('accountId') || '',
+          undefined,
+          url.searchParams.get('range') || ''
         );
+      if (method === 'GET' && route === '/investments/prices')
+        return {
+          prices: finance.priceHistory(
+            workspace,
+            url.searchParams.get('symbols'),
+            url.searchParams.get('limit') ?? undefined
+          ),
+        };
       if (method === 'POST' && route === '/trades')
         return { trade: finance.createTrade(workspace, payload) };
       if (method === 'POST' && route === '/trades/delete')
