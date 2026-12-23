@@ -364,7 +364,12 @@ export function InvestmentsTab({
                   </td>
                   <td>{name(item.accountId)}</td>
                   <td className="fin-num">{item.quantity}</td>
-                  <td className="fin-num">{item.average}</td>
+                  <td className="fin-num">
+                    {/* The store keeps the exact decimal; 4 places is enough to read. */}
+                    {Number(item.average).toLocaleString('zh-TW', {
+                      maximumFractionDigits: 4,
+                    })}
+                  </td>
                   <td className="fin-num">
                     {item.price ?? '—'}
                     <small>

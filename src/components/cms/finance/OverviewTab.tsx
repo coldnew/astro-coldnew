@@ -28,7 +28,8 @@ export function OverviewTab(
   }
 ) {
   const { overview, call, version, onShowAccount } = props;
-  const [month, setMonth] = useState<Entry[]>([]);
+  // undefined: not loaded (offline), so the month shows — rather than a false 0.
+  const [month, setMonth] = useState<Entry[]>();
   const [due, setDue] = useState<Occurrence[]>([]);
   const [recent, setRecent] = useState<Entry[]>([]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: version means reload
@@ -50,7 +51,7 @@ export function OverviewTab(
   }, [call, version]);
   const open = overview.accounts.filter((item) => !item.archived);
   const currencies = [...new Set(open.map((item) => item.currency))];
-  const flows = totals(month);
+  const flows = month ? totals(month) : undefined;
   const name = (id: string) =>
     overview.accounts.find((item) => item.id === id)?.name ?? '';
   return (
@@ -79,7 +80,9 @@ export function OverviewTab(
           const debts = own
             .filter((item) => isLiability(item.type))
             .reduce((sum, item) => sum + item.balance, 0);
-          const flow = flows[currency] ?? { income: 0, expense: 0 };
+          const flow = flows && (flows[currency] ?? { income: 0, expense: 0 });
+          const flowMoney = (value: number | undefined) =>
+            value === undefined ? '—' : money(value, currency);
           return (
             <div key={currency} className="fin-metric-group">
               <div>
@@ -91,17 +94,15 @@ export function OverviewTab(
               </div>
               <div>
                 <span>本月收入</span>
-                <strong className="fin-in">
-                  {money(flow.income, currency)}
-                </strong>
+                <strong className="fin-in">{flowMoney(flow?.income)}</strong>
               </div>
               <div>
                 <span>本月支出</span>
-                <strong className="fin-out">
-                  {money(flow.expense, currency)}
-                </strong>
+                <strong className="fin-out">{flowMoney(flow?.expense)}</strong>
                 <small>
-                  結餘 {money(flow.income - flow.expense, currency)}
+                  {flow
+                    ? `結餘 ${money(flow.income - flow.expense, currency)}`
+                    : '離線中，連線後顯示本月收支'}
                 </small>
               </div>
             </div>
