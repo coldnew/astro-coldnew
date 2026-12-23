@@ -10,8 +10,10 @@ async function openSettings(page) {
     exact: true,
   });
   if (!(await settings.isVisible()))
+    // Phones hide the sidebar toggle; the tab bar's 頁面 opens the sidebar.
     await page
       .getByRole('button', { name: '開啟筆記側欄', exact: true })
+      .or(page.getByRole('button', { name: '頁面', exact: true }))
       .click();
   await settings.click();
   await page.getByRole('button', { name: '主畫面 App', exact: true }).click();

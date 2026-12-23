@@ -440,10 +440,12 @@ try {
   await page.goto(`${tlsFixture.origin}/app?workspace=personal`);
   assert.equal(await page.evaluate(() => isSecureContext), true);
   await ready(page);
-  assert(
-    (await cacheAudit(page)).names.some((name) =>
-      name.startsWith('notes-shell-v1-')
-    )
+  // Chromium can report the registration empty for a moment after activation.
+  await page.waitForFunction(
+    async () =>
+      (await caches.keys()).some((name) => name.startsWith('notes-shell-v1-')),
+    undefined,
+    { timeout: 15000 }
   );
   console.log(
     'HTTPS: actual TLS, verified Node CA, and service worker installation passed; no OS trust changes'
