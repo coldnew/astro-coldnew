@@ -352,7 +352,9 @@ try {
         const help = page.getByRole('dialog', { name: '鍵盤快捷鍵' });
         await help.getByText('行內 AI：選取文字、目前區塊或空行').waitFor();
         await page.keyboard.press('Escape');
-        await help.waitFor({ state: 'hidden' });
+        // Hidden is not gone: the native close finishes after Escape, and ⌘K
+        // pressed before then lost the typed query about 1 run in 6.
+        await help.waitFor({ state: 'detached' });
         await page.keyboard.press(`${MOD}+k`);
         const palette = page.locator('dialog.cms-quick-switcher');
         await palette.waitFor();
