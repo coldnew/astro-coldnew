@@ -3,6 +3,7 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { expectSplitRoundTrip } from './finance-split-roundtrip';
 import * as financeStore from './finance-store.mjs';
 
 // Locks what callers see of finance-store.mjs (module exports and the
@@ -18,6 +19,7 @@ beforeEach(async () => {
   store = await createFinanceStore(root);
 });
 afterEach(async () => {
+  await expectSplitRoundTrip(root);
   store.close();
   await rm(root, { recursive: true, force: true });
 });

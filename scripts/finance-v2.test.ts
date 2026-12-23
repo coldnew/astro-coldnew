@@ -15,6 +15,7 @@ import {
   upgradeFinanceSource,
   validateFinanceSource,
 } from './finance-source.mjs';
+import { expectSplitRoundTrip } from './finance-split-roundtrip';
 import { createFinanceStore } from './finance-store.mjs';
 
 let root: string;
@@ -25,6 +26,7 @@ beforeEach(async () => {
   store = await createFinanceStore(root);
 });
 afterEach(async () => {
+  await expectSplitRoundTrip(root);
   store.close();
   await rm(root, { recursive: true, force: true });
 });

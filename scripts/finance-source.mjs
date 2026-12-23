@@ -51,7 +51,7 @@ export const TRANSACTION_STATUSES = ['uncleared', 'cleared', 'reconciled'];
  * Each ledger key → its SQLite table, columns and ordering (`ORDER BY`).
  * @type {Record<string, [table: string, columns: string[], order: string]>}
  */
-const tables = {
+export const FINANCE_TABLES = {
   accounts: [
     'accounts',
     [
@@ -246,6 +246,7 @@ const tables = {
     'workspace',
   ],
 };
+const tables = FINANCE_TABLES;
 /** @param {string} text */
 export const sourceDigest = (text) =>
   createHash('sha256').update(text).digest('hex');

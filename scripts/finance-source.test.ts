@@ -16,6 +16,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { validateFinanceSource } from './finance-source.mjs';
+import { expectSplitRoundTrip } from './finance-split-roundtrip';
 import { createFinanceStore } from './finance-store.mjs';
 
 let root: string;
@@ -64,6 +65,7 @@ beforeEach(async () => {
   store = await open();
 });
 afterEach(async () => {
+  await expectSplitRoundTrip(root);
   vi.restoreAllMocks();
   for (const handle of stores)
     try {
