@@ -66,6 +66,20 @@ export function InboxQueue({
                   {' · '}
                   {status(item)}
                 </small>
+                {item.log?.length > 0 && (
+                  <details className="fin-inbox-log">
+                    <summary>AI 紀錄（{item.log.length} 次）</summary>
+                    <ol>
+                      {item.log.map((entry) => (
+                        <li key={entry.at}>
+                          {sentAt(entry.at)} · {(entry.ms / 1000).toFixed(1)} 秒
+                          · {entry.error || '成功'}
+                          <pre>{entry.reply || '（模型沒有回覆）'}</pre>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                )}
               </span>
               {item.status === 'ready' &&
                 item.drafts.length > 0 &&

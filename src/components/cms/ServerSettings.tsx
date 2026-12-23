@@ -546,6 +546,32 @@ export function ServerSettings({
                           AI。
                         </small>
                       </label>
+                      <button
+                        type="button"
+                        disabled={busy || changed || !settings.financeModel}
+                        onClick={async () => {
+                          setBusy(true);
+                          setMessage('測試理財模型中…');
+                          const started = performance.now();
+                          try {
+                            const { text } = await aiRequest<{ text: string }>(
+                              'ai/test',
+                              { use: 'finance' }
+                            );
+                            setMessage(
+                              `理財模型 ${settings.financeModel} 已回覆（${((performance.now() - started) / 1000).toFixed(1)} 秒）：${text.slice(0, 80)}`
+                            );
+                          } catch (error) {
+                            setMessage(
+                              `理財模型 ${settings.financeModel} 失敗：${error instanceof Error ? error.message : String(error)}`
+                            );
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                      >
+                        測試理財模型
+                      </button>
                     </fieldset>
                     <details className="notes-settings-advanced">
                       <summary>進階設定（系統指令、編輯權限與逾時）</summary>

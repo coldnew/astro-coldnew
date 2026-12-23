@@ -13,6 +13,8 @@ export type InboxItem = {
   drafts: Draft[];
   error: string;
   attempts: number;
+  /** The last few readings: when, how long, the error, the model's reply. */
+  log: { at: string; ms: number; error: string; reply: string }[];
 };
 export type Inbox = { items: InboxItem[]; reload: () => void };
 

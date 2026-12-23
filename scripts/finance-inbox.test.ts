@@ -47,6 +47,12 @@ it('keeps a sentence, reads it later with its own day, and survives a restart', 
   await inbox.idle();
   const ready = (await inbox.list('w')).items[0];
   expect(ready).toMatchObject({ id: item.id, status: 'ready', error: '' });
+  // Each reading is logged: the refused one, then the model's reply.
+  expect(ready.log.map((entry: { error: string }) => entry.error)).toEqual([
+    '無法連線到理財 AI 模型',
+    '',
+  ]);
+  expect(ready.log[1].reply).toBe(ANSWER.text);
   // 「昨天」 is the day before it was sent, not the day it was read.
   expect(ready.drafts[0]).toMatchObject({
     amount: '180',

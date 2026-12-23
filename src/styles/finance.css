@@ -555,10 +555,13 @@
 
 /* 待確認: sentences and photos read in the background (FIN-AI04). */
 .fin-inbox-queue { margin-bottom: 12px; }
-.fin-inbox li > button { flex: none; }
-.fin-inbox li[data-status='failed'] small { color: var(--fin-c-b34f46); }
+.fin-inbox-log { font-size: 12px; color: var(--fin-text-muted); }
+.fin-inbox-log ol { margin: 4px 0 0; padding-inline-start: 18px; }
+.fin-inbox-log pre { margin: 2px 0 6px; padding: 6px 8px; border-radius: 8px; background: var(--fin-bg); white-space: pre-wrap; word-break: break-all; font-size: 11px; }
+.fin-inbox > li > button { flex: none; }
+.fin-inbox > li[data-status='failed'] small { color: var(--fin-c-b34f46); }
 .fin-inbox { display: grid; gap: 6px; margin: 8px 0; padding: 0; list-style: none; }
-.fin-inbox li { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--fin-surface-muted); }
-.fin-inbox li > span { display: grid; flex: 1; min-width: 0; }
-.fin-inbox li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fin-inbox > li { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--fin-surface-muted); }
+.fin-inbox > li > span { display: grid; flex: 1; min-width: 0; }
+.fin-inbox > li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fin-inbox small { color: var(--fin-text-muted); white-space: normal; }

@@ -379,9 +379,11 @@ async function draftsFrom(
         .replace(/^```(?:json)?\s*/i, '')
         .replace(/\s*```$/, '')
     );
-    if (!Array.isArray(parsed.transactions)) throw new Error();
+    // 「沒有交易時回傳空陣列」: some models answer a bare array.
+    if (Array.isArray(parsed)) parsed = { transactions: parsed };
+    if (!Array.isArray(parsed?.transactions)) throw new Error();
   } catch {
-    throw new ContentError('AI 未回傳可用的交易，請重試或直接用鍵盤記', 502);
+    throw new ContentError('AI 回覆的格式看不懂，請重試或直接用鍵盤記', 502);
   }
   // The model saw categories as 「支出：path」; take the path back.
   for (const item of parsed.transactions)

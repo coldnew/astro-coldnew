@@ -23,8 +23,11 @@ import {
  *   id: string, workspace: string, text: string, photo: boolean, name: string,
  *   today: string, defaultAccountId: string, createdAt: string,
  *   status: 'queued' | 'working' | 'ready' | 'failed',
- *   drafts: InboxDraft[], error: string, attempts: number, triedAt: string
+ *   drafts: InboxDraft[], error: string, attempts: number, triedAt: string,
+ *   log?: InboxAttempt[]
  * }} InboxItem
+ * @typedef {{ at: string, ms: number, error: string, reply: string }} InboxAttempt
+ *   One reading: when, how long, what went wrong, and the model's own reply.
  * @typedef {Parameters<typeof parseTransactions>[0]} Generate
  */
 
@@ -88,6 +91,7 @@ export function createFinanceInbox({
     drafts,
     error,
     attempts,
+    log = [],
   }) => ({
     id,
     text,
@@ -98,6 +102,7 @@ export function createFinanceInbox({
     drafts,
     error,
     attempts,
+    log,
   });
   /** @param {InboxItem} item */
   const due = (item) =>
@@ -117,6 +122,14 @@ export function createFinanceInbox({
         item.attempts++;
         item.triedAt = new Date().toISOString();
         await save();
+        const started = Date.now();
+        let reply = '';
+        /** @type {Generate} */
+        const recorded = async (request, signal) => {
+          const result = await generate(request, signal);
+          reply = String(result.text ?? '');
+          return result;
+        };
         try {
           const { accounts, categories } = await context(item.workspace);
           const payload = {
@@ -126,11 +139,11 @@ export function createFinanceInbox({
             defaultAccountId: item.defaultAccountId,
           };
           const result = item.photo
-            ? await readReceipt(generate, {
+            ? await readReceipt(recorded, {
                 ...payload,
                 image: `data:image/jpeg;base64,${(await readFile(photoFile(item.id))).toString('base64')}`,
               })
-            : await parseTransactions(generate, {
+            : await parseTransactions(recorded, {
                 ...payload,
                 text: item.text,
               });
@@ -148,6 +161,16 @@ export function createFinanceInbox({
           item.error =
             error instanceof Error ? error.message : '整理失敗，請稍後重試';
         }
+        // The last few readings, to see why one failed.
+        item.log = [
+          ...(item.log ?? []),
+          {
+            at: item.triedAt,
+            ms: Date.now() - started,
+            error: item.status === 'failed' ? item.error : '',
+            reply: reply.slice(0, 4000),
+          },
+        ].slice(-MAX_ATTEMPTS);
         await save();
       }
       if (

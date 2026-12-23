@@ -424,7 +424,8 @@ export function createAiService(
    */
   async function generate(payload, signal, test = false) {
     const base = await read();
-    const finance = !test && payload.use === 'finance';
+    // A test with `use: 'finance'` checks the finance model instead.
+    const finance = payload.use === 'finance';
     if (finance && !(base.financeEndpoint && base.financeModel))
       throw aiError(
         '請先在設定 → AI 填寫理財用的本機模型（網址與模型名稱）',

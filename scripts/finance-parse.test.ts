@@ -200,7 +200,14 @@ describe('parseTransactions', () => {
         text: '午餐 180',
         ...context,
       })
-    ).rejects.toThrow('AI 未回傳可用的交易');
+    ).rejects.toThrow('AI 回覆的格式看不懂');
+  });
+  it('takes a bare empty array as no transactions', async () => {
+    const result = await parseTransactions(async () => ({ text: '[]' }), {
+      text: '今天天氣很好',
+      ...context,
+    });
+    expect(result).toEqual({ drafts: [] });
   });
 });
 
