@@ -84,6 +84,9 @@ try {
         ?.closest('[data-yoopta-block-id]')
         ?.textContent?.replace(/\uFEFF/g, '');
     });
+    // Yoopta focuses the new block on a timer and puts the caret at its
+    // start; typing before that lands the slash after the search text.
+    await delay(200);
     await page.keyboard.type('/公式', { delay: 40 });
     await page
       .locator('.cms-slash-menu')

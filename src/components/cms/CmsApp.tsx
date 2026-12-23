@@ -7198,12 +7198,12 @@ export function CmsApp() {
       if (event.key === 'Enter') {
         // The last keystroke may not have reached the menu yet: filter by the
         // text as it is now, keeping the highlighted item when nothing changed.
-        const block = slashBlockRef.current
-          ? document.querySelector(
-              `[data-yoopta-block-id="${slashBlockRef.current}"]`
-            )
-          : null;
-        const text = block?.textContent ?? '';
+        // Read the editor's model, as Tab does: the page's text can lag a
+        // render behind it, and Enter would then pick from the full list.
+        const slate = slashBlockRef.current
+          ? editor.blockEditorsMap[slashBlockRef.current]
+          : undefined;
+        const text = slate ? SlateNode.string(slate) : '';
         const live =
           text.lastIndexOf('/') >= 0
             ? text.slice(text.lastIndexOf('/') + 1).trimStart()
