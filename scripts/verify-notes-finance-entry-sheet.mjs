@@ -22,6 +22,24 @@ const provider = createHttpServer(async (req, res) => {
   for await (const chunk of req) body += chunk;
   prompts.push(body);
   res.setHeader('Content-Type', 'application/json');
+  // AI 建議分類 (FIN-AI05): 交通 for every group it is asked about.
+  if (body.includes('suggestions'))
+    return res.end(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                suggestions: [...body.matchAll(/\\"key\\":\\"(.*?)\\"/g)].map(
+                  ([, key]) => ({ key, category: '交通' })
+                ),
+              }),
+            },
+            finish_reason: 'stop',
+          },
+        ],
+      })
+    );
   // A question (FIN-AI03): the model only picks the filters.
   if (body.includes('question'))
     return res.end(
@@ -546,6 +564,40 @@ try {
     (await strip.getByRole('tab').allInnerTexts()).filter(Boolean),
     ['預算', '目標', '帳單', '投資', '帳戶', '分類']
   );
+  // AI 建議分類: a new payee goes to the model (names only, no amounts);
+  // 捷運 is filled from its own history; nothing changes until 套用.
+  for (const payee of ['台灣大車隊', '捷運'])
+    await fin('/transactions', {
+      workspace: ws,
+      id: randomUUID(),
+      kind: 'expense',
+      accountId: wallet,
+      amount: '321',
+      date: '2026-12-01',
+      payee,
+    });
+  await strip.getByRole('tab', { name: '分類' }).tap();
+  const suggest = app.getByRole('region', { name: /未分類的交易/ });
+  await suggest.getByRole('button', { name: /AI 建議分類/ }).tap();
+  const suggestions = suggest.getByRole('list', { name: '分類建議' });
+  await suggestions.waitFor();
+  const suggestPrompt = prompts.at(-1);
+  assert.match(suggestPrompt, /台灣大車隊/);
+  assert.doesNotMatch(suggestPrompt, /捷運/, 'a payee with history is not asked');
+  assert.doesNotMatch(suggestPrompt, /321/, 'no amounts reach the model');
+  assert.equal(
+    await suggest.getByLabel('台灣大車隊 的分類').inputValue(),
+    '交通'
+  );
+  assert.equal(await suggest.getByLabel('捷運 的分類').inputValue(), '交通');
+  assert.match(await suggestions.innerText(), /依過去紀錄/);
+  assert.match(await suggestions.innerText(), /AI 建議/);
+  await suggest.getByRole('button', { name: /^套用/ }).tap();
+  await suggest.waitFor({ state: 'hidden' });
+  const recategorized = (await fin(`/transactions?workspace=${ws}&limit=100`)).entries
+    .filter((item) => Math.abs(item.amount) === 32100)
+    .map((item) => item.category);
+  assert.deepEqual(recategorized, ['交通', '交通']);
   await strip.getByRole('tab', { name: '預算' }).tap();
   assert.equal(
     await bar
