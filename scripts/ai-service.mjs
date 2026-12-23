@@ -31,9 +31,36 @@ const defaults = {
   // to the endpoint above, which may be a gateway to cloud models.
   financeEndpoint: '',
   financeModel: '',
+  // 待確認: tries per sentence or photo, and minutes between them.
+  financeAttempts: 3,
+  financeRetryMinutes: 1,
 };
 /** Added after schema 1; files written before them stay valid. */
-const OPTIONAL_KEYS = ['financeEndpoint', 'financeModel'];
+const OPTIONAL_KEYS = [
+  'financeEndpoint',
+  'financeModel',
+  'financeAttempts',
+  'financeRetryMinutes',
+];
+/**
+ * Allowed ranges of the finance retry settings.
+ * @type {Record<'financeAttempts' | 'financeRetryMinutes', [number, number, string]>}
+ */
+const FINANCE_LIMITS = {
+  financeAttempts: [1, 10, '理財 AI 嘗試次數必須介於 1–10'],
+  financeRetryMinutes: [1, 1440, '理財 AI 重試間隔必須介於 1–1440 分鐘'],
+};
+/**
+ * @param {keyof typeof FINANCE_LIMITS} key
+ * @param {unknown} value
+ */
+function financeLimit(key, value) {
+  const [min, max, message] = FINANCE_LIMITS[key];
+  const number = Number(value);
+  if (!Number.isInteger(number) || number < min || number > max)
+    throw new ContentError(message, 400);
+  return number;
+}
 
 /**
  * A finance endpoint: empty, or an OpenAI-compatible URL on this machine or
@@ -273,6 +300,8 @@ function parseStoredSettings(input) {
     archifyPathSetting(value.archifyPath);
     checkRepoFolders(value.repoFolders);
     financeEndpointSetting(value.financeEndpoint);
+    financeLimit('financeAttempts', value.financeAttempts);
+    financeLimit('financeRetryMinutes', value.financeRetryMinutes);
   } catch {
     throw storedSettingsError('伺服器設定檔欄位值無效，請檢查原檔');
   }
@@ -399,6 +428,14 @@ export function createAiService(
           payload.financeModel === undefined
             ? current.financeModel
             : text(payload.financeModel, 200, '理財模型'),
+        financeAttempts:
+          payload.financeAttempts === undefined
+            ? current.financeAttempts
+            : financeLimit('financeAttempts', payload.financeAttempts),
+        financeRetryMinutes:
+          payload.financeRetryMinutes === undefined
+            ? current.financeRetryMinutes
+            : financeLimit('financeRetryMinutes', payload.financeRetryMinutes),
       };
       await mkdir(root, { recursive: true });
       const temp = `${file}.${randomUUID()}.tmp`;

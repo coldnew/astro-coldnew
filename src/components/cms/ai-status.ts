@@ -14,6 +14,9 @@ export type AiPublicSettings = {
   /** Local model for finance AI only (一句話記帳, receipts). */
   financeEndpoint?: string;
   financeModel?: string;
+  /** 待確認: tries per item and minutes between them. */
+  financeAttempts?: number;
+  financeRetryMinutes?: number;
   hasApiKey: boolean;
   revision: string;
   provider?: AiProvider;

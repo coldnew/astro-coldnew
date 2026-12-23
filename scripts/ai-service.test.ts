@@ -699,6 +699,26 @@ test('finance AI uses only its own local model, never the main endpoint, key or 
     financeEndpoint: 'http://127.0.0.1:11434/v1',
     financeModel: 'gemma4:e4b',
   });
+  // 待確認 retries: defaults, saved values and their ranges.
+  expect(await ai.settings()).toMatchObject({
+    financeAttempts: 3,
+    financeRetryMinutes: 1,
+  });
+  await expect(
+    ai.save({ ...(await ai.settings()), financeAttempts: 0 })
+  ).rejects.toThrow('1–10');
+  await expect(
+    ai.save({ ...(await ai.settings()), financeRetryMinutes: 1.5 })
+  ).rejects.toThrow('1–1440');
+  await ai.save({
+    ...(await ai.settings()),
+    financeAttempts: 5,
+    financeRetryMinutes: 15,
+  });
+  expect(await ai.settings()).toMatchObject({
+    financeAttempts: 5,
+    financeRetryMinutes: 15,
+  });
   await ai.generate({ instruction: '記帳', context: '{}', use: 'finance' });
   await ai.generate({ instruction: '摘要', context: '{}' });
   expect(calls).toEqual([

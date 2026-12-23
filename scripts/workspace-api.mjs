@@ -636,6 +636,13 @@ export function createWorkspaceApi({
     // Only the finance model (local, 設定 → AI), never the notes endpoint.
     generate: (request, signal) =>
       ai.generate({ ...request, use: 'finance' }, signal),
+    limits: async () => {
+      const settings = await ai.settings();
+      return {
+        attempts: settings.financeAttempts,
+        delay: settings.financeRetryMinutes * 60_000,
+      };
+    },
   });
   setTimeout(() => void finance.resumeInbox(), 3000).unref?.();
   const publications = createPublicationStore(publicationsRoot, {

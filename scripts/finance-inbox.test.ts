@@ -24,7 +24,12 @@ it('keeps a sentence, reads it later with its own day, and survives a restart', 
     if (down) throw new Error('無法連線到理財 AI 模型');
     return ANSWER;
   }) as never;
-  const inbox = createFinanceInbox({ dir, generate, context, retryDelay: 150 });
+  const inbox = createFinanceInbox({
+    dir,
+    generate,
+    context,
+    limits: async () => ({ attempts: 3, delay: 150 }),
+  });
   // A question wants an answer now: not kept.
   expect(
     await inbox.add('w', { text: '這個月吃飯花多少？', today: '2026-12-20' })

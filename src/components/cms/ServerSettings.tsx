@@ -546,6 +546,39 @@ export function ServerSettings({
                           AI。
                         </small>
                       </label>
+                      <label>
+                        背景整理嘗試次數
+                        <input
+                          type="number"
+                          min={1}
+                          max={10}
+                          required
+                          value={settings.financeAttempts ?? 3}
+                          onChange={(event) =>
+                            update({
+                              financeAttempts: Number(event.target.value),
+                            })
+                          }
+                        />
+                      </label>
+                      <label>
+                        重試間隔（分鐘）
+                        <input
+                          type="number"
+                          min={1}
+                          max={1440}
+                          required
+                          value={settings.financeRetryMinutes ?? 1}
+                          onChange={(event) =>
+                            update({
+                              financeRetryMinutes: Number(event.target.value),
+                            })
+                          }
+                        />
+                        <small>
+                          一句話或收據整理失敗時，隔這麼久自動再試，直到用完次數；之後可在總覽的整理佇列按「重試」。每次最多等「請求逾時」秒。
+                        </small>
+                      </label>
                       <button
                         type="button"
                         disabled={busy || changed || !settings.financeModel}

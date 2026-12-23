@@ -42,14 +42,15 @@ const MAX_ITEMS = 200;
  *   dir: string,
  *   generate: Generate,
  *   context: (workspace: string) => Promise<{ accounts: { id: string, name: string }[], categories: { path: string, kind: string }[] }>,
- *   retryDelay?: number,
+ *   limits?: () => Promise<{ attempts: number, delay: number }>,
  * }} options
  */
 export function createFinanceInbox({
   dir,
   generate,
   context,
-  retryDelay = 60_000,
+  // Tries per item and milliseconds between them (設定 → AI → 理財 AI).
+  limits = async () => ({ attempts: MAX_ATTEMPTS, delay: 60_000 }),
 }) {
   const file = path.join(dir, 'inbox.json');
   const photoFile = (/** @type {string} */ id) => path.join(dir, `${id}.jpg`);
@@ -104,12 +105,15 @@ export function createFinanceInbox({
     attempts,
     log,
   });
-  /** @param {InboxItem} item */
-  const due = (item) =>
+  /**
+   * @param {InboxItem} item
+   * @param {{ attempts: number, delay: number }} limit
+   */
+  const due = (item, limit) =>
     item.status === 'queued' ||
     (item.status === 'failed' &&
-      item.attempts < MAX_ATTEMPTS &&
-      Date.now() - Date.parse(item.triedAt) >= retryDelay);
+      item.attempts < limit.attempts &&
+      Date.now() - Date.parse(item.triedAt) >= limit.delay);
 
   /** Reads queued items one after another; failed ones again later. */
   async function work() {
@@ -117,7 +121,9 @@ export function createFinanceInbox({
     running = true;
     try {
       const list = await load();
-      for (let item = list.find(due); item; item = list.find(due)) {
+      const limit = await limits();
+      const next = () => list.find((item) => due(item, limit));
+      for (let item = next(); item; item = next()) {
         item.status = 'working';
         item.attempts++;
         item.triedAt = new Date().toISOString();
@@ -170,16 +176,16 @@ export function createFinanceInbox({
             error: item.status === 'failed' ? item.error : '',
             reply: reply.slice(0, 4000),
           },
-        ].slice(-MAX_ATTEMPTS);
+        ].slice(-5);
         await save();
       }
       if (
         list.some(
-          (item) => item.status === 'failed' && item.attempts < MAX_ATTEMPTS
+          (item) => item.status === 'failed' && item.attempts < limit.attempts
         )
       ) {
         clearTimeout(timer);
-        timer = setTimeout(() => void work(), retryDelay);
+        timer = setTimeout(() => void work(), limit.delay);
         timer.unref?.();
       }
     } finally {

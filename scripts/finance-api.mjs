@@ -45,10 +45,15 @@ const unavailable = (/** @type {string} */ message) => {
  * @param {string} root
  * @param {Pick<ContentStore, 'read' | 'list'>} notes
  * @param {Pick<ReturnType<typeof createWorkspaceRegistry>, 'require'>} workspaces
- * @param {{ generate?: import('./finance-inbox.mjs').Generate }} [options]
+ * @param {{ generate?: import('./finance-inbox.mjs').Generate, limits?: () => Promise<{ attempts: number, delay: number }> }} [options]
  *   `generate`: the finance model (local only), for 待確認's background reading
  */
-export function createFinanceApi(root, notes, workspaces, { generate } = {}) {
+export function createFinanceApi(
+  root,
+  notes,
+  workspaces,
+  { generate, limits } = {}
+) {
   /** @type {Promise<FinanceStore> | undefined} */
   let pending;
   const store = () =>
@@ -98,6 +103,7 @@ export function createFinanceApi(root, notes, workspaces, { generate } = {}) {
     ? createFinanceInbox({
         dir: path.join(root, 'finance', 'inbox'),
         generate,
+        limits,
         // Names only, read when the item is: no balances or history.
         context: async (workspace) => {
           const { accounts, categories } = (await store()).overview(workspace);
