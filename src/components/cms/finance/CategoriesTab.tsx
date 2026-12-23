@@ -2,6 +2,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { uniqueId } from '../browser-utils';
 import { type Category, categoryTree } from '../finance-app-model';
+import { ask, askText } from './ask';
 import { CategorySuggestions } from './CategorySuggestions';
 import { missingCategories } from './category-template';
 import type { Shared } from './finance-types';
@@ -44,9 +45,10 @@ export function CategoriesTab({
     );
     if (!missing.length) return onSaved('建議分類都已經有了');
     if (
-      !window.confirm(
-        `新增 ${missing.length} 個建議分類？已有的分類與交易不會改動。`
-      )
+      !(await ask(
+        `新增 ${missing.length} 個建議分類？已有的分類與交易不會改動。`,
+        '新增'
+      ))
     )
       return;
     const ids = new Map(
@@ -73,9 +75,9 @@ export function CategoriesTab({
     }
   };
   const rename = async (item: Category) => {
-    const next = window
-      .prompt('分類名稱（所有交易會一起改名）', item.name)
-      ?.trim();
+    const next = (
+      await askText('分類名稱（所有交易會一起改名）', item.name, '改名')
+    )?.trim();
     if (!next || next === item.name) return;
     try {
       await call('/categories/update', { id: item.id, name: next });
@@ -85,7 +87,7 @@ export function CategoriesTab({
     }
   };
   const setIcon = async (item: Category) => {
-    const icon = window.prompt('圖示（一個 emoji，留白清除）', item.icon);
+    const icon = await askText('圖示（一個 emoji，留白清除）', item.icon);
     if (icon === null) return;
     try {
       await call('/categories/update', { id: item.id, icon: icon.trim() });
@@ -95,9 +97,11 @@ export function CategoriesTab({
     }
   };
   const remove = async (item: Category) => {
-    const target = window.prompt(
+    const target = await askText(
       `刪除「${item.path}」。原本的交易要移到哪個分類？（留白＝未分類）`,
-      item.parentId ? item.path.split('/')[0] : ''
+      item.parentId ? item.path.split('/')[0] : '',
+      '刪除',
+      true
     );
     if (target === null) return;
     try {

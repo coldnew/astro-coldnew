@@ -2,6 +2,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { uniqueId } from '../browser-utils';
 import { amountText, dayText, money } from '../finance-app-model';
+import { ask, askText } from './ask';
 import type { Shared } from './finance-types';
 import type { TradeDraft } from './InvestmentAccount';
 import { PortfolioSections } from './PortfolioSections';
@@ -392,8 +393,8 @@ export function InvestmentsTab({
                     <button
                       type="button"
                       aria-label={`更新價格 ${item.symbol}`}
-                      onClick={() => {
-                        const value = window.prompt(
+                      onClick={async () => {
+                        const value = await askText(
                           `${item.symbol} 今天的價格`,
                           item.price ?? ''
                         );
@@ -459,10 +460,12 @@ export function InvestmentsTab({
                 type="button"
                 className="fin-danger"
                 aria-label={`刪除投資紀錄 ${row.symbol} ${row.date}`}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    window.confirm(
-                      `刪除這筆${TRADE_LABELS[row.kind]}？對應的現金交易也會一起刪除。`
+                    await ask(
+                      `刪除這筆${TRADE_LABELS[row.kind]}？對應的現金交易也會一起刪除。`,
+                      '刪除',
+                      true
                     )
                   )
                     void act(

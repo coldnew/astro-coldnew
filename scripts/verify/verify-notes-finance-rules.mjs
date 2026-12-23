@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium, firefox } from 'playwright';
+import { installFinanceAsk } from '../helpers/finance-ask.mjs';
 import { withoutServiceWorker } from '../lib/firefox-no-service-worker.mjs';
 import { createNotesHarness } from '../lib/notes-harness.mjs';
 
@@ -109,7 +110,7 @@ try {
       payee: '全聯福利中心',
       category: '飲食/超市',
     });
-    page.on('dialog', (dialog) => void dialog.accept());
+    await installFinanceAsk(page);
     await page.goto(
       `${origin}/app?workspace=${ws}&view=finance&tab=categories`
     );

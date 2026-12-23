@@ -2,6 +2,7 @@ import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { uniqueId } from '../browser-utils';
 import { type Entry, entryCategory, money } from '../finance-app-model';
+import { ask } from './ask';
 import { BillCalendar } from './BillCalendar';
 import type { Shared } from './finance-types';
 import { addDays } from './month';
@@ -324,10 +325,12 @@ export function BillsTab({
                 type="button"
                 className="fin-danger"
                 aria-label={`刪除排程 ${row.payee}`}
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    window.confirm(
-                      `刪除排程「${row.payee || row.category}」？已記錄的交易會保留。`
+                    await ask(
+                      `刪除排程「${row.payee || row.category}」？已記錄的交易會保留。`,
+                      '刪除',
+                      true
                     )
                   )
                     void act('/schedules/delete', { id: row.id }, '已刪除排程');

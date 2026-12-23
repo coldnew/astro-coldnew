@@ -653,3 +653,15 @@
 .fin-account-sort button, .fin-group-sort button { min-width: 44px; min-height: 36px; border: 1px solid var(--fin-c-e7e6e2); border-radius: 10px; background: none; color: inherit; }
 .fin-account-sort button:disabled, .fin-group-sort button:disabled { opacity: 0.35; }
 .fin-group-sort { display: inline-flex; gap: 6px; margin-inline: 8px auto; }
+
+/* ask.ts: confirm/prompt as an iOS-style alert (centred card, two equal buttons). */
+.fin-ask { width: min(300px, calc(100vw - 48px)); padding: 0; border: 0; border-radius: 14px; background: var(--fin-bg); color: var(--fin-text); text-align: center; }
+.fin-ask::backdrop { background: color-mix(in srgb, var(--fin-text) 30%, transparent); }
+.fin-ask form { display: grid; gap: 12px; padding: 18px 16px 0; }
+.fin-ask p { margin: 0; font-size: 15px; line-height: 1.45; white-space: pre-line; }
+.fin-ask input { min-height: 36px; padding: 0 10px; border: 1px solid var(--fin-c-deddd9); border-radius: 8px; background: var(--fin-bg); color: var(--fin-text); font-size: 16px; }
+.fin-ask form > div { display: flex; flex-direction: row-reverse; margin: 0 -16px; border-top: 1px solid var(--fin-c-e7e6e2); }
+.fin-ask button { flex: 1; min-height: 44px; border: 0; background: none; color: var(--ios-tint); font-size: 16px; cursor: pointer; }
+.fin-ask button + button { border-right: 1px solid var(--fin-c-e7e6e2); }
+.fin-ask button[value='ok'] { font-weight: 600; }
+.fin-ask button.fin-ask-danger { color: var(--fin-c-b34f46); }

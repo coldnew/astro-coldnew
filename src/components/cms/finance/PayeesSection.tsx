@@ -1,6 +1,7 @@
 import { Pencil } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { money } from '../finance-app-model';
+import { ask } from './ask';
 import type { Shared } from './finance-types';
 import { likelyDuplicates } from './payee-duplicates';
 import { message } from './use-finance';
@@ -41,9 +42,10 @@ export function PayeesSection({
     const merging = payees.some((item) => item.payee === to);
     if (
       merging &&
-      !window.confirm(
-        `把「${from}」合併到「${to}」？所有交易與排程都會改用「${to}」。`
-      )
+      !(await ask(
+        `把「${from}」合併到「${to}」？所有交易與排程都會改用「${to}」。`,
+        '合併'
+      ))
     )
       return;
     try {

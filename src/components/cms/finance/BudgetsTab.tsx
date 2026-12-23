@@ -6,6 +6,7 @@ import {
   FinanceBudget,
 } from '../../FinanceBudget';
 import { amountText, cleanAmount, dayText } from '../finance-app-model';
+import { ask, askText } from './ask';
 import type { Shared } from './finance-types';
 import { shiftMonth } from './month';
 import { message } from './use-finance';
@@ -69,7 +70,7 @@ export function BudgetsTab({
     setForm({ category: '', amount: '', rollover: false, only: false });
   };
   const edit = async (line: BudgetLine, only: boolean) => {
-    const value = window.prompt(
+    const value = await askText(
       only
         ? `「${line.category || '全部支出'}」${month} 這個月的預算`
         : `「${line.category || '全部支出'}」從 ${month} 起每月的預算`,
@@ -91,11 +92,13 @@ export function BudgetsTab({
     const id = line.override ? line.id : line.defaultId;
     if (!id) return;
     if (
-      !window.confirm(
+      !(await ask(
         line.override
           ? `移除「${line.category || '全部支出'}」${month} 的本月調整？`
-          : `刪除「${line.category || '全部支出'}」的每月預算（含過去的金額紀錄）？`
-      )
+          : `刪除「${line.category || '全部支出'}」的每月預算（含過去的金額紀錄）？`,
+        line.override ? '移除' : '刪除',
+        true
+      ))
     )
       return;
     try {

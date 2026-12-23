@@ -17,6 +17,7 @@ import {
   signedAmount,
   totals,
 } from '../finance-app-model';
+import { ask } from './ask';
 import type { Shared, TransactionFilter } from './finance-types';
 import { ImportDialog } from './ImportDialog';
 import { QuickEntrySlot } from './QuickEntry';
@@ -138,9 +139,11 @@ export function TransactionsTab(
         });
       else if (action === 'delete') {
         if (
-          !window.confirm(
-            `刪除選取的 ${chosen.length} 筆交易？之後可勾選「包含已刪除」還原。`
-          )
+          !(await ask(
+            `刪除選取的 ${chosen.length} 筆交易？之後可勾選「包含已刪除」還原。`,
+            '刪除',
+            true
+          ))
         )
           return;
         for (const entry of chosen)

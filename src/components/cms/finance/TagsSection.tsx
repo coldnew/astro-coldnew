@@ -1,5 +1,6 @@
 import { Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ask } from './ask';
 import type { Shared } from './finance-types';
 import { message } from './use-finance';
 
@@ -29,7 +30,8 @@ export function TagsSection({
       : merging
         ? `把「${from}」合併到「${to}」？所有交易與排程都會改用「${to}」。`
         : '';
-    if (question && !window.confirm(question)) return;
+    if (question && !(await ask(question, merging ? '合併' : '移除', !merging)))
+      return;
     try {
       const result = await call<{ updated: number }>('/tags/rename', {
         from,

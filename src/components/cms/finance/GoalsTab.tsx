@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { CURRENCY_LIST } from '../../../../scripts/finance-currencies.mjs';
 import { uniqueId } from '../browser-utils';
 import { amountText, cleanAmount, dayText, money } from '../finance-app-model';
+import { ask } from './ask';
 import type { Shared } from './finance-types';
 import { type Goal, goalStatus } from './goals';
 import { message } from './use-finance';
@@ -243,7 +244,8 @@ export function GoalsTab({
             className="fin-danger"
             aria-label={`刪除目標 ${goal.name}`}
             onClick={async () => {
-              if (!window.confirm(`刪除目標「${goal.name}」？`)) return;
+              if (!(await ask(`刪除目標「${goal.name}」？`, '刪除', true)))
+                return;
               try {
                 await call('/goals/delete', { id: goal.id });
                 onSaved(`已刪除目標「${goal.name}」`);

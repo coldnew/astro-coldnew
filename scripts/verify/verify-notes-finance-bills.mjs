@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium, firefox } from 'playwright';
 import { validateFinanceSource as validate } from '../finance-source.mjs';
+import { installFinanceAsk } from '../helpers/finance-ask.mjs';
 import { withoutServiceWorker } from '../lib/firefox-no-service-worker.mjs';
 import { createNotesHarness } from '../lib/notes-harness.mjs';
 
@@ -114,7 +115,7 @@ try {
     });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    page.on('dialog', (dialog) => void dialog.accept());
+    await installFinanceAsk(page);
     await page.goto(`${origin}/app?workspace=${ws}&view=finance&tab=bills`);
     const app = page.getByRole('region', { name: '理財' });
     await app

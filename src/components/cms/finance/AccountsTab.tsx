@@ -18,6 +18,7 @@ import {
   monogram,
   movedOrder,
 } from './account-list';
+import { ask } from './ask';
 import { creditUsage } from './credit';
 import type { Account, Shared } from './finance-types';
 import { RatesSection } from './RatesSection';
@@ -96,9 +97,11 @@ export function AccountsTab({
     );
   const remove = async (account: Account) => {
     if (
-      !window.confirm(
-        `刪除帳戶「${account.name}」？只有沒有交易的帳戶可以刪除。`
-      )
+      !(await ask(
+        `刪除帳戶「${account.name}」？只有沒有交易的帳戶可以刪除。`,
+        '刪除',
+        true
+      ))
     )
       return;
     try {

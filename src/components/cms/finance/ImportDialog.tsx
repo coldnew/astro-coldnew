@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ask } from './ask';
 import type { Overview } from './finance-types';
 import { message, type useFinance } from './use-finance';
 
@@ -279,9 +280,11 @@ export function ImportDialog({
                     className="fin-danger"
                     onClick={async () => {
                       if (
-                        !window.confirm(
-                          `撤銷「${item.fileName}」匯入的 ${item.count} 筆交易？`
-                        )
+                        !(await ask(
+                          `撤銷「${item.fileName}」匯入的 ${item.count} 筆交易？`,
+                          '撤銷',
+                          true
+                        ))
                       )
                         return;
                       try {
