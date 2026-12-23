@@ -4,6 +4,7 @@ import {
   FINANCE_SOURCE_FORMAT,
   FINANCE_SOURCE_VERSION,
   FINANCE_TABLES,
+  upgradeFinanceSource,
   validateFinanceSource,
 } from './finance-source.mjs';
 
@@ -188,12 +189,17 @@ function parseCsv(text, file) {
   if (quoted) fail(`${file} 的引號沒有結束`);
   if (row.length > 1 || row[0]) rows.push(row);
   const [header, ...body] = rows;
-  if (header?.join(',') !== PRICE_COLUMNS.join(','))
+  // Columns by name: a folder from an older version may lack newer ones (the upgrade adds them).
+  if (
+    !header ||
+    new Set(header).size !== header.length ||
+    header.some((column) => !PRICE_COLUMNS.includes(column))
+  )
     fail(`${file} 的標題列必須是 ${PRICE_COLUMNS.join(',')}`);
   return body.map((fields, index) => {
-    if (fields.length !== PRICE_COLUMNS.length)
+    if (fields.length !== header.length)
       fail(`${file} 第 ${index + 2} 行欄位數不對`);
-    return Object.fromEntries(PRICE_COLUMNS.map((c, i) => [c, fields[i]]));
+    return Object.fromEntries(header.map((c, i) => [c, fields[i]]));
   });
 }
 
@@ -202,14 +208,22 @@ function parseCsv(text, file) {
  * @param {Map<string, string>} files
  */
 export function joinFinanceSource(files) {
-  /** @type {Record<string, any>} */
-  const value = {
-    format: FINANCE_SOURCE_FORMAT,
-    version: FINANCE_SOURCE_VERSION,
+  /** One partial ledger per workspace, each upgraded from its own version. */
+  /** @type {Map<string, Record<string, any>>} */
+  const parts = new Map();
+  /** @param {string} ws */
+  const part = (ws) => {
+    let found = parts.get(ws);
+    if (!found) {
+      found = {
+        format: FINANCE_SOURCE_FORMAT,
+        version: FINANCE_SOURCE_VERSION,
+      };
+      for (const key of Object.keys(FINANCE_TABLES)) found[key] = [];
+      parts.set(ws, found);
+    }
+    return found;
   };
-  for (const key of Object.keys(FINANCE_TABLES)) value[key] = [];
-  /** @type {Set<number>} */
-  const versions = new Set();
   /** @param {string} text @param {string} file */
   const parseLines = (text, file) => {
     /** @type {Record<string, any>[]} */
@@ -236,9 +250,9 @@ export function joinFinanceSource(files) {
       const list = line[field] ?? [];
       if (!Array.isArray(list)) fail(`${ws} 的 ${field} 必須是陣列`);
       for (const child of list)
-        value[key].push({ ...child, [foreign]: line.id });
+        part(ws)[key].push({ ...child, [foreign]: line.id });
     }
-    value[parent].push(row);
+    part(ws)[parent].push(row);
   };
   for (const [file, text] of files) {
     const slash = file.indexOf('/');
@@ -257,7 +271,7 @@ export function joinFinanceSource(files) {
         !Number.isInteger(manifest?.version)
       )
         fail(`${file} 版本／格式無效`);
-      versions.add(manifest.version);
+      part(ws).version = manifest.version;
     } else if (name === 'sync.json') {
       let row;
       try {
@@ -265,7 +279,7 @@ export function joinFinanceSource(files) {
       } catch {
         fail(`${file} 損壞或有合併衝突`);
       }
-      value.marketSync.push({ ...row, workspace: ws });
+      part(ws).marketSync.push({ ...row, workspace: ws });
     } else if (name.startsWith('transactions/')) {
       if (!MONTH.test(name.slice(13, -6)) || !name.endsWith('.jsonl'))
         fail(`${file} 檔名必須是 transactions/YYYY-MM.jsonl`);
@@ -275,7 +289,7 @@ export function joinFinanceSource(files) {
       if (!SYMBOL.test(symbol) || !name.endsWith('.csv'))
         fail(`${file} 檔名必須是 prices/代號.csv`);
       for (const row of parseCsv(text, file))
-        value.prices.push({ workspace: ws, symbol, ...row });
+        part(ws).prices.push({ workspace: ws, symbol, ...row });
     } else {
       const key = name.slice(0, -6);
       if (
@@ -288,9 +302,20 @@ export function joinFinanceSource(files) {
       for (const line of parseLines(text, file)) take(key, ws, line);
     }
   }
-  // shortcut: one version for every workspace; per-workspace upgrades if versions ever differ.
-  if (versions.size > 1) fail('各工作區的帳本版本不一致');
-  if (versions.size) value.version = [...versions][0];
+  /** @type {Record<string, any>} */
+  const value = {
+    format: FINANCE_SOURCE_FORMAT,
+    version: FINANCE_SOURCE_VERSION,
+  };
+  for (const key of Object.keys(FINANCE_TABLES)) value[key] = [];
+  // A workspace folder copied in from an older version is upgraded on its own.
+  for (const [ws, data] of parts) {
+    if (data.version > FINANCE_SOURCE_VERSION)
+      fail(`${ws}/manifest.json 是較新的帳本版本，請先更新程式`);
+    const upgraded = upgradeFinanceSource(data);
+    for (const key of Object.keys(FINANCE_TABLES))
+      value[key].push(...(upgraded[key] ?? []));
+  }
   return validateFinanceSource(value);
 }
 

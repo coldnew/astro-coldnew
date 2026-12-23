@@ -66,6 +66,7 @@ pages/<工作區>/.finance/
 - 帳本私密：`.finance/` 在 `pages/<工作區>/` 底下，任何新的匯出或分享功能都必須略過 `.` 開頭的路徑；會加一個測試鎖住發布與匯出不含 `.finance`。
 - 每日 Git 備份的路徑清單要改為 `pages/*/.finance/`，提交訊息照舊。
 - 示範資料（`finance-demo.mjs`）走伺服器 API，自動寫成目前的格式。
+- 版本：每個工作區的 `.finance/manifest.json` 各自記錄版本，讀取時各自升級再合併；下次寫入時全部寫成目前版本。
 - 發布：`publication-store.mjs` 拒絕連到 `.` 開頭路徑的附件；匯出（`note-export.mjs`）略過 `.` 開頭的項目，兩者都有測試鎖住。
 
 ## 分批提交

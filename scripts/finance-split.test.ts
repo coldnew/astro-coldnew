@@ -92,9 +92,39 @@ it('names the file and line that is broken', async () => {
   expect(() => joinFinanceSource(unknown)).toThrow(
     'personal/notes.jsonl 不是帳本檔案'
   );
-  const versions = new Map(files);
-  versions.set('blog/manifest.json', '{"format":"notes-finance","version":13}');
-  expect(() => joinFinanceSource(versions)).toThrow('版本不一致');
+  const newer = new Map(files);
+  newer.set('blog/manifest.json', '{"format":"notes-finance","version":999}');
+  expect(() => joinFinanceSource(newer)).toThrow(
+    'blog/manifest.json 是較新的帳本版本'
+  );
+});
+
+it('upgrades a workspace folder copied in from an older version on its own', async () => {
+  store.createAccount('personal', {
+    id: randomUUID(),
+    name: '錢包',
+    currency: 'TWD',
+    opening: '0',
+  });
+  const files = splitFinanceSource(await ledger());
+  // A v13 folder: closes without open, high, low and volume.
+  files.set('blog/manifest.json', '{"format":"notes-finance","version":13}');
+  files.set('blog/prices/VT.csv', 'date,price,source\n2026-12-01,10000,手動\n');
+  const joined = joinFinanceSource(files);
+  expect(joined.accounts.map((row) => row.workspace)).toEqual(['personal']);
+  expect(joined.prices).toEqual([
+    {
+      workspace: 'blog',
+      symbol: 'VT',
+      date: '2026-12-01',
+      price: '10000',
+      open: '',
+      high: '',
+      low: '',
+      volume: '',
+      source: '手動',
+    },
+  ]);
 });
 
 it('moves the ledger into each workspace, keeps writing there, and moves it back', async () => {
