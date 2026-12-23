@@ -223,99 +223,6 @@ export function InvestmentsTab({
           </div>
         </div>
       ))}
-      <form className="fin-quick" aria-label="記錄投資" onSubmit={submit}>
-        <select
-          aria-label="投資類型"
-          value={form.kind}
-          onChange={(event) =>
-            setForm({ ...form, kind: event.target.value as Trade['kind'] })
-          }
-        >
-          {Object.entries(TRADE_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="交易帳戶"
-          value={form.accountId}
-          onChange={(event) =>
-            setForm({ ...form, accountId: event.target.value })
-          }
-        >
-          {brokers.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-        <input
-          aria-label="代號"
-          placeholder="代號（2330、AAPL）"
-          value={form.symbol}
-          onChange={(event) => setForm({ ...form, symbol: event.target.value })}
-        />
-        <input
-          aria-label="名稱"
-          placeholder="名稱（選填）"
-          value={form.name}
-          onChange={(event) => setForm({ ...form, name: event.target.value })}
-        />
-        <input
-          aria-label="投資日期"
-          type="date"
-          value={form.date}
-          onChange={(event) => setForm({ ...form, date: event.target.value })}
-        />
-        {form.kind === 'dividend' ? (
-          <input
-            aria-label="股利金額"
-            inputMode="decimal"
-            placeholder="股利金額"
-            value={form.amount}
-            onChange={(event) =>
-              setForm({ ...form, amount: event.target.value })
-            }
-          />
-        ) : (
-          <input
-            ref={quantityRef}
-            aria-label={form.kind === 'split' ? '拆股比例' : '數量'}
-            inputMode="decimal"
-            placeholder={form.kind === 'split' ? '比例（1 拆 2 填 2）' : '股數'}
-            value={form.quantity}
-            onChange={(event) =>
-              setForm({ ...form, quantity: event.target.value })
-            }
-          />
-        )}
-        {(form.kind === 'buy' || form.kind === 'sell') && (
-          <>
-            <input
-              aria-label="成交價"
-              inputMode="decimal"
-              placeholder="成交價"
-              value={form.price}
-              onChange={(event) =>
-                setForm({ ...form, price: event.target.value })
-              }
-            />
-            <input
-              aria-label="手續費"
-              inputMode="decimal"
-              placeholder="手續費＋稅"
-              value={form.fee}
-              onChange={(event) =>
-                setForm({ ...form, fee: event.target.value })
-              }
-            />
-          </>
-        )}
-        <button type="submit" className="fin-primary">
-          <Plus size={15} aria-hidden="true" /> 記錄
-        </button>
-      </form>
       {held.length ? (
         <div className="fin-table-scroll">
           <table className="fin-table fin-holdings-table" aria-label="持股">
@@ -417,6 +324,100 @@ export function InvestmentsTab({
       ) : (
         <p className="fin-muted">還沒有持股。</p>
       )}
+      {/* Holdings first: they are what this tab is for; recording a trade is rarer. */}
+      <form className="fin-quick" aria-label="記錄投資" onSubmit={submit}>
+        <select
+          aria-label="投資類型"
+          value={form.kind}
+          onChange={(event) =>
+            setForm({ ...form, kind: event.target.value as Trade['kind'] })
+          }
+        >
+          {Object.entries(TRADE_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="交易帳戶"
+          value={form.accountId}
+          onChange={(event) =>
+            setForm({ ...form, accountId: event.target.value })
+          }
+        >
+          {brokers.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </select>
+        <input
+          aria-label="代號"
+          placeholder="代號（2330、AAPL）"
+          value={form.symbol}
+          onChange={(event) => setForm({ ...form, symbol: event.target.value })}
+        />
+        <input
+          aria-label="名稱"
+          placeholder="名稱（選填）"
+          value={form.name}
+          onChange={(event) => setForm({ ...form, name: event.target.value })}
+        />
+        <input
+          aria-label="投資日期"
+          type="date"
+          value={form.date}
+          onChange={(event) => setForm({ ...form, date: event.target.value })}
+        />
+        {form.kind === 'dividend' ? (
+          <input
+            aria-label="股利金額"
+            inputMode="decimal"
+            placeholder="股利金額"
+            value={form.amount}
+            onChange={(event) =>
+              setForm({ ...form, amount: event.target.value })
+            }
+          />
+        ) : (
+          <input
+            ref={quantityRef}
+            aria-label={form.kind === 'split' ? '拆股比例' : '數量'}
+            inputMode="decimal"
+            placeholder={form.kind === 'split' ? '比例（1 拆 2 填 2）' : '股數'}
+            value={form.quantity}
+            onChange={(event) =>
+              setForm({ ...form, quantity: event.target.value })
+            }
+          />
+        )}
+        {(form.kind === 'buy' || form.kind === 'sell') && (
+          <>
+            <input
+              aria-label="成交價"
+              inputMode="decimal"
+              placeholder="成交價"
+              value={form.price}
+              onChange={(event) =>
+                setForm({ ...form, price: event.target.value })
+              }
+            />
+            <input
+              aria-label="手續費"
+              inputMode="decimal"
+              placeholder="手續費＋稅"
+              value={form.fee}
+              onChange={(event) =>
+                setForm({ ...form, fee: event.target.value })
+              }
+            />
+          </>
+        )}
+        <button type="submit" className="fin-primary">
+          <Plus size={15} aria-hidden="true" /> 記錄
+        </button>
+      </form>
       {held.length > 0 && (
         <PortfolioSections
           call={call}

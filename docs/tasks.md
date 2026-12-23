@@ -3651,3 +3651,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-REPORT-FMT01 報表金額排版（2026-12-23）：手機的回顧分類列固定 6.5em 欄寬放不下「TWD 5,721.00」而溢出到右緣，改為 `auto` 欄寬並靠右；`chartMoney` 的 compact 格式加 `useGrouping: true`（zh-TW compact 在一萬以下不加千分位）。驗證：Carryseed iPhone 目視；`verify-notes-finance-reports` 通過。發版評估：patch。
 
 - [x] FIN-ACCOUNTS-FMT01 帳戶金額簡寫（2026-12-23，手機重新設計後續）：帳戶列與群組合計改用 `rowMoney`（主幣別不加代碼、整數不顯示小數）。驗證：Carryseed iPhone 目視；`verify-notes-finance*` 12 支 chromium 通過。發版評估：patch。
+
+- [x] FIN-INVEST-ORDER01 投資頁順序（2026-12-23，Carryseed iPhone 實測）：手機上要捲過整個交易表單才看到持股；`InvestmentsTab` 把「記錄投資」表單移到持股表之後（桌面同樣）。驗證：`verify-notes-finance-invest` 通過。發版評估：patch。
