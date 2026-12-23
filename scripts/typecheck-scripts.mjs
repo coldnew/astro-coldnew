@@ -90,6 +90,7 @@ export const COVERED = [
   'scripts/finance-parse.mjs',
   'scripts/finance-tiingo.mjs',
   'scripts/finance-source.mjs',
+  'scripts/finance-split.mjs',
   'scripts/finance-store.mjs',
   'scripts/finance-store/accounts.mjs',
   'scripts/finance-store/budgets.mjs',

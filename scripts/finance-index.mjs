@@ -12,10 +12,8 @@ if (
   throw Error('Usage: finance-index.mjs --init | --check | --rebuild');
 if (mode === '--init') await mkdir(workspaceDir(), { recursive: true });
 const root = await realpath(workspaceDir());
-if (mode !== '--init') {
-  await access(path.join(root, 'finance/ledger.json'));
-  await access(path.join(root, 'finance/manifest.json'));
-}
+// ledger.json is gone once the ledger lives in each workspace (finance:split).
+if (mode !== '--init') await access(path.join(root, 'finance/manifest.json'));
 if (mode === '--check') {
   const source = createFinanceSource(root);
   const { value } = source.read();

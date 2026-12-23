@@ -26,7 +26,10 @@ const fail = (message) => {
   throw new ContentError(`財務來源：${message}`, 409);
 };
 
-/** Rows stored inside their parent's line: key → [parent, foreign key, field]. */
+/**
+ * Rows stored inside their parent's line: key → [parent, foreign key, field].
+ * @type {Record<string, [string, string, string]>}
+ */
 const CHILDREN = {
   postings: ['transactions', 'transactionId', 'postings'],
   splits: ['transactions', 'transactionId', 'splits'],
@@ -225,6 +228,7 @@ export function joinFinanceSource(files) {
   };
   /** @param {string} parent @param {string} ws @param {Record<string, any>} line */
   const take = (parent, ws, line) => {
+    /** @type {Record<string, any>} */
     const row = { ...line, workspace: ws };
     for (const [key, [owner, foreign, field]] of Object.entries(CHILDREN)) {
       if (owner !== parent) continue;

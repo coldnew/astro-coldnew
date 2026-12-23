@@ -96,3 +96,57 @@ it('names the file and line that is broken', async () => {
   versions.set('blog/manifest.json', '{"format":"notes-finance","version":13}');
   expect(() => joinFinanceSource(versions)).toThrow('版本不一致');
 });
+
+it('moves the ledger into each workspace, keeps writing there, and moves it back', async () => {
+  const { openFinanceDatabase } = await import('./finance-store/schema.mjs');
+  const wallet = store.createAccount('personal', {
+    id: randomUUID(),
+    name: '錢包',
+    currency: 'TWD',
+    opening: '100',
+  });
+  const before = await ledger();
+  store.close();
+  const opened = await openFinanceDatabase(root);
+  opened.atomic(() => opened.source?.convert(opened.db, true));
+  opened.db.close();
+  const ledgerFile = path.join(root, 'finance/ledger.json');
+  await expect(readFile(ledgerFile)).rejects.toThrow();
+  expect(JSON.parse(await readFile(`${ledgerFile}.migrated`, 'utf8'))).toEqual(
+    before
+  );
+  const folder = path.join(root, 'pages/personal/.finance');
+  expect(await readFile(path.join(folder, 'accounts.jsonl'), 'utf8')).toContain(
+    '錢包'
+  );
+
+  // A write lands in this month's file; another store reading the files sees it.
+  store = await createFinanceStore(root);
+  store.createTransaction('personal', {
+    id: randomUUID(),
+    accountId: wallet.id,
+    kind: 'expense',
+    amount: '30',
+    date: '2026-12-08',
+    category: '飲食',
+  });
+  expect(store.sourceFile).toBe(path.join(root, 'pages', '*', '.finance'));
+  expect(
+    await readFile(path.join(folder, 'transactions/2026-12.jsonl'), 'utf8')
+  ).toContain('"amount":-3000');
+  const other = await createFinanceStore(root);
+  try {
+    expect(other.exportData('personal').transactions).toHaveLength(1);
+  } finally {
+    other.close();
+  }
+
+  // Moving back writes ledger.json with everything, including the new entry.
+  store.close();
+  const back = await openFinanceDatabase(root);
+  back.atomic(() => back.source?.convert(back.db, false));
+  back.db.close();
+  expect((await ledger()).transactions).toHaveLength(1);
+  await expect(readFile(path.join(folder, 'accounts.jsonl'))).rejects.toThrow();
+  store = await createFinanceStore(root);
+});

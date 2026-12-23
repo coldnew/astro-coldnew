@@ -4,6 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ContentError } from './content-store.mjs';
 import { CURRENCIES } from './finance-currencies.mjs';
+import {
+  canonicalFinanceSource,
+  joinFinanceSource,
+  splitFinanceSource,
+} from './finance-split.mjs';
 
 /** @import { FinanceDb, FinanceRow } from './finance-types' */
 
@@ -1056,7 +1061,15 @@ export function createFinanceSource(root) {
     regular(directory, true);
   }
   const file = path.join(directory, 'ledger.json'),
-    marker = path.join(directory, 'manifest.json');
+    marker = path.join(directory, 'manifest.json'),
+    pages = path.join(root, 'pages');
+  /** @param {'ledger.json' | 'split'} source */
+  const writeManifest = (source) =>
+    atomicFile(
+      marker,
+      encode({ format: FINANCE_SOURCE_FORMAT, version: 1, source })
+    );
+  /** @returns {false | 'ledger.json' | 'split'} */
   function manifest() {
     if (!regular(marker)) return false;
     let value;
@@ -1069,13 +1082,49 @@ export function createFinanceSource(root) {
       !exactKeys(value, ['format', 'version', 'source']) ||
       value.format !== FINANCE_SOURCE_FORMAT ||
       value.version !== 1 ||
-      value.source !== 'ledger.json'
+      !['ledger.json', 'split'].includes(value.source)
     )
       fail('manifest.json 版本／格式無效');
-    return true;
+    return value.source;
   }
+  /** Every `pages/<workspace>/.finance/` file, keyed `<workspace>/<path>`. */
+  function splitFiles() {
+    /** @type {Map<string, string>} */
+    const files = new Map();
+    if (!regular(pages, true)) return files;
+    /** @param {string} folder @param {string} key */
+    const walk = (folder, key) => {
+      for (const entry of fs.readdirSync(folder).sort()) {
+        if (entry.startsWith('.') || entry.endsWith('.tmp')) continue;
+        const full = path.join(folder, entry);
+        const info = fs.lstatSync(full);
+        if (info.isSymbolicLink()) fail(`${key}/${entry} 不可為連結`);
+        if (info.isDirectory()) walk(full, `${key}/${entry}`);
+        else if (info.isFile())
+          files.set(`${key}/${entry}`, fs.readFileSync(full, 'utf8'));
+      }
+    };
+    for (const workspace of fs.readdirSync(pages).sort()) {
+      const folder = path.join(pages, workspace, '.finance');
+      if (!/^[a-z0-9-]{1,80}$/.test(workspace)) continue;
+      if (!regular(folder, true)) continue;
+      walk(folder, workspace);
+    }
+    return files;
+  }
+  /** @param {Map<string, string>} files */
+  const filesDigest = (files) =>
+    sourceDigest(
+      [...files]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([key, text]) => `${key}\0${sourceDigest(text)}\n`)
+        .join('')
+    );
   function read() {
-    manifest();
+    if (manifest() === 'split') {
+      const files = splitFiles();
+      return { value: joinFinanceSource(files), digest: filesDigest(files) };
+    }
     if (!regular(file))
       fail('ledger.json 遺失，請從 Git 還原；不會以空帳目覆蓋');
     const raw = fs.readFileSync(file, 'utf8');
@@ -1087,6 +1136,29 @@ export function createFinanceSource(root) {
     }
     return { value: validateFinanceSource(value), digest: sourceDigest(raw) };
   }
+  /**
+   * Write only the files that changed, then remove ledger files that are gone
+   * (an emptied month). Each file is atomic; a crash part-way leaves a stale
+   * cache that the next refresh rebuilds from the files.
+   * @param {Map<string, string>} next
+   */
+  function writeSplit(next) {
+    const current = splitFiles();
+    for (const [key, text] of next) {
+      if (current.get(key) === text) continue;
+      const target = path.join(pages, ...splitKey(key));
+      fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
+      atomicFile(target, text);
+    }
+    for (const key of current.keys())
+      if (!next.has(key)) fs.unlinkSync(path.join(pages, ...splitKey(key)));
+    return filesDigest(next);
+  }
+  /** `<workspace>/<path>` → path parts under pages/ */
+  const splitKey = (/** @type {string} */ key) => {
+    const [workspace, ...rest] = key.split('/');
+    return [workspace, '.finance', ...rest];
+  };
   /**
    * @param {FinanceDb} db
    * @param {string} digest
@@ -1122,7 +1194,7 @@ export function createFinanceSource(root) {
   }
   /** @param {FinanceDb} db */
   function persist(db) {
-    const raw = encode(dumpFinanceSource(db));
+    const value = dumpFinanceSource(db);
     // Durable source precedes cache COMMIT. A crash can only leave a stale cache.
     const current = read();
     const indexed = db
@@ -1130,8 +1202,50 @@ export function createFinanceSource(root) {
       .get();
     if (current.digest !== indexed?.digest)
       fail('來源檔在寫入期間改變，請重新載入後重試');
+    if (manifest() === 'split') {
+      remember(db, writeSplit(splitFinanceSource(value)));
+      return;
+    }
+    const raw = encode(value);
     if (current.digest !== sourceDigest(raw)) atomicFile(file, raw);
     remember(db, sourceDigest(raw));
+  }
+  /**
+   * The ledger moves into each workspace's `.finance/` (or, `toSplit` false,
+   * back into ledger.json). Run inside `atomic`, which holds the write lock.
+   * The files must join back to exactly the same ledger before the switch.
+   * @param {FinanceDb} db
+   * @param {boolean} toSplit
+   */
+  function convert(db, toSplit) {
+    const value = dumpFinanceSource(db);
+    const mode = manifest();
+    if (toSplit && mode === 'split') fail('帳本已經存放在各工作區');
+    if (!toSplit && mode !== 'split') fail('帳本已經是 ledger.json');
+    if (toSplit) {
+      const files = splitFinanceSource(value);
+      const same =
+        JSON.stringify(canonicalFinanceSource(joinFinanceSource(files))) ===
+        JSON.stringify(canonicalFinanceSource(value));
+      if (!same) fail('切開後無法組回相同的帳本，未做任何變更');
+      if (splitFiles().size) fail('工作區裡已有 .finance 檔案，請先確認後移除');
+      const digest = writeSplit(files);
+      writeManifest('split');
+      remember(db, digest);
+      if (regular(file)) fs.renameSync(file, `${file}.migrated`);
+    } else {
+      const raw = encode(value);
+      atomicFile(file, raw);
+      writeManifest('ledger.json');
+      remember(db, sourceDigest(raw));
+      // ledger.json holds everything now; stale .finance files would only mislead.
+      writeSplit(new Map());
+    }
+    return {
+      workspaces: new Set(
+        [...splitFinanceSource(value).keys()].map((key) => key.split('/')[0])
+      ).size,
+    };
   }
   /**
    * @param {FinanceDb} db
@@ -1142,6 +1256,10 @@ export function createFinanceSource(root) {
       db.prepare('SELECT 1 FROM finance_source_state WHERE id=1').get()
     );
     const marked = manifest();
+    if (marked === 'split') {
+      refresh(db, true);
+      return;
+    }
     const exists = regular(file);
     if (!exists && (registered || marked))
       fail('ledger.json 遺失，請從 Git 還原；不會從舊索引反向覆蓋');
@@ -1155,15 +1273,16 @@ export function createFinanceSource(root) {
         fail('既有資料庫與來源檔不同，請保留備份後先確認遷移來源');
     }
     refresh(db, true);
-    if (!marked)
-      atomicFile(
-        marker,
-        encode({
-          format: FINANCE_SOURCE_FORMAT,
-          version: 1,
-          source: 'ledger.json',
-        })
-      );
+    if (!marked) writeManifest('ledger.json');
   }
-  return { file, read, refresh, persist, initialize };
+  return {
+    get file() {
+      return manifest() === 'split' ? path.join(pages, '*', '.finance') : file;
+    },
+    read,
+    refresh,
+    persist,
+    initialize,
+    convert,
+  };
 }

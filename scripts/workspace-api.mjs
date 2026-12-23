@@ -795,6 +795,8 @@ export function createWorkspaceApi({
             'finance/ledger.json',
             'finance/manifest.json',
             'finance/receipts',
+            // The ledger once it lives in each workspace (finance:split).
+            'pages/*/.finance/*',
           ],
           { cwd: workspaceRoot, maxBuffer: 16 * 1024 * 1024 }
         )

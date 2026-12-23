@@ -516,6 +516,41 @@ it('backs the ledger up to the workspace repository once a day', async () => {
   expect(git('log', '--format=%s').trim().split('\n')).toHaveLength(1);
 });
 
+it('backs up the ledger files inside each workspace after finance:split', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { openFinanceDatabase } = await import('./finance-store/schema.mjs');
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+  git('init', '-q');
+  git('config', 'user.email', 'test@example.com');
+  git('config', 'user.name', 'Test');
+  await note('split.mdx');
+  await request('finance/accounts', {
+    path: 'split.mdx',
+    id: randomUUID(),
+    name: '現金',
+    currency: 'TWD',
+    opening: '100',
+  });
+  const moved = await openFinanceDatabase(root);
+  moved.atomic(() => moved.source?.convert(moved.db, true));
+  moved.db.close();
+  await request('finance/accounts', {
+    path: 'split.mdx',
+    id: randomUUID(),
+    name: '銀行',
+    currency: 'TWD',
+    opening: '0',
+  });
+  await api.finance.autoSync({ now: new Date('2026-11-08T02:00:00Z') });
+  const files = git('show', '--name-only', '--format=', 'HEAD');
+  expect(files).toMatch(/^pages\/[a-z0-9-]+\/\.finance\/accounts\.jsonl$/m);
+  expect(files).toContain('finance/manifest.json'); // The ledger never shows up as notes or in search.
+  const listed = JSON.stringify((await request('pages')).data);
+  expect(listed).toContain('split.mdx');
+  expect(listed).not.toContain('.finance');
+});
+
 it('saves a review as a private note once per period', async () => {
   await note('review.mdx');
   const first = await request('finance/review/note', {
