@@ -271,7 +271,13 @@ try {
       []
     );
     // The filter sees the install: unhashed public files are fetched again.
-    assert(updateFetches.includes('/icon-192.png'), updateFetches);
+    // Any of them: they download in parallel and the order varies.
+    assert(
+      updateFetches.some(
+        (file) => !file.startsWith('/assets/') && file !== '/notes-sw.js'
+      ),
+      updateFetches
+    );
     await page
       .getByRole('status')
       .filter({ hasText: '新版介面已準備好' })

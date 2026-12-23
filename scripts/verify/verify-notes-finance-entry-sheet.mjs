@@ -551,6 +551,16 @@ try {
     await app.locator('link[rel="manifest"]').getAttribute('href'),
     '/finance.webmanifest'
   );
+  // Its own icon, so 帳本 and 筆記 differ on the Home Screen.
+  const touchIcon = await app
+    .locator('link[rel="apple-touch-icon"]')
+    .getAttribute('href');
+  assert.equal(touchIcon, '/finance-apple-touch-icon.png');
+  for (const src of [touchIcon, ...manifest.icons.map((icon) => icon.src)]) {
+    assert.match(src, /^\/finance-/);
+    const icon = await fetch(`${origin}${src}`);
+    assert.equal(icon.headers.get('content-type'), 'image/png', src);
+  }
   assert.equal(
     await app
       .locator('meta[name="apple-mobile-web-app-title"]')

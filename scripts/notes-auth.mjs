@@ -142,6 +142,11 @@ const PUBLIC_PWA_PATHS = new Set([
   '/icon-192.png',
   '/icon-512.png',
   '/icon-maskable-512.png',
+  '/finance-icon.svg',
+  '/finance-apple-touch-icon.png',
+  '/finance-icon-192.png',
+  '/finance-icon-512.png',
+  '/finance-icon-maskable-512.png',
 ]);
 /** @param {string | undefined} method @param {string} pathname */
 const isPublicPwaAsset = (method, pathname) =>

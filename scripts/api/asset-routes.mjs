@@ -132,6 +132,14 @@ export function createAssetRoutes({
                 .replace('/manifest.webmanifest', '/finance.webmanifest')
                 .replace('<title>筆記工作區</title>', '<title>帳本</title>')
                 .replace(
+                  'rel="icon" href="/icon.svg"',
+                  'rel="icon" href="/finance-icon.svg"'
+                )
+                .replace(
+                  'rel="apple-touch-icon" href="/apple-touch-icon.png"',
+                  'rel="apple-touch-icon" href="/finance-apple-touch-icon.png"'
+                )
+                .replace(
                   'name="apple-mobile-web-app-title" content="筆記"',
                   'name="apple-mobile-web-app-title" content="帳本"'
                 )
