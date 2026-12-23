@@ -3681,3 +3681,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] FIN-WATCH02 觀察中的代號可以打開股票頁（2026-12-23）：`StockSheet` 加 `watching`，隱藏概覽／交易分頁、買入賣出與統計，只留價格、漲跌、圖表與今日表現；`InvestmentsTab` 以自選股的最新收盤組出零持股的資料，有無投資帳戶都能開。自選股未持有的列改成可點的按鈕，移除鈕在旁邊。`verify-notes-finance-invest` 新增：點 0050 打開行情頁、沒有買入與交易分頁、返回後移除（第一次把 App 頂端的「交易」分頁也算進去，改成只看股票頁）。Vitest 1864/1864；finance-invest、finance-app、finance-entry-sheet 通過。發版評估：minor（新功能）。
 
 - [x] FIN-TEXT05 各工作區的帳本可以是不同版本（2026-12-23）：`joinFinanceSource` 原本只接受所有工作區同一版本（shortcut），複製一個舊版工作區進來會讓整個帳本「各工作區的帳本版本不一致」而打不開；改為每個工作區組成自己的部分帳本、依自己的 `manifest.json` 版本跑 `upgradeFinanceSource`，再合併驗證；比程式新的版本直接指出 `<工作區>/manifest.json 是較新的帳本版本`。股價 CSV 改為依標題列欄名讀取（舊版缺的欄位由升級補上；目前版本缺欄位仍被驗證擋下）。驗證：`finance-split.test.ts` 新增 v13 工作區（股價缺 open／high／low／volume）與 v14 工作區合併後欄位補齊，以及較新版本的錯誤訊息。Vitest 全數通過。發版評估：patch。
+
+- [x] CON02-ORG 移除 Org 相依（2026-12-24）：`astro/org` 與 `scripts/org2mdx-all.ts` 已在 MNT-CLEAN01 移除，`uniorg-parse`、`uniorg-rehype` 卻還在 `package.json`；確認 `src`、`astro`、`scripts` 都沒有引用後解除安裝。`src/shiki/org.ts`（程式碼區塊的 Org 語法上色）與 `legacy-series.json` 不依賴它們，保留，既有文章裡的 org 程式碼區塊照常上色。驗證：`npm run build`、`notes:build`、`tsc`、Vitest 1865/1865。發版評估：none（內部相依）。
