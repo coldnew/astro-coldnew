@@ -583,7 +583,11 @@ try {
   await suggestions.waitFor();
   const suggestPrompt = prompts.at(-1);
   assert.match(suggestPrompt, /台灣大車隊/);
-  assert.doesNotMatch(suggestPrompt, /捷運/, 'a payee with history is not asked');
+  assert.doesNotMatch(
+    suggestPrompt,
+    /捷運/,
+    'a payee with history is not asked'
+  );
   assert.doesNotMatch(suggestPrompt, /321/, 'no amounts reach the model');
   assert.equal(
     await suggest.getByLabel('台灣大車隊 的分類').inputValue(),
@@ -594,7 +598,9 @@ try {
   assert.match(await suggestions.innerText(), /AI 建議/);
   await suggest.getByRole('button', { name: /^套用/ }).tap();
   await suggest.waitFor({ state: 'hidden' });
-  const recategorized = (await fin(`/transactions?workspace=${ws}&limit=100`)).entries
+  const recategorized = (
+    await fin(`/transactions?workspace=${ws}&limit=100`)
+  ).entries
     .filter((item) => Math.abs(item.amount) === 32100)
     .map((item) => item.category);
   assert.deepEqual(recategorized, ['交通', '交通']);
