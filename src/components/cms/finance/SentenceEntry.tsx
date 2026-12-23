@@ -95,6 +95,7 @@ export function SentenceEntry({
   onDone,
   inbox,
   onShowTransactions,
+  queue = true,
 }: Pick<
   Shared,
   'overview' | 'call' | 'onSaved' | 'workspace' | 'onShowTransactions'
@@ -103,6 +104,8 @@ export function SentenceEntry({
   onEdit: (draft: Draft) => void;
   onDone?: () => void;
   inbox: Inbox;
+  /** Lists items still being read (off where 整理佇列 shows them). */
+  queue?: boolean;
 }) {
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
@@ -331,12 +334,14 @@ export function SentenceEntry({
           讀取中…
         </p>
       )}
-      {note && (
+      {note && !cards.length && (
         <p className="fin-muted" role="status">
           {note}
         </p>
       )}
-      <InboxQueue inbox={inbox} items={waiting} call={call} label="整理中" />
+      {queue && (
+        <InboxQueue inbox={inbox} items={waiting} call={call} label="整理中" />
+      )}
       {answer && (
         <LedgerAnswer
           answer={answer}

@@ -48,7 +48,7 @@ export function QuickEntrySlot(props: Shared & { focus?: number }) {
     return (
       <>
         <InboxQueue inbox={inbox} call={props.call} />
-        <QuickEntry {...props} />
+        <QuickEntry {...props} inbox={inbox} />
       </>
     );
   return (
@@ -328,35 +328,39 @@ export function QuickEntry({
       ))}
     </select>
   );
+  // A draft card to fix: its fields fill the form.
+  const edit = (draft: Draft) => {
+    touched.current = true;
+    setKind(draft.kind);
+    setAmount(draft.amount);
+    setPayee(draft.payee);
+    setCategory(draft.category);
+    if (draft.accountId) setAccountId(draft.accountId);
+    setToAccountId(draft.toAccountId);
+    setDate(draft.date);
+    setMemo(draft.memo);
+    setReceipt(draft.receipt);
+    setFeedback(undefined);
+  };
+  const sentence = inbox && (
+    <SentenceEntry
+      overview={overview}
+      call={call}
+      onSaved={onSaved}
+      workspace={workspace}
+      defaultAccountId={accountId}
+      onEdit={edit}
+      onDone={onDone}
+      onShowTransactions={onShowTransactions}
+      inbox={inbox}
+      queue={sheet}
+    />
+  );
   if (open.length > 0 && sheet) {
     const picks = recentCategories(overview.payees, overview.categories, kind);
-    // A draft card to fix: its fields fill the keypad form.
-    const edit = (draft: Draft) => {
-      touched.current = true;
-      setKind(draft.kind);
-      setAmount(draft.amount);
-      setPayee(draft.payee);
-      setCategory(draft.category);
-      if (draft.accountId) setAccountId(draft.accountId);
-      setToAccountId(draft.toAccountId);
-      setDate(draft.date);
-      setMemo(draft.memo);
-      setReceipt(draft.receipt);
-      setFeedback(undefined);
-    };
     return (
       <>
-        <SentenceEntry
-          overview={overview}
-          call={call}
-          onSaved={onSaved}
-          workspace={workspace}
-          defaultAccountId={accountId}
-          onEdit={edit}
-          onDone={onDone}
-          onShowTransactions={onShowTransactions}
-          inbox={inbox ?? { items: [], reload: () => {} }}
-        />
+        {sentence}
         <form
           className="fin-entry-sheet-form"
           aria-label="記一筆"
@@ -454,91 +458,94 @@ export function QuickEntry({
       </section>
     );
   return (
-    <form
-      className="fin-quick fin-entry-quick"
-      aria-label="記一筆"
-      onSubmit={submit}
-    >
-      {kinds}
-      <input
-        ref={amountRef}
-        aria-label="金額"
-        inputMode="decimal"
-        placeholder={`金額（${currency}）`}
-        value={amount}
-        onChange={(event) => {
-          setAmount(event.target.value);
-          setFeedback(undefined);
-        }}
-      />
-      <input
-        aria-label="對象"
-        placeholder="對象（店家、人）"
-        list="fin-payees"
-        value={payee}
-        onChange={(event) => pickPayee(event.target.value)}
-      />
-      {kind !== 'transfer' && (
+    <>
+      {sentence}
+      <form
+        className="fin-quick fin-entry-quick"
+        aria-label="記一筆"
+        onSubmit={submit}
+      >
+        {kinds}
         <input
-          aria-label="分類"
-          placeholder="分類"
-          list={`fin-categories-${kind}`}
-          value={category}
+          ref={amountRef}
+          aria-label="金額"
+          inputMode="decimal"
+          placeholder={`金額（${currency}）`}
+          value={amount}
           onChange={(event) => {
-            touched.current = true;
-            setCategory(event.target.value);
+            setAmount(event.target.value);
+            setFeedback(undefined);
           }}
         />
-      )}
-      {accountField}
-      {toField}
-      {toAmountField}
-      <button type="submit" className="fin-primary" disabled={busy}>
-        <Plus size={15} aria-hidden="true" /> {busy ? '記錄中…' : '記一筆'}
-      </button>
-      <details className="fin-entry-options">
-        <summary>
-          日期、標籤與備註{' '}
-          <small>{date === dayText(new Date()) ? '今天' : date}</small>
-        </summary>
-        <div className="fin-entry-option-fields">
-          <label>
-            日期
-            <input
-              aria-label="日期"
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-            />
-          </label>
-          <label>
-            標籤
-            <input
-              aria-label="標籤"
-              placeholder="逗號分隔"
-              list="fin-tags"
-              value={tags}
-              onChange={(event) => setTags(event.target.value)}
-            />
-          </label>
-          <label>
-            備註
-            <input
-              aria-label="備註"
-              placeholder="補充說明"
-              value={memo}
-              onChange={(event) => setMemo(event.target.value)}
-            />
-          </label>
-        </div>
-      </details>
-      {notice}
-      {lists}
-      {kind !== 'transfer' && paths.length === 0 && (
-        <small className="fin-muted">
-          輸入新的分類名稱即可，之後可在「分類」整理。
-        </small>
-      )}
-    </form>
+        <input
+          aria-label="對象"
+          placeholder="對象（店家、人）"
+          list="fin-payees"
+          value={payee}
+          onChange={(event) => pickPayee(event.target.value)}
+        />
+        {kind !== 'transfer' && (
+          <input
+            aria-label="分類"
+            placeholder="分類"
+            list={`fin-categories-${kind}`}
+            value={category}
+            onChange={(event) => {
+              touched.current = true;
+              setCategory(event.target.value);
+            }}
+          />
+        )}
+        {accountField}
+        {toField}
+        {toAmountField}
+        <button type="submit" className="fin-primary" disabled={busy}>
+          <Plus size={15} aria-hidden="true" /> {busy ? '記錄中…' : '記一筆'}
+        </button>
+        <details className="fin-entry-options">
+          <summary>
+            日期、標籤與備註{' '}
+            <small>{date === dayText(new Date()) ? '今天' : date}</small>
+          </summary>
+          <div className="fin-entry-option-fields">
+            <label>
+              日期
+              <input
+                aria-label="日期"
+                type="date"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+              />
+            </label>
+            <label>
+              標籤
+              <input
+                aria-label="標籤"
+                placeholder="逗號分隔"
+                list="fin-tags"
+                value={tags}
+                onChange={(event) => setTags(event.target.value)}
+              />
+            </label>
+            <label>
+              備註
+              <input
+                aria-label="備註"
+                placeholder="補充說明"
+                value={memo}
+                onChange={(event) => setMemo(event.target.value)}
+              />
+            </label>
+          </div>
+        </details>
+        {notice}
+        {lists}
+        {kind !== 'transfer' && paths.length === 0 && (
+          <small className="fin-muted">
+            輸入新的分類名稱即可，之後可在「分類」整理。
+          </small>
+        )}
+      </form>
+    </>
   );
 }
