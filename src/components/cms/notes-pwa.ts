@@ -42,6 +42,7 @@ export function registerNotesPwa(notify: (notice: PwaNotice) => void) {
     .then((value) => {
       if (disposed) return;
       registration = value;
+      void persistStorage();
       inspect();
       value.addEventListener('updatefound', inspect);
       document.addEventListener('visibilitychange', update);
@@ -58,4 +59,18 @@ export function registerNotesPwa(notify: (notice: PwaNotice) => void) {
     document.removeEventListener('visibilitychange', update);
     window.removeEventListener('online', update);
   };
+}
+
+/**
+ * Ask the browser to keep this site's storage (unsent drafts, offline entries
+ * and photos in IndexedDB) instead of clearing it when the device is low on
+ * space. Asks only while not yet persisted; a refusal is fine.
+ */
+export async function persistStorage(storage = navigator.storage) {
+  try {
+    if (!storage?.persist || (await storage.persisted?.())) return;
+    await storage.persist();
+  } catch {
+    /* Best effort: storage keeps working without the guarantee. */
+  }
 }

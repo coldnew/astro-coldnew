@@ -1,5 +1,9 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { applyNotesUpdate, registerNotesPwa } from './notes-pwa';
+import {
+  applyNotesUpdate,
+  persistStorage,
+  registerNotesPwa,
+} from './notes-pwa';
 
 afterEach(() => vi.unstubAllGlobals());
 function setup(secure = true) {
@@ -84,4 +88,21 @@ test('update now activates the waiting worker and reloads only after the switch'
   waiting.state = 'activated';
   waiting.dispatchEvent(new Event('statechange'));
   expect(f.window.location.reload).toHaveBeenCalledOnce();
+});
+
+test('persistStorage asks once, only while storage is not yet persistent', async () => {
+  const storage = {
+    persisted: vi.fn(async () => false),
+    persist: vi.fn(async () => true),
+  };
+  await persistStorage(storage as unknown as StorageManager);
+  expect(storage.persist).toHaveBeenCalledTimes(1);
+  storage.persisted.mockResolvedValue(true);
+  await persistStorage(storage as unknown as StorageManager);
+  expect(storage.persist).toHaveBeenCalledTimes(1);
+  storage.persisted.mockRejectedValue(new Error('blocked'));
+  await expect(
+    persistStorage(storage as unknown as StorageManager)
+  ).resolves.toBeUndefined();
+  await expect(persistStorage(undefined)).resolves.toBeUndefined();
 });
