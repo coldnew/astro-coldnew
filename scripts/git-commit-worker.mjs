@@ -56,7 +56,8 @@ export function runGitCommitWorker({
   return new Promise((resolve, reject) => {
     const child = spawn(
       'rtk',
-      ['proxy', process.execPath, '--import', 'tsx', file],
+      // Plain Node: the worker is all .mjs, and tsx adds ~150 ms per Git operation.
+      ['proxy', process.execPath, file],
       { detached: true, stdio: ['pipe', 'pipe', 'pipe'] }
     );
     child.once('error', (error) => reject(error));
