@@ -116,11 +116,22 @@ export function InvestmentsTab({
       return false;
     }
   };
+  // The watchlist needs no broker: watching prices comes before trading.
   if (!brokers.length)
     return (
-      <p className="fin-empty">
-        還沒有投資帳戶。在「帳戶」新增類型為「投資」的帳戶（例如證券戶），就能記錄買賣、股利與持股。
-      </p>
+      <div className="fin-investments">
+        <Watchlist
+          call={call}
+          version={version + local}
+          workspace={workspace}
+          holdings={[]}
+          onSaved={onSaved}
+          onError={onError}
+        />
+        <p className="fin-empty">
+          還沒有投資帳戶。在「帳戶」新增類型為「投資」的帳戶（例如證券戶），就能記錄買賣、股利與持股。
+        </p>
+      </div>
     );
   const name = (id: string) =>
     overview.accounts.find((item) => item.id === id)?.name ?? '';

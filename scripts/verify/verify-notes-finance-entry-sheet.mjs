@@ -659,6 +659,8 @@ try {
   // 記一筆 from 投資 switches to 總覽 and opens the sheet.
   await bar.getByRole('button', { name: '投資' }).tap();
   assert.match(app.url(), /tab=investments/);
+  // No investment account yet: the watchlist still shows.
+  await app.getByRole('region', { name: '自選股' }).waitFor();
   await bar.getByRole('button', { name: '記一筆' }).tap();
   await app.locator('#fin-entry-sheet').waitFor({ state: 'visible' });
   assert.match(app.url(), /tab=overview/);
