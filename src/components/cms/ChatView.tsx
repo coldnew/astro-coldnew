@@ -40,6 +40,7 @@ import {
 import { type MentionPage, matchMentionPages, mentionAt } from './page-mention';
 import { aiRequest } from './ServerSettings';
 import { postSse } from './sse-client';
+import { NEW_CHAT } from './use-ai-chats';
 
 /**
  * A change the AI proposed. `edit`/`properties`/`create` from the note tools
@@ -157,9 +158,6 @@ export type ChatRecord = {
   messages: ChatMessage[];
 };
 type Page = MentionPage;
-
-/** A chat not written yet: the file is created with the first message. */
-export const NEW_CHAT = 'new';
 
 const SUGGESTIONS = [
   '整理我最近一週寫的筆記重點',

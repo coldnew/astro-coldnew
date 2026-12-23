@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { NEW_CHAT } from './ChatView';
 import { fetchJson } from './request-utils';
+
+/** The chat id used until the first message is sent. */
+export const NEW_CHAT = 'new';
 
 export type AiChatSummary = {
   id: string;

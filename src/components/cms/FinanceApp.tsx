@@ -15,31 +15,11 @@ import { OverviewTab } from './finance/OverviewTab';
 import { ReportsTab } from './finance/ReportsTab';
 import { TransactionsTab } from './finance/TransactionsTab';
 import { message, useFinance } from './finance/use-finance';
+import { type FinanceTab, FINANCE_TAB_LABELS as TABS } from './finance-tabs';
 
 export { frequencyLabel } from './finance/schedules';
 
-export type FinanceTab =
-  | 'overview'
-  | 'transactions'
-  | 'budgets'
-  | 'goals'
-  | 'bills'
-  | 'investments'
-  | 'reports'
-  | 'accounts'
-  | 'categories';
-const TABS: [FinanceTab, string][] = [
-  ['overview', '總覽'],
-  ['transactions', '交易'],
-  ['budgets', '預算'],
-  ['goals', '目標'],
-  ['bills', '帳單'],
-  ['investments', '投資'],
-  ['reports', '報表'],
-  ['accounts', '帳戶'],
-  ['categories', '分類'],
-];
-export const FINANCE_TABS: FinanceTab[] = TABS.map(([key]) => key);
+export type { FinanceTab } from './finance-tabs';
 
 /**
  * The finance app: a full page like the Library or Tasks, for one

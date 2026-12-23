@@ -64,7 +64,6 @@ import type {
 import { mergeEmptyTrashResults } from '../../lib/trash-results';
 import { reviewedTrashTarget } from '../../lib/trash-review';
 import { featureLabel, workspaceFeatures } from '../../lib/workspace-features';
-import { AnnotationPanel } from './AnnotationPanel';
 import {
   AI_EDITABLE_TYPES,
   captureBlockRange,
@@ -75,12 +74,7 @@ import {
 import { BlockDeletionControls, TouchBlockMenu } from './BlockDeletionControls';
 import { withBlockHistory } from './block-history';
 import { copyText, uniqueId } from './browser-utils';
-import {
-  type ChatEditorDraft,
-  type ChatProposal,
-  ChatView,
-  NEW_CHAT,
-} from './ChatView';
+import type { ChatEditorDraft, ChatProposal } from './ChatView';
 import { CompactNoteActions } from './CompactNoteActions';
 import { COMPONENT_PLUGINS, componentIcon } from './ComponentBlocks';
 import { CrossBlockSelection } from './CrossBlockSelection';
@@ -129,7 +123,6 @@ import {
   visualEditorRoot,
 } from './editor-reveal';
 import { followNewLine, leaveLinkEnd } from './enter-follow';
-import { FINANCE_TABS, FinanceApp, type FinanceTab } from './FinanceApp';
 import { KnowledgeFinance } from './FinanceBlock';
 import { FindBar } from './FindBar';
 import {
@@ -137,6 +130,7 @@ import {
   KnowledgeFootnote,
   nextFootnoteLabel,
 } from './FootnotePlugins';
+import { FINANCE_TABS, type FinanceTab } from './finance-tabs';
 import { changedFrontmatter } from './frontmatter-changes';
 import {
   buildFrontmatter,
@@ -172,14 +166,12 @@ import {
   KnowledgeSource,
   KnowledgeToggle,
 } from './KnowledgePlugins';
-import { LeetCodeImportDialog } from './LeetCodeImportDialog';
 import { Library } from './Library';
 import { KnowledgeLinkPicker } from './LinkPickerBlock';
 import { LinkRenameRecoveryPanel } from './LinkRenameRecoveryPanel';
 import { LocalDraftsDialog } from './LocalDraftsDialog';
 import { recordVisit } from './library-model';
 import { KnowledgeMail } from './MailBlock';
-import { MdxSourceEditor } from './MdxSourceEditor';
 import { MiniCalendar } from './MiniCalendar';
 import { MobileEditHistory } from './MobileEditHistory';
 import { FinanceTabBar, MobileTabBar } from './MobileTabBar';
@@ -194,7 +186,6 @@ import {
 import { type MenuPlacement, menuStyle, placeMenu } from './menu-placement';
 import { NewWorkspaceDialog } from './NewWorkspaceDialog';
 import { NoteConflictReview } from './NoteConflictReview';
-import { NoteMergeEditor } from './NoteMergeEditor';
 import { NoteTags } from './NoteTags';
 import { NotionImportDialog } from './NotionImportDialog';
 import {
@@ -346,7 +337,7 @@ import {
 import { pickAllBlocks } from './touch-block-selection';
 import { extendTouchTextSelection } from './touch-text-selection';
 import { requestTrash } from './trash-client';
-import { useAiChats, useAiDrawerChat } from './use-ai-chats';
+import { NEW_CHAT, useAiChats, useAiDrawerChat } from './use-ai-chats';
 import { useContextAnnotations } from './use-context-annotations';
 import { useNetworkOnline } from './use-network-online';
 import { useNotePreferences } from './use-note-preferences';
@@ -441,8 +432,10 @@ import {
   type ClipboardEvent,
   type DragEvent,
   type KeyboardEvent,
+  lazy,
   type MouseEvent,
   type ReactNode,
+  Suspense,
   type SyntheticEvent,
   useCallback,
   useEffect,
@@ -460,6 +453,28 @@ import {
   Transforms as SlateTransforms,
 } from 'slate';
 import { ReactEditor } from 'slate-react';
+
+// Features opened on demand load after the editor shell.
+const AnnotationPanel = lazy(() =>
+  import('./AnnotationPanel').then((m) => ({ default: m.AnnotationPanel }))
+);
+const ChatView = lazy(() =>
+  import('./ChatView').then((m) => ({ default: m.ChatView }))
+);
+const FinanceApp = lazy(() =>
+  import('./FinanceApp').then((m) => ({ default: m.FinanceApp }))
+);
+const LeetCodeImportDialog = lazy(() =>
+  import('./LeetCodeImportDialog').then((m) => ({
+    default: m.LeetCodeImportDialog,
+  }))
+);
+const NoteMergeEditor = lazy(() =>
+  import('./NoteMergeEditor').then((m) => ({ default: m.NoteMergeEditor }))
+);
+const MdxSourceEditor = lazy(() =>
+  import('./MdxSourceEditor').then((m) => ({ default: m.MdxSourceEditor }))
+);
 
 type Workspace = {
   id: string;
@@ -9468,15 +9483,17 @@ export function CmsApp() {
             switchWorkspace(newId);
           }}
         />
-        <LeetCodeImportDialog
-          isOpen={leetcodeImportOpen}
-          workspaceId={workspaceId}
-          onClose={() => setLeetCodeImportOpen(false)}
-          onImported={async (newPath) => {
-            await loadPosts();
-            openFromSearch({ path: newPath });
-          }}
-        />
+        <Suspense fallback={null}>
+          <LeetCodeImportDialog
+            isOpen={leetcodeImportOpen}
+            workspaceId={workspaceId}
+            onClose={() => setLeetCodeImportOpen(false)}
+            onImported={async (newPath) => {
+              await loadPosts();
+              openFromSearch({ path: newPath });
+            }}
+          />
+        </Suspense>
         <ExportBlueprintDialog
           isOpen={exportBlueprintOpen}
           workspaceId={workspaceId}
@@ -9594,22 +9611,24 @@ export function CmsApp() {
           />
         )}
         {view === 'finance' && !activeRef.current && !selectedPath && (
-          <FinanceApp
-            workspaceId={workspaceId}
-            workspaceName={currentWorkspace?.name ?? workspaceId}
-            standalone={FINANCE_APP}
-            tab={financeTab}
-            focusEntry={financeEntry}
-            home={financeHome}
-            onTab={(tab) => {
-              setFinanceTab(tab);
-              writeEntry(
-                { workspaceId, path: '', view: 'finance', tab },
-                'replace'
-              );
-            }}
-            onOpenPage={(path) => void selectPost(path)}
-          />
+          <Suspense fallback={null}>
+            <FinanceApp
+              workspaceId={workspaceId}
+              workspaceName={currentWorkspace?.name ?? workspaceId}
+              standalone={FINANCE_APP}
+              tab={financeTab}
+              focusEntry={financeEntry}
+              home={financeHome}
+              onTab={(tab) => {
+                setFinanceTab(tab);
+                writeEntry(
+                  { workspaceId, path: '', view: 'finance', tab },
+                  'replace'
+                );
+              }}
+              onOpenPage={(path) => void selectPost(path)}
+            />
+          </Suspense>
         )}
         {view === 'trash' && !activeRef.current && !selectedPath && (
           <div className="cms-trash-workspace">
@@ -9653,49 +9672,51 @@ export function CmsApp() {
           />
         )}
         {view === 'chat' && chatId && !activeRef.current && !selectedPath && (
-          <ChatView
-            chatId={chatId}
-            version={chatVersion}
-            workspaceId={workspaceId}
-            workspaceName={currentWorkspace?.name ?? workspaceId}
-            pages={allPosts}
-            activePage={
-              aiReturn &&
-              allPosts.some(
-                (post) => post.id === aiReturn.id && !post.deletedAt
-              )
-                ? {
-                    id: aiReturn.id,
-                    title: aiReturn.title,
-                    path: allPosts.find((post) => post.id === aiReturn.id)
-                      ?.path,
-                  }
-                : null
-            }
-            onNewChat={() => void newChat()}
-            onEscape={() => returnFromChat(false)}
-            onCollapse={
-              aiReturn &&
-              allPosts.some(
-                (post) => post.id === aiReturn.id && !post.deletedAt
-              )
-                ? () => returnFromChat(true)
-                : undefined
-            }
-            onOpenPage={openPageById}
-            onChanged={() => void loadChats()}
-            onPagesChanged={refreshChatPages}
-            onOpenSettings={() => setServerSettingsOpen('ai')}
-            onCreated={(id) => {
-              setChatId(id);
-              writeEntry(
-                { workspaceId, path: '', view: 'chat', chat: id },
-                'replace'
-              );
-              void loadChats();
-            }}
-            onDelete={(id) => void deleteChat(id)}
-          />
+          <Suspense fallback={null}>
+            <ChatView
+              chatId={chatId}
+              version={chatVersion}
+              workspaceId={workspaceId}
+              workspaceName={currentWorkspace?.name ?? workspaceId}
+              pages={allPosts}
+              activePage={
+                aiReturn &&
+                allPosts.some(
+                  (post) => post.id === aiReturn.id && !post.deletedAt
+                )
+                  ? {
+                      id: aiReturn.id,
+                      title: aiReturn.title,
+                      path: allPosts.find((post) => post.id === aiReturn.id)
+                        ?.path,
+                    }
+                  : null
+              }
+              onNewChat={() => void newChat()}
+              onEscape={() => returnFromChat(false)}
+              onCollapse={
+                aiReturn &&
+                allPosts.some(
+                  (post) => post.id === aiReturn.id && !post.deletedAt
+                )
+                  ? () => returnFromChat(true)
+                  : undefined
+              }
+              onOpenPage={openPageById}
+              onChanged={() => void loadChats()}
+              onPagesChanged={refreshChatPages}
+              onOpenSettings={() => setServerSettingsOpen('ai')}
+              onCreated={(id) => {
+                setChatId(id);
+                writeEntry(
+                  { workspaceId, path: '', view: 'chat', chat: id },
+                  'replace'
+                );
+                void loadChats();
+              }}
+              onDelete={(id) => void deleteChat(id)}
+            />
+          </Suspense>
         )}
         {view === 'notes' && (
           <LinkRenameRecoveryPanel
@@ -9867,54 +9888,56 @@ export function CmsApp() {
           </p>
         )}
         {(activeRef.current || selectedPath) && (
-          <AnnotationPanel
-            tools={
-              <DocumentTools
-                active="annotations"
-                onSelect={selectDocumentTool}
-              />
-            }
-            key={`annotations:${form.workspaceId}:${selectedPost?.id ?? draftPageRef.current}`}
-            open={annotationController.open}
-            pageId={selectedPost?.id ?? draftPageRef.current ?? 'new'}
-            workspaceId={form.workspaceId}
-            markdown={markdown}
-            format={mdxSession.current?.format ?? 'mdx'}
-            values={form.annotations ?? []}
-            savedValues={
-              Array.isArray(selectedPost?.frontmatter?.annotations)
-                ? selectedPost.frontmatter.annotations
-                : []
-            }
-            disabled={Boolean(
-              form.locked ||
-                selectedPost?.deletedAt ||
-                conflict ||
-                syntaxError ||
-                mergeDraft !== undefined ||
-                recoveryMode !== undefined
-            )}
-            saving={saving}
-            saveError={error || undefined}
-            request={annotationController.request}
-            activeId={annotationController.activeId}
-            onChange={(value) => {
-              updateForm('annotations', value);
-              // An explicit annotation save/action retries the shared queue.
-              // Revision conflicts still require the normal conflict workflow.
-              if (!conflict) {
-                setError('');
-                if (saveError && pendingNoteSaveRef.current !== undefined)
-                  requestAnimationFrame(() => void saveRef.current());
+          <Suspense fallback={null}>
+            <AnnotationPanel
+              tools={
+                <DocumentTools
+                  active="annotations"
+                  onSelect={selectDocumentTool}
+                />
               }
-            }}
-            onLocate={annotationController.locate}
-            onReanchor={annotationController.beginReanchor}
-            onClose={() => {
-              annotationController.close();
-              annotationTriggerRef.current?.focus();
-            }}
-          />
+              key={`annotations:${form.workspaceId}:${selectedPost?.id ?? draftPageRef.current}`}
+              open={annotationController.open}
+              pageId={selectedPost?.id ?? draftPageRef.current ?? 'new'}
+              workspaceId={form.workspaceId}
+              markdown={markdown}
+              format={mdxSession.current?.format ?? 'mdx'}
+              values={form.annotations ?? []}
+              savedValues={
+                Array.isArray(selectedPost?.frontmatter?.annotations)
+                  ? selectedPost.frontmatter.annotations
+                  : []
+              }
+              disabled={Boolean(
+                form.locked ||
+                  selectedPost?.deletedAt ||
+                  conflict ||
+                  syntaxError ||
+                  mergeDraft !== undefined ||
+                  recoveryMode !== undefined
+              )}
+              saving={saving}
+              saveError={error || undefined}
+              request={annotationController.request}
+              activeId={annotationController.activeId}
+              onChange={(value) => {
+                updateForm('annotations', value);
+                // An explicit annotation save/action retries the shared queue.
+                // Revision conflicts still require the normal conflict workflow.
+                if (!conflict) {
+                  setError('');
+                  if (saveError && pendingNoteSaveRef.current !== undefined)
+                    requestAnimationFrame(() => void saveRef.current());
+                }
+              }}
+              onLocate={annotationController.locate}
+              onReanchor={annotationController.beginReanchor}
+              onClose={() => {
+                annotationController.close();
+                annotationTriggerRef.current?.focus();
+              }}
+            />
+          </Suspense>
         )}
         {annotationController.message && (
           <p className="cms-annotation-message" role="status">
@@ -9954,72 +9977,74 @@ export function CmsApp() {
           )}
         {aiOpen && activeRef.current && (
           <aside className="cms-ai-drawer" aria-label="AI Agent 側欄">
-            <ChatView
-              chatId={aiDrawerChatId}
-              version={chatVersion}
-              workspaceId={workspaceId}
-              workspaceName={currentWorkspace?.name ?? workspaceId}
-              pages={allPosts}
-              activePage={
-                selectedPost?.id
-                  ? {
+            <Suspense fallback={null}>
+              <ChatView
+                chatId={aiDrawerChatId}
+                version={chatVersion}
+                workspaceId={workspaceId}
+                workspaceName={currentWorkspace?.name ?? workspaceId}
+                pages={allPosts}
+                activePage={
+                  selectedPost?.id
+                    ? {
+                        id: selectedPost.id,
+                        title: form.title || selectedPost.title || '目前筆記',
+                        path: selectedPost.path,
+                      }
+                    : null
+                }
+                activePageUnsaved={dirty || saving || conflict}
+                getEditorDraft={chatEditorDraft}
+                onEditorProposal={editorProposal}
+                selection={aiSelection || undefined}
+                onClearSelection={() => setAiSelection('')}
+                drawer
+                onClose={() => {
+                  setAiOpen(false);
+                  requestAnimationFrame(() => aiTriggerRef.current?.focus());
+                }}
+                onNewChat={() => setAiDrawerChatId(NEW_CHAT)}
+                history={[...visibleChats].sort((a, b) =>
+                  b.updatedAt.localeCompare(a.updatedAt)
+                )}
+                onSelectChat={setAiDrawerChatId}
+                // One ✦ AI entry: the whole-article menu opens from the panel.
+                onWholeArticle={
+                  selectedPath &&
+                  mode === 'visual' &&
+                  !syntaxError &&
+                  !conflict &&
+                  !pageLocked
+                    ? () => {
+                        setAiOpen(false);
+                        openInlineAi('menu', { document: true });
+                      }
+                    : undefined
+                }
+                onExpand={() => {
+                  if (selectedPost?.id)
+                    setAiReturn({
+                      path: selectedPath,
                       id: selectedPost.id,
                       title: form.title || selectedPost.title || '目前筆記',
-                      path: selectedPost.path,
-                    }
-                  : null
-              }
-              activePageUnsaved={dirty || saving || conflict}
-              getEditorDraft={chatEditorDraft}
-              onEditorProposal={editorProposal}
-              selection={aiSelection || undefined}
-              onClearSelection={() => setAiSelection('')}
-              drawer
-              onClose={() => {
-                setAiOpen(false);
-                requestAnimationFrame(() => aiTriggerRef.current?.focus());
-              }}
-              onNewChat={() => setAiDrawerChatId(NEW_CHAT)}
-              history={[...visibleChats].sort((a, b) =>
-                b.updatedAt.localeCompare(a.updatedAt)
-              )}
-              onSelectChat={setAiDrawerChatId}
-              // One ✦ AI entry: the whole-article menu opens from the panel.
-              onWholeArticle={
-                selectedPath &&
-                mode === 'visual' &&
-                !syntaxError &&
-                !conflict &&
-                !pageLocked
-                  ? () => {
-                      setAiOpen(false);
-                      openInlineAi('menu', { document: true });
-                    }
-                  : undefined
-              }
-              onExpand={() => {
-                if (selectedPost?.id)
-                  setAiReturn({
-                    path: selectedPath,
-                    id: selectedPost.id,
-                    title: form.title || selectedPost.title || '目前筆記',
-                  });
-                setAiOpen(false);
-                openChat(aiDrawerChatId);
-              }}
-              onOpenPage={openPageById}
-              onChanged={() => void loadChats()}
-              onPagesChanged={refreshChatPages}
-              onOpenSettings={() => setServerSettingsOpen('ai')}
-              onCreated={(id) => {
-                setAiDrawerChatId(id);
-                void loadChats();
-              }}
-              onDelete={(id) => {
-                void deleteChat(id);
-                if (aiDrawerChatId === id) setAiDrawerChatId(NEW_CHAT);
-              }}
-            />
+                    });
+                  setAiOpen(false);
+                  openChat(aiDrawerChatId);
+                }}
+                onOpenPage={openPageById}
+                onChanged={() => void loadChats()}
+                onPagesChanged={refreshChatPages}
+                onOpenSettings={() => setServerSettingsOpen('ai')}
+                onCreated={(id) => {
+                  setAiDrawerChatId(id);
+                  void loadChats();
+                }}
+                onDelete={(id) => {
+                  void deleteChat(id);
+                  if (aiDrawerChatId === id) setAiDrawerChatId(NEW_CHAT);
+                }}
+              />
+            </Suspense>
           </aside>
         )}
         {inlineAi && mode === 'visual' && activeRef.current && (
@@ -10322,18 +10347,20 @@ export function CmsApp() {
           {mergeOpen &&
             isNoteMergeDraft(mergeDraft) &&
             mergeDraft.pageId === draftPageRef.current && (
-              <NoteMergeEditor
-                draft={mergeDraft}
-                busy={saving || uploadingImages > 0}
-                stored={mergeStoredId === mergeDraft.editId}
-                storageFailed={localDraft === 'failed'}
-                error={mergeError}
-                onChange={persistMergeProposal}
-                onApply={() => void applyMerge()}
-                onRefresh={() => void refreshMerge()}
-                onClose={() => setMergeOpen(false)}
-                onDiscard={discardMerge}
-              />
+              <Suspense fallback={null}>
+                <NoteMergeEditor
+                  draft={mergeDraft}
+                  busy={saving || uploadingImages > 0}
+                  stored={mergeStoredId === mergeDraft.editId}
+                  storageFailed={localDraft === 'failed'}
+                  error={mergeError}
+                  onChange={persistMergeProposal}
+                  onApply={() => void applyMerge()}
+                  onRefresh={() => void refreshMerge()}
+                  onClose={() => setMergeOpen(false)}
+                  onDiscard={discardMerge}
+                />
+              </Suspense>
             )}
           {mergeOpen &&
             mergeDraft !== undefined &&
@@ -12110,16 +12137,20 @@ export function CmsApp() {
                     className="cms-source-host"
                     onPasteCapture={handleEditorPaste}
                   >
-                    <MdxSourceEditor
-                      key={editorDocumentRef.current}
-                      ref={textareaRef}
-                      value={markdown}
-                      format={selectedPath.endsWith('.md') ? 'md' : 'mdx'}
-                      readOnly={Boolean(selectedPost?.deletedAt || form.locked)}
-                      onChange={updateMarkdown}
-                      onSave={() => void savePost()}
-                      pageLinks={sourcePageLinks}
-                    />
+                    <Suspense fallback={null}>
+                      <MdxSourceEditor
+                        key={editorDocumentRef.current}
+                        ref={textareaRef}
+                        value={markdown}
+                        format={selectedPath.endsWith('.md') ? 'md' : 'mdx'}
+                        readOnly={Boolean(
+                          selectedPost?.deletedAt || form.locked
+                        )}
+                        onChange={updateMarkdown}
+                        onSave={() => void savePost()}
+                        pageLinks={sourcePageLinks}
+                      />
+                    </Suspense>
                   </div>
                   <div className="cms-preview">
                     {previewUrl ? (
