@@ -2,7 +2,13 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { parseTwse, syncTwse, TWSE_DAILY_URL } from './finance-market.mjs';
+import {
+  parseTpex,
+  parseTwse,
+  syncTwse,
+  TPEX_DAILY_URL,
+  TWSE_DAILY_URL,
+} from './finance-market.mjs';
 import { createFinanceStore } from './finance-store.mjs';
 
 const row = {
@@ -245,6 +251,79 @@ it('syncs Taiwan and US symbols together; a failing source keeps its old prices'
     expect(keyless.updated).toBe(1);
     store.removeSymbol('personal', 'VT');
     expect(quote('VT')).toBeUndefined();
+  } finally {
+    vi.useRealTimers();
+    store.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+const otc = {
+  Date: '1151105',
+  SecuritiesCompanyCode: '00679B',
+  CompanyName: '元大美債20年',
+  Close: '26.35',
+};
+it('reads TPEx closes, refusing a day without trades', () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-06T08:00:00Z'));
+  expect(
+    parseTpex([otc, { ...otc, SecuritiesCompanyCode: '6488' }], ['00679B'])
+  ).toEqual([
+    {
+      symbol: '00679B',
+      name: '元大美債20年',
+      priceMinor: 2635,
+      tradeDate: '2026-11-05',
+    },
+  ]);
+  // Not listed there: left out for the caller to report.
+  expect(parseTpex([otc], ['6488'])).toEqual([]);
+  expect(() => parseTpex([{ ...otc, Close: ' ---' }], ['00679B'])).toThrow(
+    'TPEx 00679B 沒有可用收盤價'
+  );
+});
+
+it('prices OTC symbols from TPEx only when TWSE lacks them', async () => {
+  const root = await realpath(
+    await mkdtemp(path.join(os.tmpdir(), 'finance-market-'))
+  );
+  const store = await createFinanceStore(root);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-06T08:00:00Z'));
+  try {
+    store.addSymbol('personal', '2330');
+    const asked: string[] = [];
+    const provider = (async (url: string) => {
+      asked.push(url);
+      return Response.json(url === TWSE_DAILY_URL ? [row] : [otc]);
+    }) as unknown as typeof fetch;
+    // Listed only: TPEx is never downloaded.
+    expect(await syncTwse(store, 'personal', provider)).toMatchObject({
+      updated: 1,
+      provider: 'TWSE',
+    });
+    expect(asked).toEqual([TWSE_DAILY_URL]);
+    vi.setSystemTime(new Date('2026-11-06T08:01:00Z'));
+    store.addSymbol('personal', '00679B');
+    store.addSymbol('personal', '9999');
+    asked.length = 0;
+    const result = await syncTwse(store, 'personal', provider);
+    expect(asked).toEqual([TWSE_DAILY_URL, TPEX_DAILY_URL]);
+    expect(result).toMatchObject({
+      updated: 2,
+      provider: 'TWSE+TPEx',
+      error: '找不到 9999 的上市或上櫃收盤價，請確認代號；保留上次資料',
+    });
+    const quote = (symbol: string) =>
+      store
+        .snapshot('personal', '2026-11')
+        .watchlist.find((item: { symbol: string }) => item.symbol === symbol);
+    expect(quote('00679B')).toMatchObject({
+      name: '元大美債20年',
+      priceMinor: 2635,
+    });
+    expect(quote('2330')).toMatchObject({ priceMinor: 100050 });
   } finally {
     vi.useRealTimers();
     store.close();

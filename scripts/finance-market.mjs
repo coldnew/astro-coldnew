@@ -17,25 +17,51 @@ export const TWSE_DAILY_URL =
 const error = (message) => {
   throw new ContentError(message, 502);
 };
+export const TPEX_DAILY_URL =
+  'https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes';
+/** Listed (TWSE) and OTC (TPEx) daily reports: same shape, other names. */
+const TAIWAN = {
+  TWSE: {
+    url: TWSE_DAILY_URL,
+    code: 'Code',
+    name: 'Name',
+    close: 'ClosingPrice',
+    // About 1 MB today.
+    maxBytes: 3 * 1024 * 1024,
+  },
+  TPEx: {
+    url: TPEX_DAILY_URL,
+    code: 'SecuritiesCompanyCode',
+    name: 'CompanyName',
+    close: 'Close',
+    // About 5.3 MB today: every OTC stock, ETF, bond ETF and warrant.
+    maxBytes: 16 * 1024 * 1024,
+  },
+};
+
 /**
- * The closes of `symbols` from TWSE's daily report.
+ * The closes of those `symbols` the report lists; checks every row it
+ * takes. Symbols it does not list are left out.
  *
+ * @param {keyof typeof TAIWAN} source
  * @param {any} rows parsed provider JSON, checked here
  * @param {string[]} symbols
  * @returns {TwseQuote[]}
  */
-export function parseTwse(rows, symbols) {
+function parseCloses(source, rows, symbols) {
+  const field = TAIWAN[source];
   if (!Array.isArray(rows) || rows.length > 30000)
-    error('TWSE 行情資料格式無效');
+    error(`${source} 行情資料格式無效`);
   const wanted = new Set(symbols),
     found = new Set();
   const quotes = [];
   for (const row of rows) {
-    if (!wanted.has(row.Code)) continue;
-    if (found.has(row.Code)) error('TWSE 行情代號重複');
-    found.add(row.Code);
+    const code = row?.[field.code];
+    if (!wanted.has(code)) continue;
+    if (found.has(code)) error(`${source} 行情代號重複`);
+    found.add(code);
     if (typeof row.Date !== 'string' || !/^\d{7}$/.test(row.Date))
-      error('TWSE 交易日期格式無效');
+      error(`${source} 交易日期格式無效`);
     const year = String(Number(row.Date.slice(0, 3)) + 1911);
     const tradeDate = `${year}-${row.Date.slice(3, 5)}-${row.Date.slice(5)}`;
     if (
@@ -45,46 +71,58 @@ export function parseTwse(rows, symbols) {
       // Dates are local calendar dates: a trade date after today is invalid.
       tradeDate > today()
     )
-      error('TWSE 交易日期無效');
-    if (
-      typeof row.Name !== 'string' ||
-      !row.Name.trim() ||
-      row.Name.length > 100
-    )
-      error('TWSE 股票名稱無效');
-    if (row.ClosingPrice === '--' || row.ClosingPrice === '')
-      error(`TWSE ${row.Code} 沒有可用收盤價，保留上次資料`);
+      error(`${source} 交易日期無效`);
+    const name = row[field.name];
+    if (typeof name !== 'string' || !name.trim() || name.length > 100)
+      error(`${source} 股票名稱無效`);
+    const close = row[field.close];
+    // TWSE marks a day without trades 「--」, TPEx 「 ---」.
+    if (typeof close === 'string' && /^\s*(-+)?\s*$/.test(close))
+      error(`${source} ${code} 沒有可用收盤價，保留上次資料`);
     let priceMinor;
     try {
-      priceMinor = moneyMinor(row.ClosingPrice?.replaceAll(',', ''), 'TWD');
+      priceMinor = moneyMinor(close?.replaceAll(',', '').trim(), 'TWD');
     } catch {
-      error('TWSE 收盤價格式無效');
+      error(`${source} 收盤價格式無效`);
     }
-    if (!priceMinor) error('TWSE 收盤價必須大於零');
-    quotes.push({
-      symbol: row.Code,
-      name: row.Name.trim(),
-      priceMinor,
-      tradeDate,
-    });
+    if (!priceMinor) error(`${source} 收盤價必須大於零`);
+    quotes.push({ symbol: code, name: name.trim(), priceMinor, tradeDate });
   }
-  if (quotes.length !== wanted.size)
+  return quotes;
+}
+
+/**
+ * The closes of `symbols` from TWSE's daily report; every symbol must be
+ * listed there.
+ *
+ * @param {any} rows parsed provider JSON, checked here
+ * @param {string[]} symbols
+ * @returns {TwseQuote[]}
+ */
+export function parseTwse(rows, symbols) {
+  const quotes = parseCloses('TWSE', rows, symbols);
+  if (quotes.length !== new Set(symbols).size)
     error(`TWSE 未回傳全部觀察代號，請確認為上市股票；保留上次資料`);
   return quotes;
 }
+
+/** @param {any} rows @param {string[]} symbols */
+export const parseTpex = (rows, symbols) => parseCloses('TPEx', rows, symbols);
+
 /**
- * Today's closes for Taiwan symbols from TWSE's daily report.
+ * One report's closes for `symbols`.
  *
+ * @param {keyof typeof TAIWAN} source
  * @param {string[]} symbols
  * @param {typeof fetch} fetchImpl
- * @returns {Promise<TwseQuote[]>}
  */
-async function twseQuotes(symbols, fetchImpl) {
-  const response = await fetchImpl(TWSE_DAILY_URL, {
-    signal: AbortSignal.timeout(15000),
+async function reportQuotes(source, symbols, fetchImpl) {
+  const { url, maxBytes } = TAIWAN[source];
+  const response = await fetchImpl(url, {
+    signal: AbortSignal.timeout(source === 'TPEx' ? 30000 : 15000),
     headers: { Accept: 'application/json' },
   });
-  if (!response.ok) error(`TWSE 暫時無法使用（HTTP ${response.status}）`);
+  if (!response.ok) error(`${source} 暫時無法使用（HTTP ${response.status}）`);
   let bytes = 0;
   /** @type {Uint8Array[]} */
   const chunks = [];
@@ -94,16 +132,57 @@ async function twseQuotes(symbols, fetchImpl) {
     response.body
   )) {
     bytes += chunk.length;
-    if (bytes > 3 * 1024 * 1024) error('TWSE 回應過大');
+    if (bytes > maxBytes) error(`${source} 回應過大`);
     chunks.push(chunk);
   }
   let rows;
   try {
     rows = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } catch {
-    error('TWSE 回應不是有效 JSON');
+    error(`${source} 回應不是有效 JSON`);
   }
-  return parseTwse(rows, symbols);
+  return parseCloses(source, rows, symbols);
+}
+
+/**
+ * Taiwan closes: listed symbols from TWSE, the rest from TPEx (OTC). TPEx
+ * is only downloaded when TWSE lacks a symbol. A symbol neither lists is
+ * reported and keeps its previous price; the others are still returned.
+ *
+ * @param {string[]} symbols
+ * @param {typeof fetch} fetchImpl
+ * @param {(message: string) => void} report
+ * @returns {Promise<(TwseQuote & { source: string })[]>}
+ */
+async function taiwanQuotes(symbols, fetchImpl, report) {
+  /** @type {(TwseQuote & { source: string })[]} */
+  const quotes = [];
+  /** @param {keyof typeof TAIWAN} source @param {string[]} wanted */
+  const load = async (source, wanted) => {
+    try {
+      const found = await reportQuotes(source, wanted, fetchImpl);
+      quotes.push(...found.map((quote) => ({ ...quote, source })));
+    } catch (cause) {
+      report(
+        cause instanceof ContentError
+          ? cause.message
+          : `${source} 行情下載失敗，請稍後重試`
+      );
+      return false;
+    }
+    return true;
+  };
+  const listed = await load('TWSE', symbols);
+  const rest = symbols.filter((s) => !quotes.some((q) => q.symbol === s));
+  if (rest.length && (await load('TPEx', rest))) {
+    const missing = rest.filter((s) => !quotes.some((q) => q.symbol === s));
+    // With TWSE down its error already covers the listed symbols.
+    if (missing.length && listed)
+      report(
+        `找不到 ${missing.join('、')} 的上市或上櫃收盤價，請確認代號；保留上次資料`
+      );
+  }
+  return quotes;
 }
 
 /**
@@ -153,13 +232,12 @@ export async function syncMarkets(
     }
   };
   if (taiwan.length)
-    await collect(
-      () =>
-        twseQuotes(
-          taiwan.map((item) => item.symbol),
-          fetchImpl
-        ),
-      'TWSE 行情下載失敗，請稍後重試'
+    quotes.push(
+      ...(await taiwanQuotes(
+        taiwan.map((item) => item.symbol),
+        fetchImpl,
+        (message) => errors.push(message)
+      ))
     );
   if (us.length)
     await collect(
@@ -190,7 +268,17 @@ export async function syncMarkets(
   return {
     updated: fresh.length,
     provider: [
-      ...(taiwan.length ? ['TWSE'] : []),
+      ...(taiwan.length
+        ? [
+            ...new Set(
+              quotes.flatMap((quote) =>
+                quote.source === 'TWSE' || quote.source === 'TPEx'
+                  ? [quote.source]
+                  : []
+              )
+            ),
+          ]
+        : []),
       ...(us.length ? ['Tiingo'] : []),
     ].join('+'),
     kind: 'daily-close',
