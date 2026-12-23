@@ -39,7 +39,13 @@ export function ReviewSection({
   version,
   onError,
   currency,
-}: Pick<Shared, 'call' | 'version' | 'onError'> & { currency: string }) {
+  onSaved,
+  onOpenPage,
+}: Pick<Shared, 'call' | 'version' | 'onError' | 'onSaved'> & {
+  currency: string;
+  /** Opens a saved review note; without it there is no 存成筆記. */
+  onOpenPage?: (path: string) => void;
+}) {
   const thisMonth = dayText(new Date()).slice(0, 7);
   const [period, setPeriod] = useState<'month' | 'year'>('month');
   const [month, setMonth] = useState(shiftMonth(thisMonth, -1));
@@ -95,6 +101,25 @@ export function ReviewSection({
               </option>
             ))}
           </select>
+        )}
+        {onOpenPage && (
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                const { path, created } = await call<{
+                  path: string;
+                  created: boolean;
+                }>('/review/note', { period, at, currency });
+                onSaved(created ? '已存成私人筆記' : '這段期間已有回顧筆記');
+                onOpenPage(path);
+              } catch (reason) {
+                onError(message(reason));
+              }
+            }}
+          >
+            存成筆記
+          </button>
         )}
       </div>
       {review && (

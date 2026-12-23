@@ -14,7 +14,14 @@ import { message } from './use-finance';
 
 type ReportPeriod = '12' | 'year' | 'last-year' | 'custom';
 /** Cash flow, spending by category, payees and net worth over a period. */
-export function ReportsTab({ overview, call, version, onError }: Shared) {
+export function ReportsTab({
+  overview,
+  call,
+  version,
+  onError,
+  onSaved,
+  onOpenPage,
+}: Shared & { onOpenPage?: (path: string) => void }) {
   const now = new Date();
   const thisMonth = dayText(now).slice(0, 7);
   const [period, setPeriod] = useState<ReportPeriod>('12');
@@ -103,6 +110,8 @@ export function ReportsTab({ overview, call, version, onError }: Shared) {
         call={call}
         version={version}
         onError={onError}
+        onSaved={onSaved}
+        onOpenPage={onOpenPage}
         currency={currency}
       />
       <div className="fin-filters">

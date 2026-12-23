@@ -515,3 +515,32 @@ it('backs the ledger up to the workspace repository once a day', async () => {
   await api.finance.autoSync({ now: new Date('2026-11-07T09:00:00Z') });
   expect(git('log', '--format=%s').trim().split('\n')).toHaveLength(1);
 });
+
+it('saves a review as a private note once per period', async () => {
+  await note('review.mdx');
+  const first = await request('finance/review/note', {
+    path: 'review.mdx',
+    period: 'month',
+    at: '2026-11',
+  });
+  expect(first.status).toBe(200);
+  expect(first.data.created).toBe(true);
+  const page = (
+    await request(`page?path=${encodeURIComponent(first.data.path)}`)
+  ).data.post;
+  expect(page.frontmatter).toMatchObject({
+    title: '2026 年 11 月理財回顧',
+    workspaceId: 'personal',
+    financeReview: 'month:2026-11:TWD',
+  });
+  // New notes are private: nothing marks it published.
+  expect(page.frontmatter.published).toBeFalsy();
+  expect(page.markdown).toContain('## 分類健檢');
+  // Asking again opens the same note rather than writing over it.
+  const again = await request('finance/review/note', {
+    path: 'review.mdx',
+    period: 'month',
+    at: '2026-11',
+  });
+  expect(again.data).toEqual({ path: first.data.path, created: false });
+});

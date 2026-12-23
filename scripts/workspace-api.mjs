@@ -643,6 +643,7 @@ export function createWorkspaceApi({
         delay: settings.financeRetryMinutes * 60_000,
       };
     },
+    save: (payload) => savePost(payload),
   });
   setTimeout(() => void finance.resumeInbox(), 3000).unref?.();
   const publications = createPublicationStore(publicationsRoot, {

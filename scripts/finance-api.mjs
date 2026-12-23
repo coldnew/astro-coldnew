@@ -1,9 +1,11 @@
 // @ts-check
+
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ContentError } from './content-store.mjs';
 import { createFinanceInbox } from './finance-inbox.mjs';
+import { reviewMarkdown, reviewTitle } from './finance-review-note.mjs';
 import { RECEIPT_FILE } from './finance-source.mjs';
 import { createFinanceStore, financeMonth } from './finance-store.mjs';
 import { createMarketSettings } from './market-settings.mjs';
@@ -65,14 +67,14 @@ const unavailable = (/** @type {string} */ message) => {
  * @param {string} root
  * @param {Pick<ContentStore, 'read' | 'list'>} notes
  * @param {Pick<ReturnType<typeof createWorkspaceRegistry>, 'require'>} workspaces
- * @param {{ generate?: import('./finance-inbox.mjs').Generate, limits?: () => Promise<{ attempts: number, delay: number }> }} [options]
+ * @param {{ generate?: import('./finance-inbox.mjs').Generate, limits?: () => Promise<{ attempts: number, delay: number }>, save?: (payload: { frontmatter: Record<string, unknown>, markdown: string }) => Promise<{ path: string }> }} [options]
  *   `generate`: the finance model (local only), for 待確認's background reading
  */
 export function createFinanceApi(
   root,
   notes,
   workspaces,
-  { generate, limits } = {}
+  { generate, limits, save } = {}
 ) {
   /** @type {Promise<FinanceStore> | undefined} */
   let pending;
@@ -395,6 +397,34 @@ export function createFinanceApi(
             ? payload.currencies
             : [],
         });
+      // FIN-REV02: the review as a private note, once per period.
+      if (method === 'POST' && route === '/review/note') {
+        if (!save) throw new ContentError('無法建立筆記', 503);
+        const review = finance.review(workspace, {
+          period: payload.period,
+          at: payload.at,
+          currency: String(payload.currency || 'TWD'),
+        });
+        const key = `${review.period}:${review.at}:${review.currency}`;
+        const existing = (await notes.list()).find(
+          (page) =>
+            !page.deletedAt &&
+            page.workspaceId === workspace &&
+            page.frontmatter.financeReview === key
+        );
+        // An existing note may hold the reader's own thoughts: never rewritten.
+        if (existing) return { path: existing.path, created: false };
+        const page = await save({
+          frontmatter: {
+            title: reviewTitle(review.at),
+            workspaceId: workspace,
+            financeReview: key,
+            icon: '📊',
+          },
+          markdown: reviewMarkdown(review),
+        });
+        return { path: page.path, created: true };
+      }
       if (method === 'GET' && route === '/review')
         return finance.review(workspace, {
           period: url.searchParams.get('period'),

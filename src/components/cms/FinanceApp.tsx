@@ -274,7 +274,7 @@ export function FinanceApp({
           }}
         />
       )}
-      {tab === 'reports' && <ReportsTab {...shared} />}
+      {tab === 'reports' && <ReportsTab {...shared} onOpenPage={onOpenPage} />}
       {tab === 'categories' && <CategoriesTab {...shared} />}
     </section>
   );
