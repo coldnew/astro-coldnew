@@ -213,6 +213,33 @@ try {
   assert(saved, `saved transaction: ${JSON.stringify(entries)}`);
   assert.equal(saved.category, '飲食');
 
+  // Offline (FIN-OFF01): the entry waits on the device, then goes out.
+  await context.setOffline(true);
+  await fab.tap();
+  await sheet.waitFor({ state: 'visible' });
+  await sheet.getByRole('radio', { name: '交通' }).focus();
+  for (const key of '75') await page.keyboard.press(key);
+  await sheet.getByRole('radio', { name: '交通' }).tap();
+  await sheet.getByRole('button', { name: '儲存' }).tap();
+  await sheet.waitFor({ state: 'hidden', timeout: 30000 });
+  const banner = page.getByRole('region', { name: '離線' });
+  await banner.getByText('有 1 筆等連線後送出').waitFor({ timeout: 10000 });
+  assert.equal(
+    (await fin(`/transactions?workspace=${ws}&limit=20`)).entries.filter(
+      (item) => Math.abs(item.amount) === 7500
+    ).length,
+    0,
+    'nothing reached the server while offline'
+  );
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await banner.waitFor({ state: 'hidden', timeout: 30000 });
+  const synced = (
+    await fin(`/transactions?workspace=${ws}&limit=20`)
+  ).entries.filter((item) => Math.abs(item.amount) === 7500);
+  assert.equal(synced.length, 1, 'sent once after reconnecting');
+  assert.equal(synced[0].category, '交通');
+
   // Escape closes and focus returns to ＋.
   await fab.tap();
   await sheet.waitFor({ state: 'visible' });

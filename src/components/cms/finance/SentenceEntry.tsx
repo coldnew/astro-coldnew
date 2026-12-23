@@ -192,12 +192,23 @@ export function SentenceEntry({
     setError('');
     setNote('');
     try {
-      const result = await call<{ question?: boolean }>('/inbox', {
-        ...input,
-        today: dayText(new Date()),
-        defaultAccountId,
-      });
+      const result = await call<{ question?: boolean; queued?: boolean }>(
+        '/inbox',
+        {
+          ...input,
+          // The same id on a resend after being offline is the same item.
+          id: uniqueId(),
+          today: dayText(new Date()),
+          defaultAccountId,
+        }
+      );
       if (result.question) return { question: true };
+      if (result.queued) {
+        setNote(
+          '離線：已存在這台裝置，連線後會送去整理（問題要連線時才能回答）。'
+        );
+        return {};
+      }
       setNote('已交給 AI 在背景整理，可以關掉 App；整理好會出現在「待確認」。');
       inbox.reload();
       return {};

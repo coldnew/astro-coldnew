@@ -591,3 +591,7 @@
   .fin-review-list li { grid-template-columns: 1fr 3.5em 6.5em; }
   .fin-review-list meter, .fin-review-list small { display: none; }
 }
+.fin-offline { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; border-left: 3px solid var(--ios-orange); background: var(--fin-surface-muted); font-size: 0.9em; }
+.fin-offline p { margin: 0; }
+.fin-offline ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.fin-offline li { display: flex; justify-content: space-between; gap: 8px; align-items: center; }

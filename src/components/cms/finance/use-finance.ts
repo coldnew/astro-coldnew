@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { enqueue, QUEUEABLE, unreachable } from './finance-offline';
 
 /** One finance API call for a workspace; errors carry the server message. */
 export async function financeRequest<T>(
@@ -8,15 +9,28 @@ export async function financeRequest<T>(
   params: Record<string, string> = {}
 ): Promise<T> {
   const query = new URLSearchParams({ workspace, ...params });
-  const response = await fetch(
-    `/api/workspace/finance${route}${payload ? '' : `?${query}`}`,
-    {
-      method: payload ? 'POST' : 'GET',
-      headers: payload ? { 'Content-Type': 'application/json' } : undefined,
-      body: payload ? JSON.stringify({ ...payload, workspace }) : undefined,
-      cache: 'no-store',
+  const queueable = Boolean(payload && QUEUEABLE.has(route));
+  let response: Response;
+  try {
+    response = await fetch(
+      `/api/workspace/finance${route}${payload ? '' : `?${query}`}`,
+      {
+        method: payload ? 'POST' : 'GET',
+        headers: payload ? { 'Content-Type': 'application/json' } : undefined,
+        body: payload ? JSON.stringify({ ...payload, workspace }) : undefined,
+        cache: 'no-store',
+        // A dead connection (ZeroTier asleep) can hang for a minute.
+        signal: queueable ? AbortSignal.timeout?.(20_000) : undefined,
+      }
+    );
+  } catch (reason) {
+    // No connection: a new entry waits in the outbox (FIN-OFF01).
+    if (queueable && payload && unreachable(reason)) {
+      enqueue(workspace, route, payload);
+      return { queued: true } as T;
     }
-  );
+    throw reason;
+  }
   // The status first: a proxy or crashed server may answer HTML or nothing.
   const data: unknown = await response.json().catch(() => undefined);
   if (!response.ok) {

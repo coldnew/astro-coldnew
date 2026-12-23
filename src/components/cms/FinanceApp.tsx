@@ -4,6 +4,14 @@ import { AccountsTab } from './finance/AccountsTab';
 import { BillsTab } from './finance/BillsTab';
 import { BudgetsTab } from './finance/BudgetsTab';
 import { CategoriesTab } from './finance/CategoriesTab';
+import {
+  cachedOverview,
+  cacheOverview,
+  discard,
+  flush,
+  outbox,
+  unreachable,
+} from './finance/finance-offline';
 import type { Overview, TransactionFilter } from './finance/finance-types';
 import { GoalsTab } from './finance/GoalsTab';
 import {
@@ -14,7 +22,7 @@ import { InvestmentsTab } from './finance/InvestmentsTab';
 import { OverviewTab } from './finance/OverviewTab';
 import { ReportsTab } from './finance/ReportsTab';
 import { TransactionsTab } from './finance/TransactionsTab';
-import { message, useFinance } from './finance/use-finance';
+import { financeRequest, message, useFinance } from './finance/use-finance';
 import { type FinanceTab, FINANCE_TAB_LABELS as TABS } from './finance-tabs';
 
 export { frequencyLabel } from './finance/schedules';
@@ -51,6 +59,9 @@ export function FinanceApp({
   const [overview, setOverview] = useState<Overview>();
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  // Showing the last overview kept on this device (FIN-OFF01).
+  const [offline, setOffline] = useState(false);
+  const [waiting, setWaiting] = useState(() => outbox(workspaceId));
   const [version, setVersion] = useState(0);
   const [accountFilter, setAccountFilter] = useState('');
   // 交易 opened from a 問帳本 answer: its filters, and a key to remount.
@@ -96,14 +107,58 @@ export function FinanceApp({
       .then((data) => {
         if (live) {
           setOverview(data);
+          setOffline(false);
           setError('');
+          cacheOverview(workspaceId, data);
         }
       })
-      .catch((reason) => live && setError(message(reason)));
+      .catch((reason) => {
+        if (!live) return;
+        const kept = unreachable(reason)
+          ? cachedOverview<Overview>(workspaceId)
+          : undefined;
+        if (kept) {
+          setOverview(kept);
+          setOffline(true);
+        } else setError(message(reason));
+      });
     return () => {
       live = false;
     };
   }, [call, version]);
+  // Entries made offline go out when the server answers again.
+  useEffect(() => {
+    let running = false;
+    const send = async () => {
+      setWaiting(outbox(workspaceId));
+      if (running || !outbox(workspaceId).some((item) => !item.error)) return;
+      running = true;
+      try {
+        const sent = await flush(workspaceId, (route, payload) =>
+          financeRequest(workspaceId, route, payload)
+        );
+        if (sent) {
+          setStatus(`已送出離線時記的 ${sent} 筆`);
+          reload();
+        }
+      } finally {
+        running = false;
+        setWaiting(outbox(workspaceId));
+      }
+    };
+    void send();
+    const visible = () => document.visibilityState === 'visible' && send();
+    const timer = setInterval(send, 30_000);
+    window.addEventListener('online', send);
+    window.addEventListener('finance-outbox', send);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', send);
+      window.removeEventListener('finance-outbox', send);
+      document.removeEventListener('visibilitychange', visible);
+    };
+  }, [workspaceId, reload]);
   const saved = (text: string) => {
     setStatus(text);
     reload();
@@ -198,6 +253,41 @@ export function FinanceApp({
             <X size={14} aria-hidden="true" />
           </button>
         </p>
+      )}
+      {(offline || waiting.length > 0) && (
+        <section className="fin-offline" aria-label="離線">
+          <p>
+            {offline ? '離線：顯示上次的資料。' : ''}
+            {waiting.length > 0
+              ? `有 ${waiting.length} 筆等連線後送出。`
+              : '記的帳會在連線後送出。'}
+          </p>
+          {waiting.some((item) => item.error) && (
+            <ul>
+              {waiting.map((item, index) =>
+                item.error ? (
+                  <li key={String(item.payload.id ?? item.at)}>
+                    <span>
+                      {String(
+                        item.payload.payee ?? item.payload.text ?? '一筆'
+                      )}
+                      ：{item.error}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        discard(workspaceId, index);
+                        setWaiting(outbox(workspaceId));
+                      }}
+                    >
+                      捨棄
+                    </button>
+                  </li>
+                ) : null
+              )}
+            </ul>
+          )}
+        </section>
       )}
       {tab === 'overview' && (
         <OverviewTab

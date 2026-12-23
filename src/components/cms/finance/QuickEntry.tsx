@@ -174,7 +174,7 @@ export function QuickEntry({
     setBusy(true);
     try {
       const id = uniqueId();
-      await call('/transactions', {
+      const { queued } = await call<{ queued?: boolean }>('/transactions', {
         id,
         kind,
         amount: value,
@@ -187,17 +187,22 @@ export function QuickEntry({
         tags,
         memo,
       });
-      const text = `已記一筆：${payee || (kind === 'transfer' ? '轉帳' : category || '未分類')} ${money(Math.round(Number(value) * 10 ** (currency === 'JPY' ? 0 : 2)), currency)}`;
+      const what = `${payee || (kind === 'transfer' ? '轉帳' : category || '未分類')} ${money(Math.round(Number(value) * 10 ** (currency === 'JPY' ? 0 : 2)), currency)}`;
+      const text = queued
+        ? `離線：已暫存「${what}」，連線後送出`
+        : `已記一筆：${what}`;
       const photo = receipt;
       setReceipt(undefined);
       // Saved either way: a failed upload must not invite a second save.
       const unattached =
-        photo &&
-        (await attachReceipt(workspace, id, photo).then(
-          () => '',
-          (reason) =>
-            `${text}，但收據沒附上：${message(reason)}；可在交易中再附加`
-        ));
+        photo && queued
+          ? `${text}；收據要等連線後在交易中附加`
+          : photo &&
+            (await attachReceipt(workspace, id, photo).then(
+              () => '',
+              (reason) =>
+                `${text}，但收據沒附上：${message(reason)}；可在交易中再附加`
+            ));
       onSaved(text);
       setFeedback(
         unattached ? { text: unattached, error: true } : { text, error: false }

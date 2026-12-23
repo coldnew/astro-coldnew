@@ -233,11 +233,17 @@ export function createFinanceInbox({
           throw new ContentError('照片必須是 4 MB 以內的 JPEG', 400);
       }
       const list = await load();
+      // A resend after being offline: the same client id is the same item.
+      const clientId = String(payload.id ?? '');
+      const sent = list.find(
+        (row) => clientId && row.id === clientId && row.workspace === workspace
+      );
+      if (sent) return { item: view(sent) };
       if (list.length >= MAX_ITEMS)
         throw new ContentError('待確認的項目太多，請先處理一些', 409);
       /** @type {InboxItem} */
       const item = {
-        id: randomUUID(),
+        id: /^[0-9a-f-]{36}$/i.test(clientId) ? clientId : randomUUID(),
         workspace,
         text,
         photo: Boolean(bytes),
