@@ -12,6 +12,13 @@ const SHEETS = {
   'cms-ios.css': 'ios',
 };
 
+/** A sheet with its `@import`s inlined in order (cms.css is split by area). */
+const sheet = (file: string): string =>
+  readFileSync(path.join(__dirname, file), 'utf8').replace(
+    /^@import '\.\/([\w-]+\.css)';.*$/gm,
+    (_, part: string) => sheet(part)
+  );
+
 /** The leading `:root {}` and `:root.dark {}` token blocks, and the rest. */
 function split(source: string) {
   const blocks: Record<string, Map<string, string>> = {};
@@ -31,7 +38,7 @@ function split(source: string) {
 test.each(
   Object.entries(SHEETS)
 )('%s uses theme tokens, each defined for light and dark', (file, prefix) => {
-  const source = readFileSync(path.join(__dirname, file), 'utf8');
+  const source = sheet(file);
   const { blocks, rest: code } = split(source);
   // Comments may mention colors; keep line numbers by blanking them.
   const rest = code.replace(/\/\*[\s\S]*?\*\//g, (comment) =>
