@@ -1519,7 +1519,7 @@ Tag 評估：內部重構，無使用者可見變更，不發版，CHANGELOG 不
 - [x] MNT05 將 `workspace-api.mjs` 其餘領域（git／database／ai／finance／publication…）逐一遷移到路由模組。（依賴 MNT03）
 - [ ] MNT06 server 模組型別檢查與 `scripts/` 分層：分批為 runtime 模組啟用 checkJs／JSDoc 型別並納入 `astro check` 以外的 tsc 檢查；再把 runtime、verify、工具、migrations 分目錄。檔案搬移會造成大量衝突，排在 REL03 與未提交工作落地之後。
 - [ ] MNT07 完成 RF01：其餘 verify 遷移到 `notes-harness`，package.json 的 `verify:*` 改呼叫 MNT01 runner；同時加入 MNT06 第一部分的 `"typecheck:scripts": "node scripts/typecheck-scripts.mjs"`。（依賴 MNT01）
-- [ ] MNT08 `cms.css` 依功能拆檔、`FinanceApp.tsx`（4,508 行）／`finance-store.mjs`（2,653 行）比照 MNT02–MNT05 拆分。（待資料庫樣式修改提交後）
+- [x] MNT08 `cms.css` 依功能拆檔、`FinanceApp.tsx`（4,508 行）／`finance-store.mjs`（2,653 行）比照 MNT02–MNT05 拆分。（待資料庫樣式修改提交後）（2026-12-24 完成：`cms.css` 見 MNT08-CSS；`FinanceApp.tsx` 358 行、`finance-store.mjs` 320 行，已拆到 `finance/`（71 檔）與 `finance-store/`（19 檔））
 - [ ] MNT09 legacy 清理決策：`astro/org`（僅 `src/shiki/index.ts`、`scripts/org2mdx-all.ts` 引用）、舊 `tasks/` 目錄、`AGENTS.md.bak`。需使用者決定移除或封存，未決定前不動。（CON02 延期：待使用者決定 tasks/ 目錄去留）
 
 MNT 整合到 master（2026-11-19，分支 `mnt-integrate`，基底 master `8f32d10c`，尚未合併）：`mnt-wave1`、`mnt04`、`mnt05` 皆從 `96e42599` 切出，master 之後多了 AI01–AI13 等 31 個 commit；本輪把仍有意義的重構逐一搬到目前 master，行為不變。
