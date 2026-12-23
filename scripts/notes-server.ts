@@ -9,6 +9,7 @@ import { createCompression } from './lib/http-compression.mjs';
 import { createNotesAuth } from './notes-auth.mjs';
 import { notesListenOptions } from './notes-listen.mjs';
 import { httpsRedirect, loadNotesTransport } from './notes-transport';
+import { observeServerVersion } from './server-version.mjs';
 import { createWorkspaceApi } from './workspace-api.mjs';
 import { pagesDir, publicationDir, workspaceDir } from './workspace-paths.mjs';
 import { renderWorkspacePreview } from './workspace-preview';
@@ -18,6 +19,20 @@ const { port, host } = notesListenOptions();
 const allowList = parseAllowList(process.env.NOTES_ALLOW_FROM);
 const root = path.resolve(process.env.NOTES_ASSET_DIR ?? 'dist-notes');
 await mkdir(pagesDir(), { recursive: true });
+// SRV01: which code this server runs; never stops the server from starting.
+const serverVersion = await observeServerVersion({
+  repo: process.cwd(),
+  file: path.join(workspaceDir(), '.server-version.json'),
+}).catch((error) => ({
+  commit: null,
+  dirty: false,
+  startedAt: new Date().toISOString(),
+  previous: null,
+  changes: [],
+  complete: false,
+  reason: `無法讀取版本：${error instanceof Error ? error.message : error}`,
+  observedAt: null,
+}));
 const manifest = JSON.parse(
   await readFile(path.join(root, '.vite/manifest.json'), 'utf8')
 );
@@ -43,6 +58,7 @@ const collectCss = (key: string, seen = new Set<string>()) => {
 };
 collectCss('notes/preview.ts');
 const api = createWorkspaceApi({
+  serverVersion: () => serverVersion,
   root: pagesDir(),
   publicationsRoot: publicationDir(),
   serveRoot: true,

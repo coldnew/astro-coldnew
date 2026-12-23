@@ -1,4 +1,5 @@
 import buildInfo from 'virtual:notes-build-info';
+import { useEffect, useState } from 'react';
 import changelog from '../../../CHANGELOG.md?raw';
 import { changelogSections, inlineRuns } from '../../lib/changelog-sections';
 
@@ -27,6 +28,71 @@ function Item({ text }: { text: string }) {
  * CHANGELOG.md. Both are built into the app, so they read offline too; a
  * development build says so and never shows as a release.
  */
+type ServerVersion = {
+  commit: string | null;
+  dirty?: boolean;
+  startedAt?: string;
+  previous?: string | null;
+  changes: { commit: string; subject: string }[];
+  complete: boolean;
+  reason: string;
+};
+
+/** SRV01: the code the notes server runs and what changed since last time. */
+function ServerVersionInfo() {
+  const [version, setVersion] = useState<ServerVersion | null>();
+  useEffect(() => {
+    let live = true;
+    fetch('/api/workspace/server-version', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => live && setVersion(data))
+      .catch(() => live && setVersion(null));
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (version === undefined) return null;
+  if (!version) return <p className="notes-about-note">無法連到伺服器。</p>;
+  const started = version.startedAt ? new Date(version.startedAt) : null;
+  return (
+    <section aria-label="伺服器版本">
+      <dl className="notes-about-build">
+        <dt>伺服器程式</dt>
+        <dd>
+          <code>{version.commit?.slice(0, 12) ?? '不明'}</code>
+          {version.dirty && (
+            <span className="notes-about-note">（含尚未提交的修改）</span>
+          )}
+        </dd>
+        <dt>伺服器啟動</dt>
+        <dd>
+          {started && !Number.isNaN(started.getTime())
+            ? started.toLocaleString('zh-TW', { hour12: false })
+            : '不明'}
+        </dd>
+      </dl>
+      {version.reason && <p className="notes-about-note">{version.reason}</p>}
+      {version.previous && (
+        <details>
+          <summary>
+            自上一版 <code>{version.previous.slice(0, 7)}</code>{' '}
+            以來的程式變更（
+            {version.changes.length}
+            {version.complete ? '' : '，可能不完整'}）
+          </summary>
+          <ul>
+            {version.changes.map((change) => (
+              <li key={change.commit}>
+                <code>{change.commit}</code> {change.subject}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
 export default function AboutSettings() {
   const release = buildInfo.channel === 'release';
   const sections = changelogSections(changelog);
@@ -63,6 +129,7 @@ export default function AboutSettings() {
             : built.toLocaleString('zh-TW', { hour12: false })}
         </dd>
       </dl>
+      <ServerVersionInfo />
       <h2>更新紀錄</h2>
       {sections.map((section) => {
         const unreleased = section.version === 'Unreleased';

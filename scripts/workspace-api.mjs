@@ -94,7 +94,7 @@ import { createWorkspaceWatcher } from './workspace-watcher.mjs';
 /** @import { StoredPage } from './note-types' */
 
 /**
- * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean, browserOrigin?: string, agentApiOrigin?: () => Promise<string>, agentApiToken?: string, logAgentTool?: (run: import('./agent-tool-contract.mjs').ToolRun & { turnId: string }) => void, agentWorker?: { origin: string, token: string }, agentToolContracts?: Record<string, import('./agent-tool-contract.mjs').ToolContract> }} options
+ * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean, browserOrigin?: string, agentApiOrigin?: () => Promise<string>, agentApiToken?: string, logAgentTool?: (run: import('./agent-tool-contract.mjs').ToolRun & { turnId: string }) => void, agentWorker?: { origin: string, token: string }, agentToolContracts?: Record<string, import('./agent-tool-contract.mjs').ToolContract>, serverVersion?: () => import('./server-version.mjs').ServerVersion }} options
  */
 export function createWorkspaceApi({
   root = pagesDir(),
@@ -115,6 +115,8 @@ export function createWorkspaceApi({
   // Commit each publish to the workspace repository. Defaults to on only for
   // the real workspace (same gate as deploying); tests opt in explicitly.
   commitOnPublish,
+  // SRV01: the code version notes-server recorded at start.
+  serverVersion,
 } = {}) {
   const BLOG_DIR = path.resolve(root);
   /** @type {RouteServices['withSource']} */
@@ -1366,6 +1368,20 @@ export function createWorkspaceApi({
       }
     }
 
+    // SRV01: read-only; commit ids and subjects, no paths or diffs.
+    if (url.pathname === '/api/cms/server-version' && req.method === 'GET') {
+      sendJson(
+        res,
+        200,
+        serverVersion?.() ?? {
+          commit: null,
+          complete: false,
+          reason: '這個伺服器沒有記錄版本。',
+          changes: [],
+        }
+      );
+      return;
+    }
     try {
       if (await dispatchRoutes(keyTraceRoutes, { req, res, url })) return;
       if (await dispatchRoutes(financeRoutes, { req, res, url })) return;
