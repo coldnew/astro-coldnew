@@ -2757,7 +2757,10 @@ export function CmsApp() {
       ...(layout.font ? { font: layout.font } : {}),
       workspaceId: targetWorkspace,
       parentId: under?.parentId ?? '',
-      title,
+      // On touch screens iOS won't open the keyboard from code, and a first tap
+      // on selected text shows Cut/Copy; an empty title (with the 未命名筆記
+      // placeholder) lets that first tap start typing.
+      title: matchMedia('(pointer: coarse)').matches ? '' : title,
       slug: workspaceDirectories ? title : `note-${uniqueId()}`,
     };
     setSelectedPath('');

@@ -3742,3 +3742,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] SYS16-SMALL iPhone 小問題（2026-12-24）：Callout 片段改為空白 `> [!NOTE]`（存檔往返不變，Carryseed 上插入後游標直接在 Callout 內、打字存檔正確）；新筆記標題清空時上方列顯示「未命名筆記」。新筆記不自動開鍵盤：試過在點擊當下聚焦隱藏輸入框（確認已取得焦點），iOS 仍不開鍵盤，已撤回，保留為未解決（可能要在使用者點擊標題時才開）。暫存筆記 未命名筆記-34～38 已從手機移到垃圾桶。ios-selection、cms-knowledge、notes-blocks、mobile-topbar、notes-drafts 通過，test:fast 1724 通過。發布決策：patch。
 
 - [x] SYS08 完成（2026-12-24）：publication status 在有差異時回傳 review（正文前後全文、變更的公開屬性欄位、新增／更新／移除附件），發布面板「查看未發布的修改」用既有 line-diff 顯示。私人資料庫列：既有 database-snapshot 只輸出已發布列；未部署不顯示已上線：既有 deployer 以線上 build 與目前快照比對（pending）。測試：publication-store 新增 review 斷言、verify-notes-publication 檢查差異面板，test:run 全過。發布決策：minor（新增可見功能）。
+
+- [x] SYS16-NEWKB 觸控裝置新筆記標題（2026-12-24）：iOS 不允許程式開鍵盤，而選取中的預設標題讓第一下點擊只出現剪下／拷貝選單。觸控裝置（pointer: coarse）新筆記改為空白標題＋「未命名筆記」placeholder，桌面不變。Carryseed 上點一下標題即出現鍵盤，標題與正文存檔正確；暫存筆記已移到垃圾桶。mobile-topbar、ios-selection、local-drafts、drafts、commands、workspace-paths、save-state 通過。發布決策：patch。
