@@ -3750,3 +3750,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] SYS10 完成（2026-12-28）：既有部署已以 deployId 串起 build-info.json、job 的快照清單（entries）、推送 commit 與 Pages run，失敗保留 log 並可重試，只有發布／撤稿／恢復會呼叫 deployer.request。補上缺口：deploy.sh 的 Source-Commit 改讀 dist/build-info.json（實際建置的 commit，HEAD 可能在長建置中移動），新增 Source-Dirty 與 Deploy-Id trailer；deployer job 記錄 source {commit, dirty}（僅在 deployId 相符時），發布面板顯示。測試：blog-deploy 斷言 source；deploy.sh 只經語法檢查與 trailer 解析的單獨測試，未實際部署。AS01–AS12 未變。發布決策：patch。
 
 - [x] SYS15 完成（2026-12-28）：既有快速搜尋已涵蓋標題／正文、目前／全部工作區切換、正文摘要及以命中詞開啟定位。補上 heading 權重：正文命中且該詞出現在 Markdown heading 時 +15（一般正文 +5），新增單元測試。基線：真實工作區 228 篇 MDX，/api/cms/search 約 20 ms（4 個查詢 × 3 次，loopback），關鍵字搜尋足夠，不啟動語意搜尋。類型篩選未加（目前頁面只有筆記一種主要類型，資料庫列另有視圖）。發布決策：patch。
+
+- [x] SYS15-EMPTY 搜尋無結果提示位置（2026-12-28）：結果列表 flex: 1 把提示推到底部，被 iOS 鍵盤遮住。無結果時列表不再撐高。Carryseed 上搜尋 docker 時提示出現在搜尋欄下方。quick-search、theme 通過。發布決策：patch。

@@ -205,6 +205,9 @@ p.notes-ai-connection[data-tone=error] { border-left-color: var(--cms-c-d44c47);
 .cms-quick-snippet { color: var(--cms-text-soft); font-size: 13px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cms-quick-snippet mark { background: var(--cms-c-fbf3db); color: inherit; border-radius: 2px; }
 .cms-quick-empty { margin: 0; padding: 24px 16px; color: var(--cms-text-faint-2); text-align: center; }
+/* No results: keep the message under the field, not behind the iOS keyboard. */
+.cms-quick-switcher > [role=listbox]:has(+ .cms-quick-empty) { flex: 0 0 auto; }
+.cms-quick-switcher > .cms-quick-empty { flex: 1; }
 .cms-quick-switcher footer { display: flex; gap: 14px; padding: 8px 16px; border-top: 1px solid var(--cms-c-efefed); color: var(--cms-text-faint-2); font-size: 12px; }
 .cms-search-hit { animation: cms-search-hit 2s ease-out; border-radius: 4px; }
 @keyframes cms-search-hit { 0%, 40% { background: var(--cms-c-fbf3db); } 100% { background: transparent; } }
