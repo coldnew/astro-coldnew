@@ -378,7 +378,7 @@ Tag 評估：這是可見的儲存／連線修復，已有正式基準後應列 
 - [x] REL02 對齊 master／PR／tag CI 與 Node 24、rtk；沿用 Astro build-info，補齊 notes build 同源版本資訊。tag CI 檢查版本／來源與產物後才建立同名 Release，重跑核對 tag＋SHA，不移動 tag、不自動部署 Blog。
 - [x] REL03 完成 v0.1.0 切版。REL01／REL02 完成後以乾淨候選 SHA 重新驗證、定稿 changelog／日期、建立 annotated tag，atomic push 指定 master＋tag，核對遠端 SHA 與 GitHub Release。正式發版前重新取得遠端狀態；不將本機已有成果誤報為已推送。（CON02 2026-12-24：與 REL03-R 是同一件事，併入 REL03-R 追蹤）
 - [x] REL04 工作區顯示唯讀版本與分版更新紀錄，從共用 build-info／CHANGELOG 產生，不另維護一份內容；可於首版切版後補上。（CON02 核對 2026-12-24：已完成，見 REL04）
-- [ ] REL05 任務完成時自動評估發版。依相對上一個正式 tag 的已完成變更與未發布累積內容，產生「不發版／patch／minor」建議、理由、候選版本、changelog 缺項與驗收狀態；0.x 不相容變更須註明遷移。重複評估同一 task／SHA 不重複新增紀錄；首版前維持 v0.1.0 基準。未完成或驗收未就緒只能列為待發版，不自動 tag／push／部署。驗收涵蓋文件任務、修復、新功能、不相容變更、未完成任務、混合累積變更與已發版 task。
+- [x] REL05 任務完成時自動評估發版。依相對上一個正式 tag 的已完成變更與未發布累積內容，產生「不發版／patch／minor」建議、理由、候選版本、changelog 缺項與驗收狀態；0.x 不相容變更須註明遷移。重複評估同一 task／SHA 不重複新增紀錄；首版前維持 v0.1.0 基準。未完成或驗收未就緒只能列為待發版，不自動 tag／push／部署。驗收涵蓋文件任務、修復、新功能、不相容變更、未完成任務、混合累積變更與已發版 task。
 
 已加入 AGENTS.md 的完成規則：每次完成任務都主動記錄 tag 評估；必要時更新 Unreleased，並重啟 4321 的 notes server、確認頁面與 API 就緒。REL05 尚未實作前由代理依同一規則執行。此次僅更新規劃與代理指示，tag 評估為「不發版」，沒有新增產品能力；v0.1.0 仍待 REL01–REL03 完成。
 
@@ -3795,3 +3795,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] SET05 完成紀錄（2026-12-25）：`GET /api/workspace/server-version` 加上 `setup`（工作區、公開快照、`server-settings.json` 路徑、監聽位址、`NOTES_ALSO_HTTP_PORT`、`NOTES_ALLOW_FROM`；只有路徑與位址，不含金鑰或憑證路徑）；設定 › 關於顯示「伺服器設定」區塊（唯讀）與生效時機說明（啟動參數需重啟、AI／行情儲存即生效、網站內容下次部署）。版本與伺服器 commit 已在關於（SRV01）；AI 連線錯誤在 AI 頁，與伺服器狀態讀取失敗（「無法連到伺服器」）分開。驗證：`verify-notes-about` 新增伺服器設定斷言（Chromium），test:fast 1,740。Tag 決策：patch。
 - [x] SET04 完成紀錄（2026-12-25）：設定對話框早已按範圍分組（個人／工作區／伺服器／此裝置／筆記 App），每頁標題下有範圍說明；本次核對各頁實際來源並寫入 `docs/settings-review.md`「SET04 現況」表（偏好與工作區在 `workspaces.json`、伺服器各 JSON、單頁 frontmatter、公開網站為建置時設定），註明啟動參數不覆蓋持久設定、清除瀏覽器狀態不刪 IndexedDB 草稿。沒有加新開關。只改文件。Tag 決策：none。
 - [x] SET08 完成紀錄（2026-12-25）：稽核寫在 `docs/settings-review.md`「SET08 稽核」：網站 metadata 是程式碼（`astro.config.mjs`、`src/consts.ts`），影響 canonical 與網址，維持以 commit 修改、不做表單；部署目標由 `BLOG_PAGES_REPO`／`deploy.sh` 決定。`blog-deploy` 的 `status()` 加 `target`（repo、branch），設定 › Blog 部署唯讀顯示，原有「待部署」「最近確認上線」不變。儲存設定不發布不部署。驗證：`blog-deploy` 新增 target 測試（15 tests），tsc、scripts 型別檢查。Tag 決策：patch。
+- [x] REL05 完成紀錄（2026-12-25）：新 `scripts/publish/release-check.mjs`（`npm run release:check`）。依上一個 tag 之後的 Conventional Commits 建議 none／patch／minor／major 與候選版本（0.x 的不相容變更降為 minor），列出每個可發版 commit，並提醒 Unreleased 缺項目或有項目卻沒有 feat／fix／perf。只讀：不寫紀錄，所以同一 SHA 重跑不會重複；不 tag、push、部署。驗收狀態與未完成任務不在 commit 裡，仍由人判斷，說明寫在 `docs/release-plan.md`。目前輸出：v1.5.0 之後 26 個 commit，建議 minor（候選 v1.6.0），Unreleased 10 項。驗證：5 個單元測試（文件、修復、新功能、不相容、0.x、混合、缺 changelog、無變更）。Tag 決策：none（開發工具）。

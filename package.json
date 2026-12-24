@@ -21,6 +21,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:fast": "vitest run --exclude '**/*git*.test.ts' --exclude scripts/content/databases.test.ts --exclude scripts/publish/release-ci.test.ts --exclude scripts/lib/notes-harness.test.ts",
+    "release:check": "node scripts/publish/release-check.mjs",
     "release:prepare": "node scripts/publish/release-prepare.mjs",
     "publish:check": "node scripts/publish/publication-check.mjs",
     "verify:static": "node scripts/verify/verify-static.mjs",

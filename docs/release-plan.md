@@ -67,6 +67,8 @@ GitHub Release 使用該版本同一段文字；未來若在筆記工作區顯�
 
 發布準備工具已提供 `rtk npm run release:prepare -- X.Y.Z --source FULL_SHA --date YYYY-MM-DD --notes FILE`，預設只輸出來源 SHA 與 unified diff；加入 `--write` 才修改三個版本檔。具體用法與拒絕條件見 [REL01 工具說明](./release-tooling.md)。命令不 commit、建立 tag、push 或部署，推送仍是獨立發布步驟。
 
+要不要發版先跑 `rtk npm run release:check`（REL05）：依上一個 tag 之後的 Conventional Commits（`feat` → minor、`fix`／`perf` → patch、`!` 或 `BREAKING CHANGE` → major，0.x 降為 minor；`docs`／`test`／`ci`／`chore` 不發版）建議版本，列出理由，並在 Unreleased 缺項目或有項目卻無可發版 commit 時提醒。只讀不寫：同一個 SHA 重跑結果相同，不建立 tag、push 或部署。
+
 ## 工作拆分與驗收
 
 | 任務 | 交付與驗收 |
