@@ -3769,3 +3769,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 
 - [x] SYS16-TRASH2 切換到其他工作區時關閉已完成的垃圾桶提示（2026-12-24，Carryseed 發現：切到 Blog 後舊提示仍在首頁）。移到垃圾桶後回到同工作區首頁仍顯示提示。verify-notes-trash-chat 通過。Tag 決策：patch（使用者可見修正）。
 - [x] SYS16-PREVIEW 發布預覽在 iPhone 主畫面 App 沒有返回方式（2026-12-24，Carryseed 發現）：`target=_blank` 在 standalone 模式於原視窗開啟，無瀏覽器返回鍵。預覽頁（私人預覽與固定公開快照）加上「‹ 返回筆記」連到 `/notes?workspace=…&path=…`。Carryseed 上兩種預覽都能返回原筆記；publication-routes 測試涵蓋連結。SYS16 的 AI 與發布預覽至此都已在 Carryseed 驗過。Tag 決策：patch（使用者可見修正）。
+- [x] SYS16-PREVIEW2 固定公開快照預覽頁首改為「線上狀態以發布面板為準」，不再寫「尚未確認線上部署狀態」而與面板的「已上線」互相矛盾（2026-12-24，Carryseed）。仍不宣稱已上線。Tag 決策：none（文字微調，併入下次修正）。
