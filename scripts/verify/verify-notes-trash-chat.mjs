@@ -1072,6 +1072,14 @@ try {
       .getByRole('region', { name: '移到垃圾桶的結果', exact: true })
       .getByText('已將 33 個頁面移到垃圾桶', { exact: true })
       .waitFor();
+    // A finished notice does not follow the user onto a new page.
+    await page
+      .getByRole('button', { name: '新增頁面', exact: true })
+      .first()
+      .click();
+    await page
+      .getByRole('region', { name: '移到垃圾桶的結果', exact: true })
+      .waitFor({ state: 'detached' });
     assert.equal(
       JSON.parse(
         await readFile(path.join(root, 'publications/manifest.json'), 'utf8')

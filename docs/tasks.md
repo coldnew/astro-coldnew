@@ -3762,3 +3762,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] AIST02 iPhone 實測（2026-12-24，Carryseed，個人筆記暫存筆記，結束後移至垃圾桶）：AI 面板開啟正常；但以本機閘道（auto/best-chat）要求「在最後加一行」兩次都失敗——閘道依 schema 檢查工具參數，模型把巢狀的 edits 陣列送成字串，閘道回「Could not execute tool(s): "edits": expected array…」當作回答文字，server 只收到 read_note。修正：edit_note 增加頂層 old_text／new_text（單一修改）、edits 改為選填，並接受 JSON 文字形式的 edits。重測：同一要求產生提案（proposed: true，未寫檔），卡片顯示 +2 −0 差異，套用後檔案多「記得帶傘。」，復原後回到原文。chat-api 提案測試改用平面參數與 JSON 文字各一次，舊程式上失敗；test:run 1881 通過。發現：閘道錯誤以一般回答呈現，側邊面板仍提供「加入筆記」（未改，根因已修）；頁面設定空白為模擬器記憶體壓力，carryseed stop/start 後正常；筆記 date 為 12-23 是模擬器時區 UTC−10，非錯誤。發布決策：patch。
 
 - [x] AIST02 追加（2026-12-24）：閘道以文字回覆「Could not execute tool(s)」時，chat-agent 視為工具未執行：第一次把錯誤回給模型重試（提醒陣列／物件用真正 JSON），第二次以 422 錯誤記錄（message.error，介面不提供加入筆記）。測試：chat-agent 新增重試／失敗測試，舊程式上失敗；test:run 1882。發布決策：patch。
+
+- [x] iPhone 實測發現（2026-12-24）：移到垃圾桶的成功提示 16 分鐘後仍蓋在新筆記上方、把標題往下推。修正：selectPost 開啟其他頁與 newPost 時關閉全部成功的提示（處理中或有失敗項目的保留）；switchWorkspace 直接設定路徑，因此刪除目前頁後提示仍會顯示。verify-notes-trash-chat 新增「新增頁面後提示消失」步驟並通過。發布決策：patch。

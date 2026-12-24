@@ -1823,6 +1823,14 @@ export function CmsApp() {
     });
   };
 
+  /** A finished, fully successful trash notice ends when another page opens. */
+  const dismissDoneTrashNotice = () => {
+    if (trashBusyRef.current) return;
+    setTrashNotice((notice) =>
+      notice?.items.every((item) => item.ok) ? undefined : notice
+    );
+  };
+
   const selectPost = async (
     path: string,
     options: SelectOptions = {},
@@ -1837,6 +1845,7 @@ export function CmsApp() {
       )
     )
       return false;
+    if (path !== selectedPath) dismissDoneTrashNotice();
     settleEditorInput();
     if (
       dirtyRef.current ||
@@ -2720,6 +2729,7 @@ export function CmsApp() {
       )
     )
       return;
+    dismissDoneTrashNotice();
     selectionRequestRef.current++;
     activeRef.current = true;
     if (
