@@ -26,6 +26,7 @@ MDX is the primary document format; existing Markdown remains readable. Org-mode
 - `src/content.config.ts`: collection schema.
 - `astro/mdx`: shared compilation and rendering.
 - `src/pages`: public static routes.
+- `docs/architecture.md`: data flow, folder roles and how to add a block, card, API route or check.
 - `docs/tasks.md`: implementation checklist and validation record. It is over 900 KB: never read it whole; find entries with `rg` or `tail`, and append new ones.
 
 Files are the source of truth. Preserve unknown frontmatter and unsupported MDX. New documents are private by default. Saving locally, selecting public visibility and deploying are separate actions. Keep existing public URLs stable.
