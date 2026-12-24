@@ -1,5 +1,12 @@
 import { readdirSync } from 'node:fs';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import {
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
@@ -347,6 +354,8 @@ test('moves only one file while preserving content, identity and exact sibling o
   expect(moved.previewUrl).toBe(c.previewUrl);
   expect(moved.markdown).toBe(c.markdown);
   expect(await readFile(path.join(root, b.path), 'utf8')).toBe(unchanged);
+  const old = new Date('2016-06-23T00:00:00Z');
+  await utimes(path.join(root, moved.path), old, old);
   const nested = await store.move({
     ...moved,
     targetPath: a.path,
@@ -354,6 +363,8 @@ test('moves only one file while preserving content, identity and exact sibling o
     placement: 'inside',
   });
   expect(nested.frontmatter.parentId).toBe(a.id);
+  // A move rearranges the tree; it is not an edit.
+  expect((await stat(path.join(root, nested.path))).mtime).toEqual(old);
   await expect(
     store.move({
       ...a,

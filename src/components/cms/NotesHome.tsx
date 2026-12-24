@@ -40,17 +40,24 @@ const usePhone = () =>
 
 const DAY = 86_400_000;
 /** Apple Notes-style sections, newest first: 今天, 前 7 天, 前 30 天, then by year. */
-export function groupByDate(pages: PostSummary[], now = new Date()) {
+export function groupByDate(
+  pages: PostSummary[],
+  now = new Date(),
+  when: (page: PostSummary) => string = (page) => page.modifiedAt
+) {
   const today = new Date(
     now.getFullYear(),
     now.getMonth(),
     now.getDate()
   ).getTime();
   const groups = new Map<string, PostSummary[]>();
-  for (const page of [...pages].sort((a, b) =>
-    b.modifiedAt.localeCompare(a.modifiedAt)
+  const key = new Map(
+    pages.map((page) => [page.id, new Date(when(page)).getTime() || 0])
+  );
+  for (const page of [...pages].sort(
+    (a, b) => (key.get(b.id) ?? 0) - (key.get(a.id) ?? 0)
   )) {
-    const time = new Date(page.modifiedAt).getTime();
+    const time = key.get(page.id) ?? 0;
     const label =
       time >= today
         ? '今天'
@@ -69,14 +76,17 @@ function NoteRow({
   today,
   onOpen,
   chapters,
+  at,
 }: {
   page: PostSummary;
+  /** The time the row is sorted and labelled by. */
+  at: string;
   today: boolean;
   onOpen: (path: string) => void;
   /** Set on a series page: how many chapters sit under it. */
   chapters?: number;
 }) {
-  const modified = new Date(page.modifiedAt);
+  const modified = new Date(at);
   return (
     <button
       className="cms-note-row"
@@ -147,6 +157,19 @@ export function NotesHome({
 }: Props) {
   const phone = usePhone();
   const live = posts.filter((page) => !page.deletedAt);
+  // Blog posts go by publish date; a series by its newest chapter's.
+  const dated = (page: PostSummary) =>
+    typeof page.frontmatter?.date === 'string' ? page.frontmatter.date : '';
+  const when = (page: PostSummary) =>
+    !publishingEnabled
+      ? page.modifiedAt
+      : dated(page) ||
+        live
+          .filter((child) => child.parentId === page.id)
+          .map(dated)
+          .sort()
+          .at(-1) ||
+        page.modifiedAt;
   return (
     <section className="cms-workspace-home">
       <h1>{workspaceName}</h1>
@@ -228,7 +251,7 @@ export function NotesHome({
         <p>這個工作區還沒有筆記。可建立新筆記，或從其他工作區移入頁面。</p>
       )}
       {phone ? (
-        groupByDate(live).map(([label, pages]) => (
+        groupByDate(live, new Date(), when).map(([label, pages]) => (
           <section key={label} className="cms-note-group" aria-label={label}>
             <h2>{label}</h2>
             <div className="cms-recent-grid">
@@ -236,6 +259,7 @@ export function NotesHome({
                 <NoteRow
                   key={page.id}
                   page={page}
+                  at={when(page)}
                   today={label === '今天'}
                   onOpen={onOpen}
                   chapters={

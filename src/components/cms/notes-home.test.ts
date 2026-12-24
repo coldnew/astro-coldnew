@@ -30,3 +30,22 @@ describe('groupByDate', () => {
     ]);
   });
 });
+
+describe('groupByDate with a custom date', () => {
+  it('sorts by the given date instead of the edit time', () => {
+    const now = new Date(2026, 11, 24, 15, 0);
+    const posts = [
+      { id: 'moved', modifiedAt: now.toISOString(), date: '2016-06-23' },
+      { id: 'new', modifiedAt: '2020-01-01', date: '2026-12-20' },
+    ].map(
+      (p) => ({ ...p, frontmatter: { date: p.date } }) as unknown as PostSummary
+    );
+    const groups = groupByDate(posts, now, (p) => String(p.frontmatter?.date));
+    expect(
+      groups.map(([label, pages]) => [label, pages.map((p) => p.id)])
+    ).toEqual([
+      ['前 7 天', ['new']],
+      ['2016 年', ['moved']],
+    ]);
+  });
+});

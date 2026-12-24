@@ -24,6 +24,7 @@ import {
   rename,
   stat,
   unlink,
+  utimes,
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
@@ -352,6 +353,11 @@ export function createContentStore(root, { workspaceLayout } = {}) {
           revision(await readFile(full, 'utf8')) !== previous.revision
         )
           throw new ContentError('Document changed on disk.', 409);
+        // Rearranging the page tree is not an edit: keep the old modified time.
+        if (previous && payload.keepModified) {
+          const { atime, mtime } = await stat(full);
+          await utimes(temp, atime, mtime);
+        }
         if (previous) await rename(temp, full);
         else {
           try {
@@ -438,6 +444,7 @@ export function createContentStore(root, { workspaceLayout } = {}) {
         position: positionBetween(before, after),
       },
       markdown: post.markdown,
+      keepModified: true,
     });
   }
   /**
