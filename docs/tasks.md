@@ -3719,4 +3719,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] PWA-SHEET02 修正（2026-12-24，Carryseed）：頁面設定（popover）內層 `.cms-page-settings-body` 與設定 dialog 本身 `.notes-settings-dialog` 各給 `transform: translateZ(0)`。試過但不可靠：只給內層捲動區（標題列不畫）、內層加 nav 兩層（只畫一層）、`.notes-settings-layout`（部分或全空白）、開啟後 JS 捲 1px（第一次可、重開空白）。Carryseed 上連開三次工作區設定，標題列與內容都有畫（像素量測一致）；頁面設定一開就完整，個人筆記頁有「移到 Blog」。私人工作區改用 `role="switch"`（`PreferenceRow`），verify `workspace-features` 隨之改用 switch。verify `pwa-settings`、`workspace-features`、`page-settings`、`mobile-topbar`、`preferences`、`move-to-blog` 通過。發布決策：patch。
 - [x] NOTES-UI6 iPhone 快速搜尋 iOS 樣式（2026-12-24，Carryseed）：搜尋欄改灰色圓角（`--ios-fill`，放大鏡在欄內）、關閉鈕在手機顯示「取消」文字（aria-label 不變），去掉聚焦藍框。Carryseed 上確認外觀、「取消」可關閉。verify `quick-search`、`mobile-topbar`、`library` 通過。發布決策：patch。
 - [x] PWA-LS01 不再重現（2026-12-24，Carryseed）：開啟「面試相關」後連續重開 App 兩次，搜尋的「最近開啟」仍列出面試相關與上一次的 skills 收集。先前的遺失可能是當時重開手勢沒有真正結束 App；不另改程式。
+- [x] NOTES-UI7 設定裡的連結用 iOS 色（2026-12-24，Carryseed）。另記：本輪 Carryseed 上頁面設定、「…」選單又出現空白，重啟模擬器（`carryseed stop`／`start`）後連開三次都完整畫出（像素量測），判定為模擬器長時間執行後的記憶體壓力，不是程式問題；本輪試的延後開啟、選單加 layer 等改動都已撤回。之後 Carryseed 上看到整片空白，先重啟模擬器再判斷。發布決策：patch。
 
