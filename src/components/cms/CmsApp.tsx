@@ -9267,6 +9267,17 @@ export function CmsApp() {
                       <button type="button" onClick={() => editor.redo()}>
                         重做
                       </button>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.currentTarget
+                            .closest('details')
+                            ?.removeAttribute('open');
+                          openImagePicker();
+                        }}
+                      >
+                        圖片
+                      </button>
                       {Object.entries(KNOWLEDGE_SNIPPETS)
                         .filter(
                           ([type]) =>

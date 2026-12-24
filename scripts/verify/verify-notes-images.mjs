@@ -304,6 +304,13 @@ try {
   await saved((markdown) => !markdown.includes('width='));
   await page.getByRole('button', { name: '重做', exact: true }).click();
   await saved((markdown) => /width="7[45]"/.test(markdown));
+  // The phone ＋ panel offers images too, not only "/圖片".
+  const panelPicker = page.waitForEvent('filechooser');
+  await page
+    .locator('.cms-block-tools')
+    .getByRole('button', { name: '圖片', exact: true })
+    .click();
+  await panelPicker;
   // The page confirms its save before the reload; otherwise it rightly asks
   // to retry the unconfirmed save, and later edits wait for that.
   await page.getByText('筆記已儲存', { exact: true }).first().waitFor();
@@ -626,9 +633,18 @@ try {
     secondPublic = await publicCells.nth(1).boundingBox();
   assert(secondPublic.y >= firstPublic.y + firstPublic.height);
   await page.setViewportSize({ width: 390, height: 844 });
-  const a = await gridCells.nth(0).boundingBox(),
-    b = await gridCells.nth(1).boundingBox();
-  assert(b.y >= a.y + a.height);
+  // The grid restacks after the resize settles, not on the same frame.
+  await assert.doesNotReject(
+    (async () => {
+      for (let tries = 0; tries < 40; tries += 1) {
+        const a = await gridCells.nth(0).boundingBox(),
+          b = await gridCells.nth(1).boundingBox();
+        if (b.y >= a.y + a.height) return;
+        await page.waitForTimeout(50);
+      }
+      throw new Error('Image grid did not stack at 390px');
+    })()
+  );
   assert.deepEqual(errors, []);
   console.log(
     'Native images: encoded nested assets, lossless load, alt/caption, pointer resize, undo/redo, reload/private preview, missing-file recovery, replacement, visual paste/drop, /image upload, editable image columns and mobile ratio/zoom OK'

@@ -403,6 +403,8 @@
 }
 @keyframes ios-sheet-in { from { transform: translateY(24px); opacity: 0; } }
 @media (pointer: coarse) and (max-width: 640px) {
+  /* One panel at a time: the block menu or ＋ panel hides the formatting popover and the selection bar it raises. */
+  body:has(.cms-context-menu, .cms-block-tools[open]) :is(.cms-format-toolbar, .cms-block-selection-tools) { display: none; }
   /* Keep the sheet on top of the iOS keyboard (KeyboardViewport sets these), so its fields stay in view. */
   .cms-page-settings {
     bottom: var(--keyboard-bottom, 0px);
