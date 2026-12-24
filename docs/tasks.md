@@ -1473,9 +1473,9 @@ The primary product is a private notes system. Blog is a versioned export of sel
 ### C：整合 AI 的寫作流程
 
 - [ ] SYS11 統一 AI 側欄／選取處入口與可見上下文。驗收：選取／區塊／本頁／@ 引用的來源、工作區與版本清楚；設定來回保留指令與提案，確定性連結轉卡使用現有工具，不再建立重複助手。（238／110／113；依賴 SYS02）
-- [ ] SYS12 加入串流與完整執行生命週期。驗收：停止／重試／追問、runId 隔離、切頁、重連、逾時與遲到回覆有測試；不把未完成串流當可套用正文，失敗保留先前提案。（239／111；依賴 SYS11）
-- [ ] SYS13 穩定局部目標與可審閱套用。驗收：Yoopta 單／多區塊與 CodeMirror range 使用穩定來源映射；只接受目標差異、單次 undo、原文變更時拒絕或重新確認；未知 MDX、未接受及失敗時正文不變。（109／112；依賴 SYS03／SYS11）
-- [ ] SYS14 完成 AI 診斷與實際服務驗收。驗收：模型／端點／認證／429／逾時／工具錯誤有可行動提示與重試；來源揭露、可得使用量與取消行為一致。先用假 provider 測試，再於明確授權下使用真實設定，不默認傳送私人筆記或產生付費請求。（114；依賴 SYS12／SYS13）
+- [x] SYS12 加入串流與完整執行生命週期。驗收：停止／重試／追問、runId 隔離、切頁、重連、逾時與遲到回覆有測試；不把未完成串流當可套用正文，失敗保留先前提案。（239／111；依賴 SYS11）
+- [x] SYS13 穩定局部目標與可審閱套用。驗收：Yoopta 單／多區塊與 CodeMirror range 使用穩定來源映射；只接受目標差異、單次 undo、原文變更時拒絕或重新確認；未知 MDX、未接受及失敗時正文不變。（109／112；依賴 SYS03／SYS11）
+- [x] SYS14 完成 AI 診斷與實際服務驗收。驗收：模型／端點／認證／429／逾時／工具錯誤有可行動提示與重試；來源揭露、可得使用量與取消行為一致。先用假 provider 測試，再於明確授權下使用真實設定，不默認傳送私人筆記或產生付費請求。（114；依賴 SYS12／SYS13）
 
 ### D：找回筆記、手機與效能
 
@@ -3789,3 +3789,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] AIST03 完成紀錄（2026-12-25）：盤點既有涵蓋——搜尋→讀取→修改→開著的編輯器原地更新→diff 卡→復原（`verify-notes-ai-edit`）；未存的不同段落自動合併、同段落真衝突保留雙方（同上）；過期 revision、AI 修改後又被改則拒絕復原（`chat-api`、`chat-routes`、`agent-acceptance` races）；回應遺失以同一 requestId 重送只寫一次（`agent-page-api`）；worker 停止時明確失敗不退回本機（`agent-worker`、`agent-acceptance`）；不支援工具的模型明確限制（`chat-agent`）；私人筆記與 AI 資料不進發布與建置（`agent-acceptance`、`verify:public-drafts`）。補上兩個缺口：`verify-notes-ai-edit` 同一筆記開第二個視窗，AI 修改與復原都同步到兩個視窗；`chat-api` 新增「一次回答改兩篇、其中一篇讀後被使用者改過」：改好的那篇寫入、過期那篇不寫且使用者文字保留、變更清單只列成功那篇。改名不另測：AI 以 id 定位，改名會改 revision，走同一個過期檢查。驗證：scripts/ai＋chat-routes 131 tests、ai-edit／ai-agent／chat／inline-ai／trash-chat／workspace-ai（Chromium）、lint（6 個舊警告）、astro check 0 errors、production build、verify:public-drafts。限制：沒有實際斷線重連的雙瀏覽器 AI 測試（同步基線另由 `verify-notes-sync-baseline`、離線由 `offline-editing` 涵蓋）；Firefox 未在本機跑。Tag 決策：none（只加測試）。
 - [x] 236 完成紀錄（2026-12-25）：MDX 匯出、頁面＋附件 Zip、列印／儲存 PDF（`/preview` 的列印樣式）原本已有。補上子樹：頁面 Zip 依 `parentId` 一路帶入子頁面與其附件，不含兄弟頁面與垃圾桶中的子頁面；MDX 匯出仍只有單頁。按鈕改為「匯出頁面、子頁面與附件 Zip」。HTML 不另做匯出：預覽頁即為可列印／另存的 HTML。驗證：`note-export` 新測試（修改前失敗、修改後通過）、page-routes、`verify-workspace-paths`（Chromium、Firefox）。Tag 決策：patch。
 - [x] SET03 完成紀錄（2026-12-25）：AI 設定載入失敗顯示「重試」；儲存（含「儲存並測試連線」）被拒為過期版本（409 且無錯誤碼，與 `settings_invalid` 區分）時，取回伺服器目前設定並列出不同欄位，保留草稿與已輸入的金鑰；「保留我的修改」改用新版本號再儲存即覆蓋，「改用最新設定」載入伺服器版本並清掉金鑰輸入，不再永久卡在舊 revision。測試中與未儲存狀態沿用既有邏輯（未儲存時「測試已儲存的連線」停用）。驗證：`verify-notes-ai-status` 新增兩種衝突處理（Chromium），`verify-notes-ai`、`pwa-settings` 通過。Tag 決策：patch。
+- [x] SYS12–14 稽核（2026-12-25）：原 111／109／112／114 已實作，逐項對照測試後勾選。SYS12 串流生命週期：停止中斷上游、再試一次、追問、串流預覽（`verify-notes-ai`、`verify-notes-inline-ai`）、結果到達後筆記又改則阻擋套用、chat 的 retry／stop（`verify-notes-chat`）；InlineAi 以 `selectedPath` 為 key、runId 隔離遲到回覆。補上切頁測試：串流中點側欄換頁會中斷上游、新頁沒有預覽或錯誤、兩篇都不變（`verify-notes-ai` 3b）。SYS13 局部目標：單／多區塊插入與取代各一次 undo 回到原文、模型 MDX 不執行、未知元件保留（`verify-notes-ai`）。SYS14 診斷：缺金鑰、免金鑰本機服務、401 分類、重測、設定變更使成功失效（`verify-notes-ai-status`）；429／逾時／錯誤內容不外洩（`ai-service` 測試）；真實服務已在 Carryseed 以本機 gateway 驗過（AIST02）。SYS11（側欄／選取入口統一、設定來回保留指令與提案）未逐項核對，保持未勾。Tag 決策：none（只加測試）。

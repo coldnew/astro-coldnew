@@ -72,6 +72,11 @@ try {
     frontmatter: { title: 'AI fixture', workspaceId: 'personal' },
     markdown: source,
   });
+  await api('page', {
+    path: 'other.mdx',
+    frontmatter: { title: 'AI other page', workspaceId: 'personal' },
+    markdown: 'Another note.\n',
+  });
   const read = async () => (await api('page?path=ai.mdx')).post;
   const until = async (check, label) => {
     for (let i = 0; ; i++) {
@@ -266,6 +271,38 @@ try {
   await delay(800);
   assert.equal((await read()).markdown, source);
 
+  // 3b. Leaving the page mid-answer cancels it; a late reply lands nowhere.
+  slow = true;
+  canceled = false;
+  await openOnFirst();
+  await option('精簡').click();
+  await page
+    .locator('.cms-sidebar')
+    .getByText('AI other page', { exact: true })
+    .first()
+    .click();
+  await page
+    .locator('[data-slate-string]')
+    .filter({ hasText: 'Another note.' })
+    .waitFor();
+  for (let i = 0; !canceled && i < 50; i++) await delay(100);
+  assert(canceled, 'leaving the page must disconnect upstream');
+  slow = false;
+  await delay(800);
+  assert.equal(await preview.count(), 0);
+  assert.equal(await page.getByRole('alert').count(), 0);
+  assert.equal((await read()).markdown, source);
+  assert.equal(
+    (await api('page?path=other.mdx')).post.markdown,
+    'Another note.\n'
+  );
+  await page
+    .locator('.cms-sidebar')
+    .getByText('AI fixture', { exact: true })
+    .first()
+    .click();
+  await first.waitFor();
+
   // 4. Provider failures are classified without leaking their body.
   failure = true;
   await openOnFirst();
@@ -339,7 +376,7 @@ try {
   assert.equal((await read()).markdown, originalAfterEdit);
   assert.deepEqual(errors, []);
   console.log(
-    `${browserName}: key privacy, inert MDX with undo/redo, 停止 disconnects, private provider errors and stale results passed.`
+    `${browserName}: key privacy, inert MDX with undo/redo, 停止 and leaving the page disconnect, private provider errors and stale results passed.`
   );
 } finally {
   await browser?.close();
