@@ -44,7 +44,14 @@ export function createAgentPageApi({ origin, token, fetchImpl = fetch }) {
       return /** @type {StoredPage} */ (result.post);
     },
     async saveWithCheckpoint(payload) {
-      const result = await request('/api/workspace/agent/save', payload);
+      // A lost response leaves the outcome unknown: resend the same request,
+      // whose requestId the server replays, never a new edit.
+      const result = await request('/api/workspace/agent/save', payload).catch(
+        (error) => {
+          if (error instanceof ContentError) throw error;
+          return request('/api/workspace/agent/save', payload);
+        }
+      );
       return {
         post: /** @type {StoredPage} */ (result.post),
         before: /** @type {string | null} */ (result.before ?? null),

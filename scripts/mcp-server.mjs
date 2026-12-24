@@ -3,6 +3,7 @@
 // Transport: stdio (JSON-RPC 2.0). Configure via env:
 //   NOTES_BASE_URL  (default http://127.0.0.1:4321)
 //   NOTES_WORKSPACE (optional workspace id filter)
+import { randomUUID } from 'node:crypto';
 import readline from 'node:readline';
 
 const BASE = process.env.NOTES_BASE_URL || 'http://127.0.0.1:4321';
@@ -48,11 +49,13 @@ const TOOLS = [
   },
   {
     name: 'save_page',
-    description: 'Save or create a page.',
+    description:
+      'Save or create a page. To edit, pass the path and the revision get_page returned; a page changed since then is refused.',
     inputSchema: {
       type: 'object',
       properties: {
         path: { type: 'string' },
+        revision: { type: 'string' },
         markdown: { type: 'string' },
         title: { type: 'string' },
         workspace: { type: 'string' },
@@ -94,21 +97,24 @@ async function callTool(name, args) {
     }
     case 'save_page': {
       if (args.path) {
-        const current = await api(
-          `/api/cms/post?path=${encodeURIComponent(args.path)}`
-        );
-        const payload = {
-          path: args.path,
-          revision: current.post?.revision,
-          frontmatter: {
-            title: args.title || current.post?.frontmatter?.title || 'Untitled',
-          },
-          markdown: args.markdown,
-        };
-        const data = await api('/api/cms/post', {
+        // The revision the agent read, never the latest: a newer edit wins.
+        if (!args.revision)
+          throw new Error('Editing needs the revision get_page returned.');
+        const init = {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({
+            requestId: randomUUID(),
+            path: args.path,
+            revision: args.revision,
+            frontmatter: args.title ? { title: args.title } : {},
+            markdown: args.markdown,
+          }),
+        };
+        // A lost response is resent as the same request, which the server replays.
+        const data = await api('/api/cms/post', init).catch((error) => {
+          if (!(error instanceof TypeError)) throw error;
+          return api('/api/cms/post', init);
         });
         return [{ type: 'text', text: JSON.stringify(data, null, 2) }];
       }
