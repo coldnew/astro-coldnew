@@ -227,9 +227,21 @@
   .cms-sidebar > .cms-side-section { order: 4; }
   .cms-sidebar > .cms-side-footer { order: 5; }
   .cms-post-list .cms-tree-page { min-height: 44px; font-size: 17px; }
-  /* 新增子頁面 is also in the row's … menu. */
-  .cms-post-list .cms-tree-actions button + button { display: none; }
-  .cms-post-list .cms-tree-actions { background: none; }
+  /* Row actions come from a left swipe (更多・收藏・刪除), as in Notes; 新筆記 is on the tab bar. */
+  .cms-sidebar-header > :is(.cms-workspace-icon, button[aria-label='新增筆記']), .cms-side-head-actions > button { display: none; }
+  /* iOS keeps :hover on the last tapped row, so the desktop hover buttons must stay off. */
+  .cms-post-list .cms-tree-actions { display: none !important; }
+  /* One inset group of rows, with the publish state as a small mark after the title. */
+  .cms-post-list { margin: 0 8px 0 0; overflow: hidden; border-radius: 10px; background: var(--ios-cell); }
+  .cms-post-list .cms-tree-row + .cms-tree-row { box-shadow: inset 0 .5px 0 var(--ios-separator); }
+  .cms-post-list .cms-tree-page { border-radius: 0; }
+  .cms-post-list .cms-tree-publication { color: var(--ios-label-3); }
+  /* The move form sits on the page background, below the group of rows. */
+  .cms-post-list .cms-tree-move { padding: 12px 8px 0; background: var(--ios-grouped); box-shadow: inset 0 .5px 0 var(--ios-separator); }
+  .cms-post-list .cms-tree-publication svg { width: 13px; height: 13px; }
+  /* The tab bar stays over the open list; 頁面 closes it again. */
+  .cms-sidebar { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  .cms-shell.sidebar-open .cms-tabbar { z-index: 120; }
   /* The tools menu rises from the bottom like an action sheet. */
   .cms-compact-note-panel { left: 8px !important; right: 8px; width: auto; max-width: none !important; }
   .cms-compact-note-actions[open] .cms-compact-note-panel { border: 0; border-radius: 14px; animation: ios-sheet-in .25s ease-out; }
@@ -442,6 +454,7 @@
     width: 76px; height: 100%; padding: 0; border: 0; border-radius: 0;
     color: var(--ios-on-tint); font-size: 12px; text-align: center;
   }
+  .cms-post-list .cms-tree-swipe-actions .more { background: var(--ios-label-2); }
   .cms-post-list .cms-tree-swipe-actions .favorite { background: var(--ios-orange); }
   .cms-post-list .cms-tree-swipe-actions .trash { background: var(--ios-red); }
 }

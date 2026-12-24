@@ -344,6 +344,31 @@ export function PageTree({
           )}
           {swiped === page.path && (
             <span className="cms-tree-swipe-actions">
+              <button
+                type="button"
+                className="more"
+                onClick={(event) => {
+                  // The row's … menu: iPhone has no right-click and the button is hidden there.
+                  // Opened from the row, which stays when the swipe buttons go.
+                  const anchor = event.currentTarget
+                    .closest('.cms-tree-row')
+                    ?.querySelector('.cms-tree-page');
+                  setSwiped('');
+                  if (!anchor) return;
+                  const rect = anchor.getBoundingClientRect();
+                  anchor.dispatchEvent(
+                    new MouseEvent('contextmenu', {
+                      bubbles: true,
+                      cancelable: true,
+                      clientX: rect.left,
+                      clientY: rect.bottom,
+                    })
+                  );
+                }}
+              >
+                <MoreHorizontal size={18} aria-hidden="true" />
+                更多
+              </button>
               {onFavorite && (
                 <button
                   type="button"

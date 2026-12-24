@@ -117,6 +117,36 @@ try {
         ),
       ['第一篇', '第二篇', '第三篇']
     );
+
+    // iPhone: the pages list is one inset group; a left swipe on a row offers
+    // 更多, which opens the row's page menu (no ⋯ button there).
+    const phone = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: engine.name() !== 'firefox',
+    });
+    await phone.goto(`${origin}/app?workspace=blog`);
+    await phone.getByRole('button', { name: '頁面', exact: true }).click();
+    const row = phone.locator('.cms-tree-row', { hasText: '一般文章' });
+    await row.waitFor();
+    assert.equal(await row.locator('.cms-tree-actions').isVisible(), false);
+    await row.evaluate((element) => {
+      const touch = (x) => [
+        new Touch({ identifier: 1, target: element, clientX: x, clientY: 20 }),
+      ];
+      element.dispatchEvent(
+        new TouchEvent('touchstart', { bubbles: true, touches: touch(300) })
+      );
+      element.dispatchEvent(
+        new TouchEvent('touchend', {
+          bubbles: true,
+          changedTouches: touch(150),
+        })
+      );
+    });
+    await row.getByRole('button', { name: '更多' }).click();
+    await phone.getByRole('menuitem', { name: '新增子頁面' }).waitFor();
+    await phone.close();
     assert.deepEqual(errors, []);
     await browser.close();
     browser = undefined;
