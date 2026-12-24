@@ -87,9 +87,15 @@ export function installIosGestures() {
     const sheet = target.closest<HTMLElement>(SHEETS) ?? undefined;
     // Only from the top of the sheet's scroll, not from a field, and not
     // while typing in one (the keyboard is up, as in Ben Journal's sheet).
+    // A scrolled inner area (page settings' body) counts as the sheet's scroll.
+    let scrolled = false;
+    for (let el: Element | null = target; sheet && el; el = el.parentElement) {
+      if (el.scrollTop > 0) scrolled = true;
+      if (el === sheet) break;
+    }
     if (
       sheet &&
-      (sheet.scrollTop > 0 ||
+      (scrolled ||
         target.closest('input, textarea, select, [contenteditable="true"]') ||
         sheet.querySelector(`:is(${TYPING}):focus`))
     ) {

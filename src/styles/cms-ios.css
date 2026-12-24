@@ -5,7 +5,7 @@
  * - System font and iOS text sizes (17px body, 13px footnotes).
  * - Translucent bars that respect the notch and home indicator.
  * - 44pt touch targets, grouped lists and bottom sheets.
- * - iPhone: the home is the note list (search, 資料夾, compose button); a note has a back link, no tab bar.
+ * - iPhone: a bottom tab bar (頁面／搜尋／新筆記／首頁) that hides while typing; the home is a note list.
  */
 :root {
   --ios-grouped: #f2f2f7;
@@ -186,19 +186,10 @@
   .cms-recent-icon { flex: 0 0 auto; width: 30px; height: 30px; }
   .cms-recent-page strong { flex: 1; -webkit-line-clamp: 2; font-size: 17px; }
   .cms-recent-page small { margin: 0; flex: 0 0 auto; }
-  /* Home as an Apple Notes list: 資料夾 and search above, rows grouped by date, compose at the bottom right. */
-  .cms-workspace-home > .cms-home-folders {
-    display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0;
-    background: none; color: var(--ios-tint); font-weight: 400;
-  }
+  /* Home as an Apple Notes list: search above, rows grouped by date (頁面 and 新筆記 are on the tab bar). */
   .cms-workspace-home > .cms-home-search {
     display: flex; align-items: center; gap: 6px; width: 100%; min-height: 36px; margin: 8px 0 8px;
     padding: 0 8px; border-radius: 10px; background: var(--ios-fill); color: var(--ios-label-2); font-weight: 400;
-  }
-  .cms-workspace-home > .cms-home-compose {
-    position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 20;
-    display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 50%;
-    color: var(--ios-on-tint); box-shadow: 0 6px 20px var(--ios-shadow);
   }
   .cms-note-row {
     display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 60px;
@@ -210,8 +201,6 @@
   .cms-note-row strong { font-size: 17px; font-weight: 600; }
   .cms-note-row small { color: var(--ios-label-2); font-size: 15px; }
   .cms-note-group h2 { margin: 20px 0 6px; }
-  /* Room for the compose button under the last row. */
-  .cms-workspace-home:has(.cms-home-compose) { padding-bottom: 96px; }
   /* Pages list: full screen like a Notes folder, pages first. */
   .cms-sidebar { width: 100vw; border-right: 0; }
   .cms-sidebar-backdrop { display: none; }
@@ -339,6 +328,10 @@
     border: 0; border-radius: 14px 14px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom));
     animation: ios-sheet-in .25s ease-out;
   }
+  /* The body scrolls, not the popover: iOS leaves a scrolled top-layer popover unpainted (PWA-SHEET01). */
+  .cms-page-settings:popover-open { display: flex; flex-direction: column; overflow: hidden; }
+  .cms-page-settings .cms-settings-heading { position: static; flex: 0 0 auto; }
+  .cms-page-settings-body { flex: 1 1 auto; min-height: 0; margin: 0 -16px; padding: 0 16px; overflow-y: auto; overscroll-behavior: contain; }
   /* A popover in the top layer: above the tab bar, closes on an outside tap. */
   .cms-page-settings::backdrop { background: var(--ios-scrim); }
 

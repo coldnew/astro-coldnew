@@ -1,4 +1,4 @@
-import { FileText, Folder, Search, SquarePen } from 'lucide-react';
+import { FileText, Search } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import type { NoteDraft } from './note-drafts';
 import type { PostSummary } from './post-values';
@@ -15,9 +15,8 @@ type Props = {
   recentlyOpened: PostSummary[];
   posts: PostSummary[];
   onOpen: (path: string) => void;
-  /** Phones: the search field and 資料夾 (the page tree) replace the old tab bar. */
+  /** Phones: a search field above the list (the tab bar has 頁面 and 新筆記). */
   onSearch: () => void;
-  onFolders: () => void;
   catalog: {
     status: 'loading' | 'ready' | 'failed';
     hasSnapshot: boolean;
@@ -139,7 +138,6 @@ export function NotesHome({
   posts,
   onOpen,
   onSearch,
-  onFolders,
   catalog,
   onRetryCatalog,
 }: Props) {
@@ -147,12 +145,6 @@ export function NotesHome({
   const live = posts.filter((page) => !page.deletedAt);
   return (
     <section className="cms-workspace-home">
-      {phone && (
-        <button className="cms-home-folders" type="button" onClick={onFolders}>
-          <Folder size={20} aria-hidden="true" />
-          資料夾
-        </button>
-      )}
       <h1>{workspaceName}</h1>
       {phone && (
         <button className="cms-home-search" type="button" onClick={onSearch}>
@@ -167,17 +159,7 @@ export function NotesHome({
             : '記錄想法、整理文件。這個工作區的筆記保持私人。'}
         </p>
       )}
-      {phone ? (
-        <button
-          className="cms-home-compose"
-          type="button"
-          aria-label="新筆記"
-          disabled={busy}
-          onClick={onNew}
-        >
-          <SquarePen size={24} aria-hidden="true" />
-        </button>
-      ) : (
+      {!phone && (
         <button type="button" disabled={busy} onClick={onNew}>
           建立筆記
         </button>
