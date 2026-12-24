@@ -60,8 +60,20 @@ const collectCss = (key: string, seen = new Set<string>()) => {
   for (const child of manifest[key].imports ?? []) collectCss(child, seen);
 };
 collectCss('notes/preview.ts');
+// SET05: what this server runs with; paths and ports only, never secrets.
+const serverSetup = {
+  workspace: workspaceDir(),
+  publications: publicationDir(),
+  settingsFile: path.join(workspaceDir(), 'server-settings.json'),
+  listen: `${transport.tls ? 'https' : 'http'}://${host}:${port}`,
+  alsoHttp:
+    transport.tls && process.env.NOTES_ALSO_HTTP_PORT
+      ? `http://${host}:${process.env.NOTES_ALSO_HTTP_PORT}`
+      : null,
+  allowFrom: allowList.length ? (process.env.NOTES_ALLOW_FROM ?? null) : null,
+};
 const api = createWorkspaceApi({
-  serverVersion: () => serverVersion,
+  serverVersion: () => ({ ...serverVersion, setup: serverSetup }),
   root: pagesDir(),
   publicationsRoot: publicationDir(),
   serveRoot: true,

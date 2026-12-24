@@ -36,7 +36,50 @@ type ServerVersion = {
   changes: { commit: string; subject: string }[];
   complete: boolean;
   reason: string;
+  setup?: {
+    workspace: string;
+    publications: string;
+    settingsFile: string;
+    listen: string;
+    alsoHttp: string | null;
+    allowFrom: string | null;
+  };
 };
+
+/** SET05: where this server reads and listens; read-only. */
+function ServerSetup({
+  setup,
+}: {
+  setup: NonNullable<ServerVersion['setup']>;
+}) {
+  const rows: [string, string | null][] = [
+    ['工作區', setup.workspace],
+    ['公開快照', setup.publications],
+    ['伺服器設定檔', setup.settingsFile],
+    ['監聽位址', setup.listen],
+    ['另開 HTTP', setup.alsoHttp],
+    ['允許來源', setup.allowFrom ?? '不限制'],
+  ];
+  return (
+    <section aria-label="伺服器設定">
+      <dl className="notes-about-build">
+        {rows
+          .filter(([, value]) => value)
+          .map(([label, value]) => (
+            <div key={label} style={{ display: 'contents' }}>
+              <dt>{label}</dt>
+              <dd>
+                <code>{value}</code>
+              </dd>
+            </div>
+          ))}
+      </dl>
+      <p className="notes-about-note">
+        路徑、埠與允許來源由啟動參數決定，重啟伺服器後才會改變；AI、行情等設定儲存後立即生效；網站內容在下次建置部署後更新。
+      </p>
+    </section>
+  );
+}
 
 /** SRV01: the code the notes server runs and what changed since last time. */
 function ServerVersionInfo() {
@@ -72,6 +115,7 @@ function ServerVersionInfo() {
         </dd>
       </dl>
       {version.reason && <p className="notes-about-note">{version.reason}</p>}
+      {version.setup && <ServerSetup setup={version.setup} />}
       {version.previous && (
         <details>
           <summary>

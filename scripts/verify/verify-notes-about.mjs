@@ -59,7 +59,7 @@ try {
       .getByRole('button', { name: '關於', exact: true })
       .click();
     await dialog.getByRole('heading', { name: '關於', exact: true }).waitFor();
-    const build = dialog.locator('.notes-about-build');
+    const build = dialog.locator('.notes-about-build').first();
     await build.waitFor();
     const text = await build.textContent();
     // The checkout this runs in is a development build: it says so.
@@ -104,6 +104,17 @@ try {
     await latest.getByRole('heading', { level: 3 }).first().waitFor();
     assert((await latest.locator('li').count()) > 3);
     assert((await latest.locator('li code').count()) > 0);
+
+    // SET05: the server's paths and address, read-only.
+    const setup = dialog.getByRole('region', { name: '伺服器設定' });
+    await setup.waitFor();
+    const setupText = await setup.textContent();
+    assert(
+      setupText.includes(await realpath(root)) || setupText.includes(root),
+      setupText
+    );
+    assert.match(setupText, /監聽位址http:\/\//);
+    assert.match(setupText, /重啟伺服器後才會改變/);
 
     assert.deepEqual(errors, []);
     await mkdir('agent-screenshots', { recursive: true });
