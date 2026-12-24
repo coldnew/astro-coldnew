@@ -237,7 +237,16 @@ export function EditorContextMenu({
     const dismiss = (event: Event) => {
       if (!panel.current?.contains(event.target as Node)) setMenu(null);
     };
-    const resize = () => setMenu(null);
+    // A tap on a block's "…" closes the iOS keyboard, and the page scrolls and
+    // resizes back while the menu opens; only later scrolls mean "dismiss".
+    const opened = performance.now();
+    const settled = () => performance.now() - opened > 700;
+    const scroll = (event: Event) => {
+      if (settled()) dismiss(event);
+    };
+    const resize = () => {
+      if (settled()) setMenu(null);
+    };
     // Esc closes the menu wherever focus is, before the editor's own Esc
     // handling (which would clear a block selection) sees it.
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -248,12 +257,12 @@ export function EditorContextMenu({
     };
     window.addEventListener('keydown', closeOnEscape, true);
     document.addEventListener('pointerdown', dismiss, true);
-    document.addEventListener('scroll', dismiss, true);
+    document.addEventListener('scroll', scroll, true);
     window.addEventListener('resize', resize);
     return () => {
       window.removeEventListener('keydown', closeOnEscape, true);
       document.removeEventListener('pointerdown', dismiss, true);
-      document.removeEventListener('scroll', dismiss, true);
+      document.removeEventListener('scroll', scroll, true);
       window.removeEventListener('resize', resize);
     };
   }, [menu]);

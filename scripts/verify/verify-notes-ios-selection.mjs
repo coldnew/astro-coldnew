@@ -221,11 +221,21 @@ try {
         post.markdown.includes('**Selection**')
       );
       await waitSaved(page);
+      await page
+        .locator('.yoopta-editor [data-yoopta-block-id]')
+        .filter({ hasText: 'alpha bravo charlie.' })
+        .first()
+        .tap();
       await page.getByLabel('區塊工具', { exact: true }).tap();
       await page.getByRole('button', { name: 'Callout', exact: true }).tap();
-      await fixture.saved(source.id, (post) =>
+      const withCallout = await fixture.saved(source.id, (post) =>
         post.markdown.includes('> [!NOTE]')
       );
+      // Inserted below the paragraph being edited, not above it.
+      const order = ['charlie.', '> [!NOTE]', 'Second paragraph stays.'].map(
+        (text) => withCallout.markdown.indexOf(text)
+      );
+      assert(order[0] < order[1] && order[1] < order[2], withCallout.markdown);
       assert.equal(
         await page.locator('.cms-block-tools').getAttribute('open'),
         null

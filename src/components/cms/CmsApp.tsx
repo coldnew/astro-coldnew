@@ -734,6 +734,8 @@ export function CmsApp() {
   const [uploadingImages, setUploadingImages] = useState(0);
   const uploadingRef = useRef(false);
   const imageInsertAtRef = useRef<number | undefined>(undefined);
+  // Where the ＋ panel inserts, read when it opens (its own buttons take the caret away).
+  const panelInsertAtRef = useRef<number | undefined>(undefined);
   const [recentUploads, setRecentUploads] = useState<UploadedImage[]>([]);
   const [previewUrl, setPreviewUrl] = useState('');
   const pageSettingsRef = useRef<HTMLDivElement>(null);
@@ -3279,13 +3281,21 @@ export function CmsApp() {
     wrapSelection('[', '](https://example.com)', 'link text');
   };
 
-  const openImagePicker = useCallback(() => {
-    imageInsertAtRef.current =
-      typeof editor.path.current === 'number'
-        ? editor.path.current + 1
-        : undefined;
-    imageInputRef.current?.click();
+  /** Where a block inserted "below the current line" goes; Yoopta's path can be empty while the caret is in a block. */
+  const belowCaret = useCallback((): number | undefined => {
+    if (typeof editor.path.current === 'number') return editor.path.current + 1;
+    const node = getSelection()?.anchorNode;
+    const id = (
+      node instanceof Element ? node : node?.parentElement
+    )?.closest<HTMLElement>('[data-yoopta-block-id]')?.dataset.yooptaBlockId;
+    const order = id ? editor.getEditorValue()[id]?.meta.order : undefined;
+    return order === undefined ? undefined : order + 1;
   }, [editor]);
+
+  const openImagePicker = useCallback(() => {
+    imageInsertAtRef.current = belowCaret();
+    imageInputRef.current?.click();
+  }, [belowCaret]);
 
   const closeYooptaSlash = useCallback(() => {
     setYooptaSlash((current) => ({ ...current, open: false, search: '' }));
@@ -9254,7 +9264,10 @@ export function CmsApp() {
                     <summary
                       aria-label="區塊工具"
                       title="新增區塊與歷史"
-                      onPointerDown={(event) => event.preventDefault()}
+                      onPointerDown={(event) => {
+                        event.preventDefault();
+                        panelInsertAtRef.current = belowCaret();
+                      }}
                       onMouseDown={(event) => event.preventDefault()}
                     >
                       <Plus size={18} aria-hidden="true" />
@@ -9273,7 +9286,8 @@ export function CmsApp() {
                           event.currentTarget
                             .closest('details')
                             ?.removeAttribute('open');
-                          openImagePicker();
+                          imageInsertAtRef.current = panelInsertAtRef.current;
+                          imageInputRef.current?.click();
                         }}
                       >
                         圖片
@@ -9310,6 +9324,8 @@ export function CmsApp() {
                                 ).value
                               )[0];
                               editor.insertBlock(block.type, {
+                                // Below the line being edited, like images from this panel.
+                                at: panelInsertAtRef.current,
                                 focus: true,
                                 blockData: { value: block.value },
                               });
