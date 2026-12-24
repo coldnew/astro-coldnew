@@ -786,6 +786,7 @@ test("a feature's templates are added once, only where it is on", async () => {
   expect(await status()).toEqual({
     leetcode: { total: 2, missing: 2 },
     finance: { total: 6, missing: 6 },
+    diary: { total: 0, missing: 0 },
   });
   expect(
     (await f.post('/api/cms/workspaces/templates', { id, feature: 'finance' }))

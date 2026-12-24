@@ -27,6 +27,12 @@ const publicNames = [
   'finance-icon-192.png',
   'finance-icon-512.png',
   'finance-icon-maskable-512.png',
+  'diary.webmanifest',
+  'diary-icon.svg',
+  'diary-apple-touch-icon.png',
+  'diary-icon-192.png',
+  'diary-icon-512.png',
+  'diary-icon-maskable-512.png',
 ];
 const uiAsset = (file) =>
   /^assets\/[a-zA-Z0-9_.-]+\.(?:js|css|wasm|png|svg|woff2?|ttf|otf)$/.test(

@@ -678,10 +678,26 @@ export const FINANCE_BLUEPRINT: WorkspaceBlueprint = {
   ],
 };
 
+/** A diary: one daily page per day; the 日記 app stacks the same date across years. */
+export const DIARY_BLUEPRINT: WorkspaceBlueprint = {
+  id: 'diary',
+  version: 1,
+  name: '日記',
+  icon: '📔',
+  description:
+    '每天一頁的私人日記；在日記 App 裡，往年的同一天會疊在一起，一年一圈。',
+  features: ['diary'],
+  home: { mode: 'dashboard' },
+  databases: [],
+  templates: [],
+  pages: [],
+};
+
 export const BUILTIN_BLUEPRINTS: WorkspaceBlueprint[] = [
   BLANK_BLUEPRINT,
   LEETCODE_BLUEPRINT,
   FINANCE_BLUEPRINT,
+  DIARY_BLUEPRINT,
   READING_BLUEPRINT,
   PROJECT_PLANNER_BLUEPRINT,
   KNOWLEDGE_BASE_BLUEPRINT,

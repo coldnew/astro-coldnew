@@ -9,6 +9,8 @@ import {
 } from '../../lib/note-preferences';
 import {
   isPrivateWorkspace,
+  PRIVATE_FEATURES,
+  privateFeature,
   WORKSPACE_FEATURES,
   type WorkspaceFeature,
   workspaceFeatures,
@@ -236,8 +238,8 @@ export function WorkspaceGeneralPanel({
           hint={
             workspace.publication
               ? '發布用的工作區不能設為私人。'
-              : workspace.features?.includes('finance')
-                ? '理財工作區一律是私人的。'
+              : privateFeature(workspace.features)
+                ? `${privateFeature(workspace.features)?.label}工作區一律是私人的。`
                 : '私人工作區的筆記永遠不會上網站：部署時發現私人筆記會直接停止。要發布就把筆記移到 Blog。其他工作區的 AI 對話也看不到它。'
           }
         >
@@ -247,10 +249,10 @@ export function WorkspaceGeneralPanel({
             aria-label="私人工作區"
             checked={isPrivateWorkspace(workspace)}
             aria-checked={isPrivateWorkspace(workspace)}
-            // 理財 implies private; a publishing workspace never is.
+            // 理財 and 日記 imply private; a publishing workspace never is.
             disabled={
               Boolean(workspace.publication) ||
-              Boolean(workspace.features?.includes('finance'))
+              Boolean(privateFeature(workspace.features))
             }
             onChange={(event) => void save({ private: event.target.checked })}
           />
@@ -420,9 +422,10 @@ export function WorkspaceFeaturesPanel({
             <input
               type="checkbox"
               checked={features.includes(feature.id)}
-              // 理財 makes a workspace private, so never on one that publishes.
+              // 理財 and 日記 make a workspace private, so never on one that publishes.
               disabled={
-                feature.id === 'finance' && Boolean(workspace.publication)
+                PRIVATE_FEATURES.includes(feature.id) &&
+                Boolean(workspace.publication)
               }
               onChange={(event) =>
                 void toggle(feature.id, event.target.checked)
@@ -432,10 +435,10 @@ export function WorkspaceFeaturesPanel({
               {feature.label}
               <small className="notes-workspace-feature-hint">
                 {feature.description}
-                {feature.id === 'finance' &&
+                {PRIVATE_FEATURES.includes(feature.id) &&
                   (workspace.publication
-                    ? '。發布用的工作區不能開啟理財。'
-                    : '。理財工作區是私人的，它的筆記不會上網站。')}
+                    ? `。發布用的工作區不能開啟${feature.label}。`
+                    : `。${feature.label}工作區是私人的，它的筆記不會上網站。`)}
               </small>
             </span>
           </label>

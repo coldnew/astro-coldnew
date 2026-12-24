@@ -1,0 +1,111 @@
+/* 日記: past-years strip above the day's editor, and the year of rings. */
+.diary-years {
+  margin: 0 0 1rem;
+}
+
+.diary-date,
+.diary-muted {
+  color: var(--cms-text-muted);
+  font-size: 0.875rem;
+}
+
+.diary-year-tabs {
+  display: flex;
+  gap: 0.375rem;
+  overflow-x: auto;
+  padding-block: 0.25rem;
+}
+
+.diary-year-tabs button {
+  flex: none;
+  min-height: 2rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--cms-border);
+  border-radius: 999px;
+  background: var(--cms-surface-muted);
+  color: var(--cms-text);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.diary-year-tabs button.missing {
+  border-style: dashed;
+  background: transparent;
+  color: var(--cms-text-faint);
+}
+
+.diary-year-tabs button[aria-pressed='true'] {
+  border-color: var(--cms-accent);
+  background: var(--cms-accent);
+  color: var(--cms-bg);
+}
+
+.diary-past {
+  margin-top: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--cms-border-strong);
+  background: var(--cms-surface-muted);
+  border-radius: 0.5rem;
+}
+
+.diary-past button,
+.diary-past h3 button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--cms-accent);
+  font: inherit;
+}
+
+.diary-home {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 6rem;
+}
+
+.diary-home h2 {
+  margin-top: 1.5rem;
+  font-size: 1.125rem;
+}
+
+.diary-months {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 1rem;
+}
+
+.diary-month h3 {
+  margin: 0 0 0.25rem;
+  color: var(--cms-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.diary-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.diary-days button {
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  /* --ring: 0 (none) to 1 (the most years written on any date). */
+  background: color-mix(
+    in srgb,
+    var(--cms-success) calc(var(--ring, 0) * 85% + 0%),
+    var(--cms-surface-muted)
+  );
+}
+
+.diary-days button.today {
+  outline: 2px solid var(--cms-accent);
+  outline-offset: 1px;
+}
+
+.diary-days button:disabled {
+  visibility: hidden;
+}

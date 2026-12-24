@@ -26,6 +26,11 @@ export const FINANCE_APP =
   typeof location !== 'undefined' &&
   location.pathname.replace(/\/$/, '') === '/finance';
 
+/** Launched as 日記 (/diary, or /journal): the same app opened on today's entry. */
+export const DIARY_APP =
+  typeof location !== 'undefined' &&
+  ['/diary', '/journal'].includes(location.pathname.replace(/\/$/, ''));
+
 /** A bare /app (or /): the launcher listing every app. /app?… stays 筆記 for old links. */
 export const LAUNCHER =
   typeof location !== 'undefined' &&
@@ -38,9 +43,13 @@ export const LINKED_WORKSPACE =
     ? new URLSearchParams(location.search).get('workspace')
     : null;
 
-/** Apps are views of the same workspaces: 筆記 lists all, 帳本 those with 理財 on. */
+/** Apps are views of the same workspaces: 筆記 lists all, 帳本 and 日記 those with their feature on. */
 export const ownWorkspace = (workspace: { features?: unknown[] }) =>
-  !FINANCE_APP || (workspace.features?.includes('finance') ?? false);
+  FINANCE_APP
+    ? (workspace.features?.includes('finance') ?? false)
+    : DIARY_APP
+      ? (workspace.features?.includes('diary') ?? false)
+      : true;
 
 export function notesUrl({
   workspaceId,
@@ -58,8 +67,12 @@ export function notesUrl({
     if (view === 'finance' && tab) params.set('tab', tab);
   }
   if (draft) params.set('draft', draft);
-  const base =
-    FINANCE_APP && !path && view === 'finance' ? '/finance' : '/notes';
+  // 日記 keeps every address under /diary: its home-screen app is scoped there.
+  const base = DIARY_APP
+    ? '/diary'
+    : FINANCE_APP && !path && view === 'finance'
+      ? '/finance'
+      : '/notes';
   return `${base}?${params.toString().replaceAll('+', '%20')}`;
 }
 

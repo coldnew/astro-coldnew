@@ -117,6 +117,7 @@
     "verify:trash-chat": "npm run notes:build && node scripts/verify/verify-notes-trash-chat.mjs",
     "verify:trash-restore": "npm run notes:build && node scripts/verify/verify-notes-trash-restore.mjs",
     "verify:finance-app": "npm run notes:build && node scripts/verify/verify-notes-finance-app.mjs",
+    "verify:diary": "npm run notes:build && node scripts/verify/verify-notes-diary.mjs",
     "verify:finance-budget": "npm run notes:build && node scripts/verify/verify-notes-finance-budget.mjs",
     "verify:finance-bills": "npm run notes:build && node scripts/verify/verify-notes-finance-bills.mjs",
     "verify:finance-reports": "npm run notes:build && node scripts/verify/verify-notes-finance-reports.mjs",

@@ -125,6 +125,10 @@ export function createAssetRoutes({
           '/note/',
           '/finance',
           '/finance/',
+          '/diary',
+          '/diary/',
+          '/journal',
+          '/journal/',
         ].includes(pathname) ||
         (serveRoot && pathname === '/'),
       handler: async ({ res, url }) => {
@@ -132,25 +136,30 @@ export function createAssetRoutes({
         // assembled on its own) the request goes on to the next handler.
         if (!htmlProvider) return PASS;
         const html = await htmlProvider();
-        // 帳本: the same app installed as its own home-screen icon.
+        // 帳本 and 日記: the same app installed as its own home-screen icon.
+        const [id, name] = url.pathname.startsWith('/finance')
+          ? ['finance', '帳本']
+          : /^\/(diary|journal)\/?$/.test(url.pathname)
+            ? ['diary', '日記']
+            : [];
         sendHtml(
           res,
           200,
-          url.pathname.startsWith('/finance')
+          id
             ? html
-                .replace('/manifest.webmanifest', '/finance.webmanifest')
-                .replace('<title>筆記工作區</title>', '<title>帳本</title>')
+                .replace('/manifest.webmanifest', `/${id}.webmanifest`)
+                .replace('<title>筆記工作區</title>', `<title>${name}</title>`)
                 .replace(
                   'rel="icon" href="/icon.svg"',
-                  'rel="icon" href="/finance-icon.svg"'
+                  `rel="icon" href="/${id}-icon.svg"`
                 )
                 .replace(
                   'rel="apple-touch-icon" href="/apple-touch-icon.png"',
-                  'rel="apple-touch-icon" href="/finance-apple-touch-icon.png"'
+                  `rel="apple-touch-icon" href="/${id}-apple-touch-icon.png"`
                 )
                 .replace(
                   'name="apple-mobile-web-app-title" content="筆記"',
-                  'name="apple-mobile-web-app-title" content="帳本"'
+                  `name="apple-mobile-web-app-title" content="${name}"`
                 )
             : html
         );

@@ -13,6 +13,7 @@ import {
 export function NewWorkspaceDialog({
   isOpen,
   finance = false,
+  diary = false,
   existingNames,
   onClose,
   onCreated,
@@ -20,6 +21,8 @@ export function NewWorkspaceDialog({
   isOpen: boolean;
   /** 帳本: only finance blueprints, so a new workspace shows up in 帳本. */
   finance?: boolean;
+  /** 日記: only diary blueprints. */
+  diary?: boolean;
   existingNames: string[];
   onClose: () => void;
   onCreated: (workspaceId: string) => Promise<void> | void;
@@ -30,10 +33,11 @@ export function NewWorkspaceDialog({
 
   const [allBlueprints, setBlueprints] =
     useState<WorkspaceBlueprint[]>(BUILTIN_BLUEPRINTS);
-  const blueprints = finance
-    ? allBlueprints.filter((item) => item.features?.includes('finance'))
+  const own = finance ? 'finance' : diary ? 'diary' : undefined;
+  const blueprints = own
+    ? allBlueprints.filter((item) => item.features?.includes(own))
     : allBlueprints;
-  const start = finance ? 'finance' : 'blank';
+  const start = own ?? 'blank';
   const [selectedId, setSelectedId] = useState<string>(start);
   const [name, setName] = useState<string>('');
   const [error, setError] = useState<string>('');

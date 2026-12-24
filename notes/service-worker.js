@@ -93,7 +93,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (
     request.mode === 'navigate' &&
-    ['/app', '/', '/notes', '/note', '/finance'].includes(url.pathname)
+    ['/app', '/', '/notes', '/note', '/finance', '/diary', '/journal'].includes(
+      url.pathname
+    )
   ) {
     event.respondWith(
       (async () => {
@@ -103,24 +105,30 @@ self.addEventListener('fetch', (event) => {
           .open(cacheName)
           .then((cache) => cache.match(APP_SHELL))
           .catch(() => undefined);
-        // 帳本 is the same shell under its own home-screen name and manifest
-        // (the server rewrites it the same way in scripts/api/asset-routes.mjs).
-        if (shell && url.pathname === '/finance')
+        // 帳本 and 日記 are the same shell under their own home-screen name and
+        // manifest (the server rewrites it the same way in scripts/api/asset-routes.mjs).
+        const [id, name] =
+          url.pathname === '/finance'
+            ? ['finance', '帳本']
+            : ['/diary', '/journal'].includes(url.pathname)
+              ? ['diary', '日記']
+              : [];
+        if (shell && id)
           return new Response(
             (await shell.text())
-              .replace('/manifest.webmanifest', '/finance.webmanifest')
-              .replace('<title>筆記工作區</title>', '<title>帳本</title>')
+              .replace('/manifest.webmanifest', `/${id}.webmanifest`)
+              .replace('<title>筆記工作區</title>', `<title>${name}</title>`)
               .replace(
                 'rel="icon" href="/icon.svg"',
-                'rel="icon" href="/finance-icon.svg"'
+                `rel="icon" href="/${id}-icon.svg"`
               )
               .replace(
                 'rel="apple-touch-icon" href="/apple-touch-icon.png"',
-                'rel="apple-touch-icon" href="/finance-apple-touch-icon.png"'
+                `rel="apple-touch-icon" href="/${id}-apple-touch-icon.png"`
               )
               .replace(
                 'name="apple-mobile-web-app-title" content="筆記"',
-                'name="apple-mobile-web-app-title" content="帳本"'
+                `name="apple-mobile-web-app-title" content="${name}"`
               ),
             { headers: shell.headers }
           );

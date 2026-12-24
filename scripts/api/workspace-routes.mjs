@@ -10,7 +10,10 @@ import {
   partialPageDefaults,
   sidebarSections,
 } from '../../src/lib/note-preferences.ts';
-import { workspaceFeatures } from '../../src/lib/workspace-features.ts';
+import {
+  privateFeature,
+  workspaceFeatures,
+} from '../../src/lib/workspace-features.ts';
 import { parseAiProfile } from '../ai/ai-profile.mjs';
 import { ContentError } from '../content/content-store.mjs';
 import {
@@ -108,12 +111,13 @@ export function createWorkspaceRoutes({
           const features = workspaceFeatures(payload.features);
           if (features.length !== new Set(payload.features).size)
             throw new ContentError('Unknown workspace feature');
-          // 理財 makes a workspace private, and the export refuses private
-          // notes, so a workspace that publishes cannot have it.
+          // 理財 and 日記 make a workspace private, and the export refuses
+          // private notes, so a workspace that publishes cannot have them.
           const current = await workspaces.require(String(payload.id));
-          if (features.includes('finance') && current.publication)
+          const privateOne = privateFeature(features);
+          if (privateOne && current.publication)
             throw new ContentError(
-              '發布用的工作區不能開啟理財；理財資料只放在私人工作區'
+              `發布用的工作區不能開啟${privateOne.label}；${privateOne.label}只放在私人工作區`
             );
           patch.features = features;
         }

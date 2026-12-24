@@ -71,6 +71,7 @@ import {
 import { createConflictActions } from './conflict-actions';
 import { handleContainerKeys } from './container-keys';
 import { DatabaseHost, DatabaseView, RowProperties } from './DatabaseView';
+import { DiaryHome, DiaryTabBar, DiaryYears } from './DiaryApp';
 import { DocumentOutline } from './DocumentOutline';
 import { type DocumentTool, DocumentTools } from './DocumentTools';
 import { DraftCompareDialog } from './DraftCompareDialog';
@@ -172,6 +173,7 @@ import {
 } from './note-recovery';
 import { nextTitle } from './note-title-input';
 import {
+  DIARY_APP,
   FINANCE_APP,
   LINKED_WORKSPACE,
   type NotesEntry,
@@ -470,7 +472,7 @@ export function CmsApp() {
   const [catalogError, setCatalogError] = useState('');
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [workspaces, setWorkspaces] = useState<Workspace[]>(
-    FINANCE_APP
+    FINANCE_APP || DIARY_APP
       ? []
       : [
           { id: 'personal', name: '個人筆記', publication: null },
@@ -481,6 +483,7 @@ export function CmsApp() {
     () =>
       new URLSearchParams(window.location.search).get('workspace') ||
       (FINANCE_APP && localStorage.getItem('finance-workspace')) ||
+      (DIARY_APP && localStorage.getItem('diary-workspace')) ||
       localStorage.getItem('notes-workspace') ||
       'personal'
   );
@@ -693,6 +696,8 @@ export function CmsApp() {
   const storedDraftRef = useRef('');
   const workspaceIdRef = useRef(workspaceId);
   workspaceIdRef.current = workspaceId;
+  /** This app's own workspaces (日記: those with 日記 on), from the last catalog load. */
+  const ownWorkspaceIdsRef = useRef(new Set<string>());
   const activeRef = useRef(false);
   const selectionRequestRef = useRef(0);
   const selectionLoadingRef = useRef(0);
@@ -808,7 +813,7 @@ export function CmsApp() {
     (item) => ownWorkspace(item) || item.id === workspaceId
   );
   const noLedger =
-    FINANCE_APP &&
+    (FINANCE_APP || DIARY_APP) &&
     catalogStatus === 'ready' &&
     workspaceId !== LINKED_WORKSPACE &&
     !workspaces.some(ownWorkspace);
@@ -1226,6 +1231,7 @@ export function CmsApp() {
       // 筆記 and 帳本 are separate apps: each starts in one of its own
       // workspaces; a link naming another (帳本 → a note) still opens it.
       const own = definitions.workspaces.filter(ownWorkspace);
+      ownWorkspaceIdsRef.current = new Set(own.map((item) => item.id));
       const current = workspaceIdRef.current;
       // The ref too: the view opened next in this same tick reads it.
       workspaceIdRef.current =
@@ -1354,6 +1360,9 @@ export function CmsApp() {
           );
         else if (!path && params.get('view') === 'chat' && params.get('chat'))
           openChatRef.current(params.get('chat') ?? '', 'none');
+        else if (DIARY_APP && !path && !params.get('view'))
+          // 日記 opens on today's entry, as a diary app does.
+          void openDailyRef.current(undefined, 'replace');
         else if (!path && !params.get('view')) void openStartPageRef.current();
       })
       .catch((err) => {
@@ -1558,8 +1567,8 @@ export function CmsApp() {
     return () => media.removeEventListener('change', follow);
   }, [themePreference]);
   const [view, setView] = useState<
-    'notes' | 'library' | 'chat' | 'tasks' | 'trash' | 'finance'
-  >('notes');
+    'notes' | 'library' | 'chat' | 'tasks' | 'trash' | 'finance' | 'diary'
+  >(DIARY_APP ? 'diary' : 'notes');
   const [financeTab, setFinanceTab] = useState<FinanceTab>('overview');
   // Bumped by ⌘K「記一筆」to focus the finance quick entry.
   const [financeEntry, setFinanceEntry] = useState(0);
@@ -2601,12 +2610,17 @@ export function CmsApp() {
     activeRef.current = false;
     revisionRef.current = undefined;
     // 帳本 stays in finance: switching workspace shows that workspace's ledger.
-    setView(FINANCE_APP ? 'finance' : 'notes');
+    // 日記 likewise returns to its year of rings.
+    setView(FINANCE_APP ? 'finance' : DIARY_APP ? 'diary' : 'notes');
     setSaveError('');
     setRefreshError('');
     setWorkspaceId(next);
     localStorage.setItem(
-      FINANCE_APP ? 'finance-workspace' : 'notes-workspace',
+      FINANCE_APP
+        ? 'finance-workspace'
+        : DIARY_APP
+          ? 'diary-workspace'
+          : 'notes-workspace',
       next
     );
     setSelectedPath('');
@@ -2624,7 +2638,9 @@ export function CmsApp() {
     writeEntry(
       FINANCE_APP
         ? { workspaceId: next, path: '', view: 'finance', tab: financeTab }
-        : { workspaceId: next, path: '' },
+        : DIARY_APP
+          ? { workspaceId: next, path: '', view: 'diary' }
+          : { workspaceId: next, path: '' },
       options.history
     );
     restoreScroll(options.history === 'none' ? (options.scrollY ?? 0) : 0);
@@ -4445,8 +4461,15 @@ export function CmsApp() {
     }
   };
   /** Opens (creating if needed) the daily note for `day` in this workspace. */
-  const openDaily = async (day = dayString(new Date())) => {
+  const openDaily = async (
+    day = dayString(new Date()),
+    history?: 'replace'
+  ) => {
     if (savingRef.current || uploadingRef.current) return;
+    // The ref: at launch this runs in the tick the catalog chose the workspace.
+    const workspaceId = workspaceIdRef.current;
+    // 日記 writes days only into a diary workspace, never into one it links to.
+    if (DIARY_APP && !ownWorkspaceIdsRef.current.has(workspaceId)) return;
     if (
       dirty &&
       !window.confirm(
@@ -4464,7 +4487,7 @@ export function CmsApp() {
         }
       );
       await loadPosts();
-      await selectPost(post.path, { confirmed: true });
+      await selectPost(post.path, { confirmed: true, history });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -6239,7 +6262,14 @@ export function CmsApp() {
         onOpenPage={(path) => selectPost(path).then(() => {})}
         pageActions={pageActions}
       />
-      {FINANCE_APP ? (
+      {DIARY_APP ? (
+        <DiaryTabBar
+          home={view === 'diary' && !selectedPath}
+          onToday={() => void openDaily()}
+          onHome={() => switchWorkspace(workspaceId)}
+          onSearch={() => setQuickOpen(true)}
+        />
+      ) : FINANCE_APP ? (
         <FinanceTabBar
           tab={view === 'finance' && !selectedPath ? financeTab : undefined}
           onTab={(tab) => {
@@ -7424,6 +7454,7 @@ export function CmsApp() {
         <NewWorkspaceDialog
           isOpen={newWorkspaceOpen}
           finance={FINANCE_APP}
+          diary={DIARY_APP}
           existingNames={workspaces.map((w) => w.name)}
           onClose={() => setNewWorkspaceOpen(false)}
           onCreated={async (newId) => {
@@ -7558,7 +7589,18 @@ export function CmsApp() {
             {...libraryActions}
           />
         )}
-        {noLedger && (
+        {noLedger && DIARY_APP && (
+          <section className="cms-empty-app" aria-label="日記">
+            <h1>還沒有日記</h1>
+            <p>
+              日記是私人的工作區，不會上網站：每天寫一頁，往年的同一天會疊在一起。
+            </p>
+            <button type="button" onClick={() => setNewWorkspaceOpen(true)}>
+              建立日記
+            </button>
+          </section>
+        )}
+        {noLedger && FINANCE_APP && (
           <section className="cms-empty-app" aria-label="帳本">
             <h1>還沒有帳本</h1>
             <p>帳本和筆記分開：建立一個帳本工作區來記錄帳戶、收支與投資。</p>
@@ -7567,6 +7609,16 @@ export function CmsApp() {
             </button>
           </section>
         )}
+        {view === 'diary' &&
+          !noLedger &&
+          !activeRef.current &&
+          !selectedPath && (
+            <DiaryHome
+              workspaceId={workspaceId}
+              onOpenDay={(day) => void openDaily(day)}
+              onOpenPage={(id) => void openPageById(id)}
+            />
+          )}
         {view === 'finance' &&
           !noLedger &&
           !activeRef.current &&
@@ -8249,6 +8301,16 @@ export function CmsApp() {
             </div>
           )}
           <div className="cms-page-heading">
+            {DIARY_APP &&
+              typeof selectedPost?.frontmatter?.daily === 'string' && (
+                <DiaryYears
+                  workspaceId={workspaceId}
+                  day={selectedPost.frontmatter.daily}
+                  refresh={selectedPost?.revision}
+                  onOpenDay={(day) => void openDaily(day)}
+                  onOpenPage={(id) => void openPageById(id)}
+                />
+              )}
             {form.icon && (
               <button
                 type="button"

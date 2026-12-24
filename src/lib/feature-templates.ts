@@ -352,6 +352,8 @@ export const FEATURE_TEMPLATES: Record<WorkspaceFeature, BlueprintTemplate[]> =
 `,
       },
     ],
+    // Daily entries start empty; a page marked dailyTemplate fills them if wanted.
+    diary: [],
   };
 
 /** `leetcode/problem-solution-tpl`: one per feature template. */

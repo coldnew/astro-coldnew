@@ -152,6 +152,31 @@ export function createDailyRoutes({
     },
     {
       method: 'GET',
+      path: '/api/cms/daily/same-day',
+      handler: async ({ res, url }) => {
+        const workspaceId = url.searchParams.get('workspace') ?? '';
+        await workspaces.require(workspaceId);
+        sendJson(res, 200, {
+          entries: await daily.sameDay(
+            workspaceId,
+            url.searchParams.get('date') ?? ''
+          ),
+        });
+        return;
+      },
+    },
+    {
+      method: 'GET',
+      path: '/api/cms/daily/rings',
+      handler: async ({ res, url }) => {
+        const workspaceId = url.searchParams.get('workspace') ?? '';
+        await workspaces.require(workspaceId);
+        sendJson(res, 200, { rings: await daily.rings(workspaceId) });
+        return;
+      },
+    },
+    {
+      method: 'GET',
       path: '/api/cms/daily/month',
       handler: async ({ res, url }) => {
         const workspaceId = url.searchParams.get('workspace') ?? '';

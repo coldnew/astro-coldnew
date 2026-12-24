@@ -103,5 +103,57 @@ export function createDailyNotes({ store, save }) {
       }))
       .sort((a, b) => a.day.localeCompare(b.day));
   }
-  return { open, month };
+  /**
+   * This workspace's daily notes with something written, newest day first.
+   * A day only opened (an empty body) does not count as written.
+   *
+   * @param {unknown} workspaceId
+   */
+  async function written(workspaceId) {
+    return (await store.list())
+      .filter(
+        (page) =>
+          !page.deletedAt &&
+          page.workspaceId === workspaceId &&
+          typeof page.frontmatter.daily === 'string' &&
+          isValidDay(page.frontmatter.daily) &&
+          page.markdown.trim() !== ''
+      )
+      .map((page) => ({
+        day: /** @type {string} */ (page.frontmatter.daily),
+        path: page.path,
+        id: page.id,
+        markdown: page.markdown,
+      }))
+      .sort((a, b) => b.day.localeCompare(a.day));
+  }
+  /**
+   * The same date (`12-24`) in every year written, newest first: the diary's
+   * past-years strip and 那年今日.
+   *
+   * @param {unknown} workspaceId
+   * @param {string} monthDay
+   */
+  async function sameDay(workspaceId, monthDay) {
+    if (!/^\d{2}-\d{2}$/.test(monthDay))
+      throw new ContentError('Invalid date', 400);
+    return (await written(workspaceId)).filter((entry) =>
+      entry.day.endsWith(`-${monthDay}`)
+    );
+  }
+  /**
+   * How many years each date (`12-24`) has an entry: the diary's year rings.
+   *
+   * @param {unknown} workspaceId
+   */
+  async function rings(workspaceId) {
+    /** @type {Record<string, number>} */
+    const counts = {};
+    for (const { day } of await written(workspaceId)) {
+      const key = day.slice(5);
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return counts;
+  }
+  return { open, month, sameDay, rings };
 }
