@@ -8005,10 +8005,8 @@ export function CmsApp() {
             onApply={applyInlineAi}
             onSaveDraft={saveAiArticleDraft}
             onClose={closeInlineAi}
-            onOpenSettings={() => {
-              setInlineAi(null);
-              setServerSettingsOpen('ai');
-            }}
+            // The box stays: after settings, the typed instruction is still there.
+            onOpenSettings={() => setServerSettingsOpen('ai')}
             onOpenPage={openPageById}
           />
         )}

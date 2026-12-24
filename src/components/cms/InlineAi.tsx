@@ -367,6 +367,8 @@ export function InlineAi({
         }
         setPreview(result?.text ?? '');
         setPhase(result ? 'done' : 'prompt');
+        // Nothing came back: the instruction returns to the box for a retry.
+        if (!result) setQuery((current) => current || instruction);
       } finally {
         if (id === runId.current) {
           setStatus('');

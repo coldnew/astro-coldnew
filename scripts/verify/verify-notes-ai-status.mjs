@@ -92,11 +92,16 @@ try {
     );
     const prompt = page.getByRole('combobox', { name: '詢問 AI' });
     await prompt.waitFor();
-    await page.getByRole('option', { name: '摘要', exact: true }).click();
+    await prompt.fill('幫我整理重點');
+    await prompt.press('Enter');
     await page
       .locator('.cms-inline-ai-error')
       .getByRole('button', { name: '開啟 AI 設定' })
-      .waitFor();
+      .click();
+    // Back from settings, the instruction is still typed in.
+    await page.locator('.notes-settings-dialog').waitFor();
+    await page.getByRole('button', { name: '關閉設定', exact: true }).click();
+    assert.equal(await prompt.inputValue(), '幫我整理重點');
     await prompt.press('Escape');
     assert.equal(requests, 0);
 
