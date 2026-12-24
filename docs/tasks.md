@@ -1479,7 +1479,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 ### D：找回筆記、手機與效能
 
-- [ ] SYS15 改善既有搜尋結果與定位。驗收：標題／正文／heading、工作區／類型篩選、摘要與跳到命中位置涵蓋代表案例；記錄準確性與延遲基線。語意搜尋僅在關鍵字基線不足時另行啟動，索引可重建。（241 的前置評估）
+- [x] SYS15 改善既有搜尋結果與定位。驗收：標題／正文／heading、工作區／類型篩選、摘要與跳到命中位置涵蓋代表案例；記錄準確性與延遲基線。語意搜尋僅在關鍵字基線不足時另行啟動，索引可重建。（241 的前置評估）
 - [ ] SYS16 完成 390px 觸控核心流程。驗收：虛擬鍵盤下快速記錄、文字／區塊選取、刪除／移動、附件、AI 與發布預覽都可操作，底部控制不遮擋輸入；Chrome／Firefox 按可支援環境驗證，並以可取得的真實行動裝置補驗。（243；依賴 SYS02／SYS11）
 - [ ] SYS17 訂定效能預算並依量測改善。驗收：記錄冷啟動、長文輸入、大頁解析、千頁導航／搜尋、大資料庫檢視與資產載入基線，再選瓶頸逐項改善；避免每次輸入解析全工作區，不先假設必須重寫編輯器。（244；與 AS09 共用公開頁面數據）
 - [ ] SYS18 分階段規劃 PWA：先安裝與明確的離線閱讀，再做離線草稿同步；Notion 式離線副本的範圍、儲存與同步方式依 OFF01–OFF03。驗收：service worker 不誤快取 API／金鑰，版本升級與登出／本地清除策略明確；離線編輯須通過重連衝突、附件待傳與多裝置情境後才開放。（242；依賴 SYS03／SYS05／SYS07／SYS16）（CON02 待確認：PWA／離線軟體部分已完成，除實機外還剩什麼待確認）
@@ -3748,3 +3748,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] SYS09 完成（2026-12-28）：固定快照預覽（以 snapshot hash 開啟）與部署失敗「重新上線」原已存在；新增 publications.reinstate 與 /api/cms/reinstate，撤稿後可預覽並原封不動恢復先前快照（以快照 digest 防止過期操作，恢復後照常排入部署、顯示待上線）。測試：publication-store 新增恢復測試，verify-notes-publication 撤稿後恢復並確認快照相同；test:run 1875 全過。發布決策：minor（新增可見功能）。
 
 - [x] SYS10 完成（2026-12-28）：既有部署已以 deployId 串起 build-info.json、job 的快照清單（entries）、推送 commit 與 Pages run，失敗保留 log 並可重試，只有發布／撤稿／恢復會呼叫 deployer.request。補上缺口：deploy.sh 的 Source-Commit 改讀 dist/build-info.json（實際建置的 commit，HEAD 可能在長建置中移動），新增 Source-Dirty 與 Deploy-Id trailer；deployer job 記錄 source {commit, dirty}（僅在 deployId 相符時），發布面板顯示。測試：blog-deploy 斷言 source；deploy.sh 只經語法檢查與 trailer 解析的單獨測試，未實際部署。AS01–AS12 未變。發布決策：patch。
+
+- [x] SYS15 完成（2026-12-28）：既有快速搜尋已涵蓋標題／正文、目前／全部工作區切換、正文摘要及以命中詞開啟定位。補上 heading 權重：正文命中且該詞出現在 Markdown heading 時 +15（一般正文 +5），新增單元測試。基線：真實工作區 228 篇 MDX，/api/cms/search 約 20 ms（4 個查詢 × 3 次，loopback），關鍵字搜尋足夠，不啟動語意搜尋。類型篩選未加（目前頁面只有筆記一種主要類型，資料庫列另有視圖）。發布決策：patch。

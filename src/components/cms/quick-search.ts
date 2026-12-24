@@ -104,6 +104,13 @@ export function searchPages<T extends SearchablePage>(
     const meta = normalize(`${page.path} ${tagText(page.tags)}`);
     let body: string | undefined;
     let bodyText = '';
+    let headings: string | undefined;
+    const inHeading = (term: string) => {
+      headings ??= normalize(
+        (page.markdown ?? '').match(/^#{1,6}[ \t].*$/gm)?.join('\n') ?? ''
+      );
+      return headings.includes(term);
+    };
     const inBody = (term: string) => {
       if (body === undefined) {
         bodyText = readableText(page.markdown ?? '', includeCode);
@@ -121,7 +128,8 @@ export function searchPages<T extends SearchablePage>(
         break;
       } else if (meta.includes(term)) score += 20;
       else if (inBody(term)) {
-        score += 5;
+        // A section named after the term beats a passing mention.
+        score += inHeading(term) ? 15 : 5;
         firstBodyTerm ??= term;
       } else {
         matched = false;

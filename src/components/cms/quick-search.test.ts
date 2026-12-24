@@ -129,3 +129,25 @@ describe('helpers', () => {
     expect(breadcrumb(x, [x, y])).toEqual(['Y']);
   });
 });
+
+it('a term in a heading ranks above the same term in passing', () => {
+  const page = (id: string, markdown: string) => ({
+    id,
+    title: id,
+    path: `${id}.mdx`,
+    workspaceId: 'w',
+    modifiedAt: id === 'mention' ? '2026-12-02' : '2026-12-01',
+    markdown,
+  });
+  const results = searchPages(
+    [
+      page('mention', 'We once used tokio here.'),
+      page('section', '## Tokio runtime\n\nNotes.'),
+    ],
+    'tokio'
+  );
+  expect(results.map((result) => result.page.id)).toEqual([
+    'section',
+    'mention',
+  ]);
+});
