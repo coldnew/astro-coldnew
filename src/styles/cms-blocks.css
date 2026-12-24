@@ -300,3 +300,14 @@
   .cms-code-canvas pre, .cms-code-canvas textarea { padding: 10px 14px 18px; font-size: 16px; line-height: 25px; }
   .cms-code-editor.wrap .cms-code-canvas pre { padding-right: 14px; }
 }
+
+/* Notes home list (desktop look; the phone restyles it in cms-ios.css). */
+.cms-note-group .cms-recent-grid { display: block; overflow: hidden; border: 1px solid var(--cms-border); border-radius: 8px; }
+.cms-note-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; width: 100%; padding: 9px 14px; border: 0; background: transparent; color: var(--cms-text); font: inherit; text-align: left; cursor: pointer; }
+.cms-note-row + .cms-note-row { border-top: 1px solid var(--cms-border); }
+.cms-note-row:hover { background: var(--cms-hover); }
+.cms-note-row strong { min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.cms-note-row strong { flex: 1 1 auto; }
+.cms-note-row small { flex: 0 1 auto; max-width: 45%; min-width: 0; overflow: hidden; color: var(--cms-text-faint); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+.cms-note-group h2 { margin: 28px 0 8px; }
+.cms-workspace-home > p + button { margin-top: -8px; }

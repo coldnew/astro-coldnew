@@ -252,7 +252,6 @@ export function NotesHome({
           </div>
         </>
       )}
-      {!phone && <h2>最近編輯</h2>}
       {catalog.status === 'loading' && <p role="status">正在讀取筆記清單…</p>}
       {catalog.status === 'failed' && (
         <aside className="cms-catalog-error" aria-label="筆記清單讀取失敗">
@@ -270,44 +269,27 @@ export function NotesHome({
       {catalog.status === 'ready' && live.length === 0 && (
         <p>這個工作區還沒有筆記。可建立新筆記，或從其他工作區移入頁面。</p>
       )}
-      {phone ? (
-        groupByDate(live, new Date(), when).map(([label, pages]) => (
-          <section key={label} className="cms-note-group" aria-label={label}>
-            <h2>{label}</h2>
-            <div className="cms-recent-grid">
-              {pages.map((page) => (
-                <NoteRow
-                  key={page.id}
-                  page={page}
-                  at={when(page)}
-                  today={label === '今天'}
-                  onOpen={onOpen}
-                  chapters={
-                    page.frontmatter?.seriesSlug
-                      ? live.filter((child) => child.parentId === page.id)
-                          .length
-                      : undefined
-                  }
-                />
-              ))}
-            </div>
-          </section>
-        ))
-      ) : (
-        <div className="cms-recent-grid">
-          {live
-            .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
-            .slice(0, 8)
-            .map((page) => (
-              <PageCard
+      {groupByDate(live, new Date(), when).map(([label, pages]) => (
+        <section key={label} className="cms-note-group" aria-label={label}>
+          <h2>{label}</h2>
+          <div className="cms-recent-grid">
+            {pages.map((page) => (
+              <NoteRow
                 key={page.id}
                 page={page}
-                note={`${new Date(page.modifiedAt).toLocaleDateString('zh-TW')} 編輯`}
+                at={when(page)}
+                today={label === '今天'}
                 onOpen={onOpen}
+                chapters={
+                  page.frontmatter?.seriesSlug
+                    ? live.filter((child) => child.parentId === page.id).length
+                    : undefined
+                }
               />
             ))}
-        </div>
-      )}
+          </div>
+        </section>
+      ))}
     </section>
   );
 }
