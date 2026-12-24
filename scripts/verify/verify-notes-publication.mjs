@@ -345,6 +345,17 @@ try {
   [note] = await saved((notes) => notes[0].markdown.includes(privateB));
   await writeFile(path.join(notesRoot, 'picture.svg'), imageB);
   await panelStatus('已發布 · 筆記有未發布修改（正文、附件）');
+  // The panel shows what a republish would change before it happens.
+  const review = page.locator('.cms-publication-review');
+  await review.locator('summary').click();
+  await review
+    .locator('.cms-history-diff .added')
+    .filter({ hasText: privateB })
+    .waitFor();
+  assert.equal(
+    (await review.getByLabel('附件差異').textContent()).trim(),
+    '更新附件 picture.svg'
+  );
   const child = await page.request.post(`${origin}/api/workspace/page`, {
     data: {
       path: 'private-child.mdx',

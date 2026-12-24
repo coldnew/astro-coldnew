@@ -1466,7 +1466,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 ### B：編輯、公開快照與部署三種版本
 
-- [ ] SYS08 發布面板顯示目前內容／公開快照／線上版本。驗收：正文、公開 metadata、附件及引用依賴差異可審閱，私人資料庫列不被連帶公開，未部署的快照不能標成已上線。（129；依賴 SYS01／SYS02）
+- [x] SYS08 發布面板顯示目前內容／公開快照／線上版本。驗收：正文、公開 metadata、附件及引用依賴差異可審閱，私人資料庫列不被連帶公開，未部署的快照不能標成已上線。（129；依賴 SYS01／SYS02）
 - [ ] SYS09 固定快照預覽與發布恢復操作。驗收：選定版本預覽不因後續編輯漂移；發布失敗可重試，撤稿／回復舊公開版本有預覽與明確待部署狀態，檔案來源及快照保持一致。（129 延伸；依賴 SYS04／SYS08）
 - [ ] SYS10 固化部署產物與狀態追蹤。驗收：乾淨來源 commit、快照清單、建置驗證、推送結果、Pages workflow 與線上 build-info 可對應同一產物；失敗保留資訊並可重試，編輯或儲存不觸發部署；沿用 AS01–AS12 的 SEO／AEO 任務。（依賴 SYS08／SYS09）
 
@@ -3740,3 +3740,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] SYS16-CALLOUT iPhone 區塊選單與＋面板插入位置（2026-12-24）：Carryseed iPhone 在個人筆記的暫存筆記實測。Callout 的「…」選單會被鍵盤收起時的 scroll/resize 立刻關掉，改為開啟後 700ms 內忽略；＋面板在按下時記住游標所在區塊（Yoopta 的 path 常是 null，改由 DOM 選取找區塊），Callout 與圖片插在該行下方；選取區塊時隱藏文字格式列。verify-notes-ios-selection 新增插入順序斷言（修正前失敗）；ios-selection、notes-images、cms-knowledge、notes-blocks、notes-lists、mobile-topbar 通過，test:fast 1724 通過。暫存筆記已移到垃圾桶。發布決策：patch（iPhone 編輯修正）。
 
 - [x] SYS16-SMALL iPhone 小問題（2026-12-24）：Callout 片段改為空白 `> [!NOTE]`（存檔往返不變，Carryseed 上插入後游標直接在 Callout 內、打字存檔正確）；新筆記標題清空時上方列顯示「未命名筆記」。新筆記不自動開鍵盤：試過在點擊當下聚焦隱藏輸入框（確認已取得焦點），iOS 仍不開鍵盤，已撤回，保留為未解決（可能要在使用者點擊標題時才開）。暫存筆記 未命名筆記-34～38 已從手機移到垃圾桶。ios-selection、cms-knowledge、notes-blocks、mobile-topbar、notes-drafts 通過，test:fast 1724 通過。發布決策：patch。
+
+- [x] SYS08 完成（2026-12-24）：publication status 在有差異時回傳 review（正文前後全文、變更的公開屬性欄位、新增／更新／移除附件），發布面板「查看未發布的修改」用既有 line-diff 顯示。私人資料庫列：既有 database-snapshot 只輸出已發布列；未部署不顯示已上線：既有 deployer 以線上 build 與目前快照比對（pending）。測試：publication-store 新增 review 斷言、verify-notes-publication 檢查差異面板，test:run 全過。發布決策：minor（新增可見功能）。

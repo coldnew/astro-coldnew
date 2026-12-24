@@ -397,6 +397,9 @@ test('status reports only differences a publish would actually export', async ()
   // Same-name attachment replaced with different bytes.
   await writeFile(path.join(notesRoot, 'image.png'), 'image B');
   expect(await status()).toEqual({ changed: true, changes: ['assets'] });
+  expect((await publications.status(note)).review).toEqual({
+    assets: { added: [], removed: [], changed: ['image.png'] },
+  });
   await writeFile(path.join(notesRoot, 'image.png'), 'image A');
   expect(await status()).toEqual({ changed: false, changes: [] });
 
@@ -406,6 +409,9 @@ test('status reports only differences a publish would actually export', async ()
     frontmatter: { ...note.frontmatter, heroImage: 'image.png' },
   });
   expect(await status()).toEqual({ changed: true, changes: ['metadata'] });
+  expect((await publications.status(note)).review.metadata).toEqual([
+    { key: 'heroImage', before: null, after: 'image.png' },
+  ]);
   note = await notes.save({
     ...note,
     frontmatter: { ...note.frontmatter, heroImage: undefined },
@@ -413,6 +419,10 @@ test('status reports only differences a publish would actually export', async ()
 
   note = await notes.save({ ...note, markdown: 'Edited ![image](image.png)' });
   expect(await status()).toEqual({ changed: true, changes: ['markdown'] });
+  expect((await publications.status(note)).review.markdown).toEqual({
+    before: 'Body ![image](image.png)',
+    after: 'Edited ![image](image.png)',
+  });
   await rm(path.join(notesRoot, 'image.png'));
   expect((await status()).changes).toEqual(['markdown', 'assets']);
 });

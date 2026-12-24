@@ -411,11 +411,31 @@ export function createPublicationStore(
   async function differences(page, saved) {
     /** @type {string[]} */
     const changes = [];
-    if (page.markdown !== saved.markdown) changes.push('markdown');
+    /** What a reviewer needs to see each change: texts, changed public fields, attachment paths. */
+    /** @type {{ markdown?: { before: string, after: string }, metadata?: { key: string, before: unknown, after: unknown }[], assets?: { added: string[], removed: string[], changed: string[] } }} */
+    const review = {};
+    if (page.markdown !== saved.markdown) {
+      changes.push('markdown');
+      review.markdown = { before: saved.markdown, after: page.markdown };
+    }
     const metadata = projectMetadata(page, {}, saved.metadata);
     metadata.date ??= saved.metadata.date;
-    if (canonical(metadata) !== canonical(saved.metadata))
+    if (canonical(metadata) !== canonical(saved.metadata)) {
       changes.push('metadata');
+      review.metadata = [
+        ...new Set([...Object.keys(saved.metadata), ...Object.keys(metadata)]),
+      ]
+        .filter(
+          (key) =>
+            canonical(saved.metadata[key] ?? null) !==
+            canonical(metadata[key] ?? null)
+        )
+        .map((key) => ({
+          key,
+          before: saved.metadata[key] ?? null,
+          after: metadata[key] ?? null,
+        }));
+    }
     try {
       const current = await Promise.all(
         (await assetFiles(page, notesRoot)).map(async (asset) => ({
@@ -427,7 +447,18 @@ export function createPublicationStore(
         path: asset.path,
         digest: asset.digest,
       }));
-      if (canonical(current) !== canonical(before)) changes.push('assets');
+      if (canonical(current) !== canonical(before)) {
+        changes.push('assets');
+        const was = new Map(before.map((asset) => [asset.path, asset.digest]));
+        const now = new Map(current.map((asset) => [asset.path, asset.digest]));
+        review.assets = {
+          added: [...now.keys()].filter((key) => !was.has(key)),
+          removed: [...was.keys()].filter((key) => !now.has(key)),
+          changed: [...now.keys()].filter(
+            (key) => was.has(key) && was.get(key) !== now.get(key)
+          ),
+        };
+      }
     } catch (error) {
       if (
         !(error instanceof ContentError) &&
@@ -436,7 +467,7 @@ export function createPublicationStore(
         throw error;
       changes.push('assets');
     }
-    return changes;
+    return { changes, review };
   }
   /** @returns {Promise<{ state: PublicationManifest, raw: string | null }>} */
   async function readManifest() {
@@ -561,11 +592,12 @@ export function createPublicationStore(
       };
     }
     const saved = await snapshot(entry);
-    const changes = await differences(page, saved);
+    const { changes, review } = await differences(page, saved);
     return {
       publication: { ...entry, metadata: saved.metadata },
       changed: changes.length > 0,
       changes,
+      ...(changes.length ? { review } : {}),
     };
   }
   /**

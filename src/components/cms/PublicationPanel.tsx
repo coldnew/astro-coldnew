@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { localDay } from '../../lib/local-day.mjs';
 import { AnnotationPublicationReview } from './AnnotationPublicationReview';
+import { foldDiff, lineDiff } from './line-diff';
 
 export type PublicationEntry = {
   pageId: string;
@@ -16,6 +17,12 @@ type State = {
   changed: boolean;
   /** Public parts that differ from the selected snapshot. */
   changes?: PublicChange[];
+  /** What changed since the selected snapshot, for review before republishing. */
+  review?: {
+    markdown?: { before: string; after: string };
+    metadata?: { key: string; before: unknown; after: unknown }[];
+    assets?: { added: string[]; removed: string[]; changed: string[] };
+  };
 };
 type PublicChange = 'markdown' | 'metadata' | 'assets';
 type Deployment = {
@@ -364,6 +371,64 @@ export function PublicationPanel({
             </>
           )}
         </section>
+      )}
+      {state.publication && state.changed && state.review && (
+        <details className="cms-publication-review">
+          <summary>查看未發布的修改</summary>
+          <p>公開快照 → 目前筆記；按「發布」才會換成右邊的內容。</p>
+          {state.review.markdown && (
+            <section aria-label="正文差異">
+              <pre className="cms-history-diff">
+                {foldDiff(
+                  lineDiff(
+                    state.review.markdown.before,
+                    state.review.markdown.after
+                  )
+                ).map((line, index) =>
+                  line.kind === 'fold' ? (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: Diff rows have no identity.
+                    <span key={index} className="fold">
+                      ⋯ {line.count} 行未變更
+                    </span>
+                  ) : (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: Diff rows have no identity.
+                    <span key={index} className={line.kind}>
+                      {line.kind === 'added'
+                        ? '+ '
+                        : line.kind === 'removed'
+                          ? '- '
+                          : '  '}
+                      {line.text}
+                    </span>
+                  )
+                )}
+              </pre>
+            </section>
+          )}
+          {state.review.metadata?.length ? (
+            <ul aria-label="公開屬性差異">
+              {state.review.metadata.map((field) => (
+                <li key={field.key}>
+                  <code>{field.key}</code>：{JSON.stringify(field.before)} →{' '}
+                  {JSON.stringify(field.after)}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {state.review.assets && (
+            <ul aria-label="附件差異">
+              {state.review.assets.added.map((file) => (
+                <li key={`+${file}`}>新增附件 {file}</li>
+              ))}
+              {state.review.assets.changed.map((file) => (
+                <li key={`~${file}`}>更新附件 {file}</li>
+              ))}
+              {state.review.assets.removed.map((file) => (
+                <li key={`-${file}`}>移除附件 {file}</li>
+              ))}
+            </ul>
+          )}
+        </details>
       )}
       <section aria-label="人工作品宣告版本">
         <strong>Not By AI 寫作宣告</strong>
