@@ -6996,7 +6996,8 @@ export function CmsApp() {
           >
             <PanelLeft size={18} aria-hidden="true" />
           </button>
-          <div className="cms-mobile-workspace-picker">
+          {/* No diary or ledger yet: nothing of another workspace to show. */}
+          <div className="cms-mobile-workspace-picker" hidden={noLedger}>
             <select
               aria-label="切換工作區"
               value={workspaceId}
@@ -7015,6 +7016,7 @@ export function CmsApp() {
             <button
               type="button"
               className="cms-workspace-home-link"
+              hidden={noLedger}
               aria-label="工作區首頁"
               disabled={saving}
               onClick={() => switchWorkspace(workspaceId)}
@@ -7023,20 +7025,28 @@ export function CmsApp() {
             </button>
             <span aria-hidden="true"> / </span>{' '}
             {form.title ||
-              (view === 'library'
-                ? '頁面庫'
-                : view === 'tasks'
-                  ? '待辦'
-                  : view === 'trash'
-                    ? '垃圾桶'
-                    : view === 'finance'
-                      ? '理財'
-                      : view === 'chat'
-                        ? chats.find((chat) => chat.id === chatId)?.title ||
-                          'AI 對話'
-                        : activeRef.current
-                          ? '未命名筆記'
-                          : '首頁')}
+              (noLedger
+                ? DIARY_APP
+                  ? '日記'
+                  : '帳本'
+                : view === 'diary'
+                  ? diarySearch
+                    ? '搜尋'
+                    : '年輪'
+                  : view === 'library'
+                    ? '頁面庫'
+                    : view === 'tasks'
+                      ? '待辦'
+                      : view === 'trash'
+                        ? '垃圾桶'
+                        : view === 'finance'
+                          ? '理財'
+                          : view === 'chat'
+                            ? chats.find((chat) => chat.id === chatId)?.title ||
+                              'AI 對話'
+                            : activeRef.current
+                              ? '未命名筆記'
+                              : '首頁')}
           </span>
           {activeRef.current && (
             <DocumentOutline

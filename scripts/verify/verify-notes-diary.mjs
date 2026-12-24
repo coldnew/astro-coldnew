@@ -72,6 +72,9 @@ try {
       .waitFor();
     assert.equal(await pageCount(), before, 'no diary workspace: no page');
     assert.equal(await page.title(), '日記');
+    // Nothing of 個人筆記 in the top bar while there is no diary.
+    assert(!(await page.locator('.cms-mobile-workspace-picker').isVisible()));
+    assert(!(await page.locator('.cms-workspace-home-link').isVisible()));
 
     // A workspace with 日記 on, and entries in earlier years.
     await api('workspaces/settings', { id: ws, features: ['diary'] });
@@ -148,6 +151,9 @@ try {
       .getByRole('button', { name: '年輪' })
       .click();
     await page.getByRole('heading', { name: '那年今日' }).waitFor();
+    // Its own home: the bar names the tab, with no "‹ 日記" back to itself.
+    assert.match(await page.locator('.cms-topbar > span').innerText(), /年輪/);
+    assert(!(await page.locator('.cms-workspace-home-link').isVisible()));
     await page.getByText('三年前的今天。').waitFor();
     // Its photo shows in a strip, not as MDX text.
     await page.getByRole('img', { name: `${year - 3} 年的照片 1` }).waitFor();

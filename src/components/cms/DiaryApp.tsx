@@ -253,7 +253,6 @@ export function DiaryHome({
   const year = today.slice(0, 4);
   return (
     <div className="diary-home">
-      <h1>日記</h1>
       <section aria-labelledby="diary-on-this-day">
         <h2 id="diary-on-this-day">那年今日</h2>
         {past.length === 0 ? (
@@ -347,7 +346,6 @@ export function DiarySearch({
   }
   return (
     <div className="diary-home diary-search">
-      <h1>搜尋日記</h1>
       <input
         type="search"
         aria-label="搜尋日記"

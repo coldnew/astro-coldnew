@@ -182,6 +182,7 @@
   .cms-mobile-workspace-picker { display: flex; position: relative; flex: 0 1 110px; min-width: 0; align-items: center; }
   .cms-mobile-workspace-picker select { appearance: none; width: 100%; min-width: 0; min-height: 44px; padding: 0 22px 0 4px; border: 0; background: transparent; color: var(--ios-tint); font: inherit; font-size: 16px; font-weight: 600; text-overflow: ellipsis; }
   .cms-mobile-workspace-picker svg { position: absolute; right: 4px; pointer-events: none; color: var(--ios-tint); }
+  .cms-topbar :is(.cms-mobile-workspace-picker, .cms-workspace-home-link)[hidden] { display: none; }
   .cms-main { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .cms-main:has(.cms-workspace-home) { background: var(--ios-grouped); }
   .cms-workspace-home { padding: 24px 16px 32px; }
@@ -253,13 +254,13 @@
   /* Note screen: a navigation bar and one slim action row, then the text. */
   /* Set by KeyboardViewport: keeps the bar in sight while the keyboard is up. */
   .cms-topbar { top: var(--keyboard-top, 0px); }
-  /* Off the list (a note, 頁面庫…), "‹ workspace" goes back to it; the workspace picker stays on the list. */
-  .cms-shell:not(:has(.cms-workspace-home, .fin-app)) .cms-topbar :is(.cms-mobile-workspace-picker, .cms-workspace-home-link + span) { display: none; }
-  .cms-shell:not(:has(.cms-workspace-home, .fin-app)) .cms-topbar > span .cms-workspace-home-link {
+  /* Off the list (a note, 頁面庫…), "‹ workspace" goes back to it; the workspace picker stays on an app's home (list, 帳本, 日記, or its empty state). */
+  .cms-shell:not(:has(.cms-workspace-home, .fin-app, .diary-home, .cms-empty-app)) .cms-topbar :is(.cms-mobile-workspace-picker, .cms-workspace-home-link + span) { display: none; }
+  .cms-shell:not(:has(.cms-workspace-home, .fin-app, .diary-home, .cms-empty-app)) .cms-topbar > span .cms-workspace-home-link {
     display: inline-flex; align-items: center; max-width: 120px; min-height: 44px; margin-right: 6px; padding: 0;
     overflow: hidden; border: 0; background: none; color: var(--ios-tint); font: inherit; font-weight: 400; white-space: nowrap; text-overflow: ellipsis;
   }
-  .cms-shell:not(:has(.cms-workspace-home, .fin-app)) .cms-topbar .cms-workspace-home-link::before { content: '‹'; margin-right: 4px; font-size: 26px; line-height: 1; }
+  .cms-shell:not(:has(.cms-workspace-home, .fin-app, .diary-home, .cms-empty-app)) .cms-topbar .cms-workspace-home-link::before { content: '‹'; margin-right: 4px; font-size: 26px; line-height: 1; }
   .cms-topbar > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; }
   /* Another window editing this note: kept visible (conflict warning), shortened to fit. */
   .cms-topbar .cms-page-presence { display: block; order: 2; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
