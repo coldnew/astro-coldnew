@@ -1,4 +1,4 @@
-import { FileText, Search } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import type { NoteDraft } from './note-drafts';
 import type { PostSummary } from './post-values';
@@ -16,7 +16,6 @@ type Props = {
   posts: PostSummary[];
   onOpen: (path: string) => void;
   /** Phones: a search field above the list (the tab bar has 頁面 and 新筆記). */
-  onSearch: () => void;
   catalog: {
     status: 'loading' | 'ready' | 'failed';
     hasSnapshot: boolean;
@@ -151,7 +150,6 @@ export function NotesHome({
   recentlyOpened,
   posts,
   onOpen,
-  onSearch,
   catalog,
   onRetryCatalog,
 }: Props) {
@@ -173,12 +171,6 @@ export function NotesHome({
   return (
     <section className="cms-workspace-home">
       <h1>{workspaceName}</h1>
-      {phone && (
-        <button className="cms-home-search" type="button" onClick={onSearch}>
-          <Search size={17} aria-hidden="true" />
-          搜尋
-        </button>
-      )}
       {!phone && (
         <p>
           {publishingEnabled

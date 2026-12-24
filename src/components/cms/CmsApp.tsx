@@ -7835,7 +7835,6 @@ export function CmsApp() {
             recentlyOpened={recentlyOpened}
             posts={posts}
             onOpen={(path) => selectPost(path)}
-            onSearch={() => setQuickOpen(true)}
             catalog={{
               status: catalogStatus,
               hasSnapshot: catalogHasSnapshot,

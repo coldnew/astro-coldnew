@@ -198,11 +198,8 @@
   .cms-recent-icon { flex: 0 0 auto; width: 30px; height: 30px; }
   .cms-recent-page strong { flex: 1; -webkit-line-clamp: 2; font-size: 17px; }
   .cms-recent-page small { margin: 0; flex: 0 0 auto; }
-  /* Home as an Apple Notes list: search above, rows grouped by date (頁面 and 新筆記 are on the tab bar). */
-  .cms-workspace-home > .cms-home-search {
-    display: flex; align-items: center; gap: 6px; width: 100%; min-height: 36px; margin: 8px 0 8px;
-    padding: 0 8px; border-radius: 10px; background: var(--ios-fill); color: var(--ios-label-2); font-weight: 400;
-  }
+  /* Home as an Apple Notes list grouped by date; search, 頁面 and 新筆記 live on the tab bar only. */
+  .cms-topbar > .cms-quick-trigger, .cms-sidebar > .cms-search-field { display: none; }
   .cms-note-row {
     display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 60px;
     padding: 10px 16px; border: 0; background: var(--ios-cell); color: var(--ios-label); font: inherit; text-align: left;

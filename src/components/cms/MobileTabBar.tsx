@@ -22,7 +22,7 @@ type Props = {
 };
 
 /**
- * iPhone tab bar: the four things reached for most, at the bottom where a
+ * iPhone tab bar, home first: the four things reached for most, at the bottom where a
  * thumb can reach them. CSS shows it only on touch phones and hides it while
  * the keyboard is up, so it never covers the text being typed.
  */
@@ -36,6 +36,10 @@ export function MobileTabBar({
 }: Props) {
   return (
     <nav className="cms-tabbar" aria-label="快速操作">
+      <button type="button" disabled={disabled} onClick={onHome}>
+        <House size={22} aria-hidden="true" />
+        <span>首頁</span>
+      </button>
       <button
         type="button"
         aria-pressed={sidebarOpen}
@@ -52,10 +56,6 @@ export function MobileTabBar({
       <button type="button" disabled={disabled} onClick={onNew}>
         <FilePlus2 size={22} aria-hidden="true" />
         <span>新筆記</span>
-      </button>
-      <button type="button" disabled={disabled} onClick={onHome}>
-        <House size={22} aria-hidden="true" />
-        <span>首頁</span>
       </button>
     </nav>
   );
