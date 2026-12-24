@@ -8,7 +8,7 @@ import {
   isPublicData,
   isPublicFile,
 } from '../../../scripts/content-policy.mjs';
-import { generatedContentDir } from '../../../scripts/workspace-paths.mjs';
+import { generatedContentDir } from '../../../scripts/workspace/workspace-paths.mjs';
 
 export function remarkPageLinks(options: { root?: string } = {}) {
   return (tree: Root) => {

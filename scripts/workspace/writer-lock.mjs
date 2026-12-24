@@ -2,7 +2,7 @@
 /** @typedef {{ errcode: number }} SqliteError node:sqlite errors carry the SQLite result code */
 import { lstat, mkdir, open } from 'node:fs/promises';
 import path from 'node:path';
-import { ContentError } from './content-errors.mjs';
+import { ContentError } from '../content-errors.mjs';
 
 /**
  * OS-backed coordination only; source data is never stored in this database.

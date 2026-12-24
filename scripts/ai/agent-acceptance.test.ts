@@ -18,7 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { exportBlog } from '../export-blog.mjs';
-import { createWorkspaceApi } from '../workspace-api.mjs';
+import { createWorkspaceApi } from '../workspace/workspace-api.mjs';
 import { TOOL_CONTRACTS } from './agent-tool-contract.mjs';
 import { createAgentWorker } from './agent-worker.mjs';
 

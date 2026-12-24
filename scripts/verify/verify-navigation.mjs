@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { isPublicFile } from '../content-policy.mjs';
 import { createContentStore } from '../content-store.mjs';
 import { startStaticPreview } from '../static-preview.mjs';
-import { generatedContentDir } from '../workspace-paths.mjs';
+import { generatedContentDir } from '../workspace/workspace-paths.mjs';
 
 const preview = await startStaticPreview();
 let browser;

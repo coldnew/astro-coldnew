@@ -1,6 +1,6 @@
 // @ts-check
 /** @import { ContentStore, NotePayload, StoredPage } from './note-types' */
-/** @import { createWorkspaceGit } from './workspace-git.mjs' */
+/** @import { createWorkspaceGit } from './workspace/workspace-git.mjs' */
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { open, realpath } from 'node:fs/promises';

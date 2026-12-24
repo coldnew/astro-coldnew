@@ -23,7 +23,7 @@ import {
   generatedContentDir,
   pagesDir,
   publicationDir,
-} from './workspace-paths.mjs';
+} from './workspace/workspace-paths.mjs';
 
 /**
  * Replace `output` with the finished `stage`. Another export may swap its

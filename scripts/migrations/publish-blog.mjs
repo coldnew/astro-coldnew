@@ -15,7 +15,7 @@ import {
   pageLinks,
   projectMetadata,
 } from '../publication-store.mjs';
-import { pagesDir, publicationDir } from '../workspace-paths.mjs';
+import { pagesDir, publicationDir } from '../workspace/workspace-paths.mjs';
 
 export function historicalDate(source, field) {
   const value = new RegExp(`^#\\+${field}:[ \\t]*(.*)$`, 'mi').exec(

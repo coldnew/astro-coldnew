@@ -31,11 +31,11 @@ import type { createRepoCache } from '../repo-access.mjs';
 import type { createTrashRecovery } from '../trash-recovery.mjs';
 import type { createTrashReview } from '../trash-review.mjs';
 import type { createTwitterService } from '../twitter-service.mjs';
-import type { createBlueprintService } from '../workspace-blueprints.mjs';
-import type { createWorkspaceGit } from '../workspace-git.mjs';
-import type { createWorkspacePresence } from '../workspace-presence.mjs';
-import type { createWorkspaceRegistry } from '../workspace-registry.mjs';
-import type { createWorkspaceWatcher } from '../workspace-watcher.mjs';
+import type { createBlueprintService } from '../workspace/workspace-blueprints.mjs';
+import type { createWorkspaceGit } from '../workspace/workspace-git.mjs';
+import type { createWorkspacePresence } from '../workspace/workspace-presence.mjs';
+import type { createWorkspaceRegistry } from '../workspace/workspace-registry.mjs';
+import type { createWorkspaceWatcher } from '../workspace/workspace-watcher.mjs';
 
 import type { ContentStore, PageSummary, StoredPage } from '../note-types';
 

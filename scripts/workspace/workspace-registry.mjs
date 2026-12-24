@@ -5,9 +5,9 @@ import path from 'node:path';
 import {
   mergePreferences,
   normalizePreferences,
-} from '../src/lib/note-preferences.ts';
-import { ContentError } from './content-store.mjs';
-import { atomicJson } from './publication-store.mjs';
+} from '../../src/lib/note-preferences.ts';
+import { ContentError } from '../content-store.mjs';
+import { atomicJson } from '../publication-store.mjs';
 
 const defaults = [
   { id: 'personal', name: '個人筆記', publication: null },

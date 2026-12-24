@@ -11,7 +11,7 @@ import {
   generatedContentDir,
   pagesDir,
   publicationDir,
-} from '../workspace-paths.mjs';
+} from '../workspace/workspace-paths.mjs';
 
 const notes = await createContentStore(pagesDir()).list();
 const pub = createPublicationStore(publicationDir(), { notesRoot: pagesDir() });

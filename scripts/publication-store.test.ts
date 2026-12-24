@@ -17,7 +17,6 @@ import {
 import { localDay } from '../src/lib/local-day.mjs';
 import { createContentStore } from './content-store.mjs';
 import { exportBlog } from './export-blog.mjs';
-import { initializeWorkspace } from './init-workspace.mjs';
 import {
   blogSlug,
   createPublicationStore,
@@ -27,6 +26,7 @@ import {
   rewritePublishedAssets,
   updatedDateFor,
 } from './publication-store.mjs';
+import { initializeWorkspace } from './workspace/init-workspace.mjs';
 
 const roots: string[] = [];
 test('Not By AI is the default; only this page can opt out, never a publish override or prior snapshot', () => {

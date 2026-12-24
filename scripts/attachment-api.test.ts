@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { afterEach, expect, test } from 'vitest';
-import { createWorkspaceApi } from './workspace-api.mjs';
+import { createWorkspaceApi } from './workspace/workspace-api.mjs';
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {

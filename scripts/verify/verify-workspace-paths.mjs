@@ -15,7 +15,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
 import { withoutServiceWorker } from '../lib/firefox-no-service-worker.mjs';
-import { withWriterLock } from '../writer-lock.mjs';
+import { withWriterLock } from '../workspace/writer-lock.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'workspace-paths-browser-'))

@@ -13,7 +13,7 @@ import { createFinanceStore, financeMonth } from './finance-store.mjs';
 /**
  * @import { FinancePayload } from './finance-types'
  * @import { ContentStore } from '../note-types'
- * @import { createWorkspaceRegistry } from '../workspace-registry.mjs'
+ * @import { createWorkspaceRegistry } from '../workspace/workspace-registry.mjs'
  */
 
 /** The finance index store the API opens on first use. */

@@ -3,10 +3,10 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { constants } from 'node:fs';
 import { open, realpath, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import { atomicJson } from './atomic-json.mjs';
-import { ContentError } from './content-errors.mjs';
-import { addNoteTiming } from './lib/note-timing.mjs';
-import { currentProcessGroup, processGroupActive } from './process-group.mjs';
+import { atomicJson } from '../atomic-json.mjs';
+import { ContentError } from '../content-errors.mjs';
+import { addNoteTiming } from '../lib/note-timing.mjs';
+import { currentProcessGroup, processGroupActive } from '../process-group.mjs';
 import { withWriterLock } from './writer-lock.mjs';
 
 const NAME = '.workspace-transition.json';

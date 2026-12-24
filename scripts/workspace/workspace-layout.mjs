@@ -13,14 +13,14 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ContentError, createContentStore } from './content-store.mjs';
+import { ContentError, createContentStore } from '../content-store.mjs';
 import {
   atomicNoteJson,
   chooseTitlePath,
   stringifyNote,
   validWorkspaceId,
-} from './note-paths.mjs';
-import { localReference, noteReferences } from './note-references.mjs';
+} from '../note-paths.mjs';
+import { localReference, noteReferences } from '../note-references.mjs';
 import { pagesDir } from './workspace-paths.mjs';
 
 const key = (value) => value.normalize('NFC').toLocaleLowerCase('en-US');

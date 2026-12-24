@@ -9,8 +9,8 @@ import {
 import { ContentError } from './content-errors.mjs';
 import { timeNotePhase, timeNotePhaseSync } from './lib/note-timing.mjs';
 import { stringifyNote } from './note-paths.mjs';
-import { createWorkspaceContentStore } from './workspace-content-store.mjs';
-import { withWorkspaceSource } from './workspace-transition.mjs';
+import { createWorkspaceContentStore } from './workspace/workspace-content-store.mjs';
+import { withWorkspaceSource } from './workspace/workspace-transition.mjs';
 
 export { ContentError } from './content-errors.mjs';
 

@@ -12,8 +12,8 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { afterEach, expect, test } from 'vitest';
-import { createContentStore } from './content-store.mjs';
-import { gitProcessGroupActive } from './git-commit-worker.mjs';
+import { createContentStore } from '../content-store.mjs';
+import { gitProcessGroupActive } from '../git-commit-worker.mjs';
 import { createWorkspaceGit } from './workspace-git.mjs';
 
 const execute = promisify(execFile);
@@ -473,7 +473,7 @@ test('SIGKILL after the branch switch retains an explicit recoverable index and 
       '-e',
       `
     import {writeFile} from 'node:fs/promises';
-    import {createWorkspaceGit} from './scripts/workspace-git.mjs';
+    import {createWorkspaceGit} from './scripts/workspace/workspace-git.mjs';
     const reader=createWorkspaceGit({workspace:${JSON.stringify(f.workspace)},publications:${JSON.stringify(f.publications)},commitHooks:{afterRef:async()=>{
       await writeFile(${JSON.stringify(marker)},JSON.stringify({pid:process.pid}));
       await new Promise(()=>setInterval(()=>{},1000));

@@ -2,7 +2,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isPublicFile } from './content-policy.mjs';
 import { createContentStore } from './content-store.mjs';
-import { generatedContentDir } from './workspace-paths.mjs';
+import { generatedContentDir } from './workspace/workspace-paths.mjs';
 
 export async function checkPublication(
   root = path.join(generatedContentDir(), 'blog')

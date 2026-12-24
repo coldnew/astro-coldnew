@@ -9,7 +9,7 @@ import {
   taxonomyTerms,
 } from '../src/lib/blog-taxonomy.mjs';
 import { createPublicationStore } from './publication-store.mjs';
-import { pagesDir, publicationDir } from './workspace-paths.mjs';
+import { pagesDir, publicationDir } from './workspace/workspace-paths.mjs';
 
 export const legacyConfig = JSON.parse(
   await readFile(

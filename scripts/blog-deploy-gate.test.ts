@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { createWorkspaceApi } from './workspace-api.mjs';
+import { createWorkspaceApi } from './workspace/workspace-api.mjs';
 
 // Verification servers run on temporary workspaces. Even with deploy enabled
 // they must never get a deployer: a publish there would put test content on

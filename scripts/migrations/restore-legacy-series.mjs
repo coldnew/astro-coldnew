@@ -8,7 +8,7 @@ import {
   createPublicationStore,
   projectMetadata,
 } from '../publication-store.mjs';
-import { publicationDir } from '../workspace-paths.mjs';
+import { publicationDir } from '../workspace/workspace-paths.mjs';
 import { patchMetadata } from './publish-blog.mjs';
 
 const apply = process.argv.includes('--apply');

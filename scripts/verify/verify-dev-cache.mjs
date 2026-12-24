@@ -87,7 +87,7 @@ try {
   );
   await writeFile(
     path.join(root, 'astro.config.mjs'),
-    `import {workspaceViteCache} from ${JSON.stringify(pathToFileURL(path.resolve('scripts/workspace-vite-cache.mjs')).href)};\nimport {cmsDevServer} from ${JSON.stringify(pathToFileURL(path.resolve('scripts/cms-dev-server.mjs')).href)};\nexport default {devToolbar:{enabled:false},integrations:[workspaceViteCache()],vite:{plugins:[cmsDevServer()],optimizeDeps:{include:['fixture-lib']}}};\n`
+    `import {workspaceViteCache} from ${JSON.stringify(pathToFileURL(path.resolve('scripts/workspace/workspace-vite-cache.mjs')).href)};\nimport {cmsDevServer} from ${JSON.stringify(pathToFileURL(path.resolve('scripts/cms-dev-server.mjs')).href)};\nexport default {devToolbar:{enabled:false},integrations:[workspaceViteCache()],vite:{plugins:[cmsDevServer()],optimizeDeps:{include:['fixture-lib']}}};\n`
   );
   const finder = createServer();
   await new Promise((resolve) => finder.listen(0, '127.0.0.1', resolve));

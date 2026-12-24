@@ -20,7 +20,7 @@
 
 未確認的 `offline-attachment:` 參照同時由草稿載入、伺服器儲存與發布閘門拒絕。已確認連結可在私人預覽載入，正式發布時沿用 snapshot 資產收集與路徑重寫。清除本機佇列不刪除伺服器附件。
 
-實作依據：`src/components/cms/offline-attachment-store.ts:112`、`src/components/cms/OfflineAttachmentPanel.tsx:1`、`src/components/cms/OfflineAttachmentInventory.tsx:1`、`scripts/workspace-api.mjs` 的 `/upload/offline`、`scripts/publication-store.mjs` 的發布閘門。
+實作依據：`src/components/cms/offline-attachment-store.ts:112`、`src/components/cms/OfflineAttachmentPanel.tsx:1`、`src/components/cms/OfflineAttachmentInventory.tsx:1`、`scripts/workspace/workspace-api.mjs` 的 `/upload/offline`、`scripts/publication-store.mjs` 的發布閘門。
 
 ## 驗證
 

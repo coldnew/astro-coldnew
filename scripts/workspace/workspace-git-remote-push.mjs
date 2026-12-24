@@ -2,7 +2,7 @@
 /** @import { GitSession, RemoteConfirmation, RemoteOperationServices, RemoteRecord } from './workspace-git-types' */
 import { lstat } from 'node:fs/promises';
 import path from 'node:path';
-import { gitProcessGroupActive } from './git-commit-worker.mjs';
+import { gitProcessGroupActive } from '../git-commit-worker.mjs';
 
 const OID = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/;
 const TRACKING_LIMIT = 64;

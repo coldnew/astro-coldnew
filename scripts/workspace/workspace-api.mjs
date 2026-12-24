@@ -9,80 +9,80 @@ import { promisify } from 'node:util';
 import {
   componentByName,
   writeComponent,
-} from '../src/components/cms/component-registry.ts';
-import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
-import { imageFileMime, isHeifImage } from '../src/lib/image-files.ts';
-import { hasUnresolvedOfflineReferences } from '../src/lib/offline-attachment-refs.ts';
-import { isPrivateWorkspace } from '../src/lib/workspace-features.ts';
-import { createAgentPageApi } from './ai/agent-page-api.mjs';
-import { createWorkerTools } from './ai/agent-worker-client.mjs';
-import { createAiService } from './ai/ai-service.mjs';
-import { createBrowserTools } from './ai/browser-observation.mjs';
-import { createChatAgent } from './ai/chat-agent.mjs';
-import { createNoteTools, resolveInside } from './ai/chat-note-tools.mjs';
-import { createChatStore } from './ai/chat-store.mjs';
-import { createAiRoutes } from './api/ai-routes.mjs';
-import { createAssetRoutes } from './api/asset-routes.mjs';
-import { createCardRoutes } from './api/card-routes.mjs';
-import { createChatRoutes } from './api/chat-routes.mjs';
-import { createDailyRoutes } from './api/daily-routes.mjs';
-import { createDatabaseRoutes } from './api/database-routes.mjs';
-import { errorResponse } from './api/error-response.mjs';
-import { createFinanceRoutes } from './api/finance-routes.mjs';
-import { createGitRoutes } from './api/git-routes.mjs';
-import { createIndexRoutes } from './api/index-routes.mjs';
-import { parseJsonObject } from './api/json-body.mjs';
-import { createLeetcodeRoutes } from './api/leetcode-routes.mjs';
-import { createLinkRoutes } from './api/link-routes.mjs';
-import { createMoveRoutes } from './api/move-routes.mjs';
+} from '../../src/components/cms/component-registry.ts';
+import { THEME_BOOT_SCRIPT } from '../../src/components/cms/theme.ts';
+import { imageFileMime, isHeifImage } from '../../src/lib/image-files.ts';
+import { hasUnresolvedOfflineReferences } from '../../src/lib/offline-attachment-refs.ts';
+import { isPrivateWorkspace } from '../../src/lib/workspace-features.ts';
+import { createAgentPageApi } from '../ai/agent-page-api.mjs';
+import { createWorkerTools } from '../ai/agent-worker-client.mjs';
+import { createAiService } from '../ai/ai-service.mjs';
+import { createBrowserTools } from '../ai/browser-observation.mjs';
+import { createChatAgent } from '../ai/chat-agent.mjs';
+import { createNoteTools, resolveInside } from '../ai/chat-note-tools.mjs';
+import { createChatStore } from '../ai/chat-store.mjs';
+import { createAiRoutes } from '../api/ai-routes.mjs';
+import { createAssetRoutes } from '../api/asset-routes.mjs';
+import { createCardRoutes } from '../api/card-routes.mjs';
+import { createChatRoutes } from '../api/chat-routes.mjs';
+import { createDailyRoutes } from '../api/daily-routes.mjs';
+import { createDatabaseRoutes } from '../api/database-routes.mjs';
+import { errorResponse } from '../api/error-response.mjs';
+import { createFinanceRoutes } from '../api/finance-routes.mjs';
+import { createGitRoutes } from '../api/git-routes.mjs';
+import { createIndexRoutes } from '../api/index-routes.mjs';
+import { parseJsonObject } from '../api/json-body.mjs';
+import { createLeetcodeRoutes } from '../api/leetcode-routes.mjs';
+import { createLinkRoutes } from '../api/link-routes.mjs';
+import { createMoveRoutes } from '../api/move-routes.mjs';
 import {
   createPageReadRoutes,
   createPageWriteRoutes,
-} from './api/page-routes.mjs';
+} from '../api/page-routes.mjs';
 import {
   createPublicationCheckRoutes,
   createPublicationPreviewRoutes,
   createPublicationRoutes,
-} from './api/publication-routes.mjs';
-import { dispatchRoutes } from './api/route-table.mjs';
-import { createStreamRoutes } from './api/stream-routes.mjs';
-import { createTrashRoutes } from './api/trash-routes.mjs';
-import { createUploadRoutes } from './api/upload-routes.mjs';
-import { createWorkspaceRoutes } from './api/workspace-routes.mjs';
-import { ATTACHMENT_EXTENSIONS, attachmentKind } from './attachment-types.mjs';
-import { writeAttachment } from './attachment-write.mjs';
-import { createBlogDeployer } from './blog-deploy.mjs';
-import { createBookmarkService } from './bookmark-service.mjs';
-import { createCardCache } from './card-cache.mjs';
-import { ContentError, createContentStore } from './content-store.mjs';
-import { createDailyNotes } from './daily-notes.mjs';
-import { createDatabases } from './databases.mjs';
-import { createDiagramStore } from './diagram-store.mjs';
-import { createDiagramTools } from './diagram-tools.mjs';
-import { createFinanceApi } from './finance/finance-api.mjs';
-import { createGitNoteRestore } from './git-note-restore.mjs';
-import { createGitHubService } from './github-service.mjs';
-import { heifToJpeg } from './heif-image.mjs';
-import { createInbox } from './inbox.mjs';
-import { createLeetCodeImporter } from './leetcode-importer.mjs';
-import { createLeetCodeService } from './leetcode-service.mjs';
-import { timeNotePhase } from './lib/note-timing.mjs';
-import { createLinkRenameOperations } from './link-rename-operations.mjs';
-import { createNoteDeltas } from './note-deltas.mjs';
-import { createNoteHistory } from './note-history.mjs';
+} from '../api/publication-routes.mjs';
+import { dispatchRoutes } from '../api/route-table.mjs';
+import { createStreamRoutes } from '../api/stream-routes.mjs';
+import { createTrashRoutes } from '../api/trash-routes.mjs';
+import { createUploadRoutes } from '../api/upload-routes.mjs';
+import { createWorkspaceRoutes } from '../api/workspace-routes.mjs';
+import { ATTACHMENT_EXTENSIONS, attachmentKind } from '../attachment-types.mjs';
+import { writeAttachment } from '../attachment-write.mjs';
+import { createBlogDeployer } from '../blog-deploy.mjs';
+import { createBookmarkService } from '../bookmark-service.mjs';
+import { createCardCache } from '../card-cache.mjs';
+import { ContentError, createContentStore } from '../content-store.mjs';
+import { createDailyNotes } from '../daily-notes.mjs';
+import { createDatabases } from '../databases.mjs';
+import { createDiagramStore } from '../diagram-store.mjs';
+import { createDiagramTools } from '../diagram-tools.mjs';
+import { createFinanceApi } from '../finance/finance-api.mjs';
+import { createGitNoteRestore } from '../git-note-restore.mjs';
+import { createGitHubService } from '../github-service.mjs';
+import { heifToJpeg } from '../heif-image.mjs';
+import { createInbox } from '../inbox.mjs';
+import { createLeetCodeImporter } from '../leetcode-importer.mjs';
+import { createLeetCodeService } from '../leetcode-service.mjs';
+import { timeNotePhase } from '../lib/note-timing.mjs';
+import { createLinkRenameOperations } from '../link-rename-operations.mjs';
+import { createNoteDeltas } from '../note-deltas.mjs';
+import { createNoteHistory } from '../note-history.mjs';
 import {
   stringifyNote,
   titleFileName,
   validWorkspaceId,
-} from './note-paths.mjs';
-import { createPageIndex } from './page-index.mjs';
-import { createPublicationStore } from './publication-store.mjs';
-import { createReliableNoteSave } from './reliable-note-save.mjs';
-import { createRepoCache, createRepoTools } from './repo-access.mjs';
-import { createTrashOperations } from './trash-operations.mjs';
-import { createTrashRecovery } from './trash-recovery.mjs';
-import { createTrashReview } from './trash-review.mjs';
-import { createTwitterService } from './twitter-service.mjs';
+} from '../note-paths.mjs';
+import { createPageIndex } from '../page-index.mjs';
+import { createPublicationStore } from '../publication-store.mjs';
+import { createReliableNoteSave } from '../reliable-note-save.mjs';
+import { createRepoCache, createRepoTools } from '../repo-access.mjs';
+import { createTrashOperations } from '../trash-operations.mjs';
+import { createTrashRecovery } from '../trash-recovery.mjs';
+import { createTrashReview } from '../trash-review.mjs';
+import { createTwitterService } from '../twitter-service.mjs';
 import { createBlueprintService } from './workspace-blueprints.mjs';
 import { createWorkspaceGit } from './workspace-git.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';
@@ -92,11 +92,11 @@ import { withWorkspaceSource } from './workspace-transition.mjs';
 import { createWorkspaceWatcher } from './workspace-watcher.mjs';
 
 /** @import { IncomingMessage, ServerResponse } from 'node:http' */
-/** @import { RouteServices } from './api/route-services' */
-/** @import { StoredPage } from './note-types' */
+/** @import { RouteServices } from '../api/route-services' */
+/** @import { StoredPage } from '../note-types' */
 
 /**
- * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean, browserOrigin?: string, agentApiOrigin?: () => Promise<string>, agentApiToken?: string, logAgentTool?: (run: import('./ai/agent-tool-contract.mjs').ToolRun & { turnId: string }) => void, agentWorker?: { origin: string, token: string }, agentToolContracts?: Record<string, import('./ai/agent-tool-contract.mjs').ToolContract>, serverVersion?: () => import('./server-version.mjs').ServerVersion }} options
+ * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean, browserOrigin?: string, agentApiOrigin?: () => Promise<string>, agentApiToken?: string, logAgentTool?: (run: import('../ai/agent-tool-contract.mjs').ToolRun & { turnId: string }) => void, agentWorker?: { origin: string, token: string }, agentToolContracts?: Record<string, import('../ai/agent-tool-contract.mjs').ToolContract>, serverVersion?: () => import('../server-version.mjs').ServerVersion }} options
  */
 export function createWorkspaceApi({
   root = pagesDir(),
@@ -661,7 +661,9 @@ export function createWorkspaceApi({
   });
   // Only a server on the repository's own workspace and publications may
   // deploy; test and verification servers use temporary directories.
-  const repoRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+  const repoRoot = path.resolve(
+    fileURLToPath(new URL('../..', import.meta.url))
+  );
   const deployer =
     deploy &&
     path.resolve(BLOG_DIR) === path.join(repoRoot, 'workspace', 'pages') &&

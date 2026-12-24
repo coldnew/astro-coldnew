@@ -1,6 +1,6 @@
 import { access, mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { workspaceDir } from '../workspace-paths.mjs';
+import { workspaceDir } from '../workspace/workspace-paths.mjs';
 import { createFinanceSource } from './finance-source.mjs';
 import { createFinanceStore } from './finance-store.mjs';
 

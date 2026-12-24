@@ -5,7 +5,7 @@ import path from 'node:path';
 import { loadMdx, saveMdx } from '../../src/components/cms/mdx-adapter';
 import { createContentStore } from '../content-store.mjs';
 import { assetFiles, pageLinks } from '../publication-store.mjs';
-import { renderWorkspacePreview } from '../workspace-preview';
+import { renderWorkspacePreview } from '../workspace/workspace-preview';
 
 const root = path.resolve(process.env.WORKSPACE_DIR || 'workspace', 'pages');
 const report = JSON.parse(

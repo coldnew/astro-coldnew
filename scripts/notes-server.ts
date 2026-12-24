@@ -10,9 +10,13 @@ import { createNotesAuth } from './notes-auth.mjs';
 import { notesListenOptions } from './notes-listen.mjs';
 import { httpsRedirect, loadNotesTransport } from './notes-transport';
 import { observeServerVersion } from './server-version.mjs';
-import { createWorkspaceApi } from './workspace-api.mjs';
-import { pagesDir, publicationDir, workspaceDir } from './workspace-paths.mjs';
-import { renderWorkspacePreview } from './workspace-preview';
+import { createWorkspaceApi } from './workspace/workspace-api.mjs';
+import {
+  pagesDir,
+  publicationDir,
+  workspaceDir,
+} from './workspace/workspace-paths.mjs';
+import { renderWorkspacePreview } from './workspace/workspace-preview';
 
 const transport = await loadNotesTransport();
 const { port, host } = notesListenOptions();

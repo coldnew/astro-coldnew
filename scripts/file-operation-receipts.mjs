@@ -6,7 +6,7 @@ import { lstat, mkdir, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { atomicJson } from './atomic-json.mjs';
 import { ContentError } from './content-errors.mjs';
-import { withWriterLock } from './writer-lock.mjs';
+import { withWriterLock } from './workspace/writer-lock.mjs';
 
 /** @type {Map<string, Promise<unknown>>} */
 const queues = new Map();

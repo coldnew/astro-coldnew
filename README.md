@@ -114,7 +114,7 @@ npm run release:prepare -- --check-tag v1.2.3
 | `src/components/cms/` | Yoopta 筆記介面（React） |
 | `src/pages/`、`src/layouts/`、`astro/mdx/` | 靜態 Blog 的路由、版型與 MDX 編譯 |
 | `src/styles/reading.css` | 編輯器、私人預覽與 Blog 共用的閱讀樣式 |
-| `scripts/notes-server.ts`、`scripts/workspace-api.mjs` | 筆記伺服器與 API |
+| `scripts/notes-server.ts`、`scripts/workspace/workspace-api.mjs` | 筆記伺服器與 API |
 | `scripts/content-store.mjs` | 原子儲存、revision、階層與垃圾桶 |
 | `scripts/publication-store.mjs`、`scripts/export-blog.mjs` | 發布快照與 Blog 建置輸入 |
 | `scripts/seo-build.mjs`、`scripts/indexnow.mjs` | 建置後的 OG 圖卡、sitemap 與圖片提示；IndexNow 提交 |

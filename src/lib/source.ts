@@ -5,7 +5,7 @@ import { isPublicData, isPublicFile } from '../../scripts/content-policy.mjs';
 import {
   generatedContentDir,
   pagesDir,
-} from '../../scripts/workspace-paths.mjs';
+} from '../../scripts/workspace/workspace-paths.mjs';
 
 type LayoutType = 'docs' | 'home' | 'notebook' | 'flux';
 

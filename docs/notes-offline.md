@@ -29,7 +29,7 @@ OFF01 提供此裝置的唯讀副本：在已儲存筆記的「頁面設定」�
 
 預覽 HTML 經白名單重建，不保留 script、事件、style、iframe 或任意網路 URL；讀取時再次清理，附件只用當次建立的 Blob URL。閱讀框採 sandbox，只允許 same-origin 供 Blob 解碼，**不允許 script、表單、彈窗或頂層導航**；內嵌 CSP 限制資源至本機 Blob。這遵循 [iframe sandbox 與 srcdoc 的限制](https://developer.mozilla.org/en-US/docs/Web/API/HTMLIFrameElement/srcdoc)，不將不可信 HTML 直接放入工作區 DOM。OFF02 現會讀取既有 `notes-drafts` 並提供明確的離線編輯入口；清除閱讀副本不清除草稿。
 
-實作依據：`scripts/workspace-api.mjs:1333`、`src/components/cms/offline-download.ts:33`、`src/components/cms/offline-store.ts:80`、`src/components/cms/offline-document.ts:22`、`notes/offline.tsx`。`scripts/notes-pwa.mjs` 將獨立閱讀入口的建置 JS 注入固定離線 HTML，版本與原 PWA 介面一起快取，不把私人內容編入 HTML。
+實作依據：`scripts/workspace/workspace-api.mjs:1333`、`src/components/cms/offline-download.ts:33`、`src/components/cms/offline-store.ts:80`、`src/components/cms/offline-document.ts:22`、`notes/offline.tsx`。`scripts/notes-pwa.mjs` 將獨立閱讀入口的建置 JS 注入固定離線 HTML，版本與原 PWA 介面一起快取，不把私人內容編入 HTML。
 
 ## 驗收
 

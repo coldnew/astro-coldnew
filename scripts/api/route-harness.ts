@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { onTestFinished } from 'vitest';
-import { createWorkspaceApi } from '../workspace-api.mjs';
+import { createWorkspaceApi } from '../workspace/workspace-api.mjs';
 
 // Shared setup for the route characterization tests: a temporary workspace
 // served by the real request handler over raw HTTP, so status, headers and

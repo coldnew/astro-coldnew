@@ -1,14 +1,14 @@
 // @ts-check
-/** @import { ContentStore } from './note-types' */
+/** @import { ContentStore } from '../note-types' */
 /** @import { createWorkspaceRegistry } from './workspace-registry.mjs' */
 import {
   getBuiltinBlueprint,
   listBuiltinBlueprints,
   planBlueprint,
   validateBlueprint,
-} from '../src/lib/workspace-blueprints.ts';
-import { workspaceFeatures } from '../src/lib/workspace-features.ts';
-import { ContentError } from './content-errors.mjs';
+} from '../../src/lib/workspace-blueprints.ts';
+import { workspaceFeatures } from '../../src/lib/workspace-features.ts';
+import { ContentError } from '../content-errors.mjs';
 
 export {
   BLANK_BLUEPRINT,
@@ -22,7 +22,7 @@ export {
   READING_BLUEPRINT,
   remapBlueprintMarkdown,
   validateBlueprint,
-} from '../src/lib/workspace-blueprints.ts';
+} from '../../src/lib/workspace-blueprints.ts';
 
 const slugify = (/** @type {unknown} */ value) =>
   String(value)

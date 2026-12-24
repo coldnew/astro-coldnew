@@ -1,5 +1,5 @@
 // @ts-check
-import { withWriterLock } from './writer-lock.mjs';
+import { withWriterLock } from './workspace/writer-lock.mjs';
 
 /**
  * Status/export reads one atomic manifest and immutable files without a lock.

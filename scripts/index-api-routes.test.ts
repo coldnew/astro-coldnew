@@ -3,7 +3,7 @@ import { createServer, request as httpRequest } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { createWorkspaceApi } from './workspace-api.mjs';
+import { createWorkspaceApi } from './workspace/workspace-api.mjs';
 
 // Characterization of the index routes (`index/tasks`, `index/task`,
 // `index/page`): matching, status codes, headers, bodies and error format as

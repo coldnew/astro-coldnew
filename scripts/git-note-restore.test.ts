@@ -19,7 +19,7 @@ import { createGitNoteRestore } from './git-note-restore.mjs';
 import { createNoteHistory } from './note-history.mjs';
 import { stringifyNote } from './note-paths.mjs';
 import { createReliableNoteSave } from './reliable-note-save.mjs';
-import { createWorkspaceGit } from './workspace-git.mjs';
+import { createWorkspaceGit } from './workspace/workspace-git.mjs';
 
 const execute = promisify(execFile);
 const roots: string[] = [];

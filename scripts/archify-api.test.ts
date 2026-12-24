@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { detectArchify } from './ai/archify-runner.mjs';
-import { createWorkspaceApi } from './workspace-api.mjs';
+import { createWorkspaceApi } from './workspace/workspace-api.mjs';
 
 /**
  * AI13 over HTTP: inline AI draws a repo with archify (one repair round),

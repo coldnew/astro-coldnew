@@ -14,7 +14,7 @@
     "scripts/notes-server.ts",
     "scripts/ai/agent-worker-server.mjs",
     "scripts/cms-dev-server.mjs",
-    "scripts/workspace-api.mjs"
+    "scripts/workspace/workspace-api.mjs"
   ],
   "exclude": []
 }

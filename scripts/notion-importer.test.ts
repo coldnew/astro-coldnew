@@ -17,7 +17,7 @@ import {
   stripNotionId,
   unpackZip,
 } from './notion-importer.mjs';
-import { createWorkspaceApi } from './workspace-api.mjs';
+import { createWorkspaceApi } from './workspace/workspace-api.mjs';
 
 /**
  * Creates a valid in-memory ZIP buffer with Deflate compression for testing.

@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
-import { pagesDir } from '../workspace-paths.mjs';
+import { pagesDir } from '../workspace/workspace-paths.mjs';
 
 const file = `cms-knowledge-fixture-${randomUUID()}.mdx`;
 const source =

@@ -16,8 +16,8 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { afterEach, expect, test } from 'vitest';
-import { createContentStore } from './content-store.mjs';
-import { currentProcessGroup, processGroupActive } from './process-group.mjs';
+import { createContentStore } from '../content-store.mjs';
+import { currentProcessGroup, processGroupActive } from '../process-group.mjs';
 import { createWorkspaceApi } from './workspace-api.mjs';
 import {
   recoverWorkspaceTransition,

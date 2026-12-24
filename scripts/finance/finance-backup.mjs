@@ -1,7 +1,7 @@
 import { mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { workspaceDir } from '../workspace-paths.mjs';
+import { workspaceDir } from '../workspace/workspace-paths.mjs';
 import {
   createFinanceStore,
   FINANCE_SCHEMA_VERSION,

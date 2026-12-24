@@ -1,7 +1,7 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
-import { generatedContentDir } from '../scripts/workspace-paths.mjs';
+import { generatedContentDir } from '../scripts/workspace/workspace-paths.mjs';
 
 const stringArray = z.preprocess((value) => {
   if (typeof value === 'string') {

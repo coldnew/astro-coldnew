@@ -3,7 +3,7 @@
  * repository context, the bounded git runner and the remote operation
  * records kept under `.git/notes-remote-operations`.
  */
-import type { ContentError } from './content-errors.mjs';
+import type { ContentError } from '../content-errors.mjs';
 
 /** The repository and the source roots a workspace exposes to Git views. */
 export type GitContext = {

@@ -1,7 +1,7 @@
 import { getCollection } from 'astro:content';
 import path from 'node:path';
 import { isPublicData, isPublicFile } from '../../scripts/content-policy.mjs';
-import { generatedContentDir } from '../../scripts/workspace-paths.mjs';
+import { generatedContentDir } from '../../scripts/workspace/workspace-paths.mjs';
 
 export async function getPublicPosts() {
   const root = generatedContentDir();

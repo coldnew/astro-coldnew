@@ -7,7 +7,7 @@ import {
   publishedAssetPath,
 } from '../publication-store.mjs';
 import { staticFiles } from '../stage-static-output.mjs';
-import { pagesDir, publicationDir } from '../workspace-paths.mjs';
+import { pagesDir, publicationDir } from '../workspace/workspace-paths.mjs';
 
 const publications = await createPublicationStore(publicationDir(), {
   notesRoot: pagesDir(),

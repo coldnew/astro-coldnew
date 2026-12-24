@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { createWorkspaceApi } from '../workspace-api.mjs';
+import { createWorkspaceApi } from '../workspace/workspace-api.mjs';
 
 let root: string,
   origin: string,

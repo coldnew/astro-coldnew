@@ -9,7 +9,7 @@ import {
   publishedAssetPath,
 } from '../publication-store.mjs';
 import { startStaticPreview } from '../static-preview.mjs';
-import { pagesDir, publicationDir } from '../workspace-paths.mjs';
+import { pagesDir, publicationDir } from '../workspace/workspace-paths.mjs';
 import { isBulkPublishable } from './publish-blog.mjs';
 
 const pages = await createContentStore(pagesDir()).list();

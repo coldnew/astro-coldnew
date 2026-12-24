@@ -39,8 +39,8 @@ import {
   writeImageHints,
   writeOgImages,
 } from './scripts/seo-build.mjs';
-import { generatedContentDir } from './scripts/workspace-paths.mjs';
-import { workspaceViteCache } from './scripts/workspace-vite-cache.mjs';
+import { generatedContentDir } from './scripts/workspace/workspace-paths.mjs';
+import { workspaceViteCache } from './scripts/workspace/workspace-vite-cache.mjs';
 import { languages } from './src/shiki/index.ts';
 
 let provenance;

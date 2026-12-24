@@ -15,9 +15,9 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 import matter from 'gray-matter';
-import { atomicJson } from './atomic-json.mjs';
-import { ContentError } from './content-errors.mjs';
-import { gitProcessGroupActive } from './git-commit-worker.mjs';
+import { atomicJson } from '../atomic-json.mjs';
+import { ContentError } from '../content-errors.mjs';
+import { gitProcessGroupActive } from '../git-commit-worker.mjs';
 import { withWriterLock } from './writer-lock.mjs';
 
 const digest = (/** @type {string | Buffer} */ bytes) =>

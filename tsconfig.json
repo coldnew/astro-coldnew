@@ -6,7 +6,7 @@
     "astro.config.*",
     "**/*.astro",
     "scripts/notes-server.ts",
-    "scripts/workspace-preview.tsx"
+    "scripts/workspace/workspace-preview.tsx"
   ],
   "exclude": [
     "dist",

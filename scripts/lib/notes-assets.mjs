@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { withWriterLock } from '../writer-lock.mjs';
+import { withWriterLock } from '../workspace/writer-lock.mjs';
 
 export const notesProjectRoot = fileURLToPath(
   new URL('../../', import.meta.url)

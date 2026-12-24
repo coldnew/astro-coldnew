@@ -7,8 +7,8 @@
 ## 目前證據
 
 - 局部儲存請求已從 101,578 降至 393 bytes，Node 編輯器準備約從 31.6 降至 2.8 ms；這不是完整輸入到其他裝置畫面更新的延遲。詳見 [量測紀錄](./incremental-note-sync.md)。
-- 自動儲存仍等待 900 ms，檔案事件再批次等待 150 ms；兩者屬不同階段，不可直接當作固定總延遲，也未納入上述 benchmark。來源：`src/components/cms/CmsApp.tsx:4184`、`scripts/workspace-watcher.mjs:35`。
-- 儲存確認仍帶完整正文；局部寫入另有完整 MDX 語法驗證。來源：`scripts/workspace-api.mjs:2220`、`scripts/reliable-note-save.mjs:241`。目前量測尚未逐項隔離解析、排程與 fsync 成本，不能把服務時間差全部歸因於某一項。
+- 自動儲存仍等待 900 ms，檔案事件再批次等待 150 ms；兩者屬不同階段，不可直接當作固定總延遲，也未納入上述 benchmark。來源：`src/components/cms/CmsApp.tsx:4184`、`scripts/workspace/workspace-watcher.mjs:35`。
+- 儲存確認仍帶完整正文；局部寫入另有完整 MDX 語法驗證。來源：`scripts/workspace/workspace-api.mjs:2220`、`scripts/reliable-note-save.mjs:241`。目前量測尚未逐項隔離解析、排程與 fsync 成本，不能把服務時間差全部歸因於某一項。
 - 同步可處理線上非重疊修改；重開頁面時的草稿選擇仍是另一條流程，需盤點後接續，不能宣稱已消除所有還原提示。來源：`src/components/cms/CmsApp.tsx:4318`、`src/components/cms/note-drafts.ts:65`。
 
 ## 執行順序

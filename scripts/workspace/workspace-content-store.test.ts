@@ -11,8 +11,8 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { createContentStore } from './content-store.mjs';
-import { titleFileName } from './note-paths.mjs';
+import { createContentStore } from '../content-store.mjs';
+import { titleFileName } from '../note-paths.mjs';
 
 let root: string,
   directory: string,

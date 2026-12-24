@@ -16,7 +16,7 @@ import { withoutServiceWorker } from '../lib/firefox-no-service-worker.mjs';
 import { legacyBrowserCases } from '../lib/static-corpus.mjs';
 import { createPublicationStore } from '../publication-store.mjs';
 import { startStaticPreview } from '../static-preview.mjs';
-import { pagesDir, publicationDir } from '../workspace-paths.mjs';
+import { pagesDir, publicationDir } from '../workspace/workspace-paths.mjs';
 
 const publications = await createPublicationStore(publicationDir(), {
   notesRoot: pagesDir(),

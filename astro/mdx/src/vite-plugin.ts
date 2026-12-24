@@ -6,7 +6,7 @@ import remarkGfm from 'remark-gfm';
 import { SourceMapGenerator } from 'source-map';
 import { VFile } from 'vfile';
 import type { Plugin } from 'vite';
-import { generatedContentDir } from '../../../scripts/workspace-paths.mjs';
+import { generatedContentDir } from '../../../scripts/workspace/workspace-paths.mjs';
 
 export interface AstroMdxOptions {
   remarkPlugins?: any[];

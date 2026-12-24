@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ContentError } from './content-errors.mjs';
-import { createWorkspaceGit } from './workspace-git.mjs';
+import { createWorkspaceGit } from './workspace/workspace-git.mjs';
 
 export { processGroupActive as gitProcessGroupActive } from './process-group.mjs';
 

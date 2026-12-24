@@ -7,8 +7,8 @@ import { createLeetCodeImporter } from './leetcode-importer.mjs';
 import {
   createBlueprintService,
   LEETCODE_BLUEPRINT,
-} from './workspace-blueprints.mjs';
-import { createWorkspaceRegistry } from './workspace-registry.mjs';
+} from './workspace/workspace-blueprints.mjs';
+import { createWorkspaceRegistry } from './workspace/workspace-registry.mjs';
 
 describe('createLeetCodeImporter', () => {
   let root: string;

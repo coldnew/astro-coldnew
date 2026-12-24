@@ -21,8 +21,8 @@ export function cmsDevServer() {
       });
       const [{ createWorkspaceApi }, { renderWorkspacePreview }] =
         await Promise.all([
-          runtime.import('./workspace-api.mjs', import.meta.url),
-          runtime.import('./workspace-preview.tsx', import.meta.url),
+          runtime.import('./workspace/workspace-api.mjs', import.meta.url),
+          runtime.import('./workspace/workspace-preview.tsx', import.meta.url),
         ]);
       const workspaces = new WeakSet();
       server.ws.on('cms:workspace', (_data, client) => {

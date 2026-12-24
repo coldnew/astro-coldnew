@@ -41,6 +41,6 @@ test('the boot script matches applyTheme and is in both HTML shells', () => {
     THEME_BOOT_SCRIPT
   );
   expect(
-    readFileSync(path.join(root, 'scripts/workspace-api.mjs'), 'utf8')
+    readFileSync(path.join(root, 'scripts/workspace/workspace-api.mjs'), 'utf8')
   ).toContain('THEME_BOOT_SCRIPT');
 });
