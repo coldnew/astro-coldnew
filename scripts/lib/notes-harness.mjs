@@ -64,7 +64,8 @@ async function stopGroup(child) {
     try {
       process.kill(-child.pid, signal);
     } catch (error) {
-      if (error.code !== 'ESRCH') throw error;
+      // macOS answers EPERM for a group of only zombies; the groupAlive check below still catches a live group.
+      if (error.code !== 'ESRCH' && error.code !== 'EPERM') throw error;
     }
   };
   kill('SIGTERM');
