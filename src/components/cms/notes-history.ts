@@ -1,3 +1,4 @@
+import type { Mode } from './editor-catalog';
 /** Browser history entries: 筆記 at `/notes?workspace=…&path=…`, 帳本 at `/finance?…`. */
 export type NotesMode = 'visual' | 'markdown';
 
@@ -171,3 +172,20 @@ export function parseOpened(value: string | null): Record<string, string[]> {
     return {};
   }
 }
+
+/** How the notes app opens a page. */
+export type SelectOptions = {
+  /** Automatic refresh must follow a stable identity, never a filename. */
+  expectedId?: string;
+  refresh?: boolean;
+  offerDraft?: boolean;
+  /** push: new navigation, replace: same entry, none: already moved by popstate. */
+  history?: 'push' | 'replace' | 'none';
+  /** Scroll to and flash the first occurrence of this text after loading. */
+  reveal?: string;
+  /** `reveal` is a heading's text: match only that heading. */
+  revealHeading?: boolean;
+  confirmed?: boolean;
+  mode?: Mode;
+  scrollY?: number;
+};
