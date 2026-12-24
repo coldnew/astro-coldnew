@@ -26,14 +26,18 @@ export async function exportNotes({
     throw new ContentError('不支援的匯出格式', 400);
   if (format === 'mdx' && !pageId)
     throw new ContentError('MDX 匯出需要指定頁面', 400);
-  const pages = (await store.list()).filter(
-    (page) =>
-      page.workspaceId === workspaceId &&
-      !page.deletedAt &&
-      (!pageId || page.id === pageId)
+  const live = (await store.list()).filter(
+    (page) => page.workspaceId === workspaceId && !page.deletedAt
   );
+  const pages = pageId ? live.filter((page) => page.id === pageId) : live;
   if (pageId && pages.length !== 1)
     throw new ContentError('找不到這篇筆記', 404);
+  // A page's zip carries its subtree: child pages, theirs, and so on.
+  if (pageId && format === 'zip')
+    for (let i = 0; i < pages.length; i++)
+      for (const child of live)
+        if (child.parentId === pages[i].id && !pages.includes(child))
+          pages.push(child);
   if (!pages.length) throw new ContentError('工作區沒有可匯出的頁面', 404);
 
   /** @type {Map<string, Buffer | string>} */

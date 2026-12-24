@@ -1279,7 +1279,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 ### 階段 6：匯入匯出
 - [x] 235 Notion 匯出 zip 匯入（頁面、資料庫 CSV、附件、內部連結），乾跑預覽與轉換報告，全部私人。（CON02 核對 2026-12-24：已完成，見 NI01–NI06）
-- [ ] 236 頁面／子樹匯出 Markdown、HTML、列印／PDF 樣式。
+- [x] 236 頁面／子樹匯出 Markdown、HTML、列印／PDF 樣式。
 - [ ] 237 網頁剪藏：Readability 擷取成私人頁，圖片存本機。（CON02 延期：收斂期不新增功能（CON01））
 
 ### 階段 7：AI 深化
@@ -3787,3 +3787,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] RF07 完成紀錄（2026-12-25）：新增 `docs/architecture.md`：原則（檔案為資料、索引可重建）、資料流（content-store／page-index／存檔收據／發布快照）、目錄職責、多 App 與工作區功能、新增區塊／卡片／API／檢查的步驟與記憶體設定。內容依現行程式核對（`component-registry.ts`、`workspace-api.mjs` 路由組合、`/api/workspace` 別名、`notes-history.ts`）。RF03 的大部分已由 `component-registry.ts` 達成（自閉合元件一筆定義）；Callout、圖片等仍在 `editor-catalog.tsx`，RF03 保持未勾。Tag 決策：none（文件）。
 - [x] TASKS-TIDY（2026-12-25）：已有完成紀錄但仍顯示未勾的 7 行改為 `[x]`：SYS16（見 SYS16-TOUCH／CALLOUT／PREVIEW 等）、MNT06（見 CON03-MNT06b 與 `typecheck:scripts`）、MNT07（見 MNT07 runner 與 CON05）、CON05（見 CON05 收斂期指標）、PWA-LS01（見「不再重現」）、PWA-SHEET01 兩行（見內層捲動修正）。Tag 決策：none。
 - [x] AIST03 完成紀錄（2026-12-25）：盤點既有涵蓋——搜尋→讀取→修改→開著的編輯器原地更新→diff 卡→復原（`verify-notes-ai-edit`）；未存的不同段落自動合併、同段落真衝突保留雙方（同上）；過期 revision、AI 修改後又被改則拒絕復原（`chat-api`、`chat-routes`、`agent-acceptance` races）；回應遺失以同一 requestId 重送只寫一次（`agent-page-api`）；worker 停止時明確失敗不退回本機（`agent-worker`、`agent-acceptance`）；不支援工具的模型明確限制（`chat-agent`）；私人筆記與 AI 資料不進發布與建置（`agent-acceptance`、`verify:public-drafts`）。補上兩個缺口：`verify-notes-ai-edit` 同一筆記開第二個視窗，AI 修改與復原都同步到兩個視窗；`chat-api` 新增「一次回答改兩篇、其中一篇讀後被使用者改過」：改好的那篇寫入、過期那篇不寫且使用者文字保留、變更清單只列成功那篇。改名不另測：AI 以 id 定位，改名會改 revision，走同一個過期檢查。驗證：scripts/ai＋chat-routes 131 tests、ai-edit／ai-agent／chat／inline-ai／trash-chat／workspace-ai（Chromium）、lint（6 個舊警告）、astro check 0 errors、production build、verify:public-drafts。限制：沒有實際斷線重連的雙瀏覽器 AI 測試（同步基線另由 `verify-notes-sync-baseline`、離線由 `offline-editing` 涵蓋）；Firefox 未在本機跑。Tag 決策：none（只加測試）。
+- [x] 236 完成紀錄（2026-12-25）：MDX 匯出、頁面＋附件 Zip、列印／儲存 PDF（`/preview` 的列印樣式）原本已有。補上子樹：頁面 Zip 依 `parentId` 一路帶入子頁面與其附件，不含兄弟頁面與垃圾桶中的子頁面；MDX 匯出仍只有單頁。按鈕改為「匯出頁面、子頁面與附件 Zip」。HTML 不另做匯出：預覽頁即為可列印／另存的 HTML。驗證：`note-export` 新測試（修改前失敗、修改後通過）、page-routes、`verify-workspace-paths`（Chromium、Firefox）。Tag 決策：patch。

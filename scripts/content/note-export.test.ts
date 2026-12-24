@@ -90,3 +90,46 @@ test('exports original MDX and attachments for only the selected workspace', asy
     source
   );
 });
+
+test("a page's zip carries its subtree, not its siblings or trashed children", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'notes-export-tree-'));
+  roots.push(root);
+  const page = (id: string, parentId = '', extra = '') =>
+    `---\nid: ${id}\nworkspaceId: personal\ntitle: ${id}\n${parentId ? `parentId: ${parentId}\n` : ''}${extra}---\n\n${id}\n`;
+  await mkdir(path.join(root, 'child'), { recursive: true });
+  await writeFile(path.join(root, 'top.mdx'), page('top'));
+  await writeFile(path.join(root, 'child.mdx'), page('child', 'top'));
+  await writeFile(path.join(root, 'child', 'pic.png'), Buffer.from([7]));
+  await writeFile(
+    path.join(root, 'grandchild.mdx'),
+    page('grandchild', 'child')
+  );
+  await writeFile(path.join(root, 'sibling.mdx'), page('sibling'));
+  await writeFile(
+    path.join(root, 'gone.mdx'),
+    page('gone', 'top', 'deletedAt: 2026-12-01T00:00:00Z\n')
+  );
+  const store = createContentStore(root);
+  const archive = await exportNotes({
+    store,
+    root,
+    workspaceId: 'personal',
+    pageId: 'top',
+    format: 'zip',
+  });
+  expect(Object.keys(unzipSync(archive.bytes)).sort()).toEqual([
+    'child.mdx',
+    'child/pic.png',
+    'grandchild.mdx',
+    'top.mdx',
+  ]);
+  // MDX stays the one page.
+  const plain = await exportNotes({
+    store,
+    root,
+    workspaceId: 'personal',
+    pageId: 'top',
+    format: 'mdx',
+  });
+  expect(plain.bytes.toString()).toBe(page('top'));
+});

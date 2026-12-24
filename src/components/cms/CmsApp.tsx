@@ -8844,7 +8844,7 @@ export function CmsApp() {
                       disabled={dirty || saving || conflict}
                       onClick={() => void downloadNotesExport(selectedPost.id)}
                     >
-                      匯出頁面與附件 Zip
+                      匯出頁面、子頁面與附件 Zip
                     </button>
                     <button
                       type="button"
