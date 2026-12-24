@@ -220,7 +220,7 @@
   .cms-compact-note-actions[open] .cms-compact-note-panel { border: 0; border-radius: 14px; animation: ios-sheet-in .25s ease-out; }
   /* Dims the page under the sheet; a tap on it closes the sheet (outside pointerdown). Below the z-30 top bar that holds the sheet. */
   /* iOS WebKit leaves a sheet unpainted while a backdrop-filtered bar is on screen (PWA-SHEET01); the scrim covers the bars anyway. */
-  .cms-shell:is(.sidebar-open, :has(.cms-compact-note-actions[open], .cms-page-settings:popover-open)) :is(.cms-topbar, .cms-tabbar) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .cms-shell:is(.sidebar-open, :has(.cms-compact-note-actions[open], .cms-page-settings:popover-open, dialog[open])) :is(.cms-topbar, .cms-tabbar) { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .cms-shell:has(.cms-compact-note-actions[open])::after { content: ''; position: fixed; inset: 0; z-index: 29; background: var(--ios-scrim); }
   /* The page list's "…" menu: an action sheet from the bottom (it is never opened over the keyboard). */
   .cms-context-menu[aria-label='工作區操作'] {
@@ -243,12 +243,12 @@
   /* Set by KeyboardViewport: keeps the bar in sight while the keyboard is up. */
   .cms-topbar { top: var(--keyboard-top, 0px); }
   /* Off the list (a note, 頁面庫…), "‹ workspace" goes back to it; the workspace picker stays on the list. */
-  .cms-shell:not(:has(.cms-workspace-home)) .cms-topbar :is(.cms-mobile-workspace-picker, .cms-workspace-home-link + span) { display: none; }
-  .cms-shell:not(:has(.cms-workspace-home)) .cms-topbar > span .cms-workspace-home-link {
+  .cms-shell:not(:has(.cms-workspace-home, .fin-app)) .cms-topbar :is(.cms-mobile-workspace-picker, .cms-workspace-home-link + span) { display: none; }
+  .cms-shell:not(:has(.cms-workspace-home, .fin-app)) .cms-topbar > span .cms-workspace-home-link {
     display: inline-flex; align-items: center; max-width: 120px; min-height: 44px; margin-right: 6px; padding: 0;
     overflow: hidden; border: 0; background: none; color: var(--ios-tint); font: inherit; font-weight: 400; white-space: nowrap; text-overflow: ellipsis;
   }
-  .cms-shell:not(:has(.cms-workspace-home)) .cms-topbar .cms-workspace-home-link::before { content: '‹'; margin-right: 4px; font-size: 26px; line-height: 1; }
+  .cms-shell:not(:has(.cms-workspace-home, .fin-app)) .cms-topbar .cms-workspace-home-link::before { content: '‹'; margin-right: 4px; font-size: 26px; line-height: 1; }
   .cms-topbar > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; }
   /* Another window editing this note: kept visible (conflict warning), shortened to fit. */
   .cms-topbar .cms-page-presence { display: block; order: 2; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
@@ -361,11 +361,11 @@
   .cms-tabbar button:active { transform: scale(.94); }
   .cms-tabbar button:is([aria-pressed='true'], :active) { color: var(--ios-tint); }
   .cms-tabbar button:disabled { opacity: .4; }
-  /* Out of the way while typing and in dialogs. Not with the sidebar open: hiding it as the sidebar opens leaves the sidebar unpainted on iOS; the sidebar covers it. */
+  /* Out of the way while typing and in dialogs. Not for the sidebar: hiding it as the sidebar opens leaves the sidebar unpainted on iOS; the sidebar covers it. */
   .cms-shell:has(:is([contenteditable='true'], input, textarea, select):focus) .cms-tabbar,
   .cms-shell:has(.cms-compact-note-actions[open]) .cms-tabbar,
-  .cms-shell:has(dialog[open]) .cms-tabbar,
   .cms-shell:has(.cms-ai-drawer) .cms-tabbar,
+  .cms-shell:has(dialog[open]) .cms-tabbar,
   /* Sheets on <body> that take the bottom edge: inline AI, block selection. */
   /* Finance dialogs are role=dialog divs (editor, import), not <dialog>. */
   body:has(.cms-inline-ai-sheet, .cms-block-selection-tools, .fin-dialog-backdrop) .cms-tabbar { display: none; }

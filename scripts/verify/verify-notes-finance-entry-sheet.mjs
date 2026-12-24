@@ -203,6 +203,13 @@ try {
   await page.goto(`${origin}/notes?workspace=${ws}&view=finance`);
   const fab = page.getByRole('button', { name: '記一筆' });
   await fab.waitFor();
+  // 帳本 has no note list to go back to: its workspace picker stays on phones.
+  assert(
+    await page
+      .locator('.cms-topbar .cms-mobile-workspace-picker select')
+      .isVisible(),
+    'workspace picker in 帳本 on a phone'
+  );
   // A finance dialog (a div, not <dialog>) hides the notes tab bar, which
   // otherwise covers the editor's 儲存.
   const tabbar = page.getByRole('navigation', { name: '快速操作' });
