@@ -737,3 +737,27 @@ test('the export never lets a note out of a private workspace, even one publishe
     'Public for now.'
   );
 });
+test('a withdrawn page can get its previous public snapshot back unchanged', async () => {
+  const { publications, notes } = await setup();
+  let note = await notes.save({
+    path: 'back.mdx',
+    frontmatter: { title: 'Back' },
+    markdown: 'Public body',
+  });
+  await publications.publish(note);
+  const [entry] = await publications.active();
+  await publications.withdraw(note.id, entry.snapshot);
+  note = await notes.save({ ...note, markdown: 'Private rewrite' });
+  await expect(publications.reinstate(note.id, 'stale')).rejects.toThrow(
+    /Publication changed/
+  );
+  await publications.reinstate(note.id, entry.snapshot);
+  const [back] = await publications.active();
+  expect(back.snapshot).toBe(entry.snapshot);
+  expect(back.data.markdown).toBe('Public body');
+  expect((await publications.status(note)).changes).toEqual(['markdown']);
+  // Already public again: a second reinstate is refused.
+  await expect(publications.reinstate(note.id, entry.snapshot)).rejects.toThrow(
+    /Publication changed/
+  );
+});

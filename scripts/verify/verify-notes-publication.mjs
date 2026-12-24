@@ -549,6 +549,17 @@ try {
   assert(
     (await readFile(path.join(notesRoot, note.path), 'utf8')).includes(publicB)
   );
+  // Restoring puts back the withdrawn snapshot itself, not the edited note.
+  await page.getByRole('region', { name: '先前的公開版本' }).waitFor();
+  await publicationAction('恢復先前的公開版本');
+  const [restored] = await waitPublication((active) => active.length === 1);
+  assert.equal(
+    restored.snapshot,
+    second.snapshot,
+    'Restore keeps the snapshot'
+  );
+  await publicationAction('從網站撤下');
+  await waitPublication((active) => active.length === 0);
   await publicationAction('發布到網站');
   const [republished] = await waitPublication((active) => active.length === 1);
   assert.equal(

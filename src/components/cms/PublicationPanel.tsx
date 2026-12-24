@@ -245,7 +245,7 @@ export function PublicationPanel({
     if (!response.ok) setError(result.error || '無法重新上線');
     else await loadDeployment();
   };
-  const act = async (action: 'publish' | 'unpublish') => {
+  const act = async (action: 'publish' | 'unpublish' | 'reinstate') => {
     setBusy(true);
     setError('');
     try {
@@ -255,7 +255,10 @@ export function PublicationPanel({
         body: JSON.stringify({
           path,
           revision,
-          publicationRevision: state.publication?.snapshot ?? null,
+          publicationRevision:
+            action === 'reinstate'
+              ? state.previousPublication?.snapshot
+              : (state.publication?.snapshot ?? null),
           settings: {
             ...fields,
             tags: fields.tags
@@ -502,6 +505,39 @@ export function PublicationPanel({
             預覽固定公開快照
           </a>
         </p>
+      )}
+      {!state.publication && state.previousPublication && (
+        <section aria-label="先前的公開版本">
+          <p>
+            已從網站撤下。先前的公開版本：
+            <code>{state.previousPublication.snapshot.slice(0, 10)}</code> ·{' '}
+            {new Date(state.previousPublication.publishedAt).toLocaleString(
+              'zh-TW'
+            )}{' '}
+            ·{' '}
+            <a
+              href={`/preview/publication?page=${encodeURIComponent(state.previousPublication.pageId)}&snapshot=${state.previousPublication.snapshot}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              預覽這個版本
+            </a>
+          </p>
+          {canPublish && (
+            <>
+              <p>
+                恢復後會原封不動放回這個版本並重新上線，不含之後的筆記修改。
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => act('reinstate')}
+              >
+                恢復先前的公開版本
+              </button>
+            </>
+          )}
+        </section>
       )}
       {state.publication && (
         <p>

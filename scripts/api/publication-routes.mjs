@@ -123,11 +123,29 @@ export function createPublicationRoutes({
     {
       method: 'POST',
       path: (pathname) =>
-        ['/api/cms/publish', '/api/cms/unpublish'].includes(pathname),
+        [
+          '/api/cms/publish',
+          '/api/cms/unpublish',
+          '/api/cms/reinstate',
+        ].includes(pathname),
       handler: async ({ req, res, url }) => {
         const payload = parseJsonObject(await getRequestBody(req));
         const result = await withSource(async () => {
           const page = await store.read(payload.path);
+          // The previous public version, unchanged: no note revision or summary check.
+          if (url.pathname.endsWith('/reinstate')) {
+            if (
+              (await workspaces.require(page.workspaceId)).publication !==
+              'blog'
+            )
+              throw new ContentError(
+                'Move this page to the Blog workspace before publishing'
+              );
+            return await publications.reinstate(
+              page.id,
+              payload.publicationRevision
+            );
+          }
           if (
             !url.pathname.endsWith('/unpublish') &&
             page.revision !== payload.revision

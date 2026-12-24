@@ -770,6 +770,38 @@ export function createPublicationStore(
       return { publication: null, changed: false };
     });
   }
+  /**
+   * Puts a withdrawn page's last public snapshot back, unchanged.
+   * @param {string} pageId
+   * @param {unknown} expected the withdrawn snapshot digest the caller previewed
+   */
+  async function reinstate(pageId, expected) {
+    return serial(async () => {
+      const { state: current, raw: originalManifest } = await readManifest();
+      const previous = current.withdrawn?.[pageId];
+      if (
+        current.entries[pageId] ||
+        !previous ||
+        previous.snapshot !== expected
+      )
+        throw new ContentError(
+          'Publication changed. Reload its status before updating.',
+          409
+        );
+      const saved = await snapshot(previous);
+      current.entries[pageId] = previous;
+      delete current.withdrawn?.[pageId];
+      try {
+        await commitManifest(current, originalManifest);
+      } catch (cause) {
+        throw writeError(cause, '恢復本機公開快照', true);
+      }
+      return {
+        publication: { ...previous, metadata: saved.metadata },
+        changed: false,
+      };
+    });
+  }
   async function active() {
     const current = await manifest();
     return Promise.all(
@@ -779,5 +811,5 @@ export function createPublicationStore(
       }))
     );
   }
-  return { manifest, status, publish, withdraw, active, snapshot };
+  return { manifest, status, publish, withdraw, reinstate, active, snapshot };
 }
