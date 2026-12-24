@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DraftComparison } from './draft-offer';
 import type { PostDetail } from './frontmatter-form';
 import {
@@ -77,6 +77,14 @@ export function useDraftRecovery() {
     'idle'
   );
   const [unsavedNew, setUnsavedNew] = useState<NoteDraft[]>([]);
+  const refreshUnsavedNew = useCallback(async () => {
+    const all = await drafts.list().catch(() => []);
+    setUnsavedNew(
+      all
+        .filter((draft) => draft.page.startsWith('new:') && !draft.offlineNew)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    );
+  }, [drafts]);
   return {
     pendingNoteSaveRef,
     mergeDraftRef,
@@ -116,5 +124,6 @@ export function useDraftRecovery() {
     setLocalDraft,
     unsavedNew,
     setUnsavedNew,
+    refreshUnsavedNew,
   };
 }
