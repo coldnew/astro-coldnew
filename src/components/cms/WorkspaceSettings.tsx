@@ -231,31 +231,30 @@ export function WorkspaceGeneralPanel({
             </button>
           </div>
         </form>
-        <div className="notes-pref-row">
-          <div>
-            <strong>私人工作區</strong>
-            <small>
-              {workspace.publication
-                ? '發布用的工作區不能設為私人。'
-                : workspace.features?.includes('finance')
-                  ? '理財工作區一律是私人的。'
-                  : '私人工作區的筆記永遠不會上網站：部署時發現私人筆記會直接停止。要發布就把筆記移到 Blog。其他工作區的 AI 對話也看不到它。'}
-            </small>
-          </div>
-          <div className="notes-pref-control">
-            <input
-              type="checkbox"
-              aria-label="私人工作區"
-              checked={isPrivateWorkspace(workspace)}
-              // 理財 implies private; a publishing workspace never is.
-              disabled={
-                Boolean(workspace.publication) ||
-                Boolean(workspace.features?.includes('finance'))
-              }
-              onChange={(event) => void save({ private: event.target.checked })}
-            />
-          </div>
-        </div>
+        <PreferenceRow
+          title="私人工作區"
+          hint={
+            workspace.publication
+              ? '發布用的工作區不能設為私人。'
+              : workspace.features?.includes('finance')
+                ? '理財工作區一律是私人的。'
+                : '私人工作區的筆記永遠不會上網站：部署時發現私人筆記會直接停止。要發布就把筆記移到 Blog。其他工作區的 AI 對話也看不到它。'
+          }
+        >
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label="私人工作區"
+            checked={isPrivateWorkspace(workspace)}
+            aria-checked={isPrivateWorkspace(workspace)}
+            // 理財 implies private; a publishing workspace never is.
+            disabled={
+              Boolean(workspace.publication) ||
+              Boolean(workspace.features?.includes('finance'))
+            }
+            onChange={(event) => void save({ private: event.target.checked })}
+          />
+        </PreferenceRow>
         <h2>新頁面預設版面</h2>
         <PreferenceRow title="全寬">
           <Inherit

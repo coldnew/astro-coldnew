@@ -311,6 +311,8 @@
   .notes-settings-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
   .notes-settings-layout { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
   .notes-settings-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  /* iOS leaves a scroller inside a top-layer sheet unpainted until it scrolls (PWA-SHEET02); its own layer fixes that. */
+  :is(.cms-page-settings-body, .notes-settings-dialog) { transform: translateZ(0); }
   .notes-settings-layout nav.notes-settings-groups {
     position: static; flex: 0 0 auto; z-index: 1; flex-direction: row; gap: 6px;
     padding: 10px 12px; overflow-x: auto; scrollbar-width: none; border-bottom: .5px solid var(--ios-separator);
