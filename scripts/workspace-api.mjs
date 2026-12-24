@@ -14,9 +14,13 @@ import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { imageFileMime, isHeifImage } from '../src/lib/image-files.ts';
 import { hasUnresolvedOfflineReferences } from '../src/lib/offline-attachment-refs.ts';
 import { isPrivateWorkspace } from '../src/lib/workspace-features.ts';
-import { createAgentPageApi } from './agent-page-api.mjs';
-import { createWorkerTools } from './agent-worker-client.mjs';
-import { createAiService } from './ai-service.mjs';
+import { createAgentPageApi } from './ai/agent-page-api.mjs';
+import { createWorkerTools } from './ai/agent-worker-client.mjs';
+import { createAiService } from './ai/ai-service.mjs';
+import { createBrowserTools } from './ai/browser-observation.mjs';
+import { createChatAgent } from './ai/chat-agent.mjs';
+import { createNoteTools, resolveInside } from './ai/chat-note-tools.mjs';
+import { createChatStore } from './ai/chat-store.mjs';
 import { createAiRoutes } from './api/ai-routes.mjs';
 import { createAssetRoutes } from './api/asset-routes.mjs';
 import { createCardRoutes } from './api/card-routes.mjs';
@@ -49,11 +53,7 @@ import { ATTACHMENT_EXTENSIONS, attachmentKind } from './attachment-types.mjs';
 import { writeAttachment } from './attachment-write.mjs';
 import { createBlogDeployer } from './blog-deploy.mjs';
 import { createBookmarkService } from './bookmark-service.mjs';
-import { createBrowserTools } from './browser-observation.mjs';
 import { createCardCache } from './card-cache.mjs';
-import { createChatAgent } from './chat-agent.mjs';
-import { createNoteTools, resolveInside } from './chat-note-tools.mjs';
-import { createChatStore } from './chat-store.mjs';
 import { ContentError, createContentStore } from './content-store.mjs';
 import { createDailyNotes } from './daily-notes.mjs';
 import { createDatabases } from './databases.mjs';
@@ -96,7 +96,7 @@ import { createWorkspaceWatcher } from './workspace-watcher.mjs';
 /** @import { StoredPage } from './note-types' */
 
 /**
- * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean, browserOrigin?: string, agentApiOrigin?: () => Promise<string>, agentApiToken?: string, logAgentTool?: (run: import('./agent-tool-contract.mjs').ToolRun & { turnId: string }) => void, agentWorker?: { origin: string, token: string }, agentToolContracts?: Record<string, import('./agent-tool-contract.mjs').ToolContract>, serverVersion?: () => import('./server-version.mjs').ServerVersion }} options
+ * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean, browserOrigin?: string, agentApiOrigin?: () => Promise<string>, agentApiToken?: string, logAgentTool?: (run: import('./ai/agent-tool-contract.mjs').ToolRun & { turnId: string }) => void, agentWorker?: { origin: string, token: string }, agentToolContracts?: Record<string, import('./ai/agent-tool-contract.mjs').ToolContract>, serverVersion?: () => import('./server-version.mjs').ServerVersion }} options
  */
 export function createWorkspaceApi({
   root = pagesDir(),

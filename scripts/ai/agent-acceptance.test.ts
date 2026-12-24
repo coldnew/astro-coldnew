@@ -17,10 +17,10 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
+import { exportBlog } from '../export-blog.mjs';
+import { createWorkspaceApi } from '../workspace-api.mjs';
 import { TOOL_CONTRACTS } from './agent-tool-contract.mjs';
 import { createAgentWorker } from './agent-worker.mjs';
-import { exportBlog } from './export-blog.mjs';
-import { createWorkspaceApi } from './workspace-api.mjs';
 
 const TOKEN = 'acceptance-worker-token-0123456789';
 const REPO_MARKER = 'ACCEPTANCE_REPO_MARKER';

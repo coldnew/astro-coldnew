@@ -10,7 +10,7 @@ import {
 } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { expandHome } from './repo-access.mjs';
+import { expandHome } from '../repo-access.mjs';
 
 /**
  * Runs the archify skill's CLI (AI13b): `validate` then `deliver` on a

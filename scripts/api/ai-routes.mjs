@@ -1,9 +1,9 @@
 // @ts-check
 /** @import { ErrorWithCode, RouteServices } from './route-services' */
-import { resolveAiContext } from '../ai-context.mjs';
-import { requestAiProfile, withAiProfile } from '../ai-profile.mjs';
-import { generatePageSummary } from '../ai-summary.mjs';
-import { suggestPageTags } from '../ai-tags.mjs';
+import { resolveAiContext } from '../ai/ai-context.mjs';
+import { requestAiProfile, withAiProfile } from '../ai/ai-profile.mjs';
+import { generatePageSummary } from '../ai/ai-summary.mjs';
+import { suggestPageTags } from '../ai/ai-tags.mjs';
 import { HTML_SANDBOX_CSP } from '../attachment-types.mjs';
 import {
   parseTransactions,

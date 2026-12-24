@@ -1,16 +1,16 @@
 // @ts-check
-/** @import { ContentStore, NotePayload, PageSummary, StoredPage } from './note-types' */
+/** @import { ContentStore, NotePayload, PageSummary, StoredPage } from '../note-types' */
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { COMPONENTS } from '../src/components/cms/component-registry.ts';
-import { lineDiff } from '../src/components/cms/line-diff.ts';
-import { parseKnowledge } from '../src/lib/knowledge-syntax.ts';
-import { localDay } from '../src/lib/local-day.mjs';
-import { ContentError } from './content-errors.mjs';
+import { COMPONENTS } from '../../src/components/cms/component-registry.ts';
+import { lineDiff } from '../../src/components/cms/line-diff.ts';
+import { parseKnowledge } from '../../src/lib/knowledge-syntax.ts';
+import { localDay } from '../../src/lib/local-day.mjs';
+import { ContentError } from '../content-errors.mjs';
 
 /**
  * Tools that let the chat AI read the workspace's note files and, when the
@@ -52,7 +52,7 @@ import { ContentError } from './content-errors.mjs';
  * @property {Record<string, any>[]} proposals Pending changes, stored in the chat as JSON.
  * @property {ChangeRecord[]} changes
  * @property {Map<string, string>} [drafts] Proposed bodies by page id.
- * @property {import('../src/lib/editor-draft.mjs').EditorDraft | null} [editorDraft]
+ * @property {import('../../src/lib/editor-draft.mjs').EditorDraft | null} [editorDraft]
  *   The open editor's unsaved body: proposals for that page start from it
  *   and are applied by the editor, never written to the file here.
  */

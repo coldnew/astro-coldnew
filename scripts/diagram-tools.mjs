@@ -5,7 +5,7 @@ import {
   detectArchify,
   renderCandidate,
   typeGuide,
-} from './archify-runner.mjs';
+} from './ai/archify-runner.mjs';
 
 /**
  * `diagram_guide` and `render_diagram` for the AI agent (AI13b). A rendered

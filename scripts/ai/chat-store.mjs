@@ -10,9 +10,9 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 import matter from 'gray-matter';
-import { parseKnowledge } from '../src/lib/knowledge-syntax.ts';
-import { ContentError } from './content-errors.mjs';
-import { stringifyNote } from './note-paths.mjs';
+import { parseKnowledge } from '../../src/lib/knowledge-syntax.ts';
+import { ContentError } from '../content-errors.mjs';
+import { stringifyNote } from '../note-paths.mjs';
 
 /**
  * One turn of a chat. Proposals and changes are parsed JSON whose items are

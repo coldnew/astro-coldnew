@@ -197,7 +197,7 @@ describe('agent worker', () => {
 });
 
 test('notes configured with a worker uses it for archify status and the repo cache', async () => {
-  const { createWorkspaceApi } = await import('./workspace-api.mjs');
+  const { createWorkspaceApi } = await import('../workspace-api.mjs');
   const pages = path.join(root, 'notes-pages');
   await mkdir(pages, { recursive: true });
   const api = createWorkspaceApi({

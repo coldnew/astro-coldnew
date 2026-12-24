@@ -1,6 +1,6 @@
 // @ts-check
-/** @import { ContentStore, NotePayload, PageSummary, StoredPage } from './note-types' */
-import { ContentError } from './content-errors.mjs';
+/** @import { ContentStore, NotePayload, PageSummary, StoredPage } from '../note-types' */
+import { ContentError } from '../content-errors.mjs';
 
 /**
  * The Agent's page port. It talks to the notes service through its HTTP API;

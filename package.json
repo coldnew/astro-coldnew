@@ -34,7 +34,7 @@
     "blog:export": "node scripts/export-blog.mjs",
     "notes:build": "vite build --config vite.notes.config.ts",
     "notes:start": "node --max-old-space-size=384 --import tsx scripts/notes-server.ts",
-    "agent:worker": "node --import tsx scripts/agent-worker-server.mjs",
+    "agent:worker": "node --import tsx scripts/ai/agent-worker-server.mjs",
     "verify:docker": "node scripts/verify/verify-docker-production.mjs",
     "mcp:start": "node scripts/mcp-server.mjs",
     "verify:notes-finance-entry": "node scripts/verify/verify-notes-finance-entry-sheet.mjs",

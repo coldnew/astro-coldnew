@@ -5,9 +5,9 @@
  * tools; each call is one authenticated request, and a worker that is down
  * is reported as an error instead of silently falling back to local tools.
  */
-import { ContentError } from './content-errors.mjs';
-import { MERMAID_HINT } from './diagram-tools.mjs';
-import { REPO_TOOLS } from './repo-access.mjs';
+import { ContentError } from '../content-errors.mjs';
+import { MERMAID_HINT } from '../diagram-tools.mjs';
+import { REPO_TOOLS } from '../repo-access.mjs';
 
 const REQUEST_TIMEOUT_MS = 180_000;
 

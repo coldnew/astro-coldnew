@@ -1,13 +1,16 @@
 // @ts-check
 /**
- * @import { PageSummary } from './note-types'
+ * @import { PageSummary } from '../note-types'
  * @import { CommitOutcome, ToolArgs, ToolContext } from './chat-note-tools.mjs'
  * @import { Chat } from './chat-store.mjs'
  */
 import { randomUUID } from 'node:crypto';
-import { readImage } from '../src/components/cms/image-model.ts';
-import { searchPages } from '../src/components/cms/quick-search.ts';
-import { parseKnowledge } from '../src/lib/knowledge-syntax.ts';
+import { readImage } from '../../src/components/cms/image-model.ts';
+import { searchPages } from '../../src/components/cms/quick-search.ts';
+import { parseKnowledge } from '../../src/lib/knowledge-syntax.ts';
+import { ContentError } from '../content-errors.mjs';
+import { DIAGRAM_TOOL_NAMES } from '../diagram-tools.mjs';
+import { REPO_TOOLS } from '../repo-access.mjs';
 import {
   limitToolOutput,
   looksLikeTextToolCall,
@@ -22,9 +25,6 @@ import {
   FILE_TOOLS,
   NOTE_CHUNK,
 } from './chat-note-tools.mjs';
-import { ContentError } from './content-errors.mjs';
-import { DIAGRAM_TOOL_NAMES } from './diagram-tools.mjs';
-import { REPO_TOOLS } from './repo-access.mjs';
 
 const MAX_STEPS = 8;
 const NOTE_LIMIT = NOTE_CHUNK;
@@ -1019,7 +1019,7 @@ export function createChatAgent({
    *
    * @param {unknown} chatId
    * @param {unknown} text
-   * @param {{ scope?: string, retry?: boolean, allowEdits?: boolean, activePageId?: string, selection?: string, pageIds?: string[], editorDraft?: import('../src/lib/editor-draft.mjs').EditorDraft | null }} [options]
+   * @param {{ scope?: string, retry?: boolean, allowEdits?: boolean, activePageId?: string, selection?: string, pageIds?: string[], editorDraft?: import('../../src/lib/editor-draft.mjs').EditorDraft | null }} [options]
    * @param {AbortSignal} [signal]
    * @param {(event: Record<string, unknown>) => void} [onEvent]
    */

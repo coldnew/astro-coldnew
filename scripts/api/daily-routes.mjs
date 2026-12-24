@@ -2,13 +2,13 @@
 /** @import { RouteServices } from './route-services' */
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { safeMdx } from '../ai/chat-agent.mjs';
 import {
   ATTACHMENT_EXTENSIONS,
   attachmentKind,
   MIME_TYPES,
 } from '../attachment-types.mjs';
 import { writeAttachment } from '../attachment-write.mjs';
-import { safeMdx } from '../chat-agent.mjs';
 import { ContentError } from '../content-errors.mjs';
 import { parseJsonObject } from './json-body.mjs';
 

@@ -5,12 +5,12 @@
  * types; the helpers defined inside `workspace-api.mjs` are spelled out here.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { createAiService } from '../ai-service.mjs';
+import type { createAiService } from '../ai/ai-service.mjs';
 import type { createBlogDeployer } from '../blog-deploy.mjs';
 import type { createBookmarkService } from '../bookmark-service.mjs';
 import type { createCardCache } from '../card-cache.mjs';
-import type { createChatAgent } from '../chat-agent.mjs';
-import type { createChatStore } from '../chat-store.mjs';
+import type { createChatAgent } from '../ai/chat-agent.mjs';
+import type { createChatStore } from '../ai/chat-store.mjs';
 import type { createDailyNotes } from '../daily-notes.mjs';
 import type { createDatabases } from '../databases.mjs';
 import type { createDiagramStore } from '../diagram-store.mjs';

@@ -7,13 +7,13 @@
  */
 import { timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
-import { createBrowserTools } from './browser-observation.mjs';
-import { createDiagramTools, DIAGRAM_TOOL_NAMES } from './diagram-tools.mjs';
+import { createDiagramTools, DIAGRAM_TOOL_NAMES } from '../diagram-tools.mjs';
 import {
   createRepoCache,
   createRepoTools,
   REPO_TOOLS,
-} from './repo-access.mjs';
+} from '../repo-access.mjs';
+import { createBrowserTools } from './browser-observation.mjs';
 
 /** @import { IncomingMessage, ServerResponse } from 'node:http' */
 

@@ -1,16 +1,16 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vitest';
-import { ExportedAnnotations } from '../src/components/ExportedAnnotations';
-import { articleSummary } from '../src/lib/article-content';
+import { ExportedAnnotations } from '../../src/components/ExportedAnnotations';
+import { articleSummary } from '../../src/lib/article-content';
 import {
   annotationPublicationState,
   publicAnnotations,
   summaryFreshness,
   summaryProvenance,
-} from '../src/lib/page-notes.mjs';
+} from '../../src/lib/page-notes.mjs';
+import { projectMetadata } from '../publication-store.mjs';
 import { generatePageSummary } from './ai-summary.mjs';
-import { projectMetadata } from './publication-store.mjs';
 
 const page = {
   id: 'one',

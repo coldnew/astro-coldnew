@@ -2,9 +2,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { ContentError } from '../content-store.mjs';
+import { checkRepoFolders, DEFAULT_REPO_FOLDERS } from '../repo-access.mjs';
 import { applyAiProfile, currentAiProfile } from './ai-profile.mjs';
-import { ContentError } from './content-store.mjs';
-import { checkRepoFolders, DEFAULT_REPO_FOLDERS } from './repo-access.mjs';
 
 const SETTINGS_SCHEMA_VERSION = 1;
 const defaults = {

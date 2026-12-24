@@ -1,5 +1,5 @@
 // @ts-check
-import { ContentError } from './content-store.mjs';
+import { ContentError } from '../content-store.mjs';
 
 const key = (/** @type {string} */ tag) =>
   tag.normalize('NFKC').toLocaleLowerCase();

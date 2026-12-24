@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ContentError } from '../content-errors.mjs';
 import {
   limitToolOutput,
   looksLikeTextToolCall,
@@ -6,7 +7,6 @@ import {
   TOOL_CONTRACTS,
   unverifiedClaims,
 } from './agent-tool-contract.mjs';
-import { ContentError } from './content-errors.mjs';
 
 const offered = new Set(['read_note', 'edit_note', 'inspect_site']);
 const fast = {

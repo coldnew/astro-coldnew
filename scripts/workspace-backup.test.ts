@@ -15,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterEach, expect, test } from 'vitest';
-import { createChatStore } from './chat-store.mjs';
+import { createChatStore } from './ai/chat-store.mjs';
 import { createContentStore } from './content-store.mjs';
 import { createDatabases } from './databases.mjs';
 import { createFinanceStore } from './finance/finance-store.mjs';

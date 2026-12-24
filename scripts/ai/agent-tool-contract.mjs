@@ -5,7 +5,7 @@
  * output came from. Each run is recorded so the answer can show exactly what
  * was executed, and nothing unexecuted is reported as done.
  */
-import { ContentError } from './content-errors.mjs';
+import { ContentError } from '../content-errors.mjs';
 
 /**
  * @typedef {'notes' | 'attachments' | 'repo' | 'browser' | 'diagram'} ToolScope

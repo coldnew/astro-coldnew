@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'vitest';
+import { startApi } from '../api/route-harness';
 import { createAgentPageApi } from './agent-page-api.mjs';
-import { startApi } from './api/route-harness';
 
 test('Agent reads and saves a page through the HTTP API with a restorable checkpoint', async () => {
   const token = 'fixture-agent-token';

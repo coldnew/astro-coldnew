@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import mdxComponents from '../src/mdx-components';
+import mdxComponents from '../../src/mdx-components';
 import {
   AI_COMPONENTS,
   changeDiff,

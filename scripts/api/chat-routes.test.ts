@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
-import { createChatStore } from '../chat-store.mjs';
+import { createChatStore } from '../ai/chat-store.mjs';
 import { JSON_TYPE, NOT_FOUND, scrub, startApi } from './route-harness';
 
 // Characterization of the chat routes (`chats`, `chat` and the

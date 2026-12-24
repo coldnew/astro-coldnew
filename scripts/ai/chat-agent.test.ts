@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { loadMdx } from '../src/components/cms/mdx-adapter';
+import { loadMdx } from '../../src/components/cms/mdx-adapter';
 import {
   createChatAgent,
   safeInlineMdx,

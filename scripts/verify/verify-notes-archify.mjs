@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright';
-import { detectArchify } from '../archify-runner.mjs';
+import { detectArchify } from '../ai/archify-runner.mjs';
 import { exportBlog } from '../export-blog.mjs';
 import { withoutServiceWorker } from '../lib/firefox-no-service-worker.mjs';
 import { blogSlug } from '../publication-store.mjs';

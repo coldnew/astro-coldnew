@@ -3,6 +3,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { createDiagramStore } from '../diagram-store.mjs';
+import { createDiagramTools, MAX_DIAGRAM_ATTEMPTS } from '../diagram-tools.mjs';
+import { createRepoCache, createRepoTools } from '../repo-access.mjs';
 import {
   classifyDiagnostic,
   detectArchify,
@@ -12,9 +15,6 @@ import {
 } from './archify-runner.mjs';
 import { createChatAgent } from './chat-agent.mjs';
 import { createChatStore } from './chat-store.mjs';
-import { createDiagramStore } from './diagram-store.mjs';
-import { createDiagramTools, MAX_DIAGRAM_ATTEMPTS } from './diagram-tools.mjs';
-import { createRepoCache, createRepoTools } from './repo-access.mjs';
 
 const archify = await detectArchify();
 const git = (cwd: string, ...args: string[]) =>

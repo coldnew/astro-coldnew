@@ -11,7 +11,7 @@ import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { detectArchify } from './archify-runner.mjs';
+import { detectArchify } from './ai/archify-runner.mjs';
 import { createWorkspaceApi } from './workspace-api.mjs';
 
 /**
