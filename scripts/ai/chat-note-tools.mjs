@@ -408,10 +408,12 @@ export const FILE_TOOLS = [
 export const EDIT_TOOLS = [
   definition(
     'edit_note',
-    'Change an existing note by exact text replacement. Read it first with read_note and pass its revision. Each old_text must appear exactly once in the note body; include enough surrounding text to make it unique.',
+    'Change an existing note by exact text replacement. Read it first with read_note and pass its revision. For one change pass old_text and new_text; for several, pass edits. Each old_text must appear exactly once in the note body; include enough surrounding text to make it unique.',
     {
       id: { type: 'string' },
       revision: { type: 'string' },
+      old_text: { type: 'string' },
+      new_text: { type: 'string' },
       edits: {
         type: 'array',
         items: {
@@ -424,7 +426,7 @@ export const EDIT_TOOLS = [
         },
       },
     },
-    ['id', 'revision', 'edits']
+    ['id', 'revision']
   ),
   definition(
     'write_note',
@@ -777,10 +779,20 @@ export function createNoteTools({
    * @param {ToolArgs} args
    */
   function editedMarkdown(base, args) {
-    if (!Array.isArray(args.edits) || !args.edits.length)
-      return { error: '需要 edits' };
+    let edits = args.edits;
+    // Some models send the array as JSON text; a single change may come flat.
+    if (typeof edits === 'string')
+      try {
+        edits = JSON.parse(edits);
+      } catch {
+        return { error: 'edits 必須是陣列' };
+      }
+    if (edits === undefined && args.old_text !== undefined)
+      edits = [{ old_text: args.old_text, new_text: args.new_text }];
+    if (!Array.isArray(edits) || !edits.length)
+      return { error: '需要 old_text 與 new_text，或 edits' };
     let markdown = base;
-    for (const [index, edit] of args.edits.entries()) {
+    for (const [index, edit] of edits.entries()) {
       const oldText = String(edit?.old_text ?? '');
       const newText = String(edit?.new_text ?? '');
       if (!oldText) return { error: `第 ${index + 1} 個 old_text 是空的` };

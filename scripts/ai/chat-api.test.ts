@@ -244,11 +244,24 @@ test('without permission edits become reviewed proposals: apply, then undo', asy
       }),
     (body) => {
       expect(lastTool(body)).toMatchObject({ proposed: true });
-      // A second edit in the same answer builds on the first one.
+      // A second edit in the same answer builds on the first one; a single
+      // change may come flat, as models that cannot nest arrays send it.
       return call('c3', 'edit_note', {
         id: target,
         revision: lastTool(body).revision,
-        edits: [{ old_text: '改過的第一句', new_text: '再改的第一句' }],
+        old_text: '改過的第一句',
+        new_text: '再改的第',
+      });
+    },
+    (body) => {
+      expect(lastTool(body)).toMatchObject({ proposed: true });
+      // …or as the array written out as JSON text.
+      return call('c3b', 'edit_note', {
+        id: target,
+        revision: lastTool(body).revision,
+        edits: JSON.stringify([
+          { old_text: '再改的第', new_text: '再改的第一句' },
+        ]),
       });
     },
     (body) =>
