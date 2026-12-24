@@ -6518,29 +6518,6 @@ export function CmsApp() {
           <button
             className="cms-home-nav"
             type="button"
-            title="快速記錄到收件匣（⌥⌘N）"
-            onClick={() => setCaptureOpen(true)}
-          >
-            <InboxIcon size={16} aria-hidden="true" /> 快速記錄
-          </button>
-          <button
-            className="cms-home-nav"
-            type="button"
-            onClick={() => void newChat()}
-          >
-            <MessageSquarePlus size={16} aria-hidden="true" /> 新對話
-          </button>
-          <button
-            className="cms-home-nav"
-            type="button"
-            aria-current={view === 'library' ? 'page' : undefined}
-            onClick={() => openLibrary()}
-          >
-            <LibraryIcon size={16} aria-hidden="true" /> 頁面庫
-          </button>
-          <button
-            className="cms-home-nav"
-            type="button"
             aria-current={view === 'tasks' ? 'page' : undefined}
             onClick={() => openTasks()}
           >
@@ -6556,6 +6533,37 @@ export function CmsApp() {
               <Wallet size={16} aria-hidden="true" /> 理財
             </button>
           )}
+          {/* Desktop shows these three as one icon row (cms-sidebar-nav.css). */}
+          <div className="cms-side-icons">
+            <button
+              className="cms-home-nav"
+              type="button"
+              title="快速記錄到收件匣（⌥⌘N）"
+              onClick={() => setCaptureOpen(true)}
+            >
+              <InboxIcon size={16} aria-hidden="true" />{' '}
+              <span className="cms-side-label">快速記錄</span>
+            </button>
+            <button
+              className="cms-home-nav"
+              type="button"
+              title="新對話"
+              onClick={() => void newChat()}
+            >
+              <MessageSquarePlus size={16} aria-hidden="true" />{' '}
+              <span className="cms-side-label">新對話</span>
+            </button>
+            <button
+              className="cms-home-nav"
+              type="button"
+              title="頁面庫"
+              aria-current={view === 'library' ? 'page' : undefined}
+              onClick={() => openLibrary()}
+            >
+              <LibraryIcon size={16} aria-hidden="true" />{' '}
+              <span className="cms-side-label">頁面庫</span>
+            </button>
+          </div>
         </nav>
 
         {favoritePages.length > 0 && (
@@ -6592,7 +6600,11 @@ export function CmsApp() {
         )}
 
         {showInSidebar('chats') && visibleChats.length > 0 && (
-          <details className="cms-side-section" open>
+          // Folded until you are in a chat; a manual toggle sticks until the view changes.
+          <details
+            className="cms-side-section"
+            open={view === 'chat' || undefined}
+          >
             <summary>
               <ChevronRight size={12} aria-hidden="true" /> AI 對話
             </summary>
@@ -6754,14 +6766,17 @@ export function CmsApp() {
         <footer className="cms-side-footer">
           <button
             type="button"
+            title="垃圾桶"
             className={view === 'trash' ? 'active' : ''}
             hidden={!showInSidebar('filters')}
             onClick={() => openTrash()}
           >
-            <Trash2 size={15} aria-hidden="true" /> 垃圾桶
+            <Trash2 size={15} aria-hidden="true" />{' '}
+            <span className="cms-side-label">垃圾桶</span>
           </button>
           <button
             type="button"
+            title="本機草稿"
             onClick={() => {
               setRequestedDraftKey(
                 new URLSearchParams(window.location.search).get('draft') ??
@@ -6770,20 +6785,24 @@ export function CmsApp() {
               setLocalDraftsOpen(true);
             }}
           >
-            <FileText size={15} aria-hidden="true" /> 本機草稿
+            <FileText size={15} aria-hidden="true" />{' '}
+            <span className="cms-side-label">本機草稿</span>
           </button>
           <button
             type="button"
+            title="Git 版本與變更"
             onClick={() => {
               setGitOpen(true);
               setSidebarOpen(false);
             }}
           >
-            <GitBranch size={15} aria-hidden="true" /> Git 版本與變更
+            <GitBranch size={15} aria-hidden="true" />{' '}
+            <span className="cms-side-label">Git 版本與變更</span>
           </button>
           <button
             hidden={!publishingEnabled}
             type="button"
+            title="檢查下次發布內容"
             onClick={async () => {
               try {
                 const report = await fetchJson<{
@@ -6800,17 +6819,20 @@ export function CmsApp() {
               }
             }}
           >
-            <ShieldCheck size={15} aria-hidden="true" /> 檢查下次發布內容
+            <ShieldCheck size={15} aria-hidden="true" />{' '}
+            <span className="cms-side-label">檢查下次發布內容</span>
           </button>
           <div className="cms-side-footer-row">
             <button
               type="button"
+              title="設定"
               onClick={() => {
                 setServerSettingsOpen(true);
                 setSidebarOpen(false);
               }}
             >
-              <Settings size={15} aria-hidden="true" /> 設定
+              <Settings size={15} aria-hidden="true" />{' '}
+              <span className="cms-side-label">設定</span>
             </button>
             <label className="cms-theme-picker" title="外觀">
               <SunMoon size={15} aria-hidden="true" />

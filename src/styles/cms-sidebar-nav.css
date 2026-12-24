@@ -193,3 +193,17 @@
 /* 帳本 with no finance workspace yet. */
 .cms-empty-app { max-width: 420px; margin: 15vh auto 0; padding: 0 24px; text-align: center; }
 .cms-empty-app p { color: var(--cms-text-muted); }
+
+/* Desktop: rarely used shortcuts and the footer become one icon row each;
+   the labels stay for screen readers and show as tooltips via title. */
+.cms-side-icons { display: contents; }
+@media (min-width: 1024px), (min-width: 641px) and (pointer: fine) {
+  .cms-side-icons { display: flex; gap: 2px; margin-top: 2px; }
+  .cms-side-icons > .cms-home-nav { flex: 1; justify-content: center; }
+  .cms-sidebar :is(.cms-side-icons, .cms-side-footer) .cms-side-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .cms-sidebar .cms-side-footer { display: flex; flex-direction: row; align-items: center; gap: 2px; }
+  .cms-sidebar .cms-side-footer > button, .cms-sidebar .cms-side-footer-row > button { flex: 0 0 auto; justify-content: center; min-width: 32px; }
+  .cms-sidebar .cms-side-footer-row { display: contents; }
+  .cms-sidebar .cms-side-footer .cms-theme-picker { position: relative; min-width: 32px; min-height: 28px; justify-content: center; margin-left: auto; padding: 0; }
+  .cms-sidebar .cms-side-footer .cms-theme-picker select { position: absolute; inset: 0; width: 100%; opacity: 0; }
+}
