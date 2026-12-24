@@ -361,9 +361,8 @@
   .cms-tabbar button:active { transform: scale(.94); }
   .cms-tabbar button:is([aria-pressed='true'], :active) { color: var(--ios-tint); }
   .cms-tabbar button:disabled { opacity: .4; }
-  /* Out of the way while typing, in dialogs and with the sidebar open. */
+  /* Out of the way while typing and in dialogs. Not with the sidebar open: hiding it as the sidebar opens leaves the sidebar unpainted on iOS; the sidebar covers it. */
   .cms-shell:has(:is([contenteditable='true'], input, textarea, select):focus) .cms-tabbar,
-  .cms-shell.sidebar-open .cms-tabbar,
   .cms-shell:has(.cms-compact-note-actions[open]) .cms-tabbar,
   .cms-shell:has(dialog[open]) .cms-tabbar,
   .cms-shell:has(.cms-ai-drawer) .cms-tabbar,
