@@ -1,4 +1,4 @@
-import { CURRENCIES } from '../../scripts/finance-currencies.mjs';
+import { CURRENCIES } from '../../scripts/finance/finance-currencies.mjs';
 
 export type FinanceAccount = {
   id: string;

@@ -1,7 +1,7 @@
 // @ts-check
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { ContentError } from './content-store.mjs';
+import { ContentError } from '../content-store.mjs';
 
 /**
  * Stock logos for the investment pages, fetched by the server once per

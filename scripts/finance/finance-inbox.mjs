@@ -2,8 +2,8 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { atomicJson } from './atomic-json.mjs';
-import { ContentError } from './content-store.mjs';
+import { atomicJson } from '../atomic-json.mjs';
+import { ContentError } from '../content-store.mjs';
 import {
   isQuestion,
   parseTransactions,

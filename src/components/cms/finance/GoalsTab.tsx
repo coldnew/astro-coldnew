@@ -1,6 +1,6 @@
 import { Pencil, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
-import { CURRENCY_LIST } from '../../../../scripts/finance-currencies.mjs';
+import { CURRENCY_LIST } from '../../../../scripts/finance/finance-currencies.mjs';
 import { uniqueId } from '../browser-utils';
 import { amountText, cleanAmount, dayText, money } from '../finance-app-model';
 import { ask } from './ask';

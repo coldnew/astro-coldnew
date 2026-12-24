@@ -1,5 +1,5 @@
 // @ts-check
-import { ContentError } from './content-store.mjs';
+import { ContentError } from '../content-store.mjs';
 import {
   FINANCE_SOURCE_FORMAT,
   FINANCE_SOURCE_VERSION,

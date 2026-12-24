@@ -1,6 +1,6 @@
 import type { Entry } from '../finance-app-model';
 
-/** What /ai/finance-parse returns for a question (scripts/finance-parse.mjs). */
+/** What /ai/finance-parse returns for a question (scripts/finance/finance-parse.mjs). */
 export type LedgerQuery = {
   kind: 'expense' | 'income';
   from: string;

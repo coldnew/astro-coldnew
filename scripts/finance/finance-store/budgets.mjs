@@ -1,6 +1,6 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
-import { shiftMonth } from '../../src/lib/calendar-dates.mjs';
+import { shiftMonth } from '../../../src/lib/calendar-dates.mjs';
 import {
   currency,
   fail,

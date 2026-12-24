@@ -37,7 +37,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { CURRENCIES } from '../../../scripts/finance-currencies.mjs';
+import { CURRENCIES } from '../../../scripts/finance/finance-currencies.mjs';
 import { EMBED_PROVIDERS, embedFor } from '../../lib/embed-providers';
 import { type GitHubCardData, githubRepository } from '../../lib/github-card';
 import { openFrameViewer } from '../../scripts/frame-viewer';

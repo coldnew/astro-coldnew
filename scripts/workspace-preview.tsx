@@ -22,7 +22,7 @@ import { BLOG_THEME_BOOT } from '../src/lib/blog-theme';
 import { parseKnowledge } from '../src/lib/knowledge-syntax';
 import { publicAnnotations } from '../src/lib/page-notes.mjs';
 import mdxComponents from '../src/mdx-components';
-import { CURRENCIES } from './finance-currencies.mjs';
+import { CURRENCIES } from './finance/finance-currencies.mjs';
 
 export async function renderWorkspacePreview(
   page: any,

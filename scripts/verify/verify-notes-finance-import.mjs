@@ -11,7 +11,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { chromium, firefox } from 'playwright';
-import { validateFinanceSource as validate } from '../finance-source.mjs';
+import { validateFinanceSource as validate } from '../finance/finance-source.mjs';
 import { installFinanceAsk } from '../helpers/finance-ask.mjs';
 import { withoutServiceWorker } from '../lib/firefox-no-service-worker.mjs';
 import { createNotesHarness } from '../lib/notes-harness.mjs';

@@ -7,7 +7,7 @@
  * quotes). Safe to run again: fixed IDs, and records that already exist
  * are skipped; prices are extended to today.
  *
- *   node scripts/finance-demo.mjs [--origin http://127.0.0.1:4321]
+ *   node scripts/finance/finance-demo.mjs [--origin http://127.0.0.1:4321]
  */
 import { createHash } from 'node:crypto';
 

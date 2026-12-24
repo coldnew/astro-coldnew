@@ -59,7 +59,7 @@ import { createDailyNotes } from './daily-notes.mjs';
 import { createDatabases } from './databases.mjs';
 import { createDiagramStore } from './diagram-store.mjs';
 import { createDiagramTools } from './diagram-tools.mjs';
-import { createFinanceApi } from './finance-api.mjs';
+import { createFinanceApi } from './finance/finance-api.mjs';
 import { createGitNoteRestore } from './git-note-restore.mjs';
 import { createGitHubService } from './github-service.mjs';
 import { heifToJpeg } from './heif-image.mjs';

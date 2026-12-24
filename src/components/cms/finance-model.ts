@@ -1,4 +1,4 @@
-import { CURRENCIES } from '../../../scripts/finance-currencies.mjs';
+import { CURRENCIES } from '../../../scripts/finance/finance-currencies.mjs';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 export function readFinanceView(node: any) {
   if (

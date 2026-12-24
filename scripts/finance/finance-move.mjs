@@ -3,16 +3,16 @@
  * Moves the ledger between `finance/ledger.json` and each workspace's
  * `pages/<workspace>/.finance/` (docs/finance-plain-text-plan.md).
  *
- *   node scripts/finance-move.mjs --split   into the workspaces (backs up first)
- *   node scripts/finance-move.mjs --join    back into ledger.json
+ *   node scripts/finance/finance-move.mjs --split   into the workspaces (backs up first)
+ *   node scripts/finance/finance-move.mjs --join    back into ledger.json
  *
  * Safe while the notes server runs: the move holds the ledger's write lock,
  * and the files must join back to the same ledger before anything switches.
  */
 import { copyFile, mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
+import { workspaceDir } from '../workspace-paths.mjs';
 import { openFinanceDatabase } from './finance-store/schema.mjs';
-import { workspaceDir } from './workspace-paths.mjs';
 
 const mode = process.argv[2];
 if (!['--split', '--join'].includes(mode) || process.argv.length !== 3)

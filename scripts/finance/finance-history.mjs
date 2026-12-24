@@ -1,5 +1,5 @@
 // @ts-check
-import { ContentError } from './content-store.mjs';
+import { ContentError } from '../content-store.mjs';
 import { barOf } from './finance-market.mjs';
 import { today } from './finance-store/values.mjs';
 import { TIINGO_URL } from './finance-tiingo.mjs';

@@ -12,7 +12,7 @@ import { receiptFile, shrinkPhoto } from './receipt-photo';
 import { message } from './use-finance';
 import type { Inbox } from './use-inbox';
 
-/** What /ai/finance-parse returns (scripts/finance-parse.mjs). */
+/** What /ai/finance-parse returns (scripts/finance/finance-parse.mjs). */
 export type Draft = {
   kind: 'expense' | 'income' | 'transfer';
   amount: string;

@@ -23,7 +23,7 @@ export type CategoryTotal = {
   children: { category: string; amount: number }[];
 };
 
-import { CURRENCIES } from '../../scripts/finance-currencies.mjs';
+import { CURRENCIES } from '../../scripts/finance/finance-currencies.mjs';
 
 const DECIMALS: Record<string, number> = CURRENCIES;
 export const chartMoney = (minor: number, currency: string, compact = false) =>

@@ -9,7 +9,7 @@ import {
   parseTransactions,
   readReceipt,
   suggestCategories,
-} from '../finance-parse.mjs';
+} from '../finance/finance-parse.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /**

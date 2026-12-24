@@ -276,7 +276,7 @@ it('backs up and migrates a legacy SQLite-only ledger before exporting sources',
   expect(exported()).toEqual(expected);
 });
 it('serializes independent processes without losing source records', async () => {
-  const code = `import {randomUUID} from 'node:crypto';import{createFinanceStore}from './scripts/finance-store.mjs';const store=await createFinanceStore(process.argv[1]);try{for(let i=0;i<6;i++)store.createAccount('personal',{id:randomUUID(),name:process.pid+'-'+i,currency:'TWD',opening:'0'});}finally{store.close();}`;
+  const code = `import {randomUUID} from 'node:crypto';import{createFinanceStore}from './scripts/finance/finance-store.mjs';const store=await createFinanceStore(process.argv[1]);try{for(let i=0;i<6;i++)store.createAccount('personal',{id:randomUUID(),name:process.pid+'-'+i,currency:'TWD',opening:'0'});}finally{store.close();}`;
   await Promise.all(
     [1, 2].map(
       () =>
@@ -311,7 +311,7 @@ it('keeps sources in the workspace own Git repository, excludes secrets/caches, 
   // the developer's ignored private workspace (absent in fresh checkouts).
   await cp(path.resolve('.gitignore'), path.join(repo, '.gitignore'));
   await cp(
-    new URL('./fixtures/workspace.gitignore', import.meta.url),
+    new URL('../fixtures/workspace.gitignore', import.meta.url),
     path.join(workspace, '.gitignore')
   );
   const note =

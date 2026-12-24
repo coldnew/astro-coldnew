@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createFinanceBudgets } from '../../scripts/finance-store/budgets.mjs';
-import { today } from '../../scripts/finance-store/values.mjs';
+import { createFinanceBudgets } from '../../scripts/finance/finance-store/budgets.mjs';
+import { today } from '../../scripts/finance/finance-store/values.mjs';
 import { shiftMonth as uiShiftMonth } from '../components/cms/finance/month';
 import { periodRange } from '../components/cms/finance-app-model';
 import { addDays, monthEnd, shiftMonth } from './calendar-dates.mjs';

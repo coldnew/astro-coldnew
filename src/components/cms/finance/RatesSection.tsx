@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CURRENCY_LIST } from '../../../../scripts/finance-currencies.mjs';
+import { CURRENCY_LIST } from '../../../../scripts/finance/finance-currencies.mjs';
 import type { Shared } from './finance-types';
 import { message } from './use-finance';
 

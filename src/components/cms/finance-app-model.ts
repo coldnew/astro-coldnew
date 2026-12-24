@@ -1,6 +1,6 @@
 /** Pure helpers for the finance app (no React, no network). */
 
-import { CURRENCIES } from '../../../scripts/finance-currencies.mjs';
+import { CURRENCIES } from '../../../scripts/finance/finance-currencies.mjs';
 import { monthEnd, shiftMonth } from '../../lib/calendar-dates.mjs';
 
 export const DECIMALS: Record<string, number> = CURRENCIES;

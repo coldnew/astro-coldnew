@@ -1,11 +1,11 @@
 import { mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { workspaceDir } from '../workspace-paths.mjs';
 import {
   createFinanceStore,
   FINANCE_SCHEMA_VERSION,
 } from './finance-store.mjs';
-import { workspaceDir } from './workspace-paths.mjs';
 
 if (process.argv[2] === '--verify' && process.argv[3]) {
   const db = new DatabaseSync(await realpath(path.resolve(process.argv[3])), {
@@ -51,6 +51,6 @@ if (process.argv[2] === '--verify' && process.argv[3]) {
   }
 } else {
   throw new Error(
-    'Usage: npm run finance:backup, or node scripts/finance-backup.mjs --verify <backup.sqlite>'
+    'Usage: npm run finance:backup, or node scripts/finance/finance-backup.mjs --verify <backup.sqlite>'
   );
 }

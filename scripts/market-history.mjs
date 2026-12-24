@@ -1,6 +1,6 @@
 // @ts-check
 import { ContentError } from './content-store.mjs';
-import { today } from './finance-store/values.mjs';
+import { today } from './finance/finance-store/values.mjs';
 
 /**
  * Public price history for a TWSE listed or TPEx (OTC) stock, for blog charts. It never

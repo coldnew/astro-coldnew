@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium, firefox } from 'playwright';
 import sharp from 'sharp';
-import { validateFinanceSource as validate } from '../finance-source.mjs';
+import { validateFinanceSource as validate } from '../finance/finance-source.mjs';
 import { withoutServiceWorker } from '../lib/firefox-no-service-worker.mjs';
 import { createNotesHarness } from '../lib/notes-harness.mjs';
 

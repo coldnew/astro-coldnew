@@ -18,7 +18,7 @@ import { afterEach, expect, test } from 'vitest';
 import { createChatStore } from './chat-store.mjs';
 import { createContentStore } from './content-store.mjs';
 import { createDatabases } from './databases.mjs';
-import { createFinanceStore } from './finance-store.mjs';
+import { createFinanceStore } from './finance/finance-store.mjs';
 import { createLinkRenameOperations } from './link-rename-operations.mjs';
 import { createNoteHistory } from './note-history.mjs';
 import { createPublicationStore } from './publication-store.mjs';

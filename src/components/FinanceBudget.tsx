@@ -1,4 +1,4 @@
-import { CURRENCIES } from '../../scripts/finance-currencies.mjs';
+import { CURRENCIES } from '../../scripts/finance/finance-currencies.mjs';
 
 /**
  * Budget progress for one month. Presentational only: the data comes from

@@ -1,8 +1,8 @@
 import { access, mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
+import { workspaceDir } from '../workspace-paths.mjs';
 import { createFinanceSource } from './finance-source.mjs';
 import { createFinanceStore } from './finance-store.mjs';
-import { workspaceDir } from './workspace-paths.mjs';
 
 const mode = process.argv[2];
 if (
