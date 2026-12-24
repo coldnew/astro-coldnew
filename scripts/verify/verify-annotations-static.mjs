@@ -19,7 +19,7 @@ import {
   createTextTarget,
   projectAnnotationText,
 } from '../../src/lib/annotation-projection.mjs';
-import { createContentStore } from '../content-store.mjs';
+import { createContentStore } from '../content/content-store.mjs';
 import { exportBlog } from '../export-blog.mjs';
 import { createPublicationStore } from '../publication-store.mjs';
 

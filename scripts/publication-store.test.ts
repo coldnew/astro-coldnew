@@ -15,7 +15,7 @@ import {
   projectAnnotationText,
 } from '../src/lib/annotation-projection.mjs';
 import { localDay } from '../src/lib/local-day.mjs';
-import { createContentStore } from './content-store.mjs';
+import { createContentStore } from './content/content-store.mjs';
 import { exportBlog } from './export-blog.mjs';
 import {
   blogSlug,

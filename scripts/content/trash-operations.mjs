@@ -1,10 +1,10 @@
 // @ts-check
 /** @import { ContentStore, PageSummary, StoredPage } from './note-types' */
-/** @import { createPublicationStore } from './publication-store.mjs' */
-import { trashedWith, trashRoots } from '../src/lib/trash-pages.mjs';
+/** @import { createPublicationStore } from '../publication-store.mjs' */
+import { trashedWith, trashRoots } from '../../src/lib/trash-pages.mjs';
 import { ContentError } from './content-errors.mjs';
 
-/** @typedef {import('../src/lib/trash-results').TrashTarget} TrashTarget */
+/** @typedef {import('../../src/lib/trash-results').TrashTarget} TrashTarget */
 
 /** @param {{ id: string, path: string, revision: string, title?: string, frontmatter?: Record<string, any> }} page */
 const reference = (page) => ({
@@ -105,7 +105,7 @@ export function createTrashOperations({ store, publications }) {
     }
     return { ok: failed.length === 0, withdrawn, failed };
   }
-  /** @param {TrashTarget} target @returns {Promise<import('../src/lib/trash-results').TrashMoveResult>} */
+  /** @param {TrashTarget} target @returns {Promise<import('../../src/lib/trash-results').TrashMoveResult>} */
   async function move(target) {
     const original = await readTarget(target);
     let saved, localError;
@@ -146,7 +146,7 @@ export function createTrashOperations({ store, publications }) {
         !localError && Boolean(current?.deletedAt) && publicationWithdrawal.ok,
     };
   }
-  /** @param {TrashTarget} target @param {string} [workspaceId] @returns {Promise<import('../src/lib/trash-results').PurgeResult>} */
+  /** @param {TrashTarget} target @param {string} [workspaceId] @returns {Promise<import('../../src/lib/trash-results').PurgeResult>} */
   async function purge(target, workspaceId) {
     let page;
     try {
@@ -248,7 +248,7 @@ export function createTrashOperations({ store, publications }) {
       };
     }
   }
-  /** @param {{workspaceId:string,targets?:TrashTarget[]}} payload @returns {Promise<import('../src/lib/trash-results').EmptyTrashResult>} */
+  /** @param {{workspaceId:string,targets?:TrashTarget[]}} payload @returns {Promise<import('../../src/lib/trash-results').EmptyTrashResult>} */
   async function empty({ workspaceId, targets }, performPurge = purge) {
     const candidates =
       targets === undefined

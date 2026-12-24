@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { createContentStore } from '../../../scripts/content-store.mjs';
+import { createContentStore } from '../../../scripts/content/content-store.mjs';
 import { withDocumentTimestamps } from './document-timestamps';
 import type { PostSummary } from './post-values';
 

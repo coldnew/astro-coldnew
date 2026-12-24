@@ -15,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterEach, expect, test, vi } from 'vitest';
-import { createContentStore } from './content-store.mjs';
+import { createContentStore } from './content/content-store.mjs';
 import { exportBlog } from './export-blog.mjs';
 import { atomicJson, createPublicationStore } from './publication-store.mjs';
 
@@ -313,7 +313,8 @@ for (const phase of ['beforeCommit', 'afterCommit']) {
     });
     const marker = path.join(root, 'ready');
     const moduleUrl = new URL('./publication-store.mjs', import.meta.url).href;
-    const contentUrl = new URL('./content-store.mjs', import.meta.url).href;
+    const contentUrl = new URL('./content/content-store.mjs', import.meta.url)
+      .href;
     const script = `
       import { atomicJson, createPublicationStore } from ${JSON.stringify(moduleUrl)};
       import { createContentStore } from ${JSON.stringify(contentUrl)};

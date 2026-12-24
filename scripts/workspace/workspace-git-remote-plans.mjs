@@ -11,8 +11,8 @@ import {
   unlink,
 } from 'node:fs/promises';
 import path from 'node:path';
-import { atomicJson } from '../atomic-json.mjs';
-import { ContentError } from '../content-errors.mjs';
+import { atomicJson } from '../content/atomic-json.mjs';
+import { ContentError } from '../content/content-errors.mjs';
 import { processGroupActive } from '../process-group.mjs';
 import { createWorkspaceGitPullPreview } from './workspace-git-pull-preview.mjs';
 import { verifyWorkspaceGitPull } from './workspace-git-pull-verify.mjs';

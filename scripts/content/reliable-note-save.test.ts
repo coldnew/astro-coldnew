@@ -12,7 +12,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { createNotePatch } from '../src/lib/note-patch';
+import { createNotePatch } from '../../src/lib/note-patch';
 import { createContentStore } from './content-store.mjs';
 import { createReliableNoteSave } from './reliable-note-save.mjs';
 

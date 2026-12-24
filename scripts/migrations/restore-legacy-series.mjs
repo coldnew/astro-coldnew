@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { legacySlug, taxonomyTerms } from '../../src/lib/blog-taxonomy.mjs';
-import { createContentStore } from '../content-store.mjs';
+import { createContentStore } from '../content/content-store.mjs';
 import {
   createPublicationStore,
   projectMetadata,

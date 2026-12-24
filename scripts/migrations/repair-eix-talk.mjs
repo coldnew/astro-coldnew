@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { createContentStore } from '../content-store.mjs';
+import { createContentStore } from '../content/content-store.mjs';
 import {
   createPublicationStore,
   projectMetadata,

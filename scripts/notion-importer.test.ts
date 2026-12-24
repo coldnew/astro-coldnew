@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { createContentStore } from './content-store.mjs';
+import { createContentStore } from './content/content-store.mjs';
 import {
   applyNotionImport,
   cleanNotionRowMarkdown,

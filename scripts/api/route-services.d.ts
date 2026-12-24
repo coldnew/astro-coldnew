@@ -8,28 +8,28 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { createAiService } from '../ai/ai-service.mjs';
 import type { createBlogDeployer } from '../blog-deploy.mjs';
 import type { createBookmarkService } from '../bookmark-service.mjs';
-import type { createCardCache } from '../card-cache.mjs';
+import type { createCardCache } from '../content/card-cache.mjs';
 import type { createChatAgent } from '../ai/chat-agent.mjs';
 import type { createChatStore } from '../ai/chat-store.mjs';
-import type { createDailyNotes } from '../daily-notes.mjs';
-import type { createDatabases } from '../databases.mjs';
-import type { createDiagramStore } from '../diagram-store.mjs';
-import type { createDiagramTools } from '../diagram-tools.mjs';
-import type { createGitNoteRestore } from '../git-note-restore.mjs';
+import type { createDailyNotes } from '../content/daily-notes.mjs';
+import type { createDatabases } from '../content/databases.mjs';
+import type { createDiagramStore } from '../content/diagram-store.mjs';
+import type { createDiagramTools } from '../content/diagram-tools.mjs';
+import type { createGitNoteRestore } from '../content/git-note-restore.mjs';
 import type { createGitHubService } from '../github-service.mjs';
-import type { createInbox } from '../inbox.mjs';
+import type { createInbox } from '../content/inbox.mjs';
 import type { createLeetCodeImporter } from '../leetcode-importer.mjs';
 import type { createLeetCodeService } from '../leetcode-service.mjs';
-import type { createLinkRenameOperations } from '../link-rename-operations.mjs';
-import type { createNoteDeltas } from '../note-deltas.mjs';
-import type { createNoteHistory } from '../note-history.mjs';
-import type { BacklinkCache } from '../page-backlinks.mjs';
-import type { createPageIndex } from '../page-index.mjs';
+import type { createLinkRenameOperations } from '../content/link-rename-operations.mjs';
+import type { createNoteDeltas } from '../content/note-deltas.mjs';
+import type { createNoteHistory } from '../content/note-history.mjs';
+import type { BacklinkCache } from '../content/page-backlinks.mjs';
+import type { createPageIndex } from '../content/page-index.mjs';
 import type { createPublicationStore } from '../publication-store.mjs';
-import type { createReliableNoteSave } from '../reliable-note-save.mjs';
+import type { createReliableNoteSave } from '../content/reliable-note-save.mjs';
 import type { createRepoCache } from '../repo-access.mjs';
-import type { createTrashRecovery } from '../trash-recovery.mjs';
-import type { createTrashReview } from '../trash-review.mjs';
+import type { createTrashRecovery } from '../content/trash-recovery.mjs';
+import type { createTrashReview } from '../content/trash-review.mjs';
 import type { createTwitterService } from '../twitter-service.mjs';
 import type { createBlueprintService } from '../workspace/workspace-blueprints.mjs';
 import type { createWorkspaceGit } from '../workspace/workspace-git.mjs';
@@ -37,7 +37,11 @@ import type { createWorkspacePresence } from '../workspace/workspace-presence.mj
 import type { createWorkspaceRegistry } from '../workspace/workspace-registry.mjs';
 import type { createWorkspaceWatcher } from '../workspace/workspace-watcher.mjs';
 
-import type { ContentStore, PageSummary, StoredPage } from '../note-types';
+import type {
+  ContentStore,
+  PageSummary,
+  StoredPage,
+} from '../content/note-types';
 
 export type { StoredPage };
 

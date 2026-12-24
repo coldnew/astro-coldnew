@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ContentError } from '../content-errors.mjs';
+import { ContentError } from '../content/content-errors.mjs';
 import {
   limitToolOutput,
   looksLikeTextToolCall,

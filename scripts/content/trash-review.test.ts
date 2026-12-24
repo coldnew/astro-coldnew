@@ -9,7 +9,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { reviewedTrashTarget } from '../src/lib/trash-review';
+import { reviewedTrashTarget } from '../../src/lib/trash-review';
 import { createContentStore } from './content-store.mjs';
 import { stringifyNote } from './note-paths.mjs';
 import { createTrashOperations } from './trash-operations.mjs';

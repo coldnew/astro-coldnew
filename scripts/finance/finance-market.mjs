@@ -1,5 +1,5 @@
 // @ts-check
-import { ContentError } from '../content-store.mjs';
+import { ContentError } from '../content/content-store.mjs';
 import { today } from './finance-store/values.mjs';
 import { moneyMinor } from './finance-store.mjs';
 import { tiingoQuotes, US_SYMBOL } from './finance-tiingo.mjs';

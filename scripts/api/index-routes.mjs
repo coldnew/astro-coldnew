@@ -1,7 +1,7 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
-import { ContentError } from '../content-store.mjs';
-import { toggleTaskLine } from '../task-toggle.mjs';
+import { ContentError } from '../content/content-store.mjs';
+import { toggleTaskLine } from '../content/task-toggle.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /**

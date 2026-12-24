@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { ContentError } from '../content-errors.mjs';
+import { ContentError } from '../content/content-errors.mjs';
 import { errorResponse } from './error-response.mjs';
 
 const missing = path.join(os.tmpdir(), 'error-response-missing', 'x.mdx');

@@ -2,9 +2,9 @@
 /** @import { RouteServices } from './route-services' */
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { ATTACHMENT_EXTENSIONS } from '../attachment-types.mjs';
-import { writeAttachment } from '../attachment-write.mjs';
-import { ContentError } from '../content-store.mjs';
+import { ATTACHMENT_EXTENSIONS } from '../content/attachment-types.mjs';
+import { writeAttachment } from '../content/attachment-write.mjs';
+import { ContentError } from '../content/content-store.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /**

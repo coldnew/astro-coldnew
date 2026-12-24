@@ -2,12 +2,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, realpath, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { parseKnowledge } from '../src/lib/knowledge-syntax.ts';
-import { applyNotePatch, isNotePatch } from '../src/lib/note-patch.ts';
+import { parseKnowledge } from '../../src/lib/knowledge-syntax.ts';
+import { applyNotePatch, isNotePatch } from '../../src/lib/note-patch.ts';
+import { timeNotePhase, timeNotePhaseSync } from '../lib/note-timing.mjs';
 import { ContentError } from './content-errors.mjs';
-import { timeNotePhase, timeNotePhaseSync } from './lib/note-timing.mjs';
 
-/** @import { NotePatch } from '../src/lib/note-patch.ts' */
+/** @import { NotePatch } from '../../src/lib/note-patch.ts' */
 /** @import { ContentStore, NotePayload, StoredPage } from './note-types' */
 
 /**

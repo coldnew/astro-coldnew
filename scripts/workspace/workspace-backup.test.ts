@@ -16,11 +16,11 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterEach, expect, test } from 'vitest';
 import { createChatStore } from '../ai/chat-store.mjs';
-import { createContentStore } from '../content-store.mjs';
-import { createDatabases } from '../databases.mjs';
+import { createContentStore } from '../content/content-store.mjs';
+import { createDatabases } from '../content/databases.mjs';
+import { createLinkRenameOperations } from '../content/link-rename-operations.mjs';
+import { createNoteHistory } from '../content/note-history.mjs';
 import { createFinanceStore } from '../finance/finance-store.mjs';
-import { createLinkRenameOperations } from '../link-rename-operations.mjs';
-import { createNoteHistory } from '../note-history.mjs';
 import { createPublicationStore } from '../publication-store.mjs';
 import {
   createWorkspaceBackup,

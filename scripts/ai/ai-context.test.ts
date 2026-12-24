@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { createContentStore } from '../content-store.mjs';
+import { createContentStore } from '../content/content-store.mjs';
 import { resolveAiContext } from './ai-context.mjs';
 
 const roots: string[] = [];

@@ -1,4 +1,4 @@
-import { isPublicData } from '../../scripts/content-policy.mjs';
+import { isPublicData } from '../../scripts/content/content-policy.mjs';
 import { SITE_TITLE } from '../consts';
 import legacySeries from '../data/legacy-series.json';
 import {

@@ -1,7 +1,7 @@
 // @ts-check
 import { createHash } from 'node:crypto';
 import { localDay } from '../../../src/lib/local-day.mjs';
-import { ContentError } from '../../content-store.mjs';
+import { ContentError } from '../../content/content-store.mjs';
 import { CURRENCIES } from '../finance-currencies.mjs';
 
 /** Input checks and small values shared by the finance store modules. */

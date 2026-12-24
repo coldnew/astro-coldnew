@@ -3,7 +3,7 @@
  * Bank/CSV statement import: parse, map columns, normalise dates and
  * amounts. Plain JS (no TypeScript) so the finance CLIs can load it.
  */
-import { ContentError } from '../content-store.mjs';
+import { ContentError } from '../content/content-store.mjs';
 
 /** @param {string} message */
 const fail = (message) => {

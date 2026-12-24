@@ -6,7 +6,7 @@ import {
   mergePreferences,
   normalizePreferences,
 } from '../../src/lib/note-preferences.ts';
-import { ContentError } from '../content-store.mjs';
+import { ContentError } from '../content/content-store.mjs';
 import { atomicJson } from '../publication-store.mjs';
 
 const defaults = [

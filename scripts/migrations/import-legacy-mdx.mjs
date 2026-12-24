@@ -4,13 +4,13 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { slug } from 'github-slugger';
 import matter from 'gray-matter';
-import { createContentStore } from '../content-store.mjs';
+import { createContentStore } from '../content/content-store.mjs';
 import {
   chooseTitlePath,
   pathRedirects,
   stringifyNote,
-} from '../note-paths.mjs';
-import { noteReferences } from '../note-references.mjs';
+} from '../content/note-paths.mjs';
+import { noteReferences } from '../content/note-references.mjs';
 import { atomicJson } from '../publication-store.mjs';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');

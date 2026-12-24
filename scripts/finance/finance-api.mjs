@@ -3,7 +3,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { ContentError } from '../content-store.mjs';
+import { ContentError } from '../content/content-store.mjs';
 import { createMarketSettings } from '../market-settings.mjs';
 import { createFinanceInbox } from './finance-inbox.mjs';
 import { reviewMarkdown, reviewTitle } from './finance-review-note.mjs';
@@ -12,7 +12,7 @@ import { createFinanceStore, financeMonth } from './finance-store.mjs';
 
 /**
  * @import { FinancePayload } from './finance-types'
- * @import { ContentStore } from '../note-types'
+ * @import { ContentStore } from '../content/note-types'
  * @import { createWorkspaceRegistry } from '../workspace/workspace-registry.mjs'
  */
 

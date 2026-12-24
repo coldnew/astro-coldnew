@@ -1,7 +1,7 @@
 // @ts-check
-import { ContentError } from '../content-store.mjs';
+import { ContentError } from '../content/content-store.mjs';
 
-/** @import { ContentStore } from '../note-types' */
+/** @import { ContentStore } from '../content/note-types' */
 
 /**
  * Source-bound proposal: no frontmatter, no writes, and no stale results.

@@ -5,7 +5,7 @@ import type { Plugin } from 'vite';
 import {
   isPublicData,
   isPublicFile,
-} from '../../../scripts/content-policy.mjs';
+} from '../../../scripts/content/content-policy.mjs';
 
 /**
  * Vite plugin to serve assets from content directories and copy them to dist during build

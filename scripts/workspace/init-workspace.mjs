@@ -8,8 +8,8 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { isPublicFile } from '../content-policy.mjs';
-import { createContentStore } from '../content-store.mjs';
+import { isPublicFile } from '../content/content-policy.mjs';
+import { createContentStore } from '../content/content-store.mjs';
 import { atomicJson, createPublicationStore } from '../publication-store.mjs';
 import { migrateWorkspaceDirectories } from './workspace-layout.mjs';
 import { pagesDir, publicationDir } from './workspace-paths.mjs';

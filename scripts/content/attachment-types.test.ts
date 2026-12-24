@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { formatBytes, safeSrc } from '../src/components/Attachments';
+import { formatBytes, safeSrc } from '../../src/components/Attachments';
 import {
   ATTACHMENT_EXTENSIONS,
   attachmentKind,

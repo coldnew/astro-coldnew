@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { parseKnowledge } from '../src/lib/knowledge-syntax.ts';
+import { parseKnowledge } from '../../src/lib/knowledge-syntax.ts';
 import { createContentStore } from './content-store.mjs';
 import { snapshotDatabaseViews } from './database-snapshot.mjs';
 import { createDatabases } from './databases.mjs';

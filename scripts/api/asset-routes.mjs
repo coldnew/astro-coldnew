@@ -8,8 +8,8 @@ import {
   INLINE,
   MIME_TYPES,
   sandboxed,
-} from '../attachment-types.mjs';
-import { ContentError } from '../content-store.mjs';
+} from '../content/attachment-types.mjs';
+import { ContentError } from '../content/content-store.mjs';
 import { PASS } from './route-table.mjs';
 
 // Whole files up to this size are sent in one piece; larger ones are streamed.

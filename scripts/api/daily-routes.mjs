@@ -7,9 +7,9 @@ import {
   ATTACHMENT_EXTENSIONS,
   attachmentKind,
   MIME_TYPES,
-} from '../attachment-types.mjs';
-import { writeAttachment } from '../attachment-write.mjs';
-import { ContentError } from '../content-errors.mjs';
+} from '../content/attachment-types.mjs';
+import { writeAttachment } from '../content/attachment-write.mjs';
+import { ContentError } from '../content/content-errors.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 const INBOX_FILE_LIMIT = 50 * 1024 * 1024;

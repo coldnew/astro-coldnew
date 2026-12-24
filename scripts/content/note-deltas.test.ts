@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { applyNotePatch } from '../src/lib/note-patch';
+import { applyNotePatch } from '../../src/lib/note-patch';
 import { createNoteDeltas } from './note-deltas.mjs';
 
 const page = {

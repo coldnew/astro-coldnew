@@ -2,7 +2,7 @@
 // FIN-AI01: one sentence → draft transactions. The model only pulls out the
 // words; amounts, dates and names are resolved here, so a draft never holds
 // a number the model computed, and anything unresolved is marked uncertain.
-import { ContentError } from '../content-store.mjs';
+import { ContentError } from '../content/content-store.mjs';
 
 const DIGITS = /** @type {Record<string, number>} */ ({
   零: 0,

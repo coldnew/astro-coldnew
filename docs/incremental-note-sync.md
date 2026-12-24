@@ -25,7 +25,7 @@
 可重複執行：
 
 ```bash
-rtk proxy npx --yes --package=node@24 -c 'rtk proxy node --import tsx scripts/benchmark-note-sync.mjs'
+rtk proxy npx --yes --package=node@24 -c 'rtk proxy node --import tsx scripts/content/benchmark-note-sync.mjs'
 ```
 
 量測只用暫存工作區：500 段、100,390 bytes 的合成文件，修改第 250 段的一個片語。編輯器準備先暖機 5 次、量測 20 次；可靠儲存先暖機 2 次、量測 10 次，輸出中位數、p95 與請求 bytes。磁碟測試保留真實收據與 fsync，結束後清除測試來源。

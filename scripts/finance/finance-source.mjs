@@ -2,7 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ContentError } from '../content-store.mjs';
+import { ContentError } from '../content/content-store.mjs';
 import { CURRENCIES } from './finance-currencies.mjs';
 import {
   canonicalFinanceSource,

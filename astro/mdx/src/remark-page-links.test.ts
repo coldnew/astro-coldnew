@@ -7,7 +7,7 @@ import { createElement } from 'react';
 import * as runtime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, expect, test } from 'vitest';
-import { extractPage } from '../../../scripts/page-index.mjs';
+import { extractPage } from '../../../scripts/content/page-index.mjs';
 import { remarkPageLinks } from './remark-page-links';
 
 const root = mkdtempSync(path.join(os.tmpdir(), 'page-links-'));

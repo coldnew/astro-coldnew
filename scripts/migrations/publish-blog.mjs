@@ -6,8 +6,8 @@ import { readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import matter from 'gray-matter';
-import { isPublicData } from '../content-policy.mjs';
-import { createContentStore } from '../content-store.mjs';
+import { isPublicData } from '../content/content-policy.mjs';
+import { createContentStore } from '../content/content-store.mjs';
 import {
   assetFiles,
   blogSlug,

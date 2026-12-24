@@ -1,8 +1,11 @@
 // @ts-check
 /** @import { ContentStore, PageSummary } from './note-types' */
-/** @import { createPublicationStore } from './publication-store.mjs' */
+/** @import { createPublicationStore } from '../publication-store.mjs' */
 import { createHash } from 'node:crypto';
-import { liveTrashDescendants, trashedWith } from '../src/lib/trash-pages.mjs';
+import {
+  liveTrashDescendants,
+  trashedWith,
+} from '../../src/lib/trash-pages.mjs';
 import { ContentError } from './content-errors.mjs';
 
 const ref = (/** @type {PageSummary} */ page) => ({

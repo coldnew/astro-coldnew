@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { ContentError } from './content-store.mjs';
+import { ContentError } from './content/content-store.mjs';
 
 /**
  * Server-wide market data settings: the Tiingo key and whether closes

@@ -4,9 +4,9 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { planIncrementalMdx } from '../src/components/cms/incremental-mdx.ts';
-import { loadMdx } from '../src/components/cms/mdx-adapter.ts';
-import { createNotePatch } from '../src/lib/note-patch.ts';
+import { planIncrementalMdx } from '../../src/components/cms/incremental-mdx.ts';
+import { loadMdx } from '../../src/components/cms/mdx-adapter.ts';
+import { createNotePatch } from '../../src/lib/note-patch.ts';
 import { createContentStore } from './content-store.mjs';
 import { createReliableNoteSave } from './reliable-note-save.mjs';
 

@@ -420,7 +420,7 @@ test.each([
     'rtk',
     ['proxy', process.execPath, '--input-type=module', '-e', code],
     {
-      cwd: fileURLToPath(new URL('..', import.meta.url)),
+      cwd: fileURLToPath(new URL('../..', import.meta.url)),
       stdio: ['ignore', 'pipe', 'pipe'],
     }
   );

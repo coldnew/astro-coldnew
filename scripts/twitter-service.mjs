@@ -8,7 +8,7 @@ import {
   X_VIDEO,
 } from '../src/components/cms/x-post-model.ts';
 import { safePostLink } from '../src/components/x-post-links.ts';
-import { ContentError } from './content-store.mjs';
+import { ContentError } from './content/content-store.mjs';
 
 /**
  * @import { XPostSnapshot } from '../src/components/cms/x-post-model.ts'

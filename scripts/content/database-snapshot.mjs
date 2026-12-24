@@ -1,8 +1,8 @@
 // @ts-check
 /** @import { ContentStore } from './note-types' */
-import { readComponent } from '../src/components/cms/component-registry.ts';
-import { applyView, display, TITLE } from '../src/lib/database-model.ts';
-import { parseKnowledge } from '../src/lib/knowledge-syntax.ts';
+import { readComponent } from '../../src/components/cms/component-registry.ts';
+import { applyView, display, TITLE } from '../../src/lib/database-model.ts';
+import { parseKnowledge } from '../../src/lib/knowledge-syntax.ts';
 import { createDatabases } from './databases.mjs';
 
 const quote = (/** @type {unknown} */ value) =>

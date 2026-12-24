@@ -3,7 +3,7 @@ import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium, firefox } from 'playwright';
 import { blogCalendarDate } from '../../src/lib/blog-date.ts';
-import { createContentStore } from '../content-store.mjs';
+import { createContentStore } from '../content/content-store.mjs';
 import {
   createPublicationStore,
   publishedAssetPath,

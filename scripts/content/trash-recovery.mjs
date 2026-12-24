@@ -14,14 +14,14 @@ import {
   matchesTrashGroup,
   trashedWith,
   trashRoots,
-} from '../src/lib/trash-pages.mjs';
+} from '../../src/lib/trash-pages.mjs';
 import { ContentError } from './content-errors.mjs';
 
 /**
  * @import { ContentStore, PageSummary } from './note-types.d.ts'
- * @import { createPublicationStore } from './publication-store.mjs'
+ * @import { createPublicationStore } from '../publication-store.mjs'
  * @import { createTrashOperations } from './trash-operations.mjs'
- * @import { PurgeResult, TrashMoveResult, TrashTarget } from '../src/lib/trash-results.ts'
+ * @import { PurgeResult, TrashMoveResult, TrashTarget } from '../../src/lib/trash-results.ts'
  */
 
 /**

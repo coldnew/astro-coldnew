@@ -15,7 +15,7 @@ import {
 import { isIP } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { ContentError } from './content-errors.mjs';
+import { ContentError } from './content/content-errors.mjs';
 
 /**
  * Read-only access to Git repositories for the AI agent (AI13a).

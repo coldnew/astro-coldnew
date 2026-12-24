@@ -49,39 +49,42 @@ import { createStreamRoutes } from '../api/stream-routes.mjs';
 import { createTrashRoutes } from '../api/trash-routes.mjs';
 import { createUploadRoutes } from '../api/upload-routes.mjs';
 import { createWorkspaceRoutes } from '../api/workspace-routes.mjs';
-import { ATTACHMENT_EXTENSIONS, attachmentKind } from '../attachment-types.mjs';
-import { writeAttachment } from '../attachment-write.mjs';
 import { createBlogDeployer } from '../blog-deploy.mjs';
 import { createBookmarkService } from '../bookmark-service.mjs';
-import { createCardCache } from '../card-cache.mjs';
-import { ContentError, createContentStore } from '../content-store.mjs';
-import { createDailyNotes } from '../daily-notes.mjs';
-import { createDatabases } from '../databases.mjs';
-import { createDiagramStore } from '../diagram-store.mjs';
-import { createDiagramTools } from '../diagram-tools.mjs';
-import { createFinanceApi } from '../finance/finance-api.mjs';
-import { createGitNoteRestore } from '../git-note-restore.mjs';
-import { createGitHubService } from '../github-service.mjs';
-import { heifToJpeg } from '../heif-image.mjs';
-import { createInbox } from '../inbox.mjs';
-import { createLeetCodeImporter } from '../leetcode-importer.mjs';
-import { createLeetCodeService } from '../leetcode-service.mjs';
-import { timeNotePhase } from '../lib/note-timing.mjs';
-import { createLinkRenameOperations } from '../link-rename-operations.mjs';
-import { createNoteDeltas } from '../note-deltas.mjs';
-import { createNoteHistory } from '../note-history.mjs';
+import {
+  ATTACHMENT_EXTENSIONS,
+  attachmentKind,
+} from '../content/attachment-types.mjs';
+import { writeAttachment } from '../content/attachment-write.mjs';
+import { createCardCache } from '../content/card-cache.mjs';
+import { ContentError, createContentStore } from '../content/content-store.mjs';
+import { createDailyNotes } from '../content/daily-notes.mjs';
+import { createDatabases } from '../content/databases.mjs';
+import { createDiagramStore } from '../content/diagram-store.mjs';
+import { createDiagramTools } from '../content/diagram-tools.mjs';
+import { createGitNoteRestore } from '../content/git-note-restore.mjs';
+import { heifToJpeg } from '../content/heif-image.mjs';
+import { createInbox } from '../content/inbox.mjs';
+import { createLinkRenameOperations } from '../content/link-rename-operations.mjs';
+import { createNoteDeltas } from '../content/note-deltas.mjs';
+import { createNoteHistory } from '../content/note-history.mjs';
 import {
   stringifyNote,
   titleFileName,
   validWorkspaceId,
-} from '../note-paths.mjs';
-import { createPageIndex } from '../page-index.mjs';
+} from '../content/note-paths.mjs';
+import { createPageIndex } from '../content/page-index.mjs';
+import { createReliableNoteSave } from '../content/reliable-note-save.mjs';
+import { createTrashOperations } from '../content/trash-operations.mjs';
+import { createTrashRecovery } from '../content/trash-recovery.mjs';
+import { createTrashReview } from '../content/trash-review.mjs';
+import { createFinanceApi } from '../finance/finance-api.mjs';
+import { createGitHubService } from '../github-service.mjs';
+import { createLeetCodeImporter } from '../leetcode-importer.mjs';
+import { createLeetCodeService } from '../leetcode-service.mjs';
+import { timeNotePhase } from '../lib/note-timing.mjs';
 import { createPublicationStore } from '../publication-store.mjs';
-import { createReliableNoteSave } from '../reliable-note-save.mjs';
 import { createRepoCache, createRepoTools } from '../repo-access.mjs';
-import { createTrashOperations } from '../trash-operations.mjs';
-import { createTrashRecovery } from '../trash-recovery.mjs';
-import { createTrashReview } from '../trash-review.mjs';
 import { createTwitterService } from '../twitter-service.mjs';
 import { createBlueprintService } from './workspace-blueprints.mjs';
 import { createWorkspaceGit } from './workspace-git.mjs';
@@ -93,7 +96,7 @@ import { createWorkspaceWatcher } from './workspace-watcher.mjs';
 
 /** @import { IncomingMessage, ServerResponse } from 'node:http' */
 /** @import { RouteServices } from '../api/route-services' */
-/** @import { StoredPage } from '../note-types' */
+/** @import { StoredPage } from '../content/note-types' */
 
 /**
  * @param {{ root?: string, publicationsRoot?: string, htmlProvider?: () => Promise<string>, serveRoot?: boolean, renderPreview?: (...args: any[]) => Promise<string>, deploy?: boolean, commitOnPublish?: boolean, browserOrigin?: string, agentApiOrigin?: () => Promise<string>, agentApiToken?: string, logAgentTool?: (run: import('../ai/agent-tool-contract.mjs').ToolRun & { turnId: string }) => void, agentWorker?: { origin: string, token: string }, agentToolContracts?: Record<string, import('../ai/agent-tool-contract.mjs').ToolContract>, serverVersion?: () => import('../server-version.mjs').ServerVersion }} options

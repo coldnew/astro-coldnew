@@ -4,7 +4,7 @@ import { resolveAiContext } from '../ai/ai-context.mjs';
 import { requestAiProfile, withAiProfile } from '../ai/ai-profile.mjs';
 import { generatePageSummary } from '../ai/ai-summary.mjs';
 import { suggestPageTags } from '../ai/ai-tags.mjs';
-import { HTML_SANDBOX_CSP } from '../attachment-types.mjs';
+import { HTML_SANDBOX_CSP } from '../content/attachment-types.mjs';
 import {
   parseTransactions,
   readReceipt,

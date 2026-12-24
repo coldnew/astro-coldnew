@@ -227,8 +227,8 @@ test('SIGKILL after primary commit retains original unprepared link scope and re
       '-e',
       `
     import {writeFile} from 'node:fs/promises';
-    import {createContentStore} from './scripts/content-store.mjs';
-    import {createLinkRenameOperations} from './scripts/link-rename-operations.mjs';
+    import {createContentStore} from './scripts/content/content-store.mjs';
+    import {createLinkRenameOperations} from './scripts/content/link-rename-operations.mjs';
     const store=createContentStore(${JSON.stringify(f.pages)},{workspaceLayout:false});
     const tracker=createLinkRenameOperations({directory:${JSON.stringify(f.directory)},store,checkpoint:async()=>{
       await writeFile(${JSON.stringify(marker)},'ready');

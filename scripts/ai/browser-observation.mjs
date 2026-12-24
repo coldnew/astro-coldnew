@@ -1,5 +1,5 @@
 // @ts-check
-import { ContentError } from '../content-errors.mjs';
+import { ContentError } from '../content/content-errors.mjs';
 
 const MAX_SCREENSHOT_BYTES = 2 * 1024 * 1024;
 

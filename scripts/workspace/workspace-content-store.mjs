@@ -1,5 +1,5 @@
 // @ts-check
-/** @import { ContentStore, NotePayload, PageSummary, StoredPage } from '../note-types' */
+/** @import { ContentStore, NotePayload, PageSummary, StoredPage } from '../content/note-types' */
 import { createHash, randomUUID } from 'node:crypto';
 import {
   link,
@@ -10,15 +10,15 @@ import {
   unlink,
 } from 'node:fs/promises';
 import path from 'node:path';
-import { writeAttachment } from '../attachment-write.mjs';
-import { ContentError } from '../content-errors.mjs';
+import { writeAttachment } from '../content/attachment-write.mjs';
+import { ContentError } from '../content/content-errors.mjs';
 import {
   atomicNoteJson,
   chooseTitlePath,
   pathRedirectState,
   pathRedirects,
-} from '../note-paths.mjs';
-import { localReference, noteReferences } from '../note-references.mjs';
+} from '../content/note-paths.mjs';
+import { localReference, noteReferences } from '../content/note-references.mjs';
 import { withWorkspaceSource } from './workspace-transition.mjs';
 
 const hash = (/** @type {string} */ raw) =>

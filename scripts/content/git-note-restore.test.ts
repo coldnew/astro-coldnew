@@ -14,12 +14,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, expect, test } from 'vitest';
+import { createWorkspaceGit } from '../workspace/workspace-git.mjs';
 import { createContentStore } from './content-store.mjs';
 import { createGitNoteRestore } from './git-note-restore.mjs';
 import { createNoteHistory } from './note-history.mjs';
 import { stringifyNote } from './note-paths.mjs';
 import { createReliableNoteSave } from './reliable-note-save.mjs';
-import { createWorkspaceGit } from './workspace/workspace-git.mjs';
 
 const execute = promisify(execFile);
 const roots: string[] = [];

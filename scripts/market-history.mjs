@@ -1,5 +1,5 @@
 // @ts-check
-import { ContentError } from './content-store.mjs';
+import { ContentError } from './content/content-store.mjs';
 import { today } from './finance/finance-store/values.mjs';
 
 /**

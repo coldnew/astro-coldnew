@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * @import { PageSummary } from '../note-types'
+ * @import { PageSummary } from '../content/note-types'
  * @import { CommitOutcome, ToolArgs, ToolContext } from './chat-note-tools.mjs'
  * @import { Chat } from './chat-store.mjs'
  */
@@ -8,8 +8,8 @@ import { randomUUID } from 'node:crypto';
 import { readImage } from '../../src/components/cms/image-model.ts';
 import { searchPages } from '../../src/components/cms/quick-search.ts';
 import { parseKnowledge } from '../../src/lib/knowledge-syntax.ts';
-import { ContentError } from '../content-errors.mjs';
-import { DIAGRAM_TOOL_NAMES } from '../diagram-tools.mjs';
+import { ContentError } from '../content/content-errors.mjs';
+import { DIAGRAM_TOOL_NAMES } from '../content/diagram-tools.mjs';
 import { REPO_TOOLS } from '../repo-access.mjs';
 import {
   limitToolOutput,

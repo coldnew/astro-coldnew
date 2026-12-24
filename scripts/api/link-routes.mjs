@@ -1,8 +1,11 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
-import { ContentError } from '../content-store.mjs';
-import { backlinks, excerpt } from '../page-backlinks.mjs';
-import { findTitleMentions, linkMention } from '../unlinked-mentions.mjs';
+import { ContentError } from '../content/content-store.mjs';
+import { backlinks, excerpt } from '../content/page-backlinks.mjs';
+import {
+  findTitleMentions,
+  linkMention,
+} from '../content/unlinked-mentions.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /**

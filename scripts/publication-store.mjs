@@ -1,5 +1,5 @@
 // @ts-check
-/** @import { StoredPage } from './note-types' */
+/** @import { StoredPage } from './content/note-types' */
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -12,13 +12,13 @@ import { unified } from 'unified';
 import { localDay } from '../src/lib/local-day.mjs';
 import { hasUnresolvedOfflineReferences } from '../src/lib/offline-attachment-refs.ts';
 import { projectPublicAnnotations } from '../src/lib/public-annotations.mjs';
-import { atomicJson } from './atomic-json.mjs';
-import { ATTACHMENT_EXTENSIONS } from './attachment-types.mjs';
-import { writeAttachment } from './attachment-write.mjs';
+import { atomicJson } from './content/atomic-json.mjs';
+import { ATTACHMENT_EXTENSIONS } from './content/attachment-types.mjs';
+import { writeAttachment } from './content/attachment-write.mjs';
 
-export { atomicJson } from './atomic-json.mjs';
+export { atomicJson } from './content/atomic-json.mjs';
 
-import { ContentError, createContentStore } from './content-store.mjs';
+import { ContentError, createContentStore } from './content/content-store.mjs';
 import { withPublicationLock } from './publication-lock.mjs';
 
 /**
@@ -657,7 +657,7 @@ export function createPublicationStore(
         // Loaded lazily: it needs TypeScript sources, and export-blog runs this
         // module under plain node.
         const { snapshotDatabaseViews } = await import(
-          './database-snapshot.mjs'
+          './content/database-snapshot.mjs'
         );
         const markdown = await snapshotDatabaseViews(page.markdown, {
           store: notes,

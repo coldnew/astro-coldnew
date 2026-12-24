@@ -1,5 +1,5 @@
 // @ts-check
-import { ContentError } from '../content-errors.mjs';
+import { ContentError } from '../content/content-errors.mjs';
 
 const states = new Set(['viewing', 'editing', 'closed']);
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;

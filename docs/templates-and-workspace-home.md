@@ -13,7 +13,7 @@
 | 資料庫列 | schema.defaults、rowTemplate、新列正文與屬性 | 統一範本服務及欄位映射，避免與一般／每日範本各自演進 |
 | 工作區首頁 | 名稱、說明、新筆記、未儲存草稿、最近開啟與最近編輯 | 目前 JSX 固定，沒有可保存的區塊排序／隱藏或指定首頁頁面 |
 
-依據：src/lib/templates.ts、CmsApp.tsx 的 applyTemplate／空白頁選擇器／cms-workspace-home、scripts/daily-notes.mjs、databases.mjs、workspace-registry.mjs。本次是程式碼盤點，不表示已驗證完整介面或重現所有使用問題。
+依據：src/lib/templates.ts、CmsApp.tsx 的 applyTemplate／空白頁選擇器／cms-workspace-home、scripts/content/daily-notes.mjs、databases.mjs、workspace-registry.mjs。本次是程式碼盤點，不表示已驗證完整介面或重現所有使用問題。
 
 產品目標是讓「研究筆記、會議、文章草稿、專案、工作區入口」可以重複建立；維持單人使用、MDX 為內容來源、設定與必要 JSON 可進 Git、新內容私人。範本更新不會自動改寫已建立的筆記。
 
@@ -111,7 +111,7 @@ export type WorkspaceBlueprint = {
     title: string;
     icon?: string;
     rowTemplateKey?: string; // 對應 templates[].key，實例化後寫入 database.rowTemplate
-    properties: DatabasePropertySchema[]; // 沿用既有 scripts/databases.mjs 結構
+    properties: DatabasePropertySchema[]; // 沿用既有 scripts/content/databases.mjs 結構
     views: DatabaseViewConfig[]; // 表格、看板、日曆、清單等檢視與預設 filter/sort
     defaults?: Record<string, unknown>;
   }>;

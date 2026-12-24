@@ -14,9 +14,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterEach, expect, test } from 'vitest';
+import { createWorkspaceContentStore } from '../workspace/workspace-content-store.mjs';
 import { createContentStore } from './content-store.mjs';
 import { atomicNoteJson } from './note-paths.mjs';
-import { createWorkspaceContentStore } from './workspace/workspace-content-store.mjs';
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -311,7 +311,7 @@ for (const action of ['rename', 'transfer']) {
       const marker = path.join(f.workspace, 'ready');
       const script = `
         import { createContentStore } from ${JSON.stringify(new URL('./content-store.mjs', import.meta.url).href)};
-        import { createWorkspaceContentStore } from ${JSON.stringify(new URL('./workspace/workspace-content-store.mjs', import.meta.url).href)};
+        import { createWorkspaceContentStore } from ${JSON.stringify(new URL('../workspace/workspace-content-store.mjs', import.meta.url).href)};
         import { atomicNoteJson } from ${JSON.stringify(new URL('./note-paths.mjs', import.meta.url).href)};
         import { writeFile } from 'node:fs/promises';
         import path from 'node:path';

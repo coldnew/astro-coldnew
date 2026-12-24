@@ -1,7 +1,7 @@
 // @ts-check
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { ContentError } from './content-errors.mjs';
+import { ContentError } from './content/content-errors.mjs';
 
 const execute = promisify(execFile);
 

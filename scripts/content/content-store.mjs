@@ -5,12 +5,12 @@ import {
   liveTrashDescendants,
   matchesTrashGroup,
   trashedWith,
-} from '../src/lib/trash-pages.mjs';
+} from '../../src/lib/trash-pages.mjs';
+import { timeNotePhase, timeNotePhaseSync } from '../lib/note-timing.mjs';
+import { createWorkspaceContentStore } from '../workspace/workspace-content-store.mjs';
+import { withWorkspaceSource } from '../workspace/workspace-transition.mjs';
 import { ContentError } from './content-errors.mjs';
-import { timeNotePhase, timeNotePhaseSync } from './lib/note-timing.mjs';
 import { stringifyNote } from './note-paths.mjs';
-import { createWorkspaceContentStore } from './workspace/workspace-content-store.mjs';
-import { withWorkspaceSource } from './workspace/workspace-transition.mjs';
 
 export { ContentError } from './content-errors.mjs';
 

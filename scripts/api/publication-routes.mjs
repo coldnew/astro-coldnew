@@ -10,9 +10,9 @@ import {
   INLINE,
   MIME_TYPES,
   sandboxed,
-} from '../attachment-types.mjs';
-import { ContentError } from '../content-store.mjs';
-import { snapshotDatabaseViews } from '../database-snapshot.mjs';
+} from '../content/attachment-types.mjs';
+import { ContentError } from '../content/content-store.mjs';
+import { snapshotDatabaseViews } from '../content/database-snapshot.mjs';
 import {
   pageLinks,
   projectMetadata,

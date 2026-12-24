@@ -1,7 +1,7 @@
 // @ts-check
 import { fromHtml } from 'hast-util-from-html';
 import sharp from 'sharp';
-import { ContentError } from './content-store.mjs';
+import { ContentError } from './content/content-store.mjs';
 
 const PAGE_LIMIT = 2 * 1024 * 1024;
 const IMAGE_LIMIT = 10 * 1024 * 1024;

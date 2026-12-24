@@ -1,5 +1,5 @@
 // @ts-check
-/** @import { ContentStore } from '../note-types' */
+/** @import { ContentStore } from '../content/note-types' */
 /** @import { createWorkspaceRegistry } from './workspace-registry.mjs' */
 import {
   getBuiltinBlueprint,
@@ -8,7 +8,7 @@ import {
   validateBlueprint,
 } from '../../src/lib/workspace-blueprints.ts';
 import { workspaceFeatures } from '../../src/lib/workspace-features.ts';
-import { ContentError } from '../content-errors.mjs';
+import { ContentError } from '../content/content-errors.mjs';
 
 export {
   BLANK_BLUEPRINT,

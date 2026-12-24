@@ -1,5 +1,5 @@
 // @ts-check
-import { createNotePatch } from '../src/lib/note-patch.ts';
+import { createNotePatch } from '../../src/lib/note-patch.ts';
 
 /**
  * @typedef {{ id: string, workspaceId: string, path: string, revision: string, markdown: string, frontmatter: Record<string, unknown>, previewUrl: string }} DeltaPage

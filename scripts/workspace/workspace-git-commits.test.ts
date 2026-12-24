@@ -12,8 +12,8 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { afterEach, expect, test } from 'vitest';
-import { createContentStore } from '../content-store.mjs';
-import { gitProcessGroupActive } from '../git-commit-worker.mjs';
+import { createContentStore } from '../content/content-store.mjs';
+import { gitProcessGroupActive } from '../content/git-commit-worker.mjs';
 import { createWorkspaceGit } from './workspace-git.mjs';
 
 const execute = promisify(execFile);

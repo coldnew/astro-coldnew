@@ -12,7 +12,7 @@ import {
 } from '../../src/lib/note-preferences.ts';
 import { workspaceFeatures } from '../../src/lib/workspace-features.ts';
 import { parseAiProfile } from '../ai/ai-profile.mjs';
-import { ContentError } from '../content-store.mjs';
+import { ContentError } from '../content/content-store.mjs';
 import { applyNotionImport, planNotionImport } from '../notion-importer.mjs';
 import { parseJsonObject } from './json-body.mjs';
 

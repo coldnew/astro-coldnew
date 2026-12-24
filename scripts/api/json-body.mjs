@@ -1,5 +1,5 @@
 // @ts-check
-import { ContentError } from '../content-errors.mjs';
+import { ContentError } from '../content/content-errors.mjs';
 
 /**
  * A JSON request body. Text that is not JSON is refused with 400 here, where

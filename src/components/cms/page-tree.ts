@@ -1,4 +1,4 @@
-import { comparePages } from '../../../scripts/page-position.mjs';
+import { comparePages } from '../../../scripts/content/page-position.mjs';
 
 export type TreePage = {
   id: string;

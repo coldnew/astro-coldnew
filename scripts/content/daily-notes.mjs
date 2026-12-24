@@ -1,7 +1,7 @@
 // @ts-check
 /** @import { ContentStore, NotePayload, StoredPage } from './note-types' */
-import { isValidDay } from '../src/lib/date-mention.ts';
-import { instantiateTemplate } from '../src/lib/templates.ts';
+import { isValidDay } from '../../src/lib/date-mention.ts';
+import { instantiateTemplate } from '../../src/lib/templates.ts';
 import { ContentError } from './content-errors.mjs';
 
 const ROOT_TITLE = '每日筆記';

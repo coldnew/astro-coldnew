@@ -2,9 +2,9 @@
 /** @import { RouteServices } from './route-services' */
 import { timingSafeEqual } from 'node:crypto';
 import { searchPages } from '../../src/components/cms/quick-search.ts';
-import { ContentError } from '../content-store.mjs';
+import { ContentError } from '../content/content-store.mjs';
+import { exportNotes } from '../content/note-export.mjs';
 import { noteTimingHeader, timeNoteSave } from '../lib/note-timing.mjs';
-import { exportNotes } from '../note-export.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /**

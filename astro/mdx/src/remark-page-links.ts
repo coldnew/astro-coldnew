@@ -7,7 +7,7 @@ import { visit } from 'unist-util-visit';
 import {
   isPublicData,
   isPublicFile,
-} from '../../../scripts/content-policy.mjs';
+} from '../../../scripts/content/content-policy.mjs';
 import { generatedContentDir } from '../../../scripts/workspace/workspace-paths.mjs';
 
 export function remarkPageLinks(options: { root?: string } = {}) {

@@ -1,7 +1,10 @@
 import { getCollection } from 'astro:content';
 import fs from 'node:fs';
 import path from 'node:path';
-import { isPublicData, isPublicFile } from '../../scripts/content-policy.mjs';
+import {
+  isPublicData,
+  isPublicFile,
+} from '../../scripts/content/content-policy.mjs';
 import {
   generatedContentDir,
   pagesDir,

@@ -1,6 +1,6 @@
 // @ts-check
 /** @import { ContentStore, NotePayload } from './note-types' */
-import { safeMdx } from './ai/chat-agent.mjs';
+import { safeMdx } from '../ai/chat-agent.mjs';
 import { ContentError } from './content-errors.mjs';
 
 const pad = (/** @type {number} */ value) => String(value).padStart(2, '0');

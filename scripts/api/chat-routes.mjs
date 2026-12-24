@@ -6,7 +6,7 @@ import { localDay } from '../../src/lib/local-day.mjs';
 import { requestAiProfile, withAiProfile } from '../ai/ai-profile.mjs';
 import { safeMdx } from '../ai/chat-agent.mjs';
 import { checkAiMdx } from '../ai/chat-note-tools.mjs';
-import { ContentError } from '../content-store.mjs';
+import { ContentError } from '../content/content-store.mjs';
 import {
   parseJsonBody,
   parseJsonObject,

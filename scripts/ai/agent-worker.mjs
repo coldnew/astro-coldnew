@@ -7,7 +7,10 @@
  */
 import { timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
-import { createDiagramTools, DIAGRAM_TOOL_NAMES } from '../diagram-tools.mjs';
+import {
+  createDiagramTools,
+  DIAGRAM_TOOL_NAMES,
+} from '../content/diagram-tools.mjs';
 import {
   createRepoCache,
   createRepoTools,

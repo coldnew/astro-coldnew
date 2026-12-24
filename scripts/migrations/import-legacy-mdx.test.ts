@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import matter from 'gray-matter';
 import { afterEach, expect, test } from 'vitest';
-import { createContentStore } from '../content-store.mjs';
+import { createContentStore } from '../content/content-store.mjs';
 import { importLegacyMdx } from './import-legacy-mdx.mjs';
 
 const roots: string[] = [];

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createContentStore } from './content-store.mjs';
+import { createContentStore } from './content/content-store.mjs';
 import { createLeetCodeImporter } from './leetcode-importer.mjs';
 import {
   createBlueprintService,

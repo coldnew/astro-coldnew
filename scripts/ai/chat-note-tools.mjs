@@ -1,5 +1,5 @@
 // @ts-check
-/** @import { ContentStore, NotePayload, PageSummary, StoredPage } from '../note-types' */
+/** @import { ContentStore, NotePayload, PageSummary, StoredPage } from '../content/note-types' */
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
@@ -10,7 +10,7 @@ import { COMPONENTS } from '../../src/components/cms/component-registry.ts';
 import { lineDiff } from '../../src/components/cms/line-diff.ts';
 import { parseKnowledge } from '../../src/lib/knowledge-syntax.ts';
 import { localDay } from '../../src/lib/local-day.mjs';
-import { ContentError } from '../content-errors.mjs';
+import { ContentError } from '../content/content-errors.mjs';
 
 /**
  * Tools that let the chat AI read the workspace's note files and, when the

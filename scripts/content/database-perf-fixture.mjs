@@ -1,5 +1,5 @@
 // Shared 5,000-row database fixture. The unit suite uses it for correctness;
-// scripts/perf-database.mjs uses it to measure the 100 ms product target
+// scripts/content/perf-database.mjs uses it to measure the 100 ms product target
 // without competing test workers.
 import { mkdtemp } from 'node:fs/promises';
 import os from 'node:os';

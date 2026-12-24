@@ -1,7 +1,7 @@
 // @ts-check
 /** @import { EventStream, RouteServices } from './route-services' */
 import { randomUUID } from 'node:crypto';
-import { ContentError } from '../content-store.mjs';
+import { ContentError } from '../content/content-store.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /**

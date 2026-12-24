@@ -1,8 +1,8 @@
 // @ts-check
 /** @import { ContentStore, NotePayload, PageSummary, StoredPage } from './note-types' */
-/** @import { DatabaseRowTemplate, Property, Row, Schema, Value, View } from '../src/lib/database-model.ts' */
+/** @import { DatabaseRowTemplate, Property, Row, Schema, Value, View } from '../../src/lib/database-model.ts' */
 import { isDeepStrictEqual } from 'node:util';
-import { parseCsv, toCsv, unguard } from '../src/lib/csv.ts';
+import { parseCsv, toCsv, unguard } from '../../src/lib/csv.ts';
 import {
   applyView,
   BLANK_ROW,
@@ -14,9 +14,9 @@ import {
   renameKey,
   rollup,
   TITLE,
-} from '../src/lib/database-model.ts';
-import { parseFormula, runFormula } from '../src/lib/formula.ts';
-import { instantiateTemplate, templateTitle } from '../src/lib/templates.ts';
+} from '../../src/lib/database-model.ts';
+import { parseFormula, runFormula } from '../../src/lib/formula.ts';
+import { instantiateTemplate, templateTitle } from '../../src/lib/templates.ts';
 import { ContentError } from './content-errors.mjs';
 import { createDatabaseOperations } from './database-operations.mjs';
 

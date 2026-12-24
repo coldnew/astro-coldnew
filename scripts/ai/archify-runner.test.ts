@@ -3,8 +3,11 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { createDiagramStore } from '../diagram-store.mjs';
-import { createDiagramTools, MAX_DIAGRAM_ATTEMPTS } from '../diagram-tools.mjs';
+import { createDiagramStore } from '../content/diagram-store.mjs';
+import {
+  createDiagramTools,
+  MAX_DIAGRAM_ATTEMPTS,
+} from '../content/diagram-tools.mjs';
 import { createRepoCache, createRepoTools } from '../repo-access.mjs';
 import {
   classifyDiagnostic,

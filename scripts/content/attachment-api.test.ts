@@ -12,7 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { afterEach, expect, test } from 'vitest';
-import { createWorkspaceApi } from './workspace/workspace-api.mjs';
+import { createWorkspaceApi } from '../workspace/workspace-api.mjs';
 
 const cleanups: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -142,7 +142,7 @@ test('real HEIC becomes a displayable JPEG, or a clear unsupported-decoder error
   const { origin, pages } = await setup();
   await writeFile(path.join(pages, 'note.mdx'), 'Original note.');
   const heic = await readFile(
-    new URL('./fixtures/image.heic', import.meta.url)
+    new URL('../fixtures/image.heic', import.meta.url)
   );
   const response = await fetch(`${origin}/api/workspace/upload`, {
     method: 'POST',

@@ -1,6 +1,6 @@
 // @ts-check
 /** @import { GitSession, RemoteConfirmation, RemoteOperationServices, RemoteRecord } from './workspace-git-types' */
-import { gitProcessGroupActive } from '../git-commit-worker.mjs';
+import { gitProcessGroupActive } from '../content/git-commit-worker.mjs';
 
 /**
  * Transfer into an operation ref first; reconcile tracking with an explicit CAS.

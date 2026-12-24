@@ -1,5 +1,5 @@
 // @ts-check
-import { ContentError } from '../content-errors.mjs';
+import { ContentError } from '../content/content-errors.mjs';
 
 /**
  * A Node filesystem error (or one relayed from a worker) carries a code such
