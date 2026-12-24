@@ -161,6 +161,13 @@ test('a deploy left running by a stopped server is redone on resume', async () =
   expect((await f.deployer.status('a')).page).toBe('live');
 });
 
+test('status() names the deploy target without secrets', async () => {
+  const f = await setup();
+  const { target } = await f.deployer.status();
+  expect(target?.branch).toBe('master');
+  expect(target?.repo).toMatch(/^[\w.-]+\/[\w.-]+$/);
+});
+
 test('pages() reports every published article with the same states as status()', async () => {
   const f = await setup();
   f.entries.b = { snapshot: 'b1' };

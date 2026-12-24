@@ -1622,7 +1622,7 @@ Tag 評估：本次只新增規劃，不發版；MNT 各項為內部重構，完
 - [x] SET05 顯示有效設定與系統診斷。驗收：工作區／公開快照路徑、監聽位址、埠、設定來源、版本與立即／重啟／下次建置生效可辨識；不回傳 secrets，檔案路徑先唯讀；無法讀取的狀態與 AI 連線錯誤分開。（依賴 SET02／SET04）
 - [x] SET06 保護遠端設定與管理操作。驗收：依 SYS07 選定的單人擁有者方案驗證設定讀寫、模型測試、診斷及維護 API；Origin 檢查不是認證，保留本機啟動／復原方式與 ZeroTier 的明確使用邊界，不引入多人 RBAC。（與 SYS07 合併）（CON02 2026-12-24：與 SYS07 是同一件事，併入 SYS07 追蹤）
 - [ ] SET07 接入資料維護設定。驗收：顯示來源／快取區分、備份範圍及最近結果；索引重建、孤立附件報告與復原先預覽影響，不直接刪來源；一般匯出預設排除金鑰，清除瀏覽器偏好不連帶清除未恢復草稿。（與 SYS01／SYS05 合併，依賴 SET06）
-- [ ] SET08 分開 Blog 設定與部署操作。驗收：作者／網站 metadata 預設與部署目標先稽核再開放編輯，顯示待建置／待部署；保存設定不發布文章、不變更既有 URL、不 push；與 AS04／AS05 及 SYS08–SYS10 共用規則。（依賴 SET04）
+- [x] SET08 分開 Blog 設定與部署操作。驗收：作者／網站 metadata 預設與部署目標先稽核再開放編輯，顯示待建置／待部署；保存設定不發布文章、不變更既有 URL、不 push；與 AS04／AS05 及 SYS08–SYS10 共用規則。（依賴 SET04）
 - [ ] SET09 評估具名 AI provider／模型 profile 與能力診斷。驗收：先確認實際多模型需求；若採用，profile 各自保存憑證、預設模型及測試 revision，不跨 profile 洩漏金鑰，錯誤提示與現有 AI 狀態共用。不能把新增 provider 數量當作改善可用性的替代。（延後；依賴 SET01–SET03）（CON02 延期：等確認需要多模型時再做）
 
 ## 盤古之白：原生 CSS 間距優先（僅規劃，取代先前 build-time 預設）
@@ -3794,3 +3794,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] PUB01 完成紀錄（2026-12-25）：稽核寫在 `docs/publication-delivery.md`「PUB01 稽核」。manifest 150 篇（原記 142）key 皆為 pageId、url 無重複；154 個快照引用都在；`state.json` live 150 篇與 manifest 一致。列出 manifest／withdrawn／snapshot／job／收據責任、既有能力、三個缺口（部署目標寫死、收據無獨立檔、舊快照未清）與 v2 遷移／復原規則。只讀資料，未改程式。Tag 決策：none。
 - [x] SET05 完成紀錄（2026-12-25）：`GET /api/workspace/server-version` 加上 `setup`（工作區、公開快照、`server-settings.json` 路徑、監聽位址、`NOTES_ALSO_HTTP_PORT`、`NOTES_ALLOW_FROM`；只有路徑與位址，不含金鑰或憑證路徑）；設定 › 關於顯示「伺服器設定」區塊（唯讀）與生效時機說明（啟動參數需重啟、AI／行情儲存即生效、網站內容下次部署）。版本與伺服器 commit 已在關於（SRV01）；AI 連線錯誤在 AI 頁，與伺服器狀態讀取失敗（「無法連到伺服器」）分開。驗證：`verify-notes-about` 新增伺服器設定斷言（Chromium），test:fast 1,740。Tag 決策：patch。
 - [x] SET04 完成紀錄（2026-12-25）：設定對話框早已按範圍分組（個人／工作區／伺服器／此裝置／筆記 App），每頁標題下有範圍說明；本次核對各頁實際來源並寫入 `docs/settings-review.md`「SET04 現況」表（偏好與工作區在 `workspaces.json`、伺服器各 JSON、單頁 frontmatter、公開網站為建置時設定），註明啟動參數不覆蓋持久設定、清除瀏覽器狀態不刪 IndexedDB 草稿。沒有加新開關。只改文件。Tag 決策：none。
+- [x] SET08 完成紀錄（2026-12-25）：稽核寫在 `docs/settings-review.md`「SET08 稽核」：網站 metadata 是程式碼（`astro.config.mjs`、`src/consts.ts`），影響 canonical 與網址，維持以 commit 修改、不做表單；部署目標由 `BLOG_PAGES_REPO`／`deploy.sh` 決定。`blog-deploy` 的 `status()` 加 `target`（repo、branch），設定 › Blog 部署唯讀顯示，原有「待部署」「最近確認上線」不變。儲存設定不發布不部署。驗證：`blog-deploy` 新增 target 測試（15 tests），tsc、scripts 型別檢查。Tag 決策：patch。

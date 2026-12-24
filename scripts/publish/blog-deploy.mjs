@@ -640,6 +640,8 @@ export function createBlogDeployer({
       lastSteps: state.lastSteps ?? [],
       pending,
       siteUrl,
+      // shortcut: deploy.sh pushes to master; make the branch a setting if a site ever needs another.
+      target: { repo: pagesRepo, branch: 'master' },
     };
     if (pageId === undefined) return view;
     const current = (await manifest()).entries?.[pageId]?.snapshot ?? null;

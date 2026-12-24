@@ -4,6 +4,7 @@ import { STAGE_LABELS } from './PublicationPanel';
 type DeployStatus = {
   pending: boolean;
   siteUrl: string;
+  target?: { repo: string; branch: string };
   job: null | {
     id?: string;
     state: 'running' | 'succeeded' | 'failed' | 'interrupted';
@@ -341,6 +342,18 @@ export function DeploySettings() {
               {status.siteUrl}
             </a>
           </dd>
+          {status.target && (
+            <>
+              <dt>部署目標</dt>
+              <dd>
+                <code>{status.target.repo}</code>・
+                <code>{status.target.branch}</code>
+                <span className="notes-about-note">
+                  （由伺服器啟動設定決定；發布文章只排入部署，不會改變目標或既有網址）
+                </span>
+              </dd>
+            </>
+          )}
         </dl>
       )}
       {foreign && (
