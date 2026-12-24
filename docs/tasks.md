@@ -3721,3 +3721,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] PWA-LS01 不再重現（2026-12-24，Carryseed）：開啟「面試相關」後連續重開 App 兩次，搜尋的「最近開啟」仍列出面試相關與上一次的 skills 收集。先前的遺失可能是當時重開手勢沒有真正結束 App；不另改程式。
 - [x] NOTES-UI7 設定裡的連結用 iOS 色（2026-12-24，Carryseed）。另記：本輪 Carryseed 上頁面設定、「…」選單又出現空白，重啟模擬器（`carryseed stop`／`start`）後連開三次都完整畫出（像素量測），判定為模擬器長時間執行後的記憶體壓力，不是程式問題；本輪試的延後開啟、選單加 layer 等改動都已撤回。之後 Carryseed 上看到整片空白，先重啟模擬器再判斷。發布決策：patch。
 
+- [x] CON03-MNT04c 從 CmsApp.tsx 拆出發布狀態與行內 AI（2026-12-24）：`useSelectedPublication`（publication-status.ts）、`createInlineAiActions`（inline-ai-actions.ts，約 380 行原樣搬移）。CmsApp.tsx 11,623 → 11,259 行。頁面樹早已在 PageTree.tsx／use-page-tree.ts。剩下的存檔與本機草稿（writeDraft／offerDraft／applyDraft／resumeLocalDraft 等約 680 行）要傳入約 70 個值，照搬會更難讀；下一步應先把筆記文件狀態（form、markdown、dirty、mode、revision 等）收進一個自有狀態的 hook，再拆存檔。發布決策：none（純重構，無使用者可見變更）。
