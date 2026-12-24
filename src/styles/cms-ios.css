@@ -183,6 +183,10 @@
   .cms-mobile-workspace-picker select { appearance: none; width: 100%; min-width: 0; min-height: 44px; padding: 0 22px 0 4px; border: 0; background: transparent; color: var(--ios-tint); font: inherit; font-size: 16px; font-weight: 600; text-overflow: ellipsis; }
   .cms-mobile-workspace-picker svg { position: absolute; right: 4px; pointer-events: none; color: var(--ios-tint); }
   .cms-topbar :is(.cms-mobile-workspace-picker, .cms-workspace-home-link)[hidden] { display: none; }
+  /* 帳本 and 日記 homes: the workspace name is the title, with the switch arrow after it. */
+  .cms-shell:has(.fin-app, .diary-home) .cms-mobile-workspace-picker { flex: 0 1 auto; }
+  .cms-shell:has(.fin-app, .diary-home) .cms-mobile-workspace-picker select { field-sizing: content; max-width: 60vw; color: var(--ios-label); font-size: 17px; font-weight: 600; }
+  .cms-shell:has(.fin-app) .cms-topbar > span { display: none; }
   .cms-main { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .cms-main:has(.cms-workspace-home) { background: var(--ios-grouped); }
   .cms-workspace-home { padding: 24px 16px 32px; }
