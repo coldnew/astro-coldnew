@@ -85,3 +85,42 @@ export function usePublicationStates() {
   }, [refresh, busy]);
   return { pages, refresh };
 }
+
+/**
+ * Publication status of the open page: every page's state, the open one's,
+ * and whether its saved note differs from its public snapshot.
+ */
+export function useSelectedPublication({
+  pageId,
+  path,
+  revision,
+  enabled,
+}: {
+  pageId?: string;
+  path: string;
+  revision?: string;
+  enabled: boolean;
+}) {
+  const { pages, refresh } = usePublicationStates();
+  const selected = pageId ? pages[pageId] : undefined;
+  const state = pagePublicationState(pageId, pages, enabled);
+  const [changed, setChanged] = useState(false);
+  const snapshot = selected?.publishedAt;
+  useEffect(() => {
+    setChanged(false);
+    if (!path || !snapshot) return;
+    const abort = new AbortController();
+    fetch(
+      // The revision re-checks after every save.
+      `/api/workspace/publication?path=${encodeURIComponent(path)}&revision=${encodeURIComponent(revision ?? '')}`,
+      { signal: abort.signal }
+    )
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result) => {
+        if (result) setChanged(result.changed === true);
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [path, snapshot, revision]);
+  return { pages, refresh, selected, state, changed };
+}

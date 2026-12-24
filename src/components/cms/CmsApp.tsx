@@ -255,8 +255,7 @@ import {
 } from './post-values';
 import {
   PUBLICATION_LABELS,
-  pagePublicationState,
-  usePublicationStates,
+  useSelectedPublication,
 } from './publication-status';
 import { QuickCapture } from './QuickCapture';
 import { type QuickCommand, QuickSwitcher } from './QuickSwitcher';
@@ -894,36 +893,18 @@ export function CmsApp() {
   const selectedPostDates = selectedPost
     ? getPostTimelineDates(selectedPost)
     : null;
-  const { pages: publicationPages, refresh: refreshPublication } =
-    usePublicationStates();
-  const selectedPublication = selectedPost
-    ? publicationPages[selectedPost.id]
-    : undefined;
-  const selectedPublicationState = pagePublicationState(
-    selectedPost?.id,
-    publicationPages,
-    publishingEnabled
-  );
-  // A published page whose saved note differs from its public snapshot.
-  const [publicationChanged, setPublicationChanged] = useState(false);
-  const selectedPublicationSnapshot = selectedPublication?.publishedAt;
-  const selectedPostRevision = selectedPost?.revision;
-  useEffect(() => {
-    setPublicationChanged(false);
-    if (!selectedPath || !selectedPublicationSnapshot) return;
-    const abort = new AbortController();
-    fetch(
-      // The revision re-checks after every save.
-      `/api/workspace/publication?path=${encodeURIComponent(selectedPath)}&revision=${encodeURIComponent(selectedPostRevision ?? '')}`,
-      { signal: abort.signal }
-    )
-      .then((response) => (response.ok ? response.json() : null))
-      .then((result) => {
-        if (result) setPublicationChanged(result.changed === true);
-      })
-      .catch(() => {});
-    return () => abort.abort();
-  }, [selectedPath, selectedPublicationSnapshot, selectedPostRevision]);
+  const {
+    pages: publicationPages,
+    refresh: refreshPublication,
+    selected: selectedPublication,
+    state: selectedPublicationState,
+    changed: publicationChanged,
+  } = useSelectedPublication({
+    pageId: selectedPost?.id,
+    path: selectedPath,
+    revision: selectedPost?.revision,
+    enabled: publishingEnabled,
+  });
   const annotationController = useContextAnnotations({
     editor,
     session: mdxSession,
