@@ -30,6 +30,7 @@ import { setTimeout as delay } from 'node:timers/promises';
  *   error?: string,
  *   log?: string[],
  *   commit?: string,
+ *   source?: { commit: string | null, dirty: boolean | null },
  *   pages?: PagesRun,
  *   steps?: DeployStep[],
  * }} DeployJob
@@ -468,12 +469,27 @@ export function createBlogDeployer({
     )
       .then((out) => out.trim())
       .catch(() => '');
+    // The source this build came from, as the build itself recorded it.
+    const info = await readFile(
+      path.join(deployRepo, 'build-info.json'),
+      'utf8'
+    )
+      .then((text) => JSON.parse(text))
+      .catch(() => null);
     await update((state) => {
       state.job = {
         .../** @type {DeployJob} */ (state.job),
         stage: 'waiting-live',
         log,
         ...(commit ? { commit } : {}),
+        ...(info?.deployId === id
+          ? {
+              source: {
+                commit: info.commit ?? null,
+                dirty: info.dirty ?? null,
+              },
+            }
+          : {}),
         steps: [
           ...(state.job?.steps ?? []),
           {
@@ -604,6 +620,7 @@ export function createBlogDeployer({
       job: job && {
         id: job.id,
         commit: job.commit,
+        source: job.source,
         pages: job.pages,
         steps: job.steps ?? [],
         state: running

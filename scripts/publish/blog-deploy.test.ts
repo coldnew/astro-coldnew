@@ -18,7 +18,10 @@ async function setup({ exit = 0, serve = true } = {}) {
   // Fake deploy: prints the real script's stage lines and records its id.
   await writeFile(
     script,
-    `import { appendFileSync } from 'node:fs';
+    `import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+const repo = ${JSON.stringify(path.join(root, 'ref', 'coldnew.github.io'))};
+mkdirSync(repo, { recursive: true });
+writeFileSync(repo + '/build-info.json', JSON.stringify({ commit: 'c0ffee', dirty: true, deployId: process.env.BLOG_DEPLOY_ID }));
 console.log('Building site...');
 console.log('Syncing exact static output to deploy repo...');
 console.log('Committing deploy changes...');
@@ -75,6 +78,8 @@ test('publishing deploys and marks the article live only after the site serves t
     job: { state: 'succeeded', stage: 'live' },
   });
   expect(await f.runs()).toHaveLength(1);
+  // The job keeps the source the build recorded, dirty tree included.
+  expect(status.job?.source).toEqual({ commit: 'c0ffee', dirty: true });
 
   // A newer publish of the same article is pending until deployed again.
   f.entries.a = { snapshot: 'a2' };

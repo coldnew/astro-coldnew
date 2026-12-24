@@ -107,9 +107,10 @@ if git -C "$TARGET_DIR" diff --cached --quiet; then
   exit 0
 fi
 
-source_commit_full="$(git -C "$ROOT_DIR" rev-parse HEAD)"
-source_commit_short="$(git -C "$ROOT_DIR" rev-parse --short HEAD)"
-source_subject="$(git -C "$ROOT_DIR" log -1 --pretty=%s)"
+# The commit that was built (from build-info), not HEAD now: HEAD may move during a long build.
+read -r source_commit_full source_dirty source_deploy_id < <(node -e 'const i = require(process.argv[1]); console.log(i.commit || "unknown", i.dirty === false ? "false" : "true", i.deployId || "-")' "$DIST_DIR/build-info.json")
+source_commit_short="${source_commit_full:0:7}"
+source_subject="$(git -C "$ROOT_DIR" log -1 --pretty=%s "$source_commit_full" 2>/dev/null || echo unknown)"
 deployed_at="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 
 # The rebuilt index contains only the artifact and explicit compatibility URLs.
@@ -118,6 +119,8 @@ git -C "$TARGET_DIR" commit \
   -m "chore: deploy site (${source_commit_short})" \
   -m "Deployed-At: ${deployed_at}" \
   -m "Source-Commit: ${source_commit_full}" \
+  -m "Source-Dirty: ${source_dirty}" \
+  -m "Deploy-Id: ${source_deploy_id}" \
   -m "Source-Subject: ${source_subject}"
 
 step "git push origin master"

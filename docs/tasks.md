@@ -1468,7 +1468,7 @@ The primary product is a private notes system. Blog is a versioned export of sel
 
 - [x] SYS08 發布面板顯示目前內容／公開快照／線上版本。驗收：正文、公開 metadata、附件及引用依賴差異可審閱，私人資料庫列不被連帶公開，未部署的快照不能標成已上線。（129；依賴 SYS01／SYS02）
 - [x] SYS09 固定快照預覽與發布恢復操作。驗收：選定版本預覽不因後續編輯漂移；發布失敗可重試，撤稿／回復舊公開版本有預覽與明確待部署狀態，檔案來源及快照保持一致。（129 延伸；依賴 SYS04／SYS08）
-- [ ] SYS10 固化部署產物與狀態追蹤。驗收：乾淨來源 commit、快照清單、建置驗證、推送結果、Pages workflow 與線上 build-info 可對應同一產物；失敗保留資訊並可重試，編輯或儲存不觸發部署；沿用 AS01–AS12 的 SEO／AEO 任務。（依賴 SYS08／SYS09）
+- [x] SYS10 固化部署產物與狀態追蹤。驗收：乾淨來源 commit、快照清單、建置驗證、推送結果、Pages workflow 與線上 build-info 可對應同一產物；失敗保留資訊並可重試，編輯或儲存不觸發部署；沿用 AS01–AS12 的 SEO／AEO 任務。（依賴 SYS08／SYS09）
 
 ### C：整合 AI 的寫作流程
 
@@ -3746,3 +3746,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] SYS16-NEWKB 觸控裝置新筆記標題（2026-12-24）：iOS 不允許程式開鍵盤，而選取中的預設標題讓第一下點擊只出現剪下／拷貝選單。觸控裝置（pointer: coarse）新筆記改為空白標題＋「未命名筆記」placeholder，桌面不變。Carryseed 上點一下標題即出現鍵盤，標題與正文存檔正確；暫存筆記已移到垃圾桶。mobile-topbar、ios-selection、local-drafts、drafts、commands、workspace-paths、save-state 通過。發布決策：patch。
 
 - [x] SYS09 完成（2026-12-28）：固定快照預覽（以 snapshot hash 開啟）與部署失敗「重新上線」原已存在；新增 publications.reinstate 與 /api/cms/reinstate，撤稿後可預覽並原封不動恢復先前快照（以快照 digest 防止過期操作，恢復後照常排入部署、顯示待上線）。測試：publication-store 新增恢復測試，verify-notes-publication 撤稿後恢復並確認快照相同；test:run 1875 全過。發布決策：minor（新增可見功能）。
+
+- [x] SYS10 完成（2026-12-28）：既有部署已以 deployId 串起 build-info.json、job 的快照清單（entries）、推送 commit 與 Pages run，失敗保留 log 並可重試，只有發布／撤稿／恢復會呼叫 deployer.request。補上缺口：deploy.sh 的 Source-Commit 改讀 dist/build-info.json（實際建置的 commit，HEAD 可能在長建置中移動），新增 Source-Dirty 與 Deploy-Id trailer；deployer job 記錄 source {commit, dirty}（僅在 deployId 相符時），發布面板顯示。測試：blog-deploy 斷言 source；deploy.sh 只經語法檢查與 trailer 解析的單獨測試，未實際部署。AS01–AS12 未變。發布決策：patch。

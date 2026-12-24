@@ -36,6 +36,7 @@ type Deployment = {
     finishedAt?: string;
     error?: string;
     log?: string[];
+    source?: { commit: string | null; dirty: boolean | null };
   };
   live: null | { at: string };
 };
@@ -353,6 +354,13 @@ export function PublicationPanel({
               <>
                 {' · 網站最後上線 '}
                 {new Date(deployment.live.at).toLocaleString('zh-TW')}
+                {deployment.job?.source?.commit && (
+                  <>
+                    {'，原始碼 '}
+                    <code>{deployment.job.source.commit.slice(0, 7)}</code>
+                    {deployment.job.source.dirty && '（含未提交的修改）'}
+                  </>
+                )}
               </>
             )}
           </p>
