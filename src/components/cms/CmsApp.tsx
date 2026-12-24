@@ -7138,13 +7138,17 @@ export function CmsApp() {
                       }（發布於 ${new Date(
                         selectedPublication.publishedAt
                       ).toLocaleString('zh-TW')}）`
-                    : publishingEnabled
-                      ? '這篇筆記尚未發布到 Blog'
-                      : '此工作區的筆記不會發布到 Blog'
+                    : selectedPost.frontmatter?.seriesSlug
+                      ? '系列頁：底下的子頁面是各篇文章，這一頁本身不發布'
+                      : publishingEnabled
+                        ? '這篇筆記尚未發布到 Blog'
+                        : '此工作區的筆記不會發布到 Blog'
                 }
               >
                 <Globe size={12} aria-hidden="true" />
-                {PUBLICATION_LABELS[selectedPublicationState]}
+                {selectedPost.frontmatter?.seriesSlug && !selectedPublication
+                  ? '系列'
+                  : PUBLICATION_LABELS[selectedPublicationState]}
                 {publicationChanged && selectedPublication
                   ? ' · 有未發布修改'
                   : ''}
@@ -9202,6 +9206,7 @@ export function CmsApp() {
             {selectedPost?.frontmatter?.seriesSlug &&
             !selectedPost.deletedAt ? (
               <SeriesView
+                title={selectedPost.title}
                 chapters={allPosts
                   .filter(
                     (page) =>

@@ -8,16 +8,25 @@ import {
 
 type Chapter = { id: string; path: string; title: string };
 
+/** "Zybo 開發記錄: 硬體介紹" under "Zybo 開發記錄" reads as "硬體介紹". */
+export function chapterName(title: string, series: string) {
+  if (!series || !title.toLowerCase().startsWith(series.toLowerCase()))
+    return title;
+  return title.slice(series.length).replace(/^[\s:：\-–—|]+/, '') || title;
+}
+
 /**
  * The chapter list on a series page: the child pages in tree order, each
  * with its number and where it stands on the blog, plus "next chapter".
  */
 export function SeriesView({
+  title: seriesTitle,
   chapters,
   publication,
   onOpen,
   onAdd,
 }: {
+  title: string;
   chapters: Chapter[];
   publication: Record<string, PagePublication>;
   onOpen: (path: string) => void;
@@ -39,7 +48,7 @@ export function SeriesView({
     <section className="cms-series" aria-label="系列章節">
       <header>
         <strong>系列章節</strong>
-        <span>{chapters.length} 篇 · 拖曳側欄調整順序</span>
+        <span>{chapters.length} 篇 · 順序跟著頁面樹</span>
       </header>
       {chapters.length ? (
         <ol>
@@ -49,7 +58,9 @@ export function SeriesView({
               <li key={chapter.id}>
                 <button type="button" onClick={() => onOpen(chapter.path)}>
                   <span className="cms-series-number">{index + 1}</span>
-                  <span className="cms-series-title">{chapter.title}</span>
+                  <span className="cms-series-title">
+                    {chapterName(chapter.title, seriesTitle)}
+                  </span>
                   <span className={`cms-series-state is-${state}`}>
                     {PUBLICATION_LABELS[state]}
                   </span>

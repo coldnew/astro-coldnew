@@ -21,6 +21,7 @@ export type WorkspacePage = TreePage & {
   icon?: string;
   template?: boolean;
   favorite?: boolean;
+  frontmatter?: Record<string, unknown>;
 };
 export type PageMove = {
   path: string;
@@ -290,6 +291,9 @@ export function PageTree({
             )}
             <span>{page.title}</span>
             {page.template && <small className="cms-tree-badge">範本</small>}
+            {Boolean(page.frontmatter?.seriesSlug) && (
+              <small className="cms-tree-badge">系列</small>
+            )}
             {(() => {
               const state = publication?.[page.id]?.state;
               if (!state || !PUBLIC_STATES.has(state)) return null;
