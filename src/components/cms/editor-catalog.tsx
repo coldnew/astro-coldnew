@@ -150,7 +150,7 @@ export const MARKS = [
 
 export const KNOWLEDGE_SNIPPETS: Record<string, string> = {
   ExcerptBoundary: '{/* more */}',
-  KnowledgeCallout: '> [!NOTE]\n> Write here.\n',
+  KnowledgeCallout: '> [!NOTE]\n',
   KnowledgeToggle:
     '<details>\n<summary>切換標題</summary>\n\n內容\n\n</details>',
   Columns2:

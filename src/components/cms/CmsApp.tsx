@@ -6972,7 +6972,9 @@ export function CmsApp() {
                       : view === 'chat'
                         ? chats.find((chat) => chat.id === chatId)?.title ||
                           'AI 對話'
-                        : '首頁')}
+                        : activeRef.current
+                          ? '未命名筆記'
+                          : '首頁')}
           </span>
           {activeRef.current && (
             <DocumentOutline
