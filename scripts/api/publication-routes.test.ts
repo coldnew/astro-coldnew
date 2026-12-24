@@ -41,6 +41,7 @@ const renderPreview = async (
     frontmatter: page.frontmatter,
     options: Object.keys(options).sort(),
     snapshot: options.snapshot,
+    back: options.back,
   })}</pre>`;
 const setup = (api: Record<string, unknown> = { renderPreview }) =>
   startApi({ files: FILES, api });
@@ -410,6 +411,7 @@ test('the publication preview renders only a published snapshot', async () => {
   // Links only reach published pages; the private page has none.
   expect(scrub(view)).toMatchInlineSnapshot(`
     {
+      "back": "/notes?workspace=blog&path=linker.mdx",
       "frontmatter": {
         "date": "<time>",
         "id": "linker",
@@ -419,6 +421,7 @@ test('the publication preview renders only a published snapshot', async () => {
       "markdown": "看 [公開文章](page:post)。
     ",
       "options": [
+        "back",
         "root",
         "snapshot",
       ],
@@ -663,6 +666,7 @@ test('GET preview renders any saved page privately with publish metadata', async
   expect(response.headers['cache-control']).toBeUndefined();
   expect(scrub(rendered(response.body))).toMatchInlineSnapshot(`
     {
+      "back": "/notes?workspace=blog&path=private.mdx",
       "frontmatter": {
         "id": "private",
         "published": true,
@@ -671,6 +675,7 @@ test('GET preview renders any saved page privately with publish metadata', async
       "markdown": "私人內容。
     ",
       "options": [
+        "back",
         "finance",
         "root",
         "store",

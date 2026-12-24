@@ -22,6 +22,13 @@ import {
 import { parseJsonObject } from './json-body.mjs';
 import { PASS } from './route-table.mjs';
 
+/** The note's address in the notes app, so a preview opened in place can return to it. */
+const notesUrl = (
+  /** @type {{ workspaceId: string; path: string } | undefined} */ page
+) =>
+  page &&
+  `/notes?workspace=${encodeURIComponent(page.workspaceId)}&path=${encodeURIComponent(page.path)}`;
+
 /**
  * The summary a publish of the saved note would project. Dispatched on its
  * own, ahead of the other publication routes, where its `if` block stood.
@@ -249,6 +256,9 @@ export function createPublicationRoutes({
             `/preview/publication?page=${encodeURIComponent(id)}&snapshot=${entry.snapshot}`,
           ])
         );
+        const source = (await store.list()).find(
+          (page) => page.id === saved.pageId
+        );
         res.setHeader('Cache-Control', 'no-store');
         sendHtml(
           res,
@@ -259,7 +269,11 @@ export function createPublicationRoutes({
               markdown: projected.markdown,
               frontmatter: projected.metadata,
             },
-            { root: BLOG_DIR, snapshot: { hash, links } }
+            {
+              root: BLOG_DIR,
+              snapshot: { hash, links },
+              back: notesUrl(source),
+            }
           )
         );
         return;
@@ -390,6 +404,7 @@ export function createPublicationRoutes({
               store,
               root: BLOG_DIR,
               finance,
+              back: notesUrl(summary),
             }
           )
         );

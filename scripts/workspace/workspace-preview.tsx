@@ -26,7 +26,7 @@ import { CURRENCIES } from '../finance/finance-currencies.mjs';
 
 export async function renderWorkspacePreview(
   page: any,
-  { root, finance, snapshot }: any,
+  { root, finance, snapshot, back }: any,
   assets: { css: string[]; script: string }
 ) {
   function workspaceReferences() {
@@ -147,6 +147,12 @@ export async function renderWorkspacePreview(
   });
   const body = (
     <>
+      {/* The home-screen app opens previews in place, with no browser back button. */}
+      {back && (
+        <p className="mb-4 text-sm">
+          <a href={back}>‹ 返回筆記</a>
+        </p>
+      )}
       {snapshot && (
         <p role="status" className="mb-4 text-sm text-fd-muted-foreground">
           固定公開快照內容預覽 · {snapshot.hash.slice(0, 10)} ·
