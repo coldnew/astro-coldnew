@@ -230,6 +230,9 @@ export function QuickSwitcher({
         />
         <button type="button" aria-label="關閉快速搜尋" onClick={onClose}>
           <X size={18} aria-hidden="true" />
+          <span className="cms-quick-cancel" aria-hidden="true">
+            取消
+          </span>
         </button>
       </div>
       <div className="cms-quick-options">

@@ -190,6 +190,7 @@ p.notes-ai-connection[data-tone=error] { border-left-color: var(--cms-c-d44c47);
 .cms-quick-switcher .cms-quick-search input { flex: 1; min-width: 0; margin: 0; padding: 2px 0; border: 0; border-radius: 0; outline: none; box-shadow: none; background: transparent; color: var(--cms-text); font: inherit; font-size: 16px; }
 .cms-quick-search button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding: 4px; border: 0; border-radius: 4px; background: transparent; color: var(--cms-text-faint-2); cursor: pointer; }
 .cms-quick-search button:hover { background: var(--cms-surface-muted); }
+.cms-quick-cancel { display: none; }
 .cms-quick-options { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 16px; border-bottom: 1px solid var(--cms-c-efefed); color: var(--cms-text-muted); font-size: 12px; }
 .cms-quick-options label { display: inline-flex; align-items: center; gap: 6px; }
 .cms-quick-switcher > [role=listbox] { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px; }

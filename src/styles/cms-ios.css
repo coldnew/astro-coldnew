@@ -115,6 +115,16 @@
   /* Quick search: a sheet from the top with an iOS search field. */
   .cms-quick-switcher { border: 0; border-radius: 14px; box-shadow: 0 10px 40px var(--ios-shadow); font-family: inherit; font-size: 17px; }
   .cms-quick-switcher input { font-size: 17px; }
+  /* iOS search field: grey rounded field with the glass inside, 取消 beside it. */
+  .cms-quick-search { position: relative; gap: 8px; padding: 10px 12px 8px; border-bottom: 0; color: var(--ios-label-2); }
+  .cms-quick-search > svg { position: absolute; left: 20px; pointer-events: none; }
+  .cms-quick-switcher .cms-quick-search input { min-height: 36px; padding: 0 8px 0 30px; border-radius: 10px; background: var(--ios-fill); color: var(--ios-label); }
+  .cms-quick-switcher .cms-quick-search input:focus { outline: none; box-shadow: none; }
+  .cms-quick-search button { min-width: 0; padding: 4px 2px; background: none; color: var(--ios-tint); font: inherit; font-size: 17px; }
+  .cms-quick-search button:hover { background: none; }
+  .cms-quick-search button svg { display: none; }
+  .cms-quick-cancel { display: inline; }
+  .cms-quick-options { padding: 0 16px 8px; border-bottom: .5px solid var(--ios-separator); }
 
   /* Workspace home: large title and a grouped list. */
   .cms-workspace-home h1 { font-size: 34px; font-weight: 700; letter-spacing: .2px; color: var(--ios-label); }
