@@ -7821,6 +7821,9 @@ export function CmsApp() {
         {view === 'notes' && !activeRef.current && !selectedPath && (
           <NotesHome
             workspaceName={currentWorkspace?.name}
+            workspaces={appWorkspaces}
+            workspaceId={workspaceId}
+            onSwitchWorkspace={switchWorkspace}
             publishingEnabled={publishingEnabled}
             busy={saving || uploadingImages > 0}
             onNew={() => newPost()}

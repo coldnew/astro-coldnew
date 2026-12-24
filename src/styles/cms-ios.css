@@ -200,6 +200,12 @@
   .cms-recent-page small { margin: 0; flex: 0 0 auto; }
   /* Home as an Apple Notes list grouped by date; search, 頁面 and 新筆記 live on the tab bar only. */
   .cms-topbar > .cms-quick-trigger, .cms-sidebar > .cms-search-field { display: none; }
+  /* Notes home: no navigation bar; the large title is the workspace switch. */
+  .cms-shell:has(.cms-workspace-home) .cms-topbar { display: none; }
+  .cms-workspace-home { padding-top: calc(env(safe-area-inset-top) + 8px); }
+  .cms-home-title { position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+  .cms-home-title svg { flex: 0 0 auto; color: var(--ios-tint); }
+  .cms-home-title select { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 16px; }
   .cms-note-row {
     display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 60px;
     padding: 10px 16px; border: 0; background: var(--ios-cell); color: var(--ios-label); font: inherit; text-align: left;

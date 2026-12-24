@@ -1,10 +1,14 @@
-import { FileText } from 'lucide-react';
+import { ChevronDown, FileText } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import type { NoteDraft } from './note-drafts';
 import type { PostSummary } from './post-values';
 
 type Props = {
   workspaceName?: string;
+  /** On a phone the large title switches between these, as in Notes' folders. */
+  workspaces?: { id: string; name: string }[];
+  workspaceId?: string;
+  onSwitchWorkspace?: (id: string) => void;
   publishingEnabled: boolean;
   busy: boolean;
   onNew: () => void;
@@ -141,6 +145,9 @@ function PageCard({
 /** A workspace's home: new note, unsaved drafts, recent pages (moved out of CmsApp, MNT04). */
 export function NotesHome({
   workspaceName,
+  workspaces = [],
+  workspaceId,
+  onSwitchWorkspace,
   publishingEnabled,
   busy,
   onNew,
@@ -170,7 +177,28 @@ export function NotesHome({
         page.modifiedAt;
   return (
     <section className="cms-workspace-home">
-      <h1>{workspaceName}</h1>
+      {phone && workspaces.length > 1 && onSwitchWorkspace ? (
+        <h1>
+          <label className="cms-home-title">
+            {workspaceName}
+            <ChevronDown size={22} aria-hidden="true" />
+            <select
+              aria-label="切換工作區"
+              value={workspaceId}
+              disabled={busy}
+              onChange={(event) => onSwitchWorkspace(event.target.value)}
+            >
+              {workspaces.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </h1>
+      ) : (
+        <h1>{workspaceName}</h1>
+      )}
       {!phone && (
         <p>
           {publishingEnabled
