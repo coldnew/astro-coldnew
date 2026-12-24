@@ -56,3 +56,23 @@
 使用隔離 workspace、本機 bare Git repo／假 GitHub API 做主要驗證，避免每次測試都推正式站。GitHub 目標驗證另以明確設定及授權進行。涵蓋發布→關閉瀏覽器→重啟→建置→push／workflow／CDN 核對，並測認證失敗、遠端分歧、離線、中斷、重試、快速重複發布及舊工作遲到。
 
 以同一頁做改標題／檔名／移資料夾／跨 workspace／撤稿重發演練，驗證 pageId 不變時既有 URL 按政策保持，圖檔可載入，內部連結與 metadata／canonical／RSS／sitemap 一致。複製頁不繼承網址，草稿及私人資料不進產物。每個小 task 獨立 commit；本文件本身不實作功能。
+
+## PUB01 稽核（2026-12-25）
+
+對照上面的設計，現況如下（以本機實際資料核對，未修改任何發布資料）。
+
+| 資料 | 位置 | 責任 | 現況 |
+|---|---|---|---|
+| manifest | `workspace/publications/blog/manifest.json`（`version: 1`，進 Git） | pageId → `exportPath`／`url`／`snapshot`／`sourcePath`／`publishedAt`；網址的唯一來源 | 150 篇，key 一律等於 pageId（34 篇沿用 `legacy:` id），pageId 與 url 皆無重複 |
+| withdrawn | manifest 內 `withdrawn` | 撤稿頁保留原網址與最後公開快照，再發布沿用原 `exportPath`，可「恢復先前的公開版本」（SYS09） | 4 篇 |
+| snapshot | `snapshots/<digest>.json`（不可變，內容定址） | 正文、metadata、附件清單的公開版本；匯出與預覽只讀快照 | 154 個引用全部存在；另有 155 個舊版本無人引用（3.9 MB） |
+| job／live | `.generated/blog-deploy/state.json`（runtime，不進 Git） | 單一部署佇列、步驟與 log；`live` 只在網站回應這次 build-info 後才寫入各頁 snapshot | `live.entries` 150 篇全部等於 manifest 的 snapshot |
+| 部署收據 | 部署 repo 的 commit（SYS10） | 記錄實際建置的來源 commit 與工作樹是否乾淨 | 沒有獨立的收據檔 |
+
+- **網址不重算**：`export-blog.mjs` 直接用 manifest 的 `exportPath`／`url`，改檔名或標題不會改網址；舊 slug 的轉址由 `legacy-redirects.mjs` 負責。設計當時的 142 篇現為 150 篇，全部可按 pageId 對照。
+- **已有能力**：穩定 pageId、撤稿保留網址、恢復公開版本、持久部署佇列、上線確認、發布前差異（SYS08）、私人工作區不能匯出。
+- **缺口**：
+  1. 部署目標仍寫死在 `deploy.sh`（repo `coldnew/coldnew.github.io`、分支 `master`），不能從設定改。
+  2. 部署收據只在部署 repo 的 commit 訊息，`state.json` 不進 Git；遺失 `.generated` 後可由下一次部署的 build-info 重建 live，但歷史收據要從部署 repo 的 Git log 找。
+  3. 無人引用的舊快照沒有清理；目前很小，不必處理。若要清，只能刪不在 manifest、withdrawn、`live.entries` 與執行中 job 的快照。
+- **版本遷移／復原規則**：manifest 讀取時只接受 `version: 1`，其他版本拒絕讀取而不是猜測（`publication-store.mjs`）。未來 `version: 2` 必須：先寫遷移函式把 v1 逐欄轉換並保留所有 pageId、`exportPath`、`url`；寫入前把原檔另存 `manifest.v1.json`；遷移後比對每頁 url 與 snapshot 不變才換檔（原子 rename）。復原就是把 `manifest.v1.json` 換回，快照目錄是內容定址、只增不改，所以不需要另外還原。
