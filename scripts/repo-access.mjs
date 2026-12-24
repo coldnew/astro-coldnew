@@ -16,6 +16,7 @@ import { isIP } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { ContentError } from './content/content-errors.mjs';
+import { workspaceDir } from './workspace/workspace-paths.mjs';
 
 /**
  * Read-only access to Git repositories for the AI agent (AI13a).
@@ -404,10 +405,15 @@ function linkMode(origin) {
 /**
  * Resolves a local repository: inside an allowed folder after following
  * symlinks, and its top level must be inside one too.
+ * The notes workspace is never a repository AI may read: its Git history
+ * holds every workspace, private and 理財 included.
  * @param {unknown} input
- * @param {{ folders?: string[], home?: string }} [options]
+ * @param {{ folders?: string[], home?: string, denied?: string[] }} [options]
  */
-export async function resolveLocalRepo(input, { folders, home } = {}) {
+export async function resolveLocalRepo(
+  input,
+  { folders, home, denied = [workspaceDir()] } = {}
+) {
   const homeDir = home ?? os.homedir();
   const expanded = expandHome(input, homeDir);
   if (!path.isAbsolute(expanded) || expanded.includes('\0'))
@@ -444,6 +450,15 @@ export async function resolveLocalRepo(input, { folders, home } = {}) {
       403,
       'repo_forbidden'
     );
+  for (const entry of denied) {
+    const blocked = await realpath(entry).catch(() => path.resolve(entry));
+    if (inside(blocked, root) || inside(blocked, real))
+      throw repoError(
+        '筆記工作區不能當作 repository 讀取',
+        403,
+        'repo_forbidden'
+      );
+  }
   return root;
 }
 
@@ -819,8 +834,14 @@ export const REPO_TOOLS = [
  * @param {() => Promise<{ repoFolders?: string[], repoRemote?: boolean }>} options.settings
  * @param {ReturnType<typeof createRepoCache>} options.cache
  * @param {string} [options.home]
+ * @param {string[]} [options.denied] folders AI may never read as a repository
  */
-export function createRepoTools({ settings, cache, home = os.homedir() }) {
+export function createRepoTools({
+  settings,
+  cache,
+  home = os.homedir(),
+  denied = [workspaceDir()],
+}) {
   /** @param {Record<string, any>} args @param {RepoContext} context */
   async function cloneCheckout(args, context) {
     const current = await settings();
@@ -976,6 +997,7 @@ export function createRepoTools({ settings, cache, home = os.homedir() }) {
       const root = await resolveLocalRepo(raw, {
         folders: current.repoFolders ?? DEFAULT_REPO_FOLDERS,
         home,
+        denied,
       });
       const realHome = await realpath(home).catch(() => home);
       repo = {

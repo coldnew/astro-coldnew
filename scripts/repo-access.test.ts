@@ -80,6 +80,26 @@ afterAll(async () => {
 
 describe('local repository guard', () => {
   const folders = ['~/Workspace'];
+  test('the notes workspace is never readable as a repository', async () => {
+    const notes = path.join(repo, 'workspace');
+    await makeRepo(notes, { 'pages/private.mdx': 'secret\n' });
+    for (const target of [
+      '~/Workspace/app/workspace',
+      '~/Workspace/app/workspace/pages',
+    ])
+      await expect(
+        resolveLocalRepo(target, { folders, home, denied: [notes] })
+      ).rejects.toMatchObject({ code: 'repo_forbidden' });
+    // The repository around it still opens.
+    expect(
+      await resolveLocalRepo('~/Workspace/app', {
+        folders,
+        home,
+        denied: [notes],
+      })
+    ).toMatch(/app$/);
+    await rm(notes, { recursive: true, force: true });
+  });
   test('resolves a repository inside an allowed folder, from a sub-folder too', async () => {
     const real = await resolveLocalRepo('~/Workspace/app/src', {
       folders,

@@ -437,6 +437,7 @@ export function createWorkspaceApi({
     createRepoTools({
       settings: () => ai.settings(),
       cache: /** @type {ReturnType<typeof createRepoCache>} */ (repoCache),
+      denied: [path.dirname(BLOG_DIR)],
     });
   const diagramTools =
     worker?.diagramTools ??

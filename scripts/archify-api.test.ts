@@ -115,10 +115,11 @@ async function setup(replies: ((body: Body) => object)[]) {
       });
     })
   );
-  await mkdir(path.join(root, 'pages'));
+  // The notes workspace is its own folder: AI may not read it as a repository.
+  await mkdir(path.join(root, 'workspace', 'pages'), { recursive: true });
   const api = createWorkspaceApi({
-    root: path.join(root, 'pages'),
-    publicationsRoot: path.join(root, 'publications'),
+    root: path.join(root, 'workspace', 'pages'),
+    publicationsRoot: path.join(root, 'workspace', 'publications'),
   });
   const port = await listen(
     createServer((req, res) => {
@@ -244,7 +245,12 @@ describe.skipIf(!archify.found)('archify diagrams over the API', () => {
     expect(placed.data.mdx).toMatch(
       /^<ArchifyDiagram src="架構筆記\/diagrams\/demo-架構-[0-9a-f]{8}\.archify\.html" candidate="架構筆記\/diagrams\/demo-架構-[0-9a-f]{8}\.archify\.json" title="Demo 架構" type="architecture" repo=".+demo" commit="[0-9a-f]{40}" date="\d{4}-\d{2}-\d{2}" \/>$/
     );
-    const folder = path.join(ctx.root, 'pages', path.dirname(ctx.note.path));
+    const folder = path.join(
+      ctx.root,
+      'workspace',
+      'pages',
+      path.dirname(ctx.note.path)
+    );
     const html = await readFile(
       path.join(folder, placed.data.props.src),
       'utf8'

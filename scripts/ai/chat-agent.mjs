@@ -491,8 +491,19 @@ export function createChatAgent({
       context.emit?.({ type: 'step', step: 'repo' });
       return repoTools.run(name, args, context);
     }
-    if (browserTools && name === 'inspect_site')
+    if (browserTools && name === 'inspect_site') {
+      // The browser opens notes on loopback without a login, so it may only
+      // show the launcher or the preview of a page this chat can already read.
+      const target = new URL(String(args.path ?? '/app'), 'http://site');
+      const page = target.searchParams.get('page');
+      if (
+        (target.pathname === '/app' && target.search) ||
+        (target.pathname === '/preview' &&
+          (!page || !context.pages.some((item) => item.id === page)))
+      )
+        return { error: '只能檢視這段對話可讀取的筆記預覽' };
       return browserTools.run(name, args, context);
+    }
     if (diagramTools && DIAGRAM_TOOL_NAMES.has(name))
       return diagramTools.run(name, args, context);
     if (noteTools) return noteTools.run(name, args, context);

@@ -153,6 +153,41 @@ test('site inspection passes screenshot pixels and page text to the model', asyn
   ]);
 });
 
+test('site inspection only previews pages this chat can read', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'chat-agent-browser-'));
+  roots.push(root);
+  const chats = createChatStore(root);
+  const opened: unknown[] = [];
+  const paths = [
+    '/app?page=secret',
+    '/preview?page=secret',
+    '/preview',
+    `/preview?page=${pages[0].id}`,
+  ];
+  let call = 0;
+  const agent = createChatAgent({
+    complete: async () =>
+      call < paths.length
+        ? {
+            content: '',
+            tool_calls: [
+              toolCall(`s${call}`, 'inspect_site', { path: paths[call++] }),
+            ],
+          }
+        : { content: 'done' },
+    notes: { list: async () => pages },
+    chats,
+    browserTools: {
+      run: async (_name, args) => {
+        opened.push(args.path);
+        return { title: 't', url: '', visibleText: '', images: [] };
+      },
+    },
+  });
+  await agent.send((await chats.create()).id, '看看網站畫面');
+  expect(opened).toEqual([`/preview?page=${pages[0].id}`]);
+});
+
 test('temporary repo checkout is cleaned after the answer', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'chat-agent-checkout-'));
   roots.push(root);
