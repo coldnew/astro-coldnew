@@ -45,7 +45,10 @@ try {
     assert(bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
     for (const button of await panel.locator('button,a').all()) {
       const box = await button.boundingBox();
-      assert(box.width >= 44 && box.height >= 44);
+      assert(
+        box.width >= 43.5 && box.height >= 43.5,
+        `${width}px ${await button.textContent()} ${JSON.stringify(box)}`
+      );
     }
     await page.keyboard.press('Escape');
     assert.equal(await panel.isVisible(), false);

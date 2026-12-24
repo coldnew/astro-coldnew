@@ -279,7 +279,13 @@
   .cms-topbar > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 17px; }
   /* Another window editing this note: kept visible (conflict warning), shortened to fit. */
   .cms-topbar .cms-page-presence { display: block; order: 2; flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
-  .cms-topbar .cms-publication-chip { order: 2; }
+  /* Publication state: a small dot after the title (its label stays for screen readers). */
+  .cms-topbar .cms-publication-chip { order: 0; flex: 0 0 auto; width: 8px; height: 8px; min-height: 0; margin: 0 4px; padding: 0; overflow: hidden; border: 0; border-radius: 50%; background: currentColor; font-size: 0; }
+  .cms-topbar .cms-publication-chip svg { display: none; }
+  /* 目錄 lives in the … menu; the excerpt divider is removed like any block. */
+  .cms-topbar .cms-outline-toggle { display: none; }
+  .cms-excerpt-boundary .cms-source-delete { display: none; }
+  .cms-compact-note-panel .cms-menu-break { margin-top: 8px; }
   .cms-topbar .cms-compact-note-actions { flex: 0 0 auto; }
   .cms-topbar .cms-compact-note-actions > summary { min-width: 44px; }
   .cms-topbar .cms-compact-note-actions > summary > span { display: none; }

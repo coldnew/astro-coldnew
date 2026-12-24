@@ -329,6 +329,7 @@ import {
   Library as LibraryIcon,
   Link2,
   ListTodo,
+  ListTree,
   MessageSquare,
   MessageSquarePlus,
   MoreHorizontal,
@@ -7235,37 +7236,7 @@ export function CmsApp() {
               ✦ AI
             </button>
             <CompactNoteActions>
-              {/* Phones: the page-action row folds into this menu (cms-ios.css). */}
-              <button
-                type="button"
-                className="cms-phone-menu-only"
-                onClick={() =>
-                  mode === 'visual'
-                    ? setMode('markdown')
-                    : syncYooptaFromMarkdown()
-                }
-              >
-                {mode === 'visual' ? (
-                  <Code2 size={16} aria-hidden="true" />
-                ) : (
-                  <FileText size={16} aria-hidden="true" />
-                )}
-                <span className="cms-secondary-action-label">
-                  {mode === 'visual' ? 'MDX 原始碼' : '視覺編輯'}
-                </span>
-              </button>
-              <button
-                type="button"
-                className="cms-phone-menu-only"
-                onClick={() =>
-                  annotationController.open
-                    ? annotationController.close()
-                    : annotationController.show()
-                }
-              >
-                <MessageSquare size={16} aria-hidden="true" />
-                <span className="cms-secondary-action-label">批注</span>
-              </button>
+              {/* Phones: one menu in groups — publishing and page, reading tools, then source. */}
               {publishingEnabled && selectedPath && (
                 <button
                   type="button"
@@ -7293,18 +7264,6 @@ export function CmsApp() {
                 <Settings size={16} aria-hidden="true" />
                 <span className="cms-secondary-action-label">頁面設定</span>
               </button>
-              {previewUrl && (
-                <a
-                  href={previewUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="筆記預覽"
-                  title="筆記預覽"
-                >
-                  <ExternalLink size={16} aria-hidden="true" />
-                  <span className="cms-secondary-action-label">筆記預覽</span>
-                </a>
-              )}
               {selectedPath && (
                 <button
                   type="button"
@@ -7366,6 +7325,60 @@ export function CmsApp() {
                   </span>
                 </button>
               )}
+              <button
+                type="button"
+                className="cms-phone-menu-only cms-menu-break"
+                onClick={() =>
+                  document
+                    .querySelector<HTMLButtonElement>('.cms-outline-toggle')
+                    ?.click()
+                }
+              >
+                <ListTree size={16} aria-hidden="true" />
+                <span className="cms-secondary-action-label">目錄</span>
+              </button>
+              <button
+                type="button"
+                className="cms-phone-menu-only"
+                onClick={() =>
+                  annotationController.open
+                    ? annotationController.close()
+                    : annotationController.show()
+                }
+              >
+                <MessageSquare size={16} aria-hidden="true" />
+                <span className="cms-secondary-action-label">批注</span>
+              </button>
+              {previewUrl && (
+                <a
+                  href={previewUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="筆記預覽"
+                  title="筆記預覽"
+                >
+                  <ExternalLink size={16} aria-hidden="true" />
+                  <span className="cms-secondary-action-label">筆記預覽</span>
+                </a>
+              )}
+              <button
+                type="button"
+                className="cms-phone-menu-only cms-menu-break"
+                onClick={() =>
+                  mode === 'visual'
+                    ? setMode('markdown')
+                    : syncYooptaFromMarkdown()
+                }
+              >
+                {mode === 'visual' ? (
+                  <Code2 size={16} aria-hidden="true" />
+                ) : (
+                  <FileText size={16} aria-hidden="true" />
+                )}
+                <span className="cms-secondary-action-label">
+                  {mode === 'visual' ? 'MDX 原始碼' : '視覺編輯'}
+                </span>
+              </button>
             </CompactNoteActions>
           </div>
           <div
