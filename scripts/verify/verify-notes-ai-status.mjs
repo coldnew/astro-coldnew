@@ -163,7 +163,7 @@ try {
     await saveSettings({ systemPrompt: '別處的指令' });
     await dialog.getByRole('button', { name: '儲存設定', exact: true }).click();
     const conflict = dialog.locator('.notes-settings-conflict');
-    await conflict.getByText(/伺服器上的版本不同：systemPrompt/).waitFor();
+    await conflict.getByText(/伺服器上的版本不同：助手指令/).waitFor();
     assert.equal(await instruction.inputValue(), '我的指令');
     await conflict.getByRole('button', { name: '保留我的修改' }).click();
     await dialog.getByRole('button', { name: '儲存設定', exact: true }).click();

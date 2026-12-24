@@ -42,6 +42,24 @@ export class AiRequestError extends Error {
 /** Settings saved elsewhere since this screen loaded them (not an invalid file, which has a code). */
 const staleSave = (error: unknown) =>
   error instanceof AiRequestError && error.status === 409 && !error.code;
+const FIELD_LABELS: Record<string, string> = {
+  enabled: '啟用 AI',
+  endpoint: 'API 網址',
+  model: '模型',
+  fastModel: '快速模型',
+  hasApiKey: 'API 金鑰',
+  systemPrompt: '助手指令',
+  timeoutSeconds: '請求逾時',
+  allowEdits: '直接修改筆記',
+  commitEdits: '自動提交',
+  financeEndpoint: '理財 API 網址',
+  financeModel: '理財模型',
+  financeAttempts: '整理次數',
+  financeRetryMinutes: '重試間隔',
+  repoFolders: '程式庫資料夾',
+  repoRemote: '遠端程式庫',
+  archifyPath: 'archify 位置',
+};
 /** Fields that differ between the draft and the server's newer settings. */
 export function changedSettingFields(draft: object, latest: object) {
   const skip = new Set(['revision', 'check', 'configuration', 'provider']);
@@ -800,8 +818,9 @@ export function ServerSettings({
                 <div className="notes-settings-conflict">
                   <p>
                     伺服器上的版本不同：
-                    {changedSettingFields(settings, newer).join('、') ||
-                      '只有版本號'}
+                    {changedSettingFields(settings, newer)
+                      .map((key) => FIELD_LABELS[key] ?? key)
+                      .join('、') || '只有版本號'}
                     。
                   </p>
                   <button
