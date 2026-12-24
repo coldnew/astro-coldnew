@@ -175,11 +175,8 @@ import {
 } from './note-conflicts';
 import { persistDraftResume, planDraftResume } from './note-draft-resume';
 import {
-  browserDraftStore,
   decideDraft,
   draftKey,
-  draftRecoverySession,
-  draftSession,
   draftWriterGone,
   type NoteDraft,
   obsoleteDrafts,
@@ -309,6 +306,7 @@ import { extendTouchTextSelection } from './touch-text-selection';
 import { requestTrash } from './trash-client';
 import { NEW_CHAT, useAiChats, useAiDrawerChat } from './use-ai-chats';
 import { useContextAnnotations } from './use-context-annotations';
+import { useDraftRecovery } from './use-draft-recovery';
 import { useNetworkOnline } from './use-network-online';
 import { useNotePreferences } from './use-note-preferences';
 import {
@@ -651,27 +649,46 @@ export function CmsApp() {
   const [error, setError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [retryableSave, setRetryableSave] = useState(false);
-  const pendingNoteSaveRef = useRef<unknown>(undefined);
-  const mergeDraftRef = useRef<unknown>(undefined);
-  const [mergeDraft, setMergeDraft] = useState<unknown>(undefined);
-  const [mergeOpen, setMergeOpen] = useState(false);
-  const [mergeError, setMergeError] = useState('');
-  const [mergeStoredId, setMergeStoredId] = useState('');
-  const updateMergeDraft = (value: unknown) => {
-    mergeDraftRef.current = value;
-    setMergeDraft(value);
-    setMergeStoredId('');
-    if (value === undefined) setMergeOpen(false);
-  };
-  const retainDraftOnWriteRef = useRef(false);
-  const recoveryCopyRef = useRef<unknown>(undefined);
-  const [recoveryCopy, setRecoveryCopy] = useState<unknown>(undefined);
-  const [recoveryNotice, setRecoveryNotice] = useState('');
-  const updateRecoveryCopy = (value: unknown) => {
-    recoveryCopyRef.current = value;
-    setRecoveryCopy(value);
-  };
-  const restoredDraftsRef = useRef<{ key: string; version: string }[]>([]);
+  const {
+    pendingNoteSaveRef,
+    mergeDraftRef,
+    mergeDraft,
+    mergeOpen,
+    setMergeOpen,
+    mergeError,
+    setMergeError,
+    mergeStoredId,
+    setMergeStoredId,
+    updateMergeDraft,
+    retainDraftOnWriteRef,
+    recoveryCopyRef,
+    recoveryCopy,
+    recoveryNotice,
+    setRecoveryNotice,
+    updateRecoveryCopy,
+    restoredDraftsRef,
+    drafts,
+    draftSessionId,
+    predecessorSession,
+    draftPageRef,
+    draftOffer,
+    setDraftOffer,
+    draftCompareOpen,
+    setDraftCompareOpen,
+    draftNotice,
+    setDraftNotice,
+    localDraftsOpen,
+    setLocalDraftsOpen,
+    requestedDraftKey,
+    setRequestedDraftKey,
+    recoveryModeRef,
+    recoveryMode,
+    updateRecoveryMode,
+    localDraft,
+    setLocalDraft,
+    unsavedNew,
+    setUnsavedNew,
+  } = useDraftRecovery();
   const networkOnline = useNetworkOnline();
   const [refreshError, setRefreshError] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -734,44 +751,6 @@ export function CmsApp() {
     baseSnapshotRef.current = snapshotOf(post);
     setForm(loaded);
   };
-  const drafts = useMemo(() => browserDraftStore(), []);
-  const draftSessionId = useMemo(() => draftSession(), []);
-  const predecessorSession = useMemo(() => draftRecoverySession(), []);
-  /** Draft identity of the open page: its ID, or `new:<id>` before the first save. */
-  const draftPageRef = useRef('');
-  const [draftOffer, setDraftOffer] = useState<{
-    draft: NoteDraft;
-    stale: boolean;
-    others: number;
-    /** What the draft and the server each changed; absent for special drafts. */
-    comparison?: DraftComparison;
-    /** The server page the comparison was made against. */
-    post?: PostDetail;
-  } | null>(null);
-  const [draftCompareOpen, setDraftCompareOpen] = useState(false);
-  const [draftNotice, setDraftNotice] = useState('');
-  const [localDraftsOpen, setLocalDraftsOpen] = useState(false);
-  const [requestedDraftKey, setRequestedDraftKey] = useState(
-    () => new URLSearchParams(window.location.search).get('draft') ?? undefined
-  );
-  const recoveryModeRef = useRef<
-    | {
-        id: string;
-        path: string;
-        baseRevision?: string;
-        reason: 'missing' | 'unbased' | 'moved' | 'trash' | 'unverified';
-      }
-    | undefined
-  >(undefined);
-  const [recoveryMode, setRecoveryMode] =
-    useState<typeof recoveryModeRef.current>();
-  const updateRecoveryMode = (value: typeof recoveryModeRef.current) => {
-    recoveryModeRef.current = value;
-    setRecoveryMode(value);
-  };
-  useEffect(() => {
-    if (requestedDraftKey) setLocalDraftsOpen(true);
-  }, [requestedDraftKey]);
   const trashConfirmation = useTrashConfirmation(workspaces);
   const [trashNotice, setTrashNotice] = useState<{
     message: string;
@@ -786,10 +765,6 @@ export function CmsApp() {
   const trashBusyRef = useRef(false);
   const restoreBusyRef = useRef(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
-  const [localDraft, setLocalDraft] = useState<'idle' | 'stored' | 'failed'>(
-    'idle'
-  );
-  const [unsavedNew, setUnsavedNew] = useState<NoteDraft[]>([]);
   const displayedEntryRef = useRef<NotesEntry | null>(null);
   const initialWorkspace = useRef(workspaceId);
   const { openedIds, visited, remember: rememberPage } = useRecentPages();
@@ -3748,6 +3723,7 @@ export function CmsApp() {
     const timer = window.setTimeout(() => void writeDraftRef.current(), 250);
     return () => window.clearTimeout(timer);
   }, [dirty, markdown, form]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Refs from useDraftRecovery are stable; read at flush time.
   useEffect(() => {
     // Leaving or hiding the tab flushes the latest text immediately.
     const flush = () => {
@@ -4116,7 +4092,7 @@ export function CmsApp() {
         .filter((draft) => draft.page.startsWith('new:') && !draft.offlineNew)
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     );
-  }, [drafts]);
+  }, [drafts, setUnsavedNew]);
   const restoreNewDraft = (draft: NoteDraft, confirmed = false) => {
     if (
       !confirmed &&
