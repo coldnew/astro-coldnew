@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterEach, expect, test, vi } from 'vitest';
 import { createNotePatch } from '../../lib/note-patch';
 import {
@@ -73,6 +74,7 @@ test('replays exactly the same immutable request and requires its own confirmati
   expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
     requestId: pending.requestId,
     ...pending.input,
+    confirm: 'digest-v1',
   });
   fetch.mockImplementation(
     async () => new Response(JSON.stringify({ requestId: 'different', post }))
@@ -249,4 +251,33 @@ test('persists complete local recovery content while transmitting only an immuta
   expect(isPendingNoteSave({ ...request, documentId: 'different' })).toBe(
     false
   );
+});
+
+test('a compact receipt is accepted only when its hash matches the sent text', async () => {
+  const { markdown, ...rest } = post;
+  const digest = (text: string) =>
+    createHash('sha256').update(text, 'utf8').digest('hex');
+  const reply = (body: Record<string, unknown>) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ requestId: pending.requestId, ...body })
+          )
+      )
+    );
+  reply({ post: rest, markdownDigest: digest(markdown) });
+  expect((await sendPendingNoteSave<typeof post>(pending)).post.markdown).toBe(
+    'original'
+  );
+  // The server wrote something else, or the hash is forged or missing.
+  for (const body of [
+    { post: rest, markdownDigest: digest('rewritten by server') },
+    { post: rest, markdownDigest: 'f'.repeat(64) },
+    { post: rest },
+  ]) {
+    reply(body);
+    await expect(sendPendingNoteSave(pending)).rejects.toThrow();
+  }
 });

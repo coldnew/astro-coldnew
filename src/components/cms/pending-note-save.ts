@@ -108,6 +108,16 @@ export async function retainDraftBeforeSave(
   }
 }
 
+async function sha256(text: string) {
+  const bytes = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(text)
+  );
+  return Array.from(new Uint8Array(bytes), (byte) =>
+    byte.toString(16).padStart(2, '0')
+  ).join('');
+}
+
 /** Timeout stops waiting, not the server write; every retry keeps its original UUID. */
 export async function sendPendingNoteSave<T>(
   pending: PendingNoteSave,
@@ -128,6 +138,8 @@ export async function sendPendingNoteSave<T>(
         requestId: pending.requestId,
         ...input,
         ...(patch ? { patch } : { markdown }),
+        // Hashing needs a secure context; over plain HTTP ask for the full text.
+        ...(globalThis.crypto?.subtle ? { confirm: 'digest-v1' } : {}),
       }),
       signal: controller.signal,
     });
@@ -152,6 +164,17 @@ export async function sendPendingNoteSave<T>(
         false,
         typeof payload.code === 'string' ? payload.code : undefined
       );
+    // A compact receipt carries the hash of what the server wrote, not the
+    // text: accept it only if it matches the exact text this request sent.
+    if (
+      record(payload.post) &&
+      payload.post.markdown === undefined &&
+      typeof payload.markdownDigest === 'string'
+    ) {
+      if (payload.markdownDigest !== (await sha256(markdown)))
+        throw new NoteSaveError('儲存的確認正文與本機請求不符，草稿仍保留。');
+      payload.post = { ...payload.post, markdown };
+    }
     try {
       assertSaveConfirmation(payload.post, {
         id: pending.documentId,

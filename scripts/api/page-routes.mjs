@@ -1,6 +1,6 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { searchPages } from '../../src/components/cms/quick-search.ts';
 import { ContentError } from '../content/content-store.mjs';
 import { exportNotes } from '../content/note-export.mjs';
@@ -193,6 +193,26 @@ export function createPageWriteRoutes({
   aiCheckpoint,
   withSource,
 }) {
+  /**
+   * The save receipt. With `confirm: 'digest-v1'` the note text is left out
+   * and replaced by the SHA-256 of what was actually written; the client only
+   * accepts it if that matches the text it sent, else it keeps its draft.
+   * @param {{ requestId: string, post: any, replayed: boolean }} result
+   * @param {unknown} confirm
+   */
+  const saveConfirmation = (result, confirm) => {
+    const post = detail(result.post);
+    if (confirm !== 'digest-v1' || typeof post.markdown !== 'string')
+      return { ...result, post };
+    const { markdown, ...rest } = post;
+    return {
+      ...result,
+      post: rest,
+      markdownDigest: createHash('sha256')
+        .update(markdown, 'utf8')
+        .digest('hex'),
+    };
+  };
   return [
     ...(agentToken && store && aiCheckpoint && withSource
       ? [
@@ -282,7 +302,7 @@ export function createPageWriteRoutes({
           reliableSave.execute(payload)
         );
         res.setHeader('Server-Timing', noteTimingHeader(durations));
-        sendJson(res, 200, { ...result, post: detail(result.post) });
+        sendJson(res, 200, saveConfirmation(result, payload.confirm));
         return;
       },
     },
@@ -294,7 +314,7 @@ export function createPageWriteRoutes({
         const payload = parseJsonObject(body, { empty: '{}' });
         if (payload.requestId !== undefined) {
           const result = await reliableSave.execute(payload);
-          sendJson(res, 200, { ...result, post: detail(result.post) });
+          sendJson(res, 200, saveConfirmation(result, payload.confirm));
         } else sendJson(res, 200, { post: await savePost(payload) });
         // Content watchers update public previews without reloading the workspace.
         return;

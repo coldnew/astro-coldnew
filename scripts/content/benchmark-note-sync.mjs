@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -54,7 +54,9 @@ try {
       markdown: source,
     });
     const timings = [],
-      bytes = [];
+      bytes = [],
+      fullReplies = [],
+      compactReplies = [];
     for (let i = 0; i < 12; i++) {
       const markdown = i % 2 ? source : target;
       const input = {
@@ -78,6 +80,18 @@ try {
       if (i >= 2) {
         timings.push(performance.now() - started);
         bytes.push(Buffer.byteLength(JSON.stringify(input)));
+        // Receipts as /api/cms/save sends them, with and without confirm: 'digest-v1'.
+        const { markdown: text, ...rest } = result.post;
+        fullReplies.push(Buffer.byteLength(JSON.stringify(result)));
+        compactReplies.push(
+          Buffer.byteLength(
+            JSON.stringify({
+              ...result,
+              post: rest,
+              markdownDigest: createHash('sha256').update(text).digest('hex'),
+            })
+          )
+        );
       }
       assert.equal(result.post.markdown, markdown);
       post = result.post;
@@ -85,6 +99,12 @@ try {
     saves[mode] = {
       ...stats(timings),
       requestBytes: Math.round(bytes.reduce((a, b) => a + b, 0) / bytes.length),
+      fullResponseBytes: Math.round(
+        fullReplies.reduce((a, b) => a + b, 0) / fullReplies.length
+      ),
+      compactResponseBytes: Math.round(
+        compactReplies.reduce((a, b) => a + b, 0) / compactReplies.length
+      ),
     };
   }
   console.log(

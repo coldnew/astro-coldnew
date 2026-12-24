@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -370,6 +370,21 @@ test('POST save runs the reliable save and reports Server-Timing', async () => {
     replayed: true,
     post: { revision: body.post.revision },
   });
+  // The compact receipt: no note text, the hash of what is on disk instead.
+  const compact = JSON.parse(
+    (
+      await f.call(
+        'POST',
+        '/api/workspace/save',
+        JSON.stringify({ ...payload, confirm: 'digest-v1' })
+      )
+    ).body
+  );
+  expect(compact.post.markdown).toBeUndefined();
+  expect(compact.post.revision).toBe(body.post.revision);
+  expect(compact.markdownDigest).toBe(
+    createHash('sha256').update(body.post.markdown, 'utf8').digest('hex')
+  );
   // A second request built on the old revision conflicts.
   const conflict = await f.call(
     'POST',

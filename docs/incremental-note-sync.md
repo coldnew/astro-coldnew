@@ -47,3 +47,14 @@ rtk proxy npx --yes --package=node@24 -c 'rtk proxy node --import tsx scripts/co
 此例請求縮小約 99.6%，Node 中的編輯器準備約快 11 倍；server 儲存服務約慢 12.5 ms，包含局部路徑額外的完整 MDX 驗證。這不是端到端輸入延遲比較，也不代表整體網路傳輸縮小 99.6%，因為確認回應仍有全文。另一次實際雙瀏覽器驗收在 43 個區塊中只更新 1 個，保留全部區塊 ID，套用的同步處理時間約 3 ms。
 
 功能驗收與已知限制見 `docs/tasks.md` 的 INC01–INC04 紀錄。
+
+## INC07 精簡儲存確認（2026-12-28）
+
+同一 fixture（500 段、100,390 bytes，改第 250 段一個詞語），`benchmark-note-sync.mjs` 新增回應大小：
+
+| 模式 | 請求 | 完整確認 | 精簡確認（`confirm: 'digest-v1'`） |
+| --- | --- | --- | --- |
+| 全文 | 101,578 bytes | 101,843 bytes | 519 bytes |
+| 局部 patch | 393 bytes | 101,843 bytes | 519 bytes |
+
+局部儲存來回由約 102 KB 降到約 0.9 KB。精簡確認不帶正文，改帶 server 實際寫入正文的 SHA-256；用戶端只有在與自己送出的不可變目標雜湊相同時才採用本機正文，否則視為不符並保留草稿。缺雜湊、偽造雜湊或 server 改寫內容都被拒絕（單元測試）。重放沿用既有收據，雜湊依磁碟上實際內容計算。瀏覽器沒有 `crypto.subtle`（純 HTTP、非 localhost）時不要求精簡確認，維持完整回應；舊 server 忽略此欄位仍回全文，用戶端兩者皆可處理。
