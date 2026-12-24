@@ -2580,6 +2580,8 @@ export function CmsApp() {
       )
     )
       return;
+    // Trashing the open page returns to this workspace's home with its notice; another workspace closes it.
+    if (next !== workspaceIdRef.current) dismissDoneTrashNotice();
     if (
       dirtyRef.current ||
       pendingNoteSaveRef.current !== undefined ||
