@@ -205,6 +205,12 @@ try {
     true,
     '理財 is off limits for a publishing workspace'
   );
+  await dialog.getByRole('button', { name: '一般', exact: true }).click();
+  assert.equal(
+    await dialog.getByRole('checkbox', { name: '私人工作區' }).isDisabled(),
+    true,
+    'Blog cannot be marked private'
+  );
   await dialog.getByRole('button', { name: '關閉工作區設定' }).click();
   assert.equal(await financeNav.count(), 0);
   assert((await read()).markdown.includes(runner));

@@ -577,6 +577,29 @@ test('transfer moves a page to another workspace', async () => {
   `);
 });
 
+test('private workspaces: notes only move to private ones, and they stay private', async () => {
+  const f = await setup();
+  const set = (id: string, value: unknown) =>
+    f.post('/api/cms/workspaces/settings', { id, private: value });
+  expect((await set('blog', true)).status).toBe(400);
+  expect((await set('personal', 'yes')).status).toBe(400);
+  expect(await set('personal', true)).toMatchObject({
+    status: 200,
+    json: { workspace: { id: 'personal', private: true } },
+  });
+  expect((await set('personal', false)).status).toBe(400);
+  const page = (await f.raw('GET', '/api/cms/post?path=note.mdx')).post;
+  expect(
+    (
+      await f.post('/api/cms/transfer', {
+        path: page.path,
+        revision: page.revision,
+        workspaceId: 'blog',
+      })
+    ).status
+  ).toBe(403);
+});
+
 test('finance stays private: no finance on Blog, finance notes stay in finance workspaces', async () => {
   const f = await setup();
   const enable = (id: string) =>

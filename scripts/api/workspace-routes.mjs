@@ -10,7 +10,10 @@ import {
   partialPageDefaults,
   sidebarSections,
 } from '../../src/lib/note-preferences.ts';
-import { workspaceFeatures } from '../../src/lib/workspace-features.ts';
+import {
+  isPrivateWorkspace,
+  workspaceFeatures,
+} from '../../src/lib/workspace-features.ts';
 import { parseAiProfile } from '../ai-profile.mjs';
 import { ContentError } from '../content-store.mjs';
 import { applyNotionImport, planNotionImport } from '../notion-importer.mjs';
@@ -118,6 +121,19 @@ export function createWorkspaceRoutes({
               '理財工作區不能關閉理財，以免其中的筆記移到可發布的工作區'
             );
           patch.features = features;
+        }
+        if ('private' in payload) {
+          if (typeof payload.private !== 'boolean')
+            throw new ContentError('private must be true or false');
+          const current = await workspaces.require(String(payload.id));
+          if (payload.private && current.publication)
+            throw new ContentError('發布用的工作區不能設為私人');
+          // Once private, always private: otherwise its notes could leave.
+          if (!payload.private && isPrivateWorkspace(current))
+            throw new ContentError(
+              '私人工作區不能改回一般，以免其中的筆記移到可發布的工作區'
+            );
+          patch.private = payload.private || undefined;
         }
         if ('pageDefaults' in payload) {
           const given = payload.pageDefaults;
@@ -312,17 +328,14 @@ export function createWorkspaceRoutes({
       handler: async ({ req, res }) => {
         const payload = parseJsonObject(await getRequestBody(req));
         const target = await workspaces.require(payload.workspaceId);
-        // A finance workspace's notes stay in finance workspaces, so they can
-        // never reach one that publishes (directly or via another workspace).
+        // A private (or 理財) workspace's notes only go to private ones, so
+        // they never reach a workspace that publishes, even via another.
         const source = await workspaces.require(
           (await store.read(payload.path)).workspaceId
         );
-        if (
-          workspaceFeatures(source.features).includes('finance') &&
-          !workspaceFeatures(target.features).includes('finance')
-        )
+        if (isPrivateWorkspace(source) && !isPrivateWorkspace(target))
           throw new ContentError(
-            '理財工作區的筆記只能移到其他理財工作區，不會進入可發布的工作區',
+            '私人工作區的筆記只能移到其他私人工作區，不會進入可發布的工作區',
             403
           );
         if (payload.withChildren !== true) {

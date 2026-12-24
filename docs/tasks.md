@@ -3713,4 +3713,6 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   - `/api/cms/workspaces/settings`：發布用工作區不能開 `finance`；已開 `finance` 的工作區不能關（否則先關再移出）。`WorkspaceSettings` 的理財勾選在這兩種情況停用並說明。
   - `chat-agent.mjs` `visiblePages`：未限定範圍的對話排除理財工作區的頁面（`privateWorkspaces`，由 `workspace-api.mjs` 依 features 提供），所有讀取工具都經過這裡。
   檢查：`workspace-routes.test.ts`、`chat-agent.test.ts` 新增測試；全部 Vitest 1870 通過；`move-to-blog`（新增理財筆記不能移到 Blog）、`workspace-features`（改為確認 Blog 不能開理財）與 20 支理財／搬移相關 verify 通過。未處理：使用者手動複製貼上文字、在理財工作區裡使用雲端 AI（該工作區的 AI 設定決定模型）。發布決策：minor（行為變更：理財不能關閉、理財筆記不能移出）。
+- [x] WS-PRIVATE01 私人工作區（2026-12-24，使用者：要有真正私人的工作區規則，目前只有 Blog 能發布）。`workspace.private: true`（`/api/cms/workspaces/settings` 的 `private`，只能開不能關；發布用工作區不能開）。`isPrivateWorkspace()`（`src/lib/workspace-features.ts`）= `private` 或有 `finance`，取代 FIN-PRIVATE01 的理財專用判斷：`/api/cms/transfer` 私人 → 非私人 403；`MovePage` 只列私人工作區；`chat-agent` 未限定範圍時排除私人工作區；設定「一般」頁新增私人工作區勾選（確認後設定、之後停用）。檢查：`workspace-routes.test.ts` 新增測試、全部 Vitest 1871 通過；`move-to-blog`（私人工作區只列私人目標）、`workspace-features`（Blog 的私人勾選停用）、`pwa-settings`、`preferences`、`mobile-topbar` verify 通過；Carryseed 上財務分析的設定顯示「私人工作區」已勾選且停用。發布決策：minor。
+- [ ] PWA-SHEET02 iPhone 工作區設定 dialog 第一次打開時，簡介以下的設定項目沒畫出來，捲一下才出現（2026-12-24，Carryseed）。改為內層 `.notes-settings-content` 捲動後已不再整片空白（之前整個 dialog 空白）。下一步：試著讓內容在打開後的下一個 frame 才掛上，或找出觸發重畫的最小樣式。
 

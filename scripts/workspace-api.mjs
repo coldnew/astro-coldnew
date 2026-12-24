@@ -1,4 +1,5 @@
 // @ts-check
+
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -12,6 +13,7 @@ import {
 import { THEME_BOOT_SCRIPT } from '../src/components/cms/theme.ts';
 import { imageFileMime, isHeifImage } from '../src/lib/image-files.ts';
 import { hasUnresolvedOfflineReferences } from '../src/lib/offline-attachment-refs.ts';
+import { isPrivateWorkspace } from '../src/lib/workspace-features.ts';
 import { createAgentPageApi } from './agent-page-api.mjs';
 import { createWorkerTools } from './agent-worker-client.mjs';
 import { createAiService } from './ai-service.mjs';
@@ -553,7 +555,7 @@ export function createWorkspaceApi({
     privateWorkspaces: async () =>
       new Set(
         (await workspaces.list())
-          .filter((item) => item.features?.includes('finance'))
+          .filter((item) => isPrivateWorkspace(item))
           .map((item) => item.id)
       ),
     chats,

@@ -8,6 +8,7 @@ import {
   type SidebarSection,
 } from '../../lib/note-preferences';
 import {
+  isPrivateWorkspace,
   WORKSPACE_FEATURES,
   type WorkspaceFeature,
   workspaceFeatures,
@@ -21,6 +22,7 @@ export type WorkspaceRecord = {
   name: string;
   features?: string[];
   publication?: string | null;
+  private?: boolean;
   pageDefaults?: Partial<PageDefaults>;
   sidebarHidden?: SidebarSection[];
   /** This workspace's AI model and instructions (after the server's). */
@@ -229,6 +231,37 @@ export function WorkspaceGeneralPanel({
             </button>
           </div>
         </form>
+        <div className="notes-pref-row">
+          <div>
+            <strong>私人工作區</strong>
+            <small>
+              {workspace.publication
+                ? '發布用的工作區不能設為私人。'
+                : isPrivateWorkspace(workspace)
+                  ? '這個工作區是私人的：永遠不會發布，筆記只能移到其他私人工作區，其他工作區的 AI 對話也看不到。設定後不能改回。'
+                  : '設為私人後永遠不會發布：筆記只能移到其他私人工作區，其他工作區的 AI 對話也看不到。設定後不能改回。'}
+            </small>
+          </div>
+          <div className="notes-pref-control">
+            <input
+              type="checkbox"
+              aria-label="私人工作區"
+              checked={isPrivateWorkspace(workspace)}
+              disabled={
+                isPrivateWorkspace(workspace) || Boolean(workspace.publication)
+              }
+              onChange={(event) => {
+                if (
+                  event.target.checked &&
+                  window.confirm(
+                    `將「${workspace.name}」設為私人工作區？設定後不能改回。`
+                  )
+                )
+                  void save({ private: true });
+              }}
+            />
+          </div>
+        </div>
         <h2>新頁面預設版面</h2>
         <PreferenceRow title="全寬">
           <Inherit

@@ -373,7 +373,7 @@ function visit(node, fn) {
  *   Receives every tool run (names, outcome, timing; never arguments or output).
  * @param {Record<string, import('./agent-tool-contract.mjs').ToolContract>} [options.toolContracts]
  *   Per-tool terms; tests shorten timeouts here.
- * @param {() => Promise<Set<string>>} [options.privateWorkspaces] finance workspaces, hidden from chats not scoped to them
+ * @param {() => Promise<Set<string>>} [options.privateWorkspaces] private workspaces, hidden from chats not scoped to them
  */
 export function createChatAgent({
   complete,
@@ -390,7 +390,7 @@ export function createChatAgent({
   privateWorkspaces = async () => new Set(),
 }) {
   /**
-   * Finance workspaces are private: only a chat scoped to one sees its notes,
+   * Private (and 理財) workspaces: only a chat scoped to one sees its notes,
    * so they never reach another workspace's chat (or its cloud model).
    * @param {string | undefined} scope
    */

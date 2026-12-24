@@ -30,6 +30,20 @@ export function workspaceFeatures(value: unknown): WorkspaceFeature[] {
   );
 }
 
+/**
+ * A private workspace never publishes: its notes only move to other private
+ * workspaces and AI chats outside it never see them. 理財 is always private.
+ */
+export function isPrivateWorkspace(
+  workspace?: { private?: unknown; features?: unknown } | null
+) {
+  return Boolean(
+    workspace &&
+      (workspace.private === true ||
+        workspaceFeatures(workspace.features).includes('finance'))
+  );
+}
+
 export function featureLabel(id: string) {
   return WORKSPACE_FEATURES.find((feature) => feature.id === id)?.label ?? id;
 }
