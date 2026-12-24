@@ -3764,3 +3764,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] AIST02 追加（2026-12-24）：閘道以文字回覆「Could not execute tool(s)」時，chat-agent 視為工具未執行：第一次把錯誤回給模型重試（提醒陣列／物件用真正 JSON），第二次以 422 錯誤記錄（message.error，介面不提供加入筆記）。測試：chat-agent 新增重試／失敗測試，舊程式上失敗；test:run 1882。發布決策：patch。
 
 - [x] iPhone 實測發現（2026-12-24）：移到垃圾桶的成功提示 16 分鐘後仍蓋在新筆記上方、把標題往下推。修正：selectPost 開啟其他頁與 newPost 時關閉全部成功的提示（處理中或有失敗項目的保留）；switchWorkspace 直接設定路徑，因此刪除目前頁後提示仍會顯示。verify-notes-trash-chat 新增「新增頁面後提示消失」步驟並通過。發布決策：patch。
+
+- [x] iPhone 實測發現（2026-12-24）：未命名的新筆記在首頁清單顯示為 personal/<uuid>。原因：content-store 列表標題退回 routeId。修正：routeId 檔名等於頁面 id（新筆記以 UID 命名）時改為「未命名筆記」，其他沒有標題的舊文章仍用可讀路徑。content-store 測試涵蓋兩種情況；test:run 1882。發布決策：patch。

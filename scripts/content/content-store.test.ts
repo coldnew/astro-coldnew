@@ -35,6 +35,10 @@ test('untitled flat creations use their UID and existing URLs remain stable when
   expect(empty.id).toBe(named.id);
   expect(empty.markdown).toBe(named.markdown);
   expect(empty.frontmatter.title).toBeUndefined();
+  // Listed, an id-named untitled note is 未命名筆記; a readable path stays.
+  const listed = new Map((await store.list()).map((page) => [page.id, page]));
+  expect(listed.get(first.id)?.title).toBe('未命名筆記');
+  expect(listed.get(named.id)?.title).toBe('existing-public-url');
 });
 test('new MDX is private, stable and preserves unknown fields and body', async () => {
   const { store } = await setup();

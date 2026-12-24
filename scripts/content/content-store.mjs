@@ -177,7 +177,12 @@ export function createContentStore(root, { workspaceLayout } = {}) {
         ...post,
         favorite: data.favorite === true,
         template: data.template === true,
-        title: data.title || post.routeId,
+        // A new note's file is named by its id: that path is no title.
+        title:
+          data.title ||
+          (path.posix.basename(post.routeId) === post.id
+            ? '未命名筆記'
+            : post.routeId),
         description: data.description || '',
         date: data.date ?? null,
         updatedDate: data.updatedDate ?? data.updated ?? null,
