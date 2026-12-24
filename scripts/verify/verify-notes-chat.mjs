@@ -50,6 +50,10 @@ const model = createHttpServer((req, res) => {
       return;
     }
     if (lastUser.includes('慢')) await delay(4000);
+    // A gateway refuses malformed tool arguments as answer text; the agent then
+    // retries with an instruction, which this model answers slowly.
+    const gatewayRetry = lastUser.startsWith('上一個工具呼叫');
+    if (gatewayRetry) await delay(2500);
     if (lastUser.includes('牛肉湯')) {
       if (tools.length === 0)
         message = call('search_notes', { query: '牛肉湯' });
@@ -89,7 +93,13 @@ const model = createHttpServer((req, res) => {
           ],
         });
       } else message = { content: '已提出補充建議。' };
-    } else message = { content: `收到：${lastUser}` };
+    } else if (gatewayRetry) message = { content: '閘道重試後的回答' };
+    else if (lastUser.includes('閘道'))
+      message = {
+        content:
+          '⚠ Could not execute tool(s): edits: expected array, got string',
+      };
+    else message = { content: `收到：${lastUser}` };
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ choices: [{ message }] }));
   });
@@ -348,6 +358,18 @@ try {
       await chat.locator('.cms-chat-message .cms-chat-error').count(),
       0
     );
+
+    // A gateway error streamed before the retry does not stay on screen.
+    await composer.fill('閘道測試');
+    await composer.press('Enter');
+    await chat
+      .locator('.cms-chat-thinking', { hasText: '整理回覆中' })
+      .waitFor();
+    assert.equal(
+      await chat.getByText('Could not execute', { exact: false }).count(),
+      0
+    );
+    await chat.getByText('閘道重試後的回答').waitFor();
 
     // Stop cancels a slow answer; the question stays in the chat.
     await composer.fill('慢慢回答');

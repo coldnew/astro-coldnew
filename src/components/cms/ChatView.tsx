@@ -435,6 +435,8 @@ export function ChatView({
             event.type === 'status' &&
             typeof event.label === 'string'
           ) {
+            // A new step starts: text streamed before it (a tool call or a gateway error) was not the answer.
+            setStreamText('');
             setStreamStatus(event.label);
           } else if (event.type === 'delta' && typeof event.text === 'string') {
             setStreamStatus('');
