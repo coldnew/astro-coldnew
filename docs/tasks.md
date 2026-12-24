@@ -3803,3 +3803,10 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] SERIES02 系列頁 iOS 檢查修正（2026-12-25）：Carryseed iPhone 上看到 (1) 搬移改到 53 篇章節的修改時間，Blog 首頁「今天」被章節塞滿 → 以搬移前備份還原檔案 mtime（frontmatter 比對：除 parentId/order/position 外 0 差異）；(2) 側欄依日期排序時章節順序亂掉 → `flattenPageTree` 對系列頁的子頁永遠依頁面樹排序（單元測試）；(3) 章節頁也出現「這一頁是系列」→ 章節頁不再顯示；(4) 手機首頁的系列頁加上「系列 N 篇」。verify:series（新增側欄順序與一般頁開關步驟）、test:fast 1,753、lint、tsc 通過；筆記伺服器已重啟（200 200 200 401 401）。Tag 決策：none（併入下一個 minor，與 SERIES01 同一版）。
 
 - [x] SERIES03 搬移不動修改時間、Blog 首頁依發布日期（2026-12-25，使用者要求）：`store.move` 存檔時以 `keepModified` 保留原檔 mtime（content-store 測試：舊程式失敗、新程式通過）；Blog（可發布工作區）手機首頁的分組與排序改用 frontmatter `date`，系列頁用最新章節的日期，其他工作區仍依修改時間（notes-home 測試）。使用者決定不做系列介紹（系列頁內文不上公開分類頁），從待辦移除。test:fast 1,754、lint、verify:series、verify-notes-move-to-blog 通過；Carryseed 首頁依發布日期顯示；伺服器已重啟（200 200 200 401 401）。Tag 決策：none（併入下一個 minor）。
+
+## UI-REDESIGN01 iPhone 與電腦版筆記介面重新整理（2026-12-25）
+
+- [x] iPhone：分頁列順序與唯一搜尋入口（4087cac3）、首頁大標題切換工作區（45aecd68）、頁面清單 iOS 分組列表與左滑操作（e8b88568）、筆記頂列與分組 ⋯ 選單（ca5bdcd5）、帳本首頁頂列。
+- [x] 電腦版：筆記頂列 12→9 個控制項（ce0a5473）、側欄圖示列與 AI 對話收合（1719554f）、首頁日期分組清單（fd46ecf8）、輕量標籤與單線摘要分界（2baf9dd1）。
+- 驗證：每步在 Carryseed iPhone 或 agent-browser 1440px 上目視確認；Chromium 跑過 mobile-topbar、quick-search、tree、library、series、history、versions、publication、catalog、chat、trash-chat、theme、inbox、git-*、blocks、tags、ios-selection、conflicts、source、x-grid、diary、finance-entry-sheet、workspace-features。verify-notes-annotations 在改動前的程式就失敗（批注連結網址），verify-notes-history 改動前後都約 2/3 機率逾時，兩者都不是這次造成的。
+- Tag 決策：minor（使用者可見的介面變更，無破壞性改動）。
