@@ -31,8 +31,8 @@ export function workspaceFeatures(value: unknown): WorkspaceFeature[] {
 }
 
 /**
- * A private workspace never publishes: its notes only move to other private
- * workspaces and AI chats outside it never see them. 理財 is always private.
+ * A private workspace never publishes: export-blog refuses any published note
+ * now inside one, and AI chats outside it never see it. 理財 is always private.
  */
 export function isPrivateWorkspace(
   workspace?: { private?: unknown; features?: unknown } | null
