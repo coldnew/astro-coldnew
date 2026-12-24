@@ -22,12 +22,7 @@ import {
 } from '../../lib/image-files';
 import { parseKnowledge } from '../../lib/knowledge-syntax';
 import { getMarkdownStats, getTextStats } from '../../lib/markdown-stats';
-import {
-  applyNotePatch,
-  createNotePatch,
-  isNotePatch,
-  type NotePatch,
-} from '../../lib/note-patch';
+import { applyNotePatch, isNotePatch } from '../../lib/note-patch';
 import {
   effectivePageDefaults,
   effectiveSidebarHidden,
@@ -78,7 +73,6 @@ import { DatabaseHost, DatabaseView, RowProperties } from './DatabaseView';
 import { DocumentOutline } from './DocumentOutline';
 import { type DocumentTool, DocumentTools } from './DocumentTools';
 import { DraftCompareDialog } from './DraftCompareDialog';
-import { withDocumentTimestamps } from './document-timestamps';
 import { createDraftActions } from './draft-actions';
 import { describeChanges } from './draft-offer';
 import { PAGE_LINK_EVENT } from './EditableLink';
@@ -220,7 +214,6 @@ import { planPageTrash } from './page-trash-plan';
 import { keepLineBreaks, normalizePasted, pasteKind } from './paste-markdown';
 import {
   isPendingNoteSave,
-  matchesPendingSave,
   NoteSaveError,
   OFFLINE_SAVE_MESSAGE,
   type PendingNoteSave,
@@ -252,6 +245,7 @@ import {
 import { aiRequest, ServerSettings, type SettingsPage } from './ServerSettings';
 import { ShortcutHelp } from './ShortcutHelp';
 import { SidePeek } from './SidePeek';
+import { createSaveActions, type WorkspaceChange } from './save-actions';
 import { noteSaveState } from './save-state';
 import { captureColorSelection } from './selection-colors';
 import {
@@ -425,15 +419,6 @@ type UploadedImage = {
   fileName: string;
   url: string;
   path: string;
-};
-
-type WorkspaceChange = {
-  type: 'page' | 'chat' | 'workspaces';
-  path?: string;
-  id?: string;
-  /** File hash after the change; null when the file is gone. */
-  revision?: string | null;
-  delta?: { version: 1; patch: NotePatch; post: Omit<PostDetail, 'markdown'> };
 };
 
 type HeadingTarget = { text: string; slug: string; depth: number };
@@ -3315,253 +3300,43 @@ export function CmsApp() {
     setStatus('New note');
   };
 
-  const savePost = async () => {
-    const existing = pendingNoteSaveRef.current;
-    if (
-      recoveryModeRef.current !== undefined ||
-      (!existing && (!canSave || visualInvalid.current)) ||
-      mergeDraftRef.current !== undefined ||
-      savingRef.current ||
-      selectionLoadingRef.current !== 0 ||
-      conflict ||
-      !activeRef.current ||
-      selectedPost?.deletedAt
-    )
-      return;
-    const snapshot = currentRef.current;
-    const pageId =
-      draftPageRef.current || selectedPost?.id || `new:${uniqueId()}`;
-    draftPageRef.current = pageId;
-    const attempt = ++saveAttemptRef.current;
-    const selection = selectionRequestRef.current;
-    let confirmed = false;
-    let confirmedPost: PostDetail | undefined;
-    savingRef.current = true;
-    setSaving(true);
-    setError('');
-    setSaveError('');
-    setRefreshError('');
-    setStatus('儲存中…');
-    try {
-      if (
-        existing !== undefined &&
-        (!isPendingNoteSave(existing) || existing.page !== pageId)
-      )
-        throw new Error(
-          '待確認儲存紀錄格式不相容，未送出內容。草稿仍保留，可先複製目前內容備份。'
-        );
-      const pending: PendingNoteSave = existing ?? {
-        version: 2,
-        requestId: uniqueId(),
-        page: pageId,
-        documentId: snapshot.selectedPath ? pageId : undefined,
-        form: structuredClone(snapshot.form) as unknown as Record<
-          string,
-          unknown
-        >,
-        input: {
-          path:
-            snapshot.selectedPath ||
-            (workspaceDirectories
-              ? undefined
-              : slugify(snapshot.form.slug || snapshot.form.title)
-                ? `${slugify(snapshot.form.slug || snapshot.form.title)}.mdx`
-                : undefined),
-          revision: revisionRef.current,
-          frontmatter: structuredClone(
-            withDocumentTimestamps(
-              changedFrontmatter(
-                buildFrontmatter(snapshot.form),
-                savedFormRef.current && snapshot.selectedPath
-                  ? buildFrontmatter(savedFormRef.current)
-                  : null
-              ),
-              selectedPost,
-              new Date().toISOString(),
-              {
-                bodyChanged: !(
-                  snapshot.selectedPath &&
-                  isNoteConflictSnapshot(baseSnapshotRef.current) &&
-                  baseSnapshotRef.current.revision === revisionRef.current &&
-                  baseSnapshotRef.current.markdown === snapshot.markdown
-                ),
-              }
-            )
-          ),
-          markdown: snapshot.markdown,
-        },
-      };
-      if (
-        !existing &&
-        isNoteConflictSnapshot(baseSnapshotRef.current) &&
-        baseSnapshotRef.current.revision === pending.input.revision &&
-        pending.documentId
-      ) {
-        pending.input.patch = createNotePatch(
-          pending.documentId,
-          pending.input.revision,
-          baseSnapshotRef.current.markdown,
-          pending.input.markdown
-        );
-      }
-      pendingNoteSaveRef.current = pending;
-      // Persist the UUID and original request before the server can commit it.
-      await retainDraftBeforeSave(writeDraft());
-      const payload = await sendPendingNoteSave<PostDetail>(pending);
-      const oldKey = draftKey(pageId, draftSessionId);
-      revisionRef.current = payload.post.revision;
-      savedFormRef.current = {
-        ...getFormState(payload.post),
-        ...pending.form,
-      } as FormState;
-      baseSnapshotRef.current = snapshotOf(payload.post);
-      pendingNoteSaveRef.current = undefined;
-      setRetryableSave(false);
-      draftPageRef.current = payload.post.id;
-      setSelectedPath(payload.post.path);
-      // Account for editor text not yet reported through Yoopta onChange.
-      const latest = latestMarkdownRef.current();
-      if (latest !== currentRef.current.markdown) setMarkdown(latest);
-      currentRef.current = {
-        ...currentRef.current,
-        markdown: latest,
-        selectedPath: payload.post.path,
-      };
-      writeEntry(
-        { workspaceId: payload.post.workspaceId, path: payload.post.path },
-        'replace',
-        { mode }
-      );
-      const exact = matchesPendingSave(
-        latest,
-        currentRef.current.form,
-        pending
-      );
-      if (exact) {
-        setDirty(false);
-        sessionStorage.removeItem('cms-recovery');
-        setLocalDraft('idle');
-      } else {
-        setDirty(true);
-        await writeDraft(latest, {
-          page: payload.post.id,
-          path: payload.post.path,
-          revision: payload.post.revision,
-        });
-        // Move an unsaved new note's newer draft only after its new copy is durable.
-        if (
-          oldKey !== draftKey(payload.post.id, draftSessionId) &&
-          drafts.isPersistent?.() !== false
-        ) {
-          const oldDraft = (await drafts.list()).find(
-            (draft) => draft.key === oldKey
-          );
-          if (
-            oldDraft &&
-            isPendingNoteSave(oldDraft.pendingSave) &&
-            oldDraft.pendingSave.requestId === pending.requestId
-          )
-            await drafts.deleteIf(oldDraft);
-        }
-      }
-      // Retire only unchanged snapshots covered by this exact acknowledgement.
-      for (const draft of await drafts.list()) {
-        const receipt = draft.pendingSave;
-        if (
-          draft.session === draftSessionId &&
-          !draft.retained &&
-          draft.mergeDraft === undefined &&
-          !hasUnconfirmedRecoveryCopy(draft.recoveryCopy) &&
-          (draft.page === pending.page ||
-            (isPendingNoteSave(receipt) &&
-              receipt.requestId === pending.requestId)) &&
-          (receipt === undefined ||
-            (isPendingNoteSave(receipt) &&
-              receipt.requestId === pending.requestId)) &&
-          matchesPendingSave(draft.markdown, draft.form, pending)
-        )
-          await drafts.deleteIf(draft);
-      }
-      if (exact || drafts.isPersistent?.() !== false) {
-        const records = await drafts.list();
-        for (const ancestor of restoredDraftsRef.current) {
-          const source = records.find(
-            (draft) =>
-              draft.key === ancestor.key && draft.version === ancestor.version
-          );
-          if (source && !source.retained && source.mergeDraft === undefined)
-            await drafts.deleteIf(source);
-        }
-        restoredDraftsRef.current = [];
-      }
-      setPreviewUrl(
-        `${payload.post.previewUrl}${payload.post.previewUrl.includes('?') ? '&' : '?'}revision=${payload.post.revision}`
-      );
-      confirmed = true;
-      confirmedPost = payload.post;
-      setStatus('筆記已儲存');
-    } catch (error) {
-      setRetryableSave(error instanceof NoteSaveError && error.retryable);
-      if (
-        error instanceof NoteSaveError &&
-        error.status === 409 &&
-        error.code === 'NOTE_SAVE_REVISION_CONFLICT'
-      ) {
-        // A definite revision rejection committed nothing. Rebase the latest text,
-        // never replace an uncertain network request or replay its stale payload.
-        pendingNoteSaveRef.current = undefined;
-        setDeferredPageChanges((previous) => [
-          ...previous,
-          {
-            type: 'page',
-            path: currentRef.current.selectedPath,
-            revision: '',
-          },
-        ]);
-      }
-      if (
-        error instanceof NoteSaveError &&
-        error.status === 409 &&
-        error.code !== 'NOTE_SAVE_REVISION_CONFLICT'
-      )
-        setConflict(true);
-      if (error instanceof NoteSaveError && error.status === -1)
-        setLocalDraft('failed');
-      const message = error instanceof Error ? error.message : String(error);
-      const offline =
-        error instanceof NoteSaveError && error.code === 'OFFLINE';
-      setSaveError(message);
-      // Offline is a normal state here, not an error: the draft is on the device.
-      if (!offline) setError(message);
-      setStatus(offline ? '已暫存在此裝置' : '儲存結果尚未確認，草稿仍保留');
-      void writeDraft();
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
-    }
-    if (confirmed) {
-      try {
-        if (existing && confirmedPost)
-          setDeferredPageChanges((previous) => [
-            ...previous,
-            {
-              type: 'page',
-              path: confirmedPost.path,
-            },
-          ]);
-        if (confirmedPost) await refreshPostSummary(confirmedPost);
-        else await loadPosts();
-      } catch {
-        if (
-          attempt === saveAttemptRef.current &&
-          selection === selectionRequestRef.current
-        )
-          setRefreshError(
-            '上一筆儲存已確認，但頁面清單更新失敗。可以只重新整理清單。'
-          );
-      }
-    }
-  };
+  const { savePost } = createSaveActions({
+    recovery: draftRecovery,
+    canSave,
+    visualInvalid,
+    savingRef,
+    selectionLoadingRef,
+    conflict,
+    activeRef,
+    selectedPost,
+    currentRef,
+    saveAttemptRef,
+    selectionRequestRef,
+    setSaving,
+    setError,
+    setSaveError,
+    setRefreshError,
+    setStatus,
+    workspaceDirectories,
+    revisionRef,
+    savedFormRef,
+    baseSnapshotRef,
+    // Declared further down; read when saving, as before.
+    writeDraft: (latest, identity) => writeDraft(latest, identity),
+    snapshotOf,
+    setRetryableSave,
+    setSelectedPath,
+    latestMarkdown: () => latestMarkdownRef.current(),
+    mode,
+    setMarkdown,
+    writeEntry,
+    setDirty,
+    setPreviewUrl,
+    setDeferredPageChanges,
+    setConflict,
+    refreshPostSummary,
+    loadPosts,
+  });
 
   const pendingSave = JSON.stringify([markdown, form]);
   const saveRef = useRef(savePost);
