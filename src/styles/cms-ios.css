@@ -337,7 +337,7 @@
   /* 16px stops iOS zooming into a focused field. */
   .notes-settings-content :is(input:not([type=checkbox]), textarea, select) { font-size: 16px; }
   /* Under 16px, iOS zooms in on focus and the keyboard layout fixes stop applying. */
-  .cms-source-host .cm-editor { font-size: 16px; }
+  .cms-source-host .cm-editor, .cms-merge-source .cm-editor, .cms-merge-editor textarea { font-size: 16px; }
 
   /* Page settings: a bottom sheet instead of a corner pop-over. */
   .cms-page-settings {
