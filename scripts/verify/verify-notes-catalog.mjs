@@ -163,7 +163,7 @@ try {
     await failure.getByRole('button', { name: '重新讀取筆記清單' }).click();
     await failure.waitFor({ state: 'detached' });
     await page
-      .locator('.cms-recent-page')
+      .locator('.cms-note-row')
       .filter({ hasText: 'Catalog fixture' })
       .waitFor();
 
@@ -175,7 +175,7 @@ try {
       .getByText('目前顯示上次成功讀取的內容', { exact: false })
       .waitFor();
     await page
-      .locator('.cms-recent-page')
+      .locator('.cms-note-row')
       .filter({ hasText: 'Catalog fixture' })
       .waitFor();
     assert.equal(await emptyMessage.count(), 0);
