@@ -159,7 +159,8 @@
   .cms-topbar { flex-wrap: nowrap; gap: 4px; }
   .cms-topbar::before { content: none; }
   .cms-topbar .cms-save-status { order: 0; flex: 0 1 auto; white-space: nowrap; }
-  .cms-topbar .cms-page-presence { display: none; }
+  /* Another window has this note open: a conflict warning, so shortened, never hidden. */
+  .cms-topbar .cms-page-presence { flex: 0 1 auto; min-width: 0; max-width: 220px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .cms-compact-note-actions { flex: 0 0 auto; }
   /* A popover under its button, not a sheet at the bottom. */
   .cms-compact-note-panel {
