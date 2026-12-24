@@ -1617,7 +1617,7 @@ Tag 評估：本次只新增規劃，不發版；MNT 各項為內部重構，完
 
 - [x] SET01 將 AI 憑證與目的地綁定。驗收：變更 hostname／HTTP 降級時不能留白沿用舊金鑰；同服務路徑變更有明確規則，新填／清除／保留的意圖分開驗證。臨時假服務已重現現況會把舊 Authorization 帶到新 hostname，未讀取真人金鑰或發出網路請求。（優先處理；SYS14）
 - [x] SET02 加入設定 schema version、讀取驗證與安全遷移。驗收：缺檔、損毀 JSON、錯型欄位、未知版本及原子寫入失敗各有處理；保留問題原檔，不能自動覆寫遺失設定；保留 secret redaction／0600／revision。
-- [ ] SET03 完成設定載入／儲存／測試／衝突的恢復介面。驗收：載入失敗可重試，409 可重新讀取／比較／保留草稿，未儲存和測試中狀態一致；重試不丟金鑰輸入意圖，不永久卡在舊 revision。（依賴 SET02）
+- [x] SET03 完成設定載入／儲存／測試／衝突的恢復介面。驗收：載入失敗可重試，409 可重新讀取／比較／保留草稿，未儲存和測試中狀態一致；重試不丟金鑰輸入意圖，不永久卡在舊 revision。（依賴 SET02）
 - [ ] SET04 定義設定範圍並整合入口。驗收：瀏覽器偏好、工作區預設、單頁 frontmatter、伺服器設定與公開網站設定各有明確來源及作用範圍；保留現有已實作設定、不做無效開關，集中設定頁不等於把所有內容改成全域。（245；依賴 SYS01）
 - [ ] SET05 顯示有效設定與系統診斷。驗收：工作區／公開快照路徑、監聽位址、埠、設定來源、版本與立即／重啟／下次建置生效可辨識；不回傳 secrets，檔案路徑先唯讀；無法讀取的狀態與 AI 連線錯誤分開。（依賴 SET02／SET04）
 - [x] SET06 保護遠端設定與管理操作。驗收：依 SYS07 選定的單人擁有者方案驗證設定讀寫、模型測試、診斷及維護 API；Origin 檢查不是認證，保留本機啟動／復原方式與 ZeroTier 的明確使用邊界，不引入多人 RBAC。（與 SYS07 合併）（CON02 2026-12-24：與 SYS07 是同一件事，併入 SYS07 追蹤）
@@ -3788,3 +3788,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] TASKS-TIDY（2026-12-25）：已有完成紀錄但仍顯示未勾的 7 行改為 `[x]`：SYS16（見 SYS16-TOUCH／CALLOUT／PREVIEW 等）、MNT06（見 CON03-MNT06b 與 `typecheck:scripts`）、MNT07（見 MNT07 runner 與 CON05）、CON05（見 CON05 收斂期指標）、PWA-LS01（見「不再重現」）、PWA-SHEET01 兩行（見內層捲動修正）。Tag 決策：none。
 - [x] AIST03 完成紀錄（2026-12-25）：盤點既有涵蓋——搜尋→讀取→修改→開著的編輯器原地更新→diff 卡→復原（`verify-notes-ai-edit`）；未存的不同段落自動合併、同段落真衝突保留雙方（同上）；過期 revision、AI 修改後又被改則拒絕復原（`chat-api`、`chat-routes`、`agent-acceptance` races）；回應遺失以同一 requestId 重送只寫一次（`agent-page-api`）；worker 停止時明確失敗不退回本機（`agent-worker`、`agent-acceptance`）；不支援工具的模型明確限制（`chat-agent`）；私人筆記與 AI 資料不進發布與建置（`agent-acceptance`、`verify:public-drafts`）。補上兩個缺口：`verify-notes-ai-edit` 同一筆記開第二個視窗，AI 修改與復原都同步到兩個視窗；`chat-api` 新增「一次回答改兩篇、其中一篇讀後被使用者改過」：改好的那篇寫入、過期那篇不寫且使用者文字保留、變更清單只列成功那篇。改名不另測：AI 以 id 定位，改名會改 revision，走同一個過期檢查。驗證：scripts/ai＋chat-routes 131 tests、ai-edit／ai-agent／chat／inline-ai／trash-chat／workspace-ai（Chromium）、lint（6 個舊警告）、astro check 0 errors、production build、verify:public-drafts。限制：沒有實際斷線重連的雙瀏覽器 AI 測試（同步基線另由 `verify-notes-sync-baseline`、離線由 `offline-editing` 涵蓋）；Firefox 未在本機跑。Tag 決策：none（只加測試）。
 - [x] 236 完成紀錄（2026-12-25）：MDX 匯出、頁面＋附件 Zip、列印／儲存 PDF（`/preview` 的列印樣式）原本已有。補上子樹：頁面 Zip 依 `parentId` 一路帶入子頁面與其附件，不含兄弟頁面與垃圾桶中的子頁面；MDX 匯出仍只有單頁。按鈕改為「匯出頁面、子頁面與附件 Zip」。HTML 不另做匯出：預覽頁即為可列印／另存的 HTML。驗證：`note-export` 新測試（修改前失敗、修改後通過）、page-routes、`verify-workspace-paths`（Chromium、Firefox）。Tag 決策：patch。
+- [x] SET03 完成紀錄（2026-12-25）：AI 設定載入失敗顯示「重試」；儲存（含「儲存並測試連線」）被拒為過期版本（409 且無錯誤碼，與 `settings_invalid` 區分）時，取回伺服器目前設定並列出不同欄位，保留草稿與已輸入的金鑰；「保留我的修改」改用新版本號再儲存即覆蓋，「改用最新設定」載入伺服器版本並清掉金鑰輸入，不再永久卡在舊 revision。測試中與未儲存狀態沿用既有邏輯（未儲存時「測試已儲存的連線」停用）。驗證：`verify-notes-ai-status` 新增兩種衝突處理（Chromium），`verify-notes-ai`、`pwa-settings` 通過。Tag 決策：patch。

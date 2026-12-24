@@ -24,6 +24,8 @@
 .notes-settings-advanced-body { display: grid; gap: 14px; margin-top: 12px; }
 .notes-repo-cache { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--cms-text-soft); }
 .notes-settings-content footer { border-top: 1px solid var(--cms-c-eeeeee); padding-top: 18px; margin-top: 20px; }
+.notes-settings-conflict { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.notes-settings-conflict p { flex-basis: 100%; margin: 0; }
 .notes-settings-content p.notes-ai-connection { margin: 0 0 12px; border-left: 3px solid var(--cms-c-d3d1cb); padding: 6px 10px; border-radius: 4px; background: var(--cms-sidebar); color: var(--cms-text-soft); }
 .notes-settings-content p.notes-ai-connection strong { color: var(--cms-text); font-weight: 600; }
 p.notes-ai-connection[data-tone=ok] { border-left-color: var(--cms-success); background: var(--cms-c-edf3ec); }

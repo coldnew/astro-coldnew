@@ -39,6 +39,18 @@ export class AiRequestError extends Error {
     super(message);
   }
 }
+/** Settings saved elsewhere since this screen loaded them (not an invalid file, which has a code). */
+const staleSave = (error: unknown) =>
+  error instanceof AiRequestError && error.status === 409 && !error.code;
+/** Fields that differ between the draft and the server's newer settings. */
+export function changedSettingFields(draft: object, latest: object) {
+  const skip = new Set(['revision', 'check', 'configuration', 'provider']);
+  const a = draft as Record<string, unknown>;
+  const b = latest as Record<string, unknown>;
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
+    (key) => !skip.has(key) && JSON.stringify(a[key]) !== JSON.stringify(b[key])
+  );
+}
 /** Previews how a gateway base URL will be normalized on save. */
 function previewGatewayEndpoint(raw: string) {
   try {
@@ -186,6 +198,9 @@ export function ServerSettings({
   const [busy, setBusy] = useState(false);
   const [changed, setChanged] = useState(false);
   const [message, setMessage] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Newer settings on the server after a save was refused as stale.
+  const [newer, setNewer] = useState<Settings>();
   const controller = useRef<AbortController | null>(null);
   const [models, setModels] = useState<ModelOption[] | null>(null);
   const [modelsLoading, setModelsLoading] = useState(false);
@@ -217,11 +232,10 @@ export function ServerSettings({
         if (!abort.signal.aborted) setModelsLoading(false);
       });
   };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: load once on open.
-  useEffect(() => {
-    dialog.current?.showModal();
-    const abort = new AbortController();
-    aiRequest<Settings>('settings', undefined, abort.signal)
+  const loadSettings = (signal?: AbortSignal) => {
+    setLoadFailed(false);
+    setMessage('');
+    aiRequest<Settings>('settings', undefined, signal)
       .then((loaded) => {
         savedEndpoint.current = loaded.endpoint;
         setSettings(loaded);
@@ -229,8 +243,27 @@ export function ServerSettings({
         if (loaded.endpoint) loadModels(loaded);
       })
       .catch((error) => {
-        if (!abort.signal.aborted) setMessage(error.message);
+        if (signal?.aborted) return;
+        setLoadFailed(true);
+        setMessage(error.message);
       });
+  };
+  /** A refused save: fetch what the server has now, keeping the draft and the typed key. */
+  const saveFailed = async (error: unknown) => {
+    setMessage(error instanceof Error ? error.message : String(error));
+    if (!staleSave(error)) return;
+    try {
+      setNewer(await aiRequest<Settings>('settings'));
+      setMessage('設定已在其他地方變更，你的修改還在。');
+    } catch {
+      /* The message above stays; saving again reports the same conflict. */
+    }
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: load once on open.
+  useEffect(() => {
+    dialog.current?.showModal();
+    const abort = new AbortController();
+    loadSettings(abort.signal);
     return () => {
       abort.abort();
       controller.current?.abort();
@@ -381,9 +414,7 @@ export function ServerSettings({
                       setChanged(false);
                       setMessage('設定已儲存');
                     } catch (error) {
-                      setMessage(
-                        error instanceof Error ? error.message : String(error)
-                      );
+                      await saveFailed(error);
                     } finally {
                       setBusy(false);
                     }
@@ -706,11 +737,7 @@ export function ServerSettings({
                               setMessage('設定已儲存，請先指定模型名稱');
                             }
                           } catch (error) {
-                            setMessage(
-                              error instanceof Error
-                                ? error.message
-                                : String(error)
-                            );
+                            await saveFailed(error);
                           } finally {
                             setBusy(false);
                           }
@@ -764,6 +791,47 @@ export function ServerSettings({
                 </form>
               )}
               <p role="status">{message || (!settings ? '載入設定中…' : '')}</p>
+              {loadFailed && (
+                <button type="button" onClick={() => loadSettings()}>
+                  重試
+                </button>
+              )}
+              {newer && settings && (
+                <div className="notes-settings-conflict">
+                  <p>
+                    伺服器上的版本不同：
+                    {changedSettingFields(settings, newer).join('、') ||
+                      '只有版本號'}
+                    。
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // Same edits and typed key, on top of the newer revision.
+                      setSettings({ ...settings, revision: newer.revision });
+                      setNewer(undefined);
+                      setChanged(true);
+                      setMessage('已改用最新版本號，按儲存即以你的修改覆蓋。');
+                    }}
+                  >
+                    保留我的修改
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      savedEndpoint.current = newer.endpoint;
+                      setSettings(newer);
+                      setKey('');
+                      setClear(false);
+                      setChanged(false);
+                      setNewer(undefined);
+                      setMessage('已改用伺服器上的設定。');
+                    }}
+                  >
+                    改用最新設定
+                  </button>
+                </div>
+              )}
               <footer>
                 金鑰僅儲存在伺服器的私人 JSON 檔；設定與 AI 草稿不會加入公開
                 Blog。

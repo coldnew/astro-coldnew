@@ -156,6 +156,25 @@ try {
     await page.screenshot({
       path: `agent-screenshots/ai-status-settings-${engine.name()}.png`,
     });
+    // Saved elsewhere meanwhile: the draft survives, and either side can win.
+    await dialog.getByText('進階設定（系統指令、編輯權限與逾時）').click();
+    const instruction = dialog.getByRole('textbox', { name: '助手指令' });
+    await instruction.fill('我的指令');
+    await saveSettings({ systemPrompt: '別處的指令' });
+    await dialog.getByRole('button', { name: '儲存設定', exact: true }).click();
+    const conflict = dialog.locator('.notes-settings-conflict');
+    await conflict.getByText(/伺服器上的版本不同：systemPrompt/).waitFor();
+    assert.equal(await instruction.inputValue(), '我的指令');
+    await conflict.getByRole('button', { name: '保留我的修改' }).click();
+    await dialog.getByRole('button', { name: '儲存設定', exact: true }).click();
+    await dialog.getByText('設定已儲存').waitFor();
+    assert.equal((await api('settings')).systemPrompt, '我的指令');
+    await instruction.fill('又一次');
+    await saveSettings({ systemPrompt: '別處第二次' });
+    await dialog.getByRole('button', { name: '儲存設定', exact: true }).click();
+    await conflict.getByRole('button', { name: '改用最新設定' }).click();
+    assert.equal(await instruction.inputValue(), '別處第二次');
+    assert.equal((await api('settings')).systemPrompt, '別處第二次');
     await page.getByRole('button', { name: '關閉設定', exact: true }).click();
     if (await page.locator('.cms-ai-drawer').count()) await closePanel();
     await openPanel();
