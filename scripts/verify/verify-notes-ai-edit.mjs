@@ -107,6 +107,13 @@ try {
     await editor.evaluate(() => {
       window.__aiEditMarker = 'same-document';
     });
+    // A second window on the same note: every open connection follows AI.
+    const other = await open(
+      `${origin}/app?workspace=personal&path=${encodeURIComponent(note.path)}`
+    );
+    const otherText = (value) =>
+      other.locator('[data-slate-string]').filter({ hasText: value });
+    await otherText('第一段原文。').waitFor();
 
     const chat = await open(
       `${origin}/app?workspace=personal&view=chat&chat=new`
@@ -127,6 +134,7 @@ try {
     assert.match(await card.first().innerText(), /\+1\s*−1/);
     // The open editor reloads in place.
     await text('第一段AI改寫。').waitFor();
+    await otherText('第一段AI改寫。').waitFor();
     assert.equal(
       await editor.evaluate(() => window.__aiEditMarker),
       'same-document'
@@ -138,6 +146,8 @@ try {
     await card.first().getByRole('button', { name: '復原' }).click();
     await card.first().filter({ hasText: '已復原' }).waitFor();
     await text('第一段原文。').waitFor();
+    await otherText('第一段原文。').waitFor();
+    await other.close();
     assert((await readFile(file, 'utf8')).includes('第一段原文。'));
 
     // While an answer is changing the page, the editor says so.
@@ -276,7 +286,7 @@ try {
     await browser.close();
   }
   console.log(
-    'AI direct edit passed in Chromium and Firefox: open editor reloads in place and shows 「AI 正在修改此頁」 during the answer, change card, undo restores, disjoint unsaved edits automatically merge and save, overlapping edits preserve both sides, 390px.'
+    'AI direct edit passed in Chromium and Firefox: open editors (two windows) reload in place and shows 「AI 正在修改此頁」 during the answer, change card, undo restores, disjoint unsaved edits automatically merge and save, overlapping edits preserve both sides, 390px.'
   );
 } finally {
   await harness?.close();

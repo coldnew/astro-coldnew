@@ -439,6 +439,67 @@ test('with permission the AI edits a note directly and the change can be undone'
   ).toBe(409);
 });
 
+test('one answer editing two notes: each result stands alone, a stale one writes nothing', async () => {
+  const ids = { a: '', b: '', staleB: '' };
+  const { root, request } = await setup(
+    [
+      () => call('c1', 'read_note', { id: ids.a }),
+      (body) =>
+        call('c2', 'edit_note', {
+          id: ids.a,
+          revision: lastTool(body).revision,
+          edits: [{ old_text: '甲原文', new_text: '甲改寫' }],
+        }),
+      (body) => {
+        expect(lastTool(body).ok).toBe(true);
+        // A revision read before the user typed in note B.
+        return call('c3', 'edit_note', {
+          id: ids.b,
+          revision: ids.staleB,
+          edits: [{ old_text: '乙原文', new_text: '乙改寫' }],
+        });
+      },
+      (body) => {
+        expect(lastTool(body).error).toBe('revision_mismatch');
+        return { content: '甲已改好；乙在讀取後有變更，沒有修改。' };
+      },
+    ],
+    { allowEdits: true }
+  );
+  const create = async (title: string, markdown: string) =>
+    (
+      await request('page', {
+        frontmatter: { title, workspaceId: 'personal' },
+        markdown,
+      })
+    ).data.post;
+  const a = await create('甲', '甲原文。\n');
+  const b = await create('乙', '乙原文。\n');
+  Object.assign(ids, { a: a.id, b: b.id, staleB: b.revision });
+  const typed = await request('page', {
+    path: b.path,
+    revision: b.revision,
+    frontmatter: b.frontmatter,
+    markdown: '乙原文。\n\n使用者剛打的字。\n',
+  });
+  expect(typed.status).toBe(200);
+
+  const { id } = (await request('chats', {})).data.chat;
+  const sent = await request('send', { id, text: '改甲和乙' });
+  expect(sent.status).toBe(200);
+  const fileOf = (post: { path: string }) =>
+    readFile(path.join(root, 'pages', post.path), 'utf8');
+  expect(await fileOf(a)).toContain('甲改寫。');
+  // The stale edit wrote nothing and the user's words are intact.
+  const bText = await fileOf(b);
+  expect(bText).toContain('乙原文。');
+  expect(bText).toContain('使用者剛打的字。');
+  // Only the edit that happened is listed, so 復原 can only touch note A.
+  const { changes } = sent.data.chat.messages[1];
+  expect(changes).toHaveLength(1);
+  expect(changes[0]).toMatchObject({ pageId: a.id, status: 'applied' });
+});
+
 test('after a direct edit or create, search and recent notes still answer', async () => {
   let target = '';
   const { request } = await setup(
