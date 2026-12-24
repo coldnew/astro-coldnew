@@ -3732,3 +3732,5 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
   - MERGE-ZOOM：iPhone 上合併編輯區（`.cms-merge-source .cm-editor`）字級小於 16px，Safari 聚焦時放大且不回復，合併後頁面維持放大、底部列被推出畫面。16px 規則擴及合併編輯區與其 JSON 欄位。發布決策：patch。
   - 完整 Vitest 一次出現 `notes-harness.test.ts` SIGINT 測試在全套負載下逾時（15 秒），單獨跑 3 次與全套重跑都通過，未修改。
 - [x] IOS-PRESENCE-OFFLINE 在 Carryseed iPhone 實測同頁提示與離線編輯（2026-12-24）：同樣用暫存工作區的測試 server（port 4399）。兩個 Safari 分頁開同一篇筆記，頂部列顯示「1 個其他視窗正在檢視」。停止 server 後在手機打字：顯示「尚未儲存・已暫存在此裝置」與「待確認儲存」，內容保留；重啟 server 後約 50 秒內自動核對並寫入磁碟，提示消失。只停 server、手機網路沒斷時不會觸發 online 事件，所以靠重試間隔，可以按「重試儲存」立即處理。測完停止 server 並刪除暫存工作區。無程式變更，發布決策：none。
+
+- [x] SYS16-KBBAR iPhone 鍵盤工具列被遮住（2026-12-24）：在捲動過的長筆記底部打字時，`.cms-mobile-edit-actions` 落在 iOS 的 ^∨✓ 表單列後面。Carryseed 上量到鍵盤開啟時 iOS 把 `innerHeight` 縮小（例如 611），但 `position: fixed; bottom: 0` 仍對齊較高的版面（實測 583 而非 401），舊公式 `innerHeight - viewport.height - offsetTop` 因此算錯。`KeyboardViewport` 改用一個 `bottom: 0` 的固定探針量真正的底邊，`--keyboard-bottom = 探針底邊 - visualViewport.height`。修正後 Safari 與主畫面 App 的工具列底邊都剛好等於可見區域底邊（369／401）。驗證：Carryseed（拋棄式工作區）、verify mobile-topbar／ios-selection／ipad／offline-editing、Vitest 1874。發布判斷：patch（修正 iPhone 編輯體驗）。SYS16 其餘 390px 流程（快速記錄、選取、區塊刪除與移動、附件、AI、發布預覽）尚未逐一檢查。

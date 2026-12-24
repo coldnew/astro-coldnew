@@ -52,6 +52,19 @@ export function KeyboardViewport({ enabled }: { enabled: boolean }) {
     spacer.setAttribute('aria-hidden', 'true');
     spacer.dataset.keyboardSpacer = '';
     document.body.append(spacer);
+    // Where a fixed `bottom: 0` really sits: with the keyboard up iOS shrinks innerHeight but
+    // still lays fixed elements out against the taller viewport (Carryseed, 2026-12-24).
+    const probe = document.createElement('div');
+    probe.setAttribute('aria-hidden', 'true');
+    Object.assign(probe.style, {
+      position: 'fixed',
+      bottom: '0',
+      left: '0',
+      width: '0',
+      height: '0',
+      pointerEvents: 'none',
+    });
+    document.body.append(probe);
     let frame = 0;
     let composing = false;
     const root = document.documentElement.style;
@@ -68,7 +81,7 @@ export function KeyboardViewport({ enabled }: { enabled: boolean }) {
       // How far the keyboard reaches up from the bottom (bottom-anchored notices sit above it).
       root.setProperty(
         '--keyboard-bottom',
-        `${keyboard ? Math.max(0, innerHeight - viewport.height - viewport.offsetTop) : 0}px`
+        `${keyboard ? Math.max(0, probe.getBoundingClientRect().bottom - viewport.height) : 0}px`
       );
     };
     const reveal = () => {
@@ -157,6 +170,7 @@ export function KeyboardViewport({ enabled }: { enabled: boolean }) {
     return () => {
       cancelAnimationFrame(frame);
       spacer.remove();
+      probe.remove();
       document.removeEventListener('input', reveal);
       document.removeEventListener('focusin', reveal);
       document.removeEventListener('compositionstart', start);
@@ -165,6 +179,7 @@ export function KeyboardViewport({ enabled }: { enabled: boolean }) {
       viewport.removeEventListener('resize', follow);
       viewport.removeEventListener('scroll', follow);
       root.removeProperty('--keyboard-top');
+      root.removeProperty('--keyboard-bottom');
     };
   }, [enabled]);
   return null;
