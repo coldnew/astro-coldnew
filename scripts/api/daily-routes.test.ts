@@ -243,7 +243,7 @@ test('daily same-day and rings list written days across years for the diary', as
     });
   await write('2024-12-24', '那年的平安夜。\n');
   await write('2025-12-24', '去年的平安夜。\n');
-  await write('2025-12-25', '聖誕節。\n');
+  await write('2025-12-25', '聖誕節。\n\n![平安](tree.png)\n');
   // Only opened, nothing written: not a year in the ring.
   await f.raw('POST', '/api/workspace/daily', {
     workspaceId: 'personal',
@@ -265,6 +265,26 @@ test('daily same-day and rings list written days across years for the diary', as
   expect(
     (await f.raw('GET', '/api/workspace/daily/rings?workspace=personal')).rings
   ).toEqual({ '12-24': 2, '12-25': 1 });
+  const found = await f.raw(
+    'GET',
+    `/api/workspace/daily/search?workspace=personal&q=${encodeURIComponent('平安')}`
+  );
+  expect(found.entries.map((entry: { day: string }) => entry.day)).toEqual([
+    '2025-12-24',
+    '2024-12-24',
+  ]);
+  expect(
+    (
+      await f.raw(
+        'GET',
+        '/api/workspace/daily/search?workspace=personal&q=tree'
+      )
+    ).entries
+  ).toEqual([]);
+  expect(
+    (await f.raw('GET', '/api/workspace/daily/search?workspace=personal&q=+'))
+      .entries
+  ).toEqual([]);
   const bad = await f.call(
     'GET',
     '/api/cms/daily/same-day?workspace=personal&date=1224'

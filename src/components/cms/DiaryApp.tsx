@@ -1,7 +1,8 @@
-import { CalendarDays, NotebookPen, Search } from 'lucide-react';
+import { CalendarDays, ImagePlus, NotebookPen, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { dayString, isValidDay } from '../../lib/date-mention';
 import { ChatMarkdown } from './ChatMarkdown';
+import { noteImageUrl } from './page-context';
 import { fetchJson } from './request-utils';
 import '../../styles/diary.css';
 
@@ -51,6 +52,73 @@ export function pastYears(day: string, entries: DiaryEntry[]) {
   return years;
 }
 
+const PHOTO =
+  /<NoteImage\b[^>]*?\bsrc="([^"]+)"[^>]*>|!\[[^\]]*\]\(([^)\s]+)[^)]*\)/g;
+
+/** The photos in an entry, as URLs the app can show. */
+export function diaryPhotos(markdown: string, path: string) {
+  const urls = [...markdown.matchAll(PHOTO)]
+    .map((match) => noteImageUrl(match[1] ?? match[2], path))
+    .filter((url): url is string => Boolean(url));
+  return [...new Set(urls)];
+}
+
+/** An entry's words without its photos, which show in their own strip. */
+export function diaryText(markdown: string) {
+  return (
+    markdown
+      .replace(PHOTO, '')
+      .replace(/<\/?ImageCarousel\b[^>]*>/g, '')
+      // An empty line the editor kept as a break.
+      .replace(/^<br\s*\/?>$/gm, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+  );
+}
+
+/** About 40 characters either side of the first match. */
+export function searchSnippet(text: string, query: string) {
+  const flat = text.replace(/\s+/g, ' ');
+  const at = flat.toLowerCase().indexOf(query.trim().toLowerCase());
+  if (at < 0) return flat.slice(0, 80);
+  const start = Math.max(0, at - 40);
+  return `${start ? '…' : ''}${flat.slice(start, at + query.length + 40)}${at + query.length + 40 < flat.length ? '…' : ''}`;
+}
+
+function DiaryPhotos({ entry }: { entry: DiaryEntry }) {
+  const photos = diaryPhotos(entry.markdown, entry.path);
+  if (!photos.length) return null;
+  const year = entry.day.slice(0, 4);
+  return (
+    <div className="diary-photos">
+      {photos.map((src, index) => (
+        <img
+          key={src}
+          src={src}
+          alt={`${year} 年的照片 ${index + 1}`}
+          loading="lazy"
+        />
+      ))}
+    </div>
+  );
+}
+
+function DiaryEntryBody({
+  entry,
+  onOpenPage,
+}: {
+  entry: DiaryEntry;
+  onOpenPage: (id: string) => void;
+}) {
+  const text = diaryText(entry.markdown);
+  return (
+    <>
+      <DiaryPhotos entry={entry} />
+      {text && <ChatMarkdown text={text} onOpenPage={onOpenPage} />}
+    </>
+  );
+}
+
 function useSameDay(workspaceId: string, monthDay: string, refresh: unknown) {
   const [entries, setEntries] = useState<DiaryEntry[]>([]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: refresh re-reads after a save.
@@ -78,12 +146,15 @@ export function DiaryYears({
   refresh,
   onOpenDay,
   onOpenPage,
+  onAddPhoto,
 }: {
   workspaceId: string;
   day: string;
   refresh?: unknown;
   onOpenDay: (day: string) => void;
   onOpenPage: (id: string) => void;
+  /** Pick photos for this day's entry; left out for a read-only page. */
+  onAddPhoto?: () => void;
 }) {
   const entries = useSameDay(workspaceId, day.slice(5), refresh);
   const years = pastYears(day, entries);
@@ -97,7 +168,19 @@ export function DiaryYears({
   const shown = years.find((item) => item.year === open);
   return (
     <section className="diary-years" aria-label="往年的這一天">
-      <p className="diary-date">{diaryDateLine(day)}</p>
+      <div className="diary-date-row">
+        <p className="diary-date">{diaryDateLine(day)}</p>
+        {onAddPhoto && (
+          <button
+            type="button"
+            className="diary-add-photo"
+            onClick={onAddPhoto}
+          >
+            <ImagePlus size={18} aria-hidden="true" />
+            <span>加照片</span>
+          </button>
+        )}
+      </div>
       {years.length > 0 && (
         <div className="diary-year-tabs">
           {years.map(({ year, day: other, entry }) => (
@@ -122,7 +205,7 @@ export function DiaryYears({
       )}
       {shown?.entry && (
         <article className="diary-past" aria-label={`${shown.year} 年的這一天`}>
-          <ChatMarkdown text={shown.entry.markdown} onOpenPage={onOpenPage} />
+          <DiaryEntryBody entry={shown.entry} onOpenPage={onOpenPage} />
           <button type="button" onClick={() => onOpenDay(shown.day)}>
             編輯 {shown.year} 年
           </button>
@@ -185,7 +268,7 @@ export function DiaryHome({
                   {entry.day.slice(0, 4)} 年
                 </button>
               </h3>
-              <ChatMarkdown text={entry.markdown} onOpenPage={onOpenPage} />
+              <DiaryEntryBody entry={entry} onOpenPage={onOpenPage} />
             </article>
           ))
         )}
@@ -224,29 +307,104 @@ export function DiaryHome({
   );
 }
 
+/** 日記's search: every year's entries containing the words, by year. */
+export function DiarySearch({
+  workspaceId,
+  onOpenDay,
+}: {
+  workspaceId: string;
+  onOpenDay: (day: string) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState<{ query: string; entries: DiaryEntry[] }>({
+    query: '',
+    entries: [],
+  });
+  useEffect(() => {
+    const words = query.trim();
+    if (!words) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      fetchJson<{ entries: DiaryEntry[] }>(
+        `/api/workspace/daily/search?workspace=${encodeURIComponent(workspaceId)}&q=${encodeURIComponent(words)}`
+      )
+        .then(
+          (data) => live && setFound({ query: words, entries: data.entries })
+        )
+        .catch(() => live && setFound({ query: words, entries: [] }));
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [workspaceId, query]);
+  const words = query.trim();
+  const entries = words && found.query === words ? found.entries : [];
+  const years = new Map<string, DiaryEntry[]>();
+  for (const entry of entries) {
+    const year = entry.day.slice(0, 4);
+    years.set(year, [...(years.get(year) ?? []), entry]);
+  }
+  return (
+    <div className="diary-home diary-search">
+      <h1>搜尋日記</h1>
+      <input
+        type="search"
+        aria-label="搜尋日記"
+        placeholder="搜尋每一年的日記"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      {words && found.query === words && entries.length === 0 && (
+        <p className="diary-muted">沒有日記寫到「{words}」。</p>
+      )}
+      {[...years].map(([year, list]) => (
+        <section key={year} aria-labelledby={`diary-search-${year}`}>
+          <h2 id={`diary-search-${year}`}>
+            {year} 年 <span className="diary-muted">{list.length} 天</span>
+          </h2>
+          <ul>
+            {list.map((entry) => (
+              <li key={entry.day}>
+                <button type="button" onClick={() => onOpenDay(entry.day)}>
+                  <strong>
+                    {Number(entry.day.slice(5, 7))} 月{' '}
+                    {Number(entry.day.slice(8))} 日
+                  </strong>
+                  <span>{searchSnippet(diaryText(entry.markdown), words)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 /** 日記's tab bar: today's entry, the year of rings, and search. */
 export function DiaryTabBar({
   onToday,
   onHome,
   onSearch,
-  home,
+  tab,
 }: {
   onToday: () => void;
   onHome: () => void;
   onSearch: () => void;
-  home: boolean;
+  tab: 'today' | 'home' | 'search';
 }) {
   return (
     <nav className="cms-tabbar" aria-label="日記">
-      <button type="button" aria-pressed={!home} onClick={onToday}>
+      <button type="button" aria-pressed={tab === 'today'} onClick={onToday}>
         <NotebookPen size={22} aria-hidden="true" />
         <span>今天</span>
       </button>
-      <button type="button" aria-pressed={home} onClick={onHome}>
+      <button type="button" aria-pressed={tab === 'home'} onClick={onHome}>
         <CalendarDays size={22} aria-hidden="true" />
         <span>年輪</span>
       </button>
-      <button type="button" aria-haspopup="dialog" onClick={onSearch}>
+      <button type="button" aria-pressed={tab === 'search'} onClick={onSearch}>
         <Search size={22} aria-hidden="true" />
         <span>搜尋</span>
       </button>

@@ -167,6 +167,18 @@ export function createDailyRoutes({
     },
     {
       method: 'GET',
+      path: '/api/cms/daily/search',
+      handler: async ({ res, url }) => {
+        const workspaceId = url.searchParams.get('workspace') ?? '';
+        await workspaces.require(workspaceId);
+        sendJson(res, 200, {
+          entries: await daily.search(workspaceId, url.searchParams.get('q')),
+        });
+        return;
+      },
+    },
+    {
+      method: 'GET',
       path: '/api/cms/daily/rings',
       handler: async ({ res, url }) => {
         const workspaceId = url.searchParams.get('workspace') ?? '';

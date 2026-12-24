@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium, firefox } from 'playwright';
@@ -70,7 +77,10 @@ try {
     await api('workspaces/settings', { id: ws, features: ['diary'] });
     for (const [day, text] of [
       [`${year - 1}-${monthDay}`, '去年的今天。'],
-      [`${year - 3}-${monthDay}`, '三年前的今天。'],
+      [
+        `${year - 3}-${monthDay}`,
+        '三年前的今天。\n\n<NoteImage src="sea.png" alt="海" />',
+      ],
     ])
       if (
         !(await api('pages?markdown=0')).posts.some(
@@ -90,6 +100,27 @@ try {
       page.url(),
       `${origin}/diary?workspace=${ws}&path=${encodeURIComponent((await api('pages?markdown=0')).posts.find((p) => p.frontmatter?.daily === today && p.workspaceId === ws).path)}`
     );
+    // 加照片 adds a photo under what today's entry says.
+    const chooser = page.waitForEvent('filechooser');
+    await years.getByRole('button', { name: '加照片' }).click();
+    await (await chooser).setFiles({
+      name: 'today.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="teal"/></svg>'
+      ),
+    });
+    for (let i = 0; ; i++) {
+      const entry = {
+        markdown: await readFile(path.join(pages, ws, `${today}.mdx`), 'utf8'),
+      };
+      if (entry.markdown.includes('today.svg')) break;
+      assert(
+        i < 80,
+        `the photo is saved in today’s entry: ${JSON.stringify(entry?.markdown)}`
+      );
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
     await years
       .getByRole('button', { name: `${year - 1} 年`, exact: true })
       .click();
@@ -118,11 +149,32 @@ try {
       .click();
     await page.getByRole('heading', { name: '那年今日' }).waitFor();
     await page.getByText('三年前的今天。').waitFor();
+    // Its photo shows in a strip, not as MDX text.
+    await page.getByRole('img', { name: `${year - 3} 年的照片 1` }).waitFor();
+    assert.equal(await page.getByText('<NoteImage').count(), 0);
     await page
       .getByRole('button', {
-        name: `${now.getMonth() + 1} 月 ${now.getDate()} 日：寫過 2 年`,
+        name: `${now.getMonth() + 1} 月 ${now.getDate()} 日：寫過 3 年`,
       })
       .waitFor();
+    // 搜尋: every year's entries with the words, grouped by year.
+    await page
+      .getByRole('navigation', { name: '日記' })
+      .getByRole('button', { name: '搜尋' })
+      .click();
+    await page.getByRole('searchbox', { name: '搜尋日記' }).fill('的今天');
+    await page.getByRole('heading', { name: `${year - 1} 年 1 天` }).waitFor();
+    await page.getByRole('heading', { name: `${year - 3} 年 1 天` }).waitFor();
+    await page
+      .getByRole('region', { name: `${year - 3} 年 1 天` })
+      .getByRole('button')
+      .click();
+    // The result opens that year's entry.
+    await page.waitForURL((url) =>
+      url.href.includes(encodeURIComponent(`${year - 3}-${monthDay}`))
+    );
+    await page.getByText('三年前的今天。').waitFor();
+    await page.locator('.diary-date').tap();
     // 今天 goes back to today's entry.
     await page
       .getByRole('navigation', { name: '日記' })
@@ -134,7 +186,7 @@ try {
     await browser.close();
     browser = undefined;
     console.log(
-      `${name}: diary with no workspace, today on launch, earlier years, filling a missing year, year rings and 那年今日 at 390px passed.`
+      `${name}: diary with no workspace, today on launch, 加照片, earlier years, filling a missing year, year rings, 那年今日 with photos and search by year at 390px passed.`
     );
   }
 } catch (error) {

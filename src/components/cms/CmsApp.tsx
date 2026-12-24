@@ -71,7 +71,7 @@ import {
 import { createConflictActions } from './conflict-actions';
 import { handleContainerKeys } from './container-keys';
 import { DatabaseHost, DatabaseView, RowProperties } from './DatabaseView';
-import { DiaryHome, DiaryTabBar, DiaryYears } from './DiaryApp';
+import { DiaryHome, DiarySearch, DiaryTabBar, DiaryYears } from './DiaryApp';
 import { DocumentOutline } from './DocumentOutline';
 import { type DocumentTool, DocumentTools } from './DocumentTools';
 import { DraftCompareDialog } from './DraftCompareDialog';
@@ -1569,6 +1569,8 @@ export function CmsApp() {
   const [view, setView] = useState<
     'notes' | 'library' | 'chat' | 'tasks' | 'trash' | 'finance' | 'diary'
   >(DIARY_APP ? 'diary' : 'notes');
+  // 日記's search replaces its home (年輪) until a day or another tab opens.
+  const [diarySearch, setDiarySearch] = useState(false);
   const [financeTab, setFinanceTab] = useState<FinanceTab>('overview');
   // Bumped by ⌘K「記一筆」to focus the finance quick entry.
   const [financeEntry, setFinanceEntry] = useState(0);
@@ -6264,10 +6266,25 @@ export function CmsApp() {
       />
       {DIARY_APP ? (
         <DiaryTabBar
-          home={view === 'diary' && !selectedPath}
-          onToday={() => void openDaily()}
-          onHome={() => switchWorkspace(workspaceId)}
-          onSearch={() => setQuickOpen(true)}
+          tab={
+            view === 'diary' && !selectedPath
+              ? diarySearch
+                ? 'search'
+                : 'home'
+              : 'today'
+          }
+          onToday={() => {
+            setDiarySearch(false);
+            void openDaily();
+          }}
+          onHome={() => {
+            setDiarySearch(false);
+            switchWorkspace(workspaceId);
+          }}
+          onSearch={() => {
+            setDiarySearch(true);
+            if (view !== 'diary' || selectedPath) switchWorkspace(workspaceId);
+          }}
         />
       ) : FINANCE_APP ? (
         <FinanceTabBar
@@ -7617,13 +7634,22 @@ export function CmsApp() {
           // Only a diary workspace: not 個人筆記 while the catalog loads.
           currentWorkspace?.features?.includes('diary') &&
           !activeRef.current &&
-          !selectedPath && (
+          !selectedPath &&
+          (diarySearch ? (
+            <DiarySearch
+              workspaceId={workspaceId}
+              onOpenDay={(day) => {
+                setDiarySearch(false);
+                void openDaily(day);
+              }}
+            />
+          ) : (
             <DiaryHome
               workspaceId={workspaceId}
               onOpenDay={(day) => void openDaily(day)}
               onOpenPage={(id) => void openPageById(id)}
             />
-          )}
+          ))}
         {view === 'finance' &&
           !noLedger &&
           !activeRef.current &&
@@ -8314,6 +8340,17 @@ export function CmsApp() {
                   refresh={selectedPost?.revision}
                   onOpenDay={(day) => void openDaily(day)}
                   onOpenPage={(id) => void openPageById(id)}
+                  onAddPhoto={
+                    selectedPost?.deletedAt
+                      ? undefined
+                      : () => {
+                          // At the end: under what was written that day.
+                          imageInsertAtRef.current = Object.keys(
+                            editor.getEditorValue()
+                          ).length;
+                          imageInputRef.current?.click();
+                        }
+                  }
                 />
               )}
             {form.icon && (

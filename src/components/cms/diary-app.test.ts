@@ -1,5 +1,11 @@
 import { expect, test } from 'vitest';
-import { diaryDateLine, pastYears } from './DiaryApp';
+import {
+  diaryDateLine,
+  diaryPhotos,
+  diaryText,
+  pastYears,
+  searchSnippet,
+} from './DiaryApp';
 
 const entry = (day: string) => ({
   day,
@@ -25,4 +31,23 @@ test('pastYears lists every earlier year back to the first written, newest first
 
 test('diaryDateLine shows the weekday and the lunar date', () => {
   expect(diaryDateLine('2026-12-24')).toBe('12月24日 星期四 · 農曆冬月16日');
+});
+
+test('diary photos come out of the words and resolve beside the page', () => {
+  const markdown =
+    '<br />\n\n早上去海邊。\n\n<NoteImage src="2026-12-24/sea.jpg" alt="海" />\n\n![](./cat.png)\n';
+  expect(diaryPhotos(markdown, 'diary/每日筆記/2026-12-24.mdx')).toEqual([
+    `/api/workspace/assets?path=${encodeURIComponent('diary/每日筆記/2026-12-24/sea.jpg')}`,
+    `/api/workspace/assets?path=${encodeURIComponent('diary/每日筆記/cat.png')}`,
+  ]);
+  expect(diaryText(markdown)).toBe('早上去海邊。');
+});
+
+test('search snippets centre on the first match', () => {
+  const text = `${'甲'.repeat(60)}平安夜${'乙'.repeat(60)}`;
+  const snippet = searchSnippet(text, '平安');
+  expect(snippet.startsWith('…')).toBe(true);
+  expect(snippet.endsWith('…')).toBe(true);
+  expect(snippet).toContain('平安夜');
+  expect(searchSnippet('短短一句', '找不到')).toBe('短短一句');
 });

@@ -128,6 +128,28 @@ export function createDailyNotes({ store, save }) {
       .sort((a, b) => b.day.localeCompare(a.day));
   }
   /**
+   * Written entries containing `query` (case ignored), newest first, at most
+   * 200: the diary's search, grouped by year in the app.
+   *
+   * @param {unknown} workspaceId
+   * @param {unknown} query
+   */
+  async function search(workspaceId, query) {
+    const needle = String(query ?? '')
+      .trim()
+      .toLowerCase();
+    if (!needle) return [];
+    return (await written(workspaceId))
+      .filter((entry) =>
+        // Words only: not a photo's file name or alt text.
+        entry.markdown
+          .replace(/<NoteImage\b[^>]*>|!\[[^\]]*\]\([^)]*\)/g, '')
+          .toLowerCase()
+          .includes(needle)
+      )
+      .slice(0, 200);
+  }
+  /**
    * The same date (`12-24`) in every year written, newest first: the diary's
    * past-years strip and 那年今日.
    *
@@ -155,5 +177,5 @@ export function createDailyNotes({ store, save }) {
     }
     return counts;
   }
-  return { open, month, sameDay, rings };
+  return { open, month, sameDay, rings, search };
 }
