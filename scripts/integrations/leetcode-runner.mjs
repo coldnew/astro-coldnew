@@ -3,8 +3,8 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { compareOutputs } from '../src/lib/leetcode-testcases';
-import { ContentError } from './content/content-errors.mjs';
+import { compareOutputs } from '../../src/lib/leetcode-testcases';
+import { ContentError } from '../content/content-errors.mjs';
 
 /**
  * Parses LeetCode input string (e.g. `nums = [2,7,11,15], target = 9`)

@@ -4,8 +4,8 @@ import {
   groupRows,
   type Row,
   readSchema,
-} from '../src/lib/database-model';
-import { LEETCODE_BLUEPRINT } from '../src/lib/workspace-blueprints';
+} from '../../src/lib/database-model';
+import { LEETCODE_BLUEPRINT } from '../../src/lib/workspace-blueprints';
 
 describe('LC02: LeetCode Database Views and Status Management', () => {
   const problemsDbDef = LEETCODE_BLUEPRINT.databases.find(

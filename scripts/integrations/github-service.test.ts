@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { expect, test } from 'vitest';
-import { githubRepository } from '../src/lib/github-card';
+import { githubRepository } from '../../src/lib/github-card';
 import { createGitHubService } from './github-service.mjs';
 
 const data = {

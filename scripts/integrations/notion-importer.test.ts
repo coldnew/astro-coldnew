@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { createContentStore } from './content/content-store.mjs';
+import { createContentStore } from '../content/content-store.mjs';
+import { createWorkspaceApi } from '../workspace/workspace-api.mjs';
 import {
   applyNotionImport,
   cleanNotionRowMarkdown,
@@ -17,7 +18,6 @@ import {
   stripNotionId,
   unpackZip,
 } from './notion-importer.mjs';
-import { createWorkspaceApi } from './workspace/workspace-api.mjs';
 
 /**
  * Creates a valid in-memory ZIP buffer with Deflate compression for testing.

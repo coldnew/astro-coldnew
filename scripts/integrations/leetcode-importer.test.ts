@@ -2,13 +2,13 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createContentStore } from './content/content-store.mjs';
-import { createLeetCodeImporter } from './leetcode-importer.mjs';
+import { createContentStore } from '../content/content-store.mjs';
 import {
   createBlueprintService,
   LEETCODE_BLUEPRINT,
-} from './workspace/workspace-blueprints.mjs';
-import { createWorkspaceRegistry } from './workspace/workspace-registry.mjs';
+} from '../workspace/workspace-blueprints.mjs';
+import { createWorkspaceRegistry } from '../workspace/workspace-registry.mjs';
+import { createLeetCodeImporter } from './leetcode-importer.mjs';
 
 describe('createLeetCodeImporter', () => {
   let root: string;

@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ContentError } from '../content/content-store.mjs';
-import { createMarketSettings } from '../market-settings.mjs';
+import { createMarketSettings } from '../integrations/market-settings.mjs';
 import { createFinanceInbox } from './finance-inbox.mjs';
 import { reviewMarkdown, reviewTitle } from './finance-review-note.mjs';
 import { RECEIPT_FILE } from './finance-source.mjs';

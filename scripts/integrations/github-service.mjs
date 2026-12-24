@@ -1,7 +1,7 @@
 // @ts-check
 import sharp from 'sharp';
-import { githubRepository } from '../src/lib/github-card.ts';
-import { ContentError } from './content/content-errors.mjs';
+import { githubRepository } from '../../src/lib/github-card.ts';
+import { ContentError } from '../content/content-errors.mjs';
 
 /**
  * @param {Response} response

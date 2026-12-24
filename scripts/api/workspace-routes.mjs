@@ -13,7 +13,10 @@ import {
 import { workspaceFeatures } from '../../src/lib/workspace-features.ts';
 import { parseAiProfile } from '../ai/ai-profile.mjs';
 import { ContentError } from '../content/content-store.mjs';
-import { applyNotionImport, planNotionImport } from '../notion-importer.mjs';
+import {
+  applyNotionImport,
+  planNotionImport,
+} from '../integrations/notion-importer.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /**

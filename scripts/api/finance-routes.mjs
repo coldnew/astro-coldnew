@@ -1,7 +1,7 @@
 // @ts-check
 /** @import { RouteServices } from './route-services' */
 import { ContentError } from '../content/content-store.mjs';
-import { marketHistory } from '../market-history.mjs';
+import { marketHistory } from '../integrations/market-history.mjs';
 import { parseJsonObject } from './json-body.mjs';
 
 /**

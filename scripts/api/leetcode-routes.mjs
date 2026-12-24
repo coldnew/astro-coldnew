@@ -4,7 +4,7 @@ import {
   runCodeAgainstCases,
   runSandbox,
   runWasmSandbox,
-} from '../leetcode-runner.mjs';
+} from '../integrations/leetcode-runner.mjs';
 import { parseJsonObject } from './json-body.mjs';
 import { PASS } from './route-table.mjs';
 

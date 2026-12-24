@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { expect, test } from 'vitest';
-import { loadMdx, saveMdx } from '../src/components/cms/mdx-adapter';
+import { loadMdx, saveMdx } from '../../src/components/cms/mdx-adapter';
 import {
   findXPostUrl,
   normalizeXPostUrl,
@@ -8,9 +8,9 @@ import {
   setXPostLayout,
   setXPostTranslation,
   writeXPostCard,
-} from '../src/components/cms/x-post-model';
-import { postLinks } from '../src/components/x-post-links';
-import { parseKnowledge } from '../src/lib/knowledge-syntax';
+} from '../../src/components/cms/x-post-model';
+import { postLinks } from '../../src/components/x-post-links';
+import { parseKnowledge } from '../../src/lib/knowledge-syntax';
 import {
   createTwitterService,
   expandPostLinks,

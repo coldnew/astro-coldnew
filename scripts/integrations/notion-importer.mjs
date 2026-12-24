@@ -2,16 +2,16 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { parseCsv, unguard } from '../src/lib/csv.ts';
-import { localDay } from '../src/lib/local-day.mjs';
+import { parseCsv, unguard } from '../../src/lib/csv.ts';
+import { localDay } from '../../src/lib/local-day.mjs';
 import {
   ATTACHMENT_EXTENSIONS,
   attachmentKind,
-} from './content/attachment-types.mjs';
-import { writeAttachment } from './content/attachment-write.mjs';
-import { ContentError } from './content/content-errors.mjs';
+} from '../content/attachment-types.mjs';
+import { writeAttachment } from '../content/attachment-write.mjs';
+import { ContentError } from '../content/content-errors.mjs';
 
-/** @import { ContentStore, NotePayload, StoredPage } from './content/note-types.d.ts' */
+/** @import { ContentStore, NotePayload, StoredPage } from '../content/note-types.d.ts' */
 
 /**
  * @typedef {{ path: string, isDir: boolean, data: Buffer, size: number }} ZipEntry

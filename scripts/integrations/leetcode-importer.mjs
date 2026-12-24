@@ -1,9 +1,10 @@
 // @ts-check
-/** @import { ContentStore } from './content/note-types' */
+/** @import { ContentStore } from '../content/note-types' */
 /** @import { createLeetCodeService } from './leetcode-service.mjs' */
-import { dayString } from '../src/lib/date-mention.js';
-import { extractTestCasesFromMarkdown } from '../src/lib/leetcode-testcases.ts';
-import { ContentError } from './content/content-errors.mjs';
+
+import { dayString } from '../../src/lib/date-mention.js';
+import { extractTestCasesFromMarkdown } from '../../src/lib/leetcode-testcases.ts';
+import { ContentError } from '../content/content-errors.mjs';
 
 /**
  * Service to import LeetCode questions into a workspace's Problem database.
