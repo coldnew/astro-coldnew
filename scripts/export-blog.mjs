@@ -1,10 +1,19 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import matter from 'gray-matter';
+import { isPrivateWorkspace } from '../src/lib/workspace-features.ts';
 import { publicImage } from './public-image.mjs';
 import {
+  assertNoFinanceBlocks,
   createPublicationStore,
   pageLinks,
   publishedAssetPath,
@@ -47,6 +56,43 @@ async function swapIn(stage, output) {
   }
 }
 
+/**
+ * Ids of the notes that now live in a private (or 理財) workspace: a page
+ * published from Blog and later moved there must not reach the site.
+ * @param {string} notesRoot
+ */
+async function privatePageIds(notesRoot) {
+  let registry;
+  try {
+    registry = JSON.parse(
+      await readFile(
+        path.join(path.dirname(notesRoot), 'workspaces.json'),
+        'utf8'
+      )
+    );
+  } catch (error) {
+    if (error.code === 'ENOENT') return new Set();
+    throw error;
+  }
+  const hidden = new Set(
+    (registry.workspaces ?? [])
+      .filter((item) => isPrivateWorkspace(item))
+      .map((item) => item.id)
+  );
+  const ids = new Set();
+  if (!hidden.size) return ids;
+  const files = await readdir(notesRoot, { recursive: true });
+  for (const file of files) {
+    if (!/\.mdx?$/.test(file)) continue;
+    const parts = file.split(path.sep);
+    if (parts.some((part) => part.startsWith('.'))) continue;
+    const { data } = matter(await readFile(path.join(notesRoot, file), 'utf8'));
+    if (data.id && (hidden.has(parts[0]) || hidden.has(data.workspaceId)))
+      ids.add(String(data.id));
+  }
+  return ids;
+}
+
 export async function exportBlog({
   root = publicationDir(),
   notesRoot = pagesDir(),
@@ -56,6 +102,7 @@ export async function exportBlog({
     notesRoot,
   }).active();
   const ids = new Set(publications.map((entry) => entry.pageId));
+  const hidden = await privatePageIds(notesRoot);
   // Each export stages on its own, so overlapping exports (a deploy and a
   // leftover one) can never delete each other's files; the last rename wins
   // with a complete tree.
@@ -72,6 +119,20 @@ export async function exportBlog({
         throw new Error(
           `Draft snapshot cannot be exported: ${entry.exportPath}`
         );
+      // Last gate before coldnew.github.io: nothing private gets out, even if
+      // a note was moved or a snapshot was written by hand.
+      if (hidden.has(entry.pageId))
+        throw new Error(
+          `${entry.exportPath} 現在在私人工作區，不能發布到網站；請先撤銷發布，或把筆記移回 Blog`
+        );
+      assertNoFinanceBlocks(entry.data.markdown);
+      for (const asset of entry.data.assets)
+        if (
+          String(asset.path)
+            .split('/')
+            .some((part) => part.startsWith('.'))
+        )
+          throw new Error(`私人檔案不能發布：${asset.path}`);
       for (const target of pageLinks(entry.data.markdown))
         if (!ids.has(target))
           throw new Error(

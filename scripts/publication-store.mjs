@@ -141,6 +141,24 @@ export function rewritePublishedAssets(snapshot) {
   }
   return { markdown: parser.stringify(tree), metadata };
 }
+
+/**
+ * Every Finance* block (view, budget, …) reads the private ledger, so none
+ * may be published.
+ * @param {string} markdown
+ */
+export function assertNoFinanceBlocks(markdown) {
+  /** @param {any} node an mdast node */
+  const visit = (node) => {
+    if (typeof node.name === 'string' && /^Finance/.test(node.name))
+      throw new ContentError(
+        `${node.name} 是私人財務檢視，不會公開，請移除後再發布；要引用股價請用「股價走勢」區塊。`
+      );
+    for (const child of node.children || []) visit(child);
+  };
+  visit(parser.parse(markdown));
+}
+
 /** @param {string} markdown */
 export function pageLinks(markdown) {
   /** @type {string[]} */
@@ -628,16 +646,7 @@ export function createPublicationStore(
         : {};
       const metadata = projectMetadata(page, settings, previousMetadata);
       if (!metadata.title) throw new ContentError('Blog title is required');
-      /** @param {any} node an mdast node */
-      const checkPrivate = (node) => {
-        // Every Finance* block (view, budget, …) reads the private ledger.
-        if (typeof node.name === 'string' && /^Finance/.test(node.name))
-          throw new ContentError(
-            `${node.name} 是私人財務檢視，不會公開，請移除後再發布；要引用股價請用「股價走勢」區塊。`
-          );
-        for (const child of node.children || []) checkPrivate(child);
-      };
-      checkPrivate(parser.parse(page.markdown));
+      assertNoFinanceBlocks(page.markdown);
       let stage = '附件準備';
       let attempted = false;
       try {

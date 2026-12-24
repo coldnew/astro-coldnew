@@ -132,74 +132,11 @@ try {
       'personal'
     );
 
-    // A finance workspace's notes never head towards Blog: no move offered
-    // (no other finance workspace here) and the server refuses it.
-    const ledger = (await api('workspaces', { name: `帳本 ${name}` }))
-      .workspace;
-    await api('workspaces/settings', { id: ledger.id, features: ['finance'] });
-    const money = (
-      await api('page', {
-        frontmatter: { title: `Money ${name}`, workspaceId: ledger.id },
-        markdown: 'Private amounts.\n',
-      })
-    ).post;
-    await page.goto(
-      `${origin}/app?workspace=${ledger.id}&path=${encodeURIComponent(money.path)}`
-    );
-    await page.locator('[data-yoopta-block-id]').first().waitFor();
-    await page.getByRole('button', { name: '頁面設定', exact: true }).click();
-    assert.equal(
-      await page.getByRole('region', { name: '移動頁面' }).count(),
-      0,
-      'no move out of a finance workspace'
-    );
-    const refused = await fetch(`${origin}/api/workspace/transfer`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        path: money.path,
-        revision: money.revision,
-        workspaceId: 'blog',
-      }),
-    });
-    assert.equal(refused.status, 403);
-    // Any workspace marked private follows the same rule: only private
-    // workspaces (here the 帳本 above) are offered, never Blog.
-    const secret = (await api('workspaces', { name: `私密 ${name}` }))
-      .workspace;
-    await api('workspaces/settings', { id: secret.id, private: true });
-    const hidden = (
-      await api('page', {
-        frontmatter: { title: `Secret ${name}`, workspaceId: secret.id },
-        markdown: 'Private.\n',
-      })
-    ).post;
-    await page.goto(
-      `${origin}/app?workspace=${secret.id}&path=${encodeURIComponent(hidden.path)}`
-    );
-    await page.locator('[data-yoopta-block-id]').first().waitFor();
-    await page.getByRole('button', { name: '頁面設定', exact: true }).click();
-    const fromSecret = page.getByRole('region', { name: '移動頁面' });
-    assert.equal(
-      await fromSecret.getByRole('button', { name: /^移到 Blog/ }).count(),
-      0
-    );
-    assert.deepEqual(
-      (
-        await fromSecret
-          .getByLabel('移動到工作區', { exact: true })
-          .locator('option')
-          .evaluateAll((options) => options.map((o) => o.value))
-      ).filter(Boolean),
-      [ledger.id],
-      'only private workspaces are offered'
-    );
-
     assert.deepEqual(errors, []);
     await browser.close();
     browser = null;
     console.log(
-      `${name}: 移到 Blog from ⋯ saves first, moves the subpage tree, stays private; moving back from the list; finance and private notes cannot move to Blog passed.`
+      `${name}: 移到 Blog from ⋯ saves first, moves the subpage tree, stays private; moving back from the list passed.`
     );
   }
 } finally {

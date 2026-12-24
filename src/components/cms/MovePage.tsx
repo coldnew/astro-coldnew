@@ -1,19 +1,15 @@
 import { ArrowRightLeft, Globe } from 'lucide-react';
-import { isPrivateWorkspace } from '../../lib/workspace-features';
 
 type Target = {
   id: string;
   name: string;
   publication?: 'blog' | null;
-  features?: string[];
-  private?: boolean;
 };
 
 /**
  * Moves the open page, with the pages under it, to another workspace in
  * one step: Blog gets its own button from any other workspace, the rest
- * a list. Moving never publishes; the page stays private. Notes in a
- * private workspace only move between private workspaces.
+ * a list. Moving never publishes; the page stays private.
  */
 export function MovePage({
   workspaces,
@@ -26,21 +22,11 @@ export function MovePage({
   disabled: boolean;
   onMove: (target: string) => void;
 }) {
-  // A private (or 理財) workspace's notes only go to other private ones,
-  // never towards Blog (the server refuses the rest).
-  const fromPrivate = isPrivateWorkspace(
-    workspaces.find((item) => item.id === current)
+  const blog = workspaces.find(
+    (item) => item.publication === 'blog' && item.id !== current
   );
-  const blog = fromPrivate
-    ? undefined
-    : workspaces.find(
-        (item) => item.publication === 'blog' && item.id !== current
-      );
   const others = workspaces.filter(
-    (item) =>
-      item.id !== current &&
-      item.id !== blog?.id &&
-      (!fromPrivate || isPrivateWorkspace(item))
+    (item) => item.id !== current && item.id !== blog?.id
   );
   if (!blog && !others.length) return null;
   return (

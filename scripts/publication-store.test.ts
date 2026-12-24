@@ -686,3 +686,44 @@ test('overlapping exports never leave a partial blog behind', async () => {
       await readFile(path.join(output, `blog/${slug}.mdx`), 'utf8')
     ).toContain(`Body of ${slug}.`);
 });
+
+test('the export never lets a note out of a private workspace, even one published from Blog first', async () => {
+  const { notesRoot, publicationsRoot, output, notes, publications } =
+    await setup();
+  const note = await notes.save({
+    path: 'blog/moved.mdx',
+    frontmatter: { title: 'Moved', workspaceId: 'blog' },
+    markdown: 'Public for now.\n',
+  });
+  await publications.publish(note, { slug: 'moved' });
+  const registry = path.join(path.dirname(notesRoot), 'workspaces.json');
+  const write = (secret: object) =>
+    writeFile(
+      registry,
+      JSON.stringify({
+        workspaces: [
+          { id: 'blog', name: 'Blog', publication: 'blog' },
+          { id: 'secret', name: 'Secret', ...secret },
+        ],
+      })
+    );
+  await write({});
+  await exportBlog({ root: publicationsRoot, notesRoot, output });
+  await mkdir(path.join(notesRoot, 'secret'));
+  await rename(
+    path.join(notesRoot, 'blog/moved.mdx'),
+    path.join(notesRoot, 'secret/moved.mdx')
+  );
+  // An ordinary workspace is fine; private or 理財 stops the export.
+  await exportBlog({ root: publicationsRoot, notesRoot, output });
+  for (const secret of [{ private: true }, { features: ['finance'] }]) {
+    await write(secret);
+    await expect(
+      exportBlog({ root: publicationsRoot, notesRoot, output })
+    ).rejects.toThrow('私人工作區');
+  }
+  // The last good export is kept, not replaced by a partial one.
+  expect(await readFile(path.join(output, 'blog/moved.mdx'), 'utf8')).toContain(
+    'Public for now.'
+  );
+});

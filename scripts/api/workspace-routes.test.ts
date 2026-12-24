@@ -577,17 +577,17 @@ test('transfer moves a page to another workspace', async () => {
   `);
 });
 
-test('private workspaces: notes only move to private ones, and they stay private', async () => {
+test('private and 理財 are never on Blog; you can still move a note to Blog yourself', async () => {
   const f = await setup();
-  const set = (id: string, value: unknown) =>
-    f.post('/api/cms/workspaces/settings', { id, private: value });
-  expect((await set('blog', true)).status).toBe(400);
-  expect((await set('personal', 'yes')).status).toBe(400);
-  expect(await set('personal', true)).toMatchObject({
+  const set = (patch: object) => f.post('/api/cms/workspaces/settings', patch);
+  expect((await set({ id: 'blog', private: true })).status).toBe(400);
+  expect((await set({ id: 'blog', features: ['finance'] })).status).toBe(400);
+  expect((await set({ id: 'personal', private: 'yes' })).status).toBe(400);
+  expect(await set({ id: 'personal', private: true })).toMatchObject({
     status: 200,
     json: { workspace: { id: 'personal', private: true } },
   });
-  expect((await set('personal', false)).status).toBe(400);
+  // Moving is the user's call; the export keeps private notes off the site.
   const page = (await f.raw('GET', '/api/cms/post?path=note.mdx')).post;
   expect(
     (
@@ -597,32 +597,10 @@ test('private workspaces: notes only move to private ones, and they stay private
         workspaceId: 'blog',
       })
     ).status
-  ).toBe(403);
-});
-
-test('finance stays private: no finance on Blog, finance notes stay in finance workspaces', async () => {
-  const f = await setup();
-  const enable = (id: string) =>
-    f.post('/api/cms/workspaces/settings', { id, features: ['finance'] });
-  expect((await enable('blog')).status).toBe(400);
-  expect((await enable('personal')).status).toBe(200);
-  const page = (await f.raw('GET', '/api/cms/post?path=note.mdx')).post;
-  expect(page.workspaceId).toBe('personal');
-  const toBlog = await f.post('/api/cms/transfer', {
-    path: page.path,
-    revision: page.revision,
-    workspaceId: 'blog',
-  });
-  expect(toBlog.status).toBe(403);
-  // A finance workspace stays one: no turning 理財 off to move notes out.
+  ).toBe(200);
   expect(
-    (
-      await f.post('/api/cms/workspaces/settings', {
-        id: 'personal',
-        features: [],
-      })
-    ).status
-  ).toBe(400);
+    (await set({ id: 'personal', private: false })).json.workspace
+  ).not.toHaveProperty('private');
 });
 
 test('workspace paths with another method or shape fall through to the API 404', async () => {

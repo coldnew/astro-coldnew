@@ -237,9 +237,9 @@ export function WorkspaceGeneralPanel({
             <small>
               {workspace.publication
                 ? '發布用的工作區不能設為私人。'
-                : isPrivateWorkspace(workspace)
-                  ? '這個工作區是私人的：永遠不會發布，筆記只能移到其他私人工作區，其他工作區的 AI 對話也看不到。設定後不能改回。'
-                  : '設為私人後永遠不會發布：筆記只能移到其他私人工作區，其他工作區的 AI 對話也看不到。設定後不能改回。'}
+                : workspace.features?.includes('finance')
+                  ? '理財工作區一律是私人的。'
+                  : '私人工作區的筆記永遠不會上網站：部署時發現私人筆記會直接停止。要發布就把筆記移到 Blog。其他工作區的 AI 對話也看不到它。'}
             </small>
           </div>
           <div className="notes-pref-control">
@@ -247,18 +247,12 @@ export function WorkspaceGeneralPanel({
               type="checkbox"
               aria-label="私人工作區"
               checked={isPrivateWorkspace(workspace)}
+              // 理財 implies private; a publishing workspace never is.
               disabled={
-                isPrivateWorkspace(workspace) || Boolean(workspace.publication)
+                Boolean(workspace.publication) ||
+                Boolean(workspace.features?.includes('finance'))
               }
-              onChange={(event) => {
-                if (
-                  event.target.checked &&
-                  window.confirm(
-                    `將「${workspace.name}」設為私人工作區？設定後不能改回。`
-                  )
-                )
-                  void save({ private: true });
-              }}
+              onChange={(event) => void save({ private: event.target.checked })}
             />
           </div>
         </div>
@@ -427,11 +421,9 @@ export function WorkspaceFeaturesPanel({
             <input
               type="checkbox"
               checked={features.includes(feature.id)}
-              // Finance is private (the server enforces it too): never on a
-              // publishing workspace, and once on it stays on.
+              // 理財 makes a workspace private, so never on one that publishes.
               disabled={
-                feature.id === 'finance' &&
-                (features.includes('finance') || Boolean(workspace.publication))
+                feature.id === 'finance' && Boolean(workspace.publication)
               }
               onChange={(event) =>
                 void toggle(feature.id, event.target.checked)
@@ -444,7 +436,7 @@ export function WorkspaceFeaturesPanel({
                 {feature.id === 'finance' &&
                   (workspace.publication
                     ? '。發布用的工作區不能開啟理財。'
-                    : '。理財工作區是私人的：開啟後不能關閉，筆記只能移到其他理財工作區，永遠不會發布。')}
+                    : '。理財工作區是私人的，它的筆記不會上網站。')}
               </small>
             </span>
           </label>
