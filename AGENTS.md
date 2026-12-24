@@ -20,6 +20,7 @@ MDX is the primary document format; existing Markdown remains readable. Org-mode
 
 - `src/components/cms`: React notes workspace, built to `dist-notes` (`rtk npm run notes:build`) and served by `scripts/notes-server.ts`.
 - `scripts/cms-dev-server.mjs`: filesystem API for `astro dev` only.
+- `scripts/` keeps entry points at its top level (`notes-server.ts`, `export-blog.mjs`, `deploy.sh`, `mcp-server.mjs`); server code lives in `ai/`, `content/`, `finance/`, `integrations/`, `publish/` and `workspace/`, routes in `api/`, browser checks in `verify/`.
 - `workspace/pages`: notes as MDX with colocated attachments (private data, not in this repo).
 - `workspace/publications/blog`: published snapshots; `scripts/export-blog.mjs` turns them into `.generated/content/blog`, which the blog collection reads.
 - `src/content.config.ts`: collection schema.
