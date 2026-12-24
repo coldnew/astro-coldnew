@@ -121,6 +121,28 @@
   }
 }
 
+/* Desktop (complement of COMPACT_TOP_BAR): secondary note tools sit in a ⋯
+   dropdown, and the source/visual tabs show only the mode you can switch to. */
+@media (min-width: 1024px), (min-width: 641px) and (pointer: fine) {
+  .cms-compact-note-actions { position: relative; }
+  .cms-topbar:has(.cms-compact-note-actions[open]) { z-index: 50; }
+  .cms-compact-note-actions > summary {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px;
+    border-radius: 4px; color: var(--cms-text-muted); list-style: none; cursor: pointer;
+  }
+  .cms-compact-note-actions > summary::-webkit-details-marker { display: none; }
+  .cms-compact-note-actions > summary:hover, .cms-compact-note-actions[open] > summary { background: var(--cms-hover); color: var(--cms-text); }
+  .cms-compact-note-actions > summary > span { display: none; }
+  .cms-compact-note-panel {
+    position: fixed; z-index: 180; display: flex; flex-direction: column; align-items: stretch; gap: 1px;
+    width: 200px; box-sizing: border-box; padding: 5px; border: 1px solid var(--cms-border); border-radius: 8px;
+    background: var(--cms-bg); box-shadow: 0 8px 30px var(--cms-c-00000022);
+  }
+  .cms-topbar .cms-compact-note-panel :is(button, a) { justify-content: flex-start; gap: 10px; width: 100%; padding: 6px 10px; color: var(--cms-text); font: inherit; font-size: 13px; }
+  .cms-topbar .cms-compact-note-panel :is(button, a):hover { background: var(--cms-hover); }
+  .cms-compact-note-panel .cms-secondary-action-label { display: inline; }
+  .cms-topbar .cms-tabs button.active { display: none; }
+}
 .cms-offline-page { border-bottom: 1px solid var(--cms-border); padding: 12px 16px; font-size: 13px; }
 .cms-offline-page h3 { margin: 0 0 8px; font-size: 14px; }
 .cms-offline-page p { line-height: 1.6; overflow-wrap: anywhere; }

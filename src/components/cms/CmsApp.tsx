@@ -338,6 +338,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
   Smile,
   SquarePen,
   Star,
@@ -7420,7 +7421,7 @@ export function CmsApp() {
               title="頁面設定"
               popoverTarget="note-page-settings"
             >
-              <MoreHorizontal size={20} aria-hidden="true" />
+              <SlidersHorizontal size={18} aria-hidden="true" />
             </button>
           </div>
         </div>

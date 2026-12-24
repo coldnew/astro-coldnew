@@ -12,7 +12,10 @@ import { placeMenu, visibleArea } from './menu-placement';
 export const COMPACT_TOP_BAR =
   '(max-width: 640px), (pointer: coarse) and (max-width: 1023px)';
 
-/** Keep secondary actions discoverable without crowding a narrow top bar. */
+/**
+ * Secondary note tools (preview, history, favourite…) in one ⋯ menu: a
+ * dropdown on a desktop, a bottom sheet on a phone or touch tablet.
+ */
 export function CompactNoteActions({ children }: { children: ReactNode }) {
   const [compact, setCompact] = useState(false);
   const details = useRef<HTMLDetailsElement>(null);
@@ -26,7 +29,6 @@ export function CompactNoteActions({ children }: { children: ReactNode }) {
     return () => media.removeEventListener('change', update);
   }, []);
   useEffect(() => {
-    if (!compact) return;
     const close = (event: PointerEvent) => {
       if (
         event.target instanceof Node &&
@@ -50,7 +52,7 @@ export function CompactNoteActions({ children }: { children: ReactNode }) {
       );
       setStyle({
         left: placement.x,
-        top: view.bottom - panelHeight - 8,
+        top: compact ? view.bottom - panelHeight - 8 : placement.y,
         maxHeight: height,
         maxWidth: Math.max(0, view.right - view.left - 16),
       });
@@ -71,7 +73,6 @@ export function CompactNoteActions({ children }: { children: ReactNode }) {
       window.visualViewport?.removeEventListener('scroll', place);
     };
   }, [compact]);
-  if (!compact) return <div className="cms-toolbar-actions">{children}</div>;
   return (
     <details
       className="cms-compact-note-actions"

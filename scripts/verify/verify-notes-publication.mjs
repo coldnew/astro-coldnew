@@ -331,6 +331,7 @@ try {
   };
   // Favorite and workspace moves are private and must not ask for a new version.
   await page.keyboard.press('Escape');
+  await page.getByLabel('筆記工具', { exact: true }).click();
   await page.getByLabel('收藏', { exact: true }).click();
   for (let attempt = 0; !(await list())[0].favorite; attempt++) {
     if (attempt > 50) throw new Error('Favorite was not saved');

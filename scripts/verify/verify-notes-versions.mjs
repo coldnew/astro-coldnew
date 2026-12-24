@@ -101,6 +101,7 @@ try {
       () =>
         document.querySelector('[aria-label="筆記標題"]')?.value === 'Versioned'
     );
+    await page.getByLabel('筆記工具', { exact: true }).click();
     await page.getByRole('button', { name: '版本紀錄', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '版本紀錄' });
     const list = dialog.getByRole('navigation', { name: '版本列表' });
@@ -140,6 +141,7 @@ try {
     await paragraph.click();
     await page.keyboard.press('End');
     await page.keyboard.type(' Edited');
+    await page.getByLabel('筆記工具', { exact: true }).click();
     await page.getByRole('button', { name: '版本紀錄', exact: true }).click();
     await dialog.waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
