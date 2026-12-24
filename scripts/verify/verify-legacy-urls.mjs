@@ -4,6 +4,7 @@ import path from 'node:path';
 import { chromium, firefox } from 'playwright';
 import {
   articleCategories,
+  tagSpellings,
   taxonomyPath,
   taxonomyTerms,
 } from '../../src/lib/blog-taxonomy.mjs';
@@ -54,9 +55,22 @@ try {
     assert(html.includes('target.search=location.search'), entry.from);
   }
   const counts = { tags: new Map(), categories: new Map() };
+  // Tags differing only in case share one page (see tagSpellings).
+  const spelling = tagSpellings(
+    publications.map((pub) => taxonomyTerms(pub.data.metadata.tags))
+  );
   for (const pub of publications) {
     for (const [kind, terms] of [
-      ['tags', taxonomyTerms(pub.data.metadata.tags)],
+      [
+        'tags',
+        [
+          ...new Set(
+            taxonomyTerms(pub.data.metadata.tags).map(
+              (tag) => spelling.get(tag.toLowerCase()) ?? tag
+            )
+          ),
+        ],
+      ],
       ['categories', articleCategories(pub.data.metadata)],
     ]) {
       for (const term of terms)

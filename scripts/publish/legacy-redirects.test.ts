@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   categoryTerms,
   legacySlug,
+  tagSpellings,
   taxonomyPath,
   taxonomyTerms,
 } from '../../src/lib/blog-taxonomy.mjs';
@@ -110,6 +111,12 @@ describe('exact legacy URLs', () => {
   });
 });
 describe('blog taxonomy', () => {
+  it('gives tags that differ only in case one spelling, keeping the served one', () => {
+    const spelling = tagSpellings([['ios', 'Linux'], ['iOS'], ['linux']]);
+    expect(spelling.get('ios')).toBe('iOS');
+    expect(spelling.get('linux')).toBe('Linux');
+    expect(tagSpellings([['emacs']]).get('emacs')).toBe('emacs');
+  });
   it('normalizes and deduplicates terms, handles absent categories and special characters', () => {
     expect(taxonomyTerms([' linux ', 'linux', ''])).toEqual(['linux']);
     expect(categoryTerms(undefined)).toEqual([]);

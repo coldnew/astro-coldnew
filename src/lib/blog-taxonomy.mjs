@@ -10,6 +10,22 @@ export function taxonomyTerms(value) {
     ),
   ];
 }
+/**
+ * Tags that differ only in case share one page: the site is built on a
+ * case-insensitive disk, where /tags/ios/ and /tags/iOS/ would overwrite each
+ * other. The first spelling in code-point order wins ('iOS' before 'ios'),
+ * which keeps the address the site already serves.
+ * @param {string[][]} lists every post's tags
+ */
+export function tagSpellings(lists) {
+  /** @type {Map<string, string>} */
+  const spelling = new Map();
+  for (const tag of lists.flat().sort()) {
+    const key = tag.toLowerCase();
+    if (!spelling.has(key)) spelling.set(key, tag);
+  }
+  return spelling;
+}
 /** @param {string | string[] | null | undefined} value */
 export function categoryTerms(value) {
   return taxonomyTerms(value);
