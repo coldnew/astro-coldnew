@@ -768,6 +768,7 @@ test('publication-states lists only published pages, as published without a depl
   expect(result.pages.post).toMatchObject({ state: 'published' });
   expect(typeof result.pages.post.url).toBe('string');
   expect(typeof result.pages.post.publishedAt).toBe('string');
+  expect(result.pages.post.date).toBeTruthy();
 });
 
 test('a chapter takes its series and number from the page tree', async () => {

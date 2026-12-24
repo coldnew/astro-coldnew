@@ -98,6 +98,17 @@ export function createPublicationRoutes({
   sendJson,
   sendHtml,
 }) {
+  /** Public post date by snapshot digest; snapshots never change, so this only grows. */
+  const publicDates = new Map();
+  /** @param {any} entry */
+  const publicDate = async (entry) => {
+    if (!publicDates.has(entry.snapshot)) {
+      const snap = await publications.snapshot(entry).catch(() => null);
+      const date = snap?.metadata?.date;
+      publicDates.set(entry.snapshot, date ? String(date) : '');
+    }
+    return publicDates.get(entry.snapshot) || undefined;
+  };
   return [
     {
       method: 'GET',
@@ -118,13 +129,15 @@ export function createPublicationRoutes({
       handler: async ({ res }) => {
         const manifest = await publications.manifest();
         const live = deployer ? await deployer.pages() : null;
-        /** @type {Record<string, { state: string; url: string; publishedAt: string }>} */
+        /** @type {Record<string, { state: string; url: string; publishedAt: string; date?: string }>} */
         const pages = {};
         for (const [pageId, entry] of Object.entries(manifest.entries ?? {}))
           pages[pageId] = {
             state: live?.[pageId] ?? 'published',
             url: entry.url,
             publishedAt: entry.publishedAt,
+            // The date the public site shows, which can differ from the note's draft date.
+            date: await publicDate(entry),
           };
         res.setHeader('Cache-Control', 'no-store');
         sendJson(res, 200, { deploys: Boolean(deployer), pages });

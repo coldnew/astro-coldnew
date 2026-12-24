@@ -15,6 +15,8 @@ export type PagePublication = {
   state: PublicationState;
   url: string;
   publishedAt: string;
+  /** The date the public site shows for the post. */
+  date?: string;
 };
 
 export const PUBLICATION_LABELS: Record<PublicationState, string> = {

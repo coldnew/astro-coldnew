@@ -3810,3 +3810,9 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] 電腦版：筆記頂列 12→9 個控制項（ce0a5473）、側欄圖示列與 AI 對話收合（1719554f）、首頁日期分組清單（fd46ecf8）、輕量標籤與單線摘要分界（2baf9dd1）。
 - 驗證：每步在 Carryseed iPhone 或 agent-browser 1440px 上目視確認；Chromium 跑過 mobile-topbar、quick-search、tree、library、series、history、versions、publication、catalog、chat、trash-chat、theme、inbox、git-*、blocks、tags、ios-selection、conflicts、source、x-grid、diary、finance-entry-sheet、workspace-features。verify-notes-annotations 在改動前的程式就失敗（批注連結網址），verify-notes-history 改動前後都約 2/3 機率逾時，兩者都不是這次造成的。
 - Tag 決策：minor（使用者可見的介面變更，無破壞性改動）。
+
+## SERIES04 Blog 首頁依公開發表日期排序（2026-12-25）
+
+- [x] `publication-states` 多回傳每篇公開快照的 `date`（公開網站顯示的發表日期，快照不可變所以依 digest 快取）；Blog 首頁已發布文章用它分組與顯示，草稿用最後編輯時間，系列頁用最新一篇。筆記 frontmatter 的 `date` 是開始寫草稿的日期，例如 Switch 那篇筆記是 11/04、公開是 12/22。
+- 驗證：路由測試新增 `date` 斷言；150 篇都有公開日期；首頁與 coldnew.github.io 的 datePublished 對照一致。
+- Tag 決策：patch（修正排序依據）。

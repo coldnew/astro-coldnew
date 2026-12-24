@@ -10,6 +10,8 @@ type Props = {
   workspaceId?: string;
   onSwitchWorkspace?: (id: string) => void;
   publishingEnabled: boolean;
+  /** Public post date by page id (the date on coldnew.github.io). */
+  publicDates?: Record<string, string | undefined>;
   busy: boolean;
   onNew: () => void;
   /** This workspace's new notes whose save was never confirmed. */
@@ -149,6 +151,7 @@ export function NotesHome({
   workspaceId,
   onSwitchWorkspace,
   publishingEnabled,
+  publicDates = {},
   busy,
   onNew,
   unsaved,
@@ -162,9 +165,9 @@ export function NotesHome({
 }: Props) {
   const phone = usePhone();
   const live = posts.filter((page) => !page.deletedAt);
-  // Blog posts go by publish date; a series by its newest chapter's.
-  const dated = (page: PostSummary) =>
-    typeof page.frontmatter?.date === 'string' ? page.frontmatter.date : '';
+  // Published posts go by the date the public site shows, never the note's
+  // draft date; drafts by their last edit; a series by its newest chapter.
+  const dated = (page: PostSummary) => publicDates[page.id] ?? '';
   const when = (page: PostSummary) =>
     !publishingEnabled
       ? page.modifiedAt
