@@ -4,12 +4,15 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import sharp from 'sharp';
+
+// Loaded on first use: libvips costs the server ~20 MB it only needs for images.
+const loadSharp = async () => (await import('sharp')).default;
+
 import { ContentError } from './content-store.mjs';
 
 const run = promisify(execFile);
-const jpeg = (/** @type {Buffer} */ buffer) =>
-  sharp(buffer).rotate().jpeg({ quality: 90 }).toBuffer();
+const jpeg = async (/** @type {Buffer} */ buffer) =>
+  (await loadSharp())(buffer).rotate().jpeg({ quality: 90 }).toBuffer();
 
 /**
  * Prefer libvips when HEVC is available; Apple's decoder is available on Mac.

@@ -1,7 +1,10 @@
 // @ts-check
 import { fromHtml } from 'hast-util-from-html';
 import * as OpenCC from 'opencc-js';
-import sharp from 'sharp';
+
+// Loaded on first use: libvips costs the server ~20 MB it only needs for images.
+const loadSharp = async () => (await import('sharp')).default;
+
 import {
   normalizeXPostUrl,
   validateXPost,
@@ -455,9 +458,12 @@ export function createTwitterService({
       await response.body?.cancel();
       throw new Error('Invalid media image');
     }
-    const image = await sharp(await readLimited(response, 12 * 1024 * 1024), {
-      limitInputPixels: 40 * 1024 * 1024,
-    })
+    const image = await (await loadSharp())(
+      await readLimited(response, 12 * 1024 * 1024),
+      {
+        limitInputPixels: 40 * 1024 * 1024,
+      }
+    )
       .rotate()
       .resize({ width, withoutEnlargement: true })
       .webp({ quality: 82 })
@@ -655,7 +661,7 @@ export function createTwitterService({
               await imageResponse.body?.cancel();
               throw new Error('Invalid avatar image');
             }
-            const image = await sharp(
+            const image = await (await loadSharp())(
               await readLimited(imageResponse, 2 * 1024 * 1024),
               { limitInputPixels: 16 * 1024 * 1024 }
             )

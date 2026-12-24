@@ -12,7 +12,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import sharp from 'sharp';
+
+// Loaded on first use: libvips costs the server ~20 MB it only needs for images.
+const loadSharp = async () => (await import('sharp')).default;
 
 const SITE = 'https://coldnew.github.io';
 // Same terms as NO_CLAUDE_NOTICE in src/consts.ts.
@@ -139,7 +141,7 @@ async function renderPublicImage(bytes, extension, articleUrl) {
     return { bytes, extension };
   let metadata;
   try {
-    metadata = await sharp(bytes).metadata();
+    metadata = await (await loadSharp())(bytes).metadata();
   } catch {
     // Existing snapshots may contain opaque files with an image extension.
     return { bytes, extension };
@@ -149,7 +151,7 @@ async function renderPublicImage(bytes, extension, articleUrl) {
   const source = new URL(articleUrl, SITE).href;
   const xmp = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/"><dc:rights><rdf:Alt><rdf:li xml:lang="x-default">coldnew's blog. ${xml(NO_CLAUDE_RIGHTS)}</rdf:li></rdf:Alt></dc:rights><dc:source>${xml(source)}</dc:source><xmpRights:WebStatement>https://coldnew.github.io/LICENSE.txt</xmpRights:WebStatement></rdf:Description></rdf:RDF></x:xmpmeta>`;
   if (extension === '.gif') {
-    const output = await sharp(bytes, { animated: true })
+    const output = await (await loadSharp())(bytes, { animated: true })
       .resize({
         width: 1280,
         height: 1280,
@@ -163,7 +165,7 @@ async function renderPublicImage(bytes, extension, articleUrl) {
       ? { bytes: output, extension: '.webp' }
       : { bytes, extension };
   }
-  const image = sharp(bytes).resize({
+  const image = (await loadSharp())(bytes).resize({
     width: 2560,
     height: 2560,
     fit: 'inside',
@@ -180,7 +182,7 @@ async function renderPublicImage(bytes, extension, articleUrl) {
     shortSide * scale >=
     (extension === '.jpg' || extension === '.jpeg' ? 512 : 160);
   const marked = hasPixelMark
-    ? sharp(await markPixels(await image.png().toBuffer(), bits))
+    ? (await loadSharp())(await markPixels(await image.png().toBuffer(), bits))
     : image;
   const output = await (extension === '.png'
     ? marked.webp({ lossless: true })

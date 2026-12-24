@@ -1,6 +1,9 @@
 // @ts-check
 import { fromHtml } from 'hast-util-from-html';
-import sharp from 'sharp';
+
+// Loaded on first use: libvips costs the server ~20 MB it only needs for images.
+const loadSharp = async () => (await import('sharp')).default;
+
 import { ContentError } from '../content/content-store.mjs';
 
 const PAGE_LIMIT = 2 * 1024 * 1024;
@@ -159,9 +162,12 @@ export function createBookmarkService({ fetchImpl = fetch, saveImage }) {
         await response.body?.cancel?.().catch(() => {});
         return undefined;
       }
-      const image = await sharp(await readLimited(response, IMAGE_LIMIT), {
-        limitInputPixels: 40 * 1024 * 1024,
-      })
+      const image = await (await loadSharp())(
+        await readLimited(response, IMAGE_LIMIT),
+        {
+          limitInputPixels: 40 * 1024 * 1024,
+        }
+      )
         .rotate()
         .resize({ width: 720, withoutEnlargement: true })
         .webp({ quality: 80 })

@@ -16,7 +16,6 @@ import {
   publicationDir,
   workspaceDir,
 } from './workspace/workspace-paths.mjs';
-import { renderWorkspacePreview } from './workspace/workspace-preview';
 
 const transport = await loadNotesTransport();
 const { port, host } = notesListenOptions();
@@ -69,11 +68,17 @@ const api = createWorkspaceApi({
   // Containers set NOTES_DEPLOY=0: deploying stays a separate host action.
   deploy: process.env.NOTES_DEPLOY !== '0',
   htmlProvider: () => readFile(path.join(root, 'notes/index.html'), 'utf8'),
-  renderPreview: (page: any, context: any) =>
-    renderWorkspacePreview(page, context, {
-      css: previewCss.map((file) => `/${file}`),
-      script: `/${preview.file}`,
-    }),
+  // Loaded on first preview: MDX, React SSR and the blog components cost the
+  // server tens of MB it does not need until a page is previewed.
+  renderPreview: async (page: any, context: any) =>
+    (await import('./workspace/workspace-preview')).renderWorkspacePreview(
+      page,
+      context,
+      {
+        css: previewCss.map((file) => `/${file}`),
+        script: `/${preview.file}`,
+      }
+    ),
   browserOrigin:
     process.env.NOTES_BROWSER_ORIGIN ??
     `${transport.tls ? 'https' : 'http'}://127.0.0.1:${port}`,

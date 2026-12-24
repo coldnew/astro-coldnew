@@ -1,5 +1,7 @@
 // @ts-check
-import sharp from 'sharp';
+// Loaded on first use: libvips costs the server ~20 MB it only needs for images.
+const loadSharp = async () => (await import('sharp')).default;
+
 import { githubRepository } from '../../src/lib/github-card.ts';
 import { ContentError } from '../content/content-errors.mjs';
 
@@ -120,9 +122,12 @@ export function createGitHubService({
         await picture.body?.cancel().catch(() => {});
         throw new Error('avatar unavailable');
       }
-      const bytes = await sharp(await limited(picture, 5 * 1024 * 1024), {
-        limitInputPixels: 16 * 1024 * 1024,
-      })
+      const bytes = await (await loadSharp())(
+        await limited(picture, 5 * 1024 * 1024),
+        {
+          limitInputPixels: 16 * 1024 * 1024,
+        }
+      )
         .rotate()
         .resize(96, 96, { fit: 'cover', withoutEnlargement: true })
         .webp({ quality: 85 })
