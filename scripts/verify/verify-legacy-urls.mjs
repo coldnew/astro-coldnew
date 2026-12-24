@@ -7,15 +7,15 @@ import {
   taxonomyPath,
   taxonomyTerms,
 } from '../../src/lib/blog-taxonomy.mjs';
+import { withoutServiceWorker } from '../lib/firefox-no-service-worker.mjs';
+import { legacyBrowserCases } from '../lib/static-corpus.mjs';
 import {
   legacyConfig,
   planLegacyRedirects,
   redirectFile,
-} from '../legacy-redirects.mjs';
-import { withoutServiceWorker } from '../lib/firefox-no-service-worker.mjs';
-import { legacyBrowserCases } from '../lib/static-corpus.mjs';
-import { createPublicationStore } from '../publication-store.mjs';
-import { startStaticPreview } from '../static-preview.mjs';
+} from '../publish/legacy-redirects.mjs';
+import { createPublicationStore } from '../publish/publication-store.mjs';
+import { startStaticPreview } from '../publish/static-preview.mjs';
 import { pagesDir, publicationDir } from '../workspace/workspace-paths.mjs';
 
 const publications = await createPublicationStore(publicationDir(), {

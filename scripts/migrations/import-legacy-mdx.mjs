@@ -11,7 +11,7 @@ import {
   stringifyNote,
 } from '../content/note-paths.mjs';
 import { noteReferences } from '../content/note-references.mjs';
-import { atomicJson } from '../publication-store.mjs';
+import { atomicJson } from '../publish/publication-store.mjs';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const normalizeTitle = (value) =>

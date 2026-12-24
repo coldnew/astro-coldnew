@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs';
 import { cp, mkdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generatedContentDir } from './workspace/workspace-paths.mjs';
+import { generatedContentDir } from '../workspace/workspace-paths.mjs';
 
 /** The generated directory contains only manifest-selected, immutable assets. */
 export async function copyPublishedAssets(output) {

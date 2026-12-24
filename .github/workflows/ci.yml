@@ -52,7 +52,7 @@ jobs:
 
       - name: Verify tag source and master ancestry
         if: startsWith(github.ref, 'refs/tags/')
-        run: rtk proxy node scripts/release-ci.mjs source "$RELEASE_TAG"
+        run: rtk proxy node scripts/publish/release-ci.mjs source "$RELEASE_TAG"
 
       - name: Install dependencies
         run: rtk proxy npm ci
@@ -95,7 +95,7 @@ jobs:
 
       - name: Verify and package tagged artifacts
         if: startsWith(github.ref, 'refs/tags/')
-        run: rtk proxy node scripts/release-ci.mjs package "$RELEASE_TAG" "$RUNNER_TEMP/release-artifacts"
+        run: rtk proxy node scripts/publish/release-ci.mjs package "$RELEASE_TAG" "$RUNNER_TEMP/release-artifacts"
 
       - name: Retain verified release artifacts
         if: startsWith(github.ref, 'refs/tags/')
@@ -194,4 +194,4 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
-        run: rtk proxy node scripts/release-ci.mjs publish "$RELEASE_TAG" "$RUNNER_TEMP/release-artifacts"
+        run: rtk proxy node scripts/publish/release-ci.mjs publish "$RELEASE_TAG" "$RUNNER_TEMP/release-artifacts"

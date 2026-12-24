@@ -88,10 +88,10 @@ Blog 以 [IndexNow](https://www.indexnow.org/) 通知 Bing 等搜尋引擎重新
 每次部署 push 後，`deploy.sh` 會等 GitHub Pages 提供這次建置的 `build-info.json`，再送出這次部署提交中新增或修改的 sitemap 頁面與被移除的頁面。送出失敗只會警告、不會讓部署失敗；設定 `INDEXNOW=0` 可略過。手動操作：
 
 ```sh
-node scripts/indexnow.mjs --all                            # 預覽 dist/ sitemap 中的所有網址
-node scripts/indexnow.mjs URL…                             # 預覽指定網址
-node scripts/indexnow.mjs --deploy ref/coldnew.github.io   # 預覽最後一次部署變更的頁面
-node scripts/indexnow.mjs --all --submit                   # 確認線上金鑰檔後送出
+node scripts/publish/indexnow.mjs --all                            # 預覽 dist/ sitemap 中的所有網址
+node scripts/publish/indexnow.mjs URL…                             # 預覽指定網址
+node scripts/publish/indexnow.mjs --deploy ref/coldnew.github.io   # 預覽最後一次部署變更的頁面
+node scripts/publish/indexnow.mjs --all --submit                   # 確認線上金鑰檔後送出
 ```
 
 只有加上 `--submit` 才會連線。全部重送請留給大改版。
@@ -116,9 +116,9 @@ npm run release:prepare -- --check-tag v1.2.3
 | `src/styles/reading.css` | 編輯器、私人預覽與 Blog 共用的閱讀樣式 |
 | `scripts/notes-server.ts`、`scripts/workspace/workspace-api.mjs` | 筆記伺服器與 API |
 | `scripts/content/content-store.mjs` | 原子儲存、revision、階層與垃圾桶 |
-| `scripts/publication-store.mjs`、`scripts/export-blog.mjs` | 發布快照與 Blog 建置輸入 |
-| `scripts/seo-build.mjs`、`scripts/indexnow.mjs` | 建置後的 OG 圖卡、sitemap 與圖片提示；IndexNow 提交 |
-| `scripts/deploy.sh`、`scripts/blog-deploy.mjs` | 部署流程與筆記伺服器的部署工作 |
+| `scripts/publish/publication-store.mjs`、`scripts/export-blog.mjs` | 發布快照與 Blog 建置輸入 |
+| `scripts/publish/seo-build.mjs`、`scripts/publish/indexnow.mjs` | 建置後的 OG 圖卡、sitemap 與圖片提示；IndexNow 提交 |
+| `scripts/deploy.sh`、`scripts/publish/blog-deploy.mjs` | 部署流程與筆記伺服器的部署工作 |
 | `scripts/release-*.mjs`、`scripts/lib/github-release.mjs` | 版本準備、CI 驗證打包與 GitHub Release |
 | `scripts/verify/verify-*.mjs` | Playwright 端對端驗證 |
 | `workspace/` | 個人資料（筆記、發布快照、理財），本儲存庫不含 |

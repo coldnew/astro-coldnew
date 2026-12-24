@@ -9,7 +9,7 @@ import {
   summaryFreshness,
   summaryProvenance,
 } from '../../src/lib/page-notes.mjs';
-import { projectMetadata } from '../publication-store.mjs';
+import { projectMetadata } from '../publish/publication-store.mjs';
 import { generatePageSummary } from './ai-summary.mjs';
 
 const page = {

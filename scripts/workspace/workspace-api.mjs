@@ -49,7 +49,6 @@ import { createStreamRoutes } from '../api/stream-routes.mjs';
 import { createTrashRoutes } from '../api/trash-routes.mjs';
 import { createUploadRoutes } from '../api/upload-routes.mjs';
 import { createWorkspaceRoutes } from '../api/workspace-routes.mjs';
-import { createBlogDeployer } from '../blog-deploy.mjs';
 import { createBookmarkService } from '../bookmark-service.mjs';
 import {
   ATTACHMENT_EXTENSIONS,
@@ -83,7 +82,8 @@ import { createGitHubService } from '../github-service.mjs';
 import { createLeetCodeImporter } from '../leetcode-importer.mjs';
 import { createLeetCodeService } from '../leetcode-service.mjs';
 import { timeNotePhase } from '../lib/note-timing.mjs';
-import { createPublicationStore } from '../publication-store.mjs';
+import { createBlogDeployer } from '../publish/blog-deploy.mjs';
+import { createPublicationStore } from '../publish/publication-store.mjs';
 import { createRepoCache, createRepoTools } from '../repo-access.mjs';
 import { createTwitterService } from '../twitter-service.mjs';
 import { createBlueprintService } from './workspace-blueprints.mjs';

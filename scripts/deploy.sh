@@ -101,7 +101,7 @@ step "git commit (deploy repo)"
 echo "Committing deploy changes..."
 # A case-insensitive checkout can conceal path changes from git status/add.
 # Stage exact artifact paths and verify the Git tree before committing.
-node scripts/stage-static-output.mjs "$DIST_DIR" "$TARGET_DIR"
+node scripts/publish/stage-static-output.mjs "$DIST_DIR" "$TARGET_DIR"
 if git -C "$TARGET_DIR" diff --cached --quiet; then
   echo "No staged changes after sync."
   exit 0
@@ -129,8 +129,8 @@ echo "Deploy complete."
 # Tell IndexNow engines (Bing and others) which pages this deploy changed,
 # once GitHub Pages serves them. A failure never fails the deploy.
 if [[ "${INDEXNOW:-1}" != "0" ]]; then
-  step "node scripts/indexnow.mjs --submit"
+  step "node scripts/publish/indexnow.mjs --submit"
   echo "Notifying IndexNow of changed pages..."
-  node scripts/indexnow.mjs --deploy "$TARGET_DIR" --submit ||
-    echo "Warning: IndexNow submission failed; resubmit with: node scripts/indexnow.mjs --deploy \"$TARGET_DIR\" --submit" >&2
+  node scripts/publish/indexnow.mjs --deploy "$TARGET_DIR" --submit ||
+    echo "Warning: IndexNow submission failed; resubmit with: node scripts/publish/indexnow.mjs --deploy \"$TARGET_DIR\" --submit" >&2
 fi

@@ -2,7 +2,7 @@ import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { assetFiles } from '../publication-store.mjs';
+import { assetFiles } from '../publish/publication-store.mjs';
 
 test('legacy code, point-cloud and extensionless downloads are captured for static snapshots', async () => {
   const root = await realpath(

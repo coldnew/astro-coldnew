@@ -31,10 +31,10 @@ Release 名稱、tag、target_commitish 與 changelog 必須完全一致。先�
 乾淨 tag checkout、完整 master 歷史且已完成兩份建置後：
 
 ```sh
-rtk proxy node scripts/release-ci.mjs source v0.1.0
-rtk proxy node scripts/release-ci.mjs package v0.1.0 /tmp/blog-release-artifacts
+rtk proxy node scripts/publish/release-ci.mjs source v0.1.0
+rtk proxy node scripts/publish/release-ci.mjs package v0.1.0 /tmp/blog-release-artifacts
 ```
 
 `publish` 子命令會實際寫入 GitHub Release，只由已授權的 tag CI 使用，並要求 GITHUB_REPOSITORY／GITHUB_TOKEN。本機測試使用暫存 Git repository 與模擬 API，覆蓋正常／重跑／續傳／遠端變動／不符／checksum，沒有實際建立 Release。
 
-實作依據：`scripts/lib/build-info.mjs:5`、`scripts/lib/release-artifacts.mjs`、`scripts/lib/github-release.mjs`、`scripts/release-ci.mjs`。API 行為依 [GitHub Releases 文件](https://docs.github.com/en/rest/releases/releases) 與 [Release assets 文件](https://docs.github.com/en/rest/releases/assets)；rtk 安裝來源依 [官方安裝說明](https://www.rtk-ai.app/docs/getting-started/installation/)。
+實作依據：`scripts/lib/build-info.mjs:5`、`scripts/lib/release-artifacts.mjs`、`scripts/lib/github-release.mjs`、`scripts/publish/release-ci.mjs`。API 行為依 [GitHub Releases 文件](https://docs.github.com/en/rest/releases/releases) 與 [Release assets 文件](https://docs.github.com/en/rest/releases/assets)；rtk 安裝來源依 [官方安裝說明](https://www.rtk-ai.app/docs/getting-started/installation/)。

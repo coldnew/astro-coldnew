@@ -6,7 +6,7 @@ import { createElement } from 'react';
 import * as runtime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
-import { assetFiles } from '../../scripts/publication-store.mjs';
+import { assetFiles } from '../../scripts/publish/publication-store.mjs';
 import mdxComponents from '../mdx-components';
 import { repoLabel } from './ArchifyDiagram';
 import {

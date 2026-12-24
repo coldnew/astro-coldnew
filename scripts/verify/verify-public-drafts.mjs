@@ -5,8 +5,11 @@ import { chromium } from 'playwright';
 import { isPublicData } from '../content/content-policy.mjs';
 import { createContentStore } from '../content/content-store.mjs';
 import { draftExportPath } from '../lib/static-corpus.mjs';
-import { blogSlug, createPublicationStore } from '../publication-store.mjs';
-import { startStaticPreview } from '../static-preview.mjs';
+import {
+  blogSlug,
+  createPublicationStore,
+} from '../publish/publication-store.mjs';
+import { startStaticPreview } from '../publish/static-preview.mjs';
 import {
   generatedContentDir,
   pagesDir,

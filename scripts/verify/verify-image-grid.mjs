@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
-import { startStaticPreview } from '../static-preview.mjs';
+import { startStaticPreview } from '../publish/static-preview.mjs';
 
 const preview = await startStaticPreview();
 const browser = await chromium.launch();

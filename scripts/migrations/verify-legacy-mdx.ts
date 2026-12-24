@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadMdx, saveMdx } from '../../src/components/cms/mdx-adapter';
 import { createContentStore } from '../content/content-store.mjs';
-import { assetFiles, pageLinks } from '../publication-store.mjs';
+import { assetFiles, pageLinks } from '../publish/publication-store.mjs';
 import { renderWorkspacePreview } from '../workspace/workspace-preview';
 
 const root = path.resolve(process.env.WORKSPACE_DIR || 'workspace', 'pages');

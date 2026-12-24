@@ -7,8 +7,8 @@ import { createContentStore } from '../content/content-store.mjs';
 import {
   createPublicationStore,
   publishedAssetPath,
-} from '../publication-store.mjs';
-import { startStaticPreview } from '../static-preview.mjs';
+} from '../publish/publication-store.mjs';
+import { startStaticPreview } from '../publish/static-preview.mjs';
 import { pagesDir, publicationDir } from '../workspace/workspace-paths.mjs';
 import { isBulkPublishable } from './publish-blog.mjs';
 

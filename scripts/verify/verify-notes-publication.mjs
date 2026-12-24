@@ -20,8 +20,8 @@ import { writePublishedBlogMeta } from '../lib/verify-blog-meta.mjs';
 import {
   createPublicationStore,
   publishedAssetPath,
-} from '../publication-store.mjs';
-import { startStaticPreview } from '../static-preview.mjs';
+} from '../publish/publication-store.mjs';
+import { startStaticPreview } from '../publish/static-preview.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-publication-'))
@@ -379,7 +379,7 @@ try {
 
   // Build a real, isolated Blog while the working note contains private B.
   await command(['scripts/export-blog.mjs'], env);
-  await command(['scripts/publication-check.mjs'], env);
+  await command(['scripts/publish/publication-check.mjs'], env);
   await command(['node_modules/astro/bin/astro.mjs', 'build'], env);
   async function checkPrivateSettings(directory) {
     for (const entry of await readdir(directory, { withFileTypes: true })) {

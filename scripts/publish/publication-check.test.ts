@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { createContentStore } from './content/content-store.mjs';
+import { createContentStore } from '../content/content-store.mjs';
 import { checkPublication } from './publication-check.mjs';
 
 test('publication excludes private/deleted pages and rejects private page links', async () => {

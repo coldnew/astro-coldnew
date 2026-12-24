@@ -7,7 +7,7 @@ import {
   legacySlug,
   taxonomyPath,
   taxonomyTerms,
-} from '../src/lib/blog-taxonomy.mjs';
+} from '../../src/lib/blog-taxonomy.mjs';
 import {
   planLegacyRedirects,
   redirectFile,

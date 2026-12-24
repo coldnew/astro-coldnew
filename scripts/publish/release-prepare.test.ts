@@ -9,12 +9,12 @@ import {
   assertFinalNotes,
   prepareChangelog,
   releaseSection,
-} from './lib/release-changelog.mjs';
+} from '../lib/release-changelog.mjs';
 import {
   git,
   parseVersion,
   resolveBuildVersion,
-} from './lib/release-version.mjs';
+} from '../lib/release-version.mjs';
 import { main, prepareRelease } from './release-prepare.mjs';
 
 const roots: string[] = [];

@@ -1,10 +1,10 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { publishGitHubRelease } from './lib/github-release.mjs';
+import { publishGitHubRelease } from '../lib/github-release.mjs';
 import {
   packageRelease,
   verifyReleaseSource,
-} from './lib/release-artifacts.mjs';
+} from '../lib/release-artifacts.mjs';
 
 export async function main(args = process.argv.slice(2), env = process.env) {
   const [command, tag, directory, ...extra] = args;

@@ -18,7 +18,7 @@ import {
   projectMetadata,
   publishedAssetPath,
   rewritePublishedAssets,
-} from '../publication-store.mjs';
+} from '../publish/publication-store.mjs';
 import { parseJsonObject } from './json-body.mjs';
 import { PASS } from './route-table.mjs';
 

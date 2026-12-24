@@ -15,7 +15,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { chromium, firefox } from 'playwright';
 import sharp from 'sharp';
-import { atomicJson, createPublicationStore } from '../publication-store.mjs';
+import {
+  atomicJson,
+  createPublicationStore,
+} from '../publish/publication-store.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'notes-github-'))

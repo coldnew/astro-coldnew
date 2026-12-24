@@ -21,7 +21,7 @@ import {
 } from '../../src/lib/annotation-projection.mjs';
 import { createContentStore } from '../content/content-store.mjs';
 import { exportBlog } from '../export-blog.mjs';
-import { createPublicationStore } from '../publication-store.mjs';
+import { createPublicationStore } from '../publish/publication-store.mjs';
 
 const root = await realpath(
   await mkdtemp(path.join(os.tmpdir(), 'annotations-static-'))

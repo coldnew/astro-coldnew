@@ -13,7 +13,7 @@ import {
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ContentError } from '../content/content-errors.mjs';
-import { atomicJson } from '../publication-store.mjs';
+import { atomicJson } from '../publish/publication-store.mjs';
 import { publicationDir, workspaceDir } from './workspace-paths.mjs';
 
 /** @import { Dirent, Stats } from 'node:fs' */

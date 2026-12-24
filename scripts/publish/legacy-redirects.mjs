@@ -7,19 +7,19 @@ import {
   legacySlug,
   taxonomyPath,
   taxonomyTerms,
-} from '../src/lib/blog-taxonomy.mjs';
+} from '../../src/lib/blog-taxonomy.mjs';
+import { pagesDir, publicationDir } from '../workspace/workspace-paths.mjs';
 import { createPublicationStore } from './publication-store.mjs';
-import { pagesDir, publicationDir } from './workspace/workspace-paths.mjs';
 
 export const legacyConfig = JSON.parse(
   await readFile(
-    new URL('../src/data/legacy-blog.json', import.meta.url),
+    new URL('../../src/data/legacy-blog.json', import.meta.url),
     'utf8'
   )
 );
 const additionalAliases = JSON.parse(
   await readFile(
-    new URL('../src/data/additional-legacy-aliases.json', import.meta.url),
+    new URL('../../src/data/additional-legacy-aliases.json', import.meta.url),
     'utf8'
   )
 );

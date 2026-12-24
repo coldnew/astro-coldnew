@@ -21,7 +21,7 @@ import { createDatabases } from '../content/databases.mjs';
 import { createLinkRenameOperations } from '../content/link-rename-operations.mjs';
 import { createNoteHistory } from '../content/note-history.mjs';
 import { createFinanceStore } from '../finance/finance-store.mjs';
-import { createPublicationStore } from '../publication-store.mjs';
+import { createPublicationStore } from '../publish/publication-store.mjs';
 import {
   createWorkspaceBackup,
   inventoryWorkspace,

@@ -85,6 +85,6 @@ REL01–REL04 已依序完成；REL05 尚未實作，會沿用 REL01 的共用�
 - **候選驗證要與 CI 相同。** `verify:release`（`verify-static` 等）需要工作區來源；乾淨 checkout 沒有 `workspace/`，比照 CI 設定 `WORKSPACE_DIR`、`PUBLICATION_DIR` 到暫存目錄、`STATIC_CORPUS=committed-fixtures`、`BLOG_IMPORT_ROOT=fixtures/blog`，先 `notes:import`、`build`、`notes:build` 再跑。lint 與 `format:check` 也要對候選 SHA 執行。
 - **只在乾淨 worktree 準備，不碰使用中的工作目錄。** 使用者未提交的 `package.json`、`CHANGELOG.md` 修改不能進入發版 commit；發版 commit 以部分暫存建立，工作目錄的未提交內容另外保留（`Unreleased` 下的未提交條目維持在新的 `Unreleased`）。
 - **Release 上傳。** `uploads.github.com` 的上傳要送 `Content-Type: application/octet-stream` 並接受 JSON（`Accept: application/vnd.github+json`）；要求 `application/octet-stream` 回應會得到 415。只有下載資產才用 binary Accept。（`c0f335b6` 修正前，所有 tag 的 release job 都停在空草稿。）
-- **補建某版的 Release。** tag 的程式不能改，若 release job 因 publisher 本身的錯誤失敗：以 `gh run download <run> -n release-<sha>` 取得該 tag CI 驗證並保存的產物，在乾淨的 tag checkout 中執行已修正的 `scripts/release-ci.mjs publish vX.Y.Z <產物目錄>`（`GITHUB_REPOSITORY`、`GITHUB_TOKEN` 由 `gh auth token` 提供）。publisher 仍會核對 annotated tag、commit、master 歷史、changelog 段落與 checksum，並沿用既有草稿；不要重新建置產物。
+- **補建某版的 Release。** tag 的程式不能改，若 release job 因 publisher 本身的錯誤失敗：以 `gh run download <run> -n release-<sha>` 取得該 tag CI 驗證並保存的產物，在乾淨的 tag checkout 中執行已修正的 `scripts/publish/release-ci.mjs publish vX.Y.Z <產物目錄>`（`GITHUB_REPOSITORY`、`GITHUB_TOKEN` 由 `gh auth token` 提供）。publisher 仍會核對 annotated tag、commit、master 歷史、changelog 段落與 checksum，並沿用既有草稿；不要重新建置產物。
 - **網站部署與 tag 分開。** `npm run deploy` 從目前工作目錄建置；工作目錄有未提交且影響公開網站的修改時，先比對兩種建置的差異再由使用者決定（v1.1.0 部署時只有一篇文章的互動圖寬度不同）。
 

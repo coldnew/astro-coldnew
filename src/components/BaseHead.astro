@@ -38,7 +38,7 @@ const {
   noindex = false,
 } = Astro.props;
 // Pages without their own image get a card generated after the build
-// (scripts/seo-build.mjs): one per article, one shared for other pages.
+// (scripts/publish/seo-build.mjs): one per article, one shared for other pages.
 const imageURL = new URL(
   image?.src ?? ogImagePath(article ? Astro.url.pathname : undefined),
   canonicalURL

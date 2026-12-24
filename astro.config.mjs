@@ -23,22 +23,22 @@ import { remarkPageLinks } from './astro/mdx/src/remark-page-links.ts';
 import { remarkRegistryComponents } from './astro/mdx/src/remark-registry-components.ts';
 import { remarkVideoEmbeds } from './astro/mdx/src/remark-video-embeds.ts';
 import { cmsDevServer } from './scripts/cms-dev-server.mjs';
-import { writeLegacyRedirects } from './scripts/legacy-redirects.mjs';
 import {
   assertSameBuildSource,
   buildInfo,
   writeBuildInfo,
 } from './scripts/lib/build-info.mjs';
 import { yooptaCodeAlias } from './scripts/lib/yoopta-code-alias.mjs';
+import { writeLegacyRedirects } from './scripts/publish/legacy-redirects.mjs';
 import {
   copyPublishedAssets,
   servePublishedAssets,
-} from './scripts/published-assets.mjs';
+} from './scripts/publish/published-assets.mjs';
 import {
   finalizeSitemap,
   writeImageHints,
   writeOgImages,
-} from './scripts/seo-build.mjs';
+} from './scripts/publish/seo-build.mjs';
 import { generatedContentDir } from './scripts/workspace/workspace-paths.mjs';
 import { workspaceViteCache } from './scripts/workspace/workspace-vite-cache.mjs';
 import { languages } from './src/shiki/index.ts';

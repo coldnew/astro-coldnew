@@ -6,7 +6,7 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { createAiService } from '../ai/ai-service.mjs';
-import type { createBlogDeployer } from '../blog-deploy.mjs';
+import type { createBlogDeployer } from '../publish/blog-deploy.mjs';
 import type { createBookmarkService } from '../bookmark-service.mjs';
 import type { createCardCache } from '../content/card-cache.mjs';
 import type { createChatAgent } from '../ai/chat-agent.mjs';
@@ -25,7 +25,7 @@ import type { createNoteDeltas } from '../content/note-deltas.mjs';
 import type { createNoteHistory } from '../content/note-history.mjs';
 import type { BacklinkCache } from '../content/page-backlinks.mjs';
 import type { createPageIndex } from '../content/page-index.mjs';
-import type { createPublicationStore } from '../publication-store.mjs';
+import type { createPublicationStore } from '../publish/publication-store.mjs';
 import type { createReliableNoteSave } from '../content/reliable-note-save.mjs';
 import type { createRepoCache } from '../repo-access.mjs';
 import type { createTrashRecovery } from '../content/trash-recovery.mjs';

@@ -145,7 +145,7 @@ if (
 ) {
   assert(
     process.argv.length === 4,
-    'Usage: node scripts/stage-static-output.mjs <dist> <deploy-repo>'
+    'Usage: node scripts/publish/stage-static-output.mjs <dist> <deploy-repo>'
   );
   console.log(
     JSON.stringify(

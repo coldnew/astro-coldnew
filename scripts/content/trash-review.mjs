@@ -1,6 +1,6 @@
 // @ts-check
 /** @import { ContentStore, PageSummary } from './note-types' */
-/** @import { createPublicationStore } from '../publication-store.mjs' */
+/** @import { createPublicationStore } from '../publish/publication-store.mjs' */
 import { createHash } from 'node:crypto';
 import {
   liveTrashDescendants,

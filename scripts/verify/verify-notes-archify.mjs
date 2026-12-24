@@ -19,8 +19,8 @@ import { chromium, firefox } from 'playwright';
 import { detectArchify } from '../ai/archify-runner.mjs';
 import { exportBlog } from '../export-blog.mjs';
 import { withoutServiceWorker } from '../lib/firefox-no-service-worker.mjs';
-import { blogSlug } from '../publication-store.mjs';
-import { startStaticPreview } from '../static-preview.mjs';
+import { blogSlug } from '../publish/publication-store.mjs';
+import { startStaticPreview } from '../publish/static-preview.mjs';
 
 /**
  * AI13: `/ai 用 archify 畫 <repo> 的架構` with a scripted gateway whose
@@ -509,7 +509,7 @@ try {
   assert.equal(exported.length, 1, 'only the published note');
   const mdx = await readFile(path.join(generated, 'blog', exported[0]), 'utf8');
   assert(mdx.includes(`<ArchifyDiagram src="/blog/_assets/${assets[0]}"`));
-  await command(['scripts/publication-check.mjs'], env);
+  await command(['scripts/publish/publication-check.mjs'], env);
   await command(['node_modules/astro/bin/astro.mjs', 'build'], env);
   const route = `/blog/${blogSlug(exported[0])}/`;
   const html = await readFile(

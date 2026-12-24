@@ -3,7 +3,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { isPublicFile } from '../content/content-policy.mjs';
 import { createContentStore } from '../content/content-store.mjs';
-import { startStaticPreview } from '../static-preview.mjs';
+import { startStaticPreview } from '../publish/static-preview.mjs';
 import { generatedContentDir } from '../workspace/workspace-paths.mjs';
 
 const preview = await startStaticPreview();

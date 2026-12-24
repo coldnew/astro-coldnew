@@ -11,14 +11,14 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import matter from 'gray-matter';
 import { isPrivateWorkspace } from '../src/lib/workspace-features.ts';
-import { publicImage } from './public-image.mjs';
+import { publicImage } from './publish/public-image.mjs';
 import {
   assertNoFinanceBlocks,
   createPublicationStore,
   pageLinks,
   publishedAssetPath,
   rewritePublishedAssets,
-} from './publication-store.mjs';
+} from './publish/publication-store.mjs';
 import {
   generatedContentDir,
   pagesDir,

@@ -1,6 +1,6 @@
 // @ts-check
 /** @import { ContentStore, PageSummary, StoredPage } from './note-types' */
-/** @import { createPublicationStore } from '../publication-store.mjs' */
+/** @import { createPublicationStore } from '../publish/publication-store.mjs' */
 import { trashedWith, trashRoots } from '../../src/lib/trash-pages.mjs';
 import { ContentError } from './content-errors.mjs';
 

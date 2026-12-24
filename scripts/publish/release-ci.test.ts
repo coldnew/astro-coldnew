@@ -8,20 +8,20 @@ import {
   buildInfo,
   notesBuildInfoPlugin,
   writeBuildInfo,
-} from './lib/build-info.mjs';
+} from '../lib/build-info.mjs';
 import {
   commitSection,
   localizeGeneratedNotes,
   previousReleaseTag,
   publishGitHubRelease,
-} from './lib/github-release.mjs';
+} from '../lib/github-release.mjs';
 import {
   assertReleaseBuilds,
   packageRelease,
   verifyReleaseAssets,
   verifyReleaseSource,
-} from './lib/release-artifacts.mjs';
-import { git } from './lib/release-version.mjs';
+} from '../lib/release-artifacts.mjs';
+import { git } from '../lib/release-version.mjs';
 
 const roots: string[] = [];
 async function fixture() {

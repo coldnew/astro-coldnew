@@ -14,7 +14,7 @@ import {
   createPublicationStore,
   pageLinks,
   projectMetadata,
-} from '../publication-store.mjs';
+} from '../publish/publication-store.mjs';
 import { pagesDir, publicationDir } from '../workspace/workspace-paths.mjs';
 
 export function historicalDate(source, field) {

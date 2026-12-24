@@ -3,10 +3,10 @@
 // URLs changed. The key file public/<key>.txt must be deployed first: the
 // engines fetch it to confirm the submission comes from this site.
 //
-//   node scripts/indexnow.mjs --all                 preview every sitemap URL
-//   node scripts/indexnow.mjs URL…                   preview the given URLs
-//   node scripts/indexnow.mjs --all --submit        check the live key, submit
-//   node scripts/indexnow.mjs --deploy DIR --submit  pages the last deploy
+//   node scripts/publish/indexnow.mjs --all                 preview every sitemap URL
+//   node scripts/publish/indexnow.mjs URL…                   preview the given URLs
+//   node scripts/publish/indexnow.mjs --all --submit        check the live key, submit
+//   node scripts/publish/indexnow.mjs --deploy DIR --submit  pages the last deploy
 //                                                    commit in DIR changed,
 //                                                    once the site serves it
 import { execFileSync } from 'node:child_process';
@@ -20,7 +20,7 @@ export const INDEXNOW_ENDPOINT = 'https://api.indexnow.org/IndexNow';
 /** The protocol accepts at most 10,000 URLs per request. */
 export const MAX_URLS = 10_000;
 
-const root = fileURLToPath(new URL('..', import.meta.url));
+const root = fileURLToPath(new URL('../..', import.meta.url));
 
 /** `<loc>` values of a sitemap or sitemap index. */
 export function sitemapLocations(xml) {

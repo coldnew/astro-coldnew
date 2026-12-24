@@ -17,7 +17,7 @@ export function documentTitle(title: string): string {
 }
 
 /**
- * Stable social-card path for an article; scripts/seo-build.mjs renders the
+ * Stable social-card path for an article; scripts/publish/seo-build.mjs renders the
  * file after the build. Paths are ASCII so every crawler fetches them as-is.
  */
 export function ogImagePath(pathname?: string): string {

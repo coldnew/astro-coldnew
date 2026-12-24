@@ -13,14 +13,14 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { prepareChangelog, releaseSection } from './lib/release-changelog.mjs';
+import { prepareChangelog, releaseSection } from '../lib/release-changelog.mjs';
 import {
   git,
   isDirty,
   parseVersion,
   readPackageVersion,
   resolveBuildVersion,
-} from './lib/release-version.mjs';
+} from '../lib/release-version.mjs';
 
 export function prepareRelease(
   root,

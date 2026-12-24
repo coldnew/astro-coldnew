@@ -19,7 +19,7 @@ import { ContentError } from './content-errors.mjs';
 
 /**
  * @import { ContentStore, PageSummary } from './note-types.d.ts'
- * @import { createPublicationStore } from '../publication-store.mjs'
+ * @import { createPublicationStore } from '../publish/publication-store.mjs'
  * @import { createTrashOperations } from './trash-operations.mjs'
  * @import { PurgeResult, TrashMoveResult, TrashTarget } from '../../src/lib/trash-results.ts'
  */

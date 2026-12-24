@@ -5,7 +5,7 @@ import { createContentStore } from '../content/content-store.mjs';
 import {
   createPublicationStore,
   projectMetadata,
-} from '../publication-store.mjs';
+} from '../publish/publication-store.mjs';
 import { publicationDir } from '../workspace/workspace-paths.mjs';
 
 const apply = process.argv.includes('--apply');
