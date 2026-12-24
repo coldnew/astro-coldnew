@@ -221,12 +221,12 @@ function SourceEditor({
         className="cms-knowledge-source cms-excerpt-boundary"
       >
         <div contentEditable={false}>
-          <div className="cms-excerpt-label">
+          <div
+            className="cms-excerpt-label"
+            title="未設定對外摘要或手動摘要時，取第一個分界前的文字；文章仍顯示全文。"
+          >
             <span>摘要分界</span>
           </div>
-          <small>
-            未設定對外摘要或手動摘要時，取第一個分界前的文字；文章仍顯示全文。
-          </small>
           <button
             type="button"
             className="cms-source-delete"

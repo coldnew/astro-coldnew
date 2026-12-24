@@ -3,7 +3,7 @@
 .cms-excerpt-label { display: flex; align-items: center; gap: 10px; color: var(--cms-text-soft); font-size: 12px; }
 .cms-excerpt-label::before, .cms-excerpt-label::after { content: ''; flex: 1; border-top: 1px dashed var(--cms-border); }
 .cms-excerpt-label span { flex-shrink: 0; }
-.cms-excerpt-boundary small { margin-top: 5px; text-align: center; }
+
 
 
 .cms-page-notes fieldset { display: grid; gap: 12px; min-width: 0; padding: 16px; border: 0; }

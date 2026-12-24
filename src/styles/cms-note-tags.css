@@ -24,3 +24,10 @@
 .cms-tag-picker button:disabled { opacity: .5; cursor: default; }
 .cms-tag-picker-selected { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 4px 4px; border-bottom: 1px solid var(--cms-border, #e9e9e7); }
 .cms-tag-picker .cms-tag-picker-selected button { padding: 4px 8px; border-radius: 999px; background: var(--cms-sidebar, #f3f3f1); }
+/* Light tags: plain text with a #, the × only on hover where a mouse is used. */
+.cms-note-tag { background: transparent; }
+.cms-note-tag button:first-child::before { content: '#'; opacity: .6; }
+@media (pointer: fine) {
+  .cms-note-tag button:last-child { opacity: 0; }
+  .cms-note-tag:is(:hover, :focus-within) button:last-child { opacity: 1; }
+}
