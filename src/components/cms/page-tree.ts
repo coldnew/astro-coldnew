@@ -7,6 +7,7 @@ export type TreePage = {
   position?: string;
   title: string;
   path: string;
+  frontmatter?: Record<string, unknown>;
 };
 export function flattenPageTree<T extends TreePage>(
   pages: T[],
@@ -19,7 +20,12 @@ export function flattenPageTree<T extends TreePage>(
     const parent = page.parentId && ids.has(page.parentId) ? page.parentId : '';
     children.set(parent, [...(children.get(parent) ?? []), page]);
   }
-  if (manual) for (const group of children.values()) group.sort(comparePages);
+  // A series keeps its chapter order whatever the list is sorted by.
+  const series = new Set(
+    pages.filter((page) => page.frontmatter?.seriesSlug).map((page) => page.id)
+  );
+  for (const [parent, group] of children)
+    if (manual || series.has(parent)) group.sort(comparePages);
   const result: { page: T; depth: number; hasChildren: boolean }[] = [];
   const visited = new Set<string>();
   function visit(page: T, depth: number, hidden = false) {

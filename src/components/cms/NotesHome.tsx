@@ -68,10 +68,13 @@ function NoteRow({
   page,
   today,
   onOpen,
+  chapters,
 }: {
   page: PostSummary;
   today: boolean;
   onOpen: (path: string) => void;
+  /** Set on a series page: how many chapters sit under it. */
+  chapters?: number;
 }) {
   const modified = new Date(page.modifiedAt);
   return (
@@ -91,6 +94,7 @@ function NoteRow({
               minute: '2-digit',
             })
           : modified.toLocaleDateString('zh-TW')}
+        {chapters !== undefined && ` · 系列 ${chapters} 篇`}
         {page.description && ` · ${page.description}`}
       </small>
     </button>
@@ -234,6 +238,12 @@ export function NotesHome({
                   page={page}
                   today={label === '今天'}
                   onOpen={onOpen}
+                  chapters={
+                    page.frontmatter?.seriesSlug
+                      ? live.filter((child) => child.parentId === page.id)
+                          .length
+                      : undefined
+                  }
                 />
               ))}
             </div>

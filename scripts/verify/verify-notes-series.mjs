@@ -90,22 +90,33 @@ try {
       0
     );
 
-    // The page settings switch marks a page as a series.
-    await page
-      .getByRole('checkbox', { name: /這一頁是系列/ })
-      .isChecked()
-      .then((on) =>
-        assert.equal(on, false, 'a chapter is not itself a series')
-      );
+    // A chapter is not offered to become a series itself.
+    assert.equal(
+      await page.getByRole('checkbox', { name: /這一頁是系列/ }).count(),
+      0
+    );
     await page.keyboard.press('Escape');
 
-    // A plain page has no chapter list.
+    // A plain page has no chapter list, and its settings offer the switch.
     await page.goto(`${origin}/app?workspace=blog&path=plain.mdx`);
     await page.waitForFunction(
       () =>
         document.querySelector('[aria-label="筆記標題"]')?.value === '一般文章'
     );
     assert.equal(await series.count(), 0);
+    await page.getByRole('button', { name: '頁面設定', exact: true }).click();
+    await page.getByRole('checkbox', { name: /這一頁是系列/ }).waitFor();
+
+    // The sidebar keeps chapter order even when sorted by date.
+    assert.deepEqual(
+      await page
+        .locator('.cms-tree-page')
+        .allTextContents()
+        .then((items) =>
+          items.filter((t) => /第.篇/.test(t)).map((t) => t.match(/第.篇/)[0])
+        ),
+      ['第一篇', '第二篇', '第三篇']
+    );
     assert.deepEqual(errors, []);
     await browser.close();
     browser = undefined;

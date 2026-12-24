@@ -8544,45 +8544,49 @@ export function CmsApp() {
                   Boolean(selectedPost?.deletedAt)
                 }
               />
-              {publishingEnabled && selectedPost && (
-                <fieldset
-                  className="cms-layout-settings"
-                  disabled={Boolean(selectedPost.deletedAt)}
-                >
-                  <legend>系列</legend>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(form.seriesSlug)}
-                      onChange={(event) =>
-                        updateForm(
-                          'seriesSlug',
-                          event.target.checked
-                            ? form.title
-                                .trim()
-                                .toLowerCase()
-                                .replace(/[\s/]+/g, '-') || 'series'
-                            : ''
-                        )
-                      }
-                    />
-                    這一頁是系列，子頁面是各篇文章
-                  </label>
-                  {form.seriesSlug ? (
-                    <label className="cms-series-slug">
-                      <span>
-                        系列代號（公開網站用，已發布的章節重新發布才會改）
-                      </span>
+              {publishingEnabled &&
+                selectedPost &&
+                // A chapter of a series is not offered to become one itself.
+                !allPosts.find((page) => page.id === selectedPost.parentId)
+                  ?.frontmatter?.seriesSlug && (
+                  <fieldset
+                    className="cms-layout-settings"
+                    disabled={Boolean(selectedPost.deletedAt)}
+                  >
+                    <legend>系列</legend>
+                    <label>
                       <input
-                        value={form.seriesSlug}
+                        type="checkbox"
+                        checked={Boolean(form.seriesSlug)}
                         onChange={(event) =>
-                          updateForm('seriesSlug', event.target.value)
+                          updateForm(
+                            'seriesSlug',
+                            event.target.checked
+                              ? form.title
+                                  .trim()
+                                  .toLowerCase()
+                                  .replace(/[\s/]+/g, '-') || 'series'
+                              : ''
+                          )
                         }
                       />
+                      這一頁是系列，子頁面是各篇文章
                     </label>
-                  ) : null}
-                </fieldset>
-              )}
+                    {form.seriesSlug ? (
+                      <label className="cms-series-slug">
+                        <span>
+                          系列代號（公開網站用，已發布的章節重新發布才會改）
+                        </span>
+                        <input
+                          value={form.seriesSlug}
+                          onChange={(event) =>
+                            updateForm('seriesSlug', event.target.value)
+                          }
+                        />
+                      </label>
+                    ) : null}
+                  </fieldset>
+                )}
               <fieldset
                 className="cms-layout-settings"
                 disabled={Boolean(selectedPost?.deletedAt)}

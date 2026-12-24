@@ -579,7 +579,7 @@ export function PublicationPanel({
             {state.series && (
               <p className="cms-publication-series">
                 系列「{state.series.title}」第 {state.series.seriesOrder} 篇
-                <small>順序跟著側欄裡系列頁底下的排列</small>
+                <small>順序跟著頁面樹裡系列頁底下的排列</small>
               </p>
             )}
             {(
