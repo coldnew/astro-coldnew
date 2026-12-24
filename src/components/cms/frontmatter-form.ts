@@ -42,6 +42,8 @@ export type FormState = {
   dailyTemplate?: boolean;
   /** Other workspaces offering this template (`*` for all). */
   templateWorkspaces?: string[];
+  /** Marks a series page: its child pages are the chapters, in tree order. */
+  seriesSlug?: string;
 };
 
 export const EMPTY_FORM: FormState = {
@@ -86,6 +88,9 @@ export function getFormState(
     ...('templateWorkspaces' in data
       ? { templateWorkspaces: templateWorkspaces(data) }
       : {}),
+    ...(typeof data.seriesSlug === 'string'
+      ? { seriesSlug: data.seriesSlug }
+      : {}),
     annotations: Array.isArray(data.annotations) ? data.annotations : undefined,
     aiSummary: typeof data.aiSummary === 'string' ? data.aiSummary : undefined,
     aiSummarySource: data.aiSummarySource,
@@ -123,6 +128,8 @@ export function buildFrontmatter(form: FormState) {
   if (form.font !== undefined) data.font = form.font || null;
   if (form.locked !== undefined) data.locked = form.locked || null;
   if (form.template !== undefined) data.template = form.template || null;
+  if (form.seriesSlug !== undefined)
+    data.seriesSlug = form.seriesSlug.trim() || null;
   if (form.dailyTemplate !== undefined)
     data.dailyTemplate = (form.template && form.dailyTemplate) || null;
   if (form.templateWorkspaces !== undefined)

@@ -19,6 +19,7 @@ import {
   publishedAssetPath,
   rewritePublishedAssets,
 } from '../publish/publication-store.mjs';
+import { seriesPlace, withSeries } from '../publish/series.mjs';
 import { parseJsonObject } from './json-body.mjs';
 import { PASS } from './route-table.mjs';
 
@@ -54,7 +55,12 @@ export function createPublicationPreviewRoutes({
         const state = await publications.status(page);
         const metadata = projectMetadata(
           page,
-          payload.settings ?? {},
+          withSeries(
+            seriesPlace(await store.list(), page),
+            payload.settings ?? {},
+            state.publication?.metadata ?? {},
+            page.frontmatter
+          ),
           state.publication?.metadata ?? {}
         );
         res.setHeader('Cache-Control', 'no-store');
@@ -97,13 +103,11 @@ export function createPublicationRoutes({
       method: 'GET',
       path: '/api/cms/publication',
       handler: async ({ res, url }) => {
-        sendJson(
-          res,
-          200,
-          await publications.status(
-            await store.read(url.searchParams.get('path'))
-          )
-        );
+        const page = await store.read(url.searchParams.get('path'));
+        sendJson(res, 200, {
+          ...(await publications.status(page)),
+          series: seriesPlace(await store.list(), page),
+        });
         return;
       },
     },
@@ -187,7 +191,12 @@ export function createPublicationRoutes({
             ? await publications.withdraw(page.id, payload.publicationRevision)
             : await publications.publish(
                 page,
-                payload.settings || {},
+                withSeries(
+                  seriesPlace(await store.list(), page),
+                  payload.settings || {},
+                  (await publications.status(page)).publication?.metadata ?? {},
+                  page.frontmatter
+                ),
                 payload.publicationRevision
               );
         });

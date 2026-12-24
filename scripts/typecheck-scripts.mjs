@@ -139,6 +139,7 @@ export const COVERED = [
   'scripts/process-group.mjs',
   'scripts/publish/publication-lock.mjs',
   'scripts/publish/publication-store.mjs',
+  'scripts/publish/series.mjs',
   'scripts/content/reliable-note-save.mjs',
   'scripts/repo-access.mjs',
   'scripts/content/task-toggle.mjs',

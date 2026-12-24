@@ -17,6 +17,8 @@ type State = {
   changed: boolean;
   /** Public parts that differ from the selected snapshot. */
   changes?: PublicChange[];
+  /** Set when the page sits under a series page: the tree gives its number. */
+  series?: { series: string; seriesOrder: number; title: string } | null;
   /** What changed since the selected snapshot, for review before republishing. */
   review?: {
     markdown?: { before: string; after: string };
@@ -574,6 +576,12 @@ export function PublicationPanel({
         {canPublish && (
           <details className="cms-publication-settings">
             <summary>發布設定（標題、日期、標籤、系列）</summary>
+            {state.series && (
+              <p className="cms-publication-series">
+                系列「{state.series.title}」第 {state.series.seriesOrder} 篇
+                <small>順序跟著側欄裡系列頁底下的排列</small>
+              </p>
+            )}
             {(
               [
                 'title',
@@ -585,43 +593,49 @@ export function PublicationPanel({
                 'seriesOrder',
                 'seriesLabel',
               ] as const
-            ).map((field) => (
-              <label key={field}>
-                <span>
-                  {
+            )
+              .filter(
+                (field) =>
+                  !state.series ||
+                  (field !== 'series' && field !== 'seriesOrder')
+              )
+              .map((field) => (
+                <label key={field}>
+                  <span>
                     {
-                      title: '公開標題',
-                      description: '文章描述（備用摘要）',
-                      slug: 'Blog 網址',
-                      date: '發表日期',
-                      tags: 'Blog 標籤',
-                      series: '系列 ID',
-                      seriesOrder: '系列順序',
-                      seriesLabel: '系列短標題',
-                    }[field]
-                  }
-                </span>
-                <input
-                  aria-label={`Blog ${field}`}
-                  type={
-                    field === 'date'
-                      ? 'date'
-                      : field === 'seriesOrder'
-                        ? 'number'
-                        : 'text'
-                  }
-                  min={field === 'seriesOrder' ? 0 : undefined}
-                  disabled={field === 'slug' && Boolean(entry)}
-                  value={fields[field]}
-                  onChange={(event) =>
-                    setFields((current) => ({
-                      ...current,
-                      [field]: event.target.value,
-                    }))
-                  }
-                />
-              </label>
-            ))}
+                      {
+                        title: '公開標題',
+                        description: '文章描述（備用摘要）',
+                        slug: 'Blog 網址',
+                        date: '發表日期',
+                        tags: 'Blog 標籤',
+                        series: '系列 ID',
+                        seriesOrder: '系列順序',
+                        seriesLabel: '系列短標題',
+                      }[field]
+                    }
+                  </span>
+                  <input
+                    aria-label={`Blog ${field}`}
+                    type={
+                      field === 'date'
+                        ? 'date'
+                        : field === 'seriesOrder'
+                          ? 'number'
+                          : 'text'
+                    }
+                    min={field === 'seriesOrder' ? 0 : undefined}
+                    disabled={field === 'slug' && Boolean(entry)}
+                    value={fields[field]}
+                    onChange={(event) =>
+                      setFields((current) => ({
+                        ...current,
+                        [field]: event.target.value,
+                      }))
+                    }
+                  />
+                </label>
+              ))}
           </details>
         )}
         <div className="cms-publication-actions">

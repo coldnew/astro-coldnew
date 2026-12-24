@@ -5,6 +5,7 @@ import YooptaEditor, {
 } from '@yoopta/editor';
 import { markdown as yooptaMarkdown } from '@yoopta/exports';
 import { createPortal } from 'react-dom';
+import { comparePages } from '../../../scripts/content/page-position.mjs';
 import { createAnnotation } from '../../lib/annotations.mjs';
 import { declaresNotByAi } from '../../lib/authorship';
 import { couldBeDate, dateOptions, dayString } from '../../lib/date-mention';
@@ -235,6 +236,7 @@ import {
   SelectionColorPicker,
   type SelectionColorTarget,
 } from './SelectionColorPicker';
+import { SeriesView } from './SeriesView';
 import { aiRequest, ServerSettings, type SettingsPage } from './ServerSettings';
 import { ShortcutHelp } from './ShortcutHelp';
 import { SidePeek } from './SidePeek';
@@ -5099,6 +5101,37 @@ export function CmsApp() {
     setSubPage(null);
     if (request) refocusBlock(request.blockId);
   };
+  /** Adds a chapter at the end of a series page and opens it. */
+  const addChapter = async (series: PostSummary, title: string) => {
+    const order =
+      allPosts
+        .filter((post) => post.parentId === series.id)
+        .reduce((max, post) => Math.max(max, post.order ?? 0), 0) + 1;
+    try {
+      const payload = await fetchJson<{ post: PostDetail }>(
+        '/api/workspace/page',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            path: workspaceDirectories ? undefined : `note-${uniqueId()}.mdx`,
+            frontmatter: buildFrontmatter({
+              ...EMPTY_FORM,
+              workspaceId: series.workspaceId,
+              title,
+              parentId: series.id,
+              order,
+            }),
+            markdown: '',
+          }),
+        }
+      );
+      await loadPosts();
+      await selectPost(payload.post.path);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
   /** Creates the child page file, then replaces `/query` with a link to it. */
   const createSubPage = async () => {
     const request = subPage;
@@ -8507,6 +8540,45 @@ export function CmsApp() {
                   Boolean(selectedPost?.deletedAt)
                 }
               />
+              {publishingEnabled && selectedPost && (
+                <fieldset
+                  className="cms-layout-settings"
+                  disabled={Boolean(selectedPost.deletedAt)}
+                >
+                  <legend>系列</legend>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(form.seriesSlug)}
+                      onChange={(event) =>
+                        updateForm(
+                          'seriesSlug',
+                          event.target.checked
+                            ? form.title
+                                .trim()
+                                .toLowerCase()
+                                .replace(/[\s/]+/g, '-') || 'series'
+                            : ''
+                        )
+                      }
+                    />
+                    這一頁是系列，子頁面是各篇文章
+                  </label>
+                  {form.seriesSlug ? (
+                    <label className="cms-series-slug">
+                      <span>
+                        系列代號（公開網站用，已發布的章節重新發布才會改）
+                      </span>
+                      <input
+                        value={form.seriesSlug}
+                        onChange={(event) =>
+                          updateForm('seriesSlug', event.target.value)
+                        }
+                      />
+                    </label>
+                  ) : null}
+                </fieldset>
+              )}
               <fieldset
                 className="cms-layout-settings"
                 disabled={Boolean(selectedPost?.deletedAt)}
@@ -9127,6 +9199,20 @@ export function CmsApp() {
                 }}
               />
             )}
+            {selectedPost?.frontmatter?.seriesSlug &&
+            !selectedPost.deletedAt ? (
+              <SeriesView
+                chapters={allPosts
+                  .filter(
+                    (page) =>
+                      page.parentId === selectedPost.id && !page.deletedAt
+                  )
+                  .sort(comparePages)}
+                publication={publicationPages}
+                onOpen={(path) => void selectPost(path)}
+                onAdd={(title) => addChapter(selectedPost, title)}
+              />
+            ) : null}
             {selectedPost?.frontmatter?.database ? (
               <DatabaseView
                 databaseId={selectedPost.id}

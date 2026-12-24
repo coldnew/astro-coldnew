@@ -29,6 +29,12 @@ const FILES = {
     '---\nid: gone\ntitle: 已刪\ndeletedAt: 2026-11-01T00:00:00.000Z\n---\n刪了。\n',
   'dup-1.mdx': '---\nid: dup\ntitle: 一\n---\n一。\n',
   'dup-2.mdx': '---\nid: dup\ntitle: 二\n---\n二。\n',
+  'series.mdx':
+    '---\nid: series\ntitle: 我的系列\nseriesSlug: my-series\n---\n介紹。\n',
+  'ch-1.mdx':
+    '---\nid: ch-1\ntitle: 第一篇\nparentId: series\norder: 1\n---\n一。\n',
+  'ch-2.mdx':
+    '---\nid: ch-2\ntitle: 第二篇\nparentId: series\norder: 2\n---\n二。\n',
 };
 /** Shows what the server asked the renderer for. */
 const renderPreview = async (
@@ -128,7 +134,12 @@ test('publish, status, check and unpublish a note', async () => {
   const f = await setup();
   expect(await f.get('/api/cms/publication?path=post.mdx')).toEqual({
     status: 200,
-    json: { publication: null, changed: false, previousPublication: null },
+    json: {
+      publication: null,
+      changed: false,
+      previousPublication: null,
+      series: null,
+    },
   });
   const page = await read(f, 'post.mdx');
   const published = await f.call(
@@ -175,6 +186,7 @@ test('publish, status, check and unpublish a note', async () => {
     publication: (body as { publication: unknown }).publication,
     changed: false,
     changes: [],
+    series: null,
   });
   const check = await f.call('GET', '/api/cms/publication-check');
   expect(check.status).toBe(200);
@@ -182,7 +194,7 @@ test('publish, status, check and unpublish a note', async () => {
   expect(JSON.parse(check.body)).toMatchInlineSnapshot(`
     {
       "issues": [],
-      "privateCount": 7,
+      "privateCount": 10,
       "publicCount": 1,
     }
   `);
@@ -237,7 +249,7 @@ test('publish, status, check and unpublish a note', async () => {
         "issues": [
           "連結.mdx: unpublished link post",
         ],
-        "privateCount": 7,
+        "privateCount": 10,
         "publicCount": 1,
       },
       "status": 200,
@@ -756,4 +768,17 @@ test('publication-states lists only published pages, as published without a depl
   expect(result.pages.post).toMatchObject({ state: 'published' });
   expect(typeof result.pages.post.url).toBe('string');
   expect(typeof result.pages.post.publishedAt).toBe('string');
+});
+
+test('a chapter takes its series and number from the page tree', async () => {
+  const f = await setup();
+  expect(
+    (await f.get('/api/cms/publication?path=ch-2.mdx')).json.series
+  ).toMatchObject({ series: 'my-series', seriesOrder: 2, title: '我的系列' });
+  const result = await publish(f, 'ch-2.mdx', { seriesOrder: 7 });
+  expect(result.publication.metadata).toMatchObject({
+    series: 'my-series',
+    seriesOrder: 2,
+    category: '我的系列',
+  });
 });
