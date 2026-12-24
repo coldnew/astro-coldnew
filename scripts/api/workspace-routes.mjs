@@ -105,6 +105,18 @@ export function createWorkspaceRoutes({
           const features = workspaceFeatures(payload.features);
           if (features.length !== new Set(payload.features).size)
             throw new ContentError('Unknown workspace feature');
+          // Finance is private: never on a workspace that publishes, and a
+          // finance workspace stays one, so its notes never leave for Blog.
+          const current = await workspaces.require(String(payload.id));
+          const had = workspaceFeatures(current.features).includes('finance');
+          if (features.includes('finance') && current.publication)
+            throw new ContentError(
+              '發布用的工作區不能開啟理財；理財資料只放在私人工作區'
+            );
+          if (had && !features.includes('finance'))
+            throw new ContentError(
+              '理財工作區不能關閉理財，以免其中的筆記移到可發布的工作區'
+            );
           patch.features = features;
         }
         if ('pageDefaults' in payload) {
@@ -299,7 +311,20 @@ export function createWorkspaceRoutes({
       path: '/api/cms/transfer',
       handler: async ({ req, res }) => {
         const payload = parseJsonObject(await getRequestBody(req));
-        await workspaces.require(payload.workspaceId);
+        const target = await workspaces.require(payload.workspaceId);
+        // A finance workspace's notes stay in finance workspaces, so they can
+        // never reach one that publishes (directly or via another workspace).
+        const source = await workspaces.require(
+          (await store.read(payload.path)).workspaceId
+        );
+        if (
+          workspaceFeatures(source.features).includes('finance') &&
+          !workspaceFeatures(target.features).includes('finance')
+        )
+          throw new ContentError(
+            '理財工作區的筆記只能移到其他理財工作區，不會進入可發布的工作區',
+            403
+          );
         if (payload.withChildren !== true) {
           sendJson(res, 200, { post: detail(await store.transfer(payload)) });
           return;

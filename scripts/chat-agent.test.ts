@@ -203,6 +203,35 @@ test('scope limits the notes the agent can see', async () => {
   expect(result.messages[1].sources).toBeUndefined();
 });
 
+test('finance workspaces stay out of chats not scoped to them', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'chat-agent-private-'));
+  roots.push(root);
+  const chats = createChatStore(root);
+  const calls: Call[] = [];
+  const reads = ['p2', 'p2'];
+  const agent = createChatAgent({
+    complete: async (call: Call) => {
+      calls.push(structuredClone(call));
+      return calls.length % 2
+        ? {
+            content: '',
+            tool_calls: [toolCall('c', 'read_note', { id: reads.shift() })],
+          }
+        : { content: '好' };
+    },
+    notes: { list: async () => pages },
+    chats,
+    // 'work' (p2) is a finance workspace here.
+    privateWorkspaces: async () => new Set(['work']),
+  });
+  const read = (index: number) =>
+    JSON.parse(calls[index].messages.at(-1)?.content ?? '{}');
+  await agent.send((await chats.create()).id, 'Rust?');
+  expect(read(1).error).toBeTruthy();
+  await agent.send((await chats.create()).id, 'Rust?', { scope: 'work' });
+  expect(read(3).markdown).toContain('借用');
+});
+
 test('proposals are recorded as pending and nothing is written', async () => {
   const { agent, chat } = await setup([
     () => ({

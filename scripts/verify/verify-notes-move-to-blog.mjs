@@ -132,11 +132,43 @@ try {
       'personal'
     );
 
+    // A finance workspace's notes never head towards Blog: no move offered
+    // (no other finance workspace here) and the server refuses it.
+    const ledger = (await api('workspaces', { name: `帳本 ${name}` }))
+      .workspace;
+    await api('workspaces/settings', { id: ledger.id, features: ['finance'] });
+    const money = (
+      await api('page', {
+        frontmatter: { title: `Money ${name}`, workspaceId: ledger.id },
+        markdown: 'Private amounts.\n',
+      })
+    ).post;
+    await page.goto(
+      `${origin}/app?workspace=${ledger.id}&path=${encodeURIComponent(money.path)}`
+    );
+    await page.locator('[data-yoopta-block-id]').first().waitFor();
+    await page.getByRole('button', { name: '頁面設定', exact: true }).click();
+    assert.equal(
+      await page.getByRole('region', { name: '移動頁面' }).count(),
+      0,
+      'no move out of a finance workspace'
+    );
+    const refused = await fetch(`${origin}/api/workspace/transfer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        path: money.path,
+        revision: money.revision,
+        workspaceId: 'blog',
+      }),
+    });
+    assert.equal(refused.status, 403);
+
     assert.deepEqual(errors, []);
     await browser.close();
     browser = null;
     console.log(
-      `${name}: 移到 Blog from ⋯ saves first, moves the subpage tree, stays private; moving back from the list passed.`
+      `${name}: 移到 Blog from ⋯ saves first, moves the subpage tree, stays private; moving back from the list; finance notes cannot move to Blog passed.`
     );
   }
 } finally {

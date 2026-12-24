@@ -3708,4 +3708,9 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] PWA-SIDEBAR01 iPhone 從底部 tab 列點「頁面」，頁面側欄只畫出底色、內容空白但可點（2026-12-24，Carryseed 發現）。原因：側欄打開同時把 `.cms-tabbar` 設成 `display: none`，iOS 沒重畫側欄；Playwright WebKit 重現不出來。改為側欄開著時 tab 列留著、被側欄（z-index 110）蓋住。Carryseed 上從首頁與筆記頁打開都正常；`mobile-topbar`、`pwa-settings`、`ios-selection`、`library`、`quick-search`、`pwa` verify 通過。發布決策：patch。
 - [x] FIN-PICKER01 iPhone 帳本沒有工作區選單、左上角「‹ 財務分析」點了沒反應（2026-12-24，Carryseed 發現，NOTES-UI3 的回歸）。筆記的返回鍵規則 `.cms-shell:not(:has(.cms-workspace-home))` 也套到帳本（帳本沒有筆記列表）；改為 `:not(:has(.cms-workspace-home, .fin-app))`。`finance-entry-sheet` 新增手機上選單可見的檢查（未修時失敗、修後通過）。Carryseed 上可切到理財示範，關掉重開仍停在理財示範（帳本的 localStorage 有保存）。另：搜尋 dialog 開著時仍需隱藏 tab 列，否則 iOS 不畫 dialog（側欄則相反，見 PWA-SIDEBAR01）。發布決策：patch。
 - PWA-LS01 補充（2026-12-24）：帳本的 `finance-workspace` 重開後還在，但筆記的 `notes-recently-opened` 重開就只剩這次開過的頁面（等 15 秒再關也一樣），所以不是單純寫入延遲；同一段程式在 Chromium 重新載入後都保留。Carryseed 無法看 WebKit 儲存內容，下一步要在 App 內加一個診斷（例如設定頁顯示 localStorage 的 key 與大小）再判斷。
+- [x] FIN-PRIVATE01 理財工作區永不公開（2026-12-24，使用者：理財是私人的，永遠不能發布，重新思考工作區設計）。原本已有：只有 `publication: 'blog'` 的工作區能發布、`Finance*` 區塊拒絕發布、`.finance` 隱藏檔拒絕發布、workspace Git 沒有 remote。補上的漏洞：
+  - `/api/cms/transfer`：來源工作區有 `finance` 而目標沒有 → 403（擋住「財務分析 → 個人 → Blog」的路線）。`MovePage` 在理財工作區只列其他理財工作區、不顯示「移到 Blog」。
+  - `/api/cms/workspaces/settings`：發布用工作區不能開 `finance`；已開 `finance` 的工作區不能關（否則先關再移出）。`WorkspaceSettings` 的理財勾選在這兩種情況停用並說明。
+  - `chat-agent.mjs` `visiblePages`：未限定範圍的對話排除理財工作區的頁面（`privateWorkspaces`，由 `workspace-api.mjs` 依 features 提供），所有讀取工具都經過這裡。
+  檢查：`workspace-routes.test.ts`、`chat-agent.test.ts` 新增測試；全部 Vitest 1870 通過；`move-to-blog`（新增理財筆記不能移到 Blog）、`workspace-features`（改為確認 Blog 不能開理財）與 20 支理財／搬移相關 verify 通過。未處理：使用者手動複製貼上文字、在理財工作區裡使用雲端 AI（該工作區的 AI 設定決定模型）。發布決策：minor（行為變更：理財不能關閉、理財筆記不能移出）。
 

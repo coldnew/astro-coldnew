@@ -550,6 +550,12 @@ export function createWorkspaceApi({
     complete: ai.complete,
     completeStream: ai.completeStream,
     notes: agentPages ?? store,
+    privateWorkspaces: async () =>
+      new Set(
+        (await workspaces.list())
+          .filter((item) => item.features?.includes('finance'))
+          .map((item) => item.id)
+      ),
     chats,
     noteTools: createNoteTools({
       root: BLOG_DIR,

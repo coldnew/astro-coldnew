@@ -1,11 +1,19 @@
 import { ArrowRightLeft, Globe } from 'lucide-react';
 
-type Target = { id: string; name: string; publication?: 'blog' | null };
+type Target = {
+  id: string;
+  name: string;
+  publication?: 'blog' | null;
+  features?: string[];
+};
+const isFinance = (item?: Target) =>
+  Boolean(item?.features?.includes('finance'));
 
 /**
  * Moves the open page, with the pages under it, to another workspace in
  * one step: Blog gets its own button from any other workspace, the rest
- * a list. Moving never publishes; the page stays private.
+ * a list. Moving never publishes; the page stays private. Finance notes
+ * only move between finance workspaces.
  */
 export function MovePage({
   workspaces,
@@ -18,11 +26,19 @@ export function MovePage({
   disabled: boolean;
   onMove: (target: string) => void;
 }) {
-  const blog = workspaces.find(
-    (item) => item.publication === 'blog' && item.id !== current
-  );
+  // A finance workspace's notes only go to other finance workspaces, never
+  // towards Blog (the server refuses the rest).
+  const fromFinance = isFinance(workspaces.find((item) => item.id === current));
+  const blog = fromFinance
+    ? undefined
+    : workspaces.find(
+        (item) => item.publication === 'blog' && item.id !== current
+      );
   const others = workspaces.filter(
-    (item) => item.id !== current && item.id !== blog?.id
+    (item) =>
+      item.id !== current &&
+      item.id !== blog?.id &&
+      (!fromFinance || isFinance(item))
   );
   if (!blog && !others.length) return null;
   return (

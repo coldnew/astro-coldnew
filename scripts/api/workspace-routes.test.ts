@@ -104,12 +104,16 @@ test('workspaces lists, creates and configures workspaces', async () => {
     id: workspace.id,
     features: ['leetcode', 'finance'],
   });
+  // Other packs can go; 理財 stays (finance workspaces stay private).
   expect(
     await f.post('/api/cms/workspaces/settings', {
       id: workspace.id,
-      features: [],
+      features: ['finance'],
     })
-  ).toMatchObject({ status: 200, json: { workspace: { features: [] } } });
+  ).toMatchObject({
+    status: 200,
+    json: { workspace: { features: ['finance'] } },
+  });
   expect({
     'create duplicate': await f.post('/api/workspace/workspaces', {
       name: '研究專案',
@@ -571,6 +575,31 @@ test('transfer moves a page to another workspace', async () => {
       },
     }
   `);
+});
+
+test('finance stays private: no finance on Blog, finance notes stay in finance workspaces', async () => {
+  const f = await setup();
+  const enable = (id: string) =>
+    f.post('/api/cms/workspaces/settings', { id, features: ['finance'] });
+  expect((await enable('blog')).status).toBe(400);
+  expect((await enable('personal')).status).toBe(200);
+  const page = (await f.raw('GET', '/api/cms/post?path=note.mdx')).post;
+  expect(page.workspaceId).toBe('personal');
+  const toBlog = await f.post('/api/cms/transfer', {
+    path: page.path,
+    revision: page.revision,
+    workspaceId: 'blog',
+  });
+  expect(toBlog.status).toBe(403);
+  // A finance workspace stays one: no turning 理財 off to move notes out.
+  expect(
+    (
+      await f.post('/api/cms/workspaces/settings', {
+        id: 'personal',
+        features: [],
+      })
+    ).status
+  ).toBe(400);
 });
 
 test('workspace paths with another method or shape fall through to the API 404', async () => {

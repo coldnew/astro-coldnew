@@ -20,6 +20,7 @@ export type WorkspaceRecord = {
   id: string;
   name: string;
   features?: string[];
+  publication?: string | null;
   pageDefaults?: Partial<PageDefaults>;
   sidebarHidden?: SidebarSection[];
   /** This workspace's AI model and instructions (after the server's). */
@@ -393,6 +394,12 @@ export function WorkspaceFeaturesPanel({
             <input
               type="checkbox"
               checked={features.includes(feature.id)}
+              // Finance is private (the server enforces it too): never on a
+              // publishing workspace, and once on it stays on.
+              disabled={
+                feature.id === 'finance' &&
+                (features.includes('finance') || Boolean(workspace.publication))
+              }
               onChange={(event) =>
                 void toggle(feature.id, event.target.checked)
               }
@@ -401,6 +408,10 @@ export function WorkspaceFeaturesPanel({
               {feature.label}
               <small className="notes-workspace-feature-hint">
                 {feature.description}
+                {feature.id === 'finance' &&
+                  (workspace.publication
+                    ? '。發布用的工作區不能開啟理財。'
+                    : '。理財工作區是私人的：開啟後不能關閉，筆記只能移到其他理財工作區，永遠不會發布。')}
               </small>
             </span>
           </label>
