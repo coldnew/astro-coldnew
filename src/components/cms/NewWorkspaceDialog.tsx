@@ -55,7 +55,12 @@ export function NewWorkspaceDialog({
       }
       // Every new workspace starts blank (帳本: the finance blueprint) with no name.
       setSelectedId(start);
-      setName('');
+      // 帳本 and 日記 offer one blueprint: its name is the likely choice.
+      setName(
+        own
+          ? (BUILTIN_BLUEPRINTS.find((item) => item.id === own)?.name ?? '')
+          : ''
+      );
       setError('');
       setBusy(false);
       // Fetch blueprints from API (falls back to builtin)
@@ -70,7 +75,7 @@ export function NewWorkspaceDialog({
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [isOpen, start]);
+  }, [isOpen, start, own]);
 
   const selectedBlueprint =
     blueprints.find((b) => b.id === selectedId) || blueprints[0];

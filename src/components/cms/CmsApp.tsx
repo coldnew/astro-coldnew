@@ -7589,17 +7589,21 @@ export function CmsApp() {
             {...libraryActions}
           />
         )}
-        {noLedger && DIARY_APP && (
-          <section className="cms-empty-app" aria-label="日記">
-            <h1>還沒有日記</h1>
-            <p>
-              日記是私人的工作區，不會上網站：每天寫一頁，往年的同一天會疊在一起。
-            </p>
-            <button type="button" onClick={() => setNewWorkspaceOpen(true)}>
-              建立日記
-            </button>
-          </section>
-        )}
+        {DIARY_APP &&
+          catalogStatus === 'ready' &&
+          // Also when an address names another workspace (?workspace=…).
+          (noLedger || (view === 'diary' && !selectedPath)) &&
+          !workspaces.some(ownWorkspace) && (
+            <section className="cms-empty-app" aria-label="日記">
+              <h1>還沒有日記</h1>
+              <p>
+                日記是私人的工作區，不會上網站：每天寫一頁，往年的同一天會疊在一起。
+              </p>
+              <button type="button" onClick={() => setNewWorkspaceOpen(true)}>
+                建立日記
+              </button>
+            </section>
+          )}
         {noLedger && FINANCE_APP && (
           <section className="cms-empty-app" aria-label="帳本">
             <h1>還沒有帳本</h1>
@@ -7610,7 +7614,8 @@ export function CmsApp() {
           </section>
         )}
         {view === 'diary' &&
-          !noLedger &&
+          // Only a diary workspace: not 個人筆記 while the catalog loads.
+          currentWorkspace?.features?.includes('diary') &&
           !activeRef.current &&
           !selectedPath && (
             <DiaryHome
