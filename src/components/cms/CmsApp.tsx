@@ -170,6 +170,7 @@ import {
   hasUnconfirmedRecoveryCopy,
   isNoteRecoveryCopy,
 } from './note-recovery';
+import { nextTitle } from './note-title-input';
 import {
   FINANCE_APP,
   LINKED_WORKSPACE,
@@ -567,6 +568,20 @@ export function CmsApp() {
     return () =>
       document.removeEventListener('selectionchange', updateSelection);
   }, []);
+  /** Return in the title: the caret goes to the start of the body. */
+  const focusBodyStart = () => {
+    if (mode === 'markdown') {
+      const textarea = textareaRef.current;
+      textarea?.focus();
+      textarea?.setSelectionRange(0, 0);
+      return;
+    }
+    const first = Object.values(editor.getEditorValue()).sort(
+      (a, b) => a.meta.order - b.meta.order
+    )[0];
+    if (first) editor.focusBlock(first.id, { waitExecution: false });
+  };
+
   const [sourceJump, setSourceJump] = useState<{ offset: number } | null>(null);
   useEffect(() => {
     if (sourceJump === null || mode !== 'markdown') return;
@@ -8287,7 +8302,12 @@ export function CmsApp() {
               value={form.title}
               placeholder="未命名筆記"
               readOnly={Boolean(form.locked || selectedPost?.deletedAt)}
-              onChange={(event) => updateForm('title', event.target.value)}
+              onChange={(event) => {
+                const next = nextTitle(form.title, event.target.value);
+                if (next.title !== form.title) updateForm('title', next.title);
+                else event.target.value = form.title;
+                if (next.toBody) focusBodyStart();
+              }}
             />
             <NoteTags
               key={selectedPath}
