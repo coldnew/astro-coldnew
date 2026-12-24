@@ -2652,7 +2652,7 @@ Synology Drive 備份整合與工作區搬移已移出目前任務清單；待�
 - [x] RF04 拆分 `CmsApp.tsx`。依序抽成獨立 hook／模組，每次只抽一塊並各自提交：（a）`/` 選單狀態與鍵盤處理、（b）Yoopta 修補（Enter 後游標、離開連結結尾、焦點）集中到 `yoopta-fixes.ts`、（c）儲存、待確認儲存與本機草稿、（d）導覽與瀏覽紀錄、（e）圖片與附件上傳、（f）工作區與功能設定。驗收：每一步後全部單元測試與對應 `verify:*` 通過；`CmsApp.tsx` 降到 4,000 行以下；不新增全域狀態。（需在 RF03 之後。）（CON02 2026-12-24：與 MNT04 是同一件事，併入 MNT04 追蹤）
 - [x] RF05 樣式整理。把 `cms.css` 依區域拆檔（外框與側欄、頂端列、編輯器、選單、設定、資料庫、手機與觸控），顏色與間距只用既有變數；今天新增的 `cms-link-card.css`（已混入選單、設定、工作區功能的規則）依內容歸位。驗收：`verify:theme`、`verify:ipad`、`verify:cms` 通過，淺色／深色與 390、820、1280 寬度截圖前後一致。（CON02 2026-12-24：與 MNT08 是同一件事，併入 MNT08 追蹤）
 - [x] RF06 理財模組拆分。`FinanceApp.tsx`（4,508 行）依分頁拆成元件，`finance-store.mjs`（2,653 行）依帳戶、交易、預算、報表拆檔。驗收：全部 `verify:finance-*` 通過。（低優先，與筆記編輯器無關，可獨立進行。）
-- [ ] RF07 架構說明。`docs/architecture.md`：資料流（MDX 檔 ↔ mdx-adapter ↔ Yoopta ↔ 存檔 API）、目錄職責、功能包機制、如何新增區塊／卡片／API／檢查；RF01–RF04 完成後依實際結構撰寫。
+- [x] RF07 架構說明。`docs/architecture.md`：資料流（MDX 檔 ↔ mdx-adapter ↔ Yoopta ↔ 存檔 API）、目錄職責、功能包機制、如何新增區塊／卡片／API／檢查；RF01–RF04 完成後依實際結構撰寫。
 
 ## 程式碼區塊游標修正（2026-11-14）
 
@@ -3784,3 +3784,4 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - [x] MEM02 筆記伺服器加 `--max-semi-space-size=4`（2026-12-25）：以真實筆記（只複製 MDX）在另一個連接埠量測，使用後 heapUsed 約 33 MB，但預設新生代讓 heapTotal 撐到約 170 MB；限制 semi space 後 heapTotal 約 50 MB。使用後 RSS：舊版（MEM01 前）約 315–330 MB、MEM01 後約 205–215 MB、加旗標約 180–190 MB。`notes:start`、`docs/notes-https.md` 與 AGENTS.md 的重啟指令一併更新。Tag 決策：patch（併入 MEM01）。
 - [x] DIARY06 日記頂列（2026-12-25）：年輪頁在 iPhone 上原本顯示「‹ 日記 首頁」（返回自己）再加大標題「日記」。年輪、搜尋與「還沒有日記／帳本」空狀態都視為 App 首頁：顯示工作區選單、不顯示返回鍵，頂列標題為「年輪」「搜尋」；移除重複的 h1。沒有日記／帳本時頂列不再顯示個人筆記的選單或返回鍵，標題為「日記」「帳本」。驗證：`verify:diary`（新增頂列斷言）、finance-app、mobile-topbar（Chromium）、Carryseed iPhone。Tag 決策：併入 DIARY02（minor，尚未發布）。
 - [x] IOS-KB01 收鍵盤時關閉「＋」面板（2026-12-25）：iPhone 上開著編輯列的新增區塊面板時按 ✓ 收起鍵盤，面板會留在頁面上。KeyboardViewport 偵測鍵盤由開轉關時關閉 `.cms-mobile-edit-actions` 內開著的 details。驗證：Carryseed iPhone（日記今天頁開面板後按 ✓）、notes-blocks、ios-selection、mobile-topbar、notes-images（Chromium）。Tag 決策：patch。
+- [x] RF07 完成紀錄（2026-12-25）：新增 `docs/architecture.md`：原則（檔案為資料、索引可重建）、資料流（content-store／page-index／存檔收據／發布快照）、目錄職責、多 App 與工作區功能、新增區塊／卡片／API／檢查的步驟與記憶體設定。內容依現行程式核對（`component-registry.ts`、`workspace-api.mjs` 路由組合、`/api/workspace` 別名、`notes-history.ts`）。RF03 的大部分已由 `component-registry.ts` 達成（自閉合元件一筆定義）；Callout、圖片等仍在 `editor-catalog.tsx`，RF03 保持未勾。Tag 決策：none（文件）。
