@@ -68,12 +68,21 @@ export function KeyboardViewport({ enabled }: { enabled: boolean }) {
     let frame = 0;
     let composing = false;
     const root = document.documentElement.style;
+    let keyboardUp = false;
     // iOS moves the visible area down under the keyboard; the sticky top bar follows it via --keyboard-top.
     const follow = () => {
       const keyboard =
         matchMedia('(pointer: coarse)').matches &&
         viewport.scale === 1 &&
         innerHeight - viewport.height > 100;
+      // The keyboard went down (✓ or a tap outside): the toolbar's ＋ panel, which
+      // belongs to typing, closes with it instead of floating over the page.
+      if (keyboardUp && !keyboard)
+        for (const panel of document.querySelectorAll(
+          '.cms-mobile-edit-actions details[open]'
+        ))
+          panel.removeAttribute('open');
+      keyboardUp = keyboard;
       root.setProperty(
         '--keyboard-top',
         `${keyboard ? Math.max(0, viewport.offsetTop) : 0}px`
