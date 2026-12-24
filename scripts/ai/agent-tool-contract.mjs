@@ -236,6 +236,15 @@ export function looksLikeTextToolCall(text) {
   return TEXT_TOOL_CALL.test(text);
 }
 
+/**
+ * A gateway that validates tool arguments itself answers a malformed call
+ * with this text instead of running the tool.
+ * @param {string} text
+ */
+export function gatewayToolError(text) {
+  return /^\W*Could not execute tool\(s\)\s*:/i.test(text);
+}
+
 /** Claimed actions and the tool runs that make each claim true. */
 const CLAIMS = [
   {

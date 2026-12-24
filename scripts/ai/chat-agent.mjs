@@ -12,6 +12,7 @@ import { ContentError } from '../content/content-errors.mjs';
 import { DIAGRAM_TOOL_NAMES } from '../content/diagram-tools.mjs';
 import { REPO_TOOLS } from '../repo-access.mjs';
 import {
+  gatewayToolError,
   limitToolOutput,
   looksLikeTextToolCall,
   runContracted,
@@ -71,6 +72,7 @@ const HISTORY_LIMIT = 60000;
  *   refreshRepos?: boolean,
  *   requireDiagramPage?: boolean,
  *   diagramPhase?: string,
+ *   gatewayRetried?: boolean,
  *   diagramAttempts?: number,
  *   archify?: unknown,
  *   diagram?: RenderedDiagram,
@@ -686,6 +688,25 @@ export function createChatAgent({
       }
       if (!reply.tool_calls?.length) {
         const finalText = String(reply.content ?? '').trim();
+        // The gateway refused malformed tool arguments: nothing ran. Let the
+        // model try once more with the error, then report it as an error.
+        if (gatewayToolError(finalText)) {
+          if (context.gatewayRetried)
+            throw new ContentError(
+              `模型送出的工具參數格式錯誤，沒有執行任何動作：${finalText.replace(/^\W+/, '')}`,
+              422
+            );
+          context.gatewayRetried = true;
+          messages.push(
+            { role: 'assistant', content: finalText },
+            {
+              role: 'user',
+              content:
+                '上一個工具呼叫因參數格式錯誤而沒有執行。請依工具定義重新呼叫：陣列與物件要用真正的 JSON，不要寫成字串。',
+            }
+          );
+          continue;
+        }
         // A tool call written as text was never executed.
         if (looksLikeTextToolCall(finalText))
           throw new ContentError(

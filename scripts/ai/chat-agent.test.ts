@@ -153,6 +153,36 @@ test('site inspection passes screenshot pixels and page text to the model', asyn
   ]);
 });
 
+test('a gateway tool-argument error is retried once, then reported as an error', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'chat-agent-gateway-'));
+  roots.push(root);
+  const chats = createChatStore(root);
+  const refusal =
+    '⚠ Could not execute tool(s): "edits": expected array, got string';
+  const run = async (replies: string[]) => {
+    const seen: { messages: { content: unknown }[] }[] = [];
+    const agent = createChatAgent({
+      complete: async (request: any) => {
+        seen.push(request);
+        return { content: replies.shift() ?? '完成' };
+      },
+      notes: { list: async () => pages },
+      chats,
+    });
+    const chat = await agent.send((await chats.create()).id, '加一行');
+    return { last: chat.messages.at(-1), seen };
+  };
+  const recovered = await run([refusal, '已加上。']);
+  expect(recovered.last).toMatchObject({ content: '已加上。' });
+  expect(recovered.last?.error).toBeUndefined();
+  expect(String(recovered.seen[1].messages.at(-1)?.content)).toContain(
+    '真正的 JSON'
+  );
+  const failed = await run([refusal, refusal]);
+  expect(failed.last?.content).toBe('');
+  expect(failed.last?.error).toContain('工具參數格式錯誤');
+});
+
 test('site inspection only previews pages this chat can read', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'chat-agent-browser-'));
   roots.push(root);
