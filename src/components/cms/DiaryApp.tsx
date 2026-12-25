@@ -330,7 +330,11 @@ export function DiaryReader({
             urls={segment.urls}
             label={`${diaryDateLine(entry.day).split(' · ')[0]}的照片`}
             className={
-              segment.urls.length === 1 ? 'diary-reader-photo' : 'diary-photos'
+              segment.urls.length === 1
+                ? 'diary-reader-photo'
+                : segment.urls.length === 2
+                  ? 'diary-photos diary-photos-pair'
+                  : 'diary-photos'
             }
             cover={cover}
             onSetCover={setCover}
