@@ -17,6 +17,7 @@ import {
   timedBlocks,
   weekStart,
 } from './DiaryApp';
+import { recapSlides } from './DiaryStory';
 
 const entry = (day: string) => ({
   day,
@@ -229,4 +230,26 @@ test('a highlight plays the days carrying its #tag, oldest first', () => {
     '京都'
   );
   expect(list.map((entry) => entry.day)).toEqual(['2025-01-01', '2026-03-02']);
+});
+
+test('a recap opens with a summary, then one slide per day', () => {
+  const entry = (day: string, markdown: string) =>
+    ({ day, markdown, path: `d/${day}.mdx` }) as Parameters<
+      typeof recapSlides
+    >[0][number];
+  const slides = recapSlides(
+    [
+      entry(
+        '2026-12-01',
+        '早上 #跑步\n\n<NoteImage src="a.jpg" alt="" />\n\n晚上'
+      ),
+      entry('2026-12-02', '只有字 #跑步 #讀書'),
+    ],
+    '2026 年 12 月'
+  );
+  expect(slides[0]).toMatchObject({
+    kind: 'text',
+    text: '2026 年 12 月\n寫了 2 天 · 1 張照片\n最常寫 #跑步 #讀書',
+  });
+  expect(slides.slice(1).map((slide) => slide.kind)).toEqual(['photo', 'text']);
 });

@@ -390,3 +390,6 @@
 .diary-tag-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .diary-tag-list button { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border: 1px solid var(--cms-border); border-radius: 18px; color: var(--cms-text); background: none; font: inherit; }
 .diary-tag-list small { color: var(--cms-text-muted); }
+.diary-recap-buttons { display: flex; gap: 0.5rem; margin: 0 0 0.75rem; }
+.diary-recap-buttons button { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 18px; color: var(--cms-accent); background: var(--cms-accent-soft, rgb(0 122 255 / 10%)); font: inherit; }
+.diary-story-foot[hidden] { display: none; }

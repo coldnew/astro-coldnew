@@ -208,6 +208,15 @@ try {
       .getByRole('navigation', { name: '日記' })
       .getByRole('button', { name: '日曆' })
       .click();
+    // 年回顧: a summary card first, with no day to open.
+    await page.getByRole('button', { name: `${year} 年回顧` }).click();
+    const recap = page.getByRole('dialog', { name: `${year} 年回顧` });
+    await recap.getByText(/寫了 \d+ 天/).waitFor();
+    assert(
+      !(await recap.getByRole('button', { name: '開啟這天' }).isVisible()),
+      'the recap summary has no day to open'
+    );
+    await recap.getByRole('button', { name: '關閉' }).click();
     // 日曆: any month; tapping an empty past day opens it, creating the entry.
     const backfill = `${year - 5}-03-14`;
     await page.getByLabel('選擇月份').fill(backfill.slice(0, 7));

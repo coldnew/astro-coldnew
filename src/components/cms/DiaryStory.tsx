@@ -1,7 +1,13 @@
 import { Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { diaryTags } from '../../lib/diary-tags';
 import { isVideoSrc } from '../../lib/image-files';
-import { type DiaryEntry, diaryDateLine, diarySegments } from './DiaryApp';
+import {
+  type DiaryEntry,
+  diaryCover,
+  diaryDateLine,
+  diarySegments,
+} from './DiaryApp';
 
 export type StorySlide =
   | { day: string; kind: 'photo' | 'video'; src: string }
@@ -30,6 +36,41 @@ export function storySlides(entries: DiaryEntry[]): StorySlide[] {
   );
 }
 
+/**
+ * A month's or year's recap: a summary card (days, photos, top #tags), then
+ * one slide per day, its chosen photo or else its first passage.
+ */
+export function recapSlides(given: DiaryEntry[], title: string): StorySlide[] {
+  const entries = [...given].sort((a, b) => a.day.localeCompare(b.day));
+  const days = storySlides(entries);
+  const photos = days.filter((slide) => slide.kind !== 'text').length;
+  const counts = new Map<string, number>();
+  for (const entry of entries)
+    for (const tag of new Set(diaryTags(entry.markdown)))
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  const top = [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([tag]) => `#${tag}`);
+  const summary = [
+    title,
+    `寫了 ${entries.length} 天 · ${photos} 張照片`,
+    ...(top.length ? [`最常寫 ${top.join(' ')}`] : []),
+  ].join('\n');
+  return [
+    // No day: the summary shows the recap's name and has no day to open.
+    { day: '', kind: 'text', text: summary },
+    ...entries.flatMap((entry): StorySlide[] => {
+      const cover = diaryCover(entry);
+      if (cover) return [{ day: entry.day, kind: 'photo', src: cover }];
+      const first = days.find(
+        (slide) => slide.day === entry.day && slide.kind === 'text'
+      );
+      return first ? [first] : [];
+    }),
+  ];
+}
+
 /** How long a slide stays: 5 s for a photo, longer for more words (4–10 s). */
 export function slideDuration(slide: StorySlide) {
   if (slide.kind !== 'text') return 5000;
@@ -43,15 +84,20 @@ export function slideDuration(slide: StorySlide) {
 export function DiaryStory({
   entries,
   label,
+  recap,
   onOpenDay,
   onClose,
 }: {
   entries: DiaryEntry[];
   label: string;
+  /** A recap title: play a summary, then one slide per day. */
+  recap?: string;
   onOpenDay: (day: string) => void;
   onClose: () => void;
 }) {
-  const [slides] = useState(() => storySlides(entries));
+  const [slides] = useState(() =>
+    recap ? recapSlides(entries, recap) : storySlides(entries)
+  );
   const [index, setIndex] = useState(0);
   const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -141,7 +187,9 @@ export function DiaryStory({
       </div>
       <header className="diary-story-head">
         <strong>
-          {slide.day.slice(0, 4)} 年 {diaryDateLine(slide.day).split(' · ')[0]}
+          {slide.day
+            ? `${slide.day.slice(0, 4)} 年 ${diaryDateLine(slide.day).split(' · ')[0]}`
+            : label}
         </strong>
         {slide.kind === 'video' && (
           <button
@@ -220,7 +268,7 @@ export function DiaryStory({
           />
         )}
       </div>
-      <footer className="diary-story-foot">
+      <footer className="diary-story-foot" hidden={!slide.day}>
         <button
           type="button"
           onClick={() => {

@@ -1240,7 +1240,10 @@ export function DiaryCalendar({
     month: string;
     entries: DiaryEntry[];
   }>();
-  const [story, setStory] = useState<DiaryEntry[]>();
+  const [story, setStory] = useState<{
+    title: string;
+    entries: DiaryEntry[];
+  }>();
   const swipe = useRef<number>(undefined);
   useEffect(() => {
     let live = true;
@@ -1302,13 +1305,41 @@ export function DiaryCalendar({
         </button>
       </header>
       {entries.length > 0 && (
-        <p className="diary-review-stats">
-          {reviewStats(entries)}
-          <button type="button" onClick={() => setStory(entries)}>
-            <Play size={14} aria-hidden="true" /> 播放這個月
-          </button>
-        </p>
+        <p className="diary-review-stats">{reviewStats(entries)}</p>
       )}
+      <div className="diary-recap-buttons">
+        {entries.length > 0 && (
+          <button
+            type="button"
+            onClick={() =>
+              setStory({
+                title: `${month.slice(0, 4)} 年 ${Number(month.slice(5))} 月`,
+                entries,
+              })
+            }
+          >
+            <Play size={14} aria-hidden="true" /> {Number(month.slice(5))}{' '}
+            月回顧
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            const year = month.slice(0, 4);
+            fetchJson<{ entries: DiaryEntry[] }>(
+              `/api/workspace/daily/range?workspace=${encodeURIComponent(workspaceId)}&from=${year}-01-01&to=${year}-12-31`
+            )
+              .then(
+                (data) =>
+                  data.entries.length &&
+                  setStory({ title: `${year} 年`, entries: data.entries })
+              )
+              .catch(() => {});
+          }}
+        >
+          <Play size={14} aria-hidden="true" /> {month.slice(0, 4)} 年回顧
+        </button>
+      </div>
       <div
         className="diary-calendar-grid"
         role="group"
@@ -1346,8 +1377,9 @@ export function DiaryCalendar({
       </div>
       {story && (
         <DiaryStory
-          entries={story}
-          label={`${month.slice(0, 4)} 年 ${Number(month.slice(5))} 月`}
+          entries={story.entries}
+          label={`${story.title}回顧`}
+          recap={story.title}
           onOpenDay={onOpenDay}
           onClose={() => setStory(undefined)}
         />
