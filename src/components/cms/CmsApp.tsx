@@ -204,7 +204,7 @@ import { OfflinePageControl } from './OfflinePageControl';
 import { isServingOffline, onOfflineChange } from './offline-api';
 import { queuePhoto } from './offline-photos';
 import { listOfflinePages } from './offline-store';
-import { DRAFTS_SYNCED } from './offline-sync';
+import { DRAFTS_SYNCED, setOpenDraftPage } from './offline-sync';
 import { PageBacklinks } from './PageBacklinks';
 import { CoverPicker, IconPicker } from './PageDecor';
 import { PagePresence } from './PagePresence';
@@ -555,6 +555,7 @@ export function CmsApp() {
     typeof localStorage === 'undefined' ? true : readSpaceTrigger(localStorage)
   );
   useEffect(() => installIosGestures(), []);
+  useEffect(() => setOpenDraftPage(() => draftPageRef.current), []);
   useEffect(() => {
     const update = () => setSpaceTrigger(readSpaceTrigger(localStorage));
     window.addEventListener(INLINE_AI_SPACE_EVENT, update);
@@ -2870,7 +2871,7 @@ export function CmsApp() {
       ...(layout.font ? { font: layout.font } : {}),
       workspaceId: targetWorkspace,
       parentId: under?.parentId ?? '',
-      ...(day ? { daily: day.daily } : {}),
+      ...(day ? { daily: day.daily, date: day.daily } : {}),
       // On touch screens iOS won't open the keyboard from code, and a first tap
       // on selected text shows Cut/Copy; an empty title (with the 未命名筆記
       // placeholder) lets that first tap start typing.

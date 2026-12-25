@@ -9,8 +9,18 @@ import {
 import { HttpError } from './source-read-failure';
 
 /** A request error for people: without the "409: " status prefix. */
-export const errorText = (err: unknown) =>
-  (err instanceof Error ? err.message : String(err)).replace(/^\d{3}: /, '');
+/** Safari says "Load failed", Chrome "Failed to fetch", Firefox "NetworkError…". */
+const NETWORK_FAILURE =
+  /^(Load failed|Failed to fetch|NetworkError when attempting to fetch resource\.?)$/;
+export const errorText = (err: unknown) => {
+  const text = (err instanceof Error ? err.message : String(err)).replace(
+    /^\d{3}: /,
+    ''
+  );
+  return err instanceof TypeError && NETWORK_FAILURE.test(text)
+    ? '連不到筆記服務，請稍後再試'
+    : text;
+};
 
 export async function fetchJson<T>(
   url: string,

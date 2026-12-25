@@ -1,6 +1,6 @@
 import { uniqueId } from './browser-utils';
 import { withDocumentTimestamps } from './document-timestamps';
-import { draftWriterGone } from './draft-session';
+import { draftSession, draftWriterGone } from './draft-session';
 import {
   buildFrontmatter,
   EMPTY_FORM,
@@ -166,14 +166,27 @@ async function saveAbandonedNewDraft(draft: NoteDraft) {
   });
 }
 
+/** The draft page this window's editor has open; set by the editor. */
+let openDraftPage: () => string = () => '';
+export function setOpenDraftPage(read: () => string) {
+  openDraftPage = read;
+}
+
 /** Sends every clean offline edit and new note; returns how many reached the server. */
 export async function syncOfflineEdits() {
   const store = browserDraftStore();
   if (store.isPersistent?.() === false) return 0;
   let synced = 0;
   const gone = await draftWriterGone();
+  // Signing in again reloads the same window, which keeps its session: its
+  // own new drafts are sent too, unless the editor still has that one open.
+  const mine = draftSession();
   for (const draft of await store.list()) {
-    if (gone && isAbandonedNewDraft(draft, gone)) {
+    const idle = (session: string) =>
+      session === mine
+        ? draft.page !== openDraftPage()
+        : gone?.(session) === true;
+    if (isAbandonedNewDraft(draft, idle)) {
       try {
         await saveAbandonedNewDraft(draft);
         if (await store.deleteIf(draft)) synced++;

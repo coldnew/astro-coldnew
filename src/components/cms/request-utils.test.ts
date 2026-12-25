@@ -9,6 +9,14 @@ const respond = (status: number, body: string) =>
   vi.fn(async () => new Response(body, { status }));
 
 describe('errorText', () => {
+  it('says a failed connection in words, whichever browser wrote it', () => {
+    for (const message of ['Load failed', 'Failed to fetch'])
+      expect(errorText(new TypeError(message))).toBe(
+        '連不到筆記服務，請稍後再試'
+      );
+    expect(errorText(new Error('Load failed'))).toBe('Load failed');
+  });
+
   it('drops a leading three-digit status', () => {
     expect(errorText(new Error('409: Page changed'))).toBe('Page changed');
     expect(errorText('500: Broken')).toBe('Broken');
