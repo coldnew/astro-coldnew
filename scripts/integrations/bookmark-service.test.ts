@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import {
   bookmarkUrl,
   createBookmarkService,
+  mapsPlace,
   readOpenGraph,
 } from './bookmark-service.mjs';
 
@@ -160,5 +161,34 @@ test('non-HTML gives a plain card; failures are clear errors; bad images are ski
     title: 'T',
     description: '',
     site: 'example.com',
+  });
+});
+
+test('Google Maps cards name the place, not "Google Maps"', async () => {
+  expect(
+    mapsPlace(
+      'https://www.google.com/maps?q=244%E6%96%B0%E5%8C%97%E5%B8%82%E6%B7%9EPinesteak&ftid=0x1:0x2'
+    )
+  ).toBe('244新北市淞Pinesteak');
+  expect(
+    mapsPlace('https://www.google.com/maps/place/Taipei+101/@25.03,121.56,17z')
+  ).toBe('Taipei 101');
+  expect(mapsPlace('https://www.google.com/maps?q=25.03,121.56')).toBe('');
+  expect(mapsPlace('https://www.google.com/search?q=pizza')).toBe('');
+  expect(mapsPlace('https://example.com/maps?q=x')).toBe('');
+  const service = createBookmarkService({
+    fetchImpl: async () =>
+      page(
+        '<meta property="og:title" content="Google Maps"><meta property="og:description" content="Find local businesses">',
+        'text/html',
+        'https://www.google.com/maps/place/Taipei+101/@25.03,121.56,17z'
+      ),
+    saveImage: async () => '/x.webp',
+  });
+  expect(await service.preview('https://maps.app.goo.gl/abc')).toEqual({
+    url: 'https://maps.app.goo.gl/abc',
+    title: 'Taipei 101',
+    description: '',
+    site: 'Google 地圖',
   });
 });

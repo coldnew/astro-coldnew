@@ -3835,3 +3835,12 @@ FIN-MW01–04 完成，原定的 MoneyWiz 缺口已補齊。
 - 驗證：Carryseed iPhone 與 1440px 桌面目視；Chromium 跑 mobile-topbar、series、workspace-features、catalog、publication、library；catalog 與 publication 改為也接受 `.cms-home-card`。test:fast 1755 通過。
 - Tag 決策：minor（使用者可見的首頁改版）。
 - [x] HOME01 補充（使用者：首頁和頁面還是差不多）：首頁改成灰底白卡片的概況頁（`cms-home-stats` 概況卡、`cms-home-dated` 日期方塊時間軸、`cms-home-tiles` 兩欄系列方塊），頁面清單維持白底清單；發布工作區不顯示重複的「最近開啟」。驗證：Carryseed iPhone、1440px 桌面、test:fast 1755、mobile-topbar/series/catalog/publication/library/workspace-features/quick-search 通過；verify-notes-history 一次全過、一次卡在第 153 行（首頁之前的既有不穩定步驟）。
+
+## CARD-MAPS01 Google 地圖書籤卡片（2026-12-25）
+
+- [x] 問題：maps.app.goo.gl 轉到 google.com/maps，頁面 Open Graph 只有「Google Maps」與通用描述，iPhone 上又把圖片藏起來、標題只顯示一行，看不出是哪裡。
+- [x] `mapsPlace()`：從轉址後網址的 `/maps/place/<名稱>` 或 `?q=` 取地點；純座標不算名稱。書籤用它當標題、網站名寫「Google 地圖」、清掉通用描述。單元測試涵蓋 q、place、座標、非地圖網址與整個預覽。
+- [x] `note-colors.css`：書籤標題最多兩行；480px 以下圖片放在文字上方（原本隱藏）。公開網站也套用。
+- [x] 使用者 2026-12-24 日記裡的那張卡片改成新標題（只改那一行，備份在 scratchpad）。
+- 驗證：Carryseed iPhone 看到地圖與「244新北市林口區東勢里麗園二街淞Pinesteak」；verify-notes-bookmark、link-card 通過；test:fast 1756 通過。
+- Tag 決策：patch（修正）。

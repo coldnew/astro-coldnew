@@ -117,6 +117,32 @@ export function readOpenGraph(html, base) {
 }
 
 /**
+ * The place a Google Maps address names, from `/maps/place/<name>` or `?q=`;
+ * its page only ever says "Google Maps", so the card shows the place instead.
+ *
+ * @param {string} href the address after redirects (maps.app.goo.gl expands to it)
+ */
+export function mapsPlace(href) {
+  let url;
+  try {
+    url = new URL(href);
+  } catch {
+    return '';
+  }
+  if (
+    !/^(?:www\.)?google\.[a-z.]+$|^maps\.google\.[a-z.]+$/.test(url.hostname) ||
+    !(url.pathname.startsWith('/maps') || url.hostname.startsWith('maps.'))
+  )
+    return '';
+  const place = /\/maps\/(?:place|search)\/([^/@]+)/.exec(url.pathname)?.[1];
+  const name = place
+    ? decodeURIComponent(place.replace(/\+/g, ' '))
+    : (url.searchParams.get('q') ?? url.searchParams.get('query') ?? '');
+  // A bare "lat,lng" is not a name worth showing.
+  return /^-?[\d.]+,\s*-?[\d.]+$/.test(name.trim()) ? '' : clip(name, 200);
+}
+
+/**
  * The charset a response declares, in its header or its first bytes.
  *
  * @param {Buffer} bytes
@@ -212,11 +238,12 @@ export function createBookmarkService({ fetchImpl = fetch, saveImage }) {
     }
     const graph = readOpenGraph(html, response.url || url.href);
     const image = graph.image && (await copyImage(graph.image, signal));
+    const place = mapsPlace(response.url || url.href);
     return {
       url: url.href,
-      title: graph.title,
-      description: graph.description,
-      site: graph.site,
+      title: place || graph.title,
+      description: place ? '' : graph.description,
+      site: place ? 'Google 地圖' : graph.site,
       ...(image ? { image } : {}),
     };
   }
